@@ -579,9 +579,11 @@ std::vector<bool> GetNeedGradIndexes(const VectorRef &args) {
 }  // namespace
 
 void KPynativeOp(const GradParamPtr &grad_param) {
+  MS_EXCEPTION_IF_NULL(grad_param);
+  MS_EXCEPTION_IF_NULL(grad_param->op_grad_info);
+  MS_EXCEPTION_IF_NULL(grad_param->op_grad_info->op_prim);
   MS_LOG(DEBUG) << "Begin KPynativeOp"
                 << ", prim: " << grad_param->op_grad_info->op_prim->name();
-  MS_EXCEPTION_IF_NULL(grad_param);
   const auto &prim = grad_param->op_grad_info->op_prim;
   if (!AutoGradUtil::IsPrimNeedGrad(prim) || !AutoGradUtil::NeedGrad(grad_param->op_grad_info->input_value)) {
     MS_LOG(DEBUG) << "Prim " << prim->name() << " does not need to do op grad.";
@@ -708,13 +710,6 @@ BackwardNodePtr BuildGraphBackwardNode(const GradParamPtr &grad_param) {
   grad_param->is_jit_graph = true;
   auto [cache_hit, bprop_graph] = mindspore::ad::GetBpropGraph(grad_param);
   MS_LOG(DEBUG) << "Bprop Graph cache hit: " << cache_hit;
-  bool is_jit_dynamic_shape = grad_param->is_jit_graph;
-  // Save replace info in first time
-  if (!cache_hit && is_jit_dynamic_shape && grad_param->has_added_v &&
-      common::GetCompileConfig("PYNATIVE_JIT_GRAD_MODE") == "1") {
-    const auto &jit = PyNativeExecutor::grad_executor()->jit();
-    jit->SaveForwardOutputTensorInfoInBpropGraph(bprop_graph, grad_param->graph_cache_key);
-  }
 
   CommonUtils::DumpGraphIR("call_graph.ir", bprop_graph);
   ValuePtrList flatten_outputs;
@@ -884,7 +879,7 @@ ValuePtrList HookBackwardNode::CallBackward(const ValuePtrList &grads) {
   const auto &device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   auto func_builder = FuncBuilder(name_, device_target, nullptr);
   // Python grad func can not process None, we need to convert None to zero tensor.
-  if (name_ != kCellBackwardHookName) {
+  if (name_ != ops::kNameCellBackwardHook) {
     gradient = func_builder.FillZeros(gradient, out_abstract_);
   }
   (void)args_.emplace_back(gradient);

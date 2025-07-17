@@ -17,6 +17,7 @@ from __future__ import absolute_import
 
 import numpy as np
 
+import mindspore.ops as ops
 import mindspore.common.dtype as mstype
 import mindspore.log as logger
 from mindspore.common.tensor import Tensor
@@ -59,10 +60,10 @@ class DenseThor(Cell):
         in_channels (int): The number of the input channels.
         out_channels (int): The number of the output channels.
         weight_init (Union[Tensor, str, Initializer, numbers.Number]): The trainable weight_init parameter. The dtype
-            is same as `x`. The values of str refer to the function :func:`mindspore.common.initializer`.
+            is same as `x`. The values of str refer to the function :func:`mindspore.common.initializer.initializer`.
             Default: ``'normal'`` .
         bias_init (Union[Tensor, str, Initializer, numbers.Number]): The trainable bias_init parameter. The dtype is
-            same as `x`. The values of str refer to the function :func:`mindspore.common.initializer`.
+            same as `x`. The values of str refer to the function :func:`mindspore.common.initializer.initializer`.
             Default: ``'zeros'`` .
         has_bias (bool): Specifies whether the layer uses a bias vector. Default: ``True`` .
         activation (str): activate function applied to the output of the fully connected layer, eg. 'ReLU'.
@@ -148,7 +149,7 @@ class DenseThor(Cell):
         self.matmul = ops.MatMul(transpose_b=True)
         self.cube_matmul = ops.CusMatMulCube(transpose_a=True)
         self.cast = ops.Cast()
-        self.is_nsp_layer = (out_channels == 2)
+        self.is_nsp_layer = out_channels == 2
 
     def save_gradient(self, dout):
         """

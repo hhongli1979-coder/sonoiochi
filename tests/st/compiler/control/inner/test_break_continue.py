@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 import numpy as np
-from tests.st.compiler.control.cases_register import case_register
+from tests.mark_utils import arg_mark
 from mindspore.common import dtype as mstype
 from mindspore import nn
 from mindspore import Tensor
@@ -23,6 +23,7 @@ from mindspore import context
 from mindspore.common.parameter import Parameter
 
 context.set_context(mode=context.GRAPH_MODE)
+context.set_context(jit_config={"jit_level": "O0"})
 grad_all = C.GradOperation(get_all=True)
 
 
@@ -57,9 +58,8 @@ class ForBreakForwardNet(nn.Cell):
         return out
 
 
-@case_register.level1
-@case_register.target_gpu
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
 def test_for_break_forward():
     """
     Feature: Control flow
@@ -73,9 +73,8 @@ def test_for_break_forward():
     assert graph_out == Tensor(np.array(3), mstype.int32)
 
 
-@case_register.level0
-@case_register.target_gpu
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
+          essential_mark='essential')
 def test_for_break_backward():
     """
     Feature: Control flow
@@ -113,9 +112,8 @@ class WhileBreakForwardNet(nn.Cell):
         return out
 
 
-@case_register.level1
-@case_register.target_gpu
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
 def test_while_break_forward():
     """
     Feature: Control flow
@@ -129,8 +127,7 @@ def test_while_break_forward():
     assert graph_mode_out == Tensor(np.array(15))
 
 
-@case_register.level0
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_while_break_backward():
     """
     Feature: Control flow
@@ -176,9 +173,8 @@ class IfAfterIfInWhileBreakForwardNet(nn.Cell):
         return out
 
 
-@case_register.level1
-@case_register.target_gpu
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
 def test_if_after_if_in_while_break_forward():
     """
     Feature: Control flow
@@ -194,9 +190,8 @@ def test_if_after_if_in_while_break_forward():
     assert graph_mode_out == Tensor(np.array(16), mstype.int32)
 
 
-@case_register.level1
-@case_register.target_gpu
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
 def test_if_after_if_in_while_break_backward():
     """
     Feature: Control flow
@@ -214,9 +209,8 @@ def test_if_after_if_in_while_break_backward():
     assert graph_mode_grads == (Tensor(np.array(15), mstype.int32), Tensor(np.array(5), mstype.int32))
 
 
-@case_register.level1
-@case_register.target_gpu
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
 def test_if_after_for_in_if_break():
     """
     Feature: Control flow
@@ -262,8 +256,7 @@ def test_if_after_for_in_if_break():
     assert graph_backward_res == (Tensor(1, mstype.int32),)
 
 
-@case_register.level1
-@case_register.target_gpu
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_if_after_for_in_for_break():
     """
     Feature: Control flow
@@ -334,9 +327,8 @@ class WhileAfterWhileInWhileBreakForwardNet(nn.Cell):
         return out
 
 
-@case_register.level1
-@case_register.target_gpu
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
 def test_while_after_while_in_while_break_forward():
     """
     Feature: Control flow
@@ -352,9 +344,8 @@ def test_while_after_while_in_while_break_forward():
     assert graph_out == Tensor(np.array(54), mstype.int32)
 
 
-@case_register.level1
-@case_register.target_gpu
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
 def test_while_after_while_in_while_break_backward():
     """
     Feature: Control flow
@@ -388,9 +379,8 @@ class TwoBreakDeadForwardNet(nn.Cell):
         return x
 
 
-@case_register.level1
-@case_register.target_gpu
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
 def test_2break_dead_block():
     """
     Feature: Control flow
@@ -423,9 +413,8 @@ class ForInFor2BreakForwardNet(nn.Cell):
         return out
 
 
-@case_register.level0
-@case_register.target_gpu
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
+          essential_mark='essential')
 def test_for_in_for_break():
     """
     Feature: Control flow
@@ -440,9 +429,8 @@ def test_for_in_for_break():
     print("test_for_in_for_break graph out:", graph_out)
 
 
-@case_register.level1
-@case_register.target_gpu
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
 def test_while_true_break():
     """
     Feature: Control flow
@@ -476,9 +464,8 @@ def test_while_true_break():
     print(grad_out)
 
 
-@case_register.level1
-@case_register.target_gpu
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
 def test_continue_stuck_in_vm():
     """
     Feature: Control flow
@@ -516,9 +503,8 @@ def test_continue_stuck_in_vm():
     print(grad)
 
 
-@case_register.level0
-@case_register.target_gpu
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
+          essential_mark='essential')
 def test_partial_eliminate_while_for_if_break():
     """
     Feature: nest control flow.

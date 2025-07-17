@@ -182,7 +182,7 @@ class BACKEND_EXPORT GraphParameterStore {
   Tensor *FetchTensor(size_t args_index, const KernelWithIndex &node);
 
   // Record graph inputs and return whether is dynamic.
-  bool RecordGraphInputsAndIsDyn(const std::vector<size_t> &input_index, const std::vector<ParameterPtr> &parameters);
+  bool RecordGraphInputsAndIsDyn(const std::vector<size_t> &input_index, const std::vector<AnfNodePtr> &parameters);
 
   // Release input data at the end of run graph.
   void ReleaseData();
@@ -193,7 +193,6 @@ class BACKEND_EXPORT GraphParameterStore {
 
   // Insert host tensor data and src device tensor into callback to avoid release before async copy finished.
   void InsertTensorDataIntoCallback(const TensorDataPtr &tensor_data);
-  void InsertDeviceTensorIntoCallback(const DeviceTensorPtr &device_tensor);
 
   void SetPositionTensor(size_t outer_index, bool is_tensor);
   bool GetPositionTensor(size_t outer_index);
@@ -235,6 +234,8 @@ class BACKEND_EXPORT GraphParameterStore {
 
   std::vector<bool> is_weights_;
   size_t weight_num_{0};
+  // Subgraph non weight parameter num.
+  size_t non_weight_data_num_{0};
 
   // When front node to index failed, use the map to find real front node.
   std::map<KernelWithIndex, KernelWithIndex> node_to_real_front_node_;
@@ -244,7 +245,6 @@ class BACKEND_EXPORT GraphParameterStore {
   size_t buffer_size_{0};
   // Protect async copy finished before release.
   std::vector<TensorDataPtr> tensor_data_in_callback_;
-  std::set<DeviceTensorPtr> device_tensor_in_callback_;
   // Record the dynamic shape for each position.
   std::vector<std::vector<bool>> is_dynamic_;
   // Record the tensor shape for inference.

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2024 Huawei Technologies Co., Ltd
+ * Copyright 2020-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -346,7 +346,11 @@ class SccFinder {
           visit_stack.push(std::move(used_info));
         } else if (used_graph->extra_seen_ == seen) {
           // Visited before AND in stack, update low.
-          auto min_low = std::min(*current_info.graph->user_data<size_t>("low"), *used_graph->user_data<size_t>("low"));
+          auto current_low = current_info.graph->user_data<size_t>("low");
+          auto used_graph_low = used_graph->user_data<size_t>("low");
+          MS_EXCEPTION_IF_NULL(current_low);
+          MS_EXCEPTION_IF_NULL(used_graph_low);
+          auto min_low = std::min(*current_low, *used_graph_low);
           current_info.graph->set_user_data<size_t>("low", std::make_shared<size_t>(min_low));
           MS_LOG(DEBUG) << "Update low [" << min_low << "] for " << current_info.graph->ToString() << " by "
                         << used_graph->ToString();
@@ -681,10 +685,10 @@ class SideEffectFinder {
         FixSwitchBranch(caller, branch);
         // The number of parameter should matched after fix.
         if (caller_input_size + extra_input_size != branch->parameters().size()) {
-          constexpr auto recursive_count = 2;
           MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, caller)
-            << "Fix switch branch parameters failed! " << caller->DebugString(recursive_count)
-            << ", branch: " << branch->ToString() << ", branch node: " << branch_node->DebugString(recursive_count)
+            << "Fix switch branch parameters failed! " << caller->DebugString(AnfNode::DebugStringLevel::kLevel2)
+            << ", branch: " << branch->ToString()
+            << ", branch node: " << branch_node->DebugString(AnfNode::DebugStringLevel::kLevel2)
             << ", size: " << caller_input_size << " + " << extra_input_size << " not equal to "
             << branch->parameters().size();
         }

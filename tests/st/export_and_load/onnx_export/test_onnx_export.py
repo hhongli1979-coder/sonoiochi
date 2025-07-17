@@ -22,7 +22,7 @@ class InputNetTopK(nn.Cell):
         return output
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_convert_model_with_topk():
     """
     Feature: Convert mindir to onnx and infer by onnx
@@ -58,7 +58,7 @@ class InputNetAtan(nn.Cell):
         return output
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_convert_model_with_atan():
     """
     Feature: Convert mindir to onnx and infer by onnx
@@ -89,7 +89,7 @@ class InputNetArgMax(nn.Cell):
         return output
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_convert_model_with_argmax():
     """
     Feature: Convert mindir to onnx and infer by onnx
@@ -120,7 +120,7 @@ class InputNetClipScalar(nn.Cell):
         return output
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_convert_model_with_clip_scalar():
     """
     Feature: Convert mindir to onnx and infer by onnx
@@ -153,7 +153,7 @@ class InputNetClipTensor(nn.Cell):
         return output
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_convert_model_with_clip_tensor():
     """
     Feature: Convert mindir to onnx and infer by onnx
@@ -187,7 +187,7 @@ class InputNetPad(nn.Cell):
         return output
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_convert_model_with_pad():
     """
     Feature: Convert mindir to onnx and infer by onnx
@@ -220,7 +220,7 @@ class InputNetSub(nn.Cell):
         return output
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_convert_model_with_sub():
     """
     Feature: Convert mindir to onnx and infer by onnx
@@ -254,7 +254,7 @@ class InputNetMatMul(nn.Cell):
         return output
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_convert_model_with_matmul():
     """
     Feature: Convert mindir to onnx and infer by onnx
@@ -293,7 +293,7 @@ class InputNetTranspose(nn.Cell):
         return output
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_convert_model_with_transpose():
     """
     Feature: Convert mindir to onnx and infer by onnx
@@ -326,7 +326,7 @@ class InputNetSplitTensor(nn.Cell):
         return output
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_convert_model_with_split_tensor():
     """
     Feature: Convert mindir to onnx and infer by onnx
@@ -358,7 +358,7 @@ class InputNetAddExt(nn.Cell):
         return output
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_convert_model_with_add_ext():
     """
     Feature: Convert mindir to onnx and infer by onnx
@@ -395,7 +395,7 @@ class InputNetSliceExt(nn.Cell):
         return output
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_convert_model_with_slice_ext():
     """
     Feature: Convert mindir to onnx and infer by onnx
@@ -430,7 +430,7 @@ class InputNetBatchNormExt(nn.Cell):
         return output
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_convert_model_with_batch_norm_ext():
     """
     Feature: Convert mindir to onnx and infer by onnx
@@ -469,7 +469,7 @@ class InputNetBatchNorm(nn.Cell):
         return output
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_convert_model_with_batch_norm():
     """
     Feature: Convert mindir to onnx and infer by onnx
@@ -805,14 +805,16 @@ class ArgMaxWithValueNet(nn.Cell):
         self.argmaxwithvalue_op = ops.ArgMaxWithValue(keep_dims=True)
 
     def construct(self, x, flag):
+        if flag == 0:
+            return self.argmaxwithvalue_op(x)
         arg, value = self.argmaxwithvalue_op(x)
         arg = arg + 1
         value = value + 1
-        if flag == 0:
-            return arg, value
         if flag == 1:
-            return arg
+            return arg, value
         if flag == 2:
+            return arg
+        if flag == 3:
             return value
         raise RuntimeError(f"When call ArgMaxWithValueNet construct, the flag should be less than 3!")
 
@@ -827,7 +829,7 @@ def test_export_argmaxwithvalue():
     np_x = np.array([0.0, 0.4, 0.6, 0.7, 0.1]).astype(np.float32)
     x = Tensor(np_x)
     net = ArgMaxWithValueNet()
-    for i in range(3):
+    for i in range(4):
         ms_output = net(x, i)
         onnx_file = './argmaxwithvalue_onnx'
         export(net, x, i, file_name=onnx_file, file_format='ONNX')
@@ -835,7 +837,7 @@ def test_export_argmaxwithvalue():
         if os.path.isfile(onnx_file):
             session = ort.InferenceSession(onnx_file)
             inputs = {"x": np_x}
-            if i == 0:
+            if i == 0 or i == 1:
                 output = session.run(None, inputs)
                 assert np.allclose(ms_output[0].asnumpy(),
                                    output[0], 1e-3, 1e-3), f" ms:{ms_output[0]}, onnx:{output[1]}"
@@ -905,6 +907,38 @@ def test_export_sumext():
         os.remove(onnx_file)
     else:
         raise RuntimeError(f"Export operator SumExt to ONNX failed!")
+
+
+class SquareNet(nn.Cell):
+    def __init__(self):
+        super().__init__()
+        self.square = ops.Square()
+
+    def construct(self, x):
+        return self.square(x)
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_export_square():
+    """
+    Feature: Export ops.Square to onnx
+    Description: Export ops.Square to onnx
+    Expectation: success
+    """
+    np_x = np.random.randn(2, 4, 8, 16, 8, 4).astype(np.float16)
+    x = Tensor(np_x)
+    net = SquareNet()
+    ms_output = net(x)
+    onnx_file = './square_onnx.onnx'
+    export(net, x, file_name=onnx_file, file_format='ONNX')
+    if os.path.isfile(onnx_file):
+        session = ort.InferenceSession(onnx_file)
+        inputs = {"x": np_x}
+        output = session.run(None, inputs)[0]
+        assert np.array_equal(ms_output.asnumpy(), output), f" ms:{ms_output}, onnx:{output}"
+        os.remove(onnx_file)
+    else:
+        raise RuntimeError(f"Export operator SiLU to ONNX failed!")
 
 
 class SiLUNet(nn.Cell):
@@ -993,6 +1027,29 @@ def test_export_muls():
     net = MulsNet()
     ms_output = net(x)
     onnx_file = './muls_onnx.onnx'
+    export(net, x, file_name=onnx_file, file_format='ONNX')
+    if os.path.isfile(onnx_file):
+        session = ort.InferenceSession(onnx_file)
+        inputs = {"x": np_x}
+        output = session.run(None, inputs)[0]
+        assert np.array_equal(ms_output.asnumpy(), output), f" ms:{ms_output}, onnx:{output}"
+        os.remove(onnx_file)
+    else:
+        raise RuntimeError(f"Export operator Muls to ONNX failed!")
+
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_export_muls_with_saved_dirs():
+    """
+    Feature: Export Muls to onnx and set dirs
+    Description: Export Muls to onnx
+    Expectation: success
+    """
+    np_x = np.random.uniform(low=0, high=1, size=(1, 3, 640)).astype(np.float32)
+    x = Tensor(np_x)
+    net = MulsNet()
+    ms_output = net(x)
+    onnx_file = './muls_test/test1/test2/muls_onnx.onnx'
     export(net, x, file_name=onnx_file, file_format='ONNX')
     if os.path.isfile(onnx_file):
         session = ort.InferenceSession(onnx_file)

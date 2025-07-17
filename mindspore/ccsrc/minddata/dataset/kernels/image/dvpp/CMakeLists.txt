@@ -16,7 +16,7 @@ set(DVPP_IMAGE_SOURCE
         )
 
 if(ENABLE_D)
-    include(${CMAKE_SOURCE_DIR}/cmake/graphengine_variables.cmake)
+    include(${CMAKE_SOURCE_DIR}/cmake/metadef_variables.cmake)
 set(DVPP_IMAGE_SOURCE
         ${DVPP_IMAGE_SOURCE}
         # Ascend910B
@@ -48,6 +48,6 @@ set(DVPP_IMAGE_SOURCE
 endif()
 
 add_library(kernels-dvpp-image OBJECT ${DVPP_IMAGE_SOURCE})
-if(ENABLE_ACL OR MSLITE_ENABLE_ACL)
+if(ENABLE_ACL)
     add_subdirectory(utils)
 endif()

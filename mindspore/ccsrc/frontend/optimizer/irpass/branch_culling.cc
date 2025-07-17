@@ -149,10 +149,10 @@ void RunSwitchNodeReplace(const FuncGraphManagerPtr &manager, std::vector<std::p
     if (IsPrimitiveCNode(item.second, prim::kPrimReturn)) {
       func_graph->set_output(item.second->cast<CNodePtr>()->input(1));
     } else if (!manager->Replace(item.first, item.second)) {
-      constexpr auto kDebugStrDepth = 2;
       MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, item.first)
-        << "TransformGraphDependNode replace node failed original:" << item.first->DebugString(kDebugStrDepth)
-        << " to new: " << item.second->DebugString(kDebugStrDepth);
+        << "TransformGraphDependNode replace node failed original:"
+        << item.first->DebugString(AnfNode::DebugStringLevel::kLevel2)
+        << " to new: " << item.second->DebugString(AnfNode::DebugStringLevel::kLevel2);
     }
   }
 }
@@ -547,6 +547,7 @@ AnfNodePtr GenerateMergeNodes(const std::vector<AnfNodePtr> &block_nodes,
   } else {
     auto true_branch_tuple = branch_output_abs[0]->cast<abstract::AbstractTuplePtr>();
     auto false_branch_tuple = branch_output_abs[1]->cast<abstract::AbstractTuplePtr>();
+    MS_EXCEPTION_IF_NULL(true_branch_tuple);
     MS_EXCEPTION_IF_NULL(false_branch_tuple);
 
     std::vector<AnfNodePtr> make_tuple_nodes;

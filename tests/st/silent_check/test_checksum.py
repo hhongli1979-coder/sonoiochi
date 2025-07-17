@@ -42,8 +42,8 @@ def checksum(a, b, c):
     c1_trans = c1.squeeze(-1)
 
     n_b = b.shape[-1]
-    c_max, _ = torch.max(torch.abs(c), dim=-1)
-    c_mean = torch.mean(torch.abs(c), dim=-1)
+    c_max, _ = torch.max(torch.abs(c).to(torch.float32), dim=-1)
+    c_mean = torch.mean(torch.abs(c).to(torch.float32), dim=-1)
     if torch.min(c_max / c_mean) > 5:
         c_ele_round_error_accum = c_max * 2 ** (-8) * math.sqrt(n_b)
     else:
@@ -56,14 +56,14 @@ def checksum(a, b, c):
     return torch.any(flag)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_checksum():
     """
     Feature: Test CheckSum
     Description: CheckSum for MatMul in normal device
     Expectation: CheckSum result is False
     """
-    os.environ['NPU_CHECKSUM_ENABLE'] = '1'
+    os.environ['MS_SDC_DETECT_ENABLE'] = '1'
 
     sdc_detect_start()
     a = np.random.randn(3, 2)
@@ -78,4 +78,4 @@ def test_checksum():
     sdc_detect_stop()
     assert get_sdc_detect_result() == checksum(a1, b1, c1)
 
-    del os.environ['NPU_CHECKSUM_ENABLE']
+    del os.environ['MS_SDC_DETECT_ENABLE']

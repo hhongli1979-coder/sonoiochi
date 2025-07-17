@@ -36,6 +36,7 @@
 #include "runtime/device/res_manager/memory_manager.h"
 #include "runtime/device/res_manager/utils/visible.h"
 #include "runtime/device/res_manager/utils/utils.h"
+#include "runtime/device/res_manager/capture_graph.h"
 
 namespace mindspore {
 namespace device {
@@ -209,6 +210,8 @@ class RES_EXPORT HalResBase {
     return nullptr;
   }
 
+  virtual CaptureGraphPtr CreateCaptureGraph() { return nullptr; }
+
   // Destroy specified device event.
   virtual bool DestroyEvent(const DeviceEventPtr &event) { return false; }
 
@@ -275,8 +278,6 @@ class RES_EXPORT HalResBase {
   virtual bool WaitEvent(int64_t task_id_on_stream, uint32_t user_stream_id) { return false; }
 
   virtual bool SyncAllEvents() { return false; }
-
-  virtual void InitializeForGe() const {}
 
  protected:
   ResKey res_key_;

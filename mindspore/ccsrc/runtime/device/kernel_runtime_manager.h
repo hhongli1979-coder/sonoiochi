@@ -25,7 +25,6 @@
 #include <unordered_set>
 #include <vector>
 #include "utils/ms_utils.h"
-#include "runtime/device/kernel_runtime.h"
 #include "include/backend/visible.h"
 
 namespace mindspore {

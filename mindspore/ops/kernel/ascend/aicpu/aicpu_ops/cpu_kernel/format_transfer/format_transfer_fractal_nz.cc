@@ -1,5 +1,5 @@
 /**
- * Copyright (c) Huawei Technologies Co., Ltd. 2020. All rights reserved.
+ * Copyright 2020 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -12,6 +12,10 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * https://gitee.com/mindspore/graphengine/blob/v1.1.0/ge/common/formats/format_transfers/format_transfer_fractal_nz.cc
+ *
+ * Additional modifications made by Huawei Technologies Co., Ltd in 2022.
  */
 #include "cpu_kernel/format_transfer/format_transfer_fractal_nz.h"
 
@@ -22,7 +26,7 @@
 #include "cpu_kernel/format_transfer/format_transfer_utils.h"
 #include "utils/kernel_util.h"
 #include "inc/kernel_log.h"
-#include "securec/include/securec.h"
+#include "include/securec.h"
 #include "context/common/status.h"
 
 namespace aicpu {

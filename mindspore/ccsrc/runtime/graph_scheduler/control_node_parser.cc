@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -45,7 +45,6 @@
 namespace mindspore {
 namespace runtime {
 namespace {
-constexpr auto kDebugStrDepthTwo = 2;
 // Check if node is a value node need to create a device tensor.
 bool IsFrontValueNode(const KernelWithIndex &node_with_index) {
   const auto &node = node_with_index.first;
@@ -167,6 +166,13 @@ void FetchRealParameterByNode(const KernelWithIndex &node, std::set<KernelWithIn
     const auto &func_graphs = iter->second;
     for (const auto &func_graph : func_graphs) {
       MS_EXCEPTION_IF_NULL(func_graph);
+      MS_EXCEPTION_IF_NULL(func_graph->output());
+      if (common::AnfAlgo::GetOutputNumByAbstract(func_graph->output()->abstract()) !=
+          common::AnfAlgo::GetOutputNumByAbstract(node_with_index.first->abstract())) {
+        MS_LOG(DEBUG) << "Invalid output size for graph output:" << func_graph->output()->DebugString()
+                      << " and formal node:" << node_with_index.first->DebugString() << " index:" << node.second;
+        continue;
+      }
       FetchRealParameterByNode({func_graph->output(), node_with_index.second}, real_parameters, invalid_call_nodes,
                                call_node_to_func_graphs);
     }
@@ -644,7 +650,8 @@ void AddFormalToRealParameter(const AnfNodePtr &formal_parameter, const AnfNodeP
     MS_LOG_WITH_NODE(EXCEPTION, formal_parameter) << "Empty abstract for parameter:" << formal_parameter->DebugString();
   }
   size_t output_num = common::AnfAlgo::GetOutputNumByAbstract(abstract);
-
+  MS_LOG(DEBUG) << "Add formal parameter:" << formal_parameter->DebugString()
+                << " by real parameter:" << real_parameter->DebugString() << " output num:" << output_num;
   for (size_t i = 0; i < output_num; ++i) {
     std::set<KernelWithIndex> real_parameters;
     std::set<KernelWithIndex> invalid_call_nodes;
@@ -2908,6 +2915,8 @@ void ControlNodeParser::ParseNodeLevel(const std::vector<AnfNodePtr> &control_no
     for (const auto &front_input_node : kernel_graph_group_info->front_input_nodes_) {
       const auto &input_node = front_input_node.first.first;
       MS_EXCEPTION_IF_NULL(input_node);
+      MS_LOG(DEBUG) << "Fetch node level for group:" << kernel_graph_group_info->group_name_
+                    << " input node:" << input_node->DebugString();
       auto iter = node_to_level_.find(input_node);
       if (iter == node_to_level_.end()) {
         PrintGraphGroupInfo(kernel_graph_group_infos_);
@@ -2945,8 +2954,30 @@ bool ControlNodeParser::IsInputInSameLevel(const AnfNodePtr &node) {
     }
     auto iter = node_to_level_.find(input_node);
     if (iter == node_to_level_.end()) {
-      MS_LOG_WITH_NODE(EXCEPTION, node) << "Failed to find input:" << input_node->DebugString()
-                                        << " for node:" << node->DebugString() << " in graph output map.";
+      MS_LOG(INFO) << "check for input node:" << input_node->DebugString();
+      for (const auto &pair : node_to_level_) {
+        MS_EXCEPTION_IF_NULL(pair.first);
+        MS_LOG(DEBUG) << "check node:" << pair.first->DebugString() << " level:" << pair.second;
+        const auto &real_node = common::AnfAlgo::VisitKernelWithReturnType(pair.first, 0).first;
+        if (real_node == input_node) {
+          MS_LOG(INFO) << "Match the real node for:" << pair.first->DebugString() << " level:" << pair.second
+                       << " input node:" << input_node->DebugString() << " for node:" << node->DebugString();
+          level = pair.second;
+        }
+        if (common::AnfAlgo::CheckPrimitiveType(real_node, prim::kPrimTupleGetItem)) {
+          const auto &cnode = real_node->cast<CNodePtr>();
+          MS_EXCEPTION_IF_NULL(cnode);
+          if (cnode->size() > 2 && cnode->input(1) == input_node) {
+            MS_LOG(INFO) << "Match the getitem node for:" << pair.first->DebugString() << " level:" << pair.second
+                         << " input node:" << input_node->DebugString() << " for node:" << node->DebugString();
+            level = pair.second;
+          }
+        }
+      }
+      if (level == SIZE_MAX) {
+        MS_LOG_WITH_NODE(EXCEPTION, node) << "Failed to find input:" << input_node->DebugString()
+                                          << " for node:" << node->DebugString() << " in graph output map.";
+      }
     }
     if (level == SIZE_MAX) {
       level = iter->second;
@@ -3019,7 +3050,7 @@ void ControlNodeParser::PrintParseInfo() {
       if (input_pair.first.first != nullptr) {
         MS_LOG(WARNING) << "Kernel graph group:" << group->group_name_
                         << " input node:" << input_pair.first.first->fullname_with_scope()
-                        << " debug string:" << input_pair.first.first->DebugString(kDebugStrDepthTwo)
+                        << " debug string:" << input_pair.first.first->DebugString(AnfNode::DebugStringLevel::kLevel2)
                         << " index:" << input_pair.first.second;
       }
     }
@@ -3027,10 +3058,10 @@ void ControlNodeParser::PrintParseInfo() {
       if (output_pair.first.first != nullptr && output_pair.second.first.first != nullptr) {
         MS_LOG(WARNING) << "Kernel graph group:" << group->group_name_
                         << " output node:" << output_pair.first.first->fullname_with_scope()
-                        << " debug string:" << output_pair.first.first->DebugString(kDebugStrDepthTwo)
+                        << " debug string:" << output_pair.first.first->DebugString(AnfNode::DebugStringLevel::kLevel2)
                         << " index:" << output_pair.first.second
-                        << " backend node:" << output_pair.second.first.first->fullname_with_scope()
-                        << " debug string:" << output_pair.second.first.first->DebugString(kDebugStrDepthTwo)
+                        << " backend node:" << output_pair.second.first.first->fullname_with_scope() << " debug string:"
+                        << output_pair.second.first.first->DebugString(AnfNode::DebugStringLevel::kLevel2)
                         << " index:" << output_pair.second.first.second;
       }
     }
@@ -3038,17 +3069,17 @@ void ControlNodeParser::PrintParseInfo() {
   for (const auto &f_to_b : front_to_backend_kernels_) {
     if (f_to_b.first.first != nullptr && f_to_b.second.first.first != nullptr) {
       MS_LOG(WARNING) << "Front to backend map front node:" << f_to_b.first.first->fullname_with_scope()
-                      << " debug string:" << f_to_b.first.first->DebugString(kDebugStrDepthTwo)
+                      << " debug string:" << f_to_b.first.first->DebugString(AnfNode::DebugStringLevel::kLevel2)
                       << " index:" << f_to_b.first.second
                       << " backend node:" << f_to_b.second.first.first->fullname_with_scope()
-                      << " debug string:" << f_to_b.second.first.first->DebugString(kDebugStrDepthTwo)
+                      << " debug string:" << f_to_b.second.first.first->DebugString(AnfNode::DebugStringLevel::kLevel2)
                       << " index:" << f_to_b.second.first.second;
     }
   }
   for (const auto &pair : front_node_to_kernel_graph_) {
     if (pair.first != nullptr && pair.second != nullptr) {
       MS_LOG(WARNING) << "Front node:" << pair.first->fullname_with_scope()
-                      << " debug string:" << pair.first->DebugString(kDebugStrDepthTwo)
+                      << " debug string:" << pair.first->DebugString(AnfNode::DebugStringLevel::kLevel2)
                       << " to kernel graph:" << pair.second->ToString();
     }
   }

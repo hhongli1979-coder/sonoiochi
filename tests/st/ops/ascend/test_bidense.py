@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 from tests.mark_utils import arg_mark
-import pytest
 import torch
 import numpy as np
 
@@ -104,7 +103,7 @@ def _count_unequal_element(data_expected, data_me, rtol, atol):
             format(data_expected[greater], data_me[greater], error[greater])
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_pynative_precision():
     """
     Feature: Test bidense ops precision
@@ -114,10 +113,10 @@ def test_pynative_precision():
     # prepare input
     context.set_context(mode=context.PYNATIVE_MODE)
     dtype = np.float32
-    input1_shape = (1024, 44)
-    input2_shape = (1024, 55)
-    in1_channel = 44
-    in2_channel = 55
+    input1_shape = (1024, 16)
+    input2_shape = (1024, 16)
+    in1_channel = 16
+    in2_channel = 16
     out_channel = 32
     input1_np = np.random.randn(*input1_shape).astype(dtype)
     input2_np = np.random.randn(*input2_shape).astype(dtype)

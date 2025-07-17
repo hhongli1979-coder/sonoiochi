@@ -45,6 +45,7 @@
 #include "frontend/parallel/step_auto_parallel.h"
 #include "frontend/parallel/graph_util/pipeline_split_utils.h"
 #include "frontend/parallel/pipeline_transformer/pipeline_scheduler.h"
+#include "frontend/parallel/pipeline_transformer/detach_backward.h"
 #include "frontend/parallel/pipeline_transformer/pipeline_interleave.h"
 #include "frontend/parallel/pipeline_transformer/gpipe_interleave_scheduler.h"
 #include "frontend/parallel/pass/merge_comm.h"
@@ -317,9 +318,15 @@ FuncGraphPtr JitBpropGraphPass(const ResourcePtr &resource, bool need_renormaliz
     opt::OptPassConfig a_after_grad =
       opt::OptPassConfig({irpass.inline_without_move_, irpass.stack_unstack_eliminate_});
 
+    auto re_auto_monadwrapper = [](const FuncGraphPtr &root, const opt::OptimizerPtr &) -> bool {
+      return ReAutoMonad(root);
+    };
+
     (void)map.emplace_back("after_resolve", after_resolve_pass);
     (void)map.emplace_back("a_after_grad", a_after_grad);
     (void)map.emplace_back("renormalize", opt::OptPassConfig::Renormalize());
+    (void)map.emplace_back("auto_monad_grad", opt::OptPassConfig(re_auto_monadwrapper));
+    (void)map.emplace_back("auto_monad_eliminator", opt::OptPassConfig(opt::AutoMonadEliminator()));
   }
 
   opt::OptPassConfig grad_graph_opt = opt::OptPassConfig({
@@ -357,7 +364,7 @@ FuncGraphPtr JitBpropGraphPass(const ResourcePtr &resource, bool need_renormaliz
   MS_EXCEPTION_IF_NULL(context);
   bool enable_save_graphs = context->CanDump(kIntroductory);
   if (enable_save_graphs) {
-    DumpIR("jit_bprop_graph_lift_" + lifted_fg->ToString(), lifted_fg);
+    DumpIR("jit_bprop_graph_lift_" + lifted_fg->ToString() + ".ir", lifted_fg);
   }
 #endif
 
@@ -865,6 +872,7 @@ OptPassGroupMap GetJitOptPassesAfterCconv(const opt::irpass::OptimizeIRPassLib &
     irpass.load_eliminater_,
     irpass.switch_call_monad_eliminater_,
     irpass.partial_eliminate_,
+    irpass.slice_to_tuple_,
   });
   opt::OptPassConfig updatestate_depend_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateDependEliminater());
   opt::OptPassConfig updatestate_assign_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateAssignEliminater());
@@ -1607,6 +1615,36 @@ bool DatasetRepeatReaderOptPass(const ResourcePtr &resource) {
 bool PipelineSplitPass(const ResourcePtr &resource) { return PipelineSplit(resource); }
 
 bool ParallelVirtualDatasetPass(const ResourcePtr &resource) { return ParallelVirtualDataset(resource); }
+
+bool DetachBackward(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  auto parallel_context = parallel::ParallelContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(parallel_context);
+  auto parallel_mode = parallel_context->parallel_mode();
+  if (parallel_mode != parallel::kSemiAutoParallel && parallel_mode != parallel::kAutoParallel) {
+    MS_LOG(INFO) << "Only auto_parallel and semi_auto_parallel support detach backward graph.";
+    return true;
+  }
+  auto pp_scheduler = parallel_context->pipeline_scheduler();
+  auto stage_num = parallel_context->pipeline_stage_split_num();
+  if (pp_scheduler == parallel::ZBV && stage_num > 1) {
+    auto manager = resource->manager();
+    auto root = resource->func_graph();
+    auto stage = parallel::InferStage();
+    std::shared_ptr<parallel::DetachBackward> processor =
+      std::make_shared<parallel::DetachBackward>(manager, root, stage);
+    processor->Init();
+    processor->Run();
+    abstract::AbstractBasePtrList args_abs;
+    auto parameters = root->parameters();
+    (void)std::transform(parameters.begin(), parameters.end(), std::back_inserter(args_abs),
+                         [](const AnfNodePtr &p) -> AbstractBasePtr { return p->abstract(); });
+    FuncGraphPtr new_fg = pipeline::Renormalize(resource, root, args_abs);
+    resource->set_func_graph(new_fg);
+    resource->set_args_abs(args_abs);
+  }
+  return true;
+}
 
 void ResetPipelineConfig() {
   // Temporary solution: PipelineInterleaved does not support predict. When refactoring predict, it should be removed.

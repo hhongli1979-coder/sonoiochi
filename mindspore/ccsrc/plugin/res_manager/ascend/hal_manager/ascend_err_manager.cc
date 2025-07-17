@@ -113,7 +113,7 @@ bool ErrorManagerAdapter::Init() {
   LogWriter::SetMessageHandler(&MessageHandler);
 
   auto rt_ret = CALL_ASCEND_API(aclrtSetExceptionInfoCallback, TaskExceptionCallback);
-  if (rt_ret != ACL_ERROR_NONE) {
+  if (rt_ret != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Reg SetTaskFailCallback failed, error: " << rt_ret;
   }
   initialized_ = true;
@@ -139,7 +139,7 @@ void ErrorManagerAdapter::TaskExceptionCallback(aclrtExceptionInfo *task_fail_in
   auto error_code = CALL_ASCEND_API(aclrtGetErrorCodeFromExceptionInfo, task_fail_info);
   auto device_id = CALL_ASCEND_API(aclrtGetDeviceIdFromExceptionInfo, task_fail_info);
   auto tid = CALL_ASCEND_API(aclrtGetThreadIdFromExceptionInfo, task_fail_info);
-  if (UCEException::IsEnableUCE() && aclrt_get_last_error != nullptr) {
+  if ((UCEException::IsEnableUCE() || UCEException::IsEnableHCCE()) && aclrt_get_last_error != nullptr) {
     auto last_error = aclrt_get_last_error(thread_level);
     auto error_type = GetErrorType(last_error);
     UCEException::GetInstance().ProcessUceError(

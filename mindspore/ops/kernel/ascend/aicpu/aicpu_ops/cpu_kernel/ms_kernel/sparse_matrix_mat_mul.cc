@@ -14,12 +14,14 @@
  * limitations under the License.
  */
 #include "cpu_kernel/ms_kernel/sparse_matrix_mat_mul.h"
-#include <securec.h>
+
 #include <complex>
 #include <numeric>
 #include <algorithm>
 #include <string>
 #include <vector>
+
+#include "include/securec.h"
 #include "context/inc/cpu_kernel_utils.h"
 #include "cpu_types.h"
 #include "inc/kernel_log.h"
@@ -129,7 +131,6 @@ uint32_t SparseMatrixMatMulCpuKernel::ValidParam(CpuKernelContext &ctx) {
       checkStatus = CheckMatMul<int64_t>(ctx);
       break;
     default:
-      // CUST_KERNEL_LOG_ERROR(ctx, "data type of dense shape is not int32 or int64");
       return KERNEL_STATUS_PARAM_INVALID;
   }
   if (checkStatus != KERNEL_STATUS_OK) {

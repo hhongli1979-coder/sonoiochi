@@ -202,7 +202,8 @@ class Conv1d(_Conv):
 
         padding_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
             ``"zeros"`` , ``"reflect"`` or ``"replicate"`` . Default: ``"zeros"`` .
-        dilation (Union[int, tuple[int], list[int]], optional): Specifies the dilation rate to use for dilated convolution.
+        dilation (Union[int, tuple[int], list[int]], optional): Specifies the dilation
+            rate to use for dilated convolution.
             It can be a single int or a tuple/list of 1 integer. 
             Assuming :math:`dilation=(d)`, the convolutional kernel samples the input with a
             spacing of :math:`d-1` elements in the length direction.
@@ -394,7 +395,8 @@ class Conv2d(_Conv):
 
         padding_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
             ``"zeros"`` , ``"reflect"`` or ``"replicate"`` . Default: ``"zeros"`` .
-        dilation (Union[int, tuple[int], list[int]], optional): Specifies the dilation rate to use for dilated convolution.
+        dilation (Union[int, tuple[int], list[int]], optional): Specifies the dilation rate to use
+            for dilated convolution.
             It can be a single int or a tuple/list of 2 integers. A single int means the dilation size is the same
             in both the height and width directions. A tuple/list of two ints represents the dilation size in
             the height and width directions, respectively.
@@ -416,10 +418,10 @@ class Conv2d(_Conv):
         dtype (:class:`mindspore.dtype`, optional): Dtype of Parameters. Default: ``None``, using ``mstype.float32``.
 
     Variables:
-        - **weight** (Tensor) - The weight of the convolution layer, with shape :math:
-          `(C_{out}, C_{in} / \text{groups}, \text{kernel_size[0]}, \text{kernel_size[1]})`.
-        - **bias** (Tensor) - The bias of the convolution layer, with shape :math:
-          `(C_{out})`. If bias is False, this will be None.
+        - **weight** (Tensor) - The weight of the convolution layer, with shape
+          :math:`(C_{out}, C_{in} / \text{groups}, \text{kernel_size[0]}, \text{kernel_size[1]})`.
+        - **bias** (Tensor) - The bias of the convolution layer, with shape
+          :math:`(C_{out})`. If bias is False, this will be None.
 
     Inputs:
         - **Input** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})` or :math:`(C_{in}, H_{in}, W_{in})`.
@@ -570,12 +572,15 @@ class Conv3d(_Conv):
 
     For the detail of limitations of the parameters, please refer to :func:`mindspore.mint.nn.functional.conv3d`.
 
+    .. warning::
+        It is only supported on Atlas A2 Training Series Products.
+
     Args:
         in_channels (int): The channel number of the input tensor of the Conv3d layer.
         out_channels (int): The channel number of the output tensor of the Conv3d layer.
-        kernel_size (Union[int, tuple[int], list[int]]): Specifies the depth, height and width of the 3D convolution kernel.
-            The data type is an integer or a tuple/list of three integers. An integer represents the depth, height
-            and width of the convolution kernel. A tuple/list of three integers represents the depth, height
+        kernel_size (Union[int, tuple[int], list[int]]): Specifies the depth, height and width of the 3D convolution
+            kernel. The data type is an integer or a tuple/list of three integers. An integer represents the depth,
+            height and width of the convolution kernel. A tuple/list of three integers represents the depth, height
             and width of the convolution kernel respectively.
         stride (Union[int, tuple[int], list[int]], optional): The movement stride of the 3D convolution kernel.
             The data type is an integer or a tuple/list of three integers. An integer represents the movement step size
@@ -613,10 +618,11 @@ class Conv3d(_Conv):
         dtype (:class:`mindspore.dtype`, optional): Dtype of Parameters. Default: ``None``, using ``mstype.float32``.
 
     Variables:
-        - **weight** (Tensor) - The weight of the convolution layer, with shape :math:
-          `(C_{out}, C_{in} / \text{groups}, \text{kernel_size[0]}, \text{kernel_size[1]}, \text{kernel_size[2]})`.
-        - **bias** (Tensor) - The bias of the convolution layer, with shape :math:
-          `(C_{out})`. If bias is False, this will be None.
+        - **weight** (Tensor) - The weight of the convolution layer, with shape
+          :math:`(C_{out}, C_{in} / \text{groups}, \text{kernel_size[0]},
+          \text{kernel_size[1]}, \text{kernel_size[2]})`.
+        - **bias** (Tensor) - The bias of the convolution layer, with shape
+          :math:`(C_{out})`. If bias is False, this will be None.
 
     Inputs:
         - **input** (Tensor) - Tensor of shape :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})` \

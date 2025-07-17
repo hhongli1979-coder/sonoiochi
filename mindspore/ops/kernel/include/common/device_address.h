@@ -42,7 +42,6 @@ class CPUKernelRuntime;
 class CPUDeviceContext;
 }  // namespace cpu
 namespace ascend {
-class AscendKernelRuntime;
 class AscendRuntimeCore;
 class AscendMemoryManager;
 class DataDumper;
@@ -298,6 +297,12 @@ struct HeterogeneousInfo {
   std::optional<size_t> aio_token_;
   // Mark which heterogeneous resource should be allocated.
   NeedAllocateHeteRes need_alloc_hete_res_{NeedAllocateHeteRes::NoNeedHeteRes};
+  std::string ToString() {
+    std::ostringstream ofs;
+    ofs << this << " host ptr:" << host_ptr_ << " file name:" << file_name_
+        << " need alloc hete res:" << need_alloc_hete_res_;
+    return ofs.str();
+  }
 };
 using HeterogeneousInfoPtr = std::shared_ptr<HeterogeneousInfo>;
 namespace device {
@@ -626,7 +631,6 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   friend class mindspore::device::gpu::GPUKernelRuntime;
   friend class mindspore::device::gpu::GPUMemoryManager;
   friend class mindspore::device::gpu::GPUDeviceContext;
-  friend class mindspore::device::ascend::AscendKernelRuntime;
   friend class mindspore::device::ascend::AscendRuntimeCore;
   friend class mindspore::device::ascend::AscendMemoryManager;
   friend class mindspore::device::ascend::DataDumper;

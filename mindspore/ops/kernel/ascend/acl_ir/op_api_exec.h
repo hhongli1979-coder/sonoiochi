@@ -228,9 +228,9 @@ class ApiCachePool {
 };
 
 // check and throw only when enable uce.
-#define CHECK_AND_THROW_UCE_ERROR(aclnn_api)                                                                     \
+#define CHECK_AND_THROW_RECOVERABLE_ERROR(aclnn_api)                                                             \
   do {                                                                                                           \
-    if (UCEException::IsEnableUCE() && aclrt_get_last_error != nullptr) {                                        \
+    if ((UCEException::IsEnableUCE() || UCEException::IsEnableHCCE()) && aclrt_get_last_error != nullptr) {      \
       auto error_code = aclrt_get_last_error(thread_level);                                                      \
       auto error_type = GetErrorType(error_code);                                                                \
       UCEException::GetInstance().ProcessApiUceError(                                                            \
@@ -299,10 +299,10 @@ class ApiCachePool {
     auto process_cache = device::ascend::ProcessCache(nullptr);                                                        \
     if (device::ascend::sync_launch_api.count(std::string(api_name)) == 0 &&                                           \
         HitCache(api_name, executor_addr, workspace_size_addr, args...)) {                                             \
-      MS_LOG(DEBUG) << "gen executor aclnn cache hit.";                                                                \
+      MS_VLOG(VL_ACLNN_OP) << api_name << " gen executor hit cache.";                                                  \
       return std::make_tuple(workspace_size, executor, process_cache, release_func);                                   \
     }                                                                                                                  \
-    MS_LOG(DEBUG) << "gen executor aclnn cache miss.";                                                                 \
+    MS_VLOG(VL_ACLNN_OP) << api_name << " gen executor miss cache.";                                                   \
     auto init_mem_func = device::ascend::OpApiDefaultResource::GetInstance().init_mem_func();                          \
     if (init_mem_func) {                                                                                               \
       init_mem_func(nullptr, false);                                                                                   \
@@ -367,8 +367,10 @@ class ApiCachePool {
     device::ascend::aclOpExecutor **executor_addr = &executor;                                                         \
     uint64_t new_hash_id = hash_id;                                                                                    \
     if (HitCacheSingle(api_name, executor_addr, workspace_size_addr, &new_hash_id, args...)) {                         \
+      MS_VLOG(VL_ACLNN_OP) << api_name << " gen executor hit cache, hash id: " << new_hash_id;                         \
       return std::make_tuple(workspace_size, executor, release_func, new_hash_id, true);                               \
     }                                                                                                                  \
+    MS_VLOG(VL_ACLNN_OP) << api_name << " gen executor miss cache, hash id: " << new_hash_id;                          \
     auto init_mem_func = device::ascend::OpApiDefaultResource::GetInstance().init_mem_func();                          \
     if (init_mem_func) {                                                                                               \
       init_mem_func(nullptr, false);                                                                                   \
@@ -419,7 +421,7 @@ class ApiCachePool {
       device::ascend::ConvertToOpApiFunc(converted_params, get_workspace_size_func_ptr);                               \
     auto workspace_status = device::ascend::call(get_workspace_size_func, converted_params);                           \
     if (workspace_status != 0) {                                                                                       \
-      CHECK_AND_THROW_UCE_ERROR(workspace_api_name);                                                                   \
+      CHECK_AND_THROW_RECOVERABLE_ERROR(workspace_api_name);                                                           \
       MS_LOG(EXCEPTION) << workspace_api_name << " call failed, please check!";                                        \
     }                                                                                                                  \
     int32_t repeat_ret = device::ascend::SetExecutorRepeatable(workspace_api_name, executor);                          \
@@ -443,7 +445,7 @@ class ApiCachePool {
     auto get_workspace_size_func = device::ascend::ConvertToOpApiFunc(converted_params, get_workspace_size_func_ptr);  \
     auto workspace_status = device::ascend::call(get_workspace_size_func, converted_params);                           \
     if (workspace_status != 0) {                                                                                       \
-      CHECK_AND_THROW_UCE_ERROR(workspace_api_name);                                                                   \
+      CHECK_AND_THROW_RECOVERABLE_ERROR(workspace_api_name);                                                           \
       MS_LOG(EXCEPTION) << workspace_api_name << " call failed, please check!";                                        \
     }                                                                                                                  \
     int32_t repeat_ret = device::ascend::SetExecutorRepeatable(workspace_api_name, executor);                          \
@@ -470,7 +472,7 @@ class ApiCachePool {
     auto run_api_func = reinterpret_cast<device::ascend::RunApiFunc>(op_api_func);                            \
     auto api_ret = run_api_func(workspace_addr, workspace_size, executor, acl_stream);                        \
     if (api_ret != 0) {                                                                                       \
-      CHECK_AND_THROW_UCE_ERROR(aclnn_api);                                                                   \
+      CHECK_AND_THROW_RECOVERABLE_ERROR(aclnn_api);                                                           \
       MS_LOG(EXCEPTION) << "Call " << aclnn_api << " failed, detail:" << CALL_ASCEND_API(aclGetRecentErrMsg); \
     }                                                                                                         \
     if (release_func != nullptr) {                                                                            \
@@ -482,13 +484,13 @@ class ApiCachePool {
 #define RUN_CUSTOM_OP_API_ASYNC(aclnn_api, workspace_addr, workspace_size, executor, acl_stream, release_func) \
   do {                                                                                                         \
     const auto op_api_func = device::ascend::GetOpApiFunc(aclnn_api.c_str());                                  \
-    if (op_api_func == nullptr) {                                                                              \
+    if (MS_UNLIKELY(op_api_func == nullptr)) {                                                                 \
       MS_LOG(EXCEPTION) << aclnn_api << " not in " << device::ascend::GetOpApiLibName() << ", please check!";  \
     }                                                                                                          \
-    auto run_api_func = reinterpret_cast<device::ascend::RunApiFunc>(op_api_func);                             \
+    static auto run_api_func = reinterpret_cast<device::ascend::RunApiFunc>(op_api_func);                      \
     auto api_ret = run_api_func(workspace_addr, workspace_size, executor, acl_stream);                         \
-    if (api_ret != 0) {                                                                                        \
-      CHECK_AND_THROW_UCE_ERROR(aclnn_api);                                                                    \
+    if (MS_UNLIKELY(api_ret != 0)) {                                                                           \
+      CHECK_AND_THROW_RECOVERABLE_ERROR(aclnn_api);                                                            \
       MS_LOG(EXCEPTION) << "Call " << aclnn_api << " failed, detail:" << CALL_ASCEND_API(aclGetRecentErrMsg);  \
     }                                                                                                          \
     if (release_func != nullptr) {                                                                             \
@@ -497,22 +499,18 @@ class ApiCachePool {
   } while (false)
 
 // Sync run op.
-#define RUN_OP_API_SYNC(aclnn_api, workspace_addr, workspace_size, executor, acl_stream)                             \
-  do {                                                                                                               \
-    static const auto op_api_func = device::ascend::GetOpApiFunc(aclnn_api.c_str());                                 \
-    if (op_api_func == nullptr) {                                                                                    \
-      MS_LOG(EXCEPTION) << aclnn_api << " not in " << device::ascend::GetOpApiLibName() << ", please check!";        \
-    }                                                                                                                \
-    auto run_api_func = reinterpret_cast<device::ascend::RunApiFunc>(op_api_func);                                   \
-    auto api_ret = run_api_func(workspace_addr, workspace_size, executor, acl_stream);                               \
-    if (api_ret != 0) {                                                                                              \
-      CHECK_AND_THROW_UCE_ERROR(aclnn_api);                                                                          \
-      MS_LOG(EXCEPTION) << "Call " << aclnn_api << " failed, detail:" << CALL_ASCEND_API(aclGetRecentErrMsg);        \
-    }                                                                                                                \
-    auto ret = CALL_ASCEND_API(aclrtSynchronizeStream, acl_stream);                                                  \
-    if (ret != 0) {                                                                                                  \
-      MS_LOG(EXCEPTION) << "Sync stream " << aclnn_api << " failed, detail:" << CALL_ASCEND_API(aclGetRecentErrMsg); \
-    }                                                                                                                \
+#define RUN_OP_API_SYNC(aclnn_api, workspace_addr, workspace_size, executor, acl_stream)                      \
+  do {                                                                                                        \
+    static const auto op_api_func = device::ascend::GetOpApiFunc(aclnn_api.c_str());                          \
+    if (MS_UNLIKELY(op_api_func == nullptr)) {                                                                \
+      MS_LOG(EXCEPTION) << aclnn_api << " not in " << device::ascend::GetOpApiLibName() << ", please check!"; \
+    }                                                                                                         \
+    static auto run_api_func = reinterpret_cast<device::ascend::RunApiFunc>(op_api_func);                     \
+    auto api_ret = run_api_func(workspace_addr, workspace_size, executor, acl_stream);                        \
+    if (MS_UNLIKELY(api_ret != 0)) {                                                                          \
+      CHECK_AND_THROW_RECOVERABLE_ERROR(aclnn_api);                                                           \
+      MS_LOG(EXCEPTION) << "Call " << aclnn_api << " failed, detail:" << CALL_ASCEND_API(aclGetRecentErrMsg); \
+    }                                                                                                         \
   } while (false)
 }  // namespace  mindspore::device::ascend
 

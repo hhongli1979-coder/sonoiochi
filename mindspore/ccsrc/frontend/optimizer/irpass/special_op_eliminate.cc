@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2024 Huawei Technologies Co., Ltd
+ * Copyright 2020-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,6 +29,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_z.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
 #include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "frontend/optimizer/pattern_matcher.h"
 #include "frontend/optimizer/anf_visitor.h"
 #include "frontend/operator/ops.h"
@@ -50,7 +51,6 @@ SpecialOpEliminater::SpecialOpEliminater()
     : insert_gradient_of_(std::make_shared<PrimEliminater>(prim::kPrimInsertGradientOf)),
       stop_gradient_(std::make_shared<PrimEliminater>(prim::kPrimStopGradient)),
       hook_backward_(std::make_shared<PrimEliminater>(prim::kPrimHookBackward)),
-      cell_backward_hook_(std::make_shared<PrimEliminater>(prim::kPrimCellBackwardHook)),
       print_shape_type_(std::make_shared<PrimEliminater>(prim::kPrimPrintShapeType)),
       mirror_(std::make_shared<PrimEliminater>(prim::kPrimMirror)),
       virtual_div_(std::make_shared<PrimEliminater>(prim::kPrimVirtualDiv)),
@@ -58,7 +58,6 @@ SpecialOpEliminater::SpecialOpEliminater()
   (void)eliminaters_.emplace_back(insert_gradient_of_);
   (void)eliminaters_.emplace_back(stop_gradient_);
   (void)eliminaters_.emplace_back(hook_backward_);
-  (void)eliminaters_.emplace_back(cell_backward_hook_);
   (void)eliminaters_.emplace_back(print_shape_type_);
   (void)eliminaters_.emplace_back(mirror_);
   (void)eliminaters_.emplace_back(virtual_div_);
@@ -70,7 +69,7 @@ AnfNodePtr SpecialOpEliminater::operator()(const OptimizerPtr &optimizer, const 
   for (auto &eliminater : eliminaters_) {
     new_node = (*eliminater)(optimizer, node);
     if (new_node != nullptr) {
-      if (IsPrimitiveCNode(node, prim::kPrimHookBackward) || IsPrimitiveCNode(node, prim::kPrimCellBackwardHook)) {
+      if (IsPrimitiveCNode(node, prim::kPrimHookBackward)) {
         MS_LOG(WARNING) << "Hook operation does not work in graph mode or functions decorated with 'jit', it will be "
                            "eliminated during compilation.";
       }
@@ -83,8 +82,7 @@ AnfNodePtr SpecialOpEliminater::operator()(const OptimizerPtr &optimizer, const 
 // {PrimVirtualDataset, X} -> X
 // {PrimVirtualDataset, Xs} -> {prim::kPrimMakeTuple, Xs}
 AnfNodePtr VirtualDatasetEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
-  if (!IsPrimitiveCNode(node, prim::kPrimVirtualDataset) || node->func_graph() == nullptr ||
-      parallel::HasNestedMetaFg(node->func_graph())) {
+  if (!IsPrimitiveCNode(node, prim::kPrimVirtualDataset) || node->func_graph() == nullptr) {
     return nullptr;
   }
 
@@ -102,8 +100,7 @@ AnfNodePtr VirtualDatasetEliminater::operator()(const OptimizerPtr &, const AnfN
 
 // {prim::kPrimVirtualOutput, X} -> X
 AnfNodePtr VirtualOutputEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
-  if (!IsPrimitiveCNode(node, prim::kPrimVirtualOutput) || node->func_graph() == nullptr ||
-      parallel::HasNestedMetaFg(node->func_graph())) {
+  if (!IsPrimitiveCNode(node, prim::kPrimVirtualOutput) || node->func_graph() == nullptr) {
     return nullptr;
   }
   auto cnode = node->cast<CNodePtr>();
@@ -115,8 +112,7 @@ AnfNodePtr VirtualOutputEliminater::operator()(const OptimizerPtr &, const AnfNo
 
 // {prim::kPrimAShardIdentity, X} -> X
 AnfNodePtr AShardIdentityEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
-  if (!IsPrimitiveCNode(node, prim::kPrimAShardIdentity) || node->func_graph() == nullptr ||
-      parallel::HasNestedMetaFg(node->func_graph())) {
+  if (!IsPrimitiveCNode(node, prim::kPrimAShardIdentity) || node->func_graph() == nullptr) {
     return nullptr;
   }
   auto _cnode = node->cast<CNodePtr>();
@@ -299,9 +295,13 @@ AnfNodePtr ZeroLikeFillZero::operator()(const OptimizerPtr &, const AnfNodePtr &
     auto shape = fg->NewCNode({NewValueNode(PrimShape_), y_});
     return fg->NewCNode({NewValueNode(PrimFill_), dtype, shape, NewValueNode(MakeValue(static_cast<int64_t>(0)))});
   }
+  const auto &node_abs = node->abstract();
+  if (node_abs != nullptr &&
+      (node_abs->isa<abstract::AbstractRefTensor>() || node_abs->inplace_abstract() != nullptr)) {
+    return nullptr;
+  }
 
   abstract::AbstractTensorPtr tensor_abstract = y_->abstract()->cast<abstract::AbstractTensorPtr>();
-
   TypePtr tensor_type_ptr = tensor_abstract->element()->BuildType();
   std::vector<int64_t> tensor_shape = tensor_abstract->shape()->shape();
 
@@ -438,7 +438,7 @@ AnfNodePtr PynativeEliminater::OperatorHandle1(const PatternNode<AnfNodePtr> &ar
       auto value_node = rep->cast<ValueNodePtr>();
       auto new_value_node = NewValueNode(FillZero(value_node->value(), node));
       new_value_node->set_has_new_value(value_node->has_new_value());
-      MS_LOG(DEBUG) << "Zeros_like replace ok " << rep->DebugString(4);
+      MS_LOG(DEBUG) << "Zeros_like replace ok " << rep->DebugString(AnfNode::DebugStringLevel::kLevel4);
       return new_value_node;
     }
   }
@@ -452,7 +452,7 @@ AnfNodePtr PynativeEliminater::OperatorHandle2(const PatternNode<AnfNodePtr> &ar
       auto value_node = rep->cast<ValueNodePtr>();
       auto new_value_node = NewValueNode(FillZero(value_node->value(), node));
       new_value_node->set_has_new_value(value_node->has_new_value());
-      MS_LOG(DEBUG) << "Zeros_like replace ok 2 " << rep->DebugString(4);
+      MS_LOG(DEBUG) << "Zeros_like replace ok 2 " << rep->DebugString(AnfNode::DebugStringLevel::kLevel4);
       return new_value_node;
     }
   }
@@ -485,7 +485,7 @@ AnfNodePtr PynativeEliminater::OperatorHandle4(const PatternNode<AnfNodePtr> &ar
   auto rep = (arg).GetNode(node);
   if (rep != nullptr) {
     if (rep->isa<ValueNode>()) {
-      MS_LOG(DEBUG) << "Rep is " << rep->DebugString(4);
+      MS_LOG(DEBUG) << "Rep is " << rep->DebugString(AnfNode::DebugStringLevel::kLevel4);
       ValueNodePtr new_node;
       auto value_node = rep->cast<ValueNodePtr>();
       auto rep1 = (arg1).GetNode(node);
@@ -499,7 +499,7 @@ AnfNodePtr PynativeEliminater::OperatorHandle4(const PatternNode<AnfNodePtr> &ar
           new_node->set_has_new_value(value_node->has_new_value());
         }
       }
-      MS_LOG(DEBUG) << "Fill getitem  replace ok " << new_node->DebugString(4);
+      MS_LOG(DEBUG) << "Fill getitem  replace ok " << new_node->DebugString(AnfNode::DebugStringLevel::kLevel4);
       return new_node;
     }
   }
@@ -507,7 +507,7 @@ AnfNodePtr PynativeEliminater::OperatorHandle4(const PatternNode<AnfNodePtr> &ar
 }
 
 AnfNodePtr PynativeEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
-  MS_LOG(DEBUG) << "Start replace node " << node->DebugString(4);
+  MS_LOG(DEBUG) << "Start replace node " << node->DebugString(AnfNode::DebugStringLevel::kLevel4);
   PatternNode<AnfNodePtr> symbol_str_vnode;
   PatternNode<AnfNodePtr> c_vnode;
   PatternNode<AnfNodePtr> zeros_like_vnode;
@@ -524,7 +524,7 @@ AnfNodePtr PynativeEliminater::operator()(const OptimizerPtr &, const AnfNodePtr
       return new_value_node;
     }
   }
-  MS_LOG(DEBUG) << "End replace 1 " << node->DebugString(4);
+  MS_LOG(DEBUG) << "End replace 1 " << node->DebugString(AnfNode::DebugStringLevel::kLevel4);
   // {prim:getattr, {prim::resolve, SymbolStr, zeros_like}, Xy} ->Tensor(0, shape(Xy))
   auto resolve1 = PPrimitive(prim::kPrimResolve, symbol_str_vnode, zeros_like_vnode);
   auto pattern1 = PCNode(resolve1, arg);
@@ -559,7 +559,7 @@ AnfNodePtr PynativeEliminater::operator()(const OptimizerPtr &, const AnfNodePtr
     }
   }
 
-  MS_LOG(DEBUG) << "End Replace " << node->DebugString(4);
+  MS_LOG(DEBUG) << "End Replace " << node->DebugString(AnfNode::DebugStringLevel::kLevel4);
   return nullptr;
 }
 

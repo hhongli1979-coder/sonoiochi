@@ -20,6 +20,7 @@
 #include "debug/profiler/profiling.h"
 #include "runtime/pipeline/pipeline.h"
 #include "utils/file_utils.h"
+#include "kernel/ascend/pyboost/aclnn_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -215,6 +216,11 @@ bool LazyFusionKernelAscend::HasTensor(const TensorPtr &x) const {
   return ops_map_.find(device_addr.get()) != ops_map_.end();
 }
 
+void *LazyFusionKernelAscend::AllocWorkspace(uint64_t size) {
+  auto mem = std::make_shared<kernel::pyboost::MemBlock>(device_context_, size, stream_id_);
+  return mem->ptr_;
+}
+
 void LazyFusionKernelAscend::Launch() {
   MS_LOG(INFO) << "Run launch task dvm kernel start, kernel id is " << id() << " " << this;
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeLaunchTask,
@@ -228,13 +234,6 @@ void LazyFusionKernelAscend::Launch() {
   }
   if (LazyFusionFlags::GetInstance().synchronize && !device::ascend::AscendStreamMng::GetInstance().SyncAllStreams()) {
     MS_LOG(EXCEPTION) << "SyncStream failed for dvm kernel, kernel id is " << id() << " " << this;
-  }
-  if (!cross_stream_addrs_.empty()) {
-    auto &ms = device::HalResManager::GetInstance().GetMultiStreamController(device_context_->DeviceName());
-    ms->Refresh();
-    auto task_id_on_stream = ms->LaunchTaskIdOnStream(stream_id_);
-    ms->RecordEvent(task_id_on_stream, stream_id_, cross_stream_addrs_);
-    cross_stream_addrs_.clear();
   }
   ClearKernel();
   MS_LOG(INFO) << "Run launch task dvm kernel end, kernel id is " << id() << " " << this;
@@ -321,6 +320,13 @@ void LazyFusionKernelAscend::Flush() {
       // Launch
       ClearGraph();
       runtime::OpExecutor::DispatchLaunchTask([this]() { Launch(); });
+      if (!cross_stream_addrs_.empty()) {
+        auto &ms = device::HalResManager::GetInstance().GetMultiStreamController(
+          device_context_->device_context_key().device_name_);
+        ms->Refresh();
+        auto task_id_on_stream = ms->LaunchTaskIdOnStream(stream_id_);
+        ms->RecordEvent(task_id_on_stream, stream_id_, cross_stream_addrs_);
+      }
     }
     MS_LOG(INFO) << "Run device task dvm kernel end, kernel id is " << id() << " " << this;
   });

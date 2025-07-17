@@ -209,6 +209,7 @@ def test_simulation_graph():
     os.environ["MS_SIMULATION_LEVEL"] = "0"
     os.environ["RANK_SIZE"] = "32"
     os.environ["RANK_ID"] = "1"
+    context.set_context(jit_level='O0')
     init()
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     net = DenseNet()
@@ -228,6 +229,7 @@ def test_run_graph():
     os.environ["MS_SIMULATION_LEVEL"] = "1"
     os.environ["RANK_SIZE"] = "32"
     os.environ["RANK_ID"] = "1"
+    context.set_context(jit_level='O0')
     init()
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     net = DenseNet()
@@ -252,6 +254,7 @@ def test_build_model_with_dataset():
     os.environ["MS_SIMULATION_LEVEL"] = "1"
     os.environ["RANK_SIZE"] = "32"
     os.environ["RANK_ID"] = "1"
+    context.set_context(jit_level='O0')
     init()
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     net = DenseNet()
@@ -268,7 +271,7 @@ def test_build_model_with_dataset():
     os.environ["MS_SIMULATION_LEVEL"] = ""
 
 
-@arg_mark(plat_marks=["platform_ascend"], level_mark="level0", card_mark="onecard", essential_mark="essential")
+@arg_mark(plat_marks=["platform_ascend"], level_mark="level1", card_mark="onecard", essential_mark="essential")
 def test_simu_execute_graph():
     """
     Feature: simulation level.
@@ -278,6 +281,7 @@ def test_simu_execute_graph():
     os.environ["MS_SIMULATION_LEVEL"] = "3"
     os.environ["RANK_SIZE"] = "32"
     os.environ["RANK_ID"] = "1"
+    context.set_context(jit_level='O0')
     init()
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", enable_parallel_optimizer=True)
     net = DenseNet()

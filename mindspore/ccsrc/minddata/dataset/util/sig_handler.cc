@@ -17,16 +17,28 @@
 
 #if !defined(_WIN32) && !defined(_WIN64)
 #include <sys/wait.h>
+#include <sys/msg.h>
+#include <sys/shm.h>
 #endif
 
 #include <csignal>
-#include <set>
 #include <unordered_map>
+#include <vector>
 
 #include "minddata/dataset/util/task_manager.h"
 
 namespace mindspore::dataset {
-static std::unordered_map<int64_t, std::set<int>> worker_groups = {};
+static std::unordered_map<int64_t, std::vector<int>> worker_groups = {};
+
+// The shm_id & msg_id will be registered when the worker process run
+// key: the process id
+// value: the shm_id / msg_id
+// Scenario 1: When the main process is killed, the worker process will release shm & msg in SIGTERMHandler
+// Scenario 2: When the worker process is killed, the main process will release shm & msg in SIGCHLDHandler
+std::mutex shm_mgs_id_mtx_;                      // lock for g_shm_id & g_msg_id
+static std::map<std::string, int32_t> g_shm_id;  // used by map / batch multiprocess mode data transfer
+static std::map<std::string, int32_t> g_msg_id;  // used by map / batch multiprocess mode data transfer
+
 #if !defined(_WIN32) && !defined(_WIN64)
 /// \brief Set handler for the specified signal.
 /// \param[in] signal The signal to set handler.
@@ -53,6 +65,50 @@ void SIGINTHandler(int signal, siginfo_t *info, void *context) {
   TaskManager::WakeUpWatchDog();
 }
 
+/// \brief Release the shared memory and message queue when got signal TERM / CHLD
+void ReleaseShmAndMsg() {
+  std::string current_pid = std::to_string(getpid());
+
+  {
+    std::lock_guard<std::mutex> lock(shm_mgs_id_mtx_);
+    // release the shm & msg used by the current process when the main process is killed
+    for (auto &item : g_shm_id) {
+      // so just release the shm used by the current process
+      // scenario 1: for the thread in main process, the item.first is "MainProcessPID_WorkerPID"
+      // scenario 2: for the worker process, the item.first is "WorkerPID"
+      if (item.first.find(current_pid) == std::string::npos) {
+        continue;
+      }
+      if (item.second != -1) {
+        if (shmctl(item.second, IPC_RMID, NULL) == -1 && errno != EINVAL) {
+          MS_LOG(ERROR) << "shmctl shm_id: " << std::to_string(item.second)
+                        << " error. Errno: " << std::to_string(errno);
+        } else {
+          MS_LOG(INFO) << "Delete shared memory with shm_id: " << std::to_string(item.second) << " successfully.";
+        }
+        g_shm_id[item.first] = -1;
+      }
+    }
+
+    for (auto &item : g_msg_id) {
+      // so just release the msg used by the current process
+      // scenario 1: for the thread in main process, the item.first is "MainProcessPID_WorkerPID"
+      // scenario 2: for the worker process, the item.first is "WorkerPID"
+      if (item.first.find(current_pid) == std::string::npos) {
+        continue;
+      }
+      if (item.second != -1) {
+        if (msgctl(item.second, IPC_RMID, 0) == -1 && errno != EINVAL) {
+          MS_LOG(ERROR) << "Delete msg queue id: " << std::to_string(item.second) << " failed.";
+        } else {
+          MS_LOG(INFO) << "Delete msg queue id: " << std::to_string(item.second) << " successfully.";
+        }
+        g_msg_id[item.first] = -1;
+      }
+    }
+  }
+}
+
 /// \brief A signal handler for SIGTERM to exit the process.
 /// \details When Python exits, it may terminate the children processes before deleting our runtime.
 ///   Then the watch dog has not been aborted, it will report an error and terminate the main process.
@@ -65,6 +121,9 @@ void SIGTERMHandler(int signal, siginfo_t *info, void *context) {
     MS_LOG(ERROR) << "SIGTERMHandler expects SIGTERM signal, but got: " << strsignal(signal);
     _exit(EXIT_FAILURE);
   }
+
+  // release the shm & msg when the main process is killed
+  ReleaseShmAndMsg();
 
   if (info->si_pid == getppid()) {
     MS_LOG(INFO) << "Dataset worker process " << std::to_string(getpid())
@@ -130,7 +189,12 @@ void SIGCHLDHandler(int signal, siginfo_t *info, void *context) {
 
   for (auto &worker_group : worker_groups) {
     auto &pids = worker_group.second;
-    for (const auto &pid : pids) {
+    int ppid = pids[0];
+    if (getpid() != ppid) {
+      continue;  // this worker group is not the children of current process
+    }
+    for (auto i = 1; i < pids.size(); ++i) {
+      int pid = pids[i];
       siginfo_t sig_info{};
       sig_info.si_pid = 0;
       auto error = waitid(P_PID, pid, &sig_info, WEXITED | WNOHANG | WNOWAIT);
@@ -164,11 +228,15 @@ void SIGCHLDHandler(int signal, siginfo_t *info, void *context) {
       auto pids_to_kill = pids;
       pids.clear();  // Clear the monitoring status of the process group before performing a termination.
       for (const auto &pid_to_kill : pids_to_kill) {
-        if (pid_to_kill != pid) {
+        if (pid_to_kill != ppid && pid_to_kill != pid) {
           MS_LOG(INFO) << "Terminating child process: " << pid_to_kill;
           kill(pid_to_kill, SIGTERM);
         }
       }
+
+      // release the shm & msg when the worker process is killed
+      ReleaseShmAndMsg();
+
       MS_LOG(ERROR) << msg << " Main process will be terminated.";
       kill(getpid(), SIGTERM);
       // In case the signal is not responded, return here
@@ -200,7 +268,7 @@ void RegisterWorkerHandlers() {
 #endif
 }
 
-std::string GetPIDsString(const std::set<int> &pids) {
+std::string GetPIDsString(const std::vector<int> &pids) {
   std::string pids_string = "[";
   for (auto itr = pids.begin(); itr != pids.end(); ++itr) {
     if (itr != pids.begin()) {
@@ -212,7 +280,7 @@ std::string GetPIDsString(const std::set<int> &pids) {
   return pids_string;
 }
 
-void RegisterWorkerPIDs(int64_t id, const std::set<int> &pids) {
+void RegisterWorkerPIDs(int64_t id, const std::vector<int> &pids) {
   MS_LOG(INFO) << "Watch dog starts monitoring process(es): " << GetPIDsString(pids);
   worker_groups[id] = pids;
 }
@@ -220,5 +288,15 @@ void RegisterWorkerPIDs(int64_t id, const std::set<int> &pids) {
 void DeregisterWorkerPIDs(int64_t id) {
   MS_LOG(INFO) << "Watch dog stops monitoring process(es): " << GetPIDsString(worker_groups[id]);
   (void)worker_groups.erase(id);
+}
+
+void RegisterShmIDAndMsgID(std::string pid, int32_t shm_id, int32_t msg_id) {
+  {
+    std::lock_guard<std::mutex> lock(shm_mgs_id_mtx_);
+    g_shm_id[pid] = shm_id;
+    g_msg_id[pid] = msg_id;
+  }
+  MS_LOG(INFO) << "Update the shm_id to " << std::to_string(shm_id) << ", msg_id to " << std::to_string(msg_id)
+               << " for pid: " << pid;
 }
 }  // namespace mindspore::dataset

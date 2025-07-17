@@ -100,6 +100,7 @@ using CacheTuple = std::tuple<uint64_t, mindspore::device::ascend::aclOpExecutor
       return std::make_tuple(ws_size, executor, cache, release_func, update_func);                     \
     } else {                                                                                           \
       MS_LOG(INFO) << "Api " << api_str << " miss cache, with hash id:" << hash_id;                    \
+      MS_VLOG(VL_ACLNN_OP) << "Api " << api_str << " miss cache, with hash id:" << hash_id;            \
       auto [ws_size, executor, cache, fail_cache] = GEN_EXECUTOR_FOR_RESIZE(api_str, args...);         \
       auto update_func = std::function<void()>(nullptr);                                               \
       if (hash_id != 0 && !fail_cache) {                                                               \
@@ -135,12 +136,13 @@ using CacheTuple = std::tuple<uint64_t, mindspore::device::ascend::aclOpExecutor
     static std::list<CacheTuple> hash_cache_;                                                                     \
     static size_t capacity_{1024};                                                                                \
     static std::mutex mutex_;                                                                                     \
-    static int64_t capaticy_from_user = ops::GetCacheCapaticy();                                                  \
+    static int64_t capaticy_from_user = device::ascend::GetCacheCapaticy();                                       \
     static bool not_set_capaticy = true;                                                                          \
     if (capaticy_from_user >= 0 && not_set_capaticy) {                                                            \
       capacity_ = LongToSize(capaticy_from_user);                                                                 \
       not_set_capaticy = false;                                                                                   \
       MS_LOG(INFO) << "Set aclnn cache queue length of pyboost to " << capacity_;                                 \
+      MS_VLOG(VL_ACLNN_OP) << "Set aclnn cache queue length of pyboost to " << capacity_;                         \
     }                                                                                                             \
     runtime::ProfilerRecorder aclnn_profiler(runtime::ProfilerModule::kPynative,                                  \
                                              runtime::ProfilerEvent::kPyBoostLaunchAclnn, aclnn_name, false);     \
@@ -168,15 +170,30 @@ using CacheTuple = std::tuple<uint64_t, mindspore::device::ascend::aclOpExecutor
     }                                                                                                             \
   } while (false)
 
-#define LAUNCH_KERNEL(aclnn_name, ws_ptr, ws_size, executor, stream, update_func)                                     \
-  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeLaunchTask, \
-                                     aclnn_name, false);                                                              \
-  if (update_func != nullptr) {                                                                                       \
-    update_func();                                                                                                    \
-  }                                                                                                                   \
-  MS_LOG(DEBUG) << "launch task start, " << aclnn_name;                                                               \
-  RUN_OP_API_SYNC(aclnn_name, ws_ptr, ws_size, executor, stream);                                                     \
-  MS_LOG(DEBUG) << "launch task end, " << aclnn_name;
+#define LAUNCH_KERNEL(name, ws_ptr, ws_size, executor, stream, update_func)                               \
+  runtime::OpExecutor::DispatchLaunchTask(                                                                \
+    [aclnn_name = name, workspace = ws_ptr, ws_size, executor, stream, update_func]() {                   \
+      runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,                              \
+                                         runtime::ProfilerEvent::kPyNativeLaunchTask, aclnn_name, false); \
+      if (update_func != nullptr) {                                                                       \
+        update_func();                                                                                    \
+      }                                                                                                   \
+      MS_LOG(DEBUG) << "launch task start, " << aclnn_name;                                               \
+      RUN_OP_API_SYNC(aclnn_name, workspace, ws_size, executor, stream);                                  \
+      MS_LOG(DEBUG) << "launch task end, " << aclnn_name;                                                 \
+    })
+
+#define LAUNCH_KERNEL_NO_WS(aclnn_name, executor, stream, update_func)                                  \
+  runtime::OpExecutor::DispatchLaunchTask([aclnn_name, executor, stream, update_func]() {               \
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,                              \
+                                       runtime::ProfilerEvent::kPyNativeLaunchTask, aclnn_name, false); \
+    if (update_func != nullptr) {                                                                       \
+      update_func();                                                                                    \
+    }                                                                                                   \
+    MS_LOG(DEBUG) << "launch task start, " << aclnn_name;                                               \
+    RUN_OP_API_SYNC(aclnn_name, nullptr, 0, executor, stream);                                          \
+    MS_LOG(DEBUG) << "launch task end, " << aclnn_name;                                                 \
+  })
 
 #define LAUNCH_ACLNN_SYNC(aclnn_api, device_context, stream_id, ...)                                          \
   [](const std::string &aclnn_name, const device::DeviceContext *device_context, size_t real_stream_id,       \
@@ -190,15 +207,15 @@ using CacheTuple = std::tuple<uint64_t, mindspore::device::ascend::aclOpExecutor
     static std::list<CacheTuple> hash_cache_;                                                                 \
     static size_t capacity_{1024};                                                                            \
     static std::mutex mutex_;                                                                                 \
-    static int64_t capaticy_from_user = ops::GetCacheCapaticy();                                              \
+    static int64_t capaticy_from_user = device::ascend::GetCacheCapaticy();                                   \
     static bool not_set_capaticy = true;                                                                      \
     REGISTER_SYNC_OP(aclnn_name);                                                                             \
     if (capaticy_from_user >= 0 && not_set_capaticy) {                                                        \
       capacity_ = LongToSize(capaticy_from_user);                                                             \
       not_set_capaticy = false;                                                                               \
       MS_LOG(INFO) << "Set aclnn cache queue length of pyboost to " << capacity_;                             \
+      MS_VLOG(VL_ACLNN_OP) << "Set aclnn cache queue length of pyboost to " << capacity_;                     \
     }                                                                                                         \
-    runtime::Pipeline::Get().WaitForward();                                                                   \
     runtime::ProfilerRecorder aclnn_profiler(runtime::ProfilerModule::kPynative,                              \
                                              runtime::ProfilerEvent::kPyBoostLaunchAclnn, aclnn_name, false); \
     auto stream_ptr = device_context->device_res_manager_->GetStream(real_stream_id);                         \
@@ -207,11 +224,12 @@ using CacheTuple = std::tuple<uint64_t, mindspore::device::ascend::aclOpExecutor
     auto executor_handle = std::get<1>(return_values);                                                        \
     auto update_function = std::get<4>(return_values);                                                        \
     if (ws_size == 0) {                                                                                       \
-      LAUNCH_KERNEL(aclnn_name, nullptr, 0, executor_handle, stream_ptr, update_function);                    \
+      LAUNCH_KERNEL_NO_WS(aclnn_name, executor_handle, stream_ptr, update_function);                          \
     } else {                                                                                                  \
       auto work_ptr = std::make_shared<kernel::pyboost::MemBlock>(device_context, ws_size, real_stream_id);   \
       LAUNCH_KERNEL(aclnn_name, work_ptr->ptr_, ws_size, executor_handle, stream_ptr, update_function);       \
     }                                                                                                         \
+    runtime::Pipeline::Get().launch_stage()->Wait();                                                          \
     if (!device::ascend::AscendStreamMng::GetInstance().SyncStream(stream_ptr)) {                             \
       MS_LOG(EXCEPTION) << "SyncStream failed for op " << aclnn_name;                                         \
     }                                                                                                         \

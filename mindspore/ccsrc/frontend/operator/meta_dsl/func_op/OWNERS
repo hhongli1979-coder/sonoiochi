@@ -1,0 +1,14 @@
+approvers:
+- ginfung #
+- huangbingjian
+- Margaret_wangrui
+- zh_qh
+- liangchenghui
+- panzhihui1
+- probiotics_53
+
+reviewers:
+- chaijinwei
+
+options:
+    no_parent_owners: true

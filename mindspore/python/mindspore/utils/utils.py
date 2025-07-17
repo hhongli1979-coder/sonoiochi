@@ -125,8 +125,10 @@ class TftHandle:
             **kwargs: Reserved parameters.
         """
         tft_env = os.getenv("MS_ENABLE_TFT", "")
-        if all(v not in tft_env for v in ("TTP:1", "UCE:1", "ARF:1", "TSP:1")):
-            raise ValueError("MindIO TFT regitster need custom switch on[MS_ENABLE_TFT='{TTP:1,UCE:1,ARF:1,TSP:1}']!")
+        tft_opts = ["TTP:1", "UCE:1", "HCCE:1", "ARF:1", "TSP:1"]
+        tft_enabled = any([opt in tft_env for opt in tft_opts])
+        if not tft_enabled:
+            raise ValueError("MindIO TFT regitster need custom switch on[MS_ENABLE_TFT='{%s}']!" % ",".join(tft_opts))
         if "ARF:1" in tft_env:
             logger.warning(f"Disable hccl watchdog when using ARF.")
             context.set_context(ascend_config={"hccl_watchdog": False})
@@ -135,11 +137,9 @@ class TftHandle:
                 os.environ["MS_ENABLE_TFT"] = "{TTP:1,ARF:1}"
             os.environ["MS_ENABLE_RECOVERY"] = "1"
 
-        mode = context.get_context("mode")
         device_target = context.get_context("device_target")
-        if device_target != "Ascend" or mode != context.GRAPH_MODE:
-            logger.warning(f"MindIO adataper only support on Ascend device with GRAPH Mode!"
-                           f"device:{device_target}, run mode: {mode}")
+        if device_target != "Ascend":
+            logger.warning(f"MindIO adataper only support on Ascend device but got device {device_target}!")
             return
 
         ctrl_port = int(os.getenv("MS_TFT_PORT"))

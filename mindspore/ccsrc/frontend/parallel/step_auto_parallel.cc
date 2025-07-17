@@ -107,7 +107,7 @@ bool IsSkipAutoParallel(const FuncGraphPtr &root, const std::string &strategy_se
   root->set_flag(kHasShard, HasCellShard(root));
   std::string parallel_mode = ParallelContext::GetInstance()->parallel_mode();
   if (root->has_flag(kSkipAutoParallelCompile) || parallel_mode != kAutoParallel ||
-      root->has_flag(AUTO_PARALLEL_RUN_ONCE_ONLY) || HasNestedMetaFg(root)) {
+      root->has_flag(AUTO_PARALLEL_RUN_ONCE_ONLY)) {
     return true;
   }
 
@@ -119,9 +119,6 @@ bool IsSkipAutoParallel(const FuncGraphPtr &root, const std::string &strategy_se
   if (root->has_flag(kSharded)) {
     return false;
   }
-  if (parallel::IsPynativeParallel() && !root->has_flag(kHasShard)) {
-    return true;
-  }
 
   if ((is_pre_action && strategy_search_mode == kDynamicProgramming) ||
       (!is_pre_action && strategy_search_mode != kDynamicProgramming)) {
@@ -130,13 +127,9 @@ bool IsSkipAutoParallel(const FuncGraphPtr &root, const std::string &strategy_se
   return false;
 }
 
-bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
-  MSLogTime msTime;
-  msTime.Start();
-  // Mode 'dynamic programming' will run after pipeline_split, others don't.
-  MS_EXCEPTION_IF_NULL(root);
+bool PreprocessRootGraph(const FuncGraphPtr &root) {
+  bool changes = false;
   bool is_pre_action = !root->has_flag(AUTO_PARALLEL_FINISH_PRE_ACTION);
-  bool changes;
   if (is_pre_action) {
     root->set_flag(AUTO_PARALLEL_FINISH_PRE_ACTION, true);
     auto manager = root->manager();
@@ -147,58 +140,46 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
       root->set_flag(kTraining, true);
     }
     changes = true;
-  } else {
-    changes = false;
   }
+  return changes;
+}
 
-#if defined(__linux__) && defined(WITH_BACKEND)
-  if (ps::Util::IsRoleOfPServer() || ps::Util::IsRoleOfScheduler()) {
-    return changes;
-  }
-#endif
-  MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
+bool SkipAutoParallel(const FuncGraphPtr &root, const std::string &strategy_search_mode, bool is_pre_action,
+                      MSLogTime msTime) {
   // control whether use model_parallel mode
-  std::string strategy_search_mode = ParallelContext::GetInstance()->strategy_search_mode();
   bool is_skip = IsSkipAutoParallel(root, strategy_search_mode, is_pre_action);
   if (is_skip && !ParallelContext::GetInstance()->direct_split()) {
     msTime.End();
     uint64_t time = msTime.GetRunTimeUS();
     MS_LOG(INFO) << "Now leaving step auto parallel, used time: " << time << " us";
-    return changes;
+    return true;
   }
-  MS_LOG(INFO) << "search_mode: " << strategy_search_mode;
+  return false;
+}
 
-#ifdef ENABLE_DUMP_IR
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  if (context->CanDump(kIntroductory)) {
-    DumpGraph(root, std::string(STEP_AUTO_PARALLEL_BEGIN));
-  }
-#endif
-  MS_LOG(INFO) << "Now entering step auto parallel";
-  TOTAL_OPS = 0;
-  AnfNodePtr ret = root->get_return();
+std::vector<AnfNodePtr> GetAllNodesForParallel(const FuncGraphPtr &root, const AnfNodePtr &ret) {
   std::vector<AnfNodePtr> all_nodes;
   if (CheckShardingPropagation()) {
     all_nodes = TopoSort(ret, SuccDeeperSimple);
-  } else {
-    all_nodes = DeepScopedGraphSearch(ret);
   }
 
-  // insert Virtual Dataset if not exist
-  if (ParallelInit() != SUCCESS) {
-    MS_LOG(EXCEPTION) << "Parallel init failed";
-  }
-  if (!mindspore::pipeline::HasVirtualDataset(all_nodes)) {
-    mindspore::pipeline::InsertVirtualDataset(root, all_nodes);
-  }
-  // redo deepscoped search again to connected the Virtual Dataset into the graph
-  if (CheckShardingPropagation()) {
-    all_nodes = TopoSort(ret, SuccDeeperSimple);
-  } else {
+  // merge concat slice for recursive propagation
+  if (!CheckShardingPropagation()) {
+    MS_EXCEPTION_IF_NULL(root);
+    auto manager = root->manager();
+    MS_EXCEPTION_IF_NULL(manager);
+    MS_EXCEPTION_IF_NULL(ret);
     all_nodes = DeepScopedGraphSearch(ret);
+    bool merged = MergeConcatSlice(all_nodes, manager);
+    if (merged) {
+      all_nodes = TopoSort(ret, SuccDeeperSimple);
+    }
   }
+  return all_nodes;
+}
 
+void InferParallelStrategy(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes,
+                           const std::string &strategy_search_mode) {
   if (strategy_search_mode == kRecursiveProgramming &&
       ((g_device_manager->DeviceNum() & (g_device_manager->DeviceNum() - 1)) != 0)) {
     MS_LOG(EXCEPTION)
@@ -211,22 +192,68 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
 
   // set grad accumulation step
   SetGradAccumulationStep(all_nodes);
+
   // mark the forward cnodes, parallel only care these nodes
   MarkForwardCNode(root);
 
   ExceptionIfHasCommunicationOp(all_nodes);
 
+  std::vector<AnfNodePtr> final_all_nodes = all_nodes;
   if (IsInsertVirtualOutput(root)) {
     InsertVirtualOutput(root, all_nodes);
-    AnfNodePtr ret_after = root->get_return();
+    const AnfNodePtr &ret_after = root->get_return();
     MS_EXCEPTION_IF_NULL(ret_after);
-    all_nodes = DeepScopedGraphSearch(ret_after);
+    final_all_nodes = DeepScopedGraphSearch(ret_after);
   }
 
   // search parallelization strategy
-  SearchParallelStrategy(strategy_search_mode, root, all_nodes);
+  SearchParallelStrategy(strategy_search_mode, root, final_all_nodes);
   root->set_flag(AUTO_PARALLEL_RUN_ONCE_ONLY, true);
+}
 
+bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
+  MSLogTime msTime;
+  msTime.Start();
+
+  // Mode 'dynamic programming' will run after pipeline_split, others don't.
+  MS_EXCEPTION_IF_NULL(root);
+  bool is_pre_action = !root->has_flag(AUTO_PARALLEL_FINISH_PRE_ACTION);
+  bool changes = PreprocessRootGraph(root);
+#if defined(__linux__) && defined(WITH_BACKEND)
+  if (ps::Util::IsRoleOfPServer() || ps::Util::IsRoleOfScheduler()) {
+    return changes;
+  }
+#endif
+  MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
+  std::string strategy_search_mode = ParallelContext::GetInstance()->strategy_search_mode();
+  if (SkipAutoParallel(root, strategy_search_mode, is_pre_action, msTime)) {
+    return changes;
+  }
+  MS_LOG(INFO) << "search_mode: " << strategy_search_mode;
+#ifdef ENABLE_DUMP_IR
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  if (context->CanDump(kIntroductory)) {
+    DumpGraph(root, std::string(STEP_AUTO_PARALLEL_BEGIN));
+  }
+#endif
+  MS_LOG(INFO) << "Now entering step auto parallel";
+  TOTAL_OPS = 0;
+  AnfNodePtr ret = root->get_return();
+  std::vector<AnfNodePtr> all_nodes = GetAllNodesForParallel(root, ret);
+
+  // insert Virtual Dataset if not exist
+  if (ParallelInit() != SUCCESS) {
+    MS_LOG(EXCEPTION) << "Parallel init failed";
+  }
+  if (!mindspore::pipeline::HasVirtualDataset(all_nodes)) {
+    mindspore::pipeline::InsertVirtualDataset(root, all_nodes);
+  }
+
+  // redo deepscoped search again to connected the Virtual Dataset into the graph
+  all_nodes = CheckShardingPropagation() ? TopoSort(ret, SuccDeeperSimple) : DeepScopedGraphSearch(ret);
+
+  InferParallelStrategy(root, all_nodes, strategy_search_mode);
   msTime.End();
   uint64_t time = msTime.GetRunTimeUS();
   MS_LOG(INFO) << "Now leaving step auto parallel, used time: " << time << " us";
@@ -798,6 +825,7 @@ Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_no
       continue;
     }
     auto prim = GetValueNode<PrimitivePtr>(prim_anf_node);
+    MS_EXCEPTION_IF_NULL(prim);
     auto search_cnode = from_cnode_to_info.find(cnode->UniqueIdThroughCopy() + prim->name());
     bool op_in_map = search_cnode != from_cnode_to_info.cend();
 
@@ -897,6 +925,8 @@ void CreateEdgeBetweenTwoOps(const OperatorInfoPtr &prev_op_info, const Operator
                              size_t *edge_count) {
   MS_EXCEPTION_IF_NULL(prev_op_info);
   MS_EXCEPTION_IF_NULL(node_op_info);
+  MS_EXCEPTION_IF_NULL(prim);
+
   std::string edge_name = prev_op_info->name() + OPERATOR_TO_OPERATOR_CONNECTOR + node_op_info->name();
   // If the edge between these two operators already has been added, then the edge will not be added again.
   if (entire_costgraph->IsEdgeInCostGraph(edge_name, output_index, input_index - 1)) {
@@ -979,8 +1009,10 @@ static void ConstructCNodeCostGraphEdges(const mindspore::CNodePtr &cnode, const
   auto &inputs = cnode->inputs();
   ValueNodePtr prim_anf_node = inputs[0]->cast<ValueNodePtr>();
   PrimitivePtr prim = GetValueNode<PrimitivePtr>(prim_anf_node);
+  MS_EXCEPTION_IF_NULL(prim);
   size_t edge_count = 0;
   auto node_op_info = cnode->user_data<OperatorInfo>();
+  MS_EXCEPTION_IF_NULL(node_op_info);
 
   for (size_t i = 1; i < inputs.size(); ++i) {
     AnfNodePtr prev_node = inputs[i];
@@ -1003,16 +1035,21 @@ static void ConstructCNodeCostGraphEdges(const mindspore::CNodePtr &cnode, const
     while (IsCarePrevCNode(prev_cnode, prev_prim)) {
       if (IsValueNode<FuncGraph>(prev_cnode->input(0))) {
         auto graph = GetValueNode<FuncGraphPtr>(prev_cnode->input(0));
+        MS_EXCEPTION_IF_NULL(graph);
         auto output = graph->output();
         MS_EXCEPTION_IF_NULL(output);
         prev_cnode = output->cast<CNodePtr>();
         (void)CrossInterNode(&prev_cnode, &prev_prim_anf_node, &prev_prim);
+        continue;
       } else if (IsAutoParallelCareNode(prev_cnode)) {
         auto prev_op_info = prev_cnode->user_data<OperatorInfo>();
         CreateEdgeBetweenTwoOps(prev_op_info, node_op_info, cnode, prev_cnode, prim, prev_prim, output_index, i,
                                 &edge_count);
         break;
-      } else if (prev_prim->name() == prim::kPrimTupleGetItem->name()) {
+      }
+
+      MS_EXCEPTION_IF_NULL(prev_prim);
+      if (prev_prim->name() == prim::kPrimTupleGetItem->name()) {
         // In this case, 'prev_anf_node' is 'tuple_getitem', the actual precursor node is node before
         // this 'tuple_getitem'
         output_index = LongToSize(GetValue<int64_t>(GetValueNode(prev_cnode->input(2))));
@@ -1167,8 +1204,9 @@ void AugmentCostGraph(const std::vector<AnfNodePtr> &all_nodes) {
         continue;
       }
       auto input_index = target.second;
-      (void)target_without_duplicate.insert(std::to_string(input_index) +
-                                            target_cnode->user_data<OperatorInfo>()->name());
+      auto target_cnode_info = target_cnode->user_data<OperatorInfo>();
+      MS_EXCEPTION_IF_NULL(target_cnode_info);
+      (void)target_without_duplicate.insert(std::to_string(input_index) + target_cnode_info->name());
     }
     if (target_without_duplicate.size() <= 1 || parameter_name.empty()) {
       continue;
@@ -1414,8 +1452,10 @@ std::vector<std::vector<std::string>> RecInputTensorNames(const std::map<std::st
 }
 
 CNodePtr GetInternalOperatorInfo(const CNodePtr &cnode, const ValueNodePtr &prim_anf_node) {
-  auto prim = GetValueNode<PrimitivePtr>(prim_anf_node);
   MS_EXCEPTION_IF_NULL(cnode);
+  auto prim = GetValueNode<PrimitivePtr>(prim_anf_node);
+  MS_EXCEPTION_IF_NULL(prim);
+
   if (prim->name() == prim::kPrimTupleGetItem->name() || prim->name() == DEPEND) {
     auto prev_cnode = cnode->input(1)->cast<CNodePtr>();
     if (prev_cnode == nullptr || !IsValueNode<Primitive>(prev_cnode->input(0))) {
@@ -1425,6 +1465,7 @@ CNodePtr GetInternalOperatorInfo(const CNodePtr &cnode, const ValueNodePtr &prim
       size_t out_index = 0;
       out_index = LongToSize(GetValue<int64_t>(GetValueNode(prev_cnode->input(INDEX_TWO))));
       auto graph = GetValueNode<FuncGraphPtr>(prev_cnode->input(0));
+      MS_EXCEPTION_IF_NULL(graph);
       auto output = graph->output();
       MS_EXCEPTION_IF_NULL(output);
       while (IsPrimitiveCNode(output, prim::kPrimDepend)) {
@@ -1440,14 +1481,19 @@ CNodePtr GetInternalOperatorInfo(const CNodePtr &cnode, const ValueNodePtr &prim
       prev_cnode = output->cast<CNodePtr>();
     }
     MS_EXCEPTION_IF_NULL(prev_cnode);
-    auto prev_prim = prev_cnode->input(0)->cast<ValueNodePtr>()->value()->cast<PrimitivePtr>();
+    auto prev_prim_value = prev_cnode->input(0)->cast<ValueNodePtr>();
+    MS_EXCEPTION_IF_NULL(prev_prim_value);
+    auto prev_prim = prev_prim_value->value()->cast<PrimitivePtr>();
     MS_EXCEPTION_IF_NULL(prev_prim);
     while (prev_prim->name() == prim::kPrimTupleGetItem->name() || prev_prim->name() == DEPEND) {
       prev_cnode = prev_cnode->input(1)->cast<CNodePtr>();
       if (prev_cnode == nullptr || !IsValueNode<Primitive>(prev_cnode->input(0))) {
         return nullptr;
       }
-      prev_prim = prev_cnode->input(0)->cast<ValueNodePtr>()->value()->cast<PrimitivePtr>();
+      prev_prim_value = prev_cnode->input(0)->cast<ValueNodePtr>();
+      MS_EXCEPTION_IF_NULL(prev_prim_value);
+      prev_prim = prev_prim_value->value()->cast<PrimitivePtr>();
+      MS_EXCEPTION_IF_NULL(prev_prim);
     }
     return prev_cnode;
   }
@@ -1633,6 +1679,7 @@ void TmpInferForDynamicShapeInSAPP(const std::shared_ptr<Graph> &graph) {
 bool HasUserConfiguredStrategy(const std::vector<std::shared_ptr<OperatorInfo>> &ops) {
   for (auto op : ops) {
     auto prim_anf_node = GetValueNode<PrimitivePtr>(op->cnode()->input(0));
+    MS_EXCEPTION_IF_NULL(prim_anf_node);
     bool has_user_configured_strategy = prim_anf_node->HasAttr(parallel::IN_STRATEGY);
     if (has_user_configured_strategy) {
       return true;

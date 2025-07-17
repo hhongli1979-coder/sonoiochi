@@ -152,7 +152,9 @@ class AbstractActor : public OpRTActor<KernelTensor> {
   const std::vector<std::pair<size_t, ParameterInfo>> &parameter_indexs() const { return parameter_indexs_; }
 
   // Reset state for UCE.
-  virtual void ResetState() { MS_LOG(INFO) << "Actor " << GetAID().Name() << " no need to reset state."; }
+  virtual void ResetState(OpContext<KernelTensor> *const context) {
+    MS_LOG(INFO) << "Actor " << GetAID().Name() << " no need to reset state.";
+  }
   virtual void IncreaseNewRefCounts(OpContext<KernelTensor> *const context);
   virtual void IncreaseNewRefCount(const OpData<KernelTensor> *op_data) const;
 
@@ -200,7 +202,8 @@ class AbstractActor : public OpRTActor<KernelTensor> {
                       mindspore::HashMap<std::string, std::vector<OpData<KernelTensor> *>> *batch_output_data);
   // Fetch the sub actor in the fusion actor by the name.
   AbstractActor *FetchSubActorInFusionActor(const std::string &sub_actor_name) const;
-  bool IsOutputAddressPersisted(const DeviceTensor *output_device_tensor, const KernelWithIndex &output_node);
+  bool IsOutputAddressPersisted(const DeviceTensor *output_device_tensor, const KernelWithIndex &output_node,
+                                bool *need_release_mem = nullptr);
 
   // Stores info required by to_actor
   void InsertParameterIndexs(size_t to_kernel_idx, ParameterInfo cur_front_node_info);

@@ -1,5 +1,5 @@
 import numpy as np
-from tests.st.compiler.control.cases_register import case_register
+from tests.mark_utils import arg_mark
 import mindspore.context as context
 from mindspore import Tensor, jit
 from mindspore.common.parameter import Parameter
@@ -9,10 +9,10 @@ import mindspore.ops.operations as P
 import mindspore.ops.functional as F
 
 context.set_context(mode=context.GRAPH_MODE)
+context.set_context(jit_config={"jit_level": "O0"})
 
 
-@case_register.level1
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_if_by_if_basic():
     """
     Feature: Control flow
@@ -78,8 +78,7 @@ def grad_func(net, x, y):
     return F.grad(net, grad_position=(0, 1))(x, y)
 
 
-@case_register.level0
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_branch_same_shape():
     """
     Feature: control flow function.
@@ -115,8 +114,7 @@ def test_branch_same_shape():
     print(fgrad)
 
 
-@case_register.level0
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_parallel_if_add_by_zero():
     """
     Feature: AddByZero optimization in parallel if.

@@ -23,8 +23,6 @@
 #include "include/common/utils/python_adapter.h"
 #include "utils/log_adapter.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
-#include "runtime/device/kernel_runtime.h"
-#include "runtime/device/kernel_runtime_manager.h"
 #include "include/backend/distributed/ps/ps_cache/ps_data_prefetch.h"
 #include "include/backend/distributed/embedding_cache/embedding_cache_utils.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
@@ -32,6 +30,7 @@
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_symbol.h"
 #include "plugin/res_manager/ascend/hal_manager/ascend_err_manager.h"
+#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 
 namespace mindspore {
 namespace device {
@@ -65,7 +64,7 @@ bool GetAclDataType(const std::string &str_type, aclDataType *acl_type) {
 }
 
 void CheckRtRetWithError(aclError error, const std::string &msg) {
-  if (error != ACL_ERROR_NONE) {
+  if (error != ACL_SUCCESS) {
     MS_LOG(ERROR) << "Rt error: " << msg << " | Error number: " << error;
   }
 }
@@ -160,11 +159,8 @@ bool IsClosed() {
 
 AscendDataQueueDynamic::AscendDataQueueDynamic(const std::string &channel_name, const size_t capacity)
     : DataQueue(channel_name, capacity), stream_(nullptr), node_info_(nullptr) {
-  auto context_key = device_context_->device_context_key();
-  auto runtime_instance =
-    device::KernelRuntimeManager::Instance().GetKernelRuntime(context_key.device_name_, context_key.device_id_);
   node_info_ = std::make_unique<NodeInfo[]>(capacity);
-  stream_ = runtime_instance->compute_stream();
+  stream_ = device::ascend::AscendStreamMng::GetInstance().default_stream();
 }
 
 DataQueueStatus AscendDataQueueDynamic::Push(std::vector<DataQueueItem> data) {
@@ -215,7 +211,7 @@ AscendTdtQueue::AscendTdtQueue(const std::string &channel_name) : DataQueue(chan
   device_id_ = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
 
   aclError ret = CALL_ASCEND_API(aclrtSetDevice, device_id_);
-  if (ret != ACL_ERROR_NONE) {
+  if (ret != ACL_SUCCESS) {
     MS_LOG(ERROR) << "Acl open device " << device_id_ << " failed.";
   }
 
@@ -283,7 +279,7 @@ AscendTdtQueue::~AscendTdtQueue() {
     DataQueueMgr::GetInstance().Free(channel_name_);
   }
   aclError rt_ret = CALL_ASCEND_API(aclrtResetDevice, device_id_);
-  if (rt_ret != ACL_ERROR_NONE) {
+  if (rt_ret != ACL_SUCCESS) {
     MS_LOG(ERROR) << "Reset device " << device_id_ << " failed.";
   }
 }
@@ -466,6 +462,7 @@ void WingmanQueue::Close() {
 }
 
 std::shared_ptr<BlockingQueue> GetTdtWingManQueue(const PrimitivePtr &prim) {
+  MS_EXCEPTION_IF_NULL(prim);
   if (!IsGetNextOp(prim->name())) return nullptr;
   auto queue_name = GetValue<std::string>(prim->GetAttr("shared_name"));
   if (!DataQueueMgr::GetInstance().IsCreated(queue_name)) {

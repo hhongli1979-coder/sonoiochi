@@ -56,7 +56,6 @@
 #include "include/common/debug/draw.h"
 #include "backend/common/session/executor_manager.h"
 #include "backend/backend_manager/backend_manager.h"
-#include "runtime/device/kernel_runtime_manager.h"
 #include "include/backend/distributed/init.h"
 #include "debug/profiler/profiling.h"
 #include "debug/profiler/profiler.h"
@@ -445,17 +444,14 @@ bool IsPhaseLoadFromMindIR(const std::string &phase) {
   return phase.rfind(mindir_graph) != std::string::npos;
 }
 
-void SetHookForArgAbstract(const py::object &arg, abstract::AbstractBasePtr abs) {
+void SetHookForArgAbstract(const ResourcePtr &resource, const py::object &arg, abstract::AbstractBasePtr abs) {
   if (tensor::IsTensorPy(arg)) {
     auto tensor = tensor::ConvertToTensor(arg);
-    if (tensor->has_user_data("backward_hook") && !abs->has_user_data("backward_hook")) {
-      MS_LOG(DEBUG) << "set hooks for arg: " << py::str(arg) << ", abs(" << abs.get() << "): " << abs << ".";
-      auto hook_map = tensor->user_data<std::map<uint64_t, py::function>>("backward_hook");
-      auto hook_fns = std::make_shared<std::vector<py::function>>();
-      for (auto iter = hook_map->begin(); iter != hook_map->end(); iter++) {
-        hook_fns->push_back(iter->second);
-      }
-      abs->set_user_data("backward_hook", hook_fns);
+    MS_EXCEPTION_IF_NULL(tensor);
+    const auto hooks = parse::ResolveTensorHooks(resource, tensor);
+    if (hooks != nullptr) {
+      MS_LOG(DEBUG) << "Set hooks for arg: " << py::str(arg) << ", abstract: " << abs << ".";
+      abs->set_user_data(TENSOR_HOOK_MAP, hooks);
     }
   } else {
     MS_LOG(DEBUG) << "arg: " << py::str(arg) << " is not a Tensor, we only support arg of type Tensor now.";
@@ -663,16 +659,6 @@ void Pipeline::Run() {
       } else if (action.first == last_compile_action) {
         CheckInterpretNodeLineInfos();
         CacheFuncGraph(resource_);
-#ifdef WITH_BACKEND
-        MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
-        if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
-          const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-            {kAscendDevice, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-          MS_EXCEPTION_IF_NULL(device_context);
-          MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
-          device_context->GetDeprecatedInterface()->DumpProfileParallelStrategy(resource_->func_graph());
-        }
-#endif
         ResetId(resource_);
       }
       FuncGraphPtr graph = resource_->func_graph();
@@ -733,11 +719,7 @@ bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t ba
   std::string name = ms_context->backend_policy();
 #ifdef WITH_BACKEND
   if (ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
-    auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {kAscendDevice, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-    MS_EXCEPTION_IF_NULL(device_context);
-    MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
-    if (!device_context->GetDeprecatedInterface()->IsTsdOpened(ms_context)) {
+    if (ms_context->get_param<uint32_t>(MS_CTX_TSD_REF) <= 0) {
       InitPipeline();
     }
   }
@@ -874,7 +856,6 @@ void FinalizeHccl() {
   }
 #endif
   session::ExecutorManager::Instance().Clear();
-  device::KernelRuntimeManager::Instance().ClearRuntimeResource();
   device::DeviceContextManager::GetInstance().ClearDeviceContexts();
   device::DeviceContextManager::GetInstance().UnloadPlugin();
 }
@@ -1157,8 +1138,10 @@ void SwapCache(const py::object &host_, const py::object &device_, const py::obj
   }
 
   tensor::TensorPtr device = tensor::ConvertToTensor(device_);
+  MS_EXCEPTION_IF_NULL(device);
   auto in_shape = device->shape();
   tensor::TensorPtr host = tensor::ConvertToTensor(host_);
+  MS_EXCEPTION_IF_NULL(host_);
   auto type_byte = GetTypeByte(TypeIdToType(host->data_type()));
   size_t block_size_in_bytes = LongToSize(
     std::accumulate(in_shape.begin() + kIndex1, in_shape.end(), SizeToLong(type_byte), std::multiplies<int64_t>()));
@@ -1195,7 +1178,6 @@ py::object BaseRefToPyDataWithUserData(const BaseRef &value, const AbstractBaseP
   if (utils::isa<ValuePtr>(value)) {
     // Do not use abs as input to BaseRefToPyData, since the res need to be a tensor to get user data.
     auto res = BaseRefToPyData(value);
-    MS_LOG(DEBUG) << "res: " << py::str(res);
     const auto user_data = GetUserDataFromAddress(res);
     if (user_data != nullptr) {
       return user_data->obj;

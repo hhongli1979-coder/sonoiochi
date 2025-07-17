@@ -32,7 +32,9 @@
 #include "minddata/dataset/kernels/image/image_utils.h"
 #endif
 #include "minddata/dataset/engine/ir/datasetops/map_node.h"
+#include "minddata/dataset/kernels/py_func_op.h"
 #include "minddata/dataset/kernels/tensor_op.h"
+#include "minddata/dataset/util/ftok_key.h"
 #include "minddata/dataset/util/log_adapter.h"
 #include "minddata/dataset/util/random.h"
 #include "minddata/dataset/util/task_manager.h"
@@ -75,6 +77,10 @@ MapOp::MapOp(const std::vector<std::string> &in_col_names, const std::vector<std
   if (out_columns_.empty() || out_columns_[0].empty()) {
     out_columns_ = in_columns_;
   }
+
+#if !defined(_WIN32) && !defined(_WIN64)
+  ftok_keys_.resize(num_workers);
+#endif
 }
 
 // A print method typically used for debugging
@@ -390,6 +396,15 @@ Status MapOp::WorkerEntry(int32_t worker_id) {
   // let Python layer know the worker id of this thread
   if (python_multiprocessing_runtime_ != nullptr) {
     python_multiprocessing_runtime_->set_thread_to_worker(worker_id);
+
+#if !defined(_WIN32) && !defined(_WIN64)
+    // Create message queue id if not exist for two stage pipeline scenario
+    for (auto &op : tfuncs_[worker_id]) {
+      if (op->Name() == kPyFuncOp && dynamic_cast<PyFuncOp *>(op.get()) != nullptr) {
+        RETURN_IF_NOT_OK(dynamic_cast<PyFuncOp *>(op.get())->GetOrCreateMessageQueueID());
+      }
+    }
+#endif
   }
 
 #if defined(ENABLE_D)
@@ -414,6 +429,7 @@ Status MapOp::WorkerEntry(int32_t worker_id) {
   // Map op does not use child iterator, and it needs to manually handle eoe and eof's itself
   // rather than use the base-class defaults.
   while (true) {
+    Status status;
     // Handle special logic where row carries a ctrl flag.
     if (in_row.Flags() != TensorRow::kFlagNone) {
       RETURN_IF_NOT_OK(
@@ -421,7 +437,8 @@ Status MapOp::WorkerEntry(int32_t worker_id) {
       if (in_row.quit()) {
         break;
       }
-      RETURN_IF_NOT_OK(worker_out_queues_[worker_id]->EmplaceBack(std::move(in_row)));
+      status = worker_out_queues_[worker_id]->EmplaceBack(std::move(in_row));
+      RETURN_IF_NOT_OK(CheckRetAndReleaseResource(status, worker_id));
       if (in_row.wait()) {
         RETURN_IF_NOT_OK(TaskManager::FindMe()->Wait());  // wait for auto tune update workers successful
         TaskManager::FindMe()->Clear();
@@ -431,19 +448,24 @@ Status MapOp::WorkerEntry(int32_t worker_id) {
       TensorRow out_row;
       // Perform the compute function of TensorOp(s) and store the result in new_tensor_table.
 #if defined(ENABLE_D)
-      RETURN_IF_NOT_OK(WorkerCompute(in_row, &out_row, job_list, device_context, stream_id));
+      status = WorkerCompute(in_row, &out_row, job_list, device_context, stream_id);
+      RETURN_IF_NOT_OK(CheckRetAndReleaseResource(status, worker_id));
 #else
-      RETURN_IF_NOT_OK(WorkerCompute(in_row, &out_row, job_list));
+      status = WorkerCompute(in_row, &out_row, job_list);
+      RETURN_IF_NOT_OK(CheckRetAndReleaseResource(status, worker_id));
 #endif
       RETURN_IF_NOT_OK(
         CollectOpInfo(this->NameWithID(), "WorkerProcess", start_time, {{"TensorRowFlags", in_row.FlagName()}}));
       out_row.TimerRecord(NameWithID(), RowTimer::kWorkerTime, {GetMilliTimeStamp() - row_timer_start}, &in_row);
       // Push the row onto the connector for next operator to consume.
-      RETURN_IF_NOT_OK(worker_out_queues_[worker_id]->EmplaceBack(std::move(out_row)));
+      status = worker_out_queues_[worker_id]->EmplaceBack(std::move(out_row));
+      RETURN_IF_NOT_OK(CheckRetAndReleaseResource(status, worker_id));
     }
     start_time = GetSyscnt();
     // Fetch next data row and map job list
-    RETURN_IF_NOT_OK(FetchNextWork(worker_id, &in_row, &job_list));
+    // Occasionally, due to interrupt, the ReleaseResource is not triggered
+    status = FetchNextWork(worker_id, &in_row, &job_list);
+    RETURN_IF_NOT_OK(CheckRetAndReleaseResource(status, worker_id));
     RETURN_IF_NOT_OK(
       CollectOpInfo(this->NameWithID(), "WorkerGet", start_time, {{"TensorRowFlags", in_row.FlagName()}}));
     row_timer_start = GetMilliTimeStamp();
@@ -455,6 +477,13 @@ Status MapOp::WorkerEntry(int32_t worker_id) {
   RETURN_IF_NOT_OK(ReleaseResource(worker_id));
 
   return Status::OK();
+}
+
+Status MapOp::CheckRetAndReleaseResource(const Status &status, int32_t worker_id) {
+  if (status == kMDInterrupted) {
+    RETURN_IF_NOT_OK(ReleaseResource(worker_id));
+  }
+  return status;
 }
 
 #if defined(ENABLE_D)
@@ -780,44 +809,127 @@ Status MapOp::SendQuitFlagToWorker(int32_t worker_id) {
   return Status::OK();
 }
 
+#if !defined(_WIN32) && !defined(_WIN64)
 Status MapOp::AddNewWorkers(int32_t num_new_workers) {
   RETURN_IF_NOT_OK(ParallelOp::AddNewWorkers(num_new_workers));
-  for (int32_t i = 0; i < num_new_workers; i++) {
+  for (int32_t wkr_id = 0; wkr_id < num_new_workers; wkr_id++) {
     tfuncs_.push_back(std::vector<std::shared_ptr<TensorOp>>());
     (void)std::transform(
       tensor_operations_.begin(), tensor_operations_.end(), std::back_inserter(tfuncs_[tfuncs_.size() - 1]),
       [](std::shared_ptr<TensorOperation> operation) -> std::shared_ptr<TensorOp> { return operation->Build(); });
+
+    if (python_multiprocessing_runtime_ != nullptr) {
+      // add new ftok key for new workers
+      ftok_keys_.push_back(0);
+
+      // Create new ftok key for PyFunc which will be used to create msg queue and shared memory queue
+      auto new_worker_id = ftok_keys_.size() - 1;
+      auto status = GetKey(&ftok_keys_[new_worker_id]);
+      if (status != Status::OK()) {
+        MS_LOG(EXCEPTION) << status.GetErrDescription();
+      }
+      MS_LOG(INFO) << "Get new ftok key: " << std::to_string(ftok_keys_[new_worker_id])
+                   << " for worker: " << std::to_string(new_worker_id);
+
+      // Update tfuncs_
+      for (auto &op : tfuncs_[new_worker_id]) {
+        if (op->Name() == kPyFuncOp && dynamic_cast<PyFuncOp *>(op.get()) != nullptr) {
+          dynamic_cast<PyFuncOp *>(op.get())->CreateMsgQueueAndShmQueue(new_worker_id, ftok_keys_[new_worker_id]);
+        }
+      }
+    }
   }
+
   if (python_multiprocessing_runtime_ != nullptr) {
+    MS_LOG(INFO) << "Launch all workers for MapOp.";
     CHECK_FAIL_RETURN_UNEXPECTED(num_new_workers > 0, "Number of workers added should be greater than 0.");
-    python_multiprocessing_runtime_->add_new_workers(num_new_workers);
+    python_multiprocessing_runtime_->add_new_workers(num_new_workers, kMapOp, ftok_keys_);
+
+    auto worker_pids = GetMPWorkerPIDs();
+    for (int32_t wkr_id = 0; wkr_id < num_workers_; wkr_id++) {
+      // set the process id for the py_func_op
+      for (auto &op : tfuncs_[wkr_id]) {
+        if (op->Name() == kPyFuncOp && dynamic_cast<PyFuncOp *>(op.get()) != nullptr) {
+          dynamic_cast<PyFuncOp *>(op.get())->SetProcessID(worker_pids[wkr_id]);
+        }
+      }
+    }
   }
+
   return Status::OK();
 }
 
 Status MapOp::RemoveWorkers(int32_t num_workers) {
   RETURN_IF_NOT_OK(ParallelOp::RemoveWorkers(num_workers));
+
   for (int32_t i = 0; i < num_workers; i++) {
     tfuncs_.pop_back();
+    if (python_multiprocessing_runtime_ != nullptr) {
+      ftok_keys_.pop_back();
+    }
   }
+
   if (python_multiprocessing_runtime_ != nullptr) {
     CHECK_FAIL_RETURN_UNEXPECTED(num_workers > 0, "Number of workers removed should be greater than 0.");
-    python_multiprocessing_runtime_->remove_workers(num_workers);
+    python_multiprocessing_runtime_->remove_workers(num_workers, kMapOp, ftok_keys_);
+
+    auto worker_pids = GetMPWorkerPIDs();
+    for (int32_t wkr_id = 0; wkr_id < num_workers_; wkr_id++) {
+      // set the process id for the py_func_op
+      for (auto &op : tfuncs_[wkr_id]) {
+        if (op->Name() == kPyFuncOp && dynamic_cast<PyFuncOp *>(op.get()) != nullptr) {
+          dynamic_cast<PyFuncOp *>(op.get())->SetProcessID(worker_pids[wkr_id]);
+        }
+      }
+    }
   }
+
   return Status::OK();
 }
+#endif
+
 void MapOp::SetPythonMp(std::shared_ptr<PythonMultiprocessingRuntime> python_multiprocessing_runtime) {
   python_multiprocessing_runtime_ = std::move(python_multiprocessing_runtime);
+
+#if !defined(_WIN32) && !defined(_WIN64)
+  for (int32_t wkr_id = 0; wkr_id < num_workers_; wkr_id++) {
+    // Create new ftok key for PyFunc which will be used to create msg queue and shared memory queue
+    auto status = GetKey(&ftok_keys_[wkr_id]);
+    if (status != Status::OK()) {
+      MS_LOG(EXCEPTION) << status.GetErrDescription();
+    }
+    MS_LOG(INFO) << "Get new ftok key: " << std::to_string(ftok_keys_[wkr_id])
+                 << " for worker: " << std::to_string(wkr_id);
+
+    // Update tfuncs_
+    for (auto &op : tfuncs_[wkr_id]) {
+      if (op->Name() == kPyFuncOp && dynamic_cast<PyFuncOp *>(op.get()) != nullptr) {
+        dynamic_cast<PyFuncOp *>(op.get())->CreateMsgQueueAndShmQueue(wkr_id, ftok_keys_[wkr_id]);
+      }
+    }
+  }
+#endif
 }
 
+#if !defined(_WIN32) && !defined(_WIN64)
 Status MapOp::Launch() {
   // launch python multiprocessing. This will create the MP pool and shared memory if needed.
   if (python_multiprocessing_runtime_) {
     MS_LOG(DEBUG) << "Launch Python Multiprocessing for MapOp:" << id();
-    python_multiprocessing_runtime_->launch(id());
+    python_multiprocessing_runtime_->launch(id(), kMapOp, ftok_keys_);
     std::vector<int32_t> worker_ids = python_multiprocessing_runtime_->get_pids();
     for (int i = 0; i < worker_ids.size(); i++) {
       BindThreadCoreForMindDataOp("dataset::MapOp", worker_ids[i], false);
+    }
+
+    auto worker_pids = GetMPWorkerPIDs();
+    for (int32_t wkr_id = 0; wkr_id < num_workers_; wkr_id++) {
+      // set the process id for the py_func_op
+      for (auto &op : tfuncs_[wkr_id]) {
+        if (op->Name() == kPyFuncOp && dynamic_cast<PyFuncOp *>(op.get()) != nullptr) {
+          dynamic_cast<PyFuncOp *>(op.get())->SetProcessID(worker_pids[wkr_id]);
+        }
+      }
     }
   }
   return DatasetOp::Launch();
@@ -838,6 +950,7 @@ std::vector<int32_t> MapOp::GetMPWorkerPIDs() const {
   }
   return DatasetOp::GetMPWorkerPIDs();
 }
+#endif
 
 Status MapOp::GetNextRowPullMode(TensorRow *const row) {
 #if defined(ENABLE_D)

@@ -200,6 +200,10 @@ constexpr auto kIsCSR = "is_csr";
 constexpr auto kCSRDenseShape = "dense_shape";
 constexpr auto kCSRAxis = "axis";
 constexpr auto kHasDynamicValue = "has_dynamic_value";
+constexpr int64_t kModeValid = 2;
+constexpr int64_t kModeSame = 1;
+constexpr int64_t kModePad = 0;
+constexpr int64_t kModeCalculated = 0;
 
 inline int64_t get_batch_rank(const PrimitivePtr &prim) {
   if (prim->HasAttr(kBatchRank)) {
@@ -213,13 +217,13 @@ inline int64_t PadModeStringToInt(const std::string &pad) {
   std::string pad_mode = pad;
   (void)std::transform(pad_mode.begin(), pad_mode.end(), pad_mode.begin(), toupper);
   if (pad_mode == "VALID") {
-    return static_cast<int64_t>(2);
+    return kModeValid;
   } else if (pad_mode == "SAME") {
-    return static_cast<int64_t>(1);
+    return kModeSame;
   } else if (pad_mode == "PAD") {
-    return static_cast<int64_t>(0);
+    return kModePad;
   } else if (pad_mode == "CALCULATED") {
-    return static_cast<int64_t>(0);
+    return kModeCalculated;
   } else {
     MS_LOG(EXCEPTION) << "Got an invalid pad_mode string: " << pad_mode << ".";
   }
@@ -337,9 +341,9 @@ bool IsIntegralType(TypePtr type, bool include_bool);
 OPS_API std::vector<int64_t> CalBroadCastShapeV3(const std::vector<int64_t> &x_shape,
                                                  const std::vector<int64_t> &y_shape);
 OPS_API int ConvertReductionForAclnn(Reduction reduction);
+OPS_API const char *ConvertReductionStrForAclnn(int64_t reduction);
 OPS_API size_t CalOutputSize(const std::vector<int64_t> &output_shape, const size_t &type_size);
 OPS_API ValueTuplePtr ConvertShapeVectorToValueTuple(const ShapeVector &shape_vector);
-OPS_API int64_t GetCacheCapaticy();
 OPS_API double GetDoubleValueFromScalar(const FP32ImmPtr &scalar);
 OPS_API ScalarPtr FetchRealScalar(const ScalarPtr &scalar);
 

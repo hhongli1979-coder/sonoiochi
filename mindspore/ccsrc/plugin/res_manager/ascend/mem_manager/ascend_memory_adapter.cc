@@ -107,13 +107,16 @@ bool AscendMemAdapter::Initialize() {
 
   float huge_page_reserve_size = runtime::RuntimeConf::GetInstance()->mem_huge_page_reserve_size();
   device_hbm_huge_page_reserved_size_ = static_cast<size_t>(huge_page_reserve_size * kGBToByte);
+  if (AscendVmmAdapter::IsEnabled() && device_hbm_huge_page_reserved_size_ > 0) {
+    MS_LOG(WARNING) << "Reserve huge page feature is not available when VMM is enabled.";
+  }
   MS_LOG(INFO) << "Config huge_page_reserve_size : " << huge_page_reserve_size
                << ", device_hbm_huge_page_reserved_size_ : " << device_hbm_huge_page_reserved_size_;
 
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   auto ret = CALL_ASCEND_API(aclrtGetMemInfo, ACL_HBM_MEM, &device_hbm_free_size_, &device_hbm_total_size_);
-  if (ret != ACL_ERROR_NONE || device_hbm_total_size_ == 0) {
+  if (ret != ACL_SUCCESS || device_hbm_total_size_ == 0) {
     MS_LOG(EXCEPTION) << "Internal Error: Get Device MOC memory size failed, ret = " << ret
                       << ", total MOC size :" << device_hbm_total_size_;
   }
@@ -237,7 +240,7 @@ bool AscendMemAdapter::DeInitialize() {
 namespace {
 struct HugeMemReserver {
   HugeMemReserver(size_t size, size_t reserver_size) {
-    MS_LOG(INFO) << "Huge mem reserve size : " << size << ", reserve_size : " << reserver_size << ".";
+    MS_LOG(INFO) << "Allocate size : " << size << ", reserve_size : " << reserver_size << ".";
     if (reserver_size < kMBToByte) {
       return;
     }
@@ -245,11 +248,11 @@ struct HugeMemReserver {
     size_t total_size = 0;
     auto ret = CALL_ASCEND_API(aclrtGetMemInfo, ACL_HBM_MEM_HUGE, &free_size, &total_size);
     MS_LOG(INFO) << "Huge mem reserve free_size : " << free_size << ", total_size : " << total_size << ".";
-    if (ret == ACL_ERROR_NONE) {
+    if (ret == ACL_SUCCESS) {
       if (free_size < reserver_size + size) {
         MS_LOG(WARNING) << "Free size of huge page mem[" << free_size
-                        << "] is not enough for reserving, reserver_size : " << reserver_size << ", size : " << size
-                        << ", total size : " << total_size << ", trigger reserve operation.";
+                        << "] is less than the sum of reserver_size and allocate size. Reserve size " << reserver_size
+                        << ", allocate size : " << size << ", total ACL_HBM_MEM_HUGE size : " << total_size << ".";
         if (free_size < reserver_size) {
           MS_LOG(ERROR) << "Free size of huge page mem[" << free_size
                         << "] is less than reserver_size : " << reserver_size
@@ -272,7 +275,7 @@ struct HugeMemReserver {
   ~HugeMemReserver() {
     if (addr_ != nullptr) {
       auto ret = CALL_ASCEND_API(aclrtFree, addr_);
-      if (ret != ACL_ERROR_NONE) {
+      if (ret != ACL_SUCCESS) {
         MS_LOG(ERROR) << "aclrtFree mem [" << addr_ << "] fail, ret[" << ret << "]";
       } else {
         MS_LOG(INFO) << "Huge mem reserve success, free : " << addr_ << ".";
@@ -324,7 +327,7 @@ bool AscendMemAdapter::FreeToRts(void *devPtr, const size_t size) const {
       return AscendGmemAdapter::GetInstance().MunmapMemory(devPtr, size);
     }
     auto ret = CALL_ASCEND_API(aclrtFree, devPtr);
-    if (ret != ACL_ERROR_NONE) {
+    if (ret != ACL_SUCCESS) {
       MS_LOG(ERROR) << "aclrtFree mem [" << devPtr << "] fail, ret[" << ret << "]";
       return false;
     }

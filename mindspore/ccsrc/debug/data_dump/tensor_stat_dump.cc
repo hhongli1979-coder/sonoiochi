@@ -45,23 +45,6 @@ TensorStatDump::TensorStatDump(const std::string &op_type, const std::string &op
   }
 }
 
-TensorStatDump::TensorStatDump(const std::string &op_type, const std::string &op_name, const std::string &task_id,
-                               const std::string &stream_id, const std::string &timestamp, const std::string &io,
-                               size_t slot, size_t tensor_loader_slot, const mindspore::TypeId data_type)
-    : op_type_{op_type},
-      op_name_{op_name},
-      task_id_{task_id},
-      stream_id_{stream_id},
-      timestamp_{timestamp},
-      io_{io},
-      slot_{slot},
-      tensor_loader_slot_{tensor_loader_slot},
-      data_type_{data_type} {
-  if (io_ != kInput && io_ != kOutput) {
-    MS_LOG(EXCEPTION) << "Cannot instantiate TensorStatDump, io needs to be either " << kInput << " or " << kOutput;
-  }
-}
-
 bool TensorStatDump::OpenStatisticsFile(const std::string &dump_path) {
   std::string filename = dump_path + "/" + kCsvFileName;
   // try to open file
@@ -87,7 +70,7 @@ bool TensorStatDump::DumpTensorStatsToFile(const std::string &original_kernel_na
   std::string tensor_loader_name = original_kernel_name + ":" + std::to_string(tensor_loader_slot_);
   std::shared_ptr<TensorData> data = debugger->GetTensor(tensor_loader_name);
   if (data == nullptr) {
-    MS_LOG(INFO) << "Failed to find " << tensor_loader_name << " in tensor loader, skipping current statistics";
+    MS_VLOG(VL_DUMP) << "Failed to find " << tensor_loader_name << " in tensor loader, skipping current statistics";
     return false;
   }
   return DumpTensorStatsToFile(dump_path, data);
@@ -95,13 +78,13 @@ bool TensorStatDump::DumpTensorStatsToFile(const std::string &original_kernel_na
 
 bool TensorStatDump::DumpTensorStatsToFile(const std::string &dump_path, const std::shared_ptr<TensorData> data) {
   if (data == nullptr) {
-    MS_LOG(INFO) << "Tensor data is empty, skipping current statistics";
+    MS_VLOG(VL_DUMP) << "Tensor data is empty, skipping current statistics";
     return false;
   }
   std::string type = data->GetTypeString();
   if (type.empty()) {
     type = "unsupported(" + std::to_string(data->GetType()) + ")";
-    MS_LOG(INFO) << "Unsupported tensor data_type " << type << " for tensor " << data->GetName();
+    MS_VLOG(VL_DUMP) << "Unsupported tensor data_type " << type << " for tensor " << data->GetName();
   }
   std::string filename = dump_path + "/" + kCsvFileName;
   // try to open file
@@ -147,7 +130,7 @@ bool TensorStatDump::DumpTensorStatsToFile(const std::string &dump_path, const s
   for (auto &header : statistic_category) {
     auto &item = stat.header_item_map[header];
     csv.WriteToCsv(item);
-    MS_LOG(INFO) << "Write the :" << header << " into file, value is: " << item;
+    MS_VLOG(VL_DUMP) << "Write the :" << header << " into file, value is: " << item;
   }
   csv.WriteToCsv("", true);
   csv.CloseFile();

@@ -68,16 +68,18 @@ void UCEException::ProcessApiUceError(const FuncInfo &fn_info, int error_code,
                   << fn_info.caller_file << ":" << fn_info.caller_line << " failed, error code [" << error_code << "].";
   }
 
-  if ((error_type == UCEError::kDeviceMemError || error_type == UCEError::kHbmMultBitEccError) &&
+  if ((error_type == UCEError::kDeviceMemError || error_type == UCEError::kHbmMultBitEccError ||
+       error_type == UCEError::kCommOpRetryFailError) &&
       !get_has_throw_error()) {
     if (error_type == UCEError::kHbmMultBitEccError && fn_get_recent_err_msg != nullptr) {
       set_uce_occur_time(ExtractUceTime(fn_get_recent_err_msg()));
     }
     uce_error_type_ = error_type;
+    auto error_keyword = error_type == UCEError::kCommOpRetryFailError ? "HCCEError" : "UCEError";
     if (throw_exception) {
-      MS_LOG(EXCEPTION) << "UCEError error occurs when execute, error_code=" << error_code << ".";
+      MS_LOG(EXCEPTION) << error_keyword << " error occurs when execute, error_code=" << error_code << ".";
     } else {
-      MS_LOG(ERROR) << "UCEError error occurs when execute, error_code=" << error_code << ".";
+      MS_LOG(ERROR) << error_keyword << " error occurs when execute, error_code=" << error_code << ".";
     }
   }
   if (error_type == UCEError::kForceStopError) {
@@ -110,16 +112,31 @@ uint64_t UCEException::ExtractUceTime(const char *error_msg) {
   }
 }
 
+bool UCEException::enable_arf() { return arf_env_ && is_graph_pipeline_compiled_; }
+
 bool UCEException::IsEnableUCE() {
   static bool is_enable_uce = []() {
     auto tftEnv = common::GetEnv("MS_ENABLE_TFT");
     constexpr std::string_view optUCE = "UCE:1";
     if (!tftEnv.empty() && (tftEnv.find(optUCE) != std::string::npos)) {
-      MS_LOG(WARNING) << "UCE enabled.";
+      MS_LOG(WARNING) << "MS_ENABLE_TFT=" << tftEnv << ", UCE enabled.";
       return true;
     }
     return false;
   }();
-  return is_enable_uce;
+  return is_enable_uce && UCEException::GetInstance().is_graph_pipeline_compiled_;
+}
+
+bool UCEException::IsEnableHCCE() {
+  static bool is_enable_hcce = []() {
+    auto tftEnv = common::GetEnv("MS_ENABLE_TFT");
+    constexpr std::string_view optHCCE = "HCCE:1";
+    if (!tftEnv.empty() && (tftEnv.find(optHCCE) != std::string::npos)) {
+      MS_LOG(WARNING) << "MS_ENABLE_TFT=" << tftEnv << ", HCCE enabled.";
+      return true;
+    }
+    return false;
+  }();
+  return is_enable_hcce && UCEException::GetInstance().is_graph_pipeline_compiled_;
 }
 }  // namespace mindspore

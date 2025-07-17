@@ -174,12 +174,8 @@ bool HasApiSilentCheckV3() {
     if (!has_v3_api) {
       MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Do not has " << kNameSilentCheckV3 << " api, use " << kNameSilentCheckV2
                                       << " instead.";
-      return false;
-    } else {
-      MS_VLOG(VL_ASCEND_SILENT_CHECK) << kNameSilentCheckV3 << " is an experimental api, use " << kNameSilentCheckV2
-                                      << " instead.";
-      return false;
     }
+    return has_v3_api;
   }();
   return has_silent_check_v3;
 }
@@ -381,8 +377,9 @@ void CheckObject::LaunchInplaceCopy(const DynamicCheckStatePtr &state) {
   MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Call " << op->primitive()->name() << " start";
 
   auto &src_tensor = square_op_->outputs()[kIndex0];
+  auto non_blocking = std::make_shared<BoolImm>(false);
 
-  OpRunner::InferOpOutput(op, state->avg, src_tensor);
+  OpRunner::InferOpOutput(op, state->avg, src_tensor, non_blocking);
 
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), state->avg, src_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
@@ -538,7 +535,7 @@ void SilentChecker::InitOpExecState(OpExecState *op_exec_state, const std::strin
                                     const std::vector<KernelTensor *> &inputs,
                                     const std::vector<KernelTensor *> &outputs, DeviceAddrInfo *output) {
   MS_EXCEPTION_IF_NULL(op_exec_state);
-  auto kernel_mod = device_context_->GetKernelExecutor(false)->CreateKernelMod(op_name);
+  auto kernel_mod = device_context_->GetKernelExecutor()->CreateKernelMod(op_name);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   op_exec_state->kernel = kernel_mod;
   op_exec_state->op_name = op_name;
