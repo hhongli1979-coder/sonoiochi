@@ -60,9 +60,13 @@ class ReplayCodeGen:
             reptmp = os.path.join(PYF_PATH, 'replay_impl.temp')
         kertmp = os.path.join(PYF_PATH, 'kernel_impl.temp')
         self._gen_kentry(kerentry)
-        self._gen_kimpl_code(kerimpl, kertmp)
+        kerimpl_realpath = os.path.realpath(kerimpl)
+        kertmp_realpath = os.path.realpath(kertmp)
+        self._gen_kimpl_code(kerimpl_realpath, kertmp_realpath)
         self._gen_tiling_data_header()
-        self._gen_replay_code(replayimpl, reptmp, ops_product)
+        replayimpl_realpath = os.path.realpath(replayimpl)
+        reptmp_realpath = os.path.realpath(reptmp)
+        self._gen_replay_code(replayimpl_realpath, reptmp_realpath, ops_product)
 
     def _gen_tiling_data_header(self):
         """_gen_tiling_data_header"""
