@@ -92,8 +92,10 @@ template DeviceSyncPtr MakeDeviceAddress<uint32_t>(TypeId, uint32_t);
 template DeviceSyncPtr MakeDeviceAddress<uint16_t>(TypeId, uint16_t);
 template DeviceSyncPtr MakeDeviceAddress<uint8_t>(TypeId, uint8_t);
 template DeviceSyncPtr MakeDeviceAddress<bool>(TypeId, bool);
-template DeviceSyncPtr MakeDeviceAddress<int64_t>(TypeId, const ShapeVector &, const std::vector<int64_t> &);
-template DeviceSyncPtr MakeDeviceAddress<int32_t>(TypeId, const ShapeVector &, const std::vector<int32_t> &);
+template DeviceSyncPtr MakeDeviceAddress<int64_t>(TypeId, const ShapeVector &,
+                                                  const std::vector<int64_t> &);
+template DeviceSyncPtr MakeDeviceAddress<int32_t>(TypeId, const ShapeVector &,
+                                                  const std::vector<int32_t> &);
 template DeviceSyncPtr MakeDeviceAddress<double>(TypeId, const ShapeVector &, const std::vector<double> &);
 template DeviceSyncPtr MakeDeviceAddress<float>(TypeId, const ShapeVector &, const std::vector<float> &);
 }  // namespace mindspore
