@@ -327,7 +327,11 @@ void AscendDeviceAddress::SyncMemory(void *dst, const void *src, uint64_t size, 
     }
     if (!common::IsCompileSimulation()) {
       if (skip) {
-        MS_LOG(WARNING) << "Skip aclrtMemcpy " << GetCurMemUsage();
+        MS_LOG(WARNING) << "Skip aclrtMemcpy, use memset " << GetCurMemUsage();
+        errno_t err = memset_s(dst, size, 0, size);
+        if (err != EOK) {
+          MS_LOG(WARNING) << "Cannot directly create zeros tensor, memset error code: " << err;
+        }
       } else {
         MS_LOG(WARNING) << "Before aclrtMemcpy: " << GetCurMemUsage();
         auto ret_rt_memcpy = CALL_ASCEND_API(aclrtMemcpy, dst, size, src, size, kind);
