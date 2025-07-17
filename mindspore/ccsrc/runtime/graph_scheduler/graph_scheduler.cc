@@ -1035,11 +1035,8 @@ void GraphScheduler::RefreshContextAndThreadPool(ActorSet *const actor_set, Acto
   if (EnableKbkSubGraphExecute() || !actor_set->kernel_actors_.empty()) {
     // kernel by kernel
     thread_pool->SetActorThreadNum(default_actor_thread_num_);
-  } else if (actor_set->super_kernel_actors_.size() == 1 && actor_set->control_actors_ == nullptr) {
-    // multi graph sink
-    thread_pool->SetActorThreadNum(kSingleThreadNum + calculate_runtime_pipeline_thread_num());
   } else {
-    // sub graph sink
+    // sub graph sink or multi graph sink
     thread_pool->SetActorThreadNum(kSingleThreadNum + calculate_runtime_pipeline_thread_num());
   }
 }
