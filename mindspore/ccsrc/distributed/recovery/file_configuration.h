@@ -20,6 +20,7 @@
 #include <string>
 #include <nlohmann/json.hpp>
 #include "distributed/recovery/configuration.h"
+#include "utils/file_utils.h"
 
 namespace mindspore {
 namespace distributed {
@@ -27,7 +28,10 @@ namespace recovery {
 // Local file for saving and restore metadata.
 class FileConfiguration : public Configuration {
  public:
-  explicit FileConfiguration(const std::string &path) : file_(path) {}
+  explicit FileConfiguration(const std::string &path) {
+    auto ret = FileUtils::GetRealPath(path.c_str());
+    file_ = ret.has_value() ? ret.value() : "";
+  }
   ~FileConfiguration() = default;
 
   bool Initialize() override;
