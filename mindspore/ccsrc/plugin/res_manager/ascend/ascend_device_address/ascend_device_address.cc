@@ -500,14 +500,19 @@ void AscendDeviceAddress::DeviceToDevice(void *dst, void *src, size_t size, size
 }
 
 bool AscendDeviceAddress::SyncDeviceToHost(size_t size, void *const host_ptr) const {
+  MS_LOG(WARNING) << "yzwdebug step into SyncDeviceToHost 2";
   MS_EXCEPTION_IF_NULL(host_ptr);
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   BindDevice();
+  MS_LOG(WARNING) << "yzwdebug BindDevice done 2";
   SyncStream();
+  MS_LOG(WARNING) << "yzwdebug SyncStream done 2";
   if (!MoveToDevice(false)) {
     MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
   }
+  MS_LOG(WARNING) << "yzwdebug MoveToDevice done 2";
   CopyDeviceToHost(host_ptr, size);
+  MS_LOG(WARNING) << "yzwdebug CopyDeviceToHost done 2";
   return true;
 }
 
@@ -530,14 +535,17 @@ bool AscendDeviceAddress::SyncDeviceToHost(const ShapeVector &shape, size_t size
     return true;
   }
   BindDevice();
+  MS_LOG(WARNING) << "yzwdebug BindDevice done";
   if (!sync_on_demand) {
     SyncStream();
   } else {
     SyncStream(address_common_->stream_id_);
   }
+  MS_LOG(WARNING) << "yzwdebug SyncStream done";
   if (!MoveToDevice(false)) {
     MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
   }
+  MS_LOG(WARNING) << "yzwdebug MoveToDevice done";
   bool sync_ok = false;
   ShapeVector host_shape = shape;
   if (host_shape.empty()) {
@@ -568,6 +576,7 @@ bool AscendDeviceAddress::SyncDeviceToHost(const ShapeVector &shape, size_t size
       MS_LOG(INFO) << "Can not find format transfer function for :" << format();
     }
   }
+  MS_LOG(WARNING) << "yzwdebug basic_format done";
   if (!sync_ok) {
     MS_LOG(ERROR) << "Unsupported to trans, dev_format:" << format() << ", dev_type:" << TypeIdLabel(type_id())
                   << ", host_type:" << TypeIdLabel(type);
