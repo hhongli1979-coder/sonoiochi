@@ -171,6 +171,19 @@ class CopySliceNode : public BackwardNode {
   TensorDescriptor output_;
 };
 
+class ViewBackwardNode : public BackwardNode {
+ public:
+  ViewBackwardNode(std::string name, const std::vector<int64_t> &self_shape)
+      : BackwardNode(std::move(name)), self_shape_(self_shape) {}
+  ~ViewBackwardNode() override = default;
+  ValuePtrList CallBackward(const ValuePtrList &grads) override;
+
+ private:
+  std::vector<int64_t> self_shape_;
+};
+
+void PYNATIVE_EXPORT DoViewGrad(const TensorPtr &input_tensor, const TensorPtr &output_tensor, bool is_safe=true);
+
 /// Update next edge of inputs and set gradient info to output tensor.
 /// \param grad_param
 void KPynativeOp(const GradParamPtr &grad_param);

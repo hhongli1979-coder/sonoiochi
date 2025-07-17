@@ -27,6 +27,7 @@
 #include "mindspore/ccsrc/pynative/pynative_utils.h"
 #include "mindspore/ops/view/reshape_strides_calc.h"
 #include "mindspore/ops/view/expand_dims_strides_calc.h"
+#include "mindspore/ccsrc/pynative/grad/function/func_grad.h"
 
 ${ops_inc}
 ${pyboost_op_header_include}
@@ -61,7 +62,7 @@ inline mindspore::tensor::TensorPtr reshape_inner(const mindspore::tensor::Tenso
   auto storage_info = ops::ReshapeTorchCalc(input_tensor, shape);
   const auto &device_target = GetDeviceTarget();
   if (storage_info) {
-    MS_LOG(DEBUG) << "View Uncontiguous Reshape Call start";
+    MS_LOG(DEBUG) << "View contiguous Reshape Call start";
     tensor::TensorPtrList outputs;
     // device info
     const auto &device_context = runtime::OpRunner::GetDeviceContext(device_target);
@@ -79,15 +80,15 @@ inline mindspore::tensor::TensorPtr reshape_inner(const mindspore::tensor::Tenso
         }
       )
     );
-
-    MS_LOG(DEBUG) << "View Uncontiguous Reshape Call end";
+    pynative::autograd::DoViewGrad(input_tensor, outputs[0]);
+    MS_LOG(DEBUG) << "View contiguous Reshape Call end";
     return outputs[0];
-  } else {
-    auto op0 = CREATE_PYBOOST_OP(Contiguous, device_target);
-    auto op1 = CREATE_PYBOOST_OP(View, device_target);
-    auto output = op1->Call(op0->Call(input_tensor), shape);
-    return output;
   }
+  const auto contig_tensor = contiguous(input_tensor);
+  const auto view_op = CREATE_PYBOOST_OP(View, device_target);
+  auto output = view_op->Call(contig_tensor, shape);
+  pynative::autograd::DoViewGrad(contig_tensor, output, false);
+  return output;
 }
 
 inline mindspore::tensor::TensorPtr expand_dims_inner(const mindspore::tensor::TensorPtr &input_tensor,
@@ -126,9 +127,6 @@ mindspore::tensor::TensorPtr reshape(const mindspore::tensor::TensorPtr &input, 
   MS_LOG(DEBUG) << "In reshape functions";
 
   auto output = reshape_inner(input, shape);
-
-  static auto reshape_grad_func = AutoGradFactory::Get().ops_auto_grad_registers().ReshapeGradFuncObj;
-  reshape_grad_func(input, shape, output);
 
   MS_LOG(DEBUG) << "Out reshape functions";
   return output;
