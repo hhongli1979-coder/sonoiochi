@@ -20,6 +20,7 @@
 #include <functional>
 #include <memory>
 #include <utility>
+#include <vector>
 #include "mindapi/base/type_id.h"
 #include "mindapi/base/shape_vector.h"
 #include "ir/device_type.h"

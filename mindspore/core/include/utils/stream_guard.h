@@ -17,8 +17,8 @@
 #ifndef MINDSPORE_MINDSPORE_CORE_INCLUDE_UTILS_STREAM_GUARD_H_
 #define MINDSPORE_MINDSPORE_CORE_INCLUDE_UTILS_STREAM_GUARD_H_
 
-#include "mindapi/base/macros.h"
 #include <cstdint>
+#include "mindapi/base/macros.h"
 
 namespace mindspore {
 class MS_CORE_API CurrentStream {
