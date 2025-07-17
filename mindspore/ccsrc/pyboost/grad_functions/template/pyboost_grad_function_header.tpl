@@ -19,6 +19,7 @@
 #include "mindspore/ccsrc/pyboost/grad_functions/value_converter.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "pynative/pynative_utils.h"
+#include "mindspore/ccsrc/include/common/pynative/common_utils.h"
 #include "include/common/utils/python_adapter.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "mindspore/ccsrc/pyboost/functions/auto_generate/functions.h"
@@ -145,6 +146,10 @@ void PyBoostOpExecute::RunPyBoostCall(OpRunnerInfo *op_runner_info, VectorRef *o
 }
 
 void PyBoostOpExecute::RunOpDeprecated(OpRunnerInfo *op_runner_info, VectorRef *op_outputs) {
+  // Set input abstract
+  std::transform(op_runner_info->inputs.begin(), op_runner_info->inputs.end(), std::back_inserter(op_runner_info->inputs_abs), [] (const ValuePtr &input) {
+    return pynative::CommonUtils::SetAbstractValueToAnyValue(input->ToAbstract());
+  });
   // Do infer and refresh output abstract
   op_runner_info->output_abs = kernel::pyboost::PyBoostUtils::InferByOpDef(op_runner_info->prim, op_runner_info->inputs_abs);
   // For call runop

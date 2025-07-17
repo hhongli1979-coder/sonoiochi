@@ -72,7 +72,6 @@ const mindspore::HashSet<std::string> kGradBlackList{kMakeTupleOpName,         k
 mindspore::HashMap<std::string, pipeline::ResourcePtr> jit_call_graph_compile_cache_;
 
 // for simply infer (simple infer will push abs in bprop queue)
-static AbstractConverter kGradAbstractConverter;
 using AutoGradMetaData = autograd::AutoGradMetaData;
 using ViewAutoGradMetaData = autograd::ViewAutoGradMetaData;
 using ViewAutoGradMetaDataPtr = std::shared_ptr<ViewAutoGradMetaData>;
@@ -169,22 +168,6 @@ ValueNodePtr GetSparseTensorShapeNode(const ShapeVector &shape) {
   auto abs_shape = std::make_shared<abstract::AbstractTuple>(abstract_shape);
   value_shape->set_abstract(abs_shape);
   return value_shape;
-}
-
-void ConvertSimpleInferInfoToAbstract(const OpGradInfoPtr &op_grad_info) {
-  MS_EXCEPTION_IF_NULL(op_grad_info);
-  // Get inputs abstract
-  for (const auto &v : op_grad_info->input_value) {
-    op_grad_info->input_abs.emplace_back(kGradAbstractConverter.ConvertAbstract(v));
-  }
-
-  // Get output abstract
-  MS_EXCEPTION_IF_NULL(op_grad_info->output_value_simple_info);
-  op_grad_info->out_abs = TransformValueSimpleInfoToAbstract(*op_grad_info->output_value_simple_info);
-
-  // Set abstract to tensor
-  AutoGradUtil::CacheOutputAbstract(op_grad_info->out_value, op_grad_info->out_abs);
-  MS_LOG(DEBUG) << "Get output abstract " << op_grad_info->out_abs->ToString();
 }
 
 InputType SetValueGradInfoForTensor(const ValuePtr &value, InputType grad_type) {
@@ -879,28 +862,6 @@ void AutoGradUtil::CheckRecomputeInputs(const ValuePtrList &inputs, bool is_need
 }
 
 void AutoGradUtil::ClearAutoGradStaticCache() { jit_call_graph_compile_cache_.clear(); }
-
-void AutoGradUtil::CheckAndSetAbstract(const OpGradInfoPtr &op_grad_info) {
-  MS_EXCEPTION_IF_NULL(op_grad_info);
-  if (op_grad_info->output_value_simple_info != nullptr) {
-    MS_LOG(DEBUG) << "Convert op " << op_grad_info->op_prim->name() << " simple infer info to abstract";
-    ConvertSimpleInferInfoToAbstract(op_grad_info);
-    return;
-  }
-
-  // View op input abs and output abs maybe nullptr
-  if (MS_UNLIKELY(op_grad_info->input_abs.empty())) {
-    // Get inputs abstract
-    MS_LOG(DEBUG) << "Op " << op_grad_info->op_prim->name() << " inputs abstract not set, set it now";
-    for (const auto &v : op_grad_info->input_value) {
-      // For use abstract cache on tensor
-      op_grad_info->input_abs.emplace_back(kGradAbstractConverter.ConvertAbstract(v));
-    }
-  }
-  if (op_grad_info->out_abs == nullptr) {
-    MS_LOG(EXCEPTION) << "Get output abs is nullptr";
-  }
-}
 
 void AutoGradUtil::CacheOutputAbstract(const ValuePtr &v, const abstract::AbstractBasePtr &abs) {
   MS_EXCEPTION_IF_NULL(v);

@@ -199,50 +199,44 @@ NodePtr FuncBuilder::EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs)
   auto real_inputs = pass_forward_->PassForOpInput(prim, inputs);
   std::vector<ValuePtr> op_inputs;
   op_inputs.reserve(real_inputs.size());
-  abstract::AbstractBasePtrList input_abs;
-  input_abs.reserve(real_inputs.size());
   std::vector<InputType> input_mask;
   input_mask.reserve(real_inputs.size());
   SetDependValue(prim, inputs);
   for (const auto &input : real_inputs) {
-    auto abs = input->abstract();
-    auto value = FillZeros(input->Value(), abs);
+    auto value = FillZeros(input->Value(), input->base_shape(), input->type());
     (void)op_inputs.emplace_back(value);
-    (void)input_abs.emplace_back(abs);
     (void)input_mask.emplace_back(input->input_type());
   }
   MS_LOG(DEBUG) << "Get input value size " << op_inputs.size() << ", "
                 << PyNativeAlgo::Common::PrintDebugInfo(op_inputs);
-  MS_LOG(DEBUG) << "Get input abs size " << input_abs.size() << ", " << PyNativeAlgo::Common::PrintDebugInfo(input_abs);
   VectorRef outputs;
-  runtime::OpRunnerInfo op_runner_info{prim, device_target_, op_inputs, input_abs, input_mask, nullptr};
+  runtime::OpRunnerInfo op_runner_info{prim, device_target_, op_inputs, input_mask, {}, nullptr};
   runtime::PyBoostOpExecute::GetInstance().Execute(&op_runner_info, &outputs);
   auto real_outputs = common::AnfAlgo::TransformVectorRefToMultiValue(outputs);
   MS_LOG(DEBUG) << "Get output value size " << real_outputs.size() << ", "
                 << PyNativeAlgo::Common::PrintDebugInfo(real_outputs);
-  if (op_runner_info.output_value_simple_info != nullptr) {
-    // Get output abstract
-    op_runner_info.output_abs = TransformValueSimpleInfoToAbstract(*op_runner_info.output_value_simple_info);
+  bool is_multi_output;
+  if (op_runner_info.output_abs != nullptr) {
+    is_multi_output = op_runner_info.output_abs->isa<abstract::AbstractSequence>();
+  } else {
+    auto op = ops::GetOpDef(prim->name());
+    MS_EXCEPTION_IF_NULL(op);
+    is_multi_output = ops::IsTupleOutput(op);
   }
   ValuePtr value_result;
-  MS_EXCEPTION_IF_NULL(op_runner_info.output_abs);
-  if (real_outputs.size() == kSizeOne && !op_runner_info.output_abs->isa<abstract::AbstractSequence>()) {
+  if (real_outputs.size() == kSizeOne && !is_multi_output) {
     value_result = real_outputs[kIndex0];
   } else {
     value_result = std::make_shared<ValueTuple>(std::move(real_outputs));
   }
-  // Set abstract to tensor cache
-  if (op_runner_info.output_value_simple_info != nullptr) {
-    AutoGradUtil::CacheOutputAbstract(value_result, op_runner_info.output_abs);
-  }
-  auto result = NewFuncNode(value_result, op_runner_info.output_abs, InputType::kOpOutput);
+  auto result = NewFuncNode(value_result, InputType::kOpOutput);
   return result;
 }
 
 NodePtr FuncBuilder::EmitValue(const ValuePtr &value) {
   // For constant value, its abstract may not use, we delay set abs, if op use its abstract, we can get abstract
   // from FuncBuilder::abstract()
-  auto node = NewFuncNode(value, nullptr, InputType::kConstant);
+  auto node = NewFuncNode(value, InputType::kConstant);
   return node;
 }
 
@@ -439,7 +433,7 @@ NodePtr FuncBuilder::Less(const NodePtr &lhs, const NodePtr &rhs, const TypePtr 
 }
 
 NodePtr FuncBuilder::Concat(const NodePtr &tensors, const NodePtr &axis) {
-  tensors->SetValue(FillZeros(tensors->Value(), tensors->abstract()));
+  tensors->SetValue(FillZeros(tensors->Value(), tensors->base_shape(), tensors->type()));
   return NativeFunc::Concat(tensors, axis);
 }
 
@@ -1237,33 +1231,36 @@ NodePtr FuncBuilder::TupleGetItem(const NodePtr &input, size_t i) {
     MS_LOG(EXCEPTION) << "Input value should be sequence"
                       << "but got " << value->ToString();
   }
+
   auto seq = value->cast<ValueSequencePtr>();
   if (seq->size() <= i) {
     MS_LOG(EXCEPTION) << "Input value sequence size should > " << i << " but got " << value->ToString();
   }
-  abstract::AbstractBasePtr item_abs = nullptr;
-  auto seq_abs = input->abstract()->cast<abstract::AbstractSequencePtr>();
-  if (seq_abs != nullptr && seq_abs->size() == seq->size()) {
-    item_abs = seq_abs->elements()[i];
+  if (input->base_shape() != nullptr && input->type() != nullptr) {
+    auto seq_shape = input->base_shape()->cast<abstract::SequenceShapePtr>();
+    MS_EXCEPTION_IF_NULL(seq_shape);
+    auto seq_type = input->type()->cast<TuplePtr>();
+    MS_EXCEPTION_IF_NULL(seq_type);
+    return NewFuncNode(seq->value()[i], seq_shape->shape()[i], seq_type->elements()[i], input->input_type());
   }
-  return NewFuncNode(seq->value()[i], item_abs, input->input_type());
+  return NewFuncNode(seq->value()[i], input->input_type());
 }
 
 NodePtr FuncBuilder::OutZeros(const NodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->Value()->isa<ValueSequence>()) {
-    return NewFuncNode(kNone, node->abstract(), InputType::kConstant);
+    return NewFuncNode(kNone, InputType::kConstant);
   }
   auto val_seq = node->Value()->cast<ValueSequencePtr>();
   if (val_seq->size() == kSizeZero) {
-    return NewFuncNode(kNone, nullptr, InputType::kConstant);
+    return NewFuncNode(kNone, InputType::kConstant);
   }
   const auto &value = val_seq->value()[kIndexZero];
   if (!value->isa<tensor::Tensor>()) {
-    return NewFuncNode(kNone, nullptr, InputType::kConstant);
+    return NewFuncNode(kNone, InputType::kConstant);
   }
   ValuePtrList values(val_seq->size(), kNone);
-  return NewFuncNode(std::make_shared<ValueTuple>(values), node->abstract(), InputType::kConstant);
+  return NewFuncNode(std::make_shared<ValueTuple>(values), InputType::kConstant);
 }
 
 ValuePtr FuncBuilder::Ones(const tensor::TensorPtr &tensor) {
@@ -1271,8 +1268,7 @@ ValuePtr FuncBuilder::Ones(const tensor::TensorPtr &tensor) {
   if (tensor->data_type() != kNumberTypeComplex64 && tensor->data_type() != kNumberTypeComplex128) {
     return Ones(Value<ShapeVector>(tensor->shape()), Value(static_cast<int64_t>(tensor->data_type())))->Value();
   }
-  auto ones_abs = CommonUtils::SetAbstractValueToAnyValue(tensor->ToAbstract());
-  NodePtr input = NewFuncNode(tensor, ones_abs, InputType::kOpOutput);
+  NodePtr input = NewFuncNode(tensor, InputType::kOpOutput);
   return EmitOp(prim::kPrimOnesLike, {input})->Value();
 }
 
@@ -1282,18 +1278,15 @@ ValuePtr FuncBuilder::Zeros(const tensor::TensorPtr &tensor) {
     return Zeros(Value<std::vector<int64_t>>(tensor->shape()), Value(static_cast<int64_t>(tensor->data_type())))
       ->Value();
   }
-  auto zeros_abs = CommonUtils::SetAbstractValueToAnyValue(tensor->ToAbstract());
-  auto input = NewFuncNode(tensor, zeros_abs, InputType::kOpOutput);
+  auto input = NewFuncNode(tensor, InputType::kOpOutput);
   return ZerosLike(input)->Value();
 }
 
 ValuePtr FuncBuilder::Add(const ValuePtr &input, const ValuePtr &other) {
   MS_EXCEPTION_IF_NULL(input);
   MS_EXCEPTION_IF_NULL(other);
-  auto input_abs = CommonUtils::SetAbstractValueToAnyValue(input->ToAbstract());
-  auto other_abs = CommonUtils::SetAbstractValueToAnyValue(other->ToAbstract());
-  auto input_node = NewFuncNode(input, input_abs, InputType::kOpOutput);
-  auto other_node = NewFuncNode(other, other_abs, InputType::kOpOutput);
+  auto input_node = NewFuncNode(input, InputType::kOpOutput);
+  auto other_node = NewFuncNode(other, InputType::kOpOutput);
   return NativeFunc::Add(input_node, other_node)->Value();
 }
 
@@ -1305,11 +1298,10 @@ NodePtr FuncBuilder::TupleGetItem(const NodePtr &input, const NodePtr &index) {
 
 NodePtr FuncBuilder::MakeTuple(const NodePtrList &inputs) {
   ValuePtrList values;
-  AbstractBasePtrList abs;
   std::transform(inputs.begin(), inputs.end(), std::back_inserter(values),
                  [](const NodePtr &node) { return node->Value(); });
   auto value = std::make_shared<ValueTuple>(values);
-  auto tuple_node = NewFuncNode(value, nullptr, InputType::kOpOutput);
+  auto tuple_node = NewFuncNode(value, InputType::kOpOutput);
   return tuple_node;
 }
 
@@ -1339,7 +1331,7 @@ NodePtr FuncBuilder::ScalarEq(const NodePtr &lhs, const NodePtr &rhs, const Type
     result = prim::ScalarEq({lhs->Value(), rhs->Value()});
   }
   MS_LOG(DEBUG) << "ScalarEq op: lhs " << lhs_val->ToString() << ", rhs " << rhs_val->ToString();
-  return NewFuncNode(result, nullptr, InputType::kOpOutput);
+  return NewFuncNode(result, InputType::kOpOutput);
 }
 
 void FuncBuilder::SetInputs(std::string instance_name, const std::vector<NodePtr> *inputs,
@@ -1354,60 +1346,42 @@ NodePtrList FuncBuilder::FlattenNode(const NodePtr &input) {
     return {input};
   }
   auto value_seq = input->Value()->cast<ValueSequencePtr>()->value();
-  auto value_abs = input->abstract()->cast<abstract::AbstractSequencePtr>();
-  MS_EXCEPTION_IF_NULL(value_abs);
   NodePtrList flattenNodes;
   flattenNodes.reserve(value_seq.size());
   for (size_t i = 0; i < value_seq.size(); ++i) {
     auto &value = value_seq[i];
-    (void)flattenNodes.emplace_back(NewFuncNode(value, value_abs->elements()[i], input->input_type()));
+    (void)flattenNodes.emplace_back(NewFuncNode(value, input->input_type()));
   }
   return flattenNodes;
 }
-
-ValuePtr FuncBuilder::FillZeros(const ValuePtr &value, const abstract::AbstractBasePtr &abs) {
+ValuePtr FuncBuilder::FillZeros(const ValuePtr &value, const BaseShapePtr &base_shape, const TypePtr &type) {
   MS_EXCEPTION_IF_NULL(value);
-  MS_EXCEPTION_IF_NULL(abs);
   auto convert_value = value;
   if (value->isa<None>()) {
-    if (abs->isa<abstract::AbstractTensor>()) {
-      auto tensor_dtype = abs->BuildType()->cast<TensorTypePtr>();
+    if (base_shape != nullptr && type != nullptr) {
+      auto tensor_dtype = type->cast<TensorTypePtr>();
       MS_EXCEPTION_IF_NULL(tensor_dtype);
       auto dtype = tensor_dtype->element();
-      auto shape = PyNativeAlgo::Common::BuildShape(abs);
+      auto shape = PyNativeAlgo::Common::BuildShape(base_shape);
       auto zero_node = Zeros(Value(shape), Value(static_cast<int64_t>(dtype->type_id())));
       convert_value = zero_node->Value();
     } else {
       MS_LOG(DEBUG) << "None value abstract got None abstract!";
     }
-  } else if (value->isa<ValueSequence>() && abs->isa<abstract::AbstractSequence>()) {
+  } else if (value->isa<ValueSequence>()) {
     auto seq = value->cast<ValueSequencePtr>();
-    auto abs_list = abs->cast<abstract::AbstractSequencePtr>();
+    auto base_shapes = base_shape->cast<abstract::SequenceShapePtr>();
+    MS_EXCEPTION_IF_NULL(base_shapes);
+    auto types = type->cast<TuplePtr>();
+    MS_EXCEPTION_IF_NULL(types);
     std::vector<ValuePtr> value_list;
     value_list.reserve(seq->value().size());
     for (size_t i = 0; i < seq->value().size(); ++i) {
       const auto &val = seq->value()[i];
-      const auto &temp_abs = abs_list->elements()[i];
-      auto convert = FillZeros(val, temp_abs);
+      auto convert = FillZeros(val, base_shapes->shape()[i], types->elements()[i]);
       (void)value_list.emplace_back(convert);
     }
     convert_value = std::make_shared<ValueTuple>(value_list);
-  } else if (abs->isa<abstract::AbstractDictionary>()) {
-    auto seq = value->cast<ValueSequencePtr>();
-    MS_EXCEPTION_IF_NULL(seq);
-    auto abs_list = abs->cast<abstract::AbstractDictionaryPtr>();
-    MS_EXCEPTION_IF_NULL(abs_list);
-    std::vector<ValuePtr> val_list;
-    val_list.reserve(seq->value().size());
-    MS_EXCEPTION_IF_CHECK_FAIL(seq->value().size() == abs_list->elements().size(),
-                               "Value size should be same as abs size!");
-    for (size_t i = 0; i < seq->value().size(); ++i) {
-      const auto &val = seq->value()[i];
-      const auto &temp_abs = abs_list->elements()[i].second;
-      auto convert = FillZeros(val, temp_abs);
-      (void)val_list.emplace_back(convert);
-    }
-    convert_value = std::make_shared<ValueTuple>(val_list);
   }
   return convert_value;
 }

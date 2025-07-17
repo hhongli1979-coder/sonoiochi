@@ -299,6 +299,7 @@ ValuePtrList CommonUtils::FlattenOnlyTensor(const ValuePtr &v) {
 
 ValuePtrList CommonUtils::FlattenTensorSeqInValueSeq(const ValuePtrList &v, bool only_flatten_tensor) {
   ValuePtrList outputs;
+  outputs.reserve(v.size());
   for (const auto &item : v) {
     FlattenValueSeqArg(item, only_flatten_tensor, false, &outputs);
   }

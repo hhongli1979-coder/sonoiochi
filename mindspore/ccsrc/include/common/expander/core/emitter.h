@@ -53,8 +53,11 @@ class COMMON_EXPORT Emitter {
   virtual NodePtr EmitValue(const ValuePtr &value);
 
   NodePtr NewIrNode(const AnfNodePtr &anfnode) { return std::make_shared<IrNode>(anfnode, this); }
-  FuncNodePtr NewFuncNode(const ValuePtr &value, const abstract::AbstractBasePtr &abs, InputType input_type) {
-    return std::make_shared<FuncNode>(value, abs, input_type, this);
+  FuncNodePtr NewFuncNode(const ValuePtr &value, InputType input_type) {
+    return std::make_shared<FuncNode>(value, input_type, this);
+  }
+  FuncNodePtr NewFuncNode(const ValuePtr &value, const BaseShapePtr &shape, const TypePtr &type, InputType input_type) {
+    return std::make_shared<FuncNode>(value, shape, type, input_type, this);
   }
   virtual NodePtr MakeTuple(const NodePtrList &inputs) { return EmitOp(prim::kPrimMakeTuple, inputs); }
   virtual NodePtr MakeList(const NodePtrList &inputs) { return EmitOp(prim::kPrimMakeList, inputs); }

@@ -39,14 +39,13 @@ class FuncBackwardNode : public BackwardNode {
  public:
   FuncBackwardNode(string name, expander::bprop::BpropBuilderFunc func, FuncBuilderPtr emitter,
                    mindspore::HashMap<std::string, ValuePtr> attrs, NodePtrList node_inputs, SavedNodePtr saved_node,
-                   abstract::AbstractBasePtr out_abs, size_t output_size)
+                   size_t output_size)
       : BackwardNode(std::move(name), output_size),
         func_(std::move(func)),
         attrs_(std::move(attrs)),
         node_inputs_(std::move(node_inputs)),
         saved_output_(std::move(saved_node)),
-        emitter_(std::move(emitter)),
-        out_abs_(std::move(out_abs)) {}
+        emitter_(std::move(emitter)) {}
   ~FuncBackwardNode() override = default;
   ValuePtrList CallBackward(const ValuePtrList &grads) override;
   void PreProcess(const ValuePtrList &dout, const FuncBuilderPtr &emitter);
@@ -65,21 +64,20 @@ class FuncBackwardNode : public BackwardNode {
   NodePtrList node_inputs_;
   SavedNodePtr saved_output_;
   FuncBuilderPtr emitter_;
-  abstract::AbstractBasePtr out_abs_;
 };
 
 class HookBackwardNode : public BackwardNode {
  public:
-  HookBackwardNode(const string &name, PrimitivePyPtr prim, VectorRef &&args, size_t output_size,
-                   abstract::AbstractBasePtr out_abstract)
-      : BackwardNode(name, output_size), prim_(std::move(prim)), args_(args), out_abstract_(std::move(out_abstract)) {}
+  HookBackwardNode(const string &name, PrimitivePyPtr prim, VectorRef &&args, const abstract::AbstractBasePtr &out_abs,
+                   size_t output_size)
+      : BackwardNode(name, output_size), prim_(std::move(prim)), args_(args), out_abs_(std::move(out_abs)) {}
   ValuePtrList CallBackward(const ValuePtrList &grads) override;
   void Release() override;
 
  private:
   PrimitivePyPtr prim_;
   VectorRef args_;
-  abstract::AbstractBasePtr out_abstract_;
+  abstract::AbstractBasePtr out_abs_;
 };
 
 struct GradientContext;

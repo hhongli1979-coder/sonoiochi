@@ -29,8 +29,8 @@ struct OpRunnerInfo {
   const PrimitivePtr &prim;
   device::DeviceType device_target;
   const std::vector<ValuePtr> &inputs;
-  const abstract::AbstractBasePtrList &inputs_abs;
   const std::vector<InputType> &inputs_mask;
+  abstract::AbstractBasePtrList inputs_abs;
   abstract::AbstractBasePtr output_abs;
   ValueSimpleInfoPtr output_value_simple_info{nullptr};
 };

@@ -96,11 +96,11 @@ CustomBackward::~CustomBackward() {
 ValuePtrList CustomBackward::CallBackward(const ValuePtrList &grads) {
   runtime::Pipeline::Get().WaitFrontend();
   MS_LOG(DEBUG) << "Begin CustomBackwardNode CallBackward ";
-  auto gradient = PyNativeAlgo::DataConvert::ValueListToValue(grads, out_abstract_);
+  auto gradient = PyNativeAlgo::DataConvert::ValueListToValue(grads, out_abstract_->isa<abstract::AbstractSequence>());
   const auto &device_target = DeviceManagerConf::GetInstance()->device_type();
   // Python grad func can not process None, we need to convert None to zero tensor.
   auto func_builder = FuncBuilder(name_, device_target, nullptr);
-  auto filled_zeros_grad = func_builder.FillZeros(gradient, out_abstract_);
+  auto filled_zeros_grad = func_builder.FillZeros(gradient, out_abstract_->GetShape(), out_abstract_->GetType());
   // Run bprop function.
   py::gil_scoped_acquire gil_acquire;
   py::object py_tensor_grad = CValueToPybindObj(filled_zeros_grad);
@@ -163,7 +163,7 @@ ValuePtrList PyBackwardNode::CallBackward(const ValuePtrList &grads) {
     const auto &device_target = DeviceManagerConf::GetInstance()->device_type();
     // Python grad func can not process None, we need to convert None to zero tensor.
     auto func_builder = FuncBuilder(name_, device_target, nullptr);
-    auto filled_zeros_grad = func_builder.FillZeros(gradients, out_abstract_);
+    auto filled_zeros_grad = func_builder.FillZeros(gradients, out_abstract_->GetShape(), out_abstract_->GetType());
     py_tensor_grad = CValueToPybindObj(filled_zeros_grad);
   } else {
     py_tensor_grad = CValueToPybindObj(gradients);

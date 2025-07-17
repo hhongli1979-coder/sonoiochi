@@ -257,7 +257,6 @@ class COMMON_EXPORT BackwardNode : public std::enable_shared_from_this<BackwardN
   const OrderedMap<uint64_t, std::unique_ptr<PyTensorBackwardNodePreHook>> &py_tensor_pre_hooks() const {
     return py_tensor_pre_hooks_;
   }
-
   /// \brief The sequence number of current node.
   /// \return sequence number
   size_t seq_id() const { return seq_id_; }

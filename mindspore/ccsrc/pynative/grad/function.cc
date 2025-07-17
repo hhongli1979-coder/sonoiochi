@@ -175,7 +175,8 @@ TensorPtrList GradPreProcess(const ValuePtrList &grads, const AbstractBasePtrLis
       tensor = grad->cast<TensorPtr>();
     } else if (grad->isa<None>()) {
       if (materialize_grads) {
-        const auto filled_zeros_grad = func_builder.FillZeros(grad, outputs_abstract[i]);
+        const auto filled_zeros_grad =
+          func_builder.FillZeros(grad, outputs_abstract[i]->GetShape(), outputs_abstract[i]->GetType());
         tensor = filled_zeros_grad->cast<TensorPtr>();
       }
     } else {

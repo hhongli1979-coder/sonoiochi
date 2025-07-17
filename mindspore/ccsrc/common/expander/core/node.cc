@@ -172,23 +172,65 @@ TypePtr FuncNode::dtype() {
   return Node::dtype();
 }
 
-AbstractBasePtr FuncNode::abstract() {
-  if (abstract_ != nullptr) {
-    return abstract_;
-  }
-  return abstract_ = value_->ToAbstract();
-}
+AbstractBasePtr FuncNode::abstract() { return value_->ToAbstract(); }
 
 BaseShapePtr FuncNode::GetShape() {
+  if (shape_ != nullptr) {
+    return shape_;
+  }
+  auto tensor = value_->cast<tensor::TensorPtr>();
+  if (tensor != nullptr) {
+    shape_ = std::make_shared<abstract::Shape>(tensor->shape());
+    return shape_;
+  }
+  if (value_->isa<ValueSequence>()) {
+    auto val_seq = value_->cast<ValueSequencePtr>();
+    if (!val_seq->value().empty() && val_seq->value()[0]->isa<tensor::Tensor>()) {
+      std::vector<abstract::BaseShapePtr> elements;
+      elements.reserve(val_seq->value().size());
+      std::transform(val_seq->value().begin(), val_seq->value().end(), std::back_inserter(elements),
+                     [](const ValuePtr &val) {
+                       auto t = val->cast<tensor::TensorPtr>();
+                       MS_EXCEPTION_IF_NULL(t);
+                       return std::make_shared<abstract::Shape>(t->shape());
+                     });
+      shape_ = std::make_shared<abstract::TupleShape>(std::move(elements));
+      return shape_;
+    }
+  }
   auto shape = abstract()->BuildShape();
   MS_EXCEPTION_IF_NULL(shape);
   return shape;
 }
 
 TypePtr FuncNode::GetType() {
-  auto type = abstract()->BuildType();
-  MS_EXCEPTION_IF_NULL(type);
-  return type;
+  if (type_ != nullptr) {
+    return type_;
+  }
+  auto tensor = value_->cast<tensor::TensorPtr>();
+  if (tensor != nullptr) {
+    type_ = std::make_shared<TensorType>(tensor->Dtype());
+    ;
+    return type_;
+  }
+  if (value_->isa<ValueSequence>()) {
+    auto val_seq = value_->cast<ValueSequencePtr>();
+    if (!val_seq->value().empty() && val_seq->value()[0]->isa<tensor::Tensor>()) {
+      std::vector<TypePtr> elements;
+      elements.reserve(val_seq->value().size());
+      std::transform(val_seq->value().begin(), val_seq->value().end(), std::back_inserter(elements),
+                     [](const ValuePtr &val) {
+                       auto t = val->cast<tensor::TensorPtr>();
+                       MS_EXCEPTION_IF_NULL(t);
+                       return std::make_shared<TensorType>(t->Dtype());
+                     });
+      type_ = std::make_shared<Tuple>(std::move(elements));
+      return type_;
+    }
+  }
+  type_ = abstract()->BuildType();
+  MS_EXCEPTION_IF_NULL(type_);
+  return type_;
 }
 }  // namespace expander
 }  // namespace mindspore

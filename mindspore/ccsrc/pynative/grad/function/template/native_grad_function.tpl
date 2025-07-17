@@ -16,21 +16,8 @@ NodePtr NativeFunc::${func_name}(${call_args_with_type}) {
       kernel::pyboost::OpStatus(true, false, 0, device_target_));
     auto outputs = kernel::pyboost::${operator_name}(${call_args});
     auto op = kernel::pyboost::OpRunStatus::Get().GetLastOp();
-    abstract::AbstractBasePtr output_abs;
-    if (op->output_value_simple_info() != nullptr) {
-        // Get output abstract
-        output_abs = TransformValueSimpleInfoToAbstract(*op->output_value_simple_info());
-    } else {
-      MS_EXCEPTION_IF_NULL(op->output_abs());
-      output_abs = op->output_abs();
-    }
     ${output_expr}
-    auto output_node = std::make_shared<expander::FuncNode>(output_value, output_abs, InputType::kOpOutput, $first_var_name->emitter());
-
-    // Set abstract to tensor cache
-    if (op->output_value_simple_info() != nullptr) {
-      AutoGradUtil::CacheOutputAbstract(output_value, output_abs);
-    }
+    auto output_node = std::make_shared<expander::FuncNode>(output_value, InputType::kOpOutput, $first_var_name->emitter());
     MS_LOG(DEBUG) << "End execute native func" << " ${func_name}";
     return output_node;
   }

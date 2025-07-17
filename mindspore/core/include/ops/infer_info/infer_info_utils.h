@@ -33,6 +33,8 @@ MS_CORE_API AbstractBasePtr DoGeneralInfer(const PrimitivePtr prim, const Abstra
 
 MS_CORE_API ValueSimpleInfoPtr DoGeneralInfer(const PrimitivePtr &prim, const ValuePtrList &values);
 
+MS_CORE_API bool IsTupleOutput(const OpDefPtr &op_def);
+
 template <typename... T>
 inline ValueSimpleInfoPtr DoGeneralInfer(const PrimitivePtr &prim, const T &... t) {
   ValuePtrList values;
