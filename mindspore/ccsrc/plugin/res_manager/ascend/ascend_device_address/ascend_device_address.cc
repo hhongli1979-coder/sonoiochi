@@ -821,6 +821,9 @@ bool AscendDeviceAddress::AsyncHostToDevice(size_t size, TypeId type, const tens
   if (format() != host_format || type_id() != type) {
     return SyncHostToDeviceImpl(GetShapeVector(), size, type, tensor_data->data(), host_format, tensor_data);
   }
+  if (this->size() != size) {
+    MS_LOG(ERROR) << "Size not same, tensor size: " << size << ", address size: " << this->size();
+  }
 
   return AsyncHostToDevice(size, type, tensor_data->data());
 }

@@ -1063,6 +1063,15 @@ void SyncHostToDeviceFromTensor(size_t outer_index, size_t inner_index, tensor::
                                                              tensor->device_info().host_format_)) {
       MS_LOG(EXCEPTION) << "Fetch parameter async host to device failed.";
     }
+    static const std::string kSyncCopyInput = "sync_copy_input";
+    static bool sync_copy_input =
+      common::IsEnableRuntimeConfig(kSyncCopyInput) || runtime::RuntimeConf::GetInstance()->launch_blocking();
+    if (sync_copy_input && !device_context->device_res_manager_->SyncStream(kDefaultStreamIndex)) {
+      MS_LOG(EXCEPTION) << "Synchronize stream failed, device tensor: " << device_tensor->PrintInfo()
+                        << ", tensor size: " << tensor_size << ", tensor type: " << TypeIdToString(tensor->data_type())
+                        << ", tensor format: " << tensor->device_info().host_format_
+                        << ", tensor data ptr: " << tensor->data_ptr()->data();
+    }
     if (!in_callback) {
       graph_parameter_store->InsertTensorDataIntoCallback(tensor->data_ptr());
       in_callback = true;
@@ -1125,6 +1134,13 @@ void SyncDeviceTensorsInParameterStore(size_t outer_index, size_t inner_index, c
     if (!AsyncCopy(device_tensor, tensor_address.get())) {
       MS_LOG(EXCEPTION) << "Sync src addr: " << tensor_address.get() << ", to dst addr: " << device_tensor
                         << " failed.";
+    }
+    static const std::string kSyncCopyInput = "sync_copy_input";
+    static bool sync_copy_input =
+      common::IsEnableRuntimeConfig(kSyncCopyInput) || runtime::RuntimeConf::GetInstance()->launch_blocking();
+    if (sync_copy_input && !device_context->device_res_manager_->SyncStream(kDefaultStreamIndex)) {
+      MS_LOG(EXCEPTION) << "Synchronize stream failed, device tensor: " << device_tensor->PrintInfo()
+                        << ", tensor address: " << tensor_address->PrintInfo();
     }
     if (!in_callback) {
       graph_parameter_store->InsertDeviceTensorIntoCallback(tensor_address);
@@ -1237,6 +1253,23 @@ bool IsSimilarDeviceAddress(const DeviceTensorPtr &device_tensor1, const DeviceT
          device_tensor1->type_id() == device_tensor2->type_id();
 }
 
+void CheckInputSize(const DeviceTensorPtr &device_tensor, Tensor *tensor, size_t outer_index, size_t inner_index) {
+  static bool sync_copy_input = runtime::RuntimeConf::GetInstance()->launch_blocking();
+  if (sync_copy_input && device_tensor != nullptr && tensor != nullptr) {
+    auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+    if (!graph_parameter_store->IsPositionDynamic(outer_index, inner_index) &&
+        (device_tensor->format() == kOpFormat_DEFAULT || device_tensor->format() == kOpFormat_ND)) {
+      MS_LOG(DEBUG) << "Outer index: " << outer_index << ", inner index: " << inner_index << ", dynamic is "
+                    << graph_parameter_store->IsPositionDynamic(outer_index, inner_index) << device_tensor->PrintInfo();
+      if (device_tensor->GetTensorStorageInfo() == nullptr && device_tensor->kernel_tensor() &&
+          device_tensor->kernel_tensor()->size() != tensor->Size()) {
+        MS_LOG(ERROR) << "The tensor size " << tensor->Size() << " is different from kernel tensor size "
+                      << device_tensor->kernel_tensor()->size();
+      }
+    }
+  }
+}
+
 DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
                                const DeviceContext *device_context, OpContext<DeviceTensor> *const context,
                                const AID &from_aid) {
@@ -1255,6 +1288,7 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
                 << ", inner index:" << inner_index << ", front node: " << front_node.first->DebugString();
   auto tensor = graph_parameter_store->FetchTensor(outer_index, front_node);
   MS_EXCEPTION_IF_NULL(tensor);
+  CheckInputSize(device_tensor, tensor, outer_index, inner_index);
   auto tensor_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
   try {
     // Prepare data if got tensor address.
