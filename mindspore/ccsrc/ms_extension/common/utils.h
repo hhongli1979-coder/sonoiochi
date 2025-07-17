@@ -18,17 +18,20 @@
 #define MINDSPORE_CCSRC_EXTENSION_COMMON_UTILS_H_
 namespace mindspore {
 namespace ops {
-#define BIND_GRAPH_CUSTOM(func_name)     \
-  void fake_func(const ms::Tensor &x) {} \
-  PYBIND11_MODULE(MS_EXTENSION_NAME, m) { m.def(func_name, &fake_func, func_name, pybind11::arg("x")); }
+#define BIND_GRAPH_CUSTOM(func_name) \
+  void fake_func() {}                \
+  PYBIND11_MODULE(MS_EXTENSION_NAME, m) { m.def(func_name, &fake_func); }
 }  // namespace ops
 }  // namespace mindspore
+
+#define DECLARE_CUSTOM_OP_IMPL(OpName, OpFuncImplClass) \
+  static OpFuncImplClass g##OpName##FuncImplReal;       \
+  OpFuncImpl &gCustom_##OpName##FuncImpl = g##OpName##FuncImplReal;
 
 #define MS_CUSTOM_OP_REGISTER(OpName, OpFuncImplClass, KernelClass) \
   namespace mindspore {                                             \
   namespace ops {                                                   \
-  static OpFuncImplClass g##OpName##FuncImplReal;                   \
-  OpFuncImpl &gCustom_##OpName##FuncImpl = g##OpName##FuncImplReal; \
+  DECLARE_CUSTOM_OP_IMPL(OpName, OpFuncImplClass);                  \
   } /* namespace ops */                                             \
   } /* namespace mindspore */                                       \
                                                                     \
