@@ -398,7 +398,7 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
 
   std::string PrintInfo() const {
     std::stringstream ofs;
-    ofs << "user data:" << user_data_;
+    ofs << "user data:" << user_data_ << ", hete_info " << hete_info_;
     if (address_common_ == nullptr) {
       return ofs.str() + " address common:0";
     }

@@ -40,6 +40,8 @@ class MoveTo : public RtKernel {
 
  protected:
   // Init
+  std::string name_;
+  std::string debug_;
   bool GetToFromValue(const ValuePtr &value);
   bool GetToValue(const AnfNodePtr &anf_node, size_t to_input_index);
   bool GetBlockingValue(const AnfNodePtr &anf_node, size_t block_input_index);
@@ -76,8 +78,6 @@ class MoveTo : public RtKernel {
   static std::map<std::pair<int64_t, int64_t>, MoveFunc> func_map_;
   int64_t to_{0};
   bool blocking_{false};
-  std::string name_;
-  std::string debug_;
 };
 MS_REG_RTKERNEL(moveto, MoveTo);
 }  // namespace kernel

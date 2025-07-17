@@ -126,11 +126,13 @@ bool MoveTo::UpdateSizeList(const AnfNodePtr &anf_node) {
 
 bool MoveTo::Init(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
+  MS_LOG(WARNING) << "Init entry anf_node->DebugString() = " << anf_node->DebugString() << ", this " << this;
   if (!GetToValue(anf_node, kToInputIndex) || !GetBlockingValue(anf_node, kBlockInputIndex)) {
     return false;
   }
   name_ = anf_node->fullname_with_scope();
   debug_ = anf_node->DebugString();
+  MS_LOG(WARNING) << "Start init " << name_ << ", debug string " << debug_ << ", this " << this;
   return UpdateSizeList(anf_node);
 }
 
@@ -388,7 +390,7 @@ bool MoveTo::EmptyMove(const KernelTensor *, const KernelTensor *, void *) {
 
 bool MoveTo::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                     const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
-  MS_LOG(WARNING) << "Start launch " << name_ << ", debug string" << debug_;
+  MS_LOG(WARNING) << "Start launch " << name_ << ", debug string" << debug_ << ", this " << this << ", inputs[0] " << inputs[0]->PrintInfo();
   const auto input = inputs[0];
   MS_EXCEPTION_IF_NULL(input);
   const auto output = outputs[0];
