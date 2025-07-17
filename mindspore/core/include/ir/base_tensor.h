@@ -408,6 +408,7 @@ class TensorDataImpl : public TensorData {
  public:
   explicit TensorDataImpl(const ShapeVector &shape) : ndim_(shape.size()), data_size_(SizeOf(shape)) {}
   ~TensorDataImpl() override {
+    MS_LOG(WARNING) << "tensor destroy: " << this << ", host ptr: " << data_.get();
     try {
       RemoveOffloadFile();
     } catch (const std::exception &e) {

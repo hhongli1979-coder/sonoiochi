@@ -813,6 +813,11 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
         PrepareDataForWeightNode(input_node, front_node, input_tensor, real_device_context, context);
       }
     }
+    static const std::string kSyncCopyWeight = "sync_copy_weight";
+    static bool sync_copy_weight = common::IsEnableRuntimeConfig(kSyncCopyWeight);
+    if (sync_copy_weight && !device_context->device_res_manager_->SyncAllStreams()) {
+      MS_LOG(EXCEPTION) << "Sync stream failed, graph: " << graph->ToString();
+    }
   }
 
   if (UCEException::GetInstance().get_uce_flag()) {
