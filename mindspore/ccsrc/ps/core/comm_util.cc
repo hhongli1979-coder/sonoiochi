@@ -27,6 +27,7 @@
 #include <functional>
 #include <iomanip>
 #include <regex>
+#include "utils/file_utils.h"
 
 namespace mindspore {
 namespace ps {
@@ -223,11 +224,13 @@ bool CommUtil::IsFileExists(const std::string &file) { return access(file.c_str(
 bool CommUtil::IsFileReadable(const std::string &file) { return access(file.c_str(), R_OK) != -1; }
 
 bool CommUtil::IsFileEmpty(const std::string &file) {
-  if (!IsFileExists(file)) {
+  auto ret = FileUtils::GetRealPath(file.c_str());
+  auto real_file_path = ret.has_value() ? ret.value() : "";
+  if (!IsFileExists(real_file_path)) {
     MS_LOG(EXCEPTION) << "The file does not exist, file path: " << file;
   }
 
-  std::ifstream fs(file.c_str());
+  std::ifstream fs(real_file_path.c_str());
   std::string str;
   fs >> str;
   fs.close();

@@ -33,6 +33,7 @@
 #include "utils/log_adapter.h"
 #include "ps/core/comm_util.h"
 #include "ps/core/configuration.h"
+#include "utils/file_utils.h"
 
 namespace mindspore {
 namespace ps {
@@ -48,7 +49,10 @@ namespace core {
 // }
 class BACKEND_COMMON_EXPORT FileConfiguration : public Configuration {
  public:
-  explicit FileConfiguration(const std::string &path) : file_path_(path), is_initialized_(false) {}
+  explicit FileConfiguration(const std::string &path) : is_initialized_(false) {
+    auto ret = FileUtils::GetRealPath(path.c_str());
+    file_path_ = ret.has_value() ? ret.value() : "";
+  }
   ~FileConfiguration() = default;
 
   bool Initialize() override;
