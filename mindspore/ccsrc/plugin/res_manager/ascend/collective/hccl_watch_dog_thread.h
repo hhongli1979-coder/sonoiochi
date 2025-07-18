@@ -60,7 +60,6 @@ class EXPORT_WRAPPER HcclWorkEvent {
   std::string status_;
   AscendEvent start_event_;
   AscendEvent end_event_;
-  size_t start_time_;
 };
 
 class EXPORT_WRAPPER HcclWatchDogHandler {
@@ -82,7 +81,7 @@ class EXPORT_WRAPPER HcclWatchDogHandler {
   void HandleException();
   void DoProcess();
   static const uint32_t GetStatusSaveInterval();
-  static const std::string &GetStatusSavePath();
+  static const std::string &SavePath();
   static bool IsMaster();
   bool CheckHcclEvents();
   void UpdateHcclStatus();

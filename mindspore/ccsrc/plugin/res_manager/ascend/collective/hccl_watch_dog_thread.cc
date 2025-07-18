@@ -18,9 +18,7 @@
 #include <signal.h>
 #include <ifaddrs.h>
 #include <sys/types.h>
-#include <sys/socket.h>
 #include <netinet/in.h>
-#include <arpa/inet.h>
 #include <unordered_map>
 #include <list>
 #include <algorithm>
@@ -37,6 +35,8 @@ namespace ascend {
 namespace {
 // check exception in every 2s
 constexpr int64_t kQueryFrequency = 2000;
+constexpr int kWidth = 6;
+constexpr int kIndent = 2;
 }  // namespace
 
 std::mutex HcclWatchDogHandler::status_map_mutex_;
@@ -47,39 +47,19 @@ static size_t GetCurrentTime() {
     .count();
 }
 
-static bool IsLocalIP(const std::string &ip_to_check) {
-  struct ifaddrs *ifaddr_list;
-  bool is_local = false;
+static std::string GetCurrentTimeWithMs(bool for_file) {
+  auto now = std::chrono::system_clock::now();
+  auto now_time_t = std::chrono::system_clock::to_time_t(now);
+  auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()) % 1000;
 
-  // get all network interfaces
-  if (getifaddrs(&ifaddr_list) == -1) {
-    MS_LOG(ERROR) << "Failed to get network interfaces";
-    return false;
+  std::tm tm = *std::localtime(&now_time_t);
+  std::ostringstream oss;
+  if (for_file) {
+    oss << std::put_time(&tm, "%Y%m%d%H%M%S") << std::setfill('0') << std::setw(kWidth) << now_ms.count();
+  } else {
+    oss << std::put_time(&tm, "%Y-%m-%d %H:%M:%S") << std::setfill('0') << std::setw(kWidth) << now_ms.count();
   }
-
-  //  loop all network interfaces
-  for (auto ifa = ifaddr_list; ifa != nullptr; ifa = ifa->ifa_next) {
-    if (ifa->ifa_addr == nullptr) {
-      continue;
-    }
-
-    // check ipv4 address
-    if (ifa->ifa_addr->sa_family == AF_INET) {
-      constexpr int kMaxHostLength = 256;
-      char host[kMaxHostLength];
-      auto addr = (struct sockaddr_in *)ifa->ifa_addr;
-
-      // convert ip address to string
-      const char *ip_str = inet_ntop(AF_INET, &(addr->sin_addr), host, kMaxHostLength);
-      if (ip_str != nullptr && ip_to_check == ip_str) {
-        is_local = true;
-        break;
-      }
-    }
-  }
-
-  freeifaddrs(ifaddr_list);
-  return is_local;
+  return oss.str();
 }
 
 HcclWorkEvent::HcclWorkEvent() {}
@@ -91,7 +71,6 @@ HcclWorkEvent::HcclWorkEvent(const CNodePtr &kernel, void *stream)
   group_name_ = common::AnfAlgo::GetNodeAttr<std::string>(kernel, kAttrGroup);
   start_event_.set_record_stream(stream);
   end_event_.set_record_stream(stream);
-  start_time_ = GetCurrentTime();
 }
 
 HcclWorkEvent &HcclWorkEvent::operator=(const HcclWorkEvent &other) {
@@ -299,7 +278,7 @@ void HcclWatchDogHandler::WatchDogProcess() {
   MS_LOG(INFO) << "Watchdog thread for group:" << group_name_ << " execute end.";
 }
 
-const std::string &HcclWatchDogHandler::GetStatusSavePath() {
+const std::string &HcclWatchDogHandler::SavePath() {
   static auto path = ([]() -> std::string { return common::GetEnv("MS_HCCL_STATUS_SAVE_PATH", "/tmp"); })();
   return path;
 }
@@ -309,14 +288,6 @@ const uint32_t HcclWatchDogHandler::GetStatusSaveInterval() {
     return static_cast<uint32_t>(std::stoul(common::GetEnv("MS_HCCL_STATUS_SAVE_INTERVAL", "30"))) * 1000;
   })();
   return interval;
-}
-
-bool HcclWatchDogHandler::IsMaster() {
-  static auto master = ([]() -> bool {
-    std::string scheduler_host = common::GetEnv("MS_SCHED_HOST", "127.0.0.1");
-    return IsLocalIP(scheduler_host);
-  })();
-  return master;
 }
 
 void HcclWatchDogHandler::AddHcclWorkEvent(std::unique_ptr<HcclWorkEvent> &&event) {
@@ -337,15 +308,15 @@ bool HcclWatchDogHandler::RecordHcclStatus(bool is_end) {
     return false;
   }
   std::lock_guard<std::mutex> lock(status_map_mutex_);
-  static auto cur_record_time = GetCurrentTime();
-  static auto pid = std::to_string(getpid());
-  static auto global_rank_id = std::to_string(rank_id_);
-  static auto local_rank_id = std::to_string(device_id_);
-  static auto global_rank_size = std::to_string(global_rank_size_);
+
+  static auto cur_record_time = GetCurrentTimeWithMs(false);
   static auto scheduler_host = common::GetEnv("MS_SCHED_HOST", "127.0.0.1");
-  static std::string record_file = GetStatusSavePath() + "/" + "ms_status_record_" + global_rank_id + "_" +
-                                   scheduler_host + "_" + local_rank_id + "_" + global_rank_size + "_" + pid + "_" +
-                                   std::to_string(cur_record_time) + ".json";
+  static auto node_ip = common::GetEnv(distributed::kEnvWorkerIp);
+  static auto file_name = GetCurrentTimeWithMs(true);
+  static std::string record_file = SavePath() + "/" + "ms_status_record_" + std::to_string(rank_id_) + "_" +
+                                   scheduler_host + "_" + std::to_string(device_id_) + "_" +
+                                   std::to_string(global_rank_size_) + "_" + std::to_string(getpid()) + "_" +
+                                   file_name + ".json";
   UpdateHcclStatus();
   MS_LOG(WARNING) << "Start HcclWatchDogHandler::RecordHcclStatus: status_map_ size: " << status_map_.size();
   if (status_map_.empty()) {
@@ -363,10 +334,13 @@ bool HcclWatchDogHandler::RecordHcclStatus(bool is_end) {
                  [](const auto &item) { return item.second; });
   nlohmann::json json_obj;
   json_obj["last_comm_op"] = status_list;
-  json_obj["global_pg_end_time"] = is_end ? GetCurrentTime() : cur_record_time;
-  json_obj["is_master"] = IsMaster();
+  json_obj["global_pg_end_time"] = is_end ? GetCurrentTimeWithMs(false) : cur_record_time;
+  json_obj["is_master"] = scheduler_host == node_ip;
+  json_obj["node_ip"] = node_ip;
+  json_obj["global_rank"] = rank_id_;
+  json_obj["local_rank"] = device_id_;
   json_obj["exception_message"] = err_message_;
-  ofs << json_obj.dump(2) << std::endl;
+  ofs << json_obj.dump(kIndent) << std::endl;
   ofs.close();
   MS_LOG(WARNING) << "End HcclWatchDogHandler::RecordHcclStatus: status_map_ size: " << status_map_.size();
   return true;
