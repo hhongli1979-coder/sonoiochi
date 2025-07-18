@@ -28,7 +28,6 @@
 #include "plugin/res_manager/ascend/symbol_interface/acl_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 #include "include/backend/distributed/cluster/cluster_context.h"
-#include "include/backend/distributed/collective/collect_hccl_init_info.h"
 #include "plugin/res_manager/ascend/hal_manager/ascend_err_manager.h"
 
 namespace mindspore {
@@ -131,9 +130,7 @@ bool AscendCommunicationGroup::Finalize() {
 
 void AscendCommunicationGroup::InitHcclCommConfig(HcclCommConfig *config) {
   HcclCommConfigInit(config);
-  auto instance = distributed::collective::CollectHcclInitInfo::GetInstance();
-  uint32_t buffsize = instance->GetBuffsize(name_);
-  config->hcclBufferSize = buffsize == 0 ? HCCL_COMM_DEFAULT_BUFFSIZE : buffsize;
+  config->hcclBufferSize = HCCL_COMM_DEFAULT_BUFFSIZE;
 
   // The hcclDeterministic configured for the communicator is preferentially based on the parameter in the context,
   // or if this parameter is not configured, hcclDeterministic is configured based on the environment variable
