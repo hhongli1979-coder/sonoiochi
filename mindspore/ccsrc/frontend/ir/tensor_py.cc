@@ -35,6 +35,7 @@
 #include "include/backend/mbuf_device_address.h"
 #include "utils/ordered_set.h"
 #include "runtime/device/move_to.h"
+#include "mindspore/ops/view/view_strides_calculator.h"
 
 namespace mindspore {
 namespace tensor {
@@ -42,6 +43,19 @@ namespace {
 struct TensorToNumpyRegister {
   TensorToNumpyRegister() { python_adapter::PyAdapterCallback::SetTensorToNumpyHandler(tensor::TensorPybind::AsNumpy); }
 } callback_register;
+
+device::DeviceAddressPtr CreateDeviceAddress(const DeviceContext *device_context, const tensor::TensorPtr &tensor,
+                                             void *ptr, size_t storage_size) {
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(tensor);
+  auto device_id = device_context->device_context_key().device_id_;
+  auto stream_id = device_context->device_res_manager_->GetCurrentStreamId();
+  auto new_device_address = device_context->device_res_manager_->CreateDeviceAddress(
+    ptr, storage_size, tensor->shape(), Format::DEFAULT_FORMAT, tensor->data_type(), "Ascend", device_id, stream_id,
+    nullptr);
+  new_device_address->set_from_mem_pool(false);
+  return new_device_address;
+}
 }  // namespace
 constexpr ssize_t kPyBufItemSize1 = 1;
 constexpr ssize_t kPyBufItemSize2 = 2;
@@ -795,6 +809,58 @@ void TensorPybind::Load(const Tensor &tensor) {
   MS_LOG(INFO) << "Tensor Load start, the tensor's device_address is : " << device_address.get()
                << ", the tensor's size is : " << device_address->GetSize();
   device_address->SyncHostToDevice(device_address->GetSize(), tensor.data_c());
+}
+
+void TensorPybind::SetDataPtrWithStorageInfo(const TensorPtr &tensor, uintptr_t addr, size_t storage_size,
+                                             size_t storage_offset, const std::optional<ShapeVector> &shape,
+                                             const std::optional<std::vector<int64_t>> &strides) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  auto tensor_shape = shape.has_value() ? shape.value() : tensor->shape();
+  tensor->set_shape(tensor_shape);
+
+  if (storage_offset < 0) {
+    MS_LOG(EXCEPTION) << "Storage offset must be larger than 0, bug get " << storage_offset;
+  }
+
+  TensorStorageInfoPtr storage_info = nullptr;
+  if (strides.has_value()) {
+    auto is_contiguous = ops::IsContiguous(tensor_shape, strides.value());
+    std::vector<int64_t> origin_shape = {static_cast<int64_t>(storage_size)};
+    std::vector<int64_t> origin_strides = {1};
+    storage_info = std::make_shared<TensorStorageInfo>(tensor_shape, strides.value(), origin_shape, origin_strides, is_contiguous);
+  }
+
+  if (storage_offset != 0) {
+    if (storage_info == nullptr) {
+      std::vector<int64_t> new_strides(tensor_shape.size(), 1);
+      int64_t stride = 1;
+      for (size_t i = tensor_shape.size() - 1; i > 0; --i) {
+        stride *= tensor_shape[i];
+        new_strides[i - 1] = stride;
+      }
+      storage_info = std::make_shared<TensorStorageInfo>(tensor_shape, new_strides, tensor_shape, new_strides, true);
+    }
+    storage_info->storage_offset = storage_offset;
+  }
+
+  // Create Device Address
+  auto mscontext = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(mscontext);
+  uint32_t device_id = mscontext->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
+    MS_LOG(EXCEPTION) << "set_device_address now only support Ascend backend!";
+  }
+  auto device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({kAscendDevice, device_id});
+  MS_EXCEPTION_IF_NULL(device_context);
+  device_context->Initialize();
+  void *ptr = reinterpret_cast<void *>(addr);
+  auto device_address = CreateDeviceAddress(device_context, tensor, ptr, storage_size);
+  if (storage_info != nullptr) {
+    tensor->set_storage_info(storage_info);
+    device_address->address_common()->tensor_storage_info_ = storage_info;
+  }
+  tensor->set_device_address(device_address);
 }
 
 void TensorPybind::SetDeviceAddress(const TensorPtr &tensor, uintptr_t addr, const ShapeVector &shape,
