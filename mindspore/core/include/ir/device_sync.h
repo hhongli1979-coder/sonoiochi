@@ -107,7 +107,7 @@ MS_CORE_API void SetCopyFunc(device::DeviceType device_type, SyncCopyFunc &&sync
                              SyncPtrFunc &&sync_ptr_func);
 
 template <device::DeviceType t>
-struct MS_CORE_API CopyFuncRegister {
+struct CopyFuncRegister {
   explicit CopyFuncRegister(SyncCopyFunc &&sync_func, AsyncCopyFunc &&async_func, SyncPtrFunc &&sync_ptr_func) {
     SetCopyFunc(t, std::move(sync_func), std::move(async_func), std::move(sync_ptr_func));
   }

@@ -37,7 +37,7 @@ MS_CORE_API void SetDeviceAddressMaker(device::DeviceType device_type, DeviceAdd
 MS_CORE_API DeviceAddressMakerFunc GetDeviceAddressMaker(device::DeviceType device_target);
 
 template <device::DeviceType t>
-struct MS_CORE_API DeviceAddressMakerRegister {
+struct DeviceAddressMakerRegister {
   explicit DeviceAddressMakerRegister(DeviceAddressMakerFunc &&maker) { SetDeviceAddressMaker(t, std::move(maker)); }
 };
 
