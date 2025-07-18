@@ -399,6 +399,7 @@ inline aclTensor *ConvertType(const tensor::TensorPtr &tensor) {
     MS_LOG(EXCEPTION) << "The device memory is null, please allocate the device memory for tensor "
                       << tensor->ToString();
   }
+  MS_LOG(WARNING) << "tensor is" << tensor->ToString();
 
   static const auto GetTensorNum = [](const std::vector<int64_t> &shape) {
     auto num = std::accumulate(shape.begin(), shape.end(), int64_t(1), std::multiplies<int64_t>());
@@ -411,12 +412,14 @@ inline aclTensor *ConvertType(const tensor::TensorPtr &tensor) {
     storage_shape = std::vector<int64_t>{GetTensorNum(storage_info->ori_shape)};
   } else {
     storage_shape = std::vector<int64_t>{GetTensorNum(shape)};
-  }
+  } 
 
   auto acl_tensor =
     aclCreateTensor(shape.data(), shape.size(), acl_data_type, strides.data(), tensor->storage_offset(), format,
                     storage_shape.data(), storage_shape.size(), device_address->GetMutablePtr());
 
+  MS_LOG(WARNING) << " shape is:" << shape << " storage shape:" << storage_shape << " acl data type:" << acl_data_type 
+                  << " format:" << format << " is acl_tensor failed:" << (acl_tensor == nullptr);
   return acl_tensor;
 }
 
