@@ -411,6 +411,23 @@ static bool UpdateFormat(const AnfNodePtr &node, std::vector<std::string> *input
     if (nz_indices_getter != kNzIndicesGetterMap.end()) {
       auto input_nz_format_idx = nz_indices_getter->second(node)[phase_idx][0];
       auto output_nz_format_idx = nz_indices_getter->second(node)[phase_idx][1];
+      if (op_name == kMlaPreprocessName) {
+        bool is_key_cache_nz = False;
+        size_t mla_pre_input_num = common::AnfAlgo::GetInputTensorNum(node);
+        auto cache_mode_node = common::AnfAlgo::GetPrevNodeOutput(node, mla_pre_input_num - 1).first;
+        if (cache_mode_node->isa<ValueNode>()) {
+          auto cache_mode_value_node = cache_mode_node->cast<ValueNodePtr>();
+          auto cache_mode_value = GetValue<int64_t>(cache_mode_value_node->value());
+          MS_LOG(WARNING) << "cache_mode_value is " << cache_mode_value;
+          if (cache_mode_value == 2 || cache_mode_value == 3) {
+            is_key_cache_nz = True;
+          }
+        }
+        if (is_key_cache_nz) {
+          input_nz_format_idx.push_back(16);
+          input_nz_format_idx.push_back(25);
+        }
+      }
       for (const auto &input_idx : input_nz_format_idx) {
         input_formats->at(input_idx) = kOpFormat_FRAC_NZ;
       }
