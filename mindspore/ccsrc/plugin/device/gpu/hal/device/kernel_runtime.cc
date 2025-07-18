@@ -30,6 +30,7 @@
 #include "include/backend/kernel_graph.h"
 #include "include/common/utils/ms_device_shape_transfer.h"
 #include "plugin/device/gpu/hal/device/kernel_runtime_manager.h"
+#include "runtime/device/res_manager/hal_res_manager.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "ir/value.h"
@@ -39,6 +40,7 @@
 #include "kernel/framework_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "mindspore/core/include/ir/tensor_api.h"
 
 using mindspore::kernel::Address;
 using mindspore::kernel::AddressPtr;
@@ -971,18 +973,8 @@ void KernelRuntime::AssignValueNodeTensor(const ValueNodePtr &value_node, const 
       }
     }
     AnfAlgo::SetOutputAddr(address, output_idx, value_node);
-    size_t tensor_size = LongToSize(tensor->data().nbytes());
-    std::string format = "DefaultFormat";
-    if (tensor->isa<tensor::Tensor>()) {
-      format = std::dynamic_pointer_cast<tensor::Tensor>(tensor)->device_info().host_format_;
-    }
-    if (!address->SyncHostToDevice(AnfAlgo::GetRuntimePaddingShape(value_node, 0), tensor_size, tensor->data_type(),
-                                   format, tensor->data_ptr())) {
-      MS_EXCEPTION(NotExistsError) << "ValueNode SyncHostToDevice fail!" << value_node->DebugString()
-                                   << "node format is" << AnfAlgo::GetOutputFormat(value_node, output_idx)
-                                   << "node dtype is "
-                                   << common::AnfAlgo::GetOutputInferDataType(value_node, output_idx);
-    }
+    // todo: remove
+    std::abort();
   }
 }
 
@@ -1054,7 +1046,18 @@ DeviceAddressPtr KernelRuntime::CreateDeviceAddressForStringValue(const ValuePtr
     }
   }
   ShapeVector shape = {1, SizeToLong(tensor_size)};
-  if (!address->SyncHostToDevice(shape, tensor_size, kNumberTypeUInt8, value_string.data(), "DefaultFormat")) {
+  auto tmp_tensor = tensor::empty(kNumberTypeUInt8, shape, device::DeviceType::kCPU);
+  MS_EXCEPTION_IF_NULL(tmp_tensor);
+  MS_EXCEPTION_IF_NULL(tmp_tensor->device_address());
+  auto tmp_device_address = dynamic_cast<device::DeviceAddress *>(tmp_tensor->device_address().get());
+  MS_EXCEPTION_IF_NULL(tmp_device_address);
+  tmp_device_address->set_ptr(value_string.data());
+  tmp_device_address->SetSize(tensor_size);
+  tmp_device_address->set_format(kOpFormat_DEFAULT);
+  device::ResKey res_key{address->GetDeviceType(), address->device_id()};
+  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  MS_EXCEPTION_IF_NULL(res_manager);
+  if (!res_manager->SyncAllStreams() || !SyncCopy(address, tmp_tensor->device_address(), address->stream_id())) {
     MS_LOG(EXCEPTION) << "kValueNode SyncHostToDevice fail!";
   }
   return address;
@@ -1390,33 +1393,8 @@ void KernelRuntime::SyncNodeOutputTensors(const std::shared_ptr<MemScheduler> &m
 
 void KernelRuntime::SyncNodeOutputTensor(const std::shared_ptr<MemScheduler> &mem_scheduler,
                                          const KernelWithIndex &node_output_index, const session::KernelGraph &graph) {
-  MS_EXCEPTION_IF_NULL(mem_scheduler);
-  if (node_output_index.first == nullptr) {
-    return;
-  }
-  auto device_address = AnfAlgo::GetMutableOutputAddr(node_output_index, true);
-  auto tensor = graph.GetNodeOutputTensor(node_output_index);
-  if (tensor == nullptr) {
-    return;
-  }
-  if (device_address == nullptr) {
-    tensor->data_sync(false);
-    tensor->set_device_address(nullptr);
-    tensor->set_sync_status(kNeedSyncHostToDevice);
-    return;
-  }
-  if (!SyncStream()) {
-    MS_LOG(EXCEPTION) << "SyncStream failed";
-  }
-  auto origin_ptr = device_address->GetDevicePtr();
-  if (device_address->GetDevicePtr() == nullptr) {
-    device_address->SetDevicePtr(mem_scheduler->GetOrMalloc(device_address.get(), device_address->GetSize()));
-  }
-  tensor->set_device_address(device_address);
-  tensor->data_sync(false);
-  tensor->set_device_address(nullptr);
-  device_address->SetDevicePtr(origin_ptr);
-  tensor->set_sync_status(kNeedSyncHostToDevice);
+  MS_LOG(ERROR) << "Deprecated code is called. Execution aborted.";
+  std::abort();
 }
 
 void KernelRuntime::InitGraphInputTensors(const std::shared_ptr<MemScheduler> &mem_scheduler,
@@ -1439,22 +1417,21 @@ void KernelRuntime::InitGraphInputTensors(const std::shared_ptr<MemScheduler> &m
     auto tensor = input_tensors[i];
     MS_EXCEPTION_IF_NULL(tensor);
     auto tensor_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
-    const auto tensor_size = LongToSize(tensor->data().nbytes());
+    const auto tensor_size = LongToSize(tensor->DataNBytes());
     bool need_sync = false;
     if (tensor->NeedSyncHostToDevice()) {
       need_sync = true;
     } else if (tensor_address != device_address) {
-      tensor->data_sync(false);
-      need_sync = true;
+      MS_LOG(ERROR) << "Deprecated code is called. Execution aborted.";
+      std::abort();
     }
     if (mem_scheduler->HasDeviceMem(device_address.get())) {
       device_address->set_ptr(nullptr);
     }
     if (need_sync) {
-      const auto &shape = AnfAlgo::GetRuntimePaddingShape(input_node, 0);
       if (device_address->GetPtr() != nullptr) {
-        (void)device_address->SyncHostToDevice(shape, LongToSize(tensor->data().nbytes()), tensor->data_type(),
-                                               tensor->device_info().host_format_, tensor->data_ptr());
+        // todo: remove
+        std::abort();
       } else {
         mem_scheduler->AddMemNeedInit(device_address.get());
       }
@@ -1538,14 +1515,6 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph, bool mock
   MS_EXCEPTION_IF_NULL(context_ptr);
   std::shared_ptr<MemScheduler> mem_scheduler = nullptr;
 
-  if (AnfUtils::UseMemScheduler()) {
-    mem_scheduler = mem_scheduler_manager_.GetOrCreateMemScheduler(graph.graph_id());
-    MS_EXCEPTION_IF_NULL(mem_scheduler);
-    mem_scheduler->Reset();
-    mem_scheduler->Update();
-    InitGraphInputTensors(mem_scheduler, graph);
-  }
-
   const auto &kernels = graph.execution_order();
   std::map<AnfNodePtr, std::vector<std::function<void()>>> kernel_pre_run_events;
   std::map<AnfNodePtr, std::vector<std::function<void()>>> kernel_post_run_events;
@@ -1610,9 +1579,6 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph, bool mock
     }
     LaunchKernelEvent(kernel_post_run_events, kernels[i]);
   }
-  if (AnfUtils::UseMemScheduler() && !mock) {
-    SyncParameter(graph, mem_scheduler);
-  }
   return true;
 }
 
@@ -1654,9 +1620,6 @@ void KernelRuntime::SyncParameter(const session::KernelGraph &graph,
 void KernelRuntime::UseMemSchedulerIfNeeded(const session::KernelGraph &graph) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (!AnfUtils::UseMemScheduler()) {
-    return;
-  }
   auto mem_scheduler = mem_scheduler_manager_.GetOrCreateMemScheduler(graph.graph_id());
   MS_EXCEPTION_IF_NULL(mem_scheduler);
   if (mem_scheduler->optimized()) {
