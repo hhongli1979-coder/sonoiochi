@@ -1549,7 +1549,7 @@ bool KernelRunner::LaunchKernelHP(OpContext<KernelTensor> *const context, bool i
   }
 
   // Cpu not support stream lock with LaunchKernel.
-  MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Begin launch kernel: " << kernel_->fullname_with_scope();
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Begin launch kerneler: " << kernel_->fullname_with_scope();
   bool ret = true;
   if (!ActorDispatcher::enable_multi_stream() || is_multi_stream_process_skipped_) {
     if (!is_skip_launch) {
