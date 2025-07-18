@@ -453,8 +453,9 @@ class TensorDataImpl : public TensorData {
       MS_LOG(WARNING) << "Try to alloca a large memory, size is:" << data_size_ * sizeof(T);
     }
     // Lazy allocation.
+    MS_LOG(WARNING) << "data lazy allocate start";
     data_ = std::make_unique<T[]>(data_size_);
-
+    MS_LOG(WARNING) << "data lazy allocate end";
     // Load data from file
     if (!file_path_.empty()) {
       auto fs = mindspore::system::Env::GetFileSystem();
