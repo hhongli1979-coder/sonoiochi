@@ -1375,13 +1375,13 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
   auto host_tensor_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
   // Use the device address of host tensor to set device tensor.
   bool is_need_sync = IsNeedSync(tensor, &is_sub_data_);
-  MS_LOG(WARNING) << "PrepareDataForWeightNode " << front_node->fullname_with_scope();
-  if (host_tensor_address != nullptr) {
-      MS_LOG(WARNING) << "host tensor address: " << host_tensor_address->PrintInfo();
-  }
-  if (device_tensor != nullptr) {
-      MS_LOG(WARNING) << "device_tensor: " << device_tensor->PrintInfo();
-  }
+  // MS_LOG(WARNING) << "PrepareDataForWeightNode " << front_node->fullname_with_scope();
+  // if (host_tensor_address != nullptr) {
+  //     MS_LOG(WARNING) << "host tensor address: " << host_tensor_address->PrintInfo();
+  // }
+  // if (device_tensor != nullptr) {
+  //     MS_LOG(WARNING) << "device_tensor: " << device_tensor->PrintInfo();
+  // }
   if (host_tensor_address != device_tensor) {
     if (host_tensor_address == nullptr) {
       if (device_tensor->GetDeviceType() != device_context->GetDeviceType()) {
@@ -1489,7 +1489,7 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
   for (size_t i = 0; i < control_node_parameters.size(); ++i) {
     auto &front_parameter = control_node_parameters[i].first;
     MS_EXCEPTION_IF_NULL(front_parameter);
-    MS_LOG(WARNING) << "PrepareDeviceTensorStoreForControlNode " << front_parameter->fullname_with_scope();
+    // MS_LOG(WARNING) << "PrepareDeviceTensorStoreForControlNode " << front_parameter->fullname_with_scope();
     if (!control_node_parser->IsRootGraphPersistentDeviceTensor(front_parameter)) {
       continue;
     }
@@ -1515,19 +1515,19 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
     MS_EXCEPTION_IF_NULL(device_tensors[0]);
     auto host_tensor_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
     if ((device_tensors[0] == host_tensor_address) || (device_tensors[0]->IsPtrValid())) {
-      MS_LOG(WARNING) << "(device_tensors[0] == host_tensor_address) || (device_tensors[0]->IsPtrValid()) continue, parameter: " << front_parameter->fullname_with_scope();
+      // MS_LOG(WARNING) << "(device_tensors[0] == host_tensor_address) || (device_tensors[0]->IsPtrValid()) continue, parameter: " << front_parameter->fullname_with_scope();
       continue;
     }
 
     auto node = (device_tensors[0]->GetNodeIndex()).first;
     MS_EXCEPTION_IF_NULL(node);
-    if (host_tensor_address != nullptr) {
-          MS_LOG(WARNING) << "host tensor address: " << host_tensor_address->PrintInfo();
-      }
-    if (device_tensors[0] != nullptr) {
-        MS_LOG(WARNING) << "device_tensor: " << device_tensors[0]->PrintInfo();
-    }
-    MS_LOG(WARNING) << "Prepare device data for weight node by root graph parameter:"
+    // if (host_tensor_address != nullptr) {
+    //   MS_LOG(WARNING) << "host tensor address: " << host_tensor_address->PrintInfo();
+    // }
+    // if (device_tensors[0] != nullptr) {
+    //     MS_LOG(WARNING) << "device_tensor: " << device_tensors[0]->PrintInfo();
+    // }
+    MS_LOG(INFO) << "Prepare device data for weight node by root graph parameter:"
                  << front_parameter->fullname_with_scope() << ", backend node:" << node->DebugString()
                  << ", device type:" << device_tensors[0]->GetDeviceType();
     if (host_tensor_address == nullptr) {

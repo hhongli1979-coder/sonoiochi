@@ -423,7 +423,7 @@ void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
     new_kernel_tensor->set_device_ptr(nullptr);
     DeviceTensorPtr new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(new_kernel_tensor);
     MS_EXCEPTION_IF_NULL(new_device_tensor);
-    MS_LOG(WARNING) << "Actor:" << GetAID() << " create new device tensor:" << new_device_tensor->PrintInfo()
+    MS_LOG(DEBUG) << "Actor:" << GetAID() << " create new device tensor:" << new_device_tensor->PrintInfo()
                   << " type:" << new_device_tensor->type_id() << " by input device tensor:" << input_device_tensor->PrintInfo()
                   << " shape:"
                   << (kernel_tensor->GetShape() == nullptr ? "null" : kernel_tensor->GetShape()->ToString())

@@ -27,7 +27,7 @@ bool MoveAssign::Init(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
   name_ = anf_node->fullname_with_scope();
   debug_ = anf_node->DebugString();
-  MS_LOG(WARNING) << "Start init " << name_ << ", debug string " << debug_ << ", this " << this;
+  // MS_LOG(WARNING) << "Start init " << name_ << ", debug string " << debug_ << ", this " << this;
   return GetToValue(anf_node, kToInputIndex);
 }
 
