@@ -745,6 +745,21 @@ TensorPtr DataPrepareActor::FetchInputTensor(const std::vector<TensorPtr> &tenso
   return tensor;
 }
 
+bool CompareVectors(const std::vector<char> &vec1, const std::vector<char> &vec2) {
+  size_t size = vec2.size();
+  if (size <= 200) {
+    return vec1 == vec2;
+  } else {
+    if (std::memcmp(vec1.data(), vec2.data(), 100) != 0) {
+      return false;
+    }
+    if (std::memcmp(vec1.data() + vec1.size() - 100, vec1.data() + vec2.size() - 100, 100) != 0) {
+      return false;
+    }
+    return true;
+  }
+}
+
 void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::vector<TensorPtr>> &input_tensors,
                                                        const VectorRef &args, OpContext<DeviceTensor> *const context) {
   MS_LOG(INFO) << "Prepare store data, input tensor size: " << input_tensors.size() << ", arg size: " << args.size();
@@ -793,6 +808,8 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
 
     // Prepare the data of device tensor store(weights of graph).
     const auto &input_nodes = graph->input_nodes();
+    std::map<void *, std::vector<char>> host_tensor;
+    size_t comp_size = 100;
     for (size_t j = 0; j < input_nodes.size(); ++j) {
       const auto &input_node = input_nodes[j];
       MS_EXCEPTION_IF_NULL(input_node);
@@ -805,6 +822,24 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
                     << " front is weight:" << parser->IsRootGraphPersistentDeviceTensor(front_node);
       if (IsPersistentDeviceTensor(input_node) && parser->IsRootGraphPersistentDeviceTensor(front_node)) {
         if (enable_input_optimize_) {
+          auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+          MS_EXCEPTION_IF_NULL(graph_parameter_store);
+          auto outer_idx = graph_parameter_store->GetFrontNodeToIndex(front_node.get());
+          auto tensor = graph_parameter_store->FetchTensor(outer_idx, std::make_pair(front_node, 0));
+          MS_EXCEPTION_IF_NULL(tensor);
+          auto host_ptr = tensor->data_ptr()->data();
+          auto tensor_size = tensor->Size();
+          std::vector<char> tmp_mem;
+          size_t copy_size = std::min(tensor_size, static_cast<size_t>(200));
+          tmp_mem.resize(copy_size);
+          if (tensor_size < comp_size * 2) {
+            memcpy_s(tmp_mem.data(), tensor_size, host_ptr, tensor_size);
+          } else {
+            memcpy_s(tmp_mem.data(), 100, host_ptr, 100);
+            void *src_end = static_cast<char *>(host_ptr) + tensor_size - 100;
+            memcpy_s(tmp_mem.data() + 100, src_end, 100);
+          }
+          host_tensor[host_ptr] = tmp_mem;
           PrepareWeightForInputOptimize(std::make_pair(front_node, 0), context, real_device_context);
           continue;
         }
@@ -816,8 +851,17 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
     static const std::string kSyncCopyWeight = "sync_copy_weight";
     static bool sync_copy_weight = common::IsEnableRuntimeConfig(kSyncCopyWeight);
     if (sync_copy_weight && !device_context->device_res_manager_->SyncAllStreams()) {
+      for (const auto &[host_ptr, vec] : host_tensor) {
+        bool is_match = CompareVectors(host_ptr, vec);
+        if (is_match) {
+          MS_LOG(WARNING) << "Match";
+        } else {
+          MS_LOG(WARNING) << "is not match, host_ptr: " << host_ptr;
+        }
+      }
       MS_LOG(EXCEPTION) << "Sync stream failed, graph: " << graph->ToString();
     }
+    host_tensor.clear();
   }
 
   if (UCEException::GetInstance().get_uce_flag()) {
