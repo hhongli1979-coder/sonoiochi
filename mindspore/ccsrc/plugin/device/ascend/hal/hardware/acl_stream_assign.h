@@ -124,7 +124,8 @@ class AclStreamAssign {
   void ProcessSideEffect(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr kernel, size_t process_stream_id,
                          const CNodePtr last_kernel, std::vector<AnfNodePtr> *real_inputs,
                          std::map<AnfNodePtr, std::set<size_t>> *side_effect_map,
-                         std::map<size_t, std::set<size_t>> *no_event_streams, std::vector<CNodePtr> *new_exec_orders);
+                         std::map<size_t, std::set<size_t>> *no_event_streams, std::vector<CNodePtr> *new_exec_orders,
+                         std::map<AnfNodePtr, std::set<AnfNodePtr>> *node_outputs);
   std::atomic<uint32_t> event_generate_id_ = 0;
 };
 }  // namespace ascend

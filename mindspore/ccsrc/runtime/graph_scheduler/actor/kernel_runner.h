@@ -253,6 +253,7 @@ class KernelRunner {
   std::vector<KernelTensorPtr> input_kernel_tensors_;
   std::vector<KernelTensorPtr> output_kernel_tensors_;
   std::vector<KernelTensorPtr> workspace_kernel_tensors_;
+  bool is_send_node_;
 
   // The received input device type and format may be different from the formal parameter in the control flow
   // scenarios, so it needs to be copied from the input data to real data that kernel launch needs.

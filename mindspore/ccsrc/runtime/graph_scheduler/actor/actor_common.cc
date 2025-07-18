@@ -440,9 +440,18 @@ bool WaitRuntimePipelineFinish(const OpContext<KernelTensor> *context, const std
 
 bool SyncAllStreamForDeviceAddress(const DeviceTensorPtr &device_tensor) {
   MS_EXCEPTION_IF_NULL(device_tensor);
+  static const char kSyncStreamOnDemand[] = "sync_stream_on_demand";
+  static bool sync_stream_on_demand = common::IsEnableRuntimeConfig(kSyncStreamOnDemand);
   auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(
     device::ResKey{device_tensor->GetDeviceType(), device_tensor->device_id()});
   MS_EXCEPTION_IF_NULL(res_manager);
+  if (sync_stream_on_demand && (device_tensor->GetDeviceType() != device::DeviceType::kCPU)) {
+    auto stream_id = device_tensor->stream_id();
+    if (stream_id != kDefaultStreamIndex) {
+      (void)res_manager->SyncStream(kDefaultStreamIndex);
+    }
+    return res_manager->SyncStream(stream_id);
+  }
   return res_manager->SyncAllStreams();
 }
 
