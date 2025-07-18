@@ -22,7 +22,6 @@ Standard Format
     :template: classtemplate_dataset.rst
 
     mindspore.dataset.MindDataset
-    mindspore.dataset.OBSMindDataset
     mindspore.dataset.TFRecordDataset
 
 Open Source
@@ -214,6 +213,5 @@ Tools
     mindspore.dataset.deserialize
     mindspore.dataset.serialize
     mindspore.dataset.show
-    mindspore.dataset.sync_wait_for_dataset
     mindspore.dataset.utils.imshow_det_bbox
     mindspore.dataset.utils.LineReader

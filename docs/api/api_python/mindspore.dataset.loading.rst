@@ -79,7 +79,6 @@ MindSpore的核心数据加载模块是Dataset，是一种基于Pipeline设计�
     :template: classtemplate_inherited.rst
 
     mindspore.dataset.MindDataset
-    mindspore.dataset.OBSMindDataset
     mindspore.dataset.TFRecordDataset
 
 
@@ -268,6 +267,5 @@ config模块能够设置或获取数据处理管道的全局配置参数。
     mindspore.dataset.deserialize
     mindspore.dataset.serialize
     mindspore.dataset.show
-    mindspore.dataset.sync_wait_for_dataset
     mindspore.dataset.utils.imshow_det_bbox
     mindspore.dataset.utils.LineReader
