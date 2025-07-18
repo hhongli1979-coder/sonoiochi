@@ -15,6 +15,7 @@
  */
 
 #include "runtime/graph_scheduler/graph_capture/graph_capture_manager.h"
+#include "runtime/hardware/device_context_manager.h"
 #include <string>
 #include "include/common/runtime_conf/runtime_conf.h"
 #include "utils/llm_manager.h"
@@ -64,6 +65,14 @@ bool GraphCaptureManager::CheckKernelSupportCapture(const KernelRunnerPtr &kerne
   auto &llm_manager = LLMManager::GetInstance();
   if (llm_manager.need_force_resize(kernel_mod->kernel_name())) {
     return false;
+  }
+  auto not_capture_op_list = mindspore::runtime::RuntimeConf::GetInstance()->GetNotCaptureOpList();
+  auto kernel_name = kernel_runner->kernel()->fullname_with_scope();
+  for (auto not_capture_op : not_capture_op_list) {
+    if (kernel_name.find(not_capture_op) != std::string::npos) {
+      MS_LOG(WARNING) << "not capture op name: " << not_capture_op;
+      return false;
+    }
   }
 
   return true;
@@ -198,6 +207,11 @@ bool GraphCaptureManager::LaunchAllKernelsWithCapture(OpContext<KernelTensor> *c
       MS_LOG(DEBUG) << "Begin replay captrue graph, executor index: " << i << ", range[" << start << ", " << end
                     << "].";
       cur_capture_graph->ExecuteCaptureGraph(0);
+      if (common::IsEnableRuntimeConfig(common::kRuntimeSyncCaptureGraph)) {
+        MS_LOG(WARNING) << "sync streams when replay graph, graph index: " << i;
+        device::DeviceContextManager::GetInstance().SyncAllStreams();
+        MS_LOG(WARNING) << "sync streams when replay graph end";
+      }
     } else {
       auto &kernel_runner = kernel_runners[executor.second];
       MS_LOG(DEBUG) << "Begin launch kernel, executor order index: " << executor.second
@@ -205,6 +219,11 @@ bool GraphCaptureManager::LaunchAllKernelsWithCapture(OpContext<KernelTensor> *c
       if (!super_kernel_actor->LaunchKernel(context, kernel_runner, true)) {
         MS_LOG(ERROR) << "Launch kernel failed: " << kernel_runner->kernel()->fullname_with_scope();
         return false;
+      }
+      if (common::IsEnableRuntimeConfig(common::kRuntimeSyncCaptureGraph)) {
+        MS_LOG(WARNING) << "sync streams when launch single op: " << kernel_runner->kernel()->fullname_with_scope();
+        device::DeviceContextManager::GetInstance().SyncAllStreams();
+        MS_LOG(WARNING) << "sync streams when launch single op end";
       }
     }
   }
@@ -222,11 +241,21 @@ bool GraphCaptureManager::LaunchAllKernelsWithReplayGraph(OpContext<KernelTensor
     if (executor.first == CAPTURE_GRAPH) {
       MS_EXCEPTION_IF_NULL(capture_graphs_[executor.second]);
       capture_graphs_[executor.second]->ExecuteCaptureGraph(0);
+      if (common::IsEnableRuntimeConfig(common::kRuntimeSyncCaptureGraph)) {
+        MS_LOG(WARNING) << "sync streams when replay graph, graph index: " << i;
+        device::DeviceContextManager::GetInstance().SyncAllStreams();
+        MS_LOG(WARNING) << "sync streams when replay graph end";
+      }
     } else {
       auto &kernel_runner = kernel_runners[executor.second];
       if (!super_kernel_actor->LaunchKernel(context, kernel_runner, true)) {
         MS_LOG(ERROR) << "Launch kernel failed: " << kernel_runner->kernel()->fullname_with_scope();
         return false;
+      }
+      if (common::IsEnableRuntimeConfig(common::kRuntimeSyncCaptureGraph)) {
+        MS_LOG(WARNING) << "sync streams when launch single op: " << kernel_runner->kernel()->fullname_with_scope();
+        device::DeviceContextManager::GetInstance().SyncAllStreams();
+        MS_LOG(WARNING) << "sync streams when launch single op end";
       }
     }
   }

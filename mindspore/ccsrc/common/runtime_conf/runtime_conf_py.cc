@@ -41,7 +41,8 @@ void RegRuntimeConf(py::module *m) {
     .def("set_kernel_launch_capture", &RuntimeConf::SetEnableKernelLaunchCapture,
          "Enable capture graph when launch some kernels")
     .def("get_enable_kernel_launch_capture", &RuntimeConf::GetEnableKernelLaunchCapture,
-         "Is kernel launch capture configured");
+         "Is kernel launch capture configured")
+    .def("set_not_capture_ops", &RuntimeConf::SetNotCaptureOpList, "Set not capture op list");
 }
 }  // namespace runtime
 }  // namespace mindspore
