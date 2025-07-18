@@ -458,6 +458,25 @@ ValuePtr AutoGradUtil::MakeOutput(bool requires_grad, const kernel::pyboost::OpP
   return op->outputs()[0];
 }
 
+ValuePtr AutoGradUtil::MakeOutput(bool requires_grad, const tensor::TensorPtr &output_tensor,
+                                  const tensor::TensorPtr &base_view) {
+  // delete NoneTypeNode check.
+  if (base_view != nullptr && output_tensor->storage_info() != nullptr) {
+    autograd::CreationType creationType =
+      requires_grad ? autograd::CreationType::kDefault : autograd::CreationType::kNoGradMode;
+    BuildViewAutoGradMeta(base_view, output_tensor, creationType, requires_grad);
+  } else if (requires_grad) {
+    if (output_tensor->auto_grad_meta_data() == nullptr) {
+      output_tensor->set_auto_grad_meta_data(std::make_shared<AutoGradMetaData>(InputType::kOpOutput));
+    } else {
+      // View op from no grad mode has not input type, we need set it by inplace op,
+      // which only worked in view inplace process.
+      output_tensor->auto_grad_meta_data()->set_input_type(InputType::kOpOutput);
+    }
+  }
+  return output_tensor;
+}
+
 ValuePtr AutoGradUtil::MakeMultiOutput(bool requires_grad, const kernel::pyboost::OpPtr &op,
                                        const tensor::TensorPtr &base_view) {
   size_t size = op->outputs().size();
@@ -895,7 +914,7 @@ void AutoGradUtil::CheckAndSetAbstract(const OpGradInfoPtr &op_grad_info) {
     }
   }
   if (op_grad_info->out_abs == nullptr) {
-    MS_LOG(EXCEPTION) << "Get output abs is nullptr";
+    op_grad_info->out_abs = kGradAbstractConverter.ConvertAbstract(op_grad_info->out_value);
   }
 }
 

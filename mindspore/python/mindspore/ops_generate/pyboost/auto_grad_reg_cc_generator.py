@@ -61,8 +61,10 @@ class AutoGradRegHeaderGenerator(BaseGenerator):
             op_type_enum_list.append(self.op_type_enum_template.replace(class_name=op_proto.op_class.name,
                                                                         enum_val=index))
             grad_func_args_with_type_str = self._get_grad_func_args_with_type_str(op_proto)
-            op_grad_func_list.append(self.op_grad_func_template.replace(class_name=op_proto.op_class.name,
-                                                                        grad_func_args=grad_func_args_with_type_str))
+            if op_proto.op_name not in ["reshape", "expand_dims"]:
+                op_grad_func_list.append(
+                    self.op_grad_func_template.replace(class_name=op_proto.op_class.name,
+                                                       grad_func_args=grad_func_args_with_type_str))
             op_grad_func_obj_list.append(self.op_grad_func_obj_template.replace(class_name=op_proto.op_class.name))
             index += 1
 

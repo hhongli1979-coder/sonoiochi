@@ -82,6 +82,8 @@ struct AutoGradUtil {
   static void SetInferMultiOutputToGrad(const OpGradInfoPtr &op_grad_info, const kernel::pyboost::OpPtr &op);
   static ValuePtr MakeOutput(bool requires_grad, const kernel::pyboost::OpPtr &op,
                              const tensor::TensorPtr &base_view = nullptr);
+  static ValuePtr MakeOutput(bool requires_grad, const tensor::TensorPtr &output_tensor,
+                             const tensor::TensorPtr &base_view = nullptr);
   static ValuePtr MakeMultiOutput(bool requires_grad, const kernel::pyboost::OpPtr &op,
                                   const tensor::TensorPtr &view_base = nullptr);
   // Multi inputs and multi outputs view op enter here, temp code need discard.

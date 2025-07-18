@@ -25,7 +25,7 @@
 #include "mindspore/ccsrc/pyboost/op_register.h"
 #include "mindspore/ccsrc/pyboost/auto_generate/non_zero.h"
 #include "mindspore/ccsrc/pyboost/auto_generate/unstack_ext_view.h"
-#include "mindspore/ccsrc/pyboost/auto_generate/reshape.h"
+#include "mindspore/ccsrc/pyboost/functions/auto_generate/functions.h"
 
 namespace mindspore {
 namespace kernel {
@@ -40,8 +40,7 @@ std::vector<tensor::TensorPtr> NonZeroExtAscendCustomize(const std::shared_ptr<O
   if (input_tensor->shape().size() == kDim0) {
     std::vector<int64_t> unsqueeze_shape;
     unsqueeze_shape.emplace_back(kIndex1);
-    auto reshape_op = CREATE_PYBOOST_OP(Reshape, kAscendDevice);
-    auto expanded_input = reshape_op->Call(input_tensor, unsqueeze_shape);
+    auto expanded_input = reshape(input_tensor, unsqueeze_shape);
     output_tensor = nonzero_op->Call(expanded_input);
   } else {
     output_tensor = nonzero_op->Call(input_tensor);

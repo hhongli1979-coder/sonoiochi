@@ -29,6 +29,13 @@ enum class OpType {
   ${op_enum}
 };
 
+using ReshapeGradFunc =
+  std::function<void(const mindspore::tensor::TensorPtr &input_tensor, const std::vector<int64_t> &shape,
+                     const mindspore::tensor::TensorPtr &output_tensor)>;
+using ExpandDimsGradFunc =
+  std::function<void(const mindspore::tensor::TensorPtr &input_x_tensor, const int64_t &axis,
+                     const mindspore::tensor::TensorPtr &output_tensor)>;
+
 ${op_grad_func}
 
 struct OpsAutoGradRegisters {

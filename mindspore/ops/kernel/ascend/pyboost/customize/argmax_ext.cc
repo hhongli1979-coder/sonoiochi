@@ -20,7 +20,7 @@
 #include "mindspore/ccsrc/pyboost/op_register.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
-#include "mindspore/ccsrc/pyboost/auto_generate/reshape.h"
+#include "mindspore/ccsrc/pyboost/functions/auto_generate/functions.h"
 
 namespace mindspore {
 namespace kernel {
@@ -31,8 +31,7 @@ tensor::TensorPtr ArgMaxAscendCustomize(const std::shared_ptr<OpRunner> &op, con
   int64_t dim_imm = 0;
   bool keepdim_imm = GetValue<bool>(keepdim);
 
-  auto reshape_op = CREATE_PYBOOST_OP(Reshape, op->device_context()->device_context_key_.device_name_);
-  auto input_x_imm = reshape_op->Call(input_x_tensor, {-1});
+  auto input_x_imm = reshape(input_x_tensor, {-1});
 
   if (dim.has_value()) {
     dim_imm = GetValue<int64_t>(dim.value());

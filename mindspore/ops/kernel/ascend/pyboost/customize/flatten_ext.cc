@@ -22,7 +22,7 @@
 #include "mindspore/ccsrc/pyboost/op_register.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
-#include "mindspore/ccsrc/pyboost/auto_generate/reshape.h"
+#include "mindspore/ccsrc/pyboost/functions/auto_generate/functions.h"
 
 namespace mindspore {
 namespace kernel {
@@ -32,10 +32,9 @@ void FlattenExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const Tensor
   MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
   OpRunner::InferOpOutput(op, input_x_tensor, start_dim, end_dim);
   const ShapeVector &output_shape = op->output_value_simple_info()->shape_vector_[0];
-  auto new_shape = output_shape;
-  auto reshape_op = CREATE_PYBOOST_OP(Reshape, op->device_context()->device_context_key_.device_name_);
-  reshape_op->Call(input_x_tensor, new_shape);
-  op->set_outputs(reshape_op->outputs());
+  const auto &new_shape = output_shape;
+  auto output = reshape(input_x_tensor, new_shape);
+  op->set_outputs({output});
   MS_LOG(DEBUG) << op->primitive()->name() << " Call end";
 }
 }  // namespace pyboost

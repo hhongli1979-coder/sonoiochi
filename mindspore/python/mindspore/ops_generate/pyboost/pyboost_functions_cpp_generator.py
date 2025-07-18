@@ -50,6 +50,7 @@ class PyboostFunctionsGenerator(BaseGenerator):
         )
         self.convert_template = Template("auto $arg_name = converter.${convert_func}(args, $arg_index);\n")
         self.PYBOOST_REGISTRY_BODY_CC_TEMPLATE = template.PYBOOST_REGISTRY_BODY_CC_TEMPLATE
+        self.PYBOOST_REGISTRY_VIEW_BODY_CC_TEMPLATE = template.PYBOOST_REGISTRY_VIEW_BODY_CC_TEMPLATE
         self.REGISTER_DEFINE_TEMPLATE = template.REGISTER_DEFINE_TEMPLATE
         self.REGISTER_TEMPLATE = template.REGISTER_TEMPLATE
         self.PYBOOST_REGISTRY_CC_TEMPLATE = template.PYBOOST_REGISTRY_CC_TEMPLATE
@@ -201,4 +202,6 @@ class PyboostFunctionsGenerator(BaseGenerator):
         return parser_func_str
 
     def get_pyboost_registry_body_cc_tpl(self, op_proto: OpProto):
+        if op_proto.op_name in ["reshape", "expand_dims"]:
+            return self.PYBOOST_REGISTRY_VIEW_BODY_CC_TEMPLATE
         return self.PYBOOST_REGISTRY_BODY_CC_TEMPLATE

@@ -21,7 +21,7 @@
 #include "mindspore/ccsrc/pyboost/op_register.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
-#include "mindspore/ccsrc/pyboost/auto_generate/reshape.h"
+#include "mindspore/ccsrc/pyboost/functions/auto_generate/functions.h"
 
 namespace mindspore {
 namespace kernel {
@@ -30,9 +30,8 @@ void ViewAsAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr 
                            const TensorPtr &other_tensor) {
   MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
   const ShapeVector &other_shape = other_tensor->shape();
-  auto reshape_op = CREATE_PYBOOST_OP(Reshape, op->device_context()->device_context_key_.device_name_);
-  reshape_op->Call(input_tensor, other_shape);
-  op->set_outputs(reshape_op->outputs());
+  auto output = reshape(input_tensor, other_shape);
+  op->set_outputs({output});
   MS_LOG(DEBUG) << op->primitive()->name() << " Call end";
 }
 }  // namespace pyboost

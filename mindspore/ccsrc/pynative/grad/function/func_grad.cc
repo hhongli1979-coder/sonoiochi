@@ -33,6 +33,7 @@
 #include "pynative/grad/function_py.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "mindspore/ccsrc/pyboost/functions/auto_grad_guard.h"
+#include "pyboost/functions/auto_generate/functions.h"
 
 namespace mindspore::pynative::autograd {
 namespace {
@@ -577,6 +578,27 @@ std::vector<bool> GetNeedGradIndexes(const VectorRef &args) {
   return need_grad_indexes;
 }
 }  // namespace
+
+ValuePtrList ViewBackwardNode::CallBackward(const ValuePtrList &grads) {
+  auto output = kernel::pyboost::reshape(grads[0]->cast<TensorPtr>(), self_shape_);
+  return {output};
+}
+
+void DoViewGrad(const TensorPtr &input_tensor, const TensorPtr &output_tensor, bool is_safe) {
+  const bool requires_grad = kernel::pyboost::OpRunStatus::Get().RequireGrad();
+  is_safe ? AutoGradUtil::MakeOutput(requires_grad, output_tensor, input_tensor)
+          : AutoGradUtil::MakeOutput(requires_grad, output_tensor);
+
+  if (requires_grad) {
+    runtime::Pipeline::Get().WaitBpropStage();
+    if (AutoGradUtil::NeedGrad(input_tensor)) {
+      auto view_grad_node = std::make_shared<ViewBackwardNode>("View", input_tensor->shape());
+      UpdateNextEdges(view_grad_node, {input_tensor});
+      auto output_meta_data = output_tensor->auto_grad_meta_data();
+      output_meta_data->set_grad_node(view_grad_node);
+    }
+  }
+}
 
 void KPynativeOp(const GradParamPtr &grad_param) {
   MS_LOG(DEBUG) << "Begin KPynativeOp"

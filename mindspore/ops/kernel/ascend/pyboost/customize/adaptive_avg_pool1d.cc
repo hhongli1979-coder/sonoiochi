@@ -20,8 +20,8 @@
 #include "mindspore/ccsrc/pyboost/op_register.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
-#include "mindspore/ccsrc/pyboost/auto_generate/reshape.h"
 #include "mindspore/ccsrc/pyboost/auto_generate/adaptive_avg_pool2d_ext.h"
+#include "mindspore/ccsrc/pyboost/functions/auto_generate/functions.h"
 
 namespace mindspore {
 namespace kernel {
@@ -45,8 +45,7 @@ tensor::TensorPtr AdaptiveAvgPool1DAscendCustomize(const std::shared_ptr<OpRunne
   }
   expand_input_shape.emplace_back(1);
   expand_input_shape.emplace_back(input_shape[origin_shape_dim - 1]);
-  auto reshape_op = CREATE_PYBOOST_OP(Reshape, op->device_context()->device_context_key_.device_name_);
-  auto input_x_imm = reshape_op->Call(input_x_tensor, expand_input_shape);
+  auto input_x_imm = reshape(input_x_tensor, expand_input_shape);
 
   auto output_size_val = ConvertValueTupleToVector<int64_t>(output_size);
   auto output_size_2d = std::make_shared<ValueTuple>(
@@ -68,8 +67,8 @@ tensor::TensorPtr AdaptiveAvgPool1DAscendCustomize(const std::shared_ptr<OpRunne
     squeeze_input_shape.emplace_back(shape_pool2d[i]);
   }
   squeeze_input_shape.emplace_back(shape_pool2d[shape_pool2d_dim - 1]);
-  auto output_tensor = reshape_op->Call(output_adaptive_avg_pool2d_tensor, squeeze_input_shape);
-  op->set_outputs(reshape_op->outputs());
+  auto output_tensor = reshape(output_adaptive_avg_pool2d_tensor, squeeze_input_shape);
+  op->set_outputs({output_tensor});
   return output_tensor;
 }
 }  // namespace pyboost

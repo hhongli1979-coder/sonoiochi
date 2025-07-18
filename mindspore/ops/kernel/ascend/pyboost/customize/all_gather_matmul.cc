@@ -27,14 +27,14 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-namespace all_gather_matmul {
+namespace {
 std::vector<int64_t> GetTransposePerm(const TensorPtr &tensor) {
   std::vector<int64_t> perm(tensor->shape().size());
   perm[kDim0] = static_cast<int64_t>(kDim1);
   perm[kDim1] = static_cast<int64_t>(kDim0);
   return perm;
 }
-}  // namespace all_gather_matmul
+}  // namespace
 
 std::vector<tensor::TensorPtr> AllGatherMatmulAscendCustomize(
   const std::shared_ptr<OpRunner> &op, const TensorPtr &input, const TensorPtr &x2, const StringImmPtr &group,
@@ -62,10 +62,10 @@ std::vector<tensor::TensorPtr> AllGatherMatmulAscendCustomize(
   const auto &device_name = op->device_context()->device_context_key_.device_name_;
   auto transpose_op = CREATE_PYBOOST_OP(Transpose, device_name);
   if (trans_input_imm) {
-    input_ = transpose_op->Call(input, all_gather_matmul::GetTransposePerm(input));
+    input_ = transpose_op->Call(input, GetTransposePerm(input));
   }
   if (trans_x2_imm) {
-    x2_ = transpose_op->Call(x2, all_gather_matmul::GetTransposePerm(x2));
+    x2_ = transpose_op->Call(x2, GetTransposePerm(x2));
   }
 
   PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(

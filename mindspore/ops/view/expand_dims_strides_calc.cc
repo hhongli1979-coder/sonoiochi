@@ -48,6 +48,61 @@ TensorStorageInfoPtrList ExpandDimsBasicTypeCalc(const PrimitivePtr &prim,
   return ExpandDimsStrideCalc(old_tensor_info, axis);
 }
 
+namespace {
+inline std::vector<int64_t> GetOriShapeStrides(const std::vector<int64_t> &shape) {
+  if (shape.empty()) {
+    return {};
+  }
+
+  std::vector<int64_t> ret(shape.size(), 1);
+  int64_t strides = 1;
+  for (size_t i = shape.size() - 1; i > 0; --i) {
+    strides *= shape[i];
+    ret[i - 1] = strides;
+  }
+  return ret;
+}
+}  // namespace
+
+TensorStorageInfoPtr ExpandDimsBasicTypeCalc(const mindspore::tensor::TensorPtr &input_tensor, const int64_t &axis) {
+  std::vector<int64_t> old_shape;
+  std::vector<int64_t> old_strides;
+  std::vector<int64_t> ori_shape;
+  std::vector<int64_t> ori_strides;
+  size_t old_offset{0};
+  bool is_contiguous = true;
+
+  const auto &input_tensor_storage = input_tensor->storage_info();
+  if (input_tensor_storage == nullptr) {
+    old_shape = input_tensor->shape();
+    old_strides = GetOriShapeStrides(old_shape);
+    ori_shape = old_shape;
+    ori_strides = old_strides;
+  } else {
+    old_shape = input_tensor_storage->shape;
+    old_strides = input_tensor_storage->strides;
+    ori_shape = input_tensor_storage->ori_shape;
+    ori_strides = input_tensor_storage->ori_strides;
+    old_offset = input_tensor_storage->storage_offset;
+    is_contiguous = input_tensor_storage->is_contiguous;
+  }
+
+  int64_t axis_new = DynamicDimWrap(axis, old_shape.size() + 1);
+  int64_t old_dim = old_shape.size();
+
+  auto &new_shape = old_shape;
+  auto &new_strides = old_strides;
+  int64_t new_stride = axis_new >= old_dim ? 1 : old_shape[axis_new] * old_strides[axis_new];
+  (void)new_shape.insert(new_shape.begin() + axis_new, 1);
+  (void)new_strides.insert(new_strides.begin() + axis_new, new_stride);
+
+  auto new_storage_info =
+    std::make_shared<TensorStorageInfo>(std::move(new_shape), std::move(new_strides), old_offset, std::move(ori_shape),
+                                        std::move(ori_strides), is_contiguous);
+
+  return new_storage_info;
+}
+
 TensorStorageInfoPtrList ExpandDimsCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
   if (!inputs[kInputIndex0]->isa<tensor::Tensor>() || !inputs[kInputIndex1]->isa<IntegerImm>()) {
     return {};

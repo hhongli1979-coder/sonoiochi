@@ -28,6 +28,7 @@ OPS_API TensorStorageInfoPtrList ReshapeCalcImpl(const mindspore::ops::OldTensor
                                                  const std::vector<int64_t> &shape);
 OPS_API TensorStorageInfoPtrList ReshapeUncontiguousCalcImpl(const mindspore::ops::OldTensorInfoPtr &old_tensor_info,
                                                              const std::vector<int64_t> &shape);
+OPS_API TensorStorageInfoPtr ReshapeTorchCalc(const tensor::TensorPtr &input_tensor, const std::vector<int64_t> &shape);
 }  // namespace ops
 }  // namespace mindspore
 

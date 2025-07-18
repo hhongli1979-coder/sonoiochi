@@ -16,6 +16,10 @@
 
 #include "view/reshape_strides_calc.h"
 #include <algorithm>
+#include <cstdint>
+#include <functional>
+#include <numeric>
+#include <optional>
 #include <vector>
 #include <memory>
 #include "ops_utils/op_utils.h"
@@ -169,4 +173,95 @@ TensorStorageInfoPtrList ReshapeBasicTypeCalc(const tensor::TensorPtr &input_ten
 }
 
 REG_VIEW_STRIDES_CALC_FUN(Reshape, ReshapeCalc);
+
+namespace {
+inline std::vector<int64_t> GetOriShapeStrides(const std::vector<int64_t> &shape) {
+  std::vector<int64_t> ret(shape.size(), 1);
+  if (shape.empty()) {
+    return ret;
+  }
+  int64_t stride = 1;
+  for (size_t i = shape.size() - 1; i > 0; --i) {
+    stride *= shape[i];
+    ret[i - 1] = stride;
+  }
+  return ret;
+}
+
+inline std::vector<int64_t> infer_size_impl(const std::vector<int64_t> &shape, int64_t numel) {
+  int64_t newsize = 1;
+  std::optional<int64_t> infer_dim;
+  for (int64_t dim = 0, ndim = shape.size(); dim != ndim; dim++) {
+    if (shape[dim] == -1) {
+      if (infer_dim) {
+        MS_EXCEPTION(ValueError) << "only one dimension can be inferred";
+      }
+      infer_dim = dim;
+    } else if (shape[dim] >= 0) {
+      newsize *= shape[dim];
+    } else {
+      MS_EXCEPTION(ValueError) << "invalid shape dimension";
+    }
+  }
+
+  if ((numel == newsize) || (infer_dim && newsize > 0 && numel % newsize == 0)) {
+    std::vector<int64_t> res(shape);
+    if (infer_dim) {
+      if (newsize == 0) {
+        MS_EXCEPTION(ValueError) << "cannot reshape tensor of 0 elements into shape " << shape
+                                 << ", because the unspecified dimension size -1 can be any value and is ambiguous";
+      }
+      res[*infer_dim] = numel / newsize;
+    }
+    return res;
+  }
+
+  MS_EXCEPTION(ValueError) << "shape '" << shape << "' is invalid for input of size " << numel;
+}
+
+inline std::vector<int64_t> infer_size(const std::vector<int64_t> &shape, const std::vector<int64_t> &old_shape) {
+  int64_t numel = std::accumulate(old_shape.begin(), old_shape.end(), int64_t(1), std::multiplies<int64_t>());
+  auto res = infer_size_impl(shape, numel);
+  return res;
+}
+
+// ComputeUncontiguousStride
+}  // namespace
+
+TensorStorageInfoPtr ReshapeTorchCalc(const tensor::TensorPtr &input_tensor, const std::vector<int64_t> &shape) {
+  std::vector<int64_t> old_shape;
+  std::vector<int64_t> old_strides;
+  std::vector<int64_t> ori_shape;
+  std::vector<int64_t> ori_strides;
+  size_t old_offset{0};
+
+  const auto &input_tensor_storage = input_tensor->storage_info();
+  if (input_tensor_storage == nullptr) {
+    old_shape = input_tensor->shape();
+    old_strides = GetOriShapeStrides(old_shape);
+    ori_shape = old_shape;
+    ori_strides = old_strides;
+  } else {
+    old_shape = input_tensor_storage->shape;
+    old_strides = input_tensor_storage->strides;
+    ori_shape = input_tensor_storage->ori_shape;
+    ori_strides = input_tensor_storage->ori_strides;
+    old_offset = input_tensor_storage->storage_offset;
+  }
+
+  // compute new storage
+  auto new_shape = infer_size(shape, old_shape);
+
+  auto stride_opt = ComputeUncontiguousStrides(old_shape, old_strides, new_shape);
+  if (stride_opt.has_value()) {
+    auto storage_offset = old_offset;
+    auto new_strides = stride_opt.value();
+    bool is_contiguous = IsContiguous(new_shape, new_strides);
+    auto new_storage_info =
+      std::make_shared<TensorStorageInfo>(std::move(new_shape), std::move(new_strides), storage_offset,
+                                          std::move(ori_shape), std::move(ori_strides), is_contiguous);
+    return new_storage_info;
+  }
+  return nullptr;
+}
 }  // namespace mindspore::ops

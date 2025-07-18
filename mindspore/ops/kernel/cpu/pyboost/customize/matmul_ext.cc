@@ -22,7 +22,7 @@
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "mindspore/ops/kernel/cpu/pyboost/auto_generate/matmul.h"
 #include "mindspore/ops/kernel/cpu/pyboost/auto_generate/batch_mat_mul.h"
-#include "mindspore/ops/kernel/cpu/pyboost/auto_generate/reshape.h"
+#include "mindspore/ccsrc/pyboost/functions/auto_generate/functions.h"
 #include "mindspore/ops/kernel/cpu/pyboost/auto_generate/broadcast_to.h"
 #include "mindspore/ops/kernel/cpu/pyboost/auto_generate/contiguous.h"
 #include "infer/ops_func_impl/matmul_ext.h"
@@ -34,12 +34,11 @@ namespace {
 size_t Rank(const TensorPtr &x) { return x->shape_c().size(); }
 
 TensorPtr Expand(TensorPtr tensor, size_t ndim, const DeviceContext *device_context) {
-  auto reshape = CREATE_PYBOOST_OP(Reshape, device_context->device_context_key_.device_name_);
   ShapeVector shape = tensor->shape();
   while (shape.size() < ndim) {
     shape.insert(shape.begin(), 1);
   }
-  tensor = reshape->Call(tensor, shape);
+  tensor = reshape(tensor, shape);
   return tensor;
 }
 
@@ -71,11 +70,6 @@ void MatMulExtCPUCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr 
 
   auto matmul = CREATE_PYBOOST_OP(MatMul, device_context->device_context_key_.device_name_);
   auto batch_matmul = CREATE_PYBOOST_OP(BatchMatMul, device_context->device_context_key_.device_name_);
-
-  auto reshape_1 = CREATE_PYBOOST_OP(Reshape, device_context->device_context_key_.device_name_);
-  auto reshape_2 = CREATE_PYBOOST_OP(Reshape, device_context->device_context_key_.device_name_);
-  auto reshape_3 = CREATE_PYBOOST_OP(Reshape, device_context->device_context_key_.device_name_);
-  auto reshape_4 = CREATE_PYBOOST_OP(Reshape, device_context->device_context_key_.device_name_);
 
   auto contiguous_1 = CREATE_PYBOOST_OP(Contiguous, device_context->device_context_key_.device_name_);
   auto contiguous_2 = CREATE_PYBOOST_OP(Contiguous, device_context->device_context_key_.device_name_);
@@ -110,7 +104,7 @@ void MatMulExtCPUCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr 
         new_shape_dim0 *= shape1_orig[i];
       }
       std::vector<int64_t> new_shape_vector = {new_shape_dim0, shape1_orig.back()};
-      input = contiguous_1->Call(reshape_1->Call(input, new_shape_vector));
+      input = contiguous_1->Call(reshape(input, new_shape_vector));
     }
     res = matmul->Call(input, other, std::make_shared<BoolImm>(false), std::make_shared<BoolImm>(transpose_b));
   } else {
@@ -136,12 +130,12 @@ void MatMulExtCPUCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr 
         contiguous_6->Call(broadcast_to->Call(other, ops::GetMatMulExtBroadcastShape(shape_backbone, shape2_orig)));
     }
 
-    input = contiguous_3->Call(reshape_3->Call(input, ReduceTo3D(input->shape())));
-    other = contiguous_4->Call(reshape_4->Call(other, ReduceTo3D(other->shape())));
+    input = contiguous_3->Call(reshape(input, ReduceTo3D(input->shape())));
+    other = contiguous_4->Call(reshape(other, ReduceTo3D(other->shape())));
 
     res = batch_matmul->Call(input, other, std::make_shared<BoolImm>(false), std::make_shared<BoolImm>(transpose_b));
   }
-  contiguous_2->Call(reshape_2->Call(res, shape_out));
+  contiguous_2->Call(reshape(res, shape_out));
   op->set_outputs(contiguous_2->outputs());
   MS_LOG(DEBUG) << "Launch end"
                 << "nD";
