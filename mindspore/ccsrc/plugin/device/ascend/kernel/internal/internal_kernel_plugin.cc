@@ -46,7 +46,6 @@ constexpr auto kPhaseNameIncrement = "increment";
 constexpr auto kQuantLinearSparseName = "QuantLinearSparse";
 constexpr auto kQuantBatchMatmulName = "QuantBatchMatmul";
 constexpr auto kGroupedMatmulName = "GroupedMatmul";
-constexpr auto kMlaPreprocessName = "MlaPreprocess";
 constexpr auto CONST_2 = 2;
 constexpr auto Align16 = 16;
 constexpr auto kQuantLinearSparseBiasIdx = 5;  // primitive input weight deq_scale compress_idx bias
@@ -95,13 +94,11 @@ IndexTable MlaNzIndicesGetter(const AnfNodePtr &node) {
 }
 
 IndexTable QbmmNzIndicesGetter(const AnfNodePtr &node) { return {{{1}, {}}, {{1}, {}}}; }
-IndexTable MlaPreprocessNzIndicesGetter(const AnfNodePtr &node) { return {{{5, 18}, {}}, {{5, 18}, {}}}; }
 
 static std::unordered_map<std::string, GetNzIndicesFunc> kNzIndicesGetterMap = {
   {prim::kPrimGroupedMatmulV4->name(), GroupedMatmulV4NzIndicesGetter},
   {prim::kPrimMla->name(), MlaNzIndicesGetter},
   {prim::kPrimQuantBatchMatmul->name(), QbmmNzIndicesGetter},
-  {prim::kPrimMlaPreprocess->name(), MlaPreprocessNzIndicesGetter},
 };
 
 // unordered_map vector<vector<vector<size_t>>> represents:
@@ -118,8 +115,7 @@ static std::unordered_map<std::string, std::vector<std::vector<std::vector<size_
   {kPrimNameMatmulSplitSiluMulOut1, {{{1}, {}}, {{1}, {}}}},
   {kPrimNameQMatmulSplitSiluFastgeluAddMulOut1, {{{0, 1}, {}}, {{1}, {}}}},
   {kPrimNameQMatmulSplitSiluMulOut1, {{{0, 1}, {}}, {{1}, {}}}},
-  {kGroupedMatmulName, {{{1}, {}}, {{1}, {}}}},
-  {kMlaPreprocessName, {{{5, 18}, {}}, {{5, 18}, {}}}}};
+  {kGroupedMatmulName, {{{1}, {}}, {{1}, {}}}}};
 
 // unordered_map mean:
 // key is input_idx, value is special_format value
