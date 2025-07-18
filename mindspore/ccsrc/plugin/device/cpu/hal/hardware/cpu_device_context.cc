@@ -71,6 +71,7 @@
 #include "common/oplib/oplib.h"
 #include "runtime/device/move_to.h"
 #include "debug/profiler/profiling.h"
+#include "runtime/device/res_manager/allocator.h"
 #include "runtime/device/res_manager/tensor_array.h"
 #include "include/common/runtime_conf/runtime_conf.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
@@ -147,13 +148,13 @@ runtime::KernelTaskPtr GetTaskByTaskType(const runtime::KernelTaskType &task_typ
   }
 }
 
-void MallocMemoryForDeviceAddress(device::DeviceAddress *device_address, const device::DeviceContext *device_context) {
+void MallocMemoryForDeviceAddress(device::DeviceAddress *device_address) {
   MS_EXCEPTION_IF_NULL(device_address);
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "Graph", "Contiguous", "");
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "Graph", device::tracker::MemType::kPyNativeOutput,
                                                  device_address->GetSize(), device_address);
   if (device_address->GetPtr() == nullptr) {
-    if (!device_context->device_res_manager_->AllocateMemory(device_address)) {
+    if (!device::GetAllocator()->Alloc(device_address)) {
       MS_LOG(EXCEPTION) << "Allocate device memory failed!";
     }
   }
@@ -658,8 +659,8 @@ bool CPUKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_ty
                 << ", input_address size:" << input_address->GetSize()
                 << ", output_address size:" << output_address->GetSize();
 
-  MallocMemoryForDeviceAddress(input_address, device_context_);
-  MallocMemoryForDeviceAddress(output_address, device_context_);
+  MallocMemoryForDeviceAddress(input_address);
+  MallocMemoryForDeviceAddress(output_address);
 
   kernel::ContiguousCpuKernel contiguous_kernel;
   auto ret = contiguous_kernel.LaunchContiguous(input_address->type_id(), input_address, input_storage_info,

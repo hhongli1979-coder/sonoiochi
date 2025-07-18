@@ -22,7 +22,7 @@
 #include <algorithm>
 #include "common/kernel.h"
 #include "plugin/device/gpu/hal/device/gpu_common.h"
-#include "plugin/res_manager/gpu/device/gpu_memory_allocator.h"
+#include "plugin/res_manager/gpu/device/gpu_memory_pool.h"
 #include "kernel/gpu/cuda_impl/rl/rl_buffer_impl.cuh"
 #include "kernel/gpu/cuda_impl/rl/priority_replay_buffer.cuh"
 
@@ -38,7 +38,7 @@ ReservoirReplayBuffer::ReservoirReplayBuffer(const uint64_t &seed, const size_t 
   generator_.seed(seed_);
 
   // Allocate device memory.
-  auto &allocator = device::gpu::GPUMemoryAllocator::GetInstance();
+  auto &allocator = device::gpu::GPUMemoryPool::GetInstance();
   schema_ = schema;
   for (const auto &size : schema) {
     fifo_replay_buffer_.emplace_back(static_cast<uint8_t *>(allocator.AllocTensorMem(size * capacity)));
@@ -46,7 +46,7 @@ ReservoirReplayBuffer::ReservoirReplayBuffer(const uint64_t &seed, const size_t 
 }
 
 ReservoirReplayBuffer::~ReservoirReplayBuffer() {
-  auto &allocator = device::gpu::GPUMemoryAllocator::GetInstance();
+  auto &allocator = device::gpu::GPUMemoryPool::GetInstance();
   if (indices_) {
     allocator.FreeTensorMem(indices_);
     indices_ = nullptr;
@@ -99,14 +99,14 @@ bool ReservoirReplayBuffer::Sample(const size_t &batch_size, const std::vector<K
                                    cudaStream_t stream) {
   cudaError_t status = cudaErrorNotReady;
   if (!rand_state_) {
-    auto &allocator = device::gpu::GPUMemoryAllocator::GetInstance();
+    auto &allocator = device::gpu::GPUMemoryPool::GetInstance();
     rand_state_ = static_cast<curandState *>(allocator.AllocTensorMem(sizeof(curandState) * batch_size));
     status = RandInit(batch_size, seed_, rand_state_, stream);
     CHECK_CUDA_STATUS(status, "RandInit called by Sample");
   }
 
   if (!indices_) {
-    auto &allocator = device::gpu::GPUMemoryAllocator::GetInstance();
+    auto &allocator = device::gpu::GPUMemoryPool::GetInstance();
     indices_ = static_cast<size_t *>(allocator.AllocTensorMem(sizeof(size_t) * batch_size));
   }
 

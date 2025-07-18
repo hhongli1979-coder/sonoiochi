@@ -74,7 +74,7 @@ bool TensorArrayWriteKernelMod::Launch(const std::vector<KernelTensor *> &inputs
   if (tensors_->GetRealSize() > LongToSize(index_host)) {
     dev_addr->addr = tensors_->Read(index_host)->addr;
   } else {
-    dev_addr->addr = device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(value_size_);
+    dev_addr->addr = device::gpu::GPUMemoryPool::GetInstance().AllocTensorMem(value_size_);
     MS_LOG(DEBUG) << "Create tensor " << dev_addr->addr << ", size " << value_size_;
   }
   MS_EXCEPTION_IF_NULL(dev_addr->addr);

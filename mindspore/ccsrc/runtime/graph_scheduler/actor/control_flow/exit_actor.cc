@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include "runtime/graph_scheduler/actor/control_flow/exit_actor.h"
+#include "runtime/device/res_manager/allocator.h"
 #include "runtime/graph_scheduler/actor/output_actor.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
@@ -395,7 +396,7 @@ void ExitActor::CopyDeviceAddress(OpContext<KernelTensor> *const context) {
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, GetAID().Name(), "CopyDeviceAddress", "", false);
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, GetAID().Name(), memory::mem_pool::MemType::kOther,
                                                      new_device_tensor->GetSize(), new_device_tensor.get());
-      if (!device_context->device_res_manager_->AllocateMemory(new_device_tensor.get(), kDefaultStreamIndex)) {
+      if (!device::GetAllocator()->Alloc(new_device_tensor.get(), kDefaultStreamIndex)) {
         SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, *device_context,
                                                     GetAID().Name(), new_device_tensor->GetSize());
       }

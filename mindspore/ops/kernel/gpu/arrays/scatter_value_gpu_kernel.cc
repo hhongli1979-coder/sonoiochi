@@ -43,7 +43,7 @@ bool ScatterValueGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
 void ScatterValueGpuKernelMod::MallocResource() {
   const size_t indices_stride_len = sizeof(size_t) * indices_stride_.size();
   d_indices_stride_ =
-    static_cast<size_t *>(device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(indices_stride_len));
+    static_cast<size_t *>(device::gpu::GPUMemoryPool::GetInstance().AllocTensorMem(indices_stride_len));
   if (d_indices_stride_ == nullptr) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
                       << "', the memory alloc of d_indices_stride_ must be successful, but failed, got size: "
@@ -51,8 +51,7 @@ void ScatterValueGpuKernelMod::MallocResource() {
   }
 
   const size_t output_stride_len = sizeof(size_t) * output_stride_.size();
-  d_output_stride_ =
-    static_cast<size_t *>(device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(output_stride_len));
+  d_output_stride_ = static_cast<size_t *>(device::gpu::GPUMemoryPool::GetInstance().AllocTensorMem(output_stride_len));
   if (d_output_stride_ == nullptr) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
                       << "', the memory alloc of d_output_stride_ must be successful, but failed, got size: "
@@ -62,12 +61,12 @@ void ScatterValueGpuKernelMod::MallocResource() {
 
 void ScatterValueGpuKernelMod::FreeResource() {
   if (d_indices_stride_ != nullptr) {
-    device::gpu::GPUMemoryAllocator::GetInstance().FreeTensorMem(d_indices_stride_);
+    device::gpu::GPUMemoryPool::GetInstance().FreeTensorMem(d_indices_stride_);
     d_indices_stride_ = nullptr;
   }
 
   if (d_output_stride_ != nullptr) {
-    device::gpu::GPUMemoryAllocator::GetInstance().FreeTensorMem(d_output_stride_);
+    device::gpu::GPUMemoryPool::GetInstance().FreeTensorMem(d_output_stride_);
     d_output_stride_ = nullptr;
   }
 }

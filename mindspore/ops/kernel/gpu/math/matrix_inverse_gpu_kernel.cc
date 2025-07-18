@@ -180,7 +180,7 @@ void MatrixInverseGpuKernelMod::LaunchKernel_CuSolve(const std::vector<KernelTen
   if constexpr (std::is_same_v<T, float>) {
     CHECK_CUSOLVER_RET_WITH_EXCEPT_NOTRACE(cusolverDnSgetrf_bufferSize(handle_cus, len, len, input_addr, len, &lwork),
                                            "cusolverDnSgetrf_bufferSize failed");
-    d_work = reinterpret_cast<T *>(device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(sizeof(T) * lwork));
+    d_work = reinterpret_cast<T *>(device::gpu::GPUMemoryPool::GetInstance().AllocTensorMem(sizeof(T) * lwork));
     CHECK_CUSOLVER_RET_WITH_EXCEPT_NOTRACE(
       cusolverDnSgetrf(handle_cus, len, len, input_addr, len, d_work, NULL, info_output_addr),
       "cusolverDnSgetrf failed");
@@ -191,7 +191,7 @@ void MatrixInverseGpuKernelMod::LaunchKernel_CuSolve(const std::vector<KernelTen
   if constexpr (std::is_same_v<T, double>) {
     CHECK_CUSOLVER_RET_WITH_EXCEPT_NOTRACE(cusolverDnDgetrf_bufferSize(handle_cus, len, len, input_addr, len, &lwork),
                                            "cusolverDnSgetrf_bufferSize failed");
-    d_work = reinterpret_cast<T *>(device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(sizeof(T) * lwork));
+    d_work = reinterpret_cast<T *>(device::gpu::GPUMemoryPool::GetInstance().AllocTensorMem(sizeof(T) * lwork));
     CHECK_CUSOLVER_RET_WITH_EXCEPT_NOTRACE(
       cusolverDnDgetrf(handle_cus, len, len, input_addr, len, d_work, NULL, info_output_addr),
       "cusolverDnDgetrf failed");
@@ -202,7 +202,7 @@ void MatrixInverseGpuKernelMod::LaunchKernel_CuSolve(const std::vector<KernelTen
   if constexpr (std::is_same_v<T, cuComplex>) {
     CHECK_CUSOLVER_RET_WITH_EXCEPT_NOTRACE(cusolverDnCgetrf_bufferSize(handle_cus, len, len, input_addr, len, &lwork),
                                            "cusolverDnCgetrf_bufferSize failed");
-    d_work = reinterpret_cast<T *>(device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(sizeof(T) * lwork));
+    d_work = reinterpret_cast<T *>(device::gpu::GPUMemoryPool::GetInstance().AllocTensorMem(sizeof(T) * lwork));
     CHECK_CUSOLVER_RET_WITH_EXCEPT_NOTRACE(
       cusolverDnCgetrf(handle_cus, len, len, input_addr, len, d_work, NULL, info_output_addr),
       "cusolverDnCgetrf failed");
@@ -213,7 +213,7 @@ void MatrixInverseGpuKernelMod::LaunchKernel_CuSolve(const std::vector<KernelTen
   if constexpr (std::is_same_v<T, cuDoubleComplex>) {
     CHECK_CUSOLVER_RET_WITH_EXCEPT_NOTRACE(cusolverDnZgetrf_bufferSize(handle_cus, len, len, input_addr, len, &lwork),
                                            "cusolverDnZgetrf_bufferSize failed");
-    d_work = reinterpret_cast<T *>(device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(sizeof(T) * lwork));
+    d_work = reinterpret_cast<T *>(device::gpu::GPUMemoryPool::GetInstance().AllocTensorMem(sizeof(T) * lwork));
     CHECK_CUSOLVER_RET_WITH_EXCEPT_NOTRACE(
       cusolverDnZgetrf(handle_cus, len, len, input_addr, len, d_work, NULL, info_output_addr),
       "cusolverDnZgetrf failed");
@@ -222,7 +222,7 @@ void MatrixInverseGpuKernelMod::LaunchKernel_CuSolve(const std::vector<KernelTen
       "cusolverDnZgetrs failed");
   }
   if (d_work != nullptr) {
-    device::gpu::GPUMemoryAllocator::GetInstance().FreeTensorMem(d_work);
+    device::gpu::GPUMemoryPool::GetInstance().FreeTensorMem(d_work);
   }
   return;
 }

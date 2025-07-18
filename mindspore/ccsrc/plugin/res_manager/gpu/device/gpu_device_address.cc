@@ -21,10 +21,11 @@
 #include "utils/ms_context.h"
 #include "ir/tensor.h"
 #include "plugin/res_manager/gpu/device/gpu_device_manager.h"
-#include "plugin/res_manager/gpu/device/gpu_memory_allocator.h"
+#include "plugin/res_manager/gpu/device/gpu_memory_pool.h"
 #include "plugin/res_manager/gpu/device/gpu_hash_table_util.h"
 #include "plugin/device/gpu/hal/device/gpu_common.h"
 #include "plugin/res_manager/gpu/device/gpu_event.h"
+#include "runtime/device/res_manager/allocator.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
 
 namespace mindspore {
@@ -36,7 +37,7 @@ void GPUDeviceAddress::SetDevicePtrDeleter() {
   }
   address_common_->pointer_ref_count_->set_deleter([](void *ptr, bool from_mem_pool) {
     if (ptr != nullptr && from_mem_pool) {
-      GPUMemoryAllocator::GetInstance().FreeTensorMem(ptr);
+      GPUMemoryPool::GetInstance().FreeTensorMem(ptr);
     }
   });
 }
@@ -247,7 +248,7 @@ bool GPUDeviceAddress::AsyncHostToDevice(size_t size, const void *host_ptr, size
   }
   MS_ERROR_IF_NULL(stream);
   if (GetDevicePtr() == nullptr) {
-    auto ptr = device_res_manager->AllocateMemory(size, stream_id);
+    auto ptr = device::GetAllocator(device::GetDeviceTypeByName(device_name()))->Alloc(size, stream_id);
     MS_EXCEPTION_IF_NULL(ptr);
     SetDevicePtr(ptr);
   }
@@ -310,7 +311,7 @@ bool GPUDeviceAddress::AsyncDeviceToHost(const ShapeVector &, size_t size, TypeI
 void GPUDeviceAddress::ClearDeviceMemory() {
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   if (GetDevicePtr() != nullptr && from_mem_pool()) {
-    GPUMemoryAllocator::GetInstance().FreeTensorMem(GetDevicePtr());
+    GPUMemoryPool::GetInstance().FreeTensorMem(GetDevicePtr());
     SetDevicePtr(nullptr);
   }
 }

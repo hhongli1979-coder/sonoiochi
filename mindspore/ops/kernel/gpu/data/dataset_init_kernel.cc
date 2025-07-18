@@ -18,7 +18,7 @@
 #include "kernel/gpu/data/dataset_utils.h"
 #include "common/common_utils.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
-#include "plugin/res_manager/gpu/device/gpu_memory_allocator.h"
+#include "plugin/res_manager/gpu/device/gpu_memory_pool.h"
 #include "include/common/utils/convert_utils.h"
 
 namespace mindspore {

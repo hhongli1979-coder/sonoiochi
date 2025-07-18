@@ -17,6 +17,7 @@
 #include "mindspore/ccsrc/pyboost/customize/identity.h"
 #include <memory>
 #include <utility>
+#include "runtime/device/res_manager/allocator.h"
 
 namespace mindspore {
 namespace kernel {
@@ -41,7 +42,7 @@ void IdentityCustomizeCallWithoutContigous(const std::shared_ptr<OpRunner> &op, 
     MS_EXCEPTION_IF_NULL(launch_device_address);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", memory::mem_pool::MemType::kPyNativeOutput,
                                                    launch_device_address->GetSize(), launch_device_address.get());
-    if (!device_context->device_res_manager_->AllocateMemory(launch_device_address.get())) {
+    if (!device::GetAllocator()->Alloc(launch_device_address.get())) {
       MS_LOG(EXCEPTION) << "Allocate memory failed";
     }
 

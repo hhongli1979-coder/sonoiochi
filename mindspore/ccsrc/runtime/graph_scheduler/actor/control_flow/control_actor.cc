@@ -15,6 +15,7 @@
  */
 
 #include "runtime/graph_scheduler/actor/control_flow/control_actor.h"
+#include "runtime/device/res_manager/allocator.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "mindspore/ops/op_def/framework_ops.h"
@@ -584,7 +585,6 @@ void ControlActor::MergeDeviceAddress(OpContext<KernelTensor> *const context,
   auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
     {addr_list[0]->device_address()->device_name(), addr_list[0]->device_address()->device_id()});
   MS_EXCEPTION_IF_NULL(device_context);
-  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
 
   abstract::BaseShapePtrList shape_list(addr_list.size(), addr_list[0]->GetShape());
   auto tuple_shape = std::make_shared<abstract::TupleShape>(shape_list);
@@ -601,7 +601,7 @@ void ControlActor::MergeDeviceAddress(OpContext<KernelTensor> *const context,
   MS_EXCEPTION_IF_NULL(new_device_tensor);
 
   MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS) << "Create kernel tensor:" << new_kernel_tensor->ToString();
-  if (!device_context->device_res_manager_->AllocateMemory(new_device_tensor.get(), kDefaultStreamIndex)) {
+  if (!device::GetAllocator()->Alloc(new_device_tensor.get(), kDefaultStreamIndex)) {
     SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, *device_context,
                                                 GetAID().Name(), new_device_tensor->GetSize());
   }
@@ -678,7 +678,6 @@ void ControlActor::MergeEmptyAddressDeviceAddress(OpContext<KernelTensor> *const
   auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
     {context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET), context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
   MS_EXCEPTION_IF_NULL(device_context);
-  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
 
   auto tuple_shape = std::make_shared<abstract::TupleShape>();
   auto tuple_type = std::make_shared<Tuple>();
@@ -687,7 +686,7 @@ void ControlActor::MergeEmptyAddressDeviceAddress(OpContext<KernelTensor> *const
     device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
   const auto &new_device_tensor = new_kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(new_device_tensor);
-  if (!device_context->device_res_manager_->AllocateMemory(new_device_tensor.get(), kDefaultStreamIndex)) {
+  if (!device::GetAllocator()->Alloc(new_device_tensor.get(), kDefaultStreamIndex)) {
     SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, *device_context,
                                                 GetAID().Name(), new_device_tensor->GetSize());
   }

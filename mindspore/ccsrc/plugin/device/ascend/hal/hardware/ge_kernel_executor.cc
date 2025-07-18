@@ -79,6 +79,7 @@
 #include "kernel/ascend/acl/acl_kernel_mod.h"
 #include "plugin/device/ascend/hal/hardware/ascend_device_res_manager.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
+#include "runtime/device/res_manager/allocator.h"
 #include "plugin/device/ascend/hal/hardware/ascend_device_context.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
@@ -1498,7 +1499,7 @@ void CustomizeCopyAscendInner(device::DeviceContext *device_context, const devic
                                                  input_addr->GetPtr(), input_addr->type_id(),
                                                  input_addr->GetShapeVector(), input_addr->GetTensorStorageInfo());
   if (output_addr->GetPtr() == nullptr) {
-    if (!device_context->device_res_manager_->AllocateMemory(output_addr.get())) {
+    if (!device::GetAllocator()->Alloc(output_addr.get())) {
       MS_LOG(EXCEPTION) << "Allocate memory failed";
     }
   }
@@ -1591,7 +1592,7 @@ bool GeKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_typ
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "Graph", device::tracker::MemType::kPyNativeOutput,
                                                  output_addr->GetSize(), output_addr);
   if (output_addr->GetPtr() == nullptr) {
-    if (!device_context_->device_res_manager_->AllocateMemory(output_addr)) {
+    if (!device::GetAllocator()->Alloc(output_addr)) {
       MS_LOG(EXCEPTION) << "Allocate memory failed";
     }
   }
@@ -1609,7 +1610,7 @@ bool GeKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_typ
   if (workspace_size == 0) {
     RUN_OP_API_ASYNC(std::string("aclnnInplaceCopy"), nullptr, 0, executor, stream_ptr, release_func);
   } else {
-    auto workspace_addr = device_context_->device_res_manager_->AllocateMemory(workspace_size);
+    auto workspace_addr = device::GetAllocator()->Alloc(workspace_size);
     RUN_OP_API_ASYNC(std::string("aclnnInplaceCopy"), workspace_addr, workspace_size, executor, stream_ptr,
                      release_func);
     device_context_->device_res_manager_->FreeMemory(workspace_addr);

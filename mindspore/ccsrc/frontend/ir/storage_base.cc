@@ -16,6 +16,7 @@
 #include "frontend/ir/storage_base.h"
 #include <utility>
 #include <string>
+#include "runtime/device/res_manager/allocator.h"
 #include "runtime/device/res_manager/utils/utils.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
 #include "runtime/hardware/device_context_manager.h"
@@ -57,14 +58,12 @@ void StorageBase::InplaceReSize(int64_t size) {
       return;
     }
 
-    device::ResKey res_key{device::GetDeviceTypeByName(device_data_->device_name()), device_data_->device_id()};
-    auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
-    MS_EXCEPTION_IF_NULL(res_manager);
     void *device_ptr = nullptr;
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "ResizeStorage", "ResizeStorage", "");
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "ResizeStorage", memory::mem_pool::MemType::kOther, size,
                                                    device_data_.get());
-    device_ptr = res_manager->AllocateMemory(size, device_data_->stream_id());
+    device_ptr = device::GetAllocator(device::GetDeviceTypeByName(device_data_->device_name()))
+                   ->Alloc(size, device_data_->stream_id());
     if (!device_ptr) {
       return;
     }

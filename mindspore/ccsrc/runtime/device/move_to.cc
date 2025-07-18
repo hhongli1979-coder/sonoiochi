@@ -19,6 +19,7 @@
 #include "runtime/device/move_to.h"
 #include "common/device_type.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
+#include "runtime/device/res_manager/allocator.h"
 #include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
@@ -136,7 +137,7 @@ void MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_te
     MS_EXCEPTION_IF_NULL(dst_addr);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", memory::mem_pool::MemType::kPyNativeOutput,
                                                    dst_addr->GetSize(), dst_addr.get());
-    if (!target_context->device_res_manager_->AllocateMemory(dst_addr.get(), stream_id)) {
+    if (!device::GetAllocator()->Alloc(dst_addr.get(), stream_id)) {
       MS_LOG(EXCEPTION) << "Allocate memory failed, maybe device memory(device id:" << device_id
                         << ") isn't enough. Allocate size: " << size;
     }

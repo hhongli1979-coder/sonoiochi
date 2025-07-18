@@ -26,6 +26,7 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "runtime/device/res_manager/allocator.h"
 
 namespace mindspore {
 namespace runtime {
@@ -120,7 +121,7 @@ void PreLaunchComm::Launch(std::vector<LaunchCommNode> &launch_hccl_nodes, Sorte
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "AllocMemoryForPreLaunchComm",
                                                      memory::mem_pool::MemType::kOther, new_device_tensor->GetSize(),
                                                      new_device_tensor.get());
-      device_context->device_res_manager_->AllocateMemory(new_device_tensor.get(), stream_id);
+      device::GetAllocator()->Alloc(new_device_tensor.get(), stream_id);
       input_kernel_tensor->set_device_ptr(new_device_tensor->GetMutablePtr());
       (void)input_device_addresses.emplace_back(new_device_tensor);
     }
@@ -131,7 +132,7 @@ void PreLaunchComm::Launch(std::vector<LaunchCommNode> &launch_hccl_nodes, Sorte
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "AllocMemoryForPreLaunchComm",
                                                      memory::mem_pool::MemType::kOther, new_device_tensor->GetSize(),
                                                      new_device_tensor.get());
-      device_context->device_res_manager_->AllocateMemory(new_device_tensor.get(), stream_id);
+      device::GetAllocator()->Alloc(new_device_tensor.get(), stream_id);
       output_kernel_tensor->set_device_ptr(new_device_tensor->GetMutablePtr());
       (void)output_device_addresses.emplace_back(new_device_tensor);
     }

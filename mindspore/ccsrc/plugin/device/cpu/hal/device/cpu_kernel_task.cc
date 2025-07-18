@@ -17,17 +17,17 @@
 #include "plugin/device/cpu/hal/device/cpu_kernel_task.h"
 #include "plugin/device/cpu/kernel/contiguous_cpu_kernel.h"
 #include "plugin/device/cpu/kernel/copy_with_slice_cpu_kernel.h"
+#include "runtime/device/res_manager/allocator.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 
 namespace mindspore::device::cpu {
-void MallocMemoryForDeviceAddress(const device::DeviceAddressPtr &device_address,
-                                  const device::DeviceContext *device_context) {
+void MallocMemoryForDeviceAddress(const device::DeviceAddressPtr &device_address) {
   MS_EXCEPTION_IF_NULL(device_address);
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", "Contiguous", "");
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", memory::mem_pool::MemType::kPyNativeOutput,
                                                  device_address->GetSize(), device_address.get());
   if (device_address->GetPtr() == nullptr) {
-    if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
+    if (!device::GetAllocator()->Alloc(device_address.get())) {
       MS_LOG(EXCEPTION) << "Allocate device memory failed!";
     }
   }
@@ -35,8 +35,6 @@ void MallocMemoryForDeviceAddress(const device::DeviceAddressPtr &device_address
 
 bool CpuContiguousKernelTask::RunWithRet() {
   MS_LOG(DEBUG) << "Start";
-  auto device_context = context_->device_context();
-  MS_EXCEPTION_IF_NULL(device_context);
 
   const auto &input_address = context_->GetInputAddr(0);
   const auto &output_address = context_->GetOutputAddr(0);
@@ -45,8 +43,8 @@ bool CpuContiguousKernelTask::RunWithRet() {
                 << ", input_address size:" << input_address->GetSize()
                 << ", output_address size:" << output_address->GetSize();
 
-  MallocMemoryForDeviceAddress(input_address, device_context);
-  MallocMemoryForDeviceAddress(output_address, device_context);
+  MallocMemoryForDeviceAddress(input_address);
+  MallocMemoryForDeviceAddress(output_address);
 
   kernel::ContiguousCpuKernel contiguous_kernel;
   auto ret = contiguous_kernel.LaunchContiguous(input_address->type_id(), input_address, input_storage_info,
@@ -61,8 +59,6 @@ bool CpuContiguousKernelTask::RunWithRet() {
 
 bool CpuCopyWithSliceKernelTask::RunWithRet() {
   MS_LOG(DEBUG) << "Start";
-  auto device_context = context_->device_context();
-  MS_EXCEPTION_IF_NULL(device_context);
 
   const auto &dst_device_address = context_->GetInputAddr(0);
   const auto &src_device_address = context_->GetInputAddr(1);
@@ -75,8 +71,8 @@ bool CpuCopyWithSliceKernelTask::RunWithRet() {
                 << ", src address size:" << src_device_address->GetSize()
                 << ", dst address size:" << dst_device_address->GetSize();
 
-  MallocMemoryForDeviceAddress(dst_device_address, device_context);
-  MallocMemoryForDeviceAddress(src_device_address, device_context);
+  MallocMemoryForDeviceAddress(dst_device_address);
+  MallocMemoryForDeviceAddress(src_device_address);
 
   kernel::CopyWithSliceCpuKernel copy_kernel;
   auto ret = copy_kernel.LaunchCopyWithSlice(dst_device_address->type_id(), src_storage_info, src_device_address,

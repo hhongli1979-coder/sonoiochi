@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_CCSRC_DISTRIBUTED_EMBEDDING_CACHE_ALLOCATOR_H_
 #define MINDSPORE_CCSRC_DISTRIBUTED_EMBEDDING_CACHE_ALLOCATOR_H_
 
+#include "runtime/device/res_manager/allocator.h"
 #include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
@@ -65,9 +66,7 @@ class Allocator {
   // Return the pointer to the allocated memory.
   // Note that the name of the allocate function cannot be changed and is used to call std::allocator_traits::allocate.
   value_type *allocate(std::size_t n) {
-    MS_EXCEPTION_IF_NULL(cpu_device_context_);
-    MS_EXCEPTION_IF_NULL(cpu_device_context_->device_res_manager_);
-    void *ptr = cpu_device_context_->device_res_manager_->AllocateMemory(sizeof(value_type) * n);
+    void *ptr = device::GetAllocator(device::DeviceType::kCPU)->Alloc(sizeof(value_type) * n);
     return reinterpret_cast<value_type *>(ptr);
   }
 

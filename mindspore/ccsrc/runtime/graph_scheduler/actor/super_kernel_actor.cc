@@ -17,6 +17,7 @@
 #include <set>
 #include <algorithm>
 #include "include/backend/mem_reuse/mem_tracker.h"
+#include "runtime/device/res_manager/allocator.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
 #include "runtime/graph_scheduler/actor/super_kernel_actor.h"
 #include "runtime/graph_scheduler/scheduler_helper.h"
@@ -639,7 +640,7 @@ void SuperKernelActor::AllocateTraceMemory(OpContext<KernelTensor> *const contex
     for (auto &block : merge_blocks) {
       MS_EXCEPTION_IF_NULL(block);
       static const size_t kMemoryAlignSize = 1024;
-      void *block_addr = device_context->device_res_manager_->AllocateMemory(block->size_ + kMemoryAlignSize);
+      void *block_addr = device::GetAllocator()->Alloc(block->size_ + kMemoryAlignSize);
       if (block_addr == nullptr) {
         SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, *(device_contexts_[0]),
                                                     GetAID().Name(), block->size_);
@@ -1438,8 +1439,7 @@ bool SuperKernelActor::CopyInputDataPersistedHandle(const DeviceContext *device_
   MS_EXCEPTION_IF_NULL(copy_device_tensor);
   copy_device_tensor->set_user_data(node_device_tensor->user_data());
   copy_device_tensor->set_need_sync_user_data(node_device_tensor->need_sync_user_data());
-  if ((copy_device_tensor->GetPtr() == nullptr) &&
-      (!device_context->device_res_manager_->AllocateMemory(copy_device_tensor.get()))) {
+  if ((copy_device_tensor->GetPtr() == nullptr) && (!device::GetAllocator()->Alloc(copy_device_tensor.get()))) {
     MS_LOG(ERROR) << "Device(id:" << std::to_string(device_context->device_context_key().device_id_)
                   << ") memory isn't enough and alloc failed, kernel name: " << GetAID()
                   << ", alloc size: " + std::to_string(copy_device_tensor->GetSize()) << "B.";

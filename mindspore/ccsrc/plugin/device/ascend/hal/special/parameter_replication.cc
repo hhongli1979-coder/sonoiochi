@@ -26,6 +26,7 @@
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "utils/log_adapter.h"
+#include "runtime/device/res_manager/allocator.h"
 
 namespace mindspore {
 namespace device {
@@ -126,8 +127,8 @@ int ParamReplication::DoParamInfoExchange(DataExchangeInfo *local_info, DataExch
   MS_EXCEPTION_IF_NULL(remote_info);
   size_t xchg_info_size = local_info->GetSize() * sizeof(int64_t);
   ExchangeDevAddr addr(res_mgr_);
-  addr.send_dev_addr = res_mgr_->AllocateMemory(xchg_info_size, stream_id_);
-  addr.recv_dev_addr = res_mgr_->AllocateMemory(xchg_info_size, stream_id_);
+  addr.send_dev_addr = device::GetAllocator(DeviceType::kAscend)->Alloc(xchg_info_size, stream_id_);
+  addr.recv_dev_addr = device::GetAllocator(DeviceType::kAscend)->Alloc(xchg_info_size, stream_id_);
   if (addr.send_dev_addr == nullptr || addr.recv_dev_addr == nullptr) {
     MS_LOG(ERROR) << "Allocate device memory of size " << xchg_info_size << " failed.";
     return 1;
@@ -296,7 +297,7 @@ int ParamReplication::SendRecv(const std::vector<tensor::TensorPtr> &params, int
   void *xchg_buf_addr = nullptr;
   if (xchg_buf_size != DataExchangeInfo::kInvalidParamSize &&
       UceCanUseBatchCopy(xchg_buf_size, local_info.GetFreeDevMem()) && !UCEException::GetInstance().is_arf()) {
-    xchg_buf_addr = res_mgr_->AllocateMemory(xchg_buf_size, stream_id_);
+    xchg_buf_addr = device::GetAllocator(DeviceType::kAscend)->Alloc(xchg_buf_size, stream_id_);
   }
 
   int ret_value = 0;

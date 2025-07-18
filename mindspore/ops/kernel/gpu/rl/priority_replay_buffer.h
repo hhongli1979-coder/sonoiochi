@@ -25,7 +25,7 @@
 #include "common/kernel.h"
 #include "kernel/gpu/cuda_impl/rl/priority_replay_buffer.cuh"
 #include "plugin/device/gpu/hal/device/gpu_common.h"
-#include "plugin/res_manager/gpu/device/gpu_memory_allocator.h"
+#include "plugin/res_manager/gpu/device/gpu_memory_pool.h"
 
 namespace mindspore {
 namespace kernel {
@@ -89,7 +89,7 @@ PriorityReplayBuffer<Tree>::PriorityReplayBuffer(const uint64_t &seed, const flo
   capacity_ = capacity;
 
   // FIFO used for storing transitions
-  auto &allocator = device::gpu::GPUMemoryAllocator::GetInstance();
+  auto &allocator = device::gpu::GPUMemoryPool::GetInstance();
   for (const auto &size : schema) {
     fifo_replay_buffer_.emplace_back(static_cast<uint8_t *>(allocator.AllocTensorMem(size * capacity)));
   }
@@ -109,7 +109,7 @@ PriorityReplayBuffer<Tree>::PriorityReplayBuffer(const uint64_t &seed, const flo
 
 template <typename Tree>
 PriorityReplayBuffer<Tree>::~PriorityReplayBuffer() {
-  auto &allocator = device::gpu::GPUMemoryAllocator::GetInstance();
+  auto &allocator = device::gpu::GPUMemoryPool::GetInstance();
   if (rand_state_) {
     allocator.FreeTensorMem(rand_state_);
     rand_state_ = nullptr;
@@ -151,7 +151,7 @@ bool PriorityReplayBuffer<Tree>::Sample(const size_t &batch_size, float *beta, s
   cudaError_t status = cudaErrorNotReady;
   // Init random state for sampling.
   if (!rand_state_) {
-    auto &allocator = device::gpu::GPUMemoryAllocator::GetInstance();
+    auto &allocator = device::gpu::GPUMemoryPool::GetInstance();
     rand_state_ = static_cast<curandState *>(allocator.AllocTensorMem(sizeof(curandState) * batch_size));
     status = InitRandState(batch_size, seed_, rand_state_, stream);
     CHECK_CUDA_STATUS(status, "InitRandState called by Sample");

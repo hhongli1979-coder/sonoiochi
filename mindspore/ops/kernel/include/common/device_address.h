@@ -38,11 +38,13 @@ namespace device {
 namespace cpu {
 class CPUSimpleMemPlan;
 class CPUMemoryManager;
+class CPUAllocator;
 class CPUDeviceContext;
 }  // namespace cpu
 namespace ascend {
 class AscendRuntimeCore;
 class AscendMemoryManager;
+class AscendAllocator;
 class DataDumper;
 namespace tasksink {
 class TaskGenerator;
@@ -50,6 +52,7 @@ class TaskGenerator;
 }  // namespace ascend
 namespace gpu {
 class GPUMemoryManager;
+class GPUMemAllocator;
 class GPUDeviceContext;
 }  // namespace gpu
 }  // namespace device
@@ -621,14 +624,18 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
 
   friend class KernelRuntime;
   friend class MemoryManager;
+  friend class Allocator;
   friend class mindspore::device::ascend::tasksink::TaskGenerator;
   friend class mindspore::device::cpu::CPUSimpleMemPlan;
   friend class mindspore::device::cpu::CPUMemoryManager;
+  friend class mindspore::device::cpu::CPUAllocator;
   friend class mindspore::device::cpu::CPUDeviceContext;
   friend class mindspore::device::gpu::GPUMemoryManager;
+  friend class mindspore::device::gpu::GPUMemAllocator;
   friend class mindspore::device::gpu::GPUDeviceContext;
   friend class mindspore::device::ascend::AscendRuntimeCore;
   friend class mindspore::device::ascend::AscendMemoryManager;
+  friend class mindspore::device::ascend::AscendAllocator;
   friend class mindspore::device::ascend::DataDumper;
   friend class mindspore::SingleOpInferSession;
   friend class mindspore::RuntimeUtils;

@@ -44,6 +44,7 @@
 #include "abstract/abstract_function.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/sparse_tensor_ops.h"
+#include "runtime/device/res_manager/allocator.h"
 #include "runtime/pipeline/pipeline.h"
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 #include "include/common/utils/scoped_long_running.h"
@@ -1133,10 +1134,6 @@ void GEBackend::ConstructOutputByTupleTensor(tensor::TensorPtr output_tensor,
   auto tensor_device_size = device_tensor->GetSize();
   MS_EXCEPTION_IF_NULL(tensor_device_ptr);
 
-  device::ResKey res_key{device::GetDeviceTypeByName(device_tensor->device_name()), device_tensor->device_id()};
-  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
-  MS_EXCEPTION_IF_NULL(res_manager);
-
   MS_EXCEPTION_IF_NULL(output_type);
   TuplePtr output_tuple_type = output_type->cast<TuplePtr>();
   MS_EXCEPTION_IF_NULL(output_tuple_type);
@@ -1170,7 +1167,8 @@ void GEBackend::ConstructOutputByTupleTensor(tensor::TensorPtr output_tensor,
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "ConstructOutputByTupleTensor",
                                                    memory::mem_pool::MemType::kOther, split_device_tensor->GetSize(),
                                                    split_device_tensor.get());
-    if (!res_manager->AllocateMemory(split_device_tensor.get())) {
+    if (!device::GetAllocator(device::GetDeviceTypeByName(device_tensor->device_name()))
+           ->Alloc(split_device_tensor.get())) {
       MS_LOG(EXCEPTION) << "#umsg#Memory not enough:#umsg#Device(id:" << device_tensor->device_id()
                         << ") memory isn't enough and alloc failed, kernel name: Split tuple outputs, alloc size: "
                         << split_device_tensor->GetSize() << "B.";

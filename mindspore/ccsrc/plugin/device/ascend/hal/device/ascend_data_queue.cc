@@ -31,6 +31,7 @@
 #include "plugin/res_manager/ascend/symbol_interface/acl_symbol.h"
 #include "plugin/res_manager/ascend/hal_manager/ascend_err_manager.h"
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
+#include "runtime/device/res_manager/allocator.h"
 
 namespace mindspore {
 namespace device {
@@ -170,7 +171,7 @@ DataQueueStatus AscendDataQueueDynamic::Push(std::vector<DataQueueItem> data) {
       MS_LOG(ERROR) << "Invalid Input: ptr: " << item.data_ptr << ", len: " << item.data_len;
       return DataQueueStatus::ERROR_INPUT;
     }
-    void *addr = device_context_->device_res_manager_->AllocateMemory(item.data_len);
+    void *addr = GetAllocator()->Alloc(item.data_len);
     if (addr == nullptr) {
       MS_LOG(ERROR) << "Allocate device memory of data queue failed";
     }

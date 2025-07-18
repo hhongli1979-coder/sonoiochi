@@ -35,6 +35,7 @@
 #include "kernel/ascend/acl_ir/op_api_exec.h"
 #include "runtime/device/move_to.h"
 #include "utils/ms_exception.h"
+#include "runtime/device/res_manager/allocator.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
 
 namespace mindspore {
@@ -77,8 +78,7 @@ bool AscendDeviceResManager::IsEnableVmm() const {
 void AscendDeviceResManager::SetAclDeterministic() { return ascend_res_manager_->SetAclDeterministic(); }
 
 bool AscendDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t stream_id) const {
-  MS_EXCEPTION_IF_NULL(ascend_res_manager_);
-  return ascend_res_manager_->AllocateMemory(address, stream_id);
+  return GetAllocator(DeviceType::kAscend)->Alloc(address, stream_id);
 }
 
 bool AscendDeviceResManager::AllocateForHete(mindspore::device::DeviceAddress *const &address,
@@ -88,13 +88,7 @@ bool AscendDeviceResManager::AllocateForHete(mindspore::device::DeviceAddress *c
 }
 
 void *AscendDeviceResManager::AllocateMemory(size_t size, uint32_t stream_id) const {
-  MS_EXCEPTION_IF_NULL(ascend_res_manager_);
-  return ascend_res_manager_->AllocateMemory(size, stream_id);
-}
-
-void *AscendDeviceResManager::AllocateStaticMemory(size_t size, uint32_t stream_id) const {
-  MS_EXCEPTION_IF_NULL(ascend_res_manager_);
-  return ascend_res_manager_->AllocateStaticMemory(size, stream_id);
+  return GetAllocator(DeviceType::kAscend)->Alloc(size, stream_id);
 }
 
 size_t AscendDeviceResManager::GetMaxUsedMemorySize() const {

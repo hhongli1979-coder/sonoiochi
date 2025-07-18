@@ -20,7 +20,8 @@
 #include "utils/ms_context.h"
 #include "plugin/device/gpu/hal/device/queue_common.h"
 #include "plugin/res_manager/gpu/device/gpu_device_manager.h"
-#include "plugin/res_manager/gpu/device/gpu_memory_allocator.h"
+#include "plugin/res_manager/gpu/device/gpu_memory_pool.h"
+#include "runtime/device/res_manager/allocator.h"
 
 namespace mindspore {
 namespace device {
@@ -61,7 +62,7 @@ DataQueueStatus GpuDataQueueDynamic::Push(std::vector<DataQueueItem> data) {
       MS_LOG(ERROR) << "Invalid Input: ptr: " << item.data_ptr << ", len: " << item.data_len;
       return DataQueueStatus::ERROR_INPUT;
     }
-    void *addr = device_context_->device_res_manager_->AllocateMemory(item.data_len);
+    void *addr = device::GetAllocator()->Alloc(item.data_len);
     CHECK_CUDA_RET_WITH_ERROR(cudaMemcpyAsync(addr, item.data_ptr, item.data_len, cudaMemcpyHostToDevice, stream_),
                               "Cuda Memcpy Error");
     item.device_addr = addr;
@@ -105,7 +106,7 @@ GpuQueue::GpuQueue(const std::string &channel_name, size_t capacity, const std::
     len_ += item;
   }
   size_t buffer_size = len_ * capacity;
-  if (!device::gpu::GPUMemoryAllocator::GetInstance().AllocBufferQueueMem(buffer_size, &buffer_)) {
+  if (!device::gpu::GPUMemoryPool::GetInstance().AllocBufferQueueMem(buffer_size, &buffer_)) {
     MS_LOG(EXCEPTION) << "Memory not enough: failed to allocate GPU buffer queue memory[" << buffer_size << "].";
   }
   auto ms_context = MsContext::GetInstance();
@@ -114,7 +115,7 @@ GpuQueue::GpuQueue(const std::string &channel_name, size_t capacity, const std::
 }
 
 GpuQueue::~GpuQueue() {
-  if (buffer_ != nullptr && !device::gpu::GPUMemoryAllocator::GetInstance().FreeDeviceMem(buffer_)) {
+  if (buffer_ != nullptr && !device::gpu::GPUMemoryPool::GetInstance().FreeDeviceMem(buffer_)) {
     MS_LOG(ERROR) << "Free GPU data queue memory failed";
   }
   if (stream_ != nullptr && cudaStreamDestroy(stream_) != cudaSuccess) {
@@ -188,7 +189,7 @@ GpuDataQueue::GpuDataQueue(const std::string &channel_name, size_t capacity, con
 GpuDataQueue::~GpuDataQueue() {
   for (size_t i = 0; i < capacity_; ++i) {
     void *device_addr = node_info_[i].device_addr_;
-    if (device_addr != nullptr && !device::gpu::GPUMemoryAllocator::GetInstance().FreeDeviceMem(device_addr)) {
+    if (device_addr != nullptr && !device::gpu::GPUMemoryPool::GetInstance().FreeDeviceMem(device_addr)) {
       MS_LOG(ERROR) << "Free GPU data queue memory failed";
     }
   }
@@ -208,7 +209,7 @@ DataQueueStatus GpuDataQueue::Push(std::vector<DataQueueItem> data) {
     std::accumulate(data.begin(), data.end(), 0, [](size_t accum, const auto &it) { return accum + it.data_len; });
   void *device_addr = nullptr;
   if (data_len > node_info_[tail_].data_len_) {
-    auto &mem_allocator = device::gpu::GPUMemoryAllocator::GetInstance();
+    auto &mem_allocator = device::gpu::GPUMemoryPool::GetInstance();
     if (node_info_[tail_].device_addr_ != nullptr) {
       MS_EXCEPTION_IF_CHECK_FAIL(mem_allocator.FreeDeviceMem(node_info_[tail_].device_addr_),
                                  "Cuda Free Memory Failed");

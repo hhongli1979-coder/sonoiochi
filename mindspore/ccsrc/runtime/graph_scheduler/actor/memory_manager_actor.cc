@@ -15,6 +15,7 @@
  */
 
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
+#include "runtime/device/res_manager/allocator.h"
 #include "runtime/graph_scheduler/actor/data_source_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_actor.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
@@ -50,7 +51,7 @@ void MemoryManagerActor::AllocateMemory(const std::vector<KernelTensorPtr> *allo
     try {
       bool success = false;
       if (device_tensor->continuous_device_addresses() == nullptr) {
-        success = device_context->device_res_manager_->AllocateMemory(device_tensor, kDefaultStreamIndex);
+        success = device::GetAllocator()->Alloc(device_tensor, kDefaultStreamIndex);
       } else {
         device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, from_aid.Name(), "ContinuousMemory", "", false);
 
@@ -91,7 +92,7 @@ void MemoryManagerActor::AllocateMemoryHP(const std::vector<KernelTensorPtr> *al
     try {
       bool success = false;
       if (device_tensor->continuous_device_addresses() == nullptr) {
-        success = device_context->device_res_manager_->AllocateMemory(device_tensor, kDefaultStreamIndex);
+        success = device::GetAllocator()->Alloc(device_tensor, kDefaultStreamIndex);
       } else {
         MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
           << "Allocate continuous memory, device address : " << device_tensor << ".";
@@ -259,7 +260,7 @@ void MemoryManagerActor::AllocateBatchMemory(const std::vector<KernelTensorPtr> 
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, from_aid.Name(), "BatchMemory", "", false);
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
         AddMemInfo, from_aid.Name(), memory::mem_pool::MemType::kBatchMemory, device_tensor->GetSize(), device_tensor);
-      if (!device_context->device_res_manager_->AllocateMemory(device_tensor, kDefaultStreamIndex)) {
+      if (!device::GetAllocator()->Alloc(device_tensor, kDefaultStreamIndex)) {
         SetOpContextMemoryAllocFail(from_aid.Name(), device_context, device_tensor->GetSize(), op_context);
         return;
       }
@@ -297,7 +298,7 @@ void MemoryManagerActor::AllocateSomasMemory(SomasInfo *const somas_info, const 
   if (common::IsEnableAllocConfig(common::kAllocSomasWholeBlock)) {
     try {
       device::DynamicMemAllocatorDebugInfo::SetDebugInfo(from_aid.Name(), memory::mem_pool::MemType::kKernel);
-      auto device_ptr = device_context->device_res_manager_->AllocateMemory(somas_info->whole_block_size_);
+      auto device_ptr = device::GetAllocator()->Alloc(somas_info->whole_block_size_);
       if (device_ptr == nullptr) {
         MS_LOG(INFO) << from_aid.Name()
                      << " allocate somas whole block memory failed, alloc size: " << somas_info->whole_block_size_
@@ -328,7 +329,7 @@ void MemoryManagerActor::AllocateSomasMemory(SomasInfo *const somas_info, const 
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*op_context), error_info);
       }
       device::DynamicMemAllocatorDebugInfo::SetDebugInfo(from_aid.Name(), memory::mem_pool::MemType::kKernel);
-      auto device_ptr = device_context->device_res_manager_->AllocateMemory(block_size);
+      auto device_ptr = device::GetAllocator()->Alloc(block_size);
       if (device_ptr == nullptr) {
         SetOpContextMemoryAllocFail(from_aid.Name(), device_context, block_size, op_context);
         return;

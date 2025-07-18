@@ -20,6 +20,7 @@
 #include <vector>
 #include "include/common/debug/common.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
+#include "runtime/device/res_manager/allocator.h"
 
 namespace mindspore {
 
@@ -118,7 +119,7 @@ KernelTensorPtr DumpMemManager::CreateOutPutKernelTensor(const DeviceContext *de
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, kDump, "OutputAddress", "");
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, kDump, device::tracker::MemType::kOther,
                                                  device_addr->GetSize(), device_addr.get());
-  if (!device_context->device_res_manager_->AllocateMemory(device_addr.get(), kDefaultStreamIndex)) {
+  if (!device::GetAllocator()->Alloc(device_addr.get(), kDefaultStreamIndex)) {
     MS_LOG(EXCEPTION) << "Dump allocate outputs memory failed";
   }
   return tensor;
@@ -138,7 +139,7 @@ KernelTensorPtr DumpMemManager::CreateWorkspaceKernelTensor(const DeviceContext 
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, kDump, kWorkspaceAddress, "");
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, kDump, device::tracker::MemType::kWorkSpace,
                                                  device_address->GetSize(), device_address.get());
-  if (!device_context->device_res_manager_->AllocateMemory(device_address.get(), kDefaultStreamIndex)) {
+  if (!device::GetAllocator()->Alloc(device_address.get(), kDefaultStreamIndex)) {
     MS_LOG(EXCEPTION) << "Allocate dynamic workspace memory failed";
   }
   MS_LOG(DEBUG) << "Create workspace device address:" << device_address;

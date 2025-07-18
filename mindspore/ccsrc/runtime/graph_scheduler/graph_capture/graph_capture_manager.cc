@@ -18,6 +18,7 @@
 #include <string>
 #include "include/common/runtime_conf/runtime_conf.h"
 #include "utils/llm_manager.h"
+#include "runtime/device/res_manager/allocator.h"
 
 namespace mindspore {
 namespace runtime {
@@ -324,7 +325,7 @@ void GraphCaptureManager::FetchAllInputsBeforeCaptureGraph(
           device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, kernel_actor->GetAID().Name(),
                                                          memory::mem_pool::MemType::kOther,
                                                          fix_device_tensor->GetSize(), fix_device_tensor.get());
-          if (!cur_device_context->device_res_manager_->AllocateMemory(fix_device_tensor.get(), kDefaultStreamIndex)) {
+          if (!device::GetAllocator()->Alloc(fix_device_tensor.get(), kDefaultStreamIndex)) {
             SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(strategy, *context, *(cur_device_context),
                                                         kernel_actor->GetAID().Name(), fix_device_tensor->GetSize());
           }

@@ -20,6 +20,7 @@
 #include <string>
 #include "external/ge/ge_allocator.h"
 #include "runtime/device/res_manager/hal_res_base.h"
+#include "plugin/res_manager/ascend/ascend_allocator.h"
 
 namespace mindspore {
 namespace backend {
@@ -50,6 +51,7 @@ class GeDeviceResManager {
  private:
   bool initialized_ = false;
   std::shared_ptr<device::MemoryManager> mem_manager_{nullptr};
+  device::ascend::AscendAllocator *allocator_;
 };
 using GeDeviceResManagerPtr = std::shared_ptr<GeDeviceResManager>;
 

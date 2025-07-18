@@ -25,6 +25,7 @@
 #include "plugin/device/cpu/kernel/rpc/rpc_recv_kernel.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/distributed/rpc/tcp/constants.h"
+#include "runtime/device/res_manager/allocator.h"
 
 namespace mindspore {
 namespace runtime {
@@ -221,10 +222,7 @@ void *RecvActor::AllocateMemByDeviceRes(size_t size) {
     recv_data_->SetSize(size);
   }
 
-  MS_EXCEPTION_IF_CHECK_FAIL((!device_contexts_.empty()), "The device context doesn't exist.");
-  MS_ERROR_IF_NULL_W_RET_VAL(device_contexts_[kIndex0], nullptr);
-  MS_ERROR_IF_NULL_W_RET_VAL(device_contexts_[kIndex0]->device_res_manager_, nullptr);
-  if (!device_contexts_[kIndex0]->device_res_manager_->AllocateMemory(recv_data_.get())) {
+  if (!device::GetAllocator()->Alloc(recv_data_.get())) {
     MS_LOG(ERROR) << "Failed to allocate memory size " << size;
     return nullptr;
   }

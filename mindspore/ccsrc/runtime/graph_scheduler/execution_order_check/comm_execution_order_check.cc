@@ -21,6 +21,7 @@
 #include "include/common/utils/utils.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "include/backend/distributed/collective/collective_manager.h"
+#include "runtime/device/res_manager/allocator.h"
 #include "runtime/graph_scheduler/execution_order_check/comm_execution_order_check.h"
 #include "mindspore/core/include/utils/ms_utils.h"
 #include "mindspore/ccsrc/include/common/utils/comm_manager.h"
@@ -275,7 +276,7 @@ void Process::AllGatherExecuteOrderHash(std::unique_ptr<char[]> *output_host_buf
                                                  device::tracker::MemType::kOther, input_device_tensor->GetSize(),
                                                  input_device_tensor.get());
 
-  if (!device_context->device_res_manager_->AllocateMemory(input_device_tensor.get(), comm_stream_id)) {
+  if (!device::GetAllocator()->Alloc(input_device_tensor.get(), comm_stream_id)) {
     MS_LOG(WARNING) << "Allocate device memory failed!";
     return;
   }
@@ -296,7 +297,7 @@ void Process::AllGatherExecuteOrderHash(std::unique_ptr<char[]> *output_host_buf
                                                  device::tracker::MemType::kOther, output_device_tensor->GetSize(),
                                                  output_device_tensor.get());
 
-  if (!device_context->device_res_manager_->AllocateMemory(output_device_tensor.get(), comm_stream_id)) {
+  if (!device::GetAllocator()->Alloc(output_device_tensor.get(), comm_stream_id)) {
     MS_LOG(WARNING) << "Allocate device memory failed!";
     return;
   }

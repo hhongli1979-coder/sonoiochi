@@ -23,6 +23,7 @@
 #include "runtime/pynative/op_executor.h"
 #include "runtime/pynative/op_runner.h"
 #include "include/common/runtime_conf/runtime_conf.h"
+#include "runtime/device/res_manager/allocator.h"
 #include "runtime/device/device_address_utils.h"
 #include "runtime/pipeline/pipeline.h"
 #include "pybind_api/gil_scoped_long_running.h"
@@ -630,8 +631,7 @@ void ViewBackend::AllocateMemForTensor(const tensor::TensorPtr &tensor, DeviceCo
     tensor->is_parameter() ? memory::mem_pool::MemType::kWeight : memory::mem_pool::MemType::kPyNativeInput;
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", mem_type, device_address->GetSize(),
                                                  device_address.get());
-  if ((device_address->GetPtr() == nullptr) &&
-      (!device_context->device_res_manager_->AllocateMemory(device_address.get()))) {
+  if ((device_address->GetPtr() == nullptr) && (!device::GetAllocator()->Alloc(device_address.get()))) {
     MS_LOG(EXCEPTION) << "Allocate memory failed";
   }
 

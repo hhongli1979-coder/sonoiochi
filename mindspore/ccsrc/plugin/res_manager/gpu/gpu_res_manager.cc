@@ -27,9 +27,11 @@
 #include "plugin/res_manager/gpu/device/gpu_device_address.h"
 #include "plugin/res_manager/gpu/device/gpu_event.h"
 #include "plugin/res_manager/gpu/device/gpu_hash_table_util.h"
+#include "plugin/res_manager/gpu/gpu_mem_allocator.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
+#include "runtime/device/res_manager/allocator.h"
 #include "runtime/device/res_manager/tensor_array.h"
 namespace mindspore {
 namespace device {
@@ -64,6 +66,9 @@ void GPUResManager::Initialize() {
     MS_LOG(EXCEPTION) << "GPU InitDevice failed.";
   }
 
+  GetAllocator(DeviceType::kGPU)->Initialize();
+  static_cast<GPUMemAllocator *>(GetAllocator(DeviceType::kGPU))->set_res_key(res_key_);
+
   // Initialize memory pool.
   mem_manager_ = std::make_shared<GPUMemoryManager>();
   MS_EXCEPTION_IF_NULL(mem_manager_);
@@ -73,7 +78,7 @@ void GPUResManager::Initialize() {
   MS_EXCEPTION_IF_NULL(ms_context);
   if (ms_context->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
     swap_manager_ = std::make_shared<SwapManager>(GPUDeviceManager::GetInstance().default_stream_id(),
-                                                  &GPUMemoryAllocator::GetInstance(), &GPUPinMemPool::GetInstance());
+                                                  &GPUMemoryPool::GetInstance(), &GPUPinMemPool::GetInstance());
   }
 
   // Initialize NCCL.
@@ -131,6 +136,7 @@ void GPUResManager::Destroy() {
     DataQueueMgr::GetInstance().Release();
   }
 
+  GetAllocator(DeviceType::kGPU)->Finalize();
   // Release stream, cudnn and cublas handle, etc.
   GPUDeviceManager::GetInstance().ReleaseDevice();
 
@@ -161,7 +167,7 @@ void GPUResManager::FreeMemory(void *ptr) const {
 
 void GPUResManager::FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
                                     const std::vector<size_t> &keep_addr_sizes) const {
-  GPUMemoryAllocator::GetInstance().FreePartTensorMems(free_addrs, keep_addrs, keep_addr_sizes);
+  GPUMemoryPool::GetInstance().FreePartTensorMems(free_addrs, keep_addrs, keep_addr_sizes);
 }
 
 bool GPUResManager::AllocateMemory(DeviceAddress *const &address, uint32_t stream_id) const {
@@ -214,7 +220,7 @@ std::vector<void *> GPUResManager::AllocateContinuousMemory(const std::vector<si
   // Memory allocation ensures memory alignment.
   std::vector<size_t> align_size_list;
   for (size_t size : size_list) {
-    auto align_size = GPUMemoryAllocator::GetInstance().AlignMemorySize(size);
+    auto align_size = GPUMemoryPool::GetInstance().AlignMemorySize(size);
     (void)align_size_list.emplace_back(align_size);
   }
   if (swap_manager_ != nullptr) {
@@ -229,7 +235,7 @@ std::pair<std::vector<size_t>, std::vector<size_t>> GPUResManager::AllocDeviceMe
   std::vector<size_t> before_padding_sizes = GetUniqueTensorListSize(tensor_list);
   std::vector<size_t> after_padding_sizes;
   for (auto &size : before_padding_sizes) {
-    auto align_size = GPUMemoryAllocator::GetInstance().AlignMemorySize(size);
+    auto align_size = GPUMemoryPool::GetInstance().AlignMemorySize(size);
     after_padding_sizes.emplace_back(align_size);
   }
   auto stream_id = DefaultStream();

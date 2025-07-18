@@ -42,6 +42,7 @@
 #include "mindspore/ops/op_def/sparse_tensor_ops.h"
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "runtime/device/device_address_utils.h"
+#include "runtime/device/res_manager/allocator.h"
 #include "runtime/graph_scheduler/pre_launch_comm.h"
 #include "runtime/device/res_manager/multi_stream_controller.h"
 #include "runtime/graph_scheduler/graph_compiler.h"
@@ -1460,7 +1461,6 @@ void MSBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_tensor
   auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
     {device_tensor->device_name(), device_tensor->device_id()});
   MS_EXCEPTION_IF_NULL(device_context);
-  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
 
   MS_EXCEPTION_IF_NULL(output_type);
   TuplePtr output_tuple_type = output_type->cast<TuplePtr>();
@@ -1496,7 +1496,7 @@ void MSBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_tensor
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "ConstructOutputByTupleTensor",
                                                    memory::mem_pool::MemType::kOther, split_device_tensor->GetSize(),
                                                    split_device_tensor.get());
-    if (!device_context->device_res_manager_->AllocateMemory(split_device_tensor.get())) {
+    if (!device::GetAllocator()->Alloc(split_device_tensor.get())) {
       MS_LOG(EXCEPTION) << "#umsg#Memory not enough:#umsg#Device(id:" << device_context->device_context_key().device_id_
                         << ") memory isn't enough and alloc failed, kernel name: Split tuple outputs, alloc size: "
                         << split_device_tensor->GetSize() << "B.";

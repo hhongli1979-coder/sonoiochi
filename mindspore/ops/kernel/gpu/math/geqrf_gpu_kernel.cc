@@ -119,7 +119,7 @@ void GeqrfGpuKernelMod::RunGeqrf(const size_t m, const size_t n, T *d_a, int *de
       "cusolver query orgqr work size failed.");
   }
 
-  void *d_work = device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(sizeof(T) * lwork);
+  void *d_work = device::gpu::GPUMemoryPool::GetInstance().AllocTensorMem(sizeof(T) * lwork);
   if (d_work == nullptr) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the memory of d_work alloc failed.";
   }
@@ -151,7 +151,7 @@ void GeqrfGpuKernelMod::RunGeqrf(const size_t m, const size_t n, T *d_a, int *de
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamSynchronize(reinterpret_cast<cudaStream_t>(cuda_stream_)),
                                        "In Geqrf kernel, cuda Stream Sync Failed.");
   }
-  device::gpu::GPUMemoryAllocator::GetInstance().FreeTensorMem(d_work);
+  device::gpu::GPUMemoryPool::GetInstance().FreeTensorMem(d_work);
 }
 
 void GeqrfGpuKernelMod::CheckResult(int *dev_info) {
