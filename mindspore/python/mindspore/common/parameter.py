@@ -990,7 +990,7 @@ class Parameter(Tensor_):
     def _remove_hook(self):
         set_parameter_hook_updated(True)
 
-    def _offload(self):
+    def _offload(self, file_name=None, release_data=False):
         r"""
         Offload parameter to host with releasing device resource.
 
@@ -1005,9 +1005,9 @@ class Parameter(Tensor_):
             >>> x = Parameter(Tensor(np.array([1, 2], dtype=np.float32)), name="param")
             >>> x._offload()
         """
-        return Tensor_._offload(self, True)
+        return Tensor_._offload(self, True, file_name, release_data)
 
-    def _load(self):
+    def _load(self, file_name=None, create_new=False):
         r"""
         Load parameter to device.
 
@@ -1023,7 +1023,7 @@ class Parameter(Tensor_):
             >>> x._offload()
             >>> x._load()
         """
-        return Tensor_._load(self)
+        return Tensor_._load(self, file_name, create_new)
 
 
 # Metaclass to combine _TensorMeta and the instance check override for Buffer.

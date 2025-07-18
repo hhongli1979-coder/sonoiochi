@@ -164,9 +164,10 @@ class FRONTEND_EXPORT TensorPybind {
 
   static void FlushFromCache(const Tensor &tensor);
 
-  static void Offload(const TensorPtr &tensor, bool release);
+  static void Offload(const TensorPtr &tensor, bool release, const std::optional<std::string> &file_name,
+                      bool release_data);
 
-  static void Load(const Tensor &tensor);
+  static void Load(const Tensor &tensor, const std::optional<std::string> &file_name, bool create_new);
 
   // move tensor from device to host, or host to device asynchronously
   static TensorPtr MoveTo(const Tensor &self, const std::string &to, bool blocking = True);
@@ -296,12 +297,13 @@ class FRONTEND_EXPORT TensorPyImpl {
   ///
   /// \param[in] tensorpy [TensorPyPtr] The TensorPy.
   /// \param[in] release [bool] Is release device address of graph output tensor.
-  static void SetOffload(const TensorPyPtr &tensorpy, bool release);
+  static void SetOffload(const TensorPyPtr &tensorpy, bool release, const std::optional<std::string> &file_name,
+                         bool release_data);
 
   /// \brief Load device address of graph input tensor by TensorPy.
   ///
   /// \param[in] tensorpy [TensorPyPtr] The TensorPy.
-  static void SetLoad(const TensorPyPtr &tensorpy);
+  static void SetLoad(const TensorPyPtr &tensorpy, const std::optional<std::string> &file_name, bool create_new);
 
   /// \brief Get Tensor data pointer for c++ type, and put it to py::bytes.
   ///
