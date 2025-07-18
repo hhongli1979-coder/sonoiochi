@@ -62,27 +62,24 @@ class EXPORT_WRAPPER HcclWorkEvent {
   AscendEvent end_event_;
 };
 
-class EXPORT_WRAPPER HcclWatchDogHandler {
+class EXPORT_WRAPPER HcomMonitorHandler {
  public:
-  HcclWatchDogHandler(uint32_t global_rank_id, uint32_t device_id, const std::string &group_name, HcclComm hcom,
+  HcomMonitorHandler(uint32_t global_rank_id, uint32_t device_id, const std::string &group_name, HcclComm hcom,
                       const std::vector<uint32_t> &group_ranks);
-  ~HcclWatchDogHandler();
+  ~HcomMonitorHandler();
   bool Initialize();
   void Terminate();
   uint32_t rank_id() const { return rank_id_; }
   std::string group_name() const { return group_name_; }
-  bool can_stop(bool stop = false);
   bool exit() const { return exit_; }
   void AddHcclWorkEvent(std::unique_ptr<HcclWorkEvent> &&event);
 
  private:
   void WatchDogProcess();
   void SetException(std::string *error_info, bool *disable);
-  void HandleException();
   void DoProcess();
   static const uint32_t GetStatusSaveInterval();
   static const std::string &SavePath();
-  static bool IsMaster();
   bool CheckHcclEvents();
   void UpdateHcclStatus();
   bool RecordHcclStatus(bool is_end = false);
@@ -95,11 +92,8 @@ class EXPORT_WRAPPER HcclWatchDogHandler {
   std::string group_name_;
   HcclComm hcom_;
   std::thread thread_;
-  std::mutex mutex_;
-  std::exception_ptr exception_{nullptr};
+  std::atomic<bool> exception_{false};
   std::atomic<bool> terminate_{false};
-  std::atomic<bool> can_stop_{false};
-  std::atomic<bool> stop_request_{false};
   std::atomic<bool> exit_{false};
   HcclWorkEvent current_event_;
   // Mutex for current event list
@@ -115,16 +109,16 @@ class EXPORT_WRAPPER HcclWatchDogHandler {
   std::atomic<uint32_t> seq_{1};
 };
 
-class EXPORT_WRAPPER HcclWatchDogManager {
+class EXPORT_WRAPPER HcomMonitorManager {
  public:
-  static HcclWatchDogManager &GetInstance() {
-    static HcclWatchDogManager instance;
+  static HcomMonitorManager &GetInstance() {
+    static HcomMonitorManager instance;
     return instance;
   }
 
   void AddHcclWorkEvent(std::unique_ptr<HcclWorkEvent> &&event);
   static bool CheckStatusSaveEnable();
-  void AddHandler(std::unique_ptr<HcclWatchDogHandler> handler) { (void)handles_.emplace_back(std::move(handler)); }
+  void AddHandler(std::unique_ptr<HcomMonitorHandler> handler) { (void)handles_.emplace_back(std::move(handler)); }
   uint32_t HandleSize() { return handles_.size(); }
   bool InitHandler(uint32_t idx);
   void DestroyHandlerByName(const std::string &name);
@@ -141,12 +135,12 @@ class EXPORT_WRAPPER HcclWatchDogManager {
   }
 
  private:
-  HcclWatchDogManager() = default;
-  ~HcclWatchDogManager();
-  HcclWatchDogManager(const HcclWatchDogManager &) = delete;
-  HcclWatchDogManager &operator=(const HcclWatchDogManager &) = delete;
+  HcomMonitorManager() = default;
+  ~HcomMonitorManager();
+  HcomMonitorManager(const HcomMonitorManager &) = delete;
+  HcomMonitorManager &operator=(const HcomMonitorManager &) = delete;
   std::mutex handle_mutex_;
-  std::vector<std::unique_ptr<HcclWatchDogHandler>> handles_;
+  std::vector<std::unique_ptr<HcomMonitorHandler>> handles_;
 };
 }  // namespace ascend
 }  // namespace device

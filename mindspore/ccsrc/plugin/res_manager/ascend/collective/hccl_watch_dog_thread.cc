@@ -39,8 +39,8 @@ constexpr int kWidth = 6;
 constexpr int kIndent = 2;
 }  // namespace
 
-std::mutex HcclWatchDogHandler::status_map_mutex_;
-std::unordered_map<std::string, nlohmann::json> HcclWatchDogHandler::status_map_;
+std::mutex HcomMonitorHandler::status_map_mutex_;
+std::unordered_map<std::string, nlohmann::json> HcomMonitorHandler::status_map_;
 
 static size_t GetCurrentTime() {
   return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch())
@@ -125,7 +125,7 @@ nlohmann::json HcclWorkEvent::ToJson(const std::vector<uint32_t> &comm_ids, uint
   return json_obj;
 }
 
-bool HcclWatchDogManager::InitHandler(uint32_t idx) {
+bool HcomMonitorManager::InitHandler(uint32_t idx) {
   if (handles_.empty() || idx > handles_.size() || idx <= 0) {
     return false;
   }
@@ -133,14 +133,11 @@ bool HcclWatchDogManager::InitHandler(uint32_t idx) {
   return handles_[idx - 1]->Initialize();
 }
 
-void HcclWatchDogManager::DestroyHandlerByName(const std::string &name) {
+void HcomMonitorManager::DestroyHandlerByName(const std::string &name) {
   for (const auto &handle : handles_) {
     // cppcheck-suppress useStlAlgorithm
     if (handle != nullptr && handle->group_name() == name) {
       MS_LOG(INFO) << "Destroy watch dog thread by group name: " << name;
-      while (!handle->can_stop(true)) {
-        MS_LOG(DEBUG) << "Wait watch dog thread exit before destroy hcom.";
-      }
       handle->Terminate();
       while (!handle->exit()) {
         MS_LOG(DEBUG) << "Wait check finish, group name:" << name;
@@ -151,10 +148,10 @@ void HcclWatchDogManager::DestroyHandlerByName(const std::string &name) {
   }
 }
 
-HcclWatchDogManager::~HcclWatchDogManager() { handles_.clear(); }
+HcomMonitorManager::~HcomMonitorManager() { handles_.clear(); }
 
-HcclWatchDogHandler::~HcclWatchDogHandler() {
-  MS_LOG(DEBUG) << "HcclWatchDogHandler destructor start";
+HcomMonitorHandler::~HcomMonitorHandler() {
+  MS_LOG(DEBUG) << "HcomMonitorHandler destructor start";
   if (CheckHcclEvents()) {
     RecordHcclStatus(true);
   }
@@ -162,11 +159,11 @@ HcclWatchDogHandler::~HcclWatchDogHandler() {
   if (thread_.joinable()) {
     thread_.join();
   }
-  MS_LOG(INFO) << "HcclWatchDogHandler thread exit, rank id: " << rank_id_ << ", group name: " << group_name_;
+  MS_LOG(INFO) << "HcomMonitorHandler thread exit, rank id: " << rank_id_ << ", group name: " << group_name_;
 }
 
-HcclWatchDogHandler::HcclWatchDogHandler(uint32_t rank_id, uint32_t device_id, const std::string &group_name,
-                                         HcclComm hcom, const std::vector<uint32_t> &group_ranks) {
+HcomMonitorHandler::HcomMonitorHandler(uint32_t rank_id, uint32_t device_id, const std::string &group_name,
+                                       HcclComm hcom, const std::vector<uint32_t> &group_ranks) {
   rank_id_ = rank_id;
   device_id_ = device_id;
   group_name_ = group_name;
@@ -175,59 +172,35 @@ HcclWatchDogHandler::HcclWatchDogHandler(uint32_t rank_id, uint32_t device_id, c
   comm_ids_ = group_ranks;
 }
 
-bool HcclWatchDogHandler::Initialize() {
+bool HcomMonitorHandler::Initialize() {
   MS_LOG(INFO) << "Initialize hccl watch dog handler. rank id: " << rank_id_ << ", group name: " << group_name_;
-  thread_ = std::thread(&HcclWatchDogHandler::WatchDogProcess, this);
+  thread_ = std::thread(&HcomMonitorHandler::WatchDogProcess, this);
   return true;
 }
 
-void HcclWatchDogHandler::SetException(std::string *error_info, bool *disable) {
+void HcomMonitorHandler::SetException(std::string *error_info, bool *disable) {
   MS_EXCEPTION_IF_NULL(error_info);
   MS_EXCEPTION_IF_NULL(disable);
   MS_EXCEPTION_IF_NULL(hcom_);
-  if (exception_ != nullptr) {
+  if (exception_) {
     MS_LOG(WARNING) << "Already has an exception";
     return;
   }
-  MS_LOG(DEBUG) << "Watch dog checking for hcom: " << hcom_ << ", group name: " << group_name_
+  MS_LOG(DEBUG) << "Hcom Monitor checking for hcom: " << hcom_ << ", group name: " << group_name_
                 << ", rank id: " << rank_id_;
-  std::unique_lock<std::mutex> lock(mutex_);
-  can_stop_.store(false, std::memory_order_acq_rel);
   auto ret = hccl::HcclAdapter::GetInstance().HcclWatchdogThread(hcom_, error_info, disable);
   if (!ret) {
-    std::ostringstream param_oss;
-    param_oss << "HcclWatchdogThread catch an error: " << *error_info << ", rank id: " << rank_id_
-              << ", group name: " << group_name_;
-    auto exception_ptr = std::make_exception_ptr(std::runtime_error(param_oss.str()));
-    exception_ = exception_ptr;
-  }
-  // could stop watchdog after check.
-  can_stop_.store(true, std::memory_order_acq_rel);
-}
-
-bool HcclWatchDogHandler::can_stop(bool stop) {
-  stop_request_.store(stop, std::memory_order_acq_rel);
-  return can_stop_;
-}
-
-void HcclWatchDogHandler::HandleException() {
-  if (exception_) {
-    std::rethrow_exception(exception_);
+    exception_.store(true, std::memory_order_acq_rel);
   }
 }
 
-void HcclWatchDogHandler::Terminate() { terminate_.store(true, std::memory_order_acq_rel); }
+void HcomMonitorHandler::Terminate() { terminate_.store(true, std::memory_order_acq_rel); }
 
-void HcclWatchDogHandler::DoProcess() {
+void HcomMonitorHandler::DoProcess() {
   std::string error_info;
   auto last_record_time = GetCurrentTime();
   while (!terminate_.load()) {
     MS_LOG(DEBUG) << "Start check watch dog thread in every " << kQueryFrequency << "ms .";
-    if (stop_request_.load()) {
-      MS_LOG(WARNING) << "Get stop request, stop watchdog check for: " << group_name_ << ", rank id: " << rank_id_;
-      can_stop_.store(true, std::memory_order_acq_rel);
-      break;
-    }
     std::this_thread::sleep_for(std::chrono::milliseconds(kQueryFrequency));
     error_info.clear();
     bool disable = false;
@@ -248,63 +221,51 @@ void HcclWatchDogHandler::DoProcess() {
       break;
     }
     if (exception_) {
-      MS_LOG(ERROR) << "Watchdog thread got hccl error, try to stop training. rank: " << rank_id_
-                    << ", group name:" << group_name_;
-      HandleException();
-      Terminate();
+      MS_LOG(ERROR) << "HcclWatchDog thread got hccl error,rank: " << rank_id_ << ", group name:" << group_name_
+                    << ",details : " << error_info << ".Try to kill this process by SIGTERM.";
       if (CheckHcclEvents()) {
         RecordHcclStatus(true);
       }
-      HandleException();
+      (void)killpg(getpid(), SIGTERM);
+      return;
     }
   }
 }
 
-void HcclWatchDogHandler::WatchDogProcess() {
+void HcomMonitorHandler::WatchDogProcess() {
   MS_LOG(INFO) << "WatchDogProcess start, rank id: " << rank_id_ << ", group name: " << group_name_;
-  if (!(common::GetEnv(kSimulationLevel).empty() && common::UseHostCollective() &&
-        !hccl::HcclAdapter::GetInstance().UseHcclCM())) {
-    MS_LOG(INFO) << "No need watch dog, return!";
-    return;
-  }
-  try {
-    DoProcess();
-  } catch (const std::exception &e) {
-    auto msg = e.what();
-    MS_LOG(ERROR) << "HcclWatchDog thread catch exception: " << msg << ".Try to kill this process by SIGTERM.";
-    (void)killpg(getpid(), SIGTERM);
-  }
+  DoProcess();
   exit_.store(true, std::memory_order_acq_rel);
   MS_LOG(INFO) << "Watchdog thread for group:" << group_name_ << " execute end.";
 }
 
-const std::string &HcclWatchDogHandler::SavePath() {
+const std::string &HcomMonitorHandler::SavePath() {
   static auto path = ([]() -> std::string { return common::GetEnv("MS_HCCL_STATUS_SAVE_PATH", "/tmp"); })();
   return path;
 }
 
-const uint32_t HcclWatchDogHandler::GetStatusSaveInterval() {
+const uint32_t HcomMonitorHandler::GetStatusSaveInterval() {
   static auto interval = ([]() -> uint32_t {
     return static_cast<uint32_t>(std::stoul(common::GetEnv("MS_HCCL_STATUS_SAVE_INTERVAL", "30"))) * 1000;
   })();
   return interval;
 }
 
-void HcclWatchDogHandler::AddHcclWorkEvent(std::unique_ptr<HcclWorkEvent> &&event) {
+void HcomMonitorHandler::AddHcclWorkEvent(std::unique_ptr<HcclWorkEvent> &&event) {
   event->SetSeq(seq_.fetch_add(1, std::memory_order_relaxed));
   std::lock_guard<std::mutex> lock(event_list_mutex_);
   event_list_.push_back(std::move(event));
 }
 
-void HcclWatchDogHandler::UpdateHcclStatus() {
+void HcomMonitorHandler::UpdateHcclStatus() {
   if (worker_event_updated_) {
     status_map_[group_name_] = current_event_.ToJson(comm_ids_, global_rank_size_);
     worker_event_updated_ = false;
   }
 }
 
-bool HcclWatchDogHandler::RecordHcclStatus(bool is_end) {
-  if (!HcclWatchDogManager::CheckStatusSaveEnable()) {
+bool HcomMonitorHandler::RecordHcclStatus(bool is_end) {
+  if (!HcomMonitorManager::CheckStatusSaveEnable()) {
     return false;
   }
   std::lock_guard<std::mutex> lock(status_map_mutex_);
@@ -318,7 +279,7 @@ bool HcclWatchDogHandler::RecordHcclStatus(bool is_end) {
                                    std::to_string(global_rank_size_) + "_" + std::to_string(getpid()) + "_" +
                                    file_name + ".json";
   UpdateHcclStatus();
-  MS_LOG(WARNING) << "Start HcclWatchDogHandler::RecordHcclStatus: status_map_ size: " << status_map_.size();
+  MS_LOG(WARNING) << "Start HcomMonitorHandler::RecordHcclStatus: status_map_ size: " << status_map_.size();
   if (status_map_.empty()) {
     MS_LOG(WARNING) << "No status to record, return!";
     return false;
@@ -342,12 +303,12 @@ bool HcclWatchDogHandler::RecordHcclStatus(bool is_end) {
   json_obj["exception_message"] = err_message_;
   ofs << json_obj.dump(kIndent) << std::endl;
   ofs.close();
-  MS_LOG(WARNING) << "End HcclWatchDogHandler::RecordHcclStatus: status_map_ size: " << status_map_.size();
+  MS_LOG(WARNING) << "End HcomMonitorHandler::RecordHcclStatus: status_map_ size: " << status_map_.size();
   return true;
 }
 
-bool HcclWatchDogHandler::CheckHcclEvents() {
-  if (!HcclWatchDogManager::CheckStatusSaveEnable()) {
+bool HcomMonitorHandler::CheckHcclEvents() {
+  if (!HcomMonitorManager::CheckStatusSaveEnable()) {
     return false;
   }
   std::lock_guard<std::mutex> lock(event_list_mutex_);
@@ -370,8 +331,8 @@ bool HcclWatchDogHandler::CheckHcclEvents() {
   return true;
 }
 
-void HcclWatchDogManager::AddHcclWorkEvent(std::unique_ptr<HcclWorkEvent> &&event) {
-  if (!HcclWatchDogManager::CheckStatusSaveEnable()) {
+void HcomMonitorManager::AddHcclWorkEvent(std::unique_ptr<HcclWorkEvent> &&event) {
+  if (!HcomMonitorManager::CheckStatusSaveEnable()) {
     MS_LOG(WARNING) << "No need watch dog, return!";
     return;
   }
@@ -386,7 +347,7 @@ void HcclWatchDogManager::AddHcclWorkEvent(std::unique_ptr<HcclWorkEvent> &&even
   MS_LOG(WARNING) << "No watch dog handler found, group name: " << event->group_name();
 }
 
-bool HcclWatchDogManager::CheckStatusSaveEnable() {
+bool HcomMonitorManager::CheckStatusSaveEnable() {
   static auto enable = ([]() -> bool {
     const auto enable = common::GetEnv("MS_HCCL_STATUS_SAVE_ENABLE", "false");
     MS_LOG(DEBUG) << "MS_HCCL_STATUS_SAVE_ENABLE: " << enable;

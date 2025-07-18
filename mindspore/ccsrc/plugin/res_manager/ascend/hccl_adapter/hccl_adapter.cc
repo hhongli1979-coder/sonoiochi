@@ -315,19 +315,11 @@ bool HcclAdapter::IsSimulation() {
 }
 
 bool HcclAdapter::HcclWatchdogThread(HcclComm comm, std::string *error_info, bool *disable) {
-  if (!init_flag_) {
+  if (!init_flag_ || hccl_get_comm_async_error_ == nullptr || hccl_get_error_string_ == nullptr) {
     MS_LOG(INFO) << "Hccl has never been inited, skip.";
     return true;
   }
   MS_EXCEPTION_IF_NULL(disable);
-  if (hccl_get_comm_async_error_ == nullptr) {
-    MS_LOG(INFO) << "Hccl has never been inited, skip.";
-    return true;
-  }
-  if (hccl_get_error_string_ == nullptr) {
-    MS_LOG(INFO) << "Hccl has never been inited, skip.";
-    return true;
-  }
   HcclResult hccl_async_error;
   auto ret = hccl_get_comm_async_error_(comm, &hccl_async_error);
   if (ret != HCCL_SUCCESS) {

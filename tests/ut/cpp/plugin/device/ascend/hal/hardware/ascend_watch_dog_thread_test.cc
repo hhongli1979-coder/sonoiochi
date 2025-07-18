@@ -38,61 +38,61 @@ class TestHcclWatchDogManager : public UT::Common {
   void TearDown() override {}
 };
 
-/// Feature: HcclWatchDogHandler.
-/// Description: Test HcclWatchDogHandler initialize.
+/// Feature: HcomMonitorHandler.
+/// Description: Test HcomMonitorHandler initialize.
 /// Expectation: None
 TEST_F(TestHcclWatchDogHandler, initialize1) {
   uint32_t global_rank_id = 0;
   HcclComm hcom_;
-  auto handler = std::make_shared<HcclWatchDogHandler>(global_rank_id, " ", hcom_);
+  auto handler = std::make_shared<HcomMonitorHandler>(global_rank_id, " ", hcom_);
   EXPECT_EQ(handler->rank_id(), global_rank_id);
 }
 
-/// Feature: HcclWatchDogHandler.
-/// Description: Test HcclWatchDogHandler initialize2, create thread.
+/// Feature: HcomMonitorHandler.
+/// Description: Test HcomMonitorHandler initialize2, create thread.
 /// Expectation: None
 TEST_F(TestHcclWatchDogHandler, initialize2) {
   uint32_t global_rank_id = 0;
   HcclComm hcom_;
-  auto handler = std::make_shared<HcclWatchDogHandler>(global_rank_id, " ", hcom_);
+  auto handler = std::make_shared<HcomMonitorHandler>(global_rank_id, " ", hcom_);
   EXPECT_EQ(handler->Initialize(), true);
 }
 
 /// Feature: TestHcclWatchDogManager.
-/// Description: Test HcclWatchDogManager init, no handle, return false.
+/// Description: Test HcomMonitorManager init, no handle, return false.
 /// Expectation: None
 TEST_F(TestHcclWatchDogManager, InitializeWithoutHandle) {
-  EXPECT_EQ(HcclWatchDogManager::GetInstance().InitHandler(0), false);
+  EXPECT_EQ(HcomMonitorManager::GetInstance().InitHandler(0), false);
 }
 
 /// Feature: TestHcclWatchDogManager.
-/// Description: Test HcclWatchDogManager init, with handle, return true.
+/// Description: Test HcomMonitorManager init, with handle, return true.
 /// Expectation: None
 TEST_F(TestHcclWatchDogManager, InitializeWithHandle) {
   uint32_t global_rank_id = 0;
   uint32_t global_rank_size = 8;
   HcclComm hcom_;
-  HcclWatchDogManager::GetInstance().AddHandler(
-    std::make_unique<HcclWatchDogHandler>(global_rank_id, " ", hcom_));
-  EXPECT_EQ(HcclWatchDogManager::GetInstance().InitHandler(0), false);
+  HcomMonitorManager::GetInstance().AddHandler(
+    std::make_unique<HcomMonitorHandler>(global_rank_id, " ", hcom_));
+  EXPECT_EQ(HcomMonitorManager::GetInstance().InitHandler(0), false);
 }
 
 /// Feature: TestHcclWatchDogManager.
-/// Description: Test HcclWatchDogManager init, no handle, no exception.
+/// Description: Test HcomMonitorManager init, no handle, no exception.
 /// Expectation: None
 TEST_F(TestHcclWatchDogManager, DestroyWithoutHandle) {
-  EXPECT_NO_THROW(HcclWatchDogManager::GetInstance().DestoryHandler());
+  EXPECT_NO_THROW(HcomMonitorManager::GetInstance().DestoryHandler());
 }
 
 /// Feature: TestHcclWatchDogManager.
-/// Description: Test destroy HcclWatchDogManager, with handle, no exception.
+/// Description: Test destroy HcomMonitorManager, with handle, no exception.
 /// Expectation: None
 TEST_F(TestHcclWatchDogManager, DestroyWithHandle) {
   uint32_t global_rank_id = 0;
   HcclComm hcom_;
-  HcclWatchDogManager::GetInstance().AddHandler(
-    std::make_unique<HcclWatchDogHandler>(global_rank_id, " ", hcom_));
-  EXPECT_NO_THROW(HcclWatchDogManager::GetInstance().DestoryHandler());
+  HcomMonitorManager::GetInstance().AddHandler(
+    std::make_unique<HcomMonitorHandler>(global_rank_id, " ", hcom_));
+  EXPECT_NO_THROW(HcomMonitorManager::GetInstance().DestoryHandler());
 }
 }  // namespace ascend
 }  // namespace device
