@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -128,14 +128,73 @@ bool ExpandJPrim::operator()(const FuncGraphPtr &func_graph, const OptimizerPtr 
     }
   }
   CloneUsedPrimalGraph(manager, &func_graphs);
-
+  std::set<FuncGraphPtr> primal_funcs;
   auto grad_func_graphs = internal::ExpandMultiJ(func_graphs, optimizer, is_view_inplace);
+  std::map<AnfNodePtr, AnfNodePtr> j_caller;
+  const auto &node_users = manager->node_users();
   for (const auto &j_node_index_iter : j_node_to_index_map) {
     const auto &j_node = j_node_index_iter.first;
-    (void)manager->Replace(j_node, grad_func_graphs[j_node_index_iter.second]);
+    auto iter = node_users.find(j_node);
+    if (iter != node_users.end()) {
+      if (iter->second.size() != 1) {
+        MS_LOG(INTERNAL_EXCEPTION) << "The j_node is exception: " << j_node->DebugString();
+      }
+      for (auto &user_pair : iter->second) {
+        auto user_node = user_pair.first->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(user_node);
+        j_caller[j_node] = user_node;
+      }
+    }
+  }
+
+  std::map<FuncGraphPtr, std::vector<CNodePtr>> primal_func_callers;
+  for (const auto &j_node_index_iter : j_node_to_index_map) {
+    auto primal_func_node = grad_func_graphs[j_node_index_iter.second];
+    auto func = GetValueNode<FuncGraphPtr>(primal_func_node);
+    auto cnodes_index = func->func_graph_cnodes_index();
+    for (auto iter : cnodes_index) {
+      auto cnode_user = iter.first->first->cast<CNodePtr>();
+      primal_func_callers[func].emplace_back(cnode_user);
+    }
+    MS_LOG(DEBUG) << "func: " << func->ToString() << " callers size:" << primal_func_callers[func].size();
+  }
+
+  for (const auto &j_node_index_iter : j_node_to_index_map) {
+    const auto &j_node = j_node_index_iter.first;
+    auto primal_func_node = grad_func_graphs[j_node_index_iter.second];
+    auto func = GetValueNode<FuncGraphPtr>(primal_func_node);
+    primal_funcs.insert(func);
+    (void)manager->Replace(j_node, primal_func_node);
     set_k_graph_flag(j_node->func_graph());
     change = true;
   }
+  MS_LOG(DEBUG) << "primal_funcs.size(): " << primal_funcs.size();
+  // Recheck primal_func caller
+  for (auto iter : j_caller) {
+    MS_LOG(DEBUG) << "iter.first: " << iter.first->DebugString();
+    MS_LOG(DEBUG) << "iter.second: " << iter.second->DebugString();
+    auto j_caller_node = iter.second;
+    auto j_caller_cnode = j_caller_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(j_caller_cnode);
+    for (auto func : primal_funcs) {
+      for (auto &entry : func->func_graph_cnodes_index()) {
+        auto cnode = entry.first->first->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(cnode);
+        size_t input_size = cnode->inputs().size();
+        if (input_size < 2) {
+          MS_LOG(INTERNAL_EXCEPTION) << "The cnode is exception: " << cnode->DebugString();
+        }
+        auto vec = primal_func_callers[func];
+        auto j_caller_iter = std::find(vec.begin(), vec.end(), j_caller_cnode);
+        if (cnode != j_caller_cnode && j_caller_iter == vec.end() && cnode->input(1) == j_caller_cnode->input(1)) {
+          MS_LOG(DEBUG) << "j_caller_cnode: " << j_caller_cnode->DebugString();
+          MS_LOG(DEBUG) << "cnode: " << cnode->DebugString();
+          (void)manager->Replace(j_caller_cnode, cnode);
+        }
+      }
+    }
+  }
+
   optimizer->set_is_first_order_j(false);
   return change;
 }
