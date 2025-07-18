@@ -148,16 +148,36 @@ inner::MemBlockPtr PyboostRunner::_MallocDeviceAddress() {
   return ws_mng;
 }
 
+void PyboostRunner::ProcessCrossStreamAddress() {
+  std::vector<std::pair<uint32_t, void *>> addresses;
+  mindspore::tensor::TensorPtrList tensors;
+  tensors.reserve(_inputs_.size() + _outputs_.size());
+  for (auto &t : _inputs_) {
+    if (t.is_defined()) {
+      (void)tensors.emplace_back(t.tensor());
+    }
+  }
+  for (auto &t : _outputs_) {
+    if (t.is_defined()) {
+      (void)tensors.emplace_back(t.tensor());
+    }
+  }
+  mindspore::runtime::DeviceAddressUtils::ProcessCrossStreamAddress(_op_name_, _device_context_, _stream_id_, tensors);
+}
+
 void PyboostRunner::_DispatchLaunchTask() {
   mindspore::runtime::OpExecutor::DispatchLaunchTask([runner = shared_from_this()]() {
     mindspore::runtime::ProfilerRecorder profiler(mindspore::runtime::ProfilerModule::kPynative,
                                                   mindspore::runtime::ProfilerEvent::kPyNativeLaunchTask,
                                                   runner->op_name(), false);
+    runner->_device_context_->device_res_manager_->BindDeviceToCurrentThread(false);
     runner->LaunchKernel();
     if (mindspore::runtime::RuntimeConf::GetInstance()->launch_blocking()) {
       if (!runner->_device_context_->device_res_manager_->SyncAllStreams()) {
         MS_LOG(EXCEPTION) << "SyncStream failed for op " << runner->op_name();
       }
+    } else {
+      runner->ProcessCrossStreamAddress();
     }
   });
 }
