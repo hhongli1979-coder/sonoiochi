@@ -508,8 +508,12 @@ std::string Tensor::ToStringRepr() const {
   std::ostringstream buf;
   auto dtype = Dtype();
   MS_EXCEPTION_IF_NULL(dtype);
+  auto device_ptr = device_sync_ != nullptr ? device_sync_->GetMutablePtr() : nullptr;
   buf << "Tensor(shape=" << ShapeToString(shape_) << ", dtype=" << dtype->ToString()
-      << ", value=" << ((data().ndim() > 1) ? '\n' : ' ') << data().ToString(data_type_, shape_, true) << ')';
+      << ", value=" << ((data().ndim() > 1) ? '\n' : ' ') << data().ToString(data_type_, shape_, true)
+      << ", host_addr=" << std::hex << std::setfill('0') << std::setw(16) << reinterpret_cast<uintptr_t>(data_c())
+      << ", device_addr=" << std::hex << std::setfill('0') << std::setw(16) << reinterpret_cast<uintptr_t>(device_ptr)
+      << ')';
   return buf.str();
 }
 
