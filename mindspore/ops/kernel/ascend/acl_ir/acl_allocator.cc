@@ -30,6 +30,11 @@ void *AclAllocator::AllocFunc(void *obj, size_t size) {
   MS_EXCEPTION_IF_NULL(allocator);
   auto stream_ptr = allocator->stream();
   auto stream_id = device::ascend::AscendStreamMng::GetInstance().GetStreamId(stream_ptr);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  auto ascend_res_manager = HalResManager::GetInstance().GetOrCreateResManager({DeviceType::kAscend, device_id});
+  MS_EXCEPTION_IF_NULL(ascend_res_manager);
   auto block = device::GetAllocator(DeviceType::kAscend)->Alloc(size, stream_id);
   if (block == nullptr) {
     MS_LOG(EXCEPTION) << "Malloc Mem From Mem Pool failed, size:" << size;

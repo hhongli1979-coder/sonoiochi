@@ -25,7 +25,6 @@
 #include <list>
 #include <unordered_map>
 #include <memory>
-#include "runtime/device/res_manager/allocator.h"
 #include "runtime/device/device_address_utils.h"
 #include "runtime/pipeline/pipeline.h"
 #include "include/common/runtime_conf/runtime_conf.h"
@@ -249,7 +248,8 @@ namespace kernel {
 namespace pyboost {
 struct MemBlock {
   MemBlock(const DeviceContext *device_context, size_t size, uint32_t stream_id) {
-    ptr_ = device::GetAllocator()->Alloc(size, stream_id);
+    MS_EXCEPTION_IF_NULL(device_context->allocator_);
+    ptr_ = device_context->allocator_->Alloc(size, stream_id);
     if (ptr_ == nullptr) {
       MS_LOG(EXCEPTION) << "Alloc failed, size:" << size << ", stream_id:" << stream_id;
     }

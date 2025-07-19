@@ -34,6 +34,7 @@
 #include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include "plugin/res_manager/cpu/cpu_mem_manager/cpu_memory_manager.h"
 #include "debug/profiler/profiling.h"
+#include "runtime/device/res_manager/allocator.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "plugin/res_manager/ascend/hccl_adapter/hccl_adapter.h"
 #include "pybind_api/gil_scoped_long_running.h"
@@ -126,6 +127,7 @@ void AscendDeviceContext::Initialize() {
 
   MS_EXCEPTION_IF_NULL(device_res_manager_);
   device_res_manager_->Initialize();
+  allocator_ = GetAllocator(DeviceType::kAscend);
 
   // set MS_CTX_ENABLE_GE_HETEROGENOUS true according to heterogeneous mode
   ms_context->set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, false);

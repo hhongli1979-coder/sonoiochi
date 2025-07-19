@@ -21,7 +21,6 @@
 #include <unordered_map>
 #include <limits>
 
-#include "runtime/device/res_manager/allocator.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
 #include "runtime/graph_scheduler/pipeline/runtime_pipeline.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
@@ -1049,7 +1048,8 @@ void KernelRunner::CopyInputDeviceTensor(KernelTensorPtr kernel_tensor, size_t i
   if (new_device_tensor->GetPtr() == nullptr) {
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, GetAID().Name(), memory::mem_pool::MemType::kOther,
                                                    new_device_tensor->GetSize(), new_device_tensor.get());
-    if (!device::GetAllocator()->Alloc(new_device_tensor.get(), kDefaultStreamIndex)) {
+    MS_EXCEPTION_IF_NULL(device_contexts_[0]->allocator_);
+    if (!device_contexts_[0]->allocator_->Alloc(new_device_tensor.get(), kDefaultStreamIndex)) {
       SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(strategy_, *context, *(device_contexts_[0]), GetAID().Name(),
                                                   new_device_tensor->GetSize());
     }

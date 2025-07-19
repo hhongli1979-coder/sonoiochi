@@ -18,7 +18,6 @@
 #include <limits>
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #include "common/common_utils.h"
-#include "runtime/device/res_manager/allocator.h"
 #include "runtime/graph_scheduler/actor/rpc/rpc_actor.h"
 #include "proto/topology.pb.h"
 #include "include/backend/distributed/constants.h"
@@ -1573,7 +1572,9 @@ std::unique_ptr<MessageBase> Sender::BuildRpcMessage(const std::vector<ShapeVect
 
   RpcDataPtr rpc_data = nullptr;
   size_t data_size = CalDataSize(shapes, data_types, data_list, finalize_remote);
-  rpc_data = static_cast<RpcDataPtr>(device::GetAllocator(device::DeviceType::kCPU)->Alloc(data_size));
+  MS_EXCEPTION_IF_NULL(cpu_device_context_);
+  MS_EXCEPTION_IF_NULL(cpu_device_context_->allocator_);
+  rpc_data = static_cast<RpcDataPtr>(cpu_device_context_->allocator_->Alloc(data_size));
   MS_EXCEPTION_IF_NULL(rpc_data);
   message->data = rpc_data;
   message->size = data_size;
@@ -1821,7 +1822,9 @@ MessageBase *Receiver::HandleMessage(MessageBase *const msg) {
 }
 
 void *Receiver::AllocateMessage(size_t size) {
-  void *data = device::GetAllocator(device::DeviceType::kCPU)->Alloc(size);
+  MS_EXCEPTION_IF_NULL(cpu_device_context_);
+  MS_EXCEPTION_IF_NULL(cpu_device_context_->allocator_);
+  void *data = cpu_device_context_->allocator_->Alloc(size);
   MS_EXCEPTION_IF_NULL(data);
   return data;
 }

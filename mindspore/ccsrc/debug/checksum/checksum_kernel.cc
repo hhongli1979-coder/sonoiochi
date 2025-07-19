@@ -23,7 +23,6 @@
 #include <string>
 #include <vector>
 #include "include/backend/mem_reuse/mem_tracker.h"
-#include "runtime/device/res_manager/allocator.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
@@ -55,7 +54,8 @@ KernelTensorPtr CreateOutPutKernelTensor(const DeviceContext *device_context, co
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, kCheckSum, kOutputAddress, "");
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, kCheckSum, device::tracker::MemType::kOther,
                                                  device_addr->GetSize(), device_addr.get());
-  if (!device::GetAllocator()->Alloc(device_addr.get(), kDefaultStreamIndex)) {
+  MS_EXCEPTION_IF_NULL(device_context->allocator_);
+  if (!device_context->allocator_->Alloc(device_addr.get(), kDefaultStreamIndex)) {
     MS_LOG(EXCEPTION) << "CheckSum allocate outputs memory failed";
   }
   return tensor;
@@ -74,7 +74,8 @@ KernelTensorPtr CreateWorkspaceKernelTensor(const DeviceContext *device_context,
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, kCheckSum, kWorkspaceAddress, "");
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, kCheckSum, device::tracker::MemType::kWorkSpace,
                                                  device_address->GetSize(), device_address.get());
-  if (!device::GetAllocator()->Alloc(device_address.get(), kDefaultStreamIndex)) {
+  MS_EXCEPTION_IF_NULL(device_context->allocator_);
+  if (!device_context->allocator_->Alloc(device_address.get(), kDefaultStreamIndex)) {
     MS_LOG(EXCEPTION) << "CheckSum allocate dynamic workspace memory failed";
   }
   MS_LOG(DEBUG) << "Create workspace device address:" << device_address;

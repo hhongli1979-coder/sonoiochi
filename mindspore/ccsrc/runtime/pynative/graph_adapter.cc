@@ -27,7 +27,6 @@
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "runtime/graph_scheduler/device_tensor_store.h"
 #include "include/common/utils/ms_device_shape_transfer.h"
-#include "runtime/device/res_manager/allocator.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "runtime/graph_scheduler/scheduler_helper.h"
 #include "runtime/device/device_address_utils.h"
@@ -115,13 +114,14 @@ bool CopyTensorData(const tensor::TensorPtr &tensor, const device::DeviceAddress
   MS_EXCEPTION_IF_NULL(device_address);
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(device_context->allocator_);
   if (device_address->GetPtr() == nullptr) {
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "CopyTensorData", "CopyTensorData", "", false);
     auto mem_type =
       tensor->is_parameter() ? memory::mem_pool::MemType::kWeight : memory::mem_pool::MemType::kPyNativeInput;
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "CopyTensorData", mem_type, device_address->GetSize(),
                                                    device_address.get());
-    if (!device::GetAllocator()->Alloc(device_address.get())) {
+    if (!device_context->allocator_->Alloc(device_address.get())) {
       MS_LOG(ERROR) << "Allocate memory failed, allocate size " << device_address->GetSize();
       return false;
     }

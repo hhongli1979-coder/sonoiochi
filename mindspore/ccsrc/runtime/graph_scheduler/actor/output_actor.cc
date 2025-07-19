@@ -15,7 +15,6 @@
  */
 
 #include "runtime/graph_scheduler/actor/output_actor.h"
-#include "runtime/device/res_manager/allocator.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/device/device_address_utils.h"
@@ -669,7 +668,8 @@ void OutputActor::HandleOutput() {
       }
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, GetAID().Name(), memory::mem_pool::MemType::kOther,
                                                      tensor_device_address->GetSize(), tensor_device_address.get());
-      if (!device::GetAllocator()->Alloc(tensor_device_address.get(), kDefaultStreamIndex)) {
+      MS_EXCEPTION_IF_NULL(device_context->allocator_);
+      if (!device_context->allocator_->Alloc(tensor_device_address.get(), kDefaultStreamIndex)) {
         MS_LOG_WITH_NODE(EXCEPTION, output_node)
           << "Device(id:" << device_context->device_context_key().device_id_
           << ") memory isn't enough and alloc failed in output actor, kernel name: "

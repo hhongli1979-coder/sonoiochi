@@ -20,7 +20,6 @@
 #include "utils/log_adapter.h"
 #include "mindapi/base/format.h"
 #include "include/common/pybind_api/api_register.h"
-#include "runtime/device/res_manager/allocator.h"
 #include "runtime/device/res_manager/multi_stream_controller.h"
 #include "pynative/pynative_utils.h"
 #include "include/common/utils/convert_utils_py.h"
@@ -49,7 +48,8 @@ void ReuseDataPtr(const py::object &dst_, const py::object &src_, size_t offset)
   auto src = tensor::ConvertToTensor(src_);
   MS_EXCEPTION_IF_NULL(src);
   if (src->device_address() == nullptr) {
-    auto device_ptr = device::GetAllocator()->Alloc(src->Size(), stream_id);
+    MS_EXCEPTION_IF_NULL(device_ctx->allocator_);
+    auto device_ptr = device_ctx->allocator_->Alloc(src->Size(), stream_id);
     auto src_device_address = device_ctx->device_res_manager_->CreateDeviceAddress(
       reinterpret_cast<void *>(device_ptr), src->Size(), src->shape(), Format::DEFAULT_FORMAT, src->data_type(),
       device_name, device_id, stream_id);

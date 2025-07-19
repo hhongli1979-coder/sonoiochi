@@ -45,7 +45,6 @@
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "common/device_type.h"
 #endif
-#include "runtime/device/res_manager/allocator.h"
 #include "runtime/pipeline/pipeline.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 
@@ -159,8 +158,7 @@ void DeviceAddressUtils::CopyNoneTensorDataToDevice(const device::DeviceContext 
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", memory::mem_pool::MemType::kConstantValue,
                                                  device_address->GetSize(), device_address.get());
   MS_EXCEPTION_IF_NULL(device_context);
-  if ((device_address->GetPtr() == nullptr) &&
-      (!device::GetAllocator(device_context->GetDeviceType())->Alloc(device_address.get()))) {
+  if ((device_address->GetPtr() == nullptr) && (!device_context->allocator_->Alloc(device_address.get()))) {
     MS_LOG(EXCEPTION) << "Allocate memory failed";
   }
 
@@ -1007,11 +1005,13 @@ void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context, con
     // If not from the pool, the lifetime of the device ptr is guaranteed elsewhere.
     // Before applying for a new address, clear the address. Otherwise a warnging is generated.
     device_address->set_ptr(nullptr);
-    device::DeviceType device_type = device_context->GetDeviceType() == device_address->GetDeviceType()
-                                       ? device_context->GetDeviceType()
-                                       : device::DeviceType::kCPU;
+    const auto new_device_context = device_context->GetDeviceType() == device_address->GetDeviceType()
+                                      ? device_context
+                                      : runtime::OpRunner::GetDeviceContext(kCPUDevice);
 
-    if (!device::GetAllocator(device_type)->Alloc(device_address.get())) {
+    MS_EXCEPTION_IF_NULL(new_device_context);
+    MS_EXCEPTION_IF_NULL(new_device_context->allocator_);
+    if (!new_device_context->allocator_->Alloc(device_address.get())) {
       MS_LOG(EXCEPTION) << "Allocate memory failed";
     }
   } else {
@@ -1021,7 +1021,8 @@ void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context, con
         return;
       }
     }
-    if (!device::GetAllocator(device_context->GetDeviceType())->Alloc(device_address.get())) {
+    MS_EXCEPTION_IF_NULL(device_context->allocator_);
+    if (!device_context->allocator_->Alloc(device_address.get())) {
       MS_LOG(EXCEPTION) << "Allocate memory failed";
     }
   }
@@ -1110,7 +1111,8 @@ KernelTensorPtr DeviceAddressUtils::CreateInputKernelTensor(const DeviceContext 
     tensor->is_parameter() ? memory::mem_pool::MemType::kWeight : memory::mem_pool::MemType::kConstantValue;
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", mem_type, device_address->GetSize(),
                                                  device_address.get());
-  if (!device::GetAllocator(device_context->GetDeviceType())->Alloc(device_address.get())) {
+  MS_EXCEPTION_IF_NULL(device_context->allocator_);
+  if (!device_context->allocator_->Alloc(device_address.get())) {
     MS_LOG(EXCEPTION) << "Allocate memory failed";
   }
   if (!device_address->SyncHostToDevice(tensor->shape(), tensor_size, tensor->data_type(),
@@ -1290,7 +1292,7 @@ void DeviceAddressUtils::MallocForOutputs(const DeviceContext *device_context,
     }
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", memory::mem_pool::MemType::kPyNativeOutput,
                                                    device_address->GetSize(), device_address.get());
-    if (!device::GetAllocator(device_context->GetDeviceType())->Alloc(device_address.get())) {
+    if (!device_context->allocator_->Alloc(device_address.get())) {
       MS_LOG(EXCEPTION) << "Allocate memory failed";
     }
   }
@@ -1306,8 +1308,8 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateWorkspaceAddressWithoutKernel
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", "WorkspaceAddress", "");
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", memory::mem_pool::MemType::kWorkSpace,
                                                  device_address->GetSize(), device_address.get());
-  if (device_address->GetPtr() == nullptr &&
-      !device::GetAllocator(device_context->GetDeviceType())->Alloc(device_address.get())) {
+  MS_EXCEPTION_IF_NULL(device_context->allocator_);
+  if (device_address->GetPtr() == nullptr && !device_context->allocator_->Alloc(device_address.get())) {
     if (!no_exception) {
       MS_LOG(EXCEPTION) << "Allocate dynamic workspace memory failed";
     }
@@ -1330,8 +1332,8 @@ KernelTensorPtr DeviceAddressUtils::CreateWorkspaceKernelTensor(const DeviceCont
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "Graph", "WorkspaceAddress", "");
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "Graph", device::tracker::MemType::kWorkSpace,
                                                  device_address->GetSize(), device_address.get());
-  if (device_address->GetPtr() == nullptr &&
-      !device::GetAllocator(device_context->GetDeviceType())->Alloc(device_address.get())) {
+  MS_EXCEPTION_IF_NULL(device_context->allocator_);
+  if (device_address->GetPtr() == nullptr && !device_context->allocator_->Alloc(device_address.get())) {
     MS_LOG(EXCEPTION) << "Allocate dynamic workspace memory failed";
   }
   MS_LOG(DEBUG) << "Create workspace kernel tensor:" << kernel_tensor->ToString();

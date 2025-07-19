@@ -29,7 +29,6 @@
 #include "include/common/runtime_conf/runtime_conf.h"
 #include "runtime/graph_scheduler/parameter_store.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
-#include "runtime/device/res_manager/allocator.h"
 #include "runtime/graph_scheduler/actor/kernel_async_launch_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_async_infer_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_async_resize_actor.h"
@@ -1033,13 +1032,13 @@ void SyncHostToDeviceFromTensor(size_t outer_index, size_t inner_index, tensor::
 
   auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
     {device_tensor->device_name(), device_tensor->device_id()});
-  MS_EXCEPTION_IF_NULL(device_context);
   if (device_tensor->GetPtr() == nullptr) {
     auto mem_type = device_tensor->new_ref_count() == SIZE_MAX ? memory::mem_pool::MemType::kWeight
                                                                : memory::mem_pool::MemType::kKernel;
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, from_aid.Name(), mem_type, device_tensor->GetSize(),
                                                    device_tensor.get());
-    if (!device::GetAllocator()->Alloc(device_tensor.get(), kDefaultStreamIndex)) {
+    MS_EXCEPTION_IF_NULL(device_context->allocator_);
+    if (!device_context->allocator_->Alloc(device_tensor.get(), kDefaultStreamIndex)) {
       MS_LOG(EXCEPTION) << "Allocate memory failed, outer index: " << outer_index << ", inner index: " << inner_index
                         << ", for kernel tensor: " << kernel_tensor->ToString();
     }
@@ -1088,12 +1087,14 @@ void SyncDataForTensorAddress(tensor::Tensor *tensor, const AID &from_aid, const
     return;
   }
 
+  auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+    {tensor_address->device_name(), tensor_address->device_id()});
   if (tensor_address->GetPtr() == nullptr) {
     auto mem_type = tensor_address->new_ref_count() == SIZE_MAX ? memory::mem_pool::MemType::kWeight
                                                                 : memory::mem_pool::MemType::kKernel;
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, from_aid.Name(), mem_type, tensor_address->GetSize(),
                                                    tensor_address.get());
-    if (!device::GetAllocator()->Alloc(tensor_address.get(), kDefaultStreamIndex)) {
+    if (!device_context->allocator_->Alloc(tensor_address.get(), kDefaultStreamIndex)) {
       MS_LOG(EXCEPTION) << "Allocate memory failed for tensor address: " << tensor_address->ToString();
     }
   }

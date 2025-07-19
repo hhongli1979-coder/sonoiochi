@@ -26,7 +26,6 @@
 #include "distributed/embedding_cache/embedding_storage/dense_embedding_storage.h"
 #include "distributed/embedding_cache/embedding_storage/sparse_embedding_storage.h"
 #include "include/backend/distributed/embedding_cache/embedding_storage/abstract_embedding_storage.h"
-#include "runtime/device/res_manager/allocator.h"
 
 namespace mindspore {
 namespace distributed {
@@ -165,13 +164,15 @@ void EmbeddingCacheTableManager::SetEmbeddingDeviceAddress(const std::string &pa
 
 void EmbeddingCacheTableManager::AllocMemForEmbedding(const device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(device_context->allocator_);
+  MS_EXCEPTION_IF_NULL(cpu_device_context_->allocator_);
 
   size_t max_embedding_size = 0;
   for (auto &item : hash_tables_) {
     auto *device_address = item.second.device_address;
     MS_EXCEPTION_IF_NULL(device_address);
     if (device_address->GetPtr() == nullptr) {
-      MS_EXCEPTION_IF_CHECK_FAIL(device::GetAllocator()->Alloc(device_address),
+      MS_EXCEPTION_IF_CHECK_FAIL(device_context->allocator_->Alloc(device_address),
                                  "Allocate device memory for embedding table failed.");
     }
     item.second.address = Address(device_address->GetMutablePtr(), device_address->GetSize());
@@ -179,7 +180,7 @@ void EmbeddingCacheTableManager::AllocMemForEmbedding(const device::DeviceContex
     size_t embedding_size = item.second.embedding_size;
     auto &host_address = item.second.host_address;
     host_address = reinterpret_cast<float *>(
-      device::GetAllocator(device::DeviceType::kCPU)->Alloc(host_cache_size_ * embedding_size * sizeof(float)));
+      cpu_device_context_->allocator_->Alloc(host_cache_size_ * embedding_size * sizeof(float)));
     MS_EXCEPTION_IF_NULL(host_address);
 
     max_embedding_size = (embedding_size > max_embedding_size) ? embedding_size : max_embedding_size;
@@ -191,10 +192,10 @@ void EmbeddingCacheTableManager::AllocMemForEmbedding(const device::DeviceContex
   MS_EXCEPTION_IF_NULL(host_hash_map_);
 
   hash_swap_index_addr_ =
-    reinterpret_cast<int *>(device::GetAllocator()->Alloc(batch_ids_num_ * sizeof(int) * multi_batch_threshold_));
+    reinterpret_cast<int *>(device_context->allocator_->Alloc(batch_ids_num_ * sizeof(int) * multi_batch_threshold_));
   MS_EXCEPTION_IF_NULL(hash_swap_index_addr_);
   hash_swap_value_addr_ = reinterpret_cast<float *>(
-    device::GetAllocator()->Alloc(max_embedding_size * batch_ids_num_ * sizeof(float) * multi_batch_threshold_));
+    device_context->allocator_->Alloc(max_embedding_size * batch_ids_num_ * sizeof(float) * multi_batch_threshold_));
   MS_EXCEPTION_IF_NULL(hash_swap_value_addr_);
 }
 

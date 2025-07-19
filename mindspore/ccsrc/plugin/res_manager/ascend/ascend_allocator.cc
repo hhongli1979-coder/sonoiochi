@@ -52,7 +52,6 @@ void AscendAllocator::Free(void *address_ptr) const { memory_pool_->FreeTensorMe
 
 bool AscendAllocator::Alloc(DeviceAddress *const &address, uint32_t stream_id) const {
   MS_EXCEPTION_IF_NULL(address);
-
   if (address->pointer_ref_count()->ptr() != nullptr) {
     MS_LOG(ERROR) << "Memory leak detected!";
     return false;

@@ -19,7 +19,6 @@
 #include <string>
 #include "plugin/res_manager/ascend/mem_manager/ascend_memory_manager.h"
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
-#include "runtime/device/res_manager/allocator.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "plugin/res_manager/ascend/hccl_adapter/hccl_adapter.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
@@ -47,7 +46,8 @@ bool HcomBarrierKernel::Init(const std::vector<KernelTensor *> &inputs, const st
     auto device_context =
       device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
     MS_EXCEPTION_IF_NULL(device_context);
-    lccl_barrier_data_ = device::GetAllocator()->Alloc(kBarrierDataSize);
+    MS_EXCEPTION_IF_NULL(device_context->allocator_);
+    lccl_barrier_data_ = device_context->allocator_->Alloc(kBarrierDataSize);
     MS_EXCEPTION_IF_NULL(lccl_barrier_data_);
     // Set buffer value to all 0.
     auto ret = aclrtMemset(lccl_barrier_data_, kBarrierDataSize, 0x00, kBarrierDataSize);

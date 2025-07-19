@@ -29,7 +29,6 @@
 #include "mindspore/ccsrc/include/backend/distributed/embedding_cache/embedding_cache_utils.h"
 #include "debug/profiler/profiler.h"
 #include "include/common/pynative/adapter.h"
-#include "runtime/device/res_manager/allocator.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/pipeline/pipeline.h"
@@ -793,7 +792,8 @@ void TensorPybind::Load(const Tensor &tensor) {
   MS_EXCEPTION_IF_NULL(device_ctx);
   // make sure op execute end before data copy
   runtime::Pipeline::Get().WaitForward();
-  device::GetAllocator()->Alloc(device_address.get());
+  MS_EXCEPTION_IF_NULL(device_ctx->allocator_);
+  device_ctx->allocator_->Alloc(device_address.get());
   MS_LOG(INFO) << "Tensor Load start, the tensor's device_address is : " << device_address.get()
                << ", the tensor's size is : " << device_address->GetSize();
   device_address->SyncHostToDevice(device_address->GetSize(), tensor.data_c());

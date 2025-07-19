@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/ascend/llm_boost/atb/buffer_device.h"
-#include "runtime/device/res_manager/allocator.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "acl/acl.h"
 
@@ -36,7 +35,8 @@ BufferDevice::BufferDevice(uint64_t bufferSize) : bufferSize_(bufferSize) {
   bufferSize_ = bufferSize;
   if (bufferSize_ > 0) {
     MS_LOG(INFO) << "BufferDevice::GetBuffer bufferSize:" << bufferSize_;
-    buffer_ = device::GetAllocator()->Alloc(bufferSize);
+    MS_EXCEPTION_IF_NULL(device_context_->allocator_);
+    buffer_ = device_context_->allocator_->Alloc(bufferSize);
   }
 }
 
@@ -55,7 +55,8 @@ void *BufferDevice::GetBuffer(uint64_t bufferSize) {
 
   bufferSize_ = bufferSize;
   MS_LOG(INFO) << "BufferDevice::GetBuffer new bufferSize:" << bufferSize;
-  buffer_ = device::GetAllocator()->Alloc(bufferSize);
+  MS_EXCEPTION_IF_NULL(device_context_->allocator_);
+  buffer_ = device_context_->allocator_->Alloc(bufferSize);
   return buffer_;
 }
 }  // namespace kernel

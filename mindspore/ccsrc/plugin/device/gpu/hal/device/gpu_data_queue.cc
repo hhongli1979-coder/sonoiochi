@@ -21,7 +21,6 @@
 #include "plugin/device/gpu/hal/device/queue_common.h"
 #include "plugin/res_manager/gpu/device/gpu_device_manager.h"
 #include "plugin/res_manager/gpu/device/gpu_memory_pool.h"
-#include "runtime/device/res_manager/allocator.h"
 
 namespace mindspore {
 namespace device {
@@ -62,7 +61,8 @@ DataQueueStatus GpuDataQueueDynamic::Push(std::vector<DataQueueItem> data) {
       MS_LOG(ERROR) << "Invalid Input: ptr: " << item.data_ptr << ", len: " << item.data_len;
       return DataQueueStatus::ERROR_INPUT;
     }
-    void *addr = device::GetAllocator()->Alloc(item.data_len);
+    MS_EXCEPTION_IF_NULL(device_context_->allocator_);
+    void *addr = device_context_->allocator_->Alloc(item.data_len);
     CHECK_CUDA_RET_WITH_ERROR(cudaMemcpyAsync(addr, item.data_ptr, item.data_len, cudaMemcpyHostToDevice, stream_),
                               "Cuda Memcpy Error");
     item.device_addr = addr;

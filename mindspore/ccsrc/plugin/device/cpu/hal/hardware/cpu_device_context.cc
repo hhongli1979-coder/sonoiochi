@@ -71,7 +71,6 @@
 #include "common/oplib/oplib.h"
 #include "runtime/device/move_to.h"
 #include "debug/profiler/profiling.h"
-#include "runtime/device/res_manager/allocator.h"
 #include "runtime/device/res_manager/tensor_array.h"
 #include "include/common/runtime_conf/runtime_conf.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
@@ -148,13 +147,14 @@ runtime::KernelTaskPtr GetTaskByTaskType(const runtime::KernelTaskType &task_typ
   }
 }
 
-void MallocMemoryForDeviceAddress(device::DeviceAddress *device_address) {
+void MallocMemoryForDeviceAddress(device::DeviceAddress *device_address, const device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(device_address);
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "Graph", "Contiguous", "");
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "Graph", device::tracker::MemType::kPyNativeOutput,
                                                  device_address->GetSize(), device_address);
   if (device_address->GetPtr() == nullptr) {
-    if (!device::GetAllocator()->Alloc(device_address)) {
+    MS_EXCEPTION_IF_NULL(device_context->allocator_);
+    if (!device_context->allocator_->Alloc(device_address)) {
       MS_LOG(EXCEPTION) << "Allocate device memory failed!";
     }
   }
@@ -217,6 +217,7 @@ void CPUDeviceContext::Initialize() {
   }
   MS_EXCEPTION_IF_NULL(device_res_manager_);
   device_res_manager_->Initialize();
+  allocator_ = GetAllocator(DeviceType::kCPU);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
@@ -659,8 +660,8 @@ bool CPUKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_ty
                 << ", input_address size:" << input_address->GetSize()
                 << ", output_address size:" << output_address->GetSize();
 
-  MallocMemoryForDeviceAddress(input_address);
-  MallocMemoryForDeviceAddress(output_address);
+  MallocMemoryForDeviceAddress(input_address, device_context_);
+  MallocMemoryForDeviceAddress(output_address, device_context_);
 
   kernel::ContiguousCpuKernel contiguous_kernel;
   auto ret = contiguous_kernel.LaunchContiguous(input_address->type_id(), input_address, input_storage_info,

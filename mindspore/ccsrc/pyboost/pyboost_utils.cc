@@ -25,7 +25,6 @@
 #include "ops/ops_frontend_func_impl.h"
 #include "ops/infer_info/infer_info_utils.h"
 #include "ops/op_def.h"
-#include "runtime/device/res_manager/allocator.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/pipeline/pipeline.h"
 #include "pybind_api/gil_scoped_long_running.h"
@@ -380,7 +379,8 @@ std::vector<kernel::KernelTensorPtr> PyBoostUtils::CreateWorkSpaceKernelTensors(
     MS_EXCEPTION_IF_NULL(device_address);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", memory::mem_pool::MemType::kWorkSpace,
                                                    device_address->GetSize(), device_address.get());
-    if (device_address->GetPtr() == nullptr && !device::GetAllocator()->Alloc(device_address.get())) {
+    MS_EXCEPTION_IF_NULL(device_context->allocator_);
+    if (device_address->GetPtr() == nullptr && !device_context->allocator_->Alloc(device_address.get())) {
       MS_LOG(EXCEPTION) << "Allocate workspace memory failed";
     }
     MS_LOG(DEBUG) << "workspace[" << i << "]:" << device_address->GetPtr() << " size:" << device_address->GetSize();

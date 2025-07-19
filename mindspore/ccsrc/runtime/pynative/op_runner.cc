@@ -32,7 +32,6 @@
 #include "common/device_type.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/ms_device_shape_transfer.h"
-#include "runtime/device/res_manager/allocator.h"
 #include "runtime/device/device_address_utils.h"
 #include "runtime/pynative/op_runtime_info.h"
 #include "runtime/pynative/op_executor.h"
@@ -164,6 +163,7 @@ void CopyTensorDataToDevice(const tensor::TensorPtr &tensor, const AnfNodePtr &n
                             const device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(tensor);
   MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(device_context->allocator_);
   auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
   MS_EXCEPTION_IF_CHECK_FAIL(device_address != nullptr,
                              "Tensor device address is nullptr, id is " + std::to_string(tensor->id()));
@@ -179,7 +179,7 @@ void CopyTensorDataToDevice(const tensor::TensorPtr &tensor, const AnfNodePtr &n
     tensor->is_parameter() ? memory::mem_pool::MemType::kWeight : memory::mem_pool::MemType::kPyNativeInput;
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", mem_type, device_address->GetSize(),
                                                  device_address.get());
-  if ((device_address->GetPtr() == nullptr) && (!device::GetAllocator()->Alloc(device_address.get()))) {
+  if ((device_address->GetPtr() == nullptr) && (!device_context->allocator_->Alloc(device_address.get()))) {
     MS_LOG(EXCEPTION) << "Allocate memory failed, alloc size " << device_address->GetSize() << "B";
   }
   // Copy data from host tensor to device.
@@ -286,6 +286,7 @@ bool MallocForKernelInput(const std::shared_ptr<OpRuntimeInfo> &runtime_info,
   auto kernel_mod = AnfAlgo::GetKernelMod(node);
   MS_EXCEPTION_IF_NULL(runtime_info);
   MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(device_context->allocator_);
   auto input_size = runtime_info->GetInputSize();
   for (size_t i = 0; i < input_size; ++i) {
     if (common::AnfAlgo::IsNoneInput(node, i)) {
@@ -306,7 +307,7 @@ bool MallocForKernelInput(const std::shared_ptr<OpRuntimeInfo> &runtime_info,
     if (input_address->GetPtr() == nullptr) {
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", memory::mem_pool::MemType::kPyNativeOutput,
                                                      input_address->GetSize(), input_address.get());
-      if (!device::GetAllocator()->Alloc(input_address.get())) {
+      if (!device_context->allocator_->Alloc(input_address.get())) {
         MS_LOG(EXCEPTION) << "Allocate memory failed, alloc size " << input_address->GetSize() << "B";
       }
     }
@@ -319,6 +320,7 @@ bool MallocForKernelOutput(const std::shared_ptr<OpRuntimeInfo> &runtime_info, c
   MS_EXCEPTION_IF_NULL(runtime_info);
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(device_context->allocator_);
 
   auto kernel_mod = AnfAlgo::GetKernelMod(node);
   MS_EXCEPTION_IF_NULL(kernel_mod);
@@ -350,7 +352,7 @@ bool MallocForKernelOutput(const std::shared_ptr<OpRuntimeInfo> &runtime_info, c
     if (device_address->GetPtr() == nullptr) {
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", memory::mem_pool::MemType::kPyNativeOutput,
                                                      device_address->GetSize(), device_address.get());
-      if (!device::GetAllocator()->Alloc(device_address.get())) {
+      if (!device_context->allocator_->Alloc(device_address.get())) {
         MS_LOG(EXCEPTION) << "Allocate output memory failed, alloc node:" << node->fullname_with_scope()
                           << " alloc size:" << device_address->GetSize() << "B";
       }
@@ -401,7 +403,7 @@ std::vector<kernel::KernelTensor *> GetWorkspaceKernelTensors(const std::shared_
     MS_EXCEPTION_IF_NULL(device_address);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", memory::mem_pool::MemType::kWorkSpace,
                                                    device_address->GetSize(), device_address.get());
-    if (device_address->GetPtr() == nullptr && !device::GetAllocator()->Alloc(device_address.get())) {
+    if (device_address->GetPtr() == nullptr && !device_context->allocator_->Alloc(device_address.get())) {
       MS_LOG(EXCEPTION) << "Allocate workspace memory failed, alloc size:" << device_address->GetSize() << "B";
     }
     (void)workspaces.emplace_back(kernel_tensor.get());
@@ -457,7 +459,7 @@ std::vector<kernel::KernelTensor *> GetWorkspaceKernelTensors(const std::shared_
     MS_EXCEPTION_IF_NULL(device_address);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", memory::mem_pool::MemType::kWorkSpace,
                                                    device_address->GetSize(), device_address.get());
-    if (device_address->GetPtr() == nullptr && !device::GetAllocator()->Alloc(device_address.get())) {
+    if (device_address->GetPtr() == nullptr && !device_context->allocator_->Alloc(device_address.get())) {
       MS_LOG(EXCEPTION) << "Allocate workspace memory failed, alloc size:" << device_address->GetSize() << "B";
     }
     (void)workspaces.emplace_back(kernel_tensor.get());
@@ -471,6 +473,7 @@ std::vector<kernel::KernelTensor *> GetWorkspaceKernelTensorsDynamic(
   const device::DeviceContext *device_context, const CNodePtr &kernel,
   std::vector<kernel::KernelTensorPtr> *workspace_kts) {
   MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(device_context->allocator_);
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   auto workspace_sizes = kernel_mod->GetWorkspaceSizeList();
@@ -485,7 +488,7 @@ std::vector<kernel::KernelTensor *> GetWorkspaceKernelTensorsDynamic(
     MS_EXCEPTION_IF_NULL(device_address);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", memory::mem_pool::MemType::kWorkSpace,
                                                    device_address->GetSize(), device_address.get());
-    if (device_address->GetPtr() == nullptr && !device::GetAllocator()->Alloc(device_address.get())) {
+    if (device_address->GetPtr() == nullptr && !device_context->allocator_->Alloc(device_address.get())) {
       MS_LOG(EXCEPTION) << "Allocate dynamic workspace memory failed, alloc size:" << device_address->GetSize() << "B";
     }
     MS_EXCEPTION_IF_NULL(workspace_kts);
@@ -685,7 +688,8 @@ void AllocateOutputMemory(const std::vector<EdgePtr> &output_edges, const device
       }
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", memory::mem_pool::MemType::kPyNativeOutput,
                                                      device_address->GetSize(), device_address.get());
-      if (!device::GetAllocator()->Alloc(device_address.get())) {
+      MS_EXCEPTION_IF_NULL(device_context->allocator_);
+      if (!device_context->allocator_->Alloc(device_address.get())) {
         MS_LOG(EXCEPTION) << "Allocate device memory failed, alloc size:" << device_address->GetSize() << "B";
       }
     }
@@ -1094,7 +1098,7 @@ void DynamicOpRunner::CopyHostToDevice(const OpCompilerInfoPtr &op_compiler_info
       input_tensor->is_parameter() ? memory::mem_pool::MemType::kWeight : memory::mem_pool::MemType::kPyNativeInput;
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", mem_type, device_address->GetSize(),
                                                    device_address.get());
-    if (!device::GetAllocator()->Alloc(device_address.get())) {
+    if (!device_context->allocator_->Alloc(device_address.get())) {
       MS_LOG(EXCEPTION) << "Device(id:" << device_context->device_context_key().device_id_
                         << ") memory isn't enough and alloc failed, kernel name: " << input_node->DebugString()
                         << ", alloc size: " << device_address->GetSize() << "B.";

@@ -19,7 +19,6 @@
 #include "kernel/framework_utils.h"
 #include "include/backend/optimizer/helper.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
-#include "runtime/device/res_manager/allocator.h"
 #include "runtime/graph_scheduler/actor/embedding_cache/embedding_cache_prefetch_actor.h"
 #include "runtime/graph_scheduler/scheduler_helper.h"
 
@@ -266,7 +265,8 @@ ValueNodePtr DeviceEmbeddingOperation::NewValueNode(int64_t value, const DeviceC
   TypeId output_type_id = AnfAlgo::GetOutputDeviceDataType(value_node, output_idx);
   std::string output_format = AnfAlgo::GetOutputFormat(value_node, output_idx);
 
-  auto value_addr = device::GetAllocator()->Alloc(tensor_size);
+  MS_EXCEPTION_IF_NULL(device_context->allocator_);
+  auto value_addr = device_context->allocator_->Alloc(tensor_size);
   MS_EXCEPTION_IF_NULL(value_addr);
 
   const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(

@@ -130,6 +130,7 @@ void GPUDeviceContext::Initialize() {
   }
 
   device_res_manager_->Initialize();
+  allocator_ = GetAllocator(DeviceType::kGPU);
   MS_EXCEPTION_IF_NULL(GetKernelExecutor());
   GetKernelExecutor()->Initialize();
   // Dump json config file if dump is enabled.
@@ -866,25 +867,28 @@ mindspore::device::CollectiveCommunicationLib *GPUDeviceResManager::collective_c
 
 namespace {
 constexpr size_t kMaxDim = 9;
-void MallocMemoryForDeviceAddress(device::DeviceAddress *device_address) {
+void MallocMemoryForDeviceAddress(device::DeviceAddress *device_address, const device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(device_address);
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "Graph", "Contiguous", "");
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "Graph", device::tracker::MemType::kContinuousMemory,
                                                  device_address->GetSize(), device_address);
   if (device_address->GetPtr() == nullptr) {
-    if (!device::GetAllocator()->Alloc(device_address)) {
+    MS_EXCEPTION_IF_NULL(device_context->allocator_);
+    if (!device_context->allocator_->Alloc(device_address)) {
       MS_LOG(EXCEPTION) << "Allocate device memory failed!";
     }
   }
 }
 
-void MallocMemoryAndCopyValue(const device::DeviceAddressPtr &device_address, std::vector<int64_t> vec) {
+void MallocMemoryAndCopyValue(const device::DeviceAddressPtr &device_address,
+                              const device::DeviceContext *device_context, std::vector<int64_t> vec) {
   MS_EXCEPTION_IF_NULL(device_address);
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "Graph", "Contiguous", "");
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "Graph", device::tracker::MemType::kWorkSpace,
                                                  device_address->GetSize(), device_address.get());
   if (device_address->GetPtr() == nullptr) {
-    if (!device::GetAllocator()->Alloc(device_address.get())) {
+    MS_EXCEPTION_IF_NULL(device_context->allocator_);
+    if (!device_context->allocator_->Alloc(device_address.get())) {
       MS_LOG(EXCEPTION) << "Allocate device memory failed!";
     }
   }
@@ -916,8 +920,8 @@ bool GPUKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_ty
   MS_LOG(DEBUG) << "Input_storage_info:" << (input_storage_info == nullptr ? "" : input_storage_info->ToString())
                 << ", input_address size:" << input_address->GetSize()
                 << ", output_address size:" << output_address->GetSize();
-  MallocMemoryForDeviceAddress(input_address);
-  MallocMemoryForDeviceAddress(output_address);
+  MallocMemoryForDeviceAddress(input_address, device_context_);
+  MallocMemoryForDeviceAddress(output_address, device_context_);
 
   // Ensure address life cycle
   device::DeviceAddressPtr shape_dev_addr = nullptr;
@@ -939,8 +943,8 @@ bool GPUKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_ty
     shape_dev_addr = shape_kernel_tensor->device_address();
     strides_dev_addr = strides_kernel_tensor->device_address();
 
-    MallocMemoryAndCopyValue(shape_dev_addr, input_storage_info->shape);
-    MallocMemoryAndCopyValue(strides_dev_addr, input_storage_info->strides);
+    MallocMemoryAndCopyValue(shape_dev_addr, device_context_, input_storage_info->shape);
+    MallocMemoryAndCopyValue(strides_dev_addr, device_context_, input_storage_info->strides);
   }
 
   kernel::ContiguousGpuKernel contiguous_kernel;

@@ -20,7 +20,6 @@
 #include "mindapi/base/type_id.h"
 #include "include/common/utils/utils.h"
 #include "plugin/device/ascend/llm_boost/atb/workspace.h"
-#include "runtime/device/res_manager/allocator.h"
 #include "runtime/pynative/op_executor.h"
 #include "utils/singleton.h"
 
@@ -232,7 +231,8 @@ atb::Tensor BoostModelATB::MSTensor2Tensor(const tensor::TensorPtr &msTensor) {
   }
 
   if (device_address->GetMutablePtr() == nullptr) {
-    if (!device::GetAllocator()->Alloc(device_address.get())) {
+    MS_EXCEPTION_IF_NULL(device_context_->allocator_);
+    if (!device_context_->allocator_->Alloc(device_address.get())) {
       MS_LOG(EXCEPTION) << "Device(id:" << device_context_->device_context_key().device_id_
                         << ", alloc size: " << device_address->GetSize() << "B.";
     }
@@ -305,7 +305,8 @@ const tensor::TensorPtr BoostModelATB::CreateMsTensorFromTensorDesc(const atb::T
   }
 
   if (device_address->GetMutablePtr() == nullptr) {
-    if (!device::GetAllocator()->Alloc(device_address.get())) {
+    MS_EXCEPTION_IF_NULL(device_context_->allocator_);
+    if (!device_context_->allocator_->Alloc(device_address.get())) {
       MS_LOG(EXCEPTION) << "Device(id:" << device_context_->device_context_key().device_id_
                         << ", alloc size: " << device_address->GetSize() << "B.";
     }
