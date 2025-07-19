@@ -44,6 +44,7 @@ class AscendMsprofExporter:
     def export(self) -> None:
         """Determine the export strategy and execute the appropriate export method."""
         support_all_export = self._check_drv_version()
+        self._msprof_tool.check_environment()
         if self._step_list or not support_all_export:
             self._single_export(self._step_list)
         else:
