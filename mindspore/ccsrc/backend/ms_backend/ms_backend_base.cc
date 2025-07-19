@@ -62,6 +62,7 @@
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #endif
+#include "tools/error_handler/error_handler.h"
 #include "tools/profiler/profiling.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/ps_context.h"
@@ -1978,6 +1979,12 @@ RunningStatus MSBackendBase::Run(BackendGraphId graph_id, const VectorRef &input
   // Run actor DAG.
   const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(graph_id);
   MS_EXCEPTION_IF_NULL(actor_set);
+
+  const auto &device_name = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  MS_VLOG(50002) << "Run graph_id=" << graph_id << " on device " << device_name
+                 << ", actor_set.size=" << actor_set->all_actors_.size();
+  tools::SnapshotMgr::GetInstance(device_name)->SetSavingCkpt(false);
+
   static auto disable_pre_build_comm = runtime::IsDisableRuntimeConfig(runtime::kRuntimePreBuildCommKernel);
   if (!disable_pre_build_comm) {
     PROF_START(PreLaunchCommKernel);
