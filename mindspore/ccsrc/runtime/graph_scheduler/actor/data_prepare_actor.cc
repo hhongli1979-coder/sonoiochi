@@ -57,23 +57,23 @@ bool CompareVectors(const std::vector<char> &vec1, const std::vector<char> &vec2
   if (vec1.size() != vec2.size()) {
     MS_LOG(ERROR) << "size not same, vec1: " << vec1.size() << ", vec2: " << vec2.size();
   }
-  if (size <= 200) {
+  if (size <= 2000) {
     return vec1 == vec2;
   } else {
-    MS_LOG(WARNING) << "larger than 200";
-    return true;
+    MS_LOG(WARNING) << "larger than 2000";
+    return false;
   }
 }
 
 void CopyTensorVectors(void *host_ptr, size_t tensor_size, std::vector<char> &tmp_mem) {
-  size_t copy_size = std::min(tensor_size, static_cast<size_t>(200));
+  size_t copy_size = std::min(tensor_size, static_cast<size_t>(2000));
   tmp_mem.resize(copy_size);
-  if (tensor_size < 200) {
+  if (tensor_size < 2000) {
     std::memcpy(tmp_mem.data(), host_ptr, tensor_size);
   } else {
-    std::memcpy(tmp_mem.data(), host_ptr, 100);
-    void *src_end = static_cast<char *>(host_ptr) + tensor_size - 100;
-    std::memcpy(tmp_mem.data() + 100, src_end, 100);
+    std::memcpy(tmp_mem.data(), host_ptr, 1000);
+    void *src_end = static_cast<char *>(host_ptr) + tensor_size - 1000;
+    std::memcpy(tmp_mem.data() + 1000, src_end, 1000);
   }
 }
 
@@ -608,7 +608,7 @@ void DataPrepareActor::PrepareDataBeforeInputOptimize(const std::vector<std::vec
             f = false;
           }
         }
-        CopyTensorVectors(host_ptr, vec.size(), tmp_mem2);
+        CopyTensorVectors(host_ptr, tensor_size, tmp_mem2);
         bool is_match = CompareVectors(tmp_mem2, vec);
         if (is_match) {
           MS_LOG(WARNING) << "Match" << f;
@@ -631,7 +631,7 @@ void DataPrepareActor::PrepareDataBeforeInputOptimize(const std::vector<std::vec
           f = false;
         }
       }
-      CopyTensorVectors(host_ptr, vec.size(), tmp_mem2);
+      CopyTensorVectors(host_ptr, tensor_size, tmp_mem2);
       bool is_match = CompareVectors(tmp_mem2, vec);
       if (is_match) {
         MS_LOG(WARNING) << "Match" << f;
@@ -889,18 +889,18 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
                     << " front is weight:" << parser->IsRootGraphPersistentDeviceTensor(front_node);
       if (IsPersistentDeviceTensor(input_node) && parser->IsRootGraphPersistentDeviceTensor(front_node)) {
         if (enable_input_optimize_) {
-          auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
-          MS_EXCEPTION_IF_NULL(graph_parameter_store);
-          auto outer_idx = graph_parameter_store->GetFrontNodeToIndex(front_node.get());
-          auto tensor = graph_parameter_store->FetchTensor(outer_idx, std::make_pair(front_node, 0));
-          MS_EXCEPTION_IF_NULL(tensor);
-          auto host_ptr = tensor->data_ptr()->data();
-          auto tensor_size = tensor->Size();
-          std::vector<char> tmp_mem;
-          CopyTensorVectors(host_ptr, tensor_size, tmp_mem);
-          MS_LOG(WARNING) << "push host ptr: " << host_ptr << ", size: " << tensor_size;
-          host_tensor[host_ptr] = tmp_mem;
-          host_sizes[host_ptr] = tensor_size;
+          // auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+          // MS_EXCEPTION_IF_NULL(graph_parameter_store);
+          // auto outer_idx = graph_parameter_store->GetFrontNodeToIndex(front_node.get());
+          // auto tensor = graph_parameter_store->FetchTensor(outer_idx, std::make_pair(front_node, 0));
+          // MS_EXCEPTION_IF_NULL(tensor);
+          // auto host_ptr = tensor->data_ptr()->data();
+          // auto tensor_size = tensor->Size();
+          // std::vector<char> tmp_mem;
+          // CopyTensorVectors(host_ptr, tensor_size, tmp_mem);
+          // MS_LOG(WARNING) << "push host ptr: " << host_ptr << ", size: " << tensor_size;
+          // host_tensor[host_ptr] = tmp_mem;
+          // host_sizes[host_ptr] = tensor_size;
           PrepareWeightForInputOptimize(std::make_pair(front_node, 0), context, real_device_context);
           continue;
         }
@@ -1687,6 +1687,15 @@ void DataPrepareActor::PrepareWeightForInputOptimize(const KernelWithIndex &node
   const auto &front_node = node_with_index.first;
   MS_EXCEPTION_IF_NULL(front_node);
   auto outer_idx = graph_parameter_store->GetFrontNodeToIndex(front_node.get());
+  auto tensor = graph_parameter_store->FetchTensor(outer_idx, std::make_pair(front_node, 0));
+  MS_EXCEPTION_IF_NULL(tensor);
+  auto host_ptr = tensor->data_ptr()->data();
+  auto tensor_size = tensor->Size();
+  std::vector<char> tmp_mem;
+  CopyTensorVectors(host_ptr, tensor_size, tmp_mem);
+  MS_LOG(WARNING) << "push host ptr: " << host_ptr << ", size: " << tensor_size;
+  host_tensor[host_ptr] = tmp_mem;
+  host_sizes[host_ptr] = tensor_size;
   (void)FetchParameter(std::make_pair(node_with_index, outer_idx), context, device_context, GetAID());
   // Record the update tensors for reprepare.
   // This will be removed after input optimization performance improved.
