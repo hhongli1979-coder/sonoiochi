@@ -1388,42 +1388,28 @@ void SaveIRFile(const std::string &filename, const std::string &str, const std::
     return;
   }
 
+  pid_t pid = getpid();
+  MS_LOG(ERROR) << std::endl
+                << "SaveIRFile path=" << path << std::endl
+                << " ,realpath=" << realpath.value() << std::endl
+                << " ,target_file=" << target_file << std::endl
+                << ",IsStandAlone=" << IsStandAlone() << " ,rank=" << std::to_string(GetRank()) << " ,PID=" << pid;
+
   ChangeFileMode(realpath.value(), S_IWUSR);
-  
-  // 使用低级文件描述符 API 实现文件锁
-  int fd = open(realpath->c_str(), O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);
-  if (fd == -1) {
-    MS_LOG(ERROR) << "Open dump file '" << *realpath << "' failed! " << ErrnoToString(errno);
+  std::ofstream fout(realpath.value());
+  if (!fout.is_open()) {
+    MS_LOG(ERROR) << "Open dump file '" << realpath.value() << "' failed!" << ErrnoToString(errno);
     return;
   }
 
-  // 获取独占锁 (阻塞直到获取锁)
-  if (flock(fd, LOCK_EX) == -1) {
-    MS_LOG(ERROR) << "Lock file failed: " << ErrnoToString(errno);
-    close(fd);
-    return;
-  }
-
-  // 将文件描述符关联到文件流
-  FILE* fstream = fdopen(fd, "w");
-  if (fstream == nullptr) {
-    MS_LOG(ERROR) << "Convert fd to FILE* failed: " << ErrnoToString(errno);
-    flock(fd, LOCK_UN);  // 解锁
-    close(fd);
-    return;
-  }
-
-  // 输出内容
-  if (fwrite(str.data(), 1, str.size(), fstream) != str.size()) {
-    MS_LOG(ERROR) << "Write file failed: " << ErrnoToString(errno);
-  }
-
-  // 清理资源
-  fclose(fstream);  // 同时会关闭 fd
-  // 注意：fclose 会自动释放文件锁，因为文件描述符已关闭
-
-  // 设置文件只读权限
+  // Output all content.
+  fout << str;
+  fout.close();
+  // Set file mode to read only by user
   ChangeFileMode(realpath.value(), S_IRUSR);
+
+  MS_LOG(ERROR) << "SaveIRFile END path=" << path << " ,realpath=" << realpath.value()
+                << " ,rank=" << std::to_string(GetRank()) << " ,PID=" << pid;
 }
 
 
