@@ -1,4 +1,5 @@
 import os
+import stat
 import argparse
 import time
 import optest
@@ -47,6 +48,7 @@ def run_all(output_path):
         for item in total_failed_test_name:
             file.write(f"{item}")
         file.write("\n")
+    os.chmod(tmp_file, stat.S_IWUSR + stat.S_IRUSR)
 
 
 def run_one(output_path, op_name):

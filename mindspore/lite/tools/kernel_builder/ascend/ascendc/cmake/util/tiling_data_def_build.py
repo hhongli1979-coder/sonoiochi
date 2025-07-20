@@ -10,6 +10,7 @@ Huawei Technologies Co., Ltd. All Rights Reserved © 2020
 import sys
 import os
 import re
+import stat
 import const_var
 
 
@@ -82,6 +83,7 @@ Init{stru}(tiling_arg, &tiling_data)\n
     tiling_source += '#endif'
     with os.fdopen(os.open(tiling_file_out, const_var.WFLAGS, const_var.WMODES), 'w') as ofd:
         ofd.write(tiling_source)
+    os.chmod(tiling_file_out, stat.S_IWUSR + stat.S_IRUSR)
 
 
 if __name__ == '__main__':
