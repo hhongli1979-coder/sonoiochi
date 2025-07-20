@@ -10,6 +10,7 @@ import re
 import glob
 import json
 import argparse
+import stat
 
 
 DATA_TPYE_DICT = {
@@ -201,6 +202,7 @@ def insert_content_into_file(input_file, content):
                 break
         file.seek(0)
         file.write(''.join(lines))
+    os.chmod(input_file, stat.S_IWUSR + stat.S_IRUSR)
 
 
 def insert_simplified_keys(json_file):

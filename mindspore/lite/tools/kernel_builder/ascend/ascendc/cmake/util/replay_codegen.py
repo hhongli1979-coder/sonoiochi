@@ -6,6 +6,7 @@ Copyright (c) Huawei Technologies Co., Ltd. 2020-2021. All rights reserved.
 """
 
 import os
+import stat
 import collections
 import kernel_entry as keb
 from tiling_data_def_build import gen_tiling
@@ -77,6 +78,7 @@ class ReplayCodeGen:
             temp = temp.replace('__CCE_FILE__', self.impl)
         with os.fdopen(os.open(src, const_var.WFLAGS, const_var.WMODES), 'w') as ofd:
             ofd.write(temp)
+        os.chmod(src, stat.S_IWUSR + stat.S_IRUSR)
 
     def _gen_replay_code(self, src, tmpfile, ops_product: str):
         """_gen_replay_code"""
@@ -105,6 +107,7 @@ class ReplayCodeGen:
             temp = temp.replace('__OPTYPE__', self.op_type)
         with os.fdopen(os.open(src, const_var.WFLAGS, const_var.WMODES), 'w') as ofd:
             ofd.write(temp)
+        os.chmod(tmp_file, stat.S_IWUSR + stat.S_IRUSR)
 
     def _gen_kentry(self, src):
         """_gen_kentry"""
@@ -118,3 +121,4 @@ class ReplayCodeGen:
                                   self.argn, self.data_type, self.blknum)
         with os.fdopen(os.open(src, const_var.WFLAGS, const_var.WMODES), 'w') as ofd:
             ofd.write(kf)
+        os.chmod(src, stat.S_IWUSR + stat.S_IRUSR)

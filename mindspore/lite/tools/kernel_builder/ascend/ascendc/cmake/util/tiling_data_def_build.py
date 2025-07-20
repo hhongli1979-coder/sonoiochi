@@ -11,6 +11,7 @@ import sys
 import os
 import re
 import const_var
+import stat
 
 
 def gen_tiling(tiling_header_file: str, tiling_file_out: str):
@@ -82,6 +83,7 @@ Init{stru}(tiling_arg, &tiling_data)\n
     tiling_source += '#endif'
     with os.fdopen(os.open(tiling_file_out, const_var.WFLAGS, const_var.WMODES), 'w') as ofd:
         ofd.write(tiling_source)
+    os.chmod(tiling_file_out, stat.S_IWUSR + stat.S_IRUSR)
 
 
 if __name__ == '__main__':
