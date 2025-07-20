@@ -15,6 +15,7 @@
  */
 
 #include "src/calib_data_generator.h"
+#include <sys/stat.h>
 #include <experimental/filesystem>
 #include <vector>
 #include <set>
@@ -149,10 +150,7 @@ STATUS CalibDataGenerator::ParseAttrFromFilename(struct OpAttr *op_attr, const s
 
 int CalibDataGenerator::TransBinsToTxt(const std::vector<DumpOpInfo> &dump_op_infos) {
   auto batch_size = DataPreprocessor::GetInstance()->GetBatchSize();
-  if (batch_size == 0) {
-    MS_LOG(ERROR) << "input image list batch size is 0.";
-    return RET_ERROR;
-  }
+  MS_CHECK_TRUE_MSG(batch_size != 0, RET_ERROR, "input image list batch size is 0.");
   auto output_path = MapperConfigParser::GetInstance()->GetOutputPath();
   auto dump_data_dir = output_path + "dump_data/";
   auto calib_data_dir = output_path + "calib_data/";
@@ -169,6 +167,12 @@ int CalibDataGenerator::TransBinsToTxt(const std::vector<DumpOpInfo> &dump_op_in
       MS_LOG(ERROR) << "file open failed. " << dump_op_txt_path;
       return RET_ERROR;
     }
+#if !defined(_WIN32) && !defined(_WIN64)
+    if (chmod(dump_op_txt_path, 0600) != 0) {
+      MS_LOG(ERROR) << "Chmod failed! filename:" << dump_op_txt_path;
+      return RET_ERROR;
+    }
+#endif
     (void)ofs.precision(kNumPrecision);
     bool is_input = dump_op_info.input_index >= 0;
     auto del_special_character = ReplaceSpecifiedChar(dump_op_info.dump_op_name, '/', '.');

@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
+#include <sys/stat.h>
 #include <fstream>
 #include <map>
 #include "tools/converter/quantizer/debug_info_manager.h"
@@ -206,6 +206,12 @@ int DebugInfoManager::SaveInfo(const std::string &file_path) {
     MS_LOG(ERROR) << "file open failed";
     return RET_ERROR;
   }
+#if !defined(_WIN32) && !defined(_WIN64)
+  if (chmod(file_path.c_str(), S_IRUSR | S_IWUSR) != 0) {
+    MS_LOG(ERROR) << "Chmod failed! file name:" << file_path;
+    return RET_ERROR;
+  }
+#endif
   out_file << ",NodeName,NodeType,TensorName,InOutFlag,DataTypeFlag,TensorTypeFlag,Min,Q1,Median,Q3,Max,Mean,Var,"
               "Sparsity,Clip,"
               "CosineSimilarity,\n";
@@ -649,6 +655,12 @@ int DebugInfoManager::SaveQuantParam(const std::string &file_path) {
     MS_LOG(ERROR) << "file open failed";
     return RET_ERROR;
   }
+#if !defined(_WIN32) && !defined(_WIN64)
+  if (chmod(file_path.c_str(), S_IRUSR | S_IWUSR) != 0) {
+    MS_LOG(ERROR) << "Chmod failed! file name:" << file_path;
+    return RET_ERROR;
+  }
+#endif
   out_file << "NodeName,NodeType,TensorName,ElementsNum,Dims,Scale,ZeroPoint,Bits,CorrectionVar,CorrectionMean,";
   out_file << "\n";
   for (const auto &quant_param : quant_params_) {
@@ -726,6 +738,12 @@ int DebugInfoManager::SaveOutputInfo(const std::string &file_path) {
     MS_LOG(ERROR) << "file open failed";
     return RET_ERROR;
   }
+#if !defined(_WIN32) && !defined(_WIN64)
+  if (chmod(file_path.c_str(), S_IRUSR | S_IWUSR) != 0) {
+    MS_LOG(ERROR) << "Chmod failed! file name:" << file_path;
+    return RET_ERROR;
+  }
+#endif
   out_file << "Round,TensorName,CosineSimilarity,";
   out_file << "\n";
   for (size_t round = 0; round < output_infos_.size(); round++) {

@@ -429,6 +429,14 @@ void SaveBinFile(const std::string &filename, const void *data, uint32_t size) {
     ACLLITE_LOG_ERROR("Save file %s failed for open error", filename.c_str());
     return;
   }
+#if !defined(_WIN32) && !defined(_WIN64)
+  if (chmod(filename.c_str(), S_IRUSR | S_IWUSR) != 0) {
+    (void)fflush(outFileFp);
+    (void)fclose(outFileFp);
+    ACLLITE_LOG_ERROR("Chmod failed!", filename.c_str());
+    return;
+  }
+#endif
   (void)fwrite(data, 1, size, outFileFp);
 
   (void)fflush(outFileFp);

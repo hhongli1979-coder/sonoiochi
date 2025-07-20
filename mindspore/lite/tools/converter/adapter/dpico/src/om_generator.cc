@@ -195,6 +195,12 @@ int OmGenerator::GenerateAippConfig(const std::string &aipp_cfg_path, const api:
   std::ofstream aipp_ofs;
   aipp_ofs.open(aipp_cfg_path, std::ios::out);
   MS_CHECK_TRUE_MSG(aipp_ofs.is_open(), RET_ERROR, "open file failed.");
+#if !defined(_WIN32) && !defined(_WIN64)
+  if (chmod(aipp_cfg_path.c_str(), S_IRUSR | S_IWUSR) != 0) {
+    MS_LOG(ERROR) << "Chmod failed! file name:" << aipp_cfg_path;
+    return RET_ERROR;
+  }
+#endif
   (void)aipp_ofs.precision(kNumPrecision);
   aipp_ofs << "aipp_op {" << std::endl;
   for (size_t i = 0; i < subgraph_inputs.size(); i++) {
@@ -240,6 +246,12 @@ int OmGenerator::GenerateMapperConfig(const api::FuncGraphPtr &func_graph, const
   std::ofstream mapper_ofs;
   mapper_ofs.open(mapper_cfg_path, std::ios::out);
   MS_CHECK_TRUE_MSG(mapper_ofs.is_open(), RET_ERROR, "open file failed.");
+#if !defined(_WIN32) && !defined(_WIN64)
+  if (chmod(mapper_cfg_path.c_str(), S_IRUSR | S_IWUSR) != 0) {
+    MS_LOG(ERROR) << "Chmod failed! File name:" << mapper_cfg_path;
+    return RET_ERROR;
+  }
+#endif
   for (const auto &iter : mapper_config) {
     if (iter.first == kImageList || iter.first == kInsertOpConf || iter.first == kInstructionName ||
         iter.first == kOutNodes || iter.first == kInputType || iter.first == kInputShape || iter.first == kOutputType) {

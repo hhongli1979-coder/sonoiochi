@@ -36,6 +36,7 @@
 
 #include <malloc.h>
 #include <unistd.h>
+#include <sys/stat.h>
 
 #include <cstdlib>
 #include <iostream>
@@ -674,6 +675,12 @@ AclLiteError DvppVideo::DumpFrame() {
     std::string full_path = output_ + "/" + "frame_" + std::to_string(frameCnt) + ".yuv";
     MS_LOG(INFO) << "Dump the " << frameCnt << "th frame to " << full_path;
     FILE *outFileFp = fopen(full_path.c_str(), "wb+");
+#if !defined(_WIN32) && !defined(_WIN64)
+    if (chmod(full_path.c_str(), S_IRUSR | S_IWUSR) != 0) {
+      MS_LOG(ERROR) << "Chmod failed! file name:" << full_path;
+      return ACLLITE_ERROR;
+    }
+#endif
     SaveYuvFile(outFileFp, *frame);
     (void)fflush(outFileFp);
     (void)fclose(outFileFp);
