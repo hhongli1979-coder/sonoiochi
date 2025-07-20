@@ -22,7 +22,7 @@ import os
 from pprint import pprint
 import sys
 import warnings
-
+import stat
 import parser
 
 DEPENDENCY_FILENAME = 'dependencies.txt'
@@ -142,9 +142,11 @@ def main():
     remove_unused_objects(final_deps, ESSENTIAL_OBJECTS, all_object_files)
 
     # write all dependencies to the file (for extracting external ones)
-    with os.fdopen(os.open(os.path.join(OBJECTS_DIR, ALL_DEPS_FILENAME), os.O_WRONLY | os.O_CREAT, 0o660),
+    file_path = os.path.join(OBJECTS_DIR, ALL_DEPS_FILENAME)
+    with os.fdopen(os.open(file_path, os.O_WRONLY | os.O_CREAT, 0o660),
                    "w+") as fout:
         fout.write("\n".join(unique_deps) + '\n')
+    os.chmod(file_path, stat.S_IWUSR + stat.S_IRUSR)
 
 
 if __name__ == "__main__":

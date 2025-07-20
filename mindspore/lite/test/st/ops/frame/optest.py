@@ -1,4 +1,5 @@
 import os
+import stat
 import copy
 import subprocess
 import configs as conf
@@ -41,14 +42,14 @@ class OpTest:
         )
         self.output_path = output_path
         if not os.path.exists(self.output_path):
-            os.mkdir(self.output_path)
+            os.mkdir(self.output_path, 0o700)
         self.output_path = (
             self.output_path
             + "/"
             + str.lower(self.model_configs.op_configs_["op_name"])
         )
         if not os.path.exists(self.output_path):
-            os.mkdir(self.output_path)
+            os.mkdir(self.output_path, 0o700)
         conf.logger.info("use mslite benchmark: %s", self.mslite_benchmark_path)
 
 ## 因为ms默认输入格式为NHWC，将onnx模型的NCHW格式输入转为NHWC格式
@@ -86,7 +87,7 @@ class OpTest:
 
         if not os.path.exists(onnx_path):
             conf.logger.debug("mkdir %s", onnx_path)
-            os.mkdir(onnx_path)
+            os.mkdir(onnx_path, 0o700)
         for op_config in op_configs:
 
             disabled = conf.has_key(op_config, key="disabled")
@@ -193,11 +194,11 @@ class OpTest:
             gold_path = self.output_path + "/gold_files"
             if not os.path.exists(gold_path):
                 conf.logger.debug("mkdir: %s", gold_path)
-                os.mkdir(gold_path)
+                os.mkdir(gold_path, 0o700)
             gold_root = gold_path + "/" + gold_config["gold_name"]
             if not os.path.exists(gold_root):
                 conf.logger.debug("mkdir: %s", gold_root)
-                os.mkdir(gold_root)
+                os.mkdir(gold_root, 0o700)
             gold_inputs = input_tensors
             for i, gold_input in enumerate(gold_inputs):
                 # NCHW to NHWC 目前只有4Dtensor
@@ -232,6 +233,7 @@ class OpTest:
                     for k in gold_output.flatten():
                         text_file.write(str(k) + " ")
                     text_file.write("\n")
+            os.chmod(output_file, stat.S_IWUSR + stat.S_IRUSR)     
         conf.logger.info(
             "Generate %d golddata success ", len(self.golden_confis.gold_configs_)
         )
@@ -241,7 +243,7 @@ class OpTest:
         ms_path = self.output_path + "/ms_models"
         if not os.path.exists(ms_path):
             conf.logger.info("mkdir: %s", ms_path)
-            os.mkdir(ms_path)
+            os.mkdir(ms_path, 0o700)
         for convert_config in convert_configs:
             # 默认fp16为false
             fp16 = conf.has_key(convert_config)

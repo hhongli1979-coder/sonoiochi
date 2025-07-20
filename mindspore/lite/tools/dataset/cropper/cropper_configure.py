@@ -22,6 +22,7 @@ import queue
 import re
 import shlex
 import subprocess
+import stat
 
 from mindspore import log as logger
 
@@ -363,16 +364,20 @@ def main():
     dependencies.update(other_dependencies)
     errors += err
 
-    with os.fdopen(os.open(os.path.join(OUTPUT_LOCATION, DEPENDENCIES_FILENAME), os.O_WRONLY | os.O_CREAT, 0o600),
-                   "w+") as f:
+    file_path = os.path.join(OUTPUT_LOCATION, DEPENDENCIES_FILENAME)
+    with os.fdopen(os.open(file_path, os.O_WRONLY | os.O_CREAT, 0o600), "w+") as f:
         json.dump(dependencies, f)
+    os.chmod(file_path, stat.S_IWUSR + stat.S_IRUSR)
 
-    with os.fdopen(os.open(os.path.join(OUTPUT_LOCATION, ASSOCIATIONS_FILENAME), os.O_WRONLY | os.O_CREAT, 0o600),
-                   "w+") as f:
+    file_path = os.path.join(OUTPUT_LOCATION, ASSOCIATIONS_FILENAME)
+    with os.fdopen(os.open(file_path, os.O_WRONLY | os.O_CREAT, 0o600), "w+") as f:
         json.dump(all_associations, f)
+    os.chmod(file_path, stat.S_IWUSR + stat.S_IRUSR)
 
-    with os.fdopen(os.open(os.path.join(OUTPUT_LOCATION, ERRORS_FILENAME), os.O_WRONLY | os.O_CREAT, 0o600), "w+") as f:
+    file_path = os.path.join(OUTPUT_LOCATION, ERRORS_FILENAME)
+    with os.fdopen(os.open(file_path, os.O_WRONLY | os.O_CREAT, 0o600), "w+") as f:
         f.write(errors)
+    os.chmod(file_path, stat.S_IWUSR + stat.S_IRUSR)
 
 
 if __name__ == "__main__":

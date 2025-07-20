@@ -15,6 +15,7 @@
 """train_utils."""
 
 import os
+import stat
 from mindspore import nn, Tensor
 from mindspore.common.parameter import ParameterTuple
 
@@ -59,6 +60,7 @@ def train_and_save(name, net, net_train, x, l, epoch):
                 with os.fdopen(real_path, 'w') as f:
                     for j in t.asnumpy().flatten():
                         f.write(str(j)+' ')
+                os.chmod(real_path, stat.S_IWUSR + stat.S_IRUSR)
             else:
                 print("file not saved: already exists")
             i = i + 1

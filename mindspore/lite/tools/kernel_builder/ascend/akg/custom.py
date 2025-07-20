@@ -21,6 +21,7 @@ import copy
 import functools
 import subprocess
 import shutil
+import stat
 
 from tbe.common.buildcfg import get_current_build_config
 from impl.util.util_select_op_base import gen_param
@@ -820,6 +821,7 @@ def save(filename, contents):
     """Save to file"""
     with os.fdopen(os.open(os.path.realpath(filename), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o660), 'w') as f:
         f.write(contents)
+    os.chmod(filename, stat.S_IWUSR + stat.S_IRUSR)
 
 
 def update_akg_info(args, info_path, kernel_name=None):

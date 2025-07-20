@@ -7,6 +7,7 @@ Copyright (c) Huawei Technologies Co., Ltd. 2020-2021. All rights reserved.
 
 import sys
 import os
+import stat
 import json
 import hashlib
 import const_var
@@ -128,6 +129,7 @@ class BinParamBuilder(opdesc_parser.OpDesc):
             fd.write(chk)
             fd.write('echo "[{}] Generating {} Done"\n'.format(
                 hard_soc, bin_file))
+        os.chmod(compile_file, stat.S_IWUSR + stat.S_IRUSR)
 
 
 def gen_bin_param_file(cfgfile: str, out_dir: str, soc: str):
