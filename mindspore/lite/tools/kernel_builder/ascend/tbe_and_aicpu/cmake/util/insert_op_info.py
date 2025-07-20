@@ -37,3 +37,4 @@ if __name__ == '__main__':
     mode = stat.S_IWUSR | stat.S_IRUSR
     with os.fdopen(os.open(os.path.realpath(sys.argv[2]), flag, mode), 'w') as json_file:
         json_file.write(json.dumps(all_operators, indent=4))
+    os.chmod(sys.argv[2], stat.S_IWUSR + stat.S_IRUSR)

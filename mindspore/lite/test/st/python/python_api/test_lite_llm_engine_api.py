@@ -15,6 +15,8 @@
 """
 Test LiteInfer python API.
 """
+import os
+import stat
 import numpy as np
 import pytest
 import mindspore_lite as mslite
@@ -81,6 +83,7 @@ def test_lite_llm_engine_llm_engine_add_model_model_paths_type_check():
 
     with open("llm_tmp.mindir", "w") as fp:
         fp.write("test mindir")
+    os.chmod("llm_tmp.mindir", stat.S_IWUSR + stat.S_IRUSR)
     with pytest.raises(RuntimeError) as raise_info:
         llm_engine = mslite.LLMEngine(mslite.LLMRole.Prompt, 0, "manual")
         llm_engine.add_model(["llm_tmp.mindir"], {"123": "456"})
@@ -90,6 +93,7 @@ def test_lite_llm_engine_llm_engine_add_model_model_paths_type_check():
 def test_lite_llm_engine_llm_engine_add_model_options_type_check():
     with open("llm_tmp.mindir", "w") as fp:
         fp.write("test mindir")
+    os.chmod("llm_tmp.mindir", stat.S_IWUSR + stat.S_IRUSR)
 
     with pytest.raises(TypeError) as raise_info:
         llm_engine = mslite.LLMEngine(mslite.LLMRole.Prompt, 0, "manual")
@@ -112,6 +116,7 @@ def test_lite_llm_engine_llm_engine_add_model_options_type_check():
 def test_lite_llm_engine_llm_engine_add_model_postprocess_model_type_check():
     with open("llm_tmp.mindir", "w") as fp:
         fp.write("test mindir")
+    os.chmod("llm_tmp.mindir", stat.S_IWUSR + stat.S_IRUSR)
     with pytest.raises(TypeError) as raise_info:
         llm_engine = mslite.LLMEngine(mslite.LLMRole.Prompt, 0, "manual")
         llm_engine.add_model(["llm_tmp.mindir"], {"123": "456"}, 123)
@@ -125,6 +130,7 @@ def test_lite_llm_engine_llm_engine_add_model_postprocess_model_type_check():
 def test_lite_llm_engine_llm_engine_init_options_type_check():
     with open("llm_tmp.mindir", "w") as fp:
         fp.write("test mindir")
+    os.chmod("llm_tmp.mindir", stat.S_IWUSR + stat.S_IRUSR)
     with pytest.raises(RuntimeError) as raise_info:
         llm_engine = mslite.LLMEngine(mslite.LLMRole.Prompt, 0, "manual")
         llm_engine.init({"123": "456"})
