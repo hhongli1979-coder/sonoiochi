@@ -15,6 +15,7 @@
  */
 
 #include "src/nnie_print.h"
+#include <sys/stat.h>
 
 namespace mindspore {
 namespace nnie {
@@ -44,7 +45,12 @@ HI_S32 NniePrintReportResult(NnieParam *pst_nnie_param) {
         LOGE("Error,open file failed!");
         return HI_FAILURE;
       }
-
+#if !defined(_WIN32) && !defined(_WIN64)
+      if (chmod(acReportFileName, S_IRUSR | S_IWUSR) != 0) {
+        LOGE("Chmod failed!");
+        return HI_FAILURE;
+      }
+#endif
       if (SVP_BLOB_TYPE_SEQ_S32 == pst_nnie_param->seg_data_[seg_idx_].dst_[node_idx_].enType) {
         u32Dim = pst_nnie_param->seg_data_[seg_idx_].dst_[node_idx_].unShape.stSeq.u32Dim;
         u32Stride = pst_nnie_param->seg_data_[seg_idx_].dst_[node_idx_].u32Stride;
@@ -116,7 +122,12 @@ HI_S32 NniePrintReportResultInputSeg(NnieParam *pst_nnie_param, int segnum) {
       LOGE("Error,open file failed!");
       return HI_FAILURE;
     }
-
+#if !defined(_WIN32) && !defined(_WIN64)
+    if (chmod(acReportFileName, S_IRUSR | S_IWUSR) != 0) {
+      LOGE("Chmod failed!");
+      return HI_FAILURE;
+    }
+#endif
     if (SVP_BLOB_TYPE_SEQ_S32 == pst_nnie_param->seg_data_[seg_idx_].src_[node_idx_].enType) {
       u32Dim = pst_nnie_param->seg_data_[seg_idx_].src_[node_idx_].unShape.stSeq.u32Dim;
       u32Stride = pst_nnie_param->seg_data_[seg_idx_].src_[node_idx_].u32Stride;
