@@ -9,7 +9,7 @@ current_directory = os.getcwd()
 log_path = current_directory+"/op_st.log"
 log_dir = os.path.dirname(log_path)
 if not os.path.exists(log_dir):
-    os.mkdir(log_dir)
+    os.mkdir(log_dir, 0o700)
 
 logger = logging.getLogger("opst")
 logger.setLevel(logging.DEBUG)
@@ -29,7 +29,7 @@ logger.addHandler(console_handler)
 logger.addHandler(file_handler)
 
 if not os.path.exists(log_path):
-    os.mkdir(log_path)
+    os.mkdir(log_path, 0o700)
 
 
 type_map = {

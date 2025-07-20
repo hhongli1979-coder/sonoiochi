@@ -16,6 +16,7 @@
 """Used to generate custom akg op files, which will be invoked by GE."""
 
 import os
+import stat
 import sys
 import json
 import shutil
@@ -76,6 +77,7 @@ def gen_custom_op_files(config_dir, dsl_dir):
                 ops_info.update(info_des)
         with os.fdopen(os.open(ops_info_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o660), 'w') as f:
             f.write(json.dumps(ops_info, indent=4))
+        os.chmod(ops_info_path, stat.S_IWUSR + stat.S_IRUSR)
 
     # custom akg op dsl file
     custom_dsl = os.path.join(cur_path, "custom.py")
