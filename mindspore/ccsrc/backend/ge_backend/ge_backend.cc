@@ -1420,6 +1420,7 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
     kernel_tensor->SetType(output_kernel_tensor->GetType());
     kernel_tensor->SetShape(output_kernel_tensor->GetShape());
     kernel_tensor->set_stream_id(output_addr->stream_id());
+    kernel_tensor->set_managed_by_somas(output_kernel_tensor->managed_by_somas());
     // SetShape will calculate a default size by host shape, need to set real device size for special format.
     kernel_tensor->set_size(output_addr->GetSize());
     auto tensor_device_address = graph_executor_->CreateDeviceAddress(kernel_tensor, output_addr->is_ptr_persisted());
