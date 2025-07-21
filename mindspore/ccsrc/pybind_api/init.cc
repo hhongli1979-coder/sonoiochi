@@ -378,6 +378,9 @@ PYBIND11_MODULE(_c_expression, m) {
   (void)m.def("init_cluster", &mindspore::distributed::Initialize, "Init Cluster");
   (void)m.def("set_cluster_exit_with_exception", &mindspore::distributed::set_cluster_exit_with_exception,
               "Set this process exits with exception.");
+  (void)m.def("init_dummy_collecitve", &mindspore::distributed::InitializeDummyCollective, py::arg("rank"),
+              py::arg("world_size"), py::arg("local_rank"), py::arg("local_rank_size"),
+              "Init dummy collective for sglang");
 
   (void)py::class_<mindspore::MpiConfig, std::shared_ptr<mindspore::MpiConfig>>(m, "MpiConfig")
     .def_static("get_instance", &mindspore::MpiConfig::GetInstance, "Get mpi config instance.")

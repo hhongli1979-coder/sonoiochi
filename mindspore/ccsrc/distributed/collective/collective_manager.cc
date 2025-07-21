@@ -243,6 +243,123 @@ bool CollectiveManager::Initialize() {
   return true;
 }
 
+bool CollectiveManager::InitializeDummyCollective(const uint32_t global_rank_id, const uint32_t global_rank_size,
+                                                  const uint32_t local_rank_id, const uint32_t local_rank_size) {
+  need_init_ = true;
+  if (inited_ && !need_reinit_) {
+    return true;
+  }
+
+  // // Get parallel info from torch env.
+  // if (common::GetEnv("RANK").empty()) {
+  //   MS_LOG(WARNING) << "+++shc+++ env RANK is empty!!!";
+  // } else {
+  //   global_rank_id_ = std::stoi(common::GetEnv("RANK"));
+  // }
+  // if (common::GetEnv("WORLD_SIZE").empty()) {
+  //   MS_LOG(WARNING) << "+++shc+++ env WORLD_SIZE is empty!!!";
+  // } else {
+  //   global_rank_size_ = std::stoi(common::GetEnv("WORLD_SIZE"));
+  // }
+  // if (common::GetEnv("LOCAL_RANK").empty()) {
+  //   MS_LOG(WARNING) << "+++shc+++ env LOCAL_RANK is empty!!!";
+  // } else {
+  //   local_rank_id_ = std::stoi(common::GetEnv("LOCAL_RANK"));
+  // }
+  // if (common::GetEnv("LOCAL_WORLD_SIZE").empty()) {
+  //   MS_LOG(WARNING) << "+++shc+++ env LOCAL_WORLD_SIZE is empty!!!";
+  // } else {
+  //   local_rank_size_ = std::stoi(common::GetEnv("LOCAL_WORLD_SIZE"));
+  // }
+  // if (std::to_string(local_rank_id_).empty()) {
+  //   MS_LOG(WARNING) << "+++shc+++ var local_rank_id_ is empty!!!";
+  // } else {
+  //   common::SetEnv("DEVICE_ID", std::to_string(local_rank_id_).c_str());
+  // }
+
+  global_rank_id_ = global_rank_id;
+  global_rank_size_ = global_rank_size;
+  local_rank_id_ = local_rank_id;
+  local_rank_size_ = local_rank_size;
+  common::SetEnv("DEVICE_ID", std::to_string(local_rank_id_).c_str());
+
+  std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  MS_LOG(INFO) << "Start initializing dummy collective communication for backend: " << device_type
+               << "... global_rank_id_:" << global_rank_id_ << ", global_rank_size_:" << global_rank_size_
+               << ", local_rank_id_:" << local_rank_id_ << ", local_rank_size_:" << local_rank_size_;
+
+  MS_LOG(INFO) << "Start dummy...";
+  dummy_comm_lib_instance_ = std::make_shared<device::DummyCollectiveCommunicationLib>();
+  MS_EXCEPTION_IF_NULL(dummy_comm_lib_instance_);
+  comm_lib_instance_ = dummy_comm_lib_instance_.get();
+  MS_EXCEPTION_IF_NULL(comm_lib_instance_);
+  MS_LOG(INFO) << "End dummy...";
+
+  if (!global_group_ranks_.empty()) {
+    global_group_ranks_.clear();
+  }
+  for (uint32_t i = 0; i < global_rank_size_; i++) {
+    global_group_ranks_.push_back(i);
+  }
+
+  // Need to reset local_rank_id_(device id) if it's set by user.
+  SetDeviceIDEnvByRuntimeConf();
+
+  MS_LOG(INFO) << "The local rank id assigned for this process is " << local_rank_id_;
+  MS_LOG(INFO) << "The env 'DEVICE_ID' assigned for this process is: " << common::GetEnv("DEVICE_ID");
+  common::SetEnv("RANK_ID", std::to_string(global_rank_id_).c_str());
+  common::SetEnv("RANK_SIZE", std::to_string(global_rank_size_).c_str());
+  DeviceManagerConf::GetInstance()->distributed_refresh_device_id(local_rank_id_);
+  // When starting with msrun and adding argument '--rank_table_file', device_id of ms_context will be set from env
+  // "DEVICE_ID"; here env "DEVICE_ID" is not equal to "local_rank_id_".
+  if (!common::GetEnv("RANK_TABLE_FILE").empty()) {
+    if (common::GetEnv("DEVICE_ID").empty() || !common::IsStrNumeric(common::GetEnv("DEVICE_ID"))) {
+      MS_LOG(EXCEPTION)
+        << "Launching distributed job using dynamic cluster or OpenMPI, but the deive id is not imported when set "
+           "env "
+           "'RANK_TABLE_FILE'. Please use msrun startup method to rearrange rank ids based on rank table file or do "
+           "not set env 'RANK_TABLE_FILE' to arrange rank ids by default.";
+    }
+    MsContext::GetInstance()->set_param_inner<uint32_t>(MS_CTX_DEVICE_ID, std::stoi(common::GetEnv("DEVICE_ID")));
+    MS_LOG(INFO) << "The device_id of ms_context is set to env DEVICE_ID [" << std::stoi(common::GetEnv("DEVICE_ID"))
+                 << "].";
+  } else {
+    MsContext::GetInstance()->set_param_inner<uint32_t>(MS_CTX_DEVICE_ID, local_rank_id_);
+    common::SetEnv("DEVICE_ID", std::to_string(local_rank_id_).c_str());
+    MS_LOG(INFO) << "The device_id of ms_context is set to local rank id [" << local_rank_id_ << "].";
+  }
+
+  // Step 3: Initialize device side collective communication.
+  uint32_t device_id = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  // If library on device side is not supported, replace it with host library.
+  if (!device_lib_supported_) {
+    device_type = kCPUDevice;
+  }
+  device::DeviceContextKey device_key = {device_type, device_id};
+  device_ctx_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(device_key);
+  MS_EXCEPTION_IF_NULL(device_ctx_);
+  // We can initialize device context now because device id(local_rank_id_) is already assigned.
+  device_ctx_->Initialize();
+
+  MS_EXCEPTION_IF_NULL(device_ctx_->device_res_manager_);
+  RETURN_IF_FALSE_WITH_LOG(device_ctx_->device_res_manager_->LoadCollectiveCommLib(),
+                           "Failed to load communication library on the device side.");
+  device_comm_lib_instance_ = device_ctx_->device_res_manager_->collective_comm_lib();
+  MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
+
+  MS_LOG(INFO) << "Start initializing communication library on device side...";
+  RETURN_IF_FALSE_WITH_LOG(device_comm_lib_instance_->Initialize(global_rank_id_, global_rank_size_, device_id),
+                           "Failed to initialize communication library on device side.");
+  MS_LOG(INFO) << "Communication library on device side is successfully initialized.";
+
+  MS_LOG(INFO) << "End initializing collective communication for backend: " << device_type;
+  inited_ = true;
+  finalized_ = false;
+  need_reinit_ = false;
+  SetDistributedMeta();
+  return true;
+}
+
 bool CollectiveManager::InitializeDummyCommLib() {
   dummy_comm_lib_instance_ = std::make_shared<device::DummyCollectiveCommunicationLib>();
   comm_lib_instance_ = dummy_comm_lib_instance_.get();
@@ -1217,9 +1334,9 @@ void CollectiveManager::SetDeviceIDEnvByRuntimeConf() {
 }
 
 void CollectiveManager::SetDistributedMeta() {
-  MS_LOG(DEBUG) << "Set distributed meta data to core module: global rank id: " << global_rank_id_
-                << ", global rank size: " << global_rank_size_ << ", local rank id: " << local_rank_id_
-                << ", local rank size: " << local_rank_size_;
+  MS_LOG(INFO) << "Set distributed meta data to core module: global rank id: " << global_rank_id_
+               << ", global rank size: " << global_rank_size_ << ", local rank id: " << local_rank_id_
+               << ", local rank size: " << local_rank_size_;
   DistributedMeta::GetInstance()->set_initialized();
   DistributedMeta::GetInstance()->set_global_rank_id(global_rank_id_);
   DistributedMeta::GetInstance()->set_global_rank_size(global_rank_size_);
