@@ -113,7 +113,7 @@ def test_side_effect_bprop():
         shutil.rmtree(save_path)
     except FileNotFoundError:
         pass
-    assert len(updatestate_set) == 3
+    assert len(updatestate_set) == 4
     assert len(assign_set) == 2
     assert len(assign_add_set) == 1
     assert len(custom_assign_set) == 1
