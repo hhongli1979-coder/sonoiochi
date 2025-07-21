@@ -35,8 +35,10 @@
 #include "acl/acl_base.h"
 #include "utils/phase.h"
 #include "utils/ms_context.h"
+#include "mindspore/ops/infer/ops_func_impl/paged_attention.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_g.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_q.h"
 
 namespace mindspore::kernel {
@@ -49,6 +51,7 @@ constexpr auto kGroupedMatmulName = "GroupedMatmul";
 constexpr auto kGroupedMatmulV4TransposeName = "GroupedMatmulV4Transpose";
 constexpr auto kGroupedMatmulV4Name = "GroupedMatmulV4";
 constexpr auto kMlaPreprocessName = "MlaPreprocess";
+constexpr auto kTransposeBatchMatmulTranspose = "TransposeBatchMatmulTranspose";
 constexpr auto CONST_2 = 2;
 constexpr auto Align16 = 16;
 constexpr auto kQuantLinearSparseBiasIdx = 5;  // primitive input weight deq_scale compress_idx bias
@@ -121,7 +124,8 @@ static std::unordered_map<std::string, std::vector<std::vector<std::vector<size_
   {kGroupedMatmulName, {{{1}, {}}, {{1}, {}}}},
   {kGroupedMatmulV4Name, {{{1}, {}}, {{1}, {}}}},
   {kGroupedMatmulV4TransposeName, {{{1}, {}}, {{1}, {}}}},
-  {kBatchMatMulOpName, {{{1}, {}}, {{1}, {}}}}};
+  {kBatchMatMulOpName, {{{1}, {}}, {{1}, {}}}},
+  {kTransposeBatchMatmulTranspose, {{{1}, {}}, {{1}, {}}}}};
 
 // unordered_map mean:
 // key is input_idx, value is special_format value
@@ -244,6 +248,15 @@ void UpdateNzFormatOpsList(const AnfNodePtr &node) {
         input_idx.emplace_back(i);
       }
       kNzFormatOpsList[prim::kPrimGroupedMatmul->name()] = {{input_idx, {}}, {input_idx, {}}};
+    }
+  }
+  if (AnfUtils::GetCNodeName(node) == prim::kPrimPagedAttention->name()) {
+    auto &inputs = cnode->inputs();
+    auto mla_v_dim_node = inputs[ops::kPagedAttentionInputMlaVDimIndex + 1]->cast<ValueNodePtr>();
+    MS_EXCEPTION_IF_NULL(mla_v_dim_node);
+    auto mla_v_dim_value = GetValue<int64_t>(mla_v_dim_node->value());
+    if (mla_v_dim_value > 0) {
+      kNzFormatOpsList[prim::kPrimPagedAttention->name()] = {{{1, 2}, {}}, {{1, 2}, {}}};
     }
   }
 }

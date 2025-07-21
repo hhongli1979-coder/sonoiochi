@@ -16,7 +16,7 @@ import numpy as np
 import pytest
 
 import mindspore
-from mindspore import JitConfig, Profiler
+from mindspore import JitConfig
 
 from tests.mark_utils import arg_mark
 
@@ -55,7 +55,7 @@ def run_dynamic_quant(dtype, mode="KBK", batch=1, seq=1, hidden=512):
         mindspore.context.set_context(mode=mindspore.GRAPH_MODE)
     elif mode == 'KBK':
         mindspore.context.set_context(mode=mindspore.GRAPH_MODE)
-        quant.set_jit_config(JitConfig(jit_level='O0', infer_boost=on"))
+        quant.set_jit_config(JitConfig(jit_level='O0', infer_boost="on"))
     x = random_input((batch, seq, hidden), dtype)
     x_np = x.float().asnumpy()
     output, scale = quant(x)
@@ -64,7 +64,8 @@ def run_dynamic_quant(dtype, mode="KBK", batch=1, seq=1, hidden=512):
     np.testing.assert_allclose(scale.asnumpy(), scale_expect, rtol=1e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend310p', 'platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend310p', 'platform_ascend910b'], level_mark='level0', card_mark='onecard',
+          essential_mark='essential')
 @pytest.mark.parametrize('batch', [1])
 @pytest.mark.parametrize('hidden', [512, 1024])
 def test_dynamic_quant_f16_small(batch, hidden):
@@ -76,7 +77,8 @@ def test_dynamic_quant_f16_small(batch, hidden):
     run_dynamic_quant(mindspore.float16, batch=batch, hidden=hidden)
 
 
-@arg_mark(plat_marks=['platform_ascend310p', 'platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend310p', 'platform_ascend910b'], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
 @pytest.mark.parametrize('batch', [32])
 @pytest.mark.parametrize('hidden', [4608, 7168])
 def test_dynamic_quant_f16_large(batch, hidden):
