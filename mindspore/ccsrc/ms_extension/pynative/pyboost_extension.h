@@ -291,6 +291,11 @@ class EXTENSION_EXPORT PyboostRunner : public std::enable_shared_from_this<Pyboo
    */
   virtual void _DispatchLaunchTask();
 
+  /**
+   * @brief Process cross stream address
+   */
+  void ProcessCrossStreamAddress();
+
   // The name of the operation.
   std::string _op_name_;
   // The input tensors.
