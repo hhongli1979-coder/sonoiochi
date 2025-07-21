@@ -680,7 +680,8 @@ py::array TensorPybind::AsNumpy(const Tensor &tensor) {
   return py::array(np_dtype, info.shape, info.strides, info.ptr, owner);
 }
 
-void TensorPybind::Offload(const TensorPtr &tensor, bool release) {
+void TensorPybind::Offload(const TensorPtr &tensor, bool release, const std::optional<std::string> &file_name,
+                           bool release_data) {
   py::gil_scoped_release gil_release;
   if (release) {
     const auto &device_sync = tensor->device_address();
@@ -700,6 +701,12 @@ void TensorPybind::Offload(const TensorPtr &tensor, bool release) {
                    << " the framework.";
       return;
     }
+    if (release_data) {
+      MS_LOG(INFO) << "Tensor data has been released.";
+      device_address->ClearDeviceMemory();
+      tensor->set_device_address(nullptr);
+      return;
+    }
     MS_LOG(INFO) << "Tensor Offload start, the tensor's device_address is : " << device_address.get()
                  << ", the tensor's size is : " << device_address->GetSize();
 
@@ -708,7 +715,23 @@ void TensorPybind::Offload(const TensorPtr &tensor, bool release) {
     MS_EXCEPTION_IF_NULL(device_context);
     device_context->device_res_manager_->SyncAllStreams();
     auto cpu_tensor = tensor->cpu();
-    tensor->set_device_address(cpu_tensor->device_address());
+
+    if (file_name.has_value() && !file_name->empty()) {
+      auto swap_manager = device_context->device_res_manager_->swap_manager();
+      if (swap_manager == nullptr) {
+        MS_LOG(INFO) << "Swap manager is not initialized in device context.";
+        return;
+      }
+      MS_LOG(INFO) << "Tensor begin writing to the file: " << file_name.value();
+      swap_manager->HostMemoryToFile(file_name.value(), cpu_tensor->data_c(), device_address->GetSize(), false,
+                                     nullptr);
+      MS_LOG(INFO) << "Tensor was successfully written to file.";
+
+      tensor->set_device_address(nullptr);
+    } else {
+      tensor->set_device_address(cpu_tensor->device_address());
+    }
+
     device_address->ClearDeviceMemory();
   } else {
     auto cpu_tensor = tensor->cpu();
@@ -717,14 +740,23 @@ void TensorPybind::Offload(const TensorPtr &tensor, bool release) {
   }
 }
 
-void TensorPybind::Load(const Tensor &tensor) {
+void TensorPybind::Load(const Tensor &tensor, const std::optional<std::string> &file_name, bool create_new) {
   py::gil_scoped_release gil_release;
-  const auto &device_sync = tensor.device_address();
+  DeviceSyncPtr device_sync = nullptr;
+
+  if (file_name.has_value() && !file_name->empty()) {
+    device_sync = MakeDeviceAddress(tensor.data_type(), tensor.shape(), true);
+  } else {
+    device_sync = tensor.device_address();
+  }
+
   if (device_sync == nullptr) {
     MS_LOG(WARNING) << "Tensor has no DeviceSync, can not be loaded.";
     return;
   }
-  const auto &device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
+
+  std::shared_ptr<device::DeviceAddress> device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
+
   if (device_address == nullptr) {
     MS_LOG(WARNING) << "Tensor has no DeviceAddress, can not be loaded.";
     return;
@@ -749,7 +781,23 @@ void TensorPybind::Load(const Tensor &tensor) {
   MS_LOG(INFO) << "Tensor Load start, the tensor's device_address is : " << new_device_address.get()
                << ", the tensor's size is : " << new_device_address->GetSize();
   device_ctx->device_res_manager_->SyncAllStreams();
-  SyncCopy(new_device_address, device_address, new_device_address->stream_id());
+
+  if (file_name.has_value() && !file_name->empty()) {
+    auto swap_manager = device_ctx->device_res_manager_->swap_manager();
+    if (swap_manager == nullptr) {
+      MS_LOG(INFO) << "Swap manager is not initialized in device context.";
+      return;
+    }
+    auto new_tensor = std::make_shared<Tensor>(tensor.data_type(), tensor.shape(), device_address);
+
+    MS_LOG(INFO) << "Tensor begin reading from the file: " << file_name.value();
+    swap_manager->FileToHostMemory(new_tensor->data_c(), file_name.value(), device_address->GetSize(), false, nullptr);
+    MS_LOG(INFO) << "Tensor was successfully read from the file.";
+  }
+
+  if (!create_new) {
+    SyncCopy(new_device_address, device_address, new_device_address->stream_id());
+  }
   const_cast<tensor::Tensor &>(tensor).set_device_address(new_device_address);
 }
 
@@ -991,14 +1039,15 @@ TensorPyPtr TensorPyImpl::ConvertBytesToTensor(const py::bytes &bytes_obj, const
   return std::make_shared<TensorPy>(tensor);
 }
 
-void TensorPyImpl::SetOffload(const TensorPyPtr &tensorpy, bool release) {
+void TensorPyImpl::SetOffload(const TensorPyPtr &tensorpy, bool release, const std::optional<std::string> &file_name,
+                              bool release_data) {
   auto tensor = tensorpy->GetTensor();
-  TensorPybind::Offload(tensor, release);
+  TensorPybind::Offload(tensor, release, file_name, release_data);
 }
 
-void TensorPyImpl::SetLoad(const TensorPyPtr &tensorpy) {
+void TensorPyImpl::SetLoad(const TensorPyPtr &tensorpy, const std::optional<std::string> &file_name, bool create_new) {
   auto tensor = tensorpy->GetTensor();
-  TensorPybind::Load(*tensor);
+  TensorPybind::Load(*tensor, file_name, create_new);
 }
 
 py::bytes TensorPyImpl::GetBytes(const TensorPyPtr &tensorpy) {

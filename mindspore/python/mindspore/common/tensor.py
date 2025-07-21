@@ -3730,7 +3730,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
             raise ValueError(f"The method of 'move_to' only supported in pynative mode, but got: {mode}.")
         return TensorPy_.move_to(self, to, blocking)
 
-    def _offload(self):
+    def _offload(self, file_name=None, release_data=False):
         r"""
         Offload tensor parameter to host. Currently, only support for pynative mode.
 
@@ -3743,7 +3743,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
             >>> x = ms.Tensor([1, 2, 3], ms.int64)
             >>> x._offload()
         """
-        return TensorPy_._offload(self, False)
+        return TensorPy_._offload(self, False, file_name, release_data)
 
     def _data_ptr(self):
         r"""

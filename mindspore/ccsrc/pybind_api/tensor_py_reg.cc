@@ -899,14 +899,18 @@ extern PyObject *TensorPython_SetOffload(PyObject *self, PyObject *args) {
   HANDLE_MS_EXCEPTION
   PyObject *tensor_obj;
   PyObject *releaseObj;
-  if (!PyArg_ParseTuple(args, "OO", &tensor_obj, &releaseObj)) {
+  PyObject *file_name_obj;
+  PyObject *release_data_obj;
+  if (!PyArg_ParseTuple(args, "OOOO", &tensor_obj, &releaseObj, &file_name_obj, &release_data_obj)) {
     return nullptr;
   }
   runtime::Pipeline::Get().WaitForward();
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)tensor_obj;
   bool release = (PyObject_IsTrue(releaseObj) == 1);
   auto tensorTmp = tensor->value.GetTensor();
-  TensorPybind::Offload(tensorTmp, release);
+  auto file_name = py::cast<std::optional<std::string>>(py::handle(file_name_obj));
+  bool release_data = (PyObject_IsTrue(release_data_obj) == 1);
+  TensorPybind::Offload(tensorTmp, release, file_name, release_data);
   Py_RETURN_NONE;
   HANDLE_MS_EXCEPTION_END
 }
@@ -1076,14 +1080,19 @@ extern PyObject *TensorPython_NeedContiguous(PyObject *self, PyObject *args, PyO
 extern PyObject *TensorPython_SetLoad(PyObject *self, PyObject *args) {
   HANDLE_MS_EXCEPTION
   PyObject *obj;
-  if (self != nullptr) {
-    obj = self;
-  } else if (!PyArg_ParseTuple(args, "O", &obj)) {
+  PyObject *file_name_obj;
+  PyObject *create_new_obj;
+
+  if (!PyArg_ParseTuple(args, "OOO", &obj, &file_name_obj, &create_new_obj)) {
     return nullptr;
   }
+  runtime::Pipeline::Get().WaitForward();
   PyType<TensorPy> *tensorObj = (PyType<TensorPy> *)obj;
   auto tensor = tensorObj->value.GetTensor();
-  TensorPybind::Load(*tensor);
+  auto file_name = py::cast<std::optional<std::string>>(py::handle(file_name_obj));
+  bool create_new = (PyObject_IsTrue(create_new_obj) == 1);
+
+  TensorPybind::Load(*tensor, file_name, create_new);
   Py_RETURN_NONE;
   HANDLE_MS_EXCEPTION_END
 }
@@ -1410,7 +1419,7 @@ static PyMethodDef Tensor_methods[] = {
                                 )mydelimiter"},
   {"_data_ptr", (PyCFunction)TensorPython_GetDataPtr, METH_VARARGS, "get Data ptr."},
   {"_need_contiguous", (PyCFunction)TensorPython_NeedContiguous, METH_VARARGS | METH_KEYWORDS, "need Contiguous."},
-  {"_load", (PyCFunction)TensorPython_SetLoad, METH_VARARGS, "SetLoad."},
+  {"_load", (PyCFunction)TensorPython_SetLoad, METH_STATIC | METH_VARARGS, "SetLoad."},
   {NULL, NULL, 0, NULL}};
 
 extern void TensorPy_pydealloc(PyObject *obj) {
