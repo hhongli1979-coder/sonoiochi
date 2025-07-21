@@ -18,8 +18,8 @@ Utils of auto generate custom ops
 import os
 import sys
 
-cur_dir = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, cur_dir)
+# cur_dir = os.path.dirname(os.path.abspath(__file__))
+# sys.path.insert(0, cur_dir)
 
 def get_config():
     """get config from user"""
