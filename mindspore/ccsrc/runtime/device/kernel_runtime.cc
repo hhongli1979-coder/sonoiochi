@@ -610,10 +610,11 @@ void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph &graph) {
       }
       // If kernel has flag kFlagEnableZeroCopyInGraph, the internal parameter and the corresponding
       // cnode cannot use the same device address.
-      DeviceAddressPtr device_address =
-        (graph.has_flag(kFlagEnableZeroCopyInGraph) ? nullptr : GetInternalDeviceAddress(graph, item));
-      GetDeviceAddress(item, shadow_backend_node_map, index, graph, &device_address);
-      AnfAlgo::SetOutputAddr(device_address, index, item);
+      KernelTensorPtr kernel_tensor =
+        (graph.has_flag(kFlagEnableZeroCopyInGraph) ? nullptr : GetInternalKernelTensor(graph, item));
+      DeviceAddressPtr device_address = (kernel_tensor != nullptr) ? kernel_tensor->device_address() : nullptr;
+      GetDeviceAddress(item, shadow_backend_node_map, index, graph, &device_address, kernel_tensor);
+      AnfAlgo::SetOutputKernelTensor(kernel_tensor, index, item.get());
     }
   }
   MS_LOG(INFO) << "AssignStaticMemoryInput end";
@@ -621,7 +622,8 @@ void KernelRuntime::AssignStaticMemoryInput(const session::KernelGraph &graph) {
 
 void KernelRuntime::GetDeviceAddress(const AnfNodePtr &item,
                                      const std::map<AnfNodePtr, AnfNodePtr> shadow_backend_node_map, size_t index,
-                                     const session::KernelGraph &graph, DeviceAddressPtr *device_address) {
+                                     const session::KernelGraph &graph, DeviceAddressPtr *device_address,
+                                     const KernelTensorPtr &kernel_tensor) {
   AnfNodePtr shadow_node = nullptr;
   auto iter = shadow_backend_node_map.find(item);
   if (iter != shadow_backend_node_map.end()) {
@@ -647,7 +649,7 @@ void KernelRuntime::GetDeviceAddress(const AnfNodePtr &item,
     if (!common::AnfAlgo::IsParameterWeight(input_param) && !input_param->IsUsedByRealKernelInGraph(graph.graph_id())) {
       MS_LOG(INFO) << "Node:" << item->fullname_with_scope() << " debug name:" << item->DebugString()
                    << " is not used in the graph " << graph.graph_id();
-      (*device_address)->UpdateFlag(kDeviceAddressFlagNotUsed);
+      kernel_tensor->UpdateFlag(kDeviceAddressFlagNotUsed);
       return;
     }
   }
