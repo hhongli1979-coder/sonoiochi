@@ -20,163 +20,192 @@
 
 namespace mindspore {
 namespace device {
-using ContinuousDeviceAddressesPtr = std::shared_ptr<std::vector<std::weak_ptr<DeviceAddress>>>;
-
-DeviceAddress::DeviceAddress() { address_common_ = std::make_shared<AddressCommon>(); }
-DeviceAddress::DeviceAddress(const AddressCommonPtr &address_common) : address_common_(address_common) {}
-
-DeviceAddress::DeviceAddress(void *ptr, size_t size) { address_common_ = std::make_shared<AddressCommon>(ptr, size); }
-
-DeviceAddress::DeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id) {
-  address_common_ = std::make_shared<AddressCommon>();
-  address_common_->pointer_ref_count_->set_ptr(ptr);
-  address_common_->size_ = size;
-  address_common_->dtype_id_ = type_id;
-  address_common_->format_ = kernel::GetFormatFromStrToEnum(format);
+DevicePtrDeleterMakerFunc g_deleter_func[static_cast<int>(device::DeviceType::kDeviceEnd)];
+MS_CORE_API void SetDevicePtrDeleterMaker(device::DeviceType device_type, DevicePtrDeleterMakerFunc &&func) {
+  MS_LOG(DEBUG) << "Resigter device ptr deleter function for device type:" << device::GetDeviceNameByType(device_type);
+  g_deleter_func[static_cast<int>(device_type)] = func;
 }
 
-DeviceAddress::DeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
-                             const KernelWithIndex &node_index)
-    : node_index_(node_index) {
-  address_common_ = std::make_shared<AddressCommon>();
-  address_common_->pointer_ref_count_->set_ptr(ptr);
-  address_common_->size_ = size;
-  address_common_->dtype_id_ = type_id;
-  address_common_->format_ = kernel::GetFormatFromStrToEnum(format);
+using ContinuousDeviceAddressesPtr = std::shared_ptr<std::vector<std::weak_ptr<DeviceAddress>>>;
+
+GraphDataInfoPtr DeviceAddress::graph_data_info() const { return graph_data_info_; }
+void DeviceAddress::set_graph_data_info(const GraphDataInfoPtr &graph_data_info) { graph_data_info_ = graph_data_info; }
+void DeviceAddress::new_graph_data_info() {
+  if (graph_data_info_) {
+    return;
+  }
+  graph_data_info_ = std::make_shared<GraphDataInfo>();
+}
+
+DeviceAddress::DeviceAddress() { pointer_ref_count_ = std::make_shared<PointerRefCount>(); }
+
+DeviceAddress::DeviceAddress(void *device_ptr, size_t size)
+    : pointer_ref_count_(std::make_shared<PointerRefCount>(device_ptr)), size_(size) {}
+
+DeviceAddress::DeviceAddress(void *ptr, size_t size, const std::string &device_name)
+    : pointer_ref_count_(std::make_shared<PointerRefCount>(ptr)), size_(size) {
+  device_type_ = device::GetDeviceTypeByName(device_name);
+  SetDevicePtrDeleter();
+}
+
+DeviceAddress::DeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id,
+                             const std::string &device_name) {
+  pointer_ref_count_->set_ptr(ptr);
+  size_ = size;
+  dtype_id_ = type_id;
+  device_type_ = device::GetDeviceTypeByName(device_name);
+  format_ = kernel::GetFormatFromStrToEnum(format);
+  SetDevicePtrDeleter();
 }
 
 DeviceAddress::DeviceAddress(void *ptr, size_t size, const std::string &device_name, uint32_t device_id) {
-  address_common_ = std::make_shared<AddressCommon>();
-  address_common_->pointer_ref_count_->set_ptr(ptr);
-  address_common_->size_ = size;
-  address_common_->device_name_ = device_name;
-  address_common_->device_id_ = device_id;
+  pointer_ref_count_->set_ptr(ptr);
+  size_ = size;
+  device_type_ = device::GetDeviceTypeByName(device_name);
+  device_id_ = device_id;
+  SetDevicePtrDeleter();
 }
 
 DeviceAddress::DeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id,
                              const std::string &device_name, uint32_t device_id) {
-  address_common_ = std::make_shared<AddressCommon>();
-  address_common_->pointer_ref_count_->set_ptr(ptr);
-  address_common_->size_ = size;
-  address_common_->device_name_ = device_name;
-  address_common_->dtype_id_ = type_id;
-  address_common_->format_ = kernel::GetFormatFromStrToEnum(format);
-  address_common_->device_id_ = device_id;
+  pointer_ref_count_->set_ptr(ptr);
+  size_ = size;
+  device_type_ = device::GetDeviceTypeByName(device_name);
+  dtype_id_ = type_id;
+  format_ = kernel::GetFormatFromStrToEnum(format);
+  device_id_ = device_id;
+  SetDevicePtrDeleter();
 }
 
 DeviceAddress::DeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format,
-                             TypeId type_id, const std::string &device_name, uint32_t device_id, uint32_t stream_id) {
-  address_common_ =
-    std::make_shared<AddressCommon>(ptr, size, shape_vector, format, type_id, device_name, device_id, stream_id);
+                             TypeId type_id, const std::string &device_name, uint32_t device_id, uint32_t stream_id)
+    : pointer_ref_count_(std::make_shared<PointerRefCount>(ptr)),
+      stream_id_(stream_id),
+      size_(size),
+      format_(format),
+      dtype_id_(type_id),
+      device_type_(device::GetDeviceTypeByName(device_name)),
+      device_id_(device_id),
+      shape_vector_(shape_vector) {
+  SetDevicePtrDeleter();
 }
 
 DeviceAddress::DeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
-                             const KernelWithIndex &node_index, const std::string &device_name, uint32_t device_id)
-    : node_index_(node_index) {
-  address_common_ = std::make_shared<AddressCommon>();
-  address_common_->pointer_ref_count_->set_ptr(ptr);
-  address_common_->size_ = size;
-  address_common_->device_name_ = device_name;
-  address_common_->dtype_id_ = type_id;
-  address_common_->format_ = kernel::GetFormatFromStrToEnum(format);
-  address_common_->device_id_ = device_id;
+                             const KernelWithIndex &node_index, const std::string &device_name, uint32_t device_id) {
+  new_graph_data_info();
+  graph_data_info_->node_index_ = node_index;
+  pointer_ref_count_->set_ptr(ptr);
+  size_ = size;
+  device_type_ = device::GetDeviceTypeByName(device_name);
+  dtype_id_ = type_id;
+  format_ = kernel::GetFormatFromStrToEnum(format);
+  device_id_ = device_id;
+  SetDevicePtrDeleter();
+}
+
+DeviceAddress::DeviceAddress(const DeviceAddress &other) {
+  pointer_ref_count_ =
+    other.pointer_ref_count_ != nullptr
+      ? std::make_shared<PointerRefCount>(other.pointer_ref_count_->ptr(), other.pointer_ref_count_->deleter(),
+                                          other.pointer_ref_count_->allocator())
+      : std::make_shared<PointerRefCount>();
+  tensor_storage_info_ = other.tensor_storage_info_;
+  stream_id_ = other.stream_id_;
+  size_ = other.size_;
+  format_ = other.format_;
+  dtype_id_ = other.dtype_id_;
+  device_id_ = other.device_id_;
+  device_type_ = other.device_type_;
+  dtype_id_ = other.dtype_id_;
+  shape_vector_ = other.shape_vector_;
+  graph_data_info_ = other.graph_data_info();
+  padding_type_ = other.padding_type();
+  is_view_ = other.is_view();
+  deleter_ = other.deleter();
+  host_shape_ = other.host_shape();
+  SetDevicePtrDeleter();
 }
 
 DeviceAddress::~DeviceAddress() {
-  if (IS_OUTPUT_ON(mindspore::kDebug) && address_common_ != nullptr && address_common_->pointer_ref_count_ != nullptr &&
-      address_common_->pointer_ref_count_->new_ref_count() != SIZE_MAX && GetPtr() != nullptr) {
+  if (IS_OUTPUT_ON(mindspore::kDebug) && pointer_ref_count_ != nullptr &&
+      pointer_ref_count_->new_ref_count() != SIZE_MAX && GetPtr() != nullptr) {
     MS_LOG(DEBUG) << "Maybe memory leak detect in device address:" << ToString();
   }
   if (!from_mem_pool() && deleter_ && GetDevicePtr() != nullptr) {
     deleter_(static_cast<uint8_t *>(GetDevicePtr()));
     SetDevicePtr(nullptr);
   } else {
-    address_common_->pointer_ref_count_ = nullptr;
+    pointer_ref_count_ = nullptr;
   }
 }
 
 std::string DeviceAddress::ToString() const {
   std::ostringstream ofs;
-  ofs << this << " device type:" << GetDeviceType() << " address common:" << address_common_;
-  if (address_common_ != nullptr) {
-    ofs << " " << address_common_->ToString();
+  ofs << this << " device type:" << GetDeviceType();
+  ofs << " size:" << size_ << " tensor storage info:" << tensor_storage_info_;
+  if (tensor_storage_info_ != nullptr) {
+    ofs << tensor_storage_info_->ToString();
   }
-  ofs << " device address deleter:" << (deleter_ != nullptr) << " flag:" << flag_
-      << " need sync user data:" << need_sync_user_data_ << " user data:" << user_data_ << " is view:" << is_view_;
-  return ofs.str();
-}
+  ofs << " size:" << size_ << " format:" << format_ << " dtype:" << dtype_id_ << " device id:" << device_id_
+      << " device name:" << device::GetDeviceNameByType(device_type_) << " shape vector:{";
+  std::for_each(shape_vector_.begin(), shape_vector_.end(), [&ofs](ShapeValueDType axis) { ofs << axis << " "; });
+  ofs << "} point ref count:";
+  if (pointer_ref_count_ == nullptr) {
+    ofs << "0";
+  } else {
+    ofs << pointer_ref_count_->ToString();
+  }
 
-void DeviceAddress::CloneDeviceAddress(const DeviceAddressPtr &device_address) {
-  device_address->set_address_common(std::make_shared<AddressCommon>(*address_common_));
-  device_address->set_device_shape(device_shape_);
-  device_address->set_from_persistent_mem(from_persistent_mem_);
-  device_address->set_need_recycle(need_recycle_);
-  device_address->set_padding_type(padding_type_);
-  device_address->set_flag(flag_);
-  device_address->set_is_view(is_view_);
-  device_address->set_status(status_);
-  device_address->set_deleter(deleter_);
-  device_address->set_continuous_device_addresses(continuous_device_addresses_);
-  device_address->set_user_data(user_data_);
-  device_address->set_need_sync_user_data(need_sync_user_data_);
-  device_address->set_host_shape(host_shape_);
-  auto node_with_index = GetNodeIndex();
-  device_address->SetNodeIndex(node_with_index.first, node_with_index.second);
-  for (const auto &held_by_node : held_by_nodes_) {
-    device_address->AddHeldByNode(held_by_node);
+  ofs << " device address deleter:" << (deleter_ != nullptr);
+  if (graph_data_info_) {
+    ofs << " " << graph_data_info_->ToString();
   }
+  return ofs.str();
 }
 
 const void *DeviceAddress::GetPtr() const { return GetDevicePtr(); }
 
 void DeviceAddress::set_ptr(void *ptr) {
-  address_common_->pointer_ref_count_->set_ptr(ptr);
-  if (ptr != nullptr) {
-    status_ = DeviceAddressStatus::kInDevice;
+  pointer_ref_count_->set_ptr(ptr);
+  if (ptr != nullptr && graph_data_info_ != nullptr) {
+    graph_data_info_->status_ = DeviceAddressStatus::kInDevice;
   }
 }
 
 size_t DeviceAddress::GetSize() const {
-  if (address_common_ && address_common_->tensor_storage_info_ &&
-      (address_common_->tensor_storage_info_->ori_size != 0)) {
-    return address_common_->tensor_storage_info_->ori_size;
+  if (tensor_storage_info_ && (tensor_storage_info_->ori_size != 0)) {
+    return tensor_storage_info_->ori_size;
   }
   return size();
 }
 
-void DeviceAddress::SetSize(size_t size) { address_common_->size_ = size; }
+void DeviceAddress::SetSize(size_t size) { size_ = size; }
 
-std::string DeviceAddress::format() const { return kernel::GetFormatFromEnumToStr(address_common_->format_); }
+std::string DeviceAddress::format() const { return kernel::GetFormatFromEnumToStr(format_); }
 
-void DeviceAddress::set_format(const std::string &format) {
-  address_common_->format_ = kernel::GetFormatFromStrToEnum(format);
-}
+void DeviceAddress::set_format(const std::string &format) { format_ = kernel::GetFormatFromStrToEnum(format); }
 
 const std::string &DeviceAddress::padding_type() const { return padding_type_; }
 
 void DeviceAddress::set_padding_type(const std::string &padding_type) { padding_type_ = padding_type; }
 
-TypeId DeviceAddress::type_id() const { return address_common_->dtype_id_; }
+TypeId DeviceAddress::type_id() const { return dtype_id_; }
 
-void DeviceAddress::set_type_id(TypeId type_id) { address_common_->dtype_id_ = type_id; }
+void DeviceAddress::set_type_id(TypeId dtype_id) { dtype_id_ = dtype_id; }
 
-bool DeviceAddress::from_mem_pool() const { return address_common_->pointer_ref_count_->from_mem_pool(); }
+bool DeviceAddress::from_mem_pool() const { return pointer_ref_count_->from_mem_pool(); }
 
 void DeviceAddress::set_from_mem_pool(bool from_mem_pool) const {
-  address_common_->pointer_ref_count_->set_from_mem_pool(from_mem_pool);
+  pointer_ref_count_->set_from_mem_pool(from_mem_pool);
 }
 
 void DeviceAddress::set_communication_ptr(uint8_t *communication_ptr) { MS_LOG(EXCEPTION) << "Not implemented error."; }
 
-bool DeviceAddress::is_ptr_persisted() const { return address_common_->pointer_ref_count_->is_ptr_persisted(); }
+bool DeviceAddress::is_ptr_persisted() const { return pointer_ref_count_->is_ptr_persisted(); }
 
 void DeviceAddress::set_is_ptr_persisted(bool is_ptr_persisted) {
-  address_common_->pointer_ref_count_->set_is_ptr_persisted(is_ptr_persisted);
+  pointer_ref_count_->set_is_ptr_persisted(is_ptr_persisted);
 }
-
-void DeviceAddress::set_device_shape(const ShapeVector &shape) { device_shape_ = shape; }
-
-const ShapeVector &DeviceAddress::device_shape() const { return device_shape_; }
 
 bool DeviceAddress::from_persistent_mem() const { return from_persistent_mem_; }
 
@@ -186,151 +215,155 @@ bool DeviceAddress::need_recycle() const { return need_recycle_; }
 
 void DeviceAddress::set_need_recycle(bool need_recycle) { need_recycle_ = need_recycle; }
 
-void DeviceAddress::set_status(DeviceAddressStatus status) { status_ = status; }
+void DeviceAddress::set_status(DeviceAddressStatus status) {
+  if (graph_data_info_) {
+    graph_data_info_->status_ = status;
+  }
+}
 
-DeviceAddressStatus DeviceAddress::status() const { return status_; }
+DeviceAddressStatus DeviceAddress::status() const {
+  MS_EXCEPTION_IF_NULL(graph_data_info_);
+  return graph_data_info_->status_;
+}
 
 void *DeviceAddress::GetMutablePtr() const { return GetDevicePtr(); }
 
-const ShapeVector &DeviceAddress::GetShapeVector() const { return address_common_->shape_vector_; }
+const ShapeVector &DeviceAddress::GetShapeVector() const { return shape_vector_; }
 
-void DeviceAddress::SetShapeVector(const ShapeVector &shape_vector) { address_common_->shape_vector_ = shape_vector; }
+void DeviceAddress::SetShapeVector(const ShapeVector &shape_vector) { shape_vector_ = shape_vector; }
 
-const TensorStorageInfoPtr DeviceAddress::GetTensorStorageInfo() const {
-  if (address_common_ == nullptr) {
-    return nullptr;
-  }
-
-  return address_common_->tensor_storage_info_;
-}
+const TensorStorageInfoPtr DeviceAddress::GetTensorStorageInfo() const { return tensor_storage_info_; }
 
 void DeviceAddress::set_tensor_storage_info(const TensorStorageInfoPtr &tensor_storage_info) {
-  address_common_->tensor_storage_info_ = tensor_storage_info;
+  tensor_storage_info_ = tensor_storage_info;
 }
 
-const std::string &DeviceAddress::device_name() const { return address_common_->device_name_; }
-void DeviceAddress::set_device_name(const std::string &device_name) { address_common_->device_name_ = device_name; }
+device::DeviceType DeviceAddress::GetDeviceType() const { return device_type_; }
+void DeviceAddress::SetDeviceType(const device::DeviceType &device_type) { device_type_ = device_type; }
 
-uint32_t DeviceAddress::device_id() const { return address_common_->device_id_; }
-void DeviceAddress::set_device_id(uint32_t device_id) { address_common_->device_id_ = device_id; }
+uint32_t DeviceAddress::device_id() const { return device_id_; }
+void DeviceAddress::set_device_id(uint32_t device_id) { device_id_ = device_id; }
 
-void DeviceAddress::set_stream_id(uint32_t stream_id) { address_common_->stream_id_ = stream_id; }
+void DeviceAddress::set_stream_id(uint32_t stream_id) { stream_id_ = stream_id; }
 
-const uint32_t DeviceAddress::stream_id() const { return address_common_->stream_id_; }
+const uint32_t DeviceAddress::stream_id() const { return stream_id_; }
 
-bool DeviceAddress::managed_by_somas() const { return address_common_->managed_by_somas_; }
+bool DeviceAddress::managed_by_somas() const {
+  if (graph_data_info_) {
+    return graph_data_info_->managed_by_somas_;
+  }
+  return false;
+}
 
 void DeviceAddress::set_managed_by_somas(bool managed_by_somas) {
-  address_common_->managed_by_somas_ = managed_by_somas;
+  if (graph_data_info_) {
+    graph_data_info_->managed_by_somas_ = managed_by_somas;
+  }
 }
 
 void DeviceAddress::AddHeldByNode(const std::weak_ptr<ValueNode> &value_node) {
-  (void)held_by_nodes_.emplace_back(value_node);
+  if (graph_data_info_) {
+    (void)graph_data_info_->held_by_nodes_.emplace_back(value_node);
+  }
 }
 
-std::vector<std::weak_ptr<ValueNode>> DeviceAddress::held_by_nodes() const { return held_by_nodes_; }
+std::vector<std::weak_ptr<ValueNode>> DeviceAddress::held_by_nodes() const {
+  MS_EXCEPTION_IF_NULL(graph_data_info_);
+  return graph_data_info_->held_by_nodes_;
+}
 
-void DeviceAddress::ClearHeldByNodes() { held_by_nodes_.clear(); }
+void DeviceAddress::ClearHeldByNodes() {
+  if (graph_data_info_) {
+    graph_data_info_->held_by_nodes_.clear();
+  }
+}
 
-void DeviceAddress::SetNodeIndex(const AnfNodePtr &node, size_t out_index) { node_index_ = {node, out_index}; }
+void DeviceAddress::SetNodeIndex(const AnfNodePtr &node, size_t out_index) {
+  if (graph_data_info_) {
+    graph_data_info_->node_index_ = {node, out_index};
+  }
+}
 
 KernelWithIndex DeviceAddress::GetNodeIndex() const {
-  return node_index_.first.expired() ? KernelWithIndex{nullptr, node_index_.second}
-                                     : KernelWithIndex{node_index_.first.lock(), node_index_.second};
+  MS_EXCEPTION_IF_NULL(graph_data_info_);
+  return graph_data_info_->node_index_.first.expired()
+           ? KernelWithIndex{nullptr, graph_data_info_->node_index_.second}
+           : KernelWithIndex{graph_data_info_->node_index_.first.lock(), graph_data_info_->node_index_.second};
 }
 
 void DeviceAddress::IncreaseNewRefCount(const std::string &op_name, size_t i) {
-  address_common_->pointer_ref_count_->IncreaseNewRefCount(i);
+  pointer_ref_count_->IncreaseNewRefCount(i);
   MS_LOG(DEBUG) << "Op:" << op_name << " increase new ref count for device address:" << ToString();
 }
 
-void DeviceAddress::IncreaseNewRefCount(size_t i) { address_common_->pointer_ref_count_->IncreaseNewRefCount(i); }
+void DeviceAddress::IncreaseNewRefCount(size_t i) { pointer_ref_count_->IncreaseNewRefCount(i); }
 
 size_t DeviceAddress::DecreaseNewRefCount(const std::string &op_name) {
-  size_t ref_count = address_common_->pointer_ref_count_->DecreaseNewRefCount();
+  size_t ref_count = pointer_ref_count_->DecreaseNewRefCount();
   MS_LOG(DEBUG) << "Op:" << op_name << " decrease new ref count for device address:" << ToString();
   return ref_count;
 }
 
 void DeviceAddress::set_new_ref_count(size_t new_ref_count) const {
-  address_common_->pointer_ref_count_->set_new_ref_count(new_ref_count);
+  pointer_ref_count_->set_new_ref_count(new_ref_count);
 }
 
-size_t DeviceAddress::new_ref_count() const { return address_common_->pointer_ref_count_->new_ref_count(); }
+size_t DeviceAddress::new_ref_count() const { return pointer_ref_count_->new_ref_count(); }
 
 void DeviceAddress::set_original_ref_count(size_t original_ref_count) const {
-  address_common_->pointer_ref_count_->set_original_ref_count(original_ref_count);
+  pointer_ref_count_->set_original_ref_count(original_ref_count);
 }
 
-size_t DeviceAddress::original_ref_count() const { return address_common_->pointer_ref_count_->original_ref_count(); }
+size_t DeviceAddress::original_ref_count() const { return pointer_ref_count_->original_ref_count(); }
 
-void DeviceAddress::set_ref_count(size_t ref_count) const {
-  address_common_->pointer_ref_count_->set_ref_count(ref_count);
-}
+void DeviceAddress::set_ref_count(size_t ref_count) const { pointer_ref_count_->set_ref_count(ref_count); }
 
-size_t DeviceAddress::ref_count() const { return address_common_->pointer_ref_count_->ref_count(); }
+size_t DeviceAddress::ref_count() const { return pointer_ref_count_->ref_count(); }
 
-void DeviceAddress::set_ref_count_without_hold(const PointerRefCountPtr &ptr_ref_cnt) {
-  if (ptr_ref_cnt == nullptr || address_common_ == nullptr || address_common_->pointer_ref_count_ == nullptr) {
-    return;
-  }
-  address_common_->pointer_ref_count_->set_ptr(ptr_ref_cnt->ptr());
-  address_common_->pointer_ref_count_->set_from_mem_pool(ptr_ref_cnt->from_mem_pool());
-  address_common_->pointer_ref_count_->set_original_ref_count(ptr_ref_cnt->original_ref_count());
-  address_common_->pointer_ref_count_->set_ref_count(ptr_ref_cnt->ref_count());
-  address_common_->pointer_ref_count_->set_dynamic_ref_count(ptr_ref_cnt->dynamic_ref_count());
-  address_common_->pointer_ref_count_->set_deleter(ptr_ref_cnt->deleter());
-  address_common_->pointer_ref_count_->set_allocator(ptr_ref_cnt->allocator());
-  address_common_->pointer_ref_count_->set_is_ptr_persisted(ptr_ref_cnt->is_ptr_persisted());
-  address_common_->pointer_ref_count_->set_new_ref_count(ptr_ref_cnt->new_ref_count());
-}
-
-void DeviceAddress::ResetRefCount() { address_common_->pointer_ref_count_->ResetRefCount(); }
+void DeviceAddress::ResetRefCount() { pointer_ref_count_->ResetRefCount(); }
 
 void DeviceAddress::IncreaseOriginalRefCount() {
   if (original_ref_count() < SIZE_MAX) {
-    address_common_->pointer_ref_count_->IncreaseOriginalRefCount();
+    pointer_ref_count_->IncreaseOriginalRefCount();
   }
 }
 
 void DeviceAddress::DecreaseOriginalRefCount() {
   if ((original_ref_count() < SIZE_MAX) && (original_ref_count() > 0)) {
-    address_common_->pointer_ref_count_->DecreaseOriginalRefCount();
+    pointer_ref_count_->DecreaseOriginalRefCount();
   }
 }
 
-void DeviceAddress::IncreaseRefCount(size_t increase_cnt) {
-  address_common_->pointer_ref_count_->IncreaseRefCount(increase_cnt);
-}
+void DeviceAddress::IncreaseRefCount(size_t increase_cnt) { pointer_ref_count_->IncreaseRefCount(increase_cnt); }
 
-size_t DeviceAddress::DecreaseRefCount() { return address_common_->pointer_ref_count_->DecreaseRefCount(); }
+size_t DeviceAddress::DecreaseRefCount() { return pointer_ref_count_->DecreaseRefCount(); }
 
 void DeviceAddress::set_dynamic_ref_count(int32_t dynamic_ref_count) {
-  address_common_->pointer_ref_count_->set_dynamic_ref_count(dynamic_ref_count);
+  pointer_ref_count_->set_dynamic_ref_count(dynamic_ref_count);
 }
 
-int32_t DeviceAddress::dynamic_ref_count() const { return address_common_->pointer_ref_count_->dynamic_ref_count(); }
+int32_t DeviceAddress::dynamic_ref_count() const { return pointer_ref_count_->dynamic_ref_count(); }
 
 void DeviceAddress::IncreaseDynamicRefCount(const std::string &op_object, int32_t increase_cnt) {
-  address_common_->pointer_ref_count_->IncreaseDynamicRefCount(op_object, increase_cnt);
+  pointer_ref_count_->IncreaseDynamicRefCount(op_object, increase_cnt);
 }
 
 void DeviceAddress::IncreaseDynamicRefCount(const std::string &op_object) {
-  address_common_->pointer_ref_count_->IncreaseDynamicRefCount(op_object);
+  pointer_ref_count_->IncreaseDynamicRefCount(op_object);
 }
 
 int32_t DeviceAddress::DecreaseDynamicRefCount(const std::string &op_object) {
-  return address_common_->pointer_ref_count_->DecreaseDynamicRefCount(op_object);
+  return pointer_ref_count_->DecreaseDynamicRefCount(op_object);
 }
 
 bool DeviceAddress::IsPtrValid() const {
   if (GetDevicePtr() != nullptr) {
     return true;
   }
-  if (hete_info_ == nullptr) {
+  if (hete_info() == nullptr) {
     return false;
   }
-  return hete_info_->host_ptr_ != nullptr || !hete_info_->file_name_.empty();
+  return hete_info()->host_ptr_ != nullptr || !hete_info()->file_name_.empty();
 }
 
 bool DeviceAddress::IsNotNeedAlloc() const {
@@ -343,11 +376,12 @@ bool DeviceAddress::IsNotNeedAllocWOLock() const {
 
 // Return the valid device ptr.
 void *DeviceAddress::GetValidPtr(size_t) {
-  if (user_data() == nullptr || (!need_sync_user_data_)) {
+  MS_EXCEPTION_IF_NULL(graph_data_info_);
+  if (user_data() == nullptr || (!graph_data_info_->need_sync_user_data_)) {
     return GetDevicePtr();
   }
   std::lock_guard<std::mutex> lock(ptr_mutex_);
-  if (!need_sync_user_data_) {
+  if (!graph_data_info_->need_sync_user_data_) {
     return GetDevicePtr();
   }
   auto sync_handler = user_data()->get<SyncUserDataHandler>(kSyncUserDataHandler);
@@ -356,7 +390,7 @@ void *DeviceAddress::GetValidPtr(size_t) {
     return GetDevicePtr();
   }
   (*sync_handler)(this);
-  need_sync_user_data_ = false;
+  graph_data_info_->need_sync_user_data_ = false;
   return GetDevicePtr();
 }
 
@@ -369,34 +403,73 @@ void DeviceAddress::Swap(DeviceAddress *other) {
 
   other->set_from_mem_pool(this->from_mem_pool());
   other->set_deleter(deleter());
-  other->set_need_sync_user_data(need_sync_user_data_);
+  MS_EXCEPTION_IF_NULL(graph_data_info_);
+  other->set_need_sync_user_data(graph_data_info_->need_sync_user_data_);
   SetDevicePtr(nullptr);
   this->set_from_mem_pool(false);
   deleter_ = nullptr;
   set_managed_by_somas(other->managed_by_somas());
 }
 
-const UserDataPtr &DeviceAddress::user_data() const { return user_data_; }
+UserDataPtr DeviceAddress::user_data() const {
+  if (graph_data_info_) {
+    return graph_data_info_->user_data_;
+  }
+  return nullptr;
+}
 
-void DeviceAddress::set_user_data(const UserDataPtr &user_data) { user_data_ = user_data; }
+void DeviceAddress::set_user_data(const UserDataPtr &user_data) {
+  if (graph_data_info_) {
+    graph_data_info_->user_data_ = user_data;
+  }
+}
 
 const ShapeVector &DeviceAddress::host_shape() const { return host_shape_; }
 
 void DeviceAddress::set_host_shape(const ShapeVector &host_shape) { host_shape_ = host_shape; }
 
-HeterogeneousInfoPtr DeviceAddress::heterogeneous_info() const { return hete_info_; }
+HeterogeneousInfoPtr DeviceAddress::hete_info() const {
+  if (graph_data_info_) {
+    return graph_data_info_->hete_info_;
+  }
+  return nullptr;
+}
 
-void DeviceAddress::set_heterogeneous_info(HeterogeneousInfoPtr hete_info) { hete_info_ = hete_info; }
+void DeviceAddress::set_hete_info(HeterogeneousInfoPtr hete_info) {
+  if (graph_data_info_) {
+    graph_data_info_->hete_info_ = hete_info;
+  }
+}
 
-size_t DeviceAddress::flag() const { return flag_; }
+size_t DeviceAddress::flag() const {
+  if (graph_data_info_) {
+    return graph_data_info_->flag_;
+  }
+  return 0;
+}
 
-void DeviceAddress::set_flag(size_t flag) { flag_ = flag; }
+void DeviceAddress::set_flag(size_t flag) {
+  if (graph_data_info_) {
+    graph_data_info_->flag_ = flag;
+  }
+}
 
-void DeviceAddress::UpdateFlag(size_t flag) { SET_FLAG(flag_, flag); }
+void DeviceAddress::UpdateFlag(size_t flag) {
+  if (graph_data_info_) {
+    SET_FLAG(graph_data_info_->flag_, flag);
+  }
+}
 
-void DeviceAddress::ClearFlag(size_t flag) { CLEAR_FLAG(flag_, flag); }
+void DeviceAddress::ClearFlag(size_t flag) {
+  if (graph_data_info_) {
+    CLEAR_FLAG(graph_data_info_->flag_, flag);
+  }
+}
 
-std::pair<AnfNodeWeakPtr, size_t> DeviceAddress::node_index() const { return node_index_; }
+std::pair<AnfNodeWeakPtr, size_t> DeviceAddress::node_index() const {
+  MS_EXCEPTION_IF_NULL(graph_data_info_);
+  return graph_data_info_->node_index_;
+}
 
 void DeviceAddress::set_deleter(const std::function<void(uint8_t *)> &deleter) { deleter_ = deleter; }
 
@@ -406,28 +479,85 @@ void DeviceAddress::SetPointerRefCountDeleter(std::function<void(void *, bool)> 
 
 std::function<void(uint8_t *)> DeviceAddress::deleter() const { return deleter_; }
 
-bool DeviceAddress::need_sync_user_data() { return need_sync_user_data_; }
+bool DeviceAddress::need_sync_user_data() {
+  if (graph_data_info_) {
+    return graph_data_info_->need_sync_user_data_;
+  }
+  return false;
+}
 
-void DeviceAddress::set_need_sync_user_data(bool need_sync_user_data) { need_sync_user_data_ = need_sync_user_data; }
+void DeviceAddress::set_need_sync_user_data(bool need_sync_user_data) {
+  if (graph_data_info_) {
+    graph_data_info_->need_sync_user_data_ = need_sync_user_data;
+  }
+}
 
-const PointerRefCountPtr &DeviceAddress::pointer_ref_count() const { return address_common_->pointer_ref_count_; }
+const PointerRefCountPtr &DeviceAddress::pointer_ref_count() const { return pointer_ref_count_; }
 
 void DeviceAddress::set_pointer_ref_count(const PointerRefCountPtr &ptr_ref_cnt) {
   MS_EXCEPTION_IF_NULL(ptr_ref_cnt);
-  address_common_->pointer_ref_count_ = ptr_ref_cnt;
+  pointer_ref_count_ = ptr_ref_cnt;
 }
 
 void DeviceAddress::set_is_view(bool is_view) { is_view_ = is_view; }
 
 bool DeviceAddress::is_view() const { return is_view_; }
 
-AddressCommonPtr DeviceAddress::address_common() const { return address_common_; }
-void DeviceAddress::set_address_common(const AddressCommonPtr &address_common) { address_common_ = address_common; }
+DeviceAddressPtr DeviceAddress::CloneDeviceAddress() { return std::make_shared<DeviceAddress>(*this); }
 
-ContinuousDeviceAddressesPtr DeviceAddress::continuous_device_addresses() const { return continuous_device_addresses_; }
+void DeviceAddress::set_data(tensor::TensorDataPtr &&data) {
+  if (GetDeviceType() == device::DeviceType::kCPU) {
+    data_ = std::move(data);
+  } else {
+    MS_LOG(DEBUG) << "Skip device address set_data";
+  }
+}
 
-void DeviceAddress::set_continuous_device_addresses(const ContinuousDeviceAddressesPtr &continuous_device_addresses) {
-  continuous_device_addresses_ = continuous_device_addresses;
+const tensor::TensorDataPtr &DeviceAddress::data() const {
+  if (GetDeviceType() == device::DeviceType::kCPU) {
+    return data_;
+  } else {
+    MS_LOG(EXCEPTION) << "Not implement exception";
+  }
+}
+
+bool DeviceAddress::has_data() const {
+  if (GetDeviceType() == device::DeviceType::kCPU) {
+    return data_ != nullptr;
+  } else {
+    return false;
+  }
+}
+
+namespace {
+DevicePtrDeleterMakerFunc GetDevicePtrDeleterMaker(device::DeviceType device_type) {
+  auto maker = g_deleter_func[static_cast<int>(device_type)];
+  return maker;
+}
+}  // namespace
+
+void DeviceAddress::SetDevicePtrDeleter() {
+  if (pointer_ref_count_ == nullptr) {
+    return;
+  }
+  auto deleter = GetDevicePtrDeleterMaker(GetDeviceType());
+  if (deleter != nullptr) {
+    pointer_ref_count_->set_deleter(deleter);
+  } else {
+    MS_LOG(INFO) << "Get device ptr deleter function failed, device type: "
+                 << device::GetDeviceNameByType(GetDeviceType());
+  }
+}
+
+void DeviceAddress::ClearDeviceMemory() {
+  if (pointer_ref_count_ == nullptr) {
+    return;
+  }
+  auto deleter = pointer_ref_count_->deleter();
+  if (GetDevicePtr() != nullptr && from_mem_pool() && deleter) {
+    deleter(GetDevicePtr(), from_mem_pool());
+    SetDevicePtr(nullptr);
+  }
 }
 }  // namespace device
 }  // namespace mindspore

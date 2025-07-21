@@ -279,7 +279,7 @@ inline aclTensor *ConvertType(device::DeviceAddress *device_address) {
   }
 
   aclTensor *acl_tensor = nullptr;
-  const auto &storage_info = device_address->address_common()->tensor_storage_info_;
+  const auto &storage_info = device_address->GetTensorStorageInfo();
   if (storage_info == nullptr) {
     // Create strides.
     auto strides = shape;
@@ -381,10 +381,6 @@ inline std::tuple<std::vector<int64_t>, std::vector<int64_t>, int64_t, std::vect
       return tensor_shape;
     }
     int64_t groups = 1;
-    auto node_idx = device_address->GetNodeIndex();
-    if (node_idx.first != nullptr) {
-      groups = common::AnfAlgo::GetAttrGroups(node_idx.first, node_idx.second);
-    }
     return trans::TransShapeToDevice(tensor_shape, tensor_format, tensor->data_type(), groups);
   };
 

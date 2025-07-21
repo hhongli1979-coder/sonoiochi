@@ -146,7 +146,7 @@ int64_t MoveTo::GetTensorDevice(const KernelTensor *tensor) {
 
 device::SwapManagerPtr MoveTo::GetSwapManager(const KernelTensor *tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
-  const auto &device_name = tensor->device_name();
+  const auto &device_name = device::GetDeviceNameByType(tensor->GetDeviceType());
   const auto device_id = tensor->device_id();
   const auto device_context =
     device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
@@ -158,7 +158,7 @@ device::SwapManagerPtr MoveTo::GetSwapManager(const KernelTensor *tensor) {
 bool MoveTo::SyncStream(void *stream_ptr) { return CALL_ASCEND_API(aclrtSynchronizeStream, stream_ptr) == ACL_SUCCESS; }
 
 bool MoveTo::WaitAioFinish(const KernelTensor *tensor) {
-  const auto &hete_info = tensor->heterogeneous_info();
+  const auto &hete_info = tensor->hete_info();
   if (hete_info == nullptr) {
     return true;
   }
@@ -258,12 +258,12 @@ bool MoveTo::MoveFromHToD(const KernelTensor *dst_tensor, const KernelTensor *sr
 
 bool MoveTo::MoveFromFToH(const KernelTensor *dst_tensor, const KernelTensor *src_tensor, void *stream_ptr) {
   // Get src file name.
-  const auto &src_hete_info = src_tensor->heterogeneous_info();
+  const auto &src_hete_info = src_tensor->hete_info();
   MS_EXCEPTION_IF_NULL(src_hete_info);
   const auto &file_name = src_hete_info->file_name_;
 
   // Get dst host ptr.
-  const auto &dst_hete_info = dst_tensor->heterogeneous_info();
+  const auto &dst_hete_info = dst_tensor->hete_info();
   MS_EXCEPTION_IF_NULL(dst_hete_info);
   const auto host_ptr = dst_hete_info->host_ptr_;
   MS_EXCEPTION_IF_NULL(host_ptr);
@@ -278,13 +278,13 @@ bool MoveTo::MoveFromFToH(const KernelTensor *dst_tensor, const KernelTensor *sr
 
 bool MoveTo::MoveFromHToF(const KernelTensor *dst_tensor, const KernelTensor *src_tensor, void *stream_ptr) {
   // Get src host ptr.
-  const auto &src_hete_info = src_tensor->heterogeneous_info();
+  const auto &src_hete_info = src_tensor->hete_info();
   MS_EXCEPTION_IF_NULL(src_hete_info);
   const auto &host_ptr = src_hete_info->host_ptr_;
   MS_EXCEPTION_IF_NULL(host_ptr);
 
   // Get dst file name.
-  const auto &dst_hete_info = dst_tensor->heterogeneous_info();
+  const auto &dst_hete_info = dst_tensor->hete_info();
   MS_EXCEPTION_IF_NULL(dst_hete_info);
   const auto &file_name = dst_hete_info->file_name_;
 
@@ -302,7 +302,7 @@ bool MoveTo::MoveFromHToF(const KernelTensor *dst_tensor, const KernelTensor *sr
 
 bool MoveTo::MoveFromFToD(const KernelTensor *dst_tensor, const KernelTensor *src_tensor, void *stream_ptr) {
   // Get src file name.
-  const auto &src_hete_info = src_tensor->heterogeneous_info();
+  const auto &src_hete_info = src_tensor->hete_info();
   MS_EXCEPTION_IF_NULL(src_hete_info);
   const auto &file_name = src_hete_info->file_name_;
 
@@ -338,7 +338,7 @@ bool MoveTo::MoveFromDToF(const KernelTensor *dst_tensor, const KernelTensor *sr
   MS_EXCEPTION_IF_NULL(device_ptr);
 
   // Get dst file name.
-  const auto &dst_hete_info = dst_tensor->heterogeneous_info();
+  const auto &dst_hete_info = dst_tensor->hete_info();
   MS_EXCEPTION_IF_NULL(dst_hete_info);
   const auto &file_name = dst_hete_info->file_name_;
 
