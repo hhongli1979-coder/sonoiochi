@@ -18,21 +18,12 @@
 #define MINDSPORE_CORE_UTILS_HASH_MAP_H_
 
 #include <functional>
-#if (ENABLE_FAST_HASH_TABLE) && __has_include("include/robin_hood.h")
-#include "include/robin_hood.h"
-
-namespace mindspore {
-template <typename K, typename V, typename Hash = robin_hood::hash<K>, typename KeyEqual = std::equal_to<K>>
-using HashMap = robin_hood::unordered_map<K, V, Hash, KeyEqual>;
-
-#else
 #include <unordered_map>
 
 namespace mindspore {
 template <typename K, typename V, typename Hash = std::hash<K>, typename KeyEqual = std::equal_to<K>>
 using HashMap = std::unordered_map<K, V, Hash, KeyEqual>;
 
-#endif
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_UTILS_HASH_MAP_H_

@@ -121,9 +121,10 @@ foreach(_comp ${COMMON_SUB_COMP})
 endforeach()
 
 
+find_package(Python REQUIRED COMPONENTS Development)
 add_library(mindspore_common SHARED ${COMMON_SUB_OBJECTS_SRC})
 target_link_libraries(mindspore_common PRIVATE mindspore_core mindspore_ops proto_input
-                      mindspore::securec mindspore_profiler)
+                      mindspore::securec mindspore_profiler Python::Python)
 set_target_properties(mindspore_common PROPERTIES INSTALL_RPATH $ORIGIN)
 if(CMAKE_SYSTEM_NAME MATCHES "Windows" OR CMAKE_SYSTEM_NAME MATCHES "Darwin")
     target_link_libraries(mindspore_common PRIVATE mindspore::pybind11_module)
@@ -200,13 +201,13 @@ set_property(SOURCE ${MS_BACKEND_SUB_OBJECTS_SRC} PROPERTY COMPILE_DEFINITIONS
 add_library(mindspore_ms_backend SHARED ${MS_BACKEND_SUB_OBJECTS_SRC})
 
 
-target_link_libraries(mindspore_ms_backend PRIVATE mindspore::pybind11_module)
+target_link_libraries(mindspore_ms_backend PRIVATE mindspore::pybind11_module Python::Python)
 target_link_libraries(mindspore_ms_backend PRIVATE mindspore_core mindspore_ops
         mindspore_common mindspore_ops_kernel_common mindspore_backend_manager proto_input mindspore_res_manager
-        mindspore_profiler mindspore_runtime_pipeline mindspore_backend_common mindspore_memory_pool)
+        mindspore_profiler mindspore_runtime_pipeline mindspore_backend_common mindspore_memory_pool Python::Python)
 
 target_link_libraries(mindspore_backend_common PRIVATE mindspore::securec)
-target_link_libraries(mindspore_ms_backend PRIVATE mindspore::securec)
+target_link_libraries(mindspore_ms_backend PRIVATE mindspore::securec Python::Python)
 if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     set_target_properties(mindspore_backend_common PROPERTIES MACOSX_RPATH ON)
     set_target_properties(mindspore_backend_common PROPERTIES INSTALL_RPATH @loader_path)
@@ -223,7 +224,7 @@ if(ENABLE_CPU)
 endif()
 
 if(NOT WIN32)
-    target_link_libraries(mindspore_ms_backend PRIVATE mindspore::crypto)
+    target_link_libraries(mindspore_ms_backend PRIVATE mindspore::crypto Python::Python)
     target_link_libraries(mindspore_backend_common PRIVATE mindspore::ssl mindspore::crypto)
 endif()
 
