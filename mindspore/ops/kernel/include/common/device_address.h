@@ -318,8 +318,6 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   virtual void set_communication_ptr(uint8_t *communication_ptr);
   bool is_ptr_persisted() const;
   void set_is_ptr_persisted(bool is_ptr_persisted);
-  void set_host_shape(const ShapeVector &shape);
-  const ShapeVector &host_shape() const;
   bool from_persistent_mem() const;
   void set_from_persistent_mem(bool from_persistent_mem);
   bool need_recycle() const;
@@ -433,11 +431,6 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   // If yes, the device address cannot be reused with the host address in CPU.
   bool is_view_{false};
 
-  // Move to kernel tensor later.
-  // host_shape_/hete_info_/user_data_ will be removed from device address later.
-  // The flatten shape(maybe after padding) vector.
-  // Note: the 'host_shape_' will be repalced by 'shape_vector_' in the future.
-  ShapeVector host_shape_{};
   // heterogeneous info
   HeterogeneousInfoPtr hete_info_{nullptr};
 
