@@ -110,7 +110,6 @@ DeviceAddress::DeviceAddress(const DeviceAddress &other) {
   shape_vector_ = other.shape_vector_;
   padding_type_ = other.padding_type();
   is_view_ = other.is_view();
-  host_shape_ = other.host_shape();
   SetDevicePtrDeleter();
 }
 
@@ -124,8 +123,7 @@ DeviceAddress::~DeviceAddress() {
 
 std::string DeviceAddress::ToString() const {
   std::ostringstream ofs;
-  ofs << this << " device type:" << GetDeviceType() << " host shape:" << host_shape_
-      << " tensor storage info:" << tensor_storage_info_;
+  ofs << this << " device type:" << GetDeviceType() << " tensor storage info:" << tensor_storage_info_;
   if (tensor_storage_info_ != nullptr) {
     ofs << tensor_storage_info_->ToString();
   }
@@ -319,10 +317,6 @@ void DeviceAddress::Swap(DeviceAddress *other) {
   SetDevicePtr(nullptr);
   this->set_from_mem_pool(false);
 }
-
-const ShapeVector &DeviceAddress::host_shape() const { return host_shape_; }
-
-void DeviceAddress::set_host_shape(const ShapeVector &host_shape) { host_shape_ = host_shape; }
 
 HeterogeneousInfoPtr DeviceAddress::heterogeneous_info() const { return hete_info_; }
 
