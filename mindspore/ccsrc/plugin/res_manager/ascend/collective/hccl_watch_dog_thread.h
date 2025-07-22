@@ -62,11 +62,11 @@ class EXPORT_WRAPPER HcclWorkEvent {
   AscendEvent end_event_;
 };
 
-class EXPORT_WRAPPER HcomMonitorHandler {
+class EXPORT_WRAPPER HcclWatchDogHandler {
  public:
-  HcomMonitorHandler(uint32_t global_rank_id, uint32_t device_id, const std::string &group_name, HcclComm hcom,
+  HcclWatchDogHandler(uint32_t global_rank_id, uint32_t device_id, const std::string &group_name, HcclComm hcom,
                       const std::vector<uint32_t> &group_ranks);
-  ~HcomMonitorHandler();
+  ~HcclWatchDogHandler();
   bool Initialize();
   void Terminate();
   uint32_t rank_id() const { return rank_id_; }
@@ -109,16 +109,16 @@ class EXPORT_WRAPPER HcomMonitorHandler {
   std::atomic<uint32_t> seq_{1};
 };
 
-class EXPORT_WRAPPER HcomMonitorManager {
+class EXPORT_WRAPPER HcclWatchDogManager {
  public:
-  static HcomMonitorManager &GetInstance() {
-    static HcomMonitorManager instance;
+  static HcclWatchDogManager &GetInstance() {
+    static HcclWatchDogManager instance;
     return instance;
   }
 
   void AddHcclWorkEvent(std::unique_ptr<HcclWorkEvent> &&event);
   static bool CheckStatusSaveEnable();
-  void AddHandler(std::unique_ptr<HcomMonitorHandler> handler) { (void)handles_.emplace_back(std::move(handler)); }
+  void AddHandler(std::unique_ptr<HcclWatchDogHandler> handler) { (void)handles_.emplace_back(std::move(handler)); }
   uint32_t HandleSize() { return handles_.size(); }
   bool InitHandler(uint32_t idx);
   void DestroyHandlerByName(const std::string &name);
@@ -135,12 +135,12 @@ class EXPORT_WRAPPER HcomMonitorManager {
   }
 
  private:
-  HcomMonitorManager() = default;
-  ~HcomMonitorManager();
-  HcomMonitorManager(const HcomMonitorManager &) = delete;
-  HcomMonitorManager &operator=(const HcomMonitorManager &) = delete;
+  HcclWatchDogManager() = default;
+  ~HcclWatchDogManager();
+  HcclWatchDogManager(const HcclWatchDogManager &) = delete;
+  HcclWatchDogManager &operator=(const HcclWatchDogManager &) = delete;
   std::mutex handle_mutex_;
-  std::vector<std::unique_ptr<HcomMonitorHandler>> handles_;
+  std::vector<std::unique_ptr<HcclWatchDogHandler>> handles_;
 };
 }  // namespace ascend
 }  // namespace device

@@ -23,6 +23,7 @@
 #include <list>
 #include <algorithm>
 #include <fstream>
+#include "include/common/utils/anfalgo.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "plugin/res_manager/ascend/hccl_adapter/hccl_adapter.h"
 #include "runtime/hardware/device_context_manager.h"
@@ -39,8 +40,8 @@ constexpr int kWidth = 6;
 constexpr int kIndent = 2;
 }  // namespace
 
-std::mutex HcomMonitorHandler::status_map_mutex_;
-std::unordered_map<std::string, nlohmann::json> HcomMonitorHandler::status_map_;
+std::mutex HcclWatchDogHandler::status_map_mutex_;
+std::unordered_map<std::string, nlohmann::json> HcclWatchDogHandler::status_map_;
 
 static size_t GetCurrentTime() {
   return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch())
@@ -125,7 +126,7 @@ nlohmann::json HcclWorkEvent::ToJson(const std::vector<uint32_t> &comm_ids, uint
   return json_obj;
 }
 
-bool HcomMonitorManager::InitHandler(uint32_t idx) {
+bool HcclWatchDogManager::InitHandler(uint32_t idx) {
   if (handles_.empty() || idx > handles_.size() || idx <= 0) {
     return false;
   }
@@ -133,7 +134,7 @@ bool HcomMonitorManager::InitHandler(uint32_t idx) {
   return handles_[idx - 1]->Initialize();
 }
 
-void HcomMonitorManager::DestroyHandlerByName(const std::string &name) {
+void HcclWatchDogManager::DestroyHandlerByName(const std::string &name) {
   for (const auto &handle : handles_) {
     // cppcheck-suppress useStlAlgorithm
     if (handle != nullptr && handle->group_name() == name) {
@@ -148,10 +149,10 @@ void HcomMonitorManager::DestroyHandlerByName(const std::string &name) {
   }
 }
 
-HcomMonitorManager::~HcomMonitorManager() { handles_.clear(); }
+HcclWatchDogManager::~HcclWatchDogManager() { handles_.clear(); }
 
-HcomMonitorHandler::~HcomMonitorHandler() {
-  MS_LOG(DEBUG) << "HcomMonitorHandler destructor start";
+HcclWatchDogHandler::~HcclWatchDogHandler() {
+  MS_LOG(DEBUG) << "HcclWatchDogHandler destructor start";
   if (CheckHcclEvents()) {
     RecordHcclStatus(true);
   }
@@ -159,11 +160,11 @@ HcomMonitorHandler::~HcomMonitorHandler() {
   if (thread_.joinable()) {
     thread_.join();
   }
-  MS_LOG(INFO) << "HcomMonitorHandler thread exit, rank id: " << rank_id_ << ", group name: " << group_name_;
+  MS_LOG(INFO) << "HcclWatchDogHandler thread exit, rank id: " << rank_id_ << ", group name: " << group_name_;
 }
 
-HcomMonitorHandler::HcomMonitorHandler(uint32_t rank_id, uint32_t device_id, const std::string &group_name,
-                                       HcclComm hcom, const std::vector<uint32_t> &group_ranks) {
+HcclWatchDogHandler::HcclWatchDogHandler(uint32_t rank_id, uint32_t device_id, const std::string &group_name,
+                                         HcclComm hcom, const std::vector<uint32_t> &group_ranks) {
   rank_id_ = rank_id;
   device_id_ = device_id;
   group_name_ = group_name;
@@ -172,13 +173,13 @@ HcomMonitorHandler::HcomMonitorHandler(uint32_t rank_id, uint32_t device_id, con
   comm_ids_ = group_ranks;
 }
 
-bool HcomMonitorHandler::Initialize() {
+bool HcclWatchDogHandler::Initialize() {
   MS_LOG(INFO) << "Initialize hccl watch dog handler. rank id: " << rank_id_ << ", group name: " << group_name_;
-  thread_ = std::thread(&HcomMonitorHandler::WatchDogProcess, this);
+  thread_ = std::thread(&HcclWatchDogHandler::WatchDogProcess, this);
   return true;
 }
 
-void HcomMonitorHandler::SetException(std::string *error_info, bool *disable) {
+void HcclWatchDogHandler::SetException(std::string *error_info, bool *disable) {
   MS_EXCEPTION_IF_NULL(error_info);
   MS_EXCEPTION_IF_NULL(disable);
   MS_EXCEPTION_IF_NULL(hcom_);
@@ -194,9 +195,9 @@ void HcomMonitorHandler::SetException(std::string *error_info, bool *disable) {
   }
 }
 
-void HcomMonitorHandler::Terminate() { terminate_.store(true, std::memory_order_acq_rel); }
+void HcclWatchDogHandler::Terminate() { terminate_.store(true, std::memory_order_acq_rel); }
 
-void HcomMonitorHandler::DoProcess() {
+void HcclWatchDogHandler::DoProcess() {
   std::string error_info;
   auto last_record_time = GetCurrentTime();
   while (!terminate_.load()) {
@@ -232,40 +233,40 @@ void HcomMonitorHandler::DoProcess() {
   }
 }
 
-void HcomMonitorHandler::WatchDogProcess() {
+void HcclWatchDogHandler::WatchDogProcess() {
   MS_LOG(INFO) << "WatchDogProcess start, rank id: " << rank_id_ << ", group name: " << group_name_;
   DoProcess();
   exit_.store(true, std::memory_order_acq_rel);
   MS_LOG(INFO) << "Watchdog thread for group:" << group_name_ << " execute end.";
 }
 
-const std::string &HcomMonitorHandler::SavePath() {
+const std::string &HcclWatchDogHandler::SavePath() {
   static auto path = ([]() -> std::string { return common::GetEnv("MS_HCCL_STATUS_SAVE_PATH", "/tmp"); })();
   return path;
 }
 
-const uint32_t HcomMonitorHandler::GetStatusSaveInterval() {
+const uint32_t HcclWatchDogHandler::GetStatusSaveInterval() {
   static auto interval = ([]() -> uint32_t {
     return static_cast<uint32_t>(std::stoul(common::GetEnv("MS_HCCL_STATUS_SAVE_INTERVAL", "30"))) * 1000;
   })();
   return interval;
 }
 
-void HcomMonitorHandler::AddHcclWorkEvent(std::unique_ptr<HcclWorkEvent> &&event) {
+void HcclWatchDogHandler::AddHcclWorkEvent(std::unique_ptr<HcclWorkEvent> &&event) {
   event->SetSeq(seq_.fetch_add(1, std::memory_order_relaxed));
   std::lock_guard<std::mutex> lock(event_list_mutex_);
   event_list_.push_back(std::move(event));
 }
 
-void HcomMonitorHandler::UpdateHcclStatus() {
+void HcclWatchDogHandler::UpdateHcclStatus() {
   if (worker_event_updated_) {
     status_map_[group_name_] = current_event_.ToJson(comm_ids_, global_rank_size_);
     worker_event_updated_ = false;
   }
 }
 
-bool HcomMonitorHandler::RecordHcclStatus(bool is_end) {
-  if (!HcomMonitorManager::CheckStatusSaveEnable()) {
+bool HcclWatchDogHandler::RecordHcclStatus(bool is_end) {
+  if (!HcclWatchDogManager::CheckStatusSaveEnable()) {
     return false;
   }
   std::lock_guard<std::mutex> lock(status_map_mutex_);
@@ -279,7 +280,7 @@ bool HcomMonitorHandler::RecordHcclStatus(bool is_end) {
                                    std::to_string(global_rank_size_) + "_" + std::to_string(getpid()) + "_" +
                                    file_name + ".json";
   UpdateHcclStatus();
-  MS_LOG(WARNING) << "Start HcomMonitorHandler::RecordHcclStatus: status_map_ size: " << status_map_.size();
+  MS_LOG(WARNING) << "Start HcclWatchDogHandler::RecordHcclStatus: status_map_ size: " << status_map_.size();
   if (status_map_.empty()) {
     MS_LOG(WARNING) << "No status to record, return!";
     return false;
@@ -303,12 +304,12 @@ bool HcomMonitorHandler::RecordHcclStatus(bool is_end) {
   json_obj["exception_message"] = err_message_;
   ofs << json_obj.dump(kIndent) << std::endl;
   ofs.close();
-  MS_LOG(WARNING) << "End HcomMonitorHandler::RecordHcclStatus: status_map_ size: " << status_map_.size();
+  MS_LOG(WARNING) << "End HcclWatchDogHandler::RecordHcclStatus: status_map_ size: " << status_map_.size();
   return true;
 }
 
-bool HcomMonitorHandler::CheckHcclEvents() {
-  if (!HcomMonitorManager::CheckStatusSaveEnable()) {
+bool HcclWatchDogHandler::CheckHcclEvents() {
+  if (!HcclWatchDogManager::CheckStatusSaveEnable()) {
     return false;
   }
   std::lock_guard<std::mutex> lock(event_list_mutex_);
@@ -331,8 +332,8 @@ bool HcomMonitorHandler::CheckHcclEvents() {
   return true;
 }
 
-void HcomMonitorManager::AddHcclWorkEvent(std::unique_ptr<HcclWorkEvent> &&event) {
-  if (!HcomMonitorManager::CheckStatusSaveEnable()) {
+void HcclWatchDogManager::AddHcclWorkEvent(std::unique_ptr<HcclWorkEvent> &&event) {
+  if (!HcclWatchDogManager::CheckStatusSaveEnable()) {
     MS_LOG(WARNING) << "No need watch dog, return!";
     return;
   }
@@ -347,7 +348,7 @@ void HcomMonitorManager::AddHcclWorkEvent(std::unique_ptr<HcclWorkEvent> &&event
   MS_LOG(WARNING) << "No watch dog handler found, group name: " << event->group_name();
 }
 
-bool HcomMonitorManager::CheckStatusSaveEnable() {
+bool HcclWatchDogManager::CheckStatusSaveEnable() {
   static auto enable = ([]() -> bool {
     const auto enable = common::GetEnv("MS_HCCL_STATUS_SAVE_ENABLE", "false");
     MS_LOG(DEBUG) << "MS_HCCL_STATUS_SAVE_ENABLE: " << enable;

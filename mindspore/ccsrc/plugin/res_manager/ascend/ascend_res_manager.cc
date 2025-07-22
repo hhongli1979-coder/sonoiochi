@@ -398,7 +398,7 @@ void AscendResManager::Destroy() {
   MS_EXCEPTION_IF_NULL(ms_context);
   // destroy hccl things
   if (ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL_WATCHDOG)) {
-    device::ascend::HcomMonitorManager::GetInstance().DestoryHandler();
+    device::ascend::HcclWatchDogManager::GetInstance().DestoryHandler();
     ms_context->set_param<bool>(MS_CTX_ENABLE_HCCL_WATCHDOG, false);
   }
 
