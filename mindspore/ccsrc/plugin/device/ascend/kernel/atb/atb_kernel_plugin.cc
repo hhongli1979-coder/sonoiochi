@@ -66,7 +66,8 @@ KernelModPtr AtbKernelPlugin::BuildKernel(const AnfNodePtr &anf_node) {
 bool AtbKernelPlugin::IsRegisteredKernel(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
   std::string op_name = common::AnfAlgo::GetCNodeName(anf_node);
-  return Factory<ATBKernelMod>::Instance().IsRegistered(op_name);
+  auto ret = Factory<ATBKernelMod>::Instance().IsRegistered(op_name);
+  return ret;
 }
 
 MS_KERNEL_PLUGIN_FACTORY_REG(AtbKernelPlugin, AtbKernelPlugin);

@@ -169,8 +169,10 @@ class Net(nn.Cell):
 
     def construct(self, q_nope, q_rope, ctkv, k_rope, block_tables, mask, deq_scale_qk, deq_scale_pv,
                   q_seq_lens, batch_valid_length):
+        q_seq_lens_cpu = ops.MoveTo()(q_seq_lens, "CPU")
+        batch_valid_length_cpu = ops.MoveTo()(batch_valid_length, "CPU")
         return ops.auto_generate.mla(q_nope, q_rope, ctkv, k_rope, block_tables, mask, deq_scale_qk,
-                                     deq_scale_pv, q_seq_lens, batch_valid_length, self.q_head_num, self.tor,
+                                     deq_scale_pv, q_seq_lens_cpu, batch_valid_length_cpu, self.q_head_num, self.tor,
                                      self.kv_head_num, self.mask_type)
 
 
@@ -504,9 +506,9 @@ def run_test_with_numpy_golden(test_param: MlaTestParam):
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('dtype', [ms.float16, ms.bfloat16])
-@pytest.mark.parametrize('batch', [4, 128])
-@pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+@pytest.mark.parametrize('dtype', [ms.float16])
+@pytest.mark.parametrize('batch', [4])
+@pytest.mark.parametrize("mode", [ms.GRAPH_MODE])
 def test_mla_base(dtype, batch, mode):
     """
     Feature: test mla

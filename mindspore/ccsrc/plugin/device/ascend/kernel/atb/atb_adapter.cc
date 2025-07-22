@@ -151,22 +151,67 @@ void ParamSetter::Update(const std::vector<mindspore::kernel::KernelTensor *> &i
   }
 }
 
-uint64_t GetWorkSpaceSize(atb::Operation *op, atb::VariantPack variant_pack, aclrtStream stream) {
+#include <chrono>
+inline int64_t GetTime() {
+  auto now_time = std::chrono::steady_clock::now();
+  int64_t us_time_stamp = std::chrono::duration_cast<std::chrono::nanoseconds>(now_time.time_since_epoch()).count();
+  return us_time_stamp;
+}
+
+inline std::chrono::steady_clock::time_point GetTime2() {
+  auto now_time = std::chrono::steady_clock::now();
+  return now_time;
+  // int64_t us_time_stamp = std::chrono::duration_cast<std::chrono::nanoseconds>(now_time.time_since_epoch()).count();
+  // return us_time_stamp;
+}
+
+
+uint64_t GetWorkSpaceSize(atb::Operation *op, const atb::VariantPack &variant_pack, aclrtStream stream) {
   MS_EXCEPTION_IF_NULL(op);
   MS_EXCEPTION_IF_NULL(stream);
   uint64_t workspace_size;
+  static int32_t cnt = 0;
+  static float total_time = 0.0;
+
+  // if (cnt >= 10 && (cnt % 20000) == 0) {
+  //   MS_LOG(ERROR) << "ATB Setup time(AVG): " << total_time / (cnt - 10) << " us";
+  // }
+
+  auto tp0 = GetTime2();
   auto ret = op->Setup(variant_pack, workspace_size, GetAtbContext(stream));
+  auto tp1 = GetTime2();
+  auto t0 = std::chrono::duration_cast<std::chrono::nanoseconds>(tp0.time_since_epoch()).count();
+  auto t1 = std::chrono::duration_cast<std::chrono::nanoseconds>(tp1.time_since_epoch()).count();
+  total_time += cnt >= 10 ? (t1 - t0) / 1000.0 : 0;
+  cnt++;
+
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "Setup failed.";
   }
   return workspace_size;
 }
 
-void Launch(atb::Operation *op, atb::VariantPack variant_pack, void *workspace_ptr,
-            std::vector<size_t> workpsace_size_list, aclrtStream stream) {
+void Launch(atb::Operation * const op, const atb::VariantPack &variant_pack, void * const workspace_ptr,
+            const std::vector<size_t> &workpsace_size_list, const aclrtStream &stream) {
   MS_EXCEPTION_IF_NULL(op);
+  static int32_t cnt = 0;
+  static float total_time = 0.0;
+
+  // if (cnt >= 10 && (cnt % 20000) == 0) {
+  //   MS_LOG(ERROR) << "ATB Execute time(AVG): " << total_time / (cnt - 10) << " us";
+  // }
+
+  auto ctx = GetAtbContext(stream);
+  auto tp0 = GetTime2();
+
   auto ret = op->Execute(variant_pack, reinterpret_cast<uint8_t *>(workspace_ptr), workpsace_size_list[0],
                          GetAtbContext(stream));
+  auto tp1 = GetTime2();
+  auto t0 = std::chrono::duration_cast<std::chrono::nanoseconds>(tp0.time_since_epoch()).count();
+  auto t1 = std::chrono::duration_cast<std::chrono::nanoseconds>(tp1.time_since_epoch()).count();
+  total_time += cnt >= 10 ? (t1 - t0) / 1000.0 : 0;
+  cnt++;
+  // MS_LOG(ERROR) << "ATB Execute time 2000 loop: " << (t1 - t0) / 1000.0 / 2000 << " us";
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "Execute failed.";
   }
@@ -175,8 +220,11 @@ void Launch(atb::Operation *op, atb::VariantPack variant_pack, void *workspace_p
 void Launch(atb::Operation *op, atb::VariantPack variant_pack, void *workspace_ptr, size_t workpsace_size,
             aclrtStream stream) {
   MS_EXCEPTION_IF_NULL(op);
+  auto t0 = GetTime();
   auto ret =
     op->Execute(variant_pack, reinterpret_cast<uint8_t *>(workspace_ptr), workpsace_size, GetAtbContext(stream));
+  auto t1 = GetTime();
+  MS_LOG(ERROR) << "ATB Execute2 time: " << (t1 - t0) / 1000.0 << " us";
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "Execute failed.";
   }

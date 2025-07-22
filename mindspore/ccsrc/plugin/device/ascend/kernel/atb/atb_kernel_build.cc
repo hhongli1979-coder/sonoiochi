@@ -83,14 +83,14 @@ bool IsEnableAtb(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node) {
 #ifdef ENABLE_ATB
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->IsEnableInferBoost()) {
-    MS_LOG(INFO) << "Infer boost is enable, set ATB unenable.";
-    return false;
-  }
-  static bool special_format = GetFormatMode() == "0";
-  if (special_format) {
-    return false;
-  }
+  // if (context_ptr->IsEnableInferBoost()) {
+  //   MS_LOG(INFO) << "Infer boost is enable, set ATB unenable.";
+  //   return false;
+  // }
+  // static bool special_format = GetFormatMode() == "0";
+  // if (special_format) {
+  //   return false;
+  // }
   if (kernel_graph->is_from_single_op()) {
     return false;
   }

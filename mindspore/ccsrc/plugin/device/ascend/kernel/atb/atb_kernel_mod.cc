@@ -28,12 +28,22 @@ bool ATBKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::ve
   return true;
 }
 
+#include <chrono>
+inline int64_t GetTime() {
+  auto now_time = std::chrono::steady_clock::now();
+  int64_t us_time_stamp = std::chrono::duration_cast<std::chrono::nanoseconds>(now_time.time_since_epoch()).count();
+  return us_time_stamp;
+}
+
 int ATBKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+  // auto t0 = GetTime();
   auto ret = KernelMod::Resize(inputs, outputs);
   if (UseSimulationApi()) {
     return ret;
   }
   GetWorkSpaceInfo(inputs, outputs);
+  // auto t1 = GetTime();
+  // MS_LOG(ERROR) << "atb resize time: " << (t1 - t0) / 1000.0 << " us";
   return ret;
 }
 
