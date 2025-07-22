@@ -61,6 +61,34 @@ const BaseRef QbmmAllReduceConvertBias::DefinePattern() const {
   return allreduce_ref;
 }
 
+bool SparseQuantAllReduceConvertBias::Init() const {
+  x_ = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(x_ != nullptr, false);
+  w_ = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(w_ != nullptr, false);
+  compress_idx_ = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(compress_idx_ != nullptr, false);
+  scale_ = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(scale_ != nullptr, false);
+  bias_ = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(bias_ != nullptr, false);
+  qbmm_prim_ = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimQuantLinearSparse>);
+  MS_CHECK_TRUE_RET(qbmm_prim_ != nullptr, false);
+  return true;
+}
+
+const BaseRef SparseQuantAllReduceConvertBias::DefinePattern() const {
+  if (!Init()) {
+    MS_LOG(INFO) << "initial member failed.";
+    return {};
+  }
+  VectorRef qbmm_ref({qbmm_prim_, x_, w_, scale_, compress_idx_, bias_});
+  auto is_allreduce = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAllReduce>);
+  MS_CHECK_TRUE_RET(is_allreduce != nullptr, {});
+  VectorRef allreduce_ref({is_allreduce, qbmm_ref});
+  return allreduce_ref;
+}
+
 const AnfNodePtr QbmmAllReduceConvertBias::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                                    const EquivPtr &equiv) const {
   auto ms_context = MsContext::GetInstance();
