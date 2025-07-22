@@ -269,16 +269,6 @@ using TensorPtr = std::shared_ptr<tensor::Tensor>;
 
 enum class StorageType { kDevice, kHost, kFile };
 
-enum class DeviceAddressStatus {
-  kInDevice,
-  kInHost,
-  kInFile,
-  kInDeviceToHost,
-  kInHostToDevice,
-  kInHostToFile,
-  kInFileToHost
-};
-
 // The flag of device address.
 constexpr size_t kDeviceAddressFlagInit = 0;
 // Indicates that it is the device address of ref node.
@@ -336,8 +326,6 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   void set_from_persistent_mem(bool from_persistent_mem);
   bool need_recycle() const;
   void set_need_recycle(bool need_recycle);
-  void set_status(DeviceAddressStatus status);
-  DeviceAddressStatus status() const;
   void *GetMutablePtr() const override;
   // Get the shape vector for Tensor/Sequence/Scalar.
   const ShapeVector &GetShapeVector() const;
@@ -459,8 +447,6 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   // If yes, the device address cannot be reused with the host address in CPU.
   bool is_view_{false};
 
-  // The flag identify where data is stored
-  mutable DeviceAddressStatus status_{DeviceAddressStatus::kInDevice};
   // Move to kernel tensor later.
   // host_shape_/hete_info_/user_data_ will be removed from device address later.
   // The flatten shape(maybe after padding) vector.
