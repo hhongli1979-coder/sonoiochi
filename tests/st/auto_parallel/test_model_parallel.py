@@ -22,7 +22,7 @@ def test_msrun_model_parallel_model_programming():
     Description: Train in Model.train way using AutoParallel(cell)
     Expectation: The difference between the new loss and the baseline loss is in line with expectations.
     """
-    ret = os.system("export GLOG_v=2 && msrun --worker_num=8 --local_worker_num=8 "
+    ret = os.system("export GLOG_v=1 && msrun --worker_num=8 --local_worker_num=8 "
                     "--master_addr=127.0.0.1 --master_port=10807 "
                     "--join=True --log_dir=./model_parallel_logs/model_programming_1_1_1_2 pytest -s -v "
                     "model_parallel.py::test_model_parallel_model_programming")
@@ -35,7 +35,7 @@ def test_msrun_model_parallel_functional_programming():
     Description: Train in functional programming way using AutoParallel(cell)
     Expectation: The difference between the new loss and the baseline loss is in line with expectations.
     """
-    ret = os.system("export GLOG_v=2 && msrun --worker_num=8 --local_worker_num=8 "
+    ret = os.system("export GLOG_v=1 && msrun --worker_num=8 --local_worker_num=8 "
                     "--master_addr=127.0.0.1 --master_port=10807 "
                     "--join=True --log_dir=./model_parallel_logs/functional_programming_1_1_1_2 pytest -s -v "
                     "model_parallel.py::test_model_parallel_functional_programming")
@@ -48,7 +48,7 @@ def test_msrun_data_parallel_model_programming():
     Description: Train in Model.train way using AutoParallel(cell)
     Expectation: The difference between the new loss and the baseline loss is in line with expectations.
     """
-    ret = os.system("export GLOG_v=2 && msrun --worker_num=8 --local_worker_num=8 "
+    ret = os.system("export GLOG_v=1 && msrun --worker_num=8 --local_worker_num=8 "
                     "--master_addr=127.0.0.1 --master_port=10807 "
                     "--join=True --log_dir=./model_parallel_logs/model_programming_8_1_1_1 pytest -s -v "
                     "model_parallel.py::test_data_parallel_model_programming")
@@ -61,7 +61,7 @@ def test_msrun_data_parallel_functional_programming():
     Description: Train in functional programming way using AutoParallel(cell)
     Expectation: The difference between the new loss and the baseline loss is in line with expectations.
     """
-    ret = os.system("export GLOG_v=2 && msrun --worker_num=8 --local_worker_num=8 "
+    ret = os.system("export GLOG_v=1 && msrun --worker_num=8 --local_worker_num=8 "
                     "--master_addr=127.0.0.1 --master_port=10807 "
                     "--join=True --log_dir=./model_parallel_logs/functional_programming_8_1_1_1 pytest -s -v "
                     "model_parallel.py::test_data_parallel_functional_programming")

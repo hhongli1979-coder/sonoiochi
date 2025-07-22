@@ -22,7 +22,7 @@ def test_msrun_data_strategy_dataset_parallel():
     Description: Test interface AutoParallel(cell).dataset_strategy("data_parallel")
     Expectation: The difference between the new loss and the baseline loss is in line with expectations.
     '''
-    ret = os.system("export GLOG_v=2 && msrun --worker_num=8 --local_worker_num=8 "
+    ret = os.system("export GLOG_v=1 && msrun --worker_num=8 --local_worker_num=8 "
                     "--master_addr=127.0.0.1 --master_port=10807 "
                     "--join=True --log_dir=./dataset_strategy_logs/data_parallel pytest -s -v "
                     "dataset_strategy.py::test_dataset_strategy_data_parallel")
@@ -35,7 +35,7 @@ def test_msrun_data_strategy_fullbatch():
     Description: Test interface AutoParallel(cell).dataset_strategy("full_batch")
     Expectation: The difference between the new loss and the baseline loss is in line with expectations.
     '''
-    ret = os.system("export GLOG_v=2 && msrun --worker_num=8 --local_worker_num=8 "
+    ret = os.system("export GLOG_v=1 && msrun --worker_num=8 --local_worker_num=8 "
                     "--master_addr=127.0.0.1 --master_port=10807 "
                     "--join=True --log_dir=./dataset_strategy_logs/full_batch pytest -s -v "
                     "dataset_strategy.py::test_dataset_strategy_full_batch")
@@ -48,7 +48,7 @@ def test_msrun_dataset_strategy_2_1_1_2_1():
     Description: Test interface AutoParallel(cell).dataset_strategy(((2,1,1),(2,1)))
     Expectation: The difference between the new loss and the baseline loss is in line with expectations.
     '''
-    ret = os.system("export GLOG_v=2 && msrun --worker_num=8 --local_worker_num=8 "
+    ret = os.system("export GLOG_v=1 && msrun --worker_num=8 --local_worker_num=8 "
                     "--master_addr=127.0.0.1 --master_port=10807 "
                     "--join=True --log_dir=./dataset_strategy_logs/2_1_1_2_1 pytest -s -v "
                     "dataset_strategy.py::test_dataset_strategy_using_tuple")
