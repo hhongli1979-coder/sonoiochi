@@ -249,7 +249,7 @@ static const std::map<ProfilerEvent, std::string> kProfilerEventString = {
 
 // Match PROFILER_START to use.
 #define PROFILER_END(start_time, module, event, op_name, is_inner_event, ...)                                          \
-  [&](const auto &... args) {                                                                                          \
+  [&](const auto &...args) {                                                                                           \
     if (MS_UNLIKELY(mindspore::runtime::ProfilerAnalyzer::GetInstance().profiler_enable())) {                          \
       auto end_time = mindspore::runtime::ProfilerAnalyzer::GetInstance().GetTimeStamp();                              \
       auto brief_name = mindspore::runtime::ProfilerAnalyzer::GetInstance().GetBriefName(op_name);                     \
@@ -263,7 +263,7 @@ static const std::map<ProfilerEvent, std::string> kProfilerEventString = {
           std::vector<ShapeVector> input_shapes;                                                                       \
           std::vector<std::string> input_types;                                                                        \
           for (auto &tensor : input_tensor) {                                                                          \
-            input_shapes.emplace_back(tensor->host_shape());                                                           \
+            input_shapes.emplace_back(tensor->GetShapeVector());                                                       \
             input_types.emplace_back(tensor->GetType()->ToString());                                                   \
           }                                                                                                            \
           mindspore::runtime::ProfilerAnalyzer::GetInstance().RecordShapesData(brief_name, input_shapes, input_types); \
