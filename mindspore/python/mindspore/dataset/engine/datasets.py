@@ -574,6 +574,12 @@ class Dataset:
                     create shared memory, and represents ``output_columns`` use the second element as the
                     unit to create shared memory.
 
+        .. warning::
+            `batch` uses `dill` module implicitly in multiprocessing `spawn` mode to serialize/deserialize
+            `per_batch_map`, which is known to be insecure. It is possible to construct malicious pickle data
+            which will execute arbitrary code during unpickling. Never load data that could have come from
+            untrusted sources, or has been tampered with.
+
         Returns:
             Dataset, a new dataset with the above operation applied.
 
@@ -884,6 +890,12 @@ class Dataset:
                   Default: ``None``.
 
                 - offload (bool, optional): Flag to indicate whether offload is used. Default: ``None``.
+
+        .. warning::
+            `map` uses `dill` module implicitly in multiprocessing `spawn` mode to serialize/deserialize `operations`,
+            which is known to be insecure. It is possible to construct malicious pickle data which will
+            execute arbitrary code during unpickling. Never load data that could have come from untrusted sources,
+            or has been tampered with.
 
         Note:
             - Input `operations` accepts TensorOperations defined in mindspore.dataset part, plus user-defined
@@ -3145,12 +3157,14 @@ def _worker_loop(quit_signal, operations, worker_id, op_type, key, video_backend
 
         # execute the pyfunc
         try:
-            # execute the first operation, the input parameter need to be unpacked
-            py_func_output = operations[0](*py_func_input)
+            py_func_output = py_func_input
 
             # execute the remaining operations
-            for idx in range(len(operations) - 1):
-                py_func_output = operations[idx + 1](py_func_output)
+            for idx in range(len(operations)):
+                if isinstance(py_func_output, tuple):
+                    py_func_output = operations[idx](*py_func_output)
+                else:
+                    py_func_output = operations[idx](py_func_output)
 
             # << send procedure <<
             # the result is None
@@ -3741,6 +3755,9 @@ class MapDataset(UnionBaseDataset):
         # c_op(s) + py_op(s) / PyFunc  false                   yes
         # c_op(s) + py_op(s) / PyFunc  true                    no
         run_in_thread = not self.python_multiprocessing or (count_pyfunc == 0 and count_py_ops == 0) or get_debug_mode()
+
+        if self.python_multiprocessing and platform.system().lower() == 'windows':
+            run_in_thread = True
 
         if count_new_transforms + count_pyfunc == len(operations):
             prev_op = None

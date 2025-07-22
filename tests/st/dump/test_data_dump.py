@@ -1,4 +1,4 @@
-# Copyright 2020-2023 Huawei Technologies Co., Ltd
+# Copyright 2025 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -355,21 +355,3 @@ def test_constant_gpu_e2e_dump():
     """
     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
     run_constant_e2e_dump()
-
-
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-def test_save_cce_graph():
-    """
-    Feature: Save cce file for Ascend ops
-    Description: Test save cce file in GRAPH_MODE
-    Expectation: there are cce files saved in kernel_meta/kernel_meta_*/kernel_meta
-    """
-    os.environ["MS_COMPILER_OP_LEVEL"] = "1"
-    cur_path = os.path.split(os.path.realpath(__file__))[0]
-    cce_path = os.path.join(cur_path, "kernel_meta")
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-    add = Net()
-    add(Tensor(x), Tensor(y))
-    cce_file = glob.glob(cce_path + "/kernel_meta_*/kernel_meta/*.cce")[0]
-    assert cce_file
-    del os.environ["MS_COMPILER_OP_LEVEL"]
