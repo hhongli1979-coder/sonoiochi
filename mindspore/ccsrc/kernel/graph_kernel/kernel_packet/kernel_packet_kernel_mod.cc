@@ -124,8 +124,7 @@ int KernelPacketKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
       auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
       MS_EXCEPTION_IF_NULL(res_manager);
       auto device_address = res_manager->CreateDeviceAddress();
-      inputs_cache_[i] =
-        std::make_shared<KernelTensor>(device_address, shape, ori->GetType(), kValueAny, ShapeVector{});
+      inputs_cache_[i] = std::make_shared<KernelTensor>(device_address, shape, ori->GetType(), kValueAny);
       if (inputs_cache_[i]->user_data() == nullptr) {
         inputs_cache_[i]->set_user_data(std::make_shared<UserData>());
       }
