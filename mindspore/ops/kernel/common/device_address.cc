@@ -145,12 +145,7 @@ std::string DeviceAddress::ToString() const {
 
 const void *DeviceAddress::GetPtr() const { return GetDevicePtr(); }
 
-void DeviceAddress::set_ptr(void *ptr) {
-  pointer_ref_count_->set_ptr(ptr);
-  if (ptr != nullptr) {
-    status_ = DeviceAddressStatus::kInDevice;
-  }
-}
+void DeviceAddress::set_ptr(void *ptr) { pointer_ref_count_->set_ptr(ptr); }
 
 size_t DeviceAddress::GetSize() const {
   if (tensor_storage_info_ && (tensor_storage_info_->ori_size != 0)) {
@@ -194,10 +189,6 @@ void DeviceAddress::set_from_persistent_mem(bool from_persistent_mem) { from_per
 bool DeviceAddress::need_recycle() const { return need_recycle_; }
 
 void DeviceAddress::set_need_recycle(bool need_recycle) { need_recycle_ = need_recycle; }
-
-void DeviceAddress::set_status(DeviceAddressStatus status) { status_ = status; }
-
-DeviceAddressStatus DeviceAddress::status() const { return status_; }
 
 void *DeviceAddress::GetMutablePtr() const { return GetDevicePtr(); }
 
