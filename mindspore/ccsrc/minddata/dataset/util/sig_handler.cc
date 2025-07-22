@@ -122,8 +122,6 @@ void SIGTERMHandler(int signal, siginfo_t *info, void *context) {
     _exit(EXIT_FAILURE);
   }
 
-  MS_LOG(INFO) << "Got SIGTERM signal from process: " << info->si_pid;
-
   // release the shm & msg when the main process is killed
   ReleaseShmAndMsg();
 
@@ -158,8 +156,6 @@ void SIGBUSHandler(int signal, siginfo_t *info, void *context) {
     _exit(EXIT_FAILURE);
   }
 
-  MS_LOG(INFO) << "Got SIGBUS signal from process: " << info->si_pid;
-
   if (info->si_code == BUS_ADRERR) {
     MS_LOG(ERROR) << "Unexpected bus error encountered in process: " << std::to_string(getpid())
                   << ". Non-existent physical address. This might be caused by insufficient shared memory. "
@@ -190,8 +186,6 @@ void SIGCHLDHandler(int signal, siginfo_t *info, void *context) {
     MS_LOG(ERROR) << "SIGCHLDHandler expects SIGCHLD signal, but got: " << strsignal(signal);
     _exit(EXIT_FAILURE);
   }
-
-  MS_LOG(INFO) << "Got SIGCHLD signal from process: " << info->si_pid;
 
   for (auto &worker_group : worker_groups) {
     auto &pids = worker_group.second;
@@ -262,7 +256,6 @@ void RegisterHandlers() {
 
 void RegisterMainHandlers() {
 #if !defined(_WIN32) && !defined(_WIN64)
-  SetSignalHandler(SIGINT, &SIGINTHandler, nullptr);
   SetSignalHandler(SIGBUS, &SIGBUSHandler, nullptr);
   SetSignalHandler(SIGCHLD, &SIGCHLDHandler, nullptr);
 #endif

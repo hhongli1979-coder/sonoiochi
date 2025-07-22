@@ -537,7 +537,7 @@ bool MsContext::IsKByKExecutorMode() {
     CheckHcclBufferSize(jit_level);
   }
 
-  if (jit_status_ != JitStatus::kNotJit && PhaseManager::GetInstance().GetJitBackend() == kBackendGE) {
+  if (PhaseManager::GetInstance().GetJitBackend() == kBackendGE) {
     MS_LOG(INFO) << "Enable graph_sink executor for ge backend.";
     return false;
   }
@@ -676,11 +676,9 @@ void MsContext::SetMsInternalEnableCustomKernelList() {
   const std::string kDefaultEnabledOpList =
     "MatMul,RmsNorm,Add,Sub,FlashAttentionScore,PagedAttention,PagedAttentionMask,AddRmsNorm,AddLayerNorm,"
     "MatMulAllReduce,InferenceMatmulSplit,AddRmsNormQuantV2,InferenceSwiGLU,QbmmAllReduceAdd,QbmmAdd,"
-    "AddRmsNormDynamicQuant,MatMulElemwise,RmsNormQuant,MatMulSigmoidCastAdd,SwiGLUDynamicQuant";
-  const std::string k310pDefaultEnabledOpList =
-    "MatMul,QuantBatchMatmul,QuantLinearSparse,QbmmAllReduceAdd,QbmmAdd,InferenceGatedFFN,MatMulElemwise,"
-    "AddRmsNormDynamicQuant,RmsNormQuant,MatMulSigmoidCastAdd,TransposeBatchMatmulTranspose,"
+    "AddRmsNormDynamicQuant,MatMulElemwise,RmsNormQuant,MatMulSigmoidCastAdd,TransposeBatchMatmulTranspose,"
     "FusedAddTopKDiv,SwiGLUDynamicQuant,SwiGLUReshapeDynamicQuant,QbmmAllReduceConvertBias";
+  const std::string k310pDefaultEnabledOpList = "QuantBatchMatmul,QuantLinearSparse,InferenceGatedFFN";
   auto internal_op_boost_env = common::GetEnv("MS_ENABLE_INTERNAL_BOOST");
   bool is_enable_internal_op = true;
   bool is_310p = ascend_soc_version() == "ascend310p";
@@ -715,7 +713,7 @@ void MsContext::SetMsInternalEnableCustomKernelList() {
     }
   }
 
-  MS_LOG(INFO) << "Enable internal kernel list: " << SetToString(ms_internal_enable_custom_kernel_list_);
+  MS_LOG(DEBUG) << "Enable internal kernel list: " << SetToString(ms_internal_enable_custom_kernel_list_);
 }
 
 bool MsContext::IsEnableInferBoost() {
@@ -735,7 +733,7 @@ bool MsContext::IsEnableInferBoost() {
   }
 
   if (enable_infer_boost_) {
-    MS_LOG(INFO) << "MSContext enable ms infer boost";
+    MS_LOG(DEBUG) << "MSContext enable ms infer boost";
     SetMsInternalEnableCustomKernelList();
     common::SetEnv("ASDOPS_LOG_LEVEL", "ERROR", 0);
     common::SetEnv("ASDOPS_LOG_TO_STDOUT", "1", 0);

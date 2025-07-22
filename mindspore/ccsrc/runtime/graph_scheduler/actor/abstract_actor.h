@@ -59,6 +59,9 @@ constexpr size_t kOutputDataFlagBetweenFusion = 8;
 // Indicates that the output data destination is the fusion actor, and needs to use the fusion output index.
 constexpr size_t kOutputDataFlagToFusion = 16;
 
+constexpr size_t kDeviceContextsNumOne = 1;
+constexpr size_t kDeviceContextsNumTwo = 2;
+
 // Counter for callback.
 class CallbackCounter {
  public:
@@ -152,7 +155,9 @@ class AbstractActor : public OpRTActor<KernelTensor> {
   const std::vector<std::pair<size_t, ParameterInfo>> &parameter_indexs() const { return parameter_indexs_; }
 
   // Reset state for UCE.
-  virtual void ResetState() { MS_LOG(INFO) << "Actor " << GetAID().Name() << " no need to reset state."; }
+  virtual void ResetState(OpContext<KernelTensor> *const context) {
+    MS_LOG(INFO) << "Actor " << GetAID().Name() << " no need to reset state.";
+  }
   virtual void IncreaseNewRefCounts(OpContext<KernelTensor> *const context);
   virtual void IncreaseNewRefCount(const OpData<KernelTensor> *op_data) const;
 
