@@ -474,7 +474,7 @@ void KernelRuntime::RunOpAssignOutputMemory(const AnfNodePtr &kernel,
     auto output_type = AnfAlgo::GetOutputDeviceDataType(kernel, i);
     auto device_address = CreateDeviceAddress(nullptr, output_sizes[i], output_format, output_type, {kernel, i});
     MS_EXCEPTION_IF_NULL(device_address);
-    device_address->set_host_shape(AnfAlgo::GetRuntimePaddingShape(kernel, i));
+    device_address->SetShapeVector(AnfAlgo::GetRuntimePaddingShape(kernel, i));
     if (is_gradient_out) {
       device_address->set_from_persistent_mem(true);
     }
@@ -656,7 +656,7 @@ void KernelRuntime::GetDeviceAddress(const AnfNodePtr &item,
 
   if (*device_address != nullptr && (*device_address)->GetPtr() == nullptr) {
     auto tensor_size = AnfAlgo::GetOutputTensorMemSize(item, index);
-    (*device_address)->set_host_shape(AnfAlgo::GetRuntimePaddingShape(item, index));
+    (*device_address)->SetShapeVector(AnfAlgo::GetRuntimePaddingShape(item, index));
     MS_LOG(INFO) << "Assign Static Memory for Input node, size:" << tensor_size
                  << " node:" << item->fullname_with_scope() << " debug:" << item->DebugString() << " index: " << index;
     if (!graph.has_flag(kFlagEnableZeroCopyInGraph)) {
@@ -735,8 +735,8 @@ void KernelRuntime::UpdateSingleRefNodeMem(const CNodePtr &kernel, const session
         if (reverse) {
           AnfAlgo::SetOutputAddr(cur_node_output_addr, origin_pair.second, origin_pair.first);
         } else {
-          if (!cur_node_output_kernel_tensor->host_shape().empty()) {
-            origin_node_output_kernel_tensor->set_host_shape(cur_node_output_kernel_tensor->host_shape());
+          if (!cur_node_output_kernel_tensor->GetShapeVector().empty()) {
+            origin_node_output_addr->SetShapeVector(cur_node_output_kernel_tensor->GetShapeVector());
           }
           AnfAlgo::SetOutputAddr(origin_node_output_addr, i, kernel);
         }
@@ -824,7 +824,7 @@ void KernelRuntime::AssignCommunicationNodeOutputMem(MemType type, const AnfNode
     } else {
       address->set_ptr(output_ptr);
     }
-    address->set_host_shape(AnfAlgo::GetRuntimePaddingShape(node, j));
+    address->SetShapeVector(AnfAlgo::GetRuntimePaddingShape(node, j));
     AnfAlgo::SetOutputAddr(address, j, node);
     output_ptr += align_size_list[j];
   }
@@ -946,7 +946,7 @@ void KernelRuntime::AssignNodeOutputMem(MemType type, const AnfNodePtr &node, in
     } else {
       MS_LOG(DEBUG) << "Skip mem alloc for device address:" << device_address << " node:" << node->DebugString();
     }
-    device_address->set_host_shape(AnfAlgo::GetRuntimePaddingShape(node, i));
+    device_address->SetShapeVector(AnfAlgo::GetRuntimePaddingShape(node, i));
     AnfAlgo::SetOutputAddr(device_address, i, node);
   }
 }
@@ -1011,7 +1011,7 @@ void KernelRuntime::AssignValueNodeTensor(const ValueNodePtr &value_node, const 
       address = CreateDeviceAddress(nullptr, node_size, output_format, output_type_id, {value_node, output_idx});
     }
     MS_EXCEPTION_IF_NULL(address);
-    address->set_host_shape(AnfAlgo::GetRuntimePaddingShape(value_node, output_idx));
+    address->SetShapeVector(AnfAlgo::GetRuntimePaddingShape(value_node, output_idx));
     address->set_from_persistent_mem(true);
     if (ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER) &&
         !mem_manager_->MallocMemFromMemPool(address, node_size)) {

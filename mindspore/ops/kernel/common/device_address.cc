@@ -110,7 +110,6 @@ DeviceAddress::DeviceAddress(const DeviceAddress &other) {
   shape_vector_ = other.shape_vector_;
   padding_type_ = other.padding_type();
   is_view_ = other.is_view();
-  host_shape_ = other.host_shape();
   SetDevicePtrDeleter();
 }
 
@@ -312,10 +311,6 @@ void DeviceAddress::Swap(DeviceAddress *other) {
   SetDevicePtr(nullptr);
   this->set_from_mem_pool(false);
 }
-
-const ShapeVector &DeviceAddress::host_shape() const { return host_shape_; }
-
-void DeviceAddress::set_host_shape(const ShapeVector &host_shape) { host_shape_ = host_shape; }
 
 HeterogeneousInfoPtr DeviceAddress::heterogeneous_info() const { return hete_info_; }
 
