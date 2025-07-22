@@ -314,9 +314,9 @@
   "Compile_Ascend_ARM_CentOS": {
     "DIR_ARRAY": [
       "version.txt",
+      ".jenkins/task/config/cann_version.txt",
       "build.sh",
       "akg",
-      "graphengine",
       "mstt",
       "CMakeLists.txt",
       ".gitignore",
@@ -693,7 +693,6 @@
       "build.sh",
       "mindspore/core/CMakeLists.txt",
       "akg",
-      "graphengine",
       "mstt",
       "CMakeLists.txt",
       ".gitignore",
