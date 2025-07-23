@@ -490,6 +490,8 @@ bool EnableAsyncInfer();
 
 bool EnableTraceMemory();
 
+bool EnableCaptureGraph();
+
 void ResetPipelineStatus();
 void ResetTraceMemoryStatus();
 void ResetPipelineAndTraceMemoryStatus();
