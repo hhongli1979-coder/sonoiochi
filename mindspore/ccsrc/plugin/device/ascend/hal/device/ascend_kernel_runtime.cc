@@ -67,20 +67,6 @@ void IntHandler(int, siginfo_t *, void *) {
   MS_LOG(WARNING) << "Process " << this_pid << " receive KeyboardInterrupt signal.";
   (void)kill(this_pid, SIGTERM);
 }
-
-void AscendEnableDynamicRuntimeCache(const session::KernelGraph *graph) {
-  const auto &node_list = FuncGraph::TopoSort(graph->get_return());
-  for (auto &node : node_list) {
-    MS_EXCEPTION_IF_NULL(node);
-    auto kernel_info = node->kernel_info();
-    if (!kernel_info) {
-      continue;
-    }
-    MS_EXCEPTION_IF_NULL(kernel_info);
-    auto runtime_cache = kernel_info->runtime_cache();
-    runtime_cache.runtime_cache().set_is_valid(true);
-  }
-}
 }  // namespace
 
 struct TbeLaunchKernelModRegister {
@@ -90,23 +76,7 @@ struct TbeLaunchKernelModRegister {
         MS_EXCEPTION_IF_NULL(kernel);
         MS_EXCEPTION_IF_NULL(kernel_mod);
         MS_EXCEPTION_IF_NULL(workspaces);
-        auto workspace_size_list = kernel_mod->GetWorkspaceSizeList();
-        auto ms_context = MsContext::GetInstance();
-        MS_EXCEPTION_IF_NULL(ms_context);
-        auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-        auto runtime_instance = KernelRuntimeManager::Instance().GetSingleKernelRuntime(kAscendDevice, device_id);
-        MS_EXCEPTION_IF_NULL(runtime_instance);
-        for (auto size : workspace_size_list) {
-          auto device_address_ptr = std::make_shared<DeviceAddress>(nullptr, size, kAscendDevice, device_id);
-          device_address_ptr->set_is_ptr_persisted(true);
-          auto ret = runtime_instance->GetMemoryManager()->MallocMemFromMemPool(device_address_ptr, size);
-          if (!ret) {
-            MS_LOG_WITH_NODE(EXCEPTION, kernel)
-              << "MallocMem from memory pool failed. Node info :" << kernel->fullname_with_scope();
-          }
-          const KernelTensorPtr &workspace = std::make_shared<KernelTensor>(device_address_ptr);
-          (void)workspaces->emplace_back(workspace.get());
-        }
+        MS_LOG(EXCEPTION) << "Not supported.";
       });
   }
   TbeLaunchKernelModRegister(const TbeLaunchKernelModRegister &) = delete;
@@ -295,32 +265,15 @@ bool AscendKernelRuntime::Init() {
 
 DeviceAddressPtr AscendKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
                                                           TypeId type_id) const {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  auto ascend_device_address_ptr =
-    std::make_shared<DeviceAddress>(device_ptr, device_size, format, type_id, kAscendDevice, device_id);
-  MS_EXCEPTION_IF_NULL(ascend_device_address_ptr);
-  ascend_device_address_ptr->set_is_ptr_persisted(true);
-  return ascend_device_address_ptr;
+  MS_LOG(EXCEPTION) << "Not supported.";
+  return nullptr;
 }
 
 DeviceAddressPtr AscendKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
                                                           TypeId type_id, const KernelWithIndex &node_index) const {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  MS_LOG(EXCEPTION) << "Not supported.";
 
-  const auto kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
-    {node_index.first, node_index.second}, device_ptr, device_size, format, type_id, {}, kAscendDevice, device_id);
-  auto ascend_device_address_ptr = kernel_tensor->device_address();
-  MS_EXCEPTION_IF_NULL(ascend_device_address_ptr);
-  kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(node_index.first));
-
-  ascend_device_address_ptr->SetNodeIndex(node_index.first, node_index.second);
-  ascend_device_address_ptr->set_is_ptr_persisted(true);
-
-  return ascend_device_address_ptr;
+  return nullptr;
 }
 
 bool AscendKernelRuntime::Run(const session::KernelGraph &graph, bool is_task_sink) {
@@ -400,77 +353,8 @@ KernelTensorPtr AscendKernelRuntime::GetInternalKernelTensor(const session::Kern
 }
 
 bool AscendKernelRuntime::RunDynamicKernelAsync(const session::KernelGraph &graph) {
-  MS_LOG(INFO) << "RunExecutorAsync start. GraphId:" << graph.graph_id();
-  AscendEnableDynamicRuntimeCache(&graph);
-
-  const auto &kernels = graph.execution_order();
-  for (const auto &kernel : kernels) {
-    MS_EXCEPTION_IF_NULL(kernel);
-    if (common::AnfAlgo::GetCNodeName(kernel) == kMemSetOpName) {
-      continue;
-    }
-    auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
-    MS_EXCEPTION_IF_NULL(kernel_mod);
-    auto depends = abstract::GetValueDependArgIndices(kernel);
-    if (!depends.empty() || AnfAlgo::GetKernelType(kernel) == KernelType::HCCL_KERNEL) {
-      MS_LOG(INFO) << "Match Dynamic Kernel, Start SyncStream";
-      if (!SyncStream()) {
-        MS_LOG(ERROR) << "SyncStream failed";
-        return false;
-      }
-    }
-
-    if (common::AnfAlgo::IsDynamicShape(kernel)) {
-      opt::InferOp(kernel);
-      auto inputs = AnfAlgo::GetOrCreateAllInputKernelTensors(kernel);
-      auto outputs = AnfAlgo::GetOrCreateAllOutputKernelTensors(kernel);
-      (void)kernel_mod->Resize(inputs, outputs);
-    }
-    KernelLaunchInfo kernel_launch_info;
-    device::KernelRuntime::GenLaunchArgs(*kernel_mod, kernel, &kernel_launch_info);
-    // allocate workspace size
-    std::vector<KernelTensor *> workspaces;
-    if (common::AnfAlgo::IsDynamicShape(kernel) && AnfAlgo::GetKernelType(kernel) == KernelType::TBE_KERNEL) {
-      auto workspace_size_list = kernel_mod->GetWorkspaceSizeList();
-      auto ms_context = MsContext::GetInstance();
-      MS_EXCEPTION_IF_NULL(ms_context);
-      auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-      auto runtime_instance = KernelRuntimeManager::Instance().GetSingleKernelRuntime(kAscendDevice, device_id);
-      MS_EXCEPTION_IF_NULL(runtime_instance);
-
-      for (auto size : workspace_size_list) {
-        auto device_address_ptr = std::make_shared<DeviceAddress>(nullptr, size, kAscendDevice, device_id);
-        MS_EXCEPTION_IF_NULL(device_address_ptr);
-        device_address_ptr->set_is_ptr_persisted(true);
-        auto device_ptr = runtime_instance->MallocMem(MemType::kDynamicMem, size, device_address_ptr);
-        if (device_ptr == nullptr) {
-          MS_LOG_WITH_NODE(EXCEPTION, kernel)
-            << "MallocMem from memory pool failed. Node info :" << kernel->fullname_with_scope();
-        }
-
-        const auto &workspace = std::make_shared<KernelTensor>(device_address_ptr);
-        (void)workspaces.emplace_back(workspace.get());
-      }
-    } else {
-      workspaces = kernel_launch_info.workspaces_;
-    }
-    auto ret = kernel_mod->Launch(kernel_launch_info.inputs_, workspaces, kernel_launch_info.outputs_,
-                                  AscendStreamMng::GetInstance().default_stream());
-    if (!ret) {
-      MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
-      return false;
-    }
-    if (common::AnfAlgo::IsDynamicShape(kernel)) {
-      kernel::UpdateNodeShape(kernel);
-    }
-  }
-
-  if (!SyncStream()) {
-    MS_LOG(ERROR) << "SyncStream failed";
-    return false;
-  }
-
-  return true;
+  MS_LOG(EXCEPTION) << "Not supported.";
+  return false;
 }
 
 bool AscendKernelRuntime::RunTask(const session::KernelGraph &graph) {

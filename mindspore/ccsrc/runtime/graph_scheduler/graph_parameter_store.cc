@@ -271,7 +271,7 @@ void GraphParameterStore::ReleaseData() {
     if (kernel_tensor != nullptr) {
       auto &device_tensor = kernel_tensor->device_address();
       if (device_tensor != nullptr && device_tensor->new_ref_count() == SIZE_MAX &&
-          !device_tensor->is_ptr_persisted()) {
+          !kernel_tensor->is_ptr_persisted()) {
         MS_LOG(DEBUG) << "Set store device tensor: " << device_tensor.get() << " ptr null, outer idx: " << index.first
                       << ", inner idx: " << index.second << ", info: " << kernel_tensor->ToString();
         release_data_info_[{position}] = {kernel_tensor->GetType(), device_tensor->GetNodeIndex()};

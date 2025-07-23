@@ -194,7 +194,7 @@ void OutputActor::FreeSummaryNodeMem() {
                                                    << " index:" << index << " device address:" << output_device_addr;
       continue;
     }
-    if (!IsOutputAddressPersisted(output_device_addr.get(), summary_nodes_[i])) {
+    if (!IsOutputAddressPersisted(output_kernel_tensor, summary_nodes_[i])) {
       FreeMemoryByDeviceContext(output_kernel_tensor->device_address().get(), nullptr);
     }
   }
@@ -658,7 +658,7 @@ void OutputActor::HandleOutput() {
     MS_EXCEPTION_IF_NULL(device_context);
     MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
     // If the output node whose output address ptr can't be changed, then alloc the new device memory and copy the data:
-    if (IsOutputAddressPersisted(device_tensor.get(), output_nodes_[i])) {
+    if (IsOutputAddressPersisted(kernel_tensor, output_nodes_[i])) {
       if (repeat_index.find(i) != repeat_index.end() && i > repeat_index[i] && outputs_[repeat_index[i]] != nullptr) {
         const auto &src_address = std::dynamic_pointer_cast<DeviceTensor>(outputs_[repeat_index[i]]->device_address());
         MS_EXCEPTION_IF_NULL(src_address);

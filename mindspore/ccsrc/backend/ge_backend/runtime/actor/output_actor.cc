@@ -118,7 +118,7 @@ void OutputActor::FreeOutputNodeMem() {
     if ((output_node == nullptr) || (output_device_tensor == nullptr) || (output_device_tensor->GetPtr() == nullptr)) {
       continue;
     }
-    if (!IsOutputAddressPersisted(output_device_tensor.get(), output_nodes_[i])) {
+    if (!IsOutputAddressPersisted(output_kernel_tensor, output_nodes_[i])) {
       FreeMemoryByDeviceContext(output_device_tensor.get());
     }
   }
@@ -131,11 +131,15 @@ void OutputActor::FreeSummaryNodeMem() {
     if (summary_node == nullptr) {
       continue;
     }
-    auto output_device_addr = AnfAlgo::GetMutableOutputAddr(summary_node, index, false);
+    auto output_kernel_tensor = AnfAlgo::GetOutputKernelTensor(summary_node, index, false);
+    if (output_kernel_tensor == nullptr) {
+      continue;
+    }
+    auto output_device_addr = output_kernel_tensor->device_address();
     if ((output_device_addr == nullptr) || (output_device_addr->GetPtr() == nullptr)) {
       continue;
     }
-    if (!IsOutputAddressPersisted(output_device_addr.get(), summary_nodes_[i])) {
+    if (!IsOutputAddressPersisted(output_kernel_tensor, summary_nodes_[i])) {
       FreeMemoryByDeviceContext(output_device_addr.get());
     }
   }
@@ -459,7 +463,7 @@ void OutputActor::UpdateOutputDeviceAddress() {
     MS_EXCEPTION_IF_NULL(res_manager);
 
     // If the output node whose output address ptr can't be changed, then alloc the new device memory and copy the data:
-    if (IsOutputAddressPersisted(device_tensor.get(), output_nodes_[i])) {
+    if (IsOutputAddressPersisted(output_kernel_tensors_[i], output_nodes_[i])) {
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, GetAID().Name(), memory::mem_pool::MemType::kOther,
                                                      tensor_device_address->GetSize(), tensor_device_address.get());
       if (!res_manager->AllocateMemory(tensor_device_address.get(), kDefaultStreamIndex)) {

@@ -1438,7 +1438,7 @@ void GEBackend::ConstructInputsRefMode(const KernelGraphPtr &func_graph, const V
         // for weight value update in python
         SetTensorUpdateCallback(flatten_tensors[j]);
 
-        device_tensor->set_is_ptr_persisted(true);
+        kernel_tensor->set_is_ptr_persisted(true);
         if (host_tensor_address == device_tensor) {
           continue;
         }
@@ -1610,10 +1610,11 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
     kernel_tensor->set_managed_by_somas(output_kernel_tensor->managed_by_somas());
     // SetShape will calculate a default size by host shape, need to set real device size for special format.
     kernel_tensor->set_size(output_addr->GetSize());
-    auto tensor_device_address = graph_executor_->CreateDeviceAddress(kernel_tensor, output_addr->is_ptr_persisted());
+    auto tensor_device_address =
+      graph_executor_->CreateDeviceAddress(kernel_tensor, output_kernel_tensor->is_ptr_persisted());
     MS_EXCEPTION_IF_NULL(tensor_device_address);
 
-    if (output_addr->is_ptr_persisted()) {
+    if (output_kernel_tensor->is_ptr_persisted()) {
       // device_tensor persisted or format not same -> device_copy
       if (!Copy(tensor_device_address, output_addr)) {
         MS_LOG(EXCEPTION) << "Sync data error.";

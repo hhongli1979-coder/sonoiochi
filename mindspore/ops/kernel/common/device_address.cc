@@ -173,12 +173,6 @@ void DeviceAddress::set_from_mem_pool(bool from_mem_pool) const {
 
 void DeviceAddress::set_communication_ptr(uint8_t *communication_ptr) { MS_LOG(EXCEPTION) << "Not implemented error."; }
 
-bool DeviceAddress::is_ptr_persisted() const { return pointer_ref_count_->is_ptr_persisted(); }
-
-void DeviceAddress::set_is_ptr_persisted(bool is_ptr_persisted) {
-  pointer_ref_count_->set_is_ptr_persisted(is_ptr_persisted);
-}
-
 bool DeviceAddress::from_persistent_mem() const { return from_persistent_mem_; }
 
 void DeviceAddress::set_from_persistent_mem(bool from_persistent_mem) { from_persistent_mem_ = from_persistent_mem; }
