@@ -359,7 +359,7 @@ void HostQueueDataSourceActor::ReleaseData() {
       continue;
     }
     // If the address from input tensor and the address is not used by runtime.
-    if (old_address->new_ref_count() == SIZE_MAX && !old_address->is_ptr_persisted()) {
+    if (old_address->new_ref_count() == SIZE_MAX && !old_kernel_tensor->is_ptr_persisted()) {
       auto new_address = old_address->CloneDeviceAddress();
       MS_EXCEPTION_IF_NULL(new_address);
       MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)

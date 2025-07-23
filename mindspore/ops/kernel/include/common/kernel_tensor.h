@@ -143,7 +143,8 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
         << " type:" << (GetType() == nullptr ? "null" : GetType()->ToString())
         << " value:" << (value_ == nullptr ? "null" : value_->ToString());
     ofs << " flag:" << flag_ << " user data:" << (user_data_ != nullptr)
-        << " need sync user data:" << need_sync_user_data_;
+        << " need sync user data:" << need_sync_user_data_ << " managed by somas:" << managed_by_somas_
+        << " is ptr persisted:" << is_ptr_persisted_;
     if (device_address_ != nullptr) {
       return ofs.str() + " device address:" + device_address_->ToString();
     }
@@ -416,6 +417,9 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
     device_address_->set_heterogeneous_info(hete_info);
   }
 
+  bool is_ptr_persisted() const;
+  void set_is_ptr_persisted(bool is_ptr_persisted);
+
   // Clone a new KernelTensor from this.
   std::shared_ptr<KernelTensor> CloneKernelTensor() { return std::make_shared<KernelTensor>(*this); }
 
@@ -550,6 +554,10 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
   // Thread lock for ptr_.
   mutable std::mutex ptr_mutex_;
   bool managed_by_somas_{false};
+  // The device address of the node that owns the device address cannot be updated and replaced.
+  // Application scenario: set to true when the hardware execution mode requires that ptr cannot be changed during
+  // execution.
+  bool is_ptr_persisted_{false};
 };
 using KernelTensorPtr = std::shared_ptr<KernelTensor>;
 

@@ -194,9 +194,6 @@ class PointerRefCount {
 
   void set_allocator(std::shared_ptr<AddressAllocator> allocator) { allocator_ = allocator; }
 
-  bool is_ptr_persisted() const { return is_ptr_persisted_; }
-  void set_is_ptr_persisted(bool is_ptr_persisted) { is_ptr_persisted_ = is_ptr_persisted; }
-
   // New ref count interface.
   void IncreaseNewRefCount(size_t i = 1) {
     if (new_ref_count_ < SIZE_MAX) {
@@ -237,11 +234,6 @@ class PointerRefCount {
 
   // The device address allocator that contains allocate memory and delete memory functions.
   std::shared_ptr<AddressAllocator> allocator_;
-
-  // The device address of the node that owns the device address cannot be updated and replaced.
-  // Application scenario: set to true when the hardware execution mode requires that ptr cannot be changed during
-  // execution.
-  bool is_ptr_persisted_{false};
 };
 using PointerRefCountPtr = std::shared_ptr<PointerRefCount>;
 
@@ -318,8 +310,6 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   bool from_mem_pool() const;
   void set_from_mem_pool(bool from_mem_pool) const;
   virtual void set_communication_ptr(uint8_t *communication_ptr);
-  bool is_ptr_persisted() const;
-  void set_is_ptr_persisted(bool is_ptr_persisted);
   bool from_persistent_mem() const;
   void set_from_persistent_mem(bool from_persistent_mem);
   bool need_recycle() const;

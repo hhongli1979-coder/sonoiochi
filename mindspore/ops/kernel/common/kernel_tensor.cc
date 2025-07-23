@@ -687,4 +687,8 @@ void *KernelTensor::GetValidPtr(size_t) {
   need_sync_user_data_ = false;
   return device_ptr();
 }
+
+bool KernelTensor::is_ptr_persisted() const { return is_ptr_persisted_; }
+
+void KernelTensor::set_is_ptr_persisted(bool is_ptr_persisted) { is_ptr_persisted_ = is_ptr_persisted; }
 }  // namespace mindspore::kernel
