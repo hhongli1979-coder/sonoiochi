@@ -165,7 +165,9 @@ void CopyTensorDataToDevice(const tensor::TensorPtr &tensor, const AnfNodePtr &n
   auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
   MS_EXCEPTION_IF_CHECK_FAIL(device_address != nullptr, "Tensor device address is nullptr, id is " + tensor->id());
   // Break copy data to device address if has the device_address has flag ignore.
-  if (TEST_FLAG(device_address->flag(), device::kDeviceAddressFlagIgnoreDevicePtr)) {
+  auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(node, 0, false);
+  MS_EXCEPTION_IF_NULL(kernel_tensor);
+  if (TEST_FLAG(kernel_tensor->flag(), device::kDeviceAddressFlagIgnoreDevicePtr)) {
     MS_LOG(DEBUG) << "Node " << node->DebugString() << " with address " << device_address
                   << " has flag ignore device address, so skip copy tensor to device";
     return;
@@ -188,8 +190,9 @@ void CopyTensorDataToDevice(const tensor::TensorPtr &tensor, const AnfNodePtr &n
   }
 
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
-    MarkTensorAsOutput, "PyNative", device_address->device_name(), device_address->GetPtr(), device_address->type_id(),
-    device_address->GetShapeVector(), device_address->GetTensorStorageInfo());
+    MarkTensorAsOutput, "PyNative", device::GetDeviceNameByType(device_address->GetDeviceType()),
+    device_address->GetPtr(), device_address->type_id(), device_address->GetShapeVector(),
+    device_address->GetTensorStorageInfo());
 }
 
 void CopyValueNodeDataToDevice(const KernelGraphPtr &graph, const device::DeviceContext *device_context) {
@@ -296,7 +299,7 @@ bool MallocForKernelInput(const std::shared_ptr<OpRuntimeInfo> &runtime_info,
     auto input_address = input_kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(kernel_mod);
     MS_EXCEPTION_IF_NULL(input_address);
-    if (TEST_FLAG(input_address->flag(), device::kDeviceAddressFlagIgnoreDevicePtr)) {
+    if (TEST_FLAG(input_kernel_tensor->flag(), device::kDeviceAddressFlagIgnoreDevicePtr)) {
       MS_LOG(DEBUG) << "Node " << node->DebugString() << " input[" << i << "] with address " << input_address
                     << " has flag ignore device address, so skip malloc device address";
       continue;
@@ -595,13 +598,15 @@ void TrackerACLMemory(const std::vector<kernel::KernelTensor *> &input_tensors,
   }
   for (auto &kernel_tensor : input_tensors) {
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
-      MarkTensorAsInput, "PyNative", kernel_tensor->device_name(), kernel_tensor->device_ptr(),
-      kernel_tensor->dtype_id(), kernel_tensor->GetDeviceShapeVector(), kernel_tensor->tensor_storage_info());
+      MarkTensorAsInput, "PyNative", device::GetDeviceNameByType(kernel_tensor->GetDeviceType()),
+      kernel_tensor->device_ptr(), kernel_tensor->dtype_id(), kernel_tensor->GetDeviceShapeVector(),
+      kernel_tensor->tensor_storage_info());
   }
   for (auto &kernel_tensor : output_tensors) {
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
-      MarkTensorAsOutput, "PyNative", kernel_tensor->device_name(), kernel_tensor->device_ptr(),
-      kernel_tensor->dtype_id(), kernel_tensor->GetDeviceShapeVector(), kernel_tensor->tensor_storage_info());
+      MarkTensorAsOutput, "PyNative", device::GetDeviceNameByType(kernel_tensor->GetDeviceType()),
+      kernel_tensor->device_ptr(), kernel_tensor->dtype_id(), kernel_tensor->GetDeviceShapeVector(),
+      kernel_tensor->tensor_storage_info());
   }
 }
 

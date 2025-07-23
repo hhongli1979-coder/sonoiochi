@@ -168,7 +168,7 @@ void OutputActor::FreeOutputNodeMem() {
       continue;
     }
     const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {output_device_tensor->device_name(), output_device_tensor->device_id()});
+      {device::GetDeviceNameByType(output_device_tensor->GetDeviceType()), output_device_tensor->device_id()});
     MS_EXCEPTION_IF_NULL(device_context);
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
       << "Free device address:" << output_device_tensor << " for actor:" << GetAID();
@@ -252,13 +252,13 @@ void OutputActor::FetchParameterInput(OpContext<KernelTensor> *const context) {
       kernel_tensor->SetShape(parameter_kernel_tensor->GetShape());
       kernel_tensor->set_stream_id(device_tensor->stream_id());
       kernel_tensor->set_tensor_storage_info(device_tensor->GetTensorStorageInfo());
+      auto tensor_device_address = kernel_tensor->device_address();
+      MS_EXCEPTION_IF_NULL(tensor_device_address);
       if (device_tensor->GetTensorStorageInfo() != nullptr) {
-        kernel_tensor->address_common()->shape_vector_ = parameter_kernel_tensor->address_common()->shape_vector_;
+        tensor_device_address->SetShapeVector(device_tensor->GetShapeVector());
       }
       // SetShape will calculate a default size by host shape, need to set real device size for special format.
       kernel_tensor->set_size(device_tensor->GetSize());
-      auto tensor_device_address = kernel_tensor->device_address();
-      MS_EXCEPTION_IF_NULL(tensor_device_address);
       MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
         << "Create kernel tensor:" << kernel_tensor->ToString() << " output node:" << output_node->fullname_with_scope()
         << " output position:" << output_position << ", origin output device tensor: " << device_tensor;
@@ -541,7 +541,7 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
   if (device_context->GetDeviceType() != device_tensor->GetDeviceType()) {
     auto old_device_context = device_context;
     device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {device_tensor->device_name(), device_tensor->device_id()});
+      {device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->device_id()});
     MS_LOG(INFO) << "Update device context from:" << old_device_context->GetDeviceType()
                  << " to:" << device_context->GetDeviceType();
   }
@@ -599,16 +599,14 @@ void HandleEmptySequenceOutput(KernelTensor *const kernel_tensor, const tensor::
   MS_EXCEPTION_IF_NULL(tensor);
   MS_LOG(DEBUG) << "Empty sequence shape for input tensor index:" << index;
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device_tensor->device_name(), device_tensor->device_id()});
+    {device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->device_id()});
   MS_EXCEPTION_IF_NULL(device_context);
   MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS) << "Free kernel tensor:" << kernel_tensor << " for actor:" << actor_name;
   MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(kernel_tensor, device_context, actor_name);
-  if (device_tensor->user_data() != nullptr && tensor->device_address() != nullptr) {
-    auto tensor_device_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
-    MS_EXCEPTION_IF_NULL(tensor_device_address);
-    tensor_device_address->set_user_data(device_tensor->user_data());
+  if (kernel_tensor->user_data() != nullptr && tensor != nullptr) {
+    tensor->CloneUserData(*(kernel_tensor->user_data()));
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
-      << "Set user data from device address:" << device_tensor << " to tensor device address:" << tensor_device_address;
+      << "Set user data from device address:" << device_tensor << " to tensor:" << tensor;
   }
 }
 
@@ -697,16 +695,19 @@ void OutputActor::HandleOutput() {
         << " device type:" << tensor_device_address->GetDeviceType();
       // Move the device ptr from device_tensor to tensor_device_address.
       device_tensor->Swap(tensor_device_address.get());
-      tensor_device_address->set_user_data(device_tensor->user_data());
+      if (kernel_tensor->user_data()) {
+        tensor->CloneUserData(*(kernel_tensor->user_data()));
+      }
     }
     const auto &real_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {device_tensor->device_name(), device_tensor->device_id()});
+      {device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->device_id()});
     MS_EXCEPTION_IF_NULL(real_device_context);
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS) << "Free kernel tensor:" << kernel_tensor << " for actor:" << GetAID();
     MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(kernel_tensor.get(), real_device_context, GetAID().Name());
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
-      MarkTensorAsOutput, GetAID().Name(), device_tensor->device_name(), device_tensor->GetPtr(),
-      device_tensor->type_id(), device_tensor->GetShapeVector(), device_tensor->GetTensorStorageInfo());
+      MarkTensorAsOutput, GetAID().Name(), device::GetDeviceNameByType(device_tensor->GetDeviceType()),
+      device_tensor->GetPtr(), device_tensor->type_id(), device_tensor->GetShapeVector(),
+      device_tensor->GetTensorStorageInfo());
   }
 }
 

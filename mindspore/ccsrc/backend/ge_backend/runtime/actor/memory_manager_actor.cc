@@ -44,7 +44,7 @@ void MemoryManagerActor::AllocateMemory(const std::vector<KernelTensorPtr> *allo
     auto device_tensor = kernel_tensor->device_address().get();
     MS_EXCEPTION_IF_NULL(device_tensor);
     // Unused device address need skip to reduce memory use.
-    if (device_tensor->IsNotNeedAlloc()) {
+    if (kernel_tensor->IsNotNeedAlloc()) {
       continue;
     }
 
@@ -101,7 +101,7 @@ void MemoryManagerActor::AllocateBatchMemory(const std::vector<KernelTensorPtr> 
     auto device_tensor = kernel_tensor->device_address().get();
     MS_EXCEPTION_IF_NULL(device_tensor);
     // Unused device address need skip to reduce memory use.
-    if (device_tensor->IsNotNeedAlloc()) {
+    if (kernel_tensor->IsNotNeedAlloc()) {
       continue;
     }
 
@@ -180,13 +180,6 @@ void MemoryManagerActor::FreeMemoryByRefCount(DeviceTensor *const device_tensor,
     if ((device_tensor->DecreaseDynamicRefCount(op_name) == 0) && (device_tensor->GetPtr() != nullptr)) {
       device_tensor->ClearUserData();
       MS_LOG(DEBUG) << "Free memory by the dynamic reference count, device address" << device_tensor->GetPtr() << ".";
-      if (device_tensor->deleter() != nullptr) {
-        MS_LOG(DEBUG) << "Free ptr:" << device_tensor->GetPtr() << " for device address:" << device_tensor;
-        device_tensor->deleter()(static_cast<uint8_t *>(device_tensor->GetMutablePtr()));
-        device_tensor->set_deleter(nullptr);
-        device_tensor->set_ptr(nullptr);
-        return;
-      }
       FreeMemoryByDeviceContext(device_tensor);
     }
   }

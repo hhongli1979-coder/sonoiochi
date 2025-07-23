@@ -185,7 +185,8 @@ void ExitActor::IncreaseDynamicRefCounts(OpContext<KernelTensor> *const context)
   for (size_t i = 0; i < input_kernel_tensors_.size(); ++i) {
     if ((input_kernel_tensors_[i] != nullptr) && (input_kernel_tensors_[i]->device_address() != nullptr) &&
         (device_type != input_kernel_tensors_[i]->GetDeviceType())) {
-      MS_LOG(EXCEPTION) << "GE backend only support Ascend, but get " << input_kernel_tensors_[i]->device_name();
+      MS_LOG(EXCEPTION) << "GE backend only support Ascend, but get "
+                        << device::GetDeviceNameByType(input_kernel_tensors_[i]->GetDeviceType());
     }
     if ((input_kernel_tensors_[i] != nullptr) && (input_kernel_tensors_[i]->device_address() != nullptr) &&
         (input_kernel_tensors_[i]->device_address()->dynamic_ref_count() == 0)) {
@@ -377,7 +378,8 @@ void ExitActor::CopyDeviceAddress(OpContext<KernelTensor> *const context) {
                   << (kernel_tensor->GetType() == nullptr ? "null" : kernel_tensor->GetType()->ToString());
     (void)created_kernel_tensors_.emplace_back(new_kernel_tensor);
     (void)new_kernel_tensors.emplace_back(new_kernel_tensor);
-    new_device_tensor->set_need_sync_user_data(input_device_tensor->need_sync_user_data());
+    new_kernel_tensor->set_need_sync_user_data(input_kernel_tensors_[i]->need_sync_user_data());
+    new_kernel_tensor->set_managed_by_somas(input_kernel_tensors_[i]->managed_by_somas());
     new_device_tensor->SetNodeIndex(node_with_index.first, node_with_index.second);
     new_device_tensor->set_from_persistent_mem(input_device_tensor->from_persistent_mem());
     // The device address which is created by actor uses the dynamic ref count.
@@ -401,9 +403,7 @@ void ExitActor::CopyDeviceAddress(OpContext<KernelTensor> *const context) {
     } else {
       // Move the device ptr from input_device_tensor to new_device_tensor.
       input_device_tensor->Swap(new_device_tensor.get());
-      if (new_device_tensor->deleter() == nullptr) {
-        new_device_tensor->set_from_mem_pool(true);
-      }
+      new_device_tensor->set_from_mem_pool(true);
     }
     MS_LOG(DEBUG) << GetAID().Name() << " creates the dynamic ref device address:" << new_device_tensor.get()
                   << ", ptr:" << new_device_tensor->GetPtr()

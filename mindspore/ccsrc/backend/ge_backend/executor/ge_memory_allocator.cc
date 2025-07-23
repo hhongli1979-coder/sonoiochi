@@ -31,7 +31,6 @@
 #include "include/common/utils/ms_device_shape_transfer.h"
 #include "backend/ge_backend/utils/device_address_utils.h"
 #include "backend/ge_backend/executor/ge_memory_manager.h"
-#include "plugin/res_manager/ascend/ascend_device_address/ascend_device_address.h"
 #include "debug/profiler/profiling.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "common/kernel_build_info.h"
@@ -261,10 +260,12 @@ void EnableGraphInputZeroCopy(const KernelGraphPtr &graph) {
   for (const auto &input : input_nodes) {
     MS_EXCEPTION_IF_NULL(input);
     if (AnfAlgo::OutputAddrExist(input, 0)) {
-      auto input_address = AnfAlgo::GetMutableOutputAddr(input, 0, false);
+      auto input_kernel_tensor = AnfAlgo::GetOutputKernelTensor(input, 0, false);
+      MS_EXCEPTION_IF_NULL(input_kernel_tensor);
+      auto input_address = input_kernel_tensor->device_address();
       MS_EXCEPTION_IF_NULL(input_address);
       input_address->set_is_ptr_persisted(false);
-      input_address->ClearFlag(device::kDeviceAddressFlagNotUsed);
+      input_kernel_tensor->ClearFlag(device::kDeviceAddressFlagNotUsed);
       MS_LOG(INFO) << "Enable zero copy for input " << input->DebugString();
     }
   }
