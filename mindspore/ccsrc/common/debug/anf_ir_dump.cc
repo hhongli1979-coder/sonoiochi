@@ -17,6 +17,7 @@
 #if defined(_WIN32) || defined(_WIN64)
 #include <stdlib.h>
 #endif
+#include <sys/file.h>  // 添加 flock 头文件
 #include <fstream>
 #include <iomanip>
 #include <nlohmann/json.hpp>
@@ -1387,6 +1388,13 @@ void SaveIRFile(const std::string &filename, const std::string &str, const std::
     return;
   }
 
+  pid_t pid = getpid();
+  MS_LOG(ERROR) << std::endl
+                << "SaveIRFile path=" << path << std::endl
+                << " ,realpath=" << realpath.value() << std::endl
+                << " ,target_file=" << target_file << std::endl
+                << ",IsStandAlone=" << IsStandAlone() << " ,rank=" << std::to_string(GetRank()) << " ,PID=" << pid;
+
   ChangeFileMode(realpath.value(), S_IWUSR);
   std::ofstream fout(realpath.value());
   if (!fout.is_open()) {
@@ -1399,7 +1407,11 @@ void SaveIRFile(const std::string &filename, const std::string &str, const std::
   fout.close();
   // Set file mode to read only by user
   ChangeFileMode(realpath.value(), S_IRUSR);
+
+  MS_LOG(ERROR) << "SaveIRFile END path=" << path << " ,realpath=" << realpath.value()
+                << " ,rank=" << std::to_string(GetRank()) << " ,PID=" << pid;
 }
+
 
 #ifdef ENABLE_DUMP_IR
 nlohmann::ordered_json ToJson(const CNodePtr &para_node, const int64_t global_rank_id,
