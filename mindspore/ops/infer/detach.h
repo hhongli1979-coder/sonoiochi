@@ -26,10 +26,11 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameDetach = "Detach";
+constexpr auto kDataIndex = 0;
 class OPS_API Detach : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(Detach);
-  Detach() : BaseOperator(kNameDetach) { InitIOName({"x"}, {"output"}); }
+  Detach() : BaseOperator(kNameDetach) { InitIOName({"x", "depend_nodes", "sync"}, {"output"}); }
   void Init() const {}
 };
 }  // namespace ops
