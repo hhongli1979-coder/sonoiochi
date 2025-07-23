@@ -98,7 +98,6 @@ endif()
 
 
 set(COMMON_SUB_COMP
-        availability
         utils
         common
         common/debug
@@ -134,6 +133,7 @@ endif()
 set(BACKEND_COMMON_SUB_COMP
         ps
         debug
+        debug/silent_check
         distributed
         kernel
         backend/operator
