@@ -39,6 +39,8 @@
 #include "runtime/collective/collective_communication_lib.h"
 #include "runtime/collective/dummy_collective_communication_lib.h"
 #include "availability/silent_check/silent_check.h"
+#include "runtime/device/res_manager/utils/utils.h"
+#include "runtime/device/res_manager/hal_res_manager.h"
 
 namespace mindspore {
 namespace distributed {
@@ -615,16 +617,13 @@ bool CollectiveManager::InitDeviceCommLib() {
   if (!device_lib_supported_) {
     device_type = kCPUDevice;
   }
-  device::DeviceContextKey device_key = {device_type, device_id};
-  device_ctx_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(device_key);
-  MS_EXCEPTION_IF_NULL(device_ctx_);
-  // We can initialize device context now because device id(local_rank_id_) is already assigned.
-  device_ctx_->Initialize();
 
-  MS_EXCEPTION_IF_NULL(device_ctx_->device_res_manager_);
-  RETURN_IF_FALSE_WITH_LOG(device_ctx_->device_res_manager_->LoadCollectiveCommLib(),
+  device::ResKey res_key{device::GetDeviceTypeByName(device_type), device_id};
+  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  res_manager->Initialize();
+  RETURN_IF_FALSE_WITH_LOG(res_manager->LoadCollectiveCommLib(),
                            "Failed to load communication library on the device side.");
-  device_comm_lib_instance_ = device_ctx_->device_res_manager_->collective_comm_lib();
+  device_comm_lib_instance_ = res_manager->collective_comm_lib();
   MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
 
   MS_LOG(INFO) << "Start initializing communication library on device side...";
@@ -1007,11 +1006,7 @@ bool CollectiveManager::CreateDeviceCommunicator(const std::string &group_name, 
   }
 
   // Step 3: Initialize communication group on the device side.
-  std::function<bool()> init_device_comm_group_func = [&, this]() {
-    MS_EXCEPTION_IF_NULL(device_ctx_);
-    device_ctx_->Initialize();
-    return group->Initialize(root_info);
-  };
+  std::function<bool()> init_device_comm_group_func = [&, this]() { return group->Initialize(root_info); };
   MS_LOG(WARNING) << "Begin initialize communication group on the device side: " << group_name;
   // Timeout limit in seconds to wait finish initializing device communication group.
   int64_t comm_init_timout = GetCommunicatorInitTimeout();
