@@ -262,9 +262,7 @@ void EnableGraphInputZeroCopy(const KernelGraphPtr &graph) {
     if (AnfAlgo::OutputAddrExist(input, 0)) {
       auto input_kernel_tensor = AnfAlgo::GetOutputKernelTensor(input, 0, false);
       MS_EXCEPTION_IF_NULL(input_kernel_tensor);
-      auto input_address = input_kernel_tensor->device_address();
-      MS_EXCEPTION_IF_NULL(input_address);
-      input_address->set_is_ptr_persisted(false);
+      input_kernel_tensor->set_is_ptr_persisted(false);
       input_kernel_tensor->ClearFlag(device::kDeviceAddressFlagNotUsed);
       MS_LOG(INFO) << "Enable zero copy for input " << input->DebugString();
     }
@@ -287,11 +285,11 @@ void EnableGraphOutputZeroCopy(const KernelGraphPtr &graph) {
     MS_EXCEPTION_IF_NULL(node);
     MS_LOG(DEBUG) << "EnableGraphOutputZeroCopy check node:" << node->DebugString();
     if (node->isa<CNode>() && AnfAlgo::OutputAddrExist(node, index)) {
-      auto device_address = AnfAlgo::GetMutableOutputAddr(node, index, false);
-      MS_EXCEPTION_IF_NULL(device_address);
-      device_address->set_is_ptr_persisted(false);
+      auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(node, index, false);
+      MS_EXCEPTION_IF_NULL(kernel_tensor);
+      kernel_tensor->set_is_ptr_persisted(false);
       MS_LOG(DEBUG) << "Disable ptr persisted in output node:" << node->DebugString() << " index:" << index
-                    << " address:" << device_address << " for graph:" << graph->ToString();
+                    << " kernel tensor:" << kernel_tensor->ToString() << " for graph:" << graph->ToString();
     }
   }
 }
