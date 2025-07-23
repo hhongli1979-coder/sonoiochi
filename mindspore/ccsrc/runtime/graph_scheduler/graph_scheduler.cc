@@ -3857,7 +3857,7 @@ void GraphScheduler::PersistDeviceTensorForParameter(const AnfNodePtr &parameter
   MS_EXCEPTION_IF_NULL(old_kernel_tensor);
   auto device_tensor = old_kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(device_tensor);
-  if (IsPersistentDeviceTensor(parameter) || device_tensor->is_ptr_persisted()) {
+  if (IsPersistentDeviceTensor(parameter) || old_kernel_tensor->is_ptr_persisted()) {
     device_tensor->SetNodeIndex(parameter, 0);
     SchedulerHelper::AddDeviceTensorStore(front_node, old_kernel_tensor);
   }
@@ -3977,7 +3977,7 @@ void GraphScheduler::PersistDeviceTensorForRootGraphControlNode(const GraphCompi
     const auto &new_device_tensor = kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(new_device_tensor);
     new_device_tensor->SetNodeIndex(backend_node, index);
-    new_device_tensor->set_is_ptr_persisted(sub_device_tensor->is_ptr_persisted());
+    kernel_tensor->set_is_ptr_persisted(sub_kernel_tensor->is_ptr_persisted());
     new_device_tensor->set_from_persistent_mem(true);
     kernel_tensor->set_user_data(sub_kernel_tensor->user_data());
 
@@ -4087,7 +4087,7 @@ void DumpParameterTensor(const GraphCompilerInfo &graph_compiler_info, const Ker
         ofs << "\t\t\tdevice tensor value:" << device_tensor << "\tptr:" << device_tensor->GetPtr()
             << "\tsize:" << device_tensor->GetSize() << "\tnew_ref_count:" << device_tensor->new_ref_count()
             << "\tflag:" << kernel_tensor->flag() << "\tdevice_type:" << device_tensor->GetDeviceType()
-            << "\tis_ptr_persisted:" << device_tensor->is_ptr_persisted() << "\n ";
+            << "\tis_ptr_persisted:" << kernel_tensor->is_ptr_persisted() << "\n ";
       }
     }
     return;
@@ -4115,7 +4115,7 @@ void DumpParameterTensor(const GraphCompilerInfo &graph_compiler_info, const Ker
       ofs << "\t\t\tdevice tensor value:" << device_tensor << "\tptr:" << device_tensor->GetPtr()
           << "\tsize:" << device_tensor->GetSize() << "\tflag:" << kernel_tensor->flag()
           << "\tdevice_type:" << device_tensor->GetDeviceType()
-          << "\tis_ptr_persisted:" << device_tensor->is_ptr_persisted() << "\n ";
+          << "\tis_ptr_persisted:" << kernel_tensor->is_ptr_persisted() << "\n ";
     }
   }
 }
@@ -4147,7 +4147,7 @@ void GraphScheduler::DumpDeviceTensorStore(const GraphCompilerInfo &graph_compil
         ofs << "\t\t\tdevice tensor value:" << device_tensor << "\tptr:" << device_tensor->GetPtr()
             << "\tsize:" << device_tensor->GetSize() << "\tstream id:" << device_tensor->stream_id()
             << "\tflag:" << kernel_tensor->flag() << "\tdevice_type:" << device_tensor->GetDeviceType()
-            << "\tis_ptr_persisted:" << device_tensor->is_ptr_persisted() << "\n ";
+            << "\tis_ptr_persisted:" << kernel_tensor->is_ptr_persisted() << "\n ";
       }
     }
 
