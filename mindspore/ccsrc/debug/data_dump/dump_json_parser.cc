@@ -18,8 +18,8 @@
 #include <fstream>
 #include <chrono>
 #include <thread>
-#include "debug/dump/npy_header.h"
-#include "debug/utils.h"
+#include "debug/data_dump/tensor_dump/npy_header.h"
+#include "debug/data_dump/utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/debug/anf_dump_utils.h"
 #include "include/common/debug/common.h"

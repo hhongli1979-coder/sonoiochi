@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "debug/debugger/debugger_utils.h"
+#include "debug/data_dump/debugger/debugger_utils.h"
 #include <algorithm>
 #include <memory>
 #include <set>
@@ -26,8 +26,8 @@
 #include "debug/data_dump/tensor_info_collect.h"
 #include "debug/data_dump/tensor_statistic.h"
 #include "debug/data_dump/overflow_counter.h"
-#include "debug/dump/utils.h"
-#include "debug/utils.h"
+#include "debug/data_dump/tensor_dump/utils.h"
+#include "debug/data_dump/utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/debug/common/csv_writer.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"

@@ -16,8 +16,8 @@
 
 #include "include/backend/debug/data_dump/tensor_stat_dump.h"
 #include <map>
-#include "debug/debug_services.h"
-#include "debug/utils.h"
+#include "debug/data_dump/debug_services.h"
+#include "debug/data_dump/utils.h"
 #include "include/backend/debug/common/csv_writer.h"
 #include "include/backend/debug/debugger/debugger.h"
 #include "include/common/debug/common.h"

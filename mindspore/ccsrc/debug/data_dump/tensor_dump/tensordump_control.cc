@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "debug/dump/tensordump_control.h"
+#include "debug/data_dump/tensor_dump/tensordump_control.h"
 
 #include <atomic>
 #include <vector>
@@ -22,7 +22,7 @@
 #include <optional>
 #include <algorithm>
 
-#include "debug/dump/utils.h"
+#include "debug/data_dump/tensor_dump/utils.h"
 #include "utils/distributed_meta.h"
 #include "utils/log_adapter.h"
 #include "utils/file_utils.h"

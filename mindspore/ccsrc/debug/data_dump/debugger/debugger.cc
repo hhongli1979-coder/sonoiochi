@@ -34,12 +34,12 @@
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/debug/anf_dump_utils.h"
 #ifdef ENABLE_DEBUGGER
-#include "debug/debugger/proto_exporter.h"
+#include "debug/data_dump/debugger/proto_exporter.h"
 #endif
 #include "include/backend/debug/debugger/proto_exporter.h"
-#include "debug/debugger/debugger_utils.h"
-#include "debug/debug_services.h"
-#include "debug/dump/utils.h"
+#include "debug/data_dump/debugger/debugger_utils.h"
+#include "debug/data_dump/debug_services.h"
+#include "debug/data_dump/tensor_dump/utils.h"
 #include "include/common/utils/ms_device_shape_transfer.h"
 #include "proto/debug_graph.pb.h"
 

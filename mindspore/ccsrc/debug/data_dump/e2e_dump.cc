@@ -38,11 +38,11 @@
 #include "include/backend/debug/common/csv_writer.h"
 #include "abstract/utils.h"
 #include "runtime/hardware/device_context_manager.h"
-#include "debug/debugger/debugger_utils.h"
+#include "debug/data_dump/debugger/debugger_utils.h"
 #ifdef ENABLE_DEBUGGER
 #include "ops/op_def.h"
-#include "debug/debug_services.h"
-#include "debug/tensor_load.h"
+#include "debug/data_dump/debug_services.h"
+#include "debug/data_dump/tensor_load.h"
 #include "include/backend/debug/debugger/debugger.h"
 #endif
 

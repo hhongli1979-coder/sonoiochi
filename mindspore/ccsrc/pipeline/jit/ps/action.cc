@@ -84,7 +84,7 @@
 #endif
 #include "debug/profiler/profiling_framework_data.h"
 #include "debug/profiler/profiler.h"
-#include "availability/silent_check/silent_check.h"
+#include "debug/silent_check/silent_check.h"
 #include "backend/backend_manager/backend_manager.h"
 #include "include/common/pynative/adapter.h"
 #include "backend/backend_manager/backend_jit_config.h"

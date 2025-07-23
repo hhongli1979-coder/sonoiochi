@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,22 +13,18 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "debug/utils.h"
-#include "utils/log_adapter.h"
+#include "debug/data_dump/tensor_dump/utils.h"
+#include "utils/distributed_meta.h"
 
 namespace mindspore {
-
-bool CheckStoul(size_t *const output_digit, const std::string &input_str) {
-  try {
-    *output_digit = std::stoul(input_str);
-  } catch (const std::out_of_range &oor) {
-    MS_LOG(ERROR) << "Out of Range error: " << oor.what() << " when parse " << input_str;
-    return false;
-  } catch (const std::invalid_argument &ia) {
-    MS_LOG(ERROR) << "Invalid argument: " << ia.what() << " when parse " << input_str;
-    return false;
+namespace datadump {
+std::uint32_t GetRankID() {
+  std::uint32_t rank_id = 0;
+  if (mindspore::DistributedMeta::GetInstance()->initialized()) {
+    rank_id = mindspore::DistributedMeta::GetInstance()->global_rank_id();
   }
-  return true;
+  return rank_id;
 }
 
+}  // namespace datadump
 }  // namespace mindspore

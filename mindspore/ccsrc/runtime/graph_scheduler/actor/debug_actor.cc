@@ -27,12 +27,12 @@
 #include "utils/ms_context.h"
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
-#include "debug/debugger/debugger_utils.h"
+#include "debug/data_dump/debugger/debugger_utils.h"
 #include "debug/data_dump/device_statistic/mem_manager.h"
 #endif
 #include "include/common/debug/common.h"
 #include "utils/file_utils.h"
-#include "debug/checksum/checksum.h"
+#include "debug/silent_check/checksum/checksum.h"
 #include "debug/profiler/profiling.h"
 #include "mindspore/ops/op_def/nn_op_name.h"
 #include "debug/data_dump/overflow_counter.h"

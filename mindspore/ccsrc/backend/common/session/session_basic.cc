@@ -52,6 +52,10 @@
 #include "include/common/utils/parallel_context.h"
 #include "common/oplib/oplib.h"
 #include "backend/common/session/session_factory.h"
+#ifdef ENABLE_DEBUGGER
+#include "debug/data_dump/tensor_load.h"
+#include "debug/data_dump/debugger/proto_exporter.h"
+#endif
 #include "include/backend/debug/debugger/proto_exporter.h"
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/graph_exec_order_recorder.h"
