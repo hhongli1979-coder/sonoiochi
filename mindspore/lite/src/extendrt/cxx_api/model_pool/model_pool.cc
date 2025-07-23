@@ -858,7 +858,7 @@ Status ModelPool::InitByPath(const std::string &model_path, const std::shared_pt
   }
   graph_buf_ = lite::ReadFile(model_path.c_str(), &size, allocator_);
   if (graph_buf_ == nullptr) {
-    MS_LOG(ERROR) << "read model failed, model path: " << model_path;
+    MS_LOG(ERROR) << "read model failed, please check your model file.";
     return kLiteNullptr;
   }
   auto dir_pos = model_path.find_last_of('/');
@@ -972,17 +972,6 @@ ModelPoolConfig ModelPool::Init(const std::shared_ptr<RunnerConfig> &runner_conf
   if (model_pool_config.empty()) {
     MS_LOG(ERROR) << "CreateModelPoolConfig failed, context is empty.";
     return model_pool_config;
-  }
-  if (!model_pool_config[0]->config_info.empty()) {
-    for (auto &item : model_pool_config[0]->config_info) {
-      auto section = item.first;
-      MS_LOG(INFO) << "Model Parallel Runner config info:";
-      MS_LOG(INFO) << "section: " << section;
-      auto configs = item.second;
-      for (auto &config : configs) {
-        MS_LOG(INFO) << "\t key: " << config.first << " | value: " << config.second;
-      }
-    }
   }
   // update context device id
   auto ret = ParseDeviceIds(runner_config, &model_pool_config);
