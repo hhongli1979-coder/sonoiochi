@@ -402,8 +402,6 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   const PointerRefCountPtr &pointer_ref_count() const;
   void set_pointer_ref_count(const PointerRefCountPtr &ptr_ref_cnt);
 
-  void set_is_view(bool is_view);
-  bool is_view() const;
   size_t size() const { return size_; }
 
   void set_allocator(const std::shared_ptr<AddressAllocator> &allocator) {
@@ -437,10 +435,6 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
 
   // The padding type corresponds to data format.
   std::string padding_type_;
-
-  // Indicating whether the address is the input of view op.
-  // If yes, the device address cannot be reused with the host address in CPU.
-  bool is_view_{false};
 
   // heterogeneous info
   HeterogeneousInfoPtr hete_info_{nullptr};
