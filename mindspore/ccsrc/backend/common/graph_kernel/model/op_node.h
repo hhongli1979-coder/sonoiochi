@@ -179,9 +179,9 @@ class TransposeOp : public OpaqueOp {
   DFormat InferFormat(const NodePtrList &inputs, const DAttrs &attrs) override;
 };
 
-class OneHotOp : public OpaqueOp {
+class OneHotOp : public BroadcastOp {
  public:
-  explicit OneHotOp(const std::string &op) : OpaqueOp(op) {}
+  explicit OneHotOp(const std::string &op) : BroadcastOp(op) {}
   ~OneHotOp() = default;
 
  protected:

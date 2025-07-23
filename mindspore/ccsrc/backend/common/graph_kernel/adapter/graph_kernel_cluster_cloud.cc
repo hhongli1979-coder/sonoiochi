@@ -144,7 +144,9 @@ class DvmSupportChecker {
     // cast op
     check_func_["Cast"] = {cast_check};
     // reducesum op
-    check_func_["ReduceSum"] = {DvmSupportChecker::DvmReduceSumSupported, input_check_first};
+    check_func_["ReduceSum"] = {DvmSupportChecker::DvmReduceSupported, input_check_first};
+    check_func_["ReduceMax"] = {DvmSupportChecker::DvmReduceSupported, input_check_first};
+    check_func_["ReduceMin"] = {DvmSupportChecker::DvmReduceSupported, input_check_first};
     // cmp op
     check_func_["Equal"] = {compare_check};
     check_func_["NotEqual"] = {compare_check};
@@ -178,6 +180,7 @@ class DvmSupportChecker {
     check_func_[ops::kNameGroupedMatmul] = {DvmSupportChecker::DvmGroupedMatmulSupported};
     // transpose op
     check_func_["Transpose"] = {transpose_op_check, input_check_all};
+    check_func_["OneHot"] = {DvmSupportChecker::DvmOneHotSupported};
     // collective comm op
     check_func_["AllReduce"] = {collective_comm_op_check};
   }
@@ -309,6 +312,11 @@ class DvmSupportChecker {
     return true;
   }
 
+  static bool DvmOneHotSupported(const AnfNodePtr &node) {
+    auto node_output_type = GetNodeOutputType(node);
+    return dvm_float_types.find(node_output_type) != dvm_float_types.end();
+  }
+
   static bool DvmGroupedMatmulSupported(const AnfNodePtr &node) {
     constexpr int64_t kGroupTypeK = 2;
     constexpr int64_t kGroupTypeM = 0;
@@ -345,22 +353,24 @@ class DvmSupportChecker {
     return true;
   }
 
-  static bool DvmReduceSumSupported(const AnfNodePtr &node) {
+  static bool DvmReduceSupported(const AnfNodePtr &node) {
     auto node_output_type = GetNodeOutputType(node);
-    auto prim = GetCNodePrimitive(node);
-    MS_EXCEPTION_IF_NULL(prim);
-    auto skip_mode_attr = prim->GetAttr(kAttrSkipMode);
-    MS_EXCEPTION_IF_NULL(skip_mode_attr);
-    auto skip_mode = GetValue<bool>(skip_mode_attr);
-    if (skip_mode) {
-      auto cnode = node->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(cnode);
-      auto axis = cnode->input(kIndex2);
-      auto axis_abs = axis->abstract();
-      if (!axis_abs->isa<abstract::AbstractSequence>() ||
-          axis_abs->cast<abstract::AbstractSequencePtr>()->dynamic_len() ||
-          axis_abs->cast<abstract::AbstractSequencePtr>()->size() == 0) {
-        return false;
+    if (IsPrimitiveCNode(node, prim::kPrimReduceSum)) {
+      auto prim = GetCNodePrimitive(node);
+      MS_EXCEPTION_IF_NULL(prim);
+      auto skip_mode_attr = prim->GetAttr(kAttrSkipMode);
+      MS_EXCEPTION_IF_NULL(skip_mode_attr);
+      auto skip_mode = GetValue<bool>(skip_mode_attr);
+      if (skip_mode) {
+        auto cnode = node->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(cnode);
+        auto axis = cnode->input(kIndex2);
+        auto axis_abs = axis->abstract();
+        if (!axis_abs->isa<abstract::AbstractSequence>() ||
+            axis_abs->cast<abstract::AbstractSequencePtr>()->dynamic_len() ||
+            axis_abs->cast<abstract::AbstractSequencePtr>()->size() == 0) {
+          return false;
+        }
       }
     }
     return dvm_float_types.find(node_output_type) != dvm_float_types.end();
@@ -509,7 +519,9 @@ const std::vector<OpWithLevel> clusterable_ops_with_level_dvm = {
   {kAscendDevice, OpLevel_0, prim::kPrimFloor},        {kAscendDevice, OpLevel_0, prim::kPrimCeil},
   {kAscendDevice, OpLevel_0, prim::kPrimTrunc},        {kAscendDevice, OpLevel_1, prim::kPrimMatMul},
   {kAscendDevice, OpLevel_1, prim::kPrimBatchMatMul},  {kAscendDevice, OpLevel_1, prim::kPrimGroupedMatmul},
-  {kAscendDevice, OpLevel_2, prim::kPrimTensorMove},
+  {kAscendDevice, OpLevel_2, prim::kPrimTensorMove},   {kAscendDevice, OpLevel_1, prim::kPrimReduceMax},
+  {kAscendDevice, OpLevel_1, prim::kPrimReduceMin},    {kAscendDevice, OpLevel_1, prim::kPrimTensorMove},
+  {kAscendDevice, OpLevel_2, prim::kPrimOneHot},
 };
 
 bool IsComplexDataType(const AnfNodePtr &node) {
