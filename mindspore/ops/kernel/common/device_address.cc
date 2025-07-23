@@ -109,7 +109,6 @@ DeviceAddress::DeviceAddress(const DeviceAddress &other) {
   dtype_id_ = other.dtype_id_;
   shape_vector_ = other.shape_vector_;
   padding_type_ = other.padding_type();
-  is_view_ = other.is_view();
   SetDevicePtrDeleter();
 }
 
@@ -143,7 +142,7 @@ std::string DeviceAddress::ToString() const {
   if (node_index.first != nullptr) {
     ofs << " node:" << node_index.first->fullname_with_scope() << " index:" << node_index.second;
   }
-  ofs << " is view:" << is_view_ << " from persist mem:" << from_persistent_mem_ << " need recycle:" << need_recycle_
+  ofs << " from persist mem:" << from_persistent_mem_ << " need recycle:" << need_recycle_
       << " padding type:" << padding_type_;
   return ofs.str();
 }
@@ -334,10 +333,6 @@ void DeviceAddress::set_pointer_ref_count(const PointerRefCountPtr &ptr_ref_cnt)
   MS_EXCEPTION_IF_NULL(ptr_ref_cnt);
   pointer_ref_count_ = ptr_ref_cnt;
 }
-
-void DeviceAddress::set_is_view(bool is_view) { is_view_ = is_view; }
-
-bool DeviceAddress::is_view() const { return is_view_; }
 
 DeviceAddressPtr DeviceAddress::CloneDeviceAddress() { return std::make_shared<DeviceAddress>(*this); }
 
