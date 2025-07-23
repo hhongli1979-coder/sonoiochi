@@ -99,6 +99,12 @@ class SuperKernelActor : public DebugAwareActor {
   bool LaunchKernel(OpContext<KernelTensor> *const context, const KernelRunnerPtr &kernel_actor, bool hp_mode,
                     bool sync_run = false);
 
+  bool LaunchKernelForCaptureGraph(OpContext<KernelTensor> *const context, const KernelRunnerPtr &kernel_actor,
+                                   size_t index, bool is_graph);
+
+  bool LaunchKernelForReplayGraph(OpContext<KernelTensor> *const context, const KernelRunnerPtr &kernel_actor,
+                                  size_t index);
+
   bool enable_kbk_sub_graph_execute() const { return enable_kbk_sub_graph_execute_; }
 
   bool enable_inline_control_flow() const { return enable_inline_control_flow_; }
@@ -107,8 +113,8 @@ class SuperKernelActor : public DebugAwareActor {
     const {
     return kernel_input_to_graph_input_indices_;
   }
-  const mindspore::HashMap<AnfNode *, std::vector<std::pair<size_t, std::vector<size_t>>>>
-    &kernel_input_to_actor_output_indices() const {
+  const mindspore::HashMap<AnfNode *, std::vector<std::pair<size_t, std::vector<size_t>>>> &
+  kernel_input_to_actor_output_indices() const {
     return kernel_input_to_actor_output_indices_;
   }
   const std::set<std::pair<size_t, ParameterInfo>> &input_params_no_user() const { return input_params_no_user_; }

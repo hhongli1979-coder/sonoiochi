@@ -79,7 +79,8 @@ void MemoryManagerActor::AllocateMemory(const std::vector<KernelTensorPtr> *allo
 
 void MemoryManagerActor::AllocateMemoryHP(const std::vector<KernelTensorPtr> *alloc_list,
                                           const DeviceContext *device_context,
-                                          OpContext<KernelTensor> *const op_context, const AID &from_aid) {
+                                          OpContext<KernelTensor> *const op_context, const AID &from_aid,
+                                          uint32_t stream_id) {
   for (auto &kernel_tensor : *alloc_list) {
     MS_EXCEPTION_IF_NULL(kernel_tensor);
     auto device_tensor = kernel_tensor->device_address().get();

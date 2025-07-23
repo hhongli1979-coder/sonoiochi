@@ -23,6 +23,8 @@
 #include <queue>
 #include <map>
 #include <tuple>
+#include <string>
+#include <sstream>
 #include "runtime/device/res_manager/capture_graph.h"
 #include "runtime/graph_scheduler/actor/kernel_runner.h"
 #include "runtime/graph_scheduler/graph_parameter_store.h"
@@ -34,6 +36,19 @@ namespace runtime {
 // captures kernel launch operations during execution, translates them into a captured graph to sink execution.
 // This class provides capabilities for graph capture, replay, and automatic graph partitioning.
 using parameter_idx = std::pair<size_t, std::pair<KernelWithIndex, size_t>>;
+using KernelRunnerWithIdx = std::pair<KernelRunnerPtr, size_t>;
+
+struct CaptureKernelTensorInfo {
+  CaptureKernelTensorInfo() : device_ptr(nullptr), size(0), shape(nullptr) {}
+  CaptureKernelTensorInfo(void *device_addr, size_t address_size, abstract::BaseShapePtr cur_shape)
+      : device_ptr(device_addr), size(address_size), shape(cur_shape) {}
+  void *device_ptr;
+  size_t size;
+  abstract::BaseShapePtr shape;
+};
+using CaptureKernelTensorInfoPtr = std::shared_ptr<CaptureKernelTensorInfo>;
+using CaptureKernelTensorInfoList = std::vector<CaptureKernelTensorInfoPtr>;
+
 class BACKEND_EXPORT GraphCaptureManager {
  public:
   static GraphCaptureManager &GetInstance() noexcept;
@@ -50,7 +65,6 @@ class BACKEND_EXPORT GraphCaptureManager {
                                          const DeviceContext *expected_device_context);
 
   void Initialize(const DeviceContext *device_context);
-  void Reset(const DeviceContext *device_context);
 
   // Capture operators according to the execution order. Operators that are not supported for capture will be dispatched
   // immediately.
@@ -85,6 +99,23 @@ class BACKEND_EXPORT GraphCaptureManager {
 
   bool IsWeightOrKVCache(GraphParameterStore *cur_graph_parameter_store, const AnfNodePtr &node, size_t parameter_idx);
 
+  // 还需要构造的函数：
+  //  1.组装key，
+  //  2.判断当前shape对应图是否捕获，
+  //  3.裂图单算子，捕获期，额外信息记录流程，
+  //  4.裂图单算子，回放期，额外信息恢复流程，
+  //  5.特性使能的独立校验函数
+
+  void SetShapeKey();
+
+  std::string GetShapeKey();
+
+  bool HasCapturedGraphNew();
+
+  void RecodeInfoForSingleOp(const KernelRunnerPtr &kernel_actor, size_t index);
+
+  void RecoverInfoForSingleOp(const KernelRunnerPtr &kernel_actor, size_t index);
+
   void Finalize();
 
  private:
@@ -95,7 +126,7 @@ class BACKEND_EXPORT GraphCaptureManager {
   DISABLE_COPY_AND_ASSIGN(GraphCaptureManager);
 
   CaptureGraphPtr capture_graph_{nullptr};
-  std::vector<CaptureGraphPtr> capture_graphs_;
+  std::map<std::string, std::vector<CaptureGraphPtr>> capture_graphs_;
 
   // Captured sub graph number.
   size_t capture_graph_num_ = 0;
@@ -105,9 +136,25 @@ class BACKEND_EXPORT GraphCaptureManager {
   // Record all captured sub graphs and kernels that don't support capture, according to the execution order.
   std::vector<std::pair<ExecutorType, size_t>> executors_;
 
-  std::vector<std::tuple<parameter_idx, KernelTensorPtr, KernelRunnerPtr>> fixed_addrs_for_update_;
-  std::map<KernelWithIndex, KernelTensorPtr> fixed_addrs_for_set_inputs_;
-  std::map<KernelWithIndex, std::tuple<KernelTensorPtr, size_t, KernelRunnerPtr>> weight_kv_addrs_;
+  std::map<std::string, std::vector<std::tuple<parameter_idx, KernelTensorPtr, KernelRunnerPtr>>>
+    fixed_addrs_for_update_;
+  std::map<std::string, std::map<KernelWithIndex, KernelTensorPtr>> fixed_addrs_for_set_inputs_;
+  std::map<std::string, std::map<KernelWithIndex, std::tuple<KernelTensorPtr, size_t, KernelRunnerPtr>>>
+    weight_kv_addrs_;
+
+  // CaptureKernelTensorInfoList fix_input_kernel_tensors_info;
+  // CaptureKernelTensorInfoList fix_output_kernel_tensors_info;
+  // CaptureKernelTensorInfoList fix_workspace_kernel_tensors_info;
+
+  std::map<std::string, std::map<KernelRunnerWithIdx, CaptureKernelTensorInfoList>> fix_input_kernel_tensor_info;
+  std::map<std::string, std::map<KernelRunnerWithIdx, CaptureKernelTensorInfoList>> fix_output_kernel_tensor_info;
+  std::map<std::string, std::map<KernelRunnerWithIdx, CaptureKernelTensorInfoList>> fix_workspace_kernel_tensor_info;
+
+  // std::vector<KernelTensorPtr> fix_input_kernel_tensors_;
+  // std::vector<KernelTensorPtr> fix_output_kernel_tensors_;
+  // std::vector<KernelTensorPtr> fix_workspace_kernel_tensors_;
+
+  std::string shape_key_{""};
 
   bool init_{false};
 };
