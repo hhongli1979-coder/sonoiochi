@@ -131,41 +131,11 @@ bool GraphCaptureManager::FindSupportCaptureKernelPositions(const std::vector<Ke
 }
 
 void GraphCaptureManager::Initialize(const DeviceContext *device_context) {
-  if (init_) {
-    MS_LOG(EXCEPTION) << "GraphCaptureManager has already initialized.";
-  }
-
+  std::vector<CaptureGraphPtr> cur_capture_graphs;
   for (size_t i = 0; i < capture_graph_num_; i++) {
-    capture_graphs_.push_back(device_context->device_res_manager_->CreateCaptureGraph());
+    cur_capture_graphs.push_back(device_context->device_res_manager_->CreateCaptureGraph());
   }
-  if (!capture_graphs_.empty()) {
-    capture_graph_ = capture_graphs_.front();
-    MS_EXCEPTION_IF_NULL(capture_graph_);
-  }
-
-  init_ = true;
-}
-
-void GraphCaptureManager::Reset(const DeviceContext *device_context) {
-  capture_graphs_.clear();
-
-  for (size_t i = 0; i < capture_graph_num_; i++) {
-    capture_graphs_.push_back(device_context->device_res_manager_->CreateCaptureGraph());
-  }
-
-  if (!capture_graphs_.empty()) {
-    capture_graph_ = capture_graphs_.front();
-    MS_EXCEPTION_IF_NULL(capture_graph_);
-  }
-  if (!fixed_addrs_for_update_.empty()) {
-    fixed_addrs_for_update_.clear();
-  }
-  if (!fixed_addrs_for_set_inputs_.empty()) {
-    fixed_addrs_for_set_inputs_.clear();
-  }
-  if (!weight_kv_addrs_.empty()) {
-    weight_kv_addrs_.clear();
-  }
+  capture_graphs_[shape_key_] = cur_capture_graphs;
 }
 
 bool GraphCaptureManager::LaunchAllKernelsWithCapture(OpContext<KernelTensor> *const context,
@@ -178,7 +148,7 @@ bool GraphCaptureManager::LaunchAllKernelsWithCapture(OpContext<KernelTensor> *c
     if (executor.first == CAPTURE_GRAPH) {
       size_t start = capture_kernel_range_positions_[executor.second].first;
       size_t end = capture_kernel_range_positions_[executor.second].second;
-      const auto &cur_capture_graph = capture_graphs_[executor.second];
+      const auto &cur_capture_graph = capture_graphs_[shape_key_][executor.second];
       MS_EXCEPTION_IF_NULL(cur_capture_graph);
       cur_capture_graph->CaptureBegin(0);
       MS_LOG(DEBUG) << "Begin captrue graph, executor index: " << i << ", range[" << start << ", " << end << "].";
@@ -189,7 +159,7 @@ bool GraphCaptureManager::LaunchAllKernelsWithCapture(OpContext<KernelTensor> *c
           continue;
         }
 
-        if (!super_kernel_actor->LaunchKernel(context, kernel_runner, hp_mode, true)) {
+        if (!super_kernel_actor->LaunchKernelForCaptureGraph(context, kernel_runner, i, true)) {
           MS_LOG(ERROR) << "Launch kernel in capture mode failed: " << kernel_runner->kernel()->fullname_with_scope();
           return false;
         }
@@ -202,7 +172,7 @@ bool GraphCaptureManager::LaunchAllKernelsWithCapture(OpContext<KernelTensor> *c
       auto &kernel_runner = kernel_runners[executor.second];
       MS_LOG(DEBUG) << "Begin launch kernel, executor order index: " << executor.second
                     << ", kernel: " << kernel_runner->kernel()->fullname_with_scope();
-      if (!super_kernel_actor->LaunchKernel(context, kernel_runner, hp_mode, true)) {
+      if (!super_kernel_actor->LaunchKernelForCaptureGraph(context, kernel_runner, i, false)) {
         MS_LOG(ERROR) << "Launch kernel failed: " << kernel_runner->kernel()->fullname_with_scope();
         return false;
       }
@@ -220,11 +190,11 @@ bool GraphCaptureManager::LaunchAllKernelsWithReplayGraph(OpContext<KernelTensor
   for (size_t i = 0; i < executor_num; i++) {
     auto &executor = executors_[i];
     if (executor.first == CAPTURE_GRAPH) {
-      MS_EXCEPTION_IF_NULL(capture_graphs_[executor.second]);
-      capture_graphs_[executor.second]->ExecuteCaptureGraph(0);
+      MS_EXCEPTION_IF_NULL(capture_graphs_[shape_key_][executor.second]);
+      capture_graphs_[shape_key_][executor.second]->ExecuteCaptureGraph(0);
     } else {
       auto &kernel_runner = kernel_runners[executor.second];
-      if (!super_kernel_actor->LaunchKernel(context, kernel_runner, hp_mode, true)) {
+      if (!super_kernel_actor->LaunchKernelForReplayGraph(context, kernel_runner, i)) {
         MS_LOG(ERROR) << "Launch kernel failed: " << kernel_runner->kernel()->fullname_with_scope();
         return false;
       }
@@ -290,14 +260,16 @@ void GraphCaptureManager::FetchAllInputsBeforeCaptureGraph(
       // deal weight/KV Cache
       if (IsWeightOrKVCache(cur_graph_parameter_store, node, outer_index)) {
         // Save the weight or kv value for the subsequent CheckParameterNotChange function.
-        if (weight_kv_addrs_.find(parameter_index.second.first) == weight_kv_addrs_.end()) {
-          weight_kv_addrs_[parameter_index.second.first] = {kernel_tensor, parameter_index.second.second, kernel_actor};
+        if (weight_kv_addrs_[shape_key_].find(parameter_index.second.first) == weight_kv_addrs_[shape_key_].end()) {
+          weight_kv_addrs_[shape_key_][parameter_index.second.first] = {kernel_tensor, parameter_index.second.second,
+                                                                        kernel_actor};
         }
         kernel_actor->SetInputDeviceTensor(kernel_tensor, kernel_input_index);
         continue;
       }
       // deal with normal inputs
-      if (fixed_addrs_for_set_inputs_.find(parameter_index.second.first) == fixed_addrs_for_set_inputs_.end()) {
+      if (fixed_addrs_for_set_inputs_[shape_key_].find(parameter_index.second.first) ==
+          fixed_addrs_for_set_inputs_[shape_key_].end()) {
         const auto storage_info = device_tensor->GetTensorStorageInfo();
         if (storage_info) {
           MS_LOG(EXCEPTION)
@@ -329,16 +301,17 @@ void GraphCaptureManager::FetchAllInputsBeforeCaptureGraph(
                                                         kernel_actor->GetAID().Name(), fix_device_tensor->GetSize());
           }
         }
-        if (!AsyncCopy(fix_device_tensor.get(), device_tensor.get(), stream_id)) {
+        if (!AsyncCopy(fix_device_tensor, device_tensor, stream_id)) {
           MS_LOG(EXCEPTION) << "Async copy failed, src kernel tensor: " << kernel_tensor->ToString()
                             << ", dst kernel tensor: " << fix_kernel_tensor->ToString();
         }
         // The fixed_addrs_for_set_inputs_ is to set input for kernel actors during the capture phase.
-        fixed_addrs_for_set_inputs_[parameter_index.second.first] = fix_kernel_tensor;
+        fixed_addrs_for_set_inputs_[shape_key_][parameter_index.second.first] = fix_kernel_tensor;
         // The fixed_addrs_for_update_ is to update the fix_addr again before the replay phase.
-        fixed_addrs_for_update_.emplace_back(parameter_index, fix_kernel_tensor, kernel_actor);
+        fixed_addrs_for_update_[shape_key_].emplace_back(parameter_index, fix_kernel_tensor, kernel_actor);
       }
-      kernel_actor->SetInputDeviceTensor(fixed_addrs_for_set_inputs_[parameter_index.second.first], kernel_input_index);
+      kernel_actor->SetInputDeviceTensor(fixed_addrs_for_set_inputs_[shape_key_][parameter_index.second.first],
+                                         kernel_input_index);
 
       if (is_first_user) {
         HandleFirstUserMemoryFree(kernel_tensor, kernel_actor, memory_free_lists);
@@ -350,7 +323,7 @@ void GraphCaptureManager::FetchAllInputsBeforeCaptureGraph(
 void GraphCaptureManager::UpdateFixAddressBeforeReplayGraph(
   size_t stream_id, std::queue<std::vector<KernelTensorPtr>> *memory_free_lists) {
   MS_LOG(INFO) << "Begin update all fixed inputs before replay graph.";
-  for (const auto &fix_pair : fixed_addrs_for_update_) {
+  for (const auto &fix_pair : fixed_addrs_for_update_[shape_key_]) {
     auto parameter_index = std::get<kIndex0>(fix_pair);
     auto fix_kernel_tensor = std::get<kIndex1>(fix_pair);
     auto kernel_actor = std::get<kIndex2>(fix_pair);
@@ -397,7 +370,7 @@ void GraphCaptureManager::UpdateFixAddressBeforeReplayGraph(
 }
 
 bool GraphCaptureManager::CheckParameterNotChange(size_t stream_id) {
-  for (const auto &weight_kv_addr : weight_kv_addrs_) {
+  for (const auto &weight_kv_addr : weight_kv_addrs_[shape_key_]) {
     auto old_kernel_tensor = std::get<kIndex0>(weight_kv_addr.second);
     MS_EXCEPTION_IF_NULL(old_kernel_tensor);
     auto outer_idx = std::get<kIndex1>(weight_kv_addr.second);
@@ -419,6 +392,89 @@ bool GraphCaptureManager::CheckParameterNotChange(size_t stream_id) {
     }
   }
   return true;
+}
+
+void GraphCaptureManager::SetShapeKey() {
+  auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+  MS_EXCEPTION_IF_NULL(graph_parameter_store);
+  auto host_tensor_shape = graph_parameter_store->GetHostTensorsShape();
+  std::stringstream ss;
+  for (size_t i = 0; i < host_tensor_shape.size(); ++i) {
+    for (size_t j = 0; j < host_tensor_shape[i].size(); ++j) {
+      if (i > 0 || j > 0) {
+        ss << "-";
+      }
+      ss << host_tensor_shape[i][j];
+    }
+  }
+  shape_key_ = ss.str();
+}
+
+std::string GraphCaptureManager::GetShapeKey() { return shape_key_; }
+
+bool GraphCaptureManager::HasCapturedGraphNew() {
+  auto it = capture_graphs_.find(shape_key_);
+  if (it != capture_graphs_.end()) {
+    return true;
+  }
+  return false;
+}
+
+// 记录此时算子中间态的输入输出,此时函数调用是在resize之后调用，因此对应的kernel_tensor上的信息已经准确了。
+void GraphCaptureManager::RecodeInfoForSingleOp(const KernelRunnerPtr &kernel_actor, size_t index) {
+  auto cur_input_kernel_tensors = kernel_actor->input_kernel_tensors();
+  auto cur_output_kernel_tensors = kernel_actor->output_kernel_tensors();
+  auto cur_workspace_kernel_tensors = kernel_actor->workspace_kernel_tensors();
+  // 假设kernel_tensor的类型为KernelTensor（根据实际类型替换）
+  CaptureKernelTensorInfoList fix_input_kernel_tensors;
+  CaptureKernelTensorInfoList fix_output_kernel_tensors;
+  CaptureKernelTensorInfoList fix_workspace_kernel_tensors;
+  // 预留与cur_input_kernel_tensors相同的容量
+  fix_input_kernel_tensors.reserve(cur_input_kernel_tensors.size());
+  fix_output_kernel_tensors.reserve(cur_output_kernel_tensors.size());
+  fix_workspace_kernel_tensors.reserve(cur_workspace_kernel_tensors.size());
+  // 这里的shape到底应该用啥？
+  // 为啥之前fix_input_kernel_tensor是用了clone方法？
+  for (size_t i = 0; i < cur_input_kernel_tensors.size(); ++i) {
+    fix_input_kernel_tensors.emplace_back(std::make_shared<CaptureKernelTensorInfo>(
+      cur_input_kernel_tensors[i]->device_ptr(), cur_input_kernel_tensors[i]->size(),
+      cur_input_kernel_tensors[i]->GetShape()->Clone()));
+  }
+  for (size_t i = 0; i < cur_output_kernel_tensors.size(); ++i) {
+    fix_output_kernel_tensors.emplace_back(std::make_shared<CaptureKernelTensorInfo>(
+      cur_output_kernel_tensors[i]->device_ptr(), cur_output_kernel_tensors[i]->size(),
+      cur_output_kernel_tensors[i]->GetShape()->Clone()));
+  }
+  for (size_t i = 0; i < cur_workspace_kernel_tensors.size(); ++i) {
+    fix_workspace_kernel_tensors.emplace_back(std::make_shared<CaptureKernelTensorInfo>(
+      cur_workspace_kernel_tensors[i]->device_ptr(), cur_workspace_kernel_tensors[i]->size(),
+      cur_workspace_kernel_tensors[i]->GetShape()->Clone()));
+  }
+  fix_input_kernel_tensor_info[shape_key_][std::make_pair(kernel_actor, index)] = fix_input_kernel_tensors;
+  fix_output_kernel_tensor_info[shape_key_][std::make_pair(kernel_actor, index)] = fix_output_kernel_tensors;
+  fix_workspace_kernel_tensor_info[shape_key_][std::make_pair(kernel_actor, index)] = fix_workspace_kernel_tensors;
+}
+
+void GraphCaptureManager::RecoverInfoForSingleOp(const KernelRunnerPtr &kernel_actor, size_t index) {
+  auto kernelwithidx = std::make_pair(kernel_actor, index);
+  auto cur_fix_input_kernel_tensor_info = fix_input_kernel_tensor_info[shape_key_][kernelwithidx];
+  auto cur_fix_output_kernel_tensor_info = fix_output_kernel_tensor_info[shape_key_][kernelwithidx];
+  auto cur_fix_workspace_kernel_tensor_info = fix_workspace_kernel_tensor_info[shape_key_][kernelwithidx];
+  for (size_t i = 0; i < kernel_actor->input_kernel_tensors().size(); ++i) {
+    kernel_actor->input_kernel_tensors()[i]->set_device_ptr(cur_fix_input_kernel_tensor_info[i]->device_ptr);
+    kernel_actor->input_kernel_tensors()[i]->SetShape(cur_fix_input_kernel_tensor_info[i]->shape);
+    kernel_actor->input_kernel_tensors()[i]->set_size(cur_fix_input_kernel_tensor_info[i]->size);
+  }
+  for (size_t i = 0; i < kernel_actor->output_kernel_tensors().size(); ++i) {
+    kernel_actor->output_kernel_tensors()[i]->set_device_ptr(cur_fix_output_kernel_tensor_info[i]->device_ptr);
+    kernel_actor->output_kernel_tensors()[i]->SetShape(cur_fix_output_kernel_tensor_info[i]->shape);
+    kernel_actor->output_kernel_tensors()[i]->set_size(cur_fix_output_kernel_tensor_info[i]->size);
+  }
+  for (size_t i = 0; i < kernel_actor->workspace_kernel_tensors().size(); ++i) {
+    kernel_actor->workspace_kernel_tensors()[i]->set_device_ptr(cur_fix_workspace_kernel_tensor_info[i]->device_ptr);
+    kernel_actor->workspace_kernel_tensors()[i]->SetShape(cur_fix_workspace_kernel_tensor_info[i]->shape);
+    kernel_actor->workspace_kernel_tensors()[i]->set_size(cur_fix_workspace_kernel_tensor_info[i]->size);
+  }
 }
 
 void GraphCaptureManager::Finalize() {
