@@ -19,7 +19,7 @@
 #include <chrono>
 #include <thread>
 #include "debug/dump/npy_header.h"
-#include "debug/utils.h"
+#include "debug/datadump/utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/debug/anf_dump_utils.h"
 #include "include/common/debug/common.h"

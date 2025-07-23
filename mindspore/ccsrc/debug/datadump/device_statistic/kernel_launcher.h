@@ -18,7 +18,7 @@
 #define MINDSPORE_CCSRC_DEBUG_DEVICE_STATISTIC_KERNEL_LAUNCHER_H_
 #include <string>
 #include <vector>
-#include "debug/data_dump/device_statistic/kernel_factory.h"
+#include "debug/datadump/device_statistic/kernel_factory.h"
 
 namespace mindspore {
 

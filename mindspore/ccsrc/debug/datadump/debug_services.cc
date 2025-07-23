@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "debug/debug_services.h"
+#include "debug/datadump/debug_services.h"
 #include <dirent.h>
 #include <algorithm>
 #include <functional>
@@ -33,7 +33,7 @@
 #include "include/backend/debug/debugger/debugger.h"
 #include "include/common/debug/anf_dump_utils.h"
 #include "include/common/utils/anfalgo.h"
-#include "debug/utils.h"
+#include "debug/datadump/utils.h"
 #include "nlohmann/json.hpp"
 #include "debug/debugger/tensor_summary.h"
 #include "utils/file_utils.h"

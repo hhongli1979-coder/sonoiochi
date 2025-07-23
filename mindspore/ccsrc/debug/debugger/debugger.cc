@@ -38,7 +38,7 @@
 #endif
 #include "include/backend/debug/debugger/proto_exporter.h"
 #include "debug/debugger/debugger_utils.h"
-#include "debug/debug_services.h"
+#include "debug/datadump/debug_services.h"
 #include "debug/dump/utils.h"
 #include "include/common/utils/ms_device_shape_transfer.h"
 #include "proto/debug_graph.pb.h"

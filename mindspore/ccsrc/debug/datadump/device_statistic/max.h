@@ -14,25 +14,24 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_DEBUG_DEVICE_STATISTIC_MIN_H_
-#define MINDSPORE_CCSRC_DEBUG_DEVICE_STATISTIC_MIN_H_
+#ifndef MINDSPORE_CCSRC_DEBUG_DEVICE_STATISTIC_MAX_H_
+#define MINDSPORE_CCSRC_DEBUG_DEVICE_STATISTIC_MAX_H_
 #include <set>
 #include <string>
 #include <vector>
-#include "debug/data_dump/device_statistic/statistic_kernel.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_n.h"
+#include "debug/datadump/device_statistic/statistic_kernel.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 
 namespace mindspore {
 
 namespace datadump {
 
-inline const std::set<TypeId> GetMinSupportedDtype() {
+inline const std::set<TypeId> GetMaxSupportedDtype() {
   static auto is_low_precison_mode = !DumpJsonParser::GetInstance().IsDeviceStatHighPrecisionMode();
-  // In low-precision mode, memory multiplexing is not used.
-  // Workspace mem is not released until the callback is complete.
-  // Operators of the bool type are converted into those of the int32 type for calculation.
-  // As a result, the memory usage is too high. Therefore, the support for the bool type is removed.
+  // In low-precision mode, memory multiplexing is not used for the workspace.
+  // The workspace memory is released only after the callback is fully executed.
+  // Operators of the bool type are internally converted to int32 for calculation,
+  // leading to excessive memory usage. Therefore, support for the bool type is removed.
   if (is_low_precison_mode) {
     return {kNumberTypeBFloat16, kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeFloat64,
             kNumberTypeFloat,    kNumberTypeDouble,  kNumberTypeInt,     kNumberTypeInt8,
@@ -44,14 +43,14 @@ inline const std::set<TypeId> GetMinSupportedDtype() {
   }
 }
 
-class MinStatisticKernel : public StatisticKernel {
+class MaxStatisticKernel : public StatisticKernel {
  public:
-  explicit MinStatisticKernel(const DeviceContext *device_context)
-      : StatisticKernel(device_context, ops::kNameMin, GetMinSupportedDtype()) {}
+  explicit MaxStatisticKernel(const DeviceContext *device_context)
+      : StatisticKernel(device_context, ops::kNameMax, GetMaxSupportedDtype()) {}
 };
 
 }  // namespace datadump
 
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_DEBUG_DEVICE_STATISTIC_MIN_H_
+#endif  // MINDSPORE_CCSRC_DEBUG_DEVICE_STATISTIC_MAX_H_

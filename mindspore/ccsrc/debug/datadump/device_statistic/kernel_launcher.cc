@@ -13,12 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "debug/data_dump/device_statistic/kernel_launcher.h"
+#include "debug/datadump/device_statistic/kernel_launcher.h"
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
-#include "debug/data_dump/device_statistic/common.h"
+#include "debug/datadump/device_statistic/common.h"
 
 namespace mindspore {
 namespace datadump {

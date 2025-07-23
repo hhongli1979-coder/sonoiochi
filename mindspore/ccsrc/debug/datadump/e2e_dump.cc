@@ -40,8 +40,8 @@
 #include "debug/debugger/debugger_utils.h"
 #ifdef ENABLE_DEBUGGER
 #include "ops/op_def.h"
-#include "debug/debug_services.h"
-#include "debug/tensor_load.h"
+#include "debug/datadump/debug_services.h"
+#include "debug/datadump/tensor_load.h"
 #include "include/backend/debug/debugger/debugger.h"
 #endif
 

@@ -21,12 +21,12 @@
 #include <string>
 #include <vector>
 #include "backend/common/session/session_basic.h"
-#include "debug/data_dump/device_statistic/kernel_launcher.h"
-#include "debug/data_dump/tensor_info_collect.h"
-#include "debug/data_dump/tensor_statistic.h"
-#include "debug/data_dump/overflow_counter.h"
+#include "debug/datadump/device_statistic/kernel_launcher.h"
+#include "debug/datadump/tensor_info_collect.h"
+#include "debug/datadump/tensor_statistic.h"
+#include "debug/datadump/overflow_counter.h"
 #include "debug/dump/utils.h"
-#include "debug/utils.h"
+#include "debug/datadump/utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/debug/common/csv_writer.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"

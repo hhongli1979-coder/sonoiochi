@@ -22,7 +22,7 @@
 #include <string>
 #include <unordered_map>
 
-#include "debug/data_dump/device_statistic/statistic_kernel.h"
+#include "debug/datadump/device_statistic/statistic_kernel.h"
 
 namespace mindspore {
 namespace datadump {

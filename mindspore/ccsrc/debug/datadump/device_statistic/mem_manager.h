@@ -19,7 +19,7 @@
 #include <vector>
 #include <unordered_map>
 #include "runtime/hardware/device_context.h"
-#include "debug/data_dump/tensor_info_collect.h"
+#include "debug/datadump/tensor_info_collect.h"
 
 #ifndef MINDSPORE_CCSRC_DEBUG_DEVICE_STATISTIC_MEM_MANAGER_H_
 #define MINDSPORE_CCSRC_DEBUG_DEVICE_STATISTIC_MEM_MANAGER_H_
