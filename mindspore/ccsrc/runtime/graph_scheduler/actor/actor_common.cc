@@ -260,6 +260,11 @@ bool EnableTraceMemory() {
     return false;
   }
 
+  // capture graph not support trace memory.
+  if (EnableCaptureGraph()) {
+    return false;
+  }
+
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   const bool enable_infer_boost = ms_context->IsEnableInferBoost();
@@ -363,6 +368,13 @@ bool EnableParallelDispatchKernel() {
   MS_EXCEPTION_IF_NULL(runtime_conf_instance);
   static bool enable_parallel_dispatch_kernel = runtime_conf_instance->IsKernelLaunchGroupConfigured();
   return enable_parallel_dispatch_kernel;
+}
+
+bool EnableCaptureGraph() {
+  auto runtime_conf_instance = runtime::RuntimeConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(runtime_conf_instance);
+  static bool enable_capture_graph = runtime_conf_instance->GetEnableKernelLaunchCapture();
+  return enable_capture_graph;
 }
 
 size_t GetDefragMemoryStepFreq() {
@@ -674,18 +686,18 @@ void MemoryTraceManager::AddKernelMemoryTraceBlock(const KernelMemoryTraceBlockP
   (*kernel_memory_trace_blocks_)[device_context].emplace_back(block);
 }
 
-const std::shared_ptr<std::map<const DeviceContext *, std::vector<MemoryTraceBlockPtr>>>
-  &MemoryTraceManager::GetMergeBlocks() {
+const std::shared_ptr<std::map<const DeviceContext *, std::vector<MemoryTraceBlockPtr>>> &
+MemoryTraceManager::GetMergeBlocks() {
   return merged_memory_trace_blocks_;
 }
 
-const std::shared_ptr<mindspore::HashMap<CNodePtr, std::vector<KernelMemoryTraceBlockPtr>>>
-  &MemoryTraceManager::GetAllKernelBlocksnfo() {
+const std::shared_ptr<mindspore::HashMap<CNodePtr, std::vector<KernelMemoryTraceBlockPtr>>> &
+MemoryTraceManager::GetAllKernelBlocksnfo() {
   return kernel_to_block_;
 }
 
-const std::shared_ptr<HashMap<kernel::KernelTensor *, KernelMemoryTraceBlockPtr>>
-  &MemoryTraceManager::GetKernelTensorToMemBlocksInfo() const {
+const std::shared_ptr<HashMap<kernel::KernelTensor *, KernelMemoryTraceBlockPtr>> &
+MemoryTraceManager::GetKernelTensorToMemBlocksInfo() const {
   return kernel_tensor_to_kernel_mem_blocks_;
 }
 

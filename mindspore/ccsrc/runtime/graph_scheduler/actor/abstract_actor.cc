@@ -340,7 +340,8 @@ bool AbstractActor::IsOutputAddressPersisted(const DeviceTensor *output_device_t
 
   // If enable kernel launch capture, the kernel output as graph output will be captured and can not release device
   // memory.
-  if (GraphCaptureManager::GetInstance().GetEnableGraphCapture() && ActorDispatcher::enable_use_trace_memory()) {
+  if (GraphCaptureManager::GetInstance().GetEnableGraphCapture() &&
+      GraphCaptureManager::GetInstance().IncrementGraph()) {
     if (need_release_mem) {
       *need_release_mem = false;
     }
