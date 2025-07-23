@@ -208,8 +208,6 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   AnfNodePtr GetParameterByName(const std::string &name);
   bool NeedGenerate(const std::vector<abstract::AbstractKeywordArgPtr> &kwarg_list);
   FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_abs_list);
-  void set_is_generate(bool generated) { is_generated_ = generated; }
-  bool is_generated() const { return is_generated_; }
 
   mindspore::HashMap<std::string, ValuePtr> &attrs() { return attrs_; }
   void set_attrs(const mindspore::HashMap<std::string, ValuePtr> &attrs) {
@@ -509,8 +507,6 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   // Hyper param is used as free variable and placed on the top graph.
   // and positioned in the end of the param list, so we record the number to trace the position.
   size_t fv_param_count_;
-  // Argument input list for the graph used to generate this graph.
-  bool is_generated_;
   // CNode that calls 'return' primitive.
   // We use shared pointer to manage it.
   CNodeWeakPtr return_;

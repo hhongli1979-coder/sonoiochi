@@ -214,17 +214,6 @@ void FuncGraph::GenerateKwargReplNode(const FuncGraphPtr &specialized_graph,
   }
 }
 
-bool FuncGraph::NeedGenerate(const std::vector<abstract::AbstractKeywordArgPtr> &kwarg_list) {
-  // If the function does not have any vararg/kwarg/kwonly/default value/kw args input
-  // return the original graph
-  if (!has_vararg() && kwonlyargs_count() == 0 && !has_kwarg() && GetDefaultValueCount() == 0 && kwarg_list.empty()) {
-    return false;
-  }
-
-  // If the graph is generated for specific input, do not need to generate again
-  return !is_generated();
-}
-
 void FuncGraph::GenerateDefaultValue(const FuncGraphPtr &specialized_graph,
                                      const AnfNodePtrList &specialized_parameter_list,
                                      mindspore::HashMap<AnfNodePtr, AnfNodePtr> *repl_nodes) const {
@@ -294,10 +283,6 @@ FuncGraphPtr FuncGraph::GenerateFuncGraph(const AbstractBasePtrList &args_abs_li
     }
   }
 
-  if (!NeedGenerate(kwarg_list)) {
-    MS_LOG(DEBUG) << "No need generate, " << ToString();
-    return shared_from_base<FuncGraph>();
-  }
   auto iter = func_graph_cache_.find(args_abs_list);
   if (iter != func_graph_cache_.end()) {
     MS_EXCEPTION_IF_NULL(iter->second);
@@ -352,7 +337,6 @@ FuncGraphPtr FuncGraph::GenerateFuncGraph(const AbstractBasePtrList &args_abs_li
   specialized_graph->set_has_vararg(false);
   specialized_graph->set_kwonlyargs_count(0);
   specialized_graph->ClearDefaultValues();
-  specialized_graph->set_is_generate(true);
   func_graph_cache_[args_abs_list] = specialized_graph;
   MS_LOG(DEBUG) << "Generated, " << specialized_graph->ToString() << ", for " << ToString();
   return specialized_graph;
