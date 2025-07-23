@@ -25,6 +25,7 @@ if(ENABLE_DEBUGGER)
         "${CMAKE_CURRENT_SOURCE_DIR}/debugger/debugger_utils.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/datadump/tensor_stat_dump.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/datadump/utils.cc"
+        "${CMAKE_CURRENT_SOURCE_DIR}/datadump/tensor_data.cc"
         )
 else()
     list(APPEND _DEBUG_SRC_LIST
@@ -43,6 +44,7 @@ list(APPEND _DEBUG_SRC_LIST
     "${CMAKE_CURRENT_SOURCE_DIR}/datadump/utils.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/common/csv_writer.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/summary/summary.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/summary/callbacks.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/datadump/dump_control.cc"
     )
 if(NOT CMAKE_SYSTEM_NAME MATCHES "Windows")
