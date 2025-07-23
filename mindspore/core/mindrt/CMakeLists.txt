@@ -26,6 +26,18 @@ else()
             )
 endif()
 
+if(CMAKE_SYSTEM_NAME MATCHES "OHOS")
+    set(MINDRT_SRC ${MINDRT_SRC}
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/thread/threadpool_ohos.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/thread/core_affinity_ohos.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/thread/actor_threadpool_ohos.cc)
+else()
+    set(MINDRT_SRC ${MINDRT_SRC}
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/thread/threadpool_normal.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/thread/core_affinity_normal.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/thread/actor_threadpool_normal.cc)
+endif()
+
 if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     add_compile_definitions(BUILDING_CORE_DLL)
 endif()
