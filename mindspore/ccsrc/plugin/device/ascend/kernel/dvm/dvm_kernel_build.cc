@@ -56,6 +56,7 @@ enum OpType {
   OP_COMM,
   OP_TG,
   OP_COPY,
+  OP_ONEHOT,
   OPTypeEnd
 };
 
@@ -120,13 +121,17 @@ static std::unordered_map<std::string, std::pair<OpType, int>> op_type_map = {
   {"ElemAny", {OP_ELEMENY, 0}},
   {"IsFinite", {OP_UNARY, dvm::UnaryOpType::kIsFinite}},
   {"ReduceSum", {OP_REDUCE, dvm::ReduceOpType::kSum}},
+  {"ReduceMax", {OP_REDUCE, dvm::ReduceOpType::kMax}},
+  {"ReduceMin", {OP_REDUCE, dvm::ReduceOpType::kMin}},
   {"Slice", {OP_SLICE, 0}},
   {"StridedSlice", {OP_SLICE, 1}},
+  {"TensorMove", {OP_COPY, 0}},
   {ops::kNameMatMul, {OP_MATMUL, 0}},
   {ops::kNameBatchMatMul, {OP_MATMUL, 0}},
   {ops::kNameGroupedMatmul, {OP_GMM, 0}},
   {"TupleGetItem", {OP_TG, 0}},
   {"AllReduce", {OP_COMM, 0}},
+  {"OneHot", {OP_ONEHOT, 0}},
 };
 
 TypeId GetValueNodeType(const AnfNodePtr &node) {
@@ -283,6 +288,10 @@ class OpBuilder {
         EmitOp(anf_node, kernel_->Copy(GetInput(node->input(kIndex1))));
         break;
       }
+      case OP_ONEHOT: {
+        HandlerOneHotOp(node, prim);
+        break;
+      }
       default:
         MS_LOG(EXCEPTION) << op_type->second << " is unsupported op type.";
         break;
@@ -394,12 +403,52 @@ class OpBuilder {
     }
   }
 
+  void HandlerOneHotOp(const CNodePtr &node, const PrimitivePtr &prim) {
+    auto axis = GetValue<int64_t>(prim->GetAttr(kAttrAxis));
+    auto depth_node = node->input(kIndex2);
+    auto depth_value = GetScalarFromNode<int64_t>(depth_node);
+    auto indices_obj = GetInput(node->input(kIndex1));
+    (*shapes_ref_)[depth_node] = std::make_shared<dvm::ShapeRef>(shapes_ref_source_->emplace_back(1, depth_value));
+    auto depth_shape = (*shapes_ref_)[depth_node].get();
+    auto type_id = AnfAlgo::GetOutputDeviceDataType(node, kIndex0);
+    dvm::NDObject *op;
+    switch (type_id) {
+      case kNumberTypeFloat32: {
+        auto on_value = GetScalarFromNode<float>(node->input(kIndex3));
+        auto off_value = GetScalarFromNode<float>(node->input(kIndex4));
+        op = kernel_->OneHot<float>(indices_obj, depth_shape, axis, on_value, off_value);
+        break;
+      }
+      case kNumberTypeFloat16: {
+        auto on_value = GetScalarFromNode<dvm::Float16>(node->input(kIndex3));
+        auto off_value = GetScalarFromNode<dvm::Float16>(node->input(kIndex4));
+        op = kernel_->OneHot<dvm::Float16>(indices_obj, depth_shape, axis, on_value, off_value);
+        break;
+      }
+      case kNumberTypeBFloat16: {
+        auto on_value = GetScalarFromNode<dvm::BFloat16>(node->input(kIndex3));
+        auto off_value = GetScalarFromNode<dvm::BFloat16>(node->input(kIndex4));
+        op = kernel_->OneHot<dvm::BFloat16>(indices_obj, depth_shape, axis, on_value, off_value);
+        break;
+      }
+      case kNumberTypeInt32: {
+        auto on_value = GetScalarFromNode<int32_t>(node->input(kIndex3));
+        auto off_value = GetScalarFromNode<int32_t>(node->input(kIndex4));
+        op = kernel_->OneHot<int32_t>(indices_obj, depth_shape, axis, on_value, off_value);
+        break;
+      }
+      default:
+        MS_LOG(EXCEPTION) << "Some input of node " << node->fullname_with_scope() << " has unsupported dtype";
+    }
+    EmitOp(node, op);
+  }
+
   void HandlerCollectiveCommOp(const CNodePtr &node) {
     auto prim = GetCNodePrimitive(node);
     MS_EXCEPTION_IF_NULL(prim);
     auto group_name = GetValue<std::string>(prim->GetAttr(kAttrGroup));
     auto comm_ptr = device::ascend::DvmCollectiveCommLib::GetInstance().GetCommunicator(group_name);
-    auto op = kernel_->AllReduce(GetInput(node->input(kIndex1)), comm_ptr.get());
+    auto op = kernel_->AllReduce(dvm::ReduceOpType::kSum, GetInput(node->input(kIndex1)), comm_ptr.get());
     EmitOp(node, op);
   }
 
