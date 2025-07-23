@@ -47,7 +47,7 @@ class AscendKernelRuntime : public KernelRuntime {
   bool MemcpyAsync(void *dst, const void *src, uint64_t size, int32_t kind, void *stream) override;
 
   void ResetStreamAndCtx() override;
-  DeviceAddressPtr GetInternalDeviceAddress(const session::KernelGraph &graph, const AnfNodePtr &node) override;
+  KernelTensorPtr GetInternalKernelTensor(const session::KernelGraph &graph, const AnfNodePtr &node) override;
   void GetShadowBackendNodeMap(const session::KernelGraph &graph,
                                std::map<AnfNodePtr, AnfNodePtr> *shadow_backend_node_map) override;
   size_t GetCommunicationStreamIDByGroup(const std::string &group) override;

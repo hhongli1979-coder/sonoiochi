@@ -597,12 +597,20 @@ bool IsEnableControlFlowInline(const FuncGraphPtr &graph) {
   return true;
 }
 
+namespace {
+struct PyExecuteOutputUserData {
+  py::object obj;
+  constexpr static char key[] = "PyExecuteOutputUserData";
+};
+}  // namespace
+
 bool IsTupleOutputOfAnyType(const abstract::AbstractBasePtr &abstract, const tensor::TensorPtr &tensor) {
   if (abstract == nullptr || !abstract->isa<abstract::AbstractAny>() || tensor == nullptr) {
     return false;
   }
   auto device_tensor = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
-  return device_tensor != nullptr && device_tensor->user_data() == nullptr && tensor->base_shape_ptr() != nullptr &&
+  const auto &user_data_obj = tensor->GetUserData().get<PyExecuteOutputUserData>(PyExecuteOutputUserData::key);
+  return device_tensor != nullptr && user_data_obj == nullptr && tensor->base_shape_ptr() != nullptr &&
          tensor->base_shape_ptr()->isa<abstract::SequenceShape>();
 }
 
@@ -1458,7 +1466,7 @@ void MSBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_tensor
   auto tensor_device_size = device_tensor->GetSize();
   MS_EXCEPTION_IF_NULL(tensor_device_ptr);
   auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device_tensor->device_name(), device_tensor->device_id()});
+    {device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->device_id()});
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
 

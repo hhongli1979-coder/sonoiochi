@@ -63,11 +63,6 @@ kernel::AddressPtr RuntimeUtils::GetAddressFromDevice(device::DeviceAddressPtr d
   return kernel_address;
 }
 
-device::DeviceAddressPtr RuntimeUtils::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
-                                                           TypeId type_id) {
-  return std::make_shared<InferDeviceAddress>(device_ptr, device_size, format, type_id);
-}
-
 void RuntimeUtils::UpdateKernelNodeOutputInfo(const AnfNodePtr &kernel_node,
                                               const std::vector<kernel::AddressPtr> &output_addrs) {
   std::string kernel_name = common::AnfAlgo::GetCNodeName(kernel_node);

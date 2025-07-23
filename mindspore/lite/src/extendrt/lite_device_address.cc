@@ -29,7 +29,7 @@ namespace test {
 namespace {
 DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format,
                                      TypeId type_id, const std::string &device_name, uint32_t device_id,
-                                     uint32_t stream_id, const UserDataPtr &user_data = nullptr) {
+                                     uint32_t stream_id) {
   return std::make_shared<TestDeviceAddress>(ptr, size, "falut", type_id, device_name, 0);
 }
 DeviceSyncPtr MakeTestDeviceAddress(TypeId data_type, const ShapeVector &shape, void *data_ptr,

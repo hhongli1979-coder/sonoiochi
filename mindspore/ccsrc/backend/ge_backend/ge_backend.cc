@@ -148,7 +148,7 @@ bool IsTupleOutputOfAnyType(const abstract::AbstractBasePtr &abstract, const ten
     return false;
   }
   auto device_tensor = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
-  return device_tensor != nullptr && device_tensor->user_data() == nullptr && tensor->base_shape_ptr() != nullptr &&
+  return device_tensor != nullptr && tensor->base_shape_ptr() != nullptr &&
          tensor->base_shape_ptr()->isa<abstract::SequenceShape>();
 }
 
@@ -1404,10 +1404,12 @@ void GEBackend::ConstructInputsRefMode(const KernelGraphPtr &func_graph, const V
     std::vector<tensor::TensorPtr> flatten_tensors;
     auto params = common::AnfAlgo::GetAllOutput(inputs[i]);
     for (size_t j = 0; j < params.size(); ++j) {
-      auto device_tensor = AnfAlgo::GetMutableOutputAddr(params[j], 0, false);
+      auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(params[j], 0, false);
+      MS_EXCEPTION_IF_NULL(kernel_tensor);
+      auto device_tensor = kernel_tensor->device_address();
       MS_EXCEPTION_IF_NULL(device_tensor);
       // skip const input
-      if (TEST_FLAG(device_tensor->flag(), device::kDeviceAddressFlagIgnoreDevicePtr)) {
+      if (TEST_FLAG(kernel_tensor->flag(), device::kDeviceAddressFlagIgnoreDevicePtr)) {
         MS_LOG(INFO) << "The input[" << i << "] is convert to const op, skip.";
         continue;
       }
@@ -1619,7 +1621,6 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
       // create new device_address because they may have same ptr but different shape
       auto device_address = output_node_tensor_map[output_addr->pointer_ref_count()];
       tensor_device_address->set_pointer_ref_count(device_address->pointer_ref_count());
-      tensor_device_address->set_need_sync_user_data(device_address->need_sync_user_data());
     } else {
       output_node_tensor_map[output_addr->pointer_ref_count()] = tensor_device_address;
       output_addr->Swap(tensor_device_address.get());
