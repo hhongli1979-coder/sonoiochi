@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "debug/data_dump/device_statistic/common.h"
+#include "debug/datadump/device_statistic/common.h"
 #include <set>
 namespace mindspore {
 

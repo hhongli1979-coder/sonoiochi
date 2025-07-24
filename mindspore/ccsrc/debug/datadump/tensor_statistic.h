@@ -22,7 +22,7 @@
 #include <set>
 #include <string>
 #include <vector>
-#include "debug/debug_services.h"
+#include "debug/datadump/debug_services.h"
 #include "runtime/hardware/device_context.h"
 #include "utils/log_adapter.h"
 

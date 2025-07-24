@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "debug/data_dump/device_statistic/statistic_kernel.h"
+#include "debug/datadump/device_statistic/statistic_kernel.h"
 #include <algorithm>
 #include <memory>
 #include <string>
@@ -21,7 +21,7 @@
 #include <vector>
 #include "backend/common/backend_common_callback.h"
 #include "debug/debugger/debugger_utils.h"
-#include "debug/data_dump/device_statistic/mem_manager.h"
+#include "debug/datadump/device_statistic/mem_manager.h"
 #include "include/common/debug/common.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 

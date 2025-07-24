@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "debug/data_dump/device_statistic/max.h"
-#include "debug/data_dump/device_statistic/kernel_factory.h"
+#include "debug/datadump/device_statistic/max.h"
+#include "debug/datadump/device_statistic/kernel_factory.h"
 
 namespace mindspore {
 namespace datadump {

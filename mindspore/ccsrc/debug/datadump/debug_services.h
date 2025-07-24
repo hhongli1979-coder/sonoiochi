@@ -29,9 +29,8 @@
 #include <limits>
 #include <sstream>
 #include <utility>
-#include "debug/tensor_load.h"
+#include "debug/datadump/tensor_load.h"
 #include "include/backend/debug/tensor_data.h"
-#include "base/float16.h"
 
 namespace mindspore {
 class DebugServices {

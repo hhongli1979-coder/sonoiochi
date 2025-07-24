@@ -20,7 +20,7 @@
 #include <string>
 #include <vector>
 #include <map>
-#include "debug/data_dump/device_statistic/statistic_kernel.h"
+#include "debug/datadump/device_statistic/statistic_kernel.h"
 #include "op_def/nn_op_name.h"
 #include "include/backend/visible.h"
 

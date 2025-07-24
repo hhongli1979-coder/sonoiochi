@@ -22,7 +22,7 @@
 #include <string>
 
 #include "utils/hash_map.h"
-#include "debug/debug_services.h"
+#include "debug/datadump/debug_services.h"
 
 namespace mindspore {
 class MeanCalculator {

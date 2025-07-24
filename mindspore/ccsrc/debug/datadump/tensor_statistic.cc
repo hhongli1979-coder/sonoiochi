@@ -13,14 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "debug/data_dump/tensor_statistic.h"
+#include "debug/datadump/tensor_statistic.h"
 #include <memory>
 #include <string>
 #include <vector>
-#include "debug/data_dump/device_statistic/kernel_launcher.h"
+#include "debug/datadump/device_statistic/kernel_launcher.h"
 #include "debug/debugger/debugger_utils.h"
 #include "debug/dump/utils.h"
-#include "debug/utils.h"
+#include "debug/datadump/utils.h"
 #include "include/backend/debug/common/csv_writer.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "include/backend/debug/data_dump/dump_utils.h"

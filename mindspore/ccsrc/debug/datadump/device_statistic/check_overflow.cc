@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "debug/data_dump/device_statistic/check_overflow.h"
+#include "debug/datadump/device_statistic/check_overflow.h"
 #include <memory>
 #include <string>
 #include <utility>
@@ -22,7 +22,7 @@
 #include <set>
 #include "debug/debugger/debugger_utils.h"
 #include "include/common/debug/common.h"
-#include "debug/data_dump/device_statistic/kernel_factory.h"
+#include "debug/datadump/device_statistic/kernel_factory.h"
 
 namespace mindspore {
 namespace datadump {

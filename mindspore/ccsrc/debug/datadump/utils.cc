@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2022 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,13 +13,22 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "debug/data_dump/device_statistic/min.h"
-#include "debug/data_dump/device_statistic/kernel_factory.h"
+#include "debug/datadump/utils.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
-namespace datadump {
 
-REGISTER_KERNEL(KStatMin, MinStatisticKernel);
+bool CheckStoul(size_t *const output_digit, const std::string &input_str) {
+  try {
+    *output_digit = std::stoul(input_str);
+  } catch (const std::out_of_range &oor) {
+    MS_LOG(ERROR) << "Out of Range error: " << oor.what() << " when parse " << input_str;
+    return false;
+  } catch (const std::invalid_argument &ia) {
+    MS_LOG(ERROR) << "Invalid argument: " << ia.what() << " when parse " << input_str;
+    return false;
+  }
+  return true;
+}
 
-}  // namespace datadump
 }  // namespace mindspore

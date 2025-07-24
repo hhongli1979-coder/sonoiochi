@@ -21,10 +21,11 @@ if(ENABLE_DEBUGGER)
         "${CMAKE_CURRENT_SOURCE_DIR}/debugger/debugger.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/debugger/proto_exporter.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/debugger/tensor_summary.cc"
-        "${CMAKE_CURRENT_SOURCE_DIR}/debug_services.cc"
+        "${CMAKE_CURRENT_SOURCE_DIR}/datadump/debug_services.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/debugger/debugger_utils.cc"
-        "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/tensor_stat_dump.cc"
-        "${CMAKE_CURRENT_SOURCE_DIR}/utils.cc"
+        "${CMAKE_CURRENT_SOURCE_DIR}/datadump/tensor_stat_dump.cc"
+        "${CMAKE_CURRENT_SOURCE_DIR}/datadump/utils.cc"
+        "${CMAKE_CURRENT_SOURCE_DIR}/datadump/tensor_data.cc"
         )
 else()
     list(APPEND _DEBUG_SRC_LIST
@@ -37,20 +38,21 @@ list(APPEND _DEBUG_SRC_LIST
     )
 
 list(APPEND _DEBUG_SRC_LIST
-    "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/cpu_e2e_dump.cc"
-    "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/dump_json_parser.cc"
-    "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/dump_utils.cc"
-    "${CMAKE_CURRENT_SOURCE_DIR}/utils.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/datadump/cpu_e2e_dump.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/datadump/dump_json_parser.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/datadump/dump_utils.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/datadump/utils.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/common/csv_writer.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/summary/summary.cc"
-    "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/dump_control.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/summary/callbacks.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/datadump/dump_control.cc"
     )
 if(NOT CMAKE_SYSTEM_NAME MATCHES "Windows")
     list(APPEND _DEBUG_SRC_LIST
-        "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/e2e_dump.cc"
-        "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/tensor_statistic.cc"
+        "${CMAKE_CURRENT_SOURCE_DIR}/datadump/e2e_dump.cc"
+        "${CMAKE_CURRENT_SOURCE_DIR}/datadump/tensor_statistic.cc"
         )
-    file(GLOB_RECURSE _DEVICE_STATISTIC_LIST "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/device_statistic/*.cc")
+    file(GLOB_RECURSE _DEVICE_STATISTIC_LIST "${CMAKE_CURRENT_SOURCE_DIR}/datadump/device_statistic/*.cc")
 endif()
 
 set_property(SOURCE ${_DEBUG_SRC_LIST} ${_RDR_SRC_LIST} PROPERTY COMPILE_DEFINITIONS

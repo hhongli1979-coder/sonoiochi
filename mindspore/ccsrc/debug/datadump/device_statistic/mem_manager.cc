@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "debug/data_dump/device_statistic/mem_manager.h"
+#include "debug/datadump/device_statistic/mem_manager.h"
 #include <memory>
 #include <string>
 #include <utility>
