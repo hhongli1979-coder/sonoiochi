@@ -36,7 +36,8 @@ namespace device {
 namespace ascend {
 AscendCommunicationGroup::AscendCommunicationGroup(
   const std::string &name, const std::vector<uint32_t> &group_ranks, uint32_t global_rank, uint32_t local_group_rank,
-  uint32_t local_group_size, const std::unordered_map<std::string, std::variant<uint32_t, std::string>> &hccl_config)
+  uint32_t local_group_size,
+  const std::unordered_map<std::string, std::variant<uint32_t, int64_t, std::string>> &hccl_config)
     : CommunicationGroup(name, group_ranks, global_rank, local_group_rank, local_group_size),
       unique_id_({}),
       comm_(nullptr),
@@ -74,8 +75,10 @@ bool AscendCommunicationGroup::Initialize(void *root_info) {
   // Call HCCL initialize comm API.
   bool ret = false;
   std::string rank_table_file_path = common::GetEnv("RANK_TABLE_FILE");
-  if (!rank_table_file_path.empty() && common::GetEnv(kSimulationLevel).empty() &&
-      !distributed::cluster::ClusterContext::instance()->enable_cross_cluster()) {
+  if (hccl_config_.find("hcom") != hccl_config_.end()) {
+    ret = InitByHcom();
+  } else if (!rank_table_file_path.empty() && common::GetEnv(kSimulationLevel).empty() &&
+             !distributed::cluster::ClusterContext::instance()->enable_cross_cluster()) {
     ret = InitByRankTable(rank_table_file_path, group_size, group_rank, &config);
   } else {
     ret = InitByRootInfoConfig(root_info, group_size, group_rank, config);
@@ -220,6 +223,18 @@ bool AscendCommunicationGroup::InitByRankTable(std::string rank_table, uint32_t 
     }
     MS_LOG(WARNING) << "End to initialize communicator by HcclCreateSubCommConfig for " << name_;
   }
+  return true;
+}
+
+bool AscendCommunicationGroup::InitByHcom() {
+  MS_LOG(WARNING) << "Start to initialize communicator by Hcom from hccl config for " << name_;
+  if (!std::holds_alternative<int64_t>(hccl_config_["hcom"])) {
+      MS_LOG(EXCEPTION)
+        << "Failed to get hcom. Type of hccl_buffer_size in GroupOptions should be unsigned integer.";
+    }
+    comm_ = reinterpret_cast<HcclComm>(static_cast<intptr_t>(std::get<int64_t>(hccl_config_["hcom"])));
+
+  MS_LOG(WARNING) << "End to initialize communicator by Hcom from hccl config for " << name_;
   return true;
 }
 
