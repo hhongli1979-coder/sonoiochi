@@ -121,7 +121,7 @@ DeviceAddressPtr GPUKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t 
 
 DeviceAddressPtr GPUKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
                                                        TypeId type_id, const KernelWithIndex &node_index) const {
-  return std::make_shared<DeviceAddress>(device_ptr, device_size, format, type_id, node_index, kGPUDevice, 0);
+  return std::make_shared<DeviceAddress>(device_ptr, device_size, format, type_id, node_index, kGPUDevice);
 }
 
 bool GPUKernelRuntime::InitDevice() {

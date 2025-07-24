@@ -429,15 +429,13 @@ KernelTensorPtr DeviceAddressUtils::CloneEmptyKernelTensor(const KernelTensorPtr
   MS_EXCEPTION_IF_NULL(res_manager);
   auto new_device_address = res_manager->CreateDeviceAddress(
     old_device_address->pointer_ref_count()->ptr(), old_device_address->size(), old_device_address->GetShapeVector(),
-    old_kernel_tensor->format(), old_device_address->type_id(), device_name, device_id,
-    old_device_address->stream_id());
+    old_kernel_tensor->format(), old_device_address->type_id(), device_name, old_device_address->stream_id());
   new_device_address->SetShapeVector(old_kernel_tensor->GetShapeVector());
   auto new_kernel_tensor = old_kernel_tensor->CloneKernelTensor();
   new_kernel_tensor->set_device_address(new_device_address);
   MS_EXCEPTION_IF_NULL(new_kernel_tensor);
 
   new_kernel_tensor->SetDeviceType(device::GetDeviceTypeByName(device_name));
-  new_kernel_tensor->set_device_id(device_id);
   new_kernel_tensor->set_device_ptr(nullptr);
   new_kernel_tensor->set_user_data(old_kernel_tensor->user_data());
   new_kernel_tensor->set_need_sync_user_data(old_kernel_tensor->need_sync_user_data());

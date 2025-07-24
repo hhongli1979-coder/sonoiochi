@@ -425,7 +425,6 @@ Status SingleOpInferSession::InitInputOutputData(const std::vector<tensor::Tenso
       kernel_args_.inputs[i]->SetHostData(std::make_shared<kernel::Address>(input.data_c(), input.Size()));
       kernel_args_.inputs[i]->SetData(nullptr);
     }
-    kernel_args_.inputs[i]->set_device_id(input.device_info().device_id_);
   }
   if (outputs->empty()) {
     std::transform(kernel_args_.outputs.begin(), kernel_args_.outputs.end(), std::back_inserter(*outputs),
@@ -463,7 +462,6 @@ Status SingleOpInferSession::InitInputOutputData(const std::vector<tensor::Tenso
       }
       kernel_args_.outputs[i]->SetData(nullptr);
     }
-    kernel_args_.outputs[i]->set_device_id(output.device_info().device_id_);
   }
   return kSuccess;
 }
@@ -504,7 +502,6 @@ Status SingleOpInferSession::InitVariableWeights(const std::vector<std::shared_p
       kernel_tensor->SetHostData(std::make_shared<kernel::Address>(input->data_c(), input->Size()));
       kernel_tensor->SetData(nullptr);
     }
-    kernel_tensor->set_device_id(input->device_info().device_id_);
     kernel_weights->push_back(kernel_tensor);
   }
   return kSuccess;

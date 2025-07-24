@@ -114,7 +114,7 @@ DeviceAddressPtr CPUKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t 
 
 DeviceAddressPtr CPUKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
                                                        TypeId type_id, const KernelWithIndex &node_index) const {
-  return std::make_shared<DeviceAddress>(device_ptr, device_size, format, type_id, node_index, kCPUDevice, 0);
+  return std::make_shared<DeviceAddress>(device_ptr, device_size, format, type_id, node_index, kCPUDevice);
 }
 
 tensor::TensorPtr CPUKernelRuntime::CreateTensorForOutput(session::KernelGraph *kernel_graph, const CNodePtr &node,

@@ -53,9 +53,8 @@ class TestDeviceAddress : public DeviceAddress {
  public:
   TestDeviceAddress(void *ptr, size_t size, const std::string &device_name = "CPU")
       : DeviceAddress(ptr, size, device_name) {}
-  TestDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const std::string &device_name,
-                    uint32_t device_id)
-      : DeviceAddress(ptr, size, format, type_id, device_name, device_id) {}
+  TestDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const std::string &device_name)
+      : DeviceAddress(ptr, size, format, type_id, device_name) {}
   ~TestDeviceAddress() {}
   virtual void ClearDeviceMemory() {}
   DeviceType GetDeviceType() const override { return DeviceType::kCPU; }
@@ -108,14 +107,13 @@ class TestDeviceResManager : public device::DeviceResManager {
 
   virtual DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
                                                const Format &format, TypeId type_id, const std::string &device_name,
-                                               uint32_t device_id, uint32_t stream_id) const {
+                                               uint32_t stream_id) const {
     return std::make_shared<TestDeviceAddress>(ptr, size, "falut", type_id, device_name, 0);
   }
 
   DeviceAddressPtr CreateDeviceAddress() const {
     auto device_address = std::make_shared<TestDeviceAddress>();
     device_address->SetDeviceType(device::GetDeviceTypeByName(device_context_->device_context_key().device_name_));
-    device_address->set_device_id(device_context_->device_context_key().device_id_);
     return device_address;
   }
 };
@@ -261,7 +259,7 @@ class TestResManager : public device::HalResBase {
   ~TestResManager() override = default;
 
   DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format,
-                                       TypeId type_id, const std::string &device_name, uint32_t device_id,
+                                       TypeId type_id, const std::string &device_name,
                                        uint32_t stream_id) const override {
     return std::make_shared<TestDeviceAddress>(ptr, size, "NCHW", type_id, "CPU", 0);
   }
