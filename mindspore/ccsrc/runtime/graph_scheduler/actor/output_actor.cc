@@ -574,7 +574,6 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
       << " output index:" << output_index << " output position:" << output_position
       << ", origin output device tensor: " << device_tensor;
     tensor->set_device_address(tensor_device_address);
-    tensor_device_address->set_new_ref_count(SIZE_MAX);
     old_to_new_device_address_[device_tensor] = tensor_device_address;
   }
 
@@ -650,7 +649,6 @@ void OutputActor::HandleOutput() {
     auto tensor_device_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
     MS_EXCEPTION_IF_NULL(tensor_device_address);
     // Update tensor device address by device tensor of output node.
-    tensor_device_address->set_new_ref_count(SIZE_MAX);
     auto node_with_index = device_tensor->GetNodeIndex();
     tensor_device_address->SetNodeIndex(node_with_index.first, node_with_index.second);
     tensor_device_address->set_from_persistent_mem(device_tensor->from_persistent_mem());
@@ -670,9 +668,10 @@ void OutputActor::HandleOutput() {
       if (repeat_index.find(i) != repeat_index.end() && i > repeat_index[i] && outputs_[repeat_index[i]] != nullptr) {
         const auto &src_address = std::dynamic_pointer_cast<DeviceTensor>(outputs_[repeat_index[i]]->device_address());
         MS_EXCEPTION_IF_NULL(src_address);
-        tensor_device_address->set_pointer_ref_count(src_address->pointer_ref_count());
-        MS_LOG(DEBUG) << "Output actor share the same pointer ref count:" << src_address->pointer_ref_count()
-                      << " between device address:" << tensor_device_address << " and:" << src_address;
+        tensor_device_address->set_device_pointer(src_address->device_pointer());
+        MS_LOG(DEBUG) << "Output actor share the same pointer:" << src_address->device_pointer()
+                      << " between device address:" << tensor_device_address->ToString()
+                      << " and:" << src_address->ToString();
         continue;
       }
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, GetAID().Name(), memory::mem_pool::MemType::kOther,
@@ -690,10 +689,10 @@ void OutputActor::HandleOutput() {
       if (repeat_index.find(i) != repeat_index.end() && i > repeat_index[i] && outputs_[repeat_index[i]] != nullptr) {
         const auto &src_address = std::dynamic_pointer_cast<DeviceTensor>(outputs_[repeat_index[i]]->device_address());
         MS_EXCEPTION_IF_NULL(src_address);
-        tensor_device_address->set_pointer_ref_count(src_address->pointer_ref_count());
+        tensor_device_address->set_device_pointer(src_address->device_pointer());
         MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
-          << "Output actor share the same pointer ref count:" << src_address->pointer_ref_count()
-          << " between device address:" << tensor_device_address << " and:" << src_address;
+          << "Output actor share the same pointer ref count:" << src_address->device_pointer()
+          << " between device address:" << tensor_device_address->ToString() << " and:" << src_address->ToString();
         continue;
       }
 
