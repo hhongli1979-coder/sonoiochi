@@ -27,7 +27,8 @@ void MallocMemoryForDeviceAddress(const device::DeviceAddressPtr &device_address
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", memory::mem_pool::MemType::kPyNativeOutput,
                                                  device_address->GetSize(), device_address.get());
   if (device_address->GetPtr() == nullptr) {
-    if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
+    MS_EXCEPTION_IF_NULL(device_context->allocator_);
+    if (!device_context->allocator_->Alloc(device_address.get())) {
       MS_LOG(EXCEPTION) << "Allocate device memory failed!";
     }
   }

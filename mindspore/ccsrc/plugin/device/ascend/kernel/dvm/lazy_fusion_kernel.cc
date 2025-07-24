@@ -277,7 +277,8 @@ void LazyFusionKernelAscend::Flush() {
           device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative",
                                                          memory::mem_pool::MemType::kPyNativeOutput,
                                                          device_address->GetSize(), device_address.get());
-          if (!device_context_->device_res_manager_->AllocateMemory(device_address.get())) {
+          MS_EXCEPTION_IF_NULL(device_context_->allocator_);
+          if (!device_context_->allocator_->Alloc(device_address.get())) {
             MS_LOG(EXCEPTION) << "Allocate memory failed for dvm kernel output, kernel id is " << id() << " " << this;
           }
         }

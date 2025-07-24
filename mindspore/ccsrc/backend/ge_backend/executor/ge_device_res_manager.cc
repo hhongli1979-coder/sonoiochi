@@ -41,6 +41,9 @@ void GeDeviceResManager::Initialize() {
   mem_manager_ = res_manager->mem_manager();
   MS_EXCEPTION_IF_NULL(mem_manager_);
 
+  allocator_ = static_cast<device::ascend::AscendAllocator *>(device::GetAllocator(device::DeviceType::kAscend));
+  MS_EXCEPTION_IF_NULL(allocator_);
+
   if (ms_context->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
     MS_LOG(WARNING) << "mem offload is not supported in ge.";
   }
@@ -54,44 +57,12 @@ void GeDeviceResManager::Destroy() {
 
   // memory Released in res_manager_->Destroy.
   mem_manager_ = nullptr;
+  allocator_ = nullptr;
   initialized_ = false;
 }
 
 bool GeDeviceResManager::AllocateMemory(device::DeviceAddress *const &address, uint32_t stream_id) const {
-  MS_EXCEPTION_IF_NULL(address);
-
-  if (address->GetDeviceType() != device::DeviceType::kAscend) {
-    MS_LOG(EXCEPTION) << "The device address type is wrong: type name in address:"
-                      << GetDeviceNameByType(static_cast<const device::DeviceType>(address->GetDeviceType()))
-                      << ", type name in context: Ascend.";
-  }
-
-  if (address->GetPtr() != nullptr) {
-    MS_LOG(ERROR) << "Memory leak detected!";
-    return false;
-  }
-
-  BindDeviceToCurrentThread(false);
-
-  if (stream_id == UINT32_MAX) {
-    stream_id = address->stream_id();
-  }
-  MS_EXCEPTION_IF_NULL(mem_manager_);
-  void *device_ptr = mem_manager_->MallocMemFromMemPool(address->GetSize(), address->from_persistent_mem(),
-                                                        address->need_recycle(), stream_id);
-
-  if (!device_ptr) {
-    return false;
-  }
-
-  address->set_ptr(device_ptr);
-  address->set_from_mem_pool(true);
-  static std::string name = "Alloc memory";
-  address->IncreaseNewRefCount(name);
-  if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
-    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, address, device_ptr);
-  }
-  return true;
+  return allocator_->Alloc(address, stream_id);
 }
 
 void *GeDeviceResManager::AllocateMemory(size_t size, uint32_t stream_id) const {
@@ -99,8 +70,7 @@ void *GeDeviceResManager::AllocateMemory(size_t size, uint32_t stream_id) const 
     MS_LOG(EXCEPTION) << "Bind context to current thread failed";
     return nullptr;
   }
-  MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->MallocMemFromMemPool(size, false, false, stream_id);
+  return allocator_->Alloc(size, stream_id);
 }
 
 void *GeDeviceResManager::AllocateStaticMemory(size_t size, uint32_t stream_id) const {
@@ -108,15 +78,14 @@ void *GeDeviceResManager::AllocateStaticMemory(size_t size, uint32_t stream_id) 
     MS_LOG(EXCEPTION) << "Bind context to current thread failed";
     return nullptr;
   }
-  MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->MallocMemFromMemPool(size, true, false, stream_id);
+  return allocator_->AllocateStaticMemory(size, stream_id);
 }
 
 void *GeDeviceResManager::AllocateWorkSpaceMemory(size_t size) const {
-  MS_EXCEPTION_IF_NULL(mem_manager_);
-  mem_manager_->ResetDynamicMemory();
-  auto ptr = mem_manager_->MallocWorkSpaceMem(size);
-  mem_manager_->ResetDynamicMemory();
+  MS_EXCEPTION_IF_NULL(allocator_);
+  allocator_->ResetDynamicMemory();
+  auto ptr = allocator_->MallocWorkSpaceMem(size);
+  allocator_->ResetDynamicMemory();
   return ptr;
 }
 
@@ -138,13 +107,13 @@ void GeDeviceResManager::FreeMemory(device::DeviceAddress *const &address) const
 
 void GeDeviceResManager::FreeMemory(void *ptr) const {
   MS_EXCEPTION_IF_NULL(ptr);
-  MS_EXCEPTION_IF_NULL(mem_manager_);
-  mem_manager_->FreeMemFromMemPool(ptr);
+  MS_EXCEPTION_IF_NULL(allocator_);
+  allocator_->Free(ptr);
 }
 
 size_t GeDeviceResManager::GetMaxUsedMemorySize() const {
-  MS_EXCEPTION_IF_NULL(mem_manager_);
-  return mem_manager_->GetMaxUsedMemorySize();
+  MS_EXCEPTION_IF_NULL(allocator_);
+  return allocator_->GetMaxUsedMemorySize();
 }
 
 bool GeDeviceResManager::BindDeviceToCurrentThread(bool force_bind) const {

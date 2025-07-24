@@ -262,8 +262,9 @@ void PrepareValueNode(const AnfNodePtr &node, KernelTensor *kernel_tensor) {
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
     {device_tensor->device_name(), device_tensor->device_id()});
   MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(device_context->allocator_);
   if (device_tensor->GetPtr() == nullptr) {
-    if (!device_context->device_res_manager_->AllocateMemory(device_tensor)) {
+    if (!device_context->allocator_->Alloc(device_tensor)) {
       MS_LOG(EXCEPTION) << "Failed to allocate memory for device tensor store:" << device_tensor;
     }
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)

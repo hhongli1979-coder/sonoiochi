@@ -66,8 +66,7 @@ class Allocator {
   // Note that the name of the allocate function cannot be changed and is used to call std::allocator_traits::allocate.
   value_type *allocate(std::size_t n) {
     MS_EXCEPTION_IF_NULL(cpu_device_context_);
-    MS_EXCEPTION_IF_NULL(cpu_device_context_->device_res_manager_);
-    void *ptr = cpu_device_context_->device_res_manager_->AllocateMemory(sizeof(value_type) * n);
+    void *ptr = cpu_device_context_->allocator_->Alloc(sizeof(value_type) * n);
     return reinterpret_cast<value_type *>(ptr);
   }
 

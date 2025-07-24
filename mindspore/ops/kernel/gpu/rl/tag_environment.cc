@@ -41,7 +41,7 @@ constexpr auto kPartiallyObsAttr = "partially_observation";
 }  // namespace
 
 TagEnvironment::~TagEnvironment() {
-  auto &allocator = device::gpu::GPUMemoryAllocator::GetInstance();
+  auto &allocator = device::gpu::GPUMemoryPool::GetInstance();
   if (agent_state_device_) allocator.FreeTensorMem(agent_state_device_);
   if (game_setting_device_) allocator.FreeTensorMem(game_setting_device_);
   FinalizeAgentState(agent_state_host_);
@@ -70,7 +70,7 @@ bool TagEnvironment::InitAgentState(AgentState *agent_state) {
   MS_EXCEPTION_IF_NULL(agent_state);
 
   int total_agents_num = env_num_ * agent_num_;
-  auto &allocator = device::gpu::GPUMemoryAllocator::GetInstance();
+  auto &allocator = device::gpu::GPUMemoryPool::GetInstance();
   agent_state->loc_x = static_cast<int *>(allocator.AllocTensorMem(sizeof(int) * total_agents_num));
   MS_EXCEPTION_IF_NULL(agent_state->loc_x);
   agent_state->loc_y = static_cast<int *>(allocator.AllocTensorMem(sizeof(int) * total_agents_num));
@@ -86,7 +86,7 @@ bool TagEnvironment::InitAgentState(AgentState *agent_state) {
 }
 
 bool TagEnvironment::FinalizeAgentState(const AgentState &agent_setting) {
-  auto &allocator = device::gpu::GPUMemoryAllocator::GetInstance();
+  auto &allocator = device::gpu::GPUMemoryPool::GetInstance();
   if (agent_setting.time_step) allocator.FreeTensorMem(agent_setting.time_step);
   if (agent_setting.still_in_game) allocator.FreeTensorMem(agent_setting.still_in_game);
   if (agent_setting.rand_state) allocator.FreeTensorMem(agent_setting.rand_state);
@@ -100,7 +100,7 @@ bool TagEnvironment::Init(const mindspore::PrimitivePtr &prim, void *stream_ptr)
   InitAgentState(&agent_state_host_);
 
   // Move the game setting to device.
-  auto &allocator = device::gpu::GPUMemoryAllocator::GetInstance();
+  auto &allocator = device::gpu::GPUMemoryPool::GetInstance();
   game_setting_device_ = static_cast<GameSetting *>(allocator.AllocTensorMem(sizeof(GameSetting)));
   MS_EXCEPTION_IF_NULL(game_setting_device_);
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
@@ -195,7 +195,7 @@ void TagEnvironment::StepKernelProfiling(const int *action, float *state, float 
   // Prepare agent state for profiling.
   AgentState agent_state;
   InitAgentState(&agent_state);
-  auto &allocator = device::gpu::GPUMemoryAllocator::GetInstance();
+  auto &allocator = device::gpu::GPUMemoryPool::GetInstance();
   AgentState *agent_state_device = static_cast<AgentState *>(allocator.AllocTensorMem(sizeof(AgentState)));
   MS_EXCEPTION_IF_NULL(agent_state_device);
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(

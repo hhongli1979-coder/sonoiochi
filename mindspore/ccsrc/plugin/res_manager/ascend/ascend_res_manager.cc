@@ -55,6 +55,7 @@
 #include "pybind_api/gil_scoped_long_running.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
 #include "common/kernel_callback.h"
+#include "runtime/device/res_manager/allocator.h"
 #include "runtime/device/res_manager/tensor_array.h"
 #include "plugin/res_manager/ascend/hal_manager/ascend_err_manager.h"
 
@@ -309,6 +310,8 @@ void AscendResManager::Initialize() {
   AscendHalManager::GetInstance().InitDevice(device_id_);
   AscendStreamMng::GetInstance().CreateDefaultStream();
 
+  GetAllocator(DeviceType::kAscend)->Initialize();
+
   if (!(IS_VLOG_ON(VL_RUNTIME_FRAMEWORK_MEMORY_ALLOCATE_CHECK))) {
     mem_manager_ = std::make_shared<AscendMemoryManager>();
   } else {
@@ -376,6 +379,8 @@ void AscendResManager::Destroy() {
   }
 
   (void)DestroyAllEvents();
+
+  GetAllocator(DeviceType::kAscend)->Finalize();
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -474,12 +479,6 @@ void *AscendResManager::AllocateMemory(size_t size, uint32_t stream_id) const {
 
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->MallocMemFromMemPool(size, false, false, stream_id);
-}
-
-void *AscendResManager::AllocateStaticMemory(size_t size, uint32_t stream_id) const {
-  AscendHalManager::GetInstance().SetContext(device_id_);
-
-  return mem_manager_->MallocMemFromMemPool(size, true, false, stream_id);
 }
 
 size_t AscendResManager::GetMaxUsedMemorySize() const {

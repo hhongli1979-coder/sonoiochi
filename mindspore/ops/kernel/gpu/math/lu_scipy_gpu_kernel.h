@@ -80,7 +80,7 @@ class LUGpuKernelMod : public NativeGpuKernelMod {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the data type only should be float or double, right now.";
     }
     // 5. malloc device working space of getrf
-    d_work_ = reinterpret_cast<T *>(device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(unit_size_ * lwork_));
+    d_work_ = reinterpret_cast<T *>(device::gpu::GPUMemoryPool::GetInstance().AllocTensorMem(unit_size_ * lwork_));
     for (size_t batch = 0; batch < batch_size_; ++batch) {
       T *output_addr = batch_output_addr + batch * m_ * n_;
       int *permutation_addr = batch_permutation_addr + batch * k_ * k_;
@@ -141,7 +141,7 @@ class LUGpuKernelMod : public NativeGpuKernelMod {
                         reinterpret_cast<cudaStream_t>(stream_ptr)),
         "cudaMemcpyAsync failed in LUGpuKernelMod::Launch copy pivots array.");
     }
-    device::gpu::GPUMemoryAllocator::GetInstance().FreeTensorMem(d_work_);
+    device::gpu::GPUMemoryPool::GetInstance().FreeTensorMem(d_work_);
     return true;
   }
 

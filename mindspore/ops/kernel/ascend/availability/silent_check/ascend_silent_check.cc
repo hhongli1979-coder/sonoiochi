@@ -675,8 +675,8 @@ KernelTensorPtr SilentChecker::GenerateKernelTensor(TypeId dtype_id, const Shape
                                                     bool alloc_dev) {
   int64_t num_elems = std::accumulate(shape.begin(), shape.end(), 1, [](int64_t x, int64_t y) { return x * y; });
   auto mem_size = UnitSizeInBytes(dtype_id) * num_elems;
-  void *addr =
-    alloc_dev ? device_context_->device_res_manager_->AllocateMemory(mem_size, kDefaultStreamIndex) : nullptr;
+  MS_EXCEPTION_IF_NULL(device_context_->allocator_);
+  void *addr = alloc_dev ? device_context_->allocator_->Alloc(mem_size, kDefaultStreamIndex) : nullptr;
   auto tensor = AnfAlgo::CreateKernelTensor(addr, mem_size, Format::DEFAULT_FORMAT, dtype_id, shape,
                                             device_context_->device_context_key().device_name_,
                                             device_context_->device_context_key().device_id_);

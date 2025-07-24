@@ -223,8 +223,8 @@ void *RecvActor::AllocateMemByDeviceRes(size_t size) {
 
   MS_EXCEPTION_IF_CHECK_FAIL((!device_contexts_.empty()), "The device context doesn't exist.");
   MS_ERROR_IF_NULL_W_RET_VAL(device_contexts_[kIndex0], nullptr);
-  MS_ERROR_IF_NULL_W_RET_VAL(device_contexts_[kIndex0]->device_res_manager_, nullptr);
-  if (!device_contexts_[kIndex0]->device_res_manager_->AllocateMemory(recv_data_.get())) {
+  MS_ERROR_IF_NULL_W_RET_VAL(device_contexts_[kIndex0]->allocator_, nullptr);
+  if (!device_contexts_[kIndex0]->allocator_->Alloc(recv_data_.get())) {
     MS_LOG(ERROR) << "Failed to allocate memory size " << size;
     return nullptr;
   }

@@ -324,7 +324,8 @@ void GraphCaptureManager::FetchAllInputsBeforeCaptureGraph(
           device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, kernel_actor->GetAID().Name(),
                                                          memory::mem_pool::MemType::kOther,
                                                          fix_device_tensor->GetSize(), fix_device_tensor.get());
-          if (!cur_device_context->device_res_manager_->AllocateMemory(fix_device_tensor.get(), kDefaultStreamIndex)) {
+          MS_EXCEPTION_IF_NULL(cur_device_context->allocator_);
+          if (!cur_device_context->allocator_->Alloc(fix_device_tensor.get(), kDefaultStreamIndex)) {
             SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(strategy, *context, *(cur_device_context),
                                                         kernel_actor->GetAID().Name(), fix_device_tensor->GetSize());
           }

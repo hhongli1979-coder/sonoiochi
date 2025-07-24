@@ -113,7 +113,7 @@ void SvdGpuKernelMod::RunSvd(const size_t m, const size_t n, const size_t batch,
                                            "cusolver query svd work size fail");
   }
 
-  void *d_work = device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(sizeof(T) * lwork);
+  void *d_work = device::gpu::GPUMemoryPool::GetInstance().AllocTensorMem(sizeof(T) * lwork);
   if (d_work == nullptr) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the memory of d_work alloc failed.";
   }
@@ -140,7 +140,7 @@ void SvdGpuKernelMod::RunSvd(const size_t m, const size_t n, const size_t batch,
                                            "cusolver svd fail");
   }
 
-  device::gpu::GPUMemoryAllocator::GetInstance().FreeTensorMem(d_work);
+  device::gpu::GPUMemoryPool::GetInstance().FreeTensorMem(d_work);
 }
 
 template <typename T>
@@ -162,7 +162,7 @@ void SvdGpuKernelMod::RunSvdBatched(const size_t m, const size_t n, T *d_input, 
       "cusolver query svd work size fail");
   }
 
-  void *work = device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(sizeof(T) * lwork);
+  void *work = device::gpu::GPUMemoryPool::GetInstance().AllocTensorMem(sizeof(T) * lwork);
   if (work == nullptr) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the memory of work alloc failed.";
   }
@@ -180,7 +180,7 @@ void SvdGpuKernelMod::RunSvdBatched(const size_t m, const size_t n, T *d_input, 
   }
 
   CHECK_CUSOLVER_RET_WITH_EXCEPT_NOTRACE(cusolverDnDestroyGesvdjInfo(info), "cusolver svd fail");
-  device::gpu::GPUMemoryAllocator::GetInstance().FreeTensorMem(work);
+  device::gpu::GPUMemoryPool::GetInstance().FreeTensorMem(work);
 }
 
 template <typename T>

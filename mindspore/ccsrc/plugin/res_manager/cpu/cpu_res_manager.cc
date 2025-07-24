@@ -19,6 +19,7 @@
 #include <string>
 #include <memory>
 #include "utils/ms_context.h"
+#include "runtime/device/res_manager/allocator.h"
 #include "runtime/device/res_manager/memory_manager.h"
 #include "plugin/res_manager/cpu/cpu_mem_manager/cpu_hash_table_util.h"
 #include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
@@ -29,6 +30,7 @@ namespace device {
 namespace cpu {
 void CPUResManager::Initialize() {
   mem_manager_ = std::make_shared<CPUMemoryManager>();
+  GetAllocator(DeviceType::kCPU)->Initialize();
   MS_EXCEPTION_IF_NULL(mem_manager_);
 }
 
@@ -38,6 +40,7 @@ void CPUResManager::Destroy() {
     mem_manager_->Finalize();
     mem_manager_ = nullptr;
   }
+  GetAllocator(DeviceType::kCPU)->Finalize();
 }
 
 void *CPUResManager::AllocateMemory(size_t size, uint32_t stream_id) const {

@@ -343,7 +343,8 @@ void UserDataToRawMemory(DeviceAddress *const device_address) {
     device_context->device_res_manager_->FreeMemory(device_address);
   }
   device_address->set_ptr(nullptr);
-  if (!device_context->device_res_manager_->AllocateMemory(device_address)) {
+  MS_EXCEPTION_IF_NULL(device_context->allocator_);
+  if (!device_context->allocator_->Alloc(device_address)) {
     MS_LOG(ERROR) << "Device(id:" << std::to_string(device_context->device_context_key().device_id_)
                   << ") memory isn't enough and alloc failed, alloc size: " + std::to_string(device_address->GetSize());
     return;

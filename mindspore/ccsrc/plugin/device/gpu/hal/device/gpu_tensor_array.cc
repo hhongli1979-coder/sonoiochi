@@ -17,14 +17,14 @@
 #include "plugin/device/gpu/hal/device/gpu_tensor_array.h"
 #include <cuda_runtime_api.h>
 #include "plugin/device/gpu/hal/device/gpu_common.h"
-#include "plugin/res_manager/gpu/device/gpu_memory_allocator.h"
+#include "plugin/res_manager/gpu/device/gpu_memory_pool.h"
 
 namespace mindspore {
 namespace device {
 namespace gpu {
 // FreeMemory() used in Free() in TensorArray.
 void GPUTensorArray::FreeMemory(const DeviceMemPtr addr) {
-  device::gpu::GPUMemoryAllocator::GetInstance().FreeTensorMem(addr);
+  device::gpu::GPUMemoryPool::GetInstance().FreeTensorMem(addr);
 }
 
 void GPUTensorArray::ClearMemory(void *addr, const size_t size) {
@@ -32,7 +32,7 @@ void GPUTensorArray::ClearMemory(void *addr, const size_t size) {
 }
 
 void *GPUTensorArray::AllocateMemory(const size_t size) {
-  return device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(size);
+  return device::gpu::GPUMemoryPool::GetInstance().AllocTensorMem(size);
 }
 
 void GPUTensorsQueue::CopyTensor(const mindspore::kernel::AddressPtr &dst, const mindspore::kernel::AddressPtr &src,
@@ -47,7 +47,7 @@ void GPUTensorsQueue::CopyTensor(const mindspore::kernel::AddressPtr &dst, const
 }
 // FreeMemory() used in Free() in TensorArray.
 void GPUTensorsQueue::FreeMemory(const DeviceMemPtr addr) {
-  device::gpu::GPUMemoryAllocator::GetInstance().FreeTensorMem(addr);
+  device::gpu::GPUMemoryPool::GetInstance().FreeTensorMem(addr);
 }
 
 void GPUTensorsQueue::ClearMemory(void *addr, const size_t size) {
@@ -55,7 +55,7 @@ void GPUTensorsQueue::ClearMemory(void *addr, const size_t size) {
 }
 
 void *GPUTensorsQueue::AllocateMemory(const size_t size) {
-  return device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(size);
+  return device::gpu::GPUMemoryPool::GetInstance().AllocTensorMem(size);
 }
 }  // namespace gpu
 }  // namespace device

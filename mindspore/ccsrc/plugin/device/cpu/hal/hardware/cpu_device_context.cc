@@ -153,7 +153,8 @@ void MallocMemoryForDeviceAddress(device::DeviceAddress *device_address, const d
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "Graph", device::tracker::MemType::kPyNativeOutput,
                                                  device_address->GetSize(), device_address);
   if (device_address->GetPtr() == nullptr) {
-    if (!device_context->device_res_manager_->AllocateMemory(device_address)) {
+    MS_EXCEPTION_IF_NULL(device_context->allocator_);
+    if (!device_context->allocator_->Alloc(device_address)) {
       MS_LOG(EXCEPTION) << "Allocate device memory failed!";
     }
   }
@@ -216,6 +217,7 @@ void CPUDeviceContext::Initialize() {
   }
   MS_EXCEPTION_IF_NULL(device_res_manager_);
   device_res_manager_->Initialize();
+  allocator_ = GetAllocator(DeviceType::kCPU);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {

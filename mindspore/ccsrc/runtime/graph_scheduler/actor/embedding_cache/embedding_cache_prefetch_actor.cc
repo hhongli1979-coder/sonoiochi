@@ -1573,8 +1573,8 @@ std::unique_ptr<MessageBase> Sender::BuildRpcMessage(const std::vector<ShapeVect
   RpcDataPtr rpc_data = nullptr;
   size_t data_size = CalDataSize(shapes, data_types, data_list, finalize_remote);
   MS_EXCEPTION_IF_NULL(cpu_device_context_);
-  MS_EXCEPTION_IF_NULL(cpu_device_context_->device_res_manager_);
-  rpc_data = static_cast<RpcDataPtr>(cpu_device_context_->device_res_manager_->AllocateMemory(data_size));
+  MS_EXCEPTION_IF_NULL(cpu_device_context_->allocator_);
+  rpc_data = static_cast<RpcDataPtr>(cpu_device_context_->allocator_->Alloc(data_size));
   MS_EXCEPTION_IF_NULL(rpc_data);
   message->data = rpc_data;
   message->size = data_size;
@@ -1823,8 +1823,8 @@ MessageBase *Receiver::HandleMessage(MessageBase *const msg) {
 
 void *Receiver::AllocateMessage(size_t size) {
   MS_EXCEPTION_IF_NULL(cpu_device_context_);
-  MS_EXCEPTION_IF_NULL(cpu_device_context_->device_res_manager_);
-  void *data = cpu_device_context_->device_res_manager_->AllocateMemory(size);
+  MS_EXCEPTION_IF_NULL(cpu_device_context_->allocator_);
+  void *data = cpu_device_context_->allocator_->Alloc(size);
   MS_EXCEPTION_IF_NULL(data);
   return data;
 }

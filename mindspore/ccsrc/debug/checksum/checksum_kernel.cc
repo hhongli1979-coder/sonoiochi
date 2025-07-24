@@ -54,7 +54,8 @@ KernelTensorPtr CreateOutPutKernelTensor(const DeviceContext *device_context, co
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, kCheckSum, kOutputAddress, "");
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, kCheckSum, device::tracker::MemType::kOther,
                                                  device_addr->GetSize(), device_addr.get());
-  if (!device_context->device_res_manager_->AllocateMemory(device_addr.get(), kDefaultStreamIndex)) {
+  MS_EXCEPTION_IF_NULL(device_context->allocator_);
+  if (!device_context->allocator_->Alloc(device_addr.get(), kDefaultStreamIndex)) {
     MS_LOG(EXCEPTION) << "CheckSum allocate outputs memory failed";
   }
   return tensor;
@@ -73,7 +74,8 @@ KernelTensorPtr CreateWorkspaceKernelTensor(const DeviceContext *device_context,
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, kCheckSum, kWorkspaceAddress, "");
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, kCheckSum, device::tracker::MemType::kWorkSpace,
                                                  device_address->GetSize(), device_address.get());
-  if (!device_context->device_res_manager_->AllocateMemory(device_address.get(), kDefaultStreamIndex)) {
+  MS_EXCEPTION_IF_NULL(device_context->allocator_);
+  if (!device_context->allocator_->Alloc(device_address.get(), kDefaultStreamIndex)) {
     MS_LOG(EXCEPTION) << "CheckSum allocate dynamic workspace memory failed";
   }
   MS_LOG(DEBUG) << "Create workspace device address:" << device_address;

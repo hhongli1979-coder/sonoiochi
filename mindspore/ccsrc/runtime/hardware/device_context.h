@@ -26,6 +26,7 @@
 #include <utility>
 #include "common/device_type.h"
 #include "common/device_address.h"
+#include "runtime/device/res_manager/allocator.h"
 #include "runtime/device/res_manager/swap_manager.h"
 #include "runtime/device/res_manager/capture_graph.h"
 #include "runtime/collective/collective_communication_lib.h"
@@ -96,6 +97,7 @@ class BACKEND_COMMON_EXPORT DeviceContext {
 
   DeviceContextKey device_context_key_;
   std::unique_ptr<DeviceResManager> device_res_manager_;
+  Allocator *allocator_ = nullptr;
 
  protected:
 #ifdef __APPLE__

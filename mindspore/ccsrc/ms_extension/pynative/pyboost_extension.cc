@@ -48,7 +48,8 @@ void SetPromise(const std::string &, const std::tuple<mindspore::stub::StubNodeP
 }
 
 MemBlock::MemBlock(const mindspore::device::DeviceContext *device_context, size_t size, uint32_t stream_id) {
-  ptr_ = device_context->device_res_manager_->AllocateMemory(size, stream_id);
+  MS_EXCEPTION_IF_NULL(device_context->allocator_);
+  ptr_ = device_context->allocator_->Alloc(size, stream_id);
   if (ptr_ == nullptr) {
     MS_LOG(EXCEPTION) << "Alloc workspace failed, size:" << size << ", stream_id:" << stream_id;
   }

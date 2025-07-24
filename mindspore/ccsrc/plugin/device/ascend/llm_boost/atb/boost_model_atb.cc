@@ -231,7 +231,8 @@ atb::Tensor BoostModelATB::MSTensor2Tensor(const tensor::TensorPtr &msTensor) {
   }
 
   if (device_address->GetMutablePtr() == nullptr) {
-    if (!device_context_->device_res_manager_->AllocateMemory(device_address.get())) {
+    MS_EXCEPTION_IF_NULL(device_context_->allocator_);
+    if (!device_context_->allocator_->Alloc(device_address.get())) {
       MS_LOG(EXCEPTION) << "Device(id:" << device_context_->device_context_key().device_id_
                         << ", alloc size: " << device_address->GetSize() << "B.";
     }
@@ -304,7 +305,8 @@ const tensor::TensorPtr BoostModelATB::CreateMsTensorFromTensorDesc(const atb::T
   }
 
   if (device_address->GetMutablePtr() == nullptr) {
-    if (!device_context_->device_res_manager_->AllocateMemory(device_address.get())) {
+    MS_EXCEPTION_IF_NULL(device_context_->allocator_);
+    if (!device_context_->allocator_->Alloc(device_address.get())) {
       MS_LOG(EXCEPTION) << "Device(id:" << device_context_->device_context_key().device_id_
                         << ", alloc size: " << device_address->GetSize() << "B.";
     }

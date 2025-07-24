@@ -27,7 +27,7 @@
 #include "plugin/device/gpu/hal/device/kernel_info_setter.h"
 #include "plugin/device/gpu/hal/device/gpu_kernel_build.h"
 #include "plugin/res_manager/gpu/device/gpu_memory_manager.h"
-#include "plugin/res_manager/gpu/device/gpu_memory_allocator.h"
+#include "plugin/res_manager/gpu/device/gpu_memory_pool.h"
 #include "plugin/device/gpu/hal/device/gpu_stream_assign.h"
 #include "include/backend/distributed/init.h"
 #include "plugin/res_manager/gpu/device/gpu_device_manager.h"
@@ -76,6 +76,7 @@
 #include "include/common/utils/parallel_context.h"
 #include "debug/profiler/profiling.h"
 #include "runtime/device/res_manager/tensor_array.h"
+#include "runtime/device/res_manager/allocator.h"
 #include "include/common/runtime_conf/runtime_conf.h"
 #include "backend/common/backend_common_callback.h"
 #include "mindspore/ops/kernel/gpu/arrays/contiguous_gpu_kernel.h"
@@ -125,11 +126,12 @@ void GPUDeviceContext::Initialize() {
     if (!device_res_manager_->BindDeviceToCurrentThread(false)) {
       MS_LOG(EXCEPTION) << "BindDeviceToCurrentThread failed.";
     }
-    GPUMemoryAllocator::GetInstance().CheckMaxDeviceMemory();
+    GPUMemoryPool::GetInstance().CheckMaxDeviceMemory();
     return;
   }
 
   device_res_manager_->Initialize();
+  allocator_ = GetAllocator(DeviceType::kGPU);
   MS_EXCEPTION_IF_NULL(GetKernelExecutor());
   GetKernelExecutor()->Initialize();
   // Dump json config file if dump is enabled.
@@ -861,7 +863,8 @@ void MallocMemoryForDeviceAddress(device::DeviceAddress *device_address, const d
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "Graph", device::tracker::MemType::kContinuousMemory,
                                                  device_address->GetSize(), device_address);
   if (device_address->GetPtr() == nullptr) {
-    if (!device_context->device_res_manager_->AllocateMemory(device_address)) {
+    MS_EXCEPTION_IF_NULL(device_context->allocator_);
+    if (!device_context->allocator_->Alloc(device_address)) {
       MS_LOG(EXCEPTION) << "Allocate device memory failed!";
     }
   }
@@ -874,7 +877,8 @@ void MallocMemoryAndCopyValue(const device::DeviceAddressPtr &device_address,
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "Graph", device::tracker::MemType::kWorkSpace,
                                                  device_address->GetSize(), device_address.get());
   if (device_address->GetPtr() == nullptr) {
-    if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
+    MS_EXCEPTION_IF_NULL(device_context->allocator_);
+    if (!device_context->allocator_->Alloc(device_address.get())) {
       MS_LOG(EXCEPTION) << "Allocate device memory failed!";
     }
   }

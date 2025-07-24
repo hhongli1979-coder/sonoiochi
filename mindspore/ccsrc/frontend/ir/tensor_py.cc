@@ -785,9 +785,11 @@ void TensorPybind::Load(const Tensor &tensor) {
   const auto device = device_address->device_name();
   auto device_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
     {device, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+  MS_EXCEPTION_IF_NULL(device_ctx);
   // make sure op execute end before data copy
   runtime::Pipeline::Get().WaitForward();
-  device_ctx->device_res_manager_->AllocateMemory(device_address.get());
+  MS_EXCEPTION_IF_NULL(device_ctx->allocator_);
+  device_ctx->allocator_->Alloc(device_address.get());
   MS_LOG(INFO) << "Tensor Load start, the tensor's device_address is : " << device_address.get()
                << ", the tensor's size is : " << device_address->GetSize();
   device_address->SyncHostToDevice(device_address->GetSize(), tensor.data_c());

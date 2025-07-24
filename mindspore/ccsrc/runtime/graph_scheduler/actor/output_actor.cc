@@ -661,7 +661,6 @@ void OutputActor::HandleOutput() {
 
     auto device_context = device_contexts_[i];
     MS_EXCEPTION_IF_NULL(device_context);
-    MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
     bool need_release_mem = true;
     // If the output node whose output address ptr can't be changed, then alloc the new device memory and copy the data:
     if (IsOutputAddressPersisted(device_tensor.get(), output_nodes_[i], &need_release_mem)) {
@@ -675,7 +674,8 @@ void OutputActor::HandleOutput() {
       }
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, GetAID().Name(), memory::mem_pool::MemType::kOther,
                                                      tensor_device_address->GetSize(), tensor_device_address.get());
-      if (!device_context->device_res_manager_->AllocateMemory(tensor_device_address.get(), kDefaultStreamIndex)) {
+      MS_EXCEPTION_IF_NULL(device_context->allocator_);
+      if (!device_context->allocator_->Alloc(tensor_device_address.get(), kDefaultStreamIndex)) {
         MS_LOG_WITH_NODE(EXCEPTION, output_node)
           << "Device(id:" << device_context->device_context_key().device_id_
           << ") memory isn't enough and alloc failed in output actor, kernel name: "

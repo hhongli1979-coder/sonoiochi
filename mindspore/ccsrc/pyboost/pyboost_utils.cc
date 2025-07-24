@@ -361,7 +361,6 @@ void PyBoostUtils::GetKernelTensor(const DeviceContext *device_context, size_t s
 std::vector<kernel::KernelTensorPtr> PyBoostUtils::CreateWorkSpaceKernelTensors(
   const KernelModPtr &kernel_mod, const device::DeviceContext *device_context, const std::string &op_name) {
   MS_EXCEPTION_IF_NULL(device_context);
-  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
   MS_EXCEPTION_IF_NULL(kernel_mod);
 
   const auto &workspace_sizes = kernel_mod->GetWorkspaceSizeList();
@@ -380,8 +379,8 @@ std::vector<kernel::KernelTensorPtr> PyBoostUtils::CreateWorkSpaceKernelTensors(
     MS_EXCEPTION_IF_NULL(device_address);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", memory::mem_pool::MemType::kWorkSpace,
                                                    device_address->GetSize(), device_address.get());
-    if (device_address->GetPtr() == nullptr &&
-        !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
+    MS_EXCEPTION_IF_NULL(device_context->allocator_);
+    if (device_address->GetPtr() == nullptr && !device_context->allocator_->Alloc(device_address.get())) {
       MS_LOG(EXCEPTION) << "Allocate workspace memory failed";
     }
     MS_LOG(DEBUG) << "workspace[" << i << "]:" << device_address->GetPtr() << " size:" << device_address->GetSize();

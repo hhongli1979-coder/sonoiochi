@@ -18,6 +18,7 @@
 #include "backend/ge_backend/runtime/actor/control_flow/exit_actor.h"
 #include "backend/ge_backend/runtime/actor/output_actor.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
+#include "runtime/device/res_manager/allocator.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
 #include "utils/ms_context.h"
 
@@ -175,11 +176,7 @@ void ExitActor::IncreaseDynamicRefCounts(OpContext<KernelTensor> *const context)
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   auto device_type = device::GetDeviceTypeByName(ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
-  device::ResKey res_key{device_type, device_id};
-  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
-  MS_EXCEPTION_IF_NULL(res_manager);
 
   // The input device tensor may not have users and needs to free the memory.
   for (size_t i = 0; i < input_kernel_tensors_.size(); ++i) {
@@ -190,7 +187,7 @@ void ExitActor::IncreaseDynamicRefCounts(OpContext<KernelTensor> *const context)
     if ((input_kernel_tensors_[i] != nullptr) && (input_kernel_tensors_[i]->device_address() != nullptr) &&
         (input_kernel_tensors_[i]->device_address()->dynamic_ref_count() == 0)) {
       MS_LOG(INFO) << GetAID().Name() << " input index:" << i << " has no user and free the memory.";
-      res_manager->FreeMemory(input_kernel_tensors_[i]->device_address().get());
+      device::GetAllocator()->Free(input_kernel_tensors_[i]->device_address().get());
     }
   }
 }
@@ -349,18 +346,6 @@ void ExitActor::CopyDeviceAddress(OpContext<KernelTensor> *const context) {
       continue;
     }
 
-    // Update the real used device context by the input data.
-    auto ms_context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(ms_context);
-    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    auto device_type = device::GetDeviceTypeByName(ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
-    if (device_type != input_device_tensor->GetDeviceType()) {
-      device_type = input_device_tensor->GetDeviceType();
-    }
-    device::ResKey res_key{device_type, device_id};
-    auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
-    MS_EXCEPTION_IF_NULL(res_manager);
-
     const KernelWithIndex &node_with_index = input_device_tensor->GetNodeIndex();
     MS_EXCEPTION_IF_NULL(node_with_index.first);
     // Create the new device tensor to take over the input_device_tensors which are the outputs of kernel graphs.
@@ -390,7 +375,7 @@ void ExitActor::CopyDeviceAddress(OpContext<KernelTensor> *const context) {
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, GetAID().Name(), "CopyDeviceAddress", "");
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, GetAID().Name(), memory::mem_pool::MemType::kOther,
                                                      new_device_tensor->GetSize(), new_device_tensor.get());
-      if (!res_manager->AllocateMemory(new_device_tensor.get(), kDefaultStreamIndex)) {
+      if (!device::GetAllocator()->Alloc(new_device_tensor.get(), kDefaultStreamIndex)) {
         SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, GetAID().Name(),
                                                     new_device_tensor->GetSize());
       }

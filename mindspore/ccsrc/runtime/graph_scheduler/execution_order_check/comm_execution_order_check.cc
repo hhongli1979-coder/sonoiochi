@@ -275,7 +275,8 @@ void Process::AllGatherExecuteOrderHash(std::unique_ptr<char[]> *output_host_buf
                                                  device::tracker::MemType::kOther, input_device_tensor->GetSize(),
                                                  input_device_tensor.get());
 
-  if (!device_context->device_res_manager_->AllocateMemory(input_device_tensor.get(), comm_stream_id)) {
+  MS_EXCEPTION_IF_NULL(device_context->allocator_);
+  if (!device_context->allocator_->Alloc(input_device_tensor.get(), comm_stream_id)) {
     MS_LOG(WARNING) << "Allocate device memory failed!";
     return;
   }
@@ -296,7 +297,7 @@ void Process::AllGatherExecuteOrderHash(std::unique_ptr<char[]> *output_host_buf
                                                  device::tracker::MemType::kOther, output_device_tensor->GetSize(),
                                                  output_device_tensor.get());
 
-  if (!device_context->device_res_manager_->AllocateMemory(output_device_tensor.get(), comm_stream_id)) {
+  if (!device_context->allocator_->Alloc(output_device_tensor.get(), comm_stream_id)) {
     MS_LOG(WARNING) << "Allocate device memory failed!";
     return;
   }

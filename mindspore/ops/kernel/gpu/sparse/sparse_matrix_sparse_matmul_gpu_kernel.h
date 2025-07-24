@@ -130,7 +130,7 @@ class SparseMatrixSparseMatMulGpuKernelMod : public NativeGpuKernelMod {
   bool transpose_b;
   bool adjoint_a{false};
   bool adjoint_b{false};
-  device::gpu::GPUMemoryAllocator &allocator = device::gpu::GPUMemoryAllocator::GetInstance();
+  device::gpu::GPUMemoryPool &allocator = device::gpu::GPUMemoryPool::GetInstance();
 
   cudaStream_t stream;
   int rank = 0;

@@ -45,7 +45,9 @@ bool HcomBarrierKernel::Init(const std::vector<KernelTensor *> &inputs, const st
     std::string device_name = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
     auto device_context =
       device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
-    lccl_barrier_data_ = device_context->device_res_manager_->AllocateMemory(kBarrierDataSize);
+    MS_EXCEPTION_IF_NULL(device_context);
+    MS_EXCEPTION_IF_NULL(device_context->allocator_);
+    lccl_barrier_data_ = device_context->allocator_->Alloc(kBarrierDataSize);
     MS_EXCEPTION_IF_NULL(lccl_barrier_data_);
     // Set buffer value to all 0.
     auto ret = aclrtMemset(lccl_barrier_data_, kBarrierDataSize, 0x00, kBarrierDataSize);

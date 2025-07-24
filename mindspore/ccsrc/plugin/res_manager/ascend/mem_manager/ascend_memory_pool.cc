@@ -28,6 +28,7 @@
 #include "debug/profiler/mstx/mstx_impl.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "include/common/utils/comm_manager.h"
+#include "plugin/res_manager/ascend/ascend_allocator.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_vmm_adapter.h"
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 #include "utils/log_adapter.h"
@@ -600,6 +601,7 @@ void AscendMemoryPool::SetEnhancedMemoryPool(bool enable) {
   } else {
     pool_ = instance_;
   }
+  GetAllocator(DeviceType::kAscend)->set_memory_pool(pool_.get());
   device::tracker::CALL_MEMORY_TRACKER(SetEnableMemoryDebugInfo, enable);
 }
 
