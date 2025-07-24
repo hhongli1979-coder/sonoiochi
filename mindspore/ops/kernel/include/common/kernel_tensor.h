@@ -99,7 +99,31 @@ struct Address {
 };
 using AddressPtr = std::shared_ptr<Address>;
 using AddressPtrList = std::vector<AddressPtr>;
-using ContinuousDeviceAddressesPtr = std::shared_ptr<std::vector<std::weak_ptr<DeviceAddress>>>;
+
+// RefCount is used to express reference between kernel tensors.
+struct RefCount {
+  RefCount() = default;
+  ~RefCount() = default;
+
+  std::string ToString() const {
+    std::ostringstream ofs;
+    ofs << this << " origin ref count:" << original_ref_count_ << " ref count:" << ref_count_
+        << " dynamic ref count:" << dynamic_ref_count_ << " new ref count:" << new_ref_count_;
+    return ofs.str();
+  }
+
+  // The static reference count, the value can be calculated at compile phase.
+  size_t original_ref_count_{1};
+  // The current reference count value, it will be decreased in the running, and reset by original_ref_count_ when it is
+  // zero.
+  std::atomic<size_t> ref_count_{1};
+
+  std::atomic<size_t> new_ref_count_{0};
+
+  // The dynamic reference count, the value can be calculated at compile phase.
+  std::atomic_int32_t dynamic_ref_count_{INT32_MAX};
+};
+using RefCountPtr = std::shared_ptr<RefCount>;
 
 // KernelTensor is used to express input and output parameters of kernels.
 // KernelTensor is a generalized Tensor semantics, which can represent not only Tensor, but also the meta-information
@@ -107,7 +131,8 @@ using ContinuousDeviceAddressesPtr = std::shared_ptr<std::vector<std::weak_ptr<D
 // operators Infer and Launch, and provides related Get/Set interfaces.
 class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
  public:
-  using Deleter = PointerRefCount::Deleter;
+  using Deleter = DevicePointer::Deleter;
+  using ContinuousKernelTensorsPtr = std::shared_ptr<std::vector<std::weak_ptr<KernelTensor>>>;
 
   KernelTensor();
   ~KernelTensor() = default;
@@ -144,6 +169,7 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
     ofs << " flag:" << flag_ << " user data:" << (user_data_ != nullptr)
         << " need sync user data:" << need_sync_user_data_ << " managed by somas:" << managed_by_somas_
         << " is ptr persisted:" << is_ptr_persisted_;
+    ofs << "ref count:" << ref_cnt_->ToString();
     if (device_address_ != nullptr) {
       return ofs.str() + " device address:" + device_address_->ToString();
     }
@@ -313,30 +339,22 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
   // Set the data format of string type.
   void SetStringFormat(const std::string &format);
 
-  // Get pointer and reference count.
-  const PointerRefCountPtr &pointer_ref_count() const { return device_address_->pointer_ref_count(); }
-
-  // Set pointer and reference count.
-  void set_pointer_ref_count(const PointerRefCountPtr &ptr_ref_cnt) {
-    device_address_->set_pointer_ref_count(ptr_ref_cnt);
-  }
-
   //  Set the pointer and reference count to nullptr, resource reclaiming of the device pointer is automatically
   //  released.
-  void ReleaseDeviceRes() { device_address_->set_pointer_ref_count(nullptr); }
+  void ReleaseDeviceRes() { device_address_->set_device_pointer(nullptr); }
 
   // Set pointer resource destructor.
-  void set_deleter(const Deleter &deleter) { device_address_->pointer_ref_count()->set_deleter(deleter); }
+  void set_deleter(const Deleter &deleter) { device_address_->device_pointer()->set_deleter(deleter); }
 
   void set_allocator(std::shared_ptr<AddressAllocator> allocator) {
-    device_address_->pointer_ref_count()->set_allocator(allocator);
+    device_address_->device_pointer()->set_allocator(allocator);
   }
 
   // Get pointer to the device side that corresponds to KernelTensor, used in runtime.
-  void *device_ptr() const { return device_address_->pointer_ref_count()->ptr(); }
+  void *device_ptr() const { return device_address_->device_pointer()->ptr(); }
 
   // Set pointer to the device side that corresponds to KernelTensor, used in runtime.
-  void set_device_ptr(void *ptr) { device_address_->pointer_ref_count()->set_ptr(ptr); }
+  void set_device_ptr(void *ptr) { device_address_->device_pointer()->set_ptr(ptr); }
 
   // Get the memory size in byte of the KernelTensor.
   size_t size() const { return device_address_->size(); }
@@ -371,8 +389,8 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
 
   void set_managed_by_somas(bool managed_by_somas) { managed_by_somas_ = managed_by_somas; }
 
-  ContinuousDeviceAddressesPtr continuous_device_addresses() const;
-  void set_continuous_device_addresses(const ContinuousDeviceAddressesPtr &continuous_device_addresses);
+  ContinuousKernelTensorsPtr continuous_kernel_tensors() const;
+  void set_continuous_kernel_tensors(const ContinuousKernelTensorsPtr &continuous_kernel_tensors);
 
   // Get user data maintained by the KernelTensor.
   UserDataPtr user_data() const { return user_data_; }
@@ -461,10 +479,6 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
   void ClearFlag(size_t flag);
   bool IsNotNeedAlloc() const;
   bool IsNotNeedAllocWOLock() const;
-  size_t original_ref_count() const { return device_address_->original_ref_count(); }
-  size_t ref_count() const { return device_address_->ref_count(); }
-  int32_t dynamic_ref_count() const { return device_address_->dynamic_ref_count(); }
-  size_t new_ref_count() const { return device_address_->new_ref_count(); }
 
   const DeviceAddressPtr &device_address() const;
   void set_device_address(const DeviceAddressPtr &device_address);
@@ -488,6 +502,41 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
     MS_EXCEPTION_IF_NULL(device_address_);
     device_address_->ClearUserData();
   }
+
+  // Get pointer and reference count.
+  const DevicePointerPtr &device_pointer() const { return device_address_->device_pointer(); }
+
+  // Set pointer and reference count.
+  void set_pointer_ref_count(KernelTensor *const other);
+
+  void IncreaseNewRefCount(const std::string &op_name, size_t i = 1);
+  size_t DecreaseNewRefCount(const std::string &op_name);
+
+  // The related interface of static reference count operation.
+  void set_original_ref_count(size_t original_ref_count);
+  size_t original_ref_count() const;
+  void set_ref_count(size_t ref_count);
+  size_t ref_count() const;
+  void IncreaseOriginalRefCount();
+  void DecreaseOriginalRefCount();
+
+  void IncreaseRefCount(size_t increase_cnt);
+  size_t DecreaseRefCount();
+  void ResetRefCount();
+
+  // The related interface of dynamic reference count operation.
+  void set_dynamic_ref_count(int32_t dynamic_ref_count);
+  int32_t dynamic_ref_count() const;
+
+  void IncreaseDynamicRefCount(const std::string &op_object, int32_t increase_cnt);
+  void IncreaseDynamicRefCount(const std::string &op_object);
+  int32_t DecreaseDynamicRefCount(const std::string &op_object);
+
+  // New ref count interface.
+  void IncreaseNewRefCount(size_t i = 1);
+  size_t DecreaseNewRefCount();
+  void set_new_ref_count(size_t new_ref_count);
+  size_t new_ref_count() const;
 
  private:
   // This is a deprecated function in base class.
@@ -540,7 +589,7 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
 
   // device address info
   DeviceAddressPtr device_address_{nullptr};
-  ContinuousDeviceAddressesPtr continuous_device_addresses_{nullptr};
+  ContinuousKernelTensorsPtr continuous_kernel_tensors_{nullptr};
   // The kernel tensor flag.
   size_t flag_{0};
 
@@ -554,8 +603,10 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
   // Application scenario: set to true when the hardware execution mode requires that ptr cannot be changed during
   // execution.
   bool is_ptr_persisted_{false};
+  RefCountPtr ref_cnt_;
 };
 using KernelTensorPtr = std::shared_ptr<KernelTensor>;
+using ContinuousKernelTensorsPtr = std::shared_ptr<std::vector<std::weak_ptr<KernelTensor>>>;
 
 }  // namespace kernel
 }  // namespace mindspore

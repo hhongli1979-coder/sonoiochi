@@ -665,7 +665,7 @@ void GeGraphExecutor::AllocGEInputOutputMemory(const KernelGraphPtr &graph) cons
         MS_LOG(INFO) << "The io_index[" << io.first << ", " << io.second << "] ptr is already exist and not same.";
         continue;
       }
-      output_kernel_tensor->set_pointer_ref_count(input_kernel_tensor->pointer_ref_count());
+      output_kernel_tensor->set_pointer_ref_count(input_kernel_tensor);
       output_kernel_tensor->set_is_ptr_persisted(input_kernel_tensor->is_ptr_persisted());
     }
   }
@@ -1108,7 +1108,7 @@ std::vector<GeTensor> GeGraphExecutor::CreateInputGeTensorList(const std::vector
     MS_LOG(DEBUG) << "For graph: " << graph->ToString() << ", update input GeTensor[" << index
                   << "], shape: " << tensor->GetShapeVector() << ", tensor_size: " << tensor->size()
                   << ", dtype: " << tensor->dtype_id() << ", ptr: " << tensor->device_ptr()
-                  << ", pointer_ref_count: " << tensor->pointer_ref_count();
+                  << ", kernel tensor: " << tensor->ToString();
     ++index;
   }
   return ge_inputs;
@@ -1154,7 +1154,7 @@ std::vector<GeTensor> GeGraphExecutor::CreateOutputGeTensorList(const std::vecto
     MS_LOG(DEBUG) << "For graph: " << graph->ToString() << ", update output GeTensor[" << index
                   << "], shape: " << tensor->GetShapeVector() << ", tensor_size: " << tensor->size()
                   << ", dtype: " << tensor->dtype_id() << ", ptr: " << tensor->device_ptr()
-                  << ", pointer_ref_count: " << tensor->pointer_ref_count();
+                  << ", kernel tensor: " << tensor->ToString();
     ++index;
   }
   return ge_outputs;
