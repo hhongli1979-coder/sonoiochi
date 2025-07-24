@@ -407,68 +407,7 @@ void AscendResManager::Destroy() {
 
 bool AscendResManager::IsEnableVmm() const { return AscendVmmAdapter::GetInstance().IsEnabled(); }
 
-bool AscendResManager::AllocateMemory(DeviceAddress *const &address, uint32_t stream_id) const {
-  MS_EXCEPTION_IF_NULL(address);
-  MS_EXCEPTION_IF_NULL(mem_manager_);
 
-  if (address->pointer_ref_count()->ptr() != nullptr) {
-    MS_LOG(ERROR) << "Memory leak detected!";
-    return false;
-  }
-
-  AscendHalManager::GetInstance().SetContext(device_id_);
-
-  void *device_ptr = nullptr;
-
-  if (stream_id == UINT32_MAX) {
-    stream_id = address->stream_id();
-  }
-
-  const auto &hete_info = address->heterogeneous_info();
-
-  if (hete_info != nullptr) {
-    address->IncreaseNewRefCount();
-    return AllocateForHete(address, hete_info);
-  }
-  device_ptr = mem_manager_->MallocMemFromMemPool(address->GetSize(), address->from_persistent_mem(),
-                                                  address->need_recycle(), stream_id);
-  if (!device_ptr) {
-    return false;
-  }
-
-  address->set_ptr(device_ptr);
-  address->set_from_mem_pool(true);
-  address->IncreaseNewRefCount();
-  if (enable_memory_tracker_) {
-    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, address, device_ptr);
-  }
-  return true;
-}
-
-bool AscendResManager::AllocateForHete(mindspore::device::DeviceAddress *const &address,
-                                       HeterogeneousInfoPtr hete_info) const {
-  MS_EXCEPTION_IF_NULL(address);
-  MS_EXCEPTION_IF_NULL(hete_info);
-  if (hete_info->need_alloc_hete_res_ == NeedAllocateHeteRes::NeedHostMem) {
-    if (hete_info->host_ptr_ != nullptr) {
-      MS_LOG(ERROR) << "Memory leak detected!";
-      return false;
-    }
-    auto host_ptr = swap_manager_->AllocHostMemory(address->GetSize());
-    hete_info->host_ptr_ = host_ptr;
-    address->set_from_mem_pool(true);
-  }
-  if (hete_info->need_alloc_hete_res_ == NeedAllocateHeteRes::NeedDiskFile) {
-    if (!hete_info->file_name_.empty()) {
-      MS_LOG(ERROR) << "Memory leak detected!";
-      return false;
-    }
-    auto file_name = swap_manager_->GetSwapFileName(device_id_);
-    swap_manager_->CreateFile(file_name, address->GetSize());
-    hete_info->file_name_ = file_name;
-  }
-  return true;
-}
 void *AscendResManager::AllocateMemory(size_t size, uint32_t stream_id) const {
   AscendHalManager::GetInstance().SetContext(device_id_);
 
@@ -486,39 +425,6 @@ size_t AscendResManager::GetMaxUsedMemorySize() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetMaxUsedMemorySize();
 }
-
-void AscendResManager::FreeForHete(HeterogeneousInfoPtr hete_info) const {
-  MS_EXCEPTION_IF_NULL(hete_info);
-  if (hete_info->host_ptr_ != nullptr) {
-    swap_manager_->FreeHostMemory(hete_info->host_ptr_);
-    hete_info->host_ptr_ = nullptr;
-  }
-  if (!hete_info->file_name_.empty()) {
-    swap_manager_->DeleteFile(hete_info->file_name_);
-    hete_info->file_name_ = "";
-  }
-}
-
-void AscendResManager::FreeMemory(DeviceAddress *const &address) const {
-  MS_EXCEPTION_IF_NULL(address);
-  const auto &hete_info = address->heterogeneous_info();
-  if (hete_info != nullptr) {
-    FreeForHete(hete_info);
-  }
-
-  void *device_ptr = address->GetMutablePtr();
-  if (device_ptr != nullptr) {
-    if (!address->from_mem_pool()) {
-      MS_LOG(DEBUG) << "device address:" << address << " ptr:" << device_ptr << " not from pool";
-      return;
-    }
-
-    MS_LOG(DEBUG) << "Free memory from device address:" << address << " ptr:" << device_ptr;
-    FreeMemory(device_ptr);
-    address->set_ptr(nullptr);
-  }
-}
-
 void AscendResManager::FreeMemory(void *ptr) const {
   MS_EXCEPTION_IF_NULL(ptr);
   MS_EXCEPTION_IF_NULL(mem_manager_);
@@ -631,6 +537,7 @@ DeviceAddressPtr AscendResManager::CreateDeviceAddress() const {
   auto device_address = std::make_shared<AscendDeviceAddress>();
   device_address->set_device_name(ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
   device_address->set_device_id(ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID));
+  device_address->CreateAllocator(mem_manager_, swap_manager_);
   return device_address;
 }
 
@@ -651,6 +558,7 @@ DeviceAddressPtr AscendResManager::CreateDeviceAddress(void *ptr, size_t size, c
   auto device_address = std::make_shared<AscendDeviceAddress>(ptr, size, shape_vector, format, type_id,
                                                               real_device_name, real_device_id, stream_id);
   device_address->set_user_data(user_data);
+  device_address->CreateAllocator(mem_manager_, swap_manager_);
   return device_address;
 }
 

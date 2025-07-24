@@ -32,6 +32,7 @@
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 #include "plugin/res_manager/ascend/hal_manager/ascend_hal_manager.h"
+#include "plugin/res_manager/ascend/ascend_device_address/ascend_address_allocator.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
 
 namespace py = pybind11;
@@ -417,6 +418,14 @@ bool AscendDeviceAddress::SyncStream(size_t stream_id) const {
     return false;
   }
   return true;
+}
+
+void AscendDeviceAddress::CreateAllocator(std::shared_ptr<MemoryManager> mem_manager,
+                                          std::shared_ptr<SwapManager> swap_manager) {
+  if (mem_manager != nullptr) {
+      auto allocator = std::make_shared<AscendAddressAllocator>(mem_manager, swap_manager);
+      address_common_->pointer_ref_count_->allocator_ = allocator;
+    }
 }
 
 bool AscendDeviceAddress::CopyDeviceToHost(void *dst, const void *src, size_t size, bool async,

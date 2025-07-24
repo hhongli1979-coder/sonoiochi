@@ -35,6 +35,9 @@
 
 namespace mindspore {
 namespace device {
+class HalResBase;
+class MemoryManager;
+class SwapManager;
 namespace cpu {
 class CPUSimpleMemPlan;
 class CPUMemoryManager;
@@ -58,8 +61,39 @@ class RuntimeUtils;
 }  // namespace mindspore
 
 namespace mindspore {
-// PointerRefCount encapsulates pointer and reference count-related operations, and supports custom deleter to free
-// resources. In Ref scenarios, KernelTensor of different DeviceAddress may hold the same PointerRefCount object.
+class AddressAllocator {
+ public:
+  AddressAllocator(std::shared_ptr<MemoryManager> mem_manager, std::shared_ptr<SwapManager> swap_manager)
+      : mem_manager_(mem_manager), swap_manager_(swap_manager) {}
+
+  virtual ~AddressAllocator() = default;
+
+  /**
+   * @brief Allocate memory for device address
+   * @param size - The size of memory that needs to be allocated
+   * @param stream_id - Stream ID for memory allocation
+   * @return Raw pointer to the allocated memory
+   */
+  virtual void *Alloc(size_t size, uint32_t stream_id) = 0;
+
+  /**
+   * @brief Free memory for device address
+   * @param address_ptr - Raw pointer in PointerRefCount that needs to be freed
+   */
+  virtual void Free(void *address_ptr) = 0;
+
+ private:
+  std::shared_ptr<MemoryManager> mem_manager_;
+  std::shared_ptr<SwapManager> swap_manager_;
+  bool from_persistent_mem_{false};
+  bool need_recycle_{false};
+
+  friend class DeviceAddress;
+};
+
+// PointerRefCount encapsulates pointer and reference count-related operations, and supports custom allocator and
+// delteter resources. In Ref scenarios, KernelTensor of different DeviceAddress may hold the same PointerRefCount
+// object.
 class PointerRefCount {
  public:
   // The arguments are pointer and a bool variable that identifies whether pointer is from the memory pool.
@@ -67,14 +101,17 @@ class PointerRefCount {
 
   PointerRefCount() = default;
   explicit PointerRefCount(void *ptr) : ptr_(ptr) {}
-  PointerRefCount(void *ptr, const Deleter &deleter) : ptr_(ptr), deleter_(deleter) {}
+  PointerRefCount(void *ptr, const Deleter &deleter, std::shared_ptr<AddressAllocator> allocator = nullptr)
+      : ptr_(ptr), deleter_(deleter), allocator_(allocator) {}
 
   PointerRefCount(const PointerRefCount &) = delete;
   PointerRefCount &operator=(const PointerRefCount &) = delete;
 
   ~PointerRefCount() {
     try {
-      if (ptr_ != nullptr && deleter_) {
+      if (ptr_ != nullptr && allocator_ && from_mem_pool_) {
+        allocator_->Free(ptr_);
+      } else if (ptr_ != nullptr && deleter_) {
         deleter_(ptr_, from_mem_pool_);
       }
       ptr_ = nullptr;
@@ -204,10 +241,15 @@ class PointerRefCount {
   // The pointer resource destructor.
   Deleter deleter_;
 
+  // The device address allocator that contains allocate memory and delete memory functions.
+  std::shared_ptr<AddressAllocator> allocator_;
+
   // The device address of the node that owns the device address cannot be updated and replaced.
   // Application scenario: set to true when the hardware execution mode requires that ptr cannot be changed during
   // execution.
   bool is_ptr_persisted_{false};
+
+  friend class DeviceAddress;
 };
 using PointerRefCountPtr = std::shared_ptr<PointerRefCount>;
 
@@ -228,7 +270,8 @@ struct AddressCommon {
   AddressCommon(const AddressCommon &other) {
     pointer_ref_count_ =
       other.pointer_ref_count_ != nullptr
-        ? std::make_shared<PointerRefCount>(other.pointer_ref_count_->ptr(), other.pointer_ref_count_->deleter())
+        ? std::make_shared<PointerRefCount>(other.pointer_ref_count_->ptr(), other.pointer_ref_count_->deleter(),
+                                            other.pointer_ref_count_->allocator())
         : std::make_shared<PointerRefCount>();
     tensor_storage_info_ = other.tensor_storage_info_;
     stream_id_ = other.stream_id_;
@@ -398,6 +441,12 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   size_t GetSize() const;
   void SetSize(size_t size);
 
+  bool AllocateMemory(uint32_t stream_id = UINT32_MAX);
+  bool AllocateForHete(HeterogeneousInfoPtr hete_info);
+  void *AllocateStaticMemory(size_t size, uint32_t stream_id = kDefaultStreamIndex) const;
+  void FreeMemory() const;
+  void FreeForHete(HeterogeneousInfoPtr hete_info) const;
+
   std::string format() const;
   void set_format(const std::string &format);
   const std::string &padding_type() const;
@@ -566,6 +615,16 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   void set_continuous_device_addresses(const ContinuousDeviceAddressesPtr &continuous_device_addresses);
   size_t size() const { return address_common_->size_; }
 
+  virtual void CreateAllocator(std::shared_ptr<MemoryManager> mem_manager, std::shared_ptr<SwapManager> swap_manager) {
+    MS_LOG(EXCEPTION) << "Not implemented.";
+  }
+
+  void set_allocator(std::shared_ptr<AddressAllocator> allocator) {
+    address_common_->pointer_ref_count_->allocator_ = allocator;
+  }
+
+  std::shared_ptr<AddressAllocator> allocator() const { return address_common_->pointer_ref_count_->allocator_; }
+
  protected:
   // address basic info
   AddressCommonPtr address_common_{nullptr};
@@ -587,9 +646,6 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   std::vector<std::weak_ptr<ValueNode>> held_by_nodes_;
   // Thread lock for ptr_.
   mutable std::recursive_mutex ptr_mutex_;
-
-  bool from_persistent_mem_{false};
-  bool need_recycle_{false};
 
   // The padding type corresponds to data format.
   std::string padding_type_;

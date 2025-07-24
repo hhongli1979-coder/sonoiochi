@@ -73,10 +73,8 @@ class ASCEND_RES_MANAGER_EXPORT AscendResManager : public HalResBase {
   void *GetCopyDataStream() const;
 
   // Relevant function to allocate and free device memory of raw ptr.
-  bool AllocateMemory(DeviceAddress *const &address, uint32_t stream_id = UINT32_MAX) const override;
   void *AllocateStaticMemory(size_t size, uint32_t stream_id = kDefaultStreamIndex) const;
   void *AllocateMemory(size_t size, uint32_t stream_id = kDefaultStreamIndex) const override;
-  void FreeMemory(DeviceAddress *const &address) const override;
   void FreeMemory(void *ptr) const override;
   void FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
                        const std::vector<size_t> &keep_addr_sizes) const override;
@@ -142,8 +140,6 @@ class ASCEND_RES_MANAGER_EXPORT AscendResManager : public HalResBase {
   void UceMemRepair(int32_t device_id) override;
   void StopDevice(int32_t device_id) override;
   std::vector<std::pair<device::DeviceMemPtr, size_t>> GetMemUceAddr() override;
-  bool AllocateForHete(DeviceAddress *const &address, mindspore::HeterogeneousInfoPtr hete_info) const;
-  void FreeForHete(mindspore::HeterogeneousInfoPtr hete_info) const;
 
   // Override interface for multi stream event control.
   bool RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id,

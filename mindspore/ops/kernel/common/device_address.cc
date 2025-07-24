@@ -16,6 +16,8 @@
 
 #include "common/device_address.h"
 #include "common/format_utils.h"
+#include "runtime/device/res_manager/hal_res_base.h"
+#include "include/backend/mem_reuse/mem_tracker.h"
 
 namespace mindspore {
 namespace device {
@@ -137,6 +139,123 @@ void DeviceAddress::CloneDeviceAddress(const DeviceAddressPtr &device_address) {
   }
 }
 
+bool DeviceAddress::AllocateMemory(uint32_t stream_id) {
+  if (address_common_->pointer_ref_count_->ptr() != nullptr) {
+    MS_LOG(ERROR) << "Memory leak detected!";
+    return false;
+  }
+  AscendHalManager::GetInstance().SetContext(address_common_->device_id_);
+
+  if (stream_id == UINT32_MAX) {
+    stream_id = stream_id();
+  }
+
+  const auto &hete_info = heterogeneous_info();
+
+  if (hete_info != nullptr) {
+    IncreaseNewRefCount();
+    return AllocateForHete(hete_info);
+  }
+
+  void *device_ptr = address_common_->pointer_ref_count_->allocator_->Alloc(GetSize(), stream_id);
+
+  if (!device_ptr) {
+    return false;
+  }
+
+  set_ptr(device_ptr);
+  set_from_mem_pool(true);
+  IncreaseNewRefCount();
+
+  static bool enable_memory_tracker = device::tracker::MemTrackerManager::GetInstance().IsEnabled();
+  if (enable_memory_tracker) {
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, address, device_ptr);
+  }
+  return true;
+}
+
+bool DeviceAddress::AllocateForHete(HeterogeneousInfoPtr hete_info) const {
+  if (hete_info->need_alloc_hete_res_ == NeedAllocateHeteRes::NeedHostMem) {
+    if (hete_info->host_ptr_ != nullptr) {
+      MS_LOG(ERROR) << "Memory leak detected!";
+      return false;
+    }
+    auto host_ptr = address_common_->pointer_ref_count_->allocator_->swap_manager_->AllocHostMemory(GetSize());
+    hete_info->host_ptr_ = host_ptr;
+    set_from_mem_pool(true);
+  }
+  if (hete_info->need_alloc_hete_res_ == NeedAllocateHeteRes::NeedDiskFile) {
+    if (!hete_info->file_name_.empty()) {
+      MS_LOG(ERROR) << "Memory leak detected!";
+      return false;
+    }
+    auto file_name = address_common_->pointer_ref_count_->allocator_->swap_manager_->GetSwapFileName(device_id_);
+    address_common_->pointer_ref_count_->allocator_->swap_manager_->CreateFile(file_name, GetSize());
+    hete_info->file_name_ = file_name;
+  }
+  return true;
+}
+
+void *DeviceAddress::AllocateStaticMemory(size_t size, uint32_t stream_id) const {
+  if (address_common_->pointer_ref_count_->allocator_ == nullptr) {
+    return nullptr;
+  }
+  AscendHalManager::GetInstance().SetContext(address_common_->device_id_);
+  void *device_ptr =
+    address_common_->pointer_ref_count_->allocator_->mem_manager_->MallocMemFromMemPool(size, true, false, stream_id);
+
+  if (!device_ptr) {
+    return false;
+  }
+
+  set_ptr(device_ptr);
+  set_from_mem_pool(true);
+  IncreaseNewRefCount();
+
+  static bool enable_memory_tracker = device::tracker::MemTrackerManager::GetInstance().IsEnabled();
+  if (enable_memory_tracker) {
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, address, device_ptr);
+  }
+  return true;
+}
+
+void DeviceAddress::FreeMemory() const {
+  if (address_common_->pointer_ref_count_->allocator_ == nullptr) {
+    return;
+  }
+  const auto &hete_info = heterogeneous_info();
+  if (hete_info != nullptr) {
+    FreeForHete(hete_info);
+  }
+
+  void *device_ptr = GetMutablePtr();
+  if (device_ptr != nullptr) {
+    if (!from_mem_pool()) {
+      MS_LOG(DEBUG) << "device address:" << this << " ptr:" << device_ptr << " not from pool";
+      return;
+    }
+
+    MS_LOG(DEBUG) << "Free memory from device address:" << this << " ptr:" << device_ptr;
+    address_common_->pointer_ref_count_->allocator_->Free(device_ptr);
+    set_ptr(nullptr);
+  }
+}
+
+void DeviceAddress::FreeForHete(HeterogeneousInfoPtr hete_info) const {
+  MS_EXCEPTION_IF_NULL(hete_info);
+  if (address_common_->pointer_ref_count_->allocator_ == nullptr) {
+    return;
+  }
+  if (hete_info->host_ptr_ != nullptr) {
+    address_common_->pointer_ref_count_->allocator_->swap_manager_->FreeHostMemory(hete_info->host_ptr_);
+    hete_info->host_ptr_ = nullptr;
+  }
+  if (!hete_info->file_name_.empty()) {
+    address_common_->pointer_ref_count_->allocator_->swap_manager_->DeleteFile(hete_info->file_name_);
+    hete_info->file_name_ = "";
+  }
+}
+
 const void *DeviceAddress::GetPtr() const {
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   return GetDevicePtr();
@@ -195,13 +314,19 @@ void DeviceAddress::set_device_shape(const ShapeVector &shape) { device_shape_ =
 
 const ShapeVector &DeviceAddress::device_shape() const { return device_shape_; }
 
-bool DeviceAddress::from_persistent_mem() const { return from_persistent_mem_; }
+bool DeviceAddress::from_persistent_mem() const {
+  return address_common_->pointer_ref_count_->allocator_->from_persistent_mem_;
+}
 
-void DeviceAddress::set_from_persistent_mem(bool from_persistent_mem) { from_persistent_mem_ = from_persistent_mem; }
+void DeviceAddress::set_from_persistent_mem(bool from_persistent_mem) {
+  address_common_->pointer_ref_count_->allocator_->from_persistent_mem_ = from_persistent_mem;
+}
 
-bool DeviceAddress::need_recycle() const { return need_recycle_; }
+bool DeviceAddress::need_recycle() const { return address_common_->pointer_ref_count_->allocator_->need_recycle_; }
 
-void DeviceAddress::set_need_recycle(bool need_recycle) { need_recycle_ = need_recycle; }
+void DeviceAddress::set_need_recycle(bool need_recycle) {
+  address_common_->pointer_ref_count_->allocator_->need_recycle_ = need_recycle;
+}
 
 void DeviceAddress::set_status(DeviceAddressStatus status) { status_ = status; }
 
@@ -299,7 +424,7 @@ void DeviceAddress::set_ref_count_without_hold(const PointerRefCountPtr &ptr_ref
   address_common_->pointer_ref_count_->set_original_ref_count(ptr_ref_cnt->original_ref_count());
   address_common_->pointer_ref_count_->set_ref_count(ptr_ref_cnt->ref_count());
   address_common_->pointer_ref_count_->set_dynamic_ref_count(ptr_ref_cnt->dynamic_ref_count());
-  address_common_->pointer_ref_count_->set_deleter(ptr_ref_cnt->deleter());
+  address_common_->pointer_ref_count_->set_allocator(ptr_ref_cnt->allocator());
   address_common_->pointer_ref_count_->set_is_ptr_persisted(ptr_ref_cnt->is_ptr_persisted());
   address_common_->pointer_ref_count_->set_new_ref_count(ptr_ref_cnt->new_ref_count());
 }
