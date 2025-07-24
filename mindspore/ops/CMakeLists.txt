@@ -15,11 +15,9 @@ else()
     include(cmake/ops.cmake)
 endif()
 
-if(NOT BUILD_LITE)
-    # mindspore_ops_grad
-    include(cmake/ops_grad.cmake)
+# mindspore_ops_grad
+include(cmake/ops_grad.cmake)
 
-    add_subdirectory(kernel)
+add_subdirectory(kernel)
 
-    include(cmake/ops_host.cmake)
-endif()
+include(cmake/ops_host.cmake)

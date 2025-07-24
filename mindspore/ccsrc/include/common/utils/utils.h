@@ -339,10 +339,6 @@ constexpr auto kToNpu = "Ascend";
 constexpr auto kToCpu = "CPU";
 constexpr auto kToDisk = "Disk";
 
-// Return vec<filename, line number, function name>
-COMMON_EXPORT std::vector<std::tuple<std::string, int, std::string>> GetPythonStack_();
-COMMON_EXPORT std::string GetPythonStackStr_();
-
 COMMON_EXPORT bool IsOneOfCustomAkgType(const std::string &name);
 COMMON_EXPORT bool IsOneOfOperator(const std::string &name);
 COMMON_EXPORT bool IsOneOfNotSupportedTransFormat(const std::string &format);
@@ -370,9 +366,6 @@ COMMON_EXPORT AnfNodeWeakPtrList SuccDeeperWithAttrGraph(const AnfNodePtr &node)
 COMMON_EXPORT bool SkipOrResetCopyAction(bool need_reset = false);
 // only sync once flag
 COMMON_EXPORT bool SkipOrResetSyncAction(bool need_reset = false);
-// Return vec<filename, line number, function name>
-COMMON_EXPORT std::vector<std::tuple<std::string, int, std::string>> GetPythonStack();
-COMMON_EXPORT std::string GetPythonStackStr();
 
 // Return whether it is jit.
 COMMON_EXPORT bool IsJit();

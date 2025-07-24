@@ -59,7 +59,6 @@ auto RunAscendApi(Function f, const char *file, int line, const char *call_f, co
   if (f == nullptr) {
     MS_LOG(EXCEPTION) << func_name << " is null.";
   }
-#ifndef BUILD_LITE
   if constexpr (std::is_same_v<std::invoke_result_t<decltype(f), Args...>, int>) {
     auto ret = f(args...);
     if (ret != ACL_SUCCESS && aclrt_get_last_error != nullptr &&
@@ -83,9 +82,6 @@ auto RunAscendApi(Function f, const char *file, int line, const char *call_f, co
   } else {
     return f(args...);
   }
-#else
-  return f(args...);
-#endif
 }
 
 template <typename Function>
@@ -93,7 +89,6 @@ auto RunAscendApi(Function f, const char *file, int line, const char *call_f, co
   if (f == nullptr) {
     MS_LOG(EXCEPTION) << func_name << " is null.";
   }
-#ifndef BUILD_LITE
   if constexpr (std::is_same_v<std::invoke_result_t<decltype(f)>, int>) {
     auto ret = f();
     if (ret != ACL_SUCCESS && aclrt_get_last_error != nullptr &&
@@ -117,9 +112,6 @@ auto RunAscendApi(Function f, const char *file, int line, const char *call_f, co
   } else {
     return f();
   }
-#else
-  return f();
-#endif
 }
 
 template <typename Function>

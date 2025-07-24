@@ -60,6 +60,6 @@ else()
     endif()
 endif()
 
-if(NOT CMAKE_SYSTEM_NAME MATCHES "Darwin" AND NOT MSLITE_ENABLE_CLOUD_MIND_DATA)
+if(NOT CMAKE_SYSTEM_NAME MATCHES "Darwin")
     set_target_properties(_c_mindrecord PROPERTIES INSTALL_RPATH ${ORIGIN_PATH}:${ORIGIN_PATH}/lib)
 endif()
