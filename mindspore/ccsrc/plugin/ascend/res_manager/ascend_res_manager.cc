@@ -41,8 +41,10 @@
 #include "plugin/ascend/res_manager/hccl_adapter/hccl_adapter.h"
 #include "plugin/ascend/res_manager/capture_graph/ascend_capture_graph.h"
 #include "plugin/ascend/res_manager/mem_manager/ascend_pin_mem_pool.h"
+#include "plugin/ascend/res_manager/mem_manager/ascend_uvm_interface.h"
 #include "plugin/ascend/res_manager/symbol_interface/acl_compiler_symbol.h"
 #include "plugin/ascend/res_manager/symbol_interface/acl_rt_symbol.h"
+#include "plugin/ascend/res_manager/symbol_interface/acl_uvm_symbol.h"
 #include "plugin/ascend/res_manager/symbol_interface/symbol_utils.h"
 #include "include/runtime/memory/mem_pool/mem_tracker.h"
 #include "include/backend/anf_runtime_algorithm.h"
@@ -75,6 +77,7 @@ namespace device {
 namespace ascend {
 namespace {
 constexpr uint32_t kDefaultHcclExecTimeout = 1800;
+constexpr char kDefaultSharedDom[] = "default_uvm";
 
 // Register callbacks for collective methods.
 // These code should be deleted after collective so is extracted.
@@ -321,6 +324,7 @@ void AscendResManager::Initialize() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   device_id_ = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  is_enable_uvm_ = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "1";
   if (initialized_) {
     AscendHalManager::GetInstance().SetContextForce(device_id_);
     return;
@@ -334,6 +338,11 @@ void AscendResManager::Initialize() {
   // init device
   AscendHalManager::GetInstance().InitDevice(device_id_);
   AscendStreamMng::GetInstance().CreateDefaultStream();
+
+  if (is_enable_uvm_) {
+    copy_uvm_function_map_ = GetCopyUvmFunctionMap();
+    AddProcToDomain(kDefaultSharedDom, device_id_);
+  }
 
   if (!(IS_VLOG_ON(VL_RUNTIME_FRAMEWORK_MEMORY_ALLOCATE_CHECK))) {
     mem_manager_ = std::make_shared<AscendMemoryManager>();
@@ -422,6 +431,7 @@ void AscendResManager::Destroy() {
   if (!AscendStreamMng::GetInstance().DestroyAllStreams()) {
     MS_LOG(EXCEPTION) << "Fail to destroy all streams when reset device.";
   }
+
   // Release memory.
   if (mem_manager_ != nullptr) {
     mem_manager_->Finalize();
@@ -433,6 +443,12 @@ void AscendResManager::Destroy() {
   // All unmap/free operations will fail after calling aclrtResetDevice in ResetDevice,
   // so it must be called before that.
   AscendVmmAdapter::GetInstance().ClearAllMemory();
+
+  if (is_enable_uvm_) {
+    // Destroy all shared domains.
+    DelProcFromDomain(kDefaultSharedDom, device_id_);
+  }
+
   AscendHalManager::GetInstance().ResetDevice(device_id_);
 
   initialized_ = false;
@@ -818,6 +834,52 @@ bool AscendResManager::CopyDirectly(void *dst, size_t dst_size, const void *src,
   return true;
 }
 
+bool AscendResManager::CopyHostToHost(void *dst, const void *src, uint64_t size, void *stream_ptr) const {
+  MS_LOG(INFO) << "CopyHostToHost, dst:" << dst << " src:" << src << " size:" << size << " stream_ptr:" << stream_ptr;
+  memManagedLocation host_loc = {0, UVM_HOST_ID};
+  auto ret = CALL_ASCEND_API(halUvmMemcpyAsync, dst, src, size, host_loc, host_loc, stream_ptr);
+  if (ret != ACL_ERROR_NONE) {
+    MS_LOG(ERROR) << "Call halUvmMemcpyAsync failed, error code: " << ret;
+    return false;
+  }
+  ret = CALL_ASCEND_API(halUvmWaitMemcpyAsyncFinished, dst, host_loc, stream_ptr);
+  if (ret != ACL_ERROR_NONE) {
+    MS_LOG(ERROR) << "Call halUvmWaitMemcpyAsyncFinished failed, error code: " << ret;
+    return false;
+  }
+  return true;
+}
+
+bool AscendResManager::CopyHostToDevice(void *dst, const void *src, uint64_t size, void *stream_ptr) const {
+  MS_LOG(INFO) << "CopyHostToDevice, dst:" << dst << " src:" << src << " size:" << size << " stream_ptr:" << stream_ptr;
+  (void)CopyHostToHost(dst, src, size, stream_ptr);
+  return AscendUvmInterface::GetInstance().UpdateRemoteToDevice(device_id_, dst, size, stream_ptr, 0, true);
+}
+
+bool AscendResManager::CopyDeviceToHost(void *dst, const void *src, uint64_t size, void *stream_ptr) const {
+  MS_LOG(INFO) << "CopyDeviceToHost, dst:" << dst << " src:" << src << " size:" << size << " stream_ptr:" << stream_ptr;
+  (void)AscendUvmInterface::GetInstance().UpdateDeviceToRemote(device_id_, const_cast<void *>(src), size, stream_ptr, 0,
+                                                               true);
+  return CopyHostToHost(dst, src, size, stream_ptr);
+}
+
+bool AscendResManager::CopyDeviceToDevice(void *dst, const void *src, uint64_t size, void *stream_ptr) const {
+  MS_LOG(INFO) << "CopyDeviceToDevice, dst:" << dst << " src:" << src << " size:" << size
+               << " stream_ptr:" << stream_ptr;
+  memManagedLocation device_loc = {0, device_id_};
+  auto ret = CALL_ASCEND_API(halUvmMemcpyAsync, dst, src, size, device_loc, device_loc, stream_ptr);
+  if (ret != ACL_ERROR_NONE) {
+    MS_LOG(ERROR) << "Call halUvmMemcpyAsync failed, error code: " << ret;
+    return false;
+  }
+  ret = CALL_ASCEND_API(halUvmWaitMemcpyAsyncFinished, dst, device_loc, stream_ptr);
+  if (ret != ACL_ERROR_NONE) {
+    MS_LOG(ERROR) << "Call halUvmWaitMemcpyAsyncFinished failed, error code: " << ret;
+    return false;
+  }
+  return true;
+}
+
 bool AscendResManager::BaseCopy(void *dst, const void *src, uint64_t size, aclrtMemcpyKind kind, size_t stream_id,
                                 const DeviceAddressPtr src_device_sync) const {
   if (size == 0 || common::IsCompileSimulation()) {
@@ -839,7 +901,6 @@ bool AscendResManager::BaseCopy(void *dst, const void *src, uint64_t size, aclrt
                   << " stream id:" << stream_id;
     return false;
   }
-
   // Check keep host address for host to device copy.
   if (src_device_sync == nullptr) {
     return true;
@@ -1549,9 +1610,11 @@ std::pair<std::vector<size_t>, std::vector<size_t>> AscendResManager::AllocDevic
   auto stream_id = DefaultStream();
   auto device_ptr_list = AllocateContinuousMemory(before_padding_sizes, stream_id);
   for (size_t i = 0; i < after_padding_sizes.size(); ++i) {
-    auto acl_ret = CALL_ASCEND_API(aclrtMemset, device_ptr_list[i], after_padding_sizes[i], 0, after_padding_sizes[i]);
+    auto acl_ret = is_enable_uvm_ ? CALL_ASCEND_API(halUvmMemset, device_ptr_list[i], 0, after_padding_sizes[i])
+                                  : CALL_ASCEND_API(aclrtMemset, device_ptr_list[i], after_padding_sizes[i], 0,
+                                                    after_padding_sizes[i]);
     if (acl_ret != ACL_RT_SUCCESS) {
-      MS_LOG(EXCEPTION) << "Clear overflow memory failed, aclrtMemset size = " << after_padding_sizes[i]
+      MS_LOG(EXCEPTION) << "Clear overflow memory failed, Memset size = " << after_padding_sizes[i]
                         << ", ret = " << acl_ret;
     }
     MS_LOG(DEBUG) << "Clear ptr:" << device_ptr_list[i] << ", size:" << after_padding_sizes[i];
@@ -1617,7 +1680,7 @@ int AscendResManager::ResetParams(const std::vector<tensor::TensorPtr> &params) 
                             tensor->Size(), stream_ptr);
     }
     if (ret != ACL_SUCCESS) {
-      MS_LOG(ERROR) << "Call aclrtMemsetAsync failed with return value " << ret << ".";
+      MS_LOG(ERROR) << "Call MemsetAsync failed with return value " << ret << ".";
       return ret;
     }
   }
@@ -1894,6 +1957,22 @@ void AscendResManager::InitializeForGe() const {
   MS_LOG(INFO) << "End initializing for ge.";
 }
 
+void AscendResManager::AddProcToDomain(std::string dom_name, uint32_t device_id) {
+  auto add_proc_ret = CALL_ASCEND_API(halDomAddProc, dom_name.data(), device_id);
+  if (add_proc_ret != ACL_SUCCESS) {
+    MS_LOG(EXCEPTION) << "Failed to call halDomAddProc, ret: " << add_proc_ret;
+  }
+  MS_LOG(INFO) << "Add pid '" << getpid() << "' to domain[" << dom_name << "] success.";
+}
+
+void AscendResManager::DelProcFromDomain(const std::string dom_name, uint32_t device_id) {
+  auto del_proc = CALL_ASCEND_API(halDomDelProc, dom_name.data(), device_id);
+  if (del_proc != ACL_SUCCESS) {
+    MS_LOG(EXCEPTION) << "Failed to call halDomDelProc, ret: " << del_proc;
+  }
+  MS_LOG(INFO) << "Delete pid '" << getpid() << "' from domain[" << dom_name << "].";
+}
+
 void AscendResManager::ResetStreamAndCtx() const {
   AscendStreamMng::GetInstance().DestroyAllStreams();
   AscendHalManager::GetInstance().ResetContext(device_id_);
@@ -1971,6 +2050,28 @@ REGISTER_DEVICE_PTR_DELETER_MAKER(device::DeviceType::kAscend, ([](void *ptr, bo
                                       AscendMemoryPool::GetInstance().FreeTensorMem(ptr);
                                     }
                                   }));
+
+std::unordered_map<aclrtMemcpyKind, AscendResManager::CopyUvmFunc> AscendResManager::GetCopyUvmFunctionMap() const {
+  std::unordered_map<aclrtMemcpyKind, CopyUvmFunc> copy_function_map;
+  copy_function_map[ACL_MEMCPY_HOST_TO_HOST] = [this](void *dst, const void *src, uint64_t size, void *stream_ptr) {
+    return CopyHostToHost(dst, src, size, stream_ptr);
+  };
+
+  copy_function_map[ACL_MEMCPY_HOST_TO_DEVICE] = [this](void *dst, const void *src, uint64_t size, void *stream_ptr) {
+    return CopyHostToDevice(dst, src, size, stream_ptr);
+  };
+
+  copy_function_map[ACL_MEMCPY_DEVICE_TO_HOST] = [this](void *dst, const void *src, uint64_t size, void *stream_ptr) {
+    return CopyDeviceToHost(dst, src, size, stream_ptr);
+  };
+
+  copy_function_map[ACL_MEMCPY_DEVICE_TO_DEVICE] = [this](void *dst, const void *src, uint64_t size, void *stream_ptr) {
+    return CopyDeviceToDevice(dst, src, size, stream_ptr);
+  };
+
+  return copy_function_map;
+}
+
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

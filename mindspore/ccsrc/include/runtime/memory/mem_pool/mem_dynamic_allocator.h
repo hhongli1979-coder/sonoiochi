@@ -266,6 +266,8 @@ class BACKEND_EXPORT DynamicMemPoolBestFit : virtual public DynamicMemPool {
   const bool IsEnableEagerFree() const override { return false; }
   const bool IsEnableVmm() const override { return enable_vmm_; }
   void SetEnableVmm(bool enable_vmm) { enable_vmm_ = enable_vmm; }
+  const bool IsEnableUvm() const override { return enable_uvm_; }
+  void SetEnableUvm(bool enable_uvm) { enable_uvm_ = enable_uvm; }
   void WaitPipelineWithCallback();
   const std::pair<size_t, size_t> FreeIdleMemsByEagerFree() override;
 #ifndef ENABLE_TEST
@@ -339,6 +341,7 @@ class BACKEND_EXPORT DynamicMemPoolBestFit : virtual public DynamicMemPool {
   std::unordered_map<std::pair<uint32_t, uint32_t>, std::set<DynamicMemBufPtr>, pair_hash> stream_pair_addresses_;
 
   bool enable_vmm_{false};
+  bool enable_uvm_{false};
   size_t eager_free_count_{0};
   size_t last_eager_free_count_{0};
   std::atomic<bool> enable_time_event_{false};

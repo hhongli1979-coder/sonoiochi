@@ -29,6 +29,7 @@
 #include "include/runtime/memory/mem_pool/mem_tracker.h"
 #include "include/utils/comm_manager.h"
 #include "plugin/ascend/res_manager/mem_manager/ascend_vmm_adapter.h"
+#include "plugin/ascend/res_manager/mem_manager/ascend_remote_mem_adapter.h"
 #include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
@@ -71,6 +72,7 @@ using AscendMemoryTimeEventPtr = std::shared_ptr<AscendMemoryTimeEvent>;
 DefaultAscendMemoryPool::DefaultAscendMemoryPool() {
   MS_LOG(DEBUG) << "DefaultAscendMemoryPool constructed.";
   SetEnableVmm(AscendVmmAdapter::IsEnabled());
+  SetEnableUvm(AscendRemoteMemAdapter::GetInstance().IsEnabled());
 }
 
 size_t DefaultAscendMemoryPool::EmptyCache() {
@@ -142,10 +144,13 @@ MemBufAllocatorPtr DefaultAscendMemoryPool::GenerateCustomAllocator(uint32_t str
   std::function<size_t(void *addr, const size_t size)> mem_eager_freer = [](void *addr, const size_t size) {
     return size;
   };
+  std::function<void(void *, size_t, bool)> mem_advise = [](void *addr, size_t size, bool remote) {
+    return;
+  };
 
   return std::make_shared<MemBufAllocator>(mem_block_expander, mem_block_cleaner, mem_mapper, mem_eager_freer,
-                                           IsEnableEagerFree() || IsEnableVmm(), false, stream_id, false, mem_stat_ptr_,
-                                           true);
+                                           mem_advise, IsEnableEagerFree() || IsEnableVmm(), false, stream_id, false,
+                                           mem_stat_ptr_, true);
 }
 
 void DefaultAscendMemoryPool::EnablePluggableAllocator(std::function<MallocFuncType> alloc_fn,
@@ -242,6 +247,7 @@ DefaultEnhancedAscendMemoryPool::DefaultEnhancedAscendMemoryPool(const DefaultAs
     : instance_(instance) {
   MS_LOG(INFO) << "DefaultEnhancedAscendMemoryPool constructed.";
   instance_->SetEnableVmm(AscendVmmAdapter::IsEnabled());
+  instance_->SetEnableUvm(AscendRemoteMemAdapter::GetInstance().IsEnabled());
 }
 
 void DefaultEnhancedAscendMemoryPool::ReleaseDeviceRes() {
@@ -551,6 +557,7 @@ void DefaultEnhancedAscendMemoryPool::SetRankIdGetter(const std::function<size_t
 BestFitAscendMemoryPool::BestFitAscendMemoryPool() {
   MS_LOG(INFO) << "BestFitAscendMemoryPool constructed, older memory allocator is enabled.";
   SetEnableVmm(AscendVmmAdapter::IsEnabled());
+  SetEnableUvm(AscendRemoteMemAdapter::GetInstance().IsEnabled());
 }
 
 void BestFitAscendMemoryPool::ReportMemoryTimeEvent(const MemoryTimeEventPtr &time_event) {

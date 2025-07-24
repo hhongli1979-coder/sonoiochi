@@ -43,8 +43,8 @@ bool CheckDeviceConfig(int64_t device_num, int64_t global_rank, const std::strin
                   << global_rank;
     return false;
   }
-  if (device_num > MAX_DEVICE_NUM) {
-    MS_LOG(ERROR) << "The context configuration parameter 'device_num' must be no more than " << MAX_DEVICE_NUM
+  if (device_num > MAX_DEVICE_NUMBER) {
+    MS_LOG(ERROR) << "The context configuration parameter 'device_num' must be no more than " << MAX_DEVICE_NUMBER
                   << ", but got the value of device_num: " << device_num;
     return false;
   }
@@ -248,8 +248,8 @@ Status DeviceManager::Init(const RankList &devices, int64_t global_device_rank, 
   size_t global_index = 0;
   for (auto &stage : stage_map) {
     int64_t num_device = stage;
-    if (num_device > MAX_DEVICE_NUM) {
-      MS_LOG(ERROR) << "The number of 'devices' in a stage must not be greater than " << MAX_DEVICE_NUM
+    if (num_device > MAX_DEVICE_NUMBER) {
+      MS_LOG(ERROR) << "The number of 'devices' in a stage must not be greater than " << MAX_DEVICE_NUMBER
                     << ", but got the number of 'devices' in a stage: " << num_device;
       return FAILED;
     }

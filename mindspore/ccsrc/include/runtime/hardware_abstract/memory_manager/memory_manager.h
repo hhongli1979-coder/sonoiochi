@@ -110,6 +110,9 @@ class RUNTIME_HARDWARE_EXPORT MemoryManager {
     return GetMemoryPool()->SyncAllEvents();
   }
 
+  bool remote() { return remote_; }
+  void set_remote(bool remote) { remote_ = remote; }
+
   virtual DynamicMemPool *GetMemoryPool() = 0;
 
   // Relevant function to manage memory statistics
@@ -142,6 +145,7 @@ class RUNTIME_HARDWARE_EXPORT MemoryManager {
 
   // Hold memory pool for common operations on memory.
   DynamicMemPool *memory_pool_{nullptr};
+  bool remote_{false};
 };
 }  // namespace device
 }  // namespace mindspore

@@ -186,6 +186,10 @@ class ASCEND_RES_MANAGER_EXPORT AscendResManager : public DeviceResManager {
 
   void ResetStreamAndCtx() const override;
 
+  void AddProcToDomain(std::string dom_name, uint32_t device_id);
+
+  void DelProcFromDomain(const std::string dom_name, uint32_t device_id);
+
   size_t GetCommunicationStreamID() const override;
 
   size_t GetCommunicationStreamIDByGroup(const std::string &group) const override;
@@ -195,6 +199,8 @@ class ASCEND_RES_MANAGER_EXPORT AscendResManager : public DeviceResManager {
   std::shared_ptr<AddressAllocator> shared_mem_allocator() const override { return shared_mem_allocator_; }
 
  private:
+  using CopyUvmFunc = std::function<bool(void *dst, const void *src, uint64_t size, void *stream_ptr)>;
+  std::unordered_map<aclrtMemcpyKind, CopyUvmFunc> GetCopyUvmFunctionMap() const;
   bool SyncDeviceToHost(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
                         size_t stream_id, const DeviceAddressExtPtr &src_ext, const DeviceAddressExtPtr &dst_ext) const;
   bool SyncHostToDevice(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
@@ -233,6 +239,10 @@ class ASCEND_RES_MANAGER_EXPORT AscendResManager : public DeviceResManager {
                         const DeviceAddressPtr src_device_sync = nullptr) const;
   bool BaseCopy(void *dst, const void *src, uint64_t size, aclrtMemcpyKind kind, size_t stream_id,
                 const DeviceAddressPtr src_device_sync = nullptr) const;
+  bool CopyHostToHost(void *dst, const void *src, uint64_t size, void *stream_ptr) const;
+  bool CopyHostToDevice(void *dst, const void *src, uint64_t size, void *stream_ptr) const;
+  bool CopyDeviceToHost(void *dst, const void *src, uint64_t size, void *stream_ptr) const;
+  bool CopyDeviceToDevice(void *dst, const void *src, uint64_t size, void *stream_ptr) const;
 
  private:
   MemUceInfo mem_uce_info_;
@@ -250,6 +260,8 @@ class ASCEND_RES_MANAGER_EXPORT AscendResManager : public DeviceResManager {
   std::mutex device_events_mutex_;
   uint32_t device_id_{0};
   bool enable_memory_tracker_{false};
+  std::unordered_map<aclrtMemcpyKind, CopyUvmFunc> copy_uvm_function_map_;
+  bool is_enable_uvm_{false};
 };
 }  // namespace ascend
 }  // namespace device

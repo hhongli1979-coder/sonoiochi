@@ -43,6 +43,7 @@
 #include "plugin/ascend/graph_optimizer/pass/ascend_pass_optimization.h"
 #include "plugin/ascend/res_manager/symbol_interface/acl_base_symbol.h"
 #include "plugin/ascend/res_manager/symbol_interface/acl_rt_symbol.h"
+#include "plugin/ascend/res_manager/symbol_interface/acl_uvm_symbol.h"
 #include "plugin/ascend/res_manager/symbol_interface/symbol_utils.h"
 #include "plugin/ascend/res_manager/symbol_interface/acl_compiler_symbol.h"
 #include "plugin/ascend/res_manager/mem_manager/ascend_pluggable_mem_allocator.h"
@@ -60,6 +61,7 @@ namespace {
 constexpr auto kOpDebugConfigFile = "ge_op_debug_config.ini";
 constexpr auto kSaturationMode = "Saturation";
 constexpr auto kINFNANMode = "INFNAN";
+constexpr char kDefaultSharedDom[] = "default_uvm";
 
 void SetAclOpDebugOption() {
   auto op_debug_conf = OpDebugConf::GetInstance();
@@ -127,6 +129,10 @@ void AscendDeviceContext::Initialize() {
     }
   }
 
+  static bool is_enable_uvm = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "1";
+  if (is_enable_uvm) {
+    CreateSharedDom(kDefaultSharedDom);
+  }
   MS_EXCEPTION_IF_NULL(device_res_manager_);
   device_res_manager_->Initialize();
 
@@ -172,8 +178,12 @@ void AscendDeviceContext::Destroy() {
   // Device resource manager must be destroyed before 'FinalizeGe' unless some runtime APIs will throw exception.
   // for ge, has destropy in graph_executor->finalize
   device_res_manager_->Destroy();
-  device::ascend::AclnnFinalize();
+  static bool is_enable_uvm = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "1";
+  if (is_enable_uvm) {
+    DestroySharedDom(kDefaultSharedDom);
+  }
 
+  device::ascend::AclnnFinalize();
   if (hccl::HcclAdapter::GetInstance().Inited()) {
     (void)hccl::HcclAdapter::GetInstance().FinalizeHccl();
   }
@@ -196,6 +206,22 @@ void AscendDeviceContext::InitDump() const {
 }
 
 uint32_t AscendDeviceContext::GetDeviceCount() { return AscendHalManager::GetInstance().GetDeviceCount(); }
+
+void AscendDeviceContext::CreateSharedDom(const std::string dom_name) {
+  auto ret = CALL_ASCEND_API(halCreateDom, dom_name.data(), 0);
+  if (ret != ACL_SUCCESS) {
+    MS_LOG(WARNING) << "Failed to call halCreateDom, ret: " << ret << ". The domain " << dom_name
+                    << " may be created before.";
+  }
+}
+
+void AscendDeviceContext::DestroySharedDom(const std::string dom_name) {
+  auto ret = CALL_ASCEND_API(halDestroyDom, dom_name.data(), 0);
+  if (ret != ACL_SUCCESS) {
+    MS_LOG(WARNING) << "Failed to call halDestroyDom, ret: " << ret << ". The domain " << dom_name
+                    << " may not be created, or there are some processes in the domain yet.";
+  }
+}
 
 std::string AscendDeviceContext::GetDeviceName(uint32_t) {
   const char *name = CALL_ASCEND_API(aclrtGetSocName);

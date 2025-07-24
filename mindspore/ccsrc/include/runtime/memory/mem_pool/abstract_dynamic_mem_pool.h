@@ -368,13 +368,15 @@ class BACKEND_EXPORT MemBufAllocator {
   explicit MemBufAllocator(std::function<MemBlock *(size_t)> mem_block_expander,
                            std::function<bool(MemBlock *)> mem_block_cleaner,
                            std::function<size_t(size_t size, void *addr)> mem_mapper,
-                           std::function<size_t(void *addr, size_t size)> mem_eager_freer, bool enable_eager_free,
+                           std::function<size_t(void *addr, size_t size)> mem_eager_freer,
+                           std::function<void(void *addr, size_t size, bool remote)> mem_advise, bool enable_eager_free,
                            bool is_persistent, uint32_t stream_id, bool is_small, MemStatPtr mem_stat_ptr_,
                            bool is_customized = false)
-      : mem_block_expander_(std::move(mem_block_expander)),
-        mem_block_cleaner_(std::move(mem_block_cleaner)),
-        mem_mapper_(std::move(mem_mapper)),
-        mem_eager_freer_(std::move(mem_eager_freer)),
+      : mem_block_expander_(mem_block_expander),
+        mem_block_cleaner_(mem_block_cleaner),
+        mem_mapper_(mem_mapper),
+        mem_eager_freer_(mem_eager_freer),
+        mem_advise_(mem_advise),
         stream_id_(stream_id),
         enable_eager_free_(enable_eager_free),
         is_persistent_(is_persistent),
@@ -424,6 +426,9 @@ class BACKEND_EXPORT MemBufAllocator {
   bool is_persistent() const { return is_persistent_; }
   bool is_small() const { return is_small_; }
 
+  bool remote() { return remote_; }
+  void set_remote(bool remote) { remote_ = remote; }
+
 #ifndef ENABLE_TEST
 
  protected:
@@ -431,10 +436,11 @@ class BACKEND_EXPORT MemBufAllocator {
   MemBuf *MapAndSplitMemBuf(MemBuf *candidate, size_t size);
   MemBlock *ExpandBlock(size_t size);
 
-  std::function<MemBlock *(size_t)> mem_block_expander_;
+  std::function<MemBlock *(size_t size)> mem_block_expander_;
   std::function<bool(MemBlock *)> mem_block_cleaner_;
   std::function<size_t(size_t size, void *addr)> mem_mapper_;
   std::function<size_t(void *addr, size_t size)> mem_eager_freer_;
+  std::function<void(void *addr, size_t size, bool remote)> mem_advise_;
 
   std::list<MemBlock *> mem_blocks_;
   using MemAllocator = PooledAllocator<MemBuf *>;
@@ -452,6 +458,7 @@ class BACKEND_EXPORT MemBufAllocator {
   bool is_persistent_;
   bool is_small_;
   bool is_customized_;
+  bool remote_;
   MemStatPtr mem_stat_ptr_;
 
   void EraseEagerFreeBuf(MemBuf *mem_buf) {
@@ -555,6 +562,10 @@ class BACKEND_EXPORT AbstractDynamicMemPool : virtual public DynamicMemPool {
 
   void SetEnableVmm(bool enable_vmm) override { enable_vmm_ = enable_vmm; }
 
+  const bool IsEnableUvm() const override { return enable_uvm_; }
+
+  void SetEnableUvm(bool enable_uvm) override { enable_uvm_ = enable_uvm; }
+
   // Get method for proxy.
   std::unordered_map<void *, std::pair<MemBuf *, MemBufAllocator *>> &addr_mem_buf_allocators() {
     return addr_mem_buf_allocators_;
@@ -612,6 +623,7 @@ class BACKEND_EXPORT AbstractDynamicMemPool : virtual public DynamicMemPool {
   MemStatPtr mem_stat_ptr_{std::make_shared<MemStat>()};
 
   bool enable_vmm_{false};
+  bool enable_uvm_{false};
   bool enable_custom_allocator_{false};
   std::function<MallocFuncType> custom_alloc_fn_;
   std::function<FreeFuncType> custom_free_fn_;
