@@ -51,7 +51,7 @@ AscendEvent::AscendEvent(uint32_t flag, bool use_extensional_api) {
     event_ = nullptr;
   }
   has_flag_ = true;
-  MS_LOG(DEBUG) << "Create ascend event success, flag : " << flag << ".";
+  MS_LOG(WARNING) << "Create ascend event success, flag : " << flag << ".";
 }
 
 AscendTimeEvent::AscendTimeEvent() {
@@ -87,6 +87,7 @@ void AscendEvent::RecordEvent() {
       {{tracker::kStreamId, std::to_string(AscendStreamMng::GetInstance().GetStreamId(record_stream_))},
        {tracker::kEvent, voidPtrToString(event_)}});
   }
+  MS_LOG(WARNING) << "Record event : " << event_ << ", stream : " << record_stream_;
   auto ret = CALL_ASCEND_API(aclrtRecordEvent, event_, record_stream_);
   if (ret != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "aclrtRecordEvent failed, ret:" << ret;
