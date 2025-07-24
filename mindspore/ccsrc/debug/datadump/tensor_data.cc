@@ -160,7 +160,7 @@ void TensorData::ConvertMsToDbgType(TypeId type) {
   }
 }
 
-bool TensorData::ConvertNpyfStringToDbgType(const std::string &type_name) {
+bool TensorData::ConvertNpyStringToDbgType(const std::string &type_name) {
   if (type_name == "b1") {
     this->data_type_ = DbgDataType::DT_BOOL;
     this->data_type_size_ = sizeof(bool);
