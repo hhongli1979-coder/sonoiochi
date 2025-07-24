@@ -28,6 +28,7 @@
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
 #include "include/backend/distributed/cluster/topology/node_base.h"
+#include "include/backend/distributed/cluster/tcp_store.h"
 #include "include/backend/visible.h"
 
 namespace mindspore {
@@ -41,6 +42,7 @@ constexpr char kNodeId[] = "MS_NODE_ID";
 // The Indentation to format json information.
 constexpr int kJsonIndentation = 4;
 class ActorRouteTableProxy;
+class TCPStoreClient;
 // Node role based cluster built by MindSpore communication framework.
 class BACKEND_COMMON_EXPORT ClusterContext {
  public:
@@ -50,6 +52,7 @@ class BACKEND_COMMON_EXPORT ClusterContext {
 
   // Initialize the cluster configuration and build network.
   bool Initialize();
+  bool Initialize(const std::string &ip, int64_t port, int64_t world_size, int64_t node_id);
 
   // Finalize the cluster and process exits. If timeout is set to UINT32_MAX, this method will block without timeout.
   bool Finalize(uint32_t timeout = kDefaultFinishTimeout);
@@ -104,6 +107,7 @@ class BACKEND_COMMON_EXPORT ClusterContext {
 
   // Build the cluster with other processes. This method will not return until the networking is done.
   bool BuildCluster();
+  bool BuildCluster(const std::string &ip, int64_t port, int64_t world_size);
 
   // Load the cluster configuration like worker number, server number and etc.
   void InitNodeRole();
@@ -138,6 +142,8 @@ class BACKEND_COMMON_EXPORT ClusterContext {
 
   // The compute graph node or meta server node according to the configuration of this process.
   std::shared_ptr<topology::NodeBase> node_base_;
+
+  std::shared_ptr<TCPStoreClient> tcp_store_client_;
 
   // Node id of this process in the cluster.
   std::string node_id_;
