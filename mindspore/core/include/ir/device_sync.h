@@ -63,6 +63,7 @@ class DeviceSync {
   virtual void set_data(tensor::TensorDataPtr &&data) { MS_LOG(DEBUG) << "Skip device address set_data"; }
   virtual const tensor::TensorDataPtr &data() const { MS_LOG(EXCEPTION) << "Not implement exception"; }
   virtual bool has_data() const { return false; }
+  virtual bool remote() const { return false; }
 
  protected:
   // Copy device memory to host side synchronously.

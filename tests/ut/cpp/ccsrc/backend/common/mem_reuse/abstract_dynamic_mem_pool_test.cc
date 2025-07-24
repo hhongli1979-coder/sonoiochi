@@ -45,8 +45,12 @@ MemBufAllocatorPtr GenerateMemBufAllocatorPtr(size_t block_size = (1 << 30)) {
   std::function<size_t(void *addr, const size_t size)> mem_eager_freer = [&](void *addr, const size_t size) {
     return size;
   };
-  return std::make_shared<MemBufAllocator>(mem_block_expander, mem_block_cleaner, mem_mapper, mem_eager_freer, true,
-                                           is_persistent, stream_id);
+  std::function<void(void *, size_t, bool)> mem_advise = [&](void *addr, size_t size, bool remote_) {
+    return;
+  };
+
+  return std::make_shared<MemBufAllocator>(mem_block_expander, mem_block_cleaner, mem_mapper, mem_eager_freer,
+                                           mem_advise, true, is_persistent, stream_id);
 }
 
 class TestMemBufAllocator : public UT::Common {

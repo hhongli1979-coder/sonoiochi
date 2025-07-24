@@ -70,6 +70,8 @@ set_target_properties(mindspore_ascend PROPERTIES VERSION 2)
 set(MS_KERNELS_INTERNAL_LIB_PATH
     ${ORIGIN_PATH}/ascend/ms_kernels_internal/internal_kernel/lib)
 
+target_link_directories(mindspore_ascend PRIVATE /usr/lib/)
+target_link_libraries(mindspore_ascend PRIVATE uvm)
 target_link_libraries(mindspore_ascend PRIVATE mindspore_backend_common mindspore_core mindspore_ops mindspore_common
                       mindspore_ops_kernel_common mindspore_ops_ascend mindspore_profiler mindspore_runtime_pipeline
                       mindspore_ms_backend mindspore_hardware)

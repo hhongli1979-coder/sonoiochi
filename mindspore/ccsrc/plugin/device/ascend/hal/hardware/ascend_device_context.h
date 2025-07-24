@@ -32,6 +32,7 @@ namespace ascend {
 class GeGraphExecutor;
 class AscendKernelExecutor;
 class AscendDeviceResManager;
+using SharedDomainList = std::vector<std::string>;
 // The Ascend device properties defined by MindSpore because ACL does not have interface to get this info.
 struct AscendDeviceProperties {
   std::string name;
@@ -50,6 +51,8 @@ class AscendDeviceContext : public DeviceInterface<AscendKernelExecutor, AscendD
 
   void Destroy() override;
 
+  void CreateSharedDom(const std::string dom_name);
+  void DestroyAllSharedDom();
   static uint32_t GetDeviceCount();
   static std::string GetDeviceName(uint32_t);
   static AscendDeviceProperties GetDeviceProperties(uint32_t);
@@ -61,6 +64,7 @@ class AscendDeviceContext : public DeviceInterface<AscendKernelExecutor, AscendD
 
   mutable bool initialized_aclop_{false};
   pid_t pid_;  // Indicates the process id which creates the context.
+  SharedDomainList shared_domains_;
 };
 }  // namespace ascend
 }  // namespace device

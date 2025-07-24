@@ -28,6 +28,7 @@
 #include "abstract/ops/primitive_infer_map.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
+#include "plugin/res_manager/ascend/mem_manager/ascend_uvm_interface.h"
 
 namespace mindspore {
 namespace kernel {
@@ -56,7 +57,15 @@ bool SilentCheckV2Ascend::Launch(const std::vector<KernelTensor *> &inputs,
                    c_min_steps_, c_thresh_l1_, c_coeff_l1_, c_thresh_l2_, c_coeff_l2_, npu_asd_detect_,
                    outputs[kIndex3]);
   // copy input_grad to outputs[0]
-  RunOpInputGradCopy(stream_ptr, workspace, outputs[kIndex0], inputs[kIndex1]);
+  static bool is_enable_uvm = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "1";
+  if (is_enable_uvm && inputs[kIndex1]->size() != 0 && outputs[kIndex0]->size() != 0) {
+    const auto input_ptr = inputs[kIndex1]->device_ptr();
+    const auto output_ptr = outputs[kIndex0]->device_ptr();
+    device::ascend::AscendUvmInterface::GetInstance().InplaceCopy(output_ptr, input_ptr, inputs[kIndex1]->size(),
+                                                                  stream_ptr, 0);
+  } else {
+    RunOpInputGradCopy(stream_ptr, workspace, outputs[kIndex0], inputs[kIndex1]);
+  }
   return true;
 }
 

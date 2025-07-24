@@ -26,6 +26,7 @@
 #include "abstract/ops/primitive_infer_map.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
+#include "plugin/res_manager/ascend/symbol_interface/acl_uvm_symbol.h"
 
 namespace mindspore {
 namespace kernel {
@@ -61,6 +62,19 @@ void UniformExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &input
 bool UniformExtAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                               const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
+  if (common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "1") {
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    memManagedLocation device_loc = {0, device_id};
+    auto uvm_copy_status = CALL_ASCEND_API(halUvmMemcpyAsync, outputs[0]->device_ptr(), inputs[0]->device_ptr(),
+                                           inputs[0]->size(), device_loc, device_loc, stream_ptr);
+    if (uvm_copy_status != ACL_SUCCESS) {
+      MS_LOG(EXCEPTION) << "UniformExtAscend Launch and call rtMemcpyAsync failed, ret = 0x" << uvm_copy_status;
+    }
+    RunOp(stream_ptr, workspace, outputs[kIndex0], a_, b_, seed_, offset_);
+    return true;
+  }
   auto status = CALL_ASCEND_API(aclrtMemcpyAsync, outputs[0]->device_ptr(), outputs[0]->size(), inputs[0]->device_ptr(),
                                 inputs[0]->size(), ACL_MEMCPY_DEVICE_TO_DEVICE, stream_ptr);
   if (status != ACL_SUCCESS) {

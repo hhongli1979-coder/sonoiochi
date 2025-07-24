@@ -17,6 +17,7 @@
 #include "kernel/ascend/pyboost/customize/masked_fill.h"
 #include <memory>
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
+#include "plugin/res_manager/ascend/mem_manager/ascend_uvm_interface.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 
@@ -28,7 +29,18 @@ namespace {
 tensor::TensorPtr MaskedFillAscendCall(const std::shared_ptr<OpRunner> &op, const device::DeviceContext *device_context,
                                        const TensorPtr &input_tensor, const TensorPtr &mask_tensor,
                                        const TensorPtr &value_tensor, const TensorPtr &output_tensor) {
-  LAUNCH_ACLNN(aclnnInplaceCopy, device_context, op->stream_id(), output_tensor, input_tensor);
+  // Wait for prefetch to complete
+  static bool is_enable_uvm = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "1";
+  if (is_enable_uvm && input_tensor->Size() != 0 && output_tensor->Size() != 0) {
+    auto input_ptr = input_tensor->device_address()->GetMutablePtr();
+    auto output_ptr = output_tensor->device_address()->GetMutablePtr();
+    auto stream_ptr = device_context->device_res_manager_->GetStream(op->stream_id());
+    MS_EXCEPTION_IF_NULL(stream_ptr);
+    device::ascend::AscendUvmInterface::GetInstance().InplaceCopy(output_ptr, input_ptr, input_tensor->Size(),
+                                                                  stream_ptr);
+  } else {
+    LAUNCH_ACLNN(aclnnInplaceCopy, device_context, op->stream_id(), output_tensor, input_tensor);
+  }
   LAUNCH_ACLNN(aclnnInplaceMaskedFillTensor, device_context, op->stream_id(), output_tensor, mask_tensor, value_tensor);
   return output_tensor;
 }

@@ -23,6 +23,7 @@
 #include "utils/check_convert_utils.h"
 #include "kernel/ascend/acl_ir/op_api_util.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
+#include "plugin/res_manager/ascend/symbol_interface/acl_uvm_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 
 namespace mindspore {
@@ -40,6 +41,19 @@ bool ReshapeKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const s
 
   // cppcheck-suppress unreadVariable
   auto lock = device::ascend::AclUtil::LockRuntime(stream_ptr);
+  if (common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "1") {
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    memManagedLocation device_loc = {0, device_id};
+    auto uvm_copy_status = CALL_ASCEND_API(halUvmMemcpyAsync, outputs[0]->device_ptr(), inputs[0]->device_ptr(),
+                                           inputs[0]->size(), device_loc, device_loc, stream_ptr);
+    if (uvm_copy_status != ACL_SUCCESS) {
+      MS_LOG(ERROR) << "ReshapeKernelMod Launch and call halUvmMemcpyAsync failed, ret = 0x" << uvm_copy_status;
+      return false;
+    }
+    return true;
+  }
   auto status = CALL_ASCEND_API(aclrtMemcpyAsync, outputs[0]->device_ptr(), outputs[0]->size(), inputs[0]->device_ptr(),
                                 inputs[0]->size(), ACL_MEMCPY_DEVICE_TO_DEVICE, stream_ptr);
   if (status != ACL_SUCCESS) {

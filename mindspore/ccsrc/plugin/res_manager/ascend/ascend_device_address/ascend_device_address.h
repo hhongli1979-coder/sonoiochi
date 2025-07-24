@@ -78,12 +78,6 @@ class ASCEND_RES_MANAGER_EXPORT AscendDeviceAddress : public DeviceAddress {
                         uint32_t device_id, mindspore::Format format, const ShapeVector &shape, size_t stream_id,
                         const UserDataPtr &user_data = nullptr) const override;
 
-  bool UpdateRemoteToDevice(int32_t device_id, void *addr, size_t size, void *stream_ptr, size_t offset = 0,
-                            bool sync = false) const override;
-  bool UpdateDeviceToRemote(int32_t device_id, void *addr, size_t size, void *stream_ptr, size_t offset = 0,
-                            bool sync = false) const override;
-  bool DetachDevice(int32_t device_id, void *addr, bool sync = false, bool free_device = true) const override;
-
  protected:
   mindspore::tensor::TensorPtr LoadMemToHost(const std::string &tensor_name, const ShapeVector &host_shape,
                                              TypeId host_type, bool trans_flag, bool async_copy = true) const override;

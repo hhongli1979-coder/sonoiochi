@@ -44,6 +44,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 #include "mindspore/ccsrc/pyboost/auto_generate/copy.h"
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
+#include "plugin/res_manager/ascend/mem_manager/ascend_uvm_interface.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 
 #define CALL_START(op_name, k)                                                        \
@@ -157,7 +158,7 @@ ShapeVector GetReduceDim(const std::optional<ValueTuplePtr> &dim, size_t rank) {
 }
 
 template <typename... Args>
-void CheckForwardFuse(const device::DeviceContext *context, size_t stream, const Args &... inputs) {
+void CheckForwardFuse(const device::DeviceContext *context, size_t stream, const Args &...inputs) {
   auto k = g_lazy_fusion_manager.Get(context, stream);
   bool fuse_forward = false;
   ((fuse_forward = fuse_forward || k->HasTensor(inputs)), ...);
@@ -168,7 +169,7 @@ void CheckForwardFuse(const device::DeviceContext *context, size_t stream, const
 }
 
 template <typename F, typename... Args>
-void DvmCall(const std::string &op_name, OpRunner *op, const F &func, const Args &... inputs) {
+void DvmCall(const std::string &op_name, OpRunner *op, const F &func, const Args &...inputs) {
   size_t stream = op->stream_id();
   const DeviceContext *context = op->device_context();
   PyBoostUtils::PrepareOpInputs(context, stream, inputs...);
@@ -515,7 +516,18 @@ tensor::TensorPtr ConcatAscendDvm::Call(const ValueTuplePtr &tensors_tensor_list
       device_address->set_ptr(device_ptr + offset);
       device_address->SetSize(sz);
       output_tensor_i->set_device_address(device_address);
-      LAUNCH_ACLNN(aclnnInplaceCopy, device_context, op->stream_id(), output_tensor_i, tensors_tensor_list_vector[i]);
+      // Wait for prefetch to complete
+      static bool is_enable_uvm = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "1";
+      if (is_enable_uvm && tensors_tensor_list_vector[i]->Size() != 0 && output_tensor_i->Size() != 0) {
+        auto input_ptr = tensors_tensor_list_vector[i]->device_address()->GetMutablePtr();
+        auto output_ptr = device_address->GetMutablePtr();
+        auto stream_ptr = device_context->device_res_manager_->GetStream(op->stream_id());
+        MS_EXCEPTION_IF_NULL(stream_ptr);
+        device::ascend::AscendUvmInterface::GetInstance().InplaceCopy(
+          output_ptr, input_ptr, tensors_tensor_list_vector[i]->Size(), stream_ptr);
+      } else {
+        LAUNCH_ACLNN(aclnnInplaceCopy, device_context, op->stream_id(), output_tensor_i, tensors_tensor_list_vector[i]);
+      }
       offset += sz;
     }
     // Recover device_address

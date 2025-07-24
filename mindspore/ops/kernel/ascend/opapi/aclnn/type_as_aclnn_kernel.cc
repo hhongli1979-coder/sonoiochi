@@ -15,6 +15,7 @@
  */
 #include "kernel/ascend/opapi/aclnn/type_as_aclnn_kernel.h"
 #include "ir/tensor.h"
+#include "plugin/res_manager/ascend/mem_manager/ascend_uvm_interface.h"
 
 namespace mindspore {
 namespace kernel {
@@ -28,7 +29,15 @@ void TypeAsAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
 bool TypeAsAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                           const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  RunOp(stream_ptr, workspace, outputs[kIndex0], inputs[kIndex0]);
+  static bool is_enable_uvm = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "1";
+  if (is_enable_uvm && inputs[kIndex0]->size() != 0 && outputs[kIndex0]->size() != 0) {
+    const auto input_ptr = inputs[kIndex0]->device_ptr();
+    const auto output_ptr = outputs[kIndex0]->device_ptr();
+    device::ascend::AscendUvmInterface::GetInstance().InplaceCopy(output_ptr, input_ptr, inputs[kIndex0]->size(),
+                                                                  stream_ptr, 0);
+  } else {
+    RunOp(stream_ptr, workspace, outputs[kIndex0], inputs[kIndex0]);
+  }
   return true;
 }
 
