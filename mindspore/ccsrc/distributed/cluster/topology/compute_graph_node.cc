@@ -488,6 +488,10 @@ bool ComputeGraphNode::ExchangeMetadata(const std::string &biz, const size_t &ra
   return true;
 }
 
+void ComputeGraphNode::set_abnormal_callback(std::shared_ptr<std::function<void(void)>> abnormal_callback) {
+  abnormal_callback_ = abnormal_callback;
+}
+
 std::vector<std::string> ComputeGraphNode::GetHostNames(const std::string &role) {
   auto retval = RetrieveMessageFromMSN(std::to_string(static_cast<int>(MessageName::kGetHostNames)), role);
   if (retval != nullptr) {
@@ -514,10 +518,6 @@ std::vector<std::string> ComputeGraphNode::GetHostNames(const std::string &role)
   } else {
     return std::vector<std::string>();
   }
-}
-
-void ComputeGraphNode::set_abnormal_callback(std::shared_ptr<std::function<void(void)>> abnormal_callback) {
-  abnormal_callback_ = abnormal_callback;
 }
 
 const std::string &ComputeGraphNode::client_ip() const { return client_ip_; }

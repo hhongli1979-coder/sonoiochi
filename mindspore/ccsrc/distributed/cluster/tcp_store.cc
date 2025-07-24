@@ -38,7 +38,25 @@ TCPStoreClient::TCPStoreClient(const std::string &ip, int64_t port, bool is_mast
   if (node_id.length() == 0) {
     node_id = ps::core::CommUtil::GenerateUUID();
   }
+  MS_LOG(WARNING) << "+++shc+++ tcpstore node_id:" << node_id << ", ip:" << ip << ", port_" << port_
+                  << ", is_master_:" << is_master_;
   std::string address = ip + ":" + std::to_string(port);
+  if (!common::GetEnv("NO_SCHEDULER").empty()) {
+    if (is_master) {
+      size_t worker_num = IntToUint(std::stoi(common::GetEnv(kEnvWorkerNum)));
+      MS_LOG(WARNING) << "+++shc++ Start a tcpserver " << address;
+      master_node_ = std::make_shared<topology::MetaServerNode>(node_id, kEnvRoleOfServer, worker_num,
+                                                                kTcpStoreDefaultTime, address);
+      MS_EXCEPTION_IF_NULL(master_node_);
+      master_node_->disable_heartbeat();
+      MS_EXCEPTION_IF_CHECK_FAIL(master_node_->Initialize(), "Failed to initialize the master node.");
+    }
+    client_node_ = std::make_shared<topology::ComputeGraphNode>(node_id, kEnvRoleOfWorker);
+    MS_EXCEPTION_IF_NULL(client_node_);
+    MS_EXCEPTION_IF_CHECK_FAIL(client_node_->Initialize(), "Failed to initialize the client node.");
+    MS_LOG(INFO) << "For TCPStoreClient, Reuse default distribution group.";
+    return;
+  }
   if (is_master) {
     MS_LOG(DEBUG) << "For TCPStoreClient, start address " << address;
     master_node_ = std::make_shared<topology::MetaServerNode>(node_id, kEnvRoleOfServer, kTcpStoreDefaultClientNum,

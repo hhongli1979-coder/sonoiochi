@@ -49,8 +49,6 @@ class BACKEND_COMMON_EXPORT TcpNodeBase : public NodeBase {
   bool PutMetadata(const std::string &name, const std::string &value, bool sync = true);
   bool PutMetadata(const std::string &name, const void *value, const size_t &size);
 
-  std::string GetMetadata(const std::string &name, uint32_t timeout = 5);
-
   bool DeleteMetadata(const std::string &name, uint32_t timeout = 5);
 
   // Send the register message to the meta server node when this node process startup.
@@ -59,12 +57,25 @@ class BACKEND_COMMON_EXPORT TcpNodeBase : public NodeBase {
   bool ReConnectWithTimeout(const std::function<bool(void)> &func, const std::string &error, size_t time_out);
   // ReConnect to the meta server node.
   bool ReConnect();
+
+  // // Return client ip of this cgn which is used for cluster building.
+  // const std::string &client_ip() const { return client_ip_; }
+
+  std::string GetMetadata(const std::string &name, uint32_t timeout = 5);
+
+  // // Get all the hostnames of one type of roles.
+  // std::vector<std::string> GetHostNames(const std::string &role);
+
+  // std::shared_ptr<std::string> RetrieveMessageFromMSN(const std::string &msg_name, const std::string &msg_body,
+  //                                                     uint32_t timeout = 5);
+
   // The meta server address used to synchronize metadata with other compute graph nodes.
   MetaServerAddress meta_server_addr_;
 
   // The TCP client is used to send messages to meta server node.
   std::unique_ptr<rpc::TCPClient> tcp_client_;
   std::string address_id_;
+  // std::string client_ip_;
 };
 }  // namespace topology
 }  // namespace cluster

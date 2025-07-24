@@ -24,6 +24,7 @@
 #include "include/backend/distributed/cluster/topology/common.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "include/backend/distributed/cluster/topology/compute_graph_node.h"
+#include "include/backend/distributed/cluster/topology/tcp_node.h"
 #include "distributed/cluster/topology/meta_server_node.h"
 #include "distributed/cluster/actor_route_table_proxy.h"
 #include "include/backend/distributed/collective/collective_manager.h"
@@ -142,6 +143,34 @@ bool ClusterContext::Initialize() {
   return true;
 }
 
+bool ClusterContext::Initialize(uint32_t node_id, uint32_t worker_num, const std::string &ip, int64_t port) {
+  if (inited_) {
+    MS_LOG(INFO) << "The cluster has been initialized.";
+    return true;
+  }
+
+  // ***Set cluster env
+  common::SetEnv(kEnvRole, kEnvRoleOfWorker);
+  common::SetEnv(kEnvWorkerNum, std::to_string(worker_num).c_str());
+  common::SetEnv(kEnvSchedulerHost, ip.c_str());
+  common::SetEnv(kEnvSchedulerPort, std::to_string(port).c_str());
+  common::SetEnv(kNodeId, std::to_string(node_id).c_str());
+
+  // Step 1: Initialize cluster configuration.
+  InitClusterConfig();
+
+  // Step 2: Build network for this cluster. Every process will block in this method until networking is done.
+  if (!BuildCluster(ip, port)) {
+    MsException::Instance().CheckException();
+    MS_LOG(ERROR) << "Building networking for " << node_role_ << " failed.";
+    return false;
+  }
+
+  inited_ = true;
+  finalized_ = false;
+  return true;
+}
+
 bool ClusterContext::Finalize(uint32_t timeout) {
   if (finalized_) {
     return true;
@@ -230,6 +259,7 @@ bool ClusterContext::BuildCluster() {
     auto node_num = node_num_each_role_[kEnvRoleOfWorker] + node_num_each_role_[kEnvRoleOfServer];
     node_base_ = std::make_shared<topology::MetaServerNode>(node_id_, node_role_, node_num);
   } else {
+    MS_LOG(WARNING) << "This client node_id_:" << node_id_ << ", node_role_:" << node_role_;
     node_base_ = std::make_shared<topology::ComputeGraphNode>(node_id_, node_role_);
   }
   MS_EXCEPTION_IF_NULL(node_base_);
@@ -251,6 +281,44 @@ bool ClusterContext::BuildCluster() {
   PROF_START(PostBuildCluster);
   PostProcess();
   PROF_END(PostBuildCluster);
+  return true;
+}
+
+bool ClusterContext::BuildCluster(const std::string &ip, int64_t port) {
+  // Get node_id from environment configuration or uuid generator.
+  node_id_ = common::GetEnv(kNodeId);
+  if (node_id_.length() == 0) {
+    node_id_ = ps::core::CommUtil::GenerateUUID();
+  }
+  bool is_master = false;
+  if (node_id_ == "0") {
+    is_master = true;
+  }
+  tcp_store_client_ = std::make_shared<distributed::cluster::TCPStoreClient>(ip, port, is_master);
+  MS_EXCEPTION_IF_NULL(tcp_store_client_);
+  node_base_ = tcp_store_client_->client_node_;
+  MS_EXCEPTION_IF_NULL(node_base_);
+
+  auto cgn = std::dynamic_pointer_cast<distributed::cluster::topology::ComputeGraphNode>(node_base_);
+  MS_EXCEPTION_IF_NULL(cgn);
+  MS_LOG(INFO) << "Start post processing for cgn.";
+
+  MS_LOG(WARNING) << "This node " << node_id_ << " rank id: " << cgn->rank_id();
+
+  // 2. Set this node's client ip address in this cluster.
+  const std::string &client_ip_in_cluster = cgn->client_ip();
+  MS_LOG(INFO) << "Client ip address in this cluster of this cgn is " << client_ip_in_cluster;
+  (void)common::SetEnv(kEnvWorkerIp, client_ip_in_cluster.c_str());
+
+  // 3. Set port range of this node.
+  NodeRolePortAssignment port_assignment =
+    (cgn->role() == kEnvRoleOfWorker) ? kWorkerPortAssignment : kServerPortAssignment;
+  uint32_t start_port = port_assignment.start_port;
+  uint32_t port_range = port_assignment.port_range;
+  uint32_t max_node_num = port_assignment.max_node_num;
+  port_range_.first = start_port + (port_range / max_node_num) * (cgn->rank_id() % max_node_num);
+  port_range_.second = port_range_.first + (port_range / max_node_num) - 1;
+  MS_LOG(INFO) << "Assigned for this worker port range is " << port_range_.first << " to " << port_range_.second;
   return true;
 }
 
@@ -335,46 +403,48 @@ bool ClusterContext::IsEnableCrossCluster() {
 }
 
 void ClusterContext::PostProcess() {
-  if (node_role_ != kEnvRoleOfScheduler) {
-    auto cgn = std::dynamic_pointer_cast<topology::ComputeGraphNode>(node_base_);
-    MS_EXCEPTION_IF_NULL(cgn);
-    MS_LOG(INFO) << "Start post processing for computing graph nodes.";
+  if (node_role_ == kEnvRoleOfScheduler) {
+    return;
+  }
 
-    // 1. Get new rank id from meta server node because it may be reassigned.
-    auto node_id = common::GetEnv("MS_NODE_ID");
-    if (node_id.empty() || !common::IsStrNumeric(node_id) || !common::GetEnv("RANK_TABLE_FILE").empty()) {
-      MS_LOG(INFO) << "MS_NODE_ID set to this process is " << node_id
-                   << " and it's not numeric. Or ranktable file is set. Need to get reassigned rank id from scheduler.";
-      std::string final_rank_id = cgn->GetMetadata(node_role_ + node_id_);
-      if (!final_rank_id.empty()) {
-        cgn->set_rank_id(static_cast<uint32_t>(std::atoi(final_rank_id.c_str())));
-      } else {
-        MS_LOG(WARNING) << "This node could be redundant and is not successfully registered.";
-      }
+  auto cgn = std::dynamic_pointer_cast<topology::ComputeGraphNode>(node_base_);
+  MS_EXCEPTION_IF_NULL(cgn);
+  MS_LOG(INFO) << "Start post processing for computing graph nodes.";
+
+  // 1. Get new rank id from meta server node because it may be reassigned.
+  auto node_id = common::GetEnv("MS_NODE_ID");
+  if (node_id.empty() || !common::IsStrNumeric(node_id) || !common::GetEnv("RANK_TABLE_FILE").empty()) {
+    MS_LOG(INFO) << "MS_NODE_ID set to this process is " << node_id
+                 << " and it's not numeric. Or ranktable file is set. Need to get reassigned rank id from scheduler.";
+    std::string final_rank_id = cgn->GetMetadata(node_role_ + node_id_);
+    if (!final_rank_id.empty()) {
+      cgn->set_rank_id(static_cast<uint32_t>(std::atoi(final_rank_id.c_str())));
+    } else {
+      MS_LOG(WARNING) << "This node could be redundant and is not successfully registered.";
     }
-    MS_LOG(WARNING) << "This node " << node_id_ << " rank id: " << cgn->rank_id();
+  }
+  MS_LOG(WARNING) << "This node " << node_id_ << " rank id: " << cgn->rank_id();
 
-    // 2. Set this node's client ip address in this cluster.
-    const std::string &client_ip_in_cluster = cgn->client_ip();
-    MS_LOG(INFO) << "Client ip address in this cluster of this compute graph node is " << client_ip_in_cluster;
-    (void)common::SetEnv(kEnvWorkerIp, client_ip_in_cluster.c_str());
+  // 2. Set this node's client ip address in this cluster.
+  const std::string &client_ip_in_cluster = cgn->client_ip();
+  MS_LOG(INFO) << "Client ip address in this cluster of this compute graph node is " << client_ip_in_cluster;
+  (void)common::SetEnv(kEnvWorkerIp, client_ip_in_cluster.c_str());
 
-    // 3. Set port range of this node.
-    NodeRolePortAssignment port_assignment =
-      (cgn->role() == kEnvRoleOfWorker) ? kWorkerPortAssignment : kServerPortAssignment;
-    uint32_t start_port = port_assignment.start_port;
-    uint32_t port_range = port_assignment.port_range;
-    uint32_t max_node_num = port_assignment.max_node_num;
-    port_range_.first = start_port + (port_range / max_node_num) * (cgn->rank_id() % max_node_num);
-    port_range_.second = port_range_.first + (port_range / max_node_num) - 1;
-    MS_LOG(INFO) << "Assigned for this worker port range is " << port_range_.first << " to " << port_range_.second;
+  // 3. Set port range of this node.
+  NodeRolePortAssignment port_assignment =
+    (cgn->role() == kEnvRoleOfWorker) ? kWorkerPortAssignment : kServerPortAssignment;
+  uint32_t start_port = port_assignment.start_port;
+  uint32_t port_range = port_assignment.port_range;
+  uint32_t max_node_num = port_assignment.max_node_num;
+  port_range_.first = start_port + (port_range / max_node_num) * (cgn->rank_id() % max_node_num);
+  port_range_.second = port_range_.first + (port_range / max_node_num) - 1;
+  MS_LOG(INFO) << "Assigned for this worker port range is " << port_range_.first << " to " << port_range_.second;
 
-    // 4. Set whether enable cross cluster communication.
-    if (IsEnableCrossCluster()) {
-      MS_LOG(WARNING) << "This node enable the cross cluster communication.";
-      enable_cross_cluster_ = true;
-      DistributedMeta::GetInstance()->set_enable_cross_cluster(enable_cross_cluster_);
-    }
+  // 4. Set whether enable cross cluster communication.
+  if (IsEnableCrossCluster()) {
+    MS_LOG(WARNING) << "This node enable the cross cluster communication.";
+    enable_cross_cluster_ = true;
+    DistributedMeta::GetInstance()->set_enable_cross_cluster(enable_cross_cluster_);
   }
 }
 }  // namespace cluster

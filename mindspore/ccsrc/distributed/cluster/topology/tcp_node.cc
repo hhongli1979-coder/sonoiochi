@@ -116,6 +116,7 @@ bool TcpNodeBase::Initialize() {
   RETURN_IF_FALSE_WITH_LOG(ParseIPPort(address_id_, &meta_server_addr_), "Failed to Parse IP or Port.");
   // Init the TCP client.
   bool enable_ssl = ps::PSContext::instance()->enable_ssl();
+  const auto &server_url = meta_server_addr_.GetUrl();
   tcp_client_ = std::make_unique<rpc::TCPClient>(enable_ssl);
   MS_EXCEPTION_IF_NULL(tcp_client_);
   RETURN_IF_FALSE_WITH_LOG(tcp_client_->Initialize(), "Failed to create the TCP client.");
@@ -126,7 +127,6 @@ bool TcpNodeBase::Initialize() {
     success = ReConnectWithTimeout(std::bind(&TcpNodeBase::RegisterTcpClient, this),
                                    "Failed to register and try to reconnect to the meta server.", topo_timeout_);
   } else {
-    const auto &server_url = meta_server_addr_.GetUrl();
     size_t retry = 10;
     while (!success && retry-- > 0) {
       success = RegisterTcpClient();
@@ -147,6 +147,10 @@ bool TcpNodeBase::Initialize() {
   if (!success) {
     return false;
   }
+  // MS_LOG(WARNING) << "+++shc+++ Begin tcp_client_->GetClientIPByDstUrl, server_url:" << server_url;
+  // client_ip_ = tcp_client_->GetClientIPByDstUrl(server_url);
+  // MS_LOG(WARNING) << "+++shc+++ End tcp_client_->GetClientIPByDstUrl, client_ip_:" << client_ip_;
+  // rank_id_ = static_cast<uint32_t>(std::atoi(node_id_.c_str()));
   return true;
 }
 
@@ -218,7 +222,6 @@ bool TcpNodeBase::PutMetadata(const std::string &name, const std::string &value,
   return SendMessageToMSN(std::to_string(static_cast<int>(MessageName::kWriteMetadata)), metadata.SerializeAsString(),
                           sync);
 }
-
 }  // namespace topology
 }  // namespace cluster
 }  // namespace distributed
