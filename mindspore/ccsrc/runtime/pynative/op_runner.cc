@@ -833,6 +833,10 @@ void OpRunner::UpdateDeviceAddress(const KernelGraphPtr &graph,
 void OpRunner::RunSingleOpGraph(const session::BackendOpRunInfoPtr &op_run_info,
                                 const OpCompilerInfoPtr &op_compiler_info,
                                 const std::vector<tensor::TensorPtr> &input_tensors) {
+  if (common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "1") {
+    LaunchKernels(op_compiler_info->graph_, op_compiler_info->device_context_, op_run_info, input_tensors);
+    return;
+  }
   CopyDataToDevice(op_compiler_info->graph_, input_tensors, op_compiler_info->device_context_);
   LaunchKernels(op_compiler_info->graph_, op_compiler_info->device_context_, op_run_info, input_tensors);
 }

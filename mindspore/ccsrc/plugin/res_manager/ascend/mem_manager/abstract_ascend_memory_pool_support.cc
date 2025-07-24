@@ -20,6 +20,7 @@
 #include <utility>
 
 #include "plugin/res_manager/ascend/mem_manager/ascend_memory_adapter.h"
+#include "plugin/res_manager/ascend/mem_manager/ascend_remote_mem_adapter.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_gmem_adapter.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_vmm_adapter.h"
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
@@ -140,6 +141,29 @@ size_t AbstractAscendMemoryPoolSupport::AllocDeviceMem(size_t size, DeviceMemPtr
   return size;
 }
 
+size_t AbstractAscendMemoryPoolSupport::AllocUnifiedMem(size_t size, DeviceMemPtr *addr) {
+  MS_LOG(ERROR) << "try to allocate unified memory, size: " << size;
+  if (size == 0) {
+    MS_LOG(EXCEPTION) << "Failed to alloc memory pool resource, the size is zero!";
+  }
+  *addr = AscendRemoteMemAdapter::GetInstance().AllocUnifiedMem(size);
+  if (*addr == nullptr) {
+    MS_LOG(EXCEPTION) << "Alloc device memory pool address is nullptr, failed to alloc memory pool resource!";
+  }
+  return size;
+}
+
+void AbstractAscendMemoryPoolSupport::SetUvmAdvise(const DeviceMemPtr &addr, size_t size, bool remote) {
+  if (!IsEnableUvm()) {
+    MS_LOG(DEBUG) << "Don't need to set memory advise when Uvm is disable.";
+    return;
+  }
+  bool ret = AscendRemoteMemAdapter::GetInstance().SetUvmAdvise(addr, size, remote);
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "Set unified memory faild, please check";
+  }
+}
+
 size_t AbstractAscendMemoryPoolSupport::GetMaxUsedMemSize() const {
   void *min_used_addr = GetMinUsingMemoryAddr();
   if (min_used_addr == nullptr) {
@@ -207,6 +231,21 @@ bool AbstractAscendMemoryPoolSupport::FreeDeviceMem(const DeviceMemPtr &addr) {
   // disable ge kernel use two pointer mem adapter, not support free.
   if (!IsEnableVmm() && !IsEnableEagerFree() && !IsDisableGeKernel()) {
     return AscendMemAdapter::GetInstance()->FreeStaticDevMem(addr);
+  }
+  return true;
+}
+
+bool AbstractAscendMemoryPoolSupport::FreeUnifiedMem(const DeviceMemPtr &addr) {
+  MS_EXCEPTION_IF_NULL(addr);
+  int64_t max_actual = ActualPeakStatistics();
+  MS_LOG(INFO) << "Max actual used memory size is " << max_actual;
+  AscendMemAdapter::GetInstance()->UpdateActualPeakMemory(max_actual);
+  int64_t max_peak = UsedMemPeakStatistics();
+  MS_LOG(INFO) << "Max peak used memory size is " << max_peak;
+  AscendMemAdapter::GetInstance()->UpdateUsedPeakMemory(max_peak);
+  // disable ge kernel use two pointer mem adapter, not support free.
+  if (!IsEnableVmm() && !IsEnableEagerFree() && !IsDisableGeKernel()) {
+    return AscendRemoteMemAdapter::GetInstance().FreeUnifiedMem(addr);
   }
   return true;
 }

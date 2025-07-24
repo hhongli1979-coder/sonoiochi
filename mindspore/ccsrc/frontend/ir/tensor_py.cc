@@ -40,6 +40,46 @@
 namespace mindspore {
 namespace tensor {
 namespace {
+
+// TensorPtr InitToRemote(const TensorPtr &tensor) {
+//   MS_LOG(INFO) << "Init tensor to remote, the tensor is: " << tensor->ToString();
+//   py::gil_scoped_release gil_release;
+//   const auto &device_sync = tensor->device_address();
+//   if (device_sync == nullptr) {
+//     MS_LOG(WARNING) << "Tensor without DeviceSync can not be initialized to remote.";
+//     return tensor;
+//   }
+//   const auto &device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
+//   if (device_address == nullptr) {
+//     MS_LOG(WARNING) << "Tensor without DeviceAddress can not be initialized to remote.";
+//     return tensor;
+//   }
+
+//   if (device_address->GetDeviceType() != device::DeviceType::kCPU) {
+//     MS_LOG(DEBUG) << "No need to initialize to remote, because the data is already on device:"
+//                   << device::GetDeviceNameByType(device_address->GetDeviceType());
+//     return tensor;
+//   }
+
+//   auto ms_context = MsContext::GetInstance();
+//   const auto &device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+//   auto device_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+//     {ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET), ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+//   // make sure op execute end before data copy
+//   runtime::Pipeline::Get().WaitForward();
+//   auto new_device_address = std::static_pointer_cast<device::DeviceAddress>(
+//     MakeDeviceAddress(tensor->data_type(), tensor->shape(), false, device::GetDeviceTypeByName(device_target)));
+//   new_device_address->set_remote(true);
+//   device_ctx->Initialize();
+//   device_ctx->device_res_manager_->AllocateMemory(new_device_address.get());
+//   MS_LOG(INFO) << "Tensor Initialize to remote start, the tensor's device_address is : " << new_device_address.get()
+//                << ", the tensor's size is : " << new_device_address->GetSize();
+//   device_ctx->device_res_manager_->SyncAllStreams();
+//   SyncCopy(new_device_address, device_address, new_device_address->stream_id());
+//   tensor->set_device_address(new_device_address);
+//   return tensor;
+// }
+
 struct TensorToNumpyRegister {
   TensorToNumpyRegister() { python_adapter::PyAdapterCallback::SetTensorToNumpyHandler(tensor::TensorPybind::AsNumpy); }
 } callback_register;
@@ -427,8 +467,8 @@ void TensorPybind::FlushFromCache(const Tensor &tensor) {
       auto host_shape = cpu_tensor->shape_c();
       auto cache_shape = cache_tensor_ptr->shape_c();
       if (host_shape.size() != 2 && cache_shape.size() != 2 && host_shape[1] != cache_shape[1]) {
-        MS_LOG(EXCEPTION) << "Got host shape and cache shape invalid."
-                          << "host shape:" << host_shape << ", cache shape:" << cache_shape;
+        MS_LOG(EXCEPTION) << "Got host shape and cache shape invalid." << "host shape:" << host_shape
+                          << ", cache shape:" << cache_shape;
       }
       auto host_data_max_size = static_cast<size_t>(cpu_tensor->Size());
       auto cache_data_max_size = static_cast<size_t>(cache_tensor_ptr->Size());
@@ -976,11 +1016,15 @@ TensorPtr TensorPyImpl::InitTensor(const py::dict &input) {
     output = InitTensorByShape(input, dtype);
   }
   MS_EXCEPTION_IF_NULL(output);
+  // static bool is_enable_uvm = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "1";
+  // output = is_enable_uvm ? InitToRemote(output) : output;
   return output;
 }
 
 const TensorPyPtr TensorPyImpl::InitTensorPy(const py::dict &input) {
   TensorPtr tensor = InitTensor(input);
+  // static bool is_enable_uvm = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "1";
+  // auto device = is_enable_uvm ? "Remote" : GetDeviceFromPython(input);
   TensorPyPtr tensorpy = std::make_shared<TensorPy>(tensor);
   tensorpy->SetInitializer(GetInitializerFromPython(input));
   tensorpy->SetConstArg(GetConstArgFromPython(input));

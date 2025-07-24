@@ -31,10 +31,13 @@ void AllFiniteAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs
 bool AllFiniteAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                              const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-
-  auto ret = CALL_ASCEND_API(aclrtMemsetAsync, outputs[kIndex0]->device_ptr(), kAlignSize, 0, kAlignSize, stream_ptr);
+  static bool is_enable_uvm = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "1";
+  auto ret =
+    is_enable_uvm
+      ? CALL_ASCEND_API(halUvmMemsetAsync, outputs[kIndex0]->device_ptr(), 0, kAlignSize, stream_ptr)
+      : CALL_ASCEND_API(aclrtMemsetAsync, outputs[kIndex0]->device_ptr(), kAlignSize, 0, kAlignSize, stream_ptr);
   if (ret != ACL_SUCCESS) {
-    MS_LOG(ERROR) << "Call runtime aclrtMemsetAsync error, ret[" << ret << "]";
+    MS_LOG(ERROR) << "Call runtime MemsetAsync error, ret[" << ret << "]";
     return false;
   }
   release_func_ = nullptr;

@@ -50,6 +50,7 @@ class ASCEND_RES_MANAGER_EXPORT PinMemoryAllocator : public AddressAllocator {
   std::shared_ptr<SwapManager> swap_manager_{nullptr};
 };
 
+using SharedDomainList = std::vector<std::string>;
 using DeviceMemInfo = std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>;
 class ASCEND_RES_MANAGER_EXPORT AscendResManager : public HalResBase {
  public:
@@ -180,6 +181,10 @@ class ASCEND_RES_MANAGER_EXPORT AscendResManager : public HalResBase {
 
   void DestroyHccl();
 
+  void CreateSharedDom(std::string dom_name);
+
+  void DestroyAllSharedDom();
+
   void ResetStreamAndCtx() const;
 
   size_t GetCommunicationStreamID() const;
@@ -189,6 +194,8 @@ class ASCEND_RES_MANAGER_EXPORT AscendResManager : public HalResBase {
   std::shared_ptr<AddressAllocator> GetPinMemAllocator() override { return pin_mem_allocator_; }
 
  private:
+  using CopyUvmFunc = std::function<bool(void *dst, const void *src, uint64_t size, void *stream_ptr)>;
+  std::unordered_map<aclrtMemcpyKind, CopyUvmFunc> GetCopyUvmFunctionMap() const;
   bool SyncDeviceToHost(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
                         size_t stream_id) const;
   bool SyncHostToDevice(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
@@ -220,6 +227,10 @@ class ASCEND_RES_MANAGER_EXPORT AscendResManager : public HalResBase {
                         const DeviceSyncPtr src_device_sync = nullptr) const;
   bool BaseCopy(void *dst, const void *src, uint64_t size, aclrtMemcpyKind kind, size_t stream_id,
                 const DeviceSyncPtr src_device_sync = nullptr) const;
+  bool CopyHostToHost(void *dst, const void *src, uint64_t size, void *stream_ptr) const;
+  bool CopyHostToDevice(void *dst, const void *src, uint64_t size, void *stream_ptr) const;
+  bool CopyDeviceToHost(void *dst, const void *src, uint64_t size, void *stream_ptr) const;
+  bool CopyDeviceToDevice(void *dst, const void *src, uint64_t size, void *stream_ptr) const;
 
  private:
   MemUceInfo mem_uce_info_;
@@ -234,8 +245,11 @@ class ASCEND_RES_MANAGER_EXPORT AscendResManager : public HalResBase {
   std::shared_ptr<MemoryManager> mem_manager_{nullptr};
   DeviceEventPtrList device_events_{};
   std::mutex device_events_mutex_;
+  SharedDomainList shared_domains_{};
   uint32_t device_id_{0};
   bool enable_memory_tracker_{false};
+  std::unordered_map<aclrtMemcpyKind, CopyUvmFunc> copy_uvm_function_map_;
+  bool is_enable_uvm_{false};
 };
 }  // namespace ascend
 }  // namespace device
