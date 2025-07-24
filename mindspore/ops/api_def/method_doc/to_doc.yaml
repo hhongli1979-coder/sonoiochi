@@ -1,6 +1,6 @@
-_to:
+to:
   description: |
-    _to(dtype) -> Tensor
+    to(dtype) -> Tensor
     
         Returns a tensor with the new specified data type.
 
