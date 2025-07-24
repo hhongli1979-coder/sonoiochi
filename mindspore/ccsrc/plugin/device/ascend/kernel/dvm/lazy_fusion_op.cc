@@ -157,7 +157,7 @@ ShapeVector GetReduceDim(const std::optional<ValueTuplePtr> &dim, size_t rank) {
 }
 
 template <typename... Args>
-void CheckForwardFuse(const device::DeviceContext *context, size_t stream, const Args &... inputs) {
+void CheckForwardFuse(const device::DeviceContext *context, size_t stream, const Args &...inputs) {
   auto k = g_lazy_fusion_manager.Get(context, stream);
   bool fuse_forward = false;
   ((fuse_forward = fuse_forward || k->HasTensor(inputs)), ...);
@@ -168,7 +168,7 @@ void CheckForwardFuse(const device::DeviceContext *context, size_t stream, const
 }
 
 template <typename F, typename... Args>
-void DvmCall(const std::string &op_name, OpRunner *op, const F &func, const Args &... inputs) {
+void DvmCall(const std::string &op_name, OpRunner *op, const F &func, const Args &...inputs) {
   size_t stream = op->stream_id();
   const DeviceContext *context = op->device_context();
   PyBoostUtils::PrepareOpInputs(context, stream, inputs...);

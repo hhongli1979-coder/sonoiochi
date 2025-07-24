@@ -19,6 +19,8 @@
 #include <memory>
 #include <string>
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
+#include "plugin/res_manager/ascend/symbol_interface/acl_uvm_symbol.h"
+#include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 #include "mindspore/ccsrc/pyboost/op_register.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -198,8 +200,8 @@ tensor::TensorPtr InplaceCopyD2H(const std::shared_ptr<OpRunner> &op, const Tens
           if (!device_context->device_res_manager_->SyncStream(stream_id)) {
             MS_LOG(EXCEPTION) << "For InplaceCopyD2H, SyncStream failed with non_blocking = " << non_blocking;
           }
-          auto ret_rt_memcpy =
-            CALL_ASCEND_API(aclrtMemcpy, dst_ptr, dst->Size(), src_ptr, src->Size(), ACL_MEMCPY_DEVICE_TO_HOST);
+          auto ret_rt_memcpy = CALL_ASCEND_API(aclrtMemcpy, dst_ptr, dst->Size(), src_ptr, src->Size(),
+                                               ACL_MEMCPY_DEVICE_TO_HOST);
           if (ret_rt_memcpy != ACL_SUCCESS) {
             MS_LOG(EXCEPTION) << "For InplaceCopyD2H, aclrtMemcpy call failed with error = " << ret_rt_memcpy
                               << ", src_ptr: " << src_ptr << ", dst_ptr: " << dst_ptr << ", copySize: " << src->Size();

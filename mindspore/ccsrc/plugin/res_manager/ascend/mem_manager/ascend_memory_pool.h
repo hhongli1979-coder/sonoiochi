@@ -195,6 +195,10 @@ class ASCEND_RES_MANAGER_EXPORT DefaultEnhancedAscendMemoryPool : public Default
 
   void SetEnableVmm(bool enable_vmm) override { instance_->SetEnableVmm(enable_vmm); }
 
+  const bool IsEnableUvm() const override { return instance_->IsEnableUvm(); }
+
+  void SetEnableUvm(bool enable_uvm) override { instance_->SetEnableUvm(enable_uvm); }
+
   const bool SyncAllStreams() override { return instance_->SyncAllStreams(); }
 
   size_t AllocDeviceMemByEagerFree(size_t size, DeviceMemPtr *addr) override {

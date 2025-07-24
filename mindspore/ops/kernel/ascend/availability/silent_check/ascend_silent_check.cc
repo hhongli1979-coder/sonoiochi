@@ -391,7 +391,6 @@ void CheckObject::LaunchInplaceCopy(const DynamicCheckStatePtr &state) {
   PyBoostUtils::MallocOpInputs(device_context, state->avg, src_tensor);
   // Malloc for output tensors
   PyBoostUtils::MallocOpOutputs(device_context, outputs);
-
   LAUNCH_ACLNN(aclnnInplaceCopy, device_context, op->stream_id(), state->avg, src_tensor);
 
   MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Call " << op->primitive()->name() << " end";

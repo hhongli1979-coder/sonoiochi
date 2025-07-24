@@ -32,6 +32,7 @@
 #include "include/backend/data_queue/data_queue_mgr.h"
 #include "plugin/device/ascend/hal/special/parameter_replication.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
+#include "plugin/res_manager/ascend/symbol_interface/acl_uvm_symbol.h"
 #include "plugin/device/ascend/hal/hardware/stress_detect.h"
 #include "kernel/ascend/acl_ir/op_api_exec.h"
 #include "runtime/device/move_to.h"
@@ -41,6 +42,8 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
+constexpr char kDefaultSharedDom[] = "default_uvm";
+
 void AscendDeviceResManager::Initialize() {
   if (initialized_) {
     return;
