@@ -613,8 +613,7 @@ void BuildTopGraph(const FuncGraphPtr &func_graph, const py::object &input,
     }
   }
   auto output = func_graph->NewCNodeInOrder(inputs);
-  constexpr auto recursive_level = 2;
-  MS_LOG(DEBUG) << "output: " << output->DebugString(recursive_level);
+  MS_LOG(DEBUG) << "output: " << output->DebugString(AnfNode::DebugStringLevel::kLevel2);
   func_graph->set_output(output);
 }
 }  // namespace
@@ -757,8 +756,7 @@ bool CombineLikeGraphs(const ResourcePtr &resource) {
       (void)new_node_inputs.insert(new_node_inputs.end(), fvs.cbegin(), fvs.cend());
       AnfNodePtr out = g->NewCNodeBefore(g->get_return(), new_node_inputs);
       g->set_output(out);
-      const int recursive_level = 4;
-      MS_LOG(DEBUG) << "Combine graph newout:" << out->DebugString(recursive_level);
+      MS_LOG(DEBUG) << "Combine graph newout:" << out->DebugString(AnfNode::DebugStringLevel::kLevel4);
     }
     MS_LOG(DEBUG) << "End combine graph:" << it->first;
   }
@@ -1121,15 +1119,6 @@ abstract::AbstractBasePtrList GetArgsAbs(const ResourcePtr &resource) {
   return args_abs;
 }
 
-bool IsInplaceOpNode(const AnfNodePtr &node) {
-  if (!node->isa<CNode>()) {
-    return false;
-  }
-  auto cnode = node->cast_ptr<CNode>();
-  auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-  return prim != nullptr && prim->inplace_prim();
-}
-
 bool IsCreatedByViewOp(const AnfNodePtr &node) {
   if (node->isa<CNode>()) {
     auto cnode = node->cast_ptr<CNode>();
@@ -1148,10 +1137,10 @@ bool IsCreatedByViewOp(const AnfNodePtr &node) {
 
 bool IsViewInplaceNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  if (node->isa<CNode>() && IsInplaceOpNode(node)) {
+  const auto &prim = GetCNodePrimitive(node);
+  if (prim != nullptr && prim->inplace_prim()) {
     auto inplace_node = node->cast_ptr<CNode>();
     const AnfNodePtrList &input_nodes = inplace_node->inputs();
-    const auto &prim = GetCNodePrimitive(node);
     const auto &rw_write_index = prim->rw_write_input_indexes();
     auto iter = std::find_if(rw_write_index.begin(), rw_write_index.end(), [&input_nodes](const size_t &index) {
       if (index + 1 >= input_nodes.size()) {

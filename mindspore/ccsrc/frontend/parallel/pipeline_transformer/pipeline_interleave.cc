@@ -409,6 +409,7 @@ void PipelineInterleave::LabelGenMaskFusion() {
 }
 
 FuncGraphPtr GetShardedFuncGraph(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
   const size_t kShardInputSize = 6;
   if (cnode->size() < kShardInputSize) {
     return nullptr;
@@ -768,7 +769,7 @@ void PipelineInterleave::InsertSendReceiveForParameter(const AnfNodePtr &param, 
   send->AddPrimalAttr(ORDER, MakeValue(order));
 
   attr_rank = std::make_pair(SRC_RANK, MakeValue(src_stage));
-  auto shape_type_pair = GetShapeType(node, {1}, 0);
+  auto shape_type_pair = GetShapeType(param, {1}, 0);
   Attr attr_shape = std::make_pair(SHAPE, shape_type_pair.first);
   Attr attr_dtype = std::make_pair(DTYPE, shape_type_pair.second);
   auto send_prim = GetCNodePrimitive(send);
@@ -917,6 +918,7 @@ void PipelinePostProcess::RemoveMonadNodeBetweenStage(const CNodePtr &cnode) {
   auto node_users = manager_->node_users()[cnode];
   for (const auto &user_node_pair : node_users) {
     auto user_cnode = user_node_pair.first->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(user_cnode);
     for (const auto &input : user_cnode->inputs()) {
       if (IsPrimitiveCNode(input, prim::kPrimReceive)) {
         auto monad_node = NewValueNode(kUMonad);
@@ -1315,6 +1317,15 @@ void PipelinePostProcess::ModifySendRecvAttr(const std::vector<AnfNodePtr> &all_
       cnode->AddPrimalAttr(PIPELINE_PARAM, MakeValue(0));
       cnode->AddPrimalAttr(MICRO, MakeValue(int64_t(0)));
       cnode->set_user_data<AnfNode>(INPUT_PARAM, pre_node);
+    } else if (IsValueNode<tensor::Tensor>(pre_node)) {
+      auto base_shape = pre_node->Shape();
+      MS_EXCEPTION_IF_NULL(base_shape);
+      auto shape_ptr = dyn_cast<abstract::Shape>(base_shape);
+      MS_EXCEPTION_IF_NULL(shape_ptr);
+      slice_shape = shape_ptr->shape();
+      if (IsPrimitiveCNode(cnode, prim::kPrimReceive)) {
+        cnode->AddPrimalAttr(FREEZE, MakeValue(true));
+      }
     } else {
       MS_EXCEPTION_IF_NULL(pre_node->cast<CNodePtr>());
       auto op_info = pre_node->cast<CNodePtr>()->user_data<OperatorInfo>();
@@ -1741,6 +1752,7 @@ std::vector<AnfNodePtr> PipelinePostProcess::PartitionVShapeChunkGraph(const std
       continue;
     }
     auto recv_c = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(recv_c);
     if (recv_c->HasPrimalAttr(PIPELINE_PARAM)) {
       continue;
     }
@@ -1751,6 +1763,7 @@ std::vector<AnfNodePtr> PipelinePostProcess::PartitionVShapeChunkGraph(const std
     auto recv_tag = GetValue<int64_t>(recv_c->GetPrimalAttr(ORDER));
     for (const auto &send : sends) {
       auto send_c = send->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(send_c);
       if (send_c->HasPrimalAttr(PIPELINE_PARAM)) {
         continue;
       }
@@ -1769,6 +1782,7 @@ std::vector<AnfNodePtr> PipelinePostProcess::PartitionVShapeChunkGraph(const std
   std::vector<AnfNodePtr> out_input = {NewValueNode(prim::kPrimMakeTuple)};
   for (const auto &send : sends) {
     auto send_c = send->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(send_c);
     if (send_c->HasPrimalAttr(PIPELINE_PARAM)) {
       out_input.emplace_back(send);
       continue;
@@ -2059,16 +2073,19 @@ AnfNodePtr GetUserNode(const AnfNodePtr &node, const NodeUsersMap &node_users_ma
     return nullptr;
   }
   auto graph = GetValueNode<FuncGraphPtr>(cnode->input(0));
+  MS_EXCEPTION_IF_NULL(graph);
   auto sub_graph_output = graph->output();
   if (!IsPrimitiveCNode(sub_graph_output, prim::kPrimMakeTuple)) {
     return nullptr;
   }
   auto csub_graph_output = sub_graph_output->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(csub_graph_output);
+  MS_EXCEPTION_IF_NULL(csub_graph_output->input(1));
   if (!IsPrimitiveCNode(csub_graph_output->input(1), prim::kPrimReceive)) {
     return nullptr;
   }
   auto recv = csub_graph_output->input(1)->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(recv);
   if (recv->HasPrimalAttr(FREEZE)) {
     auto freeze_v = recv->GetPrimalAttr(FREEZE);
     if (GetValue<bool>(freeze_v)) {

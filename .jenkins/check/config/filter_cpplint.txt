@@ -15,7 +15,6 @@
 "mindspore/mindspore/core/mindrt/include/src/actor/actorthread.h"                                          "runtime/references"
 "mindspore/mindspore/core/mindrt/include/src/actor/actorpolicy.h"                                          "runtime/references"
 "mindspore/mindspore/ops/kernel/cpu/nnacl/"                                        "readability/casting"
-"mindspore/mindspore/ccsrc/plugin/device/gpu/hal/device/gpu_kernel_runtime.cc"                     "build/include_what_you_use"
 "mindspore/mindspore/ccsrc/utils/convert_utils_py.cc"                                              "whitespace/indent"
 "mindspore/mindspore/core/utils/log_adapter.cc"                                                    "runtime/references"
 "mindspore/mindspore/ccsrc/runtime/hardware/device_context.h"                                                "readability/braces"
@@ -56,8 +55,8 @@
 "mindspore/mindspore/ops/kernel/ascend/ascendc/"                                   "runtime/references"
 "mindspore/mindspore/ops/kernel/ascend/ascendc/"                                   "build/include_subdir"
 "mindspore/mindspore/ops/kernel/ascend/ascendc/"                                   "build/namespaces"
-"mindspore/mindspore/ccsrc/frontend/np_dtypes/np_dtypes.cc"                                           "runtime/int"
-"mindspore/mindspore/ccsrc/include/common/np_dtype/np_dtypes.h"                                    "runtime/string"
+"mindspore/mindspore/ccsrc/frontend/np_dtypes/np_dtypes.cc"                        "runtime/int"
+"mindspore/mindspore/ccsrc/frontend/np_dtypes/np_dtypes.h"                         "runtime/string"
 "mindspore/mindspore/ops/kernel/cpu/linear_sum_assignment_cpu_kernel.cc"           "whitespace/indent"
 "mindspore/mindspore/ops/kernel/cpu/arithmetic_self_cpu_kernel.cc"                 "readability/braces"
 "mindspore/mindspore/ccsrc/runtime/pynative/op_function/func_object.h"                             "runtime/explicit"
@@ -99,6 +98,7 @@
 "mindspore/mindspore/ccsrc/plugin/res_manager/ascend/op_adapter/op_adapter.cc"                   "runtime/references"
 "mindspore/mindspore/ccsrc/plugin/res_manager/ascend/op_adapter/custom_op_infer.cc"              "runtime/references"
 "mindspore/mindspore/ops/kernel/cpu/grid_sampler_2d_grad_cpu_kernel.h"                           "legal/copyright"
+"mindspore/mindspore/ccsrc/plugin/device/ascend/kernel/aicore/op_proto"                          "build/include"
 
 # Modelzoo
 "mindspore/model_zoo/official/cv/yolov4_tiny/infer/mxbase/src/Yolov4TinyDetection.h"                 "runtime/references"

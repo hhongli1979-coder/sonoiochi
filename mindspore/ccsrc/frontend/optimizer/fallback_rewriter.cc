@@ -164,6 +164,9 @@ class BaseRewriter : protected SimpleRewriter {
     auto new_node = ConvertNode(node);
     if (IsPrimitiveCNode(new_node, prim::kPrimPyExecute)) {
       need_renormalized_ = true;
+      if (new_node->abstract() == nullptr) {
+        new_node->set_abstract(std::make_shared<abstract::AbstractAny>());
+      }
       return new_node;
     }
     if (new_node != nullptr) {
@@ -1841,18 +1844,16 @@ class AfterOptARewriter : public BaseRewriter {
       const auto &new_str = (py::str(ValueToPyData(value))).cast<std::string>();
       return AnfNodePtrList{NewValueNode(new_str)};
     }
-    if (!abstract->isa<abstract::AbstractSequence>() && !abstract->isa<abstract::AbstractDictionary>()) {
-      return AnfNodePtrList{node};
-    }
-    if (!node->isa<CNode>()) {
-      return AnfNodePtrList{node};
-    }
-    auto fg = node->func_graph();
-    MS_EXCEPTION_IF_NULL(fg);
-    AnfNodePtrList new_inputs;
     if (abstract->isa<abstract::AbstractDictionary>()) {
       MS_LOG(EXCEPTION) << "Joined Str do not support dictionary input yet";
     }
+    if (!abstract->isa<abstract::AbstractSequence>()) {
+      return AnfNodePtrList{node};
+    }
+    // If node is CNode or Parameter, need to flatten abstract.
+    auto fg = node->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+    AnfNodePtrList new_inputs;
     std::string left = abstract->isa<abstract::AbstractTuple>() ? "(" : "[";
     std::string right = abstract->isa<abstract::AbstractTuple>() ? ")" : "]";
     PrimitivePtr getitem_prim =
@@ -1879,7 +1880,7 @@ class AfterOptARewriter : public BaseRewriter {
     if (!CheckNeedConvertJoinedStrInputs(node)) {
       return nullptr;
     }
-    MS_LOG(INFO) << "Start to flattened JoinedStr node: " << node->DebugString(2);
+    MS_LOG(INFO) << "Start to flattened JoinedStr node: " << node->DebugString(AnfNode::DebugStringLevel::kLevel2);
     const auto &inputs = node->inputs();
     AnfNodePtrList flattened_joined_str_inputs;
     for (size_t i = 1; i < inputs.size(); ++i) {
@@ -1916,7 +1917,7 @@ class AfterOptARewriter : public BaseRewriter {
     auto fg = node->func_graph();
     MS_EXCEPTION_IF_NULL(fg);
     auto ret = fg->NewCNode(compressed_joined_str_inputs);
-    MS_LOG(INFO) << "Result flattened JoinedStr node: " << ret->DebugString(2);
+    MS_LOG(INFO) << "Result flattened JoinedStr node: " << ret->DebugString(AnfNode::DebugStringLevel::kLevel2);
     return ret;
   }
 

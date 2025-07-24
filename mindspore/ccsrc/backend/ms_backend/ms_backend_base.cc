@@ -61,6 +61,7 @@
 #include "include/backend/distributed/ps/ps_context.h"
 #endif
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
+#include "include/backend/optimizer/graph_optimizer.h"
 #include "include/common/symbol_engine/symbol_engine_impl.h"
 
 #include "include/common/utils/compile_cache_context.h"
@@ -1771,7 +1772,7 @@ BackendGraphId MSBackendBase::Build(const FuncGraphPtr &func_graph, const Backen
   auto origin_output_node = root_graph->output();
 
   // Register a summary callback function, which is called in the final stages of summary.
-  graph_compiler_->RegisterSummaryCallBackFunc(callbacks::SummarySaveCallback);
+  graph_compiler_->RegisterSummaryCallBackFunc();
 
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);

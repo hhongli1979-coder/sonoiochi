@@ -231,7 +231,7 @@ void SuperKernelActor::ClearParallelDispatchResource() {
 void SuperKernelActor::Init() {
   MS_EXCEPTION_IF_NULL(graph_);
   // Check device contexts number.
-  if (device_contexts_.size() != device::kDeviceContextsNumOne) {
+  if (device_contexts_.size() != runtime::kDeviceContextsNumOne) {
     MS_LOG(EXCEPTION) << "The device contexts number is wrong.";
   }
 
@@ -780,7 +780,7 @@ void SuperKernelActor::FetchParameterInput(const KernelRunnerPtr &kernel_actor, 
     }
 
     kernel_actor->CopyInputDeviceTensor(kernel_actor->input_kernel_tensors_[parameter_index.first],
-                                        parameter_index.first, context, enable_parallel_dispatch_);
+                                        parameter_index.first, context, enable_infer_boost_);
   }
 }
 
@@ -829,7 +829,7 @@ bool SuperKernelActor::FetchMsgInputAndConstValueForKernel(KernelRunner *kernel_
                     << " graph:" << graph_->ToString();
       kernel_actor->SetInputDeviceTensor(input_kernel_tensors_[item.second], item.first);
       kernel_actor->memory_free_list_[item.first] = input_kernel_tensors_[item.second];
-      kernel_actor->CopyInputDeviceTensor(input_kernel_tensors_[item.second], item.first, context, false);
+      kernel_actor->CopyInputDeviceTensor(input_kernel_tensors_[item.second], item.first, context, enable_infer_boost_);
     }
   }
   // 2. Prepare const value.
@@ -1268,21 +1268,16 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<KernelTensor> *const con
     } else if (need_replay_graph) {
       ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kGraphLaunch, GetAID().Name(), false);
       auto result = std::async(std::launch::async, [this]() {
-        return GraphCaptureManager::GetInstance().CheckWeightAndKVCacheNotChange(static_cast<size_t>(0));
+        return GraphCaptureManager::GetInstance().CheckParameterNotChange(static_cast<size_t>(0));
       });
       GraphCaptureManager::GetInstance().UpdateFixAddressBeforeReplayGraph(0, &memory_free_lists_);
       if (!GraphCaptureManager::GetInstance().LaunchAllKernelsWithReplayGraph(context, kernel_actors_, this)) {
         MS_INTERNAL_EXCEPTION(RuntimeError) << "Replay graph failed for graph: " << graph_->ToString();
       }
-      try {
-        result.get();
-      } catch (const std::exception &e) {
-        if (context->error_info_.empty()) {
-          MsException::Instance().SetException();
-          std::string error_info = "Check failed graph[" + std::to_string(graph_->graph_id()) +
-                                   "] kernel by kernel failed, exception: " + e.what();
-          SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
-        }
+
+      if (!result.get()) {
+        MS_LOG(EXCEPTION) << "check parameter error when replay capture graph, it's seems like the parameter device "
+                             "address has changed.";
       }
     }
   }
@@ -1725,7 +1720,7 @@ void SuperKernelActor::PartitionParallelDispatchKernels() {
     auto &llm_manager = LLMManager::GetInstance();
     const auto &kernel_name = kernel_actor->kernel_mod_->kernel_name();
     bool need_force_resize = llm_manager.need_force_resize(kernel_name);
-    if (need_force_resize || common::AnfAlgo::IsCommFusionOp(kernel_name)) {
+    if (need_force_resize || common::AnfAlgo::IsCommunicationFusionOp(kernel_name)) {
       serial_launch_kernels_.push_back(kernel_actor);
       continue;
     }
@@ -1765,7 +1760,7 @@ void SuperKernelActor::RecreateCommunicationGroup() {
 
         const auto &kernel_name = kernel_actor->kernel_mod_->kernel_name();
         // MC2 kernels do not support multi communication group now.
-        bool is_naive_comm_op = common::AnfAlgo::IsNaiveCommOp(kernel_actor->kernel_, kernel_name);
+        bool is_naive_comm_op = common::AnfAlgo::IsNaiveCommunicationOp(kernel_name);
         if (!is_naive_comm_op) {
           continue;
         }
@@ -2062,6 +2057,12 @@ bool SuperKernelActor::IsHighPerfModeAtExec() {
                 [](const auto &p) { return p->GetEnableFlag() || p->GetOpTimeFlag(); }),
   };
   return std::all_of(conditions.begin(), conditions.end(), [](bool c) { return !c; });
+}
+
+void SuperKernelActor::ResetState(OpContext<KernelTensor> *const context) {
+  if ((somas_info_ != nullptr) && (somas_info_->whole_block_size_ != 0)) {
+    MemoryManagerActor::GetInstance()->FreeSomasMemory(somas_info_, device_contexts_[0], context, GetAID());
+  }
 }
 
 void SuperKernelActor::GetRefCountForGraphOutput(const std::vector<AnfNodePtr> &output_data_nodes,
