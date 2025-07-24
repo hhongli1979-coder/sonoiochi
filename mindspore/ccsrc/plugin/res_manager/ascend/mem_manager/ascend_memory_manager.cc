@@ -46,7 +46,9 @@ uint64_t AscendMemoryManager::GetMsUsedHbmSize() const { return AscendMemAdapter
 void *AscendMemoryManager::MallocMemFromMemPool(size_t size, bool from_persistent_mem, bool need_recycle,
                                                 uint32_t stream_id) {
   auto align_size = GetCommonAlignSize(size);
-  return AscendMemoryPool::GetInstance().AllocTensorMem(align_size, from_persistent_mem, need_recycle, stream_id);
+  auto &ascend_mem_pool = AscendMemoryPool::GetInstance();
+  ascend_mem_pool.set_remote(remote_);
+  return ascend_mem_pool.AllocTensorMem(align_size, from_persistent_mem, need_recycle, stream_id);
 }
 
 void AscendMemoryManager::FreeMemFromMemPool(void *device_ptr) {
