@@ -806,7 +806,7 @@ void TensorPybind::Pin(const TensorPy &tensor) {
   auto pin_tensor_data = std::make_shared<tensor::PinMemoryTensorData>(shape, dtype);
   MS_EXCEPTION_IF_NULL(pin_tensor_data);
   pin_tensor_data->copy(tensor.GetTensor()->data_c());
-  MS_LOG(WARNING) << "ld_log: Copy from tensor data: " << tensor.GetTensor()->data_c();
+  MS_LOG(WARNING) << "ld_log: Copy from tensor data: " << tensor.GetTensor()->data_c() << ", tensor " << tensor.GetTensor().get();
   tensor.GetTensor()->set_data(pin_tensor_data);
 }
 
