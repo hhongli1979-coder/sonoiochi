@@ -2069,9 +2069,23 @@ bool AnfRuntimeAlgorithm::IsKernelSelectBackoffOp(const AnfNodePtr &node) {
 }
 
 bool AnfRuntimeAlgorithm::IsNeedContinuesMemoryOp(const AnfNodePtr &kernel) {
-  static std::set<std::string> names = {kMatMulAllReduceOpName, kAlltoAllVOpName,          kAllGatherVOpName,
-                                        kReduceScatterVOpName,  kMoeDistributeCombine,     kMoeDistributeDispatch,
-                                        kAllGatherMatmulOpName, kMatmulReduceScatterOpName};
+  static std::set<std::string> names = {kMatMulAllReduceOpName,
+                                        kAlltoAllVOpName,
+                                        kAllGatherVOpName,
+                                        kReduceScatterVOpName,
+                                        kMoeDistributeCombine,
+                                        kMoeDistributeDispatch,
+                                        kAllGatherMatmulOpName,
+                                        kMatmulReduceScatterOpName,
+                                        kInnerCommAllGatherOpName,
+                                        kDistCommAllGatherIntoTensorOpName,
+                                        kInnerCommReduceScatterOpName,
+                                        kDistCommReduceScatterTensorOpName,
+                                        kInnerCommAllReduceOpName,
+                                        kDistCommAllReduceOpName,
+                                        kInnerCommIRecvOpName,
+                                        kDistCommIRecvOpName,
+                                        kDistCommISendOpName};
   bool flag = (common::AnfAlgo::IsCommunicationOp(kernel)) && (names.count(common::AnfAlgo::GetCNodeName(kernel)) == 0);
   return flag;
 }
