@@ -402,3 +402,35 @@ class PathManager:
         if os.stat(path).st_uid == 0 or os.stat(path).st_uid == os.getuid():
             return True
         return False
+
+    @classmethod
+    def path_is_other_writable(cls, path):
+        """Check whether the file or directory in the specified path has writable permissions for others."""
+        stat_info = os.stat(path)
+        return bool(stat_info.st_mode & 0o022)
+
+    @classmethod
+    def get_all_subdir(cls, path, max_depth=4, cur_depth=0):
+        """Recursively obtains all subdirectory paths under a given path up to a specified maximum depth."""
+        paths = []
+        if cur_depth > max_depth:
+            return paths
+        with os.scandir(path) as entries:
+            for entry in entries:
+                if entry.is_dir():
+                    full_path = entry.path
+                    paths.append(full_path)
+                    # Recursively obtain subdirectories and paths
+                    paths.extend(cls.get_all_subdir(full_path, max_depth, cur_depth + 1))
+        return paths
+
+    @classmethod
+    def check_path_permission(cls, path):
+        """Check path permissions."""
+        file_stat = os.stat(path)
+        current_uid = os.getuid()
+        file_uid = file_stat.st_uid
+        if file_uid not in (0, current_uid):
+            logger.error(f"The '{path}' path and current owner have inconsistent permissions."
+                         f"please execute 'chown root {path}'.")
+            raise PermissionError(f"The {path} path and current owner have inconsistent permissions.")
