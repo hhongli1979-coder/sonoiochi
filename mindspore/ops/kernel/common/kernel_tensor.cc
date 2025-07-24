@@ -83,11 +83,15 @@ KernelHostInfo::KernelHostInfo(const KernelHostInfo &other) {
   kernel_tensor_value_ = other.kernel_tensor_value_;
 }
 
-KernelTensor::KernelTensor() { device_address_ = std::make_shared<DeviceAddress>(); }
+KernelTensor::KernelTensor() {
+  device_address_ = std::make_shared<DeviceAddress>();
+  ref_cnt_ = std::make_shared<RefCount>();
+}
 
 KernelTensor::KernelTensor(const abstract::BaseShapePtr &shape, const TypePtr &type, const ValuePtr &value) {
   host_info_ = std::make_unique<KernelHostInfo>();
   device_address_ = std::make_shared<DeviceAddress>();
+  ref_cnt_ = std::make_shared<RefCount>();
 
   if (type) {
     SetType(type);
@@ -112,6 +116,7 @@ KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, TypeId dtype_
   } else {
     SetType(std::make_shared<TensorType>(TypeIdToType(dtype_id)));
   }
+  ref_cnt_ = std::make_shared<RefCount>();
 }
 
 KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, const abstract::BaseShapePtr &shape,
@@ -122,10 +127,7 @@ KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, const abstrac
   MS_EXCEPTION_IF_NULL(device_address);
   auto shape_vector = device_address_->GetShapeVector();
   device_address_ = device_address;
-  device_address_->pointer_ref_count()->set_ptr(device_ptr);
-  auto pointer_ref_count = device_address_->pointer_ref_count();
-  device_address_->pointer_ref_count()->set_deleter(pointer_ref_count->deleter());
-  device_address_->pointer_ref_count()->set_allocator(pointer_ref_count->allocator());
+  device_address_->device_pointer()->set_ptr(device_ptr);
   device_address_->SetSize(size);
   if (IsDynamic(host_shape)) {
     device_address_->SetShapeVector(host_shape);
@@ -136,6 +138,7 @@ KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, const abstrac
   device_address_->set_type_id(dtype_id);
   device_address_->SetDeviceType(device::GetDeviceTypeByName(device_name));
   user_data_ = user_data;
+  ref_cnt_ = std::make_shared<RefCount>();
 }
 
 KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, const abstract::BaseShapePtr &shape,
@@ -154,6 +157,7 @@ KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, const abstrac
   if (value) {
     SetValue(value);
   }
+  ref_cnt_ = std::make_shared<RefCount>();
 }
 
 KernelTensor::KernelTensor(const KernelTensor &other) {
@@ -175,6 +179,7 @@ KernelTensor::KernelTensor(const KernelTensor &other) {
   task_id_on_stream_ = other.task_id_on_stream_;
   MS_EXCEPTION_IF_NULL(other.device_address_);
   device_address_ = other.device_address_->CloneDeviceAddress();
+  ref_cnt_ = std::make_shared<RefCount>();
 }
 
 inline void KernelTensor::CheckHostInfoValid() {
@@ -284,8 +289,7 @@ void KernelTensor::SetShapeVector(const ShapeVector &shape_vector) {
     MS_EXCEPTION_IF_NULL(shape_);
     shape_->SetShapeVector(device_address_->GetShapeVector());
 
-    MS_LOG(DEBUG) << "Set shape vector: " << shape_vector
-                  << ", the format: " << device_address_->format();
+    MS_LOG(DEBUG) << "Set shape vector: " << shape_vector << ", the format: " << device_address_->format();
     return;
   }
 
@@ -314,8 +318,7 @@ void KernelTensor::SetShapeVector(ShapeVector &&shape_vector) {
     MS_EXCEPTION_IF_NULL(shape_);
     shape_->SetShapeVector(device_address_->GetShapeVector());
 
-    MS_LOG(DEBUG) << "Set shape vector: " << shape_vector
-                  << ", the format: " << device_address_->format();
+    MS_LOG(DEBUG) << "Set shape vector: " << shape_vector << ", the format: " << device_address_->format();
     return;
   }
 
@@ -351,8 +354,7 @@ const ShapeVector &KernelTensor::TransposeToDeviceShape() const {
 
   auto iter = shape_trans_funcs.find(kernel::GetFormatFromStrToEnum(device_address_->format()));
   if (iter == shape_trans_funcs.end()) {
-    MS_LOG(EXCEPTION) << "Can not find shape transpose function for format: "
-                      << device_address_->format();
+    MS_LOG(EXCEPTION) << "Can not find shape transpose function for format: " << device_address_->format();
   }
 
   // The shape of the device corresponding to 'device_address_->GetShapeVector()'. For example, if format is NHWC, the
@@ -693,4 +695,101 @@ void *KernelTensor::GetValidPtr(size_t) {
 bool KernelTensor::is_ptr_persisted() const { return is_ptr_persisted_; }
 
 void KernelTensor::set_is_ptr_persisted(bool is_ptr_persisted) { is_ptr_persisted_ = is_ptr_persisted; }
+
+void KernelTensor::IncreaseNewRefCount(const std::string &op_name, size_t i) {
+  IncreaseNewRefCount(i);
+  MS_LOG(DEBUG) << "Op:" << op_name << " increase new ref count for device address:" << ToString();
+}
+size_t KernelTensor::DecreaseNewRefCount(const std::string &op_name) {
+  size_t ref_count = DecreaseNewRefCount();
+  MS_LOG(DEBUG) << "Op:" << op_name << " decrease new ref count for device address:" << ToString();
+  return ref_count;
+}
+
+// The related interface of static reference count operation.
+void KernelTensor::set_original_ref_count(size_t original_ref_count) {
+  ref_cnt_->original_ref_count_ = original_ref_count;
+}
+size_t KernelTensor::original_ref_count() const { return ref_cnt_->original_ref_count_; }
+void KernelTensor::set_ref_count(size_t ref_count) { ref_cnt_->ref_count_ = ref_count; }
+size_t KernelTensor::ref_count() const { return ref_cnt_->ref_count_.load(); }
+void KernelTensor::IncreaseOriginalRefCount() {
+  if (ref_cnt_->original_ref_count_ < SIZE_MAX) {
+    ref_cnt_->original_ref_count_++;
+  }
+}
+void KernelTensor::DecreaseOriginalRefCount() {
+  if ((ref_cnt_->original_ref_count_ < SIZE_MAX) && (ref_cnt_->original_ref_count_ > 0)) {
+    ref_cnt_->original_ref_count_--;
+  }
+}
+
+void KernelTensor::IncreaseRefCount(size_t increase_cnt) {
+  if (ref_count() < SIZE_MAX && (SIZE_MAX - ref_count()) > increase_cnt) {
+    ref_cnt_->ref_count_ += increase_cnt;
+    return;
+  }
+  MS_LOG(EXCEPTION) << "The reference count is:" << ref_count() << ", and can't add: " << increase_cnt << " more.";
+}
+size_t KernelTensor::DecreaseRefCount() { return --ref_cnt_->ref_count_; }
+void KernelTensor::ResetRefCount() { ref_cnt_->ref_count_ = ref_cnt_->original_ref_count_; }
+
+// The related interface of dynamic reference count operation.
+void KernelTensor::set_dynamic_ref_count(int32_t dynamic_ref_count) {
+  ref_cnt_->dynamic_ref_count_ = dynamic_ref_count;
+}
+int32_t KernelTensor::dynamic_ref_count() const { return ref_cnt_->dynamic_ref_count_; }
+
+void KernelTensor::IncreaseDynamicRefCount(const std::string &op_object, int32_t increase_cnt) {
+  if (ref_cnt_->dynamic_ref_count_ < INT32_MAX && (INT32_MAX - ref_cnt_->dynamic_ref_count_) > increase_cnt) {
+    auto ret = ref_cnt_->dynamic_ref_count_.fetch_add(increase_cnt) + increase_cnt;
+    MS_LOG(DEBUG) << op_object << " increases dynamic ref count to:" << ret << " for ptr:" << device_ptr();
+    return;
+  }
+  MS_LOG(EXCEPTION) << "The dynamic reference count is:" << ref_cnt_->dynamic_ref_count_
+                    << ", and can't add: " << increase_cnt << " more.";
+}
+void KernelTensor::IncreaseDynamicRefCount(const std::string &op_object) {
+  if (ref_cnt_->dynamic_ref_count_ < INT32_MAX) {
+    auto ret = ++ref_cnt_->dynamic_ref_count_;
+    MS_LOG(DEBUG) << op_object << " increases dynamic ref count to:" << ret << " for ptr:" << device_ptr();
+  }
+}
+int32_t KernelTensor::DecreaseDynamicRefCount(const std::string &op_object) {
+  if (ref_cnt_->dynamic_ref_count_ <= 0) {
+    MS_LOG(EXCEPTION) << "The dynamic reference count is invalid value:" << ref_cnt_->dynamic_ref_count_;
+  }
+  auto ret = --ref_cnt_->dynamic_ref_count_;
+  MS_LOG(DEBUG) << op_object << " The dynamic ref count decreases to:" << ret << " for ptr:" << device_ptr();
+  return ret;
+}
+
+// New ref count interface.
+void KernelTensor::IncreaseNewRefCount(size_t i) {
+  if (ref_cnt_->new_ref_count_ < SIZE_MAX) {
+    ref_cnt_->new_ref_count_ += i;
+  }
+}
+size_t KernelTensor::DecreaseNewRefCount() {
+  if (ref_cnt_->new_ref_count_ == 0) {
+    MS_LOG(EXCEPTION) << "Failed to decrease ref count:" << this;
+  }
+  if (ref_cnt_->new_ref_count_ == SIZE_MAX) {
+    return SIZE_MAX;
+  }
+  return --ref_cnt_->new_ref_count_;
+}
+void KernelTensor::set_new_ref_count(size_t new_ref_count) { ref_cnt_->new_ref_count_ = new_ref_count; }
+size_t KernelTensor::new_ref_count() const { return ref_cnt_->new_ref_count_.load(); }
+
+void KernelTensor::set_pointer_ref_count(KernelTensor *const other) {
+  if (other->device_address() == nullptr) {
+    MS_LOG(WARNING) << "Kernel tensor: " << this << " has no device address.";
+  }
+  MS_LOG(DEBUG) << "Kernel tensor: " << this->ToString()
+                << ", set pointer ref count from kernel tensor: " << other->ToString();
+  auto other_device_address = other->device_address();
+  device_address_->set_device_pointer(other_device_address->device_pointer());
+  ref_cnt_ = other->ref_cnt_;
+}
 }  // namespace mindspore::kernel

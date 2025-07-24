@@ -1582,7 +1582,7 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
   auto graph_outputs = common::AnfAlgo::GetAllOutputWithIndex(func_graph->output());
   // map of output_node ptr and corresponding tensor, for same output condition
   // 1. same device_address; 2. io_index, same pointer_ref_count
-  mindspore::HashMap<PointerRefCountPtr, device::DeviceAddressPtr> output_node_tensor_map;
+  mindspore::HashMap<DevicePointerPtr, KernelTensorPtr> output_node_tensor_map;
   for (size_t i = 0; i < graph_outputs.size(); ++i) {
     const auto &[output_node, idx] = common::AnfAlgo::FetchRealNodeSkipMonadControl(graph_outputs[i]);
     if (HasAbstractMonad(output_node)) {
@@ -1619,19 +1619,18 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
       if (!Copy(tensor_device_address, output_addr)) {
         MS_LOG(EXCEPTION) << "Sync data error.";
       }
-    } else if (output_node_tensor_map[output_addr->pointer_ref_count()] != nullptr) {
+    } else if (output_node_tensor_map[output_addr->device_pointer()] != nullptr) {
       // create new device_address because they may have same ptr but different shape
-      auto device_address = output_node_tensor_map[output_addr->pointer_ref_count()];
-      tensor_device_address->set_pointer_ref_count(device_address->pointer_ref_count());
+      auto tmp_kernel_tensor = output_node_tensor_map[output_addr->device_pointer()];
+      kernel_tensor->set_pointer_ref_count(tmp_kernel_tensor.get());
     } else {
-      output_node_tensor_map[output_addr->pointer_ref_count()] = tensor_device_address;
-      output_addr->Swap(tensor_device_address.get());
+      output_node_tensor_map[output_addr->device_pointer()] = kernel_tensor;
+      output_kernel_tensor->Swap(kernel_tensor.get());
     }
 
-    MS_LOG(DEBUG) << "Create device tensor:" << tensor_device_address << ", size: " << kernel_tensor->size()
-                  << ", type:" << tensor_device_address->type_id() << ", ptr: " << tensor_device_address->GetPtr()
+    MS_LOG(DEBUG) << "Create kernel tensor:" << kernel_tensor->ToString()
                   << ", output node:" << output_node->fullname_with_scope() << " output index:" << idx
-                  << ", origin output device tensor: " << output_addr;
+                  << ", origin output kernel tensor: " << output_kernel_tensor->ToString();
 
     tensor_device_address->SetShapeVector(out_tensor->shape());
     out_tensor->set_device_address(tensor_device_address);

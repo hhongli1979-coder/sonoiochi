@@ -51,6 +51,10 @@ void MemoryManagerActor::AllocateMemory(const std::vector<KernelTensorPtr> *allo
       bool success = false;
       if (kernel_tensor->continuous_device_addresses() == nullptr) {
         success = device_context->device_res_manager_->AllocateMemory(device_tensor, kDefaultStreamIndex);
+        if (success) {
+          static std::string name = "Alloc memory";
+          kernel_tensor->IncreaseNewRefCount(name);
+        }
       } else {
         device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, from_aid.Name(), "ContinuousMemory", "", false);
 
@@ -92,6 +96,10 @@ void MemoryManagerActor::AllocateMemoryHP(const std::vector<KernelTensorPtr> *al
       bool success = false;
       if (kernel_tensor->continuous_device_addresses() == nullptr) {
         success = device_context->device_res_manager_->AllocateMemory(device_tensor, kDefaultStreamIndex);
+        if (success) {
+          static std::string name = "Alloc memory";
+          kernel_tensor->IncreaseNewRefCount(name);
+        }
       } else {
         MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
           << "Allocate continuous memory, device address : " << device_tensor << ".";
@@ -129,7 +137,7 @@ bool MemoryManagerActor::AllocateContinuousMemory(KernelTensor *kernel_tensor, c
       MS_EXCEPTION_IF_CHECK_FAIL(device_address->GetPtr() == nullptr, "Continuous memory conflicted.");
       device_address->set_ptr(device_addresses[i]);
       device_address->set_from_mem_pool(true);
-      device_address->IncreaseNewRefCount(from_aid.Name() + " alloc continue memory");
+      kernel_tensor->IncreaseNewRefCount(from_aid.Name() + " alloc continue memory");
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, from_aid.Name(),
                                                      memory::mem_pool::MemType::kContinuousMemory,
                                                      device_address->GetSize(), device_tensor);
@@ -266,6 +274,9 @@ void MemoryManagerActor::AllocateBatchMemory(const std::vector<KernelTensorPtr> 
       if (!device_context->device_res_manager_->AllocateMemory(device_tensor, kDefaultStreamIndex)) {
         SetOpContextMemoryAllocFail(from_aid.Name(), device_context, device_tensor->GetSize(), op_context);
         return;
+      } else {
+        static std::string name = "Alloc memory";
+        kernel_tensor->IncreaseNewRefCount(name);
       }
     } catch (const std::exception &e) {
       SetOpContextMemoryAllocFail(from_aid.Name(), device_context, device_tensor->GetSize(), op_context);
@@ -454,8 +465,8 @@ void MemoryManagerActor::FreeMemoryByRefCount(KernelTensor *const kernel_tensor,
     return;
   }
   const auto &device_tensor = kernel_tensor->device_address().get();
-  if (device_tensor->new_ref_count() != SIZE_MAX) {
-    if (device_tensor->new_ref_count() == 0) {
+  if (kernel_tensor->new_ref_count() != SIZE_MAX) {
+    if (kernel_tensor->new_ref_count() == 0) {
       const auto &node_with_index = device_tensor->GetNodeIndex();
       MS_LOG(EXCEPTION) << "Invalid new ref count:0 for decrease for kernel tensor:" << kernel_tensor->ToString()
                         << " node:"
@@ -468,7 +479,7 @@ void MemoryManagerActor::FreeMemoryByRefCount(KernelTensor *const kernel_tensor,
 
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
       << "Op:" << op_name << " decrease new ref count for:" << kernel_tensor->ToString();
-    if ((device_tensor->DecreaseNewRefCount(op_name) == 0) && device_tensor->IsPtrValid()) {
+    if ((kernel_tensor->DecreaseNewRefCount(op_name) == 0) && device_tensor->IsPtrValid()) {
       device_tensor->ClearUserData();
       MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
         << "Op:" << op_name << " free memory by the new reference count, kernel tensor:" << kernel_tensor->ToString()

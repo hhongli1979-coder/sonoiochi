@@ -442,9 +442,9 @@ void OutputActor::UpdateOutputDeviceAddress() {
     auto tensor_device_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
     MS_EXCEPTION_IF_NULL(tensor_device_address);
     // Update tensor device address by device tensor of output node.
-    tensor_device_address->set_original_ref_count(SIZE_MAX);
-    tensor_device_address->ResetRefCount();
-    tensor_device_address->set_dynamic_ref_count(INT32_MAX);
+    output_kernel_tensors_[i]->set_original_ref_count(SIZE_MAX);
+    output_kernel_tensors_[i]->ResetRefCount();
+    output_kernel_tensors_[i]->set_dynamic_ref_count(INT32_MAX);
     auto node_with_index = device_tensor->GetNodeIndex();
     tensor_device_address->SetNodeIndex(node_with_index.first, node_with_index.second);
     tensor_device_address->set_from_persistent_mem(device_tensor->from_persistent_mem());

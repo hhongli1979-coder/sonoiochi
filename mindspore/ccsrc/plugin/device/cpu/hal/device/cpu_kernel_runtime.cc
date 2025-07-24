@@ -253,7 +253,9 @@ void CPUKernelRuntime::BindInputTensorAddressPtr(const session::KernelGraph &ker
     if (!item->isa<Parameter>() || HasAbstractMonad(item)) {
       continue;
     }
-    auto address = AnfAlgo::GetMutableOutputAddr(item, 0);
+    auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(item, 0);
+    MS_EXCEPTION_IF_NULL(kernel_tensor);
+    auto address = kernel_tensor->device_address();
     auto tensor = inputs[input_idx];
     MS_EXCEPTION_IF_NULL(address);
     MS_EXCEPTION_IF_NULL(tensor);
@@ -283,7 +285,7 @@ void CPUKernelRuntime::BindInputTensorAddressPtr(const session::KernelGraph &ker
       common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(item, 0)}, {tensor_shape},
                                                   item.get());
     }
-    address->set_ref_count(INIT_NODE_REF);
+    kernel_tensor->set_ref_count(INIT_NODE_REF);
     if (common::AnfAlgo::IsParameterWeight(input_param)) {
       tensor->set_device_address(address);
     }
@@ -307,7 +309,6 @@ void CPUKernelRuntime::BindOutputTensorAddressPtr(const VectorRef *outputs) {
       if (address_ptr->type_id() == tensor->data_type_c() && tensor->sync_status() == kNoNeedSync) {
         address_ptr->SetDevicePtr(tensor->data_c());
       }
-      address_ptr->set_ref_count(INIT_NODE_REF);
     }
   }
 }
@@ -341,9 +342,9 @@ void CPUKernelRuntime::IncreaseSummaryRefCount(const session::NamedSummaryOutput
     for (auto &output_item : summary_outputs) {
       auto node = output_item.second.first;
       size_t index = IntToSize(output_item.second.second);
-      auto address = AnfAlgo::GetMutableOutputAddr(node, index);
-      MS_EXCEPTION_IF_NULL(address);
-      address->set_ref_count(address->ref_count() + 1);
+      auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(node, index);
+      MS_EXCEPTION_IF_NULL(kernel_tensor);
+      kernel_tensor->set_ref_count(kernel_tensor->ref_count() + 1);
     }
   }
 }
@@ -358,12 +359,12 @@ void CPUKernelRuntime::DecreaseSummaryRefCount(const session::NamedSummaryOutput
     for (auto &output_item : summary_outputs) {
       auto node = output_item.second.first;
       size_t index = IntToSize(output_item.second.second);
-      auto address = AnfAlgo::GetMutableOutputAddr(node, index);
-      MS_EXCEPTION_IF_NULL(address);
-      address->DecreaseRefCount();
-      if (address->ref_count() == 0 && address->GetDevicePtr() != nullptr) {
-        cpu_mem_manager->MemFree(address->GetDevicePtr());
-        address->SetDevicePtr(nullptr);
+      auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(node, index);
+      MS_EXCEPTION_IF_NULL(kernel_tensor);
+      kernel_tensor->DecreaseRefCount();
+      if (kernel_tensor->ref_count() == 0 && kernel_tensor->device_ptr() != nullptr) {
+        cpu_mem_manager->MemFree(kernel_tensor->device_ptr());
+        kernel_tensor->set_device_ptr(nullptr);
       }
     }
   }
@@ -454,21 +455,21 @@ void CPUKernelRuntime::RunKernel(const CNodePtr &kernel, bool iter_dump_flag, ui
     MS_EXCEPTION_IF_NULL(kernel);
     size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel);
     for (size_t i = 0; i < input_num; ++i) {
-      auto address = AnfAlgo::GetPrevNodeMutableOutputAddr(kernel, i);
-      MS_EXCEPTION_IF_NULL(address);
-      address->DecreaseRefCount();
-      if (address->ref_count() == 0 && address->GetDevicePtr() != nullptr) {
-        cpu_mem_manager->MemFree(address->GetDevicePtr());
-        address->SetDevicePtr(nullptr);
+      auto kernel_tensor = AnfAlgo::GetPrevNodeOutputKernelTensor(kernel, i);
+      MS_EXCEPTION_IF_NULL(kernel_tensor);
+      kernel_tensor->DecreaseRefCount();
+      if (kernel_tensor->ref_count() == 0 && kernel_tensor->device_ptr() != nullptr) {
+        cpu_mem_manager->MemFree(kernel_tensor->device_ptr());
+        kernel_tensor->set_device_ptr(nullptr);
       }
     }
     for (size_t i = 0; i < kernel_mod->GetWorkspaceSizeList().size(); ++i) {
-      auto address = AnfAlgo::GetWorkspaceAddr(kernel, i);
-      MS_EXCEPTION_IF_NULL(address);
-      address->DecreaseRefCount();
-      if (address->ref_count() == 0 && address->GetDevicePtr() != nullptr) {
-        cpu_mem_manager->MemFree(address->GetDevicePtr());
-        address->SetDevicePtr(nullptr);
+      auto kernel_tensor = AnfAlgo::GetWorkspaceKernelTensor(kernel, i);
+      MS_EXCEPTION_IF_NULL(kernel_tensor);
+      kernel_tensor->DecreaseRefCount();
+      if (kernel_tensor->ref_count() == 0 && kernel_tensor->device_ptr() != nullptr) {
+        cpu_mem_manager->MemFree(kernel_tensor->device_ptr());
+        kernel_tensor->set_device_ptr(nullptr);
       }
     }
   }
@@ -486,16 +487,16 @@ bool CPUKernelRuntime::Run(const session::KernelGraph &kernel_graph, bool) {
     for (const auto &kernel : kernels) {
       size_t input_num = common::AnfAlgo::GetInputTensorNum(kernel);
       for (size_t i = 0; i < input_num; ++i) {
-        auto address = AnfAlgo::GetPrevNodeMutableOutputAddr(kernel, i);
-        MS_EXCEPTION_IF_NULL(address);
-        address->set_ref_count(address->ref_count() + 1);
+        auto kernel_tensor = AnfAlgo::GetPrevNodeOutputKernelTensor(kernel, i);
+        MS_EXCEPTION_IF_NULL(kernel_tensor);
+        kernel_tensor->set_ref_count(kernel_tensor->ref_count() + 1);
       }
       auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
       MS_EXCEPTION_IF_NULL(kernel_mod);
       for (size_t i = 0; i < kernel_mod->GetWorkspaceSizeList().size(); ++i) {
-        auto address = AnfAlgo::GetWorkspaceAddr(kernel, i);
-        MS_EXCEPTION_IF_NULL(address);
-        address->set_ref_count(address->ref_count() + 1);
+        auto kernel_tensor = AnfAlgo::GetWorkspaceKernelTensor(kernel, i);
+        MS_EXCEPTION_IF_NULL(kernel_tensor);
+        kernel_tensor->set_ref_count(kernel_tensor->ref_count() + 1);
       }
     }
   }
