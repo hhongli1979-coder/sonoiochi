@@ -50,7 +50,7 @@ class AscendDeviceResManager : public DeviceResManager {
 
   DeviceAddressPtr CreateDeviceAddress() const override;
   DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format,
-                                       TypeId type_id, const std::string &device_name, uint32_t device_id,
+                                       TypeId type_id, const std::string &device_name,
                                        uint32_t stream_id) const override;
 
   bool LoadCollectiveCommLib() override;
