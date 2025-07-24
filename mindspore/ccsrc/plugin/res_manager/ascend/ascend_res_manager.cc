@@ -409,29 +409,35 @@ bool AscendResManager::IsEnableVmm() const { return AscendVmmAdapter::GetInstanc
 
 bool AscendResManager::AllocateMemory(DeviceAddress *const &address, uint32_t stream_id) const {
   MS_EXCEPTION_IF_NULL(address);
-  MS_EXCEPTION_IF_NULL(mem_manager_);
-
-  if (address->pointer_ref_count()->ptr() != nullptr) {
-    MS_LOG(ERROR) << "Memory leak detected!";
-    return false;
-  }
-
-  AscendHalManager::GetInstance().SetContext(device_id_);
-
+  std::shared_ptr<AddressAllocator> allocator = address->allocator();
   void *device_ptr = nullptr;
 
-  if (stream_id == UINT32_MAX) {
-    stream_id = address->stream_id();
+  if (allocator == nullptr) {
+    MS_EXCEPTION_IF_NULL(mem_manager_);
+
+    if (address->pointer_ref_count()->ptr() != nullptr) {
+      MS_LOG(ERROR) << "Memory leak detected!";
+      return false;
+    }
+
+    AscendHalManager::GetInstance().SetContext(device_id_);
+
+    if (stream_id == UINT32_MAX) {
+      stream_id = address->stream_id();
+    }
+
+    const auto &hete_info = address->heterogeneous_info();
+
+    if (hete_info != nullptr) {
+      address->IncreaseNewRefCount();
+      return AllocateForHete(address, hete_info);
+    }
+    device_ptr = mem_manager_->MallocMemFromMemPool(address->GetSize(), address->from_persistent_mem(),
+                                                    address->need_recycle(), stream_id);
+  } else {
+    device_ptr = allocator->Alloc(address->GetSize(), stream_id);
   }
 
-  const auto &hete_info = address->heterogeneous_info();
-
-  if (hete_info != nullptr) {
-    address->IncreaseNewRefCount();
-    return AllocateForHete(address, hete_info);
-  }
-  device_ptr = mem_manager_->MallocMemFromMemPool(address->GetSize(), address->from_persistent_mem(),
-                                                  address->need_recycle(), stream_id);
   if (!device_ptr) {
     return false;
   }
@@ -631,6 +637,7 @@ DeviceAddressPtr AscendResManager::CreateDeviceAddress() const {
   auto device_address = std::make_shared<AscendDeviceAddress>();
   device_address->set_device_name(ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
   device_address->set_device_id(ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID));
+  device_address->SetAllocator(mem_manager_);
   return device_address;
 }
 
@@ -651,6 +658,7 @@ DeviceAddressPtr AscendResManager::CreateDeviceAddress(void *ptr, size_t size, c
   auto device_address = std::make_shared<AscendDeviceAddress>(ptr, size, shape_vector, format, type_id,
                                                               real_device_name, real_device_id, stream_id);
   device_address->set_user_data(user_data);
+  device_address->SetAllocator(mem_manager_);
   return device_address;
 }
 
