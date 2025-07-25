@@ -430,10 +430,13 @@ bool AscendResManager::AllocateMemory(DeviceAddress *const &address, uint32_t st
     address->IncreaseNewRefCount();
     return AllocateForHete(address, hete_info);
   }
-  device_ptr = mem_manager_->MallocMemFromMemPool(address->GetSize(), address->from_persistent_mem(),
-                                                  address->need_recycle(), stream_id);
-  if (!device_ptr) {
-    return false;
+
+  if (MS_LIKELY(address->GetSize() != 0)) {
+    device_ptr = mem_manager_->MallocMemFromMemPool(address->GetSize(), address->from_persistent_mem(),
+                                                    address->need_recycle(), stream_id);
+    if (!device_ptr) {
+      return false;
+    }
   }
 
   address->set_ptr(device_ptr);

@@ -975,7 +975,10 @@ void AscendDeviceAddress::CopyDeviceToHost(void *dst, uint64_t size, bool sync_o
     }
     SyncMemory(dst, hete_info_->host_ptr_, size, ACL_MEMCPY_HOST_TO_HOST, nullptr, sync_on_demand);
   } else {
-    if (GetDevicePtr() == nullptr) {
+    if (MS_UNLIKELY(GetDevicePtr() == nullptr)) {
+      if (size == 0) {
+        return;
+      }
       MS_LOG(EXCEPTION) << "Invalid device ptr for device address:" << this;
     }
     SyncMemory(dst, GetDevicePtr(), size, ACL_MEMCPY_DEVICE_TO_HOST, nullptr, sync_on_demand);
@@ -995,7 +998,12 @@ void AscendDeviceAddress::CopyHostToDevice(const void *src, uint64_t size,
     }
     SyncMemory(hete_info_->host_ptr_, src, size, ACL_MEMCPY_HOST_TO_HOST, tensor_data);
   } else {
-    MS_EXCEPTION_IF_NULL(GetDevicePtr());
+    if (MS_UNLIKELY(GetDevicePtr() == nullptr)) {
+      if (size == 0) {
+        return;
+      }
+      MS_LOG(EXCEPTION) << "Invalid device ptr for device address:" << this;
+    }
     if (type_id() == kObjectTypeString) {
       // NOTE: For string type, ge::StringHead.len does not include '\0', since kernel_tensor allocated size including
       // '\0', see method `CreateDeviceAddressForScalarAndString` defined in `device_address_utils.cc`, and method
