@@ -1497,6 +1497,11 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
     MS_EXCEPTION_IF_NULL(device_tensors[0]);
     auto host_tensor_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
     if ((device_tensors[0] == host_tensor_address) || (device_tensors[0]->IsPtrValid())) {
+      MS_VLOG(50008) << "continue " << front_parameter->fullname_with_scope();
+      auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+        {device_tensors[0]->device_name(), device_tensors[0]->device_id()});
+      SetStorageInfo(tensor, device_tensors[0], device_context, front_parameter);
+      MS_VLOG(50010) << "555 front_parameter=" << front_parameter->fullname_with_scope();
       continue;
     }
 
