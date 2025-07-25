@@ -491,6 +491,71 @@ bool SkipHostInputNode(const AnfNodePtr &node, bool is_dvm) {
   return false;
 }
 
+bool StaticShapeCluster::CanClusterableOp(const AnfNodePtr &node, const std::vector<PrimitivePtr> &op_list) {
+  if (AnfUtils::IsGraphKernel(node)) {
+    auto sub_graph = GetCNodeFuncGraph(node);
+    if (auto type = sub_graph->get_attr("composite_type")) {
+      if (GetValue<std::string>(type) == "inplace_assign_builder") {
+        return false;
+      }
+    }
+    return true;
+  }
+  if (GkUtils::IsKeepBasicNode(node)) {
+    return false;
+  }
+  bool is_dvm = (GraphKernelFlags::GetInstance().kernel_generator == "DVM");
+  if (!is_dvm && common::AnfAlgo::IsDynamicShape(node)) {
+    return false;
+  }
+  bool node_in_oplist = std::any_of(op_list.begin(), op_list.end(),
+                                    [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); });
+  if (!node_in_oplist) {
+    return false;
+  }
+
+  auto cb = Callback::Instance();
+  MS_EXCEPTION_IF_NULL(cb);
+  // if node's output type is complex64 or complex128, cannot be added to the cluster list.
+  auto node_output_type = cb->GetOutputType(node, 0);
+  if (node_output_type == kNumberTypeComplex64 || node_output_type == kNumberTypeComplex128) {
+    return false;
+  }
+  if (IsPrimitiveCNode(node, prim::kPrimCast)) {
+    auto node_input_type = cb->GetInputType(node, 0);
+    if ((node_input_type == kNumberTypeComplex64) || (node_input_type == kNumberTypeComplex128)) {
+      return false;
+    }
+  }
+
+  if (is_dvm && !DvmSupported(node)) {
+    return false;
+  }
+
+  if (IsPrimitiveCNode(node, prim::kPrimReshape)) {
+    auto output_format = cb->GetOutputFormat(node, 0);
+    if (output_format != kOpFormat_DEFAULT) {
+      auto primitive = GetCNodePrimitive(node);
+      MS_EXCEPTION_IF_NULL(primitive);
+      primitive = primitive->Clone();
+      // format attr used by ReshapeOp::InferFormat
+      primitive->AddAttr("format", MakeValue(output_format));
+      auto cnode = node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      cnode->set_input(kAnfPrimitiveIndex, NewValueNode(primitive));
+    }
+  }
+  if (!ValueDependOpUtils::IsConstInput(node)) {
+    return false;
+  }
+  if (SkipHostInputNode(node, is_dvm)) {
+    // this node can be fused with input host ops by kernelpacket
+    return false;
+  }
+
+  return !GkUtils::InplaceWithViewInputs(node);
+}
+
 bool StaticShapeCluster::IsClusterableOp(const AnfNodePtr &node) {
   if (AnfUtils::IsGraphKernel(node)) {
     auto sub_graph = GetCNodeFuncGraph(node);
