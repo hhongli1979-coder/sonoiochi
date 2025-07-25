@@ -21,6 +21,13 @@
 #include <arm_neon.h>
 #endif
 
+#ifdef __GNUC__
+#pragma message("qzhy message __GNUC__ version is ")
+#pragma message(__GNUC__)
+#else
+#pragma message("qzhy message __GNUC__ not defined ")
+
+#endif
 #ifdef ENABLE_ARM64
 inline void Int8ToFp32_arm64(const int8_t *quant_values, float *dst, float scale, int32_t zp, int size) {
   asm volatile(
