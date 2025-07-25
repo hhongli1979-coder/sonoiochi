@@ -35,7 +35,7 @@ inline std::string FindFileWithRecursion(const std::string &parent_dir, const st
   }
   DIR *dir = opendir(parent_dir.c_str());
   if (dir == nullptr) {
-    MS_LOG(ERROR) << "Can't open dir " << parent_dir;
+    MS_LOG(ERROR) << "Can't open dir.";
     return "";
   }
   dirent *ent = readdir(dir);
@@ -126,8 +126,8 @@ inline Status DLSoOpen(const std::string &dl_path, const std::string &func_name,
   };
   if (*handle == nullptr) {
     auto error = get_dl_error();
-    MS_LOG(WARNING) << "dlopen " << dl_path << " failed, error: " << error;
-    return Status(kMEFailed, "dlopen " + dl_path + " failed, error: " + error);
+    MS_LOG(WARNING) << "dlopen failed, error: " << error;
+    return Status(kMEFailed, "dlopen failed, error: " + error);
   }
   if (!func_name.empty()) {
     if (function == nullptr) {
@@ -137,8 +137,8 @@ inline Status DLSoOpen(const std::string &dl_path, const std::string &func_name,
     *function = dlsym(*handle, func_name.c_str());
     if (*function == nullptr) {
       auto error = get_dl_error();
-      MS_LOG(WARNING) << "Could not find " + func_name + " in " + dl_path + ", error: " << error;
-      return Status(kMEFailed, "Could not find " + func_name + " in " + dl_path + ", error: " + error);
+      MS_LOG(WARNING) << "Could not find func_name in dl_path , error: " << error;
+      return Status(kMEFailed, "Could not find func_name in dl_path , error: " + error);
     }
   }
   return kSuccess;
@@ -164,8 +164,8 @@ inline Status DLSoSym(const std::string &dl_path, void *handle, const std::strin
   *function = dlsym(handle, func_name.c_str());
   if (*function == nullptr) {
     auto error = get_dl_error();
-    MS_LOG(WARNING) << "Could not find " + func_name + " in " + dl_path + ", error: " << error;
-    return Status(kMEFailed, "Could not find " + func_name + " in " + dl_path + ", error: " + error);
+    MS_LOG(WARNING) << "Could not find func_name in dl_path , error: " << error;
+    return Status(kMEFailed, "Could not find func_name in dl_path , error: " + error);
   }
   return kSuccess;
 }

@@ -53,7 +53,7 @@ std::string CustomConfigManager::RealPath(const char *path) {
   }
   char *real_path = realpath(path, resolved_path.get());
   if (real_path == nullptr || strlen(real_path) == 0) {
-    MS_LOG(ERROR) << "file path is not valid : " << path;
+    MS_LOG(ERROR) << "file path is not valid";
     return "";
   }
   std::string res = resolved_path.get();
@@ -102,7 +102,7 @@ int CustomConfigManager::UpdateConfig(const std::map<std::string, std::string> &
     }
     auto acl_config_file = RealPath(acl_config_file_.c_str());
     if (acl_config_file.empty()) {
-      MS_LOG(ERROR) << "Get realpath failed, AclConfigPath is " << acl_config_file;
+      MS_LOG(ERROR) << "Get realpath failed, please check your acl config file.";
       return RET_ERROR;
     }
   }

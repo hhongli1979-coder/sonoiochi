@@ -172,16 +172,16 @@ std::vector<int> NUMAAdapter::GetCPUList(int node_id) {
   std::string cpu_list_file = kNodeBase + std::to_string(node_id) + "/cpulist";
   std::ifstream cpu_list_ifs(cpu_list_file);
   if (!cpu_list_ifs.good()) {
-    MS_LOG(ERROR) << "file: " << cpu_list_file << " is not exist";
+    MS_LOG(ERROR) << "cpu_list_file is not exist";
     return cpu_list;
   }
   if (!cpu_list_ifs.is_open()) {
-    MS_LOG(ERROR) << "file: " << cpu_list_file << " open failed";
+    MS_LOG(ERROR) << "cpu_list_file open failed";
     return cpu_list;
   }
   std::string line;
   if (!std::getline(cpu_list_ifs, line)) {
-    MS_LOG(ERROR) << cpu_list_file << " getline failed!";
+    MS_LOG(ERROR) << "getline failed from cpu_list_file!";
     return cpu_list;
   }
   lite::Trim(&line);
