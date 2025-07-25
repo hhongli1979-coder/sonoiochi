@@ -28,6 +28,9 @@ from mindspore._c_expression.np_dtypes import np_dtype_valid
 
 if np_dtype_valid(False):
     from mindspore._c_expression.np_dtypes import bfloat16 as np_bfloat16
+    from mindspore._c_expression.np_dtypes import float8_e5m2 as np_float8_e5m2
+    from mindspore._c_expression.np_dtypes import float8_e4m3fn as np_float8_e4m3fn
+    from mindspore._c_expression.np_dtypes import hifloat8 as np_hifloat8
 
 # bool, int, float are not defined in __all__ to avoid conflict with built-in types.
 __dtype__ = [
@@ -317,10 +320,10 @@ def _dtype_to_nptype(type_):
         complex64: np.complex64,
         complex128: np.complex128,
     }
-    if type_ == bfloat16:
+    if type_ in (bfloat16, float8_e4m3fn, float8_e5m2, hifloat8):
         if not np_dtype_valid(True):
             raise TypeError(
-                "The Numpy bfloat16 data type is not supported now, please ensure that the current "
+                "The Numpy bfloat16/float8 data type is not supported now, please ensure that the current "
                 "Numpy version is not less than the version when the mindspore is compiled, "
                 "and the major versions are same."
             )

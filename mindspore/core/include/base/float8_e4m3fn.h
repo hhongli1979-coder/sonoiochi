@@ -33,7 +33,6 @@ class Float8_e4m3fn {
   static constexpr uint8_t exponent_mask = 0x7C;
   static constexpr uint8_t mantissa_mask = 0x03;
   static constexpr uint8_t sign_mask = 0x80;
-  static constexpr uint8_t inf_value = 0x7C;
   static constexpr uint8_t nan_value = 0x7F;
   static constexpr uint8_t true_value = 0x04;
   static constexpr uint32_t f32_inf_value = 0x7F800000;
@@ -204,7 +203,7 @@ inline Float8_e4m3fn operator/(const Float8_e4m3fn &a, size_t b) {
 }
 
 inline Float8_e4m3fn operator-(const Float8_e4m3fn &a) {
-  constexpr uint16_t sign_mask = 0x8000;
+  constexpr uint8_t sign_mask = 0x80;
   return Float8_e4m3fn::FromRaw(a.int_value() ^ sign_mask);
 }
 
@@ -260,5 +259,33 @@ struct numeric_limits<volatile mindspore::Float8_e4m3fn> : private numeric_limit
 template <>
 struct numeric_limits<const volatile mindspore::Float8_e4m3fn> : private numeric_limits<mindspore::Float8_e4m3fn> {};
 }  // namespace std
+
+// Implements standard math functions for float8_e4m3fn.
+inline bool(isinf)(const float8_e4m3fn &a) {
+  return (a.int_value() & float8_e4m3fn::value_mask) == float8_e4m3fn::nan_value;
+}
+inline bool(isnan)(const float8_e4m3fn &a) {
+  return (a.int_value() & float8_e4m3fn::value_mask) == float8_e4m3fn::nan_value;
+}
+inline bool(isfinite)(const float8_e4m3fn &a) { return !(isinf(a)) && !(isnan(a)); }
+inline float8_e4m3fn abs(const float8_e4m3fn &a) {
+  return float8_e4m3fn::FromRaw(a.int_value() & float8_e4m3fn::value_mask);
+}
+inline float8_e4m3fn exp(const float8_e4m3fn &a) { return float8_e4m3fn(::expf(static_cast<float>(a))); }
+inline float8_e4m3fn log(const float8_e4m3fn &a) { return float8_e4m3fn(::logf(static_cast<float>(a))); }
+inline float8_e4m3fn log1p(const float8_e4m3fn &a) { return float8_e4m3fn(::log1pf(static_cast<float>(a))); }
+inline float8_e4m3fn log10(const float8_e4m3fn &a) { return float8_e4m3fn(::log10f(static_cast<float>(a))); }
+inline float8_e4m3fn sqrt(const float8_e4m3fn &a) { return float8_e4m3fn(::sqrtf(static_cast<float>(a))); }
+inline float8_e4m3fn sin(const float8_e4m3fn &a) { return float8_e4m3fn(::sinf(static_cast<float>(a))); }
+inline float8_e4m3fn cos(const float8_e4m3fn &a) { return float8_e4m3fn(::cosf(static_cast<float>(a))); }
+inline float8_e4m3fn tan(const float8_e4m3fn &a) { return float8_e4m3fn(::tanf(static_cast<float>(a))); }
+inline float8_e4m3fn tanh(const float8_e4m3fn &a) { return float8_e4m3fn(::tanhf(static_cast<float>(a))); }
+inline float8_e4m3fn floor(const float8_e4m3fn &a) { return float8_e4m3fn(::floorf(static_cast<float>(a))); }
+inline float8_e4m3fn ceil(const float8_e4m3fn &a) { return float8_e4m3fn(::ceilf(static_cast<float>(a))); }
+inline float8_e4m3fn(min)(const float8_e4m3fn &a, const float8_e4m3fn &b) { return b < a ? b : a; }
+inline float8_e4m3fn(max)(const float8_e4m3fn &a, const float8_e4m3fn &b) { return a < b ? b : a; }
+inline float8_e4m3fn pow(const float8_e4m3fn &a, const float8_e4m3fn &b) {
+  return float8_e4m3fn(::powf(static_cast<float>(a), static_cast<float>(b)));
+}
 
 #endif  // MINDSPORE_CORE_BASE_FLOAT8_E4M3FN_H_

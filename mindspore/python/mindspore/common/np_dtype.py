@@ -18,8 +18,9 @@
 
 from mindspore._c_expression.np_dtypes import np_dtype_valid
 if np_dtype_valid(True):
-    from mindspore._c_expression.np_dtypes import bfloat16 # pylint: disable=unused-import
+    # pylint: disable=unused-import
+    from mindspore._c_expression.np_dtypes import bfloat16, float8_e5m2, float8_e4m3fn, hifloat8
 
 __all__ = []
 if np_dtype_valid(False):
-    __all__.extend(["bfloat16"])
+    __all__.extend(["bfloat16", "float8_e5m2", "float8_e4m3fn", "hifloat8"])

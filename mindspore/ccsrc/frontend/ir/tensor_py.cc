@@ -101,8 +101,6 @@ static TypeId GetDataType(const py::buffer_info &buf) {
         break;
       case '?':
         return TypeId::kNumberTypeBool;
-      case 'E':
-        return TypeId::kNumberTypeBFloat16;
       default:
         break;
     }
@@ -114,6 +112,14 @@ static TypeId GetDataType(const py::buffer_info &buf) {
       return TypeId::kNumberTypeComplex64;
     } else if (buf.format == "Zd") {
       return TypeId::kNumberTypeComplex128;
+    } else if (buf.format == "VE") {
+      return TypeId::kNumberTypeBFloat16;
+    } else if (buf.format == "f5") {
+      return TypeId::kNumberTypeFloat8E5M2;
+    } else if (buf.format == "V4") {
+      return TypeId::kNumberTypeFloat8E4M3FN;
+    } else if (buf.format == "Vh") {
+      return TypeId::kNumberTypeHiFloat8;
     }
   }
   MS_LOG(WARNING) << "Unsupported DataType format " << buf.format << ", item size " << buf.itemsize;
@@ -125,7 +131,13 @@ static std::string GetPyTypeFormat(TypeId data_type) {
     case TypeId::kNumberTypeFloat16:
       return "e";
     case TypeId::kNumberTypeBFloat16:
-      return "E";
+      return "VE";
+    case TypeId::kNumberTypeFloat8E5M2:
+      return "f5";
+    case TypeId::kNumberTypeFloat8E4M3FN:
+      return "V4";
+    case TypeId::kNumberTypeHiFloat8:
+      return "Vh";
     case TypeId::kNumberTypeFloat32:
       return py::format_descriptor<float>::format();
     case TypeId::kNumberTypeFloat64:
@@ -223,7 +235,14 @@ class TensorDataNumpy : public TensorData {
   py::array py_array(const py::handle &owner = py::str()) const {
     py::gil_scoped_acquire acquire;
     py::dtype np_dtype =
-      (buffer()->format == "E") ? py::detail::npy_format_descriptor<bfloat16>::dtype() : py::dtype(*buffer());
+      (buffer()->format == "VE")
+        ? py::detail::npy_format_descriptor<bfloat16>::dtype()
+        : ((buffer()->format == "f5")
+             ? py::detail::npy_format_descriptor<float8_e5m2>::dtype()
+             : ((buffer()->format == "V4")
+                  ? py::detail::npy_format_descriptor<float8_e4m3fn>::dtype()
+                  : ((buffer()->format == "Vh") ? py::detail::npy_format_descriptor<hifloat8>::dtype()
+                                                : py::dtype(*buffer()))));
     return py::array(np_dtype, buffer()->shape, buffer()->strides, buffer()->ptr, owner);
   }
 
@@ -278,19 +297,41 @@ class PersistentTensorDataNumpy : public TensorDataNumpy {
 
 py::buffer_info TensorPybind::GetPyBufferFromPyArray(const py::array &input) {
   py::buffer_info buf;
+  const int NPY_UBYTE = 2;
+  const int NPY_USHORT = 4;
+  const int NPY_USERDEF = 256;
+
+  // For bfloat16/float8_e5m2/float8_e4m3fn/hifloat8, modify descr->type_num to support acquiring
+  // buffer_info from numpy.
   auto descr = py::detail::array_descriptor_proxy(py::detail::array_proxy(input.ptr())->descr);
-  // For bfloat16, modify descr->type_num to support acquiring buffer_info from numpy.
-  if (descr->type == 'E') {
-    // convert descr->type_num from E(NPY_BFLOAT16) to H(NPY_USHORT)
-    const int NPY_USHORT = 4;
-    int orig_type_num = descr->type_num;
-    descr->type_num = NPY_USHORT;
-    // acquire buffer_info with type of NPY_USHORT
-    buf = input.request();
-    // convert buffer_info.format from H(NPY_USHORT) to E(NPY_BFLOAT16)
-    buf.format = "E";
-    // change back descr->type_num
-    descr->type_num = orig_type_num;
+  if (descr->type_num >= NPY_USERDEF && descr->kind == 'V' && descr->type == 'E') {
+    // bfloat16
+    int orig_type_num = descr->type_num;  // type_num of custom type is >= NPY_USERDEF
+    descr->type_num = NPY_USHORT;         // convert descr->type_num to NPY_USHORT
+    buf = input.request();                // acquire buffer_info with type of NPY_USHORT
+    buf.format = "VE";                    // convert buffer_info.format from H(NPY_USHORT) to VE(NPY_BFLOAT16)
+    descr->type_num = orig_type_num;      // change back descr->type_num
+  } else if (descr->type_num >= NPY_USERDEF && descr->kind == 'f' && descr->type == '5') {
+    // float8_e5m2
+    int orig_type_num = descr->type_num;  // type_num of custom type is >= NPY_USERDEF
+    descr->type_num = NPY_UBYTE;          // convert descr->type_num to NPY_UBYTE
+    buf = input.request();                // acquire buffer_info with type of NPY_UBYTE
+    buf.format = "f5";                    // convert buffer_info.format from B(NPY_UBYTE) to f5(NPY_FLOAT8_E5M2)
+    descr->type_num = orig_type_num;      // change back descr->type_num
+  } else if (descr->type_num >= NPY_USERDEF && descr->kind == 'V' && descr->type == '4') {
+    // float8_e4m3fn
+    int orig_type_num = descr->type_num;  // type_num of custom type is >= NPY_USERDEF
+    descr->type_num = NPY_UBYTE;          // convert descr->type_num to NPY_UBYTE
+    buf = input.request();                // acquire buffer_info with type of NPY_UBYTE
+    buf.format = "V4";                    // convert buffer_info.format from B(NPY_UBYTE) to V4(NPY_FLOAT8_E4M3FN)
+    descr->type_num = orig_type_num;      // change back descr->type_num
+  } else if (descr->type_num >= NPY_USERDEF && descr->kind == 'V' && descr->type == 'h') {
+    // hifloat8
+    int orig_type_num = descr->type_num;  // type_num of custom type is >= NPY_USERDEF
+    descr->type_num = NPY_UBYTE;          // convert descr->type_num to NPY_UBYTE
+    buf = input.request();                // acquire buffer_info with type of NPY_UBYTE
+    buf.format = "Vh";                    // convert buffer_info.format from B(NPY_UBYTE) to Vh(NPY_HIFLOAT8)
+    descr->type_num = orig_type_num;      // change back descr->type_num
   } else {
     buf = input.request();
   }
@@ -666,6 +707,12 @@ py::object TensorPybind::Item(const TensorPtr &tensor) {
       return py::float_(py::cast(*static_cast<double *>(data)));
     case TypeId::kNumberTypeBFloat16:
       return py::float_(py::cast(*static_cast<bfloat16 *>(data)));
+    case TypeId::kNumberTypeFloat8E5M2:
+      return py::float_(py::cast(*static_cast<float8_e5m2 *>(data)));
+    case TypeId::kNumberTypeFloat8E4M3FN:
+      return py::float_(py::cast(*static_cast<float8_e4m3fn *>(data)));
+    case TypeId::kNumberTypeHiFloat8:
+      return py::float_(py::cast(*static_cast<hifloat8 *>(data)));
     case TypeId::kNumberTypeBool:
       return py::bool_(py::cast(*static_cast<bool *>(data)));
     case TypeId::kNumberTypeComplex64:
@@ -690,10 +737,12 @@ py::array TensorPybind::SyncAsNumpy(const Tensor &tensor) {
   {
     py::gil_scoped_release gil_release;
 
-    // BFloat16 may not be supported in numpy, detail numpy version info is notified in IsCustomNumpyTypeValid.
-    if (tensor.data_type() == kNumberTypeBFloat16 && !IsCustomNumpyTypeValid(true)) {
-      MS_EXCEPTION(TypeError) << "The Numpy bfloat16 data type is not supported now, please ensure that the current "
-                              << "Numpy version is not less than the version when the mindspore is compiled, "
+    // bfloat16/float8 may not be supported in numpy, detail numpy version info is notified in IsCustomNumpyTypeValid.
+    if ((tensor.data_type() == kNumberTypeBFloat16 || tensor.data_type() == kNumberTypeFloat8E5M2 ||
+         tensor.data_type() == kNumberTypeFloat8E4M3FN || tensor.data_type() == kNumberTypeHiFloat8) &&
+        !IsCustomNumpyTypeValid(true)) {
+      MS_EXCEPTION(TypeError) << "The Numpy bfloat16/float8 data type is not supported now, please ensure that the "
+                              << "current Numpy version is not less than the version when the mindspore is compiled, "
                               << "and the major versions are same.";
     }
 
@@ -719,9 +768,14 @@ py::array TensorPybind::AsNumpy(const Tensor &tensor) {
   }
   // Otherwise, create numpy array by buffer protocol.
   auto info = GetPyBufferInfo(tensor);
-  py::dtype np_dtype = (tensor.data_type() == kNumberTypeBFloat16)
-                         ? py::detail::npy_format_descriptor<bfloat16>::dtype()
-                         : py::dtype(info);
+  py::dtype np_dtype =
+    (info.format == "VE")
+      ? py::detail::npy_format_descriptor<bfloat16>::dtype()
+      : ((info.format == "f5")
+           ? py::detail::npy_format_descriptor<float8_e5m2>::dtype()
+           : ((info.format == "V4")
+                ? py::detail::npy_format_descriptor<float8_e4m3fn>::dtype()
+                : ((info.format == "Vh") ? py::detail::npy_format_descriptor<hifloat8>::dtype() : py::dtype(info))));
   return py::array(np_dtype, info.shape, info.strides, info.ptr, owner);
 }
 

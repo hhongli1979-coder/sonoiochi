@@ -23,6 +23,9 @@
 namespace py = pybind11;
 namespace mindspore {
 FRONTEND_EXPORT int GetBFloat16NpDType();
+FRONTEND_EXPORT int GetFloat8E5M2NpDType();
+FRONTEND_EXPORT int GetFloat8E4M3FNNpDType();
+FRONTEND_EXPORT int GetHiFloat8NpDType();
 FRONTEND_EXPORT bool IsCustomNumpyTypeValid(bool show_warning = false);
 FRONTEND_EXPORT void RegNumpyTypes(py::module *m);
 }  // namespace mindspore
