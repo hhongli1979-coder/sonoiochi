@@ -360,8 +360,10 @@ class ApiCachePool {
     device::ascend::aclOpExecutor **executor_addr = &executor;                                                         \
     uint64_t new_hash_id = hash_id;                                                                                    \
     if (HitCacheSingle(api_name, executor_addr, workspace_size_addr, &new_hash_id, args...)) {                         \
+      MS_LOG(DEBUG) << api_name << " hit cache, hash id: " << new_hash_id;                                             \
       return std::make_tuple(workspace_size, executor, release_func, new_hash_id, true);                               \
     }                                                                                                                  \
+    MS_LOG(DEBUG) << api_name << " miss cache, hash id: " << new_hash_id;                                              \
     auto init_mem_func = device::ascend::OpApiDefaultResource::GetInstance().init_mem_func();                          \
     if (init_mem_func) {                                                                                               \
       init_mem_func(nullptr, false);                                                                                   \
