@@ -123,6 +123,9 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
       MS_LOG(INFO) << "Strategies would be ignored in " << processor_context->parallel_mode
                    << ", shard() only valid in [semi_]auto_parallel.";
       root->set_flag(CHECK_SET_STRATEGY_VALID_ONCE_ONLY, true);
+      MS_EXCEPTION_IF_NULL(processor_context);
+      const auto &all_nodes = processor_context->all_nodes;
+      CheckpointStrategy(all_nodes, root);
     }
     return false;
   }

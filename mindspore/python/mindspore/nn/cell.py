@@ -61,6 +61,7 @@ from mindspore.parallel._utils import _init_auto_parallel_context, _clear_auto_p
 from mindspore._check_jit_forbidden_api import jit_forbidden_register
 from mindspore.common._register_for_recompute import recompute_registry
 from mindspore.common.jit_config import JitConfig
+from mindspore.parallel.strategy_info import _NetStrategyInfo
 
 _global_buffer_registration_hooks: Dict[int, Callable] = OrderedDict()
 _EXTRA_STATE_KEY_SUFFIX = "_extra_state"
@@ -3680,6 +3681,65 @@ class Cell(Cell_):
         all_ops = self._get_prims_recursively()
         for op in all_ops:
             op.place(role, rank_id)
+
+    def get_all_params_metadata(self, rank_id=None):
+        """
+        Get all params strategy info of specific rank strategy info in this cell.
+
+        Args:
+            rank_id (int, optional): The rank id of the process on which this cell will be launched.
+
+        Returns:
+            OrderedDict, return parameters dictionary of all rank or specific rank of the network.
+
+        Examples:
+        >>> from mindspore import nn
+        >>> from mindspore.train import Model
+        >>> from mindspore.parallel.auto_parallel import AutoParallel
+        >>> from mindspore.parallel.layout_exact import ShardedBase
+        >>>
+        >>> # Define the network structure of LeNet5. Refer to
+        >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
+        >>> with no_init_parameters():
+        >>>     net = LeNet5()
+        >>>     optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
+        >>> loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True)
+        >>> train_net = AutoParallel(net, parallel_mode="semi_auto")
+        >>> model = Model(network=train_net, loss_fn=loss, optimizer=optim, metrics=None)
+        >>> # Create the dataset taking MNIST as an example. Refer to
+        >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/mnist.py
+        >>> dataset = create_dataset()
+        >>> model.train(2, dataset)
+        >>> global_info = train_net.get_all_params_metadata()
+        >>> rank0_info = train_net.get_all_params_metadata(rank_id=0)
+        """
+        return _NetStrategyInfo(self).get_rank_layout(rank_id)
+
+    def get_cur_params_metadata(self):
+        """
+        Get parameters dictionary of cur rank of the network.
+
+        Examples:
+        >>> from mindspore import nn
+        >>> from mindspore.train import Model
+        >>> from mindspore.parallel.auto_parallel import AutoParallel
+        >>> from mindspore.parallel.layout_exact import ShardedBase
+        >>>
+        >>> # Define the network structure of LeNet5. Refer to
+        >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
+        >>> with no_init_parameters():
+        >>>     net = LeNet5()
+        >>>     optim = nn.Momentum(params=net.trainable_params(), learning_rate=0.1, momentum=0.9)
+        >>> loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True)
+        >>> train_net = AutoParallel(net, parallel_mode="semi_auto")
+        >>> model = Model(network=train_net, loss_fn=loss, optimizer=optim, metrics=None)
+        >>> # Create the dataset taking MNIST as an example. Refer to
+        >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/mnist.py
+        >>> dataset = create_dataset()
+        >>> model.train(2, dataset)
+        >>> local_info = train_net.get_cur_params_metadata()
+        """
+        return _NetStrategyInfo(self).get_local_rank_layout()
 
     def _get_attr_from_cell(self, network):
         if not isinstance(network, Cell):
