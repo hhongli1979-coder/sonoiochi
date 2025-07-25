@@ -1181,7 +1181,7 @@ def load_distributed_checkpoint(network, checkpoint_filenames=None, predict_stra
         ckpt_dict = ms.load_checkpoint(file_name, dec_key=dec_key, dec_mode=dec_mode)
         for param_name, param in ckpt_dict.items():
             param_total_dict[param_name][file_index] = param
-
+    # test
     param_dict = {}
     param_not_in_strategy = []
     param_not_in_ckpt = []
