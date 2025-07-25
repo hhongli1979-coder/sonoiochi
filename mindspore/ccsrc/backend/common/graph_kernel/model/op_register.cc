@@ -98,6 +98,7 @@ OP_REGISTER("TensorMove", ElemwiseOp);
 // broadcast ops
 OP_REGISTER("BroadcastTo", BroadcastOp);
 OP_REGISTER("Tile", BroadcastOp);
+OP_REGISTER("OneHot", OneHotOp);
 // reduce ops
 OP_REGISTER("ReduceSum", ReduceOp);
 OP_REGISTER("ReduceMax", ReduceOp);
@@ -113,7 +114,6 @@ OP_REGISTER("PadAkg", PadAkgOp);
 OP_REGISTER("UnPadAkg", UnPadAkgOp);
 OP_REGISTER("BatchMatMul", MatMulOp);
 OP_REGISTER("CumSum", OpaqueOp);
-OP_REGISTER("OneHot", OpaqueOp);
 OP_REGISTER("StridedSlice", StridedSliceOp);
 OP_REGISTER("StridedSliceOnnx", StridedSliceOnnxOp);
 OP_REGISTER("Concat", ConcatOp);
