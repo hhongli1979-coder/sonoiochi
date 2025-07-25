@@ -177,7 +177,7 @@ def test_hccl_all_to_all_v():
     Description: mpi run 2P case of 'alltoallv' communication operator.
     Expectation: success
     """
-    return_code = os.system("mpirun --allow-run-as-root -n 2 pytest -s test_all_to_all_v.py")
+    return_code = os.system("mpirun --allow-run-as-root -n 2 pytest -s all_to_all_v_c.py")
     assert return_code == 0
 
 
