@@ -1682,3 +1682,136 @@ def test_mutable_empty_list():
     net = Net()
     out = net(x, index)
     assert out == []
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_modify_mutable_scalar_attr():
+    """
+    Feature: Support mutable in graph.
+    Description: Set the scalar attr of cell to mutable and change it outside the graph.
+    Expectation: Get the correct result.
+    """
+
+    class Net(nn.Cell):
+        def __init__(self):
+            super(Net, self).__init__()
+            self.w = mutable(2)
+
+        def construct(self, x):
+            out = x * self.w
+            return out
+
+    x = Tensor([3])
+    net = Net()
+    output = net(x)
+    assert output == Tensor([6])
+    net.w = 3
+    output = net(x)
+    assert output == Tensor([9])
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_modify_mutable_scalar_attr_with_ctrl():
+    """
+    Feature: Support mutable in graph.
+    Description: Set the scalar attr of cell to mutable and change it outside the graph.
+    Expectation: Get the correct result.
+    """
+
+    class Net(nn.Cell):
+        def __init__(self):
+            super(Net, self).__init__()
+            self.w = mutable(2)
+
+        def construct(self, x):
+            if self.w > 2:
+                return x * 3
+            return x * 2
+
+    x = Tensor(3)
+    net = Net()
+    output = net(x)
+    assert output == Tensor(6)
+    net.w = 3
+    output = net(x)
+    assert output == Tensor(9)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_modify_mutable_tensor_attr():
+    """
+    Feature: Support mutable in graph.
+    Description: Set the tensor attr of cell to mutable and change it outside the graph.
+    Expectation: Get the correct result.
+    """
+
+    class Net(nn.Cell):
+        def __init__(self):
+            super(Net, self).__init__()
+            self.w = mutable(Tensor(2))
+
+        def construct(self, x):
+            out = x * self.w
+            return out
+
+    x = Tensor(3)
+    net = Net()
+    output = net(x)
+    assert output == Tensor(6)
+    net.w = Tensor(3)
+    output = net(x)
+    assert output == Tensor(9)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_modify_mutable_tensor_attr_with_ctrl():
+    """
+    Feature: Support mutable in graph.
+    Description: Set the tensor attr of cell to mutable and change it outside the graph.
+    Expectation: Get the correct result.
+    """
+
+    class Net(nn.Cell):
+        def __init__(self):
+            super(Net, self).__init__()
+            self.w = mutable(Tensor(2))
+
+        def construct(self, x):
+            if self.w > 2:
+                return x * 3
+            return x * 2
+
+    x = Tensor(3)
+    net = Net()
+    output = net(x)
+    assert output == Tensor(6)
+    net.w = Tensor(3)
+    output = net(x)
+    assert output == Tensor(9)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_modify_mutable_bool_attr():
+    """
+    Feature: Support mutable in graph.
+    Description: Set the bool attr of cell to mutable and change it outside the graph.
+    Expectation: Get the correct result.
+    """
+
+    class Net(nn.Cell):
+        def __init__(self):
+            super(Net, self).__init__()
+            self.w = mutable(False)
+
+        def construct(self, x):
+            if self.w:
+                return x * 3
+            return x * 2
+
+    x = Tensor(3)
+    net = Net()
+    output = net(x)
+    assert output == Tensor(6)
+    net.w = True
+    output = net(x)
+    assert output == Tensor(9)

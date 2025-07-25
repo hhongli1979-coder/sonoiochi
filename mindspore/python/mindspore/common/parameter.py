@@ -322,6 +322,7 @@ class Parameter(Tensor_):
         self.is_in_parallel = _is_in_auto_parallel_mode()
         self._pipeline_stage_list = []
         self.slice_num = 1
+        self.created_by_mutable = False
         if -1 in self.shape:
             raise ValueError(f"All shape elements of the Parameter must be positive. But got None.")
         if isinstance(default_input, (Tensor_, Tensor)):
@@ -387,8 +388,6 @@ class Parameter(Tensor_):
     @staticmethod
     def _get_parameter_new_args(data, rc, init_param=True):
         """Set `set_data` of current `Parameter`."""
-        if isinstance(data, bool):
-            raise ValueError('Parameter data can not be `bool`')
         if isinstance(data, Tensor):
             if not data.has_init:
                 if rc == 4:
@@ -406,6 +405,8 @@ class Parameter(Tensor_):
                 # do not init data while in auto parallel.
                 return (Tensor, None, data.dtype, get_slice_shape(data.dtype, data.shape), data.init)
             return (Tensor, data.init_data())
+        if isinstance(data, bool):
+            return (Tensor, data, mstype.bool_)
         if isinstance(data, int):
             return (Tensor, data, mstype.int32)
         if isinstance(data, float):
