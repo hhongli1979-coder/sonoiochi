@@ -218,6 +218,7 @@ DeprecatedInterface *AscendDeviceContext::GetDeprecatedInterface() {
 uint32_t AscendDeviceContext::GetDeviceCount() { return AscendHalManager::GetInstance().GetDeviceCount(); }
 
 std::string AscendDeviceContext::GetDeviceName(uint32_t) {
+  MS_LOG(WARNING) << "==TRON Call AscendDeviceContext::GetDeviceName!";
   const char *name = CALL_ASCEND_API(aclrtGetSocName);
   std::string device_name = (name == nullptr) ? "" : name;
   return device_name;
@@ -243,6 +244,7 @@ std::string AscendDeviceContext::GetPrecisionMode() {
 
 AscendDeviceProperties AscendDeviceContext::GetDeviceProperties(uint32_t) {
   AscendDeviceProperties device_properties;
+  MS_LOG(WARNING) << "==TRON Call AscendDeviceContext::GetDeviceProperties!";
   const char *name = CALL_ASCEND_API(aclrtGetSocName);
   device_properties.name = (name == nullptr) ? "" : name;
 
@@ -268,6 +270,7 @@ void SetContextSocVersion(MsContext *ctx) {
     {"Ascend910_9381", "ascend910_93"}, {"Ascend910_9382", "ascend910_93"}, {"Ascend910_9372", "ascend910_93"},
     {"Ascend910_9361", "ascend910_93"}, {"Ascend310P", "ascend310p"},       {"Ascend310P3", "ascend310p"},
     {"Ascend310B4", "ascend310b"},      {"Ascend310B1", "ascend310b"},      {"Ascend310", "ascend310"}};
+  MS_LOG(WARNING) << "==TRON Call SetContextSocVersion!";
   const char *soc_name_c = CALL_ASCEND_API(aclrtGetSocName);
   if (soc_name_c == nullptr) {
     MS_LOG(ERROR) << "Get soc name failed.";

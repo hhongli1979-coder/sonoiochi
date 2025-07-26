@@ -150,6 +150,7 @@ bool AscendDeprecatedInterface::IsTsdOpened(const std::shared_ptr<MsContext> &ms
 }
 
 bool AscendDeprecatedInterface::CheckIsAscend910Soc() {
+  MS_LOG(WARNING) << "==TRON Call AscendDeprecatedInterface::CheckIsAscend910Soc!";
   const char *soc_name_c = CALL_ASCEND_API(aclrtGetSocName);
   if (soc_name_c == nullptr) {
     return false;
