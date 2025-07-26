@@ -38,6 +38,7 @@
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "utils/file_utils.h"
 #include "utils/distributed_meta.h"
 #include "graph/def_types.h"
@@ -411,7 +412,7 @@ bool AscendResManager::AllocateMemory(DeviceAddress *const &address, uint32_t st
   MS_EXCEPTION_IF_NULL(mem_manager_);
 
   if (address->pointer_ref_count()->ptr() != nullptr) {
-    MS_LOG(ERROR) << "Memory leak detected!";
+    MS_LOG(ERROR) << "Memory leak detected in device address:" << address->ToString();
     return false;
   }
 
@@ -450,7 +451,7 @@ bool AscendResManager::AllocateForHete(mindspore::device::DeviceAddress *const &
   MS_EXCEPTION_IF_NULL(hete_info);
   if (hete_info->need_alloc_hete_res_ == NeedAllocateHeteRes::NeedHostMem) {
     if (hete_info->host_ptr_ != nullptr) {
-      MS_LOG(ERROR) << "Memory leak detected!";
+      MS_LOG(ERROR) << "Memory leak detected in device address:" << address->ToString();
       return false;
     }
     auto host_ptr = swap_manager_->AllocHostMemory(address->GetSize());
@@ -459,7 +460,7 @@ bool AscendResManager::AllocateForHete(mindspore::device::DeviceAddress *const &
   }
   if (hete_info->need_alloc_hete_res_ == NeedAllocateHeteRes::NeedDiskFile) {
     if (!hete_info->file_name_.empty()) {
-      MS_LOG(ERROR) << "Memory leak detected!";
+      MS_LOG(ERROR) << "Memory leak detected in device address:" << address->ToString();
       return false;
     }
     auto file_name = swap_manager_->GetSwapFileName(device_id_);
