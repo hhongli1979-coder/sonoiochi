@@ -581,7 +581,8 @@ class SideEffectFinder {
     }
 
     // Record the Partial callers and real func graph.
-    (void)partial_cnode_calls_.emplace(cnode, partial_real_func);
+    FuncGraphVector partial_real_funcs{partial_real_func};
+    (void)partial_cnode_calls_.emplace(cnode, partial_real_funcs);
 
     // Try to obtain the effect info of func graph.
     auto effect_info = ObtainEffectInfoForFuncGraph(partial_real_func);
@@ -634,20 +635,29 @@ class SideEffectFinder {
   void HandlePartialCalls() {
     for (auto &call : partial_cnode_calls_) {
       const auto &caller = call.first;
-      const auto &func_graph = call.second;
-      const auto &effect_info = ObtainEffectInfoForFuncGraph(func_graph);
+      const auto &func_graphs = call.second;
+      EffectInfo effect_info{EffectInfo::kDetected, false, false, false};
+      for (auto func : func_graphs) {
+        auto info = ObtainEffectInfoForFuncGraph(func);
+        effect_info.Merge(info);
+        MS_LOG(DEBUG) << "func_graph: " << func->ToString() << ", caller: " << caller->DebugString() << ", "
+                      << caller->abstract()->ToString() << ", effect_info: " << info.memory << "/" << info.io << "/"
+                      << info.load;
+      }
+
       MS_EXCEPTION_IF_NULL(caller->abstract());
-      MS_LOG(DEBUG) << "func_graph: " << func_graph->ToString() << ", caller: " << caller->DebugString() << ", "
-                    << caller->abstract()->ToString() << ", effect_info: " << effect_info.memory << "/"
-                    << effect_info.io << "/" << effect_info.load;
+
+      for (auto func_graph : func_graphs) {
+        auto parameters = func_graph->parameters();
+        // Setup monad parameters for func graph according the effect info.
+        if (effect_info.memory || effect_info.load) {
+          (void)AddMonadParameter(func_graph, "u", kUMonad->ToAbstract());
+        }
+        if (effect_info.io) {
+          (void)AddMonadParameter(func_graph, "io", kIOMonad->ToAbstract());
+        }
+      }
       AddMonadForCaller(caller, effect_info);
-      // Setup monad parameters for func graph according the effect info.
-      if (effect_info.memory || effect_info.load) {
-        (void)AddMonadParameter(func_graph, "u", kUMonad->ToAbstract());
-      }
-      if (effect_info.io) {
-        (void)AddMonadParameter(func_graph, "io", kIOMonad->ToAbstract());
-      }
     }
   }
 
@@ -1053,6 +1063,37 @@ class SideEffectFinder {
     return ObtainEffectInfoForFuncGraph(func_graph);
   }
 
+  EffectInfo ObtainEffectInfoForFuncGraphFromAbstract(const CNodePtr &cnode, const abstract::AbstractBasePtr &abs) {
+    EffectInfo info{EffectInfo::kDetected, false, false, false};
+    if (abs->isa<abstract::FuncGraphAbstractClosure>()) {
+      auto func = GetFuncFromAbstract(abs);
+      if (func != nullptr) {
+        (void)graph_callers_[func].emplace(cnode);
+        FuncGraphVector funcs{func};
+        (void)partial_cnode_calls_.emplace(cnode, funcs);
+        info = ObtainEffectInfoForFuncGraph(func);
+      }
+    } else if (abs->isa<abstract::AbstractFuncUnion>()) {
+      auto func_union_abstract = dyn_cast<abstract::AbstractFuncUnion>(abs);
+      const auto &func_list = func_union_abstract->func_list();
+      FuncGraphVector funcs;
+      for (auto func_abs : func_list) {
+        auto func = GetFuncFromAbstract(func_abs);
+        if (func != nullptr) {
+          (void)graph_callers_[func].emplace(cnode);
+          funcs.push_back(func);
+          EffectInfo sub_func_info = ObtainEffectInfoForFuncGraph(func);
+          MS_LOG(DEBUG) << "sub_func_info.memory: " << sub_func_info.memory << " sub_func_info.io:" << sub_func_info.io
+                        << " sub_func_info.load:" << sub_func_info.load;
+          info.Merge(sub_func_info);
+        }
+      }
+      (void)partial_cnode_calls_.emplace(cnode, funcs);
+      MS_LOG(DEBUG) << "info.memory: " << info.memory << " info.io:" << info.io << " info.load:" << info.load;
+    }
+    return info;
+  }
+
   // Detect effect info by depth first search.
   EffectInfo ObtainEffectInfoForCNodeInner(const CNodePtr &cnode) {
     // For primitive, get effect info from its attributes and inputs.
@@ -1087,6 +1128,14 @@ class SideEffectFinder {
       // monad parameters for it when requires.
       (void)graph_callers_[func_graph].emplace(cnode);
       return ObtainEffectInfoForFuncGraph(func_graph);
+    }
+
+    // Obtain effect info if the node is fv, and the abstract is AbstractClosure or AbstractFuncUnion
+    MS_EXCEPTION_IF_NULL(cnode->input(0));
+    auto abs = cnode->input(0)->abstract();
+    MS_EXCEPTION_IF_NULL(abs);
+    if (abs->isa<abstract::FuncGraphAbstractClosure>() || abs->isa<abstract::AbstractFuncUnion>()) {
+      return ObtainEffectInfoForFuncGraphFromAbstract(cnode, abs);
     }
 
     // When input[0] is a cnode, it is a function returned from
@@ -1326,7 +1375,8 @@ class SideEffectFinder {
 
   // Save partial CNode caller cnodes and its real func graph, so that we can check and
   // update monad parameters for the real func graph according the caller inputs.
-  mindspore::HashMap<CNodePtr, FuncGraphPtr> partial_cnode_calls_;
+  //  mindspore::HashMap<CNodePtr, FuncGraphPtr> partial_cnode_calls_;
+  mindspore::HashMap<CNodePtr, FuncGraphVector> partial_cnode_calls_;
 
   // Save switch caller cnodes and their branches, so that we can check and
   // update monad parameters for branches according the caller inputs.
@@ -1389,11 +1439,15 @@ class AutoMonadConverter {
   void HandleCNodes() {
     // Check whether UpdateState and Depend are required.
     bool update_state = NeedUpdateState();
-
+    MS_LOG(DEBUG) << "func_graph_: " << func_graph_->ToString()
+                  << " func_graph_->order_list():" << func_graph_->order_list().size();
     // Check all cnodes in order list.
     for (auto &weak_cnode : func_graph_->order_list()) {
       const auto &cnode = weak_cnode.lock();
       if (cnode == nullptr) {
+        continue;
+      }
+      if (IsPrimitiveCNode(cnode, prim::kPrimUpdateState)) {
         continue;
       }
       // Process param.value()  Load(param, U) ---> Load(param, GetUniverse())
@@ -1404,14 +1458,23 @@ class AutoMonadConverter {
         auto load_monad = cnode->input(monad_index);
         auto param_abs = param->abstract();
         MS_EXCEPTION_IF_NULL(param_abs);
-        if (param_abs->isa<abstract::AbstractRefTensor>() && IsValueNode<UMonad>(load_monad)) {
-          auto current_u = GetUniverse();
-          manager_->SetEdge(cnode, SizeToInt(monad_index), current_u);
-          u_ = UpdateState(current_u, cnode);
+        if (load_monad->isa<Parameter>()) {
           continue;
         }
+        if (param_abs->isa<abstract::AbstractRefTensor>() && IsValueNode<UMonad>(load_monad)) {
+          auto current_u = GetUniverse();
+          if (IsValueNode<UMonad>(current_u)) {
+            continue;
+          }
+          manager_->SetEdge(cnode, SizeToInt(monad_index), current_u);
+          u_ = UpdateState(current_u, cnode);
+        }
+        continue;
       }
-      auto &info = GetEffectInfoFromCNode(cnode);
+      //      auto &info = GetEffectInfoFromCNode(cnode);
+      EffectInfo info = GetEffectInfoFromCNode(cnode);
+      MS_LOG(DEBUG) << "cnode:" << cnode->DebugString() << " info.memory: " << info.memory << " info.io:" << info.io
+                    << " info.load:" << info.load;
       has_effect_cnodes_ = (has_effect_cnodes_ || HasSideEffects(info));
       if (cnode->func_graph() != func_graph_) {
         // Handle outer cnode.
@@ -1439,6 +1502,7 @@ class AutoMonadConverter {
         }
       }
       cnode->SetEffectHandled(true);
+      MS_LOG(DEBUG) << "SetEffectHandled set true: " << cnode->DebugString();
     }
     // Attach no eliminate nodes to output.
     HandleNoEliminateNodes();
@@ -1613,19 +1677,57 @@ class AutoMonadConverter {
       (void)GetUniverse();
       bool load_with_primitive = (info.load && IsPrimitiveCNode(cnode));
       if (!cnode->IsEffectHandled() && !load_with_primitive) {
-        auto u_node = NewValueNode(kUMonad);
+        AnfNodePtr u_node = NewValueNode(kUMonad);
+        // Recheck the args of func_graph if has u monad
+        auto cur_func = cnode->func_graph();
+        const auto &parameters = cur_func->parameters();
+        for (auto param : parameters) {
+          if (HasAbstractUMonad(param)) {
+            u_node = param;
+            break;
+          }
+        }
         u_node->set_abstract(kUMonad->ToAbstract());
-        cnode->add_input(u_node);
+        AddMonadInput(cnode, u_node);
       }
     }
     if (info.io) {
       (void)GetIoState();
       if (!cnode->IsEffectHandled()) {
-        auto io = NewValueNode(kIOMonad);
+        // Recheck the args of func_graph if has io monad
+        auto cur_func = cnode->func_graph();
+        const auto &parameters = cur_func->parameters();
+        AnfNodePtr io = NewValueNode(kIOMonad);
+        for (auto param : parameters) {
+          if (HasAbstractIOMonad(param)) {
+            io = param;
+            break;
+          }
+        }
         io->set_abstract(kIOMonad->ToAbstract());
-        cnode->add_input(io);
+        AddMonadInput(cnode, io);
       }
     }
+  }
+
+  AnfNodePtr GetUpdateStateUser(const CNodePtr &cnode) const {
+    MS_EXCEPTION_IF_NULL(cnode);
+    auto fg = cnode->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+    auto manager = Manage(fg, false);
+    MS_EXCEPTION_IF_NULL(manager);
+    const auto &node_users = manager->node_users();
+    auto found = node_users.find(cnode);
+    if (found == node_users.end()) {
+      return nullptr;
+    }
+    for (auto &user : found->second) {
+      auto user_node = dyn_cast<CNode>(user.first);
+      if (IsPrimitiveCNode(user_node, prim::kPrimUpdateState)) {
+        return user_node;
+      }
+    }
+    return nullptr;
   }
 
   //
@@ -1637,9 +1739,17 @@ class AutoMonadConverter {
   //    u = UpdateState(u, output) # if update_state is true
   //
   void HandleMemoryEffects(const CNodePtr &cnode, bool update_state) {
-    const auto &u = GetUniverse();
+    auto u = GetUniverse();
+    if (IsPrimitiveCNode(cnode->inputs().back(), prim::kPrimUpdateState) && IsValueNode<Monad>(u)) {
+      u = cnode->inputs().back();
+    }
     AddMonadInput(cnode, u);
     if (update_state) {
+      auto update_state_user = GetUpdateStateUser(cnode);
+      if (update_state_user != nullptr) {
+        u_ = update_state_user;
+        return;
+      }
       u_ = UpdateState(u, cnode);
     }
   }
@@ -1656,6 +1766,11 @@ class AutoMonadConverter {
     const auto &io = GetIoState();
     AddMonadInput(cnode, io);
     if (update_state) {
+      auto update_state_user = GetUpdateStateUser(cnode);
+      if (update_state_user != nullptr) {
+        io_ = update_state_user;
+        return;
+      }
       io_ = UpdateState(io, cnode);
     }
   }
@@ -1836,16 +1951,46 @@ class AutoMonadConverter {
     manager_->AddEdge(cnode, monad);
   }
 
+  bool CheckHasDependUsers(const CNodePtr &cnode) const {
+    MS_EXCEPTION_IF_NULL(cnode);
+    auto fg = cnode->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+    auto manager = Manage(fg, false);
+    MS_EXCEPTION_IF_NULL(manager);
+    const auto &node_users = manager->node_users();
+    auto found = node_users.find(cnode);
+    if (found == node_users.end()) {
+      return false;
+    }
+    for (auto &user : found->second) {
+      auto user_node = dyn_cast<CNode>(user.first);
+      if (IsPrimitiveCNode(user_node, prim::kPrimDepend)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   void AttachMonadToOutput() const {
     if (u_) {
+      if (u_->isa<CNode>() && CheckHasDependUsers(u_->cast<CNodePtr>())) {
+        return;
+      }
       AttachToOutput(u_);
     }
     if (io_) {
+      if (io_->isa<CNode>() && CheckHasDependUsers(io_->cast<CNodePtr>())) {
+        return;
+      }
       AttachToOutput(io_);
     }
   }
 
   void AttachToOutput(const AnfNodePtr &node) const {
+    if (IsValueNode<Monad>(node)) {
+      // Do not attach ValueNode<UMonad> and ValueNode<IoMonad>
+      return;
+    }
     auto output = GetGraphOutput();
     TraceGuard guard(MakeTraceInfo<TraceCopy>(output->debug_info()));
     auto depend = NewValueNode(prim::kPrimDepend);
@@ -1994,14 +2139,28 @@ bool AutoMonad(const FuncGraphPtr &func_graph) {
   auto fg_used_total = func_graph->func_graphs_used_total();
   for (auto &fg : fg_used_total) {
     MS_EXCEPTION_IF_NULL(fg);
-    auto top_flag = fg->has_flag(mindspore::kFuncGraphFlagBackPropEntry);
-    bool fg_has_effects = AutoMonadConverter::Handle(fg, top_flag);
+    bool fg_has_effects = AutoMonadConverter::Handle(fg, false);
     has_effects = has_effects || fg_has_effects;
   }
   return has_effects;
 }
 
-bool ReAutoMonad(const FuncGraphPtr &func_graph) {
+void UpdateOrderListFromTopoSort(const FuncGraphPtr &fg) {
+  MS_LOG(DEBUG) << "Update OrderList From TopoSort for fg:" << fg->ToString();
+  fg->ClearOrderList();
+  const auto &todos = TopoSort(fg->get_return());
+  std::list<CNodeWeakPtr> new_order_list;
+  for (const auto &node : todos) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    new_order_list.emplace_back(CNodeWeakPtr(cnode));
+  }
+  fg->set_order_list(std::move(new_order_list));
+}
+
+bool OldReAutoMonad(const FuncGraphPtr &func_graph) {
   // AutoMonad for bprop network, only Monad for func graphs which back propogators have side effects.
   // Or AutoMonad for MultitypeFuncGraph which specialized in Renormalize other than the first Specialize pass.
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -2043,6 +2202,112 @@ bool ReAutoMonad(const FuncGraphPtr &func_graph) {
     }
   }
   return changed;
+}
+
+FuncGraphPtr GetFuncFromAbstract(const abstract::AbstractBasePtr abs) {
+  auto func_graph_abstract = dyn_cast<abstract::FuncGraphAbstractClosure>(abs);
+  if (func_graph_abstract != nullptr) {
+    if (!func_graph_abstract->specialized()) {
+      MS_LOG(WARNING) << "Unspecialized func graph, partial abs: " << abs->ToString()
+                      << ", partial fn abs: " << func_graph_abstract->ToString();
+    } else {
+      return func_graph_abstract->func_graph();
+    }
+  }
+  return nullptr;
+}
+
+OrderedSet<FuncGraphPtr> GetSubFuncGraphs(const FuncGraphPtr &fg) {
+  OrderedSet<FuncGraphPtr> sub_funcs = fg->func_graphs_used_total();
+  const auto &todos = TopoSort(fg->get_return());
+  for (const auto &node : todos) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    auto abs = cnode->abstract();
+    if (abs == nullptr) {
+      continue;
+    }
+    if (abs->isa<abstract::FuncGraphAbstractClosure>()) {
+      auto func = GetFuncFromAbstract(abs);
+      if (func != nullptr) {
+        if (sub_funcs.find(func) == sub_funcs.end()) {
+          sub_funcs.insert(func);
+          continue;
+        }
+      }
+    }
+    if (!abs->isa<abstract::AbstractFuncUnion>()) {
+      continue;
+    }
+    auto func_union_abstract = dyn_cast<abstract::AbstractFuncUnion>(abs);
+    const auto &func_list = func_union_abstract->func_list();
+    for (auto func_abs : func_list) {
+      auto func = GetFuncFromAbstract(func_abs);
+      if (func != nullptr) {
+        if (sub_funcs.find(func) == sub_funcs.end()) {
+          sub_funcs.insert(func);
+        }
+      }
+    }
+  }
+  return sub_funcs;
+}
+
+bool ReAutoMonad(const FuncGraphPtr &func_graph) {
+  auto choose_new = common::GetCompileConfig("JIT_CHOOSE_NEW_RE_AUTO_MONAD") != "0";
+  if (!choose_new) {
+    return OldReAutoMonad(func_graph);
+  }
+  // AutoMonad for bprop network, only Monad for func graphs which back propogators have side effects.
+  // Or AutoMonad for MultitypeFuncGraph which specialized in Renormalize other than the first Specialize pass.
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_LOG(DEBUG) << "ReAutoMonad for func_graph: " << func_graph->ToString()
+                << " order_list size: " << func_graph->order_list().size();
+
+  bool need_auto_monad = false;
+  std::vector<FuncGraphPtr> auto_monaded_fg;
+  UpdateOrderListFromTopoSort(func_graph);
+  for (auto &fg : func_graph->func_graphs_used_total()) {
+    MS_EXCEPTION_IF_NULL(fg);
+    // 1) Update order_list
+    if (!fg->has_flag(mindspore::kFuncGraphFlagBackPropEntry)) {
+      UpdateOrderListFromTopoSort(fg);
+    } else {
+      fg->EraseUnusedNodeInOrder();
+    }
+    MS_LOG(DEBUG) << "ReAutoMonad for fg order_list size: " << fg->order_list().size();
+    // 2) Update func_graphs_used_total
+    OrderedSet<FuncGraphPtr> sub_funcs = GetSubFuncGraphs(fg);
+    // 3) Set flag for sub_graphs
+    if (fg->has_flag(mindspore::kFuncGraphFlagReAutoMonad)) {
+      auto_monaded_fg.push_back(fg);
+      for (auto &used_fg : sub_funcs) {
+        MS_EXCEPTION_IF_NULL(used_fg);
+        used_fg->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
+        auto_monaded_fg.push_back(used_fg);
+      }
+      need_auto_monad = true;
+      MS_LOG(DEBUG) << "AutoMonad for sub_func: " << fg->ToString();
+    }
+  }
+  if (need_auto_monad) {
+    MS_LOG(DEBUG) << "AutoMonad func_graph: " << func_graph->ToString();
+    (void)AutoMonad(func_graph);
+    func_graph->erase_flag(mindspore::kFuncGraphFlagReAutoMonad);
+    for (auto &fg : auto_monaded_fg) {
+      MS_EXCEPTION_IF_NULL(fg);
+      fg->erase_flag(mindspore::kFuncGraphFlagReAutoMonad);
+    }
+  }
+  // Clear Order list
+  func_graph->ClearOrderList();
+  MS_LOG(DEBUG) << "func_graph->func_graphs_used_total().size():" << func_graph->func_graphs_used_total().size();
+  for (auto &fg : func_graph->func_graphs_used_total()) {
+    fg->ClearOrderList();
+  }
+  return false;
 }
 }  // namespace pipeline
 }  // namespace mindspore

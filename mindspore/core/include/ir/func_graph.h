@@ -495,6 +495,9 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   // Maintain CNode order list when a CNode is replaced by a new one.
   void ReplaceInOrder(const AnfNodePtr &old_node, const AnfNodePtr &new_node);
 
+  // Insert cnode to order list which after the position node.
+  void InsertInOrder(const AnfNodePtr &position, const CNodePtr &cnode);
+
   // Clear CNode order list.
   void ClearOrderList() { order_.clear(); }
 

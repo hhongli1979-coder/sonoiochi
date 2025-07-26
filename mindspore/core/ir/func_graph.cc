@@ -861,6 +861,35 @@ void FuncGraph::ReplaceInOrder(const AnfNodePtr &old_node, const AnfNodePtr &new
   (void)order_.erase(iter);
 }
 
+// Insert cnode to order list which after the position node.
+void FuncGraph::InsertInOrder(const AnfNodePtr &position, const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(position);
+  MS_EXCEPTION_IF_NULL(cnode);
+  if (order_.empty()) {
+    // Skip if order list is empty.
+    return;
+  }
+  CNodePtr pos_cnode = dyn_cast<CNode>(position);
+  auto iter = std::find_if(order_.cbegin(), order_.cend(), [&pos_cnode](const CNodeWeakPtr &node) {
+    return node.lock() != nullptr && node.lock() == pos_cnode;
+  });
+  auto cnode_iter = std::find_if(order_.cbegin(), order_.cend(), [&cnode](const CNodeWeakPtr &node) {
+    return node.lock() != nullptr && node.lock() == cnode;
+  });
+  bool already_exist = (cnode_iter != order_.cend());
+  if (iter == order_.cend()) {
+    if (already_exist) {
+      return;
+    }
+    order_.push_back(CNodeWeakPtr(cnode));
+  } else {
+    (void)order_.insert(std::next(iter), CNodeWeakPtr(cnode));
+    if (already_exist) {
+      (void)order_.erase(cnode_iter);
+    }
+  }
+}
+
 static AnfNodePtrList MakeInputNodes(const PrimitivePtr &primitive, const AnfNodePtrList &inputs) {
   AnfNodePtrList input_node_list;
   input_node_list.reserve(inputs.size() + 1);
