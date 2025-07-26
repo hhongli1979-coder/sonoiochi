@@ -15,7 +15,7 @@
 import pytest
 import numpy as np
 import mindspore as ms
-from mindspore import nn, ops, Tensor, context
+from mindspore import nn, ops, Tensor, context, Parameter
 from mindspore.ops import GradOperation
 from mindspore.common import ParameterTuple
 from mindspore.common.api import _pynative_executor
@@ -231,6 +231,28 @@ def test_pynative_backward_hook():
     expect_grady = Tensor(np.ones([1]).astype(np.float32) * 3)
     assert np.allclose(grad[0].asnumpy(), expect_gradx.asnumpy(), 0.000001, 0.000001)
     assert np.allclose(grad[1].asnumpy(), expect_grady.asnumpy(), 0.000001, 0.000001)
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_pynative_backward_hook_param_input():
+    """
+    Feature: PyNative hook function.
+    Description: Cell input is Parameter.
+    Expectation: The calculation result is correct.
+    """
+    context.set_context(mode=context.PYNATIVE_MODE)
+    net = Net()
+    net.register_backward_hook(backward_hook_fn2)
+
+    input_x = Parameter(Tensor(np.ones([1]).astype(np.float32)), requires_grad=True)
+    input_y = Parameter(Tensor(np.ones([1]).astype(np.float32)), requires_grad=True)
+    grad_op = GradOperation(get_all=True, get_by_list=False, sens_param=False)
+    grad = grad_op(net)(input_x, input_y)
+    assert np.allclose(grad[0].asnumpy(), np.array([2.0], dtype=np.float32), 0.000001, 0.000001)
+    assert np.allclose(grad[1].asnumpy(), np.array([3.0], dtype=np.float32), 0.000001, 0.000001)
 
 
 @arg_mark(plat_marks=['cpu_linux'],
