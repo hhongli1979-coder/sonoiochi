@@ -7,16 +7,15 @@ mindspore.mint.distributed.TCPStore
 
     .. note::
         - 该功能通过CPU实现，不涉及任何与Ascend相关的硬件操作。
-        - 目前TCPStore类构造函数提供的所有参数均不支持。主节点和端口号等都由MindSpore框架统一指定。以下为预留参数，目前不支持，设置无效。
+        - 目前TCPStore类构造函数除了 `host_name` 、 `port` 、 `is_master` 和 `timeout` ，其他提供的所有参数均不支持，为预留参数，设置无效。
         - 当前TcpStore功能受限，仅支持key小于4k、value小于1G场景，复杂场景待支持。
-        - TcpStore功能中消息收发超时时间由 `MS_RECEIVE_MSG_TIMEOUT` 环境变量控制，单位：秒，默认值: ``15`` 。如果出现超时，用户需增加该配置值。
 
     参数：
-        - **host_name** (str，无效参数，可选) - 服务器存储应运行的主机名或 IP 地址。默认值为 ``None`` 。
-        - **port** (int，无效参数，可选) - 服务器存储应侦听传入请求的端口。默认值为 ``None`` 。
+        - **host_name** (str，可选) - 服务器存储应运行的主机名或 IP 地址。当前仅支持用户传入 IP 地址。默认值为 ``None`` 。
+        - **port** (int，可选) - 服务器存储应侦听传入请求的端口。默认值为 ``None`` 。
         - **world_size** (int，无效参数，可选) - 存储用户总数（客户端数量 + 服务器数量 ``1`` ）。默认值为 ``None`` （ ``None`` 表示存储用户数量不固定）。
-        - **is_master** (bool，无效参数，可选) - 初始化服务器存储时为 ``True`` ，初始化客户端存储时为 ``False`` 。默认值为 ``False`` 。
-        - **timeout** (timedelta，无效参数，可选) - 初始化期间存储使用的超时时间，单位：秒。默认值为 ``300`` 。
+        - **is_master** (bool，可选) - 初始化服务器存储时为 ``True`` ，初始化客户端存储时为 ``False`` 。默认值为 ``False`` 。
+        - **timeout** (timedelta，可选) - 初始化期间存储使用的超时时长，默认值为 ``None`` 。如果 `host_name` 不为 ``None`` ，且 `timeout` 为 ``None`` ，则超时时间为 ``300`` 秒。如果 `host_name` 为 ``None``，则 `timeout` 为无效参数。
         - **wait_for_workers** (bool，无效参数，可选) - 是否等待所有工作进程连接到服务器存储。这仅在 `world_size` 为固定值时适用。默认值为 ``True`` 。
         - **multi_tenant** (bool，无效参数，可选) - 如果为 True，则当前进程中具有相同主机/端口的所有 ``TCPStore`` 实例将使用相同的底层 ``TCPServer`` 。默认值为 ``False`` 。
         - **master_listen_fd** (int，无效参数，可选) - 如果指定，则底层 ``TCPServer`` 将侦听此文件描述符，该文件描述符必须是已绑定到端口的套接字。在某些情况下有助于避免端口分配竞争。默认值为 ``None`` （意味着服务器创建一个新的套接字并尝试将其绑定到端口）。
@@ -29,6 +28,26 @@ mindspore.mint.distributed.TCPStore
 
     .. note::
         .. include:: mindspore.mint.comm_note.rst
+
+    .. py:method:: add(key, amount)
+
+        第一次调用 `add` 函数时，给定一个键值，会在存储中创建一个带有该键值对应的计数器，计数器的初始值为 `amount` 。后续使用相同键调用 `add` 函数会进行增量操作按数量进行计数。如果调用 `add` 时，传入的键已经在存储中 `set` 操作设置过，可能会抛出一个异常。
+
+        参数：
+            - **key** (str) - 计数器值将被增加的键。
+            - **amount** (int) - 计数器将增加的数值。
+
+        返回：
+            int，返回 `key` 对应的计数器的值。
+
+        异常：
+            - **TypeError** - 当 `key` 不是字符串。
+            - **TypeError** - 当 `amount` 不是整数。
+
+        样例：
+
+        .. note::
+            .. include:: mindspore.mint.comm_note.rst
 
     .. py:method:: delete_key(key)
 
@@ -50,7 +69,7 @@ mindspore.mint.distributed.TCPStore
 
     .. py:method:: get(key)
 
-        检索与存储中给定 `key` 关联的值。如果存储中不存在 `key` ，则该函数将返回空字符串。
+        检索与存储中给定 `key` 关联的值。如果存储中不存在 `key` ，此函数将等待类初始化设置的超时时间 `timeout` ，然后抛出异常。
 
         参数：
             - **key** (str) - 该函数将返回与此键关联的值。
@@ -82,3 +101,4 @@ mindspore.mint.distributed.TCPStore
 
         .. note::
             .. include:: mindspore.mint.comm_note.rst
+

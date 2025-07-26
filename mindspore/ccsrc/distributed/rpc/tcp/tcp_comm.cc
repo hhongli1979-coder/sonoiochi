@@ -32,7 +32,7 @@ void DoDisconnect(int fd, Connection *conn, uint32_t error, int soError) {
     return;
   }
   if (LOG_CHECK_EVERY_N()) {
-    MS_LOG(INFO) << "Failed to call connect, fd: " << fd << "from : " << conn->source << " to: " << conn->destination
+    MS_LOG(INFO) << "Failed to call connect, fd: " << fd << " from : " << conn->source << " to: " << conn->destination
                  << ", events: " << error << ", errno: " << soError << " " << strerror(soError);
   }
 
@@ -496,6 +496,9 @@ bool TCPComm::Connect(const std::string &dst_url, const MemFreeCallback &free_cb
       SleepBasedOnScale(interval);
     }
     if (conn->state != ConnectionState::kConnected) {
+      if (sock_fd > 0 && close(sock_fd) != 0) {
+        MS_LOG(WARNING) << "Failed to close fd: " << sock_fd;
+      }
       return false;
     }
     conn_pool_->AddConnection(conn);
