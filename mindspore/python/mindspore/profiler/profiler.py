@@ -157,8 +157,8 @@ class Profiler:
             For details, see :func:`mindspore.profiler.tensorboard_trace_handler` .
         profile_memory (bool, optional): (Ascend only) Whether to collect tensor memory data, collect when ``True`` .
             When using this parameter, `activities` must set to ``[ProfilerActivity.CPU, ProfilerActivity.NPU]``.
-            Collecting operator memory data when the graph compilation level is O2 requires collecting from the
-            first step. Default: ``False`` . The operator name currently collected by this parameter is incomplete.
+            Collecting operator memory data when GE backend requires collecting from the first step.
+            Default: ``False`` . The operator name currently collected by this parameter is incomplete.
             This issue will be resolved in later versions. It is recommended to use the environment variable
             ``MS_ALLOC_CONF`` instead.
         aic_metrics (AicoreMetrics, optional): (Ascend only) Types of AICORE performance data collected,
@@ -193,7 +193,7 @@ class Profiler:
             If set to True, only the profiler deliverables and raw performance data under the PROF_XXX directory are
             kept to save space. Default value: ``True`` .
         l2_cache (bool, optional): (Ascend only) Whether to collect l2 cache data, collect when True.
-            Default: ``False`` . The l2_cache.csv file is generated in the ASCEND_PROFILER_OUTPUT folder.In O2 mode,
+            Default: ``False`` . The l2_cache.csv file is generated in the ASCEND_PROFILER_OUTPUT folder.In GE backend,
             only wait and skip_first parameters in schedule configuration can be set to 0.
         hbm_ddr (bool, optional): (Ascend only) Whether to collect On-Chip Memory/DDR read and write rate data,
             collect when True. Default: ``False`` .
@@ -709,8 +709,8 @@ class Profile:
             include ``ProfilerActivity.CPU``. Default value: ``False`` .
         profile_memory (bool, optional): (Ascend only) Whether to collect tensor memory data, collect when ``True`` .
             When using this parameter, `activities` must set to ``[ProfilerActivity.CPU, ProfilerActivity.NPU]``.
-            Collecting operator memory data when the graph compilation level is O2 requires collecting from the
-            first step. Default: ``False`` . The operator name currently collected by this parameter is incomplete.
+            Collecting operator memory data when GE backend requires collecting from the first step.
+            Default: ``False`` . The operator name currently collected by this parameter is incomplete.
             This issue will be resolved in later versions. It is recommended to use the environment variable
             ``MS_ALLOC_CONF`` instead.
         data_process (bool, optional): (Ascend/GPU) Whether to collect data to prepare performance data.
@@ -1004,57 +1004,58 @@ class Profile:
             RuntimeError: If the `schedule` parameter is not set.
 
         Examples:
-        >>> import numpy as np
-        >>> import mindspore
-        >>> from mindspore import nn, context
-        >>> import mindspore.dataset as ds
-        >>> from mindspore.profiler import ProfilerLevel, ProfilerActivity, AicoreMetrics, ExportType
-        >>>
-        >>> class Net(nn.Cell):
-        ...     def __init__(self):
-        ...         super(Net, self).__init__()
-        ...         self.fc = nn.Dense(2,2)
-        ...     def construct(self, x):
-        ...         return self.fc(x)
-        >>>
-        >>> def generator():
-        ...     for i in range(2):
-        ...         yield np.ones([2, 2]).astype(np.float32), np.ones([2]).astype(np.int32)
-        >>>
-        >>> def train(net):
-        ...     optimizer = nn.Momentum(net.trainable_params(), 1, 0.9)
-        ...     loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True)
-        ...     data = ds.GeneratorDataset(generator, ["data", "label"])
-        ...     model = mindspore.train.Model(net, loss, optimizer)
-        ...     model.train(1, data)
-        >>>
-        >>> if __name__ == '__main__':
-        ...     # If the device_target is GPU, set the device_target to "GPU"
-        ...     context.set_context(mode=mindspore.GRAPH_MODE)
-        ...     mindspore.set_device("Ascend")
-        ...
-        ...     # Init Profiler
-        ...     experimental_config = mindspore.profiler._ExperimentalConfig(
-        ...                                 profiler_level=ProfilerLevel.Level0,
-        ...                                 aic_metrics=AicoreMetrics.AiCoreNone,
-        ...                                 l2_cache=False,
-        ...                                 mstx=False,
-        ...                                 data_simplification=False,
-        ...                                 export_type=[ExportType.Text])
-        ...     steps = 10
-        ...     net = Net()
-        ...     # Note that the Profiler should be initialized before model.train
-        ...     with mindspore.profiler.profile(activities=[ProfilerActivity.CPU, ProfilerActivity.NPU],
-        ...                                     schedule=mindspore.profiler.schedule(wait=0, warmup=0, active=1,
-        ...                                           repeat=1, skip_first=0),
-        ...                                     on_trace_ready=mindspore.profiler.tensorboard_trace_handler("./data"),
-        ...                                     profile_memory=False,
-        ...                                     experimental_config=experimental_config) as prof:
-        ...
-        ...         # Train Model
-        ...         for step in range(steps):
-        ...             train(net)
-        ...             prof.step()
+            >>> import numpy as np
+            >>> import mindspore
+            >>> from mindspore import nn, context
+            >>> import mindspore.dataset as ds
+            >>> from mindspore.profiler import ProfilerLevel, ProfilerActivity, AicoreMetrics, ExportType
+            >>>
+            >>> class Net(nn.Cell):
+            ...     def __init__(self):
+            ...         super(Net, self).__init__()
+            ...         self.fc = nn.Dense(2,2)
+            ...     def construct(self, x):
+            ...         return self.fc(x)
+            >>>
+            >>> def generator():
+            ...     for i in range(2):
+            ...         yield np.ones([2, 2]).astype(np.float32), np.ones([2]).astype(np.int32)
+            >>>
+            >>> def train(net):
+            ...     optimizer = nn.Momentum(net.trainable_params(), 1, 0.9)
+            ...     loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True)
+            ...     data = ds.GeneratorDataset(generator, ["data", "label"])
+            ...     model = mindspore.train.Model(net, loss, optimizer)
+            ...     model.train(1, data)
+            >>>
+            >>> if __name__ == '__main__':
+            ...     # If the device_target is GPU, set the device_target to "GPU"
+            ...     context.set_context(mode=mindspore.GRAPH_MODE)
+            ...     mindspore.set_device("Ascend")
+            ...
+            ...     # Init Profiler
+            ...     experimental_config = mindspore.profiler._ExperimentalConfig(
+            ...                                 profiler_level=ProfilerLevel.Level0,
+            ...                                 aic_metrics=AicoreMetrics.AiCoreNone,
+            ...                                 l2_cache=False,
+            ...                                 mstx=False,
+            ...                                 data_simplification=False,
+            ...                                 export_type=[ExportType.Text])
+            ...     steps = 10
+            ...     net = Net()
+            ...     # Note that the Profiler should be initialized before model.train
+            ...     with mindspore.profiler.profile(activities=[ProfilerActivity.CPU, ProfilerActivity.NPU],
+            ...                                     schedule=mindspore.profiler.schedule(wait=0, warmup=0, active=1,
+            ...                                           repeat=1, skip_first=0),
+            ...                                     on_trace_ready=mindspore.profiler.
+            ...                                         tensorboard_trace_handler("./data"),
+            ...                                     profile_memory=False,
+            ...                                     experimental_config=experimental_config) as prof:
+            ...
+            ...         # Train Model
+            ...         for step in range(steps):
+            ...             train(net)
+            ...             prof.step()
         """
         if not self._has_started:
             logger.error("profile is stopped, step takes no effect!")
