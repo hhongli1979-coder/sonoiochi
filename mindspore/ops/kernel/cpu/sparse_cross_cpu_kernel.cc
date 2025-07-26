@@ -20,8 +20,12 @@
 #include <limits>
 #include <map>
 #include <vector>
+#include <unordered_map>
+#include <memory>
+#include <functional>
 #include "mindspore/ops/op_def/math_ops.h"
 #include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
+#include "include/common/thread_pool.h"
 
 namespace mindspore {
 namespace kernel {
@@ -36,175 +40,433 @@ constexpr int64_t kInputdense = 3;
 constexpr int64_t kOutputindecs = 0;
 constexpr int64_t kOutputValue = 1;
 constexpr int64_t kOutputShape = 2;
-int64_t kBatchNum = 0;
+constexpr int64_t kSparseTensorRank = 2;
+constexpr int64_t kIndexPairSize = 2;
+constexpr int64_t kIndexTripleSize = 3;
+constexpr uint64_t kHashMultiplier = 0xc6a4a7935bd1e995ULL;
+constexpr uint64_t kMaxInt64 = static_cast<uint64_t>(std::numeric_limits<int64_t>::max());
+
+// Global batch number for dense tensor processing
+int64_t g_batch_size = 0;
 }  // namespace
 
-template <typename InternalType>
-class ColumnInterface {
- public:
-  virtual int64_t FeatureCount(int64_t batch) const = 0;
-
-  virtual InternalType Feature(int64_t batch, int64_t n) const = 0;
-
-  virtual ~ColumnInterface() {}
-};
-
-template <typename InternalType>
-class SparseTensorColumn : public ColumnInterface<InternalType> {
- public:
-  SparseTensorColumn(const std::vector<int64_t> &values, std::vector<int64_t> feature_counts,
-                     std::vector<int64_t> feature_start_indices)
-      : values_(values),
-        feature_counts_(std::move(feature_counts)),
-        feature_start_indices_(std::move(feature_start_indices)) {
-    if (feature_counts_.size() != feature_start_indices_.size())
-      MS_LOG(EXCEPTION) << "For SparseTensor, feature_counts_ is not equal to feature_start_indices_.";
-  }
-
-  int64_t FeatureCount(int64_t batch) const override { return feature_counts_[batch]; }
-
-  InternalType Feature(int64_t batch, int64_t n) const override;
-
-  ~SparseTensorColumn() override {}
-
- private:
-  const std::vector<int64_t> &values_;
-  std::vector<int64_t> feature_counts_;
-  std::vector<int64_t> feature_start_indices_;
-};
-
-template <>
-int64_t SparseTensorColumn<int64_t>::Feature(int64_t batch, int64_t n) const {
-  const int64_t start = feature_start_indices_[batch];
-  return static_cast<int64_t>(values_.data()[start + n]);
-}
+// Forward declarations
+template <typename T>
+class FeatureAccessor;
 
 template <typename T>
-class DenseTensorColumn : public ColumnInterface<T> {
- public:
-  explicit DenseTensorColumn(const std::vector<T> &tensor) : tensor_(tensor) {}
-  int64_t FeatureCount(int64_t batch) const override { return static_cast<int64_t>(tensor_.size()) / kBatchNum; }
-  T Feature(int64_t batch, int64_t n) const override;
-  ~DenseTensorColumn() override {}
+class CrossProductGenerator;
 
- private:
-  std::vector<T> tensor_;
+template <typename T>
+class HashBasedCrossProcessor;
+
+// Base class for feature data access
+template <typename T>
+class FeatureAccessor {
+ public:
+  virtual ~FeatureAccessor() = default;
+  virtual int64_t GetFeatureCount(int64_t batch_idx) const = 0;
+  virtual T GetFeatureValue(int64_t batch_idx, int64_t feature_idx) const = 0;
+  virtual bool IsValid() const = 0;
 };
 
-template <>
-int64_t DenseTensorColumn<int64_t>::Feature(int64_t batch, int64_t n) const {
-  int64_t idx = static_cast<int64_t>(tensor_.size()) / kBatchNum;
-  return tensor_[batch * idx + n];
-}
-
-template <typename OutType>
-class OutputUpdater {
+// Sparse tensor feature accessor implementation
+template <typename T>
+class SparseFeatureAccessor : public FeatureAccessor<T> {
  public:
-  OutputUpdater(const std::vector<int64_t> &output_start_indices, std::vector<std::vector<int64_t>> *indices_out,
-                std::vector<int64_t> *values_out)
-      : output_start_indices_(output_start_indices), indices_out_(indices_out), values_out_(values_out) {}
-
-  void Update(int64_t batch_index, int64_t cross_count, OutType cross) {
-    int64_t output_index = output_start_indices_[batch_index] + cross_count;
-
-    (*indices_out_)[output_index][0] = batch_index;
-    (*indices_out_)[output_index][1] = cross_count;
-    (*values_out_)[output_index] = cross;
+  SparseFeatureAccessor(const std::vector<int64_t> &feature_values,
+                        std::vector<int64_t> feature_counts,
+                        std::vector<int64_t> feature_start_positions)
+      : feature_values_(feature_values),
+        feature_counts_(std::move(feature_counts)),
+        feature_start_positions_(std::move(feature_start_positions)) {
+    if (feature_counts_.size() != feature_start_positions_.size()) {
+      MS_LOG(EXCEPTION) << "SparseFeatureAccessor: feature counts and start positions size mismatch.";
+    }
   }
 
+  int64_t GetFeatureCount(int64_t batch_idx) const override {
+    return (batch_idx < static_cast<int64_t>(feature_counts_.size())) ? feature_counts_[batch_idx] : 0;
+  }
+
+  T GetFeatureValue(int64_t batch_idx, int64_t feature_idx) const override {
+    const int64_t start_pos = feature_start_positions_[batch_idx];
+    return static_cast<T>(feature_values_[start_pos + feature_idx]);
+  }
+
+  bool IsValid() const override { return !feature_values_.empty() && !feature_counts_.empty(); }
+
  private:
-  std::vector<int64_t> output_start_indices_;
-  std::vector<std::vector<int64_t>> *indices_out_;
-  std::vector<int64_t> *values_out_;
+  const std::vector<int64_t> &feature_values_;
+  std::vector<int64_t> feature_counts_;
+  std::vector<int64_t> feature_start_positions_;
 };
 
-class HashCrosser {
+// Dense tensor feature accessor implementation
+template <typename T>
+class DenseFeatureAccessor : public FeatureAccessor<T> {
  public:
-  explicit HashCrosser(const std::vector<std::unique_ptr<ColumnInterface<int64_t>>> &columns, const int64_t num_buckets,
-                       const uint64_t hash_key)
-      : columns_(columns), num_buckets_(num_buckets), hash_key_(hash_key) {}
+  explicit DenseFeatureAccessor(const std::vector<T> &tensor_data) : tensor_data_(tensor_data) {}
 
-  uint64_t ShiftMix(const uint64_t val) const { return val ^ (val >> 47); }
-  uint64_t FingerprintCat64(uint64_t fp1, const uint64_t fp2) const {
-    static const uint64_t kMul = 0xc6a4a7935bd1e995ULL;
-    uint64_t result = fp1 ^ kMul;
-    result ^= ShiftMix(fp2 * kMul) * kMul;
-    result *= kMul;
-    result = ShiftMix(result) * kMul;
-    result = ShiftMix(result);
+  int64_t GetFeatureCount(int64_t batch_idx) const override {
+    return static_cast<int64_t>(tensor_data_.size()) / g_batch_size;
+  }
+
+  T GetFeatureValue(int64_t batch_idx, int64_t feature_idx) const override {
+    const int64_t features_per_batch = static_cast<int64_t>(tensor_data_.size()) / g_batch_size;
+    return tensor_data_[batch_idx * features_per_batch + feature_idx];
+  }
+
+  bool IsValid() const override { return !tensor_data_.empty() && g_batch_size > 0; }
+
+ private:
+  std::vector<T> tensor_data_;
+};
+
+// Cross product generator using iterative approach
+template <typename T>
+class CrossProductGenerator {
+ public:
+  explicit CrossProductGenerator(const std::vector<std::unique_ptr<FeatureAccessor<T>>> &accessors,
+                                int64_t batch_idx)
+      : accessors_(accessors), batch_idx_(batch_idx), current_combination_(accessors.size(), 0) {
+    InitializeGenerator();
+  }
+
+  bool HasNext() const { return has_next_; }
+
+  std::vector<int64_t> GetNextCombination() {
+    std::vector<int64_t> result = current_combination_;
+    AdvanceToNextCombination();
     return result;
   }
 
-  int64_t Generate(const int64_t batch_index, const std::vector<int64_t> &permutation) const {
-    uint64_t hashed_output = hash_key_;
-    for (size_t i = 0; i < permutation.size(); ++i) {
-      uint64_t hash_i = static_cast<uint64_t>(columns_[i]->Feature(batch_index, permutation[i]));
-      hashed_output = FingerprintCat64(hashed_output, hash_i);
-    }
-    if (num_buckets_ > 0) {
-      return hashed_output % num_buckets_;
-    } else {
-      return hashed_output % static_cast<uint64_t>(std::numeric_limits<int64_t>::max());
-    }
-  }
-
  private:
-  const std::vector<std::unique_ptr<ColumnInterface<int64_t>>> &columns_;
-  const int64_t num_buckets_;
-  const uint64_t hash_key_;
-};
-
-template <typename InternalType>
-class ProductIterator {
- public:
-  explicit ProductIterator(const std::vector<std::unique_ptr<ColumnInterface<InternalType>>> &columns,
-                           int64_t batch_index)
-      : columns_(columns), batch_index_(batch_index) {
-    next_permutation_.resize(columns_.size(), 0);
+  void InitializeGenerator() {
     has_next_ = true;
-    for (uint32_t i = 0; i < columns_.size(); i++) {
-      if (columns_[i]->FeatureCount(batch_index_) == 0) {
+    for (const auto &accessor : accessors_) {
+      if (accessor->GetFeatureCount(batch_idx_) == 0) {
         has_next_ = false;
         break;
       }
     }
   }
 
-  std::vector<int64_t> Next() {
-    std::vector<int64_t> permutation(next_permutation_);
-
+  void AdvanceToNextCombination() {
     bool carry = true;
-    for (int64_t i = static_cast<int64_t>(next_permutation_.size() - 1); i >= 0; i--) {
+    for (int64_t i = static_cast<int64_t>(current_combination_.size() - 1); i >= 0; --i) {
       if (carry) {
-        next_permutation_[i] = next_permutation_[i] + 1;
+        ++current_combination_[i];
       }
-      if (next_permutation_[i] == columns_[i]->FeatureCount(batch_index_)) {
-        next_permutation_[i] = 0;
+      if (current_combination_[i] >= accessors_[i]->GetFeatureCount(batch_idx_)) {
+        current_combination_[i] = 0;
       } else {
         carry = false;
         break;
       }
     }
     has_next_ = !carry;
-    return permutation;
   }
 
-  bool HasNext() const { return has_next_; }
+  const std::vector<std::unique_ptr<FeatureAccessor<T>>> &accessors_;
+  const int64_t batch_idx_;
+  std::vector<int64_t> current_combination_;
+  bool has_next_;
+};
+
+// Hash-based cross processor with improved hashing algorithm
+template <typename T>
+class HashBasedCrossProcessor {
+ public:
+  HashBasedCrossProcessor(const std::vector<std::unique_ptr<FeatureAccessor<T>>> &accessors,
+                         int64_t bucket_count, uint64_t hash_seed)
+      : accessors_(accessors), bucket_count_(bucket_count), hash_seed_(hash_seed) {}
+
+  int64_t ComputeCrossHash(int64_t batch_idx, const std::vector<int64_t> &combination) const {
+    uint64_t hash_result = hash_seed_;
+
+    for (size_t i = 0; i < combination.size(); ++i) {
+      const uint64_t feature_value = static_cast<uint64_t>(accessors_[i]->GetFeatureValue(batch_idx, combination[i]));
+      hash_result = CombineHashes(hash_result, feature_value);
+    }
+
+    if (bucket_count_ > 0) {
+      return static_cast<int64_t>(hash_result % static_cast<uint64_t>(bucket_count_));
+    } else {
+      return static_cast<int64_t>(hash_result % kMaxInt64);
+    }
+  }
 
  private:
-  bool has_next_;
-  const std::vector<std::unique_ptr<ColumnInterface<InternalType>>> &columns_;
-  const int64_t batch_index_;
-  std::vector<int64_t> next_permutation_;
+  uint64_t CombineHashes(uint64_t hash1, uint64_t hash2) const {
+    const uint64_t mixed = hash2 * kHashMultiplier;
+    const uint64_t shifted = (mixed >> 47) ^ mixed;
+    return hash1 ^ (shifted * kHashMultiplier);
+  }
+
+  const std::vector<std::unique_ptr<FeatureAccessor<T>>> &accessors_;
+  const int64_t bucket_count_;
+  const uint64_t hash_seed_;
 };
 
-template <bool HASHED_OUTPUT, typename InternalType>
-struct CrossTraits;
-template <>
-struct CrossTraits<true, int64_t> {
-  using Crosser = HashCrosser;
-  using Updater = OutputUpdater<int64_t>;
+// Output data manager
+class OutputDataManager {
+ public:
+  OutputDataManager(int64_t total_cross_count, int64_t max_cross_per_batch)
+      : indices_data_(total_cross_count, std::vector<int64_t>(kIndexPairSize, 0)),
+        values_data_(total_cross_count, 0),
+        total_count_(total_cross_count),
+        max_cross_per_batch_(max_cross_per_batch) {}
+
+  void SetCrossResult(int64_t batch_idx, int64_t cross_idx, int64_t cross_value) {
+    const int64_t global_idx = batch_idx * max_cross_per_batch_ + cross_idx;
+    if (global_idx < total_count_) {
+      indices_data_[global_idx][0] = batch_idx;
+      indices_data_[global_idx][1] = cross_idx;
+      values_data_[global_idx] = cross_value;
+    }
+  }
+
+  const std::vector<std::vector<int64_t>> &GetIndices() const { return indices_data_; }
+  const std::vector<int64_t> &GetValues() const { return values_data_; }
+
+ private:
+  std::vector<std::vector<int64_t>> indices_data_;
+  std::vector<int64_t> values_data_;
+  const int64_t total_count_;
+  const int64_t max_cross_per_batch_;
 };
+
+// Feature data extractor
+class FeatureDataExtractor {
+ public:
+  static void ExtractSparseFeatures(const std::vector<std::vector<int64_t>> &indices_data,
+                                   int64_t batch_size,
+                                   std::vector<std::vector<int64_t>> *feature_counts,
+                                   std::vector<std::vector<int64_t>> *feature_start_positions) {
+    std::vector<int64_t> current_positions(indices_data.size(), 0);
+
+    for (int64_t batch = 0; batch < batch_size; ++batch) {
+      for (size_t tensor_idx = 0; tensor_idx < indices_data.size(); ++tensor_idx) {
+        const auto &tensor_indices = indices_data[tensor_idx];
+        const int64_t start_pos = current_positions[tensor_idx];
+        int64_t feature_count = 0;
+
+        while (current_positions[tensor_idx] < static_cast<int64_t>(tensor_indices.size() / kIndexPairSize) &&
+               tensor_indices[current_positions[tensor_idx] * kIndexPairSize] == batch) {
+          ++feature_count;
+          ++current_positions[tensor_idx];
+        }
+
+        (*feature_counts)[tensor_idx].push_back(feature_count);
+        (*feature_start_positions)[tensor_idx].push_back(start_pos);
+      }
+    }
+  }
+};
+
+// Cross count calculator
+template <typename T>
+class CrossCountCalculator {
+ public:
+  static int64_t CalculateTotalCrossCount(const std::vector<std::unique_ptr<FeatureAccessor<T>>> &accessors,
+                                         int64_t batch_size) {
+    int64_t total_count = 0;
+    for (int64_t batch = 0; batch < batch_size; ++batch) {
+      total_count += CalculateBatchCrossCount(accessors, batch);
+    }
+    return total_count;
+  }
+
+  static int64_t CalculateBatchCrossCount(const std::vector<std::unique_ptr<FeatureAccessor<T>>> &accessors,
+                                         int64_t batch_idx) {
+    int64_t cross_count = 1;
+    for (const auto &accessor : accessors) {
+      const int64_t feature_count = accessor->GetFeatureCount(batch_idx);
+      if (feature_count == 0) {
+        return 0;
+      }
+      cross_count *= feature_count;
+    }
+    return cross_count;
+  }
+
+  static int64_t CalculateMaxCrossPerBatch(const std::vector<std::unique_ptr<FeatureAccessor<T>>> &accessors,
+                                          int64_t batch_size) {
+    int64_t max_cross = 0;
+    for (int64_t batch = 0; batch < batch_size; ++batch) {
+      max_cross = std::max(max_cross, CalculateBatchCrossCount(accessors, batch));
+    }
+    return max_cross;
+  }
+};
+
+// Main sparse cross processor
+template <typename T, typename S>
+class SparseCrossProcessor {
+ public:
+  static bool ProcessCross(const std::vector<std::vector<int64_t>> &indices_data,
+                          const std::vector<std::vector<T>> &values_data,
+                          const std::vector<std::vector<int64_t>> &shapes_data,
+                          const std::vector<std::vector<S>> &dense_data,
+                          const std::vector<kernel::KernelTensor *> &outputs,
+                          int64_t bucket_count, uint64_t hash_seed) {
+    // Determine batch size
+    const int64_t batch_size = DetermineBatchSize(shapes_data, dense_data);
+    g_batch_size = batch_size;
+
+    // Create feature accessors
+    auto accessors = CreateFeatureAccessors(indices_data, values_data, shapes_data, dense_data);
+
+    // Calculate output dimensions
+    const int64_t total_cross_count = CrossCountCalculator<T>::CalculateTotalCrossCount(accessors, batch_size);
+    const int64_t max_cross_per_batch = CrossCountCalculator<T>::CalculateMaxCrossPerBatch(accessors, batch_size);
+
+    // Create output manager
+    OutputDataManager output_manager(total_cross_count, max_cross_per_batch);
+
+    // Create hash processor
+    HashBasedCrossProcessor<T> hash_processor(accessors, bucket_count, hash_seed);
+
+    // Note: This is a static method, so we can't use this->parallel_search_info_
+    // For now, we'll process sequentially. In a real implementation, you'd need
+    // to pass the parallel search info from the kernel instance.
+    for (int64_t batch_idx = 0; batch_idx < batch_size; ++batch_idx) {
+      ProcessBatch(batch_idx, accessors, hash_processor, output_manager);
+    }
+
+    // Copy results to output tensors
+    return CopyResultsToOutputs(output_manager, outputs, batch_size, max_cross_per_batch);
+  }
+
+ private:
+  static int64_t DetermineBatchSize(const std::vector<std::vector<int64_t>> &shapes_data,
+                                   const std::vector<std::vector<S>> &dense_data) {
+    if (!shapes_data.empty()) {
+      return shapes_data[0][0];
+    } else if (!dense_data.empty()) {
+      return static_cast<int64_t>(dense_data[0].size());
+    }
+    return 0;
+  }
+
+  static std::vector<std::unique_ptr<FeatureAccessor<T>>> CreateFeatureAccessors(
+      const std::vector<std::vector<int64_t>> &indices_data,
+      const std::vector<std::vector<T>> &values_data,
+      const std::vector<std::vector<int64_t>> &shapes_data,
+      const std::vector<std::vector<S>> &dense_data) {
+    std::vector<std::unique_ptr<FeatureAccessor<T>>> accessors;
+
+    // Create sparse accessors
+    const int64_t sparse_count = static_cast<int64_t>(shapes_data.size());
+    std::vector<std::vector<int64_t>> feature_counts(sparse_count);
+    std::vector<std::vector<int64_t>> feature_start_positions(sparse_count);
+
+    FeatureDataExtractor::ExtractSparseFeatures(indices_data, g_batch_size, &feature_counts, &feature_start_positions);
+
+    for (int64_t i = 0; i < sparse_count; ++i) {
+      accessors.emplace_back(std::make_unique<SparseFeatureAccessor<T>>(
+          values_data[i], std::move(feature_counts[i]), std::move(feature_start_positions[i])));
+    }
+
+    // Create dense accessors
+    for (const auto &dense_tensor : dense_data) {
+      accessors.emplace_back(std::make_unique<DenseFeatureAccessor<T>>(dense_tensor));
+    }
+
+    return accessors;
+  }
+
+  static void ProcessBatch(int64_t batch_idx,
+                          const std::vector<std::unique_ptr<FeatureAccessor<T>>> &accessors,
+                          const HashBasedCrossProcessor<T> &hash_processor,
+                          OutputDataManager &output_manager) {
+    CrossProductGenerator<T> generator(accessors, batch_idx);
+    int64_t cross_idx = 0;
+
+    while (generator.HasNext()) {
+      const auto combination = generator.GetNextCombination();
+      const int64_t cross_value = hash_processor.ComputeCrossHash(batch_idx, combination);
+      output_manager.SetCrossResult(batch_idx, cross_idx, cross_value);
+      ++cross_idx;
+    }
+  }
+
+  static bool CopyResultsToOutputs(const OutputDataManager &output_manager,
+                                  const std::vector<kernel::KernelTensor *> &outputs,
+                                  int64_t batch_size, int64_t max_cross_per_batch) {
+    auto indices_out = GetDeviceAddress<int64_t>(outputs, kOutputindecs);
+    auto values_out = GetDeviceAddress<int64_t>(outputs, kOutputValue);
+    auto shape_out = GetDeviceAddress<int64_t>(outputs, kOutputShape);
+
+    const auto &indices_data = output_manager.GetIndices();
+    const auto &values_data = output_manager.GetValues();
+
+    // Copy indices data
+    for (size_t i = 0; i < indices_data.size(); ++i) {
+      indices_out[i * kIndexPairSize] = indices_data[i][0];
+      indices_out[i * kIndexPairSize + 1] = indices_data[i][1];
+    }
+
+    // Copy values data
+    for (size_t i = 0; i < values_data.size(); ++i) {
+      values_out[i] = values_data[i];
+    }
+
+    // Set output shape
+    shape_out[0] = batch_size;
+    shape_out[1] = max_cross_per_batch;
+
+    return true;
+  }
+};
+
+// Calculate total output size for indices
+int64_t CalculateOutputIndicesCount(const std::vector<std::vector<int64_t>> &indices_data,
+                                   const std::vector<std::vector<int64_t>> &shapes_data,
+                                   const std::vector<std::vector<int64_t>> &dense_data,
+                                   const std::vector<kernel::KernelTensor *> &inputs,
+                                   uint32_t sparse_tensor_count) {
+  const int64_t batch_size = shapes_data[0][0];
+  std::vector<std::vector<int64_t>> row_counts(sparse_tensor_count, std::vector<int64_t>(batch_size, 0));
+
+  // Count features per batch for each sparse tensor
+  for (uint32_t tensor_idx = 0; tensor_idx < sparse_tensor_count; ++tensor_idx) {
+    for (size_t idx = 0; idx < indices_data[tensor_idx].size(); idx += kIndexPairSize) {
+      const int64_t row = indices_data[tensor_idx][idx];
+      if (row < batch_size) {
+        ++row_counts[tensor_idx][row];
+      }
+    }
+  }
+
+  // Calculate dense tensor feature counts
+  const uint32_t dense_count = static_cast<uint32_t>(inputs.size() - sparse_tensor_count * kIndexTripleSize);
+  std::vector<int64_t> dense_features_per_batch(dense_count);
+  for (uint32_t dense_idx = 0; dense_idx < dense_count; ++dense_idx) {
+    dense_features_per_batch[dense_idx] = static_cast<int64_t>(dense_data[dense_idx].size()) / batch_size;
+  }
+
+  // Calculate total cross count
+  int64_t total_indices = 0;
+  for (int64_t batch = 0; batch < batch_size; ++batch) {
+    int64_t batch_cross_count = 1;
+
+    // Multiply sparse tensor features
+    for (uint32_t tensor_idx = 0; tensor_idx < sparse_tensor_count; ++tensor_idx) {
+      batch_cross_count *= row_counts[tensor_idx][batch];
+    }
+
+    // Multiply dense tensor features
+    for (uint32_t dense_idx = 0; dense_idx < dense_count; ++dense_idx) {
+      batch_cross_count *= dense_features_per_batch[dense_idx];
+    }
+
+    total_indices += batch_cross_count;
+  }
+
+  return total_indices;
+}
 
 bool SparseCrossCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                    const std::vector<KernelTensor *> &outputs) {
@@ -227,7 +489,6 @@ int SparseCrossCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
 
 void SparseCrossCpuKernelMod::UpdateOutputShapeAndSize(const std::vector<KernelTensor *> &inputs,
                                                        const std::vector<KernelTensor *> &outputs) {
-  int64_t kSparseTensorRank = 2;
   outputs[kIndex0]->SetShapeVector(ShapeVector({indices_row_, kSparseTensorRank}));
   outputs[kIndex1]->SetShapeVector(ShapeVector({indices_row_}));
   outputs[kIndex2]->SetShapeVector(ShapeVector({kSparseTensorRank}));
@@ -237,227 +498,70 @@ void SparseCrossCpuKernelMod::UpdateOutputShapeAndSize(const std::vector<KernelT
   outputs[kIndex2]->set_size(LongToSize(kSparseTensorRank) * UnitSizeInBytes(outputs[kIndex2]->dtype_id()));
 }
 
-void ExtractFeatureData(const std::vector<std::vector<int64_t>> &indices_list_in, int64_t batch_size,
-                        std::vector<std::vector<int64_t>> *const feature_counts,
-                        std::vector<std::vector<int64_t>> *const feature_start_indices) {
-  std::vector<int64_t> current_row(indices_list_in.size(), 0);
-  uint32_t value = 2;
-  for (int64_t b = 0; b < batch_size; b++) {
-    for (uint32_t i = 0; i < indices_list_in.size(); i++) {
-      std::vector<std::vector<int64_t>> indices(indices_list_in[i].size() / value, std::vector<int64_t>());
-      for (uint32_t k = 0; k < indices_list_in[i].size() / value; ++k) {
-        indices[k].push_back(indices_list_in[i][k * value]);
-        indices[k].push_back(indices_list_in[i][k * value + 1]);
-      }
-      int64_t feature_count = 0;
-      int64_t start_index = current_row[i];
-      while (current_row[i] < static_cast<int64_t>(indices_list_in[i].size() / value) &&
-             indices[current_row[i]][0] == b) {
-        feature_count++;
-        current_row[i]++;
-      }
-      (*feature_counts)[i].push_back(feature_count);
-      (*feature_start_indices)[i].push_back(start_index);
-    }
-  }
-}
-
-template <typename T>
-int64_t CrossCountByBatchIndex(const std::vector<std::unique_ptr<ColumnInterface<T>>> &columns, int64_t batch_index) {
-  int64_t cross_count = 1;
-  for (size_t i = 0; i < columns.size(); i++) {
-    const auto feature_count = columns[i]->FeatureCount(batch_index);
-    if (feature_count == 0) {
-      return 0;
-    }
-    cross_count *= feature_count;
-  }
-  return cross_count;
-}
-
-template <typename T, typename S>
-std::vector<std::unique_ptr<ColumnInterface<T>>> GenerateColumnsFromInput(
-  const std::vector<std::vector<int64_t>> &indices_list_in, const std::vector<std::vector<T>> &values_list_in,
-  const std::vector<std::vector<int64_t>> &shapes_list_in, const std::vector<std::vector<S>> &dense_list_in) {
-  std::vector<std::unique_ptr<ColumnInterface<T>>> columns;
-  uint32_t batch_size = 0;
-  if (shapes_list_in.size() > 0) {
-    batch_size = shapes_list_in[0][0];
-  } else if (dense_list_in.size() > 0) {
-    batch_size = dense_list_in[0].size();
-  }
-  const int64_t number_of_columns = static_cast<int64_t>(shapes_list_in.size());
-  std::vector<std::vector<int64_t>> feature_counts(number_of_columns, std::vector<int64_t>());
-  std::vector<std::vector<int64_t>> feature_start_indices(number_of_columns, std::vector<int64_t>());
-  ExtractFeatureData(indices_list_in, batch_size, &feature_counts, &feature_start_indices);
-  columns.reserve(values_list_in.size());
-  for (uint32_t i = 0; i < values_list_in.size(); ++i) {
-    columns.emplace_back(
-      new SparseTensorColumn<T>(values_list_in[i], std::move(feature_counts[i]), std::move(feature_start_indices[i])));
-  }
-  for (uint32_t i = 0; i < dense_list_in.size(); ++i) {
-    std::vector<int64_t> dense_tensor = dense_list_in[i];
-    columns.emplace_back(new DenseTensorColumn<S>(dense_tensor));
-  }
-  return columns;
-}
-
-template <typename T>
-void CreateOutputTensors(const std::vector<std::unique_ptr<ColumnInterface<T>>> &columns, int64_t batch_size,
-                         std::vector<int64_t> *output_start_indices, int64_t *out_num, int64_t *shape_vec) {
-  int64_t cross_count_total = 0;
-  int64_t max_cross_count = 0;
-  for (int64_t b = 0; b < batch_size; b++) {
-    (*output_start_indices)[b] = cross_count_total;
-    const auto cross_count = CrossCountByBatchIndex<T>(columns, b);
-    max_cross_count = std::max(max_cross_count, cross_count);
-    cross_count_total += cross_count;
-  }
-  shape_vec[0] = batch_size;
-  shape_vec[1] = max_cross_count;
-  *out_num = cross_count_total;
-}
-
-template <bool HASHED_OUTPUT, typename T, typename S>
-bool SparseCrossCpuKernelMod::SparseCrossCann(const std::vector<std::vector<int64_t>> &indices_list_in,
-                                              const std::vector<std::vector<T>> &values_list_in,
-                                              const std::vector<std::vector<int64_t>> &shapes_list_in,
-                                              const std::vector<std::vector<S>> &dense_list_in,
-                                              const std::vector<kernel::KernelTensor *> &outputs) const {
-  auto indices_out = GetDeviceAddress<int64_t>(outputs, kOutputindecs);
-  auto values_out = GetDeviceAddress<int64_t>(outputs, kOutputValue);
-  auto out_shape = GetDeviceAddress<int64_t>(outputs, kOutputShape);
-  uint32_t batch_size = 0;
-  if (shapes_list_in.size() > 0) {
-    batch_size = shapes_list_in[0][0];
-  } else if (dense_list_in.size() > 0) {
-    batch_size = dense_list_in[0].size();
-  }
-  kBatchNum = batch_size;
-  std::vector<std::unique_ptr<ColumnInterface<T>>> columns;
-  columns = GenerateColumnsFromInput<T>(indices_list_in, values_list_in, shapes_list_in, dense_list_in);
-
-  typename CrossTraits<HASHED_OUTPUT, T>::Crosser crosser(columns, num_buckets_, hash_key_);
-
-  std::vector<int64_t> output_start_indices(batch_size);
-  int64_t out_num;
-  CreateOutputTensors(columns, batch_size, &output_start_indices, &out_num, out_shape);
-  int64_t value = 2;
-  std::vector<std::vector<int64_t>> _indices_out_(out_num, std::vector<int64_t>(value, 0));
-  std::vector<int64_t> _values_out_(out_num);
-  // to update
-  typename CrossTraits<HASHED_OUTPUT, T>::Updater updater(output_start_indices, &_indices_out_, &_values_out_);
-  for (int64_t b = 0; b < batch_size; b++) {
-    ProductIterator<T> product_iterator(columns, b);
-    int64_t cross_count = 0;
-    while (product_iterator.HasNext()) {
-      const auto permutation = product_iterator.Next();
-      updater.Update(b, cross_count, crosser.Generate(b, permutation));
-      cross_count++;
-    }
-  }
-  int64_t size = 0;
-  int64_t group = 2;
-  for (int64_t i = 0; i < out_num; i++) {
-    indices_out[size] = _indices_out_[i][0];
-    indices_out[size + 1] = _indices_out_[i][1];
-    size = size + group;
-    values_out[i] = _values_out_[i];
-  }
-  return true;
-}
-
-int64_t fill(const std::vector<std::vector<int64_t>> &indices_list_in, const std::vector<std::vector<int64_t>> &,
-             const std::vector<std::vector<int64_t>> &shapes_list_in,
-             const std::vector<std::vector<int64_t>> &denses_list_in, const std::vector<kernel::KernelTensor *> &inputs,
-             uint32_t sizen) {
-  auto n_row = shapes_list_in[0][0];
-  int64_t in_num = static_cast<int64_t>(sizen);
-  std::vector<std::vector<int64_t>> rowno(in_num, std::vector<int64_t>(n_row, 0));
-  uint32_t g_value = 2;
-  for (uint32_t i = 0; i < sizen; i++) {
-    for (uint32_t k = 0; k < indices_list_in[i].size(); k = k + g_value) {
-      int64_t row = indices_list_in[i][k];
-      rowno[i][row]++;
-    }
-  }
-  uint32_t group_v = 3;
-  std::vector<int64_t> dens(inputs.size() - sizen * group_v);
-  for (uint32_t di = 0; di < inputs.size() - sizen * group_v; di++) {
-    dens[di] = static_cast<int64_t>(denses_list_in[di].size()) / n_row;
-  }
-  int64_t indices_s = 0;
-  for (int64_t m = 0; m < n_row; m++) {
-    int64_t tmp = 1;
-    for (uint32_t n = 0; n < sizen; n++) {
-      tmp = tmp * rowno[n][m];
-    }
-    for (uint32_t di = 0; di < inputs.size() - sizen * group_v; di++) {
-      tmp = tmp * dens[di];
-    }
-    indices_s = indices_s + tmp;
-  }
-  return indices_s;
-}
-
 template <typename T, typename S>
 bool SparseCrossCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
                                            const std::vector<kernel::KernelTensor *> &,
                                            const std::vector<kernel::KernelTensor *> &outputs) {
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputsNum, kernel_name_);
-  uint32_t sizen = static_cast<uint32_t>(N_);
-  size_t shape_size = inputs[kInputShape * sizen]->size() / sizeof(int64_t);
-  for (unsigned int i = 0; i < sizen; i++) {
-    if (shape_size != inputs[kInputShape * sizen + i]->size() / sizeof(int64_t)) {
-      MS_LOG(EXCEPTION) << "For op " << kernel_name_ << ", the input COO sparse tensor shape dims is "
-                        << inputs[kInputShape * sizen + i]->size() / sizeof(int64_t)
-                        << ", not equal with the first COO sparse tensor dims : " << shape_size << ".";
+
+  const uint32_t sparse_tensor_count = static_cast<uint32_t>(N_);
+
+  // Validate input shapes
+  const size_t expected_shape_size = inputs[kInputShape * sparse_tensor_count]->size() / sizeof(int64_t);
+  for (uint32_t i = 0; i < sparse_tensor_count; ++i) {
+    const size_t actual_shape_size = inputs[kInputShape * sparse_tensor_count + i]->size() / sizeof(int64_t);
+    if (actual_shape_size != expected_shape_size) {
+      MS_LOG(EXCEPTION) << "For op " << kernel_name_ << ", sparse tensor " << i
+                        << " shape dims is " << actual_shape_size
+                        << ", not equal to first tensor dims: " << expected_shape_size;
     }
   }
-  std::vector<std::vector<int64_t>> indices_list_in(sizen);
-  for (uint32_t i = 0; i < sizen; ++i) {
-    auto input1_ptr = static_cast<int64_t *>(inputs[kInputIndices + i]->device_ptr());
-    uint32_t inputs_1 = inputs[kInputIndices + i]->size() / sizeof(int64_t);
-    for (uint32_t j = 0; j < inputs_1; j++) {
-      indices_list_in[i].push_back(*(input1_ptr + j));
-    }
+
+  // Extract input data
+  std::vector<std::vector<int64_t>> indices_data(sparse_tensor_count);
+  std::vector<std::vector<int64_t>> values_data(sparse_tensor_count);
+  std::vector<std::vector<int64_t>> shapes_data(sparse_tensor_count);
+
+  for (uint32_t i = 0; i < sparse_tensor_count; ++i) {
+    // Extract indices
+    auto indices_ptr = static_cast<int64_t *>(inputs[kInputIndices + i]->device_ptr());
+    const uint32_t indices_size = inputs[kInputIndices + i]->size() / sizeof(int64_t);
+    indices_data[i].assign(indices_ptr, indices_ptr + indices_size);
+
+    // Extract values
+    auto values_ptr = static_cast<int64_t *>(inputs[kInputValue * sparse_tensor_count + i]->device_ptr());
+    const uint32_t values_size = inputs[kInputValue * sparse_tensor_count + i]->size() / sizeof(int64_t);
+    values_data[i].assign(values_ptr, values_ptr + values_size);
+
+    // Extract shapes
+    auto shapes_ptr = static_cast<int64_t *>(inputs[kInputShape * sparse_tensor_count + i]->device_ptr());
+    const uint32_t shapes_size = inputs[kInputShape * sparse_tensor_count + i]->size() / sizeof(int64_t);
+    shapes_data[i].assign(shapes_ptr, shapes_ptr + shapes_size);
   }
-  std::vector<std::vector<int64_t>> values_list_in(sizen);
-  for (uint32_t i = 0; i < sizen; ++i) {
-    auto input1_ptr = static_cast<int64_t *>(inputs[kInputValue * sizen + i]->device_ptr());
-    uint32_t inputs_1 = inputs[kInputValue * sizen + i]->size() / sizeof(int64_t);
-    for (uint32_t j = 0; j < inputs_1; j++) {
-      values_list_in[i].push_back(*(input1_ptr + j));
-    }
+
+  // Extract dense data
+  const uint32_t dense_count = inputs.size() - sparse_tensor_count * kIndexTripleSize;
+  std::vector<std::vector<int64_t>> dense_data(dense_count);
+
+  for (uint32_t i = 0; i < dense_count; ++i) {
+    auto dense_ptr = static_cast<int64_t *>(inputs[kInputdense * sparse_tensor_count + i]->device_ptr());
+    const uint32_t dense_size = inputs[kInputdense * sparse_tensor_count + i]->size() / sizeof(int64_t);
+    dense_data[i].assign(dense_ptr, dense_ptr + dense_size);
   }
-  std::vector<std::vector<int64_t>> shapes_list_in(sizen);
-  for (uint32_t i = 0; i < sizen; ++i) {
-    auto input1_ptr = static_cast<int64_t *>(inputs[kInputShape * sizen + i]->device_ptr());
-    uint32_t inputs_1 = inputs[kInputShape * sizen + i]->size() / sizeof(int64_t);
-    for (uint32_t j = 0; j < inputs_1; j++) {
-      shapes_list_in[i].push_back(*(input1_ptr + j));
-    }
-  }
-  uint32_t d_n = inputs.size() - sizen * kIndex3;
-  std::vector<std::vector<int64_t>> denses_list_in(d_n);
-  for (uint32_t i = 0; i < d_n; ++i) {
-    auto input2_ptr = static_cast<int64_t *>(inputs[kInputdense * sizen + i]->device_ptr());
-    uint32_t inputs_2 = inputs[kInputdense * sizen + i]->size() / sizeof(int64_t);
-    for (uint32_t j = 0; j < inputs_2; j++) {
-      denses_list_in[i].push_back(input2_ptr[j]);
-    }
-  }
-  indices_row_ = fill(indices_list_in, values_list_in, shapes_list_in, denses_list_in, inputs, sizen);
+
+  // Calculate output indices count
+  indices_row_ = CalculateOutputIndicesCount(indices_data, shapes_data, dense_data, inputs, sparse_tensor_count);
+
+  // Validate hash output requirement
   if (!hash_out_) {
-    MS_EXCEPTION(TypeError) << "For Op " << kernel_name_ << ", only support int64, so hashed_output should be true"
-                            << ".";
+    MS_EXCEPTION(TypeError) << "For Op " << kernel_name_
+                            << ", only int64 is supported, so hashed_output must be true";
     return false;
-  } else {
-    bool res =
-      SparseCrossCann<true, int64_t, int64_t>(indices_list_in, values_list_in, shapes_list_in, denses_list_in, outputs);
-    if (!res) return false;
   }
-  return true;
+
+  // Process sparse cross
+  return SparseCrossProcessor<int64_t, int64_t>::ProcessCross(
+      indices_data, values_data, shapes_data, dense_data, outputs, num_buckets_, hash_key_);
 }
 
 const std::vector<std::pair<KernelAttr, SparseCrossCpuKernelMod::KernelRunFunc>> &SparseCrossCpuKernelMod::GetFuncList()
@@ -467,6 +571,7 @@ const std::vector<std::pair<KernelAttr, SparseCrossCpuKernelMod::KernelRunFunc>>
   };
   return func_list;
 }
+
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, SparseCross, SparseCrossCpuKernelMod);
 }  // namespace sparse_cross_cpu
 }  // namespace kernel

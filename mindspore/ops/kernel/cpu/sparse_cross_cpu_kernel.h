@@ -53,13 +53,6 @@ class SparseCrossCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHel
                                 const std::vector<KernelTensor *> &outputs) override;
 
  private:
-  template <bool HASHED_OUTPUT, typename T, typename S>
-  bool SparseCrossCann(const std::vector<std::vector<int64_t>> &indices_list_in,
-                       const std::vector<std::vector<T>> &values_list_in,
-                       const std::vector<std::vector<int64_t>> &shapes_list_in,
-                       const std::vector<std::vector<S>> &dense_list_in,
-                       const std::vector<kernel::KernelTensor *> &outputs) const;
-
   template <typename T1, typename T2>
   bool LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
                     const std::vector<kernel::KernelTensor *> &workspace,
@@ -68,11 +61,6 @@ class SparseCrossCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHel
   int64_t num_buckets_;
   uint64_t hash_key_;
   bool hash_out_;
-  std::vector<std::vector<int64_t>> _indices_out_;
-  std::vector<int64_t> _values_out_;
-  TypeId values_type_{kTypeUnknown};
-  TypeId dense_type_{kTypeUnknown};
-  std::vector<TypeId> types_;
   int64_t N_;
   int64_t indices_row_{0};
 };
