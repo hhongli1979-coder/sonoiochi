@@ -2714,6 +2714,7 @@ APP_ERROR DvppRotate(const std::shared_ptr<DeviceTensorAscend910B> &input,
 
 // acl
 APP_ERROR GetSocName(std::string *soc_name) {
+  MS_LOG(WARNING) << "==TRON Call dvpp_image_utils.cc GetSocName!";
   const char *soc_name_c = aclrtGetSocName();
   if (soc_name_c == nullptr) {
     *soc_name = "";
