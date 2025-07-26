@@ -244,7 +244,10 @@ bool MoveTo::MoveFromDToH(const KernelTensor *dst_tensor, const KernelTensor *sr
   // Get dst host ptr.
   MS_LOG(WARNING) << "ld_log: inside MoveFromDToH, dst_tensor = " << dst_tensor;
   const auto &hete_info = dst_tensor->heterogeneous_info();
-  MS_EXCEPTION_IF_NULL(hete_info);
+  if (hete_info == nullptr) {
+    MS_LOG(WARNING) << "Hete info is null, skip it. Node name: " << name_;
+    return true;
+  }
   const auto &host_ptr = hete_info->host_ptr_;
   MS_EXCEPTION_IF_NULL(host_ptr);
 

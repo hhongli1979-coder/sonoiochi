@@ -827,7 +827,12 @@ class Parameter(Tensor_):
         if isinstance(self, Tensor):
             self.init_flag = False
             self.init = None
-            return self.assign_value(data)
+            ret =  self.assign_value(data)
+            device = self._get_user_data("parameter_device")
+            if device == "CPU":
+                logger.warning(f"Pin parameter ${self.name}")
+                self.pin()
+            return ret
         new_param = Parameter(data, self.name, self.requires_grad)
         new_param.param_info = self.param_info
         return new_param
@@ -1000,9 +1005,6 @@ class Parameter(Tensor_):
             self._inited_param = obj
         obj.init_mode = None
         obj.sliced = set_sliced
-        device = self._get_user_data("parameter_device")
-        if device == "CPU":
-            self.pin()
         _offload_if_config(obj)
         return obj
 

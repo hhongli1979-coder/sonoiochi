@@ -801,6 +801,12 @@ void TensorPybind::Load(const Tensor &tensor) {
 }
 
 void TensorPybind::Pin(const TensorPy &tensor) {
+  if (tensor.GetTensor()->pinned()) {
+    MS_LOG(WARNING) << "Tensor " << tensor.GetTensor().get() << " has already been pinned, skip.";
+    return;
+  }
+  tensor.GetTensor()->data_sync();
+  tensor.GetTensor()->set_device_address(nullptr);
   const auto &shape = tensor.GetShape();
   const auto &dtype = tensor.GetDataType();
   auto pin_tensor_data = std::make_shared<tensor::PinMemoryTensorData>(shape, dtype);
@@ -808,6 +814,8 @@ void TensorPybind::Pin(const TensorPy &tensor) {
   pin_tensor_data->copy(tensor.GetTensor()->data_c());
   MS_LOG(WARNING) << "ld_log: Copy from tensor data: " << tensor.GetTensor()->data_c() << ", tensor " << tensor.GetTensor().get();
   tensor.GetTensor()->set_data(pin_tensor_data);
+  tensor.GetTensor()->set_pinned(true);
+  MS_LOG(WARNING) << "Tensor is pinned:" << tensor.GetTensor().get();
 }
 
 void TensorPybind::SetDeviceAddress(const BaseTensorPtr &tensor, uintptr_t addr, const ShapeVector &shape,
