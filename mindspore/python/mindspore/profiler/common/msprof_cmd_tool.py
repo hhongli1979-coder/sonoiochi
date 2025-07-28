@@ -22,7 +22,6 @@ from typing import Dict, List, Optional
 from mindspore import log as logger
 from mindspore.profiler.common.command_executor import CommandExecutor
 from mindspore.profiler.common.constant import ExportType
-from mindspore.profiler.common.file_manager import FileManager
 from mindspore.profiler.common.path_manager import PathManager
 
 
@@ -121,7 +120,6 @@ class MsprofCmdTool:
         Raises:
             FileNotFoundError: If msprof or python3 command is not found.
         """
-        self._check_msprof_profile_path_is_valid()
         if not shutil.which(self._MSPROF_CMD):
             logger.warning(
                 "The msprof command is not found in PATH. Searching in environment variables..."
@@ -140,17 +138,6 @@ class MsprofCmdTool:
         if not shutil.which("python3"):
             logger.warning("Failed to find python3 command in environment.")
             raise FileNotFoundError("Failed to find python3 command in environment.")
-
-    def _check_msprof_profile_path_is_valid(self):
-        """Check msprof profiler path is invalid."""
-        paths = PathManager.get_all_subdir(self._msprof_profile_path)
-        for path in paths:
-            if not FileManager.check_file_owner(path):
-                raise RuntimeError(f"Path '{self._msprof_profile_path}' owner is neither root nor the current user. "
-                                   f"Please execute 'chown -R $(id -un) '{self._msprof_profile_path}' '")
-            if PathManager.path_is_other_writable(path):
-                raise RuntimeError(f"Path '{self._msprof_profile_path}' permission allow others users to write. "
-                                   f"Please execute 'chmod -R 755 '{self._msprof_profile_path}' '")
 
     @staticmethod
     def _check_msprof_cmd_path_permissions(msprof_path: str):

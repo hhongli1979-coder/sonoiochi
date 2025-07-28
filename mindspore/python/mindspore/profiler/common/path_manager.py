@@ -75,7 +75,8 @@ class PathManager:
 
         file_stat = os.stat(path)
         if file_stat.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
-            msg = f"File path {path} has group or others writable permissions, which is not allowed."
+            msg = (f"File path {path} has group or others writable permissions, which is not allowed."
+                   f"Please execute 'chmod -R 755 '{path}' '")
             raise ProfilerPathErrorException(msg)
 
         if stat.S_ISCHR(file_stat.st_mode) or stat.S_ISBLK(file_stat.st_mode):
@@ -135,7 +136,8 @@ class PathManager:
             msg = f"The path does not exist: {path}"
             raise ProfilerPathErrorException(msg)
         if os.name != 'nt' and os.stat(path).st_uid != os.getuid():
-            msg = f"Path {path} owner[{os.stat(path).st_uid}] does not match the current user[{os.getuid()}]."
+            msg = (f"Path {path} owner[{os.stat(path).st_uid}] does not match the current user[{os.getuid()}]."
+                   f"Please execute 'chown -R $(id -un) '{path}' '")
             raise ProfilerPathErrorException(msg)
 
     @classmethod
@@ -432,4 +434,4 @@ class PathManager:
         file_uid = file_stat.st_uid
         if file_uid not in (0, current_uid):
             raise PermissionError(f"The '{path}' path and current owner have inconsistent permissions."
-                                  f"please execute 'chown root {path}'.")
+                                  f"Please execute 'chown root {path}'.")
