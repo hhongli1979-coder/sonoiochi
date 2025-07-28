@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_TRANSFORM_SYMBOL_SYMBOL_UTILS_H_
 #include <string>
 #include "utils/log_adapter.h"
+#include "utils/ms_utils.h"
 #include "acl/acl.h"
 #include "utils/ms_exception.h"
 #include "include/backend/visible.h"
@@ -40,6 +41,19 @@ extern "C" BACKEND_EXPORT FuncGetRecentErrMsg acl_get_recent_err_msg;
 const int thread_level = 0;
 
 inline mindspore::UCEError GetErrorType(int error_code) {
+  // NOTE(farnui): convert aicpu error to HCCE error for debugging
+  if (error_code == 507018) {
+    auto debug_error_code = mindspore::common::GetEnv("DEBUG_ERROR_CODE");
+    if (debug_error_code == "507053") {
+      return mindspore::UCEError::kDeviceMemError;
+    } else if (debug_error_code == "507054") {
+      return mindspore::UCEError::kHbmMultBitEccError;
+    } else if (debug_error_code == "507904") {
+      return mindspore::UCEError::kCommOpRetryFailError;
+    } else {
+      MS_LOG(EXCEPTION) << "Unknown support value of DEBUG_ERROR_CODE: " << debug_error_code;
+    }
+  }
   switch (error_code) {
     case ACL_ERROR_RT_DEVICE_MEM_ERROR:
       return mindspore::UCEError::kDeviceMemError;

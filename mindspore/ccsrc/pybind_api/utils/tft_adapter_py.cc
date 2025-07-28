@@ -133,6 +133,14 @@ std::string GetUceProcessStrategyForKbk(const DeviceMemInfo &persistent_mem_bloc
     MS_LOG(ERROR) << "There is an error: " << e.what();
   }
 
+  // stub code for simulting UCE error
+  auto debug_error_code = mindspore::common::GetEnv("DEBUG_ERROR_CODE");
+  if (debug_error_code == "507053" || debug_error_code == "507054") {
+    // since there's no really uce memory
+    MS_LOG(INFO) << "UCE process strategy is RS_UCE_LOWLEVEL for simulating.";
+    return RS_UCE_LOWLEVEL;
+  }
+
   MS_LOG(INFO) << "UCE process strategy is RS_NORMAL.";
 
   return RS_NORMAL;
