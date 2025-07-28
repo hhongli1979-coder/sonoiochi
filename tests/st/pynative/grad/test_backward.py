@@ -20,7 +20,6 @@ import mindspore as ms
 from mindspore import _Function
 from mindspore import Tensor, jit, _no_grad
 from mindspore.common.api import _pynative_executor
-from mindspore.ops import stop_gradient
 from mindspore._c_expression import run_backward, pyboost_detach
 from tests.mark_utils import arg_mark
 
@@ -104,6 +103,11 @@ def backward(self, gradient=None, retain_graph=None, create_graph=False, inputs=
                         accumulate_grad=True)
 
 
+def run_grad(outputs, inputs, grad_outputs=None, retain_graph=None, create_graph=False, allow_unused=None):
+    return run_backward(outputs, grad_outputs, retain_graph, create_graph, inputs,
+                        allow_unreachable=allow_unused if allow_unused is not None else False, accumulate_grad=False)
+
+
 Tensor.requires_grad = requires_grad
 Tensor.grad = grad
 Tensor.backward = backward
@@ -150,7 +154,7 @@ def test_backward_normal2():
     y = Tensor([5], ms.float32)
     y.requires_grad_()
     z = x * y
-    h = stop_gradient(z)
+    h = z.detach()
     h.requires_grad_()
     z = h * h
     z += h
@@ -508,16 +512,22 @@ def test_backward_retain_grad_view_inplace():
     Description: Test backward api retain_grad view inplace
     Expectation: Success.
     """
-    x = Tensor([2.0, 1.0], ms.float32)
+    x = Tensor([2.0, 3.0], ms.float32)
     x.requires_grad = True
-    y = x * x
+    y = x + x
     y.retain_grad()
     assert y.retains_grad
+
+    y_view = y[1]
+    y_view.retain_grad()
+    assert y_view.retains_grad
+
     y[0] *= 2.0
     assert y.retains_grad
-    z = y * 2.0
+    z = y * y_view
     z.sum().backward()
-    assert np.allclose(y.grad.asnumpy(), np.array([2.0, 2.0], dtype=np.float32), 0.00001, 0.00001)
+    assert np.allclose(y.grad.asnumpy(), np.array([6.0, 20.0], dtype=np.float32), 0.00001, 0.00001)
+    assert np.allclose(y_view.grad.asnumpy(), np.array([14.0], dtype=np.float32), 0.00001, 0.00001)
 
 
 @arg_mark(plat_marks=['platform_ascend'],
@@ -788,6 +798,49 @@ def test_backward_grad_fn_register_post_hook_leaf():
     out.sum().backward()
     assert np.allclose(x.grad.asnumpy(), np.array([2.0, 6.0], dtype=np.float32), 0.00001, 0.00001)
     assert np.allclose(y.grad.asnumpy(), np.array([4.0, 2.0], dtype=np.float32), 0.00001, 0.00001)
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_backward_hook_order():
+    """
+    Feature: Test backward api
+    Description: Test backward api hook order
+    Expectation: Success.
+    """
+    record = []
+
+    def tensor_hook(grad):
+        record.append(0)
+
+    def pre_hook(grads):
+        record.append(1)
+
+    def post_hook(grad_inputs, grad_outputs):
+        record.append(2)
+
+    x = Tensor([2.0, 1.0], ms.float32)
+    y = Tensor([1.0, 3.0], ms.float32)
+    x.requires_grad = True
+    y.requires_grad = True
+
+    z = x * y
+    z.register_hook(tensor_hook)
+    z.grad_fn.register_prehook(pre_hook)
+    z.grad_fn.register_hook(post_hook)
+    z.retain_grad()
+
+    out = z + z
+    run_grad((out,), (z,), retain_graph=True)
+    assert record == [0]
+    assert np.allclose(z.grad.asnumpy(), np.array([2.0, 2.0], dtype=np.float32), 0.00001, 0.00001)
+
+    record.clear()
+    z.register_hook(tensor_hook)
+    z.backward()
+    assert record == [0, 0, 1, 2]
 
 
 @arg_mark(plat_marks=['cpu_linux'],
