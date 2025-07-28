@@ -647,10 +647,10 @@ ShapeVector KernelTensor::GetMaxShape() const {
 const DeviceAddressPtr &KernelTensor::device_address() const { return device_address_; }
 void KernelTensor::set_device_address(const DeviceAddressPtr &device_address) { device_address_ = device_address; }
 
-ContinuousDeviceAddressesPtr KernelTensor::continuous_device_addresses() const { return continuous_device_addresses_; }
+ContinuousKernelTensorsPtr KernelTensor::continuous_kernel_tensors() const { return continuous_kernel_tensors_; }
 
-void KernelTensor::set_continuous_device_addresses(const ContinuousDeviceAddressesPtr &continuous_device_addresses) {
-  continuous_device_addresses_ = continuous_device_addresses;
+void KernelTensor::set_continuous_kernel_tensors(const ContinuousKernelTensorsPtr &continuous_kernel_tensors) {
+  continuous_kernel_tensors_ = continuous_kernel_tensors;
 }
 
 mindspore::Format KernelTensor::format() const { return kernel::GetFormatFromStrToEnum(device_address_->format()); }

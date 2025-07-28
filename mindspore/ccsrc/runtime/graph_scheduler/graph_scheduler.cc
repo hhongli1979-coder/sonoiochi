@@ -486,16 +486,14 @@ void InitGraphParameterStore(const GraphCompilerInfo &graph_compiler_info) {
 void FetchContinuousMemoryInfo(const CNodePtr &node, bool is_input) {
   MS_EXCEPTION_IF_NULL(node);
 
-  auto continuous_device_addresses = std::make_shared<std::vector<std::weak_ptr<device::DeviceAddress>>>();
+  auto continuous_kernel_tensors = std::make_shared<std::vector<std::weak_ptr<KernelTensor>>>();
   if (is_input) {
     const auto &intput_sizes = AnfAlgo::GetNodeInputSizeList(node);
     for (size_t i = 0; i < intput_sizes.size(); ++i) {
       const auto &kernel_tensor = AnfAlgo::GetPrevNodeOutputKernelTensor(node, i, false);
       MS_EXCEPTION_IF_NULL(kernel_tensor);
-      auto device_tensor = kernel_tensor->device_address();
-      MS_EXCEPTION_IF_NULL(device_tensor);
-      kernel_tensor->set_continuous_device_addresses(continuous_device_addresses);
-      continuous_device_addresses->emplace_back(std::weak_ptr<device::DeviceAddress>(device_tensor));
+      kernel_tensor->set_continuous_kernel_tensors(continuous_kernel_tensors);
+      continuous_kernel_tensors->emplace_back(std::weak_ptr<KernelTensor>(kernel_tensor));
     }
   } else {
     const auto &kernel_mod = AnfAlgo::GetKernelMod(node);
@@ -504,10 +502,8 @@ void FetchContinuousMemoryInfo(const CNodePtr &node, bool is_input) {
     for (size_t i = 0; i < output_sizes.size(); ++i) {
       const auto &kernel_tensor = AnfAlgo::GetOutputKernelTensor(node, i, false);
       MS_EXCEPTION_IF_NULL(kernel_tensor);
-      auto device_tensor = kernel_tensor->device_address();
-      MS_EXCEPTION_IF_NULL(device_tensor);
-      kernel_tensor->set_continuous_device_addresses(continuous_device_addresses);
-      continuous_device_addresses->emplace_back(std::weak_ptr<device::DeviceAddress>(device_tensor));
+      kernel_tensor->set_continuous_kernel_tensors(continuous_kernel_tensors);
+      continuous_kernel_tensors->emplace_back(std::weak_ptr<KernelTensor>(kernel_tensor));
     }
   }
 }

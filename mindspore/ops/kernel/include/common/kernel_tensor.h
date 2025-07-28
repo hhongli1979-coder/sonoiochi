@@ -99,7 +99,6 @@ struct Address {
 };
 using AddressPtr = std::shared_ptr<Address>;
 using AddressPtrList = std::vector<AddressPtr>;
-using ContinuousDeviceAddressesPtr = std::shared_ptr<std::vector<std::weak_ptr<DeviceAddress>>>;
 
 // RefCount is used to express reference between kernel tensors.
 struct RefCount {
@@ -133,6 +132,7 @@ using RefCountPtr = std::shared_ptr<RefCount>;
 class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
  public:
   using Deleter = DevicePointer::Deleter;
+  using ContinuousKernelTensorsPtr = std::shared_ptr<std::vector<std::weak_ptr<KernelTensor>>>;
 
   KernelTensor();
   ~KernelTensor() = default;
@@ -389,8 +389,8 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
 
   void set_managed_by_somas(bool managed_by_somas) { managed_by_somas_ = managed_by_somas; }
 
-  ContinuousDeviceAddressesPtr continuous_device_addresses() const;
-  void set_continuous_device_addresses(const ContinuousDeviceAddressesPtr &continuous_device_addresses);
+  ContinuousKernelTensorsPtr continuous_kernel_tensors() const;
+  void set_continuous_kernel_tensors(const ContinuousKernelTensorsPtr &continuous_kernel_tensors);
 
   // Get user data maintained by the KernelTensor.
   UserDataPtr user_data() const { return user_data_; }
@@ -589,7 +589,7 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
 
   // device address info
   DeviceAddressPtr device_address_{nullptr};
-  ContinuousDeviceAddressesPtr continuous_device_addresses_{nullptr};
+  ContinuousKernelTensorsPtr continuous_kernel_tensors_{nullptr};
   // The kernel tensor flag.
   size_t flag_{0};
 
@@ -606,6 +606,7 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
   RefCountPtr ref_cnt_;
 };
 using KernelTensorPtr = std::shared_ptr<KernelTensor>;
+using ContinuousKernelTensorsPtr = std::shared_ptr<std::vector<std::weak_ptr<KernelTensor>>>;
 
 }  // namespace kernel
 }  // namespace mindspore
