@@ -381,9 +381,12 @@ void ArithmeticDoBroadcast(ArithmeticStruct *arithmetic, void *in_data, void *ou
 }
 
 int CheckDivDataInvalid(ArithmeticStruct *arithmetic) {
+  NNACL_CHECK_NULL_RETURN_ERR(arithmetic);
+  NNACL_CHECK_NULL_RETURN_ERR(arithmetic->base_.in_[SECOND_INPUT]);
   if ((arithmetic->primitive_type_ == PrimType_DivFusion || arithmetic->primitive_type_ == PrimType_RealDiv) &&
       arithmetic->base_.in_[SECOND_INPUT]->data_type_ == kNumberTypeInt32) {
     int element_num = NNACLGetElementNum(arithmetic->base_.in_[SECOND_INPUT]);
+    NNACL_CHECK_NULL_RETURN_ERR(arithmetic->base_.in_[SECOND_INPUT]->data_);
     int *int_data = (int *)(arithmetic->base_.in_[SECOND_INPUT]->data_);
     for (int i = 0; i < element_num; i++) {
       if (int_data[i] == 0) {
@@ -653,12 +656,13 @@ int ArithmeticCompute(struct KernelBase *self) {
     arithmetic->a_matrix_.data_ = self->in_[FIRST_INPUT]->data_;
   }
   NNACL_CHECK_NULL_RETURN_ERR(arithmetic->a_matrix_.data_);
-
-  if (false == arithmetic->b_matrix_.is_valid_) {
+  if (!arithmetic->b_matrix_.is_const_) {
     int ret = CheckDivDataInvalid(arithmetic);
     if (ret != NNACL_OK) {
       return ret;
     }
+  }
+  if (false == arithmetic->b_matrix_.is_valid_) {
     arithmetic->b_matrix_.data_ = self->in_[SECOND_INPUT]->data_;
   }
   NNACL_CHECK_NULL_RETURN_ERR(arithmetic->b_matrix_.data_);
