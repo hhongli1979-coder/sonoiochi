@@ -854,7 +854,9 @@ bool AscendDeviceAddress::AsyncHostToDevice(size_t size, TypeId /* type */, cons
   aclrtStream stream = (stream_id == SIZE_MAX) ? AscendStreamMng::GetInstance().default_stream()
                                                : AscendStreamMng::GetInstance().GetStream(stream_id);
   MS_EXCEPTION_IF_NULL(stream);
+  MS_LOG(WARNING) << "yzwdebug AsyncHostToDevice 857";
   auto ret = CALL_ASCEND_API(aclrtMemcpyAsync, GetDevicePtr(), size, host_ptr, size, ACL_MEMCPY_HOST_TO_DEVICE, stream);
+  MS_LOG(WARNING) << "yzwdebug AsyncHostToDevice 859";
   if (ret != ACL_SUCCESS) {
     MS_LOG(ERROR) << "Call aclrtMemcpyAsync host to device failed, the error num[" << ret << "]";
     return false;

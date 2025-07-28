@@ -927,14 +927,18 @@ bool CopyDataFromTensor(const DeviceTensorPtr &device_tensor, tensor::Tensor *te
   static const std::string kSyncCopyInput = "sync_copy_input";
   static bool sync_copy_input = common::IsEnableRuntimeConfig(kSyncCopyInput);
   auto tensor_size = LongToSize(tensor->data().nbytes());
+  MS_LOG(WARNING) << "yzwdebug CopyDataFromTensor 1 size: " << tensor_size << " device tensor " << device_tensor->ToString() << " tensor->data_type() " << tensor->data_type()
+                  << " tensor->data_ptr() " << tensor->data_ptr() << " tensor->device_info().host_format_ " << tensor->device_info().host_format_ << " stream_id " << stream_id;
   auto ret = device_tensor->AsyncHostToDevice(tensor_size, tensor->data_type(), tensor->data_ptr(),
                                               tensor->device_info().host_format_, stream_id);
-
+  MS_LOG(WARNING) << "yzwdebug CopyDataFromTensor 2";
   if (sync_copy_input) {
+    MS_LOG(WARNING) << "yzwdebug CopyDataFromTensor 3";
     auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
       {device_tensor->device_name(), device_tensor->device_id()});
     MS_EXCEPTION_IF_CHECK_FAIL(device_context->device_res_manager_->SyncAllStreams(), "Synchronize stream failed.");
   }
+  MS_LOG(WARNING) << "yzwdebug CopyDataFromTensor 4";
   return ret;
 }
 
@@ -991,9 +995,11 @@ void SyncHostToDeviceFromTensor(size_t outer_index, size_t inner_index, tensor::
 
   auto tensor_size = LongToSize(tensor->data().nbytes());
   if (is_first_user) {
+    MS_LOG(WARNING) << "yzwdebug CopyDataFromTensor 998";
     if (tensor_size > 0 && !CopyDataFromTensor(device_tensor, tensor, stream_id)) {
       MS_LOG(EXCEPTION) << "Fetch parameter async host to device failed.";
     }
+    MS_LOG(WARNING) << "yzwdebug CopyDataFromTensor 1001";
   } else if (graph_parameter_store->GetAsyncMemcpyFun(outer_index, inner_index) == nullptr) {
     graph_parameter_store->SetAsyncMemcpyFun(
       outer_index, inner_index, [tensor_size, device_tensor, tensor](size_t stream_id) {
@@ -1002,8 +1008,9 @@ void SyncHostToDeviceFromTensor(size_t outer_index, size_t inner_index, tensor::
         }
       });
   }
-
+  MS_LOG(WARNING) << "yzwdebug CopyDataFromTensor 1011";
   graph_parameter_store->InsertTensorDataIntoCallback(tensor->data_ptr());
+  MS_LOG(WARNING) << "yzwdebug CopyDataFromTensor 1013";
 }
 
 void SyncDataForTensorAddress(tensor::Tensor *tensor, const AID &from_aid, const AnfNodePtr &node) {
@@ -1089,11 +1096,14 @@ void PrepareForNonTensorAddress(const std::pair<KernelWithIndex, size_t> &parame
   }
 
   auto front_node = parameter_index.first;
+  MS_LOG(WARNING) << "yzwdebug SyncHostToDeviceFromTensor 1099";
   MS_EXCEPTION_IF_NULL(front_node.first);
   SyncHostToDeviceFromTensor(outer_index, inner_index, tensor, from_aid, front_node.first, is_first_user, stream_id);
+  MS_LOG(WARNING) << "yzwdebug SyncHostToDeviceFromTensor 1101";
   if ((graph_parameter_store->GetPositionWeight(outer_index) || common::AnfAlgo::HasAbstractRef(front_node.first))) {
     tensor->set_device_address(device_tensor);
     device_tensor->set_new_ref_count(SIZE_MAX);
+    MS_LOG(WARNING) << "yzwdebug SyncHostToDeviceFromTensor 1105";
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS) << "Set new ref count to max for device address:" << device_tensor;
   }
   graph_parameter_store->SetDeviceTensorPrepared(outer_index, inner_index, true);
