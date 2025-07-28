@@ -435,3 +435,37 @@ def test_inplace_backward():
                                                  Tensor(2, dtype=ms.float32))
     assert (out_jit[0].asnumpy() == np.array([[2, 2], [2, 2]])).all()
     assert out_jit[1] == 10
+
+
+@arg_mark(plat_marks=['platform_gpu', 'cpu_linux'], level_mark='level0',
+          card_mark='onecard', essential_mark='essential')
+def test_inplace_backward_param_assign():
+    """
+    Feature: Support inplace param assign in graph mode.
+    Description: Support inplace param in graph mode.
+    Expectation: Run success.
+    """
+
+    class Net(nn.Cell):
+        def __init__(self):
+            super(Net, self).__init__()
+            self.param_a = Parameter(Tensor(2, dtype=mstype.int32), name="a")
+            self.param_b = Parameter(Tensor(1, dtype=mstype.int32), name="b")
+
+        def construct(self, x):
+            out = self.param_a
+            if self.param_a > self.param_b:
+                if x > self.param_a:
+                    self.param_b = self.param_b.add_(1)
+                    x = x.add_(self.param_a)
+            out = out.add_(self.param_b)
+            out = out.mul_(x)
+            return out
+
+    x = Tensor(3, dtype=mstype.int32)
+
+    graph_forward_res = Net()(x)
+    grad = ops.GradOperation()
+    graph_backward_res = grad(Net())(x)
+    assert graph_forward_res == 20
+    assert graph_backward_res == 4

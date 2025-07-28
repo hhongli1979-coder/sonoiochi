@@ -21,6 +21,7 @@
 #include <vector>
 #include <utility>
 #include "mindspore/ops/op_def/other_ops.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 
 namespace mindspore {
 namespace opt {
@@ -54,6 +55,26 @@ AnfNodePtr FindNodeUserWithIOMonad(const mindspore::CompactSet<std::pair<AnfNode
                              return has_io_monad_input;
                            });
   return found ? node_user_with_io_monad : nullptr;
+}
+
+bool IsParamAssignCNode(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!irpass::IsCNode(node) || !IsPrimitiveCNode(node, prim::kPrimAssign)) {
+    return false;
+  }
+  const auto &cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_CHECK_FAIL(cnode->inputs().size() > kIndex1,
+                             "Input size should be larger than 1, cnode: " + cnode->DebugString());
+  const auto &assigned_node = cnode->input(1);
+  const auto abs = assigned_node->abstract();
+  if (abs == nullptr || !abs->isa<abstract::AbstractRefTensor>()) {
+    return false;
+  }
+  auto abs_ref = abs->cast<abstract::AbstractRefPtr>();
+  if (abs_ref->is_parameter()) {
+    return true;
+  }
+  return false;
 }
 
 /**
@@ -103,6 +124,9 @@ void ChangeInplaceInputInner(const FuncGraphPtr &func_graph) {
       }
       auto it = inplace_input.find(original_input);
       if (it == inplace_input.end()) {
+        continue;
+      }
+      if (IsParamAssignCNode(node)) {
         continue;
       }
       // Find the final inplaced cnode to replace
