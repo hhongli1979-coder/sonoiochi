@@ -837,6 +837,33 @@ def test_backward_detach():
     assert np.allclose(x.grad.asnumpy(), np.array([6.0, 4.0], dtype=np.float32), 0.00001, 0.00001)
 
 
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_grad_api():
+    """
+    Feature: Test grad api
+    Description: Test grad api
+    Expectation: Success.
+    """
+    x = Tensor([2.0, 1.0], ms.float32)
+    x.requires_grad = True
+    y = Tensor([2.0, 2.0], ms.float32)
+    y.requires_grad = True
+    z = x * x
+    grads = run_backward((z,), None, keep_graph=False, create_graph=True, inputs=(x, y),
+                         allow_unreachable=True,
+                         accumulate_grad=False)
+    assert np.allclose(grads[0].asnumpy(), np.array([4.0, 2.0], dtype=np.float32), 0.00001, 0.00001)
+    assert grads[1] is None
+    h = grads[0] * z
+    _ = run_backward((h,), None, keep_graph=False, create_graph=True, inputs=(z,),
+                     allow_unreachable=True,
+                     accumulate_grad=False)
+    assert z.grad is not None
+
+
 @arg_mark(plat_marks=['platform_ascend'],
           level_mark='level0',
           card_mark='onecard',
@@ -852,8 +879,30 @@ def test_grad_api():
     y = Tensor([2.0, 2.0], ms.float32)
     y.requires_grad = True
     z = x * x
-    grads = run_backward((z,), None, keep_graph=False, create_graph=False, inputs=(x, y),
+    grads = run_backward((z,), None, keep_graph=False, create_graph=True, inputs=(x, y),
                          allow_unreachable=True,
                          accumulate_grad=False)
     assert np.allclose(grads[0].asnumpy(), np.array([4.0, 2.0], dtype=np.float32), 0.00001, 0.00001)
     assert grads[1] is None
+    h = grads[0] * z
+    _ = run_backward((h,), None, keep_graph=False, create_graph=True, inputs=(z,),
+                     allow_unreachable=True,
+                     accumulate_grad=False)
+    assert z.grad is not None
+
+
+@arg_mark(plat_marks=['platform_ascend'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_grad_node_release_stack_overflow():
+    """
+    Feature: Test stack overflow
+    Description: Test stack overflow api
+    Expectation: Success.
+    """
+    x = Tensor([1.], ms.float32)
+    y = Tensor([1.], ms.float32)
+    for _ in range(160000):
+        y = y + y * 0.1
+    del y
