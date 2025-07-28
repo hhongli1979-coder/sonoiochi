@@ -1157,10 +1157,14 @@ TensorHookMapPtr ResolveTensorHooks(const pipeline::ResourceBasePtr &resource, c
   if (grad_node == nullptr) {
     return nullptr;
   }
+
   const auto &backward_hooks = grad_node->py_tensor_pre_hooks();
+  if (backward_hooks == nullptr) {
+    return nullptr;
+  }
 
   TensorHookMapPtr hooks = std::make_shared<TensorHookMap>();
-  for (const auto &[id, hook] : backward_hooks) {
+  for (const auto &[id, hook] : *backward_hooks) {
     py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
     py::object wrappered_hook = python_adapter::CallPyModFn(mod, parse::PYTHON_MOD_HOOK_WRAPPER, hook->hook_fn_);
     auto func = parse::ParsePythonCode(wrappered_hook);
@@ -1181,7 +1185,6 @@ TensorHookMapPtr ResolveTensorHooks(const pipeline::ResourceBasePtr &resource, c
 
     hooks->emplace(id, func);
   }
-
   return hooks;
 }
 
