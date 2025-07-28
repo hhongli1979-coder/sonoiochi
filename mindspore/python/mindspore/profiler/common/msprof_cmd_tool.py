@@ -22,7 +22,6 @@ from typing import Dict, List, Optional
 from mindspore import log as logger
 from mindspore.profiler.common.command_executor import CommandExecutor
 from mindspore.profiler.common.constant import ExportType
-from mindspore.profiler.common.file_manager import FileManager
 from mindspore.profiler.common.path_manager import PathManager
 
 
@@ -38,6 +37,7 @@ class MsprofCmdTool:
     def __init__(self, msprof_profile_path: str):
         """Initialize MsprofTool."""
         self._msprof_profile_path = msprof_profile_path
+        self._check_environment()
 
     def run_ms_export_cmd(self, analyse_export_type: List[str]) -> None:
         """Run msprof export command.
@@ -115,7 +115,7 @@ class MsprofCmdTool:
         msprof_info = self._setup_msprof_info()
         return msprof_info
 
-    def check_environment(self) -> None:
+    def _check_environment(self) -> None:
         """Check if required commands are available in the environment.
 
         Raises:
@@ -143,14 +143,9 @@ class MsprofCmdTool:
 
     def _check_msprof_profile_path_is_valid(self):
         """Check msprof profiler path is invalid."""
-        paths = PathManager.get_all_subdir(self._msprof_profile_path)
-        for path in paths:
-            if not FileManager.check_file_owner(path):
-                raise RuntimeError(f"Path '{self._msprof_profile_path}' owner is neither root nor the current user. "
-                                   f"Please execute 'chown -R $(id -un) '{self._msprof_profile_path}' '")
-            if PathManager.path_is_other_writable(path):
-                raise RuntimeError(f"Path '{self._msprof_profile_path}' permission allow others users to write. "
-                                   f"Please execute 'chmod -R 755 '{self._msprof_profile_path}' '")
+        PathManager.check_directory_path_writeable(self._msprof_profile_path)
+        PathManager.check_path_owner_consistent(self._msprof_profile_path)
+        PathManager.check_path_is_other_writable(self._msprof_profile_path)
 
     @staticmethod
     def _check_msprof_cmd_path_permissions(msprof_path: str):
