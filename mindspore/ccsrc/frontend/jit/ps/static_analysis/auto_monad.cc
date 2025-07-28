@@ -1072,6 +1072,7 @@ class SideEffectFinder {
         FuncGraphVector funcs{func};
         (void)partial_cnode_calls_.emplace(cnode, funcs);
         info = ObtainEffectInfoForFuncGraph(func);
+        info.state = EffectInfo::kDetected;
       }
     } else if (abs->isa<abstract::AbstractFuncUnion>()) {
       auto func_union_abstract = dyn_cast<abstract::AbstractFuncUnion>(abs);
