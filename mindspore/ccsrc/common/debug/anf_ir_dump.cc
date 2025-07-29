@@ -16,6 +16,8 @@
 #include "include/common/debug/anf_ir_dump.h"
 #if defined(_WIN32) || defined(_WIN64)
 #include <stdlib.h>
+#else
+#include <sys/file.h>
 #endif
 #include <fstream>
 #include <iomanip>
@@ -1374,6 +1376,53 @@ void DumpNodeCounting(const OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRI
   oss << std::endl;
 }
 
+class FileLocker {
+ public:
+  explicit FileLocker(const std::string &real_path) : real_path_(real_path) {}
+
+  ~FileLocker() {
+#if defined(__linux__)
+    if (fd_ != -1) {
+      close(fd_);
+    }
+#endif
+  }
+
+  bool Lock() {
+#if defined(__linux__)
+    fd_ = open(real_path_.c_str(), O_RDONLY | O_CREAT, S_IRUSR | S_IWUSR);
+    if (fd_ == -1) {
+      MS_LOG(ERROR) << "Open file failed: '" << real_path_ << "' " << ErrnoToString(errno);
+      return false;
+    }
+
+    if (flock(fd_, LOCK_EX) == -1) {
+      MS_LOG(ERROR) << "Lock file failed: '" << real_path_ << "' " << ErrnoToString(errno);
+      close(fd_);
+      fd_ = -1;
+      return false;
+    }
+#endif
+    return true;
+  }
+
+  void Unlock() {
+#if defined(__linux__)
+    if (fd_ != -1) {
+      if (flock(fd_, LOCK_UN) == -1) {
+        MS_LOG(ERROR) << "Failed to unlock file: '" << real_path_ << "' " << ErrnoToString(errno);
+      }
+      close(fd_);
+      fd_ = -1;
+    }
+#endif
+  }
+
+ private:
+  const std::string real_path_;
+  int fd_ = -1;
+};
+
 void SaveIRFile(const std::string &filename, const std::string &str, const std::string &target_file) {
   std::string path;
   if (!target_file.empty()) {
@@ -1387,7 +1436,12 @@ void SaveIRFile(const std::string &filename, const std::string &str, const std::
     return;
   }
 
-  ChangeFileMode(realpath.value(), S_IWUSR);
+  FileLocker locker(realpath.value());
+  if (!locker.Lock()) {
+    return;
+  }
+
+  ChangeFileMode(realpath.value(), S_IWUSR | S_IRUSR);
   std::ofstream fout(realpath.value());
   if (!fout.is_open()) {
     MS_LOG(ERROR) << "Open dump file '" << realpath.value() << "' failed!" << ErrnoToString(errno);
@@ -1399,6 +1453,8 @@ void SaveIRFile(const std::string &filename, const std::string &str, const std::
   fout.close();
   // Set file mode to read only by user
   ChangeFileMode(realpath.value(), S_IRUSR);
+
+  locker.Unlock();
 }
 
 #ifdef ENABLE_DUMP_IR
