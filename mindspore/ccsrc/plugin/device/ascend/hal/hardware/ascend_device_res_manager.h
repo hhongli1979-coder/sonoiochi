@@ -26,7 +26,7 @@
 #include "utils/ms_context.h"
 #include "runtime/hardware/device_context.h"
 #include "plugin/res_manager/ascend/ascend_res_manager.h"
-#include "common/device_address.h"
+#include "ir/device_address.h"
 
 namespace mindspore {
 namespace device {

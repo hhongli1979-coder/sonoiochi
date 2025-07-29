@@ -32,7 +32,7 @@
 #include "runtime/device/res_manager/hal_res_manager.h"
 #include "runtime/hardware/device_context.h"
 #include "runtime/hardware/device_context_manager.h"
-#include "common/device_address.h"
+#include "ir/device_address.h"
 #include "common/kernel_tensor.h"
 #include "common/kernel_utils.h"
 #include "common/common_utils.h"
@@ -63,17 +63,17 @@ class TestDeviceAddress : public DeviceAddress {
       : DeviceAddress(ptr, size, format, type_id, device_name) {}
   ~TestDeviceAddress() {}
 
-  void ClearDeviceMemory() override {}
-  bool IsPtrValid() const override {
+  void ClearDeviceMemory() {}
+  bool IsPtrValid() const {
     return GetDevicePtr() != nullptr || (hete_info_ != nullptr && hete_info_->host_ptr_ != nullptr);
   }
-  DeviceType GetDeviceType() const override { return DeviceType::kCPU; }
+  DeviceType GetDeviceType() const { return DeviceType::kCPU; }
 
-  void set_data(tensor::TensorDataPtr &&data) override { data_ = std::move(data); }
+  void set_data(tensor::TensorDataPtr &&data) { data_ = std::move(data); }
 
-  const tensor::TensorDataPtr &data() const override { return data_; }
+  const tensor::TensorDataPtr &data() const { return data_; }
 
-  bool has_data() const override { return data_ != nullptr; }
+  bool has_data() const { return data_ != nullptr; }
 
  private:
   // the data for numpy object.
@@ -287,10 +287,10 @@ class TestResManager : public device::HalResBase {
   void FreeMemory(void *ptr) const override {}
   void FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
                        const std::vector<size_t> &keep_addr_sizes) const override {}
-  bool SyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
+  bool SyncCopy(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
                 size_t stream_id) const override;
 
-  bool AsyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync, size_t stream_id,
+  bool AsyncCopy(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync, size_t stream_id,
                  bool) const override;
 };
 }  // namespace test
