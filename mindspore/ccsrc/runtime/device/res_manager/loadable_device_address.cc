@@ -124,7 +124,9 @@ bool LoadableDeviceAddress::MoveToDevice(bool async, size_t stream_id) const {
   if (status_ == DeviceAddressStatus::kInFile) {
 #if defined(RT_MEMORY_P2PDMA)
     if (GetDevicePtr() == nullptr) {
+      MS_LOG(WARNING) << "yzwdebug MoveToDevice 127";
       SetDevicePtr(swap_manager->AllocDeviceMemory(GetSize(), stream_id));
+      MS_LOG(WARNING) << "yzwdebug MoveToDevice 129";
     }
     MS_EXCEPTION_IF_NULL(GetDevicePtr());
     if (FileToDeviceDirectly(GetDevicePtr(), GetSize(), loadable_mem_->storage_info_.file_name_, stream_id)) {
@@ -151,10 +153,12 @@ bool LoadableDeviceAddress::MoveToDevice(bool async, size_t stream_id) const {
       return false;
     }
   }
+  MS_LOG(WARNING) << "yzwdebug CopyHostToDevice 156";
   if (!CopyHostToDevice(GetDevicePtr(), loadable_mem_->storage_info_.host_ptr_, GetSize(), async, stream_id)) {
     MS_LOG(WARNING) << "Copy data from host to device failed.";
     return false;
   }
+  MS_LOG(WARNING) << "yzwdebug async 151";
   if (async) {
     swap_manager->AddSwappingTensor(this);
     status_ = DeviceAddressStatus::kInHostToDevice;

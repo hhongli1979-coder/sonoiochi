@@ -372,9 +372,11 @@ void AscendDeviceAddress::SetDevicePtrDeleter() {
 }
 
 void AscendDeviceAddress::BindDevice() const {
+  MS_LOG(WARNING) << "yzwdebug BindDevice 375 start";
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
+    MS_LOG(WARNING) << "yzwdebug BindDevice 379 end";
     return;
   }
 
@@ -390,6 +392,7 @@ void AscendDeviceAddress::BindDevice() const {
   } else {
     MS_LOG(DEBUG) << "Device name is null.";
   }
+  MS_LOG(WARNING) << "yzwdebug BindDevice 394 end";
 }
 
 void AscendDeviceAddress::SyncStream() const {
@@ -534,7 +537,7 @@ bool AscendDeviceAddress::SyncDeviceToHost(const ShapeVector &shape, size_t size
   if (type_id() > kMonadTypeBegin && type_id() < kMonadTypeEnd) {
     return true;
   }
-  // MS_LOG(WARNING) << "yzwdebug BindDevice";
+  MS_LOG(WARNING) << "yzwdebug BindDevice start";
   BindDevice();
   MS_LOG(WARNING) << "yzwdebug BindDevice done";
   if (!sync_on_demand) {
@@ -846,10 +849,13 @@ bool AscendDeviceAddress::AsyncHostToDevice(size_t size, TypeId type, const tens
 bool AscendDeviceAddress::AsyncHostToDevice(size_t size, TypeId /* type */, const void *host_ptr,
                                             size_t stream_id) const {
   MS_ERROR_IF_NULL(host_ptr);
+  MS_LOG(WARNING) << "yzwdebug binddevice 849";
   BindDevice();
+  MS_LOG(WARNING) << "yzwdebug binddevice 851";
   if (!MoveToDevice(false)) {
     MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
   }
+  MS_LOG(WARNING) << "yzwdebug binddevice 858";
   MS_ERROR_IF_NULL(GetDevicePtr());
 
   aclrtStream stream = (stream_id == SIZE_MAX) ? AscendStreamMng::GetInstance().default_stream()
