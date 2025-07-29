@@ -21,7 +21,7 @@
 #include <string>
 #include <utility>
 
-#include "common/device_address.h"
+#include "ir/device_address.h"
 
 namespace mindspore {
 namespace runtime {
@@ -36,7 +36,6 @@ class TestDeviceAddress : public DeviceAddress {
   TestDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const std::string &device_name)
       : DeviceAddress(ptr, size, format, type_id, device_name) {}
   ~TestDeviceAddress() {}
-  void ClearDeviceMemory() {}
   DeviceType GetDeviceType() const { return DeviceType::kCPU; }
 
   void set_data(tensor::TensorDataPtr &&data) { data_ = std::move(data); }

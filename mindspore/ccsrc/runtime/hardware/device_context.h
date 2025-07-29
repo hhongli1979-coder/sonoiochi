@@ -25,7 +25,7 @@
 #include <unordered_set>
 #include <utility>
 #include "ir/device_type.h"
-#include "common/device_address.h"
+#include "ir/device_address.h"
 #include "common/kernel.h"
 #include "common/kernel_tensor.h"
 #include "ir/tensor.h"

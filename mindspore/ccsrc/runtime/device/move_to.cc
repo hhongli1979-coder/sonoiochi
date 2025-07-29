@@ -61,7 +61,7 @@ void MoveToH2D(const tensor::TensorPtr &src_tensor, const DeviceAddressPtr &src_
                const DeviceAddressPtr &dst_device_ptr, bool blocking) {
   MS_EXCEPTION_IF_NULL(src_tensor);
   MS_EXCEPTION_IF_NULL(dst_device_ptr);
-  DeviceSyncPtr src_data = src_device_ptr == nullptr ? src_tensor->device_address() : src_device_ptr;
+  DeviceAddressPtr src_data = src_device_ptr == nullptr ? src_tensor->device_address() : src_device_ptr;
   auto ret = true;
   std::string status;
   if (blocking) {
@@ -94,9 +94,9 @@ void MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_te
   }
 
   auto src_addr = src_tensor->device_address();
-  device::DeviceAddressPtr src_device_ptr = nullptr;
+  DeviceAddressPtr src_device_ptr = nullptr;
   if (src_addr != nullptr) {
-    src_device_ptr = std::dynamic_pointer_cast<device::DeviceAddress>(src_addr);
+    src_device_ptr = std::dynamic_pointer_cast<DeviceAddress>(src_addr);
     MS_EXCEPTION_IF_NULL(src_device_ptr);
     auto src_type = GetDeviceNameByType(src_device_ptr->GetDeviceType());
     if (to == src_type) {
@@ -108,7 +108,7 @@ void MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_te
 
   // Need to create cpu device address even if the tensor is on CPU.
   // H2D src_device_ptr: CPU; dst_device_ptr: GPU/ASCEND.
-  auto dst_addr = std::dynamic_pointer_cast<device::DeviceAddress>(dst_tensor->device_address());
+  auto dst_addr = std::dynamic_pointer_cast<DeviceAddress>(dst_tensor->device_address());
   if (dst_addr == nullptr) {
     auto size = src_device_ptr != nullptr ? src_device_ptr->GetSize() : src_tensor->Size();
     auto type_id = src_device_ptr != nullptr ? src_device_ptr->type_id() : src_tensor->data_type();

@@ -22,7 +22,7 @@
 #include "common/kernel_utils.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "common/common_utils.h"
-#include "common/format_utils.h"
+#include "ir/format_utils.h"
 
 namespace mindspore {
 namespace kernel {
