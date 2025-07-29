@@ -740,6 +740,21 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
             array = np.ascontiguousarray(array)
 
         return TensorPy_.from_numpy(array)
+    
+    @staticmethod
+    def from_dlpack(dlpack):
+        """
+        Convert dlpack to Tensor.
+        """
+        return TensorPy_.from_dlpack(dlpack)
+
+    def to_dlpack(self):
+        """
+        Convert tensor to dlpack.
+        """
+        if self.has_init:
+            self.init_data()
+        return TensorPy_.to_dlpack(self)
 
     def ndimension(self):
         r"""
