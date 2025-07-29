@@ -42,7 +42,7 @@
 #include "ir/tensor.h"
 #include "ir/kernel_tensor_value.h"
 #include "common/kernel_visible.h"
-#include "common/device_address.h"
+#include "ir/device_address.h"
 
 namespace mindspore {
 namespace kernel {

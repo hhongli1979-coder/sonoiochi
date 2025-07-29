@@ -94,7 +94,7 @@ void GraphParameterStore::SetFrontNodeToIndex(AnfNode *node, size_t index) {
   index_to_front_node_.emplace(index, node);
 }
 
-void GraphParameterStore::InsertDeviceTensorIntoCallback(const DeviceSyncPtr &device_tensor) {
+void GraphParameterStore::InsertDeviceTensorIntoCallback(const DeviceTensorPtr &device_tensor) {
   std::unique_lock<std::shared_mutex> lock(param_mutex_);
   device_tensor_in_callback_.push_back(device_tensor);
 }
@@ -253,7 +253,7 @@ bool GraphParameterStore::RecordGraphInputsAndIsDyn(const GraphCompilerInfo *gra
   return isDyn;
 }
 
-void AddCopyDataCallBack(const std::vector<DeviceSyncPtr> &device_tensor_in_callback) {
+void AddCopyDataCallBack(const std::vector<DeviceTensorPtr> &device_tensor_in_callback) {
   if (device_tensor_in_callback.empty()) {
     return;
   }

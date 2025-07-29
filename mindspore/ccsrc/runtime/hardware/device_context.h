@@ -25,7 +25,7 @@
 #include <unordered_set>
 #include <utility>
 #include "ir/device_type.h"
-#include "common/device_address.h"
+#include "ir/device_address.h"
 #include "common/kernel.h"
 #include "common/kernel_tensor.h"
 #include "ir/tensor.h"
@@ -154,12 +154,12 @@ class RUNTIME_HARDWARE_EXPORT DeviceResManager {
   virtual bool CopyDirectly(void *dst, size_t dst_size, const void *src, size_t src_size, CopyType kind) const {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
-  virtual bool SyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
+  virtual bool SyncCopy(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
                         size_t stream_id) const {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
-  virtual bool AsyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync, size_t stream_id,
-                         bool keep_src) const {
+  virtual bool AsyncCopy(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
+                         size_t stream_id, bool keep_src) const {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
 
