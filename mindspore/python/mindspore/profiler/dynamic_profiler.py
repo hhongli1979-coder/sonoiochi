@@ -24,7 +24,9 @@ import multiprocessing
 
 from mindspore import log as logger
 from mindspore.train import Callback
-from mindspore.profiler import Profiler, tensorboard_trace_handler, schedule
+from mindspore.profiler import tensorboard_trace_handler, schedule
+from mindspore.profiler.profiler import Profile
+from mindspore.profiler.experimental_config import _ExperimentalConfig
 from mindspore.profiler.common.file_manager import FileManager
 from mindspore.profiler.common.path_manager import PathManager
 from mindspore.profiler.dynamic_profile.dynamic_profiler_config_context import DynamicProfilerConfigContext
@@ -41,7 +43,7 @@ def print_msg(msg):
 
 class DynamicProfilerMonitorBase(Callback):
     """
-    Dynamic profile callback base class implementing the dynamic profile functionality.
+    Dynamic profiler callback base class implementing the dynamic profiler functionality.
     """
 
     NPU_MONITOR_START = "NPU_MONITOR_START"
@@ -88,15 +90,23 @@ class DynamicProfilerMonitorBase(Callback):
     @no_exception_func()
     def step_begin(self, run_context):
         """
-        Start profile at the begin of step.
+        Start profiler at the begin of step.
 
         Args:
             run_context (RunContext): Context of the train running.
         """
         prof_json = self._get_prof_args()
+        if not prof_json:
+            return
+        if self._is_dyno:
+            # Dyno monitor process
+            if self.NPU_MONITOR_START in prof_json:
+                self._call_dyno_monitor(prof_json)
+                return
+
         prof_args = DynamicProfilerConfigContext(prof_json)
         if not prof_args.is_valid:
-            logger.error("Dynamic profile json is not valid, please check the json file.")
+            logger.error("Dynamic profiler json is not valid, please check the json file.")
             return
 
         if prof_args.start_step in (-1, self._last_start_step):
@@ -109,16 +119,22 @@ class DynamicProfilerMonitorBase(Callback):
         # Prevent repeated calls of the start function within a complete interval
         if step_num == start_step:
             if self._is_started:
-                logger.error("Dynamic profile is already started at step %d, "
-                             "please wait the first profile finished at step %d.",
+                logger.error("Dynamic profiler is already started at step %d, "
+                             "please wait the first profiler finished at step %d.",
                              self._last_start_step, self._last_stop_step)
                 return
 
             if self._profiler is None:
-                prof_path = os.path.join(self._output_path, f"rank{self._rank_id}_start{start_step}_stop{stop_step}")
+                output_path = prof_args.prof_path if prof_args.prof_path != "./" else self._output_path
+                prof_path = os.path.join(
+                    output_path,
+                    f"rank{self._rank_id}_start{start_step}_stop{stop_step}"
+                )
                 PathManager.check_input_directory_path(prof_path)
-                self._profiler = Profiler(on_trace_ready=tensorboard_trace_handler(dir_name=prof_path),
-                                          start_profile=False, **prof_args.args)
+                profiler_config = self._get_prof_config(prof_args, prof_path, start_step, stop_step,
+                                                        start_profile=False,
+                                                        skip_first=0)
+                self._profiler = Profile(**profiler_config)
                 print_msg(f"Rank {self._rank_id} create output path {prof_path}")
 
             self._profiler.start()
@@ -128,10 +144,58 @@ class DynamicProfilerMonitorBase(Callback):
             print_msg(f"Rank {self._rank_id} Dynamic profiler start at step {start_step}, "
                       f"will stop at step {stop_step}")
 
+    @staticmethod
+    def _get_prof_config(prof_args, prof_path, start_step, stop_step, start_profile, skip_first):
+        """
+        Get profiler config.
+
+        Args:
+            prof_args: Profiler config.
+            prof_path: Profiler output path.
+            start_step: Start step.
+            stop_step: Stop step.
+            start_profile: enable start_profile.
+            skip_first: skip first step.
+        """
+        profiler_config = {
+            "activities": prof_args.args.get("activities"),
+            "with_stack": prof_args.args.get("with_stack"),
+            "profile_memory": prof_args.args.get("profile_memory"),
+            "parallel_strategy": prof_args.args.get("parallel_strategy"),
+            "start_profile": start_profile,
+            "record_shapes": prof_args.args.get("record_shapes"),
+            "schedule": schedule(
+                wait=0,
+                warmup=0,
+                active=stop_step - start_step + 1,
+                repeat=1,
+                skip_first=skip_first
+            ),
+            "on_trace_ready": tensorboard_trace_handler(
+                dir_name=prof_path,
+                analyse_flag=prof_args.analyse,
+                async_mode=prof_args.analyse_mode == "async",
+            ),
+            "experimental_config": _ExperimentalConfig(
+                profiler_level=prof_args.args.get("profiler_level"),
+                aic_metrics=prof_args.args.get("aic_metrics"),
+                l2_cache=prof_args.args.get("l2_cache"),
+                mstx=prof_args.args.get("mstx"),
+                data_simplification=prof_args.args.get("data_simplification"),
+                export_type=prof_args.args.get("export_type"),
+                mstx_domain_include=prof_args.args.get("mstx_domain_include"),
+                mstx_domain_exclude=prof_args.args.get("mstx_domain_exclude"),
+                sys_io=prof_args.args.get("sys_io"),
+                sys_interconnection=prof_args.args.get("sys_interconnection"),
+                host_sys=prof_args.args.get("host_sys")
+            )
+        }
+        return profiler_config
+
     @no_exception_func()
     def step_end(self, run_context):
         """
-        Stop profile at the end of step.
+        Stop profiler at the end of step.
 
         Args:
             run_context (RunContext): Context of the train running.
@@ -140,26 +204,22 @@ class DynamicProfilerMonitorBase(Callback):
         prof_args = DynamicProfilerConfigContext(prof_json)
 
         if not prof_args.is_valid:
-            logger.error("Dynamic profile json is not valid, please check the json file.")
+            logger.error("Dynamic profiler json is not valid, please check the json file.")
             return
 
         if prof_args.stop_step == -1:
             return
 
+        if self._profiler:
+            self._profiler.step()
+
         cb_params = run_context.original_args()
         step_num = cb_params.cur_step_num
 
         if step_num == self._last_stop_step and self._is_started:
-            if self._profiler:
-                self._profiler.stop()
-                if prof_args.analyse_mode:
-                    self._profiler.analyse(mode=prof_args.analyse_mode)
-                else:
-                    ProfilerInterface.finalize()
-                    ProfilerInterface.clear()
-                self._profiler = None
-                self._is_started = False
-                print_msg(f"Rank {self._rank_id} Dynamic profiler stop at step {step_num}")
+            self._profiler = None
+            self._is_started = False
+            print_msg(f"Rank {self._rank_id} Dynamic profiler stop at step {step_num}")
 
     @no_exception_func()
     def step(self):
@@ -271,7 +331,7 @@ class DynamicProfilerMonitorBase(Callback):
 
         prof_args = DynamicProfilerConfigContext(prof_json)
         if not prof_args.is_valid:
-            logger.error("Dynamic profile config is not valid, please check the json or dyno config.")
+            logger.error("Dynamic profiler config is not valid, please check the json or dyno config.")
             return
         self._handle_profiler_setup(prof_args)
 
@@ -293,14 +353,13 @@ class DynamicProfilerMonitorBase(Callback):
             if not (start_step >= 0 and 0 <= start_step <= stop_step):
                 self._profiler = None
                 logger.error(
-                    "Rank %d Dynamic profile start at step %d and stop at step %d must be "
+                    "Rank %d Dynamic profiler start at step %d and stop at step %d must be "
                     "greater than or equal to 0, and stop step should not be less than start step",
                     self._rank_id, start_step, stop_step
                 )
                 return
 
             # Setup profiler configuration
-            active_steps = stop_step - start_step + 1
             output_path = args.prof_path if args.prof_path != "./" else self._output_path
             prof_path = os.path.join(
                 output_path,
@@ -308,26 +367,12 @@ class DynamicProfilerMonitorBase(Callback):
             )
             print_msg(f"Rank {self._rank_id} create output path {prof_path}")
             print_msg(
-                f"Rank {self._rank_id} Dynamic profile start at step {start_step}, "
+                f"Rank {self._rank_id} Dynamic profiler start at step {start_step}, "
                 f"will stop at step {stop_step}"
             )
-            profiler_config = {
-                "schedule": schedule(
-                    wait=0,
-                    warmup=0,
-                    active=active_steps,
-                    repeat=1,
-                    skip_first=1
-                ),
-                "on_trace_ready": tensorboard_trace_handler(
-                    dir_name=prof_path,
-                    analyse_flag=args.analyse,
-                    async_mode=args.analyse_mode == "async",
-                ),
-                **args.args
-            }
-
-            self._profiler = Profiler(**profiler_config)
+            profiler_config = self._get_prof_config(args, prof_path, start_step, stop_step, start_profile=True,
+                                                    skip_first=1)
+            self._profiler = Profile(**profiler_config)
 
     def _is_valid_start_stop_step(self, step_num, start_step, stop_step):
         """Verify whether start_step and stop_step are valid parameters."""
@@ -518,7 +563,7 @@ def worker_dyno_func(loop_flag, poll_interval, shm, rank_id):
     if not ret:
         logger.warning("Rank %d init dynolog failed !")
         return
-    logger.info("Rank %d init dynolog success !")
+    print_msg("Init dynolog success !")
 
     while loop_flag.value:
         try:
@@ -546,10 +591,10 @@ if sys.version_info >= (3, 8):
 
     class DynamicProfilerMonitor(DynamicProfilerMonitorBase):
         r"""
-        This class to enable the dynamic profile monitoring of MindSpore neural networks.
+        This class to enable the dynamic profiler monitoring of MindSpore neural networks.
 
         Args:
-            cfg_path (str): (Ascend only) Dynamic profile json config file directory. The requirement is a shared path
+            cfg_path (str): (Ascend only) Dynamic profiler json config file directory. The requirement is a shared path
                 that can be accessed by all nodes. The parameters of the json configuration file are as follows:
 
                 - start_step (int, required) - Sets the step number at which the Profiler starts collecting data.
@@ -687,11 +732,11 @@ if sys.version_info >= (3, 8):
 
         def __init__(self, cfg_path=None, output_path="./dyn_profile_data", poll_interval=2, **kwargs):
             if DynamicProfilerUtils.is_dyno_mode() and cfg_path is not None:
-                logger.warning("If you export 'KINETO_USE_DAEMON=1', your 'cfg_path' parameter will be invalid!")
+                logger.warning("If you export 'MSMONITOR_USE_DAEMON=1', your 'cfg_path' parameter will be invalid!")
                 cfg_path = None
 
             if not DynamicProfilerUtils.is_dyno_mode() and not isinstance(cfg_path, str):
-                raise TypeError("If you set 'KINETO_USE_DAEMON' to not 1, The cfg_path must be a string.")
+                raise TypeError("If you set 'MSMONITOR_USE_DAEMON' to not 1, The cfg_path must be a string.")
             if not isinstance(output_path, str):
                 logger.warning(f"The output_path must be a string, "
                                f"but got type {type(output_path)}, it will be set to './dyn_profile_data'.")
@@ -795,10 +840,10 @@ else:
 
     class DynamicProfilerMonitor(DynamicProfilerMonitorBase):
         r"""
-        This class to enable the dynamic profile monitoring of MindSpore neural networks.
+        This class to enable the dynamic profiler monitoring of MindSpore neural networks.
 
         Args:
-            cfg_path (str): Dynamic profile json config file directory. The requirement is a shared path
+            cfg_path (str): Dynamic profiler json config file directory. The requirement is a shared path
                 that can be accessed by all nodes.
             output_path (str, optional): Output data path. Default: ``"./dyn_profile_data"`` .
             poll_interval (int, optional): The polling period of the monitoring process, in seconds.
@@ -840,11 +885,11 @@ else:
 
         def __init__(self, cfg_path=None, output_path="./dyn_profile_data", poll_interval=2, **kwargs):
             if DynamicProfilerUtils.is_dyno_mode() and cfg_path is not None:
-                logger.warning("If you export 'KINETO_USE_DAEMON=1', your 'cfg_path' parameter will be invalid!")
+                logger.warning("If you export 'MSMONITOR_USE_DAEMON=1', your 'cfg_path' parameter will be invalid!")
                 cfg_path = None
 
             if not DynamicProfilerUtils.is_dyno_mode() and not isinstance(cfg_path, str):
-                raise TypeError("If you set 'KINETO_USE_DAEMON' to not 1, The cfg_path must be a string.")
+                raise TypeError("If you set 'MSMONITOR_USE_DAEMON' to not 1, The cfg_path must be a string.")
 
             if not isinstance(output_path, str):
                 logger.warning(f"The output_path must be a string, "

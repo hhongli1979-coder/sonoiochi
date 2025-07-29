@@ -36,6 +36,7 @@
 #include "runtime/device/res_manager/memory_manager.h"
 #include "runtime/device/res_manager/utils/visible.h"
 #include "runtime/device/res_manager/utils/utils.h"
+#include "runtime/device/res_manager/capture_graph.h"
 
 namespace mindspore {
 namespace device {
@@ -116,11 +117,6 @@ class RES_EXPORT HalResBase {
   virtual std::shared_ptr<void> AllocateHostMemory(size_t size) const {
     return std::shared_ptr<void>(::malloc(size), ::free);
   }
-  // Allocate host memory for offload device memory.
-  virtual void *AllocateOffloadMemory(size_t size) const;
-  // Release host memory which was allocated by AllocateOffloadMemory to pool.
-  // It will not be free to os.
-  virtual void FreeOffloadMemory(void *ptr) const;
 
   virtual size_t GetAvailableMemSize() const { return 0; }
 
@@ -194,7 +190,8 @@ class RES_EXPORT HalResBase {
   // "SyncAllStreams" interfaces are implemented by subclasses.
   virtual bool SyncStream(size_t stream_id) const { return true; }
 
-  virtual bool SyncAllStreams() const { return true; }
+  // 'sync_device' is used for Ascend backend.
+  virtual bool SyncAllStreams(bool sync_device = true) const { return true; }
 
   virtual bool SyncNotDefaultStreams() const { return true; }
 
@@ -208,6 +205,8 @@ class RES_EXPORT HalResBase {
   virtual DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking, bool use_extensional_api = true) {
     return nullptr;
   }
+
+  virtual CaptureGraphPtr CreateCaptureGraph() { return nullptr; }
 
   // Destroy specified device event.
   virtual bool DestroyEvent(const DeviceEventPtr &event) { return false; }

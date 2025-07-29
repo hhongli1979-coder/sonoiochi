@@ -204,13 +204,6 @@ class _Context:
         if mode == PYNATIVE_MODE:
             if self.enable_debug_runtime:
                 self.set_backend_policy("vm")
-            parallel_mode = _get_auto_parallel_context("parallel_mode")
-            if parallel_mode not in (ParallelMode.DATA_PARALLEL, ParallelMode.STAND_ALONE, ParallelMode.AUTO_PARALLEL):
-                raise ValueError(f"Got {parallel_mode}, when the user enabled SEMI_AUTO_PARALELL, "
-                                 f"pynative mode does not support, you should set either "
-                                 f"context.set_auto_parallel_context(parallel_mode='data_parallel'), "
-                                 f"context.set_auto_parallel_context(parallel_mode='stand_alone') "
-                                 f"or context.set_auto_parallel_context(parallel_mode='auto_parallel').")
             self._context_switches.push(True, None)
         elif mode == GRAPH_MODE:
             if self.enable_debug_runtime:
@@ -605,12 +598,12 @@ class _Context:
     def set_mempool_block_size(self, mempool_block_size):
         """Set the block size of memory pool."""
         global_jit_config = get_jit_config()
-        is_force_kbk = False
+        is_ge = False
         if global_jit_config:
-            is_force_kbk = global_jit_config.get('jit_level') == "O0" or global_jit_config.get('jit_level') == "O1"
-        if _get_mode() == GRAPH_MODE and not is_force_kbk:
-            logger.warning("Graph mode doesn't support to set parameter 'mempool_block_size' of context currently, "
-                           "you can use context.set_context to set pynative mode or set jit_level=O0/O1.")
+            is_ge = global_jit_config.get('backend') == "GE" or global_jit_config.get('jit_level') == "O2"
+        if is_ge:
+            logger.warning("GE doesn't support to set parameter 'mempool_block_size' of context currently, "
+                           "you can use pynative mode or set jit_level=O0/O1.")
             return
         if not Validator.check_str_by_regular(mempool_block_size, _RE_PATTERN):
             raise ValueError("For 'context.set_context', the argument 'mempool_block_size' should be in "
@@ -843,7 +836,8 @@ class _Context:
     @staticmethod
     def _check_speedup_config_str_value(key, value):
         """check speedup config str value"""
-        if key in ["pp_1f1b_overlap", "recompute_comm_overlap", "recomputation_communication_overlap"]:
+        if key in ["pp_1f1b_overlap", "recompute_comm_overlap", "recomputation_communication_overlap",
+                   "matmul_grad_comm_overlap", "grad_matmul_communication_overlap"]:
             if isinstance(value, str):
                 values = value.split(",")
                 for v in values:
@@ -871,8 +865,8 @@ class _Context:
         try:
             valid_option = {"recompute_comm_overlap": (ms_ctx_param.recompute_comm_overlap, str),
                             "recomputation_communication_overlap": (ms_ctx_param.recompute_comm_overlap, str),
-                            "matmul_grad_comm_overlap": (ms_ctx_param.matmul_grad_comm_overlap, bool),
-                            "grad_matmul_communication_overlap": (ms_ctx_param.matmul_grad_comm_overlap, bool),
+                            "matmul_grad_comm_overlap": (ms_ctx_param.matmul_grad_comm_overlap, (bool, str)),
+                            "grad_matmul_communication_overlap": (ms_ctx_param.matmul_grad_comm_overlap, (bool, str)),
                             "enable_task_opt": (ms_ctx_param.enable_task_opt, bool),
                             "enable_communication_fusion": (ms_ctx_param.enable_task_opt, bool),
                             "enable_grad_comm_opt": (ms_ctx_param.enable_grad_comm_opt, bool),
@@ -1087,8 +1081,8 @@ def set_auto_parallel_context(**kwargs):
 
                         - pipeline_interleave(bool): Indicates whether to enable the interleaved execution mode.
                         - pipeline_scheduler(str): Indicates the scheduling mode for pipeline parallelism. Only support
-                          ``gpipe/1f1b/seqpipe/seqvpp/seqsmartvpp``. When applying seqsmartvpp, the pipeline parallel
-                          must be an even number.
+                          ``gpipe/1f1b/seqpipe/seqvpp/seqsmartvpp/zero_bubble_v``. When applying seqsmartvpp,
+                          the pipeline parallel must be an even number.
         parallel_optimizer_config (dict): A dict contains the keys and values for setting the parallel optimizer
                         configure. The configure provides more detailed behavior control about parallel training
                         when parallel optimizer is enabled. The configure will be effective when we use
@@ -1786,8 +1780,9 @@ def set_ps_context(**kwargs):
                           Default: ``False`` .
         config_file_path (str): Configuration file path used by recovery, parameter server training mode only
                                    supports Server disaster recovery currently. Default: ``''`` .
-        scheduler_manage_port (int): Scheduler manage port used to scale out/in. Default: ``11202`` .
-        enable_ssl (bool): Set PS SSL mode enabled or disabled. Default: ``False`` .
+        enable_ssl (bool): Set PS SSL mode enabled or disabled. Default: ``False``.
+                           When set to False, users need to review and confirm the security of network environment
+                           where the distributed job is located.
         client_password (str): Password to decrypt the secret key stored in the client certificate. Default: ``''`` .
         server_password (str): Password to decrypt the secret key stored in the server certificate. Default: ``''`` .
 
@@ -1796,7 +1791,7 @@ def set_ps_context(**kwargs):
 
     Examples:
         >>> import mindspore as ms
-        >>> ms.set_ps_context(enable_ps=True, enable_ssl=True, client_password='123456', server_password='123456')
+        >>> ms.set_ps_context(enable_ps=True, enable_ssl=True, client_password='', server_password='')
     """
     _set_ps_context(**kwargs)
 
@@ -1813,12 +1808,9 @@ def get_ps_context(attr_key):
             - config_file_path (str, optional): Configuration file path used by recovery,
               parameter server training mode only
               supports Server disaster recovery currently. Default: ``''`` .
-            - scheduler_manage_port (int, optional): Scheduler manage port used to scale out/in. Default: ``11202`` .
             - enable_ssl (bool, optional): Set PS SSL mode enabled or disabled. Default: ``False`` .
-            - client_password (str, optional): Password to decrypt the secret key stored in the client certificate.
-              Default: ``''`` .
-            - server_password (str, optional): Password to decrypt the secret key stored in the server certificate.
-              Default: ``''`` .
+              When set to False, users need to review and confirm the security of network environment
+              where the distributed job is located.
 
     Returns:
         Returns attribute value according to the key.

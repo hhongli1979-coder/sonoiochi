@@ -326,7 +326,7 @@ bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &a
   MS_EXCEPTION_IF_NULL(parallel::ParallelContext::GetInstance());
   bool is_auto_parallel = (parallel::ParallelContext::GetInstance()->parallel_mode() == parallel::kSemiAutoParallel ||
                            parallel::ParallelContext::GetInstance()->parallel_mode() == parallel::kAutoParallel);
-  ConvertArgs(args, kwargs, is_auto_parallel, &args_abs, &arguments);
+  ConvertArgs(args, kwargs, resource, is_auto_parallel, &args_abs, &arguments);
   ConvertSymbolicShape(args, &args_abs);
   AddManagerForFuncGraphArgs(resource, arguments);
   resource->set_arguments(arguments);
@@ -405,7 +405,7 @@ bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &ar
                           parallel::ParallelContext::GetInstance()->parallel_mode() == parallel::kAutoParallel;
   bool is_auto_parallel = is_parallel_mode && !py::hasattr(source, parallel::kSkipAutoParallelCompile) &&
                           !py::hasattr(source, parallel::kKeepInputUnchanged);
-  ConvertArgs(args, kwargs, is_auto_parallel, &args_abs, &arguments);
+  ConvertArgs(args, kwargs, resource, is_auto_parallel, &args_abs, &arguments);
   ConvertSymbolicShape(args, &args_abs);
   AddManagerForFuncGraphArgs(resource, arguments);
   resource->set_arguments(arguments);
@@ -437,8 +437,9 @@ bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &ar
   return true;
 }
 
-void GraphExecutorPy::ConvertArgs(const py::tuple &args, const py::dict &kwargs, bool is_auto_parallel,
-                                  abstract::AbstractBasePtrList *args_abs, std::vector<ValuePtr> *arguments) {
+void GraphExecutorPy::ConvertArgs(const py::tuple &args, const py::dict &kwargs, const ResourcePtr &resource,
+                                  bool is_auto_parallel, abstract::AbstractBasePtrList *args_abs,
+                                  std::vector<ValuePtr> *arguments) {
   MS_EXCEPTION_IF_NULL(args_abs);
   MS_EXCEPTION_IF_NULL(arguments);
   for (std::size_t i = 0; i < args.size(); i++) {
@@ -454,7 +455,7 @@ void GraphExecutorPy::ConvertArgs(const py::tuple &args, const py::dict &kwargs,
         continue;
       }
       (void)args_abs->emplace_back(iter->second.second);
-      SetHookForArgAbstract(args[i], iter->second.second);
+      SetHookForArgAbstract(resource, args[i], iter->second.second);
       continue;
     }
     ValuePtr converted = nullptr;
@@ -470,7 +471,7 @@ void GraphExecutorPy::ConvertArgs(const py::tuple &args, const py::dict &kwargs,
     }
     args_abstract_item->set_user_data<size_t>(kActualArgumentIndex, std::make_shared<size_t>(i));
     (void)args_abs->emplace_back(args_abstract_item);
-    SetHookForArgAbstract(args[i], args_abstract_item);
+    SetHookForArgAbstract(resource, args[i], args_abstract_item);
   }
   for (const auto &item : kwargs) {
     auto iter = cur_convert_input_.find(item.first.ptr());
@@ -478,7 +479,8 @@ void GraphExecutorPy::ConvertArgs(const py::tuple &args, const py::dict &kwargs,
       (void)arguments->emplace_back(iter->second.first);
       (void)args_abs->emplace_back(iter->second.second);
       auto keyword_arg_abs = iter->second.second->cast<abstract::AbstractKeywordArgPtr>();
-      SetHookForArgAbstract(py::cast<py::object>(item.second), keyword_arg_abs->get_arg());
+      MS_EXCEPTION_IF_NULL(keyword_arg_abs);
+      SetHookForArgAbstract(resource, py::cast<py::object>(item.second), keyword_arg_abs->get_arg());
       continue;
     }
     ValuePtr key = nullptr;
@@ -493,7 +495,7 @@ void GraphExecutorPy::ConvertArgs(const py::tuple &args, const py::dict &kwargs,
     auto keyword_arg_abs = std::make_shared<abstract::AbstractKeywordArg>(GetValue<std::string>(key), value_abs);
     (void)arguments->emplace_back(value);
     (void)args_abs->emplace_back(keyword_arg_abs);
-    SetHookForArgAbstract(py::cast<py::object>(item.second), value_abs);
+    SetHookForArgAbstract(resource, py::cast<py::object>(item.second), value_abs);
   }
 }
 
@@ -660,7 +662,8 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
 }
 
 void GraphExecutorPy::BuildGraph(const py::dict &init_params, const std::string &phase) const {
-  MS_LOG(INFO) << "Start build df graph, phase = " << phase;
+  GraphCompilingScope jit_compiling_scope;
+  MS_LOG(INFO) << "Start building df graph, phase = " << phase;
   if (info_.count(phase) == 0) {
     MS_LOG(INTERNAL_EXCEPTION) << "No phase in executor: " << GetPhasePrefix(phase);
   }
@@ -680,6 +683,7 @@ void GraphExecutorPy::BuildGraph(const py::dict &init_params, const std::string 
   std::map<std::string, std::shared_ptr<Tensor>> init_tensors{};
   ConvertObjectToTensors(init_params, &init_tensors, info_.at(phase)->func_graph);
   backend::BackendManager::GetInstance().ConvertIR(info_.at(phase)->func_graph, init_tensors, backend::IRFormat::kAir);
+  MS_LOG(INFO) << "End building df graph, phase = " << phase;
 }
 
 void GraphExecutorPy::ConvertObjectToTensors(const py::dict &dict,
@@ -770,6 +774,8 @@ py::list GraphExecutorPy::GetRunningPasses() { return opt::PassConfigure::Instan
 
 void GraphExecutorPy::ExportGraph(const std::string &file_name, const std::string &phase, const py::object encrypt,
                                   char *key) {
+  GraphCompilingScope jit_compiling_scope;
+  MS_LOG(INFO) << "Start exporting df graph, phase = " << phase;
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   auto target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
@@ -797,6 +803,7 @@ void GraphExecutorPy::ExportGraph(const std::string &file_name, const std::strin
     backend::BackendManager::GetInstance().ExportIR(func_graph, file_name, is_save_to_file, backend::IRFormat::kAir);
 
   if (is_save_to_file) {
+    MS_LOG(INFO) << "End exporting df graph, phase = " << phase;
     return;
   }
   // save_to_mem in GE & save to file use encrypt
@@ -817,6 +824,7 @@ void GraphExecutorPy::ExportGraph(const std::string &file_name, const std::strin
   }
   ofs << std::string(encrypted_model_stream);
   ofs.close();
+  MS_LOG(INFO) << "End exporting df graph, phase = " << phase;
 }
 
 }  // namespace pipeline

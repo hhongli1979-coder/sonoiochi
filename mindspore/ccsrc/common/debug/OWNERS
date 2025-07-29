@@ -1,9 +1,8 @@
 approvers:
-- kingxian
-- wangchao285
-- kun_8
-- chenhao_1209
-- feng123www
-- DavidFFFan
-reviewers:
-- hwcaifubi
+- ginfung #
+- huangbingjian
+- Margaret_wangrui
+- zh_qh
+
+options:
+    no_parent_owners: true

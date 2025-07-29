@@ -137,11 +137,9 @@ class TftHandle:
                 os.environ["MS_ENABLE_TFT"] = "{TTP:1,ARF:1}"
             os.environ["MS_ENABLE_RECOVERY"] = "1"
 
-        mode = context.get_context("mode")
         device_target = context.get_context("device_target")
-        if device_target != "Ascend" or mode != context.GRAPH_MODE:
-            logger.warning(f"MindIO adataper only support on Ascend device with GRAPH Mode!"
-                           f"device:{device_target}, run mode: {mode}")
+        if device_target != "Ascend":
+            logger.warning(f"MindIO adataper only support on Ascend device but got device {device_target}!")
             return
 
         ctrl_port = int(os.getenv("MS_TFT_PORT"))
@@ -154,7 +152,7 @@ class TftHandle:
             from mindio_ttp import framework_ttp as tft
             self.tft = tft
         except BaseException as e:
-            raise ModuleNotFoundError(f"Module nopt found. Detail info {str(e)}")
+            raise ModuleNotFoundError(f"Module not found. Detail info {str(e)}")
         world_size = int(os.getenv("MS_WORKER_NUM"))  # from msrun
         cur_rank = int(os.getenv("MS_NODE_ID"))  # from msrun
         enable_local_copy = False

@@ -39,7 +39,6 @@
 #include "debug/summary/summary.h"
 #include "include/common/utils/callbacks.h"
 #include "include/backend/distributed/collective/collective_manager.h"
-#include "include/backend/distributed/collective/collect_hccl_init_info.h"
 #include "backend/ge_backend/graph_ir/utils.h"
 #include "abstract/abstract_function.h"
 #include "mindspore/ops/op_def/array_ops.h"
@@ -93,7 +92,6 @@ using TypedPrimitiveAbstractClosurePtr = std::shared_ptr<abstract::TypedPrimitiv
 const char kModelNameRuntime[] = "Runtime";
 const char kEventCompileGraph[] = "CompileGraph";
 const char kStageCompileGraphs[] = "CompileGraphs";
-constexpr uint32_t kDefaultHcclExecTimeout = 1800;
 std::mutex g_tsd_mutex;
 
 void CheckContiguousTensor(const tensor::TensorPtr &tensor) {
@@ -460,36 +458,6 @@ void GEBackend::Init() {
   MS_EXCEPTION_IF_NULL(res_manager);
   res_manager->Initialize();
 
-  // set timeout
-  auto op_debug_conf = device::ascend::OpDebugConf::GetInstance();
-  MS_EXCEPTION_IF_NULL(op_debug_conf);
-  uint32_t op_execute_timeout = op_debug_conf->execute_timeout();
-  std::string hccl_exec_timeout = common::GetEnv("HCCL_EXEC_TIMEOUT");
-  uint32_t notify_wait_timeout;
-  if (hccl_exec_timeout.empty()) {
-    notify_wait_timeout = kDefaultHcclExecTimeout;
-  } else {
-    try {
-      notify_wait_timeout = std::stoi(hccl_exec_timeout);
-    } catch (const std::exception &e) {
-      MS_LOG(EXCEPTION) << "Parse environment variable HCCL_EXEC_TIMEOUT failed, value" << hccl_exec_timeout
-                        << ", msg: " << e.what();
-    }
-  }
-  if (op_execute_timeout >= notify_wait_timeout) {
-    MS_LOG(INFO) << "OpExecuteTimeout should be less than NotifyWaitTimeout, but got OpExecuteTimeout "
-                 << op_execute_timeout << ", notify_wait_timeout " << notify_wait_timeout << "."
-                 << "1. You can set OpExecuteTimeout via mindspore.set_context(op_timeout=int)."
-                 << "2. You can set NotifyWaitTimeout via environment variable HCCL_EXEC_TIMEOUT. ";
-  }
-  // 310P does not contain the following interfaces
-  if (ms_context->ascend_soc_version() != "ascend310p" && ms_context->ascend_soc_version() != "ascend310b") {
-    const uint32_t reserve_time = 180;
-    uint32_t op_wait_timeout = notify_wait_timeout + reserve_time;
-    device::ascend::AscendHalManager::GetInstance().SetOpWaitTimeout(op_wait_timeout);
-    device::ascend::AscendHalManager::GetInstance().SetOpExecuteTimeOut(op_execute_timeout);
-  }
-
   // set MS_CTX_ENABLE_GE_HETEROGENOUS true according to heterogeneous mode
   ms_context->set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, false);
   if (!UseSimulationApi()) {
@@ -516,23 +484,6 @@ void GEBackend::Init() {
   MS_LOG(INFO) << "End initializing GE backend.";
 }
 
-void GEBackend::DestroyHccl() {
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  if (!context_ptr->get_param<bool>(MS_CTX_ENABLE_HCCL)) {
-    MS_LOG(INFO) << "Hccl is not enabled, no need to close.";
-    return;
-  }
-
-  if (common::GetEnv(kSimulationLevel).empty() &&
-      !device::ascend::AscendCollectiveCommLib::GetInstance().DestroyHcclComm()) {
-    MS_LOG(WARNING) << "Hccl destroy failed.";
-    return;
-  }
-  MS_LOG(INFO) << "Hccl destroy successful.";
-  context_ptr->set_param<bool>(MS_CTX_ENABLE_HCCL, false);
-}
-
 void GEBackend::Clear() {
   if (!is_initialized_) {
     return;
@@ -548,20 +499,6 @@ void GEBackend::Clear() {
   }
 
   graph_executor_->Finalize();
-
-  // destroy hccl things
-  if (ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL_WATCHDOG)) {
-    device::ascend::HcclWatchDogManager::GetInstance().DestoryHandler();
-    ms_context->set_param<bool>(MS_CTX_ENABLE_HCCL_WATCHDOG, false);
-  }
-
-  // DestroyHccl must be called before FreeDeviceMemory, watch_hccl_dog and hccl_adapter are in this function
-  (void)DestroyHccl();
-
-  device::ascend::AscendStreamMng::GetInstance().DestroyAllRtEvents();
-  if (!device::ascend::AscendStreamMng::GetInstance().DestroyAllStreams()) {
-    MS_LOG(ERROR) << "Fail to destroy all streams.";
-  }
 
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
@@ -675,9 +612,6 @@ BackendGraphId GEBackend::Build(const FuncGraphPtr &func_graph, const BackendJit
 
   auto root_graph = WrapPrimitives(func_graph);
   MS_EXCEPTION_IF_NULL(root_graph);
-  PROF_START(InitCommGroup);
-  InitCommGroup(root_graph);
-  PROF_END(InitCommGroup);
 
   PROF_START(WaitAllCommInit);
   (void)distributed::collective::CollectiveManager::instance()->WaitAllCommInitDone();
@@ -689,7 +623,7 @@ BackendGraphId GEBackend::Build(const FuncGraphPtr &func_graph, const BackendJit
   }
 
   // Register a summary callback function, which is called in the final stages of summary.
-  debug::Summary::GetInstance().RegisterSummaryCallBackFunc(callbacks::SummarySaveCallback);
+  debug::Summary::GetInstance().RegisterSummaryCallBackFunc();
 
   // check if supported in ge_backend, and the compile_type
   auto compile_type = CheckGraph(func_graph);
@@ -925,127 +859,6 @@ void GEBackend::TraverseGraphMap(
       }
     }
   }
-}
-
-std::map<std::string, std::vector<CNodePtr>> GEBackend::CollectCommOps(const FuncGraphPtr &root_graph) {
-  std::map<std::string, std::vector<CNodePtr>> comm_ops_group;
-  const auto &sub_graphs = root_graph->manager()->func_graphs_used_total(root_graph);
-  FuncGraphSet all_graphs = sub_graphs;
-  all_graphs.insert(root_graph);
-  for (const auto &func_graph : all_graphs) {
-    auto nodes = func_graph->nodes();
-    for (auto node : nodes) {
-      if (!node->isa<CNode>()) {
-        continue;
-      }
-      auto cnode = node->cast<CNodePtr>();
-      if (common::AnfAlgo::IsCommunicationOp(cnode) && common::AnfAlgo::HasNodeAttr(kAttrGroup, cnode)) {
-        auto group_name = common::AnfAlgo::GetNodeAttr<std::string>(cnode, kAttrGroup);
-        if (comm_ops_group.find(group_name) == comm_ops_group.end()) {
-          comm_ops_group[group_name] = {cnode};
-        } else {
-          comm_ops_group[group_name].emplace_back(cnode);
-        }
-      }
-    }
-  }
-  return comm_ops_group;
-}
-
-int GEBackend::GetHcclBuffsizeFromEnv(const std::string &env_name) {
-  std::string hccl_buffer_size_env = common::GetEnv(env_name);
-  const int DEFAULT_HCCL_BUFFER_SIZE = 200;
-  int hccl_buffer_size = DEFAULT_HCCL_BUFFER_SIZE;
-  if (!hccl_buffer_size_env.empty()) {
-    MS_LOG(INFO) << "The value of " << env_name << " is: " << hccl_buffer_size_env;
-    try {
-      hccl_buffer_size = stoi(hccl_buffer_size_env);
-    } catch (const std::exception &e) {
-      MS_LOG(EXCEPTION) << "Invalid argument: " << e.what() << " when parse " << hccl_buffer_size_env;
-    }
-    if (hccl_buffer_size < 0) {
-      MS_LOG(EXCEPTION) << "the value of `HCCL_BUFFSIZE` must be greater than zero.";
-    }
-  }
-  return hccl_buffer_size;
-}
-
-void GEBackend::InitCommGroup(const FuncGraphPtr &root_graph) {
-  auto comm_ops_group = CollectCommOps(root_graph);
-  int32_t default_size = GetHcclBuffsizeFromEnv("HCCL_BUFFSIZE");
-  int32_t p2p_size = GetHcclBuffsizeFromEnv("MS_DEV_P2P_HCCL_BUFFSIZE");
-  int32_t all2all_size = GetHcclBuffsizeFromEnv("MS_DEV_ALL2ALL_HCCL_BUFFSIZE");
-  auto instance = distributed::collective::CollectHcclInitInfo::GetInstance();
-  auto init_order = instance->GetInitOrder();
-  if (init_order.size() == 0) {
-    return;
-  }
-  for (auto group_name : init_order) {
-    size_t init_hccl_buffsize = static_cast<size_t>(default_size);
-    if (comm_ops_group[group_name].size() == 0) {
-      const int DEFAULT_HCCL_BUFFER_SIZE = 200;
-      init_hccl_buffsize = DEFAULT_HCCL_BUFFER_SIZE;
-      MS_LOG(INFO) << "There are no communication ops in the group: " << group_name
-                   << ", HCCL_BUFFSIZE: " << init_hccl_buffsize << " MB.";
-    } else {
-      std::string env_name = "HCCL_BUFFSIZE";
-      bool is_dynamic = false;
-      bool is_p2p = true;
-      size_t max_comm_size = 0;
-      for (auto comm_node : comm_ops_group[group_name]) {
-        if (common::AnfAlgo::IsDynamicShape(comm_node)) {
-          is_dynamic = true;
-          is_p2p = false;
-          max_comm_size = 0;
-          MS_LOG(INFO) << "There are dynamic shape operators in group " << group_name
-                       << ", and you cannot obtain the max communication size";
-          break;
-        } else {
-          for (size_t idx = 0; idx < common::AnfAlgo::GetInputNum(comm_node); ++idx) {
-            size_t type_size =
-              GetTypeByte(TypeIdToType(common::AnfAlgo::GetPrevNodeOutputInferDataType(comm_node, idx)));
-            ShapeVector inp_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(comm_node, idx);
-            size_t cure_size = type_size * SizeOf(inp_shape);
-            max_comm_size = max_comm_size > cure_size ? max_comm_size : cure_size;
-          }
-          for (size_t idx = 0; idx < AnfAlgo::GetOutputElementNum(comm_node); ++idx) {
-            size_t type_size = GetTypeByte(TypeIdToType(common::AnfAlgo::GetOutputInferDataType(comm_node, idx)));
-            ShapeVector out_shape = common::AnfAlgo::GetOutputInferShape(comm_node, idx);
-            size_t cure_size = type_size * SizeOf(out_shape);
-            max_comm_size = max_comm_size > cure_size ? max_comm_size : cure_size;
-          }
-        }
-        auto node_name = AnfUtils::GetCNodeName(comm_node);
-        bool is_invalid_p2p = (p2p_size < 0 || (node_name != "Send" && node_name != "Receive"));
-        is_p2p = !is_invalid_p2p;
-        std::regex all2all("all2all", std::regex_constants::icase);
-        if (all2all_size > 0 && std::regex_search(node_name, all2all)) {
-          init_hccl_buffsize = static_cast<size_t>(all2all_size);
-          env_name = "MS_DEV_ALL2ALL_HCCL_BUFFSIZE";
-        }
-      }
-      if (!is_dynamic) {
-        size_t max_size_mb = static_cast<size_t>(static_cast<float>(max_comm_size) / 1024 / 1024) + 1;
-        MS_LOG(INFO) << "In group: " << group_name << ", the max communication size is " << max_size_mb << " MB.";
-      }
-      if (is_p2p) {
-        init_hccl_buffsize = static_cast<size_t>(p2p_size);
-        env_name = "MS_DEV_P2P_HCCL_BUFFSIZE";
-      }
-      MS_LOG(INFO) << "For group: " << group_name << ", the hccl_buffsize is inited by " << env_name
-                   << ", and the value is " << init_hccl_buffsize << " MB.";
-    }
-    distributed::collective::CollectiveManager::instance()->SubmitCreateDeviceCommTask(group_name, init_hccl_buffsize);
-    if (!distributed::collective::CollectiveManager::instance()->WaitCommInitDone(group_name)) {
-      MS_LOG(EXCEPTION) << "Failed to wait for communicator of " << group_name
-                        << " init done in backend phase. Please check ERROR log above.";
-    }
-  }
-  MS_LOG(INFO) << "The MOC occupied by HCCL of graph: " << root_graph->ToString() << " is "
-               << instance->GetHcclMemSize() << " MB.";
-  // Clear initialization info after this step so new graphs could be compiled and not communicator will be initialized
-  // twice.
-  instance->Clear();
 }
 
 BackendGraphId GEBackend::CompileWholeGraph(const FuncGraphPtr &func_graph,
@@ -1791,7 +1604,7 @@ void GEBackend::RunWholeGraph(BackendGraphId graph_id, const VectorRef &inputs, 
       MS_LOG(EXCEPTION) << "Launch graph failed, graph id: " + std::to_string(func_graph->graph_id());
     }
   }
-  auto ret = res_manager->SyncAllStreams();
+  auto ret = res_manager->SyncAllStreams(false);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Sync Stream failed";
   }
@@ -1866,11 +1679,11 @@ void GEBackend::DebugOnStepEnd(const KernelGraphPtr &graph, bool dump_flag) {
   auto &hookDebugger = dump::HookDebugger::GetInstance();
   if (hookDebugger.IsHookerEnabled()) {
     MS_LOG(INFO) << "On step end, hookdebugger is enable.";
-    res_manager->SyncAllStreams();
+    res_manager->SyncAllStreams(false);
     hookDebugger.HookOnStepEnd();
   }
 #endif
-  res_manager->SyncAllStreams();
+  res_manager->SyncAllStreams(false);
 }
 
 bool GEBackend::ProfilerOnStepBegin(const KernelGraphPtr &graph) {
@@ -1915,10 +1728,10 @@ void GEBackend::ProfilerOnStepEnd(bool profile_started) {
 
   auto profiler = profiler::Profiler::GetInstance(kAscendDevice);
   res_manager->BindDeviceToCurrentThread(false);
-  res_manager->SyncAllStreams();
+  res_manager->SyncAllStreams(false);
   MS_LOG(INFO) << "Dot step end timestamp.";
   profiler->StepStop();
-  res_manager->SyncAllStreams();
+  res_manager->SyncAllStreams(false);
 }
 
 void GEBackend::ConvertIR(const FuncGraphPtr &func_graph,
@@ -2035,8 +1848,7 @@ void GEBackend::CompileGraphFromSegment(const GraphSegmentPtr &segment, const Ba
     AnfNodePtrList outputs;
     std::tie(fg, inputs, outputs) = mindspore::ge_backend::runtime::TransformSegmentToAnfGraph(segment->nodes_);
 
-    GraphId graph_id =
-      graph_compiler_->CompileGraph(segment, std::make_pair(inputs, outputs), backend_jit_config, false);
+    GraphId graph_id = graph_compiler_->CompileGraph(segment, std::make_pair(inputs, outputs), backend_jit_config);
     auto new_fg = graph_compiler_->Fetch(graph_id);
     MS_EXCEPTION_IF_NULL(new_fg);
 

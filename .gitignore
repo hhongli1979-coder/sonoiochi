@@ -124,6 +124,8 @@ mindspore/ccsrc/pybind_api/ir/tensor_register/auto_generate/tensor_py_gen.h
 mindspore/python/mindspore/common/_tensor_docs.py
 mindspore/python/mindspore/common/_tensor_cpp_method.py
 mindspore/ops/kernel/ascend/opapi/aclnn_auto_gen/
+mindspore/ops/kernel/ascend/pyboost/internal/functions/
+mindspore/ccsrc/plugin/device/ascend/kernel/internal/pyboost/auto_gen/
 
 # ascendc compile
 mindspore/ops/kernel/ascend/ascendc/custom_ascendc_910
@@ -137,9 +139,6 @@ mindspore/ccsrc/plugin/device/ascend/kernel/internal/prebuild/aarch64/*ms_kernel
 mindspore/ccsrc/plugin/device/ascend/kernel/internal/prebuild/aarch64/*ms_kernels_dependency
 mindspore/ccsrc/plugin/device/ascend/kernel/internal/prebuild/x86_64/*ms_kernels_internal
 mindspore/ccsrc/plugin/device/ascend/kernel/internal/prebuild/x86_64/*ms_kernels_dependency
-
-# dump
-mindspore/ccsrc/backend/ge_backend/dump/hook_dynamic_loader.*
 
 # tools
 .cursorignore

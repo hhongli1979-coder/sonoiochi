@@ -188,9 +188,9 @@ FuncBuilder::FuncBuilder(const std::string &name, std::string device_target, con
 }
 
 NodePtr FuncBuilder::EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs) {
+  MS_EXCEPTION_IF_NULL(prim);
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kEmitOp, prim->name(),
                                      false);
-  MS_EXCEPTION_IF_NULL(prim);
   MS_LOG(DEBUG) << "Emit op " << prim->name();
   auto real_inputs = pass_forward_->PassForOpInput(prim, inputs);
   std::vector<ValuePtr> op_inputs;
@@ -439,8 +439,8 @@ NodePtr FuncBuilder::Concat(const NodePtr &tensors, const NodePtr &axis) {
   return NativeFunc::Concat(tensors, axis);
 }
 
-NodePtr FuncBuilder::InplaceCopy(const NodePtr &variable, const NodePtr &value) {
-  return NativeFunc::InplaceCopy(variable, value);
+NodePtr FuncBuilder::InplaceCopy(const NodePtr &variable, const NodePtr &value, bool non_blocking) {
+  return NativeFunc::InplaceCopy(variable, value, Value<bool>(non_blocking));
 }
 
 NodePtr FuncBuilder::AsStrided(const NodePtr &input, const NodePtr &size, const NodePtr &stride,

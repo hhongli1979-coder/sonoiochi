@@ -19,6 +19,7 @@
 #include <string>
 #include "runtime/graph_scheduler/device_tensor_copy_store.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
+#include "runtime/graph_scheduler/graph_capture/graph_capture_manager.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "utils/ms_context.h"
 #include "utils/llm_manager.h"
@@ -203,18 +204,27 @@ Tensor *GraphParameterStore::FetchTensor(size_t args_index, const KernelWithInde
   return tensor;
 }
 
-bool GraphParameterStore::RecordGraphInputsAndIsDyn(const std::vector<size_t> &input_index,
-                                                    const std::vector<ParameterPtr> &parameters) {
+bool GraphParameterStore::RecordGraphInputsAndIsDyn(const GraphCompilerInfo *graph_compiler_info,
+                                                    const std::vector<size_t> &input_index,
+                                                    const std::vector<AnfNodePtr> &parameters) {
   bool isDyn = false;
   auto &llm_manager = LLMManager::GetInstance();
+  auto &cur_graph_phase = graph_compiler_info->graph_phase_;
+  auto enable_capture_graph = GraphCaptureManager::GetInstance().GetEnableGraphCapture() &&
+                              (cur_graph_phase.find("increment") != std::string::npos);
   for (size_t l = 0; l < input_index.size(); ++l) {
     auto i = input_index[l];
     auto origin_parameter = parameters[l];
     MS_EXCEPTION_IF_NULL(origin_parameter);
+    if (i >= buffers_.size()) {
+      MS_LOG(EXCEPTION) << "Index " << i << " is out of range of buffers size: " << buffers_.size();
+    }
     auto buffer_inner_size = buffers_[i].size();
     // List tensor input do not compare shape.
-    if (buffer_inner_size != 1) {
-      continue;
+    if (!enable_capture_graph) {
+      if (buffer_inner_size != 1) {
+        continue;
+      }
     }
     const auto &input_tensor = buffers_[i][0];
     if (input_tensor == nullptr) {
@@ -230,11 +240,16 @@ bool GraphParameterStore::RecordGraphInputsAndIsDyn(const std::vector<size_t> &i
     input_tensor->set_name(origin_parameter->fullname_with_scope());
     MS_LOG(DEBUG) << "Add graph input: " << origin_parameter->fullname_with_scope();
     llm_manager.add_graph_input(origin_parameter->fullname_with_scope(), input_tensor->data_ptr());
+    MS_LOG(DEBUG) << "Add input tensor data for input parameter: " << origin_parameter->fullname_with_scope();
   }
   return isDyn;
 }
 
 void AddCopyDataCallBack(const std::vector<TensorDataPtr> &tensor_data_in_callback) {
+  if (tensor_data_in_callback.empty()) {
+    return;
+  }
+
   device::CallbackFunc callback_func = [tensor_data_in_callback]() {
     // Clear buffer automatically.
   };
@@ -313,27 +328,21 @@ Tensor *GraphParameterStore::FlattenInputTensorByArg(size_t arg_index, const Ker
     return nullptr;
   }
   std::unique_lock<std::shared_mutex> lock(param_mutex_);
-  std::vector<tensor::TensorPtr> flatten_tensors;
   tensor::TensorPtr tensor = nullptr;
   if (GetPositionTensor(arg_index)) {
     tensor = utils::cast<tensor::TensorPtr>((*input_args_)[arg_index]);
     MS_EXCEPTION_IF_NULL(tensor);
-    flatten_tensors.emplace_back(tensor);
+    buffers_[arg_index].emplace_back(tensor);
   } else {
-    AnfAlgo::FlattenInputArg((*input_args_)[arg_index], front_node.first, &flatten_tensors);
+    AnfAlgo::FlattenInputArg((*input_args_)[arg_index], front_node.first, &(buffers_[arg_index]));
     auto input_tensor_index = FetchInputTensorIndex(front_node);
-    if (input_tensor_index >= flatten_tensors.size()) {
+    if (input_tensor_index >= buffers_[arg_index].size()) {
       MS_LOG(INFO) << "Input tensor index out of args range, index is " << input_tensor_index << " and tensors size is "
-                   << flatten_tensors.size();
+                   << buffers_[arg_index].size();
       return nullptr;
     }
-    tensor = flatten_tensors[input_tensor_index];
+    tensor = buffers_[arg_index][input_tensor_index];
   }
-  // Return if already push into buffers.
-  if (buffers_[arg_index].size() > 0) {
-    return tensor.get();
-  }
-  buffers_[arg_index] = flatten_tensors;
 
   return tensor.get();
 }

@@ -58,6 +58,7 @@ inline int32_t SetExecutorRepeatable(const std::string &workspace_api_name, aclO
     repeat_ret = aclSetAclOpExecutorRepeatable(executor);
     if (repeat_ret != 0) {
       MS_LOG(INFO) << workspace_api_name << " don't support cache, repeat_ret is " << repeat_ret;
+      MS_VLOG(VL_ACLNN_OP) << workspace_api_name << " don't support cache, repeat_ret is " << repeat_ret;
     }
   }
   return repeat_ret;
@@ -65,6 +66,10 @@ inline int32_t SetExecutorRepeatable(const std::string &workspace_api_name, aclO
 
 inline void MemcpyToBuf(const void *data_expression, size_t size_expression) {
   if (size_expression == 0) {
+    return;
+  }
+  if (MS_UNLIKELY(static_cast<uint64_t>(g_hash_offset) > SIZE_MAX - size_expression)) {
+    MS_LOG(ERROR) << "Hash buf is overflow.";
     return;
   }
   if (g_hash_offset + size_expression >= g_hash_buf_size) {

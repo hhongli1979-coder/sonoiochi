@@ -18,8 +18,8 @@ import re
 import shutil
 import subprocess
 
-from hccl_test.manage.api import Hccl
 from mindspore.parallel.auto_parallel import AutoParallel
+from hccl_test.manage.api import Hccl
 
 
 # init hccl
@@ -43,6 +43,12 @@ def set_parallel_mode(obj, parallel_config=None):
         net.print_local_norm()
     if parallel_config.get("enable_parallel_optimizer", None) is True:
         net.hsdp()
+    if parallel_config.get("parallel_optimizer_config", None) is not None:
+        opt_config = parallel_config["parallel_optimizer_config"]
+        shard_size = opt_config.get("optimizer_weight_shard_size", -1)
+        threshold = opt_config.get("parallel_optimizer_threshold", 64)
+        optimizer_level = opt_config.get("optimizer_level", "level1")
+        net.hsdp(shard_size, threshold, optimizer_level)
     if parallel_config.get("force_fp32_communication", None) is True:
         net.enable_fp32_communication()
     if parallel_config.get("gradients_mean", None) is True:
@@ -55,7 +61,22 @@ def set_parallel_mode(obj, parallel_config=None):
         net.disable_loss_repeated_mean()
     if parallel_config.get("save_strategy_file_path", None) is not None:
         net.save_param_strategy_file(parallel_config["save_strategy_file_path"])
+    if parallel_config.get("pipeline_config", None) is not None:
+        pipeline_config = parallel_config["pipeline_config"]
+        stages = pipeline_config.get("stages", 1)
+        output_broadcast = pipeline_config.get("output_broadcast", False)
+        interleave = pipeline_config.get("interleave", False)
+        scheduler = pipeline_config.get("scheduler", "1f1b")
+        net.pipeline(stages, output_broadcast, interleave, scheduler)
     return net
+
+
+def save_ir_graphs(file_name):
+    exec_path = os.path.dirname(os.path.realpath(__file__))
+    file_path = os.path.join(exec_path, file_name)
+    os.environ['MS_DEV_SAVE_GRAPHS'] = "2"
+    os.environ['MS_DEV_SAVE_GRAPHS_PATH'] = file_path
+    return file_path
 
 
 # Delete folders with specific keyword names under base_dir

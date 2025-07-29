@@ -784,7 +784,7 @@ def full_ext(size, fill_value, *, dtype=None):  # pylint: disable=redefined-oute
 
     Keyword Args:
         dtype (mindspore.dtype, optional): The specified type of output tensor.
-            `bool_` and `number` are supported, for details,
+            `bool` and `number` are supported, for details,
             please refer to :class:`mindspore.dtype` . Default: ``None`` .
 
     Returns:
@@ -857,7 +857,7 @@ def full_like_ext(input, fill_value, *, dtype=None):
         fill_value (Number): Value to fill the returned tensor. Complex numbers are not supported for now.
 
     Keyword Args:
-        dtype (mindspore.dtype, optional): The specified type of output tensor. `bool_` and `number` are supported,
+        dtype (mindspore.dtype, optional): The specified type of output tensor. `bool` and `number` are supported,
             for details, please refer to :class:`mindspore.dtype` . Default: ``None`` .
 
     Returns:
@@ -4728,7 +4728,11 @@ def _tensor_split_sub_tensors(x, indices_or_sections, axis):
         idx = indices_or_sections[i]
         begin[axis] = 0 if i == 0 else indices_or_sections[i - 1]
         end[axis] = idx
-        sliced_tensor = strided_slice(x, tuple(begin), tuple(end), strides)
+        if begin[axis] == end[axis]:
+            empty_shape = x.shape[0:axis] + (0,) + x.shape[axis + 1:]
+            sliced_tensor = ms.Tensor(shape=empty_shape, dtype=x.dtype)
+        else:
+            sliced_tensor = strided_slice(x, tuple(begin), tuple(end), strides)
         sub_tensors.append(sliced_tensor)
     return tuple(sub_tensors)
 
@@ -4744,7 +4748,7 @@ def _tensor_split_sub_int(x, indices_or_sections, axis):
         res = _get_cache_prim(P.Split)(axis)(x)
     elif indices_or_sections > length_along_dim:
         res = _get_cache_prim(P.Split)(axis, length_along_dim)(x)
-        indices_or_sections_n = [length_along_dim, length_along_dim + 1]
+        indices_or_sections_n = [length_along_dim]
         res2 = _tensor_split_sub_tensors(x, indices_or_sections_n, axis)
         for _ in np.arange(length_along_dim, indices_or_sections):
             res += tuple(res2)[1:]
@@ -5067,7 +5071,7 @@ def max(input, axis=None, keepdims=False, *, initial=None, where=None):  # pylin
         >>> # case 4: Use "where" to include only specific elements in computing the maximum.
         >>> where = mindspore.tensor([[0, 0, 1, 0],
         ...                           [0, 0, 1, 1],
-        ...                           [1, 1, 1, 0]], dtype=mindspore.bool_)
+        ...                           [1, 1, 1, 0]], dtype=mindspore.bool)
         >>> mindspore.ops.max(input, axis=1, keepdims=True, initial=0, where=where)
         (Tensor(shape=[3, 1], dtype=Int64, value=
          [[4],
@@ -5207,7 +5211,7 @@ def min(input, axis=None, keepdims=False, *, initial=None, where=None):  # pylin
         >>> # case 4: Use "where" to include only specific elements in computing the minimum.
         >>> where = mindspore.tensor([[1, 0, 1, 0],
         ...                           [0, 0, 1, 1],
-        ...                           [1, 1, 1, 0]], dtype=mindspore.bool_)
+        ...                           [1, 1, 1, 0]], dtype=mindspore.bool)
         >>> mindspore.ops.min(input, axis=1, keepdims=True, initial=0, where=where)
         (Tensor(shape=[3, 1], dtype=Int64, value=
          [[ 0],
@@ -5810,7 +5814,7 @@ def nonzero(input, *, as_tuple=False):
         input (Tensor): The input tensor.
 
     .. note::
-        - Ascend: Rank of Input tensor can be equal to 0 except jit level O2 mode.
+        - Ascend: Rank of Input tensor can be equal to 0 except GE backend.
         - CPU/GPU: Rank of Input tensor should be greater than or eaqual to 1.
 
     Keyword Args:

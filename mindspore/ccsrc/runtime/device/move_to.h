@@ -19,8 +19,8 @@
 
 #include <string>
 
-#include "include/backend/visible.h"
 #include "ir/tensor.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace device {
