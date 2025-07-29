@@ -39,7 +39,6 @@ struct ReshapeAndCacheShapeParams {
   TypePtr value_cache_type;
   ShapeVector slot_mapping_shape;
   TypePtr slot_mapping_type;
-  int64_t head_num;
 };
 
 class TestReshapeAndCache : public TestOps, public testing::WithParamInterface<ReshapeAndCacheShapeParams> {};
@@ -51,7 +50,6 @@ TEST_P(TestReshapeAndCache, DynShape) {
   auto key_cache = std::make_shared<abstract::AbstractTensor>(param.key_cache_type, param.key_cache_shape);
   auto value_cache = std::make_shared<abstract::AbstractTensor>(param.value_cache_type, param.value_cache_shape);
   auto slot_mapping = std::make_shared<abstract::AbstractTensor>(param.slot_mapping_type, param.slot_mapping_shape);
-  auto head_num = std::make_shared<abstract::AbstractScalar>(param.head_num);
 
   auto key_shape = std::make_shared<abstract::Shape>(param.key_shape);
   auto expect_shape = key_shape;
@@ -60,9 +58,9 @@ TEST_P(TestReshapeAndCache, DynShape) {
   ReshapeAndCacheFuncImpl func_impl;
   auto prim = std::make_shared<Primitive>("ReshapeAndCache");
 
-  auto out_dtype = func_impl.InferType(prim, {key, value, key_cache, value_cache, slot_mapping, head_num});
+  auto out_dtype = func_impl.InferType(prim, {key, value, key_cache, value_cache, slot_mapping});
   ASSERT_TRUE(*out_dtype == *expect_type);
-  auto out_shape = func_impl.InferShape(prim, {key, value, key_cache, value_cache, slot_mapping, head_num});
+  auto out_shape = func_impl.InferShape(prim, {key, value, key_cache, value_cache, slot_mapping});
   ASSERT_TRUE(*out_shape == *expect_shape);
 }
 
@@ -70,17 +68,8 @@ INSTANTIATE_TEST_CASE_P(
   TestReshapeAndCache, TestReshapeAndCache,
   testing::Values(
     ReshapeAndCacheShapeParams{
-      {3, 4, 20}, kFloat16, {3, 4, 20}, kFloat16, {20, 30, 4, 5}, kFloat16, {20, 30, 4, 5}, kFloat16, {12}, kInt32, 4},
-    ReshapeAndCacheShapeParams{{-1, 4, 20},
-                               kFloat16,
-                               {-1, 4, 20},
-                               kFloat16,
-                               {20, 30, 4, 5},
-                               kFloat16,
-                               {20, 30, 4, 5},
-                               kFloat16,
-                               {-1},
-                               kInt32,
-                               4}));
+      {3, 4, 20}, kFloat16, {3, 4, 20}, kFloat16, {20, 30, 4, 5}, kFloat16, {20, 30, 4, 5}, kFloat16, {12}, kInt32},
+    ReshapeAndCacheShapeParams{
+      {-1, 4, 20}, kFloat16, {-1, 4, 20}, kFloat16, {20, 30, 4, 5}, kFloat16, {20, 30, 4, 5}, kFloat16, {-1}, kInt32}));
 }  // namespace ops
 }  // namespace mindspore

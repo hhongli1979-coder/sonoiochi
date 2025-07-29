@@ -72,11 +72,6 @@ TypePtr ReshapeAndCacheFuncImpl::InferType(const PrimitivePtr &primitive,
   auto slot_mapping_type = input_args[kReshapeAndCacheInputSlotMappingIndex]->GetType();
   const std::set<TypePtr> slot_mapping_valid_types = {kInt32, kInt64, kUInt32, kUInt64};
   (void)CheckAndConvertUtils::CheckTypeValid("slot_mapping", slot_mapping_type, slot_mapping_valid_types, op_name);
-
-  auto head_num_type = input_args[kReshapeAndCacheInputHeadNumIndex]->GetType();
-  const std::set<TypePtr> head_num_valid_types = {kInt64};
-  (void)CheckAndConvertUtils::CheckTypeValid("head_num", head_num_type, head_num_valid_types, op_name);
-
   return type;  // output type
 }
 }  // namespace ops
