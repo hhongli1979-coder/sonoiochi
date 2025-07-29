@@ -401,7 +401,7 @@ void KernelRuntime::RunOpAssignInputMemory(const std::vector<tensor::TensorPtr> 
     for (size_t index = 0; index < output_size; index++) {
       auto current_tensor = input_tensors[input_index];
       MS_EXCEPTION_IF_NULL(current_tensor);
-      auto output_address = std::dynamic_pointer_cast<device::DeviceAddress>(current_tensor->device_address());
+      auto output_address = std::dynamic_pointer_cast<DeviceAddress>(current_tensor->device_address());
       // Device address have already create
       if (output_address != nullptr && output_address->GetDeviceType() == GetTargetDeviceType()) {
         if (output_address->GetDevicePtr() == nullptr) {
@@ -448,7 +448,7 @@ void KernelRuntime::RunOpAssignOutputMemory(const AnfNodePtr &kernel,
   // Use device_address Allocated in RunOpMallocPre.
   for (auto &iter : tensor_to_node) {
     auto device_address = iter.first->device_address();
-    AnfAlgo::SetOutputAddr(std::dynamic_pointer_cast<device::DeviceAddress>(device_address), iter.second.second,
+    AnfAlgo::SetOutputAddr(std::dynamic_pointer_cast<DeviceAddress>(device_address), iter.second.second,
                            iter.second.first);
   }
 
@@ -543,10 +543,10 @@ void KernelRuntime::RunOpAssignOutputNodeMemory(const ValuePtr &pre_output_value
         MS_LOG_WITH_NODE(EXCEPTION, real_output_cnode)
           << "The input size of output node: " << real_output_cnode->DebugString() << " should large than one!";
       }
-      AnfAlgo::SetOutputAddr(std::dynamic_pointer_cast<device::DeviceAddress>(pre_output_tensors[i]->device_address()),
+      AnfAlgo::SetOutputAddr(std::dynamic_pointer_cast<DeviceAddress>(pre_output_tensors[i]->device_address()),
                              output_node_with_index.second, real_output_cnode->input(1));
     } else {
-      AnfAlgo::SetOutputAddr(std::dynamic_pointer_cast<device::DeviceAddress>(pre_output_tensors[i]->device_address()),
+      AnfAlgo::SetOutputAddr(std::dynamic_pointer_cast<DeviceAddress>(pre_output_tensors[i]->device_address()),
                              output_node_with_index.second, output_node_with_index.first);
     }
   }
@@ -649,7 +649,7 @@ void KernelRuntime::GetDeviceAddress(const AnfNodePtr &item,
     if (!common::AnfAlgo::IsParameterWeight(input_param) && !input_param->IsUsedByRealKernelInGraph(graph.graph_id())) {
       MS_LOG(INFO) << "Node:" << item->fullname_with_scope() << " debug name:" << item->DebugString()
                    << " is not used in the graph " << graph.graph_id();
-      kernel_tensor->UpdateFlag(kDeviceAddressFlagNotUsed);
+      kernel_tensor->UpdateFlag(device::kDeviceAddressFlagNotUsed);
       return;
     }
   }
@@ -954,7 +954,7 @@ void KernelRuntime::AssignNodeOutputMem(MemType type, const AnfNodePtr &node, in
 DeviceAddressPtr KernelRuntime::AssignExtraStaticMem(const TensorPtr &tensor, const AnfNodePtr &node, size_t index) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(mem_manager_);
-  auto tensor_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+  auto tensor_address = std::dynamic_pointer_cast<DeviceAddress>(tensor->device_address());
   MS_LOG(DEBUG) << "Assign Node:" << node->fullname_with_scope()
                 << "Assign Static Memory for Output node, size:" << tensor_address->size();
   auto device_address = CreateDeviceAddress(nullptr, tensor_address->size(), tensor_address->format(),
@@ -984,9 +984,9 @@ void KernelRuntime::AssignValueNodeTensor(const ValueNodePtr &value_node, const 
       MS_LOG(WARNING) << "Tensor is null";
       return;
     }
-    auto output_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+    auto output_address = std::dynamic_pointer_cast<DeviceAddress>(tensor->device_address());
     if (output_address != nullptr && output_address->GetDeviceType() == GetTargetDeviceType()) {
-      AnfAlgo::SetOutputAddr(std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address()), output_idx++,
+      AnfAlgo::SetOutputAddr(std::dynamic_pointer_cast<DeviceAddress>(tensor->device_address()), output_idx++,
                              value_node);
       continue;
     }
@@ -1101,7 +1101,7 @@ DeviceAddressPtr KernelRuntime::CreateDeviceAddressForStringValue(const ValuePtr
   auto tmp_tensor = tensor::empty(kNumberTypeUInt8, shape, device::DeviceType::kCPU);
   MS_EXCEPTION_IF_NULL(tmp_tensor);
   MS_EXCEPTION_IF_NULL(tmp_tensor->device_address());
-  auto tmp_device_address = dynamic_cast<device::DeviceAddress *>(tmp_tensor->device_address().get());
+  auto tmp_device_address = dynamic_cast<DeviceAddress *>(tmp_tensor->device_address().get());
   MS_EXCEPTION_IF_NULL(tmp_device_address);
   tmp_device_address->set_ptr(value_string.data());
   tmp_device_address->SetSize(tensor_size);
@@ -1468,7 +1468,7 @@ void KernelRuntime::InitGraphInputTensors(const std::shared_ptr<MemScheduler> &m
     auto device_address = kernel_tensor->device_address();
     auto tensor = input_tensors[i];
     MS_EXCEPTION_IF_NULL(tensor);
-    auto tensor_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+    auto tensor_address = std::dynamic_pointer_cast<DeviceAddress>(tensor->device_address());
     const auto tensor_size = LongToSize(tensor->DataNBytes());
     bool need_sync = false;
     if (tensor->NeedSyncHostToDevice()) {

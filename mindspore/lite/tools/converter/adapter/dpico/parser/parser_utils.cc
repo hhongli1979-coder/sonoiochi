@@ -20,7 +20,7 @@
 #include <vector>
 #include <string>
 #include "common/file_util.h"
-#include "common/format_utils.h"
+#include "ir/format_utils.h"
 #include "common/anf_util.h"
 #include "parser/caffe/inputs_adjust.h"
 #include "common/data_transpose_utils.h"

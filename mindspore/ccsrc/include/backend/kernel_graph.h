@@ -32,7 +32,7 @@
 #include "include/common/utils/contract.h"
 #include "common/device_type.h"
 #include "include/backend/kernel_info.h"
-#include "common/device_address.h"
+#include "ir/device_address.h"
 #include "backend/backend_manager/backend_jit_config.h"
 #include "include/backend/visible.h"
 

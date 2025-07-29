@@ -20,7 +20,7 @@
 #include <utility>
 #include <algorithm>
 #include "utils/log_adapter.h"
-#include "common/device_address.h"
+#include "ir/device_address.h"
 
 namespace mindspore {
 namespace device {

@@ -17,7 +17,7 @@
 #include "parser/unify_format.h"
 #include <set>
 #include "common/check_base.h"
-#include "common/format_utils.h"
+#include "ir/format_utils.h"
 #include "parser/parser_utils.h"
 #include "infer/tuple_get_item.h"
 #include "infer/adam.h"

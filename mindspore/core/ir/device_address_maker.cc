@@ -15,13 +15,13 @@
  */
 
 #include "ir/device_address_maker.h"
-#include "ir/device_sync.h"
+#include "ir/device_address.h"
 #include "ir/tensor_data.h"
 
 namespace mindspore {
 constexpr int kMaxDeviceNum = 6;
 DeviceAddressMakerFunc g_device_address_maker[kMaxDeviceNum];
-DeviceSyncPtr DeviceAddressMaker::make_device_address() {
+DeviceAddressPtr DeviceAddressMaker::make_device_address() {
   auto device_sync = maker_(data_type_, shape_, data_ptr_, std::move(deleter_));
   return device_sync;
 }
@@ -46,7 +46,7 @@ DeviceAddressMakerFunc GetDeviceAddressMaker(device::DeviceType device_target) {
   return maker;
 }
 
-DeviceSyncPtr MakeDeviceAddress(TypeId data_type, const ShapeVector &shape, bool init, device::DeviceType device_type) {
+DeviceAddressPtr MakeDeviceAddress(TypeId data_type, const ShapeVector &shape, bool init, device::DeviceType device_type) {
   // todo: set allocator
   if (device_type == device::DeviceType::kCPU) {
     auto tensor_data = tensor::MakeTensorData(data_type, shape);
@@ -64,7 +64,7 @@ DeviceSyncPtr MakeDeviceAddress(TypeId data_type, const ShapeVector &shape, bool
   return ret;
 }
 
-DeviceSyncPtr MakeDeviceAddress(TypeId data_type, const ShapeVector &shape, tensor::TensorDataPtr &&tensor_data,
+DeviceAddressPtr MakeDeviceAddress(TypeId data_type, const ShapeVector &shape, tensor::TensorDataPtr &&tensor_data,
                                 device::DeviceType device_type) {
   // Just GET data ptr of tensor_data and don't init the data.
   // todo: use const_data() after tensor::empty is replaced.

@@ -18,7 +18,7 @@
 
 #include <vector>
 #include "include/backend/kernel_graph.h"
-#include "common/device_address.h"
+#include "ir/device_address.h"
 
 namespace mindspore {
 namespace device {

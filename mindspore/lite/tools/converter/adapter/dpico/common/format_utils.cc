@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "common/format_utils.h"
+#include "ir/format_utils.h"
 #include <set>
 #include <string>
 #include "mindspore/ops/op_def/auto_generate/gen_lite_ops.h"

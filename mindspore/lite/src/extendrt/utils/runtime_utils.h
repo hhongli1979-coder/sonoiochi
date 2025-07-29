@@ -22,7 +22,7 @@
 #include <vector>
 #include <string>
 
-#include "common/device_address.h"
+#include "ir/device_address.h"
 #include "common/kernel.h"
 #include "ir/tensor.h"
 

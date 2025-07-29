@@ -23,7 +23,7 @@
 #include "extendrt/utils/tensor_utils.h"
 #include "common/common_utils.h"
 #include "mindspore/ccsrc/kernel/framework_utils.h"
-#include "common/format_utils.h"
+#include "ir/format_utils.h"
 #include "ir/device_address_maker.h"
 
 namespace mindspore {

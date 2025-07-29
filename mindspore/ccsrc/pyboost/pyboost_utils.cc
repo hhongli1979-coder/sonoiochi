@@ -196,13 +196,13 @@ kernel::KernelModPtr PyBoostUtils::CreateKernelMod(const PrimitivePtr &prim, con
   return kernel_mod;
 }
 
-DeviceSyncPtr PyBoostUtils::ContiguousByDeviceAddress(const DeviceSyncPtr &device_sync) {
+DeviceAddressPtr PyBoostUtils::ContiguousByDeviceAddress(const DeviceAddressPtr &device_sync) {
   auto &storage_info = device_sync->GetTensorStorageInfo();
   if (storage_info == nullptr) {
     return device_sync;
   }
 
-  auto old_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
+  auto old_device_address = device_sync;
 
   MS_EXCEPTION_IF_NULL(old_device_address);
   MS_EXCEPTION_IF_NULL(storage_info);
@@ -247,9 +247,9 @@ void PyBoostUtils::CreateOutputTensor(const DeviceContext *device_context, const
   auto output_tensor = tensor::empty(input->data_type(), storage_info->shape, device::DeviceType::kNone);
   output_tensor->set_need_pipeline_sync(true);
   output_tensor->set_contiguous_callback(
-    [](const DeviceSyncPtr &device_address) -> DeviceSyncPtr { return ContiguousByDeviceAddress(device_address); });
+    [](const DeviceAddressPtr &device_address) -> DeviceAddressPtr { return ContiguousByDeviceAddress(device_address); });
 
-  auto input_device_address = std::static_pointer_cast<device::DeviceAddress>(input->device_address());
+  auto input_device_address = input->device_address();
   MS_EXCEPTION_IF_NULL(input_device_address);
 
   // Create view output address
@@ -316,7 +316,7 @@ void PyBoostUtils::GetKernelTensor(const DeviceContext *device_context, size_t s
   MS_EXCEPTION_IF_NULL(kernel_tensor_list);
   MS_EXCEPTION_IF_NULL(kernel_tensor_ptr_list);
 
-  const auto &device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+  const auto &device_address = tensor->device_address();
   MS_EXCEPTION_IF_NULL(device_address);
   auto tmp_abs = input_abs;
   if (input_abs == nullptr) {

@@ -29,7 +29,7 @@
 #include "include/common/utils/config_manager.h"
 #include "debug/profiler/profiling.h"
 #include "debug/profiler/profiler.h"
-#include "common/device_address.h"
+#include "ir/device_address.h"
 #include "utils/file_utils.h"
 #include "utils/info.h"
 #ifndef ENABLE_SECURITY

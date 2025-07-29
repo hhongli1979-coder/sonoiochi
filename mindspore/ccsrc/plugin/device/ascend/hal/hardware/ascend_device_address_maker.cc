@@ -15,14 +15,14 @@
  */
 
 #include "ir/device_type.h"
-#include "common/device_address.h"
+#include "ir/device_address.h"
 #include "ir/device_address_maker.h"
 #include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
-DeviceSyncPtr MakeAscendDeviceAddress(TypeId data_type, const ShapeVector &shape, void *data_ptr,
+DeviceAddressPtr MakeAscendDeviceAddress(TypeId data_type, const ShapeVector &shape, void *data_ptr,
                                       DeviceAddressDeleter &&deleter) {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);

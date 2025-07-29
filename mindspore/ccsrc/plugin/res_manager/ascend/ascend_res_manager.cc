@@ -594,7 +594,7 @@ DeviceAddressPtr AscendResManager::CreateDeviceAddress(void *ptr, size_t size, c
   return device_address;
 }
 
-bool AscendResManager::SyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
+bool AscendResManager::SyncCopy(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
                                 size_t stream_id) const {
   MS_EXCEPTION_IF_NULL(dst_device_sync);
   MS_EXCEPTION_IF_NULL(src_device_sync);
@@ -607,7 +607,7 @@ bool AscendResManager::SyncCopy(const DeviceSyncPtr &dst_device_sync, const Devi
   return SyncDeviceToDevice(dst_device_sync, src_device_sync, stream_id);
 }
 
-bool AscendResManager::AsyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
+bool AscendResManager::AsyncCopy(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
                                  size_t stream_id, bool keep_src) const {
   MS_EXCEPTION_IF_NULL(dst_device_sync);
   MS_EXCEPTION_IF_NULL(src_device_sync);
@@ -639,7 +639,7 @@ bool SyncStreamForCopy(const AscendResManager *const res_manager, size_t stream_
 }
 }  // namespace
 
-bool AscendResManager::SyncDeviceToHost(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
+bool AscendResManager::SyncDeviceToHost(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
                                         size_t stream_id) const {
   if (!AsyncDeviceToHost(dst_device_sync, src_device_sync, stream_id)) {
     return false;
@@ -647,7 +647,7 @@ bool AscendResManager::SyncDeviceToHost(const DeviceSyncPtr &dst_device_sync, co
   return SyncStreamForCopy(this, stream_id);
 }
 
-bool AscendResManager::SyncHostToDevice(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
+bool AscendResManager::SyncHostToDevice(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
                                         size_t stream_id) const {
   if (!AsyncHostToDevice(dst_device_sync, src_device_sync, stream_id, false)) {
     return false;
@@ -655,7 +655,7 @@ bool AscendResManager::SyncHostToDevice(const DeviceSyncPtr &dst_device_sync, co
   return SyncStreamForCopy(this, stream_id);
 }
 
-bool AscendResManager::SyncDeviceToDevice(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
+bool AscendResManager::SyncDeviceToDevice(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
                                           size_t stream_id) const {
   if (!AsyncDeviceToDevice(dst_device_sync, src_device_sync, stream_id)) {
     return false;
@@ -770,7 +770,7 @@ bool AscendResManager::CopyDirectly(void *dst, size_t dst_size, const void *src,
 }
 
 bool AscendResManager::BaseCopy(void *dst, const void *src, uint64_t size, aclrtMemcpyKind kind, size_t stream_id,
-                                const DeviceSyncPtr src_device_sync) const {
+                                const DeviceAddressPtr src_device_sync) const {
   if (size == 0 || common::IsCompileSimulation()) {
     return true;
   }
@@ -811,10 +811,10 @@ bool AscendResManager::CopyDeviceToHostForHeteInfo(const DeviceAddress *dst_devi
                                                    const DeviceAddress *src_device_address, size_t stream_id) const {
   MS_LOG(DEBUG) << "Copy device to host for hete info, src device address:" << src_device_address->ToString()
                 << " dst device address:" << dst_device_address->ToString() << " stream id:" << stream_id;
-  if (src_device_address->hete_info_->host_ptr_ == nullptr) {
-    if (!src_device_address->hete_info_->file_name_.empty()) {
+  if (src_device_address->heterogeneous_info()->host_ptr_ == nullptr) {
+    if (!src_device_address->heterogeneous_info()->file_name_.empty()) {
       MS_LOG(EXCEPTION) << "Copy from file to host is not supported yet., file name:"
-                        << src_device_address->hete_info_->file_name_
+                        << src_device_address->heterogeneous_info()->file_name_
                         << " src device address:" << src_device_address->ToString()
                         << " dst device address:" << dst_device_address->ToString();
     } else {
@@ -822,7 +822,7 @@ bool AscendResManager::CopyDeviceToHostForHeteInfo(const DeviceAddress *dst_devi
                         << src_device_address->ToString() << " dst device address:" << dst_device_address->ToString();
     }
   }
-  return BaseCopy(dst_device_address->GetDevicePtr(), src_device_address->hete_info_->host_ptr_,
+  return BaseCopy(dst_device_address->GetDevicePtr(), src_device_address->heterogeneous_info()->host_ptr_,
                   dst_device_address->GetSize(), ACL_MEMCPY_HOST_TO_HOST, stream_id);
 }
 
@@ -922,7 +922,7 @@ bool AscendResManager::CopyDeviceToHostForDiffType(const DeviceAddress *dst_devi
   return true;
 }
 
-bool AscendResManager::AsyncDeviceToHost(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
+bool AscendResManager::AsyncDeviceToHost(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
                                          size_t stream_id) const {
   const auto &dst_device_address = dynamic_cast<const DeviceAddress *>(dst_device_sync.get());
   const auto &src_device_address = dynamic_cast<const DeviceAddress *>(src_device_sync.get());
@@ -934,7 +934,7 @@ bool AscendResManager::AsyncDeviceToHost(const DeviceSyncPtr &dst_device_sync, c
   }
   BindDeviceToCurrentThread(false);
   // Check hete info.
-  if (src_device_address->hete_info_ != nullptr) {
+  if (src_device_address->heterogeneous_info() != nullptr) {
     return CopyDeviceToHostForHeteInfo(dst_device_address, src_device_address, stream_id);
   }
 
@@ -959,10 +959,10 @@ bool AscendResManager::CopyHostToDeviceForHeteInfo(const DeviceAddress *dst_devi
                                                    const DeviceAddress *src_device_address, size_t stream_id) const {
   MS_LOG(DEBUG) << "Copy host to device for hete info, src device address:" << src_device_address->ToString()
                 << " dst device address:" << dst_device_address->ToString() << " stream id:" << stream_id;
-  if (dst_device_address->hete_info_->host_ptr_ == nullptr) {
-    if (!dst_device_address->hete_info_->file_name_.empty()) {
+  if (dst_device_address->heterogeneous_info()->host_ptr_ == nullptr) {
+    if (!dst_device_address->heterogeneous_info()->file_name_.empty()) {
       MS_LOG(EXCEPTION) << "Copy from file to host is not supported yet., file name:"
-                        << dst_device_address->hete_info_->file_name_
+                        << dst_device_address->heterogeneous_info()->file_name_
                         << " src device address:" << src_device_address->ToString()
                         << " dst device address:" << dst_device_address->ToString();
       return false;
@@ -972,14 +972,14 @@ bool AscendResManager::CopyHostToDeviceForHeteInfo(const DeviceAddress *dst_devi
       return false;
     }
   }
-  return BaseCopy(dst_device_address->hete_info_->host_ptr_, src_device_address->GetDevicePtr(),
+  return BaseCopy(dst_device_address->heterogeneous_info()->host_ptr_, src_device_address->GetDevicePtr(),
                   src_device_address->GetSize(), ACL_MEMCPY_HOST_TO_HOST, stream_id);
 }
 
 bool AscendResManager::CopyHostToDevice(const DeviceAddress *dst_device_address,
                                         const DeviceAddress *src_device_address, const void *src, uint64_t size,
                                         aclrtMemcpyKind kind, size_t stream_id,
-                                        const DeviceSyncPtr src_device_sync) const {
+                                        const DeviceAddressPtr src_device_sync) const {
   if (dst_device_address->type_id() != kObjectTypeString) {
     return BaseCopy(dst_device_address->GetDevicePtr(), src, size, kind, stream_id, src_device_sync);
   }
@@ -1121,7 +1121,7 @@ bool AscendResManager::CopyHostToDeviceForDiffType(const DeviceAddress *dst_devi
   return true;
 }
 
-bool AscendResManager::AsyncHostToDevice(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
+bool AscendResManager::AsyncHostToDevice(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
                                          size_t stream_id, bool keep_src) const {
   const auto &dst_device_address = dynamic_cast<const DeviceAddress *>(dst_device_sync.get());
   const auto &src_device_address = dynamic_cast<const DeviceAddress *>(src_device_sync.get());
@@ -1133,7 +1133,7 @@ bool AscendResManager::AsyncHostToDevice(const DeviceSyncPtr &dst_device_sync, c
   }
   BindDeviceToCurrentThread(false);
   // Check hete info.
-  if (dst_device_address->hete_info_ != nullptr) {
+  if (dst_device_address->heterogeneous_info() != nullptr) {
     return CopyHostToDeviceForHeteInfo(dst_device_address, src_device_address, stream_id);
   }
 
@@ -1160,8 +1160,8 @@ bool AscendResManager::AsyncHostToDevice(const DeviceSyncPtr &dst_device_sync, c
                           keep_src ? src_device_sync : nullptr);
 }
 
-bool AscendResManager::SyncDeviceToDeviceWithDiffFormatType(const DeviceSyncPtr &dst_device_sync,
-                                                            const DeviceSyncPtr &src_device_sync,
+bool AscendResManager::SyncDeviceToDeviceWithDiffFormatType(const DeviceAddressPtr &dst_device_sync,
+                                                            const DeviceAddressPtr &src_device_sync,
                                                             size_t stream_id) const {
   const auto &dst_device_address = dynamic_cast<const DeviceAddress *>(dst_device_sync.get());
   const auto &src_device_address = dynamic_cast<const DeviceAddress *>(src_device_sync.get());
@@ -1201,7 +1201,7 @@ bool AscendResManager::SyncDeviceToDeviceWithDiffFormatType(const DeviceSyncPtr 
   return true;
 }
 
-bool AscendResManager::AsyncDeviceToDevice(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
+bool AscendResManager::AsyncDeviceToDevice(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
                                            size_t stream_id) const {
   const auto &dst_device_address = dynamic_cast<const DeviceAddress *>(dst_device_sync.get());
   const auto &src_device_address = dynamic_cast<const DeviceAddress *>(src_device_sync.get());
@@ -1822,7 +1822,7 @@ void AscendResManager::InitializeForGe() const {
 
 MS_REGISTER_HAL_COPY_FUNC(
   DeviceType::kAscend,
-  ([](const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync, size_t stream_id) {
+  ([](const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync, size_t stream_id) {
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
     auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
@@ -1831,7 +1831,7 @@ MS_REGISTER_HAL_COPY_FUNC(
     MS_EXCEPTION_IF_NULL(res_manager);
     return res_manager->SyncCopy(dst_device_sync, src_device_sync, stream_id);
   }),
-  ([](const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync, size_t stream_id, bool keep_src) {
+  ([](const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync, size_t stream_id, bool keep_src) {
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
     auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);

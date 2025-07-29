@@ -24,7 +24,7 @@
 #include <memory>
 #include <condition_variable>
 #include "runtime/graph_scheduler/actor/rpc/rpc_actor.h"
-#include "common/device_address.h"
+#include "ir/device_address.h"
 
 
 namespace mindspore {

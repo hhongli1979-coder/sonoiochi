@@ -20,7 +20,7 @@
 #include <numeric>
 #include <set>
 
-#include "common/format_utils.h"
+#include "ir/format_utils.h"
 #include "common/common_utils.h"
 #include "common/kernel_tensor.h"
 #include "utils/ms_context.h"

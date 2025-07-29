@@ -25,7 +25,7 @@
 #include <utility>
 #include "include/backend/kernel_graph.h"
 #include "common/kernel.h"
-#include "common/device_address.h"
+#include "ir/device_address.h"
 
 // todo: delete with kernel-runtime
 using HostAddress = mindspore::kernel::Address;

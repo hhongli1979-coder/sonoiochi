@@ -25,7 +25,7 @@
 #include <utility>
 #include <unordered_set>
 #include "common/device_type.h"
-#include "common/device_address.h"
+#include "ir/device_address.h"
 #include "runtime/device/res_manager/swap_manager.h"
 #include "runtime/collective/collective_communication_lib.h"
 #include "runtime/collective/collective_comm_lib_loader.h"

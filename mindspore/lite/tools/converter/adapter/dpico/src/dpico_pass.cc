@@ -25,7 +25,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_lite_ops.h"
 #include "infer/return.h"
 #include "infer/depend.h"
-#include "common/format_utils.h"
+#include "ir/format_utils.h"
 #include "common/anf_util.h"
 #include "common/string_util.h"
 #include "common/op_attr.h"
