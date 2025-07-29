@@ -33,7 +33,7 @@
 #include "common/kernel.h"
 #include "common/kernel_build_info.h"
 #include "include/common/utils/contract.h"
-#include "common/device_address.h"
+#include "ir/device_address.h"
 #include "include/backend/visible.h"
 
 namespace mindspore {

@@ -15,7 +15,7 @@
  */
 
 #include "common/kernel_tensor.h"
-#include "common/format_utils.h"
+#include "ir/format_utils.h"
 #include "common/utils/utils.h"
 #include "common/kernel_callback.h"
 #include "ops_utils/op_constants.h"

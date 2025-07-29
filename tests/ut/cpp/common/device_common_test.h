@@ -30,7 +30,7 @@
 #include "backend/common/pass/communication_op_fusion.h"
 #include "runtime/hardware/device_context.h"
 #include "runtime/hardware/device_context_manager.h"
-#include "common/device_address.h"
+#include "ir/device_address.h"
 #include "common/kernel_tensor.h"
 #include "common/kernel_utils.h"
 #include "common/common_utils.h"

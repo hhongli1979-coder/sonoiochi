@@ -38,7 +38,7 @@
 #include "include/backend/kernel_info.h"
 #include "include/backend/kernel_graph.h"
 #include "include/common/utils/convert_utils.h"
-#include "common/device_address.h"
+#include "ir/device_address.h"
 #include "include/backend/optimizer/helper.h"
 #include "common/kernel.h"
 #include "common/kernel_build_info.h"
