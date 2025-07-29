@@ -115,7 +115,7 @@ class ASCEND_RES_MANAGER_EXPORT AscendResManager : public HalResBase {
   size_t GetCurrentStreamId() const override;
   bool QueryStream(size_t stream_id) const override;
   bool SyncStream(size_t stream_id = 0) const override;
-  bool SyncAllStreams() const override;
+  bool SyncAllStreams(bool sync_device = true) const override;
   bool SyncNotDefaultStreams() const override;
   size_t DefaultStream() const override;
   std::pair<std::vector<size_t>, std::vector<size_t>> AllocDeviceMemoryForTensorList(
@@ -128,6 +128,7 @@ class ASCEND_RES_MANAGER_EXPORT AscendResManager : public HalResBase {
   int ResetParams(const std::vector<tensor::TensorPtr> &params) const;
 
   DeviceEventPtr CreateRuntimeEvent(bool enable_blocking, bool enable_record_wait);
+  CaptureGraphPtr CreateCaptureGraph();
   DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking, bool use_extensional_api) override;
   bool DestroyEvent(const DeviceEventPtr &event) override;
   bool DestroyAllEvents() override;
@@ -158,6 +159,14 @@ class ASCEND_RES_MANAGER_EXPORT AscendResManager : public HalResBase {
   bool LaunchCallback(std::function<void(void)> callback_func, size_t stream_id, bool is_block = false) const override;
 
   void InitializeForGe() const;
+
+  void DestroyHccl();
+
+  void ResetStreamAndCtx() const;
+
+  size_t GetCommunicationStreamID() const;
+
+  size_t GetCommunicationStreamIDByGroup(const std::string &group) const;
 
  private:
   MemUceInfo mem_uce_info_;

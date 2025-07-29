@@ -168,7 +168,6 @@ struct MemoryBlock {
   static constexpr size_t kStreamIdIdx = 3;
   static constexpr size_t kSizeIdx = 5;
   static constexpr size_t kActualPeakMemIdx = 6;
-  static constexpr size_t kTypeIdx = 9;
   static constexpr size_t kInvalidValue = 0;
 
   explicit MemoryBlock(const std::string &block_string) {
@@ -207,6 +206,7 @@ struct MemoryReplayProcesser {
     const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
     device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
     res_manager_ = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+    device_context_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({kAscendDevice, device_id});
   }
 
   ~MemoryReplayProcesser() = default;
@@ -214,6 +214,7 @@ struct MemoryReplayProcesser {
   void operator()(const std::string &file_path) {
     MS_EXCEPTION_IF_NULL(res_manager_);
     res_manager_->Initialize();
+    device_context_->Initialize();
     MS_EXCEPTION_IF_NULL(res_manager_->mem_manager());
     auto mem_pool = res_manager_->mem_manager()->GetMemoryPool();
     MS_EXCEPTION_IF_NULL(mem_pool);
@@ -221,7 +222,6 @@ struct MemoryReplayProcesser {
     std::ifstream tracker_file(file_path, std::ios::in);
     if (!tracker_file.is_open()) {
       MS_LOG(EXCEPTION) << "Failed to open file: " << file_path << ". Please check whether the file exists.";
-      return;
     }
     std::string line;
     size_t cur_time_stamp = 0L;
@@ -240,7 +240,9 @@ struct MemoryReplayProcesser {
         if (iter->first > block.start_time_stamp_) {
           break;
         }
-        mem_pool->FreeTensorMem(iter->second);
+        for (const auto &mem_addr : iter->second) {
+          mem_pool->FreeTensorMem(mem_addr);
+        }
         iter = to_free_mems_.erase(iter);
       }
       void *addr = mem_pool->AllocTensorMem(block.size_, block.IsPersistent(), false, block.stream_id_);
@@ -251,17 +253,20 @@ struct MemoryReplayProcesser {
                         << " block.actual_peak_mem_ : " << block.actual_peak_mem_
                         << " is not equal to cur peak : " << cur_peak << ".";
       }
-      to_free_mems_[block.end_time_stamp_] = addr;
+      to_free_mems_[block.end_time_stamp_].push_back(addr);
     }
     for (auto iter = to_free_mems_.begin(); iter != to_free_mems_.end();) {
-      mem_pool->FreeTensorMem(iter->second);
+      for (const auto &mem_addr : iter->second) {
+        mem_pool->FreeTensorMem(mem_addr);
+      }
       iter = to_free_mems_.erase(iter);
     }
   }
 
  private:
   device::HalResBase *res_manager_;
-  std::map<size_t, void *> to_free_mems_;
+  device::DeviceContext *device_context_;
+  std::map<size_t, std::vector<void *>> to_free_mems_;
 };
 
 void MemoryReplay(const std::string &file_path) {

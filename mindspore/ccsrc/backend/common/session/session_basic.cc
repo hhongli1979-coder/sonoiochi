@@ -72,6 +72,7 @@
 #endif
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "include/backend/debug/data_dump/e2e_dump.h"
+#include "mindspore/ccsrc/debug/summary/summary.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 
@@ -546,70 +547,6 @@ void SessionBasic::CalculateRefCount(const AnfNodePtr &node, std::map<KernelWith
   for (size_t i = 1; i < cnode->size(); ++i) {
     auto input = cnode->input(i);
     CalculateRefCount(input, ref_count);
-  }
-}
-
-void SessionBasic::GetForwardOpOutputRefCount(const KernelGraph *graph, const std::vector<tensor::TensorPtr> &inputs,
-                                              std::map<std::string, size_t> *forward_op_output_tensor_id,
-                                              const std::map<AnfNodePtr, size_t> &parameter_index) const {
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  // Cpu can not clear device address, because it's device address and host address is the same
-  if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
-    return;
-  }
-  MS_EXCEPTION_IF_NULL(forward_op_output_tensor_id);
-  for (const auto &kernel : graph->execution_order()) {
-    MS_EXCEPTION_IF_NULL(kernel);
-    const auto input_tensor_num = common::AnfAlgo::GetInputTensorNum(kernel);
-    for (size_t i = 1; i <= input_tensor_num; ++i) {
-      const auto &input = kernel->input(i);
-      auto kernel_with_index = common::AnfAlgo::VisitKernel(input, 0);
-      auto real_input = kernel_with_index.first;
-      MS_EXCEPTION_IF_NULL(real_input);
-      if (real_input->isa<ValueNode>()) {
-        const auto &value = GetValueNodeOutput(real_input, kernel_with_index.second);
-        if (value == nullptr || !value->isa<tensor::Tensor>()) {
-          continue;
-        }
-        auto tensor = value->cast<tensor::TensorPtr>();
-        if (tensor->is_forward_output()) {
-          (*forward_op_output_tensor_id)[tensor->id()] += 1;
-        }
-      } else if (real_input->isa<Parameter>()) {
-        // Forward op output use as sens, so need add reference
-        auto iter = parameter_index.find(real_input);
-        if (iter != parameter_index.end()) {
-          auto tensor = inputs[iter->second];
-          if (tensor->is_forward_output()) {
-            (*forward_op_output_tensor_id)[tensor->id()] += 1;
-          }
-        }
-      }
-    }
-  }
-  MS_LOG(DEBUG) << "Forward op output tensor in bprop graph size " << forward_op_output_tensor_id->size();
-}
-
-void SessionBasic::ReleaseForwardOpOutput(const std::vector<ValuePtr> &input_values,
-                                          std::map<std::string, size_t> *forward_op_output_tensor_id) const {
-  MS_EXCEPTION_IF_NULL(forward_op_output_tensor_id);
-  for (const auto &value : input_values) {
-    auto tensor = value->cast<tensor::TensorPtr>();
-    if (tensor == nullptr) {
-      continue;
-    }
-
-    if (!tensor->is_forward_output()) {
-      continue;
-    }
-    auto it = forward_op_output_tensor_id->find(tensor->id());
-    if (it != forward_op_output_tensor_id->end()) {
-      if (--(it->second) == 0) {
-        tensor->set_device_address(nullptr);
-        forward_op_output_tensor_id->erase(it);
-      }
-    }
   }
 }
 
@@ -1133,21 +1070,18 @@ void SessionBasic::GetModelOutputsInfo(uint32_t graph_id, std::vector<tensor::Te
   }
 }
 
-void SessionBasic::RegisterSummaryCallBackFunc(const CallBackFunc &callback) {
-  MS_EXCEPTION_IF_NULL(callback);
-  Summary::GetInstance().RegisterSummaryCallBackFunc(callback);
-}
+void SessionBasic::RegisterSummaryCallBackFunc() { debug::Summary::GetInstance().RegisterSummaryCallBackFunc(); }
 
 void SessionBasic::RecurseSetSummaryNodesForAllGraphs(KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Recurse set summary nodes for all graphs in graph: " << graph->graph_id() << " start";
-  Summary::GetInstance().RecurseSetSummaryNodesForAllGraphs(graph);
+  debug::Summary::GetInstance().RecurseSetSummaryNodesForAllGraphs(graph);
 }
 
 void SessionBasic::SetSummaryNodes(KernelGraph *graph) {
   MS_LOG(DEBUG) << "Update summary Start";
   MS_EXCEPTION_IF_NULL(graph);
-  Summary::GetInstance().SetSummaryNodes(graph);
+  debug::Summary::GetInstance().SetSummaryNodes(graph);
 }
 
 void SessionBasic::Summary(KernelGraph *graph) {
@@ -1158,7 +1092,7 @@ void SessionBasic::Summary(KernelGraph *graph) {
     MS_LOG(WARNING) << "The Summary operator can not collect data correctly. Detail: the data sink mode is used and the"
                        " sink size(in model.train() python api) is not equal to 1.";
   }
-  Summary::GetInstance().SummaryTensor(graph);
+  debug::Summary::GetInstance().SummaryTensor(graph);
 }
 
 void SessionBasic::CreateOutputNode(const CNodePtr &cnode, const std::shared_ptr<KernelGraph> &graph) const {
@@ -1272,17 +1206,6 @@ AnfNodePtr SessionBasic::FindPullNode(const AnfNodePtr &push_node, const std::ve
 void SessionBasic::BuildGraph(GraphId graph_id) {
   MS_EXCEPTION_IF_NULL(executor_);
   executor_->BuildGraph(shared_from_this(), graph_id);
-}
-
-void SessionBasic::RunGraph(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs, VectorRef *outputs) {
-  MS_EXCEPTION_IF_NULL(executor_);
-  executor_->RunGraph(shared_from_this(), graph_id, inputs, outputs);
-}
-
-void SessionBasic::RunGraphAsync(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs,
-                                 VectorRef *outputs) {
-  MS_EXCEPTION_IF_NULL(executor_);
-  executor_->RunGraphAsync(shared_from_this(), graph_id, inputs, outputs);
 }
 
 void SessionBasic::RunGraphImpl(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs,

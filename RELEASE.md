@@ -118,7 +118,7 @@ MindInsight will no longer update or release new versions after version 2.3，an
 
   | 2.6     | 2.7       |
   | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-  | >>> from mindspore.runtime import set_cpu_affinity<br>>>> set_cpu_affinity(True, {"device0": ["10-19", "23-40"]} | >>> from mindspore.runtime import set_cpu_affinity<br>>>> set_cpu_affinity(True, ["10-19", "23-40"],<br> ... &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; {"main": [0,1,2,3], "runtime": [4,5,6], "pynative: [7,8,9]} |
+  | >>> from mindspore.runtime import set_cpu_affinity<br>>>> set_cpu_affinity(True, {"device0": ["10-19", "23-40"]}) | >>> from mindspore.runtime import set_cpu_affinity<br>>>> set_cpu_affinity(True, ["10-19", "23-40"],<br> ... &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; {"main": [0,1,2,3],<br> ... &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; "runtime": [4,5,6],<br> ... &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; "pynative": [7,8,9]}) |
 
 ### Contributors
 
@@ -2045,7 +2045,6 @@ Contributions of any kind are welcome!
 
 ### API Change
 
-- `mindspore.dataset.GraphData`, `mindspore.dataset.Graph`, `mindspore.dataset.InMemoryGraphDataset`, `mindspore.dataset. ArgoverseDataset` are no longer evolved and are deprecated. Use [MindSpore Graph Learning](https://gitee.com/mindspore/graphlearning) for related functional replacements. When replacing networks in Model repositories that use this API, please refer to [GCN](https://gitee.com/mindspore/graphlearning/tree/master/model_zoo/gcn) for GCN and [GAT](https://gitee.com/mindspore/graphlearning/tree/master/model_zoo/gat).
 - `mindspore.set_context` adds `jit_syntax_level` option, which is used to set JIT syntax support level. For more details, please refer to [set_context](https://www.mindspore.cn/docs/en/r2.1/api_python/mindspore/mindspore.set_context.html).
 - Change the `model.infer_predict_layout` interface, which has a new parameter skip_backend_compile with a default value of False. Set to True when the user wants to skip the backend compilation process to get the parameter slicing strategy.
 
@@ -7878,4 +7877,3 @@ Contributions of any kind are welcome!
 - [MindSpore Official Website](https://www.mindspore.cn/)
 - [MindInsight Visualization Debugging and Optimization](https://gitee.com/mindspore/mindinsight)
 - [MindArmour Model Security Hardening Package](https://gitee.com/mindspore/mindarmour)
-- [GraphEngine Computational Graph Engine](https://gitee.com/mindspore/graphengine)

@@ -1,17 +1,7 @@
-# Copyright 2020-2024 Huawei Technologies Co., Ltd
+# Adapted from:
+# https://github.com/pytorch/pytorch/blob/release/2.1/torch/nn/modules/batchnorm.py
 #
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-# http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-# ============================================================================
+# Additional modifications made by Huawei Technologies Co., Ltd in 2024.
 """normalization for mint"""
 from __future__ import absolute_import
 from __future__ import division
@@ -228,7 +218,7 @@ class BatchNorm1d(_BatchNorm):
         dim = len(shape)
         if dim != 2 and dim != 3:
             raise ValueError(
-                "expected 2D or 3D input (got {}D input)".format(dim)
+                "expected 2D or 3D input, but got " + str(dim) + "D input"
             )
 
 
@@ -298,7 +288,7 @@ class BatchNorm2d(_BatchNorm):
         dim = len(shape)
         if dim != 4:
             raise ValueError(
-                "expected 4D input (got {}D input)".format(dim)
+                "expected 4D input, but got " + str(dim) + "D input"
             )
 
 
@@ -366,7 +356,7 @@ class BatchNorm3d(_BatchNorm):
         dim = len(shape)
         if dim != 5:
             raise ValueError(
-                "expected 5D input (got {}D input)".format(dim)
+                "expected 5D input, but got " + str(dim) + "D input"
             )
 
 

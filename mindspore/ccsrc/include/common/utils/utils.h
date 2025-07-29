@@ -68,7 +68,6 @@ constexpr auto kFlagIsControlFlow = "is_control_flow";
 // custom operator func type
 constexpr auto kCustomTypeAOT = "aot";
 constexpr auto kCustomTypeOPPlugin = "op_plugin";
-constexpr auto kCustomTypeJULIA = "julia";
 constexpr auto kCustomTypePyfunc = "pyfunc";
 constexpr auto kCustomTypeTbe = "tbe";
 constexpr auto kCustomTypeAICPU = "aicpu";
@@ -387,6 +386,8 @@ COMMON_EXPORT bool JitCompiling();
 COMMON_EXPORT bool JitPipelineCompiling();
 // Return whether it is compiling by graph mode pipeline.
 COMMON_EXPORT bool GraphPipelineCompiling();
+// Return whether GraphPipelineCompiling was executed
+COMMON_EXPORT bool IsGraphPipelineCompiled();
 // Return whether it is running in jit compilation.
 COMMON_EXPORT bool JitRunning();
 // Return format mode.

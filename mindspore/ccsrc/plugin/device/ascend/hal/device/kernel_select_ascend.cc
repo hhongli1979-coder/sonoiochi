@@ -33,6 +33,7 @@
 #include "plugin/device/ascend/kernel/host/host_kernel_metadata.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_build.h"
 #include "plugin/res_manager/ascend/hal_manager/ascend_hal_manager.h"
+#include "plugin/res_manager/ascend/collective/multi_ascend_collective_comm_lib.h"
 #include "common/kernel_build_info.h"
 #include "kernel/ascend/acl_ir/acl_helper.h"
 #include "kernel/ascend/acl_ir/op_api_util.h"
@@ -107,7 +108,7 @@ void SetWeightFormat(const AnfNodePtr &real_input_node, std::vector<string> outp
   auto selected_kernel_info = AnfAlgo::GetSelectKernelBuildInfo(kernel_node);
   MS_EXCEPTION_IF_NULL(selected_kernel_info);
   // tensor id -> type id
-  static std::unordered_map<std::string, TypeId> format_type;
+  static std::unordered_map<uint64_t, TypeId> format_type;
   if (AnfAlgo::GetOutputDeviceDataType(real_input_node, 0) == kTypeUnknown || force_fresh) {
     if (IsValueNode<tensor::Tensor>(real_input_node)) {
       auto host_tensor_ptr = GetValueNode<tensor::TensorPtr>(real_input_node);
@@ -343,9 +344,31 @@ bool SetMatchKernelInfo(const CNodePtr &kernel_node, const std::vector<kernel::K
   return find_valid;
 }
 
+static std::set<std::string> lcoc_support_kernels = {"AllGatherMatmul", "MatMulAllReduce", "MatmulReduceScatter"};
+bool IsSupportLcoc(const std::string &group_name, const std::string &op_name) {
+#ifdef ENABLE_INTERNAL_KERNELS
+  if (group_name.empty()) {
+    return false;
+  }
+  if (!device::ascend::AscendHalManager::GetInstance().EnableLccl()) {
+    return false;
+  }
+  if (lcoc_support_kernels.find(op_name) == lcoc_support_kernels.end()) {
+    return false;
+  }
+  std::unordered_set<std::string> lccl_enabled_groups =
+    MultiAscendCollectiveCommLib::GetInstance().GetLcclEnabledGroups();
+  if (lccl_enabled_groups.find(group_name) == lccl_enabled_groups.end()) {
+    return false;
+  }
+  return true;
+#endif
+  return false;
+}
+
 static std::once_flag kAclnnEnableListInit;
 static std::unordered_set<std::string> kAclnnEnableList;
-bool ReadAclnnEnableEnv(const std::string &op_name) {
+bool ReadAclnnEnableEnv(const std::string &op_name, const std::string &group_name) {
   static auto enable_aclnn_env = common::GetEnv("MS_ENABLE_ACLNN");
   if (enable_aclnn_env == "1") {
     return kernel::IsRegisteredAclnnOp(op_name);
@@ -373,20 +396,14 @@ bool ReadAclnnEnableEnv(const std::string &op_name) {
 
   static std::set<std::string> kAscendcKernelList = {"AllFinite",
                                                      "AllGatherMatmul",
+                                                     "MatMulAllReduce",
                                                      "MatmulReduceScatter",
                                                      "QuantBatchMatmulAllReduce",
                                                      "AlltoAllAllGatherBatchMatMul",
                                                      "BatchMatMulReduceScatterAlltoAll"};
   //  In the current kbk, MatMulAllReduce can also be implemented using LCCL operator.
-  bool enable_lccl = device::ascend::AscendHalManager::GetInstance().EnableLccl();
-  if (!enable_lccl) {
-    kAscendcKernelList = {"AllFinite",
-                          "AllGatherMatmul",
-                          "MatMulAllReduce",
-                          "MatmulReduceScatter",
-                          "AlltoAllAllGatherBatchMatMul",
-                          "BatchMatMulReduceScatterAlltoAll",
-                          "QuantBatchMatmulAllReduce"};
+  if (IsSupportLcoc(group_name, op_name)) {
+    return false;
   }
 
   if (kAscendcKernelList.count(op_name) != 0) {
@@ -456,20 +473,7 @@ inline bool NeedTransDataWhenInferBoost(const CNodePtr &kernel, const KernelType
     return kernel_type == KernelType::INTERNAL_KERNEL ||
            IsOneOfPrimitiveCNode(kernel, {prim::kPrimReshapeExt, prim::kPrimReshape, prim::kPrimGroupedMatmul});
   } else if (soc_version == kAscendVersion910b || soc_version == kAscendVersion910_93) {
-    if (IsOneOfPrimitiveCNode(kernel, {prim::kPrimGroupedMatmulV4})) {
-      auto x_dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(kernel, 0);
-      auto weight_dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(kernel, 1);
-      if (x_dtype == kNumberTypeInt8 && (weight_dtype == kNumberTypeInt8 || weight_dtype == kNumberTypeInt4)) {
-        auto x_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel, 0);
-        auto weight_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel, 1);
-        constexpr auto kRankTwo = 2;
-        constexpr auto kRankThree = 3;
-        if (x_shape.size() == kRankTwo && weight_shape.size() == kRankThree) {
-          // only trans weight to NZ when trans_a and tras_b is false
-          return x_shape[1] == weight_shape[1] && weight_shape[1] != weight_shape[2];
-        }
-      }
-    }
+    return true;
   }
 
   return false;
@@ -728,12 +732,13 @@ std::tuple<bool, std::string, ExceptionType, bool> SelectKernelInfoWithMsg(const
   return {false, msg, etype, false};
 }
 
-bool IsEnableAclnn(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node) {
+bool IsEnableAclnn(const KernelGraphPtr &kernel_graph, const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_EXCEPTION_IF_NULL(node);
 
+  auto primitive = GetCNodePrimitive(node);
+  MS_EXCEPTION_IF_NULL(primitive);
   if (IsPrimitiveCNode(node, prim::kPrimCustom)) {
-    auto primitive = GetCNodePrimitive(node);
     auto op_type = GetValue<std::string>(primitive->GetAttr("reg_op_name"));
     op_type = kernel::AddPrefixForCustomNode(op_type, primitive->GetAttr("custom_aclop") != nullptr);
     auto op_api_func = device::ascend::GetOpApiFunc(op_type.c_str());
@@ -761,6 +766,10 @@ bool IsEnableAclnn(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node) {
   }
 
   if (kernel::IsEnabledAclnnDispatch(op_name)) {
+    bool enable_lccl = device::ascend::AscendHalManager::GetInstance().EnableLccl();
+    if (enable_lccl && lcoc_support_kernels.count(op_name) != 0) {
+      return false;
+    }
     if (!kernel::IsRegisteredAclnnOp(op_name)) {
       if (kernel::IsViewOp(op_name)) {
         MS_LOG(INFO) << "Kernel " << node->fullname_with_scope() << " is view op and not support aclnn";
@@ -777,7 +786,14 @@ bool IsEnableAclnn(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node) {
     return true;
   }
 
-  bool ret = ReadAclnnEnableEnv(op_name);
+  std::string group = "";
+  if (primitive->HasAttr(kAttrGroup)) {
+    auto group_attr = primitive->GetAttr(kAttrGroup);
+    if (group_attr != nullptr && group_attr->isa<StringImm>()) {
+      group = GetValue<std::string>(group_attr);
+    }
+  }
+  bool ret = ReadAclnnEnableEnv(op_name, group);
   kIsEnableAclnnMap.insert({op_name, ret});
   return ret;
 }

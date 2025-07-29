@@ -579,9 +579,11 @@ std::vector<bool> GetNeedGradIndexes(const VectorRef &args) {
 }  // namespace
 
 void KPynativeOp(const GradParamPtr &grad_param) {
+  MS_EXCEPTION_IF_NULL(grad_param);
+  MS_EXCEPTION_IF_NULL(grad_param->op_grad_info);
+  MS_EXCEPTION_IF_NULL(grad_param->op_grad_info->op_prim);
   MS_LOG(DEBUG) << "Begin KPynativeOp"
                 << ", prim: " << grad_param->op_grad_info->op_prim->name();
-  MS_EXCEPTION_IF_NULL(grad_param);
   const auto &prim = grad_param->op_grad_info->op_prim;
   if (!AutoGradUtil::IsPrimNeedGrad(prim) || !AutoGradUtil::NeedGrad(grad_param->op_grad_info->input_value)) {
     MS_LOG(DEBUG) << "Prim " << prim->name() << " does not need to do op grad.";
@@ -641,7 +643,7 @@ void CallCustomBprop(const CustomContext &context) {
   BackwardNodePtr custom_fn;
   AutoGradUtil::CheckRecomputeInputs(context.inputs, context.is_recompute);
   auto flatten_inputs = CommonUtils::FlattenTensorSeqInValueSeq(context.inputs);
-  auto flatten_outputs = CommonUtils::FlattenTensorSeqInValue(context.output);
+  auto flatten_outputs = CommonUtils::FlattenOnlyTensor(context.output);
   UpdateCreationType(flatten_outputs);
   auto input_meta = GenerateInputsMeta(flatten_inputs);
   {
@@ -877,7 +879,7 @@ ValuePtrList HookBackwardNode::CallBackward(const ValuePtrList &grads) {
   const auto &device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   auto func_builder = FuncBuilder(name_, device_target, nullptr);
   // Python grad func can not process None, we need to convert None to zero tensor.
-  if (name_ != kCellBackwardHookName) {
+  if (name_ != ops::kNameCellBackwardHook) {
     gradient = func_builder.FillZeros(gradient, out_abstract_);
   }
   (void)args_.emplace_back(gradient);

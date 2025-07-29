@@ -180,7 +180,8 @@ void Jit::GetWeightsNode(const FrontendOpRunInfoPtr &op_run_info, const GradExec
     auto param = original_params[i]->cast<ParameterPtr>();
     const auto tensor_value = PyNativeAlgo::Common::GetTensorFromParam(original_params[i]);
     MS_EXCEPTION_IF_NULL(tensor_value);
-    const auto it = graph_info->weight_params.find(tensor_value->id());
+    auto tensor_id = std::to_string(tensor_value->id());
+    const auto it = graph_info->weight_params.find(tensor_id);
     if (it != graph_info->weight_params.end()) {
       param = it->second;
     } else {
@@ -189,7 +190,7 @@ void Jit::GetWeightsNode(const FrontendOpRunInfoPtr &op_run_info, const GradExec
       if (param->debug_info() != nullptr) {
         param->debug_info()->set_name(param->name());
       }
-      top_cell->SetParamNodeMapInGraphInfoMap(tensor_value->id(), param, true);
+      top_cell->SetParamNodeMapInGraphInfoMap(tensor_id, param, true);
     }
     (void)input_nodes->emplace_back(param);
     MS_LOG(DEBUG) << "Top graph set free parameter " << param->DebugString() << ". Its default value is "
@@ -299,6 +300,14 @@ bool Jit::GetJitGradGraph(const pipeline::ResourcePtr &resource, const std::stri
   auto primal_fg = BasicClone(jit_forward_graph);
   graph_executor->SetJitPrimalFuncGraph(primal_fg, graph_phase_);
   bool is_control_flow = PyNativeAlgo::Common::IsControlFlowGraph(jit_forward_graph);
+
+  // Get top cell recompute flag
+  py::object input = resource->source_input();
+  if (input != py::none() && py::hasattr(input, ad::kOutputNoRecompute)) {
+    MS_LOG(INFO) << "Top cell with recompute flag, do not do recompute again in gradjit, cell: " << py::str(input);
+    primal_fg->set_flag(ad::kTopCellWithRecompute, true);
+  }
+
   // Using adgrad to generate fprop func graph for jit function in pynative mode
   // Using cloned jit_forward_graph --> primal_fg as input
   // Ensure that the primal graph found by fprop in GradJit is not affected by subsequent compilation passes.

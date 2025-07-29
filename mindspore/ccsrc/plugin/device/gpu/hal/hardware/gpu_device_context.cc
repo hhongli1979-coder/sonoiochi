@@ -77,6 +77,7 @@
 #include "debug/profiler/profiling.h"
 #include "runtime/device/res_manager/tensor_array.h"
 #include "include/common/runtime_conf/runtime_conf.h"
+#include "backend/common/backend_common_callback.h"
 #include "mindspore/ops/kernel/gpu/arrays/contiguous_gpu_kernel.h"
 
 namespace mindspore {
@@ -799,17 +800,6 @@ bool GPUDeviceResManager::SyncNotDefaultStreams() const { return gpu_res_manager
 
 size_t GPUDeviceResManager::DefaultStream() const { return gpu_res_manager_->DefaultStream(); }
 
-uint32_t GPUKernelExecutor::GetRankID() const {
-  bool collective_inited = distributed::collective::CollectiveManager::instance()->initialized();
-  uint32_t rank_id = 0;
-  if (collective_inited) {
-    if (!CommManager::GetInstance().GetRankID(kNcclWorldGroup, &rank_id)) {
-      MS_LOG(EXCEPTION) << "Failed to get rank id.";
-    }
-  }
-  return rank_id;
-}
-
 // cudaEventRecordDefault 0x0 | cudaEventRecordExternal 0x1 | cudaEventWaitExternal 0x1, no need to set again.
 DeviceEventPtr GPUDeviceResManager::CreateRuntimeEvent(bool enable_blocking, bool enable_record_wait) {
   return gpu_res_manager_->CreateRuntimeEvent(enable_blocking, enable_record_wait);
@@ -959,13 +949,6 @@ bool GPUDeviceResManager::BindDeviceToCurrentThread(bool force_bind) const {
   return gpu_res_manager_->BindDeviceToCurrentThread(force_bind);
 }
 
-DeprecatedInterface *GPUDeviceContext::GetDeprecatedInterface() {
-  if (deprecated_interface_ == nullptr) {
-    deprecated_interface_ = std::make_unique<GPUDeprecatedInterface>();
-  }
-  return deprecated_interface_.get();
-}
-
 uint32_t GPUDeviceContext::GetDeviceCount() { return IntToUint(CudaDriver::device_count()); }
 
 std::string GPUDeviceContext::GetDeviceName(uint32_t device_id) {
@@ -1030,6 +1013,49 @@ void PybindGPUStatelessFunc(py::module *m) {
   RegGPUOpTuningConf(m);
 }
 REGISTER_DEV_STATELESS_FUNC_CB(kGPUDevice, PybindGPUStatelessFunc);
+
+// Register callback functions for GPU backend.
+int GetGPUCapabilityMajor() {
+  // Check device computing capacity major.
+  int major_version = -1;
+  auto ret = cuDeviceGetAttribute(&major_version, CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR, 0);
+  if (ret != CUDA_SUCCESS) {
+    const char *msg = nullptr;
+    cuGetErrorName(ret, &msg);
+    MS_LOG(ERROR) << "Get CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR fail, error message: " << msg;
+    return -1;
+  }
+  return major_version;
+}
+REGISTER_BACKEND_COMMON_CALLBACK(GetGPUCapabilityMajor);
+
+int GetGPUCapabilityMinor() {
+  // Check device computing capacity minor.
+  int minor_version = -1;
+  auto ret = cuDeviceGetAttribute(&minor_version, CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MINOR, 0);
+  if (ret != CUDA_SUCCESS) {
+    const char *msg = nullptr;
+    cuGetErrorName(ret, &msg);
+    MS_LOG(ERROR) << "Get CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MINOR fail, error message: " << msg;
+    return -1;
+  }
+  return minor_version;
+}
+REGISTER_BACKEND_COMMON_CALLBACK(GetGPUCapabilityMinor);
+
+int GetGPUMultiProcessorCount() {
+  // Check device sm_count.
+  int sm_count = -1;
+  auto ret = cuDeviceGetAttribute(&sm_count, CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT, 0);
+  if (ret != CUDA_SUCCESS) {
+    const char *msg = nullptr;
+    cuGetErrorName(ret, &msg);
+    MS_LOG(ERROR) << "Get CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT fail, error message: " << msg;
+    return -1;
+  }
+  return sm_count;
+}
+REGISTER_BACKEND_COMMON_CALLBACK(GetGPUMultiProcessorCount);
 }  // namespace gpu
 }  // namespace device
 }  // namespace mindspore

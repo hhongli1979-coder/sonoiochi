@@ -217,6 +217,7 @@ CNodePtr FindDxMatMulByDw(const AnfNodePtrList &dw_nodes) {
   }
 
   auto dw_prim = GetCNodePrimitive(dw_cnode);
+  MS_EXCEPTION_IF_NULL(dw_prim);
   auto dw_forward_unique_id = GetValue<std::string>(dw_cnode->GetPrimalAttr(kPrimalAttrForwardUniqueId));
 
   auto common_inputs = UpperSearchWithFilter(
@@ -435,7 +436,7 @@ bool OverlapGradReduce::DoOverlapGradReduce(const KernelGraphPtr &kernel_graph, 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto is_reorder_dw_dx_in_previous_pass =
-    (ms_context->get_param<bool>(MS_CTX_GRAD_COMM_OVERLAP) ||
+    (!ms_context->get_param<std::string>(MS_CTX_GRAD_COMM_OVERLAP).empty() ||
      parallel::ParallelContext::GetInstance()->enable_fine_grained_micro_interleaved());
   if (is_reorder_dw_dx_in_previous_pass) {
     // Insert depend according grad_reduce in order

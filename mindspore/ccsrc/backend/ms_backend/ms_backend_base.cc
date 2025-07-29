@@ -61,6 +61,7 @@
 #include "include/backend/distributed/ps/ps_context.h"
 #endif
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
+#include "include/backend/optimizer/graph_optimizer.h"
 #include "include/common/symbol_engine/symbol_engine_impl.h"
 
 #include "include/common/utils/compile_cache_context.h"
@@ -70,132 +71,10 @@
 #include "include/common/runtime_conf/thread_bind_core.h"
 
 #include "include/backend/distributed/collective/collective_manager.h"
-#include "include/backend/distributed/collective/collect_hccl_init_info.h"
 
 namespace mindspore {
 namespace backend {
 namespace ms_backend {
-
-int GetHcclBuffsizeFromEnv(const std::string &env_name) {
-  std::string hccl_buffer_size_env = common::GetEnv(env_name);
-  const int DEFAULT_HCCL_BUFFER_SIZE = 200;
-  int hccl_buffer_size = DEFAULT_HCCL_BUFFER_SIZE;
-  if (!hccl_buffer_size_env.empty()) {
-    MS_LOG(INFO) << "The value of " << env_name << " is: " << hccl_buffer_size_env;
-    try {
-      hccl_buffer_size = stoi(hccl_buffer_size_env);
-    } catch (const std::exception &e) {
-      MS_LOG(EXCEPTION) << "Invalid argument: " << e.what() << " when parse " << hccl_buffer_size_env;
-    }
-    if (hccl_buffer_size < 0) {
-      MS_LOG(EXCEPTION) << "the value of `HCCL_BUFFSIZE` must be greater than zero.";
-    }
-  }
-  return hccl_buffer_size;
-}
-
-std::map<std::string, std::vector<CNodePtr>> CollectCommOps(const FuncGraphPtr &root_graph) {
-  std::map<std::string, std::vector<CNodePtr>> comm_ops_group;
-  const auto &sub_graphs = root_graph->manager()->func_graphs_used_total(root_graph);
-  FuncGraphSet all_graphs = sub_graphs;
-  all_graphs.insert(root_graph);
-  for (const auto &func_graph : all_graphs) {
-    auto nodes = func_graph->nodes();
-    for (auto node : nodes) {
-      if (!node->isa<CNode>()) {
-        continue;
-      }
-      auto cnode = node->cast<CNodePtr>();
-      if (common::AnfAlgo::IsCommunicationOp(cnode) && common::AnfAlgo::HasNodeAttr(kAttrGroup, cnode)) {
-        auto group_name = common::AnfAlgo::GetNodeAttr<std::string>(cnode, kAttrGroup);
-        if (comm_ops_group.find(group_name) == comm_ops_group.end()) {
-          comm_ops_group[group_name] = {cnode};
-        } else {
-          comm_ops_group[group_name].emplace_back(cnode);
-        }
-      }
-    }
-  }
-  return comm_ops_group;
-}
-
-void InitCommGroup(const FuncGraphPtr &root_graph) {
-  auto comm_ops_group = CollectCommOps(root_graph);
-  int32_t default_size = GetHcclBuffsizeFromEnv("HCCL_BUFFSIZE");
-  int32_t p2p_size = GetHcclBuffsizeFromEnv("MS_DEV_P2P_HCCL_BUFFSIZE");
-  int32_t all2all_size = GetHcclBuffsizeFromEnv("MS_DEV_ALL2ALL_HCCL_BUFFSIZE");
-  auto instance = distributed::collective::CollectHcclInitInfo::GetInstance();
-  auto init_order = instance->GetInitOrder();
-  if (init_order.size() == 0) {
-    return;
-  }
-  for (auto group_name : init_order) {
-    size_t init_hccl_buffsize = static_cast<size_t>(default_size);
-    if (comm_ops_group[group_name].size() == 0) {
-      const int DEFAULT_HCCL_BUFFER_SIZE = 200;
-      init_hccl_buffsize = DEFAULT_HCCL_BUFFER_SIZE;
-      MS_LOG(INFO) << "There are no communication ops in the group: " << group_name
-                   << ", HCCL_BUFFSIZE: " << init_hccl_buffsize << " MB.";
-    } else {
-      std::string env_name = "HCCL_BUFFSIZE";
-      bool is_dynamic = false;
-      bool is_p2p = true;
-      size_t max_comm_size = 0;
-      for (auto comm_node : comm_ops_group[group_name]) {
-        if (common::AnfAlgo::IsDynamicShape(comm_node)) {
-          is_dynamic = true;
-          is_p2p = false;
-          max_comm_size = 0;
-          MS_LOG(INFO) << "There are dynamic shape operators in group " << group_name
-                       << ", and you cannot obtain the max communication size";
-          break;
-        } else {
-          for (size_t idx = 0; idx < common::AnfAlgo::GetInputNum(comm_node); ++idx) {
-            size_t type_size =
-              GetTypeByte(TypeIdToType(common::AnfAlgo::GetPrevNodeOutputInferDataType(comm_node, idx)));
-            ShapeVector inp_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(comm_node, idx);
-            size_t cure_size = type_size * SizeOf(inp_shape);
-            max_comm_size = max_comm_size > cure_size ? max_comm_size : cure_size;
-          }
-          for (size_t idx = 0; idx < AnfAlgo::GetOutputElementNum(comm_node); ++idx) {
-            size_t type_size = GetTypeByte(TypeIdToType(common::AnfAlgo::GetOutputInferDataType(comm_node, idx)));
-            ShapeVector out_shape = common::AnfAlgo::GetOutputInferShape(comm_node, idx);
-            size_t cure_size = type_size * SizeOf(out_shape);
-            max_comm_size = max_comm_size > cure_size ? max_comm_size : cure_size;
-          }
-        }
-        auto node_name = AnfUtils::GetCNodeName(comm_node);
-        bool is_invalid_p2p = (p2p_size < 0 || (node_name != "Send" && node_name != "Receive"));
-        is_p2p = !is_invalid_p2p;
-        std::regex all2all("all2all", std::regex_constants::icase);
-        if (all2all_size > 0 && std::regex_search(node_name, all2all)) {
-          init_hccl_buffsize = static_cast<size_t>(all2all_size);
-          env_name = "MS_DEV_ALL2ALL_HCCL_BUFFSIZE";
-        }
-      }
-      if (!is_dynamic) {
-        size_t max_size_mb = static_cast<size_t>(static_cast<float>(max_comm_size) / 1024 / 1024) + 1;
-        MS_LOG(INFO) << "In group: " << group_name << ", the max communication size is " << max_size_mb << " MB.";
-      }
-      if (is_p2p) {
-        init_hccl_buffsize = static_cast<size_t>(p2p_size);
-        env_name = "MS_DEV_P2P_HCCL_BUFFSIZE";
-      }
-      MS_LOG(INFO) << "For group: " << group_name << ", the hccl_buffsize is inited by " << env_name
-                   << ", and the value is " << init_hccl_buffsize << " MB.";
-    }
-    distributed::collective::CollectiveManager::instance()->SubmitCreateDeviceCommTask(group_name, init_hccl_buffsize);
-    if (!distributed::collective::CollectiveManager::instance()->WaitCommInitDone(group_name)) {
-      MS_LOG(EXCEPTION) << "Failed to wait for communicator of " << group_name
-                        << " init done in backend phase. Please check ERROR log above.";
-    }
-  }
-  MS_LOG(INFO) << "The MOC occupied by HCCL of graph: " << root_graph->ToString() << " is "
-               << instance->GetHcclMemSize() << " MB.";
-  // Clear initialization info after this step so new graphs could be compiled and not communicator will be initialized
-  // twice.
-  instance->Clear();
-}
 
 namespace {
 constexpr auto kControlNodeJsonSuffix = "_backinfo.json";
@@ -742,6 +621,7 @@ void MSBackendBase::ClearGraphBuildMember() {
   root_graph_ = nullptr;
   graph_id_to_device_context_.clear();
   func_graph_to_kernel_graph_ids_.clear();
+  func_graph_to_sub_segments_.clear();
   control_nodes_.clear();
 }
 
@@ -845,8 +725,9 @@ void MSBackendBase::CacheFuncGraphWithKernelGraphId(const FuncGraphPtr &func_gra
   }
 }
 
-void MSBackendBase::CompileGraphFromSegment(const GraphSegmentPtr &segment,
+void MSBackendBase::CompileGraphFromSegment(const FuncGraphPtr &func_graph, const GraphSegmentPtr &segment,
                                             const BackendJitConfig &backend_jit_config) {
+  MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(segment);
   // Compile the normal nodes, which doesn't contain the cut node.
   if (segment->nodes_.empty()) {
@@ -875,6 +756,7 @@ void MSBackendBase::CompileGraphFromSegment(const GraphSegmentPtr &segment,
     GraphId graph_id = graph_compiler_->CompileGraph(segment, std::make_pair(inputs, outputs), device_context,
                                                      backend_jit_config, ms_execution_mode == kPynativeMode);
     auto new_fg = graph_compiler_->Fetch(graph_id);
+    func_graph_to_sub_segments_[func_graph].emplace_back(graph_id);
     MS_EXCEPTION_IF_NULL(new_fg);
     CacheFuncGraphWithKernelGraphId(segment->nodes_[0]->func_graph(), graph_id, device_context);
   } else {
@@ -883,6 +765,7 @@ void MSBackendBase::CompileGraphFromSegment(const GraphSegmentPtr &segment,
     MS_EXCEPTION_IF_NULL(cut_node);
     MS_LOG(INFO) << "Compile cut segment, the cut node: " << cut_node->DebugString();
     control_nodes_.push_back(cut_node);
+    func_graph_to_sub_segments_[func_graph].emplace_back(cut_node);
     if (common::AnfAlgo::IsCallNode(cut_node) || common::AnfAlgo::CheckPrimitiveType(cut_node, prim::kPrimSwitch) ||
         common::AnfAlgo::CheckPrimitiveType(cut_node, prim::kPrimSwitchLayer)) {
       const auto &func_graph = cut_node->func_graph();
@@ -914,7 +797,7 @@ void MSBackendBase::CompileGraph(const FuncGraphPtr &func_graph, const BackendJi
 
   // Foreach the segments to compile graph.
   for (const auto &segment : segments) {
-    CompileGraphFromSegment(segment, backend_jit_config);
+    CompileGraphFromSegment(func_graph, segment, backend_jit_config);
   }
 }
 
@@ -1248,9 +1131,22 @@ void MSBackendBase::ParseControlNodes(const GraphCompilerInfo &graph_compile_inf
     }
   }
 
-  graph_compile_info.control_node_parser_->Parse(graph_compile_info.control_nodes_, graph_compile_info.graphs_,
-                                                 graph_compile_info.device_contexts_,
-                                                 graph_compile_info.root_func_graph_, func_graph_to_kernel_graphs);
+  std::map<FuncGraphPtr, std::vector<std::variant<AnfNodePtr, KernelGraphPtr>>> func_graph_to_parts;
+  for (const auto &func_graph_to_sub_segment : func_graph_to_sub_segments_) {
+    const auto &func_graph = func_graph_to_sub_segment.first;
+    for (const auto &sub_segment : func_graph_to_sub_segment.second) {
+      if (std::holds_alternative<GraphId>(sub_segment)) {
+        const auto &kernel_graph = graph_compiler_->Fetch(std::get<GraphId>(sub_segment));
+        MS_EXCEPTION_IF_NULL(kernel_graph);
+        (void)func_graph_to_parts[func_graph].emplace_back(kernel_graph);
+      } else {
+        (void)func_graph_to_parts[func_graph].emplace_back(std::get<AnfNodePtr>(sub_segment));
+      }
+    }
+  }
+  graph_compile_info.control_node_parser_->Parse(
+    graph_compile_info.control_nodes_, graph_compile_info.graphs_, graph_compile_info.device_contexts_,
+    graph_compile_info.root_func_graph_, func_graph_to_kernel_graphs, func_graph_to_parts);
 }
 
 bool MSBackendBase::CheckEnableGraphPipeline(const std::shared_ptr<GraphCompilerInfo> &graph_compiler_info) {
@@ -1759,9 +1655,6 @@ BackendGraphId MSBackendBase::Build(const FuncGraphPtr &func_graph, const Backen
 
   auto root_graph = compile::WrapPrimitives(func_graph);
   MS_EXCEPTION_IF_NULL(root_graph);
-  PROF_START(InitCommGroup);
-  InitCommGroup(root_graph);
-  PROF_END(InitCommGroup);
 
   PROF_START(WaitAllCommInit);
   (void)distributed::collective::CollectiveManager::instance()->WaitAllCommInitDone();
@@ -1771,7 +1664,7 @@ BackendGraphId MSBackendBase::Build(const FuncGraphPtr &func_graph, const Backen
   auto origin_output_node = root_graph->output();
 
   // Register a summary callback function, which is called in the final stages of summary.
-  graph_compiler_->RegisterSummaryCallBackFunc(callbacks::SummarySaveCallback);
+  graph_compiler_->RegisterSummaryCallBackFunc();
 
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -1851,8 +1744,16 @@ BackendGraphId MSBackendBase::Build(const FuncGraphPtr &func_graph, const Backen
 
 namespace {
 bool IsMemoryLeak(const device::DeviceAddress *const device_tensor) {
-  return device_tensor != nullptr && device_tensor->new_ref_count() != SIZE_MAX &&
-         (device_tensor->GetPtr() != nullptr || device_tensor->new_ref_count() != 0);
+  if (device_tensor == nullptr || device_tensor->new_ref_count() == SIZE_MAX) {
+    return false;
+  }
+  if (device_tensor->GetPtr() != nullptr) {
+    return true;
+  }
+  if (device_tensor->new_ref_count() != 0) {
+    MS_LOG(INFO) << "Ref count is not 0 after run graph for device address:" << device_tensor->ToString();
+  }
+  return false;
 }
 
 void CheckMemoryLeak(const runtime::AbstractActorPtr &actor, const KernelTensorPtr &kernel_tensor) {
