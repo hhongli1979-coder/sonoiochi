@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "hook_dynamic_loader.h"
+#include "backend/ge_backend/dump/hook_dynamic_loader.h"
 #include <sys/stat.h>
 #include <cstdlib>
 #include <cstring>
