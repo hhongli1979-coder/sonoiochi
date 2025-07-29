@@ -534,6 +534,7 @@ bool AscendDeviceAddress::SyncDeviceToHost(const ShapeVector &shape, size_t size
   if (type_id() > kMonadTypeBegin && type_id() < kMonadTypeEnd) {
     return true;
   }
+  // MS_LOG(WARNING) << "yzwdebug BindDevice";
   BindDevice();
   MS_LOG(WARNING) << "yzwdebug BindDevice done";
   if (!sync_on_demand) {

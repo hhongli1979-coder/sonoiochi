@@ -122,11 +122,15 @@ void CommonCommAscendFunc(const std::shared_ptr<OpRunner> &op, const TensorPtr &
     auto comm_stream_ptr = device::ascend::AscendStreamMng::GetInstance().GetStream(comm_stream_id);
 
     if (launch_func) {
+      MS_LOG(WARNING) << "yzwdebug comm start";
       launch_func(hccl_comm, comm_stream_ptr);
+      MS_LOG(WARNING) << "yzwdebug comm done";
       if (sync) {
+        MS_LOG(WARNING) << "yzwdebug sync start";
         if (!device::ascend::AscendStreamMng::GetInstance().SyncAllStreams()) {
           MS_LOG(EXCEPTION) << "SyncStream failed for op " << op_name;
         }
+        MS_LOG(WARNING) << "yzwdebug sync done";
       }
     }
     comm_handle->RecordEvent(comm_stream_id);
