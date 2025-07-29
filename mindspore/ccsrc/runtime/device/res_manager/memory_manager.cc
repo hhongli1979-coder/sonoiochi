@@ -45,9 +45,6 @@ uint8_t *MemoryManager::MallocOutputMem(const AnfNodePtr &node, size_t index, Me
     if (type == MemType::kStaticMem) {
       ptr = MallocStaticMem(size, communication_mem);
       address->set_from_mem_pool(true);
-      if (communication_mem) {
-        address->set_communication_ptr(ptr - kMemAlignSize);
-      }
     } else {
       ptr = MallocDynamicMem(size, communication_mem);
     }
@@ -91,7 +88,7 @@ uint8_t *MemoryManager::MallocDynamicMem(size_t size, bool communication_mem) {
 
 bool MemoryManager::MallocMemFromMemPool(const DeviceAddressPtr &address, size_t size) {
   MS_EXCEPTION_IF_NULL(address);
-  auto device_ptr = MallocMemFromMemPool(size, address->from_persistent_mem_, false, address->stream_id());
+  auto device_ptr = MallocMemFromMemPool(size, address->from_persistent_mem(), false, address->stream_id());
   if (!device_ptr) {
     return false;
   }

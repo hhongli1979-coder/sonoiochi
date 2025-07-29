@@ -20,7 +20,7 @@
 
 #include "mindspore/ops/infer/max_pool_with_argmax.h"
 #include "common/common_utils.h"
-#include "common/format_utils.h"
+#include "ir/format_utils.h"
 
 namespace mindspore {
 namespace kernel {
