@@ -812,7 +812,7 @@ def test_backward_hook_order():
     """
     record = []
 
-    def tensor_hook(grad):
+    def tensor_hook(grad_in):
         record.append(0)
 
     def pre_hook(grads):
@@ -890,33 +890,6 @@ def test_backward_detach():
     assert np.allclose(x.grad.asnumpy(), np.array([6.0, 4.0], dtype=np.float32), 0.00001, 0.00001)
 
 
-@arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
-def test_grad_api():
-    """
-    Feature: Test grad api
-    Description: Test grad api
-    Expectation: Success.
-    """
-    x = Tensor([2.0, 1.0], ms.float32)
-    x.requires_grad = True
-    y = Tensor([2.0, 2.0], ms.float32)
-    y.requires_grad = True
-    z = x * x
-    grads = run_backward((z,), None, keep_graph=False, create_graph=True, inputs=(x, y),
-                         allow_unreachable=True,
-                         accumulate_grad=False)
-    assert np.allclose(grads[0].asnumpy(), np.array([4.0, 2.0], dtype=np.float32), 0.00001, 0.00001)
-    assert grads[1] is None
-    h = grads[0] * z
-    _ = run_backward((h,), None, keep_graph=False, create_graph=True, inputs=(z,),
-                     allow_unreachable=True,
-                     accumulate_grad=False)
-    assert z.grad is not None
-
-
 @arg_mark(plat_marks=['platform_ascend'],
           level_mark='level0',
           card_mark='onecard',
@@ -940,8 +913,17 @@ def test_grad_api():
     h = grads[0] * z
     _ = run_backward((h,), None, keep_graph=False, create_graph=True, inputs=(z,),
                      allow_unreachable=True,
-                     accumulate_grad=False)
+                     accumulate_grad=True)
     assert z.grad is not None
+    h = Tensor([2.0, 1.0], ms.float32)
+    h.requires_grad = True
+    output = ms.mint.split(h, 1, 0)
+    z = output[0] * output[1]
+    grads = run_backward((z,), None, keep_graph=False, create_graph=True, inputs=(output[0], output[1]),
+                         allow_unreachable=True,
+                         accumulate_grad=False)
+    assert np.allclose(grads[0], np.array([1.0]), 0.00001, 0.00001)
+    assert np.allclose(grads[1], np.array([2.0]), 0.00001, 0.00001)
 
 
 @arg_mark(plat_marks=['platform_ascend'],
@@ -954,7 +936,6 @@ def test_grad_node_release_stack_overflow():
     Description: Test stack overflow api
     Expectation: Success.
     """
-    x = Tensor([1.], ms.float32)
     y = Tensor([1.], ms.float32)
     for _ in range(160000):
         y = y + y * 0.1
