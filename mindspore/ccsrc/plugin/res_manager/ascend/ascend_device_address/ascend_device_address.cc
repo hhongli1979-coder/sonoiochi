@@ -102,12 +102,14 @@ bool SyncStreamUtils() {
   if (AscendStreamMng::GetInstance().default_stream() != nullptr) {
     // cppcheck-suppress unreadVariable
     auto lock = LockRuntime(AscendStreamMng::GetInstance().default_stream());
+    MS_LOG(WARNING) << "yzwdebug LockRuntime 105";
     if (!AscendStreamMng::GetInstance().SyncStream(AscendStreamMng::GetInstance().default_stream())) {
       MS_LOG(ERROR) << "Sync default stream failed.";
       return false;
     }
     (void)except_streams.insert(AscendStreamMng::GetInstance().default_stream());
   }
+  MS_LOG(WARNING) << "yzwdebug SyncStreamUtils if1";
   if (AscendStreamMng::GetInstance().communication_stream() != nullptr) {
     // cppcheck-suppress unreadVariable
     auto lock = LockRuntime(AscendStreamMng::GetInstance().communication_stream());
@@ -117,12 +119,13 @@ bool SyncStreamUtils() {
     }
     (void)except_streams.insert(AscendStreamMng::GetInstance().communication_stream());
   }
-
+  MS_LOG(WARNING) << "yzwdebug SyncStreamUtils if2";
   // Sync all stream except stream_ and communication_stream_.
   if (!AscendStreamMng::GetInstance().SyncExceptStreamsInList(except_streams)) {
     MS_LOG(ERROR) << "Sync except streams failed.";
     return false;
   }
+  MS_LOG(WARNING) << "yzwdebug out SyncStreamUtils 127";
   return true;
 }
 
@@ -301,13 +304,17 @@ void AscendDeviceAddress::SyncMemory(void *dst, const void *src, uint64_t size, 
   // Only apply asynchronous copy in Pynative && ACL_MEMCPY_HOST_TO_DEVICE mode
   if (execution_mode != kPynativeMode || kind != ACL_MEMCPY_HOST_TO_DEVICE) {
     if (!sync_on_demand) {
+      MS_LOG(WARNING) << "yzwdebug sync_on_demand 304";
       auto ret = SyncStreamUtils();
+      MS_LOG(WARNING) << "yzwdebug sync_on_demand 306";
       if (!ret) {
         MS_LOG(EXCEPTION) << "Sync stream error!";
       }
     }
     if (!common::IsCompileSimulation()) {
+      MS_LOG(WARNING) << "yzwdebug IsCompileSimulation 310";
       auto ret_rt_memcpy = CALL_ASCEND_API(aclrtMemcpy, dst, size, src, size, kind);
+      MS_LOG(WARNING) << "yzwdebug IsCompileSimulation 312";
       if (ret_rt_memcpy != ACL_SUCCESS) {
         MS_EXCEPTION(DeviceProcessError) << "aclrtMemcpy failed";
       }
@@ -315,13 +322,19 @@ void AscendDeviceAddress::SyncMemory(void *dst, const void *src, uint64_t size, 
   } else {
     if (tensor_data == nullptr) {
       // tensor_data is nullptr. Need to copy host first, then dispatch callbacks.
+      MS_LOG(WARNING) << "yzwdebug tensor_data == nullptr 322";
       SyncHostMemoryToDeviceWithCopySrc(dst, src, size, kind);
+      MS_LOG(WARNING) << "yzwdebug tensor_data == nullptr 324";
       return;
     }
     if (tensor_data->is_from_numpy()) {
+      MS_LOG(WARNING) << "yzwdebug tensor_data->is_from_numpy() 328";
       SyncHostMemoryToDeviceForTensorFromNumpy(dst, src, size, kind);
+      MS_LOG(WARNING) << "yzwdebug tensor_data->is_from_numpy() 330";
     } else {
+      MS_LOG(WARNING) << "yzwdebug !tensor_data->is_from_numpy() 332";
       SyncHostMemoryToDeviceWithTensorData(dst, src, size, kind, tensor_data);
+      MS_LOG(WARNING) << "yzwdebug !tensor_data->is_from_numpy() 334";
     }
   }
 }
