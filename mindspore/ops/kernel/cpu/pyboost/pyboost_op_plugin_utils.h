@@ -57,24 +57,29 @@ constexpr bool is_tensor_ptr_v = std::is_same_v<std::decay_t<T>, tensor::TensorP
 // Reason to have this overload:
 // Some pyboost functions pass int or vector<int> as arguments, which are not compatible with the InferOutput function.
 // These functions are mainly view functions, which do not really have an op plugin kernel.
-template <typename... Args>
+template <std::size_t... InplaceIndices, typename... Args>
 std::enable_if_t<has_int_or_vector_int_v<Args...>, std::vector<tensor::TensorPtr>> PyboostLaunchOpPluginKernel(
   std::shared_ptr<OpRunner> op, Args &&... args) {
   return {};
 }
 
-template <typename... Args>
+template <std::size_t... InplaceIndices, typename... Args>
 std::enable_if_t<!has_int_or_vector_int_v<Args...>, std::vector<tensor::TensorPtr>> PyboostLaunchOpPluginKernel(
   std::shared_ptr<OpRunner> op, Args &&... args) {
   MS_EXCEPTION_IF_NULL(op->primitive());
   const auto &op_name = op->primitive()->name();
   MS_LOG(DEBUG) << op_name << " calls op plugin kernel.";
 
-  op->InferOutput(args...);
+  constexpr bool is_inplace = sizeof...(InplaceIndices) > 0;
+  constexpr std::array<std::size_t, sizeof...(InplaceIndices)> inplace_indices{InplaceIndices...};
+
+  if (!is_inplace) {
+    op->InferOutput(args...);
+  }
 
   const auto device_context = op->device_context();
   MS_EXCEPTION_IF_NULL(device_context);
-
+  
   // Find tensor arguments for PrepareOpInputs
   auto process_tensor_args = [&](auto &&arg) {
     if constexpr (is_std_optional_v<decltype(arg)>) {
@@ -89,12 +94,25 @@ std::enable_if_t<!has_int_or_vector_int_v<Args...>, std::vector<tensor::TensorPt
 
   // Create device address for output tensors
   const auto &outputs = op->outputs();
-  PyBoostUtils::PrepareOpOutputs(device_context, 0, outputs);
+  if constexpr (!is_inplace) {
+    PyBoostUtils::PrepareOpOutputs(device_context, 0, outputs);
+  }
 
   op->ProfileTrackerTask();
 
+  // Calculate effective outputs for inplace operations
+  std::vector<tensor::TensorPtr> effective_outputs;
+  if constexpr (is_inplace) {
+    auto input_tensors = std::make_tuple(args...);
+    for (std::size_t i = 0; i < inplace_indices.size(); ++i) {
+      effective_outputs.push_back(std::get<inplace_indices[i]>(input_tensors));
+    }
+  } else {
+    effective_outputs = outputs;
+  }
+
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, &op_name, args..., outputs]() {
+  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, &op_name, args..., outputs, effective_outputs]() {
     auto device_context = op->device_context();
 
     // Process tensor arguments for MallocOpInputs
@@ -108,12 +126,15 @@ std::enable_if_t<!has_int_or_vector_int_v<Args...>, std::vector<tensor::TensorPt
       }
     };
     (malloc_tensor_args(args), ...);
-    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    
+    if constexpr (!is_inplace) {
+      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    }
 
     const auto &input_address_info =
       PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), op->input_abs(), args...);
     const auto &output_address_info =
-      PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), {op->output_abs()}, outputs);
+      PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), {op->output_abs()}, effective_outputs);
     std::vector<kernel::KernelTensor *> workspace_tensors;
     auto op_plugin_param = CreateOpPluginParam(input_address_info.first, output_address_info.first, workspace_tensors);
     auto ret = LaunchOpPluginKernel(op_name, &op_plugin_param);
@@ -122,10 +143,10 @@ std::enable_if_t<!has_int_or_vector_int_v<Args...>, std::vector<tensor::TensorPt
     }
   }));
   op->ProfileTrackerInput(args...);
-  op->ProfileTrackerOutput(outputs);
+  op->ProfileTrackerOutput(effective_outputs);
   MS_LOG(DEBUG) << op_name << " op plugin kernel call end";
   op->CreateOutputSimpleInfo();
-  return outputs;
+  return effective_outputs;
 }
 }  // namespace mindspore::kernel::pyboost
 #endif  // MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_PYBOOST_PYBOOST_OP_PLUGIN_UTILS_H_
