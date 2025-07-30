@@ -857,7 +857,9 @@ bool AscendDeviceAddress::AsyncHostToDevice(size_t size, TypeId type, const tens
     return SyncHostToDeviceImpl(GetShapeVector(), size, type, tensor_data->data(), host_format, tensor_data);
   }
   MS_LOG(WARNING) << "yzwdebug AsyncHostToDevice 845";
-  return AsyncHostToDevice(size, type, tensor_data->data(), stream_id);
+  auto hostptr = tensor_data->data();
+  MS_LOG(WARNING) << "yzwdebug tensor_data->data() 861";
+  return AsyncHostToDevice(size, type, hostptr, stream_id);
 }
 
 bool AscendDeviceAddress::AsyncHostToDevice(size_t size, TypeId /* type */, const void *host_ptr,
