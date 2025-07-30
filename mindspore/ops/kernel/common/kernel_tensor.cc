@@ -127,7 +127,7 @@ KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, const abstrac
   address_common_->size_ = size;
   address_common_->format_ = GetFormatFromStrToEnum(format);
   address_common_->dtype_id_ = dtype_id;
-  address_common_->device_name_ = device_name;
+  address_common_->device_type_ = device::GetDeviceTypeByName(device_name);
   address_common_->device_id_ = device_id;
   device_address_->set_address_common(address_common_);
   device_address_->set_host_shape(host_shape);
@@ -561,7 +561,7 @@ bool KernelTensor::SyncDataFromDeviceToHost() const {
   MS_EXCEPTION_IF_NULL(host_info_);
   // For performance, the CPU back-end does not need to copy the device to host, and directly uses the
   // device pointer in the kernel Tensor.
-  if (address_common_->device_name_ == kCPUDevice) {
+  if (address_common_->device_type_ == device::DeviceType::kCPU) {
     if (!host_info_->kernel_tensor_value_) {
       host_info_->kernel_tensor_value_ = std::make_shared<KernelTensorValue>(device_ptr, address_common_->size_, type_);
     } else {
@@ -656,5 +656,11 @@ void KernelTensor::set_device_address(const DeviceAddressPtr &device_address) {
   if (device_address_ != nullptr) {
     address_common_ = device_address_->address_common();
   }
+}
+
+ContinuousDeviceAddressesPtr KernelTensor::continuous_device_addresses() const { return continuous_device_addresses_; }
+
+void KernelTensor::set_continuous_device_addresses(const ContinuousDeviceAddressesPtr &continuous_device_addresses) {
+  continuous_device_addresses_ = continuous_device_addresses;
 }
 }  // namespace mindspore::kernel

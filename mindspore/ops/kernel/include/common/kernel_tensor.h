@@ -99,6 +99,7 @@ struct Address {
 };
 using AddressPtr = std::shared_ptr<Address>;
 using AddressPtrList = std::vector<AddressPtr>;
+using ContinuousDeviceAddressesPtr = std::shared_ptr<std::vector<std::weak_ptr<DeviceAddress>>>;
 
 // KernelTensor is used to express input and output parameters of kernels.
 // KernelTensor is a generalized Tensor semantics, which can represent not only Tensor, but also the meta-information
@@ -370,10 +371,10 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
   void set_size(size_t size) { address_common_->size_ = size; }
 
   // Get device target name, such "GPU","Ascend".
-  const std::string &device_name() const { return address_common_->device_name_; }
+  const device::DeviceType &GetDeviceType() const { return address_common_->device_type_; }
 
   // Set device target name, such "GPU","Ascend".
-  void set_device_name(const std::string &device_name) { address_common_->device_name_ = device_name; }
+  void SetDeviceType(const device::DeviceType &device_type) { address_common_->device_type_ = device_type; }
 
   // Get device id.
   uint32_t device_id() const { return address_common_->device_id_; }
@@ -398,6 +399,9 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
   bool managed_by_somas() const { return address_common_->managed_by_somas_; }
 
   void set_managed_by_somas(bool managed_by_somas) { address_common_->managed_by_somas_ = managed_by_somas; }
+
+  ContinuousDeviceAddressesPtr continuous_device_addresses() const;
+  void set_continuous_device_addresses(const ContinuousDeviceAddressesPtr &continuous_device_addresses);
 
   // Get user data maintained by the KernelTensor.
   UserDataPtr user_data() const {
@@ -456,11 +460,6 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
         std::accumulate(ori_shape.begin(), ori_shape.end(), type_size, std::multiplies<size_t>());
     }
     address_common_->tensor_storage_info_ = storage_info;
-  }
-
-  const device::DeviceType GetDeviceType() const {
-    MS_EXCEPTION_IF_NULL(device_address_);
-    return device_address_->GetDeviceType();
   }
 
   size_t GetSize() const {
@@ -564,6 +563,7 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
   // device address info
   DeviceAddressPtr device_address_{nullptr};
   AddressCommonPtr address_common_{nullptr};
+  ContinuousDeviceAddressesPtr continuous_device_addresses_{nullptr};
 };
 using KernelTensorPtr = std::shared_ptr<KernelTensor>;
 
