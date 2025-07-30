@@ -35,7 +35,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "debug/datadump/utils.h"
 #include "nlohmann/json.hpp"
-#include "debug/debugger/tensor_summary.h"
+#include "debug/datadump/debugger/tensor_summary.h"
 #include "utils/file_utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "utils/ms_utils.h"

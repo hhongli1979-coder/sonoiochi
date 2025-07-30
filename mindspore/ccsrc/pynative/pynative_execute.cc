@@ -15,7 +15,7 @@
  */
 
 #include "pynative/pynative_execute.h"
-#include "availability/silent_check/silent_check.h"
+#include "debug/silent_check/silent_check.h"
 #include "pynative/pynative_utils.h"
 #include "pynative/grad/function_py.h"
 #include "pynative/predict_out_type_map.h"

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "debug/checksum/checksum_mgr.h"
+#include "debug/silent_check/checksum/checksum_mgr.h"
 #include <string>
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"

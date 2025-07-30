@@ -17,7 +17,7 @@
 #include "debug/datadump/cpu_e2e_dump.h"
 #include <map>
 #include <vector>
-#include "debug/dump/utils.h"
+#include "debug/datadump/dump/utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/debug/anf_dump_utils.h"

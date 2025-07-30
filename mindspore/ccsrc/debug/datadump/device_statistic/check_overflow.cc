@@ -20,7 +20,7 @@
 #include <vector>
 #include <map>
 #include <set>
-#include "debug/debugger/debugger_utils.h"
+#include "debug/datadump/debugger/debugger_utils.h"
 #include "include/common/debug/common.h"
 #include "debug/datadump/device_statistic/kernel_factory.h"
 

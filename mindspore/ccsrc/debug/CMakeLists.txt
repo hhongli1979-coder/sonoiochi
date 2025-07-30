@@ -1,9 +1,10 @@
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc/debug/)
 include_directories(${CMAKE_BINARY_DIR})
+
 file(STRINGS "${CMAKE_SOURCE_DIR}/version.txt" MSVERSION)
 add_definitions(-DMSVERSION=\"${MSVERSION}\")
 
-add_subdirectory(dump)
+add_subdirectory(datadump/dump)
 
 set(_DEBUG_SRC_LIST)
 
@@ -18,18 +19,18 @@ endif()
 
 if(ENABLE_DEBUGGER)
     list(APPEND _DEBUG_SRC_LIST
-        "${CMAKE_CURRENT_SOURCE_DIR}/debugger/debugger.cc"
-        "${CMAKE_CURRENT_SOURCE_DIR}/debugger/proto_exporter.cc"
-        "${CMAKE_CURRENT_SOURCE_DIR}/debugger/tensor_summary.cc"
+        "${CMAKE_CURRENT_SOURCE_DIR}/datadump/debugger/debugger.cc"
+        "${CMAKE_CURRENT_SOURCE_DIR}/datadump/debugger/proto_exporter.cc"
+        "${CMAKE_CURRENT_SOURCE_DIR}/datadump/debugger/tensor_summary.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/datadump/debug_services.cc"
-        "${CMAKE_CURRENT_SOURCE_DIR}/debugger/debugger_utils.cc"
+        "${CMAKE_CURRENT_SOURCE_DIR}/datadump/debugger/debugger_utils.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/datadump/tensor_stat_dump.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/datadump/utils.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/datadump/tensor_data.cc"
         )
 else()
     list(APPEND _DEBUG_SRC_LIST
-        "${CMAKE_CURRENT_SOURCE_DIR}/debugger/proto_exporter_stub.cc"
+        "${CMAKE_CURRENT_SOURCE_DIR}/datadump/debugger/proto_exporter_stub.cc"
         )
 endif()
 
@@ -42,7 +43,7 @@ list(APPEND _DEBUG_SRC_LIST
     "${CMAKE_CURRENT_SOURCE_DIR}/datadump/dump_json_parser.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/datadump/dump_utils.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/datadump/utils.cc"
-    "${CMAKE_CURRENT_SOURCE_DIR}/common/csv_writer.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/datadump/common/csv_writer.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/summary/summary.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/summary/callbacks.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/datadump/dump_control.cc"
@@ -62,7 +63,7 @@ file(GLOB_RECURSE _TFT_SRC_LIST "${CMAKE_CURRENT_SOURCE_DIR}/tft_adapter/*.cc")
 list(APPEND _DEBUG_SRC_LIST ${_TFT_SRC_LIST})
 list(LENGTH _DEBUG_SRC_LIST debug_files_size)
 list(APPEND _DEBUG_SRC_LIST ${_DEVICE_STATISTIC_LIST})
-file(GLOB_RECURSE _CHECKSUM_LIST "${CMAKE_CURRENT_SOURCE_DIR}/checksum/*.cc")
+file(GLOB_RECURSE _CHECKSUM_LIST "${CMAKE_CURRENT_SOURCE_DIR}/silent_check/checksum/*.cc")
 list(APPEND _DEBUG_SRC_LIST ${_CHECKSUM_LIST})
 if(${debug_files_size} GREATER 0)
   add_library(_mindspore_debug_obj OBJECT ${_DEBUG_SRC_LIST})

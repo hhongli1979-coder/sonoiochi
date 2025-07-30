@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-#include "debug/checksum/checksum_kernel.h"
+#include "debug/silent_check/checksum/checksum_kernel.h"
 #include <algorithm>
 #include <functional>
 #include <memory>
