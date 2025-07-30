@@ -82,11 +82,14 @@ const std::set<std::string> kHostStatisticCategory = {"max",
                                                       "positive inf count",
                                                       "zero count",
                                                       "md5",
-                                                      "l2norm"};
+                                                      "l2norm",
+                                                      "hash",
+                                                      "hash:sha1",
+                                                      "hash:md5"};
 constexpr auto kDeviceStatisticsategory = "['max', 'min', 'avg', 'l2norm']";
 constexpr auto kSupportedStatisticsategory =
   "['max', 'min', 'avg', 'count', 'negative zero count', 'positive zero count', 'nan count', 'negative inf count', "
-  "'positive inf count', 'zero count', 'md5', 'l2norm']";
+  "'positive inf count', 'zero count', 'md5', 'l2norm', 'hash', 'hash:sha1', 'hash:md5']";
 }  // namespace
 
 namespace mindspore {
@@ -223,15 +226,23 @@ void DumpJsonParser::ParseStatisticCategory(const nlohmann::json &content) {
                         << "the valid statistic_category on device are as follows:" << kDeviceStatisticsategory;
       }
     } else {
+      std::unordered_setstd::string categorySet;
       for (const auto &statistic_item_json : *user_statistics) {
         std::string statistic_item = statistic_item_json;
         auto rt_find = kHostStatisticCategory.find(statistic_item);
         if (rt_find == kHostStatisticCategory.end()) {
           unsupported_items += statistic_item + ", ";
         } else {
-          statistic_category_.push_back(statistic_item);
+          if (statistic_item == "hash:md5") {
+            statistic_item = "md5";
+          } else if (statistic_item == "hash" || statistic_item == "hash:sha1") {
+            tatistic_item = "sha1";
+          }
+          if (categorySet.insert(statistic_item).second) {
+            statistic_category_.push_back((statistic_item));
+          }
           MS_VLOG(VL_DUMP) << "The item: " << statistic_item
-                           << " is a valid statistic category, it will be computed on host.";
+                         << " is a valid statistic category, it will be computed on host.";
         }
       }
     }
