@@ -499,6 +499,7 @@ int BiasCorrectionStrategy::AddBiasToInt32Tensor(const CNodePtr &cnode, const te
 
 int BiasCorrectionStrategy::AddBiasToFp32Tensor(const CNodePtr &cnode, const tensor::TensorPtr &bias_tensor,
                                                 const std::vector<float> &bias_diff) {
+  MS_EXCEPTION_IF_NULL(bias_tensor);
   auto op_name = cnode->fullname_with_scope();
   auto bias_datas = static_cast<float *>(bias_tensor->data_c());
   MS_CHECK_TRUE_RET(bias_datas != nullptr, RET_ERROR);

@@ -129,6 +129,7 @@ void GetFuncGraphs(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr> *all_f
 }
 
 int UpdateDataType(const AnfNodePtr &node, TypeId new_data_type) {
+  MS_EXCEPTION_IF_NULL(node);
   auto abstract_base = node->abstract();
   if (abstract_base == nullptr) {
     MS_LOG(ERROR) << "Abstract of node is nullptr, " << node->fullname_with_scope();

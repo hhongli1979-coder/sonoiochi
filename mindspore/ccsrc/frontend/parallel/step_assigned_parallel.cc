@@ -386,6 +386,7 @@ void ChangeReshape(const AnfNodePtr &node, const size_t devices) {
 
   } else if (reshape_node_input->isa<CNode>()) {
     auto expect_maketuple_cnode = reshape_node_input->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(expect_maketuple_cnode);
     MS_LOG(INFO) << "Before modify reshape maketuple: " << expect_maketuple_cnode->DebugString();
     if (!IsSomePrimitive(expect_maketuple_cnode, prim::kPrimMakeTuple->name())) {
       return;
@@ -460,6 +461,7 @@ bool ModifyMakeTupleOps(const std::vector<AnfNodePtr> &all_nodes, const FuncGrap
       if (IsSomePrimitive(expect_maketuple->input(1)->cast<CNodePtr>(), prim::kPrimTupleGetItem->name()) &&
           IsSomePrimitive(expect_maketuple->input(2)->cast<CNodePtr>(), prim::kPrimTupleGetItem->name())) {
         auto maketuple_node_input = expect_maketuple->input(3);
+        MS_EXCEPTION_IF_NULL(maketuple_node_input);
         int64_t origin_value = GetValue<int64_t>(maketuple_node_input->cast<ValueNodePtr>()->value());
         if (origin_value % device_num == 0) {
           int64_t new_value = origin_value / device_num;
@@ -673,6 +675,7 @@ StrategyPtr ExtractAndModifyStrategy(const CNodePtr &cnode, const std::string &a
       Dimensions dim;
       if (elements[index]->isa<ValueSequence>()) {
         auto value_tuple = elements[index]->cast<ValueTuplePtr>();
+        MS_EXCEPTION_IF_NULL(value_tuple);
         std::vector<ValuePtr> value_vector = value_tuple->value();
         (void)std::transform(value_vector.begin(), value_vector.end(), std::back_inserter(dim),
                              [](const ValuePtr &value) { return static_cast<int64_t>(GetValue<int64_t>(value)); });
@@ -689,6 +692,7 @@ StrategyPtr ExtractAndModifyStrategy(const CNodePtr &cnode, const std::string &a
     if (strategy.empty()) {
       MS_LOG(EXCEPTION) << "ExtractStrategy: failed to extract strategy";
     }
+    MS_EXCEPTION_IF_NULL(cnode);
     cnode->AddPrimalAttr(attr_name, MakeValue(strategy));
     strategyPtr = NewStrategy(stage_id, strategy);
     MS_LOG(INFO) << "Extract information: new strategy " << cnode->GetPrimalAttr(attr_name)->ToString();
@@ -756,6 +760,7 @@ void ExtractGraphInformation(const std::vector<AnfNodePtr> &all_nodes) {
     MS_EXCEPTION_IF_NULL(operator_);
     operator_->set_assigned_parallel(true);
 
+    MS_EXCEPTION_IF_NULL(prim);
     if (prim->name() == RESHAPE) {
       cnode->set_user_data<OperatorInfo>(operator_);
       continue;

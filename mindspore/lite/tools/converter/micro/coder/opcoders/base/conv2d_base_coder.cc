@@ -202,6 +202,7 @@ int Conv2DBaseCoder::SetInputTensorQuantParam() {
 }
 
 int Conv2DBaseCoder::SetFilterTensorQuantParam() {
+  MS_EXCEPTION_IF_NULL(conv_quant_arg_);
   size_t weight_arg_num = conv_quant_arg_->filter_arg_num_;
   if (weight_arg_num == kPerTensor) {
     LiteQuantParam weight_quant_arg = filter_tensor_->quant_params().at(0);

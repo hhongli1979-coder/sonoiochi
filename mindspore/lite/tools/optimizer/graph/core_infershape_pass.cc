@@ -182,6 +182,7 @@ bool CoreInferShapePass::Run(const FuncGraphPtr &func_graph) {
 }
 
 STATUS CoreInferShapePass::InferProcessSubGraph(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
   auto sub_func_graph = GetValueNode<FuncGraphPtr>(cnode->input(1));
   if (sub_func_graph == nullptr) {
     lite::ReturnCode::GetSingleReturnCode()->UpdateReturnCode(lite::RET_NULL_PTR);

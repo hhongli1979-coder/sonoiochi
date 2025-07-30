@@ -146,6 +146,7 @@ kernel::KernelExec *GetKernelExec(std::vector<Tensor *> inputs, std::vector<Tens
     free(parameter);
     return nullptr;
   }
+  MS_EXCEPTION_IF_NULL(kernel_exec);
   ret = kernel_exec->Prepare();
   if (ret != lite::RET_OK) {
     MS_LOG(ERROR) << "init failed.";
