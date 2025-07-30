@@ -14,6 +14,7 @@
 # ============================================================================
 """Tool for managing Ascend msprof profiling commands and environment."""
 import os
+import pwd
 import json
 import shutil
 from functools import lru_cache
@@ -150,7 +151,10 @@ class MsprofCmdTool:
     @staticmethod
     def _check_msprof_cmd_path_permissions(msprof_path: str):
         """Check msprof cmd path permissions."""
-        PathManager.check_path_permission(msprof_path)
+        if not PathManager.check_path_permission(msprof_path):
+            raise PermissionError(f"The '{msprof_path}' path and current owner have inconsistent permissions."
+                                  f"please execute 'chown {pwd.getpwuid(os.getuid()).pw_name} "
+                                  f"{os.path.normpath(os.path.join(msprof_path, '../../..'))}'")
 
     def _check_msprof_py_path_permission(self):
         """Check msprof py path permissions."""
@@ -159,7 +163,10 @@ class MsprofCmdTool:
             raise FileNotFoundError(
                 "Failed to find msprof.py path. Please check the CANN environment."
             )
-        PathManager.check_path_permission(msprof_script_path)
+        if not PathManager.check_path_permission(msprof_script_path):
+            raise PermissionError(f"The '{msprof_script_path}' path and current owner have inconsistent permissions."
+                                  f"please execute 'chown {pwd.getpwuid(os.getuid()).pw_name} "
+                                  f"{os.path.normpath(os.path.join(msprof_script_path, '../../../../../../..'))}'")
 
     def _find_msprof_path(self) -> Optional[str]:
         """Find msprof path in environment variables.
