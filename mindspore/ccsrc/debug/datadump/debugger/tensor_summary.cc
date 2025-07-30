@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "debug/debugger/tensor_summary.h"
+#include "debug/datadump/debugger/tensor_summary.h"
 #include <cmath>
 #include <algorithm>
 #include <future>

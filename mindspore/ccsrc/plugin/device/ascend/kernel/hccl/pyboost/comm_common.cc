@@ -28,7 +28,7 @@
 #include "runtime/graph_scheduler/execution_order_check/kernel_cache.h"
 #include "include/common/runtime_conf/runtime_conf.h"
 #include "utils/ms_utils.h"
-#include "availability/silent_check/silent_check.h"
+#include "debug/silent_check/silent_check.h"
 
 namespace mindspore {
 namespace kernel {

@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "debug/debugger/proto_exporter.h"
+#include "debug/datadump/debugger/proto_exporter.h"
 
 #include <fstream>
 #include <map>
@@ -32,7 +32,7 @@
 #include "include/backend/debug/data_dump/e2e_dump.h"
 #include "utils/file_utils.h"
 #include "utils/anf_utils.h"
-#include "debug/debugger/debugger_utils.h"
+#include "debug/datadump/debugger/debugger_utils.h"
 
 namespace mindspore {
 

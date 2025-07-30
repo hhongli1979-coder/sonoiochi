@@ -37,7 +37,7 @@
 #include "include/backend/debug/common/csv_writer.h"
 #include "abstract/utils.h"
 #include "runtime/hardware/device_context_manager.h"
-#include "debug/debugger/debugger_utils.h"
+#include "debug/datadump/debugger/debugger_utils.h"
 #ifdef ENABLE_DEBUGGER
 #include "ops/op_def.h"
 #include "debug/datadump/debug_services.h"

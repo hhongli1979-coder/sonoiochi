@@ -27,7 +27,7 @@
 #include <optional>
 #include <vector>
 #include <string>
-#include "availability/silent_check/silent_check.h"
+#include "debug/silent_check/silent_check.h"
 #include "include/common/utils/utils.h"
 #include "ir/tensor.h"
 #include "ir/primal_attr.h"

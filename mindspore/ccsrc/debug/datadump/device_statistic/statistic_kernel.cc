@@ -20,7 +20,7 @@
 #include <utility>
 #include <vector>
 #include "backend/common/backend_common_callback.h"
-#include "debug/debugger/debugger_utils.h"
+#include "debug/datadump/debugger/debugger_utils.h"
 #include "debug/datadump/device_statistic/mem_manager.h"
 #include "include/common/debug/common.h"
 #include "include/backend/mem_reuse/mem_tracker.h"

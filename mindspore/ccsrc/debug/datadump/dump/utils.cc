@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "debug/dump/utils.h"
+#include "debug/datadump/dump/utils.h"
 #include "utils/distributed_meta.h"
 
 namespace mindspore {

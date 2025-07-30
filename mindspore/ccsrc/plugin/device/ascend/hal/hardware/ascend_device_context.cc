@@ -50,7 +50,7 @@
 #include "plugin/res_manager/ascend/mbuf_manager/tdt_manager.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "acl/acl_dump.h"
-#include "debug/dump/tensordump_control.h"
+#include "debug/datadump/dump/tensordump_control.h"
 
 namespace mindspore {
 namespace device {

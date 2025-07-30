@@ -18,8 +18,8 @@
 #include <string>
 #include <vector>
 #include "debug/datadump/device_statistic/kernel_launcher.h"
-#include "debug/debugger/debugger_utils.h"
-#include "debug/dump/utils.h"
+#include "debug/datadump/debugger/debugger_utils.h"
+#include "debug/datadump/dump/utils.h"
 #include "debug/datadump/utils.h"
 #include "include/backend/debug/common/csv_writer.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"

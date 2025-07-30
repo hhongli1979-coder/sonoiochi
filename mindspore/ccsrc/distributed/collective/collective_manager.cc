@@ -38,7 +38,7 @@
 #include "distributed/persistent/storage/json_utils.h"
 #include "runtime/collective/collective_communication_lib.h"
 #include "runtime/collective/dummy_collective_communication_lib.h"
-#include "availability/silent_check/silent_check.h"
+#include "debug/silent_check/silent_check.h"
 
 namespace mindspore {
 namespace distributed {

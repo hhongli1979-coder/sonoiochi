@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-#include "debug/checksum/checksum.h"
+#include "debug/silent_check/checksum/checksum.h"
 #include <memory>
 #include <string>
 #include <vector>
-#include "debug/checksum/checksum_kernel.h"
-#include "debug/checksum/checksum_mgr.h"
+#include "debug/silent_check/checksum/checksum_kernel.h"
+#include "debug/silent_check/checksum/checksum_mgr.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
 
 namespace mindspore {
