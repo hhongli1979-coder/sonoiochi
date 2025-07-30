@@ -23,6 +23,7 @@
 #include <tuple>
 #include <type_traits>
 #include "base/float16.h"
+#include "openssl/sha.h"
 
 namespace mindspore {
 
@@ -41,6 +42,68 @@ void L2Calculator::ProcessElement(const L2Calculator &other) { this->squre_sum +
 
 double L2Calculator::GetL2Value() const { return std::sqrt(squre_sum); }
 
+HashThreadPool::HashThreadPool():running_(true) {
+  uint64_t num_logical_processors = std::thread::hardware_concurrency();
+  if (num_logical_processors == 0) {
+    MS_LOG(ERROR) << "HashThreadPool: cannot get num_logical_processors";
+  } else {
+    MS_VLOG(VL_DUMP) << "num_logical_processors:" << num_logical_processors;
+  }
+  uint64_t thread_num = std::max<uint64_t>(num_logical_processors / 8, 2) - 1;  // set device_num to 8
+  for (uint64_t i = 0; i < thread_num; ++i) {
+    threads_.emplace_back(
+      [this] {
+        while (running_) {
+          std::function<void()> task;
+          {
+            std::unique_lock<std::mutex> lock(this->mutex_);
+            this->condition_.wait(lock, [this]{return !this->running_ || !this->tasks_.empty();});
+            if (!this->running_ && this->tasks_.empty()) {
+              return;
+            }
+            task = std::move(this->tasks_.front());
+            this->tasks_.pop();
+          }
+          task();
+        }
+      });
+  }
+}
+
+HashThreadPool::~HashThreadPool() {
+  {
+    std::unique_lock<std::mutex> lock(mutex_);
+    running_ = false;
+  }
+  condition_.notify_all();
+  for (std::thread &thread : threads_) {
+    if (thread.joinable()) {
+      thread.join();
+    }
+  }
+}
+
+// add task to ThreadPool
+template <typename T>
+auto HashThreadPool::add_task(TensorSummary<T>* single_thread_task, bool calc_hash) {
+  if (!running_) {
+    MS_LOG(ERROR) << "Calculate hash threadPool is not running";
+  }
+  auto task = std::make_shared<std::packaged_task<void()>>(
+    std::bind(&TensorSummary<T>::TensorStatisticsSingleThread,
+              single_thread_task,
+              calc_hash));
+  std::future<void> res = task->get_future();
+  {
+    std::unique_lock<std::mutex> lock(mutex_);
+    tasks_.emplace([task]() {
+      (*task)();
+    });
+  }
+  condition_.notify_one();
+  return res;
+}
+
 template <typename T>
 TensorSummary<T>::TensorSummary(const void *current_tensor_ptr, const void *const previous_tensor_ptr,
                                 uint64_t num_elements, uint64_t prev_num_elements)
@@ -58,7 +121,8 @@ TensorSummary<T>::TensorSummary(const void *current_tensor_ptr, const void *cons
       neg_inf_count_(0),
       inf_count_(0),
       nan_count_(0),
-      zero_count_(0) {}
+      zero_count_(0),
+      sha1_("") {}
 
 /*
  * Feature group: Online debugger, Offline debugger.
@@ -67,42 +131,39 @@ TensorSummary<T>::TensorSummary(const void *current_tensor_ptr, const void *cons
  * Description: Calculates statistics on chunks of data.
  */
 template <typename T>
-void TensorSummary<T>::TensorStatistics(DbgDataType dtype_value) {
+void TensorSummary<T>::TensorStatistics(DbgDataType dtype_value, bool calc_hash) {
   if (dtype_value == DT_BOOL) {
     is_bool_ = true;
   }
-  const uint64_t default_threads = 32;
-  const uint64_t default_elements_per_thread = 10000;
-
-  if (num_elements_ <= default_elements_per_thread) {
-    return TensorStatisticsSingleThread();
+  const uint64_t default_elements_per_slice = 20000;
+  if (num_elements_ <= default_elements_per_slice) {
+    return TensorStatisticsSingleThread(calc_hash);
   }
-  uint64_t desired_threads = num_elements_ / default_elements_per_thread;
-  uint64_t actual_threads = std::min(desired_threads, default_threads);
-  uint64_t actual_elements_per_thread = num_elements_ / actual_threads;
 
   // Use multithread to calculate statistic on chunks of data
+  uint64_t slice_num = ((num_elements_ - 1) / default_elements_per_slice) + 1;
   void *previous_tensor_ptr = nullptr;
   size_t offset = 0;
   std::vector<std::unique_ptr<TensorSummary<T>>> summary_vec;
   std::vector<std::future<void>> summary_future_vec;
-  for (uint64_t i = 0; i < actual_threads; i++) {
-    uint64_t num_elements_for_thread;
-    if (i == actual_threads - 1) {
-      num_elements_for_thread = num_elements_ - offset;
+  HashThreadPool& pool = HashThreadPool::GetInstance();
+  for (uint64_t i = 0; i < slice_num; i++) {
+    uint64_t num_elements_for_slice;
+    if (i == slice_num - 1) {
+      num_elements_for_slice = num_elements_ - offset;
     } else {
-      num_elements_for_thread = actual_elements_per_thread;
+      num_elements_for_slice = default_elements_per_slice;
     }
     (void)summary_vec.emplace_back(std::make_unique<TensorSummary<T>>(current_tensor_ptr_ + offset, previous_tensor_ptr,
-                                                                      num_elements_for_thread, 0));
-    (void)summary_future_vec.emplace_back(
-      std::async(std::launch::async, &TensorSummary<T>::TensorStatisticsSingleThread, summary_vec[i].get()));
-    offset += num_elements_for_thread;
+                                                                      num_elements_for_slice, 0));
+    (void)summary_future_vec.emplace_back(pool.add_task(summary_vec[i].get(), calc_hash));
+    offset += num_elements_for_slice;
   }
 
   // Aggregate results of all chunks
   num_elements_ = 0;  // Let current tensor weight 0 in the aggregation
   double sum = 0;
+  std::string sha1_combine_ = "";
   for (unsigned int i = 0; i < summary_future_vec.size(); i++) {
     summary_future_vec[i].wait();
     summary_future_vec[i].get();
@@ -119,8 +180,13 @@ void TensorSummary<T>::TensorStatistics(DbgDataType dtype_value) {
     nan_count_ += cur_summary.nan_count_;
     zero_count_ += cur_summary.zero_count_;
     l2_calc_.ProcessElement(cur_summary.l2_calc_);
+    sha1_combine_ += cur_summary.sha1_;
   }
   avg_ = sum / num_elements_;
+  if (calc_hash) {
+      char* sha1_value = sha1_combine_.data();
+      TensorHashValue(reinterpret_cast<unsigned char *>(sha1_value), sha1_combine_.size());
+  }
 }
 
 /*
@@ -130,7 +196,7 @@ void TensorSummary<T>::TensorStatistics(DbgDataType dtype_value) {
  * Description: Process all the elements of the chunked data and calculates the statistics.
  */
 template <typename T>
-void TensorSummary<T>::TensorStatisticsSingleThread() {
+void TensorSummary<T>::TensorStatisticsSingleThread(bool calc_hash) {
   MeanCalculator mean_calc = MeanCalculator();
   for (size_t i = 0; i < num_elements_; ++i) {
     auto current_value = static_cast<double>(current_tensor_ptr_[i]);
@@ -163,6 +229,45 @@ void TensorSummary<T>::TensorStatisticsSingleThread() {
     mean_calc.ProcessElement(current_value);
   }
   avg_ = mean_calc.GetMean();
+  if (calc_hash) {
+    TensorHashValue(reinterpret_cast<unsigned char *>(const_cast<T*>(current_tensor_ptr_)), num_elements_ * sizeof(T));
+  }
+}
+
+/*
+ * Feature group: Online debugger, Offline debugger.
+ * Target device group: Ascend, GPU.
+ * Runtime category: Old runtime, MindRT.
+ * Description: Calculate SHA1 value.
+ */
+template <typename T>
+void TensorSummary<T>::TensorHashValue(const unsigned char *data, size_t len) {
+  MS_EXCEPTION_IF_NULL(data);
+  char hashValue[41];
+  auto ret = memset_s(hashValue, sizeof(hashValue), '\0', sizeof(hashValue));
+  if (ret != EOK) {
+    MS_LOG(ERROR) << "Failed to call memset_s, skip record SHA1 value.";
+  } else {
+    unsigned char digest[SHA_DIGEST_LENGTH];
+    SHA1(data, len, digest);
+    int hash_bit_wide = 2;
+    for (int i = 0; i < SHA_DIGEST_LENGTH; i++) {
+      int rest_len = hash_len + 1 - i * hash_bit_wide;
+      auto ret =
+        snprintf_s(&hashValue[i * hash_bit_wide], rest_len, hash_bit_wide, "%02x",
+                   static_cast<unsigned int>(digest[i]));
+      if (ret < 0) {
+        MS_LOG(ERROR) <<
+          "snprintf_s encountered an error when record SHA1, which may lead to incorrect SHA1 value in the "
+          "statistic.csv file.";
+      } else if (ret >= rest_len) {
+        MS_LOG(ERROR) <<
+          "snprintf_s output is truncated when record SHA1, which may lead to incorrect SHA1 value in the "
+          "statistic.csv file.";
+      }
+    }
+    sha1_ = std::string(hashValue);
+  }
 }
 
 template class TensorSummary<uint8_t>;

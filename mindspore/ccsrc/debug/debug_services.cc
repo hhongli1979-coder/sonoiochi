@@ -203,13 +203,17 @@ DebugServices::TensorStat DebugServices::GetTensorStatistics(const std::shared_p
     msTime.End();
     MS_LOG(DEBUG) << "Calc md5 costs time : " << msTime.GetRunTimeUS() << " microseconds.";
   }
+
+  // calc statistic values
+  bool calc_hash =
+    (std::find(statistic_category.begin(), statistic_category.end(), "sha1") != statistic_category.end());
   msTime.Start();
   if (tensor->GetType() == DbgDataType::DT_INT4) {
-    base_summary_ptr->TensorStatistics(DbgDataType::DT_INT8);
+    base_summary_ptr->TensorStatistics(DbgDataType::DT_INT8, calc_hash);
   } else if (tensor->GetType() == DbgDataType::DT_UINT1) {
-    base_summary_ptr->TensorStatistics(DbgDataType::DT_UINT8);
+    base_summary_ptr->TensorStatistics(DbgDataType::DT_UINT8, calc_hash);
   } else {
-    base_summary_ptr->TensorStatistics(tensor->GetType());
+    base_summary_ptr->TensorStatistics(tensor->GetType(), calc_hash);
   }
   msTime.End();
   MS_LOG(DEBUG) << "Calc statistic costs time : " << msTime.GetRunTimeUS() << " microseconds.";
@@ -218,7 +222,7 @@ DebugServices::TensorStat DebugServices::GetTensorStatistics(const std::shared_p
     base_summary_ptr->max_value(), base_summary_ptr->min_value(), base_summary_ptr->avg_value(),
     base_summary_ptr->count(), base_summary_ptr->neg_zero_count(), base_summary_ptr->pos_zero_count(),
     base_summary_ptr->nan_count(), base_summary_ptr->neg_inf_count(), base_summary_ptr->pos_inf_count(),
-    base_summary_ptr->zero_count(), base_summary_ptr->l2_value(), md5);
+    base_summary_ptr->zero_count(), base_summary_ptr->l2_value(), base_summary_ptr->sha1_string(), md5);
 
   return tensor_stat_data;
 }

@@ -96,7 +96,8 @@ class SuperKernelActor : public DebugAwareActor {
   const std::vector<size_t> &input_param_static_use_cnt() const { return input_params_use_cnt_; }
   const std::vector<bool> &is_input_used() const { return is_input_used_; }
 
-  bool LaunchKernel(OpContext<KernelTensor> *const context, const KernelRunnerPtr &kernel_actor, bool sync_run = false);
+  bool LaunchKernel(OpContext<KernelTensor> *const context, const KernelRunnerPtr &kernel_actor, bool hp_mode,
+                    bool sync_run = false);
 
   bool enable_kbk_sub_graph_execute() const { return enable_kbk_sub_graph_execute_; }
 
@@ -158,6 +159,8 @@ class SuperKernelActor : public DebugAwareActor {
   // Generate and initialize all kernel actors by execution order of graph_ for kerkel by kernl execute a sub garph
   // mode.
   void BuildKernelActors();
+  // Generate KernelRunner for each Kernel if need.
+  void GenerateKernelRunners();
   KernelRunnerPtr BuildInnerControlFlowActor(const CNodePtr &kernel, const DeviceContext *device_context,
                                              GraphExecutionStrategy strategy, const std::set<size_t> &ref_input_indexes,
                                              const std::set<size_t> &ref_output_indexes);
@@ -195,13 +198,13 @@ class SuperKernelActor : public DebugAwareActor {
                            const KernelRunnerPtr &kernel_actor);
 
   // Launch all kernels by execution order in kernel graph: graph_.
-  bool LaunchAllKernels(OpContext<KernelTensor> *const context);
+  bool LaunchAllKernels(OpContext<KernelTensor> *const context, bool hp_mode);
 
   // Async launch a kernel by debug mode or high performance mode.
-  void AsyncLaunchKernelByCondition(OpContext<KernelTensor> *const context, KernelRunner *kernel_actor);
+  void AsyncLaunchKernelByCondition(OpContext<KernelTensor> *const context, KernelRunner *kernel_actor, bool hp_mode);
 
   // Sync dispatch a kernel, including infer/resize/launch.
-  void SyncDispatchKernel(OpContext<KernelTensor> *const context, KernelRunner *kernel_actor);
+  void SyncDispatchKernel(OpContext<KernelTensor> *const context, KernelRunner *kernel_actor, bool hp_mode);
 
   void TrackInputMemory();
 
