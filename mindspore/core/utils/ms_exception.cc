@@ -115,6 +115,7 @@ uint64_t UCEException::ExtractUceTime(const char *error_msg) {
 bool UCEException::IsEnableUCE() {
   static bool is_enable_uce = []() {
     auto tftEnv = common::GetEnv("MS_ENABLE_TFT");
+    MS_VLOG(50001) << "MS_ENABLE_TFT=" << tftEnv;
     constexpr std::string_view optUCE = "UCE:1";
     if (!tftEnv.empty() && (tftEnv.find(optUCE) != std::string::npos)) {
       MS_LOG(WARNING) << "UCE enabled.";
@@ -128,6 +129,7 @@ bool UCEException::IsEnableUCE() {
 bool UCEException::IsEnableHCCE() {
   static bool is_enable_hcce = []() {
     auto tftEnv = common::GetEnv("MS_ENABLE_TFT");
+    MS_VLOG(50001) << "MS_ENABLE_TFT=" << tftEnv;
     constexpr std::string_view optCCE = "HCCE:1";
     if (!tftEnv.empty() && (tftEnv.find(optCCE) != std::string::npos)) {
       MS_LOG(WARNING) << "HCCE enabled.";
