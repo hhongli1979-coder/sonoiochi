@@ -15,10 +15,38 @@
  */
 #include "plugin/device/cpu/kernel/custom/custom_op_plugin_kernel.h"
 
-#if !defined(_WIN32) && !defined(_WIN64)
-#include <dlfcn.h>
-#else
+#if defined(_WIN32)
+#include <string>
+#include <unordered_set>
+#include <cstdlib>
 #include <windows.h>
+
+#define DL_OPEN(path) [](const std::string &p) -> void * { \
+    SetLastError(0); \
+    return (void*)LoadLibraryExA( \
+        p.c_str(), \
+        NULL, \
+        LOAD_WITH_ALTERED_SEARCH_PATH \
+    ); }(path)
+
+#define DL_SYM(handle, name) [](void *h, const char *n) -> void * { \
+    SetLastError(0); \
+    return (void*)GetProcAddress((HMODULE)h, n); }(handle, name)
+
+#define DL_CLOSE(handle) FreeLibrary((HMODULE)handle)
+
+#define DL_ERROR() []() -> const char * { \
+    static std::string errMsg; \
+    DWORD errCode = GetLastError(); \
+    if(errCode == 0) return nullptr; \
+    errMsg = "WinError " + std::to_string(errCode); \
+    return errMsg.c_str(); }()
+#elif !defined(_WIN32) && !defined(_WIN64)
+#include <dlfcn.h>
+#define DL_OPEN(path) dlopen(path.c_str(), RTLD_LAZY | RTLD_LOCAL)
+#define DL_SYM(handle, name) dlsym(handle, name)
+#define DL_CLOSE(handle) dlclose(handle)
+#define DL_ERROR() dlerror()
 #endif
 
 #include <vector>
@@ -34,15 +62,9 @@
 namespace mindspore {
 namespace kernel {
 CustomOpPluginCpuKernelMod::~CustomOpPluginCpuKernelMod() {
-#if !defined(_WIN32) && !defined(_WIN64)
-  if (handle_ != nullptr) {
-    dlclose(handle_);
+ if (handle_ != nullptr) {
+    DL_CLOSE(handle_);
   }
-#else
-  if (handle_ != nullptr) {
-    FreeLibrary(static_cast<HMODULE>(handle_));
-  }
-#endif
 }
 
 void CustomOpPluginCpuKernelMod::SetKernelPath() {
@@ -63,41 +85,21 @@ bool CustomOpPluginCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
   SetKernelPath();
 
   if (!handle_) {
-#if !defined(_WIN32) && !defined(_WIN64)
-    handle_ = dlopen(file_path_.c_str(), RTLD_LAZY | RTLD_LOCAL);
+    handle_ = DL_OPEN(file_path_);
     if (!handle_) {
       MS_LOG(ERROR) << "For '" << kernel_name_ << "' on CPU, dlopen file '" << file_path_
-                    << "' should be successful, but error occurs! Error message is: " << dlerror();
+                    << "' should be successful, but error occurs! Error message is: " << DL_ERROR();
       return false;
     }
-#else
-    handle_ = LoadLibraryA(file_path_.c_str());
-    if (!handle_) {
-      DWORD error = GetLastError();
-      MS_LOG(ERROR) << "For '" << kernel_name_ << "' on CPU, LoadLibrary file '" << file_path_
-                    << "' should be successful, but error occurs! Error code: " << error;
-      return false;
-    }
-#endif
   }
 
   if (!reg_func_) {
     const std::string reg_func_name = "IsKernelRegistered";
-#if !defined(_WIN32) && !defined(_WIN64)
-    reg_func_ = reinterpret_cast<std::add_pointer<bool(const char *)>::type>(dlsym(handle_, reg_func_name.c_str()));
-    if (auto error_info = dlerror(); error_info != nullptr) {
+    reg_func_ = reinterpret_cast<std::add_pointer<bool(const char *)>::type>(DL_SYM(handle_, reg_func_name.c_str()));
+    if (auto error_info = DL_ERROR(); error_info != nullptr) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "' on CPU, error occurs when fetching function '" << reg_func_name
                         << "'. Error info: " << error_info;
     }
-#else
-    reg_func_ = reinterpret_cast<std::add_pointer<bool(const char *)>::type>(
-      GetProcAddress(static_cast<HMODULE>(handle_), reg_func_name.c_str()));
-    if (!reg_func_) {
-      DWORD error = GetLastError();
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "' on CPU, error occurs when fetching function '" << reg_func_name
-                        << "'. Error code: " << error;
-    }
-#endif
   }
 
   try {
@@ -155,43 +157,22 @@ bool CustomOpPluginCpuKernelMod::Launch(const std::vector<KernelTensor *> &input
   }
 
   if (!handle_) {
-#if !defined(_WIN32) && !defined(_WIN64)
-    handle_ = dlopen(file_path_.c_str(), RTLD_LAZY | RTLD_LOCAL);
+    handle_ = DL_OPEN(file_path_);
     if (!handle_) {
       MS_LOG(ERROR) << "For '" << kernel_name_ << "' on CPU, dlopen file '" << file_path_
-                    << "' should be successful, but error occurs! Error message is: " << dlerror();
+                    << "' should be successful, but error occurs! Error message is: " << DL_ERROR();
       return false;
     }
-#else
-    handle_ = LoadLibraryA(file_path_.c_str());
-    if (!handle_) {
-      DWORD error = GetLastError();
-      MS_LOG(ERROR) << "For '" << kernel_name_ << "' on CPU, LoadLibrary file '" << file_path_
-                    << "' should be successful, but error occurs! Error code: " << error;
-      return false;
-    }
-#endif
   }
 
   if (!aot_func_) {
-#if !defined(_WIN32) && !defined(_WIN64)
     aot_func_ =
       reinterpret_cast<std::add_pointer<int(int, void **, int *, int64_t **, const char **, void *, void *)>::type>(
-        dlsym(handle_, func_name_.c_str()));
-    if (auto error_info = dlerror(); error_info != nullptr) {
+        DL_SYM(handle_, func_name_.c_str()));
+    if (auto error_info = DL_ERROR(); error_info != nullptr) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "' on CPU, error occurs when fetching function '" << func_name_
                         << "'. Error info: " << error_info;
     }
-#else
-    aot_func_ =
-      reinterpret_cast<std::add_pointer<int(int, void **, int *, int64_t **, const char **, void *, void *)>::type>(
-        GetProcAddress(static_cast<HMODULE>(handle_), func_name_.c_str()));
-    if (!aot_func_) {
-      DWORD error = GetLastError();
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "' on CPU, error occurs when fetching function '" << func_name_
-                        << "'. Error code: " << error;
-    }
-#endif
   }
 
   int nparam = SizeToInt(params.size());
