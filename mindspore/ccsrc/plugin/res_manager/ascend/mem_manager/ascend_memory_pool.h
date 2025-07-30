@@ -214,6 +214,25 @@ class ASCEND_RES_MANAGER_EXPORT DefaultEnhancedAscendMemoryPool : public Default
 
   size_t EmptyCache() override { return instance_->EmptyCache(); }
 
+  std::string GetMemoryPoolName(const size_t size, const bool from_persistent_mem) const {
+    const bool use_small_pool =
+      memory::mem_pool::IsEnableSmallPool() ? (from_persistent_mem ? false : instance_->UseSmallPool(size)) : false;
+    return GetMemoryPoolName(use_small_pool, from_persistent_mem);
+  }
+
+  /// @brief Generate a memory pool name based on whether to use the small pool and whether it is a persistent memory
+  ///
+  /// @param use_small_pool True if the small pool is used, false otherwise.
+  /// @param from_persistent_mem True if it is a persistent memory, false otherwise.
+  /// @return A memory pool name combined with the persistent/common type, memory pool name, and whether to use the
+  /// small pool.
+  std::string GetMemoryPoolName(const bool use_small_pool, const bool from_persistent_mem) const {
+    const std::string big_small_pool_str = use_small_pool ? "small" : "big";
+    const auto pool_type =
+      memory::mem_pool::IsEnableSmallPool() ? (from_persistent_mem ? "big" : big_small_pool_str) : "big";
+    return GetMemoryPoolType() + "_" + (from_persistent_mem ? "persistent" : "common") + "_" + pool_type;
+  }
+
  protected:
   void SetRankIdGetter(const std::function<size_t()> &rank_id_getter) override;
 

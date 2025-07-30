@@ -625,12 +625,15 @@ bool AbstractDynamicMemPool::DoFreeTensorMem(const DeviceMemPtr &device_addr) {
   return false;
 }
 
-MemBufAllocator *AbstractDynamicMemPool::GetMemBufAllocator(size_t size, bool from_persistent_mem, uint32_t stream_id) {
-  auto key = std::make_pair(from_persistent_mem, stream_id);
+MemBufAllocator *AbstractDynamicMemPool::GetMemBufAllocator(const size_t size, const bool from_persistent_mem,
+                                                            const uint32_t stream_id) {
+  const bool use_small_pool =
+    from_persistent_mem || !memory::mem_pool::IsEnableSmallPool() ? false : UseSmallPool(size);
+  const AllocatorInfo key{from_persistent_mem, use_small_pool, stream_id};
   MemBufAllocatorPtr allocator = nullptr;
   auto &&it = stream_id_allocators_.find(key);
   if (it == stream_id_allocators_.end()) {
-    allocator = GenerateAllocator(from_persistent_mem, stream_id);
+    allocator = GenerateAllocator(key);
     (void)stream_id_allocators_.emplace(key, allocator);
   } else {
     allocator = it->second;
@@ -733,7 +736,10 @@ std::vector<MemBuf *> AbstractDynamicMemPool::DoFreePartTensorMems(const std::ve
   return mem_bufs;
 }
 
-MemBufAllocatorPtr AbstractDynamicMemPool::GenerateAllocator(bool is_persistent, uint32_t stream_id) {
+MemBufAllocatorPtr AbstractDynamicMemPool::GenerateAllocator(const AllocatorInfo &allocator_key) {
+  const auto is_persistent = allocator_key.from_persistent_mem;
+  const auto stream_id = allocator_key.stream_id;
+  const auto use_small_pool = allocator_key.use_small_pool;
   MS_LOG(INFO) << "Generate allocator, is persistent : " << is_persistent << ", stream id : " << stream_id << ".";
   std::function<MemBlock *(size_t)> mem_block_expander = [&, is_persistent = is_persistent,
                                                           stream_id = stream_id](size_t size) {
@@ -785,7 +791,8 @@ MemBufAllocatorPtr AbstractDynamicMemPool::GenerateAllocator(bool is_persistent,
   };
 
   return std::make_shared<MemBufAllocator>(mem_block_expander, mem_block_cleaner, mem_mapper, mem_eager_freer,
-                                           IsEnableEagerFree() || IsEnableVmm(), is_persistent, stream_id);
+                                           IsEnableEagerFree() || IsEnableVmm(), is_persistent, stream_id,
+                                           use_small_pool);
 }
 
 // Element in vector : <memory_stream_id, addr>
@@ -1009,10 +1016,8 @@ std::string AbstractDynamicMemPool::DynamicMemPoolStateInfo() const {
     ss << "\tIn used mem buf info for " << allocator->BriefInfo() << ", mem_bufs size : " << mem_bufs.size() << "\n";
   }
 
-  for (const auto &stream_id_allocator : stream_id_allocators_) {
-    ss << "stream id : " << stream_id_allocator.first.second << ", is persistent : " << stream_id_allocator.first.first
-       << "\n";
-    ss << stream_id_allocator.second->DumpStateInfo();
+  for (const auto &[key, buf_allocator_ptr] : stream_id_allocators_) {
+    ss << key.ToString() << "\n" << buf_allocator_ptr->DumpStateInfo();
   }
 
   size_t other_used_size = 0;
@@ -1055,10 +1060,8 @@ void AbstractDynamicMemPool::DumpDynamicMemPoolDebugInfo() {
     }
   }
 
-  for (const auto &stream_id_allocator : stream_id_allocators_) {
-    ss << "stream id : " << stream_id_allocator.first.second << ", is persistent : " << stream_id_allocator.first.first
-       << "\n";
-    ss << stream_id_allocator.second->DumpDebugInfo();
+  for (const auto &[key, buf_allocator_ptr] : stream_id_allocators_) {
+    ss << key.ToString() << "\n" << buf_allocator_ptr->DumpDebugInfo();
   }
 
   // Write info file.
@@ -1081,7 +1084,7 @@ const std::pair<size_t, size_t> AbstractDynamicMemPool::FreeIdleMemsByEagerFree(
 
   size_t total_eager_free_size = 0;
   size_t total_real_free_size = 0;
-  for (auto &stream_id_allocator : stream_id_allocators_) {
+  for (const auto &stream_id_allocator : stream_id_allocators_) {
     const auto [eager_free_size, real_free_size] = stream_id_allocator.second->FreeIdleMemsByEagerFree();
     total_eager_free_size += eager_free_size;
     total_real_free_size += real_free_size;
@@ -1104,7 +1107,7 @@ const std::pair<size_t, size_t> AbstractDynamicMemPool::FreeIdleMemsByEagerFree(
 size_t AbstractDynamicMemPool::ReleaseFreeBlocks() {
   MS_LOG(INFO) << "Release free blocks start.";
   size_t release_free_size = 0;
-  for (auto &stream_id_allocator : stream_id_allocators_) {
+  for (const auto &stream_id_allocator : stream_id_allocators_) {
     release_free_size += stream_id_allocator.second->ReleaseFreeBlocks();
   }
   MS_LOG(INFO) << "Release free blocks size : " << release_free_size << ".";
@@ -1123,7 +1126,9 @@ size_t AbstractDynamicMemPool::TotalUsedMemStatistics() const { return mem_stat_
 
 size_t AbstractDynamicMemPool::TotalUsedByEventMemStatistics() const { return mem_stat_.used_by_event_size_; }
 
-size_t AbstractDynamicMemPool::TotalIdleMemStatistics() const { return mem_stat_.IdleSize(); }
+size_t AbstractDynamicMemPool::TotalIdleMemStatistics() const {
+  return TotalMemStatistics() - TotalUsedMemStatistics();
+}
 
 size_t AbstractDynamicMemPool::TotalEagerFreeMemStatistics() const { return mem_stat_.eager_free_size_; }
 
@@ -1139,7 +1144,7 @@ size_t AbstractDynamicMemPool::ActualPeakStatistics() const {
   }
 
   size_t peak_size = 0;
-  for (auto &stream_id_allocator : stream_id_allocators_) {
+  for (const auto &stream_id_allocator : stream_id_allocators_) {
     peak_size += stream_id_allocator.second->ActualPeakSize();
   }
   return peak_size;
@@ -1150,11 +1155,11 @@ std::map<std::string, std::size_t> AbstractDynamicMemPool::GetBlockStatistics() 
   size_t persistent_block_count = 0;
   size_t common_block_count = 0;
 
-  for (const auto &iter : stream_id_allocators_) {
-    if (iter.first.first) {
-      persistent_block_count += iter.second->mem_blocks_.size();
+  for (const auto &[key, buf_allocator_ptr] : stream_id_allocators_) {
+    if (key.from_persistent_mem) {
+      persistent_block_count += buf_allocator_ptr->mem_blocks_.size();
     } else {
-      common_block_count += iter.second->mem_blocks_.size();
+      common_block_count += buf_allocator_ptr->mem_blocks_.size();
     }
   }
   std::map<std::string, size_t> block_stats;
@@ -1169,9 +1174,9 @@ BlocksInfoPair AbstractDynamicMemPool::GetBlocksInfo() const {
   LockGuard lock(lock_);
   DeviceMemInfo common_block_infos;
   DeviceMemInfo persist_block_infos;
-  for (const auto &iter : stream_id_allocators_) {
-    if (!iter.first.first) {
-      const auto &mem_blocks = iter.second->mem_blocks_;
+  for (const auto &[key, buf_allocator_ptr] : stream_id_allocators_) {
+    if (!key.from_persistent_mem) {
+      const auto &mem_blocks = buf_allocator_ptr->mem_blocks_;
       for (const auto mem_block : mem_blocks) {
         std::map<std::string, size_t> common_block_info;
         common_block_info[kBlockMemorySize] = mem_block->size_;
@@ -1179,7 +1184,7 @@ BlocksInfoPair AbstractDynamicMemPool::GetBlocksInfo() const {
         common_block_infos[(std::string *)(mem_block->addr_)] = common_block_info;
       }
     } else {
-      const auto &mem_blocks = iter.second->mem_blocks_;
+      const auto &mem_blocks = buf_allocator_ptr->mem_blocks_;
       for (const auto mem_block : mem_blocks) {
         std::map<std::string, size_t> persist_block_info;
         persist_block_info[kBlockMemorySize] = mem_block->size_;
