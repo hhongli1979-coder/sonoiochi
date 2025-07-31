@@ -178,19 +178,23 @@ void LazyFusionFlags::RegisterFlags(std::map<std::string, std::string> *flag_map
   FlagRegister reg(flag_map);
 
   reg.AddFlag("dump_as_text", &dump_as_text);
+  reg.AddFlag("dump_dir", &dump_dir);
   reg.AddFlag("synchronize", &synchronize);
   reg.AddFlag("flush_threshold", &flush_threshold);
   reg.AddFlag("opt_level", &opt_level);
   reg.AddFlag("online_tuning", &online_tuning);
   reg.AddFlag("disable_ops", &disable_ops);
+  reg.AddFlag("enable_ops", &enable_ops);
   reg.AddFlag("enable_ops_only", &enable_ops_only);
 }
 
 std::string LazyFusionFlags::DumpAllFlags() const {
   nlohmann::json j;
   j["dump_as_text"] = dump_as_text;
+  j["dump_dir"] = dump_dir;
   j["synchronize"] = synchronize;
   j["disable_ops"] = disable_ops;
+  j["enable_ops"] = enable_ops;
   j["enable_ops_only"] = enable_ops_only;
   j["opt_level"] = opt_level;
   j["online_tuning"] = online_tuning;

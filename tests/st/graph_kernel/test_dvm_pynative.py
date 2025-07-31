@@ -14,6 +14,8 @@
 # ============================================================================
 
 import os
+import shutil
+import subprocess
 from tests.mark_utils import arg_mark
 
 
@@ -29,3 +31,34 @@ def test_fuse():
     ret = os.system("pytest -s {}/dvm_pynative.py::test_fuse".format(cur_path))
     os.environ.pop("MS_DEV_LAZY_FUSION_FLAGS")
     assert ret == 0
+
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+def test_op():
+    """
+    Feature: test dvm op precision
+    Description: pynative mode
+    Expectation: the result match with the expected result
+    """
+
+    def _delete_output_dir():
+        if os.path.isdir(output_data):
+            shutil.rmtree(output_data)
+
+    output_data = "./output_data"
+    _delete_output_dir()
+    os.makedirs(output_data)
+
+    non_default_ops = ["Dense", "MatMul", "MatMulExt", "BatchMatMul", "BatchMatMulExt"]
+    dvm_env = 'MS_DEV_LAZY_FUSION_FLAGS="--opt_level=1 --enable_ops={}"'.format(",".join(non_default_ops))
+    commands = [
+        "pytest -s dvm_op_pynative.py",
+        "{} pytest -s dvm_op_pynative.py".format(dvm_env)
+    ]
+    for command in commands:
+        try:
+            subprocess.run(command, shell=True, check=True, text=True)
+        except Exception as e:
+            _delete_output_dir()
+            raise e
+    _delete_output_dir()
