@@ -344,7 +344,7 @@ int32_t DeviceAddress::DecreaseDynamicRefCount(const std::string &op_object) {
 
 bool DeviceAddress::IsPtrValid() const {
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
-  return GetDevicePtr() != nullptr;
+  return GetDevicePtr() != nullptr || size() == 0;
 }
 
 bool DeviceAddress::IsNotNeedAlloc() const {

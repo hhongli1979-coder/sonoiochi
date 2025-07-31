@@ -715,7 +715,9 @@ void MemoryTraceManager::PickMemoryTrackInfoForGraph(uint32_t graph_id) {
 void MemoryTraceManager::AddKernelMemoryTraceBlock(const KernelMemoryTraceBlockPtr &block,
                                                    const DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(block);
-  MS_EXCEPTION_IF_NULL(block->start_);
+  if (MS_UNLIKELY(block->start_ == nullptr)) {
+    return;
+  }
   MS_EXCEPTION_IF_NULL(block->end_);
   (*kernel_memory_trace_blocks_)[device_context].emplace_back(block);
 }
