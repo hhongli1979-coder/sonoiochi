@@ -68,6 +68,8 @@ class EXPORT_WRAPPER HcclWatchDogManager {
     return instance;
   }
 
+  static bool Enable();
+
   void AddHandler(std::unique_ptr<HcclWatchDogHandler> handler) { (void)handles_.emplace_back(std::move(handler)); }
   uint32_t HandleSize() { return handles_.size(); }
   bool InitHandler(uint32_t idx);
@@ -89,6 +91,7 @@ class EXPORT_WRAPPER HcclWatchDogManager {
   ~HcclWatchDogManager();
   HcclWatchDogManager(const HcclWatchDogManager &) = delete;
   HcclWatchDogManager &operator=(const HcclWatchDogManager &) = delete;
+  static bool watchdog_;
   std::mutex handle_mutex_;
   std::vector<std::unique_ptr<HcclWatchDogHandler>> handles_;
 };

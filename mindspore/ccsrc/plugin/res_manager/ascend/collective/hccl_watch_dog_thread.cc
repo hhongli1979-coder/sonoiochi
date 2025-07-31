@@ -17,9 +17,9 @@
 #include "plugin/res_manager/ascend/collective/hccl_watch_dog_thread.h"
 #include <signal.h>
 #include "plugin/res_manager/ascend/hccl_adapter/hccl_adapter.h"
-#include "runtime/hardware/device_context_manager.h"
 #include "utils/convert_utils_base.h"
 #include "utils/ms_utils.h"
+#include "include/backend/distributed/collective/collective_manager.h"
 
 namespace mindspore {
 namespace device {
@@ -28,6 +28,17 @@ namespace {
 // check exception in every 2s
 constexpr int64_t kQueryFrequency = 2000;
 }  // namespace
+
+bool HcclWatchDogManager::watchdog_ = true;
+bool HcclWatchDogManager::Enable() {
+  static auto enable = ([]() -> bool {
+    const auto enable = common::GetEnv("MS_ENABLE_THM");
+    MS_LOG(INFO) << "MS_ENABLE_THM: " << enable;
+    watchdog_ = enable.find("hccl_watchdog:0") == std::string::npos;
+    return watchdog_;
+  })();
+  return enable;
+}
 
 bool HcclWatchDogManager::InitHandler(uint32_t idx) {
   if (handles_.empty() || idx > handles_.size() || idx <= 0) {
@@ -144,16 +155,12 @@ void HcclWatchDogHandler::DoProcess() {
 
 void HcclWatchDogHandler::WatchDogProcess() {
   MS_LOG(INFO) << "WatchDogProcess start, rank id: " << rank_id_ << ", group name: " << group_name_;
-  if (!(common::GetEnv(kSimulationLevel).empty() && common::UseHostCollective() &&
-        !hccl::HcclAdapter::GetInstance().UseHcclCM())) {
-    MS_LOG(INFO) << "No need watch dog, return!";
-    return;
-  }
   try {
     DoProcess();
   } catch (const std::exception &e) {
     auto msg = e.what();
-    MS_LOG(ERROR) << "HcclWatchDog thread catch exception: " << msg << ".Try to kill this process by SIGTERM.";
+    MS_LOG(ERROR) << "HcclWatchDog thread catch exception: " << msg
+                  << ".Try to kill this process by SIGTERM. Node:" << common::GetEnv(distributed::kEnvWorkerIp);
     (void)killpg(getpid(), SIGTERM);
   }
   exit_.store(true, std::memory_order_acq_rel);
