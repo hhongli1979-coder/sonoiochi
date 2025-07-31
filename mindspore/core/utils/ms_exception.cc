@@ -117,6 +117,7 @@ bool UCEException::enable_arf() { return arf_env_ && is_graph_pipeline_compiled_
 bool UCEException::IsEnableUCE() {
   static bool is_enable_uce = []() {
     auto tftEnv = common::GetEnv("MS_ENABLE_TFT");
+    MS_LOG(WARNING) << "MS_ENABLE_TFT=" << tftEnv;
     constexpr std::string_view optUCE = "UCE:1";
     if (!tftEnv.empty() && (tftEnv.find(optUCE) != std::string::npos)) {
       MS_LOG(WARNING) << "MS_ENABLE_TFT=" << tftEnv << ", UCE enabled.";
@@ -130,6 +131,7 @@ bool UCEException::IsEnableUCE() {
 bool UCEException::IsEnableHCCE() {
   static bool is_enable_hcce = []() {
     auto tftEnv = common::GetEnv("MS_ENABLE_TFT");
+    MS_LOG(WARNING) << "MS_ENABLE_TFT=" << tftEnv;
     constexpr std::string_view optHCCE = "HCCE:1";
     if (!tftEnv.empty() && (tftEnv.find(optHCCE) != std::string::npos)) {
       MS_LOG(WARNING) << "MS_ENABLE_TFT=" << tftEnv << ", HCCE enabled.";
