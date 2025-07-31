@@ -26,10 +26,41 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+#ifdef ENABLE_ATB
+namespace {
+bool RunBroadcastWithATB(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_tensor, const Int64ImmPtr &src,
+                         const Int64ImmPtr &rank_id) {
+  auto src_imm = GetValue<int64_t>(src);
+  auto local_rank = GetValue<int64_t>(rank_id);
+  if (local_rank == src_imm) {
+    PyBoostUtils::MallocOpInputs(op->device_context(), input_tensor);
+  } else {
+    PyBoostUtils::MallocOpOutputs(op->device_context(), {input_tensor});
+  }
+
+  atb::infer::BroadcastParam param = {
+    .rank = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_id()),
+    .rankSize = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_size()),
+    .rankRoot = 0,
+    .backend = "lccl"};
+
+  bool atb_succ =
+    LaunchAtbSync("broadcast", &param, op->device_context(), op->stream_id(), {input_tensor}, {op->output(0)});
+  return atb_succ;
+}
+}  // namespace
+#endif
+
 void DistCommBroadcastAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &tensor,
                                       const Int64ImmPtr &src, const Int64ImmPtr &rank_id, const StringImmPtr &group) {
   PyBoostUtils::PrepareOpInputs(op->device_context(), kDefaultStreamIndex, tensor);
   op->set_outputs({tensor});
+
+#ifdef ENABLE_ATB
+  if (RunBroadcastWithATB(op, tensor, src, rank_id)) {
+    return;
+  }
+#endif
 
   auto run_func = [op, tensor, src, rank_id, group]() {
     auto device_context = op->device_context();
