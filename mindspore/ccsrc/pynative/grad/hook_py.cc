@@ -17,8 +17,10 @@
 #include "pynative/grad/hook_py.h"
 #include <memory>
 #include <string>
+#include <utility>
 #include "include/common/utils/tensor_py.h"
 #include "include/common/pynative/adapter.h"
+#include "include/common/pynative/hook.h"
 #include "pipeline/jit/ps/pipeline.h"
 #include "runtime/pipeline/pipeline.h"
 #include "pynative/grad/grad_utils.h"
@@ -43,8 +45,9 @@ BackwardNodePtr BuildAutoGradMeta(const tensor::TensorPtr &tensor) {
     MS_LOG(DEBUG) << "Create leaf node for: " << tensor->ToString();
     auto_grad_meta_data = std::make_shared<AutoGradMetaData>();
     auto fn = std::make_shared<autograd::LeafNode>(
-      tensor->param_info() != nullptr ? tensor->param_info()->name() : "register_hook_input", tensor->shape(),
-      tensor->Dtype(), tensor->is_parameter());
+      tensor->param_info() != nullptr ? tensor->param_info()->name() : "register_hook_input_" + tensor->id(), tensor,
+      tensor->shape(), tensor->Dtype(), tensor->is_parameter());
+    auto_grad_meta_data->set_requires_grad(true);
     auto_grad_meta_data->set_grad_node(fn);
     tensor->set_auto_grad_meta_data(auto_grad_meta_data);
     return fn;
@@ -56,32 +59,6 @@ BackwardNodePtr BuildAutoGradMeta(const tensor::TensorPtr &tensor) {
   return grad_node;
 }
 }  // namespace
-
-PyTensorBackwardNodePreHook::PyTensorBackwardNodePreHook(const py::function &hook_fn, size_t output_idx)
-    : hook_fn_(hook_fn), output_idx_(output_idx) {}
-
-PyTensorBackwardNodePreHook::~PyTensorBackwardNodePreHook() {
-  py::gil_scoped_acquire gil;
-  hook_fn_ = py::object();
-}
-
-void PyTensorBackwardNodePreHook::operator()(ValuePtrList *grad) {
-  if (output_idx_ >= grad->size()) {
-    MS_LOG(EXCEPTION) << "PyTensor hook output_idx out of range";
-  }
-
-  py::gil_scoped_acquire gil;
-  const auto py_grad = CValueToPybindObj((*grad)[output_idx_]);
-  const auto ret = hook_fn_(py_grad);
-  if (!ret.is_none()) {
-    if (tensor::IsTensorPy(ret)) {
-      (*grad)[output_idx_] = tensor::ConvertToTensor(ret);
-    } else {
-      MS_LOG(EXCEPTION) << "Tensor hook should be return Tensor, but get type: "
-                        << py::str(ret.get_type().attr("__name__")).cast<std::string>() << ".";
-    }
-  }
-}
 
 uint64_t RegisterHook::RegisterTensorBackwardHook(const tensor::TensorPtr &tensor, const py::function &hook) {
   ++unique_id_;
