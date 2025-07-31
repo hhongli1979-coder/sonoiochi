@@ -40,7 +40,6 @@
 #include "plugin/res_manager/ascend/ascend_res_manager.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_memory_adapter.h"
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
-#include "plugin/res_manager/ascend/ascend_device_address/ascend_device_address.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "ge/ge_graph_compile_summary.h"
 #include "op_proto/inc/array_ops.h"
@@ -257,8 +256,9 @@ void SetOutput(GeDeviceResManagerPtr res_manager, GeTensor *ge_output, const Anf
     }
     output_addr->set_from_mem_pool(true);
     output_addr->set_ptr(mem);
-    auto *ascend_addr = dynamic_cast<device::ascend::AscendDeviceAddress *>(output_addr.get());
+    auto *ascend_addr = output_addr.get();
     MS_EXCEPTION_IF_NULL(ascend_addr);
+    ascend_addr->SetDeviceType(device::DeviceType::kAscend);
     auto tensor = tensor::from_spec(ascend_addr->type_id(), ascend_addr->GetShapeVector(), device::DeviceType::kCPU);
     MS_EXCEPTION_IF_NULL(tensor);
     MS_EXCEPTION_IF_NULL(tensor->device_address());
@@ -351,9 +351,9 @@ void GeGraphExecutor::SetFlagIgnoreDevicePtr(const FuncGraphPtr &graph) {
   for (const auto &param_node : param_list) {
     MS_EXCEPTION_IF_NULL(param_node);
     if (param_node->has_user_data(backend::ge_backend::kNoNeedAllocDeviceAddress)) {
-      auto output_addr = AnfAlgo::GetMutableOutputAddr(param_node, 0, false);
-      MS_EXCEPTION_IF_NULL(output_addr);
-      output_addr->UpdateFlag(device::kDeviceAddressFlagIgnoreDevicePtr);
+      auto output_kernel_tensor = AnfAlgo::GetOutputKernelTensor(param_node, 0, false);
+      MS_EXCEPTION_IF_NULL(output_kernel_tensor);
+      output_kernel_tensor->UpdateFlag(device::kDeviceAddressFlagIgnoreDevicePtr);
       MS_LOG(INFO) << "Node " << param_node->fullname_with_scope()
                    << " does not need device memory, so set kDeviceAddressFlagIgnoreDevicePtr.";
     }

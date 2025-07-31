@@ -216,7 +216,7 @@ void ExitActor::IncreaseNewRefCounts(OpContext<KernelTensor> *const context) {
       // Update the real used device context by the input data.
       if (device_contexts_[i]->GetDeviceType() != input_device_tensor->GetDeviceType()) {
         device_contexts_[i] = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-          {input_device_tensor->device_name(), input_device_tensor->device_id()});
+          {device::GetDeviceNameByType(input_device_tensor->GetDeviceType()), input_device_tensor->device_id()});
         MS_LOG(INFO) << "Update device context type to:" << device_contexts_[i]->GetDeviceType();
       }
       device_contexts_[i]->device_res_manager_->FreeMemory(input_device_tensor);
@@ -369,7 +369,7 @@ void ExitActor::CopyDeviceAddress(OpContext<KernelTensor> *const context) {
     MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
     if (device_context->GetDeviceType() != input_device_tensor->GetDeviceType()) {
       device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {input_device_tensor->device_name(), input_device_tensor->device_id()});
+        {device::GetDeviceNameByType(input_device_tensor->GetDeviceType()), input_device_tensor->device_id()});
       MS_LOG(INFO) << "Update device context type to:" << device_context->GetDeviceType();
     }
 
@@ -386,7 +386,8 @@ void ExitActor::CopyDeviceAddress(OpContext<KernelTensor> *const context) {
     MS_LOG(DEBUG) << "Actor:" << GetAID() << " create new kernel tensor:" << new_kernel_tensor->ToString();
     (void)created_kernel_tensors_.emplace_back(new_kernel_tensor);
     (void)new_kernel_tensors.emplace_back(new_kernel_tensor);
-    new_device_tensor->set_need_sync_user_data(input_device_tensor->need_sync_user_data());
+    new_kernel_tensor->set_need_sync_user_data(input_kernel_tensors_[i]->need_sync_user_data());
+    new_kernel_tensor->set_managed_by_somas(input_kernel_tensors_[i]->managed_by_somas());
     new_device_tensor->SetNodeIndex(node_with_index.first, node_with_index.second);
     new_device_tensor->set_from_persistent_mem(input_device_tensor->from_persistent_mem());
 
@@ -432,9 +433,7 @@ void ExitActor::CopyDeviceAddress(OpContext<KernelTensor> *const context) {
         << "Kernel tensor copy store replace kernel tensor:" << input_kernel_tensors_[i]->ToString()
         << " to:" << new_kernel_tensor->ToString() << " for actor:" << GetAID();
       KernelTensorCopyStore::GetInstance().Replace(input_kernel_tensors_[i].get(), new_kernel_tensor.get());
-      if (new_device_tensor->deleter() == nullptr) {
-        new_device_tensor->set_from_mem_pool(true);
-      }
+      new_device_tensor->set_from_mem_pool(true);
     }
     MS_LOG(DEBUG) << GetAID().Name() << " creates the dynamic ref device address:" << new_device_tensor.get()
                   << ", ptr:" << new_device_tensor->GetPtr()

@@ -31,65 +31,24 @@ void GPUMemCopyManager::Init() {
 }
 
 void GPUMemCopyManager::AddMemSwapOutTask(const DeviceAddressPtr &device_address, const HostAddress &host_addr) {
-  MS_EXCEPTION_IF_NULL(device_address);
-  MS_EXCEPTION_IF_NULL(host_addr.addr);
-  CudaDeviceStream event = nullptr;
-  CHECK_OP_RET_WITH_EXCEPT(CudaDriver::ConstructEvent(&event, cudaEventDisableTiming), "Failed to create CUDA event.");
-  DeviceMemPtr device_ptr = const_cast<DeviceMemPtr>(device_address->GetPtr());
-  MS_EXCEPTION_IF_NULL(device_ptr);
-  device_address->set_status(DeviceAddressStatus::kInDeviceToHost);
-
-  CHECK_OP_RET_WITH_EXCEPT(
-    CudaDriver::CopyDeviceMemToHostAsync(host_addr.addr, device_ptr, host_addr.size, swap_out_stream_),
-    "Failed to copy device memory to host.");
-
-  CHECK_OP_RET_WITH_EXCEPT(CudaDriver::RecordEvent(event, swap_out_stream_),
-                           "Failed to record CUDA event to swap out stream.");
-  (void)swap_out_queue_.emplace(device_address, event);
+  MS_LOG(EXCEPTION) << "Not supported.";
 }
 
 void GPUMemCopyManager::AddMemSwapInTask(const DeviceAddressPtr &device_address, const HostAddress &host_addr,
                                          bool profiling, float *cost_time) {
   MS_EXCEPTION_IF_NULL(device_address);
   MS_EXCEPTION_IF_NULL(host_addr.addr);
-  CudaDeviceStream start = nullptr;
-  CudaDeviceStream end = nullptr;
-  if (profiling) {
-    CHECK_OP_RET_WITH_EXCEPT(CudaDriver::ConstructEvent(&start), "Failed to create CUDA event.");
-    CHECK_OP_RET_WITH_EXCEPT(CudaDriver::ConstructEvent(&end), "Failed to create CUDA event.");
-    CHECK_OP_RET_WITH_EXCEPT(CudaDriver::RecordEvent(start, swap_in_stream_),
-                             "Failed to record CUDA event to swap in stream.");
-  } else {
-    CHECK_OP_RET_WITH_EXCEPT(CudaDriver::ConstructEvent(&end, cudaEventDisableTiming), "Failed to create CUDA event.");
-  }
-  DeviceMemPtr device_ptr = const_cast<DeviceMemPtr>(device_address->GetPtr());
-  MS_EXCEPTION_IF_NULL(device_ptr);
-  device_address->set_status(DeviceAddressStatus::kInHostToDevice);
-
-  CHECK_OP_RET_WITH_EXCEPT(
-    CudaDriver::CopyHostMemToDeviceAsync(device_ptr, host_addr.addr, host_addr.size, swap_in_stream_),
-    "Failed to copy host memory to device.");
-  CHECK_OP_RET_WITH_EXCEPT(CudaDriver::RecordEvent(end, swap_in_stream_),
-                           "Failed to record CUDA event to swap in stream.");
-  if (profiling) {
-    CHECK_OP_RET_WITH_EXCEPT(CudaDriver::SyncEvent(start), "Failed to sync event.");
-    CHECK_OP_RET_WITH_EXCEPT(CudaDriver::SyncEvent(end), "Failed to sync event.");
-    CHECK_OP_RET_WITH_EXCEPT(CudaDriver::ElapsedTime(cost_time, start, end), "Failed to record elapsed time.");
-    CHECK_OP_RET_WITH_EXCEPT(CudaDriver::DestroyEvent(start), "Failed to destroy event.");
-  }
-  (void)swap_in_queue_.emplace(device_address, end);
+  MS_LOG(EXCEPTION) << "Not supported.";
 }
 
 void GPUMemCopyManager::AddMemSwapOutTaskMock(const DeviceAddressPtr &device_address) {
   MS_EXCEPTION_IF_NULL(device_address);
-  device_address->set_status(DeviceAddressStatus::kInDeviceToHost);
-  (void)swap_out_queue_mock_.emplace(device_address);
+  MS_LOG(EXCEPTION) << "Not supported.";
 }
 
 void GPUMemCopyManager::AddMemSwapInTaskMock(const DeviceAddressPtr &device_address) {
   MS_EXCEPTION_IF_NULL(device_address);
-  device_address->set_status(DeviceAddressStatus::kInHostToDevice);
-  (void)swap_in_queue_mock_.emplace(device_address);
+  MS_LOG(EXCEPTION) << "Not supported.";
 }
 
 bool GPUMemCopyManager::SyncMemCopyStream(SwapKind swap_kind) {
