@@ -24,6 +24,7 @@
 #include "runtime/device/res_manager/hal_res_base.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
 #include "runtime/device/res_manager/swap_manager.h"
+#include "plugin/res_manager/gpu/device/gpu_memory_manager.h"
 
 namespace mindspore {
 namespace device {

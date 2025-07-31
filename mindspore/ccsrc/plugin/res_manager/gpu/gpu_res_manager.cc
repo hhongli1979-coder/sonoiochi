@@ -19,7 +19,6 @@
 #include <utility>
 #include <vector>
 #include <string>
-#include "plugin/res_manager/gpu/device/gpu_memory_manager.h"
 #include "plugin/res_manager/gpu/device_context_conf/op_precision_conf.h"
 #include "plugin/res_manager/gpu/device_context_conf/op_tuning_conf.h"
 #include "plugin/res_manager/gpu/device/gpu_device_manager.h"
