@@ -1699,8 +1699,13 @@ def set_ps_context(**kwargs):
         config_file_path (str): Configuration file path used by recovery, parameter server training mode only
                                    supports Server disaster recovery currently. Default: ``''`` .
         enable_ssl (bool): Set PS SSL mode enabled or disabled. Default: ``False``.
+<<<<<<< HEAD
+                           There might be risk when this is set to False.
+                           It is user's responsibility to ensure the network environment is safe.
+=======
                            When set to False, users need to review and confirm the security of network environment
                            where the distributed job is located.
+>>>>>>> upstream/master
         client_password (str): Password to decrypt the secret key stored in the client certificate. Default: ``''`` .
         server_password (str): Password to decrypt the secret key stored in the server certificate. Default: ``''`` .
 

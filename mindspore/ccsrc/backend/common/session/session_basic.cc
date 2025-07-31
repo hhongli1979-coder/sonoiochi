@@ -61,8 +61,8 @@
 #endif
 #include "backend/common/session/session_factory.h"
 #ifdef ENABLE_DEBUGGER
-#include "debug/tensor_load.h"
-#include "debug/debugger/proto_exporter.h"
+#include "debug/datadump/tensor_load.h"
+#include "debug/datadump/debugger/proto_exporter.h"
 #endif
 #include "include/backend/debug/debugger/proto_exporter.h"
 #ifdef ENABLE_DUMP_IR
