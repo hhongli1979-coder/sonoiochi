@@ -26,12 +26,40 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+#ifdef ENABLE_ATB
+namespace {
+bool RunAllReduceWithATB(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_tensor,
+                         const StringImmPtr &op_type) {
+  PyBoostUtils::MallocOpInputs(op->device_context(), input_tensor);
+  PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
+
+  std::string op_type_str = GetValue<std::string>(op_type);
+  atb::infer::AllReduceParam param = {
+    .rank = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_id()),
+    .rankSize = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_size()),
+    .rankRoot = 0,
+    .allReduceType = op_type_str,
+    .backend = "lccl"};
+
+  bool atb_succ =
+    LaunchAtbSync("all_reduce", &param, op->device_context(), op->stream_id(), {input_tensor}, {op->output(0)});
+  return atb_succ;
+}
+}  // namespace
+#endif
+
 void DistCommAllReduceAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_tensor,
                                       const StringImmPtr &op_type, const StringImmPtr &group) {
   OpRunner::InferOpOutput(op, input_tensor, op_type, group);
 
   PyBoostUtils::PrepareOpInputs(op->device_context(), kDefaultStreamIndex, input_tensor);
   op->set_outputs({input_tensor});
+
+#ifdef ENABLE_ATB
+  if (RunAllReduceWithATB(op, input_tensor, op_type)) {
+    return;
+  }
+#endif
 
   auto run_func = [op, input_tensor, op_type, group]() {
     PyBoostUtils::MallocOpInputs(op->device_context(), input_tensor);
