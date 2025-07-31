@@ -440,8 +440,8 @@ bool SkipOrResetSyncAction(bool need_reset) {
   return false;
 }
 
-std::vector<std::tuple<std::string, int, std::string>> GetPythonStack() {
-  std::vector<std::tuple<std::string, int, std::string>> all_stacks;
+std::vector<CodeLocation> GetPythonStack() {
+  std::vector<CodeLocation> all_stacks;
 #if !defined(BUILD_LITE)
   try {
     const size_t func_name_index = 2;
@@ -457,10 +457,11 @@ std::vector<std::tuple<std::string, int, std::string>> GetPythonStack() {
       }
 
       // frame_info: (filename, line number, function name, code_context)
-      std::string file_name = frame_info[0].cast<std::string>();
+      auto file_name = frame_info[0].cast<std::string>();
       int line_number = frame_info[1].cast<int>();
-      std::string func_name = frame_info[func_name_index].cast<std::string>();
-      (void)all_stacks.emplace_back(std::tuple(file_name, line_number, func_name));
+      auto func_name = frame_info[func_name_index].cast<std::string>();
+      auto expr = frame_info[3].cast<std::string>();
+      (void)all_stacks.emplace_back(CodeLocation(file_name, line_number, func_name, expr));
     }
   } catch (const std::exception &e) {
     MS_LOG(ERROR) << "Error while accessing Python stack: " << e.what();
@@ -472,12 +473,9 @@ std::vector<std::tuple<std::string, int, std::string>> GetPythonStack() {
 
 std::string GetPythonStackStr() {
   const auto &stacks = GetPythonStack();
-  const size_t func_name_index = 2;
-
   std::stringstream ss;
   for (const auto &stack_info : stacks) {
-    ss << "File:" << std::get<0>(stack_info) << ";Line:" << std::get<1>(stack_info)
-       << ";Function:" << std::get<func_name_index>(stack_info) << '|';
+    ss << "File:" << stack_info.file << ";Line:" << stack_info.line << ";Function:" << stack_info.func_name << '|';
   }
   return ss.str();
 }

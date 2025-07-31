@@ -52,6 +52,21 @@ class TensorMeta {
   bool is_default_{false};
 };
 
+class PythonStackRecoder {
+public:
+  static PythonStackRecoder &Instance();
+  PythonStackRecoder() = default;
+  PythonStackRecoder(const PythonStackRecoder &) = delete;
+  PythonStackRecoder &operator=(const PythonStackRecoder &) & = delete;
+  void RecordPythonStack();
+  void SaveStackFile(const std::string &file_name);
+
+private:
+  void Clear() { stack_oss_.clear(); }
+  std::ostringstream stack_oss_;
+};
+
+
 class BpropCallback final : public expander::bprop::PynativeCallback {
  public:
   BpropCallback(const PrimitivePtr &prim, ValuePtrList *inputs, ValuePtr *output)
