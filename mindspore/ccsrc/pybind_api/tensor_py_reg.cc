@@ -178,6 +178,14 @@ static PyObject *TensorPython_get_nbytes(PyObject *self, void *) {
   HANDLE_MS_EXCEPTION_END
 }
 
+static PyObject *TensorPython_get_ndim(PyObject *self, void *) {
+  HANDLE_MS_EXCEPTION
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  ssize_t ndim = obj->value.GetBaseTensor()->data().ndim();  // use data().ndim()
+  return PyLong_FromSsize_t(ndim);
+  HANDLE_MS_EXCEPTION_END
+}
+
 static PyObject *TensorPython_get_strides(PyObject *self, void *) {
   HANDLE_MS_EXCEPTION
   PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
@@ -450,6 +458,21 @@ static PyGetSetDef PyTensorPython_getseters[] = {
                                     >>> data.nbytes
                                     4
                                 )mydelimiter",
+   nullptr},
+  {"ndim", (getter)TensorPython_get_ndim, nullptr, R"mydelimiter(
+                              Get the number of tensor dimensions.
+
+                              Returns:
+                                  ndim, the number of tensor dimensions.
+
+                              Examples:
+                                  >>> from mindspore import Tensor
+                                  >>> import numpy as np
+                                  >>> x = Tensor(np.array([[1, 2], [3, 4]]))
+                                  >>> output = x.ndim
+                                  >>> print(output)
+                                  2
+                              )mydelimiter",
    nullptr},
   {"_strides", (getter)TensorPython_get_strides, nullptr, R"mydelimiter(
                                 Get the tensor's tuple of bytes to step in each dimension
