@@ -1269,6 +1269,61 @@ static PyObject *TensorPython_GetDataPtr(PyObject *self, PyObject *args, PyObjec
   HANDLE_MS_EXCEPTION_END
 }
 
+std::vector<int64_t> GetTupleOrListValue(PyObject *py_obj) {
+  std::vector<int64_t> ret;
+  if (PyTuple_Check(py_obj)) {
+    for (Py_ssize_t i = 0; i < PyTuple_Size(py_obj); ++i) {
+      PyObject *item = PyTuple_GET_ITEM(py_obj, i);
+      ret.push_back(static_cast<int64_t>(PyLong_AsLong(item)));
+    }
+  } else if (PyList_Check(py_obj)) {
+    for (Py_ssize_t i = 0; i < PyList_Size(py_obj); ++i) {
+      PyObject *item = PyList_GetItem(py_obj, i);
+      ret.push_back(static_cast<int64_t>(PyLong_AsLong(item)));
+    }
+  }
+
+  return ret;
+}
+
+static PyObject *TensorPython_set_(PyObject *self, PyObject *args, PyObject *kwargs) {
+  HANDLE_MS_EXCEPTION
+  PyObject *tensor_obj;
+  if (self != nullptr) {
+    tensor_obj = self;
+  } else if (!PyArg_ParseTuple(args, "O", &tensor_obj)) {
+    return nullptr;
+  }
+  uintptr_t data_ptr;
+  PyObject *shape_obj = Py_None;
+  PyObject *stride_obj = Py_None;
+  size_t storage_offset = 0;
+  size_t storage_size = 0;
+  std::optional<ShapeVector> shape = std::nullopt;
+  std::optional<std::vector<int64_t>> strides = std::nullopt;
+
+  static const char *kwlist[] = {"data_ptr", "storage_size", "storage_offset", "shape", "stride", nullptr};
+  if (!PyArg_ParseTupleAndKeywords(args, kwargs, "Ki|iOO", const_cast<char **>(kwlist), &data_ptr, &storage_size,
+                                   &storage_offset, &shape_obj, &stride_obj)) {
+    return nullptr;
+  }
+
+  if (shape_obj != Py_None) {
+    shape = GetTupleOrListValue(shape_obj);
+  }
+
+  if (stride_obj != Py_None) {
+    strides = GetTupleOrListValue(stride_obj);
+  }
+
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)tensor_obj;
+  auto tensorTmp = tensor->value.GetTensor();
+  TensorPybind::SetDataPtrWithStorageInfo(tensorTmp, data_ptr, storage_size, storage_offset, shape, strides);
+
+  Py_RETURN_NONE;
+  HANDLE_MS_EXCEPTION_END
+}
+
 static PyObject *TensorPython_NeedContiguous(PyObject *self, PyObject *args, PyObject *kwargs) {
   HANDLE_MS_EXCEPTION
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
@@ -1657,6 +1712,7 @@ static PyMethodDef Tensor_methods[] = {
                                     RuntimeError: The storage of the tensor does not exist on Ascend.
                                 )mydelimiter"},
   {"_data_ptr", (PyCFunction)TensorPython_GetDataPtr, METH_VARARGS, "get Data ptr."},
+  {"set_", (PyCFunction)TensorPython_set_, METH_VARARGS | METH_KEYWORDS, "Set tensor with data ptr."},
   {"_need_contiguous", (PyCFunction)TensorPython_NeedContiguous, METH_VARARGS | METH_KEYWORDS, "need Contiguous."},
   {"_load", (PyCFunction)TensorPython_SetLoad, METH_VARARGS, "SetLoad."},
   {NULL, NULL, 0, NULL}};

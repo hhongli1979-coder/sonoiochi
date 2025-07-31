@@ -184,6 +184,10 @@ class FRONTEND_EXPORT TensorPybind {
 
   static void SetDeviceAddress(const TensorPtr &tensor, uintptr_t addr, const ShapeVector &shape,
                                const TypePtr type_ptr);
+  
+  static void SetDataPtrWithStorageInfo(const TensorPtr &tensor, uintptr_t addr, size_t storage_size,
+    size_t storage_offset, const std::optional<ShapeVector> &shape,
+    const std::optional<std::vector<int64_t>> &strides);
 
   static uintptr_t DataPtr(const TensorPtr &tensor);
 
