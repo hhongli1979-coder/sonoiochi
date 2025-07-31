@@ -26,6 +26,7 @@
 #include <windows.h>
 #endif
 
+#include "ir/tensor_new.h"
 #include "pipeline/jit/ps/parse/data_converter.h"
 #include "backend/graph_compiler/transform.h"
 #include "backend/common/pass/erase_invalid_micro_depend.h"
@@ -71,132 +72,10 @@
 #include "include/common/runtime_conf/thread_bind_core.h"
 
 #include "include/backend/distributed/collective/collective_manager.h"
-#include "include/backend/distributed/collective/collect_hccl_init_info.h"
 
 namespace mindspore {
 namespace backend {
 namespace ms_backend {
-
-int GetHcclBuffsizeFromEnv(const std::string &env_name) {
-  std::string hccl_buffer_size_env = common::GetEnv(env_name);
-  const int DEFAULT_HCCL_BUFFER_SIZE = 200;
-  int hccl_buffer_size = DEFAULT_HCCL_BUFFER_SIZE;
-  if (!hccl_buffer_size_env.empty()) {
-    MS_LOG(INFO) << "The value of " << env_name << " is: " << hccl_buffer_size_env;
-    try {
-      hccl_buffer_size = stoi(hccl_buffer_size_env);
-    } catch (const std::exception &e) {
-      MS_LOG(EXCEPTION) << "Invalid argument: " << e.what() << " when parse " << hccl_buffer_size_env;
-    }
-    if (hccl_buffer_size < 0) {
-      MS_LOG(EXCEPTION) << "the value of `HCCL_BUFFSIZE` must be greater than zero.";
-    }
-  }
-  return hccl_buffer_size;
-}
-
-std::map<std::string, std::vector<CNodePtr>> CollectCommOps(const FuncGraphPtr &root_graph) {
-  std::map<std::string, std::vector<CNodePtr>> comm_ops_group;
-  const auto &sub_graphs = root_graph->manager()->func_graphs_used_total(root_graph);
-  FuncGraphSet all_graphs = sub_graphs;
-  all_graphs.insert(root_graph);
-  for (const auto &func_graph : all_graphs) {
-    auto nodes = func_graph->nodes();
-    for (auto node : nodes) {
-      if (!node->isa<CNode>()) {
-        continue;
-      }
-      auto cnode = node->cast<CNodePtr>();
-      if (common::AnfAlgo::IsCommunicationOp(cnode) && common::AnfAlgo::HasNodeAttr(kAttrGroup, cnode)) {
-        auto group_name = common::AnfAlgo::GetNodeAttr<std::string>(cnode, kAttrGroup);
-        if (comm_ops_group.find(group_name) == comm_ops_group.end()) {
-          comm_ops_group[group_name] = {cnode};
-        } else {
-          comm_ops_group[group_name].emplace_back(cnode);
-        }
-      }
-    }
-  }
-  return comm_ops_group;
-}
-
-void InitCommGroup(const FuncGraphPtr &root_graph) {
-  auto comm_ops_group = CollectCommOps(root_graph);
-  int32_t default_size = GetHcclBuffsizeFromEnv("HCCL_BUFFSIZE");
-  int32_t p2p_size = GetHcclBuffsizeFromEnv("MS_DEV_P2P_HCCL_BUFFSIZE");
-  int32_t all2all_size = GetHcclBuffsizeFromEnv("MS_DEV_ALL2ALL_HCCL_BUFFSIZE");
-  auto instance = distributed::collective::CollectHcclInitInfo::GetInstance();
-  auto init_order = instance->GetInitOrder();
-  if (init_order.size() == 0) {
-    return;
-  }
-  for (auto group_name : init_order) {
-    size_t init_hccl_buffsize = static_cast<size_t>(default_size);
-    if (comm_ops_group[group_name].size() == 0) {
-      const int DEFAULT_HCCL_BUFFER_SIZE = 200;
-      init_hccl_buffsize = DEFAULT_HCCL_BUFFER_SIZE;
-      MS_LOG(INFO) << "There are no communication ops in the group: " << group_name
-                   << ", HCCL_BUFFSIZE: " << init_hccl_buffsize << " MB.";
-    } else {
-      std::string env_name = "HCCL_BUFFSIZE";
-      bool is_dynamic = false;
-      bool is_p2p = true;
-      size_t max_comm_size = 0;
-      for (auto comm_node : comm_ops_group[group_name]) {
-        if (common::AnfAlgo::IsDynamicShape(comm_node)) {
-          is_dynamic = true;
-          is_p2p = false;
-          max_comm_size = 0;
-          MS_LOG(INFO) << "There are dynamic shape operators in group " << group_name
-                       << ", and you cannot obtain the max communication size";
-          break;
-        } else {
-          for (size_t idx = 0; idx < common::AnfAlgo::GetInputNum(comm_node); ++idx) {
-            size_t type_size =
-              GetTypeByte(TypeIdToType(common::AnfAlgo::GetPrevNodeOutputInferDataType(comm_node, idx)));
-            ShapeVector inp_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(comm_node, idx);
-            size_t cure_size = type_size * SizeOf(inp_shape);
-            max_comm_size = max_comm_size > cure_size ? max_comm_size : cure_size;
-          }
-          for (size_t idx = 0; idx < AnfAlgo::GetOutputElementNum(comm_node); ++idx) {
-            size_t type_size = GetTypeByte(TypeIdToType(common::AnfAlgo::GetOutputInferDataType(comm_node, idx)));
-            ShapeVector out_shape = common::AnfAlgo::GetOutputInferShape(comm_node, idx);
-            size_t cure_size = type_size * SizeOf(out_shape);
-            max_comm_size = max_comm_size > cure_size ? max_comm_size : cure_size;
-          }
-        }
-        auto node_name = AnfUtils::GetCNodeName(comm_node);
-        bool is_invalid_p2p = (p2p_size < 0 || (node_name != "Send" && node_name != "Receive"));
-        is_p2p = !is_invalid_p2p;
-        std::regex all2all("all2all", std::regex_constants::icase);
-        if (all2all_size > 0 && std::regex_search(node_name, all2all)) {
-          init_hccl_buffsize = static_cast<size_t>(all2all_size);
-          env_name = "MS_DEV_ALL2ALL_HCCL_BUFFSIZE";
-        }
-      }
-      if (!is_dynamic) {
-        size_t max_size_mb = static_cast<size_t>(static_cast<float>(max_comm_size) / 1024 / 1024) + 1;
-        MS_LOG(INFO) << "In group: " << group_name << ", the max communication size is " << max_size_mb << " MB.";
-      }
-      if (is_p2p) {
-        init_hccl_buffsize = static_cast<size_t>(p2p_size);
-        env_name = "MS_DEV_P2P_HCCL_BUFFSIZE";
-      }
-      MS_LOG(INFO) << "For group: " << group_name << ", the hccl_buffsize is inited by " << env_name
-                   << ", and the value is " << init_hccl_buffsize << " MB.";
-    }
-    distributed::collective::CollectiveManager::instance()->SubmitCreateDeviceCommTask(group_name, init_hccl_buffsize);
-    if (!distributed::collective::CollectiveManager::instance()->WaitCommInitDone(group_name)) {
-      MS_LOG(EXCEPTION) << "Failed to wait for communicator of " << group_name
-                        << " init done in backend phase. Please check ERROR log above.";
-    }
-  }
-  MS_LOG(INFO) << "The MOC occupied by HCCL of graph: " << root_graph->ToString() << " is "
-               << instance->GetHcclMemSize() << " MB.";
-  // Clear initialization info after this step so new graphs could be compiled and not communicator will be initialized
-  // twice.
-  instance->Clear();
-}
 
 namespace {
 constexpr auto kControlNodeJsonSuffix = "_backinfo.json";
@@ -743,6 +622,7 @@ void MSBackendBase::ClearGraphBuildMember() {
   root_graph_ = nullptr;
   graph_id_to_device_context_.clear();
   func_graph_to_kernel_graph_ids_.clear();
+  func_graph_to_sub_segments_.clear();
   control_nodes_.clear();
 }
 
@@ -846,8 +726,9 @@ void MSBackendBase::CacheFuncGraphWithKernelGraphId(const FuncGraphPtr &func_gra
   }
 }
 
-void MSBackendBase::CompileGraphFromSegment(const GraphSegmentPtr &segment,
+void MSBackendBase::CompileGraphFromSegment(const FuncGraphPtr &func_graph, const GraphSegmentPtr &segment,
                                             const BackendJitConfig &backend_jit_config) {
+  MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(segment);
   // Compile the normal nodes, which doesn't contain the cut node.
   if (segment->nodes_.empty()) {
@@ -876,6 +757,7 @@ void MSBackendBase::CompileGraphFromSegment(const GraphSegmentPtr &segment,
     GraphId graph_id = graph_compiler_->CompileGraph(segment, std::make_pair(inputs, outputs), device_context,
                                                      backend_jit_config, ms_execution_mode == kPynativeMode);
     auto new_fg = graph_compiler_->Fetch(graph_id);
+    func_graph_to_sub_segments_[func_graph].emplace_back(graph_id);
     MS_EXCEPTION_IF_NULL(new_fg);
     CacheFuncGraphWithKernelGraphId(segment->nodes_[0]->func_graph(), graph_id, device_context);
   } else {
@@ -884,6 +766,7 @@ void MSBackendBase::CompileGraphFromSegment(const GraphSegmentPtr &segment,
     MS_EXCEPTION_IF_NULL(cut_node);
     MS_LOG(INFO) << "Compile cut segment, the cut node: " << cut_node->DebugString();
     control_nodes_.push_back(cut_node);
+    func_graph_to_sub_segments_[func_graph].emplace_back(cut_node);
     if (common::AnfAlgo::IsCallNode(cut_node) || common::AnfAlgo::CheckPrimitiveType(cut_node, prim::kPrimSwitch) ||
         common::AnfAlgo::CheckPrimitiveType(cut_node, prim::kPrimSwitchLayer)) {
       const auto &func_graph = cut_node->func_graph();
@@ -915,7 +798,7 @@ void MSBackendBase::CompileGraph(const FuncGraphPtr &func_graph, const BackendJi
 
   // Foreach the segments to compile graph.
   for (const auto &segment : segments) {
-    CompileGraphFromSegment(segment, backend_jit_config);
+    CompileGraphFromSegment(func_graph, segment, backend_jit_config);
   }
 }
 
@@ -1214,8 +1097,7 @@ std::shared_ptr<GraphCompilerInfo> MSBackendBase::ConstructGraphCompilerInfo(
   auto strategy = runtime::GraphExecutionStrategy::kPipeline;
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (runtime::RuntimeConf::GetInstance()->mem_optimize_level() != kOptimizeO0 ||
-      context_ptr->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
+  if (runtime::RuntimeConf::GetInstance()->mem_optimize_level() != kOptimizeO0) {
     strategy = runtime::GraphExecutionStrategy::kPipelineWithExecutionOrder;
   }
   auto compile_func = [graph_compiler = this->graph_compiler_, backend_jit_config](
@@ -1249,9 +1131,22 @@ void MSBackendBase::ParseControlNodes(const GraphCompilerInfo &graph_compile_inf
     }
   }
 
-  graph_compile_info.control_node_parser_->Parse(graph_compile_info.control_nodes_, graph_compile_info.graphs_,
-                                                 graph_compile_info.device_contexts_,
-                                                 graph_compile_info.root_func_graph_, func_graph_to_kernel_graphs);
+  std::map<FuncGraphPtr, std::vector<std::variant<AnfNodePtr, KernelGraphPtr>>> func_graph_to_parts;
+  for (const auto &func_graph_to_sub_segment : func_graph_to_sub_segments_) {
+    const auto &func_graph = func_graph_to_sub_segment.first;
+    for (const auto &sub_segment : func_graph_to_sub_segment.second) {
+      if (std::holds_alternative<GraphId>(sub_segment)) {
+        const auto &kernel_graph = graph_compiler_->Fetch(std::get<GraphId>(sub_segment));
+        MS_EXCEPTION_IF_NULL(kernel_graph);
+        (void)func_graph_to_parts[func_graph].emplace_back(kernel_graph);
+      } else {
+        (void)func_graph_to_parts[func_graph].emplace_back(std::get<AnfNodePtr>(sub_segment));
+      }
+    }
+  }
+  graph_compile_info.control_node_parser_->Parse(
+    graph_compile_info.control_nodes_, graph_compile_info.graphs_, graph_compile_info.device_contexts_,
+    graph_compile_info.root_func_graph_, func_graph_to_kernel_graphs, func_graph_to_parts);
 }
 
 bool MSBackendBase::CheckEnableGraphPipeline(const std::shared_ptr<GraphCompilerInfo> &graph_compiler_info) {
@@ -1280,7 +1175,8 @@ bool MSBackendBase::CheckEnableGraphPipeline(const std::shared_ptr<GraphCompiler
     MS_EXCEPTION_IF_NULL(graph);
     if (std::any_of(graph->execution_order().begin(), graph->execution_order().end(), [&](const CNodePtr &kernel) {
           MS_EXCEPTION_IF_NULL(kernel);
-          return common::AnfAlgo::GetCNodeName(kernel) == "PyExecute";
+          return common::AnfAlgo::GetCNodeName(kernel) == "PyExecute" ||
+                 common::AnfAlgo::GetCNodeName(kernel) == "JoinedStr";
         })) {
       MS_LOG(INFO) << "Disable pynative and graph pipeline for graph: " << graph_compiler_info->name_
                    << ", because the graph contains PyExecute op.";
@@ -1479,7 +1375,7 @@ void MSBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_tensor
     // Create split tensor.
     auto split_tensor_shape = BaseShapeToShape((*tensor_shape)[i]);
     auto split_tensor_size = SizeOf(split_tensor_shape) * GetTypeByte(TypeIdToType(tensor_type_id));
-    auto split_tensor = std::make_shared<tensor::Tensor>(tensor_type_id, split_tensor_shape);
+    auto split_tensor = tensor::from_spec(tensor_type_id, split_tensor_shape, device::DeviceType::kNone);
 
     auto kernel_tensor = AnfAlgo::CreateKernelTensor(
       nullptr, split_tensor_size, kernel::GetFormatFromStrToEnum(device_tensor->format()), device_tensor->type_id(),
@@ -1507,9 +1403,10 @@ void MSBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_tensor
                                  << split_tensor_size << ", copy offset size:" << copy_offset_size
                                  << ", total size:" << tensor_device_size;
     }
-    if (!split_device_tensor->SyncDeviceToDevice(split_tensor_shape, split_tensor_size, device_tensor->type_id(),
-                                                 AddressOffset(tensor_device_ptr, copy_offset_size),
-                                                 device_tensor->format())) {
+    if (!device_context->device_res_manager_->SyncAllStreams() ||
+        !device_context->device_res_manager_->Copy(
+          split_device_tensor->GetMutablePtr(), AddressOffset(tensor_device_ptr, copy_offset_size), split_tensor_size,
+          device::CopyType::kD2D, split_device_tensor->stream_id())) {
       MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Sync device to device failed, device type:"
                                  << split_device_tensor->GetDeviceType() << ", copy size:" << split_tensor_size
                                  << ", output node: Split tuple outputs.";
@@ -1760,9 +1657,6 @@ BackendGraphId MSBackendBase::Build(const FuncGraphPtr &func_graph, const Backen
 
   auto root_graph = compile::WrapPrimitives(func_graph);
   MS_EXCEPTION_IF_NULL(root_graph);
-  PROF_START(InitCommGroup);
-  InitCommGroup(root_graph);
-  PROF_END(InitCommGroup);
 
   PROF_START(WaitAllCommInit);
   (void)distributed::collective::CollectiveManager::instance()->WaitAllCommInitDone();
@@ -1994,9 +1888,6 @@ RunningStatus MSBackendBase::Run(BackendGraphId graph_id, const VectorRef &input
   MS_LOG(INFO) << "Status record: start run actor: " << graph_compiler_info.name_;
   uint64_t start_time_ = profiler::GetClockSyscnt();
   std::vector<std::vector<tensor::TensorPtr>> input_tensors;
-  if (graph_compiler_info.exist_flatten_concat_) {
-    input_tensors = GetRunGraphInputs(graph_compiler_info, inputs);
-  }
   // Release python gil.
   mindspore::ScopedLongRunning long_running;
   // Run actor DAG.

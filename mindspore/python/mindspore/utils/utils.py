@@ -132,9 +132,11 @@ class TftHandle:
         if "ARF:1" in tft_env:
             logger.warning(f"Disable hccl watchdog when using ARF.")
             context.set_context(ascend_config={"hccl_watchdog": False})
-            logger.warning(f"Turn on TTP config when using ARF.")
-            if "TTP:1,UCE:1,ARF:1" not in tft_env:
-                os.environ["MS_ENABLE_TFT"] = "{TTP:1,ARF:1}"
+            if "TTP:1" not in tft_env:
+                logger.warning(f"Turn on TTP config when using ARF.")
+                tft_env = tft_env.replace("{", "").replace("}", "")
+                all_opts = [part.strip() for part in tft_env.split(",")] + ["TTP:1"]
+                os.environ["MS_ENABLE_TFT"] = "{" + ",".join(all_opts) + "}"
             os.environ["MS_ENABLE_RECOVERY"] = "1"
 
         device_target = context.get_context("device_target")
@@ -152,7 +154,7 @@ class TftHandle:
             from mindio_ttp import framework_ttp as tft
             self.tft = tft
         except BaseException as e:
-            raise ModuleNotFoundError(f"Module nopt found. Detail info {str(e)}")
+            raise ModuleNotFoundError(f"Module not found. Detail info {str(e)}")
         world_size = int(os.getenv("MS_WORKER_NUM"))  # from msrun
         cur_rank = int(os.getenv("MS_NODE_ID"))  # from msrun
         enable_local_copy = False

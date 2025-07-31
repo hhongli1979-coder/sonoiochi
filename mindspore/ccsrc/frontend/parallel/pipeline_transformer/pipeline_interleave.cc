@@ -127,8 +127,7 @@ void PipelineInterleave::CreateSendReceiveGroup() {
   MS_EXCEPTION_IF_NULL(g_device_manager);
   auto rank_list = g_device_manager->GetDeviceListBetweenStage();
   if (rank_list.size() == g_device_manager->DeviceNum()) {
-    group_ = {g_device_manager->world_group(), g_device_manager->world_group(), g_device_manager->world_group(),
-              g_device_manager->world_group()};
+    group_ = g_device_manager->world_group();
     return;
   }
   auto dev_list = g_device_manager->CreateDeviceListByRankList(rank_list);
@@ -137,37 +136,7 @@ void PipelineInterleave::CreateSendReceiveGroup() {
   if (g_device_manager->CreateGroup(forward_send_group_name, dev_list, &forward_send_group) != SUCCESS) {
     MS_LOG(EXCEPTION) << "Create forward Send communication group failed, the rank list is: " << rank_list;
   }
-  group_.emplace_back(forward_send_group_name);
-
-  const auto parallel_context = parallel::ParallelContext::GetInstance();
-  const auto pp_interleave_origin = parallel_context->pipeline_interleave_temp();
-  if (!pp_interleave_origin) {
-    group_.emplace_back(forward_send_group_name);
-    group_.emplace_back(forward_send_group_name);
-    group_.emplace_back(forward_send_group_name);
-    return;
-  }
-
-  Group backward_send_group;
-  auto backward_send_group_name = forward_send_group.name() + BACKWARD;
-  if (g_device_manager->CreateGroup(backward_send_group_name, dev_list, &backward_send_group) != SUCCESS) {
-    MS_LOG(EXCEPTION) << "Create backward Send communication group failed, the rank list is: " << rank_list;
-  }
-  group_.emplace_back(backward_send_group_name);
-
-  Group forward_recv_group;
-  auto forward_recv_group_name = forward_send_group.name() + RECEIVE;
-  if (g_device_manager->CreateGroup(forward_recv_group_name, dev_list, &forward_recv_group) != SUCCESS) {
-    MS_LOG(EXCEPTION) << "Create forward Receive communication group failed, the rank list is: " << rank_list;
-  }
-  group_.emplace_back(forward_recv_group_name);
-
-  Group backward_recv_group;
-  auto backward_recv_group_name = forward_recv_group_name + BACKWARD;
-  if (g_device_manager->CreateGroup(backward_recv_group_name, dev_list, &backward_recv_group) != SUCCESS) {
-    MS_LOG(EXCEPTION) << "Create backward Receive communication group failed, the rank list is: " << rank_list;
-  }
-  group_.emplace_back(backward_recv_group_name);
+  group_ = forward_send_group_name;
 }
 
 ValuePtr PipelineInterleave::SetMicroBatch(const AnfNodePtr &node, int64_t micro_size, size_t batch_axis) const {
@@ -755,8 +724,8 @@ void PipelineInterleave::InsertSendReceiveForParameter(const AnfNodePtr &param, 
   }
   Attr attr_tag = std::make_pair(SR_TAG, MakeValue(0));
   Attr attr_rank = std::make_pair(DEST_RANK, MakeValue(dst_stage));
-  Attr attr_group = std::make_pair(GROUP, MakeValue(group_[0]));
-  Attr attr_group_back = std::make_pair(GROUP_BACK, MakeValue(group_[1]));
+  Attr attr_group = std::make_pair(GROUP, MakeValue(group_));
+  Attr attr_group_back = std::make_pair(GROUP_BACK, MakeValue(group_));
   OperatorAttrs attrs = {attr_tag, attr_rank, attr_group, attr_group_back};
   auto send_op = CreateOpInstance(attrs, SEND, SEND);
   auto send_node = NewValueNode(send_op);
@@ -773,6 +742,7 @@ void PipelineInterleave::InsertSendReceiveForParameter(const AnfNodePtr &param, 
   Attr attr_shape = std::make_pair(SHAPE, shape_type_pair.first);
   Attr attr_dtype = std::make_pair(DTYPE, shape_type_pair.second);
   auto send_prim = GetCNodePrimitive(send);
+  MS_EXCEPTION_IF_NULL(send_prim);
   auto rank_list = g_device_manager->GetDeviceListBetweenStage();
   send_prim->set_attr(DST_GLOBAL_RANK, MakeValue(rank_list[dst_stage]));
   send_prim->set_attr(DTYPE, shape_type_pair.second);
@@ -781,6 +751,7 @@ void PipelineInterleave::InsertSendReceiveForParameter(const AnfNodePtr &param, 
   std::vector<AnfNodePtr> recv_input = {NewValueNode(recv_op), send};
   auto recv = graph->NewCNode(recv_input);
   auto recv_prim = GetCNodePrimitive(recv);
+  MS_EXCEPTION_IF_NULL(recv_prim);
   recv_prim->set_attr(SRC_GLOBAL_RANK, MakeValue(rank_list[src_stage]));
   recv->set_abstract(node->abstract());
   recv->AddPrimalAttr(CHUNK, MakeValue(chunk));
@@ -996,11 +967,11 @@ void PipelineInterleave::InsertSendReceive(const AnfNodePtr &node, const AnfNode
   auto user_stage = user_node_stage_info->stage();
   Attr attr_tag = std::make_pair(SR_TAG, MakeValue(0));
   Attr attr_rank = std::make_pair(DEST_RANK, MakeValue(user_stage));
-  Attr attr_group = std::make_pair(GROUP, MakeValue(group_[0]));
-  Attr attr_group_back = std::make_pair(GROUP_BACK, MakeValue(group_[1]));
+  Attr attr_group = std::make_pair(GROUP, MakeValue(group_));
+  Attr attr_group_back = std::make_pair(GROUP_BACK, MakeValue(group_));
   if (node_stage > user_stage) {
-    attr_group = std::make_pair(GROUP, MakeValue(group_[INDEX_TWO]));
-    attr_group_back = std::make_pair(GROUP_BACK, MakeValue(group_[INDEX_THREE]));
+    attr_group = std::make_pair(GROUP, MakeValue(group_));
+    attr_group_back = std::make_pair(GROUP_BACK, MakeValue(group_));
   }
   OperatorAttrs attrs = {attr_tag, attr_rank, attr_group, attr_group_back};
   auto send_op = CreateOpInstance(attrs, SEND, SEND);
@@ -1010,6 +981,9 @@ void PipelineInterleave::InsertSendReceive(const AnfNodePtr &node, const AnfNode
   auto send = graph->NewCNode(send_input);
   send->set_user_data<NodeStageInfo>(node_stage_info);
   send->set_abstract(node->abstract());
+  if (!is_vpp_ && node_stage_info->chunk() >= 1) {
+    is_vpp_ = true;
+  }
   send->AddPrimalAttr(CHUNK, MakeValue(node_stage_info->chunk()));
   send->AddPrimalAttr(STAGE, MakeValue(node_stage_info->stage()));
   send->AddPrimalAttr(ORDER, MakeValue(order));
@@ -1020,6 +994,7 @@ void PipelineInterleave::InsertSendReceive(const AnfNodePtr &node, const AnfNode
   Attr attr_shape = std::make_pair(SHAPE, shape_type_pair.first);
   Attr attr_dtype = std::make_pair(DTYPE, shape_type_pair.second);
   auto send_prim = GetCNodePrimitive(send);
+  MS_EXCEPTION_IF_NULL(send_prim);
   auto rank_list = g_device_manager->GetDeviceListBetweenStage();
   send_prim->set_attr(DST_GLOBAL_RANK, MakeValue(rank_list[user_stage]));
   send_prim->set_attr(DTYPE, shape_type_pair.second);
@@ -1028,9 +1003,13 @@ void PipelineInterleave::InsertSendReceive(const AnfNodePtr &node, const AnfNode
   std::vector<AnfNodePtr> recv_input = {NewValueNode(recv_op), send};
   auto recv = graph->NewCNode(recv_input);
   auto recv_prim = GetCNodePrimitive(recv);
+  MS_EXCEPTION_IF_NULL(recv_prim);
   recv_prim->set_attr(SRC_GLOBAL_RANK, MakeValue(rank_list[node_stage]));
   recv->set_abstract(node->abstract());
   recv->set_user_data<NodeStageInfo>(user_node_stage_info);
+  if (!is_vpp_ && node_stage_info->chunk() >= 1) {
+    is_vpp_ = true;
+  }
   recv->AddPrimalAttr(CHUNK, MakeValue(user_node_stage_info->chunk()));
   recv->AddPrimalAttr(STAGE, MakeValue(user_node_stage_info->stage()));
   recv->AddPrimalAttr(ORDER, MakeValue(order));
@@ -1210,6 +1189,13 @@ void PipelinePostProcess::ModifyParameterList() {
   manager_->SetParameters(root_, parameter_list);
 }
 
+void PipelineInterleave::SetScheduler() {
+  if (!is_vpp_) {
+    const auto parallel_context = parallel::ParallelContext::GetInstance();
+    parallel_context->set_pipeline_scheduler(parallel::kPipelineSeqpipe);
+  }
+}
+
 void PipelineInterleave::CutBorder() {
   CreateSendReceiveGroup();
   MS_EXCEPTION_IF_NULL(shared_cell_);
@@ -1238,6 +1224,7 @@ void PipelineInterleave::CutBorder() {
   }
   HandleSharedParam(&order);
   RemoveMonadNode();
+  SetScheduler();
 }
 
 AnfNodePtr PipelinePostProcess::GetZeroOutputs(const FuncGraphPtr &graph) {
@@ -1860,6 +1847,7 @@ void PipelinePostProcess::HandleSendParam() {
       auto shape_ptr = dyn_cast<abstract::Shape>(base_shape);
       auto slice_shape = shape_ptr->shape();
       auto prim = GetCNodePrimitive(cnode);
+      MS_EXCEPTION_IF_NULL(prim);
       auto value = MakeValue(slice_shape);
       prim->set_attr(SHAPE, value);
       param_ptr->set_user_data(kPipelineSendSharedParam, std::make_shared<bool>(true));
@@ -1959,12 +1947,12 @@ bool PipelineInterleave::IsNoUpdateParameterStage(const int64_t stage) {
 }
 
 void PipelineInterleave::FreezeGradient() {
-  if (IsNoUpdateParameterStage(0)) {
-    MS_LOG(EXCEPTION) << "Stage 0 should has at least 1 trainable parameter. but got none. "
-                      << "One possible cause is that the @lazy_inline decorator is misplaced.";
-  }
   auto node_users_map = manager_->node_users();
   if (IsNoUpdateParameterStage(stage_) && is_train_) {
+    if (stage_ == 0) {
+      MS_LOG(EXCEPTION) << "Stage 0 should has at least 1 trainable parameter. but got none. "
+                        << "One possible cause is that the @lazy_inline decorator is misplaced.";
+    }
     root_->set_flag(NO_UPDATE, true);
     auto nodes = root_->nodes();
     for (auto &node : nodes) {
