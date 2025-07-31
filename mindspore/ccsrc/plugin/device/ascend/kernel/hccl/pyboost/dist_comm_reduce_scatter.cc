@@ -24,33 +24,18 @@
 #include "plugin/device/ascend/kernel/hccl/pyboost/comm_common.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
+#include "include/backend/distributed/collective/collective_manager.h"
+#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 
+#ifdef ENABLE_ATB
+#include "atb/atb_infer.h"
+#include "kernel/ascend/pyboost/atb_utils.h"
+#endif
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
 #ifdef ENABLE_ATB
 namespace {
-bool RunReduceScatterWithATB(const std::shared_ptr<OpRunner> &op, TensorPtr &input_tensor,
-                             const std::vector<TensorPtr> &scatter_tensors, int64_t rank_size,
-                             const StringImmPtr &op_type) {
-  PyBoostUtils::MallocOpInputs(device_context, scatter_tensors);
-  PyBoostUtils::MallocOpOutputs(device_context, {other_tensor, input_tensor});
-
-  FlattenScatterTensors(op, scatter_tensors, input_tensor, rank_size);
-
-  auto op_type_str = GetValue<std::string>(op_type);
-  atb::infer::ReduceScatterParam param = {
-    .rank = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_id()),
-    .rankSize = static_cast<int32_t>(rank_size),
-    .rankRoot = 0,
-    .reduceType = op_type_str,
-    .backend = "lccl"};
-
-  bool atb_succ =
-    LaunchAtbSync("reduce_scatter", &param, op->device_context(), op->stream_id(), {input_tensor}, {op->output(0)});
-  return atb_succ;
-}
-
 void FlattenScatterTensors(const std::shared_ptr<OpRunner> &op, const std::vector<TensorPtr> &scatter_tensors,
                            TensorPtr &input_tensor, int64_t rank_size) {
   const auto &op_name = op->primitive()->name();
@@ -68,6 +53,29 @@ void FlattenScatterTensors(const std::shared_ptr<OpRunner> &op, const std::vecto
     }
   }
 }
+
+bool RunReduceScatterWithATB(const std::shared_ptr<OpRunner> &op, TensorPtr &input_tensor,
+                             const std::vector<TensorPtr> &scatter_tensors, int64_t rank_size,
+                             const StringImmPtr &op_type) {
+  PyBoostUtils::MallocOpInputs(op->device_context(), scatter_tensors);
+  PyBoostUtils::MallocOpOutputs(op->device_context(), {input_tensor});
+  PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
+
+  FlattenScatterTensors(op, scatter_tensors, input_tensor, rank_size);
+
+  auto op_type_str = GetValue<std::string>(op_type);
+  atb::infer::ReduceScatterParam param;
+  param.rank = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_id());
+  param.rankSize = static_cast<int32_t>(rank_size);
+  param.rankRoot = 0;
+  param.reduceType = op_type_str;
+  param.backend = "lccl";
+
+  bool atb_succ =
+    LaunchAtbSync("reduce_scatter", &param, op->device_context(), op->stream_id(), {input_tensor}, {op->output(0)});
+  return atb_succ;
+}
+
 }  // namespace
 #endif
 void DistCommReduceScatterAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &other_tensor,

@@ -22,7 +22,13 @@
 #include "plugin/res_manager/ascend/hccl_adapter/hccl_adapter.h"
 #include "plugin/device/ascend/kernel/hccl/pyboost/comm_common.h"
 #include "plugin/device/ascend/kernel/hccl/hcom_util.h"
+#include "include/backend/distributed/collective/collective_manager.h"
+#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 
+#ifdef ENABLE_ATB
+#include "atb/atb_infer.h"
+#include "kernel/ascend/pyboost/atb_utils.h"
+#endif
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
@@ -34,12 +40,12 @@ bool RunAllReduceWithATB(const std::shared_ptr<OpRunner> &op, const TensorPtr &i
   PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
 
   std::string op_type_str = GetValue<std::string>(op_type);
-  atb::infer::AllReduceParam param = {
-    .rank = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_id()),
-    .rankSize = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_size()),
-    .rankRoot = 0,
-    .allReduceType = op_type_str,
-    .backend = "lccl"};
+  atb::infer::AllReduceParam param;
+  param.rank = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_id());
+  param.rankSize = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_size());
+  param.rankRoot = 0;
+  param.allReduceType = op_type_str;
+  param.backend = "lccl";
 
   bool atb_succ =
     LaunchAtbSync("all_reduce", &param, op->device_context(), op->stream_id(), {input_tensor}, {op->output(0)});

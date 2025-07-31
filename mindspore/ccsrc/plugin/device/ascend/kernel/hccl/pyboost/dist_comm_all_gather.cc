@@ -45,11 +45,11 @@ bool RunAllGatherWithATB(const std::shared_ptr<OpRunner> &op, const TensorPtr &i
   PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
 
   // 2. 准备ATB参数
-  atb::infer::AllGatherParam param = {
-    .rank = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_id()),
-    .rankSize = static_cast<int32_t>(rank_size),
-    .rankRoot = 0,
-    .backend = "lccl"};
+  atb::infer::AllGatherParam param;
+  param.rank = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_id());
+  param.rankSize = static_cast<int32_t>(rank_size);
+  param.rankRoot = 0;
+  param.backend = "lccl";
 
   // 3. 临时调整形状
   const ShapeVector ori_shape = input_tensor->shape();

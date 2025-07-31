@@ -24,7 +24,13 @@
 #include "plugin/device/ascend/kernel/hccl/pyboost/comm_common.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
+#include "include/backend/distributed/collective/collective_manager.h"
+#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 
+#ifdef ENABLE_ATB
+#include "atb/atb_infer.h"
+#include "kernel/ascend/pyboost/atb_utils.h"
+#endif
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
@@ -91,16 +97,16 @@ std::function<void(const HcclComm &, void *)> CallAllToAllVList(const std::share
 }
 #ifdef ENABLE_ATB
 bool RunAllToAllWithATB(const std::shared_ptr<OpRunner> &op, const std::vector<TensorPtr> &output_tensors,
-                        const TensorPtr &input_tensor, int64_t rank_size) {
+                        const TensorPtr &input_tensor, const Int64ImmPtr &rank_size) {
   PyBoostUtils::MallocOpInputs(op->device_context(), input_tensor);
   PyBoostUtils::MallocOpOutputs(op->device_context(), {output_tensors});
   PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
-
-  atb::infer::AllToAllVParam param = {
-    .rank = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_id()),
-    .rankSize = static_cast<int32_t>(rank_size),
-    .rankRoot = 0,
-    .backend = "lccl"};
+  auto rank_size_imm = GetValue<int64_t>(rank_size);
+  atb::infer::AllToAllParam param;
+  param.rank = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_id());
+  param.rankSize = static_cast<int32_t>(rank_size_imm);
+  param.rankRoot = 0;
+  param.backend = "lccl";
 
   bool atb_succ =
     LaunchAtbSync("all_to_all", &param, op->device_context(), op->stream_id(), {input_tensor}, {op->output(0)});
@@ -108,10 +114,9 @@ bool RunAllToAllWithATB(const std::shared_ptr<OpRunner> &op, const std::vector<T
 }
 
 void CopyATBOutputToTensors(const std::shared_ptr<OpRunner> &op, const std::vector<TensorPtr> &output_tensors,
-                            const TensorPtr &input_tensor, int64_t rank_size) {
+                            const TensorPtr &input_tensor) {
   const auto &op_name = op->primitive()->name();
   auto stream = device::ascend::AscendStreamMng::GetInstance().GetStream(op->stream_id());
-  const auto size = input_tensor->Size();
   const auto output_data_ptr = GetDevicePtrFromTensor(op_name, op->output(0));
 
   uint64_t offset = 0;
@@ -144,7 +149,7 @@ void DistCommAllToAllVAscendCustomize(const std::shared_ptr<OpRunner> &op, const
 
 #ifdef ENABLE_ATB
   if (RunAllToAllWithATB(op, output_tensors, input_tensor, rank_size)) {
-    CopyATBOutputToTensors(op, output_tensors, input_tensor, rank_size);
+    CopyATBOutputToTensors(op, output_tensors, input_tensor);
     return;
   }
 #endif  // ENABLE_ATB

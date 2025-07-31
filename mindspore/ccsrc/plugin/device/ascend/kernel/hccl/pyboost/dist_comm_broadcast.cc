@@ -22,7 +22,13 @@
 #include "plugin/device/ascend/kernel/hccl/hcom_util.h"
 #include "plugin/res_manager/ascend/hccl_adapter/hccl_adapter.h"
 #include "plugin/device/ascend/kernel/hccl/pyboost/comm_common.h"
+#include "include/backend/distributed/collective/collective_manager.h"
+#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 
+#ifdef ENABLE_ATB
+#include "atb/atb_infer.h"
+#include "kernel/ascend/pyboost/atb_utils.h"
+#endif
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
@@ -38,11 +44,11 @@ bool RunBroadcastWithATB(const std::shared_ptr<OpRunner> &op, const TensorPtr &i
     PyBoostUtils::MallocOpOutputs(op->device_context(), {input_tensor});
   }
 
-  atb::infer::BroadcastParam param = {
-    .rank = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_id()),
-    .rankSize = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_size()),
-    .rankRoot = 0,
-    .backend = "lccl"};
+  atb::infer::BroadcastParam param;
+  param.rank = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_id());
+  param.rankSize = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_size());
+  param.rankRoot = 0;
+  param.backend = "lccl";
 
   bool atb_succ =
     LaunchAtbSync("broadcast", &param, op->device_context(), op->stream_id(), {input_tensor}, {op->output(0)});
