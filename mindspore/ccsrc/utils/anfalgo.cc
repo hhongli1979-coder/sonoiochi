@@ -45,6 +45,7 @@
 #include "include/common/utils/parallel_context.h"
 #include "utils/ms_context.h"
 #include "frontend/ir/primitive_py.h"
+#include "frontend/ir/tensor_py.h"
 #include "common/kernel_build_info.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
@@ -1280,44 +1281,12 @@ bool AnfAlgo::IsInplaceNode(const mindspore::AnfNodePtr &kernel, const string &t
 }
 
 bool AnfAlgo::IsCommunicationOp(const std::string &prim_name) {
-  static const std::set<std::string> kCommunicationOpNames = {kAllReduceOpName,
-                                                              kAllGatherOpName,
-                                                              kBroadcastOpName,
-                                                              kReduceScatterOpName,
-                                                              kSendOpName,
-                                                              kReceiveOpName,
-                                                              kAlltoAllOpName,
-                                                              kAllToAllOpName,
-                                                              kAllToAllvOpName,
-                                                              kMuxReceiveOpName,
-                                                              kMuxSendOpName,
-                                                              kMoeDistributeDispatch,
-                                                              kBarrierOpName,
-                                                              kCollectiveScatterOpName,
-                                                              kCollectiveGatherOpName,
-                                                              kMatMulAllReduceOpName,
-                                                              kBatchISendIRecvOpName,
-                                                              kAlltoAllVOpName,
-                                                              kAlltoAllVGEOpName,
-                                                              kAllGatherVOpName,
-                                                              kReduceScatterVOpName,
-                                                              kMoeDistributeCombine,
-                                                              kReduceOpName,
-                                                              kAllGatherMatmulOpName,
-                                                              kMatmulReduceScatterOpName};
-  return (kCommunicationOpNames.find(prim_name) != kCommunicationOpNames.end());
+  return IsNaiveCommunicationOp(prim_name) || IsCommunicationFusionOp(prim_name);
 }
 
 bool AnfAlgo::IsCommunicationOp(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  if (!node->isa<CNode>()) {
-    return false;
-  }
-  if (HasNodeAttr("is_comm_op", node->cast<CNodePtr>())) {
-    return true;
-  }
-  auto kernel_name = AnfAlgo::GetCNodeName(node);
-  return IsCommunicationOp(kernel_name);
+  return IsNaiveCommunicationOp(node) || IsCommunicationFusionOp(node);
 }
 
 bool AnfAlgo::IsLcclCommunicationOp(const AnfNodePtr &node) {
@@ -1335,15 +1304,41 @@ bool AnfAlgo::IsLcclCommunicationOp(const AnfNodePtr &node) {
   return (collective_comm_lib == "LCCL") ? true : false;
 }
 
-bool AnfAlgo::IsCommFusionOp(const std::string &kernel_name) {
-  bool is_comm_fusion_op = (kernel_name == kMatMulAllReduceOpName) || (kernel_name == kMoeDistributeCombine) ||
-                           (kernel_name == kMoeDistributeDispatch) || (kernel_name == kQbmmAllReduceAdd) ||
-                           (kernel_name == kMatmulAllReduceAddRmsNorm);
-  return is_comm_fusion_op;
+bool AnfAlgo::IsCommunicationFusionOp(const std::string &kernel_name) {
+  static const std::set<std::string> kCommunicationFusionOpNames = {
+    kMatMulAllReduceOpName,     kMoeDistributeCombine,      kMoeDistributeDispatch, kQbmmAllReduceAdd,
+    kMatmulAllReduceAddRmsNorm, kMatmulReduceScatterOpName, kAllGatherMatmulOpName};
+  return kCommunicationFusionOpNames.find(kernel_name) != kCommunicationFusionOpNames.end();
 }
 
-bool AnfAlgo::IsNaiveCommOp(const AnfNodePtr &node, const std::string &kernel_name) {
-  return IsCommunicationOp(node) && !IsCommFusionOp(kernel_name);
+bool AnfAlgo::IsCommunicationFusionOp(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  auto kernel_name = AnfAlgo::GetCNodeName(node);
+  return IsCommunicationFusionOp(kernel_name);
+}
+
+bool AnfAlgo::IsNaiveCommunicationOp(const std::string &kernel_name) {
+  static const std::set<std::string> kCommunicationOpNames = {
+    kAllReduceOpName, kAllGatherOpName,   kBroadcastOpName,         kReduceScatterOpName,    kSendOpName,
+    kReceiveOpName,   kAlltoAllOpName,    kAllToAllOpName,          kAllToAllvOpName,        kMuxReceiveOpName,
+    kMuxSendOpName,   kBarrierOpName,     kCollectiveScatterOpName, kCollectiveGatherOpName, kBatchISendIRecvOpName,
+    kAlltoAllVOpName, kAlltoAllVGEOpName, kAllGatherVOpName,        kReduceScatterVOpName,   kReduceOpName};
+  return kCommunicationOpNames.find(kernel_name) != kCommunicationOpNames.end();
+}
+
+bool AnfAlgo::IsNaiveCommunicationOp(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  if (HasNodeAttr(kAttrIsCommOp, node->cast<CNodePtr>())) {
+    return true;
+  }
+  auto kernel_name = AnfAlgo::GetCNodeName(node);
+  return IsNaiveCommunicationOp(kernel_name);
 }
 
 bool AnfAlgo::IsDtypeFormatSensitiveOp(const AnfNodePtr &node) {
@@ -2305,44 +2300,46 @@ std::string AnfAlgo::GetTensorValueString(const tensor::TensorPtr &tensor) {
     buf << "s" << tensor::ShapeToString(shape);
   };
 
+  auto cpu_tensor = tensor->cpu();
+
   if (dtype->type_id() == kNumberTypeBool) {
-    fn(reinterpret_cast<bool *>(tensor->data_c()));
+    fn(reinterpret_cast<bool *>(cpu_tensor->data_c()));
   } else if (dtype->type_id() == kNumberTypeInt) {
-    fn(reinterpret_cast<int *>(tensor->data_c()));
+    fn(reinterpret_cast<int *>(cpu_tensor->data_c()));
   } else if (dtype->type_id() == kNumberTypeInt8) {
-    fn(reinterpret_cast<int8_t *>(tensor->data_c()));
+    fn(reinterpret_cast<int8_t *>(cpu_tensor->data_c()));
   } else if (dtype->type_id() == kNumberTypeUInt8) {
-    fn(reinterpret_cast<uint8_t *>(tensor->data_c()));
+    fn(reinterpret_cast<uint8_t *>(cpu_tensor->data_c()));
   } else if (dtype->type_id() == kNumberTypeInt16) {
-    fn(reinterpret_cast<int16_t *>(tensor->data_c()));
+    fn(reinterpret_cast<int16_t *>(cpu_tensor->data_c()));
   } else if (dtype->type_id() == kNumberTypeUInt16) {
-    fn(reinterpret_cast<uint16_t *>(tensor->data_c()));
+    fn(reinterpret_cast<uint16_t *>(cpu_tensor->data_c()));
   } else if (dtype->type_id() == kNumberTypeInt32) {
-    fn(reinterpret_cast<int32_t *>(tensor->data_c()));
+    fn(reinterpret_cast<int32_t *>(cpu_tensor->data_c()));
   } else if (dtype->type_id() == kNumberTypeUInt32) {
-    fn(reinterpret_cast<uint32_t *>(tensor->data_c()));
+    fn(reinterpret_cast<uint32_t *>(cpu_tensor->data_c()));
   } else if (dtype->type_id() == kNumberTypeInt64) {
-    fn(reinterpret_cast<int64_t *>(tensor->data_c()));
+    fn(reinterpret_cast<int64_t *>(cpu_tensor->data_c()));
   } else if (dtype->type_id() == kNumberTypeUInt64) {
-    fn(reinterpret_cast<uint64_t *>(tensor->data_c()));
+    fn(reinterpret_cast<uint64_t *>(cpu_tensor->data_c()));
   } else if (dtype->type_id() == kNumberTypeFloat16) {
-    fn(reinterpret_cast<float16 *>(tensor->data_c()));
+    fn(reinterpret_cast<float16 *>(cpu_tensor->data_c()));
   } else if (dtype->type_id() == kNumberTypeFloat64) {
-    fn(reinterpret_cast<double *>(tensor->data_c()));
+    fn(reinterpret_cast<double *>(cpu_tensor->data_c()));
   } else if (dtype->type_id() == kNumberTypeFloat || dtype->type_id() == kNumberTypeFloat32) {
-    fn(reinterpret_cast<float *>(tensor->data_c()));
+    fn(reinterpret_cast<float *>(cpu_tensor->data_c()));
   } else if (dtype->type_id() == kNumberTypeBFloat16) {
-    fn(reinterpret_cast<bfloat16 *>(tensor->data_c()));
+    fn(reinterpret_cast<bfloat16 *>(cpu_tensor->data_c()));
   } else if (dtype->type_id() == kNumberTypeHiFloat8) {
-    fn(reinterpret_cast<hifloat8 *>(tensor->data_c()));
+    fn(reinterpret_cast<hifloat8 *>(cpu_tensor->data_c()));
   } else if (dtype->type_id() == kNumberTypeFloat8E5M2) {
-    fn(reinterpret_cast<float8_e5m2 *>(tensor->data_c()));
+    fn(reinterpret_cast<float8_e5m2 *>(cpu_tensor->data_c()));
   } else if (dtype->type_id() == kNumberTypeFloat8E4M3FN) {
-    fn(reinterpret_cast<float8_e4m3fn *>(tensor->data_c()));
+    fn(reinterpret_cast<float8_e4m3fn *>(cpu_tensor->data_c()));
   } else if (dtype->type_id() == kNumberTypeComplex64) {
-    fn(reinterpret_cast<complex64 *>(tensor->data_c()));
+    fn(reinterpret_cast<complex64 *>(cpu_tensor->data_c()));
   } else if (dtype->type_id() == kNumberTypeComplex128) {
-    fn(reinterpret_cast<complex128 *>(tensor->data_c()));
+    fn(reinterpret_cast<complex128 *>(cpu_tensor->data_c()));
   } else {
     MS_LOG(INTERNAL_EXCEPTION) << "The dtype of the constant input is " << dtype->ToString();
   }

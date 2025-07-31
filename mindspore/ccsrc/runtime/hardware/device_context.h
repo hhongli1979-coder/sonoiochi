@@ -31,9 +31,10 @@
 #include "runtime/collective/collective_communication_lib.h"
 #include "runtime/collective/collective_comm_lib_loader.h"
 #include "include/backend/kernel_graph.h"
-#include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
+#include "utils/anf_utils.h"
 #include "runtime/device/res_manager/memory_manager.h"
+#include "runtime/device/res_manager/auto_mem_offload.h"
+#include "runtime/device/res_manager/utils/utils.h"
 #include "runtime/pipeline/task/task.h"
 #include "ir/device_event.h"
 #include "utils/ms_context.h"
@@ -113,7 +114,9 @@ using DeviceContextPtr = std::shared_ptr<DeviceContext>;
 
 class BACKEND_COMMON_EXPORT DeviceResManager {
  public:
-  DeviceResManager() : collective_comm_lib_(nullptr), device_context_(nullptr) {}
+  DeviceResManager() : collective_comm_lib_(nullptr), device_context_(nullptr) {
+    offloaded_mem_pool_ = std::make_shared<device::OffloadedMemPool>();
+  }
 
   virtual ~DeviceResManager() = default;
 
@@ -150,7 +153,9 @@ class BACKEND_COMMON_EXPORT DeviceResManager {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
     return;
   }
-
+  virtual bool Copy(void *dst, const void *src, uint64_t size, CopyType kind, size_t stream_id) const {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+  }
   // Relevant function to allocate and free device memory of DeviceAddress.
   virtual bool AllocateMemory(DeviceAddress *const &address, uint32_t stream_id = UINT32_MAX) const;
   virtual void FreeMemory(DeviceAddress *const &address) const;
@@ -182,7 +187,11 @@ class BACKEND_COMMON_EXPORT DeviceResManager {
   virtual std::shared_ptr<void> AllocateHostMemory(size_t size) const {
     return std::shared_ptr<void>(::malloc(size), ::free);
   }
-
+  // Allocate host memory for offload device memory.
+  virtual void *AllocateOffloadMemory(size_t size) const;
+  // Release host memory which was allocated by AllocateOffloadMemory to pool.
+  // It will not be free to os.
+  virtual void FreeOffloadMemory(void *ptr) const;
   virtual size_t GetAvailableMemSize() const { return 0; }
 
   // Allocate continuous device memory according to size list.
@@ -301,6 +310,8 @@ class BACKEND_COMMON_EXPORT DeviceResManager {
 
   virtual std::shared_ptr<SwapManager> swap_manager() const { return nullptr; }
 
+  virtual std::shared_ptr<AddressAllocator> pin_mem_allocator() const { return nullptr; }
+
   virtual std::pair<std::vector<size_t>, std::vector<size_t>> AllocDeviceMemoryForTensorList(
     const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
@@ -334,6 +345,7 @@ class BACKEND_COMMON_EXPORT DeviceResManager {
   template <class... Args>
   friend class DeviceInterface;
   void SetDeviceContext(DeviceContext *device_context) { device_context_ = device_context; }
+  std::shared_ptr<device::OffloadedMemPool> offloaded_mem_pool_;
 };
 
 using CallbackFunc = std::function<void(void)>;
