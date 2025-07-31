@@ -2,6 +2,22 @@
 
 __download_pkg(onnx https://gitee.com/mirrors/ONNX/repository/archive/v1.6.0
 8470ee37fa44510c0ffca591bd17a0b4160ae23f5989014030456778fcb740a1)
+
+if(ENABLE_GITEE)
+    set(REQ_URL "https://gitee.com/mirrors/ONNX/repository/archive/v1.6.0")
+    set(SHA256 "8470ee37fa44510c0ffca591bd17a0b4160ae23f5989014030456778fcb740a1")
+else()
+    set(REQ_URL "https://github.com/onnx/onnx/archive/refs/tags/v1.6.0.tar.gz")
+    set(SHA256 "a725df7c1bbed3456794c9fb8c4a5443ba0d3496f96ef3685a4625dc947de855")
+endif()
+endif()
+
+mindspore_add_pkg(onnx
+        HEAD_ONLY ./
+        URL ${REQ_URL}
+        SHA256 ${SHA256}
+        )
+
 file(COPY ${onnx_SOURCE_DIR}/onnx/onnx.proto DESTINATION ${TOP_DIR}/third_party/proto/onnx)
 file(GLOB ONNX_PROTO "" ${CMAKE_SOURCE_DIR}/third_party/proto/onnx/onnx.proto)
 message("onnx proto path is :" ${ONNX_PROTO})
