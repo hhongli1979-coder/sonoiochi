@@ -14,12 +14,14 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/hal/hardware/stress_detect.h"
 #include <string>
 #include <thread>
 #include <future>
 #include <memory>
 #include <utility>
+#include "plugin/device/ascend/hal/hardware/stress_detect.h"
+#include "plugin/res_manager/ascend/collective/ascend_collective_comm_lib.h"
+#include "mindspore/core/include/utils/device_manager_conf.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "kernel/ascend/acl_ir/op_api_convert.h"
 #include "runtime/pipeline/pipeline.h"
@@ -96,30 +98,80 @@ int LaunchAclnnWithNoInput(const std::string &aclnn_name, const device::DeviceCo
   return api_ret;
 }
 
-int StressDetectKernel(const device::DeviceContext *device_context) {
+int LaunchHccsTask(const device::DeviceContext *device_context, void *group_comm) {
+  runtime::ProfilerRecorder aclnn_profiler(runtime::ProfilerModule::kPynative,
+                                           runtime::ProfilerEvent::kPyBoostLaunchAclnn,
+                                           kNameAmlP2PDetectOnline, false);
+  uint64_t workspace_size = 10;
+  constexpr uint64_t kSize = 1024;
+  workspace_size = workspace_size * kSize * kSize * kSize;
+  void *workspace_addr = nullptr;
+  auto workspace_device_address = runtime::DeviceAddressUtils::CreateWorkspaceAddressWithoutKernelTensor(
+    device_context, device_context->device_res_manager_->DefaultStream(), workspace_size, true);
+  if (workspace_device_address->GetMutablePtr() == nullptr) {
+    MS_LOG(WARNING) << " Can't allocate workspace memory size: " << workspace_size << " for HCCS stress detect task";
+    return 0;
+  }
+  auto ascend_path = mindspore::device::ascend::GetAscendPath();
+  auto lib_path = ascend_path + GetLibAscendMLName();
+  void *lib_handle = dlopen(lib_path.c_str(), RTLD_LAZY);
+  if (lib_handle == nullptr) {
+    MS_LOG(EXCEPTION) << lib_path << " was not found. Exiting HCCS stress detect task.";
+  }
+  workspace_addr = workspace_device_address->GetMutablePtr();
+  const auto *amlp2p_func = dlsym(lib_handle, kNameAmlP2PDetectOnline);
+  if ((amlp2p_func == nullptr) || (group_comm == nullptr)) {
+    MS_LOG(WARNING) << kNameAmlP2PDetectOnline << " not found in CANN or group comm not found, skipping P2P test.";
+    return -1;
+  } else {
+    auto p2p_api_func = reinterpret_cast<int (*)(int32_t, void *, const AmlP2PDetectAttr *)>(amlp2p_func);
+    AmlP2PDetectAttr p2p_attr;
+    p2p_attr.workspaceSize = workspace_size;
+    p2p_attr.workspace = workspace_addr;
+    int ret = p2p_api_func(device_context->device_context_key().device_id_, group_comm, &p2p_attr);
+
+    MS_LOG(WARNING) << "P2P detection executed - device_id: " << device_context->device_context_key().device_id_
+                  << ", workspaceSize: " << p2p_attr.workspaceSize
+                  << ", workspace: " << p2p_attr.workspace
+                  << ", comm: " << group_comm;
+    return ret;
+  }
+}
+
+int StressDetectKernel(const device::DeviceContext *device_context, const std::string& detect_type) {
   auto ascend_path = mindspore::device::ascend::GetAscendPath();
   auto lib_path = ascend_path + GetLibAscendMLName();
   int ret;
 
   void *lib_handle = dlopen(lib_path.c_str(), RTLD_LAZY);
-  if (lib_handle) {
-    // Try to find the function
-    void *func_ptr = dlsym(lib_handle, kNameAmlAicoreDetectOnline);
-    if (func_ptr) {
-      MS_LOG(INFO) << "Using new API AmlAicoreDetectOnline from " << lib_path;
-      ret = LaunchAclnnWithNoInput("AmlAicoreDetectOnline", device_context);
+
+  if (detect_type == "aic") {
+    if (lib_handle) {
+      void *func_ptr = dlsym(lib_handle, kNameAmlAicoreDetectOnline);
+      if (func_ptr) {
+        MS_LOG(INFO) << "Using new API AmlAicoreDetectOnline from " << lib_path;
+        ret = LaunchAclnnWithNoInput("AmlAicoreDetectOnline", device_context);
+      } else {
+        MS_LOG(INFO) << "AmlAicoreDetectOnline not found in " << lib_path << ". Using the StressDetect api instead.";
+        ret = LaunchAclnnWithNoInput("StressDetect", device_context);
+      }
+      dlclose(lib_handle);
     } else {
-      MS_LOG(INFO) << "AmlAicoreDetectOnline not found in " << lib_path << ". Using the StressDetect api instead.";
+      MS_LOG(INFO) << lib_path << " not found. Using the StressDetect api instead.";
       ret = LaunchAclnnWithNoInput("StressDetect", device_context);
     }
-    dlclose(lib_handle);
+    constexpr int clear_device_state_fail = 574007;
+    if (ret == clear_device_state_fail) {
+      MS_LOG(EXCEPTION) << "Stress detect: clear device state fail!";
+    }
   } else {
-    MS_LOG(INFO) << lib_path << " not found. Using the StressDetect api instead.";
-    ret = LaunchAclnnWithNoInput("StressDetect", device_context);
-  }
-  constexpr int clear_device_state_fail = 574007;
-  if (ret == clear_device_state_fail) {
-    MS_LOG(EXCEPTION) << "Stress detect: clear device state fail!";
+    if (lib_handle) {
+      void *group_comm = device::ascend::AscendCollectiveCommLib::GetInstance().GetHcomByGroup(detect_type);
+      ret = LaunchHccsTask(device_context, group_comm);
+    } else {
+      MS_LOG(WARNING) << lib_path << " not found. Skipping HCCS stress detect task.";
+      ret = -1;
+    }
   }
   return ret;
 }
