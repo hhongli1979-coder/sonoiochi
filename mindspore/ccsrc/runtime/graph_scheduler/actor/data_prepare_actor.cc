@@ -102,10 +102,14 @@ void SyncTensorData(const TensorPtr &host_tensor, const KernelTensorPtr &kernel_
     if (!device_context->device_res_manager_->AllocateMemory(device_tensor.get(), kDefaultStreamIndex)) {
       SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(strategy, *context, *device_context, node->fullname_with_scope(),
                                                   device_tensor->GetSize());
+    } else {
+      static std::string name = "Alloc memory";
+      kernel_tensor->IncreaseNewRefCount(name);
     }
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
-      MarkTensorAsOutput, "SyncTensorData", device_tensor->device_name(), device_tensor->GetPtr(),
-      device_tensor->type_id(), device_tensor->GetShapeVector(), device_tensor->GetTensorStorageInfo());
+      MarkTensorAsOutput, "SyncTensorData", device::GetDeviceNameByType(device_tensor->GetDeviceType()),
+      device_tensor->GetPtr(), device_tensor->type_id(), device_tensor->GetShapeVector(),
+      device_tensor->GetTensorStorageInfo());
     if (IsNeedProfilieMemoryLog()) {
       auto output_address = reinterpret_cast<std::uintptr_t>(device_tensor.get());
       MS_LOG(WARNING) << "Need Profile Memory, alloc type: SyncTensorData, device address class ptr: " << output_address
@@ -319,7 +323,7 @@ void DataPrepareActor::UpdateDynamicShapeAndSize(const AnfNodePtr &input_node, c
   MS_EXCEPTION_IF_NULL(kernel_tensor);
   auto device_address = kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(device_address);
-  if (!input_param->has_dynamic_shape() && !IsDynamic(kernel_tensor->host_shape())) {
+  if (!input_param->has_dynamic_shape() && !IsDynamic(kernel_tensor->GetShapeVector())) {
     return;
   }
 
@@ -360,9 +364,11 @@ void DataPrepareActor::UpdateDeviceAddressForDataNode(const AnfNodePtr &input_no
   if (tensor_address == nullptr) {
     return;
   }
-  tensor_address->set_new_ref_count(SIZE_MAX);
 
-  auto device_address = AnfAlgo::GetMutableOutputAddr(input_node, 0, false);
+  auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(input_node, 0, false);
+  MS_EXCEPTION_IF_NULL(kernel_tensor);
+  kernel_tensor->set_new_ref_count(SIZE_MAX);
+  auto device_address = kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(device_address);
   if (tensor_address == device_address) {
     tensor_address->SetNodeIndex(input_node, 0);
@@ -371,7 +377,7 @@ void DataPrepareActor::UpdateDeviceAddressForDataNode(const AnfNodePtr &input_no
 
   // If tensor address and device address are different (heterogeneous scenarios), or device address is persisted
   // Update device address data in data source actor process.
-  if (device_address->is_ptr_persisted() || (tensor_address->GetDeviceType() != device_address->GetDeviceType()) ||
+  if (kernel_tensor->is_ptr_persisted() || (tensor_address->GetDeviceType() != device_address->GetDeviceType()) ||
       (!AnfAlgo::IsEquivalentFormat(kernel::GetFormatFromStrToEnum(tensor_address->format()),
                                     kernel::GetFormatFromStrToEnum(device_address->format()))) ||
       (tensor_address->type_id() != device_address->type_id())) {
@@ -379,23 +385,22 @@ void DataPrepareActor::UpdateDeviceAddressForDataNode(const AnfNodePtr &input_no
     return;
   }
 
-  tensor_address->set_flag(device_address->flag());
   AnfAlgo::SetOutputAddr(tensor_address, 0, input_node);
   MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS) << "Update device address of " << input_node->DebugString() << " to "
                                                << tensor_address.get() << " ptr:" << tensor_address->GetPtr();
   tensor_address->SetNodeIndex(input_node, 0);
-  auto ref_iter = ref_device_tensors_.find({input_node, 0});
-  if (ref_iter == ref_device_tensors_.end()) {
+  auto ref_iter = ref_kernel_tensors_.find({input_node, 0});
+  if (ref_iter == ref_kernel_tensors_.end()) {
     return;
   }
-  for (const auto &ref_address : ref_iter->second) {
-    if (ref_address == nullptr) {
+  for (const auto &ref_kernel_tensor : ref_iter->second) {
+    if (ref_kernel_tensor == nullptr) {
       continue;
     }
-    ref_address->set_pointer_ref_count(tensor_address->pointer_ref_count());
+    ref_kernel_tensor->set_pointer_ref_count(kernel_tensor.get());
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
-      << "Set pointer ref count:" << tensor_address->pointer_ref_count() << " from node:" << input_node->DebugString()
-      << " device address:" << tensor_address << " to device address:" << ref_address;
+      << "Set pointer ref count:" << tensor_address->device_pointer() << " from node:" << input_node->DebugString()
+      << " device address:" << kernel_tensor->ToString() << " to device address:" << ref_kernel_tensor->ToString();
   }
 }
 
@@ -687,16 +692,16 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
         MS_LOG(DEBUG) << "Prepare data for value node:" << value_node->fullname_with_scope()
                       << ", debug name:" << value_node->DebugString() << ", front node:" << front_node->DebugString()
                       << " for graph:" << graph->ToString();
-        const auto &device_tensors = DeviceTensorStore::GetInstance().Fetch(front_node.get());
-        const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(value_node, 0, false);
-        MS_EXCEPTION_IF_NULL(device_tensor);
+        const auto &kernel_tensors = DeviceTensorStore::GetInstance().Fetch(front_node.get());
+        const auto &kernel_tensor = AnfAlgo::GetOutputKernelTensor(value_node, 0, false);
+        MS_EXCEPTION_IF_NULL(kernel_tensor);
         // If front_node has more than one device tensor, it means the node may used in multi graphs.
         // so we will clear the deviceaddress flag of ignore.
-        if (TEST_FLAG(device_tensor->flag(), device::kDeviceAddressFlagIgnoreDevicePtr) && device_tensors.size() > 1) {
-          device_tensor->ClearFlag(device::kDeviceAddressFlagIgnoreDevicePtr);
+        if (TEST_FLAG(kernel_tensor->flag(), device::kDeviceAddressFlagIgnoreDevicePtr) && kernel_tensors.size() > 1) {
+          kernel_tensor->ClearFlag(device::kDeviceAddressFlagIgnoreDevicePtr);
         }
         // If node address has flag ignore, we will not prepare device data for it.
-        if (!TEST_FLAG(device_tensor->flag(), device::kDeviceAddressFlagIgnoreDevicePtr)) {
+        if (!TEST_FLAG(kernel_tensor->flag(), device::kDeviceAddressFlagIgnoreDevicePtr)) {
           PrepareDataForValueNode(value_node, front_node, device_context, context);
         }
       }
@@ -1040,10 +1045,14 @@ void DataPrepareActor::PrepareDataForControlValueNode(const KernelWithIndex &nod
   if (!device_context->device_res_manager_->AllocateMemory(device_tensor.get(), kDefaultStreamIndex)) {
     SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(real_strategy_, *context, *device_context, node->fullname_with_scope(),
                                                 device_tensor->GetSize());
+  } else {
+    static std::string name = "Alloc memory";
+    kernel_tensor->IncreaseNewRefCount(name);
   }
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
-    MarkTensorAsOutput, "PrepareDataForControlValueNode", device_tensor->device_name(), device_tensor->GetPtr(),
-    device_tensor->type_id(), device_tensor->GetShapeVector(), device_tensor->GetTensorStorageInfo());
+    MarkTensorAsOutput, "PrepareDataForControlValueNode", device::GetDeviceNameByType(device_tensor->GetDeviceType()),
+    device_tensor->GetPtr(), device_tensor->type_id(), device_tensor->GetShapeVector(),
+    device_tensor->GetTensorStorageInfo());
   if (IsNeedProfilieMemoryLog()) {
     auto output_address = reinterpret_cast<uintptr_t>(device_tensor.get());
     MS_LOG(WARNING) << "Need Profile Memory, alloc type: PrepareDataForControlValueNode, device address class ptr: "
@@ -1117,10 +1126,14 @@ void DataPrepareActor::PrepareDataForStringValue(const ValueNodePtr &node, size_
   if (!device_context->device_res_manager_->AllocateMemory(device_tensor.get(), kDefaultStreamIndex)) {
     SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(real_strategy_, *context, *device_context, node->fullname_with_scope(),
                                                 device_tensor->GetSize());
+  } else {
+    static std::string name = "Alloc memory";
+    kernel_tensor->IncreaseNewRefCount(name);
   }
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
-    MarkTensorAsOutput, "PrepareDataForStringValue", device_tensor->device_name(), device_tensor->GetPtr(),
-    device_tensor->type_id(), device_tensor->GetShapeVector(), device_tensor->GetTensorStorageInfo());
+    MarkTensorAsOutput, "PrepareDataForStringValue", device::GetDeviceNameByType(device_tensor->GetDeviceType()),
+    device_tensor->GetPtr(), device_tensor->type_id(), device_tensor->GetShapeVector(),
+    device_tensor->GetTensorStorageInfo());
   if (IsNeedProfilieMemoryLog()) {
     auto output_address = reinterpret_cast<uintptr_t>(device_tensor.get());
     MS_LOG(WARNING) << "Need Profile Memory, alloc type: PrepareDataForValueNode, device address class ptr: "
@@ -1186,10 +1199,14 @@ void DataPrepareActor::PrepareDataForSequenceAndScalarValue(const ValueNodePtr &
   if (!device_context->device_res_manager_->AllocateMemory(device_tensor.get(), kDefaultStreamIndex)) {
     SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(real_strategy_, *context, *device_context, node->fullname_with_scope(),
                                                 device_tensor->GetSize());
+  } else {
+    static std::string name = "Alloc memory";
+    kernel_tensor->IncreaseNewRefCount(name);
   }
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
-    MarkTensorAsOutput, "PrepareDataForSequenceAndScalarValue", device_tensor->device_name(), device_tensor->GetPtr(),
-    device_tensor->type_id(), device_tensor->GetShapeVector(), device_tensor->GetTensorStorageInfo());
+    MarkTensorAsOutput, "PrepareDataForSequenceAndScalarValue",
+    device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->GetPtr(), device_tensor->type_id(),
+    device_tensor->GetShapeVector(), device_tensor->GetTensorStorageInfo());
   if (IsNeedProfilieMemoryLog()) {
     auto output_address = reinterpret_cast<uintptr_t>(device_tensor.get());
     MS_LOG(WARNING) << "Need Profile Memory, alloc type: PrepareDataForValueNode, device address class ptr: "
@@ -1263,10 +1280,13 @@ void DataPrepareActor::CopyDataFromDeviceTensorStore(const AnfNodePtr &front_nod
                                                   backend_node->fullname_with_scope(),
                                                   another_device_tensor->GetSize());
     }
+    static std::string name = "Alloc memory";
+    another_kernel_tensor->IncreaseNewRefCount(name);
     if (need_alloc_memory) {
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
-        MarkTensorAsOutput, "CopyDataFromDeviceTensorStore", another_device_tensor->device_name(),
-        another_device_tensor->GetPtr(), another_device_tensor->type_id(), another_device_tensor->GetShapeVector(),
+        MarkTensorAsOutput, "CopyDataFromDeviceTensorStore",
+        device::GetDeviceNameByType(another_device_tensor->GetDeviceType()), another_device_tensor->GetPtr(),
+        another_device_tensor->type_id(), another_device_tensor->GetShapeVector(),
         another_device_tensor->GetTensorStorageInfo());
     }
     if (IsNeedProfilieMemoryLog() && need_alloc_memory) {
@@ -1338,7 +1358,7 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
       if (device_tensor->GetDeviceType() != device_context->GetDeviceType()) {
         const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
           {backend_node, 0}, nullptr, device_tensor->GetSize(), device_tensor->format(), device_tensor->type_id(),
-          device_tensor->host_shape(), device_context->device_context_key().device_name_,
+          device_tensor->GetShapeVector(), device_context->device_context_key().device_name_,
           device_context->device_context_key().device_id_);
         kernel_tensor->set_stream_id(device_tensor->stream_id());
         host_kernel_tensor = kernel_tensor;
@@ -1365,7 +1385,7 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
     } else if (host_tensor_address != device_tensor) {
       // In the scenario of training + inference , the device address of the weight node can not be changed when
       // multi-graphs sink mode is set.
-      if (device_tensor->is_ptr_persisted() ||
+      if (node_kernel_tensor->is_ptr_persisted() ||
           !AnfAlgo::IsEquivalentFormat(kernel::GetFormatFromStrToEnum(host_tensor_address->format()),
                                        kernel::GetFormatFromStrToEnum(device_tensor->format()))) {
         if ((device_tensor->GetPtr() == nullptr) &&
@@ -1373,6 +1393,8 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
           SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(real_strategy_, *context, *device_context,
                                                       backend_node->fullname_with_scope(), device_tensor->GetSize());
         }
+        static std::string name = "Alloc memory";
+        host_kernel_tensor->IncreaseNewRefCount(name);
         if (!skip_h2d &&
             (!SyncAllStreamForDeviceAddress(
                device_tensor->GetDeviceType() == device::DeviceType::kCPU ? host_tensor_address : device_tensor) ||
@@ -1383,8 +1405,6 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
         host_tensor_address = device_tensor;
       } else {
         (void)address_modified_input_nodes_.insert(backend_node.get());
-        host_tensor_address->set_flag(device_tensor->flag());
-        DeviceAddressUtils::UpdateDeviceAddressHostInfoByNode(host_tensor_address, backend_node, 0);
         AnfAlgo::SetOutputAddr(host_tensor_address, 0, backend_node);
       }
     }
@@ -1473,7 +1493,8 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
     if (host_tensor_address == nullptr) {
       tensor->set_device_address(kernel_tensor->device_address());
       auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {kernel_tensor->device_address()->device_name(), kernel_tensor->device_address()->device_id()});
+        {device::GetDeviceNameByType(kernel_tensor->device_address()->GetDeviceType()),
+         kernel_tensor->device_address()->device_id()});
       SyncTensorData(tensor, kernel_tensor, node, device_context, context, GraphExecutionStrategy::kPipeline,
                      UCEException::GetInstance().is_reboot_node());
     } else {

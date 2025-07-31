@@ -19,7 +19,7 @@
 #include <string>
 #include <unordered_set>
 #include <utility>
-#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
+
 #include "plugin/res_manager/cpu/cpu_mem_manager/cpu_memory_manager.h"
 #include "plugin/device/cpu/optimizer/reg_cpu_const_input_to_attr.h"
 #include "plugin/device/cpu/optimizer/print_value_type.h"
@@ -289,10 +289,8 @@ DeviceAddressPtr CPUDeviceResManager::CreateDeviceAddress() const { return cpu_r
 
 DeviceAddressPtr CPUDeviceResManager::CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
                                                           const Format &format, TypeId type_id,
-                                                          const std::string &device_name, uint32_t device_id,
-                                                          uint32_t stream_id, const UserDataPtr &user_data) const {
-  return cpu_res_manager_->CreateDeviceAddress(ptr, size, shape_vector, format, type_id, device_name, device_id,
-                                               stream_id, user_data);
+                                                          const std::string &device_name, uint32_t stream_id) const {
+  return cpu_res_manager_->CreateDeviceAddress(ptr, size, shape_vector, format, type_id, device_name, stream_id);
 }
 
 bool CPUDeviceResManager::Copy(void *dst, const void *src, uint64_t size, CopyType kind, size_t stream_id) const {

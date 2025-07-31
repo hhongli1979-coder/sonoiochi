@@ -118,7 +118,7 @@ void OutputActor::FreeOutputNodeMem() {
     if ((output_node == nullptr) || (output_device_tensor == nullptr) || (output_device_tensor->GetPtr() == nullptr)) {
       continue;
     }
-    if (!IsOutputAddressPersisted(output_device_tensor.get(), output_nodes_[i])) {
+    if (!IsOutputAddressPersisted(output_kernel_tensor, output_nodes_[i])) {
       FreeMemoryByDeviceContext(output_device_tensor.get());
     }
   }
@@ -131,11 +131,15 @@ void OutputActor::FreeSummaryNodeMem() {
     if (summary_node == nullptr) {
       continue;
     }
-    auto output_device_addr = AnfAlgo::GetMutableOutputAddr(summary_node, index, false);
+    auto output_kernel_tensor = AnfAlgo::GetOutputKernelTensor(summary_node, index, false);
+    if (output_kernel_tensor == nullptr) {
+      continue;
+    }
+    auto output_device_addr = output_kernel_tensor->device_address();
     if ((output_device_addr == nullptr) || (output_device_addr->GetPtr() == nullptr)) {
       continue;
     }
-    if (!IsOutputAddressPersisted(output_device_addr.get(), summary_nodes_[i])) {
+    if (!IsOutputAddressPersisted(output_kernel_tensor, summary_nodes_[i])) {
       FreeMemoryByDeviceContext(output_device_addr.get());
     }
   }
@@ -362,7 +366,8 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
   MS_EXCEPTION_IF_NULL(device_tensor);
   device_tensor->set_padding_type(AnfAlgo::GetOutputReshapeType(output_node, output_index));
   if (device::GetDeviceTypeByName(device_name) != device_tensor->GetDeviceType()) {
-    MS_LOG(EXCEPTION) << "GE backend only support Ascend, but got " << device_tensor->device_name();
+    MS_LOG(EXCEPTION) << "GE backend only support Ascend, but got "
+                      << device::GetDeviceNameByType(device_tensor->GetDeviceType());
   }
 
   // Create the device address and put it into host tensor.
@@ -371,7 +376,7 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
   } else {
     auto kernel_tensor = AnfAlgo::CreateKernelTensor(
       nullptr, device_tensor->GetSize(), kernel::GetFormatFromStrToEnum(device_tensor->format()),
-      device_tensor->type_id(), device_tensor->host_shape(), device_name, device_id);
+      device_tensor->type_id(), device_tensor->GetShapeVector(), device_name, device_id);
     kernel_tensor->SetType(output_kernel_tensor->GetType());
     kernel_tensor->SetShape(output_kernel_tensor->GetShape());
     kernel_tensor->set_stream_id(device_tensor->stream_id());
@@ -438,13 +443,13 @@ void OutputActor::UpdateOutputDeviceAddress() {
     auto tensor_device_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
     MS_EXCEPTION_IF_NULL(tensor_device_address);
     // Update tensor device address by device tensor of output node.
-    tensor_device_address->set_original_ref_count(SIZE_MAX);
-    tensor_device_address->ResetRefCount();
-    tensor_device_address->set_dynamic_ref_count(INT32_MAX);
+    output_kernel_tensors_[i]->set_original_ref_count(SIZE_MAX);
+    output_kernel_tensors_[i]->ResetRefCount();
+    output_kernel_tensors_[i]->set_dynamic_ref_count(INT32_MAX);
     auto node_with_index = device_tensor->GetNodeIndex();
     tensor_device_address->SetNodeIndex(node_with_index.first, node_with_index.second);
     tensor_device_address->set_from_persistent_mem(device_tensor->from_persistent_mem());
-    tensor_device_address->set_host_shape(tensor->shape());
+    tensor_device_address->SetShapeVector(tensor->shape());
     // The outputs may have the same output node, so need skip when the node has been done.
     if (tensor_device_address->GetPtr() != nullptr) {
       continue;
@@ -459,7 +464,7 @@ void OutputActor::UpdateOutputDeviceAddress() {
     MS_EXCEPTION_IF_NULL(res_manager);
 
     // If the output node whose output address ptr can't be changed, then alloc the new device memory and copy the data:
-    if (IsOutputAddressPersisted(device_tensor.get(), output_nodes_[i])) {
+    if (IsOutputAddressPersisted(output_kernel_tensors_[i], output_nodes_[i])) {
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, GetAID().Name(), memory::mem_pool::MemType::kOther,
                                                      tensor_device_address->GetSize(), tensor_device_address.get());
       if (!res_manager->AllocateMemory(tensor_device_address.get(), kDefaultStreamIndex)) {
@@ -491,11 +496,14 @@ void OutputActor::UpdateOutputDeviceAddress() {
                     << " device type:" << tensor_device_address->GetDeviceType();
       // Move the device ptr from device_tensor to tensor_device_address.
       device_tensor->Swap(tensor_device_address.get());
-      tensor_device_address->set_user_data(device_tensor->user_data());
+      if (output_kernel_tensors_[i]->user_data()) {
+        tensor->CloneUserData(*(output_kernel_tensors_[i]->user_data()));
+      }
     }
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
-      MarkTensorAsOutput, GetAID().Name(), device_tensor->device_name(), device_tensor->GetPtr(),
-      device_tensor->type_id(), device_tensor->GetShapeVector(), device_tensor->GetTensorStorageInfo());
+      MarkTensorAsOutput, GetAID().Name(), device::GetDeviceNameByType(device_tensor->GetDeviceType()),
+      device_tensor->GetPtr(), device_tensor->type_id(), device_tensor->GetShapeVector(),
+      device_tensor->GetTensorStorageInfo());
   }
 
   // output types used for construct outputs.

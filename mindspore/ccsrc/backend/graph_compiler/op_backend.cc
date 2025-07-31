@@ -329,7 +329,6 @@ tensor::TensorPtr PostRunOp::CreateOutputTensor(const AnfNodePtr &output_node, s
 
   device_tensor->SetNodeIndex(output_node, output_index);
   device_tensor->set_padding_type(AnfAlgo::GetOutputReshapeType(output_node, output_index));
-  runtime::DeviceAddressUtils::UpdateDeviceAddressHostInfoByNode(device_tensor, output_node, output_index);
 
   // Create host tensor, the output tensor should use the infer type, it will be handed correctly by tensor data sync
   // when infer type is not equal to device type.
@@ -591,7 +590,6 @@ void ViewBackend::AllocateMemForTensor(const tensor::TensorPtr &tensor, DeviceCo
 
   auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
   MS_EXCEPTION_IF_NULL(device_address);
-  device_address->set_is_view(true);
 
   if (device_address->GetPtr() != nullptr) {
     MS_LOG(DEBUG) << "Input device address already allocated.";
@@ -609,7 +607,8 @@ void ViewBackend::AllocateMemForTensor(const tensor::TensorPtr &tensor, DeviceCo
   runtime::DeviceAddressUtils::LazyCopy(tensor, CurrentStream::id());
 
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
-    MarkTensorAsOutput, "PyNative", device_address->device_name(), device_address->GetPtr(), device_address->type_id(),
-    device_address->GetShapeVector(), device_address->GetTensorStorageInfo());
+    MarkTensorAsOutput, "PyNative", device::GetDeviceNameByType(device_address->GetDeviceType()),
+    device_address->GetPtr(), device_address->type_id(), device_address->GetShapeVector(),
+    device_address->GetTensorStorageInfo());
 }
 }  // namespace mindspore::compile

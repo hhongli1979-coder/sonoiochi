@@ -43,16 +43,7 @@ class DeviceSync {
   virtual void ClearDeviceMemory() = 0;
   virtual TensorStorageInfoPtr GetTensorStorageInfo() const = 0;
 
-  // The related interface of reference count operation.
-  virtual void set_original_ref_count(size_t original_ref_count) const = 0;
-  virtual size_t original_ref_count() const = 0;
-  virtual void set_ref_count(size_t ref_count) const = 0;
-  virtual size_t ref_count() const = 0;
-  virtual void ResetRefCount() = 0;
-
-  virtual void set_deleter(const std::function<void(uint8_t *)> &deleter) = 0;
-
-  virtual void SetPointerRefCountDeleter(std::function<void(void *, bool)> &&deleter) = 0;
+  virtual void SetDevicePointerDeleter(std::function<void(void *, bool)> &&deleter) = 0;
 
   virtual ~DeviceSync() {}
 
@@ -70,32 +61,6 @@ class DeviceSync {
                                 uint32_t device_id, mindspore::Format format, const ShapeVector &shape,
                                 size_t stream_id, const UserDataPtr &user_data = nullptr) const {
     return true;
-  }
-
-  // Copy host memory to device side synchronously.
-  virtual bool SyncHostToDevice(void *device_ptr, const void *host_ptr, size_t size, const std::string &device_name,
-                                uint32_t device_id, mindspore::Format format, const ShapeVector &shape,
-                                size_t stream_id, const UserDataPtr &user_data = nullptr) const {
-    return true;
-  }
-  // Used to sync data between different device addresses, only need the data size and data ptr. The CPU device doesn't
-  // need use the interfaces, so need the default implementation.
-  virtual bool SyncDeviceToHost(size_t, void *) const { return true; }
-  virtual bool SyncHostToDevice(size_t, const void *) const { return true; }
-
-  // Used to sync data between host tensor and device address, additional need the data shape and data type.
-  virtual bool SyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr,
-                                bool sync_on_demand = false) const = 0;
-  virtual bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr,
-                                const std::string &format) const = 0;
-  virtual bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr) const {
-    return SyncHostToDevice(shape, size, type, host_ptr, "DefaultFormat");
-  }
-
-  virtual bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const std::string &format,
-                                const tensor::TensorDataPtr &tensor_data) const {
-    MS_EXCEPTION_IF_NULL(tensor_data);
-    return SyncHostToDevice(shape, size, type, tensor_data->data(), format);
   }
 };
 using DeviceSyncPtr = std::shared_ptr<DeviceSync>;

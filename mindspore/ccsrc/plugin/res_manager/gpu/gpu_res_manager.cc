@@ -24,7 +24,6 @@
 #include "plugin/res_manager/gpu/device_context_conf/op_tuning_conf.h"
 #include "plugin/res_manager/gpu/device/gpu_device_manager.h"
 #include "plugin/res_manager/gpu/device/gpu_pin_mem_pool.h"
-#include "plugin/res_manager/gpu/device/gpu_device_address.h"
 #include "plugin/res_manager/gpu/device/gpu_event.h"
 #include "plugin/res_manager/gpu/device/gpu_hash_table_util.h"
 #include "include/backend/distributed/collective/collective_manager.h"
@@ -202,8 +201,6 @@ bool GPUResManager::AllocateMemory(DeviceAddress *const &address, uint32_t strea
 
   address->set_ptr(device_ptr);
   address->set_from_mem_pool(true);
-  static std::string name = "Alloc memory";
-  address->IncreaseNewRefCount(name);
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, address, device_ptr);
   return true;
 }
@@ -248,7 +245,6 @@ std::pair<std::vector<size_t>, std::vector<size_t>> GPUResManager::AllocDeviceMe
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
 
   // create device for all tensor in tensor list
@@ -256,7 +252,7 @@ std::pair<std::vector<size_t>, std::vector<size_t>> GPUResManager::AllocDeviceMe
     const auto &tensor = tensor_list[i];
     const auto &ptr = device_ptr_list[i];
     auto device_address = CreateDeviceAddress(ptr, before_padding_sizes[i], tensor->shape(), Format::DEFAULT_FORMAT,
-                                              tensor->data_type(), device_name, device_id, stream_id);
+                                              tensor->data_type(), device_name, stream_id);
     MS_LOG(DEBUG) << "Create DeviceAddress, ptr:" << ptr << ", size:" << before_padding_sizes[i]
                   << ", shape:" << tensor->shape() << ", data_type:" << TypeIdToString(tensor->data_type());
     MS_EXCEPTION_IF_NULL(device_address);
@@ -288,11 +284,10 @@ tensor::TensorPtr GPUResManager::GetSliceByTensorListIndexHandle(const std::vect
   auto stream_id = DefaultStream();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
 
-  auto device_address = CreateDeviceAddress(ptr, size, shape, Format::DEFAULT_FORMAT, tensor->data_type(), device_name,
-                                            device_id, stream_id);
+  auto device_address =
+    CreateDeviceAddress(ptr, size, shape, Format::DEFAULT_FORMAT, tensor->data_type(), device_name, stream_id);
   tensor->set_device_address(device_address);
   return tensor;
 }
@@ -311,11 +306,10 @@ tensor::TensorPtr GPUResManager::GetSliceByPaddingShapeHandle(const tensor::Tens
   auto stream_id = DefaultStream();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
 
   auto device_address = CreateDeviceAddress(reinterpret_cast<uint8_t *>(ptr) + offset_size, tensor_size, shape,
-                                            Format::DEFAULT_FORMAT, type_id, device_name, device_id, stream_id);
+                                            Format::DEFAULT_FORMAT, type_id, device_name, stream_id);
   MS_LOG(DEBUG) << "Create DeviceAddress, offset size to ptr0:" << offset_size << ", tensor_size:" << tensor_size
                 << ", shape:" << shape << ", data_type:" << TypeIdToString(type_id);
   tensor->set_device_address(device_address);
@@ -372,46 +366,17 @@ void GPUResManager::ResetMaxMemoryAllocated() {
   mem_manager_->ResetMaxMemoryAllocated();
 }
 
-namespace {
-// Create data in user data for device address.
-void SetUserData(DeviceAddress *device_address, const UserDataPtr &user_data) {
-  MS_EXCEPTION_IF_NULL(device_address);
-  MS_EXCEPTION_IF_NULL(user_data);
-
-  device_address->set_user_data(user_data);
-  const auto &user_data_type = user_data->get<UserDataType>(kUserDataType);
-  if (user_data_type == nullptr) {
-    return;
-  }
-  MS_LOG(EXCEPTION) << "Invalid user data type:" << *user_data_type;
-}
-}  // namespace
-
 DeviceAddressPtr GPUResManager::CreateDeviceAddress() const {
-  auto device_address = std::make_shared<GPUDeviceAddress>();
-  device_address->set_device_name(GetDeviceNameByType(res_key_.device_name_));
-  device_address->set_device_id(res_key_.device_id_);
+  auto device_address = std::make_shared<DeviceAddress>(nullptr, 0, kGPUDevice);
+  device_address->SetDeviceType(res_key_.device_name_);
   return device_address;
 }
 
 DeviceAddressPtr GPUResManager::CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
                                                     const Format &format, TypeId type_id,
-                                                    const std::string &device_name, uint32_t device_id,
-                                                    uint32_t stream_id, const UserDataPtr &user_data) const {
-  auto real_device_name = device_name;
-  auto real_device_id = device_id;
-  if (device_name.empty()) {
-    real_device_name = GetDeviceNameByType(res_key_.device_name_);
-    real_device_id = res_key_.device_id_;
-    MS_LOG(DEBUG) << "Create device address with real device name: " << real_device_name
-                  << ", real device id: " << real_device_id;
-  }
-  auto device_address = std::make_shared<GPUDeviceAddress>(ptr, size, shape_vector, format, type_id, real_device_name,
-                                                           real_device_id, stream_id);
-
-  if (user_data != nullptr) {
-    SetUserData(device_address.get(), user_data);
-  }
+                                                    const std::string &device_name, uint32_t stream_id) const {
+  auto device_address =
+    std::make_shared<DeviceAddress>(ptr, size, shape_vector, format, type_id, kGPUDevice, stream_id);
 
   return device_address;
 }
@@ -785,6 +750,12 @@ MS_REGISTER_HAL_COPY_FUNC(
     return res_manager->Copy(dst, src, size, device::CopyType::kD2H, stream_id);
   }));
 MS_REGISTER_HAL_RES_MANAGER(kGPUDevice, DeviceType::kGPU, GPUResManager);
+
+REGISTER_DEVICE_PTR_DELETER_MAKER(device::DeviceType::kGPU, ([](void *ptr, bool from_mem_pool) {
+                                    if (ptr != nullptr && from_mem_pool) {
+                                      GPUMemoryAllocator::GetInstance().FreeTensorMem(ptr);
+                                    }
+                                  }));
 }  // namespace gpu
 }  // namespace device
 }  // namespace mindspore

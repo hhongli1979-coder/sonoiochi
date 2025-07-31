@@ -83,11 +83,15 @@ KernelHostInfo::KernelHostInfo(const KernelHostInfo &other) {
   kernel_tensor_value_ = other.kernel_tensor_value_;
 }
 
-KernelTensor::KernelTensor() { address_common_ = std::make_shared<AddressCommon>(); }
+KernelTensor::KernelTensor() {
+  device_address_ = std::make_shared<DeviceAddress>();
+  ref_cnt_ = std::make_shared<RefCount>();
+}
 
 KernelTensor::KernelTensor(const abstract::BaseShapePtr &shape, const TypePtr &type, const ValuePtr &value) {
   host_info_ = std::make_unique<KernelHostInfo>();
-  address_common_ = std::make_shared<AddressCommon>();
+  device_address_ = std::make_shared<DeviceAddress>();
+  ref_cnt_ = std::make_shared<RefCount>();
 
   if (type) {
     SetType(type);
@@ -101,49 +105,46 @@ KernelTensor::KernelTensor(const abstract::BaseShapePtr &shape, const TypePtr &t
   }
 }
 
-KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, TypeId dtype_id, const ShapeVector &host_shape) {
+KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, TypeId dtype_id, const ShapeVector &host_shape,
+                           const UserDataPtr &user_data) {
   MS_EXCEPTION_IF_NULL(device_address);
   device_address_ = device_address;
-  address_common_ = device_address_->address_common();
-  device_address_->set_host_shape(host_shape);
+  device_address_->SetShapeVector(host_shape);
+  user_data_ = user_data;
   if (dtype_id == kTypeUnknown) {
     SetType(TypeIdToType(dtype_id));
   } else {
     SetType(std::make_shared<TensorType>(TypeIdToType(dtype_id)));
   }
+  ref_cnt_ = std::make_shared<RefCount>();
 }
 
 KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, const abstract::BaseShapePtr &shape,
                            const TypePtr &type, const ValuePtr &value, void *device_ptr, size_t size,
                            const std::string &format, TypeId dtype_id, const ShapeVector &host_shape,
-                           const string &device_name, uint32_t device_id)
+                           const string &device_name, const UserDataPtr &user_data)
     : KernelTensor(shape, type, value) {
   MS_EXCEPTION_IF_NULL(device_address);
+  auto shape_vector = device_address_->GetShapeVector();
   device_address_ = device_address;
-  address_common_->pointer_ref_count_->set_ptr(device_ptr);
-  auto pointer_ref_count = device_address_->address_common()->pointer_ref_count_;
-  address_common_->pointer_ref_count_->set_deleter(pointer_ref_count->deleter());
-  address_common_->pointer_ref_count_->set_allocator(pointer_ref_count->allocator());
-  address_common_->size_ = size;
-  address_common_->format_ = GetFormatFromStrToEnum(format);
-  address_common_->dtype_id_ = dtype_id;
-  address_common_->device_name_ = device_name;
-  address_common_->device_id_ = device_id;
-  device_address_->set_address_common(address_common_);
-  device_address_->set_host_shape(host_shape);
+  device_address_->device_pointer()->set_ptr(device_ptr);
+  device_address_->SetSize(size);
+  if (IsDynamic(host_shape)) {
+    device_address_->SetShapeVector(host_shape);
+  } else {
+    device_address_->SetShapeVector(shape_vector);
+  }
+  device_address_->set_format(format);
+  device_address_->set_type_id(dtype_id);
+  device_address_->SetDeviceType(device::GetDeviceTypeByName(device_name));
+  user_data_ = user_data;
+  ref_cnt_ = std::make_shared<RefCount>();
 }
 
 KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, const abstract::BaseShapePtr &shape,
-                           const TypePtr &type, const ValuePtr &value, const ShapeVector &host_shape,
-                           const UserDataPtr &user_data) {
-  if (device_address != nullptr) {
-    device_address_ = device_address;
-    address_common_ = device_address_->address_common();
-    device_address_->set_user_data(user_data);
-    device_address_->set_host_shape(host_shape);
-  } else {
-    address_common_ = std::make_shared<AddressCommon>();
-  }
+                           const TypePtr &type, const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(device_address);
+  device_address_ = device_address;
 
   host_info_ = std::make_unique<KernelHostInfo>();
   if (type) {
@@ -156,6 +157,7 @@ KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, const abstrac
   if (value) {
     SetValue(value);
   }
+  ref_cnt_ = std::make_shared<RefCount>();
 }
 
 KernelTensor::KernelTensor(const KernelTensor &other) {
@@ -163,6 +165,8 @@ KernelTensor::KernelTensor(const KernelTensor &other) {
   shape_ = other.shape_ != nullptr ? other.shape_->Clone() : abstract::kNoShape;
   type_ = other.type_ != nullptr ? other.type_->Clone() : kTypeAny;
   value_ = other.value_;
+  user_data_ = other.user_data_;
+  need_sync_user_data_ = other.need_sync_user_data_;
 
   if (other.host_info_) {
     host_info_ = std::make_unique<KernelHostInfo>(*other.host_info_);
@@ -173,14 +177,9 @@ KernelTensor::KernelTensor(const KernelTensor &other) {
 
   // Copy device info.
   task_id_on_stream_ = other.task_id_on_stream_;
-  if (other.device_address_ != nullptr) {
-    device_address_ = other.device_address_->CloneDeviceAddress();
-    address_common_ = device_address_->address_common();
-    device_address_->set_user_data(other.user_data());
-    device_address_->set_host_shape(other.host_shape());
-  } else {
-    address_common_ = std::make_shared<AddressCommon>(*other.address_common_);
-  }
+  MS_EXCEPTION_IF_NULL(other.device_address_);
+  device_address_ = other.device_address_->CloneDeviceAddress();
+  ref_cnt_ = std::make_shared<RefCount>();
 }
 
 inline void KernelTensor::CheckHostInfoValid() {
@@ -214,13 +213,13 @@ void KernelTensor::SetShape(const abstract::BaseShapePtr &shape) {
       // The shape type check will affect the performance. The following check will be deleted after the framework is
       // stable.
       if (shape_->isa<abstract::NoShape>()) {
-        address_common_->shape_vector_ = {};
+        device_address_->SetShapeVector({});
       } else {
         if (!shape_->isa<abstract::TensorShape>()) {
           MS_LOG(EXCEPTION) << "Expected TensorShape for SetShape, but got: " << shape_->type_name() << ", "
                             << shape_->ToString();
         }
-        address_common_->shape_vector_ = shape_->GetShapeVector();
+        device_address_->SetShapeVector(shape_->GetShapeVector());
       }
 
       break;
@@ -229,7 +228,7 @@ void KernelTensor::SetShape(const abstract::BaseShapePtr &shape) {
     case kObjectTypeList:
     case kObjectTypeTuple: {
       if (shape->isa<abstract::DynamicSequenceShape>()) {
-        address_common_->shape_vector_ = {-1};
+        device_address_->SetShapeVector({-1});
         break;
       }
       const auto &seq_shape = shape_->cast<abstract::SequenceShapePtr>();
@@ -237,23 +236,22 @@ void KernelTensor::SetShape(const abstract::BaseShapePtr &shape) {
         MS_LOG(EXCEPTION) << "Expected SequenceShape for SetShape, but got: " << shape_->type_name() << ", "
                           << shape_->ToString();
       }
-      address_common_->shape_vector_.clear();
-      address_common_->shape_vector_.push_back(seq_shape->size());
+      device_address_->SetShapeVector({SizeToLong(seq_shape->size())});
       const auto &shapes = seq_shape->shape();
       if (shapes.empty()) {
         break;
       }
       const auto &element_shape = shapes[0];
       MS_EXCEPTION_IF_NULL(element_shape);
+      auto shape_vector = device_address_->GetShapeVector();
       if (element_shape->isa<abstract::TensorShape>()) {
         const ShapeVector &element_shape_vector = element_shape->GetShapeVector();
-        address_common_->shape_vector_.insert(address_common_->shape_vector_.end(), element_shape_vector.begin(),
-                                              element_shape_vector.end());
+        shape_vector.insert(shape_vector.end(), element_shape_vector.begin(), element_shape_vector.end());
       } else if (element_shape->isa<abstract::SequenceShape>()) {
         const ShapeVector &element_shape_vector = GetShapeVectorByBaseShape(element_shape);
-        address_common_->shape_vector_.insert(address_common_->shape_vector_.end(), element_shape_vector.begin(),
-                                              element_shape_vector.end());
+        shape_vector.insert(shape_vector.end(), element_shape_vector.begin(), element_shape_vector.end());
       }
+      device_address_->SetShapeVector(shape_vector);
 
       break;
     }
@@ -276,23 +274,22 @@ void KernelTensor::CalculateMemSize() {
   MS_EXCEPTION_IF_NULL(host_info_);
   if (host_info_->type_id_ == kObjectTypeTensorType || host_info_->type_id_ == kObjectTypeTuple ||
       host_info_->type_id_ == kObjectTypeList) {
-    // If address_common_->shape_vector_ is a dynamic shape, device_info_->size_ will be 0.
-    size_t element_num = SizeOf(address_common_->shape_vector_);
-    address_common_->size_ = element_num * UnitSizeInBytes(address_common_->dtype_id_);
+    // If device_address_->GetShapeVector() is a dynamic shape, device_info_->size_ will be 0.
+    size_t element_num = SizeOf(device_address_->GetShapeVector());
+    device_address_->SetSize(element_num * UnitSizeInBytes(device_address_->type_id()));
   } else if (host_info_->type_id_ == kObjectTypeNumber) {
-    address_common_->size_ = UnitSizeInBytes(address_common_->dtype_id_);
+    device_address_->SetSize(UnitSizeInBytes(device_address_->type_id()));
   }
 }
 
 void KernelTensor::SetShapeVector(const ShapeVector &shape_vector) {
   CheckHostInfoValid();
   if (host_info_->type_id_ == kObjectTypeTensorType || host_info_->type_id_ == kObjectTypeMapTensorType) {
-    address_common_->shape_vector_ = shape_vector;
+    device_address_->SetShapeVector(shape_vector);
     MS_EXCEPTION_IF_NULL(shape_);
-    shape_->SetShapeVector(address_common_->shape_vector_);
+    shape_->SetShapeVector(device_address_->GetShapeVector());
 
-    MS_LOG(DEBUG) << "Set shape vector: " << shape_vector
-                  << ", the format: " << GetFormatFromEnumToStr(address_common_->format_);
+    MS_LOG(DEBUG) << "Set shape vector: " << shape_vector << ", the format: " << device_address_->format();
     return;
   }
 
@@ -317,12 +314,11 @@ void KernelTensor::SetShapeVector(const ShapeVector &shape_vector) {
 void KernelTensor::SetShapeVector(ShapeVector &&shape_vector) {
   CheckHostInfoValid();
   if (host_info_->type_id_ == kObjectTypeTensorType || host_info_->type_id_ == kObjectTypeMapTensorType) {
-    address_common_->shape_vector_ = std::move(shape_vector);
+    device_address_->SetShapeVector(std::move(shape_vector));
     MS_EXCEPTION_IF_NULL(shape_);
-    shape_->SetShapeVector(address_common_->shape_vector_);
+    shape_->SetShapeVector(device_address_->GetShapeVector());
 
-    MS_LOG(DEBUG) << "Set shape vector: " << shape_vector
-                  << ", the format: " << GetFormatFromEnumToStr(address_common_->format_);
+    MS_LOG(DEBUG) << "Set shape vector: " << shape_vector << ", the format: " << device_address_->format();
     return;
   }
 
@@ -356,21 +352,20 @@ const ShapeVector &KernelTensor::TransposeToDeviceShape() const {
     {Format::NCHW, TransposeNCHWShape},
     {Format::NHWC, TransposeNHWCShape}};
 
-  auto iter = shape_trans_funcs.find(address_common_->format_);
+  auto iter = shape_trans_funcs.find(kernel::GetFormatFromStrToEnum(device_address_->format()));
   if (iter == shape_trans_funcs.end()) {
-    MS_LOG(EXCEPTION) << "Can not find shape transpose function for format: "
-                      << GetFormatFromEnumToStr(address_common_->format_);
+    MS_LOG(EXCEPTION) << "Can not find shape transpose function for format: " << device_address_->format();
   }
 
-  // The shape of the device corresponding to 'address_common_->shape_vector_'. For example, if format is NHWC, the
+  // The shape of the device corresponding to 'device_address_->GetShapeVector()'. For example, if format is NHWC, the
   // shape of the device and host may be different.
-  iter->second(&address_common_->shape_vector_, &host_info_->shape_vector_after_format_trasform_);
+  iter->second(&device_address_->GetShapeVector(), &host_info_->shape_vector_after_format_trasform_);
   return host_info_->shape_vector_after_format_trasform_;
 }
 
 bool KernelTensor::NeedTransposeToDeviceShape() const noexcept {
   static std::set<mindspore::Format> black_list{Format::DEFAULT_FORMAT, Format::NCHW, Format::ND, Format::NCDHW};
-  auto it = black_list.find(address_common_->format_);
+  auto it = black_list.find(kernel::GetFormatFromStrToEnum(device_address_->format()));
   return it == black_list.end();
 }
 
@@ -380,7 +375,7 @@ const ShapeVector &KernelTensor::GetDeviceShapeVector() const {
     std::lock_guard<std::mutex> lock(host_info_->shape_transform_mutex_);
     return TransposeToDeviceShape();
   }
-  return address_common_->shape_vector_;
+  return device_address_->GetShapeVector();
 }
 
 void KernelTensor::SetType(const TypePtr &type) {
@@ -400,7 +395,7 @@ void KernelTensor::SetType(const TypePtr &type) {
       MS_EXCEPTION_IF_NULL(tensor_type_ptr);
       auto element_type = tensor_type_ptr->element();
       if (element_type) {
-        address_common_->dtype_id_ = element_type->type_id();
+        device_address_->set_type_id(element_type->type_id());
       }
     } break;
 
@@ -443,7 +438,7 @@ void KernelTensor::SetType(const TypePtr &type) {
     } break;
 
     default:
-      address_common_->dtype_id_ = type->type_id();
+      device_address_->set_type_id(type->type_id());
       MS_LOG(DEBUG) << "Set dtype for: " << type->ToString();
   }
 }
@@ -456,14 +451,14 @@ void KernelTensor::SetSequenceDType(const TypePtr &element_type) {
     MS_EXCEPTION_IF_NULL(tensor_type_ptr);
     auto tensor_element_type = tensor_type_ptr->element();
     if (tensor_element_type) {
-      address_common_->dtype_id_ = tensor_element_type->type_id();
+      device_address_->set_type_id(tensor_element_type->type_id());
     }
   } else if (element_type->object_type() == kObjectTypeNumber) {
     // Scalar type element.
-    address_common_->dtype_id_ = element_type->type_id();
+    device_address_->set_type_id(element_type->type_id());
   } else if (element_type->object_type() == kObjectTypeString) {
     // String type element.
-    address_common_->dtype_id_ = element_type->type_id();
+    device_address_->set_type_id(element_type->type_id());
   } else if (element_type->object_type() == kObjectTypeTuple) {
     // Sequence type element.
     auto tuple_type = element_type->cast<TuplePtr>();
@@ -504,18 +499,16 @@ void KernelTensor::SetSequenceDType(const TypePtr &element_type) {
   }
 }
 
-std::string KernelTensor::GetStringFormat() const { return GetFormatFromEnumToStr(address_common_->format_); }
+std::string KernelTensor::GetStringFormat() const { return device_address_->format(); }
 
-void KernelTensor::SetStringFormat(const std::string &format) {
-  address_common_->format_ = GetFormatFromStrToEnum(format);
-}
+void KernelTensor::SetStringFormat(const std::string &format) { device_address_->set_format(format); }
 
 ValuePtr KernelTensor::GetValue() const {
   MS_EXCEPTION_IF_NULL(host_info_);
   std::lock_guard<std::mutex> lock(host_info_->value_mutex_);
 
   // There is a origin value in KernelTensor(maybe come from a ValueNode).
-  if (address_common_->dtype_id_ == kMetaTypeNone) {
+  if (device_address_->type_id() == kMetaTypeNone) {
     return kNone;
   }
   if (!SetKernelTensorValue()) {
@@ -529,7 +522,7 @@ const void *KernelTensor::GetValuePtr() {
   std::lock_guard<std::mutex> lock(host_info_->value_mutex_);
 
   // There is a origin value in KernelTensor(maybe come from a ValueNode).
-  if (address_common_->dtype_id_ == kMetaTypeNone) {
+  if (device_address_->type_id() == kMetaTypeNone) {
     return nullptr;
   }
   if (!SetKernelTensorValue()) {
@@ -554,30 +547,31 @@ bool KernelTensor::SyncDataFromDeviceToHost() const {
   void *device_ptr = this->device_ptr();
   if (device_ptr == nullptr) {
     MS_LOG(INFO) << "Not malloc device memory yet, sync data from device to host side failed, size: "
-                 << address_common_->size_;
+                 << device_address_->size();
     return false;
   }
 
   MS_EXCEPTION_IF_NULL(host_info_);
   // For performance, the CPU back-end does not need to copy the device to host, and directly uses the
   // device pointer in the kernel Tensor.
-  if (address_common_->device_name_ == kCPUDevice) {
+  if (device_address_->GetDeviceType() == device::DeviceType::kCPU) {
     if (!host_info_->kernel_tensor_value_) {
-      host_info_->kernel_tensor_value_ = std::make_shared<KernelTensorValue>(device_ptr, address_common_->size_, type_);
+      host_info_->kernel_tensor_value_ =
+        std::make_shared<KernelTensorValue>(device_ptr, device_address_->size(), type_);
     } else {
       host_info_->kernel_tensor_value_->SetDataPtr(device_ptr);
-      host_info_->kernel_tensor_value_->Resize(address_common_->size_);
+      host_info_->kernel_tensor_value_->Resize(device_address_->size());
     }
     return true;
   }
 
   if (!host_info_->kernel_tensor_value_) {
-    host_info_->kernel_tensor_value_ = std::make_shared<KernelTensorValue>(address_common_->size_, type_);
+    host_info_->kernel_tensor_value_ = std::make_shared<KernelTensorValue>(device_address_->size(), type_);
   } else {
-    host_info_->kernel_tensor_value_->Resize(address_common_->size_);
+    host_info_->kernel_tensor_value_->Resize(device_address_->size());
   }
 
-  if (address_common_->size_ == 0) {
+  if (device_address_->size() == 0) {
     return true;
   }
 
@@ -585,8 +579,8 @@ bool KernelTensor::SyncDataFromDeviceToHost() const {
   MS_EXCEPTION_IF_NULL(host_ptr);
 
   MS_EXCEPTION_IF_NULL(device_address_);
-  if (!CopyToHost(device_address_->GetDeviceType(), host_ptr, device_ptr, address_common_->size_,
-                  address_common_->stream_id_)) {
+  if (!CopyToHost(device_address_->GetDeviceType(), host_ptr, device_ptr, device_address_->size(),
+                  device_address_->stream_id())) {
     MS_LOG(EXCEPTION) << "Sync data from device to host side failed, device type:" << device_address_->GetDeviceType();
   }
   return true;
@@ -651,10 +645,151 @@ ShapeVector KernelTensor::GetMaxShape() const {
 }
 
 const DeviceAddressPtr &KernelTensor::device_address() const { return device_address_; }
-void KernelTensor::set_device_address(const DeviceAddressPtr &device_address) {
-  device_address_ = device_address;
-  if (device_address_ != nullptr) {
-    address_common_ = device_address_->address_common();
+void KernelTensor::set_device_address(const DeviceAddressPtr &device_address) { device_address_ = device_address; }
+
+ContinuousKernelTensorsPtr KernelTensor::continuous_kernel_tensors() const { return continuous_kernel_tensors_; }
+
+void KernelTensor::set_continuous_kernel_tensors(const ContinuousKernelTensorsPtr &continuous_kernel_tensors) {
+  continuous_kernel_tensors_ = continuous_kernel_tensors;
+}
+
+mindspore::Format KernelTensor::format() const { return kernel::GetFormatFromStrToEnum(device_address_->format()); }
+void KernelTensor::set_format(mindspore::Format format) {
+  device_address_->set_format(kernel::GetFormatFromEnumToStr(format));
+}
+size_t KernelTensor::flag() const { return flag_; }
+
+void KernelTensor::set_flag(size_t flag) { flag_ = flag; }
+
+void KernelTensor::UpdateFlag(size_t flag) { SET_FLAG(flag_, flag); }
+
+void KernelTensor::ClearFlag(size_t flag) { CLEAR_FLAG(flag_, flag); }
+
+bool KernelTensor::IsNotNeedAlloc() const {
+  return device_address_->IsPtrValid() || TEST_FLAG(flag(), device::kDeviceAddressFlagNotUsed);
+}
+
+bool KernelTensor::IsNotNeedAllocWOLock() const {
+  return (device_ptr() != nullptr) || TEST_FLAG(flag(), device::kDeviceAddressFlagNotUsed);
+}
+
+// Return the valid device ptr.
+void *KernelTensor::GetValidPtr(size_t) {
+  if (user_data_ == nullptr || (!need_sync_user_data_)) {
+    return device_ptr();
   }
+  std::lock_guard<std::mutex> lock(ptr_mutex_);
+  if (!need_sync_user_data_) {
+    return device_ptr();
+  }
+  auto sync_handler = user_data()->get<SyncUserDataHandler>(kSyncUserDataHandler);
+  if (sync_handler == nullptr) {
+    MS_LOG(WARNING) << "For device address:" << this << ", the sync user data handler is null.";
+    return device_ptr();
+  }
+  (*sync_handler)(this);
+  need_sync_user_data_ = false;
+  return device_ptr();
+}
+
+bool KernelTensor::is_ptr_persisted() const { return is_ptr_persisted_; }
+
+void KernelTensor::set_is_ptr_persisted(bool is_ptr_persisted) { is_ptr_persisted_ = is_ptr_persisted; }
+
+void KernelTensor::IncreaseNewRefCount(const std::string &op_name, size_t i) {
+  IncreaseNewRefCount(i);
+  MS_LOG(DEBUG) << "Op:" << op_name << " increase new ref count for device address:" << ToString();
+}
+size_t KernelTensor::DecreaseNewRefCount(const std::string &op_name) {
+  size_t ref_count = DecreaseNewRefCount();
+  MS_LOG(DEBUG) << "Op:" << op_name << " decrease new ref count for device address:" << ToString();
+  return ref_count;
+}
+
+// The related interface of static reference count operation.
+void KernelTensor::set_original_ref_count(size_t original_ref_count) {
+  ref_cnt_->original_ref_count_ = original_ref_count;
+}
+size_t KernelTensor::original_ref_count() const { return ref_cnt_->original_ref_count_; }
+void KernelTensor::set_ref_count(size_t ref_count) { ref_cnt_->ref_count_ = ref_count; }
+size_t KernelTensor::ref_count() const { return ref_cnt_->ref_count_.load(); }
+void KernelTensor::IncreaseOriginalRefCount() {
+  if (ref_cnt_->original_ref_count_ < SIZE_MAX) {
+    ref_cnt_->original_ref_count_++;
+  }
+}
+void KernelTensor::DecreaseOriginalRefCount() {
+  if ((ref_cnt_->original_ref_count_ < SIZE_MAX) && (ref_cnt_->original_ref_count_ > 0)) {
+    ref_cnt_->original_ref_count_--;
+  }
+}
+
+void KernelTensor::IncreaseRefCount(size_t increase_cnt) {
+  if (ref_count() < SIZE_MAX && (SIZE_MAX - ref_count()) > increase_cnt) {
+    ref_cnt_->ref_count_ += increase_cnt;
+    return;
+  }
+  MS_LOG(EXCEPTION) << "The reference count is:" << ref_count() << ", and can't add: " << increase_cnt << " more.";
+}
+size_t KernelTensor::DecreaseRefCount() { return --ref_cnt_->ref_count_; }
+void KernelTensor::ResetRefCount() { ref_cnt_->ref_count_ = ref_cnt_->original_ref_count_; }
+
+// The related interface of dynamic reference count operation.
+void KernelTensor::set_dynamic_ref_count(int32_t dynamic_ref_count) {
+  ref_cnt_->dynamic_ref_count_ = dynamic_ref_count;
+}
+int32_t KernelTensor::dynamic_ref_count() const { return ref_cnt_->dynamic_ref_count_; }
+
+void KernelTensor::IncreaseDynamicRefCount(const std::string &op_object, int32_t increase_cnt) {
+  if (ref_cnt_->dynamic_ref_count_ < INT32_MAX && (INT32_MAX - ref_cnt_->dynamic_ref_count_) > increase_cnt) {
+    auto ret = ref_cnt_->dynamic_ref_count_.fetch_add(increase_cnt) + increase_cnt;
+    MS_LOG(DEBUG) << op_object << " increases dynamic ref count to:" << ret << " for ptr:" << device_ptr();
+    return;
+  }
+  MS_LOG(EXCEPTION) << "The dynamic reference count is:" << ref_cnt_->dynamic_ref_count_
+                    << ", and can't add: " << increase_cnt << " more.";
+}
+void KernelTensor::IncreaseDynamicRefCount(const std::string &op_object) {
+  if (ref_cnt_->dynamic_ref_count_ < INT32_MAX) {
+    auto ret = ++ref_cnt_->dynamic_ref_count_;
+    MS_LOG(DEBUG) << op_object << " increases dynamic ref count to:" << ret << " for ptr:" << device_ptr();
+  }
+}
+int32_t KernelTensor::DecreaseDynamicRefCount(const std::string &op_object) {
+  if (ref_cnt_->dynamic_ref_count_ <= 0) {
+    MS_LOG(EXCEPTION) << "The dynamic reference count is invalid value:" << ref_cnt_->dynamic_ref_count_;
+  }
+  auto ret = --ref_cnt_->dynamic_ref_count_;
+  MS_LOG(DEBUG) << op_object << " The dynamic ref count decreases to:" << ret << " for ptr:" << device_ptr();
+  return ret;
+}
+
+// New ref count interface.
+void KernelTensor::IncreaseNewRefCount(size_t i) {
+  if (ref_cnt_->new_ref_count_ < SIZE_MAX) {
+    ref_cnt_->new_ref_count_ += i;
+  }
+}
+size_t KernelTensor::DecreaseNewRefCount() {
+  if (ref_cnt_->new_ref_count_ == 0) {
+    MS_LOG(EXCEPTION) << "Failed to decrease ref count:" << this;
+  }
+  if (ref_cnt_->new_ref_count_ == SIZE_MAX) {
+    return SIZE_MAX;
+  }
+  return --ref_cnt_->new_ref_count_;
+}
+void KernelTensor::set_new_ref_count(size_t new_ref_count) { ref_cnt_->new_ref_count_ = new_ref_count; }
+size_t KernelTensor::new_ref_count() const { return ref_cnt_->new_ref_count_.load(); }
+
+void KernelTensor::set_pointer_ref_count(KernelTensor *const other) {
+  if (other->device_address() == nullptr) {
+    MS_LOG(WARNING) << "Kernel tensor: " << this << " has no device address.";
+  }
+  MS_LOG(DEBUG) << "Kernel tensor: " << this->ToString()
+                << ", set pointer ref count from kernel tensor: " << other->ToString();
+  auto other_device_address = other->device_address();
+  device_address_->set_device_pointer(other_device_address->device_pointer());
+  ref_cnt_ = other->ref_cnt_;
 }
 }  // namespace mindspore::kernel

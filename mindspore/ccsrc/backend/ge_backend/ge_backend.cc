@@ -146,7 +146,7 @@ bool IsTupleOutputOfAnyType(const abstract::AbstractBasePtr &abstract, const ten
     return false;
   }
   auto device_tensor = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
-  return device_tensor != nullptr && device_tensor->user_data() == nullptr && tensor->base_shape_ptr() != nullptr &&
+  return device_tensor != nullptr && tensor->base_shape_ptr() != nullptr &&
          tensor->base_shape_ptr()->isa<abstract::SequenceShape>();
 }
 
@@ -1164,7 +1164,7 @@ void GEBackend::UpdateInputsShapeAndSize(const ParameterPtr &input_node,
   MS_EXCEPTION_IF_NULL(device_tensor);
   MS_EXCEPTION_IF_NULL(input_tensor);
   // update shape and size, for dynamic shape
-  if (!input_node->has_dynamic_shape() && !IsDynamic(device_tensor->host_shape())) {
+  if (!input_node->has_dynamic_shape() && !IsDynamic(device_tensor->GetShapeVector())) {
     return;
   }
 
@@ -1217,10 +1217,12 @@ void GEBackend::ConstructInputsRefMode(const KernelGraphPtr &func_graph, const V
     std::vector<tensor::TensorPtr> flatten_tensors;
     auto params = common::AnfAlgo::GetAllOutput(inputs[i]);
     for (size_t j = 0; j < params.size(); ++j) {
-      auto device_tensor = AnfAlgo::GetMutableOutputAddr(params[j], 0, false);
+      auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(params[j], 0, false);
+      MS_EXCEPTION_IF_NULL(kernel_tensor);
+      auto device_tensor = kernel_tensor->device_address();
       MS_EXCEPTION_IF_NULL(device_tensor);
       // skip const input
-      if (TEST_FLAG(device_tensor->flag(), device::kDeviceAddressFlagIgnoreDevicePtr)) {
+      if (TEST_FLAG(kernel_tensor->flag(), device::kDeviceAddressFlagIgnoreDevicePtr)) {
         MS_LOG(INFO) << "The input[" << i << "] is convert to const op, skip.";
         continue;
       }
@@ -1249,7 +1251,7 @@ void GEBackend::ConstructInputsRefMode(const KernelGraphPtr &func_graph, const V
         // for weight value update in python
         SetTensorUpdateCallback(flatten_tensors[j]);
 
-        device_tensor->set_is_ptr_persisted(true);
+        kernel_tensor->set_is_ptr_persisted(true);
         if (host_tensor_address == device_tensor) {
           continue;
         }
@@ -1393,7 +1395,7 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
   auto graph_outputs = common::AnfAlgo::GetAllOutputWithIndex(func_graph->output());
   // map of output_node ptr and corresponding tensor, for same output condition
   // 1. same device_address; 2. io_index, same pointer_ref_count
-  mindspore::HashMap<PointerRefCountPtr, device::DeviceAddressPtr> output_node_tensor_map;
+  mindspore::HashMap<DevicePointerPtr, KernelTensorPtr> output_node_tensor_map;
   for (size_t i = 0; i < graph_outputs.size(); ++i) {
     const auto &[output_node, idx] = common::AnfAlgo::FetchRealNodeSkipMonadControl(graph_outputs[i]);
     if (HasAbstractMonad(output_node)) {
@@ -1414,36 +1416,36 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
 
     auto kernel_tensor = AnfAlgo::CreateKernelTensor(
       nullptr, output_addr->GetSize(), kernel::GetFormatFromStrToEnum(output_addr->format()), output_addr->type_id(),
-      output_addr->host_shape(), kAscendDevice, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID));
+      output_addr->GetShapeVector(), kAscendDevice, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID));
     kernel_tensor->SetType(output_kernel_tensor->GetType());
     kernel_tensor->SetShape(output_kernel_tensor->GetShape());
     kernel_tensor->set_stream_id(output_addr->stream_id());
+    kernel_tensor->set_managed_by_somas(output_kernel_tensor->managed_by_somas());
     // SetShape will calculate a default size by host shape, need to set real device size for special format.
     kernel_tensor->set_size(output_addr->GetSize());
-    auto tensor_device_address = graph_executor_->CreateDeviceAddress(kernel_tensor, output_addr->is_ptr_persisted());
+    auto tensor_device_address =
+      graph_executor_->CreateDeviceAddress(kernel_tensor, output_kernel_tensor->is_ptr_persisted());
     MS_EXCEPTION_IF_NULL(tensor_device_address);
 
-    if (output_addr->is_ptr_persisted()) {
+    if (output_kernel_tensor->is_ptr_persisted()) {
       // device_tensor persisted or format not same -> device_copy
       if (!Copy(tensor_device_address, output_addr)) {
         MS_LOG(EXCEPTION) << "Sync data error.";
       }
-    } else if (output_node_tensor_map[output_addr->pointer_ref_count()] != nullptr) {
+    } else if (output_node_tensor_map[output_addr->device_pointer()] != nullptr) {
       // create new device_address because they may have same ptr but different shape
-      auto device_address = output_node_tensor_map[output_addr->pointer_ref_count()];
-      tensor_device_address->set_pointer_ref_count(device_address->pointer_ref_count());
-      tensor_device_address->set_need_sync_user_data(device_address->need_sync_user_data());
+      auto tmp_kernel_tensor = output_node_tensor_map[output_addr->device_pointer()];
+      kernel_tensor->set_pointer_ref_count(tmp_kernel_tensor.get());
     } else {
-      output_node_tensor_map[output_addr->pointer_ref_count()] = tensor_device_address;
-      output_addr->Swap(tensor_device_address.get());
+      output_node_tensor_map[output_addr->device_pointer()] = kernel_tensor;
+      output_kernel_tensor->Swap(kernel_tensor.get());
     }
 
-    MS_LOG(DEBUG) << "Create device tensor:" << tensor_device_address << ", size: " << kernel_tensor->size()
-                  << ", type:" << tensor_device_address->type_id() << ", ptr: " << tensor_device_address->GetPtr()
+    MS_LOG(DEBUG) << "Create kernel tensor:" << kernel_tensor->ToString()
                   << ", output node:" << output_node->fullname_with_scope() << " output index:" << idx
-                  << ", origin output device tensor: " << output_addr;
+                  << ", origin output kernel tensor: " << output_kernel_tensor->ToString();
 
-    tensor_device_address->set_host_shape(out_tensor->shape());
+    tensor_device_address->SetShapeVector(out_tensor->shape());
     out_tensor->set_device_address(tensor_device_address);
     outputs->emplace_back(out_tensor);
     output_types->emplace_back(kernel_tensor->GetType());

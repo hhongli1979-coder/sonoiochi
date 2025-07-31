@@ -488,7 +488,7 @@ void FreeMemoryByDeviceContext(DeviceTensor *const device_tensor, const DeviceCo
   // The device context may be not accurate in the control flow scene, so need fetch by device name and device id.
   if ((device_context == nullptr) || (device_context->GetDeviceType() != device_tensor->GetDeviceType())) {
     const auto &new_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {device_tensor->device_name(), device_tensor->device_id()});
+      {device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->device_id()});
     MS_EXCEPTION_IF_NULL(new_device_context);
     new_device_context->device_res_manager_->FreeMemory(device_tensor);
   } else {
@@ -913,9 +913,9 @@ void UpdateDynamicShapeAndSize(tensor::Tensor *input_tensor, const KernelTensorP
 
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   MS_EXCEPTION_IF_NULL(graph_parameter_store);
-  if (!IsDynamic(kernel_tensor->host_shape()) && !graph_parameter_store->IsPositionDynamic(outer_index, inner_index)) {
+  if (!IsDynamic(kernel_tensor->GetShapeVector()) && !graph_parameter_store->IsPositionDynamic(outer_index, inner_index)) {
     MS_LOG(DEBUG) << "No need to update dynamic shape and size, host shape dynamic is "
-                  << IsDynamic(kernel_tensor->host_shape()) << ", graph parameter store outer index: " << outer_index
+                  << IsDynamic(kernel_tensor->GetShapeVector()) << ", graph parameter store outer index: " << outer_index
                   << ", inner index: " << inner_index << ", dynamic is "
                   << graph_parameter_store->IsPositionDynamic(outer_index, inner_index);
     return;
@@ -969,8 +969,8 @@ void SyncHostToDeviceFromTensor(size_t outer_index, size_t inner_index, tensor::
   }
   UpdateDynamicShapeAndSize(tensor, kernel_tensor, outer_index, inner_index);
   graph_parameter_store->ResetAddrRefCount(outer_index, inner_index);
-  if (TEST_FLAG(device_tensor->flag(), device::kDeviceAddressFlagNotUsed)) {
-    device_tensor->IncreaseNewRefCount(from_aid.Name());
+  if (TEST_FLAG(kernel_tensor->flag(), device::kDeviceAddressFlagNotUsed)) {
+    kernel_tensor->IncreaseNewRefCount(from_aid.Name());
     MS_LOG(DEBUG) << from_aid.Name() << " do not use input outer index: " << outer_index
                   << ", inner index: " << inner_index << ", address: " << device_tensor
                   << " from graph parameter store.";
@@ -979,17 +979,17 @@ void SyncHostToDeviceFromTensor(size_t outer_index, size_t inner_index, tensor::
   if (device_tensor->GetSize() == 0) {
     // The device tensor will not allocate a valid ptr, but it would be send to actor to decrease the ref count,
     // so the ref count should be add.
-    device_tensor->IncreaseNewRefCount(from_aid.Name());
+    kernel_tensor->IncreaseNewRefCount(from_aid.Name());
     MS_LOG(DEBUG) << from_aid.Name() << " input size is 0, outer index" << outer_index
                   << ", inner index: " << inner_index << ", address: " << device_tensor << ".";
     return;
   }
 
   auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device_tensor->device_name(), device_tensor->device_id()});
+    {device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->device_id()});
 
   if (device_tensor->GetPtr() == nullptr) {
-    auto mem_type = device_tensor->new_ref_count() == SIZE_MAX ? memory::mem_pool::MemType::kWeight
+    auto mem_type = kernel_tensor->new_ref_count() == SIZE_MAX ? memory::mem_pool::MemType::kWeight
                                                                : memory::mem_pool::MemType::kKernel;
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, from_aid.Name(), mem_type, device_tensor->GetSize(),
                                                    device_tensor.get());
@@ -997,6 +997,9 @@ void SyncHostToDeviceFromTensor(size_t outer_index, size_t inner_index, tensor::
     if (!device_context->device_res_manager_->AllocateMemory(device_tensor.get(), kDefaultStreamIndex)) {
       MS_LOG(EXCEPTION) << "Allocate memory failed, outer index: " << outer_index << ", inner index: " << inner_index
                         << ", for kernel tensor: " << kernel_tensor->ToString();
+    } else {
+      static std::string name = "Alloc memory";
+      kernel_tensor->IncreaseNewRefCount(name);
     }
   } else {
     if (!(graph_parameter_store->GetPositionWeight(outer_index) || common::AnfAlgo::HasAbstractRef(node))) {
@@ -1048,12 +1051,12 @@ void PrepareForNonTensorAddress(const std::pair<KernelWithIndex, size_t> &parame
     auto old_addr_info = old_addr_info_ret.second;
     TypePtr type = old_addr_info.first;
     MS_EXCEPTION_IF_NULL(type);
-    auto device_name = graph_parameter_store->GetParameterDeviceName(outer_index, inner_index);
+    auto device_type = graph_parameter_store->GetParameterDeviceName(outer_index, inner_index);
     auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {device_name, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+      {device::GetDeviceNameByType(device_type), MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
     auto new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress();
     auto new_kernel_tensor =
-      std::make_shared<kernel::KernelTensor>(new_device_tensor, shape, type, nullptr, ShapeVector{});
+      std::make_shared<kernel::KernelTensor>(new_device_tensor, shape, type, nullptr);
     new_kernel_tensor->set_size(LongToSize(tensor->DataNBytes()));
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
       << "Refresh store device tensor, from: " << new_device_tensor.get() << ", to null,"
@@ -1071,7 +1074,7 @@ void PrepareForNonTensorAddress(const std::pair<KernelWithIndex, size_t> &parame
                              has_h2d_copy);
   if ((graph_parameter_store->GetPositionWeight(outer_index) || common::AnfAlgo::HasAbstractRef(front_node.first))) {
     tensor->set_device_address(device_tensor);
-    device_tensor->set_new_ref_count(SIZE_MAX);
+    kernel_tensor->set_new_ref_count(SIZE_MAX);
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS) << "Set new ref count to max for device address:" << device_tensor;
   }
   graph_parameter_store->SetDeviceTensorPrepared(outer_index, inner_index, true);
@@ -1083,7 +1086,6 @@ void SetNodeIndexForTensorAddress(const DeviceTensorPtr &device_tensor, const De
   if (device_tensor != nullptr) {
     const auto &node_with_index = device_tensor->GetNodeIndex();
     tensor_address->SetNodeIndex(node_with_index.first, node_with_index.second);
-    tensor_address->set_flag(device_tensor->flag());
   } else {
     auto old_addr_info_ret = graph_parameter_store->GetReleasePositionInfo({outer_index, inner_index});
     if (old_addr_info_ret.first) {
@@ -1177,16 +1179,17 @@ void PrepareParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
     PrepareOffloadedParameter(tensor, tensor_address, kernel_tensor, device_tensor);
     MS_LOG(DEBUG) << "Prepare offloaded parameter: " << front_node.first->fullname_with_scope();
   }
-  if (tensor_address->device_name() != graph_parameter_store->GetParameterDeviceName(outer_index, inner_index)) {
+  if (tensor_address->GetDeviceType() != graph_parameter_store->GetParameterDeviceName(outer_index, inner_index)) {
     MS_LOG(DEBUG) << "tensor address:" << tensor_address->ToString() << " parameter store device type:"
-                  << graph_parameter_store->GetParameterDeviceName(outer_index, inner_index)
+                  << device::GetDeviceNameByType(
+                       graph_parameter_store->GetParameterDeviceName(outer_index, inner_index))
                   << " outer index:" << outer_index << " inner index:" << inner_index;
     PrepareForNonTensorAddress(parameter_index, tensor, from_aid, is_first_user, stream_id);
     return;
   }
   graph_parameter_store->SetDeviceTensorPrepared(outer_index, inner_index, true);
   MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS) << "Set new ref count to max for device address:" << tensor_address;
-  tensor_address->set_new_ref_count(SIZE_MAX);
+  kernel_tensor->set_new_ref_count(SIZE_MAX);
   if (tensor_address->GetPtr() == nullptr) {
     MS_LOG(EXCEPTION) << "Device ptr of tensor address can not be nullptr, device type: "
                       << tensor_address->GetDeviceType();
@@ -1236,8 +1239,7 @@ KernelTensorPtr FetchParameter(const std::pair<KernelWithIndex, size_t> &paramet
 
     PrepareParameter(parameter_index, from_aid, is_first_user, stream_id, enable_parallel_dispatch, has_h2d_copy);
     auto is_weight = graph_parameter_store->GetPositionWeight(outer_index);
-    if (!is_weight && kernel_tensor->device_address() != nullptr &&
-        kernel_tensor->device_address()->new_ref_count() == SIZE_MAX) {
+    if (!is_weight && kernel_tensor->device_address() != nullptr && kernel_tensor->new_ref_count() == SIZE_MAX) {
       graph_parameter_store->InsertNonWeightRefMaxInputs(outer_index, inner_index);
     }
     return kernel_tensor;
@@ -1264,8 +1266,7 @@ KernelTensorPtr FetchParameter(const std::pair<KernelWithIndex, size_t> &paramet
   std::unique_lock<std::shared_mutex> write_lock(mtx);
   PrepareParameter(parameter_index, from_aid, is_first_user, stream_id, enable_parallel_dispatch, has_h2d_copy);
   auto is_weight = graph_parameter_store->GetPositionWeight(outer_index);
-  if (!is_weight && kernel_tensor->device_address() != nullptr &&
-      kernel_tensor->device_address()->new_ref_count() == SIZE_MAX) {
+  if (!is_weight && kernel_tensor->device_address() != nullptr && kernel_tensor->new_ref_count() == SIZE_MAX) {
     graph_parameter_store->InsertNonWeightRefMaxInputs(outer_index, inner_index);
   }
   return kernel_tensor;

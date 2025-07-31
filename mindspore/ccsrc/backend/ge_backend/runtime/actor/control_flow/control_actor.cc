@@ -49,7 +49,7 @@ void ControlActor::Init() {
     }
     if (i < output_need_disable_dynamic_ref_counts_.size() && output_need_disable_dynamic_ref_counts_[i] &&
         data->data_ != nullptr) {
-      data->data_->device_address()->UpdateFlag(device::kDeviceAddressFlagNullptr);
+      data->data_->UpdateFlag(device::kDeviceAddressFlagNullptr);
       MS_LOG(INFO) << "Add null flag for device address:" << data->data_ << " in actor:" << GetAID();
     }
     (void)output_data_by_output_index_[IntToSize(data_arrow->from_output_index_)].emplace_back(data);
@@ -85,8 +85,7 @@ void ControlActor::GetAllKernelTensors(const OpRealParameterWithBranchID &op_rea
 void ControlActor::IncreaseDynamicRefCount(const OpData<KernelTensor> *op_data) const {
   MS_EXCEPTION_IF_NULL(op_data);
   MS_EXCEPTION_IF_NULL(op_data->data_);
-  MS_EXCEPTION_IF_NULL(op_data->data_->device_address());
-  op_data->data_->device_address()->IncreaseDynamicRefCount(GetAID().Name());
+  op_data->data_->IncreaseDynamicRefCount(GetAID().Name());
 }
 
 void ControlActor::IncreaseDynamicRefCount(const OpPartialPtr &op_partial) {
@@ -97,9 +96,7 @@ void ControlActor::IncreaseDynamicRefCount(const OpPartialPtr &op_partial) {
   GetAllKernelTensors(op_partial, &partial_kernel_tensors);
   for (auto &partial_kernel_tensor : partial_kernel_tensors) {
     MS_EXCEPTION_IF_NULL(partial_kernel_tensor);
-    auto &partial_device_tensor = partial_kernel_tensor->device_address();
-    MS_EXCEPTION_IF_NULL(partial_device_tensor);
-    partial_device_tensor->IncreaseDynamicRefCount(GetAID().Name());
+    partial_kernel_tensor->IncreaseDynamicRefCount(GetAID().Name());
   }
 }
 
@@ -108,9 +105,7 @@ void ControlActor::IncreaseDynamicRefCount(const OpRealParameterWithBranchID &op
   GetAllKernelTensors(op_real_parameter, &partial_kernel_tensors);
   for (auto &partial_kernel_tensor : partial_kernel_tensors) {
     MS_EXCEPTION_IF_NULL(partial_kernel_tensor);
-    auto &partial_device_tensor = partial_kernel_tensor->device_address();
-    MS_EXCEPTION_IF_NULL(partial_device_tensor);
-    partial_device_tensor->IncreaseDynamicRefCount(GetAID().Name());
+    partial_kernel_tensor->IncreaseDynamicRefCount(GetAID().Name());
   }
 }
 
@@ -349,7 +344,7 @@ void ControlActor::IncreaseDynamicRefCounts(OpContext<KernelTensor> *const conte
     if (i < output_need_disable_dynamic_ref_counts_.size() && output_need_disable_dynamic_ref_counts_[i]) {
       MS_LOG(DEBUG) << "Disable dynamic ref count for device address:" << output_data_[i].first->data_
                     << " ptr:" << output_data_[i].first->data_->device_address()->GetPtr() << " for actor:" << GetAID();
-      output_data_[i].first->data_->device_address()->UpdateFlag(device::kDeviceAddressFlagNullptr);
+      output_data_[i].first->data_->UpdateFlag(device::kDeviceAddressFlagNullptr);
       continue;
     }
     IncreaseDynamicRefCount(output_data_[i].first.get());
@@ -455,7 +450,7 @@ void ControlActor::CreateHeterDeviceTensor(KernelTensor *const node_kernel_tenso
 
   auto new_device_tensor = new_kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(new_device_tensor);
-  UpdateRefCount(new_device_tensor.get(), true);
+  UpdateRefCount(new_kernel_tensor, true);
   created_heter_kernel_tensors_[std::make_pair(index, new_device_tensor->GetDeviceType())] = new_kernel_tensor;
   MS_LOG(DEBUG) << "Actor:" << GetAID() << " create new device tensor:" << new_device_tensor
                 << " type:" << new_device_tensor->type_id() << " by node device tensor:" << node_device_tensor
@@ -498,21 +493,17 @@ void ControlActor::UpdateOutputData(OpData<KernelTensor> *const output_data, con
   MS_EXCEPTION_IF_NULL(output_data->data_);
   auto data = output_data->data_->device_address().get();
   MS_EXCEPTION_IF_NULL(data);
-  if ((!data->IsPtrValid()) || (data->ref_count() != SIZE_MAX)) {
+  if ((!data->IsPtrValid()) || (output_data->data_->ref_count() != SIZE_MAX)) {
     std::string error_info = "The address of the " + std::to_string(formal_parameter_position) +
-                             " device address:" + std::to_string((size_t)data) +
-                             " origin ref count:" + std::to_string(data->original_ref_count()) +
-                             " current ref count:" + std::to_string(data->ref_count()) +
-                             " dynamic ref count:" + std::to_string(data->dynamic_ref_count()) +
+                             " kernel tensor:" + output_data->data_->ToString() +
                              " position real parameter is nullptr or ref count is wrong for actor:" + GetAID().Name() +
                              ".";
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
   }
-  if ((data->dynamic_ref_count() != INT32_MAX)) {
-    MS_LOG(DEBUG) << "Set dynamic ref count from:" << data->dynamic_ref_count()
-                  << " to int32 max for device address:" << data << " ptr:" << data->GetPtr()
-                  << " in actor:" << GetAID();
-    data->set_dynamic_ref_count(INT32_MAX);
+  if ((output_data->data_->dynamic_ref_count() != INT32_MAX)) {
+    MS_LOG(DEBUG) << "Set dynamic ref count from:" << output_data->data_->dynamic_ref_count()
+                  << " to int32 max for kernel tensor:" << output_data->data_->ToString() << " in actor:" << GetAID();
+    output_data->data_->set_dynamic_ref_count(INT32_MAX);
   }
 
   // Foreach the device tensors to set the ptr from data, only the formal parameter device tensor of ref node need set
@@ -627,7 +618,7 @@ CNodePtr CreateRealMakeTuple(const std::vector<KernelTensor *> &addr_list, const
     MS_EXCEPTION_IF_NULL(addr_kernel);
     const auto &addr = addr_kernel->device_address();
     MS_EXCEPTION_IF_NULL(addr);
-    auto abs = std::make_shared<abstract::AbstractTensor>(TypeIdToType(addr->type_id()), addr->host_shape());
+    auto abs = std::make_shared<abstract::AbstractTensor>(TypeIdToType(addr->type_id()), addr->GetShapeVector());
     abs_list.emplace_back(abs);
     formats.emplace_back(addr->format());
     MS_LOG(DEBUG) << "Create new abstract:" << abs->ToString();
@@ -659,10 +650,10 @@ void CheckDeviceAddressConsist(OpContext<KernelTensor> *const context, const std
     return;
   }
   // Check consistence of device address.
-  const auto &shape = addr_list[0]->device_address()->host_shape();
+  const auto &shape = addr_list[0]->device_address()->GetShapeVector();
   const auto &size = addr_list[0]->device_address()->GetSize();
   const auto &type = addr_list[0]->device_address()->type_id();
-  const auto &device_name = addr_list[0]->device_name();
+  const auto &device_name = device::GetDeviceNameByType(addr_list[0]->GetDeviceType());
   for (size_t i = 1; i < addr_list.size(); ++i) {
     MS_EXCEPTION_IF_NULL(addr_list[i]);
     MS_EXCEPTION_IF_NULL(addr_list[i]->device_address());
@@ -671,14 +662,14 @@ void CheckDeviceAddressConsist(OpContext<KernelTensor> *const context, const std
                     << " size:" << size << " shape:" << shape << " device name:" << device_name << " type:" << type
                     << " addr2:" << addr_list[i]->device_address()
                     << " size:" << addr_list[i]->device_address()->GetSize()
-                    << " shape:" << addr_list[i]->device_address()->host_shape()
-                    << " device name:" << addr_list[i]->device_name() << " type"
+                    << " shape:" << addr_list[i]->device_address()->GetShapeVector()
+                    << " device name:" << device::GetDeviceNameByType(addr_list[i]->GetDeviceType()) << " type"
                     << addr_list[i]->device_address()->type_id() << " for actor:" << actor_name;
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "Failed to merge two device address");
     }
-    if (shape != addr_list[i]->host_shape()) {
+    if (shape != addr_list[i]->GetShapeVector()) {
       MS_LOG(WARNING) << "Merge two device address with different shape, addr1 shape:" << shape
-                      << " addr2 shape:" << addr_list[i]->host_shape() << " for actor:" << actor_name;
+                      << " addr2 shape:" << addr_list[i]->GetShapeVector() << " for actor:" << actor_name;
     }
   }
 }
@@ -698,10 +689,10 @@ void ControlActor::MergeDeviceAddress(OpContext<KernelTensor> *const context,
   MS_EXCEPTION_IF_NULL(addr_list[0]->device_address());
   const auto &total_size = addr_list[0]->device_address()->GetSize() * addr_list.size();
   ShapeVector total_shape = {SizeToLong(addr_list.size())};
-  const auto &shape = addr_list[0]->device_address()->host_shape();
+  const auto &shape = addr_list[0]->device_address()->GetShapeVector();
   total_shape.insert(total_shape.end(), shape.begin(), shape.end());
 
-  device::ResKey res_key{device::GetDeviceTypeByName(addr_list[0]->device_name()), addr_list[0]->device_id()};
+  device::ResKey res_key{addr_list[0]->GetDeviceType(), addr_list[0]->device_id()};
   auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
   MS_EXCEPTION_IF_NULL(res_manager);
 
@@ -713,7 +704,8 @@ void ControlActor::MergeDeviceAddress(OpContext<KernelTensor> *const context,
                 << " in device address:" << addr_list[0]->device_address();
   const auto &new_kernel_tensor = AnfAlgo::CreateKernelTensor(
     tuple_shape, tuple_type, nullptr, nullptr, total_size, addr_list[0]->device_address()->format(),
-    addr_list[0]->device_address()->type_id(), total_shape, addr_list[0]->device_address()->device_name(),
+    addr_list[0]->device_address()->type_id(), total_shape,
+    device::GetDeviceNameByType(addr_list[0]->device_address()->GetDeviceType()),
     addr_list[0]->device_address()->device_id());
   new_kernel_tensor->set_stream_id(addr_list[0]->device_address()->stream_id());
   const auto &new_device_tensor = new_kernel_tensor->device_address();
@@ -734,15 +726,16 @@ void ControlActor::MergeDeviceAddress(OpContext<KernelTensor> *const context,
   created_new_nodes_.emplace_back(new_cnode);
   new_device_tensor->SetNodeIndex(new_cnode, 0);
   new_device_tensor->set_from_persistent_mem(addr_list[0]->device_address()->from_persistent_mem());
-  new_device_tensor->set_dynamic_ref_count(0);
-  new_device_tensor->set_original_ref_count(SIZE_MAX);
-  new_device_tensor->ResetRefCount();
+  new_kernel_tensor->set_dynamic_ref_count(0);
+  new_kernel_tensor->set_original_ref_count(SIZE_MAX);
+  new_kernel_tensor->ResetRefCount();
 
   // Merge device address list into a single device address.
   auto tmp_kernel_tensor = AnfAlgo::CreateKernelTensor(
     new_device_tensor->GetMutablePtr(), addr_list[0]->device_address()->GetSize(),
     kernel::GetFormatFromStrToEnum(addr_list[0]->device_address()->format()), addr_list[0]->device_address()->type_id(),
-    shape, addr_list[0]->device_address()->device_name(), addr_list[0]->device_address()->device_id());
+    shape, device::GetDeviceNameByType(addr_list[0]->device_address()->GetDeviceType()),
+    addr_list[0]->device_address()->device_id());
   tmp_kernel_tensor->set_stream_id(addr_list[0]->device_address()->stream_id());
   const auto &tmp_device_tensor = tmp_kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(tmp_device_tensor);
@@ -760,17 +753,17 @@ void ControlActor::MergeDeviceAddress(OpContext<KernelTensor> *const context,
       }
     }
     bool ret = false;
-    if (addr_list[i]->device_address()->device_name() == addr_list[0]->device_address()->device_name()) {
+    if (addr_list[i]->device_address()->GetDeviceType() == addr_list[0]->device_address()->GetDeviceType()) {
       ret = SyncCopy(tmp_device_tensor, addr_list[i]->device_address(), kDefaultStreamIndex);
-    } else if (addr_list[0]->device_address()->device_name() == kCPUDevice) {
+    } else if (addr_list[0]->device_address()->GetDeviceType() == device::DeviceType::kCPU) {
       ret = SyncCopy(tmp_device_tensor, addr_list[i]->device_address(), kDefaultStreamIndex);
-    } else if (addr_list[i]->device_address()->device_name() == kCPUDevice) {
+    } else if (addr_list[i]->device_address()->GetDeviceType() == device::DeviceType::kCPU) {
       ret = SyncCopy(tmp_device_tensor, addr_list[i]->device_address(), kDefaultStreamIndex);
     } else {
       MS_LOG(ERROR) << "Invalid device name for addr1:" << addr_list[0]->device_address()
-                    << " name:" << addr_list[0]->device_address()->device_name()
+                    << " name:" << addr_list[0]->device_address()->GetDeviceType()
                     << " and addr2:" << addr_list[i]->device_address()
-                    << " name:" << addr_list[i]->device_address()->device_name();
+                    << " name:" << addr_list[i]->device_address()->GetDeviceType();
     }
     if (!ret) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR(*context, "Sync device to device failed.");
@@ -783,7 +776,7 @@ void ControlActor::MergeDeviceAddress(OpContext<KernelTensor> *const context,
   created_kernel_tensors_.emplace_back(new_kernel_tensor);
   MS_LOG(DEBUG) << "actor:" << GetAID() << " create new device address:" << new_device_tensor
                 << " for addr list size:" << addr_list.size()
-                << " device address shape:" << new_device_tensor->host_shape();
+                << " device address shape:" << new_device_tensor->GetShapeVector();
   (*kernel_tensor) = new_kernel_tensor;
   return;
 }
@@ -808,9 +801,9 @@ void ControlActor::MergeEmptyAddressDeviceAddress(OpContext<KernelTensor> *const
                                 TypeId::kNumberTypeInt64, ShapeVector(), device_name, device_id);
   const auto &new_device_tensor = new_kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(new_device_tensor);
-  new_device_tensor->set_dynamic_ref_count(0);
-  new_device_tensor->set_original_ref_count(SIZE_MAX);
-  new_device_tensor->ResetRefCount();
+  new_kernel_tensor->set_dynamic_ref_count(0);
+  new_kernel_tensor->set_original_ref_count(SIZE_MAX);
+  new_kernel_tensor->ResetRefCount();
   if (!res_manager->AllocateMemory(new_device_tensor.get(), kDefaultStreamIndex)) {
     SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, GetAID().Name(),
                                                 new_device_tensor->GetSize());

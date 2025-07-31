@@ -217,7 +217,7 @@ void ControlNodeScheduler::BuildGraphParameterStoreForControlNode(const GraphCom
     MS_EXCEPTION_IF_NULL(sub_abstract);
     const auto &kernel_tensor = AnfAlgo::CreateKernelTensor(
       sub_abstract->BuildShape(), sub_abstract->BuildType(), nullptr, nullptr, device_address->GetSize(),
-      device_address->format(), device_address->type_id(), device_address->host_shape(),
+      device_address->format(), device_address->type_id(), device_address->GetShapeVector(),
       device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
     MS_EXCEPTION_IF_NULL(kernel_tensor);
     kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(parameter_with_index.first));
@@ -293,7 +293,7 @@ void ControlNodeScheduler::BuildDataSourceActorForControlNode(
       MS_EXCEPTION_IF_NULL(sub_abstract);
       const auto &kernel_tensor = AnfAlgo::CreateKernelTensor(
         sub_abstract->BuildShape(), sub_abstract->BuildType(), nullptr, nullptr, device_address->GetSize(),
-        device_address->format(), device_address->type_id(), old_kernel_tensor->host_shape(),
+        device_address->format(), device_address->type_id(), old_kernel_tensor->GetShapeVector(),
         device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
       MS_EXCEPTION_IF_NULL(kernel_tensor);
       kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(parameter_with_index.first));
@@ -2437,13 +2437,13 @@ void ControlNodeScheduler::LinkArrowForRootGraphEntranceActor(const ActorSet *ac
       size_t real_outer_idx = cur_graph_parameter_store->GetFrontNodeToIndex(formal_parameter.first.get());
       // parameter-weight not support tuple
       size_t real_inner_idx = formal_parameter.second;
-      auto kernel_tensor = cur_graph_parameter_store->Fetch(real_outer_idx, real_inner_idx);
-      if (kernel_tensor == nullptr) {
+      auto cur_kernel_tensor = cur_graph_parameter_store->Fetch(real_outer_idx, real_inner_idx);
+      if (cur_kernel_tensor == nullptr) {
         continue;
       }
-      auto cur_device_tensor = kernel_tensor->device_address().get();
+      auto cur_device_tensor = cur_kernel_tensor->device_address().get();
       MS_EXCEPTION_IF_NULL(cur_device_tensor);
-      cur_device_tensor->ClearFlag(device::kDeviceAddressFlagNotUsed);
+      cur_kernel_tensor->ClearFlag(device::kDeviceAddressFlagNotUsed);
       cur_graph_parameter_store->SetUserCnt(real_outer_idx, real_inner_idx,
                                             (common::AnfAlgo::HasAbstractRef(formal_parameter.first) ? SIZE_MAX : 1));
       MS_LOG(DEBUG) << "Set parameter store ref count to max for outer index:" << real_outer_idx
@@ -2454,7 +2454,7 @@ void ControlNodeScheduler::LinkArrowForRootGraphEntranceActor(const ActorSet *ac
         parser->FetchBackendParameterWithContextByFrontParameter(formal_parameter);
       const auto &node_with_index = node_with_index_with_context.first;
       auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {cur_device_tensor->device_name(), cur_device_tensor->device_id()});
+        {device::GetDeviceNameByType(cur_device_tensor->GetDeviceType()), cur_device_tensor->device_id()});
       if (to_actor->device_contexts_.size() > i) {
         to_actor->device_contexts_[i] = device_context;
       }

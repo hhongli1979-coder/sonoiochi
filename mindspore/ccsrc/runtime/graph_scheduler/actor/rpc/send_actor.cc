@@ -86,9 +86,7 @@ void SendActor::Clear() {
 bool SendActor::LaunchKernel(OpContext<KernelTensor> *const context, bool is_skip_launch) {
   for (const auto &kernel_tensor : workspace_kernel_tensors_) {
     MS_EXCEPTION_IF_NULL(kernel_tensor);
-    const auto &device_tensor = kernel_tensor->device_address();
-    MS_EXCEPTION_IF_NULL(device_tensor);
-    device_tensor->IncreaseNewRefCount(GetAID().Name());
+    kernel_tensor->IncreaseNewRefCount(GetAID().Name());
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
       << "Increase new ref count for kernel tensor:" << kernel_tensor->ToString() << " in actor:" << GetAID();
   }

@@ -29,8 +29,7 @@ namespace runtime {
 namespace test {
 namespace {
 DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format,
-                                     TypeId type_id, const std::string &device_name, uint32_t device_id,
-                                     uint32_t stream_id, const UserDataPtr &user_data = nullptr) {
+                                     TypeId type_id, const std::string &device_name, uint32_t stream_id) {
   return std::make_shared<TestDeviceAddress>(ptr, size, "falut", type_id, device_name, 0);
 }
 DeviceSyncPtr MakeTestDeviceAddress(TypeId data_type, const ShapeVector &shape, void *data_ptr,
@@ -39,8 +38,7 @@ DeviceSyncPtr MakeTestDeviceAddress(TypeId data_type, const ShapeVector &shape, 
   MS_EXCEPTION_IF_NULL(context);
   auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   auto data_size = SizeOf(shape) * abstract::TypeIdSize(data_type);
-  auto device_address =
-    CreateDeviceAddress(data_ptr, data_size, shape, Format::DEFAULT_FORMAT, data_type, "CPU", device_id, 0);
+  auto device_address = CreateDeviceAddress(data_ptr, data_size, shape, Format::DEFAULT_FORMAT, data_type, "CPU", 0);
   device_address->SetPointerRefCountDeleter(std::move(deleter));
   return device_address;
 }
