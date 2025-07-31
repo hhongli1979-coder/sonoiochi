@@ -16,6 +16,7 @@
 
 #include "runtime/graph_scheduler/graph_capture/graph_capture_manager.h"
 #include <string>
+#include "runtime/hardware/device_context_manager.h"
 #include "include/common/runtime_conf/runtime_conf.h"
 #include "utils/llm_manager.h"
 
@@ -171,7 +172,7 @@ void GraphCaptureManager::Reset(const DeviceContext *device_context) {
 bool GraphCaptureManager::LaunchAllKernelsWithCapture(OpContext<KernelTensor> *const context,
                                                       const std::vector<KernelRunnerPtr> &kernel_runners,
                                                       SuperKernelActor *super_kernel_actor, bool hp_mode) {
-  MS_LOG(INFO) << "Begin launch all kernels with capture graph.";
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Begin launch all kernels with capture graph.";
   size_t executor_num = executors_.size();
   for (size_t i = 0; i < executor_num; i++) {
     auto &executor = executors_[i];
@@ -181,7 +182,8 @@ bool GraphCaptureManager::LaunchAllKernelsWithCapture(OpContext<KernelTensor> *c
       const auto &cur_capture_graph = capture_graphs_[executor.second];
       MS_EXCEPTION_IF_NULL(cur_capture_graph);
       cur_capture_graph->CaptureBegin(0);
-      MS_LOG(DEBUG) << "Begin captrue graph, executor index: " << i << ", range[" << start << ", " << end << "].";
+      MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL)
+        << "Begin capture graph, executor index: " << i << ", range[" << start << ", " << end << "].";
 
       for (size_t j = start; j <= end; j++) {
         const auto &kernel_runner = kernel_runners[j];
@@ -195,42 +197,61 @@ bool GraphCaptureManager::LaunchAllKernelsWithCapture(OpContext<KernelTensor> *c
         }
       }
       cur_capture_graph->CaptureEnd(0);
-      MS_LOG(DEBUG) << "Begin replay captrue graph, executor index: " << i << ", range[" << start << ", " << end
-                    << "].";
+      MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Begin replay capture graph in capture step, executor index: " << i
+                                           << ", range[" << start << ", " << end << "].";
       cur_capture_graph->ExecuteCaptureGraph(0);
+      if (common::IsEnableRuntimeConfig(common::kRuntimeCaptureGraphLaunchBlocking)) {
+        device::DeviceContextManager::GetInstance().SyncAllStreams();
+        MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "End replay capture graph in capture step";
+      }
     } else {
       auto &kernel_runner = kernel_runners[executor.second];
-      MS_LOG(DEBUG) << "Begin launch kernel, executor order index: " << executor.second
-                    << ", kernel: " << kernel_runner->kernel()->fullname_with_scope();
+      MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Begin launch kernel, executor order index: " << executor.second
+                                           << ", kernel: " << kernel_runner->kernel()->fullname_with_scope();
       if (!super_kernel_actor->LaunchKernel(context, kernel_runner, hp_mode, true)) {
         MS_LOG(ERROR) << "Launch kernel failed: " << kernel_runner->kernel()->fullname_with_scope();
         return false;
       }
+      if (common::IsEnableRuntimeConfig(common::kRuntimeCaptureGraphLaunchBlocking)) {
+        device::DeviceContextManager::GetInstance().SyncAllStreams();
+        MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "End launch single op in capture step";
+      }
     }
   }
-  MS_LOG(INFO) << "End launch all kernels with capture graph.";
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "End launch all kernels with capture graph.";
   return true;
 }
 
 bool GraphCaptureManager::LaunchAllKernelsWithReplayGraph(OpContext<KernelTensor> *const context,
                                                           const std::vector<KernelRunnerPtr> &kernel_runners,
                                                           SuperKernelActor *super_kernel_actor, bool hp_mode) {
-  MS_LOG(INFO) << "Begin launch all kernels with replay graph.";
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Begin launch all kernels with replay graph.";
   size_t executor_num = executors_.size();
   for (size_t i = 0; i < executor_num; i++) {
     auto &executor = executors_[i];
     if (executor.first == CAPTURE_GRAPH) {
       MS_EXCEPTION_IF_NULL(capture_graphs_[executor.second]);
+      MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Begin replay capture graph, executor index: " << i;
       capture_graphs_[executor.second]->ExecuteCaptureGraph(0);
+      if (common::IsEnableRuntimeConfig(common::kRuntimeCaptureGraphLaunchBlocking)) {
+        device::DeviceContextManager::GetInstance().SyncAllStreams();
+        MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "End replay capture graph";
+      }
     } else {
       auto &kernel_runner = kernel_runners[executor.second];
+      MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Begin launch kernel, executor order index: " << executor.second
+                                           << ", kernel: " << kernel_runner->kernel()->fullname_with_scope();
       if (!super_kernel_actor->LaunchKernel(context, kernel_runner, hp_mode, true)) {
         MS_LOG(ERROR) << "Launch kernel failed: " << kernel_runner->kernel()->fullname_with_scope();
         return false;
       }
+      if (common::IsEnableRuntimeConfig(common::kRuntimeCaptureGraphLaunchBlocking)) {
+        device::DeviceContextManager::GetInstance().SyncAllStreams();
+        MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "End launch single op in relpay step";
+      }
     }
   }
-  MS_LOG(INFO) << "End launch all kernels with replay graph.";
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "End launch all kernels with replay graph.";
   return true;
 }
 
