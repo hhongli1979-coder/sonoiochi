@@ -21,14 +21,11 @@
 namespace mindspore {
 namespace opt {
 BACKEND_COMMON_EXPORT void BackendCommonOptimization(const std::shared_ptr<session::KernelGraph> &kernel_graph);
-BACKEND_COMMON_EXPORT void OpBackendCommonOptimization(const std::shared_ptr<session::KernelGraph> &kernel_graph);
 BACKEND_COMMON_EXPORT void CommonFinalOptimization(const std::shared_ptr<session::KernelGraph> &kernel_graph);
 BACKEND_COMMON_EXPORT void CommonUnifyMindIR(const std::shared_ptr<session::KernelGraph> &kernel_graph);
 BACKEND_COMMON_EXPORT void AddDynamicShapeAttrPass(const std::shared_ptr<session::KernelGraph> &kernel_graph);
 BACKEND_COMMON_EXPORT PassManagerPtr GetCommonUnifyMindIRPassManager();
 void EliminateIllegalDataTypePass(const std::shared_ptr<session::KernelGraph> &kernel_graph);
-void DynamicShapeConvertPass(const std::shared_ptr<session::KernelGraph> &kernel_graph);
-PassManagerPtr GetEliminateIllegalDataTypePassManager();
 PassManagerPtr GetBackendCommonOptimizationPassManagerPtr();
 BACKEND_COMMON_EXPORT void OptimizationWithoutBackend(const std::shared_ptr<session::KernelGraph> &kernel_graph);
 BACKEND_COMMON_EXPORT void OptimizationForAnyTypeKernelGraph(const std::shared_ptr<session::KernelGraph> &kernel_graph);
