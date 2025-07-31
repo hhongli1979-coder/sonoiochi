@@ -1,4 +1,3 @@
-
 # Copyright 2020-2022 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -21,6 +20,16 @@ from mindspore import context, Tensor, Parameter, ParameterTuple, nn
 from mindspore import _checkparam as Validator
 from mindspore.common import dtype as mstype
 from mindspore.common.initializer import initializer
+
+
+def test_first_parameter_without_name():
+    """
+    Feature: make sure the first parameter is named "Parameter#0".
+    Description: test parameter without name, first name is "Parameter#0".
+    Expectation: success.
+    """
+    first_param = Parameter(Tensor([1]))
+    assert first_param.name == "Parameter#0"
 
 
 def test_parameter_init():

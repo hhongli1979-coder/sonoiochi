@@ -53,7 +53,10 @@ PARAMETER_NAME_DEFAULT = "Parameter"
 _GENERATED_PARAMETER_NAME_PREFIX = PARAMETER_NAME_DEFAULT + '#'
 PARAMETER_NAME_PREFIX_MAX_LEN = 1024
 
-_PARAMETER_NAME_ID = 0
+# When mindspore is initialized, the mindspore/python/mindspore/common/generator.py#L80-82
+# module has 2 parameters initialized, which causes the counter start from 2. Here, the counter is
+# changed to -2 to ensure that users see that the automatic naming starts from 0.
+_PARAMETER_NAME_ID = -2
 
 
 def _generate_parameter_name():
