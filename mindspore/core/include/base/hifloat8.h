@@ -376,4 +376,26 @@ template <>
 struct numeric_limits<const volatile mindspore::HiFloat8> : private numeric_limits<mindspore::HiFloat8> {};
 }  // namespace std
 
+// Implements standard math functions for hifloat8.
+inline bool(isinf)(const hifloat8 &a) { return (a.int_value() & hifloat8::value_mask) == hifloat8::inf_value; }
+inline bool(isnan)(const hifloat8 &a) { return (a.int_value() & hifloat8::value_mask) == hifloat8::nan_value; }
+inline bool(isfinite)(const hifloat8 &a) { return !(isinf(a)) && !(isnan(a)); }
+inline hifloat8 abs(const hifloat8 &a) { return hifloat8::FromRaw(a.int_value() & hifloat8::value_mask); }
+inline hifloat8 exp(const hifloat8 &a) { return hifloat8(::expf(static_cast<float>(a))); }
+inline hifloat8 log(const hifloat8 &a) { return hifloat8(::logf(static_cast<float>(a))); }
+inline hifloat8 log1p(const hifloat8 &a) { return hifloat8(::log1pf(static_cast<float>(a))); }
+inline hifloat8 log10(const hifloat8 &a) { return hifloat8(::log10f(static_cast<float>(a))); }
+inline hifloat8 sqrt(const hifloat8 &a) { return hifloat8(::sqrtf(static_cast<float>(a))); }
+inline hifloat8 sin(const hifloat8 &a) { return hifloat8(::sinf(static_cast<float>(a))); }
+inline hifloat8 cos(const hifloat8 &a) { return hifloat8(::cosf(static_cast<float>(a))); }
+inline hifloat8 tan(const hifloat8 &a) { return hifloat8(::tanf(static_cast<float>(a))); }
+inline hifloat8 tanh(const hifloat8 &a) { return hifloat8(::tanhf(static_cast<float>(a))); }
+inline hifloat8 floor(const hifloat8 &a) { return hifloat8(::floorf(static_cast<float>(a))); }
+inline hifloat8 ceil(const hifloat8 &a) { return hifloat8(::ceilf(static_cast<float>(a))); }
+inline hifloat8(min)(const hifloat8 &a, const hifloat8 &b) { return b < a ? b : a; }
+inline hifloat8(max)(const hifloat8 &a, const hifloat8 &b) { return a < b ? b : a; }
+inline hifloat8 pow(const hifloat8 &a, const hifloat8 &b) {
+  return hifloat8(::powf(static_cast<float>(a), static_cast<float>(b)));
+}
+
 #endif  // MINDSPORE_CORE_BASE_HIFLOAT8_H_

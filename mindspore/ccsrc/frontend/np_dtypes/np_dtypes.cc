@@ -32,6 +32,9 @@ limitations under the License.
 #include "numpy/ufuncobject.h"
 #include "base/float16.h"
 #include "base/bfloat16.h"
+#include "base/float8_e5m2.h"
+#include "base/float8_e4m3fn.h"
+#include "base/hifloat8.h"
 #include "utils/log_adapter.h"
 
 #if NPY_API_VERSION < 0x0000000d
@@ -94,6 +97,34 @@ struct NpTypeDescr<bfloat16> : NpTypeBaseDescr<bfloat16> {
   static constexpr const char *type_doc = "BFloat16 type for numpy";
   static constexpr char kind = 'V';
   static constexpr char type = 'E';
+  static constexpr char byte_order = '=';
+};
+
+template <>
+struct NpTypeDescr<float8_e5m2> : NpTypeBaseDescr<float8_e5m2> {
+  static constexpr const char *type_name = "float8_e5m2";
+  static constexpr const char *type_doc = "float8_e5m2 type for numpy";
+  static constexpr char kind = 'f';  // float8_e5m2 is IEEE-754 compliant, treat it as float.
+  static constexpr char type = '5';
+  static constexpr char byte_order = '=';
+};
+
+template <>
+struct NpTypeDescr<float8_e4m3fn> : NpTypeBaseDescr<float8_e4m3fn> {
+  static constexpr const char *type_name = "float8_e4m3fn";
+  static constexpr const char *type_doc = "float8_e4m3fn type for numpy";
+  static constexpr char kind = 'V';
+  static constexpr char type = '4';
+  static constexpr char byte_order = '=';
+};
+
+template <>
+struct NpTypeDescr<hifloat8> : NpTypeBaseDescr<hifloat8> {
+  static constexpr const char *type_name = "hifloat8";
+  static constexpr const char *type_doc = "hifloat8 type for numpy";
+  static constexpr char kind = 'V';
+  // There seems to be no way to guarantee that type character is unique, using type 'h' for hifloat8.
+  static constexpr char type = 'h';
   static constexpr char byte_order = '=';
 };
 
@@ -1016,12 +1047,8 @@ void NpType_CopySwapN(void *dest, npy_intp dstride, void *src, npy_intp sstride,
   }
   if (swap && sizeof(T) == sizeof(int16_t)) {
     for (npy_intp i = 0; i < n; i++) {
+      *reinterpret_cast<T *>(dst_p + dstride * i) = *reinterpret_cast<T *>(src_p + sstride * i);
       char *r = dst_p + dstride * i;
-      errno_t ret = memcpy_s(r, sizeof(T), src_p + sstride * i, sizeof(T));
-      if (ret != EOK) {
-        PyErr_Format(PyExc_MemoryError, "memcpy_s failed: %d.", ret);
-        return;
-      }
       std::swap(r[0], r[1]);
     }
   } else if (dstride == sizeof(T) && sstride == sizeof(T)) {
@@ -1031,11 +1058,15 @@ void NpType_CopySwapN(void *dest, npy_intp dstride, void *src, npy_intp sstride,
       return;
     }
   } else {
-    for (npy_intp i = 0; i < n; i++) {
-      errno_t ret = memcpy_s(dst_p + dstride * i, sizeof(T), src_p + sstride * i, sizeof(T));
-      if (ret != EOK) {
-        PyErr_Format(PyExc_MemoryError, "memcpy_s failed: %d.", ret);
-        return;
+    if (sstride == 0) {
+      T value = *reinterpret_cast<T *>(src_p);
+#pragma omp parallel for
+      for (npy_intp i = 0; i < n; i++) {
+        *reinterpret_cast<T *>(dst_p + dstride * i) = value;
+      }
+    } else {
+      for (npy_intp i = 0; i < n; i++) {
+        *reinterpret_cast<T *>(dst_p + dstride * i) = *reinterpret_cast<T *>(src_p + sstride * i);
       }
     }
   }
@@ -1334,8 +1365,11 @@ bool RegisterNpTypeUFuncs(PyObject *numpy) {
             RegisterNpTypeUFunc<UnaryUFunc2<T, T, int, ufuncs::Frexp<T>>, T>(numpy, "frexp") &&
             RegisterNpTypeUFunc<UnaryUFunc<T, T, ufuncs::Floor<T>>, T>(numpy, "floor") &&
             RegisterNpTypeUFunc<UnaryUFunc<T, T, ufuncs::Ceil<T>>, T>(numpy, "ceil") &&
-            RegisterNpTypeUFunc<UnaryUFunc<T, T, ufuncs::Trunc<T>>, T>(numpy, "trunc") &&
-            RegisterNpTypeUFunc<BinaryUFunc<T, T, ufuncs::NextAfter<T>>, T>(numpy, "nextafter");
+            RegisterNpTypeUFunc<UnaryUFunc<T, T, ufuncs::Trunc<T>>, T>(numpy, "trunc");
+  if (!std::is_same_v<T, hifloat8>) {
+    // hifloat8 does not support nextafter.
+    ok = ok && RegisterNpTypeUFunc<BinaryUFunc<T, T, ufuncs::NextAfter<T>>, T>(numpy, "nextafter");
+  }
   return ok;
 }
 
@@ -1535,7 +1569,7 @@ bool IsNumpyVersionValid() {
 
 void RegisterNumpyTypes() {
   if (!IsNumpyVersionValid()) {
-    MS_LOG(INFO) << "The Numpy bfloat16 data type is not supported now, current Numpy version :"
+    MS_LOG(INFO) << "The Numpy bfloat16/float8 data type is not supported now, current Numpy version :"
                  << GetNumpyRunningVersion()
                  << ", Numpy version when the mindspore is compiled:" << GetNumpyCompiledVersion();
     return;
@@ -1544,12 +1578,33 @@ void RegisterNumpyTypes() {
     if (PyErr_Occurred()) {
       PyErr_Print();
     }
-    MS_LOG(EXCEPTION) << "Failed to register BFloat16 type!";
+    MS_LOG(EXCEPTION) << "Failed to register numpy bfloat16 type!";
+  }
+  if (!RegisterNumpyType<float8_e5m2>()) {
+    if (PyErr_Occurred()) {
+      PyErr_Print();
+    }
+    MS_LOG(EXCEPTION) << "Failed to register numpy float8_e5m2 type!";
+  }
+  if (!RegisterNumpyType<float8_e4m3fn>()) {
+    if (PyErr_Occurred()) {
+      PyErr_Print();
+    }
+    MS_LOG(EXCEPTION) << "Failed to register numpy float8_e4m3fn type!";
+  }
+  if (!RegisterNumpyType<hifloat8>()) {
+    if (PyErr_Occurred()) {
+      PyErr_Print();
+    }
+    MS_LOG(EXCEPTION) << "Failed to register numpy hifloat8 type!";
   }
 }
 }  // namespace np_dtypes
 
 int GetBFloat16NpDType() { return np_dtypes::NpTypeDescr<bfloat16>::Dtype(); }
+int GetFloat8E5M2NpDType() { return np_dtypes::NpTypeDescr<float8_e5m2>::Dtype(); }
+int GetFloat8E4M3FNNpDType() { return np_dtypes::NpTypeDescr<float8_e4m3fn>::Dtype(); }
+int GetHiFloat8NpDType() { return np_dtypes::NpTypeDescr<hifloat8>::Dtype(); }
 
 bool IsCustomNumpyTypeValid(bool show_warning) {
   if (!np_dtypes::IsNumpyVersionValid()) {
@@ -1569,6 +1624,9 @@ void RegNumpyTypes(py::module *m) {
   np_dtypes::RegisterNumpyTypes();
   auto m_sub = m->def_submodule("np_dtypes", "types of numpy");
   m_sub.add_object("bfloat16", reinterpret_cast<PyObject *>(np_dtypes::NpTypeDescr<bfloat16>::TypePtr()));
+  m_sub.add_object("float8_e5m2", reinterpret_cast<PyObject *>(np_dtypes::NpTypeDescr<float8_e5m2>::TypePtr()));
+  m_sub.add_object("float8_e4m3fn", reinterpret_cast<PyObject *>(np_dtypes::NpTypeDescr<float8_e4m3fn>::TypePtr()));
+  m_sub.add_object("hifloat8", reinterpret_cast<PyObject *>(np_dtypes::NpTypeDescr<hifloat8>::TypePtr()));
   (void)m_sub.def("np_dtype_valid", &IsCustomNumpyTypeValid, "Check whether custom numpy types are valid");
 }
 }  // namespace mindspore

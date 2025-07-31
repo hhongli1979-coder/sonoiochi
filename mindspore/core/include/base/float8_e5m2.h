@@ -257,4 +257,26 @@ template <>
 struct numeric_limits<const volatile mindspore::Float8_e5m2> : private numeric_limits<mindspore::Float8_e5m2> {};
 }  // namespace std
 
+// Implements standard math functions for float8_e5m2.
+inline bool(isinf)(const float8_e5m2 &a) { return (a.int_value() & float8_e5m2::value_mask) == float8_e5m2::inf_value; }
+inline bool(isnan)(const float8_e5m2 &a) { return (a.int_value() & float8_e5m2::value_mask) == float8_e5m2::nan_value; }
+inline bool(isfinite)(const float8_e5m2 &a) { return !(isinf(a)) && !(isnan(a)); }
+inline float8_e5m2 abs(const float8_e5m2 &a) { return float8_e5m2::FromRaw(a.int_value() & float8_e5m2::value_mask); }
+inline float8_e5m2 exp(const float8_e5m2 &a) { return float8_e5m2(::expf(static_cast<float>(a))); }
+inline float8_e5m2 log(const float8_e5m2 &a) { return float8_e5m2(::logf(static_cast<float>(a))); }
+inline float8_e5m2 log1p(const float8_e5m2 &a) { return float8_e5m2(::log1pf(static_cast<float>(a))); }
+inline float8_e5m2 log10(const float8_e5m2 &a) { return float8_e5m2(::log10f(static_cast<float>(a))); }
+inline float8_e5m2 sqrt(const float8_e5m2 &a) { return float8_e5m2(::sqrtf(static_cast<float>(a))); }
+inline float8_e5m2 sin(const float8_e5m2 &a) { return float8_e5m2(::sinf(static_cast<float>(a))); }
+inline float8_e5m2 cos(const float8_e5m2 &a) { return float8_e5m2(::cosf(static_cast<float>(a))); }
+inline float8_e5m2 tan(const float8_e5m2 &a) { return float8_e5m2(::tanf(static_cast<float>(a))); }
+inline float8_e5m2 tanh(const float8_e5m2 &a) { return float8_e5m2(::tanhf(static_cast<float>(a))); }
+inline float8_e5m2 floor(const float8_e5m2 &a) { return float8_e5m2(::floorf(static_cast<float>(a))); }
+inline float8_e5m2 ceil(const float8_e5m2 &a) { return float8_e5m2(::ceilf(static_cast<float>(a))); }
+inline float8_e5m2(min)(const float8_e5m2 &a, const float8_e5m2 &b) { return b < a ? b : a; }
+inline float8_e5m2(max)(const float8_e5m2 &a, const float8_e5m2 &b) { return a < b ? b : a; }
+inline float8_e5m2 pow(const float8_e5m2 &a, const float8_e5m2 &b) {
+  return float8_e5m2(::powf(static_cast<float>(a), static_cast<float>(b)));
+}
+
 #endif  // MINDSPORE_CORE_BASE_FLOAT8_E5M2_H_

@@ -99,6 +99,51 @@ struct type_caster<bfloat16> : public npy_scalar_caster<bfloat16> {
 };
 
 template <>
+struct npy_format_descriptor<float8_e5m2> {
+  static constexpr auto name = "float8_e5m2";
+  static pybind11::dtype dtype() {
+    handle ptr = npy_api::get().PyArray_DescrFromType_(mindspore::GetFloat8E5M2NpDType());
+    return reinterpret_borrow<pybind11::dtype>(ptr);
+  }
+  virtual ~npy_format_descriptor<float8_e5m2>() {}
+};
+
+template <>
+struct type_caster<float8_e5m2> : public npy_scalar_caster<float8_e5m2> {
+  static constexpr auto name = "float8_e5m2";
+};
+
+template <>
+struct npy_format_descriptor<float8_e4m3fn> {
+  static constexpr auto name = "float8_e4m3fn";
+  static pybind11::dtype dtype() {
+    handle ptr = npy_api::get().PyArray_DescrFromType_(mindspore::GetFloat8E4M3FNNpDType());
+    return reinterpret_borrow<pybind11::dtype>(ptr);
+  }
+  virtual ~npy_format_descriptor<float8_e4m3fn>() {}
+};
+
+template <>
+struct type_caster<float8_e4m3fn> : public npy_scalar_caster<float8_e4m3fn> {
+  static constexpr auto name = "float8_e4m3fn";
+};
+
+template <>
+struct npy_format_descriptor<hifloat8> {
+  static constexpr auto name = "hifloat8";
+  static pybind11::dtype dtype() {
+    handle ptr = npy_api::get().PyArray_DescrFromType_(mindspore::GetHiFloat8NpDType());
+    return reinterpret_borrow<pybind11::dtype>(ptr);
+  }
+  virtual ~npy_format_descriptor<hifloat8>() {}
+};
+
+template <>
+struct type_caster<hifloat8> : public npy_scalar_caster<hifloat8> {
+  static constexpr auto name = "hifloat8";
+};
+
+template <>
 struct type_caster<mindspore::tensor::TensorPtr> {
   PYBIND11_TYPE_CASTER(mindspore::tensor::TensorPtr, _("Tensor"));
   bool load(handle src, bool) {
