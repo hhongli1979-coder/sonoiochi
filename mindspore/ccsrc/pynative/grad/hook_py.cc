@@ -17,6 +17,7 @@
 #include "pynative/grad/hook_py.h"
 #include <memory>
 #include <string>
+#include <utility>
 #include "include/common/utils/tensor_py.h"
 #include "include/common/pynative/adapter.h"
 #include "pipeline/jit/ps/pipeline.h"
@@ -43,8 +44,9 @@ BackwardNodePtr BuildAutoGradMeta(const tensor::TensorPtr &tensor) {
     MS_LOG(DEBUG) << "Create leaf node for: " << tensor->ToString();
     auto_grad_meta_data = std::make_shared<AutoGradMetaData>();
     auto fn = std::make_shared<autograd::LeafNode>(
-      tensor->param_info() != nullptr ? tensor->param_info()->name() : "register_hook_input", tensor->shape(),
-      tensor->Dtype(), tensor->is_parameter());
+      tensor->param_info() != nullptr ? tensor->param_info()->name() : "register_hook_input_" + tensor->id(), tensor,
+      tensor->shape(), tensor->Dtype(), tensor->is_parameter());
+    auto_grad_meta_data->set_requires_grad(true);
     auto_grad_meta_data->set_grad_node(fn);
     tensor->set_auto_grad_meta_data(auto_grad_meta_data);
     return fn;
@@ -81,6 +83,18 @@ void PyTensorBackwardNodePreHook::operator()(ValuePtrList *grad) {
                         << py::str(ret.get_type().attr("__name__")).cast<std::string>() << ".";
     }
   }
+}
+
+RetainGradHook::RetainGradHook(RetainGradHookFn hook_fn)
+    : hook_fn_(std::move(hook_fn)) {}
+
+void RetainGradHook::operator()(const ValuePtr &grad) {
+  if (grad->isa<None>()) {
+    return;
+  }
+  const auto grad_tensor = grad->cast<TensorPtr>();
+  MS_EXCEPTION_IF_NULL(grad_tensor);
+  hook_fn_(grad_tensor);
 }
 
 uint64_t RegisterHook::RegisterTensorBackwardHook(const tensor::TensorPtr &tensor, const py::function &hook) {
