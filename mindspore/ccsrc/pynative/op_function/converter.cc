@@ -25,6 +25,7 @@
 #include "include/common/utils/tensor_py.h"
 #include "frontend/operator/composite/auto_generate/functional_map.h"
 
+
 namespace mindspore {
 namespace pynative {
 #define RAISE_PARSE_ERROR(out_error_msg, raise_error, msg, func_name) \
