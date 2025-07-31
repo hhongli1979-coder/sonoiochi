@@ -28,6 +28,48 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+#ifdef ENABLE_ATB
+namespace {
+bool RunReduceScatterWithATB(const std::shared_ptr<OpRunner> &op, TensorPtr &input_tensor,
+                             const std::vector<TensorPtr> &scatter_tensors, int64_t rank_size,
+                             const StringImmPtr &op_type) {
+  PyBoostUtils::MallocOpInputs(device_context, scatter_tensors);
+  PyBoostUtils::MallocOpOutputs(device_context, {other_tensor, input_tensor});
+
+  FlattenScatterTensors(op, scatter_tensors, input_tensor, rank_size);
+
+  auto op_type_str = GetValue<std::string>(op_type);
+  atb::infer::ReduceScatterParam param = {
+    .rank = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_id()),
+    .rankSize = static_cast<int32_t>(rank_size),
+    .rankRoot = 0,
+    .reduceType = op_type_str,
+    .backend = "lccl"};
+
+  bool atb_succ =
+    LaunchAtbSync("reduce_scatter", &param, op->device_context(), op->stream_id(), {input_tensor}, {op->output(0)});
+  return atb_succ;
+}
+
+void FlattenScatterTensors(const std::shared_ptr<OpRunner> &op, const std::vector<TensorPtr> &scatter_tensors,
+                           TensorPtr &input_tensor, int64_t rank_size) {
+  const auto &op_name = op->primitive()->name();
+  auto stream = device::ascend::AscendStreamMng::GetInstance().GetStream(op->stream_id());
+  auto size = scatter_tensors[0]->Size();
+  auto input_data_ptr = GetDevicePtrFromTensor(op_name, input_tensor);
+
+  for (int r = 0; r < rank_size; ++r) {
+    const uint64_t offset = static_cast<uint64_t>(r * size);
+    auto data_ptr = GetDevicePtrFromTensor(op_name, scatter_tensors[r]);
+    auto cp_ret = CALL_ASCEND_API(aclrtMemcpyAsync, static_cast<char *>(input_data_ptr) + offset, size, data_ptr, size,
+                                  ACL_MEMCPY_DEVICE_TO_DEVICE, stream);
+    if (cp_ret != EOK) {
+      MS_LOG(EXCEPTION) << "aclrtMemcpyAsync failed, error code: " << cp_ret;
+    }
+  }
+}
+}  // namespace
+#endif
 void DistCommReduceScatterAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &other_tensor,
                                           const ValueTuplePtr &input_list, const Int64ImmPtr &rank_size,
                                           const StringImmPtr &op_type, const StringImmPtr &group) {
@@ -43,6 +85,12 @@ void DistCommReduceScatterAscendCustomize(const std::shared_ptr<OpRunner> &op, c
   TensorPtr input_tensor =
     std::make_shared<tensor::Tensor>(static_cast<TypeId>(other_tensor->data_type_c()), input_shape);
   PyBoostUtils::PrepareOpInputs(op->device_context(), kDefaultStreamIndex, other_tensor, scatter_tensors, input_tensor);
+
+#ifdef ENABLE_ATB
+  if (RunReduceScatterWithATB(op, input_tensor, scatter_tensors, rank_size_imm, op_type)) {
+    return;
+  }
+#endif
 
   auto run_func = [op, other_tensor, input_tensor, rank_size_imm, op_type, group, scatter_tensors]() {
     auto device_context = op->device_context();
