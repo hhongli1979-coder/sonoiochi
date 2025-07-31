@@ -309,6 +309,7 @@ class Parameter(Tensor_):
         self.is_in_parallel = _is_in_auto_parallel_mode()
         self._pipeline_stage_list = []
         self.slice_num = 1
+        self._allow_shape_mismatch = False
         if -1 in self.shape:
             raise ValueError(f"All shape elements of the Parameter must be positive. But got None.")
         if isinstance(default_input, (Tensor_, Tensor)):
@@ -608,6 +609,25 @@ class Parameter(Tensor_):
     @unique.setter
     def unique(self, unique_):
         self._unique = unique_
+
+    @property
+    def allow_shape_mismatch(self):
+        """
+        Whether the parameter can be mismatch the shape.
+
+        Examples:
+            >>> from mindspore import Tensor, Parameter
+            >>> import numpy as np
+            >>> x = Parameter(Tensor(np.array([1, 2], dtype=np.float32)), name="param")
+            >>> x.allow_shape_mismatch = True
+            >>> x.allow_shape_mismatch
+            True
+        """
+        return self._allow_shape_mismatch
+
+    @allow_shape_mismatch.setter
+    def allow_shape_mismatch(self, allow_shape_mismatch_):
+        self._allow_shape_mismatch = allow_shape_mismatch_
 
     def clone(self, init='same'):
         """

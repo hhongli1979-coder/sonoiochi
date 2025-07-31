@@ -273,12 +273,44 @@ def _special_process_par(par, new_par):
     par.set_data(Tensor(new_val, par.data.dtype))
     return True
 
+def match_shape(param, new_param, strict_load):
+    """Update new_param's data from param's data shape."""
+    if len(new_param.data.shape) != len(param.data.shape):
+        raise ValueError(f"Input parameters should have same size of dim, "
+                         f"but got {len(new_param.data.shape)} and {len(param.data.shape)}.")
+    if param.data.shape < new_param.data.shape:
+        slice_size = []
+        for input_shape, expect_shape in zip(new_param.data.shape, param.data.shape):
+            if input_shape < expect_shape or expect_shape < 0:
+                logger.critical("Failed to match the shape with %s.", new_param.name)
+                msg = (f"Expected shape ({expect_shape}) is bigger than ({input_shape}) or <0 for {repr(param)}.")
+                raise RuntimeError(msg)
+            slice_size.append(slice(expect_shape))
+        new_param.set_data(Tensor(new_param.data.asnumpy()[tuple(slice_size)]), strict_load)
+
+    if param.data.shape > new_param.data.shape:
+        padding = []
+        for input_shape, expect_shape in zip(new_param.data.shape, param.data.shape):
+            if input_shape == expect_shape:
+                padding.append([0, 0])
+            elif input_shape > expect_shape or expect_shape < 0:
+                logger.critical("Failed to match the shape with %s.", new_param.name)
+                msg = (f"Expected shape ({expect_shape}) is smaller than ({input_shape}) or <0 for {repr(param)}.")
+                raise RuntimeError(msg)
+            else:
+                padding.append([0, expect_shape - input_shape])
+        new_param.set_data(Tensor(np.pad(new_param.data.asnumpy(), padding, "constant", constant_values=0)),
+                           strict_load)
+
+    return new_param
 
 def _update_param(param, new_param, strict_load):
     """Updates param's data from new_param's data."""
     if isinstance(param.data, Tensor) and isinstance(new_param.data, Tensor):
         if param.data.shape != new_param.data.shape:
-            if not _special_process_par(param, new_param):
+            if param.allow_shape_mismatch and new_param.allow_shape_mismatch:
+                new_param = match_shape(param, new_param, strict_load)
+            elif not _special_process_par(param, new_param):
                 logger.critical("Failed to combine the net and the parameters for param %s.", param.name)
                 msg = (f"For 'load_param_into_net', {param.name} in the argument 'net' should have the same shape "
                        f"as {param.name} in the argument 'parameter_dict'. But got its shape {param.data.shape} in"
