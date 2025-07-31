@@ -180,7 +180,10 @@ class TftHandle:
             raise ValueError(F"MindIO TFT register need custom switch on one of:{TFTCommValue.NEED_MINDIO}")
         if "ARF:1" in tft_env:
             logger.warning(f"Disable hccl watchdog when using ARF.")
-            context.set_context(ascend_config={"hccl_watchdog": False})
+            thm_env = os.getenv("MS_ENABLE_THM", "")
+            thm_env = thm_env.replace("{", "").replace("}", "")
+            thm_envs = [part.strip() for part in thm_env.split(",")] + ["hccl_watchdog:0"]
+            os.environ["MS_ENABLE_THM"] = "{" + ",".join(thm_envs) + "}"
             if "TTP:1" not in tft_env:
                 logger.warning(f"Turn on TTP config when using ARF.")
                 tft_env = tft_env.replace("{", "").replace("}", "")
