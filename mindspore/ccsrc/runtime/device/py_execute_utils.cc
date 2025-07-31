@@ -44,7 +44,7 @@ void TensorToRawMemory(const tensor::TensorPtr &tensor, DeviceAddress *const dev
   if (tensor->Size() == 0) {
     return;
   }
-  if (device_address->device_name() == "CPU") {
+  if (device_address->GetDeviceType() == device::DeviceType::kCPU) {
     MS_EXCEPTION_IF_NULL(device_address->GetMutablePtr());
     auto cpu_tensor = tensor->cpu();
     MS_EXCEPTION_IF_NULL(cpu_tensor->data_c());
@@ -320,13 +320,15 @@ abstract::AbstractBasePtr GenerateAbstractFromPyObject(const py::object &obj) {
   return std::make_shared<abstract::AbstractTensor>(TypeIdToType(TypeId::kNumberTypeFloat64), shape);
 }
 
-void UserDataToRawMemory(DeviceAddress *const device_address) {
+void UserDataToRawMemory(KernelTensor *const kernel_tensor) {
+  MS_EXCEPTION_IF_NULL(kernel_tensor);
+  auto device_address = kernel_tensor->device_address().get();
   MS_EXCEPTION_IF_NULL(device_address);
-  MS_EXCEPTION_IF_NULL(device_address->user_data());
+  MS_EXCEPTION_IF_NULL(kernel_tensor->user_data());
   MS_LOG(DEBUG) << "Start sync data from device address:" << device_address
-                << " user data:" << device_address->user_data();
+                << " user data:" << kernel_tensor->user_data();
   const auto &user_data_obj =
-    device_address->user_data()->get<kernel::PyExecuteOutputUserData>(kernel::PyExecuteOutputUserData::key);
+    kernel_tensor->user_data()->get<kernel::PyExecuteOutputUserData>(kernel::PyExecuteOutputUserData::key);
   MS_EXCEPTION_IF_NULL(user_data_obj);
   const auto &obj = user_data_obj->obj;
   if (!IsValidObj(obj)) {
@@ -341,10 +343,11 @@ void UserDataToRawMemory(DeviceAddress *const device_address) {
   device_address->SetSize(GetSizeForAbstract(abstract));
 
   MS_LOG(DEBUG) << "Infer abstract:" << abstract->ToString() << " size:" << device_address->GetSize()
-                << " device name:" << device_address->device_name() << " device id:" << device_address->device_id();
+                << " device name:" << device::GetDeviceNameByType(device_address->GetDeviceType())
+                << " device id:" << device_address->device_id();
 
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device_address->device_name(), device_address->device_id()});
+    {device::GetDeviceNameByType(device_address->GetDeviceType()), device_address->device_id()});
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
   if (device_address->GetPtr() != nullptr) {
@@ -355,8 +358,11 @@ void UserDataToRawMemory(DeviceAddress *const device_address) {
     MS_LOG(ERROR) << "Device(id:" << std::to_string(device_context->device_context_key().device_id_)
                   << ") memory isn't enough and alloc failed, alloc size: " + std::to_string(device_address->GetSize());
     return;
+  } else {
+    static std::string name = "Alloc memory";
+    kernel_tensor->IncreaseNewRefCount(name);
   }
-  device_address->DecreaseNewRefCount("Pyexecute sync");
+  kernel_tensor->DecreaseNewRefCount("Pyexecute sync");
   tensor::TensorPtr tensor = GetValueByPyObj(obj);
   TensorToRawMemory(tensor, device_address);
 }

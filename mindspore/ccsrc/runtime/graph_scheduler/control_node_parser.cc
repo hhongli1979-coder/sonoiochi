@@ -397,12 +397,12 @@ void CreateDeviceTensorForValueNode(const KernelWithIndex &front_node_with_index
     }
   }
   CreateBuildInfoForFrontNode(front_node_with_index, backend_node);
-  device::DeviceAddressPtr address = nullptr;
+  DeviceAddressPtr address = nullptr;
   if (node_value->isa<tensor::Tensor>() && node_value->cast<TensorPtr>()->is_forward_output()) {
     // If is_forward_output, get address from tensor
     auto tensor = node_value->cast<TensorPtr>();
     MS_EXCEPTION_IF_NULL(tensor);
-    address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+    address = std::dynamic_pointer_cast<DeviceAddress>(tensor->device_address());
   } else {
     // Create device tensor.
     std::string output_format = AnfAlgo::GetOutputFormat(backend_node, 0);
@@ -419,7 +419,8 @@ void CreateDeviceTensorForValueNode(const KernelWithIndex &front_node_with_index
                 << " backend node:" << backend_node->DebugString() << " index:" << front_node_with_index.second
                 << " addr:" << address << " size:" << tensor_size;
   AnfAlgo::SetOutputAddr(address, front_node_with_index.second, front_node);
-  address->set_new_ref_count(SIZE_MAX);
+  auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(front_node, front_node_with_index.second, false);
+  kernel_tensor->set_new_ref_count(SIZE_MAX);
 }
 
 // Create a device tensor for front node.
@@ -496,7 +497,7 @@ void CreateDeviceTensorForFrontNode(const KernelWithIndex &front_node_with_index
   // Fetch mem size by shape, the shape is first obtained from the abstract to deal with the scenario where
   // the value node is a multi-level tuple.
   size_t size = FetchOutputSizeByNode(node, front_node_with_index.second, type_id);
-  device::DeviceAddressPtr address = nullptr;
+  DeviceAddressPtr address = nullptr;
   if (node->isa<ValueNode>()) {
     const auto &node_value = node->cast<ValueNodePtr>()->value();
     MS_EXCEPTION_IF_NULL(node_value);
@@ -504,7 +505,7 @@ void CreateDeviceTensorForFrontNode(const KernelWithIndex &front_node_with_index
       // If is_forward_output, get address from tensor
       auto tensor = node_value->cast<TensorPtr>();
       MS_EXCEPTION_IF_NULL(tensor);
-      address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+      address = std::dynamic_pointer_cast<DeviceAddress>(tensor->device_address());
     } else {
       // Create device tensor.
       const auto &sub_abstract = common::AnfAlgo::FetchAbstractByIndex(node->abstract(), front_node_with_index.second);
@@ -519,8 +520,9 @@ void CreateDeviceTensorForFrontNode(const KernelWithIndex &front_node_with_index
       MS_LOG(INFO) << "Create kernel tensor:" << kernel_tensor->ToString()
                    << " for node that has no corresponding backend node:" << node->DebugString();
     }
-    MS_EXCEPTION_IF_NULL(address);
-    address->set_new_ref_count(SIZE_MAX);
+    auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(node, front_node_with_index.second, false);
+    MS_EXCEPTION_IF_NULL(kernel_tensor);
+    kernel_tensor->set_new_ref_count(SIZE_MAX);
   } else {
     // Create device tensor.
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
@@ -1184,12 +1186,6 @@ void PrintGraphGroupInfo(const std::set<KernelGraphGroupInfoPtr> &kernel_graph_g
     }
   }
 }
-
-bool IsCommunicationOp(const AnfNodePtr &node) {
-  return common::AnfAlgo::IsCommunicationOp(node) || common::AnfAlgo::GetCNodeName(node) == kMatMulAllReduceOpName ||
-         common::AnfAlgo::GetCNodeName(node) == kMatmulReduceScatterOpName ||
-         common::AnfAlgo::GetCNodeName(node) == kAllGatherMatmulOpName;
-}
 }  // namespace
 
 bool ControlNodeParser::IsCommuControlNode(const AnfNodePtr &control_node) const {
@@ -1227,7 +1223,7 @@ bool ControlNodeParser::IsCommuControlNode(const AnfNodePtr &control_node) const
         continue;
       }
       if (std::any_of(kernel_graph->execution_order().begin(), kernel_graph->execution_order().end(),
-                      [](const auto &kernel) { return IsCommunicationOp(kernel); })) {
+                      [](const auto &kernel) { return common::AnfAlgo::IsNaiveCommunicationOp(kernel); })) {
         MS_LOG(DEBUG) << "Kernel graph:" << kernel_graph->ToString()
                       << " has some communication op for func graph:" << called_func_graph->ToString()
                       << " for call node:" << control_node->DebugString();
@@ -1265,7 +1261,7 @@ std::vector<KernelGraphPtr> ControlNodeParser::GetValidKernelGraph(
         continue;
       }
       if (std::none_of(kernel_graph->execution_order().begin(), kernel_graph->execution_order().end(),
-                       [](const auto &kernel) { return IsCommunicationOp(kernel); })) {
+                       [](const auto &kernel) { return common::AnfAlgo::IsNaiveCommunicationOp(kernel); })) {
         MS_LOG(DEBUG) << "No commu op in Kernel graph:" << kernel_graph->ToString();
         continue;
       }

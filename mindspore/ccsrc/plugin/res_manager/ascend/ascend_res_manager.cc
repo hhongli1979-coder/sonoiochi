@@ -30,7 +30,6 @@
 #include "hccl/hccl.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_memory_manager.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_vmm_adapter.h"
-#include "plugin/res_manager/ascend/ascend_device_address/ascend_device_address.h"
 #include "plugin/res_manager/ascend/device_context_conf/op_debug_conf.h"
 #include "plugin/res_manager/ascend/event/ascend_event.h"
 #include "plugin/res_manager/ascend/hccl_adapter/hccl_adapter.h"
@@ -121,9 +120,8 @@ Format GetFormat(const tensor::TensorPtr &tensor) {
     const auto temp_device_address = tensor->device_address();
     auto const device_address = std::dynamic_pointer_cast<const DeviceAddress>(temp_device_address);
     MS_EXCEPTION_IF_NULL(device_address);
-    if (device_address->device_name() != "CPU") {
-      auto const src_device_address = std::dynamic_pointer_cast<const AscendDeviceAddress>(temp_device_address);
-      MS_EXCEPTION_IF_NULL(src_device_address);
+    if (device_address->GetDeviceType() != device::DeviceType::kCPU) {
+      auto const src_device_address = device_address;
       format = FromStrToEnum(src_device_address->format());
     } else {
       auto cpu_tensor = tensor->cpu();
@@ -433,7 +431,7 @@ bool AscendResManager::AllocateMemory(DeviceAddress *const &address, uint32_t st
   MS_EXCEPTION_IF_NULL(address);
   MS_EXCEPTION_IF_NULL(mem_manager_);
 
-  if (address->pointer_ref_count()->ptr() != nullptr) {
+  if (address->device_pointer()->ptr() != nullptr) {
     MS_LOG(ERROR) << "Memory leak detected in device address:" << address->ToString();
     return false;
   }
@@ -457,7 +455,6 @@ bool AscendResManager::AllocateMemory(DeviceAddress *const &address, uint32_t st
 
   address->set_from_mem_pool(true);
   address->set_ptr(device_ptr);
-  address->IncreaseNewRefCount();
   if (enable_memory_tracker_) {
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, address, device_ptr);
   }
@@ -650,33 +647,20 @@ std::vector<void *> AscendResManager::AllocateContinuousMemory(const std::vector
 DeviceAddressPtr AscendResManager::CreateDeviceAddress() const {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_address = std::make_shared<AscendDeviceAddress>();
-  device_address->set_device_name(ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
-  device_address->set_device_id(ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID));
+  auto device_address = std::make_shared<DeviceAddress>(nullptr, 0, kAscendDevice);
+  device_address->SetDeviceType(device::GetDeviceTypeByName(ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET)));
   return device_address;
 }
 
 DeviceAddressPtr AscendResManager::CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
                                                        const Format &format, TypeId type_id,
-                                                       const std::string &device_name, uint32_t device_id,
-                                                       uint32_t stream_id, const UserDataPtr &user_data) const {
-  auto real_device_name = device_name;
-  auto real_device_id = device_id;
-  if (device_name.empty()) {
-    auto ms_context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(ms_context);
-    real_device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    real_device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-    MS_LOG(DEBUG) << "Create device address with real device name: " << real_device_name
-                  << ", real device id: " << real_device_id;
-  }
-  auto device_address = std::make_shared<AscendDeviceAddress>(ptr, size, shape_vector, format, type_id,
-                                                              real_device_name, real_device_id, stream_id);
-  device_address->set_user_data(user_data);
+                                                       const std::string &device_name, uint32_t stream_id) const {
+  auto device_address =
+    std::make_shared<DeviceAddress>(ptr, size, shape_vector, format, type_id, kAscendDevice, stream_id);
   return device_address;
 }
 
-bool AscendResManager::SyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
+bool AscendResManager::SyncCopy(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
                                 size_t stream_id) const {
   MS_EXCEPTION_IF_NULL(dst_device_sync);
   MS_EXCEPTION_IF_NULL(src_device_sync);
@@ -689,7 +673,7 @@ bool AscendResManager::SyncCopy(const DeviceSyncPtr &dst_device_sync, const Devi
   return SyncDeviceToDevice(dst_device_sync, src_device_sync, stream_id);
 }
 
-bool AscendResManager::AsyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
+bool AscendResManager::AsyncCopy(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
                                  size_t stream_id, bool keep_src) const {
   MS_EXCEPTION_IF_NULL(dst_device_sync);
   MS_EXCEPTION_IF_NULL(src_device_sync);
@@ -721,7 +705,7 @@ bool SyncStreamForCopy(const AscendResManager *const res_manager, size_t stream_
 }
 }  // namespace
 
-bool AscendResManager::SyncDeviceToHost(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
+bool AscendResManager::SyncDeviceToHost(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
                                         size_t stream_id) const {
   if (!AsyncDeviceToHost(dst_device_sync, src_device_sync, stream_id)) {
     return false;
@@ -729,7 +713,7 @@ bool AscendResManager::SyncDeviceToHost(const DeviceSyncPtr &dst_device_sync, co
   return SyncStreamForCopy(this, stream_id);
 }
 
-bool AscendResManager::SyncHostToDevice(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
+bool AscendResManager::SyncHostToDevice(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
                                         size_t stream_id) const {
   if (!AsyncHostToDevice(dst_device_sync, src_device_sync, stream_id, false)) {
     return false;
@@ -737,7 +721,7 @@ bool AscendResManager::SyncHostToDevice(const DeviceSyncPtr &dst_device_sync, co
   return SyncStreamForCopy(this, stream_id);
 }
 
-bool AscendResManager::SyncDeviceToDevice(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
+bool AscendResManager::SyncDeviceToDevice(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
                                           size_t stream_id) const {
   if (!AsyncDeviceToDevice(dst_device_sync, src_device_sync, stream_id)) {
     return false;
@@ -808,9 +792,9 @@ ShapeVector GetDeviceShape(ShapeVector *host_shape, const DeviceAddress *src_dev
     device_shape = trans::TransShapeToDevice(*host_shape, src_device_address->format(), node_index.first,
                                              node_index.second, src_device_address->type_id());
   } else {
-    if (!src_device_address->host_shape().empty()) {
+    if (!src_device_address->GetShapeVector().empty()) {
       host_shape->clear();
-      *host_shape = src_device_address->host_shape();
+      *host_shape = src_device_address->GetShapeVector();
     }
     *host_shape = trans::PaddingShape(*host_shape, src_device_address->format());
     device_shape = trans::TransShapeToDevice(*host_shape, src_device_address->format(), node_index.first,
@@ -852,7 +836,7 @@ bool AscendResManager::CopyDirectly(void *dst, size_t dst_size, const void *src,
 }
 
 bool AscendResManager::BaseCopy(void *dst, const void *src, uint64_t size, aclrtMemcpyKind kind, size_t stream_id,
-                                const DeviceSyncPtr src_device_sync) const {
+                                const DeviceAddressPtr src_device_sync) const {
   if (size == 0 || common::IsCompileSimulation()) {
     return true;
   }
@@ -893,10 +877,10 @@ bool AscendResManager::CopyDeviceToHostForHeteInfo(const DeviceAddress *dst_devi
                                                    const DeviceAddress *src_device_address, size_t stream_id) const {
   MS_LOG(DEBUG) << "Copy device to host for hete info, src device address:" << src_device_address->ToString()
                 << " dst device address:" << dst_device_address->ToString() << " stream id:" << stream_id;
-  if (src_device_address->hete_info_->host_ptr_ == nullptr) {
-    if (!src_device_address->hete_info_->file_name_.empty()) {
+  if (src_device_address->heterogeneous_info()->host_ptr_ == nullptr) {
+    if (!src_device_address->heterogeneous_info()->file_name_.empty()) {
       MS_LOG(EXCEPTION) << "Copy from file to host is not supported yet., file name:"
-                        << src_device_address->hete_info_->file_name_
+                        << src_device_address->heterogeneous_info()->file_name_
                         << " src device address:" << src_device_address->ToString()
                         << " dst device address:" << dst_device_address->ToString();
     } else {
@@ -904,7 +888,7 @@ bool AscendResManager::CopyDeviceToHostForHeteInfo(const DeviceAddress *dst_devi
                         << src_device_address->ToString() << " dst device address:" << dst_device_address->ToString();
     }
   }
-  return BaseCopy(dst_device_address->GetDevicePtr(), src_device_address->hete_info_->host_ptr_,
+  return BaseCopy(dst_device_address->GetDevicePtr(), src_device_address->heterogeneous_info()->host_ptr_,
                   dst_device_address->GetSize(), ACL_MEMCPY_HOST_TO_HOST, stream_id);
 }
 
@@ -1004,7 +988,7 @@ bool AscendResManager::CopyDeviceToHostForDiffType(const DeviceAddress *dst_devi
   return true;
 }
 
-bool AscendResManager::AsyncDeviceToHost(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
+bool AscendResManager::AsyncDeviceToHost(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
                                          size_t stream_id) const {
   const auto &dst_device_address = dynamic_cast<const DeviceAddress *>(dst_device_sync.get());
   const auto &src_device_address = dynamic_cast<const DeviceAddress *>(src_device_sync.get());
@@ -1016,7 +1000,7 @@ bool AscendResManager::AsyncDeviceToHost(const DeviceSyncPtr &dst_device_sync, c
   }
   BindDeviceToCurrentThread(false);
   // Check hete info.
-  if (src_device_address->hete_info_ != nullptr) {
+  if (src_device_address->heterogeneous_info() != nullptr) {
     return CopyDeviceToHostForHeteInfo(dst_device_address, src_device_address, stream_id);
   }
 
@@ -1041,10 +1025,10 @@ bool AscendResManager::CopyHostToDeviceForHeteInfo(const DeviceAddress *dst_devi
                                                    const DeviceAddress *src_device_address, size_t stream_id) const {
   MS_LOG(DEBUG) << "Copy host to device for hete info, src device address:" << src_device_address->ToString()
                 << " dst device address:" << dst_device_address->ToString() << " stream id:" << stream_id;
-  if (dst_device_address->hete_info_->host_ptr_ == nullptr) {
-    if (!dst_device_address->hete_info_->file_name_.empty()) {
+  if (dst_device_address->heterogeneous_info()->host_ptr_ == nullptr) {
+    if (!dst_device_address->heterogeneous_info()->file_name_.empty()) {
       MS_LOG(EXCEPTION) << "Copy from file to host is not supported yet., file name:"
-                        << dst_device_address->hete_info_->file_name_
+                        << dst_device_address->heterogeneous_info()->file_name_
                         << " src device address:" << src_device_address->ToString()
                         << " dst device address:" << dst_device_address->ToString();
       return false;
@@ -1054,14 +1038,14 @@ bool AscendResManager::CopyHostToDeviceForHeteInfo(const DeviceAddress *dst_devi
       return false;
     }
   }
-  return BaseCopy(dst_device_address->hete_info_->host_ptr_, src_device_address->GetDevicePtr(),
+  return BaseCopy(dst_device_address->heterogeneous_info()->host_ptr_, src_device_address->GetDevicePtr(),
                   src_device_address->GetSize(), ACL_MEMCPY_HOST_TO_HOST, stream_id);
 }
 
 bool AscendResManager::CopyHostToDevice(const DeviceAddress *dst_device_address,
                                         const DeviceAddress *src_device_address, const void *src, uint64_t size,
                                         aclrtMemcpyKind kind, size_t stream_id,
-                                        const DeviceSyncPtr src_device_sync) const {
+                                        const DeviceAddressPtr src_device_sync) const {
   if (dst_device_address->type_id() != kObjectTypeString) {
     return BaseCopy(dst_device_address->GetDevicePtr(), src, size, kind, stream_id, src_device_sync);
   }
@@ -1115,10 +1099,6 @@ bool AscendResManager::CopyHostToDeviceForDiffFormat(const DeviceAddress *dst_de
     (void)host_shape.emplace_back(1);
   }
   auto node_index = dst_device_address->GetNodeIndex();
-  if (node_index.first != nullptr) {
-    const auto &dst_ascend_device_address = dynamic_cast<const AscendDeviceAddress *>(dst_device_address);
-    (void)dst_ascend_device_address->GetGroupsWithCache();
-  }
   std::vector<int64_t> device_shape;
   if (dst_format != kOpFormat_FRAC_NZ) {
     host_shape = trans::PaddingShape(host_shape, dst_format);
@@ -1207,7 +1187,7 @@ bool AscendResManager::CopyHostToDeviceForDiffType(const DeviceAddress *dst_devi
   return true;
 }
 
-bool AscendResManager::AsyncHostToDevice(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
+bool AscendResManager::AsyncHostToDevice(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
                                          size_t stream_id, bool keep_src) const {
   const auto &dst_device_address = dynamic_cast<const DeviceAddress *>(dst_device_sync.get());
   const auto &src_device_address = dynamic_cast<const DeviceAddress *>(src_device_sync.get());
@@ -1219,7 +1199,7 @@ bool AscendResManager::AsyncHostToDevice(const DeviceSyncPtr &dst_device_sync, c
   }
   BindDeviceToCurrentThread(false);
   // Check hete info.
-  if (dst_device_address->hete_info_ != nullptr) {
+  if (dst_device_address->heterogeneous_info() != nullptr) {
     return CopyHostToDeviceForHeteInfo(dst_device_address, src_device_address, stream_id);
   }
 
@@ -1246,8 +1226,8 @@ bool AscendResManager::AsyncHostToDevice(const DeviceSyncPtr &dst_device_sync, c
                           keep_src ? src_device_sync : nullptr);
 }
 
-bool AscendResManager::SyncDeviceToDeviceWithDiffFormatType(const DeviceSyncPtr &dst_device_sync,
-                                                            const DeviceSyncPtr &src_device_sync,
+bool AscendResManager::SyncDeviceToDeviceWithDiffFormatType(const DeviceAddressPtr &dst_device_sync,
+                                                            const DeviceAddressPtr &src_device_sync,
                                                             size_t stream_id) const {
   const auto &dst_device_address = dynamic_cast<const DeviceAddress *>(dst_device_sync.get());
   const auto &src_device_address = dynamic_cast<const DeviceAddress *>(src_device_sync.get());
@@ -1255,7 +1235,7 @@ bool AscendResManager::SyncDeviceToDeviceWithDiffFormatType(const DeviceSyncPtr 
   MS_EXCEPTION_IF_NULL(src_device_address);
   MS_LOG(DEBUG) << "Copy device to device for different format, src device address:" << src_device_address->ToString()
                 << " dst device address:" << dst_device_address->ToString() << " stream id:" << stream_id;
-  auto host_shape = src_device_address->host_shape();
+  auto host_shape = src_device_address->GetShapeVector();
   if (host_shape.empty()) {
     MS_LOG(WARNING) << "Host shape of source device address is empty, emplace back shape [1],  device address size: "
                     << src_device_address->GetSize()
@@ -1287,7 +1267,7 @@ bool AscendResManager::SyncDeviceToDeviceWithDiffFormatType(const DeviceSyncPtr 
   return true;
 }
 
-bool AscendResManager::AsyncDeviceToDevice(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
+bool AscendResManager::AsyncDeviceToDevice(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
                                            size_t stream_id) const {
   const auto &dst_device_address = dynamic_cast<const DeviceAddress *>(dst_device_sync.get());
   const auto &src_device_address = dynamic_cast<const DeviceAddress *>(src_device_sync.get());
@@ -1543,7 +1523,6 @@ std::pair<std::vector<size_t>, std::vector<size_t>> AscendResManager::AllocDevic
     }
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
-    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
     const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
 
     // create device for all tensor in tensor list
@@ -1552,7 +1531,7 @@ std::pair<std::vector<size_t>, std::vector<size_t>> AscendResManager::AllocDevic
       const auto &tensor = tensor_list[i];
       auto format = GetFormat(tensor);
       auto device_address = CreateDeviceAddress(reinterpret_cast<void *>(ptr), before_padding_sizes[i], tensor->shape(),
-                                                format, tensor->data_type(), device_name, device_id, stream_id);
+                                                format, tensor->data_type(), device_name, stream_id);
       MS_LOG(DEBUG) << "Create DeviceAddress, ptr:" << reinterpret_cast<void *>(ptr)
                     << ", size:" << before_padding_sizes[i] << ", shape:" << tensor->shape()
                     << ", data_type:" << TypeIdToString(tensor->data_type());
@@ -1564,9 +1543,9 @@ std::pair<std::vector<size_t>, std::vector<size_t>> AscendResManager::AllocDevic
       res_manager->SyncAllStreams();
       SyncCopy(device_address, tensor->device_address(), device_address->stream_id());
       tensor->set_device_address(device_address);
-      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, "PyNative", device_address->device_name(),
-                                                     device_ptr, tensor->data_type(), tensor->shape(),
-                                                     tensor->storage_info());
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
+        MarkTensorAsOutput, "PyNative", device::GetDeviceNameByType(device_address->GetDeviceType()), device_ptr,
+        tensor->data_type(), tensor->shape(), tensor->storage_info());
       ptr += before_padding_sizes[i];
     }
     std::vector<size_t> after_padding_sizes(before_padding_sizes.size());
@@ -1593,7 +1572,6 @@ std::pair<std::vector<size_t>, std::vector<size_t>> AscendResManager::AllocDevic
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
 
   // create device for all tensor in tensor list
@@ -1602,7 +1580,7 @@ std::pair<std::vector<size_t>, std::vector<size_t>> AscendResManager::AllocDevic
     const auto &ptr = device_ptr_list[i];
     auto format = GetFormat(tensor);
     auto device_address = CreateDeviceAddress(ptr, before_padding_sizes[i], tensor->shape(), format,
-                                              tensor->data_type(), device_name, device_id, stream_id);
+                                              tensor->data_type(), device_name, stream_id);
     MS_LOG(DEBUG) << "Create DeviceAddress, ptr:" << ptr << ", size:" << before_padding_sizes[i]
                   << ", shape:" << tensor->shape() << ", data_type:" << TypeIdToString(tensor->data_type());
     MS_EXCEPTION_IF_NULL(device_address);
@@ -1615,7 +1593,8 @@ std::pair<std::vector<size_t>, std::vector<size_t>> AscendResManager::AllocDevic
     tensor->set_device_address(device_address);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddCompileTimeMemInfo, "PyNative", before_padding_sizes[i], ptr,
                                                    memory::mem_pool::MemType::kContinuousMemory);
-    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, "PyNative", device_address->device_name(), ptr,
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, "PyNative",
+                                                   device::GetDeviceNameByType(device_address->GetDeviceType()), ptr,
                                                    tensor->data_type(), tensor->shape(), tensor->storage_info());
   }
   return std::make_pair(before_padding_sizes, after_padding_sizes);
@@ -1665,11 +1644,9 @@ tensor::TensorPtr AscendResManager::GetSliceByTensorListIndexHandle(const std::v
   auto stream_id = DefaultStream();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
 
-  auto device_address =
-    CreateDeviceAddress(ptr, size, shape, Format::ND, tensor->data_type(), device_name, device_id, stream_id);
+  auto device_address = CreateDeviceAddress(ptr, size, shape, Format::ND, tensor->data_type(), device_name, stream_id);
   tensor->set_device_address(device_address);
   return tensor;
 }
@@ -1688,11 +1665,10 @@ TensorPtr AscendResManager::GetSliceByPaddingShapeHandle(const tensor::TensorPtr
   auto stream_id = DefaultStream();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
 
   auto device_address = CreateDeviceAddress(reinterpret_cast<uint8_t *>(ptr) + offset_size, tensor_size, shape,
-                                            Format::ND, type_id, device_name, device_id, stream_id);
+                                            Format::ND, type_id, device_name, stream_id);
   MS_LOG(DEBUG) << "Create DeviceAddress, offset size to ptr0:" << offset_size << ", tensor_size:" << tensor_size
                 << ", shape:" << shape << ", data_type:" << TypeIdToString(type_id);
   tensor->set_device_address(device_address);
@@ -1940,7 +1916,7 @@ size_t AscendResManager::GetCommunicationStreamIDByGroup(const std::string &grou
 
 MS_REGISTER_HAL_COPY_FUNC(
   DeviceType::kAscend,
-  ([](const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync, size_t stream_id) {
+  ([](const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync, size_t stream_id) {
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
     auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
@@ -1949,7 +1925,7 @@ MS_REGISTER_HAL_COPY_FUNC(
     MS_EXCEPTION_IF_NULL(res_manager);
     return res_manager->SyncCopy(dst_device_sync, src_device_sync, stream_id);
   }),
-  ([](const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync, size_t stream_id, bool keep_src) {
+  ([](const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync, size_t stream_id, bool keep_src) {
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
     auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
@@ -1974,6 +1950,12 @@ MS_REGISTER_HAL_COPY_FUNC(
     return res_manager->Copy(dst, src, size, device::CopyType::kD2H, stream_id);
   }));
 MS_REGISTER_HAL_RES_MANAGER(kAscendDevice, DeviceType::kAscend, AscendResManager);
+
+REGISTER_DEVICE_PTR_DELETER_MAKER(device::DeviceType::kAscend, ([](void *ptr, bool from_mem_pool) {
+                                    if (ptr != nullptr && from_mem_pool) {
+                                      AscendMemoryPool::GetInstance().FreeTensorMem(ptr);
+                                    }
+                                  }));
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

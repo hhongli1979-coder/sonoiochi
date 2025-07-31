@@ -125,7 +125,7 @@ int KernelPacketKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
       MS_EXCEPTION_IF_NULL(res_manager);
       auto device_address = res_manager->CreateDeviceAddress();
       inputs_cache_[i] =
-        std::make_shared<KernelTensor>(device_address, shape, ori->GetType(), kValueAny, ShapeVector{});
+        std::make_shared<KernelTensor>(device_address, shape, ori->GetType(), kValueAny);
       if (inputs_cache_[i]->user_data() == nullptr) {
         inputs_cache_[i]->set_user_data(std::make_shared<UserData>());
       }
@@ -206,7 +206,7 @@ KernelPacketKernelMod::AddressArgs KernelPacketKernelMod::GetLaunchArgs(const st
       MS_LOG(DEBUG) << "Inner input " << i << " used workspace " << j;
       res_inputs[i] = inputs_cache_[i].get();
       // set the device_ptr of workspaces to res_input
-      res_inputs[i]->set_pointer_ref_count(workspaces[j]->pointer_ref_count());
+      res_inputs[i]->set_pointer_ref_count(workspaces[j]);
       // copy host data to device
       if (host_data_cache_[i] != nullptr) {
         MS_LOG(DEBUG) << "Copy input " << i << " from host to device. device_ptr: " << res_inputs[i]->device_ptr()

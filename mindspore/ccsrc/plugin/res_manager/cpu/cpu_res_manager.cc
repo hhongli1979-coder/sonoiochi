@@ -22,7 +22,7 @@
 #include "utils/ms_context.h"
 #include "runtime/device/res_manager/memory_manager.h"
 #include "plugin/res_manager/cpu/cpu_mem_manager/cpu_hash_table_util.h"
-#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
+
 #include "runtime/device/res_manager/tensor_array.h"
 #include "runtime/device/res_manager/utils/convert_tensor_utils.h"
 
@@ -81,7 +81,6 @@ std::pair<std::vector<size_t>, std::vector<size_t>> CPUResManager::AllocDeviceMe
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
 
   // create device for all tensor in tensor list
@@ -89,7 +88,7 @@ std::pair<std::vector<size_t>, std::vector<size_t>> CPUResManager::AllocDeviceMe
     const auto &tensor = tensor_list[i];
     const auto &ptr = device_ptr_list[i];
     auto device_address = CreateDeviceAddress(ptr, before_padding_sizes[i], tensor->shape(), Format::DEFAULT_FORMAT,
-                                              tensor->data_type(), device_name, device_id, stream_id);
+                                              tensor->data_type(), device_name, stream_id);
     MS_LOG(DEBUG) << "Create DeviceAddress, ptr:" << ptr << ", size:" << before_padding_sizes[i]
                   << ", shape:" << tensor->shape() << ", data_type:" << TypeIdToString(tensor->data_type());
     MS_EXCEPTION_IF_NULL(device_address);
@@ -121,11 +120,10 @@ tensor::TensorPtr CPUResManager::GetSliceByTensorListIndexHandle(const std::vect
   auto stream_id = DefaultStream();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
 
-  auto device_address = CreateDeviceAddress(ptr, size, shape, Format::DEFAULT_FORMAT, tensor->data_type(), device_name,
-                                            device_id, stream_id);
+  auto device_address =
+    CreateDeviceAddress(ptr, size, shape, Format::DEFAULT_FORMAT, tensor->data_type(), device_name, stream_id);
   tensor->set_device_address(device_address);
   return tensor;
 }
@@ -144,86 +142,39 @@ tensor::TensorPtr CPUResManager::GetSliceByPaddingShapeHandle(const tensor::Tens
   auto stream_id = DefaultStream();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
 
   auto device_address = CreateDeviceAddress(reinterpret_cast<uint8_t *>(ptr) + offset_size, tensor_size, shape,
-                                            Format::DEFAULT_FORMAT, type_id, device_name, device_id, stream_id);
+                                            Format::DEFAULT_FORMAT, type_id, device_name, stream_id);
   MS_LOG(DEBUG) << "Create DeviceAddress, offset size to ptr0:" << offset_size << ", tensor_size:" << tensor_size
                 << ", shape:" << shape << ", data_type:" << TypeIdToString(type_id);
   tensor->set_device_address(device_address);
   return tensor;
 }
 
-namespace {
-// Create user data content(such as CPU hash table) and set user data reference into device_address.
-void FillUserData(const UserDataPtr &user_data, DeviceAddress *device_address) {
-  MS_EXCEPTION_IF_NULL(user_data);
-  MS_EXCEPTION_IF_NULL(device_address);
-
-  // Save reference of user data in device address.
-  device_address->set_user_data(user_data);
-
-  const auto &user_data_type = user_data->get<UserDataType>(kUserDataType);
-  if (user_data_type == nullptr) {
-    return;
-  }
-  if (*user_data_type == UserDataType::kUserTypeHashTable) {
-    auto key_type = user_data->get<TypeId>(kHashTableKeyType);
-    auto value_type = user_data->get<TypeId>(kHashTableValueType);
-    MS_EXCEPTION_IF_NULL(key_type);
-    MS_EXCEPTION_IF_NULL(value_type);
-    const auto &iter = cpu_hash_table_funcs.find({*key_type, *value_type});
-    if (iter != cpu_hash_table_funcs.end()) {
-      // Create CPU hash table and set into `user_data`.
-      return std::get<kCreateFuncIndex>(iter->second)(user_data);
-    } else {
-      MS_LOG(EXCEPTION) << "Unsupported hash table type, key type:" << TypeIdLabel(*key_type)
-                        << ", value type:" << TypeIdLabel(*value_type);
-    }
-  } else {
-    MS_LOG(EXCEPTION) << "Invalid user data type:" << *user_data_type;
-  }
-}
-}  // namespace
-
 DeviceAddressPtr CPUResManager::CreateDeviceAddress() const {
-  auto device_address = std::make_shared<CPUDeviceAddress>();
-  device_address->set_device_name(GetDeviceNameByType(res_key_.device_name_));
-  device_address->set_device_id(res_key_.device_id_);
+  auto device_address = std::make_shared<DeviceAddress>(nullptr, 0, kCPUDevice);
+  device_address->SetDeviceType(res_key_.device_name_);
   return device_address;
 }
 
 DeviceAddressPtr CPUResManager::CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
                                                     const Format &format, TypeId type_id,
-                                                    const std::string &device_name, uint32_t device_id,
-                                                    uint32_t stream_id, const UserDataPtr &user_data) const {
-  auto real_device_name = device_name;
-  auto real_device_id = device_id;
-  if (device_name.empty()) {
-    real_device_name = GetDeviceNameByType(res_key_.device_name_);
-    real_device_id = res_key_.device_id_;
-    MS_LOG(DEBUG) << "Create device address with real device name: " << real_device_name
-                  << ", real device id: " << real_device_id;
-  }
-  auto device_address = std::make_shared<CPUDeviceAddress>(ptr, size, shape_vector, format, type_id, real_device_name,
-                                                           real_device_id, stream_id);
-
-  if (user_data != nullptr) {
-    FillUserData(user_data, device_address.get());
-  }
+                                                    const std::string &device_name, uint32_t stream_id) const {
+  auto device_address =
+    std::make_shared<DeviceAddress>(ptr, size, shape_vector, format, type_id, kCPUDevice, stream_id);
 
   return device_address;
 }
 
-bool CPUResManager::SyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
+bool CPUResManager::SyncCopy(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
                              size_t stream_id) const {
   return AsyncCopy(dst_device_sync, src_device_sync, stream_id, false);
 }
-bool CPUResManager::AsyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
+bool CPUResManager::AsyncCopy(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
                               size_t stream_id, bool) const {
-  const auto &dst_device_address = dynamic_cast<const CPUDeviceAddress *>(dst_device_sync.get());
-  const auto &src_device_address = dynamic_cast<const CPUDeviceAddress *>(src_device_sync.get());
+  const auto &dst_device_address = dynamic_cast<const DeviceAddress *>(dst_device_sync.get());
+  const auto &src_device_address = dynamic_cast<const DeviceAddress *>(src_device_sync.get());
   MS_EXCEPTION_IF_NULL(dst_device_address);
   MS_EXCEPTION_IF_NULL(src_device_address);
   if (dst_device_address->GetSize() == 0 || src_device_address->GetSize() == 0) {
@@ -303,7 +254,7 @@ bool CPUResManager::Copy(void *dst, const void *src, uint64_t size, CopyType kin
 }
 
 MS_REGISTER_HAL_COPY_FUNC(
-  DeviceType::kCPU, ([](const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync, size_t stream_id) {
+  DeviceType::kCPU, ([](const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync, size_t stream_id) {
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
     auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
@@ -312,7 +263,7 @@ MS_REGISTER_HAL_COPY_FUNC(
     MS_EXCEPTION_IF_NULL(res_manager);
     return res_manager->SyncCopy(dst_device_sync, src_device_sync, stream_id);
   }),
-  ([](const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync, size_t stream_id, bool keep_src) {
+  ([](const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync, size_t stream_id, bool keep_src) {
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
     auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
@@ -331,6 +282,12 @@ MS_REGISTER_HAL_COPY_FUNC(
     return res_manager->Copy(dst, src, size, device::CopyType::kD2H, stream_id);
   }));
 MS_REGISTER_HAL_RES_MANAGER(kCPUDevice, DeviceType::kCPU, CPUResManager);
+
+REGISTER_DEVICE_PTR_DELETER_MAKER(device::DeviceType::kCPU, ([](void *ptr, bool from_mem_pool) {
+                                    if (ptr != nullptr && from_mem_pool) {
+                                      CPUMemoryPool::GetInstance().FreeTensorMem(ptr);
+                                    }
+                                  }));
 }  // namespace cpu
 }  // namespace device
 }  // namespace mindspore

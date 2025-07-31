@@ -32,7 +32,7 @@
 #include "acl/acl_base.h"
 #include "ir/tensor.h"
 #include "kernel/ascend/acl_ir/acl_convert.h"
-#include "common/device_address.h"
+#include "ir/device_address.h"
 #include "kernel/ascend/acl_ir/acl_helper.h"
 #include "include/common/utils/ms_device_shape_transfer.h"
 
@@ -280,7 +280,7 @@ inline aclTensor *ConvertType(device::DeviceAddress *device_address) {
   }
 
   aclTensor *acl_tensor = nullptr;
-  const auto &storage_info = device_address->address_common()->tensor_storage_info_;
+  const auto &storage_info = device_address->GetTensorStorageInfo();
   if (storage_info == nullptr) {
     // Create strides.
     auto strides = shape;

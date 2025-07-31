@@ -476,12 +476,20 @@ bool IsEnableControlFlowInline(const FuncGraphPtr &graph) {
   return true;
 }
 
+namespace {
+struct PyExecuteOutputUserData {
+  py::object obj;
+  constexpr static char key[] = "PyExecuteOutputUserData";
+};
+}  // namespace
+
 bool IsTupleOutputOfAnyType(const abstract::AbstractBasePtr &abstract, const tensor::TensorPtr &tensor) {
   if (abstract == nullptr || !abstract->isa<abstract::AbstractAny>() || tensor == nullptr) {
     return false;
   }
   auto device_tensor = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
-  return device_tensor != nullptr && device_tensor->user_data() == nullptr && tensor->base_shape_ptr() != nullptr &&
+  const auto &user_data_obj = tensor->GetUserData().get<PyExecuteOutputUserData>(PyExecuteOutputUserData::key);
+  return device_tensor != nullptr && user_data_obj == nullptr && tensor->base_shape_ptr() != nullptr &&
          tensor->base_shape_ptr()->isa<abstract::SequenceShape>();
 }
 
@@ -622,6 +630,7 @@ void MSBackendBase::ClearGraphBuildMember() {
   root_graph_ = nullptr;
   graph_id_to_device_context_.clear();
   func_graph_to_kernel_graph_ids_.clear();
+  func_graph_to_sub_segments_.clear();
   control_nodes_.clear();
 }
 
@@ -1354,7 +1363,7 @@ void MSBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_tensor
   auto tensor_device_size = device_tensor->GetSize();
   MS_EXCEPTION_IF_NULL(tensor_device_ptr);
   auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device_tensor->device_name(), device_tensor->device_id()});
+    {device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->device_id()});
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
 
@@ -1396,6 +1405,9 @@ void MSBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_tensor
       MS_LOG(EXCEPTION) << "#umsg#Memory not enough:#umsg#Device(id:" << device_context->device_context_key().device_id_
                         << ") memory isn't enough and alloc failed, kernel name: Split tuple outputs, alloc size: "
                         << split_device_tensor->GetSize() << "B.";
+    } else {
+      static std::string name = "Alloc memory";
+      kernel_tensor->IncreaseNewRefCount(name);
     }
     if (copy_offset_size + split_tensor_size > tensor_device_size) {
       MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#The copy size is out of range, copy size:"
@@ -1744,15 +1756,15 @@ BackendGraphId MSBackendBase::Build(const FuncGraphPtr &func_graph, const Backen
 }
 
 namespace {
-bool IsMemoryLeak(const device::DeviceAddress *const device_tensor) {
-  if (device_tensor == nullptr || device_tensor->new_ref_count() == SIZE_MAX) {
+bool IsMemoryLeak(const KernelTensorPtr &kernel_tensor) {
+  if (kernel_tensor == nullptr || kernel_tensor->new_ref_count() == SIZE_MAX) {
     return false;
   }
-  if (device_tensor->GetPtr() != nullptr) {
+  if (kernel_tensor->device_ptr() != nullptr) {
     return true;
   }
-  if (device_tensor->new_ref_count() != 0) {
-    MS_LOG(INFO) << "Ref count is not 0 after run graph for device address:" << device_tensor->ToString();
+  if (kernel_tensor->new_ref_count() != 0) {
+    MS_LOG(INFO) << "Ref count is not 0 after run graph for device address:" << kernel_tensor->ToString();
   }
   return false;
 }
@@ -1761,8 +1773,7 @@ void CheckMemoryLeak(const runtime::AbstractActorPtr &actor, const KernelTensorP
   if (kernel_tensor == nullptr) {
     return;
   }
-  const auto &device_tensor = kernel_tensor->device_address().get();
-  if (IsMemoryLeak(device_tensor)) {
+  if (IsMemoryLeak(kernel_tensor)) {
     MS_LOG(EXCEPTION) << "Memory leak detected in actor:" << actor->GetAID()
                       << " output kernel tensor:" << kernel_tensor->ToString();
   }
@@ -1772,8 +1783,7 @@ void CheckMemoryLeakV2(const runtime::KernelRunnerPtr &actor, const KernelTensor
   if (kernel_tensor == nullptr) {
     return;
   }
-  const auto &device_tensor = kernel_tensor->device_address().get();
-  if (IsMemoryLeak(device_tensor)) {
+  if (IsMemoryLeak(kernel_tensor)) {
     MS_LOG(EXCEPTION) << "Memory leak detected in actor:" << actor->GetAID()
                       << " output kernel tensor:" << kernel_tensor->ToString();
   }
@@ -1830,8 +1840,7 @@ void StrictCheckForDeviceAddress(const runtime::ActorSet *actor_set) {
         if (kernel_tensor == nullptr) {
           continue;
         }
-        const auto &device_tensor = kernel_tensor->device_address().get();
-        if (IsMemoryLeak(device_tensor)) {
+        if (IsMemoryLeak(kernel_tensor)) {
           MS_LOG(EXCEPTION) << "Memory leak detected in parameter store for kernel tensor:"
                             << kernel_tensor->ToString();
         }

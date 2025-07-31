@@ -701,7 +701,7 @@ void TensorPybind::Offload(const TensorPtr &tensor, bool release) {
                  << ", the tensor's size is : " << device_address->GetSize();
 
     auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {device_address->device_name(), device_address->device_id()});
+      {device::GetDeviceNameByType(device_address->GetDeviceType()), device_address->device_id()});
     MS_EXCEPTION_IF_NULL(device_context);
     device_context->device_res_manager_->SyncAllStreams();
     auto cpu_tensor = tensor->cpu();
@@ -718,7 +718,7 @@ void TensorPybind::Load(const Tensor &tensor) {
   py::gil_scoped_release gil_release;
   const auto &device_sync = tensor.device_address();
   if (device_sync == nullptr) {
-    MS_LOG(WARNING) << "Tensor without DeviceSync can not be loaded.";
+    MS_LOG(WARNING) << "Tensor has no DeviceAddress, can not be loaded.";
     return;
   }
   const auto &device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
@@ -756,7 +756,6 @@ void TensorPybind::SetDeviceAddress(const TensorPtr &tensor, uintptr_t addr, con
   if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
     MS_LOG(EXCEPTION) << "set_device_address now only support Ascend backend!";
   }
-  uint32_t device_id = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
 
   if (type_ptr == nullptr) {
     MS_LOG(EXCEPTION) << "Dtype to be set is nullptr.";
@@ -782,7 +781,7 @@ void TensorPybind::SetDeviceAddress(const TensorPtr &tensor, uintptr_t addr, con
   MS_EXCEPTION_IF_NULL(device_sync_);
   if (device_sync_->GetDeviceType() != device::DeviceType::kAscend) {
     auto device_address =
-      std::make_shared<device::MbufDeviceAddress>(data, data_size, shape, data_type, kAscendDevice, device_id);
+      std::make_shared<device::MbufDeviceAddress>(data, data_size, shape, data_type, kAscendDevice);
     const_cast<TensorPtr &>(tensor)->set_device_address(device_address);
   } else {
     auto device_address = std::dynamic_pointer_cast<device::MbufDeviceAddress>(device_sync_);
@@ -800,8 +799,9 @@ std::shared_ptr<StorageBase> TensorPybind::GetStorage(const TensorPtr &tensor) {
   } else {
     return nullptr;
   }
-  if (device_address->device_name() != "Ascend") {
-    MS_LOG(EXCEPTION) << "The current Storage does not yet support " << device_address->device_name();
+  if (device_address->GetDeviceType() != device::DeviceType::kAscend) {
+    MS_LOG(EXCEPTION) << "The current Storage does not yet support "
+                      << device::GetDeviceNameByType(device_address->GetDeviceType());
   }
   auto storage_base = std::make_shared<StorageBase>(device_address);
   return storage_base;
@@ -825,10 +825,11 @@ std::string TensorPybind::GetDevice(const TensorPtr &tensor) {
   if (device_address == nullptr) {
     return "CPU";
   }
-  if (device_address->device_name() == "CPU") {
+  if (device_address->GetDeviceType() == device::DeviceType::kCPU) {
     return "CPU";
   }
-  return device_address->device_name() + ":" + std::to_string(device_address->device_id());
+  return device::GetDeviceNameByType(device_address->GetDeviceType()) + ":" +
+         std::to_string(device_address->device_id());
 }
 
 TensorPtr TensorPybind::MoveTo(const Tensor &self, const std::string &to, bool blocking) {

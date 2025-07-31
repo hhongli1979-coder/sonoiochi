@@ -189,7 +189,7 @@ void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<KernelTensor> *cons
       MS_EXCEPTION_IF_NULL(res_manager);
       res_manager->BindDeviceToCurrentThread(false);
       // No used device address need skip.
-      if (TEST_FLAG(device_tensor->flag(), device::kDeviceAddressFlagNotUsed)) {
+      if (TEST_FLAG(kernel_tensors[i]->flag(), device::kDeviceAddressFlagNotUsed)) {
         MS_LOG(DEBUG) << GetAID().Name() << " input index " << i << " is not used.";
         continue;
       }
@@ -222,8 +222,8 @@ void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<KernelTensor> *cons
         }
       }
 
-      if (IsDynamic(device_tensor->host_shape())) {
-        device_tensor->set_host_shape(host_tensor->shape());
+      if (IsDynamic(device_tensor->GetShapeVector())) {
+        device_tensor->SetShapeVector(host_tensor->shape());
       }
     }
     AddCopyDataCallBack(enable_async_copy, host_tensors, kernel_tensors);
@@ -266,15 +266,17 @@ void HostQueueDataSourceActor::ReleaseData() {
     if (!AnfAlgo::OutputAddrExist(data_node_with_index.first, data_node_with_index.second)) {
       continue;
     }
-    auto old_address = AnfAlgo::GetMutableOutputAddr(data_node_with_index.first, data_node_with_index.second);
+    auto old_kernel_tensor = AnfAlgo::GetOutputKernelTensor(data_node_with_index.first, data_node_with_index.second);
+    MS_EXCEPTION_IF_NULL(old_kernel_tensor);
+    auto old_address = old_kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(old_address);
     if (old_address->GetPtr() == nullptr) {
       // The Address memory is already freed.
       continue;
     }
     // If the address from input tensor and the address is not used by runtime.
-    if (old_address->original_ref_count() == SIZE_MAX && !old_address->is_ptr_persisted()) {
-      device::ResKey res_key{device::GetDeviceTypeByName(old_address->device_name()), old_address->device_id()};
+    if (old_kernel_tensor->original_ref_count() == SIZE_MAX && !old_kernel_tensor->is_ptr_persisted()) {
+      device::ResKey res_key{old_address->GetDeviceType(), old_address->device_id()};
       auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
       MS_EXCEPTION_IF_NULL(res_manager);
 
@@ -288,22 +290,22 @@ void HostQueueDataSourceActor::ReleaseData() {
 
       auto new_address = new_kernel_tensor->device_address();
       MS_EXCEPTION_IF_NULL(new_address);
-      MS_LOG(DEBUG) << "Create device tensor:" << new_address << " type:" << new_address->type_id()
-                    << ", kernel tensor addr:" << new_kernel_tensor.get();
-      new_address->set_original_ref_count(old_address->original_ref_count());
-      new_address->ResetRefCount();
-      new_address->set_flag(old_address->flag());
+      MS_LOG(DEBUG) << "Create new kernel tensor:" << new_kernel_tensor->ToString();
+      new_kernel_tensor->set_original_ref_count(old_kernel_tensor->original_ref_count());
+      new_kernel_tensor->ResetRefCount();
+      new_kernel_tensor->set_flag(old_kernel_tensor->flag());
       auto [node, index] = old_address->GetNodeIndex();
       new_address->SetNodeIndex(node, index);
-      AnfAlgo::SetOutputAddr(new_address, data_node_with_index.second, data_node_with_index.first);
-      if (ref_device_tensors_.find(data_node_with_index) == ref_device_tensors_.end()) {
+      AnfAlgo::SetOutputKernelTensor(new_kernel_tensor, data_node_with_index.second, data_node_with_index.first.get());
+      if (ref_kernel_tensors_.find(data_node_with_index) == ref_kernel_tensors_.end()) {
         continue;
       }
-      for (const auto &device_tensor : ref_device_tensors_[data_node_with_index]) {
-        if (device_tensor != nullptr) {
-          MS_LOG(DEBUG) << "Set pointer ref count from device address:" << new_address << " to:" << device_tensor
+      for (const auto &kernel_tensor : ref_kernel_tensors_[data_node_with_index]) {
+        if (kernel_tensor != nullptr) {
+          MS_LOG(DEBUG) << "Set pointer ref count from kernel tensor:" << new_kernel_tensor->ToString()
+                        << " to:" << kernel_tensor->ToString()
                         << " for data source node:" << data_node_with_index.first->DebugString();
-          device_tensor->set_pointer_ref_count(new_address->pointer_ref_count());
+          kernel_tensor->set_pointer_ref_count(new_kernel_tensor.get());
         }
       }
     }

@@ -32,7 +32,7 @@
 #include "runtime/device/res_manager/hal_res_manager.h"
 #include "runtime/hardware/device_context.h"
 #include "runtime/hardware/device_context_manager.h"
-#include "common/device_address.h"
+#include "ir/device_address.h"
 #include "common/kernel_tensor.h"
 #include "common/kernel_utils.h"
 #include "common/common_utils.h"
@@ -57,32 +57,23 @@ using session::KernelGraph;
 
 class TestDeviceAddress : public DeviceAddress {
  public:
-  TestDeviceAddress() : DeviceAddress() {}
-  TestDeviceAddress(void *ptr, size_t size) : DeviceAddress(ptr, size) {}
-  TestDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const std::string &device_name,
-                    uint32_t device_id)
-      : DeviceAddress(ptr, size, format, type_id, device_name, device_id) {}
+  TestDeviceAddress(void *ptr, size_t size, const std::string &device_name = "CPU")
+      : DeviceAddress(ptr, size, device_name) {}
+  TestDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const std::string &device_name)
+      : DeviceAddress(ptr, size, format, type_id, device_name) {}
   ~TestDeviceAddress() {}
-  bool SyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr,
-                        bool sync_on_demand) const override {
-    return true;
-  }
-  bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr,
-                        const std::string &format) const override {
-    return true;
-  }
 
-  void ClearDeviceMemory() override {}
-  bool IsPtrValid() const override {
+  void ClearDeviceMemory() {}
+  bool IsPtrValid() const {
     return GetDevicePtr() != nullptr || (hete_info_ != nullptr && hete_info_->host_ptr_ != nullptr);
   }
-  DeviceType GetDeviceType() const override { return DeviceType::kCPU; }
+  DeviceType GetDeviceType() const { return DeviceType::kCPU; }
 
-  void set_data(tensor::TensorDataPtr &&data) override { data_ = std::move(data); }
+  void set_data(tensor::TensorDataPtr &&data) { data_ = std::move(data); }
 
-  const tensor::TensorDataPtr &data() const override { return data_; }
+  const tensor::TensorDataPtr &data() const { return data_; }
 
-  bool has_data() const override { return data_ != nullptr; }
+  bool has_data() const { return data_ != nullptr; }
 
  private:
   // the data for numpy object.
@@ -128,20 +119,18 @@ class TestDeviceResManager : public device::DeviceResManager {
   void FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
                        const std::vector<size_t> &keep_addr_sizes) const {}
   DeviceAddressPtr CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format, TypeId type_id,
-                                       const ShapeVector &shape, const UserDataPtr &user_data = nullptr) const {
+                                       const ShapeVector &shape) const {
     return std::make_shared<TestDeviceAddress>(device_ptr, device_size, format, type_id, "CPU", 0);
   }
 
   DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format,
-                                       TypeId type_id, const std::string &device_name, uint32_t device_id,
-                                       uint32_t stream_id, const UserDataPtr &user_data = nullptr) const {
+                                       TypeId type_id, const std::string &device_name, uint32_t stream_id) const {
     return std::make_shared<TestDeviceAddress>(ptr, size, "falut", type_id, device_name, 0);
   }
 
   DeviceAddressPtr CreateDeviceAddress() const {
     auto device_address = std::make_shared<TestDeviceAddress>();
-    device_address->set_device_name(device_context_->device_context_key().device_name_);
-    device_address->set_device_id(device_context_->device_context_key().device_id_);
+    device_address->SetDeviceType(device::GetDeviceTypeByName(device_context_->device_context_key().device_name_));
     return device_address;
   }
   bool LoadCollectiveCommLib() { return false; }
@@ -259,7 +248,7 @@ class TestGraphExecutor {
       const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(kernel, 0, false);
       MS_EXCEPTION_IF_NULL(device_tensor);
       auto context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {device_tensor->device_name(), device_tensor->device_id()});
+        {device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->device_id()});
       MS_EXCEPTION_IF_NULL(context);
       context->device_res_manager_->AllocateMemory(device_tensor.get(), device_tensor->stream_id());
       MS_LOG(INFO) << "Alloc memory in run graph";
@@ -290,18 +279,18 @@ class TestResManager : public device::HalResBase {
   ~TestResManager() override = default;
 
   DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format,
-                                       TypeId type_id, const std::string &device_name, uint32_t device_id,
-                                       uint32_t stream_id, const UserDataPtr &user_data = nullptr) const override {
+                                       TypeId type_id, const std::string &device_name,
+                                       uint32_t stream_id) const override {
     return std::make_shared<TestDeviceAddress>(ptr, size, "NCHW", type_id, "CPU", 0);
   }
   void *AllocateMemory(size_t size, uint32_t stream_id = kDefaultStreamIndex) const override { return nullptr; }
   void FreeMemory(void *ptr) const override {}
   void FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
                        const std::vector<size_t> &keep_addr_sizes) const override {}
-  bool SyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
+  bool SyncCopy(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
                 size_t stream_id) const override;
 
-  bool AsyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync, size_t stream_id,
+  bool AsyncCopy(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync, size_t stream_id,
                  bool) const override;
 };
 }  // namespace test

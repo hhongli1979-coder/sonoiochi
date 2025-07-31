@@ -181,7 +181,7 @@ class BACKEND_EXPORT GraphParameterStore {
   const std::function<void(size_t)> &GetAsyncMemcpyFun(size_t outer_index, size_t inner_index) const;
   void SetAsyncMemcpyFun(size_t outer_index, size_t inner_index, std::function<void(size_t)> &&func);
 
-  std::string GetParameterDeviceName(size_t outer_index, size_t inner_index) const;
+  device::DeviceType GetParameterDeviceName(size_t outer_index, size_t inner_index) const;
 
   // Fetch Tensor with index from input_args_.
   Tensor *FetchTensor(size_t args_index, const KernelWithIndex &node);
@@ -198,7 +198,7 @@ class BACKEND_EXPORT GraphParameterStore {
   size_t GetNonWeightParameterNum();
 
   // Insert host tensor data and src device tensor into callback to avoid release before async copy finished.
-  void InsertDeviceTensorIntoCallback(const DeviceSyncPtr &device_tensor);
+  void InsertDeviceTensorIntoCallback(const DeviceTensorPtr &device_tensor);
 
   void SetPositionTensor(size_t outer_index, bool is_tensor);
   bool GetPositionTensor(size_t outer_index);
@@ -231,7 +231,7 @@ class BACKEND_EXPORT GraphParameterStore {
   // Besides, record the user cnt and data prepared flag for each kernel tensor.
   std::vector<std::vector<std::pair<KernelTensorPtr, UserCntWithPrepared>>> parameter_kernel_tensors_;
   std::vector<bool> is_tensors_;
-  std::vector<std::vector<std::string>> parameter_device_names_;
+  std::vector<std::vector<device::DeviceType>> parameter_device_names_;
   std::vector<std::vector<bool>> is_offload_parameter_;
   // Record the parameter may be concurrently used, if equal to 1, fetch parameter can not use lock.
   std::vector<std::vector<size_t>> parameter_used_times_;
@@ -254,7 +254,7 @@ class BACKEND_EXPORT GraphParameterStore {
   std::vector<std::vector<TensorPtr>> buffers_;
   size_t buffer_size_{0};
   // Protect async copy finished before release.
-  std::vector<DeviceSyncPtr> device_tensor_in_callback_;
+  std::vector<DeviceTensorPtr> device_tensor_in_callback_;
   // Record the dynamic shape for each position.
   std::vector<std::vector<bool>> is_dynamic_;
   // Record the tensor shape for inference.

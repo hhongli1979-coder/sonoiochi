@@ -15,14 +15,14 @@
  */
 
 #include "ir/device_type.h"
-#include "common/device_address.h"
+#include "ir/device_address.h"
 #include "ir/device_address_maker.h"
 #include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
-DeviceSyncPtr MakeAscendDeviceAddress(TypeId data_type, const ShapeVector &shape, void *data_ptr,
+DeviceAddressPtr MakeAscendDeviceAddress(TypeId data_type, const ShapeVector &shape, void *data_ptr,
                                       DeviceAddressDeleter &&deleter) {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
@@ -31,9 +31,9 @@ DeviceSyncPtr MakeAscendDeviceAddress(TypeId data_type, const ShapeVector &shape
   auto device_context = DeviceContextManager::GetInstance().GetOrCreateDeviceContext({"Ascend", device_id});
 
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
-    data_ptr, data_size, shape, Format::DEFAULT_FORMAT, data_type, "Ascend", device_id, 0);
+    data_ptr, data_size, shape, Format::DEFAULT_FORMAT, data_type, "Ascend", 0);
   if (deleter != nullptr) {
-    device_address->SetPointerRefCountDeleter(std::move(deleter));
+    device_address->SetDevicePointerDeleter(std::move(deleter));
   }
   return device_address;
 }

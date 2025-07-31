@@ -22,7 +22,7 @@
 #include <memory>
 #include <functional>
 #include <string>
-#include "common/device_address.h"
+#include "ir/device_address.h"
 #include "plugin/res_manager/cpu/cpu_mem_manager/cpu_hash_table.h"
 
 namespace mindspore {

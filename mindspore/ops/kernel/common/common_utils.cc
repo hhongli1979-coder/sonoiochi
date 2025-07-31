@@ -25,7 +25,7 @@
 #include <vector>
 #include "include/common/utils/anfalgo.h"
 #include "common/oplib/oplib.h"
-#include "common/format_utils.h"
+#include "ir/format_utils.h"
 #include "common/debug/common.h"
 #include "mindapi/base/type_id.h"
 #include "utils/anf_utils.h"

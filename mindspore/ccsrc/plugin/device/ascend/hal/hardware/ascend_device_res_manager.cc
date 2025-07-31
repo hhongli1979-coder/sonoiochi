@@ -221,11 +221,9 @@ DeviceAddressPtr AscendDeviceResManager::CreateDeviceAddress() const {
 
 DeviceAddressPtr AscendDeviceResManager::CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
                                                              const Format &format, TypeId type_id,
-                                                             const std::string &device_name, uint32_t device_id,
-                                                             uint32_t stream_id, const UserDataPtr &user_data) const {
+                                                             const std::string &device_name, uint32_t stream_id) const {
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
-  return ascend_res_manager_->CreateDeviceAddress(ptr, size, shape_vector, format, type_id, device_name, device_id,
-                                                  stream_id, user_data);
+  return ascend_res_manager_->CreateDeviceAddress(ptr, size, shape_vector, format, type_id, device_name, stream_id);
 }
 
 bool AscendDeviceResManager::Copy(void *dst, const void *src, uint64_t size, CopyType kind, size_t stream_id) const {
