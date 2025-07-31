@@ -89,7 +89,47 @@ std::function<void(const HcclComm &, void *)> CallAllToAllVList(const std::share
   };
   return launch_func;
 }
+#ifdef ENABLE_ATB
+bool RunAllToAllWithATB(const std::shared_ptr<OpRunner> &op, const std::vector<TensorPtr> &output_tensors,
+                        const TensorPtr &input_tensor, int64_t rank_size) {
+  PyBoostUtils::MallocOpInputs(op->device_context(), input_tensor);
+  PyBoostUtils::MallocOpOutputs(op->device_context(), {output_tensors});
+  PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
 
+  atb::infer::AllToAllVParam param = {
+    .rank = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_id()),
+    .rankSize = static_cast<int32_t>(rank_size),
+    .rankRoot = 0,
+    .backend = "lccl"};
+
+  bool atb_succ =
+    LaunchAtbSync("all_to_all", &param, op->device_context(), op->stream_id(), {input_tensor}, {op->output(0)});
+  return atb_succ;
+}
+
+void CopyATBOutputToTensors(const std::shared_ptr<OpRunner> &op, const std::vector<TensorPtr> &output_tensors,
+                            const TensorPtr &input_tensor, int64_t rank_size) {
+  const auto &op_name = op->primitive()->name();
+  auto stream = device::ascend::AscendStreamMng::GetInstance().GetStream(op->stream_id());
+  const auto size = input_tensor->Size();
+  const auto output_data_ptr = GetDevicePtrFromTensor(op_name, op->output(0));
+
+  uint64_t offset = 0;
+  for (size_t i = 0; i < output_tensors.size(); i++) {
+    auto size = output_tensors[i]->Size();
+    if (size == 0) {
+      continue;
+    }
+    auto data_ptr = GetDevicePtrFromTensor(op_name, output_tensors[i]);
+    auto cp_ret = CALL_ASCEND_API(aclrtMemcpyAsync, data_ptr, size, static_cast<char *>(output_data_ptr) + offset, size,
+                                  ACL_MEMCPY_DEVICE_TO_DEVICE, stream);
+    if (cp_ret != EOK) {
+      MS_LOG(EXCEPTION) << "aclrtMemcpy failed.";
+    }
+    offset += size;
+  }
+}
+#endif  // ENABLE_ATB
 }  // namespace
 
 void DistCommAllToAllVAscendCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &outputs,
@@ -101,6 +141,13 @@ void DistCommAllToAllVAscendCustomize(const std::shared_ptr<OpRunner> &op, const
   std::vector<TensorPtr> output_tensors = ConvertValueTupleToVector<TensorPtr>(outputs);
   PyBoostUtils::PrepareOpInputs(op->device_context(), kDefaultStreamIndex, output_tensors, input_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), kDefaultStreamIndex, op->outputs());
+
+#ifdef ENABLE_ATB
+  if (RunAllToAllWithATB(op, output_tensors, input_tensor, rank_size)) {
+    CopyATBOutputToTensors(op, output_tensors, input_tensor, rank_size);
+    return;
+  }
+#endif  // ENABLE_ATB
 
   auto run_func = [op, output_tensors, input_tensor, group, send_numel_list, recv_numel_list, rank_size]() {
     auto device_context = op->device_context();
