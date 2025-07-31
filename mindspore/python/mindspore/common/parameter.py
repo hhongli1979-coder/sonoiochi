@@ -20,8 +20,6 @@ from copy import copy
 
 import time
 import os
-import sys
-import math
 import numbers
 import numpy as np
 
@@ -30,7 +28,6 @@ from mindspore.log import _LogActionOnce
 from mindspore._c_expression import ParamInfo
 from mindspore.common import dtype as mstype
 from mindspore import context
-from mindspore.common._utils import get_slice_num, get_slice_shape
 from mindspore.common.initializer import initializer
 from mindspore.common.tensor import Tensor, _TensorMeta
 from mindspore.common.hook_handle import _update_hook_version
@@ -41,7 +38,7 @@ from mindspore.parallel._tensor import _get_slice_index
 from mindspore.parallel._auto_parallel_context import auto_parallel_context
 from mindspore.parallel._ps_context import _is_role_worker, _is_role_pserver, _is_role_sched, _clone_hash_table, \
                                            _is_ps_mode
-from mindspore.parallel._ps_context import _reinsert_hash_table_size, _insert_accumu_init_info, _cache_enable
+from mindspore.parallel._ps_context import _reinsert_hash_table_size, _insert_accumu_init_info
 from mindspore.common._decorator import deprecated
 from mindspore.communication._comm_helper import _is_initialized
 from mindspore.communication import get_group_size, get_rank
@@ -156,7 +153,7 @@ def _offload_if_config(data):
     data.offload(offload_file_path)
 
 
-class Parameter(Tensor_):
+class Parameter(Tensor):
     """
     `Parameter` is a `Tensor` subclass, when they are assigned as Cell attributes they are automatically added to
     the list of its parameters, and will appear, e.g. in `cell.get_parameters()` iterator.
@@ -259,23 +256,6 @@ class Parameter(Tensor_):
     """
     _base_type = {}
 
-    def __new__(cls, default_input, *args, **kwargs):
-        init_data_flag = bool(isinstance(default_input, Tensor) and default_input.has_init)
-        rc = sys.getrefcount(default_input)
-        init_param = getattr(cls, "init_param", True)
-        input_class, *class_init_args = Parameter._get_parameter_new_args(default_input, rc, init_param)
-        new_type = Parameter._get_base_class(input_class)
-        obj = input_class.__new__(new_type)
-        input_class.__init__(obj, *class_init_args)
-        # it's better to make the Initializer a kind of tensor.
-        obj.init_mode = None
-        obj.is_default_input_init = init_data_flag
-        if obj.has_init:
-            obj.init_mode = default_input
-        else:
-            _offload_if_config(obj)
-        return obj
-
     def __reduce_ex__(self, _):
         data = self
         if self.init_mode is not None:
@@ -288,7 +268,35 @@ class Parameter(Tensor_):
 
     def __init__(self, default_input, name=None, requires_grad=True, layerwise_parallel=False, parallel_optimizer=True,
                  storage_format="", device=None):
+        self.init_mode = None
+        if isinstance(default_input, bool):
+            raise ValueError('Parameter data can not be `bool`')
+        if isinstance(default_input, Tensor):
+            if not default_input.has_init:
+                # use asnumpy to copy a new tensor data
+                Tensor.__init__(self, default_input.asnumpy())
+            else:
+                init_param = getattr(Parameter, "init_param", True)
+                if not init_param or _is_role_sched() or _is_in_auto_parallel_mode() or _is_parallel_mode():
+                    # do not init data while in auto parallel.
+                    Tensor.__init__(self, None, default_input.dtype, default_input.shape, default_input.init)
+                    self.init_mode = default_input
+                else:
+                    Tensor.__init__(self, default_input.init_data())
+        elif isinstance(default_input, int):
+            Tensor.__init__(self, default_input, dtype=mstype.int32)
+        elif isinstance(default_input, float):
+            Tensor.__init__(self, default_input, dtype=mstype.float32)
+        elif isinstance(default_input, (np.ndarray, list, Tensor_)):
+            Tensor.__init__(self, default_input)
+        else:
+            raise TypeError(f"The type of the argument 'default_input' must be in ['Tensor', 'int', 'float',"
+                            f" 'numpy.ndarray', 'list']. But got type {type(default_input)}.")
+        if -1 in self.shape:
+            raise ValueError(f"All shape elements of the Parameter must be positive. But got None.")
         self.param_info = ParamInfo()
+        self.param_info.parameter_shape = self.shape
+        self.param_info.storage_format = storage_format
         self.init_in_server = False
         self.name = name
         self.requires_grad = requires_grad
@@ -309,34 +317,6 @@ class Parameter(Tensor_):
         self.is_in_parallel = _is_in_auto_parallel_mode()
         self._pipeline_stage_list = []
         self.slice_num = 1
-        if -1 in self.shape:
-            raise ValueError(f"All shape elements of the Parameter must be positive. But got None.")
-        if isinstance(default_input, (Tensor_, Tensor)):
-            # At embedding cache scenes, we need limit the size of memory for parameter.
-            # And save out range data to persistent storage to support TB-Level size parameter.
-            slice_num_of_persistent_data = get_slice_num(default_input.dtype, default_input.shape)
-            if slice_num_of_persistent_data > 1:
-                data_shape = list(default_input.shape)
-                slice_first_dim = math.ceil(data_shape[0] / slice_num_of_persistent_data)
-                data_shape[0] = slice_first_dim
-                self.param_info.use_persistent_storage = True
-                self.param_info.origin_shape = default_input.shape
-                self.slice_num = slice_num_of_persistent_data
-                Tensor_.__init__(self, dtype=default_input.dtype, shape=tuple(data_shape))
-            else:
-                Tensor_.__init__(self, dtype=default_input.dtype, shape=default_input.shape)
-
-        elif isinstance(default_input, int):
-            Tensor_.__init__(self, dtype=mstype.int64, shape=())
-        elif isinstance(default_input, float):
-            Tensor_.__init__(self, dtype=mstype.float32, shape=())
-        elif isinstance(default_input, (np.ndarray, list)):
-            Tensor_.__init__(self, default_input)
-        else:
-            raise TypeError(f"The type of the argument 'default_input' must be in ['Tensor', 'int', 'float',"
-                            f" 'numpy.ndarray', 'list']. But got type {type(default_input)}.")
-        self.param_info.parameter_shape = self.shape
-        self.param_info.storage_format = storage_format
         if device is not None:
             if device != "CPU":
                 raise ValueError(f"Only 'CPU' is supported for device, but got ${device}.")
@@ -362,42 +342,9 @@ class Parameter(Tensor_):
         """For parse check."""
 
     @staticmethod
-    def _get_base_class(input_class):
-        input_class_name = Parameter.__name__
-        if input_class_name in Parameter._base_type:
-            new_type = Parameter._base_type.get(input_class_name)
-        else:
-            new_type = type(input_class_name, (Parameter, input_class), {})
-            Parameter._base_type[input_class_name] = new_type
-        return new_type
-
-    @staticmethod
     def _get_parameter_new_args(data, rc, init_param=True):
         """Set `set_data` of current `Parameter`."""
-        if isinstance(data, bool):
-            raise ValueError('Parameter data can not be `bool`')
-        if isinstance(data, Tensor):
-            if not data.has_init:
-                if rc == 4:
-                    # when ref count is 4, means the input data is not referenced
-                    # in other place, so we can make a Tensor without copy data.
-                    return (Tensor, data)
-                # make a copy of Tensor to init the parameter.
-                if data.dtype == mstype.qint4x2:
-                    return (Tensor, data.asnumpy(), mstype.qint4x2)
-                return (Tensor, data.asnumpy())
-
-            not_init_data = not init_param or _is_role_sched() or (_is_role_pserver() and _cache_enable()) \
-                            or _is_in_auto_parallel_mode() or _is_parallel_mode()
-            if not_init_data:
-                # do not init data while in auto parallel.
-                return (Tensor, None, data.dtype, get_slice_shape(data.dtype, data.shape), data.init)
-            return (Tensor, data.init_data())
-        if isinstance(data, int):
-            return (Tensor, data, mstype.int32)
-        if isinstance(data, float):
-            return (Tensor, data, mstype.float32)
-        return (Tensor, data)
+        pass  # pylint: disable=unnecessary-pass
 
     def set_param_ps(self, init_in_server=False):
         """

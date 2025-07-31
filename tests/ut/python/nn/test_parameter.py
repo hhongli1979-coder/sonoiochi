@@ -253,20 +253,6 @@ def test_parameter_as_output():
     assert np.array_equal(output.asnumpy(), np.array([2, 2], np.int32))
 
 
-def test_parameter_init_from_tensor():
-    """
-    Feature: Parameter initialize.
-    Description: Parameter initialized from a given tensor, data is shared.
-    Expectation: The Parameter and the tensor share same data buffer.
-    """
-    tensor = Tensor([1], mstype.float32)
-    param = Parameter._from_tensor(tensor, name="mypara")  # pylint: disable=W0212
-    assert param.name == "mypara"
-    assert np.allclose(param.asnumpy(), np.array([1]))
-    tensor.asnumpy()[0] = 2
-    assert np.allclose(param.asnumpy(), np.array([2]))
-
-
 def test_parameter_set_data():
     """
     Feature: Parameter set_data.
