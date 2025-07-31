@@ -85,7 +85,7 @@ class EXPORT_WRAPPER HcclWatchDogHandler {
   bool RecordHcclStatus(bool is_end = false);
 
   uint32_t device_id_;
-  uint32_t global_rank_size_;
+  uint32_t rank_size_;
   bool worker_event_updated_{false};
   std::string err_message_;
   uint32_t rank_id_;
@@ -123,6 +123,7 @@ class EXPORT_WRAPPER HcclWatchDogManager {
     handles_[name] = std::move(handler);
   }
   bool InitHandler(const std::string &name);
+  static bool Enable();
   void DestroyHandlerByName(const std::string &name);
   void DestroyHandler() {
     std::unique_lock<std::mutex> lock(handle_mutex_);
@@ -142,6 +143,8 @@ class EXPORT_WRAPPER HcclWatchDogManager {
   ~HcclWatchDogManager();
   HcclWatchDogManager(const HcclWatchDogManager &) = delete;
   HcclWatchDogManager &operator=(const HcclWatchDogManager &) = delete;
+  static bool watchdog_;
+  static bool ccae_;
   std::mutex handle_mutex_;
   std::unordered_map<std::string, std::unique_ptr<HcclWatchDogHandler>> handles_;
 };

@@ -16,6 +16,8 @@
 from __future__ import absolute_import
 
 import os
+import re
+import json
 from mindspore import log as logger
 from mindspore import context
 from mindspore import _checkparam as Validator
@@ -77,12 +79,40 @@ class RSCPluginHandle:
     def __init__(self):
         self.enable = False
         self._check_env()
+        self._parse_thm_env()
         self.msmgr = None
 
     def _check_env(self):
         """Check env"""
         tft_env = os.getenv("MS_ENABLE_TFT", "")
         self.enable = any(v in tft_env for v in TFTCommValue.ENABLE_MINDX)
+
+    def _parse_thm_env(self):
+        """parse thm config"""
+        thm_env = os.getenv("MS_ENABLE_THM", "").strip()
+        if thm_env == "":
+            return
+        if "CCAE:1" in thm_env:
+            pattern = r"CCAE_CONFIG\s*[:\s]+(?:'([^']*)'|" + r'"([^"]*)"|([^,\}]+))'
+            match = re.search(pattern, thm_env, re.IGNORECASE)
+            if not match:
+                logger.warning(f"Not found 'CCAE_CONFIG', using default config")
+                return
+            ccae_config = next(filter(None, match.groups()), None)
+            with open(ccae_config, 'r', encoding='utf-8') as j:
+                value = json.load(j)
+                try:
+                    save_path = value['save_path']
+                except Exception as e:  # pylint: disable=broad-except
+                    logger.warning(f"Not found key:'save_path' in ccae_config, using default: '/tmp'")
+                    save_path = '/tmp'
+                try:
+                    save_interval = str(value['save_interval'])
+                except Exception as e:  # pylint: disable=broad-except
+                    logger.warning(f"Not found key:'save_interval' in ccae_config, using default: '30s'")
+                    save_interval = "30"
+            os.environ["CCAE_SAVE_PATH"] = save_path
+            os.environ["CCAE_SAVE_INTERVAL"] = save_interval
 
     def check_enable(self):
         """Check env"""
@@ -167,6 +197,14 @@ class TftHandle:
         tft_register_mindx_callback('report_result', report_result)
         logger.warning('Stub register mindx func success.')
 
+    def _reset_env(self, ori_value: str, target: str):
+        """reset env value"""
+        if target not in ori_value:
+            ori_value = ori_value.replace("{", "").replace("}", "")
+            ori_value = [part.strip() for part in ori_value.split(",")] + [target] if ori_value != "" else [target]
+            ori_value = "{" + ",".join(ori_value) + "}"
+        return ori_value
+
     def init(self, **kwargs):
         """
         TFT handle init fun. Mainly used to initialize the mindio component.
@@ -180,12 +218,12 @@ class TftHandle:
             raise ValueError(F"MindIO TFT register need custom switch on one of:{TFTCommValue.NEED_MINDIO}")
         if "ARF:1" in tft_env:
             logger.warning(f"Disable hccl watchdog when using ARF.")
-            context.set_context(ascend_config={"hccl_watchdog": False})
-            if "TTP:1" not in tft_env:
-                logger.warning(f"Turn on TTP config when using ARF.")
-                tft_env = tft_env.replace("{", "").replace("}", "")
-                all_opts = [part.strip() for part in tft_env.split(",")] + ["TTP:1"]
-                os.environ["MS_ENABLE_TFT"] = "{" + ",".join(all_opts) + "}"
+            thm_env = os.getenv("MS_ENABLE_THM", "")
+            thm_envs = self._reset_env(thm_env, "hccl_watchdog:0")
+            os.environ["MS_ENABLE_THM"] = thm_envs
+            logger.warning(f"Turn on TTP config when using ARF.")
+            tft_envs = self._reset_env(tft_env, "TTP:1")
+            os.environ["MS_ENABLE_TFT"] = tft_envs
             os.environ["MS_ENABLE_RECOVERY"] = "1"
 
         device_target = context.get_context("device_target")

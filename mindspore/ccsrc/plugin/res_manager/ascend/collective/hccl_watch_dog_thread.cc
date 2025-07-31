@@ -16,7 +16,6 @@
 
 #include "plugin/res_manager/ascend/collective/hccl_watch_dog_thread.h"
 #include <signal.h>
-#include <ifaddrs.h>
 #include <sys/types.h>
 #include <netinet/in.h>
 #include <unordered_map>
@@ -37,10 +36,6 @@ namespace {
 constexpr int64_t kQueryFrequency = 2000;
 constexpr int kWidth = 6;
 constexpr int kIndent = 2;
-}  // namespace
-
-std::mutex HcclWatchDogHandler::status_map_mutex_;
-std::unordered_map<std::string, nlohmann::json> HcclWatchDogHandler::status_map_;
 
 static size_t GetCurrentTime() {
   return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch())
@@ -61,6 +56,12 @@ static std::string GetCurrentTimeWithMs(bool for_file) {
   }
   return oss.str();
 }
+}  // namespace
+
+std::mutex HcclWatchDogHandler::status_map_mutex_;
+std::unordered_map<std::string, nlohmann::json> HcclWatchDogHandler::status_map_;
+bool HcclWatchDogManager::watchdog_ = true;
+bool HcclWatchDogManager::ccae_ = true;
 
 HcclWorkEvent::HcclWorkEvent() {}
 
@@ -125,6 +126,36 @@ nlohmann::json HcclWorkEvent::ToJson(const std::vector<uint32_t> &comm_ids, uint
   return json_obj;
 }
 
+void HcclWatchDogManager::AddHcclWorkEvent(std::unique_ptr<HcclWorkEvent> &&event) {
+  if (!ccae_) {
+    MS_LOG(WARNING) << "No need watch dog, return!";
+    return;
+  }
+  auto handle = handles_.begin();
+  auto g_name = event->group_name();
+  while (handle != handles_.end()) {
+    if (handle->second != nullptr && handle->second->group_name() == g_name) {
+      handle->second->AddHcclWorkEvent(std::move(event));
+      return;
+    }
+    handle++;
+  }
+  MS_LOG(WARNING) << "No watch dog handler found, group name: " << event->group_name();
+}
+
+bool HcclWatchDogManager::CheckStatusSaveEnable() { return ccae_; }
+
+bool HcclWatchDogManager::Enable() {
+  static auto enable = ([]() -> bool {
+    const auto enable = common::GetEnv("MS_ENABLE_THM");
+    MS_LOG(INFO) << "MS_ENABLE_THM: " << enable;
+    watchdog_ = enable.find("hccl_watchdog:0") == std::string::npos;
+    ccae_ = enable.find("ccae:1") == std::string::npos;
+    return watchdog_ || ccae_;
+  })();
+  return enable;
+}
+
 bool HcclWatchDogManager::InitHandler(const std::string &name) {
   auto it = handles_.find(name);
   if (it != handles_.end() && it->second != nullptr) {
@@ -166,7 +197,7 @@ HcclWatchDogHandler::HcclWatchDogHandler(uint32_t rank_id, uint32_t device_id, c
   device_id_ = device_id;
   group_name_ = group_name;
   hcom_ = hcom;
-  global_rank_size_ = distributed::collective::CollectiveManager::instance()->global_rank_size();
+  rank_size_ = distributed::collective::CollectiveManager::instance()->global_rank_size();
   comm_ids_ = group_ranks;
 }
 
@@ -220,11 +251,7 @@ void HcclWatchDogHandler::DoProcess() {
     }
     if (exception_) {
       MS_LOG(ERROR) << "HcclWatchDog thread got hccl error,rank: " << rank_id_ << ", group name:" << group_name_
-                    << ",details : " << error_info << ".Try to kill this process by SIGTERM.";
-      if (CheckHcclEvents()) {
-        RecordHcclStatus(true);
-      }
-      (void)killpg(getpid(), SIGTERM);
+                    << ",details : " << error_info;
       return;
     }
   }
@@ -236,18 +263,22 @@ void HcclWatchDogHandler::WatchDogProcess() {
   if (CheckHcclEvents()) {
     RecordHcclStatus(true);
   }
+  if (!HcclWatchDogManager::CheckStatusSaveEnable()) {
+    MS_LOG(ERROR) << "Try to kill this process by SIGTERM. Node:" << common::GetEnv(distributed::kEnvWorkerIp);
+    (void)killpg(getpid(), SIGTERM);
+  }
   exit_.store(true, std::memory_order_acq_rel);
   MS_LOG(INFO) << "Watchdog thread for group:" << group_name_ << " execute end.";
 }
 
 const std::string &HcclWatchDogHandler::SavePath() {
-  static auto path = ([]() -> std::string { return common::GetEnv("MS_HCCL_STATUS_SAVE_PATH", "/tmp"); })();
+  static auto path = ([]() -> std::string { return common::GetEnv("CCAE_SAVE_PATH", "/tmp"); })();
   return path;
 }
 
 const uint32_t HcclWatchDogHandler::GetStatusSaveInterval() {
   static auto interval = ([]() -> uint32_t {
-    return static_cast<uint32_t>(std::stoul(common::GetEnv("MS_HCCL_STATUS_SAVE_INTERVAL", "30"))) * 1000;
+    return static_cast<uint32_t>(std::stoul(common::GetEnv("CCAE_SAVE_INTERVAL", "30"))) * 1000;
   })();
   return interval;
 }
@@ -260,7 +291,7 @@ void HcclWatchDogHandler::AddHcclWorkEvent(std::unique_ptr<HcclWorkEvent> &&even
 
 void HcclWatchDogHandler::UpdateHcclStatus() {
   if (worker_event_updated_) {
-    status_map_[group_name_] = current_event_.ToJson(comm_ids_, global_rank_size_);
+    status_map_[group_name_] = current_event_.ToJson(comm_ids_, rank_size_);
     worker_event_updated_ = false;
   }
 }
@@ -274,11 +305,10 @@ bool HcclWatchDogHandler::RecordHcclStatus(bool is_end) {
   static auto cur_record_time = GetCurrentTimeWithMs(false);
   static auto scheduler_host = common::GetEnv("MS_SCHED_HOST", "127.0.0.1");
   static auto node_ip = common::GetEnv(distributed::kEnvWorkerIp);
-  static auto file_name = GetCurrentTimeWithMs(true);
-  static std::string record_file = SavePath() + "/" + "ms_status_record_" + std::to_string(rank_id_) + "_" +
+  static auto snap = GetCurrentTimeWithMs(true);
+  static std::string record_file = SavePath() + "/" + "ms_hccl_status_" + std::to_string(rank_id_) + "_" +
                                    scheduler_host + "_" + std::to_string(device_id_) + "_" +
-                                   std::to_string(global_rank_size_) + "_" + std::to_string(getpid()) + "_" +
-                                   file_name + ".json";
+                                   std::to_string(rank_size_) + "_" + std::to_string(getpid()) + "_" + snap + ".json";
   UpdateHcclStatus();
   MS_LOG(WARNING) << "Start HcclWatchDogHandler::RecordHcclStatus: status_map_ size: " << status_map_.size();
   if (status_map_.empty()) {
@@ -330,31 +360,6 @@ bool HcclWatchDogHandler::CheckHcclEvents() {
     it++;
   }
   return true;
-}
-
-void HcclWatchDogManager::AddHcclWorkEvent(std::unique_ptr<HcclWorkEvent> &&event) {
-  if (!HcclWatchDogManager::CheckStatusSaveEnable()) {
-    MS_LOG(WARNING) << "No need watch dog, return!";
-    return;
-  }
-  auto handle = handles_.begin();
-  while (handle != handles_.end()) {
-    if (handle->second != nullptr && handle->second->group_name() == event->group_name()) {
-      handle->second->AddHcclWorkEvent(std::move(event));
-      return;
-    }
-    handle++;
-  }
-  MS_LOG(WARNING) << "No watch dog handler found, group name: " << event->group_name();
-}
-
-bool HcclWatchDogManager::CheckStatusSaveEnable() {
-  static auto enable = ([]() -> bool {
-    const auto enable = common::GetEnv("MS_HCCL_STATUS_SAVE_ENABLE", "false");
-    MS_LOG(DEBUG) << "MS_HCCL_STATUS_SAVE_ENABLE: " << enable;
-    return enable == "true" || enable == "True" || enable == "TRUE" || enable == "1";
-  })();
-  return enable;
 }
 }  // namespace ascend
 }  // namespace device
