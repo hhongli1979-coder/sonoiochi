@@ -25,7 +25,6 @@
 #include "include/common/utils/tensor_py.h"
 #include "frontend/operator/composite/auto_generate/functional_map.h"
 
-
 namespace mindspore {
 namespace pynative {
 #define RAISE_PARSE_ERROR(out_error_msg, raise_error, msg, func_name) \
@@ -37,6 +36,7 @@ namespace pynative {
       out_error_msg->append(error_msg);                               \
     }                                                                 \
   }
+
 using OpDefConvertFunc = std::function<ValuePtr(const py::object &obj)>;
 using OpIntVectorConvertFunc = std::function<std::optional<std::vector<int64_t>>(const py::object &obj)>;
 using OpIntConvertFunc = std::function<std::optional<int64_t>(const py::object &obj)>;
