@@ -106,6 +106,7 @@ const char kRuntimeAsyncInitComm[] = "async_init_comm";
 const char kRuntimeCpuAffinityList[] = "cpu_affinity_list";
 const char kRuntimeCpuAffinityMoudule[] = "cpu_affinity_module";
 const char kRuntimeActorThreadFixBind[] = "actor_thread_fix_bind";
+const char kRuntimeOnlyInitLocalMachine[] = "only_local_comm";
 const char kRuntimeInputOptimize[] = "input_optimize";
 const char kRuntimeCommInitLcclOnly[] = "comm_init_lccl_only";
 // Runtime debug config.
@@ -118,7 +119,7 @@ const char kRuntimeAclnnCacheQueueLength[] = "aclnn_cache_queue_length";
 const char kRuntimeAclnnCache[] = "aclnn_cache";
 const char kRuntimePreBuildCommKernel[] = "pre_build_comm_kernel";
 const char kRuntimeExecutionOrderCheckIteration[] = "execution_order_check_iteration";
-const char kRuntimeDisableHPMode[] = "disable_high_performance";
+const char kRuntimeHPMode[] = "high_performance_mode";
 const char kSingleQuote = '\'';
 const char kDoubleQuote = '"';
 const char kSemicolon = ';';
