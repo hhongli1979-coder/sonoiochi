@@ -35,7 +35,6 @@ constexpr char kStartExchangeMetaPrefix[] = "START_EXCHANGE_META_";
 constexpr char kExchangeMetaDonePrefix[] = "EXCHANGE_META_DONE_";
 constexpr char kMetaFlagValue[] = "1";
 constexpr char kMetaDeleteFlagValue[] = "";
-
 ComputeGraphNode::~ComputeGraphNode() {
   if (!finalized_) {
     try {
@@ -396,77 +395,8 @@ bool ComputeGraphNode::Reconnect() {
   return hb_client_->IsConnected(server_url);
 }
 
-bool ComputeGraphNode::SendMessageToMSN(const std::string msg_name, const std::string &msg_body, bool sync) {
-  MS_EXCEPTION_IF_NULL(tcp_client_);
-
-  auto message = CreateMessage(meta_server_addr_.GetUrl(), msg_name, msg_body);
-  MS_EXCEPTION_IF_NULL(message);
-
-  if (sync) {
-    auto retval = tcp_client_->SendSync(std::move(message));
-    if (retval) {
-      return true;
-    } else {
-      return false;
-    }
-  } else {
-    (void)tcp_client_->SendSync(std::move(message));
-    return true;
-  }
-}
-
 std::shared_ptr<std::string> ComputeGraphNode::RetrieveMessageFromMSN(const std::string &msg_name, uint32_t timeout) {
   return RetrieveMessageFromMSN(msg_name, msg_name);
-}
-
-bool ComputeGraphNode::PutMetadata(const std::string &name, const std::string &value, bool sync) {
-  MetadataMessage metadata;
-  metadata.set_name(name);
-  metadata.set_value(value);
-  return SendMessageToMSN(std::to_string(static_cast<int>(MessageName::kWriteMetadata)), metadata.SerializeAsString(),
-                          sync);
-}
-
-bool ComputeGraphNode::PutMetadata(const std::string &name, const void *value, const size_t &size) {
-  MetadataMessage metadata;
-  metadata.set_name(name);
-  metadata.set_value(value, size);
-  return SendMessageToMSN(std::to_string(static_cast<int>(MessageName::kWriteMetadata)), metadata.SerializeAsString());
-}
-
-std::string ComputeGraphNode::GetMetadata(const std::string &name, uint32_t) {
-  MetadataMessage metadata;
-  metadata.set_name(name);
-
-  auto message = CreateMessage(meta_server_addr_.GetUrl(), std::to_string(static_cast<int>(MessageName::kReadMetadata)),
-                               metadata.SerializeAsString());
-  MS_EXCEPTION_IF_NULL(message);
-
-  MS_EXCEPTION_IF_NULL(tcp_client_);
-  auto retval = tcp_client_->ReceiveSync(std::move(message));
-  if (retval != rpc::NULL_MSG && (retval->name == std::to_string(static_cast<int>(MessageName::kValidMetadata)))) {
-    (void)metadata.ParseFromArray(retval->body.c_str(), SizeToInt(retval->body.length()));
-    return metadata.value();
-  }
-  return "";
-}
-
-bool ComputeGraphNode::DeleteMetadata(const std::string &name, uint32_t) {
-  MetadataMessage metadata;
-  metadata.set_name(name);
-
-  auto message =
-    CreateMessage(meta_server_addr_.GetUrl(), std::to_string(static_cast<int>(MessageName::kDeleteMetadata)),
-                  metadata.SerializeAsString());
-  MS_EXCEPTION_IF_NULL(message);
-
-  MS_EXCEPTION_IF_NULL(tcp_client_);
-  auto retval = tcp_client_->ReceiveSync(std::move(message));
-  if (retval != rpc::NULL_MSG && (retval->name == std::to_string(static_cast<int>(MessageName::kValidMetadata)))) {
-    return true;
-  } else {
-    return false;
-  }
 }
 
 // The transaction of the exchange process is as follows:
@@ -558,6 +488,10 @@ bool ComputeGraphNode::ExchangeMetadata(const std::string &biz, const size_t &ra
   return true;
 }
 
+void ComputeGraphNode::set_abnormal_callback(std::shared_ptr<std::function<void(void)>> abnormal_callback) {
+  abnormal_callback_ = abnormal_callback;
+}
+
 std::vector<std::string> ComputeGraphNode::GetHostNames(const std::string &role) {
   auto retval = RetrieveMessageFromMSN(std::to_string(static_cast<int>(MessageName::kGetHostNames)), role);
   if (retval != nullptr) {
@@ -584,10 +518,6 @@ std::vector<std::string> ComputeGraphNode::GetHostNames(const std::string &role)
   } else {
     return std::vector<std::string>();
   }
-}
-
-void ComputeGraphNode::set_abnormal_callback(std::shared_ptr<std::function<void(void)>> abnormal_callback) {
-  abnormal_callback_ = abnormal_callback;
 }
 
 const std::string &ComputeGraphNode::client_ip() const { return client_ip_; }

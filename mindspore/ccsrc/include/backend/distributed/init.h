@@ -34,10 +34,13 @@ namespace distributed {
 // Initialize and finalize distributed execution.
 BACKEND_COMMON_EXPORT bool Initialize();
 BACKEND_COMMON_EXPORT bool Finalize();
-
+BACKEND_COMMON_EXPORT bool InitializeWithoutSched(uint32_t node_id, uint32_t worker_num, const std::string &ip,
+                                                  int64_t port);
 // Initialize and finalize the cluster based on MindSpore communication framework.
 BACKEND_COMMON_EXPORT bool InitializeCluster();
 BACKEND_COMMON_EXPORT bool FinalizeCluster();
+BACKEND_COMMON_EXPORT bool InitializeClusterWithoutSched(uint32_t node_id, uint32_t worker_num, const std::string &ip,
+                                                         int64_t port);
 
 // Initialize and finalize collective communication for distributed execution.
 BACKEND_COMMON_EXPORT bool InitializeCollective();

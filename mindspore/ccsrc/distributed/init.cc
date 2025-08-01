@@ -80,6 +80,40 @@ bool Initialize() {
   return true;
 }
 
+bool InitializeWithoutSched(uint32_t node_id, uint32_t worker_num, const std::string &ip, int64_t port) {
+  if (!InitializeClusterWithoutSched(node_id, worker_num, ip, port)) {
+    MS_LOG(EXCEPTION) << "Failed to initialize distributed job cluster without scheduler!";
+  }
+
+  PROF_START(distributed_collective_init);
+  // Initialize the collective manager regardless of whether the cluster is initialized or not.
+  if (!InitializeCollective()) {
+    MS_LOG(EXCEPTION)
+      << "Failed to initialize collective communication because some processes in the cluster are not successfully "
+         "spawned. You can run command: 'grep -rn -E 'ERROR|CRITICAL' -C 10' in your log directory to filter out error "
+         "info.";
+  }
+  PROF_END(distributed_collective_init);
+
+  // If this is a scheduler node, it does not need to execute other codes like graph compiling and running. We should
+  // finalize it immediately.
+  if (cluster::ClusterContext::instance()->initialized() &&
+      cluster::ClusterContext::instance()->node_role() == kEnvRoleOfScheduler) {
+    MS_LOG(INFO) << "Scheduler starts to wait for cluster to exit.";
+    (void)cluster::ClusterContext::instance()->Finalize(UINT32_MAX);
+
+    // Release PyNative resources.
+    runtime::Pipeline::Get().WaitAll();
+    gDistributedCallbackMap[kOpExecutorWorkerJoinFunc]();
+    MS_LOG(INFO) << "Scheduler ends waiting for cluster to exit.";
+    exit(0);
+    return true;
+  }
+
+  MsException::Instance().CheckException();
+  return true;
+}
+
 bool Finalize() {
   if (!FinalizeCollective()) {
     MS_LOG(ERROR) << "Failed to finalize collective communication.";
@@ -143,6 +177,39 @@ bool InitializeCluster() {
         RecoveryContext::GetInstance()->set_global_rank_size(global_rank_size);
       }
     }
+  }
+#endif
+  return true;
+}
+
+bool InitializeClusterWithoutSched(uint32_t node_id, uint32_t worker_num, const std::string &ip, int64_t port) {
+  MS_LOG(WARNING) << "Enter InitializeClusterWithoutSched";
+  common::SetEnv("NO_SCHEDULER", "on");
+  if (!cluster::ClusterContext::instance()->Initialize(node_id, worker_num, ip, port)) {
+    MS_LOG(ERROR) << "Failed to initialize cluster.";
+    return false;
+  }
+#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
+  auto node = cluster::ClusterContext::instance()->node();
+  MS_EXCEPTION_IF_NULL(node);
+
+  if (cluster::ClusterContext::instance()->initialized() && !collective::CollectiveManager::instance()->initialized()) {
+    MS_LOG(WARNING) << "+++shc+++ Entry set collective config.";
+    // Scheduler don't use collective communication library.
+    const auto &cluster_ctx = cluster::ClusterContext::instance();
+    MS_EXCEPTION_IF_NULL(cluster_ctx);
+    if (cluster_ctx->node_role() != kEnvRoleOfScheduler) {
+      // Global rank id and size should be manually set if cluster is initialized by MindSpore communication framework.
+      collective::CollectiveManager::instance()->set_global_rank_id(node->rank_id());
+      auto global_rank_size = cluster_ctx->node_num(cluster_ctx->node_role());
+      collective::CollectiveManager::instance()->set_global_rank_size(global_rank_size);
+
+      if (RecoveryContext::GetInstance()->enable_recovery()) {
+        RecoveryContext::GetInstance()->set_global_rank_id(node->rank_id());
+        RecoveryContext::GetInstance()->set_global_rank_size(global_rank_size);
+      }
+    }
+    MS_LOG(WARNING) << "+++shc+++ End set collective config.";
   }
 #endif
   return true;

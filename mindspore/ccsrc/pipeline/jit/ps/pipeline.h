@@ -85,6 +85,7 @@ bool InitDistribute(const std::map<std::string, std::string> &options);
 FRONTEND_EXPORT void ResetOpId();
 FRONTEND_EXPORT void ResetOpIdWithOffset();
 FRONTEND_EXPORT void InitHccl();
+FRONTEND_EXPORT void InitHcclWithoutSched(uint32_t node_id, uint32_t worker_num, const std::string &ip, int64_t port);
 FRONTEND_EXPORT void FinalizeHccl();
 FRONTEND_EXPORT uint32_t GetHcclRankId();
 FRONTEND_EXPORT uint32_t GetHcclRankSize();

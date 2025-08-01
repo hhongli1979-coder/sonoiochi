@@ -358,6 +358,7 @@ PYBIND11_MODULE(_c_expression, m) {
   (void)m.def("reset_op_id", &mindspore::pipeline::ResetOpId, "Reset Operator Id");
   (void)m.def("reset_op_id_with_offset", &mindspore::pipeline::ResetOpIdWithOffset, "Reset Operator Id With Offset");
   (void)m.def("init_hccl", &mindspore::pipeline::InitHccl, "Init Hccl");
+  (void)m.def("init_hccl_without_sched", &mindspore::pipeline::InitHcclWithoutSched, "Init Hccl");
   (void)m.def("finalize_hccl", &mindspore::pipeline::FinalizeHccl, "Finalize Hccl");
   (void)m.def("get_hccl_rank_id", &mindspore::pipeline::GetHcclRankId, "Get Hccl Rank Id");
   (void)m.def("get_hccl_rank_size", &mindspore::pipeline::GetHcclRankSize, "Get Hccl Rank Size");
@@ -732,7 +733,7 @@ PYBIND11_MODULE(_c_expression, m) {
          "Switch network interface card between the primary and the secondary NIC.");
 
   (void)py::class_<TCPStoreClient, std::shared_ptr<TCPStoreClient>>(m, "TCPStoreClient")
-    .def_static("get_instance", &TCPStoreClient::instance, "Get TCPStore Client instance.")
+    .def(py::init<const std::string &, int64_t, bool>())
     .def("get", &TCPStoreClient::GetKey, "Get key.")
     .def("set", &TCPStoreClient::SetKey, "Set key.")
     .def("delete_key", &TCPStoreClient::DeleteKey, "Delete key.");
