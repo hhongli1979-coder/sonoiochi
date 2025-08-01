@@ -354,6 +354,9 @@ class COMMON_EXPORT AnfAlgo {
   static bool IsBackendGe();
   // check if is ms_backend backend
   static bool IsBackendMs();
+  // if graph output is valuenode or parameter, used to skip run and construct output
+  static bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &graph_output, const VectorRef &args,
+                                                VectorRef *outputs);
 };
 }  // namespace common
 }  // namespace mindspore
