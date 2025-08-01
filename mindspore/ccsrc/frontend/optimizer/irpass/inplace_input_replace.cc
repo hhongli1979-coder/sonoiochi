@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "frontend/optimizer/inplace_input_replace.h"
+#include "frontend/optimizer/irpass/inplace_input_replace.h"
 
 #include <map>
 #include <string>
@@ -24,8 +24,12 @@
 
 namespace mindspore {
 namespace opt {
+namespace irpass {
 namespace {
 bool IsInplaceCNode(const AnfNodePtr &node) {
+  if (IsPrimitiveCNode(node, prim::kPrimVirtualViewGrad)) {
+    return true;
+  }
   auto prim = GetCNodePrimitive(node);
   return prim != nullptr && prim->inplace_prim();
 }
@@ -111,46 +115,41 @@ void ChangeInplaceInputInner(const FuncGraphPtr &func_graph) {
       manager->SetEdge(cnode, i, repalced_node);
     }
     const auto &prim = GetCNodePrimitive(cnode);
-    if (prim != nullptr && prim->inplace_prim()) {
+    if (prim == nullptr) {
+      continue;
+    }
+    if (prim->inplace_prim()) {
       const auto &indexes = prim->inplace_input_indexes();
       if (indexes.size() != 1) {
         continue;
       }
       inplace_input[cnode->input(LongToSize(indexes[0] + 1))] = cnode;
       MS_LOG(INFO) << "Record cnode as inplace node: " << cnode->DebugString();
+    } else if (IsPrimitiveCNode(node, prim::kPrimVirtualViewGrad)) {
+      inplace_input[cnode->input(1)] = cnode;
+      MS_LOG(INFO) << "Record VirtualViewGrad cnode as inplace node: " << cnode->DebugString();
     }
   }
   return;
 }
 }  // namespace
 
-void DoInplaceInputReplace(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer) {
+bool DoInplaceInputReplace(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer) {
   const auto &all_nodes = TopoSort(func_graph->return_node(), SuccDeeperSimple);
   bool exist_inplace_nodes = std::any_of(all_nodes.begin(), all_nodes.end(), IsInplaceCNode);
   if (!exist_inplace_nodes) {
-    return;
+    return false;
   }
-
-#ifdef ENABLE_DUMP_IR
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  if (context->CanDump(kIntroductory)) {
-    DumpIR("opt_before_do_inplace_input_replace_" + func_graph->ToString() + ".ir", func_graph);
-  }
-#endif
 
   // Do inplace input replace for func_graph and sub_graphs
   ChangeInplaceInputInner(func_graph);
-  const auto &sub_graphs = func_graph->func_graphs_used_total();
-  for (auto sub_graph : sub_graphs) {
+  auto sub_graphs = func_graph->func_graphs_used_total();
+  for (const auto &sub_graph : sub_graphs) {
     ChangeInplaceInputInner(sub_graph);
   }
 
-#ifdef ENABLE_DUMP_IR
-  if (context->CanDump(kIntroductory)) {
-    DumpIR("opt_after_do_inplace_input_replace_" + func_graph->ToString() + ".ir", func_graph);
-  }
-#endif
+  return false;
 }
+}  // namespace irpass
 }  // namespace opt
 }  // namespace mindspore
