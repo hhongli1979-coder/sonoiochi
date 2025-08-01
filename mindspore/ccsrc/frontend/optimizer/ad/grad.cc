@@ -348,7 +348,10 @@ FuncGraphPtr InsertVirtualOpsProcess(const FuncGraphPtr &func_graph, const opt::
   }
   MS_LOG(INFO) << "Exist free variable, handle supported control flow func graph";
   // If exist fv, do Renormalize and LiftFv.
-  auto new_func_graph = mindspore::opt::irpass::FreeVariablesEliminate(func_graph, optimizer);
+  FuncGraphPtr new_func_graph = func_graph;
+  if (func_graph->parent() == nullptr) {
+    new_func_graph = mindspore::opt::irpass::FreeVariablesEliminate(func_graph, optimizer);
+  }
   AddToManage(resources, new_func_graph);
   // Convert View op name -> Primitive
   mindspore::opt::irpass::ConvertViewOpNameInVirtualViewGrad(new_func_graph, optimizer);
@@ -482,7 +485,8 @@ FuncGraphVector GradMultiFuncGraph(const FuncGraphVector &func_graphs, const opt
   }
   for (size_t i = 0; i < before_grad_fgs.size(); ++i) {
     auto func_graph = before_grad_fgs[i];
-    auto grad_fg = GradOneFuncGraph(func_graph, optimizer, is_top, bprop_auto_monad_level, is_view_inplace[i], is_grad_by_j);
+    auto grad_fg =
+      GradOneFuncGraph(func_graph, optimizer, is_top, bprop_auto_monad_level, is_view_inplace[i], is_grad_by_j);
     grad_fgs.push_back(grad_fg);
   }
   return grad_fgs;
