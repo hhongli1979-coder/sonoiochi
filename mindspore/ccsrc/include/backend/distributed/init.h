@@ -47,6 +47,9 @@ BACKEND_COMMON_EXPORT bool FinalizeCollective();
 BACKEND_COMMON_EXPORT void set_cluster_exit_with_exception();
 BACKEND_COMMON_EXPORT bool cluster_exit_with_exception();
 
+BACKEND_COMMON_EXPORT bool InitializeDummyCollective(const uint32_t global_rank_id, const uint32_t global_rank_size,
+                                                     const uint32_t local_rank_id, const uint32_t local_rank_size);
+
 BACKEND_COMMON_EXPORT void RegisterCallback(const std::string &name, const std::function<void()> &func);
 }  // namespace distributed
 }  // namespace mindspore

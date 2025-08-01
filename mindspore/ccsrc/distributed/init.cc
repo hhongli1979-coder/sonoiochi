@@ -178,5 +178,11 @@ bool cluster_exit_with_exception() { return cluster::ClusterContext::instance()-
 void RegisterCallback(const std::string &name, const std::function<void()> &func) {
   gDistributedCallbackMap[name] = func;
 }
+
+bool InitializeDummyCollective(const uint32_t global_rank_id, const uint32_t global_rank_size,
+                               const uint32_t local_rank_id, const uint32_t local_rank_size) {
+  return collective::CollectiveManager::instance()->InitializeDummyCollective(global_rank_id, global_rank_size,
+                                                                              local_rank_id, local_rank_size);
+}
 }  // namespace distributed
 }  // namespace mindspore

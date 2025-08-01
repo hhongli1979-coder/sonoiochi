@@ -78,6 +78,10 @@ class BACKEND_COMMON_EXPORT CollectiveManager {
   // Initialize the collective communication for distributed training. The backend type is read from MindSpore context.
   bool Initialize();
 
+  // Initialize the dummy collective communication for SGlang.
+  bool InitializeDummyCollective(const uint32_t global_rank_id, const uint32_t global_rank_size,
+                                 const uint32_t local_rank_id, const uint32_t local_rank_size);
+
   // Finalize the collective communication.
   bool Finalize();
 
