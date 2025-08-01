@@ -48,6 +48,7 @@
 #include "plugin/res_manager/ascend/hal_manager/ascend_hal_manager.h"
 #include "plugin/res_manager/ascend/mbuf_manager/tdt_manager.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "kernel/ascend/acl_ir/op_api_exec.h"
 #include "acl/acl_dump.h"
 #include "debug/dump/tensordump_control.h"
 
@@ -79,6 +80,7 @@ void AscendDeviceContext::InitializeForAclop() const {
 
   MS_LOG(INFO) << "Start initializing for acl.";
   if (!UseSimulationApi()) {
+<<<<<<< HEAD
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
     auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
@@ -88,6 +90,11 @@ void AscendDeviceContext::InitializeForAclop() const {
     MS_EXCEPTION_IF_NULL(host_context);
     MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
     auto ascend_res_manager = dynamic_cast<device::ascend::AscendResManager *>(host_context->device_res_manager_.get());
+=======
+    MS_EXCEPTION_IF_NULL(device_res_manager_);
+    auto ascend_res_manager = static_cast<device::ascend::AscendResManager *>(device_res_manager_.get());
+    MS_EXCEPTION_IF_NULL(ascend_res_manager);
+>>>>>>> 1edaf9a00c4... ms-decouple device context
     ascend_res_manager->InitializeForGe();
   }
   // should be called after ge initialize.
@@ -165,6 +172,7 @@ void AscendDeviceContext::Destroy() {
   // Device resource manager must be destroyed before 'FinalizeGe' unless some runtime APIs will throw exception.
   // for ge, has destropy in graph_executor->finalize
   device_res_manager_->Destroy();
+  device::ascend::AclnnFinalize();
 
   if (hccl::HcclAdapter::GetInstance().Inited()) {
     (void)hccl::HcclAdapter::GetInstance().FinalizeHccl();
