@@ -67,6 +67,8 @@ class KernelRunner {
   void SendMemoryFreeReq(OpContext<KernelTensor> *const context);
 
   const CNodePtr &kernel() const { return kernel_; }
+  KernelMod *kernel_mod() const { return kernel_mod_; }
+
   KernelLaunchInfoWithStream kernel_launch_info() const {
     return KernelLaunchInfoWithStream(input_launch_tensors_, output_launch_tensors_, workspace_launch_tensors_,
                                       stream_);
@@ -81,17 +83,15 @@ class KernelRunner {
   bool IsRunHighPerfMode();
 
   // Really do infer shape and update kernel tensor shape.
-  virtual void ExecuteInferShapeTask(OpContext<KernelTensor> *const context);
+  virtual void ExecuteInferShapeTask(OpContext<KernelTensor> *const context, bool high_perf);
   // Really do resize kernel mod and update new size into output and workspace kernel tensors.
-  virtual void ExecuteResizeKernelModTask(OpContext<KernelTensor> *const context);
-  // Really do launch kernel with memory allocate and free.
-  virtual void ExecuteLaunchKernelTask(OpContext<KernelTensor> *const context);
+  virtual void ExecuteResizeKernelModTask(OpContext<KernelTensor> *const context, bool high_perf);
 
   // Two methods implement 'ExecuteLaunchKernelTask' in different scenarios:
-  // 'ExecuteLaunchKernelTaskDebug' is called when debug info should be collected like dump or profiler.
+  // 'ExecuteLaunchKernelTask' is called when debug info should be collected like dump or profiler.
   // 'ExecuteLaunchKernelTaskHP' is called in high performance mode, when is_high_perf_mode_ flag is set to true.
-  void ExecuteLaunchKernelTaskDebug(OpContext<KernelTensor> *const context);
-  void ExecuteLaunchKernelTaskHP(OpContext<KernelTensor> *const context);
+  virtual void ExecuteLaunchKernelTask(OpContext<KernelTensor> *const context);
+  virtual void ExecuteLaunchKernelTaskHP(OpContext<KernelTensor> *const context);
 
   void set_stream_send_actor(KernelRunner *stream_send_actor) { stream_send_actor_ = stream_send_actor; }
 
@@ -132,7 +132,6 @@ class KernelRunner {
   SomasInfo *somas_info() const { return somas_info_; }
   const std::set<size_t> &somas_graph_output_indexes() const { return somas_graph_output_indexes_; }
   const std::vector<const DeviceContext *> &device_contexts() const { return device_contexts_; }
-  const DeviceContext *real_output_device_context() const { return real_output_device_context_; }
   const std::vector<std::pair<size_t, ParameterInfo>> &parameter_indexs() const { return parameter_indexs_; }
   inline const AID &GetAID() const { return id; }
   const mindspore::HashMap<size_t, size_t> &increase_ref_count_size() const { return increase_ref_count_size_; }
@@ -142,6 +141,9 @@ class KernelRunner {
   const std::vector<size_t> &output_free_index() const { return output_free_index_; }
   const std::vector<bool> &depend_shape_input_list() const { return depend_shape_input_list_; }
   const std::vector<bool> &is_weight() const { return is_weight_; }
+  const std::vector<bool> &is_first_used_params() const { return is_first_used_params_; }
+  const std::vector<std::shared_ptr<InputDataInfo>> &real_input_data_infos() const { return real_input_data_infos_; }
+  GraphExecutionStrategy &get_strategy() { return strategy_; }
   KernelTransformType type() const { return type_; }
 
   bool HighPerfMode();
@@ -198,7 +200,6 @@ class KernelRunner {
                                OpContext<KernelTensor> *const context) const;
 
   std::vector<const DeviceContext *> device_contexts_;
-  const DeviceContext *real_output_device_context_;
 
   KernelTransformType type_;
 
@@ -220,8 +221,6 @@ class KernelRunner {
   // The dependent parameter stores, the dependent expression is pair<index, ParameterInfo>.
   // Index is the input position, ParameterInfo is used to fetch args and device tensor.
   std::vector<std::pair<size_t, ParameterInfo>> parameter_indexs_;
-
-  bool is_high_perf_mode_{true};
 
   // The info of kernel.
   CNodePtr kernel_;
