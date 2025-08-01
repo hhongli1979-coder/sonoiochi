@@ -39,11 +39,6 @@ namespace pyboost {
 namespace {
 bool RunAllGatherWithATB(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_tensor,
                          const std::vector<TensorPtr> &gather_tensors, int64_t rank_size) {
-  // 1. 分配内存
-  PyBoostUtils::MallocOpInputs(op->device_context(), input_tensor);
-  PyBoostUtils::MallocOpOutputs(op->device_context(), gather_tensors);
-  PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
-
   // 2. 准备ATB参数
   atb::infer::AllGatherParam param;
   param.rank = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_id());
@@ -96,18 +91,18 @@ void DistCommAllGatherAscendCustomize(const std::shared_ptr<OpRunner> &op, const
   PyBoostUtils::PrepareOpInputs(op->device_context(), kDefaultStreamIndex, gather_tensors, input_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), kDefaultStreamIndex, op->outputs());
   auto rank_size_imm = GetValue<int64_t>(rank_size);
-  MS_LOG(WARNING) << "liuzihan debug all gather pyboost start";
-#ifdef ENABLE_ATB
-  if (RunAllGatherWithATB(op, input_tensor, gather_tensors, rank_size_imm)) {
-    CopyATBOutputToTensors(op, gather_tensors, input_tensor, rank_size_imm);
-    return;
-  }
-#endif
 
   auto run_func = [op, gather_tensors, input_tensor, group, rank_size_imm]() {
     PyBoostUtils::MallocOpInputs(op->device_context(), input_tensor);
     PyBoostUtils::MallocOpOutputs(op->device_context(), gather_tensors);
     PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
+#ifdef ENABLE_ATB
+    if (RunAllGatherWithATB(op, input_tensor, gather_tensors, rank_size_imm)) {
+      CopyATBOutputToTensors(op, gather_tensors, input_tensor, rank_size_imm);
+      return;
+    }
+#endif
+
     auto [hccl_count, hccl_data_type] = HcomUtil::GetHcclCountAndTypeFromTensor(op->primitive(), input_tensor);
 
     const auto &op_name = op->primitive()->name();

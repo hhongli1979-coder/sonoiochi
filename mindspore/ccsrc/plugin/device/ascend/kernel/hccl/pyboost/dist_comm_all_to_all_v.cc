@@ -98,9 +98,6 @@ std::function<void(const HcclComm &, void *)> CallAllToAllVList(const std::share
 #ifdef ENABLE_ATB
 bool RunAllToAllWithATB(const std::shared_ptr<OpRunner> &op, const std::vector<TensorPtr> &output_tensors,
                         const TensorPtr &input_tensor, const Int64ImmPtr &rank_size) {
-  PyBoostUtils::MallocOpInputs(op->device_context(), input_tensor);
-  PyBoostUtils::MallocOpOutputs(op->device_context(), {output_tensors});
-  PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
   auto rank_size_imm = GetValue<int64_t>(rank_size);
   atb::infer::AllToAllParam param;
   param.rank = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_id());
@@ -147,20 +144,18 @@ void DistCommAllToAllVAscendCustomize(const std::shared_ptr<OpRunner> &op, const
   PyBoostUtils::PrepareOpInputs(op->device_context(), kDefaultStreamIndex, output_tensors, input_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), kDefaultStreamIndex, op->outputs());
 
-#ifdef ENABLE_ATB
-  if (RunAllToAllWithATB(op, output_tensors, input_tensor, rank_size)) {
-    CopyATBOutputToTensors(op, output_tensors, input_tensor);
-    return;
-  }
-#endif  // ENABLE_ATB
-
   auto run_func = [op, output_tensors, input_tensor, group, send_numel_list, recv_numel_list, rank_size]() {
     auto device_context = op->device_context();
 
     PyBoostUtils::MallocOpInputs(device_context, input_tensor);
     PyBoostUtils::MallocOpOutputs(device_context, {output_tensors});
     PyBoostUtils::MallocOpOutputs(device_context, op->outputs());
-
+#ifdef ENABLE_ATB
+    if (RunAllToAllWithATB(op, output_tensors, input_tensor, rank_size)) {
+      CopyATBOutputToTensors(op, output_tensors, input_tensor);
+      return;
+    }
+#endif  // ENABLE_ATB
     // Call AlltoAll for better performance when split_sizes is empty.
     const auto &launch_func = CallAllToAllVList(op, output_tensors, input_tensor, send_numel_list, recv_numel_list);
 

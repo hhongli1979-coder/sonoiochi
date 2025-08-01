@@ -57,10 +57,6 @@ void FlattenScatterTensors(const std::shared_ptr<OpRunner> &op, const std::vecto
 bool RunReduceScatterWithATB(const std::shared_ptr<OpRunner> &op, TensorPtr &input_tensor,
                              const std::vector<TensorPtr> &scatter_tensors, int64_t rank_size,
                              const StringImmPtr &op_type) {
-  PyBoostUtils::MallocOpInputs(op->device_context(), scatter_tensors);
-  PyBoostUtils::MallocOpOutputs(op->device_context(), {input_tensor});
-  PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
-
   FlattenScatterTensors(op, scatter_tensors, input_tensor, rank_size);
 
   auto op_type_str = GetValue<std::string>(op_type);
@@ -94,17 +90,15 @@ void DistCommReduceScatterAscendCustomize(const std::shared_ptr<OpRunner> &op, c
     std::make_shared<tensor::Tensor>(static_cast<TypeId>(other_tensor->data_type_c()), input_shape);
   PyBoostUtils::PrepareOpInputs(op->device_context(), kDefaultStreamIndex, other_tensor, scatter_tensors, input_tensor);
 
-#ifdef ENABLE_ATB
-  if (RunReduceScatterWithATB(op, input_tensor, scatter_tensors, rank_size_imm, op_type)) {
-    return;
-  }
-#endif
-
   auto run_func = [op, other_tensor, input_tensor, rank_size_imm, op_type, group, scatter_tensors]() {
     auto device_context = op->device_context();
     PyBoostUtils::MallocOpInputs(device_context, scatter_tensors);
     PyBoostUtils::MallocOpOutputs(device_context, {other_tensor, input_tensor});
-
+#ifdef ENABLE_ATB
+    if (RunReduceScatterWithATB(op, input_tensor, scatter_tensors, rank_size_imm, op_type)) {
+      return;
+    }
+#endif
     auto [hccl_count, hccl_data_type] =
       HcomUtil::GetHcclCountAndTypeFromTensor(op->primitive(), input_tensor, rank_size_imm);
     auto op_type_enum = HcomUtil::GetHcomReduceOpType(GetValue<std::string>(op_type));

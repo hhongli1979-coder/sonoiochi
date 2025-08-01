@@ -34,20 +34,12 @@ namespace kernel {
 namespace pyboost {
 #ifdef ENABLE_ATB
 namespace {
-bool RunBroadcastWithATB(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_tensor, const Int64ImmPtr &src,
-                         const Int64ImmPtr &rank_id) {
-  auto src_imm = GetValue<int64_t>(src);
-  auto local_rank = GetValue<int64_t>(rank_id);
-  if (local_rank == src_imm) {
-    PyBoostUtils::MallocOpInputs(op->device_context(), input_tensor);
-  } else {
-    PyBoostUtils::MallocOpOutputs(op->device_context(), {input_tensor});
-  }
-
+bool RunBroadcastWithATB(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_tensor, const int64_t src,
+                         const int64_t local_rank) {
   atb::infer::BroadcastParam param;
-  param.rank = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_id());
+  param.rank = static_cast<int32_t>(local_rank);
   param.rankSize = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_size());
-  param.rankRoot = 0;
+  param.rankRoot = static_cast<int32_t>(src);
   param.backend = "lccl";
 
   bool atb_succ =
@@ -62,12 +54,6 @@ void DistCommBroadcastAscendCustomize(const std::shared_ptr<OpRunner> &op, const
   PyBoostUtils::PrepareOpInputs(op->device_context(), kDefaultStreamIndex, tensor);
   op->set_outputs({tensor});
 
-#ifdef ENABLE_ATB
-  if (RunBroadcastWithATB(op, tensor, src, rank_id)) {
-    return;
-  }
-#endif
-
   auto run_func = [op, tensor, src, rank_id, group]() {
     auto device_context = op->device_context();
     auto src_imm = GetValue<int64_t>(src);
@@ -77,7 +63,11 @@ void DistCommBroadcastAscendCustomize(const std::shared_ptr<OpRunner> &op, const
     } else {
       PyBoostUtils::MallocOpOutputs(device_context, {tensor});
     }
-
+#ifdef ENABLE_ATB
+    if (RunBroadcastWithATB(op, tensor, src_imm, local_rank)) {
+      return;
+    }
+#endif
     auto [hccl_count, hccl_data_type] = HcomUtil::GetHcclCountAndTypeFromTensor(op->primitive(), tensor);
 
     const auto &op_name = op->primitive()->name();
