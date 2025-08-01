@@ -237,9 +237,11 @@ bool GraphParameterStore::RecordGraphInputsAndIsDyn(const std::vector<size_t> &i
   return isDyn;
 }
 
-void AddCopyDataCallBack(const std::vector<TensorDataPtr> &tensor_data_in_callback) {
-  device::CallbackFunc callback_func = [tensor_data_in_callback]() {
+void AddCopyDataCallBack(std::vector<TensorDataPtr> &tensor_data_in_callback) {
+  device::CallbackFunc callback_func = [data_in_callback = tensor_data_in_callback]() mutable {
     // Clear buffer automatically.
+    ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kReleaseResource, "AddCopyDataCallBack");
+    data_in_callback.clear();
   };
 
   auto ms_context = MsContext::GetInstance();
