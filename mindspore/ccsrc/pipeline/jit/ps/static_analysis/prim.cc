@@ -1480,6 +1480,32 @@ EvalResultPtr GetEvaluatedValueForNameSpaceString(const AbstractBasePtrList &arg
     MS_LOG(INTERNAL_EXCEPTION) << "Resolve node failed";
   }
 
+  // If exist side effects of the class method, need insert the Dependent node to retain the side effect info.
+  // Currently, it is still an UnpackCall node, and no side effect information is perceived.
+  // h = method(xx, xxx)
+  // h.wait()   // wait() will be parsed into a subgraph
+  // Process h.wait
+  if (args_abs_list[0]->isa<abstract::AbstractClass>()) {
+    auto out_cnode = out_node->cast_ptr<CNode>();
+    MS_EXCEPTION_IF_NULL(out_cnode);
+    auto handle_node = out_cnode->input(1);
+    auto abs_class = args_abs_list[0]->cast<abstract::AbstractClassPtr>();
+    ValuePtr val = abs_class->GetValueTrack();
+    MS_EXCEPTION_IF_NULL(val);
+    MS_LOG(DEBUG) << "val: " << val->ToString();
+    std::string comm_handle = "MsClassObject: 'CommHandle'";
+    if (val->ToString() == comm_handle) {
+      if (IsValueNode<FuncGraph>(new_node)) {
+        auto func = GetValueNode<FuncGraphPtr>(new_node);
+        auto output = func->output();
+        MS_EXCEPTION_IF_NULL(output);
+        auto depend = func->NewCNodeInOrder({NewValueNode(prim::kPrimDepend), output, handle_node});
+        MS_LOG(DEBUG) << "depend: " << depend->ToString();
+        func->set_output(depend);
+      }
+    }
+  }
+
   auto prim = GetPrimitiveWithoutDoSignature(new_node);
   SetSparseBpropFlag(prim, out_conf);
   SetSideEffectFlag(prim, out_conf);

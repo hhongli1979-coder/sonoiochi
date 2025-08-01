@@ -17,8 +17,7 @@ import mindspore
 from mindspore import ops, mint
 from mindspore import _checkparam as validator
 from mindspore.nn.cell import Cell
-from mindspore.communication.comm_func import all_gather_into_tensor
-from mindspore.communication.comm_func import all_reduce
+from mindspore.communication.comm_func import all_gather_into_tensor, all_reduce
 from mindspore.communication.management import get_rank, get_group_size, GlobalComm, _get_group
 from mindspore.ops.auto_generate.gen_ops_prim import BatchNormReduceGrad
 from mindspore.ops.auto_generate.gen_ops_prim import BatchNormElemtGrad
@@ -46,7 +45,7 @@ class AllGather(PrimitiveWithInfer):
         self.add_prim_attr('no_eliminate', True)
 
     def __call__(self, combined):
-        output, _ = all_gather_into_tensor(combined, group=self.group)
+        output, _ = all_gather_into_tensor(None, combined, group=self.group)
         return output
 
     def infer_shape(self, x_shape):

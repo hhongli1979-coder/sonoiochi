@@ -47,7 +47,7 @@ class ReduceScatterFuncNet(nn.Cell):
         self.op = op
 
     def construct(self, x):
-        return reduce_scatter_tensor(x)
+        return reduce_scatter_tensor(None, x)
 
 
 def test_hccl_reduce_scatter_tensor_8p():
@@ -85,7 +85,7 @@ def test_hccl_reduce_scatter_func_8p():
     Expectation: expect correct result.
     """
     input_tensor = Tensor(np.ones([8, 8]).astype(np.float32))
-    output = reduce_scatter_tensor(input_tensor)
+    output = reduce_scatter_tensor(None, input_tensor)
     expect_output = (np.ones([1, 8]) * 8).astype(np.float32)
     print("all_gather_into_tensor func output is", output)
     assert np.allclose(output.asnumpy(), expect_output)
