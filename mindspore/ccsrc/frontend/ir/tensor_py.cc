@@ -730,6 +730,9 @@ py::array TensorPybind::AsNumpy(const Tensor &tensor) {
 }
 
 void TensorPybind::Offload(const TensorPtr &tensor, bool release) {
+  MS_LOG(WARNING) << "Tenosr's id " << tensor->id();
+  MS_LOG(WARNING) << "TensorData address " << tensor->data().const_data();
+  MS_LOG(WARNING) << "TensorData from numpy: " << tensor->data().is_from_numpy();
   py::gil_scoped_release gil_release;
   if (release) {
     const auto &device_sync = tensor->device_address();
@@ -751,15 +754,18 @@ void TensorPybind::Offload(const TensorPtr &tensor, bool release) {
                       << " the framework.";
       return;
     }
-    MS_LOG(INFO) << "Tensor Offload start, the tensor's device_address is : " << device_address.get()
-                 << ", the tensor's size is : " << device_address->GetSize();
-    device_address->SyncDeviceToHost(device_address->GetSize(), tensor->data_c());
+    MS_LOG(INFO) << "Tensor Offload start, the tensor's device_address is : " << device_address->ToString()
+                 << ", the tensor's size is : " << device_address->GetSize() << ", clear device address memory.";
+    MS_LOG(WARNING) << "SyncDeviceToHost, data_c: " << tensor->data_c();
+    device_address->SyncDeviceToHost(device_address->GetSize(), tensor->data_c(), true);
     device_address->ClearDeviceMemory();
   } else {
     tensor->data_sync();
     // Release device address of graph output tensor.
     const_cast<TensorPtr &>(tensor)->set_device_address(nullptr);
   }
+  MS_LOG(WARNING) << "Tensor's id " << tensor->id();
+  MS_LOG(WARNING) << "TensorData address " << tensor->data().const_data();
 }
 
 void TensorPybind::Load(const Tensor &tensor) {
@@ -792,7 +798,7 @@ void TensorPybind::Load(const Tensor &tensor) {
   // make sure op execute end before data copy
   runtime::Pipeline::Get().WaitForward();
   device_ctx->device_res_manager_->AllocateMemory(device_address.get());
-  MS_LOG(INFO) << "Tensor Load start, the tensor's device_address is : " << device_address.get()
+  MS_LOG(INFO) << "Tensor Load start, the tensor's device_address is : " << device_address->ToString()
                << ", the tensor's size is : " << device_address->GetSize();
   device_address->SyncHostToDevice(device_address->GetSize(), tensor.data_c());
 }

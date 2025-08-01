@@ -156,6 +156,25 @@ bool MemcpyAsync(void *dst, const void *src, uint64_t size, int32_t kind, void *
   }
   return true;
 }
+
+std::vector<float> GetCurMemUsage() {
+  size_t vm_size = 0; // 虚拟内存
+  size_t vm_rss = 0;  // 物理内存
+  FILE * file = fopen("/proc/self/status", "r");
+  char line[128];
+  while (fgets(line, 128, file) != NULL) {
+    if (strncmp(line, "VmSize:", 7) == 0) {
+      sscanf(line + 8, "%zu", &vm_size);
+    }
+    else if (strncmp(line, "VmRSS:", 6) == 0) {
+      sscanf(line + 7, "%zu", &vm_rss);
+    }
+  }
+  fclose(file);
+  float vm_size_f = ((float)vm_size);
+  float vm_rss_f = ((float)vm_rss);
+  return {vm_size_f, vm_rss_f};
+}
 }  // namespace
 const auto kFloat16Bytes = 2;
 const auto kFloatBytes = sizeof(float);
@@ -282,7 +301,7 @@ void AscendDeviceAddress::SyncHostMemoryToDeviceWithTensorData(void *dst, const 
 }
 
 void AscendDeviceAddress::SyncMemory(void *dst, const void *src, uint64_t size, aclrtMemcpyKind kind,
-                                     const tensor::TensorDataPtr &tensor_data, bool sync_on_demand) const {
+                                     const tensor::TensorDataPtr &tensor_data, bool sync_on_demand, bool skip) const {
   if (size == 0) {
     return;
   }
@@ -307,9 +326,19 @@ void AscendDeviceAddress::SyncMemory(void *dst, const void *src, uint64_t size, 
       }
     }
     if (!common::IsCompileSimulation()) {
-      auto ret_rt_memcpy = CALL_ASCEND_API(aclrtMemcpy, dst, size, src, size, kind);
-      if (ret_rt_memcpy != ACL_SUCCESS) {
-        MS_EXCEPTION(DeviceProcessError) << "aclrtMemcpy failed";
+      if (skip) {
+        MS_LOG(WARNING) << "Skip aclrtMemcpy, use memset " << GetCurMemUsage();
+        errno_t err = memset_s(dst, size, 0, size);
+        if (err != EOK) {
+          MS_LOG(WARNING) << "Cannot directly create zeros tensor, memset error code: " << err;
+        }
+      } else {
+        MS_LOG(WARNING) << "Before aclrtMemcpy: " << GetCurMemUsage();
+        auto ret_rt_memcpy = CALL_ASCEND_API(aclrtMemcpy, dst, size, src, size, kind);
+        if (ret_rt_memcpy != ACL_SUCCESS) {
+          MS_EXCEPTION(DeviceProcessError) << "aclrtMemcpy failed";
+        }
+        MS_LOG(WARNING) << "After aclrtMemcpy: " << GetCurMemUsage();
       }
     }
   } else {
@@ -499,15 +528,18 @@ void AscendDeviceAddress::DeviceToDevice(void *dst, void *src, size_t size, size
   }
 }
 
-bool AscendDeviceAddress::SyncDeviceToHost(size_t size, void *const host_ptr) const {
+bool AscendDeviceAddress::SyncDeviceToHost(size_t size, void *const host_ptr, bool skip) const {
   MS_EXCEPTION_IF_NULL(host_ptr);
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
+  MS_LOG(WARNING) << "Start SyncDeviceToHost: " << GetCurMemUsage() << ", skip: " << skip;
   BindDevice();
   SyncStream();
   if (!MoveToDevice(false)) {
     MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
   }
-  CopyDeviceToHost(host_ptr, size);
+  MS_LOG(WARNING) << "Start CopyDeviceToHost: " << GetCurMemUsage() << ", skip: " << skip;
+  CopyDeviceToHost(host_ptr, size, false, skip);
+  MS_LOG(WARNING) << "End CopyDeviceToHost: " << GetCurMemUsage() << ", skip: " << skip;
   return true;
 }
 
@@ -963,7 +995,7 @@ void AscendDeviceAddress::ClearDeviceMemory() {
   }
 }
 
-void AscendDeviceAddress::CopyDeviceToHost(void *dst, uint64_t size, bool sync_on_demand) const {
+void AscendDeviceAddress::CopyDeviceToHost(void *dst, uint64_t size, bool sync_on_demand, bool skip) const {
   MS_EXCEPTION_IF_NULL(dst);
   if (hete_info_ != nullptr) {
     if (hete_info_->host_ptr_ == nullptr) {
@@ -973,12 +1005,14 @@ void AscendDeviceAddress::CopyDeviceToHost(void *dst, uint64_t size, bool sync_o
         MS_LOG(EXCEPTION) << "Illegal heterogeneous info: empty file name and host ptr.";
       }
     }
-    SyncMemory(dst, hete_info_->host_ptr_, size, ACL_MEMCPY_HOST_TO_HOST, nullptr, sync_on_demand);
+    SyncMemory(dst, hete_info_->host_ptr_, size, ACL_MEMCPY_HOST_TO_HOST, nullptr, sync_on_demand, skip);
   } else {
     if (GetDevicePtr() == nullptr) {
       MS_LOG(EXCEPTION) << "Invalid device ptr for device address:" << this;
     }
-    SyncMemory(dst, GetDevicePtr(), size, ACL_MEMCPY_DEVICE_TO_HOST, nullptr, sync_on_demand);
+    MS_LOG(WARNING) << "Before SyncMemory: " << GetCurMemUsage() << ", skip: " << skip;
+    SyncMemory(dst, GetDevicePtr(), size, ACL_MEMCPY_DEVICE_TO_HOST, nullptr, sync_on_demand, skip);
+    MS_LOG(WARNING) << "After SyncMemory: " << GetCurMemUsage();
   }
 }
 
