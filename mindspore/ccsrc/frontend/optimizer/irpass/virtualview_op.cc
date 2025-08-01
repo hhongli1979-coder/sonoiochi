@@ -229,21 +229,26 @@ void VirtualViewInsertProcesser::UpdateViewModificationStatus(const AnfNodePtr &
   // view_dependencies: {m: y, n: y, ...}
   // view_modifications: {y: {m: false, n: false, ...}, ...}
   // Update view_modifications: {y: {m: true, n: true, ...}, ...} if y or one of y viewed node changed
-  auto mod_it = view_modifications_.find(input_node);
+  auto root_node = input_node;
+  auto mod_it = view_modifications_.find(root_node);
   if (mod_it == view_modifications_.end()) {
     // input_node is y viewed node like m, n
-    auto dep_it = view_dependencies_.find(input_node);
+    auto dep_it = view_dependencies_.find(root_node);
     if (dep_it == view_dependencies_.end()) {
       return;
     }
-    mod_it = view_modifications_.find(dep_it->second);
+    root_node = dep_it->second;
+    mod_it = view_modifications_.find(root_node);
     if (mod_it == view_modifications_.end()) {
       return;
     }
   }
+  // Mark root node and its view outputs as inplace_changed_node
+  input_node->set_user_data<bool>(kInplaceChanged, std::make_shared<bool>(true));
   auto &view_status_map = mod_it->second;
   for (auto &view_status : view_status_map) {
     view_status.second = true;
+    view_status.first->set_user_data<bool>(kInplaceChanged, std::make_shared<bool>(true));
   }
 }
 

@@ -312,6 +312,9 @@ constexpr auto kSeqChunk = "seq_chunk";
 constexpr auto kChunk = "chunk";
 constexpr auto kMicro = "micro";
 
+// View inplace ops
+constexpr auto kInplaceChanged = "is_inplace_changed";
+
 // User data key.
 
 // pyexecute.

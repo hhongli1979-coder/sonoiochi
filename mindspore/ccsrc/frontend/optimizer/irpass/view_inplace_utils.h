@@ -21,6 +21,7 @@
 #include <string>
 
 #include "ir/anf.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -43,6 +44,7 @@ bool IsViewNode(const AnfNodePtr &node);
 bool IsVirtualViewCNode(const AnfNodePtr &node);
 AnfNodePtr CheckUMonad(const AnfNodePtr &node);
 std::string GetRefKey(const AnfNodePtr &node);
+void MarkChangedAfterFlag(const FuncGraphPtr &func_graph);
 }  // namespace irpass
 }  // namespace opt
 }  // namespace mindspore

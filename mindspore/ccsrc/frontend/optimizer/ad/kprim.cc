@@ -142,7 +142,6 @@ AnfNodePtr InplaceArgsClone(const FuncGraphPtr &fprop, const FuncGraphPtr &bprop
     // ==> primal_cnode: {kPrimInplace, args0, args1, ..., umonad}
     // To:
     // ==> new_load_cnode = Load(args0, umonad)
-    // ==> new_tensor_move_cnode = TensorMove(new_load_cnode)
     // ==> new_umonad_cnode = UpdateState(umonad, new_load_cnode)
     // ==> primal_cnode: {kPrimInplace, args0, args1, ..., new_umoad_cnode}
     MS_EXCEPTION_IF_NULL(fprop);
@@ -152,13 +151,11 @@ AnfNodePtr InplaceArgsClone(const FuncGraphPtr &fprop, const FuncGraphPtr &bprop
     for (size_t index : need_clone_input_index) {
       const auto original_inplace_param = params[index];
       auto new_load_cnode = fprop->NewCNode({NewValueNode(prim::kPrimLoad), original_inplace_param, umonad_param});
-      auto new_tensor_move_cnode = fprop->NewCNode({NewValueNode(prim::kPrimTensorMove), new_load_cnode});
-      auto new_umonad_cnode =
-        fprop->NewCNode({NewValueNode(prim::kPrimUpdateState), umonad_param, new_tensor_move_cnode});
+      auto new_umonad_cnode = fprop->NewCNode({NewValueNode(prim::kPrimUpdateState), umonad_param, new_load_cnode});
       MS_LOG(INFO) << "Clone bprop argument with index: " << std::to_string(index)
                    << " for inplace op: " << prim->ToString();
       umonad_param = new_umonad_cnode;
-      manager->Replace(original_inplace_param, new_tensor_move_cnode);
+      manager->Replace(original_inplace_param, new_load_cnode);
     }
   }
   return umonad_param;
