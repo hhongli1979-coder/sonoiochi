@@ -427,7 +427,7 @@ void InternalKernelPlugin::GetValidKernelBuildInfoWithInternalFormat(const AnfNo
   size_t output_num = AnfUtils::GetOutputTensorNum(node);
   input_formats->clear();
   output_formats->clear();
-  input_formats->assign(input_num, kOpFormat_DEFAULT);
+  input_formats->resize(input_num);
   output_formats->assign(output_num, kOpFormat_DEFAULT);
   for (size_t i = 0; i < input_num; ++i) {
     auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i);
