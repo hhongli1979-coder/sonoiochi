@@ -1,0 +1,10 @@
+file(GLOB _DUMP_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "*.cc")
+set_property(SOURCE ${_DUMP_SRC_LIST} PROPERTY COMPILE_DEFINITIONS
+    SUBMODULE_ID=mindspore::SubModuleId::SM_DEBUG)
+add_library(_mindspore_silentcheck_obj OBJECT ${_DUMP_SRC_LIST})
+target_link_libraries(_mindspore_silentcheck_obj PRIVATE mindspore_core mindspore_common proto_input)
+add_dependencies(_mindspore_silentcheck_obj proto_input)
+set_target_properties(_mindspore_silentcheck_obj PROPERTIES INSTALL_RPATH $ORIGIN)
+if(CMAKE_SYSTEM_NAME MATCHES "Windows")
+    target_compile_definitions(_mindspore_silentcheck_obj PRIVATE DUMP_DLL)
+endif()

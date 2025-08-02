@@ -23,6 +23,6 @@
 #include "include/common/visible.h"
 
 namespace mindspore {
-DUMP_EXPORT std::string GenerateNpyHeader(const ShapeVector &shape, TypeId type_id, bool fortran_order = false);
+DEBUG_EXPORT std::string GenerateNpyHeader(const ShapeVector &shape, TypeId type_id, bool fortran_order = false);
 }  // namespace mindspore
 #endif
