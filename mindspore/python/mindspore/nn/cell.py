@@ -1077,7 +1077,7 @@ class Cell(Cell_):
 
         return output
 
-    def _check_construct_args(self, *args):
+    def _check_construct_args(self, *args, **kwargs):
         """Check the args needed by the function construct"""
         positional_args = 0
         default_args = 0
@@ -1094,12 +1094,12 @@ class Cell(Cell_):
         if has_var:
             return
 
-        if len(args) < positional_args:
+        if len(args) + len(kwargs) < positional_args:
             raise TypeError(f"For 'Cell', the function construct requires {positional_args} positional argument, "
                             f"but got {len(args)}. When using set_inputs, please make sure that all networks "
                             f"and loss functions are configured with set_inputs.")
 
-        if len(args) > positional_args + default_args:
+        if len(args) + len(kwargs) > positional_args + default_args:
             construct_inputs_names = self.construct.__code__.co_varnames
             if 'self' not in construct_inputs_names:
                 raise TypeError(f"For 'Cell', the method 'construct' must have parameter 'self'. ")
@@ -1329,16 +1329,11 @@ class Cell(Cell_):
         # Run in Graph mode.
         if context._get_mode() == context.GRAPH_MODE and os.getenv("MS_JIT") != '0':
             self._compiled = True
-            if kwargs:
-                bound_arguments = self._construct_sig.bind(*args, **kwargs)
-                bound_arguments.apply_defaults()
-                args = bound_arguments.args
-                kwargs = bound_arguments.kwargs
 
             predict_compiled, res = self._predict(*args, **kwargs)
             if predict_compiled:
                 return res
-            self._check_construct_args(*args)
+            self._check_construct_args(*args, **kwargs)
             self._self_check()
             self.__compile_cell_hook__ = True
             out = self.compile_and_run(*args, **kwargs)
@@ -2689,7 +2684,7 @@ class Cell(Cell_):
                     args = ret
         return args, kwargs
 
-    def _jit_forward_pre_hook(self, inputs):
+    def _jit_forward_pre_hook(self, args, kwargs):
         """
         Compile forward pre hook function registered on Cell object.
 
@@ -2702,20 +2697,33 @@ class Cell(Cell_):
         Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
         """
-        forward_pre_hook_inputs = inputs
-        for fn in self._forward_pre_hook.values():
-            ret = fn(self, forward_pre_hook_inputs)
-            if ret is not None:
-                if not isinstance(ret, tuple):
-                    forward_pre_hook_inputs = (ret,)
-                else:
-                    forward_pre_hook_inputs = ret
+        forward_pre_hook_args = args
+        forward_pre_hook_kwargs = kwargs
+        for hook_id, hook_fn in self._forward_pre_hook.items():
+            if hook_id in self._forward_pre_hook_with_kwargs:
+                ret = hook_fn(self, forward_pre_hook_args,
+                              forward_pre_hook_kwargs)
+                if ret is not None:
+                    if isinstance(ret, tuple) and len(ret) == 2:
+                        forward_pre_hook_args, forward_pre_hook_kwargs = ret
+                    else:
+                        raise RuntimeError(
+                            "forward pre hook with kwargs must return None or a tuple of (new_args, new_kwargs), "
+                            f"but got {ret}"
+                        )
+            else:
+                ret = hook_fn(self, forward_pre_hook_args)
+                if ret is not None:
+                    if not isinstance(ret, tuple):
+                        forward_pre_hook_args = (ret,)
+                    else:
+                        forward_pre_hook_args = ret
 
-        if len(forward_pre_hook_inputs) != len(inputs):
+        if len(forward_pre_hook_args) != len(args):
             raise TypeError(
                 "The forward pre hook return value size is {} not equal to input size {}".format(
-                    len(forward_pre_hook_inputs), len(inputs)))
-        return forward_pre_hook_inputs
+                    len(forward_pre_hook_args), len(args)))
+        return forward_pre_hook_args, forward_pre_hook_kwargs
 
     @jit_forbidden_register
     def register_forward_hook(self, hook_fn, with_kwargs=False):
@@ -2798,7 +2806,7 @@ class Cell(Cell_):
         _update_hook_version()
         return handle
 
-    def _jit_forward_hook(self, inputs, output):
+    def _jit_forward_hook(self, args, kwargs, output):
         """
         Compile forward hook function registered on Cell object.
 
@@ -2813,8 +2821,11 @@ class Cell(Cell_):
         ``Ascend`` ``GPU`` ``CPU``
         """
         forward_hook_output = output
-        for fn in self._forward_hook.values():
-            ret = fn(self, inputs, forward_hook_output)
+        for hook_id, hook_fn in self._forward_hook.items():
+            if hook_id in self._forward_hook_with_kwargs:
+                ret = hook_fn(self, args, kwargs, forward_hook_output)
+            else:
+                ret = hook_fn(self, args, forward_hook_output)
             if ret is not None:
                 forward_hook_output = ret
 

@@ -29,6 +29,19 @@ def forward_pre_hook_fn2(cell, inputs):
 def forward_pre_hook_fn3(cell, inputs):
     return inputs[0] * 2, inputs[1] * 3
 
+def forward_pre_hook_fn1_with_kwargs(cell, args, kwargs):
+    pass
+
+def forward_pre_hook_fn2_with_kwargs(cell, args, kwargs):
+    new_args = (args[0] + 2,) + args[:0]
+    kwargs["y"] = kwargs["y"] + 3
+    return new_args, kwargs
+
+def forward_pre_hook_fn3_with_kwargs(cell, args, kwargs):
+    new_args = (args[0] * 2,) + args[:0]
+    kwargs["y"] = kwargs["y"] * 3
+    return new_args, kwargs
+
 def forward_hook_fn1(cell, inputs, outputs):
     pass
 
@@ -37,6 +50,15 @@ def forward_hook_fn2(cell, inputs, outputs):
 
 def forward_hook_fn3(cell, inputs, outputs):
     return (inputs[0] * outputs[0], inputs[1] * outputs[1], outputs[2])
+
+def forward_hook_fn1_with_kwargs(cell, args, kwargs, outputs):
+    pass
+
+def forward_hook_fn2_with_kwargs(cell, args, kwargs, outputs):
+    return (args[0] + outputs[0], kwargs["y"] + outputs[1], outputs[2])
+
+def forward_hook_fn3_with_kwargs(cell, args, kwargs, outputs):
+    return (args[0] * outputs[0], kwargs["y"] * outputs[1], outputs[2])
 
 def backward_pre_hook_fn1(cell, grad_output):
     pass
@@ -55,6 +77,9 @@ def backward_hook_fn2(cell, grad_input, grad_output):
 
 def backward_hook_fn3(cell, grad_input, grad_output):
     return (grad_input[0] + grad_output[0], grad_input[1] + grad_output[1] + grad_output[2])
+
+def backward_hook_fn4(cell, grad_input, grad_output):
+    return (grad_input[0] + grad_output[0],)
 
 class HookNet(nn.Cell):
     def __init__(self):
@@ -77,6 +102,16 @@ class Net(nn.Cell):
     @ms.jit
     def construct(self, x, y):
         return self.hook_net(x, y)
+
+
+class NetWithKwargs(nn.Cell):
+    def __init__(self):
+        super(NetWithKwargs, self).__init__()
+        self.hook_net = HookNet()
+
+    @ms.jit
+    def construct(self, x, y):
+        return self.hook_net(x, y=y)
 
 
 @arg_mark(plat_marks=['cpu_linux'],
@@ -193,3 +228,60 @@ def test_cell_hooks_hash():
             a = dic["a"]
         return x + a
     run(1)
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_jit_cell_hooks_with_kwargs():
+    """
+    Feature: Cell Hooks with kwargs
+    Description: Test all cell hooks all in one with kwargs
+    Expectation: success
+    """
+    ms.set_context(mode=ms.PYNATIVE_MODE)
+
+    x = ms.Tensor(np.arange(2, 5).astype(np.float32))
+    y = ms.Tensor(np.arange(5, 8).astype(np.float32))
+
+    net = NetWithKwargs()
+    grad_op = ops.GradOperation(get_all=True, get_by_list=True)
+    grad_net = grad_op(net, net.trainable_params())
+
+
+    reg_net = net.hook_net
+
+    handle11 = reg_net.register_forward_pre_hook(
+        forward_pre_hook_fn1_with_kwargs, with_kwargs=True)
+    handle12 = reg_net.register_forward_pre_hook(
+        forward_pre_hook_fn2_with_kwargs, with_kwargs=True)
+    handle13 = reg_net.register_forward_pre_hook(
+        forward_pre_hook_fn3_with_kwargs, with_kwargs=True)
+    handle21 = reg_net.register_forward_hook(
+        forward_hook_fn1_with_kwargs, with_kwargs=True)
+    handle22 = reg_net.register_forward_hook(
+        forward_hook_fn2_with_kwargs, with_kwargs=True)
+    handle23 = reg_net.register_forward_hook(
+        forward_hook_fn3_with_kwargs, with_kwargs=True)
+    handle31 = reg_net.register_backward_pre_hook(backward_pre_hook_fn1)
+    handle32 = reg_net.register_backward_pre_hook(backward_pre_hook_fn2)
+    handle33 = reg_net.register_backward_pre_hook(backward_pre_hook_fn3)
+    handle43 = reg_net.register_backward_hook(backward_hook_fn4)
+
+    py_out = net(x, y)
+    py_grad = grad_net(x, y)
+
+    expected_out2 = (
+        ms.Tensor([1600, 2800, 4464], ms.float32),
+        ms.Tensor([46656, 73629, 108900], ms.float32),
+        ms.Tensor([38400, 54000, 72000], ms.float32)
+    )
+    expected_grad2 = (
+        (ms.Tensor([149128, 178368, 209960], ms.float32),
+         ms.Tensor([109152, 147372, 190008], ms.float32)),
+        (ms.Tensor(267708, ms.float32), ms.Tensor(65760, ms.float32))
+    )
+
+    assert_equal(py_out, expected_out2)
+    assert_equal(py_grad, expected_grad2)

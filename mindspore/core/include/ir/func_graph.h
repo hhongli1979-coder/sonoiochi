@@ -210,6 +210,12 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_abs_list);
   void set_is_generate(bool generated) { is_generated_ = generated; }
   bool is_generated() const { return is_generated_; }
+  void ApplyCellHooks(const AbstractBasePtrList &args_abs_list);
+  std::pair<AnfNodePtr, AnfNodePtr> ApplyForwardPreHook(const FuncGraphPtr &forward_pre_hook_func,
+                                                        const AnfNodePtr &args, const AnfNodePtr &kwargs,
+                                                        const AnfNodePtrList &keys);
+  void ApplyForwardHook(const FuncGraphPtr &forward_hook_func, const AnfNodePtr &hook_input_node,
+                        const AnfNodePtr &kwargs);
 
   mindspore::HashMap<std::string, ValuePtr> &attrs() { return attrs_; }
   void set_attrs(const mindspore::HashMap<std::string, ValuePtr> &attrs) {
@@ -462,6 +468,14 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   // Process the side effect information for func_graph.
   void PresetCertainSideEffect();
 
+  // Store hook for Cell.
+  void set_forward_hook(FuncGraphPtr forward_hook) { forward_hook_ = forward_hook; }
+  void set_forward_pre_hook(FuncGraphPtr forward_pre_hook) { forward_pre_hook_ = forward_pre_hook; }
+
+  // Get hook for Cell.
+  FuncGraphPtr get_forward_hook() { return forward_hook_; }
+  FuncGraphPtr get_forward_pre_hook() { return forward_pre_hook_; }
+
  private:
   // Only used for func_graph manager to control resource free.
   void IncAttachedMngCnt() { attached_mng_cnt_++; }
@@ -573,6 +587,9 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   SymbolEnginePtr symbol_engine_;
   // Reserve the func graph, not to release in manager.
   bool reserved_{false};
+  // Hook func graph
+  FuncGraphPtr forward_pre_hook_;
+  FuncGraphPtr forward_hook_;
 };
 
 inline CNodePtr NewCNode(const AnfNodePtrList &inputs, const FuncGraphPtr &fg) {

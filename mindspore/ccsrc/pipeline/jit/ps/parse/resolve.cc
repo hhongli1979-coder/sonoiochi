@@ -665,62 +665,55 @@ FuncGraphPtr MakeDummyForwardPreHook() {
   if (forward_pre_hook->debug_info() != nullptr) {
     forward_pre_hook->debug_info()->set_name(ss.str());
   }
-  auto input = forward_pre_hook->add_parameter();
-  forward_pre_hook->set_output(input);
+  auto args = forward_pre_hook->add_parameter();
+  auto kwargs = forward_pre_hook->add_parameter();
+  auto new_input = forward_pre_hook->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), args, kwargs});
+  forward_pre_hook->set_output(new_input);
   return forward_pre_hook;
 }
 
-AnfNodePtr ApplyForwardPreHook(const FuncGraphPtr &func_graph, const py::object &obj,
-                               const FuncGraphManagerPtr &manager, const AnfNodePtr &tupled_input) {
+FuncGraphPtr MakeDummyForwardHook() {
+  auto forward_hook = std::make_shared<FuncGraph>();
+  std::ostringstream ss;
+  ss << "dummy_jit_forward_hook_";
+  if (forward_hook->debug_info() != nullptr) {
+    forward_hook->debug_info()->set_name(ss.str());
+  }
+  auto args = forward_hook->add_parameter();
+  auto kwargs = forward_hook->add_parameter();
+  auto output = forward_hook->add_parameter();
+  forward_hook->set_output(output);
+  return forward_hook;
+}
+
+void StoreForwardPreHook(const FuncGraphPtr &func_graph, const py::object &obj) {
   MS_EXCEPTION_IF_NULL(func_graph);
 
   FuncGraphPtr hook_func = ResolveCellHook(obj, CELL_FORWARD_PRE_HOOK, CELL_JIT_FORWARD_PRE_HOOK);
   if (hook_func == nullptr) {
     if (!IsCellHookExist(obj, CELL_BACKWARD_HOOK)) {
-      return tupled_input;
+      return;
     } else {
       hook_func = MakeDummyForwardPreHook();
     }
   }
-
-  hook_func->set_manager(manager);
-  hook_func->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
-  hook_func->set_flag(FUNC_GRAPH_FLAG_FORWARD_PRE_HOOK, true);
-
-  auto pre_hooked_input = func_graph->NewCNodeInOrder({NewValueNode(hook_func), tupled_input});
-  func_graph->AddNode(pre_hooked_input);
-
-  for (size_t i = 0; i < func_graph->parameters().size(); ++i) {
-    auto users_sub = manager->node_users()[func_graph->parameters()[i]];
-    auto getitem_cnode = func_graph->NewCNodeInOrder(
-      {NewValueNode(prim::kPrimTupleGetItem), pre_hooked_input, NewValueNode(SizeToLong(i))});
-    func_graph->AddNode(getitem_cnode);
-    for (const auto &user_sub : users_sub) {
-      auto user_subc = user_sub.first->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(user_subc);
-      user_subc->set_input(user_sub.second, getitem_cnode);
-    }
-  }
-
-  return pre_hooked_input;
+  func_graph->set_forward_pre_hook(hook_func);
 }
 
-void ApplyForwardHook(const FuncGraphPtr &func_graph, const py::object &obj, const FuncGraphManagerPtr &manager,
-                      const AnfNodePtr &hook_input_node) {
+void StoreForwardHook(const FuncGraphPtr &func_graph, const py::object &obj) {
   if (func_graph == nullptr) {
     return;
   }
 
   auto hook_func = ResolveCellHook(obj, CELL_FORWARD_HOOK, CELL_JIT_FORWARD_HOOK);
   if (hook_func == nullptr) {
-    return;
+    if (!IsCellHookExist(obj, CELL_BACKWARD_HOOK)) {
+      return;
+    } else {
+      hook_func = MakeDummyForwardHook();
+    }
   }
-
-  hook_func->set_manager(manager);
-
-  const auto &output = func_graph->output();
-  auto hook_cnode = func_graph->NewCNodeInOrder({NewValueNode(hook_func), hook_input_node, output});
-  func_graph->set_output(hook_cnode);
+  func_graph->set_forward_hook(hook_func);
 }
 
 void MarkDeferInlineForHookedCell(const FuncGraphPtr &func_graph, const py::object &obj) {
@@ -743,25 +736,40 @@ void MarkDeferInlineForHookedCell(const FuncGraphPtr &func_graph, const py::obje
   mark_when_hook_is(CELL_BACKWARD_HOOK);
 }
 
-void ApplyCellHooks(const AnfNodePtr &resolved_node, const py::object &obj, const FuncGraphManagerPtr &manager) {
+void StoreCellHooks(const AnfNodePtr &resolved_node, const py::object &obj) {
   if (!IsCellHookExistAny(obj,
-                          {CELL_FORWARD_PRE_HOOK, CELL_FORWARD_HOOK, CELL_BACKWARD_PRE_HOOK, CELL_BACKWARD_HOOK})) {
+                          {CELL_FORWARD_PRE_HOOK, CELL_FORWARD_HOOK, CELL_BACKWARD_PRE_HOOK, CELL_BACKWARD_HOOK}) &&
+      !py::isinstance<py::list>(obj)) {
     return;
+  }
+
+  // store all hooks in a list of cell.
+  if (py::isinstance<py::list>(obj)) {
+    const auto &cell_list = obj.cast<py::list>();
+    if (cell_list.size() == 0) {
+      return;
+    }
+    if (!py::isinstance<Cell>(cell_list[0])) {
+      return;
+    }
+    auto resolved_cnode = resolved_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(resolved_cnode);
+    const auto resolved_inputs = resolved_cnode->inputs();
+    if (cell_list.size() != resolved_inputs.size() - 1) {
+      MS_LOG(EXCEPTION) << "Cell list length is not equal to make tuple node of cells";
+    }
+    for (size_t i = 0; i < cell_list.size(); ++i) {
+      StoreCellHooks(resolved_inputs[i+1], cell_list[i]);
+    }
+
   }
   auto resolved_graph = GetValueNode<FuncGraphPtr>(resolved_node);
   if (resolved_graph == nullptr) {
     return;
   }
 
-  std::vector<AnfNodePtr> inputs{NewValueNode(prim::kPrimMakeTuple)};
-  for (size_t i = 0; i < resolved_graph->parameters().size(); ++i) {
-    (void)inputs.emplace_back(resolved_graph->parameters()[i]);
-  }
-  auto tupled_input = resolved_graph->NewCNodeInOrder(inputs);
-  resolved_graph->AddNode(tupled_input);
-
-  auto pre_hooked_input = ApplyForwardPreHook(resolved_graph, obj, manager, tupled_input);
-  ApplyForwardHook(resolved_graph, obj, manager, pre_hooked_input);
+  StoreForwardPreHook(resolved_graph, obj);
+  StoreForwardHook(resolved_graph, obj);
 
   MarkDeferInlineForHookedCell(resolved_graph, obj);
 }
@@ -827,7 +835,7 @@ AnfNodePtr Resolver::ResolveSymbol(const FuncGraphManagerPtr &manager, const Nam
 
   const auto compile_cell_hook = "__compile_cell_hook__";
   if (name_space->module() != RESOLVE_NAMESPACE_NAME_ENTRY || py::hasattr(obj, compile_cell_hook)) {
-    ApplyCellHooks(resolved_node, obj, manager);
+    StoreCellHooks(resolved_node, obj);
   }
 
   return resolved_node;
