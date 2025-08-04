@@ -428,12 +428,11 @@ class SummaryRecord:
             if graph_proto is None and train_network is not None:
                 graph_proto = _cell_graph_executor.get_optimize_graph_proto(train_network)
             if graph_proto is None:
-                logger.warning("Failed to get proto for graph.")
-            else:
-                self._event_writer.write({'graph': [{'step': step, 'value': graph_proto}]})
-                self._status['has_graph'] = True
-                if not SUMMARY_TENSOR_CACHE:
-                    return True
+                raise RuntimeError("Failed to get proto for graph. Please check if the network is valid and compiled.")
+            self._event_writer.write({'graph': [{'step': step, 'value': graph_proto}]})
+            self._status['has_graph'] = True
+            if not SUMMARY_TENSOR_CACHE:
+                return True
 
         if self._mode == 'train':
             self._add_summary_tensor_data(step)
