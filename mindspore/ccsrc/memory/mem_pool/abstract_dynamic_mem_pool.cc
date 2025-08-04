@@ -621,6 +621,7 @@ bool AbstractDynamicMemPool::DoFreeTensorMem(const DeviceMemPtr &device_addr) {
     auto free_size = mem_buf->size_;
     if (MS_LIKELY(allocator->Free(mem_buf))) {
       mem_stat_.used_size_ -= free_size;
+      MS_LOG(WARNING) << "Memory stat : " << mem_stat_->ToJson() << ", actual peak mem : " << ActualPeakStatistics();
       (void)addr_mem_buf_allocators_.erase(it);
       return true;
     }
@@ -1083,6 +1084,7 @@ const std::pair<size_t, size_t> AbstractDynamicMemPool::FreeIdleMemsByEagerFree(
   }
 
   MS_LOG(INFO) << "Free idle mems by eager free start, allocator size : " << stream_id_allocators_.size() << ".";
+  DumpDynamicMemPoolDebugInfo();
   eager_free_count_++;
 
   size_t total_eager_free_size = 0;

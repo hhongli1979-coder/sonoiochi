@@ -179,7 +179,7 @@ size_t AscendVmmAdapter::MmapDeviceMem(const size_t size, const DeviceMemPtr add
 
     auto ret = CALL_ASCEND_API(aclrtMapMem, new_addr, vmm_align_size_, 0, handle, 0);
     if (ret != ACL_SUCCESS) {
-      MS_LOG(ERROR) << "Map memory failed.";
+      MS_LOG(ERROR) << "Map memory failed, ret : " << ret;
       cached_handle_sets_.insert(handle);
       MoveBackMappedHandle(&mapped_vmm_handle, &vmm_map_, &cached_handle_sets_);
       return 0;
@@ -190,7 +190,8 @@ size_t AscendVmmAdapter::MmapDeviceMem(const size_t size, const DeviceMemPtr add
   }
 
   static bool enable_trace_mem = common::IsEnableAllocConfig(common::kAllocMemoryTracker) ||
-                                 !common::GetAllocConfigValue(common::kAllocMemoryTrackerPath).empty();
+                                 !common::GetAllocConfigValue(common::kAllocMemoryTrackerPath).empty() ||
+                                 common::IsEnableRuntimeConfig(common::kRuntimeMemoryStat);
   if (enable_trace_mem) {
     MS_LOG(INFO) << "Total physical memory handle size : " << physical_handle_size_ << ".";
   }
@@ -277,8 +278,8 @@ size_t AscendVmmAdapter::EmptyCache() {
   physical_handle_size_ -= cache_handle_size;
   empty_size += cache_handle_size * vmm_align_size_;
   cached_handle_sets_.clear();
-  MS_LOG(INFO) << "Empty cache size: " << empty_size << ", cached handle set size: " << cached_handle_sets_.size()
-               << ".";
+  MS_LOG(WARNING) << "Empty cache size: " << empty_size << ", cached handle set size: " << cached_handle_sets_.size()
+                  << ", physical handle size : " << physical_handle_size_ << ".";
   return empty_size;
 }
 }  // namespace ascend
