@@ -119,6 +119,7 @@ const char kRuntimeAclnnCache[] = "aclnn_cache";
 const char kRuntimePreBuildCommKernel[] = "pre_build_comm_kernel";
 const char kRuntimeExecutionOrderCheckIteration[] = "execution_order_check_iteration";
 const char kRuntimeHPMode[] = "high_performance_mode";
+const char kRuntimeCaptureGraphLaunchBlocking[] = "capture_graph_launch_blocking";
 const char kSingleQuote = '\'';
 const char kDoubleQuote = '"';
 const char kSemicolon = ';';
