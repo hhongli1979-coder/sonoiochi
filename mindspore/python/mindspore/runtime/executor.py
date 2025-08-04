@@ -217,3 +217,9 @@ def set_kernel_launch_capture(enable_capture_graph):
         raise RuntimeError("The kernel launch group and kernel launch capture can not be set together")
 
     return RuntimeConf.get_instance().set_kernel_launch_capture(enable_capture_graph)
+
+def set_not_capture_ops(op_list):
+    if not RuntimeConf.get_instance().get_enable_kernel_launch_capture():
+        raise RuntimeError("You have to set kernel launch capture")
+
+    RuntimeConf.get_instance().set_not_capture_ops(op_list)

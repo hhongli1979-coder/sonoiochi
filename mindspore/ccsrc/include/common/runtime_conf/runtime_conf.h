@@ -133,6 +133,10 @@ class COMMON_EXPORT RuntimeConf {
 
   bool GetEnableKernelLaunchCapture() { return enable_capture_graph_; }
 
+  void SetNotCaptureOpList(std::vector<std::string> not_capture_op_list) { not_capture_op_list_ = not_capture_op_list; }
+
+  std::vector<std::string> GetNotCaptureOpList() { return not_capture_op_list_; }
+
  private:
   static std::shared_ptr<RuntimeConf> inst_context_;
 
@@ -150,6 +154,7 @@ class COMMON_EXPORT RuntimeConf {
   float mem_huge_page_reserve_size_;
   bool enable_capture_graph_;
   std::map<std::string, bool> conf_status_;
+  std::vector<std::string> not_capture_op_list_;
 };
 
 COMMON_EXPORT void ComputeThreadNums(size_t *actor_thread_num, size_t *actor_and_kernel_thread_num);
