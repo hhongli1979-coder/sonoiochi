@@ -13,9 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#include "plugin/device/ascend/kernel/internal/internal_tiling_cache.h"
 #include <utility>
+
+#include "utils/anf_utils.h"
+#include "plugin/device/ascend/kernel/internal/internal_tiling_cache.h"
 namespace mindspore {
 namespace kernel {
 constexpr size_t kSizeFive = 5;
@@ -67,7 +68,7 @@ void Gather(const device::DeviceAddressPtr &device_address) {
   auto dtype = device_address->type_id();
   MemcpyToBuf(&dtype, sizeof(int));
 
-  const auto &storage_info = device_address->address_common()->tensor_storage_info_;
+  const auto &storage_info = device_address->GetTensorStorageInfo();
   if (storage_info != nullptr) {
     // strides
     MemcpyToBuf(storage_info->strides.data(), static_cast<int64_t>(storage_info->strides.size() * sizeof(int64_t)));

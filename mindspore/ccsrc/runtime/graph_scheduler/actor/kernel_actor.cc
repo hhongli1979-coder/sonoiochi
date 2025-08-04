@@ -36,7 +36,7 @@
 #include "include/backend/debug/execute_order_tracker/execute_order_tracker.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "include/backend/distributed/collective/collective_manager.h"
-#include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
+#include "backend/common/optimizer/dynamic_shape_helper.h"
 #include "kernel/framework_utils.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "utils/compile_config.h"
@@ -73,18 +73,18 @@ void TrackInputOutputMemory(const std::vector<KernelTensor *> &input_launch_tens
     if (device_addr == nullptr || !device_addr->IsPtrValid()) {
       continue;
     }
-    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsInput, actor_name, device_addr->device_name(),
-                                                   device_addr->GetPtr(), device_addr->type_id(),
-                                                   device_addr->GetShapeVector(), device_addr->GetTensorStorageInfo());
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
+      MarkTensorAsInput, actor_name, device::GetDeviceNameByType(device_addr->GetDeviceType()), device_addr->GetPtr(),
+      device_addr->type_id(), device_addr->GetShapeVector(), device_addr->GetTensorStorageInfo());
   }
   for (size_t i = 0, end = output_launch_tensors.size(); i < end; i++) {
     auto device_addr = output_launch_tensors[i]->device_address().get();
     if (device_addr == nullptr || !device_addr->IsPtrValid()) {
       continue;
     }
-    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, actor_name, device_addr->device_name(),
-                                                   device_addr->GetPtr(), device_addr->type_id(),
-                                                   device_addr->GetShapeVector(), device_addr->GetTensorStorageInfo());
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
+      MarkTensorAsOutput, actor_name, device::GetDeviceNameByType(device_addr->GetDeviceType()), device_addr->GetPtr(),
+      device_addr->type_id(), device_addr->GetShapeVector(), device_addr->GetTensorStorageInfo());
   }
 }
 
@@ -319,14 +319,13 @@ void KernelActor::InitMultiStreamInfo() {
   if (cnode == nullptr) {
     return;
   }
-  constexpr char kRuntimeMc2Event[] = "mc2_event";
   bool match_mc2_pattern = std::string::npos != kernel_->fullname_with_scope().find("_all_gather_matmul") ||
                            std::string::npos != kernel_->fullname_with_scope().find("_matmul_reduce_scatter") ||
                            std::string::npos != kernel_->fullname_with_scope().find("MatmulReduceScatter-") ||
                            std::string::npos != kernel_->fullname_with_scope().find("AllGatherMatmul-") ||
                            std::string::npos != kernel_->fullname_with_scope().find("MatMulAllReduce-");
-  is_mc2_kernel_ = (common::IsEnableRuntimeConfig(common::kRuntimeMultiStream)) &&
-                   !common::IsDisableRuntimeConfig(kRuntimeMc2Event) && match_mc2_pattern;
+  is_mc2_kernel_ = (runtime::IsEnableRuntimeConfig(runtime::kRuntimeMultiStream)) &&
+                   !runtime::IsDisableRuntimeConfig(runtime::kRuntimeMc2Event) && match_mc2_pattern;
 
   auto input0 = cnode->input(kAnfPrimitiveIndex);
   if (IsValueNode<FuncGraph>(input0)) {
@@ -636,7 +635,6 @@ void KernelActor::ConvertInputContiguous(OpContext<KernelTensor> *const context)
 
         auto new_device_address = kernel_tensor->device_address();
         MS_EXCEPTION_IF_NULL(new_device_address);
-        new_device_address->set_device_shape(old_storage_info->shape);
         MS_LOG(DEBUG) << "Create kernel tensor:" << kernel_tensor->ToString();
         // Store the temp device address
         contiguous_tensors_[i] = kernel_tensor;

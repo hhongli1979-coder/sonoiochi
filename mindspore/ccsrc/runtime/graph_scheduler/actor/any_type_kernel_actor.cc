@@ -25,6 +25,7 @@
 #include "include/common/utils/stub_tensor.h"
 #include "include/backend/py_execute_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "runtime/device/res_manager/utils/utils.h"
 
 namespace mindspore {
 namespace runtime {
@@ -269,7 +270,7 @@ void PrepareValueNode(const AnfNodePtr &node, KernelTensor *kernel_tensor) {
     return;
   }
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device_tensor->device_name(), device_tensor->device_id()});
+    {device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->device_id()});
   MS_EXCEPTION_IF_NULL(device_context);
   if (device_tensor->GetPtr() == nullptr) {
     if (!device_context->device_res_manager_->AllocateMemory(device_tensor.get())) {
