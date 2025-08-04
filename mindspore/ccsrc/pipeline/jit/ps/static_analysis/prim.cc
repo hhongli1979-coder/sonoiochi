@@ -36,7 +36,7 @@
 #include "frontend/operator/ops_front_infer_function.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "mindspore/ccsrc/frontend/operator/meta_dsl/common/meta_impl.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/fallback.h"
 #include "include/common/utils/primfunc_utils.h"
 #include "ir/anf.h"
@@ -923,7 +923,7 @@ AbstractBasePtr PrimitiveFunctionEvaluator::ProcessViewInplaceAbstract(const Abs
     if (close_view_op) {
       prim_func_->set_attr(GRAPH_FLAG_SIDE_EFFECT_MEM, MakeValue(false));
     } else {
-      auto ge_mode = common::AnfAlgo::IsBackendGe();
+      auto ge_mode = AnfAlgo::IsBackendGe();
       if (ge_mode) {
         prim_func_->set_attr(GRAPH_FLAG_SIDE_EFFECT_MEM, MakeValue(false));
         MS_LOG(WARNING) << "The view feature is not currently supported in GE mode. "
@@ -1017,13 +1017,11 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
             !value->isa<FuncGraph>());
   });
 
-  AbstractBasePtr abs_base = nullptr;
-  ValuePtr value = nullptr;
   prim_->BeginRecordAddAttr();
   if (need_infer_value && eval_impl_.IsImplInferValue()) {
-    value = eval_impl_.InferValue(prim_, args);
+    auto value = eval_impl_.InferValue(prim_, args);
     if (value != nullptr) {
-      abs_base = value->ToAbstract();
+      auto abs_base = value->ToAbstract();
       prim_->EndRecordAddAttr();
       auto added_attrs = prim_->evaluate_added_attrs();
       return std::make_shared<EvalResult>(abs_base, std::make_shared<AttrValueMap>(added_attrs));
@@ -1032,7 +1030,7 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
   auto output_abs = eval_impl_.InferShapeAndType(nullptr, prim_, args);
   const auto &rw_write_indexes = rw_write_input_indexes();
   const auto &inplace_indexes = inplace_input_indexes();
-  abs_base = inplace_prim() ? AddRefKeyForArgs(output_abs, args, rw_write_indexes, inplace_indexes) : output_abs;
+  auto abs_base = inplace_prim() ? AddRefKeyForArgs(output_abs, args, rw_write_indexes, inplace_indexes) : output_abs;
   MS_EXCEPTION_IF_NULL(abs_base);
   // Set output's kHasViewOutputFlag according to input args
   if (prim_->name() == kDependOpName) {
@@ -1480,6 +1478,36 @@ EvalResultPtr GetEvaluatedValueForNameSpaceString(const AbstractBasePtrList &arg
     MS_LOG(INTERNAL_EXCEPTION) << "Resolve node failed";
   }
 
+  // If exist side effects of the class method, need insert the Dependent node to retain the side effect info.
+  // h = method(xx, xxx)
+  // h.wait()   // wait() will be parsed into a subgraph
+  // Process h.wait
+  if (IsValueNode<FuncGraph>(new_node)) {
+    auto out_cnode = out_node->cast_ptr<CNode>();
+    MS_EXCEPTION_IF_NULL(out_cnode);
+    auto handle_node = out_cnode->input(1);
+    MS_EXCEPTION_IF_NULL(handle_node);
+    bool need_insert_depend = false;
+    if (handle_node->isa<CNode>()) {
+      MS_LOG(DEBUG) << "handle_node: " << handle_node->DebugString()
+                    << " side_effect:" << handle_node->cast<CNodePtr>()->has_side_effect_node();
+      if (handle_node->cast<CNodePtr>()->has_side_effect_node()) {
+        need_insert_depend = true;
+      }
+    }
+    MS_LOG(DEBUG) << "need_insert_depend: " << need_insert_depend;
+    if (need_insert_depend) {
+      auto func = GetValueNode<FuncGraphPtr>(new_node);
+      auto output = func->output();
+      MS_EXCEPTION_IF_NULL(output);
+      auto depend = func->NewCNodeInOrder({NewValueNode(prim::kPrimDepend), output, handle_node});
+      MS_LOG(DEBUG) << "depend: " << depend->DebugString();
+      depend->set_has_side_effect_node(true);
+      MS_LOG(DEBUG) << "Set has_side_effect_node flag for depend: " << out_cnode->DebugString();
+      func->set_output(depend);
+    }
+  }
+
   auto prim = GetPrimitiveWithoutDoSignature(new_node);
   SetSparseBpropFlag(prim, out_conf);
   SetSideEffectFlag(prim, out_conf);
@@ -1868,6 +1896,7 @@ EvalResultPtr GetClassAttrFromPyObject(const py::object &cls_obj, const std::str
     ValuePtr item_value = item_arg->BuildValue();
     MS_EXCEPTION_IF_NULL(item_value);
     const auto &item_str = item_value->cast_ptr<StringImm>();
+    MS_EXCEPTION_IF_NULL(item_str);
     const std::string &item_name = item_str->value();
     return TransPropertyToFunc(out_conf, cls_obj, item_name);
   }
@@ -1934,7 +1963,7 @@ bool CheckHasOverriddenMethod(AnfNodePtr node, ValuePtr item_value) {
 
 bool CheckFunctionalMethod(const TypeId &type_id, const ValuePtr &method_value) {
   // ge does not support tensor method overloading.
-  auto ge_mode = common::AnfAlgo::IsBackendGe();
+  auto ge_mode = AnfAlgo::IsBackendGe();
   if (ge_mode) {
     return false;
   }
@@ -3588,7 +3617,7 @@ class CreateInstanceEvaluator final : public TransitionPrimEvaluator {
   }
 };
 
-class PartialEvaluator : public Evaluator {
+class PartialEvaluator final : public Evaluator {
  public:
   PartialEvaluator() : Evaluator("PartialEvaluator") {}
   ~PartialEvaluator() override = default;
@@ -3684,7 +3713,7 @@ class PartialEvaluator : public Evaluator {
   }
 };
 
-class WhileLoopEvaluator : public Evaluator {
+class WhileLoopEvaluator final : public Evaluator {
  public:
   WhileLoopEvaluator() : Evaluator("WhileLoopEvaluator") {}
   ~WhileLoopEvaluator() override = default;
@@ -3787,7 +3816,7 @@ class WhileLoopEvaluator : public Evaluator {
   }
 };
 
-class ScanEvaluator : public Evaluator {
+class ScanEvaluator final : public Evaluator {
  public:
   ScanEvaluator() : Evaluator("ScanEvaluator") {}
   ~ScanEvaluator() override = default;
@@ -4130,7 +4159,7 @@ class ScanEvaluator : public Evaluator {
   }
 };
 
-class ForiLoopEvaluator : public Evaluator {
+class ForiLoopEvaluator final : public Evaluator {
  public:
   ForiLoopEvaluator() : Evaluator("ForiLoopEvaluator") {}
   ~ForiLoopEvaluator() override = default;

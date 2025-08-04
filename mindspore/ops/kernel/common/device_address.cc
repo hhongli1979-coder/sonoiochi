@@ -129,7 +129,6 @@ void DeviceAddress::CloneDeviceAddress(const DeviceAddressPtr &device_address) {
   device_address->set_user_data(user_data_);
   device_address->set_need_sync_user_data(need_sync_user_data_);
   device_address->set_host_shape(host_shape_);
-  device_address->set_heterogeneous_info(hete_info_);
   auto node_with_index = GetNodeIndex();
   device_address->SetNodeIndex(node_with_index.first, node_with_index.second);
   for (const auto &held_by_node : held_by_nodes_) {
@@ -206,7 +205,9 @@ void *DeviceAddress::GetMutablePtr() const { return GetDevicePtr(); }
 
 const ShapeVector &DeviceAddress::GetShapeVector() const { return address_common_->shape_vector_; }
 
-const TensorStorageInfoPtr DeviceAddress::GetTensorStorageInfo() const {
+void DeviceAddress::SetShapeVector(const ShapeVector &shape_vector) { address_common_->shape_vector_ = shape_vector; }
+
+TensorStorageInfoPtr DeviceAddress::GetTensorStorageInfo() const {
   if (address_common_ == nullptr) {
     return nullptr;
   }
@@ -290,6 +291,7 @@ void DeviceAddress::set_ref_count_without_hold(const PointerRefCountPtr &ptr_ref
   address_common_->pointer_ref_count_->set_ref_count(ptr_ref_cnt->ref_count());
   address_common_->pointer_ref_count_->set_dynamic_ref_count(ptr_ref_cnt->dynamic_ref_count());
   address_common_->pointer_ref_count_->set_deleter(ptr_ref_cnt->deleter());
+  address_common_->pointer_ref_count_->set_allocator(ptr_ref_cnt->allocator());
   address_common_->pointer_ref_count_->set_is_ptr_persisted(ptr_ref_cnt->is_ptr_persisted());
   address_common_->pointer_ref_count_->set_new_ref_count(ptr_ref_cnt->new_ref_count());
 }
@@ -383,12 +385,6 @@ void DeviceAddress::Swap(DeviceAddress *other) {
   this->set_from_mem_pool(false);
   deleter_ = nullptr;
   set_managed_by_somas(other->managed_by_somas());
-  if (this->heterogeneous_info() != nullptr) {
-    other->set_heterogeneous_info(std::make_shared<HeterogeneousInfo>());
-    *(other->heterogeneous_info()) = *(this->heterogeneous_info());
-    this->heterogeneous_info()->host_ptr_ = nullptr;
-    this->heterogeneous_info()->file_name_ = "";
-  }
 }
 
 const UserDataPtr &DeviceAddress::user_data() const { return user_data_; }
@@ -414,6 +410,10 @@ void DeviceAddress::ClearFlag(size_t flag) { CLEAR_FLAG(flag_, flag); }
 std::pair<AnfNodeWeakPtr, size_t> DeviceAddress::node_index() const { return node_index_; }
 
 void DeviceAddress::set_deleter(const std::function<void(uint8_t *)> &deleter) { deleter_ = deleter; }
+
+void DeviceAddress::SetPointerRefCountDeleter(std::function<void(void *, bool)> &&deleter) {
+  pointer_ref_count()->set_deleter(deleter);
+}
 
 std::function<void(uint8_t *)> DeviceAddress::deleter() const { return deleter_; }
 

@@ -27,8 +27,8 @@
 #include "include/common/utils/python_adapter.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/parallel_context.h"
-#include "include/common/utils/anfalgo.h"
 #include "frontend/parallel/graph_util/node_info.h"
+#include "ir/tensor_new.h"
 #include "ir/anf.h"
 #include "ir/value.h"
 #include "mindspore/ccsrc/pipeline/jit/ps/parse/parse_base.h"
@@ -82,7 +82,9 @@ std::vector<AnfNodePtr> RectifyInputsForNewCNode(const std::vector<AnfNodePtr> &
   auto op_inputs_num = op_def->indexes_.size();
   auto graph_view_prim = op_def->is_graph_view_;
   static const bool close_view_op = (common::GetEnv("MS_DEV_JIT_ENABLE_VIEW_OP") == "0");
-  auto ge_mode = common::AnfAlgo::IsBackendGe();
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  auto ge_mode = context->GetBackend() == "GE";
   if (graph_view_prim == true && !close_view_op && !ge_mode) {
     op_inputs_num = op_inputs_num + 1;  // for umonad input
     auto monad_input = NewValueNode(kUMonad);
@@ -270,7 +272,7 @@ AnfNodePtr ValuePtrToAnfNodePtr(const ValuePtr &value_ptr) {
 AnfNodePtr CreateInt32Tensor(int64_t value, bool int64_type) {
   mindspore::tensor::TensorPtr tensor_ptr;
   auto dtype = int64_type ? kInt64 : kInt32;
-  tensor_ptr = std::make_shared<tensor::Tensor>(value, dtype);
+  tensor_ptr = tensor::from_scalar(value, dtype);
 
   ValuePtr value_ptr = MakeValue(tensor_ptr);
   auto anf_node_ptr = ValuePtrToAnfNodePtr(value_ptr);
@@ -280,7 +282,7 @@ AnfNodePtr CreateInt32Tensor(int64_t value, bool int64_type) {
 }
 
 AnfNodePtr CreateFP32Tensor(float value) {
-  mindspore::tensor::TensorPtr tensor_ptr = std::make_shared<tensor::Tensor>(value, kFloat32);
+  mindspore::tensor::TensorPtr tensor_ptr = tensor::from_scalar(value, kFloat32);
   ValuePtr value_ptr = MakeValue(tensor_ptr);
   auto anf_node_ptr = ValuePtrToAnfNodePtr(value_ptr);
   return anf_node_ptr;
