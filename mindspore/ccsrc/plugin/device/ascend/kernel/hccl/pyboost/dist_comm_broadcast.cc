@@ -42,8 +42,7 @@ bool RunBroadcastWithATB(const std::shared_ptr<OpRunner> &op, const TensorPtr &i
   param.rankRoot = static_cast<int32_t>(src);
   param.backend = "lccl";
 
-  bool atb_succ =
-    LaunchAtbSync("broadcast", &param, op->device_context(), op->stream_id(), {input_tensor}, {op->output(0)});
+  bool atb_succ = LaunchAtbSync("broadcast", &param, op->device_context(), op->stream_id(), {input_tensor}, {});
   return atb_succ;
 }
 }  // namespace
@@ -63,17 +62,19 @@ void DistCommBroadcastAscendCustomize(const std::shared_ptr<OpRunner> &op, const
     } else {
       PyBoostUtils::MallocOpOutputs(device_context, {tensor});
     }
-#ifdef ENABLE_ATB
-    if (RunBroadcastWithATB(op, tensor, src_imm, local_rank)) {
-      return;
-    }
-#endif
+
     auto [hccl_count, hccl_data_type] = HcomUtil::GetHcclCountAndTypeFromTensor(op->primitive(), tensor);
 
     const auto &op_name = op->primitive()->name();
     auto input_data_ptr = GetDevicePtrFromTensor(op_name, tensor);
-    auto launch_func = [input_data_ptr, hccl_count, hccl_data_type, src_imm](const HcclComm &hccl_comm,
-                                                                             void *comm_stream_ptr) {
+    auto launch_func = [input_data_ptr, hccl_count, hccl_data_type, src_imm, op, local_rank, tensor](
+                         const HcclComm &hccl_comm, void *comm_stream_ptr) {
+#ifdef ENABLE_ATB
+      if (RunBroadcastWithATB(op, tensor, src_imm, local_rank)) {
+        return;
+      }
+#endif
+
       auto hccl_result = hccl::HcclAdapter::GetInstance().HcclBroadcast(input_data_ptr, hccl_count, hccl_data_type,
                                                                         src_imm, comm_stream_ptr, hccl_comm);
       if (hccl_result != HCCL_SUCCESS) {

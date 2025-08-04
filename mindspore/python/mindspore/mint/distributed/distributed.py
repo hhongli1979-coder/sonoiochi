@@ -2680,7 +2680,7 @@ def all_gather(tensor_list, tensor, group=None, async_op=False):
     _check_output_shape(tensor, tensor_list[rank_id].shape, "all_gather")
     _check_output_dtype(tensor, tensor_list[0].dtype, "all_gather")
     result = dist_comm_all_gather_op(tensor_list, tensor, group_size, group)
-    _, handle = _deal_comm_outputs(result, async_op, exec_sync=True)
+    _, handle = _deal_comm_outputs(result, async_op)
     return handle
 
 

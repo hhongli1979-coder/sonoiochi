@@ -3,7 +3,7 @@ py::object ${func_name}_OP(const PrimitivePtr &prim, const std::vector<ops::OP_D
     auto op_run_info = PyNativeAlgo::PyBoost::Init_Pyboost(prim);
     std::string target;
     const auto &group_str = GetValue<std::string>(group);
-    bool is_lccl = true;
+    bool is_lccl = false;
     if (group_str.compare(0, 4, "mccl") == 0) {
         target = "CPU";
     } else if (group_str.compare(0,4,"lccl") == 0) {
