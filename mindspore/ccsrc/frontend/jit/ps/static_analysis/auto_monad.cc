@@ -1464,7 +1464,7 @@ class AutoMonadConverter {
         }
         if (param_abs->isa<abstract::AbstractRefTensor>() && IsValueNode<UMonad>(load_monad)) {
           auto current_u = GetUniverse();
-          if (IsValueNode<UMonad>(current_u)) {
+          if (IsValueNode<UMonad>(current_u) || current_u->isa<Parameter>()) {
             continue;
           }
           manager_->SetEdge(cnode, SizeToInt(monad_index), current_u);
