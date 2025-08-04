@@ -54,7 +54,6 @@
 #include "include/common/debug/dump_proto.h"
 #include "pipeline/jit/ps/fallback.h"
 #include "include/common/debug/draw.h"
-#include "backend/common/session/executor_manager.h"
 #include "backend/backend_manager/backend_manager.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
 #include "include/backend/distributed/init.h"
@@ -345,7 +344,7 @@ void ResetId(const ResourcePtr &resource) {
 #endif
   mindspore::id_generator::reset_id();
   const auto &all_nodes = TopoSort(resource->func_graph()->get_return(), SuccDeeperSimple);
-  auto ge_mode = common::AnfAlgo::IsBackendGe();
+  auto ge_mode = AnfAlgo::IsBackendGe();
   for (const auto &node : all_nodes) {
     if (node != nullptr && node->isa<CNode>()) {
       const auto &cnode = node->cast<CNodePtr>();
@@ -856,7 +855,6 @@ void FinalizeHccl() {
     return;
   }
 #endif
-  session::ExecutorManager::Instance().Clear();
   device::DeviceContextManager::GetInstance().ClearDeviceContexts();
   device::DeviceContextManager::GetInstance().UnloadPlugin();
 }
