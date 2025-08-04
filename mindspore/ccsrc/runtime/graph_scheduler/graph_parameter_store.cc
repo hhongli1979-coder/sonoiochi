@@ -132,7 +132,7 @@ void GraphParameterStore::ResetAddrRefCount(size_t outer_index, size_t inner_ind
           static std::string name = "Parameter store";
           device_tensor->IncreaseNewRefCount(name, user_cnt - 1);
         }
-        device_tensor->ClearFlag(device::kDeviceAddressFlagNotUsed);
+        kernel_tensor_with_info.first->ClearFlag(device::kDeviceAddressFlagNotUsed);
         MS_LOG(DEBUG) << "Parameter store set new ref count:" << (user_cnt - 1)
                       << " for kernel tensor:" << kernel_tensor_with_info.first->ToString();
       } else {
@@ -174,7 +174,8 @@ void GraphParameterStore::Push(size_t outer_index, size_t inner_index, const Ker
   kernel_tensor_with_info.second.first = cnt;
   if (value->device_address()) {
     parameter_device_types_[outer_index][inner_index] = value->device_address()->GetDeviceType();
-    MS_LOG(DEBUG) << "Set graph parameter name:" << value->device_address()->device_name()
+    MS_LOG(DEBUG) << "Set graph parameter name:"
+                  << device::GetDeviceNameByType(value->device_address()->GetDeviceType())
                   << " outer index:" << outer_index << " inner index:" << inner_index;
   }
 }

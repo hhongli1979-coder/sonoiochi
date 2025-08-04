@@ -30,7 +30,7 @@
 #include "ir/func_graph.h"
 #include "ir/anf.h"
 #include "include/common/utils/contract.h"
-#include "common/device_type.h"
+#include "ir/device_type.h"
 #include "include/backend/kernel_info.h"
 #include "common/device_address.h"
 #include "backend/backend_manager/backend_jit_config.h"

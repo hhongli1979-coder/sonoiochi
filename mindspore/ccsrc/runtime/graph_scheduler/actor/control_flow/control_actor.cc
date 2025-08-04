@@ -50,7 +50,7 @@ void ControlActor::Init() {
     }
     if (i < output_need_disable_dynamic_ref_counts_.size() && output_need_disable_dynamic_ref_counts_[i] &&
         data->data_ != nullptr && data->data_->device_address() != nullptr) {
-      data->data_->device_address()->UpdateFlag(device::kDeviceAddressFlagNullptr);
+      data->data_->UpdateFlag(device::kDeviceAddressFlagNullptr);
       MS_LOG(INFO) << "Add null flag for device address:" << data->data_->device_address().get()
                    << " in actor:" << GetAID();
     }
@@ -377,12 +377,12 @@ void ControlActor::IncreaseNewRefCounts(OpContext<KernelTensor> *const context) 
                                " index:" + std::to_string(output_data_[i].first->index_);
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
-    const auto &device_tensor = output_data_[i].first->data_->device_address();
-    MS_EXCEPTION_IF_NULL(device_tensor);
+    const auto &kernel_tensor = output_data_[i].first->data_;
+    MS_EXCEPTION_IF_NULL(kernel_tensor);
     if (i < output_need_disable_dynamic_ref_counts_.size() && output_need_disable_dynamic_ref_counts_[i]) {
-      MS_LOG(DEBUG) << "Disable dynamic ref count for device address:" << device_tensor
-                    << " ptr:" << device_tensor->GetPtr() << " for actor:" << GetAID();
-      device_tensor->UpdateFlag(device::kDeviceAddressFlagNullptr);
+      MS_LOG(DEBUG) << "Disable dynamic ref count for kernel tensor:" << kernel_tensor
+                    << " info:" << kernel_tensor->ToString() << " for actor:" << GetAID();
+      kernel_tensor->UpdateFlag(device::kDeviceAddressFlagNullptr);
       continue;
     }
     IncreaseNewRefCount(output_data_[i].first.get());
@@ -544,7 +544,7 @@ void CheckDeviceAddressConsist(OpContext<KernelTensor> *const context, const std
   const auto &shape = addr_list[0]->device_address()->host_shape();
   const auto &size = addr_list[0]->device_address()->GetSize();
   const auto &type = addr_list[0]->device_address()->type_id();
-  const auto &device_name = addr_list[0]->device_name();
+  const auto &device_name = device::GetDeviceNameByType(addr_list[0]->GetDeviceType());
   for (size_t i = 1; i < addr_list.size(); ++i) {
     MS_EXCEPTION_IF_NULL(addr_list[i]);
     MS_EXCEPTION_IF_NULL(addr_list[i]->device_address());
@@ -554,7 +554,7 @@ void CheckDeviceAddressConsist(OpContext<KernelTensor> *const context, const std
                     << " addr2:" << addr_list[i]->device_address().get()
                     << " size:" << addr_list[i]->device_address()->GetSize()
                     << " shape:" << addr_list[i]->device_address()->host_shape()
-                    << " device name:" << addr_list[i]->device_name() << " type"
+                    << " device name:" << device::GetDeviceNameByType(addr_list[i]->GetDeviceType()) << " type"
                     << addr_list[i]->device_address()->type_id() << " for actor:" << actor_name;
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "Failed to merge two device address");
     }
@@ -583,7 +583,8 @@ void ControlActor::MergeDeviceAddress(OpContext<KernelTensor> *const context,
   const auto &shape = addr_list[0]->device_address()->host_shape();
   total_shape.insert(total_shape.end(), shape.begin(), shape.end());
   auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {addr_list[0]->device_address()->device_name(), addr_list[0]->device_address()->device_id()});
+    {device::GetDeviceNameByType(addr_list[0]->device_address()->GetDeviceType()),
+     addr_list[0]->device_address()->device_id()});
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
 
@@ -709,7 +710,7 @@ void ControlActor::ResetState(OpContext<KernelTensor> *const context) {
         continue;
       }
       const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {device_tensor->device_name(), device_tensor->device_id()});
+        {device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->device_id()});
       MS_EXCEPTION_IF_NULL(device_context);
       FreeMemoryByDeviceContext(device_tensor, device_context);
       device_tensor->set_new_ref_count(0);

@@ -24,7 +24,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
-#include "common/device_type.h"
+#include "ir/device_type.h"
 #include "common/device_address.h"
 #include "runtime/device/res_manager/swap_manager.h"
 #include "runtime/device/res_manager/capture_graph.h"
