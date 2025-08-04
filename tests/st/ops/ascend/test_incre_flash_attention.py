@@ -704,7 +704,7 @@ def test_incre_flash_attention_bnsd_fwd_paged_attention_kernel_by_kernel(mode):
     net_forward_test(params)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_incre_flash_attention_bsh_fwd_dynamic():
