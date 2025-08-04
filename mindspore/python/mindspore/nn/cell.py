@@ -1276,26 +1276,26 @@ class Cell(Cell_):
         """
         if ms.communication.management.get_group_size() == 1:
             return
+        if context._get_mode() == context.GRAPH_MODE:
+            shard_fn = Shard()
+            self._shard_fn = shard_fn(self, in_strategy, out_strategy, parameter_plan)
 
-        shard_fn = Shard()
-        self._shard_fn = shard_fn(self, in_strategy, out_strategy, parameter_plan)
-
-        if self._in_strategy is not None:  # pylint: disable=E0203
-            msg = (
-                "For '%s', 'Shard' has been configured more than once. "
-                "The existing in_strategy is %s and the existing out_strategy is %s. "
-                "The new in_strategy %s and out_strategy %s may not take effect. "
-                "It is recommended to configure 'Shard' only once."
-            ) % (
-                self._cell_tag,
-                self._in_strategy,  # pylint: disable=E0203
-                self._out_strategy,  # pylint: disable=E0203
-                shard_fn.in_strategy,
-                shard_fn.out_strategy,
-            )
-            logger.warning(msg)
-        self._in_strategy = shard_fn.in_strategy
-        self._out_strategy = shard_fn.out_strategy
+            if self._in_strategy is not None:  # pylint: disable=E0203
+                msg = (
+                    "For '%s', 'Shard' has been configured more than once. "
+                    "The existing in_strategy is %s and the existing out_strategy is %s. "
+                    "The new in_strategy %s and out_strategy %s may not take effect. "
+                    "It is recommended to configure 'Shard' only once."
+                ) % (
+                    self._cell_tag,
+                    self._in_strategy,  # pylint: disable=E0203
+                    self._out_strategy,  # pylint: disable=E0203
+                    shard_fn.in_strategy,
+                    shard_fn.out_strategy,
+                )
+                logger.warning(msg)
+            self._in_strategy = shard_fn.in_strategy
+            self._out_strategy = shard_fn.out_strategy
         self.in_layout = in_strategy
         self.out_layout = out_strategy
 

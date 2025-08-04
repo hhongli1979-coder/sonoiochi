@@ -183,6 +183,8 @@ def test_cell_shard_1():
     assert output_layout is not None
     output_layout_dict = output_layout.to_dict()
     assert output_layout_dict["tensor_map"] == (0, -1)
+    output_shape = output.shape
+    assert output_shape == (32, 256)
 
 
 def test_cell_shard_2():
