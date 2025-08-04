@@ -21,6 +21,12 @@
 #include "async/async.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
+#include <linux/perf_event.h>
+#include <unistd.h>
+#include <iostream>
+#include <cstring>
+#include <sys/syscall.h>
+#include <sys/ioctl.h>
 
 namespace mindspore {
 namespace runtime {
@@ -31,6 +37,10 @@ void OnMemoryAllocFinish(const AID &from_aid, OpContext<KernelTensor> *const op_
   }
 }
 }  // namespace
+
+static long perf_event_open(struct perf_event_attr *hw_event, pid_t pid, int cpu, int group_fd, unsigned long flags) {
+  return syscall(__NR_perf_event_open, hw_event, pid, cpu, group_fd, flags);
+}
 
 void MemoryManagerActor::AllocateMemory(const std::vector<KernelTensorPtr> *alloc_list,
                                         const DeviceContext *device_context, OpContext<KernelTensor> *const op_context,
@@ -50,7 +60,37 @@ void MemoryManagerActor::AllocateMemory(const std::vector<KernelTensorPtr> *allo
     try {
       bool success = false;
       if (device_tensor->continuous_device_addresses() == nullptr) {
+        struct perf_event_attr pe;
+        int fd;
+        uint64_t cache_misses;
+
+        memset(&pe, 0, sizeof(pe));
+        pe.type = PERF_TYPE_HARDWARE;
+        pe.size = sizeof(pe);
+        pe.config = PERF_COUNT_HW_CACHE_MISSES;
+        pe.disabled = 1;
+        pe.exclude_kernel = 1;  // 排除内核空间事件
+        pe.exclude_hv = 1;      // 排除hypervisor事件
+
+        fd = perf_event_open(&pe, 0, -1, -1, 0);
+        if (fd == -1) {
+          perror("perf_event_open");
+          exit(EXIT_FAILURE);
+        }
+
+        // 启动计数器
+        ioctl(fd, PERF_EVENT_IOC_RESET, 0);
+        ioctl(fd, PERF_EVENT_IOC_ENABLE, 0);
+
         success = device_context->device_res_manager_->AllocateMemory(device_tensor, kDefaultStreamIndex);
+
+        // 停止计数器并读取结果
+        ioctl(fd, PERF_EVENT_IOC_DISABLE, 0);
+        read(fd, &cache_misses, sizeof(cache_misses));
+
+        printf("AllocateMemory Cache misses: %" PRIu64 "\n", cache_misses);
+
+        close(fd);
       } else {
         device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, from_aid.Name(), "ContinuousMemory", "", false);
 
@@ -91,7 +131,37 @@ void MemoryManagerActor::AllocateMemoryHP(const std::vector<KernelTensorPtr> *al
     try {
       bool success = false;
       if (device_tensor->continuous_device_addresses() == nullptr) {
+        struct perf_event_attr pe;
+        int fd;
+        uint64_t cache_misses;
+
+        memset(&pe, 0, sizeof(pe));
+        pe.type = PERF_TYPE_HARDWARE;
+        pe.size = sizeof(pe);
+        pe.config = PERF_COUNT_HW_CACHE_MISSES;
+        pe.disabled = 1;
+        pe.exclude_kernel = 1;  // 排除内核空间事件
+        pe.exclude_hv = 1;      // 排除hypervisor事件
+
+        fd = perf_event_open(&pe, 0, -1, -1, 0);
+        if (fd == -1) {
+          perror("perf_event_open");
+          exit(EXIT_FAILURE);
+        }
+
+        // 启动计数器
+        ioctl(fd, PERF_EVENT_IOC_RESET, 0);
+        ioctl(fd, PERF_EVENT_IOC_ENABLE, 0);
+
         success = device_context->device_res_manager_->AllocateMemory(device_tensor, kDefaultStreamIndex);
+
+        // 停止计数器并读取结果
+        ioctl(fd, PERF_EVENT_IOC_DISABLE, 0);
+        read(fd, &cache_misses, sizeof(cache_misses));
+
+        printf("AllocateMemoryHP Cache misses: %" PRIu64 "\n", cache_misses);
+
+        close(fd);
       } else {
         MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
           << "Allocate continuous memory, device address : " << device_tensor << ".";
