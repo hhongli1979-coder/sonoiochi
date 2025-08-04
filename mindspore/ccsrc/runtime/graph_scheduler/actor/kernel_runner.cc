@@ -36,7 +36,7 @@
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "include/common/runtime_conf/runtime_conf.h"
-#include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
+#include "backend/common/optimizer/dynamic_shape_helper.h"
 #include "kernel/framework_utils.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "utils/compile_config.h"
@@ -339,14 +339,13 @@ void KernelRunner::InitMultiStreamInfo() {
   if (cnode == nullptr) {
     return;
   }
-  constexpr char kRuntimeMc2Event[] = "mc2_event";
   bool match_mc2_pattern = std::string::npos != kernel_->fullname_with_scope().find("_all_gather_matmul") ||
                            std::string::npos != kernel_->fullname_with_scope().find("_matmul_reduce_scatter") ||
                            std::string::npos != kernel_->fullname_with_scope().find("MatmulReduceScatter-") ||
                            std::string::npos != kernel_->fullname_with_scope().find("AllGatherMatmul-") ||
                            std::string::npos != kernel_->fullname_with_scope().find("MatMulAllReduce-");
-  is_mc2_kernel_ = (common::IsEnableRuntimeConfig(common::kRuntimeMultiStream)) &&
-                   !common::IsDisableRuntimeConfig(kRuntimeMc2Event) && match_mc2_pattern;
+  is_mc2_kernel_ = (runtime::IsEnableRuntimeConfig(runtime::kRuntimeMultiStream)) &&
+                   !runtime::IsDisableRuntimeConfig(runtime::kRuntimeMc2Event) && match_mc2_pattern;
 
   auto input0 = cnode->input(kAnfPrimitiveIndex);
   if (IsValueNode<FuncGraph>(input0)) {
@@ -938,7 +937,7 @@ void KernelRunner::CopyInputDeviceTensor(KernelTensorPtr kernel_tensor, size_t i
                                          OpContext<KernelTensor> *const context, bool inference_param) {
   // The ignored input address that is not used in the kernel launch and no need copy.
   MS_EXCEPTION_IF_NULL(kernel_tensor);
-  auto device_tensor = kernel_tensor->device_address().get();
+  auto device_tensor = kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(device_tensor);
   if (!launch_ignored_inputs_.empty() && (std::find(launch_ignored_inputs_.begin(), launch_ignored_inputs_.end(),
                                                     input_index) != launch_ignored_inputs_.end())) {
@@ -962,7 +961,8 @@ void KernelRunner::CopyInputDeviceTensor(KernelTensorPtr kernel_tensor, size_t i
   }
   if (inference_param) {
     MS_LOG(EXCEPTION) << GetAID().Name()
-                      << " not support copy parameter input for parallel dispatch, input index: " << input_index;
+                      << " not support copy parameter input for parallel dispatch, input index: " << input_index
+                      << " input kernel tensor:" << kernel_tensor->ToString();
   }
   uint64_t start_time = 0;
   PROFILER_START(start_time);
@@ -1040,7 +1040,9 @@ void KernelRunner::CopyInputDeviceTensor(KernelTensorPtr kernel_tensor, size_t i
                << " copy from device address:" << kernel_tensor->ToString()
                << " to device address:" << new_kernel_tensor->ToString();
   // Copy from the real parameter to formal parameter and insert the device tensor copy store.
-  if (!Copy(new_device_tensor.get(), device_tensor)) {
+  if (!SyncAllStreamForDeviceAddress(device_tensor->GetDeviceType() == device::DeviceType::kCPU ? new_device_tensor
+                                                                                                : device_tensor) ||
+      !SyncCopy(new_device_tensor, device_tensor, kDefaultStreamIndex)) {
     std::string error_info = "Copy device tensor failed: " + GetAID().Name();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, error_info);
   }
@@ -1826,7 +1828,11 @@ void KernelRunner::RefreshDeviceTensorCopyStore(OpContext<KernelTensor> *const c
         continue;
       }
 
-      if (!Copy(new_kernel_tensor->device_address().get(), input_kernel_tensor->device_address().get())) {
+      if (!SyncAllStreamForDeviceAddress(new_kernel_tensor->device_address()->GetDeviceType() ==
+                                             device::DeviceType::kCPU
+                                           ? input_kernel_tensor->device_address()
+                                           : new_kernel_tensor->device_address()) ||
+          !SyncCopy(new_kernel_tensor->device_address(), input_kernel_tensor->device_address(), kDefaultStreamIndex)) {
         std::string error_info = "Copy input device tensor failed: " + GetAID().Name();
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, error_info);
       }
@@ -1855,7 +1861,11 @@ void KernelRunner::RefreshDeviceTensorCopyStore(OpContext<KernelTensor> *const c
         continue;
       }
 
-      if (!Copy(new_kernel_tensor->device_address().get(), output_kernel_tensor->device_address().get())) {
+      if (!SyncAllStreamForDeviceAddress(new_kernel_tensor->device_address()->GetDeviceType() ==
+                                             device::DeviceType::kCPU
+                                           ? output_kernel_tensor->device_address()
+                                           : new_kernel_tensor->device_address()) ||
+          !SyncCopy(new_kernel_tensor->device_address(), output_kernel_tensor->device_address(), kDefaultStreamIndex)) {
         std::string error_info = "Copy output device tensor failed: " + GetAID().Name();
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, error_info);
       }

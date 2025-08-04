@@ -17,16 +17,13 @@
 #ifndef MINDSPORE_CORE_UTILS_ANF_UTILS_H_
 #define MINDSPORE_CORE_UTILS_ANF_UTILS_H_
 #include <functional>
-#include <set>
 #include <vector>
 #include <string>
 #include <utility>
-#include <memory>
 #include "ir/anf.h"
 #include "ir/dtype.h"
 #include "base/base.h"
 #include "ir/primitive.h"
-#include "utils/hash_map.h"
 
 namespace mindspore {
 constexpr auto kInfer = "DS_Infer";
