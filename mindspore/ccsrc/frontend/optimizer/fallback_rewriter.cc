@@ -196,7 +196,7 @@ class BaseRewriter : protected SimpleRewriter {
     return nullptr;
   }
 
-  virtual void UpdateAbstracts() {
+  void UpdateAbstracts() {
     const auto &nodes = manager_->all_nodes();
     for (const auto &node : nodes) {
       const auto &abs = node->abstract();
@@ -767,6 +767,11 @@ class BeforeOptARewriter : public BaseRewriter {
   }
 
   AbstractBasePtr ConvertAbstract(const AbstractBasePtr &abs, const AnfNodePtr &node) override {
+    if (abs->isa<abstract::AbstractKeywordArg>()) {
+      auto kw_abs = abs->cast_ptr<abstract::AbstractKeywordArg>();
+      return kw_abs->get_arg();
+    }
+
     // AbstractDictionary --> AbstractSequence.
     return ConvertToAbstractSequence(abs, node, 0);
   }
@@ -774,12 +779,14 @@ class BeforeOptARewriter : public BaseRewriter {
   bool ConvertDictToTuple(const AnfNodePtr &node, const FuncGraphPtr &fg) const {
     return !is_dict_output_ && !has_dict_inplace_ && !CheckUserHasPyExecute(node, fg) &&
            !CheckDictUserHasFuncGraph(node, fg);
+    
   }
 
  private:
   bool is_dict_output_{false};
   bool has_dict_inplace_{false};
 };
+
 
 std::pair<AnfNodePtr, AnfNodePtr> ExtractKwargsNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
