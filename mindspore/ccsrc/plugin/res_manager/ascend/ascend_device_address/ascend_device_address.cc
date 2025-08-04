@@ -22,6 +22,7 @@
 #include "graph/types.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "plugin/res_manager/ascend/event/ascend_event.h"
+#include "ir/tensor_new.h"
 #include "ir/dtype/type.h"
 #include "ir/tensor.h"
 #include "abstract/utils.h"
@@ -641,9 +642,9 @@ bool AscendDeviceAddress::SyncDeviceToDeviceWithDiffFormatType(const DeviceSync 
                     << ", device address type: " << TypeIdLabel(src_device_address->type_id());
     (void)host_shape.emplace_back(1);
   }
-  auto host_tensor = std::make_shared<tensor::Tensor>(src_device_address->type_id(), host_shape);
+  auto host_tensor = tensor::from_spec(src_device_address->type_id(), host_shape, device::DeviceType::kCPU);
   MS_EXCEPTION_IF_NULL(host_tensor);
-  auto host_tensor_size = LongToSize(host_tensor->data().nbytes());
+  auto host_tensor_size = LongToSize(host_tensor->DataNBytes());
   auto host_tensor_type = host_tensor->data_type();
   if (!src_device_address->SyncDeviceToHost(host_shape, host_tensor_size, host_tensor_type, host_tensor->data_c())) {
     MS_LOG(ERROR) << "Sync device to device failed at the stage of sync device to intermediate Tensor.";
@@ -1017,9 +1018,10 @@ mindspore::tensor::TensorPtr AscendDeviceAddress::LoadMemToHost(const std::strin
     constexpr int64_t kNumber2 = 2;
     corrected_host_shape.back() *= kNumber2;
   }
-  mindspore::tensor::TensorPtr out_tensor = std::make_shared<tensor::Tensor>(host_type, corrected_host_shape);
+  mindspore::tensor::TensorPtr out_tensor =
+    tensor::from_spec(host_type, corrected_host_shape, device::DeviceType::kCPU);
   MS_EXCEPTION_IF_NULL(out_tensor);
-  size_t host_size = LongToSize(out_tensor->data().nbytes());
+  size_t host_size = LongToSize(out_tensor->DataNBytes());
   if (host_size == 0) {
     MS_LOG(INFO) << "Tensor size is 0 for tensor: " << tensor_name;
     return std::make_shared<mindspore::tensor::Tensor>();

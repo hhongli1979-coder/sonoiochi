@@ -518,6 +518,8 @@ void TreeAdapter::SubprocessExit(int exit_code) {
   // this will break hung by MsgRcv which is in SendBridgeOp / ReceiveBridgeOp
   message_queue.ReleaseQueue();
 
+  MS_LOG(INFO) << "[Independent Dataset Process] The message queue had been released.";
+
   // interrupt all the pipeline thread
   (void)tree_->AllTasks()->interrupt_all();
 
@@ -559,32 +561,6 @@ void TreeAdapter::SubprocessExit(int exit_code) {
   }
 
   MS_LOG(INFO) << "[Independent Dataset Process] The shared memory had been released.";
-
-  // need acquire gil before destroy device
-  GilAcquireWithCheck gil_acquire_with_check;
-
-#if defined(ENABLE_D)
-  // If the main process has exited, the independent dataset process does not need to release the device.
-  auto ms_context = MsContext::GetInstance();
-  if (ms_context != nullptr) {
-    device::DeviceContextKey device_context_key = {ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET),
-                                                   ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)};
-    auto device_context = device::DeviceContextManager::GetInstance().GetDeviceContext(device_context_key.device_name_);
-
-    // destroy the device context when independent dataset exit
-    if (ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice && device_context &&
-        device_context->initialized()) {
-      // Destroy the device context
-      device_context->Destroy();
-    }
-    MS_LOG(INFO) << "Destroy device context successful.";
-  } else {
-    MS_LOG(ERROR) << "Get ms context failed by MsContext::GetInstance()";
-  }
-#endif
-
-  // release the gil
-  py::gil_scoped_release release;
 
   // release the shm queue & message queue for map/batch process
   ReleaseShmAndMsg();
@@ -631,7 +607,7 @@ Status TreeAdapter::LaunchSubprocess() {
     if (message_queue.SerializeStatus(ret) != Status::OK()) {
       MS_LOG(EXCEPTION) << log_prefix << " serialize Status failed.";
     }
-    RETURN_IF_NOT_OK(message_queue.MsgSnd(kWorkerErrorMsg));
+    RETURN_IF_NOT_OK(message_queue.MsgSnd(kWorkerSendDataMsg));
 
     // waiting for the main process get the message
     sleep(kMonitorInterval * kSleepDelays);
@@ -643,6 +619,8 @@ Status TreeAdapter::LaunchSubprocess() {
 
   // The the subprocess should be alive
   const int main_thread_log_interval = 10;
+
+  // sleep interval should be same with the ReceiveBridgeOp monitor & interrupt thread
   const int main_thread_sleep_interval = 1;
   time_t start = time(nullptr);
   while (!tree_->isFinished()) {
@@ -666,7 +644,7 @@ Status TreeAdapter::LaunchSubprocess() {
       if (message_queue.SerializeStatus(ret) != Status::OK()) {
         MS_LOG(EXCEPTION) << log_prefix << " serialize Status failed.";
       }
-      RETURN_IF_NOT_OK(message_queue.MsgSnd(kWorkerErrorMsg));
+      RETURN_IF_NOT_OK(message_queue.MsgSnd(kWorkerSendDataMsg));
 
       // waiting for the main process get the message
       sleep(kMonitorInterval * kSleepDelays);
@@ -816,13 +794,6 @@ Status TreeAdapter::Launch() {
 #endif
 
   RETURN_IF_NOT_OK(tree_->Launch());
-
-#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
-  if (independent_dataset_) {
-    // ignore the SIGCHLD, the independent dataset process will exit successful without to be a defunct status
-    signal(SIGCHLD, SIG_IGN);
-  }
-#endif
 
   launched_ = true;
   return Status::OK();
