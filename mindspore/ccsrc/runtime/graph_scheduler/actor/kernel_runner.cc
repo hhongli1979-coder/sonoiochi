@@ -1742,16 +1742,32 @@ void KernelRunner::ProcessMultiStreamBeforeKernelLaunch(OpContext<KernelTensor> 
 }
 
 void KernelRunner::ProcessMultiStreamAfterKernelLaunch(OpContext<KernelTensor> *const context) {
+  const process_continuous_memory = [](KernelTensorPtr kernel_tensor) {
+    auto device_tensor = kernel_tensor->device_address().get();
+    if (device_tensor != nullptr && device_tensor->continuous_device_addresses() == nullptr) {
+        for (auto addr : (*device_tensor->continuous_device_addresses())) {
+          auto device_address = addr.get();
+          if (device_address != nullptr) {
+            device_address->pointer_ref_count()->set_ref_count(SIZE_MAX);
+            device_address->pointer_ref_count()->set_new_ref_count(SIZE_MAX);
+            device_address->pointer_ref_count()->set_original_ref_count(SIZE_MAX);
+          }
+        }
+      }
+    }
+  };
   if (is_send_node_) {
     for (auto &input : input_kernel_tensors_) {
       input->pointer_ref_count()->set_ref_count(SIZE_MAX);
       input->pointer_ref_count()->set_new_ref_count(SIZE_MAX);
       input->pointer_ref_count()->set_original_ref_count(SIZE_MAX);
+      process_continuous_memory(input);
     }
     for (auto &output : output_kernel_tensors_) {
       output->pointer_ref_count()->set_ref_count(SIZE_MAX);
       output->pointer_ref_count()->set_new_ref_count(SIZE_MAX);
       output->pointer_ref_count()->set_original_ref_count(SIZE_MAX);
+      process_continuous_memory(output);
     }
   }
   auto stream_id = kernel_info_->stream_id();
