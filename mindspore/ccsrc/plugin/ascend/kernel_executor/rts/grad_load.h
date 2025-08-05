@@ -19,7 +19,7 @@
 #include <memory>
 #include <vector>
 
-#include "plugin/device/ascend/kernel/rts/rt_kernel.h"
+#include "plugin/ascend/kernel_executor/rts/rt_kernel.h"
 
 namespace mindspore {
 namespace kernel {
@@ -33,6 +33,7 @@ class GradLoadKernel : public RtKernel {
 };
 
 MS_REG_RTKERNEL(gradload, GradLoadKernel);
+MS_REG_RTKERNEL(gradienttodevice, GradLoadKernel);
 }  // namespace kernel
 }  // namespace mindspore
 

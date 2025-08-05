@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/kernel/rts/grad_load.h"
+#include "plugin/ascend/kernel_executor/rts/grad_load.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "kernel/framework_utils.h"
+#include "runtime/hardware_abstract/kernel_base/graph_fusion/framework_utils.h"
 #include "kernel/ascend/acl_ir/op_api_convert.h"
 
 namespace mindspore {

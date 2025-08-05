@@ -14,11 +14,12 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/kernel/rts/detach.h"
+#include "plugin/ascend/kernel_executor/rts/detach.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "kernel/framework_utils.h"
+#include "runtime/hardware_abstract/kernel_base/graph_fusion/framework_utils.h"
 #include "kernel/ascend/acl_ir/op_api_convert.h"
+#include "plugin/ascend/res_manager/mem_manager/ascend_uvm_hal.h"
 
 namespace mindspore {
 namespace kernel {
@@ -54,14 +55,10 @@ bool DetachKernel::Launch(const std::vector<KernelTensor *> &inputs, const std::
 
   const auto device_ptr = inputs[0]->device_ptr();
   MS_EXCEPTION_IF_NULL(device_ptr);
-  auto src_addr = inputs[0]->device_address();
-  MS_EXCEPTION_IF_NULL(src_addr);
-
-  auto input_device_addr = std::dynamic_pointer_cast<device::DeviceAddress>(src_addr);
   auto sync = device::ascend::ConvertKernelTensor<bool>(inputs[inputs.size() - 1]);
 
-  MS_EXCEPTION_IF_NULL(input_device_addr);
-  return input_device_addr->DetachDevice(device_id_, device_ptr, sync, true);
+  return device::ascend::AscendUvmHal::GetInstance().DetachDevice(device_id_, device_ptr, inputs[0]->size(), sync,
+                                                                  stream_ptr);
 }
 }  // namespace kernel
 }  // namespace mindspore
