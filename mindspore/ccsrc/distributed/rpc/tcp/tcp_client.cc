@@ -119,7 +119,7 @@ bool TCPClient::SendSync(std::unique_ptr<MessageBase> &&msg, size_t *const send_
 
 void TCPClient::SendAsync(std::unique_ptr<MessageBase> &&msg) { (void)tcp_comm_->Send(msg.release(), nullptr, false); }
 
-MessageBase *TCPClient::ReceiveSync(std::unique_ptr<MessageBase> &&msg, uint32_t timeout) {
+MessageBase *TCPClient::ReceiveSync(std::unique_ptr<MessageBase> &&msg, uint32_t timeout, bool *is_send_fail) {
   if (timeout == UINT32_MAX) {
     // This means we should use default ReceiveMsgTimeOut as timeout.
     timeout = receive_timeout_;
@@ -137,10 +137,14 @@ MessageBase *TCPClient::ReceiveSync(std::unique_ptr<MessageBase> &&msg, uint32_t
       MessageBase *message = received_message_;
       return message;
     } else {
-      MS_LOG(WARNING) << "Message receive timeout, Suggest configuring timeout time through MS_RECEIVE_MSG_TIMEOUT.";
+      MS_LOG(WARNING) << "Message receive timeout, Suggest configuring timeout time through MS_RECEIVE_MSG_TIMEOUT or "
+                         "TCPStore Configuration timeout.";
     }
   } else {
     MS_LOG(INFO) << "Failed to send message in ReceiveSync.";
+    if (is_send_fail) {
+      *is_send_fail = true;
+    }
   }
   return NULL_MSG;
 }
