@@ -81,6 +81,7 @@ const char kAllocSimpleTracker[] = "simple_tracker";
 const char kAllocMemoryTrackerPath[] = "memory_tracker_path";
 const char kAllocDefragMemoryStepFreq[] = "defrag_memory_step_freq";
 const char kAllocMemoryPool[] = "older_pool";
+const char kAllocEnableSmallPool[] = "enable_small_pool";
 
 // Runtime dev config.
 const char kRuntimeConf[] = "MS_DEV_RUNTIME_CONF";
