@@ -57,7 +57,6 @@ void RegEvent(py::module *m);
 FRONTEND_EXPORT void RegCommHandle(py::module *m);
 void RegMemory(py::module *m);
 void RegUtils(py::module *m);
-void RegDumpMemory(py::module *m);
 }  // namespace hal
 namespace initializer {
 void RegRandomNormal(py::module *m);
