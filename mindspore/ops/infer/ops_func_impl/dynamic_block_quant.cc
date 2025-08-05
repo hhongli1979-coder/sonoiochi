@@ -25,28 +25,33 @@
 
 namespace mindspore {
 namespace ops {
-  ShapeArray DynamicBlockQuantFuncImpl::InferShape(const PrimitivePtr &primitive,
-                                                   const InferInfoPtrList &input_infos) const {
-    const auto &x_shape = input_infos[kIndex0]->GetShape();
-    auto M = x_shape[kDim0];
-    auto N = x_shape[kDim1];
+    ShapeArray DynamicBlockQuantFuncImpl::InferShape(const PrimitivePtr &primitive,
+                                                    const InferInfoPtrList &input_infos) const {
+      const auto &x_shape = input_infos[kIndex0]->GetShape();
+      auto M = x_shape[kDim0];
+      auto N = x_shape[kDim1];
 
-    auto row_block_size = input_infos[kIndex4]->GetScalarValue<int64_t>().value();
-    auto col_block_size = input_infos[kIndex5]->GetScalarValue<int64_t>().value();
-    auto scale_row_size = static_cast<int64_t>(std::ceil(M / static_cast<float>(row_block_size)));
-    auto scale_col_size = static_cast<int64_t>(std::ceil(N / static_cast<float>(col_block_size)));
-    ShapeVector scale_shape = {scale_row_size, scale_col_size};
+      auto row_block_size = input_infos[kIndex4]->GetScalarValue<int64_t>().value();
+      auto col_block_size = input_infos[kIndex5]->GetScalarValue<int64_t>().value();
+      auto scale_row_size = static_cast<int64_t>(std::ceil(M / static_cast<float>(row_block_size)));
+      auto scale_col_size = static_cast<int64_t>(std::ceil(N / static_cast<float>(col_block_size)));
+      ShapeVector scale_shape = {scale_row_size, scale_col_size};
 
-    ShapeArray shapes_list;
-    (void)shapes_list.emplace_back(x_shape);
-    (void)shapes_list.emplace_back(scale_shape);
+      ShapeArray shapes_list;
+      (void)shapes_list.emplace_back(x_shape);
+      (void)shapes_list.emplace_back(scale_shape);
 
-    return shapes_list;
+      return shapes_list;
   }
-  std::vector<TypeId> DynamicBlockQuantFuncImpl::InferType(const PrimitivePtr &primitive,
-                                                           const InferInfoPtrList &input_infos) const {
-    auto dst_typeid = static_cast<TypeId>(input_infos[kIndex3]->GetScalarValue<int64_t>().value());
-    return {dst_typeid, kNumberTypeFloat32};
+    std::vector<TypeId> DynamicBlockQuantFuncImpl::InferType(const PrimitivePtr &primitive,
+                                                            const InferInfoPtrList &input_infos) const {
+      TypeId dst_typeid;
+      const auto &dtype_info = input_infos[kIndex3];
+      if (!dtype_info->IsNone())
+        dst_typeid = static_cast<TypeId>(dtype_info->GetScalarValue<int64_t>().value());
+      else
+        dst_typeid = kNumberTypeFloat8E5M2;
+      return {dst_typeid, kNumberTypeFloat32};
   }
 }
 }

@@ -32,13 +32,13 @@ namespace kernel {
 namespace pyboost {
   void DynamicBlockQuantAscendCustomize(
     const std::shared_ptr<OpRunner> &op, const TensorPtr &x,
-    const FP32ImmPtr &min_scale, const StringImmPtr &round_mode, const Int64ImmPtr &dst_type,
+    const FP32ImmPtr &min_scale, const StringImmPtr &round_mode, const std::optional<Int64ImmPtr> &dst_type,
     const Int64ImmPtr &row_block_size, const Int64ImmPtr &col_block_size) {
         OpRunner::InferOpOutput(op, x, min_scale, round_mode, dst_type, row_block_size, col_block_size);
         float min_scale_imm = GetValue<float>(min_scale);
         std::string round_mode_imm = GetValue<std::string>(round_mode);
-        int64_t ms_dst_type_imm = GetValue<int64_t>(dst_type);
-        auto acl_dst_type_imm = mindspore::device::ascend::AclConverter::ConvertType(static_cast<TypeId>(ms_dst_type_imm));
+        TypeId ms_dst_type = dst_type.has_value() ? static_cast<TypeId>(GetValue<int64_t>(dst_type.value())) : kNumberTypeFloat8E5M2;
+        auto acl_dst_type_imm = mindspore::device::ascend::AclConverter::ConvertType(ms_dst_type);
         int64_t row_block_size_imm = GetValue<int64_t>(row_block_size);
         int64_t col_block_size_imm = GetValue<int64_t>(col_block_size);
 
