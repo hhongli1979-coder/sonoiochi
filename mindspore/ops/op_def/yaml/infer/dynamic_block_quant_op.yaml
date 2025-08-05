@@ -11,7 +11,7 @@ dynamic_block_quant:
       default: "'rint'"
     dst_type:
       dtype: TypeId
-      default: mstype.float8_e5m2
+      default: None
       arg_handler: dtype_to_type_id
     row_block_size:
       dtype: int
