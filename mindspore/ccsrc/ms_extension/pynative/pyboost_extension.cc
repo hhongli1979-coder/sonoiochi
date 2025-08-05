@@ -57,12 +57,6 @@ MemBlock::MemBlock(const mindspore::device::DeviceContext *device_context, size_
 }
 
 MemBlock::~MemBlock() { device_context_->device_res_manager_->FreeMemory(ptr_); }
-
-std::string GetDeviceTarget() {
-  auto msctx = mindspore::MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(msctx);
-  return msctx->get_param<std::string>(mindspore::MsCtxParam::MS_CTX_DEVICE_TARGET);
-}
 }  // namespace inner
 
 namespace pynative {
@@ -73,7 +67,6 @@ void PyboostRunner::Run(const std::vector<Tensor> &inputs, const std::vector<Ten
 }
 
 void PyboostRunner::_Run() {
-  _device_context_ = mindspore::runtime::OpRunner::GetDeviceContext(inner::GetDeviceTarget());
   this->_PrepareStream();
   this->_PrepareDeviceAddress();
   PyBoostUtils::DispatchRun(std::make_shared<mindspore::runtime::PyBoostDeviceTask>([runner = shared_from_this()]() {
