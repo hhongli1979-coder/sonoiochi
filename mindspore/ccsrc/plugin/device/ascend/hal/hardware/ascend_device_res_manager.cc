@@ -28,7 +28,6 @@
 #include <numeric>
 
 #include "plugin/res_manager/ascend/mbuf_manager/mbuf_receive_manager.h"
-#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
 #include "plugin/device/ascend/hal/special/parameter_replication.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
@@ -59,8 +58,6 @@ void AscendDeviceResManager::Destroy() {
   if (!initialized_) {
     return;
   }
-  // To avoid call aclrtProcessReport after process exit, we should to clear all callback threads first.
-  AscendStreamMng::GetInstance().Clear();
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
   (void)ascend_res_manager_->DestroyAllEvents();
   ascend_res_manager_->Destroy();
@@ -226,11 +223,6 @@ DeviceAddressPtr AscendDeviceResManager::CreateDeviceAddress(void *ptr, size_t s
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
   return ascend_res_manager_->CreateDeviceAddress(ptr, size, shape_vector, format, type_id, device_name, device_id,
                                                   stream_id, user_data);
-}
-
-bool AscendDeviceResManager::Copy(void *dst, const void *src, uint64_t size, CopyType kind, size_t stream_id) const {
-  MS_EXCEPTION_IF_NULL(ascend_res_manager_);
-  return ascend_res_manager_->Copy(dst, src, size, kind, stream_id);
 }
 
 bool AscendDeviceResManager::LoadCollectiveCommLib() {
@@ -461,11 +453,6 @@ void AscendDeviceResManager::StopDevice(int32_t device_id) {
 void *AscendDeviceResManager::GetCopyDataStream() const {
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
   return ascend_res_manager_->GetCopyDataStream();
-}
-
-std::shared_ptr<AddressAllocator> AscendDeviceResManager::pin_mem_allocator() const {
-  MS_EXCEPTION_IF_NULL(ascend_res_manager_);
-  return ascend_res_manager_->GetPinMemAllocator();
 }
 
 }  // namespace ascend

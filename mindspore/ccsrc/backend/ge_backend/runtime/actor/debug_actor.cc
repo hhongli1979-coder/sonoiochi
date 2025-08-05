@@ -90,10 +90,10 @@ void DebugActor::DebugOnStepEnd(OpContext<KernelTensor> *const, const AID *, int
   auto &hookDebugger = dump::HookDebugger::GetInstance();
   if (hookDebugger.IsHookerEnabled()) {
     MS_LOG(INFO) << "On step end, hookdebugger is enable.";
-    res_manager->SyncAllStreams(false);
+    res_manager->SyncAllStreams();
     hookDebugger.HookOnStepEnd();
   }
-  res_manager->SyncAllStreams(false);
+  res_manager->SyncAllStreams();
 }
 void DebugActor::Finalize() {}
 }  // namespace runtime

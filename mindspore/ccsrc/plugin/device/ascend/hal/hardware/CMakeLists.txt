@@ -11,14 +11,13 @@ file(GLOB_RECURSE MS_HARDWARE_910B RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "ge_memory_allocator.cc"
         "ge_memory_manager.cc"
         "ge_graph_executor.cc"
-        "ascend_kernel_executor.cc"
+        "ge_kernel_executor.cc"
         "ge_utils.cc"
-        "ascend_graph_optimization.cc"
+        "ge_graph_optimization.cc"
         "acl_somas.cc"
         "acl_stream_assign.cc"
         "gpto.cc"
         "stress_detect.cc"
-        "ascend_device_address_maker.cc"
         )
 
 set_property(SOURCE ${MS_HARDWARE_910B} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_DEVICE)

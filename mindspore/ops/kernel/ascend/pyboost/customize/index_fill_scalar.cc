@@ -34,31 +34,31 @@ tensor::TensorPtr IndexFillScalarAscendCustomize(const std::shared_ptr<OpRunner>
 
   auto dim_imm = GetValue<int64_t>(dim);
   std::vector<int64_t> index_vector;
-  auto index_cpu = index->cpu();
-  TypeId tensor_type_id = static_cast<TypeId>(index_cpu->data_type_c());
-  size_t elem_num = index_cpu->DataSize();
+  index->data_sync();
+  TypeId tensor_type_id = static_cast<TypeId>(index->data_type_c());
+  size_t elem_num = index->DataSize();
   if (tensor_type_id == TypeId::kNumberTypeInt64) {
-    const int64_t *elem_ptr = static_cast<const int64_t *>(index_cpu->data_c());
+    int64_t *elem_ptr = static_cast<int64_t *>(index->data_c());
     for (size_t i = 0; i < elem_num; i++) {
       index_vector.push_back(elem_ptr[i]);
     }
   } else if (tensor_type_id == TypeId::kNumberTypeInt32) {
-    const int32_t *elem_ptr = static_cast<const int32_t *>(index_cpu->data_c());
+    int32_t *elem_ptr = static_cast<int32_t *>(index->data_c());
     for (size_t i = 0; i < elem_num; i++) {
       index_vector.push_back(elem_ptr[i]);
     }
   } else if (tensor_type_id == TypeId::kNumberTypeInt16) {
-    const int16_t *elem_ptr = static_cast<const int16_t *>(index_cpu->data_c());
+    int16_t *elem_ptr = static_cast<int16_t *>(index->data_c());
     for (size_t i = 0; i < elem_num; i++) {
       index_vector.push_back(elem_ptr[i]);
     }
   } else if (tensor_type_id == TypeId::kNumberTypeInt8) {
-    const int8_t *elem_ptr = static_cast<const int8_t *>(index_cpu->data_c());
+    int8_t *elem_ptr = static_cast<int8_t *>(index->data_c());
     for (size_t i = 0; i < elem_num; i++) {
       index_vector.push_back(elem_ptr[i]);
     }
   } else if (tensor_type_id == TypeId::kNumberTypeUInt8) {
-    const uint8_t *elem_ptr = static_cast<const uint8_t *>(index_cpu->data_c());
+    uint8_t *elem_ptr = static_cast<uint8_t *>(index->data_c());
     for (size_t i = 0; i < elem_num; i++) {
       index_vector.push_back(elem_ptr[i]);
     }
@@ -67,7 +67,7 @@ tensor::TensorPtr IndexFillScalarAscendCustomize(const std::shared_ptr<OpRunner>
   }
 
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input);
-  PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
+  PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
   PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input, dim_imm, index_vector, value]() {

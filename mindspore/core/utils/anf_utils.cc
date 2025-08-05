@@ -21,6 +21,7 @@
 #include <algorithm>
 #include "ir/core_ops_primitive.h"
 #include "utils/trace_base.h"
+#include "utils/hash_map.h"
 #include "utils/os.h"
 #include "utils/ms_context.h"
 

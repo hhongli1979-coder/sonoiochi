@@ -81,6 +81,8 @@ void AscendVmmAdapter::ClearAllMemory() {
   vmm_map_.clear();
 }
 
+AscendVmmAdapter::~AscendVmmAdapter() { ClearAllMemory(); }
+
 namespace {
 void MoveBackMappedHandle(std::map<DeviceMemPtr, aclrtDrvMemHandle> *mapped_vmm_handle,
                           std::map<DeviceMemPtr, aclrtDrvMemHandle> *vmm_map,
@@ -189,7 +191,8 @@ size_t AscendVmmAdapter::MmapDeviceMem(const size_t size, const DeviceMemPtr add
     iter++;
   }
 
-  static bool enable_trace_mem = memory::mem_pool::IsEnableMemTrack();
+  static bool enable_trace_mem = common::IsEnableAllocConfig(common::kAllocMemoryTracker) ||
+                                 !common::GetAllocConfigValue(common::kAllocMemoryTrackerPath).empty();
   if (enable_trace_mem) {
     MS_LOG(INFO) << "Total physical memory handle size : " << physical_handle_size_ << ".";
   }

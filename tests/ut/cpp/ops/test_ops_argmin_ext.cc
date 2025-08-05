@@ -15,7 +15,6 @@
  */
 #include <vector>
 #include "ops/test_ops_cmp_utils.h"
-#include "ir/tensor_new.h"
 #include "ir/dtype/number.h"
 #include "infer/ops_func_impl/argmin_ext.h"
 #include "ops/test_value_utils.h"
@@ -67,7 +66,7 @@ class TestArgMinExtSimple : public TestOps, public testing::WithParamInterface<A
 
 TEST_P(TestArgMinExtSimple, simple_infer) {
   const auto &param = GetParam();
-  auto x = tensor::from_spec(param.input_dtype->type_id(), param.input_shape, device::DeviceType::kCPU);
+  auto x = std::make_shared<tensor::Tensor>(param.input_dtype->type_id(), param.input_shape);
   auto dim = param.dim->ToAbstract();
   auto keepdim = param.keepdim->ToAbstract();
 

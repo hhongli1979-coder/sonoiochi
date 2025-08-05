@@ -261,8 +261,7 @@ class _AutoIdentifyDynamicShape:
                 return False
         return True
 
-    @staticmethod
-    def _is_invalid_shape(shape):
+    def _is_invalid_shape(self, shape):
         """Check if input shape is valid"""
         return is_shape_unknown(shape) or not shape
 

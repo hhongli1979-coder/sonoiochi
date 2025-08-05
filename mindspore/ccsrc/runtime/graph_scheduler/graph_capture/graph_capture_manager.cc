@@ -170,7 +170,7 @@ void GraphCaptureManager::Reset(const DeviceContext *device_context) {
 
 bool GraphCaptureManager::LaunchAllKernelsWithCapture(OpContext<KernelTensor> *const context,
                                                       const std::vector<KernelRunnerPtr> &kernel_runners,
-                                                      SuperKernelActor *super_kernel_actor, bool hp_mode) {
+                                                      SuperKernelActor *super_kernel_actor) {
   MS_LOG(INFO) << "Begin launch all kernels with capture graph.";
   size_t executor_num = executors_.size();
   for (size_t i = 0; i < executor_num; i++) {
@@ -189,7 +189,7 @@ bool GraphCaptureManager::LaunchAllKernelsWithCapture(OpContext<KernelTensor> *c
           continue;
         }
 
-        if (!super_kernel_actor->LaunchKernel(context, kernel_runner, hp_mode, true)) {
+        if (!super_kernel_actor->LaunchKernel(context, kernel_runner, true)) {
           MS_LOG(ERROR) << "Launch kernel in capture mode failed: " << kernel_runner->kernel()->fullname_with_scope();
           return false;
         }
@@ -202,7 +202,7 @@ bool GraphCaptureManager::LaunchAllKernelsWithCapture(OpContext<KernelTensor> *c
       auto &kernel_runner = kernel_runners[executor.second];
       MS_LOG(DEBUG) << "Begin launch kernel, executor order index: " << executor.second
                     << ", kernel: " << kernel_runner->kernel()->fullname_with_scope();
-      if (!super_kernel_actor->LaunchKernel(context, kernel_runner, hp_mode, true)) {
+      if (!super_kernel_actor->LaunchKernel(context, kernel_runner, true)) {
         MS_LOG(ERROR) << "Launch kernel failed: " << kernel_runner->kernel()->fullname_with_scope();
         return false;
       }
@@ -214,7 +214,7 @@ bool GraphCaptureManager::LaunchAllKernelsWithCapture(OpContext<KernelTensor> *c
 
 bool GraphCaptureManager::LaunchAllKernelsWithReplayGraph(OpContext<KernelTensor> *const context,
                                                           const std::vector<KernelRunnerPtr> &kernel_runners,
-                                                          SuperKernelActor *super_kernel_actor, bool hp_mode) {
+                                                          SuperKernelActor *super_kernel_actor) {
   MS_LOG(INFO) << "Begin launch all kernels with replay graph.";
   size_t executor_num = executors_.size();
   for (size_t i = 0; i < executor_num; i++) {
@@ -224,7 +224,7 @@ bool GraphCaptureManager::LaunchAllKernelsWithReplayGraph(OpContext<KernelTensor
       capture_graphs_[executor.second]->ExecuteCaptureGraph(0);
     } else {
       auto &kernel_runner = kernel_runners[executor.second];
-      if (!super_kernel_actor->LaunchKernel(context, kernel_runner, hp_mode, true)) {
+      if (!super_kernel_actor->LaunchKernel(context, kernel_runner, true)) {
         MS_LOG(ERROR) << "Launch kernel failed: " << kernel_runner->kernel()->fullname_with_scope();
         return false;
       }
@@ -329,7 +329,7 @@ void GraphCaptureManager::FetchAllInputsBeforeCaptureGraph(
                                                         kernel_actor->GetAID().Name(), fix_device_tensor->GetSize());
           }
         }
-        if (!AsyncCopy(fix_device_tensor, device_tensor, stream_id)) {
+        if (!AsyncCopy(fix_device_tensor.get(), device_tensor.get(), stream_id)) {
           MS_LOG(EXCEPTION) << "Async copy failed, src kernel tensor: " << kernel_tensor->ToString()
                             << ", dst kernel tensor: " << fix_kernel_tensor->ToString();
         }
@@ -386,7 +386,7 @@ void GraphCaptureManager::UpdateFixAddressBeforeReplayGraph(
         device_tensor->type_id() != real_input_info->type_id_) {
       MS_EXCEPTION(RuntimeError) << "Does not support heterogeneous scenarios";
     }
-    if (!AsyncCopy(fix_kernel_tensor->device_address(), device_tensor, stream_id)) {
+    if (!AsyncCopy(fix_kernel_tensor->device_address().get(), device_tensor.get(), stream_id)) {
       MS_LOG(EXCEPTION) << "Async copy failed, src kernel tensor: " << kernel_tensor->ToString()
                         << ", dst kernel tensor: " << fix_kernel_tensor->ToString();
     }

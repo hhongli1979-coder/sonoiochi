@@ -15,7 +15,6 @@
  */
 #include <vector>
 #include <memory>
-#include "ir/tensor_new.h"
 #include "common/common_test.h"
 #include "ir/dtype/type.h"
 #include "ir/primitive.h"
@@ -58,7 +57,7 @@ TEST_P(TestSinh, sinh_dyn_shape) {
   ASSERT_TRUE(*output_dtype == *expect_dtype);
 
   // simple infer
-  auto input_value = tensor::from_spec(dtype_param.input_type->type_id(), shape_param.input_shape, device::DeviceType::kCPU);
+  auto input_value = std::make_shared<tensor::Tensor>(dtype_param.input_type->type_id(), shape_param.input_shape);
   auto expect_shape_simple_infer = {shape_param.output_shape};
   auto expect_dtype_simple_infer = {dtype_param.output_type};
   DoFuncImplSimpleInferAndCompare<SinhFuncImpl>(kNameSinh, {input_value}, {expect_shape_simple_infer},

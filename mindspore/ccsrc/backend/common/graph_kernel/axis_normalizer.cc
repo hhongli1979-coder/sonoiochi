@@ -22,7 +22,6 @@
 #include "backend/common/graph_kernel/adapter/callback_impl.h"
 #include "backend/common/graph_kernel/graph_kernel_helper.h"
 #include "include/common/utils/anfalgo.h"
-#include "ir/tensor_new.h"
 #include "ir/scalar.h"
 #include "ir/tensor.h"
 #include "mindspore/ops/op_def/array_ops.h"
@@ -118,7 +117,7 @@ bool AxisNormalizer::Process(const AnfNodePtr &graph_kernel_node) const {
       changed = true;
       std::sort(axis_vec.begin(), axis_vec.end());
       ValuePtr new_axis_value = nullptr;
-      new_axis_value = tensor::from_vector(axis_vec);
+      new_axis_value = std::make_shared<tensor::Tensor>(axis_vec);
       auto new_axis_node = std::make_shared<ValueNode>(new_axis_value);
       new_axis_node->set_abstract(new_axis_value->ToAbstract());
       Callback::Instance()->SetBasicNodeKernelInfo(

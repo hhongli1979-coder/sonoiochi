@@ -29,7 +29,6 @@
 #include <unordered_map>
 #include "utils/hash_map.h"
 #include "include/backend/kernel_graph.h"
-#include "include/backend/kernel_info.h"
 
 namespace mindspore {
 namespace ge_backend {

@@ -23,7 +23,6 @@
 #include <queue>
 #include <mutex>
 #include <utility>
-#include "ir/tensor_new.h"
 #include "plugin/res_manager/ascend/ascend_device_address/ascend_device_address.h"
 #include "plugin/res_manager/ascend/dvm/dvm.h"
 #include "mindspore/core/include/ir/tensor.h"
@@ -94,9 +93,9 @@ class LazyFusionKernelAscend : public dvm::Kernel {
   void Output(const TensorPtr &tensor, dvm::NDObject *obj);
 
   TensorPtr Output(dvm::NDObject *obj, TypeId dtype, const ShapeVector &shape) {
-    auto tensor = tensor::from_spec(dtype, shape, device::DeviceType::kNone);
+    auto tensor = std::make_shared<tensor::Tensor>(dtype, shape);
     runtime::DeviceAddressUtils::CreateOutputTensorAddress(device_context_, stream_id_, tensor,
-                                                           LongToSize(tensor->DataNBytes()));
+                                                           LongToSize(tensor->data().nbytes()));
     Output(tensor, obj);
     return tensor;
   }

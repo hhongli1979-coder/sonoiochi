@@ -23,7 +23,6 @@
 #include <utility>
 #include <memory>
 #include <algorithm>
-#include "ir/tensor_new.h"
 #include "kernel/ascend/acl_ir/acl_utils.h"
 #include "plugin/res_manager/ascend/op_adapter/op_adapter_util.h"
 #include "common/kernel.h"
@@ -362,9 +361,9 @@ class AttrToInputConverter : public AttrHelper<AttrToInputConverter> {
 
   template <typename T>
   void ConvertValue(const ValuePtr &value, const AttrDeclType<T> &, TensorParams *) {
-    auto tensor = tensor::from_scalar(GetValue<T>(value));
+    auto tensor = std::make_shared<tensor::Tensor>(GetValue<T>(value));
     auto tensor_data_ptr = tensor->data_c();
-    auto size = static_cast<size_t>(tensor->DataNBytes());
+    auto size = static_cast<size_t>(tensor->data().nbytes());
     data_.resize(size);
     if (memcpy_s(data_.data(), size, tensor_data_ptr, size) != EOK) {
       MS_LOG(EXCEPTION) << "memcpy of listlistint failed in attr convert to acl input.";
