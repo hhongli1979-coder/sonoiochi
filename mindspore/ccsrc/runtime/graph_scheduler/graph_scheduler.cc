@@ -329,16 +329,10 @@ bool CheckInputOptimizeCondition(const GraphCompilerInfo &graph_compiler_info) {
     return false;
   }
 
-  if (ms_context->get_param<bool>(MS_ENV_FLATTEN_WEIGHT)) {
-    MS_LOG(DEBUG) << "Flatten weight is not supported, enable input optimize failed.";
-    return false;
-  }
-
   for (const auto &graph : graphs) {
     MS_EXCEPTION_IF_NULL(graph);
-    // Do not support any type currently.
-    if (graph->is_any_type_input() || !graph->enable_input_optimize()) {
-      MS_LOG(DEBUG) << "Any type is not supported, enable input optimize failed.";
+    if (!graph->enable_input_optimize()) {
+      MS_LOG(DEBUG) << "Disable input optimize.";
       return false;
     }
   }
@@ -415,31 +409,19 @@ bool CheckKbkSubGraphExecConditon(const std::vector<KernelGraphPtr> &graphs) {
   for (const auto &graph : graphs) {
     MS_EXCEPTION_IF_NULL(graph);
     // Note: Kbk sub graph mode doesn't support Fallback feature currently.
-    if (!graph->enable_kbk_sub_graph_execute() ||
-        (graph->RunMode() != device::RunMode::kKernelMode && graph->inline_sub_graph_kernels().empty())) {
+    if (graph->RunMode() != device::RunMode::kKernelMode && graph->inline_sub_graph_kernels().empty() &&
+        !graph->is_any_type_input()) {
       MS_LOG(INFO) << "Disable kbk sub graph mode for graph: " << graph->ToString()
-                   << ", has PyExecute(fallback) kernel: " << !graph->enable_kbk_sub_graph_execute()
                    << ", graph mode: " << device::run_mode_to_name_map.at(graph->RunMode())
                    << ", has inline sub graph: " << !(graph->inline_sub_graph_kernels().empty());
       return false;
     }
   }
 
-  auto IsFallBackKernel = [](const CNodePtr &kernel) {
-    MS_EXCEPTION_IF_NULL(kernel);
-    return common::AnfAlgo::GetCNodeName(kernel) == "PyExecute";
-  };
-
-  // Note: Kbk sub graph mode doesn't support 'RpcSend, RpcRecv, PyExecute' currently.
-  auto IsKernelNotSupportKbkSubGraphMode = [&IsFallBackKernel](const CNodePtr &kernel) {
-    MS_EXCEPTION_IF_NULL(kernel);
-    return (IsRpcActor(kernel) || IsFallBackKernel(kernel));
-  };
-
   for (const auto &graph : graphs) {
     MS_EXCEPTION_IF_NULL(graph);
     if (std::any_of(graph->execution_order().begin(), graph->execution_order().end(),
-                    [&](const CNodePtr &kernel) { return IsKernelNotSupportKbkSubGraphMode(kernel); })) {
+                    [&](const CNodePtr &kernel) { return IsRpcActor(kernel); })) {
       MS_LOG(INFO) << "Disable kbk sub graph mode for graph: " << graph->ToString()
                    << ", kbk sub graph mode doesn't support 'RpcSend', 'RpcRecv', 'PyExecute' currently.";
       return false;
@@ -523,9 +505,11 @@ void FetchContinuousMemoryInfo(const CNodePtr &node, bool is_input) {
   if (is_input) {
     const auto &intput_sizes = AnfAlgo::GetNodeInputSizeList(node);
     for (size_t i = 0; i < intput_sizes.size(); ++i) {
-      const auto &device_tensor = AnfAlgo::GetPrevNodeMutableOutputAddr(node, i, false);
+      const auto &kernel_tensor = AnfAlgo::GetPrevNodeOutputKernelTensor(node, i, false);
+      MS_EXCEPTION_IF_NULL(kernel_tensor);
+      auto device_tensor = kernel_tensor->device_address();
       MS_EXCEPTION_IF_NULL(device_tensor);
-      device_tensor->set_continuous_device_addresses(continuous_device_addresses);
+      kernel_tensor->set_continuous_device_addresses(continuous_device_addresses);
       continuous_device_addresses->emplace_back(std::weak_ptr<device::DeviceAddress>(device_tensor));
     }
   } else {
@@ -533,9 +517,11 @@ void FetchContinuousMemoryInfo(const CNodePtr &node, bool is_input) {
     MS_EXCEPTION_IF_NULL(kernel_mod);
     const auto &output_sizes = kernel_mod->GetOutputSizeList();
     for (size_t i = 0; i < output_sizes.size(); ++i) {
-      const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(node, i, false);
+      const auto &kernel_tensor = AnfAlgo::GetOutputKernelTensor(node, i, false);
+      MS_EXCEPTION_IF_NULL(kernel_tensor);
+      auto device_tensor = kernel_tensor->device_address();
       MS_EXCEPTION_IF_NULL(device_tensor);
-      device_tensor->set_continuous_device_addresses(continuous_device_addresses);
+      kernel_tensor->set_continuous_device_addresses(continuous_device_addresses);
       continuous_device_addresses->emplace_back(std::weak_ptr<device::DeviceAddress>(device_tensor));
     }
   }
@@ -1495,8 +1481,7 @@ void GraphScheduler::BindCoreForRuntimeThread(ActorThreadPool *thread_pool) cons
   } else {
     std::vector<pthread_t> threads;
     GetRuntimeThreadIds(thread_pool, &threads);
-    const auto &actor_thread_fix_bind =
-      common::GetConfigValue(common::kRuntimeConf, common::kRuntimeActorThreadFixBind);
+    const auto &actor_thread_fix_bind = runtime::GetRuntimeConfigValue(runtime::kRuntimeActorThreadFixBind);
     thread_pool->APIThreadPoolSetAffinity(threads, cpu_list, actor_thread_fix_bind);
   }
   is_bind_core_ = true;
@@ -1867,9 +1852,6 @@ void GraphScheduler::ProcessContinuousMemoryInfo(const ActorSetPtr &actor_set,
 
       auto &execution_order = graph->execution_order();
       for (auto &kernel : execution_order) {
-        if (common::AnfAlgo::GetCNodeName(kernel) == kFlattenConcatOpName) {
-          graph_compiler_info.exist_flatten_concat_ = true;
-        }
         if (!AnfAlgo::IsNeedContinuesMemoryOp(kernel)) {
           continue;
         }
@@ -2468,6 +2450,50 @@ bool IsNeedLinkForFirstInput(const CNodePtr &cnode,
 }
 }  // namespace
 
+void GraphScheduler::LinkControlArrowForAnyTypeKernelActor(AbstractActor *to_actor, const AnfNodePtr &input_node,
+                                                           const KernelGraphPtr &graph,
+                                                           const ControlNodeParserPtr &parser) const {
+  MS_EXCEPTION_IF_NULL(to_actor);
+  MS_EXCEPTION_IF_NULL(input_node);
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(parser);
+  if ((to_actor->type() != KernelTransformType::kAnyTypeKernelActor &&
+       to_actor->type() != KernelTransformType::kSuperKernelActor) ||
+      !IsInternalParameter(input_node, graph)) {
+    return;
+  }
+  auto front_output_with_index = graph->GetOriginFrontNodeByInternalParameter(input_node);
+  MS_EXCEPTION_IF_NULL(front_output_with_index.first);
+  if (IsTakenOverByControlFlow(front_output_with_index.first, graph, parser)) {
+    MS_LOG(DEBUG) << "Skip in control flow from node:" << front_output_with_index.first->DebugString()
+                  << " is not in the graph:" << graph->ToString();
+    return;
+  }
+  const auto &iter = graph_output_to_actor_.find(front_output_with_index);
+  if (iter == graph_output_to_actor_.end()) {
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, front_output_with_index.first)
+      << "#dmsg#Runtime error info:#dmsg#Can't find graph output by front node:"
+      << front_output_with_index.first->DebugString();
+  }
+  const auto &backend_from_kernel = iter->second.second.first;
+  if (backend_from_kernel == nullptr) {
+    MS_LOG(DEBUG) << "Cannot get backend node by:" << front_output_with_index.first->DebugString()
+                  << " to actor:" << to_actor->GetAID();
+    return;
+  }
+  const auto &from_graph = backend_from_kernel->func_graph();
+  if (from_graph == nullptr) {
+    MS_LOG(DEBUG) << "Cannot get funcgraph by:" << backend_from_kernel->DebugString()
+                  << " to actor:" << to_actor->GetAID();
+    return;
+  }
+  const auto &from_actor = FetchActor(from_graph->ToString() + kSuperKernelActorNameSuffix);
+  if (from_actor != nullptr) {
+    MS_LOG(DEBUG) << "Add control arrow from:" << from_actor->GetAID() << " to actor:" << to_actor->GetAID();
+    SchedulerHelper::AddControlArrow(from_actor, to_actor);
+  }
+}
+
 void GraphScheduler::LinkDataArrowInSinkMode(const KernelGraphPtr &graph, const GraphCompilerInfo &graph_compiler_info,
                                              std::vector<AbstractActor *> *const auto_monad_actors) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -2491,6 +2517,7 @@ void GraphScheduler::LinkDataArrowInSinkMode(const KernelGraphPtr &graph, const 
       MS_LOG(INFO) << "The graph:" << graph->graph_id()
                    << " has abstract monad input node:" << input_node->DebugString() << ", input index:" << node_index;
       LinkControlArrowByAutoMonad(to_actor, input_node, graph);
+      LinkControlArrowForAnyTypeKernelActor(to_actor, input_node, graph, parser);
     }
     // No data arrow for monad input.
     if (HasAbstractMonad(input_node)) {
@@ -2734,7 +2761,7 @@ DeviceContext *GetFromActorDeviceContext(AbstractActor *const from_actor, Abstra
       AnfAlgo::GetMutableOutputAddr(from_kernel_with_output_idx.first, from_kernel_with_output_idx.second, false);
     MS_EXCEPTION_IF_NULL(device_tensor);
     from_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {device_tensor->device_name(), device_tensor->device_id()});
+      {device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->device_id()});
     return from_device_context;
   }
   auto position = from_actor->FetchNodePosition({from_kernel_with_output_idx.first, 0});
@@ -3086,6 +3113,9 @@ void GraphScheduler::LinkControlArrowByAutoMonad(
   // Get the real depend input by monad node which needs to link the control arrow.
   std::vector<AnfNodePtr> real_depend_inputs = FetchRealDependInput(input_anfnode, cnode_to_monad_inputs);
   for (const auto &real_depend_input : real_depend_inputs) {
+    MS_EXCEPTION_IF_NULL(real_depend_input);
+    MS_LOG(DEBUG) << "Add real depend node:" << real_depend_input->DebugString()
+                  << " by input node:" << input_anfnode->DebugString();
     auto real_depend_input_with_idx =
       common::AnfAlgo::VisitKernelWithReturnType(real_depend_input, 0, false, return_types);
     MS_EXCEPTION_IF_NULL(real_depend_input_with_idx.first);
@@ -3521,7 +3551,7 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(OutputActor *to_actor,
           auto device_tensor = AnfAlgo::GetMutableOutputAddr(real_from_kernel, real_from_index, false);
           MS_EXCEPTION_IF_NULL(device_tensor);
           auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-            {device_tensor->device_name(), device_tensor->device_id()});
+            {device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->device_id()});
           SchedulerHelper::AddResultParameter(from_actor, to_actor, front_output_with_index, device_context,
                                               output_position);
         } else {

@@ -924,22 +924,6 @@ AnfNodeIndexSet PipelineTransformer::GetParameterLoadUsers(const AnfNodePtr &nod
   return users;
 }
 
-static bool IsFreezedGradGraph(const AnfNodePtr &node) {
-  if (!node->isa<CNode>()) {
-    return false;
-  }
-  auto cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  if (IsValueNode<FuncGraph>(cnode->input(0))) {
-    auto graph = GetValueNode<FuncGraphPtr>(cnode->input(0));
-    MS_EXCEPTION_IF_NULL(graph);
-    if (graph->has_flag(FREEZE)) {
-      return true;
-    }
-  }
-  return false;
-}
-
 std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> PipelineTransformer::HandleSharedParameter() {
   auto parameters = root_->parameters();
   std::vector<AnfNodePtr> sends = {};
@@ -1189,6 +1173,7 @@ SendAttr PipelineTransformer::InsertSend(const AnfNodePtr &parameter, int64_t us
   auto graph = enable_share_cell_ ? shared_cell_ : main_graph_;
   CNodePtr send = CreateCNodeByInputsAndAttr(graph, SEND, SEND, AnfNodePtrList{parameter}, attrs);
   auto prim = GetCNodePrimitive(send);
+  MS_EXCEPTION_IF_NULL(prim);
   prim->set_attr(SHAPE, shape_type_pair.first);
   prim->set_attr(DTYPE, shape_type_pair.second);
 

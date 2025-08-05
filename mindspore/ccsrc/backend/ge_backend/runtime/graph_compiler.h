@@ -31,14 +31,12 @@
 #include "ir/tensor.h"
 #include "include/backend/visible.h"
 #include "kernel/framework_utils.h"
-#include "common/device_type.h"
+#include "ir/device_type.h"
 #include "backend/ge_backend/executor/ge_graph_executor.h"
 
 namespace mindspore {
 namespace ge_backend {
 namespace runtime {
-using session::GraphOutputInfo;
-using session::InputInfo;
 using session::KernelGraph;
 using session::KernelWithIndex;
 using tensor::TensorPtr;
@@ -96,7 +94,6 @@ struct BACKEND_EXPORT GraphCompilerInfo {
         inputs_num_(inputs_num),
         name_(name),
         need_erase_(need_erase),
-        exist_flatten_concat_(false),
         strategy_(strategy),
         graph_phase_(graph_phase),
         root_graph_(root_graph),
@@ -115,7 +112,6 @@ struct BACKEND_EXPORT GraphCompilerInfo {
   size_t inputs_num_;
   std::string name_;
   bool need_erase_;
-  mutable bool exist_flatten_concat_;
   mutable GraphExecutionStrategy strategy_;
   std::string graph_phase_;
   FuncGraphPtr root_graph_;

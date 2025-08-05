@@ -21,7 +21,6 @@
 #include <algorithm>
 #include "ir/core_ops_primitive.h"
 #include "utils/trace_base.h"
-#include "utils/hash_map.h"
 #include "utils/os.h"
 #include "utils/ms_context.h"
 
@@ -705,6 +704,7 @@ bool AnfUtils::NeedJumpMonadOutput(const AnfNodePtr &node) {
   }
   return false;
 }
+<<<<<<< HEAD
 
 void FlatParameterFinder::AddParameter(const ParameterPtr &param) {
   auto tensor = dyn_cast<tensor::Tensor>(param->default_param());
@@ -765,4 +765,6 @@ const std::set<ParameterPtr> &FlatParameterFinder::GetFlatParameters() {
   UpdateFlatParameters();
   return flat_params_;
 }
+=======
+>>>>>>> mindspore/master
 }  // namespace mindspore
