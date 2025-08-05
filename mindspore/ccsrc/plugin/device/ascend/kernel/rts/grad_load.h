@@ -33,6 +33,7 @@ class GradLoadKernel : public RtKernel {
 };
 
 MS_REG_RTKERNEL(gradload, GradLoadKernel);
+MS_REG_RTKERNEL(gradienttodevice, GradLoadKernel);
 }  // namespace kernel
 }  // namespace mindspore
 
