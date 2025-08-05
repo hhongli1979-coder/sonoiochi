@@ -98,7 +98,7 @@ AclAllocatorRegister &AclAllocatorRegister::Instance() {
 }
 
 void AclAllocatorRegister::RegisterAllocator(void *stream) {
-  static const bool is_disable_register = memory::mem_pool::IsDisableAllocConfig(memory::mem_pool::kAllocAclAllocator);
+  static const bool is_disable_register = common::IsDisableAllocConfig(common::kAllocAclAllocator);
   if (is_disable_register) {
     return;
   }

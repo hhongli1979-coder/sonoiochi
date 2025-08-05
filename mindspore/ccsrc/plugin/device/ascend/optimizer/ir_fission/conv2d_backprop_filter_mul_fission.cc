@@ -27,7 +27,6 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/kernel_info.h"
 #include "utils/ms_context.h"
-#include "ir/tensor_new.h"
 
 namespace mindspore::opt {
 namespace {
@@ -47,7 +46,7 @@ ValueNodePtr CreateAssistNode(const FuncGraphPtr &func_graph, const AnfNodePtr &
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(node);
   auto type = common::AnfAlgo::GetOutputInferDataType(node, 0);
-  tensor::TensorPtr tensor = tensor::from_spec(type, shape, device::DeviceType::kCPU);
+  tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(type, shape);
   AbstractBasePtr x_abstract;
   if (type == kNumberTypeInt32) {
     SetAssistTensorData<int32_t>(tensor->data_c(), 1, matrix_size);

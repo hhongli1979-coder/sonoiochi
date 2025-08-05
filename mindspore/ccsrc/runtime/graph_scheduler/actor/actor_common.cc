@@ -17,7 +17,6 @@
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include <memory>
 #include <unordered_map>
-#include "ir/tensor_new.h"
 #include "mindspore/ops/op_def/framework_op_name.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
@@ -270,7 +269,8 @@ bool EnableAsyncInfer() {
 }
 
 bool EnableTraceMemory() {
-  static const bool enable_mem_tracker = memory::mem_pool::IsEnableMemTrack();
+  static const bool enable_mem_tracker = common::IsEnableAllocConfig(common::kAllocMemoryTracker) ||
+                                         !common::GetAllocConfigValue(common::kAllocMemoryTrackerPath).empty();
   if (enable_mem_tracker) {
     return false;
   }
@@ -316,7 +316,7 @@ void ResetPipelineAndTraceMemoryStatus() {
 }
 
 bool EnableKbkSubGraphExecute() {
-  static bool disable_sub_graph_mode = runtime::IsDisableRuntimeConfig(runtime::kRuntimeKbkSubGraphMode);
+  static bool disable_sub_graph_mode = common::IsDisableRuntimeConfig(common::kRuntimeKbkSubGraphMode);
   if (disable_sub_graph_mode) {
     return false;
   }
@@ -338,7 +338,7 @@ bool EnableKbkSubGraphExecute() {
 }
 
 bool EnableInputOptimize() {
-  static bool disable_input_optimize = runtime::IsDisableRuntimeConfig(runtime::kRuntimeInputOptimize);
+  static bool disable_input_optimize = common::IsDisableRuntimeConfig(common::kRuntimeInputOptimize);
   if (disable_input_optimize) {
     return false;
   }
@@ -359,7 +359,7 @@ bool EnableInputOptimize() {
 }
 
 bool EnableRuntimePipeline() {
-  static bool disable_runtime_pipeline = runtime::IsDisableRuntimeConfig(runtime::kRuntimePipeline);
+  static bool disable_runtime_pipeline = common::IsDisableRuntimeConfig(common::kRuntimePipeline);
   if (disable_runtime_pipeline) {
     return false;
   }
@@ -390,7 +390,7 @@ size_t GetDefragMemoryStepFreq() {
   static std::once_flag init_flag;
   std::call_once(init_flag, [&]() {
     MS_LOG(INFO) << "Init defrag memory step freq.";
-    const auto &value = memory::mem_pool::GetAllocConfigValue(memory::mem_pool::kAllocDefragMemoryStepFreq);
+    const auto &value = common::GetConfigValue(common::kAllocConf, common::kAllocDefragMemoryStepFreq);
     MS_LOG(INFO) << "Config defrag memory step freq : " << value << ".";
     if (value.size() != 0) {
       std::stringstream sstream(value);
@@ -437,46 +437,68 @@ bool WaitRuntimePipelineFinish(const OpContext<KernelTensor> *context, const std
   return true;
 }
 
-bool SyncAllStreamForDeviceAddress(const DeviceTensorPtr &device_tensor) {
-  MS_EXCEPTION_IF_NULL(device_tensor);
-  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(
-    device::ResKey{device_tensor->GetDeviceType(), device_tensor->device_id()});
-  MS_EXCEPTION_IF_NULL(res_manager);
-  return res_manager->SyncAllStreams();
+bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor) {
+  MS_EXCEPTION_IF_NULL(dst_device_tensor);
+  MS_EXCEPTION_IF_NULL(src_device_tensor);
+  if (src_device_tensor->GetSize() != dst_device_tensor->GetSize()) {
+    MS_LOG(INFO) << "Copy size is not equal, input size:" << src_device_tensor->GetSize()
+                 << ", output size:" << dst_device_tensor->GetSize();
+  }
+
+  // Exist the size alignment in some device, so get the min device size.
+  size_t copy_size = std::min(src_device_tensor->GetSize(), dst_device_tensor->GetSize());
+  auto skip_h2d = UCEException::GetInstance().is_reboot_node();
+
+  if (dst_device_tensor->GetDeviceType() == src_device_tensor->GetDeviceType()) {
+    return dst_device_tensor->SyncDeviceToDevice(src_device_tensor);
+  } else if ((src_device_tensor->GetDeviceType() == device::DeviceType::kCPU) && !skip_h2d) {
+    // CPU device tensor copy to other device tensor.
+    return dst_device_tensor->SyncHostToDevice(copy_size, src_device_tensor->GetPtr());
+  } else if (dst_device_tensor->GetDeviceType() == device::DeviceType::kCPU) {
+    // Other device tensor copy to CPU device tensor.
+    return src_device_tensor->SyncDeviceToHost(copy_size, dst_device_tensor->GetMutablePtr());
+  } else {
+    MS_LOG(ERROR) << "Invalid device type, src device type: " << src_device_tensor->GetDeviceType()
+                  << ", dst device type: " << dst_device_tensor->GetDeviceType();
+    return false;
+  }
 }
 
-bool CopyDataForParameter(const DeviceTensorPtr &dst_device_tensor, const DeviceSyncPtr &src_device_tensor,
-                          size_t stream_id, bool *has_h2d_copy) {
-  // judge copy operation only for capture graph.
-  if (has_h2d_copy != nullptr) {
-    *has_h2d_copy = true;
+bool AsyncCopy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor, size_t stream_id) {
+  MS_EXCEPTION_IF_NULL(dst_device_tensor);
+  MS_EXCEPTION_IF_NULL(src_device_tensor);
+  static const std::string kSyncCopyInput = "sync_copy_input";
+  static bool sync_copy_input =
+    common::IsEnableRuntimeConfig(kSyncCopyInput) || runtime::RuntimeConf::GetInstance()->launch_blocking();
+  if (src_device_tensor->GetSize() != dst_device_tensor->GetSize()) {
+    MS_LOG(INFO) << "Copy size is not equal, input size:" << src_device_tensor->GetSize()
+                 << ", output size:" << dst_device_tensor->GetSize();
   }
-  // D2H need use sync copy, make sure that cpu ops use ptr after copy finished.
-  if (dst_device_tensor->GetDeviceType() == device::DeviceType::kCPU) {
-    if (stream_id == SIZE_MAX && src_device_tensor->GetDeviceType() != device::DeviceType::kCPU) {
-      stream_id = src_device_tensor->stream_id();
-    }
-    MS_LOG(DEBUG) << "Sync copy from device tensor:" << src_device_tensor << " to:" << dst_device_tensor
-                  << " by stream id:" << stream_id;
-    if (!SyncAllStreamForDeviceAddress(dst_device_tensor)) {
-      MS_LOG(ERROR) << "Failed to sync all stream.";
-      return false;
-    }
-    return SyncCopy(dst_device_tensor, src_device_tensor, stream_id);
+
+  // Exist the size alignment in some device, so get the min device size.
+  size_t copy_size = std::min(src_device_tensor->GetSize(), dst_device_tensor->GetSize());
+
+  MS_LOG(DEBUG) << "src device tensor type: " << src_device_tensor->GetDeviceType()
+                << ", dst device tensor type: " << dst_device_tensor->GetDeviceType();
+  bool ret = false;
+  if (dst_device_tensor->GetDeviceType() == src_device_tensor->GetDeviceType()) {
+    ret = dst_device_tensor->AsyncDeviceToDevice(src_device_tensor, stream_id);
+  } else if (src_device_tensor->GetDeviceType() == device::DeviceType::kCPU) {
+    // CPU device tensor copy to other device tensor.
+    ret = dst_device_tensor->AsyncHostToDevice(copy_size, src_device_tensor->GetPtr(), stream_id);
+  } else if (dst_device_tensor->GetDeviceType() == device::DeviceType::kCPU) {
+    // Other device tensor copy to CPU device tensor.
+    // Use Sync instead of Async because cpu ops may use host ptr immediately.
+    ret = src_device_tensor->SyncDeviceToHost(copy_size, dst_device_tensor->GetMutablePtr());
+  } else {
+    MS_LOG(ERROR) << "Invalid device type, src device type: " << src_device_tensor->GetDeviceType()
+                  << ", dst device type: " << dst_device_tensor->GetDeviceType();
+    return false;
   }
-  // H2D use async copy.
-  if (stream_id == SIZE_MAX) {
-    stream_id = dst_device_tensor->stream_id();
-  }
-  MS_LOG(DEBUG) << "Async copy from device tensor:" << src_device_tensor << " to:" << dst_device_tensor
-                << " by stream id:" << stream_id;
-  auto ret = AsyncCopy(dst_device_tensor, src_device_tensor, stream_id, false);
-  static bool sync_copy_input = runtime::IsEnableRuntimeConfig(runtime::kRuntimeSyncCopyInput);
   if (sync_copy_input) {
-    if (!SyncAllStreamForDeviceAddress(dst_device_tensor)) {
-      MS_LOG(ERROR) << "Failed to sync all stream.";
-      return false;
-    }
+    auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+      {dst_device_tensor->device_name(), dst_device_tensor->device_id()});
+    MS_EXCEPTION_IF_CHECK_FAIL(device_context->device_res_manager_->SyncAllStreams(), "Synchronize stream failed.");
   }
   return ret;
 }
@@ -484,6 +506,8 @@ bool CopyDataForParameter(const DeviceTensorPtr &dst_device_tensor, const Device
 void FreeMemoryByDeviceContext(DeviceTensor *const device_tensor, const DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(device_tensor);
   // The device context may be not accurate in the control flow scene, so need fetch by device name and device id.
+  MS_LOG(DEBUG) << "device context:" << device_context << " context type:" << device_context->GetDeviceType()
+                << " device tensor type:" << device_tensor->GetDeviceType();
   if ((device_context == nullptr) || (device_context->GetDeviceType() != device_tensor->GetDeviceType())) {
     const auto &new_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
       {device_tensor->device_name(), device_tensor->device_id()});
@@ -936,7 +960,7 @@ void UpdateDynamicShapeAndSize(tensor::Tensor *input_tensor, const KernelTensorP
     kOpFormat_DEFAULT, kOpFormat_ND, kOpFormat_NCHW, kOpFormat_NHWC, kOpFormat_HWCN,
   };
   if (kNormalFormat.find(device_format) != kNormalFormat.end()) {
-    auto tensor_data_size = input_tensor->DataNBytes();
+    auto tensor_data_size = input_tensor->data().nbytes();
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
       << "Set device address:" << device_tensor << " size from:" << device_tensor->GetSize()
       << " to:" << tensor_data_size;
@@ -944,6 +968,32 @@ void UpdateDynamicShapeAndSize(tensor::Tensor *input_tensor, const KernelTensorP
   } else {
     MS_LOG(EXCEPTION) << "Can not Update size for 5D format device address";
   }
+}
+
+bool CopyDataFromTensor(const DeviceTensorPtr &device_tensor, tensor::Tensor *tensor, size_t stream_id,
+                        bool *has_h2d_copy) {
+  // judge copy operation only for capture graph.
+  if (has_h2d_copy != nullptr) {
+    *has_h2d_copy = true;
+  }
+  static const std::string kSyncCopyInput = "sync_copy_input";
+  static bool sync_copy_input =
+    common::IsEnableRuntimeConfig(kSyncCopyInput) || runtime::RuntimeConf::GetInstance()->launch_blocking();
+  auto tensor_size = LongToSize(tensor->data().nbytes());
+  auto ret = device_tensor->AsyncHostToDevice(tensor_size, tensor->data_type(), tensor->data_ptr(),
+                                              tensor->device_info().host_format_, stream_id);
+
+  if (sync_copy_input) {
+    auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+      {device_tensor->device_name(), device_tensor->device_id()});
+    if (!device_context->device_res_manager_->SyncAllStreams()) {
+      MS_LOG(EXCEPTION) << "Synchronize stream failed, device tensor: " << device_tensor->ToString()
+                        << ", tensor size: " << tensor_size << ", tensor type: " << TypeIdToString(tensor->data_type())
+                        << ", tensor format: " << tensor->device_info().host_format_
+                        << ", tensor data ptr: " << tensor->data_ptr() << ", stream id: " << stream_id;
+    }
+  }
+  return ret;
 }
 
 void SyncHostToDeviceFromTensor(size_t outer_index, size_t inner_index, tensor::Tensor *tensor, const AID &from_aid,
@@ -1021,22 +1071,21 @@ void SyncHostToDeviceFromTensor(size_t outer_index, size_t inner_index, tensor::
     }
   }
 
-  auto tensor_size = tensor->DataNBytes();
+  auto tensor_size = LongToSize(tensor->data().nbytes());
   if (is_first_user) {
-    if (tensor_size > 0 && !CopyDataForParameter(device_tensor, tensor->device_address(), stream_id, has_h2d_copy)) {
+    if (tensor_size > 0 && !CopyDataFromTensor(device_tensor, tensor, stream_id, has_h2d_copy)) {
       MS_LOG(EXCEPTION) << "Fetch parameter async host to device failed.";
     }
   } else if (graph_parameter_store->GetAsyncMemcpyFun(outer_index, inner_index) == nullptr) {
     graph_parameter_store->SetAsyncMemcpyFun(
       outer_index, inner_index, [tensor_size, device_tensor, tensor, has_h2d_copy](size_t stream_id) {
-        if (tensor_size > 0 &&
-            !CopyDataForParameter(device_tensor, tensor->device_address(), stream_id, has_h2d_copy)) {
+        if (tensor_size > 0 && !CopyDataFromTensor(device_tensor, tensor, stream_id, has_h2d_copy)) {
           MS_LOG(EXCEPTION) << "Fetch parameter async host to device failed.";
         }
       });
   }
 
-  graph_parameter_store->InsertDeviceTensorIntoCallback(tensor->device_address());
+  graph_parameter_store->InsertTensorDataIntoCallback(tensor->data_ptr());
 }
 
 void SyncDataForTensorAddress(tensor::Tensor *tensor, const AID &from_aid, const AnfNodePtr &node) {
@@ -1122,13 +1171,13 @@ void PrepareForNonTensorAddress(const std::pair<KernelWithIndex, size_t> &parame
     auto old_addr_info = old_addr_info_ret.second;
     TypePtr type = old_addr_info.first;
     MS_EXCEPTION_IF_NULL(type);
-    auto device_type = graph_parameter_store->GetParameterDeviceType(outer_index, inner_index);
+    auto device_name = graph_parameter_store->GetParameterDeviceName(outer_index, inner_index);
     auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {device::GetDeviceNameByType(device_type), MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+      {device_name, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
     auto new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress();
     auto new_kernel_tensor =
       std::make_shared<kernel::KernelTensor>(new_device_tensor, shape, type, nullptr, ShapeVector{});
-    new_kernel_tensor->set_size(LongToSize(tensor->DataNBytes()));
+    new_kernel_tensor->set_size(LongToSize(tensor->data().nbytes()));
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
       << "Refresh store device tensor, from: " << new_device_tensor.get() << ", to null,"
       << ", outer index: " << outer_index << ", inner index: " << inner_index
@@ -1168,8 +1217,9 @@ void SetNodeIndexForTensorAddress(const DeviceTensorPtr &device_tensor, const De
 }
 
 void CheckInputSize(const KernelTensorPtr &kernel_tensor, Tensor *tensor, size_t outer_index, size_t inner_index) {
-  static bool sync_copy_input = runtime::IsEnableRuntimeConfig(runtime::kRuntimeSyncCopyInput) ||
-                                runtime::RuntimeConf::GetInstance()->launch_blocking();
+  static const std::string kSyncCopyInput = "sync_copy_input";
+  static bool sync_copy_input =
+    common::IsEnableRuntimeConfig(kSyncCopyInput) || runtime::RuntimeConf::GetInstance()->launch_blocking();
   if (sync_copy_input) {
     MS_EXCEPTION_IF_NULL(kernel_tensor);
     MS_EXCEPTION_IF_NULL(tensor);
@@ -1185,32 +1235,6 @@ void CheckInputSize(const KernelTensorPtr &kernel_tensor, Tensor *tensor, size_t
       }
     }
   }
-}
-
-void PrepareOffloadedParameter(Tensor *tensor, const device::DeviceAddressPtr &tensor_address,
-                               const KernelTensorPtr &kernel_tensor, const device::DeviceAddressPtr &device_address) {
-  MS_EXCEPTION_IF_NULL(tensor);
-  MS_EXCEPTION_IF_NULL(tensor_address);
-  MS_EXCEPTION_IF_NULL(kernel_tensor);
-  MS_EXCEPTION_IF_NULL(device_address);
-  const auto tensor_address_type = tensor_address->GetDeviceType();
-  const auto device_address_type = device_address->GetDeviceType();
-  if (tensor_address_type != device_address_type) {
-    MS_LOG(EXCEPTION) << "Device type of tensor's DeviceAddress[" << tensor->device_address()->GetDeviceType()
-                      << "] is different from device type of KernelTensor's DeviceAddress["
-                      << kernel_tensor->device_address()->GetDeviceType() << "].";
-  }
-  auto allocator = device_address->allocator();
-  const auto size = device_address->GetSize();
-  if (device_address->GetDeviceType() == device::DeviceType::kCPU && allocator != nullptr) {
-    tensor_address->set_allocator(allocator);
-    auto pin_mem_ptr = allocator->Alloc(size, kDefaultStreamIndex);
-    if (pin_mem_ptr != nullptr) {
-      memcpy_s(pin_mem_ptr, size, tensor_address->GetPtr(), size);
-    }
-    tensor_address->set_ptr(pin_mem_ptr);
-  }
-  kernel_tensor->set_device_address(tensor_address);
 }
 
 void PrepareParameter(const std::pair<KernelWithIndex, size_t> &parameter_index, const AID &from_aid,
@@ -1237,47 +1261,41 @@ void PrepareParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
   auto tensor = graph_parameter_store->FetchTensor(outer_index, front_node);
   MS_EXCEPTION_IF_NULL(tensor);
   CheckInputSize(kernel_tensor, tensor, outer_index, inner_index);
+  // Prepare data if got tensor address.
   auto tensor_address = std::static_pointer_cast<DeviceTensor>(tensor->device_address());
-  if (tensor_address == nullptr) {
-    // Tensor with initializer but didn't init_data yet.
-    auto empty_tensor = tensor::from_spec(tensor->data_type(), tensor->shape(), device::DeviceType::kCPU);
-    tensor->set_device_address(empty_tensor->device_address());
-    tensor_address = std::static_pointer_cast<DeviceTensor>(empty_tensor->device_address());
-  }
-  auto device_tensor = kernel_tensor->device_address();
+  if (tensor_address != nullptr) {
+    graph_parameter_store->SetDeviceTensorPrepared(outer_index, inner_index, true);
+    MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS) << "Set new ref count to max for device address:" << tensor_address;
+    tensor_address->set_new_ref_count(SIZE_MAX);
+    if (tensor_address->GetPtr() == nullptr) {
+      // Tensor address may not from runtime, sync data with tensor.
+      if (enable_parallel_dispatch) {
+        MS_LOG(EXCEPTION) << "Not support parallel dispatch for tensor address with no device ptr.";
+      }
+      kernel_tensor->set_device_address(tensor_address);
+      UpdateDynamicShapeAndSize(tensor, kernel_tensor, outer_index, inner_index);
+      SyncDataForTensorAddress(tensor, from_aid, front_node.first);
+      return;
+    }
 
-  if (graph_parameter_store->GetOffloaded(outer_index, inner_index)) {
-    PrepareOffloadedParameter(tensor, tensor_address, kernel_tensor, device_tensor);
-    MS_LOG(DEBUG) << "Prepare offloaded parameter: " << front_node.first->fullname_with_scope();
-  }
-  if (tensor_address->GetDeviceType() != graph_parameter_store->GetParameterDeviceType(outer_index, inner_index)) {
-    MS_LOG(DEBUG) << "tensor address:" << tensor_address->ToString() << " parameter store device type:"
-                  << device::GetDeviceNameByType(
-                       graph_parameter_store->GetParameterDeviceType(outer_index, inner_index))
-                  << " outer index:" << outer_index << " inner index:" << inner_index;
-    PrepareForNonTensorAddress(parameter_index, tensor, from_aid, is_first_user, stream_id);
+    auto device_tensor = kernel_tensor->device_address();
+    if (tensor_address == device_tensor) {
+      return;
+    }
+
+    // Set tensor address to kernel tensor.
+    MS_LOG(DEBUG) << "Set tensor address to kernel tensor, tensor address: " << tensor_address->ToString()
+                  << ", old device address: " << ((device_tensor == nullptr) ? "nullptr" : device_tensor->ToString())
+                  << ", outer index: " << outer_index << ", inner index: " << inner_index
+                  << ", kernel tensor: " << kernel_tensor->ToString();
+    SetNodeIndexForTensorAddress(device_tensor, tensor_address, outer_index, inner_index);
+    kernel_tensor->set_device_address(tensor_address);
+    UpdateDynamicShapeAndSize(tensor, kernel_tensor, outer_index, inner_index);
     return;
   }
-  graph_parameter_store->SetDeviceTensorPrepared(outer_index, inner_index, true);
-  MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS) << "Set new ref count to max for device address:" << tensor_address;
-  tensor_address->set_new_ref_count(SIZE_MAX);
-  if (tensor_address->GetPtr() == nullptr) {
-    MS_LOG(EXCEPTION) << "Device ptr of tensor address can not be nullptr, device type: "
-                      << tensor_address->GetDeviceType();
-  }
 
-  if (tensor_address == device_tensor) {
-    return;
-  }
-
-  // Set tensor address to kernel tensor.
-  MS_LOG(DEBUG) << "Set tensor address to kernel tensor, tensor address: " << tensor_address->ToString()
-                << ", old device address: " << ((device_tensor == nullptr) ? "nullptr" : device_tensor->ToString())
-                << ", outer index: " << outer_index << ", inner index: " << inner_index
-                << ", kernel tensor: " << kernel_tensor.get();
-  SetNodeIndexForTensorAddress(device_tensor, tensor_address, outer_index, inner_index);
-  kernel_tensor->set_device_address(tensor_address);
-  UpdateDynamicShapeAndSize(tensor, kernel_tensor, outer_index, inner_index);
+  // Prepare data for kernel tensor not from tensor.
+  PrepareForNonTensorAddress(parameter_index, tensor, from_aid, is_first_user, stream_id, has_h2d_copy);
 }
 
 KernelTensorPtr FetchParameter(const std::pair<KernelWithIndex, size_t> &parameter_index, const AID &from_aid,

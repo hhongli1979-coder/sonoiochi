@@ -16,7 +16,6 @@
 #include <cmath>
 #include <vector>
 #include <memory>
-#include "ir/tensor_new.h"
 #include "common/common_test.h"
 #include "infer/ops_func_impl/sqrt.h"
 #include "abstract/abstract_value.h"
@@ -98,7 +97,7 @@ TEST_P(TestSqrtInferValue, dyn_shape_infer_value) {
 tensor::TensorPtr CreateSqrtBoolTensor() {
   bool value[4] = {true, true, true, true};
   void *data_ptr = &value[0];
-  auto tensor = tensor::from_buffer(kNumberTypeBool, ShapeVector{2, 2}, data_ptr, kNumberTypeBool);
+  auto tensor = std::make_shared<tensor::Tensor>(kNumberTypeBool, ShapeVector{2, 2}, data_ptr, kNumberTypeBool);
   return tensor;
 }
 

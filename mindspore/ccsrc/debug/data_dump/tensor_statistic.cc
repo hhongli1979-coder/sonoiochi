@@ -47,7 +47,7 @@ string TensorToString(TensorPtr tensor) {
   if (!tensor) {
     return "null";
   }
-  return tensor->DataToString(false);
+  return tensor->data().ToString(tensor->data_type(), tensor->shape(), false);
 }
 }  // namespace
 

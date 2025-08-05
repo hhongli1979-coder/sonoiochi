@@ -16,17 +16,9 @@
 
 #include "runtime/hardware/device_context.h"
 #include "utils/ms_context.h"
-#include "include/backend/kernel_info.h"
-#include "runtime/device/res_manager/auto_mem_offload.h"
 
 namespace mindspore {
 namespace device {
-DeviceResManager::DeviceResManager() {
-  collective_comm_lib_ = nullptr;
-  device_context_ = nullptr;
-  offloaded_mem_pool_ = std::make_shared<device::OffloadedMemPool>();
-}
-
 void *DeviceResManager::AllocateOffloadMemory(size_t size) const { return offloaded_mem_pool_->MallocHost(size); }
 
 void DeviceResManager::FreeOffloadMemory(void *ptr) const { offloaded_mem_pool_->FreeHost(ptr); }
@@ -41,14 +33,8 @@ bool DeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t st
   if (stream_id == UINT32_MAX) {
     stream_id = address->stream_id();
   }
-  const auto &allocator = address->allocator();
-  void *device_ptr = nullptr;
-  if (allocator != nullptr) {
-    device_ptr = allocator->Alloc(address->GetSize(), stream_id);
-  } else {
-    device_ptr = AllocateMemory(address->GetSize(), stream_id);
-  }
-  if (device_ptr == nullptr) {
+  auto device_ptr = AllocateMemory(address->GetSize(), stream_id);
+  if (!device_ptr) {
     MS_LOG(WARNING) << "Allocate memory failed for size: " << address->GetSize();
     return false;
   }
@@ -70,30 +56,8 @@ void DeviceResManager::FreeMemory(DeviceAddress *const &address) const {
     return;
   }
   MS_LOG(DEBUG) << "Free memory from device address:" << address << " ptr:" << address->GetMutablePtr();
-  std::shared_ptr<AddressAllocator> allocator = address->allocator();
-  if (allocator != nullptr) {
-    allocator->Free(address->GetMutablePtr());
-  } else {
-    FreeMemory(address->GetMutablePtr());
-  }
+  FreeMemory(address->GetMutablePtr());
   address->set_ptr(nullptr);
-}
-
-std::vector<size_t> KernelExecutor::GetLaunchIgnoredInputAddressIdx(const AnfNodePtr &node) const {
-  MS_EXCEPTION_IF_NULL(node);
-  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
-  MS_EXCEPTION_IF_NULL(kernel_info);
-  auto kernel_mod = kernel_info->MutableKernelMod();
-  MS_EXCEPTION_IF_NULL(kernel_mod);
-  return kernel_mod->GetLaunchIgnoredInputAddressIdx();
-}
-
-bool KernelExecutor::IsLaunchIgnoredInputAddressIdx(const AnfNodePtr &node, size_t input_idx) const {
-  auto ignored_input_list = GetLaunchIgnoredInputAddressIdx(node);
-  if (std::find(ignored_input_list.begin(), ignored_input_list.end(), input_idx) != ignored_input_list.end()) {
-    return true;
-  }
-  return false;
 }
 }  // namespace device
 }  // namespace mindspore

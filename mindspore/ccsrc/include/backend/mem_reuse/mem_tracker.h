@@ -286,7 +286,8 @@ class BACKEND_EXPORT MemoryTrackerDisabled : public MemTracker {
 class BACKEND_EXPORT MemTrackerManager {
  public:
   static MemTracker &GetInstance() {
-    static bool enable_trace_mem = memory::mem_pool::IsEnableMemTrack();
+    static bool enable_trace_mem = common::IsEnableAllocConfig(common::kAllocMemoryTracker) ||
+                                   !common::GetAllocConfigValue(common::kAllocMemoryTrackerPath).empty();
     if (enable_trace_mem) {
       return MemoryTrackerEnabled::getInstance();
     } else {

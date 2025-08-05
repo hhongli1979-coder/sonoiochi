@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/ascend/optimizer/format_type/remove_host_kernel.h"
-#include "ir/tensor_new.h"
 #include "include/common/utils/anfalgo.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
@@ -39,7 +38,7 @@ const AnfNodePtr RemoveHostKernel::Process(const FuncGraphPtr &graph, const AnfN
     auto cnode = node->cast<CNodePtr>();
     auto output_shape = common::AnfAlgo::GetOutputInferShape(cnode, 0);
     auto output_type = TypeId::kNumberTypeInt64;
-    auto tensor = tensor::from_spec(output_type, output_shape, device::DeviceType::kCPU);
+    auto tensor = std::make_shared<tensor::Tensor>(output_type, output_shape);
     MS_EXCEPTION_IF_NULL(tensor);
     auto data = static_cast<int64_t *>(tensor->data_c());
     MS_EXCEPTION_IF_NULL(data);

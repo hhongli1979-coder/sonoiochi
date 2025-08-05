@@ -17,7 +17,6 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include "ir/tensor_new.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/optimizer/optimizer.h"
@@ -90,7 +89,7 @@ AnfNodePtr CreateUpdateStateNode(const FuncGraphPtr &graph, const bool is_need_u
 }
 
 ValueNodePtr CreateValueNode(const FuncGraphPtr &graph, double value) {
-  auto tensor = tensor::from_scalar(value);
+  auto tensor = std::make_shared<tensor::Tensor>(value);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   ValueNodePtr value_node = kernel_graph->NewValueNode(tensor->ToAbstract(), tensor);
   kernel_graph->AddValueNodeToGraph(value_node);

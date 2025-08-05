@@ -16,7 +16,6 @@
 
 #include "infer/ops_func_impl/eye.h"
 #include <memory>
-#include "ir/tensor_new.h"
 #include "ops_utils/op_utils.h"
 #include "ir/dtype.h"
 #include "utils/check_convert_utils.h"
@@ -43,7 +42,7 @@ class EyeFrontendFuncImpl : public OpFrontendFuncImpl {
         MS_CHECK_VALUE(dtype_ptr.has_value(), prim_name + " error: dtype input should has valid value.");
         auto dtype_id = static_cast<TypeId>(dtype_ptr.value());
         auto out_shape = ShapeVector{n, m};
-        auto result_tensor = tensor::from_spec(dtype_id, out_shape, device::DeviceType::kCPU);
+        auto result_tensor = std::make_shared<tensor::Tensor>(dtype_id, out_shape);
         return result_tensor;
       }
     }

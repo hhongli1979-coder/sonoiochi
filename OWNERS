@@ -13,7 +13,7 @@ files:
     - ckey_dou
     - anyrenwei
 
-  "metadef":
+  "graphengine":
     approvers:
     - jjfeing
     - guoqi1024

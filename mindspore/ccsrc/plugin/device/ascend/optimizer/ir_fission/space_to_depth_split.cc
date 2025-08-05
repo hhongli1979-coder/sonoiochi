@@ -17,7 +17,6 @@
 #include <vector>
 #include <memory>
 #include <string>
-#include "ir/tensor_new.h"
 #include "mindspore/ops/op_def/lite_op_name.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
@@ -46,8 +45,7 @@ tensor::TensorPtr CreateTensor(const AnfNodePtr &node) {
                 << ", " << block_size << ", " << block_size << ")";
   TensorTypePtr tensor_type = std::make_shared<TensorType>(kFloat16);
   tensor::DeviceInfo device_info{kOpFormat_NC1HWC0, tensor_type};
-  tensor::TensorPtr assist_tensor =
-    tensor::from_spec(kFloat16->type_id(), assist_input_shape, device::DeviceType::kCPU);
+  tensor::TensorPtr assist_tensor = std::make_shared<tensor::Tensor>(kFloat16->type_id(), assist_input_shape);
   assist_tensor->set_device_info(device_info);
 
   // 2 set value of tensor
@@ -65,7 +63,7 @@ tensor::TensorPtr CreateTensor(const AnfNodePtr &node) {
     }
   }
   auto elem_num = LongToSize(dest_size) * kFloat16Len;
-  auto ret_code = memcpy_s(data_ptr, static_cast<size_t>(assist_tensor->DataNBytes()),
+  auto ret_code = memcpy_s(data_ptr, static_cast<size_t>(assist_tensor->data().nbytes()),
                            static_cast<void *>(half_data.data()), elem_num);
   if (ret_code != EOK) {
     MS_LOG(ERROR)

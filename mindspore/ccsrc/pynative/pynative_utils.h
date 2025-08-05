@@ -95,9 +95,9 @@ struct Common {
         auto tensor = items[i]->template cast<tensor::TensorPtr>();
         auto grad = std::make_shared<tensor::Tensor>(*tensor);
         auto norm_val = CaculateGradNorm(grad);
-        auto norm_val_cpu = norm_val->cpu();
+        norm_val->data_sync();
         buf << i << "th: "
-            << "ptr " << items[i].get() << ", " << norm_val_cpu->ToStringRepr() << ", ";
+            << "ptr " << items[i].get() << ", " << norm_val->ToStringRepr() << ", ";
       } else {
         buf << i << "th: "
             << "ptr " << items[i].get() << ", " << items[i]->ToString() << ", ";
@@ -202,6 +202,7 @@ struct PyBoost {
     return ret;
   }
 
+  static void DataSyncForGraph(const kernel::pyboost::OpPtr &op);
   static void MarkPyBoostInputs(const OpGradInfoPtr &op_grad_info);
   static void BumpVersionAsync(const tensor::TensorPtr &tensor);
   static ValuePtr OutputToValue(const tensor::TensorPtr &output) { return output; }

@@ -20,7 +20,7 @@ import re
 
 import numpy as np
 import mindspore as ms
-from mindspore import nn, Tensor, Parameter, mint
+from mindspore import nn, Tensor, Parameter
 from mindspore.common import JitConfig
 from mindspore.common.api import _pynative_executor
 
@@ -57,15 +57,6 @@ DUMP_IR = False
 IR_LEVEL = 2
 IGNORE_OUTPUT_INDEX = None
 LOOP_TIMES = 5
-
-
-def clone_tensor(arg):
-    if arg.device == "CPU":
-        # Only CPU Tensor need to keep origin device type after copy.
-        # And empty_like is not implemented on GPU.
-        new_arg = mint.empty_like(arg, device=arg.device)
-        return new_arg.copy_(arg)
-    return arg.copy()
 
 
 def set_debug_status_info(mode_name, case_name):
@@ -129,7 +120,7 @@ def get_name_by_op(prim):
     try:
         name = prim.__name__
         return "ir_" + name
-    except Exception: # pylint: disable=broad-except
+    except Exception:
         def strict_sanitize(path):
             return re.sub(r'[^\w]', '', path)
 
@@ -155,7 +146,7 @@ class OpsGradNet(nn.Cell):
     def __init__(self, net, grad_position=None):
         super().__init__()
         if grad_position:
-            self.grad_func = ms.grad(net, grad_position)
+            self.grad_func = ms.ops.grad(net, grad_position)
         else:
             self.grad_func = ms.ops.GradOperation(get_all=True)(net)
 
@@ -194,7 +185,7 @@ class OpsGeneralizeNetHelper:
         def clone_inputs(args, inplace_update=False):
             def clone_func(arg):
                 if isinstance(arg, (Tensor, Parameter)):
-                    return clone_tensor(arg)
+                    return arg.copy()
                 return copy.deepcopy(arg)
 
             if not inplace_update:
@@ -340,11 +331,6 @@ def test_discontiguous_input(fn, inputs, mode_name, disable_case, jit_config, ca
         warning_log(f"{mode_name} 'DiscontiguousInput' in 'disable_case', DiscontiguousInput case is skipped.")
         return
 
-    if "GRAPH_MODE" in mode_name:
-        warning_log(f"{mode_name} 'DiscontiguousInput' is skipped temporarily with 'GRAPH_MODE_O0' and 'GRAPH_MODE_GE',"
-                    f" it's will cause accuracy issue after 'Tensor storage refactor'.")
-        return
-
     def get_discontiguous_tensor(origin_tensor):
         if origin_tensor.dtype == ms.bfloat16:
             tmp_tensor = Tensor(np.swapaxes(origin_tensor.float().asnumpy(), -1, -2), dtype=ms.bfloat16)
@@ -362,8 +348,8 @@ def test_discontiguous_input(fn, inputs, mode_name, disable_case, jit_config, ca
             dtype = input_arg.dtype
             rank = len(shape)
             if rank < 2:
-                discontiguous_args.append(clone_tensor(input_arg))
-                contiguous_args.append(clone_tensor(input_arg))
+                discontiguous_args.append(input_arg.copy())
+                contiguous_args.append(input_arg.copy())
             else:
                 tmp_tensor = get_discontiguous_tensor(input_arg)
                 info_log(f"generate discontiguous input with shape {tmp_tensor.shape}, "
@@ -372,7 +358,7 @@ def test_discontiguous_input(fn, inputs, mode_name, disable_case, jit_config, ca
                     warning_log(f"{mode_name} create discontiguous tensor failed, "
                                 f"origin shape: {shape}, dtype: {dtype}. testcase will run with contiguous tensor.")
                 discontiguous_args.append(tmp_tensor)
-                contiguous_args.append(clone_tensor(tmp_tensor))
+                contiguous_args.append(tmp_tensor.copy())
         else:
             discontiguous_args.append(copy.deepcopy(input_arg))
             contiguous_args.append(copy.deepcopy(input_arg))
@@ -412,15 +398,15 @@ def test_view_tensor(fn, inputs, mode_name, disable_case, jit_config, case_confi
             dtype = input_arg.dtype
             rank = len(shape)
             if rank < 2:
-                view_args.append(clone_tensor(input_arg))
-                no_view_args.append(clone_tensor(input_arg))
+                view_args.append(input_arg.copy())
+                no_view_args.append(input_arg.copy())
             else:
-                origin_tensor = clone_tensor(input_arg.reshape(-1))
+                origin_tensor = input_arg.reshape(-1).copy()
                 view_tensor = origin_tensor.view(shape)
                 info_log(f"generate view input with shape {shape}, origin input with shape {shape}")
 
                 # check view tensor
-                origin_num = clone_tensor(origin_tensor)[-1]
+                origin_num = origin_tensor.copy()[-1]
                 magic_num = 66
                 origin_tensor[-1] = magic_num
                 if not (get_ndarray(origin_tensor) == get_ndarray(view_tensor).reshape(-1)).all():
@@ -429,7 +415,7 @@ def test_view_tensor(fn, inputs, mode_name, disable_case, jit_config, case_confi
                 origin_tensor[-1] = origin_num
 
                 view_args.append(view_tensor)
-                no_view_args.append(clone_tensor(view_tensor))
+                no_view_args.append(view_tensor.copy())
         else:
             view_args.append(copy.deepcopy(input_arg))
             no_view_args.append(copy.deepcopy(input_arg))
@@ -458,10 +444,6 @@ def test_empty_tensor(fn, inputs, mode_name, disable_case, jit_config, case_conf
     Expectation: Compare output is empty tensor.
     """
     if "EmptyTensor" in disable_case:
-        warning_log(f"{mode_name} 'EmptyTensor' in 'disable_case', EmptyTensor case is skipped.")
-        return
-
-    if "GRAPH_MODE" in mode_name:
         warning_log(f"{mode_name} 'EmptyTensor' in 'disable_case', EmptyTensor case is skipped.")
         return
 
@@ -666,8 +648,7 @@ def test_deterministic(fn, inputs, mode_name, disable_case, jit_config, case_con
         return
 
     use_origin_inputs = False
-    if case_config and "deterministic_use_origin_inputs" in case_config \
-    and case_config["deterministic_use_origin_inputs"]:
+    if case_config and "deterministic_use_origin_inputs" in case_config and case_config["deterministic_use_origin_inputs"]:
         use_origin_inputs = case_config["deterministic_use_origin_inputs"]
         warning_log(f"'deterministic_use_origin_inputs' is {use_origin_inputs}, "
                     f"'Deterministic' testcase will use origin inputs.")

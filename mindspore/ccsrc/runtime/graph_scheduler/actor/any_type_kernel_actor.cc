@@ -25,7 +25,6 @@
 #include "include/common/utils/stub_tensor.h"
 #include "include/backend/py_execute_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
-#include "runtime/device/res_manager/utils/utils.h"
 
 namespace mindspore {
 namespace runtime {
@@ -87,15 +86,6 @@ void AnyTypeKernelActor::FetchInputDeviceTensor(OpContext<KernelTensor> *const c
       << "Fetch device tensor store:" << kernel_tensor->ToString()
       << " by key:" << device_tensor_store_key.second->DebugString() << " index:" << device_tensor_store_key.first
       << " for actor:" << GetAID();
-  }
-  for (const auto &parameter_index : extern_parameter_indexs_) {
-    // Collect the input kernel tensor.
-    auto kernel_tensor = FetchParameter(parameter_index.second, GetAID());
-    MS_EXCEPTION_IF_NULL(kernel_tensor);
-    input_kernel_tensors_[parameter_index.first] = kernel_tensor;
-    MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
-      << "Fetch parameter store:" << kernel_tensor->ToString() << " by outer index:" << parameter_index.second.second
-      << " inner index:" << parameter_index.second.first.second << " for actor:" << GetAID();
   }
 }
 namespace {
@@ -257,7 +247,7 @@ void ClearAttrForGraph(const KernelGraphPtr &graph, const std::string &attr_name
 void PrepareValueNode(const AnfNodePtr &node, KernelTensor *kernel_tensor) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(kernel_tensor);
-  auto device_tensor = kernel_tensor->device_address();
+  auto device_tensor = kernel_tensor->device_address().get();
   MS_EXCEPTION_IF_NULL(device_tensor);
   if (!node->isa<ValueNode>()) {
     return;
@@ -273,7 +263,7 @@ void PrepareValueNode(const AnfNodePtr &node, KernelTensor *kernel_tensor) {
     {device_tensor->device_name(), device_tensor->device_id()});
   MS_EXCEPTION_IF_NULL(device_context);
   if (device_tensor->GetPtr() == nullptr) {
-    if (!device_context->device_res_manager_->AllocateMemory(device_tensor.get())) {
+    if (!device_context->device_res_manager_->AllocateMemory(device_tensor)) {
       MS_LOG(EXCEPTION) << "Failed to allocate memory for device tensor store:" << device_tensor;
     }
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
@@ -284,9 +274,9 @@ void PrepareValueNode(const AnfNodePtr &node, KernelTensor *kernel_tensor) {
       << "Device address:" << device_tensor << " already has ptr:" << device_tensor->GetPtr()
       << " for value node:" << node->DebugString();
   }
-  device_context->device_res_manager_->SyncAllStreams();
-  if (!device_context->device_res_manager_->Copy(device_tensor->GetMutablePtr(), kernel_tensor->GetValuePtr(),
-                                                 kernel_tensor->size(), device::CopyType::kH2D, kDefaultStreamIndex)) {
+
+  if (!device_tensor->SyncHostToDevice(kernel_tensor->GetShapeVector(), kernel_tensor->size(),
+                                       kernel_tensor->dtype_id(), kernel_tensor->GetValuePtr())) {
     MS_LOG_WITH_NODE(EXCEPTION, node) << "Failed to sync data for value node:" << node->DebugString();
   }
 
@@ -604,7 +594,7 @@ void AnyTypeKernelActor::Run(OpContext<KernelTensor> *const context) {
   }
   PrepareRunContext(context);
   try {
-    if (!LaunchAllKernels(context, false)) {
+    if (!LaunchAllKernels(context)) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(GraphExecutionStrategy::kPipeline, (*context),
                                                     "Launch kernels by execution order failed for graph: " +
                                                       graph_->ToString() + " error info:" + context->error_info_);
@@ -643,7 +633,6 @@ void AnyTypeKernelActor::Init() {
       std::make_shared<DataArrow>(data_arrow->from_output_index_, data_arrow->to_op_id_, data_arrow->to_input_index_));
   }
   extern_device_tensor_store_keys_.swap(device_tensor_store_keys_);
-  extern_parameter_indexs_.swap(parameter_indexs_);
 }
 
 void AnyTypeKernelActor::UpdateOutputData(OpData<KernelTensor> *const output_data, const DataArrowPtr &data_arrow,

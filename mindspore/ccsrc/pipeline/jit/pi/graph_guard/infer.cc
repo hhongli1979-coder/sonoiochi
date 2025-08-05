@@ -27,7 +27,6 @@
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/stub_tensor.h"
 #include "ir/anf.h"
-#include "ir/tensor_new.h"
 #include "utils/flags.h"
 #include "pipeline/jit/pi/utils/utils.h"
 #include "pipeline/jit/ps/static_analysis/static_analysis.h"
@@ -39,7 +38,6 @@
 #include "pipeline/jit/ps/parse/data_converter.h"
 #include "pipeline/jit/ps/action.h"
 #include "pipeline/jit/pi/graph_build/func_graph_builder.h"
-#include "include/common/utils/convert_utils.h"
 #include "include/common/utils/tensor_py.h"
 #include "include/common/pynative/common_utils.h"
 
@@ -121,7 +119,7 @@ static py::object CreateMetaTensor(const ShapeVector &shape, const mindspore::Ty
    * NOTE: here create a lazy initialized tensor, avoid allocate data
    */
   py::object tensorpyObject =
-    PackTensorToPyObject(tensor::from_spec(dtype->type_id(), shape, device::DeviceType::kCPU));
+    PackTensorToPyObject(std::make_shared<mindspore::tensor::Tensor>(dtype->type_id(), shape));
   return tensorpyObject;
 }
 
@@ -795,7 +793,7 @@ bool IsParameterObject(const py::handle &handle) {
 bool CheckTensorDataInitialized(const py::object &py_tensor) {
   if (tensor::IsTensorPy(py_tensor)) {
     auto tensor = tensor::ConvertToTensor(py_tensor);
-    return tensor->unsafe_data() != nullptr;
+    return tensor->data().const_data() != nullptr;
   }
 
   return false;
