@@ -24,7 +24,7 @@
 #include <string>
 #include <unordered_map>
 #include "include/backend/mem_reuse/dynamic_mem_pool.h"
-#include "common/device_address.h"
+#include "ir/device_address.h"
 #include "runtime/device/res_manager/utils/visible.h"
 
 namespace mindspore {

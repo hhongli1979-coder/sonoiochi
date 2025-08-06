@@ -155,13 +155,12 @@ void MapTensor::TransExportDataToTensor(const HashTableExportData &export_data) 
   }
 }
 
-MapTensor::ExportData MapTensor::ExportDataFromDevice(const DeviceSyncPtr &device_sync, bool incremental,
+MapTensor::ExportData MapTensor::ExportDataFromDevice(const DeviceAddressPtr &device_sync, bool incremental,
                                                       bool *last_slice) const {
-  auto user_data = device_sync->user_data();
-  MS_EXCEPTION_IF_NULL(user_data);
+  auto user_data = GetUserData();
   HashTableExportData export_data;
   if (key_dtype() == TypeId::kNumberTypeInt32 && value_dtype() == TypeId::kNumberTypeFloat32) {
-    const auto &hash_table = user_data->get<HashTable<int, float>>(kUserDataData);
+    const auto &hash_table = user_data.get<HashTable<int, float>>(kUserDataData);
     MS_EXCEPTION_IF_NULL(hash_table);
     if (!hash_table->is_dirty()) {
       return {key_tensor(), value_tensor(), status_tensor()};
@@ -172,7 +171,7 @@ MapTensor::ExportData MapTensor::ExportDataFromDevice(const DeviceSyncPtr &devic
       export_data = hash_table->Export(incremental);
     }
   } else if (key_dtype() == TypeId::kNumberTypeInt64 && value_dtype() == TypeId::kNumberTypeFloat32) {
-    const auto &hash_table = user_data->get<HashTable<int64_t, float>>(kUserDataData);
+    const auto &hash_table = user_data.get<HashTable<int64_t, float>>(kUserDataData);
     MS_EXCEPTION_IF_NULL(hash_table);
     if (!hash_table->is_dirty()) {
       return {key_tensor(), value_tensor(), status_tensor()};
@@ -221,7 +220,7 @@ MapTensor::ExportData MapTensor::Export(bool incremental) const {
   MS_LOG(DEBUG) << (incremental ? "Incremental" : "Full") << " export MapTensor";
 
   // Check device
-  DeviceSyncPtr device_sync = device_address();
+  DeviceAddressPtr device_sync = device_address();
   if (device_sync != nullptr) {
     return ExportDataFromDevice(device_sync, incremental);
   }
@@ -239,7 +238,7 @@ MapTensor::ExportData MapTensor::Export(bool incremental) const {
 
 MapTensor::ExportData MapTensor::ExportSlice(bool incremental, bool *last_slice) const {
   MS_EXCEPTION_IF_NULL(last_slice);
-  DeviceSyncPtr device_sync = device_address();
+  DeviceAddressPtr device_sync = device_address();
   MS_EXCEPTION_IF_NULL(device_sync);
   return ExportDataFromDevice(device_sync, incremental, last_slice);
 }

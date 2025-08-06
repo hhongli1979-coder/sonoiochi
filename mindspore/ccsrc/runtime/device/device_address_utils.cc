@@ -29,7 +29,7 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "ir/tensor.h"
 #include "ir/tensor_new.h"
-#include "common/device_address.h"
+#include "ir/device_address.h"
 #include "include/backend/kernel_info.h"
 #include "include/backend/py_execute_utils.h"
 #include "runtime/device/hash_table.h"
@@ -57,9 +57,8 @@ namespace runtime {
 namespace {
 constexpr auto kParameterDeviceUserDataName = "parameter_device";
 
-device::DeviceAddressPtr CreateDeviceAddressForScalarAndString(const DeviceContext *device_context,
-                                                               const ValueNodePtr &value_node) {
-  device::DeviceAddressPtr address = nullptr;
+KernelTensorPtr CreateKernelTensorForScalarAndString(const DeviceContext *device_context,
+                                                     const ValueNodePtr &value_node) {
   KernelTensorPtr kernel_tensor = nullptr;
   const auto &node_value = value_node->value();
   MS_EXCEPTION_IF_NULL(node_value);
@@ -77,7 +76,6 @@ device::DeviceAddressPtr CreateDeviceAddressForScalarAndString(const DeviceConte
       {value_node, 0}, nullptr, tensor_size, kOpFormat_DEFAULT, kObjectTypeString, ShapeVector(),
       device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
     kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(value_node));
-    address = kernel_tensor->device_address();
   } else if (node_value->isa<Scalar>()) {
     auto scalar_value = node_value->cast<ScalarPtr>();
     MS_EXCEPTION_IF_NULL(scalar_value);
@@ -88,17 +86,15 @@ device::DeviceAddressPtr CreateDeviceAddressForScalarAndString(const DeviceConte
       {value_node, 0}, nullptr, GetTypeByte(TypeIdToType(type_id)), kOpFormat_DEFAULT, type_id, ShapeVector(),
       device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
     kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(value_node));
-    address = kernel_tensor->device_address();
   } else if (node_value->isa<None>()) {
     kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {value_node, 0}, nullptr, 0, kOpFormat_DEFAULT, kTypeNone->type_id(), ShapeVector(),
       device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
     kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(value_node));
-    address = kernel_tensor->device_address();
   }
   AnfAlgo::SetOutputKernelTensor(kernel_tensor, 0, value_node.get());
 
-  return address;
+  return kernel_tensor;
 }
 
 Format GetFormatByTensorShape(const DeviceContext *device_context, const ShapeVector &tensor_shape) {
@@ -166,7 +162,7 @@ void DeviceAddressUtils::CopyNoneTensorDataToDevice(const device::DeviceContext 
   auto device_address = kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(device_address);
   // Break copy data to device address if has the device_address has flag ignore.
-  if (TEST_FLAG(device_address->flag(), device::kDeviceAddressFlagIgnoreDevicePtr)) {
+  if (TEST_FLAG(kernel_tensor->flag(), device::kDeviceAddressFlagIgnoreDevicePtr)) {
     MS_LOG(DEBUG) << "Address " << device_address << " has flag ignore device address, so skip copy tensor to device";
     return;
   }
@@ -175,9 +171,13 @@ void DeviceAddressUtils::CopyNoneTensorDataToDevice(const device::DeviceContext 
                                                  device_address->GetSize(), device_address.get());
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
-  if ((device_address->GetPtr() == nullptr) &&
-      (!device_context->device_res_manager_->AllocateMemory(device_address.get()))) {
-    MS_LOG(EXCEPTION) << "Allocate memory failed";
+  if (device_address->GetPtr() == nullptr) {
+    if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
+      MS_LOG(EXCEPTION) << "Allocate memory failed";
+    } else {
+      static std::string name = "Alloc memory";
+      kernel_tensor->IncreaseNewRefCount(name);
+    }
   }
 
   // Copy data from host to device.
@@ -194,7 +194,7 @@ void DeviceAddressUtils::CopyNoneTensorDataToDevice(const device::DeviceContext 
     ShapeVector tensor_shape{SizeToLong(tensor_size)};
     auto string_tensor =
       tensor::from_buffer(TypeId::kObjectTypeString, tensor_shape, const_cast<void *>(node_value), tensor_size);
-    const auto &host_device_address = (dynamic_cast<device::DeviceAddress *>(string_tensor->device_address().get()));
+    const auto &host_device_address = string_tensor->device_address().get();
     MS_EXCEPTION_IF_NULL(host_device_address);
     host_device_address->SetSize(tensor_size + 1);
     MS_LOG(DEBUG) << "Sync string to device size:" << tensor_size
@@ -331,7 +331,7 @@ void DeviceAddressUtils::CreateParameterDeviceAddress(const DeviceContext *devic
             !input_param->IsUsedByRealKernelInGraph(graph->graph_id())) {
           MS_LOG(INFO) << "Node:" << item->fullname_with_scope() << " debug name:" << item->DebugString()
                        << " is not used in the graph " << graph->graph_id();
-          device_address->UpdateFlag(device::kDeviceAddressFlagNotUsed);
+          kernel_tensor->UpdateFlag(device::kDeviceAddressFlagNotUsed);
         }
       }
       if (origin_device_context != real_device_context) {
@@ -350,29 +350,30 @@ void DeviceAddressUtils::CreateParameterDeviceAddress(const DeviceContext *devic
   }
 }
 
-device::DeviceAddressPtrList DeviceAddressUtils::CreateDeviceAddressForTensorValue(const DeviceContext *device_context,
-                                                                                   const ValuePtr &node_value,
-                                                                                   size_t output_idx,
-                                                                                   const ValueNodePtr &value_node) {
+std::vector<KernelTensorPtr> DeviceAddressUtils::CreateKernelTensorForTensorValue(const DeviceContext *device_context,
+                                                                                  const ValuePtr &node_value,
+                                                                                  size_t output_idx,
+                                                                                  const ValueNodePtr &value_node) {
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(node_value);
   MS_EXCEPTION_IF_NULL(value_node);
   const auto &ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
 
-  device::DeviceAddressPtrList address_list;
+  std::vector<KernelTensorPtr> kernel_tensor_list;
   if (node_value->isa<tensor::Tensor>()) {
     auto tensor = node_value->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(tensor);
-    auto output_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
+    auto output_address = tensor->device_address();
     if (output_address != nullptr) {
       if (output_address->GetDeviceType() == device_context->GetDeviceType()) {
         // We need to set tensor->device_address to ValueNode even if the tensor is a forward_output tensor
         // in PyNative Bprop graph. ValueNode device_address is necessary for GraphSchedule::Transform.
-        AnfAlgo::SetOutputAddr(std::static_pointer_cast<device::DeviceAddress>(tensor->device_address()), output_idx++,
-                               value_node);
-        (void)address_list.emplace_back(output_address);
-        return address_list;
+        AnfAlgo::SetOutputAddr(tensor->device_address(), output_idx, value_node);
+        auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(value_node, output_idx, false);
+        MS_EXCEPTION_IF_NULL(kernel_tensor);
+        (void)kernel_tensor_list.emplace_back(kernel_tensor);
+        return kernel_tensor_list;
       }
       auto cpu_tensor = tensor->cpu();
       value_node->set_value(cpu_tensor);
@@ -397,7 +398,8 @@ device::DeviceAddressPtrList DeviceAddressUtils::CreateDeviceAddressForTensorVal
   const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
     {value_node, output_idx}, nullptr, tensor_size, output_format, output_type_id, {},
     device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
-  kernel_tensor->set_host_shape(kernel_tensor->GetShapeVector());
+  MS_EXCEPTION_IF_NULL(kernel_tensor->device_address());
+  kernel_tensor->device_address()->SetShapeVector(kernel_tensor->GetShapeVector());
   kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(value_node));
   device::DeviceAddressPtr address = kernel_tensor->device_address();
   MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(value_node) << " addr:" << address
@@ -406,8 +408,8 @@ device::DeviceAddressPtrList DeviceAddressUtils::CreateDeviceAddressForTensorVal
   MS_EXCEPTION_IF_NULL(address);
   address->set_from_persistent_mem(true);
   AnfAlgo::SetOutputKernelTensor(kernel_tensor, output_idx, value_node.get());
-  (void)address_list.emplace_back(address);
-  return address_list;
+  (void)kernel_tensor_list.emplace_back(kernel_tensor);
+  return kernel_tensor_list;
 }
 
 mindspore::HashSet<mindspore::AnfNodePtr> FetchValueNodesNeedDevicePtr(const KernelGraphPtr &graph) {
@@ -492,17 +494,17 @@ void DeviceAddressUtils::CreateValueNodeDeviceAddress(const DeviceContext *devic
     const auto &node_value = value_node->value();
     MS_EXCEPTION_IF_NULL(node_value);
     if (node_value->isa<tensor::Tensor>() || node_value->isa<ValueSequence>()) {
-      auto address_list = CreateDeviceAddressForTensorValue(device_context, node_value, 0, value_node);
+      auto kernel_tensor_list = CreateKernelTensorForTensorValue(device_context, node_value, 0, value_node);
       // Deal with tensor and tuple
       if (value_nodes_without_init_args.find(value_node) == value_nodes_without_init_args.end()) {
-        for (const auto &address : address_list) {
+        for (const auto &kernel_tensor : kernel_tensor_list) {
 #ifdef ENABLE_DEBUGGER
           if (enable_debug) {
             continue;
           }
 #endif
-          MS_EXCEPTION_IF_NULL(address);
-          address->UpdateFlag(device::kDeviceAddressFlagIgnoreDevicePtr);
+          MS_EXCEPTION_IF_NULL(kernel_tensor);
+          kernel_tensor->UpdateFlag(device::kDeviceAddressFlagIgnoreDevicePtr);
           MS_LOG(DEBUG) << "Find node " << value_node->DebugString() << " has init args";
         }
       }
@@ -512,22 +514,24 @@ void DeviceAddressUtils::CreateValueNodeDeviceAddress(const DeviceContext *devic
       continue;
     }
 
-    device::DeviceAddressPtr address = CreateDeviceAddressForScalarAndString(device_context, value_node);
+    KernelTensorPtr kernel_tensor = CreateKernelTensorForScalarAndString(device_context, value_node);
     // Deal with string and scalar; Address will be nullptr if the input is a type.
-    if (address && (value_nodes_without_init_args.find(value_node) == value_nodes_without_init_args.end())) {
-      address->UpdateFlag(device::kDeviceAddressFlagIgnoreDevicePtr);
+    if (kernel_tensor && (value_nodes_without_init_args.find(value_node) == value_nodes_without_init_args.end())) {
+      kernel_tensor->UpdateFlag(device::kDeviceAddressFlagIgnoreDevicePtr);
       MS_LOG(DEBUG) << "Find node " << value_node->DebugString() << " has init args";
 #ifdef ENABLE_DEBUGGER
       if (enable_debug) {
-        address->ClearFlag(device::kDeviceAddressFlagIgnoreDevicePtr);
+        kernel_tensor->ClearFlag(device::kDeviceAddressFlagIgnoreDevicePtr);
       }
 #endif
     }
-    if (address != nullptr) {
+    if (kernel_tensor != nullptr) {
+      auto address = kernel_tensor->device_address();
+      MS_EXCEPTION_IF_NULL(address);
       MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(value_node)
                     << " addr:" << address;
       address->set_from_persistent_mem(true);
-      AnfAlgo::SetOutputAddr(address, 0, value_node);
+      AnfAlgo::SetOutputKernelTensor(kernel_tensor, 0, value_node.get());
     } else {
       MS_LOG(INFO) << "No device address for value node:" << value_node->fullname_with_scope()
                    << ", debug name:" << common::AnfAlgo::GetNodeDebugString(value_node);
@@ -595,7 +599,7 @@ void DeviceAddressUtils::CreateKernelOutputDeviceAddress(const DeviceContext *de
       if (kernel_info->kernel_mod() != nullptr && kernel_info->kernel_mod()->need_user_data()) {
         user_data = std::make_shared<UserData>();
         user_data->set(kSyncUserDataHandler,
-                       std::make_shared<device::DeviceAddress::SyncUserDataHandler>(pyexecute::UserDataToRawMemory));
+                       std::make_shared<kernel::KernelTensor::SyncUserDataHandler>(pyexecute::UserDataToRawMemory));
         user_data->set(kGetValueByUserDataHandler,
                        std::make_shared<ValuePtr (*)(const UserDataPtr &)>(pyexecute::GetValueFromUserData));
         graph->set_has_kernel_need_user_data(true);
@@ -810,8 +814,8 @@ void DeviceAddressUtils::UpdateDeviceAddressForInplaceNode(const KernelGraphPtr 
     auto node_primitive = common::AnfAlgo::GetCNodePrimitive(group_nodes[0]);
     MS_EXCEPTION_IF_NULL(node_primitive);
     auto output_index = GetValue<uint32_t>(node_primitive->GetAttr("inplace_output_index"));
-    auto device_address = AnfAlgo::GetMutableOutputAddr(group_nodes[0], output_index, false);
-    MS_EXCEPTION_IF_NULL(device_address);
+    auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(group_nodes[0], output_index, false);
+    MS_EXCEPTION_IF_NULL(kernel_tensor);
 
     // Update the device address of other nodes using device address of the first node in the inplace group.
     for (size_t i = 1; i < group_nodes.size(); ++i) {
@@ -819,10 +823,10 @@ void DeviceAddressUtils::UpdateDeviceAddressForInplaceNode(const KernelGraphPtr 
       auto prim = common::AnfAlgo::GetCNodePrimitive(group_node);
       MS_EXCEPTION_IF_NULL(prim);
       auto index = GetValue<uint32_t>(prim->GetAttr("inplace_output_index"));
-      auto group_node_device_address = AnfAlgo::GetMutableOutputAddr(group_node, index, false);
-      MS_EXCEPTION_IF_NULL(group_node_device_address);
+      auto group_node_kernel_tensor = AnfAlgo::GetOutputKernelTensor(group_node, index, false);
+      MS_EXCEPTION_IF_NULL(group_node_kernel_tensor);
       // Update the reference count of device address.
-      group_node_device_address->set_pointer_ref_count(device_address->pointer_ref_count());
+      group_node_kernel_tensor->set_pointer_ref_count(kernel_tensor.get());
     }
   }
 }
@@ -850,9 +854,13 @@ void DeviceAddressUtils::UpdateDeviceAddress(const session::AnfWithOutIndex &cur
   // If the output of ref node is parameter, need add the monad attr(for example Transdata/Cast node to ref
   // parameter).
   UpdateDeviceAddressMonadFlag(cur_pair, origin_pair);
-  auto origin_node_output_addr = AnfAlgo::GetMutableOutputAddr(origin_pair.first, origin_pair.second, false);
+  auto origin_node_output_kt = AnfAlgo::GetOutputKernelTensor(origin_pair.first, origin_pair.second, false);
+  MS_EXCEPTION_IF_NULL(origin_node_output_kt);
+  auto origin_node_output_addr = origin_node_output_kt->device_address();
   MS_EXCEPTION_IF_NULL(origin_node_output_addr);
-  auto cur_node_output_addr = AnfAlgo::GetMutableOutputAddr(cur_pair.first, cur_pair.second, false);
+  auto cur_node_output_kt = AnfAlgo::GetOutputKernelTensor(cur_pair.first, cur_pair.second, false);
+  MS_EXCEPTION_IF_NULL(cur_node_output_kt);
+  auto cur_node_output_addr = cur_node_output_kt->device_address();
   MS_EXCEPTION_IF_NULL(cur_node_output_addr);
   auto origin_stream_id = origin_node_output_addr->stream_id();
   auto cur_stream_id = cur_node_output_addr->stream_id();
@@ -862,9 +870,9 @@ void DeviceAddressUtils::UpdateDeviceAddress(const session::AnfWithOutIndex &cur
   }
 
   // Update the device address flag.
-  origin_node_output_addr->UpdateFlag(device::kDeviceAddressFlagRefNode);
+  origin_node_output_kt->UpdateFlag(device::kDeviceAddressFlagRefNode);
 
-  if (origin_node_output_addr->pointer_ref_count() != cur_node_output_addr->pointer_ref_count()) {
+  if (origin_node_output_addr->device_pointer() != cur_node_output_addr->device_pointer()) {
     // Check the device target whether consistent.
     if (origin_node_output_addr->GetDeviceType() != cur_node_output_addr->GetDeviceType()) {
       MS_LOG(INFO) << "Device target is not consistent: ref origin device address " << origin_node_output_addr
@@ -880,8 +888,8 @@ void DeviceAddressUtils::UpdateDeviceAddress(const session::AnfWithOutIndex &cur
                  << origin_pair.first->fullname_with_scope() << ", index is " << origin_pair.second
                  << "; cur device address " << cur_node_output_addr << " kernel is "
                  << cur_pair.first->fullname_with_scope() << ", index is " << cur_pair.second;
-    cur_node_output_addr->set_pointer_ref_count(origin_node_output_addr->pointer_ref_count());
-    cur_node_output_addr->UpdateFlag(device::kDeviceAddressFlagRefNode);
+    cur_node_output_kt->set_pointer_ref_count(origin_node_output_kt.get());
+    origin_node_output_kt->UpdateFlag(device::kDeviceAddressFlagRefNode);
   } else {
     MS_LOG(DEBUG) << "No need update device address: ref origin kernel is " << origin_pair.first->fullname_with_scope()
                   << ", index is " << origin_pair.second << "; cur kernel is " << cur_pair.first->fullname_with_scope()
@@ -980,7 +988,7 @@ void CheckAutoH2D(const DeviceContext *device_context, const tensor::TensorPtr &
     }
     MS_LOG(EXCEPTION) << "The tensor " << tensor->ToString() << " device address is null! Need to call Tensor.to first";
   }
-  auto device_address = std::static_pointer_cast<device::DeviceAddress>(addr);
+  auto device_address = addr;
   if (device_address->GetDeviceType() != device_context->GetDeviceType()) {
     MS_LOG(EXCEPTION) << "The tensor device address type is " << device_address->GetDeviceType()
                       << ". Need to call Tensor.to first";
@@ -1025,7 +1033,7 @@ void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_co
 
   auto addr = tensor->device_address();
   MS_EXCEPTION_IF_NULL(addr);
-  auto tensor_address = std::static_pointer_cast<device::DeviceAddress>(addr);
+  auto tensor_address = addr;
   if (tensor_address->GetDeviceType() == device_context->GetDeviceType()) {
     MS_LOG(DEBUG) << "Already have device address of tensor " << tensor->id();
     return;
@@ -1039,12 +1047,11 @@ void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_co
   const auto &format = GetFormatByTensorShape(device_context, tensor->shape());
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
     nullptr, tensor_size, tensor->shape(), format, tensor->data_type(),
-    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_, stream_id);
+    device_context->device_context_key().device_name_, stream_id);
 
   MS_EXCEPTION_IF_NULL(device_address);
-  device_address->set_host_shape(tensor->shape());
+  device_address->SetShapeVector(tensor->shape());
   device_address->set_from_persistent_mem(tensor->is_parameter());
-  device_address->set_new_ref_count(SIZE_MAX);
 
   // keep origin device_address and execute in another thread.
   tensor->set_implicit_copy_address(addr);
@@ -1061,9 +1068,8 @@ void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context, con
     return;
   }
   const auto &device_sync = tensor->device_address();
-  auto device_address = std::static_pointer_cast<device::DeviceAddress>(device_sync);
+  auto device_address = device_sync;
   MS_EXCEPTION_IF_NULL(device_address);
-  device_address->set_is_view(is_view);
 
   auto mem_type =
     tensor->is_parameter() ? memory::mem_pool::MemType::kWeight : memory::mem_pool::MemType::kPyNativeInput;
@@ -1135,12 +1141,12 @@ KernelTensorPtr DeviceAddressUtils::CreateInputKernelTensor(const DeviceContext 
 
   auto addr = tensor->device_address();
   if (addr->GetDeviceType() == device_context->GetDeviceType()) {
-    auto device_address = std::static_pointer_cast<device::DeviceAddress>(addr);
+    auto device_address = addr;
     MS_EXCEPTION_IF_NULL(device_address);
     if (device_address->GetPtr() != nullptr) {
       auto kernel_tensor = std::make_shared<KernelTensor>(shape, type, nullptr);
       kernel_tensor->set_device_address(device_address);
-      kernel_tensor->set_host_shape(tensor->shape());
+      device_address->SetShapeVector(tensor->shape());
       MS_LOG(DEBUG) << "Input tensor already have address " << device_address.get() << " and device Ptr "
                     << device_address->GetPtr() << ", kernel tensor info: " << kernel_tensor->ToString();
       return kernel_tensor;
@@ -1165,6 +1171,9 @@ KernelTensorPtr DeviceAddressUtils::CreateInputKernelTensor(const DeviceContext 
                                                  device_address.get());
   if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
     MS_LOG(EXCEPTION) << "Allocate memory failed";
+  } else {
+    static std::string name = "Alloc memory";
+    kernel_tensor->IncreaseNewRefCount(name);
   }
   if (!AsyncCopy(device_address, addr, device_address->stream_id())) {
     MS_LOG(EXCEPTION) << "Copy host data to device failed";
@@ -1271,11 +1280,10 @@ void DeviceAddressUtils::CreateOutputTensorAddress(const DeviceContext *device_c
     const auto &format = GetFormatByTensorShape(device_context, tensor->shape());
     auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
       nullptr, tensor_size, tensor->shape(), format, tensor->data_type(),
-      device_context->device_context_key().device_name_, device_context->device_context_key().device_id_, stream_id);
+      device_context->device_context_key().device_name_, stream_id);
     MS_EXCEPTION_IF_NULL(device_address);
-    device_address->set_host_shape(tensor->shape());
+    device_address->SetShapeVector(tensor->shape());
     tensor->set_device_address(device_address);
-    device_address->set_new_ref_count(SIZE_MAX);
     MS_LOG(DEBUG) << "Create output tensor device address " << device_address << " for " << i
                   << "th output, Shape: " << tensor->shape()
                   << ", Type: " << TypeIdToType(tensor->data_type())->ToString() << ", Size:" << tensor_size;
@@ -1289,9 +1297,9 @@ void DeviceAddressUtils::CreateOutputTensorAddress(const DeviceContext *device_c
   const auto &format = GetFormatByTensorShape(device_context, output_tensor->shape());
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
     nullptr, size, output_tensor->shape(), format, output_tensor->data_type(),
-    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_, stream_id);
+    device_context->device_context_key().device_name_, stream_id);
   MS_EXCEPTION_IF_NULL(device_address);
-  device_address->set_host_shape(output_tensor->shape());
+  device_address->SetShapeVector(output_tensor->shape());
   output_tensor->set_device_address(device_address);
   MS_LOG(DEBUG) << "Create output tensor device address " << device_address << "the output, Shape: "
                 << static_cast<int64_t>(size / GetTypeByte(TypeIdToType(output_tensor->data_type())))
@@ -1335,7 +1343,7 @@ KernelTensorPtr DeviceAddressUtils::CreateKernelTensor(const DeviceContext *devi
 void DeviceAddressUtils::MallocForOutputs(const DeviceContext *device_context,
                                           const std::vector<tensor::TensorPtr> &outputs) {
   for (const auto &output : outputs) {
-    auto device_address = std::static_pointer_cast<device::DeviceAddress>(output->device_address());
+    auto device_address = std::static_pointer_cast<DeviceAddress>(output->device_address());
     if (device_address->GetPtr() != nullptr) {
       // ref output
       continue;
@@ -1353,7 +1361,7 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateWorkspaceAddressWithoutKernel
   MS_EXCEPTION_IF_NULL(device_context);
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
     nullptr, workspace_size, ShapeVector(), Format::DEFAULT_FORMAT, kTypeUnknown,
-    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_, stream_id);
+    device_context->device_context_key().device_name_, stream_id);
   MS_EXCEPTION_IF_NULL(device_address);
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", "WorkspaceAddress", "");
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", memory::mem_pool::MemType::kWorkSpace,
@@ -1385,6 +1393,9 @@ KernelTensorPtr DeviceAddressUtils::CreateWorkspaceKernelTensor(const DeviceCont
   if (device_address->GetPtr() == nullptr &&
       !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
     MS_LOG(EXCEPTION) << "Allocate dynamic workspace memory failed";
+  } else {
+    static std::string name = "Alloc memory";
+    kernel_tensor->IncreaseNewRefCount(name);
   }
   MS_LOG(DEBUG) << "Create workspace kernel tensor:" << kernel_tensor->ToString();
   return kernel_tensor;
@@ -1398,8 +1409,7 @@ void DeviceAddressUtils::ConvertContiguousTensorSync(const tensor::TensorPtr &te
   }
 
   MS_LOG(DEBUG) << "Tensor storage_info is not nullptr, need to contiguous, id:" << tensor->id();
-  const auto &new_device_address = ConvertContiguousDeviceAddress(
-    nullptr, std::static_pointer_cast<device::DeviceAddress>(tensor->device_address()), true);
+  const auto &new_device_address = ConvertContiguousDeviceAddress(nullptr, tensor->device_address(), true);
   MS_EXCEPTION_IF_NULL(new_device_address);
   tensor->set_device_address(new_device_address);
 }
@@ -1430,7 +1440,7 @@ device::DeviceAddressPtr DeviceAddressUtils::ConvertContiguousDeviceAddress(
   kernel_tensor->set_stream_id(stream_id);
 
   auto new_device_address = kernel_tensor->device_address();
-  new_device_address->set_new_ref_count(SIZE_MAX);
+  kernel_tensor->set_new_ref_count(SIZE_MAX);
   MS_LOG(DEBUG) << "Create kernel tensor:" << kernel_tensor->ToString();
   if (is_sync) {
     // ExecuteKernelTask sync, need to wait until all tasks in queue are complete.
@@ -1463,7 +1473,7 @@ void DeviceAddressUtils::GetCrossStreamAddressInfoFromInput(
     return;
   }
 
-  auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
+  auto device_address = tensor->device_address();
   MS_EXCEPTION_IF_NULL(device_address);
   if (op_stream_id != device_address->stream_id()) {
     // Device address is cross stream.

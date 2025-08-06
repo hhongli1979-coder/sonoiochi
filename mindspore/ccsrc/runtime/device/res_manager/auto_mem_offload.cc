@@ -16,6 +16,7 @@
 
 #include "runtime/device/res_manager/auto_mem_offload.h"
 #include <vector>
+#include <numeric>
 
 namespace mindspore {
 namespace device {

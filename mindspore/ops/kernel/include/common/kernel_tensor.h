@@ -42,7 +42,7 @@
 #include "ir/tensor.h"
 #include "ir/kernel_tensor_value.h"
 #include "common/kernel_visible.h"
-#include "common/device_address.h"
+#include "ir/device_address.h"
 
 namespace mindspore {
 namespace kernel {
@@ -99,7 +99,31 @@ struct Address {
 };
 using AddressPtr = std::shared_ptr<Address>;
 using AddressPtrList = std::vector<AddressPtr>;
-using ContinuousDeviceAddressesPtr = std::shared_ptr<std::vector<std::weak_ptr<DeviceAddress>>>;
+
+// RefCount is used to express reference between kernel tensors.
+struct RefCount {
+  RefCount() = default;
+  ~RefCount() = default;
+
+  std::string ToString() const {
+    std::ostringstream ofs;
+    ofs << this << " origin ref count:" << original_ref_count_ << " ref count:" << ref_count_
+        << " dynamic ref count:" << dynamic_ref_count_ << " new ref count:" << new_ref_count_;
+    return ofs.str();
+  }
+
+  // The static reference count, the value can be calculated at compile phase.
+  size_t original_ref_count_{1};
+  // The current reference count value, it will be decreased in the running, and reset by original_ref_count_ when it is
+  // zero.
+  std::atomic<size_t> ref_count_{1};
+
+  std::atomic<size_t> new_ref_count_{0};
+
+  // The dynamic reference count, the value can be calculated at compile phase.
+  std::atomic_int32_t dynamic_ref_count_{INT32_MAX};
+};
+using RefCountPtr = std::shared_ptr<RefCount>;
 
 // KernelTensor is used to express input and output parameters of kernels.
 // KernelTensor is a generalized Tensor semantics, which can represent not only Tensor, but also the meta-information
@@ -107,7 +131,8 @@ using ContinuousDeviceAddressesPtr = std::shared_ptr<std::vector<std::weak_ptr<D
 // operators Infer and Launch, and provides related Get/Set interfaces.
 class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
  public:
-  using Deleter = PointerRefCount::Deleter;
+  using Deleter = DevicePointer::Deleter;
+  using ContinuousKernelTensorsPtr = std::shared_ptr<std::vector<std::weak_ptr<KernelTensor>>>;
 
   KernelTensor();
   ~KernelTensor() = default;
@@ -116,19 +141,20 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
   KernelTensor(const abstract::BaseShapePtr &shape, const TypePtr &type, const ValuePtr &value);
 
   // Constructor of KernelTensor by device info.
-  KernelTensor(const DeviceAddressPtr &device_address, TypeId dtype_id, const ShapeVector &host_shape);
+  KernelTensor(const DeviceAddressPtr &device_address, TypeId dtype_id, const ShapeVector &host_shape,
+               const UserDataPtr &user_data = nullptr);
 
   // Constructor of KernelTensor by shape, type, value and device info.
   KernelTensor(const DeviceAddressPtr &device_address, const abstract::BaseShapePtr &shape, const TypePtr &type,
                const ValuePtr &value, void *device_ptr, size_t size, const std::string &format, TypeId dtype_id,
-               const ShapeVector &host_shape, const string &device_name, uint32_t device_id);
+               const ShapeVector &host_shape, const string &device_name, const UserDataPtr &user_data = nullptr);
 
   // Constructor of KernelTensor by shape, type, value and device info.
   KernelTensor(const DeviceAddressPtr &device_address, const abstract::BaseShapePtr &shape, const TypePtr &type,
-               const ValuePtr &value, const ShapeVector &host_shape, const UserDataPtr &user_data = nullptr);
+               const ValuePtr &value);
 
   explicit KernelTensor(const DeviceAddressPtr &device_address)
-      : KernelTensor(device_address, nullptr, nullptr, nullptr, {}) {}
+      : KernelTensor(device_address, nullptr, nullptr, nullptr) {}
 
   KernelTensor(const KernelTensor &other);
   KernelTensor &operator=(const KernelTensor &) = delete;
@@ -140,6 +166,10 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
     ofs << this << " shape:" << (GetShape() == nullptr ? "null" : GetShape()->ToString())
         << " type:" << (GetType() == nullptr ? "null" : GetType()->ToString())
         << " value:" << (value_ == nullptr ? "null" : value_->ToString());
+    ofs << " flag:" << flag_ << " user data:" << (user_data_ != nullptr)
+        << " need sync user data:" << need_sync_user_data_ << " managed by somas:" << managed_by_somas_
+        << " is ptr persisted:" << is_ptr_persisted_;
+    ofs << "ref count:" << ref_cnt_->ToString();
     if (device_address_ != nullptr) {
       return ofs.str() + " device address:" + device_address_->ToString();
     }
@@ -164,18 +194,6 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
 
   // Get the device shape vector for Tensor/Sequence/Scalar.
   const ShapeVector &GetDeviceShapeVector() const;
-
-  // Get host shape for KernelTensor.
-  const ShapeVector &host_shape() const {
-    MS_EXCEPTION_IF_NULL(device_address_);
-    return device_address_->host_shape();
-  }
-
-  // Set host shape for KernelTensor.
-  void set_host_shape(const ShapeVector &host_shape) {
-    MS_EXCEPTION_IF_NULL(device_address_);
-    device_address_->set_host_shape(host_shape);
-  }
 
   // Get the object type of the KernelTensor.
   TypePtr GetType() const override { return type_; }
@@ -321,30 +339,22 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
   // Set the data format of string type.
   void SetStringFormat(const std::string &format);
 
-  // Get pointer and reference count.
-  const PointerRefCountPtr &pointer_ref_count() const { return device_address_->pointer_ref_count(); }
-
-  // Set pointer and reference count.
-  void set_pointer_ref_count(const PointerRefCountPtr &ptr_ref_cnt) {
-    device_address_->set_pointer_ref_count(ptr_ref_cnt);
-  }
-
   //  Set the pointer and reference count to nullptr, resource reclaiming of the device pointer is automatically
   //  released.
-  void ReleaseDeviceRes() { device_address_->set_pointer_ref_count(nullptr); }
+  void ReleaseDeviceRes() { device_address_->set_device_pointer(nullptr); }
 
   // Set pointer resource destructor.
-  void set_deleter(const Deleter &deleter) { device_address_->pointer_ref_count()->set_deleter(deleter); }
+  void set_deleter(const Deleter &deleter) { device_address_->device_pointer()->set_deleter(deleter); }
 
   void set_allocator(std::shared_ptr<AddressAllocator> allocator) {
-    device_address_->pointer_ref_count()->set_allocator(allocator);
+    device_address_->device_pointer()->set_allocator(allocator);
   }
 
   // Get pointer to the device side that corresponds to KernelTensor, used in runtime.
-  void *device_ptr() const { return device_address_->pointer_ref_count()->ptr(); }
+  void *device_ptr() const { return device_address_->device_pointer()->ptr(); }
 
   // Set pointer to the device side that corresponds to KernelTensor, used in runtime.
-  void set_device_ptr(void *ptr) { device_address_->pointer_ref_count()->set_ptr(ptr); }
+  void set_device_ptr(void *ptr) { device_address_->device_pointer()->set_ptr(ptr); }
 
   // Get the memory size in byte of the KernelTensor.
   size_t size() const { return device_address_->size(); }
@@ -361,9 +371,6 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
   // Get device id.
   uint32_t device_id() const { return device_address_->device_id(); }
 
-  // Set device id.
-  void set_device_id(uint32_t device_id) { device_address_->set_device_id(device_id); }
-
   // Get logical stream id.
   uint32_t stream_id() const { return device_address_->stream_id(); }
 
@@ -378,27 +385,40 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
     task_id_on_stream_ = task_id_on_stream;
   }
 
-  bool managed_by_somas() const { return device_address_->managed_by_somas(); }
+  bool managed_by_somas() const { return managed_by_somas_; }
 
-  void set_managed_by_somas(bool managed_by_somas) { device_address_->set_managed_by_somas(managed_by_somas); }
+  void set_managed_by_somas(bool managed_by_somas) { managed_by_somas_ = managed_by_somas; }
 
-  ContinuousDeviceAddressesPtr continuous_device_addresses() const;
-  void set_continuous_device_addresses(const ContinuousDeviceAddressesPtr &continuous_device_addresses);
+  ContinuousKernelTensorsPtr continuous_kernel_tensors() const;
+  void set_continuous_kernel_tensors(const ContinuousKernelTensorsPtr &continuous_kernel_tensors);
 
   // Get user data maintained by the KernelTensor.
-  UserDataPtr user_data() const {
-    if (device_address_ == nullptr) {
-      return nullptr;
-    }
-    return device_address_->user_data();
-  }
-
+  UserDataPtr user_data() const { return user_data_; }
   // Set user data to the KernelTensor.
-  void set_user_data(const UserDataPtr &user_data) {
-    if (device_address_ == nullptr) {
+  void set_user_data(const UserDataPtr &user_data) { user_data_ = user_data; }
+
+  // For output of pyexecute kernel, the input data is stored in user data and the handler is used to sync data from
+  // user data to device ptr.
+  bool need_sync_user_data() { return need_sync_user_data_; }
+  void set_need_sync_user_data(bool need_sync_user_data) { need_sync_user_data_ = need_sync_user_data; }
+
+  // Return the valid device ptr.
+  void *GetValidPtr(size_t);
+
+  using SyncUserDataHandler = void (*)(KernelTensor *const kernel_tensor);
+
+  inline void TouchSyncHandler() {
+    if (!need_sync_user_data_ || user_data() == nullptr) {
       return;
     }
-    device_address_->set_user_data(user_data);
+    std::lock_guard<std::mutex> lock(ptr_mutex_);
+    auto sync_handler = user_data()->get<SyncUserDataHandler>(kSyncUserDataHandler);
+    if (sync_handler == nullptr) {
+      MS_LOG(WARNING) << "For device address:" << this << ", the sync user data handler is null.";
+      return;
+    }
+    (*sync_handler)(this);
+    need_sync_user_data_ = false;
   }
 
   HeterogeneousInfoPtr heterogeneous_info() const {
@@ -410,6 +430,9 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
     MS_EXCEPTION_IF_NULL(device_address_);
     device_address_->set_heterogeneous_info(hete_info);
   }
+
+  bool is_ptr_persisted() const;
+  void set_is_ptr_persisted(bool is_ptr_persisted);
 
   // Clone a new KernelTensor from this.
   std::shared_ptr<KernelTensor> CloneKernelTensor() { return std::make_shared<KernelTensor>(*this); }
@@ -450,35 +473,23 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
   }
 
   // The interface of flag.
-  size_t flag() const {
-    MS_EXCEPTION_IF_NULL(device_address_);
-    return device_address_->flag();
-  }
-  size_t original_ref_count() const { return device_address_->original_ref_count(); }
-  size_t ref_count() const { return device_address_->ref_count(); }
-  int32_t dynamic_ref_count() const { return device_address_->dynamic_ref_count(); }
-  size_t new_ref_count() const { return device_address_->new_ref_count(); }
+  size_t flag() const;
+  void set_flag(size_t flag);
+  void UpdateFlag(size_t flag);
+  void ClearFlag(size_t flag);
+  bool IsNotNeedAlloc() const;
+  bool IsNotNeedAllocWOLock() const;
 
   const DeviceAddressPtr &device_address() const;
   void set_device_address(const DeviceAddressPtr &device_address);
-
-  // For output of pyexecute kernel, the input data is stored in user data and the handler is used to sync data from
-  // user data to device ptr.
-  bool need_sync_user_data() {
-    MS_EXCEPTION_IF_NULL(device_address_);
-    return device_address_->need_sync_user_data();
-  }
-  void set_need_sync_user_data(bool need_sync_user_data) {
-    MS_EXCEPTION_IF_NULL(device_address_);
-    device_address_->set_need_sync_user_data(need_sync_user_data);
-  }
 
   void Swap(KernelTensor *other) {
     MS_EXCEPTION_IF_NULL(other);
     auto other_device_address = other->device_address().get();
     MS_EXCEPTION_IF_NULL(device_address_);
     device_address_->Swap(other_device_address);
-    set_task_id_on_stream(other->task_id_on_stream());
+    other->set_task_id_on_stream(task_id_on_stream());
+    other->set_need_sync_user_data(need_sync_user_data());
   }
 
   // Return whether KernelTensor has a valid ptr.
@@ -491,6 +502,41 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
     MS_EXCEPTION_IF_NULL(device_address_);
     device_address_->ClearUserData();
   }
+
+  // Get pointer and reference count.
+  const DevicePointerPtr &device_pointer() const { return device_address_->device_pointer(); }
+
+  // Set pointer and reference count.
+  void set_pointer_ref_count(KernelTensor *const other);
+
+  void IncreaseNewRefCount(const std::string &op_name, size_t i = 1);
+  size_t DecreaseNewRefCount(const std::string &op_name);
+
+  // The related interface of static reference count operation.
+  void set_original_ref_count(size_t original_ref_count);
+  size_t original_ref_count() const;
+  void set_ref_count(size_t ref_count);
+  size_t ref_count() const;
+  void IncreaseOriginalRefCount();
+  void DecreaseOriginalRefCount();
+
+  void IncreaseRefCount(size_t increase_cnt);
+  size_t DecreaseRefCount();
+  void ResetRefCount();
+
+  // The related interface of dynamic reference count operation.
+  void set_dynamic_ref_count(int32_t dynamic_ref_count);
+  int32_t dynamic_ref_count() const;
+
+  void IncreaseDynamicRefCount(const std::string &op_object, int32_t increase_cnt);
+  void IncreaseDynamicRefCount(const std::string &op_object);
+  int32_t DecreaseDynamicRefCount(const std::string &op_object);
+
+  // New ref count interface.
+  void IncreaseNewRefCount(size_t i = 1);
+  size_t DecreaseNewRefCount();
+  void set_new_ref_count(size_t new_ref_count);
+  size_t new_ref_count() const;
 
  private:
   // This is a deprecated function in base class.
@@ -543,9 +589,24 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
 
   // device address info
   DeviceAddressPtr device_address_{nullptr};
-  ContinuousDeviceAddressesPtr continuous_device_addresses_{nullptr};
+  ContinuousKernelTensorsPtr continuous_kernel_tensors_{nullptr};
+  // The kernel tensor flag.
+  size_t flag_{0};
+
+  UserDataPtr user_data_{nullptr};
+  // Handler for sync data from user data.
+  bool need_sync_user_data_{false};
+  // Thread lock for ptr_.
+  mutable std::mutex ptr_mutex_;
+  bool managed_by_somas_{false};
+  // The device address of the node that owns the device address cannot be updated and replaced.
+  // Application scenario: set to true when the hardware execution mode requires that ptr cannot be changed during
+  // execution.
+  bool is_ptr_persisted_{false};
+  RefCountPtr ref_cnt_;
 };
 using KernelTensorPtr = std::shared_ptr<KernelTensor>;
+using ContinuousKernelTensorsPtr = std::shared_ptr<std::vector<std::weak_ptr<KernelTensor>>>;
 
 }  // namespace kernel
 }  // namespace mindspore

@@ -36,7 +36,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/common/debug/anf_dump_utils.h"
 #include "include/backend/kernel_info.h"
-#include "common/device_address.h"
+#include "ir/device_address.h"
 #include "include/backend/optimizer/helper.h"
 #include "common/kernel.h"
 #include "common/kernel_build_info.h"
@@ -1145,14 +1145,13 @@ KernelTensorPtr AnfRuntimeAlgorithm::CreateKernelTensor(const abstract::BaseShap
   device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
   auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
   MS_EXCEPTION_IF_NULL(res_manager);
-  auto device_address =
-    res_manager->CreateDeviceAddress(device_ptr, size, host_shape, kernel::GetFormatFromStrToEnum(format), dtype_id,
-                                     device_name, device_id, 0, user_data);
+  auto device_address = res_manager->CreateDeviceAddress(
+    device_ptr, size, host_shape, kernel::GetFormatFromStrToEnum(format), dtype_id, device_name, 0);
   // Currently, address_common and device_address are not unified. Kernel tensor may use info from address_common
   // or device_address, so all info keep to kernel tensor.
   // Only device address are keep for construct after unified.
   auto kernel_tensor = std::make_shared<kernel::KernelTensor>(device_address, shape, type, value, device_ptr, size,
-                                                              format, dtype_id, host_shape, device_name, device_id);
+                                                              format, dtype_id, host_shape, device_name, user_data);
   return kernel_tensor;
 }
 
@@ -1162,9 +1161,9 @@ KernelTensorPtr AnfRuntimeAlgorithm::CreateKernelTensor(void *device_ptr, size_t
   device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
   auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
   MS_EXCEPTION_IF_NULL(res_manager);
-  auto device_address = res_manager->CreateDeviceAddress(device_ptr, size, host_shape, format, dtype_id, device_name,
-                                                         device_id, 0, user_data);
-  auto kernel_tensor = std::make_shared<kernel::KernelTensor>(device_address, dtype_id, host_shape);
+  auto device_address =
+    res_manager->CreateDeviceAddress(device_ptr, size, host_shape, format, dtype_id, device_name, 0);
+  auto kernel_tensor = std::make_shared<kernel::KernelTensor>(device_address, dtype_id, host_shape, user_data);
   return kernel_tensor;
 }
 

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "common/format_utils.h"
+#include "ir/format_utils.h"
 #include <algorithm>
 #include "utils/log_adapter.h"
 

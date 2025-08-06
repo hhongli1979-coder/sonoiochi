@@ -23,7 +23,7 @@
 #include "ir/kernel_info_dev.h"
 #include "common/kernel_build_info.h"
 #include "common/kernel.h"
-#include "common/device_address.h"
+#include "ir/device_address.h"
 #include "include/backend/visible.h"
 
 namespace mindspore {

@@ -47,7 +47,7 @@
 #include "debug/profiler/profiler.h"
 #include "actor/actormgr.h"
 #include "async/async.h"
-#include "common/device_address.h"
+#include "ir/device_address.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/parallel_context.h"
@@ -501,16 +501,14 @@ void InitGraphParameterStore(const GraphCompilerInfo &graph_compiler_info) {
 void FetchContinuousMemoryInfo(const CNodePtr &node, bool is_input) {
   MS_EXCEPTION_IF_NULL(node);
 
-  auto continuous_device_addresses = std::make_shared<std::vector<std::weak_ptr<device::DeviceAddress>>>();
+  auto continuous_kernel_tensors = std::make_shared<std::vector<std::weak_ptr<KernelTensor>>>();
   if (is_input) {
     const auto &intput_sizes = AnfAlgo::GetNodeInputSizeList(node);
     for (size_t i = 0; i < intput_sizes.size(); ++i) {
       const auto &kernel_tensor = AnfAlgo::GetPrevNodeOutputKernelTensor(node, i, false);
       MS_EXCEPTION_IF_NULL(kernel_tensor);
-      auto device_tensor = kernel_tensor->device_address();
-      MS_EXCEPTION_IF_NULL(device_tensor);
-      kernel_tensor->set_continuous_device_addresses(continuous_device_addresses);
-      continuous_device_addresses->emplace_back(std::weak_ptr<device::DeviceAddress>(device_tensor));
+      kernel_tensor->set_continuous_kernel_tensors(continuous_kernel_tensors);
+      continuous_kernel_tensors->emplace_back(std::weak_ptr<KernelTensor>(kernel_tensor));
     }
   } else {
     const auto &kernel_mod = AnfAlgo::GetKernelMod(node);
@@ -519,10 +517,8 @@ void FetchContinuousMemoryInfo(const CNodePtr &node, bool is_input) {
     for (size_t i = 0; i < output_sizes.size(); ++i) {
       const auto &kernel_tensor = AnfAlgo::GetOutputKernelTensor(node, i, false);
       MS_EXCEPTION_IF_NULL(kernel_tensor);
-      auto device_tensor = kernel_tensor->device_address();
-      MS_EXCEPTION_IF_NULL(device_tensor);
-      kernel_tensor->set_continuous_device_addresses(continuous_device_addresses);
-      continuous_device_addresses->emplace_back(std::weak_ptr<device::DeviceAddress>(device_tensor));
+      kernel_tensor->set_continuous_kernel_tensors(continuous_kernel_tensors);
+      continuous_kernel_tensors->emplace_back(std::weak_ptr<KernelTensor>(kernel_tensor));
     }
   }
 }
@@ -1173,10 +1169,8 @@ void ClearKernelActorDataForUce(ActorSet *const actor_set, OpContext<KernelTenso
     }
     for (auto output_kernel_tensor : kernel_actor->GetOutputDeviceTensors()) {
       MS_EXCEPTION_IF_NULL(output_kernel_tensor);
-      const auto &output_device_tensor = output_kernel_tensor->device_address();
-      MS_EXCEPTION_IF_NULL(output_device_tensor);
-      if (output_device_tensor->new_ref_count() != SIZE_MAX) {
-        output_device_tensor->set_new_ref_count(0);
+      if (output_kernel_tensor->new_ref_count() != SIZE_MAX) {
+        output_kernel_tensor->set_new_ref_count(0);
       }
     }
     kernel_actor->ResetState(context);
@@ -1191,10 +1185,8 @@ void ClearKernelActorDataForUce(ActorSet *const actor_set, OpContext<KernelTenso
       }
       for (auto output_kernel_tensor : kernel_actor->GetOutputDeviceTensors()) {
         MS_EXCEPTION_IF_NULL(output_kernel_tensor);
-        const auto &output_device_tensor = output_kernel_tensor->device_address();
-        MS_EXCEPTION_IF_NULL(output_device_tensor);
-        if (output_device_tensor->new_ref_count() != SIZE_MAX) {
-          output_device_tensor->set_new_ref_count(0);
+        if (output_kernel_tensor->new_ref_count() != SIZE_MAX) {
+          output_kernel_tensor->set_new_ref_count(0);
         }
       }
       kernel_actor->ResetState();
@@ -2015,20 +2007,20 @@ void GraphScheduler::BuildGraphParameterStore(const GraphCompilerInfo &graph_com
   control_node_scheduler_.BuildGraphParameterStoreForControlNode(graph_compiler_info, memory_manager_aid_);
 }
 
-std::map<KernelWithIndex, std::vector<DeviceTensor *>> CollectRefDeviceTensor(const KernelGraphPtr &graph) {
+std::map<KernelWithIndex, std::vector<KernelTensorPtr>> CollectRefKernelTensor(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  std::map<KernelWithIndex, std::vector<DeviceTensor *>> ref_device_tensors;
+  std::map<KernelWithIndex, std::vector<KernelTensorPtr>> ref_kernel_tensors;
   for (const auto &pair : graph->GetRefMap()) {
     MS_EXCEPTION_IF_NULL(pair.first.first);
     const auto &origin_node_with_index = graph->GetRefNodeRecursive(pair.first);
     if (origin_node_with_index.first->isa<Parameter>() &&
         AnfAlgo::OutputAddrExist(pair.first.first, pair.first.second) &&
         AnfAlgo::OutputAddrExist(origin_node_with_index.first, origin_node_with_index.second)) {
-      ref_device_tensors[origin_node_with_index].emplace_back(
-        AnfAlgo::GetMutableOutputAddr(pair.first.first, pair.first.second, false).get());
+      ref_kernel_tensors[origin_node_with_index].emplace_back(
+        AnfAlgo::GetOutputKernelTensor(pair.first.first, pair.first.second, false));
     }
   }
-  return ref_device_tensors;
+  return ref_kernel_tensors;
 }
 
 std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const GraphCompilerInfo &graph_compiler_info,
@@ -2045,7 +2037,7 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
     // Build host queue data source actor.
     const std::vector<AnfNodePtr> &input_nodes = graph->input_nodes();
     const auto &root_parameters = graph_compiler_info.origin_parameters_order_;
-    auto ref_device_tensors = CollectRefDeviceTensor(graph);
+    auto ref_kernel_tensors = CollectRefKernelTensor(graph);
     for (size_t j = 0; j < input_nodes.size(); j++) {
       const auto &input_node = input_nodes[j];
       MS_EXCEPTION_IF_NULL(input_node);
@@ -2107,11 +2099,11 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
           }
         }
         (void)host_queue_ds_actor->data_node_with_indexs_.emplace_back(input_node, 0);
-        auto iter = ref_device_tensors.find({input_node, 0});
-        if (iter != ref_device_tensors.end()) {
-          host_queue_ds_actor->ref_device_tensors_[{input_node, 0}] = iter->second;
-          for (const auto &device_tensor : iter->second) {
-            MS_LOG(DEBUG) << "Add ref device tensor:" << device_tensor
+        auto iter = ref_kernel_tensors.find({input_node, 0});
+        if (iter != ref_kernel_tensors.end()) {
+          host_queue_ds_actor->ref_kernel_tensors_[{input_node, 0}] = iter->second;
+          for (const auto &kernel_tensor : iter->second) {
+            MS_LOG(DEBUG) << "Add ref kernel tensor:" << kernel_tensor->ToString()
                           << " for input node:" << input_node->DebugString();
           }
         }
@@ -2316,7 +2308,7 @@ DataPrepareActorPtr GraphScheduler::BuildDataPrepareActor(const GraphCompilerInf
     actor_name, memory_manager_aid_, debug_aid_, profiler_aid_, &graph_compiler_info, host_queue_ds_actor, host_queue);
   MS_EXCEPTION_IF_NULL(data_prepare_actor);
   if (host_queue_ds_actor != nullptr) {
-    data_prepare_actor->ref_device_tensors_ = host_queue_ds_actor->ref_device_tensors_;
+    data_prepare_actor->ref_kernel_tensors_ = host_queue_ds_actor->ref_kernel_tensors_;
   }
   MS_LOG(INFO) << "Create data prepare actor: " << actor_name;
   InsertActor(data_prepare_actor.get());
@@ -3010,9 +3002,9 @@ void GraphScheduler::LinkDataArrowForCopyActor(AbstractActor *const from_actor, 
   // If the copy actor already exists, only need link between copy actor and to actor.
   SchedulerHelper::AddDataArrow(copy_actor, to_actor, 0, to_kernel_with_input_idx.second, nullptr);
   MS_EXCEPTION_IF_NULL(copy_actor->output_);
-  auto copy_output_device_address = copy_actor->output_->device_address();
-  MS_EXCEPTION_IF_NULL(copy_output_device_address);
-  copy_output_device_address->ClearFlag(device::kDeviceAddressFlagNotUsed);
+  auto copy_output_kernel_tensor = copy_actor->output_;
+  MS_EXCEPTION_IF_NULL(copy_output_kernel_tensor);
+  copy_output_kernel_tensor->ClearFlag(device::kDeviceAddressFlagNotUsed);
   if (!EnableKbkSubGraphExecute() && (to_actor->type_ == KernelTransformType::kSuperKernelActor ||
                                       to_actor->type_ == KernelTransformType::kAnyTypeKernelActor)) {
     return;
@@ -3818,7 +3810,7 @@ void GraphScheduler::PersistDeviceTensorForValueNode(const AnfNodePtr &value_nod
 
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {value_node, 0}, nullptr, device_tensor->GetSize(), device_tensor->format(), device_tensor->type_id(),
-      old_kernel_tensor->host_shape(), device_context->device_context_key().device_name_,
+      old_kernel_tensor->GetShapeVector(), device_context->device_context_key().device_name_,
       device_context->device_context_key().device_id_);
     kernel_tensor->set_stream_id(device_tensor->stream_id());
     const auto &other_type_device_tensor = kernel_tensor->device_address();
@@ -3857,7 +3849,7 @@ void GraphScheduler::PersistDeviceTensorForParameter(const AnfNodePtr &parameter
   MS_EXCEPTION_IF_NULL(old_kernel_tensor);
   auto device_tensor = old_kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(device_tensor);
-  if (IsPersistentDeviceTensor(parameter) || device_tensor->is_ptr_persisted()) {
+  if (IsPersistentDeviceTensor(parameter) || old_kernel_tensor->is_ptr_persisted()) {
     device_tensor->SetNodeIndex(parameter, 0);
     SchedulerHelper::AddDeviceTensorStore(front_node, old_kernel_tensor);
   }
@@ -3872,7 +3864,7 @@ void GraphScheduler::PersistDeviceTensorForParameter(const AnfNodePtr &parameter
                      << ", type:" << device_context->GetDeviceType();
         const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
           {parameter, 0}, nullptr, device_tensor->GetSize(), device_tensor->format(), device_tensor->type_id(),
-          old_kernel_tensor->host_shape(), device_context->device_context_key().device_name_,
+          old_kernel_tensor->GetShapeVector(), device_context->device_context_key().device_name_,
           device_context->device_context_key().device_id_);
         kernel_tensor->set_stream_id(device_tensor->stream_id());
         const auto &other_type_device_tensor = kernel_tensor->device_address();
@@ -3896,7 +3888,7 @@ void GraphScheduler::PersistDeviceTensorForParameter(const AnfNodePtr &parameter
 
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {parameter, 0}, nullptr, device_tensor->GetSize(), device_tensor->format(), device_tensor->type_id(),
-      old_kernel_tensor->host_shape(), device_context->device_context_key().device_name_,
+      old_kernel_tensor->GetShapeVector(), device_context->device_context_key().device_name_,
       device_context->device_context_key().device_id_);
     kernel_tensor->set_stream_id(device_tensor->stream_id());
     const auto &other_type_device_tensor = kernel_tensor->device_address();
@@ -3970,14 +3962,14 @@ void GraphScheduler::PersistDeviceTensorForRootGraphControlNode(const GraphCompi
 
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {backend_node, index}, nullptr, sub_device_tensor->GetSize(), sub_device_tensor->format(),
-      sub_device_tensor->type_id(), sub_kernel_tensor->host_shape(), device_context->device_context_key().device_name_,
+      sub_device_tensor->type_id(), sub_kernel_tensor->GetShapeVector(), device_context->device_context_key().device_name_,
       device_context->device_context_key().device_id_);
     MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
     kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(backend_node));
     const auto &new_device_tensor = kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(new_device_tensor);
     new_device_tensor->SetNodeIndex(backend_node, index);
-    new_device_tensor->set_is_ptr_persisted(sub_device_tensor->is_ptr_persisted());
+    kernel_tensor->set_is_ptr_persisted(sub_kernel_tensor->is_ptr_persisted());
     new_device_tensor->set_from_persistent_mem(true);
     kernel_tensor->set_user_data(sub_kernel_tensor->user_data());
 
@@ -4085,9 +4077,9 @@ void DumpParameterTensor(const GraphCompilerInfo &graph_compiler_info, const Ker
         auto device_tensor = kernel_tensor->device_address().get();
         MS_EXCEPTION_IF_NULL(device_tensor);
         ofs << "\t\t\tdevice tensor value:" << device_tensor << "\tptr:" << device_tensor->GetPtr()
-            << "\tsize:" << device_tensor->GetSize() << "\tnew_ref_count:" << device_tensor->new_ref_count()
-            << "\tflag:" << device_tensor->flag() << "\tdevice_type:" << device_tensor->GetDeviceType()
-            << "\tis_ptr_persisted:" << device_tensor->is_ptr_persisted() << "\n ";
+            << "\tsize:" << device_tensor->GetSize() << "\tnew_ref_count:" << kernel_tensor->new_ref_count()
+            << "\tflag:" << kernel_tensor->flag() << "\tdevice_type:" << device_tensor->GetDeviceType()
+            << "\tis_ptr_persisted:" << kernel_tensor->is_ptr_persisted() << "\n ";
       }
     }
     return;
@@ -4113,9 +4105,9 @@ void DumpParameterTensor(const GraphCompilerInfo &graph_compiler_info, const Ker
       auto device_tensor = kernel_tensor->device_address().get();
       MS_EXCEPTION_IF_NULL(device_tensor);
       ofs << "\t\t\tdevice tensor value:" << device_tensor << "\tptr:" << device_tensor->GetPtr()
-          << "\tsize:" << device_tensor->GetSize() << "\tflag:" << device_tensor->flag()
+          << "\tsize:" << device_tensor->GetSize() << "\tflag:" << kernel_tensor->flag()
           << "\tdevice_type:" << device_tensor->GetDeviceType()
-          << "\tis_ptr_persisted:" << device_tensor->is_ptr_persisted() << "\n ";
+          << "\tis_ptr_persisted:" << kernel_tensor->is_ptr_persisted() << "\n ";
     }
   }
 }
@@ -4146,8 +4138,8 @@ void GraphScheduler::DumpDeviceTensorStore(const GraphCompilerInfo &graph_compil
         MS_EXCEPTION_IF_NULL(device_tensor);
         ofs << "\t\t\tdevice tensor value:" << device_tensor << "\tptr:" << device_tensor->GetPtr()
             << "\tsize:" << device_tensor->GetSize() << "\tstream id:" << device_tensor->stream_id()
-            << "\tflag:" << device_tensor->flag() << "\tdevice_type:" << device_tensor->GetDeviceType()
-            << "\tis_ptr_persisted:" << device_tensor->is_ptr_persisted() << "\n ";
+            << "\tflag:" << kernel_tensor->flag() << "\tdevice_type:" << device_tensor->GetDeviceType()
+            << "\tis_ptr_persisted:" << kernel_tensor->is_ptr_persisted() << "\n ";
       }
     }
 

@@ -21,7 +21,7 @@
 #include <vector>
 
 #include "include/backend/distributed/persistent/storage/storage.h"
-#include "common/device_address.h"
+#include "ir/device_address.h"
 
 namespace mindspore {
 namespace distributed {

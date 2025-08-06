@@ -133,16 +133,15 @@ class RES_EXPORT HalResBase {
 
   virtual DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
                                                const Format &format, TypeId type_id, const std::string &device_name,
-                                               uint32_t device_id, uint32_t stream_id,
-                                               const UserDataPtr &user_data = nullptr) const {
+                                               uint32_t stream_id) const {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
 
-  virtual bool SyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
+  virtual bool SyncCopy(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
                         size_t stream_id) const {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
-  virtual bool AsyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync, size_t stream_id,
+  virtual bool AsyncCopy(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync, size_t stream_id,
                          bool keep_src) const {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }

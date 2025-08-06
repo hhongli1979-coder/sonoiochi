@@ -26,7 +26,7 @@
 #include "utils/ms_context.h"
 #include "runtime/hardware/device_context.h"
 #include "plugin/res_manager/ascend/ascend_res_manager.h"
-#include "common/device_address.h"
+#include "ir/device_address.h"
 
 namespace mindspore {
 namespace device {
@@ -50,8 +50,8 @@ class AscendDeviceResManager : public DeviceResManager {
 
   DeviceAddressPtr CreateDeviceAddress() const override;
   DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format,
-                                       TypeId type_id, const std::string &device_name, uint32_t device_id,
-                                       uint32_t stream_id, const UserDataPtr &user_data = nullptr) const override;
+                                       TypeId type_id, const std::string &device_name,
+                                       uint32_t stream_id) const override;
 
   bool LoadCollectiveCommLib() override;
   CollectiveCommunicationLib *collective_comm_lib() const override;

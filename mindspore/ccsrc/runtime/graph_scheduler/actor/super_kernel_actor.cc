@@ -79,13 +79,13 @@ inline bool InputDataNoNeedCopy(const AnfNodePtr &input_node, const KernelTensor
   }
 
   if (input_device_tensor == node_device_tensor) {
-    (void)input_device_tensor->TouchSyncHandler();
+    (void)input_kernel_tensor->TouchSyncHandler();
     return true;
   }
 
   UpdateShape(input_node, node_kernel_tensor, input_kernel_tensor, type);
 
-  if (TEST_FLAG(node_device_tensor->flag(), device::kDeviceAddressFlagNotUsed) ||
+  if (TEST_FLAG(node_kernel_tensor->flag(), device::kDeviceAddressFlagNotUsed) ||
       input_device_tensor->GetPtr() == node_device_tensor->GetPtr()) {
     return true;
   }
@@ -277,10 +277,10 @@ void SuperKernelActor::Init() {
       MS_EXCEPTION_IF_NULL(kernel_tensor);
       auto device_address = kernel_tensor->device_address();
       MS_EXCEPTION_IF_NULL(device_address);
-      if (device_address->is_ptr_persisted() || graph_->is_dynamic_shape()) {
+      if (kernel_tensor->is_ptr_persisted() || graph_->is_dynamic_shape()) {
         MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
           << "Actor:" << GetAID() << " skip alloc memory for device address:" << device_address
-          << " is persist:" << device_address->is_ptr_persisted() << " is dynamic shape:" << graph_->is_dynamic_shape()
+          << " is persist:" << kernel_tensor->is_ptr_persisted() << " is dynamic shape:" << graph_->is_dynamic_shape()
           << " output node:" << output_node->DebugString();
         continue;
       }
@@ -405,7 +405,7 @@ void SuperKernelActor::FetchInputDeviceTensor(OpContext<KernelTensor> *const con
       }
 
       if (!enable_kbk_sub_graph_execute_ || ActorDispatcher::enable_use_trace_memory()) {
-        if (input_data->data_->device_address()->new_ref_count() != SIZE_MAX) {
+        if (input_data->data_->new_ref_count() != SIZE_MAX) {
           (void)memory_free_list.emplace_back(input_data->data_);
         }
 
@@ -466,7 +466,7 @@ void SuperKernelActor::Run(OpContext<KernelTensor> *const context) {
       MS_EXCEPTION_IF_NULL(kernel_tensor);
       auto device_tensor = kernel_tensor->device_address().get();
       MS_EXCEPTION_IF_NULL(device_tensor);
-      if (device_tensor->IsNotNeedAlloc()) {
+      if (kernel_tensor->IsNotNeedAlloc()) {
         continue;
       }
       if (memory::mem_pool::IsNeedProfilieMemoryLog()) {
@@ -739,7 +739,7 @@ void SuperKernelActor::UpdateOutputAddress(
     KernelTensorPtr real_input = kernel_actor->input_kernel_tensors_[kernel_input_index];
     MS_EXCEPTION_IF_NULL(real_input);
     const std::vector<size_t> &actor_output_indices = pair.second;
-    real_input->device_address()->IncreaseNewRefCount(GetAID().Name(), actor_output_indices.size());
+    real_input->IncreaseNewRefCount(GetAID().Name(), actor_output_indices.size());
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
       << "Increase ref count to:" << real_input->new_ref_count() << " increase size:" << actor_output_indices.size() - 1
       << " for kernel tensor:" << real_input->ToString() << " in actor:" << GetAID();
@@ -791,9 +791,7 @@ void SuperKernelActor::FreeInputParamWithoutUser(OpContext<KernelTensor> *const 
     for (const auto &iter : input_params_no_user_) {
       auto kernel_tensor = FetchParameter(iter.second, GetAID());
       MS_EXCEPTION_IF_NULL(kernel_tensor);
-      auto device_tensor = kernel_tensor->device_address().get();
-      MS_EXCEPTION_IF_NULL(device_tensor);
-      if (device_tensor->new_ref_count() != SIZE_MAX) {
+      if (kernel_tensor->new_ref_count() != SIZE_MAX) {
         // No user for this input in graph.
         MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
           << "Free ref count for no used parameter:" << iter.second.first.first->DebugString()
@@ -1400,11 +1398,11 @@ bool SuperKernelActor::CopyInputDataPersistedHandle(const DeviceContext *device_
     if (type_ != KernelTransformType::kSuperKernelActor) {
       node_device_tensor->set_ptr(input_device_tensor->GetMutablePtr());
     } else {
-      node_device_tensor->set_ptr(input_device_tensor->GetValidPtr(input_device_tensor->stream_id()));
+      node_device_tensor->set_ptr(input_kernel_tensor->GetValidPtr(input_device_tensor->stream_id()));
     }
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
       << "Actor:" << GetAID() << "set need sync flag from:" << input_device_tensor << " to:" << node_device_tensor
-      << " sync user data handler:" << node_device_tensor->need_sync_user_data();
+      << " sync user data handler:" << node_kernel_tensor->need_sync_user_data();
     node_device_tensor->set_from_mem_pool(false);
     // continue
     return true;
@@ -1430,8 +1428,8 @@ bool SuperKernelActor::CopyInputDataPersistedHandle(const DeviceContext *device_
   MS_EXCEPTION_IF_NULL(copy_kernel_tensor);
   auto &copy_device_tensor = copy_kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(copy_device_tensor);
-  copy_device_tensor->set_user_data(node_device_tensor->user_data());
-  copy_device_tensor->set_need_sync_user_data(node_device_tensor->need_sync_user_data());
+  copy_kernel_tensor->set_user_data(node_kernel_tensor->user_data());
+  copy_kernel_tensor->set_need_sync_user_data(node_kernel_tensor->need_sync_user_data());
   if ((copy_device_tensor->GetPtr() == nullptr) &&
       (!device_context->device_res_manager_->AllocateMemory(copy_device_tensor.get()))) {
     MS_LOG(ERROR) << "Device(id:" << std::to_string(device_context->device_context_key().device_id_)
@@ -1439,13 +1437,15 @@ bool SuperKernelActor::CopyInputDataPersistedHandle(const DeviceContext *device_
                   << ", alloc size: " + std::to_string(copy_device_tensor->GetSize()) << "B.";
     return true;
   }
+  static std::string name = "Alloc memory";
+  copy_kernel_tensor->IncreaseNewRefCount(name);
   MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
     << "Alloc memory for device tensor:" << copy_device_tensor << " ptr:" << copy_device_tensor->GetPtr()
     << " size:" << copy_device_tensor->GetSize() << " index:" << i << " for actor:" << GetAID();
   if (type_ != KernelTransformType::kSuperKernelActor) {
     node_device_tensor->set_ptr(copy_device_tensor->GetMutablePtr());
   } else {
-    node_device_tensor->set_ptr(copy_device_tensor->GetValidPtr(copy_device_tensor->stream_id()));
+    node_device_tensor->set_ptr(copy_kernel_tensor->GetValidPtr(copy_device_tensor->stream_id()));
   }
   node_device_tensor->set_from_mem_pool(false);
   return false;
@@ -1483,8 +1483,8 @@ bool SuperKernelActor::CopyInputData(const OpContext<KernelTensor> *context, con
     auto input_device_tensor = input_kernel_tensors_[i]->device_address();
     MS_EXCEPTION_IF_NULL(input_device_tensor);
     UpdateShape(input_nodes[i], node_device_kernel_tensor, input_kernel_tensor, type_);
-    node_device_tensor->set_user_data(input_device_tensor->user_data());
-    node_device_tensor->set_need_sync_user_data(input_device_tensor->need_sync_user_data());
+    node_device_kernel_tensor->set_user_data(input_kernel_tensors_[i]->user_data());
+    node_device_kernel_tensor->set_need_sync_user_data(input_kernel_tensors_[i]->need_sync_user_data());
     if (type_ != KernelTransformType::kSuperKernelActor) {
       node_device_kernel_tensor->SetValue(input_kernel_tensor->GetValueTrack());
     }
@@ -1493,7 +1493,7 @@ bool SuperKernelActor::CopyInputData(const OpContext<KernelTensor> *context, con
     DeviceTensorPtr copy_device_tensor = nullptr;
     // If the input is not a persist device address, in a heterogeneous scenario, a new device address needs to
     // be created. And set ptr to node device address to support the zero copy of graph input nodes.
-    if (!node_device_tensor->is_ptr_persisted()) {
+    if (!node_device_kernel_tensor->is_ptr_persisted()) {
       if (CopyInputDataPersistedHandle(device_context, input_kernel_tensors_[i], node_device_kernel_tensor, i)) {
         continue;
       }
@@ -2602,11 +2602,9 @@ void SuperKernelActor::LinkKernelActor(const CNodePtr &kernel, size_t input_inde
                                        size_t output_index) {
   // Shape depend kernel should not increase ref count.
   if (IsOnlyDependShape(kernel, input_index)) {
-    auto device_tensor = AnfAlgo::GetMutableOutputAddr(input_kernel, output_index, false);
     auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(input_kernel, output_index, false);
-    MS_EXCEPTION_IF_NULL(device_tensor);
     MS_EXCEPTION_IF_NULL(kernel_tensor);
-    device_tensor->UpdateFlag(device::kDeviceAddressFlagNullptr);
+    kernel_tensor->UpdateFlag(device::kDeviceAddressFlagNullptr);
 
     auto *kernel_actor = cnode_to_kernel_actor_[kernel];
     MS_EXCEPTION_IF_NULL(kernel_actor);
