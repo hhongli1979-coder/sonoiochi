@@ -58,6 +58,7 @@
 #include "frontend/optimizer/irpass/row_tensor_eliminate.h"
 #include "frontend/optimizer/irpass/sparse_tensor_eliminate.h"
 #include "frontend/optimizer/irpass/stack_unstack_eliminate.h"
+#include "frontend/optimizer/irpass/remote_ops_depend_eliminate.h"
 #include "frontend/optimizer/irpass/mutable_eliminate.h"
 #include "frontend/optimizer/irpass/switch_or_switch_layer_defer_inline.h"
 #include "frontend/optimizer/irpass/call_graph_tuple_transform.h"
@@ -151,6 +152,9 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
     MakeSubstitution(std::make_shared<DictSetitemEliminator>(), "dict_set_item_eliminator", prim::kPrimDictSetItem);
   stack_unstack_eliminate_ =
     MakeSubstitution(std::make_shared<StackUnstackEliminator>(), "stack_unstack_eliminate", prim::kPrimUnstack);
+  remote_ops_depend_eliminate_ =
+    MakeSubstitution(std::make_shared<RemoteOpsDependEliminator>(), "remote_ops_depend_eliminate",
+                     {prim::kPrimPrefetch, prim::kPrimDetach, prim::kPrimToRemote, prim::kPrimGradLoad});
   tile_eliminate_ = MakeSubstitution(std::make_shared<TileEliminater>(), "tile_eliminate", prim::kPrimTile);
   cast_eliminate_ = MakeSubstitution(std::make_shared<CastEliminater>(), "cast_eliminate", prim::kPrimCast);
   get_grad_eliminate_ =

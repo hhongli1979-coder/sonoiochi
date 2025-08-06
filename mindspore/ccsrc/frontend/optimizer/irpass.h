@@ -55,6 +55,7 @@ class OptimizeIRPassLib {
   SubstitutionPtr dict_set_item_eliminator_;
 
   SubstitutionPtr stack_unstack_eliminate_;
+  SubstitutionPtr remote_ops_depend_eliminate_;
   SubstitutionPtr tile_eliminate_;
   SubstitutionPtr cast_eliminate_;
   SubstitutionPtr reshape_eliminate_;

@@ -294,7 +294,24 @@ void AddGradLoad(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph,
   tr.Commit();
 }
 
+AnfNodePtrList CollectAdjustNode(const FuncGraphPtr &func_graph, const AnfNodePtrList &all_nodes) {
+  AnfNodePtrList ret;
+  // Collect remote parameter.
+  const auto &parameters = func_graph->parameters();
+  std::copy_if(parameters.begin(), parameters.end(), std::back_inserter(ret), [](const AnfNodePtr &inputs) {
+    if (inputs->abstract() == nullptr) {
+      return false;
+    }
+    return inputs->abstract()->isa<abstract::AbstractRefTensor>();
+  });
+  return ret;
+}
 }  // namespace
+
+bool IsRemoteOpsCNode(const AnfNodePtr &node) {
+  static PrimitiveSet remote_ops = {prim::kPrimToRemote, prim::kPrimDetach, prim::kPrimPrefetch, prim::kPrimGradLoad};
+  return IsOneOfPrimitiveCNode(node, remote_ops);
+}
 
 CNodePtr CreateToRemoteNode(const FuncGraphPtr &fg, const AnfNodePtr &data_node, const AnfNodePtr &depend_node,
                             const AnfNodePtr &sync) {
@@ -305,6 +322,7 @@ CNodePtr CreateToRemoteNode(const FuncGraphPtr &fg, const AnfNodePtr &data_node,
   } else if (common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "2") {
     prim = prim::kPrimCopyToRemote;
   }
+  MS_EXCEPTION_IF_NULL(prim);
   return fg->NewCNodeInOrder({NewValueNode(prim), data_node, depend_node, sync});
 }
 
@@ -317,6 +335,7 @@ CNodePtr CreateLoadNode(const FuncGraphPtr &fg, const AnfNodePtr &data_node, con
   } else if (common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "2") {
     prim = prim::kPrimCopyToDevice;
   }
+  MS_EXCEPTION_IF_NULL(prim);
   return fg->NewCNodeInOrder({NewValueNode(prim), data_node, depend_node, sync});
 }
 
@@ -329,6 +348,7 @@ CNodePtr CreateDetachNode(const FuncGraphPtr &fg, const AnfNodePtr &data_node, c
   } else if (common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "2") {
     MS_LOG(EXCEPTION) << "No ops yet.";
   }
+  MS_EXCEPTION_IF_NULL(prim);
   return fg->NewCNodeInOrder({NewValueNode(prim), data_node, depend_node, sync});
 }
 
@@ -341,6 +361,7 @@ CNodePtr CreateGradLoadNode(const FuncGraphPtr &fg, const AnfNodePtr &position_n
   } else if (common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "2") {
     prim = prim::kPrimGradientToDevice;
   }
+  MS_EXCEPTION_IF_NULL(prim);
   return fg->NewCNodeInOrder({NewValueNode(prim), position_node, data_node, depend_node, sync});
 }
 
@@ -402,22 +423,34 @@ FuncGraphPtr GenerateMultitypeFGWithRemoteOps(const FuncGraphPtr &func_graph, co
   for (size_t i = 0; i < input_size; ++i) {
     auto cur_input = wrapped_fg->add_parameter();
     MS_EXCEPTION_IF_NULL(types[i]);
-    if (types[i]->isa<TensorType>()) {
+    if (types[i]->isa<RefType>()) {
       (void)detach_list.emplace_back(cur_input);
     }
   }
   auto prefetch_type = types.back();
   MS_EXCEPTION_IF_NULL(prefetch_type);
-  auto prefetch_tuple_type = prefetch_type->cast<TuplePtr>();
-  MS_EXCEPTION_IF_NULL(prefetch_tuple_type);
-  auto prefetch_size = prefetch_tuple_type->elements().size();
-  auto prefetch_input = wrapped_fg->add_parameter();
   AnfNodePtrList prefetch_list;
-  for (size_t i = 0; i < prefetch_size; ++i) {
-    auto cur_detach_element =
-      wrapped_fg->NewCNode({NewValueNode(prim::kPrimTupleGetItem), prefetch_input, NewValueNode(int64_t(i))});
-    (void)prefetch_list.emplace_back(cur_detach_element);
+  auto prefetch_input = wrapped_fg->add_parameter();
+  if (prefetch_type->isa<Tuple>()) {
+    auto prefetch_tuple_type = prefetch_type->cast_ptr<Tuple>();
+    auto prefetch_size = prefetch_tuple_type->elements().size();
+    for (size_t i = 0; i < prefetch_size; ++i) {
+      auto cur_detach_element =
+        wrapped_fg->NewCNode({NewValueNode(prim::kPrimTupleGetItem), prefetch_input, NewValueNode(int64_t(i))});
+      (void)prefetch_list.emplace_back(cur_detach_element);
+    }
+  } else if (prefetch_type->isa<List>()) {
+    auto prefetch_tuple_type = prefetch_type->cast_ptr<List>();
+    auto prefetch_size = prefetch_tuple_type->elements().size();
+    for (size_t i = 0; i < prefetch_size; ++i) {
+      auto cur_detach_element =
+        wrapped_fg->NewCNode({NewValueNode(prim::kPrimListGetItem), prefetch_input, NewValueNode(int64_t(i))});
+      (void)prefetch_list.emplace_back(cur_detach_element);
+    }
+  } else if (prefetch_type->type_id() != kTypeNone->type_id()) {
+    (void)prefetch_list.emplace_back(prefetch_input);
   }
+
   MS_EXCEPTION_IF_CHECK_FAIL((func_graph->get_inputs().size() + 1) == wrapped_fg->get_inputs().size(),
                              "size not matched");
   AnfNodePtrList func_graph_call_inputs;
@@ -467,6 +500,53 @@ bool InsertActivactionRemoteOpsForGraph(const FuncGraphManagerPtr &mng, const Fu
   AddDetachAfterLastForwardUsers(mng, func_graph, remote_activation_nodes);
   AddGradLoad(mng, func_graph, remote_activation_nodes);
   return true;
+}
+
+void AdjustParameter(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph) {
+  // todo: 添加对是否进行Adjust parameter的判断。
+  // todo：先只对Parameter进行ToRemote，后续考虑对Tensor进行ToRemote。
+  const AnfNodePtrList &topo_nodes = mindspore::TopoSort(func_graph->get_return(), SuccDeeperSimple);
+  AnfNodePtrList adjust_candidate_list = CollectAdjustNode(func_graph, topo_nodes);
+
+  for (auto candidtae : adjust_candidate_list) {
+    MS_LOG(ERROR) << "candidtae node: " << candidtae->DebugString();
+  }
+
+  for (auto candidate : adjust_candidate_list) {
+    auto tr = mng->Transact();
+    // todo: 代码效率低，后续需要重构.
+    const auto &topo_user_list = CollectNodeTopoUserList(mng, topo_nodes, candidate);
+    AnfNodePtr cur_prefetch_node = nullptr;
+    AnfNodePtr cur_to_remote_node = nullptr;
+    for (const auto &user : topo_user_list) {
+      auto cur_node = user.second;
+      if (IsPrimitiveCNode(cur_node, prim::kPrimToRemote)) {
+        cur_to_remote_node = cur_node;
+      } else if (IsPrimitiveCNode(cur_node, prim::kPrimPrefetch)) {
+        // todo: 此处的prefetch替换成to的算子。
+        cur_prefetch_node = cur_node;
+        if (cur_to_remote_node != nullptr) {
+          constexpr size_t data_index = 1;
+          tr.SetEdge(cur_node, data_index, cur_to_remote_node);
+        }
+        continue;
+      }
+      if (cur_prefetch_node == nullptr) {
+        continue;
+      }
+      auto cur_cnode = cur_node->cast_ptr<CNode>();
+      MS_EXCEPTION_IF_NULL(cur_cnode);
+      int index = -1;
+      for (size_t i = 0; i < cur_cnode->inputs().size(); ++i) {
+        if (cur_cnode->input(i) == candidate) {
+          index = i;
+          continue;
+        }
+      }
+      tr.SetEdge(cur_node, index, cur_prefetch_node);
+    }
+    tr.Commit();
+  }
 }
 }  // namespace remote_memory
 }  // namespace mindspore

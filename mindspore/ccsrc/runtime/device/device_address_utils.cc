@@ -127,10 +127,11 @@ const DeviceContext *GetDeviceContextForOffloadedParameter(const DeviceContext *
 }
 
 bool IsRemoteParameter(const mindspore::AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<Parameter>()) {
     return false;
   }
-  const auto &parameter = node->cast<ParameterPtr>();
+  const auto &parameter = node->cast_ptr<Parameter>();
   MS_EXCEPTION_IF_NULL(parameter);
   const auto value = parameter->default_param();
   if (value == nullptr) {

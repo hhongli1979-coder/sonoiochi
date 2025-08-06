@@ -40,6 +40,7 @@ CNodePtr CreateDetachNode(const FuncGraphPtr &fg, const AnfNodePtr &data_node, c
 CNodePtr CreateGradLoadNode(const FuncGraphPtr &fg, const AnfNodePtr &position_node, const AnfNodePtr &data_node,
                             const AnfNodePtr &depend_node, const AnfNodePtr &sync);
 
+bool IsRemoteOpsCNode(const AnfNodePtr &node);
 bool IsEnableGradOffload(const py::object &obj);
 void SetEnableGradOffloadToAbstract(const AbstractBasePtr &abs);
 bool IsEnableGradOffloadAbstract(const AbstractBasePtr &abs);
@@ -62,6 +63,7 @@ FuncGraphPtr GenerateMultitypeFGWithRemoteOps(const FuncGraphPtr &func_graph, co
 void InsertPrefetchForLoad(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph);
 void AddRemoteOpsToGraphs(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph);
 bool InsertActivactionRemoteOpsForGraph(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph);
+void AdjustParameter(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph);
 }  // namespace remote_memory
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PIPELINE_REMOTE_MEMORY_H_

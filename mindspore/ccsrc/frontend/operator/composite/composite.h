@@ -79,6 +79,7 @@ class HyperMap : public MetaFuncGraph {
   FuncGraphPtr GenerateFromTypes(const TypePtrList &args_abs_list) override;
   MetaFuncGraphPtr GetFnLeaf() { return fn_leaf_; }
   void SetObjectForFnLeaf(const py::object &leaf_object);
+//  FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) override;
 
  private:
   AnfNodePtr FullMake(const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg, const ArgsPairList &arg_map) const;
