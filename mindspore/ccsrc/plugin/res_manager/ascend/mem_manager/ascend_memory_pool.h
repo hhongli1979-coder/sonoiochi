@@ -56,6 +56,12 @@ class ASCEND_RES_MANAGER_EXPORT DefaultAscendMemoryPool : public AbstractAscendM
   const bool IsEnableEagerFree() const override { return AbstractAscendMemoryPoolSupport::IsEnableEagerFree(); }
 
   size_t EmptyCache() override;
+
+  void EnablePlugaableAllocator(std::function<MallocFuncType> alloc_fn, std::function<FreeFuncType> free_fn) override;
+  void DisablePlugaableAllocator() override;
+
+ protected:
+  MemBufAllocatorPtr GenerateCustomAllocator(uint32_t stream_id) override;
 };
 using DefaultAscendMemoryPoolPtr = std::shared_ptr<DefaultAscendMemoryPool>;
 
