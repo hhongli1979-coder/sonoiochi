@@ -460,7 +460,7 @@ inline bool NeedTransDataWhenInferBoost(const CNodePtr &kernel, const KernelType
     return kernel_type == KernelType::INTERNAL_KERNEL ||
            IsOneOfPrimitiveCNode(kernel, {prim::kPrimReshapeExt, prim::kPrimReshape, prim::kPrimGroupedMatmul});
   } else if (soc_version == kAscendVersion910b || soc_version == kAscendVersion910_93) {
-    return true;
+    return kernel_type == KernelType::INTERNAL_KERNEL;
   }
 
   return false;
