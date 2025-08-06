@@ -89,6 +89,12 @@ struct BACKEND_EXPORT MemBuf : EventBase {
     return builder.ToString();
   }
 
+  std::string ToString() const {
+    std::ostringstream os;
+    os << "[" << size_ << ":" << DynamicMemBufStatusToString(status_) << "]";
+    return os.str();
+  }
+
   MemBuf *prev_;
   MemBuf *next_;
 
@@ -111,6 +117,7 @@ struct BACKEND_EXPORT MemBlock {
   explicit MemBlock(size_t size, void *addr, uint32_t stream_id) : size_(size), addr_(addr), stream_id_(stream_id) {
     min_addr_ = nullptr;
     max_addr_ = nullptr;
+    head_ = nullptr;
   }
 
   MemBlock() = delete;
@@ -152,6 +159,7 @@ struct BACKEND_EXPORT MemBlock {
 
   void *min_addr_;
   void *max_addr_;
+  MemBuf *head_;
 };
 
 struct BACKEND_EXPORT MemStat {
@@ -395,6 +403,7 @@ class BACKEND_EXPORT AbstractDynamicMemPool : virtual public DynamicMemPool {
   void DumpDynamicMemPoolStateInfo() override;
   std::string DynamicMemPoolStateInfo() const;
   void DumpDynamicMemPoolDebugInfo() override;
+  std::string DumpAllocatorStateInfo(const MemBufAllocator *allocator);
 
   // The statistics information.
   size_t TotalMemStatistics() const override;
