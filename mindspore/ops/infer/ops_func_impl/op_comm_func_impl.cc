@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace ops {
 
-uint64_t CheckRankSize(const std::string &name, const std::unique_ptr<InferInfo> &value) {
+uint64_t CheckRankSize(const std::string &name, const InferInfoPtr &value) {
   auto rank_size_opt = value->GetScalarValue<int64_t>();
   MS_CHECK_VALUE(rank_size_opt.has_value(), name + " error: rank_size input should has valid value.");
   auto rank_size = rank_size_opt.value();
@@ -34,7 +34,7 @@ uint64_t CheckRankSize(const std::string &name, const std::unique_ptr<InferInfo>
   return rank_size;
 }
 
-uint64_t GetRankValue(const std::string &name, const std::unique_ptr<InferInfo> &value) {
+uint64_t GetRankValue(const std::string &name, const InferInfoPtr &value) {
   auto rank = value->GetScalarValue<int64_t>();
   MS_CHECK_VALUE(rank.has_value(), name + " error: rank input should has valid value.");
   return rank.value();

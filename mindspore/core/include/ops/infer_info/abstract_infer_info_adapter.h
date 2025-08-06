@@ -55,6 +55,8 @@ class MS_CORE_API AbstractInferInfoAdapter : public InferInfo {
 
   std::string DebugInfo() override;
 
+  InferInfoPtr Clone() const override;
+
  private:
   const std::string &BaseDebugInfo() override;
   ValuePtr GetValuePtr() override;

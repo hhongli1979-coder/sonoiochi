@@ -1,0 +1,8 @@
+//
+// Created by Jory on 2025/8/5.
+//
+
+#ifndef MINDSPORE_CUSTOM_KERNEL_MOD_H
+#define MINDSPORE_CUSTOM_KERNEL_MOD_H
+
+#endif  // MINDSPORE_CUSTOM_KERNEL_MOD_H

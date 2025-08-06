@@ -148,6 +148,7 @@ def test_graphmode_add_op_def():
     y = np.array([4, 5, 6], dtype=np.float16)
     output = MyNet()(ms.Tensor(x), ms.Tensor(y))
     expect = x + y
+    print(output.asnumpy())
     assert np.allclose(output.asnumpy(), expect)
 
 
