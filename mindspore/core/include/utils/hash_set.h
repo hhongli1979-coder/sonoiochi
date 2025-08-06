@@ -18,21 +18,12 @@
 #define MINDSPORE_CORE_UTILS_HASH_SET_H_
 
 #include <functional>
-#if (ENABLE_FAST_HASH_TABLE) && __has_include("include/robin_hood.h")
-#include "include/robin_hood.h"
-
-namespace mindspore {
-template <typename T, typename Hash = robin_hood::hash<T>, typename Equal = std::equal_to<T>>
-using HashSet = robin_hood::unordered_set<T, Hash, Equal>;
-
-#else
 #include <unordered_set>
 
 namespace mindspore {
 template <typename T, typename Hash = std::hash<T>, typename Equal = std::equal_to<T>>
 using HashSet = std::unordered_set<T, Hash, Equal>;
 
-#endif
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_UTILS_HASH_SET_H_
