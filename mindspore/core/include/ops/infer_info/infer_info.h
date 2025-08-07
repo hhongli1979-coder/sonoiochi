@@ -91,6 +91,8 @@ class MS_CORE_API InferInfo {
 
   virtual std::string DebugInfo() = 0;
 
+  virtual InferInfoPtr Clone() const = 0;
+
  protected:
   virtual ValuePtr GetValuePtr() = 0;
   virtual AbstractBasePtr GetAbstractPtr() = 0;

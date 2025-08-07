@@ -54,6 +54,7 @@ class MS_CORE_API ValueInferInfoAdapter : public InferInfo {
   InferInfoPtr GetDynamicSequenceElement() override;
 
   std::string DebugInfo() override;
+  InferInfoPtr Clone() const override;
 
  private:
   ValuePtr GetValuePtr() override;

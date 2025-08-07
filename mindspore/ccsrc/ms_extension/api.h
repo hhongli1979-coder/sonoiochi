@@ -22,6 +22,7 @@
 #include "ms_extension/common/utils.h"
 #include "ms_extension/common/tensor_utils.h"
 #include "ms_extension/pynative/pyboost_extension.h"
+#include "ms_extension/graph/custom_op_func_impl.h"
 
 // ascend files
 #ifdef CUSTOM_ASCEND_OP

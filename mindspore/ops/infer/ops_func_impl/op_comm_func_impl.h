@@ -25,8 +25,8 @@
 
 namespace mindspore {
 namespace ops {
-uint64_t CheckRankSize(const std::string &name, const std::unique_ptr<InferInfo> &value);
-uint64_t GetRankValue(const std::string &name, const std::unique_ptr<InferInfo> &value);
+uint64_t CheckRankSize(const std::string &name, const InferInfoPtr &value);
+uint64_t GetRankValue(const std::string &name, const InferInfoPtr &value);
 void CheckInferShape(const std::string &name, const ShapeVector &input_shape, const ShapeVector &Soutput_shape);
 TypeId CheckInferTypes(const std::string &name, const TypeId type, const TypeId out_type, bool is_reduce_op = false);
 TypeId CheckInferType(const std::string &name, const TypeId type);

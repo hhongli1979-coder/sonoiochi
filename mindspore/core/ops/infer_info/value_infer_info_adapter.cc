@@ -102,4 +102,8 @@ AbstractBasePtr ValueInferInfoAdapter::GetAbstractPtr() { return nullptr; }
 const std::string &ValueInferInfoAdapter::BaseDebugInfo() { return base_debug_info_; }
 
 std::string ValueInferInfoAdapter::DebugInfo() { return BaseDebugInfo() + " -> " + GetValuePtr()->ToString(); }
+
+InferInfoPtr ValueInferInfoAdapter::Clone() const {
+  return std::make_unique<ValueInferInfoAdapter>(value_, op_type_, arg_name_);
+}
 }  // namespace mindspore::ops

@@ -161,4 +161,8 @@ AbstractBasePtr AbstractInferInfoAdapter::GetAbstractPtr() { return abs_; }
 const std::string &AbstractInferInfoAdapter::BaseDebugInfo() { return base_debug_info_; }
 
 std::string AbstractInferInfoAdapter::DebugInfo() { return BaseDebugInfo() + " -> " + GetAbstractPtr()->ToString(); }
+
+InferInfoPtr AbstractInferInfoAdapter::Clone() const {
+  return std::make_unique<AbstractInferInfoAdapter>(abs_, op_type_, arg_name_);
+}
 }  // namespace mindspore::ops
