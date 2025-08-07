@@ -66,6 +66,7 @@
 #ifdef _WIN32
 #include "kernel/cpu/utils/cpu_utils.h"
 #endif
+#include "pybind_api/hal/device_context_wrapper.h"
 
 namespace py = pybind11;
 using GraphExecutorPy = mindspore::pipeline::GraphExecutorPy;
@@ -87,6 +88,8 @@ using RecoveryContext = mindspore::distributed::recovery::RecoveryContext;
 using GroupOptions = mindspore::device::GroupOptions;
 using DeviceContextManager = mindspore::device::DeviceContextManager;
 using DeviceContext = mindspore::device::DeviceContext;
+using DeviceContextManagerPy = mindspore::device::DeviceContextManagerPy;
+using DeviceContextPy = mindspore::device::DeviceContextPy;
 
 constexpr int PROFILER_RECORD_STAMP = 2;
 
@@ -807,13 +810,15 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("is_arf", &RecoveryContext::GetIsArf, "Get arf flag.")
     .def("set_is_arf", &RecoveryContext::SetIsArf, "Set arf flag.");
 
-  (void)py::class_<DeviceContextManager, std::shared_ptr<DeviceContextManager>>(m, "DeviceContextManager")
-    .def_static("get_instance", &DeviceContextManager::GetInstance, py::return_value_policy::reference,
-                "Get device context manager instance.")
-    .def("get_device_context", &DeviceContextManager::GetDeviceContext, "Return device context object.");
-  (void)py::class_<DeviceContext, std::shared_ptr<DeviceContext>>(m, "DeviceContext")
-    .def("initialized", &DeviceContext::initialized, "Return whether this device backend is successfully initialized.");
   DeviceContextManager::GetInstance().RegisterDeviceStatelessFunc(&m);
+
+  (void)py::class_<DeviceContextManagerPy, std::shared_ptr<DeviceContextManagerPy>>(m, "DeviceContextManager")
+    .def("get_device_context", &DeviceContextManagerPy::GetDeviceContext, "Return device context object.");
+  (void)py::class_<DeviceContextPy, std::shared_ptr<DeviceContextPy>>(m, "DeviceContext")
+    .def("initialized", &DeviceContextPy::initialized,
+         "Return whether this device backend is successfully initialized.");
+  (void)m.def("get_device_context_manager", &mindspore::device::GetDeviceContextManager,
+              "Return device context manager object");
 
   (void)m.def("_ms_memory_recycle", &mindspore::MemoryRecycle, "Recycle memory used by mindspore.");
   (void)m.def("_bind_device_ctx", &mindspore::pipeline::BindDeviceCtx, "Bind device context to current thread");

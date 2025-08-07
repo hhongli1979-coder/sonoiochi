@@ -16,7 +16,7 @@
 """Memory interfaces."""
 import os
 from mindspore._c_expression import RuntimeConf, DeviceManagerConf, _memory_stats, \
-    _reset_max_mem_reserved, _reset_max_mem_allocated, DeviceContextManager, _empty_cache, _memory_replay
+    _reset_max_mem_reserved, _reset_max_mem_allocated, get_device_context_manager, _empty_cache, _memory_replay
 from mindspore import _checkparam as Validator
 from mindspore._checkparam import args_type_check
 from mindspore import log as logger
@@ -24,7 +24,7 @@ import mindspore as ms
 
 _MEMORY_PATTERN = r'[1-9][0-9]*(\.)?[0-9]*GB|0\.[0-9]*GB'
 _RESERVE_PATTERN = r'[0-9][0-9]*(\.)?[0-9]*GB|0\.[0-9]*GB'
-_device_context_mgr = DeviceContextManager.get_instance()
+_device_context_mgr = get_device_context_manager()
 
 
 @args_type_check(

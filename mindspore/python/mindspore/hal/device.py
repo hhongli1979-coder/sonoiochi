@@ -16,7 +16,7 @@
 """Hardware device interfaces."""
 import inspect
 import functools
-from mindspore._c_expression import MSContext, DeviceContextManager
+from mindspore._c_expression import MSContext, get_device_context_manager
 from mindspore import log as logger
 from mindspore import context
 
@@ -40,7 +40,7 @@ except ImportError:
     pass
 
 _context_handle = MSContext.get_instance()
-_device_context_mgr = DeviceContextManager.get_instance()
+_device_context_mgr = get_device_context_manager()
 
 hal_instances = {}
 valid_targets = ["CPU", "GPU", "Ascend"]

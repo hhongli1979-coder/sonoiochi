@@ -19,7 +19,7 @@ __all__ = ['set_device', 'set_deterministic', 'get_current_device']
 
 import os
 from mindspore import log as logger
-from mindspore._c_expression import DeviceManagerConf, DeviceContextManager, MSContext, CollectiveManager
+from mindspore._c_expression import DeviceManagerConf, get_device_context_manager, MSContext, CollectiveManager
 from mindspore._checkparam import args_type_check
 from mindspore.parallel._ps_context import _need_reset_device_target_for_ps
 
@@ -86,7 +86,7 @@ def set_device(device_target, device_id=None):
             raise RuntimeError("The 'mindspore.set_device' can not be modified.")
         return
 
-    device_context = DeviceContextManager.get_instance().get_device_context(device_target)
+    device_context = get_device_context_manager().get_device_context(device_target)
     if device_context is not None and device_context.initialized():
         raise RuntimeError("The runtime has been initialized, please set it before the kernel is executed, "
                            "or before calling 'mindspore.communication.init()'. "
