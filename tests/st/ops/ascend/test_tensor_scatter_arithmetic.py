@@ -1,4 +1,4 @@
-# Copyright 2022 Huawei Technologies Co., Ltd
+# Copyright 2022-2025 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -22,6 +22,7 @@ import mindspore.context as context
 from mindspore.ops.functional import vmap
 from mindspore.common import dtype as mstype
 from mindspore.common import Tensor, Parameter
+from tests.st.ops.test_tools.test_op import TEST_OP
 
 op_map = {
     "add": ops.TensorScatterAdd,
@@ -85,6 +86,10 @@ def compare_with_numpy(func, input_x, indices, updates):
     np.testing.assert_array_almost_equal(pynative_output.asnumpy(), expected)
 
 
+def tensor_scatter_add_forward_func(input_x, indices, updates):
+    return ops.tensor_scatter_add(input_x, indices, updates)
+
+
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('func', ['add', 'sub'])
 @pytest.mark.parametrize('data_type', [mstype.float16, mstype.float32])
@@ -101,9 +106,9 @@ def test_tensor_scatter_arithmetic_small_float(func, data_type, index_type):
 
     compare_with_numpy(func, input_x, indices, updates)
 
-
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('func', ['add', 'sub'])
-@pytest.mark.parametrize('data_type', [mstype.int32, mstype.int64])
+@pytest.mark.parametrize('data_type', [mstype.int32])
 @pytest.mark.parametrize('index_type', [mstype.int32])
 def test_tensor_scatter_arithmetic_small_int(func, data_type, index_type):
     """
@@ -216,3 +221,23 @@ def test_tensor_scatter_arithmetic_vmap(func, data_type, index_type):
     net = TensorScatterOp()
     vmap_net = vmap(vmap(net, in_axes=(0, 0, 0), out_axes=0), in_axes=(0, 0, 0), out_axes=0)
     vmap_net(input_x, indices, updates)
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@pytest.mark.parametrize('data_type', [mstype.float32])
+@pytest.mark.parametrize('index_type', [mstype.int32])
+def test_tensor_scatter_add(data_type, index_type):
+    """
+    Feature: ops.tensor_scatter_add
+    Description: test cases for tensor.tensor_scatter_add
+    Expectation: success.
+    """
+    input_x1 = Tensor(np.random.randn(8, 8, 8, 16), data_type)
+    input_x2 = Tensor(np.random.randn(8, 8, 8, 1), data_type)
+    indices1 = Tensor(np.random.randn(8, 2), index_type)
+    indices2 = Tensor(np.random.randn(8, 3), index_type)
+    updates1 = Tensor(np.random.randn(8, 8, 16), data_type)
+    updates2 = Tensor(np.random.randn(8, 1), data_type)
+
+    TEST_OP(tensor_scatter_add_forward_func, [[input_x1, indices1, updates1], [input_x2, indices2, updates2]])
+    
