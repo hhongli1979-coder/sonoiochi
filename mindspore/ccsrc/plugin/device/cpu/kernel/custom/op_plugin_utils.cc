@@ -100,6 +100,37 @@ bool IsOpPluginKernel(const std::string &op_name) {
   }
   return reg_func != nullptr && reg_func(op_name.c_str());
 }
+const std::vector<std::string>& GetAllOpPluginKernelNames() {
+  static bool initialized = false;
+  static int (*get_op_count)() = nullptr;
+  static char** (*get_all_ops)() = nullptr;
+  static std::vector<std::string> op_names;
+  if (!initialized) {
+    initialized = true;
+    void *handle = GetOpPluginHandle();
+    if (handle == nullptr) {
+      return {};
+    }
+    constexpr auto get_op_count_func_name = "GetRegisteredOpCount";
+    constexpr auto get_all_ops_func_name = "GetAllRegisteredOps";
+    get_op_count = reinterpret_cast<std::add_pointer<int()>::type>(
+      DL_SYM(handle, get_op_count_func_name.c_str()));
+    get_all_ops = reinterpret_cast<std::add_pointer<char**()>::type>(
+      DL_SYM(handle, get_all_ops_func_name.c_str()));
+    if (get_op_count == nullptr || get_all_ops == nullptr) {
+      MS_LOG(WARNING) << "Error occurs when fetching function '" << get_op_count_func_name << "' or '" << get_all_ops_func_name
+                      << "' from op plugin library. Error code: " << DL_ERROR();
+      return {};
+    }
+    int op_count = get_op_count();
+    char** op_names_ptr = get_all_ops();
+    op_names.reserve(op_count);
+    for (int i = 0; i < op_count; i++) {
+      op_names.push_back(op_names_ptr[i]);
+    }
+  }
+  return op_names;
+}
 
 OpPluginKernelParam CreateOpPluginParam(const std::vector<KernelTensor *> &inputs,
                                         const std::vector<KernelTensor *> &outputs,
