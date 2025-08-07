@@ -34,11 +34,30 @@ ms::Tensor npu_fft(const ms::Tensor &input, int64_t n, int64_t batch_size) {
   return output;
 }
 
+ms::Tensor wrong_npu_fft(const ms::Tensor &input, int64_t n, int64_t batch_size) {
+  ms::pynative::FFTParam param;
+  param.fftXSize = n;
+  param.fftYSize = 0;
+  param.fftType = ms::pynative::asdFftType::ASCEND_FFT_C2C;
+  param.direction = ms::pynative::asdFftDirection::ASCEND_FFT_FORWARD;
+  param.batchSize = batch_size;
+  param.dimType = ms::pynative::asdFft1dDimType::ASCEND_FFT_HORIZONTAL;
+  auto output = InferFFTForward(input);
+  // asdfftexecc2c is wrong, use "asdFftExecC2C" instead.
+  ms::pynative::RunAsdSipFFTOp("asdfftexecc2c", param, input, output);
+  return output;
+}
+
 auto pyboost_npu_fft(const ms::Tensor &input, int64_t n, int64_t batch_size) {
   return ms::pynative::PyboostRunner::Call<1>(npu_fft, input, n, batch_size);
 }
 
+auto wrong_pyboost_npu_fft(const ms::Tensor &input, int64_t n, int64_t batch_size) {
+  return ms::pynative::PyboostRunner::Call<1>(wrong_npu_fft, input, n, batch_size);
+}
+
 PYBIND11_MODULE(MS_EXTENSION_NAME, m) {
-  m.def("fft", &pyboost_npu_fft, "FFT C2C", pybind11::arg("input"), pybind11::arg("n"),
+  m.def("fft", &pyboost_npu_fft, "FFT C2C", pybind11::arg("input"), pybind11::arg("n"), pybind11::arg("batch_size"));
+  m.def("wrong_fft", &wrong_pyboost_npu_fft, "Wrong FFT C2C", pybind11::arg("input"), pybind11::arg("n"),
         pybind11::arg("batch_size"));
 }
