@@ -195,16 +195,14 @@ bool GraphCaptureManager::LaunchAllKernelsWithReplayGraph(OpContext<KernelTensor
     if (executor.first == CAPTURE_GRAPH) {
       MS_EXCEPTION_IF_NULL(capture_graphs_[shape_key_][executor.second]);
       capture_graphs_[shape_key_][executor.second]->ExecuteCaptureGraph(0);
-      device::DeviceContextManager::GetInstance().SyncAllStreams();
       MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "End launch sub graph in replay step";
     } else {
       auto &kernel_runner = kernel_runners[executor.second];
       FetchNonFixedInput(kernel_runner, context, 0);
-      if (!super_kernel_actor->LaunchKernelForReplayGraph(context, kernel_runner, i)) {
+      if (!super_kernel_actor->LaunchKernelForReplayGraph(context, kernel_runner, executor.second)) {
         MS_LOG(ERROR) << "Launch kernel failed: " << kernel_runner->kernel()->fullname_with_scope();
         return false;
       }
-      device::DeviceContextManager::GetInstance().SyncAllStreams();
       MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "End launch single op in replay step";
     }
   }
@@ -298,7 +296,7 @@ void GraphCaptureManager::FetchAllInputsBeforeCaptureGraph(
     if (kernel_actor == nullptr) {
       continue;
     }
-    aut kernelwithidx = std::make_pair(kernel_actor, i);
+    auto kernelwithidx = std::make_pair(kernel_actor, i);
     for (const auto &parameter_index : kernel_actor->parameter_indexs()) {
       size_t kernel_input_index = parameter_index.first;
       auto outer_index = parameter_index.second.second;
@@ -367,12 +365,10 @@ void GraphCaptureManager::FetchAllInputsBeforeCaptureGraph(
           }
         }
         // hlj todo 这里stream_id应该是啥？
-        if (!AsyncCopy(fix_device_tensor, device_tensor, GetStreamId())) {
+        if (!AsyncCopy(fix_device_tensor, device_tensor, 0)) {
           MS_LOG(EXCEPTION) << "Async copy failed, src kernel tensor: " << kernel_tensor->ToString()
                             << ", dst kernel tensor: " << fix_kernel_tensor->ToString();
         }
-        device::DeviceContextManager::GetInstance().SyncAllStreams();
-        MS_LOG(WARNING) << "Sync end for async copy";
         fix_device_tensor->set_new_ref_count(SIZE_MAX);
 
         // The fixed_addrs_for_set_inputs_ is to set input for kernel actors during the capture phase.
@@ -398,7 +394,7 @@ bool GraphCaptureManager::IsSingleOp(const std::vector<KernelRunnerPtr> &kernel_
   size_t executor_num = executors_.size();
   for (size_t i = 0; i < executor_num; i++) {
     auto &executor = executors_[i];
-    if (executor.first != CAPTURE_GRAPH && executor.second == index) {
+    if (executor.first != CAPTURE_GRAPH && executor.second == kernel_index) {
       return true;
     }
   }
@@ -422,7 +418,7 @@ void GraphCaptureManager::InitFixedInputInfoForSingleOp(const std::vector<Kernel
 }
 
 bool GraphCaptureManager::IsWeightOrKVCacheInReplay(const KernelRunnerPtr &kernel_runner, size_t kernel_input_index) {
-  for (const auto &parameter_index : kernel_actor->parameter_indexs()) {
+  for (const auto &parameter_index : kernel_runner->parameter_indexs()) {
     size_t cur_kernel_input_index = parameter_index.first;
     if (cur_kernel_input_index == kernel_input_index) {
       auto outer_index = parameter_index.second.second;
@@ -436,6 +432,34 @@ bool GraphCaptureManager::IsWeightOrKVCacheInReplay(const KernelRunnerPtr &kerne
     }
   }
   return false;
+}
+void GraphCaptureManager::FetchNonFixedInput(const KernelRunnerPtr &kernel_actor,
+                                             OpContext<KernelTensor> *const context, size_t stream_id) {
+  auto cur_graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+  MS_EXCEPTION_IF_NULL(cur_graph_parameter_store);
+  for (const auto &parameter_index : kernel_actor->parameter_indexs()) {
+    auto outer_index = parameter_index.second.second;
+    auto node = parameter_index.second.first.first;
+    if (IsWeightOrKVCache(cur_graph_parameter_store, node, outer_index)) {
+      size_t kernel_input_index = parameter_index.first;
+      bool is_first_user = kernel_actor->is_first_used_params()[kernel_input_index];
+      bool has_h2d_copy = false;
+      auto kernel_tensor =
+        FetchParameter(parameter_index.second, kernel_actor->GetAID(), is_first_user, stream_id, false, &has_h2d_copy);
+      if (has_h2d_copy) {
+        MS_LOG(EXCEPTION) << "current parameter device address has changed!!!"
+                          << " kernel_actor: " << kernel_actor->GetAID().Name()
+                          << ", front node: " << node->DebugString()
+                          << ", with index: " << parameter_index.second.first.second << ", addr index: " << outer_index;
+      }
+      MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
+        << "Actor: " << kernel_actor->GetAID().Name() << ", input index: " << kernel_input_index
+        << ", kernel tensor info: " << kernel_tensor->ToString()
+        << " super kernel actor context:" << kernel_actor->device_contexts()[0]->device_context_key().ToString()
+        << " kernel actor context:" << kernel_actor->device_contexts()[0]->device_context_key().ToString();
+      kernel_actor->SetInputDeviceTensor(kernel_tensor, kernel_input_index);
+    }
+  }
 }
 
 void GraphCaptureManager::UpdateFixAddressBeforeReplayGraph(
@@ -477,12 +501,10 @@ void GraphCaptureManager::UpdateFixAddressBeforeReplayGraph(
         device_tensor->type_id() != real_input_info->type_id_) {
       MS_EXCEPTION(RuntimeError) << "Does not support heterogeneous scenarios";
     }
-    if (!AsyncCopy(fix_kernel_tensor->device_address(), device_tensor, GetStreamId())) {
+    if (!AsyncCopy(fix_kernel_tensor->device_address(), device_tensor, 0)) {
       MS_LOG(EXCEPTION) << "Async copy failed, src kernel tensor: " << kernel_tensor->ToString()
                         << ", dst kernel tensor: " << fix_kernel_tensor->ToString();
     }
-    device::DeviceContextManager::GetInstance().SyncAllStreams();
-    MS_LOG(WARNING) << "Sync end for async copy";
     if (is_first_user) {
       HandleFirstUserMemoryFree(kernel_tensor, kernel_actor, memory_free_lists);
     }
@@ -591,7 +613,7 @@ void GraphCaptureManager::RecoverInfoForSingleOp(const KernelRunnerPtr &kernel_a
       kernel_actor->input_kernel_tensors()[i]->SetShape(cur_fix_input_kernel_tensor_info[i]->shape);
       kernel_actor->input_kernel_tensors()[i]->set_size(cur_fix_input_kernel_tensor_info[i]->size);
     } else {
-      kernel_runner->SetInputDeviceTensor(fix_input_for_replay_single_op[shape_key_][kernelwithidx][i], i);
+      kernel_actor->SetInputDeviceTensor(fix_input_for_replay_single_op[shape_key_][kernelwithidx][i], i);
     }
   }
   for (size_t i = 0; i < kernel_actor->output_kernel_tensors().size(); ++i) {

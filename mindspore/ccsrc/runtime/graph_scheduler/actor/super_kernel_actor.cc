@@ -900,6 +900,8 @@ bool SuperKernelActor::LaunchKernelForCaptureGraph(OpContext<KernelTensor> *cons
   }
   if (LLMManager::GetInstance().need_force_resize(kernel_mod->kernel_name())) {
     kernel_actor->ResizeKernelMod();
+    kernel_actor->FetchOutputDeviceTensor(context);
+    kernel_actor->FetchWorkspaceDeviceTensor();
   }
   // 内存申请
   if (!kernel_actor->memory_alloc_list_.empty()) {
@@ -950,6 +952,8 @@ bool SuperKernelActor::LaunchKernelForReplayGraph(OpContext<KernelTensor> *const
   GraphCaptureManager::GetInstance().RecoverInfoForSingleOp(kernel_actor, index);
 
   kernel_actor->ResizeKernelMod();
+  kernel_actor->FetchOutputDeviceTensor(context);
+  kernel_actor->FetchWorkspaceDeviceTensor();
 
   // todo 加一个校验函数，中间态的各种信息，size, shape, 都不能变
 
