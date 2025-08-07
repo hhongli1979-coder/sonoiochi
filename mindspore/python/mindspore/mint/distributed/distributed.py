@@ -229,6 +229,16 @@ class TCPStore:
                 "For 'TCPStore', the argument 'world_size' must be type of int, "
                 "but got 'world_size' type : {}.".format(type(world_size))
             )
+        if port < 0 or port > 65535:
+            raise ValueError(
+                "For 'TCPStore', the argument 'port' must be legal, "
+                f"but got {port}."
+            )
+        if world_size <= 0:
+            raise ValueError(
+                "For 'TCPStore', the argument 'world_size' must be legal, "
+                f"but got {world_size}."
+            )
         timeout_ms = int(timeout.total_seconds() * 1000)
         self.instance = TCPStoreClient(host_name, port, is_master, timeout_ms, world_size, wait_for_workers)
         self.host = host_name
