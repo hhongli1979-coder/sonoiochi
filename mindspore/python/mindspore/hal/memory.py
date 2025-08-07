@@ -15,7 +15,7 @@
 
 """Hardware memory interfaces."""
 from mindspore._c_expression import _memory_stats, _reset_max_mem_reserved, _reset_max_mem_allocated, _empty_cache, \
-    DeviceContextManager
+    get_device_context_manager
 from mindspore import log as logger
 import mindspore as ms
 from .device import _check_inputs_validation, is_initialized
@@ -25,7 +25,7 @@ function_memory_status = {'memory_stats': False, 'memory_reserved': False, 'max_
                           'empty_cache': False, 'reset_peak_memory_stats': False, 'memory_summary': False,
                           'memory_allocated': False, 'max_memory_allocated': False,
                           'reset_max_memory_reserved': False, 'reset_max_memory_allocated': False}
-_device_context_mgr = DeviceContextManager.get_instance()
+_device_context_mgr = get_device_context_manager()
 
 
 @_check_inputs_validation
