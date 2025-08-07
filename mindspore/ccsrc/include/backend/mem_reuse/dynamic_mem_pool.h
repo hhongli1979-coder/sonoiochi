@@ -251,9 +251,9 @@ class BACKEND_EXPORT DynamicMemPool {
 
   virtual void SetEnableTimeEvent(bool enable_time_event) {}
 
-  virtual void EnablePlugaableAllocator(std::function<MallocFuncType> alloc_fn, std::function<FreeFuncType> free_fn) {}
+  virtual void EnablePluggableAllocator(std::function<MallocFuncType> alloc_fn, std::function<FreeFuncType> free_fn) {}
 
-  virtual void DisablePlugaableAllocator() {}
+  virtual void DisablePluggableAllocator() {}
 
   // Use set method to avoid performance decrease.
   void SetMemoryProfilerCallback(const std::function<void()> &memory_profiler_callback) {

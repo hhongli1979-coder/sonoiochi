@@ -57,8 +57,8 @@ class ASCEND_RES_MANAGER_EXPORT DefaultAscendMemoryPool : public AbstractAscendM
 
   size_t EmptyCache() override;
 
-  void EnablePlugaableAllocator(std::function<MallocFuncType> alloc_fn, std::function<FreeFuncType> free_fn) override;
-  void DisablePlugaableAllocator() override;
+  void EnablePluggableAllocator(std::function<MallocFuncType> alloc_fn, std::function<FreeFuncType> free_fn) override;
+  void DisablePluggableAllocator() override;
 
  protected:
   MemBufAllocatorPtr GenerateCustomAllocator(uint32_t stream_id) override;
