@@ -336,3 +336,96 @@ def test_ip_port_wait_for_workers3():
     if this_rank == 0 or this_rank == 1:
         assert t > 3
     barrier()
+
+
+def test_tcp_complete001():
+    """
+    Feature: test distributed op
+    Description: port is diff
+    Expectation: success
+    """
+    store = None
+    if this_rank == 0:
+        store = TCPStore("127.0.0.1", start_port+14, None, True, timedelta(seconds=5), True)
+        store.set("test_tcp_complete001", "value")
+    if this_rank != 0:
+        with pytest.raises(RuntimeError):
+            store = TCPStore("127.0.0.1", start_port+15, None, False, timedelta(seconds=5), True)
+        store = TCPStore("127.0.0.1", start_port+14, None, False, timedelta(seconds=5), True)
+        data = store.get("test_tcp_complete001")
+        assert data.decode() == "value"
+    barrier()
+
+
+def test_tcp_complete002():
+    """
+    Feature: test distributed op
+    Description: port is diff
+    Expectation: success
+    """
+    store = None
+    if this_rank == 0:
+        store = TCPStore("127.0.0.1", start_port+16, None, True, timedelta(seconds=5), True)
+        store.set("test_tcp_complete001", "value")
+        with pytest.raises(RuntimeError):
+            TCPStore("127.0.0.1", start_port+16, None, True, timedelta(seconds=5), True)
+    barrier()
+
+
+def test_tcp_complete003():
+    """
+    Feature: test distributed op
+    Description: world_size is err
+    Expectation: success
+    """
+    with pytest.raises(ValueError):
+        TCPStore("127.0.0.1", start_port+17, 0, True, timedelta(seconds=5), True)
+    with pytest.raises(ValueError):
+        TCPStore("127.0.0.1", start_port+17, -1, True, timedelta(seconds=5), True)
+    with pytest.raises(ValueError):
+        TCPStore("127.0.0.1", -1, 1, True, timedelta(seconds=5), True)
+    with pytest.raises(ValueError):
+        TCPStore("127.0.0.1", 65536, 1, True, timedelta(seconds=5), True)
+
+
+def test_tcp_complete004():
+    """
+    Feature: test distributed op
+    Description: hostname is None
+    Expectation: success
+    """
+    with pytest.raises(TypeError):
+        TCPStore(None, start_port+17, 1, True, timedelta(seconds=5), True)
+
+
+def test_tcp_complete005():
+    """
+    Feature: test distributed op
+    Description: add para is err
+    Expectation: success
+    """
+    if this_rank == 0:
+        store = TCPStore("127.0.0.1", start_port+18, is_master=True, timeout=timedelta(seconds=5))
+        with pytest.raises(TypeError):
+            store.add(123, -3)
+        with pytest.raises(TypeError):
+            store.add("test_tcp_complete005", 1.5)
+    barrier()
+    if this_rank == 1:
+        store = TCPStore("127.0.0.1", start_port+18, is_master=False, timeout=timedelta(seconds=5))
+        with pytest.raises(TypeError):
+            store.add(123, -3)
+        with pytest.raises(TypeError):
+            store.add("test_tcp_complete005", 1.5)
+    barrier()
+
+
+def test_tcp_complete006():
+    """
+    Feature: test distributed op
+    Description: worker timeout
+    Expectation: success
+    """
+    with pytest.raises(RuntimeError):
+        TCPStore("127.0.0.1", start_port+19, is_master=False, timeout=timedelta(seconds=5))
+    barrier()
