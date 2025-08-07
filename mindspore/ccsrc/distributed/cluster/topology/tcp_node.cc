@@ -168,8 +168,8 @@ bool TcpNodeBase::Initialize() {
                                    "Failed to register and try to reconnect to the meta server.", timeout_);
   } else {
     const auto &server_url = meta_server_addr_.GetUrl();
-    size_t retry = 10;
-    while (!success && retry-- > 0) {
+    size_t start_tick = LongToSize(CURRENT_TIMESTAMP_MILLI.count());
+    while (!success && LongToSize(CURRENT_TIMESTAMP_MILLI.count()) - start_tick <= timeout_) {
       success = RegisterTcpClient();
       if (success) {
         break;
@@ -183,6 +183,7 @@ bool TcpNodeBase::Initialize() {
       tcp_client_ = std::make_unique<rpc::TCPClient>(enable_ssl);
       MS_EXCEPTION_IF_NULL(tcp_client_);
       RETURN_IF_FALSE_WITH_LOG(tcp_client_->Initialize(), "Failed to create the TCP client.");
+      SleepBasedOnScale(kExecuteInterval);
     }
   }
   if (!success) {

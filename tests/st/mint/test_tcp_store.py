@@ -312,3 +312,27 @@ def test_ip_port_get3():
     t = end - start
     assert t > 5
     barrier()
+
+
+def test_ip_port_wait_for_workers3():
+    """
+    Feature: test distributed op
+    Description: test tcp store in python native
+    Expectation: success
+    """
+    barrier()
+    import time
+    start = time.time()
+    if this_rank == 0:
+        time.sleep(3)
+        store = TCPStore("127.0.0.1", start_port+13, 2, True, timedelta(seconds=5), True)
+        store.set("test_ip_port_wait_for_workers3", "value")
+    if this_rank == 1:
+        store = TCPStore("127.0.0.1", start_port+13, 2, False, timedelta(seconds=5), True)
+        data = store.get("test_ip_port_wait_for_workers3")
+        assert data.decode() == "value"
+    end = time.time()
+    t = end - start
+    if this_rank == 0 or this_rank == 1:
+        assert t > 3
+    barrier()
