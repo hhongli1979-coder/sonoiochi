@@ -779,6 +779,8 @@ opt::OptPassConfig GetJitOptPassA1(const opt::irpass::OptimizeIRPassLib &irpass)
     irpass.value_based_eliminate_,
     irpass.print_const_string_wrapper_,
     irpass.stack_unstack_eliminate_,
+    // todo: Add in all pass.
+    irpass.remote_ops_depend_eliminate_,
   });
 }
 
@@ -1771,6 +1773,8 @@ bool RemoteAdjustPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(func_graph);
   auto mng = resource->manager();
   MS_EXCEPTION_IF_NULL(mng);
+
+  remote_memory::AdjustParameter(mng, func_graph);
   return true;
 }
 

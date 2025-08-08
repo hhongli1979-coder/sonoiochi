@@ -471,6 +471,20 @@ FuncGraphPtr HyperMap::GenerateFromTypes(const TypePtrList &args_abs_list) {
   return res_fg;
 }
 
+//FuncGraphPtr HyperMap::GenerateFuncGraph(const abstract::AbstractBasePtrList &args_abs_list) {
+//  if (fn_leaf_ == nullptr) {
+//    // HyperMap::NormalizeArgs already ensure the first input to be FuncGraphAbstractClosure.
+//    auto graph_func = dyn_cast<FuncGraphAbstractClosure>(args_abs_list[0]);
+//    auto func_graph = graph_func->func_graph();
+//    auto meta_func_graph = func_graph->cast_ptr<MultitypeFuncGraph>();
+//    MS_EXCEPTION_IF_NULL(meta_func_graph);
+//    enforce_order_ = meta_func_graph->enable_remote_memory();
+//  } else {
+//    enforce_order_ = fn_leaf_->enable_remote_memory();
+//  }
+//  return MetaFuncGraph::GenerateFuncGraph(args_abs_list);
+//}
+
 abstract::AbstractBasePtrList HyperMap::NormalizeArgs(const AbstractBasePtrList &args_abs_list) const {
   if (fn_leaf_ == nullptr) {
     if (args_abs_list.empty()) {
@@ -1199,13 +1213,13 @@ CNodePtr GradOperation::FvBpropToRemote(const CNodePtr &grad, const FuncGraphPtr
         auto grad_value =
           fg->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), grad, NewValueNode(static_cast<int64_t>(i))});
         if (!remote_memory::IsEnableGradOffloadAbstract(weight_ref)) {
-          params.push_back(grad_value);
+          (void)params.emplace_back(grad_value);
           continue;
         }
         auto fv_bprop_to_remote =
           remote_memory::CreateToRemoteNode(fg, grad_value, NewValueNode(kNone), NewValueNode(false));
         fv_bprop = remote_memory::CreateDetachNode(fg, fv_bprop_to_remote, NewValueNode(kNone), NewValueNode(false));
-        params.push_back(fv_bprop);
+        (void)params.emplace_back(fv_bprop);
       } else {
         MS_LOG(INTERNAL_EXCEPTION) << "Abstract of parameter should be AbstractRefTensor, but got "
                                    << weight_value_->ToString();
