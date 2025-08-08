@@ -20,7 +20,7 @@ import os
 from mindspore._c_expression import RuntimeConf, DeviceManagerConf, _memory_stats, \
     _reset_max_mem_reserved, _reset_max_mem_allocated, DeviceContextManager, _empty_cache, _memory_replay
 try:
-    from mindspore._c_expression import _enable_plugaable_allocator, _disable_plugaable_allocator
+    from mindspore._c_expression import _enable_pluggable_allocator, _disable_pluggable_allocator
 except ImportError:
     pass
 from mindspore import _checkparam as Validator
@@ -505,8 +505,8 @@ def use_mem_pool(pool: MemPool):
         >>> output = x + y
     """
     allocator = pool.allocator
-    _enable_plugaable_allocator(allocator.alloc_fn_ptr, allocator.free_fn_ptr)
+    _enable_pluggable_allocator(allocator.alloc_fn_ptr, allocator.free_fn_ptr)
     try:
         yield
     finally:
-        _disable_plugaable_allocator()
+        _disable_pluggable_allocator()

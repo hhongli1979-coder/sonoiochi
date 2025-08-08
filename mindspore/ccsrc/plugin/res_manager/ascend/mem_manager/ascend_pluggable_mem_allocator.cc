@@ -15,32 +15,32 @@
  */
 
 #include <functional>
-#include "plugin/res_manager/ascend/mem_manager/ascend_plugaable_mem_allocator.h"
+#include "plugin/res_manager/ascend/mem_manager/ascend_pluggable_mem_allocator.h"
 #include "runtime/pipeline/pipeline.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
-void EnablePlugaableAllocator(std::function<MallocFuncType> alloc_fn, std::function<FreeFuncType> free_fn) {
+void EnablePluggableAllocator(std::function<MallocFuncType> alloc_fn, std::function<FreeFuncType> free_fn) {
   runtime::Pipeline::Get().WaitForward();
-  AscendMemoryPool::GetInstance().EnablePlugaableAllocator(alloc_fn, free_fn);
+  AscendMemoryPool::GetInstance().EnablePluggableAllocator(alloc_fn, free_fn);
 }
 
-void DisablePlugaableAllocator() {
+void DisablePluggableAllocator() {
   runtime::Pipeline::Get().WaitForward();
-  AscendMemoryPool::GetInstance().DisablePlugaableAllocator();
+  AscendMemoryPool::GetInstance().DisablePluggableAllocator();
 }
 
-void RegPlugaableAllocator(py::module *m) {
+void RegPluggableAllocator(py::module *m) {
   (void)m->def(
-    "_enable_plugaable_allocator",
+    "_enable_pluggable_allocator",
     [](uint64_t malloc_ptr, uint64_t free_ptr) {
       std::function<MallocFuncType> malloc_fn = reinterpret_cast<MallocFuncType *>(malloc_ptr);
       std::function<FreeFuncType> free_fn = reinterpret_cast<FreeFuncType *>(free_ptr);
-      EnablePlugaableAllocator(malloc_fn, free_fn);
+      EnablePluggableAllocator(malloc_fn, free_fn);
     },
-    "Enable plugaable allocator.");
-  (void)m->def("_disable_plugaable_allocator", &DisablePlugaableAllocator, "Disable plugaable allocator.");
+    "Enable pluggable allocator.");
+  (void)m->def("_disable_pluggable_allocator", &DisablePluggableAllocator, "Disable pluggable allocator.");
 }
 }  // namespace ascend
 }  // namespace device
