@@ -61,6 +61,8 @@ class GraphAdapter {
   void ConvertInputs(const VectorRef &inputs);
   void ConvertOutputs(VectorRef *outputs);
 
+  void WaitTaskFinish() const;
+
   da::tensor::DATensor *ConvertValueNode(const ValueNodePtr &value_node);
   void RecordInputTensorShapes(const std::vector<std::vector<std::pair<tensor::TensorPtr, bool>>> &input_tensors);
   da::tensor::DATensor *GetNodeDATensor(const AnfNodePtr &node);

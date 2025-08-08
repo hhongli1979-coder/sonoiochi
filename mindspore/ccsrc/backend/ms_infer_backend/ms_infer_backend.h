@@ -21,10 +21,10 @@
 #include <string>
 #include <unordered_map>
 
+#include "ir/tensor.h"
 #include "include/backend/visible.h"
 #include "backend/backend_manager/backend_base.h"
 #include "backend/backend_manager/backend_jit_config.h"
-#include "ir/tensor.h"
 
 #include "backend/ms_infer_backend/graph_adapter.h"
 

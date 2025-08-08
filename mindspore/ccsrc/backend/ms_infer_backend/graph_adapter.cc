@@ -29,6 +29,7 @@
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "runtime/pipeline/pipeline.h"
+#include "debug/profiler/profiler.h"
 
 #include "backend/ms_infer_backend/graph_adapter.h"
 #include "backend/ms_infer_backend/host_value_store.h"
@@ -216,7 +217,7 @@ da::tensor::DATensor *GraphAdapter::GetNodeDATensor(const AnfNodePtr &node) {
 void GraphAdapter::ConvertGraph() {
   MS_LOG(INFO) << "Convert graph: " << func_graph_->ToString();
 
-  runtime::Pipeline::Get().WaitAll();
+  WaitTaskFinish();
 
   SetupFrontendParameterMapping();
 
@@ -229,6 +230,11 @@ void GraphAdapter::ConvertGraph() {
   graph_executor_.EndGraph();
   graph_executor_.BuildKernels();
   graph_executor_.RecordTensorRefCount();
+  graph_executor_.SetFreeFunc([this](void *data) {
+    MS_EXCEPTION_IF_NULL(device_context_);
+    MS_EXCEPTION_IF_NULL(data);
+    device_context_->device_res_manager_->FreeMemory(data);
+  });
 
   graph_executor_.DumpGraph();
 }
@@ -242,21 +248,26 @@ void GraphAdapter::RunGraph(const VectorRef &inputs, VectorRef *outputs) {
     return;
   }
 
-  runtime::Pipeline::Get().WaitAll();
+  WaitTaskFinish();
 
   ConvertInputs(inputs);
-  graph_executor_.SetFreeFunc([this](void *data) {
-    MS_EXCEPTION_IF_NULL(device_context_);
-    MS_EXCEPTION_IF_NULL(data);
-    device_context_->device_res_manager_->FreeMemory(data);
-  });
   MS_LOG(INFO) << "Begin run DAGraph, is_dynamic_shape: " << is_dynamic_shape_;
   graph_executor_.RunGraph(is_dynamic_shape_);
+  uint64_t start_time = 0;
+  PROFILER_START(start_time);
   ConvertOutputs(outputs);
   graph_executor_.FreeGraphOutputs();
 
   auto &llm_manger = LLMManager::GetInstance();
   llm_manger.reset_graph_inputs();
+  PROFILER_END(start_time, runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kOutputProcess,
+               func_graph_->ToString(), false);
+}
+
+void GraphAdapter::WaitTaskFinish() const {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kWaitTaskFinish,
+                                     runtime::kDefaultOpName);
+  runtime::Pipeline::Get().WaitAll();
 }
 
 void GraphAdapter::SetupFrontendParameterMapping() {
@@ -280,6 +291,9 @@ void GraphAdapter::SetupFrontendParameterMapping() {
 }
 
 void GraphAdapter::ConvertInputs(const VectorRef &inputs) {
+  MS_EXCEPTION_IF_NULL(func_graph_);
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kInputProcess,
+                                     func_graph_->ToString());
   const auto &frontend_params = func_graph_->GetFuncGraph()->parameters();
   MS_EXCEPTION_IF_CHECK_FAIL(inputs.size() == frontend_params.size(),
                              "The inputs size is not equal to graph frontend params size.");
