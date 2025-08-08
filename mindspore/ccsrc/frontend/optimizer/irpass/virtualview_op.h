@@ -58,6 +58,10 @@ class VirtualViewInsertProcesser {
   void CheckAndInsertVirtualViewOp(const CNodePtr &cnode);
   void ChangeVirtualViewInputInner();
   void DoVirtualViewInputReplace();
+  AnfNodePtr FindRootNode(const AnfNodePtr &input_node);
+
+  template <typename T>
+  typename T::iterator FindMapEle(const AnfNodePtr &node, T *search_map);
 
   FuncGraphPtr func_graph_;
   FuncGraphManagerPtr manager_;

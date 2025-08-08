@@ -1039,7 +1039,8 @@ OptPassGroupMap GetJitOptPassesB(const opt::irpass::OptimizeIRPassLib &irpass) {
 OptPassGroupMap GetViewInplaceProcessMap(opt::irpass::ViewInplacePassType type) {
   opt::irpass::OptimizeIRPassLib irpass;
   if (type == opt::irpass::ViewInplacePassType::CommonInline) {
-    OptPassGroupMap inline_map({{"inline", opt::OptPassConfig({irpass.inline_})}});
+    OptPassGroupMap inline_map({{"inline", opt::OptPassConfig({irpass.inline_})},
+                                {"do_inplace_input_replace", opt::OptPassConfig(opt::irpass::DoInplaceInputReplace)}});
     return inline_map;
   } else if (type == opt::irpass::ViewInplacePassType::VirtualOpsInsert) {
     OptPassGroupMap view_inplace_map(
