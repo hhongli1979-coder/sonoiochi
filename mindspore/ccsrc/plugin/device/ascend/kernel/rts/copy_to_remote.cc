@@ -46,7 +46,7 @@ bool CopyToRemoteKernel::Init(const AnfNodePtr &anf_node) {
 
 bool CopyToRemoteKernel::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
                                 const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
-  MS_LOG(ERROR) << "Begin to call CopyToDevice kernel.";
+  MS_LOG(ERROR) << "Begin to call CopyToRemote kernel.";
   if (inputs.empty() || outputs.empty()) {
     MS_LOG(EXCEPTION) << "Invalid TensorShape input or output size (" << inputs.size() << ", " << outputs.size()
                       << ").";
@@ -65,10 +65,13 @@ bool CopyToRemoteKernel::Launch(const std::vector<KernelTensor *> &inputs, const
                       << "But got input device type: " << input_device << ", output device type: " << output_device;
   }
 
-  // Get src input ptr.
+  // Get input ptr.
   const auto &input_device_ptr = input->device_ptr();
-  MS_EXCEPTION_IF_NULL(input_device_ptr);
-  // Get dst device ptr.
+  if (input_device_ptr == nullptr) {
+    MS_LOG(EXCEPTION) << "The first input of Primitive '" << kernel_name_
+                      << "' has been released before. Please Check!";
+  }
+  // Get output device ptr.
   const auto output_device_ptr = output->device_ptr();
   MS_EXCEPTION_IF_NULL(output_device_ptr);
   const auto size = input->size();
@@ -76,7 +79,7 @@ bool CopyToRemoteKernel::Launch(const std::vector<KernelTensor *> &inputs, const
   const auto mem_cpy_status = CALL_ASCEND_API(aclrtMemcpyAsync, output_device_ptr, size, input_device_ptr, size,
                                               ACL_MEMCPY_DEVICE_TO_HOST, stream_ptr);
   if (mem_cpy_status != ACL_SUCCESS) {
-    MS_LOG(ERROR) << "CopyToDevice kernel aclrtMemcpyAsync device to host failed! src ptr: " << input_device_ptr
+    MS_LOG(ERROR) << "CopyToRemote kernel aclrtMemcpyAsync device to host failed! src ptr: " << input_device_ptr
                   << ", dst ptr: " << output_device_ptr << ", size: " << size << ", stream: " << stream_ptr;
     return false;
   }
