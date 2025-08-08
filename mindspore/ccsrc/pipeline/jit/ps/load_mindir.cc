@@ -163,7 +163,7 @@ AnfNodePtr ConvertScalarDtype(const FuncGraphPtr &func_graph, const AnfNodePtr &
   MS_EXCEPTION_IF_NULL(abs);
   auto abs_scalar = abs->cast<abstract::AbstractScalarPtr>();
   if (abs_scalar == nullptr) {
-    MS_LOG(INFO) << "It should be an AbstractScalar, but is: " << abs->ToString();
+    MS_LOG(DEBUG) << "Is not an AbstractScalar, skip it: " << abs->ToString();
     return nullptr;
   }
   TypePtr tp = abs_scalar->GetType();
@@ -218,7 +218,7 @@ AnfNodePtr ConvertTupleNodeDtype(const FuncGraphPtr &func_graph, const AnfNodePt
   MS_EXCEPTION_IF_NULL(abs);
   auto abs_tuple = abs->cast<abstract::AbstractTuplePtr>();
   if (abs_tuple == nullptr) {
-    MS_LOG(INFO) << "It should be an AbstractTuple, but is: " << abs->ToString();
+    MS_LOG(DEBUG) << "Is not an AbstractTuple, skip it: " << abs->ToString();
     return nullptr;
   }
   if (abs_tuple->empty()) {
@@ -251,21 +251,30 @@ AnfNodePtr ConvertTupleNodeDtype(const FuncGraphPtr &func_graph, const AnfNodePt
   }
 }
 
-ValuePtr ConvertTupleValue(const ValuePtr &value, const std::function<ValuePtr(const ValuePtr &)> &convert_func) {
-  auto tuple_value = value->cast<ValueTuplePtr>();
-  MS_EXCEPTION_IF_NULL(tuple_value);
+template <typename SequenceType, typename = std::enable_if_t<std::is_base_of_v<ValueSequence, SequenceType>>>
+ValuePtr ConvertSequenceValue(const ValuePtr &value, const std::function<ValuePtr(const ValuePtr &)> &convert_func) {
+  auto seq_value = value->cast_ptr<SequenceType>();
+  MS_EXCEPTION_IF_NULL(seq_value);
   std::vector<ValuePtr> new_elements;
-  (void)std::transform(tuple_value->value().begin(), tuple_value->value().end(), std::back_inserter(new_elements),
+  (void)std::transform(seq_value->value().begin(), seq_value->value().end(), std::back_inserter(new_elements),
                        convert_func);
-  return std::make_shared<ValueTuple>(new_elements);
+  return std::make_shared<SequenceType>(new_elements);
 }
 
 inline ValuePtr ConvertTupleOfFp32ValueToFp64(const ValuePtr &value) {
-  return ConvertTupleValue(value, ConvertFp32ValueToFp64);
+  return ConvertSequenceValue<ValueTuple>(value, ConvertFp32ValueToFp64);
 }
 
 inline ValuePtr ConvertTupleOfInt32ValueToInt64(const ValuePtr &value) {
-  return ConvertTupleValue(value, ConvertInt32ValueToInt64);
+  return ConvertSequenceValue<ValueTuple>(value, ConvertInt32ValueToInt64);
+}
+
+inline ValuePtr ConvertListOfFp32ValueToFp64(const ValuePtr &value) {
+  return ConvertSequenceValue<ValueList>(value, ConvertFp32ValueToFp64);
+}
+
+inline ValuePtr ConvertListOfInt32ValueToInt64(const ValuePtr &value) {
+  return ConvertSequenceValue<ValueList>(value, ConvertInt32ValueToInt64);
 }
 
 inline AnfNodePtr ConvertFp32TupleNodeToFp64(const FuncGraphPtr &func_graph, const AnfNodePtr &node) {
@@ -324,8 +333,8 @@ bool ConvertPrimitiveArgumentDtype(const FuncGraphPtr &func_graph, const CNodePt
   auto new_cnode = func_graph->NewCNode(new_inputs);
   new_cnode->set_abstract(cnode->abstract());
   new_cnode->set_attrs(cnode->attrs());
-  MS_LOG(DEBUG) << "Argument dtype is converted, replace old cnode with new one. old: " << cnode->DebugString()
-                << ", new: " << new_cnode->DebugString();
+  MS_LOG(DEBUG) << "Argument dtype is converted, replace old cnode with new one.\nold: " << cnode->DebugString()
+                << ",\nnew: " << new_cnode->DebugString();
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   (void)manager->Replace(cnode, new_cnode);
@@ -336,21 +345,34 @@ inline bool IsFp32Scalar(const ValuePtr &value) { return value != nullptr && val
 
 inline bool IsInt32Scalar(const ValuePtr &value) { return value != nullptr && value->isa<Int32Imm>(); }
 
-template <typename T, typename = std::enable_if_t<std::is_base_of_v<Scalar, T>>>
-bool IsTupleOfScalar(const ValuePtr &value) {
-  if (value == nullptr || !value->isa<ValueTuple>()) {
+template <typename SequenceType, typename ElementType,
+          typename = std::enable_if_t<std::is_base_of_v<ValueSequence, SequenceType>>,
+          typename = std::enable_if_t<std::is_base_of_v<Scalar, ElementType>>>
+bool IsSequenceOf(const ValuePtr &value) {
+  if (value == nullptr || !value->isa<SequenceType>()) {
     return false;
   }
-  auto tuple_value = value->cast_ptr<ValueTuple>();
-  MS_EXCEPTION_IF_NULL(tuple_value);
-  const ValuePtrList &elements = tuple_value->value();
-  return !elements.empty() && std::all_of(elements.begin(), elements.end(),
-                                          [](const ValuePtr &elem) { return elem != nullptr && elem->isa<T>(); });
+  auto seq_value = value->cast_ptr<SequenceType>();
+  MS_EXCEPTION_IF_NULL(seq_value);
+  const ValuePtrList &elements = seq_value->value();
+  return !elements.empty() && std::all_of(elements.begin(), elements.end(), [](const ValuePtr &elem) {
+    return elem != nullptr && elem->isa<ElementType>();
+  });
+}
+
+template <typename T, typename = std::enable_if_t<std::is_base_of_v<Scalar, T>>>
+bool IsTupleOfScalar(const ValuePtr &value) {
+  return IsSequenceOf<ValueTuple, T>(value);
+}
+
+template <typename T, typename = std::enable_if_t<std::is_base_of_v<Scalar, T>>>
+bool IsListOfScalar(const ValuePtr &value) {
+  return IsSequenceOf<ValueList, T>(value);
 }
 
 inline bool NeedConvertDtype(const ValuePtr &value) {
   return IsFp32Scalar(value) || IsInt32Scalar(value) || IsTupleOfScalar<FP32Imm>(value) ||
-         IsTupleOfScalar<Int32Imm>(value);
+         IsTupleOfScalar<Int32Imm>(value) || IsListOfScalar<FP32Imm>(value) || IsListOfScalar<Int32Imm>(value);
 }
 
 void ConvertPrimitiveAttributeDtype(const PrimitivePtr &prim) {
@@ -369,10 +391,17 @@ void ConvertPrimitiveAttributeDtype(const PrimitivePtr &prim) {
       new_attrs.emplace_back(key, ConvertTupleOfFp32ValueToFp64(value));
     } else if (IsTupleOfScalar<Int32Imm>(value)) {
       new_attrs.emplace_back(key, ConvertTupleOfInt32ValueToInt64(value));
+    } else if (IsListOfScalar<FP32Imm>(value)) {
+      new_attrs.emplace_back(key, ConvertListOfFp32ValueToFp64(value));
+    } else if (IsListOfScalar<Int32Imm>(value)) {
+      new_attrs.emplace_back(key, ConvertListOfInt32ValueToInt64(value));
     }
   }
   prim->SetAttrs(new_attrs);
   MS_LOG(DEBUG) << "Primitive '" << prim->ToString() << "' converts " << new_attrs.size() << " attributes' dtype";
+  for (const auto &[key, value] : new_attrs) {
+    MS_LOG(DEBUG) << "Attribute '" << key << "' converted to: " << (value ? value->ToString() : "NULL");
+  }
 }
 }  // namespace
 
