@@ -14,10 +14,10 @@
 # ============================================================================
 
 """Hal base class."""
-from mindspore._c_expression import MSContext, DeviceContextManager
+from mindspore._c_expression import MSContext, get_device_context_manager
 
 _context_handle = MSContext.get_instance()
-_device_context_mgr = DeviceContextManager.get_instance()
+_device_context_mgr = get_device_context_manager()
 
 
 class _HalBase():
