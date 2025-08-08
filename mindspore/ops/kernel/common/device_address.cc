@@ -113,8 +113,6 @@ DeviceAddress::DeviceAddress(const DeviceAddress &other) {
   shape_vector_ = other.shape_vector_;
   padding_type_ = other.padding_type();
   is_view_ = other.is_view();
-  deleter_ = other.deleter();
-  host_shape_ = other.host_shape();
   SetDevicePtrDeleter();
 }
 
@@ -123,18 +121,12 @@ DeviceAddress::~DeviceAddress() {
       pointer_ref_count_->new_ref_count() != SIZE_MAX && GetPtr() != nullptr) {
     MS_LOG(DEBUG) << "Maybe memory leak detect in device address:" << ToString();
   }
-  if (!from_mem_pool() && deleter_ && GetDevicePtr() != nullptr) {
-    deleter_(static_cast<uint8_t *>(GetDevicePtr()));
-    SetDevicePtr(nullptr);
-  } else {
-    pointer_ref_count_ = nullptr;
-  }
+  pointer_ref_count_ = nullptr;
 }
 
 std::string DeviceAddress::ToString() const {
   std::ostringstream ofs;
-  ofs << this << " device type:" << GetDeviceType() << " host shape:" << host_shape_
-      << " tensor storage info:" << tensor_storage_info_;
+  ofs << this << " device type:" << GetDeviceType() << " tensor storage info:" << tensor_storage_info_;
   if (tensor_storage_info_ != nullptr) {
     ofs << tensor_storage_info_->ToString();
   }
@@ -154,21 +146,14 @@ std::string DeviceAddress::ToString() const {
   if (node_index.first != nullptr) {
     ofs << " node:" << node_index.first->fullname_with_scope() << " index:" << node_index.second;
   }
-  ofs << " device address deleter:" << (deleter_ != nullptr) << " flag:" << flag_
-      << " need sync user data:" << need_sync_user_data_ << " user data:" << user_data_ << " is view:" << is_view_
-      << " from persist mem:" << from_persistent_mem_ << " need recycle:" << need_recycle_
-      << " padding type:" << padding_type_ << " status:" << status_;
+  ofs << " is view:" << is_view_ << " from persist mem:" << from_persistent_mem_ << " need recycle:" << need_recycle_
+      << " padding type:" << padding_type_;
   return ofs.str();
 }
 
 const void *DeviceAddress::GetPtr() const { return GetDevicePtr(); }
 
-void DeviceAddress::set_ptr(void *ptr) {
-  pointer_ref_count_->set_ptr(ptr);
-  if (ptr != nullptr) {
-    status_ = DeviceAddressStatus::kInDevice;
-  }
-}
+void DeviceAddress::set_ptr(void *ptr) { pointer_ref_count_->set_ptr(ptr); }
 
 size_t DeviceAddress::GetSize() const {
   if (tensor_storage_info_ && (tensor_storage_info_->ori_size != 0)) {
@@ -213,10 +198,6 @@ bool DeviceAddress::need_recycle() const { return need_recycle_; }
 
 void DeviceAddress::set_need_recycle(bool need_recycle) { need_recycle_ = need_recycle; }
 
-void DeviceAddress::set_status(DeviceAddressStatus status) { status_ = status; }
-
-DeviceAddressStatus DeviceAddress::status() const { return status_; }
-
 void *DeviceAddress::GetMutablePtr() const { return GetDevicePtr(); }
 
 const ShapeVector &DeviceAddress::GetShapeVector() const { return shape_vector_; }
@@ -238,10 +219,6 @@ void DeviceAddress::set_device_id(uint32_t device_id) { device_id_ = device_id; 
 void DeviceAddress::set_stream_id(uint32_t stream_id) { stream_id_ = stream_id; }
 
 const uint32_t DeviceAddress::stream_id() const { return stream_id_; }
-
-bool DeviceAddress::managed_by_somas() const { return managed_by_somas_; }
-
-void DeviceAddress::set_managed_by_somas(bool managed_by_somas) { managed_by_somas_ = managed_by_somas; }
 
 void DeviceAddress::AddHeldByNode(const std::weak_ptr<ValueNode> &value_node) {
   (void)held_by_nodes_.emplace_back(value_node);
@@ -333,82 +310,26 @@ bool DeviceAddress::IsPtrValid() const {
   return hete_info_->host_ptr_ != nullptr || !hete_info_->file_name_.empty();
 }
 
-bool DeviceAddress::IsNotNeedAlloc() const {
-  return IsPtrValid() || TEST_FLAG(flag(), device::kDeviceAddressFlagNotUsed);
-}
-
-bool DeviceAddress::IsNotNeedAllocWOLock() const {
-  return (GetDevicePtr() != nullptr) || TEST_FLAG(flag(), device::kDeviceAddressFlagNotUsed);
-}
-
-// Return the valid device ptr.
-void *DeviceAddress::GetValidPtr(size_t) {
-  if (user_data() == nullptr || (!need_sync_user_data_)) {
-    return GetDevicePtr();
-  }
-  std::lock_guard<std::mutex> lock(ptr_mutex_);
-  if (!need_sync_user_data_) {
-    return GetDevicePtr();
-  }
-  auto sync_handler = user_data()->get<SyncUserDataHandler>(kSyncUserDataHandler);
-  if (sync_handler == nullptr) {
-    MS_LOG(WARNING) << "For device address:" << this << ", the sync user data handler is null.";
-    return GetDevicePtr();
-  }
-  (*sync_handler)(this);
-  need_sync_user_data_ = false;
-  return GetDevicePtr();
-}
-
 void DeviceAddress::Swap(DeviceAddress *other) {
   MS_EXCEPTION_IF_NULL(other);
   if (other == this) {
     return;
   }
   other->SetDevicePtr(GetDevicePtr());
-
   other->set_from_mem_pool(this->from_mem_pool());
-  other->set_deleter(deleter());
-  other->set_need_sync_user_data(need_sync_user_data_);
   SetDevicePtr(nullptr);
   this->set_from_mem_pool(false);
-  deleter_ = nullptr;
-  set_managed_by_somas(other->managed_by_somas());
 }
-
-const UserDataPtr &DeviceAddress::user_data() const { return user_data_; }
-
-void DeviceAddress::set_user_data(const UserDataPtr &user_data) { user_data_ = user_data; }
-
-const ShapeVector &DeviceAddress::host_shape() const { return host_shape_; }
-
-void DeviceAddress::set_host_shape(const ShapeVector &host_shape) { host_shape_ = host_shape; }
 
 HeterogeneousInfoPtr DeviceAddress::heterogeneous_info() const { return hete_info_; }
 
 void DeviceAddress::set_heterogeneous_info(HeterogeneousInfoPtr hete_info) { hete_info_ = hete_info; }
 
-size_t DeviceAddress::flag() const { return flag_; }
-
-void DeviceAddress::set_flag(size_t flag) { flag_ = flag; }
-
-void DeviceAddress::UpdateFlag(size_t flag) { SET_FLAG(flag_, flag); }
-
-void DeviceAddress::ClearFlag(size_t flag) { CLEAR_FLAG(flag_, flag); }
-
 std::pair<AnfNodeWeakPtr, size_t> DeviceAddress::node_index() const { return node_index_; }
-
-void DeviceAddress::set_deleter(const std::function<void(uint8_t *)> &deleter) { deleter_ = deleter; }
 
 void DeviceAddress::SetPointerRefCountDeleter(std::function<void(void *, bool)> &&deleter) {
   pointer_ref_count()->set_deleter(deleter);
 }
-
-std::function<void(uint8_t *)> DeviceAddress::deleter() const { return deleter_; }
-
-bool DeviceAddress::need_sync_user_data() { return need_sync_user_data_; }
-
-void DeviceAddress::set_need_sync_user_data(bool need_sync_user_data) { need_sync_user_data_ = need_sync_user_data; }
 
 const PointerRefCountPtr &DeviceAddress::pointer_ref_count() const { return pointer_ref_count_; }
 

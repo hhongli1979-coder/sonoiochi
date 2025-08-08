@@ -40,7 +40,7 @@ void MemoryManagerActor::AllocateMemory(const std::vector<KernelTensorPtr> *allo
     auto device_tensor = kernel_tensor->device_address().get();
     MS_EXCEPTION_IF_NULL(device_tensor);
     // Unused device address need skip to reduce memory use.
-    if (device_tensor->IsNotNeedAlloc()) {
+    if (kernel_tensor->IsNotNeedAlloc()) {
       continue;
     }
 
@@ -85,7 +85,7 @@ void MemoryManagerActor::AllocateMemoryHP(const std::vector<KernelTensorPtr> *al
     auto device_tensor = kernel_tensor->device_address().get();
     MS_EXCEPTION_IF_NULL(device_tensor);
     // Unused device address need skip to reduce memory use.
-    if (device_tensor->IsNotNeedAllocWOLock()) {
+    if (kernel_tensor->IsNotNeedAllocWOLock()) {
       continue;
     }
     try {
@@ -204,7 +204,7 @@ void MemoryManagerActor::AllocateContinuousMemory(const std::vector<std::vector<
 
         auto kernel_tensor = AnfAlgo::CreateKernelTensor(
           dev_ptr_list[index], old_size, kernel::GetFormatFromStrToEnum(old_dev_addr->format()),
-          old_dev_addr->type_id(), old_dev_kernel_tensor->host_shape(),
+          old_dev_addr->type_id(), old_dev_kernel_tensor->GetShapeVector(),
           device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
         kernel_tensor->set_stream_id(old_dev_addr->stream_id());
         auto new_dev_addr = kernel_tensor->device_address();
@@ -254,7 +254,7 @@ void MemoryManagerActor::AllocateBatchMemory(const std::vector<KernelTensorPtr> 
     MS_EXCEPTION_IF_NULL(device_tensor);
     MS_EXCEPTION_IF_NULL(device_context);
     // Unused device address need skip to reduce memory use.
-    if (device_tensor->IsNotNeedAlloc()) {
+    if (kernel_tensor->IsNotNeedAlloc()) {
       continue;
     }
 
@@ -473,15 +473,6 @@ void MemoryManagerActor::FreeMemoryByRefCount(KernelTensor *const kernel_tensor,
       MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
         << "Op:" << op_name << " free memory by the new reference count, kernel tensor:" << kernel_tensor->ToString()
         << ".";
-      if (device_tensor->deleter() != nullptr) {
-        MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
-          << "Free ptr:" << device_tensor->GetPtr() << " for device address:" << device_tensor
-          << " op name:" << op_name;
-        device_tensor->deleter()(static_cast<uint8_t *>(device_tensor->GetMutablePtr()));
-        device_tensor->set_deleter(nullptr);
-        device_tensor->set_ptr(nullptr);
-        return;
-      }
       auto held_by_nodes = device_tensor->held_by_nodes();
       if (held_by_nodes.empty()) {
         FreeMemoryByDeviceContext(device_tensor, device_context);

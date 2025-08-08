@@ -43,9 +43,9 @@ class BACKEND_EXPORT DeviceAddressUtils {
   static void CopyNoneTensorDataToDevice(const device::DeviceContext *device_context,
                                          const KernelTensorPtr &kernel_tensor, const ShapeVector &shape = {});
   static void CreateParameterDeviceAddress(const DeviceContext *device_context, const KernelGraphPtr &graph);
-  static device::DeviceAddressPtrList CreateDeviceAddressForTensorValue(const DeviceContext *device_context,
-                                                                        const ValuePtr &node_value, size_t output_idx,
-                                                                        const ValueNodePtr &value_node);
+  static std::vector<KernelTensorPtr> CreateKernelTensorForTensorValue(const DeviceContext *device_context,
+                                                                       const ValuePtr &node_value, size_t output_idx,
+                                                                       const ValueNodePtr &value_node);
   static void CreateValueNodeDeviceAddress(const DeviceContext *device_context, const KernelGraphPtr &graph);
   static void CreateKernelOutputDeviceAddress(const DeviceContext *device_context, const KernelGraphPtr &graph,
                                               bool is_gradient_out);
@@ -116,7 +116,7 @@ class BACKEND_EXPORT DeviceAddressUtils {
     auto type = tmp_abs->GetType();
     auto value = tmp_abs->GetValue();
     auto device_address = device_context->device_res_manager_->CreateDeviceAddress();
-    auto kernel_tensor = std::make_shared<kernel::KernelTensor>(device_address, shape, type, value, ShapeVector{});
+    auto kernel_tensor = std::make_shared<kernel::KernelTensor>(device_address, shape, type, value);
     device_address->set_from_persistent_mem(true);
     device_address->set_new_ref_count(SIZE_MAX);
 

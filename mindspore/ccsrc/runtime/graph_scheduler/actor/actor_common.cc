@@ -900,11 +900,12 @@ void UpdateDynamicShapeAndSize(tensor::Tensor *input_tensor, const KernelTensorP
 
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   MS_EXCEPTION_IF_NULL(graph_parameter_store);
-  if (!IsDynamic(kernel_tensor->host_shape()) && !graph_parameter_store->IsPositionDynamic(outer_index, inner_index)) {
+  if (!IsDynamic(kernel_tensor->GetShapeVector()) &&
+      !graph_parameter_store->IsPositionDynamic(outer_index, inner_index)) {
     MS_LOG(DEBUG) << "No need to update dynamic shape and size, host shape dynamic is "
-                  << IsDynamic(kernel_tensor->host_shape()) << ", graph parameter store outer index: " << outer_index
-                  << ", inner index: " << inner_index << ", dynamic is "
-                  << graph_parameter_store->IsPositionDynamic(outer_index, inner_index);
+                  << IsDynamic(kernel_tensor->GetShapeVector())
+                  << ", graph parameter store outer index: " << outer_index << ", inner index: " << inner_index
+                  << ", dynamic is " << graph_parameter_store->IsPositionDynamic(outer_index, inner_index);
     return;
   }
 
@@ -956,7 +957,7 @@ void AllocMemAndCopyForParameter(size_t outer_index, size_t inner_index, tensor:
   }
   UpdateDynamicShapeAndSize(tensor, kernel_tensor, outer_index, inner_index);
   graph_parameter_store->ResetAddrRefCount(outer_index, inner_index);
-  if (TEST_FLAG(device_tensor->flag(), device::kDeviceAddressFlagNotUsed)) {
+  if (TEST_FLAG(kernel_tensor->flag(), device::kDeviceAddressFlagNotUsed)) {
     device_tensor->IncreaseNewRefCount(from_aid.Name());
     MS_LOG(DEBUG) << from_aid.Name() << " do not use input outer index: " << outer_index
                   << ", inner index: " << inner_index << ", address: " << device_tensor
@@ -1038,8 +1039,7 @@ void PrepareParameterWithCopy(const std::pair<KernelWithIndex, size_t> &paramete
     auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
       {device::GetDeviceNameByType(device_type), MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
     auto new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress();
-    auto new_kernel_tensor =
-      std::make_shared<kernel::KernelTensor>(new_device_tensor, shape, type, nullptr, ShapeVector{});
+    auto new_kernel_tensor = std::make_shared<kernel::KernelTensor>(new_device_tensor, shape, type, nullptr);
     new_kernel_tensor->set_size(LongToSize(tensor->DataNBytes()));
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
       << "Refresh store device tensor, from: " << new_device_tensor.get() << ", to null,"
@@ -1069,7 +1069,6 @@ void SetNodeIndexForTensorAddress(const DeviceTensorPtr &device_tensor, const De
   if (device_tensor != nullptr) {
     const auto &node_with_index = device_tensor->GetNodeIndex();
     tensor_address->SetNodeIndex(node_with_index.first, node_with_index.second);
-    tensor_address->set_flag(device_tensor->flag());
   } else {
     auto old_addr_info_ret = graph_parameter_store->GetReleasePositionInfo({outer_index, inner_index});
     if (old_addr_info_ret.first) {

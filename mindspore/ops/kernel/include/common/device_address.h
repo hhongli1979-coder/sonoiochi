@@ -268,16 +268,6 @@ using TensorPtr = std::shared_ptr<tensor::Tensor>;
 
 enum class StorageType { kDevice, kHost, kFile };
 
-enum class DeviceAddressStatus {
-  kInDevice,
-  kInHost,
-  kInFile,
-  kInDeviceToHost,
-  kInHostToDevice,
-  kInHostToFile,
-  kInFileToHost
-};
-
 // The flag of device address.
 constexpr size_t kDeviceAddressFlagInit = 0;
 // Indicates that it is the device address of ref node.
@@ -329,14 +319,10 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   virtual void set_communication_ptr(uint8_t *communication_ptr);
   bool is_ptr_persisted() const;
   void set_is_ptr_persisted(bool is_ptr_persisted);
-  void set_host_shape(const ShapeVector &shape);
-  const ShapeVector &host_shape() const;
   bool from_persistent_mem() const;
   void set_from_persistent_mem(bool from_persistent_mem);
   bool need_recycle() const;
   void set_need_recycle(bool need_recycle);
-  void set_status(DeviceAddressStatus status);
-  DeviceAddressStatus status() const;
   void *GetMutablePtr() const override;
   // Get the shape vector for Tensor/Sequence/Scalar.
   const ShapeVector &GetShapeVector() const;
@@ -353,9 +339,6 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
 
   void set_stream_id(uint32_t stream_id);
   const uint32_t stream_id() const override;
-
-  bool managed_by_somas() const;
-  void set_managed_by_somas(bool managed_by_somas);
 
   void AddHeldByNode(const std::weak_ptr<ValueNode> &value_node);
   std::vector<std::weak_ptr<ValueNode>> held_by_nodes() const;
@@ -394,34 +377,20 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
 
   // Return whether DeviceAddress has a valid ptr.
   bool IsPtrValid() const;
-  bool IsNotNeedAlloc() const;
-  bool IsNotNeedAllocWOLock() const;
 
   using SyncUserDataHandler = void (*)(DeviceAddress *const device_address);
-  // Return the valid device ptr.
-  void *GetValidPtr(size_t);
 
-  inline void TouchSyncHandler() {
-    if (!need_sync_user_data_ || user_data() == nullptr) {
-      return;
-    }
-    std::lock_guard<std::mutex> lock(ptr_mutex_);
-    auto sync_handler = user_data()->get<SyncUserDataHandler>(kSyncUserDataHandler);
+  inline void TouchSyncHandler(const UserDataPtr &user_data, bool *need_sync_user_data) {
+    auto sync_handler = user_data->get<SyncUserDataHandler>(kSyncUserDataHandler);
     if (sync_handler == nullptr) {
       MS_LOG(WARNING) << "For device address:" << this << ", the sync user data handler is null.";
       return;
     }
     (*sync_handler)(this);
-    need_sync_user_data_ = false;
+    (*need_sync_user_data) = false;
   }
 
   void Swap(DeviceAddress *other);
-
-  // Get user data maintained by the DeviceAddress.
-  const UserDataPtr &user_data() const override;
-
-  // Set user data to the DeviceAddress.
-  void set_user_data(const UserDataPtr &user_data);
 
   HeterogeneousInfoPtr heterogeneous_info() const;
   void set_heterogeneous_info(HeterogeneousInfoPtr hete_info);
@@ -429,20 +398,8 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   // Free the ptr in user data when the ref count is 0.
   void ClearUserData() {}
 
-  // The interface of flag.
-  size_t flag() const;
-  void set_flag(size_t flag);
-  void UpdateFlag(size_t flag);
-  void ClearFlag(size_t flag);
   std::pair<AnfNodeWeakPtr, size_t> node_index() const;
-  void set_deleter(const std::function<void(uint8_t *)> &deleter) override;
   void SetPointerRefCountDeleter(std::function<void(void *, bool)> &&deleter) override;
-  std::function<void(uint8_t *)> deleter() const;
-
-  // For output of pyexecute kernel, the input data is stored in user data and the handler is used to sync data from
-  // user data to device ptr.
-  bool need_sync_user_data();
-  void set_need_sync_user_data(bool need_sync_user_data);
 
   const PointerRefCountPtr &pointer_ref_count() const;
   void set_pointer_ref_count(const PointerRefCountPtr &ptr_ref_cnt);
@@ -476,8 +433,6 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   // The DeviceAddress is held by ValueNodes. These ValueNodes are outputs of forward network.
   // We need to release the device memory when the reference count of the device address in bprop graph is 0.
   std::vector<std::weak_ptr<ValueNode>> held_by_nodes_;
-  // Thread lock for ptr_.
-  mutable std::mutex ptr_mutex_;
 
   bool from_persistent_mem_{false};
   bool need_recycle_{false};
@@ -485,28 +440,12 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   // The padding type corresponds to data format.
   std::string padding_type_;
 
-  // The device address flag.
-  size_t flag_{0};
-
   // Indicating whether the address is the input of view op.
   // If yes, the device address cannot be reused with the host address in CPU.
   bool is_view_{false};
 
-  // The flag identify where data is stored
-  mutable DeviceAddressStatus status_{DeviceAddressStatus::kInDevice};
-  // Handler for sync data from user data.
-  bool need_sync_user_data_{false};
-  // The specified deleter to release memory
-  std::function<void(uint8_t *)> deleter_;
-
-  // Move to kernel tensor later.
-  // host_shape_/hete_info_/user_data_ will be removed from device address later.
-  // The flatten shape(maybe after padding) vector.
-  // Note: the 'host_shape_' will be repalced by 'shape_vector_' in the future.
-  ShapeVector host_shape_{};
   // heterogeneous info
   HeterogeneousInfoPtr hete_info_{nullptr};
-  UserDataPtr user_data_{nullptr};
 
   // the data for numpy object.
   tensor::TensorDataPtr data_;
@@ -531,7 +470,6 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   // number in Tuple/List. A Tuple with a structure such as ((), ()) that contains two Scalar, the shape_vector_ of
   // this Tuple is {2}.
   ShapeVector shape_vector_{};
-  bool managed_by_somas_{false};
 
   friend class KernelRuntime;
   friend class MemoryManager;
