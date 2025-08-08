@@ -256,6 +256,7 @@ struct CompareNode {
   }
 };
 
+using GradNodeTaskQueue = std::priority_queue<BackwardNodePtr, std::vector<BackwardNodePtr>, CompareNode>;
 class AutoDiff : public AutoDiffInterface {
  public:
   /// Constructor
@@ -394,6 +395,9 @@ class AutoDiff : public AutoDiffInterface {
   ValuePtr GetWeightGrads(bool grad_weights, const std::vector<BackwardNodePtr> &weights, bool weight_param_is_tuple);
   inline void CaptureTensorGrads(const ValuePtrList &gradient_in,
                                  const std::unordered_map<BackwardNode *, GradientContext>::iterator &ctx_iter);
+
+  void RunGradNode(const BackwardNodePtr &fn, HashMap<BackwardNode *, ValuePtrList> *input_buffer,
+                    GradNodeTaskQueue *queue);
   std::unordered_map<BackwardNode *, GradientContext> gradient_contexts_;
   std::unordered_map<BackwardNode *, int32_t> node_in_degree_;
   std::unordered_set<BackwardNode *> node_used_in_graph_;
