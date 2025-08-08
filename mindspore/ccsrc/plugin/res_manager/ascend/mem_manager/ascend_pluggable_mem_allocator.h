@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_PLUGIN_RES_MANAGER_ASCEND_MEM_MANAGER_ASCEND_PLUGAABLE_MEM_ALLOCATOR_H_
-#define MINDSPORE_CCSRC_PLUGIN_RES_MANAGER_ASCEND_MEM_MANAGER_ASCEND_PLUGAABLE_MEM_ALLOCATOR_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_RES_MANAGER_ASCEND_MEM_MANAGER_ASCEND_PLUGGABLE_MEM_ALLOCATOR_H_
+#define MINDSPORE_CCSRC_PLUGIN_RES_MANAGER_ASCEND_MEM_MANAGER_ASCEND_PLUGGABLE_MEM_ALLOCATOR_H_
 
 #include "include/common/pybind_api/api_register.h"
 #include "plugin/res_manager/ascend/visible.h"
@@ -24,11 +24,11 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
-ASCEND_RES_MANAGER_EXPORT void EnablePlugaableAllocator(std::function<MallocFuncType> alloc_fn,
+ASCEND_RES_MANAGER_EXPORT void EnablePluggableAllocator(std::function<MallocFuncType> alloc_fn,
                                                         std::function<FreeFuncType> free_fn);
-ASCEND_RES_MANAGER_EXPORT void DisablePlugaableAllocator();
+ASCEND_RES_MANAGER_EXPORT void DisablePluggableAllocator();
 
-ASCEND_RES_MANAGER_EXPORT void RegPlugaableAllocator(py::module *m);
+ASCEND_RES_MANAGER_EXPORT void RegPluggableAllocator(py::module *m);
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

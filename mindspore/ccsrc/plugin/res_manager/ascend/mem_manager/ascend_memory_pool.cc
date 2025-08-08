@@ -109,24 +109,27 @@ int32_t GetDeviceId() {
 MemBufAllocatorPtr DefaultAscendMemoryPool::GenerateCustomAllocator(uint32_t stream_id) {
   MS_LOG(INFO) << "GenerateCustomAllocator"
                << ", stream id : " << stream_id << ".";
-  std::function<MemBlock *(size_t)> mem_block_expander = [&, is_persistent = false,
-                                                          stream_id = stream_id](size_t size) {
+  auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
+  std::function<MemBlock *(size_t)> mem_block_expander = [&, stream = stream](size_t size) {
     MemBlock *mem_block = nullptr;
     DeviceMemPtr addr = nullptr;
     MS_LOG(INFO) << "DefaultAscendMemoryPool::Malloc mem block, is enable eager free : " << IsEnableEagerFree()
                  << ", is enable vmm : " << IsEnableVmm() << ", size : " << size << ".";
 
-    auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
     auto device_id = GetDeviceId();
     addr = custom_alloc_fn_(size, device_id, stream);
+    if (addr == nullptr) {
+      MS_LOG(EXCEPTION) << "Failed to alloc memory from custom allocator, the addr is nullptr! Please check the alloc "
+                           "function in the so which passed to PluggableAllocator";
+    }
+
     mem_stat_.custom_alloc_size_ += size;
     mem_block = new MemBlock(size, addr, stream_id);
     return mem_block;
   };
 
-  std::function<bool(MemBlock *)> mem_block_cleaner = [&](MemBlock *mem_block) {
+  std::function<bool(MemBlock *)> mem_block_cleaner = [&, stream = stream](MemBlock *mem_block) {
     mem_stat_.custom_alloc_size_ -= mem_block->size_;
-    auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
     auto device_id = GetDeviceId();
     custom_free_fn_(mem_block->addr_, mem_block->size_, device_id, stream);
     return true;
@@ -140,14 +143,14 @@ MemBufAllocatorPtr DefaultAscendMemoryPool::GenerateCustomAllocator(uint32_t str
                                            IsEnableEagerFree() || IsEnableVmm(), false, stream_id, false, true);
 }
 
-void DefaultAscendMemoryPool::EnablePlugaableAllocator(std::function<MallocFuncType> alloc_fn,
+void DefaultAscendMemoryPool::EnablePluggableAllocator(std::function<MallocFuncType> alloc_fn,
                                                        std::function<FreeFuncType> free_fn) {
   custom_alloc_fn_ = alloc_fn;
   custom_free_fn_ = free_fn;
   enable_custom_allocator_ = true;
 }
 
-void DefaultAscendMemoryPool::DisablePlugaableAllocator() {
+void DefaultAscendMemoryPool::DisablePluggableAllocator() {
   enable_custom_allocator_ = false;
   return;
 }
