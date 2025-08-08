@@ -357,9 +357,9 @@ def get_op_args(op_name: str, op_data: dict) -> List[OpArg]:
 
         disable_tensor_to_scalar = args_dict[arg_name].get('disable_tensor_to_scalar', False)
         # add default support of tensor to scalar
-        if arg_dtype in ("tuple[int]", "list[int]") and not arg_handler and not prim_init:
+        if arg_dtype in ("tuple[int]", "list[int]") and not arg_handler:
             arg_handler = '_normalize_int_sequence'
-        elif 'tensor' not in type_cast and not arg_handler and not prim_init and not disable_tensor_to_scalar:
+        elif 'tensor' not in type_cast and not arg_handler and not disable_tensor_to_scalar:
             # when type_cast: tensor is specified, single-element tensor cast to scalar is supported
             # by default, only 0-dim tensor is supported to cast to scalar
             if arg_dtype == 'int':

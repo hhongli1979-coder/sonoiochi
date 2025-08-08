@@ -42,6 +42,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "pipeline/jit/ps/parse/data_converter.h"
 
 namespace mindspore::graphkernel {
 namespace {
@@ -118,12 +119,64 @@ ValuePtr DtypeToEnum(const ValuePtr &value) {
   return MakeValue<int64_t>(type_id);
 }
 
+ValuePtr ScalarTensorToScalar(const ValuePtr &value) {
+  if (!value->isa<tensor::Tensor>()) {
+    return value;
+  }
+  const auto &tensor = value->cast<tensor::TensorPtr>();
+  if (tensor->DataDim() != 0) {
+    MS_EXCEPTION(ValueError) << "Failed to convert tensor to scalar:" << value->ToString() << " is not 0 dim tensor.";
+  }
+  auto convert_type = parse::CombineTypesForTypeCast(ops::DT_TENSOR, ops::DT_NUMBER);
+  auto convert_func = parse::GetConverterByType(convert_type);
+  ValuePtr scalar = convert_func(tensor);
+  if (!scalar) {
+    MS_EXCEPTION(TypeError) << "Failed to convert tensor to scalar:" << value->ToString() << " is not a scalar.";
+  }
+  return scalar;
+}
+
+ValuePtr NormalizeIntSequence(const ValuePtr &value) {
+  if (!value->isa<ValueSequence>()) {
+    if (value->isa<Int64Imm>()) {
+      return MakeValue(std::vector<int64_t>({GetValue<int64_t>(value)}));
+    } else if (value->isa<Int32Imm>()) {
+      return MakeValue(std::vector<int32_t>({GetValue<int32_t>(value)}));
+    }
+    MS_EXCEPTION(TypeError) << "Failed to normalize int sequence:" << value->ToString() << " is not a list or tuple.";
+  }
+  const auto &items = value->cast<ValueSequencePtr>()->value();
+  std::vector<ValuePtr> int_tuple(items.size());
+  auto convert_type = parse::CombineTypesForTypeCast(ops::DT_TENSOR, ops::DT_INT);
+  auto convert_func = parse::GetConverterByType(convert_type);
+  MS_EXCEPTION_IF_NULL(convert_func);
+  size_t i = 0;
+  for (const auto &item : items) {
+    if (item->isa<Int64Imm>() || item->isa<Int32Imm>()) {
+      int_tuple[i] = item;
+    } else {
+      ValuePtr value = convert_func(item);
+      if (!value) {
+        MS_EXCEPTION(ValueError) << "Failed to normalize int sequence:" << value->ToString()
+                                 << " contain non-integer element: " << item->ToString();
+      }
+      int_tuple[i] = value;
+    }
+    i++;
+  }
+  return MakeValue(int_tuple);
+}
+
 using ArgHandlerFunc = std::function<ValuePtr(const ValuePtr &)>;
 
 ArgHandlerFunc GetArgHandlerFunc(const std::string &arg_handler) {
   static const std::unordered_map<std::string, ArgHandlerFunc> arg_handler_funcs = {
     {"str_to_enum", EnumToFormat},
     {"dtype_to_type_id", EnumToDtype},
+    {"_scalar_tensor_to_scalar", ScalarTensorToScalar},
+    {"_scalar_tensor_to_float", ScalarTensorToScalar},
+    {"_scalar_tensor_to_int", ScalarTensorToScalar},
+    {"_normalize_int_sequence", NormalizeIntSequence},
   };
   if (arg_handler_funcs.find(arg_handler) != arg_handler_funcs.end()) {
     return arg_handler_funcs.at(arg_handler);
@@ -136,6 +189,10 @@ ArgHandlerFunc GetOppArgHandlerFunc(const std::string &arg_handler) {
   static const std::unordered_map<std::string, ArgHandlerFunc> opp_arg_handler_funcs = {
     {"str_to_enum", FormatToEnum},
     {"dtype_to_type_id", DtypeToEnum},
+    {"_scalar_tensor_to_scalar", ScalarTensorToScalar},
+    {"_scalar_tensor_to_float", ScalarTensorToScalar},
+    {"_scalar_tensor_to_int", ScalarTensorToScalar},
+    {"_normalize_int_sequence", NormalizeIntSequence},
   };
   if (opp_arg_handler_funcs.find(arg_handler) != opp_arg_handler_funcs.end()) {
     return opp_arg_handler_funcs.at(arg_handler);
