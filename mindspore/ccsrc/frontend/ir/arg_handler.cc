@@ -224,11 +224,13 @@ py::object ScalarTensorToScalar(const std::string &op_name, const std::string &a
   return arg;
 }
 py::object ScalarTensorToInt(const std::string &op_name, const std::string &arg_name, const py::object &arg) {
-  return ScalarTensorToScalar(op_name, arg_name, arg);
+  const auto &scalar = ScalarTensorToScalar(op_name, arg_name, arg);
+  return py::int_(scalar);
 }
 
 py::object ScalarTensorToFloat(const std::string &op_name, const std::string &arg_name, const py::object &arg) {
-  return ScalarTensorToScalar(op_name, arg_name, arg);
+  const auto &scalar = ScalarTensorToScalar(op_name, arg_name, arg);
+  return py::float_(scalar);
 }
 }  // namespace pynative
 }  // namespace mindspore
