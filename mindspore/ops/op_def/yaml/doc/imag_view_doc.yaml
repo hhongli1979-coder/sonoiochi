@@ -1,0 +1,37 @@
+imag_view:
+    description: |
+        Return the imaginary part of the input complex tensor.
+
+        Args:
+            input (Tensor): The input tensor, the data type must be complex64 or complex128.
+
+        Returns:
+            Tensor, the shape is same as `input` and the data type is float32 if `input` is complex64, float64 when `input` is complex128.
+
+        Raises:
+            TypeError: If dtype of `input` is not complex64 or complex128.
+            ValueError: If input tensor is empty.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Examples:
+            >>> import mindspore
+            >>> from mindspore import Tensor, ops, context
+            >>> context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
+            >>> real = Tensor([1.0, 2.0, 3.0], mindspore.float32)
+            >>> imag = Tensor([4.0, 5.0, 6.0], mindspore.float32)
+            >>> x = ops.Complex()(real, imag)
+            >>> output = ops.auto_generate.imag_view(x)
+            >>> print(output)
+            [4.0 5.0 6.0]
+            >>> print(output.dtype)
+            Float32
+            >>> real = Tensor([1.0, 2.0, 3.0], mindspore.float64)
+            >>> imag = Tensor([4.0, 5.0, 6.0], mindspore.float64)
+            >>> x = ops.Complex()(real, imag)
+            >>> output = ops.auto_generate.imag_view(x)
+            >>> print(output)
+            [4.0 5.0 6.0]
+            >>> print(output.dtype)
+            Float64
