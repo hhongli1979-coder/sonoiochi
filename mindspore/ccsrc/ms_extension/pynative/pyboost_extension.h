@@ -42,7 +42,6 @@ class PyBoostDeviceTask;
 
 namespace ms {
 namespace inner {
-
 /**
  * @brief Retrieves the demangled function name (if applicable) from a mangled symbol name.
  * @param name A mangled symbol name.
@@ -307,6 +306,22 @@ class EXTENSION_EXPORT PyboostRunner : public std::enable_shared_from_this<Pyboo
   void *_workspace_ptr_{nullptr};
 };
 
+template <int OUT_NUM, typename Ret, typename... Args, size_t... I>
+py::object PyboostArgsCallerImpl(Ret (*func)(Args...), const py::args &args, std::index_sequence<I...>) {
+  return ms::pynative::PyboostRunner::Call<OUT_NUM>(func, args[I].cast<std::decay_t<Args>>()...);
+}
+
+template <int OUT_NUM, typename Ret, typename... Args>
+py::object PyboostArgsCaller(Ret (*func)(Args...), const py::args &args) {
+  constexpr size_t N = sizeof...(Args);
+  if (args.size() != N) {
+    MS_LOG(EXCEPTION) << "Argument count mismatch: expected " << N << ", got " << args.size();
+  }
+  return PyboostArgsCallerImpl<OUT_NUM>(func, args, std::make_index_sequence<N>());
+}
+
+#define PYBOOST_CALLER(OUT_NUM, FUNC) \
+  ([](const py::args &args) -> py::object { return ms::pynative::PyboostArgsCaller<OUT_NUM>(FUNC, args); })
 }  // namespace pynative
 }  // namespace ms
 #endif  // MINDSPORE_CCSRC_EXTENSION_PYBOOST_EXTENSION_H_
