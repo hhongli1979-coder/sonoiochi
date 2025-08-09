@@ -69,7 +69,7 @@
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #endif
-#include "debug/checksum/checksum_mgr.h"
+#include "debug/silent_check/checksum/checksum_mgr.h"
 #include "debug/profiler/profiling.h"
 #include "include/common/debug/common.h"
 #include "include/backend/distributed/collective/collective_manager.h"
