@@ -38,6 +38,7 @@
 #include "backend/common/optimizer/dynamic_shape_helper.h"
 #include "kernel/framework_utils.h"
 #include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/framework_op_name.h"
 #include "utils/compile_config.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
@@ -332,6 +333,15 @@ void KernelRunner::InitMultiStreamInfo() {
     output_kernel_tensor->set_task_id_on_stream(task_id_on_stream_);
   }
   is_stream_recv_actor_ = IsPrimitiveCNode(kernel_, prim::kPrimStreamRecv);
+
+  is_send_node_ = IsPrimitiveCNode(kernel_, prim::kPrimSend) || IsPrimitiveCNode(kernel_, prim::kPrimReceive) ||
+                  common::AnfAlgo::GetCNodeName(kernel_) == kAllGatherOpName ||
+                  common::AnfAlgo::GetCNodeName(kernel_) == kAllReduceOpName ||
+                  common::AnfAlgo::GetCNodeName(kernel_) == kReduceScatterOpName;
+  if (is_send_node_) {
+    MS_LOG(WARNING) << "TEST kernel : " << kernel_->fullname_with_scope() << " is send node.";
+  }
+
   // kernel_ may be ValueNode<FuncGraph>, skip exception situation.
   auto cnode = kernel_->cast<CNodePtr>();
   if (cnode == nullptr) {
@@ -1728,6 +1738,34 @@ void KernelRunner::ProcessMultiStreamBeforeKernelLaunch(OpContext<KernelTensor> 
 }
 
 void KernelRunner::ProcessMultiStreamAfterKernelLaunch(OpContext<KernelTensor> *const context) {
+  const process_continuous_memory = [](KernelTensorPtr kernel_tensor) {
+    auto device_tensor = kernel_tensor->device_address().get();
+    if (device_tensor != nullptr && device_tensor->continuous_device_addresses() == nullptr) {
+        for (auto addr : (*device_tensor->continuous_device_addresses())) {
+          auto device_address = addr.get();
+          if (device_address != nullptr) {
+            device_address->pointer_ref_count()->set_ref_count(SIZE_MAX);
+            device_address->pointer_ref_count()->set_new_ref_count(SIZE_MAX);
+            device_address->pointer_ref_count()->set_original_ref_count(SIZE_MAX);
+          }
+        }
+      }
+    }
+  };
+  if (is_send_node_) {
+    for (auto &input : input_kernel_tensors_) {
+      input->pointer_ref_count()->set_ref_count(SIZE_MAX);
+      input->pointer_ref_count()->set_new_ref_count(SIZE_MAX);
+      input->pointer_ref_count()->set_original_ref_count(SIZE_MAX);
+      process_continuous_memory(input);
+    }
+    for (auto &output : output_kernel_tensors_) {
+      output->pointer_ref_count()->set_ref_count(SIZE_MAX);
+      output->pointer_ref_count()->set_new_ref_count(SIZE_MAX);
+      output->pointer_ref_count()->set_original_ref_count(SIZE_MAX);
+      process_continuous_memory(output);
+    }
+  }
   auto stream_id = kernel_info_->stream_id();
   if (stream_id != kDefaultStreamIndex) {
     for (const auto &workspace_kernel_tensor : workspace_kernel_tensors_) {
@@ -1755,6 +1793,12 @@ void KernelRunner::ProcessMultiStreamAfterKernelLaunch(OpContext<KernelTensor> *
   }
   // Reset cross stream addresses.
   cross_stream_addresses_.clear();
+  // Add ref processes for sync stream on demand.
+  if (!rw_write_index_.empty() && stream_id != kDefaultStreamIndex) {
+    auto &multi_stream_controller = device::HalResManager::GetInstance().GetMultiStreamController(
+      device_contexts_[0]->device_context_key().device_name_);
+    multi_stream_controller->DispatchRecordWaitEvent(kDefaultStreamIndex, stream_id);
+  }
 }
 
 void KernelRunner::PreLaunchKernel(OpContext<KernelTensor> *) {

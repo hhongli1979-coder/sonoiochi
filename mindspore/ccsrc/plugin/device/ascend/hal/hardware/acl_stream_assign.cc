@@ -27,6 +27,7 @@
 #include "include/common/utils/utils.h"
 #include "include/common/runtime_conf/runtime_env.h"
 #include "ir/anf.h"
+#include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/ascend_op_name.h"
 #include "mindspore/ops/op_def/framework_op_name.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
@@ -359,12 +360,60 @@ void AclStreamAssign::AddDelayedSendRecvKernel(const NotNull<mindspore::KernelGr
   }
 }
 
+std::vector<AnfNodePtr> GetRealInputNodes(const AnfNodePtr &node) {
+  if (node->cast<CNodePtr>() == nullptr) {
+    return {node};
+  }
+  auto cnode = node->cast<CNodePtr>();
+  auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+  if (prim != nullptr &&
+      (GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_MEM) || GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_IO) ||
+       IsPrimitiveCNode(cnode, prim::kPrimBroadcast))) {
+    std::vector<AnfNodePtr> inputs;
+    auto input_tensor_num = common::AnfAlgo::GetInputTensorNum(cnode);
+    for (size_t i = 0; i < input_tensor_num; i++) {
+      auto input_node = cnode->input(i + 1);
+      MS_EXCEPTION_IF_NULL(input_node);
+      if (HasAbstractMonad(input_node)) {
+        continue;
+      }
+      auto kernel_with_index = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0);
+      const auto real_input = kernel_with_index.first;
+      const auto &input_nodes = GetRealInputNodes(real_input);
+      std::copy(input_nodes.begin(), input_nodes.end(), std::back_inserter(inputs));
+    }
+    return inputs;
+  }
+  return {cnode};
+}
+
+std::set<AnfNodePtr> GetNodeOutputs(std::map<AnfNodePtr, std::set<AnfNodePtr>> *node_outputs, AnfNodePtr node) {
+  std::set<AnfNodePtr> outputs;
+  std::list<AnfNodePtr> queue;
+  auto iter = node_outputs->find(node);
+  if (iter != node_outputs->end()) { 
+    std::copy(iter->second.begin(), iter->second.end(), std::back_inserter(queue));
+    while (!queue.empty()) {
+      auto current_node = queue.front();
+      queue.pop_front();
+      outputs.insert(current_node);
+      auto current_iter = node_outputs->find(current_node);
+      if (current_iter != node_outputs->end()) {
+        std::copy(current_iter->second.begin(), current_iter->second.end(), std::back_inserter(queue));
+      }
+    }
+  }
+
+  return outputs;
+}
+
 void AclStreamAssign::ProcessSideEffect(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr kernel,
                                         size_t process_stream_id, const CNodePtr last_kernel,
                                         std::vector<AnfNodePtr> *real_inputs,
                                         std::map<AnfNodePtr, std::set<size_t>> *side_effect_map,
                                         std::map<size_t, std::set<size_t>> *no_event_streams,
-                                        std::vector<CNodePtr> *new_exec_orders) {
+                                        std::vector<CNodePtr> *new_exec_orders,
+                                        std::map<AnfNodePtr, std::set<AnfNodePtr>> *node_outputs) {
   bool has_side_effect = false;
   auto input_tensor_num = common::AnfAlgo::GetInputTensorNum(kernel);
   for (size_t i = 0; i < input_tensor_num; i++) {
@@ -374,19 +423,50 @@ void AclStreamAssign::ProcessSideEffect(const NotNull<KernelGraphPtr> &kernel_gr
       has_side_effect = true;
       continue;
     }
-    auto kernel_with_index = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0, true);
+    auto kernel_with_index = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0);
     auto real_input = kernel_with_index.first;
-    real_inputs->push_back(real_input);
+    const auto &input_nodes = GetRealInputNodes(real_input);
+    std::copy(input_nodes.begin(), input_nodes.end(), std::back_inserter(*real_inputs));
   }
+  
   auto prim = GetValueNode<PrimitivePtr>(kernel->input(0));
   if (prim != nullptr &&
       (GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_MEM) || GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_IO))) {
     has_side_effect = true;
   }
+  // broad cast - add side effects
+  if (prim != nullptr && IsPrimitiveCNode(kernel, prim::kPrimBroadcast)) {
+    has_side_effect = true;
+    MS_LOG(INFO) << "Add side effect for broadcast.";
+  }
+
+  for (auto &real_input : (*real_inputs)) {
+    (*node_outputs)[real_input].insert(kernel);
+  }
 
   if (has_side_effect) {
     for (auto real_input : (*real_inputs)) {
+      const auto &outputs = GetNodeOutputs(node_outputs, real_input);
+      std::set<size_t> output_stream_ids_;
+      for (auto output : outputs) {
+        output_stream_ids_.insert(AnfAlgo::GetStreamId(output));
+      }
       auto &stream_set = (*side_effect_map)[real_input];
+      auto set_to_string = [](std::set<size_t> sets) -> std::string {
+        std::stringstream ss;
+        for (auto s : sets) {
+          ss << s << ",";
+        }
+        return ss.str();
+      };
+      if (output_stream_ids_.size() > stream_set.size()) {
+        MS_LOG(WARNING) << "TEST - output stream ids : " << set_to_string(output_stream_ids_);
+        MS_LOG(WARNING) << "TEST - stream set stream ids : " << set_to_string(stream_set);
+        for (auto id : output_stream_ids_) {
+          stream_set.insert(id);
+        }
+      }
+
       for (auto stream_id : stream_set) {
         if (stream_id == process_stream_id) {
           continue;
@@ -412,6 +492,7 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
   const mindspore::HashMap<AnfNodePtr, std::set<size_t>> &producer_streams) {
   MS_LOG(DEBUG) << "Start UpdateEventsToExecutionOrder...";
   std::map<AnfNodePtr, std::set<size_t>> side_effect_map;
+  std::map<AnfNodePtr, std::set<AnfNodePtr>> node_outputs;
   std::map<size_t, std::set<size_t>> no_event_streams;  // wait_stream -> record_stream
   auto exec_kernels = kernel_graph->execution_order();
   mindspore::HashMap<size_t, std::vector<CNodePtr>> delayed_recv_nodes;
@@ -439,15 +520,15 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
     if (process_stream_id != kDefaultStreamIndex) {
       AddBoundarySendRecvKernel(kernel_graph, kDefaultStreamIndex, process_stream_id, &new_exec_orders,
                                 &no_event_streams, last_kernel, kernel);
-      auto it = producer_streams.find(kernel);
-      if (it != producer_streams.end()) {
-        for (auto record_stream_id : it->second) {
-          if (record_stream_id == kDefaultStreamIndex) {
-            continue;
-          }
-          AddBoundarySendRecvKernel(kernel_graph, record_stream_id, process_stream_id, &new_exec_orders,
-                                    &no_event_streams, last_kernel, kernel);
+    }
+    auto it = producer_streams.find(kernel);
+    if (it != producer_streams.end()) {
+      for (auto record_stream_id : it->second) {
+        if (record_stream_id == process_stream_id) {
+          continue;
         }
+        AddBoundarySendRecvKernel(kernel_graph, record_stream_id, process_stream_id, &new_exec_orders,
+                                  &no_event_streams, last_kernel, kernel);
       }
     }
     if (kernel_graph->enable_multi_stream() && IsPrimitiveCNode(kernel, std::make_shared<Primitive>(kSendOpName))) {
@@ -456,7 +537,7 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
     }
     std::vector<AnfNodePtr> real_inputs;
     ProcessSideEffect(kernel_graph, kernel, process_stream_id, last_kernel, &real_inputs, &side_effect_map,
-                      &no_event_streams, &new_exec_orders);
+                      &no_event_streams, &new_exec_orders, &node_outputs);
 
     for (auto real_input : real_inputs) {
       side_effect_map[real_input].insert(process_stream_id);
