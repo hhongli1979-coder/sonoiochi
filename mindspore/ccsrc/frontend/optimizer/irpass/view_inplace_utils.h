@@ -41,7 +41,7 @@ std::pair<CNodePtr, bool> IsCreatedByViewOp(const AnfNodePtr &node);
 bool IsInplaceNode(const AnfNodePtr &node);
 bool IsViewNode(const AnfNodePtr &node);
 bool IsVirtualViewCNode(const AnfNodePtr &node);
-AnfNodePtr CheckUMonad(const AnfNodePtr &node);
+AnfNodePtr CheckMonad(const AnfNodePtr &node);
 std::string GetRefKey(const AnfNodePtr &node);
 }  // namespace irpass
 }  // namespace opt

@@ -76,10 +76,10 @@ bool IsVirtualViewCNode(const AnfNodePtr &node) {
   return cnode != nullptr && cnode->HasAttr(kIsVirtualViewOp);
 }
 
-AnfNodePtr CheckUMonad(const AnfNodePtr &node) {
+AnfNodePtr CheckMonad(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  if (!HasAbstractUMonad(node)) {
-    MS_LOG(EXCEPTION) << "Need to be umonad, but got: " << node->DebugString();
+  if (!HasAbstractMonad(node)) {
+    MS_LOG(EXCEPTION) << "Need to be monad, but got: " << node->DebugString();
   }
   return node;
 }

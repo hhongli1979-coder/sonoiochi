@@ -21,6 +21,7 @@ from mindspore import ops, Tensor
 from mindspore.nn import ReLU
 from mindspore.common.parameter import Parameter
 from mindspore import dtype as mstype
+from mindspore.ops import operations as P
 from mindspore.ops.auto_generate.gen_ops_prim import (select_ext_view_op, slice_ext_view_op, inplace_copy_op,
                                                       NarrowView, UnstackExtView, BroadcastToView, ExpandDimsView,
                                                       TransposeView)
@@ -699,3 +700,52 @@ def test_view_and_inplace_fallback_pyinterpret():
     out_back_jit = grad(func18_jit)(input_x)
     assert np.allclose(out_forword_expect.asnumpy(), out_forword_jit.asnumpy())
     assert np.allclose(out_back_expect.asnumpy(), out_back_jit.asnumpy())
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_view_and_inplace_grad_monad():
+    """
+    Feature: The monad in the process of inserting a view-related operator may be IOMonad.
+    Description: view inplace operation in grad.
+    Expectation: no exception
+    """
+
+    class Net(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.expanddimsview = ExpandDimsView()
+
+        def construct(self, x, y):
+            x = ops.abs(x)
+            y = ops.abs(y)
+            view_obj1 = self.expanddimsview(x, 1)
+            view_obj2 = self.expanddimsview(y, 1)
+            for _ in range(2):
+                if P.ReduceSum()(y) < P.ReduceSum()(x) * 2:
+                    y.div_(2)
+                else:
+                    y.add_(2)
+            if P.ReduceSum()(x) > 5:
+                print("ccccc")
+                view_obj2.sub_(view_obj1)
+            view_obj1.mul_(y[0])
+            return view_obj1, view_obj2
+
+    x_np = np.ones([4, 8]).astype(np.float32)
+    input_x = Tensor(x_np)
+    y_np = 2 * np.ones([4, 8]).astype(np.float32)
+    input_y = Tensor(y_np)
+
+    net = Net()
+    out_forword_expect = net(input_x, input_y)
+    out_back_expect = grad(net)(input_x, input_y)
+    out_back_expect_1 = grad(net, 1)(input_x, input_y)
+
+    net.construct = ms.jit(net.construct, backend="ms_backend")
+    out_forword_jit = net(input_x, input_y)
+    out_back_jit = grad(net)(input_x, input_y)
+    out_back_jit_1 = grad(net, 1)(input_x, input_y)
+    assert np.allclose(out_forword_expect[0].asnumpy(), out_forword_jit[0].asnumpy())
+    assert np.allclose(out_forword_expect[1].asnumpy(), out_forword_jit[1].asnumpy())
+    assert np.allclose(out_back_expect.asnumpy(), out_back_jit.asnumpy())
+    assert np.allclose(out_back_expect_1.asnumpy(), out_back_jit_1.asnumpy())
