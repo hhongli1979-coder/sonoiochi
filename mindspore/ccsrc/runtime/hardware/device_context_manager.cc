@@ -399,6 +399,7 @@ void DeviceContextManager::UnloadPlugin() {
 }
 
 void DeviceContextManager::ClearDeviceContexts() {
+  multi_stream_controllers_.clear();
   for (auto &iter : device_contexts_) {
     MS_LOG(INFO) << "Release device " << iter.first;
     MS_EXCEPTION_IF_NULL(iter.second);
