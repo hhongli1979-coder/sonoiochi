@@ -189,8 +189,8 @@ void VirtualViewInsertProcesser::VirtualViewInsertAction(const CNodePtr &cnode, 
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(view_node);
 
-  AnfNodePtr umonad = cnode->inputs().back();
-  (void)CheckUMonad(umonad);
+  AnfNodePtr monad = cnode->inputs().back();
+  (void)CheckMonad(monad);
 
   auto view_chain_it = view_chains_.find(view_node);
   if (view_chain_it == view_chains_.end()) {
@@ -199,20 +199,20 @@ void VirtualViewInsertProcesser::VirtualViewInsertAction(const CNodePtr &cnode, 
 
   AnfNodePtr first_virtual_view_node = nullptr;
   AnfNodePtr first_new_umonad = nullptr;
-  AnfNodePtr last_umonad = umonad;
+  AnfNodePtr last_monad = monad;
 
   for (auto view_output : view_chain_it->second) {
-    auto virtual_view_node = CreateVirtualViewNode(view_output, &last_umonad);
+    auto virtual_view_node = CreateVirtualViewNode(view_output, &last_monad);
     if (first_virtual_view_node == nullptr) {
       first_virtual_view_node = virtual_view_node;
-      first_new_umonad = last_umonad;
+      first_new_umonad = last_monad;
     }
 
     ResetViewModificationStatus(view_output);
   }
 
-  // SetEdge for original umonad users to last_umonad
-  auto updatastate_users = manager_->node_users()[umonad];
+  // SetEdge for original monad users to last_monad
+  auto updatastate_users = manager_->node_users()[monad];
   for (const auto &node_index : updatastate_users) {
     auto used_node = node_index.first;
     MS_EXCEPTION_IF_NULL(used_node);
@@ -220,7 +220,7 @@ void VirtualViewInsertProcesser::VirtualViewInsertAction(const CNodePtr &cnode, 
       continue;
     }
     auto used_cnode = used_node->cast<CNodePtr>();
-    manager_->SetEdge(used_cnode, node_index.second, last_umonad);
+    manager_->SetEdge(used_cnode, node_index.second, last_monad);
   }
 }
 
@@ -393,7 +393,7 @@ AnfNodePtr VirtualViewEliminater::operator()(const OptimizerPtr &, const AnfNode
   auto original_cnode = cnode->user_data<AnfNode>(kIsVirtualViewOp);
   MS_EXCEPTION_IF_NULL(original_cnode);
   auto depend_node =
-    func_graph->NewCNode({NewValueNode(prim::kPrimDepend), original_cnode, CheckUMonad(cnode->inputs().back())});
+    func_graph->NewCNode({NewValueNode(prim::kPrimDepend), original_cnode, CheckMonad(cnode->inputs().back())});
   depend_node->set_abstract(original_cnode->abstract());
   return depend_node;
 }

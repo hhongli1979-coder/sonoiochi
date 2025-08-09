@@ -97,11 +97,11 @@ void InsertVirtualViewGradAfterInplaceCNode(const CNodePtr &inplace_cnode, const
   MS_EXCEPTION_IF_NULL(inplace_cnode);
   MS_EXCEPTION_IF_NULL(view_output_cnode);
   MS_EXCEPTION_IF_NULL(func_graph);
-  // CNode1 = PrimFunc_Inplace(x, y, inplace_umonad)
-  // inplace_next_updatestate = UpdateState(inplace_umonad, CNode1)
+  // CNode1 = PrimFunc_Inplace(x, y, inplace_monad)
+  // inplace_next_updatestate = UpdateState(inplace_monad, CNode1)
   AnfNodePtr inplace_next_updatestate = nullptr;
-  AnfNodePtr inplace_umonad = inplace_cnode->inputs().back();
-  (void)CheckUMonad(inplace_umonad);
+  AnfNodePtr inplace_monad = inplace_cnode->inputs().back();
+  (void)CheckMonad(inplace_monad);
   for (const auto &node_index : manager->node_users()[inplace_cnode]) {
     const auto &used_node = node_index.first;
     MS_EXCEPTION_IF_NULL(used_node);
@@ -109,7 +109,7 @@ void InsertVirtualViewGradAfterInplaceCNode(const CNodePtr &inplace_cnode, const
       continue;
     }
     auto update_cnode = used_node->cast<CNodePtr>();
-    if (update_cnode->input(kIndex1) == inplace_umonad && update_cnode->input(kIndex2) == inplace_cnode) {
+    if (update_cnode->input(kIndex1) == inplace_monad && update_cnode->input(kIndex2) == inplace_cnode) {
       inplace_next_updatestate = used_node;
       break;
     }
@@ -331,11 +331,11 @@ bool RemoveRedundantVirtualOps(const FuncGraphPtr &root, const opt::OptimizerPtr
                       << " , and virtual view grad op: " << vvg_node->DebugString();
         // VirtualViewGrad(y, %3, %4)   ==> Depend(y, %4)
         auto depend_for_view_input =
-          root->NewCNode({NewValueNode(prim::kPrimDepend), vvg_inputs[kIndex1], CheckUMonad(vvg_inputs.back())});
+          root->NewCNode({NewValueNode(prim::kPrimDepend), vvg_inputs[kIndex1], CheckMonad(vvg_inputs.back())});
         manager->Replace(vvg_node, depend_for_view_input);
         // VirtualView(%5, %6)[original_node: %1] ==> Depend(%3, %6)
         auto depend_for_view_output =
-          root->NewCNode({NewValueNode(prim::kPrimDepend), vvg_view_output, CheckUMonad(vv_inputs.back())});
+          root->NewCNode({NewValueNode(prim::kPrimDepend), vvg_view_output, CheckMonad(vv_inputs.back())});
         manager->Replace(vv_node, depend_for_view_output);
       }
     }
@@ -354,7 +354,7 @@ AnfNodePtr VirtualViewGradEliminater::operator()(const OptimizerPtr &, const Anf
   const auto &inputs = cnode->inputs();
   const auto &view_input_node = inputs[kIndex1];
   auto new_depend_node =
-    func_graph->NewCNode({NewValueNode(prim::kPrimDepend), view_input_node, CheckUMonad(inputs.back())});
+    func_graph->NewCNode({NewValueNode(prim::kPrimDepend), view_input_node, CheckMonad(inputs.back())});
   new_depend_node->set_abstract(view_input_node->abstract());
   return new_depend_node;
 }
