@@ -20,7 +20,7 @@
 #include "plugin/device/ascend/hal/hardware/ascend_device_res_manager.h"
 #include "common/ms_factory.h"
 #include "utils/ms_utils.h"
-#include "mindspore/ccsrc/backend/operator/boost_base_model.h"
+#include "mindspore/ccsrc/backend/llm_boost/boost_base_model.h"
 
 namespace mindspore::kernel {
 AscendNativeBoostBuilder::AscendNativeBoostBuilder() : BoostBaseBuilder("AscendNative") { Initialize(); }

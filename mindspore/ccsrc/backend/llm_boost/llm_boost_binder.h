@@ -14,15 +14,15 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_PIPELINE_LLM_BOOST_LLM_BOOST_BINDER_H_
-#define MINDSPORE_CCSRC_PIPELINE_LLM_BOOST_LLM_BOOST_BINDER_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_LLM_BOOST_LLM_BOOST_BINDER_H_
+#define MINDSPORE_CCSRC_BACKEND_LLM_BOOST_LLM_BOOST_BINDER_H_
 
 #include <vector>
 #include <string>
 #include <memory>
 #include "pybind11/pybind11.h"
 #include "include/common/visible.h"
-#include "backend/operator/boost_base_builder.h"
+#include "backend/llm_boost/boost_base_builder.h"
 #include "include/common/utils/python_adapter.h"
 #include "include/common/utils/tensor_py.h"
 
@@ -50,4 +50,4 @@ class FRONTEND_EXPORT LlmBoostBinder {
 }  // namespace pipeline
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_PIPELINE_LLM_BOOST_LLM_BOOST_BINDER_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_LLM_BOOST_LLM_BOOST_BINDER_H_

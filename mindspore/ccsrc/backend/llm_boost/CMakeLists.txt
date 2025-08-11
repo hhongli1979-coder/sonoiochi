@@ -11,4 +11,4 @@ if("${ENABLE_HIDDEN}" STREQUAL "OFF" AND NOT MSVC)
     string(REPLACE " -fvisibility=hidden" " -fvisibility=default" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 endif()
 
-add_library(_mindspore_pipeline_llm_boost_obj OBJECT ${_LLM_BOOST_SRC_FILES})
+add_library(_mindspore_backend_llm_boost_obj OBJECT ${_LLM_BOOST_SRC_FILES})

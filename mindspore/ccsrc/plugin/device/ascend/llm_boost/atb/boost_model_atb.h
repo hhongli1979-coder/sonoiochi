@@ -20,7 +20,7 @@
 #include <memory>
 #include <map>
 #include "include/backend/visible.h"
-#include "mindspore/ccsrc/backend/operator/boost_base_model.h"
+#include "mindspore/ccsrc/backend/llm_boost/boost_base_model.h"
 #include "runtime/hardware/device_context.h"
 #include "plugin/device/ascend/llm_boost/atb/workspace.h"
 

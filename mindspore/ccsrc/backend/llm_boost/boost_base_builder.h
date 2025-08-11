@@ -13,15 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_OPERATE_BOOST_BASE_BUILDER_H_
-#define MINDSPORE_CCSRC_BACKEND_OPERATE_BOOST_BASE_BUILDER_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_LLM_BOOST_BOOST_BASE_BUILDER_H_
+#define MINDSPORE_CCSRC_BACKEND_LLM_BOOST_BOOST_BASE_BUILDER_H_
 #include <optional>
 #include <string>
 #include <memory>
 #include <vector>
 #include "ir/tensor.h"
 #include "include/backend/visible.h"
-#include "backend/operator/boost_base_model.h"
+#include "backend/llm_boost/boost_base_model.h"
 
 namespace mindspore {
 namespace kernel {
@@ -36,4 +36,4 @@ class BACKEND_EXPORT BoostBaseBuilder {
 };
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_OPERATE_BOOST_BASE_BUILDER_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_LLM_BOOST_BOOST_BASE_BUILDER_H_

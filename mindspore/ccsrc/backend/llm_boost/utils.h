@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_PIPELINE_LLM_BOOST_UTILS_H_
-#define MINDSPORE_CCSRC_PIPELINE_LLM_BOOST_UTILS_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_LLM_BOOST_UTILS_H_
+#define MINDSPORE_CCSRC_BACKEND_LLM_BOOST_UTILS_H_
 
 #include <string>
 #include "ir/tensor.h"
@@ -28,4 +28,4 @@ FRONTEND_EXPORT py::object SetFormat(const py::object &py_tensor, const std::str
 }  // namespace pipeline
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_PIPELINE_LLM_BOOST_UTILS_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_LLM_BOOST_UTILS_H_
