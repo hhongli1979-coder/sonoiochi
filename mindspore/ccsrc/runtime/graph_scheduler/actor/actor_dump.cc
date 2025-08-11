@@ -190,6 +190,44 @@ void DumpAbstractActor(const AbstractActor *actor, std::ofstream &ofs) {
   }
 }
 
+void DumpAbstractActorV2(const KernelRunner *actor, std::ofstream &ofs) {
+  MS_EXCEPTION_IF_NULL(actor);
+  // Dump device context.
+  if (actor->device_contexts().size() > 0) {
+    ofs << "\t\tdevice_contexts:" << actor->device_contexts().size() << "\n ";
+    for (const auto &device_context : actor->device_contexts()) {
+      if (device_context == nullptr) {
+        ofs << "\t\t\tdevice_context:" << device_context << "\n";
+        continue;
+      }
+      ofs << "\t\t\tdevice_context:" << device_context->device_context_key().ToString() << "\n";
+    }
+  }
+
+  // Dump device tensor store.
+  if (actor->device_tensor_store_keys().size() > 0) {
+    ofs << "\t\tdevice_tensor_store_keys:" << actor->device_tensor_store_keys().size() << "\n ";
+    for (const auto &device_tensor_store_key : actor->device_tensor_store_keys()) {
+      MS_EXCEPTION_IF_NULL(device_tensor_store_key.second);
+      ofs << "\t\t\tto_input_index:" << device_tensor_store_key.first
+          << "\tfrom_node_name:" << device_tensor_store_key.second->fullname_with_scope()
+          << ", debug_name: " << device_tensor_store_key.second->DebugString() << "\n";
+    }
+  }
+
+  // Dump parameter store.
+  if (actor->parameter_indexs().size() > 0) {
+    ofs << "\t\tparameter index:" << actor->parameter_indexs().size() << "\n ";
+    for (const auto &parameter_index : actor->parameter_indexs()) {
+      ofs << "\t\t\tto_input_index:" << parameter_index.first << "\tfrom_node_name:"
+          << (parameter_index.second.first.first == nullptr ? "null"
+                                                            : parameter_index.second.first.first->DebugString())
+          << " outer index:" << parameter_index.second.second << " inner index:" << parameter_index.second.first.second
+          << "\n";
+    }
+  }
+}
+
 void DumpDSActor(const DataSourceActor *actor, std::ofstream &ofs) {
   MS_EXCEPTION_IF_NULL(actor);
   const auto &actor_name = actor->GetAID().Name();
@@ -203,12 +241,14 @@ void DumpDSActor(const DataSourceActor *actor, std::ofstream &ofs) {
     for (size_t i = 0; i < host_queue_ds_actor->data_nodes().size(); ++i) {
       const auto &data_node = host_queue_ds_actor->data_nodes()[i];
       MS_EXCEPTION_IF_NULL(data_node.first);
-      const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(data_node.first, data_node.second, false);
+      const auto &kernel_tensor = AnfAlgo::GetOutputKernelTensor(data_node.first, data_node.second, false);
+      MS_EXCEPTION_IF_NULL(kernel_tensor);
+      auto device_tensor = kernel_tensor->device_address();
       MS_EXCEPTION_IF_NULL(device_tensor);
       ofs << "\t\t\tnode_order_number:" << i << "\tnode_name:" << data_node.first->fullname_with_scope()
           << "\tdebug_name:" << data_node.first->DebugString() << "\tindex:" << data_node.second
           << "\tptr:" << device_tensor->GetPtr() << "\tsize:" << device_tensor->GetSize()
-          << "\tstream id:" << device_tensor->stream_id() << "\tflag:" << device_tensor->flag() << "\n ";
+          << "\tstream id:" << device_tensor->stream_id() << "\tflag:" << kernel_tensor->flag() << "\n ";
     }
   }
 
@@ -319,7 +359,9 @@ void DumpKernelActor(const KernelActor *actor, std::ofstream &ofs) {
   const auto &somas_graph_output_indexes = actor->somas_graph_output_indexes();
   const auto &copy_output_kernel_tensors = actor->copy_output_kernel_tensors();
   for (size_t i = 0; i < AnfAlgo::GetOutputTensorNum(kernel); ++i) {
-    const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(kernel, i, false);
+    const auto &output_kernel_tensor = AnfAlgo::GetOutputKernelTensor(kernel, i, false);
+    MS_EXCEPTION_IF_NULL(output_kernel_tensor);
+    auto device_tensor = output_kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(device_tensor);
     const auto &iter = copy_output_kernel_tensors.find(i);
     std::string copy_output_info = "";
@@ -332,7 +374,7 @@ void DumpKernelActor(const KernelActor *actor, std::ofstream &ofs) {
     }
     ofs << "\t\t\toutput_index:" << i << "\tptr:" << device_tensor->GetPtr() << "\tsize:" << device_tensor->GetSize()
         << "\tstream id:" << device_tensor->stream_id() << "\tnew_ref_count:" << device_tensor->new_ref_count()
-        << "\tflag:" << device_tensor->flag()
+        << "\tflag:" << output_kernel_tensor->flag()
         << "\tis_somas_enable:" << kernel_info->IsTensorEnableSomas(somas_outputs, i)
         << "\tsomas_offset:" << kernel_info->GetTensorSomasOffset(somas_outputs, i)
         << "\tsomas_aligned_size:" << kernel_info->GetTensorSomasAlignedSize(somas_outputs, i)
@@ -346,7 +388,7 @@ void DumpKernelActor(const KernelActor *actor, std::ofstream &ofs) {
     auto &device_tensor = kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(device_tensor);
     ofs << "\t\t\tworkspace_index:" << i << "\tptr:" << device_tensor->GetPtr() << "\tsize:" << device_tensor->GetSize()
-        << "\tstream id:" << device_tensor->stream_id() << "\tflag:" << device_tensor->flag()
+        << "\tstream id:" << device_tensor->stream_id() << "\tflag:" << kernel_tensor->flag()
         << "\tis_somas_enable:" << kernel_info->IsTensorEnableSomas(somas_workspace, i)
         << "\tsomas_offset:" << kernel_info->GetTensorSomasOffset(somas_workspace, i)
         << "\tsomas_aligned_size:" << kernel_info->GetTensorSomasAlignedSize(somas_workspace, i) << "\n ";
@@ -395,7 +437,9 @@ void DumpKernelActorV2(const KernelRunner *actor, std::ofstream &ofs) {
   const auto &somas_graph_output_indexes = actor->somas_graph_output_indexes();
   const auto &copy_output_kernel_tensors = actor->copy_output_kernel_tensors();
   for (size_t i = 0; i < AnfAlgo::GetOutputTensorNum(kernel); ++i) {
-    const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(kernel, i, false);
+    const auto &output_kernel_tensor = AnfAlgo::GetOutputKernelTensor(kernel, i, false);
+    MS_EXCEPTION_IF_NULL(output_kernel_tensor);
+    auto device_tensor = output_kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(device_tensor);
     const auto &iter = copy_output_kernel_tensors.find(i);
     std::string copy_output_info = "";
@@ -408,7 +452,7 @@ void DumpKernelActorV2(const KernelRunner *actor, std::ofstream &ofs) {
     }
     ofs << "\t\t\toutput_index:" << i << "\tptr:" << device_tensor->GetPtr() << "\tsize:" << device_tensor->GetSize()
         << "\tstream id:" << device_tensor->stream_id() << "\tnew_ref_count:" << device_tensor->new_ref_count()
-        << "\tflag:" << device_tensor->flag()
+        << "\tflag:" << output_kernel_tensor->flag()
         << "\tis_somas_enable:" << kernel_info->IsTensorEnableSomas(somas_outputs, i)
         << "\tsomas_offset:" << kernel_info->GetTensorSomasOffset(somas_outputs, i)
         << "\tsomas_aligned_size:" << kernel_info->GetTensorSomasAlignedSize(somas_outputs, i)
@@ -422,11 +466,13 @@ void DumpKernelActorV2(const KernelRunner *actor, std::ofstream &ofs) {
     auto &device_tensor = kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(device_tensor);
     ofs << "\t\t\tworkspace_index:" << i << "\tptr:" << device_tensor->GetPtr() << "\tsize:" << device_tensor->GetSize()
-        << "\tstream id:" << device_tensor->stream_id() << "\tflag:" << device_tensor->flag()
+        << "\tstream id:" << device_tensor->stream_id() << "\tflag:" << kernel_tensor->flag()
         << "\tis_somas_enable:" << kernel_info->IsTensorEnableSomas(somas_workspace, i)
         << "\tsomas_offset:" << kernel_info->GetTensorSomasOffset(somas_workspace, i)
         << "\tsomas_aligned_size:" << kernel_info->GetTensorSomasAlignedSize(somas_workspace, i) << "\n ";
   }
+
+  DumpAbstractActorV2(actor, ofs);
 
   if (actor->modifiable_ref_input_indexes().size() != 0) {
     ofs << "\t\tmodifiable_ref_input_indexes:" << actor->modifiable_ref_input_indexes().size() << "\n";
@@ -452,13 +498,6 @@ void DumpKernelActorV2(const KernelRunner *actor, std::ofstream &ofs) {
   } else if (common::AnfAlgo::CheckPrimitiveType(kernel, prim::kPrimConditionGather)) {
     DumpConditionGatherActorV2(dynamic_cast<const ConditionGatherRunner *>(actor), ofs);
   }
-}
-
-void DumpSwapActor(const MemorySwapActor *actor, std::ofstream &ofs) {
-  MS_EXCEPTION_IF_NULL(actor);
-  ofs << "\tactor_name:" << actor->GetAID().Name() << "\tactor_id:" << actor->actor_id() << "\n";
-  DumpAbstractActor(actor, ofs);
-  ofs << "\n";
 }
 
 void DumpSuperKernelActor(const SuperKernelActor *actor, std::ofstream &ofs) {
@@ -614,7 +653,7 @@ void DumpCopyActor(const CopyActor *actor, std::ofstream &ofs) {
   const auto &device_tensor = kernel_tensor->device_address().get();
   if (device_tensor != nullptr) {
     ofs << "\t\toutput_index:" << 0 << "\tptr:" << device_tensor->GetPtr() << "\tsize:" << device_tensor->GetSize()
-        << "\tstream id:" << device_tensor->stream_id() << "\tflag:" << device_tensor->flag() << "\n ";
+        << "\tstream id:" << device_tensor->stream_id() << "\tflag:" << kernel_tensor->flag() << "\n ";
   }
 
   DumpAbstractActor(actor, ofs);
@@ -978,21 +1017,6 @@ void DumpKernelActors(const std::vector<KernelActorPtr> &actors, std::ofstream &
   for (const auto &kernel_actor : actors) {
     DumpKernelActor(kernel_actor.get(), ofs);
     ofs << "\n";
-  }
-}
-
-void DumpSwapActors(const std::vector<std::vector<MemSwapActorPtr>> &actors, std::ofstream &ofs) {
-  size_t swap_actor_num = 0;
-  (void)std::for_each(actors.cbegin(), actors.cend(),
-                      [&swap_actor_num](const std::vector<MemSwapActorPtr> &actor) { swap_actor_num += actor.size(); });
-  ofs << "\n\n[Swap actors:" << swap_actor_num << "]\n";
-  for (const auto &as : actors) {
-    for (const auto &swap_actor : as) {
-      if (swap_actor == nullptr) {
-        continue;
-      }
-      DumpSwapActor(swap_actor.get(), ofs);
-    }
   }
 }
 

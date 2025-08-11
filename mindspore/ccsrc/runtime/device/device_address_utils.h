@@ -24,6 +24,7 @@
 #include "runtime/hardware/device_context.h"
 #include "runtime/pynative/op_compiler.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
+#include "runtime/hardware/device_context_manager.h"
 #include "runtime/device/res_manager/multi_stream_controller.h"
 #include "common/kernel.h"
 #include "mindapi/base/type_traits.h"
@@ -43,9 +44,9 @@ class BACKEND_EXPORT DeviceAddressUtils {
   static void CopyNoneTensorDataToDevice(const device::DeviceContext *device_context,
                                          const KernelTensorPtr &kernel_tensor, const ShapeVector &shape = {});
   static void CreateParameterDeviceAddress(const DeviceContext *device_context, const KernelGraphPtr &graph);
-  static device::DeviceAddressPtrList CreateDeviceAddressForTensorValue(const DeviceContext *device_context,
-                                                                        const ValuePtr &node_value, size_t output_idx,
-                                                                        const ValueNodePtr &value_node);
+  static std::vector<KernelTensorPtr> CreateKernelTensorForTensorValue(const DeviceContext *device_context,
+                                                                       const ValuePtr &node_value, size_t output_idx,
+                                                                       const ValueNodePtr &value_node);
   static void CreateValueNodeDeviceAddress(const DeviceContext *device_context, const KernelGraphPtr &graph);
   static void CreateKernelOutputDeviceAddress(const DeviceContext *device_context, const KernelGraphPtr &graph,
                                               bool is_gradient_out);
@@ -55,8 +56,6 @@ class BACKEND_EXPORT DeviceAddressUtils {
                                                                     size_t stream_id);
 
   static void CreateKernelWorkspaceDeviceAddress(const DeviceContext *device_context, const KernelGraphPtr &graph);
-  static void CreateDeviceAddressByMapTensorNode(const DeviceContext *device_context, const AnfNodePtr &node,
-                                                 size_t index);
   static void UpdateDeviceAddressForInplaceNode(const KernelGraphPtr &graph);
   static void UpdateDeviceAddress(const session::AnfWithOutIndex &cur_pair,
                                   const session::AnfWithOutIndex &origin_pair);
@@ -70,6 +69,7 @@ class BACKEND_EXPORT DeviceAddressUtils {
   static size_t GetTensorDeviceSize(const DeviceContext *device_context, const AnfNodePtr &node,
                                     const ShapeVector &shape, const string &format, TypeId dtype, size_t output_index);
 
+  static void LazyCopy(const tensor::TensorPtr &tensor, size_t stream_id);
   // Overloading
   static void CreateInputTensorAddress(const DeviceContext *device_context, size_t stream_id, size_t index,
                                        const tensor::TensorPtr &tensor);
@@ -144,8 +144,6 @@ class BACKEND_EXPORT DeviceAddressUtils {
   static KernelTensorPtr CreateWorkspaceKernelTensor(const DeviceContext *device_context, size_t stream_id,
                                                      const size_t &workspace_size);
 
-  static void UpdateDeviceAddressHostInfoByNode(const device::DeviceAddressPtr &addr, const AnfNodePtr &node,
-                                                size_t output_idx);
   static device::DeviceAddressPtr CreateDeviceAddress(const DeviceContext *device_context,
                                                       const tensor::TensorPtr &tensor, const ShapeVector &real_shape,
                                                       const size_t &stream_id);
@@ -163,6 +161,8 @@ class BACKEND_EXPORT DeviceAddressUtils {
   // Convert view tensor to contiguous tensor.
   static tensor::TensorPtr TensorContiguous(const tensor::TensorPtr &tensor);
 
+  static std::string GetParameterDeviceStr(const mindspore::AnfNodePtr &node);
+
   template <typename... T>
   static void ProcessCrossStreamAddress(const std::string &op_name, const DeviceContext *device_context,
                                         size_t op_stream_id, const T &... args) {
@@ -173,8 +173,8 @@ class BACKEND_EXPORT DeviceAddressUtils {
       return;
     }
 
-    auto &controller =
-      device::HalResManager::GetInstance().GetMultiStreamController(device_context->device_context_key().device_name_);
+    auto &controller = device::DeviceContextManager::GetInstance().GetMultiStreamController(
+      device_context->device_context_key().device_name_);
     controller->Refresh();
     auto task_id_on_stream = controller->LaunchTaskIdOnStream(op_stream_id);
     MS_LOG(DEBUG) << "Launch stream_id:" << op_stream_id << ", task id:" << task_id_on_stream << ", op_name:" << op_name
@@ -192,8 +192,8 @@ class BACKEND_EXPORT DeviceAddressUtils {
       return;
     }
 
-    auto &controller =
-      device::HalResManager::GetInstance().GetMultiStreamController(device_context->device_context_key().device_name_);
+    auto &controller = device::DeviceContextManager::GetInstance().GetMultiStreamController(
+      device_context->device_context_key().device_name_);
     controller->Refresh();
     auto task_id_on_stream = controller->LaunchTaskIdOnStream(op_stream_id);
     MS_LOG(DEBUG) << "Launch stream_id:" << op_stream_id << ", task id:" << task_id_on_stream << ", op_name:" << op_name

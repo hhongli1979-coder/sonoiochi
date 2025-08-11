@@ -30,7 +30,6 @@
 #include "utils/phase.h"
 #include "include/common/fallback.h"
 #include "include/common/utils/compile_cache_context.h"
-#include "include/backend/distributed/recovery/recovery_context.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -116,7 +115,10 @@ void Optimize(const ResourcePtr &resource, const std::vector<PassItem> &passes) 
 }
 
 void DoOptimize(const ResourcePtr &resource, bool build_top_graph = true) {
-  compile::SetMindRTEnable();
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  MS_LOG(DEBUG) << "Enable mindRT.";
+  context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, true);
   std::vector<PassItem> jit_passes = JitPipeline(resource, build_top_graph);
   Optimize(resource, jit_passes);
 }
@@ -337,7 +339,7 @@ py::object JitExecutorPy::RunInner(const py::tuple &args, const py::object &phas
     MS_LOG(INFO) << "No backend.";
     return py::none();
   }
-  compile::VmEvalFuncPtr run = GetVmEvalFunc(phase);
+  auto run = GetVmEvalFunc(phase);
   if (run == nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "Can't find run graph func for " << phase;
   }
@@ -348,12 +350,6 @@ py::object JitExecutorPy::RunInner(const py::tuple &args, const py::object &phas
   const auto &output_abs = output->abstract();
   MS_EXCEPTION_IF_NULL(output_abs);
   BaseRef value = (*run)(execute_info->arg_list);
-  bool need_recovery = distributed::recovery::RecoveryContext::GetInstance()->enable_recovery() &&
-                       distributed::recovery::RecoveryContext::GetInstance()->need_reset();
-  if (need_recovery) {
-    // In recovery scenario, the output value could be empty, do not transform return data.
-    return py::none();
-  }
   py::object res = BaseRefToPyDataWithUserData(value, output_abs);
   ClearRunArgumentsResource(args.size(), &execute_info->arg_list);
   PhaseManager::GetInstance().ClearPhase();

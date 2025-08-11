@@ -34,6 +34,7 @@
 #include "utils/log_adapter.h"
 #include "ir/tensor.h"
 #include "include/common/utils/ms_device_shape_transfer.h"
+#include "include/common/runtime_conf/runtime_env.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
@@ -117,9 +118,6 @@ enum class KernelTransformType {
   kEntranceActor,
   kExitActor,
   kStackActor,
-  // RPC actor type.
-  kSendActor,
-  kRecvActor,
   // Fusion actor type.
   kFusionActor,
   // Memory actor type.
@@ -468,8 +466,6 @@ bool IsSwitchActor(const AnfNodePtr &node);
 // The skip kernel doesn't run, it exists in the inplace optimizer.
 bool IsSkippedKernelActor(const AnfNodePtr &node);
 
-bool IsRpcActor(const AnfNodePtr &node);
-
 bool IsInnerControlFlowActor(const AnfNodePtr &node);
 // Internal parameter is not the origin parameter of func graph, it is the output of previous kernel graph which is
 // related to the input of this kernel graph.
@@ -484,9 +480,6 @@ bool IsMemoryActor(KernelTransformType actor_type);
 
 // Judge whether skip the launch by the env MS_KERNEL_LAUNCH_SKIP.
 bool IsSkippedLaunch(const CNodePtr &kernel = nullptr, const KernelGraphPtr &kernel_graph = nullptr);
-
-// Whether enable asynchronously infer shape and resize kernel mod by KernelInferActor and KernelResizeActor.
-bool EnableAsyncInfer();
 
 bool EnableTraceMemory();
 
@@ -510,7 +503,7 @@ bool EnableRuntimePipeline();
 bool EnableParallelDispatchKernel();
 
 inline bool EnableRuntimeNewPipeline() {
-  static bool disable_new_pipeline = common::IsDisableRuntimeConfig("new_pipeline");
+  static bool disable_new_pipeline = runtime::IsDisableRuntimeConfig(runtime::kRuntimeNewPipeline);
   return !disable_new_pipeline;
 }
 
@@ -519,13 +512,12 @@ inline bool EnableRuntimeNewPipeline() {
 bool WaitRuntimePipelineFinish(const OpContext<KernelTensor> *context, const std::string &name,
                                bool wait_kernel_launch_finish = true);
 
+bool SyncAllStreamForDeviceAddress(const DeviceTensorPtr &device_tensor);
 size_t GetDefragMemoryStepFreq();
 
-// Copy data from src_device_tensor to dst_device_tensor.
-bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor);
-
-bool AsyncCopy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor,
-               size_t stream_id = SIZE_MAX);
+// Use async copy should use callback to avoid src device tenor released.
+bool AsyncCopyForParameter(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor,
+                           size_t stream_id = SIZE_MAX);
 
 void FreeMemoryByDeviceContext(DeviceTensor *const device_tensor, const DeviceContext *device_context);
 // The memory free for the pynative bprop graph which is managed by the value node.
@@ -541,9 +533,6 @@ std::string FetchActorName(KernelTransformType kernel_type, const std::string &a
 std::set<size_t> FetchModifiableRefInputIndex(const CNodePtr &node);
 // Fetch the output indexes which may be modified that exist in the ref node.
 std::set<size_t> FetchModifiableRefOutputIndex(const CNodePtr &node, const KernelGraphPtr &graph);
-
-// Check whether this process is parameter server and enable embedding cache.
-bool is_embedding_cache_server();
 
 std::string GetActorIdByKernel(const AnfNodePtr &node);
 std::string GenerateActorIdByKernel(const AnfNodePtr &node);

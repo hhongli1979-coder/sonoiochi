@@ -85,7 +85,7 @@ inline bool InputDataNoNeedCopy(const AnfNodePtr &input_node, const KernelTensor
 
   UpdateShape(input_node, node_kernel_tensor, input_kernel_tensor, type);
 
-  if (TEST_FLAG(node_device_tensor->flag(), device::kDeviceAddressFlagNotUsed) ||
+  if (TEST_FLAG(node_kernel_tensor->flag(), device::kDeviceAddressFlagNotUsed) ||
       input_device_tensor->GetPtr() == node_device_tensor->GetPtr()) {
     return true;
   }
@@ -182,7 +182,8 @@ void RecordInputParamsWithoutUser(const KernelGraphPtr &graph,
 }
 
 void CalculateParameterUsedTimes(const std::map<std::pair<size_t, size_t>, size_t> &parameter_used_times) {
-  if (!EnableInputOptimize() || !EnableParallelDispatchKernel()) {
+  auto enable_graph_capture = GraphCaptureManager::GetInstance().GetEnableGraphCapture();
+  if (!EnableInputOptimize() || (!EnableParallelDispatchKernel() && !enable_graph_capture)) {
     return;
   }
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
@@ -190,6 +191,11 @@ void CalculateParameterUsedTimes(const std::map<std::pair<size_t, size_t>, size_
     auto outer_index = used_times_iter.first.first;
     auto inner_index = used_times_iter.first.second;
     auto times = used_times_iter.second;
+    // After enabling the capture graph feature, the value here is 2, which can force the locked process to be used
+    // during fetch parameter, ensuring no conflicts occur in concurrent calls.
+    if (enable_graph_capture) {
+      times = kIndex2;
+    }
     // If the parameter only used in this graph, but used by multiple actors when parallel dispatch.
     // Correct the parameter use times.
     // If not parallel dispatch and only used in this graph, there is no concurrently used.
@@ -394,7 +400,7 @@ void SuperKernelActor::FetchInputDeviceTensor(OpContext<KernelTensor> *const con
       input_kernel_tensors_[index] = input_data->data_;
       MS_EXCEPTION_IF_NULL(input_kernel_tensors_[index]);
 
-      if (IsNeedProfilieMemoryLog()) {
+      if (memory::mem_pool::IsNeedProfilieMemoryLog()) {
         auto output_address = input_kernel_tensors_[index]->device_address().get();
         MS_EXCEPTION_IF_NULL(output_address);
         MS_LOG(WARNING) << "Need Profile Memory, Memory use, actor name: " << GetAID().Name()
@@ -445,7 +451,7 @@ void SuperKernelActor::Run(OpContext<KernelTensor> *const context) {
   }
   MS_LOG(INFO) << "Super kernel actor(" << GetAID().Name()
                << ") launches graph: " << std::to_string(graph_->graph_id());
-  if (IsNeedProfilieMemoryLog()) {
+  if (memory::mem_pool::IsNeedProfilieMemoryLog()) {
     MS_LOG(WARNING) << "Need Profile Memory, launch actor name: " << GetAID().Name()
                     << ", kernel graph: " << graph_->ToString();
   }
@@ -466,10 +472,10 @@ void SuperKernelActor::Run(OpContext<KernelTensor> *const context) {
       MS_EXCEPTION_IF_NULL(kernel_tensor);
       auto device_tensor = kernel_tensor->device_address().get();
       MS_EXCEPTION_IF_NULL(device_tensor);
-      if (device_tensor->IsNotNeedAlloc()) {
+      if (kernel_tensor->IsNotNeedAlloc()) {
         continue;
       }
-      if (IsNeedProfilieMemoryLog()) {
+      if (memory::mem_pool::IsNeedProfilieMemoryLog()) {
         auto &info = device_address_to_node_[device_tensor];
         auto output_address = reinterpret_cast<std::uintptr_t>(device_tensor);
         MS_LOG(WARNING) << "Need Profile Memory, Memory need allocated, actor name: " << GetAID().Name()
@@ -486,7 +492,7 @@ void SuperKernelActor::Run(OpContext<KernelTensor> *const context) {
   } else {
     OnMemoryAllocFinish(context);
   }
-  if (IsNeedProfilieMemoryLog()) {
+  if (memory::mem_pool::IsNeedProfilieMemoryLog()) {
     MS_LOG(WARNING) << "Need Profile Memory, end launch, actor name: " << GetAID().Name()
                     << ", kernel graph: " << graph_->ToString();
   }
@@ -677,10 +683,10 @@ bool SuperKernelActor::CopyHeterogeneousOutput(OpContext<KernelTensor> *const co
   for (const auto &output_index_to_copy_kt : kernel_actor->copy_output_kernel_tensors_) {
     const auto &output_index = output_index_to_copy_kt.first;
     const auto &dest_kernel_tensor = output_index_to_copy_kt.second.first;
-    const auto &dest_device_address = dest_kernel_tensor->device_address().get();
+    const auto &dest_device_address = dest_kernel_tensor->device_address();
     const auto &dest_device_context = output_index_to_copy_kt.second.second.first;
     const auto &src_kernel_tensor = kernel_actor->output_kernel_tensors_.at(output_index);
-    const auto &src_device_address = src_kernel_tensor->device_address().get();
+    const auto &src_device_address = src_kernel_tensor->device_address();
     const auto &ref_output_kernel_tensors = output_index_to_copy_kt.second.second.second;
 
     if (kernel_actor->is_dynamic_shape_) {
@@ -699,7 +705,7 @@ bool SuperKernelActor::CopyHeterogeneousOutput(OpContext<KernelTensor> *const co
       }
       MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
         << "Free heter output address:" << dest_kernel_tensor->ToString() << " for actor:" << kernel_actor->GetAID();
-      dest_device_context->device_res_manager_->FreeMemory(dest_device_address);
+      dest_device_context->device_res_manager_->FreeMemory(dest_device_address.get());
     }
     std::vector<KernelTensorPtr> mem_alloc_list = {dest_kernel_tensor};
     MemoryManagerActor::GetInstance()->AllocateMemory(&mem_alloc_list, dest_device_context, context,
@@ -708,9 +714,10 @@ bool SuperKernelActor::CopyHeterogeneousOutput(OpContext<KernelTensor> *const co
       // Maybe allocate memory failed, early stop to run graph.
       return false;
     }
-
-    auto ret = Copy(dest_device_address, src_device_address);
-    if (!ret) {
+    if (!SyncAllStreamForDeviceAddress(dest_device_address->GetDeviceType() == device::DeviceType::kCPU
+                                         ? src_device_address
+                                         : dest_device_address) ||
+        !SyncCopy(dest_device_address, src_device_address, kDefaultStreamIndex)) {
       MS_LOG(ERROR) << "Copy for heterogeneous output failed, kernel actor: " << kernel_actor->GetAID().Name()
                     << ", output index: " << output_index << ", dest device address: " << dest_device_address
                     << ", src device address: " << src_device_address;
@@ -762,11 +769,11 @@ void SuperKernelActor::FetchParameterInput(const KernelRunnerPtr &kernel_actor, 
     auto kernel_tensor = FetchParameter(parameter_index.second, kernel_actor->GetAID(), is_first_user, stream_id,
                                         enable_parallel_dispatch_);
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
-      << "Actor: " << kernel_actor->GetAID().Name() << ", input index: " << parameter_index.first
+      << "Actor: " << kernel_actor->GetAID().Name() << ", input index: " << kernel_input_index
       << ", kernel tensor info: " << kernel_tensor->ToString()
       << " super kernel actor context:" << device_contexts_[0]->device_context_key().ToString()
       << " kernel actor context:" << kernel_actor->device_contexts()[0]->device_context_key().ToString();
-    kernel_actor->SetInputDeviceTensor(kernel_tensor, parameter_index.first);
+    kernel_actor->SetInputDeviceTensor(kernel_tensor, kernel_input_index);
     if (is_first_user) {
       if (ActorDispatcher::enable_use_trace_memory()) {
         if (kernel_actor->input_kernel_tensors_[kernel_input_index]->new_ref_count() != SIZE_MAX) {
@@ -779,8 +786,8 @@ void SuperKernelActor::FetchParameterInput(const KernelRunnerPtr &kernel_actor, 
       }
     }
 
-    kernel_actor->CopyInputDeviceTensor(kernel_actor->input_kernel_tensors_[parameter_index.first],
-                                        parameter_index.first, context, enable_infer_boost_);
+    kernel_actor->CopyInputDeviceTensor(kernel_actor->input_kernel_tensors_[kernel_input_index], kernel_input_index,
+                                        context, enable_infer_boost_);
   }
 }
 
@@ -792,14 +799,6 @@ void SuperKernelActor::FreeInputParamWithoutUser(OpContext<KernelTensor> *const 
       MS_EXCEPTION_IF_NULL(kernel_tensor);
       auto device_tensor = kernel_tensor->device_address().get();
       MS_EXCEPTION_IF_NULL(device_tensor);
-      if (device_tensor->GetDeviceType() != device_contexts_[0]->GetDeviceType()) {
-        MS_LOG(DEBUG) << "Skip free ref count for no used parameter:" << iter.second.first.first->DebugString()
-                      << " inner index:" << iter.second.first.second << " out index:" << iter.second.second
-                      << " kernel tensor:" << kernel_tensor->ToString()
-                      << " device context:" << device_contexts_[0]->device_context_key().ToString()
-                      << " for actor:" << GetAID();
-        continue;
-      }
       if (device_tensor->new_ref_count() != SIZE_MAX) {
         // No user for this input in graph.
         MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
@@ -845,10 +844,10 @@ bool SuperKernelActor::FetchMsgInputAndConstValueForKernel(KernelRunner *kernel_
   return true;
 }
 
-void SuperKernelActor::AsyncLaunchKernelByCondition(OpContext<KernelTensor> *const context,
-                                                    KernelRunner *kernel_actor) {
+void SuperKernelActor::AsyncLaunchKernelByCondition(OpContext<KernelTensor> *const context, KernelRunner *kernel_actor,
+                                                    bool hp_mode) {
   // Check high performance condition in SuperKernelActor.
-  if (is_high_perf_mode_ && IsHighPerfModeAtExec()) {
+  if (hp_mode) {
     if (EnableRuntimeNewPipeline()) {
       auto launch_task = [context, kernel_actor]() {
         KernelAsyncLaunchActor::GetInstance()->LaunchKernelV2HP(context, kernel_actor);
@@ -869,7 +868,8 @@ void SuperKernelActor::AsyncLaunchKernelByCondition(OpContext<KernelTensor> *con
   }
 }
 
-void SuperKernelActor::SyncDispatchKernel(OpContext<KernelTensor> *const context, KernelRunner *kernel_actor) {
+void SuperKernelActor::SyncDispatchKernel(OpContext<KernelTensor> *const context, KernelRunner *kernel_actor,
+                                          bool hp_mode) {
   if (!ActorDispatcher::enable_static_shape()) {
     kernel_actor->device_contexts_[0]->device_res_manager_->BindDeviceToCurrentThread(false);
     // Infer shape and resize for dynamic shape or dynamice value case when disable runtime multi pipeline.
@@ -881,7 +881,7 @@ void SuperKernelActor::SyncDispatchKernel(OpContext<KernelTensor> *const context
   }
 
   // Check high performance condition in SuperKernelActor.
-  if (is_high_perf_mode_ && IsHighPerfModeAtExec()) {
+  if (hp_mode) {
     KernelAsyncLaunchActor::GetInstance()->LaunchKernelV2HP(context, kernel_actor);
   } else {
     KernelAsyncLaunchActor::GetInstance()->LaunchKernelV2(context, kernel_actor);
@@ -889,7 +889,7 @@ void SuperKernelActor::SyncDispatchKernel(OpContext<KernelTensor> *const context
 }
 
 bool SuperKernelActor::LaunchKernel(OpContext<KernelTensor> *const context, const KernelRunnerPtr &kernel_actor,
-                                    bool sync_run) {
+                                    bool hp_mode, bool sync_run) {
   if (!ActorDispatcher::enable_use_trace_memory()) {
     kernel_actor->UpdateRefDeviceAddress(context, true);
     kernel_actor->UpdateGraphOutputRefCount(context);
@@ -927,14 +927,12 @@ bool SuperKernelActor::LaunchKernel(OpContext<KernelTensor> *const context, cons
     // Note: dynamic value or static shape also need push task into infer actor to make sure correct kernel
     // execution order.
     if (EnableRuntimeNewPipeline()) {
-      auto infer_task = [context, kernel_actor_ptr = kernel_actor.get(),
-                         high_perf_mode = is_high_perf_mode_ && IsHighPerfModeAtExec()]() {
+      auto infer_task = [context, kernel_actor_ptr = kernel_actor.get(), high_perf_mode = hp_mode]() {
         KernelAsyncInferActor::GetInstance()->InferShapeV2(context, kernel_actor_ptr, high_perf_mode);
       };
       RuntimePipeline::GetInstance().infer_queue()->Push(std::move(infer_task));
     } else {
-      Async(kernel_async_infer_aid_, &KernelAsyncInferActor::InferShapeV2, context, kernel_actor.get(),
-            is_high_perf_mode_ && IsHighPerfModeAtExec());
+      Async(kernel_async_infer_aid_, &KernelAsyncInferActor::InferShapeV2, context, kernel_actor.get(), hp_mode);
     }
 
     // The computed depend kernel should wait output shape update after kernel launch.
@@ -959,7 +957,7 @@ bool SuperKernelActor::LaunchKernel(OpContext<KernelTensor> *const context, cons
       kernel_actor->InferAndUpdateDeviceTensorSize(context);
     }
 
-    AsyncLaunchKernelByCondition(context, kernel_actor.get());
+    AsyncLaunchKernelByCondition(context, kernel_actor.get(), hp_mode);
 
     // The computed depend kernel should wait output shape update after kernel launch.
     if (kernel_actor->kernel_mod_->IsNeedUpdateOutputShapeAndSize()) {
@@ -975,13 +973,13 @@ bool SuperKernelActor::LaunchKernel(OpContext<KernelTensor> *const context, cons
   } else {
     MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Sync launch kernel actor:" << kernel_actor->GetAID()
                                          << " in actor:" << GetAID();
-    SyncDispatchKernel(context, kernel_actor.get());
+    SyncDispatchKernel(context, kernel_actor.get(), hp_mode);
   }
 
   return true;
 }
 
-bool SuperKernelActor::LaunchAllKernels(OpContext<KernelTensor> *const context) {
+bool SuperKernelActor::LaunchAllKernels(OpContext<KernelTensor> *const context, bool hp_mode) {
   size_t kernel_num = kernel_actors_.size();
   for (size_t i = 0; i < kernel_num; i++) {
     const auto &kernel_actor = kernel_actors_[i];
@@ -1007,7 +1005,7 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<KernelTensor> *const context) 
     }
 
     // 2. Async/Sync Run Infer or Launch
-    if (!LaunchKernel(context, kernel_actor)) {
+    if (!LaunchKernel(context, kernel_actor, hp_mode)) {
       return false;
     }
 
@@ -1254,14 +1252,15 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<KernelTensor> *const con
     bool need_replay_graph = enable_capture_graph_ && GraphCaptureManager::GetInstance().HasCapturedGraph() &&
                              ActorDispatcher::enable_static_shape();
     if (!need_capture_graph && !need_replay_graph) {
-      if (!LaunchAllKernels(context)) {
+      if (!LaunchAllKernels(context, is_high_perf_mode_ && IsHighPerfModeAtExec())) {
         MS_INTERNAL_EXCEPTION(RuntimeError)
           << "Launch kernels by execution order failed for graph: " << graph_->ToString();
       }
     } else if (need_capture_graph) {
       GraphCaptureManager::GetInstance().FetchAllInputsBeforeCaptureGraph(context, 0, kernel_actors_,
                                                                           &memory_free_lists_);
-      if (!GraphCaptureManager::GetInstance().LaunchAllKernelsWithCapture(context, kernel_actors_, this)) {
+      if (!GraphCaptureManager::GetInstance().LaunchAllKernelsWithCapture(
+            context, kernel_actors_, this, is_high_perf_mode_ && IsHighPerfModeAtExec())) {
         MS_INTERNAL_EXCEPTION(RuntimeError)
           << "Launch kernels with capture graph failed for graph: " << graph_->ToString();
       }
@@ -1271,7 +1270,8 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<KernelTensor> *const con
         return GraphCaptureManager::GetInstance().CheckParameterNotChange(static_cast<size_t>(0));
       });
       GraphCaptureManager::GetInstance().UpdateFixAddressBeforeReplayGraph(0, &memory_free_lists_);
-      if (!GraphCaptureManager::GetInstance().LaunchAllKernelsWithReplayGraph(context, kernel_actors_, this)) {
+      if (!GraphCaptureManager::GetInstance().LaunchAllKernelsWithReplayGraph(
+            context, kernel_actors_, this, is_high_perf_mode_ && IsHighPerfModeAtExec())) {
         MS_INTERNAL_EXCEPTION(RuntimeError) << "Replay graph failed for graph: " << graph_->ToString();
       }
 
@@ -1366,7 +1366,7 @@ void SuperKernelActor::OnMemoryAllocFinish(OpContext<KernelTensor> *const contex
       MS_EXCEPTION_IF_NULL(item.second);
       MS_LOG(INFO) << "The input ref node copy back from address: " << item.first->GetPtr()
                    << " to address: " << item.second->GetPtr() << ".";
-      if (!Copy(item.second, item.first)) {
+      if (!SyncCopy(item.second, item.first, kDefaultStreamIndex)) {
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "Copy data failed.");
       }
     }
@@ -1417,7 +1417,7 @@ bool SuperKernelActor::CopyInputDataPersistedHandle(const DeviceContext *device_
   }
   if (device_context->GetDeviceType() != node_device_tensor->GetDeviceType()) {
     device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {node_device_tensor->device_name(), node_device_tensor->device_id()});
+      {device::GetDeviceNameByType(node_device_tensor->GetDeviceType()), node_device_tensor->device_id()});
     MS_EXCEPTION_IF_NULL(device_context);
     MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
   }
@@ -1486,7 +1486,7 @@ bool SuperKernelActor::CopyInputData(const OpContext<KernelTensor> *context, con
       continue;
     }
     MS_EXCEPTION_IF_NULL(input_kernel_tensor);
-    auto input_device_tensor = input_kernel_tensors_[i]->device_address().get();
+    auto input_device_tensor = input_kernel_tensors_[i]->device_address();
     MS_EXCEPTION_IF_NULL(input_device_tensor);
     UpdateShape(input_nodes[i], node_device_kernel_tensor, input_kernel_tensor, type_);
     node_device_tensor->set_user_data(input_device_tensor->user_data());
@@ -1521,13 +1521,13 @@ bool SuperKernelActor::CopyInputData(const OpContext<KernelTensor> *context, con
                  << " to device address:" << copy_device_tensor << " ptr:" << copy_device_tensor->GetPtr()
                  << " size:" << copy_device_tensor->GetSize() << ", type:" << copy_device_tensor->GetDeviceType()
                  << ", is ref node need copy back:" << is_parameters_need_copy_[i] << " for actor:" << GetAID();
-    if (!Copy(copy_device_tensor.get(), input_device_tensor)) {
+    if (!SyncCopy(copy_device_tensor, input_device_tensor, kDefaultStreamIndex)) {
       MS_LOG(ERROR) << "Copy data failed for actor:" << GetAID() << " input index:" << i;
       continue;
     }
 
     if (is_parameters_need_copy_[i]) {
-      ref_node_addr_map_[copy_device_tensor.get()] = input_device_tensor;
+      ref_node_addr_map_[copy_device_tensor] = input_device_tensor;
     }
   }
   return true;
@@ -1544,7 +1544,7 @@ void SuperKernelActor::SendMemoryFreeReq(OpContext<KernelTensor> *const context)
   }
 
   if (memory_free_lists_.size() > 0 && memory_free_lists_.back().size() > 0) {
-    if (IsNeedProfilieMemoryLog()) {
+    if (memory::mem_pool::IsNeedProfilieMemoryLog()) {
       for (auto data : memory_free_lists_.back()) {
         auto output_address = data->device_address().get();
         MS_EXCEPTION_IF_NULL(output_address);
@@ -1712,7 +1712,7 @@ void SuperKernelActor::PartitionParallelDispatchKernels() {
   }
 
   // Get serial launch kernels.
-  static bool enable_multi_comm_group = common::IsEnableRuntimeConfig(common::kRuntimeCommunicationLaunchGroup);
+  static bool enable_multi_comm_group = runtime::IsEnableRuntimeConfig(runtime::kRuntimeCommunicationLaunchGroup);
   for (auto &kernel_actor : kernel_actors_) {
     if (!kernel_actor) {
       continue;
@@ -1852,88 +1852,11 @@ KernelRunnerPtr SuperKernelActor::BuildInnerControlFlowActor(const CNodePtr &ker
 }
 
 void SuperKernelActor::BuildKernelActors() {
-  MS_EXCEPTION_IF_NULL(graph_);
-  const auto &execution_order = graph_->execution_order();
-  size_t kernel_num = execution_order.size();
-  MS_VLOG(VL_RUNTIME_FRAMEWORK_PRINT_PROF) << "Build " << kernel_num << " kernels for SuperKernelActor.";
-  kernel_actors_.resize(kernel_num);
-
-  mindspore::HashMap<uint32_t, std::pair<KernelRunnerPtr, KernelRunnerPtr>> send_recv_nodes;
-  // 1. Create kernel actor if need.
-  for (size_t i = 0; i < kernel_num; i++) {
-    const auto &kernel = execution_order[i];
-    MS_EXCEPTION_IF_NULL(kernel);
-    if (IsSkippedKernelActor(kernel)) {
-      kernel_actors_[i] = nullptr;
-      continue;
-    }
-
-    if (!IsKernelActor(kernel, GraphExecutionStrategy::kPipeline)) {
-      MS_LOG(WARNING) << "Find not real cnode in execution order for graph: " << graph_->graph_id();
-      kernel_actors_[i] = nullptr;
-      continue;
-    }
-
-    auto ref_input_indexes = FetchModifiableRefInputIndex(kernel);
-    auto ref_output_indexes = FetchModifiableRefOutputIndex(kernel, graph_);
-    auto real_device_context =
-      const_cast<device::DeviceContext *>(device::FetchRealDeviceContext(kernel, device_contexts_[0]));
-    MS_EXCEPTION_IF_NULL(real_device_context);
-    KernelAsyncLaunchActor::GetInstance()->AddDeviceContext(real_device_context);
-    RuntimePipeline::GetInstance().AddDeviceContext(real_device_context);
-
-    if (enable_parallel_dispatch_ && (real_device_context->GetDeviceType() != device_contexts_[0]->GetDeviceType())) {
-      // CPU kernels doesn't has stream context and can not parallel launch;
-      MS_LOG(EXCEPTION)
-        << "Find heterogeneous kernel: " << kernel->fullname_with_scope() << " in kernel graph: " << graph_->ToString()
-        << ". The kernel group launch(parallel launch) feature can not work in this case. Please eliminate "
-           "heterogeneous(cpu) kernel or disable kernel group launch feature.";
-    }
-    if (IsRpcActor(kernel)) {
-      MS_LOG(EXCEPTION) << "Can not launch a sub graph which contains rpc kernel by kbk.";
-    } else if (IsInnerControlFlowActor(kernel)) {
-      kernel_actors_[i] = BuildInnerControlFlowActor(kernel, real_device_context, GraphExecutionStrategy::kPipeline,
-                                                     ref_input_indexes, ref_output_indexes);
-      SchedulerHelper::AddSomasInfoV2(kernel_actors_[i].get());
-      cnode_to_kernel_actor_[kernel] = kernel_actors_[i].get();
-      continue;
-    }
-
-    KernelRunnerPtr kernel_actor = std::make_shared<KernelRunner>(
-      GenerateActorIdByKernel(kernel), kernel, real_device_context, memory_manager_aid_, debug_aid_, recorder_aid_,
-      GraphExecutionStrategy::kPipeline, ref_input_indexes, ref_output_indexes);
-    MS_EXCEPTION_IF_NULL(kernel_actor);
-    kernel_actors_[i] = kernel_actor;
-
-    // Set the member of kernel actor.
-    kernel_actor->is_launch_skipped_ =
-      common::AnfAlgo::IsNopNode(kernel) && graph_->IsInRefOutputMap(std::make_pair(kernel, 0));
-    kernel_actor->inputs_continuous_memory_ =
-      AnfAlgo::IsNeedContinuesMemoryOp(kernel) && (common::AnfAlgo::GetInputTensorNum(kernel) > 1);
-
-    if (SchedulerHelper::IsSkipLaunchShapeRelatedOpV2(kernel_actor.get())) {
-      kernel_actor->set_skip_launch_shape_related_op(true);
-    }
-
-    if (IsPrimitiveCNode(kernel, prim::kPrimStreamSend)) {
-      SchedulerHelper::ProcessStreamSendRecvEventPairV2(&send_recv_nodes, kernel, kernel_actor, true);
-    } else if (IsPrimitiveCNode(kernel, prim::kPrimStreamRecv)) {
-      SchedulerHelper::ProcessStreamSendRecvEventPairV2(&send_recv_nodes, kernel, kernel_actor, false);
-    }
-
-    SchedulerHelper::AddSomasInfoV2(kernel_actor.get());
-
-    cnode_to_kernel_actor_[kernel] = kernel_actor.get();
-  }
-  for (auto &[event_pair_id, send_recv_actor] : send_recv_nodes) {
-    auto [send_actor, recv_actor] = send_recv_actor;
-    MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Stream send/recv pair : " << event_pair_id
-                                         << ", send_actor : " << send_actor << ", recv_actor : " << recv_actor << ".";
-    recv_actor->set_stream_send_actor(send_actor.get());
-  }
+  // 1. Generate KernelRunner for each Kernel in graph_ if need.
+  GenerateKernelRunners();
 
   // 2. Add somas info.
-  // AddSomasOutput
+  MS_EXCEPTION_IF_NULL(graph_);
   for (const auto &front_backend_pair : graph_->front_node_to_graph_output_map()) {
     const auto &output_with_index = front_backend_pair.second;
     auto output_kernel = output_with_index.first;
@@ -1988,11 +1911,93 @@ void SuperKernelActor::BuildKernelActors() {
   // Note: this step must execute before LinkKernelActors, LinkKernelActors will check whether the output ref count is
   // max or not to optimize free performance for somas case, need not try to free the output which has a max ref
   // count.
+  size_t kernel_num = kernel_actors_.size();
   for (size_t i = 0; i < kernel_num; i++) {
     const auto &kernel_actor = kernel_actors_[i];
     if (kernel_actor) {
       kernel_actor->Init();
     }
+  }
+}
+
+void SuperKernelActor::GenerateKernelRunners() {
+  MS_EXCEPTION_IF_NULL(graph_);
+  const auto &execution_order = graph_->execution_order();
+  size_t kernel_num = execution_order.size();
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_PRINT_PROF) << "Build " << kernel_num << " kernels for SuperKernelActor.";
+  kernel_actors_.resize(kernel_num);
+
+  mindspore::HashMap<uint32_t, std::pair<KernelRunnerPtr, KernelRunnerPtr>> send_recv_nodes;
+  // 1. Create kernel actor if need.
+  for (size_t i = 0; i < kernel_num; i++) {
+    const auto &kernel = execution_order[i];
+    MS_EXCEPTION_IF_NULL(kernel);
+    if (IsSkippedKernelActor(kernel)) {
+      kernel_actors_[i] = nullptr;
+      continue;
+    }
+
+    if (!IsKernelActor(kernel, GraphExecutionStrategy::kPipeline)) {
+      MS_LOG(WARNING) << "Find not real cnode in execution order for graph: " << graph_->graph_id();
+      kernel_actors_[i] = nullptr;
+      continue;
+    }
+
+    auto ref_input_indexes = FetchModifiableRefInputIndex(kernel);
+    auto ref_output_indexes = FetchModifiableRefOutputIndex(kernel, graph_);
+    auto real_device_context =
+      const_cast<device::DeviceContext *>(device::FetchRealDeviceContext(kernel, device_contexts_[0]));
+    MS_EXCEPTION_IF_NULL(real_device_context);
+    KernelAsyncLaunchActor::GetInstance()->AddDeviceContext(real_device_context);
+    RuntimePipeline::GetInstance().AddDeviceContext(real_device_context);
+
+    if (enable_parallel_dispatch_ && (real_device_context->GetDeviceType() != device_contexts_[0]->GetDeviceType())) {
+      // CPU kernels doesn't has stream context and can not parallel launch;
+      MS_LOG(EXCEPTION)
+        << "Find heterogeneous kernel: " << kernel->fullname_with_scope() << " in kernel graph: " << graph_->ToString()
+        << ". The kernel group launch(parallel launch) feature can not work in this case. Please eliminate "
+           "heterogeneous(cpu) kernel or disable kernel group launch feature.";
+    }
+
+    if (IsInnerControlFlowActor(kernel)) {
+      kernel_actors_[i] = BuildInnerControlFlowActor(kernel, real_device_context, GraphExecutionStrategy::kPipeline,
+                                                     ref_input_indexes, ref_output_indexes);
+      SchedulerHelper::AddSomasInfoV2(kernel_actors_[i].get());
+      cnode_to_kernel_actor_[kernel] = kernel_actors_[i].get();
+      continue;
+    }
+
+    KernelRunnerPtr kernel_actor = std::make_shared<KernelRunner>(
+      GenerateActorIdByKernel(kernel), kernel, real_device_context, memory_manager_aid_, debug_aid_, recorder_aid_,
+      GraphExecutionStrategy::kPipeline, ref_input_indexes, ref_output_indexes);
+    MS_EXCEPTION_IF_NULL(kernel_actor);
+    kernel_actors_[i] = kernel_actor;
+
+    // Set the member of kernel actor.
+    kernel_actor->is_launch_skipped_ =
+      common::AnfAlgo::IsNopNode(kernel) && graph_->IsInRefOutputMap(std::make_pair(kernel, 0));
+    kernel_actor->inputs_continuous_memory_ =
+      AnfAlgo::IsNeedContinuesMemoryOp(kernel) && (common::AnfAlgo::GetInputTensorNum(kernel) > 1);
+
+    if (SchedulerHelper::IsSkipLaunchShapeRelatedOpV2(kernel_actor.get())) {
+      kernel_actor->set_skip_launch_shape_related_op(true);
+    }
+
+    if (IsPrimitiveCNode(kernel, prim::kPrimStreamSend)) {
+      SchedulerHelper::ProcessStreamSendRecvEventPairV2(&send_recv_nodes, kernel, kernel_actor, true);
+    } else if (IsPrimitiveCNode(kernel, prim::kPrimStreamRecv)) {
+      SchedulerHelper::ProcessStreamSendRecvEventPairV2(&send_recv_nodes, kernel, kernel_actor, false);
+    }
+
+    SchedulerHelper::AddSomasInfoV2(kernel_actor.get());
+
+    cnode_to_kernel_actor_[kernel] = kernel_actor.get();
+  }
+  for (auto &[event_pair_id, send_recv_actor] : send_recv_nodes) {
+    auto [send_actor, recv_actor] = send_recv_actor;
+    MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Stream send/recv pair : " << event_pair_id
+                                         << ", send_actor : " << send_actor << ", recv_actor : " << recv_actor << ".";
+    recv_actor->set_stream_send_actor(send_actor.get());
   }
 }
 
@@ -2029,7 +2034,7 @@ bool SuperKernelActor::IsHighPerfModeAtComp() {
   // They should not be changed in runtime phase so that we could reach optimal performance by avoiding condition
   // judgement.
   std::vector<bool> conditions = {
-    common::IsDisableRuntimeConfig(common::kRuntimeHPMode),
+    runtime::IsDisableRuntimeConfig(runtime::kRuntimeHPMode),
     debug_aid_ != nullptr,
     recorder_aid_ != nullptr,
     EnableExecuteOrderDump(),
@@ -2037,14 +2042,16 @@ bool SuperKernelActor::IsHighPerfModeAtComp() {
     UCEException::IsEnableUCE(),
     mindspore::runtime::RuntimeConf::GetInstance()->launch_blocking(),
     common::GetEnv("MS_ENABLE_CKPT_D2H_ASYNC") == "1",
-    IsNeedProfilieMemoryLog(),
+    memory::mem_pool::IsNeedProfilieMemoryLog(),
     common::GetEnv("NPU_ASD_ENABLE") == std::to_string(kIndex1),
     common::GetEnv("NPU_ASD_ENABLE") == std::to_string(kIndex2),
     common::GetEnv("NPU_ASD_ENABLE") == std::to_string(kIndex3),
   };
   // When this function returns false, it means performance is not cirtical in this context.
   // Otherwise runtime will launch kernels with high performance.
-  return std::all_of(conditions.begin(), conditions.end(), [](bool c) { return !c; });
+  bool is_hp_at_comp = std::all_of(conditions.begin(), conditions.end(), [](bool c) { return !c; });
+  MS_LOG(INFO) << "Whether this is high performance mode at compilation phase: " << is_hp_at_comp;
+  return is_hp_at_comp;
 }
 
 bool SuperKernelActor::IsHighPerfModeAtExec() {
@@ -2056,7 +2063,10 @@ bool SuperKernelActor::IsHighPerfModeAtExec() {
     std::any_of(prof_instances_.begin(), prof_instances_.end(),
                 [](const auto &p) { return p->GetEnableFlag() || p->GetOpTimeFlag(); }),
   };
-  return std::all_of(conditions.begin(), conditions.end(), [](bool c) { return !c; });
+
+  bool is_hp_at_exec = std::all_of(conditions.begin(), conditions.end(), [](bool c) { return !c; });
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Whether this is high performance mode at execution phase: " << is_hp_at_exec;
+  return is_hp_at_exec;
 }
 
 void SuperKernelActor::ResetState(OpContext<KernelTensor> *const context) {
@@ -2597,11 +2607,9 @@ void SuperKernelActor::LinkKernelActor(const CNodePtr &kernel, size_t input_inde
                                        size_t output_index) {
   // Shape depend kernel should not increase ref count.
   if (IsOnlyDependShape(kernel, input_index)) {
-    auto device_tensor = AnfAlgo::GetMutableOutputAddr(input_kernel, output_index, false);
     auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(input_kernel, output_index, false);
-    MS_EXCEPTION_IF_NULL(device_tensor);
     MS_EXCEPTION_IF_NULL(kernel_tensor);
-    device_tensor->UpdateFlag(device::kDeviceAddressFlagNullptr);
+    kernel_tensor->UpdateFlag(device::kDeviceAddressFlagNullptr);
 
     auto *kernel_actor = cnode_to_kernel_actor_[kernel];
     MS_EXCEPTION_IF_NULL(kernel_actor);

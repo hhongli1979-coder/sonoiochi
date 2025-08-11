@@ -43,7 +43,7 @@ import mindspore.ops as ops
 from mindspore._checkparam import args_type_check, check_hook_fn
 from mindspore.common.dynamic_shape._auto_dynamic import is_auto_dynamic, convert_inputs_to_dynamic
 from mindspore import log as logger
-from mindspore.common.hook_handle import HookHandle
+from mindspore.common.hook_handle import HookHandle, _update_hook_version
 from mindspore import context
 from mindspore._c_expression import init_pipeline, update_func_graph_hyper_params, Cell_, FuncGraph, MixedPrecisionType
 from mindspore import _checkparam as Validator
@@ -207,7 +207,6 @@ class Cell(Cell_):
         super().__setattr__("mixed_precision_type", None)
         super().__setattr__("_lazy_construct_sig", None)
         super().__setattr__("_jit_graph_name", '')
-        super().__setattr__("modify_hook", 0)
         super().__setattr__("_compiled", False)
         init_pipeline()
 
@@ -2588,23 +2587,6 @@ class Cell(Cell_):
         else:
             self._jit_config_dict = jit_config.jit_config_dict
 
-    def flatten_weights(self, fusion_size=0):
-        """
-        Reset data for weight parameters so that they are using contiguous memory chunks grouped by data type.
-
-        Note:
-            By default, parameters with same data type will using a single contiguous memory chunk. but for
-            some models with huge number of parameters, splitting a large memory chunk into several smaller
-            memory chunks has the potential for performance gains, if this is the case, we can use 'fusion_size'
-            to limit the maximum memory chunk size.
-
-        Args:
-            fusion_size (int): Maximum memory chunk size in bytes, ``0`` for unlimited. Default: ``0`` .
-        """
-        if fusion_size < 0:
-            raise ValueError(f"Negative 'fusion_size' {fusion_size} is invalid.")
-        Tensor._flatten_tensors(self.trainable_params(), fusion_size)  # pylint: disable=W0212
-
     @jit_forbidden_register
     def register_forward_pre_hook(self, hook_fn, with_kwargs=False):
         """
@@ -2676,11 +2658,11 @@ class Cell(Cell_):
             value= [ 2.00000000e+00]))
         """
         check_hook_fn(hook_fn)
-        handle = HookHandle(self._forward_pre_hook, extra_dict=self._forward_pre_hook_with_kwargs, cell=self)
+        handle = HookHandle(self._forward_pre_hook, extra_dict=self._forward_pre_hook_with_kwargs)
         self._forward_pre_hook[handle.handle_id] = hook_fn
         if with_kwargs:
             self._forward_pre_hook_with_kwargs[handle.handle_id] = True
-        self.modify_hook += 1
+        _update_hook_version()
         return handle
 
     @jit_forbidden_register
@@ -2809,11 +2791,11 @@ class Cell(Cell_):
         if self.has_bprop:
             return HookHandle()
         check_hook_fn(hook_fn)
-        handle = HookHandle(self._forward_hook, extra_dict=self._forward_hook_with_kwargs, cell=self)
+        handle = HookHandle(self._forward_hook, extra_dict=self._forward_hook_with_kwargs)
         self._forward_hook[handle.handle_id] = hook_fn
         if with_kwargs:
             self._forward_hook_with_kwargs[handle.handle_id] = True
-        self.modify_hook += 1
+        _update_hook_version()
         return handle
 
     def _jit_forward_hook(self, inputs, output):
@@ -2914,14 +2896,14 @@ class Cell(Cell_):
             (Tensor(shape=[1], dtype=Float32, value= [ 2.00000000e+00]),)
         """
         check_hook_fn(hook_fn)
-        handle = HookHandle(self._backward_pre_hook, extra_dict=None, cell=self)
+        handle = HookHandle(self._backward_pre_hook, extra_dict=None)
         self._backward_pre_hook[handle.handle_id] = hook_fn
         if self._cell_backward_pre_hook is None:  # pylint: disable=E0203
             # Generate a CellBackwardHook prim, and add function for it
             self._cell_backward_pre_hook = inner.CellBackwardHook(self.cls_name + "(" + str(id(self)) + ")",
                                                                   self, self._backward_pre_hook)
             self._cell_backward_pre_hook.register_backward_pre_hook()
-        self.modify_hook += 1
+        _update_hook_version()
         return handle
 
     def get_extra_state(self) -> Any:
@@ -3498,33 +3480,15 @@ class Cell(Cell_):
             (Tensor(shape=[1], dtype=Float32, value= [ 2.00000000e+00]),)
         """
         check_hook_fn(hook_fn)
-        handle = HookHandle(self._backward_hook, extra_dict=None, cell=self)
+        handle = HookHandle(self._backward_hook, extra_dict=None)
         self._backward_hook[handle.handle_id] = hook_fn
         if self._cell_backward_hook is None:  # pylint: disable=E0203
             # Generate a CellBackwardHook prim, and add function for it
             self._cell_backward_hook = inner.CellBackwardHook(self.cls_name + "(" + str(id(self)) + ")",
                                                               self, self._backward_hook)
             self._cell_backward_hook.register_backward_hook()
-        self.modify_hook += 1
+        _update_hook_version()
         return handle
-
-    def set_param_ps(self, recurse=True, init_in_server=False):
-        """
-        Set whether the trainable parameters are updated by parameter server and whether the
-        trainable parameters are initialized on server.
-
-        Note:
-            It only works when a running task is in the parameter server mode.
-            It is only supported in graph mode.
-
-        Args:
-            recurse (bool): Whether sets the trainable parameters of subcells. Default: ``True`` .
-            init_in_server (bool): Whether trainable parameters updated by parameter server are
-                initialized on server. Default: ``False`` .
-        """
-        params = self.trainable_params(recurse)
-        for param in params:
-            param.set_param_ps(init_in_server)
 
     def set_comm_fusion(self, fusion_type, recurse=True):
         """
@@ -3646,35 +3610,6 @@ class Cell(Cell_):
                 raise ValueError("For 'recompute', keyword '%s' is not recognized! "
                                  "the key kwargs must be 'mp_comm_recompute', "
                                  "'parallel_optimizer_comm_recompute', 'recompute_slice_activation'" % key)
-
-    def place(self, role, rank_id):
-        """
-        Set the label for all operators in this cell.
-        This label tells MindSpore compiler on which process this cell should be launched.
-        And each process's identical label consists of input `role` and `rank_id`.
-        So by setting different cells with different labels, which will be launched on different processes,
-        users can launch a distributed training or predicting job.
-
-        Note:
-            - This method is effective only after
-              `mindspore.communication.init()` is called for dynamic cluster building.
-
-        Args:
-            role (str): The role of the process on which this cell will be launched.
-                        Only 'MS_WORKER' is supported for now.
-            rank_id (int): The rank id of the process on which this cell will be launched.
-                           The rank is unique in processes with the same role.
-
-        Examples:
-            >>> from mindspore import context
-            >>> import mindspore.nn as nn
-            >>> context.set_context(mode=context.GRAPH_MODE)
-            >>> fc = nn.Dense(2, 3)
-            >>> fc.place('MS_WORKER', 0)
-        """
-        all_ops = self._get_prims_recursively()
-        for op in all_ops:
-            op.place(role, rank_id)
 
     def _get_attr_from_cell(self, network):
         if not isinstance(network, Cell):

@@ -53,7 +53,6 @@ from mindspore.train.serialization import _exec_save, load, export_split_mindir,
     _generate_front_info_for_param_data_file, _get_data_file, _encrypt_data, _split_save, _save_mindir_together, \
     _load_into_param_dict
 from mindspore.parallel import _cost_model_context
-from mindspore.parallel._offload_context import offload_context
 from mindspore.parallel._utils import _is_in_data_parallel_mode
 from mindspore.run_check._check_version import check_version_and_env_config
 from mindspore.dataset.callback.ds_callback import DSCallback, WaitedDSCallback
@@ -145,8 +144,7 @@ from mindspore.mindrecord.config import encrypt, decrypt
 from mindspore.parallel.mpi._mpi_config import _MpiConfig
 from mindspore.parallel._ps_context import ps_context
 from mindspore.parallel.algo_parameter_config import _AlgoParameterConfig
-from mindspore.parallel._utils import _reset_op_id, _reset_op_id_with_offset
-from mindspore.parallel._recovery_context import recovery_context
+from mindspore.parallel._utils import _reset_op_id
 from mindspore.parallel._auto_parallel_context import _AutoParallelContext
 from mindspore.common.api import ms_memory_recycle
 from mindspore.context import _Context
@@ -461,10 +459,6 @@ _func_map = {
     function_id(dict.items): FUNC_KEY_DICT_ITEMS,
 
     # instancemethod
-    function_id(Tensor_._flatten_tensors): FUNC_KEY_BUILTIN_FUNC,  # pylint: disable=protected-access
-    function_id(Tensor_._is_flattened): FUNC_KEY_BUILTIN_FUNC,  # pylint: disable=protected-access
-    function_id(Tensor_._get_flattened_tensors): FUNC_KEY_BUILTIN_FUNC,  # pylint: disable=protected-access
-    function_id(Tensor_._get_fusion_size): FUNC_KEY_BUILTIN_FUNC,  # pylint: disable=protected-access
     function_id(Tensor_._is_test_stub): FUNC_KEY_BUILTIN_FUNC,  # pylint: disable=protected-access
     function_id(Tensor_.__str__): FUNC_KEY_BUILTIN_FUNC,  # pylint: disable=protected-access
     function_id(Tensor_.__repr__): FUNC_KEY_BUILTIN_FUNC,  # pylint: disable=protected-access
@@ -496,7 +490,6 @@ _func_map = {
     function_id(_set_elegant_exit_handle): FUNC_KEY_PIJIT_CONSTEXPR,
     function_id(_cost_model_context.get_cost_model_context): FUNC_KEY_PIJIT_CONSTEXPR,
     function_id(Stream.__repr__): FUNC_KEY_PIJIT_CONSTEXPR,
-    function_id(offload_context): FUNC_KEY_PIJIT_CONSTEXPR,
     function_id(_is_in_data_parallel_mode): FUNC_KEY_PIJIT_CONSTEXPR,
     function_id(check_version_and_env_config): FUNC_KEY_PIJIT_CONSTEXPR,
     function_id(Tensor.tolist): FUNC_KEY_PIJIT_CONSTEXPR,
@@ -583,8 +576,6 @@ _func_map = {
     function_id(ps_context): FUNC_KEY_PIJIT_FORBIDDEN,
     function_id(_AlgoParameterConfig.__init__): FUNC_KEY_PIJIT_FORBIDDEN,
     function_id(_reset_op_id): FUNC_KEY_PIJIT_FORBIDDEN,
-    function_id(_reset_op_id_with_offset): FUNC_KEY_PIJIT_FORBIDDEN,
-    function_id(recovery_context): FUNC_KEY_PIJIT_FORBIDDEN,
     function_id(_AutoParallelContext.__init__): FUNC_KEY_PIJIT_FORBIDDEN,
     function_id(ms_memory_recycle): FUNC_KEY_PIJIT_FORBIDDEN,
     function_id(_Context.__init__): FUNC_KEY_PIJIT_FORBIDDEN,

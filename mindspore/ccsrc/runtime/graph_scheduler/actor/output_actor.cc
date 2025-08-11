@@ -20,14 +20,13 @@
 #include "runtime/device/device_address_utils.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
-#include "include/backend/distributed/recovery/recovery_context.h"
+#include "ir/tensor_new.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 
 namespace mindspore {
 namespace runtime {
 using distributed::collective::CollectiveManager;
-using distributed::recovery::RecoveryContext;
 
 void UpdateOutputTensorShape(const std::vector<TensorPtr> &output_tensors,
                              const std::vector<KernelWithIndex> &output_nodes) {
@@ -101,11 +100,14 @@ device::DeviceAddressPtr MakeTensorContiguousCallback(const DeviceSyncPtr &addre
 
 void SyncOutputFromTensor(const DeviceTensorPtr &tensor_device_address, const DeviceTensorPtr &device_tensor,
                           const AnfNodePtr &output_node) {
-  if (common::IsDisableRuntimeConfig(common::kRuntimeCopyAsync)) {
+  MS_EXCEPTION_IF_NULL(tensor_device_address);
+  MS_EXCEPTION_IF_NULL(device_tensor);
+  if (runtime::IsDisableRuntimeConfig(runtime::kRuntimeCopyAsync)) {
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
       << "Sync device data from device tensor: " << device_tensor << ", to device tensor: " << tensor_device_address
       << ", size: " << device_tensor->GetSize();
-    if (!tensor_device_address->SyncDeviceToDevice(device_tensor.get())) {
+    if (!SyncCopy(tensor_device_address, device_tensor, kDefaultStreamIndex) ||
+        !SyncAllStreamForDeviceAddress(tensor_device_address)) {
       MS_LOG_WITH_NODE(EXCEPTION, output_node)
         << "Sync device to device failed, device type: " << tensor_device_address->GetDeviceType()
         << ", output node: " << output_node->fullname_with_scope();
@@ -114,7 +116,7 @@ void SyncOutputFromTensor(const DeviceTensorPtr &tensor_device_address, const De
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
       << "Async device data from device tensor: " << device_tensor << ", to device tensor: " << tensor_device_address
       << ", size: " << device_tensor->GetSize();
-    if (!tensor_device_address->AsyncDeviceToDevice(device_tensor.get())) {
+    if (!AsyncCopy(tensor_device_address, device_tensor, kDefaultStreamIndex)) {
       MS_LOG_WITH_NODE(EXCEPTION, output_node)
         << "Async device to device failed, device type: " << tensor_device_address->GetDeviceType()
         << ", output node: " << output_node->fullname_with_scope();
@@ -164,7 +166,7 @@ void OutputActor::FreeOutputNodeMem() {
       continue;
     }
     const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {output_device_tensor->device_name(), output_device_tensor->device_id()});
+      {device::GetDeviceNameByType(output_device_tensor->GetDeviceType()), output_device_tensor->device_id()});
     MS_EXCEPTION_IF_NULL(device_context);
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
       << "Free device address:" << output_device_tensor << " for actor:" << GetAID();
@@ -231,7 +233,7 @@ void OutputActor::FetchParameterInput(OpContext<KernelTensor> *const context) {
     auto tensor = graph_parameter_store->FetchTensor(outer_idx, {output_node, front_node_with_idx.second});
     MS_EXCEPTION_IF_NULL(tensor);
 
-    const auto new_tensor = std::make_shared<tensor::Tensor>(tensor->data_type(), tensor->shape());
+    const auto new_tensor = tensor::from_spec(tensor->data_type(), tensor->shape(), device::DeviceType::kNone);
     auto parameter_kernel_tensor = FetchParameter(parameter_index.second, GetAID());
     MS_EXCEPTION_IF_NULL(parameter_kernel_tensor);
     auto device_tensor = parameter_kernel_tensor->device_address().get();
@@ -239,7 +241,7 @@ void OutputActor::FetchParameterInput(OpContext<KernelTensor> *const context) {
     MS_EXCEPTION_IF_NULL(device_contexts_[output_position]);
     if (device_contexts_[output_position]->GetDeviceType() != device_tensor->GetDeviceType()) {
       device_contexts_[output_position] = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {device_tensor->device_name(), device_tensor->device_id()});
+        {device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->device_id()});
     }
     // Create the device address and put it into host tensor.
     if (old_to_new_device_address_.count(device_tensor) > 0) {
@@ -254,13 +256,13 @@ void OutputActor::FetchParameterInput(OpContext<KernelTensor> *const context) {
       kernel_tensor->SetShape(parameter_kernel_tensor->GetShape());
       kernel_tensor->set_stream_id(device_tensor->stream_id());
       kernel_tensor->set_tensor_storage_info(device_tensor->GetTensorStorageInfo());
+      auto tensor_device_address = kernel_tensor->device_address();
+      MS_EXCEPTION_IF_NULL(tensor_device_address);
       if (device_tensor->GetTensorStorageInfo() != nullptr) {
-        kernel_tensor->address_common()->shape_vector_ = parameter_kernel_tensor->address_common()->shape_vector_;
+        tensor_device_address->SetShapeVector(device_tensor->GetShapeVector());
       }
       // SetShape will calculate a default size by host shape, need to set real device size for special format.
       kernel_tensor->set_size(device_tensor->GetSize());
-      auto tensor_device_address = kernel_tensor->device_address();
-      MS_EXCEPTION_IF_NULL(tensor_device_address);
       MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
         << "Create kernel tensor:" << kernel_tensor->ToString() << " output node:" << output_node->fullname_with_scope()
         << " output position:" << output_position << ", origin output device tensor: " << device_tensor;
@@ -292,13 +294,6 @@ void OutputActor::RunOpControl(AID *const, OpContext<KernelTensor> *const contex
   MS_EXCEPTION_IF_NULL(context);
   ++current_count_;
   MS_LOG(DEBUG) << "Actor(" << GetAID().Name() << ") receive the input op control and current count:" << current_count_;
-
-  // Trigger disaster recovery and return empty output.
-  if (RecoveryContext::GetInstance()->enable_recovery() && CollectiveManager::instance()->need_reinit()) {
-    FreeOutputNodeMem();
-    ClearOutputCache();
-    SET_OPCONTEXT_SUCCESS_RET((*context));
-  }
 
   // The last loop.
   if (loop_count_ == current_count_) {
@@ -480,7 +475,7 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
     ShapeVector shape_vector = {0};
     TypeId type_id = (output_kernel_tensor->dtype_id() == TypeId::kTypeUnknown ? TypeId::kNumberTypeInt64
                                                                                : output_kernel_tensor->dtype_id());
-    const auto &tensor = std::make_shared<tensor::Tensor>(type_id, shape_vector);
+    const auto &tensor = tensor::from_spec(type_id, shape_vector, device::DeviceType::kNone);
     tensor->set_base_shape(output_shape);
     if (output_position < output_kernel_tensors_.size() && output_kernel_tensors_[output_position] &&
         output_kernel_tensors_[output_position]->user_data() != nullptr && output_position < device_contexts_.size() &&
@@ -499,9 +494,6 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
 
   const auto &abstract = AnfAlgo::GetNodeAbstractByIndex(output_node, output_index);
   MS_EXCEPTION_IF_NULL(abstract);
-  if (abstract->isa<abstract::AbstractMapTensor>()) {
-    return AnfAlgo::CreateMapTensor(output_node, output_index);
-  }
 
   if (!flatten_stub_nodes_.empty() && is_dynamic_shape_output) {
     const auto &clone_abs = abstract->Clone();
@@ -520,7 +512,7 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
   // when infer type is not equal to device type.
   auto type_id = common::AnfAlgo::GetOutputInferDataType(output_node, output_index);
   const auto &shape = output_kernel_tensor->GetShapeVector();
-  auto tensor = std::make_shared<tensor::Tensor>(type_id, shape);
+  auto tensor = tensor::from_spec(type_id, shape, device::DeviceType::kNone);
   MS_EXCEPTION_IF_NULL(tensor);
   // Set tensor base shape for restoring the tuple output when output node is dynamic sequence.
   if (common::AnfAlgo::IsDynamicSequence(output_node)) {
@@ -544,7 +536,7 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
   if (device_context->GetDeviceType() != device_tensor->GetDeviceType()) {
     auto old_device_context = device_context;
     device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {device_tensor->device_name(), device_tensor->device_id()});
+      {device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->device_id()});
     MS_LOG(INFO) << "Update device context from:" << old_device_context->GetDeviceType()
                  << " to:" << device_context->GetDeviceType();
   }
@@ -602,7 +594,7 @@ void HandleEmptySequenceOutput(KernelTensor *const kernel_tensor, const tensor::
   MS_EXCEPTION_IF_NULL(tensor);
   MS_LOG(DEBUG) << "Empty sequence shape for input tensor index:" << index;
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device_tensor->device_name(), device_tensor->device_id()});
+    {device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->device_id()});
   MS_EXCEPTION_IF_NULL(device_context);
   MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS) << "Free kernel tensor:" << kernel_tensor << " for actor:" << actor_name;
   MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(kernel_tensor, device_context, actor_name);
@@ -654,8 +646,18 @@ void OutputActor::HandleOutput() {
     tensor_device_address->set_from_persistent_mem(device_tensor->from_persistent_mem());
     tensor_device_address->set_host_shape(tensor->shape());
 
+    const auto &real_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+      {device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->device_id()});
+    MS_EXCEPTION_IF_NULL(real_device_context);
     // The outputs may have the same output node, so need skip when the node has been done.
     if (tensor_device_address->GetPtr() != nullptr) {
+      // For trace memory, the new ref count will always be 0.
+      if (!ActorDispatcher::enable_use_trace_memory() || device_tensor->new_ref_count() > 0) {
+        MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
+          << "Free same kernel tensor:" << kernel_tensor << " for actor:" << GetAID();
+        MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(kernel_tensor.get(), real_device_context,
+                                                                GetAID().Name());
+      }
       continue;
     }
 
@@ -703,9 +705,6 @@ void OutputActor::HandleOutput() {
       device_tensor->Swap(tensor_device_address.get());
       tensor_device_address->set_user_data(device_tensor->user_data());
     }
-    const auto &real_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {device_tensor->device_name(), device_tensor->device_id()});
-    MS_EXCEPTION_IF_NULL(real_device_context);
     // If enable kernel launch capture, the kernel output as graph output will be captured and can not release device
     // memory.
     if (need_release_mem) {
@@ -715,8 +714,9 @@ void OutputActor::HandleOutput() {
                                                               GetAID().Name());
     }
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
-      MarkTensorAsOutput, GetAID().Name(), device_tensor->device_name(), device_tensor->GetPtr(),
-      device_tensor->type_id(), device_tensor->GetShapeVector(), device_tensor->GetTensorStorageInfo());
+      MarkTensorAsOutput, GetAID().Name(), device::GetDeviceNameByType(device_tensor->GetDeviceType()),
+      device_tensor->GetPtr(), device_tensor->type_id(), device_tensor->GetShapeVector(),
+      device_tensor->GetTensorStorageInfo());
   }
 }
 

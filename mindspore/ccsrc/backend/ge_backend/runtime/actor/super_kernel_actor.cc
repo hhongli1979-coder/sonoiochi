@@ -28,7 +28,8 @@
 #include "utils/llm_manager.h"
 #include "utils/log_adapter.h"
 #include "op_def/framework_ops.h"
-#include "runtime/device/res_manager/hal_res_manager.h"
+#include "runtime/hardware/device_context.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace ge_backend {
@@ -66,7 +67,7 @@ inline bool InputDataNoNeedCopy(const AnfNodePtr &input_node, const KernelTensor
 
   UpdateShape(input_node, node_kernel_tensor, input_kernel_tensor, type);
 
-  if (TEST_FLAG(node_device_tensor->flag(), device::kDeviceAddressFlagNotUsed) ||
+  if (TEST_FLAG(node_kernel_tensor->flag(), device::kDeviceAddressFlagNotUsed) ||
       input_device_tensor->GetPtr() == node_device_tensor->GetPtr()) {
     return true;
   }
@@ -179,7 +180,7 @@ void SuperKernelActor::FetchInputDeviceTensor(OpContext<KernelTensor> *const con
       }
       input_kernel_tensors_[index] = input_data->data_;
 
-      if (IsNeedProfilieMemoryLog()) {
+      if (memory::mem_pool::IsNeedProfilieMemoryLog()) {
         auto output_address = reinterpret_cast<std::uintptr_t>(input_kernel_tensors_[index]->device_address().get());
         MS_LOG(WARNING) << "Need Profile Memory, Memory use, actor name: " << GetAID().Name()
                         << ", kernel graph: " << graph_->ToString() << ", device address class ptr: " << output_address
@@ -202,7 +203,7 @@ void SuperKernelActor::Run(OpContext<KernelTensor> *const context) {
 
   MS_LOG(INFO) << "Super kernel actor(" << GetAID().Name()
                << ") launches graph: " << std::to_string(graph_->graph_id());
-  if (IsNeedProfilieMemoryLog()) {
+  if (memory::mem_pool::IsNeedProfilieMemoryLog()) {
     MS_LOG(WARNING) << "Need Profile Memory, launch actor name: " << GetAID().Name()
                     << ", kernel graph: " << graph_->ToString();
   }
@@ -217,10 +218,10 @@ void SuperKernelActor::Run(OpContext<KernelTensor> *const context) {
       MS_EXCEPTION_IF_NULL(kernel_tensor);
       auto &device_tensor = kernel_tensor->device_address();
       MS_EXCEPTION_IF_NULL(device_tensor);
-      if (device_tensor->IsNotNeedAlloc()) {
+      if (kernel_tensor->IsNotNeedAlloc()) {
         continue;
       }
-      if (IsNeedProfilieMemoryLog()) {
+      if (memory::mem_pool::IsNeedProfilieMemoryLog()) {
         auto &info = device_address_to_node_[device_tensor.get()];
         auto output_address = reinterpret_cast<std::uintptr_t>(device_tensor.get());
         MS_LOG(WARNING) << "Need Profile Memory, Memory need allocated, actor name: " << GetAID().Name()
@@ -235,7 +236,7 @@ void SuperKernelActor::Run(OpContext<KernelTensor> *const context) {
   } else {
     OnMemoryAllocFinish(context);
   }
-  if (IsNeedProfilieMemoryLog()) {
+  if (memory::mem_pool::IsNeedProfilieMemoryLog()) {
     MS_LOG(WARNING) << "Need Profile Memory, end launch, actor name: " << GetAID().Name()
                     << ", kernel graph: " << graph_->ToString();
   }
@@ -294,6 +295,15 @@ void SuperKernelActor::OnMemoryAllocFinish(OpContext<KernelTensor> *const contex
     }
   }
 
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  device::DeviceContextKey host_key = {device_name, device_id};
+  device::DeviceContext *host_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
+  MS_EXCEPTION_IF_NULL(host_context);
+  MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
+
   try {
     const std::vector<tensor::TensorPtr> inputs;
     std::vector<tensor::TensorPtr> outputs;
@@ -307,17 +317,11 @@ void SuperKernelActor::OnMemoryAllocFinish(OpContext<KernelTensor> *const contex
         std::string error_info = "Launch graph failed, graph id: " + std::to_string(graph_->graph_id());
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
       }
-    } else if (IsNeedProfilieMemoryLog()) {
+    } else if (memory::mem_pool::IsNeedProfilieMemoryLog()) {
       auto memory_size = graph_executor_->GetGraphFeatureMemory(graph_);
       MS_LOG(WARNING) << "Need Profile Memory, graph: " << graph_->ToString() << ", feature memory: " << memory_size;
-      auto ms_context = MsContext::GetInstance();
-      MS_EXCEPTION_IF_NULL(ms_context);
-      auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-      const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-      device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
-      auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
-      MS_EXCEPTION_IF_NULL(res_manager);
-      MS_LOG(WARNING) << "Need Profile Memory, max used static memory: " << res_manager->GetMaxUsedMemorySize();
+      MS_LOG(WARNING) << "Need Profile Memory, max used static memory: "
+                      << host_context->device_res_manager_->GetMaxUsedMemorySize();
     }
   } catch (const std::exception &e) {
     MsException::Instance().SetException();
@@ -332,7 +336,8 @@ void SuperKernelActor::OnMemoryAllocFinish(OpContext<KernelTensor> *const contex
       MS_EXCEPTION_IF_NULL(item.second);
       MS_LOG(INFO) << "The input ref node copy back from address: " << item.first->GetPtr()
                    << " to address: " << item.second->GetPtr() << ".";
-      if (!Copy(item.second, item.first)) {
+      if (!SyncCopy(item.second, item.first, kDefaultStreamIndex) ||
+          !host_context->device_res_manager_->SyncAllStreams()) {
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "Copy data failed.");
       }
     }
@@ -380,29 +385,30 @@ bool SuperKernelActor::CopyInputDataPersistedHandle(const KernelTensorPtr &input
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
-  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
-  MS_EXCEPTION_IF_NULL(res_manager);
+  device::DeviceContextKey host_key = {device_name, device_id};
+  device::DeviceContext *host_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
+  MS_EXCEPTION_IF_NULL(host_context);
+  MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
 
   if (device::GetDeviceTypeByName(device_name) != node_device_tensor->GetDeviceType()) {
-    MS_LOG(EXCEPTION) << "GE backend only support Ascend, but got " << node_device_tensor->device_name();
+    MS_LOG(EXCEPTION) << "GE backend only support Ascend, but got "
+                      << device::GetDeviceNameByType(node_device_tensor->GetDeviceType());
   }
 
   if (copy_input_kernel_tensors_[i] == nullptr) {
     MS_EXCEPTION_IF_NULL(node_kernel_tensor);
-    auto address_common = node_kernel_tensor->address_common();
-    MS_EXCEPTION_IF_NULL(address_common);
+    auto node_device_address = node_kernel_tensor->device_address();
+    MS_EXCEPTION_IF_NULL(node_device_address);
     // create device address with correct context.
-    auto new_device_address = res_manager->CreateDeviceAddress(
-      address_common->pointer_ref_count_->ptr(), address_common->size_, address_common->shape_vector_,
-      address_common->format_, address_common->dtype_id_, device_name, device_id, address_common->stream_id_,
-      node_kernel_tensor->user_data());
-    new_device_address->set_heterogeneous_info(node_kernel_tensor->heterogeneous_info());
+    auto new_device_address = host_context->device_res_manager_->CreateDeviceAddress(
+      node_device_address->pointer_ref_count()->ptr(), node_device_address->size(),
+      node_device_address->GetShapeVector(), node_kernel_tensor->format(), node_device_address->type_id(), device_name,
+      device_id, node_device_address->stream_id(), node_kernel_tensor->user_data());
     new_device_address->set_host_shape(node_kernel_tensor->host_shape());
     auto new_kernel_tensor = node_kernel_tensor->CloneKernelTensor();
     MS_EXCEPTION_IF_NULL(new_kernel_tensor);
     new_kernel_tensor->set_device_address(new_device_address);
-    new_kernel_tensor->set_device_name(node_device_tensor->device_name());
+    new_kernel_tensor->SetDeviceType(node_device_tensor->GetDeviceType());
     new_kernel_tensor->set_device_id(node_device_tensor->device_id());
     new_kernel_tensor->set_device_ptr(nullptr);
 
@@ -416,7 +422,8 @@ bool SuperKernelActor::CopyInputDataPersistedHandle(const KernelTensorPtr &input
   MS_EXCEPTION_IF_NULL(copy_device_tensor);
   copy_device_tensor->set_user_data(node_device_tensor->user_data());
   copy_device_tensor->set_need_sync_user_data(node_device_tensor->need_sync_user_data());
-  if ((copy_device_tensor->GetPtr() == nullptr) && (!res_manager->AllocateMemory(copy_device_tensor.get()))) {
+  if ((copy_device_tensor->GetPtr() == nullptr) &&
+      (!host_context->device_res_manager_->AllocateMemory(copy_device_tensor.get()))) {
     MS_LOG(ERROR) << "Device(id:" << std::to_string(node_device_tensor->device_id())
                   << ") memory isn't enough and alloc failed, kernel name: " << GetAID()
                   << ", alloc size: " + std::to_string(copy_device_tensor->GetSize()) << "B.";
@@ -457,7 +464,7 @@ bool SuperKernelActor::CopyInputData(const OpContext<KernelTensor> *context, con
       continue;
     }
     MS_EXCEPTION_IF_NULL(input_kernel_tensor);
-    auto input_device_tensor = input_kernel_tensors_[i]->device_address().get();
+    auto input_device_tensor = input_kernel_tensors_[i]->device_address();
     MS_EXCEPTION_IF_NULL(input_device_tensor);
     UpdateShape(input_nodes[i], node_device_kernel_tensor, input_kernel_tensor, type_);
     node_device_tensor->set_user_data(input_device_tensor->user_data());
@@ -491,13 +498,20 @@ bool SuperKernelActor::CopyInputData(const OpContext<KernelTensor> *context, con
                  << " to device address:" << copy_device_tensor << " ptr:" << copy_device_tensor->GetPtr()
                  << " size:" << copy_device_tensor->GetSize() << ", type:" << copy_device_tensor->GetDeviceType()
                  << ", is ref node need copy back:" << is_parameters_need_copy_[i] << " for actor:" << GetAID();
-    if (!Copy(copy_device_tensor.get(), input_device_tensor)) {
+    device::DeviceContextKey host_key = {device::GetDeviceNameByType(copy_device_tensor->GetDeviceType()),
+                                         copy_device_tensor->device_id()};
+    device::DeviceContext *host_context =
+      device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
+    MS_EXCEPTION_IF_NULL(host_context);
+    MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
+
+    if (!SyncCopy(copy_device_tensor, input_device_tensor, kDefaultStreamIndex) ||
+        !host_context->device_res_manager_->SyncAllStreams()) {
       MS_LOG(ERROR) << "Copy data failed for actor:" << GetAID() << " input index:" << i;
       continue;
     }
-
     if (is_parameters_need_copy_[i]) {
-      ref_node_addr_map_[copy_device_tensor.get()] = input_device_tensor;
+      ref_node_addr_map_[copy_device_tensor] = input_device_tensor;
     }
   }
   return true;
@@ -508,7 +522,7 @@ void SuperKernelActor::SendMemoryFreeReq(OpContext<KernelTensor> *const context)
   MS_EXCEPTION_IF_NULL(graph_);
 
   if (memory_free_lists_.size() > 0 && memory_free_lists_.back().size() > 0) {
-    if (IsNeedProfilieMemoryLog()) {
+    if (memory::mem_pool::IsNeedProfilieMemoryLog()) {
       for (auto data : memory_free_lists_.back()) {
         auto output_address = reinterpret_cast<std::uintptr_t>(data->device_address().get());
         MS_LOG(WARNING) << "Need Profile Memory, Memory need Decrease DynamicRefCount, actor name: " << GetAID().Name()
@@ -531,15 +545,16 @@ void SuperKernelActor::SendMemoryFreeReq(OpContext<KernelTensor> *const context)
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
-  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
-  MS_EXCEPTION_IF_NULL(res_manager);
+  device::DeviceContextKey host_key = {device_name, device_id};
+  device::DeviceContext *host_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
+  MS_EXCEPTION_IF_NULL(host_context);
+  MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
 
   // Free the address that is the temp store for kernel input copy.
   for (auto &copy_input_kernel_tensor : copy_input_kernel_tensors_) {
     if ((copy_input_kernel_tensor != nullptr) && (copy_input_kernel_tensor->device_address() != nullptr) &&
         (copy_input_kernel_tensor->device_address()->GetPtr() != nullptr)) {
-      res_manager->FreeMemory(copy_input_kernel_tensor->device_address().get());
+      host_context->device_res_manager_->FreeMemory(copy_input_kernel_tensor->device_address().get());
     }
   }
 }

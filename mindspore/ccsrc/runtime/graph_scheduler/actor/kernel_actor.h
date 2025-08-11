@@ -30,7 +30,7 @@
 #include "runtime/graph_scheduler/actor/kernel_async_infer_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_async_resize_actor.h"
 #include "runtime/hardware/device_context.h"
-#include "runtime/graph_scheduler/device_tensor_store.h"
+#include "common/device_tensor_store.h"
 #include "common/kernel.h"
 #include "ir/anf.h"
 #include "ir/tensor.h"
@@ -273,9 +273,6 @@ class KernelActor : public DebugAwareActor {
   friend class GraphScheduler;
   friend class ControlNodeScheduler;
   friend class SchedulerHelper;
-#ifdef ENABLE_RPC_ACTOR
-  friend class RpcNodeScheduler;
-#endif
   friend class SuperKernelActor;
 
   // Init the device tensors and kernel launch info.

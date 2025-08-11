@@ -24,7 +24,6 @@
 #include "mindspore/ops/op_def/nn_op_name.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
 #include "include/common/utils/parallel_context.h"
-#include "backend/graph_compiler/transform.h"
 #include "backend/common/session/session_factory.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/pynative/op_compiler.h"
@@ -45,7 +44,6 @@
 #include "runtime/pynative/op_runner.h"
 #include "runtime/pynative/graph_adapter.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
-#include "include/backend/distributed/recovery/recovery_context.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
@@ -56,7 +54,7 @@
 #endif
 
 #include "runtime/device/device_address_utils.h"
-#include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
+#include "backend/common/optimizer/dynamic_shape_helper.h"
 #include "runtime/pipeline/pipeline.h"
 #include "runtime/pipeline/task/run_graph_task.h"
 #include "include/common/utils/stub_tensor.h"

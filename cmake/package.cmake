@@ -53,7 +53,7 @@ install(
 
 install(
     TARGETS mindspore_core mindspore_ops mindspore_common mindspore_ms_backend mindspore_pyboost mindspore_pynative
-        mindspore_backend_manager mindspore_res_manager mindspore_frontend mindspore_ops_kernel_common
+        mindspore_backend_manager mindspore_hardware mindspore_frontend mindspore_ops_kernel_common
         mindspore_profiler mindspore_memory_pool mindspore_runtime_pipeline mindspore_dump mindspore_backend_common
         mindspore_extension
     DESTINATION ${INSTALL_LIB_DIR}
@@ -273,14 +273,6 @@ if(ENABLE_D)
             )
         endif()
     endif()
-endif()
-
-if(ENABLE_CPU AND NOT WIN32)
-    install(
-        TARGETS ps_cache
-        DESTINATION ${INSTALL_LIB_DIR}
-        COMPONENT mindspore
-    )
 endif()
 
 if(ENABLE_D OR ENABLE_ACL)

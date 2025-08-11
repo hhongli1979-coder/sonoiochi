@@ -21,7 +21,6 @@
 #include <string>
 #include <algorithm>
 
-#include "backend/graph_compiler/transform.h"
 #include "mindspore/ops/op_def/other_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "utils/hash_map.h"
@@ -52,8 +51,6 @@
 #include "frontend/parallel/pass/merge_send_recv.h"
 #include "frontend/parallel/pass/merge_recompute_call_nodes.h"
 #include "frontend/parallel/pass/set_forward_comm_id_for_comm_node.h"
-#include "frontend/parallel/cache_embedding/cache_embedding.h"
-#include "frontend/parallel/cache_embedding/ps_embedding_cache_inserter.h"
 #include "frontend/parallel/allreduce_fusion/step_allreduce_fusion.h"
 #include "frontend/parallel/shard/shard.h"
 #include "frontend/parallel/pass/optimize_parallel_allgather_comm.h"
@@ -139,7 +136,6 @@ namespace mindspore {
 namespace pipeline {
 using OptPassGroupMap = opt::OptPassGroupMap;
 using Optimizer = opt::Optimizer;
-using CompileGraphs = compile::CompileGraphs;
 using abstract::AnalysisResult;
 using mindspore::abstract::AnalysisContextPtr;
 using mindspore::validator::Validate;
@@ -1389,7 +1385,7 @@ bool OverlapOptShardInPipelinePass(const ResourcePtr &resource) {
 bool BeginEndOverlapInlinePass(const ResourcePtr &resource) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto is_enable = ms_context->get_param<bool>(MS_CTX_ENABLE_BEGIN_END_INLINE_OPT) && common::AnfAlgo::IsBackendGe();
+  auto is_enable = ms_context->get_param<bool>(MS_CTX_ENABLE_BEGIN_END_INLINE_OPT) && AnfAlgo::IsBackendGe();
   if (!is_enable) {
     return true;
   }
@@ -1453,27 +1449,6 @@ bool OverlapRecomputeAndGradModelParallel(const ResourcePtr &resource) {
   circle_handler::SetAttrToDepend(graph);
   parallel::OverlapRecomputeAndGradModelParallel(graph);
   circle_handler::DetectAndRevertGraphCircle(graph, resource->manager(), "OverlapRecomputeAndGradModelParallel");
-  return true;
-}
-
-bool AddCacheEmbeddingPass(const ResourcePtr &resource) {
-  MS_EXCEPTION_IF_NULL(resource);
-#if defined(__linux__) && defined(WITH_BACKEND)
-  if (ps::PSContext::instance()->is_ps_mode()) {
-    return true;
-  }
-#endif
-  FuncGraphPtr func_graph = resource->func_graph();
-  MS_EXCEPTION_IF_NULL(func_graph);
-
-  parallel::AddCacheEmbedding(func_graph);
-  if (func_graph->has_flag(GRAPH_FLAG_CACHE_ENABLE)) {
-    auto params = func_graph->parameters();
-    AbstractBasePtrList args_abs_list;
-    (void)std::for_each(params.begin(), params.end(),
-                        [&args_abs_list](const AnfNodePtr &node) { args_abs_list.push_back(node->abstract()); });
-    func_graph = pipeline::Renormalize(resource, func_graph, args_abs_list);
-  }
   return true;
 }
 
@@ -1857,44 +1832,6 @@ bool EnvironConversionPass(const ResourcePtr &resource) {
   return true;
 }
 
-// Build service-side graph for embedding distributed cache based on Parameter Server.
-bool AddEmbeddingCachePass(const ResourcePtr &resource) {
-  MS_EXCEPTION_IF_NULL(resource);
-#if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
-  if (!ps::PSContext::instance()->cache_enable() || !distributed::cluster::ClusterContext::instance()->initialized() ||
-      !ps::PSContext::instance()->is_server()) {
-    return true;
-  }
-
-  FuncGraphPtr func_graph = resource->func_graph();
-  MS_EXCEPTION_IF_NULL(func_graph);
-  auto node = distributed::cluster::ClusterContext::instance()->node();
-  MS_EXCEPTION_IF_NULL(node);
-
-  // 1. Build service-size graph.
-  auto node_role = distributed::cluster::ClusterContext::instance()->node_role();
-  uint32_t worker_num = ps::PSContext::instance()->worker_num();
-  std::shared_ptr<parallel::PsEmbeddingCacheInserter> embedding_cache_inserter =
-    std::make_shared<parallel::PsEmbeddingCacheInserter>(func_graph, static_cast<int64_t>(node->rank_id()), node_role,
-                                                         worker_num);
-  if (!embedding_cache_inserter->Run()) {
-    MS_LOG(ERROR) << "Insert ps embedding cache failed.";
-    return false;
-  }
-
-  // 2. Renomalize: Infer shape and Set abstract for all nodes in graph.
-  abstract::AbstractBasePtrList args_abs;
-  auto parameters = func_graph->parameters();
-  (void)std::transform(parameters.begin(), parameters.end(), std::back_inserter(args_abs),
-                       [](const AnfNodePtr &p) -> AbstractBasePtr { return p->abstract(); });
-  FuncGraphPtr new_fg = Renormalize(resource, func_graph, args_abs);
-  resource->set_func_graph(new_fg);
-  resource->set_args_abs(args_abs);
-#endif
-
-  return true;
-}
-
 bool BackendPass(const ResourcePtr &resource) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -1919,7 +1856,6 @@ bool BackendPass(const ResourcePtr &resource) {
 }
 
 REGISTER_PASS_FUNC_IMPL(CconvPass)
-REGISTER_PASS_FUNC_IMPL(AddCacheEmbeddingPass)
 REGISTER_PASS_FUNC_IMPL(RemoveValueNodeDuplicationsPass)
 REGISTER_PASS_FUNC_IMPL(AddRecomputationPass)
 
@@ -1947,7 +1883,6 @@ std::vector<PassItem> kVmPasses = {
   {kRemoveDupValue, RemoveValueNodeDuplicationsPass},
   {kTupleTransform, OptPassTransformGraphGroup},
   {kPartialUnusedArgsEliminate, PartialUnusedArgsEliminatePass},
-  {"add_cache_embedding", AddCacheEmbeddingPass},
   {kAddRecomputation, AddRecomputationPass},
   {kCseAfterRecomputation, OptAfterRecomputeGroup},
   {kEnvironConv, EnvironConversionPass},

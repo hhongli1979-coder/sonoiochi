@@ -16,6 +16,7 @@
 #include "ir/tensor.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/tensor_py.h"
+#include "runtime/hardware/device_context.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "utils/log_adapter.h"
 #include "mindapi/base/format.h"
@@ -46,8 +47,8 @@ void ReuseDataPtr(const py::object &dst_, const py::object &src_, size_t offset)
 
   // create src device address if null
   auto src = tensor::ConvertToTensor(src_);
-  MS_EXCEPTION_IF_NULL(src);
-  if (src->device_address() == nullptr) {
+  MS_EXCEPTION_IF_NULL(src->device_address());
+  if (src->device_address()->GetDeviceType() != device_ctx->GetDeviceType()) {
     auto device_ptr = device_ctx->device_res_manager_->AllocateMemory(src->Size(), stream_id);
     auto src_device_address = device_ctx->device_res_manager_->CreateDeviceAddress(
       reinterpret_cast<void *>(device_ptr), src->Size(), src->shape(), Format::DEFAULT_FORMAT, src->data_type(),
@@ -56,8 +57,17 @@ void ReuseDataPtr(const py::object &dst_, const py::object &src_, size_t offset)
     MS_LOG(DEBUG) << "Create DeviceAddress, ptr:" << reinterpret_cast<void *>(device_ptr) << ", size:" << src->Size()
                   << ", shape:" << src->shape() << ", data_type:" << TypeIdToString(src->data_type());
     MS_EXCEPTION_IF_NULL(src_device_address);
+    device::DeviceContextKey host_key = {device::GetDeviceNameByType(src_device_address->GetDeviceType()),
+                                         src_device_address->device_id()};
+    device::DeviceContext *host_context =
+      device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
+    MS_EXCEPTION_IF_NULL(host_context);
+    MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
 
-    src_device_address->SyncHostToDevice(src->Size(), src->data_c());
+    if (!host_context->device_res_manager_->SyncAllStreams()) {
+      MS_LOG(ERROR) << "Sync stream failed.";
+    }
+    SyncCopy(src_device_address, src->device_address(), src_device_address->stream_id());
     src->set_device_address(src_device_address);
   }
 

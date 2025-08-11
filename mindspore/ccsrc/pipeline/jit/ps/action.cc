@@ -43,10 +43,10 @@
 #include "include/common/utils/tensor_py_wrapper.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/common/fallback.h"
+#include "include/common/runtime_conf/runtime_env.h"
 #include "abstract/abstract_value.h"
 #include "frontend/operator/composite/composite.h"
 #include "frontend/parallel/step_auto_parallel.h"
-#include "frontend/parallel/graph_util/graph_splitter.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/shard/shard.h"
 #include "pipeline/jit/ps/executor/graph_executor_py.h"
@@ -69,8 +69,8 @@
 #include "utils/ms_utils.h"
 #include "utils/phase.h"
 #include "utils/compile_config.h"
-#include "backend/graph_compiler/transform.h"
 #include "load_mindir/infer_mindir.h"
+#include "backend/ms_backend/graph_partition.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "debug/profiler/profiling.h"
 #include "frontend/optimizer/fallback_rewriter.h"
@@ -79,8 +79,8 @@
 
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/cluster/cluster_context.h"
-#include "include/backend/distributed/ps/ps_context.h"
-#include "include/backend/distributed/ps/util.h"
+#else
+#include "include/backend/distributed/cluster/dummy_cluster_context.h"
 #endif
 #include "debug/profiler/profiling_framework_data.h"
 #include "debug/profiler/profiler.h"
@@ -100,6 +100,8 @@ namespace {
 const auto kFirstInput = 1;
 const auto kSecondInput = 2;
 const auto kLazyInlineThershold = 64;
+using VmEvalFunc = std::function<BaseRef(const VectorRef &)>;
+using BaseRefPtr = std::shared_ptr<std::function<BaseRef(const VectorRef &)>>;
 
 bool ExistControlFlow(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -251,7 +253,6 @@ FuncGraphPtr ConstructGraphForEval(const ValuePtr &func, const abstract::Abstrac
   return infer_graph;
 }
 }  // namespace
-using CompileGraphs = compile::CompileGraphs;
 using abstract::AnalysisResult;
 using mindspore::abstract::AnalysisContextPtr;
 
@@ -270,12 +271,12 @@ bool IsDynamicShapeGraph(const FuncGraphPtr &func_graph) {
 }
 
 abstract::AnalysisResult AbstractAnalyze(const abstract::AnalysisEnginePtr &engine, const FuncGraphPtr &func_graph,
-                                         const abstract::AbstractBasePtrList &args_abs, bool is_load_resoure,
+                                         const abstract::AbstractBasePtrList &args_abs, bool is_load_resource,
                                          bool clear) {
   MS_LOG(DEBUG) << "AbstractAnalyze start";
   py::gil_scoped_acquire gil;
   MS_EXCEPTION_IF_NULL(engine);
-  if (clear || is_load_resoure) {
+  if (clear || is_load_resource) {
     auto manager = engine->func_graph_manager();
     MS_EXCEPTION_IF_NULL(manager);
     engine->Clear();
@@ -284,7 +285,7 @@ abstract::AnalysisResult AbstractAnalyze(const abstract::AnalysisEnginePtr &engi
       MS_EXCEPTION_IF_NULL(node);
       // Handle previous inferred value for CNode if is loaded from MindIR
       // If the primitive is not defined in front end, keep the inferred value loaded from MindIR.
-      if (is_load_resoure) {
+      if (is_load_resource) {
         auto primitive = GetCNodePrimitive(node);
         if (primitive != nullptr) {
           auto is_load = primitive->GetAttr("is_load");
@@ -940,7 +941,7 @@ bool GraphReusingAction(const ResourcePtr &resource) {
 
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  const bool force_no_inline = common::IsDisableRuntimeConfig(common::kRuntimeInline);
+  const bool force_no_inline = runtime::IsDisableRuntimeConfig(runtime::kRuntimeInline);
   context->SetCellReuseLevel(CellReuseLevel::kNoCellReuse);
 
   MS_LOG(INFO) << "Cell reuse(@lazy_inline) actually takes effect.";
@@ -1369,14 +1370,6 @@ bool OptAddAttrWithInlineAction(const ResourcePtr &resource) {
 
 bool VmOptimizeAction(const ResourcePtr &resource) {
   EventMessage::PrintCompileStatusMessage("Start performing graph optimization.");
-#if defined(__linux__) && defined(WITH_BACKEND)
-  if (ps::PSContext::instance()->is_ps_mode()) {
-    (void)kVmPasses.emplace_back(PassItem("server_communication_op_fusion", [](const ResourcePtr &res) -> bool {
-      MS_EXCEPTION_IF_NULL(res);
-      return ps::Util::FuseServerCommOps(res->func_graph());
-    }));
-  }
-#endif
   bool ret;
   auto custom_passes = opt::PassConfigure::Instance().GetPasses();
   if (custom_passes.empty()) {
@@ -1545,7 +1538,7 @@ bool SetModeForControlFlow(const FuncGraphPtr &func_graph, const std::vector<Anf
   (void)graphs.insert(func_graph);
   bool exist_control_flow = ExistControlFlow(func_graph);
   bool exist_func = exist_control_flow && HasIncorporateCall(all_nodes);
-  bool is_ge = common::AnfAlgo::IsBackendGe();
+  bool is_ge = AnfAlgo::IsBackendGe();
   if (exist_func) {
     if (is_ge) {
       MS_LOG(INFO) << "Run graph mode with sub graph sink because graph exist control flow and incorporate call.";
@@ -1644,7 +1637,7 @@ void ProcessCanNotInline(const FuncGraphPtr &func_graph, const std::shared_ptr<M
     MS_LOG(INFO) << "Set no inline because cell reuse graph has switch or nested cell reuse.";
     context_ptr->SetCellReuseLevel(CellReuseLevel::kNoInline);
   }
-  if (!common::IsEnableRuntimeConfig(common::kRuntimeInline)) {
+  if (!runtime::IsEnableRuntimeConfig(runtime::kRuntimeInline)) {
     const auto &all_nodes = TopoSort(func_graph->return_node(), SuccDeeperSimple, AlwaysInclude);
     size_t micro_num = 0;
     for (auto &node : all_nodes) {
@@ -1664,7 +1657,7 @@ void ProcessCanNotInline(const FuncGraphPtr &func_graph, const std::shared_ptr<M
       return;
     }
     MS_LOG(INFO) << "Cell reuse micro num: " << micro_num;
-    auto not_ge = !common::AnfAlgo::IsBackendGe();
+    auto not_ge = !AnfAlgo::IsBackendGe();
     if (micro_num > kLazyInlineThershold && not_ge) {
       MS_LOG(INFO) << "Set no inline because cell reuse micro num is greater than " << kLazyInlineThershold
                    << ", micro num: " << micro_num;
@@ -1734,14 +1727,6 @@ void SetRunMode(const FuncGraphPtr &func_graph, std::string *kbk_reason) {
   if (!SetModeForControlFlow(func_graph, all_nodes)) {
     return;
   }
-
-#if defined(__linux__) && defined(WITH_BACKEND)
-  if (ps::PSContext::instance()->cache_enable()) {
-    MS_LOG(INFO) << "Run graph mode with subgraph sink because PS cache enable.";
-    set_ctx(true, false, false);
-    return;
-  }
-#endif
 
   // GRAPH | normal network and if/for/switch scenario etc : MultiGraph path in MindRT.
   MS_LOG(INFO) << "Run graph mode with multi graph sink.";
@@ -1862,51 +1847,20 @@ bool ExecuteAction(const ResourcePtr &resource) {
   auto backend_type = resource->GetResult(kBuildBackendType).cast<backend::BackendType>();
   auto backend_graph_id = resource->GetResult(kBuildBackendOutput).cast<backend::BackendGraphId>();
   // Construct the graph run function ptr.
-  compile::VmEvalFuncPtr run =
-    std::make_shared<compile::VmEvalFunc>([backend_type, backend_graph_id](const VectorRef &args) -> BaseRef {
-      MS_LOG(DEBUG) << "Execute args size " << args.size();
-      VectorRef outputs;
-      backend::BackendManager::GetInstance().Run(backend_type, backend_graph_id, args, &outputs);
-      MS_LOG(DEBUG) << "out size " << outputs.size();
-      if (outputs.empty()) {
-        return VectorRef();
-      } else {
-        return outputs[0];
-      }
-    });
+  BaseRefPtr run = std::make_shared<VmEvalFunc>([backend_type, backend_graph_id](const VectorRef &args) -> BaseRef {
+    MS_LOG(DEBUG) << "Execute args size " << args.size();
+    VectorRef outputs;
+    backend::BackendManager::GetInstance().Run(backend_type, backend_graph_id, args, &outputs);
+    MS_LOG(DEBUG) << "out size " << outputs.size();
+    if (outputs.empty()) {
+      return VectorRef();
+    } else {
+      return outputs[0];
+    }
+  });
   resource->SetResult(kOutput, run);
   return true;
 }
-
-#if defined(__linux__) && defined(WITH_BACKEND)
-bool DistributedSplitAction(const ResourcePtr &resource) {
-  // Only run this action when the cluster is initialized.
-  if (!distributed::cluster::ClusterContext::instance()->initialized()) {
-    return true;
-  }
-  MS_EXCEPTION_IF_NULL(resource);
-  FuncGraphPtr func_graph = resource->func_graph();
-  auto node = distributed::cluster::ClusterContext::instance()->node();
-  MS_EXCEPTION_IF_NULL(node);
-  auto node_role = distributed::cluster::ClusterContext::instance()->node_role();
-
-  parallel::GraphSplitterPtr splitter =
-    std::make_shared<parallel::GraphSplitter>(func_graph, node->rank_id(), node_role);
-  MS_EXCEPTION_IF_NULL(splitter);
-  splitter->Run();
-  // Renomalize: Infer shape and Set abstract for all nodes in graph.
-  if (func_graph->has_flag(kFlagNeedRenormalize)) {
-    abstract::AbstractBasePtrList args_abs;
-    auto parameters = func_graph->parameters();
-    (void)std::transform(parameters.begin(), parameters.end(), std::back_inserter(args_abs),
-                         [](const AnfNodePtr &p) -> AbstractBasePtr { return p->abstract(); });
-    FuncGraphPtr new_fg = Renormalize(resource, func_graph, args_abs);
-    resource->set_func_graph(new_fg);
-    resource->set_args_abs(args_abs);
-  }
-  return true;
-}
-#endif
 
 // The parallel primitive related valuenode might be partitioned so that its value changes by device,
 // that will result in a synchronization error due to different executing order.
@@ -2152,10 +2106,6 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag,
     (void)actions.emplace_back(std::make_pair(kOptAfterJitGrad, OptAfterJitGrad));
 
 #if defined(__linux__) && defined(WITH_BACKEND)
-    if (!pipeline::IsPhaseExport(phase)) {
-      (void)actions.emplace_back(std::make_pair(kDistributedSplit, DistributedSplitAction));
-    }
-
     if (IsEnableSilentCheck()) {
       // silent check pass, mark nodes which are need for silent check
       (void)actions.emplace_back(std::make_pair(kSilentCheck, SilentCheckAction));

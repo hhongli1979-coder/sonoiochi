@@ -19,12 +19,11 @@
 #include <string>
 #include <unordered_set>
 #include <utility>
-#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
+
 #include "plugin/res_manager/cpu/cpu_mem_manager/cpu_memory_manager.h"
 #include "plugin/device/cpu/optimizer/reg_cpu_const_input_to_attr.h"
 #include "plugin/device/cpu/optimizer/print_value_type.h"
 #include "plugin/device/cpu/hal/hardware/cpu_somas.h"
-#include "plugin/res_manager/cpu/cpu_mem_manager/cpu_hash_table_util.h"
 #ifdef ENABLE_AKG
 #include "plugin/device/cpu/kernel/akg/akg_cpu_kernel_build.h"
 #endif
@@ -293,6 +292,21 @@ DeviceAddressPtr CPUDeviceResManager::CreateDeviceAddress(void *ptr, size_t size
                                                           uint32_t stream_id, const UserDataPtr &user_data) const {
   return cpu_res_manager_->CreateDeviceAddress(ptr, size, shape_vector, format, type_id, device_name, device_id,
                                                stream_id, user_data);
+}
+
+bool CPUDeviceResManager::SyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
+                                   size_t stream_id) const {
+  MS_EXCEPTION_IF_NULL(cpu_res_manager_);
+  return cpu_res_manager_->SyncCopy(dst_device_sync, src_device_sync, stream_id);
+}
+bool CPUDeviceResManager::AsyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
+                                    size_t stream_id, bool keep_src) const {
+  MS_EXCEPTION_IF_NULL(cpu_res_manager_);
+  return cpu_res_manager_->AsyncCopy(dst_device_sync, src_device_sync, stream_id, keep_src);
+}
+bool CPUDeviceResManager::Copy(void *dst, const void *src, uint64_t size, CopyType kind, size_t stream_id) const {
+  MS_EXCEPTION_IF_NULL(cpu_res_manager_);
+  return cpu_res_manager_->Copy(dst, src, size, kind, stream_id);
 }
 
 bool CPUDeviceResManager::LoadCollectiveCommLib() {
@@ -582,6 +596,23 @@ void CPUKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
   kernel::AkgCpuKernelBuilder akg_cpu_kernel_builder;
   (void)akg_cpu_kernel_builder.SingleOpParallelBuild(akg_nodes);
 #endif
+}
+
+std::vector<size_t> CPUKernelExecutor::GetLaunchIgnoredInputAddressIdx(const AnfNodePtr &node) const {
+  MS_EXCEPTION_IF_NULL(node);
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  auto kernel_mod = kernel_info->MutableKernelMod();
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  return kernel_mod->GetLaunchIgnoredInputAddressIdx();
+}
+
+bool CPUKernelExecutor::IsLaunchIgnoredInputAddressIdx(const AnfNodePtr &node, size_t input_idx) const {
+  auto ignored_input_list = GetLaunchIgnoredInputAddressIdx(node);
+  if (std::find(ignored_input_list.begin(), ignored_input_list.end(), input_idx) != ignored_input_list.end()) {
+    return true;
+  }
+  return false;
 }
 
 void CPUKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {

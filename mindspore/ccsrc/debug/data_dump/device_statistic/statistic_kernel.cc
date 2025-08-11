@@ -24,6 +24,9 @@
 #include "debug/data_dump/device_statistic/mem_manager.h"
 #include "include/common/debug/common.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
+#include "runtime/hardware/device_context.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "ir/tensor_new.h"
 
 namespace mindspore {
 
@@ -39,10 +42,20 @@ TensorPtr SyncDeviceToHostTensor(KernelTensorPtr kernel_tensor) {
   auto dtype_id = kernel_tensor->dtype_id();
   const auto &shape_vec = kernel_tensor->GetShapeVector();
 
-  mindspore::tensor::TensorPtr out_tensor = std::make_shared<tensor::Tensor>(dtype_id, shape_vec);
-  auto ret_sync = device_addr->SyncDeviceToHost(UnitSizeInBytes(dtype_id), out_tensor->data_c());
-  if (!ret_sync) {
-    MS_LOG(EXCEPTION) << "Convert format or Copy device mem to host failed";
+  mindspore::tensor::TensorPtr out_tensor = tensor::from_spec(dtype_id, shape_vec, device::DeviceType::kCPU);
+  MS_EXCEPTION_IF_NULL(out_tensor->device_address());
+
+  device::DeviceContextKey host_key = {device::GetDeviceNameByType(device_addr->GetDeviceType()),
+                                       device_addr->device_id()};
+  device::DeviceContext *host_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
+  MS_EXCEPTION_IF_NULL(host_context);
+  MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
+  if (!host_context->device_res_manager_->SyncAllStreams() ||
+      !SyncCopy(out_tensor->device_address(), device_addr, device_addr->stream_id())) {
+    const auto &dst_address = dynamic_cast<device::DeviceAddress *>(out_tensor->device_address().get());
+    MS_EXCEPTION_IF_NULL(dst_address);
+    MS_LOG(EXCEPTION) << "Convert format or Copy device mem to host failed, from device address:"
+                      << device_addr->ToString() << " to:" << dst_address->ToString();
   }
   return out_tensor;
 }

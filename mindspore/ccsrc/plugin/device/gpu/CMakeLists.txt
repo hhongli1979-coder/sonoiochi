@@ -40,7 +40,7 @@ if(MSVC)
 target_link_options(mindspore_gpu PRIVATE /FORCE:UNRESOLVED)
 endif()
 target_link_libraries(mindspore_gpu PRIVATE mindspore_ms_backend mindspore_core mindspore_ops mindspore_common
-    mindspore_res_manager mindspore_gpu_res_manager mindspore_profiler mindspore_backend_common)
+    mindspore_hardware mindspore_gpu_res_manager mindspore_profiler mindspore_backend_common)
 target_link_libraries(mindspore_gpu PRIVATE -Wl,--no-as-needed mindspore_pyboost -Wl,--as-needed)
 target_link_libraries(mindspore_gpu PRIVATE -Wl,--whole-archive mindspore_ops_gpu -Wl,--no-whole-archive)
 target_link_libraries(mindspore_gpu PRIVATE mindspore::securec)
@@ -51,7 +51,7 @@ if(ENABLE_CPU)
     if(NOT WIN32)
         target_link_libraries(mindspore_gpu PRIVATE mindspore::ssl mindspore::crypto)
         target_link_libraries(mindspore_gpu PRIVATE mindspore::event mindspore::event_pthreads
-            mindspore::event_openssl -Wl,--no-as-needed mindspore::event_core ps_cache)
+            mindspore::event_openssl -Wl,--no-as-needed mindspore::event_core)
     endif()
 endif()
 if(ENABLE_GPU)
@@ -80,10 +80,6 @@ if(ENABLE_GPU)
             ${CUDA_PATH}/lib64/libcusparse.so
             ${CUDA_PATH}/lib64/libnvrtc.so
             )
-    endif()
-
-    if(CMAKE_SYSTEM_NAME MATCHES "Linux" AND ${CUDA_VERSION} VERSION_GREATER "11.0")
-        target_link_libraries(mindspore_gpu PRIVATE gpu_hash_table)
     endif()
 endif()
 

@@ -48,10 +48,6 @@
 
         在图模式下使用，用于标识是否使用自定义的反向传播函数。
 
-    .. py:method:: compiled
-        :property:
-
-        在图模式下使用，用于标记 `Cell` 是否已被编译。
 
     .. py:method:: buffers(recurse: bool = True)
 
@@ -114,6 +110,11 @@
         返回：
             Object类型，执行的结果。
 
+    .. py:method:: compiled
+        :property:
+
+        在图模式下使用，用于标记 `Cell` 是否已被编译。
+    
     .. py:method:: construct(*args, **kwargs)
 
         定义要执行的计算逻辑。所有子类都必须重写此方法。
@@ -133,18 +134,6 @@
         在原有描述基础上扩展Cell的描述。
 
         若需要在print时输出个性化的扩展信息，请在您的网络中重新实现此方法。
-
-    .. py:method:: flatten_weights(fusion_size=0)
-
-        重置权重参数（即可训练参数）使用的数据内存，让这些参数按数据类型分组使用连续内存块。
-
-        .. note::
-            默认情况下，具有相同数据类型的参数会使用同一个连续内存块。但对于某些具有大量参数的模型，
-            将一个大的连续内存块分为多个小一点的内存块，有可能提升性能，对于这种情况，
-            可以通过 `fusion_size` 参数来限制最大连续内存块的的大小。
-
-        参数：
-            - **fusion_size** (int) - 最大连续内存块的大小（以字节为单位）， ``0`` 表示不限制大小。默认值： ``0`` 。
 
     .. py:method:: generate_scope()
 
@@ -719,18 +708,6 @@
 
         参数：
             - **jit_config** (JitConfig) - Cell的Jit配置信息。详情请参考 :class:`mindspore.JitConfig` 。
-
-    .. py:method:: set_param_ps(recurse=True, init_in_server=False)
-
-        设置可训练参数是否由参数服务器更新，以及是否在服务器上初始化可训练参数。
-
-        .. note::
-            只在运行的任务处于参数服务器模式时有效。
-            只支持在图模式下调用。
-
-        参数：
-            - **recurse** (bool) - 是否设置子网络的可训练参数。默认值： ``True`` 。
-            - **init_in_server** (bool) - 是否在服务器上初始化由参数服务器更新的可训练参数。默认值： ``False`` 。
 
     .. py:method:: set_train(mode=True)
 

@@ -3623,7 +3623,7 @@ REG_BPROP_BUILDER("DropoutDoMask").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib
   return {ib->Emit("DropoutDoMask", {dout, y, keep_prob}), ib->OutZeros(y), ib->OutZeros(keep_prob)};
 });
 
-REG_BPROP_BUILDER("ReluGrad").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("ReluGrad").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
   auto y = ib->GetInput(i1);
   auto dout = ib->GetInput(i3);
   auto dgrad = ib->ReluGrad(dout, y);
@@ -4038,7 +4038,12 @@ REG_BPROP_BUILDER("SparseSoftmaxCrossEntropyWithLogitsV2").FreeUselessValues_IO(
   return {grad, ib->OutZeros(labels)};
 });
 
-REG_BPROP_BUILDER("PadV3").SetUnusedInputs({i0, i1, i3}).SetBody(BODYFUNC(ib) {
+void FreeTensorsOfPadV3(const PynativeCallback &cb) {
+  cb.FreeInputDeviceAddress({i0});
+  cb.FreeOutputDeviceAddress({i0});
+}
+
+REG_BPROP_BUILDER("PadV3").FreeUselessValues(FreeTensorsOfPadV3).SetBody(BODYFUNC(ib) {
   auto paddings = ib->GetInput(i1);
   bool has_constant_values = ib->GetInputs().size() == i5;
   auto dout = has_constant_values ? ib->GetInput(i4) : ib->GetInput(i3);

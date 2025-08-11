@@ -26,9 +26,12 @@
 #include "include/common/utils/ms_device_shape_transfer.h"
 #include "utils/ms_context.h"
 #include "utils/trace_base.h"
+#include "runtime/hardware/device_context.h"
+#include "runtime/hardware/device_context_manager.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_h.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_i.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "ir/tensor_new.h"
 
 namespace mindspore::debug {
 constexpr int kSummaryGetItem = 2;
@@ -105,17 +108,23 @@ void Summary::SummaryTensor(KernelGraph *graph) {
   for (const auto &output_item : summary_outputs) {
     auto node = output_item.second.first;
     size_t index = IntToSize(output_item.second.second);
-    auto address = AnfAlgo::GetOutputAddr(node, index, false);
+    auto address = AnfAlgo::GetMutableOutputAddr(node, index, false);
     auto kt = AnfAlgo::GetOutputKernelTensor(node, index, false);
     auto shape = kt->GetShapeVector();
     TypeId type_id = kt->dtype_id();
-    tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(type_id, shape);
+    tensor::TensorPtr tensor = tensor::from_spec(type_id, shape, device::DeviceType::kCPU);
     MS_EXCEPTION_IF_NULL(address);
     if (!address->GetPtr()) {
       continue;
     }
-    if (!address->SyncDeviceToHost(AnfAlgo::GetRuntimePaddingShape(node, index), LongToSize(tensor->data().nbytes()),
-                                   tensor->data_type(), tensor->data_c())) {
+    device::DeviceContextKey host_key = {device::GetDeviceNameByType(address->GetDeviceType()), address->device_id()};
+    device::DeviceContext *host_context =
+      device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
+    MS_EXCEPTION_IF_NULL(host_context);
+    MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
+    MS_EXCEPTION_IF_NULL(tensor->device_address());
+    if (!host_context->device_res_manager_->SyncAllStreams() ||
+        !SyncCopy(tensor->device_address(), address, address->stream_id())) {
       MS_LOG(ERROR) << "Failed to sync output from device to host.";
     }
     tensor->set_sync_status(kNoNeedSync);
@@ -144,7 +153,7 @@ void Summary::SetSummaryNodes(KernelGraph *graph) {
   auto apply_list = TopoSort(graph->get_return());
   for (auto &n : apply_list) {
     MS_EXCEPTION_IF_NULL(n);
-    if (AnfAlgo::IsSummaryNode(n)) {
+    if (common::AnfAlgo::IsSummaryNode(n)) {
       auto cnode = n->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(cnode);
       if (cnode->size() <= kSummaryGetItem) {

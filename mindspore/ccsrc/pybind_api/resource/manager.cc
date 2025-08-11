@@ -43,14 +43,12 @@
 #include "include/common/debug/dump_proto.h"
 #include "pipeline/jit/ps/fallback.h"
 #include "pipeline/jit/ps/debug/trace.h"
-#include "backend/common/session/executor_manager.h"
 #include "backend/common/session/session_factory.h"
 #include "backend/backend_manager/backend_manager.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
 #include "runtime/graph_scheduler/execution_order_check/kernel_cache.h"
 #include "runtime/pynative/op_executor.h"
-#include "runtime/device/stream_synchronizer.h"
 #include "runtime/graph_scheduler/pipeline/runtime_pipeline.h"
 #include "debug/profiler/profiler.h"
 #include "include/backend/distributed/collective/collective_manager.h"
@@ -64,14 +62,14 @@
 
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "abstract/abstract_value.h"
+#ifdef ENABLE_DEBUGGER
+#include "include/backend/debug/debugger/debugger.h"
+#endif
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/constants.h"
 #include "include/backend/distributed/ps/util.h"
-#include "include/backend/distributed/ps/ps_cache/ps_data_prefetch.h"
 #include "include/backend/distributed/cluster/cluster_context.h"
-#include "runtime/graph_scheduler/embedding_cache_scheduler.h"
 #include "include/backend/distributed/ps/ps_context.h"
-#include "include/backend/distributed/embedding_cache/data_queue_manager.h"
 #endif
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/graph_recorder.h"
@@ -92,7 +90,6 @@ void MemoryRecycle() {
   mindspore::RDR::ResetRecorder();
 #endif
   pipeline::ReclaimOptimizer();
-  session::ExecutorManager::Instance().ClearDoneTasks();
   ad::g_k_prims.clear();
   ad::PrimBpropOptimizer::GetPrimBpropOptimizerInst().Clear();
   abstract::AnalysisResultCacheMgr::GetInstance().Clear();
@@ -135,10 +132,6 @@ void ClearResPart1() {
   runtime::ProfilerAnalyzer::GetInstance().Clear();
   opt::PassConfigure::Instance().Clear();
 
-  MS_LOG(INFO) << "Start Finalize StreamSynchronizer...";
-  device::StreamSynchronizer::GetInstance()->Finalize();
-  MS_LOG(INFO) << "End Finalize StreamSynchronizer...";
-
   PrimitivePy::ClearHookRes();
   ad::g_k_prims.clear();
   ad::PrimBpropOptimizer::GetPrimBpropOptimizerInst().Clear();
@@ -160,7 +153,6 @@ void ClearResPart2() {
   ConfigManager::GetInstance().ResetIterNum();
   MS_LOG(INFO) << "End clear ConfigManager.";
 
-  session::ExecutorManager::Instance().Clear();
   device::HalResManager::GetInstance().Clear();
 
   MS_LOG(INFO) << "Start clear BackendManager...";

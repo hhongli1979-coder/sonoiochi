@@ -28,8 +28,8 @@
 
 #include "async/spinlock.h"
 #include "ir/device_event.h"
-#include "runtime/device/res_manager/hal_res_base.h"
-#include "runtime/device/res_manager/utils/visible.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware/visible.h"
 
 namespace mindspore {
 namespace device {
@@ -39,9 +39,9 @@ using TaskIdOnStreamManagerPtr = std::shared_ptr<TaskIdOnStreamManager>;
 class EventPool;
 using EventPoolPtr = std::shared_ptr<EventPool>;
 
-class RES_EXPORT MultiStreamController {
+class RUNTIME_HARDWARE_EXPORT MultiStreamController {
  public:
-  explicit MultiStreamController(HalResBase *device_res_base);
+  explicit MultiStreamController(DeviceResManager *device_res_base);
 
   MultiStreamController(const MultiStreamController &) = delete;
   MultiStreamController &operator=(const MultiStreamController &) = delete;
@@ -79,7 +79,7 @@ class RES_EXPORT MultiStreamController {
   std::unordered_map<uint32_t, std::mutex> stream_mutexes_;
   EventPoolPtr event_pool_;
 
-  HalResBase *device_res_base_;
+  DeviceResManager *device_res_base_;
   SpinLock lock_;
 };
 using MultiStreamControllerPtr = std::shared_ptr<MultiStreamController>;

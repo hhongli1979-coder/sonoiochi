@@ -199,10 +199,12 @@ void HostQueueDataSourceActor::AddCopyDataCallBack(
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
-  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
-  MS_EXCEPTION_IF_NULL(res_manager);
-  auto callback_ret = res_manager->LaunchCallback(callback_func, kernel_tensors[0]->device_address()->stream_id());
+  device::DeviceContextKey host_key = {device_name, device_id};
+  device::DeviceContext *host_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
+  MS_EXCEPTION_IF_NULL(host_context);
+  MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
+  auto callback_ret =
+    host_context->device_res_manager_->LaunchCallback(callback_func, kernel_tensors[0]->device_address()->stream_id());
   if (!callback_ret) {
     MS_LOG(EXCEPTION) << "Async Copy memory launch callback failed";
   }
@@ -215,10 +217,10 @@ void CopyHostTensorToKernelTensor(const tensor::TensorPtr &host_tensor, const ke
   MS_EXCEPTION_IF_NULL(host_tensor);
   MS_EXCEPTION_IF_NULL(kernel_tensor);
   MS_EXCEPTION_IF_NULL(context);
-  auto device_tensor = kernel_tensor->device_address().get();
+  auto device_tensor = kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(device_tensor);
   // No used device address need skip.
-  if (TEST_FLAG(device_tensor->flag(), device::kDeviceAddressFlagNotUsed)) {
+  if (TEST_FLAG(kernel_tensor->flag(), device::kDeviceAddressFlagNotUsed)) {
     device_tensor->IncreaseNewRefCount("data source actor");
     MS_LOG(DEBUG) << "Data source actor input kernel tensor is not used:" << kernel_tensor->ToString();
     return;
@@ -230,15 +232,18 @@ void CopyHostTensorToKernelTensor(const tensor::TensorPtr &host_tensor, const ke
     if (tensor_device_address->GetPtr() == device_tensor->GetPtr()) {
       return;
     }
-    if (!Copy(device_tensor, tensor_device_address.get())) {
+    if (!SyncAllStreamForDeviceAddress(
+          device_tensor->GetDeviceType() == device::DeviceType::kCPU ? tensor_device_address : device_tensor) ||
+        !SyncCopy(device_tensor, tensor_device_address, kDefaultStreamIndex)) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "Copy data failed.");
     }
     return;
   }
-  if (host_tensor->data_ptr() == nullptr && device_tensor->GetSize() == 0) {
+  if (host_tensor->device_address() == nullptr && device_tensor->GetSize() == 0) {
     MS_LOG(INFO) << "Empty tuple sync";
     return;
   }
+  MS_EXCEPTION_IF_NULL(node_index.first);
   if (common::AnfAlgo::HasAbstractRef(node_index.first)) {
     MS_LOG(DEBUG) << "Set device address:" << kernel_tensor->device_address()->ToString()
                   << " to host tensor:" << host_tensor->ToString()
@@ -248,14 +253,12 @@ void CopyHostTensorToKernelTensor(const tensor::TensorPtr &host_tensor, const ke
   }
   if (enable_async_copy) {
     MS_LOG(INFO) << "Node : " << node_index.first->DebugString();
-    if (!device_tensor->AsyncHostToDevice(LongToSize(host_tensor->data().nbytes()), host_tensor->data_type(),
-                                          host_tensor->data_ptr()->data())) {
+    if (!AsyncCopy(device_tensor, host_tensor->device_address(), kDefaultStreamIndex)) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "SyncHostToDevice failed.");
     }
   } else {
-    if (!device_tensor->SyncHostToDevice(AnfAlgo::GetRuntimePaddingShape(node_index.first, node_index.second),
-                                         LongToSize(host_tensor->data().nbytes()), host_tensor->data_type(),
-                                         host_tensor->device_info().host_format_, host_tensor->data_ptr())) {
+    if (!SyncAllStreamForDeviceAddress(device_tensor) ||
+        !SyncCopy(device_tensor, host_tensor->device_address(), kDefaultStreamIndex)) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "SyncHostToDevice failed.");
     }
   }
@@ -289,8 +292,7 @@ void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<KernelTensor> *cons
                                       "The length of host tensors is not equal to the length of kernel tensors.");
   }
 
-  static const std::string kSyncCopyInput = "sync_copy_input";
-  static bool sync_copy_input = common::IsEnableRuntimeConfig(kSyncCopyInput);
+  static bool sync_copy_input = runtime::IsEnableRuntimeConfig(runtime::kRuntimeSyncCopyInput);
   // Copy data from host tensor to device tensor.
   uint64_t start_time = 0;
   PROFILER_START(start_time);
@@ -349,7 +351,9 @@ void HostQueueDataSourceActor::ReleaseData() {
     if (!AnfAlgo::OutputAddrExist(data_node_with_index.first, data_node_with_index.second)) {
       continue;
     }
-    auto old_address = AnfAlgo::GetMutableOutputAddr(data_node_with_index.first, data_node_with_index.second);
+    auto old_kernel_tensor = AnfAlgo::GetOutputKernelTensor(data_node_with_index.first, data_node_with_index.second);
+    MS_EXCEPTION_IF_NULL(old_kernel_tensor);
+    auto old_address = old_kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(old_address);
     if (old_address->GetPtr() == nullptr) {
       // The Address memory is already freed.
@@ -362,7 +366,6 @@ void HostQueueDataSourceActor::ReleaseData() {
       MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
         << "Create device tensor:" << new_address << " type:" << new_address->type_id();
       new_address->set_new_ref_count(old_address->new_ref_count());
-      new_address->set_flag(old_address->flag());
       new_address->set_ptr(nullptr);
       auto [node, index] = old_address->GetNodeIndex();
       new_address->SetNodeIndex(node, index);

@@ -27,12 +27,12 @@
 #include <mutex>
 #include <vector>
 #include "runtime/hardware/device_context.h"
-#include "include/backend/visible.h"
 #include "include/common/pybind_api/api_register.h"
+#include "runtime/hardware/visible.h"
 
 namespace mindspore {
 namespace plugin_loader {
-class BACKEND_COMMON_EXPORT PluginLoader {
+class RUNTIME_HARDWARE_EXPORT PluginLoader {
  public:
   static bool LoadDynamicLib(const std::string &plugin_file, std::map<std::string, void *> *all_handles,
                              std::stringstream *err_msg, const bool gpu_env = false);
@@ -45,15 +45,16 @@ class BACKEND_COMMON_EXPORT PluginLoader {
 }  // namespace plugin_loader
 
 namespace device {
+class MultiStreamController;
 using DeviceContextCreator = std::function<std::shared_ptr<DeviceContext>(const DeviceContextKey &)>;
-
+using MultiStreamControllerPtr = std::shared_ptr<MultiStreamController>;
 // This callback registers stateless functions to _c_expression. It is set by different device contexts.
 using RegisterStatelessFuncCb = std::function<void(py::module *m)>;
 
-BACKEND_COMMON_EXPORT const DeviceContext *FetchRealDeviceContext(const AnfNodePtr &node,
-                                                                  const DeviceContext *device_context);
+RUNTIME_HARDWARE_EXPORT const DeviceContext *FetchRealDeviceContext(const AnfNodePtr &node,
+                                                                    const DeviceContext *device_context);
 
-class BACKEND_COMMON_EXPORT DeviceContextManager {
+class RUNTIME_HARDWARE_EXPORT DeviceContextManager {
  public:
   ~DeviceContextManager() = default;
   static DeviceContextManager &GetInstance();
@@ -63,6 +64,7 @@ class BACKEND_COMMON_EXPORT DeviceContextManager {
   // The difference between this method and 'GetOrCreateDeviceContext' is this method only query device context by
   // device target(without device id) since MindSpore only supports 'single process, single device'.
   DeviceContextPtr GetDeviceContext(const std::string &device_target);
+  MultiStreamControllerPtr &GetMultiStreamController(const std::string &device_name);
   void UpdateDeviceContextKey(const DeviceContextKey &old_key, const DeviceContextKey &new_key);
   void ClearDeviceContexts();
   void ChildAfterFork();
@@ -97,9 +99,13 @@ class BACKEND_COMMON_EXPORT DeviceContextManager {
 
   // Backend name->register stateless functions callback.
   std::map<std::string, RegisterStatelessFuncCb> register_func_cbs_;
+
+  // Since multi device is not supported currently, here use device target type to improve performance.
+  // Device target type : 0, 1, 2, 3, and real device support : 'GPU' 'Ascend' 'CPU'.
+  std::map<std::string, MultiStreamControllerPtr> multi_stream_controllers_;
 };
 
-class BACKEND_COMMON_EXPORT DeviceContextRegister {
+class RUNTIME_HARDWARE_EXPORT DeviceContextRegister {
  public:
   DeviceContextRegister(const std::string &device_name, DeviceContextCreator &&runtime_creator) {
     DeviceContextManager::GetInstance().Register(device_name, std::move(runtime_creator));
@@ -113,7 +119,7 @@ class BACKEND_COMMON_EXPORT DeviceContextRegister {
       return std::make_shared<DEVICE_CONTEXT_CLASS>(device_context_key); \
     })
 
-class BACKEND_COMMON_EXPORT StatelessFuncCbRegister {
+class RUNTIME_HARDWARE_EXPORT StatelessFuncCbRegister {
  public:
   StatelessFuncCbRegister(const std::string &device_name, const RegisterStatelessFuncCb &func) {
     DeviceContextManager::GetInstance().SetRegisterDeviceStatelessFuncCb(device_name, func);

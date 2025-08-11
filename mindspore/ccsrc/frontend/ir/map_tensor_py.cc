@@ -18,11 +18,11 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include "ir/tensor_new.h"
 #include "pybind11/pytypes.h"
 #include "frontend/ir/tensor_py.h"
 #include "include/common/pybind_api/api_register.h"
 #include "include/common/utils/python_adapter.h"
-#include "mindspore/ccsrc/include/backend/distributed/embedding_cache/embedding_cache_utils.h"
 #include "pipeline/jit/ps/parse/parse_base.h"
 #include "utils/hash_set.h"
 #include "utils/log_adapter.h"
@@ -95,16 +95,7 @@ std::tuple<py::array, py::array, py::array, bool> MapTensorPy::ExportSliceAsNump
 
 std::tuple<py::array, py::array, py::array, bool> MapTensorPy::ExportPersistentSliceAsNumpy(
   const MapTensorPtr &map_tensor, int32_t param_key, bool incremental) {
-  MS_EXCEPTION_IF_NULL(map_tensor);
-  bool last_slice = false;
-  auto storage = embedding_storage_manager.Get(param_key);
-  MS_EXCEPTION_IF_NULL(storage);
-  auto slice_data = storage->ExportSlice(incremental, &last_slice);
-  map_tensor->TransExportDataToTensor(slice_data);
-
-  return std::make_tuple(TensorPybind::AsNumpy(*(map_tensor->key_tensor())),
-                         TensorPybind::AsNumpy(*(map_tensor->value_tensor())),
-                         TensorPybind::AsNumpy(*(map_tensor->status_tensor())), last_slice);
+  return {};
 }
 
 static py::object PyMapTensorGetKeys(const MapTensorPtr &map_tensor) {
@@ -147,9 +138,10 @@ void RegMapTensor(const py::module *m) {
                      const py::object &permit_filter_obj, const py::object &evict_filter_obj) {
            auto key_tensor_ori = ConvertPyObject2TensorPyType(key_tensor);
            auto value_tensor_ori = ConvertPyObject2TensorPyType(value_tensor);
-           auto key_tensor_ptr = std::make_shared<tensor::Tensor>(key_tensor_ori->value.GetTensor().get());
-           auto value_tensor_ptr = std::make_shared<tensor::Tensor>(value_tensor_ori->value.GetTensor().get());
-           auto status_tensor_ptr = std::make_shared<Tensor>(kNumberTypeInt, key_tensor_ori->value.GetShape());
+           auto key_tensor_ptr = std::make_shared<tensor::Tensor>(*key_tensor_ori->value.GetTensor());
+           auto value_tensor_ptr = std::make_shared<tensor::Tensor>(*value_tensor_ori->value.GetTensor());
+           auto status_tensor_ptr =
+             tensor::from_spec(kNumberTypeInt, key_tensor_ori->value.GetShape(), device::DeviceType::kCPU);
            auto value_dtype = value_tensor_ptr->Dtype();
            ValuePtr default_value = ConvertMapTensorDefaultValue(default_value_obj, value_dtype);
            ValuePtr permit_filter_value = ConvertMapTensorFilterValue(permit_filter_obj);

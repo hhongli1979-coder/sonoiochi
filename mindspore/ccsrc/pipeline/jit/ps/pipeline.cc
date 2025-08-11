@@ -26,8 +26,6 @@
 #include <unordered_map>
 #include <functional>
 
-#include "backend/graph_compiler/transform.h"
-
 #include "pybind_api/pybind_patch.h"
 #include "pybind11/pybind11.h"
 #include "pipeline/jit/ps/action.h"
@@ -54,17 +52,14 @@
 #include "include/common/debug/dump_proto.h"
 #include "pipeline/jit/ps/fallback.h"
 #include "include/common/debug/draw.h"
-#include "backend/common/session/executor_manager.h"
+#include "backend/ms_backend/graph_partition.h"
 #include "backend/backend_manager/backend_manager.h"
+#include "runtime/device/res_manager/utils/utils.h"
+#include "runtime/hardware/device_context.h"
+#include "runtime/hardware/device_context_manager.h"
 #include "include/backend/distributed/init.h"
 #include "debug/profiler/profiling.h"
 #include "debug/profiler/profiler.h"
-
-#if defined(__linux__) && defined(WITH_BACKEND)
-
-#include "include/backend/distributed/ps/ps_context.h"
-#include "include/backend/distributed/embedding_cache/data_queue_manager.h"
-#endif
 
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/graph_recorder.h"
@@ -344,7 +339,7 @@ void ResetId(const ResourcePtr &resource) {
 #endif
   mindspore::id_generator::reset_id();
   const auto &all_nodes = TopoSort(resource->func_graph()->get_return(), SuccDeeperSimple);
-  auto ge_mode = common::AnfAlgo::IsBackendGe();
+  auto ge_mode = AnfAlgo::IsBackendGe();
   for (const auto &node : all_nodes) {
     if (node != nullptr && node->isa<CNode>()) {
       const auto &cnode = node->cast<CNodePtr>();
@@ -740,12 +735,6 @@ bool InitExecDataset(const std::string &queue_name, int64_t iter_num, int64_t ba
 bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batch_size,
                        const std::vector<TypePtr> &types, const std::vector<std::vector<int64_t>> &shapes,
                        const std::vector<int64_t> &input_indexes, bool need_run) {
-#if defined(__linux__) && defined(WITH_BACKEND)
-  if (ps::PSContext::instance()->is_ps_mode() && ps::PSContext::instance()->cache_enable() &&
-      !ps::PSContext::instance()->is_worker()) {
-    return true;
-  }
-#endif
   PROF_START(InitExecDatasetVm);
   MS_LOG(INFO) << "Start InitDataSet Entry";
   mindspore::python_adapter::set_python_env_flag(true);
@@ -787,16 +776,11 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
   mindspore::RDR::ResetRecorder();
 #endif
 
-  compile::SetMindRTEnable();
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
+  MS_LOG(DEBUG) << "Enable mindRT.";
+  context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, true);
   context_ptr->Refresh();
-
-#if defined(__linux__) && defined(WITH_BACKEND)
-  if (ps::PSContext::instance()->is_worker() && ps::PSContext::instance()->cache_enable()) {
-    distributed::DataQueueManager::GetInstance().CreateDataQueue(queue_name, size, 128);
-  }
-#endif
 
   VectorRef args;
   if (need_run) {
@@ -855,7 +839,6 @@ void FinalizeHccl() {
     return;
   }
 #endif
-  session::ExecutorManager::Instance().Clear();
   device::DeviceContextManager::GetInstance().ClearDeviceContexts();
   device::DeviceContextManager::GetInstance().UnloadPlugin();
 }
@@ -1154,16 +1137,24 @@ void SwapCache(const py::object &host_, const py::object &device_, const py::obj
   MS_EXCEPTION_IF_NULL(device_ptr);
 
   auto block_mapping_data = reinterpret_cast<int64_t *>(block_mapping->data_c());
+  device::DeviceContextKey host_key = {device::GetDeviceNameByType(device_addr->GetDeviceType()),
+                                       device_addr->device_id()};
+  device::DeviceContext *host_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
+  MS_EXCEPTION_IF_NULL(host_context);
+  MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
+
+  host_context->device_res_manager_->SyncAllStreams();
   for (size_t i = 0; i < LongToSize(block_mapping_shape[0]); i++) {
     int64_t src_block_num = block_mapping_data[num_two * i];
     int64_t dst_block_num = block_mapping_data[num_two * i + kIndex1];
     size_t src_block_offset = LongToSize(src_block_num) * block_size_in_bytes;
     size_t dst_block_offset = LongToSize(dst_block_num) * block_size_in_bytes;
-
     if (is_device_to_host) {
-      device_addr->CopyDeviceToHost(host_ptr + dst_block_offset, device_ptr + src_block_offset, block_size_in_bytes);
+      host_context->device_res_manager_->Copy(host_ptr + dst_block_offset, device_ptr + src_block_offset,
+                                              block_size_in_bytes, device::CopyType::kD2H, device_addr->stream_id());
     } else {
-      device_addr->CopyHostToDevice(device_ptr + dst_block_offset, host_ptr + src_block_offset, block_size_in_bytes);
+      host_context->device_res_manager_->Copy(device_ptr + dst_block_offset, host_ptr + src_block_offset,
+                                              block_size_in_bytes, device::CopyType::kH2D, device_addr->stream_id());
     }
   }
 }

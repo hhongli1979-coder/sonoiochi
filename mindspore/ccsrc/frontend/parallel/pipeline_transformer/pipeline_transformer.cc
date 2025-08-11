@@ -40,9 +40,9 @@
 #include "frontend/parallel/graph_util/graph_info.h"
 #include "frontend/parallel/graph_util/pipeline_split_utils.h"
 #include "frontend/parallel/step_parallel_utils.h"
-#include "frontend/parallel/graph_util/graph_splitter.h"
 #include "frontend/parallel/tensor_layout/shared_parameter.h"
 #include "frontend/parallel/strategy_utils.h"
+#include "frontend/parallel/graph_util/graph_utils.h"
 #include "ir/anf.h"
 #include "ir/graph_utils.h"
 #include "include/common/utils/comm_manager.h"
@@ -922,22 +922,6 @@ AnfNodeIndexSet PipelineTransformer::GetParameterLoadUsers(const AnfNodePtr &nod
     }
   }
   return users;
-}
-
-static bool IsFreezedGradGraph(const AnfNodePtr &node) {
-  if (!node->isa<CNode>()) {
-    return false;
-  }
-  auto cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  if (IsValueNode<FuncGraph>(cnode->input(0))) {
-    auto graph = GetValueNode<FuncGraphPtr>(cnode->input(0));
-    MS_EXCEPTION_IF_NULL(graph);
-    if (graph->has_flag(FREEZE)) {
-      return true;
-    }
-  }
-  return false;
 }
 
 std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> PipelineTransformer::HandleSharedParameter() {

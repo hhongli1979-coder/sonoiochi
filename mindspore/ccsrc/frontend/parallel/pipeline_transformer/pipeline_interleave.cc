@@ -40,7 +40,7 @@
 #include "frontend/parallel/graph_util/graph_info.h"
 #include "frontend/parallel/graph_util/pipeline_split_utils.h"
 #include "frontend/parallel/step_parallel_utils.h"
-#include "frontend/parallel/graph_util/graph_splitter.h"
+#include "frontend/parallel/graph_util/graph_utils.h"
 #include "ir/anf.h"
 #include "ir/graph_utils.h"
 #include "ir/func_graph_cloner.h"
@@ -736,7 +736,8 @@ void PipelineInterleave::InsertSendReceiveForParameter(const AnfNodePtr &param, 
   send->AddPrimalAttr(CHUNK, MakeValue(chunk));
   send->AddPrimalAttr(STAGE, MakeValue(src_stage));
   send->AddPrimalAttr(ORDER, MakeValue(order));
-
+  auto is_freeze = IsFreezedGradGraph(param);
+  send->AddPrimalAttr(FREEZE, MakeValue(is_freeze));
   attr_rank = std::make_pair(SRC_RANK, MakeValue(src_stage));
   auto shape_type_pair = GetShapeType(param, {1}, 0);
   Attr attr_shape = std::make_pair(SHAPE, shape_type_pair.first);
@@ -981,10 +982,16 @@ void PipelineInterleave::InsertSendReceive(const AnfNodePtr &node, const AnfNode
   auto send = graph->NewCNode(send_input);
   send->set_user_data<NodeStageInfo>(node_stage_info);
   send->set_abstract(node->abstract());
+  if (!is_vpp_ && node_stage_info->chunk() >= 1) {
+    is_vpp_ = true;
+  }
   send->AddPrimalAttr(CHUNK, MakeValue(node_stage_info->chunk()));
   send->AddPrimalAttr(STAGE, MakeValue(node_stage_info->stage()));
   send->AddPrimalAttr(ORDER, MakeValue(order));
   send->AddPrimalAttr(V_SHAPE, MakeValue(is_v_shape));
+
+  auto is_freeze = IsFreezedGradGraph(node);
+  send->AddPrimalAttr(FREEZE, MakeValue(is_freeze));
 
   attr_rank = std::make_pair(SRC_RANK, MakeValue(node_stage));
   auto shape_type_pair = GetShapeType(node, {1}, 0);
@@ -1004,10 +1011,14 @@ void PipelineInterleave::InsertSendReceive(const AnfNodePtr &node, const AnfNode
   recv_prim->set_attr(SRC_GLOBAL_RANK, MakeValue(rank_list[node_stage]));
   recv->set_abstract(node->abstract());
   recv->set_user_data<NodeStageInfo>(user_node_stage_info);
+  if (!is_vpp_ && node_stage_info->chunk() >= 1) {
+    is_vpp_ = true;
+  }
   recv->AddPrimalAttr(CHUNK, MakeValue(user_node_stage_info->chunk()));
   recv->AddPrimalAttr(STAGE, MakeValue(user_node_stage_info->stage()));
   recv->AddPrimalAttr(ORDER, MakeValue(order));
   recv->AddPrimalAttr(V_SHAPE, MakeValue(is_v_shape));
+  recv->AddPrimalAttr(FREEZE, MakeValue(is_freeze));
   auto micro = user_node->cast<CNodePtr>()->GetPrimalAttr(MICRO);
   if (micro != nullptr) {
     recv->AddPrimalAttr(MICRO, micro);
@@ -1183,6 +1194,13 @@ void PipelinePostProcess::ModifyParameterList() {
   manager_->SetParameters(root_, parameter_list);
 }
 
+void PipelineInterleave::SetScheduler() {
+  if (!is_vpp_) {
+    const auto parallel_context = parallel::ParallelContext::GetInstance();
+    parallel_context->set_pipeline_scheduler(parallel::kPipelineSeqpipe);
+  }
+}
+
 void PipelineInterleave::CutBorder() {
   CreateSendReceiveGroup();
   MS_EXCEPTION_IF_NULL(shared_cell_);
@@ -1211,6 +1229,7 @@ void PipelineInterleave::CutBorder() {
   }
   HandleSharedParam(&order);
   RemoveMonadNode();
+  SetScheduler();
 }
 
 AnfNodePtr PipelinePostProcess::GetZeroOutputs(const FuncGraphPtr &graph) {
@@ -1364,6 +1383,9 @@ AnfNodePtr PipelinePostProcess::GenNewNodeFromOld(const AnfNodePtr &node, const 
   }
   new_node->set_primal_attrs(old->primal_attrs());
   new_node->AddPrimalAttr(ORDER, MakeValue(sr_tag));
+  if (old->HasPrimalAttr(FREEZE)) {
+    new_node->AddPrimalAttr(FREEZE, old->GetPrimalAttr(FREEZE));
+  }
   return new_node;
 }
 
@@ -1933,12 +1955,12 @@ bool PipelineInterleave::IsNoUpdateParameterStage(const int64_t stage) {
 }
 
 void PipelineInterleave::FreezeGradient() {
-  if (IsNoUpdateParameterStage(0)) {
-    MS_LOG(EXCEPTION) << "Stage 0 should has at least 1 trainable parameter. but got none. "
-                      << "One possible cause is that the @lazy_inline decorator is misplaced.";
-  }
   auto node_users_map = manager_->node_users();
   if (IsNoUpdateParameterStage(stage_) && is_train_) {
+    if (stage_ == 0) {
+      MS_LOG(EXCEPTION) << "Stage 0 should has at least 1 trainable parameter. but got none. "
+                        << "One possible cause is that the @lazy_inline decorator is misplaced.";
+    }
     root_->set_flag(NO_UPDATE, true);
     auto nodes = root_->nodes();
     for (auto &node : nodes) {

@@ -19,10 +19,12 @@
 #include "abstract/abstract_value.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
+#include "include/common/runtime_conf/runtime_env.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "runtime/graph_scheduler/execution_order_check/comm_execution_order_check.h"
 #include "mindspore/core/include/utils/ms_utils.h"
+#include "runtime/device/res_manager/utils/utils.h"
 #include "mindspore/ccsrc/include/common/utils/comm_manager.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_i.h"
@@ -101,7 +103,7 @@ std::string Process::GetRankID() {
 
 void Process::CheckCommOrderIteration(size_t total_running_count) {
   auto &cache = KernelCache::GetInstance();
-  std::string check_iteration_from_user = common::GetRuntimeConfigValue(common::kRuntimeExecutionOrderCheckIteration);
+  std::string check_iteration_from_user = GetRuntimeConfigValue(kRuntimeExecutionOrderCheckIteration);
   if (check_iteration_from_user.empty()) {
     return;
   }
@@ -279,10 +281,10 @@ void Process::AllGatherExecuteOrderHash(std::unique_ptr<char[]> *output_host_buf
     MS_LOG(WARNING) << "Allocate device memory failed!";
     return;
   }
-
-  bool sync_ret =
-    input_device_tensor->SyncHostToDevice({static_cast<int64_t>(kMaxAllGatherBuffSize)}, kMaxAllGatherBuffSize,
-                                          TypeId::kNumberTypeUInt8, input_buffer.data());
+  device_context->device_res_manager_->SyncAllStreams();
+  bool sync_ret = device_context->device_res_manager_->Copy(input_device_tensor->GetMutablePtr(), input_buffer.data(),
+                                                            kMaxAllGatherBuffSize, device::CopyType::kH2D,
+                                                            input_device_tensor->stream_id());
   if (!sync_ret) {
     MS_LOG(WARNING) << "Failed to sync input data to device.";
     return;
@@ -324,11 +326,10 @@ void Process::AllGatherExecuteOrderHash(std::unique_ptr<char[]> *output_host_buf
     MS_LOG(WARNING) << "Sync Stream failed";
     return;
   }
-
-  output_device_tensor->SyncDeviceToHost({static_cast<int64_t>(kMaxAllGatherBuffSize * GetRankSize())},
-                                         kMaxAllGatherBuffSize * GetRankSize(), TypeId::kNumberTypeUInt8,
-                                         (*output_host_buffer).get());
-
+  device_context->device_res_manager_->SyncAllStreams();
+  device_context->device_res_manager_->Copy((*output_host_buffer).get(), output_device_tensor->GetMutablePtr(),
+                                            kMaxAllGatherBuffSize * GetRankSize(), device::CopyType::kD2H,
+                                            output_device_tensor->stream_id());
   device_context->device_res_manager_->FreeMemory(output_device_tensor.get());
   device_context->device_res_manager_->FreeMemory(input_device_tensor.get());
 }

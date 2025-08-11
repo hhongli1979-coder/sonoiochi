@@ -42,8 +42,6 @@
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/strategy.h"
 
-#include "include/backend/distributed/recovery/recovery_context.h"
-
 #include "include/common/debug/dump_proto.h"
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/rdr/recorder_manager.h"
@@ -63,6 +61,7 @@
 #include "pybind11/pybind11.h"
 
 #include "utils/phase.h"
+#include "ir/tensor_new.h"
 
 namespace mindspore {
 // namespace to support intermediate representation definition
@@ -294,7 +293,10 @@ namespace {
 std::vector<ActionItem> GetActions(const ResourcePtr &resource, const std::string &phase, bool trace_flag = false,
                                    bool erase_parse = false) {
   MS_EXCEPTION_IF_NULL(resource);
-  compile::SetMindRTEnable();
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  MS_LOG(DEBUG) << "Enable mindRT.";
+  context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, true);
   return VmPipeline(resource, trace_flag, erase_parse);
 }
 }  // namespace
@@ -636,7 +638,7 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
     MS_LOG(INFO) << "No backend.";
     return py::none();
   }
-  compile::VmEvalFuncPtr run = GetVmEvalFunc(phase);
+  auto run = GetVmEvalFunc(phase);
   if (run == nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "Can't find run graph func for " << phase;
   }
@@ -647,12 +649,7 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
   const auto &output_abs = output->abstract();
   MS_EXCEPTION_IF_NULL(output_abs);
   BaseRef value = (*run)(execute_info->arg_list);
-  bool need_recovery = distributed::recovery::RecoveryContext::GetInstance()->enable_recovery() &&
-                       distributed::recovery::RecoveryContext::GetInstance()->need_reset();
-  if (need_recovery) {
-    // In recovery scenario, the output value could be empty, do not transform return data.
-    return py::none();
-  }
+
   py::object res = BaseRefToPyDataWithUserData(value, output_abs);
   ClearRunArgumentsResource(args.size(), &execute_info->arg_list);
   PhaseManager::GetInstance().ClearPhase();
@@ -699,11 +696,11 @@ void GraphExecutorPy::ConvertObjectToTensors(const py::dict &dict,
 
     if (py::isinstance<py::float_>(item.second.attr("data"))) {
       // convert float to tensor with shape([1])
-      tensor = std::make_shared<Tensor>(kNumberTypeFloat32, std::vector<int64_t>({1}));
+      tensor = tensor::from_spec(kNumberTypeFloat32, std::vector<int64_t>({1}), device::DeviceType::kCPU);
       *(static_cast<float *>(tensor->data_c())) = py::cast<float>(item.second.attr("data"));
     } else if (py::isinstance<py::int_>(item.second.attr("data"))) {
       // convert int64_t to tensor with shape([1])
-      tensor = std::make_shared<Tensor>(kNumberTypeInt32, std::vector<int64_t>({1}));
+      tensor = tensor::from_spec(kNumberTypeInt32, std::vector<int64_t>({1}), device::DeviceType::kCPU);
       *(static_cast<float *>(tensor->data_c())) = py::cast<float>(item.second.attr("data"));
     } else if (tensor::IsTensorPy(item.second.attr("data"))) {
       // cast tensor

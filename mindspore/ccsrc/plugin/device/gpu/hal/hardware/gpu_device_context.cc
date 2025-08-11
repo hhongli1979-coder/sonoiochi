@@ -47,10 +47,9 @@
 #include "kernel/gpu/gpu_kernel_factory.h"
 #include "plugin/res_manager/gpu/device/gpu_event.h"
 #include "plugin/device/gpu/hal/device/gpu_kernel_task.h"
-#include "plugin/res_manager/gpu/device/gpu_hash_table_util.h"
 #include "plugin/device/gpu/optimizer/reg_gpu_const_input_to_attr.h"
 #include "backend/common/optimizer/common_backend_optimization.h"
-#include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
+#include "backend/common/optimizer/dynamic_shape_helper.h"
 #include "include/common/debug/anf_ir_dump.h"
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/rdr/recorder_manager.h"
@@ -79,6 +78,7 @@
 #include "include/common/runtime_conf/runtime_conf.h"
 #include "backend/common/backend_common_callback.h"
 #include "mindspore/ops/kernel/gpu/arrays/contiguous_gpu_kernel.h"
+#include "mindspore/core/include/ir/tensor_new.h"
 
 namespace mindspore {
 namespace device {
@@ -232,6 +232,26 @@ DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress(void *ptr, size_t size
                                                           uint32_t stream_id, const UserDataPtr &user_data) const {
   return gpu_res_manager_->CreateDeviceAddress(ptr, size, shape_vector, format, type_id, device_name, device_id,
                                                stream_id, user_data);
+}
+
+bool GPUDeviceResManager::SyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
+                                   size_t stream_id) const {
+  MS_EXCEPTION_IF_NULL(gpu_res_manager_);
+  return gpu_res_manager_->SyncCopy(dst_device_sync, src_device_sync, stream_id);
+}
+bool GPUDeviceResManager::AsyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
+                                    size_t stream_id, bool keep_src) const {
+  MS_EXCEPTION_IF_NULL(gpu_res_manager_);
+  return gpu_res_manager_->AsyncCopy(dst_device_sync, src_device_sync, stream_id, keep_src);
+}
+bool GPUDeviceResManager::Copy(void *dst, const void *src, uint64_t size, CopyType kind, size_t stream_id) const {
+  MS_EXCEPTION_IF_NULL(gpu_res_manager_);
+  return gpu_res_manager_->Copy(dst, src, size, kind, stream_id);
+}
+bool GPUDeviceResManager::CopyDirectly(void *dst, size_t dst_size, const void *src, size_t src_size,
+                                       CopyType kind) const {
+  MS_EXCEPTION_IF_NULL(gpu_res_manager_);
+  return gpu_res_manager_->CopyDirectly(dst, dst_size, src, src_size, kind);
 }
 
 void GPUKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
@@ -640,6 +660,23 @@ void GPUKernelExecutor::UpdateKernelRefInfo(const KernelGraphPtr &graph) const {
   }
 }
 
+std::vector<size_t> GPUKernelExecutor::GetLaunchIgnoredInputAddressIdx(const AnfNodePtr &node) const {
+  MS_EXCEPTION_IF_NULL(node);
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  auto kernel_mod = kernel_info->MutableKernelMod();
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  return kernel_mod->GetLaunchIgnoredInputAddressIdx();
+}
+
+bool GPUKernelExecutor::IsLaunchIgnoredInputAddressIdx(const AnfNodePtr &node, size_t input_idx) const {
+  auto ignored_input_list = GetLaunchIgnoredInputAddressIdx(node);
+  if (std::find(ignored_input_list.begin(), ignored_input_list.end(), input_idx) != ignored_input_list.end()) {
+    return true;
+  }
+  return false;
+}
+
 void GPUKernelExecutor::SetOperatorInfo(const KernelGraphPtr &graph) const {
   uint64_t start_time = profiler::GetClockSyscnt();
   auto mng = graph->manager();
@@ -736,7 +773,7 @@ bool GPUKernelExecutor::LaunchKernelWithProfiling(const CNodePtr &kernel, const 
                 << (op_launch_start_end_time.second - op_launch_start_end_time.first) / kBasicTimeTransferUnit;
 
   if (profiler_inst->GetSyncEnableFlag()) {
-    CHECK_RET_WITH_RETURN_ERROR(res_manager_->SyncAllStreams(), "Profiler SyncStream failed.");
+    CHECK_RET_WITH_RETURN_ERROR(res_manager_->SyncAllStreams(true), "Profiler SyncStream failed.");
   }
   return ret;
 }
@@ -754,7 +791,7 @@ bool GPUKernelExecutor::DoLaunchKernel(const CNodePtr &kernel, const std::vector
   auto ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
   // Sync running.
   bool sync_stream = runtime::RuntimeConf::GetInstance()->launch_blocking();
-  if (sync_stream && !res_manager_->SyncAllStreams()) {
+  if (sync_stream && !res_manager_->SyncAllStreams(true)) {
     return false;
   }
   PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunch,
@@ -795,7 +832,7 @@ bool GPUDeviceResManager::QueryStream(size_t stream_id) const { return gpu_res_m
 
 bool GPUDeviceResManager::SyncStream(size_t stream_id) const { return gpu_res_manager_->SyncStream(stream_id); }
 
-bool GPUDeviceResManager::SyncAllStreams() const { return gpu_res_manager_->SyncAllStreams(); }
+bool GPUDeviceResManager::SyncAllStreams(bool sync_device) const { return gpu_res_manager_->SyncAllStreams(); }
 bool GPUDeviceResManager::SyncNotDefaultStreams() const { return gpu_res_manager_->SyncNotDefaultStreams(); }
 
 size_t GPUDeviceResManager::DefaultStream() const { return gpu_res_manager_->DefaultStream(); }
@@ -836,7 +873,7 @@ bool GPUKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_ty
   // Sync running.
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (runtime::RuntimeConf::GetInstance()->launch_blocking() && !res_manager_->SyncAllStreams()) {
+  if (runtime::RuntimeConf::GetInstance()->launch_blocking() && !res_manager_->SyncAllStreams(true)) {
     return false;
   }
 
@@ -881,8 +918,21 @@ void MallocMemoryAndCopyValue(const device::DeviceAddressPtr &device_address,
 
   std::reverse(vec.begin(), vec.end());
   vec.resize(kMaxDim, 0);
-  if (!device_address->SyncHostToDevice(ShapeVector(), device_address->GetSize(), kNumberTypeInt64, vec.data(),
-                                        kOpFormat_DEFAULT)) {
+  ShapeVector shape{SizeToLong(device_address->GetSize() / sizeof(int64_t))};
+  auto tensor = tensor::from_spec(kNumberTypeInt64, shape, device::DeviceType::kCPU);
+  MS_EXCEPTION_IF_NULL(tensor);
+  MS_EXCEPTION_IF_NULL(tensor->device_address());
+  auto tensor_device_address = dynamic_cast<DeviceAddress *>(tensor->device_address().get());
+  MS_EXCEPTION_IF_NULL(tensor_device_address);
+  tensor_device_address->set_ptr(vec.data());
+  tensor_device_address->SetSize(device_address->GetSize());
+  tensor_device_address->set_format(kOpFormat_DEFAULT);
+  DeviceContextKey host_key = {GetDeviceNameByType(device_address->GetDeviceType()), device_address->device_id()};
+  DeviceContext *host_context = DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
+  MS_EXCEPTION_IF_NULL(host_context);
+  MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
+  if (!host_context->device_res_manager_->SyncAllStreams(true) ||
+      !SyncCopy(device_address, tensor->device_address(), device_address->stream_id())) {
     MS_LOG(EXCEPTION) << "SyncHostToDevice failed, vec:" << vec;
   }
 }

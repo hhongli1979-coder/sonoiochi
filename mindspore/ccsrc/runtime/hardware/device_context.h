@@ -24,26 +24,28 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
-#include "common/device_type.h"
+#include "ir/device_type.h"
 #include "common/device_address.h"
-#include "runtime/device/res_manager/swap_manager.h"
-#include "runtime/device/res_manager/capture_graph.h"
-#include "runtime/collective/collective_communication_lib.h"
-#include "runtime/collective/collective_comm_lib_loader.h"
-#include "include/backend/kernel_graph.h"
-#include "utils/anf_utils.h"
-#include "runtime/device/res_manager/memory_manager.h"
-#include "runtime/device/res_manager/auto_mem_offload.h"
-#include "runtime/pipeline/task/task.h"
-#include "ir/device_event.h"
-#include "utils/ms_context.h"
+#include "common/kernel.h"
+#include "common/kernel_tensor.h"
 #include "ir/tensor.h"
+#include "include/backend/kernel_graph.h"
+#include "utils/ms_context.h"
+#include "runtime/hardware/visible.h"
 #ifdef __APPLE__
 #include "async/spinlock.h"
 #endif
 
 namespace mindspore {
+class DeviceEvent;
+using DeviceEventPtr = std::shared_ptr<DeviceEvent>;
+class CaptureGraph;
+using CaptureGraphPtr = std::shared_ptr<CaptureGraph>;
+namespace runtime {
+enum class KernelTaskType;
+}
 namespace device {
+constexpr size_t kSizeZero = 0;
 using mindspore::kernel::KernelMod;
 using mindspore::kernel::KernelTensor;
 
@@ -61,7 +63,7 @@ class DeviceResManager;
 class KernelExecutor;
 
 // DeviceContext is unified interface of interaction with device.
-class BACKEND_COMMON_EXPORT DeviceContext {
+class RUNTIME_HARDWARE_EXPORT DeviceContext {
  public:
   explicit DeviceContext(const DeviceContextKey &device_context_key)
       : device_context_key_(device_context_key), initialized_(false) {}
@@ -85,14 +87,7 @@ class BACKEND_COMMON_EXPORT DeviceContext {
   void SetKernelExecutor(const std::shared_ptr<KernelExecutor> &kernel_executor) { kernel_executor_ = kernel_executor; }
 
   // Return whether this device context is initialized.
-  bool initialized() const {
-#ifdef __APPLE__
-    std::lock_guard<SpinLock> spin_lock(init_lock_);
-#else
-    std::lock_guard<std::mutex> lock(init_mutex_);
-#endif
-    return initialized_;
-  }
+  bool initialized() const;
 
   DeviceContextKey device_context_key_;
   std::unique_ptr<DeviceResManager> device_res_manager_;
@@ -110,12 +105,16 @@ class BACKEND_COMMON_EXPORT DeviceContext {
   std::shared_ptr<KernelExecutor> kernel_executor_;
 };
 using DeviceContextPtr = std::shared_ptr<DeviceContext>;
+class SwapManager;
+class MemoryManager;
+class CollectiveCommunicationLib;
+class OffloadedMemPool;
+using DeviceMemPtr = void *;
+enum class CopyType;
 
-class BACKEND_COMMON_EXPORT DeviceResManager {
+class RUNTIME_HARDWARE_EXPORT DeviceResManager {
  public:
-  DeviceResManager() : collective_comm_lib_(nullptr), device_context_(nullptr) {
-    offloaded_mem_pool_ = std::make_shared<device::OffloadedMemPool>();
-  }
+  DeviceResManager();
 
   virtual ~DeviceResManager() = default;
 
@@ -152,6 +151,37 @@ class BACKEND_COMMON_EXPORT DeviceResManager {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
     return;
   }
+  virtual bool Copy(void *dst, const void *src, uint64_t size, CopyType kind, size_t stream_id) const {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+  }
+  virtual bool CopyDirectly(void *dst, size_t dst_size, const void *src, size_t src_size, CopyType kind) const {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+  }
+  virtual bool SyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
+                        size_t stream_id) const {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+  }
+  virtual bool AsyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync, size_t stream_id,
+                         bool keep_src) const {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+  }
+
+  // Interface for multi stream event control.
+  virtual bool RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id,
+                           const std::vector<std::pair<uint32_t, DeviceMemPtr>> &memory_stream_addresses,
+                           const DeviceEventPtr &input_event) {
+    return false;
+  }
+
+  virtual bool WaitEvent(int64_t task_id_on_stream, uint32_t user_stream_id, uint32_t memory_stream_id) {
+    return false;
+  }
+
+  virtual bool WaitEvent(int64_t task_id_on_stream, uint32_t user_stream_id) { return false; }
+
+  virtual bool SyncAllEvents() { return false; }
+
+  virtual std::shared_ptr<AddressAllocator> GetPinMemAllocator() { return nullptr; }
 
   // Relevant function to allocate and free device memory of DeviceAddress.
   virtual bool AllocateMemory(DeviceAddress *const &address, uint32_t stream_id = UINT32_MAX) const;
@@ -184,11 +214,6 @@ class BACKEND_COMMON_EXPORT DeviceResManager {
   virtual std::shared_ptr<void> AllocateHostMemory(size_t size) const {
     return std::shared_ptr<void>(::malloc(size), ::free);
   }
-  // Allocate host memory for offload device memory.
-  virtual void *AllocateOffloadMemory(size_t size) const;
-  // Release host memory which was allocated by AllocateOffloadMemory to pool.
-  // It will not be free to os.
-  virtual void FreeOffloadMemory(void *ptr) const;
   virtual size_t GetAvailableMemSize() const { return 0; }
 
   // Allocate continuous device memory according to size list.
@@ -258,7 +283,7 @@ class BACKEND_COMMON_EXPORT DeviceResManager {
   // "SyncAllStreams" interfaces are implemented by subclasses.
   virtual bool SyncStream(size_t stream_id) const { return true; }
 
-  virtual bool SyncAllStreams() const { return true; }
+  virtual bool SyncAllStreams(bool sync_device = true) const { return true; }
 
   virtual bool SyncNotDefaultStreams() const { return true; }
 
@@ -305,7 +330,11 @@ class BACKEND_COMMON_EXPORT DeviceResManager {
   // Return collective communication object for caller to access
   virtual CollectiveCommunicationLib *collective_comm_lib() const = 0;
 
+  virtual std::shared_ptr<MemoryManager> mem_manager() const { return nullptr; }
+
   virtual std::shared_ptr<SwapManager> swap_manager() const { return nullptr; }
+
+  virtual std::shared_ptr<AddressAllocator> pin_mem_allocator() const { return nullptr; }
 
   virtual std::pair<std::vector<size_t>, std::vector<size_t>> AllocDeviceMemoryForTensorList(
     const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) {
@@ -329,6 +358,10 @@ class BACKEND_COMMON_EXPORT DeviceResManager {
   virtual void UceMemRepair(int32_t device_id) { MS_LOG(EXCEPTION) << "Uce repair device is not supported."; }
   virtual void StopDevice(int32_t device_id) { MS_LOG(EXCEPTION) << "Uce stop device is not supported."; }
   virtual std::vector<std::pair<device::DeviceMemPtr, size_t>> GetMemUceAddr() { return {}; };
+  virtual bool LaunchCallback(std::function<void(void)> callback_func, size_t stream_id, bool is_block = false) const {
+    callback_func();
+    return true;
+  }
 
  protected:
   // The collective communication library.
@@ -345,7 +378,7 @@ class BACKEND_COMMON_EXPORT DeviceResManager {
 
 using CallbackFunc = std::function<void(void)>;
 
-class BACKEND_COMMON_EXPORT KernelExecutor {
+class RUNTIME_HARDWARE_EXPORT KernelExecutor {
  public:
   virtual ~KernelExecutor() = default;
 
@@ -396,22 +429,9 @@ class BACKEND_COMMON_EXPORT KernelExecutor {
     return false;
   };
 
-  virtual std::vector<size_t> GetLaunchIgnoredInputAddressIdx(const AnfNodePtr &node) const {
-    MS_EXCEPTION_IF_NULL(node);
-    auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
-    MS_EXCEPTION_IF_NULL(kernel_info);
-    auto kernel_mod = kernel_info->MutableKernelMod();
-    MS_EXCEPTION_IF_NULL(kernel_mod);
-    return kernel_mod->GetLaunchIgnoredInputAddressIdx();
-  }
+  virtual std::vector<size_t> GetLaunchIgnoredInputAddressIdx(const AnfNodePtr &node) const { return {}; }
 
-  virtual bool IsLaunchIgnoredInputAddressIdx(const AnfNodePtr &node, size_t input_idx) const {
-    auto ignored_input_list = GetLaunchIgnoredInputAddressIdx(node);
-    if (std::find(ignored_input_list.begin(), ignored_input_list.end(), input_idx) != ignored_input_list.end()) {
-      return true;
-    }
-    return false;
-  }
+  virtual bool IsLaunchIgnoredInputAddressIdx(const AnfNodePtr &node, size_t input_idx) const { return false; }
 
  protected:
   DeviceContext *device_context_{nullptr};
