@@ -49,7 +49,7 @@
 #include "plugin/res_manager/ascend/mbuf_manager/tdt_manager.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "acl/acl_dump.h"
-#include "debug/dump/tensordump_control.h"
+#include "debug/dump/tensordump.h"
 
 namespace mindspore {
 namespace device {
@@ -92,7 +92,7 @@ void AscendDeviceContext::InitializeForAclop() const {
   }
   // should be called after ge initialize.
   SetAclOpDebugOption();
-  datadump::TensorDumpStepManager::GetInstance().SetAclDumpCallbackReg(reinterpret_cast<void *>(acldumpRegCallback));
+  datadump::TensorDumpManager::GetInstance().SetAclDumpCallbackReg(reinterpret_cast<void *>(acldumpRegCallback));
   initialized_aclop_ = true;
   MS_LOG(INFO) << "End initializing for acl.";
 }

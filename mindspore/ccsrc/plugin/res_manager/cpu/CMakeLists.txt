@@ -16,7 +16,7 @@ if(ENABLE_CPU)
     list(APPEND CPU_RES_MANAGER_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_plugin_res_manager_cpu_cpu_mem_manager_obj>)
 
     add_library(mindspore_cpu_res_manager SHARED ${CPU_RES_MANAGER_OBJECTS_SRC})
-    target_link_libraries(mindspore_cpu_res_manager PRIVATE mindspore_core mindspore_common mindspore_dump
+    target_link_libraries(mindspore_cpu_res_manager PRIVATE mindspore_core mindspore_common mindspore_debug
         mindspore_profiler mindspore_ops_kernel_common mindspore_hardware mindspore_memory_pool mindspore::securec)
     set_target_properties(mindspore_cpu_res_manager PROPERTIES INSTALL_RPATH $ORIGIN:$ORIGIN/../..)
 endif()
