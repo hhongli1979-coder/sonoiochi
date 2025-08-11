@@ -185,6 +185,13 @@ void LazyFusionFlags::RegisterFlags(std::map<std::string, std::string> *flag_map
   reg.AddFlag("disable_ops", &disable_ops);
   reg.AddFlag("enable_ops", &enable_ops);
   reg.AddFlag("enable_ops_only", &enable_ops_only);
+  for (const auto &item : *flag_map) {
+    MS_LOG(WARNING) << "Unknown flag: " << item.first;
+  }
+  if (!flag_map->empty()) {
+    MS_LOG(WARNING) << "The flags listed above are invalid. Invalid flags include: opt_level, enable_ops. For more "
+                       "details, please refer to 'MS_DEV_PYNATIVE_FUSION_FLAGS' at https://www.mindspore.cn";
+  }
 }
 
 std::string LazyFusionFlags::DumpAllFlags() const {
