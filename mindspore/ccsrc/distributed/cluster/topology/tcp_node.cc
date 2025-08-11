@@ -285,7 +285,8 @@ std::string TcpNodeBase::ReTryGetMetadata(const std::string &name, uint32_t time
       (void)metadata.ParseFromArray(retval->body.c_str(), SizeToInt(retval->body.length()));
       return metadata.value();
     }
-    SleepBasedOnScale(kExecuteInterval);
+    uint32_t kIntervalMs = 10;
+    std::this_thread::sleep_for(std::chrono::milliseconds(kIntervalMs));
     end_tick = LongToSize(CURRENT_TIMESTAMP_MILLI.count());
     MS_LOG(DEBUG) << "Try tor Get after kExecuteInterval=" << kExecuteInterval;
   }

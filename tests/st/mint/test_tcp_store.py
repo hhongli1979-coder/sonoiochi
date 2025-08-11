@@ -429,3 +429,22 @@ def test_tcp_complete006():
     with pytest.raises(RuntimeError):
         TCPStore("127.0.0.1", start_port+19, is_master=False, timeout=timedelta(seconds=5))
     barrier()
+
+
+def test_ip_port_get4():
+    """
+    Feature: test distributed op
+    Description: test add exception
+    Expectation: success
+    """
+    if this_rank == 0:
+        store = TCPStore("127.0.0.1", start_port+20, is_master=True, timeout=timedelta(seconds=30))
+        store.set("test_ip_port_get4", "value")
+        with pytest.raises(RuntimeError):
+            store.add('test_ip_port_get4', 2)
+    barrier()
+    if this_rank != 0:
+        store = TCPStore("127.0.0.1", start_port+20, is_master=False, timeout=timedelta(seconds=30))
+        data = store.get("test_ip_port_get4")
+        assert data.decode() == "value"
+    barrier()

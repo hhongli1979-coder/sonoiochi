@@ -236,8 +236,8 @@ bool ComputeGraphNode::Unregister() {
   std::string content = unreg_msg.SerializeAsString();
   auto message = CreateMessage(meta_server_addr_.GetUrl(), MessageName::kUnregistration, content);
   MS_EXCEPTION_IF_NULL(message);
-
-  const uint32_t timeout = 10;
+  // 10000ms
+  const uint32_t timeout = 10 * 1000;
   MessageBase *response = nullptr;
   if (disable_heartbeat_) {
     response = tcp_client_->ReceiveSync(std::move(message), timeout);
