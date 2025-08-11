@@ -440,10 +440,12 @@ MessageBase *const MetaServerNode::ProcessAddMetadata(MessageBase *const message
   MessageName result = MessageName::kValidMetadata;
   std::unique_ptr<MessageBase> response;
   int64_t addVal = 0;
+  bool is_exception = false;
   try {
     addVal = std::stoll(meta_msg.value());
   } catch (const std::exception &e) {
     result = MessageName::kInvalidMetadata;
+    is_exception = true;
     MS_LOG(ERROR) << "Add input value is illegal, input is " << meta_msg.value();
   }
   if (metadata_.find(meta_msg.name()) != metadata_.end()) {
@@ -452,10 +454,13 @@ MessageBase *const MetaServerNode::ProcessAddMetadata(MessageBase *const message
       addVal += std::stoll(meta_value);
     } catch (const std::exception &e) {
       result = MessageName::kInvalidMetadata;
+      is_exception = true;
       MS_LOG(ERROR) << "The value corresponding to the key value of Add is illegal, value is " << meta_value;
     }
   }
-  metadata_[meta_msg.name()] = std::to_string(addVal);
+  if (!is_exception) {
+    metadata_[meta_msg.name()] = std::to_string(addVal);
+  }
   meta_msg.set_value(std::to_string(addVal));
   response = CreateMessage(meta_server_addr_.GetUrl(), result, meta_msg.SerializeAsString());
   MS_EXCEPTION_IF_NULL(response);
