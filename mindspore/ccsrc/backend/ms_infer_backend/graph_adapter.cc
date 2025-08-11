@@ -256,7 +256,6 @@ void GraphAdapter::RunGraph(const VectorRef &inputs, VectorRef *outputs) {
   uint64_t start_time = 0;
   PROFILER_START(start_time);
   ConvertOutputs(outputs);
-  graph_executor_.FreeGraphOutputs();
 
   auto &llm_manger = LLMManager::GetInstance();
   llm_manger.reset_graph_inputs();
@@ -387,6 +386,7 @@ void GraphAdapter::RecordInputTensorShapes(
 
 void GraphAdapter::ConvertOutputs(VectorRef *outputs) {
   MS_EXCEPTION_IF_NULL(outputs);
+  MS_EXCEPTION_IF_NULL(device_context_);
   MS_LOG(INFO) << "start convert outputs";
 
   MS_LOG(INFO) << "start get DA output node, ms node: " << func_graph_->get_return()->fullname_with_scope();
@@ -413,19 +413,12 @@ void GraphAdapter::ConvertOutputs(VectorRef *outputs) {
     auto dtype = ConvertDataType(da_tensor->type);
     MS_LOG(INFO) << "start construct output tensor, shape: " << shape << ", dtye: " << dtype;
     MS_EXCEPTION_IF_NULL(da_tensor->data);
-
-    size_t tensor_size = GetTypeByte(TypeIdToType(dtype)) * SizeOf(shape);
-    char *buffer = new char[tensor_size];
-    // copy tensor data from device to host
-    device_context_->device_res_manager_->BindDeviceToCurrentThread(false);
-    if (!device_context_->device_res_manager_->Copy(buffer, da_tensor->data, static_cast<uint64_t>(tensor_size),
-                                                    device::CopyType::kD2H, kDefaultStreamIndex)) {
-      MS_LOG(EXCEPTION) << "Copy da_tensor data failed, tensor_size: " << tensor_size;
-    }
-    auto output = tensor::from_buffer(dtype, shape, buffer, tensor_size);
+    auto device_address =
+      GetDeviceAddressMaker(device_context_->GetDeviceType())(dtype, shape, da_tensor->data, nullptr);
+    MS_EXCEPTION_IF_NULL(device_address);
+    auto output = std::make_shared<tensor::Tensor>(dtype, shape, device_address);
     MS_EXCEPTION_IF_NULL(output);
     MS_LOG(INFO) << "converted output tensor: " << output->ToString();
-    delete[] buffer;
     (void)outputs->emplace_back(output);
   }
 
