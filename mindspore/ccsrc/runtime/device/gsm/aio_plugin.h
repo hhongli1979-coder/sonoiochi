@@ -25,7 +25,7 @@
 #include <string>
 #include <vector>
 
-#include "runtime/device/res_manager/utils/io_handle.h"
+#include "runtime/hardware_abstract/device_context/res_manager/utils/io_handle.h"
 
 #ifndef AIO_EXPORT
 #define AIO_EXPORT __attribute__((visibility("default")))

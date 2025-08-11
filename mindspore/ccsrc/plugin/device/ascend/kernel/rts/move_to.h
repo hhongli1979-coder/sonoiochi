@@ -23,7 +23,7 @@
 #include <utility>
 
 #include "plugin/device/ascend/kernel/rts/rt_kernel.h"
-#include "runtime/device/res_manager/swap_manager.h"
+#include "runtime/hardware_abstract/device_context/res_manager/swap_manager.h"
 
 namespace mindspore {
 namespace kernel {

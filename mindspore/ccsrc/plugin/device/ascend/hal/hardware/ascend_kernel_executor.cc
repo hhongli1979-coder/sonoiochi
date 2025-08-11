@@ -54,7 +54,7 @@
 
 #include "mindspore/ops/kernel/ascend/pyboost/aclnn_utils.h"
 #include "runtime/pipeline/pipeline.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "pyboost/pyboost_utils.h"
 #include "pyboost/op_runner.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"

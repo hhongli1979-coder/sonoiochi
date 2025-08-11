@@ -20,7 +20,7 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include "runtime/device/res_manager/tensor_array.h"
+#include "runtime/hardware_abstract/device_context/res_manager/tensor_array.h"
 #include "runtime/device/tensors_queue.h"
 
 namespace mindspore {
