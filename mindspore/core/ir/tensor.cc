@@ -36,46 +36,46 @@
 #include "utils/temp_file_manager.h"
 #include "utils/ms_context.h"
 
-#include <execinfo.h>
-#include <cxxabi.h>
-#include <iostream>
-#include <sstream>
-#include <cstdlib>
+// #include <execinfo.h>
+// #include <cxxabi.h>
+// #include <iostream>
+// #include <sstream>
+// #include <cstdlib>
 
-namespace {
-  std::string demangle(const char* symbol) {
-      int status;
-      char* demangled = abi::__cxa_demangle(symbol, nullptr, nullptr, &status);
-      std::string result = (demangled != nullptr) ? demangled : symbol;
-      free(demangled);
-      return result;
-  }
-  std::string get_stacktrace() {
-      void* callstack[128];
-      int frames = backtrace(callstack, 128);
-      char** symbols = backtrace_symbols(callstack, frames);
-      std::ostringstream out;
+// namespace {
+//   std::string demangle(const char* symbol) {
+//       int status;
+//       char* demangled = abi::__cxa_demangle(symbol, nullptr, nullptr, &status);
+//       std::string result = (demangled != nullptr) ? demangled : symbol;
+//       free(demangled);
+//       return result;
+//   }
+//   std::string get_stacktrace() {
+//       void* callstack[128];
+//       int frames = backtrace(callstack, 128);
+//       char** symbols = backtrace_symbols(callstack, frames);
+//       std::ostringstream out;
   
-      for (int i = 0; i < frames; ++i) {
-          std::string symbol = symbols[i];
-          // 提取函数名部分（适用于Linux格式）
-          size_t start = symbol.find('(');
-          size_t end = symbol.find('+');
+//       for (int i = 0; i < frames; ++i) {
+//           std::string symbol = symbols[i];
+//           // 提取函数名部分（适用于Linux格式）
+//           size_t start = symbol.find('(');
+//           size_t end = symbol.find('+');
   
-          if (start != std::string::npos && end != std::string::npos && start < end) {
-              std::string mangled = symbol.substr(start+1, end-start-1);
-              out << "#" << i << " " << demangle(mangled.c_str())
-                        << symbol.substr(end) << std::endl;
-          } else {
-              out << "#" << i << " " << symbol << std::endl;
-          }
-      }
+//           if (start != std::string::npos && end != std::string::npos && start < end) {
+//               std::string mangled = symbol.substr(start+1, end-start-1);
+//               out << "#" << i << " " << demangle(mangled.c_str())
+//                         << symbol.substr(end) << std::endl;
+//           } else {
+//               out << "#" << i << " " << symbol << std::endl;
+//           }
+//       }
   
-      free(symbols);
-      return out.str();
-  }
+//       free(symbols);
+//       return out.str();
+//   }
   
-  }
+//   }
 
 namespace mindspore {
 namespace tensor {
