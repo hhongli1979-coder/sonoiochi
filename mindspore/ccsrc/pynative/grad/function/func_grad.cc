@@ -38,7 +38,7 @@
 namespace mindspore::pynative::autograd {
 namespace {
 constexpr char kInput[] = "input";
-
+constexpr size_t kReserveBucketSize = 1000;
 ValuePtr Add(const ValuePtr &input, const ValuePtr &other, const FuncBuilderPtr &func_impl) {
   MS_EXCEPTION_IF_NULL(input);
   MS_EXCEPTION_IF_NULL(other);
@@ -1067,8 +1067,11 @@ ValuePtrList LeafNode::CallBackward(const ValuePtrList &grads) {
   auto grad_meta = leaf_tensor->auto_grad_meta_data();
   MS_EXCEPTION_IF_NULL(grad_meta);
   const auto &grad = grad_meta->grad();
+  auto grad_tensor = grads[0]->cast<tensor::TensorPtr>();
+  MS_EXCEPTION_IF_NULL(grad_tensor);
   if (grad == nullptr) {
-    grad_meta->set_grad(grads[0]->cast<tensor::TensorPtr>());
+    grad_tensor = impl::CurrentAutoDiffEngine()->GenerateUniqueGradTensor(grad_tensor);
+    grad_meta->set_grad(grad_tensor);
     return {};
   }
   grad_meta->set_grad(AutoGradUtil::Add(grad, grads[0]->cast<tensor::TensorPtr>()));
@@ -1861,6 +1864,14 @@ void AutoDiff::AddNodeToExecGraph(const BackwardNodePtr &node) {
     return;
   }
   gradient_contexts_[node.get()] = GradientContext(true);
+}
+
+tensor::TensorPtr AutoDiff::GenerateUniqueGradTensor(const tensor::TensorPtr &grad_tensor) {
+  auto unique_tensor = grad_tensor;
+  if (grad_tensor->has_user_data("kSharedGradTensor")) {
+    unique_tensor = AutoGradUtil::Clone(grad_tensor);
+  }
+  return unique_tensor;
 }
 
 void AutoDiff::Clear() {

@@ -323,6 +323,14 @@ std::optional<float> GetAlpha(const NodePtr &alpha) {
   return std::nullopt;
 }
 
+void MarkSharedGradTensor(const NodePtr &self, const NodePtr &other){
+  if (self.get() == other.get()) {
+    auto tensor = self->Value()->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor);
+    tensor->set_user_data("kSharedGradTensor", std::make_shared<bool>(true));
+  }
+}
+
 ShapeArray ReduceStdShapeFunc(const ShapeVector &x_shape, const ShapeVector &axis) {
   ShapeVector new_axis = axis;
   if (new_axis.empty() && !x_shape.empty()) {
@@ -1635,6 +1643,7 @@ REG_BPROP_BUILDER("Add").FreeUselessValues_IO({}, {}).SetBody(BODYFUNC(ib) {
   if (y->need_compute_grad_out()) {
     dy = dout;
   }
+  MarkSharedGradTensor(dx, dy);
   return BinopGradCommon(ib, x, y, dx, dy);
 });
 
@@ -1666,6 +1675,7 @@ REG_BPROP_BUILDER("AddExt").FreeUselessValues_IO({i0, i1}, {}).SetBody(BODYFUNC(
   std::vector<NodePtr> ret = BinopGradCommon(ib, x, y, dx, dy);
   auto dx_cast = x->need_compute_grad_out() ? ib->Cast(ret[0], ib->GetDtype(x)) : ib->OutZeros(x);
   auto dy_cast = y->need_compute_grad_out() ? ib->Cast(ret[1], ib->GetDtype(y)) : ib->OutZeros(y);
+  MarkSharedGradTensor(dx, dy);
   return {dx_cast, dy_cast, ib->OutZeros(alpha)};
 });
 
@@ -1730,6 +1740,7 @@ REG_BPROP_BUILDER("InplaceAddExt").SetUnusedInputs({i0, i1, i3}).SetBody(BODYFUN
   std::vector<NodePtr> ret = BinopGradCommon(ib, x, y, dx, dy);
   auto input_cast = x->need_compute_grad_out() ? ib->Cast(ret[0], ib->GetDtype(x)) : ib->OutZeros(x);
   auto other_cast = y->need_compute_grad_out() ? ib->Cast(ret[1], ib->GetDtype(y)) : ib->OutZeros(y);
+  MarkSharedGradTensor(input_cast, other_cast);
   return {input_cast, other_cast, ib->OutZeros(alpha)};
 });
 
