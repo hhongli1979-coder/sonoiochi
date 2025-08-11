@@ -219,6 +219,15 @@ REG_STRING_TO_ENUM_COMMON(mask_mode, StrToEnumMap{{"MASK_DEFAULT", PagedAttentio
                                                   {"MASK_SPEC", MLAMode::MASK_SPEC},
                                                   {"MASK_FREE", MLAMode::MASK_FREE}})
 
+// Custom RingMLA enums
+// mask_type for RingMLAParam::MaskType
+REG_STRING_TO_ENUM_COMMON(mask_type, StrToEnumMap{{"RINGMLA_NO_MASK", RingMLAMaskType::RINGMLA_NO_MASK},
+                                                  {"MASK_TYPE_TRIU", RingMLAMaskType::MASK_TYPE_TRIU}})
+
+// calc_type for RingMLAParam::CalcType
+REG_STRING_TO_ENUM_COMMON(calc_type, StrToEnumMap{{"CALC_TYPE_DEFAULT", RingMLACalcType::CALC_TYPE_DEFAULT},
+                                                  {"CALC_TYPE_FISRT_RING", RingMLACalcType::CALC_TYPE_FISRT_RING}})
+
 // ErrorMode
 REG_STRING_TO_ENUM_SPECIAL(error_mode, StrToEnumMap{{"CYCLE", ErrorMode::CYCLE}, {"SPECIFIC", ErrorMode::SPECIFIC}});
 
