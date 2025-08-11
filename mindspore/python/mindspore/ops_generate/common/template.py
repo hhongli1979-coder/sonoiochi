@@ -618,14 +618,62 @@ struct LayoutCacheKeyHash {
     }
 };
 
+class LayoutCacheManager {
+public:
+    using LayoutCache = std::unordered_map<std::string, 
+        std::unordered_map<LayoutCacheKey, py::object, LayoutCacheKeyHash>>;
+    
+    using DistributedOpCache = std::unordered_map<std::string, py::object>;
+
+    static LayoutCacheManager& GetInstance() {
+        static LayoutCacheManager instance;
+        return instance;
+    }
+
+    LayoutCache& GetLayoutCache() {
+        return layout_cache_;
+    }
+
+    py::object GetDistributedOp(const std::string& op_name) {
+        
+        auto it = op_cache_.find(op_name);
+        if (it != op_cache_.end()) {
+            return it->second;
+        }
+        
+        auto get_distributed_op = py::module_::import("mindspore.parallel.ops.parallel_layout")
+                                    .attr("get_distributed_op");
+        py::object op = get_distributed_op(op_name);
+        op_cache_[op_name] = op;
+        
+        return op;
+    }
+
+    void ClearCache() {
+        layout_cache_.clear();
+        op_cache_.clear();
+    }
+
+private:
+    LayoutCacheManager() {
+        auto atexit = py::module_::import("atexit");
+        atexit.attr("register")(py::cpp_function([this]() {
+            this->ClearCache();
+        }));
+    }
+
+    ~LayoutCacheManager() = default;
+
+    LayoutCache layout_cache_;
+    DistributedOpCache op_cache_;
+};
+
 template <typename Func, typename... Args>
 py::object WithLayoutInfer(const PrimitivePtr &prim, Func &&func, const py::list &py_args, Args &&... args) {
     try {
-        static std::unordered_map<std::string, std::unordered_map<LayoutCacheKey, py::object, LayoutCacheKeyHash>> op_layout_cache;
-        auto& layout_cache = op_layout_cache[prim->name()];
-        static auto get_distributed_op = py::module_::import("mindspore.parallel.ops.parallel_layout")
-            .attr("get_distributed_op");
-        py::object distribute_op = get_distributed_op(prim->name());
+        auto& cache_manager = LayoutCacheManager::GetInstance();
+        auto& layout_cache = cache_manager.GetLayoutCache()[prim->name()];
+        py::object distribute_op = cache_manager.GetDistributedOp(prim->name());
 
         LayoutCacheKey cache_key;
         py::list input_layouts;

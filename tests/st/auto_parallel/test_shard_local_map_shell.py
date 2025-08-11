@@ -13,8 +13,9 @@
 # limitations under the License.
 # ============================================================================
 import os
+from tests.mark_utils import arg_mark
 
-
+@arg_mark(plat_marks=["platform_ascend910b"], level_mark="level0", card_mark="allcards", essential_mark="unessential")
 def test_shard_in_python_pynative():
     '''
     Feature: run shard in python.
@@ -22,7 +23,7 @@ def test_shard_in_python_pynative():
     Expectation: Run success.
     '''
     return_code = os.system(
-        "msrun --worker_num=8 --local_worker_num=8 --master_addr=127.0.0.1 --master_port=10677 --join=True " \
+        "msrun --worker_num=8 --local_worker_num=8 --master_addr=127.0.0.1 --master_port=10687 --join=True " \
         "pytest -s test_shard_local_map.py"
     )
     assert return_code == 0

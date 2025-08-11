@@ -74,7 +74,7 @@ def run_network(x_layout, w_layout, target_layout):
     x = create_dtensor(np_x, x_layout)
     target = create_dtensor(np_target, target_layout)
     print_layout_info(x, "Input X")
-    model.weight.layout = w_layout
+    model.weight = model.weight.local_to_global(w_layout)
     print_layout_info(model.weight, "Input w")
     print_layout_info(target, "Input target")
     for epoch in range(epochs):
