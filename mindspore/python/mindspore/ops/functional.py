@@ -58,6 +58,8 @@ scatter_nd_update = P.ScatterNdUpdate()
 mixed_precision_cast = _inner_ops.MixedPrecisionCast()
 _py_interpret = other_ops.PyInterpret()
 _dtype_to_enum = DtypeToEnum()
+test1 = "this is a test case"
+
 
 # Dynamic shape
 is_sequence_value_unknown = Primitive("IsShapeUnKnown")

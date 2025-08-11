@@ -25,9 +25,6 @@ Pre-processing Operation
     mindspore.dataset.Dataset.map
     mindspore.dataset.Dataset.project
     mindspore.dataset.Dataset.rename
-    mindspore.dataset.Dataset.repeat
-    mindspore.dataset.Dataset.reset
-    mindspore.dataset.Dataset.shuffle
     mindspore.dataset.Dataset.skip
     mindspore.dataset.Dataset.split
     mindspore.dataset.Dataset.take
