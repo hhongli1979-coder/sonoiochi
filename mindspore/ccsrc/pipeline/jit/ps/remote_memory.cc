@@ -22,9 +22,11 @@
 #include <set>
 #include <regex>
 #include "utils/trace_base.h"
+#include "utils/anf_utils.h"
 #include "ir/core_ops_primitive.h"
 #include "pipeline/jit/ps/parse/resolve.h"
 #include "pipeline/jit/ps/parse/parse.h"
+#include "include/common/utils/utils.h"
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
@@ -211,6 +213,24 @@ bool GetJitEnableRemoteMemoryFromComment(const AnfNodePtr &node) {
   return false;
 }
 
+bool IsActivationToRemoteWithWhiteList(const AnfNodePtr &node) {
+  if (node->abstract() == nullptr || !node->abstract()->isa<abstract::AbstractTensor>()) {
+    return false;
+  }
+  if (!AnfUtils::IsRealKernel(node)) {
+    return false;
+  }
+  auto prim = GetCNodePrimitive(node);
+  if (prim == nullptr) {
+    return false;
+  }
+  static std::vector<std::string> white_list = {};
+  if (std::find(white_list.begin(), white_list.end(), prim->ToString()) != white_list.end()) {
+    return false;
+  }
+  return true;
+}
+
 CNodePtrList CollectRemoteActivactionNodes(const FuncGraphPtr &func_graph) {
   const AnfNodePtrList &all_nodes = mindspore::TopoSort(func_graph->get_return(), SuccDeeperSimple);
   CNodePtrList remote_activaction_nodes;
@@ -220,10 +240,14 @@ CNodePtrList CollectRemoteActivactionNodes(const FuncGraphPtr &func_graph) {
     }
     // todo: need a unified way to change a node need remote action including functional operations.
     // todo: need to get prefetch offset from comment, now prefetch offset is set to 2.
-    if (!GetJitEnableRemoteMemoryFromComment(node)) {
+    if (GetJitEnableRemoteMemoryFromComment(node)) {
+      (void)remote_activaction_nodes.emplace_back(node->cast<CNodePtr>());
       continue;
     }
-    (void)remote_activaction_nodes.emplace_back(node->cast<CNodePtr>());
+    if (IsActivationToRemoteWithWhiteList(node)) {
+      (void)remote_activaction_nodes.emplace_back(node->cast<CNodePtr>());
+      continue;
+    }
   }
   return remote_activaction_nodes;
 }
@@ -234,6 +258,7 @@ void ReplaceCNodePrimitiveWithRemoteMemoryAttr(const FuncGraphManagerPtr &mng, c
   constexpr size_t prim_index = 0;
   for (auto node : nodes) {
     auto prim = GetCNodePrimitive(node);
+    MS_EXCEPTION_IF_NULL(prim);
     auto new_prim = prim->Clone();
     new_prim->set_attr(kRemoteActivationAttr, MakeValue(true));
     tr.SetEdge(node, prim_index, NewValueNode(new_prim));
@@ -248,22 +273,36 @@ void AddDetachAfterLastForwardUsers(const FuncGraphManagerPtr &mng, const FuncGr
   for (const auto &detach_info : detach_info_list) {
     auto cur_node = detach_info.first;
     const auto &topo_user_list = detach_info.second;
+    if (topo_user_list.empty()) {
+      continue;
+    }
     auto last_user_node = (*topo_user_list.rbegin()).second;
     auto last_user_cnode = last_user_node->cast<CNodePtr>();
+    if (IsPrimitiveCNode(last_user_cnode, prim::kPrimUpdateState)) {
+      continue;
+    }
     MS_EXCEPTION_IF_NULL(last_user_cnode);
     auto cur_fg = last_user_cnode->func_graph();
-    AnfNodePtrList depend_nodes_input{NewValueNode(prim::kPrimMakeTuple)};
-    for (const auto &user : topo_user_list) {
-      auto user_node = user.second;
-      auto user_cnode = user_node->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(user_cnode);
-      if (user_cnode->func_graph() != cur_fg) {
-        MS_LOG(ERROR) << "Unexpected graph not match for user_cnode: " << user_cnode->DebugString();
-        continue;
+    AnfNodePtr depend_node = nullptr;
+    if (topo_user_list.size() == 1) {
+      depend_node = NewValueNode(kNone);
+    } else {
+      AnfNodePtrList depend_nodes_input{NewValueNode(prim::kPrimMakeTuple)};
+      for (const auto &user : topo_user_list) {
+        auto user_node = user.second;
+        if (user_node == last_user_cnode) {
+          continue;
+        }
+        auto user_cnode = user_node->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(user_cnode);
+        if (user_cnode->func_graph() != cur_fg) {
+          MS_LOG(ERROR) << "Unexpected graph not match for user_cnode: " << user_cnode->DebugString();
+          continue;
+        }
+        (void)depend_nodes_input.emplace_back(user_cnode);
       }
-      (void)depend_nodes_input.emplace_back(user_cnode);
+      depend_node = cur_fg->NewCNode(depend_nodes_input);
     }
-    auto depend_node = cur_fg->NewCNode(depend_nodes_input);
     auto detach_node = CreateDetachNode(cur_fg, cur_node, depend_node, NewValueNode(false));
     auto new_last_user_node = cur_fg->NewCNode({NewValueNode(prim::kPrimDepend), last_user_node, detach_node});
     tr.Replace(last_user_node, new_last_user_node);
@@ -295,7 +334,106 @@ void AddGradLoad(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph,
   tr.Commit();
 }
 
+AnfNodePtrList CollectActivationLoadNodes(const FuncGraphPtr &func_graph) {
+  const AnfNodePtrList &all_nodes = mindspore::TopoSort(func_graph->get_return(), SuccDeeperSimple);
+  AnfNodePtrList ret;
+  for (const auto &node : all_nodes) {
+    if (!IsLoadNode(node)) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    if (!cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
+      continue;
+    }
+    (void)ret.emplace_back(cnode);
+  }
+  return ret;
+}
+
+AnfNodePtrList CollectForwardToRemoteNode(const FuncGraphPtr &func_graph) {
+  const AnfNodePtrList &all_nodes = mindspore::TopoSort(func_graph->get_return(), SuccDeeperSimple);
+  AnfNodePtrList ret;
+  for (const auto &node : all_nodes) {
+    if (!IsToRemoteNode(node)) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    if (cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
+      continue;
+    }
+    (void)ret.emplace_back(cnode);
+  }
+  return ret;
+}
+
+AnfNodePtrList CollectGradLoadNodes(const FuncGraphPtr &func_graph) {
+  const AnfNodePtrList &all_nodes = mindspore::TopoSort(func_graph->get_return(), SuccDeeperSimple);
+  AnfNodePtrList ret;
+  for (const auto &node : all_nodes) {
+    if (!IsGradLoadNode(node)) {
+      continue;
+    }
+    (void)ret.emplace_back(node);
+  }
+  return ret;
+}
+
+std::vector<std::pair<AnfNodePtr, size_t>> CollectBpropUserInfo(const FuncGraphManagerPtr &mng,
+                                                                const AnfNodePtr& data_node) {
+  std::vector<std::pair<AnfNodePtr, size_t>> ret;
+  const auto &node_users = mng->node_users()[data_node];
+  for (const auto &node_user : node_users) {
+    auto node = node_user.first;
+    auto cnode = node->cast_ptr<CNode>();
+    if (cnode == nullptr || !cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
+      continue;
+    }
+    (void)ret.emplace_back(node_user);
+  }
+  return ret;
+}
+
+std::vector<std::pair<AnfNodePtr, size_t>> CollectToRemoteForwardUserInfo(const FuncGraphManagerPtr &mng,
+                                                                          const AnfNodePtr& data_node) {
+  std::vector<std::pair<AnfNodePtr, size_t>> ret;
+  const auto &node_users = mng->node_users()[data_node];
+  for (const auto &node_user : node_users) {
+    auto node = node_user.first;
+    auto cnode = node->cast_ptr<CNode>();
+    if (cnode == nullptr || cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
+      continue;
+    }
+    (void)ret.emplace_back(node_user);
+  }
+  return ret;
+}
 }  // namespace
+
+bool EnableRemoteMemory() {
+  static const bool enable_remote_connection =
+    (common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "1") || (common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "2");
+  return enable_remote_connection;
+}
+
+bool IsRemoteMemoryNode(const AnfNodePtr &node) {
+  return IsLoadNode(node) || IsToRemoteNode(node) || IsDetachNode(node) || IsGradLoadNode(node);
+}
+
+bool IsLoadNode(const AnfNodePtr &node) {
+  return IsOneOfPrimitiveCNode(node, {prim::kPrimPrefetch, prim::kPrimCopyToDevice});
+}
+
+bool IsToRemoteNode(const AnfNodePtr &node) {
+  return IsOneOfPrimitiveCNode(node, {prim::kPrimToRemote, prim::kPrimCopyToRemote});
+}
+
+bool IsDetachNode(const AnfNodePtr &node) {
+  return IsOneOfPrimitiveCNode(node, {prim::kPrimDetach, prim::kPrimFreeDevice});
+}
+
+bool IsGradLoadNode(const AnfNodePtr &node) {
+  return IsOneOfPrimitiveCNode(node, {prim::kPrimGradLoad, prim::kPrimGradientToDevice});
+}
 
 CNodePtr CreateToRemoteNode(const FuncGraphPtr &fg, const AnfNodePtr &data_node, const AnfNodePtr &depend_node,
                             const AnfNodePtr &sync) {
@@ -306,6 +444,7 @@ CNodePtr CreateToRemoteNode(const FuncGraphPtr &fg, const AnfNodePtr &data_node,
   } else if (common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "2") {
     prim = prim::kPrimCopyToRemote;
   }
+  MS_EXCEPTION_IF_NULL(prim);
   return fg->NewCNodeInOrder({NewValueNode(prim), data_node, depend_node, sync});
 }
 
@@ -318,6 +457,7 @@ CNodePtr CreateLoadNode(const FuncGraphPtr &fg, const AnfNodePtr &data_node, con
   } else if (common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "2") {
     prim = prim::kPrimCopyToDevice;
   }
+  MS_EXCEPTION_IF_NULL(prim);
   return fg->NewCNodeInOrder({NewValueNode(prim), data_node, depend_node, sync});
 }
 
@@ -330,6 +470,7 @@ CNodePtr CreateDetachNode(const FuncGraphPtr &fg, const AnfNodePtr &data_node, c
   } else if (common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "2") {
     prim = prim::kPrimFreeDevice;
   }
+  MS_EXCEPTION_IF_NULL(prim);
   return fg->NewCNodeInOrder({NewValueNode(prim), data_node, depend_node, sync});
 }
 
@@ -342,6 +483,7 @@ CNodePtr CreateGradLoadNode(const FuncGraphPtr &fg, const AnfNodePtr &position_n
   } else if (common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "2") {
     prim = prim::kPrimGradientToDevice;
   }
+  MS_EXCEPTION_IF_NULL(prim);
   return fg->NewCNodeInOrder({NewValueNode(prim), position_node, data_node, depend_node, sync});
 }
 
@@ -375,7 +517,7 @@ void InsertPrefetchForLoad(const FuncGraphManagerPtr &mng, const FuncGraphPtr &f
   constexpr size_t load_monad_index = 2;
   const AnfNodePtrList &all_nodes = mindspore::TopoSort(func_graph->get_return(), SuccDeeperSimple);
   for (auto node : all_nodes) {
-    if (!IsPrimitiveCNode(node, prim::kPrimLoad)) {
+    if (!IsLoadNode(node)) {
       continue;
     }
     auto cnode = node->cast_ptr<CNode>();
@@ -468,6 +610,93 @@ bool InsertActivactionRemoteOpsForGraph(const FuncGraphManagerPtr &mng, const Fu
   AddDetachAfterLastForwardUsers(mng, func_graph, remote_activation_nodes);
   AddGradLoad(mng, func_graph, remote_activation_nodes);
   return true;
+}
+
+void ConnectActivationLoadToUser(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph) {
+  const bool enable_remote_connection = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "2";
+  if (!enable_remote_connection) {
+    return;
+  }
+  MS_LOG(INFO) << "Start activation connection for remote.";
+  const auto &activation_load_nodes = CollectActivationLoadNodes(func_graph);
+  MS_LOG(INFO) << "activation_load_nodes size: " << activation_load_nodes.size();
+  if (activation_load_nodes.empty()) {
+    MS_LOG(INFO) << "No activation_load_nodes, no need to connect.";
+    return;
+  }
+  constexpr size_t load_data_index = 1;
+  for (const auto &load_node : activation_load_nodes) {
+    auto tr = mng->Transact();
+    auto load_cnode = load_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(load_cnode);
+    auto data_node = load_cnode->input(load_data_index);
+    const std::vector<std::pair<AnfNodePtr, size_t>> &bprop_users = CollectBpropUserInfo(mng, data_node);
+    for (const auto &bprop_user : bprop_users) {
+      if (bprop_user.first == load_cnode) {
+        continue;
+      }
+      tr.SetEdge(bprop_user.first, bprop_user.second, load_cnode);
+    }
+    tr.Commit();
+  }
+}
+
+void ReplaceForwardToRemoteUserNode(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph) {
+  const bool enable_remote_connection = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "2";
+  if (!enable_remote_connection) {
+    return;
+  }
+  MS_LOG(INFO) << "Start activation connection for remote.";
+  const auto &forward_to_remote_nodes = CollectForwardToRemoteNode(func_graph);
+  MS_LOG(INFO) << "forward_to_remote_nodes size: " << forward_to_remote_nodes.size();
+  if (forward_to_remote_nodes.empty()) {
+    MS_LOG(INFO) << "No forward_to_remote_nodes, no need to connect.";
+    return;
+  }
+  constexpr size_t data_index = 1;
+  for (const auto &to_remote_node : forward_to_remote_nodes) {
+    auto tr = mng->Transact();
+    const auto &to_remote_users = CollectToRemoteForwardUserInfo(mng, to_remote_node);
+    auto to_remote_cnode = to_remote_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(to_remote_cnode);
+    auto fg = to_remote_cnode->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+    auto data_node = to_remote_cnode->input(data_index);
+    auto new_data_node = fg->NewCNode({NewValueNode(prim::kPrimDepend), data_node, to_remote_cnode});
+    new_data_node->set_abstract(data_node->abstract());
+    for (const auto &to_remote_user : to_remote_users) {
+      if (to_remote_user.first == to_remote_cnode) {
+        continue;
+      }
+      if (IsLoadNode(to_remote_user.first)) {
+        continue;
+      }
+      tr.SetEdge(to_remote_user.first, to_remote_user.second, new_data_node);
+    }
+    tr.Commit();
+  }
+}
+
+void RemoveGradLoadOps(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph) {
+  const bool enable_remote_connection = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "1";
+  if (!enable_remote_connection) {
+    return;
+  }
+  MS_LOG(INFO) << "Start remove grad_load ops.";
+  const auto &grad_load_nodes = CollectGradLoadNodes(func_graph);
+  MS_LOG(INFO) << "grad_load_nodes size: " << grad_load_nodes.size();
+  if (grad_load_nodes.empty()) {
+    MS_LOG(INFO) << "No grad_load_nodes, no need to change graph.";
+  }
+  constexpr size_t data_index = 1;
+  auto tr = mng->Transact();
+  for (const auto &grad_load_node : grad_load_nodes) {
+    auto grad_load_cnode = grad_load_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(grad_load_cnode);
+    auto data_node = grad_load_cnode->input(data_index);
+    tr.Replace(grad_load_cnode, data_node);
+  }
+  tr.Commit();
 }
 }  // namespace remote_memory
 }  // namespace mindspore

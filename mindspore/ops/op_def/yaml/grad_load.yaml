@@ -6,7 +6,7 @@ grad_load:
     data:
       dtype: tensor
     depend_nodes:
-      dtype: tuple[tensor]
+      dtype: any
       default: None
     sync:
       dtype: bool

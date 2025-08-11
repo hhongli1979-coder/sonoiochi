@@ -2110,7 +2110,7 @@ static std::vector<ActionItem> CommonPipeline(bool trace_flag) {
   // Auto-monad for side-effects handling.
   (void)actions.emplace_back(std::make_pair(kAutoMonad, AutoMonadAction));
 
-  const bool enable_remote_memory = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "1";
+  static const bool enable_remote_memory = remote_memory::EnableRemoteMemory();
   if (enable_remote_memory) {
     (void)actions.emplace_back(std::make_pair("insert_remote_memory_ops", InsertRemoteMemoryOps));
   }
@@ -2186,7 +2186,7 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag,
     }
 #endif
 
-    static const bool enable_remote_memory = (common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "1");
+    static const bool enable_remote_memory = remote_memory::EnableRemoteMemory();
     if (enable_remote_memory) {
       (void)actions.emplace_back(std::make_pair(kRemoteAdjust, RemoteAdjustAction));
     }
@@ -2251,7 +2251,7 @@ std::vector<PassItem> JitPipeline(const ResourcePtr &resource, bool build_top_gr
     }
     (void)jit_passes.emplace_back(kTypeInference, TypeInferenceAction);
     (void)jit_passes.emplace_back(kAutoMonad, AutoMonadAction);
-    const bool enable_remote_memory = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "1";
+    static const bool enable_remote_memory = remote_memory::EnableRemoteMemory();
     if (enable_remote_memory) {
       (void)jit_passes.emplace_back(std::make_pair("insert_remote_memory_ops", InsertRemoteMemoryOps));
     }
