@@ -720,6 +720,8 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \brief Set tensor is a leaf node.
   /// \return
   bool is_leaf();
+
+  bool is_view();
   /// \brief output index of operator.
   /// \return output index of the operator.
   size_t output_index();

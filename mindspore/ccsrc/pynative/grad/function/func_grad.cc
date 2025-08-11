@@ -678,6 +678,11 @@ void KPynativeOp(const GradParamPtr &grad_param) {
     auto output_tensor = grad_param->op_grad_info->out_value->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(output_tensor);
     RebaseVariable(grad_param->op_grad_info, fn, output_tensor, kIndex0);
+    // We need set weak_ptr node pf output tensor to inplace func.
+    auto grad_node = std::dynamic_pointer_cast<FuncBackwardNode>(fn);
+    MS_EXCEPTION_IF_NULL(grad_node);
+    grad_node->set_saved_output(
+      SavedNode::ConstructSavedNode(output_tensor, output_tensor->is_view()));
   }
   ClearMetaInfofPlaceHolder(flatten_inputs);
 }
@@ -817,10 +822,6 @@ void RebaseVariable(const OpGradInfoPtr &op_grad_info, const BackwardNodePtr &fu
     }
     auto_grad_meta_data->set_grad_node(copy_slice);
     (void)SafeGetGradNodeImpl(output_tensor);
-    // We need set weak_ptr node pf output tensor to inplace func.
-    auto grad_node = std::dynamic_pointer_cast<FuncBackwardNode>(func_node);
-    MS_EXCEPTION_IF_NULL(grad_node);
-    grad_node->set_saved_output(SavedNode::ConstructSavedNode(output_tensor, true));
     MS_LOG(DEBUG) << "End update next edge for " << copy_slice->ToString();
     return;
   }
@@ -1592,7 +1593,7 @@ std::vector<BackwardNodePtr> AutoDiff::GetDefaultWeightsNode(const BackwardNodeP
 }
 
 void AutoDiff::RunGradNode(const BackwardNodePtr &fn, HashMap<BackwardNode *, ValuePtrList> *input_buffer,
-                            GradNodeTaskQueue *queue) {
+                           GradNodeTaskQueue *queue) {
   MS_LOG(DEBUG) << "Begin calculate op: " << fn->UniqueId() << " gradients!";
   auto ctx_iter = gradient_contexts_.find(fn.get());
   if (!gradient_contexts_.empty() && ctx_iter == gradient_contexts_.end()) {

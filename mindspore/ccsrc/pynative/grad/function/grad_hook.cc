@@ -63,6 +63,10 @@ bool GradHook::is_leaf(const TensorPtr &self) const {
   return false;
 }
 
+bool GradHook::is_view(const TensorPtr &self) const {
+  return impl::GetViewAutogradMetaImpl(self) != nullptr;
+}
+
 size_t GradHook::output_index(const TensorPtr &self) const {
   runtime::Pipeline::Get().WaitBpropStage();
   const auto &auto_grad_meta_data = self->auto_grad_meta_data();
