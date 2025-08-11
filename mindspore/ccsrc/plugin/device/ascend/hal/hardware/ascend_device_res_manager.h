@@ -142,7 +142,7 @@ class AscendDeviceResManager : public DeviceResManager {
                                                     size_t end) override;
   TensorPtr GetSliceByPaddingShapeHandle(const tensor::TensorPtr &first_tensor, size_t start, size_t end) override;
 
-  int StressDetect() const override;
+  int StressDetect(const std::string &detect_type) const override;
 
   int SendRecv(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank) const override;
   int ResetParams(const std::vector<tensor::TensorPtr> &params) const override;

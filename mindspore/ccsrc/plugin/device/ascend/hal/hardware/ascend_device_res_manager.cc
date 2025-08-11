@@ -419,13 +419,13 @@ TensorPtr AscendDeviceResManager::GetSliceByPaddingShapeHandle(const tensor::Ten
   return ascend_res_manager_->GetSliceByPaddingShapeHandle(first_tensor, start, end);
 }
 
-int AscendDeviceResManager::StressDetect() const {
+int AscendDeviceResManager::StressDetect(const std::string &detect_type) const {
   if (!BindDeviceToCurrentThread(false)) {
     MS_LOG(ERROR) << "Bind context to current thread failed";
     return 0;
   }
   MS_EXCEPTION_IF_NULL(device_context_);
-  return kernel::pyboost::StressDetectKernel(device_context_);
+  return kernel::pyboost::StressDetectKernel(device_context_, detect_type);
 }
 
 // return 0 when success, otherwise return 1
