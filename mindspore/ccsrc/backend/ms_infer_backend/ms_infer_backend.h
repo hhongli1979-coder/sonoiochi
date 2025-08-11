@@ -43,6 +43,8 @@ class BACKEND_EXPORT MSInferBackend : public BackendBase {
   // The backend graph Run interface by the graph_id which are generated through the graph Build interface above.
   RunningStatus Run(BackendGraphId graph_id, const VectorRef &inputs, VectorRef *outputs) override;
 
+  void BindCoreForMainThread();
+
   std::string ExportIR(const FuncGraphPtr &anf_graph, const std::string &file_name, bool is_save_to_file,
                        IRFormat ir_format) override;
 
