@@ -22,6 +22,7 @@ from typing import Dict, List, Optional
 from mindspore import log as logger
 from mindspore.profiler.common.command_executor import CommandExecutor
 from mindspore.profiler.common.constant import ExportType
+from mindspore.profiler.common.path_manager import PathManager
 
 
 class MsprofCmdTool:
@@ -120,6 +121,7 @@ class MsprofCmdTool:
         Raises:
             FileNotFoundError: If msprof or python3 command is not found.
         """
+        self._check_msprof_profile_path_is_valid()
         if not shutil.which(self._MSPROF_CMD):
             logger.warning(
                 "The msprof command is not found in PATH. Searching in environment variables..."
@@ -131,10 +133,33 @@ class MsprofCmdTool:
                 logger.info("Successfully added msprof command to PATH.")
             else:
                 raise FileNotFoundError("Failed to find msprof command in environment.")
-
+        else:
+            msprof_path = shutil.which(self._MSPROF_CMD)
+        self._check_msprof_cmd_path_permissions(msprof_path)
+        self._check_msprof_py_path_permission()
         if not shutil.which("python3"):
             logger.warning("Failed to find python3 command in environment.")
             raise FileNotFoundError("Failed to find python3 command in environment.")
+
+    def _check_msprof_profile_path_is_valid(self):
+        """Check msprof profiler path is invalid."""
+        PathManager.check_directory_path_writeable(self._msprof_profile_path)
+        PathManager.check_path_owner_consistent(self._msprof_profile_path)
+        PathManager.check_path_is_other_writable(self._msprof_profile_path)
+
+    @staticmethod
+    def _check_msprof_cmd_path_permissions(msprof_path: str):
+        """Check msprof cmd path permissions."""
+        PathManager.check_path_permission(msprof_path)
+
+    def _check_msprof_py_path_permission(self):
+        """Check msprof py path permissions."""
+        msprof_script_path = self._get_msprof_script_path(self._MSPROF_PY_PATH)
+        if not msprof_script_path:
+            raise FileNotFoundError(
+                "Failed to find msprof.py path. Please check the CANN environment."
+            )
+        PathManager.check_path_permission(msprof_script_path)
 
     def _find_msprof_path(self) -> Optional[str]:
         """Find msprof path in environment variables.
