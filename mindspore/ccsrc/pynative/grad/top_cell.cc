@@ -17,7 +17,7 @@
 #include "pynative/pynative_utils.h"
 #include "ir/tensor.h"
 #include "common/device_address.h"
-#include "debug/profiler/profiler.h"
+#include "tools/profiler/profiler.h"
 
 namespace mindspore {
 namespace pynative {
