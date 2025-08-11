@@ -87,7 +87,7 @@ class OpPrimPyGenerator(BaseGenerator):
 
         pyboost_import_header = self.generate_pyboost_import_header(op_protos)
         res_str = template.PY_LICENSE_STR + \
-            template.OPS_PY_PRIM_HEADER + pyboost_import_header + gen_py
+                  template.OPS_PY_PRIM_HEADER + pyboost_import_header + gen_py
 
         save_path = os.path.join(work_path, K.PY_AUTO_GEN_PATH)
         file_name = f"{file_pre}_ops_prim.py"
