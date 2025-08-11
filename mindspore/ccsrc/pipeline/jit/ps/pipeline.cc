@@ -846,14 +846,14 @@ void InitHccl() {
   }
 }
 
-void InitHcclWithoutSched(uint32_t node_id, uint32_t worker_num, const std::string &ip, int64_t port) {
+void InitHcclWithStore(const std::string &ip, int64_t port, uint32_t world_size, uint32_t node_id) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   ms_context->set_param<bool>(MS_CTX_ENABLE_HCCL, true);
 #ifdef WITH_BACKEND
   auto backend = ms_context->backend_policy();
   if (backend == "ge") {
-    if (!mindspore::distributed::InitializeWithoutSched(node_id, worker_num, ip, port)) {
+    if (!mindspore::distributed::InitializeWithStore(ip, port, world_size, node_id)) {
       MS_LOG(EXCEPTION) << "InitHccl failed.";
     }
     InitPipeline();
@@ -863,7 +863,7 @@ void InitHcclWithoutSched(uint32_t node_id, uint32_t worker_num, const std::stri
   mindspore::python_adapter::set_python_env_flag(true);
   std::string device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (ms_context->backend_policy() == "ms" && device_name == kAscendDevice) {
-    if (!mindspore::distributed::Initialize()) {
+    if (!mindspore::distributed::InitializeWithStore(ip, port, world_size, node_id)) {
       MS_LOG(EXCEPTION) << "InitHccl failed.";
     }
   }

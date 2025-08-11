@@ -108,8 +108,6 @@ class BACKEND_EXPORT MsCollectiveCommLib : public CollectiveCommunicationLib {
   // This compute graph node is maintained by the cluster context and used for metadata synchronization.
   std::shared_ptr<distributed::cluster::topology::ComputeGraphNode> cgn_;
 
-  // std::shared_ptr<distributed::cluster::topology::TcpNodeBase> client_node_;
-
   std::unique_ptr<AllReduceLauncher> launcher_;
 
   // Indicates whether the collective node has to synchronize the addresses of all the collective nodes.

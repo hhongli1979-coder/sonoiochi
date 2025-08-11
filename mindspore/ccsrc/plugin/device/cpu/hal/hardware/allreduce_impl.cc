@@ -35,16 +35,9 @@ bool AllReduceLauncher::Initialize() {
   rank_id_ = node_base->rank_id();
 
   std::shared_ptr<distributed::cluster::topology::ComputeGraphNode> cgn;
-  std::shared_ptr<distributed::cluster::topology::TcpNodeBase> client_node;
-  if (!common::GetEnv("NO_SCHEDULER").empty()) {
-    client_node = std::dynamic_pointer_cast<distributed::cluster::topology::TcpNodeBase>(node_base);
-    MS_EXCEPTION_IF_NULL(client_node);
-  } else {
-    cgn = std::dynamic_pointer_cast<distributed::cluster::topology::ComputeGraphNode>(node_base);
-    MS_EXCEPTION_IF_NULL(cgn);
-  }
-
-  abs_node_ = std::make_shared<ps::core::CollectiveNode>(cgn, client_node);
+  cgn = std::dynamic_pointer_cast<distributed::cluster::topology::ComputeGraphNode>(node_base);
+  MS_EXCEPTION_IF_NULL(cgn);
+  abs_node_ = std::make_shared<ps::core::CollectiveNode>(cgn);
   if (!abs_node_->Start()) {
     MS_LOG(ERROR) << "Failed to start the cpu collective node.";
     return false;

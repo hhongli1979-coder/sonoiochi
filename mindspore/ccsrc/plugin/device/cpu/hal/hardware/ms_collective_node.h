@@ -26,9 +26,8 @@ namespace ps {
 namespace core {
 class BACKEND_EXPORT CollectiveNode : public PSWorkerNode {
  public:
-  explicit CollectiveNode(const std::shared_ptr<distributed::cluster::topology::ComputeGraphNode> &cgn,
-                          const std::shared_ptr<distributed::cluster::topology::TcpNodeBase> &client_node)
-      : cgn_(cgn), client_node_(client_node) {}
+  explicit CollectiveNode(const std::shared_ptr<distributed::cluster::topology::ComputeGraphNode> &cgn)
+      : cgn_(cgn) {}
   ~CollectiveNode() = default;
 
   bool Start(const uint32_t &timeout = PSContext::instance()->cluster_config().cluster_available_timeout) override;
@@ -42,7 +41,6 @@ class BACKEND_EXPORT CollectiveNode : public PSWorkerNode {
 
  private:
   std::shared_ptr<distributed::cluster::topology::ComputeGraphNode> cgn_;
-  std::shared_ptr<distributed::cluster::topology::TcpNodeBase> client_node_;
 };
 }  // namespace core
 }  // namespace ps
