@@ -302,9 +302,6 @@ void GraphAdapter::ConvertInputs(const VectorRef &inputs) {
   graph_input_tensors.resize(inputs.size());
   ordinary_input_tensors_shape_.resize(inputs.size());
 
-  auto &llm_manger = LLMManager::GetInstance();
-  llm_manger.Clear();
-
   for (size_t i = 0; i < inputs.size(); ++i) {
     // flatten input tensors
     std::vector<tensor::TensorPtr> flatten_input_tensors;
@@ -334,24 +331,26 @@ void GraphAdapter::ConvertInputs(const VectorRef &inputs) {
                                    << ", tensors size: " << flatten_input_tensors.size()
                                    << ", parameter: " << frontend_param->fullname_with_scope();
       }
+
+      auto backend_param = frontend_index_to_backend_param.second;
       auto input_tensor = flatten_input_tensors[input_tensor_index];
+      auto is_weight = common::AnfAlgo::IsParameterWeight(backend_param->cast<ParameterPtr>());
+      graph_input_tensors[i].emplace_back(std::make_pair(input_tensor, is_weight));
+      if (!is_weight) {
+        auto &llm_manger = LLMManager::GetInstance();
+        llm_manger.add_graph_input(backend_param->fullname_with_scope(),
+                                   std::make_shared<tensor::Tensor>(*input_tensor));
+        MS_LOG(DEBUG) << "Record input tensor: " << input_tensor->ToString()
+                      << "for parameter: " << backend_param->fullname_with_scope();
+      }
 
       // get da_param from parameter_map_
-      auto backend_param = frontend_index_to_backend_param.second;
       auto iter2 = parameter_map_.find(backend_param);
       if (iter2 == parameter_map_.end()) {
         MS_LOG(INTERNAL_EXCEPTION) << "Can not find parameter '" << backend_param->ToString() << "' in parameter_map_";
       }
       auto da_param = iter2->second;
       PrepareData(da_param, input_tensor);
-
-      auto is_weight = common::AnfAlgo::IsParameterWeight(backend_param->cast<ParameterPtr>());
-      graph_input_tensors[i].emplace_back(std::make_pair(input_tensor, is_weight));
-      if (!is_weight) {
-        llm_manger.add_graph_input(backend_param->fullname_with_scope(), input_tensor);
-        MS_LOG(DEBUG) << "Record input tensor: " << input_tensor->ToString()
-                      << "for parameter: " << backend_param->fullname_with_scope();
-      }
     }
   }
   RecordInputTensorShapes(graph_input_tensors);
