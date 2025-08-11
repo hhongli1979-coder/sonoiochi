@@ -730,7 +730,7 @@ void TensorPybind::Offload(const TensorPtr &tensor, bool release) {
   if (release) {
     const auto &device_sync = tensor->device_address();
     if (device_sync == nullptr) {
-      MS_LOG(WARNING) << "Tensor without DeviceSync can not be offloaded.";
+      MS_LOG(WARNING) << "Tensor without DeviceSync can not be offloaded." << tensor->ToString();
       return;
     }
     const auto &device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);

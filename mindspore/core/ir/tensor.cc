@@ -36,6 +36,47 @@
 #include "utils/temp_file_manager.h"
 #include "utils/ms_context.h"
 
+#include <execinfo.h>
+#include <cxxabi.h>
+#include <iostream>
+#include <sstream>
+#include <cstdlib>
+
+namespace {
+  std::string demangle(const char* symbol) {
+      int status;
+      char* demangled = abi::__cxa_demangle(symbol, nullptr, nullptr, &status);
+      std::string result = (demangled != nullptr) ? demangled : symbol;
+      free(demangled);
+      return result;
+  }
+  std::string get_stacktrace() {
+      void* callstack[128];
+      int frames = backtrace(callstack, 128);
+      char** symbols = backtrace_symbols(callstack, frames);
+      std::ostringstream out;
+  
+      for (int i = 0; i < frames; ++i) {
+          std::string symbol = symbols[i];
+          // 提取函数名部分（适用于Linux格式）
+          size_t start = symbol.find('(');
+          size_t end = symbol.find('+');
+  
+          if (start != std::string::npos && end != std::string::npos && start < end) {
+              std::string mangled = symbol.substr(start+1, end-start-1);
+              out << "#" << i << " " << demangle(mangled.c_str())
+                        << symbol.substr(end) << std::endl;
+          } else {
+              out << "#" << i << " " << symbol << std::endl;
+          }
+      }
+  
+      free(symbols);
+      return out.str();
+  }
+  
+  }
+
 namespace mindspore {
 namespace tensor {
 static uint64_t MakeId() {
@@ -387,6 +428,7 @@ Tensor &Tensor::AssignValue(const Tensor &tensor) {
     ExecuteLazyTask();
     contiguous_callback_ = tensor.contiguous_callback_;
     MetaTensor::operator=(tensor);
+    MS_LOG(WARNING) << "yzwdebug device_sync " << tensor.device_address().get() << " yzwdebug device_sync_ " << device_sync_.get() << " tostring " << ToString();
     device_sync_ = tensor.device_address();
     need_pipeline_sync_ = tensor.need_pipeline_sync_;
     is_forward_output_ = tensor.is_forward_output_;
