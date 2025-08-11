@@ -136,37 +136,39 @@ class MsprofCmdTool:
                 raise FileNotFoundError("Failed to find msprof command in environment.")
         else:
             msprof_path = shutil.which(self._MSPROF_CMD)
-        self._check_msprof_cmd_path_permissions(msprof_path)
-        self._check_msprof_py_path_permission()
+        self._check_msprof_permission(msprof_path)
         if not shutil.which("python3"):
             logger.warning("Failed to find python3 command in environment.")
             raise FileNotFoundError("Failed to find python3 command in environment.")
 
     def _check_msprof_profile_path_is_valid(self):
         """Check msprof profiler path is invalid."""
+        PathManager.check_directory_path_readable(self._msprof_profile_path)
         PathManager.check_directory_path_writeable(self._msprof_profile_path)
         PathManager.check_path_owner_consistent(self._msprof_profile_path)
         PathManager.check_path_is_other_writable(self._msprof_profile_path)
+        if not PathManager.check_path_is_executable(self._msprof_profile_path):
+            raise PermissionError(f"The '{self._msprof_profile_path}' path is not executable."
+                                  f"please execute 'chmod -R 755 {self._msprof_profile_path}'")
 
-    @staticmethod
-    def _check_msprof_cmd_path_permissions(msprof_path: str):
-        """Check msprof cmd path permissions."""
-        if not PathManager.check_path_permission(msprof_path):
-            raise PermissionError(f"The '{msprof_path}' path and current owner have inconsistent permissions."
-                                  f"please execute 'chown {pwd.getpwuid(os.getuid()).pw_name} "
-                                  f"{os.path.normpath(os.path.join(msprof_path, '../../..'))}'")
-
-    def _check_msprof_py_path_permission(self):
-        """Check msprof py path permissions."""
+    def _check_msprof_permission(self, msprof_path):
+        """Check msprof path permissions."""
         msprof_script_path = self._get_msprof_script_path(self._MSPROF_PY_PATH)
         if not msprof_script_path:
             raise FileNotFoundError(
                 "Failed to find msprof.py path. Please check the CANN environment."
             )
-        if not PathManager.check_path_permission(msprof_script_path):
-            raise PermissionError(f"The '{msprof_script_path}' path and current owner have inconsistent permissions."
-                                  f"please execute 'chown {pwd.getpwuid(os.getuid()).pw_name} "
-                                  f"{os.path.normpath(os.path.join(msprof_script_path, '../../../../../../..'))}'")
+        if not PathManager.check_path_is_owner_or_root(msprof_script_path) or \
+                not PathManager.check_path_is_owner_or_root(msprof_path):
+            raise PermissionError(f"The '{msprof_script_path}' or '{msprof_path}' path and current owner have "
+                                  f"inconsistent permissions. please execute "
+                                  f"'chown {pwd.getpwuid(os.getuid()).pw_name} {msprof_script_path}' and "
+                                  f"'chown {pwd.getpwuid(os.getuid()).pw_name} {msprof_path}'")
+        if not PathManager.check_path_is_executable(msprof_script_path) or \
+                not PathManager.check_path_is_executable(msprof_path):
+            raise PermissionError(f"The '{msprof_script_path}' path or '{msprof_path}' path is not executable."
+                                  f"please execute 'chmod u+x {msprof_script_path}' and "
+                                  f"'chmod u+x {msprof_path}'")
 
     def _find_msprof_path(self) -> Optional[str]:
         """Find msprof path in environment variables.

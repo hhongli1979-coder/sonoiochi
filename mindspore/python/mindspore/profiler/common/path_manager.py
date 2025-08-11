@@ -172,7 +172,7 @@ class PathManager:
             msg = f"Invalid path is a soft link: {path}"
             raise ProfilerPathErrorException(msg)
         if not os.access(path, os.R_OK):
-            msg = f"The path readable permission check failed: {path}"
+            msg = f"The path readable permission check failed: {path}. Please execute 'chmod -R 755 '{path}' "
             raise ProfilerPathErrorException(msg)
 
     @classmethod
@@ -429,11 +429,16 @@ class PathManager:
         return paths
 
     @classmethod
-    def check_path_permission(cls, path):
-        """Check path permissions."""
+    def check_path_is_owner_or_root(cls, path):
+        """Check path is owner or root."""
         file_stat = os.stat(path)
         current_uid = os.getuid()
         file_uid = file_stat.st_uid
         if file_uid not in (0, current_uid):
             return False
         return True
+
+    @classmethod
+    def check_path_is_executable(cls, path):
+        """Check path is executable"""
+        return os.access(path, os.X_OK)
