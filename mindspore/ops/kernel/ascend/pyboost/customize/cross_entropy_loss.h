@@ -30,7 +30,7 @@ namespace pyboost {
 std::tuple<tensor::TensorPtr, tensor::TensorPtr, tensor::TensorPtr, tensor::TensorPtr> CrossEntropyLossAscendCustomize(
   const std::shared_ptr<OpRunner> &op, const TensorPtr &input, const TensorPtr &target,
   const std::optional<TensorPtr> &weight, const Int64ImmPtr &reduction, const Int64ImmPtr &ignore_index,
-  const FP32ImmPtr &label_smoothing, const FP32ImmPtr &lse_square_scale_for_zloss, const BoolImmPtr &return_zloss);
+  const FP64ImmPtr &label_smoothing, const FP64ImmPtr &lse_square_scale_for_zloss, const BoolImmPtr &return_zloss);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

@@ -36,8 +36,8 @@ class CrossEntropyLossGradAscend final : public AclnnKernelMod {
  private:
   const char *reduction_ = "mean";
   int64_t ignore_index_{-100};
-  float label_smoothing_{0.0};
-  float lse_square_scale_for_zloss_{0.0};
+  double label_smoothing_{0.0};
+  double lse_square_scale_for_zloss_{0.0};
   DEFINE_GET_WORKSPACE_FOR_RESIZE()
 };
 }  // namespace cross_entropy_loss_grad

@@ -26,7 +26,7 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 tensor::TensorPtr FuncDropoutExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &input,
-                                                const FP32ImmPtr &p, const BoolImmPtr &training,
+                                                const FP64ImmPtr &p, const BoolImmPtr &training,
                                                 const BoolImmPtr &inplace, const TensorPtr &seed,
                                                 const TensorPtr &offset) {
   auto training_ = training->value();

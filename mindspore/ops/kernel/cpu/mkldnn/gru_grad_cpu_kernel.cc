@@ -19,6 +19,7 @@
 #include <cstring>
 #include <string>
 #include "mindspore/ops/infer/grad/gru_v2_grad.h"
+#include "mindspore/core/include/mindapi/base/types.h"
 
 namespace mindspore {
 namespace kernel {

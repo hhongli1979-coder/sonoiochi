@@ -413,11 +413,12 @@ NodePtrList BinaryExtCommon(const DefaultIrBuilder *ib, bool is_add) {
     return {};
   }
   if (alpha_type != x0_type) {
-    if (x0_type == kNumberTypeBFloat16 && alpha_type == kNumberTypeFloat32) {
+    if (x0_type == kNumberTypeBFloat16 && (alpha_type == kNumberTypeFloat64 || alpha_type == kNumberTypeFloat32)) {
       // in this case, do not cast alpha because input tensors will be cast to fp32 later,
       // cast alpha to bf16 here and back to fp32 later will cause precision reduction
-      x0 = ib->Cast(x0, alpha_type);
-      x1 = ib->Cast(x1, alpha_type);
+      x0 = ib->Cast(x0, kNumberTypeFloat32);
+      x1 = ib->Cast(x1, kNumberTypeFloat32);
+      alpha = ib->ScalarToTensor(alpha, kFloat32);
     } else {
       alpha = ib->ScalarToTensor(alpha, x0->GetDtype());
       auto alpha_value = alpha->GetValue();
@@ -453,7 +454,11 @@ REG_EXPANDER_FUNC("Muls").SetBody(BODYFUNC(ib) {
                   << TypeIdToString(scalar_type->type_id());
     return {};
   }
-  auto dst_type = TypeToLevel(input_type->type_id()) >= TypeToLevel(scalar_type->type_id()) ? input_type : scalar_type;
+  auto input_type_id = input_type->type_id();
+  auto scalar_type_id = scalar_type->type_id();
+  auto dst_type = TypeToLevel(input_type_id) >= TypeToLevel(scalar_type_id)
+                    ? input_type
+                    : (scalar_type_id == kNumberTypeFloat64 ? kFloat32 : scalar_type);
   scalar = ib->ScalarToTensor(scalar, dst_type);
   if (input_type != dst_type) {
     input = ib->Cast(input, dst_type);

@@ -33,7 +33,7 @@ mindspore::tensor::TensorPtr InternalPagedAttentionAscendCustomize(
   const std::optional<mindspore::tensor::TensorPtr> &attn_mask_tensor,
   const std::optional<mindspore::tensor::TensorPtr> &q_seq_lens_tensor,
   const std::optional<mindspore::tensor::TensorPtr> &alibi_mask_tensor, const mindspore::Int64ImmPtr &head_num,
-  const mindspore::FP32ImmPtr &scale_value, const mindspore::Int64ImmPtr &kv_head_num,
+  const mindspore::FP64ImmPtr &scale_value, const mindspore::Int64ImmPtr &kv_head_num,
   const mindspore::Int64ImmPtr &kv_cache_quant_mode, const mindspore::Int64ImmPtr &mask_mode,
   const mindspore::Int64ImmPtr &mla_v_dim);
 }  // namespace pyboost

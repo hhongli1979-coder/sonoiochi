@@ -31,7 +31,7 @@ mindspore::tensor::TensorPtr InternalPagedAttentionAscendCustomize(
   const std::optional<mindspore::tensor::TensorPtr> &attn_mask_tensor,
   const std::optional<mindspore::tensor::TensorPtr> &q_seq_lens_tensor,
   const std::optional<mindspore::tensor::TensorPtr> &alibi_mask_tensor, const mindspore::Int64ImmPtr &head_num,
-  const mindspore::FP32ImmPtr &scale_value, const mindspore::Int64ImmPtr &kv_head_num,
+  const mindspore::FP64ImmPtr &scale_value, const mindspore::Int64ImmPtr &kv_head_num,
   const mindspore::Int64ImmPtr &kv_cache_quant_mode, const mindspore::Int64ImmPtr &mask_mode,
   const mindspore::Int64ImmPtr &mla_v_dim) {
   op->InferOutput(query_tensor, key_cache_tensor, value_cache_tensor, block_tables_tensor, context_lens_tensor,
@@ -40,7 +40,7 @@ mindspore::tensor::TensorPtr InternalPagedAttentionAscendCustomize(
 
   // Convert ValuePtr to c++ scalar
   auto head_num_imm = GetValue<int64_t>(head_num);
-  auto scale_value_imm = GetValue<float>(scale_value);
+  auto scale_value_imm = static_cast<float>(scale_value->value());
   auto kv_head_num_imm = GetValue<int64_t>(kv_head_num);
   auto kv_cache_quant_mode_imm = GetValue<int64_t>(kv_cache_quant_mode);
   auto mask_mode_imm = GetValue<int64_t>(mask_mode);
