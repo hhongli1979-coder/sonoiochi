@@ -41,7 +41,7 @@
 #include "mindspore/ops/op_def/op_name.h"
 #include "common/format_utils.h"
 #include "common/kernel_tensor.h"
-#include "common/kernel_visible.h"
+#include "runtime/hardware_abstract/visible.h"
 
 #ifdef _MSC_VER
 #undef OPAQUE
@@ -146,7 +146,7 @@ struct KernelLaunchInfoWithStream {
 
 enum KernelErrorCode : int { KRET_OK = 0, KRET_RESIZE_FAILED = 1, KRET_UNKNOWN_SHAPE = 2, KRET_UNKNOWN_OUT_SHAPE = 3 };
 
-class OPS_KERNEL_COMMON_API KernelMod {
+class RUNTIME_HARDWARE_EXPORT KernelMod {
  public:
   KernelMod() = default;
   virtual ~KernelMod() = default;
@@ -278,9 +278,9 @@ inline T *GetDeviceAddress(const std::vector<KernelTensor *> &addr_list, size_t 
   return reinterpret_cast<T *>(addr_list[index]->device_ptr());
 }
 
-OPS_KERNEL_COMMON_API std::vector<std::vector<int64_t>> GetShapes(const std::vector<KernelTensor *> &tensors);
+RUNTIME_HARDWARE_EXPORT std::vector<std::vector<int64_t>> GetShapes(const std::vector<KernelTensor *> &tensors);
 
-OPS_KERNEL_COMMON_API void ConvertLaunchInfoToAddr(const KernelLaunchInfo &launch_info, KernelLaunchAddr *mem_info);
+RUNTIME_HARDWARE_EXPORT void ConvertLaunchInfoToAddr(const KernelLaunchInfo &launch_info, KernelLaunchAddr *mem_info);
 
 template <typename T>
 inline bool CheckNullInput(const std::vector<T> &input_shape) {

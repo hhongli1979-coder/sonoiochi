@@ -41,7 +41,7 @@
 #include "ir/dtype.h"
 #include "ir/tensor.h"
 #include "ir/kernel_tensor_value.h"
-#include "common/kernel_visible.h"
+#include "runtime/hardware_abstract/visible.h"
 #include "common/device_address.h"
 
 namespace mindspore {
@@ -105,7 +105,7 @@ using ContinuousDeviceAddressesPtr = std::shared_ptr<std::vector<std::weak_ptr<D
 // KernelTensor is a generalized Tensor semantics, which can represent not only Tensor, but also the meta-information
 // of Scalar, Tuple, List and other data structures. It saves the shape, type, value and format information required by
 // operators Infer and Launch, and provides related Get/Set interfaces.
-class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
+class RUNTIME_HARDWARE_EXPORT KernelTensor : public AbstractBase {
  public:
   using Deleter = PointerRefCount::Deleter;
 

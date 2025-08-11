@@ -18,7 +18,7 @@
 #include "ir/scalar.h"
 #include "plugin/res_manager/gpu/device/gpu_device_manager.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
-#include "runtime/device/device_address_utils.h"
+#include "runtime/common/utils/device_address_utils.h"
 #include "mindspore/ccsrc/pyboost/op_runner.h"
 #include "mindspore/ccsrc/pyboost/customize/op_common.h"
 #include "runtime/pipeline/pipeline.h"

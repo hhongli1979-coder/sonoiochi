@@ -17,7 +17,7 @@
 #include <memory>
 #include "common/common_utils.h"
 #include "plugin/device/cpu/hal/device/cpu_tensor_array.h"
-#include "runtime/device/tensor_array_manager.h"
+#include "runtime/common/utils/tensor_array_manager.h"
 #include "plugin/res_manager/cpu/cpu_mem_manager/cpu_memory_pool.h"
 namespace mindspore {
 namespace kernel {

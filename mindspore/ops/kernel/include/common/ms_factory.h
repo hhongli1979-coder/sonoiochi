@@ -26,7 +26,7 @@
 #include <vector>
 #include "common/kernel_factory.h"
 #include "utils/log_adapter.h"
-#include "common/kernel_visible.h"
+#include "runtime/hardware_abstract/visible.h"
 
 namespace mindspore {
 namespace kernel {

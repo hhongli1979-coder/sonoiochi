@@ -18,12 +18,12 @@
 
 #include <string>
 #include "include/api/format.h"
-#include "common/kernel_visible.h"
+#include "runtime/hardware_abstract/visible.h"
 
 namespace mindspore {
 namespace kernel {
-OPS_KERNEL_COMMON_API Format GetFormatFromStrToEnum(const std::string &format_str);
-OPS_KERNEL_COMMON_API std::string GetFormatFromEnumToStr(Format format);
+RUNTIME_HARDWARE_EXPORT Format GetFormatFromStrToEnum(const std::string &format_str);
+RUNTIME_HARDWARE_EXPORT std::string GetFormatFromEnumToStr(Format format);
 }  // namespace kernel
 }  // namespace mindspore
 

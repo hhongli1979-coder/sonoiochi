@@ -21,7 +21,7 @@
 #include <memory>
 #include <vector>
 #include <functional>
-#include "include/backend/visible.h"
+#include "runtime/hardware_abstract/visible.h"
 
 namespace mindspore {
 namespace device {
@@ -39,7 +39,7 @@ struct DataQueueItem {
   // add tensor type when tdt need more types than data and end-of-sequence
 };
 
-class BACKEND_EXPORT DataQueue {
+class RUNTIME_HARDWARE_EXPORT DataQueue {
  public:
   explicit DataQueue(const std::string &channel_name, const size_t capacity);
   virtual ~DataQueue() = default;

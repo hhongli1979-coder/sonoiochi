@@ -19,7 +19,7 @@
 #include <chrono>
 #include <functional>
 #include "plugin/device/cpu/hal/device/cpu_tensor_array.h"
-#include "runtime/device/tensor_array_manager.h"
+#include "runtime/common/utils/tensor_array_manager.h"
 
 namespace mindspore {
 namespace kernel {

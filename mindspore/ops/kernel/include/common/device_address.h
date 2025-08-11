@@ -32,7 +32,7 @@
 #include "utils/check_convert_utils.h"
 #include "include/common/utils/utils.h"
 #include "ir/tensor_data.h"
-#include "common/kernel_visible.h"
+#include "runtime/hardware_abstract/visible.h"
 
 namespace mindspore {
 namespace device {
@@ -288,7 +288,7 @@ constexpr size_t kDeviceAddressFlagIgnoreDevicePtr = 4;
 // Indicates that it is the ptr of device address is nullptr.
 constexpr size_t kDeviceAddressFlagNullptr = 8;
 
-class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
+class RUNTIME_HARDWARE_EXPORT DeviceAddress : public mindspore::DeviceSync {
  public:
   using DeviceAddressPtr = std::shared_ptr<DeviceAddress>;
   DeviceAddress();

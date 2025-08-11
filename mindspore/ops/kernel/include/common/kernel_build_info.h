@@ -23,7 +23,7 @@
 #include <utility>
 #include "common/oplib/op_info_keys.h"
 #include "common/kernel.h"
-#include "common/kernel_visible.h"
+#include "runtime/hardware_abstract/visible.h"
 
 #ifdef OPAQUE
 #undef OPAQUE
@@ -56,11 +56,11 @@ enum OpType : int {
   SKIP,
 };
 
-OPS_KERNEL_COMMON_API std::string KernelObjectTypeLabel(const KernelObjectType &obj_type);
-OPS_KERNEL_COMMON_API std::string KernelTypeLabel(const KernelType &kernel_type);
-OPS_KERNEL_COMMON_API std::string OpTypeLabel(const OpType &op_type);
+RUNTIME_HARDWARE_EXPORT std::string KernelObjectTypeLabel(const KernelObjectType &obj_type);
+RUNTIME_HARDWARE_EXPORT std::string KernelTypeLabel(const KernelType &kernel_type);
+RUNTIME_HARDWARE_EXPORT std::string OpTypeLabel(const OpType &op_type);
 
-class OPS_KERNEL_COMMON_API KernelBuildInfo {
+class RUNTIME_HARDWARE_EXPORT KernelBuildInfo {
  public:
   class KernelBuildInfoBuilder;
 
@@ -197,7 +197,7 @@ class OPS_KERNEL_COMMON_API KernelBuildInfo {
 };
 using KernelBuildInfoPtr = std::shared_ptr<KernelBuildInfo>;
 
-class OPS_KERNEL_COMMON_API KernelBuildInfo::KernelBuildInfoBuilder {
+class RUNTIME_HARDWARE_EXPORT KernelBuildInfo::KernelBuildInfoBuilder {
  public:
   KernelBuildInfoBuilder() { kernel_build_info_ = std::make_shared<KernelBuildInfo>(); }
 

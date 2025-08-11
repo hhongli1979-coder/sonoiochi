@@ -22,7 +22,7 @@
 #include <shared_mutex>
 #include "utils/hash_map.h"
 #include "utils/ms_utils.h"
-#include "common/kernel_visible.h"
+#include "runtime/hardware_abstract/visible.h"
 #include "common/kernel.h"
 
 namespace mindspore {
@@ -35,7 +35,7 @@ using KernelTensorPtr = std::shared_ptr<KernelTensor>;
 // which represents the basic data structure of kernel launch and transfers between actors.
 // Some device tensors (such as weights and value nodes of graph) are fixed addresses and persistent,
 // so they are more suitable for store and can be obtained when they are used by actor.
-class OPS_KERNEL_COMMON_API DeviceTensorStore {
+class RUNTIME_HARDWARE_EXPORT DeviceTensorStore {
  public:
   static DeviceTensorStore &GetInstance();
 

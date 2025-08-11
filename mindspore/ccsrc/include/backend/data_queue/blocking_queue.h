@@ -27,7 +27,7 @@
 #include "include/backend/data_queue/data_queue.h"
 namespace mindspore {
 namespace device {
-class BACKEND_EXPORT BlockingQueue {
+class RUNTIME_HARDWARE_EXPORT BlockingQueue {
  public:
   BlockingQueue() : queue_(nullptr) {}
   ~BlockingQueue() = default;

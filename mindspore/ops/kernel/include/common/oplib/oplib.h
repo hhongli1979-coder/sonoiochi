@@ -22,11 +22,11 @@
 #include <map>
 #include <nlohmann/json.hpp>
 #include "common/oplib/opinfo.h"
-#include "common/kernel_visible.h"
+#include "runtime/hardware_abstract/visible.h"
 
 namespace mindspore {
 namespace kernel {
-class OPS_KERNEL_COMMON_API OpLib {
+class RUNTIME_HARDWARE_EXPORT OpLib {
  public:
   OpLib() = default;
   virtual ~OpLib() = default;

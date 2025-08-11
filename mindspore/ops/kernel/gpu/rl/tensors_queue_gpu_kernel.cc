@@ -20,7 +20,7 @@
 #include <functional>
 #include "common/common_utils.h"
 #include "plugin/device/gpu/hal/device/gpu_tensor_array.h"
-#include "runtime/device/tensor_array_manager.h"
+#include "runtime/common/utils/tensor_array_manager.h"
 
 namespace mindspore {
 namespace kernel {

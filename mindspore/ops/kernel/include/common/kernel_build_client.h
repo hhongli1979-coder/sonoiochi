@@ -24,7 +24,7 @@
 #include <mutex>
 
 #include "include/common/duplex_pipe.h"
-#include "common/kernel_visible.h"
+#include "runtime/hardware_abstract/visible.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 
@@ -36,10 +36,10 @@ constexpr inline static int kBufferSize = 4096;
 constexpr inline static auto kEnv = "python";
 // The TAG as prefix of real command from remote.
 constexpr inline static auto kTag = "[~]";
-OPS_KERNEL_COMMON_API std::string GetPyExe();
-OPS_KERNEL_COMMON_API std::string GetCmdResult();
+RUNTIME_HARDWARE_EXPORT std::string GetPyExe();
+RUNTIME_HARDWARE_EXPORT std::string GetCmdResult();
 
-class OPS_KERNEL_COMMON_API KernelBuildClient {
+class RUNTIME_HARDWARE_EXPORT KernelBuildClient {
  public:
   // Send Finish request to server
   constexpr inline static auto kFinish = "FINISH";
@@ -197,7 +197,7 @@ static std::string GetScriptFilePath(const std::string &cmd_env, const std::stri
   return result;
 }
 
-class OPS_KERNEL_COMMON_API AkgKernelBuildClient : public KernelBuildClient {
+class RUNTIME_HARDWARE_EXPORT AkgKernelBuildClient : public KernelBuildClient {
  public:
   // Server configure
   constexpr inline static auto kGetPathScript =
@@ -234,7 +234,7 @@ class OPS_KERNEL_COMMON_API AkgKernelBuildClient : public KernelBuildClient {
   AkgKernelBuildClient() { Open(); }
 };
 
-class OPS_KERNEL_COMMON_API AkgV2KernelBuildClient : public KernelBuildClient {
+class RUNTIME_HARDWARE_EXPORT AkgV2KernelBuildClient : public KernelBuildClient {
  public:
   // Server configure
   constexpr inline static auto kGetPathScript =

@@ -29,7 +29,7 @@
 #include "ir/tensor_new.h"
 #include "hccl/hccl.h"
 #include "utils/dlopen_macro.h"
-#include "runtime/collective/collective_comm_lib_loader.h"
+#include "runtime/hardware_abstract/collective/collective_comm_lib_loader.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_memory_manager.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_vmm_adapter.h"
 #include "plugin/res_manager/ascend/mbuf_manager/tensorreport_utils.h"
@@ -57,14 +57,14 @@
 #endif
 #include "plugin/res_manager/ascend/hal_manager/ascend_hal_manager.h"
 #include "pybind_api/gil_scoped_long_running.h"
-#include "runtime/device/res_manager/utils/convert_tensor_utils.h"
-#include "runtime/device/res_manager/swap_manager.h"
-#include "runtime/device/res_manager/utils/utils.h"
+#include "runtime/hardware_abstract/device_context/res_manager/utils/convert_tensor_utils.h"
+#include "runtime/hardware_abstract/memory_manager/swap_manager.h"
+#include "rruntime/hardware_abstract/device_context/utils.h"
 #include "common/kernel_callback.h"
-#include "runtime/device/res_manager/tensor_array.h"
+#include "runtime/hardware_abstract/memory_manager/tensor_array.h"
 #include "plugin/res_manager/ascend/hal_manager/ascend_err_manager.h"
-#include "runtime/hardware/device_context.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
 
 namespace mindspore {
 namespace device {

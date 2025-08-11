@@ -23,11 +23,11 @@
 #include <string>
 #include <unordered_map>
 #include "common/kernel.h"
-#include "common/kernel_visible.h"
+#include "runtime/hardware_abstract/visible.h"
 
 namespace mindspore {
 namespace kernel {
-class OPS_KERNEL_COMMON_API KernelModCache {
+class RUNTIME_HARDWARE_EXPORT KernelModCache {
  public:
   static KernelModCache &GetInstance();
 

@@ -21,8 +21,8 @@
 #include <string>
 #include <memory>
 #include "plugin/res_manager/gpu/device/gpu_memory_allocator.h"
-#include "runtime/device/res_manager/tensor_array.h"
-#include "runtime/device/tensors_queue.h"
+#include "runtime/hardware_abstract/memory_manager/tensor_array.h"
+#include "runtime/common/utils/tensors_queue.h"
 
 namespace mindspore {
 namespace device {

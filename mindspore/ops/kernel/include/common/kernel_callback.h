@@ -23,7 +23,7 @@
 #include <tuple>
 #include <utility>
 #include <memory>
-#include "common/kernel_visible.h"
+#include "runtime/hardware_abstract/visible.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore::kernel {
@@ -43,7 +43,7 @@ struct Callback : CallbackBase {
 
   Ret invoke(Args... args) { return func(args...); }
 };
-class OPS_KERNEL_COMMON_API KernelCallback {
+class RUNTIME_HARDWARE_EXPORT KernelCallback {
  public:
   static KernelCallback &GetInstance() {
     static KernelCallback instance;

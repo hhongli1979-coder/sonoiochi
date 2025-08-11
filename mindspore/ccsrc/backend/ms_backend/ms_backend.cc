@@ -39,7 +39,7 @@
 #include "include/common/utils/convert_utils_py.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "runtime/graph_scheduler/graph_compiler.h"
 #include "runtime/pynative/op_runner.h"
 #include "runtime/pynative/graph_adapter.h"
@@ -53,7 +53,7 @@
 #include "include/backend/distributed/ps/ps_context.h"
 #endif
 
-#include "runtime/device/device_address_utils.h"
+#include "runtime/common/utils/device_address_utils.h"
 #include "backend/common/optimizer/dynamic_shape_helper.h"
 #include "runtime/pipeline/pipeline.h"
 #include "runtime/pipeline/task/run_graph_task.h"

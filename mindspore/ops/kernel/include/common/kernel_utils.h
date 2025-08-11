@@ -23,11 +23,11 @@
 #include <algorithm>
 #include "common/kernel.h"
 #include "common/common_utils.h"
-#include "common/kernel_visible.h"
+#include "runtime/hardware_abstract/visible.h"
 
 namespace mindspore {
 namespace kernel {
-OPS_KERNEL_COMMON_API float Scaling(size_t in_size, size_t out_size, bool align_corners);
+RUNTIME_HARDWARE_EXPORT float Scaling(size_t in_size, size_t out_size, bool align_corners);
 float ScaleGrid(const int x, const float scale);
 inline float Scaler(const size_t x, const float scale, bool half_pixel_centers) {
   if (half_pixel_centers) {
@@ -68,7 +68,7 @@ struct HalfPixelFunc {
   }
 };
 
-void OPS_KERNEL_COMMON_API ComputeInterpolationWeights(const size_t out_size, const size_t in_size, const float scale,
+void RUNTIME_HARDWARE_EXPORT ComputeInterpolationWeights(const size_t out_size, const size_t in_size, const float scale,
                                                        CachedInterpolation *interpolation, bool half_pixel_centers);
 
 template <typename T>
@@ -78,17 +78,17 @@ inline T ComputeLerp(T top_left, T top_right, T bottom_left, T bottom_right, T x
   return top + (bottom - top) * y_lerp;
 }
 
-OPS_KERNEL_COMMON_API std::vector<bool> Dec2Bin(const int64_t &mask);
+RUNTIME_HARDWARE_EXPORT std::vector<bool> Dec2Bin(const int64_t &mask);
 // ===========================New interface==========================================================
-OPS_KERNEL_COMMON_API void FillEmptyDims(const std::string &kernel_name, std::vector<int64_t> *begin,
+RUNTIME_HARDWARE_EXPORT void FillEmptyDims(const std::string &kernel_name, std::vector<int64_t> *begin,
                                          std::vector<int64_t> *end, std::vector<int64_t> *stride,
                                          ShapeVector *input_shape, bool is_gpu_strided = false);
-OPS_KERNEL_COMMON_API void ParseStrideSliceMasks(const std::vector<kernel::KernelTensor *> &inputs,
+RUNTIME_HARDWARE_EXPORT void ParseStrideSliceMasks(const std::vector<kernel::KernelTensor *> &inputs,
                                                  std::vector<int64_t> *begin, std::vector<int64_t> *end,
                                                  std::vector<int64_t> *stride, const ShapeVector &input_shape);
 
 // ===========================Old interface==========================================================
-OPS_KERNEL_COMMON_API void FillEmptyDims(const BaseOperatorPtr &base_operator, std::vector<int64_t> *begin,
+RUNTIME_HARDWARE_EXPORT void FillEmptyDims(const BaseOperatorPtr &base_operator, std::vector<int64_t> *begin,
                                          std::vector<int64_t> *end, std::vector<int64_t> *stride,
                                          ShapeVector *input_shape, bool is_gpu_strided = false);
 
@@ -200,19 +200,19 @@ inline void ComputeSourceIndexAndLambda(int64_t *const input_index0, int64_t *co
   }
 }
 
-OPS_KERNEL_COMMON_API void CheckSliceValid(const std::vector<int64_t> &start, const std::vector<int64_t> &stop,
+RUNTIME_HARDWARE_EXPORT void CheckSliceValid(const std::vector<int64_t> &start, const std::vector<int64_t> &stop,
                                            const std::vector<int64_t> &step, const std::vector<int64_t> &input_shape);
-OPS_KERNEL_COMMON_API size_t CalOffset(const std::vector<int64_t> &start, const std::vector<int64_t> &stop,
+RUNTIME_HARDWARE_EXPORT size_t CalOffset(const std::vector<int64_t> &start, const std::vector<int64_t> &stop,
                                        const std::vector<int64_t> &dim_offset);
-OPS_KERNEL_COMMON_API std::vector<int64_t> CalDimOffset(const std::vector<int64_t> &input_shape);
-OPS_KERNEL_COMMON_API size_t GetCopySize(const std::vector<int64_t> &dim_offset, const std::vector<int64_t> &start,
+RUNTIME_HARDWARE_EXPORT std::vector<int64_t> CalDimOffset(const std::vector<int64_t> &input_shape);
+RUNTIME_HARDWARE_EXPORT size_t GetCopySize(const std::vector<int64_t> &dim_offset, const std::vector<int64_t> &start,
                                          const std::vector<int64_t> &stop);
 
-OPS_KERNEL_COMMON_API std::pair<MatrixDiag::Alignment, MatrixDiag::Alignment> GetAlignments(
+RUNTIME_HARDWARE_EXPORT std::pair<MatrixDiag::Alignment, MatrixDiag::Alignment> GetAlignments(
   const std::string &alignment);
 
 namespace broadcast_utils {
-OPS_KERNEL_COMMON_API bool AlignedBroadCastShape(size_t align_rank, std::vector<size_t> *broadcast,
+RUNTIME_HARDWARE_EXPORT bool AlignedBroadCastShape(size_t align_rank, std::vector<size_t> *broadcast,
                                                  std::vector<size_t> *lhs, std::vector<size_t> *rhs);
 }  // namespace broadcast_utils
 

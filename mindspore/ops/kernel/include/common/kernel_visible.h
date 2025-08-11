@@ -19,11 +19,11 @@
 
 #if (defined(_WIN32) || defined(__WIN32__) || defined(WIN32) || defined(__CYGWIN__))
 #ifdef OPS_KERNEL_COMMON_DLL
-#define OPS_KERNEL_COMMON_API __declspec(dllexport)
+#define RUNTIME_HARDWARE_EXPORT __declspec(dllexport)
 #else
-#define OPS_KERNEL_COMMON_API __declspec(dllimport)
+#define RUNTIME_HARDWARE_EXPORT __declspec(dllimport)
 #endif
 #else
-#define OPS_KERNEL_COMMON_API __attribute__((visibility("default")))
+#define RUNTIME_HARDWARE_EXPORT __attribute__((visibility("default")))
 #endif
 #endif  // MINDSPORE_OPS_KERNEL_COMMON_VISIBLE_H_

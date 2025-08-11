@@ -21,11 +21,11 @@
 #include <map>
 #include <memory>
 #include <string>
-#include "common/kernel_visible.h"
+#include "runtime/hardware_abstract/visible.h"
 
 namespace mindspore {
 namespace kernel {
-class OPS_KERNEL_COMMON_API FactoryBase {
+class RUNTIME_HARDWARE_EXPORT FactoryBase {
  public:
   virtual ~FactoryBase() = default;
 

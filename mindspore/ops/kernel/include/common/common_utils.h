@@ -33,7 +33,7 @@
 #include "include/common/utils/utils.h"
 #include "common/kernel.h"
 #include "common/kernel_build_info.h"
-#include "common/kernel_visible.h"
+#include "runtime/hardware_abstract/visible.h"
 
 namespace mindspore {
 namespace kernel {
@@ -56,7 +56,7 @@ struct KernelMetaInfo {
 };
 using KernelMetaPtr = std::shared_ptr<KernelMetaInfo>;
 
-class OPS_KERNEL_COMMON_API MatrixInfo {
+class RUNTIME_HARDWARE_EXPORT MatrixInfo {
  public:
   explicit MatrixInfo(size_t max_index, const ShapeVector &matrix_shapes)
       : max_index_(max_index), shapes_(matrix_shapes) {
@@ -103,13 +103,13 @@ class OPS_KERNEL_COMMON_API MatrixInfo {
   std::vector<size_t> current_indexes_;
 };
 using MatrixInfoPtr = std::shared_ptr<MatrixInfo>;
-OPS_KERNEL_COMMON_API int CalDiagOffset(int diag_index, int max_diag_len, int inner_rows, int inner_cols,
+RUNTIME_HARDWARE_EXPORT int CalDiagOffset(int diag_index, int max_diag_len, int inner_rows, int inner_cols,
                                         const std::pair<MatrixDiag::Alignment, MatrixDiag::Alignment> &alignment);
-OPS_KERNEL_COMMON_API TypeId DtypeToTypeId(const std::string &dtypes);
-OPS_KERNEL_COMMON_API std::string Dtype2ShortType(const std::string &dtype);
-OPS_KERNEL_COMMON_API size_t GetDtypeNbyte(const std::string &dtype);
-OPS_KERNEL_COMMON_API bool IsSameShape(const ShapeVector &shape_a, const ShapeVector &shape_b);
-OPS_KERNEL_COMMON_API bool CheckShapesSame(const ShapeArray &shape_array);
+RUNTIME_HARDWARE_EXPORT TypeId DtypeToTypeId(const std::string &dtypes);
+RUNTIME_HARDWARE_EXPORT std::string Dtype2ShortType(const std::string &dtype);
+RUNTIME_HARDWARE_EXPORT size_t GetDtypeNbyte(const std::string &dtype);
+RUNTIME_HARDWARE_EXPORT bool IsSameShape(const ShapeVector &shape_a, const ShapeVector &shape_b);
+RUNTIME_HARDWARE_EXPORT bool CheckShapesSame(const ShapeArray &shape_array);
 template <typename T>
 struct AsymmetricFunc {
   T operator()(const T &new_x, const int &old_length, const int &new_length) const {
@@ -151,7 +151,7 @@ struct DataType {
   bool is_optional;
 };
 
-class OPS_KERNEL_COMMON_API KernelAttr {
+class RUNTIME_HARDWARE_EXPORT KernelAttr {
  public:
   KernelAttr() = default;
   ~KernelAttr() = default;
@@ -207,40 +207,40 @@ class OPS_KERNEL_COMMON_API KernelAttr {
   bool all_out_in_ref_{false};
 };
 
-OPS_KERNEL_COMMON_API size_t GetOutputNum(const AnfNodePtr &node);
-OPS_KERNEL_COMMON_API std::ostream &operator<<(std::ostream &os, KernelAttr kernel_attr);
+RUNTIME_HARDWARE_EXPORT size_t GetOutputNum(const AnfNodePtr &node);
+RUNTIME_HARDWARE_EXPORT std::ostream &operator<<(std::ostream &os, KernelAttr kernel_attr);
 
-OPS_KERNEL_COMMON_API std::pair<bool, size_t> MatchKernelAttr(const KernelAttr &kernel_attr,
+RUNTIME_HARDWARE_EXPORT std::pair<bool, size_t> MatchKernelAttr(const KernelAttr &kernel_attr,
                                                               const std::vector<KernelAttr> &kernel_attr_list);
-OPS_KERNEL_COMMON_API std::pair<bool, size_t> MatchKernelAttrStrict(const KernelAttr &kernel_attr,
+RUNTIME_HARDWARE_EXPORT std::pair<bool, size_t> MatchKernelAttrStrict(const KernelAttr &kernel_attr,
                                                                     const std::vector<KernelAttr> &kernel_attr_list);
-OPS_KERNEL_COMMON_API KernelAttr GetKernelAttrFromBuildInfo(const KernelBuildInfoPtr &build_info);
-OPS_KERNEL_COMMON_API bool IsFoldKernelBuildInfo(const KernelBuildInfoPtr &kernel_build_info);
-OPS_KERNEL_COMMON_API KernelAttr GetKernelAttrFromTensors(const std::vector<KernelTensor *> &inputs,
+RUNTIME_HARDWARE_EXPORT KernelAttr GetKernelAttrFromBuildInfo(const KernelBuildInfoPtr &build_info);
+RUNTIME_HARDWARE_EXPORT bool IsFoldKernelBuildInfo(const KernelBuildInfoPtr &kernel_build_info);
+RUNTIME_HARDWARE_EXPORT KernelAttr GetKernelAttrFromTensors(const std::vector<KernelTensor *> &inputs,
                                                           const std::vector<KernelTensor *> &outputs);
 // Synchronize the output and input reference map between two kernel attrs.
-OPS_KERNEL_COMMON_API void SyncOutInRef(const KernelAttr &from_kernel_attr, KernelAttr *to_kernel_attr);
-OPS_KERNEL_COMMON_API std::string FetchPrintInfoByKernelAttr(KernelAttr selected_kernel_attr);
-OPS_KERNEL_COMMON_API std::vector<TypeId> GetInputObjectTypeListFromKernelAttr(const KernelAttr &kernel_attr);
-OPS_KERNEL_COMMON_API std::vector<TypeId> GetOutputObjectTypeListFromKernelAttr(const KernelAttr &kernel_attr);
-OPS_KERNEL_COMMON_API std::pair<std::vector<DataType>, std::vector<DataType>> GetInOutDataTypesFromKernelAttr(
+RUNTIME_HARDWARE_EXPORT void SyncOutInRef(const KernelAttr &from_kernel_attr, KernelAttr *to_kernel_attr);
+RUNTIME_HARDWARE_EXPORT std::string FetchPrintInfoByKernelAttr(KernelAttr selected_kernel_attr);
+RUNTIME_HARDWARE_EXPORT std::vector<TypeId> GetInputObjectTypeListFromKernelAttr(const KernelAttr &kernel_attr);
+RUNTIME_HARDWARE_EXPORT std::vector<TypeId> GetOutputObjectTypeListFromKernelAttr(const KernelAttr &kernel_attr);
+RUNTIME_HARDWARE_EXPORT std::pair<std::vector<DataType>, std::vector<DataType>> GetInOutDataTypesFromKernelAttr(
   const KernelAttr &kernel_attr);
 // Tuple --> Tuple.
-OPS_KERNEL_COMMON_API KernelObjectType TypeIdToKernelObjectType(const TypeId &type_id);
-OPS_KERNEL_COMMON_API std::vector<KernelObjectType> TypeIdToKernelObjectType(const std::vector<TypeId> &type_ids);
+RUNTIME_HARDWARE_EXPORT KernelObjectType TypeIdToKernelObjectType(const TypeId &type_id);
+RUNTIME_HARDWARE_EXPORT std::vector<KernelObjectType> TypeIdToKernelObjectType(const std::vector<TypeId> &type_ids);
 // Tuple --> TupleUnfold.
-OPS_KERNEL_COMMON_API KernelObjectType TypeIdToKernelObjectTypeForTupleUnfold(const TypeId &type_id);
-OPS_KERNEL_COMMON_API std::vector<KernelObjectType> TypeIdToKernelObjectTypeForTupleUnfold(
+RUNTIME_HARDWARE_EXPORT KernelObjectType TypeIdToKernelObjectTypeForTupleUnfold(const TypeId &type_id);
+RUNTIME_HARDWARE_EXPORT std::vector<KernelObjectType> TypeIdToKernelObjectTypeForTupleUnfold(
   const std::vector<TypeId> &type_ids);
-OPS_KERNEL_COMMON_API TypeId KernelObjectTypeToTypeId(const KernelObjectType &object_type);
+RUNTIME_HARDWARE_EXPORT TypeId KernelObjectTypeToTypeId(const KernelObjectType &object_type);
 
-OPS_KERNEL_COMMON_API bool CheckAttrForAllSameInput(const size_t input_num,
+RUNTIME_HARDWARE_EXPORT bool CheckAttrForAllSameInput(const size_t input_num,
                                                     const std::vector<mindspore::TypeId> &input_types,
                                                     const KernelAttr &cur_kernel_attr);
 
-OPS_KERNEL_COMMON_API std::vector<KernelObjectType> CalOutputElementObjectTypes(const AnfNodePtr &kernel_node,
+RUNTIME_HARDWARE_EXPORT std::vector<KernelObjectType> CalOutputElementObjectTypes(const AnfNodePtr &kernel_node,
                                                                                 const KernelAttr &selected_kernel_attr);
-OPS_KERNEL_COMMON_API std::vector<KernelObjectType> CalKernelObjectTypes(
+RUNTIME_HARDWARE_EXPORT std::vector<KernelObjectType> CalKernelObjectTypes(
   const std::vector<TypeId> &object_types, const std::vector<TypeId> &selected_object_types, bool all_same,
   bool skip_check);
 

@@ -23,7 +23,7 @@
 #include "kernel/gpu/gpu_kernel.h"
 #include "kernel/gpu/rl/tensors_queue_gpu_kernel.h"
 #include "plugin/device/gpu/hal/device/gpu_tensor_array.h"
-#include "runtime/device/tensor_array_manager.h"
+#include "runtime/common/utils/tensor_array_manager.h"
 
 namespace mindspore {
 namespace kernel {
