@@ -23,6 +23,7 @@
 #include "ir/core_ops_name.h"
 #include "ir/tensor_new.h"
 #include "ir/device_address_maker.h"
+#include "ir/device_sync.h"
 #include "utils/shape_utils.h"
 #include "utils/anf_utils.h"
 #include "utils/llm_manager.h"
@@ -156,6 +157,11 @@ void *GraphAdapter::PrepareTensorDataToDevice(const tensor::TensorPtr &tensor) {
 
   auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
   MS_EXCEPTION_IF_NULL(device_address);
+  if (device_address->GetSize() == 0) {
+    MS_LOG(DEBUG) << "input tensor size is 0, skip prepare, tensor: " << tensor->ToString();
+    return nullptr;
+  }
+
   if (device_address->GetDeviceType() != device_context_->GetDeviceType()) {
     MS_LOG(INFO) << "need sync data to device, device type: "
                  << device::GetDeviceNameByType(device_context_->GetDeviceType());
@@ -163,15 +169,16 @@ void *GraphAdapter::PrepareTensorDataToDevice(const tensor::TensorPtr &tensor) {
     device_context_->device_res_manager_->BindDeviceToCurrentThread(false);
     auto device_ptr = device_context_->device_res_manager_->AllocateMemory(tensor->Size(), kDefaultStreamIndex);
     MS_EXCEPTION_IF_NULL(device_ptr);
-    // copy tensor data to device
-    if (!device_context_->device_res_manager_->Copy(device_ptr, tensor->data_c(), static_cast<uint64_t>(tensor->Size()),
-                                                    device::CopyType::kH2D, kDefaultStreamIndex)) {
-      MS_LOG(EXCEPTION) << "Copy tensor data failed for tensor: " << tensor->ToString();
-    }
     // create new device address for tensor
     auto new_device_address = GetDeviceAddressMaker(device_context_->GetDeviceType())(
       tensor->data_type(), tensor->shape(), device_ptr, nullptr);
     MS_EXCEPTION_IF_NULL(new_device_address);
+    // async H2D copy
+    if (!AsyncCopy(new_device_address, device_address, kDefaultStreamIndex)) {
+      MS_LOG(EXCEPTION) << "Failed async copy H2D for tensor: " << tensor->ToString()
+                        << ", dst: " << new_device_address->ToString() << ", src: " << device_address->ToString();
+    }
+    // set the new device address to tensor
     tensor->set_device_address(new_device_address);
     return device_ptr;
   }
