@@ -35,6 +35,7 @@ from mindspore.communication._comm_helper import (
     _is_available,
     _is_initialized,
 )
+from mindspore.communication.management import _init_without_sched
 from mindspore.communication import (
     init,
     release,
@@ -502,12 +503,12 @@ def init_process_group(backend="hccl",
 
     Args:
         backend (str, optional): The backend to ues. default is hccl and now only support hccl.
-        init_method (str, invalid): URL specifying how to init collective communication group. Provides parameters
+        init_method (str, optional): URL specifying how to init collective communication group. Provides parameters
             consistent with pytorch, but is not currently support, setting is invalid.
         timeout (timedelta, invalid): Timeout for API executed. Provides parameters consistent with pytorch, but is not
             currently support, setting is invalid.
         world_size (int, optional): Number of the processes participating in the job.
-        rank (int, invalid): Rank of the current process. Provides parameters consistent with pytorch, but is not
+        rank (int, optional): Rank of the current process. Provides parameters consistent with pytorch, but is not
             currently support, setting is invalid.
         store (Store, invalid): Key/Value store accessible to all workers, used to exchange connection/address
             information. Provides parameters consistent with pytorch, but is not currently support,
@@ -544,25 +545,53 @@ def init_process_group(backend="hccl",
         >>> init_process_group()
         >>> destroy_process_group()
     """
-    if init_method is not None:
-        logger.warning("init_method is ignored, setting is invalid")
     if timeout is not None:
         logger.warning("timeout is ignored, setting is invalid")
-    if store is not None:
-        logger.warning("store is ignored, setting is invalid")
     if pg_options is not None:
         logger.warning("pg_options is ignored, setting is invalid")
     if device_id is not None:
         logger.warning("device_id is ignored, setting is invalid")
-    if rank != -1:
-        logger.warning("rank is ignored, setting is invalid")
+    if init_method is not None and not isinstance(init_method, str):
+        raise TypeError(
+            "For 'init_process_group', the argument 'init_method' must be type of string, "
+            "but got 'init_method' type : {}.".format(type(init_method))
+        )
+    if world_size is not None and not isinstance(world_size, int):
+        raise TypeError(
+            "For 'init_process_group', the argument 'world_size' must be type of int, "
+            "but got 'world_size' type : {}.".format(type(world_size))
+        )
+    if rank is not None and not isinstance(rank, int):
+        raise TypeError(
+            "For 'init_process_group', the argument 'rank' must be type of int, "
+            "but got 'rank' type : {}.".format(type(rank))
+        )
+    if store is not None and not isinstance(store, TCPStore):
+        raise TypeError(
+            "For 'init_process_group', the argument 'store' must be type of TCPStore, "
+            "but got 'store' type : {}.".format(type(store))
+        )
     if backend != "hccl":
         raise ValueError(
             "Only support hccl now, please setting backend to hccl or using default value"
         )
 
-    # init hccl & create world group
-    init(backend)
+    if init_method is not None and store is not None:
+        raise ValueError(
+            "Only one of init_method and store is supported."
+        )
+    if init_method is not None or store is not None:
+        if world_size <= 0:
+            raise ValueError(
+                "Specified world_size must be a positive integer."
+            )
+        if rank < 0:
+            raise ValueError(
+                "Specified rank must be a non-negative integer."
+            )
+        _init_without_sched(backend, init_method, store, world_size, rank)
+    else:
+        init(backend)
 
     if world_size != -1 and world_size != get_group_size():
         raise ValueError(

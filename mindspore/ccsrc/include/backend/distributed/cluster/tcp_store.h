@@ -50,6 +50,10 @@ class BACKEND_EXPORT TCPStoreClient {
   int64_t AddKey(const std::string &key, int64_t amount);
 
   bool DeleteKey(const std::string &key);
+
+  std::string ip() { return ip_; }
+
+  int64_t port() { return port_; }
 #if defined(__linux__) && defined(WITH_BACKEND)
   std::shared_ptr<topology::NodeBase> server_node_ = nullptr;
   std::shared_ptr<topology::TcpNodeBase> client_node_ = nullptr;

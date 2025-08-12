@@ -80,8 +80,9 @@ bool Initialize() {
   return true;
 }
 
-bool InitializeWithStore(const std::string &ip, int64_t port, uint32_t world_size, uint32_t node_id) {
-  if (!InitializeClusterWithStore(ip, port, world_size, node_id)) {
+bool Initialize(std::optional<std::string> url, cluster::TCPStoreClientPtr store, uint32_t world_size,
+                uint32_t node_id) {
+  if (!InitializeCluster(url, store, world_size, node_id)) {
     MS_LOG(EXCEPTION) << "Failed to initialize distributed job cluster without scheduler!";
   }
 
@@ -167,10 +168,11 @@ bool InitializeCluster() {
   return true;
 }
 
-bool InitializeClusterWithStore(const std::string &ip, int64_t port, uint32_t world_size, uint32_t node_id) {
+bool InitializeCluster(std::optional<std::string> url, cluster::TCPStoreClientPtr store, uint32_t world_size,
+                       uint32_t node_id) {
   MS_LOG(WARNING) << "Start initializing cluster without scheduler process...";
   common::SetEnv("NO_SCHEDULER", "on");
-  if (!cluster::ClusterContext::instance()->Initialize(ip, port, world_size, node_id)) {
+  if (!cluster::ClusterContext::instance()->Initialize(url, store, world_size, node_id)) {
     MS_LOG(ERROR) << "Failed to initialize cluster.";
     return false;
   }

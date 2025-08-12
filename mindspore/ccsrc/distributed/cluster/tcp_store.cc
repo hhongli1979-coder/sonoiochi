@@ -46,11 +46,9 @@ TCPStoreClient::TCPStoreClient(const std::string &ip, int64_t port, bool is_mast
     server_node_->disable_heartbeat();
     MS_EXCEPTION_IF_CHECK_FAIL(server_node_->Initialize(), "Failed to initialize the master node.");
   }
-  if (!common::GetEnv("NO_SCHEDULER").empty()) {
-    client_node_ = std::make_shared<topology::ComputeGraphNode>(node_id, kEnvRoleOfWorker);
-  } else {
-    client_node_ = std::make_shared<topology::TcpNodeBase>(node_id, kEnvRoleOfWorker, address, timeout_);
-  }
+
+  client_node_ = std::make_shared<topology::TcpNodeBase>(node_id, kEnvRoleOfWorker, address, timeout_);
+
   MS_EXCEPTION_IF_NULL(client_node_);
   MS_EXCEPTION_IF_CHECK_FAIL(client_node_->Initialize(), "Failed to initialize the client node.");
 

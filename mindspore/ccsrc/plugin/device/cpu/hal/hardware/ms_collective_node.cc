@@ -75,7 +75,6 @@ void CollectiveNode::SynchronizeAddresses() {
     return;
   }
 
-  MS_LOG(WARNING) << "Entry SynchronizeAddresses()::cgn_";
   // Register the address of this node.
   auto rank_id = kRankIdPrefix + cgn_->role() + "_" + std::to_string(cgn_->rank_id());
   auto address = node_info_.ip_ + ":" + std::to_string(node_info_.port_);
