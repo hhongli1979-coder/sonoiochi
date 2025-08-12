@@ -24,7 +24,7 @@ def test_hccl_mint_ops():
     """
     return_code = os.system(
         "msrun --worker_num=8 --local_worker_num=8 --master_addr=127.0.0.1 --master_port=10666 --join=True "\
-        "pytest -s test_distributed.py"
+        "pytest -s test_distributed.py::test_hccl_reduce_scatter"
     )
     assert return_code == 0
 

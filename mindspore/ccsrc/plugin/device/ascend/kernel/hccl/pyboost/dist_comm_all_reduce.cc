@@ -22,10 +22,35 @@
 #include "plugin/res_manager/ascend/hccl_adapter/hccl_adapter.h"
 #include "plugin/device/ascend/kernel/hccl/pyboost/comm_common.h"
 #include "plugin/device/ascend/kernel/hccl/hcom_util.h"
+#include "include/backend/distributed/collective/collective_manager.h"
+#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 
+#ifdef ENABLE_ATB
+#include "atb/atb_infer.h"
+#include "kernel/ascend/pyboost/atb_utils.h"
+#endif
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+#ifdef ENABLE_ATB
+namespace {
+bool RunAllReduceWithATB(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_tensor,
+                         const StringImmPtr &op_type) {
+  std::string op_type_str = GetValue<std::string>(op_type);
+  atb::infer::AllReduceParam param;
+  param.rank = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_id());
+  param.rankSize = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_size());
+  param.rankRoot = 0;
+  param.allReduceType = op_type_str;
+  param.backend = "lccl";
+
+  bool atb_succ =
+    LaunchAtbSync("all_reduce", &param, op->device_context(), op->stream_id(), {input_tensor}, {op->output(0)});
+  return atb_succ;
+}
+}  // namespace
+#endif
+
 void DistCommAllReduceAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_tensor,
                                       const StringImmPtr &op_type, const StringImmPtr &group) {
   OpRunner::InferOpOutput(op, input_tensor, op_type, group);
@@ -35,13 +60,20 @@ void DistCommAllReduceAscendCustomize(const std::shared_ptr<OpRunner> &op, const
 
   auto run_func = [op, input_tensor, op_type, group]() {
     PyBoostUtils::MallocOpInputs(op->device_context(), input_tensor);
+
     auto [hccl_count, hccl_data_type] = HcomUtil::GetHcclCountAndTypeFromTensor(op->primitive(), input_tensor);
     auto op_type_enum = HcomUtil::GetHcomReduceOpType(GetValue<std::string>(op_type));
 
     const auto &op_name = op->primitive()->name();
     auto input_data_ptr = GetDevicePtrFromTensor(op_name, input_tensor);
-    auto launch_func = [input_data_ptr, hccl_count, hccl_data_type, op_type_enum](const HcclComm &hccl_comm,
-                                                                                  void *comm_stream_ptr) {
+    auto launch_func = [op, input_data_ptr, hccl_count, hccl_data_type, op_type_enum, input_tensor, op_type](
+                         const HcclComm &hccl_comm, void *comm_stream_ptr) {
+
+#ifdef ENABLE_ATB
+      if (RunAllReduceWithATB(op, input_tensor, op_type)) {
+        return;
+      }
+#endif
       auto hccl_result = hccl::HcclAdapter::GetInstance().HcclAllReduce(
         input_data_ptr, input_data_ptr, hccl_count, hccl_data_type, op_type_enum, comm_stream_ptr, hccl_comm);
       if (hccl_result != HCCL_SUCCESS) {

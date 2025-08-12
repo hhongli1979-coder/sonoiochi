@@ -22,10 +22,32 @@
 #include "plugin/device/ascend/kernel/hccl/hcom_util.h"
 #include "plugin/res_manager/ascend/hccl_adapter/hccl_adapter.h"
 #include "plugin/device/ascend/kernel/hccl/pyboost/comm_common.h"
+#include "include/backend/distributed/collective/collective_manager.h"
+#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 
+#ifdef ENABLE_ATB
+#include "atb/atb_infer.h"
+#include "kernel/ascend/pyboost/atb_utils.h"
+#endif
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+#ifdef ENABLE_ATB
+namespace {
+bool RunBroadcastWithATB(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_tensor, const int64_t src,
+                         const int64_t local_rank) {
+  atb::infer::BroadcastParam param;
+  param.rank = static_cast<int32_t>(local_rank);
+  param.rankSize = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_size());
+  param.rankRoot = static_cast<int32_t>(src);
+  param.backend = "lccl";
+
+  bool atb_succ = LaunchAtbSync("broadcast", &param, op->device_context(), op->stream_id(), {input_tensor}, {});
+  return atb_succ;
+}
+}  // namespace
+#endif
+
 void DistCommBroadcastAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &tensor,
                                       const Int64ImmPtr &src, const Int64ImmPtr &rank_id, const StringImmPtr &group) {
   PyBoostUtils::PrepareOpInputs(op->device_context(), kDefaultStreamIndex, tensor);
@@ -45,8 +67,14 @@ void DistCommBroadcastAscendCustomize(const std::shared_ptr<OpRunner> &op, const
 
     const auto &op_name = op->primitive()->name();
     auto input_data_ptr = GetDevicePtrFromTensor(op_name, tensor);
-    auto launch_func = [input_data_ptr, hccl_count, hccl_data_type, src_imm](const HcclComm &hccl_comm,
-                                                                             void *comm_stream_ptr) {
+    auto launch_func = [input_data_ptr, hccl_count, hccl_data_type, src_imm, op, local_rank, tensor](
+                         const HcclComm &hccl_comm, void *comm_stream_ptr) {
+#ifdef ENABLE_ATB
+      if (RunBroadcastWithATB(op, tensor, src_imm, local_rank)) {
+        return;
+      }
+#endif
+
       auto hccl_result = hccl::HcclAdapter::GetInstance().HcclBroadcast(input_data_ptr, hccl_count, hccl_data_type,
                                                                         src_imm, comm_stream_ptr, hccl_comm);
       if (hccl_result != HCCL_SUCCESS) {

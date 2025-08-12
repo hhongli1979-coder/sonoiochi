@@ -677,7 +677,8 @@ std::tuple<bool, std::string, ExceptionType, bool> SelectKernelInfoWithMsg(const
     return {false, op_name + " select host kernel priorly.", NotSupportError, false};
   }
 
-  if (kernel::IsEnableAtb(graph, node)) {
+  if (kernel::IsEnableAtb(graph, node) || true) {
+  // if (kernel::IsEnableAtb(graph, node)) {
     GenerateKernelBuildInfo(node, KernelType::ATB_KERNEL);
     CollectOpSelectedType(op_name, SelectedKernelType::ATB_KERNEL, op_selected_num, &op_selected_type);
     return result;

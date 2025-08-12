@@ -25,10 +25,72 @@
 #include "plugin/device/ascend/kernel/hccl/pyboost/comm_common.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
+#include "include/backend/distributed/collective/collective_manager.h"
+#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 
+#ifdef ENABLE_ATB
+#include "atb/atb_infer.h"
+#include "kernel/ascend/pyboost/atb_utils.h"
+#endif
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+#ifdef ENABLE_ATB
+namespace {
+void FlattenScatterTensors(const std::shared_ptr<OpRunner> &op, const std::vector<TensorPtr> &scatter_tensors,
+                           const TensorPtr &input_tensor, int64_t rank_size) {
+  const auto &op_name = op->primitive()->name();
+  auto stream = device::ascend::AscendStreamMng::GetInstance().GetStream(op->stream_id());
+  auto size = scatter_tensors[0]->Size();
+  auto input_data_ptr = GetDevicePtrFromTensor(op_name, input_tensor);
+
+  for (int r = 0; r < rank_size; ++r) {
+    const uint64_t offset = static_cast<uint64_t>(r * size);
+    auto data_ptr = GetDevicePtrFromTensor(op_name, scatter_tensors[r]);
+    auto cp_ret = CALL_ASCEND_API(aclrtMemcpyAsync, static_cast<char *>(input_data_ptr) + offset, size, data_ptr, size,
+                                  ACL_MEMCPY_DEVICE_TO_DEVICE, stream);
+    if (cp_ret != EOK) {
+      MS_LOG(EXCEPTION) << "aclrtMemcpyAsync failed, error code: " << cp_ret;
+    }
+  }
+}
+
+bool RunReduceScatterWithATB(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_tensor,
+                             const std::vector<TensorPtr> &scatter_tensors, int64_t rank_size,
+                             const StringImmPtr &op_type) {
+  FlattenScatterTensors(op, scatter_tensors, input_tensor, rank_size);
+  const auto &op_name = op->primitive()->name();
+  auto stream = device::ascend::AscendStreamMng::GetInstance().GetStream(op->stream_id());
+  auto size = scatter_tensors[0]->Size();
+  auto input_data_ptr = GetDevicePtrFromTensor(op_name, input_tensor);
+
+  for (int r = 0; r < rank_size; ++r) {
+    const uint64_t offset = static_cast<uint64_t>(r * size);
+    auto data_ptr = GetDevicePtrFromTensor(op_name, scatter_tensors[r]);
+    auto cp_ret = CALL_ASCEND_API(aclrtMemcpyAsync, static_cast<char *>(input_data_ptr) + offset, size, data_ptr, size,
+                                  ACL_MEMCPY_DEVICE_TO_DEVICE, stream);
+    if (cp_ret != EOK) {
+      MS_LOG(EXCEPTION) << "aclrtMemcpyAsync failed, error code: " << cp_ret;
+    }
+  }
+
+  auto op_type_str = GetValue<std::string>(op_type);
+  atb::infer::ReduceScatterParam param;
+  param.rank = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_id());
+  param.rankSize = static_cast<int32_t>(rank_size);
+  param.rankRoot = 0;
+  param.reduceType = op_type_str;
+  param.backend = "lccl";
+
+  MS_LOG(WARNING) << "liuzihan debug reduce scatter rank " << param.rank << " rankSize " << param.rankSize;
+
+  bool atb_succ =
+    LaunchAtbSync("reduce_scatter", &param, op->device_context(), op->stream_id(), {input_tensor}, {op->output(0)});
+  return atb_succ;
+}
+
+}  // namespace
+#endif
 void DistCommReduceScatterAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &other_tensor,
                                           const ValueTuplePtr &input_list, const Int64ImmPtr &rank_size,
                                           const StringImmPtr &op_type, const StringImmPtr &group) {
@@ -62,11 +124,19 @@ void DistCommReduceScatterAscendCustomize(const std::shared_ptr<OpRunner> &op, c
     auto size = scatter_tensors[0]->Size();
     auto other_tensor_num_elements = other_tensor->DataSize();
     auto launch_func = [input_data_ptr, output_data_ptr, hccl_count, hccl_data_type, op_type_enum, size, rank_size_imm,
-                        scatter_tensors, op_name,
+                        scatter_tensors, op_name, input_tensor, op_type, op,
                         other_tensor_num_elements](const HcclComm &hccl_comm, void *comm_stream_ptr) {
       bool same_shape = std::all_of(scatter_tensors.begin(), scatter_tensors.end(),
                                     [&](const TensorPtr &t) { return t->shape() == scatter_tensors[0]->shape(); });
       if (same_shape) {
+#ifdef ENABLE_ATB
+        if (RunReduceScatterWithATB(op, input_tensor, scatter_tensors, rank_size_imm, op_type)) {
+          MS_LOG(WARNING) << "liuzihan debug abt launch succ";
+          return;
+        }
+#endif
+        MS_LOG(WARNING) << "liuzihan debug abt launch fail";
+
         for (int r = 0; r < rank_size_imm; r++) {
           uint64_t offset = static_cast<uint64_t>(r * size);
           auto data_ptr = GetDevicePtrFromTensor(op_name, scatter_tensors[r]);

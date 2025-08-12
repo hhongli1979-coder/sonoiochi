@@ -23,4 +23,9 @@
 
 namespace mindspore::kernel::pyboost {
 MS_ATB_RUNNER_REG(add, atb::infer::ElewiseParam);
+MS_ATB_RUNNER_REG(all_gather, atb::infer::AllGatherParam);
+MS_ATB_RUNNER_REG(all_reduce, atb::infer::AllReduceParam);
+MS_ATB_RUNNER_REG(reduce_scatter, atb::infer::ReduceScatterParam);
+MS_ATB_RUNNER_REG(broadcast, atb::infer::BroadcastParam);
+
 }  // namespace mindspore::kernel::pyboost

@@ -24,10 +24,59 @@
 #include "plugin/device/ascend/kernel/hccl/pyboost/comm_common.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
+#include "include/backend/distributed/collective/collective_manager.h"
+#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
+
+#ifdef ENABLE_ATB
+#include "atb/atb_infer.h"
+#include "kernel/ascend/pyboost/atb_utils.h"
+#endif
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+#ifdef ENABLE_ATB
+namespace {
+bool RunAllGatherWithATB(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_tensor,
+                         const std::vector<TensorPtr> &gather_tensors, int64_t rank_size) {
+  atb::infer::AllGatherParam param;
+  param.rank = static_cast<int32_t>(distributed::collective::CollectiveManager::instance()->local_rank_id());
+  param.rankSize = static_cast<int32_t>(rank_size);
+  param.rankRoot = 0;
+  param.backend = "lccl";
+
+  const ShapeVector ori_shape = input_tensor->shape();
+  ShapeVector atb_shape = ori_shape;
+  atb_shape.insert(atb_shape.begin(), rank_size);
+
+  op->output(0)->set_shape(atb_shape);
+
+  bool atb_succ =
+    LaunchAtbSync("all_gather", &param, op->device_context(), op->stream_id(), {input_tensor}, {op->output(0)});
+  op->output(0)->set_shape(ori_shape);
+  return atb_succ;
+}
+
+void CopyATBOutputToTensors(const std::shared_ptr<OpRunner> &op, const std::vector<TensorPtr> &gather_tensors,
+                            const TensorPtr &input_tensor, int64_t rank_size) {
+  const auto &op_name = op->primitive()->name();
+  auto stream = device::ascend::AscendStreamMng::GetInstance().GetStream(op->stream_id());
+  const auto size = input_tensor->Size();
+  const auto output_data_ptr = GetDevicePtrFromTensor(op_name, op->output(0));
+
+  for (int r = 0; r < rank_size; ++r) {
+    const uint64_t offset = static_cast<uint64_t>(r * size);
+    auto data_ptr = GetDevicePtrFromTensor(op_name, gather_tensors[r]);
+    auto ret = CALL_ASCEND_API(aclrtMemcpyAsync, data_ptr, size, static_cast<char *>(output_data_ptr) + offset, size,
+                               ACL_MEMCPY_DEVICE_TO_DEVICE, stream);
+    if (ret != ACL_RT_SUCCESS) {
+      MS_LOG(EXCEPTION) << "aclrtMemcpyAsync failed, error code: " << ret;
+    }
+  }
+}
+}  // namespace
+#endif
+
 void DistCommAllGatherAscendCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &gather_list,
                                       const TensorPtr &input_tensor, const Int64ImmPtr &rank_size,
                                       const StringImmPtr &group) {
@@ -37,10 +86,12 @@ void DistCommAllGatherAscendCustomize(const std::shared_ptr<OpRunner> &op, const
   PyBoostUtils::PrepareOpInputs(op->device_context(), kDefaultStreamIndex, gather_tensors, input_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), kDefaultStreamIndex, op->outputs());
   auto rank_size_imm = GetValue<int64_t>(rank_size);
+
   auto run_func = [op, gather_tensors, input_tensor, group, rank_size_imm]() {
     PyBoostUtils::MallocOpInputs(op->device_context(), input_tensor);
     PyBoostUtils::MallocOpOutputs(op->device_context(), gather_tensors);
     PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
+
     auto [hccl_count, hccl_data_type] = HcomUtil::GetHcclCountAndTypeFromTensor(op->primitive(), input_tensor);
 
     const auto &op_name = op->primitive()->name();
@@ -49,11 +100,19 @@ void DistCommAllGatherAscendCustomize(const std::shared_ptr<OpRunner> &op, const
     auto size = input_tensor->Size();
     auto input_num_elements = input_tensor->DataSize();
 
-    auto launch_func = [input_data_ptr, output_data_ptr, hccl_count, hccl_data_type, rank_size_imm, size,
-                        input_num_elements, gather_tensors, op_name](const HcclComm &hccl_comm, void *comm_stream_ptr) {
+    auto launch_func = [op, input_data_ptr, output_data_ptr, hccl_count, hccl_data_type, rank_size_imm, size,
+                        input_num_elements, input_tensor, gather_tensors,
+                        op_name](const HcclComm &hccl_comm, void *comm_stream_ptr) {
       bool same_shape = std::all_of(gather_tensors.begin(), gather_tensors.end(),
                                     [&](const TensorPtr &t) { return t->Size() == gather_tensors[0]->Size(); });
       if (same_shape) {
+#ifdef ENABLE_ATB
+        if (RunAllGatherWithATB(op, input_tensor, gather_tensors, rank_size_imm)) {
+          CopyATBOutputToTensors(op, gather_tensors, input_tensor, rank_size_imm);
+          return;
+        }
+#endif
+
         auto hccl_result = hccl::HcclAdapter::GetInstance().HcclAllGather(input_data_ptr, output_data_ptr, hccl_count,
                                                                           hccl_data_type, comm_stream_ptr, hccl_comm);
         if (hccl_result != HCCL_SUCCESS) {

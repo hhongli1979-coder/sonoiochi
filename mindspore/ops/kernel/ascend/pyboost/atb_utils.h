@@ -59,5 +59,44 @@ bool LaunchAtb(const std::string &atb_name, ParamType *param, const device::Devi
   atb_runner->Run(stream_id, device_context);
   return true;
 }
+
+template <typename ParamType>
+bool LaunchAtbSync(const std::string &atb_name, ParamType *param, const device::DeviceContext *device_context,
+               uint32_t stream_id, const std::vector<tensor::TensorPtr> &inputs,
+               const std::vector<tensor::TensorPtr> &outputs) {
+  static auto simu = common::IsCompileSimulation();
+  if (simu) {
+    return true;
+  }
+  runtime::ProfilerRecorder atb_profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostLaunchAtb,
+                                         atb_name, false);
+  static bool is_load_ = false;
+  static std::shared_ptr<ATBRunnerBase> atb_runner = nullptr;
+  MS_LOG(WARNING) << "liuzihan debug launch atb ";
+  if (!is_load_) {
+    is_load_ = true;
+    // try load so file
+    std::string cur_so_path;
+    (void)plugin_loader::PluginLoader::GetPluginPath(&cur_so_path);
+    auto target_so_path = cur_so_path + "/ascend/" + "libmindspore_pyboost_atb_kernels.so";
+    MS_LOG(WARNING) << "liuzihan debug pyboost so path " << target_so_path;
+    auto ret = dlopen(target_so_path.c_str(), RTLD_LAZY | RTLD_LOCAL);
+    auto err_msg = dlerror();
+    if (!ret) {
+      MS_LOG(WARNING) << "Load ATB so " << target_so_path << " failed, error: " << err_msg
+                      << " , you can enable ATB by install the nnal package and source the set_env.sh in nnal.";
+      return false;
+    }
+    atb_runner = Factory<ATBRunnerBase>::Instance().Create(atb_name + "ATBRunner");
+  }
+  if (atb_runner == nullptr) {
+    return false;
+  }
+  atb_runner->Init(atb_name, param);
+  atb_runner->GetWorkSpaceInfo(device_context, stream_id, inputs, outputs);
+  atb_runner->RunSync(stream_id, device_context);
+  return true;
+}
+
 }  // namespace mindspore::kernel::pyboost
 #endif  // MINDSPORE_OPS_KERNEL_ASCEND_PYBOOST_ATB_UTILS_H_

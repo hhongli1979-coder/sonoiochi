@@ -33,4 +33,8 @@ add_library(_mindspore_plugin_device_ascend_kernel_910b_obj OBJECT ${SRC_IN_910B
 
 add_subdirectory(internal)
 
+if(EXISTS ${ASCEND_NNAL_ATB_PATH})
+    include_directories(${ASCEND_NNAL_ATB_PATH}/include)
+endif()
+
 add_subdirectory(atb)

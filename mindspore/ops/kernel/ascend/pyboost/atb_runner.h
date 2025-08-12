@@ -111,6 +111,17 @@ class ATBOpCache {
       }                                                                                                     \
     }                                                                                                       \
                                                                                                             \
+    void RunSync(uint32_t stream_id, const device::DeviceContext *device_context) {                         \
+      auto work_ptr = std::make_shared<kernel::pyboost::MemBlock>(device_context, ws_size_, stream_id);     \
+      runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,                                \
+                                          runtime::ProfilerEvent::kPyNativeLaunchTask, op_name_, false);    \
+      MS_LOG(DEBUG) << "launch task start, " << op_name_;                                                   \
+      device_context->device_res_manager_->BindDeviceToCurrentThread(false);                                \
+      device::ascend::Launch(atb_op_, param_setter_.variant_pack, work_ptr->ptr_, ws_size_, stream_ptr_);   \
+      MS_LOG(DEBUG) << "launch task end, " << op_name_;                                                     \
+      device::ascend::AscendStreamMng::GetInstance().SyncAllStreams();                                      \
+    }                                                                                                       \
+                                                                                                            \
    private:                                                                                                 \
     std::string op_name_;                                                                                   \
     atb::Operation *atb_op_;                                                                                \

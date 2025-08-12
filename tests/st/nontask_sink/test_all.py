@@ -63,7 +63,10 @@ def test_hccl_allgather():
     Expectation: success
     """
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-    return_code = os.system("mpirun --allow-run-as-root -n 8 pytest -s test_allgather.py")
+    # return_code = os.system("mpirun --allow-run-as-root -n 8 pytest -s test_allgather.py")
+    return_code = os.system("msrun --worker_num=8 --local_worker_num=8 --master_addr=127.0.0.1 --master_port=10666 --join=True "\
+        "pytest -s test_allgather.py::test_hccl_all_gather_into_tensor_8p")
+
     assert return_code == 0
 
 

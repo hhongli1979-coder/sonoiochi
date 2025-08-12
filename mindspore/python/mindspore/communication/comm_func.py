@@ -905,6 +905,7 @@ def _deal_comm_outputs(output, async_op, exec_sync=False):
                 ms.runtime.synchronize()
             return (output[0], None)
         return (output[0], CommHandle(output[1], exec_sync))
+        # return (output[0], None)
 
     if not async_op:
         return (output, None)

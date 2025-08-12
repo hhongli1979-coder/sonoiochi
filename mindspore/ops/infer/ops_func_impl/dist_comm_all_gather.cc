@@ -29,7 +29,6 @@ ShapeArray DistCommAllGatherFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                  const InferInfoPtrList &input_infos) const {
   auto &value = input_infos[kIndex2];
   auto rank_size = CheckRankSize(primitive->name(), value);
-
   auto input_shape = input_infos[kIndex1]->GetShape();
   if (input_shape.size() == 0) {
     return {ShapeVector({static_cast<int64_t>(rank_size)})};
@@ -43,6 +42,13 @@ ShapeArray DistCommAllGatherFuncImpl::InferShape(const PrimitivePtr &primitive,
   }
 
   return {output_shape};
+  // auto res = input_shape;
+  // res.push_back(0);
+  // for (size_t i = res.size() - 1; i > 0; i--) {
+  //   res[i] = res[i - 1];
+  // }
+  // res[0] = static_cast<int64_t>(rank_size);
+  // return {res};
 }
 
 std::vector<TypeId> DistCommAllGatherFuncImpl::InferType(const PrimitivePtr &primitive,
