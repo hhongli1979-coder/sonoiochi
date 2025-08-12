@@ -313,7 +313,9 @@ class RUNTIME_HARDWARE_EXPORT DeviceResManager {
   virtual bool DestroyAllEvents() { return true; }
 
   // Detect stress.
-  virtual int StressDetect() const { MS_LOG(EXCEPTION) << "Stress detection is not supported."; }
+  virtual int StressDetect(const std::string& detect_type) const {
+    MS_LOG(EXCEPTION) << "Stress detection is not supported.";
+  }
 
   // Send and receive parameters.
   virtual int SendRecv(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank) const {
