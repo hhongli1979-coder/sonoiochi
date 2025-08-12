@@ -120,7 +120,6 @@ enum MsCtxParam : unsigned {
   MS_CTX_ENABLE_MINDRT,
   MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE,
   MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE,
-  MS_CTX_ENABLE_MEM_OFFLOAD,
   MS_CTX_ENABLE_RECOVERY,
   MS_CTX_ENABLE_GE_HETEROGENOUS,
   MS_CTX_DISABLE_FORMAT_TRANSFORM,
@@ -143,8 +142,6 @@ enum MsCtxParam : unsigned {
   MS_CTX_ENABLE_FUSED_CAST_ADD_OPT,
   MS_CTX_NEED_CKPT,
   MS_CTX_ENABLE_OFFLOADING_PACKED_EXPERTS,
-  // Used for flatten weight, remove after the feature is abort.
-  MS_ENV_FLATTEN_WEIGHT,
   MS_CTX_TYPE_BOOL_END,
 
   // parameter of type int
@@ -248,9 +245,10 @@ class MS_CORE_API MsContext {
   std::string backend_policy() const;
   bool set_backend_policy(const std::string &policy);
   std::string ascend_soc_version() const;
-  bool set_ascend_soc_version(const std::string &soc_version);
+  void set_ascend_soc_version(const std::string &soc_version);
   std::string ascend_soc_name() const;
   void set_ascend_soc_name(const std::string &soc_name);
+  void set_ascend_soc_func(const std::function<void(MsContext *)> &ascend_soc_func);
   // _comm_helper.py will try to dlopen libhccl.so, and minddata will try to dlopen libdvpp_utils.so. if load ascend
   // plugin failed on ascend environment, loading above libraries will crush the process.
   bool IsAscendPluginLoaded() const;
@@ -326,7 +324,6 @@ class MS_CORE_API MsContext {
 
  private:
   void RefreshExecutionMode();
-  void RefreshMemoryOffload();
 
   void MarkReadStatus(MsCtxParam param) const;   // record status to mutable member params_read_status_
   void MarkWriteStatus(MsCtxParam param) const;  // record status to mutable member params_write_status_
@@ -337,6 +334,8 @@ class MS_CORE_API MsContext {
   void InitBoolTypeDefaultValue();
   void InitStringTypeDefaultValue();
   void InitDigitalTypeDefaultValue();
+
+  std::function<void(MsContext *)> ascend_soc_func() const { return ascend_soc_func_; }
 
   static DeviceSeter seter_;
   static std::shared_ptr<MsContext> inst_context_;
@@ -353,6 +352,7 @@ class MS_CORE_API MsContext {
   MsBackendPolicy backend_policy_;
   std::string ascend_soc_version_;
   std::string ascend_soc_name_ = "ascend";
+  std::function<void(MsContext *)> ascend_soc_func_ = nullptr;
   bool default_device_target_ = true;
 
   EnvFunc set_env_ = nullptr;

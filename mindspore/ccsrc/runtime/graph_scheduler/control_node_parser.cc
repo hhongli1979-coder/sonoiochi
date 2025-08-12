@@ -17,6 +17,7 @@
 #include <unordered_map>
 #include <functional>
 #include <map>
+#include "ir/tensor_new.h"
 #include "runtime/graph_scheduler/control_node_parser.h"
 #include "mindspore/ops/op_def/sparse_tensor_ops.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
@@ -1291,7 +1292,7 @@ std::vector<KernelGraphPtr> ControlNodeParser::GetValidKernelGraph(
 void ControlNodeParser::ParseParallelCallAndKernelGraph(
   const std::vector<AnfNodePtr> &control_nodes,
   const std::map<FuncGraphPtr, std::vector<std::variant<AnfNodePtr, KernelGraphPtr>>> &func_graph_to_sub_segments) {
-  if (common::IsDisableRuntimeConfig("graph_order")) {
+  if (runtime::IsDisableRuntimeConfig(runtime::kRuntimeGraphOrder)) {
     MS_LOG(INFO) << "Disable graph order.";
     return;
   }
@@ -1586,7 +1587,7 @@ tensor::TensorPtr ControlNodeParser::CreateTensorForValue(const ValuePtr &value)
   MS_EXCEPTION_IF_NULL(value);
   tensor::TensorPtr tensor = nullptr;
   if (value->isa<Monad>()) {
-    tensor = std::make_shared<tensor::Tensor>(int8_t('U'), TypeIdToType(kNumberTypeInt8));
+    tensor = tensor::from_scalar(int8_t('U'), TypeIdToType(kNumberTypeInt8));
   } else if (value->isa<Scalar>()) {
     const auto scalar_value = value->cast<ScalarPtr>();
     MS_EXCEPTION_IF_NULL(scalar_value);

@@ -21,7 +21,6 @@
 #include <string>
 #include <algorithm>
 
-#include "backend/graph_compiler/transform.h"
 #include "mindspore/ops/op_def/other_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "utils/hash_map.h"
@@ -139,7 +138,6 @@ namespace mindspore {
 namespace pipeline {
 using OptPassGroupMap = opt::OptPassGroupMap;
 using Optimizer = opt::Optimizer;
-using CompileGraphs = compile::CompileGraphs;
 using abstract::AnalysisResult;
 using mindspore::abstract::AnalysisContextPtr;
 using mindspore::validator::Validate;
@@ -1389,7 +1387,7 @@ bool OverlapOptShardInPipelinePass(const ResourcePtr &resource) {
 bool BeginEndOverlapInlinePass(const ResourcePtr &resource) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto is_enable = ms_context->get_param<bool>(MS_CTX_ENABLE_BEGIN_END_INLINE_OPT) && common::AnfAlgo::IsBackendGe();
+  auto is_enable = ms_context->get_param<bool>(MS_CTX_ENABLE_BEGIN_END_INLINE_OPT) && AnfAlgo::IsBackendGe();
   if (!is_enable) {
     return true;
   }

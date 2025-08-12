@@ -16,9 +16,17 @@
 
 #include "runtime/hardware/device_context.h"
 #include "utils/ms_context.h"
+#include "runtime/device/res_manager/auto_mem_offload.h"  // to delect
 
 namespace mindspore {
 namespace device {
+DeviceResManager::DeviceResManager() {
+  collective_comm_lib_ = nullptr;
+  device_context_ = nullptr;
+  // to delete
+  offloaded_mem_pool_ = std::make_shared<device::OffloadedMemPool>();
+}
+
 void *DeviceResManager::AllocateOffloadMemory(size_t size) const { return offloaded_mem_pool_->MallocHost(size); }
 
 void DeviceResManager::FreeOffloadMemory(void *ptr) const { offloaded_mem_pool_->FreeHost(ptr); }
@@ -33,8 +41,14 @@ bool DeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t st
   if (stream_id == UINT32_MAX) {
     stream_id = address->stream_id();
   }
-  auto device_ptr = AllocateMemory(address->GetSize(), stream_id);
-  if (!device_ptr) {
+  const auto &allocator = address->allocator();
+  void *device_ptr = nullptr;
+  if (allocator != nullptr) {
+    device_ptr = allocator->Alloc(address->GetSize(), stream_id);
+  } else {
+    device_ptr = AllocateMemory(address->GetSize(), stream_id);
+  }
+  if (device_ptr == nullptr) {
     MS_LOG(WARNING) << "Allocate memory failed for size: " << address->GetSize();
     return false;
   }
@@ -56,7 +70,12 @@ void DeviceResManager::FreeMemory(DeviceAddress *const &address) const {
     return;
   }
   MS_LOG(DEBUG) << "Free memory from device address:" << address << " ptr:" << address->GetMutablePtr();
-  FreeMemory(address->GetMutablePtr());
+  std::shared_ptr<AddressAllocator> allocator = address->allocator();
+  if (allocator != nullptr) {
+    allocator->Free(address->GetMutablePtr());
+  } else {
+    FreeMemory(address->GetMutablePtr());
+  }
   address->set_ptr(nullptr);
 }
 }  // namespace device

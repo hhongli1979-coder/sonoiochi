@@ -34,7 +34,7 @@
 #include "runtime/device/res_manager/auto_mem_offload.h"
 #include "runtime/device/res_manager/swap_manager.h"
 #include "runtime/device/res_manager/memory_manager.h"
-#include "runtime/device/res_manager/utils/visible.h"
+#include "runtime/hardware/visible.h"
 #include "runtime/device/res_manager/utils/utils.h"
 #include "runtime/device/res_manager/capture_graph.h"
 
@@ -45,7 +45,7 @@ constexpr auto kWorldGroupStreamIndex = 1;
 
 using KernelTensor = kernel::KernelTensor;
 
-class RES_EXPORT HalResBase {
+class RUNTIME_HARDWARE_EXPORT HalResBase {
  public:
   explicit HalResBase(const ResKey &res_key) : res_key_(res_key) {}
   virtual ~HalResBase() = default;
@@ -135,6 +135,22 @@ class RES_EXPORT HalResBase {
                                                const Format &format, TypeId type_id, const std::string &device_name,
                                                uint32_t device_id, uint32_t stream_id,
                                                const UserDataPtr &user_data = nullptr) const {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+  }
+
+  virtual bool SyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
+                        size_t stream_id) const {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+  }
+  virtual bool AsyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync, size_t stream_id,
+                         bool keep_src) const {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+  }
+
+  virtual bool CopyDirectly(void *dst, size_t dst_size, const void *src, size_t src_size, CopyType kind) const {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+  }
+  virtual bool Copy(void *dst, const void *src, uint64_t size, CopyType kind, size_t stream_id) const {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
 
@@ -274,6 +290,8 @@ class RES_EXPORT HalResBase {
   virtual bool WaitEvent(int64_t task_id_on_stream, uint32_t user_stream_id) { return false; }
 
   virtual bool SyncAllEvents() { return false; }
+
+  virtual std::shared_ptr<AddressAllocator> GetPinMemAllocator() { return nullptr; }
 
  protected:
   ResKey res_key_;

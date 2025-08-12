@@ -63,6 +63,7 @@
 #include "pybind11/pybind11.h"
 
 #include "utils/phase.h"
+#include "ir/tensor_new.h"
 
 namespace mindspore {
 // namespace to support intermediate representation definition
@@ -294,7 +295,10 @@ namespace {
 std::vector<ActionItem> GetActions(const ResourcePtr &resource, const std::string &phase, bool trace_flag = false,
                                    bool erase_parse = false) {
   MS_EXCEPTION_IF_NULL(resource);
-  compile::SetMindRTEnable();
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  MS_LOG(DEBUG) << "Enable mindRT.";
+  context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, true);
   return VmPipeline(resource, trace_flag, erase_parse);
 }
 }  // namespace
@@ -636,7 +640,7 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
     MS_LOG(INFO) << "No backend.";
     return py::none();
   }
-  compile::VmEvalFuncPtr run = GetVmEvalFunc(phase);
+  auto run = GetVmEvalFunc(phase);
   if (run == nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "Can't find run graph func for " << phase;
   }
@@ -699,11 +703,11 @@ void GraphExecutorPy::ConvertObjectToTensors(const py::dict &dict,
 
     if (py::isinstance<py::float_>(item.second.attr("data"))) {
       // convert float to tensor with shape([1])
-      tensor = std::make_shared<Tensor>(kNumberTypeFloat32, std::vector<int64_t>({1}));
+      tensor = tensor::from_spec(kNumberTypeFloat32, std::vector<int64_t>({1}), device::DeviceType::kCPU);
       *(static_cast<float *>(tensor->data_c())) = py::cast<float>(item.second.attr("data"));
     } else if (py::isinstance<py::int_>(item.second.attr("data"))) {
       // convert int64_t to tensor with shape([1])
-      tensor = std::make_shared<Tensor>(kNumberTypeInt32, std::vector<int64_t>({1}));
+      tensor = tensor::from_spec(kNumberTypeInt32, std::vector<int64_t>({1}), device::DeviceType::kCPU);
       *(static_cast<float *>(tensor->data_c())) = py::cast<float>(item.second.attr("data"));
     } else if (tensor::IsTensorPy(item.second.attr("data"))) {
       // cast tensor

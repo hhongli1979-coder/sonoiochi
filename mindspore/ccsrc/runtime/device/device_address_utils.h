@@ -70,6 +70,7 @@ class BACKEND_EXPORT DeviceAddressUtils {
   static size_t GetTensorDeviceSize(const DeviceContext *device_context, const AnfNodePtr &node,
                                     const ShapeVector &shape, const string &format, TypeId dtype, size_t output_index);
 
+  static void LazyCopy(const tensor::TensorPtr &tensor, size_t stream_id);
   // Overloading
   static void CreateInputTensorAddress(const DeviceContext *device_context, size_t stream_id, size_t index,
                                        const tensor::TensorPtr &tensor);
@@ -144,8 +145,6 @@ class BACKEND_EXPORT DeviceAddressUtils {
   static KernelTensorPtr CreateWorkspaceKernelTensor(const DeviceContext *device_context, size_t stream_id,
                                                      const size_t &workspace_size);
 
-  static void UpdateDeviceAddressHostInfoByNode(const device::DeviceAddressPtr &addr, const AnfNodePtr &node,
-                                                size_t output_idx);
   static device::DeviceAddressPtr CreateDeviceAddress(const DeviceContext *device_context,
                                                       const tensor::TensorPtr &tensor, const ShapeVector &real_shape,
                                                       const size_t &stream_id);
@@ -162,6 +161,8 @@ class BACKEND_EXPORT DeviceAddressUtils {
 
   // Convert view tensor to contiguous tensor.
   static tensor::TensorPtr TensorContiguous(const tensor::TensorPtr &tensor);
+
+  static std::string GetParameterDeviceStr(const mindspore::AnfNodePtr &node);
 
   template <typename... T>
   static void ProcessCrossStreamAddress(const std::string &op_name, const DeviceContext *device_context,

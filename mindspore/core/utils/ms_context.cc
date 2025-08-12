@@ -46,6 +46,7 @@ constexpr auto kAttrJitLevelO1 = "O1";
 constexpr auto kAttrJitLevelO2 = "O2";
 constexpr auto kBackendMSBackend = "ms_backend";
 constexpr auto kBackendGE = "GE";
+std::once_flag ascend_soc_flag;
 }  // namespace
 std::atomic<bool> thread_1_must_end(false);
 
@@ -114,10 +115,7 @@ void MsContext::SetDeviceId() {
   }
 }
 
-void MsContext::Refresh() {
-  RefreshExecutionMode();
-  RefreshMemoryOffload();
-}
+void MsContext::Refresh() { RefreshExecutionMode(); }
 
 void MsContext::RefreshExecutionMode() {
   const std::string &target = get_param<std::string>(MS_CTX_DEVICE_TARGET);
@@ -128,31 +126,6 @@ void MsContext::RefreshExecutionMode() {
       set_param<bool>(MS_CTX_ENABLE_TASK_SINK, false);
     }
   }
-}
-
-void MsContext::RefreshMemoryOffload() {
-  const bool enable_mem_offload = get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD);
-  if (!enable_mem_offload) {
-    return;
-  }
-  const std::string &target = get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (target == kCPUDevice) {
-    MS_LOG(WARNING) << "Memory offload is not available on CPU device.";
-    set_param(MS_CTX_ENABLE_MEM_OFFLOAD, false);
-    return;
-  }
-  if (target == kAscendDevice && get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode && !IsKByKExecutorMode()) {
-    MS_LOG(WARNING) << "Run graph mode with kernel by kernel because memory offload is ON.";
-    set_param<bool>(MS_CTX_ENABLE_TASK_SINK, false);
-    return;
-  }
-  if (get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) == kOptimizeO1) {
-    MS_LOG(WARNING) << "Memory offload is not available when memory_optimize_level is set to O1.";
-    set_param(MS_CTX_ENABLE_MEM_OFFLOAD, false);
-    return;
-  }
-  MS_LOG(INFO) << "Set memory pool block size to max device memory size for memory offload.";
-  set_param_inner(MS_CTX_MEMPOOL_BLOCK_SIZE, get_param<float>(MS_CTX_MAX_DEVICE_MEMORY));
 }
 
 bool MsContext::set_backend_policy(const std::string &policy) {
@@ -178,14 +151,35 @@ std::string MsContext::backend_policy() const {
 
 void MsContext::set_ascend_soc_name(const std::string &soc_name) { ascend_soc_name_ = soc_name; }
 
-std::string MsContext::ascend_soc_name() const { return ascend_soc_name_; }
-
-bool MsContext::set_ascend_soc_version(const std::string &soc_version) {
-  ascend_soc_version_ = soc_version;
-  return true;
+std::string MsContext::ascend_soc_name() const {
+  std::call_once(ascend_soc_flag, []() {
+    auto context = GetInstance();
+    auto ascend_soc_func = context->ascend_soc_func();
+    if (ascend_soc_func == nullptr) {
+      return;
+    }
+    ascend_soc_func(context.get());
+  });
+  return ascend_soc_name_;
 }
 
-std::string MsContext::ascend_soc_version() const { return ascend_soc_version_; }
+void MsContext::set_ascend_soc_version(const std::string &soc_version) { ascend_soc_version_ = soc_version; }
+
+std::string MsContext::ascend_soc_version() const {
+  std::call_once(ascend_soc_flag, []() {
+    auto context = GetInstance();
+    auto ascend_soc_func = context->ascend_soc_func();
+    if (ascend_soc_func == nullptr) {
+      return;
+    }
+    ascend_soc_func(context.get());
+  });
+  return ascend_soc_version_;
+}
+
+void MsContext::set_ascend_soc_func(const std::function<void(MsContext *)> &ascend_soc_func) {
+  ascend_soc_func_ = ascend_soc_func;
+}
 
 bool MsContext::enable_dump_ir() const {
 #ifdef ENABLE_DUMP_IR
@@ -505,7 +499,11 @@ std::string MsContext::GetJitLevel() const {
   static bool first_call = true;
   std::string jit_level = "";
   if (jit_status_ != JitStatus::kNotJit) {
-    jit_level = PhaseManager::GetInstance().GetJitLevel();
+    auto backend = PhaseManager::GetInstance().GetJitBackend();
+    auto jit_level_for_jit = PhaseManager::GetInstance().GetJitLevel();
+    if (!backend.empty() || jit_level_for_jit != kAttrJitLevelO0) {
+      jit_level = jit_level_for_jit;
+    }
   }
 
   auto global_jit_level = get_param<std::string>(MS_CTX_JIT_LEVEL);
@@ -570,11 +568,6 @@ bool MsContext::IsKByKExecutorMode() {
     return false;
   }
 
-  if (get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
-    PrintJitLevelAndExecMode(is_jit_level_changed, jit_level, "enable kernelbykernel executor by mem offload.");
-    return true;
-  }
-
   if (jit_level == kAttrJitLevelO2) {
     PrintJitLevelAndExecMode(is_jit_level_changed, jit_level, "enable graph_sink executor.");
     return false;
@@ -616,7 +609,6 @@ void MsContext::InitBoolTypeDefaultValue() {
   set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
   set_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE, false);
   set_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE, true);
-  set_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD, false);
   set_param<bool>(MS_CTX_ENABLE_PROF_MEM, false);
   set_param<bool>(MS_CTX_ENABLE_RECOVERY, false);
   set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, false);
@@ -641,7 +633,6 @@ void MsContext::InitBoolTypeDefaultValue() {
   set_param<bool>(MS_CTX_ENABLE_ALLREDUCE_SLICE_TO_REDUCESCATTER, false);
   set_param<bool>(MS_CTX_ENABLE_INTERLEAVE_SPLIT_CONCAT_BRANCH, false);
   set_param<bool>(MS_CTX_ENABLE_INTERLEAVE_PARALLEL_BRANCH, false);
-  set_param<bool>(MS_ENV_FLATTEN_WEIGHT, false);
 }
 
 void MsContext::InitStringTypeDefaultValue() {

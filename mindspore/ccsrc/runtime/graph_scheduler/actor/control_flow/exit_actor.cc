@@ -216,7 +216,7 @@ void ExitActor::IncreaseNewRefCounts(OpContext<KernelTensor> *const context) {
       // Update the real used device context by the input data.
       if (device_contexts_[i]->GetDeviceType() != input_device_tensor->GetDeviceType()) {
         device_contexts_[i] = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-          {input_device_tensor->device_name(), input_device_tensor->device_id()});
+          {device::GetDeviceNameByType(input_device_tensor->GetDeviceType()), input_device_tensor->device_id()});
         MS_LOG(INFO) << "Update device context type to:" << device_contexts_[i]->GetDeviceType();
       }
       device_contexts_[i]->device_res_manager_->FreeMemory(input_device_tensor);
@@ -357,8 +357,8 @@ void ExitActor::CopyDeviceAddress(OpContext<KernelTensor> *const context) {
   std::vector<KernelTensorPtr> new_kernel_tensors;
   for (size_t i = 0; i < input_kernel_tensors_.size(); ++i) {
     auto input_device_tensor =
-      input_kernel_tensors_[i] == nullptr ? nullptr : input_kernel_tensors_[i]->device_address().get();
-    if (!IsNeedCopyDeviceAddress(input_device_tensor, i)) {
+      input_kernel_tensors_[i] == nullptr ? nullptr : input_kernel_tensors_[i]->device_address();
+    if (!IsNeedCopyDeviceAddress(input_device_tensor.get(), i)) {
       (void)new_kernel_tensors.emplace_back(input_kernel_tensors_[i]);
       continue;
     }
@@ -369,7 +369,7 @@ void ExitActor::CopyDeviceAddress(OpContext<KernelTensor> *const context) {
     MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
     if (device_context->GetDeviceType() != input_device_tensor->GetDeviceType()) {
       device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {input_device_tensor->device_name(), input_device_tensor->device_id()});
+        {device::GetDeviceNameByType(input_device_tensor->GetDeviceType()), input_device_tensor->device_id()});
       MS_LOG(INFO) << "Update device context type to:" << device_context->GetDeviceType();
     }
 
@@ -401,7 +401,7 @@ void ExitActor::CopyDeviceAddress(OpContext<KernelTensor> *const context) {
       }
       MS_LOG(DEBUG) << "Sync device address from:" << input_kernel_tensors_[i]->ToString()
                     << " to:" << new_kernel_tensor->ToString() << " in actor:" << GetAID();
-      if (!new_device_tensor->SyncDeviceToDevice(input_device_tensor)) {
+      if (!SyncCopy(new_device_tensor, input_device_tensor, kDefaultStreamIndex)) {
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR(*context, "Sync device to device failed.");
       }
     } else {

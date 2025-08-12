@@ -31,7 +31,6 @@
 #include "plugin/res_manager/ascend/device_context_conf/op_precision_conf.h"
 #include "plugin/res_manager/ascend/device_context_conf/op_tuning_conf.h"
 #include "plugin/res_manager/ascend/op_adapter/op_adapter_util.h"
-#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include "plugin/res_manager/cpu/cpu_mem_manager/cpu_memory_manager.h"
 #include "debug/profiler/profiling.h"
 #include "runtime/hardware/device_context_manager.h"
@@ -40,7 +39,7 @@
 #include "include/common/utils/compile_cache_context.h"
 #include "utils/file_utils.h"
 #include "utils/ms_utils.h"
-#include "plugin/device/ascend/optimizer/ge_backend_optimization.h"
+#include "plugin/device/ascend/optimizer/ascend_pass_optimization.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_base_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
@@ -173,7 +172,7 @@ void AscendDeviceContext::Destroy() {
 }
 
 void AscendDeviceContext::InitDump() const {
-  if (common::AnfAlgo::IsBackendGe()) {
+  if (AnfAlgo::IsBackendGe()) {
     MS_LOG(INFO) << "In the ge backend, dump is initialized at the same time as the backend.";
     return;
   }
@@ -223,6 +222,7 @@ void SetContextSocVersion(MsContext *ctx) {
   }
   std::string version(soc_name_c);
   MS_LOG(INFO) << "The soc version :" << version;
+  MS_EXCEPTION_IF_NULL(ctx);
   ctx->set_ascend_soc_name(version);
   auto iter = kAscendSocVersions.find(version);
   if (iter == kAscendSocVersions.end()) {
@@ -247,7 +247,7 @@ MSCONTEXT_REGISTER_INIT_FUNC(kAscendDevice, [](MsContext *ctx) -> void {
   }
 
   device::ascend::LoadAscendApiSymbols();
-  SetContextSocVersion(ctx);
+  ctx->set_ascend_soc_func(SetContextSocVersion);
 });
 #endif
 

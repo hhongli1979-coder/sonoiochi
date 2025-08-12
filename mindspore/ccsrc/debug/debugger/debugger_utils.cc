@@ -20,6 +20,7 @@
 #include <set>
 #include <string>
 #include <vector>
+#include "ir/tensor_new.h"
 #include "backend/common/session/session_basic.h"
 #include "debug/data_dump/device_statistic/kernel_launcher.h"
 #include "debug/data_dump/tensor_info_collect.h"
@@ -112,6 +113,8 @@ std::vector<size_t> GetValidDumpIndex(const CNodePtr &cnode, size_t index_size, 
   std::set<size_t> ignored_indexes_set(ignored_indexes.begin(), ignored_indexes.end());
   for (size_t index = 0; index < index_size; ++index) {
     if (ignored_indexes_set.find(index) != ignored_indexes_set.end()) {
+      MS_VLOG(VL_DUMP) << cnode->fullname_with_scope() << (is_input ? " input" : " output") << ", index " << index
+                       << " this tensor is set to be ignored, currently skipped.";
       continue;
     }
     if (index >= tensors.size()) {
@@ -131,6 +134,12 @@ std::vector<size_t> GetValidDumpIndex(const CNodePtr &cnode, size_t index_size, 
       MS_LOG(WARNING) << cnode->fullname_with_scope() << (is_input ? " input" : " output") << ", index " << index
                       << " deviceaddress is not contiguous. Dump currently does not support non-contiguous data and is "
                          "currently skipped.";
+      continue;
+    }
+    if (tensor->GetDeviceType() != device_context->GetDeviceType()) {
+      MS_LOG(WARNING) << cnode->fullname_with_scope() << (is_input ? " input" : " output") << ", index " << index
+                      << " tensor's target device(" << tensor->GetDeviceType() << ") is different from running device("
+                      << device_context->GetDeviceType() << "), currently skipped.";
       continue;
     }
     valid_indexes.push_back(index);
@@ -426,7 +435,7 @@ inline std::shared_ptr<TensorData> PrepareStatTensorData(mindspore::tensor::Tens
   std::shared_ptr<TensorData> tensor_data = std::make_shared<TensorData>();
   tensor_data->SetTensor(out_tensor);
   tensor_data->SetDataPtr(static_cast<char *>(out_tensor->data_c()));
-  auto byte_size = LongToSize(out_tensor->data().nbytes());
+  auto byte_size = LongToSize(out_tensor->DataNBytes());
   if (tensor_info.host_type == kNumberTypeInt4) {
     uint32_t int4_nums_per_byte = 2;
     byte_size = byte_size / int4_nums_per_byte;
@@ -441,7 +450,7 @@ inline std::shared_ptr<TensorData> PrepareStatTensorData(mindspore::tensor::Tens
 void DumpTensorToFile(std::string file_path, mindspore::tensor::TensorPtr out_tensor, TypeId host_type,
                       size_t host_size, ShapeVector host_shape) {
   if (host_type == kNumberTypeInt4) {
-    auto int8_tensor = std::make_shared<tensor::Tensor>(TypeId::kNumberTypeInt8, host_shape);
+    auto int8_tensor = tensor::from_spec(TypeId::kNumberTypeInt8, host_shape, device::DeviceType::kCPU);
     bool split_succeed =
       SplitInt8ToInt4x2(out_tensor->data_c(), host_size, int8_tensor->data_c(), int8_tensor->DataSize());
     if (!split_succeed) {
@@ -532,9 +541,9 @@ void LaunchDumpCallback(const std::vector<TensorInfoForDump> &tensor_info_list, 
       if (host_type == kNumberTypeInt4 && !GetSampleNum()) {
         host_shape.back() *= 2;
       }
-      mindspore::tensor::TensorPtr out_tensor = std::make_shared<tensor::Tensor>(host_type, host_shape);
+      mindspore::tensor::TensorPtr out_tensor = tensor::from_spec(host_type, host_shape, device::DeviceType::kCPU);
       MS_EXCEPTION_IF_NULL(out_tensor);
-      size_t host_size = LongToSize(out_tensor->data().nbytes());
+      size_t host_size = LongToSize(out_tensor->DataNBytes());
       if (host_size == 0) {
         std::string file_name = tensor_info_comm.file_path_prefix;
         if (file_name.rfind("/") != std::string::npos) {
@@ -551,9 +560,12 @@ void LaunchDumpCallback(const std::vector<TensorInfoForDump> &tensor_info_list, 
       }
       auto device_tensor = tensor_info.kernel_tensor->device_address();
       MS_EXCEPTION_IF_NULL(device_tensor);
-      auto ret_rt_memcpy = device_tensor->CopyDeviceToHostWithoutSyncStream(out_tensor->data_c(), host_size,
-                                                                            tensor_info.device_ptr, device_size);
-      MS_LOG(DEBUG) << "Callback aclrtmemcpy for " << file_path << ". result is: " << ret_rt_memcpy << file_path;
+      device::ResKey res_key{device_tensor->GetDeviceType(), device_tensor->device_id()};
+      auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+      MS_EXCEPTION_IF_NULL(res_manager);
+      auto ret = res_manager->CopyDirectly(out_tensor->data_c(), host_size, tensor_info.device_ptr, device_size,
+                                           device::CopyType::kD2H);
+      MS_LOG(DEBUG) << "Callback aclrtmemcpy for " << file_path << ". result is: " << ret << file_path;
 
       // Tensor must be saved before statistic. Because the tensor would be changed in DumpTensorStatsToFile when data
       // type is int4, if tensor saved after statistic, the tensor value would be wrong.
@@ -672,14 +684,17 @@ inline mindspore::tensor::TensorPtr KernelTensor2Tensor(device::KernelTensorPtr 
   auto device_tensor = kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(device_tensor);
 
-  mindspore::tensor::TensorPtr out_tensor = std::make_shared<tensor::Tensor>(host_type, host_shape);
+  mindspore::tensor::TensorPtr out_tensor = tensor::from_spec(host_type, host_shape, device::DeviceType::kCPU);
   MS_EXCEPTION_IF_NULL(out_tensor);
-  size_t host_size = LongToSize(out_tensor->data().nbytes());
+  size_t host_size = LongToSize(out_tensor->DataNBytes());
   if (host_size == 0) {
     MS_LOG(WARNING) << "kernel tensor size is 0, skip it.";
     return out_tensor;
   }
-  device_tensor->CopyDeviceToHostWithoutSyncStream(out_tensor->data_c(), host_size, src, host_size);
+  device::ResKey res_key{device_tensor->GetDeviceType(), device_tensor->device_id()};
+  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  MS_EXCEPTION_IF_NULL(res_manager);
+  res_manager->CopyDirectly(out_tensor->data_c(), host_size, src, host_size, device::CopyType::kD2H);
   return out_tensor;
 }
 
@@ -687,7 +702,7 @@ inline string TensorToString(mindspore::tensor::TensorPtr tensor) {
   if (!tensor) {
     return "null";
   }
-  return tensor->data().ToString(tensor->data_type(), tensor->shape(), false);
+  return tensor->DataToString(false);
 }
 
 inline string ShapeToString(const ShapeVector &shape) {
