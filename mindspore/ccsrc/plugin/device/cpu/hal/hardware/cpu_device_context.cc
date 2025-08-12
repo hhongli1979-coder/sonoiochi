@@ -37,7 +37,7 @@
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "include/backend/optimizer/optimizer.h"
 #include "include/backend/optimizer/pass_manager.h"
-#include "backend/common/optimizer/common_backend_optimization.h"
+#include "backend/common/custom_pass/custom_pass_plugin.h"
 #include "plugin/device/cpu/optimizer/insert_cast_cpu.h"
 #include "plugin/device/cpu/optimizer/insert_cast_to_pyexecute.h"
 #include "plugin/device/cpu/optimizer/insert_format_transform_op.h"
@@ -739,6 +739,45 @@ void CPUKernelExecutor::RebuildKernelSelectBackoffOp(const std::vector<CNodePtr>
 
     CreateKernel({node});
   }
+}
+
+void CPUKernelExecutor::AddCustomPass(const KernelGraphPtr &graph) const {
+  // CPU后端的自定义优化实现
+  MS_EXCEPTION_IF_NULL(graph);
+  PROF_START(CustomOptimization);
+  MS_LOG(INFO) << "start custom optimization. graph id: " << graph->graph_id();
+#ifdef ENABLE_DUMP_IR
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (context_ptr->CanDump(kIntroductory)) {
+    std::string file_name =
+      "hwopt_cpu_custom_optimization_before_graph_" + std::to_string(graph->graph_id()) + ".ir";
+    DumpIR(file_name, graph);
+  }
+#endif
+
+  // 使用动态插件系统
+  auto opt = std::make_shared<opt::GraphOptimizer>();
+
+  // 集成自定义 pass
+  MS_LOG(INFO) << "=== CUSTOM PASS INTEGRATION DEBUG ===";
+  MS_LOG(INFO) << "Starting custom pass integration...";
+
+  // 使用插件管理器注册Pass到优化器
+  auto &plugin_manager = mindspore::opt::CustomPassPluginManager::GetInstance();
+  MS_LOG(INFO) << "Registering passes from plugins to optimizer for CPU device";
+  plugin_manager.RegisterPassesToOptimizer(opt, "cpu");
+
+  MS_LOG(INFO) << "=== END CUSTOM PASS INTEGRATION DEBUG ===";
+
+  (void)opt->Optimize(graph);
+  PROF_END(CustomOptimization);
+#ifdef ENABLE_DUMP_IR
+  if (context_ptr->CanDump(kIntroductory)) {
+    std::string file_name = "hwopt_cpu_custom_optimization_after_graph_" + std::to_string(graph->graph_id()) + ".ir";
+    DumpIR(file_name, graph);
+  }
+#endif
 }
 
 MS_REGISTER_DEVICE(kCPUDevice, CPUDeviceContext);

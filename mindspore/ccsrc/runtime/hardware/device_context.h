@@ -36,6 +36,7 @@
 #include "runtime/device/res_manager/auto_mem_offload.h"
 #include "runtime/device/res_manager/memory_manager.h"
 #include "include/backend/optimizer/graph_optimizer.h"
+#include "backend/common/optimizer/common_backend_optimization.h"
 #include "runtime/pipeline/task/task.h"
 #include "ir/device_event.h"
 #include "utils/ms_context.h"
@@ -498,6 +499,9 @@ class BACKEND_COMMON_EXPORT KernelExecutor {
   // Unify the MindIR, the default behavior uses the common unified MindIR.
   virtual void UnifyMindIR(const KernelGraphPtr &graph) const {};
   virtual void AddMindIRPass(const KernelGraphPtr &graph) const {}
+
+  // Add custom pass to the graph.
+  virtual void AddCustomPass(const KernelGraphPtr &graph) const {}
 
   // Get rank id for distributed training.
   virtual uint32_t GetRankID() const { return 0; }

@@ -392,4 +392,75 @@ std::optional<std::string> FileUtils::CreateNotExistDirs(const std::string &path
   }
   return GetRealPath(path.c_str());
 }
+
+// 文件系统操作辅助函数实现
+bool FileUtils::FileExists(const std::string &path) {
+  struct stat buffer;
+  return (stat(path.c_str(), &buffer) == 0);
+}
+
+bool FileUtils::IsDirectory(const std::string &path) {
+  struct stat buffer;
+  if (stat(path.c_str(), &buffer) != 0) {
+    return false;
+  }
+  return S_ISDIR(buffer.st_mode);
+}
+
+std::string FileUtils::GetFileExtension(const std::string &path) {
+  size_t pos = path.find_last_of('.');
+  if (pos == std::string::npos) {
+    return "";
+  }
+  return path.substr(pos);
+}
+
+std::string FileUtils::GetFileName(const std::string &path) {
+  if (path.empty()) {
+    return "";
+  }
+  
+  size_t pos = path.find_last_of("/\\");
+  if (pos == std::string::npos) {
+    return path;  // 没有路径分隔符，整个字符串就是文件名
+  }
+  
+  return path.substr(pos + 1);
+}
+
+std::vector<std::string> FileUtils::GetDirectoryFiles(const std::string &dir_path) {
+  std::vector<std::string> files;
+#if !defined(_WIN32) && !defined(_WIN64)
+  DIR *dir = opendir(dir_path.c_str());
+  if (dir == nullptr) {
+    return files;
+  }
+  
+  struct dirent *entry;
+  while ((entry = readdir(dir)) != nullptr) {
+    if (entry->d_type == DT_REG) {  // 普通文件
+      std::string file_path = dir_path + "/" + entry->d_name;
+      files.push_back(file_path);
+    }
+  }
+  closedir(dir);
+#else
+  // Windows实现
+  WIN32_FIND_DATA find_data;
+  HANDLE find_handle = FindFirstFile((dir_path + "\\*").c_str(), &find_data);
+  if (find_handle == INVALID_HANDLE_VALUE) {
+    return files;
+  }
+  
+  do {
+    if (!(find_data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+      std::string file_path = dir_path + "\\" + find_data.cFileName;
+      files.push_back(file_path);
+    }
+  } while (FindNextFile(find_handle, &find_data) != 0);
+  
+  FindClose(find_handle);
+#endif
+  return files;
+}
 }  // namespace mindspore

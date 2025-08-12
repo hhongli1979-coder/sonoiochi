@@ -91,6 +91,7 @@ class CPUKernelExecutor : public KernelExecutor {
   void RebuildKernelSelectBackoffOp(const std::vector<CNodePtr> &nodes) const;
 
   void PreprocessBeforeRun(const FuncGraphPtr &graph) const override;
+  void AddCustomPass(const KernelGraphPtr &graph) const override;
 
   bool LaunchKernel(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs,
                     const std::vector<KernelTensor *> &workspace, const std::vector<KernelTensor *> &outputs,

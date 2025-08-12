@@ -21,10 +21,17 @@
 #include <string>
 #include <fstream>
 #include <optional>
+#include <vector>
 #include "utils/ms_utils.h"
 #include "mindapi/base/macros.h"
 #include "utils/log_adapter.h"
 #include "utils/os.h"
+
+#if !defined(_WIN32) && !defined(_WIN64)
+#include <dirent.h>
+#else
+#include <windows.h>
+#endif
 
 namespace mindspore {
 class MS_CORE_API FileUtils {
@@ -42,6 +49,14 @@ class MS_CORE_API FileUtils {
                                    std::optional<std::string> *path);
   static std::optional<std::string> CreateNotExistDirs(const std::string &path,
                                                        const bool support_relative_path = false);
+
+  // 文件系统操作辅助函数
+  static bool FileExists(const std::string &path);
+  static bool IsDirectory(const std::string &path);
+  static std::string GetFileExtension(const std::string &path);
+  static std::string GetFileName(const std::string &path);
+  static std::vector<std::string> GetDirectoryFiles(const std::string &dir_path);
+
 #if defined(_WIN32) || defined(_WIN64)
   static std::string GB2312ToUTF_8(const char *gb2312);
   static std::string UTF_8ToGB2312(const char *text);
