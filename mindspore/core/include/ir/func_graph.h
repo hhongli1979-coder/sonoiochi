@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2024 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -437,6 +437,11 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
     is_tensor_condition_branch_ = is_tensor_condition_branch;
   }
 
+  bool is_const_false_condition_branch() const { return is_const_false_condition_branch_; }
+  void set_is_const_false_condition_branch(bool is_const_false_condition_branch) {
+    is_const_false_condition_branch_ = is_const_false_condition_branch;
+  }
+
   /// \brief Topological sort a graph from the given end node.
   ///
   /// \param[in] node The end node of the graph to be sorted.
@@ -564,6 +569,9 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   mindspore::OrderedSet<AnfNodePtr> used_forward_nodes_;
   // If the func_graph is input of switch node, and the condition of switch is AbstractTensor, need set true.
   bool is_tensor_condition_branch_{false};
+
+  bool is_const_false_condition_branch_{false};
+
   // Corresponding python obj.
   ValuePtr python_obj_{nullptr};
   std::string phase_;
