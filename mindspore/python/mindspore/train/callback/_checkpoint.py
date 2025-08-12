@@ -18,6 +18,7 @@ from __future__ import absolute_import
 import os
 import stat
 import time
+import math
 
 import mindspore.context as context
 from mindspore import log as logger
@@ -210,6 +211,8 @@ class CheckpointConfig:
                  crc_check=False,
                  remove_redundancy=False,
                  format="ckpt",
+                 target_overhead_percentage=None,
+                 failure_rate=None,
                  **kwargs):
 
         if save_checkpoint_steps is not None:
@@ -257,6 +260,8 @@ class CheckpointConfig:
         self._map_param_inc = kwargs.get('incremental', False)
         self.enable_redundance = kwargs.get('enable_redundance', False)
         self.remove_redundancy = Validator.check_isinstance('remove_redundancy', remove_redundancy, bool)
+        self.target_overhead_percentage = target_overhead_percentage
+        self.failure_rate = failure_rate
 
         _check_format_and_other_params(format, enc_key, enc_mode, crc_check, exception_save, self._map_param_inc)
 
@@ -538,6 +543,23 @@ class ModelCheckpoint(Callback):
         self._map_param_inc = self._config.map_param_inc
         self._d2h_async = os.environ.get("MS_ENABLE_CKPT_D2H_ASYNC") == "1"
         self._run_mode = context.get_context("mode")
+        self._phase = None
+
+        if (self._config.save_checkpoint_steps is not None and
+                self._config.target_overhead_percentage is not None or self._config.failure_rate is not None):
+            self._step_times = []
+            self._checkpoint_times = []
+            self._current_save_interval = self._config.save_checkpoint_steps
+            self._phase = "failure_rate" if self._config.failure_rate is not None else "percentage"
+
+            self._step_start_time = None
+            self._checkpoint_start_time = None
+            self._total_training_time = 0
+            self._total_checkpoint_time = 0
+
+    def step_begin(self, run_context):
+        if self._phase is not None:
+            self._step_start_time = time.time()
 
     def step_end(self, run_context):
         """
@@ -546,6 +568,11 @@ class ModelCheckpoint(Callback):
         Args:
             run_context (RunContext): Context of the train running.
         """
+        if self._phase is not None:
+            if self._step_start_time is not None:
+                step_time = time.time() - self._step_start_time
+                self._step_times.append(step_time)
+                self._total_training_time += step_time
         cb_params = run_context.original_args()
         if self._aiturbo_init_flag:
             from aiturbo.checkpoint import aiturbo_mindspore as aiturbo
@@ -590,6 +617,42 @@ class ModelCheckpoint(Callback):
             self._graph_saved = True
         self._save_ckpt(cb_params)
 
+
+    def _update_save_interval(self):
+        """Update save interval based on current phase and measurements."""
+        if self._phase == "percentage":
+            self._update_initial_phase_interval()
+        elif self._phase == "failure_rate":
+            self._update_stable_phase_interval()
+
+    def _update_initial_phase_interval(self):
+        """Update save interval during initial phase based on overhead percentage."""
+        avg_checkpoint_time = sum(self._checkpoint_times) / len(self._checkpoint_times)
+        avg_step_time = sum(self._step_times) / len(self._step_times)
+
+        new_interval = ((
+                                avg_checkpoint_time / self._config.target_overhead_percentage) - avg_checkpoint_time) / avg_step_time
+        new_interval = int(round(new_interval))
+
+        if new_interval != self._current_save_interval:
+            logger.info(f"Adjusting save interval: {self._current_save_interval} -> {new_interval}.")
+            self._current_save_interval = new_interval
+
+    def _update_stable_phase_interval(self):
+        """Update save interval during stable phase using optimal formula."""
+        avg_checkpoint_time = sum(self._checkpoint_times) / len(self._checkpoint_times)
+        avg_step_time = sum(self._step_times) / len(self._step_times)
+
+        optimal_interval = math.sqrt(2 * avg_checkpoint_time / (self._config.failure_rate * avg_step_time))
+
+        new_interval = int(round(optimal_interval))
+
+        if new_interval != self._current_save_interval:
+            logger.info(f"Optimal save interval: {self._current_save_interval} -> {new_interval} "
+                        f"(checkpoint_time: {avg_checkpoint_time:.2f}s, "
+                        f"step_time: {avg_step_time:.3f}s, failure_rate: {self._config.failure_rate})")
+            self._current_save_interval = new_interval
+
     def end(self, run_context):
         """
         Save the last checkpoint after training finished.
@@ -609,7 +672,11 @@ class ModelCheckpoint(Callback):
 
     def _check_save_ckpt(self, cb_params, force_to_save):
         """Check whether save checkpoint files or not."""
-        if self._config.save_checkpoint_steps and self._config.save_checkpoint_steps > 0:
+        if self._phase is not None and self._current_save_interval > 0:
+            if cb_params.cur_step_num >= self._last_triggered_step + self._current_save_interval \
+                    or force_to_save is True:
+                return True
+        elif self._config.save_checkpoint_steps and self._config.save_checkpoint_steps > 0:
             if cb_params.cur_step_num >= self._last_triggered_step + self._config.save_checkpoint_steps \
                     or force_to_save is True:
                 return True
@@ -618,7 +685,6 @@ class ModelCheckpoint(Callback):
             if (self._cur_time - self._last_time) > self._config.save_checkpoint_seconds or force_to_save:
                 self._last_time = self._cur_time
                 return True
-
         return False
 
     def _append_dict_content(self, epoch_num, step_num):
@@ -641,7 +707,7 @@ class ModelCheckpoint(Callback):
         step_num_in_epoch = int((cb_params.cur_step_num - 1) % cb_params.batch_num + 1)
 
         if save_ckpt:
-
+            self._checkpoint_start_time = time.time()
             _wait_async_save_ckpt(self._config.async_save)
 
             if self._prefix_func:
@@ -711,6 +777,11 @@ class ModelCheckpoint(Callback):
                                 incremental=self._map_param_inc, remove_redundancy=self._config.remove_redundancy)
 
             self._latest_ckpt_file_name = cur_file
+            if self._phase is not None:
+                checkpoint_time = time.time() - self._checkpoint_start_time
+                self._checkpoint_times.append(checkpoint_time)
+                self._total_checkpoint_time += checkpoint_time
+                self._update_save_interval()
 
     def _flush_from_cache(self, cb_params):
         """Flush cache data to host if tensor is cache enable."""
