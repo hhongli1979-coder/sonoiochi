@@ -20,7 +20,7 @@
 #include <tuple>
 #include <unordered_map>
 #include <utility>
-#include "ir/device_event.h"
+#include "runtime/device/res_manager/device_event.h"
 #include "runtime/hardware/device_context.h"
 #include "include/backend/visible.h"
 

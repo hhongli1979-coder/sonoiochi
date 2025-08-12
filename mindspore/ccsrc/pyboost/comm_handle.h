@@ -21,7 +21,7 @@
 #include <utility>
 #include "include/common/visible.h"
 #include "runtime/hardware/device_context.h"
-#include "ir/device_event.h"
+#include "runtime/device/res_manager/device_event.h"
 
 namespace mindspore {
 namespace kernel {
