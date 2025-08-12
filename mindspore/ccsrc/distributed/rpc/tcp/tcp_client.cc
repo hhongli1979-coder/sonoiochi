@@ -67,19 +67,22 @@ void TCPClient::Finalize() {
 }
 
 bool TCPClient::Connect(const std::string &dst_url, size_t retry_count, const MemFreeCallback &free_cb) {
+  // seconds interval for large-scale cluster.
   unsigned int interval = 2;
+  // milliseconds interval for small-scale cluster.
+  uint32_t interval_ms = 10;
   for (size_t i = 0; i < retry_count; ++i) {
     if (tcp_comm_->Connect(dst_url, free_cb)) {
       MS_LOG(INFO) << "Connected to the tcp server " << dst_url << " successfully.";
       return true;
     } else {
-      MS_LOG(WARNING) << "Failed to connect to the tcp server : " << dst_url << ", retry to reconnect(" << (i + 1)
-                      << "/" << retry_count << ")...";
+      MS_LOG(INFO) << "Failed to connect to the tcp server : " << dst_url << ", retry to reconnect(" << (i + 1) << "/"
+                   << retry_count << ")...";
       if (!tcp_comm_->Disconnect(dst_url)) {
         MS_LOG(ERROR) << "Can not disconnect from the server: " << dst_url;
         return false;
       }
-      SleepBasedOnScale(interval);
+      SleepBasedOnScale(interval, interval_ms);
     }
   }
   return false;

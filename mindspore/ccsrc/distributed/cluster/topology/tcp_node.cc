@@ -39,7 +39,11 @@ bool TcpNodeBase::ReConnectWithTimeout(const std::function<bool(void)> &func, co
     if (!success) {
       // Retry to reconnect to the meta server.
       MS_LOG(WARNING) << error;
-      SleepBasedOnScale(kExecuteInterval);
+      // seconds interval for large-scale cluster.
+      unsigned int interval = 1;
+      // milliseconds interval for small-scale cluster.
+      uint32_t interval_ms = 10;
+      SleepBasedOnScale(interval, interval_ms);
       (void)ReConnect();
     } else {
       return success;
@@ -183,7 +187,11 @@ bool TcpNodeBase::Initialize() {
       tcp_client_ = std::make_unique<rpc::TCPClient>(enable_ssl);
       MS_EXCEPTION_IF_NULL(tcp_client_);
       RETURN_IF_FALSE_WITH_LOG(tcp_client_->Initialize(), "Failed to create the TCP client.");
-      SleepBasedOnScale(kExecuteInterval);
+      // seconds interval for large-scale cluster.
+      unsigned int interval = 1;
+      // milliseconds interval for small-scale cluster.
+      uint32_t interval_ms = 10;
+      SleepBasedOnScale(interval, interval_ms);
     }
   }
   if (!success) {
