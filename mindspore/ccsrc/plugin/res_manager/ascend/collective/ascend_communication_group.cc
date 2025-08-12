@@ -91,11 +91,13 @@ bool AscendCommunicationGroup::Initialize(void *root_info) {
   }
   initialized_ = true;
 
-  // Initialize watch dog for global communication group.
-  if (ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL_WATCHDOG) && common::GetEnv(kSimulationLevel).empty()) {
+  // Initialize watch_dog or ccae for global communication group.
+  if ((ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL_WATCHDOG) && common::GetEnv(kSimulationLevel).empty()) ||
+      HcclWatchDogManager::CheckStatusSaveEnable()) {
     MS_LOG(INFO) << "Start initializing hccl watchdog on device side for group: " << name_
                  << ", rank: " << global_rank_;
-    HcclWatchDogManager::GetInstance().AddHandler(std::make_unique<HcclWatchDogHandler>(global_rank_, name_, comm_));
+    HcclWatchDogManager::GetInstance().AddHandler(
+      std::make_unique<HcclWatchDogHandler>(global_rank_, device_id, name_, comm_, group_ranks_));
     auto handle_size = HcclWatchDogManager::GetInstance().HandleSize();
     (void)HcclWatchDogManager::GetInstance().InitHandler(handle_size);
     MS_LOG(INFO) << "hccl watchdog on device side is successfully initialized.";
