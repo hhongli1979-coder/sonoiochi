@@ -37,6 +37,7 @@ namespace pynative {
       out_error_msg->append(error_msg);                               \
     }                                                                 \
   }
+
 using OpDefConvertFunc = std::function<ValuePtr(const py::object &obj)>;
 using OpIntVectorConvertFunc = std::function<std::optional<std::vector<int64_t>>(const py::object &obj)>;
 using OpIntConvertFunc = std::function<std::optional<int64_t>(const py::object &obj)>;
