@@ -149,7 +149,7 @@ class MsprofCmdTool:
         PathManager.check_path_is_other_writable(self._msprof_profile_path)
         if not PathManager.check_path_is_executable(self._msprof_profile_path):
             raise PermissionError(f"The '{self._msprof_profile_path}' path is not executable."
-                                  f"please execute 'chmod -R 755 {self._msprof_profile_path}'")
+                                  f"Please execute chmod -R 755 {self._msprof_profile_path}")
 
     def _check_msprof_permission(self, msprof_path):
         """Check msprof path permissions."""
@@ -161,14 +161,14 @@ class MsprofCmdTool:
         if not PathManager.check_path_is_owner_or_root(msprof_script_path) or \
                 not PathManager.check_path_is_owner_or_root(msprof_path):
             raise PermissionError(f"The '{msprof_script_path}' or '{msprof_path}' path and current owner have "
-                                  f"inconsistent permissions. please execute "
-                                  f"'chown {pwd.getpwuid(os.getuid()).pw_name} {msprof_script_path}' and "
-                                  f"'chown {pwd.getpwuid(os.getuid()).pw_name} {msprof_path}'")
+                                  f"inconsistent permissions. Please execute "
+                                  f"chown {pwd.getpwuid(os.getuid()).pw_name} {msprof_script_path} and "
+                                  f"chown {pwd.getpwuid(os.getuid()).pw_name} {msprof_path}")
         if not PathManager.check_path_is_executable(msprof_script_path) or \
                 not PathManager.check_path_is_executable(msprof_path):
             raise PermissionError(f"The '{msprof_script_path}' path or '{msprof_path}' path is not executable."
-                                  f"please execute 'chmod u+x {msprof_script_path}' and "
-                                  f"'chmod u+x {msprof_path}'")
+                                  f"Please execute chmod u+x {msprof_script_path} and "
+                                  f"chmod u+x {msprof_path}")
 
     def _find_msprof_path(self) -> Optional[str]:
         """Find msprof path in environment variables.
