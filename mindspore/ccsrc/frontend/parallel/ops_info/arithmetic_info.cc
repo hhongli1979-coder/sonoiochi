@@ -20,6 +20,7 @@
 #include <utility>
 #include <vector>
 #include <unordered_set>
+#include<string>
 
 #include "frontend/parallel/graph_util/generate_graph.h"
 #include "frontend/parallel/device_matrix.h"
@@ -96,7 +97,11 @@ Status ArithmeticBase::BaseCheckStrategy(const StrategyPtr &strategy) {
         MS_LOG(WARNING) << name_ << ": the dim " << i << " is dynamic and broadcast, ignore the check";
         continue;
       }
-      MS_LOG(ERROR) << name_ << " : Invalid strategy.";
+      MS_LOG(ERROR) << name_ << " : Invalid strategy."
+                    << " input_a_shape: " << ShapeToString(input_a_shape)
+                    << " input_b_shape: " << ShapeToString(input_b_shape)
+                    << " sub_a_strategy: " << ShapeToString(sub_a_strategy)
+                    << " sub_b_strategy: " << ShapeToString(sub_b_strategy);
       return FAILED;
     }
   }

@@ -18,6 +18,7 @@
 #include <vector>
 #include <string>
 #include <memory>
+#include "ir/tensor.h"
 #include "ops/base_operator.h"
 #include "kernel/ascend/opapi/aclnn_kernel_mod.h"
 #include "kernel/ascend/acl_ir/acl_convert.h"
@@ -127,13 +128,22 @@ class FlashAttentionScoreAscend : public AclnnKernelMod {
     if (t_shape.empty()) {
       return false;
     }
+    size_t wrong_idx = 0;
     bool is_increased = true;
     auto num = seq_list.size();
     for (size_t i = 1; i < num; ++i) {
       if (seq_list[i] < seq_list[i - 1]) {
         is_increased = false;
+        wrong_idx = i;
         break;
       }
+    }
+    if (!is_increased) {
+        MS_LOG(EXCEPTION) << "actual_seq_len is not increased at " << wrong_idx
+                          << " with " << seq_list[wrong_idx] << " < " << seq_list[wrong_idx - 1];
+    } else if (seq_list[num - 1] != t_shape[0]) {
+        MS_LOG(EXCEPTION) << "the last number " << seq_list[num - 1] << " is not equal to T " << t_shape[0]
+                          << ", the t_shape is " << tensor::ShapeToString(t_shape);
     }
     return is_increased && seq_list[num - 1] == t_shape[0];
   }

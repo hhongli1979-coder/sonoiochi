@@ -1630,7 +1630,10 @@ std::pair<std::vector<Shapes>, std::vector<Symbols>> ExtractShapeAndSymbol(const
         symbol_inputs = input_symbols;
         break;
       } else {
-        MS_LOG_WITH_NODE(EXCEPTION, input) << "ExtractShape: Get input shape failed";
+        MS_LOG_WITH_NODE(EXCEPTION, input) << "ExtractShape: Get input shape failed. "
+                                           << "The node is " << node->ToString()
+                                           << ", input_shapes is " << ShapesToString(input_shapes)
+                                           << ", inputs_size (" << inputs_size << ") != min_size (2)";
       }
     }
     MS_LOG(DEBUG) << "Shape is " << input_shapes[0];
