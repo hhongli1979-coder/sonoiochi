@@ -1770,6 +1770,7 @@ bool RemoteAdjustPass(const ResourcePtr &resource) {
   auto mng = resource->manager();
   MS_EXCEPTION_IF_NULL(mng);
 
+  remote_memory::RemoveGradLoadOps(mng, func_graph);
   remote_memory::ReplaceForwardToRemoteUserNode(mng, func_graph);
   remote_memory::ConnectActivationLoadToUser(mng, func_graph);
   return true;

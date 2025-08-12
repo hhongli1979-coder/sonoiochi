@@ -27,6 +27,7 @@
 #include "pipeline/jit/ps/parse/resolve.h"
 #include "pipeline/jit/ps/parse/parse.h"
 #include "include/common/utils/utils.h"
+#include "include/common/utils/anfalgo.h"
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
@@ -70,6 +71,27 @@ std::vector<DetachInfo> CollectDetachInfo(const FuncGraphManagerPtr &mng, const 
   return detach_info_list;
 }
 
+bool IsValidGradLoadPositionNode(const AnfNodePtr &node) {
+  if (IsRemoteMemoryNode(node)) {
+    return false;
+  }
+  if (!AnfUtils::IsRealKernel(node)) {
+    return false;
+  }
+  if (node->abstract() == nullptr || !node->abstract()->isa<abstract::AbstractTensor>()) {
+    return false;
+  }
+  auto prim = GetCNodePrimitive(node);
+  if (prim == nullptr) {
+    return false;
+  }
+  // Tmp skip Mirror operator.
+  if (prim->name().find("Mirror") != string::npos) {
+    return false;
+  }
+  return true;
+}
+
 std::vector<GradLoadInfo> CollectGradLoadInfo(const FuncGraphManagerPtr &mng, const FuncGraphPtr func_graph,
                                               const CNodePtrList &remote_activation_nodes) {
   // todo: Now, the offset is fixed to 2.
@@ -85,10 +107,22 @@ std::vector<GradLoadInfo> CollectGradLoadInfo(const FuncGraphManagerPtr &mng, co
   for (const auto &node : remote_activation_nodes) {
     auto iter = std::find(topo_cnode.begin(), topo_cnode.end(), node);
     if (iter == topo_cnode.end() || std::distance(iter, topo_cnode.end()) < 3) {
+      MS_LOG(ERROR) << "Failed to find GradLoad position for node: " << node->DebugString();
       (void)grad_info_list.emplace_back(GradLoadInfo{node, nullptr});
       continue;
     }
-    auto grad_load_position_node = *(iter + 2);
+    auto cur_iter = iter + 2;
+    while (!IsValidGradLoadPositionNode(*cur_iter)) {
+      if (cur_iter == topo_cnode.end()) {
+        MS_LOG(ERROR) << "Failed to find GradLoad position for node: " << node->DebugString();
+        (void)grad_info_list.emplace_back(GradLoadInfo{node, nullptr});
+        break;
+      }
+      cur_iter++;
+    }
+    auto grad_load_position_node = *(cur_iter);
+    MS_LOG(ERROR) << "For node: " << node->DebugString() << ", grad load position node is: "
+                  << grad_load_position_node->DebugString();
     (void)grad_info_list.emplace_back(GradLoadInfo{node, grad_load_position_node->cast<CNodePtr>()});
   }
   return grad_info_list;
@@ -224,8 +258,11 @@ bool IsActivationToRemoteWithWhiteList(const AnfNodePtr &node) {
   if (prim == nullptr) {
     return false;
   }
-  static std::vector<std::string> white_list = {};
-  if (std::find(white_list.begin(), white_list.end(), prim->ToString()) != white_list.end()) {
+  static std::vector<std::string> white_list = {"PrimFunc_MatMul"};
+  if (white_list.empty()) {
+    return false;
+  }
+  if (std::find(white_list.begin(), white_list.end(), prim->ToString()) == white_list.end()) {
     return false;
   }
   return true;
@@ -234,7 +271,15 @@ bool IsActivationToRemoteWithWhiteList(const AnfNodePtr &node) {
 CNodePtrList CollectRemoteActivactionNodes(const FuncGraphPtr &func_graph) {
   const AnfNodePtrList &all_nodes = mindspore::TopoSort(func_graph->get_return(), SuccDeeperSimple);
   CNodePtrList remote_activaction_nodes;
+  int count = 0;
+  static bool enable_limit_count = (common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY_LIMIT_COUNT") != "");
   for (auto node : all_nodes) {
+    if (enable_limit_count) {
+      static int limit_count = std::stoi(common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY_LIMIT_COUNT"));
+      if (count == limit_count) {
+        return remote_activaction_nodes;
+      }
+    }
     if (!node->isa<CNode>()) {
       continue;
     }
@@ -242,10 +287,12 @@ CNodePtrList CollectRemoteActivactionNodes(const FuncGraphPtr &func_graph) {
     // todo: need to get prefetch offset from comment, now prefetch offset is set to 2.
     if (GetJitEnableRemoteMemoryFromComment(node)) {
       (void)remote_activaction_nodes.emplace_back(node->cast<CNodePtr>());
+      count++;
       continue;
     }
     if (IsActivationToRemoteWithWhiteList(node)) {
       (void)remote_activaction_nodes.emplace_back(node->cast<CNodePtr>());
+      count++;
       continue;
     }
   }
@@ -278,6 +325,11 @@ void AddDetachAfterLastForwardUsers(const FuncGraphManagerPtr &mng, const FuncGr
     }
     auto last_user_node = (*topo_user_list.rbegin()).second;
     auto last_user_cnode = last_user_node->cast<CNodePtr>();
+    // todo: ZerosLike can not handle dynamic shape last user, tmp skip.
+    if (last_user_cnode->abstract() != nullptr && common::AnfAlgo::IsDynamicShape(last_user_cnode)) {
+      MS_LOG(ERROR) << "Fail to insert Detach for dynamic shape last user: " << last_user_cnode->ToString();
+      continue;
+    }
     if (IsPrimitiveCNode(last_user_cnode, prim::kPrimUpdateState)) {
       continue;
     }
@@ -322,8 +374,8 @@ void AddGradLoad(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph,
     }
     if (fetch_node->func_graph() != fetch_position_node->func_graph()) {
       // todo: Need to ensure fetch node and fetch position node in the same graph later.
-      MS_LOG(ERROR) << "Should in the same graph for fetch node: " << fetch_node->DebugString()
-                    << " and fetch position node: " << fetch_position_node->DebugString();
+      MS_LOG(EXCEPTION) << "Should in the same graph for fetch node: " << fetch_node->DebugString()
+                        << " and fetch position node: " << fetch_position_node->DebugString();
       continue;
     }
     auto fg = fetch_position_node->func_graph();
@@ -606,6 +658,7 @@ bool InsertActivactionRemoteOpsForGraph(const FuncGraphManagerPtr &mng, const Fu
   if (remote_activation_nodes.empty()) {
     return false;
   }
+  MS_LOG(ERROR) << "remote_activation_nodes size: " << remote_activation_nodes.size();
   ReplaceCNodePrimitiveWithRemoteMemoryAttr(mng, remote_activation_nodes);
   AddDetachAfterLastForwardUsers(mng, func_graph, remote_activation_nodes);
   AddGradLoad(mng, func_graph, remote_activation_nodes);
@@ -678,8 +731,7 @@ void ReplaceForwardToRemoteUserNode(const FuncGraphManagerPtr &mng, const FuncGr
 }
 
 void RemoveGradLoadOps(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph) {
-  const bool enable_remote_connection = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "1";
-  if (!enable_remote_connection) {
+  if (!EnableRemoteMemory()) {
     return;
   }
   MS_LOG(INFO) << "Start remove grad_load ops.";
