@@ -1171,7 +1171,7 @@ size_t AbstractDynamicMemPool::MaxMemReservedStatistics() const { return mem_sta
 
 size_t AbstractDynamicMemPool::ActualPeakStatistics() const {
   if (IsEnableVmm()) {
-    return GetVmmUsedMemSize();
+    return GetVmmUsedMemSize() + mem_stat_.custom_alloc_size_;
   }
 
   size_t peak_size = 0;
