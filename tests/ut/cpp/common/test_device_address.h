@@ -135,7 +135,7 @@ class TestResManager : public device::DeviceResManager {
 
   DeviceAddressPtr CreateDeviceAddress() const {
     auto device_address = std::make_shared<TestDeviceAddress>();
-    device_address->SetDeviceType(device::GetDeviceTypeByName(device_context_->device_context_key().device_name_));
+    device_address->SetDeviceType(device_context_->device_context_key().device_name_);
     return device_address;
   }
   bool LoadCollectiveCommLib() { return false; }
@@ -266,7 +266,7 @@ class TestGraphExecutor {
       const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(kernel, 0, false);
       MS_EXCEPTION_IF_NULL(device_tensor);
       auto context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->device_id()});
+        {device_tensor->GetDeviceType(), device_tensor->device_id()});
       MS_EXCEPTION_IF_NULL(context);
       context->device_res_manager_->AllocateMemory(device_tensor.get(), device_tensor->stream_id());
       MS_LOG(INFO) << "Alloc memory in run graph";
