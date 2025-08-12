@@ -60,6 +60,7 @@ namespace {
 constexpr auto kOpDebugConfigFile = "ge_op_debug_config.ini";
 constexpr auto kSaturationMode = "Saturation";
 constexpr auto kINFNANMode = "INFNAN";
+// constexpr auto kSimuSocName = "SIMU_SOC";
 
 void SetAclOpDebugOption() {
   auto op_debug_conf = OpDebugConf::GetInstance();
@@ -220,11 +221,15 @@ void SetContextSocVersion(MsContext *ctx) {
     {"Ascend910_9381", "ascend910_93"}, {"Ascend910_9382", "ascend910_93"}, {"Ascend910_9372", "ascend910_93"},
     {"Ascend910_9361", "ascend910_93"}, {"Ascend310P", "ascend310p"},       {"Ascend310P3", "ascend310p"},
     {"Ascend310B4", "ascend310b"},      {"Ascend310B1", "ascend310b"},      {"Ascend310", "ascend310"}};
-  const char *soc_name_c = CALL_ASCEND_API(aclrtGetSocName);
-  if (soc_name_c == nullptr) {
-    MS_LOG(ERROR) << "Get soc name failed.";
-    return;
+  const char *soc_name_c = "";
+  if (!common::IsCompileSimulation()) {
+    soc_name_c = CALL_ASCEND_API(aclrtGetSocName);
+    if (soc_name_c == nullptr) {
+      MS_LOG(ERROR) << "Get soc name failed.";
+      return;
+    }
   }
+
   std::string version(soc_name_c);
   MS_LOG(INFO) << "The soc version :" << version;
   MS_EXCEPTION_IF_NULL(ctx);
@@ -251,7 +256,11 @@ MSCONTEXT_REGISTER_INIT_FUNC(kAscendDevice, [](MsContext *ctx) -> void {
     common::SetEnv("MS_FORMAT_MODE", format_mode.c_str());
   }
 
-  device::ascend::LoadAscendApiSymbols();
+  if (!common::IsCompileSimulation()) {
+    device::ascend::LoadAscendApiSymbols();
+  } else {
+    device::ascend::LoadSimulationApiSymbols();
+  }
   ctx->set_ascend_soc_func(SetContextSocVersion);
 });
 #endif

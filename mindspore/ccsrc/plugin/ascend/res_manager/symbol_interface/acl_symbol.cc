@@ -34,4 +34,9 @@ void LoadAclApiSymbol(const std::string &ascend_path) {
   MS_LOG(INFO) << "Load acl base api success!";
 }
 
+void LoadSimulationAclApi() {
+  ASSIGN_SIMU(aclInit);
+  ASSIGN_SIMU(aclFinalize);
+  MS_LOG(WARNING) << "Load acl aclInit api success!";
+}
 }  // namespace mindspore::device::ascend
