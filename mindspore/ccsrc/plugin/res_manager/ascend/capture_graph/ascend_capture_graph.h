@@ -19,7 +19,7 @@
 
 #include "acl/acl_mdl.h"
 #include "plugin/res_manager/ascend/visible.h"
-#include "runtime/device/res_manager/capture_graph.h"
+#include "runtime/hardware_abstract/device_context/res_manager/capture_graph.h"
 
 namespace mindspore::device::ascend {
 

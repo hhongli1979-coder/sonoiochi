@@ -28,7 +28,7 @@
 #include "ir/tensor.h"
 #include "ir/value.h"
 #include "common/kernel.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "mindspore/ccsrc/pyboost/op_runner.h"
 #include "availability/silent_check/silent_check.h"
 #include "kernel/ascend/visible.h"

@@ -71,7 +71,7 @@
 #include "common/oplib/oplib.h"
 #include "runtime/device/move_to.h"
 #include "debug/profiler/profiling.h"
-#include "runtime/device/res_manager/tensor_array.h"
+#include "runtime/hardware_abstract/device_context/res_manager/tensor_array.h"
 #include "include/common/runtime_conf/runtime_conf.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "mindspore/ccsrc/plugin/device/cpu/kernel/contiguous_cpu_kernel.h"

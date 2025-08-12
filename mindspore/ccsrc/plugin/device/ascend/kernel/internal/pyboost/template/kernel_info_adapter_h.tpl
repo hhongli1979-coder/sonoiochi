@@ -22,7 +22,7 @@
 #include "common/kernel.h"
 #include "ir/value.h"
 #include "mindspore/ccsrc/pyboost/op_runner.h"
-#include "runtime/hardware/device_context.h"
+#include "runtime/hardware_abstract/device_context/device_context.h"
 #include "common/ms_factory.h"
 
 namespace mindspore {

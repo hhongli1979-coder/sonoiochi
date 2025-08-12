@@ -32,7 +32,7 @@
 #include "kernel/framework_utils.h"
 #include "plugin/device/gpu/hal/device/cuda_env_checker.h"
 #include "kernel/gpu/gpu_kernel_factory.h"
-#include "runtime/device/res_manager/utils/utils.h"
+#include "runtime/hardware_abstract/device_context/res_manager/utils/utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"

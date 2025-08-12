@@ -74,7 +74,7 @@
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "include/common/utils/parallel_context.h"
 #include "debug/profiler/profiling.h"
-#include "runtime/device/res_manager/tensor_array.h"
+#include "runtime/hardware_abstract/device_context/res_manager/tensor_array.h"
 #include "include/common/runtime_conf/runtime_conf.h"
 #include "backend/common/backend_common_callback.h"
 #include "mindspore/ops/kernel/gpu/arrays/contiguous_gpu_kernel.h"

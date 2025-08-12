@@ -45,7 +45,7 @@
 #include "utils/ms_context.h"
 #include "runtime/hardware/device_context.h"
 #include "runtime/hardware/device_context_manager.h"
-#include "runtime/device/res_manager/utils/utils.h"
+#include "runtime/hardware_abstract/device_context/res_manager/utils/utils.h"
 
 using AnfAlgo = mindspore::session::AnfRuntimeAlgorithm;
 

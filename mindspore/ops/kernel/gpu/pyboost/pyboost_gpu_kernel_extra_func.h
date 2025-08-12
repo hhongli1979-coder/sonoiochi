@@ -22,7 +22,7 @@
 #include <utility>
 #include <vector>
 #include "common/kernel.h"
-#include "runtime/hardware/device_context.h"
+#include "runtime/hardware_abstract/device_context/device_context.h"
 #include "mindspore/ccsrc/pyboost/pyboost_kernel_extra_func.h"
 
 namespace mindspore {
