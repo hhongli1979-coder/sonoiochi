@@ -121,6 +121,12 @@ class ASCEND_RES_MANAGER_EXPORT DefaultEnhancedAscendMemoryPool : public Default
 
   bool SyncAllEvents() override;
 
+  void EnablePluggableAllocator(std::function<MallocFuncType> alloc_fn, std::function<FreeFuncType> free_fn) override {
+    return instance_->EnablePluggableAllocator(alloc_fn, free_fn);
+  }
+
+  void DisablePluggableAllocator() override { return instance_->DisablePluggableAllocator(); }
+
   size_t AlignMemorySize(size_t size) const override { return instance_->AlignMemorySize(size); }
 
   size_t CalMemBlockAllocSize(size_t size, bool from_persistent_mem, bool need_recycle = false) override {
