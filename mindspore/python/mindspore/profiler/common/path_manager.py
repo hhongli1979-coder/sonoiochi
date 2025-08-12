@@ -136,7 +136,7 @@ class PathManager:
             raise ProfilerPathErrorException(msg)
         if os.name != 'nt' and os.stat(path).st_uid != os.getuid():
             msg = (f"Path {path} owner[{os.stat(path).st_uid}] does not match the current user[{os.getuid()}]."
-                   f"Please execute 'chown -R $(id -un) '{path}' '")
+                   f"Please execute chown -R $(id -un) {path}")
             raise ProfilerPathErrorException(msg)
 
     @classmethod
@@ -154,7 +154,7 @@ class PathManager:
             msg = f"Invalid path is a soft link: {path}"
             raise ProfilerPathErrorException(msg)
         if not os.access(path, os.W_OK):
-            msg = f"The path writeable permission check failed: {path}. Please execute 'chmod -R 755 '{path}' "
+            msg = f"The path writeable permission check failed: {path}. Please execute chmod -R 755 {path}"
             raise ProfilerPathErrorException(msg)
 
     @classmethod
@@ -172,7 +172,7 @@ class PathManager:
             msg = f"Invalid path is a soft link: {path}"
             raise ProfilerPathErrorException(msg)
         if not os.access(path, os.R_OK):
-            msg = f"The path readable permission check failed: {path}. Please execute 'chmod -R 755 '{path}' "
+            msg = f"The path readable permission check failed: {path}. Please execute chmod -R 755 {path}"
             raise ProfilerPathErrorException(msg)
 
     @classmethod
@@ -410,23 +410,8 @@ class PathManager:
         file_stat = os.stat(path)
         if file_stat.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
             msg = (f"File path {path} has group or others writable permissions, which is not allowed."
-                   f"Please execute 'chmod -R 755 '{path}' '")
+                   f"Please execute chmod -R 755 {path}")
             raise ProfilerPathErrorException(msg)
-
-    @classmethod
-    def get_all_subdir(cls, path, max_depth=4, cur_depth=0):
-        """Recursively obtains all subdirectory paths under a given path up to a specified maximum depth."""
-        paths = []
-        if cur_depth > max_depth:
-            return paths
-        with os.scandir(path) as entries:
-            for entry in entries:
-                if entry.is_dir():
-                    full_path = entry.path
-                    paths.append(full_path)
-                    # Recursively obtain subdirectories and paths
-                    paths.extend(cls.get_all_subdir(full_path, max_depth, cur_depth + 1))
-        return paths
 
     @classmethod
     def check_path_is_owner_or_root(cls, path):
