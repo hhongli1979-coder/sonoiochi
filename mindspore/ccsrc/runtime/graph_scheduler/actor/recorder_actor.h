@@ -23,7 +23,7 @@
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "common/device_tensor_store.h"
 #include "runtime/hardware/device_context.h"
-#include "debug/profiler/profiling.h"
+#include "tools/profiler/profiling.h"
 #include "common/kernel.h"
 
 namespace mindspore {

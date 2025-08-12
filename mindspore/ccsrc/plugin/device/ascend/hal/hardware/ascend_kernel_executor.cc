@@ -20,7 +20,7 @@
 #include <deque>
 #include "ir/tensor_new.h"
 #include "include/common/utils/parallel_context.h"
-#include "debug/profiler/profiler.h"
+#include "tools/profiler/profiler.h"
 #include "common/kernel.h"
 #include "include/common/utils/utils.h"
 #include "mindapi/base/type_id.h"
@@ -73,7 +73,7 @@
 #include "plugin/res_manager/ascend/symbol_interface/acl_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 #include "include/common/debug/anf_ir_dump.h"
-#include "debug/profiler/profiling.h"
+#include "tools/profiler/profiling.h"
 #include "utils/anf_utils.h"
 #include "include/common/runtime_conf/runtime_conf.h"
 #include "include/common/runtime_conf/runtime_env.h"

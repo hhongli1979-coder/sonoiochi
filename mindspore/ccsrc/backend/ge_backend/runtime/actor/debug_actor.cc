@@ -24,7 +24,7 @@
 #ifdef ENABLE_DEBUGGER
 #include "backend/ge_backend/dump/hook_debugger.h"
 #endif
-#include "debug/profiler/profiling.h"
+#include "tools/profiler/profiling.h"
 #include "runtime/hardware/device_context.h"
 #include "runtime/hardware/device_context_manager.h"
 
