@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "availability/silent_check/silent_check.h"
+#include "debug/silent_check/silent_check.h"
 #include "utils/ms_context.h"
 
 namespace mindspore {

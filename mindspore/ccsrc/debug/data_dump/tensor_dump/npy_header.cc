@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "debug/dump/npy_header.h"
+#include "debug/data_dump/tensor_dump/npy_header.h"
 
 #include <utility>
 #include <sstream>

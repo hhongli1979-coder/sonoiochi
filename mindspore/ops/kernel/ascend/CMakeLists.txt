@@ -5,8 +5,8 @@ add_subdirectory(aicpu/aicpu_ops)
 
 set(ASCEND_KERNEL_COMP
         pyboost
-        opapi
         availability
+        opapi
         acl
         acl_ir
 )
