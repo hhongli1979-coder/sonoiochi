@@ -285,6 +285,10 @@ class AutoDiff : public AutoDiffInterface {
   /// Add the given node to exec grad graph.
   /// \param node
   void AddNodeToExecGraph(const BackwardNodePtr &node) override;
+  /// Generate unique grad tensor for this grad graph.
+  /// \param grad_tensor
+  /// \return
+  tensor::TensorPtr GenerateUniqueGradTensor(const tensor::TensorPtr &grad_tensor) override;
   /// Clear resource of AutoDiff engine.
   void Clear();
 
