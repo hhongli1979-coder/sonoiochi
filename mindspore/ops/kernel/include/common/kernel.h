@@ -37,7 +37,7 @@
 #include "nlohmann/json.hpp"
 #include "utils/log_adapter.h"
 #include "mindspore/ops/op_def/op_name.h"
-#include "common/format_utils.h"
+#include "ir/format_utils.h"
 #include "common/kernel_tensor.h"
 #include "common/kernel_visible.h"
 

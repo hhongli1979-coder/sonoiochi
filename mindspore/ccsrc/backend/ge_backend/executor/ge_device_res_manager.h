@@ -19,7 +19,7 @@
 #include <memory>
 #include <string>
 #include "external/ge/ge_allocator.h"
-#include "common/device_address.h"
+#include "ir/device_address.h"
 #include "runtime/device/res_manager/memory_manager.h"
 
 namespace mindspore {

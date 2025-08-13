@@ -18,7 +18,7 @@
 #include <vector>
 #include <map>
 #include "runtime/pipeline/pipeline.h"
-#include "common/device_address.h"
+#include "ir/device_address.h"
 #include "runtime/hardware/device_context.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/device/res_manager/memory_manager.h"

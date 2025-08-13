@@ -24,7 +24,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/convert_utils.h"
 #include "common/common_utils.h"
-#include "common/format_utils.h"
+#include "ir/format_utils.h"
 #include "common/oplib/oplib.h"
 #include "kernel/graph_kernel/kernel_packet/kernel_packet_kernel_mod.h"
 #include "mindapi/base/type_id.h"
