@@ -288,6 +288,17 @@ constexpr size_t kDeviceAddressFlagIgnoreDevicePtr = 4;
 // Indicates that it is the ptr of device address is nullptr.
 constexpr size_t kDeviceAddressFlagNullptr = 8;
 
+using DevicePtrDeleterMakerFunc = std::function<void(void *, bool)>;
+MS_CORE_API void SetDevicePtrDeleterMaker(device::DeviceType device_type, DevicePtrDeleterMakerFunc &&func);
+
+namespace {
+DevicePtrDeleterMakerFunc g_deleter_func[static_cast<int>(device::DeviceType::kDeviceEnd)];
+DevicePtrDeleterMakerFunc GetDevicePtrDeleterMaker(device::DeviceType device_type) {
+  auto maker = g_deleter_func[static_cast<int>(device_type)];
+  return maker;
+}
+}  // namespace
+
 class RUNTIME_HARDWARE_EXPORT DeviceAddress : public mindspore::DeviceSync {
  public:
   using DeviceAddressPtr = std::shared_ptr<DeviceAddress>;
@@ -308,18 +319,44 @@ class RUNTIME_HARDWARE_EXPORT DeviceAddress : public mindspore::DeviceSync {
   DeviceAddress &operator=(const DeviceAddress &) = delete;
   ~DeviceAddress();
 
-  std::string ToString() const;
+  inline std::string ToString() const {
+    std::ostringstream ofs;
+    ofs << this << " device type:" << GetDeviceType() << " host shape:" << host_shape_
+        << " tensor storage info:" << tensor_storage_info_;
+    if (tensor_storage_info_ != nullptr) {
+      ofs << tensor_storage_info_->ToString();
+    }
+    ofs << " size:" << size_ << " format:" << format_ << " dtype:" << dtype_id_ << " device id:" << device_id_
+        << " device name:" << device::GetDeviceNameByType(device_type_) << " shape vector:{";
+    std::for_each(shape_vector_.begin(), shape_vector_.end(), [&ofs](ShapeValueDType axis) { ofs << axis << " "; });
+    ofs << "} point ref count:";
+    if (pointer_ref_count_ == nullptr) {
+      ofs << "0";
+    } else {
+      ofs << pointer_ref_count_->ToString();
+    }
+    if (hete_info_ != nullptr) {
+      ofs << " hete info:" << hete_info_->ToString();
+    }
+    const auto &node_index = GetNodeIndex();
+    if (node_index.first != nullptr) {
+      ofs << " node:" << node_index.first->fullname_with_scope() << " index:" << node_index.second;
+    }
+    ofs << " is view:" << is_view_ << " from persist mem:" << from_persistent_mem_ << " need recycle:" << need_recycle_
+        << " padding type:" << padding_type_ << " status:" << status_;
+    return ofs.str();
+  }
 
   DeviceAddressPtr CloneDeviceAddress();
 
-  const void *GetPtr() const;
+  inline const void *GetPtr() const { return GetDevicePtr(); }
   void set_ptr(void *ptr);
   size_t GetSize() const override;
   void SetSize(size_t size);
 
   std::string format() const;
   void set_format(const std::string &format);
-  const std::string &padding_type() const;
+  inline const std::string &padding_type() const { return padding_type_; }
   void set_padding_type(const std::string &padding_type);
   TypeId type_id() const override;
   void set_type_id(TypeId dtype_id);
@@ -329,7 +366,7 @@ class RUNTIME_HARDWARE_EXPORT DeviceAddress : public mindspore::DeviceSync {
   bool is_ptr_persisted() const;
   void set_is_ptr_persisted(bool is_ptr_persisted);
   void set_host_shape(const ShapeVector &shape);
-  const ShapeVector &host_shape() const;
+  inline const ShapeVector &host_shape() const { return host_shape_; }
   bool from_persistent_mem() const;
   void set_from_persistent_mem(bool from_persistent_mem);
   bool need_recycle() const;
@@ -344,7 +381,7 @@ class RUNTIME_HARDWARE_EXPORT DeviceAddress : public mindspore::DeviceSync {
   TensorStorageInfoPtr GetTensorStorageInfo() const override;
   void set_tensor_storage_info(const TensorStorageInfoPtr &tensor_storage_info);
 
-  device::DeviceType GetDeviceType() const override;
+  inline device::DeviceType GetDeviceType() const override { return device_type_; }
   void SetDeviceType(const device::DeviceType &device_type);
 
   uint32_t device_id() const;
@@ -361,7 +398,10 @@ class RUNTIME_HARDWARE_EXPORT DeviceAddress : public mindspore::DeviceSync {
   void ClearHeldByNodes();
 
   void SetNodeIndex(const AnfNodePtr &node, size_t out_index);
-  KernelWithIndex GetNodeIndex() const;
+  inline KernelWithIndex GetNodeIndex() const {
+    return node_index_.first.expired() ? KernelWithIndex{nullptr, node_index_.second}
+                                       : KernelWithIndex{node_index_.first.lock(), node_index_.second};
+  }
 
   void IncreaseNewRefCount(const std::string &op_name, size_t i = 1);
   void IncreaseNewRefCount(size_t i = 1);
@@ -405,11 +445,12 @@ class RUNTIME_HARDWARE_EXPORT DeviceAddress : public mindspore::DeviceSync {
   std::pair<AnfNodeWeakPtr, size_t> node_index() const;
   void SetPointerRefCountDeleter(std::function<void(void *, bool)> &&deleter) override;
 
-  const PointerRefCountPtr &pointer_ref_count() const;
+  inline const PointerRefCountPtr &pointer_ref_count() const { return pointer_ref_count_; }
+
   void set_pointer_ref_count(const PointerRefCountPtr &ptr_ref_cnt);
 
   void set_is_view(bool is_view);
-  bool is_view() const;
+  inline bool is_view() const { return is_view_; }
   size_t size() const { return size_; }
 
   void set_allocator(const std::shared_ptr<AddressAllocator> &allocator) {
@@ -427,7 +468,18 @@ class RUNTIME_HARDWARE_EXPORT DeviceAddress : public mindspore::DeviceSync {
  protected:
   // Set a device pointer destructor to kernel tensor, used to release resource reclaiming of the device pointer
   // automatically when DeviceAddress destructed.
-  void SetDevicePtrDeleter();
+  inline void SetDevicePtrDeleter() {
+    if (pointer_ref_count_ == nullptr) {
+      return;
+    }
+    auto deleter = GetDevicePtrDeleterMaker(GetDeviceType());
+    if (deleter != nullptr) {
+      pointer_ref_count_->set_deleter(deleter);
+    } else {
+      MS_LOG(INFO) << "Get device ptr deleter function failed, device type: "
+                  << device::GetDeviceNameByType(GetDeviceType());
+    }
+  }
 
   void *GetDevicePtr() const { return pointer_ref_count_->ptr(); }
   void SetDevicePtr(void *ptr) const { pointer_ref_count_->set_ptr(ptr); }
@@ -502,9 +554,6 @@ class RUNTIME_HARDWARE_EXPORT DeviceAddress : public mindspore::DeviceSync {
 
 using DeviceAddressPtr = std::shared_ptr<DeviceAddress>;
 using DeviceAddressPtrList = std::vector<DeviceAddressPtr>;
-
-using DevicePtrDeleterMakerFunc = std::function<void(void *, bool)>;
-MS_CORE_API void SetDevicePtrDeleterMaker(device::DeviceType device_type, DevicePtrDeleterMakerFunc &&func);
 
 template <device::DeviceType t>
 struct DevicePtrDeleterMakerRegister {
