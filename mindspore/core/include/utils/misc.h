@@ -17,13 +17,12 @@
 #ifndef MINDSPORE_CORE_UTILS_MISC_H_
 #define MINDSPORE_CORE_UTILS_MISC_H_
 
-#include <memory>
 #include <string>
-#include <sstream>
-#include "utils/log_adapter.h"
-#include "mindapi/base/type_id.h"
+#include "mindapi/base/macros.h"
 
 namespace mindspore {
+enum TypeId : int;
+
 MS_CORE_API extern const int RET_SUCCESS;
 MS_CORE_API extern const int RET_FAILED;
 MS_CORE_API extern const int RET_CONTINUE;

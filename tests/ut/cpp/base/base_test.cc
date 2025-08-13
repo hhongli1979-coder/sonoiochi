@@ -16,10 +16,9 @@
 #include <memory>
 
 #include "common/common_test.h"
-#include "utils/any.h"
 #include "base/base.h"
-#include "ir/anf.h"
 #include "utils/log_adapter.h"
+#include "utils/misc.h"
 
 namespace mindspore {
 
