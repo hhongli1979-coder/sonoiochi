@@ -52,8 +52,11 @@ TCPStoreClient::TCPStoreClient(const std::string &ip, int64_t port, bool is_mast
          LongToSize(CURRENT_TIMESTAMP_MILLI.count()) - start_tick <= static_cast<uint32_t>(timeout_)) {
     bool success = server_node_->Initialized();
     if (!success) {
-      uint32_t kIntervalMs = 10;
-      std::this_thread::sleep_for(std::chrono::milliseconds(kIntervalMs));
+      // seconds interval for large-scale cluster.
+      unsigned int interval = 1;
+      // milliseconds interval for small-scale cluster.
+      uint32_t interval_ms = 10;
+      SleepBasedOnScale(interval, interval_ms);
     } else {
       return;
     }
