@@ -29,6 +29,17 @@ namespace {
 constexpr int64_t kQueryFrequency = 2000;
 }  // namespace
 
+bool HcclWatchDogManager::watchdog_ = true;
+bool HcclWatchDogManager::Enable() {
+  static auto enable = ([]() -> bool {
+    const auto enable = common::GetEnv("MS_ENABLE_THM");
+    MS_LOG(INFO) << "MS_ENABLE_THM: " << enable;
+    watchdog_ = enable.find("hccl_watchdog:0") == std::string::npos;
+    return watchdog_;
+  })();
+  return enable;
+}
+
 bool HcclWatchDogManager::InitHandler(uint32_t idx) {
   if (handles_.empty() || idx > handles_.size() || idx <= 0) {
     return false;
