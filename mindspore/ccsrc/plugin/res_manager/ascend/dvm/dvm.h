@@ -74,6 +74,8 @@ enum BinaryOpType {
 
 enum ReduceOpType {
   kSum = 0,
+  kMax,
+  kMin,
   kReduceOpEnd,
 };
 
@@ -84,6 +86,8 @@ enum KernelType {
   kStaticMix,
   kDynMix,
   kStaticStages,
+  kHccl,
+  kCommPipe,
   kEager,
   kKernelTypelEnd,
 };
@@ -149,12 +153,17 @@ typedef void *(*WsAllocFunc)(uint64_t size, void *user_data);
 
 class Comm {
  public:
+  enum { kMemory, kHccl, kDummy };
   Comm() = default;
   ~Comm();
-  bool Init(int rank_id, int rank_size);
+  bool Init(int rank_id, int rank_size, int comm_type, const uint32_t *group_ranks = nullptr);
+  bool Init(int rank_id, int rank_size) {
+    return Init(rank_id, rank_size, kMemory);
+  }
+  void Init(void *hccl_comm);
   inline const Communicator *GetImpl() const { return comm_; }
 
- private:
+ protected:
   Communicator *comm_{nullptr};
 };
 
@@ -167,6 +176,7 @@ class Kernel {
   int ParallelNext();
 
   NDObject *Load(void *addr, ShapeRef *shape, DType type);
+  NDObject *Load(void *addr, ShapeRef *shape, ShapeRef *stride, const int64_t *offset, DType type);
   NDObject *SliceLoad(void *addr, ShapeRef *shape, ShapeRef *start, ShapeRef *size, DType type);
   NDObject *StridedSliceLoad(void *addr, ShapeRef *shape, ShapeRef *start, ShapeRef *end, ShapeRef *step, DType type);
   NDObject *MultiLoad(void *addr, ShapeRef *shape, DType type, const Comm *comm);
@@ -201,7 +211,7 @@ class Kernel {
                           NDObject *group_list, GroupType group_type);
 
   // collective communication
-  NDObject *AllReduce(NDObject *input, const Comm *comm);
+  NDObject *AllReduce(int op_type, NDObject *input, const Comm *comm);
   NDObject *AllGather(NDObject *input, const Comm *comm);
   NDObject *AllGatherV2(NDObject *input, const Comm *comm);
   NDObject *ReduceScatter(NDObject *input, const Comm *comm);
@@ -233,7 +243,7 @@ class Kernel {
 
   VKernel *GetImpl() const { return kernel_; }
 
- private:
+ protected:
   VKernel *kernel_;
   MsProfHelper *msprof_helper_;
 };
