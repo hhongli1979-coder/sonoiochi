@@ -103,7 +103,10 @@ __attribute__((unused)) static bool IsValidIP(const std::string &ip) {
   return std::regex_match(ip, ipPattern);
 }
 
-__attribute__((unused)) static bool IsValidPort(int port) { return port >= 0 && port <= 65535; }
+__attribute__((unused)) static bool IsValidPort(int port) {
+  static const int max_port = 65535;
+  return port >= 0 && port <= max_port;
+}
 
 __attribute__((unused)) static bool ParseIPPort(const std::string &str, struct MetaServerAddress *address) {
   size_t colon_pos = str.find(':');
