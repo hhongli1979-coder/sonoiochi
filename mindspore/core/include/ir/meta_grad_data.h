@@ -60,6 +60,7 @@ class GradHookInterface {
   // virtual TensorPtr &MutableGrad(const TensorPtr &self) = 0;
   [[nodiscard]] virtual BackwardNodePtr grad_node(const TensorPtr &self) const = 0;
   [[nodiscard]] virtual bool is_leaf(const TensorPtr &self) const = 0;
+  [[nodiscard]] virtual bool is_view(const TensorPtr &self) const = 0;
   [[nodiscard]] virtual size_t output_index(const TensorPtr &self) const = 0;
   virtual ~GradHookInterface() = default;
 };

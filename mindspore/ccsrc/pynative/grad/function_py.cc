@@ -387,7 +387,8 @@ void FunctionBase::GenerateSavedNodes(const std::shared_ptr<FunctionContext> &ct
       auto tensor = tensor::ConvertToTensor(obj);
       // Now custom function not support high order, this need to do later.
       if (check_is_output(tensor)) {
-        saved_nodes_[i] = std::make_shared<SavedNode>(CommonUtils::ShallowCopyAndDetach(tensor), nullptr, false, true);
+        bool is_view_inplace = ctx->dirty_tensors.find(tensor) != ctx->dirty_tensors.end() && tensor->is_view();
+        saved_nodes_[i] = std::make_shared<SavedNode>(CommonUtils::ShallowCopyAndDetach(tensor), nullptr, is_view_inplace, false);
         tensors[i] = py::object();
       }
     } else if (!py::isinstance<py::none>(obj)) {

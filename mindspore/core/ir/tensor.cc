@@ -560,6 +560,8 @@ void Tensor::set_grad(const TensorPtr &grad) { grad_impl()->set_grad(shared_from
 
 bool Tensor::is_leaf() { return grad_impl()->is_leaf(shared_from_base<Tensor>()); }
 
+bool Tensor::is_view() { return grad_impl()->is_view(shared_from_base<Tensor>()); }
+
 size_t Tensor::output_index() { return grad_impl()->output_index(shared_from_base<Tensor>()); }
 
 BackwardNodePtr Tensor::grad_node() { return grad_impl()->grad_node(shared_from_base<Tensor>()); }

@@ -678,6 +678,11 @@ void KPynativeOp(const GradParamPtr &grad_param) {
     auto output_tensor = grad_param->op_grad_info->out_value->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(output_tensor);
     RebaseVariable(grad_param->op_grad_info, fn, output_tensor, kIndex0);
+    // We need set weak_ptr node pf output tensor to inplace func.
+    auto grad_node = std::dynamic_pointer_cast<FuncBackwardNode>(fn);
+    MS_EXCEPTION_IF_NULL(grad_node);
+    grad_node->set_saved_output(
+      SavedNode::ConstructSavedNode(output_tensor, output_tensor->is_view()));
   }
   ClearMetaInfofPlaceHolder(flatten_inputs);
 }
@@ -817,10 +822,6 @@ void RebaseVariable(const OpGradInfoPtr &op_grad_info, const BackwardNodePtr &fu
     }
     auto_grad_meta_data->set_grad_node(copy_slice);
     (void)SafeGetGradNodeImpl(output_tensor);
-    // We need set weak_ptr node pf output tensor to inplace func.
-    auto grad_node = std::dynamic_pointer_cast<FuncBackwardNode>(func_node);
-    MS_EXCEPTION_IF_NULL(grad_node);
-    grad_node->set_saved_output(SavedNode::ConstructSavedNode(output_tensor, true));
     MS_LOG(DEBUG) << "End update next edge for " << copy_slice->ToString();
     return;
   }
@@ -1420,11 +1421,6 @@ void AutoDiff::PruningGradNode() {
   visited.reserve(node_used_in_graph_.size());
   while (!stack.empty()) {
     auto &[node, is_processed] = stack.back();
-    if (gradient_contexts_.find(node) != gradient_contexts_.end()) {
-      // For leaf tensor which is grad barrier.
-      stack.pop_back();
-      continue;
-    }
     if (!is_processed) {
       visited.insert(node);
       is_processed = true;
@@ -1449,7 +1445,7 @@ void AutoDiff::PruningGradNode() {
         }
       }
       if (need_execute) {
-        gradient_contexts_[node] = GradientContext(true);
+        gradient_contexts_[node].requires_backward = true;
       }
       stack.pop_back();
     }
@@ -1475,10 +1471,9 @@ void AutoDiff::ComputeNodeInDegree() {
   }
 }
 
-void AutoDiff::UpdateDependencies(
-  const BackwardNodePtr &root, const mindspore::HashMap<BackwardNode *, ValuePtrList> &input_buffer,
-  std::priority_queue<BackwardNodePtr, std::vector<BackwardNodePtr>, CompareNode> *queue,
-  std::unordered_map<BackwardNode *, int32_t> *dependencies) {
+void AutoDiff::UpdateDependencies(const BackwardNodePtr &root,
+                                  const mindspore::HashMap<BackwardNode *, ValuePtrList> &input_buffer,
+                                  GradNodeTaskQueue *queue, std::unordered_map<BackwardNode *, int32_t> *dependencies) {
   std::vector<BackwardNode *> d_queue{root.get()};
   std::unordered_set<BackwardNode *> node_used_in_graph;
   if (input_buffer.count(root.get()) > 0) {
@@ -1597,81 +1592,88 @@ std::vector<BackwardNodePtr> AutoDiff::GetDefaultWeightsNode(const BackwardNodeP
   return weights;
 }
 
+void AutoDiff::RunGradNode(const BackwardNodePtr &fn, HashMap<BackwardNode *, ValuePtrList> *input_buffer,
+                           GradNodeTaskQueue *queue) {
+  MS_LOG(DEBUG) << "Begin calculate op: " << fn->UniqueId() << " gradients!";
+  auto ctx_iter = gradient_contexts_.find(fn.get());
+  if (!gradient_contexts_.empty() && ctx_iter == gradient_contexts_.end()) {
+    MS_LOG(DEBUG) << "No need grad, grad fn is: " << fn->ToString();
+    return;
+  }
+  auto &gradient_in = input_buffer->at(fn.get());
+  MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(gradient_in, "Begin print gradient in: ");
+  // If register hook by weight, and weight in recomputed cell.So, hook will execute, which is not expect.
+  if (!is_run_recompute_ || !isa<LeafNode>(fn)) {
+    CallTensorPreHooks(fn, &gradient_in);
+  }
+  if (ctx_iter != gradient_contexts_.end() && ctx_iter->second.captured_grad != nullptr) {
+    CaptureTensorGrads(gradient_in, ctx_iter);
+    if (!ctx_iter->second.requires_backward) {
+      return;
+    }
+  }
+  CallBackwardNodePreHooks(fn, &gradient_in);
+  auto gradient_out = fn->CallBackward(gradient_in);
+  MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(gradient_out, "Begin print gradient out: ");
+  if (gradient_out.size() < fn->next_edges().size()) {
+    MS_LOG(EXCEPTION) << "Fn gradient size should larger than next edges size, but got " << gradient_out.size()
+                      << " vs " << fn->next_edges().size()
+                      << ". This may because your network has self defined bprop function which args of construct "
+                         "function not same as bprop function outputs, please check it";
+  }
+  CallBackwardNodePostHooks(fn, &gradient_out, gradient_in);
+  for (size_t i = 0; i < fn->next_edges().size(); ++i) {
+    const auto &next_edge = fn->next_edges()[i];
+    if (!next_edge.is_defined()) {
+      continue;
+    }
+    const auto &last_grad_node = next_edge.grad_node;
+    if (!gradient_contexts_.empty() && gradient_contexts_.find(last_grad_node.get()) == gradient_contexts_.end()) {
+      MS_LOG(DEBUG) << "No need grad, grad fn is: " << last_grad_node->ToString();
+      continue;
+    }
+    auto it = node_in_degree_.find(last_grad_node.get());
+    if (MS_UNLIKELY(it == node_in_degree_.end())) {
+      MS_LOG(EXCEPTION) << "Last grad node should be in dependencies!";
+    }
+    it->second -= 1;
+    const auto &last_gradient = gradient_out[i];
+    // If last_gradient is None, It represents that this tensor grad is zeros.
+    // When we use dependencies, None may cause dependencies count error, so we need update dependencies,
+    // Otherwise, some node may not execute!
+    if (last_gradient->isa<None>()) {
+      if (it->second == 0) {
+        UpdateDependencies(last_grad_node, *input_buffer, queue, &node_in_degree_);
+      }
+      MS_LOG(DEBUG) << last_grad_node->ToString() << ", its gradient is kNone, no need propagate!";
+      // Clear grad node of next edge
+      fn->set_next_edge(Edge(), i);
+      continue;
+    }
+    if (it->second == 0) {
+      node_in_degree_.erase(it);
+      queue->push(last_grad_node);
+    }
+    if (input_buffer->find(last_grad_node.get()) != input_buffer->end()) {
+      Add(last_gradient, next_edge.input_index, func_impl_, &(*input_buffer)[last_grad_node.get()]);
+    } else {
+      (*input_buffer)[last_grad_node.get()] =
+        PaddingGradientInput(last_gradient, last_grad_node->output_size(), next_edge.input_index);
+    }
+  }
+}
+
 void AutoDiff::BackPropagate() {
   MS_LOG(DEBUG) << "Begin BackPropagate";
-  std::priority_queue<BackwardNodePtr, std::vector<BackwardNodePtr>, CompareNode> queue;
+  GradNodeTaskQueue queue;
   queue.emplace(graph_root_);
-  mindspore::HashMap<BackwardNode *, ValuePtrList> input_buffer;
+  HashMap<BackwardNode *, ValuePtrList> input_buffer;
   (void)input_buffer.insert({graph_root_.get(), root_gradients_});
   MS_LOG(DEBUG) << "Is running recompute grad " << is_run_recompute_;
   while (!queue.empty()) {
     auto fn = queue.top();
     queue.pop();
-    MS_LOG(DEBUG) << "Begin calculate op: " << fn->UniqueId() << " gradients!";
-    auto ctx_iter = gradient_contexts_.find(fn.get());
-    if (!gradient_contexts_.empty() && ctx_iter == gradient_contexts_.end()) {
-      MS_LOG(DEBUG) << "No need grad, grad fn is: " << fn->ToString();
-      continue;
-    }
-    auto &gradient_in = input_buffer.at(fn.get());
-    MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(gradient_in, "Begin print gradient in: ");
-    // If register hook by weight, and weight in recomputed cell.So, hook will execute, which is not expect.
-    if (!is_run_recompute_ || !isa<LeafNode>(fn)) {
-      CallTensorPreHooks(fn, &gradient_in);
-    }
-    if (ctx_iter != gradient_contexts_.end() && ctx_iter->second.captured_grad != nullptr) {
-      CaptureTensorGrads(gradient_in, ctx_iter);
-      continue;
-    }
-    CallBackwardNodePreHooks(fn, &gradient_in);
-    auto gradient_out = fn->CallBackward(gradient_in);
-    MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(gradient_out, "Begin print gradient out: ");
-    if (gradient_out.size() < fn->next_edges().size()) {
-      MS_LOG(EXCEPTION) << "Fn gradient size should larger than next edges size, but got " << gradient_out.size()
-                        << " vs " << fn->next_edges().size()
-                        << ". This may because your network has self defined bprop function which args of construct "
-                           "function not same as bprop function outputs, please check it";
-    }
-    CallBackwardNodePostHooks(fn, &gradient_out, gradient_in);
-    for (size_t i = 0; i < fn->next_edges().size(); ++i) {
-      const auto &next_edge = fn->next_edges()[i];
-      if (!next_edge.is_defined()) {
-        continue;
-      }
-      const auto &last_grad_node = next_edge.grad_node;
-      if (!gradient_contexts_.empty() && gradient_contexts_.find(last_grad_node.get()) == gradient_contexts_.end()) {
-        MS_LOG(DEBUG) << "No need grad, grad fn is: " << last_grad_node->ToString();
-        continue;
-      }
-      auto it = node_in_degree_.find(last_grad_node.get());
-      if (MS_UNLIKELY(it == node_in_degree_.end())) {
-        MS_LOG(EXCEPTION) << "Last grad node should be in dependencies!";
-      }
-      it->second -= 1;
-      const auto &last_gradient = gradient_out[i];
-      // If last_gradient is None, It represents that this tensor grad is zeros.
-      // When we use dependencies, None may cause dependencies count error, so we need update dependencies,
-      // Otherwise, some node may not execute!
-      if (last_gradient->isa<None>()) {
-        if (it->second == 0) {
-          UpdateDependencies(last_grad_node, input_buffer, &queue, &node_in_degree_);
-        }
-        MS_LOG(DEBUG) << last_grad_node->ToString() << ", its gradient is kNone, no need propagate!";
-        // Clear grad node of next edge
-        fn->set_next_edge(Edge(), i);
-        continue;
-      }
-      if (it->second == 0) {
-        node_in_degree_.erase(it);
-        queue.push(last_grad_node);
-      }
-      if (input_buffer.find(last_grad_node.get()) != input_buffer.end()) {
-        Add(last_gradient, next_edge.input_index, func_impl_, &input_buffer[last_grad_node.get()]);
-      } else {
-        input_buffer[last_grad_node.get()] =
-          PaddingGradientInput(last_gradient, last_grad_node->output_size(), next_edge.input_index);
-      }
-    }
+    RunGradNode(fn, &input_buffer, &queue);
     (void)input_buffer.erase(fn.get());
     if (!keep_graph_) {
       ReleaseResource(fn);
