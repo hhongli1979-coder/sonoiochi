@@ -125,36 +125,6 @@ DeviceAddress::~DeviceAddress() {
   pointer_ref_count_ = nullptr;
 }
 
-std::string DeviceAddress::ToString() const {
-  std::ostringstream ofs;
-  ofs << this << " device type:" << GetDeviceType() << " host shape:" << host_shape_
-      << " tensor storage info:" << tensor_storage_info_;
-  if (tensor_storage_info_ != nullptr) {
-    ofs << tensor_storage_info_->ToString();
-  }
-  ofs << " size:" << size_ << " format:" << format_ << " dtype:" << dtype_id_ << " device id:" << device_id_
-      << " device name:" << device::GetDeviceNameByType(device_type_) << " shape vector:{";
-  std::for_each(shape_vector_.begin(), shape_vector_.end(), [&ofs](ShapeValueDType axis) { ofs << axis << " "; });
-  ofs << "} point ref count:";
-  if (pointer_ref_count_ == nullptr) {
-    ofs << "0";
-  } else {
-    ofs << pointer_ref_count_->ToString();
-  }
-  if (hete_info_ != nullptr) {
-    ofs << " hete info:" << hete_info_->ToString();
-  }
-  const auto &node_index = GetNodeIndex();
-  if (node_index.first != nullptr) {
-    ofs << " node:" << node_index.first->fullname_with_scope() << " index:" << node_index.second;
-  }
-  ofs << " is view:" << is_view_ << " from persist mem:" << from_persistent_mem_ << " need recycle:" << need_recycle_
-      << " padding type:" << padding_type_ << " status:" << status_;
-  return ofs.str();
-}
-
-const void *DeviceAddress::GetPtr() const { return GetDevicePtr(); }
-
 void DeviceAddress::set_ptr(void *ptr) {
   pointer_ref_count_->set_ptr(ptr);
   if (ptr != nullptr) {
@@ -174,8 +144,6 @@ void DeviceAddress::SetSize(size_t size) { size_ = size; }
 std::string DeviceAddress::format() const { return kernel::GetFormatFromEnumToStr(format_); }
 
 void DeviceAddress::set_format(const std::string &format) { format_ = kernel::GetFormatFromStrToEnum(format); }
-
-const std::string &DeviceAddress::padding_type() const { return padding_type_; }
 
 void DeviceAddress::set_padding_type(const std::string &padding_type) { padding_type_ = padding_type; }
 
@@ -221,7 +189,6 @@ void DeviceAddress::set_tensor_storage_info(const TensorStorageInfoPtr &tensor_s
   tensor_storage_info_ = tensor_storage_info;
 }
 
-device::DeviceType DeviceAddress::GetDeviceType() const { return device_type_; }
 void DeviceAddress::SetDeviceType(const device::DeviceType &device_type) { device_type_ = device_type; }
 
 uint32_t DeviceAddress::device_id() const { return device_id_; }
@@ -244,11 +211,6 @@ std::vector<std::weak_ptr<ValueNode>> DeviceAddress::held_by_nodes() const { ret
 void DeviceAddress::ClearHeldByNodes() { held_by_nodes_.clear(); }
 
 void DeviceAddress::SetNodeIndex(const AnfNodePtr &node, size_t out_index) { node_index_ = {node, out_index}; }
-
-KernelWithIndex DeviceAddress::GetNodeIndex() const {
-  return node_index_.first.expired() ? KernelWithIndex{nullptr, node_index_.second}
-                                     : KernelWithIndex{node_index_.first.lock(), node_index_.second};
-}
 
 void DeviceAddress::IncreaseNewRefCount(const std::string &op_name, size_t i) {
   pointer_ref_count_->IncreaseNewRefCount(i);
@@ -338,8 +300,6 @@ void DeviceAddress::Swap(DeviceAddress *other) {
   set_managed_by_somas(other->managed_by_somas());
 }
 
-const ShapeVector &DeviceAddress::host_shape() const { return host_shape_; }
-
 void DeviceAddress::set_host_shape(const ShapeVector &host_shape) { host_shape_ = host_shape; }
 
 HeterogeneousInfoPtr DeviceAddress::heterogeneous_info() const { return hete_info_; }
@@ -352,16 +312,12 @@ void DeviceAddress::SetPointerRefCountDeleter(std::function<void(void *, bool)> 
   pointer_ref_count()->set_deleter(deleter);
 }
 
-const PointerRefCountPtr &DeviceAddress::pointer_ref_count() const { return pointer_ref_count_; }
-
 void DeviceAddress::set_pointer_ref_count(const PointerRefCountPtr &ptr_ref_cnt) {
   MS_EXCEPTION_IF_NULL(ptr_ref_cnt);
   pointer_ref_count_ = ptr_ref_cnt;
 }
 
 void DeviceAddress::set_is_view(bool is_view) { is_view_ = is_view; }
-
-bool DeviceAddress::is_view() const { return is_view_; }
 
 DeviceAddressPtr DeviceAddress::CloneDeviceAddress() { return std::make_shared<DeviceAddress>(*this); }
 
@@ -386,26 +342,6 @@ bool DeviceAddress::has_data() const {
     return data_ != nullptr;
   } else {
     return false;
-  }
-}
-
-namespace {
-DevicePtrDeleterMakerFunc GetDevicePtrDeleterMaker(device::DeviceType device_type) {
-  auto maker = g_deleter_func[static_cast<int>(device_type)];
-  return maker;
-}
-}  // namespace
-
-void DeviceAddress::SetDevicePtrDeleter() {
-  if (pointer_ref_count_ == nullptr) {
-    return;
-  }
-  auto deleter = GetDevicePtrDeleterMaker(GetDeviceType());
-  if (deleter != nullptr) {
-    pointer_ref_count_->set_deleter(deleter);
-  } else {
-    MS_LOG(INFO) << "Get device ptr deleter function failed, device type: "
-                 << device::GetDeviceNameByType(GetDeviceType());
   }
 }
 
