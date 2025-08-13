@@ -442,17 +442,21 @@ class PluggableAllocator():
         allocator = ctypes.CDLL(path_to_so_file)
         alloc_fn = ctypes.cast(getattr(allocator, alloc_fn_name), ctypes.c_void_p).value
         free_fn = ctypes.cast(getattr(allocator, free_fn_name), ctypes.c_void_p).value
-        assert alloc_fn is not None
-        assert free_fn is not None
+        if alloc_fn is None:
+            raise ValueError(f"Cannot find allocator function {alloc_fn_name} in {path_to_so_file}")
+        if free_fn is None:
+            raise ValueError(f"Cannot find free function {free_fn_name} in {path_to_so_file}")
         self._alloc_fn = alloc_fn
         self._free_fn = free_fn
 
     @property
     def alloc_fn_ptr(self) -> int:
+        """Function pointer of the allocator function."""
         return self._alloc_fn
 
     @property
     def free_fn_ptr(self) -> int:
+        """Function pointer of the free function."""
         return self._free_fn
 
 
@@ -474,6 +478,7 @@ class MemPool():
 
     @property
     def allocator(self) -> PluggableAllocator:
+        """The allocator used by the pool."""
         return self._allocator
 
 
