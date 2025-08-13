@@ -72,6 +72,7 @@
 "mindspore/mindspore/python/mindspore/_extends/parse/standard_method.py"                                                 "bad-continuation"
 "mindspore/mindspore/python/mindspore/nn/cell.py"                                                                        "protected-access"
 "mindspore/mindspore/python/mindspore/nn/optim/ftrl.py"                                                                  "unused-import"
+"mindspore/mindspore/python/mindspore/onnx/onnx_export.py"                                                               "protected-access"
 "mindspore/mindspore/python/mindspore/train/amp.py"                                                                      "protected-access"
 "mindspore/mindspore/python/mindspore/train/serialization.py"                                                            "protected-access"
 "mindspore/mindspore/python/mindspore/train/model.py"                                                                    "protected-access"
