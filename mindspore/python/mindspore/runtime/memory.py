@@ -486,6 +486,8 @@ def use_mem_pool(pool: MemPool):
         - This context manager makes only current thread's allocations route to the given pool.
         - If a new thread is spawned inside the context manager the allocations in that thread
           will not route to the given pool.
+        - Only by allocating Device memory inside the context manager, the allocation operation
+          can be routed to the given pool.
 
     Args:
         pool(mindspore.runtime.MemPool): a MemPool object that warp a PluggableAllocator.
