@@ -64,7 +64,7 @@ class GraphAdapter {
   void WaitTaskFinish() const;
 
   da::tensor::DATensor *ConvertValueNode(const ValueNodePtr &value_node);
-  void RecordInputTensorShapes(const std::vector<std::vector<std::pair<tensor::TensorPtr, bool>>> &input_tensors);
+  void RecordInputTensorShapes(const std::map<size_t, std::vector<tensor::TensorPtr>> &input_tensors);
   da::tensor::DATensor *GetNodeDATensor(const AnfNodePtr &node);
   void SetNodeOutputType(da::tensor::DATensor *tensor, const AnfNodePtr &node);
 
@@ -77,8 +77,12 @@ class GraphAdapter {
   std::unordered_map<AnfNodePtr, da::tensor::DATensor *> const_map_;
   std::unordered_map<AnfNodePtr, da::tensor::DATensor *> parameter_map_;
   std::unordered_map<AnfNodePtr, std::vector<std::pair<size_t, AnfNodePtr>>> frontend_params_to_backend_params_;
-  std::vector<ShapeVector> ordinary_input_tensors_shape_;
+  // shape of infer inputs, exclude tuple input
+  std::vector<ShapeVector> infer_input_tensors_shape_;
   bool is_dynamic_shape_{false};
+  bool is_first_step_{true};
+  // index of frontend node to backend nodes
+  std::unordered_map<size_t, std::vector<std::pair<AnfNodePtr, size_t>>> front_node_index_to_backend_nodes_with_index_;
   std::unordered_set<ValuePtr> converted_values_;
   device::DeviceContext *device_context_{nullptr};
 };

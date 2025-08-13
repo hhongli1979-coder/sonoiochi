@@ -304,90 +304,126 @@ void GraphAdapter::ConvertInputs(const VectorRef &inputs) {
   MS_EXCEPTION_IF_CHECK_FAIL(inputs.size() == frontend_params.size(),
                              "The inputs size is not equal to graph frontend params size.");
   MS_LOG(DEBUG) << "Graph inputs size: " << inputs.size();
-  std::vector<std::vector<std::pair<tensor::TensorPtr, bool>>> graph_input_tensors;
-  graph_input_tensors.resize(inputs.size());
-  ordinary_input_tensors_shape_.resize(inputs.size());
+  // front node index to input tensors
+  std::map<size_t, std::vector<tensor::TensorPtr>> infer_input_tensors;
 
-  for (size_t i = 0; i < inputs.size(); ++i) {
-    // flatten input tensors
-    std::vector<tensor::TensorPtr> flatten_input_tensors;
-    AnfAlgo::FlattenInputArg(inputs[i], frontend_params[i], &flatten_input_tensors);
+  if (is_first_step_) {
+    for (size_t i = 0; i < inputs.size(); ++i) {
+      // flatten input tensors
+      std::vector<tensor::TensorPtr> flatten_input_tensors;
+      AnfAlgo::FlattenInputArg(inputs[i], frontend_params[i], &flatten_input_tensors);
 
-    // find backend params
-    auto frontend_param = frontend_params[i];
-    auto iter1 = frontend_params_to_backend_params_.find(frontend_param);
-    if (iter1 == frontend_params_to_backend_params_.end()) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Can not find the frontend parameters: " << frontend_param->fullname_with_scope();
+      // find backend params
+      auto frontend_param = frontend_params[i];
+      auto iter1 = frontend_params_to_backend_params_.find(frontend_param);
+      if (iter1 == frontend_params_to_backend_params_.end()) {
+        MS_LOG(INTERNAL_EXCEPTION) << "Can not find the frontend parameters: " << frontend_param->fullname_with_scope();
+      }
+      auto backend_params = iter1->second;
+      MS_LOG(INFO) << "frontend parameters: " << frontend_param->fullname_with_scope();
+
+      for (auto &frontend_index_to_backend_param : backend_params) {
+        // get input_tensor
+        auto frontend_param_index = frontend_index_to_backend_param.first;
+        size_t input_tensor_index = 0;
+        const auto &frontend_param_abs = frontend_param->abstract();
+        MS_EXCEPTION_IF_NULL(frontend_param_abs);
+        if (frontend_param_abs->isa<abstract::AbstractSequence>() &&
+            !common::AnfAlgo::IsDynamicSequence(frontend_param)) {
+          input_tensor_index = frontend_param_index;
+        }
+        if (input_tensor_index >= flatten_input_tensors.size()) {
+          MS_LOG(INTERNAL_EXCEPTION) << "Input tensor index out of args range, index: " << input_tensor_index
+                                     << ", tensors size: " << flatten_input_tensors.size()
+                                     << ", parameter: " << frontend_param->fullname_with_scope();
+        }
+
+        auto backend_param = frontend_index_to_backend_param.second;
+        auto input_tensor = flatten_input_tensors[input_tensor_index];
+        auto is_weight = common::AnfAlgo::IsParameterWeight(backend_param->cast<ParameterPtr>());
+        if (!is_weight) {
+          (void)infer_input_tensors[i].emplace_back(input_tensor);
+          (void)front_node_index_to_backend_nodes_with_index_[i].emplace_back(
+            std::make_pair(backend_param, input_tensor_index));
+          auto &llm_manger = LLMManager::GetInstance();
+          llm_manger.add_graph_input(backend_param->fullname_with_scope(),
+                                     std::make_shared<tensor::Tensor>(*input_tensor));
+          MS_LOG(DEBUG) << "Record input tensor: " << input_tensor->ToString()
+                        << "for parameter: " << backend_param->fullname_with_scope();
+        }
+
+        // get da_param from parameter_map_
+        auto iter2 = parameter_map_.find(backend_param);
+        if (iter2 == parameter_map_.end()) {
+          MS_LOG(INTERNAL_EXCEPTION) << "Can not find parameter '" << backend_param->ToString()
+                                     << "' in parameter_map_";
+        }
+        auto da_param = iter2->second;
+        PrepareData(da_param, input_tensor);
+      }
     }
-    auto backend_params = iter1->second;
-    MS_LOG(INFO) << "frontend parameters: " << frontend_param->fullname_with_scope();
-
-    for (auto &frontend_index_to_backend_param : backend_params) {
-      // get input_tensor
-      auto frontend_param_index = frontend_index_to_backend_param.first;
-      size_t input_tensor_index = 0;
-      const auto &frontend_param_abs = frontend_param->abstract();
-      MS_EXCEPTION_IF_NULL(frontend_param_abs);
-      if (frontend_param_abs->isa<abstract::AbstractSequence>() &&
-          !common::AnfAlgo::IsDynamicSequence(frontend_param)) {
-        input_tensor_index = frontend_param_index;
+    is_first_step_ = false;
+  } else {
+    for (auto &front_node_to_backend_nodes : front_node_index_to_backend_nodes_with_index_) {
+      auto front_index = front_node_to_backend_nodes.first;
+      auto &backend_nodes_with_index = front_node_to_backend_nodes.second;
+      if (front_index < 0 || front_index >= inputs.size()) {
+        MS_LOG(EXCEPTION) << "Invalid front node index: " << front_index;
       }
-      if (input_tensor_index >= flatten_input_tensors.size()) {
-        MS_LOG(INTERNAL_EXCEPTION) << "Input tensor index out of args range, index: " << input_tensor_index
-                                   << ", tensors size: " << flatten_input_tensors.size()
-                                   << ", parameter: " << frontend_param->fullname_with_scope();
-      }
-
-      auto backend_param = frontend_index_to_backend_param.second;
-      auto input_tensor = flatten_input_tensors[input_tensor_index];
-      auto is_weight = common::AnfAlgo::IsParameterWeight(backend_param->cast<ParameterPtr>());
-      graph_input_tensors[i].emplace_back(std::make_pair(input_tensor, is_weight));
-      if (!is_weight) {
+      // flatten input tensors
+      std::vector<tensor::TensorPtr> flatten_input_tensors;
+      AnfAlgo::FlattenInputArg(inputs[front_index], frontend_params[front_index], &flatten_input_tensors);
+      for (auto &backend_node_with_index : backend_nodes_with_index) {
+        auto backend_param = backend_node_with_index.first;
+        auto input_tensor_index = backend_node_with_index.second;
+        if (input_tensor_index < 0 || input_tensor_index >= flatten_input_tensors.size()) {
+          MS_LOG(EXCEPTION) << "Invalid input_tensor_index: " << input_tensor_index;
+        }
+        (void)infer_input_tensors[front_index].emplace_back(flatten_input_tensors[input_tensor_index]);
         auto &llm_manger = LLMManager::GetInstance();
         llm_manger.add_graph_input(backend_param->fullname_with_scope(),
-                                   std::make_shared<tensor::Tensor>(*input_tensor));
-        MS_LOG(DEBUG) << "Record input tensor: " << input_tensor->ToString()
+                                   std::make_shared<tensor::Tensor>(*flatten_input_tensors[input_tensor_index]));
+        MS_LOG(DEBUG) << "Record input tensor: " << flatten_input_tensors[input_tensor_index]->ToString()
                       << "for parameter: " << backend_param->fullname_with_scope();
+        // get da_param from parameter_map_
+        auto iter = parameter_map_.find(backend_param);
+        if (iter == parameter_map_.end()) {
+          MS_LOG(INTERNAL_EXCEPTION) << "Can not find parameter '" << backend_param->ToString()
+                                     << "' in parameter_map_";
+        }
+        auto da_param = iter->second;
+        PrepareData(da_param, flatten_input_tensors[input_tensor_index]);
       }
-
-      // get da_param from parameter_map_
-      auto iter2 = parameter_map_.find(backend_param);
-      if (iter2 == parameter_map_.end()) {
-        MS_LOG(INTERNAL_EXCEPTION) << "Can not find parameter '" << backend_param->ToString() << "' in parameter_map_";
-      }
-      auto da_param = iter2->second;
-      PrepareData(da_param, input_tensor);
     }
   }
-  RecordInputTensorShapes(graph_input_tensors);
+
+  RecordInputTensorShapes(infer_input_tensors);
 }
 
-void GraphAdapter::RecordInputTensorShapes(
-  const std::vector<std::vector<std::pair<tensor::TensorPtr, bool>>> &input_tensors) {
-  MS_EXCEPTION_IF_CHECK_FAIL(input_tensors.size() == ordinary_input_tensors_shape_.size(),
+void GraphAdapter::RecordInputTensorShapes(const std::map<size_t, std::vector<tensor::TensorPtr>> &input_tensors) {
+  MS_EXCEPTION_IF_CHECK_FAIL(input_tensors.size() == infer_input_tensors_shape_.size(),
                              "args size is not equal to ordinary_input_tensors_shape_ size");
   is_dynamic_shape_ = false;
-  for (size_t i = 0; i < input_tensors.size(); ++i) {
-    if (input_tensors[i].size() != 1) {
+  size_t index = kIndex0;
+  for (auto &frontend_index_to_input_tensors : input_tensors) {
+    auto infer_input_tensors = frontend_index_to_input_tensors.second;
+    if (infer_input_tensors.size() != 1) {
       MS_LOG(DEBUG) << "Skip record list tensor input";
+      index++;
       continue;
     }
-    auto input_tensor = input_tensors[i][0].first;
-    auto is_weight = input_tensors[i][0].second;
-    if (is_weight) {
-      MS_LOG(DEBUG) << "Skip record weight's shape";
-      continue;
-    }
+    auto input_tensor = infer_input_tensors[kIndex0];
     if (input_tensor == nullptr) {
-      MS_LOG(DEBUG) << "Input tensor is nullptr, outer index: " << i;
+      MS_LOG(DEBUG) << "Input tensor is nullptr";
+      index++;
       continue;
     }
     if (!is_dynamic_shape_) {
-      if (ordinary_input_tensors_shape_[i] != input_tensor->shape() || input_tensor->shape().empty()) {
+      if (infer_input_tensors_shape_[index] != input_tensor->shape() || input_tensor->shape().empty()) {
         is_dynamic_shape_ = true;
       }
     }
-    ordinary_input_tensors_shape_[i] = input_tensor->shape();
+    infer_input_tensors_shape_[index++] = input_tensor->shape();
   }
 }
 
@@ -433,6 +469,9 @@ void GraphAdapter::ConvertOutputs(VectorRef *outputs) {
 }
 
 void GraphAdapter::ConvertParameters() {
+  auto root_graph = func_graph_->GetFuncGraph();
+  MS_EXCEPTION_IF_NULL(root_graph);
+  infer_input_tensors_shape_.resize(root_graph->get_inputs().size());
   for (auto &param : func_graph_->parameters()) {
     const ParameterPtr param_ptr = dyn_cast<Parameter>(param);
     MS_EXCEPTION_IF_NULL(param_ptr);
