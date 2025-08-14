@@ -3,7 +3,7 @@ mindspore.Tensor.remainder\_
 
 .. py:method:: mindspore.Tensor.remainder_(other) -> Tensor
 
-    逐元素计算 `self` 除以 `other` 后的余数。结果与除数 `other` 同号且绝对值小于除数的绝对值。
+    :func:`mindspore.Tensor.remainder` 的in-place版本。逐元素计算 `self` 除以 `other` 后的余数。结果与除数 `other` 同号且绝对值小于除数的绝对值。
 
     .. code-block::
 

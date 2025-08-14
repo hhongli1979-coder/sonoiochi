@@ -3,7 +3,7 @@ mindspore.Tensor.scatter\_
 
 .. py:method:: mindspore.Tensor.scatter_(dim, index, src) -> Tensor
 
-    根据 `index` 使用 `src` 中的值更新当前张量 `self` 。
+    :func:`mindspore.Tensor.scatter` 的in-place版本。根据 `index` 使用 `src` 中的值更新当前张量 `self` 。
 
     对当前张量 `self` 被 `dim` 选中的维度使用 `index` 进行索引，对其他维度按顺序遍历，将 `src` 中的值更新到 `self` 中，并返回 `self` 自身。
     此操作是 :func:`mindspore.Tensor.gather` 的原地更新版本的逆操作。

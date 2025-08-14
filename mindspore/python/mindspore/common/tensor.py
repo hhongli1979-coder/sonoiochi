@@ -1796,6 +1796,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
 
     def scatter_add_(self, dim, index, src):
         """
+        In-place version of :func:`mindspore.Tensor.scatter_add`.
         Add all elements in `src` to the index specified by `index` to `self` along dimension specified by `dim`,
         `scatter_add` is an in-place operation.
         The ranks of `self`, `index` and `src` must be greater or equal to 1.
@@ -2392,6 +2393,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
 
     def uniform_(self, from_=0, to=1, *, generator=None):
         r"""
+        In-place version of :func:`mindspore.Tensor.uniform`.
         Update the `self` Tensor in place by generating random numbers sampled from uniform distribution in the
         half-open interval :math:`[from\_, to)`.
 
@@ -2534,6 +2536,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
 
     def bernoulli_(self, p=0.5, *, generator=None):
         r"""
+        In-place version of :func:`mindspore.Tensor.bernoulli`.
         Fills each location of self with an independent sample from Bernoulli(p).
 
         Args:

@@ -2,7 +2,7 @@ scatter_:
   description: |
     scatter_(dim, index, src) -> Tensor
 
-    Update the value in `src` to update `self` according to the specified `index`.
+    In-place version of :func:`mindspore.Tensor.scatter`. Update the value in `src` to update `self` according to the specified `index`.
 
     Index the dimension `self` selected by `dim` using `index` , traverse the other
     dimensions in sequence, update the value of `src` to `self` , and return `self` .
