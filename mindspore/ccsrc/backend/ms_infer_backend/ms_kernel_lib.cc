@@ -28,6 +28,7 @@
 #include "kernel/ascend/opapi/aclnn_kernel_build.h"
 #include "kernel/ascend/acl/acl_kernel_build.h"
 #include "plugin/device/ascend/kernel/rts/rt_kernel_build.h"
+#include "debug/profiler/profiler.h"
 
 #include "dalang/dair/tensor/tensor.h"
 #include "backend/ms_infer_backend/ms_kernel_lib.h"
@@ -223,6 +224,8 @@ void MsKernel::CreateOutputKernelTensors() {
 
 void MsKernel::InferShape() {
   MS_EXCEPTION_IF_NULL(kernel_mod_);
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelInfer,
+                                     kernel_mod_->kernel_name());
   // 1. Infer operator's output's Shape.
   MS_LOG(INFO) << "Begin InferShape for kernel: " << kernel_mod_->primitive() << ", inputs: " << abs_inputs_;
   auto base_shape = opt::dynamic_shape::InferShape(kernel_mod_->primitive(), abs_inputs_);
@@ -235,17 +238,21 @@ void MsKernel::InferShape() {
 
 void MsKernel::Resize() {
   MS_EXCEPTION_IF_NULL(kernel_mod_);
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelResize,
+                                     kernel_mod_->kernel_name());
   if (kernel_mod_->Resize(inputs_, outputs_) == kernel::KRET_RESIZE_FAILED) {
     MS_LOG(EXCEPTION) << "KernelMod Resize failed";
   }
 }
 
 void MsKernel::Launch() {
+  MS_EXCEPTION_IF_NULL(kernel_mod_);
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunch,
+                                     kernel_mod_->kernel_name());
   MS_EXCEPTION_IF_NULL(device_context_);
   device_context_->device_res_manager_->BindDeviceToCurrentThread(false);
   AllocateOutputDeviceMemory();
   AllocateWorkSpaceDeviceMemory();
-  MS_EXCEPTION_IF_NULL(kernel_mod_);
   MS_EXCEPTION_IF_NULL(stream_);
   MS_LOG(INFO) << "Launch kernel " << kernel_mod_->kernel_name() << " start.";
   MS_LOG(INFO) << "inputs_: " << inputs_;
