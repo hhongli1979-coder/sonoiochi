@@ -91,8 +91,8 @@ bool AscendCommunicationGroup::Initialize(void *root_info) {
   }
   initialized_ = true;
 
-  // Initialize watch dog for global communication group.
-  if (ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL_WATCHDOG) && common::GetEnv(kSimulationLevel).empty()) {
+  // Initialize watch dog for every group.
+  if (HcclWatchDogManager::GetInstance().Enable() && common::GetEnv(kSimulationLevel).empty()) {
     MS_LOG(INFO) << "Start initializing hccl watchdog on device side for group: " << name_
                  << ", rank: " << global_rank_;
     HcclWatchDogManager::GetInstance().AddHandler(std::make_unique<HcclWatchDogHandler>(global_rank_, name_, comm_));
