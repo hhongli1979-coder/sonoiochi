@@ -72,6 +72,7 @@ const AnfNodePtr AscendConvertTupleInputToDynamicInput::Process(const FuncGraphP
                                                           prim::kPrimInnerIndex,
                                                           prim::kPrimInnerInplaceIndexPut,
                                                           prim::kPrimGroupedMatmulV4,
+                                                          prim::kPrimGroupedMatmulA8W4,
                                                           prim::kPrimGroupedMatmulV2,
                                                           prim::kPrimCustom,
                                                           prim::kPrimGroupedMatmulV4Transpose};

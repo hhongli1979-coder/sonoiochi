@@ -123,6 +123,7 @@ bool GroupedMatmulV4Ascend::Launch(const std::vector<KernelTensor *> &inputs,
 }
 
 MS_ACLNN_KERNEL_FACTORY_REG(GroupedMatmulV4, GroupedMatmulV4Ascend);
+MS_ACLNN_KERNEL_FACTORY_REG(GroupedMatmulA8W4, GroupedMatmulV4Ascend);
 }  // namespace grouped_matmul_v4
 }  // namespace kernel
 }  // namespace mindspore
