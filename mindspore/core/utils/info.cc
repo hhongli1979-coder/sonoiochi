@@ -94,6 +94,7 @@ bool Location::ReadSectionDebugInfoFromFile(SourceLineTip tip, int start_line,
     MS_LOG(WARNING) << "The file '" << file_name_ << "' may not exists.";
     return false;
   }
+
   FILE *file = fopen(path.value().c_str(), "r");
   if (file == NULL) {
     MS_LOG(WARNING) << "Failed to open file '" << file_name_ << "'.";
