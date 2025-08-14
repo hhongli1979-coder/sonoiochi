@@ -338,40 +338,6 @@ def _type_convert(param, new_param, strict_load):
     return False
 
 
-def _save_weight(checkpoint_dir, model_name, iteration, params):
-    """Save model weight into checkpoint."""
-    logger.debug(f"Checkpoint dir is: '{checkpoint_dir}'")
-    exist_ckpt_file_list = []
-    if os.path.exists(checkpoint_dir):
-        for exist_ckpt_name in os.listdir(checkpoint_dir):
-            file_prefix = os.path.join(model_name, "_iteration_")
-            if exist_ckpt_name.startswith(file_prefix):
-                exist_ckpt_file_list.append(exist_ckpt_name)
-
-        param_dict = OrderedDict()
-        for key in params.keys():
-            value = params[key]
-            weight_type = value[0]
-            weight_shape = value[1]
-            weight_data = value[2]
-            weight_size = value[3]
-            weight_np = np.array(weight_data, dtype=weight_type.lower())
-            logger.debug(f"weight_type: '{weight_type}', weight_shape: '{weight_shape}', weight_size: "
-                         f"'{weight_size}', weight_np.nbytes: '{weight_np.nbytes}'")
-
-            param_dict[key] = [weight_shape, weight_type, weight_np]
-        ckpt_file_save_name = model_name + "_iteration_" + iteration + ".ckpt"
-        ckpt_file_save_path = os.path.join(checkpoint_dir, ckpt_file_save_name)
-
-        _exec_save(ckpt_file_save_path, param_dict)
-
-        for exist_ckpt_name in exist_ckpt_file_list:
-            os.remove(os.path.join(checkpoint_dir, exist_ckpt_name))
-        logger.info(f"Save weight to checkpoint file path '{ckpt_file_save_path}' success.")
-    else:
-        logger.warning(f"Checkpoint dir: '{checkpoint_dir}' is not existed.")
-
-
 def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_param_inc=False, crc_check=False,
                format="ckpt", remove_redundancy=None):
     """Execute the process of saving checkpoint into file."""
@@ -402,7 +368,6 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_
                             continue
                         if value[0] == "offload_parameter":
                             new_value = value[1:]
-                            new_value[2] = value[3]
                             _write_parameter_bytes_data(name, new_value, f, enc_key, plain_data, ckpt_total_io_time)
                             _offload_if_config(value[3])
                             continue
@@ -724,33 +689,38 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
     remove_redundancy = Validator.check_isinstance("remove_redundancy", remove_redundancy, (type(None), bool))
     _check_save_checkpoint_unsupported_param(format, enc_key, enc_mode, map_param_inc, global_step_num)
 
+    # param_list format: [{'name': 'param1', 'data': Parameter/Tensor/list/str}, ...]
+    param_list = _convert_save_obj_to_param_list(save_obj, integrated_save, choice_func)
+
+    # check if under exception save process
+    exception_save = False
     if append_dict and "__exception_save__" in append_dict:
-        s1 = mindspore.hal.Stream()
-        with mindspore.hal.StreamCtx(s1):
-            save_obj = _convert_save_obj_to_param_list(save_obj, integrated_save, append_dict, choice_func)
-            for k_name, value in append_dict.items():
-                if isinstance(value, (Tensor, Parameter)):
-                    append_dict[k_name] = Tensor(Tensor_.move_to(value, "CPU", False))
-        s1.synchronize()
-    else:
-        save_obj = _convert_save_obj_to_param_list(save_obj, integrated_save, append_dict, choice_func)
+        del append_dict["__exception_save__"]
+        exception_save = True
 
-    if append_dict:
-        if "__exception_save__" in append_dict:
-            del append_dict["__exception_save__"]
-        append_info_list = []
-        for k_name, value in append_dict.items():
-            if isinstance(value, Generator):
-                value = value.get_state()
-            elif not isinstance(value, str):
-                value = Tensor(value)
-            append_info_list.append({"name": k_name, "data": value})
-        save_obj.extend(append_info_list)
+    # move elements in append_dict to param_list
+    param_list = _append_dict_to_param_list(param_list, append_dict)
 
+    # sync tensors in param_list to CPU, only when in exception save process. Can be optimized.
+    if exception_save:
+        param_list = _sync_param_list_to_cpu(param_list)
+
+    # convert param_list to data_list and data_list_np
+    # data_list format: {
+    #   'param1': [shape, dtype, data],
+    #   'param2': ["mapparameter"/"offload_parameter", shape, dtype, data, name],
+    #   'param3': [[0], 'str', data],
+    #   ...
+    # }
+    # data_list_np format: {
+    #   'param1': [data],
+    #   'param2': [data, crc32],
+    #   ...
+    # }
     data_list = OrderedDict()
     data_list_np = OrderedDict()
     with _ckpt_mutex:
-        for param in save_obj:
+        for param in param_list:
             key = param["name"]
             data_list[key] = []
             data_list_np[key] = []
@@ -839,15 +809,34 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
     vlog_print("1", "ME", __file__, sys._getframe().f_lineno, f"Save checkpoint cost time {save_checkpoint_cost_time}.")
 
 
-def _handle_shared_param_for_pipeline_parallel(save_obj):
-    """ Remove shared param for save_obj """
+def _sync_param_list_to_cpu(param_list):
+    """Sync tensors in param_list to cpu."""
+    s = mindspore.hal.Stream()
+    with mindspore.hal.StreamCtx(s):
+        for ele in param_list:
+            if isinstance(ele["data"], Tensor):
+                ele["data"] = Tensor(Tensor_.move_to(ele["data"], "CPU", False))
+    s.synchronize()
+
+def _append_dict_to_param_list(param_list, append_dict):
+    """Move append_dict to param_list."""
+    if not append_dict:
+        return param_list
+    for k_name, value in append_dict.items():
+        if isinstance(value, Generator):
+            value = value.get_state()
+        elif not isinstance(value, str):
+            value = Tensor(value)
+        param_list.append({"name": k_name, "data": value})
+    return param_list
+
+
+def _remove_pipeline_shared_param(param_list):
+    """ Remove shared param in param_list """
     filtered_save_obj = []
-    for param_dict in save_obj:
+    for param_dict in param_list:
         cur_param = param_dict['data']
-        if isinstance(cur_param, Parameter):
-            if not cur_param.param_info.is_pipeline_shared_param:
-                filtered_save_obj.append(param_dict)
-        else:
+        if not (isinstance(cur_param, Parameter) and cur_param.param_info.is_pipeline_shared_param):
             filtered_save_obj.append(param_dict)
     return filtered_save_obj
 
@@ -934,7 +923,7 @@ def _convert_cell_param_and_names_to_dict(save_obj, choice_func, is_parallel_mod
     return param_dict
 
 
-def _convert_cell_to_param_list(save_obj, integrated_save, append_dict, choice_func):
+def _convert_cell_to_param_list(save_obj, integrated_save, choice_func):
     """Convert nn.Cell to param_list."""
     sync_pipeline_shared_parameters(save_obj)
     param_list = []
@@ -964,10 +953,7 @@ def _convert_cell_to_param_list(save_obj, integrated_save, append_dict, choice_f
             param_data.append(str(param_tensor.dtype))
             param_data.append(value.key)
         else:
-            if append_dict and "__exception_save__" in append_dict:
-                param_data = Tensor(Tensor_.move_to(value, "CPU", False))
-            else:
-                param_data = Tensor(value.data)
+            param_data = Tensor(value.data)
 
             # in automatic model parallel scenario, some parameters were split to all the devices,
             # which should be combined before saving
@@ -980,18 +966,31 @@ def _convert_cell_to_param_list(save_obj, integrated_save, append_dict, choice_f
     return param_list
 
 
-def _convert_save_obj_to_param_list(save_obj, integrated_save, append_dict, choice_func):
-    """Convert a save_obj to param_list."""
+def _convert_save_obj_to_param_list(save_obj, integrated_save, choice_func):
+    """
+    Convert a save_obj to param_list.
+
+    Args:
+        save_obj (Union[Cell, list, dict]): The save_obj to be converted.
+            When save_obj is a list, the type of elements can be Parameter or {str: Tensor} dict.
+            When save_obj is a dict, the type of key can be str, and the type of value can be np.ndarray or Tensor.
+        integrated_save (bool): Whether to save the integrated parameter data.
+        choice_func (Callable): The function to choose the parameters to be saved.
+
+    Returns:
+        list(dict(str: str, str: Union[Parameter, Tensor])): The converted param_list, the type of elements are dict,
+            with two keys, 'name' and 'data'. e.g. [{'name': 'param1', 'data': Parameter}, ...].
+    """
     if isinstance(save_obj, (list, dict)):
         if isinstance(save_obj, list):
-            save_obj = _convert_list_to_param_list(save_obj, choice_func)
+            param_list = _convert_list_to_param_list(save_obj, choice_func)
 
         if isinstance(save_obj, dict):
-            save_obj = _convert_dict_to_param_dict(save_obj, choice_func)
+            param_list = _convert_dict_to_param_dict(save_obj, choice_func)
 
-        return _handle_shared_param_for_pipeline_parallel(save_obj)
+        return _remove_pipeline_shared_param(param_list)
 
-    return _convert_cell_to_param_list(save_obj, integrated_save, append_dict, choice_func)
+    return _convert_cell_to_param_list(save_obj, integrated_save, choice_func)
 
 
 def _save_param_list_data(data_list, key, param):
