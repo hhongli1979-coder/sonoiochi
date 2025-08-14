@@ -36,6 +36,8 @@ TCPStoreClient::TCPStoreClient(const std::string &ip, int64_t port, bool is_mast
     MS_LOG(EXCEPTION) << "TCPStore does not support empty IP address.";
   }
   auto node_id = ps::core::CommUtil::GenerateVariableUUID();
+  MS_LOG(WARNING) << "+++shc+++ tcpstore node_id:" << node_id << ", ip_:" << ip_ << ", port_" << port_
+                  << ", is_master_:" << is_master_;
   std::string address = ip + ":" + std::to_string(port);
   if (is_master) {
     MS_LOG(DEBUG) << "For TCPStoreClient, start address " << address;
@@ -44,7 +46,9 @@ TCPStoreClient::TCPStoreClient(const std::string &ip, int64_t port, bool is_mast
     server_node_->disable_heartbeat();
     MS_EXCEPTION_IF_CHECK_FAIL(server_node_->Initialize(), "Failed to initialize the master node.");
   }
+
   client_node_ = std::make_shared<topology::TcpNodeBase>(node_id, kEnvRoleOfWorker, address, timeout_);
+
   MS_EXCEPTION_IF_NULL(client_node_);
   MS_EXCEPTION_IF_CHECK_FAIL(client_node_->Initialize(), "Failed to initialize the client node.");
 

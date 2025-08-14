@@ -361,7 +361,12 @@ PYBIND11_MODULE(_c_expression, m) {
               "Disable multi thread");
   (void)m.def("reset_op_id", &mindspore::pipeline::ResetOpId, "Reset Operator Id");
   (void)m.def("reset_op_id_with_offset", &mindspore::pipeline::ResetOpIdWithOffset, "Reset Operator Id With Offset");
-  (void)m.def("init_hccl", &mindspore::pipeline::InitHccl, "Init Hccl");
+  (void)m.def("init_hccl", (void (*)())&mindspore::pipeline::InitHccl, "Init Hccl");
+  (void)m.def("_init_hccl_with_store",
+              (void (*)(std::optional<std::string>, std::shared_ptr<TCPStoreClient>, uint32_t,
+                        uint32_t))&mindspore::pipeline::InitHccl,
+              py::arg("init_method"), py::arg("store"), py::arg("world_size"), py::arg("node_id"),
+              "Init Hccl without scheduler process");
   (void)m.def("finalize_hccl", &mindspore::pipeline::FinalizeHccl, "Finalize Hccl");
   (void)m.def("get_hccl_rank_id", &mindspore::pipeline::GetHcclRankId, "Get Hccl Rank Id");
   (void)m.def("get_hccl_rank_size", &mindspore::pipeline::GetHcclRankSize, "Get Hccl Rank Size");
@@ -379,7 +384,12 @@ PYBIND11_MODULE(_c_expression, m) {
   (void)m.def("split_dynamic_mindir", &mindspore::pipeline::SplitDynamicMindIR, py::arg("file_name"),
               py::arg("device_num") = py::int_(8), py::arg("rank_id") = py::int_(0), py::arg("sapp") = py::bool_(true),
               "Split single mindir to distributed mindir");
-  (void)m.def("init_cluster", &mindspore::distributed::Initialize, "Init Cluster");
+  (void)m.def("init_cluster", (bool (*)())&mindspore::distributed::Initialize, "Init Cluster");
+  (void)m.def("_init_cluster_with_store",
+              (bool (*)(std::optional<std::string>, std::shared_ptr<TCPStoreClient>, uint32_t,
+                        uint32_t))&mindspore::distributed::Initialize,
+              py::arg("init_method"), py::arg("store"), py::arg("world_size"), py::arg("node_id"),
+              "Init Cluster without sheduler process");
   (void)m.def("set_cluster_exit_with_exception", &mindspore::distributed::set_cluster_exit_with_exception,
               "Set this process exits with exception.");
 

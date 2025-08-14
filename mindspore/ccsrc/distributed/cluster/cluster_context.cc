@@ -24,6 +24,7 @@
 #include "include/backend/distributed/cluster/topology/common.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "include/backend/distributed/cluster/topology/compute_graph_node.h"
+#include "include/backend/distributed/cluster/topology/tcp_node.h"
 #include "distributed/cluster/topology/meta_server_node.h"
 #include "distributed/cluster/actor_route_table_proxy.h"
 #include "include/backend/distributed/collective/collective_manager.h"
@@ -136,6 +137,102 @@ bool ClusterContext::Initialize() {
       MS_LOG(WARNING) << "Failed to dump metadata to json format. Json error: " << e.what();
     }
   }
+
+  inited_ = true;
+  finalized_ = false;
+  return true;
+}
+
+bool ParseTcpUrl(const std::string &url, std::string &ip, int64_t &port) {
+  try {
+    const std::string prefix = "tcp://";
+    if (url.substr(0, prefix.size()) != prefix) {
+      MS_LOG(WARNING) << "Invalid TCP URL format: must start with 'tcp://'";
+      return false;
+    }
+
+    std::string hostPort = url.substr(prefix.size());
+
+    size_t colonPos = hostPort.find(':');
+    if (colonPos == std::string::npos) {
+      MS_LOG(WARNING) << "Invalid TCP URL format: missing port number";
+      return false;
+    }
+    // Not support IPv6 now.
+    if (hostPort.find(':', colonPos + 1) != std::string::npos) {
+      MS_LOG(WARNING) << "Invalid TCP URL format: IPv6 addresses are not supported";
+      return false;
+    }
+
+    ip = hostPort.substr(0, colonPos);
+    std::string portStr = hostPort.substr(colonPos + 1);
+
+    int64_t port = std::stoll(portStr);
+    if (port < 1 || port > 65535) {
+      MS_LOG(WARNING) << "Invalid port range: port should in range of [1, 65535]";
+      return false;
+    }
+    return true;
+  } catch (const std::exception &e) {
+    MS_LOG(WARNING) << "Failed to parse Tcp URL, error: " << e.what();
+    return false;
+  }
+}
+
+bool ClusterContext::Initialize(std::optional<std::string> url, TCPStoreClientPtr store, uint32_t world_size,
+                                uint32_t node_id) {
+  if (inited_) {
+    MS_LOG(INFO) << "The cluster has been initialized.";
+    return true;
+  }
+
+  node_id_ = std::to_string(node_id).c_str();
+  common::SetEnv(kEnvRole, kEnvRoleOfWorker);
+  common::SetEnv(kEnvWorkerNum, std::to_string(world_size).c_str());
+  common::SetEnv(kNodeId, std::to_string(node_id).c_str());
+
+  std::string ip;
+  int64_t port;
+  if (url.has_value()) {
+    if (!ParseTcpUrl(url.value(), ip, port)) {
+      return false;
+    }
+    const bool is_master = (node_id == 0);
+    tcp_store_client_ =
+      std::make_shared<distributed::cluster::TCPStoreClient>(ip, port, is_master, 300 * 1000, world_size);
+  } else {
+    tcp_store_client_ = store;
+    MS_EXCEPTION_IF_NULL(tcp_store_client_);
+    ip = tcp_store_client_->ip();
+    port = tcp_store_client_->port();
+  }
+  common::SetEnv(kEnvSchedulerHost, ip.c_str());
+  common::SetEnv(kEnvSchedulerPort, std::to_string(port).c_str());
+  InitClusterConfig();
+
+  // Initializing with TcpStore makes client_node as cgn.
+  MS_EXCEPTION_IF_NULL(tcp_store_client_);
+  node_base_ = tcp_store_client_->client_node_;
+  MS_EXCEPTION_IF_NULL(node_base_);
+  auto cgn = std::dynamic_pointer_cast<distributed::cluster::topology::ComputeGraphNode>(node_base_);
+  MS_EXCEPTION_IF_NULL(cgn);
+
+  MS_LOG(WARNING) << "This node " << node_id_ << " rank id: " << cgn->rank_id();
+
+  // 2. Set this node's client ip address in this cluster.
+  const std::string &client_ip_in_cluster = cgn->client_ip();
+  MS_LOG(INFO) << "Client ip address in this cluster of this cgn is " << client_ip_in_cluster;
+  (void)common::SetEnv(kEnvWorkerIp, client_ip_in_cluster.c_str());
+
+  // 3. Set port range of this node.
+  NodeRolePortAssignment port_assignment =
+    (cgn->role() == kEnvRoleOfWorker) ? kWorkerPortAssignment : kServerPortAssignment;
+  uint32_t start_port = port_assignment.start_port;
+  uint32_t port_range = port_assignment.port_range;
+  uint32_t max_node_num = port_assignment.max_node_num;
+  port_range_.first = start_port + (port_range / max_node_num) * (cgn->rank_id() % max_node_num);
+  port_range_.second = port_range_.first + (port_range / max_node_num) - 1;
+  MS_LOG(INFO) << "Assigned for this worker port range is " << port_range_.first << " to " << port_range_.second;
 
   inited_ = true;
   finalized_ = false;
@@ -291,7 +388,7 @@ void ClusterContext::InitNodeRole() {
 void ClusterContext::InitSchedulerIp() {
   scheduler_host_ = common::GetEnv(kEnvSchedulerHost);
   if (scheduler_host_.empty()) {
-    MS_LOG(EXCEPTION) << kEnvSchedulerHost << " is empty. " << kEnvSchedulerHost;
+    MS_LOG(EXCEPTION) << kEnvSchedulerHost << " is empty.";
   }
 }
 
@@ -335,46 +432,48 @@ bool ClusterContext::IsEnableCrossCluster() {
 }
 
 void ClusterContext::PostProcess() {
-  if (node_role_ != kEnvRoleOfScheduler) {
-    auto cgn = std::dynamic_pointer_cast<topology::ComputeGraphNode>(node_base_);
-    MS_EXCEPTION_IF_NULL(cgn);
-    MS_LOG(INFO) << "Start post processing for computing graph nodes.";
+  if (node_role_ == kEnvRoleOfScheduler) {
+    return;
+  }
 
-    // 1. Get new rank id from meta server node because it may be reassigned.
-    auto node_id = common::GetEnv("MS_NODE_ID");
-    if (node_id.empty() || !common::IsStrNumeric(node_id) || !common::GetEnv("RANK_TABLE_FILE").empty()) {
-      MS_LOG(INFO) << "MS_NODE_ID set to this process is " << node_id
-                   << " and it's not numeric. Or ranktable file is set. Need to get reassigned rank id from scheduler.";
-      std::string final_rank_id = cgn->GetMetadata(node_role_ + node_id_);
-      if (!final_rank_id.empty()) {
-        cgn->set_rank_id(static_cast<uint32_t>(std::atoi(final_rank_id.c_str())));
-      } else {
-        MS_LOG(WARNING) << "This node could be redundant and is not successfully registered.";
-      }
+  auto cgn = std::dynamic_pointer_cast<topology::ComputeGraphNode>(node_base_);
+  MS_EXCEPTION_IF_NULL(cgn);
+  MS_LOG(INFO) << "Start post processing for computing graph nodes.";
+
+  // 1. Get new rank id from meta server node because it may be reassigned.
+  auto node_id = common::GetEnv("MS_NODE_ID");
+  if (node_id.empty() || !common::IsStrNumeric(node_id) || !common::GetEnv("RANK_TABLE_FILE").empty()) {
+    MS_LOG(INFO) << "MS_NODE_ID set to this process is " << node_id
+                 << " and it's not numeric. Or ranktable file is set. Need to get reassigned rank id from scheduler.";
+    std::string final_rank_id = cgn->GetMetadata(node_role_ + node_id_);
+    if (!final_rank_id.empty()) {
+      cgn->set_rank_id(static_cast<uint32_t>(std::atoi(final_rank_id.c_str())));
+    } else {
+      MS_LOG(WARNING) << "This node could be redundant and is not successfully registered.";
     }
-    MS_LOG(WARNING) << "This node " << node_id_ << " rank id: " << cgn->rank_id();
+  }
+  MS_LOG(WARNING) << "This node " << node_id_ << " rank id: " << cgn->rank_id();
 
-    // 2. Set this node's client ip address in this cluster.
-    const std::string &client_ip_in_cluster = cgn->client_ip();
-    MS_LOG(INFO) << "Client ip address in this cluster of this compute graph node is " << client_ip_in_cluster;
-    (void)common::SetEnv(kEnvWorkerIp, client_ip_in_cluster.c_str());
+  // 2. Set this node's client ip address in this cluster.
+  const std::string &client_ip_in_cluster = cgn->client_ip();
+  MS_LOG(INFO) << "Client ip address in this cluster of this compute graph node is " << client_ip_in_cluster;
+  (void)common::SetEnv(kEnvWorkerIp, client_ip_in_cluster.c_str());
 
-    // 3. Set port range of this node.
-    NodeRolePortAssignment port_assignment =
-      (cgn->role() == kEnvRoleOfWorker) ? kWorkerPortAssignment : kServerPortAssignment;
-    uint32_t start_port = port_assignment.start_port;
-    uint32_t port_range = port_assignment.port_range;
-    uint32_t max_node_num = port_assignment.max_node_num;
-    port_range_.first = start_port + (port_range / max_node_num) * (cgn->rank_id() % max_node_num);
-    port_range_.second = port_range_.first + (port_range / max_node_num) - 1;
-    MS_LOG(INFO) << "Assigned for this worker port range is " << port_range_.first << " to " << port_range_.second;
+  // 3. Set port range of this node.
+  NodeRolePortAssignment port_assignment =
+    (cgn->role() == kEnvRoleOfWorker) ? kWorkerPortAssignment : kServerPortAssignment;
+  uint32_t start_port = port_assignment.start_port;
+  uint32_t port_range = port_assignment.port_range;
+  uint32_t max_node_num = port_assignment.max_node_num;
+  port_range_.first = start_port + (port_range / max_node_num) * (cgn->rank_id() % max_node_num);
+  port_range_.second = port_range_.first + (port_range / max_node_num) - 1;
+  MS_LOG(INFO) << "Assigned for this worker port range is " << port_range_.first << " to " << port_range_.second;
 
-    // 4. Set whether enable cross cluster communication.
-    if (IsEnableCrossCluster()) {
-      MS_LOG(WARNING) << "This node enable the cross cluster communication.";
-      enable_cross_cluster_ = true;
-      DistributedMeta::GetInstance()->set_enable_cross_cluster(enable_cross_cluster_);
-    }
+  // 4. Set whether enable cross cluster communication.
+  if (IsEnableCrossCluster()) {
+    MS_LOG(WARNING) << "This node enable the cross cluster communication.";
+    enable_cross_cluster_ = true;
+    DistributedMeta::GetInstance()->set_enable_cross_cluster(enable_cross_cluster_);
   }
 }
 }  // namespace cluster
