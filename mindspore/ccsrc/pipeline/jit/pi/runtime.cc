@@ -387,6 +387,7 @@ static auto Analyze(const GraphBuilderPtr &g) {
 // preprocess before compile, split bytecode to sub-function
 // return whether the code should be modified
 static void GraphCapture(JitCompileResults *jcr) {
+  PIJIT_DEBUG_LOG(LogCfg::kMainProcess) << "GraphCapture start";
   TimeRecorder recorder(__FUNCTION__, kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogPerf));
   MS_EXCEPTION_IF_NULL(jcr->code());
 
@@ -431,6 +432,8 @@ static void GraphCapture(JitCompileResults *jcr) {
 
   // collect stop trace reason to traceback
   jcr->tbs()->PushStopTraceRes(g->GetGraph()->GetCodeName(), g->GetGraph()->GetStopTraceReason());
+
+  PIJIT_DEBUG_LOG(LogCfg::kMainProcess) << "GraphCapture end";
 }
 
 static void CollectTraceBack(JitCompileResults *c, PyCodeObject *code, bool is_graph_mode) {
@@ -482,7 +485,7 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
   }
   ShapeContext sc(c->origin_frame(), c->enable_dynamic_dict());
   sc.ApplyEnableDynamic();
-  MS_LOG(INFO) << "Start compile " << ToString(frame.GetCode());
+  PIJIT_DEBUG_LOG(LogCfg::kMainProcess) << "Start compile " << ToString(frame.GetCode());
 
   ParameterManager::ScopedCleaner param_auto_cleaner;
   PyObjRegistry py_obj_registry;
@@ -686,7 +689,7 @@ static void InitCompileConfig() {
 static bool JitCompileWithTry(PyThreadState *tstate, JitCompileResults *c) {
   TimeRecorder time_recorder(__FUNCTION__, kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogPerf));
 
-  MS_LOG(INFO) << "Start run PIJit";
+  PIJIT_DEBUG_LOG(LogCfg::kMainProcess) << "Start run PIJit";
   JitSyntaxLevelScope jit_syntax_level_scope;
   StaticAnalysisExceptionCleaner exception_cleaner;
   CaptureContext::DisableScope compiler_disable_scope;

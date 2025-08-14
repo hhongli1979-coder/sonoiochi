@@ -194,6 +194,7 @@ py::tuple MergeArgsKwargs(PyObject *args, PyObject *kwargs) {
 
 CallableGraph GraphCompiler::Compile(const FuncGraphPtr &func_graph, const py::tuple &args, const py::dict &kwargs,
                                      const std::string &phase, const CompileInfo &compile_info) {
+  PIJIT_DEBUG_LOG(LogCfg::kMainProcess) << "Start Graph compile";
   MS_EXCEPTION_IF_CHECK_FAIL(!phase.empty(),
                              "Phase name should not be empty for function " + compile_info.co_name_ + ".");
   CallableGraph callable = [compile_info, phase](PyObject *args, PyObject *kwargs) -> PyObject * {
@@ -248,12 +249,13 @@ CallableGraph GraphCompiler::Compile(const FuncGraphPtr &func_graph, const py::t
 
   (void)jit_executor->CompileInner(fg_to_compile, new_arg, kwargs, phase, true);
 
+  PIJIT_DEBUG_LOG(LogCfg::kMainProcess) << "End Graph compile";
   return callable;
 }
 
 std::pair<std::string, CallableGraph> GraphCompiler::Compile(const FuncGraphPtr &func_graph,
                                                              const CompileInfo &compile_info) {
-  MS_LOG(INFO) << "Start FuncGraph compile";
+  PIJIT_DEBUG_LOG(LogCfg::kMainProcess) << "Start FuncGraph compile";
   if (func_graph == nullptr) {
     MS_LOG(INFO) << "FuncGraph is NULL!";
     return std::make_pair("", nullptr);
@@ -279,7 +281,7 @@ std::pair<std::string, CallableGraph> GraphCompiler::Compile(const FuncGraphPtr 
   }
   phase += ".pi_jit";
   CallableGraph callable = GraphCompiler::Compile(func_graph, args, py::dict(), phase, compile_info);
-  MS_LOG(INFO) << "End FuncGraph compile";
+  PIJIT_DEBUG_LOG(LogCfg::kMainProcess) << "End FuncGraph compile";
   return std::make_pair(phase, callable);
 }
 }  // namespace pijit
