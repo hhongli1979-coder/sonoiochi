@@ -1034,7 +1034,7 @@ void CodeGenerator::Init() {
 }
 
 void CodeGenerator::Build() {
-  // build operations
+  PIJIT_DEBUG_LOG(LogCfg::kMainProcess) << "build operations";
   MarkAlive();
   for (size_t index = 0; index < nodes_->operations.size(); ++index) {
     BuildOper(nodes_->operations[index], index);
@@ -1146,7 +1146,7 @@ void CodeBreakGenerator::CallCapturedCode(CodeGenerator *code_gen) {
     MS_LOG(DEBUG) << "No captured operations, no need to generate code";
     return;
   }
-  MS_LOG(DEBUG) << "Do codegen for calling graph";
+  PIJIT_DEBUG_LOG(LogCfg::kMainProcess) << "Do codegen for calling graph";
   GraphParameterBuilder param_info;
   BuildGraphParameters(code_gen->GetLocalsMap(), &param_info);
   py::object code = MakeCapturedCode(std::move(param_info.sort_), param_info.args_.size(), 0);
@@ -1347,6 +1347,7 @@ std::vector<std::unique_ptr<Instr>> MakeUntrackedCodeHelper(const std::vector<st
 }  // namespace
 
 py::object CodeBreakGenerator::MakeUntrackedCode(int untracked_bci, int untracked_stack_effect, int *argc) const {
+  PIJIT_DEBUG_LOG(LogCfg::kMainProcess) << "MakeUntrackedCode";
   const int stack_count = interpret_.outputs.size() - alive_locals_.size();
   const int start_stack = stack_count + untracked_stack_effect;
   bool is_call_stack_effect = Opcode(GetCFG()->instr_pool()[break_bci_]->op()).IsCall();
@@ -1689,7 +1690,7 @@ void CodeBreakGenerator::CallUntrackedCode(CodeGenerator *code_gen) {
   if (break_bci_ == -1) {
     return;
   }
-  MS_LOG(DEBUG) << "Do codegen for untracked code";
+  PIJIT_DEBUG_LOG(LogCfg::kMainProcess) << "Do codegen for untracked code";
   if (NeedHandleBreakAtCall()) {
     BreakAtCall(code_gen);
     return;
@@ -1737,6 +1738,7 @@ void CodeBreakGenerator::CallUntrackedCode(CodeGenerator *code_gen) {
 }
 
 py::object CodeBreakGenerator::MakeDispatchCode() {
+  PIJIT_DEBUG_LOG(LogCfg::kMainProcess) << "MakeDispatchCode start";
   CodeGenerator code_gen(&interpret_, true);
 
   if (IsCopyCapturedInstructions()) {
@@ -1788,6 +1790,7 @@ py::object CodeBreakGenerator::MakeDispatchCode() {
   code_gen.SetCodeName(co_name);
 
   py::object result = code_gen.NewCode();
+  PIJIT_DEBUG_LOG(LogCfg::kMainProcess) << "MakeDispatchCode end";
   return result;
 }
 
@@ -2146,7 +2149,7 @@ static bool FindBlock(int start_bci, const CFG *cfg, int *end_bci, int *stack_ef
 
 py::object MakeCodeFromCodeGen(const GraphBuilderPtr &builder, const GraphAnalyzerPtr &analyzer, PyObject *globals) {
   TimeRecorder time_recorder(__FUNCTION__, kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogPerf));
-  MS_LOG(INFO) << "Start MakeCodeFromCodeGen";
+  PIJIT_DEBUG_LOG(LogCfg::kMainProcess) << "Start MakeCodeFromCodeGen";
   int break_bci = builder->GetGraph()->GetStopTraceBci();
   bool skip_compile = analyzer->GetCaptureInfo().captured_.operations.empty() && break_bci == -1;
 #ifdef IS_PYTHON_3_11_PLUS
@@ -2161,7 +2164,7 @@ py::object MakeCodeFromCodeGen(const GraphBuilderPtr &builder, const GraphAnalyz
   }
 #endif
   if (skip_compile) {
-    MS_LOG(INFO) << "skip graph capture because of no graph in the function";
+    PIJIT_DEBUG_LOG(LogCfg::kMainProcess) << "skip graph capture because of no graph in the function";
     // no graph, no guard needed
     builder->GetGraph()->RemoveAllGuardItems();
     return PyCodeWrapper(builder->GetGraph()->GetCodeObj()).DeepCopy();
@@ -2170,7 +2173,7 @@ py::object MakeCodeFromCodeGen(const GraphBuilderPtr &builder, const GraphAnalyz
   auto cg = std::make_shared<CodeBreakGenerator>(builder, py::cast<py::dict>(globals), graph->GetCodeObj());
   cg->Init(*analyzer, graph);
   py::object code = analyzer->NeedInterpret() ? cg->MakeDispatchCode() : cg->MakeCapturedCode();
-  MS_LOG(INFO) << "End MakeCodeFromCodeGen";
+  PIJIT_DEBUG_LOG(LogCfg::kMainProcess) << "End MakeCodeFromCodeGen";
   return code;
 }
 
@@ -2200,6 +2203,7 @@ std::string PrintNodeSet(const NodeSet &nodes) {
 }
 
 py::object CodeBreakGenerator::MakeCapturedCode() const {
+  PIJIT_DEBUG_LOG(LogCfg::kMainProcess) << "MakeCapturedCode";
   auto jcr = GetJitCompileResults(co_);
   MS_EXCEPTION_IF_NULL(jcr);
   if (jcr->conf()->GetBoolConfig(GraphJitConfig::kInterpretCapturedCode)) {

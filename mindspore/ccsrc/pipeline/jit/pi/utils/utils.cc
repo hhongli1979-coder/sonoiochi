@@ -626,6 +626,7 @@ const std::unordered_map<std::string, LogCfg> g_pijit_log_map = {
   {"recompiles", LogCfg::kRecompiles},
   {"recompiles_verbose", LogCfg::kRecompilesVerbose},
   {"dynamic", LogCfg::kDynamic},
+  {"main_process", LogCfg::kMainProcess},
   {"others", LogCfg::kOthers},
 };
 

@@ -94,6 +94,7 @@ enum class LogCfg : uint8_t {
   kRecompiles,
   kRecompilesVerbose,
   kDynamic,
+  kMainProcess,
   kOthers,  // only for developer
   kLogMax
 };
