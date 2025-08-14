@@ -75,6 +75,11 @@ void MoeDistributeCombineAscend::GetWorkSpaceInfo(const std::vector<KernelTensor
   auto group_list_type = inputs[kIndex24]->GetOptionalValueWithCheck<int64_t>();
   group_list_type_ = group_list_type.has_value() ? group_list_type.value() : 0;
 
+  if (common::IsDisableInternal("MoeDistributeCombine")) {
+    op_type_ = "aclnnCamMoeDistributeCombine";
+  }
+  MS_LOG(INFO) << "MoeDistributeCombine apply op_type: " << op_type_;
+
   GetWorkspaceForResize(inputs[kExpandXIndex], inputs[kExpertIdsIndex], inputs[kExpandIdxIndex], inputs[kEpSendIndex],
                         inputs[kExpertScaleIndex], inputs[kTpSendIndex], inputs[kActivateMaskIndex],
                         inputs[kActivateScaleIndex], inputs[kWeightScaleIndex], inputs[kGroupListIndex],
