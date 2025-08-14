@@ -107,7 +107,7 @@ void AssignStreamForMoveTo(const AnfNodePtr &node) {
   if (dst_str == kToCpu) {
     AssignStreamForCopyOut(node);
   } else if (dst_str == kToNpu) {
-    AssignStreamForCopyOut(node);
+    AssignStreamForCopyIn(node);
   } else {
     MS_LOG(EXCEPTION) << "Get error MoveTo dst string: " << dst_str;
   }

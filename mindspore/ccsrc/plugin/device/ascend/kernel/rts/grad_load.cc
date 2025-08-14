@@ -44,7 +44,7 @@ bool GradLoadKernel::Init(const AnfNodePtr &anf_node) {
 
 bool GradLoadKernel::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
                             const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
-  MS_LOG(ERROR) << "call prefetch kernel start.";
+  MS_LOG(INFO) << "Call " << kernel_name_ << " kernel start.";
   return true;
 }
 }  // namespace kernel
