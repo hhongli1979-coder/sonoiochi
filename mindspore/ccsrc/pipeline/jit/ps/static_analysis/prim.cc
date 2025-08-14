@@ -41,6 +41,7 @@
 #include "include/common/utils/primfunc_utils.h"
 #include "ir/anf.h"
 #include "ir/cell.h"
+#include "ir/func_graph_cloner.h"
 #include "mindspore/ops/op_def/array_op_name.h"
 #include "mindspore/ops/op_def/comparison_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
@@ -2427,6 +2428,37 @@ EvalResultPtr DoTransPrimitiveFunctionEvaluator::EvalPrim(const AnalysisEnginePt
   auto new_cnode = CheckAndConvertPrimitiveArgs(prim_func, args_pair, engine, out_conf, false);
   auto new_conf = engine->MakeConfig(new_cnode, out_conf->context(), out_conf->func_graph());
   MS_LOG(INFO) << "Prim: " << prim_func->name() << ", " << cnode->DebugString() << ", " << new_cnode->DebugString();
+  return engine->ForwardConfig(out_conf, new_conf);
+}
+
+EvalResultPtr MorphEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_abs_list,
+                                       const ConfigPtr &, const AnfNodeConfigPtr &out_conf) {
+  MS_EXCEPTION_IF_NULL(out_conf);
+  auto cnode = out_conf->node()->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto fg = cnode->func_graph();
+  MS_EXCEPTION_IF_NULL(fg);
+
+  auto morph_fn = prim_->GetAttr("__metamorphosis__");
+  MS_EXCEPTION_IF_NULL(morph_fn);
+
+  auto morph_fg = GetValue<FuncGraphPtr>(morph_fn);
+  MS_EXCEPTION_IF_NULL(morph_fg);
+  auto cloned_morph_fg = BasicClone(morph_fg);
+  AddToManager(engine, cloned_morph_fg);
+
+  const auto &origin_inputs = cnode->inputs();
+
+  cloned_morph_fg->set_attr(kFuncGraphFlagPrimMorph, prim_);
+
+  AnfNodePtrList new_inputs = {NewValueNode(cloned_morph_fg)};
+  for (size_t idx = 1; idx < origin_inputs.size(); ++idx) {
+    new_inputs.emplace_back(origin_inputs[idx]);
+  }
+
+  auto new_cnode = fg->NewCNodeInOrder(new_inputs);
+
+  auto new_conf = engine->MakeConfig(new_cnode, out_conf->context(), out_conf->func_graph());
   return engine->ForwardConfig(out_conf, new_conf);
 }
 

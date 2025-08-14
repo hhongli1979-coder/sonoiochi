@@ -110,6 +110,7 @@ const char FUNC_GRAPH_FLAG_NO_CHILD_GRAPH[] = "no_child_graph";
 const char FUNC_GRAPH_FLAG_AMP_STRATEGY[] = "amp_strategy";
 const char FUNC_GRAPH_FLAG_ROLLED_HEADER[] = "rolled_header";
 const char FUNC_GRAPH_FLAG_FORWARD_PRE_HOOK[] = "forward_pre_hook";
+const char FUNC_GRAPH_FLAG_MORPH[] = "morph";
 
 const char kFuncGraphFlagUndetermined[] = "undeterminate";
 const char kFuncGraphFlagBackPropEntry[] = "back_prop_entry";
@@ -117,6 +118,7 @@ const char kFuncGraphFlagReAutoMonad[] = "re_auto_monad";
 const char kFuncGraphFlagRecursive[] = "recursive";
 const char kFuncGraphFlagMetaFuncGraphBprop[] = "meta_fg_bprop";
 const char kFuncGraphFlagAddedForwardU[] = "added_forward_u";
+const char kFuncGraphFlagPrimMorph[] = "prim_morph";
 
 class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
  public:

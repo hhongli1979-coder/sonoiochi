@@ -1252,6 +1252,28 @@ void SetViewInplaceGradFlag(const ResourcePtr &resource) {
     }
   }
 }
+
+void SetMorphCNodes(const ResourcePtr &resource) {
+  const auto &all_nodes = resource->manager()->all_nodes();
+  for (const auto &node : all_nodes) {
+    auto graph = GetCNodeFuncGraph(node);
+    if (graph == nullptr) {
+      continue;
+    }
+
+    auto value = graph->get_attr(kFuncGraphFlagPrimMorph);
+    if (value == nullptr) {
+      continue;
+    }
+    graph->set_flag(FUNC_GRAPH_FLAG_MORPH, true);
+    graph->erase_flag(kFuncGraphFlagPrimMorph);
+
+    auto cnode = node->cast<CNodePtr>();
+    cnode->AddAttr("__metamorphosis__", graph);
+    DumpIR(std::string("morph_graph_") + graph->ToString() + std::string(".ir"), graph);
+    cnode->set_input(0, NewValueNode(value));
+  }
+}
 }  // namespace
 
 bool TypeInferenceAction(const ResourcePtr &resource) {
@@ -1305,6 +1327,7 @@ bool TypeInferenceAction(const ResourcePtr &resource) {
   CheckDuplicatedParameterName(new_fg->parameters());
   SetMindIRLoadFlag(resource);
   SetViewInplaceGradFlag(resource);
+  SetMorphCNodes(resource);
 
   MS_LOG(DEBUG) << "End graph: " << new_fg->ToString() << ", return: " << new_fg->get_return()->DebugString(true);
   return true;

@@ -254,6 +254,18 @@ class DoTransPrimitiveFunctionEvaluator final : public TransitionPrimEvaluator {
   PrimitivePtr prim_;
 };
 
+class MorphEvaluator final : public TransitionPrimEvaluator {
+ public:
+  explicit MorphEvaluator(const PrimitivePtr primitive) : TransitionPrimEvaluator("MorphEvaluator"), prim_(primitive) {}
+  ~MorphEvaluator() override = default;
+  MS_DECLARE_PARENT(MorphEvaluator, TransitionPrimEvaluator)
+  EvalResultPtr EvalPrim(const AnalysisEnginePtr &, const AbstractBasePtrList &args_abs_list, const ConfigPtr &,
+                         const AnfNodeConfigPtr &out_conf) override;
+
+ private:
+  PrimitivePtr prim_;
+};
+
 class PrimInstanceEvaluator final : public TransitionPrimEvaluator {
  public:
   explicit PrimInstanceEvaluator(const std::string &prim_name, const AnfNodePtr node)

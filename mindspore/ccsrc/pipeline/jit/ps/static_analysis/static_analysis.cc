@@ -1214,6 +1214,9 @@ inline StandardPrimEvaluatorPtr GetStandardPrimEvaluator(const PrimitivePtr &pri
 EvaluatorPtr GetPrimEvaluator(const PrimitivePtr &prim, const AnalysisEnginePtr &engine) {
   // Custom Primitive with python infer_shape, infer_type
   MS_EXCEPTION_IF_NULL(prim);
+  if (prim->GetAttr("__metamorphosis__") != nullptr) {
+    return std::make_shared<MorphEvaluator>(prim);
+  }
   if (prim->isa<prim::DoSignaturePrimitive>()) {
     return std::make_shared<DoSignatureEvaluator>(prim);
   }

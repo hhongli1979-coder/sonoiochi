@@ -15,6 +15,7 @@
 """debug_ops"""
 import stat
 from pathlib import Path
+from functools import wraps
 
 import numpy as np
 from mindspore import log as logger
@@ -29,6 +30,7 @@ from mindspore.common.jit_context import jit_context
 from mindspore.ops.primitive import prim_attr_register, Primitive, PrimitiveWithInfer
 from mindspore._checkparam import check_hook_fn
 from mindspore.ops import operations as P
+from mindspore.nn.cell import Cell
 
 SUMMARY_TENSOR_CACHE = []
 
@@ -511,7 +513,7 @@ class DumpGradient(Primitive):
         return x
 
 
-class Morph(PrimitiveWithInfer):
+class Morph(Primitive):
     """
     The `Morph` Primitive is used to encapsulate a user-defined function `fn`, allowing it to be used as a custom
     Primitive.
@@ -529,14 +531,16 @@ class Morph(PrimitiveWithInfer):
 
     .. note::
         - This primitive is only supported in GRAPH_MODE.
-        - `fn` must satisfy the syntax constraints of the graph mode.
-        - Users do not need to implement a custom backward function.
-        - `vararg`, `kwarg`, `kwonlyargs` and free variables are not supported in user-defined function.
+        - A user-defined bprop(by argument: `bprop_fn`) is allowed for `Morph`.
+        - `fn` and `bprop_fn` must satisfy the syntax constraints of the graph mode.
 
     Args:
         fn (Function): Mindspore's function, user-defined function.
-        infer_shape (Function): Mindspore's function, user-defined infer_shape function.
+        infer_shape (Function): Mindspore's function, user-defined infer_shape function. 
+            The parameter is deprecated and will be removed in a future version.
         infer_dtype (Function): Mindspore's function, user-defined infer_dtype function.
+            The parameter is deprecated and will be removed in a future version.
+        bprop_fn (Function): Mindspore's function, user-defined bprop function, default: ``None``.
 
     Inputs:
         The inputs of user-defined `fn`.
@@ -556,12 +560,6 @@ class Morph(PrimitiveWithInfer):
         >>> np_weight1 = np.array([4.0, 5.0, 6.0])
         >>> np_input_x = np.array([7.0, 8.0, 9.0])
         >>>
-        >>> def infer_dtype(args):
-        ...     return args
-        >>>
-        >>> def infer_shape(args):
-        ...     return args
-        >>>
         >>> def mul_by(*args):
         ...     def inner(x):
         ...         return args[0] * x
@@ -573,7 +571,7 @@ class Morph(PrimitiveWithInfer):
         ...         super(MorphNet, self).__init__()
         ...         self.weight0 = Parameter(Tensor(np_weight0, ms.float32), name="weight0")
         ...         self.weight1 = Parameter(Tensor(np_weight1, ms.float32), name="weight1")
-        ...         self.mul_by_100 = ops.Morph(mul_by(NUMBER_100), infer_shape, infer_dtype)
+        ...         self.mul_by_100 = ops.Morph(mul_by(NUMBER_100))
         ...     def construct(self, x):
         ...         a = x * self.weight0
         ...         b = self.mul_by_100(a)
@@ -597,19 +595,40 @@ class Morph(PrimitiveWithInfer):
         weight1_grad [ 700. 1600. 2700.]
     """
     @prim_attr_register
-    def __init__(self, fn, infer_shape, infer_dtype):
+    def __init__(self, fn, infer_shape=None, infer_dtype=None, bprop_fn=None):
         self.add_prim_attr('side_effect_backprop', True)
         self.add_prim_attr('side_effect_mem', True)
         self.add_prim_attr('side_effect_io', True)
-        self.add_prim_attr('__metamorphosis__', fn)
-        self._infer_shape = infer_shape
-        self._infer_dtype = infer_dtype
 
-    def infer_shape(self, *args):
-        return self._infer_shape(*args)
+        if not infer_shape or not infer_dtype:
+            logger.warning("For 'ops.Morph', the parameter 'infer_shape' and 'infer_dtype' is deprecated and will be "
+                           "removed in a future version.")
 
-    def infer_dtype(self, *args):
-        return self._infer_dtype(*args)
+        if bprop_fn:
+            class InnerNet(Cell):
+                def __init__(self) -> None:
+                    super().__init__()
+
+                @wraps(fn)
+                def construct(self, *args, **kwargs):
+                    return fn(*args, **kwargs)
+
+                @wraps(bprop_fn)
+                def bprop(self, *args):
+                    return bprop_fn(*args)
+
+            self.add_prim_attr('__metamorphosis__', InnerNet())
+
+        else:
+            class InnerNet(Cell):
+                def __init__(self) -> None:
+                    super().__init__()
+
+                @wraps(fn)
+                def construct(self, *args, **kwargs):
+                    return fn(*args, **kwargs)
+
+            self.add_prim_attr('__metamorphosis__', InnerNet())
 
     def __call__(self, *args):
         raise RuntimeError("Morph is only supported in GRAPH_MODE.")
