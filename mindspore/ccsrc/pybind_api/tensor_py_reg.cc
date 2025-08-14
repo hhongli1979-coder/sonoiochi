@@ -1357,6 +1357,27 @@ static PyObject *TensorPython_setstate(PyObject *self, PyObject *args) {
   HANDLE_MS_EXCEPTION_END
 }
 
+
+static PyObject *TensorPython_FromDlpack(PyObject *self, PyObject *args) {
+  HANDLE_MS_EXCEPTION
+  PyObject *dlpack_tensor;
+  if (!PyArg_ParseTuple(args, "O", &dlpack_tensor)) {
+    return nullptr;
+  }
+  auto tensor_ptr = tensor::FromDLPack(dlpack_tensor);
+  return tensor_ptr;
+  HANDLE_MS_EXCEPTION_END
+}
+
+static PyObject *TensorPython_ToDlpack(PyObject *self) {
+  HANDLE_MS_EXCEPTION
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+  auto dlpack_tensor = tensor::ToDLPack(tensor);
+  return dlpack_tensor;
+  HANDLE_MS_EXCEPTION_END
+}
+
+
 static PyMethodDef Tensor_methods[] = {
   {"set_param_info", (PyCFunction)TensorPython_set_paramInfo_, METH_STATIC | METH_VARARGS, "set param info"},
   {"asnumpy", (PyCFunction)TensorPython_asnumpy, METH_VARARGS, R"mydelimiter(
@@ -1651,6 +1672,8 @@ static PyMethodDef Tensor_methods[] = {
   {"_data_ptr", (PyCFunction)TensorPython_GetDataPtr, METH_VARARGS, "get Data ptr."},
   {"_need_contiguous", (PyCFunction)TensorPython_NeedContiguous, METH_VARARGS | METH_KEYWORDS, "need Contiguous."},
   {"_load", (PyCFunction)TensorPython_SetLoad, METH_VARARGS, "SetLoad."},
+  {"from_dlpack", (PyCFunction)TensorPython_FromDlpack, METH_VARARGS, "from dlpack."},
+  {"to_dlpack", (PyCFunction)TensorPython_ToDlpack, METH_VARARGS, "to dlpack."},
   {NULL, NULL, 0, NULL}};
 
 static void TensorPy_pydealloc(PyObject *obj) {

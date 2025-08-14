@@ -27,6 +27,7 @@
 #include "ir/tensor.h"
 #include "include/common/visible.h"
 #include "include/common/utils/stub_tensor.h"
+#include "pybind_api/ir/dlconverter/dlpack_utils.h"
 
 namespace py = pybind11;
 
@@ -479,6 +480,9 @@ class COMMON_EXPORT TensorPy {
   ///
   /// \return The storage of tensor.
   void SetStorage(py::object storage);
+
+  static TensorPtr FromDLPack(const py::object &dlpack_capsule);
+  static py::object ToDLPack(const py::object &tensor);
 
   bool has_stub() const { return stub_ != nullptr; }
   const stub::StubNodePtr &stub() const { return stub_; }
