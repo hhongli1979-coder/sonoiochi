@@ -33,6 +33,7 @@
 #include "utils/phase.h"
 #include "utils/llm_manager.h"
 #include "utils/log_adapter.h"
+#include "utils/trace_base.h"
 #include "op_def/framework_ops.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
@@ -182,7 +183,8 @@ void RecordInputParamsWithoutUser(const KernelGraphPtr &graph,
 }
 
 void CalculateParameterUsedTimes(const std::map<std::pair<size_t, size_t>, size_t> &parameter_used_times) {
-  if (!EnableInputOptimize() || !EnableParallelDispatchKernel()) {
+  auto enable_graph_capture = GraphCaptureManager::GetInstance().GetEnableGraphCapture();
+  if (!EnableInputOptimize() || (!EnableParallelDispatchKernel() && !enable_graph_capture)) {
     return;
   }
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
@@ -190,6 +192,11 @@ void CalculateParameterUsedTimes(const std::map<std::pair<size_t, size_t>, size_
     auto outer_index = used_times_iter.first.first;
     auto inner_index = used_times_iter.first.second;
     auto times = used_times_iter.second;
+    // After enabling the capture graph feature, the value here is 2, which can force the locked process to be used
+    // during fetch parameter, ensuring no conflicts occur in concurrent calls.
+    if (enable_graph_capture) {
+      times = kIndex2;
+    }
     // If the parameter only used in this graph, but used by multiple actors when parallel dispatch.
     // Correct the parameter use times.
     // If not parallel dispatch and only used in this graph, there is no concurrently used.
@@ -512,12 +519,6 @@ void SuperKernelActor::FetchPersistentDeviceTensor() {
 void SuperKernelActor::UpdateMemoryTraceMangerStatus(OpContext<KernelTensor> *const context) {
   MemoryTraceManager::GetInstance().PickMemoryTrackInfoForGraph(graph_->graph_id());
   if (!ActorDispatcher::enable_static_shape()) {
-    if (GraphCaptureManager::GetInstance().GetEnableGraphCapture() && already_allocate_trace_memory_) {
-      MS_LOG(INFO) << "Clear captured graph when execute graph: " << graph_->ToString();
-      GraphCaptureManager::GetInstance().Reset(device_contexts_[0]);
-      FreeTraceMemory();
-    }
-
     ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kMemoryAlloc, GetAID().Name());
 
     const std::shared_ptr<mindspore::HashMap<CNodePtr, std::vector<KernelMemoryTraceBlockPtr>>> &all_kernel_block_info =
@@ -763,11 +764,11 @@ void SuperKernelActor::FetchParameterInput(const KernelRunnerPtr &kernel_actor, 
     auto kernel_tensor = FetchParameter(parameter_index.second, kernel_actor->GetAID(), is_first_user, stream_id,
                                         enable_parallel_dispatch_);
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
-      << "Actor: " << kernel_actor->GetAID().Name() << ", input index: " << parameter_index.first
+      << "Actor: " << kernel_actor->GetAID().Name() << ", input index: " << kernel_input_index
       << ", kernel tensor info: " << kernel_tensor->ToString()
       << " super kernel actor context:" << device_contexts_[0]->device_context_key().ToString()
       << " kernel actor context:" << kernel_actor->device_contexts()[0]->device_context_key().ToString();
-    kernel_actor->SetInputDeviceTensor(kernel_tensor, parameter_index.first);
+    kernel_actor->SetInputDeviceTensor(kernel_tensor, kernel_input_index);
     if (is_first_user) {
       if (ActorDispatcher::enable_use_trace_memory()) {
         if (kernel_actor->input_kernel_tensors_[kernel_input_index]->new_ref_count() != SIZE_MAX) {
@@ -780,8 +781,8 @@ void SuperKernelActor::FetchParameterInput(const KernelRunnerPtr &kernel_actor, 
       }
     }
 
-    kernel_actor->CopyInputDeviceTensor(kernel_actor->input_kernel_tensors_[parameter_index.first],
-                                        parameter_index.first, context, enable_infer_boost_);
+    kernel_actor->CopyInputDeviceTensor(kernel_actor->input_kernel_tensors_[kernel_input_index], kernel_input_index,
+                                        context, enable_infer_boost_);
   }
 }
 
@@ -880,6 +881,90 @@ void SuperKernelActor::SyncDispatchKernel(OpContext<KernelTensor> *const context
   } else {
     KernelAsyncLaunchActor::GetInstance()->LaunchKernelV2(context, kernel_actor);
   }
+}
+
+bool SuperKernelActor::LaunchKernelForCaptureGraph(OpContext<KernelTensor> *const context,
+                                                   const KernelRunnerPtr &kernel_actor, size_t index, bool is_graph) {
+  // 待确认下述流程是否必要
+  kernel_actor->UpdateRefDeviceAddress(context, true);
+  kernel_actor->UpdateGraphOutputRefCount(context);
+  kernel_actor->UpdateMemoryFreeList(context);
+  auto kernel = kernel_actor->kernel();
+  MS_EXCEPTION_IF_NULL(kernel);
+  auto kernel_mod = kernel_actor->kernel_mod();
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  // Update output device address for Parameter as graph output case.
+  const auto &input_to_output_iter = kernel_input_to_actor_output_indices_.find(kernel.get());
+  if (input_to_output_iter != kernel_input_to_actor_output_indices_.end()) {
+    const auto &kernel_inputs_to_actor_outputs = input_to_output_iter->second;
+    UpdateOutputAddress(kernel_inputs_to_actor_outputs, kernel_actor);
+  }
+  if (LLMManager::GetInstance().need_force_resize(kernel_mod->kernel_name())) {
+    kernel_actor->ResizeKernelMod();
+  }
+  // 内存申请
+  if (!kernel_actor->memory_alloc_list_.empty()) {
+    kernel_actor->SendMemoryAllocReqHP(context, GraphCaptureManager::GetInstance().GetStreamId());
+  }
+  // 算子下发执行
+  if (!kernel_actor->LaunchKernelHP(context, IsSkippedLaunch(kernel, nullptr))) {
+    MS_LOG_WITH_NODE(EXCEPTION, kernel) << "#umsg#Kernel error:#umsg#Launch kernel failed: " +
+                                             kernel->fullname_with_scope()
+                                        << trace::DumpSourceLines(kernel);
+  }
+
+  if (kernel_actor->is_dynamic_shape() && kernel_mod->IsNeedUpdateOutputShapeAndSize()) {
+    kernel_mod->UpdateOutputShapeAndSize(kernel_actor->input_launch_tensors_, kernel_actor->output_launch_tensors_);
+  }
+  // 如果当前是在下发单算子，进行信息记录
+  if (!is_graph) {
+    GraphCaptureManager::GetInstance().RecodeInfoForSingleOp(kernel_actor, index);
+  }
+  // 内存释放
+  if (kernel_actor->new_memory_free_list_.size() > 0 && kernel_actor->copy_output_kernel_tensors_.empty()) {
+    kernel_actor->SendMemoryFreeReq(context);
+  }
+  return true;
+}
+
+bool SuperKernelActor::LaunchKernelForReplayGraph(OpContext<KernelTensor> *const context,
+                                                  const KernelRunnerPtr &kernel_actor, size_t index) {
+  // 待确认下述流程是否必要
+  // kernel_actor->UpdateRefDeviceAddress(context, true);
+  // kernel_actor->UpdateGraphOutputRefCount(context);
+  // kernel_actor->UpdateMemoryFreeList(context);
+  auto kernel = kernel_actor->kernel();
+  MS_EXCEPTION_IF_NULL(kernel);
+  auto kernel_mod = kernel_actor->kernel_mod();
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  // Update output device address for Parameter as graph output case.
+  // const auto &input_to_output_iter = kernel_input_to_actor_output_indices_.find(kernel.get());
+  // if (input_to_output_iter != kernel_input_to_actor_output_indices_.end()) {
+  //   const auto &kernel_inputs_to_actor_outputs = input_to_output_iter->second;
+  //   UpdateOutputAddress(kernel_inputs_to_actor_outputs, kernel_actor);
+  // }
+  // if (LLMManager::GetInstance().need_force_resize(kernel_mod->kernel_name())) {
+  //   kernel_actor->ResizeKernelMod();
+  // }
+  // 回放走裂图单算子的时候，进行信息恢复
+
+  GraphCaptureManager::GetInstance().RecoverInfoForSingleOp(kernel_actor, index);
+
+  kernel_actor->ResizeKernelMod();
+
+  // todo 加一个校验函数，中间态的各种信息，size, shape, 都不能变
+
+  // 算子下发执行
+  if (!kernel_actor->LaunchKernelHP(context, IsSkippedLaunch(kernel, nullptr))) {
+    MS_LOG_WITH_NODE(EXCEPTION, kernel) << "#umsg#Kernel error:#umsg#Launch kernel failed: " +
+                                             kernel->fullname_with_scope()
+                                        << trace::DumpSourceLines(kernel);
+  }
+
+  if (kernel_actor->is_dynamic_shape() && kernel_mod->IsNeedUpdateOutputShapeAndSize()) {
+    kernel_mod->UpdateOutputShapeAndSize(kernel_actor->input_launch_tensors_, kernel_actor->output_launch_tensors_);
+  }
+  return true;
 }
 
 bool SuperKernelActor::LaunchKernel(OpContext<KernelTensor> *const context, const KernelRunnerPtr &kernel_actor,
@@ -1217,9 +1302,8 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<KernelTensor> *const con
   }
 
   MS_LOG(DEBUG) << "Run graph: " << graph_->ToString()
-                << ", enable capture graph global: " << GraphCaptureManager::GetInstance().GetEnableGraphCapture()
-                << ", enable trace memory: " << enable_trace_memory_
-                << ", already allocate trace memory: " << already_allocate_trace_memory_;
+                << ", enable capture graph global: " << GraphCaptureManager::GetInstance().GetEnableGraphCapture();
+
   if (enable_trace_memory_ && graph_->is_dynamic_shape() && (graph_phase_.find("increment") != std::string::npos)) {
     MS_LOG(DEBUG) << "Enable trace memory for increment inference graph: " << graph_->graph_id()
                   << ", phase: " << graph_phase_;
@@ -1229,11 +1313,6 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<KernelTensor> *const con
       MS_LOG(INFO) << "Run failed and early stop to run graph: " << graph_->ToString();
       return;
     }
-  } else if (GraphCaptureManager::GetInstance().GetEnableGraphCapture() && enable_trace_memory_ &&
-             already_allocate_trace_memory_) {
-    MS_LOG(INFO) << "Clear captured graph when execute graph: " << graph_->ToString();
-    GraphCaptureManager::GetInstance().Reset(device_contexts_[0]);
-    FreeTraceMemory();
   }
 
   device_contexts_[0]->device_res_manager_->BindDeviceToCurrentThread(false);
@@ -1241,16 +1320,21 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<KernelTensor> *const con
   if (ActorDispatcher::enable_parallel_dispatch_kernel_for_cur_actor_set()) {
     ParallelDispatchKernels(context);
   } else {
-    bool need_capture_graph = enable_capture_graph_ && !GraphCaptureManager::GetInstance().HasCapturedGraph() &&
+    bool need_capture_graph = enable_capture_graph_ && !GraphCaptureManager::GetInstance().HasCapturedGraphNew() &&
                               ActorDispatcher::enable_static_shape();
-    bool need_replay_graph = enable_capture_graph_ && GraphCaptureManager::GetInstance().HasCapturedGraph() &&
-                             ActorDispatcher::enable_static_shape();
+    // 回放图无需再考虑是否转静态成功。
+    bool need_replay_graph = enable_capture_graph_ && GraphCaptureManager::GetInstance().HasCapturedGraphNew();
+    bool in_capture = need_capture_graph || need_replay_graph;
+    GraphCaptureManager::GetInstance().SetInCapture(in_capture);
+    GraphCaptureManager::GetInstance().SetInReplay(need_replay_graph);
+
     if (!need_capture_graph && !need_replay_graph) {
       if (!LaunchAllKernels(context, is_high_perf_mode_ && IsHighPerfModeAtExec())) {
         MS_INTERNAL_EXCEPTION(RuntimeError)
           << "Launch kernels by execution order failed for graph: " << graph_->ToString();
       }
     } else if (need_capture_graph) {
+      GraphCaptureManager::GetInstance().Initialize(device_contexts_[0]);
       GraphCaptureManager::GetInstance().FetchAllInputsBeforeCaptureGraph(context, 0, kernel_actors_,
                                                                           &memory_free_lists_);
       if (!GraphCaptureManager::GetInstance().LaunchAllKernelsWithCapture(
@@ -1273,6 +1357,7 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<KernelTensor> *const con
         MS_LOG(EXCEPTION) << "check parameter error when replay capture graph, it's seems like the parameter device "
                              "address has changed.";
       }
+      GraphCaptureManager::GetInstance().ResetInfoForSingleOp(kernel_actors_);
     }
   }
 
@@ -1650,15 +1735,19 @@ void SuperKernelActor::BuildAndLinkKernelActors() {
     }
 
     enable_capture_graph_ = GraphCaptureManager::GetInstance().GetEnableGraphCapture() &&
-                            (graph_phase_.find("increment") != std::string::npos) && enable_trace_memory_ &&
-                            graph_->is_dynamic_shape();
+                            (graph_phase_.find("increment") != std::string::npos) && graph_->is_dynamic_shape();
     if (enable_capture_graph_) {
       auto ret =
         GraphCaptureManager::GetInstance().FindSupportCaptureKernelPositions(kernel_actors_, device_contexts_[0]);
       if (ret) {
+        size_t stream_id = 1007;
+        device_contexts_[0]->device_res_manager_->CreateStream(&stream_id);
+        MS_LOG(WARNING) << "Create new stream for capture graph, stream id: " << stream_id;
+        GraphCaptureManager::GetInstance().SetStreamId(stream_id);
         MS_LOG(INFO) << "Enable acl graph for graph: " << graph_->ToString() << ", phase: " << graph_phase_;
-        GraphCaptureManager::GetInstance().Initialize(device_contexts_[0]);
       } else {
+        MS_LOG(INFO) << "Can't find any available op to capture in graph: " << graph_->ToString()
+                     << ", phase: " << graph_phase_;
         GraphCaptureManager::GetInstance().SetEnableGraphCapture(false);
         enable_capture_graph_ = false;
       }
