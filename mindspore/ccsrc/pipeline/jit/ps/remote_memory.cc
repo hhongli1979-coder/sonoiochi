@@ -26,8 +26,11 @@
 #include "ir/core_ops_primitive.h"
 #include "pipeline/jit/ps/parse/resolve.h"
 #include "pipeline/jit/ps/parse/parse.h"
+#include "pipeline/jit/ps/parse/parse_base.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/common/utils/python_adapter.h"
+#include "include/common/debug/anf_ir_dump.h"
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
@@ -35,6 +38,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_g.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_z.h"
 
 namespace mindspore {
 namespace remote_memory {
@@ -48,6 +52,15 @@ struct NodeUserCompare {
 using TopoUserList = std::set<std::pair<size_t, AnfNodePtr>, NodeUserCompare>;
 using DetachInfo = std::pair<AnfNodePtr, TopoUserList>;
 using GradLoadInfo = std::pair<CNodePtr, CNodePtr>;
+
+struct ActivationNodeInfo {
+  AnfNodePtr to_remote_node;
+  AnfNodePtrList load_nodes{};
+  AnfNodePtrList detach_nodes{};
+  AnfNodePtrList bprop_user_nodes{};
+};
+
+using ActivationNodeInfoList = std::vector<ActivationNodeInfo>;
 
 TopoUserList CollectNodeTopoUserList(const FuncGraphManagerPtr &mng, const AnfNodePtrList &topo_orders,
                                      const AnfNodePtr &node) {
@@ -112,13 +125,13 @@ std::vector<GradLoadInfo> CollectGradLoadInfo(const FuncGraphManagerPtr &mng, co
       continue;
     }
     auto cur_iter = iter + 2;
-    while (!IsValidGradLoadPositionNode(*cur_iter)) {
-      if (cur_iter == topo_cnode.end()) {
-        MS_LOG(ERROR) << "Failed to find GradLoad position for node: " << node->DebugString();
-        (void)grad_info_list.emplace_back(GradLoadInfo{node, nullptr});
-        break;
-      }
+    while (cur_iter != topo_cnode.end() && !IsValidGradLoadPositionNode(*cur_iter)) {
       cur_iter++;
+    }
+    if (cur_iter == topo_cnode.end()) {
+      MS_LOG(ERROR) << "Failed to find GradLoad position for node: " << node->DebugString();
+      (void)grad_info_list.emplace_back(GradLoadInfo{node, nullptr});
+      break;
     }
     auto grad_load_position_node = *(cur_iter);
     MS_LOG(ERROR) << "For node: " << node->DebugString() << ", grad load position node is: "
@@ -258,14 +271,15 @@ bool IsActivationToRemoteWithWhiteList(const AnfNodePtr &node) {
   if (prim == nullptr) {
     return false;
   }
-  static std::vector<std::string> white_list = {"PrimFunc_MatMul"};
-  if (white_list.empty()) {
-    return false;
-  }
-  if (std::find(white_list.begin(), white_list.end(), prim->ToString()) == white_list.end()) {
-    return false;
-  }
-  return true;
+//  static std::vector<std::string> white_list = {"PrimFunc_MatMul"};
+//  if (white_list.empty()) {
+//    return false;
+//  }
+//  if (std::find(white_list.begin(), white_list.end(), prim->ToString()) == white_list.end()) {
+//    return false;
+//  }
+  py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
+  return python_adapter::CallPyModFn(mod, "is_remote_memory_white_list", py::str(prim->name())).cast<bool>();
 }
 
 CNodePtrList CollectRemoteActivactionNodes(const FuncGraphPtr &func_graph) {
@@ -351,7 +365,17 @@ void AddDetachAfterLastForwardUsers(const FuncGraphManagerPtr &mng, const FuncGr
           MS_LOG(ERROR) << "Unexpected graph not match for user_cnode: " << user_cnode->DebugString();
           continue;
         }
+        // todo: tmp fix different types of return node.
         (void)depend_nodes_input.emplace_back(user_cnode);
+        break;
+//        if (depend_nodes_input.empty()) {
+//          (void)depend_nodes_input.emplace_back(user_cnode);
+//        } else if (depend_nodes_input[0]->abstract()->BuildType() == user_cnode->abstract()->BuildType()) {
+//          (void)depend_nodes_input.emplace_back(user_cnode);
+//        } else {
+//          MS_LOG(ERROR) << "Tmp not add to depend node, first type is: " << depend_nodes_input[0]->abstract()->BuildType()->ToString()
+//                        << ", cur type is " << user_cnode->abstract()->BuildType()->ToString();
+//        }
       }
       depend_node = cur_fg->NewCNode(depend_nodes_input);
     }
@@ -374,8 +398,8 @@ void AddGradLoad(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph,
     }
     if (fetch_node->func_graph() != fetch_position_node->func_graph()) {
       // todo: Need to ensure fetch node and fetch position node in the same graph later.
-      MS_LOG(EXCEPTION) << "Should in the same graph for fetch node: " << fetch_node->DebugString()
-                        << " and fetch position node: " << fetch_position_node->DebugString();
+      MS_LOG(ERROR) << "Should in the same graph for fetch node: " << fetch_node->DebugString()
+                    << " and fetch position node: " << fetch_position_node->DebugString();
       continue;
     }
     auto fg = fetch_position_node->func_graph();
@@ -428,6 +452,131 @@ AnfNodePtrList CollectGradLoadNodes(const FuncGraphPtr &func_graph) {
     (void)ret.emplace_back(node);
   }
   return ret;
+}
+
+ActivationNodeInfoList CollectUselessActivationRemoteMemoryNodesInfo(const FuncGraphManagerPtr &mng,
+                                                                     const FuncGraphPtr &func_graph) {
+  ActivationNodeInfoList ret;
+  int count = 0;
+  const AnfNodePtrList &all_nodes = mindspore::TopoSort(func_graph->get_return(), SuccDeeperSimple);
+  for (const auto &node : all_nodes) {
+    // todo: need to check if the to remote node is from activation.
+    if (!IsToRemoteNode(node)) {
+      continue;
+    }
+    count++;
+    AnfNodePtrList load_nodes{};
+    AnfNodePtrList detach_nodes{};
+    AnfNodePtrList bprop_user{};
+    for (const auto &user : mng->node_users()[node]) {
+      auto node = user.first;
+      MS_EXCEPTION_IF_NULL(node);
+      MS_LOG(ERROR) << "node: " << node->DebugString(2);
+      auto cnode = node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      if (IsLoadNode(cnode)) {
+        (void)load_nodes.emplace_back(node);
+        continue;
+      }
+      if (IsDetachNode(cnode)) {
+        (void)detach_nodes.emplace_back(node);
+        continue;
+      }
+      if (!cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
+        continue;
+      }
+      (void)bprop_user.emplace_back(node);
+    }
+    bool eliminate = std::all_of(bprop_user.begin(), bprop_user.end(), [](const AnfNodePtr &node) {
+      return IsPrimitiveCNode(node, prim::kPrimZerosLikeExt);
+    });
+    if (!eliminate) {
+      continue;
+    }
+    auto cur_activation_info =
+      ActivationNodeInfo{node, std::move(load_nodes), std::move(detach_nodes), std::move(bprop_user)};
+    (void)ret.emplace_back(cur_activation_info);
+  }
+  MS_LOG(ERROR) << "######### total to_remote node size: " << std::to_string(count);
+  return ret;
+}
+
+void EraseLoadOrDetachNode(const FuncGraphManagerPtr &mng, const AnfNodePtr &node, FuncGraphTransaction *tr) {
+  auto node_users = mng->node_users()[node];
+  for (const auto &user : node_users) {
+    auto user_node = user.first;
+    MS_EXCEPTION_IF_NULL(user_node);
+    if (!IsPrimitiveCNode(user_node, prim::kPrimDepend)) {
+      MS_LOG(EXCEPTION) << "Unexcepted user_node: " << user_node->DebugString();
+    }
+    auto user_cnode = user_node->cast<CNodePtr>();
+    constexpr size_t depend_index = 2;
+    if (user_cnode->input(depend_index) != node) {
+      MS_LOG(EXCEPTION) << "Unexcepted depend index for user node: " << user_node->DebugString();
+    }
+    constexpr size_t data_index = 1;
+    tr->Replace(user_cnode, user_cnode->input(data_index));
+  }
+}
+
+void EraseBpropUserNode(const FuncGraphManagerPtr &mng, const AnfNodePtr &node, FuncGraphTransaction *tr) {
+  auto node_users = mng->node_users()[node];
+  // todo: why have multiple users?
+  if (node_users.size() != 1) {
+    MS_LOG(ERROR) << "Unexpected node users size: " << node_users.size();
+  }
+  for (const auto &user : node_users) {
+    auto user_node = user.first;
+    MS_EXCEPTION_IF_NULL(user_node);
+    if (!IsPrimitiveCNode(user_node, prim::kPrimMakeTuple)) {
+      MS_LOG(ERROR) << "Unexcepted user_node: " << user_node->DebugString();
+      continue;
+    }
+    auto user_cnode = user_node->cast<CNodePtr>();
+    size_t user_index = user.second;
+    auto user_cnode_abs = user_cnode->abstract();
+    MS_EXCEPTION_IF_NULL(user_cnode_abs);
+    auto user_cnode_tuple_abs = user_cnode_abs->cast<abstract::AbstractTuplePtr>();
+    MS_EXCEPTION_IF_CHECK_FAIL(user_cnode_tuple_abs->size() + 1 == user_cnode->inputs().size(), "Size not match");
+
+    AnfNodePtrList new_tuple_inputs{user_cnode->input(0)};
+    AbstractBasePtrList new_tuple_element_abs;
+    for (size_t i = 0; i < user_cnode_tuple_abs->size(); ++i) {
+      if (i + 1 == user_index) {
+        continue;
+      }
+      (void)new_tuple_inputs.emplace_back(user_cnode->input(i + 1));
+      (void)new_tuple_element_abs.emplace_back(user_cnode_tuple_abs->elements()[i]);
+    }
+    auto fg = user_cnode->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+    auto new_tuple_node = fg->NewCNode(new_tuple_inputs);
+    auto new_tuple_abs = std::make_shared<abstract::AbstractTuple>(new_tuple_element_abs);
+    new_tuple_node->set_abstract(new_tuple_abs);
+    tr->Replace(user_cnode, new_tuple_node);
+  }
+}
+
+void EraseUselessActivationRemoteMemoryNode(const FuncGraphManagerPtr &mng, const ActivationNodeInfo &info) {
+  auto tr = mng->Transact();
+  const auto &load_nodes = info.load_nodes;
+  for (const auto &load_node : load_nodes) {
+    EraseLoadOrDetachNode(mng, load_node, &tr);
+  }
+  const auto &detach_nodes = info.detach_nodes;
+  for (const auto &detach_node : detach_nodes) {
+    EraseLoadOrDetachNode(mng, detach_node, &tr);
+  }
+  const auto &bprop_user_nodes = info.bprop_user_nodes;
+  for (const auto &bprop_user_node: bprop_user_nodes) {
+    EraseBpropUserNode(mng, bprop_user_node, &tr);
+  }
+  tr.Commit();
+  const auto &to_remote_node = info.to_remote_node;
+  auto to_remote_cnode = to_remote_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(to_remote_cnode);
+  constexpr size_t data_index = 1;
+  mng->Replace(to_remote_cnode, to_remote_cnode->input(data_index));
 }
 
 std::vector<std::pair<AnfNodePtr, size_t>> CollectBpropUserInfo(const FuncGraphManagerPtr &mng,
@@ -692,8 +841,17 @@ void ConnectActivationLoadToUser(const FuncGraphManagerPtr &mng, const FuncGraph
     }
     tr.Commit();
   }
+  DumpIR("after_connection.ir", func_graph);
 }
 
+// From:
+// x2 = ToRemote(x1)
+// op(x2)
+// To:
+// x2 = ToRemote(x1)
+// x3 = Depend(x1, x2)
+// op(x3)
+// Do not replace remote load user node.
 void ReplaceForwardToRemoteUserNode(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph) {
   const bool enable_remote_connection = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "2";
   if (!enable_remote_connection) {
@@ -749,6 +907,21 @@ void RemoveGradLoadOps(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_
     tr.Replace(grad_load_cnode, data_node);
   }
   tr.Commit();
+}
+
+void EraseUselessActivationRemoteMemoryNodes(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph) {
+  if (!EnableRemoteMemory()) {
+    return;
+  }
+  MS_LOG(ERROR) << "Start to remove useless activation remote memory nodes.";
+  const auto &node_infos = CollectUselessActivationRemoteMemoryNodesInfo(mng, func_graph);
+  MS_LOG(ERROR) << "Useless activation remote memory nodes size: " << node_infos.size();
+  DumpIR("before_erase_useless_activation_nodes.ir", func_graph);
+  for (const auto &node_info : node_infos) {
+    EraseUselessActivationRemoteMemoryNode(mng, node_info);
+  }
+  DumpIR("after_erase_useless_activation_nodes.ir", func_graph);
+  return;
 }
 }  // namespace remote_memory
 }  // namespace mindspore
