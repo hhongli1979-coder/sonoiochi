@@ -690,7 +690,8 @@ tensor::TensorPtr Common::ConvertStubNodeToTensor(const ValuePtr &v, bool need_c
   auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
   MS_EXCEPTION_IF_NULL(device_address);
   const auto &device_target = device_address->device_name();
-  if (device_target == kAscendDevice) {
+  static const auto op_plugin_path = common::EnvHelper::GetInstance()->GetEnv("MS_OP_PLUGIN_PATH");
+  if (device_target == kAscendDevice || (device_target == kCPUDevice && op_plugin_path != nullptr)) {
     return tensor;
   }
 
