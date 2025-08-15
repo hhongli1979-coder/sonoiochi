@@ -25,8 +25,8 @@ constexpr size_t kNarrowInputsNum = 4;
 }
 
 namespace mindspore::ops {
-TensorStorageInfoPtrList NarrowBasicTypeCalc(const PrimitivePtr &prim, const mindspore::tensor::TensorPtr &input_tensor,
-                                             const int64_t &dim, const int64_t &start, const int64_t &length) {
+TensorStorageInfoPtrList NarrowBasicTypeCalc(const mindspore::tensor::TensorPtr &input_tensor, const int64_t &dim,
+                                             const int64_t &start, const int64_t &length) {
   auto old_tensor_info = GetOldTensorInfo(input_tensor);
   MS_EXCEPTION_IF_NULL(old_tensor_info);
   auto old_shape = old_tensor_info->old_shape;
@@ -44,7 +44,7 @@ TensorStorageInfoPtrList NarrowBasicTypeCalc(const PrimitivePtr &prim, const min
   MS_CHECK_VALUE(length >= 0 && length <= max_length, "length value error. length: " + std::to_string(length) +
                                                         ", length should be in [0, " + std::to_string(max_length) +
                                                         "].");
-  return SliceExtBasicTypeCalc(prim, input_tensor, dim, start, new_start + length, 1);
+  return SliceExtBasicTypeCalc(input_tensor, dim, start, new_start + length, 1);
 }
 
 TensorStorageInfoPtrList NarrowCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
@@ -53,7 +53,7 @@ TensorStorageInfoPtrList NarrowCalc(const PrimitivePtr &prim, const std::vector<
   auto dim = GetValue<int64_t>(inputs[kInputIndex1]);
   auto start = GetValue<int64_t>(inputs[kInputIndex2]);
   auto length = GetValue<int64_t>(inputs[kInputIndex3]);
-  return NarrowBasicTypeCalc(prim, input_tensor, dim, start, length);
+  return NarrowBasicTypeCalc(input_tensor, dim, start, length);
 }
 
 REG_VIEW_STRIDES_CALC_FUN(Narrow, NarrowCalc);

@@ -1,0 +1,3 @@
+broadcast_to:
+    description: |
+        For details, please refer to :func:`mindspore.mint.broadcast_to`.

@@ -68,9 +68,11 @@ TensorStorageInfoPtrList ChunkStridesCalc(const OldTensorInfoPtr tensor_info, Te
   return storage_info_list;
 }
 
-TensorStorageInfoPtrList ChunkBasicTypeCalc(const PrimitivePtr &prim, const mindspore::tensor::TensorPtr &input_tensor,
-                                            const int64_t &chunks, const int64_t &dim) {
-  MS_CHECK_VALUE(chunks > 0, CheckAndConvertUtils::FormatCheckIntegerMsg("chunks", chunks, kGreaterEqual, 1, prim));
+TensorStorageInfoPtrList ChunkBasicTypeCalc(const mindspore::tensor::TensorPtr &input_tensor, const int64_t &chunks,
+                                            const int64_t &dim) {
+  if (MS_UNLIKELY(chunks < 1)) {
+    MS_EXCEPTION(ValueError) << "For 'Chunk', chunks should be greater equal than 1, but got " << chunks;
+  }
   auto tensor_info = GetOldTensorInfo(input_tensor);
   auto storage_info = input_tensor->storage_info();
   return ChunkStridesCalc(tensor_info, storage_info, chunks, dim);
@@ -85,12 +87,9 @@ TensorStorageInfoPtrList ChunkCalc(const PrimitivePtr &prim, const std::vector<V
   auto input_tensor = inputs[kInputIndex0]->cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(input_tensor);
   auto chunks = GetValue<int64_t>(inputs[kInputIndex1]);
-  MS_CHECK_VALUE(chunks > 0, CheckAndConvertUtils::FormatCheckIntegerMsg("chunks", chunks, kGreaterEqual, 1, prim));
   auto dim = GetValue<int64_t>(inputs[kInputIndex2]);
-  auto tensor_info = GetOldTensorInfo(input_tensor);
-  MS_EXCEPTION_IF_NULL(tensor_info);
-  auto storage_info = input_tensor->storage_info();
-  return ChunkStridesCalc(tensor_info, storage_info, chunks, dim);
+  return ChunkBasicTypeCalc(input_tensor, chunks, dim);
 }
+
 REG_TUPLE_OUT_VIEW_STRIDES_CALC_FUN(Chunk, ChunkCalc);
 }  // namespace mindspore::ops
