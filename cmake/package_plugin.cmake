@@ -39,12 +39,6 @@ if(ENABLE_CPU)
         COMPONENT mindspore
         NAMELINK_SKIP
     )
-    install(
-        TARGETS mindspore_cpu_res_manager LIBRARY
-        DESTINATION ${INSTALL_PLUGIN_DIR}/cpu
-        COMPONENT mindspore
-        NAMELINK_SKIP
-    )
 endif()
 
 if(ENABLE_D)
@@ -99,6 +93,13 @@ if(ENABLE_D)
                 COMPONENT mindspore
         )
     endif()
+    if(EXISTS ${ASCEND_NNAL_ASDSIP_PATH})
+        install(
+                TARGETS mindspore_extension_ascend_asdsip ARCHIVE
+                DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+                COMPONENT mindspore
+        )
+    endif()
     install(
         TARGETS ms_atb_boost
         DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
@@ -137,12 +138,6 @@ if(ENABLE_GPU)
             DESTINATION ${INSTALL_PLUGIN_DIR}
             COMPONENT mindspore
             NAMELINK_SKIP
-    )
-    install(
-        TARGETS mindspore_gpu_res_manager LIBRARY
-        DESTINATION ${INSTALL_PLUGIN_DIR}/gpu
-        COMPONENT mindspore
-        NAMELINK_SKIP
     )
     if(ENABLE_MPI)
         install(

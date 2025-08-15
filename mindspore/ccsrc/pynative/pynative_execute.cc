@@ -38,7 +38,7 @@
 #include "ir/cell.h"
 #include "include/common/utils/stub_tensor.h"
 #include "include/common/utils/python_utils.h"
-#include "common/kernel_mod_cache.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_mod_cache.h"
 #include "runtime/pipeline/pipeline.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/pynative/adapter.h"
@@ -123,7 +123,7 @@ py::object PyNativeExecutor::RunSliceOpStub(const std::vector<ValuePtr> &input_v
   runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kRunOp);
 
   forward_executor()->Init();
-  auto stream_id = forward_executor()->GetStreamId();
+  auto stream_id = CurrentStream::id();
   SetCallbackForInputTensor(input_values);
   auto requires_grad = GradState::Get().RequiresGrad();
   forward_executor()->WaitForwardTask();

@@ -26,13 +26,14 @@
 #include "utils/hash_map.h"
 #include "backend/ge_backend/runtime//actor/actor_common.h"
 #include "backend/ge_backend/runtime//control_node_parser.h"
-#include "backend/common/session/session_basic.h"
-#include "backend/common/session/session_factory.h"
+#include "backend/common/kernel_graph/session_basic.h"
+#include "backend/common/kernel_graph/session_factory.h"
 #include "ir/tensor.h"
 #include "include/backend/visible.h"
 #include "kernel/framework_utils.h"
 #include "ir/device_type.h"
 #include "backend/ge_backend/executor/ge_graph_executor.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace ge_backend {

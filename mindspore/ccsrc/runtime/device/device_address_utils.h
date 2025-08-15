@@ -21,12 +21,11 @@
 #include <string>
 #include <memory>
 #include <utility>
-#include "runtime/hardware/device_context.h"
+#include "runtime/hardware_abstract/device_context/device_context.h"
 #include "runtime/pynative/op_compiler.h"
-#include "runtime/device/res_manager/hal_res_manager.h"
-#include "runtime/hardware/device_context_manager.h"
-#include "runtime/device/res_manager/multi_stream_controller.h"
-#include "common/kernel.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "runtime/hardware_abstract/stream/multi_stream_controller.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel.h"
 #include "mindapi/base/type_traits.h"
 
 template <typename T>
@@ -115,7 +114,7 @@ class BACKEND_EXPORT DeviceAddressUtils {
     auto type = tmp_abs->GetType();
     auto value = tmp_abs->GetValue();
     auto device_address = device_context->device_res_manager_->CreateDeviceAddress();
-    auto kernel_tensor = std::make_shared<kernel::KernelTensor>(device_address, shape, type, value, ShapeVector{});
+    auto kernel_tensor = std::make_shared<kernel::KernelTensor>(device_address, shape, type, value);
     device_address->set_from_persistent_mem(true);
     device_address->set_new_ref_count(SIZE_MAX);
 

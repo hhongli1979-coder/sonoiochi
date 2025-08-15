@@ -16,11 +16,12 @@
 
 #include "runtime/graph_scheduler/actor/output_actor.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "runtime/device/device_address_utils.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
 #include "ir/tensor_new.h"
+#include "include/common/utils/convert_utils.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 
@@ -249,7 +250,7 @@ void OutputActor::FetchParameterInput(OpContext<KernelTensor> *const context) {
     } else {
       auto kernel_tensor = AnfAlgo::CreateKernelTensor(
         nullptr, device_tensor->GetSize(), kernel::GetFormatFromStrToEnum(device_tensor->format()),
-        device_tensor->type_id(), parameter_kernel_tensor->host_shape(),
+        device_tensor->type_id(), parameter_kernel_tensor->GetShapeVector(),
         device_contexts_[output_position]->device_context_key().device_name_,
         device_contexts_[output_position]->device_context_key().device_id_);
       kernel_tensor->SetType(parameter_kernel_tensor->GetType());
@@ -483,8 +484,7 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
       auto shape = std::make_shared<abstract::TupleShape>();
       auto type = std::make_shared<Tuple>();
       auto temp_device_address = device_contexts_[output_position]->device_res_manager_->CreateDeviceAddress();
-      auto kernel_tensor =
-        std::make_shared<kernel::KernelTensor>(temp_device_address, shape, type, nullptr, ShapeVector{});
+      auto kernel_tensor = std::make_shared<kernel::KernelTensor>(temp_device_address, shape, type, nullptr);
       auto tensor_device_address = kernel_tensor->device_address();
       MS_EXCEPTION_IF_NULL(tensor_device_address);
       tensor->set_device_address(tensor_device_address);
@@ -547,7 +547,7 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
   } else {
     auto kernel_tensor = AnfAlgo::CreateKernelTensor(
       nullptr, device_tensor->GetSize(), kernel::GetFormatFromStrToEnum(device_tensor->format()),
-      device_tensor->type_id(), node_kernel_tensor->host_shape(), device_context->device_context_key().device_name_,
+      device_tensor->type_id(), node_kernel_tensor->GetShapeVector(), device_context->device_context_key().device_name_,
       device_context->device_context_key().device_id_);
     kernel_tensor->SetType(output_kernel_tensor->GetType());
     kernel_tensor->SetShape(output_kernel_tensor->GetShape());
@@ -598,12 +598,10 @@ void HandleEmptySequenceOutput(KernelTensor *const kernel_tensor, const tensor::
   MS_EXCEPTION_IF_NULL(device_context);
   MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS) << "Free kernel tensor:" << kernel_tensor << " for actor:" << actor_name;
   MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(kernel_tensor, device_context, actor_name);
-  if (device_tensor->user_data() != nullptr && tensor->device_address() != nullptr) {
-    auto tensor_device_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
-    MS_EXCEPTION_IF_NULL(tensor_device_address);
-    tensor_device_address->set_user_data(device_tensor->user_data());
+  if (kernel_tensor->user_data() != nullptr && tensor != nullptr) {
+    tensor->CloneUserData(*(kernel_tensor->user_data()));
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
-      << "Set user data from device address:" << device_tensor << " to tensor device address:" << tensor_device_address;
+      << "Set user data from device address:" << device_tensor << " to tensor:" << tensor;
   }
 }
 
@@ -644,7 +642,7 @@ void OutputActor::HandleOutput() {
     auto node_with_index = device_tensor->GetNodeIndex();
     tensor_device_address->SetNodeIndex(node_with_index.first, node_with_index.second);
     tensor_device_address->set_from_persistent_mem(device_tensor->from_persistent_mem());
-    tensor_device_address->set_host_shape(tensor->shape());
+    tensor_device_address->SetShapeVector(tensor->shape());
 
     const auto &real_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
       {device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->device_id()});
@@ -703,7 +701,9 @@ void OutputActor::HandleOutput() {
         << " device type:" << tensor_device_address->GetDeviceType();
       // Move the device ptr from device_tensor to tensor_device_address.
       device_tensor->Swap(tensor_device_address.get());
-      tensor_device_address->set_user_data(device_tensor->user_data());
+      if (kernel_tensor->user_data()) {
+        tensor->CloneUserData(*(kernel_tensor->user_data()));
+      }
     }
     // If enable kernel launch capture, the kernel output as graph output will be captured and can not release device
     // memory.

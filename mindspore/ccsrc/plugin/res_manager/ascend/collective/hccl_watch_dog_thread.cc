@@ -17,9 +17,9 @@
 #include "plugin/res_manager/ascend/collective/hccl_watch_dog_thread.h"
 #include <signal.h>
 #include "plugin/res_manager/ascend/hccl_adapter/hccl_adapter.h"
-#include "runtime/hardware/device_context_manager.h"
 #include "utils/convert_utils_base.h"
 #include "utils/ms_utils.h"
+#include "include/backend/distributed/collective/collective_manager.h"
 
 namespace mindspore {
 namespace device {
@@ -38,8 +38,8 @@ bool HcclWatchDogManager::InitHandler(uint32_t idx) {
 }
 
 void HcclWatchDogManager::DestroyHandlerByName(const std::string &name) {
-  for (const auto &handle : handles_) {
-    // cppcheck-suppress useStlAlgorithm
+  for (auto it = handles_.begin(); it != handles_.end(); ++it) {
+    const auto &handle = *it;
     if (handle != nullptr && handle->group_name() == name) {
       MS_LOG(INFO) << "Destroy watch dog thread by group name: " << name;
       while (!handle->can_stop(true)) {
@@ -49,6 +49,7 @@ void HcclWatchDogManager::DestroyHandlerByName(const std::string &name) {
       while (!handle->exit()) {
         MS_LOG(DEBUG) << "Wait check finish, group name:" << name;
       }
+      handles_.erase(it);
       MS_LOG(INFO) << "Destroy watch dog thread by group name: " << name << " success";
       break;
     }
@@ -144,16 +145,12 @@ void HcclWatchDogHandler::DoProcess() {
 
 void HcclWatchDogHandler::WatchDogProcess() {
   MS_LOG(INFO) << "WatchDogProcess start, rank id: " << rank_id_ << ", group name: " << group_name_;
-  if (!(common::GetEnv(kSimulationLevel).empty() && common::UseHostCollective() &&
-        !hccl::HcclAdapter::GetInstance().UseHcclCM())) {
-    MS_LOG(INFO) << "No need watch dog, return!";
-    return;
-  }
   try {
     DoProcess();
   } catch (const std::exception &e) {
     auto msg = e.what();
-    MS_LOG(ERROR) << "HcclWatchDog thread catch exception: " << msg << ".Try to kill this process by SIGTERM.";
+    MS_LOG(ERROR) << "HcclWatchDog thread catch exception: " << msg
+                  << ".Try to kill this process by SIGTERM. Node:" << common::GetEnv(distributed::kEnvWorkerIp);
     (void)killpg(getpid(), SIGTERM);
   }
   exit_.store(true, std::memory_order_acq_rel);

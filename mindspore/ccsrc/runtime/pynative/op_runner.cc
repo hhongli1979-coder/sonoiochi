@@ -23,7 +23,7 @@
 #include <unordered_map>
 #include <algorithm>
 #include <array>
-#include "common/kernel.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
 #include "utils/log_adapter.h"
 #include "include/backend/anf_runtime_algorithm.h"
@@ -51,9 +51,9 @@ using EdgePtr = mindspore::pynative::EdgePtr;
 
 namespace mindspore::runtime {
 namespace {
-constexpr size_t kContextSize = 4;
+constexpr size_t kContextSize = 5;
 std::unique_ptr<std::mutex> kDeviceContextMutex = std::make_unique<std::mutex>();
-std::array<DeviceContext *, kContextSize> kDeviceContexts = {nullptr, nullptr, nullptr, nullptr};
+std::array<DeviceContext *, kContextSize> kDeviceContexts = {nullptr, nullptr, nullptr, nullptr, nullptr};
 
 // 1. Device type is different in heterogeneous scenes.
 // 2. The device address format is different.
@@ -78,6 +78,7 @@ void UpdateInputTensorFromDevice(const std::vector<AnfNodePtr> &input_nodes,
     if (tensor_address != nullptr) {
       if (tensor_address->GetDeviceType() != device_context->GetDeviceType() ||
           tensor_address->format() != node_address->format()) {
+        runtime::Pipeline::Get().WaitForward();
         // malloc memory in a contiguous block.
         node_address->set_from_persistent_mem(tensor->is_parameter());
         node_address->SetNodeIndex(input_node, 0);
@@ -218,6 +219,7 @@ void CopyValueNodeDataToDevice(const KernelGraphPtr &graph, const device::Device
       continue;
     }
     auto shape = AnfAlgo::GetRuntimePaddingShape(value_node, 0);
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", "CopyValueNodeData", "");
     runtime::DeviceAddressUtils::CopyNoneTensorDataToDevice(device_context, kernel_tensor, shape);
   }
   MS_LOG(DEBUG) << "End";
@@ -586,8 +588,9 @@ void UpdateOutputShape(const std::vector<EdgePtr> &output_edges) {
     MS_EXCEPTION_IF_NULL(edge);
     const auto &kernel_tensor = edge->kernel_tensor_;
     MS_EXCEPTION_IF_NULL(kernel_tensor);
-    kernel_tensor->set_host_shape(kernel_tensor->host_info_exist() ? kernel_tensor->GetShapeVector()
-                                                                   : kernel_tensor->host_shape());
+    auto device_address = kernel_tensor->device_address();
+    MS_EXCEPTION_IF_NULL(device_address);
+    device_address->SetShapeVector(kernel_tensor->GetShapeVector());
   }
 }
 
@@ -720,7 +723,7 @@ void UpdateOutputDeviceInfo(const std::vector<EdgePtr> &edges, const CNodePtr &k
     MS_EXCEPTION_IF_NULL(kernel_tensor);
     const auto &device_address = kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(device_address);
-    kernel_tensor->set_host_shape(kernel_tensor->GetShapeVector());
+    device_address->SetShapeVector(kernel_tensor->GetShapeVector());
     device_address->SetSize(output_size_list[i]);
   }
 }
@@ -750,7 +753,7 @@ void UpdateAddressInfoByInputTensor(const OpCompilerInfoPtr &op_compiler_info, c
   new_kernel_tensor->set_device_ptr(nullptr);
   auto new_device_address = new_kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(new_device_address);
-  new_kernel_tensor->set_host_shape(shape);
+  new_device_address->SetShapeVector(shape);
   new_device_address->SetSize(tensor_size);
   new_device_address->set_from_persistent_mem(tensor->is_parameter());
 
@@ -852,13 +855,8 @@ void OpRunner::LaunchKernelTask(const runtime::KernelTaskType &task_type, Device
   MS_LOG(DEBUG) << "End";
 }
 
-DeviceContext *OpRunner::GetDeviceContext(const std::string &device_type) {
-  auto type_iter = device::device_name_to_type_map.find(device_type);
-  if (type_iter == device::device_name_to_type_map.end()) {
-    MS_LOG(EXCEPTION) << "Invalid device_type " << device_type;
-  }
-
-  auto index = static_cast<size_t>(type_iter->second);
+DeviceContext *OpRunner::GetDeviceContext(device::DeviceType device_type) {
+  auto index = static_cast<size_t>(device_type);
   auto cached_device_context = kDeviceContexts[index];
 
   if (cached_device_context != nullptr) {
@@ -869,7 +867,8 @@ DeviceContext *OpRunner::GetDeviceContext(const std::string &device_type) {
   std::unique_lock<std::mutex> lock(*kDeviceContextMutex);
 
   auto device_id = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type, device_id});
+  auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+    {device::GetDeviceNameByType(device_type), device_id});
   MS_EXCEPTION_IF_NULL(device_context);
   device_context->Initialize();
 
@@ -1026,6 +1025,7 @@ void DynamicOpRunner::UpdateInputDeviceAddress(const OpCompilerInfoPtr &op_compi
 
     const auto &new_device_address = input_edge->kernel_tensor_->device_address();
     if (device_address->GetDeviceType() != new_device_address->GetDeviceType()) {
+      runtime::Pipeline::Get().WaitForward();
       MS_LOG(DEBUG) << "Input tensor device address type:"
                     << device::GetDeviceNameByType(device_address->GetDeviceType()) << " but ir device address type:"
                     << device::GetDeviceNameByType(new_device_address->GetDeviceType());

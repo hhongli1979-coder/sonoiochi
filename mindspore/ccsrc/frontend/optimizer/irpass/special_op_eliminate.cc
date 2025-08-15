@@ -40,9 +40,11 @@
 #include "frontend/parallel/step_parallel_utils.h"
 #include "pipeline/jit/ps/parse/resolve.h"
 #include "frontend/parallel/graph_util/graph_utils.h"
+#include "utils/trace_info.h"
 #include "utils/tensor_construct_utils.h"
 #include "utils/ms_utils_secure.h"
 #include "ir/tensor_new.h"
+#include "ir/func_graph_flag.h"
 
 namespace mindspore {
 namespace opt {

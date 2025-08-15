@@ -53,8 +53,8 @@ install(
 
 install(
     TARGETS mindspore_core mindspore_ops mindspore_common mindspore_ms_backend mindspore_pyboost mindspore_pynative
-        mindspore_backend_manager mindspore_hardware mindspore_frontend mindspore_ops_kernel_common
-        mindspore_profiler mindspore_memory_pool mindspore_runtime_pipeline mindspore_dump mindspore_backend_common
+        mindspore_backend_manager mindspore_hardware_abstract mindspore_frontend mindspore_profiler
+        mindspore_memory_pool mindspore_runtime_pipeline mindspore_dump mindspore_backend_common
         mindspore_extension
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
@@ -90,12 +90,6 @@ if(ENABLE_GPU)
     install(
             TARGETS mindspore_gpu LIBRARY
             DESTINATION ${INSTALL_PLUGIN_DIR}
-            COMPONENT mindspore
-            NAMELINK_SKIP
-    )
-    install(
-            TARGETS mindspore_gpu_res_manager LIBRARY
-            DESTINATION ${INSTALL_PLUGIN_DIR}/gpu
             COMPONENT mindspore
             NAMELINK_SKIP
     )
@@ -174,11 +168,6 @@ if(ENABLE_CPU)
         COMPONENT mindspore
     )
     install(
-        TARGETS mindspore_cpu_res_manager
-        DESTINATION ${INSTALL_PLUGIN_DIR}/cpu
-        COMPONENT mindspore
-    )
-    install(
         TARGETS mindspore_ops_host LIBRARY
         DESTINATION ${INSTALL_PLUGIN_DIR}
         COMPONENT mindspore
@@ -244,6 +233,13 @@ if(ENABLE_D)
         )
         install(
                 TARGETS mindspore_extension_ascend_atb ARCHIVE
+                DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+                COMPONENT mindspore
+        )
+    endif()
+    if(EXISTS ${ASCEND_NNAL_ASDSIP_PATH})
+        install(
+                TARGETS mindspore_extension_ascend_asdsip ARCHIVE
                 DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
                 COMPONENT mindspore
         )
@@ -461,6 +457,7 @@ install(
         ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/base/type_id.h
         ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/base/types.h
         ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/base/shape_vector.h
+        ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/base/macros.h
     DESTINATION ${INSTALL_BASE_DIR}/include/mindapi/base
     COMPONENT mindspore)
 

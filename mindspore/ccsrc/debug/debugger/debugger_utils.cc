@@ -21,7 +21,7 @@
 #include <string>
 #include <vector>
 #include "ir/tensor_new.h"
-#include "backend/common/session/session_basic.h"
+#include "backend/common/kernel_graph/session_basic.h"
 #include "debug/data_dump/device_statistic/kernel_launcher.h"
 #include "debug/data_dump/tensor_info_collect.h"
 #include "debug/data_dump/tensor_statistic.h"
@@ -38,12 +38,12 @@
 #include "include/common/debug/common.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/config_manager.h"
-#include "common/kernel.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel.h"
 #include "proto/debug_graph.pb.h"
-#include "runtime/device/res_manager/hal_res_manager.h"
-#include "runtime/hardware/device_context.h"
-#include "runtime/hardware/device_context_manager.h"
-#include "runtime/device/res_manager/utils/utils.h"
+#include "runtime/hardware_abstract/device_context/device_context.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "runtime/hardware_abstract/utils.h"
+#include "runtime/hardware_abstract/stream/multi_stream_controller.h"
 
 constexpr int kFailure = 1;
 constexpr int kQint4ShapeModify = 2;
@@ -116,6 +116,8 @@ std::vector<size_t> GetValidDumpIndex(const CNodePtr &cnode, size_t index_size, 
   std::set<size_t> ignored_indexes_set(ignored_indexes.begin(), ignored_indexes.end());
   for (size_t index = 0; index < index_size; ++index) {
     if (ignored_indexes_set.find(index) != ignored_indexes_set.end()) {
+      MS_VLOG(VL_DUMP) << cnode->fullname_with_scope() << (is_input ? " input" : " output") << ", index " << index
+                       << " this tensor is set to be ignored, currently skipped.";
       continue;
     }
     if (index >= tensors.size()) {
@@ -135,6 +137,12 @@ std::vector<size_t> GetValidDumpIndex(const CNodePtr &cnode, size_t index_size, 
       MS_LOG(WARNING) << cnode->fullname_with_scope() << (is_input ? " input" : " output") << ", index " << index
                       << " deviceaddress is not contiguous. Dump currently does not support non-contiguous data and is "
                          "currently skipped.";
+      continue;
+    }
+    if (tensor->GetDeviceType() != device_context->GetDeviceType()) {
+      MS_LOG(WARNING) << cnode->fullname_with_scope() << (is_input ? " input" : " output") << ", index " << index
+                      << " tensor's target device(" << tensor->GetDeviceType() << ") is different from running device("
+                      << device_context->GetDeviceType() << "), currently skipped.";
       continue;
     }
     valid_indexes.push_back(index);

@@ -31,8 +31,8 @@
 #include "utils/llm_manager.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
-#include "runtime/hardware/device_context.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
 
 namespace mindspore {
 namespace ge_backend {
@@ -194,7 +194,7 @@ void DataPrepareActor::UpdateDynamicShapeAndSize(const AnfNodePtr &input_node, c
   MS_EXCEPTION_IF_NULL(input_param);
   auto device_address = AnfAlgo::GetMutableOutputAddr(input_node, 0, false);
   MS_EXCEPTION_IF_NULL(device_address);
-  if (!input_param->has_dynamic_shape() && !IsDynamic(device_address->host_shape())) {
+  if (!input_param->has_dynamic_shape() && !IsDynamic(device_address->GetShapeVector())) {
     return;
   }
 
@@ -930,7 +930,7 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
       if (device_tensor->GetDeviceType() != device::GetDeviceTypeByName(device_name)) {
         const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
           {backend_node, 0}, nullptr, device_tensor->GetSize(), device_tensor->format(), device_tensor->type_id(),
-          device_tensor->host_shape(), device_name, device_id);
+          device_tensor->GetShapeVector(), device_name, device_id);
         kernel_tensor->set_stream_id(device_tensor->stream_id());
         host_kernel_tensor = kernel_tensor;
         host_tensor_address = host_kernel_tensor->device_address();
@@ -1033,7 +1033,8 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
     MS_EXCEPTION_IF_NULL(kernel_tensors[0]);
     MS_EXCEPTION_IF_NULL(kernel_tensors[0]->device_address());
     auto host_tensor_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
-    if ((kernel_tensors[0]->device_address() == host_tensor_address) || (kernel_tensors[0]->IsPtrValid())) {
+    if (host_tensor_address == nullptr || (kernel_tensors[0]->device_address() == host_tensor_address) ||
+        (kernel_tensors[0]->IsPtrValid())) {
       continue;
     }
 
@@ -1042,9 +1043,9 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
     MS_LOG(INFO) << "Prepare device data for weight node by root graph parameter:"
                  << front_parameter->fullname_with_scope() << ", backend node:" << node->DebugString()
                  << ", device type:" << kernel_tensors[0]->GetDeviceType();
-    if (host_tensor_address == nullptr) {
-      tensor->set_device_address(kernel_tensors[0]->device_address());
+    if (host_tensor_address->GetDeviceType() != kernel_tensors[0]->device_address()->GetDeviceType()) {
       SyncTensorData(tensor, kernel_tensors[0]->device_address(), node, context, GraphExecutionStrategy::kPipeline);
+      tensor->set_device_address(kernel_tensors[0]->device_address());
     } else {
       if (host_tensor_address->GetSize() != kernel_tensors[0]->GetSize()) {
         MS_LOG(WARNING) << "Please check the size of parameter:" << front_parameter->fullname_with_scope()

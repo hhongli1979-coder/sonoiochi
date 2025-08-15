@@ -17,15 +17,21 @@
 #include <utility>
 #include <vector>
 #include <string>
+#include <unordered_map>
 #include <memory>
 #include "ir/tensor_new.h"
 #include "utils/ms_context.h"
-#include "runtime/device/res_manager/memory_manager.h"
+#include "runtime/hardware_abstract/memory_manager/memory_manager.h"
 
 #include "runtime/device/res_manager/tensor_array.h"
-#include "runtime/device/res_manager/utils/convert_tensor_utils.h"
-#include "runtime/hardware/device_context.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "include/common/convert_tensor_utils.h"
+#include "runtime/hardware_abstract/device_context/device_context.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "runtime/hardware_abstract/utils.h"
+#include "runtime/hardware_abstract/collective/collective_comm_lib_loader.h"
+#if defined(__linux__) && defined(WITH_BACKEND)
+#include "plugin/device/cpu/hal/hardware/ms_collective_comm_lib.h"
+#endif
 
 namespace mindspore {
 namespace device {
@@ -159,42 +165,145 @@ tensor::TensorPtr CPUResManager::GetSliceByPaddingShapeHandle(const tensor::Tens
   return tensor;
 }
 
-namespace {
-// Create user data content and set user data reference into device_address.
-void FillUserData(const UserDataPtr &user_data, DeviceAddress *device_address) {
-  MS_EXCEPTION_IF_NULL(user_data);
-  MS_EXCEPTION_IF_NULL(device_address);
-
-  // Save reference of user data in device address.
-  device_address->set_user_data(user_data);
-}
-}  // namespace
-
 DeviceAddressPtr CPUResManager::CreateDeviceAddress() const {
   auto device_address = std::make_shared<DeviceAddress>(nullptr, 0, kCPUDevice);
-  device_address->SetDeviceType(res_key_.device_name_);
-  device_address->set_device_id(res_key_.device_id_);
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  auto device_name = device::DeviceType::kCPU;
+  device_address->SetDeviceType(device_name);
+  device_address->set_device_id(device_id);
   return device_address;
 }
 
 DeviceAddressPtr CPUResManager::CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
                                                     const Format &format, TypeId type_id,
                                                     const std::string &device_name, uint32_t device_id,
-                                                    uint32_t stream_id, const UserDataPtr &user_data) const {
+                                                    uint32_t stream_id) const {
   auto real_device_id = device_id;
   if (device_name.empty()) {
-    real_device_id = res_key_.device_id_;
+    auto context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context);
+    auto id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    real_device_id = id;
     MS_LOG(DEBUG) << "Create device address with real device id: " << real_device_id;
   }
   auto device_address =
     std::make_shared<DeviceAddress>(ptr, size, shape_vector, format, type_id, kCPUDevice, real_device_id, stream_id);
 
-  if (user_data != nullptr) {
-    FillUserData(user_data, device_address.get());
-  }
-
   return device_address;
 }
+
+namespace {
+
+// clang-format off
+#define FOR_EACH_TYPE_BASE(M)                    \
+  M(kNumberTypeBool, bool)                       \
+  M(kNumberTypeUInt8, uint8_t)                   \
+  M(kNumberTypeInt4, int8_t)                     \
+  M(kNumberTypeInt8, int8_t)                     \
+  M(kNumberTypeInt16, int16_t)                   \
+  M(kNumberTypeInt32, int32_t)                   \
+  M(kNumberTypeInt64, int64_t)                   \
+  M(kNumberTypeUInt16, uint16_t)                 \
+  M(kNumberTypeUInt32, uint32_t)                 \
+  M(kNumberTypeUInt64, uint64_t)                 \
+  M(kNumberTypeFloat16, float16)                 \
+  M(kNumberTypeFloat32, float)                   \
+  M(kNumberTypeFloat64, double)                  \
+  M(kNumberTypeFloat8E4M3FN, float8_e4m3fn)      \
+  M(kNumberTypeFloat8E5M2, float8_e5m2)          \
+  M(kNumberTypeHiFloat8, hifloat8)               \
+  M(kNumberTypeComplex64, ComplexStorage<float>) \
+  M(kNumberTypeComplex128, ComplexStorage<double>)
+
+#ifndef KERNEL_EXECUTOR_ANDROID
+#define FOR_EACH_TYPE_EXTRA(M) M(kNumberTypeBFloat16, bfloat16)
+#else
+#define FOR_EACH_TYPE_EXTRA(M)
+#endif
+
+#define FOR_EACH_TYPE(M) \
+  FOR_EACH_TYPE_BASE(M)  \
+  FOR_EACH_TYPE_EXTRA(M)
+
+#define REGISTER_SIZE(address_type_id, address_type) { address_type_id, sizeof(address_type) },
+
+static const std::unordered_map<TypeId, size_t> kTypeSizeMap = {
+  FOR_EACH_TYPE(REGISTER_SIZE)
+};
+
+size_t GetTypeSize(TypeId tid) {
+  return kTypeSizeMap.at(tid);
+}
+
+template <typename T>
+using DstCopyFunc = void (*)(T *src_ptr, void *dst_ptr, size_t size);
+
+template <typename T>
+static const std::unordered_map<TypeId, DstCopyFunc<T>> g_dst_copy_map = {
+#define REGISTER_DST(dst_type_id, dst_type)                     \
+  {dst_type_id, +[](T *src_ptr, void *dst_ptr, size_t size) {   \
+    auto buf = static_cast<dst_type *>(dst_ptr);                \
+    return tensor::TransDataType<dst_type>(src_ptr, buf, size); \
+    }},
+  FOR_EACH_TYPE(REGISTER_DST)
+#undef REGISTER_DST
+};
+
+template <typename T>
+void CopyData(T *src_ptr, size_t size, void *dst_ptr, TypeId dst_type_id) {
+  auto &m = g_dst_copy_map<T>;
+  auto it = m.find(dst_type_id);
+  if (it == m.end()) {
+    MS_LOG(EXCEPTION) << "Cannot construct Tensor because of unsupported dst data type: " << dst_type_id << ".";
+  }
+  it->second(src_ptr, dst_ptr, size);
+}
+
+using SrcCopyFunc = std::function<void(void *src_ptr, void *dst_ptr, size_t size, TypeId dst_type_id)>;
+
+static const std::unordered_map<TypeId, SrcCopyFunc> g_src_copy_map = {
+#define REGISTER_SRC(src_type_id, src_type)                                          \
+  {src_type_id, +[](void *src_ptr, void *dst_ptr, size_t size, TypeId dst_type_id) { \
+    auto buf = static_cast<src_type *>(src_ptr);                                     \
+    return CopyData<src_type>(buf, size, dst_ptr, dst_type_id);                      \
+    }},
+  FOR_EACH_TYPE(REGISTER_SRC)
+#undef REGISTER_SRC
+};
+
+#undef FOR_EACH_TYPE
+#undef FOR_EACH_TYPE_BASE
+#undef FOR_EACH_TYPE_EXTRA
+#undef REGISTER_SIZE
+// clang-format on
+
+void CopyData(const DeviceAddress *src_device_address, const DeviceAddress *dst_device_address) {
+  MS_EXCEPTION_IF_NULL(src_device_address);
+  MS_EXCEPTION_IF_NULL(dst_device_address);
+
+  TypeId src_type_id = src_device_address->type_id();
+  TypeId dst_type_id = dst_device_address->type_id();
+  auto src_size = src_device_address->GetSize() / GetTypeSize(src_type_id);
+  auto dst_size = dst_device_address->GetSize() / GetTypeSize(dst_type_id);
+  if (src_size != dst_size) {
+    MS_LOG(EXCEPTION) << "Not same shape in device address:" << src_device_address->ToString()
+                      << " and:" << dst_device_address->ToString();
+  }
+
+  void *src_ptr = src_device_address->GetMutablePtr();
+  void *dst_ptr = dst_device_address->GetMutablePtr();
+  MS_EXCEPTION_IF_NULL(src_ptr);
+  MS_EXCEPTION_IF_NULL(dst_ptr);
+
+  auto it = g_src_copy_map.find(src_type_id);
+  if (it == g_src_copy_map.end()) {
+    MS_LOG(EXCEPTION) << "Unsupported conversion from " << src_type_id << " to " << dst_type_id;
+  }
+  it->second(src_ptr, dst_ptr, src_size, dst_type_id);
+}
+}  // namespace
 
 bool CPUResManager::SyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
                              size_t stream_id) const {
@@ -262,9 +371,9 @@ bool CPUResManager::AsyncCopy(const DeviceSyncPtr &dst_device_sync, const Device
   } else if (dst_type_id == kNumberTypeInt64 && src_type_id == kNumberTypeInt32) {
     IntToLong(dst_ptr, src_ptr, dst_device_address->GetSize() / sizeof(int64_t));
   } else {
-    MS_LOG(ERROR) << "Types not match. src type: " << TypeIdLabel(src_type_id)
+    MS_LOG(DEBUG) << "Types not match. src type: " << TypeIdLabel(src_type_id)
                   << ", dst type: " << TypeIdLabel(dst_type_id) << " device_address:" << dst_device_address << " !";
-    return false;
+    CopyData(src_device_address, dst_device_address);
   }
   return true;
 }
@@ -284,6 +393,33 @@ bool CPUResManager::Copy(void *dst, const void *src, uint64_t size, CopyType kin
   }
   return true;
 }
+
+bool CPUResManager::LoadCollectiveCommLib() {
+  bool using_mpi = common::UseMPI();
+  if (using_mpi) {
+    std::string mpi_comm_lib_name = "libmpi_collective.so";
+    auto loader = std::make_shared<CollectiveCommLibLoader>(mpi_comm_lib_name);
+    MS_EXCEPTION_IF_NULL(loader);
+    if (!loader->Initialize()) {
+      MS_LOG(EXCEPTION) << "Failed to load mpi collective library.";
+    }
+
+    void *collective_comm_lib_handle = loader->collective_comm_lib_ptr();
+    MS_EXCEPTION_IF_NULL(collective_comm_lib_handle);
+
+    auto instance_func = DlsymFuncObj(communication_lib_instance, collective_comm_lib_handle);
+    collective_comm_lib_ = instance_func();
+    MS_EXCEPTION_IF_NULL(collective_comm_lib_);
+  } else {
+#if defined(__linux__) && defined(WITH_BACKEND)
+    collective_comm_lib_ = &MsCollectiveCommLib::GetInstance();
+    MS_EXCEPTION_IF_NULL(collective_comm_lib_);
+#endif
+  }
+  return true;
+}
+
+CollectiveCommunicationLib *CPUResManager::collective_comm_lib() const { return collective_comm_lib_; }
 
 MS_REGISTER_HAL_COPY_FUNC(
   DeviceType::kCPU, ([](const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync, size_t stream_id) {
@@ -319,7 +455,6 @@ MS_REGISTER_HAL_COPY_FUNC(
     MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
     return host_context->device_res_manager_->Copy(dst, src, size, device::CopyType::kD2H, stream_id);
   }));
-MS_REGISTER_HAL_RES_MANAGER(kCPUDevice, DeviceType::kCPU, CPUResManager);
 
 REGISTER_DEVICE_PTR_DELETER_MAKER(device::DeviceType::kCPU, ([](void *ptr, bool from_mem_pool) {
                                     if (ptr != nullptr && from_mem_pool) {

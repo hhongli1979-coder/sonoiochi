@@ -38,7 +38,7 @@
 #include "runtime/graph_scheduler/graph_parameter_store.h"
 #include "runtime/graph_scheduler/graph_scheduler.h"
 #include "runtime/graph_scheduler/graph_capture/graph_capture_manager.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "include/common/runtime_conf/runtime_conf.h"
 #include "include/common/runtime_conf/thread_bind_core.h"
 #include "runtime/pipeline/pipeline.h"
@@ -46,7 +46,7 @@
 #include "debug/profiler/profiler.h"
 #include "actor/actormgr.h"
 #include "async/async.h"
-#include "common/device_address.h"
+#include "include/runtime/hardware_abstract/kernel_base/device_address.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/parallel_context.h"
@@ -58,7 +58,7 @@
 #include "utils/ms_context.h"
 #include "utils/profile.h"
 #include "utils/phase.h"
-#include "common/common_utils.h"
+#include "include/runtime/hardware_abstract/kernel_base/common_utils.h"
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
 #include "include/backend/distributed/cluster/topology/compute_graph_node.h"
 #endif
@@ -243,36 +243,6 @@ bool CheckInputOptimizeCondition(const GraphCompilerInfo &graph_compiler_info) {
     MS_EXCEPTION_IF_NULL(graph);
     if (!graph->enable_input_optimize()) {
       MS_LOG(DEBUG) << "Disable input optimize.";
-      return false;
-    }
-  }
-
-  auto IsVirtualSummaryKernel = [](const CNodePtr &kernel) {
-    MS_EXCEPTION_IF_NULL(kernel);
-    if (!AnfUtils::IsRealKernel(kernel)) {
-      auto name = common::AnfAlgo::GetCNodeName(kernel);
-      return name == "ScalarSummary" || name == "TensorSummary" || name == "ImageSummary" || name == "HistogramSummary";
-    }
-    return false;
-  };
-
-  auto IsKernelNotSupportKbkSubGraphMode = [&IsVirtualSummaryKernel](const CNodePtr &kernel) {
-    MS_EXCEPTION_IF_NULL(kernel);
-    return IsVirtualSummaryKernel(kernel);
-  };
-
-  for (const auto &graph : graphs) {
-    MS_EXCEPTION_IF_NULL(graph);
-    auto topo_nodes = TopoSort(graph->get_return());
-    if (std::any_of(topo_nodes.begin(), topo_nodes.end(), [&](const AnfNodePtr &node) {
-          MS_EXCEPTION_IF_NULL(node);
-          if (!node->isa<CNode>()) {
-            return false;
-          }
-          auto kernel = node->cast<CNodePtr>();
-          return IsKernelNotSupportKbkSubGraphMode(kernel);
-        })) {
-      MS_LOG(DEBUG) << "Summary node is not supported, enable input optimize failed.";
       return false;
     }
   }
@@ -1740,6 +1710,19 @@ bool IsRootGraphParameter(const AnfNodePtr &input_node, const KernelGraphPtr &gr
          root_graph_parameters.end();
 }
 
+void SetSummaryInputUserCount(const std::map<std::string, std::pair<AnfNodePtr, int>> &summary_nodes,
+                              const AnfNodePtr input_node, size_t real_outer_idx, size_t real_inner_idx) {
+  MS_EXCEPTION_IF_NULL(input_node);
+  auto cur_graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+  auto iter =
+    std::find_if(summary_nodes.begin(), summary_nodes.end(), [&input_node, &real_inner_idx](const auto &pair) {
+      return pair.second.first == input_node && pair.second.second == SizeToInt(real_inner_idx);
+    });
+  if (iter != summary_nodes.end()) {
+    (void)cur_graph_parameter_store->SetUserCnt(real_outer_idx, real_inner_idx, SIZE_MAX);
+  }
+}
+
 void GraphScheduler::BuildGraphParameterStore(const GraphCompilerInfo &graph_compiler_info) {
   ParameterStore &parameterStore = ParameterStore::GetInstance();
   auto cur_graph_parameter_store = parameterStore.GetGraphParameterStore();
@@ -1749,6 +1732,8 @@ void GraphScheduler::BuildGraphParameterStore(const GraphCompilerInfo &graph_com
     MS_EXCEPTION_IF_NULL(graph);
     const std::vector<AnfNodePtr> &input_nodes = graph->input_nodes();
     const auto &root_parameters = graph_compiler_info.origin_parameters_order_;
+    bool exist_summary = graph->summary_node_exist();
+    auto summary_nodes = graph->summary_nodes();
 
     for (size_t j = 0; j < input_nodes.size(); j++) {
       const auto &input_node = input_nodes[j];
@@ -1814,6 +1799,9 @@ void GraphScheduler::BuildGraphParameterStore(const GraphCompilerInfo &graph_com
                     << " for front node:" << front_node_with_index.first->DebugString()
                     << " index:" << front_node_with_index.second << " position:" << real_outer_idx
                     << " kernel tensor:" << cur_kernel_tensor->ToString();
+      if (exist_summary) {
+        SetSummaryInputUserCount(summary_nodes, input_node, real_outer_idx, real_inner_idx);
+      }
     }
   }
   control_node_scheduler_.BuildGraphParameterStoreForControlNode(graph_compiler_info, memory_manager_aid_);
@@ -3564,7 +3552,7 @@ void GraphScheduler::PersistDeviceTensorForValueNode(const AnfNodePtr &value_nod
 
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {value_node, 0}, nullptr, device_tensor->GetSize(), device_tensor->format(), device_tensor->type_id(),
-      old_kernel_tensor->host_shape(), device_context->device_context_key().device_name_,
+      old_kernel_tensor->GetShapeVector(), device_context->device_context_key().device_name_,
       device_context->device_context_key().device_id_);
     kernel_tensor->set_stream_id(device_tensor->stream_id());
     const auto &other_type_device_tensor = kernel_tensor->device_address();
@@ -3618,7 +3606,7 @@ void GraphScheduler::PersistDeviceTensorForParameter(const AnfNodePtr &parameter
                      << ", type:" << device_context->GetDeviceType();
         const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
           {parameter, 0}, nullptr, device_tensor->GetSize(), device_tensor->format(), device_tensor->type_id(),
-          old_kernel_tensor->host_shape(), device_context->device_context_key().device_name_,
+          old_kernel_tensor->GetShapeVector(), device_context->device_context_key().device_name_,
           device_context->device_context_key().device_id_);
         kernel_tensor->set_stream_id(device_tensor->stream_id());
         const auto &other_type_device_tensor = kernel_tensor->device_address();
@@ -3642,7 +3630,7 @@ void GraphScheduler::PersistDeviceTensorForParameter(const AnfNodePtr &parameter
 
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {parameter, 0}, nullptr, device_tensor->GetSize(), device_tensor->format(), device_tensor->type_id(),
-      old_kernel_tensor->host_shape(), device_context->device_context_key().device_name_,
+      old_kernel_tensor->GetShapeVector(), device_context->device_context_key().device_name_,
       device_context->device_context_key().device_id_);
     kernel_tensor->set_stream_id(device_tensor->stream_id());
     const auto &other_type_device_tensor = kernel_tensor->device_address();
@@ -3716,8 +3704,8 @@ void GraphScheduler::PersistDeviceTensorForRootGraphControlNode(const GraphCompi
 
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {backend_node, index}, nullptr, sub_device_tensor->GetSize(), sub_device_tensor->format(),
-      sub_device_tensor->type_id(), sub_kernel_tensor->host_shape(), device_context->device_context_key().device_name_,
-      device_context->device_context_key().device_id_);
+      sub_device_tensor->type_id(), sub_kernel_tensor->GetShapeVector(),
+      device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
     MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
     kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(backend_node));
     const auto &new_device_tensor = kernel_tensor->device_address();

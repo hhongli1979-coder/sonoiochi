@@ -23,14 +23,14 @@
 #include <map>
 #include <regex>
 #include "include/backend/debug/data_dump/dump_json_parser.h"
-#include "backend/common/session/session_basic.h"
+#include "backend/common/kernel_graph/session_basic.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/debug/data_dump/e2e_dump.h"
 #include "include/common/utils/config_manager.h"
 #include "include/common/debug/env_config_parser.h"
 #include "include/common/utils/comm_manager.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/debug/anf_dump_utils.h"
 #ifdef ENABLE_DEBUGGER

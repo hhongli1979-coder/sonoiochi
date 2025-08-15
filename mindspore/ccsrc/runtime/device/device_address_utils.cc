@@ -29,14 +29,15 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "ir/tensor.h"
 #include "ir/tensor_new.h"
-#include "common/device_address.h"
-#include "include/backend/kernel_info.h"
+#include "include/runtime/hardware_abstract/kernel_base/device_address.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_info.h"
 #include "include/backend/py_execute_utils.h"
 #include "include/common/utils/ms_device_shape_transfer.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "runtime/pynative/op_runner.h"
 #include "runtime/graph_scheduler/scheduler_helper.h"
 #include "runtime/pynative/op_executor.h"
+#include "runtime/hardware_abstract/utils.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "frontend/ir/tensor_py.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
@@ -348,7 +349,8 @@ std::vector<KernelTensorPtr> DeviceAddressUtils::CreateKernelTensorForTensorValu
   const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
     {value_node, output_idx}, nullptr, tensor_size, output_format, output_type_id, {},
     device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
-  kernel_tensor->set_host_shape(kernel_tensor->GetShapeVector());
+  MS_EXCEPTION_IF_NULL(kernel_tensor->device_address());
+  kernel_tensor->device_address()->SetShapeVector(kernel_tensor->GetShapeVector());
   kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(value_node));
   device::DeviceAddressPtr address = kernel_tensor->device_address();
   MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(value_node) << " addr:" << address
@@ -538,7 +540,7 @@ void DeviceAddressUtils::CreateKernelOutputDeviceAddress(const DeviceContext *de
       if (kernel_info->kernel_mod() != nullptr && kernel_info->kernel_mod()->need_user_data()) {
         user_data = std::make_shared<UserData>();
         user_data->set(kSyncUserDataHandler,
-                       std::make_shared<device::DeviceAddress::SyncUserDataHandler>(pyexecute::UserDataToRawMemory));
+                       std::make_shared<kernel::KernelTensor::SyncUserDataHandler>(pyexecute::UserDataToRawMemory));
         user_data->set(kGetValueByUserDataHandler,
                        std::make_shared<ValuePtr (*)(const UserDataPtr &)>(pyexecute::GetValueFromUserData));
         graph->set_has_kernel_need_user_data(true);
@@ -981,10 +983,13 @@ void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_co
     MS_LOG(DEBUG) << "Already have device address of tensor " << tensor->id();
     return;
   }
+
+  // Not type_cast from python scalar or tuple.
+  if (tensor->source_type() == ops::OP_DTYPE::DT_BEGIN) {
+    runtime::Pipeline::Get().WaitForward();
+  }
   MS_LOG(DEBUG) << "Input tensor device type is " << tensor_address->GetDeviceType()
                 << " but current device context is " << device_context->GetDeviceType();
-  // Avoid multithread
-  runtime::Pipeline::Get().WaitForward();
 
   auto tensor_size = LongToSize(tensor->DataNBytes());
   const auto &format = GetFormatByTensorShape(device_context, tensor->shape());
@@ -993,7 +998,7 @@ void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_co
     device_context->device_context_key().device_name_, device_context->device_context_key().device_id_, stream_id);
 
   MS_EXCEPTION_IF_NULL(device_address);
-  device_address->set_host_shape(tensor->shape());
+  device_address->SetShapeVector(tensor->shape());
   device_address->set_from_persistent_mem(tensor->is_parameter());
   device_address->set_new_ref_count(SIZE_MAX);
 
@@ -1091,7 +1096,7 @@ KernelTensorPtr DeviceAddressUtils::CreateInputKernelTensor(const DeviceContext 
     if (device_address->GetPtr() != nullptr) {
       auto kernel_tensor = std::make_shared<KernelTensor>(shape, type, nullptr);
       kernel_tensor->set_device_address(device_address);
-      kernel_tensor->set_host_shape(tensor->shape());
+      device_address->SetShapeVector(tensor->shape());
       MS_LOG(DEBUG) << "Input tensor already have address " << device_address.get() << " and device Ptr "
                     << device_address->GetPtr() << ", kernel tensor info: " << kernel_tensor->ToString();
       return kernel_tensor;
@@ -1224,7 +1229,7 @@ void DeviceAddressUtils::CreateOutputTensorAddress(const DeviceContext *device_c
       nullptr, tensor_size, tensor->shape(), format, tensor->data_type(),
       device_context->device_context_key().device_name_, device_context->device_context_key().device_id_, stream_id);
     MS_EXCEPTION_IF_NULL(device_address);
-    device_address->set_host_shape(tensor->shape());
+    device_address->SetShapeVector(tensor->shape());
     tensor->set_device_address(device_address);
     device_address->set_new_ref_count(SIZE_MAX);
     MS_LOG(DEBUG) << "Create output tensor device address " << device_address << " for " << i
@@ -1242,7 +1247,7 @@ void DeviceAddressUtils::CreateOutputTensorAddress(const DeviceContext *device_c
     nullptr, size, output_tensor->shape(), format, output_tensor->data_type(),
     device_context->device_context_key().device_name_, device_context->device_context_key().device_id_, stream_id);
   MS_EXCEPTION_IF_NULL(device_address);
-  device_address->set_host_shape(output_tensor->shape());
+  device_address->SetShapeVector(output_tensor->shape());
   output_tensor->set_device_address(device_address);
   MS_LOG(DEBUG) << "Create output tensor device address " << device_address << "the output, Shape: "
                 << static_cast<int64_t>(size / GetTypeByte(TypeIdToType(output_tensor->data_type())))
@@ -1358,11 +1363,9 @@ void DeviceAddressUtils::ConvertContiguousTensorSync(const tensor::TensorPtr &te
 device::DeviceAddressPtr DeviceAddressUtils::ConvertContiguousDeviceAddress(
   const DeviceContext *input_device_context, const device::DeviceAddressPtr &old_device_address, bool is_sync) {
   MS_EXCEPTION_IF_NULL(old_device_address);
-
-  const DeviceContext *device_context =
-    input_device_context == nullptr
-      ? runtime::OpRunner::GetDeviceContext(device::GetDeviceNameByType(old_device_address->GetDeviceType()))
-      : input_device_context;
+  const DeviceContext *device_context = input_device_context == nullptr
+                                          ? runtime::OpRunner::GetDeviceContext(old_device_address->GetDeviceType())
+                                          : input_device_context;
   MS_EXCEPTION_IF_NULL(device_context);
   auto stream_id = device_context->device_res_manager_->GetCurrentStreamId();
 

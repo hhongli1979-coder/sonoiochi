@@ -16,6 +16,8 @@
 #include "runtime/device/res_manager/utils/convert_tensor_utils.h"
 #include <complex>
 #include <vector>
+#include "base/float8_e4m3fn.h"
+#include "utils/shape_utils.h"
 namespace mindspore {
 namespace device {
 void HalfToFloat(void *dst, const void *src, size_t elem_num) {

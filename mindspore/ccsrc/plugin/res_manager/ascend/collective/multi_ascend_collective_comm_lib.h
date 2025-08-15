@@ -26,9 +26,9 @@
 #include <dlfcn.h>
 #include <libgen.h>
 #endif
-#include "runtime/collective/collective_communication_lib.h"
-#include "runtime/collective/collective_comm_lib_loader.h"
-#include "runtime/collective/communication_group.h"
+#include "runtime/hardware_abstract/collective/collective_communication_lib.h"
+#include "runtime/hardware_abstract/collective/collective_comm_lib_loader.h"
+#include "runtime/hardware_abstract/collective/communication_group.h"
 #include "plugin/res_manager/ascend/collective/multi_ascend_communication_group.h"
 #include "plugin/res_manager/ascend/collective/ascend_collective_comm_lib.h"
 #include "plugin/res_manager/ascend/collective/dvm_collective_comm_lib.h"
@@ -51,6 +51,8 @@ class EXPORT_WRAPPER MultiAscendCollectiveCommLib : public CollectiveCommunicati
   bool isGroupWithinLocalMachine(const std::vector<uint32_t> &group_ranks);
 
   bool Initialize(uint32_t global_rank, uint32_t global_rank_size, uint32_t local_rank_id) override;
+
+  bool Finalize() override;
 
   bool CreateCommunicationGroup(const std::string &group_name, const std::vector<uint32_t> &group_ranks,
                                 uint32_t local_group_rank, uint32_t local_group_size,

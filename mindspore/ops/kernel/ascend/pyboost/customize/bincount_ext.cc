@@ -32,18 +32,19 @@ int64_t ConvertTensorToInt64(const TensorPtr &tensor) {
   if (tensor == nullptr) {
     MS_LOG(EXCEPTION) << "Bincount ops receive null tensor.";
   }
+  auto tensor_cpu = tensor->cpu();
   auto data_type = tensor->data_type_c();
   switch (data_type) {
     case kNumberTypeInt8:
-      return static_cast<int64_t>(*(static_cast<const int8_t *>(tensor->data_c())));
+      return static_cast<int64_t>(*(static_cast<const int8_t *>(tensor_cpu->data_c())));
     case kNumberTypeInt16:
-      return static_cast<int64_t>(*(static_cast<const int16_t *>(tensor->data_c())));
+      return static_cast<int64_t>(*(static_cast<const int16_t *>(tensor_cpu->data_c())));
     case kNumberTypeInt32:
-      return static_cast<int64_t>(*(static_cast<const int32_t *>(tensor->data_c())));
+      return static_cast<int64_t>(*(static_cast<const int32_t *>(tensor_cpu->data_c())));
     case kNumberTypeInt64:
-      return static_cast<int64_t>(*(static_cast<const int64_t *>(tensor->data_c())));
+      return static_cast<int64_t>(*(static_cast<const int64_t *>(tensor_cpu->data_c())));
     case kNumberTypeUInt8:
-      return static_cast<int64_t>(*(static_cast<const uint8_t *>(tensor->data_c())));
+      return static_cast<int64_t>(*(static_cast<const uint8_t *>(tensor_cpu->data_c())));
     default:
       MS_LOG(EXCEPTION) << "Unsupported input data type: " << data_type;
   }
@@ -58,9 +59,9 @@ tensor::TensorPtr BincountExtAscendCustomize(const std::shared_ptr<OpRunner> &op
 
   // Check if null tensor
   if (!(input_tensor->DataDim() == 1 && input_tensor->DataSize() == 0)) {
-    auto min_op = CREATE_PYBOOST_OP(Min, op->device_context()->device_context_key_.device_name_);
+    auto min_op = CREATE_PYBOOST_OP(Min, device::DeviceType::kAscend);
     auto min_tensor = min_op->Call(input_tensor);
-    auto max_op = CREATE_PYBOOST_OP(Max, op->device_context()->device_context_key_.device_name_);
+    auto max_op = CREATE_PYBOOST_OP(Max, device::DeviceType::kAscend);
     auto max_tensor = max_op->Call(input_tensor);
 
     // Get min value in input tensors

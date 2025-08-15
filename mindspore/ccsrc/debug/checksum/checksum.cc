@@ -21,9 +21,10 @@
 #include "ir/tensor_new.h"
 #include "debug/checksum/checksum_kernel.h"
 #include "debug/checksum/checksum_mgr.h"
-#include "runtime/hardware/device_context.h"
-#include "runtime/hardware/device_context_manager.h"
-#include "runtime/device/res_manager/hal_res_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "runtime/hardware_abstract/utils.h"
+#include "runtime/hardware_abstract/stream/multi_stream_controller.h"
 
 namespace mindspore {
 namespace checksum {

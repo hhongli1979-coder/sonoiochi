@@ -21,7 +21,7 @@
 #include "mindspore/ops/op_def/framework_op_name.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
-#include "common/device_tensor_store.h"
+#include "include/runtime/hardware_abstract/kernel_base/device_tensor_store.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
 #include "include/common/utils/anfalgo.h"
@@ -34,9 +34,10 @@
 #include "runtime/graph_scheduler/actor/kernel_async_resize_actor.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
 #include "runtime/device/device_address_utils.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "runtime/graph_scheduler/pipeline/runtime_pipeline.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "utils/ms_exception.h"
 
 namespace mindspore {
 namespace runtime {
@@ -890,11 +891,12 @@ void UpdateDynamicShapeAndSize(tensor::Tensor *input_tensor, const KernelTensorP
 
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   MS_EXCEPTION_IF_NULL(graph_parameter_store);
-  if (!IsDynamic(kernel_tensor->host_shape()) && !graph_parameter_store->IsPositionDynamic(outer_index, inner_index)) {
+  if (!IsDynamic(kernel_tensor->GetShapeVector()) &&
+      !graph_parameter_store->IsPositionDynamic(outer_index, inner_index)) {
     MS_LOG(DEBUG) << "No need to update dynamic shape and size, host shape dynamic is "
-                  << IsDynamic(kernel_tensor->host_shape()) << ", graph parameter store outer index: " << outer_index
-                  << ", inner index: " << inner_index << ", dynamic is "
-                  << graph_parameter_store->IsPositionDynamic(outer_index, inner_index);
+                  << IsDynamic(kernel_tensor->GetShapeVector())
+                  << ", graph parameter store outer index: " << outer_index << ", inner index: " << inner_index
+                  << ", dynamic is " << graph_parameter_store->IsPositionDynamic(outer_index, inner_index);
     return;
   }
 
@@ -1028,8 +1030,7 @@ void PrepareParameterWithCopy(const std::pair<KernelWithIndex, size_t> &paramete
     auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
       {device::GetDeviceNameByType(device_type), MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
     auto new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress();
-    auto new_kernel_tensor =
-      std::make_shared<kernel::KernelTensor>(new_device_tensor, shape, type, nullptr, ShapeVector{});
+    auto new_kernel_tensor = std::make_shared<kernel::KernelTensor>(new_device_tensor, shape, type, nullptr);
     new_kernel_tensor->set_size(LongToSize(tensor->DataNBytes()));
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
       << "Refresh store device tensor, from: " << new_device_tensor.get() << ", to null,"
@@ -1075,14 +1076,21 @@ void CheckInputSize(const KernelTensorPtr &kernel_tensor, Tensor *tensor, size_t
     MS_EXCEPTION_IF_NULL(kernel_tensor);
     MS_EXCEPTION_IF_NULL(tensor);
     auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
-    if (!graph_parameter_store->IsPositionDynamic(outer_index, inner_index) &&
-        (kernel_tensor->format() == DEFAULT_FORMAT || kernel_tensor->format() == ND)) {
-      MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
-        << "Outer index: " << outer_index << ", inner index: " << inner_index << ", dynamic is "
-        << graph_parameter_store->IsPositionDynamic(outer_index, inner_index) << kernel_tensor->ToString();
-      if (kernel_tensor->tensor_storage_info() == nullptr && kernel_tensor->size() != tensor->Size()) {
-        MS_LOG(ERROR) << "The tensor size " << tensor->Size() << " is different from kernel tensor size "
-                      << kernel_tensor->size();
+    if (!graph_parameter_store->IsPositionDynamic(outer_index, inner_index)) {
+      DeviceTensorPtr device_tensor;
+      if (kernel_tensor->device_address() != nullptr) {
+        device_tensor = kernel_tensor->device_address();
+      } else {
+        device_tensor = graph_parameter_store->GetReleasedCheckInfo(outer_index, inner_index);
+      }
+      // The input size for static shape and normal format remains unchanged.
+      if (device_tensor && device_tensor->GetTensorStorageInfo() == nullptr &&
+          (kernel::GetFormatFromStrToEnum(device_tensor->format()) == DEFAULT_FORMAT ||
+           kernel::GetFormatFromStrToEnum(device_tensor->format()) == ND) &&
+          device_tensor->size() != tensor->Size()) {
+        MS_LOG(ERROR) << "The tensor size " << tensor->Size() << " is different from device tensor size "
+                      << device_tensor->size() << ", outer index: " << outer_index << ", inner index: " << inner_index
+                      << kernel_tensor->ToString();
       }
     }
   }

@@ -27,7 +27,6 @@
 
 #include "include/backend/mem_reuse/mem_pool_util.h"
 #include "include/common/utils/utils.h"
-#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace device {
@@ -101,7 +100,7 @@ MemBuf *MemBufAllocator::Malloc(size_t size) {
     return MapAndSplitMemBuf(candidate, size);
   }
   // 2. Try to search available buf, free and eager free buf.
-  candidate = SearchAvaliableMemBuf(size);
+  candidate = SearchAvailableMemBuf(size);
   if (MS_UNLIKELY(candidate != nullptr)) {
     return candidate;
   }
@@ -116,8 +115,8 @@ MemBuf *MemBufAllocator::Malloc(size_t size) {
   return nullptr;
 }
 
-inline MemBuf *MemBufAllocator::SearchAvaliableMemBuf(size_t size) {
-  if (!enable_eager_free_) {
+inline MemBuf *MemBufAllocator::SearchAvailableMemBuf(size_t size) {
+  if (!enable_eager_free_ || MS_UNLIKELY(is_customized_)) {
     return nullptr;
   }
   // Search from back to front, because the free mem buf is sorted by size.
@@ -232,8 +231,9 @@ MemBuf *MemBufAllocator::MallocExpandBlock(size_t size) {
   if (mem_block == nullptr) {
     return nullptr;
   }
-  MemBuf *candidate = new MemBuf(mem_block->size_, mem_block->addr_, mem_block->stream_id_, mem_block,
-                                 enable_eager_free_ ? MemBufStatus::kMemBufEagerFree : MemBufStatus::kMemBufIdle);
+  MemBuf *candidate = new MemBuf(
+    mem_block->size_, mem_block->addr_, mem_block->stream_id_, mem_block,
+    MS_LIKELY(!is_customized_) && enable_eager_free_ ? MemBufStatus::kMemBufEagerFree : MemBufStatus::kMemBufIdle);
   if (candidate->size_ < size) {
     if (candidate->status_ == MemBufStatus::kMemBufIdle) {
       (void)free_mem_bufs_.emplace(candidate);
@@ -249,7 +249,7 @@ MemBuf *MemBufAllocator::MallocExpandBlock(size_t size) {
 
 void MemBufAllocator::Initialize(size_t size) {
   MS_LOG(INFO) << "Initialize allocator : " << BriefInfo() << " with size : " << size << ".";
-  if (enable_eager_free_) {
+  if (enable_eager_free_ || MS_UNLIKELY(is_customized_)) {
     MS_LOG(INFO) << "Skip initialization of allocator, since vmm is enabled.";
     return;
   }
@@ -464,7 +464,12 @@ void AbstractDynamicMemPool::ReleaseDeviceRes() {
     const auto &allocator = stream_id_allocator.second;
     allocator->ReleaseDeviceRes();
   }
+  for (const auto &customized_allocator : customized_allocators_) {
+    const auto &allocator = customized_allocator.second;
+    allocator->ReleaseDeviceRes();
+  }
   stream_id_allocators_.clear();
+  customized_allocators_.clear();
   stream_pair_mem_bufs_.clear();
   mem_stat_.Reset();
 }
@@ -502,17 +507,18 @@ DeviceMemPtr AbstractDynamicMemPool::AllocTensorMem(size_t size, bool from_persi
 std::pair<MemBuf *, MemBufAllocator *> AbstractDynamicMemPool::AllocMemBuf(size_t align_size, bool from_persistent_mem,
                                                                            uint32_t stream_id) {
   auto allocator = GetMemBufAllocator(align_size, from_persistent_mem, stream_id);
+
   auto mem_buf = allocator->Malloc(align_size);
   if (MS_UNLIKELY(mem_buf == nullptr)) {
     // Enable malloc from another allocator when from_persistent_mem is true and vmm is not enabled.
-    if (!enable_vmm_ && from_persistent_mem) {
+    if (!enable_vmm_ && from_persistent_mem && MS_LIKELY(!enable_custom_allocator_)) {
       auto common_allocator = GetMemBufAllocator(align_size, false, stream_id);
       mem_buf = common_allocator->Malloc(align_size);
       allocator = common_allocator;
     }
 
     if (MS_UNLIKELY(mem_buf == nullptr)) {
-      if (IsEnableEagerFree() || enable_vmm_) {
+      if ((enable_vmm_ || IsEnableEagerFree()) && MS_LIKELY(!enable_custom_allocator_)) {
         WaitPipelineHelper();
         if (!SyncAllStreams()) {
           MS_LOG(INTERNAL_EXCEPTION) << "Sync all streams failed.";
@@ -524,7 +530,7 @@ std::pair<MemBuf *, MemBufAllocator *> AbstractDynamicMemPool::AllocMemBuf(size_
       if (MS_UNLIKELY(mem_buf == nullptr)) {
         mem_buf = allocator->MallocExpandBlock(align_size);
         if (MS_UNLIKELY(mem_buf == nullptr)) {
-          if (MS_LIKELY(!from_persistent_mem)) {
+          if (MS_LIKELY(!from_persistent_mem) && MS_LIKELY(!enable_custom_allocator_)) {
             // Common pool expand block failed, try to malloc from persistent pool.
             auto persistent_allocator = GetMemBufAllocator(align_size, true, stream_id);
             mem_buf = persistent_allocator->Malloc(align_size);
@@ -558,7 +564,7 @@ std::vector<DeviceMemPtr> AbstractDynamicMemPool::AllocContinuousTensorMem(const
   size_t total_size = std::accumulate(size_list.begin(), size_list.end(), static_cast<size_t>(0));
   // Pre-alloc the one whole piece memory.
   auto device_addr = AbstractDynamicMemPool::AllocTensorMem(total_size, false, false, stream_id);
-  if (!device_addr) {
+  if (device_addr == nullptr) {
     return device_addr_list;
   }
 
@@ -632,11 +638,25 @@ bool AbstractDynamicMemPool::DoFreeTensorMem(const DeviceMemPtr &device_addr) {
 }
 
 MemBufAllocator *AbstractDynamicMemPool::GetMemBufAllocator(size_t size, bool from_persistent_mem, uint32_t stream_id) {
-  auto key = std::make_pair(from_persistent_mem, stream_id);
+  const AllocatorInfo key{stream_id, from_persistent_mem, UseSmallPool(size, from_persistent_mem)};
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "Get allocator, " << key.ToString() << ".";
+
   MemBufAllocatorPtr allocator = nullptr;
+  // Enable malloc from custom allocator when enable_custom_allocator_ is true
+  if (MS_UNLIKELY(enable_custom_allocator_)) {
+    auto &&it = customized_allocators_.find(stream_id);
+    if (it == customized_allocators_.end()) {
+      allocator = GenerateCustomAllocator(stream_id);
+      (void)customized_allocators_.emplace(stream_id, allocator);
+    } else {
+      allocator = it->second;
+    }
+    return allocator.get();
+  }
+
   auto &&it = stream_id_allocators_.find(key);
   if (it == stream_id_allocators_.end()) {
-    allocator = GenerateAllocator(from_persistent_mem, stream_id);
+    allocator = GenerateAllocator(key);
     (void)stream_id_allocators_.emplace(key, allocator);
   } else {
     allocator = it->second;
@@ -739,8 +759,12 @@ std::vector<MemBuf *> AbstractDynamicMemPool::DoFreePartTensorMems(const std::ve
   return mem_bufs;
 }
 
-MemBufAllocatorPtr AbstractDynamicMemPool::GenerateAllocator(bool is_persistent, uint32_t stream_id) {
-  MS_LOG(INFO) << "Generate allocator, is persistent : " << is_persistent << ", stream id : " << stream_id << ".";
+MemBufAllocatorPtr AbstractDynamicMemPool::GenerateAllocator(const AllocatorInfo &allocator_key) {
+  const auto is_persistent = allocator_key.from_persistent_mem;
+  const auto stream_id = allocator_key.stream_id;
+  const auto is_small = allocator_key.use_small_pool;
+
+  MS_LOG(INFO) << "Generate allocator, " << allocator_key.ToString() << ".";
   std::function<MemBlock *(size_t)> mem_block_expander = [&, is_persistent = is_persistent,
                                                           stream_id = stream_id](size_t size) {
     size_t block_size = CalMemBlockAllocSize(size, is_persistent);
@@ -755,7 +779,7 @@ MemBufAllocatorPtr AbstractDynamicMemPool::GenerateAllocator(bool is_persistent,
     MS_LOG(INFO) << "Malloc mem block, is enable eager free : " << IsEnableEagerFree()
                  << ", is enable vmm : " << IsEnableVmm() << ", size : " << size << ", block size : " << block_size
                  << ".";
-    if (IsEnableEagerFree() || IsEnableVmm()) {
+    if (IsEnableVmm() || IsEnableEagerFree()) {
       // Virtual address is unlimited.
       auto eager_free_size = std::max(block_size, static_cast<size_t>(total_mem_size()));
       alloc_size = AllocDeviceMemByEagerFree(eager_free_size, &addr);
@@ -791,7 +815,7 @@ MemBufAllocatorPtr AbstractDynamicMemPool::GenerateAllocator(bool is_persistent,
   };
 
   return std::make_shared<MemBufAllocator>(mem_block_expander, mem_block_cleaner, mem_mapper, mem_eager_freer,
-                                           IsEnableEagerFree() || IsEnableVmm(), is_persistent, stream_id);
+                                           IsEnableVmm() || IsEnableEagerFree(), is_persistent, stream_id, is_small);
 }
 
 // Element in vector : <memory_stream_id, addr>
@@ -1015,10 +1039,8 @@ std::string AbstractDynamicMemPool::DynamicMemPoolStateInfo() const {
     ss << "\tIn used mem buf info for " << allocator->BriefInfo() << ", mem_bufs size : " << mem_bufs.size() << "\n";
   }
 
-  for (const auto &stream_id_allocator : stream_id_allocators_) {
-    ss << "stream id : " << stream_id_allocator.first.second << ", is persistent : " << stream_id_allocator.first.first
-       << "\n";
-    ss << stream_id_allocator.second->DumpStateInfo();
+  for (const auto &[key, buf_allocator_ptr] : stream_id_allocators_) {
+    ss << key.ToString() << "\n" << buf_allocator_ptr->DumpStateInfo();
   }
 
   size_t other_used_size = 0;
@@ -1061,10 +1083,8 @@ void AbstractDynamicMemPool::DumpDynamicMemPoolDebugInfo() {
     }
   }
 
-  for (const auto &stream_id_allocator : stream_id_allocators_) {
-    ss << "stream id : " << stream_id_allocator.first.second << ", is persistent : " << stream_id_allocator.first.first
-       << "\n";
-    ss << stream_id_allocator.second->DumpDebugInfo();
+  for (const auto &[key, buf_allocator_ptr] : stream_id_allocators_) {
+    ss << key.ToString() << "\n" << buf_allocator_ptr->DumpDebugInfo();
   }
 
   // Write info file.
@@ -1117,12 +1137,20 @@ size_t AbstractDynamicMemPool::ReleaseFreeBlocks() {
   return release_free_size;
 }
 
+size_t AbstractDynamicMemPool::ReleaseCustomFreeBlocks() {
+  size_t release_free_size = 0;
+  for (auto &customized_allocator : customized_allocators_) {
+    release_free_size += customized_allocator.second->ReleaseFreeBlocks();
+  }
+  return release_free_size;
+}
+
 // The statistics information.
 size_t AbstractDynamicMemPool::TotalMemStatistics() const {
   if (IsEnableVmm()) {
-    return GetVmmUsedMemSize();
+    return GetVmmUsedMemSize() + mem_stat_.custom_alloc_size_;
   }
-  return mem_stat_.alloc_size_;
+  return mem_stat_.alloc_size_ + mem_stat_.custom_alloc_size_;
 }
 
 size_t AbstractDynamicMemPool::TotalUsedMemStatistics() const { return mem_stat_.used_size_; }
@@ -1141,12 +1169,15 @@ size_t AbstractDynamicMemPool::MaxMemReservedStatistics() const { return mem_sta
 
 size_t AbstractDynamicMemPool::ActualPeakStatistics() const {
   if (IsEnableVmm()) {
-    return GetVmmUsedMemSize();
+    return GetVmmUsedMemSize() + mem_stat_.custom_alloc_size_;
   }
 
   size_t peak_size = 0;
   for (auto &stream_id_allocator : stream_id_allocators_) {
     peak_size += stream_id_allocator.second->ActualPeakSize();
+  }
+  for (auto &customized_allocator : customized_allocators_) {
+    peak_size += customized_allocator.second->ActualPeakSize();
   }
   return peak_size;
 }
@@ -1155,11 +1186,11 @@ std::unordered_map<std::string, std::size_t> AbstractDynamicMemPool::BlockCounts
   LockGuard lock(lock_);
   size_t persistent_block_count = 0;
   size_t common_block_count = 0;
-  for (const auto &iter : stream_id_allocators_) {
-    if (iter.first.first) {
-      persistent_block_count += iter.second->mem_blocks_.size();
+  for (const auto &[allocator_info, allocator_ptr] : stream_id_allocators_) {
+    if (allocator_info.from_persistent_mem) {
+      persistent_block_count += allocator_ptr->mem_blocks_.size();
     } else {
-      common_block_count += iter.second->mem_blocks_.size();
+      common_block_count += allocator_ptr->mem_blocks_.size();
     }
   }
   std::unordered_map<std::string, size_t> block_counts;
@@ -1180,9 +1211,9 @@ std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>
 AbstractDynamicMemPool::CommonMemBlocksInfoStatistics() const {
   LockGuard lock(lock_);
   std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> block_infos;
-  for (const auto &iter : stream_id_allocators_) {
-    if (!iter.first.first) {
-      const auto &mem_blocks = iter.second->mem_blocks_;
+  for (const auto &[allocator_info, allocator_ptr] : stream_id_allocators_) {
+    if (!allocator_info.from_persistent_mem) {
+      const auto &mem_blocks = allocator_ptr->mem_blocks_;
       for (const auto mem_block : mem_blocks) {
         std::unordered_map<std::string, size_t> block_info;
         block_info[kBlockMemorySize] = mem_block->size_;
@@ -1198,9 +1229,9 @@ std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>
 AbstractDynamicMemPool::PersistentMemBlocksInfoStatistics() const {
   LockGuard lock(lock_);
   std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> block_infos;
-  for (const auto &iter : stream_id_allocators_) {
-    if (iter.first.first) {
-      const auto &mem_blocks = iter.second->mem_blocks_;
+  for (const auto &[allocator_info, allocator_ptr] : stream_id_allocators_) {
+    if (allocator_info.from_persistent_mem) {
+      const auto &mem_blocks = allocator_ptr->mem_blocks_;
       for (const auto mem_block : mem_blocks) {
         std::unordered_map<std::string, size_t> block_info;
         block_info[kBlockMemorySize] = mem_block->size_;
@@ -1214,7 +1245,8 @@ AbstractDynamicMemPool::PersistentMemBlocksInfoStatistics() const {
 
 void AbstractDynamicMemPool::ResetMaxMemReserved() {
   LockGuard lock(lock_);
-  mem_stat_.iter_alloc_peak_size_ = IsEnableVmm() ? GetVmmUsedMemSize() : mem_stat_.alloc_size_;
+  mem_stat_.iter_alloc_peak_size_ = IsEnableVmm() ? GetVmmUsedMemSize() + mem_stat_.custom_alloc_size_
+                                                  : mem_stat_.alloc_size_ + mem_stat_.custom_alloc_size_;
 }
 
 void AbstractDynamicMemPool::ResetMaxMemAllocated() {

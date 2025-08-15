@@ -51,6 +51,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "ir/func_graph_flag.h"
 
 namespace mindspore {
 namespace abstract {
@@ -748,15 +749,16 @@ AbstractBasePtr InferImplMakeSlice(const AnalysisEnginePtr &, const PrimitivePtr
           MS_EXCEPTION(TypeError) << "The input tensor of the MakeSlice operator must contain only one element,"
                                   << "but " << value->ToString() << " has " << value->DataSize() << " elements.";
         }
+        auto value_cpu = value->cpu();
         MS_EXCEPTION_IF_NULL(tensor_dtype);
         if (tensor_dtype->isa<Bool>()) {
-          auto *bool_value = static_cast<bool *>(value->data_c());
+          auto *bool_value = static_cast<bool *>(value_cpu->data_c());
           slice_args.push_back(MakeValue((static_cast<int64_t>(*bool_value)))->ToAbstract());
         } else if (tensor_dtype == kInt64) {
-          auto *int_value = static_cast<int64_t *>(value->data_c());
+          auto *int_value = static_cast<int64_t *>(value_cpu->data_c());
           slice_args.push_back(MakeValue((*int_value))->ToAbstract());
         } else if (tensor_dtype == kInt32) {
-          auto *int_value = static_cast<int32_t *>(value->data_c());
+          auto *int_value = static_cast<int32_t *>(value_cpu->data_c());
           slice_args.push_back(MakeValue((*int_value))->ToAbstract());
         } else {
           MS_EXCEPTION(TypeError) << "The input tensor type of the MakeSlice operator must be int or bool, but got "

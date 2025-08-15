@@ -21,7 +21,7 @@
 #include <utility>
 #include <memory>
 #include <string>
-#include "runtime/hardware/device_context.h"
+#include "runtime/hardware_abstract/device_context/device_context.h"
 #include "runtime/pipeline/task/task.h"
 
 namespace mindspore {
@@ -83,7 +83,7 @@ class AmlAicoreDetectTask : public runtime::AsyncTask {
   std::promise<int> p_;
 };
 
-int StressDetectKernel(const device::DeviceContext *device_context);
+int StressDetectKernel();
 inline std::string GetLibAscendMLName() { return "/lib64/libascend_ml.so"; }
 constexpr const char *kNameAmlAicoreDetectOnline = "AmlAicoreDetectOnline";
 }  // namespace pyboost

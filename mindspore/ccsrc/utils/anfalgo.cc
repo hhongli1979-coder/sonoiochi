@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <map>
 #include <numeric>
+#include <queue>
 #include <set>
 #include <complex>
 #include "mindapi/base/shape_vector.h"
@@ -34,10 +35,12 @@
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/arithmetic_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
+#include "base/float8_e4m3fn.h"
 #include "ops_utils/op_utils.h"
 #include "ops/op_def.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
+#include "include/common/utils/convert_utils.h"
 #include "include/common/utils/utils.h"
 #include "utils/shape_utils.h"
 #include "utils/trace_base.h"
@@ -47,7 +50,7 @@
 #include "utils/ms_context.h"
 #include "frontend/ir/primitive_py.h"
 #include "frontend/ir/tensor_py.h"
-#include "common/kernel_build_info.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_build_info.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
@@ -64,6 +67,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_u.h"
+#include "ir/func_graph_flag.h"
 
 namespace mindspore {
 namespace common {
@@ -3059,6 +3063,15 @@ bool AnfAlgo::IsMonadType(const TypeId &type_id) {
     return true;
   }
   return false;
+}
+
+bool AnfAlgo::IsFusion(const CNodePtr &cnode) {
+  return HasNodeAttr(kAttrFusion, cnode) && GetNodeAttr<int64_t>(cnode, kAttrFusion) > 0;
+}
+
+bool AnfAlgo::IsRecompute(const CNodePtr &cnode) {
+  auto attr_dup = cnode->GetAttr(kAttrDuplicated);
+  return attr_dup != nullptr && GetValue<bool>(attr_dup);
 }
 }  // namespace common
 }  // namespace mindspore

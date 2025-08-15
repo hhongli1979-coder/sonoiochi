@@ -21,7 +21,7 @@
 #include <memory>
 #include <vector>
 #include <string>
-#include "runtime/collective/collective_communication_lib.h"
+#include "runtime/hardware_abstract/collective/collective_communication_lib.h"
 #include "plugin/res_manager/ascend/collective/ascend_communication_group.h"
 
 #ifndef EXPORT_WRAPPER
@@ -43,6 +43,8 @@ class EXPORT_WRAPPER AscendCollectiveCommLib : public CollectiveCommunicationLib
   static AscendCollectiveCommLib &GetInstance();
 
   bool Initialize(uint32_t global_rank, uint32_t global_rank_size, uint32_t local_rank_id) override;
+
+  bool Finalize() override;
 
   bool InitializeHccl();
 

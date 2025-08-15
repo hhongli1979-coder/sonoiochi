@@ -15,10 +15,10 @@
  */
 #include <utility>
 #include "runtime/pynative/op_executor.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "utils/ms_context.h"
 #include "include/common/pybind_api/api_register.h"
-#include "runtime/device/res_manager/multi_stream_controller.h"
+#include "runtime/hardware_abstract/stream/multi_stream_controller.h"
 
 namespace mindspore {
 namespace {
@@ -28,9 +28,9 @@ int CleanTdtChannel() {
   MS_EXCEPTION_IF_NULL(device_ctx);
   device_ctx->Initialize();
   MS_EXCEPTION_IF_NULL(device_ctx);
-  MS_EXCEPTION_IF_NULL(device_ctx->device_res_manager_);
+  MS_EXCEPTION_IF_NULL(device_ctx->GetKernelExecutor());
   device::DeviceContextManager::GetInstance().SyncAllStreams();
-  return device_ctx->device_res_manager_->CleanTdtChannel();
+  return device_ctx->GetKernelExecutor()->CleanTdtChannel();
 }
 }  // namespace
 

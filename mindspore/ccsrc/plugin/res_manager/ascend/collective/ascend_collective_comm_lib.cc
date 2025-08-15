@@ -18,7 +18,7 @@
 #include "include/common/utils/utils.h"
 #include "plugin/res_manager/ascend/hccl_adapter/hccl_adapter.h"
 #include "plugin/device/ascend/kernel/hccl/hcom_util.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "utils/convert_utils_base.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
@@ -187,6 +187,25 @@ bool AscendCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_r
   local_rank_id_ = local_rank_id;
   initialized_ = true;
   finalized_ = false;
+  return true;
+}
+
+bool AscendCollectiveCommLib::Finalize() {
+  if (!initialized_ || finalized_.load()) {
+    return true;
+  }
+
+  for (const auto &group : groups_) {
+    CHECK_IF_NULL(group.second);
+    if (!group.second->Finalize()) {
+      return false;
+    }
+  }
+
+  groups_.clear();
+  group_hccl_comm_map_.clear();
+  initialized_ = false;
+  finalized_ = true;
   return true;
 }
 
