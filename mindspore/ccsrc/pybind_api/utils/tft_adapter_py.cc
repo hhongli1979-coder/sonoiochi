@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2024-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,6 +15,7 @@
  */
 
 #include <vector>
+#include "include/common/utils/tft_parser.h"
 #include "include/common/pybind_api/api_register.h"
 #include "include/common/runtime_conf/runtime_env.h"
 #include "include/backend/debug/tft_adapter/tft_wait_sem.h"
@@ -269,6 +270,11 @@ void RePreLaunchSendRecv(int32_t device_id) {
   MS_LOG(WARNING) << "Pre-launch send recv success";
 }
 
+void RegisterConfig(const py::object &configs) {
+  MS_EXCEPTION_IF_NULL(TFTParser::GetInstance());
+  TFTParser::GetInstance()->RegisterConfig(configs);
+}
+
 void RegTFT(py::module *m) {
   (void)m->def("_stop_device", &mindspore::StopDevice, "Stop the device.");
   (void)m->def("_repair_device", &mindspore::UceMemRepair, "Repair the device.");
@@ -295,5 +301,6 @@ void RegTFT(py::module *m) {
   (void)m->def("set_is_reboot_node", &SetIsRebootNode, "Set reboot node flag for arf.");
   (void)m->def("check_is_arf", &GetIsArf, "Get arf flag.");
   (void)m->def("set_is_arf", &SetIsArf, "Set arf flag.");
+  (void)m->def("tft_register_config", &RegisterConfig, "Register all configs.");
 }
 }  // namespace mindspore
