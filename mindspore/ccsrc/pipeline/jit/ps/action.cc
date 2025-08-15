@@ -67,6 +67,7 @@
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
+#include "utils/trace_info.h"
 #include "utils/phase.h"
 #include "utils/compile_config.h"
 #include "load_mindir/infer_mindir.h"
@@ -93,6 +94,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "ir/func_graph_flag.h"
 
 namespace mindspore {
 namespace pipeline {

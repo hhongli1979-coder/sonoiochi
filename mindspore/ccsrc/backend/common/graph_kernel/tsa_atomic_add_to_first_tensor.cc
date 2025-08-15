@@ -22,10 +22,12 @@
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/kernel_graph.h"
-#include "common/kernel.h"
+#include "include/backend/kernel_info.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel.h"
 #include "kernel/framework_utils.h"
 #include "backend/common/graph_kernel/graph_kernel_helper.h"
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
+#include "ir/func_graph_flag.h"
 
 namespace mindspore::graphkernel {
 constexpr auto kTsaInputIndex = 2;

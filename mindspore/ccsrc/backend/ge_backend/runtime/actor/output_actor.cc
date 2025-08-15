@@ -16,9 +16,10 @@
 
 #include "backend/ge_backend/runtime/actor/output_actor.h"
 #include "utils/ms_context.h"
+#include "include/common/utils/convert_utils.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
-#include "runtime/hardware/device_context.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
 
 #include "ir/tensor_new.h"
 namespace mindspore {
@@ -494,7 +495,9 @@ void OutputActor::UpdateOutputDeviceAddress() {
                     << " device type:" << tensor_device_address->GetDeviceType();
       // Move the device ptr from device_tensor to tensor_device_address.
       device_tensor->Swap(tensor_device_address.get());
-      tensor_device_address->set_user_data(device_tensor->user_data());
+      if (output_kernel_tensors_[i]->user_data()) {
+        tensor->CloneUserData(*(output_kernel_tensors_[i]->user_data()));
+      }
     }
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
       MarkTensorAsOutput, GetAID().Name(), device::GetDeviceNameByType(device_tensor->GetDeviceType()),

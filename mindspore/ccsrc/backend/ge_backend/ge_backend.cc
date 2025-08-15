@@ -28,11 +28,13 @@
 #include "backend/ge_backend/utils/device_address_utils.h"
 #include "include/common/utils/ms_device_shape_transfer.h"
 #include "include/common/utils/config_manager.h"
+#include "include/common/utils/convert_utils.h"
 #include "debug/profiler/profiling.h"
 #include "debug/profiler/profiler.h"
-#include "common/device_address.h"
+#include "include/runtime/hardware_abstract/kernel_base/device_address.h"
 #include "utils/file_utils.h"
 #include "utils/info.h"
+#include "utils/trace_info.h"
 #ifndef ENABLE_SECURITY
 #include "backend/ge_backend/dump/hook_debugger.h"
 #include "backend/ge_backend/dump/deprecated_env.h"
@@ -72,6 +74,7 @@
 #include "plugin/res_manager/ascend/hccl_adapter/hccl_adapter.h"
 #include "plugin/res_manager/ascend/collective/ascend_collective_comm_lib.h"
 #include "plugin/res_manager/ascend/collective/hccl_watch_dog_thread.h"
+#include "ir/func_graph_flag.h"
 
 namespace mindspore {
 namespace backend {
@@ -145,7 +148,7 @@ bool IsTupleOutputOfAnyType(const abstract::AbstractBasePtr &abstract, const ten
     return false;
   }
   auto device_tensor = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
-  return device_tensor != nullptr && device_tensor->user_data() == nullptr && tensor->base_shape_ptr() != nullptr &&
+  return device_tensor != nullptr && tensor->base_shape_ptr() != nullptr &&
          tensor->base_shape_ptr()->isa<abstract::SequenceShape>();
 }
 
@@ -1436,7 +1439,6 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
       // create new device_address because they may have same ptr but different shape
       auto device_address = output_node_tensor_map[output_addr->pointer_ref_count()];
       tensor_device_address->set_pointer_ref_count(device_address->pointer_ref_count());
-      tensor_device_address->set_need_sync_user_data(device_address->need_sync_user_data());
     } else {
       output_node_tensor_map[output_addr->pointer_ref_count()] = tensor_device_address;
       MS_LOG(DEBUG) << "Swap from device tensor:" << output_addr->ToString()
@@ -1444,6 +1446,7 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
                     << ", output node:" << output_node->fullname_with_scope() << " output index:" << idx
                     << " in funcgraph:" << func_graph->ToString();
       output_addr->Swap(tensor_device_address.get());
+      kernel_tensor->set_managed_by_somas(output_kernel_tensor->managed_by_somas());
     }
 
     MS_LOG(DEBUG) << "Create device tensor:" << tensor_device_address << ", size: " << kernel_tensor->size()

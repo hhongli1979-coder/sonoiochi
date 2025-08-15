@@ -29,6 +29,7 @@
 #include "include/common/utils/ms_device_shape_transfer.h"
 #include "include/common/debug/anf_dump_utils.h"
 #include "include/common/debug/common.h"
+#include "include/common/utils/convert_utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "utils/ms_context.h"
@@ -37,7 +38,7 @@
 #include "include/backend/debug/data_dump/tensor_stat_dump.h"
 #include "include/backend/debug/common/csv_writer.h"
 #include "abstract/utils.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "debug/debugger/debugger_utils.h"
 #ifdef ENABLE_DEBUGGER
 #include "ops/op_def.h"

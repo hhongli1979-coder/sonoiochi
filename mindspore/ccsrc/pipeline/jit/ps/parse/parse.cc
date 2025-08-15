@@ -41,6 +41,7 @@
 #include "utils/compile_config.h"
 #include "utils/interpret_node_recorder.h"
 #include "utils/profile.h"
+#include "utils/trace_info.h"
 #include "pipeline/jit/ps/debug/trace.h"
 #include "ir/cell.h"
 #include "include/common/amp/amp.h"
@@ -56,6 +57,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_w.h"
+#include "ir/func_graph_flag.h"
 
 namespace mindspore {
 namespace parse {

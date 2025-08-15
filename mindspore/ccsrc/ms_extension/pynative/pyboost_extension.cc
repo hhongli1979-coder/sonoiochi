@@ -23,7 +23,7 @@
 #include "utils/stream_guard.h"
 #include "ms_extension/common/tensor.h"
 #include "mindspore/ccsrc/include/common/utils/tensor_utils.h"
-#include "mindspore/ccsrc/runtime/hardware/device_context.h"
+#include "runtime/hardware_abstract/device_context/device_context.h"
 #include "mindspore/ccsrc/runtime/pynative/op_runner.h"
 #include "mindspore/core/include/utils/ms_utils.h"
 #include "mindspore/ccsrc/runtime/device/device_address_utils.h"
@@ -58,14 +58,15 @@ MemBlock::MemBlock(const mindspore::device::DeviceContext *device_context, size_
 
 MemBlock::~MemBlock() { device_context_->device_res_manager_->FreeMemory(ptr_); }
 
-std::string GetDeviceTarget() {
-  auto msctx = mindspore::MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(msctx);
-  return msctx->get_param<std::string>(mindspore::MsCtxParam::MS_CTX_DEVICE_TARGET);
-}
+mindspore::device::DeviceType GetDeviceTarget() { return mindspore::DeviceManagerConf::GetInstance()->device_type(); }
 }  // namespace inner
 
 namespace pynative {
+PyboostRunner::PyboostRunner(const std::string &op_name) {
+  _op_name_ = op_name;
+  _device_context_ = mindspore::runtime::OpRunner::GetDeviceContext(inner::GetDeviceTarget());
+}
+
 void PyboostRunner::Run(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs) {
   _inputs_ = inputs;
   _outputs_ = outputs;
@@ -73,7 +74,6 @@ void PyboostRunner::Run(const std::vector<Tensor> &inputs, const std::vector<Ten
 }
 
 void PyboostRunner::_Run() {
-  _device_context_ = mindspore::runtime::OpRunner::GetDeviceContext(inner::GetDeviceTarget());
   this->_PrepareStream();
   this->_PrepareDeviceAddress();
   PyBoostUtils::DispatchRun(std::make_shared<mindspore::runtime::PyBoostDeviceTask>([runner = shared_from_this()]() {

@@ -41,7 +41,7 @@
 #include "mindspore/ccsrc/pyboost/auto_generate/silent_check_v3.h"
 #include "mindspore/ccsrc/pyboost/auto_generate/square.h"
 #include "mindspore/ccsrc/pyboost/op_register.h"
-#include "common/kernel.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel.h"
 #include "mindapi/base/shape_vector.h"
 #include "mindapi/base/type_id.h"
 #include "op_def/op_name.h"
@@ -207,13 +207,13 @@ bool IsCheckTypeSupported(const TensorPtr &input_tensor) {
 bool DynamicSilentChecker::IsNpuAsdEnable() { return IsAsdEnable(); }
 
 CheckObject::CheckObject() {
-  norm_op_ = CREATE_PYBOOST_OP(Norm, kAscendDevice);
+  norm_op_ = CREATE_PYBOOST_OP(Norm, device::DeviceType::kAscend);
   if (HasApiSilentCheckV3()) {
-    square_op_ = CREATE_PYBOOST_OP(Square, kAscendDevice);
-    inplace_copy_op_ = CREATE_PYBOOST_OP(InplaceCopy, kAscendDevice);
-    silent_check_v3_op_ = CREATE_PYBOOST_OP(SilentCheckV3, kAscendDevice);
+    square_op_ = CREATE_PYBOOST_OP(Square, device::DeviceType::kAscend);
+    inplace_copy_op_ = CREATE_PYBOOST_OP(InplaceCopy, device::DeviceType::kAscend);
+    silent_check_v3_op_ = CREATE_PYBOOST_OP(SilentCheckV3, device::DeviceType::kAscend);
   } else {
-    silent_check_op_ = CREATE_PYBOOST_OP(SilentCheckV2, kAscendDevice);
+    silent_check_op_ = CREATE_PYBOOST_OP(SilentCheckV2, device::DeviceType::kAscend);
   }
 }
 

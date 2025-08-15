@@ -55,8 +55,8 @@
 #include "backend/ms_backend/graph_partition.h"
 #include "backend/backend_manager/backend_manager.h"
 #include "runtime/device/res_manager/utils/utils.h"
-#include "runtime/hardware/device_context.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "include/backend/distributed/init.h"
 #include "debug/profiler/profiling.h"
 #include "debug/profiler/profiler.h"
@@ -195,13 +195,8 @@ kernel::PyExecuteOutputUserDataPtr GetUserDataFromAddress(const py::object &res)
   if (tensor::IsTensorPy(res)) {
     auto res_tensor = tensor::ConvertToTensor(res);
     MS_EXCEPTION_IF_NULL(res_tensor);
-    if (res_tensor->device_address() != nullptr) {
-      auto tensor_address = std::dynamic_pointer_cast<DeviceTensor>(res_tensor->device_address());
-      MS_LOG(DEBUG) << "res tensor_address:" << tensor_address;
-      MS_EXCEPTION_IF_NULL(tensor_address);
-      if (tensor_address->user_data() != nullptr) {
-        return tensor_address->user_data()->get<kernel::PyExecuteOutputUserData>(kernel::PyExecuteOutputUserData::key);
-      }
+    if (res_tensor->has_user_data(kernel::PyExecuteOutputUserData::key)) {
+      return res_tensor->GetUserData().get<kernel::PyExecuteOutputUserData>(kernel::PyExecuteOutputUserData::key);
     }
   }
   return nullptr;

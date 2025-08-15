@@ -31,6 +31,7 @@
 #include "ir/graph_utils.h"
 #include "utils/log_adapter.h"
 #include "utils/compile_config.h"
+#include "utils/trace_info.h"
 #include "pipeline/jit/ps/debug/trace.h"
 #include "pipeline/jit/ps/fallback.h"
 #include "include/common/fallback.h"
@@ -40,6 +41,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "ir/func_graph_flag.h"
 
 namespace mindspore {
 namespace abstract {

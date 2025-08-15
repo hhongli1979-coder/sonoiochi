@@ -18,7 +18,7 @@
 #include <stack>
 #include <memory>
 #include <string>
-#include "common/oplib/oplib.h"
+#include "include/runtime/hardware_abstract/kernel_base/oplib/oplib.h"
 #include "pipeline/jit/ps/pipeline.h"
 #include "pipeline/jit/ps/executor/graph_executor_py.h"
 #include "pipeline/jit/ps/executor/jit_executor_py.h"
@@ -43,7 +43,7 @@
 #include "include/backend/distributed/init.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "include/backend/distributed/cluster/tcp_store.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "runtime/collective/collective_communication_lib.h"
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 #include "frontend/parallel/tensor_layout/tensor_transform.h"
@@ -355,6 +355,7 @@ PYBIND11_MODULE(_c_expression, m) {
   (void)m.def("reset_op_id_with_offset", &mindspore::pipeline::ResetOpIdWithOffset, "Reset Operator Id With Offset");
   (void)m.def("init_hccl", &mindspore::pipeline::InitHccl, "Init Hccl");
   (void)m.def("finalize_hccl", &mindspore::pipeline::FinalizeHccl, "Finalize Hccl");
+  (void)m.def("_finalize_collective", &mindspore::distributed::FinalizeCollective, "Finalize Collective");
   (void)m.def("get_hccl_rank_id", &mindspore::pipeline::GetHcclRankId, "Get Hccl Rank Id");
   (void)m.def("get_hccl_rank_size", &mindspore::pipeline::GetHcclRankSize, "Get Hccl Rank Size");
   (void)m.def("verify_inputs_signature", &mindspore::pipeline::VerifyInputSignature, "Verify input signature.");
@@ -670,7 +671,6 @@ PYBIND11_MODULE(_c_expression, m) {
     (void)iterators.attr("_cleanup")();
     MS_LOG(INFO) << "End release dataset handles.";
 #endif
-    mindspore::pipeline::FinalizeCluster();
 
     // only in case that c++ calling python interface, ClearResAtexit should be called.
     if (mindspore::python_adapter::IsPythonEnv()) {
@@ -722,9 +722,10 @@ PYBIND11_MODULE(_c_expression, m) {
          "Switch network interface card between the primary and the secondary NIC.");
 
   (void)py::class_<TCPStoreClient, std::shared_ptr<TCPStoreClient>>(m, "TCPStoreClient")
-    .def_static("get_instance", &TCPStoreClient::instance, "Get TCPStore Client instance.")
+    .def(py::init<const std::string &, int64_t, bool, int64_t, int64_t, bool>())
     .def("get", &TCPStoreClient::GetKey, "Get key.")
     .def("set", &TCPStoreClient::SetKey, "Set key.")
+    .def("add", &TCPStoreClient::AddKey, "Add key.")
     .def("delete_key", &TCPStoreClient::DeleteKey, "Delete key.");
 
   (void)py::class_<PSContext, std::shared_ptr<PSContext>>(m, "PSContext")

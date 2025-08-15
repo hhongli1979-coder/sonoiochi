@@ -40,6 +40,7 @@
 #include "utils/log_adapter.h"
 #include "utils/ordered_map.h"
 #include "utils/ordered_set.h"
+#include "utils/trace_info.h"
 #include "base/effect_info.h"
 #include "abstract/abstract_value.h"
 #include "pipeline/jit/ps/debug/trace.h"
@@ -56,6 +57,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_u.h"
+#include "ir/func_graph_flag.h"
 
 namespace mindspore {
 namespace pipeline {

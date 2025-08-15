@@ -16,11 +16,14 @@
 
 #include "backend/ge_backend/runtime/actor/control_flow/control_actor.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
+#include "include/common/utils/convert_utils.h"
+#include "include/backend/kernel_info.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "utils/profile.h"
 #include "utils/ms_context.h"
-#include "runtime/hardware/device_context.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "utils/ms_exception.h"
 
 namespace mindspore {
 namespace ge_backend {

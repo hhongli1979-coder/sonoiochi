@@ -29,11 +29,11 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "ir/tensor.h"
 #include "ir/tensor_new.h"
-#include "common/device_address.h"
+#include "include/runtime/hardware_abstract/kernel_base/device_address.h"
 #include "include/backend/kernel_info.h"
 #include "include/backend/py_execute_utils.h"
 #include "include/common/utils/ms_device_shape_transfer.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "runtime/pynative/op_runner.h"
 #include "runtime/graph_scheduler/scheduler_helper.h"
 #include "runtime/pynative/op_executor.h"
@@ -539,7 +539,7 @@ void DeviceAddressUtils::CreateKernelOutputDeviceAddress(const DeviceContext *de
       if (kernel_info->kernel_mod() != nullptr && kernel_info->kernel_mod()->need_user_data()) {
         user_data = std::make_shared<UserData>();
         user_data->set(kSyncUserDataHandler,
-                       std::make_shared<device::DeviceAddress::SyncUserDataHandler>(pyexecute::UserDataToRawMemory));
+                       std::make_shared<kernel::KernelTensor::SyncUserDataHandler>(pyexecute::UserDataToRawMemory));
         user_data->set(kGetValueByUserDataHandler,
                        std::make_shared<ValuePtr (*)(const UserDataPtr &)>(pyexecute::GetValueFromUserData));
         graph->set_has_kernel_need_user_data(true);
@@ -982,10 +982,13 @@ void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_co
     MS_LOG(DEBUG) << "Already have device address of tensor " << tensor->id();
     return;
   }
+
+  // Not type_cast from python scalar or tuple.
+  if (tensor->source_type() == ops::OP_DTYPE::DT_BEGIN) {
+    runtime::Pipeline::Get().WaitForward();
+  }
   MS_LOG(DEBUG) << "Input tensor device type is " << tensor_address->GetDeviceType()
                 << " but current device context is " << device_context->GetDeviceType();
-  // Avoid multithread
-  runtime::Pipeline::Get().WaitForward();
 
   auto tensor_size = LongToSize(tensor->DataNBytes());
   const auto &format = GetFormatByTensorShape(device_context, tensor->shape());
@@ -1359,11 +1362,9 @@ void DeviceAddressUtils::ConvertContiguousTensorSync(const tensor::TensorPtr &te
 device::DeviceAddressPtr DeviceAddressUtils::ConvertContiguousDeviceAddress(
   const DeviceContext *input_device_context, const device::DeviceAddressPtr &old_device_address, bool is_sync) {
   MS_EXCEPTION_IF_NULL(old_device_address);
-
-  const DeviceContext *device_context =
-    input_device_context == nullptr
-      ? runtime::OpRunner::GetDeviceContext(device::GetDeviceNameByType(old_device_address->GetDeviceType()))
-      : input_device_context;
+  const DeviceContext *device_context = input_device_context == nullptr
+                                          ? runtime::OpRunner::GetDeviceContext(old_device_address->GetDeviceType())
+                                          : input_device_context;
   MS_EXCEPTION_IF_NULL(device_context);
   auto stream_id = device_context->device_res_manager_->GetCurrentStreamId();
 

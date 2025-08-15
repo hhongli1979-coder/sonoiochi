@@ -21,7 +21,7 @@
 #include <string>
 #include "ir/tensor.h"
 #include "ir/value.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "mindspore/ccsrc/pyboost/op_runner.h"
 
 namespace mindspore {
@@ -30,10 +30,11 @@ namespace pyboost {
 std::vector<tensor::TensorPtr> PYBOOST_API MeshgridCustomizeCall(const std::shared_ptr<OpRunner> &op,
                                                                  const ValueTuplePtr &tensors_list,
                                                                  const Int64ImmPtr &indexing,
-                                                                 const string &device_type);
+                                                                 device::DeviceType device_type);
 std::vector<tensor::TensorPtr> PYBOOST_API MeshgridCustomizeCall(const std::shared_ptr<OpRunner> &op,
                                                                  const ValueTuplePtr &tensors_list,
-                                                                 const int64_t &indexing, const string &device_type);
+                                                                 const int64_t &indexing,
+                                                                 device::DeviceType device_type);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

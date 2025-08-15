@@ -18,9 +18,9 @@
 #include <vector>
 #include <map>
 #include "runtime/pipeline/pipeline.h"
-#include "common/device_address.h"
-#include "runtime/hardware/device_context.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "include/runtime/hardware_abstract/kernel_base/device_address.h"
+#include "runtime/hardware_abstract/device_context/device_context.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "runtime/device/res_manager/memory_manager.h"
 
 namespace mindspore {
@@ -34,9 +34,11 @@ device::DeviceResManager *GetResManager() {
   device::DeviceContext *host_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
   MS_EXCEPTION_IF_NULL(host_context);
   if (!host_context->device_res_manager_) {
-    MS_LOG(WARNING) << "Device  " << device_name << " is not created yet.";
+    MS_LOG(EXCEPTION) << "Device  " << device_name << " is not created yet.";
   }
   auto res_manager = dynamic_cast<device::DeviceResManager *>(host_context->device_res_manager_.get());
+  MS_EXCEPTION_IF_NULL(res_manager);
+  res_manager->Initialize();
   return res_manager;
 }
 

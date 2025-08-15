@@ -53,8 +53,8 @@ install(
 
 install(
     TARGETS mindspore_core mindspore_ops mindspore_common mindspore_ms_backend mindspore_pyboost mindspore_pynative
-        mindspore_backend_manager mindspore_hardware mindspore_frontend mindspore_ops_kernel_common
-        mindspore_profiler mindspore_memory_pool mindspore_runtime_pipeline mindspore_dump mindspore_backend_common
+        mindspore_backend_manager mindspore_hardware_abstract mindspore_frontend mindspore_profiler
+        mindspore_memory_pool mindspore_runtime_pipeline mindspore_dump mindspore_backend_common
         mindspore_extension
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
@@ -233,6 +233,13 @@ if(ENABLE_D)
         )
         install(
                 TARGETS mindspore_extension_ascend_atb ARCHIVE
+                DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+                COMPONENT mindspore
+        )
+    endif()
+    if(EXISTS ${ASCEND_NNAL_ASDSIP_PATH})
+        install(
+                TARGETS mindspore_extension_ascend_asdsip ARCHIVE
                 DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
                 COMPONENT mindspore
         )
@@ -450,6 +457,7 @@ install(
         ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/base/type_id.h
         ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/base/types.h
         ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/base/shape_vector.h
+        ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/base/macros.h
     DESTINATION ${INSTALL_BASE_DIR}/include/mindapi/base
     COMPONENT mindspore)
 
