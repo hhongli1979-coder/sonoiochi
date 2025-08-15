@@ -20,12 +20,6 @@ import mindspore.nn as nn
 import mindspore.ops as ops
 from mindspore.communication import get_rank, init, get_group_size
 
-def infer_dtype(*args):
-    return args[0]
-
-def infer_shape(*args):
-    return args[0]
-
 def all2allv(x, rank_id):
     if rank_id == 0:
         send_list, recv_list = [1, 3], [1, 2]
@@ -43,7 +37,7 @@ class MorpTestNet(nn.Cell):
         self.rank_id = get_rank()
         self.dp = get_group_size()
         self.add = ops.Add().shard(((self.dp,), (self.dp,)))
-        self.morph = ops.Morph(all2allv, infer_shape, infer_dtype)
+        self.morph = ops.Morph(all2allv)
 
     def construct(self, x1, x2):
         o1 = self.add(x1, x2)

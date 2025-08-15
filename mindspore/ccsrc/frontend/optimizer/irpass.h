@@ -299,8 +299,12 @@ inline bool IsCNodePrimitivePy(const AnfNodePtr &node) {
 }
 
 inline bool IsMetamorphosisCNode(const AnfNodePtr &node) {
-  const auto &prim = GetCNodePrimitive(node);
-  return (prim != nullptr && prim->HasAttr("__metamorphosis__"));
+  auto cnode = node->cast<CNodePtr>();
+  if (cnode == nullptr) {
+    return false;
+  }
+
+  return cnode->HasAttr("__metamorphosis__");
 }
 }  // namespace irpass
 }  // namespace opt
