@@ -247,36 +247,6 @@ bool CheckInputOptimizeCondition(const GraphCompilerInfo &graph_compiler_info) {
     }
   }
 
-  auto IsVirtualSummaryKernel = [](const CNodePtr &kernel) {
-    MS_EXCEPTION_IF_NULL(kernel);
-    if (!AnfUtils::IsRealKernel(kernel)) {
-      auto name = common::AnfAlgo::GetCNodeName(kernel);
-      return name == "ScalarSummary" || name == "TensorSummary" || name == "ImageSummary" || name == "HistogramSummary";
-    }
-    return false;
-  };
-
-  auto IsKernelNotSupportKbkSubGraphMode = [&IsVirtualSummaryKernel](const CNodePtr &kernel) {
-    MS_EXCEPTION_IF_NULL(kernel);
-    return IsVirtualSummaryKernel(kernel);
-  };
-
-  for (const auto &graph : graphs) {
-    MS_EXCEPTION_IF_NULL(graph);
-    auto topo_nodes = TopoSort(graph->get_return());
-    if (std::any_of(topo_nodes.begin(), topo_nodes.end(), [&](const AnfNodePtr &node) {
-          MS_EXCEPTION_IF_NULL(node);
-          if (!node->isa<CNode>()) {
-            return false;
-          }
-          auto kernel = node->cast<CNodePtr>();
-          return IsKernelNotSupportKbkSubGraphMode(kernel);
-        })) {
-      MS_LOG(DEBUG) << "Summary node is not supported, enable input optimize failed.";
-      return false;
-    }
-  }
-
   return true;
 }
 
