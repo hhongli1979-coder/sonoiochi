@@ -174,7 +174,7 @@ def test_CustomOpBuilder_exception_1():
         def __init__(self):
             super(MyNet, self).__init__()
             self.my_ops = CustomOpBuilder("graphmode_add",
-                                          ["jit_test_files/graph/graphmode_add4.cpp",
+                                          ["jit_test_files/graph/add4.cpp",
                                            'jit_test_files/pyboost_aclnn_sum.cpp',
                                            "jit_test_files/graph/module.cpp"],
                                           backend="Ascend", op_def=["jit_test_files/graph/add4.yaml"],
@@ -205,7 +205,7 @@ def test_CustomOpBuilder_exception_2():
         def __init__(self):
             super(MyNet, self).__init__()
             self.my_ops = CustomOpBuilder("graphmode_add",
-                                          ["jit_test_files/graph/graphmode_add4.cpp",
+                                          ["jit_test_files/graph/add4.cpp",
                                            'jit_test_files/pyboost_aclnn_sum.cpp',
                                            "jit_test_files/graph/module.cpp"],
                                           backend="Ascend", op_def=["jit_test_files/graph/add4.yaml"],
@@ -235,7 +235,7 @@ def test_CustomOpBuilder_exception_3():
         def __init__(self):
             super(MyNet, self).__init__()
             self.my_ops = CustomOpBuilder("graphmode_add",
-                                          ["jit_test_files/graph/graphmode_add4.cpp",
+                                          ["jit_test_files/graph/add4.cpp",
                                            'jit_test_files/pyboost_aclnn_sum.cpp',
                                            "jit_test_files/graph/module.cpp"],
                                           backend="Ascend", op_def=["jit_test_files/graph/add4.yaml"],
