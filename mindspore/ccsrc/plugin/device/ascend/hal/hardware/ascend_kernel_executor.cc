@@ -85,6 +85,7 @@
 #include "plugin/res_manager/ascend/ascend_res_manager.h"
 #include "kernel/ascend/acl/acl_kernel_mod.h"
 #include "plugin/device/ascend/hal/hardware/ascend_device_context.h"
+#include "plugin/res_manager/ascend/collective/hccl_watch_dog_thread.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_g.h"
@@ -1400,7 +1401,16 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vecto
       }
     }
 
+    bool is_need_record = HcclWatchDogManager::CheckStatusSaveEnable() && common::AnfAlgo::IsCommunicationOp(kernel);
+    auto hccl_work_event = is_need_record ? std::make_unique<HcclWorkEvent>(kernel, stream) : nullptr;
+    if (hccl_work_event != nullptr) {
+      hccl_work_event->RecordStartEvent();
+    }
     bool ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
+    if (hccl_work_event != nullptr) {
+      hccl_work_event->RecordEndEvent();
+      HcclWatchDogManager::GetInstance().AddHcclWorkEvent(std::move(hccl_work_event));
+    }
     if (!ret) {
       MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
       SetUceError();

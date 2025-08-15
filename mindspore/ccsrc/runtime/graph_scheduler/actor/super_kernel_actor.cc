@@ -2045,6 +2045,7 @@ bool SuperKernelActor::IsHighPerfModeAtComp() {
     common::GetEnv("NPU_ASD_ENABLE") == std::to_string(kIndex1),
     common::GetEnv("NPU_ASD_ENABLE") == std::to_string(kIndex2),
     common::GetEnv("NPU_ASD_ENABLE") == std::to_string(kIndex3),
+    common::GetEnv("CCAE_ENABLE") == "1"
   };
   // When this function returns false, it means performance is not cirtical in this context.
   // Otherwise runtime will launch kernels with high performance.
