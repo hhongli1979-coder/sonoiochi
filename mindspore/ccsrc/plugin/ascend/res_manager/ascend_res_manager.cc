@@ -330,6 +330,7 @@ void RegisterLoadCollectiveCallback(const std::function<CollectiveCommunicationL
 }
 
 void *PinMemoryAllocator::Alloc(size_t size, uint32_t) {
+  // MS_LOG(WARNING) << "PinMemoryAllocator::Alloc enter...";
   MS_EXCEPTION_IF_NULL(swap_manager_);
   auto host_ptr = swap_manager_->AllocHostMemory(size);
   if (host_ptr == nullptr) {
@@ -341,6 +342,14 @@ void *PinMemoryAllocator::Alloc(size_t size, uint32_t) {
 bool PinMemoryAllocator::Free(void *address_ptr) {
   MS_EXCEPTION_IF_NULL(swap_manager_);
   swap_manager_->FreeHostMemory(address_ptr);
+  return true;
+}
+
+bool PinMemoryAllocator::IsPinned() {
+  // aclrtPtrAttributes attr{};
+  // aclrtPointerGetAttributes(address_ptr, &attr);
+  // MS_LOG(WARNING) << "PinMemoryAllocator::IsPinned.location.type:" << attr.location.type;
+
   return true;
 }
 
@@ -467,6 +476,7 @@ void AscendResManager::Destroy() {
 bool AscendResManager::IsEnableVmm() const { return AscendVmmAdapter::GetInstance().IsEnabled(); }
 
 bool AscendResManager::AllocateMemory(DeviceAddress *const &address, uint32_t stream_id) const {
+  // MS_LOG(WARNING) << "AscendResManager::AllocateMemory first param:device address.enter...";
   MS_EXCEPTION_IF_NULL(address);
   MS_EXCEPTION_IF_NULL(mem_manager_);
 
@@ -526,6 +536,7 @@ bool AscendResManager::AllocateForHete(mindspore::device::DeviceAddress *const &
   return true;
 }
 void *AscendResManager::AllocateMemory(size_t size, uint32_t stream_id) const {
+  // MS_LOG(WARNING) << "AscendResManager::AllocateMemory first param:size.enter...";
   AscendHalManager::GetInstance().SetContext(device_id_);
 
   MS_EXCEPTION_IF_NULL(mem_manager_);

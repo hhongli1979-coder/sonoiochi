@@ -50,6 +50,7 @@ void CPUResManager::Destroy() {
 }
 
 void *CPUResManager::AllocateMemory(size_t size, uint32_t stream_id) const {
+  // MS_LOG(WARNING) << "CPUResManager::AllocateMemory enter...";
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->MallocMemFromMemPool(size, false, false, stream_id);
 }

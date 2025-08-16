@@ -563,6 +563,41 @@ extern PyObject *TensorPython_from_numpy(PyObject *self, PyObject *args) {
   HANDLE_MS_EXCEPTION_END
 }
 
+extern PyObject *TensorPython_pin_memory(PyObject *self, PyObject *args) {
+  HANDLE_MS_EXCEPTION
+  MS_LOG(WARNING) << "TensorPython_pin_memory enter...";
+  PyType<TensorPy> *tensor = reinterpret_cast<PyType<TensorPy> *>(self);
+  TensorPy &value = tensor->value;
+  return tensor::PackTensor(TensorPybind::MakePinMemoryTensor(value));
+  HANDLE_MS_EXCEPTION_END
+}
+
+extern PyObject *TensorPython_is_pinned(PyObject *self, PyObject *args) {
+  HANDLE_MS_EXCEPTION
+  MS_LOG(WARNING) << "TensorPython_is_pinned enter...";
+  PyType<TensorPy> *tensor = reinterpret_cast<PyType<TensorPy> *>(self);
+  TensorPy &tensor_py = tensor->value;
+  const auto &base_tensor = tensor_py.GetTensor();
+  if (base_tensor->device_address() == nullptr) {
+    MS_LOG(WARNING) << "TensorPython_is_pinned device_address is nullptr.";
+    Py_RETURN_FALSE;
+  }
+  const auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(base_tensor->device_address());
+  const auto allocator = device_address->allocator();
+  if (device_address->allocator() == nullptr) {
+    MS_LOG(WARNING) << "TensorPython_is_pinned allocator is nullptr.";
+    Py_RETURN_FALSE;
+  }
+  if (allocator->IsPinned()) {
+    MS_LOG(WARNING) << "TensorPython_is_pinned return true.";
+    Py_RETURN_TRUE;
+  } else {
+    MS_LOG(WARNING) << "TensorPython_is_pinned return false.";
+    Py_RETURN_FALSE;
+  }
+  HANDLE_MS_EXCEPTION_END
+}
+
 extern PyObject *TensorIndex_setitem_index_info(PyObject *self, PyObject *args) {
   HANDLE_MS_EXCEPTION
   PyObject *py_data;
@@ -1150,6 +1185,8 @@ static PyMethodDef Tensor_methods[] = {
                                     >>> a = np.ones((2, 3))
                                     >>> t = mindspore.Tensor.from_numpy(a)
                                 )mydelimiter"},
+  {"pin_memory", TensorPython_pin_memory, METH_NOARGS, "Create a Tensor in pin memory."},
+  {"is_pinned", TensorPython_is_pinned, METH_NOARGS, "Check a Tensor whether use pin memory."},
   {"setitem_index_info", TensorIndex_setitem_index_info, METH_STATIC | METH_VARARGS, "Set item index information."},
   {"getitem_index_info", TensorIndex_getitem_index_info, METH_STATIC | METH_VARARGS, "Get item index information."},
   {"_is_test_stub", TensorPython_check_stub, METH_STATIC | METH_NOARGS, "Check if this is a test stub."},

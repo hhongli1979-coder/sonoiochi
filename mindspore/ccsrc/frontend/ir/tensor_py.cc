@@ -36,6 +36,8 @@
 #include "runtime/core/graph_scheduler/base/move_to.h"
 #include "ir/device_address_maker.h"
 #include "ir/tensor_new.h"
+#include "runtime/pynative/op_runner.h"
+
 namespace mindspore {
 namespace tensor {
 namespace {
@@ -323,6 +325,33 @@ TensorPtr TensorPybind::MakeTensorOfNumpy(const py::array &input) {
                           .make_device_address();
   device_address->set_data(std::move(tensor_data));
 
+  return std::make_shared<Tensor>(dtype, shape, device_address);
+}
+
+TensorPtr TensorPybind::MakePinMemoryTensor(const tensor::TensorPy &tensor) {
+  MS_LOG(WARNING) << "TensorPybind::MakePinMemoryTensor enter...";
+  const auto &base_tensor = tensor.GetTensor();
+  const auto &shape = base_tensor->shape();
+  const auto &dtype = base_tensor->data_type();
+  auto tensor_size = LongToSize(base_tensor->DataNBytes());
+
+  auto ascend_device_ctx = runtime::OpRunner::GetDeviceContext(device::DeviceType::kAscend);
+  auto pin_memory_allocator = ascend_device_ctx->device_res_manager_->pin_mem_allocator();
+  void *pin_data_ptr = pin_memory_allocator->Alloc(tensor_size, 0);  // stream_id is not used
+  // pin_memory_allocator->IsPinned(pin_data_ptr);
+  // pin_memory_allocator->IsPinned(base_tensor->data_c());
+
+  // aclrtPtrAttributes attr{};
+  // aclrtPointerGetAttributes(pin_data_ptr, &attr);
+  // MS_LOG(WARNING) << "MakePinMemoryTensor.attr.location.type:" << attr.location.type;
+  // H2H copy
+  (void)memcpy(pin_data_ptr, base_tensor->data_c(), tensor_size);
+
+  auto device_address = DeviceAddressMaker(pin_data_ptr, dtype, shape)
+                      .set_maker(GetDeviceAddressMaker(device::DeviceType::kCPU))
+                      .make_device_address();
+  std::dynamic_pointer_cast<device::DeviceAddress>(device_address)->set_allocator(pin_memory_allocator);
+  
   return std::make_shared<Tensor>(dtype, shape, device_address);
 }
 

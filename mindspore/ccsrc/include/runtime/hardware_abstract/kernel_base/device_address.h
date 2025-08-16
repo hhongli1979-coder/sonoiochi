@@ -77,6 +77,10 @@ class AddressAllocator {
    * @return true if free succeeds, false otherwise
    */
   virtual bool Free(void *address_ptr) = 0;
+
+  virtual bool IsPinned() {
+    return false;
+  };
 };
 
 // PointerRefCount encapsulates pointer and reference count-related operations, and supports custom allocator and
