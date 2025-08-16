@@ -46,7 +46,6 @@ set(SUB_COMP
         pipeline/jit/ps
         pipeline/jit/pi
         pipeline/jit/trace
-        pipeline/llm_boost
         )
 
 foreach(_comp ${SUB_COMP})
@@ -136,7 +135,6 @@ set(BACKEND_COMMON_SUB_COMP
         debug
         distributed
         kernel
-        backend/operator
         backend/common/optimizer
         backend/common/pass
         backend/common/kernel_graph
