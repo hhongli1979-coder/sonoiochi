@@ -58,8 +58,29 @@ class RuntimeUtils;
 }  // namespace mindspore
 
 namespace mindspore {
-// PointerRefCount encapsulates pointer and reference count-related operations, and supports custom deleter to free
-// resources. In Ref scenarios, KernelTensor of different DeviceAddress may hold the same PointerRefCount object.
+class AddressAllocator {
+ public:
+  /**
+   * @brief Allocate memory for device address
+   * @param size - The size of memory that needs to be allocated
+   * @param stream_id - Stream ID for memory allocation
+   * @return Raw pointer to the allocated memory
+   */
+  virtual void *Alloc(size_t size, uint32_t stream_id) = 0;
+
+  /**
+   * @brief Free memory for device address
+   * @param address_ptr - Raw pointer in PointerRefCount that needs to be freed
+   * @return true if free succeeds, false otherwise
+   */
+  virtual bool Free(void *address_ptr) = 0;
+
+  virtual bool IsPinned() { return false; }
+};
+
+// PointerRefCount encapsulates pointer and reference count-related operations, and supports custom allocator and
+// delteter resources. In Ref scenarios, KernelTensor of different DeviceAddress may hold the same PointerRefCount
+// object.
 class PointerRefCount {
  public:
   // The arguments are pointer and a bool variable that identifies whether pointer is from the memory pool.

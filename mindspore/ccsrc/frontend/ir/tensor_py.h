@@ -145,6 +145,8 @@ class FRONTEND_EXPORT TensorPybind {
   /// \param[in] slice_num [py::int_] slice num of data.
   static TensorPtr MakePersistentDataTensorOfNumpy(const py::array &input, const py::int_ slice_num);
 
+  static TensorPtr MakePinMemoryTensor(const TensorPy &tensor);
+
   static py::bytes GetBytes(const Tensor &tensor);
 
   static py::buffer_info GetPyBufferFromPyArray(const py::array &input);

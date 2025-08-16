@@ -41,6 +41,9 @@ const std::map<std::string, DeviceType> device_name_to_type_map = {{"Unknown", D
 
 OPS_KERNEL_COMMON_API const std::string &GetDeviceNameByType(const DeviceType &type);
 OPS_KERNEL_COMMON_API DeviceType GetDeviceTypeByName(const std::string &name);
+
+bool IsAscendDeviceType(const DeviceType &type);
+bool IsCPUDeviceType(const DeviceType &type);
 }  // namespace device
 }  // namespace mindspore
 #endif  // MINDSPORE_OPS_KERNEL_INCLUDE_COMMON_DEVICE_TYPE_H_
