@@ -135,6 +135,7 @@ set(BACKEND_COMMON_SUB_COMP
         debug
         distributed
         kernel
+        backend/operator
         backend/common/optimizer
         backend/common/pass
         backend/common/kernel_graph
