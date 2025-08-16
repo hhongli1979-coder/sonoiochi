@@ -134,7 +134,7 @@ std::vector<GradLoadInfo> CollectGradLoadInfo(const FuncGraphManagerPtr &mng, co
       break;
     }
     auto grad_load_position_node = *(cur_iter);
-    MS_LOG(ERROR) << "For node: " << node->DebugString() << ", grad load position node is: "
+    MS_LOG(INFO) << "For node: " << node->DebugString() << ", grad load position node is: "
                   << grad_load_position_node->DebugString();
     (void)grad_info_list.emplace_back(GradLoadInfo{node, grad_load_position_node->cast<CNodePtr>()});
   }
@@ -271,21 +271,15 @@ bool IsActivationToRemoteWithWhiteList(const AnfNodePtr &node) {
   if (prim == nullptr) {
     return false;
   }
-//  static std::vector<std::string> white_list = {"PrimFunc_MatMul"};
-//  if (white_list.empty()) {
-//    return false;
-//  }
-//  if (std::find(white_list.begin(), white_list.end(), prim->ToString()) == white_list.end()) {
-//    return false;
-//  }
   py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
-  return python_adapter::CallPyModFn(mod, "is_remote_memory_white_list", py::str(prim->name())).cast<bool>();
+  return python_adapter::CallPyModFn(mod, "is_remote_memory_white_list", py::str(prim->ToString())).cast<bool>();
 }
 
 CNodePtrList CollectRemoteActivactionNodes(const FuncGraphPtr &func_graph) {
   const AnfNodePtrList &all_nodes = mindspore::TopoSort(func_graph->get_return(), SuccDeeperSimple);
   CNodePtrList remote_activaction_nodes;
   int count = 0;
+  int cast_count = 0;
   static bool enable_limit_count = (common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY_LIMIT_COUNT") != "");
   for (auto node : all_nodes) {
     if (enable_limit_count) {
@@ -305,7 +299,17 @@ CNodePtrList CollectRemoteActivactionNodes(const FuncGraphPtr &func_graph) {
       continue;
     }
     if (IsActivationToRemoteWithWhiteList(node)) {
-      (void)remote_activaction_nodes.emplace_back(node->cast<CNodePtr>());
+      // todo: tmp skip for one cast node.
+      bool skip = false;
+      if (IsPrimitiveCNode(node, prim::kPrimCast)) {
+        cast_count++;
+        if (cast_count == 101) {
+          skip = true;
+        }
+      }
+      if (!skip) {
+        (void)remote_activaction_nodes.emplace_back(node->cast<CNodePtr>());
+      }
       count++;
       continue;
     }
@@ -329,6 +333,11 @@ void ReplaceCNodePrimitiveWithRemoteMemoryAttr(const FuncGraphManagerPtr &mng, c
 
 void AddDetachAfterLastForwardUsers(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph,
                                     const CNodePtrList &remote_activation_nodes) {
+  // 统一内存编址的场景下，是不需要手动添加detach的。 分层编址下需要，但是此处后续需要考虑inplace算子的影响。
+//  const bool need_detach = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "1";
+//  if (!need_detach) {
+//    return;
+//  }
   const auto &detach_info_list = CollectDetachInfo(mng, func_graph, remote_activation_nodes);
   auto tr = mng->Transact();
   for (const auto &detach_info : detach_info_list) {
@@ -368,16 +377,13 @@ void AddDetachAfterLastForwardUsers(const FuncGraphManagerPtr &mng, const FuncGr
         // todo: tmp fix different types of return node.
         (void)depend_nodes_input.emplace_back(user_cnode);
         break;
-//        if (depend_nodes_input.empty()) {
-//          (void)depend_nodes_input.emplace_back(user_cnode);
-//        } else if (depend_nodes_input[0]->abstract()->BuildType() == user_cnode->abstract()->BuildType()) {
-//          (void)depend_nodes_input.emplace_back(user_cnode);
-//        } else {
-//          MS_LOG(ERROR) << "Tmp not add to depend node, first type is: " << depend_nodes_input[0]->abstract()->BuildType()->ToString()
-//                        << ", cur type is " << user_cnode->abstract()->BuildType()->ToString();
-//        }
       }
-      depend_node = cur_fg->NewCNode(depend_nodes_input);
+      // todo: tmp fix different types of return node.
+      if (depend_nodes_input[0]->abstract() != nullptr && depend_nodes_input[0]->abstract()->isa<abstract::AbstractTensor>()) {
+        depend_node = cur_fg->NewCNode(depend_nodes_input);
+      } else {
+        depend_node = NewValueNode(kNone);
+      }
     }
     auto detach_node = CreateDetachNode(cur_fg, cur_node, depend_node, NewValueNode(false));
     auto new_last_user_node = cur_fg->NewCNode({NewValueNode(prim::kPrimDepend), last_user_node, detach_node});
@@ -471,7 +477,6 @@ ActivationNodeInfoList CollectUselessActivationRemoteMemoryNodesInfo(const FuncG
     for (const auto &user : mng->node_users()[node]) {
       auto node = user.first;
       MS_EXCEPTION_IF_NULL(node);
-      MS_LOG(ERROR) << "node: " << node->DebugString(2);
       auto cnode = node->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(cnode);
       if (IsLoadNode(cnode)) {
@@ -922,6 +927,46 @@ void EraseUselessActivationRemoteMemoryNodes(const FuncGraphManagerPtr &mng, con
   }
   DumpIR("after_erase_useless_activation_nodes.ir", func_graph);
   return;
+}
+
+void AddLoadNodeForLossGradInput(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph) {
+  const bool enable_remote_connection = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "2";
+  if (!enable_remote_connection) {
+    return;
+  }
+  MS_LOG(INFO) << "Start to add loss load node.";
+  const auto &forward_to_remote_nodes = CollectForwardToRemoteNode(func_graph);
+  MS_LOG(INFO) << "forward_to_remote_nodes size: " << forward_to_remote_nodes.size();
+  if (forward_to_remote_nodes.empty()) {
+    MS_LOG(INFO) << "No forward_to_remote_nodes, no need to connect.";
+    return;
+  }
+  auto tr = mng->Transact();
+  for (const auto &to_remote_node : forward_to_remote_nodes) {
+    const auto &node_users = mng->node_users()[to_remote_node];
+    for (const auto &node_user : node_users) {
+      auto cur_node = node_user.first;
+      auto cur_cnode = cur_node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cur_cnode);
+      if (!cur_cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
+        continue;
+      }
+      if (IsLoadNode(cur_cnode)) {
+        continue;
+      }
+      auto cur_fg = cur_cnode->func_graph();
+      MS_EXCEPTION_IF_NULL(cur_fg);
+      MS_LOG(ERROR) << "Found loss load bprop node: " << cur_node->DebugString();
+      auto depend_node = NewValueNode(kNone);
+      depend_node->set_abstract(kNone->ToAbstract());
+      auto sync_node = NewValueNode(false);
+      sync_node->set_abstract(std::make_shared<abstract::AbstractScalar>(false));
+      auto load_node = CreateLoadNode(cur_fg, to_remote_node, depend_node, sync_node);
+      load_node->set_abstract(to_remote_node->abstract());
+      tr.SetEdge(cur_cnode, node_user.second, load_node);
+    }
+  }
+  tr.Commit();
 }
 }  // namespace remote_memory
 }  // namespace mindspore

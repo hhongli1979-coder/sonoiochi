@@ -1774,6 +1774,7 @@ bool RemoteAdjustPass(const ResourcePtr &resource) {
   remote_memory::EraseUselessActivationRemoteMemoryNodes(mng, func_graph);
   remote_memory::ReplaceForwardToRemoteUserNode(mng, func_graph);
   remote_memory::ConnectActivationLoadToUser(mng, func_graph);
+  remote_memory::AddLoadNodeForLossGradInput(mng, func_graph);
   return true;
 }
 

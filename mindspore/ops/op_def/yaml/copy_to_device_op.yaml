@@ -12,3 +12,5 @@ copy_to_device:
   returns:
     output:
       dtype: tensor
+  labels:
+    side_effect_mem: True

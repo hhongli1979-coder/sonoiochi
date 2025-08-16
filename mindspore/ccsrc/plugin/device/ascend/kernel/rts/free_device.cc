@@ -50,7 +50,7 @@ bool FreeDeviceKernel::Init(const AnfNodePtr &anf_node) {
 
 bool FreeDeviceKernel::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
                               const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
-  MS_LOG(ERROR) << "Begin to call FreeDevice kernel.";
+  MS_LOG(INFO) << "Begin to call FreeDevice kernel.";
   if (inputs.empty() || outputs.empty()) {
     MS_LOG(EXCEPTION) << "Invalid TensorShape input or output size (" << inputs.size() << ", " << outputs.size()
                       << ").";

@@ -567,8 +567,8 @@ def get_obj_defined_from_obj_type(obj_type):
 
 
 def is_remote_memory_white_list(name):
-    white_list = ("PrimFunc_MatMul", )
-    return name in white_listis_remote_memory_white_list
+    remote_white_list = ("PrimFunc_MatMul", )
+    return name in remote_white_list
 
 
 def is_class_type(cls):
