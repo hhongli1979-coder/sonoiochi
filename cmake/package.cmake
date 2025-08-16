@@ -257,11 +257,6 @@ if(ENABLE_D)
                     DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
                     COMPONENT mindspore
             )
-            install(
-                    TARGETS ms_ascend_native_boost
-                    DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
-                    COMPONENT mindspore
-            )
         endif()
     endif()
 endif()
@@ -274,11 +269,6 @@ if(ENABLE_D OR ENABLE_ACL)
     endif()
     set(ASCEND_DRIVER_PATH ${ASCEND_PATH}/driver/lib64/common)
 
-    install(
-        TARGETS ms_atb_boost
-        DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
-        COMPONENT mindspore
-    )
     if(ENABLE_D)
         install(
           TARGETS hccl_plugin
