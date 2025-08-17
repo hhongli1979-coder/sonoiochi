@@ -884,7 +884,6 @@ void SuperKernelActor::SyncDispatchKernel(OpContext<KernelTensor> *const context
 
 bool SuperKernelActor::LaunchKernelForCaptureGraph(OpContext<KernelTensor> *const context,
                                                    const KernelRunnerPtr &kernel_actor, size_t index, bool is_graph) {
-  // 待确认下述流程是否必要
   kernel_actor->UpdateRefDeviceAddress(context, true);
   kernel_actor->UpdateGraphOutputRefCount(context);
   kernel_actor->UpdateMemoryFreeList(context);
@@ -903,11 +902,11 @@ bool SuperKernelActor::LaunchKernelForCaptureGraph(OpContext<KernelTensor> *cons
     kernel_actor->FetchOutputDeviceTensor(context);
     kernel_actor->FetchWorkspaceDeviceTensor();
   }
-  // 内存申请
+
   if (!kernel_actor->memory_alloc_list_.empty()) {
     kernel_actor->SendMemoryAllocReqHP(context, GraphCaptureManager::GetInstance().GetStreamId());
   }
-  // 算子下发执行
+
   if (!kernel_actor->LaunchKernelHP(context, IsSkippedLaunch(kernel, nullptr))) {
     MS_LOG_WITH_NODE(EXCEPTION, kernel) << "#umsg#Kernel error:#umsg#Launch kernel failed: " +
                                              kernel->fullname_with_scope()
@@ -917,11 +916,11 @@ bool SuperKernelActor::LaunchKernelForCaptureGraph(OpContext<KernelTensor> *cons
   if (kernel_actor->is_dynamic_shape() && kernel_mod->IsNeedUpdateOutputShapeAndSize()) {
     kernel_mod->UpdateOutputShapeAndSize(kernel_actor->input_launch_tensors_, kernel_actor->output_launch_tensors_);
   }
-  // 如果当前是在下发单算子，进行信息记录
+  // In capture mode, If launch single op, record the related infos, include the device_ptr, shape and size.
   if (!is_graph) {
     GraphCaptureManager::GetInstance().RecodeInfoForSingleOp(kernel_actor, index);
   }
-  // 内存释放
+
   if (kernel_actor->new_memory_free_list_.size() > 0 && kernel_actor->copy_output_kernel_tensors_.empty()) {
     kernel_actor->SendMemoryFreeReq(context);
   }
@@ -930,34 +929,18 @@ bool SuperKernelActor::LaunchKernelForCaptureGraph(OpContext<KernelTensor> *cons
 
 bool SuperKernelActor::LaunchKernelForReplayGraph(OpContext<KernelTensor> *const context,
                                                   const KernelRunnerPtr &kernel_actor, size_t index) {
-  // 待确认下述流程是否必要
-  // kernel_actor->UpdateRefDeviceAddress(context, true);
-  // kernel_actor->UpdateGraphOutputRefCount(context);
-  // kernel_actor->UpdateMemoryFreeList(context);
   auto kernel = kernel_actor->kernel();
   MS_EXCEPTION_IF_NULL(kernel);
   auto kernel_mod = kernel_actor->kernel_mod();
   MS_EXCEPTION_IF_NULL(kernel_mod);
-  // Update output device address for Parameter as graph output case.
-  // const auto &input_to_output_iter = kernel_input_to_actor_output_indices_.find(kernel.get());
-  // if (input_to_output_iter != kernel_input_to_actor_output_indices_.end()) {
-  //   const auto &kernel_inputs_to_actor_outputs = input_to_output_iter->second;
-  //   UpdateOutputAddress(kernel_inputs_to_actor_outputs, kernel_actor);
-  // }
-  // if (LLMManager::GetInstance().need_force_resize(kernel_mod->kernel_name())) {
-  //   kernel_actor->ResizeKernelMod();
-  // }
-  // 回放走裂图单算子的时候，进行信息恢复
 
+  // In replay mode, before launch single op, recover all the infos.
   GraphCaptureManager::GetInstance().RecoverInfoForSingleOp(kernel_actor, index);
 
   kernel_actor->ResizeKernelMod();
   kernel_actor->FetchOutputDeviceTensor(context);
   kernel_actor->FetchWorkspaceDeviceTensor();
 
-  // todo 加一个校验函数，中间态的各种信息，size, shape, 都不能变
-
-  // 算子下发执行
   if (!kernel_actor->LaunchKernelHP(context, IsSkippedLaunch(kernel, nullptr))) {
     MS_LOG_WITH_NODE(EXCEPTION, kernel) << "#umsg#Kernel error:#umsg#Launch kernel failed: " +
                                              kernel->fullname_with_scope()
@@ -1325,7 +1308,6 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<KernelTensor> *const con
   } else {
     bool need_capture_graph = enable_capture_graph_ && !GraphCaptureManager::GetInstance().HasCapturedGraphNew() &&
                               ActorDispatcher::enable_static_shape();
-    // 回放图无需再考虑是否转静态成功。
     bool need_replay_graph = enable_capture_graph_ && GraphCaptureManager::GetInstance().HasCapturedGraphNew();
     bool in_capture = need_capture_graph || need_replay_graph;
     GraphCaptureManager::GetInstance().SetInCapture(in_capture);
@@ -1743,7 +1725,7 @@ void SuperKernelActor::BuildAndLinkKernelActors() {
       auto ret =
         GraphCaptureManager::GetInstance().FindSupportCaptureKernelPositions(kernel_actors_, device_contexts_[0]);
       if (ret) {
-        size_t stream_id = 1007;
+        size_t stream_id = kIndex3;
         device_contexts_[0]->device_res_manager_->CreateStream(&stream_id);
         MS_LOG(WARNING) << "Create new stream for capture graph, stream id: " << stream_id;
         GraphCaptureManager::GetInstance().SetStreamId(stream_id);

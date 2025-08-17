@@ -38,16 +38,16 @@ namespace runtime {
 using parameter_idx = std::pair<size_t, std::pair<KernelWithIndex, size_t>>;
 using KernelRunnerWithIdx = std::pair<KernelRunnerPtr, size_t>;
 
-struct CaptureKernelTensorInfo {
-  CaptureKernelTensorInfo() : device_ptr(nullptr), size(0), shape(nullptr) {}
-  CaptureKernelTensorInfo(void *device_addr, size_t address_size, abstract::BaseShapePtr cur_shape)
+struct CaptureKernelInfo {
+  CaptureKernelInfo() : device_ptr(nullptr), size(0), shape(nullptr) {}
+  CaptureKernelInfo(void *device_addr, size_t address_size, abstract::BaseShapePtr cur_shape)
       : device_ptr(device_addr), size(address_size), shape(cur_shape) {}
   void *device_ptr;
   size_t size;
   abstract::BaseShapePtr shape;
 };
-using CaptureKernelTensorInfoPtr = std::shared_ptr<CaptureKernelTensorInfo>;
-using CaptureKernelTensorInfoList = std::vector<CaptureKernelTensorInfoPtr>;
+using CaptureKernelInfoPtr = std::shared_ptr<CaptureKernelInfo>;
+using CaptureKernelInfoList = std::vector<CaptureKernelInfoPtr>;
 
 class BACKEND_EXPORT GraphCaptureManager {
  public:
@@ -105,9 +105,11 @@ class BACKEND_EXPORT GraphCaptureManager {
   // the addresses of all normal inputs are valid during the replay phase.
   void UpdateFixAddressBeforeReplayGraph(size_t stream_id, std::queue<std::vector<KernelTensorPtr>> *memory_free_lists);
 
+  // In capture mode, record the op's outputs are graph outputs.
   void RecordGraphOutputKernelInfo(OpContext<KernelTensor> *const context, const KernelRunnerPtr &kernel_actor,
                                    size_t index);
 
+  // In replay mode, recover the op's output device_ptr, shape and size.
   void RecoverGraphOutputKernelInfo(const KernelRunnerPtr &kernel_actor, size_t index);
 
   void PreprocessGraphOutputForReplayGraph(const std::vector<KernelRunnerPtr> &kernel_runners);
@@ -123,23 +125,21 @@ class BACKEND_EXPORT GraphCaptureManager {
 
   bool IsWeightOrKVCacheInReplay(const KernelRunnerPtr &kernel_runner, size_t kernel_input_index);
 
-  // 还需要构造的函数：
-  //  1.组装key，
-  //  2.判断当前shape对应图是否捕获，
-  //  3.裂图单算子，捕获期，额外信息记录流程，
-  //  4.裂图单算子，回放期，额外信息恢复流程，
-  //  5.特性使能的独立校验函数
-
   void SetShapeKey();
 
   std::string GetShapeKey();
 
   bool HasCapturedGraphNew();
 
+  // During the capture mode, before launch single op, record the state of its input, output, and workspace infos for
+  // replay before its execution.
   void RecodeInfoForSingleOp(const KernelRunnerPtr &kernel_actor, size_t index);
 
+  // During the replay mode, recover all the infos for single op, include input、output and workspace.
   void RecoverInfoForSingleOp(const KernelRunnerPtr &kernel_actor, size_t index);
 
+  // During the replay mode, after launch single op, reset all the infos in related kernel tensors to avoid influence
+  // in the next step.
   void ResetInfoForSingleOp(const std::vector<KernelRunnerPtr> &kernel_runners);
 
   void InitFixedInputInfoForSingleOp(const std::vector<KernelRunnerPtr> &kernel_runners);
@@ -182,21 +182,15 @@ class BACKEND_EXPORT GraphCaptureManager {
   std::map<std::string, std::map<KernelWithIndex, std::tuple<KernelTensorPtr, size_t, KernelRunnerPtr>>>
     weight_kv_addrs_;
 
-  // CaptureKernelTensorInfoList fix_input_kernel_tensors_info;
-  // CaptureKernelTensorInfoList fix_output_kernel_tensors_info;
-  // CaptureKernelTensorInfoList fix_workspace_kernel_tensors_info;
+  // Only used for the ops can not be captured.
+  std::map<std::string, std::map<KernelRunnerWithIdx, CaptureKernelInfoList>> fix_single_op_input_info_;
+  std::map<std::string, std::map<KernelRunnerWithIdx, CaptureKernelInfoList>> fix_single_op_output_info_;
+  std::map<std::string, std::map<KernelRunnerWithIdx, CaptureKernelInfoList>> fix_single_op_workspace_info_;
 
-  std::map<std::string, std::map<KernelRunnerWithIdx, CaptureKernelTensorInfoList>> fix_input_kernel_tensor_info;
-  std::map<std::string, std::map<KernelRunnerWithIdx, CaptureKernelTensorInfoList>> fix_output_kernel_tensor_info;
-  std::map<std::string, std::map<KernelRunnerWithIdx, CaptureKernelTensorInfoList>> fix_workspace_kernel_tensor_info;
+  std::map<std::string, std::map<KernelRunnerWithIdx, CaptureKernelInfoList>> fix_replay_graph_output_info_;
 
-  std::map<std::string, std::map<KernelRunnerWithIdx, CaptureKernelTensorInfoList>> fix_graph_output_kernel_tensor_info;
-
-  // std::vector<KernelTensorPtr> fix_input_kernel_tensors_;
-  // std::vector<KernelTensorPtr> fix_output_kernel_tensors_;
-  // std::vector<KernelTensorPtr> fix_workspace_kernel_tensors_;
-
-  std::map<std::string, std::map<KernelRunnerWithIdx, std::vector<KernelTensorPtr>>> fix_input_for_replay_single_op;
+  std::map<std::string, std::map<KernelRunnerWithIdx, std::vector<KernelTensorPtr>>>
+    fix_network_input_for_replay_single_op_;
 
   std::string shape_key_{""};
 

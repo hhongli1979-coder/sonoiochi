@@ -99,9 +99,11 @@ class SuperKernelActor : public DebugAwareActor {
   bool LaunchKernel(OpContext<KernelTensor> *const context, const KernelRunnerPtr &kernel_actor, bool hp_mode,
                     bool sync_run = false);
 
+  // Only used for the aclgraph feature, At the capture stage, when dispatching operators.
   bool LaunchKernelForCaptureGraph(OpContext<KernelTensor> *const context, const KernelRunnerPtr &kernel_actor,
                                    size_t index, bool is_graph);
 
+  // Only used for the aclgraph feature, At the replay stage, when dispatching operators.
   bool LaunchKernelForReplayGraph(OpContext<KernelTensor> *const context, const KernelRunnerPtr &kernel_actor,
                                   size_t index);
 
@@ -113,8 +115,8 @@ class SuperKernelActor : public DebugAwareActor {
     const {
     return kernel_input_to_graph_input_indices_;
   }
-  const mindspore::HashMap<AnfNode *, std::vector<std::pair<size_t, std::vector<size_t>>>> &
-  kernel_input_to_actor_output_indices() const {
+  const mindspore::HashMap<AnfNode *, std::vector<std::pair<size_t, std::vector<size_t>>>>
+    &kernel_input_to_actor_output_indices() const {
     return kernel_input_to_actor_output_indices_;
   }
   const std::set<std::pair<size_t, ParameterInfo>> &input_params_no_user() const { return input_params_no_user_; }

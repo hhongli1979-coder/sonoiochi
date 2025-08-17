@@ -425,7 +425,6 @@ void DataPrepareActor::RecordGraphInputsForInputOptimize(const VectorRef &args) 
   }
   auto isDyn = graph_parameter_store->RecordGraphInputsAndIsDyn(graph_compiler_info_, inference_input_indexes_,
                                                                 inference_parameters_);
-  // 这里调用RecordGraphInputsAndIsDyn之后，host_tensor_shape就被刷好了，此时就可以去组装shape_key了
   GraphCaptureManager::GetInstance().SetShapeKey();
   MS_LOG(INFO) << "Prepare for actor set: " << graph_compiler_info_->name_ << ", convert static shape: " << (!isDyn)
                << ", dynamic shape: " << has_dynamic_shape_ << ", enable trace memory: " << enable_trace_memory_
