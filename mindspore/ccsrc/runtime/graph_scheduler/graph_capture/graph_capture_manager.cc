@@ -16,6 +16,7 @@
 
 #include "runtime/graph_scheduler/graph_capture/graph_capture_manager.h"
 #include <string>
+#include <algorithm>
 #include "include/common/runtime_conf/runtime_conf.h"
 #include "utils/llm_manager.h"
 
@@ -64,6 +65,20 @@ bool GraphCaptureManager::CheckKernelSupportCapture(const KernelRunnerPtr &kerne
   auto &llm_manager = LLMManager::GetInstance();
   if (llm_manager.need_force_resize(kernel_mod->kernel_name())) {
     return false;
+  }
+
+  const auto &op_capture_skip = RuntimeConf::GetInstance()->GetNotCaptureOpList();
+  auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_runner->kernel());
+  std::transform(kernel_name.begin(), kernel_name.end(), kernel_name.begin(), ::tolower);
+
+  for (const auto &not_capture_op : op_capture_skip) {
+    auto lower_op = not_capture_op;
+    std::transform(lower_op.begin(), lower_op.end(), lower_op.begin(), ::tolower);
+
+    if (kernel_name == lower_op) {
+      MS_LOG(INFO) << "Not capturing op: " << not_capture_op;
+      return false;
+    }
   }
 
   return true;
