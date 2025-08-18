@@ -175,21 +175,22 @@ class SequentialCell(Cell):
         """Initialize SequentialCell."""
         super(SequentialCell, self).__init__()
         self._is_dynamic_name = []
+        self.cell_list = []
         if len(args) == 1:
             cells = args[0]
             if isinstance(cells, Cell):
                 cell = cells
-                self.insert_child_to_cell(str(0), cell)
+                self.cell_list.append(cell)
                 cell.update_parameters_name(str(0) + ".")
                 self._is_dynamic_name.append(True)
             elif isinstance(cells, list):
                 for index, cell in enumerate(cells):
-                    self.insert_child_to_cell(str(index), cell)
+                    self.cell_list.append(cell)
                     cell.update_parameters_name(str(index) + ".")
                     self._is_dynamic_name.append(True)
             elif isinstance(cells, OrderedDict):
                 for name, cell in cells.items():
-                    self.insert_child_to_cell(name, cell)
+                    self.cell_list.append(cell)
                     cell.update_parameters_name(name + ".")
                     self._is_dynamic_name.append(False)
             else:
@@ -197,55 +198,37 @@ class SequentialCell(Cell):
                                 f"but got {type(cells).__name__}")
         else:
             for index, cell in enumerate(args):
-                self.insert_child_to_cell(str(index), cell)
+                self.cell_list.append(cell)
                 cell.update_parameters_name(str(index) + ".")
                 self._is_dynamic_name.append(True)
-        self.cell_list = list(self._cells.values())
 
     def __getitem__(self, index):
         if isinstance(index, slice):
             return self.__class__(
-                OrderedDict(list(self._cells.items())[index]))
+                self.cell_list[index])
         index = _valid_index(len(self), index, self.__class__.__name__)
-        return list(self._cells.values())[index]
+        return self.cell_list[index]
 
     def __setitem__(self, index, cell):
         cls_name = self.__class__.__name__
         if _valid_cell(cell, cls_name):
             prefix, _ = _get_prefix_and_index(self._cells)
             index = _valid_index(len(self), index, cls_name)
-            key = list(self._cells.keys())[index]
-            self._cells[key] = cell
-            cell.update_parameters_name(prefix + key + ".")
-            self.cell_list = list(self._cells.values())
+            self.cell_list[index] = cell
+            cell.update_parameters_name(prefix + str(index) + ".")
 
     def __delitem__(self, index):
         cls_name = self.__class__.__name__
         if isinstance(index, int):
             index = _valid_index(len(self), index, cls_name)
-            key = list(self._cells.keys())[index]
-            del self._cells[key]
+            del self.cell_list[index]
             del self._is_dynamic_name[index]
         elif isinstance(index, slice):
-            keys = list(self._cells.keys())[index]
-            for key in keys:
-                del self._cells[key]
+            del self.cell_list[index]
             del self._is_dynamic_name[index]
         else:
             raise TypeError(f"For '{cls_name}', the type of index must be int type or slice type, "
                             f"but got {type(index).__name__}")
-        prefix, key_index = _get_prefix_and_index(self._cells)
-        temp_dict = OrderedDict()
-        for idx, key in enumerate(self._cells.keys()):
-            cell = self._cells[key]
-            if self._is_dynamic_name[idx]:
-                for _, param in cell.parameters_and_names():
-                    param.name = prefix + str(idx) + "." + ".".join(param.name.split(".")[key_index+1:])
-                temp_dict[str(idx)] = cell
-            else:
-                temp_dict[key] = cell
-        self._cells = temp_dict
-        self.cell_list = list(self._cells.values())
 
     def __setattr__(self, name, value):
         from mindspore.common.recompute import _RecomputeCell
@@ -256,14 +239,14 @@ class SequentialCell(Cell):
             super().__setattr__(name, value)
 
     def __bool__(self):
-        return len(self._cells) != 0
+        return len(self.cell_list) != 0
 
     def __len__(self):
-        return len(self._cells)
+        return len(self.cell_list)
 
     def set_grad(self, flag=True):
         self.requires_grad = flag
-        for cell in self._cells.values():
+        for cell in self.cell_list:
             cell.set_grad(flag)
 
     def append(self, cell):
@@ -296,7 +279,7 @@ class SequentialCell(Cell):
             cell.update_parameters_name(prefix + str(len(self)) + ".")
             self._is_dynamic_name.append(True)
             self._cells[str(len(self))] = cell
-        self.cell_list = list(self._cells.values())
+        self.cell_list.append(cell)
 
     def construct(self, input_data):
         for cell in self.cell_list:
