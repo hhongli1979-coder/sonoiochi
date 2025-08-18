@@ -102,7 +102,9 @@ std::pair<AnfNodePtr, AnfNodePtrList> VirtualViewInsertProcesser::GetViewInfo(co
     };
     if (is_need_stop(view_node, current_node)) {
       MS_LOG(DEBUG) << "GetViewInfo param: " << param->DebugString() << " view_chain.size(): " << view_chain.size();
-      return {ReplaceWithParameter(current_node), std::move(view_chain)};
+      auto poss_root_node = FindRootNode(current_node);
+      auto root_node = poss_root_node == nullptr ? current_node : poss_root_node;
+      return {ReplaceWithParameter(root_node), std::move(view_chain)};
     }
 
     if (search_view_nodes.find(view_node) != search_view_nodes.end()) {
@@ -117,8 +119,8 @@ std::pair<AnfNodePtr, AnfNodePtrList> VirtualViewInsertProcesser::GetViewInfo(co
     (void)search_view_nodes.insert(view_node);
     auto view_node_param = ReplaceWithParameter(view_node);
 
-    auto it_chain = view_chains_.find(view_node_param);
-    auto it_dep = view_dependencies_.find(view_node_param);
+    auto it_chain = FindMapEle(view_node_param, &view_chains_);
+    auto it_dep = FindMapEle(view_node_param, &view_dependencies_);
     if (it_chain != view_chains_.end() && it_dep != view_dependencies_.end()) {
       const auto &existing_chain = it_chain->second;
       view_chain.insert(view_chain.begin(), existing_chain.begin(), existing_chain.end());
@@ -198,18 +200,18 @@ void VirtualViewInsertProcesser::ResetViewModificationStatus(const AnfNodePtr &v
   // view_dependencies: {m: y, n: y, ...}
   // view_modifications: {y: {m: true, n: true, ...}, ...}
   // Reset view_modifications: {y: {m: false, n: true, ...}, ...} after VirtualView of m inserted
-  auto dep_it = view_dependencies_.find(view_output);
+  auto dep_it = FindMapEle(view_output, &view_dependencies_);
   if (dep_it == view_dependencies_.end()) {
     return;
   }
 
-  auto mod_it = view_modifications_.find(dep_it->second);
+  auto mod_it = FindMapEle(dep_it->second, &view_modifications_);
   if (mod_it == view_modifications_.end()) {
     return;
   }
 
   auto &view_status_map = mod_it->second;
-  auto status_it = view_status_map.find(view_output);
+  auto status_it = FindMapEle(view_output, &view_status_map);
   if (status_it != view_status_map.end()) {
     status_it->second = false;
     MS_LOG(DEBUG) << "Reset view modification status for: " << view_output->DebugString();
@@ -233,11 +235,10 @@ void VirtualViewInsertProcesser::VirtualViewInsertAction(const CNodePtr &cnode, 
     }
   }
 
-  auto view_chain_it = view_chains_.find(view_node);
+  auto view_chain_it = FindMapEle(view_node, &view_chains_);
   if (view_chain_it == view_chains_.end()) {
     return;
   }
-
   AnfNodePtr first_virtual_view_node = nullptr;
   AnfNodePtr first_new_umonad = nullptr;
   AnfNodePtr last_umonad = umonad;
@@ -274,6 +275,26 @@ void VirtualViewInsertProcesser::VirtualViewInsertAction(const CNodePtr &cnode, 
   }
 }
 
+AnfNodePtr VirtualViewInsertProcesser::FindRootNode(const AnfNodePtr &input_node) {
+  // m = View(y), n = View(y)
+  // view_dependencies: {m: y, n: y, ...}
+  // view_modifications: {y: {m: false, n: false, ...}, ...}
+  auto mod_it = FindMapEle(input_node, &view_modifications_);
+  if (mod_it != view_modifications_.end()) {
+    return mod_it->first;
+  }
+  // Inplace modified view_output, input_node is m/n
+  auto dep_it = FindMapEle(input_node, &view_dependencies_);
+  if (dep_it == view_dependencies_.end()) {
+    return nullptr;
+  }
+  mod_it = FindMapEle(dep_it->second, &view_modifications_);
+  if (mod_it != view_modifications_.end()) {
+    return mod_it->first;
+  }
+  return nullptr;
+}
+
 void VirtualViewInsertProcesser::UpdateViewModificationStatus(const AnfNodePtr &input_node) {
   // m = View(y), n = View(y)
   // view_dependencies: {m: y, n: y, ...}
@@ -281,14 +302,14 @@ void VirtualViewInsertProcesser::UpdateViewModificationStatus(const AnfNodePtr &
   // Update view_modifications: {y: {m: true, n: true, ...}, ...} if y or one of y viewed node changed
   MS_EXCEPTION_IF_NULL(input_node);
   MS_LOG(INFO) << "Update view maps by this inplace node: " << input_node->DebugString();
-  auto mod_it = view_modifications_.find(input_node);
+  auto mod_it = FindMapEle(input_node, &view_modifications_);
   if (mod_it == view_modifications_.end()) {
-    // input_node is y viewed node like m, n
-    auto dep_it = view_dependencies_.find(input_node);
+    // Inplace modified view_output, input_node is m/n
+    auto dep_it = FindMapEle(input_node, &view_dependencies_);
     if (dep_it == view_dependencies_.end()) {
       return;
     }
-    mod_it = view_modifications_.find(dep_it->second);
+    mod_it = FindMapEle(dep_it->second, &view_modifications_);
     if (mod_it == view_modifications_.end()) {
       return;
     }
@@ -306,6 +327,7 @@ void VirtualViewInsertProcesser::ProcessViewNode(const CNodePtr &cnode) {
   // ---> view_dependencies: {m: y, n: y}
   // ---> view_modifications: {y: {m: false, n: false}}
   auto [root_node, view_chain] = GetViewInfo(cnode);
+  MS_LOG(DEBUG) << "Process view node: " << cnode->DebugString() << " , root_node: " << root_node->DebugString();
   MS_EXCEPTION_IF_NULL(root_node);
   MS_EXCEPTION_IF_CHECK_FAIL(!view_chain.empty(),
                              "View node's chain should contain itself, cnode: " + cnode->DebugString());
@@ -359,17 +381,17 @@ void VirtualViewInsertProcesser::CheckAndInsertVirtualViewOp(const CNodePtr &cno
   // view_modifications: {y: {m: true}} --> true
   // Insert VirtualView op of m
   for (const auto &input_node : cnode->inputs()) {
-    auto dep_it = view_dependencies_.find(input_node);
+    auto dep_it = FindMapEle(input_node, &view_dependencies_);
     if (dep_it == view_dependencies_.end()) {
       continue;
     }
     const auto &view_input = dep_it->second;
-    auto mod_it = view_modifications_.find(view_input);
+    auto mod_it = FindMapEle(view_input, &view_modifications_);
     if (mod_it == view_modifications_.end()) {
       continue;
     }
-    const auto &view_status_map = mod_it->second;
-    auto status_it = view_status_map.find(input_node);
+    auto &view_status_map = mod_it->second;
+    auto status_it = FindMapEle(input_node, &view_status_map);
     if (status_it != view_status_map.end() && status_it->second) {
       VirtualViewInsertAction(cnode, input_node);
     }
@@ -448,6 +470,32 @@ void VirtualViewInsertProcesser::DoVirtualViewInputReplace() {
   }
 
   ChangeVirtualViewInputInner();
+}
+
+template <typename T>
+typename T::iterator VirtualViewInsertProcesser::FindMapEle(const AnfNodePtr &node, T *search_map) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto it = search_map->find(node);
+  if (it != search_map->end()) {
+    return it;
+  }
+  auto abs = node->abstract();
+  if (abs == nullptr || !abs->isa<abstract::AbstractRefTensor>()) {
+    return it;
+  }
+  auto abs_ref = abs->cast<abstract::AbstractRefPtr>();
+  auto ref_key_value = abs_ref->ref_key_value()->cast<StringImmPtr>();
+  if (!abs_ref->is_inplace() || ref_key_value == nullptr) {
+    return it;
+  }
+  auto ref_key = ref_key_value->value();
+  for (auto temp_it = search_map->begin(); temp_it != search_map->end(); temp_it++) {
+    if (GetRefKey(temp_it->first) == ref_key) {
+      MS_LOG(DEBUG) << "Find inplaced node: " << node->DebugString() << " , " << temp_it->first->DebugString();
+      return temp_it;
+    }
+  }
+  return it;
 }
 
 bool VirtualViewInsert(const FuncGraphPtr &root, const opt::OptimizerPtr &opt) {
