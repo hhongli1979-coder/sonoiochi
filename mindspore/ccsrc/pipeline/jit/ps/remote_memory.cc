@@ -106,7 +106,7 @@ bool IsValidGradLoadPositionNode(const AnfNodePtr &node) {
 }
 
 std::vector<GradLoadInfo> CollectGradLoadInfo(const FuncGraphManagerPtr &mng, const FuncGraphPtr func_graph,
-                                              const CNodePtrList &remote_activation_nodes) {
+                                              const CNodePtrList &nodes, const AnfNodePtrList &detach_nodes) {
   // todo: Now, the offset is fixed to 2.
   const AnfNodePtrList &topo_nodes = mindspore::TopoSort(func_graph->get_return(), SuccDeeperSimple);
   AnfNodePtrList topo_cnode;
@@ -117,21 +117,28 @@ std::vector<GradLoadInfo> CollectGradLoadInfo(const FuncGraphManagerPtr &mng, co
     (void)topo_cnode.emplace_back(node);
   }
   std::vector<GradLoadInfo> grad_info_list;
-  for (const auto &node : remote_activation_nodes) {
-    auto iter = std::find(topo_cnode.begin(), topo_cnode.end(), node);
-    if (iter == topo_cnode.end() || std::distance(iter, topo_cnode.end()) < 3) {
+  MS_EXCEPTION_IF_CHECK_FAIL(nodes.size() == detach_nodes.size(), "Size not matched");
+  for (size_t i = 0; i < nodes.size(); ++i) {
+    auto node = nodes[i];
+    auto detach_node = detach_nodes[i];
+    if (detach_node == nullptr) {
+      (void)grad_info_list.emplace_back(GradLoadInfo{node, nullptr});
+      continue;
+    }
+    auto iter = std::find(topo_cnode.begin(), topo_cnode.end(), detach_node);
+    if (iter == topo_cnode.end() || std::distance(iter, topo_cnode.end()) < 11) {
       MS_LOG(ERROR) << "Failed to find GradLoad position for node: " << node->DebugString();
       (void)grad_info_list.emplace_back(GradLoadInfo{node, nullptr});
       continue;
     }
-    auto cur_iter = iter + 2;
+    auto cur_iter = iter + 10;
     while (cur_iter != topo_cnode.end() && !IsValidGradLoadPositionNode(*cur_iter)) {
       cur_iter++;
     }
     if (cur_iter == topo_cnode.end()) {
       MS_LOG(ERROR) << "Failed to find GradLoad position for node: " << node->DebugString();
       (void)grad_info_list.emplace_back(GradLoadInfo{node, nullptr});
-      break;
+      continue;
     }
     auto grad_load_position_node = *(cur_iter);
     MS_LOG(INFO) << "For node: " << node->DebugString() << ", grad load position node is: "
@@ -331,13 +338,14 @@ void ReplaceCNodePrimitiveWithRemoteMemoryAttr(const FuncGraphManagerPtr &mng, c
   tr.Commit();
 }
 
-void AddDetachAfterLastForwardUsers(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph,
-                                    const CNodePtrList &remote_activation_nodes) {
+AnfNodePtrList AddDetachAfterLastForwardUsers(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph,
+                                              const CNodePtrList &remote_activation_nodes) {
   // 统一内存编址的场景下，是不需要手动添加detach的。 分层编址下需要，但是此处后续需要考虑inplace算子的影响。
 //  const bool need_detach = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "1";
 //  if (!need_detach) {
 //    return;
 //  }
+  AnfNodePtrList detach_nodes;
   const auto &detach_info_list = CollectDetachInfo(mng, func_graph, remote_activation_nodes);
   auto tr = mng->Transact();
   for (const auto &detach_info : detach_info_list) {
@@ -351,9 +359,11 @@ void AddDetachAfterLastForwardUsers(const FuncGraphManagerPtr &mng, const FuncGr
     // todo: ZerosLike can not handle dynamic shape last user, tmp skip.
     if (last_user_cnode->abstract() != nullptr && common::AnfAlgo::IsDynamicShape(last_user_cnode)) {
       MS_LOG(ERROR) << "Fail to insert Detach for dynamic shape last user: " << last_user_cnode->ToString();
+      (void)detach_nodes.emplace_back(nullptr);
       continue;
     }
     if (IsPrimitiveCNode(last_user_cnode, prim::kPrimUpdateState)) {
+      (void)detach_nodes.emplace_back(nullptr);
       continue;
     }
     MS_EXCEPTION_IF_NULL(last_user_cnode);
@@ -386,14 +396,17 @@ void AddDetachAfterLastForwardUsers(const FuncGraphManagerPtr &mng, const FuncGr
       }
     }
     auto detach_node = CreateDetachNode(cur_fg, cur_node, depend_node, NewValueNode(false));
+    (void)detach_nodes.emplace_back(detach_node);
     auto new_last_user_node = cur_fg->NewCNode({NewValueNode(prim::kPrimDepend), last_user_node, detach_node});
     tr.Replace(last_user_node, new_last_user_node);
   }
   tr.Commit();
+  return detach_nodes;
 }
 
-void AddGradLoad(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph, const CNodePtrList &nodes) {
-  const auto &grad_load_info_list = CollectGradLoadInfo(mng, func_graph, nodes);
+void AddGradLoad(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph, const CNodePtrList &nodes,
+                 const AnfNodePtrList &detach_nodes) {
+  const auto &grad_load_info_list = CollectGradLoadInfo(mng, func_graph, nodes, detach_nodes);
   auto tr = mng->Transact();
   for (const auto &grad_load_info : grad_load_info_list) {
     auto fetch_node = grad_load_info.first;
@@ -814,8 +827,8 @@ bool InsertActivactionRemoteOpsForGraph(const FuncGraphManagerPtr &mng, const Fu
   }
   MS_LOG(ERROR) << "remote_activation_nodes size: " << remote_activation_nodes.size();
   ReplaceCNodePrimitiveWithRemoteMemoryAttr(mng, remote_activation_nodes);
-  AddDetachAfterLastForwardUsers(mng, func_graph, remote_activation_nodes);
-  AddGradLoad(mng, func_graph, remote_activation_nodes);
+  const auto &detach_nodes = AddDetachAfterLastForwardUsers(mng, func_graph, remote_activation_nodes);
+  AddGradLoad(mng, func_graph, remote_activation_nodes, detach_nodes);
   return true;
 }
 
