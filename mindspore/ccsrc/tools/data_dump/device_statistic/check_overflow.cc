@@ -63,7 +63,17 @@ KernelTensorPtr CheckOverflowKernel::LaunchKernelAsync(std::vector<KernelTensor 
 
   void *stream_ptr = device_context_->device_res_manager_->GetStream(stream_id_);
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  bool ret = kernel_mod_->Launch(selected_inputs, {}, outputs, stream_ptr);
+
+  auto ret = kernel_mod_->Resize(selected_inputs, outputs);
+  if (ret) {
+    MS_LOG(EXCEPTION) << "Call Resize error, error id is " << ret;
+  }
+  auto work_space = kernel_mod_->GetWorkspaceSizeList();
+  if (!work_space.empty() && work_space[0] != 0) {
+    MS_LOG(WARNING) << "Overflow dump not support non-contiguous tensor, skip it.";
+    return nullptr;
+  }
+  ret = kernel_mod_->Launch(selected_inputs, {}, outputs, stream_ptr);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Device cal overflow check, launch " << kernel_name_ << "error";
   }
