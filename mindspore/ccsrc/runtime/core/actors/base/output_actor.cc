@@ -91,15 +91,14 @@ void UpdateDynamicSequenceType(const AnfNodePtr &output_node, const kernel::Kern
   output_kernel_tensor->SetType(std::make_shared<List>(types));
 }
 
-device::DeviceAddressPtr MakeTensorContiguousCallback(const DeviceAddressPtr &address,
-                                                      const TensorStorageInfoPtr &storage) {
+device::DeviceAddressPtr MakeTensorContiguousCallback(const tensor::TensorPtr &input_tensor) {
+  auto address = input_tensor->device_address();
   MS_EXCEPTION_IF_NULL(address);
-  auto dev_address = std::dynamic_pointer_cast<device::DeviceAddress>(address);
-  MS_EXCEPTION_IF_NULL(dev_address);
+  auto storage = input_tensor->storage_info();
   if (storage == nullptr) {
-    return dev_address;
+    return address;
   }
-  return DeviceAddressUtils::ConvertContiguousDeviceAddress(nullptr, dev_address);
+  return DeviceAddressUtils::ConvertContiguousDeviceAddress(nullptr, input_tensor);
 }
 
 void SyncOutputFromTensor(const TensorPtr &dst_tensor, const KernelTensorPtr &src_kernel_tensor,
@@ -117,7 +116,7 @@ void SyncOutputFromTensor(const TensorPtr &dst_tensor, const KernelTensorPtr &sr
     if (!SyncCopy(dst_tensor, src_kernel_tensor.get(), kDefaultStreamIndex) ||
         !SyncAllStreamForDeviceAddress(tensor_device_address, device_tensor)) {
       MS_LOG_WITH_NODE(EXCEPTION, output_node)
-        << "Sync device to device failed, device type: " << tensor_device_address->GetDeviceType()
+        << "Sync device to device failed, device type: " << dst_device_address->GetDeviceType()
         << ", output node: " << output_node->fullname_with_scope();
     }
   } else {
@@ -126,7 +125,7 @@ void SyncOutputFromTensor(const TensorPtr &dst_tensor, const KernelTensorPtr &sr
       << ", size: " << device_tensor->GetSize();
     if (!AsyncCopy(dst_tensor, src_kernel_tensor.get(), kDefaultStreamIndex)) {
       MS_LOG_WITH_NODE(EXCEPTION, output_node)
-        << "Async device to device failed, device type: " << tensor_device_address->GetDeviceType()
+        << "Async device to device failed, device type: " << dst_device_address->GetDeviceType()
         << ", output node: " << output_node->fullname_with_scope();
     }
   }
@@ -208,6 +207,7 @@ void OutputActor::FreeSummaryNodeMem() {
 
 void OutputActor::ClearOutputCache() {
   old_to_new_device_address_.clear();
+  old_to_new_storage_info_.clear();
   outputs_.clear();
   outputs_.resize(outputs_num_);
   output_nodes_.clear();
@@ -254,6 +254,7 @@ void OutputActor::FetchParameterInput(OpContext<KernelTensor> *const context) {
     // Create the device address and put it into host tensor.
     if (old_to_new_device_address_.count(device_tensor) > 0) {
       new_tensor->set_device_address(old_to_new_device_address_[device_tensor]);
+      new_tensor->set_storage_info(old_to_new_storage_info_[device_tensor]);
     } else {
       auto kernel_tensor = AnfAlgo::CreateKernelTensor(
         nullptr, device_tensor->GetSize(), kernel::GetFormatFromStrToEnum(device_tensor->format()),
@@ -263,10 +264,10 @@ void OutputActor::FetchParameterInput(OpContext<KernelTensor> *const context) {
       kernel_tensor->SetType(parameter_kernel_tensor->GetType());
       kernel_tensor->SetShape(parameter_kernel_tensor->GetShape());
       kernel_tensor->set_stream_id(device_tensor->stream_id());
-      kernel_tensor->set_tensor_storage_info(device_tensor->GetTensorStorageInfo());
+      kernel_tensor->set_tensor_storage_info(parameter_kernel_tensor->tensor_storage_info());
       auto tensor_device_address = kernel_tensor->device_address();
       MS_EXCEPTION_IF_NULL(tensor_device_address);
-      if (device_tensor->GetTensorStorageInfo() != nullptr) {
+      if (parameter_kernel_tensor->tensor_storage_info() != nullptr) {
         tensor_device_address->SetShapeVector(device_tensor->GetShapeVector());
       }
       // SetShape will calculate a default size by host shape, need to set real device size for special format.
@@ -275,12 +276,13 @@ void OutputActor::FetchParameterInput(OpContext<KernelTensor> *const context) {
         << "Create kernel tensor:" << kernel_tensor->ToString() << " output node:" << output_node->fullname_with_scope()
         << " output position:" << output_position << ", origin output device tensor: " << device_tensor;
       old_to_new_device_address_[device_tensor] = tensor_device_address;
+      old_to_new_storage_info_[device_tensor] = kernel_tensor->tensor_storage_info();
       new_tensor->set_device_address(tensor_device_address);
+      new_tensor->set_storage_info(kernel_tensor->tensor_storage_info());
     }
-    if (device_tensor->GetTensorStorageInfo() != nullptr) {
-      new_tensor->set_contiguous_callback([this](const DeviceAddressPtr &address) -> DeviceAddressPtr {
-        return MakeTensorContiguousCallback(address, address->GetTensorStorageInfo());
-      });
+    if (parameter_kernel_tensor->tensor_storage_info() != nullptr) {
+      new_tensor->set_contiguous_callback(
+        [this](const tensor::TensorPtr &self) -> DeviceAddressPtr { return MakeTensorContiguousCallback(self); });
     }
     outputs_[output_position] = new_tensor;
     if (outputs_[output_position] == nullptr) {
@@ -491,10 +493,11 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
       auto shape = std::make_shared<abstract::TupleShape>();
       auto type = std::make_shared<Tuple>();
       auto temp_device_address = device_contexts_[output_position]->device_res_manager_->CreateDeviceAddress();
-      auto kernel_tensor = std::make_shared<kernel::KernelTensor>(temp_device_address, shape, type, nullptr);
+      auto kernel_tensor = std::make_shared<kernel::KernelTensor>(temp_device_address, nullptr, shape, type, nullptr);
       auto tensor_device_address = kernel_tensor->device_address();
       MS_EXCEPTION_IF_NULL(tensor_device_address);
       tensor->set_device_address(tensor_device_address);
+      tensor->set_storage_info(kernel_tensor->tensor_storage_info());
     }
     return tensor;
   }
@@ -551,6 +554,7 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
   // Create the device address and put it into host tensor.
   if (old_to_new_device_address_.count(device_tensor) > 0) {
     tensor->set_device_address(old_to_new_device_address_[device_tensor]);
+    tensor->set_storage_info(old_to_new_storage_info_[device_tensor]);
   } else {
     auto kernel_tensor = AnfAlgo::CreateKernelTensor(
       nullptr, device_tensor->GetSize(), kernel::GetFormatFromStrToEnum(device_tensor->format()),
@@ -570,13 +574,14 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
       << " output index:" << output_index << " output position:" << output_position
       << ", origin output device tensor: " << device_tensor;
     tensor->set_device_address(tensor_device_address);
+    tensor->set_storage_info(kernel_tensor->tensor_storage_info());
     old_to_new_device_address_[device_tensor] = tensor_device_address;
+    old_to_new_storage_info_[device_tensor] = kernel_tensor->tensor_storage_info();
   }
 
   if (output_kernel_tensor->tensor_storage_info()) {
-    tensor->set_contiguous_callback([this](const DeviceAddressPtr &address) -> DeviceAddressPtr {
-      return MakeTensorContiguousCallback(address, address->GetTensorStorageInfo());
-    });
+    tensor->set_contiguous_callback(
+      [this](const tensor::TensorPtr &self) -> DeviceAddressPtr { return MakeTensorContiguousCallback(self); });
   }
   return tensor;
 }
@@ -736,7 +741,7 @@ void OutputActor::HandleOutput() {
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
       MarkTensorAsOutput, GetAID().Name(), device::GetDeviceNameByType(device_tensor->GetDeviceType()),
       device_tensor->GetPtr(), device_tensor->type_id(), device_tensor->GetShapeVector(),
-      device_tensor->GetTensorStorageInfo());
+      kernel_tensor->tensor_storage_info());
   }
 }
 
@@ -752,6 +757,7 @@ void OutputActor::UpdateOutputDeviceAddress() {
   // output types used for construct outputs.
   RecordOutputTypes(&output_types_, output_kernel_tensors_, output_nodes_.size());
   old_to_new_device_address_.clear();
+  old_to_new_storage_info_.clear();
   output_nodes_.clear();
   output_nodes_.resize(outputs_num_);
   output_kernel_tensors_.clear();

@@ -212,9 +212,6 @@ class MS_CORE_API DeviceAddress {
   const ShapeVector &GetShapeVector() const;
   void SetShapeVector(const ShapeVector &shape_vector);
 
-  TensorStorageInfoPtr GetTensorStorageInfo() const;
-  void set_tensor_storage_info(const TensorStorageInfoPtr &tensor_storage_info);
-
   device::DeviceType GetDeviceType() const;
   void SetDeviceType(const device::DeviceType &device_type);
 
@@ -277,7 +274,6 @@ class MS_CORE_API DeviceAddress {
   tensor::TensorDataPtr data_;
 
   DevicePointerPtr device_pointer_;
-  TensorStorageInfoPtr tensor_storage_info_{nullptr};
   uint32_t stream_id_{0};
   size_t size_{0};
   Format format_{Format::DEFAULT_FORMAT};
@@ -320,6 +316,7 @@ struct DeviceAddressInfo {
   Format format_{Format::DEFAULT_FORMAT};
   TypeId dtype_id_{kTypeUnknown};
   ShapeVector shape_vector_{};
+  TensorStorageInfoPtr tensor_storage_info_{nullptr};
   std::string ToString() const {
     std::ostringstream ofs;
     ofs << this << " enable:" << is_enable << " format:" << kernel::GetFormatFromEnumToStr(format_)

@@ -247,10 +247,10 @@ void LazyFusionKernelAscend::Flush() {
       // Malloc for input tensors
       for (size_t i = 0; i < input_used_; ++i) {
         auto input = inputs_[i];
-        pyboost::PyBoostUtils::MallocForInput(device_context_, input->tensor, false);
+        pyboost::PyBoostUtils::MallocForInput(device_context_, input->tensor);
         auto device_address = std::static_pointer_cast<device::DeviceAddress>(input->tensor->device_address());
         MS_EXCEPTION_IF_NULL(device_address);
-        auto storage_info = device_address->GetTensorStorageInfo();
+        auto storage_info = input->tensor->storage_info();
         auto offset_addr = storage_info ? storage_info->storage_offset * input->tensor->DataItemSize() : 0;
         auto dev_mem = device_address->GetMutablePtr();
         reloc_entry_.emplace_back(input->op, static_cast<void *>(static_cast<uint8_t *>(dev_mem) + offset_addr));
@@ -275,7 +275,7 @@ void LazyFusionKernelAscend::Flush() {
             MS_LOG(EXCEPTION) << "Allocate memory failed for dvm kernel output, kernel id is " << id() << " " << this;
           }
         }
-        auto storage_info = device_address->GetTensorStorageInfo();
+        auto storage_info = out.storage_info;
         auto offset = storage_info == nullptr
                         ? 0
                         : storage_info->storage_offset * GetTypeByte(TypeIdToType(device_address->type_id()));

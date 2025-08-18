@@ -274,6 +274,11 @@ DeviceTensorPtr GraphParameterStore::GetReleasedCheckInfo(size_t outer_index, si
   return released_check_addresses_[outer_index][inner_index];
 }
 
+TensorStorageInfoPtr GraphParameterStore::GetReleasedCheckStorageInfo(size_t outer_index, size_t inner_index) {
+  CheckIndexValid(outer_index, inner_index);
+  return released_check_storage_infos_[outer_index][inner_index];
+}
+
 void AddCopyDataCallBack(const std::vector<DeviceAddressPtr> &device_tensor_in_callback) {
   if (device_tensor_in_callback.empty()) {
     return;
@@ -323,9 +328,11 @@ void GraphParameterStore::ReleaseData() {
           auto new_device_tensor = device_tensor->CloneDeviceAddress();
           new_device_tensor->set_ptr(nullptr);
           released_check_addresses_[index.first][index.second] = new_device_tensor;
+          released_check_storage_infos_[index.first][index.second] = kernel_tensor->tensor_storage_info();
         }
         release_data_info_[{position}] = {kernel_tensor->GetType(), device_tensor->GetNodeIndex()};
         kernel_tensor->set_device_address(nullptr);
+        kernel_tensor->set_tensor_storage_info(nullptr);
       }
     }
   }

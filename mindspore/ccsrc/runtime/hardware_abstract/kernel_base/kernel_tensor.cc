@@ -107,11 +107,12 @@ KernelTensor::KernelTensor(const abstract::BaseShapePtr &shape, const TypePtr &t
   }
 }
 
-KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, TypeId dtype_id, const ShapeVector &host_shape,
-                           const UserDataPtr &user_data) {
+KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, const TensorStorageInfoPtr &storage_info,
+                           TypeId dtype_id, const ShapeVector &host_shape, const UserDataPtr &user_data) {
   MS_EXCEPTION_IF_NULL(device_address);
   device_address_ = device_address;
   device_address_->SetShapeVector(host_shape);
+  tensor_storage_info_ = storage_info;
   user_data_ = user_data;
   if (dtype_id == kTypeUnknown) {
     SetType(TypeIdToType(dtype_id));
@@ -121,13 +122,14 @@ KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, TypeId dtype_
   ref_cnt_ = std::make_shared<RefCount>();
 }
 
-KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, const abstract::BaseShapePtr &shape,
-                           const TypePtr &type, const ValuePtr &value, void *device_ptr, size_t size,
-                           const std::string &format, TypeId dtype_id, const ShapeVector &host_shape,
-                           const string &device_name, const UserDataPtr &user_data)
+KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, const TensorStorageInfoPtr &storage_info,
+                           const abstract::BaseShapePtr &shape, const TypePtr &type, const ValuePtr &value,
+                           void *device_ptr, size_t size, const std::string &format, TypeId dtype_id,
+                           const ShapeVector &host_shape, const string &device_name, const UserDataPtr &user_data)
     : KernelTensor(shape, type, value) {
   MS_EXCEPTION_IF_NULL(device_address);
   auto shape_vector = device_address_->GetShapeVector();
+  tensor_storage_info_ = storage_info;
   device_address_ = device_address;
   device_address_->device_pointer()->set_ptr(device_ptr);
   device_address_->SetSize(size);
@@ -143,10 +145,11 @@ KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, const abstrac
   ref_cnt_ = std::make_shared<RefCount>();
 }
 
-KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, const abstract::BaseShapePtr &shape,
-                           const TypePtr &type, const ValuePtr &value) {
+KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, const TensorStorageInfoPtr &storage_info,
+                           const abstract::BaseShapePtr &shape, const TypePtr &type, const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(device_address);
   device_address_ = device_address;
+  tensor_storage_info_ = storage_info;
 
   host_info_ = std::make_unique<KernelHostInfo>();
   if (type) {
@@ -182,6 +185,7 @@ KernelTensor::KernelTensor(const KernelTensor &other) {
   MS_EXCEPTION_IF_NULL(other.device_address_);
   device_address_ = other.device_address_->CloneDeviceAddress();
   ref_cnt_ = std::make_shared<RefCount>();
+  tensor_storage_info_ = other.tensor_storage_info();
 }
 
 inline void KernelTensor::CheckHostInfoValid() {
@@ -581,7 +585,7 @@ bool KernelTensor::SyncDataFromDeviceToHost() const {
   MS_EXCEPTION_IF_NULL(host_ptr);
 
   MS_EXCEPTION_IF_NULL(device_address_);
-  const auto &tensor_storage_info = device_address_->GetTensorStorageInfo();
+  const auto &tensor_storage_info = this->tensor_storage_info();
   if (tensor_storage_info != nullptr && (SizeOf(tensor_storage_info->shape) != SizeOf(tensor_storage_info->ori_shape) ||
                                          !tensor_storage_info->is_contiguous)) {
     MS_LOG(EXCEPTION) << "Not support get value from non-contiguous input:" << ToString();

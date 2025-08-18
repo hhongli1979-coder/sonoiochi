@@ -53,6 +53,7 @@ void SyncTensorData(const TensorPtr &host_tensor, const KernelTensorPtr &kernel_
   MS_EXCEPTION_IF_NULL(context);
   auto device_tensor = kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(device_tensor);
+  auto device_storage_info = kernel_tensor->tensor_storage_info();
   bool need_alloc_memory = (device_tensor->GetPtr() == nullptr);
   auto graph_str = (node->func_graph() == nullptr) ? "" : node->func_graph()->ToString();
   auto mem_type =
@@ -74,8 +75,7 @@ void SyncTensorData(const TensorPtr &host_tensor, const KernelTensorPtr &kernel_
     }
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
       MarkTensorAsOutput, "SyncTensorData", device::GetDeviceNameByType(device_tensor->GetDeviceType()),
-      device_tensor->GetPtr(), device_tensor->type_id(), device_tensor->GetShapeVector(),
-      device_tensor->GetTensorStorageInfo());
+      device_tensor->GetPtr(), device_tensor->type_id(), device_tensor->GetShapeVector(), device_storage_info);
     if (memory::mem_pool::IsNeedProfilieMemoryLog()) {
       auto output_address = reinterpret_cast<std::uintptr_t>(device_tensor.get());
       MS_LOG(WARNING) << "Need Profile Memory, alloc type: SyncTensorData, device address class ptr: " << output_address
@@ -621,6 +621,7 @@ void DataPrepareActor::PrepareDataForValueNodeTensor(const ValueNodePtr &node, c
 
   SyncTensorData(tensor, kernel_tensor, node, context, real_strategy_);
   tensor->set_device_address(device_tensor);
+  tensor->set_storage_info(kernel_tensor->tensor_storage_info());
   UpdateRefCount(kernel_tensor, true);
   MS_LOG(DEBUG) << "Prepare device data for value node: " << node->DebugString() << ", output index: " << 0
                 << " kernel tensor:" << kernel_tensor->ToString();
@@ -676,7 +677,9 @@ void DataPrepareActor::PrepareDataForControlValueNode(const KernelWithIndex &nod
     return;
   }
 
+  const auto &device_storage_info = kernel_tensor->tensor_storage_info();
   tensor->set_device_address(device_tensor);
+  tensor->set_storage_info(device_storage_info);
   UpdateRefCount(kernel_tensor, true);
 
   auto ms_context = MsContext::GetInstance();
@@ -697,8 +700,7 @@ void DataPrepareActor::PrepareDataForControlValueNode(const KernelWithIndex &nod
   }
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
     MarkTensorAsOutput, "PrepareDataForControlValueNode", device::GetDeviceNameByType(device_tensor->GetDeviceType()),
-    device_tensor->GetPtr(), device_tensor->type_id(), device_tensor->GetShapeVector(),
-    device_tensor->GetTensorStorageInfo());
+    device_tensor->GetPtr(), device_tensor->type_id(), device_tensor->GetShapeVector(), device_storage_info);
   if (memory::mem_pool::IsNeedProfilieMemoryLog()) {
     auto output_address = reinterpret_cast<uintptr_t>(device_tensor.get());
     MS_LOG(WARNING) << "Need Profile Memory, alloc type: PrepareDataForControlValueNode, device address class ptr: "
@@ -779,10 +781,10 @@ void DataPrepareActor::PrepareDataForStringValue(const ValueNodePtr &node, size_
     SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(real_strategy_, *context, node->fullname_with_scope(),
                                                 device_tensor->GetSize());
   }
-  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
-    MarkTensorAsOutput, "PrepareDataForStringValue", device::GetDeviceNameByType(device_tensor->GetDeviceType()),
-    device_tensor->GetPtr(), device_tensor->type_id(), device_tensor->GetShapeVector(),
-    device_tensor->GetTensorStorageInfo());
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, "PrepareDataForStringValue",
+                                                 device::GetDeviceNameByType(device_tensor->GetDeviceType()),
+                                                 device_tensor->GetPtr(), device_tensor->type_id(),
+                                                 device_tensor->GetShapeVector(), kernel_tensor->tensor_storage_info());
   if (memory::mem_pool::IsNeedProfilieMemoryLog()) {
     auto output_address = reinterpret_cast<uintptr_t>(device_tensor.get());
     MS_LOG(WARNING) << "Need Profile Memory, alloc type: PrepareDataForValueNode, device address class ptr: "
@@ -857,10 +859,10 @@ void DataPrepareActor::PrepareDataForSequenceAndScalarValue(const ValueNodePtr &
     SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(real_strategy_, *context, node->fullname_with_scope(),
                                                 device_tensor->GetSize());
   }
-  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
-    MarkTensorAsOutput, "PrepareDataForSequenceAndScalarValue",
-    device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->GetPtr(), device_tensor->type_id(),
-    device_tensor->GetShapeVector(), device_tensor->GetTensorStorageInfo());
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, "PrepareDataForSequenceAndScalarValue",
+                                                 device::GetDeviceNameByType(device_tensor->GetDeviceType()),
+                                                 device_tensor->GetPtr(), device_tensor->type_id(),
+                                                 device_tensor->GetShapeVector(), kernel_tensor->tensor_storage_info());
   if (memory::mem_pool::IsNeedProfilieMemoryLog()) {
     auto output_address = reinterpret_cast<uintptr_t>(device_tensor.get());
     MS_LOG(WARNING) << "Need Profile Memory, alloc type: PrepareDataForValueNode, device address class ptr: "
@@ -920,9 +922,12 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
   MS_EXCEPTION_IF_NULL(node_kernel_tensor);
   auto device_tensor = node_kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(device_tensor);
+  auto device_storage_info = node_kernel_tensor->tensor_storage_info();
   auto host_tensor_address = tensor->device_address();
+  auto host_tensor_storage_info = tensor->storage_info();
   auto host_kernel_tensor = node_kernel_tensor->CloneKernelTensor();
   host_kernel_tensor->set_device_address(host_tensor_address);
+  host_kernel_tensor->set_tensor_storage_info(host_tensor_storage_info);
   // Use the device address of host tensor to set device tensor.
   bool is_need_sync = false;
 
@@ -946,6 +951,7 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
   MS_EXCEPTION_IF_NULL(host_tensor_address);
   host_tensor_address->SetNodeIndex(backend_node, 0);
   host_kernel_tensor->set_device_address(host_tensor_address);
+  host_kernel_tensor->set_tensor_storage_info(host_tensor_storage_info);
   UpdateRefCount(host_kernel_tensor, true);
   DeviceTensorStore::GetInstance().Insert(front_node.get(), host_kernel_tensor);
 
@@ -956,6 +962,7 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
     SyncTensorData(tensor, host_kernel_tensor, backend_node, context, real_strategy_);
   }
   tensor->set_device_address(host_tensor_address);
+  tensor->set_storage_info(host_tensor_storage_info);
 }
 
 void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeParserPtr &control_node_parser,
@@ -1012,6 +1019,7 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
     if (host_tensor_address->GetDeviceType() != kernel_tensors[0]->device_address()->GetDeviceType()) {
       SyncTensorData(tensor, kernel_tensors[0], node, context, GraphExecutionStrategy::kPipeline);
       tensor->set_device_address(kernel_tensors[0]->device_address());
+      tensor->set_storage_info(kernel_tensors[0]->tensor_storage_info());
     } else {
       if (host_tensor_address->GetSize() != kernel_tensors[0]->GetSize()) {
         MS_LOG(WARNING) << "Please check the size of parameter:" << front_parameter->fullname_with_scope()
@@ -1021,6 +1029,7 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
       host_tensor_address->SetNodeIndex(node, 0);
       UpdateRefCount(kernel_tensors[0], true);
       kernel_tensors[0]->set_device_address(host_tensor_address);
+      kernel_tensors[0]->set_tensor_storage_info(tensor->storage_info());
       DeviceTensorStore::GetInstance().Remove(front_parameter.get());
       DeviceTensorStore::GetInstance().Insert(front_parameter.get(), kernel_tensors[0]);
     }

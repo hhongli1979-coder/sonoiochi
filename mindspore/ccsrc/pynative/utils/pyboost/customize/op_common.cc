@@ -50,7 +50,7 @@ tensor::TensorPtr CopyCustomizeCall(const std::shared_ptr<OpRunner> &op, const T
 
   const auto &input_device_sync = input_tensor->device_address();
   MS_EXCEPTION_IF_NULL(input_device_sync);
-  if (input_device_sync->GetTensorStorageInfo() == nullptr) {
+  if (input_tensor->storage_info() == nullptr) {
     op->set_primitive(prim::kPrimTensorMove);
     // Get inputs kernel tensors, the not-tensor value will malloc here
     const auto &input_address_info =
@@ -68,10 +68,8 @@ tensor::TensorPtr CopyCustomizeCall(const std::shared_ptr<OpRunner> &op, const T
                                  op->stream_id());
     }
   } else {
-    const auto &input_address = std::dynamic_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
-    const auto &output_address = std::dynamic_pointer_cast<device::DeviceAddress>(op->output(0)->device_address());
     if (!device_context->GetKernelExecutor()->ExecuteKernelTask(runtime::KernelTaskType::kCONTIGUOUS_TASK,
-                                                                {input_address}, {output_address}, op->stream_id())) {
+                                                                {input_tensor}, {op->output(0)}, op->stream_id())) {
       MS_LOG(EXCEPTION) << "ExecuteKernelTask failed, task_type:" << runtime::KernelTaskType::kCONTIGUOUS_TASK;
     }
   }
