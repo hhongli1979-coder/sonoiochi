@@ -498,7 +498,8 @@ bool SyncStreamOnDemandForDeviceAddress(const DeviceTensorPtr &dst_device_tensor
   return true;
 }
 
-bool CopyDataForParameter(const DeviceTensorPtr &dst_device_tensor, const DeviceAddressPtr &src_device_tensor,
+bool CopyDataForParameter(const DeviceTensorPtr &dst_device_tensor, const TensorStorageInfoPtr &dst_storage_info,
+                          const DeviceAddressPtr &src_device_tensor, const TensorStorageInfoPtr &src_storage_info,
                           size_t stream_id, bool *has_h2d_copy) {
   // judge copy operation only for capture graph.
   if (has_h2d_copy != nullptr) {
@@ -515,7 +516,7 @@ bool CopyDataForParameter(const DeviceTensorPtr &dst_device_tensor, const Device
       MS_LOG(ERROR) << "Failed to sync all stream.";
       return false;
     }
-    return SyncCopy(dst_device_tensor, src_device_tensor, stream_id);
+    return SyncCopy(dst_device_tensor, dst_storage_info, src_device_tensor, src_storage_info, stream_id);
   }
   // H2D use async copy.
   if (stream_id == SIZE_MAX) {
@@ -523,7 +524,7 @@ bool CopyDataForParameter(const DeviceTensorPtr &dst_device_tensor, const Device
   }
   MS_LOG(DEBUG) << "Async copy from device tensor:" << src_device_tensor << " to:" << dst_device_tensor
                 << " by stream id:" << stream_id;
-  auto ret = AsyncCopy(dst_device_tensor, src_device_tensor, stream_id, false);
+  auto ret = AsyncCopy(dst_device_tensor, dst_storage_info, src_device_tensor, src_storage_info, stream_id, false);
   static bool sync_copy_input = runtime::IsEnableRuntimeConfig(runtime::kRuntimeSyncCopyInput);
   if (sync_copy_input) {
     if (!SyncAllStreamForDeviceAddress(dst_device_tensor, src_device_tensor, static_cast<uint32_t>(stream_id), false)) {
@@ -559,6 +560,7 @@ void FreeMemoryByValueNode(const std::vector<std::weak_ptr<ValueNode>> &held_by_
     auto tensor = value->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(tensor);
     tensor->set_device_address(nullptr);
+    tensor->set_storage_info(nullptr);
     runtime::DeviceTensorStore::GetInstance().Remove(value_node.get());
   }
 }
@@ -1008,6 +1010,7 @@ void AllocMemAndCopyForParameter(size_t outer_index, size_t inner_index, tensor:
   }
   // Update dynamic shape and size.
   MS_EXCEPTION_IF_NULL(kernel_tensor);
+  const auto &device_storage_info = kernel_tensor->tensor_storage_info();
   const auto &device_tensor = kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(device_tensor);
   if (graph_parameter_store->GetUserCnt(outer_index, inner_index) == 0) {
@@ -1050,14 +1053,16 @@ void AllocMemAndCopyForParameter(size_t outer_index, size_t inner_index, tensor:
 
   auto tensor_size = tensor->DataNBytes();
   if (is_first_user) {
-    if (tensor_size > 0 && !CopyDataForParameter(device_tensor, tensor->device_address(), stream_id, has_h2d_copy)) {
+    if (tensor_size > 0 && !CopyDataForParameter(device_tensor, device_storage_info, tensor->device_address(),
+                                                 tensor->storage_info(), stream_id, has_h2d_copy)) {
       MS_LOG(EXCEPTION) << "Fetch parameter async host to device failed.";
     }
   } else if (graph_parameter_store->GetAsyncMemcpyFun(outer_index, inner_index) == nullptr) {
     graph_parameter_store->SetAsyncMemcpyFun(
-      outer_index, inner_index, [tensor_size, device_tensor, tensor, has_h2d_copy](size_t stream_id) {
-        if (tensor_size > 0 &&
-            !CopyDataForParameter(device_tensor, tensor->device_address(), stream_id, has_h2d_copy)) {
+      outer_index, inner_index,
+      [tensor_size, device_tensor, device_storage_info, tensor, has_h2d_copy](size_t stream_id) {
+        if (tensor_size > 0 && !CopyDataForParameter(device_tensor, device_storage_info, tensor->device_address(),
+                                                     tensor->storage_info(), stream_id, has_h2d_copy)) {
           MS_LOG(EXCEPTION) << "Fetch parameter async host to device failed.";
         }
       });
@@ -1093,7 +1098,7 @@ void PrepareParameterWithCopy(const std::pair<KernelWithIndex, size_t> &paramete
     auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
       {device_type, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
     auto new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress();
-    auto new_kernel_tensor = std::make_shared<kernel::KernelTensor>(new_device_tensor, shape, type, nullptr);
+    auto new_kernel_tensor = std::make_shared<kernel::KernelTensor>(new_device_tensor, nullptr, shape, type, nullptr);
     new_kernel_tensor->set_size(LongToSize(tensor->DataNBytes()));
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
       << "Refresh store device tensor, from: " << new_device_tensor.get() << ", to null,"
@@ -1102,7 +1107,7 @@ void PrepareParameterWithCopy(const std::pair<KernelWithIndex, size_t> &paramete
     new_device_tensor->SetNodeIndex(old_addr_info.second.first, old_addr_info.second.second);
     new_device_tensor->set_from_persistent_mem(true);
     kernel_tensor->set_device_address(new_device_tensor);
-    device_tensor = new_device_tensor;
+    kernel_tensor->set_tensor_storage_info(new_kernel_tensor->tensor_storage_info());
   }
 
   auto front_node = parameter_index.first;
@@ -1110,9 +1115,11 @@ void PrepareParameterWithCopy(const std::pair<KernelWithIndex, size_t> &paramete
   AllocMemAndCopyForParameter(outer_index, inner_index, tensor, from_aid, front_node.first, is_first_user, stream_id,
                               has_h2d_copy);
   if ((graph_parameter_store->GetPositionWeight(outer_index) || common::AnfAlgo::HasAbstractRef(front_node.first))) {
-    tensor->set_device_address(device_tensor);
+    tensor->set_device_address(kernel_tensor->device_address());
+    tensor->set_storage_info(kernel_tensor->tensor_storage_info());
     kernel_tensor->set_new_ref_count(SIZE_MAX);
-    MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS) << "Set new ref count to max for device address:" << device_tensor;
+    MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
+      << "Set new ref count to max for device address:" << kernel_tensor->device_address();
   }
   graph_parameter_store->SetDeviceTensorPrepared(outer_index, inner_index, true);
 }
@@ -1141,13 +1148,16 @@ void CheckInputSize(const KernelTensorPtr &kernel_tensor, Tensor *tensor, size_t
     auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
     if (!graph_parameter_store->IsPositionDynamic(outer_index, inner_index)) {
       DeviceTensorPtr device_tensor;
+      TensorStorageInfoPtr device_storage_info;
       if (kernel_tensor->device_address() != nullptr) {
         device_tensor = kernel_tensor->device_address();
+        device_storage_info = kernel_tensor->tensor_storage_info();
       } else {
         device_tensor = graph_parameter_store->GetReleasedCheckInfo(outer_index, inner_index);
+        device_storage_info = graph_parameter_store->GetReleasedCheckStorageInfo(outer_index, inner_index);
       }
       // The input size for static shape and normal format remains unchanged.
-      if (device_tensor && device_tensor->GetTensorStorageInfo() == nullptr &&
+      if (device_tensor && device_storage_info == nullptr &&
           (kernel::GetFormatFromStrToEnum(device_tensor->format()) == DEFAULT_FORMAT ||
            kernel::GetFormatFromStrToEnum(device_tensor->format()) == ND) &&
           device_tensor->size() != tensor->Size()) {
@@ -1159,12 +1169,14 @@ void CheckInputSize(const KernelTensorPtr &kernel_tensor, Tensor *tensor, size_t
   }
 }
 
-device::DeviceAddressPtr PrepareOffloadedParameter(Tensor *tensor, const device::DeviceAddressPtr &tensor_address,
-                                                   const KernelTensorPtr &kernel_tensor,
-                                                   const device::DeviceAddressPtr &device_address) {
+std::pair<device::DeviceAddressPtr, TensorStorageInfoPtr> PrepareOffloadedParameter(
+  Tensor *tensor, const KernelTensorPtr &kernel_tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
+  const auto &tensor_address = std::static_pointer_cast<DeviceTensor>(tensor->device_address());
   MS_EXCEPTION_IF_NULL(tensor_address);
+  const auto &storage_info = tensor->storage_info();
   MS_EXCEPTION_IF_NULL(kernel_tensor);
+  const auto &device_address = kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(device_address);
   const auto tensor_address_type = tensor_address->GetDeviceType();
   const auto device_address_type = device_address->GetDeviceType();
@@ -1176,7 +1188,7 @@ device::DeviceAddressPtr PrepareOffloadedParameter(Tensor *tensor, const device:
   auto allocator = device_address->allocator();
   const auto size = device_address->GetSize();
   if (device_address->GetDeviceType() != device::DeviceType::kCPU || allocator == nullptr) {
-    return tensor_address;
+    return std::make_pair(tensor_address, storage_info);
   }
 
   auto pinned_tensor_address = std::static_pointer_cast<device::DeviceAddress>(
@@ -1194,9 +1206,11 @@ device::DeviceAddressPtr PrepareOffloadedParameter(Tensor *tensor, const device:
   }
   pinned_tensor_address->set_ptr(pin_mem_ptr);
   tensor->set_device_address(pinned_tensor_address);
+  tensor->set_storage_info(nullptr);
   kernel_tensor->set_device_address(tensor_address);
+  kernel_tensor->set_tensor_storage_info(storage_info);
   MS_LOG(INFO) << "User pin memory for offloaded parameter.";
-  return pinned_tensor_address;
+  return std::make_pair(pinned_tensor_address, nullptr);
 }
 
 void PrepareParameter(const std::pair<KernelWithIndex, size_t> &parameter_index, const AID &from_aid,
@@ -1224,17 +1238,20 @@ void PrepareParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
   MS_EXCEPTION_IF_NULL(tensor);
   CheckInputSize(kernel_tensor, tensor, outer_index, inner_index);
   auto tensor_address = std::static_pointer_cast<DeviceTensor>(tensor->device_address());
+  auto tensor_storage_info = tensor->storage_info();
   if (tensor_address == nullptr) {
     // Tensor with initializer but didn't init_data yet.
     auto empty_tensor = tensor::from_spec(tensor->data_type(), tensor->shape(), device::DeviceType::kCPU);
     tensor->set_device_address(empty_tensor->device_address());
-    tensor_address = std::static_pointer_cast<DeviceTensor>(empty_tensor->device_address());
+    tensor->set_storage_info(empty_tensor->storage_info());
+    tensor_address = std::static_pointer_cast<DeviceTensor>(tensor->device_address());
+    tensor_storage_info = tensor->storage_info();
   }
   auto device_tensor = kernel_tensor->device_address();
 
   if (graph_parameter_store->GetOffloaded(outer_index, inner_index) &&
       !graph_parameter_store->GetPinned(outer_index, inner_index)) {
-    tensor_address = PrepareOffloadedParameter(tensor, tensor_address, kernel_tensor, device_tensor);
+    std::tie(tensor_address, tensor_storage_info) = PrepareOffloadedParameter(tensor, kernel_tensor);
     graph_parameter_store->SetPinned(outer_index, inner_index, true);
     MS_LOG(DEBUG) << "Prepare offloaded parameter: " << front_node.first->fullname_with_scope();
   }
@@ -1243,7 +1260,7 @@ void PrepareParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
                   << device::GetDeviceNameByType(
                        graph_parameter_store->GetParameterDeviceType(outer_index, inner_index))
                   << " outer index:" << outer_index << " inner index:" << inner_index;
-    if (!IsContiguousStorage(tensor_address->GetTensorStorageInfo())) {
+    if (!IsContiguousStorage(tensor_storage_info)) {
       MS_LOG(EXCEPTION) << "Not support non-contiguous heter graph input index:" << outer_index
                         << " inner index:" << inner_index << " device address:" << tensor_address->ToString()
                         << " parameter store device type:"
@@ -1272,6 +1289,7 @@ void PrepareParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
                 << ", kernel tensor: " << kernel_tensor.get();
   SetNodeIndexForTensorAddress(device_tensor, tensor_address, outer_index, inner_index);
   kernel_tensor->set_device_address(tensor_address);
+  kernel_tensor->set_tensor_storage_info(tensor_storage_info);
   UpdateDynamicShapeAndSize(tensor, kernel_tensor, outer_index, inner_index);
 }
 

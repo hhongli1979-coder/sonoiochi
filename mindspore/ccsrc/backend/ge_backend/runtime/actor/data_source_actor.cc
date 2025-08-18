@@ -162,6 +162,7 @@ void CopyHostTensorToKernelTensor(const tensor::TensorPtr &host_tensor, const ke
   MS_EXCEPTION_IF_NULL(context);
   auto device_tensor = kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(device_tensor);
+  const auto &device_storage_info = kernel_tensor->tensor_storage_info();
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -184,7 +185,8 @@ void CopyHostTensorToKernelTensor(const tensor::TensorPtr &host_tensor, const ke
       return;
     }
     if (!host_context->device_res_manager_->SyncAllStreams() ||
-        !SyncCopy(device_tensor, tensor_device_address, kDefaultStreamIndex)) {
+        !SyncCopy(device_tensor, device_storage_info, tensor_device_address, host_tensor->storage_info(),
+                  kDefaultStreamIndex)) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "Copy data failed.");
     }
     return;
@@ -197,12 +199,14 @@ void CopyHostTensorToKernelTensor(const tensor::TensorPtr &host_tensor, const ke
   MS_EXCEPTION_IF_NULL(node_index.first);
   if (enable_async_copy) {
     MS_LOG(INFO) << "Node : " << node_index.first->DebugString();
-    if (!AsyncCopy(device_tensor, host_tensor->device_address(), kDefaultStreamIndex)) {
+    if (!AsyncCopy(device_tensor, device_storage_info, host_tensor->device_address(), host_tensor->storage_info(),
+                   kDefaultStreamIndex)) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "SyncHostToDevice failed.");
     }
   } else {
     if (!host_context->device_res_manager_->SyncAllStreams() ||
-        !SyncCopy(device_tensor, host_tensor->device_address(), kDefaultStreamIndex)) {
+        !SyncCopy(device_tensor, device_storage_info, host_tensor->device_address(), host_tensor->storage_info(),
+                  kDefaultStreamIndex)) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "SyncHostToDevice failed.");
     }
   }

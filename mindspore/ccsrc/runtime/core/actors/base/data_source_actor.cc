@@ -216,6 +216,7 @@ void CopyHostTensorToKernelTensor(const tensor::TensorPtr &host_tensor, const ke
   MS_EXCEPTION_IF_NULL(host_tensor);
   MS_EXCEPTION_IF_NULL(kernel_tensor);
   MS_EXCEPTION_IF_NULL(context);
+  const auto &device_storage_info = kernel_tensor->tensor_storage_info();
   auto device_tensor = kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(device_tensor);
   // No used device address need skip.
@@ -232,7 +233,8 @@ void CopyHostTensorToKernelTensor(const tensor::TensorPtr &host_tensor, const ke
       return;
     }
     if (!SyncAllStreamForDeviceAddress(device_tensor, tensor_device_address) ||
-        !SyncCopy(device_tensor, tensor_device_address, kDefaultStreamIndex)) {
+        !SyncCopy(device_tensor, device_storage_info, tensor_device_address, host_tensor->storage_info(),
+                  kDefaultStreamIndex)) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "Copy data failed.");
     }
     return;
@@ -248,15 +250,18 @@ void CopyHostTensorToKernelTensor(const tensor::TensorPtr &host_tensor, const ke
                   << " by data node:" << node_index.first->DebugString();
     host_tensor->set_device_address(kernel_tensor->device_address());
     kernel_tensor->set_new_ref_count(SIZE_MAX);
+    host_tensor->set_storage_info(kernel_tensor->tensor_storage_info());
   }
   if (enable_async_copy) {
     MS_LOG(INFO) << "Node : " << node_index.first->DebugString();
-    if (!AsyncCopy(device_tensor, host_tensor->device_address(), kDefaultStreamIndex)) {
+    if (!AsyncCopy(device_tensor, device_storage_info, host_tensor->device_address(), host_tensor->storage_info(),
+                   kDefaultStreamIndex)) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "SyncHostToDevice failed.");
     }
   } else {
     if (!SyncAllStreamForDeviceAddress(device_tensor, host_tensor->device_address()) ||
-        !SyncCopy(device_tensor, host_tensor->device_address(), kDefaultStreamIndex)) {
+        !SyncCopy(device_tensor, device_storage_info, host_tensor->device_address(), host_tensor->storage_info(),
+                  kDefaultStreamIndex)) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "SyncHostToDevice failed.");
     }
   }

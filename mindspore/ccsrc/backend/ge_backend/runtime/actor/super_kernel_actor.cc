@@ -407,6 +407,7 @@ bool SuperKernelActor::CopyInputDataPersistedHandle(const KernelTensorPtr &input
     auto new_kernel_tensor = node_kernel_tensor->CloneKernelTensor();
     MS_EXCEPTION_IF_NULL(new_kernel_tensor);
     new_kernel_tensor->set_device_address(new_device_address);
+    new_kernel_tensor->set_tensor_storage_info(nullptr);
     new_kernel_tensor->SetDeviceType(node_device_tensor->GetDeviceType());
     new_kernel_tensor->set_device_ptr(nullptr);
     new_kernel_tensor->set_user_data(node_kernel_tensor->user_data());
@@ -475,6 +476,7 @@ bool SuperKernelActor::CopyInputData(const OpContext<KernelTensor> *context, con
 
     // Copy.
     DeviceTensorPtr copy_device_tensor = nullptr;
+    TensorStorageInfoPtr copy_storage_info = nullptr;
     // If the input is not a persist device address, in a heterogeneous scenario, a new device address needs to
     // be created. And set ptr to node device address to support the zero copy of graph input nodes.
     if (!node_device_kernel_tensor->is_ptr_persisted()) {
@@ -482,6 +484,7 @@ bool SuperKernelActor::CopyInputData(const OpContext<KernelTensor> *context, con
         continue;
       }
       copy_device_tensor = copy_input_kernel_tensors_[i]->device_address();
+      copy_storage_info = copy_input_kernel_tensors_[i]->tensor_storage_info();
     } else {
       if (node_device_tensor->GetPtr() == nullptr) {
         MS_LOG(INFO) << "The node device tensor, which shared with another graph, has no device memory and will skip "
@@ -490,6 +493,7 @@ bool SuperKernelActor::CopyInputData(const OpContext<KernelTensor> *context, con
         continue;
       }
       copy_device_tensor = node_device_tensor;
+      copy_storage_info = node_device_kernel_tensor->tensor_storage_info();
     }
     MS_EXCEPTION_IF_NULL(copy_device_tensor);
     MS_LOG(INFO) << "The input data of node:" << input_nodes[i]->DebugString()
@@ -504,12 +508,15 @@ bool SuperKernelActor::CopyInputData(const OpContext<KernelTensor> *context, con
     MS_EXCEPTION_IF_NULL(host_context);
     MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
 
-    if (!SyncCopy(copy_device_tensor, input_device_tensor, kDefaultStreamIndex) ||
+    if (!SyncCopy(copy_device_tensor, copy_storage_info, input_device_tensor,
+                  input_kernel_tensors_[i]->tensor_storage_info(), kDefaultStreamIndex) ||
         !host_context->device_res_manager_->SyncAllStreams()) {
       MS_LOG(ERROR) << "Copy data failed for actor:" << GetAID() << " input index:" << i;
       continue;
     }
     if (is_parameters_need_copy_[i]) {
+      CheckHeterogeneousCopy(input_device_tensor, input_kernel_tensors_[i]->tensor_storage_info(), copy_device_tensor,
+                             copy_storage_info);
       ref_node_addr_map_[copy_device_tensor] = input_device_tensor;
     }
   }

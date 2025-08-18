@@ -47,11 +47,13 @@ bool MoveToD2H(const tensor::TensorPtr &src_tensor, const DeviceAddressPtr &src_
     MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
     (void)host_context->device_res_manager_->SyncAllStreams();
     MS_EXCEPTION_IF_NULL(dst_tensor->device_address());
-    ret = SyncCopy(dst_tensor->device_address(), src_device_ptr, src_device_ptr->stream_id());
+    ret = SyncCopy(dst_tensor->device_address(), dst_tensor->storage_info(), src_device_ptr, src_tensor->storage_info(),
+                   src_device_ptr->stream_id());
   } else {
     status = "AsyncDeviceToHost";
     MS_EXCEPTION_IF_NULL(dst_tensor->device_address());
-    ret = AsyncCopy(dst_tensor->device_address(), src_device_ptr, src_device_ptr->stream_id());
+    ret = AsyncCopy(dst_tensor->device_address(), dst_tensor->storage_info(), src_device_ptr,
+                    src_tensor->storage_info(), src_device_ptr->stream_id());
   }
   if (!ret) {
     MS_LOG(EXCEPTION) << status << " failed.";
@@ -60,7 +62,7 @@ bool MoveToD2H(const tensor::TensorPtr &src_tensor, const DeviceAddressPtr &src_
 }
 
 void MoveToH2D(const tensor::TensorPtr &src_tensor, const DeviceAddressPtr &src_device_ptr,
-               const DeviceAddressPtr &dst_device_ptr, bool blocking) {
+               const DeviceAddressPtr &dst_device_ptr, const TensorStorageInfoPtr &dst_storage_info, bool blocking) {
   MS_EXCEPTION_IF_NULL(src_tensor);
   MS_EXCEPTION_IF_NULL(dst_device_ptr);
   DeviceAddressPtr src_data = src_device_ptr == nullptr ? src_tensor->device_address() : src_device_ptr;
@@ -72,10 +74,12 @@ void MoveToH2D(const tensor::TensorPtr &src_tensor, const DeviceAddressPtr &src_
     MS_EXCEPTION_IF_NULL(host_context);
     MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
     (void)host_context->device_res_manager_->SyncAllStreams();
-    ret = AsyncCopy(dst_device_ptr, src_data, dst_device_ptr->stream_id());
+    ret =
+      AsyncCopy(dst_device_ptr, dst_storage_info, src_data, src_tensor->storage_info(), dst_device_ptr->stream_id());
     status = "SyncHostToDevice";
   } else {
-    ret = AsyncCopy(dst_device_ptr, src_data, dst_device_ptr->stream_id());
+    ret =
+      AsyncCopy(dst_device_ptr, dst_storage_info, src_data, src_tensor->storage_info(), dst_device_ptr->stream_id());
     status = "AsyncHostToDevice";
   }
   if (!ret) {
@@ -136,6 +140,7 @@ void MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_te
                         << ") isn't enough. Allocate size: " << size;
     }
     dst_tensor->set_device_address(dst_addr);
+    dst_tensor->set_storage_info(nullptr);
   } else if (dst_addr->GetMutablePtr() == nullptr) {
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", memory::mem_pool::MemType::kPyNativeOutput,
                                                    dst_addr->GetSize(), dst_addr.get());
@@ -161,7 +166,7 @@ void MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_te
     return;
   }
 
-  MoveToH2D(src_tensor, src_device_ptr, dst_addr, blocking);
+  MoveToH2D(src_tensor, src_device_ptr, dst_addr, dst_tensor->storage_info(), blocking);
   dst_tensor->set_sync_status(kNeedSyncDeviceToHost);
 }
 }  // namespace device

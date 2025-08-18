@@ -91,7 +91,7 @@ void CopyActor::OnMemoryAllocFinish(OpContext<KernelTensor> *const context) {
   if (IsRunningFailed(context)) {
     return;
   }
-  if (!IsContiguousStorage(input_kernel_tensors_[0]->device_address()->GetTensorStorageInfo())) {
+  if (!IsContiguousStorage(input_kernel_tensors_[0]->tensor_storage_info())) {
     std::stringstream error_info;
     error_info << "Not support non-contiguous input: " << input_kernel_tensors_[0]->ToString()
                << " for actor:" << GetAID();
@@ -120,7 +120,8 @@ void CopyActor::OnMemoryAllocFinish(OpContext<KernelTensor> *const context) {
     output_kernel_tensors_[0]->set_need_sync_user_data(input_kernel_tensors_[0]->need_sync_user_data());
     if (!SyncAllStreamForDeviceAddress(output_kernel_tensors_[0]->device_address(),
                                        input_kernel_tensors_[0]->device_address()) ||
-        !SyncCopy(output_kernel_tensors_[0]->device_address(), input_kernel_tensors_[0]->device_address(),
+        !SyncCopy(output_kernel_tensors_[0]->device_address(), output_kernel_tensors_[0]->tensor_storage_info(),
+                  input_kernel_tensors_[0]->device_address(), input_kernel_tensors_[0]->tensor_storage_info(),
                   kDefaultStreamIndex)) {
       std::string error_info = "Copy device tensor failed: " + GetAID().Name();
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);

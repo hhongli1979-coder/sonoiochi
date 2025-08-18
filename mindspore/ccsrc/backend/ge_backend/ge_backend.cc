@@ -1246,6 +1246,7 @@ void GEBackend::ConstructInputsRefMode(const KernelGraphPtr &func_graph, const V
       bool is_need_sync = true;
       auto host_tensor_address =
         std::dynamic_pointer_cast<mindspore::device::DeviceAddress>(flatten_tensors[j]->device_address());
+      auto host_storage_info = flatten_tensors[j]->storage_info();
 
       UpdateInputsShapeAndSize(parameter, device_tensor, flatten_tensors[j]);
       CheckContiguousTensor(flatten_tensors[j]);
@@ -1263,22 +1264,28 @@ void GEBackend::ConstructInputsRefMode(const KernelGraphPtr &func_graph, const V
         if (host_tensor_address == nullptr) {
           // host is nullptr -> set & copy_to_device
           host_tensor_address = device_tensor;
+          host_storage_info = kernel_tensor->tensor_storage_info();
           flatten_tensors[j]->set_device_address(host_tensor_address);
+          flatten_tensors[j]->set_storage_info(host_storage_info);
           is_need_sync = true;
         } else if (host_tensor_address->GetDeviceType() != device_tensor->GetDeviceType()) {
           // device_type not same -> sync_to_host & copy_to_device
           auto origin_tensor = flatten_tensors[j];
           flatten_tensors[j] = flatten_tensors[j]->cpu();
           host_tensor_address = device_tensor;
+          host_storage_info = kernel_tensor->tensor_storage_info();
           origin_tensor->set_device_address(device_tensor);
+          origin_tensor->set_storage_info(kernel_tensor->tensor_storage_info());
           is_need_sync = true;
         } else {
           // other not same condition -> device_copy
-          if (!Copy(device_tensor, host_tensor_address)) {
+          if (!Copy(device_tensor, kernel_tensor->tensor_storage_info(), host_tensor_address, host_storage_info)) {
             MS_LOG(EXCEPTION) << "Sync data error.";
           }
           host_tensor_address = device_tensor;
+          host_storage_info = kernel_tensor->tensor_storage_info();
           flatten_tensors[j]->set_device_address(device_tensor);
+          flatten_tensors[j]->set_storage_info(kernel_tensor->tensor_storage_info());
           is_need_sync = false;
         }
       } else {
@@ -1291,6 +1298,7 @@ void GEBackend::ConstructInputsRefMode(const KernelGraphPtr &func_graph, const V
             continue;
           } else if (host_tensor_address->GetPtr() == nullptr) {
             flatten_tensors[j]->set_device_address(nullptr);
+            flatten_tensors[j]->set_storage_info(nullptr);
             host_tensor_address = nullptr;
             is_need_sync = true;
           } else if (host_tensor_address->GetDeviceType() != device_tensor->GetDeviceType()) {
@@ -1301,7 +1309,8 @@ void GEBackend::ConstructInputsRefMode(const KernelGraphPtr &func_graph, const V
             host_tensor_address =
               std::dynamic_pointer_cast<mindspore::device::DeviceAddress>(flatten_tensors[j]->device_address());
             // other not same: device copy
-            if (!Copy(device_tensor, host_tensor_address)) {
+            if (!Copy(device_tensor, kernel_tensor->tensor_storage_info(), host_tensor_address,
+                      flatten_tensors[j]->storage_info())) {
               MS_LOG(EXCEPTION) << "Sync data error.";
             }
             is_need_sync = false;
@@ -1311,7 +1320,7 @@ void GEBackend::ConstructInputsRefMode(const KernelGraphPtr &func_graph, const V
         }
       }
       if (is_need_sync) {
-        SyncTensorData(flatten_tensors[j], device_tensor, params[j]);
+        SyncTensorData(flatten_tensors[j], kernel_tensor, params[j]);
       }
     }
   }
@@ -1327,7 +1336,9 @@ void GEBackend::ConstructInputs(const KernelGraphPtr &func_graph, const VectorRe
 }
 
 bool GEBackend::Copy(const mindspore::device::DeviceAddressPtr &dst_device_tensor,
-                     const mindspore::device::DeviceAddressPtr &src_device_tensor) const {
+                     const TensorStorageInfoPtr &dst_storage_info,
+                     const mindspore::device::DeviceAddressPtr &src_device_tensor,
+                     const TensorStorageInfoPtr &src_storage_info) const {
   MS_EXCEPTION_IF_NULL(dst_device_tensor);
   MS_EXCEPTION_IF_NULL(src_device_tensor);
   if (src_device_tensor->GetSize() != dst_device_tensor->GetSize()) {
@@ -1345,14 +1356,16 @@ bool GEBackend::Copy(const mindspore::device::DeviceAddressPtr &dst_device_tenso
   if (!device::ascend::AscendStreamMng::GetInstance().SyncAllStreams()) {
     return false;
   }
-  return SyncCopy(dst_device_tensor, src_device_tensor, target_device_address->stream_id());
+  return SyncCopy(dst_device_tensor, dst_storage_info, src_device_tensor, src_storage_info,
+                  target_device_address->stream_id());
 }
 
-void GEBackend::SyncTensorData(const tensor::TensorPtr &host_tensor,
-                               const std::shared_ptr<device::DeviceAddress> &device_tensor, const AnfNodePtr &node) {
+void GEBackend::SyncTensorData(const tensor::TensorPtr &host_tensor, const KernelTensorPtr &kernel_tensor,
+                               const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(host_tensor);
-  MS_EXCEPTION_IF_NULL(device_tensor);
+  MS_EXCEPTION_IF_NULL(kernel_tensor);
   MS_EXCEPTION_IF_NULL(node);
+  const auto &device_tensor = kernel_tensor->device_address();
   // memory has been allocate early in AllocGEInputOutputMemory
   MS_EXCEPTION_IF_NULL(device_tensor->GetPtr());
   // sync host tensor to device
@@ -1382,7 +1395,8 @@ void GEBackend::SyncTensorData(const tensor::TensorPtr &host_tensor,
     auto host_tensor_size = LongToSize(real_host_tensor->DataNBytes());
     auto host_tensor_type = real_host_tensor->data_type();
     if (!device::ascend::AscendStreamMng::GetInstance().SyncAllStreams() ||
-        !SyncCopy(device_tensor, real_host_tensor->device_address(), kDefaultStreamIndex)) {
+        !SyncCopy(device_tensor, kernel_tensor->tensor_storage_info(), real_host_tensor->device_address(),
+                  real_host_tensor->storage_info(), kDefaultStreamIndex)) {
       MS_LOG(EXCEPTION) << "SyncHostToDevice failed, node name: " + node->fullname_with_scope() +
                              ", host tensor size: " + std::to_string(host_tensor_size) +
                              ", host tensor type: " + std::to_string(static_cast<int>(host_tensor_type)) +
@@ -1432,7 +1446,8 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
 
     if (output_kernel_tensor->is_ptr_persisted()) {
       // device_tensor persisted or format not same -> device_copy
-      if (!Copy(tensor_device_address, output_addr)) {
+      if (!Copy(tensor_device_address, kernel_tensor->tensor_storage_info(), output_addr,
+                output_kernel_tensor->tensor_storage_info())) {
         MS_LOG(EXCEPTION) << "Sync data error.";
       }
     } else if (output_node_tensor_map[output_addr->device_pointer()] != nullptr) {
@@ -1454,6 +1469,7 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
 
     tensor_device_address->SetShapeVector(out_tensor->shape());
     out_tensor->set_device_address(tensor_device_address);
+    out_tensor->set_storage_info(kernel_tensor->tensor_storage_info());
     outputs->emplace_back(out_tensor);
     output_types->emplace_back(kernel_tensor->GetType());
   }
@@ -1921,6 +1937,7 @@ void GEBackend::ConstructOutputs(mindspore::ge_backend::runtime::ActorSet *actor
     for (auto &tuple_tensor : tuple_tensors) {
       MS_EXCEPTION_IF_NULL(tuple_tensor);
       tuple_tensor->set_device_address(nullptr);
+      tuple_tensor->set_storage_info(nullptr);
     }
   }
 }

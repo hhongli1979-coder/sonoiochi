@@ -211,9 +211,6 @@ class MS_CORE_API DeviceAddress {
   const ShapeVector &GetShapeVector() const;
   void SetShapeVector(const ShapeVector &shape_vector);
 
-  TensorStorageInfoPtr GetTensorStorageInfo() const;
-  void set_tensor_storage_info(const TensorStorageInfoPtr &tensor_storage_info);
-
   device::DeviceType GetDeviceType() const;
   void SetDeviceType(const device::DeviceType &device_type);
 
@@ -276,7 +273,6 @@ class MS_CORE_API DeviceAddress {
   tensor::TensorDataPtr data_;
 
   DevicePointerPtr device_pointer_;
-  TensorStorageInfoPtr tensor_storage_info_{nullptr};
   uint32_t stream_id_{0};
   size_t size_{0};
   Format format_{Format::DEFAULT_FORMAT};
@@ -338,6 +334,16 @@ MS_CORE_API bool CopyToHost(device::DeviceType device_type, void *dst, const voi
 MS_CORE_API bool SyncCopy(const DeviceAddressPtr &dst_device_address, const DeviceAddressPtr &src_device_address,
                           size_t stream_id);
 MS_CORE_API bool AsyncCopy(const DeviceAddressPtr &dst_device_address, const DeviceAddressPtr &src_device_address,
+                           size_t stream_id, bool keep_src = true);
+MS_CORE_API void CheckHeterogeneousCopy(const DeviceAddressPtr &dst_device_address,
+                                        const TensorStorageInfoPtr &dst_storage_info,
+                                        const DeviceAddressPtr &src_device_address,
+                                        const TensorStorageInfoPtr &src_storage_info);
+MS_CORE_API bool SyncCopy(const DeviceAddressPtr &dst_device_address, const TensorStorageInfoPtr &dst_storage_info,
+                          const DeviceAddressPtr &src_device_address, const TensorStorageInfoPtr &src_storage_info,
+                          size_t stream_id);
+MS_CORE_API bool AsyncCopy(const DeviceAddressPtr &dst_device_address, const TensorStorageInfoPtr &dst_storage_info,
+                           const DeviceAddressPtr &src_device_address, const TensorStorageInfoPtr &src_storage_info,
                            size_t stream_id, bool keep_src = true);
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_IR_DEVICE_ADDRESS_H_
