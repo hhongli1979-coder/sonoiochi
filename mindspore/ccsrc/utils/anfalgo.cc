@@ -285,12 +285,21 @@ bool IsNodeDynamicShape(const AnfNodePtr &node) {
 
 bool IsNeededOverlapCommA2a(const CNodePtr &cnode, const std::string &pp_1f1b_value) {
   bool is_target = false;
-  if (pp_1f1b_value.find("AlltoAll") != std::string::npos) {
-    is_target =
-      is_target || IsPrimitiveCNode(cnode, prim::kPrimAlltoAll) || IsPrimitiveCNode(cnode, prim::kPrimAllToAll);
-  }
   if (pp_1f1b_value.find("AlltoAllV") != std::string::npos) {
     is_target = is_target || IsPrimitiveCNode(cnode, prim::kPrimAlltoAllV);
+  }
+  std::string pp_1f1b_value_rm_all2allv;
+  size_t pos = 0;
+  size_t start = 0;
+  const std::string a2av = "AlltoAllV";
+  while ((pos = pp_1f1b_value.find("AlltoAllV", start)) != std::string::npos) {
+    pp_1f1b_value_rm_all2allv.append(pp_1f1b_value, start, pos - start);
+    start = pos + a2av.length();
+  }
+  pp_1f1b_value_rm_all2allv.append(pp_1f1b_value, start, pp_1f1b_value.size());
+  if (pp_1f1b_value_rm_all2allv.find("AlltoAll") != std::string::npos) {
+    is_target =
+      is_target || IsPrimitiveCNode(cnode, prim::kPrimAlltoAll) || IsPrimitiveCNode(cnode, prim::kPrimAllToAll);
   }
   if (pp_1f1b_value.find("AllReduce") != std::string::npos) {
     is_target = is_target || IsPrimitiveCNode(cnode, prim::kPrimAllReduce);
