@@ -643,7 +643,8 @@ void ControlActor::MergeDeviceAddress(OpContext<KernelTensor> *const context,
     if (!SyncAllStreamForDeviceAddress(tmp_device_tensor->GetDeviceType() == device::DeviceType::kCPU
                                          ? addr_list[i]->device_address()
                                          : tmp_device_tensor) ||
-        !SyncCopy(tmp_device_tensor, addr_list[i]->device_address(), kDefaultStreamIndex)) {
+        !SyncCopy(tmp_device_tensor, tmp_kernel_tensor->tensor_storage_info(), addr_list[i]->device_address(),
+                  addr_list[i]->tensor_storage_info(), kDefaultStreamIndex)) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR(*context, "Sync device to device failed.");
     }
     tmp_device_tensor->set_ptr((reinterpret_cast<char *>(tmp_device_tensor->GetMutablePtr())) +

@@ -327,9 +327,6 @@ class RUNTIME_HARDWARE_EXPORT DeviceAddress : public mindspore::DeviceSync {
   const ShapeVector &GetShapeVector() const;
   void SetShapeVector(const ShapeVector &shape_vector);
 
-  TensorStorageInfoPtr GetTensorStorageInfo() const override;
-  void set_tensor_storage_info(const TensorStorageInfoPtr &tensor_storage_info);
-
   device::DeviceType GetDeviceType() const override;
   void SetDeviceType(const device::DeviceType &device_type);
 
@@ -438,7 +435,7 @@ class RUNTIME_HARDWARE_EXPORT DeviceAddress : public mindspore::DeviceSync {
   tensor::TensorDataPtr data_;
 
   PointerRefCountPtr pointer_ref_count_;
-  TensorStorageInfoPtr tensor_storage_info_{nullptr};
+
   uint32_t stream_id_{0};
   size_t size_{0};
   Format format_{Format::DEFAULT_FORMAT};

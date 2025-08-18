@@ -309,8 +309,8 @@ std::vector<KernelTensorPtr> DeviceAddressUtils::CreateKernelTensorForTensorValu
       if (output_address->GetDeviceType() == device::GetDeviceTypeByName(node_target)) {
         // We need to set tensor->device_address to ValueNode even if the tensor is a forward_output tensor
         // in PyNative Bprop graph. ValueNode device_address is necessary for GraphSchedule::Transform.
-        AnfAlgo::SetOutputAddr(std::static_pointer_cast<device::DeviceAddress>(tensor->device_address()), output_idx,
-                               value_node);
+        AnfAlgo::SetOutputAddr(std::static_pointer_cast<device::DeviceAddress>(tensor->device_address()),
+                               tensor->storage_info(), output_idx, value_node);
         auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(value_node, output_idx, false);
         MS_EXCEPTION_IF_NULL(kernel_tensor);
         (void)kernel_tensor_list.emplace_back(kernel_tensor);
@@ -442,32 +442,20 @@ KernelTensorPtr DeviceAddressUtils::CloneEmptyKernelTensor(const KernelTensorPtr
 }
 
 bool DeviceAddressUtils::IsContiguousTensor(const tensor::TensorPtr &tensor) {
-  if (tensor == nullptr || tensor->storage_info() == nullptr) {
+  const auto &storage_info = tensor->storage_info();
+  if (tensor == nullptr || storage_info == nullptr) {
     MS_LOG(DEBUG) << "It is not a view tensor, tensor: " << tensor;
     return true;
   }
 
-  auto device_address = tensor->device_address();
-  const auto &old_storage_info = device_address->GetTensorStorageInfo();
-  if (old_storage_info == nullptr) {
+  auto shape_size = SizeOf(storage_info->shape);
+  auto ori_shape_size = SizeOf(storage_info->ori_shape);
+  if (storage_info->storage_offset == 0 && storage_info->is_contiguous && shape_size == ori_shape_size) {
     MS_LOG(DEBUG) << "It is not a view tensor, tensor: " << tensor;
     return true;
   }
-
-  auto new_storage_info = tensor->storage_info();
-  if (new_storage_info->shape == new_storage_info->ori_shape) {
-    MS_LOG(DEBUG) << "It is not a view tensor, tensor: " << tensor;
-    return true;
-  }
-
-  auto shape_size = SizeOf(new_storage_info->shape);
-  auto ori_shape_size = SizeOf(new_storage_info->ori_shape);
-  if (new_storage_info->storage_offset == 0 && new_storage_info->is_contiguous && shape_size == ori_shape_size) {
-    MS_LOG(DEBUG) << "It is not a view tensor, tensor: " << tensor;
-    return true;
-  }
-  MS_LOG(ERROR) << "It is a view tensor, tensor: " << tensor << ", new_storage_info: " << new_storage_info->ToString()
-                << ", old_storage_info: " << old_storage_info->ToString();
+  MS_LOG(ERROR) << "It is a view tensor, tensor: " << tensor << ", storage_info: " << storage_info->ToString()
+                << ", storage_info: " << storage_info->ToString();
   return false;
 }
 }  // namespace ge_backend

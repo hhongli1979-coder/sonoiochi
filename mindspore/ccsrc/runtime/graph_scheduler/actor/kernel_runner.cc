@@ -75,7 +75,7 @@ void TrackInputOutputMemory(const std::vector<KernelTensor *> &input_launch_tens
     }
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
       MarkTensorAsInput, actor_name, device::GetDeviceNameByType(device_addr->GetDeviceType()), device_addr->GetPtr(),
-      device_addr->type_id(), device_addr->GetShapeVector(), device_addr->GetTensorStorageInfo());
+      device_addr->type_id(), device_addr->GetShapeVector(), input_launch_tensors[i]->tensor_storage_info());
   }
   for (size_t i = 0, end = output_launch_tensors.size(); i < end; i++) {
     auto device_addr = output_launch_tensors[i]->device_address().get();
@@ -84,7 +84,7 @@ void TrackInputOutputMemory(const std::vector<KernelTensor *> &input_launch_tens
     }
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
       MarkTensorAsOutput, actor_name, device::GetDeviceNameByType(device_addr->GetDeviceType()), device_addr->GetPtr(),
-      device_addr->type_id(), device_addr->GetShapeVector(), device_addr->GetTensorStorageInfo());
+      device_addr->type_id(), device_addr->GetShapeVector(), output_launch_tensors[i]->tensor_storage_info());
   }
 }
 
@@ -575,14 +575,15 @@ void KernelRunner::ConvertInputContiguous(OpContext<KernelTensor> *const context
     if (input_kernel_tensors_[i] == nullptr) {
       continue;
     }
-    auto input_device_tensor = input_kernel_tensors_[i]->device_address().get();
+    auto input_kernel_tensor = input_kernel_tensors_[i];
+    auto input_device_tensor = input_kernel_tensor->device_address().get();
     if (input_device_tensor == nullptr) {
       continue;
     }
     if (i >= contiguous_tensors_.size()) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), " input out of range.");
     }
-    const auto old_storage_info = input_device_tensor->GetTensorStorageInfo();
+    const auto old_storage_info = input_kernel_tensor->tensor_storage_info();
     if (old_storage_info) {
       // input addr is contiguous and shape size is equal to origin.
       if ((SizeOf(old_storage_info->shape) == SizeOf(old_storage_info->ori_shape)) && old_storage_info->is_contiguous) {
@@ -636,7 +637,7 @@ void KernelRunner::ConvertInputContiguous(OpContext<KernelTensor> *const context
           GetTypeByte(TypeIdToType(input_tensor->device_address()->type_id())) * SizeOf(old_storage_info->shape);
         new_kernel_tensor->set_size(address_size);
       }
-      new_device_address->set_tensor_storage_info(nullptr);
+      new_kernel_tensor->set_tensor_storage_info(nullptr);
 
       if (ActorDispatcher::enable_trace_dynamic_memory() || ActorDispatcher::enable_use_trace_memory()) {
         MS_LOG(EXCEPTION)
@@ -653,8 +654,8 @@ void KernelRunner::ConvertInputContiguous(OpContext<KernelTensor> *const context
       // Launch CopyInplace to make tensor contiguous.
       if (i >= depend_shape_input_list_.size() || !depend_shape_input_list_[i]) {
         if (!device_contexts_[0]->GetKernelExecutor()->ExecuteKernelTask(runtime::KernelTaskType::kCONTIGUOUS_TASK,
-                                                                         {input_device_tensor},
-                                                                         {new_device_address.get()}, stream_id)) {
+                                                                         {input_kernel_tensor.get()},
+                                                                         {new_kernel_tensor.get()}, stream_id)) {
           MS_LOG(EXCEPTION) << "Graph mode executeKernelTask Contiguous failed.";
         }
         // Store the old tensor storage info , input device tensor and input kernel tensor.
@@ -713,7 +714,8 @@ void KernelRunner::FetchWorkspaceDeviceTensor() {
       MS_EXCEPTION_IF_NULL(device_address);
       MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS) << "Create kernel tensor for node:" << kernel_->fullname_with_scope()
                                                    << " kernel tensor:" << kernel_tensor->ToString();
-      AnfAlgo::SetWorkspaceAddr(device_address, i, kernel_);  // set to kernel_info
+      AnfAlgo::SetWorkspaceAddr(device_address, kernel_tensor->tensor_storage_info(), i,
+                                kernel_);  // set to kernel_info
       (void)workspace_kernel_tensors_.emplace_back(kernel_tensor);
       if (recorder_aid_ != nullptr) {
         (void)mem_info_.workspaces_.emplace_back(std::make_shared<Address>());
@@ -1037,7 +1039,8 @@ void KernelRunner::CopyInputDeviceTensor(KernelTensorPtr kernel_tensor, size_t i
   // Copy from the real parameter to formal parameter and insert the device tensor copy store.
   if (!SyncAllStreamForDeviceAddress(device_tensor->GetDeviceType() == device::DeviceType::kCPU ? new_device_tensor
                                                                                                 : device_tensor) ||
-      !SyncCopy(new_device_tensor, device_tensor, kDefaultStreamIndex)) {
+      !SyncCopy(new_device_tensor, new_kernel_tensor->tensor_storage_info(), device_tensor,
+                kernel_tensor->tensor_storage_info(), kDefaultStreamIndex)) {
     std::string error_info = "Copy device tensor failed: " + GetAID().Name();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, error_info);
   }
@@ -1111,8 +1114,9 @@ void KernelRunner::UpdateRefDeviceAddress(OpContext<KernelTensor> *const context
     MS_EXCEPTION_IF_NULL(output_device_tensor);
     output_device_tensor->set_pointer_ref_count(input_device_tensor->pointer_ref_count());
     output_device_tensor->IncreaseNewRefCount(GetAID().Name());
-    if (input_device_tensor->GetTensorStorageInfo() != nullptr && need_ref_for_storage_info_) {
-      output_device_tensor->set_tensor_storage_info(input_device_tensor->GetTensorStorageInfo());
+    auto input_storage_info = input_kernel_tensors_[pair.second]->tensor_storage_info();
+    if (input_storage_info != nullptr && need_ref_for_storage_info_) {
+      output_kernel_tensors_[pair.first]->set_tensor_storage_info(input_storage_info);
     }
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
       << "Actor:" << GetAID()
@@ -1827,7 +1831,9 @@ void KernelRunner::RefreshDeviceTensorCopyStore(OpContext<KernelTensor> *const c
                                              device::DeviceType::kCPU
                                            ? input_kernel_tensor->device_address()
                                            : new_kernel_tensor->device_address()) ||
-          !SyncCopy(new_kernel_tensor->device_address(), input_kernel_tensor->device_address(), kDefaultStreamIndex)) {
+          !SyncCopy(new_kernel_tensor->device_address(), new_kernel_tensor->tensor_storage_info(),
+                    input_kernel_tensor->device_address(), input_kernel_tensor->tensor_storage_info(),
+                    kDefaultStreamIndex)) {
         std::string error_info = "Copy input device tensor failed: " + GetAID().Name();
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, error_info);
       }
@@ -1860,7 +1866,9 @@ void KernelRunner::RefreshDeviceTensorCopyStore(OpContext<KernelTensor> *const c
                                              device::DeviceType::kCPU
                                            ? output_kernel_tensor->device_address()
                                            : new_kernel_tensor->device_address()) ||
-          !SyncCopy(new_kernel_tensor->device_address(), output_kernel_tensor->device_address(), kDefaultStreamIndex)) {
+          !SyncCopy(new_kernel_tensor->device_address(), new_kernel_tensor->tensor_storage_info(),
+                    output_kernel_tensor->device_address(), output_kernel_tensor->tensor_storage_info(),
+                    kDefaultStreamIndex)) {
         std::string error_info = "Copy output device tensor failed: " + GetAID().Name();
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, error_info);
       }

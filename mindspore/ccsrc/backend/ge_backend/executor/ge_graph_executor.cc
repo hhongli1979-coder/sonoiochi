@@ -193,7 +193,8 @@ void ClearForwardOutputAddress(const KernelGraphPtr &graph) {
         auto device_address = kernel_tensor->device_address();
         MS_EXCEPTION_IF_NULL(device_address);
         auto new_kernel_tensor = DeviceAddressUtils::CloneEmptyKernelTensor(kernel_tensor);
-        AnfAlgo::SetOutputAddr(new_kernel_tensor->device_address(), 0, parameter);
+        AnfAlgo::SetOutputAddr(new_kernel_tensor->device_address(), new_kernel_tensor->tensor_storage_info(), 0,
+                               parameter);
         MS_LOG(DEBUG) << "Clear old address " << device_address.get() << " and set new address "
                       << new_kernel_tensor->device_address().get() << " to parameter " << parameter->name();
       }
@@ -244,6 +245,7 @@ void SetOutput(GeDeviceResManagerPtr res_manager, GeTensor *ge_output, const Anf
     }
   }
   auto output_addr = AnfAlgo::GetMutableOutputAddr(output_node, idx, false);
+  auto output_storage_info = AnfAlgo::GetMutableOutputStorageInfo(output_node, idx, false);
   output_addr->SetSize(ge_output->GetSize());
   auto &&ge_data_uni = ge_output->ResetData();
   auto ge_data = ge_data_uni.release();
@@ -276,7 +278,8 @@ void SetOutput(GeDeviceResManagerPtr res_manager, GeTensor *ge_output, const Anf
     if (!device::ascend::AscendStreamMng::GetInstance().SyncAllStreams()) {
       MS_LOG(ERROR) << "Failed to sync all stream.";
     }
-    SyncCopy(output_addr, tensor->device_address(), ascend_addr->stream_id());
+    SyncCopy(output_addr, output_storage_info, tensor->device_address(), tensor->storage_info(),
+             ascend_addr->stream_id());
     tmp_device_address->set_ptr(tmp_ptr);
   }
   // Update shape in kernel tensor.

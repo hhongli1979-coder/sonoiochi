@@ -281,6 +281,7 @@ std::pair<std::vector<size_t>, std::vector<size_t>> GPUResManager::AllocDeviceMe
     host_context->device_res_manager_->SyncAllStreams();
     SyncCopy(device_address, tensor->device_address(), device_address->stream_id());
     tensor->set_device_address(device_address);
+    tensor->set_storage_info(nullptr);
   }
   return std::make_pair(before_padding_sizes, after_padding_sizes);
 }

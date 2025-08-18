@@ -163,6 +163,7 @@ Format GetFormat(const tensor::TensorPtr &tensor) {
     } else {
       auto cpu_tensor = tensor->cpu();
       tensor->set_device_address(cpu_tensor->device_address());
+      tensor->set_storage_info(cpu_tensor->storage_info());
     }
   }
   return format;
@@ -1043,10 +1044,6 @@ bool AscendResManager::AsyncDeviceToHost(const DeviceSyncPtr &dst_device_sync, c
   const auto &src_device_address = dynamic_cast<const DeviceAddress *>(src_device_sync.get());
   MS_EXCEPTION_IF_NULL(dst_device_address);
   MS_EXCEPTION_IF_NULL(src_device_address);
-  if (src_device_address->GetTensorStorageInfo() != nullptr || dst_device_address->GetTensorStorageInfo() != nullptr) {
-    MS_LOG(WARNING) << "Invalid sync device to host for tensor storage info in device address:"
-                    << src_device_address->ToString() << " and:" << dst_device_address->ToString();
-  }
   BindDeviceToCurrentThread(false);
   // Check hete info.
   if (src_device_address->hete_info_ != nullptr) {
@@ -1242,10 +1239,6 @@ bool AscendResManager::AsyncHostToDevice(const DeviceSyncPtr &dst_device_sync, c
   const auto &src_device_address = dynamic_cast<const DeviceAddress *>(src_device_sync.get());
   MS_EXCEPTION_IF_NULL(dst_device_address);
   MS_EXCEPTION_IF_NULL(src_device_address);
-  if (src_device_address->GetTensorStorageInfo() != nullptr || dst_device_address->GetTensorStorageInfo() != nullptr) {
-    MS_LOG(EXCEPTION) << "Invalid sync host to device for tensor storage info in device address:"
-                      << src_device_address->ToString() << " and:" << dst_device_address->ToString();
-  }
   BindDeviceToCurrentThread(false);
   // Check hete info.
   if (dst_device_address->hete_info_ != nullptr) {
@@ -1595,6 +1588,7 @@ std::pair<std::vector<size_t>, std::vector<size_t>> AscendResManager::AllocDevic
       host_context->device_res_manager_->SyncAllStreams();
       SyncCopy(device_address, tensor->device_address(), device_address->stream_id());
       tensor->set_device_address(device_address);
+      tensor->set_storage_info(nullptr);
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, "PyNative", device_name, device_ptr,
                                                      tensor->data_type(), tensor->shape(), tensor->storage_info());
       ptr += before_padding_sizes[i];
@@ -1645,6 +1639,7 @@ std::pair<std::vector<size_t>, std::vector<size_t>> AscendResManager::AllocDevic
     host_context->device_res_manager_->SyncAllStreams();
     SyncCopy(device_address, tensor->device_address(), device_address->stream_id());
     tensor->set_device_address(device_address);
+    tensor->set_storage_info(nullptr);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddCompileTimeMemInfo, "PyNative", before_padding_sizes[i], ptr,
                                                    memory::mem_pool::MemType::kContinuousMemory);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, "PyNative",

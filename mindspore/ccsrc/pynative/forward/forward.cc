@@ -85,8 +85,7 @@ void CreateDeviceAddressForTensor(const FrontendOpRunInfoPtr &op_run_info, const
     MS_EXCEPTION_IF_NULL(device_address);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
       MarkTensorAsInput, "PyNative", device::GetDeviceNameByType(device_address->GetDeviceType()),
-      device_address->GetPtr(), device_address->type_id(), device_address->GetShapeVector(),
-      device_address->GetTensorStorageInfo());
+      device_address->GetPtr(), device_address->type_id(), device_address->GetShapeVector(), tensor->storage_info());
   }
 }
 #endif
@@ -106,6 +105,7 @@ ValuePtr CopyTensorValueWithNewId(const FrontendOpRunInfoPtr &op_run_info, const
     // todo: check tensor->data need ?
     new_tensor->set_need_pipeline_sync(true);
     new_tensor->set_device_address(tensor->device_address());
+    new_tensor->set_storage_info(tensor->storage_info());
     new_tensor->set_contiguous_callback(tensor->contiguous_callback());
     new_tensor->set_sync_status(tensor->sync_status());
     return new_tensor;
@@ -945,23 +945,22 @@ void ForwardExecutor::CreateInputAddressForViewOp(const tensor::TensorPtr &input
 
   auto new_device_address = kernel_tensor->device_address();
   input_tensor->set_device_address(new_device_address);
+  input_tensor->set_storage_info(kernel_tensor->tensor_storage_info());
   input_tensor->set_need_pipeline_sync(true);
   input_tensor->set_implicit_copy_address(device_address);
   op_backend_->RunAllocMemTask(device_context, input_tensor, EnablePipeline(""));
 }
 
-device::DeviceAddressPtr ForwardExecutor::TensorContiguousCallback(const DeviceSyncPtr &device_address,
-                                                                   const TensorStorageInfoPtr &storage_info) {
-  MS_EXCEPTION_IF_NULL(device_address);
+device::DeviceAddressPtr ForwardExecutor::TensorContiguousCallback(const tensor::TensorPtr &input_tensor) {
   // Gil might be release  by ACL, so release here to reduce conflict
-  auto device_addr = std::dynamic_pointer_cast<device::DeviceAddress>(device_address);
+  auto storage_info = input_tensor->storage_info();
+  auto device_addr = std::dynamic_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
   MS_EXCEPTION_IF_NULL(device_addr);
   if (storage_info == nullptr) {
     return device_addr;
   }
-
   // as_numpy sync promise contiguous run_sync
-  return runtime::DeviceAddressUtils::ConvertContiguousDeviceAddress(nullptr, device_addr, true);
+  return runtime::DeviceAddressUtils::ConvertContiguousDeviceAddress(nullptr, input_tensor, true);
 }
 
 void ForwardExecutor::PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info) {
@@ -982,14 +981,13 @@ void ForwardExecutor::CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_
   MS_EXCEPTION_IF_NULL(storage_info);
   auto output_tensor = tensor::from_spec(input_tensor->data_type(), storage_info->shape, device::DeviceType::kNone);
   output_tensor->set_need_pipeline_sync(true);
-  output_tensor->set_contiguous_callback([this](const DeviceSyncPtr &device_address) -> DeviceSyncPtr {
-    return TensorContiguousCallback(device_address, device_address->GetTensorStorageInfo());
-  });
+  output_tensor->set_contiguous_callback(
+    [this](const tensor::TensorPtr &self) -> DeviceSyncPtr { return TensorContiguousCallback(self); });
 
   auto input_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
   MS_EXCEPTION_IF_NULL(input_device_address);
   if (task_type == runtime::KernelTaskType::kCOPY_TASK) {
-    input_device_address->set_tensor_storage_info(storage_info);
+    input_tensor->set_storage_info(storage_info);
   }
 
   // Create view output address
@@ -1012,6 +1010,7 @@ void ForwardExecutor::CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_
 
   output_device_address->set_pointer_ref_count(input_device_address->pointer_ref_count());
   output_tensor->set_device_address(output_device_address);
+  output_tensor->set_storage_info(kernel_tensor->tensor_storage_info());
   autograd::CreationType creationType =
     is_multi_output
       ? autograd::CreationType::kMultiOutput

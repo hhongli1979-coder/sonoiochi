@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "frontend/ir/storage_base.h"
+#include <memory>
 #include <utility>
 #include <string>
 #include "runtime/hardware_abstract/utils.h"
@@ -22,6 +23,7 @@
 #include "runtime/pipeline/pipeline.h"
 #include "runtime/hardware_abstract/stream/multi_stream_controller.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
+#include "mindspore/ccsrc/pyboost/functions/auto_generate/functions.h"
 #include "mindspore/ccsrc/include/backend/mem_reuse/mem_tracker.h"
 
 namespace mindspore {
@@ -102,14 +104,27 @@ void StorageBase::InplaceCopy(const StorageBasePtr &src, bool non_blocking) {
       {device::GetDeviceNameByType(device_data_->GetDeviceType()), device_data_->device_id()});
     MS_EXCEPTION_IF_NULL(device_context);
     device_context->Initialize();
+
     auto dst_address = device_data_;
+    auto dst_storage_info = storage_info_;
     auto src_address = src->device_data_;
+    auto src_storage_info = src->storage_info_;
     if (device_data_->GetShapeVector() != src->device_data_->GetShapeVector()) {
       dst_address = CreateTempDeviceAddress(dst_address, device_context);
+      dst_storage_info = nullptr;
       src_address = CreateTempDeviceAddress(src_address, device_context);
+      src_storage_info = nullptr;
     }
+
+    auto dst_tensor =
+      std::make_shared<tensor::Tensor>(dst_address->type_id(), dst_address->GetShapeVector(), dst_address);
+    dst_tensor->set_storage_info(dst_storage_info);
+    auto src_tensor =
+      std::make_shared<tensor::Tensor>(src_address->type_id(), src_address->GetShapeVector(), src_address);
+    src_tensor->set_storage_info(src_storage_info);
+
     if (!device_context->GetKernelExecutor()->ExecuteKernelTask(
-          runtime::KernelTaskType::kCOPY_TASK, {dst_address, src_address}, {}, device_data_->stream_id())) {
+          runtime::KernelTaskType::kCOPY_TASK, {dst_tensor, src_tensor}, {}, device_data_->stream_id())) {
       MS_LOG(EXCEPTION) << "ExecuteKernelTask failed, task_type: " << runtime::KernelTaskType::kCOPY_TASK;
     }
     runtime::Pipeline::Get().WaitForward();

@@ -245,7 +245,8 @@ bool AscendDumpMemToFile(const device::DeviceAddress &addr, const std::string &f
       addr.GetMutablePtr(), addr.GetSize(), addr.GetShapeVector(), kernel::GetFormatFromStrToEnum(addr.format()),
       addr.type_id(), device::GetDeviceNameByType(addr.GetDeviceType()), addr.device_id(), addr.stream_id());
     MS_EXCEPTION_IF_NULL(out_tensor->device_address());
-    ret = SyncCopy(out_tensor->device_address(), clone_device_address, addr.stream_id());
+    ret = SyncCopy(out_tensor->device_address(), out_tensor->storage_info(), clone_device_address, nullptr,
+                   addr.stream_id());
     if (!ret) {
       MS_LOG(ERROR) << "Copy device mem to host failed";
       return ret;
@@ -347,7 +348,8 @@ mindspore::tensor::TensorPtr LoadDeviceAddressToHost(const device::DeviceAddress
       MS_LOG(DEBUG) << "src device address:" << addr.ToString() << " clone:" << clone_src_device_address->ToString()
                     << "dst device address shape:" << corrected_host_shape << " size:" << host_size
                     << " type:" << host_type << " clone:" << clone_dst_device_address->ToString();
-      ret_sync = SyncCopy(clone_dst_device_address, clone_src_device_address, addr.stream_id());
+      ret_sync = SyncCopy(clone_dst_device_address, out_tensor->storage_info(), clone_src_device_address, nullptr,
+                          addr.stream_id());
     } else {
       ret_sync = host_context->device_res_manager_->Copy(out_tensor->data_c(), addr.GetMutablePtr(), host_size,
                                                          device::CopyType::kD2H, addr.stream_id());

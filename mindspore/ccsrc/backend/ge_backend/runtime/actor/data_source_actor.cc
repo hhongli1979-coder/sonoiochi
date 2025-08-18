@@ -185,6 +185,7 @@ void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<KernelTensor> *cons
     for (size_t i = 0; i < host_tensors.size(); ++i) {
       auto &host_tensor = host_tensors[i];
       auto &device_tensor = kernel_tensors[i]->device_address();
+      auto &device_storage_info = kernel_tensors[i]->tensor_storage_info();
       MS_EXCEPTION_IF_NULL(device_tensor);
       MS_EXCEPTION_IF_NULL(host_tensor);
       auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
@@ -207,7 +208,8 @@ void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<KernelTensor> *cons
           continue;
         }
         if (!host_context->device_res_manager_->SyncAllStreams() ||
-            !SyncCopy(device_tensor, tensor_device_address, kDefaultStreamIndex)) {
+            !SyncCopy(device_tensor, device_storage_info, tensor_device_address, host_tensor->storage_info(),
+                      kDefaultStreamIndex)) {
           SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "Copy data failed.");
         }
         continue;
@@ -220,12 +222,14 @@ void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<KernelTensor> *cons
       if (enable_async_copy) {
         MS_LOG(INFO) << "Index :" << i
                      << ", data_node_with_indexs_[i].first : " << data_node_with_indexs_[i].first->DebugString();
-        if (!AsyncCopy(device_tensor, host_tensor->device_address(), kDefaultStreamIndex)) {
+        if (!AsyncCopy(device_tensor, device_storage_info, host_tensor->device_address(), host_tensor->storage_info(),
+                       kDefaultStreamIndex)) {
           SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "SyncHostToDevice failed.");
         }
       } else {
         if (!host_context->device_res_manager_->SyncAllStreams() ||
-            !SyncCopy(device_tensor, host_tensor->device_address(), kDefaultStreamIndex)) {
+            !SyncCopy(device_tensor, device_storage_info, host_tensor->device_address(), host_tensor->storage_info(),
+                      kDefaultStreamIndex)) {
           SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "SyncHostToDevice failed.");
         }
       }
@@ -301,7 +305,8 @@ void HostQueueDataSourceActor::ReleaseData() {
       new_kernel_tensor->set_flag(old_kernel_tensor->flag());
       auto [node, index] = old_address->GetNodeIndex();
       new_address->SetNodeIndex(node, index);
-      AnfAlgo::SetOutputAddr(new_address, data_node_with_index.second, data_node_with_index.first);
+      AnfAlgo::SetOutputAddr(new_address, new_kernel_tensor->tensor_storage_info(), data_node_with_index.second,
+                             data_node_with_index.first);
       if (ref_device_tensors_.find(data_node_with_index) == ref_device_tensors_.end()) {
         continue;
       }

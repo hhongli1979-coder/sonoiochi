@@ -63,6 +63,7 @@ py::object SetFormat(const py::object &py_tensor, const std::string &format_name
   MS_EXCEPTION_IF_NULL(device_address);
   device_address->set_from_persistent_mem(tensor->is_parameter());
   tensor->set_device_address(device_address);
+  tensor->set_storage_info(nullptr);
   return tensor_py;
 }
 }  // namespace pipeline

@@ -210,7 +210,8 @@ void MemoryManagerActor::AllocateContinuousMemory(const std::vector<std::vector<
         auto new_dev_addr = kernel_tensor->device_address();
         MS_EXCEPTION_IF_NULL(new_dev_addr);
         MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS) << "Create kernel tensor:" << kernel_tensor->ToString();
-        (void)SyncCopy(new_dev_addr, old_dev_addr, stream_id);
+        (void)SyncCopy(new_dev_addr, kernel_tensor->tensor_storage_info(), old_dev_addr,
+                       old_dev_kernel_tensor->tensor_storage_info(), stream_id);
         if (!device_context->device_res_manager_->SyncAllStreams()) {
           MS_LOG(ERROR) << "Failed to sync stream.";
         }

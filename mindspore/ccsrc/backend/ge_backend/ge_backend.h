@@ -101,10 +101,11 @@ class BACKEND_EXPORT GEBackend : public BackendBase {
                                 const mindspore::device::DeviceAddressPtr &device_tensor,
                                 const tensor::TensorPtr &input_tensor);
   void SetTensorUpdateCallback(const tensor::TensorPtr &update_tensor);
-  void SyncTensorData(const tensor::TensorPtr &host_tensor, const std::shared_ptr<device::DeviceAddress> &device_tensor,
+  void SyncTensorData(const tensor::TensorPtr &host_tensor, const KernelTensorPtr &kernel_tensor,
                       const AnfNodePtr &node);
-  bool Copy(const mindspore::device::DeviceAddressPtr &dst_device_tensor,
-            const mindspore::device::DeviceAddressPtr &src_device_tensor) const;
+  bool Copy(const mindspore::device::DeviceAddressPtr &dst_device_tensor, const TensorStorageInfoPtr &dst_storage_info,
+            const mindspore::device::DeviceAddressPtr &src_device_tensor,
+            const TensorStorageInfoPtr &src_storage_info) const;
   // outputs
   void ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<tensor::TensorPtr> *outputs,
                         std::vector<TypePtr> *output_types);

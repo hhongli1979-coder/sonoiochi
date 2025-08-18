@@ -114,7 +114,7 @@ class BACKEND_EXPORT DeviceAddressUtils {
     auto type = tmp_abs->GetType();
     auto value = tmp_abs->GetValue();
     auto device_address = device_context->device_res_manager_->CreateDeviceAddress();
-    auto kernel_tensor = std::make_shared<kernel::KernelTensor>(device_address, shape, type, value);
+    auto kernel_tensor = std::make_shared<kernel::KernelTensor>(device_address, nullptr, shape, type, value);
     device_address->set_from_persistent_mem(true);
     device_address->set_new_ref_count(SIZE_MAX);
 
@@ -154,8 +154,7 @@ class BACKEND_EXPORT DeviceAddressUtils {
 
   // Convert old_device_address to contiguous device address.
   static device::DeviceAddressPtr ConvertContiguousDeviceAddress(const DeviceContext *device_context,
-                                                                 const device::DeviceAddressPtr &old_device_address,
-                                                                 bool is_sync);
+                                                                 const tensor::TensorPtr &input_tensor, bool is_sync);
 
   // Convert view tensor to contiguous tensor.
   static tensor::TensorPtr TensorContiguous(const tensor::TensorPtr &tensor);

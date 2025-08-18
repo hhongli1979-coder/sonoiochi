@@ -102,7 +102,6 @@ DeviceAddress::DeviceAddress(const DeviceAddress &other) {
       ? std::make_shared<PointerRefCount>(other.pointer_ref_count_->ptr(), other.pointer_ref_count_->deleter(),
                                           other.pointer_ref_count_->allocator())
       : std::make_shared<PointerRefCount>();
-  tensor_storage_info_ = other.tensor_storage_info_;
   stream_id_ = other.stream_id_;
   size_ = other.size_;
   format_ = other.format_;
@@ -126,10 +125,7 @@ DeviceAddress::~DeviceAddress() {
 
 std::string DeviceAddress::ToString() const {
   std::ostringstream ofs;
-  ofs << this << " device type:" << GetDeviceType() << " tensor storage info:" << tensor_storage_info_;
-  if (tensor_storage_info_ != nullptr) {
-    ofs << tensor_storage_info_->ToString();
-  }
+  ofs << this << " device type:" << GetDeviceType();
   ofs << " size:" << size_ << " format:" << format_ << " dtype:" << dtype_id_ << " device id:" << device_id_
       << " device name:" << device::GetDeviceNameByType(device_type_) << " shape vector:{";
   std::for_each(shape_vector_.begin(), shape_vector_.end(), [&ofs](ShapeValueDType axis) { ofs << axis << " "; });
@@ -155,12 +151,7 @@ const void *DeviceAddress::GetPtr() const { return GetDevicePtr(); }
 
 void DeviceAddress::set_ptr(void *ptr) { pointer_ref_count_->set_ptr(ptr); }
 
-size_t DeviceAddress::GetSize() const {
-  if (tensor_storage_info_ && (tensor_storage_info_->ori_size != 0)) {
-    return tensor_storage_info_->ori_size;
-  }
-  return size();
-}
+size_t DeviceAddress::GetSize() const { return size(); }
 
 void DeviceAddress::SetSize(size_t size) { size_ = size; }
 
@@ -203,12 +194,6 @@ void *DeviceAddress::GetMutablePtr() const { return GetDevicePtr(); }
 const ShapeVector &DeviceAddress::GetShapeVector() const { return shape_vector_; }
 
 void DeviceAddress::SetShapeVector(const ShapeVector &shape_vector) { shape_vector_ = shape_vector; }
-
-TensorStorageInfoPtr DeviceAddress::GetTensorStorageInfo() const { return tensor_storage_info_; }
-
-void DeviceAddress::set_tensor_storage_info(const TensorStorageInfoPtr &tensor_storage_info) {
-  tensor_storage_info_ = tensor_storage_info;
-}
 
 device::DeviceType DeviceAddress::GetDeviceType() const { return device_type_; }
 void DeviceAddress::SetDeviceType(const device::DeviceType &device_type) { device_type_ = device_type; }

@@ -759,6 +759,7 @@ tensor::TensorPtr Common::CreateFakeTensorWithoutDeviceAddress(const tensor::Ten
     t->set_param_info(tensor->param_info());
   }
   t->set_device_address(nullptr);
+  t->set_storage_info(nullptr);
   return t;
 }
 
@@ -767,6 +768,7 @@ void Common::ClearDeviceAddress(const ValuePtr &value) {
   TensorValueToTensor(value, &tensors);
   for (const auto &tensor : tensors) {
     tensor->set_device_address(nullptr);
+    tensor->set_storage_info(nullptr);
   }
 }
 
@@ -812,6 +814,7 @@ ValuePtr Common::CreateFakeValueWithoutDeviceAddress(const ValuePtr &value, bool
       t->set_storage_info(v_t->storage_info());
     }
     t->set_device_address(nullptr);
+    t->set_storage_info(nullptr);
     t->set_used_in_bprop_graph(false);
     return t;
   }

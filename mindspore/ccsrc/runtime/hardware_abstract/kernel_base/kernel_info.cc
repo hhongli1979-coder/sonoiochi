@@ -131,7 +131,8 @@ bool KernelInfo::OutputAddrExist(size_t index) const {
   return output_kernel_tensor->device_address() != nullptr;
 }
 
-bool KernelInfo::SetOutputAddr(const DeviceAddressPtr &output_address, size_t index) {
+bool KernelInfo::SetOutputAddr(const DeviceAddressPtr &output_address, const TensorStorageInfoPtr &storage_info,
+                               size_t index) {
   // parameter and valuenode
   if (kernel_mod_ == nullptr && index >= output_kernel_tensor_list_.size()) {
     for (size_t i = output_kernel_tensor_list_.size(); i <= index; i++) {
@@ -154,6 +155,7 @@ bool KernelInfo::SetOutputAddr(const DeviceAddressPtr &output_address, size_t in
     return false;
   }
   output_kernel_tensor->set_device_address(output_address);
+  output_kernel_tensor->set_tensor_storage_info(storage_info);
   return true;
 }
 
@@ -203,7 +205,8 @@ bool KernelInfo::WorkspaceAddrExist(size_t index) const {
   return workspace_kernel_tensor_list_[index] != nullptr;
 }
 
-bool KernelInfo::SetWorkspaceAddr(const DeviceAddressPtr &output_address, size_t index) {
+bool KernelInfo::SetWorkspaceAddr(const DeviceAddressPtr &output_address, const TensorStorageInfoPtr &storage_info,
+                                  size_t index) {
   if (workspace_kernel_tensor_list_.empty()) {
     // parameter and valuenode
     if (kernel_mod_ == nullptr) {
@@ -226,6 +229,7 @@ bool KernelInfo::SetWorkspaceAddr(const DeviceAddressPtr &output_address, size_t
     return false;
   }
   workspace_kernel_tensor->set_device_address(output_address);
+  workspace_kernel_tensor->set_tensor_storage_info(storage_info);
   return true;
 }
 
