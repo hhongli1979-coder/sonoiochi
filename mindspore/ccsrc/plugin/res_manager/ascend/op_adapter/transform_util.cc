@@ -22,6 +22,7 @@
 
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/utils.h"
+#include "utils/misc.h"
 #include "utils/shape_utils.h"
 #include "plugin/res_manager/ascend/op_adapter/op_adapter_util.h"
 #include "ir/device_address_maker.h"

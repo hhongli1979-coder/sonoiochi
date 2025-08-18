@@ -25,6 +25,7 @@
 #include "include/common/pybind_api/api_register.h"
 #include "abstract/abstract_value.h"
 #include "utils/cache_embedding_hashmap_struct.h"
+#include "utils/misc.h"
 #include "include/common/utils/python_adapter.h"
 #include "tools/profiler/profiler.h"
 #include "include/common/pynative/adapter.h"

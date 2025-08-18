@@ -27,7 +27,6 @@
 #include <vector>
 
 #include "utils/hash_map.h"
-#include "utils/misc.h"
 #include "ir/dtype.h"
 #include "ir/meta_func_graph.h"
 #include "utils/ms_utils.h"
