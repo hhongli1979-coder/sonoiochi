@@ -49,6 +49,7 @@
 #include "frontend/parallel/step_auto_parallel.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/shard/shard.h"
+#include "frontend/optimizer/jit_grad/compile_grad_graphs.h"
 #include "pipeline/jit/ps/executor/graph_executor_py.h"
 #include "pipeline/jit/ps/executor/jit_executor_py.h"
 #include "pipeline/jit/ps/parse/parse_base.h"
@@ -1397,10 +1398,12 @@ bool CheckGraphOutputConstOrParameter(const FuncGraphPtr &func_graph) {
 
 bool GetJitBpropGraph(const ResourcePtr &resource) {
   // This function only works in Pynative mode. The func_graph is decorated with 'jit'.
-  if (!RequireJitGrad(PhaseManager::GetInstance().phase())) {
+  const auto &phase = PhaseManager::GetInstance().phase();
+  if (!RequireJitGrad(phase)) {
     return true;
   }
-  return pynative::PyNativeAdapter::GetJitBpropGraph(resource, PhaseManager::GetInstance().phase());
+  opt::GenerateGradJitGraph(resource, phase);
+  return true;
 }
 
 bool RewriterAfterOptAPassAfterJitBprop(const ResourcePtr &resource) {
@@ -2144,11 +2147,13 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag,
     if (pipeline::IsPhaseExport(phase)) {
       return actions;
     }
-    // Compile the ANF graph
-    (void)actions.emplace_back(std::make_pair(kTaskEmit, TaskEmitAction));
+    if (!RequireJitGrad(PhaseManager::GetInstance().phase())) {
+      // Compile the ANF graph
+      (void)actions.emplace_back(std::make_pair(kTaskEmit, TaskEmitAction));
 
-    // Execute the graph
-    (void)actions.emplace_back(std::make_pair(kExecute, ExecuteAction));
+      // Execute the graph
+      (void)actions.emplace_back(std::make_pair(kExecute, ExecuteAction));
+    }
 #ifndef WITH_BACKEND
   }
 #endif
@@ -2224,11 +2229,14 @@ std::vector<PassItem> JitPipeline(const ResourcePtr &resource, bool build_top_gr
   MS_EXCEPTION_IF_NULL(ms_context);
   if (ms_context->backend_policy() != "ge") {
 #endif
-    // Compile the backend graph.
-    (void)jit_passes.emplace_back(kTaskEmit, TaskEmitAction);
+    if (!RequireJitGrad(PhaseManager::GetInstance().phase())) {
+      // Compile the backend graph.
+      (void)jit_passes.emplace_back(kTaskEmit, TaskEmitAction);
 
-    // Execute the graph.
-    (void)jit_passes.emplace_back(kExecute, ExecuteAction);
+      // Execute the graph.
+      (void)jit_passes.emplace_back(kExecute, ExecuteAction);
+    }
+
 #ifndef WITH_BACKEND
   }
 #endif

@@ -14,9 +14,6 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_PIPELINE_PYNATIVE_GRAD_GRAD_UTILS_H_
-#define MINDSPORE_CCSRC_PIPELINE_PYNATIVE_GRAD_GRAD_UTILS_H_
-
 #include "pynative/grad/grad_utils.h"
 
 #include <algorithm>
@@ -55,6 +52,7 @@
 #include "mindspore/ccsrc/frontend/optimizer/optimizer.h"
 #include "mindspore/ccsrc/pipeline/jit/ps/pass.h"
 #include "mindspore/ccsrc/frontend/optimizer/ad/grad.h"
+#include "mindspore/ccsrc/frontend/optimizer/jit_grad/compile_grad_graphs.h"
 #include "mindspore/ccsrc/pyboost/grad_functions/pyboost_grad_functions.h"
 #include "utils/device_manager_conf.h"
 #include "ir/func_graph_flag.h"
@@ -63,7 +61,7 @@ namespace mindspore {
 namespace pynative {
 constexpr char kGrad[] = "grad";
 using CallBackFn = std::function<VectorRef(const VectorRef &arg_list)>;
-using BaseRefPtr = std::shared_ptr<std::function<BaseRef(const VectorRef &)>>;
+using BaseRefFuncPtr = std::shared_ptr<std::function<BaseRef(const VectorRef &)>>;
 const mindspore::HashSet<std::string> kGradBlackList{kMakeTupleOpName,         kMakeListOpName,
                                                      kTupleGetItemOpName,      kStopGradientOpName,
                                                      kUpdateStateOpName,       kNPUAllocFloatStatusOpName,
@@ -786,7 +784,7 @@ CallBackFn AutoGradUtil::CreateGraphCallBack(const FuncGraphPtr &call_graph, con
       resource->SetResult(kNeedCompile, false);
     }
     MS_LOG(DEBUG) << "Start execute action for graph " << resource->func_graph()->ToString();
-    BaseRefPtr run = resource->GetResult(pipeline::kOutput).cast<BaseRefPtr>();
+    BaseRefFuncPtr run = resource->GetResult(pipeline::kOutput).cast<BaseRefFuncPtr>();
     return utils::cast<VectorRef>((*run)(arg_list));
   };
   return fn;
@@ -824,11 +822,12 @@ void AutoGradUtil::CreateHighOrderGraph(const FuncGraphPtr &func_graph, const Ve
   MS_EXCEPTION_IF_NULL(grad_graph);
   MS_LOG(INFO) << "Finish using adgrad generate second order graph of graph: " << first_grad_fg->ToString();
   auto grad_param = std::make_shared<GradParam>(op_run_info->op_grad_info);
-  grad_param->fg = grad_graph;
-  grad_param->source_fg = first_grad_fg;
-  grad_param->is_control_flow = true;
   // Add flag to avoid high order miss cache.
   grad_param->graph_cache_key = cache_key + "_Grad";
+  auto [forward_fg, bprop_fg] = opt::GenerateBpropAndForwardGraph(grad_graph, grad_param->graph_cache_key, false);
+  grad_param->forward_fg = forward_fg;
+  grad_param->bprop_fg = bprop_fg;
+  grad_param->is_control_flow = true;
   runtime::Pipeline::Get().WaitBpropStage();
   if (!autograd::KPynativeWithFProp(grad_param)) {
     MS_LOG(EXCEPTION) << "Failed to make adjoint for jit cnode";
@@ -970,4 +969,3 @@ void BpropCallback::FreeDeviceAddress(ValuePtr *value) const {
 }
 }  // namespace pynative
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_GRAD_GRAD_UTILS_H_

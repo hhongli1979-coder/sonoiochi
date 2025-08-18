@@ -531,23 +531,14 @@ py::object TraceRecorder::RunGraph(const py::object &phase, const py::tuple &arg
                         << jit_fg->parameters().size()
                         << ". Please make sure all of the inputs were used in trace block.";
     }
-    res = pynative::PyNativeAdapter::GradJit(args);
-    // Update forward graph with fprop graph.
-    FuncGraphPtr grad_jit_fg = graph_executor->GetJitGradGraph(py::cast<std::string>(phase));
-    MS_EXCEPTION_IF_NULL(grad_jit_fg);
+    res = pynative::PyNativeAdapter::GradJitAndRunForward(args);
 #ifdef ENABLE_DUMP_IR
     const auto &context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
     if (context->CanDump(kIntroductory)) {
       DumpIR("jit_trace_run_" + jit_fg->ToString() + ".ir", jit_fg);
-      DumpIR("jit_trace_run_grad_" + grad_jit_fg->ToString() + ".ir", grad_jit_fg);
     }
 #endif
-    MS_LOG(DEBUG) << "jit_fg: " << jit_fg->ToString() << ", modify_output: " << jit_fg->modify_output()
-                  << ", grad_jit_fg: " << grad_jit_fg->ToString();
-    if (jit_fg->modify_output()) {
-      res = py::cast<py::tuple>(res)[0];
-    }
   } else {
     res = graph_executor->Run(args, phase);
   }
@@ -594,6 +585,23 @@ void TraceRecorder::NewFuncGraphNode(const py::tuple &info, const py::args &inpu
   auto graph_executor = pipeline::GetExecutor();
   MS_EXCEPTION_IF_NULL(graph_executor);
   FuncGraphPtr jit_fg = graph_executor->GetFuncGraph(py::cast<std::string>(phase));
+  // If the jit fg has been modified by gradjit, reset the original output node.
+  MS_EXCEPTION_IF_NULL(jit_fg);
+  if (jit_fg->modify_output()) {
+    auto tuple_output_node = jit_fg->output();
+    if (!IsPrimitiveCNode(tuple_output_node, prim::kPrimMakeTuple)) {
+      MS_LOG(EXCEPTION) << "Invalid jit forward func graph: " << jit_fg->ToString()
+                        << ", expect MakeTuple as output, but got " << tuple_output_node->DebugString();
+    }
+    auto output_cnode = tuple_output_node->cast<CNodePtr>();
+    const auto &output_cnode_inputs = output_cnode->inputs();
+    constexpr size_t min_output_cnode_size = 2;
+    if (output_cnode_inputs.size() < min_output_cnode_size) {
+      MS_LOG(EXCEPTION) << "Invalid jit forward func_graph: " << jit_fg->ToString() << ", got output cnode "
+                        << "inputs size: " << output_cnode_inputs.size();
+    }
+    jit_fg->set_output(output_cnode_inputs[kIndex1]);
+  }
   const auto debug_info = GenerateDebugInfos(file_names, linenos);
   std::pair<AnfNodePtrList, AbstractBasePtrList> input_pair = GenerateInputs(inputs, debug_info);
   AnfNodePtrList node_inputs = input_pair.first;

@@ -48,10 +48,8 @@ class FRONTEND_EXPORT ExecutorPy : public std::enable_shared_from_this<ExecutorP
   void SetJitConfig(const py::dict &jit_config);
   virtual void CleanCompileRes(const ResourcePtr &resource) = 0;
   FuncGraphPtr GetFuncGraph(const std::string &phase);
-  void SetJitPrimalFuncGraph(const FuncGraphPtr &primal_func_graph, const std::string &phase);
-  FuncGraphPtr GetJitPrimalFuncGraph(const std::string &phase);
-  FuncGraphPtr GetJitGradGraph(const std::string &phase);
-  void SetJitGradGraph(const FuncGraphPtr &grad_graph, const std::string &phase);
+  FuncGraphPtr GetJitBpropGraph(const std::string &phase);
+  void SetJitBpropGraph(const FuncGraphPtr &grad_graph, const std::string &phase);
   py::dict GetParams(const std::string &phase);
   bool HasCompiled(const std::string &phase) const;
   void DelNetRes(const py::object &source, const py::set &id);

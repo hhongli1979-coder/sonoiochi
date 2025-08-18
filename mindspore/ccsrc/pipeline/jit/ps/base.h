@@ -28,14 +28,13 @@
 namespace mindspore {
 namespace pipeline {
 struct ExecutorInfo {
-  FuncGraphPtr jit_primal_func_graph{nullptr};
   FuncGraphPtr func_graph{nullptr};
-  // The grad graph of func_graph, it will create in PyNative mode when @jit is used.
-  FuncGraphPtr jit_grad_graph{nullptr};
+  // The bprop graph of func_graph, it will create in PyNative mode when @jit is used.
+  FuncGraphPtr jit_bprop_graph{nullptr};
   ResourcePtr resource{nullptr};
   // The num of input data.
   std::size_t arg_list_size;
-  // The all args of graph,including input data and weight.
+  // The all args of graph, including input data and weight.
   VectorRef arg_list;
 };
 using ExecutorInfoPtr = std::shared_ptr<ExecutorInfo>;

@@ -256,8 +256,8 @@ py::object PyNativeExecutor::RunGrad(const prim::GradOperationPtr &grad, const p
   return PyNativeExecutorTry(grad_executor()->Run, grad, cell, weights, grad_position, has_aux, args);
 }
 
-py::object PyNativeExecutor::GradJit(const py::args &args) const {
-  return PyNativeExecutorTry(grad_executor()->GradJit, args);
+py::object PyNativeExecutor::GradJitAndRunForward(const py::args &args) const {
+  return PyNativeExecutorTry(grad_executor()->GradJitAndRunForward, args);
 }
 
 py::object PyNativeExecutor::CallCustomBprop(const py::object &cell_obj, const py::object &out,
@@ -359,7 +359,7 @@ void RegPyNativeExecutor(const py::module *m) {
     .def("new_graph", &PyNativeExecutor::NewGraph, "pynative new a graph.")
     .def("end_graph", &PyNativeExecutor::EndGraph, "pynative end a graph.")
     .def("check_run", &PyNativeExecutor::CheckAlreadyRun, "pynative check graph run before.")
-    .def("grad_jit", &PyNativeExecutor::GradJit, "pynative grad for jit.")
+    .def("grad_jit_and_run_forward", &PyNativeExecutor::GradJitAndRunForward, "pynative grad for jit.")
     .def("call_custom_bprop", &PyNativeExecutor::CallCustomBprop, "pynative custom bprop")
     .def("clear_res", &PyNativeExecutor::ClearRes, "pynative clear exception res.")
     .def("sync", &PyNativeExecutor::Sync, "pynative sync stream.")
@@ -392,8 +392,8 @@ void RegPyNativeExecutor(const py::module *m) {
 
 struct PyNativeExecutorRegister {
   PyNativeExecutorRegister() {
-    PyNativeAdapter::SetGradJitHandler(
-      [](const py::args &args) -> py::object { return PyNativeExecutor::GetInstance()->GradJit(args); });
+    PyNativeAdapter::SetGradJitAndRunForwardHandler(
+      [](const py::args &args) -> py::object { return PyNativeExecutor::GetInstance()->GradJitAndRunForward(args); });
     PyNativeAdapter::SetSetGraphPhaseHandler([](const std::string &graph_phase) -> void {
       PyNativeExecutor::GetInstance()->grad_executor()->jit()->set_graph_phase(graph_phase);
     });
