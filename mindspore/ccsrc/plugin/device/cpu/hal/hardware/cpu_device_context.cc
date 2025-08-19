@@ -37,7 +37,7 @@
 #include "include/runtime/hardware_abstract/kernel_base/kernel_info.h"
 #include "include/backend/optimizer/optimizer.h"
 #include "include/backend/optimizer/pass_manager.h"
-#include "backend/common/optimizer/common_backend_optimization.h"
+#include "backend/common/pass_manager/common_backend_optimization.h"
 #include "plugin/device/cpu/optimizer/insert_cast_cpu.h"
 #include "plugin/device/cpu/optimizer/insert_cast_to_pyexecute.h"
 #include "plugin/device/cpu/optimizer/insert_format_transform_op.h"
@@ -61,7 +61,7 @@
 #endif
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #ifdef ENABLE_DUMP_IR
-#include "include/common/debug/anf_ir_dump.h"
+#include "include/common/ir_dump/anf_ir_dump.h"
 #endif
 #include "tools/profiler/profiler.h"
 #include "include/common/utils/parallel_context.h"
@@ -69,10 +69,10 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "ops_utils/op_constants.h"
 #include "include/runtime/hardware_abstract/kernel_base/oplib/oplib.h"
-#include "runtime/device/move_to.h"
+#include "runtime/core/graph_scheduler/base/move_to.h"
 #include "tools/profiler/profiling.h"
 #include "runtime/device/res_manager/tensor_array.h"
-#include "include/common/runtime_conf/runtime_conf.h"
+#include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "mindspore/ccsrc/plugin/device/cpu/kernel/contiguous_cpu_kernel.h"
 

@@ -3,8 +3,6 @@ include_directories(${CMAKE_SOURCE_DIR}/mindspore/core/include)
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/core/mindrt)
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/core/mindrt/include)
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ops)
-include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc/runtime/device/res_manager)
-include_directories(${CMAKE_SOURCE_DIR}/mindspore/ops/kernel/include)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 include_directories(${CMAKE_BINARY_DIR})
 
@@ -43,10 +41,9 @@ set(SUB_COMP
         frontend/expander
         frontend/ir
         frontend/np_dtypes
-        pipeline/jit/ps
-        pipeline/jit/pi
-        pipeline/jit/trace
-        pipeline/llm_boost
+        frontend/jit/ps
+        frontend/jit/pi
+        frontend/jit/trace
         )
 
 foreach(_comp ${SUB_COMP})
@@ -66,7 +63,7 @@ add_library(mindspore_frontend SHARED ${SUB_OBJECTS_SRC})
 target_link_libraries(mindspore_frontend PRIVATE mindspore_ms_backend mindspore_core mindspore::pybind11_module
                       mindspore::securec mindspore_pyboost mindspore_common mindspore_ops
                       mindspore_backend_manager proto_input mindspore_profiler mindspore_runtime_pipeline
-                      mindspore_backend_common mindspore_hardware_abstract)
+                      mindspore_backend_common mindspore_hardware_abstract mindspore_runtime_utils)
 if(NOT WIN32)
     target_link_libraries(mindspore_frontend PRIVATE dl)
 endif()
@@ -105,7 +102,7 @@ set(COMMON_SUB_COMP
         common/expander
         common/symbol_engine
         common/amp
-        common/runtime_conf
+        common/ir_dump
         )
 
 foreach(_comp ${COMMON_SUB_COMP})
@@ -137,7 +134,7 @@ set(BACKEND_COMMON_SUB_COMP
         distributed
         kernel
         backend/operator
-        backend/common/optimizer
+        backend/common/pass_manager
         backend/common/pass
         backend/common/kernel_graph
         backend/common/graph_kernel
@@ -162,14 +159,14 @@ set_property(SOURCE ${BACKEND_COMMON_SUB_OBJECTS_SRC} PROPERTY COMPILE_DEFINITIO
 add_library(mindspore_backend_common SHARED ${BACKEND_COMMON_SUB_OBJECTS_SRC})
 target_link_libraries(mindspore_backend_common PRIVATE mindspore_core mindspore_ops mindspore_common
         proto_input mindspore_memory_pool mindspore_hardware_abstract mindspore_profiler
-        mindspore_runtime_pipeline mindspore_dump)
+        mindspore_runtime_pipeline mindspore_dump mindspore_runtime_utils)
 
 
 set(MS_BACKEND_SUB_COMP
         backend/common/somas
         backend/ms_backend
         runtime/device
-        runtime/graph_scheduler
+        runtime/core
         runtime/pynative
         plugin/device/cpu/hal/device
         plugin/device/cpu/hal/hardware
@@ -199,7 +196,8 @@ add_library(mindspore_ms_backend SHARED ${MS_BACKEND_SUB_OBJECTS_SRC})
 target_link_libraries(mindspore_ms_backend PRIVATE mindspore::pybind11_module)
 target_link_libraries(mindspore_ms_backend PRIVATE mindspore_core mindspore_ops
         mindspore_common mindspore_backend_manager proto_input mindspore_hardware_abstract
-        mindspore_profiler mindspore_runtime_pipeline mindspore_backend_common mindspore_memory_pool)
+        mindspore_profiler mindspore_runtime_pipeline mindspore_backend_common mindspore_memory_pool
+        mindspore_runtime_utils)
 
 target_link_libraries(mindspore_backend_common PRIVATE mindspore::securec)
 target_link_libraries(mindspore_ms_backend PRIVATE mindspore::securec)
@@ -265,26 +263,28 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows")
                 mindspore_core mindspore_frontend mindspore_hardware_abstract mindspore_ops mindspore_common
                 mindspore_ms_backend mindspore_pyboost mindspore_pynative
                 mindspore_backend_manager mindspore_profiler mindspore_runtime_pipeline
-                mindspore_dump mindspore_backend_common)
+                mindspore_dump mindspore_backend_common mindspore_runtime_utils)
         target_link_libraries(_c_expression PRIVATE -Wl,--no-as-needed mindspore_ops_host -Wl,--as-needed)
     else()
         target_link_libraries(_c_expression PRIVATE mindspore_core mindspore_ops mindspore_common
                 mindspore_ms_backend mindspore_frontend mindspore_ops_grad mindspore_pyboost
                 mindspore_pynative mindspore_backend_manager mindspore_hardware_abstract mindspore_ops_host
-                mindspore_profiler mindspore_runtime_pipeline mindspore_dump mindspore_backend_common)
+                mindspore_profiler mindspore_runtime_pipeline mindspore_dump mindspore_backend_common
+                mindspore_runtime_utils)
         target_link_options(_c_expression PRIVATE "/WHOLEARCHIVE:mindspore_ops_grad.lib")
     endif()
 elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     target_link_libraries(_c_expression PRIVATE -Wl,-all_load mindspore_ops_grad proto_input -Wl,-noall_load
         mindspore_core mindspore_ops mindspore_common mindspore_ms_backend mindspore_pyboost mindspore_backend_manager
         mindspore_hardware_abstract mindspore_frontend mindspore_pynative mindspore_profiler mindspore_runtime_pipeline
-        mindspore_dump mindspore_backend_common)
+        mindspore_dump mindspore_backend_common mindspore_runtime_utils)
     target_link_libraries(_c_expression PRIVATE mindspore::pybind11_module)
 else()
     target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore_ops_grad proto_input
             -Wl,--no-whole-archive mindspore_core mindspore_ops mindspore_common mindspore_ms_backend mindspore_frontend
             mindspore_runtime_pipeline mindspore_dump mindspore_backend_common mindspore_pyboost mindspore_pynative
-            mindspore_backend_manager mindspore_hardware_abstract mindspore_profiler mindspore_extension)
+            mindspore_backend_manager mindspore_hardware_abstract mindspore_profiler mindspore_extension
+            mindspore_runtime_utils)
     target_link_libraries(_c_expression PRIVATE mindspore::pybind11_module)
 endif()
 
@@ -303,8 +303,9 @@ endif()
 
 add_subdirectory(pyboost)
 add_subdirectory(backend/backend_manager)
-add_subdirectory(memory/mem_pool)
+add_subdirectory(runtime/memory/mem_pool)
 add_subdirectory(runtime/hardware_abstract)
+add_subdirectory(runtime/utils)
 add_subdirectory(runtime/pipeline)
 add_subdirectory(pynative)
 

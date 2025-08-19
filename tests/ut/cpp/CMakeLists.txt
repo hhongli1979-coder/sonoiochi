@@ -48,7 +48,6 @@ include_directories(${CMAKE_BINARY_DIR}/proto/metadef_protos)
 include_directories(${CMAKE_BINARY_DIR}/proto/ge)
 include_directories(${CUDA_INCLUDE_DIRS})
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ops)
-include_directories(${CMAKE_SOURCE_DIR}/mindspore/ops/kernel/include)
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ops/kernel/cpu)
 
 include(${CMAKE_SOURCE_DIR}/cmake/metadef_variables.cmake)
@@ -77,8 +76,8 @@ file(GLOB_RECURSE UT_FRONTEND_SRCS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} ./operat
 file(GLOB_RECURSE UT_PYNATIVE_SRCS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} ./pynative/*.cc)
 file(GLOB_RECURSE UT_OLD_BACKEND_SRCS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} ./device/*.cc ./kernel/*.cc
         ./pre_activate/common/*.cc  ./session/*.cc ./runtime/device/move_to_test.cc
-        ./transform/*.cc ./vm/*.cc ./runtime/graph_scheduler/*.cc ./runtime/device/gsm/*.cc)
-file(GLOB_RECURSE UT_BACKEND_SRCS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} ./backend/*.cc ./runtime/graph_scheduler/*.cc
+        ./transform/*.cc ./vm/*.cc ./runtime/core/*.cc ./runtime/device/gsm/*.cc)
+file(GLOB_RECURSE UT_BACKEND_SRCS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} ./backend/*.cc ./runtime/core/*.cc
         ./runtime/pipeline/*.cc ./plugin/device/ascend/hal/hardware/*.cc)
 file(GLOB_RECURSE UT_GRAPH_KERNEL_SRCS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} ./graph_kernel/*.cc)
 
@@ -169,33 +168,33 @@ file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         )
 
 file(GLOB_RECURSE MINDSPORE_ASCEND_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-        "../../../mindspore/ccsrc/plugin/res_manager/ascend/device_context_conf/op_tuning_conf.cc"
-        "../../../mindspore/ccsrc/plugin/res_manager/ascend/device_context_conf/op_debug_conf.cc"
-        "../../../mindspore/ccsrc/plugin/res_manager/ascend/mem_manager/abstract_ascend_memory_pool_support.cc"
-        "../../../mindspore/ccsrc/plugin/res_manager/ascend/mem_manager/ascend_dynamic_mem_adapter.cc"
-        "../../../mindspore/ccsrc/plugin/res_manager/ascend/event/ascend_event.cc"
-        "../../../mindspore/ccsrc/plugin/res_manager/ascend/mem_manager/ascend_gmem_adapter.cc"
+        "../../../mindspore/ccsrc/plugin/ascend/res_manager/device_context_conf/op_tuning_conf.cc"
+        "../../../mindspore/ccsrc/plugin/ascend/res_manager/device_context_conf/op_debug_conf.cc"
+        "../../../mindspore/ccsrc/plugin/ascend/res_manager/mem_manager/abstract_ascend_memory_pool_support.cc"
+        "../../../mindspore/ccsrc/plugin/ascend/res_manager/mem_manager/ascend_dynamic_mem_adapter.cc"
+        "../../../mindspore/ccsrc/plugin/ascend/res_manager/event/ascend_event.cc"
+        "../../../mindspore/ccsrc/plugin/ascend/res_manager/mem_manager/ascend_gmem_adapter.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/ascend_launch_kernel.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/ascend_launch_mul.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/ascend_launch_transdata.cc"
-        "../../../mindspore/ccsrc/plugin/res_manager/ascend/mem_manager/ascend_memory_adapter.cc"
-        "../../../mindspore/ccsrc/plugin/res_manager/ascend/mem_manager/ascend_memory_manager.cc"
-        "../../../mindspore/ccsrc/plugin/res_manager/ascend/mem_manager/ascend_memory_pool.cc"
+        "../../../mindspore/ccsrc/plugin/ascend/res_manager/mem_manager/ascend_memory_adapter.cc"
+        "../../../mindspore/ccsrc/plugin/ascend/res_manager/mem_manager/ascend_memory_manager.cc"
+        "../../../mindspore/ccsrc/plugin/ascend/res_manager/mem_manager/ascend_memory_pool.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/ascend_runtime_manager.cc"
-        "../../../mindspore/ccsrc/plugin/res_manager/ascend/stream_manager/ascend_stream_manager.cc"
-        "../../../mindspore/ccsrc/plugin/res_manager/ascend/stream_manager/callback_thread.cc"
-        "../../../mindspore/ccsrc/plugin/res_manager/ascend/hal_manager/ascend_hal_manager.cc"
-        "../../../mindspore/ccsrc/plugin/res_manager/ascend/hal_manager/ascend_error_manager.cc"
-        "../../../mindspore/ccsrc/plugin/res_manager/ascend/mem_manager/ascend_two_pointer_mem_adapter.cc"
-        "../../../mindspore/ccsrc/plugin/res_manager/ascend/mem_manager/ascend_vmm_adapter.cc"
+        "../../../mindspore/ccsrc/plugin/ascend/res_manager/stream_manager/ascend_stream_manager.cc"
+        "../../../mindspore/ccsrc/plugin/ascend/res_manager/stream_manager/callback_thread.cc"
+        "../../../mindspore/ccsrc/plugin/ascend/res_manager/hal_manager/ascend_hal_manager.cc"
+        "../../../mindspore/ccsrc/plugin/ascend/res_manager/hal_manager/ascend_error_manager.cc"
+        "../../../mindspore/ccsrc/plugin/ascend/res_manager/mem_manager/ascend_two_pointer_mem_adapter.cc"
+        "../../../mindspore/ccsrc/plugin/ascend/res_manager/mem_manager/ascend_vmm_adapter.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/kernel_select_ascend.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/lic_manager.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/profiling/*.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/tasksink/rtmodel_zero_copy.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/hardware/ascend_auto_monad.cc"
-        "../../../mindspore/ccsrc/plugin/res_manager/ascend/collective/hccl_watch_dog_thread.cc"
+        "../../../mindspore/ccsrc/plugin/ascend/res_manager/collective/hccl_watch_dog_thread.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/hardware/ascend_device_context.cc"
-        "../../../mindspore/ccsrc/plugin/res_manager/ascend/ascend_res_manager.cc"
+        "../../../mindspore/ccsrc/plugin/ascend/res_manager/ascend_res_manager.cc"
         "../../../mindspore/ccsrc/backend/ge_backend/executor/ge_memory_manager.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/profiler/*.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/kernel/hccl/*.cc"
@@ -234,7 +233,7 @@ file(GLOB_RECURSE MINDSPORE_ASCEND_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/ir_fusion_infer/swiglu_dynamic_quant_fusion.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/mindir/*.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/optimizer/optimizer_utils.cc"
-        "../../../mindspore/ccsrc/plugin/res_manager/ascend/symbol_interface/*.cc"
+        "../../../mindspore/ccsrc/plugin/ascend/res_manager/symbol_interface/*.cc"
         )
 
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/ps/core/communicator/task_executor.cc")
@@ -256,12 +255,12 @@ list(REMOVE_ITEM MINDSPORE_ASCEND_SRC_LIST
 add_library(_ut_mindspore_obj STATIC ${MINDSPORE_SRC_LIST})
 target_link_libraries(_ut_mindspore_obj PRIVATE mindspore_ms_backend mindspore_core _c_dataengine proto_input
         mindspore_common mindspore_backend_manager mindspore_hardware_abstract mindspore_profiler
-        mindspore_backend_common)
+        mindspore_backend_common mindspore_runtime_utils)
 
 add_library(_ut_mindspore_ascend_obj STATIC ${MINDSPORE_ASCEND_SRC_LIST})
 target_link_libraries(_ut_mindspore_ascend_obj PRIVATE mindspore_ms_backend mindspore_core
         _c_dataengine mindspore_common mindspore_backend_manager mindspore_hardware_abstract
-        mindspore_profiler mindspore_runtime_pipeline mindspore_backend_common)
+        mindspore_profiler mindspore_runtime_pipeline mindspore_backend_common mindspore_runtime_utils)
 
 foreach(number RANGE 1 ${CORE_OBJECT_COUNT})
     list(APPEND CORE_OBJECT_LIST $<TARGET_OBJECTS:core_obj_${number}>)
@@ -291,7 +290,7 @@ foreach(comp ${ALL_UT_COMPS})
     target_link_libraries(ut_${comp}_tests PRIVATE -Wl,--start-group mindspore_frontend mindspore_pynative
             _ut_obj_static -Wl,--end-group)
     target_link_libraries(ut_${comp}_tests PRIVATE mindspore_ms_backend mindspore_core mindspore_ops mindspore_common
-            mindspore_backend_manager mindspore_profiler mindspore_memory_pool
+            mindspore_backend_manager mindspore_profiler mindspore_memory_pool mindspore_runtime_utils
             mindspore_backend_common)
     if(CMAKE_SYSTEM_NAME MATCHES "Linux")
         target_link_libraries(ut_${comp}_tests PRIVATE mindspore::gtest mindspore::gmock mindspore::mockcpp

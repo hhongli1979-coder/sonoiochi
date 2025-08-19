@@ -17,9 +17,9 @@
 #include "kernel/ascend/pyboost/customize/multinomial_ext.h"
 #include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
-#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
+#include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
-#include "runtime/device/device_address_utils.h"
+#include "runtime/core/graph_scheduler/base/device_address_utils.h"
 
 namespace mindspore {
 namespace kernel {

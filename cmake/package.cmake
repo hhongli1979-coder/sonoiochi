@@ -50,7 +50,7 @@ install(
     TARGETS mindspore_core mindspore_ops mindspore_common mindspore_ms_backend mindspore_pyboost mindspore_pynative
         mindspore_backend_manager mindspore_hardware_abstract mindspore_frontend mindspore_profiler
         mindspore_memory_pool mindspore_runtime_pipeline mindspore_dump mindspore_backend_common
-        mindspore_extension
+        mindspore_extension mindspore_runtime_utils
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
 )
@@ -257,11 +257,6 @@ if(ENABLE_D)
                     DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
                     COMPONENT mindspore
             )
-            install(
-                    TARGETS ms_ascend_native_boost
-                    DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
-                    COMPONENT mindspore
-            )
         endif()
     endif()
 endif()
@@ -274,11 +269,6 @@ if(ENABLE_D OR ENABLE_ACL)
     endif()
     set(ASCEND_DRIVER_PATH ${ASCEND_PATH}/driver/lib64/common)
 
-    install(
-        TARGETS ms_atb_boost
-        DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
-        COMPONENT mindspore
-    )
     if(ENABLE_D)
         install(
           TARGETS hccl_plugin
