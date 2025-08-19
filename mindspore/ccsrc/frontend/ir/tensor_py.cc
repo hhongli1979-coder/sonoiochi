@@ -376,8 +376,8 @@ TensorPtr TensorPybind::MakePinMemoryTensor(const tensor::TensorPy &tensor) {
   std::dynamic_pointer_cast<device::DeviceAddress>(device_address)->set_allocator(pin_memory_allocator);
   
   auto device_ctx = runtime::OpRunner::GetDeviceContext(device::DeviceType::kCPU);
-  bool allocate_mem_ret = ascend_device_ctx->device_res_manager_->AllocateMemory(std::dynamic_pointer_cast<device::DeviceAddress>(device_address).get());
-  if (!ret) {
+  bool allocate_mem_ret = device_ctx->device_res_manager_->AllocateMemory(std::dynamic_pointer_cast<device::DeviceAddress>(device_address).get());
+  if (!allocate_mem_ret) {
     MS_LOG(EXCEPTION) << "Tensor.pin_memory allocate memory failed!";
   }
 
