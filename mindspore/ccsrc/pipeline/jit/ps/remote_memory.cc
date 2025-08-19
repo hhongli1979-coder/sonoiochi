@@ -278,6 +278,9 @@ bool IsActivationToRemoteWithWhiteList(const AnfNodePtr &node) {
   if (prim == nullptr) {
     return false;
   }
+  if (prim->name() == "MoveTo") {
+    return false;
+  }
   py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
   return python_adapter::CallPyModFn(mod, "is_remote_memory_white_list", py::str(prim->ToString())).cast<bool>();
 }
@@ -286,7 +289,7 @@ CNodePtrList CollectRemoteActivactionNodes(const FuncGraphPtr &func_graph) {
   const AnfNodePtrList &all_nodes = mindspore::TopoSort(func_graph->get_return(), SuccDeeperSimple);
   CNodePtrList remote_activaction_nodes;
   int count = 0;
-  int cast_count = 0;
+//  int cast_count = 0;
   static bool enable_limit_count = (common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY_LIMIT_COUNT") != "");
   for (auto node : all_nodes) {
     if (enable_limit_count) {
@@ -307,16 +310,17 @@ CNodePtrList CollectRemoteActivactionNodes(const FuncGraphPtr &func_graph) {
     }
     if (IsActivationToRemoteWithWhiteList(node)) {
       // todo: tmp skip for one cast node.
-      bool skip = false;
-      if (IsPrimitiveCNode(node, prim::kPrimCast)) {
-        cast_count++;
-        if (cast_count == 101) {
-          skip = true;
-        }
-      }
-      if (!skip) {
-        (void)remote_activaction_nodes.emplace_back(node->cast<CNodePtr>());
-      }
+//      bool skip = false;
+//      if (IsPrimitiveCNode(node, prim::kPrimCast)) {
+//        cast_count++;
+//        if (cast_count == 101) {
+//          skip = true;
+//        }
+//      }
+//      if (!skip) {
+//        (void)remote_activaction_nodes.emplace_back(node->cast<CNodePtr>());
+//      }
+      (void)remote_activaction_nodes.emplace_back(node->cast<CNodePtr>());
       count++;
       continue;
     }
@@ -486,10 +490,7 @@ ActivationNodeInfoList CollectUselessActivationRemoteMemoryNodesInfo(const FuncG
       }
       (void)bprop_user.emplace_back(node);
     }
-    bool eliminate = std::all_of(bprop_user.begin(), bprop_user.end(), [](const AnfNodePtr &node) {
-      return IsPrimitiveCNode(node, prim::kPrimZerosLikeExt);
-    });
-    if (!eliminate) {
+    if (!bprop_user.empty()) {
       continue;
     }
     auto cur_activation_info =
@@ -808,8 +809,10 @@ bool InsertActivactionRemoteOpsForGraph(const FuncGraphManagerPtr &mng, const Fu
   }
   MS_LOG(ERROR) << "remote_activation_nodes size: " << remote_activation_nodes.size();
   ReplaceCNodePrimitiveWithRemoteMemoryAttr(mng, remote_activation_nodes);
-  const auto &detach_nodes = AddDetachAfterLastForwardUsers(mng, func_graph, remote_activation_nodes);
-  AddGradLoad(mng, func_graph, remote_activation_nodes, detach_nodes);
+  if (false) {
+    const auto &detach_nodes = AddDetachAfterLastForwardUsers(mng, func_graph, remote_activation_nodes);
+    AddGradLoad(mng, func_graph, remote_activation_nodes, detach_nodes);
+  }
   return true;
 }
 
@@ -851,19 +854,20 @@ void ConnectActivationLoadToUser(const FuncGraphManagerPtr &mng, const FuncGraph
 // x3 = Depend(x1, x2)
 // op(x3)
 // Do not replace remote load user node.
-void ReplaceForwardToRemoteUserNode(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph) {
-  const bool enable_remote_connection = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "2";
-  if (!enable_remote_connection) {
-    return;
-  }
-  MS_LOG(INFO) << "Start activation connection for remote.";
+std::vector<AnfNodePtrList> ReplaceForwardToRemoteUserNode(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph) {
+//  const bool enable_remote_connection = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "2";
+//  if (!enable_remote_connection) {
+//    return;
+//  }
+//  MS_LOG(INFO) << "Start activation connection for remote.";
   const auto &forward_to_remote_nodes = CollectForwardToRemoteNode(func_graph);
-  MS_LOG(INFO) << "forward_to_remote_nodes size: " << forward_to_remote_nodes.size();
-  if (forward_to_remote_nodes.empty()) {
-    MS_LOG(INFO) << "No forward_to_remote_nodes, no need to connect.";
-    return;
-  }
+//  MS_LOG(INFO) << "forward_to_remote_nodes size: " << forward_to_remote_nodes.size();
+//  if (forward_to_remote_nodes.empty()) {
+//    MS_LOG(INFO) << "No forward_to_remote_nodes, no need to connect.";
+//    return;
+//  }
   constexpr size_t data_index = 1;
+  std::vector<AnfNodePtrList> total_forward_users;
   for (const auto &to_remote_node : forward_to_remote_nodes) {
     auto tr = mng->Transact();
     const auto &to_remote_users = CollectToRemoteForwardUserInfo(mng, to_remote_node);
@@ -874,6 +878,7 @@ void ReplaceForwardToRemoteUserNode(const FuncGraphManagerPtr &mng, const FuncGr
     auto data_node = to_remote_cnode->input(data_index);
     auto new_data_node = fg->NewCNode({NewValueNode(prim::kPrimDepend), data_node, to_remote_cnode});
     new_data_node->set_abstract(data_node->abstract());
+    AnfNodePtrList cur_forward_users;
     for (const auto &to_remote_user : to_remote_users) {
       if (to_remote_user.first == to_remote_cnode) {
         continue;
@@ -881,10 +886,13 @@ void ReplaceForwardToRemoteUserNode(const FuncGraphManagerPtr &mng, const FuncGr
       if (IsLoadNode(to_remote_user.first)) {
         continue;
       }
+      (void)cur_forward_users.emplace_back(to_remote_user.first);
       tr.SetEdge(to_remote_user.first, to_remote_user.second, new_data_node);
     }
+    (void)total_forward_users.emplace_back(cur_forward_users);
     tr.Commit();
   }
+  return total_forward_users;
 }
 
 void RemoveGradLoadOps(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph) {
@@ -923,7 +931,133 @@ void EraseUselessActivationRemoteMemoryNodes(const FuncGraphManagerPtr &mng, con
   return;
 }
 
-void AddLoadNodeForLossGradInput(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph) {
+//void AddLoadNodeForLossGradInput(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph) {
+//  DumpIR("before_add_loss_nodes.ir", func_graph);
+//  const bool enable_remote_connection = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "2";
+//  if (!enable_remote_connection) {
+//    return;
+//  }
+//  MS_LOG(INFO) << "Start to add loss load node.";
+//  const auto &forward_to_remote_nodes = CollectForwardToRemoteNode(func_graph);
+//  MS_LOG(INFO) << "forward_to_remote_nodes size: " << forward_to_remote_nodes.size();
+//  if (forward_to_remote_nodes.empty()) {
+//    MS_LOG(INFO) << "No forward_to_remote_nodes, no need to connect.";
+//    return;
+//  }
+//  const AnfNodePtrList &topo_nodes = mindspore::TopoSort(func_graph->get_return(), SuccDeeperSimple);
+//  AnfNodePtrList topo_cnode;
+//  for (const auto &node : topo_nodes) {
+//    if (!node->isa<CNode>()) {
+//      continue;
+//    }
+//    (void)topo_cnode.emplace_back(node);
+//  }
+//  auto tr = mng->Transact();
+//  for (const auto &to_remote_node : forward_to_remote_nodes) {
+//    const auto &node_users = mng->node_users()[to_remote_node];
+//    AnfNodePtr nearest_loss_load_node = nullptr;
+//    int nearest_distance = INT_MAX;
+//    std::vector<std::pair<AnfNodePtr, int>> replace_users;
+//    for (const auto &node_user : node_users) {
+//      auto cur_node = node_user.first;
+//      auto cur_cnode = cur_node->cast<CNodePtr>();
+//      MS_EXCEPTION_IF_NULL(cur_cnode);
+//      if (!cur_cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
+//        continue;
+//      }
+//      if (IsLoadNode(cur_cnode)) {
+//        continue;
+//      }
+//      auto cur_iter = std::find(topo_cnode.begin(), topo_cnode.end(), cur_node);
+//      auto cur_distance = std::distance(topo_cnode.begin(), cur_iter);
+//      if (nearest_loss_load_node == nullptr || cur_distance < nearest_distance) {
+//        nearest_loss_load_node = cur_cnode;
+//        nearest_distance = cur_distance;
+//      }
+//      (void)replace_users.emplace_back(node_user);
+//    }
+//    if (nearest_loss_load_node == nullptr) {
+//      continue;
+//    }
+//    auto to_remote_iter = std::find(topo_cnode.begin(), topo_cnode.end(), to_remote_node);
+//    auto to_remote_distance = std::distance(topo_cnode.begin(), to_remote_iter);
+//    if (nearest_distance - to_remote_distance < 30) {
+//      MS_LOG(ERROR) << "Erase nearby to_remote node, distance: " << (nearest_distance - to_remote_distance);
+//      auto real_data_node = to_remote_node->cast<CNodePtr>()->input(1);
+//      tr.Replace(to_remote_node, real_data_node);
+//      continue;
+//    }
+//    MS_LOG(ERROR) << "Found loss load bprop node: " << nearest_loss_load_node->DebugString();
+//    auto middle_distance = (nearest_distance - to_remote_distance)/2;
+//    auto position_node = *(to_remote_iter + middle_distance);
+//    MS_EXCEPTION_IF_NULL(position_node);
+//    auto position_cnode = position_node->cast<CNodePtr>();
+//    if (position_cnode->func_graph() != nearest_loss_load_node->func_graph()) {
+//      MS_LOG(EXCEPTION) << "Not in same graph for position_cnode: " << position_cnode->DebugString()
+//                        << " and nearest_loss_load_node: " << nearest_loss_load_node->DebugString();
+//    }
+//    auto cur_fg = nearest_loss_load_node->func_graph();
+//    MS_EXCEPTION_IF_NULL(cur_fg);
+//    auto depend_node = NewValueNode(kNone);
+//    depend_node->set_abstract(kNone->ToAbstract());
+//    auto sync_node = NewValueNode(false);
+//    sync_node->set_abstract(std::make_shared<abstract::AbstractScalar>(false));
+//    auto load_node = CreateLoadNode(cur_fg, to_remote_node, depend_node, sync_node);
+//    load_node->set_abstract(to_remote_node->abstract());
+//    for (const auto replace_user : replace_users) {
+//      tr.SetEdge(replace_user.first, replace_user.second, load_node);
+//    }
+//    auto new_position_node = cur_fg->NewCNode({NewValueNode(prim::kPrimDepend), position_node, load_node});
+//    new_position_node->set_abstract(position_node->abstract());
+//    tr.Replace(position_node, new_position_node);
+//  }
+//  tr.Commit();
+//  DumpIR("after_add_loss_nodes.ir", func_graph);
+//}
+
+//void AddLoadNodeForLossGradInput(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph) {
+//  DumpIR("before_add_loss_nodes.ir", func_graph);
+//  const bool enable_remote_connection = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "2";
+//  if (!enable_remote_connection) {
+//    return;
+//  }
+//  MS_LOG(INFO) << "Start to add loss load node.";
+//  const auto &forward_to_remote_nodes = CollectForwardToRemoteNode(func_graph);
+//  MS_LOG(INFO) << "forward_to_remote_nodes size: " << forward_to_remote_nodes.size();
+//  if (forward_to_remote_nodes.empty()) {
+//    MS_LOG(INFO) << "No forward_to_remote_nodes, no need to connect.";
+//    return;
+//  }
+//  const AnfNodePtrList &topo_nodes = mindspore::TopoSort(func_graph->get_return(), SuccDeeperSimple);
+//  auto tr = mng->Transact();
+//  for (const auto &to_remote_node : forward_to_remote_nodes) {
+//    const auto &node_users = mng->node_users()[to_remote_node];
+//    for (const auto &node_user : node_users) {
+//      auto cur_node = node_user.first;
+//      auto cur_cnode = cur_node->cast<CNodePtr>();
+//      MS_EXCEPTION_IF_NULL(cur_cnode);
+//      if (!cur_cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
+//        continue;
+//      }
+//      if (IsLoadNode(cur_cnode)) {
+//        continue;
+//      }
+//      auto cur_fg = cur_cnode->func_graph();
+//      MS_EXCEPTION_IF_NULL(cur_fg);
+//      auto depend_node = NewValueNode(kNone);
+//      depend_node->set_abstract(kNone->ToAbstract());
+//      auto sync_node = NewValueNode(false);
+//      sync_node->set_abstract(std::make_shared<abstract::AbstractScalar>(false));
+//      auto load_node = CreateLoadNode(cur_fg, to_remote_node, depend_node, sync_node);
+//      load_node->set_abstract(to_remote_node->abstract());
+//      tr.SetEdge(cur_cnode, node_user.second, load_node);
+//    }
+//  }
+//  tr.Commit();
+//  DumpIR("after_add_loss_nodes.ir", func_graph);
+//}
+
+void AddLoadNodeForLossGradInput(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph, const std::vector<AnfNodePtrList> &total_forward_users) {
   DumpIR("before_add_loss_nodes.ir", func_graph);
   const bool enable_remote_connection = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "2";
   if (!enable_remote_connection) {
@@ -936,19 +1070,10 @@ void AddLoadNodeForLossGradInput(const FuncGraphManagerPtr &mng, const FuncGraph
     MS_LOG(INFO) << "No forward_to_remote_nodes, no need to connect.";
     return;
   }
-  const AnfNodePtrList &topo_nodes = mindspore::TopoSort(func_graph->get_return(), SuccDeeperSimple);
-  AnfNodePtrList topo_cnode;
-  for (const auto &node : topo_nodes) {
-    if (!node->isa<CNode>()) {
-      continue;
-    }
-    (void)topo_cnode.emplace_back(node);
-  }
   auto tr = mng->Transact();
+  int count = 0;
   for (const auto &to_remote_node : forward_to_remote_nodes) {
     const auto &node_users = mng->node_users()[to_remote_node];
-    AnfNodePtr nearest_loss_load_node = nullptr;
-    int nearest_distance = INT_MAX;
     std::vector<std::pair<AnfNodePtr, int>> replace_users;
     for (const auto &node_user : node_users) {
       auto cur_node = node_user.first;
@@ -957,41 +1082,22 @@ void AddLoadNodeForLossGradInput(const FuncGraphManagerPtr &mng, const FuncGraph
       if (!cur_cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
         continue;
       }
-      if (IsLoadNode(cur_cnode)) {
-        continue;
-      }
-      auto cur_iter = std::find(topo_cnode.begin(), topo_cnode.end(), cur_node);
-      auto cur_distance = std::distance(topo_cnode.begin(), cur_iter);
-      if (nearest_loss_load_node == nullptr || cur_distance < nearest_distance) {
-        nearest_loss_load_node = cur_cnode;
-        nearest_distance = cur_distance;
-      }
       (void)replace_users.emplace_back(node_user);
     }
-    if (nearest_loss_load_node == nullptr) {
-      continue;
-    }
-    auto to_remote_iter = std::find(topo_cnode.begin(), topo_cnode.end(), to_remote_node);
-    auto to_remote_distance = std::distance(topo_cnode.begin(), to_remote_iter);
-    if (nearest_distance - to_remote_distance < 30) {
-      MS_LOG(ERROR) << "Erase nearby to_remote node, distance: " << (nearest_distance - to_remote_distance);
-      auto real_data_node = to_remote_node->cast<CNodePtr>()->input(1);
-      tr.Replace(to_remote_node, real_data_node);
-      continue;
-    }
-    MS_LOG(ERROR) << "Found loss load bprop node: " << nearest_loss_load_node->DebugString();
-    auto middle_distance = (nearest_distance - to_remote_distance)/2;
-    auto position_node = *(to_remote_iter + middle_distance);
-    MS_EXCEPTION_IF_NULL(position_node);
-    auto position_cnode = position_node->cast<CNodePtr>();
-    if (position_cnode->func_graph() != nearest_loss_load_node->func_graph()) {
-      MS_LOG(EXCEPTION) << "Not in same graph for position_cnode: " << position_cnode->DebugString()
-                        << " and nearest_loss_load_node: " << nearest_loss_load_node->DebugString();
-    }
-    auto cur_fg = nearest_loss_load_node->func_graph();
+    auto cur_fg = to_remote_node->cast<CNodePtr>()->func_graph();
     MS_EXCEPTION_IF_NULL(cur_fg);
-    auto depend_node = NewValueNode(kNone);
-    depend_node->set_abstract(kNone->ToAbstract());
+    const auto &cur_forward_users = total_forward_users[count];
+    AnfNodePtrList depend_nodes_input{NewValueNode(prim::kPrimMakeTuple)};
+    AbstractBasePtrList elements_abstract;
+    for (const auto &user : cur_forward_users) {
+      (void)depend_nodes_input.emplace_back(user);
+      (void)elements_abstract.emplace_back(user->abstract());
+    }
+    auto all_forward_user = cur_fg->NewCNode(depend_nodes_input);
+    auto all_forward_user_abstract = std::make_shared<abstract::AbstractTuple>(elements_abstract);
+    all_forward_user->set_abstract(all_forward_user_abstract);
+    auto depend_node = cur_fg->NewCNode({NewValueNode(prim::kPrimDepend), NewValueNode(true), all_forward_user});
+    depend_node->set_abstract(std::make_shared<abstract::AbstractScalar>(true));
     auto sync_node = NewValueNode(false);
     sync_node->set_abstract(std::make_shared<abstract::AbstractScalar>(false));
     auto load_node = CreateLoadNode(cur_fg, to_remote_node, depend_node, sync_node);
@@ -999,12 +1105,23 @@ void AddLoadNodeForLossGradInput(const FuncGraphManagerPtr &mng, const FuncGraph
     for (const auto replace_user : replace_users) {
       tr.SetEdge(replace_user.first, replace_user.second, load_node);
     }
-    auto new_position_node = cur_fg->NewCNode({NewValueNode(prim::kPrimDepend), position_node, load_node});
-    new_position_node->set_abstract(position_node->abstract());
-    tr.Replace(position_node, new_position_node);
+    count++;
   }
   tr.Commit();
   DumpIR("after_add_loss_nodes.ir", func_graph);
+
+
+  const AnfNodePtrList &topo_nodes = mindspore::TopoSort(func_graph->get_return(), SuccDeeperSimple);
+  for (const auto &node : topo_nodes) {
+    if (!IsLoadNode(node)) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    auto data_node = cnode->input(1);
+    if (!IsToRemoteNode(data_node)) {
+      MS_LOG(EXCEPTION) << "unexcepted cnode: " << cnode->DebugString();
+    }
+  }
 }
 }  // namespace remote_memory
 }  // namespace mindspore
