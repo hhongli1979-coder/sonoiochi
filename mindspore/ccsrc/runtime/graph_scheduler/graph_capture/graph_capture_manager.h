@@ -88,6 +88,10 @@ class BACKEND_EXPORT GraphCaptureManager {
 
   bool IsWeightOrKVCache(GraphParameterStore *cur_graph_parameter_store, const AnfNodePtr &node, size_t parameter_idx);
 
+  const std::map<KernelWithIndex, std::tuple<KernelTensorPtr, size_t, KernelRunnerPtr>> &weight_kv_addrs() const {
+    return weight_kv_addrs_;
+  }
+
   void Finalize();
 
  private:

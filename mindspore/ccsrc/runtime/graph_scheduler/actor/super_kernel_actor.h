@@ -103,6 +103,9 @@ class SuperKernelActor : public DebugAwareActor {
 
   bool enable_inline_control_flow() const { return enable_inline_control_flow_; }
   bool enable_infer_boost() const { return enable_infer_boost_; }
+
+  bool enable_capture_graph() const { return enable_capture_graph_; }
+
   const mindspore::HashMap<AnfNode *, std::vector<std::pair<size_t, size_t>>> &kernel_input_to_graph_input_indices()
     const {
     return kernel_input_to_graph_input_indices_;

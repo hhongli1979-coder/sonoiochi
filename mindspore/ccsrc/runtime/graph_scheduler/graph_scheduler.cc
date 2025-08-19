@@ -928,6 +928,13 @@ void GraphScheduler::SpawnMultiPipelineActor(ActorSet *const actor_set, ActorThr
     }
     already_spawn_kernel_async_infer_resize_actor_ = true;
   }
+  // 如果使能capture_graph，那么调用graph_replay_check_actor
+  if (SuperKernelActor::enable_capture_graph()) {
+    auto &graph_replay_check_actor = GraphReplayCheckActor::GetInstance();
+    MS_EXCEPTION_IF_NULL(graph_replay_check_actor);
+    (void)actor_manager->Spawn(graph_replay_check_actor, false);
+    graph_replay_check_actor->Initialize();
+  }
 }
 
 void GraphScheduler::Schedule(const ActorSet *actor_set) {
@@ -1128,6 +1135,7 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
   // Store step parameter input.
   UpdateInputOptimizeForCurActorSet(actor_set);
   RefreshGraphParameterStore(actor_set, args);
+  // hlj ????
   SpawnMultiPipelineActor(actor_set, thread_pool);
   if (actor_set->is_multi_thread_execution_) {
     thread_pool->SetSpinCountMaxValue();
