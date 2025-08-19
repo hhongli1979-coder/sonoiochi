@@ -18,10 +18,10 @@
 #include <utility>
 #include "plugin/device/ascend/kernel/dvm/lazy_fusion_flags.h"
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
-#include "debug/profiler/profiling.h"
+#include "tools/profiler/profiling.h"
 #include "runtime/pipeline/pipeline.h"
 #include "utils/file_utils.h"
-#include "runtime/device/res_manager/multi_stream_controller.h"
+#include "runtime/hardware_abstract/stream/multi_stream_controller.h"
 
 namespace mindspore {
 namespace kernel {
@@ -247,7 +247,7 @@ void LazyFusionKernelAscend::Flush() {
         runtime::DeviceAddressUtils::MallocForInput(device_context_, input->tensor, false);
         auto device_address = std::static_pointer_cast<device::DeviceAddress>(input->tensor->device_address());
         MS_EXCEPTION_IF_NULL(device_address);
-        auto storage_info = device_address->GetTensorStorageInfo();
+        auto storage_info = input->tensor->storage_info();
         auto offset_addr = storage_info ? storage_info->storage_offset * input->tensor->DataItemSize() : 0;
         auto dev_mem = device_address->GetMutablePtr();
         reloc_entry_.emplace_back(input->op, static_cast<void *>(static_cast<uint8_t *>(dev_mem) + offset_addr));
@@ -272,7 +272,7 @@ void LazyFusionKernelAscend::Flush() {
             MS_LOG(EXCEPTION) << "Allocate memory failed for dvm kernel output, kernel id is " << id() << " " << this;
           }
         }
-        auto storage_info = device_address->GetTensorStorageInfo();
+        auto storage_info = out.storage_info;
         auto offset = storage_info == nullptr
                         ? 0
                         : storage_info->storage_offset * GetTypeByte(TypeIdToType(device_address->type_id()));

@@ -27,8 +27,8 @@
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "backend/ge_backend/runtime/actor/memory_manager_actor.h"
 #include "backend/ge_backend/utils/device_address_utils.h"
-#include "runtime/hardware/device_context.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
 
 namespace mindspore {
 namespace ge_backend {
@@ -262,6 +262,7 @@ void FreeMemoryByValueNode(const std::vector<std::weak_ptr<ValueNode>> &held_by_
     auto tensor = value->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(tensor);
     tensor->set_device_address(nullptr);
+    tensor->set_storage_info(nullptr);
     runtime::DeviceTensorStore::GetInstance().Remove(value_node.get());
   }
 }

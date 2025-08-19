@@ -83,4 +83,36 @@ bool AsyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_de
   return g_async_copy_func[static_cast<int>(device::DeviceType::kGPU)](dst_device_sync, src_device_sync, stream_id,
                                                                        keep_host);
 }
+
+void CheckHeterogeneousCopy(const DeviceSyncPtr &dst_device_sync, const TensorStorageInfoPtr &dst_storage_info,
+                            const DeviceSyncPtr &src_device_sync, const TensorStorageInfoPtr &src_storage_info) {
+  const auto &dst_device_type = dst_device_sync->GetDeviceType();
+  const auto &src_device_type = src_device_sync->GetDeviceType();
+  if (dst_device_type == src_device_type) {
+    return;
+  }
+  if ((dst_device_type == device::DeviceType::kAscend && src_device_type == device::DeviceType::kCPU) &&
+      (dst_storage_info != nullptr || src_storage_info != nullptr)) {
+    MS_LOG(EXCEPTION) << "Invalid sync host to device for tensor with storage info, src device address: "
+                      << src_device_sync->ToString() << ", dst device_address: " << dst_device_sync->ToString();
+  }
+  if ((dst_device_type == device::DeviceType::kCPU && src_device_type == device::DeviceType::kAscend) &&
+      (dst_storage_info != nullptr || src_storage_info != nullptr)) {
+    MS_LOG(WARNING) << "Invalid sync device to host for tensor with storage info, src device address: "
+                    << src_device_sync->ToString() << ", dst device_address: " << dst_device_sync->ToString();
+  }
+}
+
+bool SyncCopy(const DeviceSyncPtr &dst_device_sync, const TensorStorageInfoPtr &dst_storage_info,
+              const DeviceSyncPtr &src_device_sync, const TensorStorageInfoPtr &src_storage_info, size_t stream_id) {
+  CheckHeterogeneousCopy(dst_device_sync, dst_storage_info, src_device_sync, src_storage_info);
+  return SyncCopy(dst_device_sync, src_device_sync, stream_id);
+}
+
+bool AsyncCopy(const DeviceSyncPtr &dst_device_sync, const TensorStorageInfoPtr &dst_storage_info,
+               const DeviceSyncPtr &src_device_sync, const TensorStorageInfoPtr &src_storage_info, size_t stream_id,
+               bool keep_src) {
+  CheckHeterogeneousCopy(dst_device_sync, dst_storage_info, src_device_sync, src_storage_info);
+  return AsyncCopy(dst_device_sync, src_device_sync, stream_id, keep_src);
+}
 }  // namespace mindspore

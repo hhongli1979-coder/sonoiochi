@@ -29,7 +29,7 @@
 #include "ir/tensor_new.h"
 #include "hccl/hccl.h"
 #include "utils/dlopen_macro.h"
-#include "runtime/collective/collective_comm_lib_loader.h"
+#include "runtime/hardware_abstract/collective/collective_comm_lib_loader.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_memory_manager.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_vmm_adapter.h"
 #include "plugin/res_manager/ascend/mbuf_manager/tensorreport_utils.h"
@@ -57,14 +57,14 @@
 #endif
 #include "plugin/res_manager/ascend/hal_manager/ascend_hal_manager.h"
 #include "pybind_api/gil_scoped_long_running.h"
-#include "runtime/device/res_manager/utils/convert_tensor_utils.h"
-#include "runtime/device/res_manager/swap_manager.h"
-#include "runtime/device/res_manager/utils/utils.h"
-#include "common/kernel_callback.h"
+#include "include/common/convert_tensor_utils.h"
+#include "runtime/hardware_abstract/memory_manager/swap_manager.h"
+#include "runtime/hardware_abstract/utils.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_callback.h"
 #include "runtime/device/res_manager/tensor_array.h"
 #include "plugin/res_manager/ascend/hal_manager/ascend_err_manager.h"
-#include "runtime/hardware/device_context.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
 
 namespace mindspore {
 namespace device {
@@ -163,6 +163,7 @@ Format GetFormat(const tensor::TensorPtr &tensor) {
     } else {
       auto cpu_tensor = tensor->cpu();
       tensor->set_device_address(cpu_tensor->device_address());
+      tensor->set_storage_info(cpu_tensor->storage_info());
     }
   }
   return format;
@@ -841,9 +842,9 @@ ShapeVector GetDeviceShape(ShapeVector *host_shape, const DeviceAddress *src_dev
     device_shape = trans::TransShapeToDevice(*host_shape, src_device_address->format(), node_index.first,
                                              node_index.second, src_device_address->type_id());
   } else {
-    if (!src_device_address->host_shape().empty()) {
+    if (!src_device_address->GetShapeVector().empty()) {
       host_shape->clear();
-      *host_shape = src_device_address->host_shape();
+      *host_shape = src_device_address->GetShapeVector();
     }
     *host_shape = trans::PaddingShape(*host_shape, src_device_address->format());
     device_shape = trans::TransShapeToDevice(*host_shape, src_device_address->format(), node_index.first,
@@ -1043,10 +1044,6 @@ bool AscendResManager::AsyncDeviceToHost(const DeviceSyncPtr &dst_device_sync, c
   const auto &src_device_address = dynamic_cast<const DeviceAddress *>(src_device_sync.get());
   MS_EXCEPTION_IF_NULL(dst_device_address);
   MS_EXCEPTION_IF_NULL(src_device_address);
-  if (src_device_address->GetTensorStorageInfo() != nullptr || dst_device_address->GetTensorStorageInfo() != nullptr) {
-    MS_LOG(WARNING) << "Invalid sync device to host for tensor storage info in device address:"
-                    << src_device_address->ToString() << " and:" << dst_device_address->ToString();
-  }
   BindDeviceToCurrentThread(false);
   // Check hete info.
   if (src_device_address->hete_info_ != nullptr) {
@@ -1242,10 +1239,6 @@ bool AscendResManager::AsyncHostToDevice(const DeviceSyncPtr &dst_device_sync, c
   const auto &src_device_address = dynamic_cast<const DeviceAddress *>(src_device_sync.get());
   MS_EXCEPTION_IF_NULL(dst_device_address);
   MS_EXCEPTION_IF_NULL(src_device_address);
-  if (src_device_address->GetTensorStorageInfo() != nullptr || dst_device_address->GetTensorStorageInfo() != nullptr) {
-    MS_LOG(EXCEPTION) << "Invalid sync host to device for tensor storage info in device address:"
-                      << src_device_address->ToString() << " and:" << dst_device_address->ToString();
-  }
   BindDeviceToCurrentThread(false);
   // Check hete info.
   if (dst_device_address->hete_info_ != nullptr) {
@@ -1284,7 +1277,7 @@ bool AscendResManager::SyncDeviceToDeviceWithDiffFormatType(const DeviceSyncPtr 
   MS_EXCEPTION_IF_NULL(src_device_address);
   MS_LOG(DEBUG) << "Copy device to device for different format, src device address:" << src_device_address->ToString()
                 << " dst device address:" << dst_device_address->ToString() << " stream id:" << stream_id;
-  auto host_shape = src_device_address->host_shape();
+  auto host_shape = src_device_address->GetShapeVector();
   if (host_shape.empty()) {
     MS_LOG(WARNING) << "Host shape of source device address is empty, emplace back shape [1],  device address size: "
                     << src_device_address->GetSize()
@@ -1595,6 +1588,7 @@ std::pair<std::vector<size_t>, std::vector<size_t>> AscendResManager::AllocDevic
       host_context->device_res_manager_->SyncAllStreams();
       SyncCopy(device_address, tensor->device_address(), device_address->stream_id());
       tensor->set_device_address(device_address);
+      tensor->set_storage_info(nullptr);
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, "PyNative", device_name, device_ptr,
                                                      tensor->data_type(), tensor->shape(), tensor->storage_info());
       ptr += before_padding_sizes[i];
@@ -1645,6 +1639,7 @@ std::pair<std::vector<size_t>, std::vector<size_t>> AscendResManager::AllocDevic
     host_context->device_res_manager_->SyncAllStreams();
     SyncCopy(device_address, tensor->device_address(), device_address->stream_id());
     tensor->set_device_address(device_address);
+    tensor->set_storage_info(nullptr);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddCompileTimeMemInfo, "PyNative", before_padding_sizes[i], ptr,
                                                    memory::mem_pool::MemType::kContinuousMemory);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, "PyNative",

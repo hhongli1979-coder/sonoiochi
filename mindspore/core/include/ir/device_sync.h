@@ -41,7 +41,6 @@ class DeviceSync {
   virtual std::string ToString() const = 0;
   virtual const uint32_t stream_id() const = 0;
   virtual void ClearDeviceMemory() = 0;
-  virtual TensorStorageInfoPtr GetTensorStorageInfo() const = 0;
 
   // The related interface of reference count operation.
   virtual void set_original_ref_count(size_t original_ref_count) const = 0;
@@ -95,5 +94,15 @@ MS_CORE_API bool CopyToHost(device::DeviceType device_type, void *dst, const voi
 MS_CORE_API bool SyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync, size_t stream_id);
 MS_CORE_API bool AsyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync, size_t stream_id,
                            bool keep_src = true);
+MS_CORE_API void CheckHeterogeneousCopy(const DeviceSyncPtr &dst_device_sync,
+                                        const TensorStorageInfoPtr &dst_storage_info,
+                                        const DeviceSyncPtr &src_device_sync,
+                                        const TensorStorageInfoPtr &src_storage_info);
+MS_CORE_API bool SyncCopy(const DeviceSyncPtr &dst_device_sync, const TensorStorageInfoPtr &dst_storage_info,
+                          const DeviceSyncPtr &src_device_sync, const TensorStorageInfoPtr &src_storage_info,
+                          size_t stream_id);
+MS_CORE_API bool AsyncCopy(const DeviceSyncPtr &dst_device_sync, const TensorStorageInfoPtr &dst_storage_info,
+                           const DeviceSyncPtr &src_device_sync, const TensorStorageInfoPtr &src_storage_info,
+                           size_t stream_id, bool keep_src = true);
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_IR_DEVICE_SYNC_H_

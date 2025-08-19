@@ -29,8 +29,8 @@
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "runtime/graph_scheduler/actor/data_source_actor.h"
 #include "runtime/graph_scheduler/actor/debug_aware_actor.h"
-#include "common/device_tensor_store.h"
-#include "runtime/hardware/device_context.h"
+#include "include/runtime/hardware_abstract/kernel_base/device_tensor_store.h"
+#include "runtime/hardware_abstract/device_context/device_context.h"
 
 namespace mindspore {
 namespace runtime {
@@ -123,8 +123,8 @@ class DataPrepareActor : public DebugAwareActor {
 
   // The device tensor stores may exist the two device tensors and need copy data in the heterogeneous scene.
   void CopyDataFromDeviceTensorStore(const AnfNodePtr &front_node, const AnfNodePtr &backend_node,
-                                     const device::DeviceAddressPtr &host_tensor_address,
-                                     const DeviceContext *device_context, OpContext<KernelTensor> *context) const;
+                                     const KernelTensorPtr &host_kernel_tensor, const DeviceContext *device_context,
+                                     OpContext<KernelTensor> *context) const;
 
   void RecordGraphInputs(const std::vector<TensorPtr> &host_tensors, const std::vector<size_t> &host_param_indexes);
 

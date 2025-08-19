@@ -28,11 +28,11 @@
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "abstract/abstract_value.h"
-#include "pipeline/jit/ps/parse/resolve.h"
-#include "pipeline/jit/ps/static_analysis/prim.h"
-#include "pipeline/jit/ps/static_analysis/prim_utils.h"
-#include "pipeline/jit/ps/fallback.h"
-#include "pipeline/jit/trace/trace_recorder.h"
+#include "frontend/jit/ps/parse/resolve.h"
+#include "frontend/jit/ps/static_analysis/prim.h"
+#include "frontend/jit/ps/static_analysis/prim_utils.h"
+#include "frontend/jit/ps/fallback.h"
+#include "frontend/jit/trace/trace_recorder.h"
 #include "abstract/param_validator.h"
 #include "frontend/ir/tensor_py.h"
 #include "frontend/operator/ops.h"
@@ -744,12 +744,12 @@ AbstractBasePtr InferImplMakeSlice(const AnalysisEnginePtr &, const PrimitivePtr
       auto build_value = arg->BuildValue();
       MS_EXCEPTION_IF_NULL(build_value);
       auto value = build_value->cast<tensor::TensorPtr>();
-      auto value_cpu = value->cpu();
       if (value != nullptr) {
         if (value->DataSize() != 1) {
           MS_EXCEPTION(TypeError) << "The input tensor of the MakeSlice operator must contain only one element,"
                                   << "but " << value->ToString() << " has " << value->DataSize() << " elements.";
         }
+        auto value_cpu = value->cpu();
         MS_EXCEPTION_IF_NULL(tensor_dtype);
         if (tensor_dtype->isa<Bool>()) {
           auto *bool_value = static_cast<bool *>(value_cpu->data_c());

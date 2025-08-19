@@ -24,17 +24,17 @@
 #include <vector>
 #include "backend/ge_backend/graph_ir/utils.h"
 #include "include/common/utils/utils.h"
-#include "include/common/debug/draw.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "include/common/ir_dump/draw.h"
+#include "include/common/ir_dump/anf_ir_dump.h"
 #include "abstract/abstract_value.h"
-#include "include/backend/kernel_info.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_info.h"
 #include "include/backend/kernel_graph.h"
 #include "include/common/utils/ms_device_shape_transfer.h"
 #include "backend/ge_backend/utils/device_address_utils.h"
 #include "backend/ge_backend/executor/ge_memory_manager.h"
-#include "debug/profiler/profiling.h"
+#include "tools/profiler/profiling.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
-#include "common/kernel_build_info.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_build_info.h"
 #include "include/backend/anf_runtime_algorithm.h"
 
 namespace mindspore {
@@ -116,9 +116,8 @@ void SetKernelInfo(const AnfNodePtr &node) {
   kernel_info->set_select_kernel_build_info(build_info);
 }
 
-device::DeviceAddressPtr CreateOutputDeviceAddress(const KernelGraphPtr &kernel_graph,
-                                                   const KernelWithIndex &output_with_index,
-                                                   size_t need_alloc_output_cnt, GeDeviceResManagerPtr res_manager) {
+KernelTensorPtr CreateOutputDeviceAddress(const KernelGraphPtr &kernel_graph, const KernelWithIndex &output_with_index,
+                                          size_t need_alloc_output_cnt, GeDeviceResManagerPtr res_manager) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto output_node = output_with_index.first;
   MS_EXCEPTION_IF_NULL(output_node);
@@ -175,7 +174,7 @@ device::DeviceAddressPtr CreateOutputDeviceAddress(const KernelGraphPtr &kernel_
     output_device_addr->set_from_persistent_mem(true);
     output_device_addr->set_need_recycle(true);
   }
-  return output_device_addr;
+  return kernel_tensor;
 }
 
 void AllocParameterMemory(const KernelGraphPtr &kernel_graph, std::set<KernelGraphPtr> *memo) {
@@ -239,9 +238,11 @@ void AllocOutputMemory(const KernelGraphPtr &kernel_graph, GeDeviceResManagerPtr
       continue;
     }
 
-    auto output_device_addr =
+    auto output_kernel_tensor =
       CreateOutputDeviceAddress(kernel_graph, output_with_index, need_alloc_output_cnt, res_manager);
-    AnfAlgo::SetOutputAddr(output_device_addr, output_with_index.second, output_node);
+    auto output_device_addr = output_kernel_tensor->device_address();
+    AnfAlgo::SetOutputAddr(output_device_addr, output_kernel_tensor->tensor_storage_info(), output_with_index.second,
+                           output_node);
     MS_LOG(INFO) << "Output node info: (name " << output_node->fullname_with_scope() << ", "
                  << output_node->DebugString() << " ), output size: " << output_device_addr->GetSize()
                  << ", device_address: " << output_device_addr;

@@ -17,12 +17,12 @@
 #include "backend/ge_backend/runtime/actor/control_flow/control_actor.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "include/common/utils/convert_utils.h"
-#include "include/backend/kernel_info.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_info.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "utils/profile.h"
 #include "utils/ms_context.h"
-#include "runtime/hardware/device_context.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "utils/ms_exception.h"
 
 namespace mindspore {
@@ -481,7 +481,8 @@ void ControlActor::CreateHeterDeviceTensor(KernelTensor *const node_kernel_tenso
     SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, node->DebugString(),
                                                 new_device_tensor->GetSize());
   }
-  if (!SyncCopy(new_device_tensor, input_device_tensor, kDefaultStreamIndex)) {
+  if (!SyncCopy(new_device_tensor, new_kernel_tensor->tensor_storage_info(), input_device_tensor,
+                input_kernel_tensor->tensor_storage_info(), kDefaultStreamIndex)) {
     std::string error_info =
       "The formal parameter: " + node->DebugString() + " position:" + std::to_string(index) + " copy failed.";
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
@@ -632,7 +633,7 @@ CNodePtr CreateRealMakeTuple(const std::vector<KernelTensor *> &addr_list, const
     MS_EXCEPTION_IF_NULL(addr_kernel);
     const auto &addr = addr_kernel->device_address();
     MS_EXCEPTION_IF_NULL(addr);
-    auto abs = std::make_shared<abstract::AbstractTensor>(TypeIdToType(addr->type_id()), addr->host_shape());
+    auto abs = std::make_shared<abstract::AbstractTensor>(TypeIdToType(addr->type_id()), addr->GetShapeVector());
     abs_list.emplace_back(abs);
     formats.emplace_back(addr->format());
     MS_LOG(DEBUG) << "Create new abstract:" << abs->ToString();
@@ -664,7 +665,7 @@ void CheckDeviceAddressConsist(OpContext<KernelTensor> *const context, const std
     return;
   }
   // Check consistence of device address.
-  const auto &shape = addr_list[0]->device_address()->host_shape();
+  const auto &shape = addr_list[0]->device_address()->GetShapeVector();
   const auto &size = addr_list[0]->device_address()->GetSize();
   const auto &type = addr_list[0]->device_address()->type_id();
   const auto &device_name = device::GetDeviceNameByType(addr_list[0]->GetDeviceType());
@@ -676,14 +677,14 @@ void CheckDeviceAddressConsist(OpContext<KernelTensor> *const context, const std
                     << " size:" << size << " shape:" << shape << " device name:" << device_name << " type:" << type
                     << " addr2:" << addr_list[i]->device_address()
                     << " size:" << addr_list[i]->device_address()->GetSize()
-                    << " shape:" << addr_list[i]->device_address()->host_shape()
+                    << " shape:" << addr_list[i]->device_address()->GetShapeVector()
                     << " device name:" << device::GetDeviceNameByType(addr_list[i]->GetDeviceType()) << " type"
                     << addr_list[i]->device_address()->type_id() << " for actor:" << actor_name;
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "Failed to merge two device address");
     }
-    if (shape != addr_list[i]->host_shape()) {
+    if (shape != addr_list[i]->GetShapeVector()) {
       MS_LOG(WARNING) << "Merge two device address with different shape, addr1 shape:" << shape
-                      << " addr2 shape:" << addr_list[i]->host_shape() << " for actor:" << actor_name;
+                      << " addr2 shape:" << addr_list[i]->GetShapeVector() << " for actor:" << actor_name;
     }
   }
 }
@@ -703,7 +704,7 @@ void ControlActor::MergeDeviceAddress(OpContext<KernelTensor> *const context,
   MS_EXCEPTION_IF_NULL(addr_list[0]->device_address());
   const auto &total_size = addr_list[0]->device_address()->GetSize() * addr_list.size();
   ShapeVector total_shape = {SizeToLong(addr_list.size())};
-  const auto &shape = addr_list[0]->device_address()->host_shape();
+  const auto &shape = addr_list[0]->device_address()->GetShapeVector();
   total_shape.insert(total_shape.end(), shape.begin(), shape.end());
 
   device::DeviceContextKey host_key{device::GetDeviceNameByType(addr_list[0]->GetDeviceType()),
@@ -772,9 +773,11 @@ void ControlActor::MergeDeviceAddress(OpContext<KernelTensor> *const context,
     if (addr_list[i]->device_address()->GetDeviceType() == addr_list[0]->device_address()->GetDeviceType()) {
       ret = SyncCopy(tmp_device_tensor, addr_list[i]->device_address(), kDefaultStreamIndex);
     } else if (addr_list[0]->device_address()->GetDeviceType() == device::DeviceType::kCPU) {
-      ret = SyncCopy(tmp_device_tensor, addr_list[i]->device_address(), kDefaultStreamIndex);
+      ret = SyncCopy(tmp_device_tensor, tmp_kernel_tensor->tensor_storage_info(), addr_list[i]->device_address(),
+                     addr_list[i]->tensor_storage_info(), kDefaultStreamIndex);
     } else if (addr_list[i]->device_address()->GetDeviceType() == device::DeviceType::kCPU) {
-      ret = SyncCopy(tmp_device_tensor, addr_list[i]->device_address(), kDefaultStreamIndex);
+      ret = SyncCopy(tmp_device_tensor, tmp_kernel_tensor->tensor_storage_info(), addr_list[i]->device_address(),
+                     addr_list[i]->tensor_storage_info(), kDefaultStreamIndex);
     } else {
       MS_LOG(ERROR) << "Invalid device name for addr1:" << addr_list[0]->device_address()
                     << " name:" << addr_list[0]->device_address()->GetDeviceType()
@@ -792,7 +795,7 @@ void ControlActor::MergeDeviceAddress(OpContext<KernelTensor> *const context,
   created_kernel_tensors_.emplace_back(new_kernel_tensor);
   MS_LOG(DEBUG) << "actor:" << GetAID() << " create new device address:" << new_device_tensor
                 << " for addr list size:" << addr_list.size()
-                << " device address shape:" << new_device_tensor->host_shape();
+                << " device address shape:" << new_device_tensor->GetShapeVector();
   (*kernel_tensor) = new_kernel_tensor;
   return;
 }

@@ -25,11 +25,11 @@
 
 #include "backend/ge_backend/graph_ir/types.h"
 #include "backend/ge_backend/graph_ir/utils.h"
-#include "debug/profiler/profiling.h"
+#include "tools/profiler/profiling.h"
 #include "include/common/utils/utils.h"
-#include "include/common/debug/draw.h"
-#include "include/common/debug/anf_ir_dump.h"
-#include "include/common/runtime_conf/runtime_env.h"
+#include "include/common/ir_dump/draw.h"
+#include "include/common/ir_dump/anf_ir_dump.h"
+#include "include/runtime/utils/runtime_conf/runtime_env.h"
 #include "abstract/abstract_value.h"
 #include "include/backend/kernel_graph.h"
 #include "include/backend/anf_runtime_algorithm.h"
@@ -50,8 +50,8 @@
 #include "plugin/res_manager/ascend/op_adapter/op_adapter_map.h"
 #include "backend/ge_backend/pass/ge_backend_optimization.h"
 #include "mindspore/core/include/ir/tensor_new.h"
-#include "runtime/hardware/device_context.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
 
 namespace mindspore {
 namespace backend {
@@ -193,7 +193,8 @@ void ClearForwardOutputAddress(const KernelGraphPtr &graph) {
         auto device_address = kernel_tensor->device_address();
         MS_EXCEPTION_IF_NULL(device_address);
         auto new_kernel_tensor = DeviceAddressUtils::CloneEmptyKernelTensor(kernel_tensor);
-        AnfAlgo::SetOutputAddr(new_kernel_tensor->device_address(), 0, parameter);
+        AnfAlgo::SetOutputAddr(new_kernel_tensor->device_address(), new_kernel_tensor->tensor_storage_info(), 0,
+                               parameter);
         MS_LOG(DEBUG) << "Clear old address " << device_address.get() << " and set new address "
                       << new_kernel_tensor->device_address().get() << " to parameter " << parameter->name();
       }
@@ -203,7 +204,8 @@ void ClearForwardOutputAddress(const KernelGraphPtr &graph) {
 
 void UpdateFMTracker(size_t feature_memory_size, const std::string &graph_name) {
   device::tracker::CALL_MEMORY_TRACKER(AllocMemBlock, 0, feature_memory_size, "Ascend",
-                                       device::ascend::AscendMemAdapter::GetInstance()->GetActualPeakMemory(), 0, 0, 0);
+                                       device::ascend::AscendMemAdapter::GetInstance()->GetActualPeakMemory(), 0, 0, 0,
+                                       false, false);
   device::tracker::CALL_MEMORY_TRACKER(FreeMemBlock, 0, 0, 0);
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "RunGeGraph", "RunGeGraph", graph_name, false);
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddCompileTimeMemInfo, "RunGeGraph", feature_memory_size, 0,
@@ -243,6 +245,7 @@ void SetOutput(GeDeviceResManagerPtr res_manager, GeTensor *ge_output, const Anf
     }
   }
   auto output_addr = AnfAlgo::GetMutableOutputAddr(output_node, idx, false);
+  auto output_storage_info = AnfAlgo::GetMutableOutputStorageInfo(output_node, idx, false);
   output_addr->SetSize(ge_output->GetSize());
   auto &&ge_data_uni = ge_output->ResetData();
   auto ge_data = ge_data_uni.release();
@@ -275,7 +278,8 @@ void SetOutput(GeDeviceResManagerPtr res_manager, GeTensor *ge_output, const Anf
     if (!device::ascend::AscendStreamMng::GetInstance().SyncAllStreams()) {
       MS_LOG(ERROR) << "Failed to sync all stream.";
     }
-    SyncCopy(output_addr, tensor->device_address(), ascend_addr->stream_id());
+    SyncCopy(output_addr, output_storage_info, tensor->device_address(), tensor->storage_info(),
+             ascend_addr->stream_id());
     tmp_device_address->set_ptr(tmp_ptr);
   }
   // Update shape in kernel tensor.

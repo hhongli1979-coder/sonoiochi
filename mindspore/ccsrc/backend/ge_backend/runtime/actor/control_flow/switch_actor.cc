@@ -82,7 +82,8 @@ size_t SwitchActor::GetIndex(const OpContext<KernelTensor> *const context) const
   char buf[kMaxSwitchCondSize] = {0};
   ShapeVector host_shape;
   auto tensor = tensor::from_buffer(type_id, host_shape, buf, size);
-  if (!SyncCopy(device_tensor, tensor->device_address(), kDefaultStreamIndex)) {
+  if (!SyncCopy(device_tensor, input_kernel_tensors_[0]->tensor_storage_info(), tensor->device_address(),
+                tensor->storage_info(), kDefaultStreamIndex)) {
     MS_LOG(ERROR) << GetAID().Name() << " get index from device address failed, type id:" << type_id;
     return 0;
   }

@@ -19,8 +19,8 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include "runtime/device/res_manager/swap_manager.h"
-#include "runtime/hardware/device_context.h"
+#include "runtime/hardware_abstract/memory_manager/swap_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context.h"
 #include "plugin/res_manager/cpu/cpu_mem_manager/cpu_memory_manager.h"
 
 namespace mindspore {
@@ -28,7 +28,7 @@ namespace device {
 namespace cpu {
 class CPUResManager : public DeviceResManager {
  public:
-  CPUResManager() = default;
+  CPUResManager() { Initialize(); }
   ~CPUResManager() override = default;
 
   void Initialize() override;

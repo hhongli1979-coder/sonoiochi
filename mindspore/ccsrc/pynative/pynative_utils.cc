@@ -23,16 +23,16 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/optimizer/op_adaptation_info_factory.h"
-#include "frontend/ir/primitive_py.h"
+#include "frontend/operator/primitive_py.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "utils/ms_context.h"
 #include "ir/cell.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/primfunc_utils.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "include/common/ir_dump/anf_ir_dump.h"
 #include "include/common/pynative/common_utils.h"
-#include "pipeline/jit/ps/parse/resolve.h"
+#include "frontend/jit/ps/parse/resolve.h"
 #include "include/common/utils/stub_tensor.h"
 #include "frontend/expander/bprop/bprop.h"
 #include "pynative/grad/jit/jit_grad.h"
@@ -759,6 +759,7 @@ tensor::TensorPtr Common::CreateFakeTensorWithoutDeviceAddress(const tensor::Ten
     t->set_param_info(tensor->param_info());
   }
   t->set_device_address(nullptr);
+  t->set_storage_info(nullptr);
   return t;
 }
 
@@ -767,6 +768,7 @@ void Common::ClearDeviceAddress(const ValuePtr &value) {
   TensorValueToTensor(value, &tensors);
   for (const auto &tensor : tensors) {
     tensor->set_device_address(nullptr);
+    tensor->set_storage_info(nullptr);
   }
 }
 
@@ -812,6 +814,7 @@ ValuePtr Common::CreateFakeValueWithoutDeviceAddress(const ValuePtr &value, bool
       t->set_storage_info(v_t->storage_info());
     }
     t->set_device_address(nullptr);
+    t->set_storage_info(nullptr);
     t->set_used_in_bprop_graph(false);
     return t;
   }

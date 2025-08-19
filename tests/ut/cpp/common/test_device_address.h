@@ -29,12 +29,12 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "backend/common/pass/communication_op_fusion.h"
-#include "runtime/hardware/device_context.h"
-#include "runtime/hardware/device_context_manager.h"
-#include "common/device_address.h"
-#include "common/kernel_tensor.h"
-#include "common/kernel_utils.h"
-#include "common/common_utils.h"
+#include "runtime/hardware_abstract/device_context/device_context.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "include/runtime/hardware_abstract/kernel_base/device_address.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_tensor.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_utils.h"
+#include "include/runtime/hardware_abstract/kernel_base/common_utils.h"
 #include "kernel/framework_utils.h"
 
 namespace mindspore {
@@ -184,13 +184,13 @@ class TestKernelExecutor : public device::KernelExecutor {
         if (AnfAlgo::OutputAddrExist(input_node, index)) {
           continue;
         }
-        AnfAlgo::SetOutputAddr(std::make_shared<TestDeviceAddress>(nullptr, tensor_size), index, input_node);
+        AnfAlgo::SetOutputAddr(std::make_shared<TestDeviceAddress>(nullptr, tensor_size), nullptr, index, input_node);
       }
       size_t output_num = AnfAlgo::GetOutputTensorNum(node);
       for (size_t output_index = 0; output_index < output_num; ++output_index) {
         size_t tensor_size = AnfAlgo::GetOutputTensorMemSize(node, output_index);
         (void)output_size_list.emplace_back(tensor_size);
-        AnfAlgo::SetOutputAddr(std::make_shared<TestDeviceAddress>(nullptr, tensor_size), output_index, node);
+        AnfAlgo::SetOutputAddr(std::make_shared<TestDeviceAddress>(nullptr, tensor_size), nullptr, output_index, node);
       }
 
       const size_t kDefaultWorkSpaceSize = 4;
@@ -199,7 +199,7 @@ class TestKernelExecutor : public device::KernelExecutor {
       kernel_mod_ptr->SetOutputSizeList(output_size_list);
       kernel_mod_ptr->SetWorkspaceSizeList({kDefaultWorkSpaceSize});
       AnfAlgo::SetKernelMod(kernel_mod_ptr, node.get());
-      AnfAlgo::SetWorkspaceAddr(std::make_shared<TestDeviceAddress>(nullptr, kDefaultWorkSpaceSize), 0, node);
+      AnfAlgo::SetWorkspaceAddr(std::make_shared<TestDeviceAddress>(nullptr, kDefaultWorkSpaceSize), nullptr, 0, node);
     }
   }
 

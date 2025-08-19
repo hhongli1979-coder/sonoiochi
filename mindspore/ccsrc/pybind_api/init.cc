@@ -18,10 +18,10 @@
 #include <stack>
 #include <memory>
 #include <string>
-#include "common/oplib/oplib.h"
-#include "pipeline/jit/ps/pipeline.h"
-#include "pipeline/jit/ps/executor/graph_executor_py.h"
-#include "pipeline/jit/ps/executor/jit_executor_py.h"
+#include "include/runtime/hardware_abstract/kernel_base/oplib/oplib.h"
+#include "frontend/jit/ps/pipeline.h"
+#include "frontend/jit/ps/executor/graph_executor_py.h"
+#include "frontend/jit/ps/executor/jit_executor_py.h"
 #include "frontend/operator/composite/composite.h"
 #include "frontend/operator/composite/functional_overload.h"
 #include "pynative/pynative_execute.h"
@@ -43,21 +43,21 @@
 #include "include/backend/distributed/init.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "include/backend/distributed/cluster/tcp_store.h"
-#include "runtime/hardware/device_context_manager.h"
-#include "runtime/collective/collective_communication_lib.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "runtime/hardware_abstract/collective/collective_communication_lib.h"
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 #include "frontend/parallel/tensor_layout/tensor_transform.h"
 #include "pipeline/llm_boost/utils.h"
 #include "pipeline/llm_boost/llm_boost_binder.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "pybind_api/resource/manager.h"
-#include "debug/profiler/profiling.h"
-#include "debug/profiler/profiler.h"
+#include "tools/profiler/profiling.h"
+#include "tools/profiler/profiler.h"
 
-#include "pipeline/jit/pi/external.h"
+#include "frontend/jit/pi/external.h"
 #include "frontend/np_dtypes/np_dtypes.h"
 #include "include/common/amp/amp.h"
-#include "pipeline/jit/trace/trace_recorder.h"
+#include "frontend/jit/trace/trace_recorder.h"
 #include "runtime/graph_scheduler/execution_order_check/comm_execution_order_check.h"
 #ifdef _WIN32
 #include "kernel/cpu/utils/cpu_utils.h"
@@ -722,9 +722,10 @@ PYBIND11_MODULE(_c_expression, m) {
          "Switch network interface card between the primary and the secondary NIC.");
 
   (void)py::class_<TCPStoreClient, std::shared_ptr<TCPStoreClient>>(m, "TCPStoreClient")
-    .def_static("get_instance", &TCPStoreClient::instance, "Get TCPStore Client instance.")
+    .def(py::init<const std::string &, int64_t, bool, int64_t, int64_t, bool>())
     .def("get", &TCPStoreClient::GetKey, "Get key.")
     .def("set", &TCPStoreClient::SetKey, "Set key.")
+    .def("add", &TCPStoreClient::AddKey, "Add key.")
     .def("delete_key", &TCPStoreClient::DeleteKey, "Delete key.");
 
   (void)py::class_<PSContext, std::shared_ptr<PSContext>>(m, "PSContext")

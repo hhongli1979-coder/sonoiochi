@@ -26,7 +26,7 @@
 #include "runtime/graph_scheduler/actor/control_flow/condition_gather_runner.h"
 #include "runtime/pipeline/task/batch_launch_kernel_task.h"
 #include "runtime/graph_scheduler/pipeline/runtime_pipeline.h"
-#include "include/common/runtime_conf/runtime_conf.h"
+#include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "runtime/graph_scheduler/graph_capture/graph_capture_manager.h"
 #include "async/async.h"
 #include "utils/phase.h"
@@ -716,7 +716,8 @@ bool SuperKernelActor::CopyHeterogeneousOutput(OpContext<KernelTensor> *const co
     if (!SyncAllStreamForDeviceAddress(dest_device_address->GetDeviceType() == device::DeviceType::kCPU
                                          ? src_device_address
                                          : dest_device_address) ||
-        !SyncCopy(dest_device_address, src_device_address, kDefaultStreamIndex)) {
+        !SyncCopy(dest_device_address, dest_kernel_tensor->tensor_storage_info(), src_device_address,
+                  src_kernel_tensor->tensor_storage_info(), kDefaultStreamIndex)) {
       MS_LOG(ERROR) << "Copy for heterogeneous output failed, kernel actor: " << kernel_actor->GetAID().Name()
                     << ", output index: " << output_index << ", dest device address: " << dest_device_address
                     << ", src device address: " << src_device_address;
@@ -1487,6 +1488,7 @@ bool SuperKernelActor::CopyInputData(const OpContext<KernelTensor> *context, con
     MS_EXCEPTION_IF_NULL(input_kernel_tensor);
     auto input_device_tensor = input_kernel_tensors_[i]->device_address();
     MS_EXCEPTION_IF_NULL(input_device_tensor);
+    const auto &input_storage_info = input_kernel_tensors_[i]->tensor_storage_info();
     UpdateShape(input_nodes[i], node_device_kernel_tensor, input_kernel_tensor, type_);
     node_device_kernel_tensor->set_user_data(input_kernel_tensors_[i]->user_data());
     node_device_kernel_tensor->set_need_sync_user_data(input_kernel_tensors_[i]->need_sync_user_data());
@@ -1496,6 +1498,7 @@ bool SuperKernelActor::CopyInputData(const OpContext<KernelTensor> *context, con
 
     // Copy.
     DeviceTensorPtr copy_device_tensor = nullptr;
+    TensorStorageInfoPtr copy_storage_info = nullptr;
     // If the input is not a persist device address, in a heterogeneous scenario, a new device address needs to
     // be created. And set ptr to node device address to support the zero copy of graph input nodes.
     if (!node_device_tensor->is_ptr_persisted()) {
@@ -1503,6 +1506,7 @@ bool SuperKernelActor::CopyInputData(const OpContext<KernelTensor> *context, con
         continue;
       }
       copy_device_tensor = copy_input_kernel_tensors_[i]->device_address();
+      copy_storage_info = copy_input_kernel_tensors_[i]->tensor_storage_info();
     } else {
       if (node_device_tensor->GetPtr() == nullptr) {
         MS_LOG(INFO) << "The node device tensor:" << node_device_tensor
@@ -1512,6 +1516,7 @@ bool SuperKernelActor::CopyInputData(const OpContext<KernelTensor> *context, con
         continue;
       }
       copy_device_tensor = node_device_tensor;
+      copy_storage_info = node_device_kernel_tensor->tensor_storage_info();
     }
     MS_EXCEPTION_IF_NULL(copy_device_tensor);
     MS_LOG(INFO) << "The input data of node:" << input_nodes[i]->DebugString()
@@ -1520,12 +1525,14 @@ bool SuperKernelActor::CopyInputData(const OpContext<KernelTensor> *context, con
                  << " to device address:" << copy_device_tensor << " ptr:" << copy_device_tensor->GetPtr()
                  << " size:" << copy_device_tensor->GetSize() << ", type:" << copy_device_tensor->GetDeviceType()
                  << ", is ref node need copy back:" << is_parameters_need_copy_[i] << " for actor:" << GetAID();
-    if (!SyncCopy(copy_device_tensor, input_device_tensor, kDefaultStreamIndex)) {
+    if (!SyncCopy(copy_device_tensor, copy_storage_info, input_device_tensor, input_storage_info,
+                  kDefaultStreamIndex)) {
       MS_LOG(ERROR) << "Copy data failed for actor:" << GetAID() << " input index:" << i;
       continue;
     }
 
     if (is_parameters_need_copy_[i]) {
+      CheckHeterogeneousCopy(input_device_tensor, input_storage_info, copy_device_tensor, copy_storage_info);
       ref_node_addr_map_[copy_device_tensor] = input_device_tensor;
     }
   }

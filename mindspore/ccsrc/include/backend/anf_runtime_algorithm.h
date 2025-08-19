@@ -30,10 +30,10 @@
 #include "base/base.h"
 #include "ir/primitive.h"
 #include "ir/kernel_info_dev.h"
-#include "common/kernel.h"
-#include "common/kernel_build_info.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_build_info.h"
 #include "include/common/utils/contract.h"
-#include "common/device_address.h"
+#include "include/runtime/hardware_abstract/kernel_base/device_address.h"
 #include "include/backend/visible.h"
 
 namespace mindspore {
@@ -115,6 +115,14 @@ class BACKEND_COMMON_EXPORT AnfRuntimeAlgorithm {
   static DeviceAddressPtr GetMutableOutputAddr(const KernelWithIndex &node_output_index, bool skip_nop_node) {
     return GetMutableOutputAddr(node_output_index.first, node_output_index.second, skip_nop_node);
   }
+  // get storage_info
+  static TensorStorageInfoPtr GetMutableOutputStorageInfo(const AnfNodePtr &node, size_t output_idx,
+                                                          bool skip_nop_node = true);
+  static TensorStorageInfoPtr GetMutableOutputStorageInfo(const KernelWithIndex &node_output_index,
+                                                          bool skip_nop_node) {
+    return GetMutableOutputStorageInfo(node_output_index.first, node_output_index.second, skip_nop_node);
+  }
+
   // check whether output addr is exist or not
   static bool OutputAddrExist(const AnfNodePtr &node, size_t output_idx, bool skip_nop_node = false);
   // check whether workspace addr is exist or not
@@ -124,6 +132,9 @@ class BACKEND_COMMON_EXPORT AnfRuntimeAlgorithm {
                                                     bool skip_nop_node = true);
   static DeviceAddressPtr GetPrevNodeMutableOutputAddr(const AnfNodePtr &anf_node, size_t input_idx,
                                                        bool skip_nop_node = true);
+  // get storage_info from prev node,input_index is the input index of current node related to prev node
+  static TensorStorageInfoPtr GetPrevNodeMutableOutputStorageInfo(const AnfNodePtr &anf_node, size_t input_idx,
+                                                                  bool skip_nop_node = true);
 
   // Get shape, devie type and value information.
   static std::tuple<abstract::BaseShapePtr, TypePtr, ValuePtr> GetAbstractInfo(const AnfNodePtr &node,
@@ -171,12 +182,14 @@ class BACKEND_COMMON_EXPORT AnfRuntimeAlgorithm {
   static std::vector<size_t> GetNodeInputSizeList(const AnfNodePtr &node);
 
   static size_t GetOutputAddressNum(const AnfNodePtr &node);
-  // set output device addr of anf_node
-  static void SetOutputAddr(const DeviceAddressPtr &addr, size_t output_idx, const AnfNodePtr &node);
+  // set output device addr and storage info of anf_node
+  static void SetOutputAddr(const DeviceAddressPtr &addr, const TensorStorageInfoPtr &storage_info, size_t output_idx,
+                            const AnfNodePtr &node);
   // set output kernel tensor of anf node
   static void SetOutputKernelTensor(const KernelTensorPtr &kernel_tensor, size_t output_idx, AnfNode *node);
   // set workspace device addr of anf_node
-  static void SetWorkspaceAddr(const DeviceAddressPtr &addr, size_t output_idx, const AnfNodePtr &node);
+  static void SetWorkspaceAddr(const DeviceAddressPtr &addr, const TensorStorageInfoPtr &storage_info,
+                               size_t output_idx, const AnfNodePtr &node);
   // set workspace kernel tensor of anf_node
   static void SetWorkspaceKernelTensor(const KernelTensorPtr &kernel_tensor, size_t output_idx, AnfNode *node);
   // get workspace device addr of anf_node
@@ -313,8 +326,6 @@ class BACKEND_COMMON_EXPORT AnfRuntimeAlgorithm {
   // Check all elements of a ndoe's output(tuple/list type) are scalar.
   static bool IsSequenceOutputOfScalar(const AnfNodePtr &node);
 
-  // The tensor related interfaces.
-  static tensor::TensorPtr SequenceToTensor(const ValuePtr &value);
   static void FlattenDynamicInputArg(const BaseRef &arg, const AnfNodePtr &node,
                                      std::vector<tensor::TensorPtr> *flatten_tensors);
   static void FlattenInputArg(const BaseRef &arg, const AnfNodePtr &node,

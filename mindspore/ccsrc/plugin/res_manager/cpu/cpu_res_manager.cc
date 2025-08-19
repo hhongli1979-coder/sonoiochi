@@ -17,17 +17,18 @@
 #include <utility>
 #include <vector>
 #include <string>
+#include <unordered_map>
 #include <memory>
 #include "ir/tensor_new.h"
 #include "utils/ms_context.h"
-#include "runtime/device/res_manager/memory_manager.h"
+#include "runtime/hardware_abstract/memory_manager/memory_manager.h"
 
 #include "runtime/device/res_manager/tensor_array.h"
-#include "runtime/device/res_manager/utils/convert_tensor_utils.h"
-#include "runtime/hardware/device_context.h"
-#include "runtime/hardware/device_context_manager.h"
-#include "runtime/device/res_manager/utils/utils.h"
-#include "runtime/collective/collective_comm_lib_loader.h"
+#include "include/common/convert_tensor_utils.h"
+#include "runtime/hardware_abstract/device_context/device_context.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "runtime/hardware_abstract/utils.h"
+#include "runtime/hardware_abstract/collective/collective_comm_lib_loader.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "plugin/device/cpu/hal/hardware/ms_collective_comm_lib.h"
 #endif
@@ -109,6 +110,7 @@ std::pair<std::vector<size_t>, std::vector<size_t>> CPUResManager::AllocDeviceMe
     host_context->device_res_manager_->SyncAllStreams();
     SyncCopy(device_address, tensor->device_address(), device_address->stream_id());
     tensor->set_device_address(device_address);
+    tensor->set_storage_info(nullptr);
   }
   return std::make_pair(before_padding_sizes, after_padding_sizes);
 }

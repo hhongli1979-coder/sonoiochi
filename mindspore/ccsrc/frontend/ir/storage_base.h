@@ -20,15 +20,18 @@
 #include <string>
 #include <memory>
 #include <unordered_map>
-#include "common/device_address.h"
+#include "include/runtime/hardware_abstract/kernel_base/device_address.h"
+#include "mindspore/core/include/ir/tensor_storage_info.h"
 
 namespace mindspore {
 class FRONTEND_EXPORT StorageBase {
  public:
   using StorageBasePtr = std::shared_ptr<StorageBase>;
   StorageBase() = default;
-  explicit StorageBase(device::DeviceAddressPtr &device_data) : device_data_(device_data) {}
-  explicit StorageBase(const StorageBase &storage_base) : device_data_(storage_base.device_data_) {}
+  explicit StorageBase(const device::DeviceAddressPtr &device_data, const TensorStorageInfoPtr &storage_info)
+      : device_data_(device_data), storage_info_(storage_info) {}
+  explicit StorageBase(const StorageBase &storage_base)
+      : device_data_(storage_base.device_data_), storage_info_(storage_base.storage_info_) {}
   ~StorageBase();
 
   uintptr_t DataPtr() const;
@@ -39,6 +42,7 @@ class FRONTEND_EXPORT StorageBase {
 
  private:
   device::DeviceAddressPtr device_data_{nullptr};
+  TensorStorageInfoPtr storage_info_{nullptr};
 };
 using StorageBasePtr = std::shared_ptr<StorageBase>;
 }  // namespace mindspore

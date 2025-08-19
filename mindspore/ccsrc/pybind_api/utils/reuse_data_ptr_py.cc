@@ -16,12 +16,12 @@
 #include "ir/tensor.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/tensor_py.h"
-#include "runtime/hardware/device_context.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "utils/log_adapter.h"
 #include "mindapi/base/format.h"
 #include "include/common/pybind_api/api_register.h"
-#include "runtime/device/res_manager/multi_stream_controller.h"
+#include "runtime/hardware_abstract/stream/multi_stream_controller.h"
 #include "pynative/pynative_utils.h"
 #include "include/common/utils/convert_utils_py.h"
 
@@ -67,8 +67,9 @@ void ReuseDataPtr(const py::object &dst_, const py::object &src_, size_t offset)
     if (!host_context->device_res_manager_->SyncAllStreams()) {
       MS_LOG(ERROR) << "Sync stream failed.";
     }
-    SyncCopy(src_device_address, src->device_address(), src_device_address->stream_id());
+    SyncCopy(src_device_address, nullptr, src->device_address(), src->storage_info(), src_device_address->stream_id());
     src->set_device_address(src_device_address);
+    src->set_storage_info(nullptr);
   }
 
   // create device address with src ptr
@@ -91,6 +92,7 @@ void ReuseDataPtr(const py::object &dst_, const py::object &src_, size_t offset)
 
   // set device address to dst
   dst->set_device_address(dst_device_address);
+  dst->set_storage_info(nullptr);
 }
 
 void RegReuseDataPtr(py::module *m) {

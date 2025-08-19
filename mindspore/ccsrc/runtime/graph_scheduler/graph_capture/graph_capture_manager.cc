@@ -16,7 +16,7 @@
 
 #include "runtime/graph_scheduler/graph_capture/graph_capture_manager.h"
 #include <string>
-#include "include/common/runtime_conf/runtime_conf.h"
+#include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "utils/llm_manager.h"
 
 namespace mindspore {
@@ -299,7 +299,7 @@ void GraphCaptureManager::FetchAllInputsBeforeCaptureGraph(
       }
       // deal with normal inputs
       if (fixed_addrs_for_set_inputs_.find(parameter_index.second.first) == fixed_addrs_for_set_inputs_.end()) {
-        const auto storage_info = device_tensor->GetTensorStorageInfo();
+        const auto storage_info = kernel_tensor->tensor_storage_info();
         if (storage_info) {
           MS_LOG(EXCEPTION)
             << "The input[" << kernel_input_index << "] of kernel(" << kernel_actor->GetAID().Name()
@@ -330,7 +330,8 @@ void GraphCaptureManager::FetchAllInputsBeforeCaptureGraph(
                                                         kernel_actor->GetAID().Name(), fix_device_tensor->GetSize());
           }
         }
-        if (!AsyncCopy(fix_device_tensor, device_tensor, stream_id)) {
+        if (!AsyncCopy(fix_device_tensor, fix_kernel_tensor->tensor_storage_info(), device_tensor, storage_info,
+                       stream_id)) {
           MS_LOG(EXCEPTION) << "Async copy failed, src kernel tensor: " << kernel_tensor->ToString()
                             << ", dst kernel tensor: " << fix_kernel_tensor->ToString();
         }
@@ -395,7 +396,7 @@ void GraphCaptureManager::UpdateFixAddressBeforeReplayGraph(
     MS_EXCEPTION_IF_NULL(kernel_tensor);
     const auto &device_tensor = kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(device_tensor);
-    const auto storage_info = device_tensor->GetTensorStorageInfo();
+    const auto storage_info = kernel_tensor->tensor_storage_info();
     if (storage_info) {
       MS_LOG(EXCEPTION) << "The input[" << kernel_input_index << "] of kernel(" << kernel_actor->GetAID().Name()
                         << ") got a non-contiguous memory layout tensor, and framework will automatically convert it "
@@ -416,7 +417,8 @@ void GraphCaptureManager::UpdateFixAddressBeforeReplayGraph(
         device_tensor->type_id() != real_input_info->type_id_) {
       MS_EXCEPTION(RuntimeError) << "Does not support heterogeneous scenarios";
     }
-    if (!AsyncCopy(fix_kernel_tensor->device_address(), device_tensor, stream_id)) {
+    if (!AsyncCopy(fix_kernel_tensor->device_address(), fix_kernel_tensor->tensor_storage_info(), device_tensor,
+                   storage_info, stream_id)) {
       MS_LOG(EXCEPTION) << "Async copy failed, src kernel tensor: " << kernel_tensor->ToString()
                         << ", dst kernel tensor: " << fix_kernel_tensor->ToString();
     }

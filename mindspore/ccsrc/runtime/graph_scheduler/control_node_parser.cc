@@ -24,14 +24,14 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/math_op_name.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
-#include "runtime/device/device_address_utils.h"
+#include "runtime/graph_scheduler/device_address_utils.h"
 #include "runtime/graph_scheduler/scheduler_helper.h"
 #include "include/common/utils/convert_utils.h"
 #include "abstract/utils.h"
 #include "utils/ms_context.h"
 #include "ir/tensor.h"
 #include "abstract/abstract_function.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "include/common/ir_dump/anf_ir_dump.h"
 #include "kernel/framework_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
@@ -397,12 +397,14 @@ void CreateDeviceTensorForValueNode(const KernelWithIndex &front_node_with_index
     }
   }
   CreateBuildInfoForFrontNode(front_node_with_index, backend_node);
-  device::DeviceAddressPtr address = nullptr;
+  device::DeviceAddressPtr address{nullptr};
+  TensorStorageInfoPtr storage_info{nullptr};
   if (node_value->isa<tensor::Tensor>() && node_value->cast<TensorPtr>()->is_forward_output()) {
     // If is_forward_output, get address from tensor
     auto tensor = node_value->cast<TensorPtr>();
     MS_EXCEPTION_IF_NULL(tensor);
     address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+    storage_info = tensor->storage_info();
   } else {
     // Create device tensor.
     std::string output_format = AnfAlgo::GetOutputFormat(backend_node, 0);
@@ -413,12 +415,13 @@ void CreateDeviceTensorForValueNode(const KernelWithIndex &front_node_with_index
     AnfAlgo::SetOutputKernelTensor(kernel_tensor, front_node_with_index.second, front_node.get());
     kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(backend_node));
     address = kernel_tensor->device_address();
+    storage_info = kernel_tensor->tensor_storage_info();
   }
   MS_EXCEPTION_IF_NULL(address);
   MS_LOG(DEBUG) << "Create address for front node:" << front_node->DebugString()
                 << " backend node:" << backend_node->DebugString() << " index:" << front_node_with_index.second
                 << " addr:" << address << " size:" << tensor_size;
-  AnfAlgo::SetOutputAddr(address, front_node_with_index.second, front_node);
+  AnfAlgo::SetOutputAddr(address, storage_info, front_node_with_index.second, front_node);
   address->set_new_ref_count(SIZE_MAX);
 }
 
@@ -488,7 +491,8 @@ void CreateDeviceTensorForFrontNode(const KernelWithIndex &front_node_with_index
   // Fetch mem size by shape, the shape is first obtained from the abstract to deal with the scenario where
   // the value node is a multi-level tuple.
   size_t size = FetchOutputSizeByNode(node, front_node_with_index.second, type_id);
-  device::DeviceAddressPtr address = nullptr;
+  device::DeviceAddressPtr address{nullptr};
+  TensorStorageInfoPtr storage_info{nullptr};
   if (node->isa<ValueNode>()) {
     const auto &node_value = node->cast<ValueNodePtr>()->value();
     MS_EXCEPTION_IF_NULL(node_value);
@@ -497,6 +501,7 @@ void CreateDeviceTensorForFrontNode(const KernelWithIndex &front_node_with_index
       auto tensor = node_value->cast<TensorPtr>();
       MS_EXCEPTION_IF_NULL(tensor);
       address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+      storage_info = tensor->storage_info();
     } else {
       // Create device tensor.
       const auto &sub_abstract = common::AnfAlgo::FetchAbstractByIndex(node->abstract(), front_node_with_index.second);
@@ -508,6 +513,7 @@ void CreateDeviceTensorForFrontNode(const KernelWithIndex &front_node_with_index
       AnfAlgo::SetOutputKernelTensor(kernel_tensor, front_node_with_index.second, node.get());
       kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(node));
       address = kernel_tensor->device_address();
+      storage_info = kernel_tensor->tensor_storage_info();
       MS_LOG(INFO) << "Create kernel tensor:" << kernel_tensor->ToString()
                    << " for node that has no corresponding backend node:" << node->DebugString();
     }
@@ -521,10 +527,11 @@ void CreateDeviceTensorForFrontNode(const KernelWithIndex &front_node_with_index
     AnfAlgo::SetOutputKernelTensor(kernel_tensor, front_node_with_index.second, node.get());
     kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(node));
     address = kernel_tensor->device_address();
+    storage_info = kernel_tensor->tensor_storage_info();
     MS_LOG(INFO) << "Create kernel tensor:" << kernel_tensor->ToString()
                  << " for node that has no corresponding backend node:" << node->DebugString();
   }
-  AnfAlgo::SetOutputAddr(address, front_node_with_index.second, node);
+  AnfAlgo::SetOutputAddr(address, storage_info, front_node_with_index.second, node);
 }
 
 // Fetch all funcgraph by a seed graph, if a calls b, b calls c, and c calls a, return a set of a, b, c.

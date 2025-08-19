@@ -18,14 +18,14 @@
 #include <string>
 #include "include/backend/kernel_graph.h"
 #include "mindspore/ops/op_def/math_ops.h"
-#include "backend/common/session/session_basic.h"
-#include "include/backend/kernel_info.h"
+#include "backend/common/kernel_graph/session_basic.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_info.h"
 #include "frontend/operator/ops.h"
 #include "utils/log_adapter.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "utils/ms_utils.h"
-#include "pipeline/jit/ps/resource.h"
+#include "frontend/jit/ps/resource.h"
 
 #include "common/common_test.h"
 #include "common/resource.h"

@@ -20,11 +20,12 @@
 #include <vector>
 #include <utility>
 #include "abstract/abstract_value.h"
+#include "base/float8_e4m3fn.h"
 #include "ir/core_ops_primitive.h"
 #include "ir/manager.h"
 #include "ir/tensor_new.h"
 #include "utils/ms_context.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "include/common/ir_dump/anf_ir_dump.h"
 #include "include/common/utils/tensor_py.h"
 #include "mindspore/ccsrc/runtime/pipeline/pipeline.h"
 #include "include/common/pynative/variable.h"

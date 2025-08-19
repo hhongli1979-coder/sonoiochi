@@ -22,7 +22,7 @@
 #include "include/common/pynative/op_runner_info.h"
 #include "include/backend/kernel_graph.h"
 #include "runtime/pynative/op_compiler.h"
-#include "runtime/hardware/device_context.h"
+#include "runtime/hardware_abstract/device_context/device_context.h"
 
 namespace mindspore::runtime {
 class OpRunner {
@@ -38,8 +38,8 @@ class OpRunner {
 
   static std::vector<tensor::TensorPtr> GetTensorWithoutValueMask(const session::BackendOpRunInfoPtr &op_run_info);
   static void LaunchKernelTask(const runtime::KernelTaskType &task_type, DeviceContext *device_context,
-                               const device::DeviceAddressPtrList &input_addr_list,
-                               const device::DeviceAddressPtrList &output_addr_list, size_t stream_id);
+                               const tensor::TensorPtrList &input_tensors, const tensor::TensorPtrList &output_tensors,
+                               size_t stream_id);
   BACKEND_EXPORT static DeviceContext *GetDeviceContext(device::DeviceType device_type);
   BACKEND_EXPORT static void ChildAfterFork();
 };

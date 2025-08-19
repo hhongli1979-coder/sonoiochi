@@ -26,14 +26,14 @@
 #include "abstract/abstract_value.h"
 #include "utils/cache_embedding_hashmap_struct.h"
 #include "include/common/utils/python_adapter.h"
-#include "debug/profiler/profiler.h"
+#include "tools/profiler/profiler.h"
 #include "include/common/pynative/adapter.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/pipeline/pipeline.h"
 #include "include/backend/mbuf_device_address.h"
 #include "utils/ordered_set.h"
-#include "runtime/device/move_to.h"
+#include "runtime/graph_scheduler/move_to.h"
 #include "ir/device_address_maker.h"
 #include "ir/tensor_new.h"
 namespace mindspore {
@@ -706,11 +706,13 @@ void TensorPybind::Offload(const TensorPtr &tensor, bool release) {
     device_context->device_res_manager_->SyncAllStreams();
     auto cpu_tensor = tensor->cpu();
     tensor->set_device_address(cpu_tensor->device_address());
+    tensor->set_storage_info(cpu_tensor->storage_info());
     device_address->ClearDeviceMemory();
   } else {
     auto cpu_tensor = tensor->cpu();
     // Release device address of graph output tensor.
     tensor->set_device_address(cpu_tensor->device_address());
+    tensor->set_storage_info(cpu_tensor->storage_info());
   }
 }
 
@@ -747,8 +749,9 @@ void TensorPybind::Load(const Tensor &tensor) {
   MS_LOG(INFO) << "Tensor Load start, the tensor's device_address is : " << new_device_address.get()
                << ", the tensor's size is : " << new_device_address->GetSize();
   device_ctx->device_res_manager_->SyncAllStreams();
-  SyncCopy(new_device_address, device_address, new_device_address->stream_id());
+  SyncCopy(new_device_address, nullptr, device_address, tensor.storage_info(), new_device_address->stream_id());
   const_cast<tensor::Tensor &>(tensor).set_device_address(new_device_address);
+  const_cast<tensor::Tensor &>(tensor).set_storage_info(nullptr);
 }
 
 void TensorPybind::SetDeviceAddress(const TensorPtr &tensor, uintptr_t addr, const ShapeVector &shape,
@@ -804,7 +807,8 @@ std::shared_ptr<StorageBase> TensorPybind::GetStorage(const TensorPtr &tensor) {
     MS_LOG(EXCEPTION) << "The current Storage does not yet support "
                       << device::GetDeviceNameByType(device_address->GetDeviceType());
   }
-  auto storage_base = std::make_shared<StorageBase>(device_address);
+  auto storage_info = tensor->storage_info();
+  auto storage_base = std::make_shared<StorageBase>(device_address, storage_info);
   return storage_base;
 }
 

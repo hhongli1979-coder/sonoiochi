@@ -31,8 +31,8 @@
 #include "mindspore/ops/op_def/conv_pool_op_name.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/pynative/op_runtime_info.h"
-#include "runtime/device/device_address_utils.h"
-#include "backend/common/optimizer/common_backend_optimization.h"
+#include "runtime/graph_scheduler/device_address_utils.h"
+#include "backend/common/pass_manager/common_backend_optimization.h"
 
 namespace mindspore {
 using runtime::DeviceAddressUtils;
@@ -442,7 +442,8 @@ void OpCompiler::UpdateRefNodeOutputDeviceAddress(const KernelGraphPtr &graph) {
       continue;
     }
     auto input_addr = AnfAlgo::GetMutableOutputAddr(input_node, input_node_output_index, false);
-    AnfAlgo::SetOutputAddr(input_addr, output_index, ref_node);
+    auto input_storage_info = AnfAlgo::GetMutableOutputStorageInfo(input_node, input_node_output_index, false);
+    AnfAlgo::SetOutputAddr(input_addr, input_storage_info, output_index, ref_node);
   }
 }
 }  // namespace pynative
