@@ -4,5 +4,7 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     list(REMOVE_ITEM _UTILS_SRC_LIST ${_UTILS_SIGNAL_SRC_FILES})
 endif()
 
+add_subdirectory(somas)
 set_property(SOURCE ${_UTILS_SRC_LIST} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_UTILS)
 add_library(_mindspore_utils_obj OBJECT ${_UTILS_SRC_LIST})
+target_link_libraries(_mindspore_utils_obj PRIVATE somas_lib)

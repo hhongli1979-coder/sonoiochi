@@ -21,7 +21,7 @@
 #include <set>
 #include <vector>
 #include <string>
-#include "backend/common/somas/somas_solver_pre.h"
+#include "backend/ms_backend/somas_solver_pre.h"
 
 namespace mindspore {
 namespace somas {

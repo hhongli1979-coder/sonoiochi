@@ -21,9 +21,9 @@
 #include <utility>
 #include "include/common/thread_pool.h"
 
-#include "backend/common/somas/somas_solver_core.h"
-#include "backend/common/somas/somas_solver_pre.h"
+#include "utils/somas/somas_solver_core.h"
 #include "include/common/debug/common.h"
+#include "backend/ms_backend/somas_solver_pre.h"
 
 namespace mindspore {
 namespace somas {
