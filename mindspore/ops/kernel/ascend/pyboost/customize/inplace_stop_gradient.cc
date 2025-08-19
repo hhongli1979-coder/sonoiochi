@@ -14,9 +14,11 @@
  * limitations under the License.
  */
 
-#include <memory>
-#include "mindspore/ccsrc/pyboost/functions/auto_grad_guard.h"
 #include "kernel/ascend/pyboost/customize/inplace_stop_gradient.h"
+#include <memory>
+#include "pyboost/functions/auto_grad_guard.h"
+#include "include/common/pynative/variable.h"
+#include "runtime/pipeline/pipeline.h"
 
 namespace mindspore {
 namespace kernel {
@@ -24,9 +26,10 @@ namespace pyboost {
 void InplaceStopGradientAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_tensor) {
   MS_LOG(DEBUG) << "Inplace StopGradient Ascend start";
   if (OpRunStatus::Get().RequireGrad()) {
-    if (input_tensor->storage_info() != nullptr) {
+    if (pynative::autograd::impl::GetViewAutogradMetaImpl(input_tensor)) {
       MS_LOG(EXCEPTION) << "Cannot stop_gradient view inplace";
     }
+    runtime::Pipeline::Get().WaitBpropStage();
     input_tensor->set_need_pipeline_sync(true);
     input_tensor->set_auto_grad_meta_data(nullptr);
   }
