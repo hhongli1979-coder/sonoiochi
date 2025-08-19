@@ -16,10 +16,9 @@
 
 #include "view/expand_dims_strides_calc.h"
 #include <memory>
+#include <utility>
 
 namespace mindspore::ops {
-constexpr size_t kExpandDimsInputsNum = 2;
-
 TensorStorageInfoPtrList ExpandDimsStrideCalc(const mindspore::ops::OldTensorInfoPtr &old_tensor_info,
                                               const int64_t &axis) {
   auto old_shape = old_tensor_info->old_shape;
@@ -41,23 +40,50 @@ TensorStorageInfoPtrList ExpandDimsStrideCalc(const mindspore::ops::OldTensorInf
   return {new_storage_info};
 }
 
-TensorStorageInfoPtrList ExpandDimsBasicTypeCalc(const PrimitivePtr &prim,
-                                                 const mindspore::tensor::TensorPtr &input_tensor,
+TensorStorageInfoPtrList ExpandDimsBasicTypeCalc(const mindspore::tensor::TensorPtr &input_tensor,
                                                  const int64_t &axis) {
-  auto old_tensor_info = GetOldTensorInfo(input_tensor);
-  return ExpandDimsStrideCalc(old_tensor_info, axis);
+  const std::vector<int64_t> &old_shape = input_tensor->shape();
+  const std::vector<int64_t> &old_strides = input_tensor->stride();
+
+  std::vector<int64_t> ori_shape;
+  std::vector<int64_t> ori_strides;
+  size_t storage_offset{0};
+  bool is_contiguous = true;
+  const auto &input_tensor_storage = input_tensor->storage_info();
+  if (input_tensor_storage == nullptr) {
+    ori_shape = old_shape;
+    ori_strides = old_strides;
+  } else {
+    ori_shape = input_tensor_storage->ori_shape;
+    ori_strides = input_tensor_storage->ori_strides;
+    storage_offset = input_tensor_storage->storage_offset;
+    is_contiguous = input_tensor_storage->is_contiguous;
+  }
+
+  int64_t axis_new = DynamicDimWrap(axis, old_shape.size() + 1);
+  int64_t old_dim = old_shape.size();
+
+  auto new_shape = old_shape;
+  auto new_strides = old_strides;
+  int64_t new_stride = axis_new >= old_dim ? 1 : old_shape[axis_new] * old_strides[axis_new];
+  (void)new_shape.insert(new_shape.begin() + axis_new, 1);
+  (void)new_strides.insert(new_strides.begin() + axis_new, new_stride);
+
+  auto new_storage_info =
+    std::make_shared<TensorStorageInfo>(std::move(new_shape), std::move(new_strides), storage_offset,
+                                        std::move(ori_shape), std::move(ori_strides), is_contiguous);
+
+  return {new_storage_info};
 }
 
 TensorStorageInfoPtrList ExpandDimsCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
   if (!inputs[kInputIndex0]->isa<tensor::Tensor>() || !inputs[kInputIndex1]->isa<IntegerImm>()) {
     return {};
   }
-
   auto input_tensor = inputs[kInputIndex0]->cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(input_tensor);
-  auto old_tensor_info = GetOldTensorInfo(input_tensor);
   auto axis = GetValue<int64_t>(inputs[kInputIndex1]);
-  return ExpandDimsStrideCalc(old_tensor_info, axis);
+  return ExpandDimsBasicTypeCalc(input_tensor, axis);
 }
 
 REG_VIEW_STRIDES_CALC_FUN(ExpandDims, ExpandDimsCalc);

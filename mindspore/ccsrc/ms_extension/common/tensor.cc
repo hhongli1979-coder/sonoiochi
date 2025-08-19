@@ -21,7 +21,7 @@
 #include "ir/tensor_new.h"
 #include "mindspore/ccsrc/include/common/utils/tensor_utils.h"
 #include "mindspore/ccsrc/pynative/pynative_utils.h"
-#include "mindspore/ccsrc/pipeline/jit/ps/parse/data_converter.h"
+#include "mindspore/ccsrc/frontend/jit/ps/parse/data_converter.h"
 #include "frontend/ir/tensor_py.h"
 #include "include/common/utils/stub_tensor.h"
 #include "mindspore/ccsrc/pyboost/functions/auto_generate/functions.h"
@@ -136,7 +136,7 @@ std::vector<Tensor> Tensor::chunk(int64_t chunks, int64_t dim) const {
 Tensor Tensor::contiguous() const { return Tensor(mindspore::kernel::pyboost::contiguous(tensor())); }
 
 Tensor Tensor::flatten(int64_t start_dim, int64_t end_dim) const {
-  return Tensor(mindspore::kernel::pyboost::flatten_ext(tensor(), MakeI64Value(start_dim), MakeI64Value(end_dim)));
+  return Tensor(mindspore::kernel::pyboost::flatten_ext(tensor(), start_dim, end_dim));
 }
 
 Tensor Tensor::index_select(int64_t dim, const Tensor &index) const {

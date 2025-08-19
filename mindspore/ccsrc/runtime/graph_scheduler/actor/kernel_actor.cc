@@ -21,8 +21,8 @@
 #include <unordered_map>
 #include <limits>
 
-#include "runtime/device/res_manager/multi_stream_controller.h"
-#include "runtime/device/device_address_utils.h"
+#include "runtime/hardware_abstract/stream/multi_stream_controller.h"
+#include "runtime/graph_scheduler/device_address_utils.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
 #include "runtime/graph_scheduler/actor/output_actor.h"
 #include "runtime/graph_scheduler/actor/recorder_actor.h"
@@ -34,7 +34,7 @@
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "include/backend/debug/execute_order_tracker/execute_order_tracker.h"
 #include "include/backend/distributed/collective/collective_manager.h"
-#include "backend/common/optimizer/dynamic_shape_helper.h"
+#include "backend/common/pass_manager/dynamic_shape_helper.h"
 #include "kernel/framework_utils.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "utils/compile_config.h"
@@ -363,7 +363,7 @@ void KernelActor::InitInputInfo() {
     const auto &input_device_tensor = input_kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(input_device_tensor);
     (void)real_input_data_infos_.emplace_back(std::make_shared<InputDataInfo>(
-      kernel::GetFormatFromStrToEnum(input_device_tensor->format()), input_kernel_tensor->host_shape(),
+      kernel::GetFormatFromStrToEnum(input_device_tensor->format()), input_kernel_tensor->GetShapeVector(),
       input_device_tensor->GetSize(), input_device_tensor->type_id()));
   }
 

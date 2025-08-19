@@ -23,7 +23,7 @@
 #include <memory>
 #include "runtime/pipeline/task/task.h"
 #include "pynative/base.h"
-#include "backend/common/session/session_basic.h"
+#include "backend/common/kernel_graph/session_basic.h"
 #include "include/common/visible.h"
 
 namespace mindspore {
@@ -87,6 +87,21 @@ class PYNATIVE_EXPORT PyboostPromiseTask : public PyboostTask {
   }
 
  private:
+  std::function<void()> set_exception_func_;
+};
+
+class PYNATIVE_EXPORT ViewPyboostPromiseTask : public runtime::AsyncTask {
+ public:
+  explicit ViewPyboostPromiseTask(std::function<void(void)> run_func, std::function<void()> set_exception_func)
+      : AsyncTask(runtime::kFrontendTask),
+        run_func_(std::move(run_func)),
+        set_exception_func_(std::move(set_exception_func)) {}
+  ~ViewPyboostPromiseTask() override = default;
+  void Run() override;
+  void SetException(const std::exception_ptr &e) override;
+
+ private:
+  std::function<void(void)> run_func_;
   std::function<void()> set_exception_func_;
 };
 

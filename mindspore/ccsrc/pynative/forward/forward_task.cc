@@ -18,7 +18,7 @@
 
 #include <string>
 #include <memory>
-#include "debug/profiler/profiler.h"
+#include "tools/profiler/profiler.h"
 
 namespace mindspore {
 namespace pynative {
@@ -61,6 +61,21 @@ void PassthroughFrontendTask::Run() {
 }
 
 void PassthroughFrontendTask::SetException(const std::exception_ptr &e) {
+  if (set_exception_func_ == nullptr) {
+    MS_LOG(ERROR) << "set_exception_func_ is null";
+    return;
+  }
+  set_exception_func_();
+}
+
+void ViewPyboostPromiseTask::Run() {
+  static const std::string op_name = "View Operators";
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeFrontendTask,
+                                     op_name, false, false, task_id_);
+  run_func_();
+}
+
+void ViewPyboostPromiseTask::SetException(const std::exception_ptr &e) {
   if (set_exception_func_ == nullptr) {
     MS_LOG(ERROR) << "set_exception_func_ is null";
     return;

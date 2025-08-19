@@ -17,9 +17,11 @@
 #include "view/view_strides_calc.h"
 #include <vector>
 #include <memory>
+#include <utility>
 
 namespace mindspore::ops {
-ShapeVector update_shape(const ShapeVector &input_shape, ShapeVector shape) {
+namespace {
+inline static ShapeVector update_shape(const ShapeVector &input_shape, ShapeVector shape) {
   int64_t x_num = 1;
   for (int64_t value : input_shape) {
     x_num = LongMulWithOverflowCheck(value, x_num);
@@ -52,61 +54,36 @@ ShapeVector update_shape(const ShapeVector &input_shape, ShapeVector shape) {
   }
   return shape;
 }
+}  // namespace
 
-TensorStorageInfoPtrList ViewStridesCalc(const OldTensorInfoPtr old_tensor_info, const std::vector<int64_t> &shape) {
-  const auto &old_shape = old_tensor_info->old_shape;
-  auto storage_offset = old_tensor_info->old_offset;
-
-  const auto &new_shape = update_shape(old_shape, shape);
-  const auto &new_strides = GetOriStrides(new_shape);
-  auto new_storage_info =
-    std::make_shared<TensorStorageInfo>(new_shape, new_strides, storage_offset, old_tensor_info->ori_shape,
-                                        old_tensor_info->ori_strides, IsContiguous(new_shape, new_strides));
+TensorStorageInfoPtrList ViewStridesCalc(const std::vector<int64_t> &cur_shape, const std::vector<int64_t> &cur_strides,
+                                         const TensorStorageInfoPtr &cur_storage_info,
+                                         const std::vector<int64_t> &shape) {
+  auto [ori_shape, ori_strides, storage_offset] = GetOriShapeStridesAndOffset(cur_shape, cur_strides, cur_storage_info);
+  auto new_shape = update_shape(cur_shape, shape);
+  auto new_strides = GetOriStrides(new_shape);
+  auto new_storage_info = std::make_shared<TensorStorageInfo>(
+    std::move(new_shape), std::move(new_strides), storage_offset, std::move(ori_shape), std::move(ori_strides),
+    IsContiguous(new_shape, new_strides));
   return {new_storage_info};
 }
 
-TensorStorageInfoPtrList ViewCalcImpl(const tensor::TensorPtr &input_tensor, const std::vector<int64_t> &shape) {
-  auto old_tensor_info = GetOldTensorInfo(input_tensor);
-  return ViewStridesCalc(old_tensor_info, shape);
-}
-
-TensorStorageInfoPtrList ViewBasicTypeCalc(const PrimitivePtr &prim, const tensor::TensorPtr &input_tensor,
-                                           const std::vector<int64_t> &shape) {
-  auto ori_storage_info = input_tensor->storage_info();
-  if (shape == input_tensor->shape()) {
-    if (ori_storage_info != nullptr) {
-      return {ori_storage_info};
-    }
-    auto ori_stride = GetOriStrides(shape);
-    auto new_storage_info =
-      std::make_shared<TensorStorageInfo>(shape, ori_stride, shape, ori_stride, input_tensor->is_contiguous());
-    return {new_storage_info};
-  }
-  if (ori_storage_info != nullptr && !ori_storage_info->is_contiguous) {
+TensorStorageInfoPtrList ViewBasicTypeCalc(const tensor::TensorPtr &input_tensor, const std::vector<int64_t> &shape) {
+  auto cur_storage_info = input_tensor->storage_info();
+  if (cur_storage_info != nullptr && !cur_storage_info->is_contiguous) {
     MS_LOG(EXCEPTION) << "input tensor:" << input_tensor->ToString()
-                      << " is not contiguous, storage info:" << ori_storage_info->ToString();
+                      << " is not contiguous, storage info:" << cur_storage_info->ToString();
   }
   if (std::any_of(shape.begin(), shape.end(), [](const int64_t &shape_i) { return shape_i < -1; })) {
-    MS_EXCEPTION(ValueError) << "For primitive[" << prim->name()
-                             << "], the component of shape can't be less than -1, but got " << shape;
+    MS_EXCEPTION(ValueError) << "For primitive[View], the component of shape can't be less than -1, but got " << shape;
   }
-  auto old_tensor_info = GetOldTensorInfo(input_tensor);
-  return ViewStridesCalc(old_tensor_info, shape);
+  return ViewStridesCalc(input_tensor->shape(), input_tensor->stride(), cur_storage_info, shape);
 }
 
 TensorStorageInfoPtrList ViewCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
   auto input_tensor = inputs[kInputIndex0]->cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(input_tensor);
-  auto ori_storage_info = input_tensor->storage_info();
-  if (ori_storage_info != nullptr && !ori_storage_info->is_contiguous) {
-    MS_LOG(EXCEPTION) << "input tensor:" << input_tensor->ToString()
-                      << " is not contiguous, storage info:" << ori_storage_info->ToString();
-  }
   auto shape = GetValue<std::vector<int64_t>>(inputs[kInputIndex1]);
-  if (std::any_of(shape.begin(), shape.end(), [](const int64_t &shape_i) { return shape_i < -1; })) {
-    MS_EXCEPTION(ValueError) << "For primitive[" << prim->name()
-                             << "], the component of shape can't be less than -1, but got " << shape;
-  }
-  return ViewCalcImpl(input_tensor, shape);
+  return ViewBasicTypeCalc(input_tensor, shape);
 }
 }  // namespace mindspore::ops

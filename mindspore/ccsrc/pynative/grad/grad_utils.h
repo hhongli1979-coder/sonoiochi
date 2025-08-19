@@ -26,7 +26,7 @@
 #include "mindspore/ccsrc/pyboost/op_register.h"
 #include "pynative/forward/forward_task.h"
 #include "pynative/grad/function/func_builder.h"
-#include "pipeline/jit/ps/parse/data_converter.h"
+#include "frontend/jit/ps/parse/data_converter.h"
 #include "include/common/pynative/variable.h"
 
 namespace mindspore {
@@ -86,6 +86,10 @@ struct AutoGradUtil {
                                   const tensor::TensorPtr &view_base = nullptr);
   // Multi inputs and multi outputs view op enter here, temp code need discard.
   static ValuePtr MakeMultiOutput(bool requires_grad, const kernel::pyboost::OpPtr &op, const ValueTuplePtr &base_view);
+  static ValuePtr MakeOutput(bool requires_grad, const tensor::TensorPtr &output_tensor,
+                             const tensor::TensorPtr &base_view = nullptr);
+  static ValuePtr MakeOutput(bool requires_grad, const std::vector<tensor::TensorPtr> &output_tensors,
+                             const tensor::TensorPtr &base_view = nullptr);
   static void BumpVersion(const ValuePtr &value);
 
   static bool IsPrimNeedGrad(const PrimitivePtr &prim);

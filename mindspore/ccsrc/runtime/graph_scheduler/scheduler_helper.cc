@@ -23,15 +23,15 @@
 #include "utils/anf_utils.h"
 #include "utils/log_adapter.h"
 #include "include/common/utils/convert_utils.h"
-#include "include/common/runtime_conf/runtime_conf.h"
+#include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "frontend/ir/tensor_py.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_u.h"
-#include "runtime/hardware/device_context_manager.h"
-#include "runtime/device/device_address_utils.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "runtime/graph_scheduler/device_address_utils.h"
 
 namespace mindspore {
 namespace runtime {
@@ -1604,7 +1604,7 @@ KernelTensorPtr SchedulerHelper::CloneKernelTensorWithDeviceInfo(const KernelTen
     device_address->pointer_ref_count()->ptr(), device_address->size(), device_address->GetShapeVector(),
     kernel_tensor->format(), device_address->type_id(), device_context->device_context_key().device_name_,
     device_context->device_context_key().device_id_, device_address->stream_id());
-  new_device_address->set_host_shape(kernel_tensor->host_shape());
+  new_device_address->SetShapeVector(kernel_tensor->GetShapeVector());
   auto new_kernel_tensor = kernel_tensor->CloneKernelTensor();
   new_kernel_tensor->set_user_data(kernel_tensor->user_data());
   new_kernel_tensor->set_need_sync_user_data(kernel_tensor->need_sync_user_data());

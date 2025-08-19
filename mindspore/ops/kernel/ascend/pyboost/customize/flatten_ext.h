@@ -21,14 +21,14 @@
 #include <memory>
 #include "ir/tensor.h"
 #include "ir/value.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "mindspore/ccsrc/pyboost/op_runner.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
 void FlattenExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_x_tensor,
-                               const Int64ImmPtr &start_dim, const Int64ImmPtr &end_dim);
+                               const int64_t &start_dim, const int64_t &end_dim);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

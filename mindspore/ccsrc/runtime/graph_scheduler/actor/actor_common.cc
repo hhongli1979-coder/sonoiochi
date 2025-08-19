@@ -21,20 +21,20 @@
 #include "mindspore/ops/op_def/framework_op_name.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
-#include "common/device_tensor_store.h"
+#include "include/runtime/hardware_abstract/kernel_base/device_tensor_store.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/distributed/ps/ps_context.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
-#include "include/common/runtime_conf/runtime_conf.h"
+#include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "runtime/graph_scheduler/parameter_store.h"
 #include "runtime/graph_scheduler/actor/kernel_async_launch_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_async_infer_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_async_resize_actor.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
-#include "runtime/device/device_address_utils.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/graph_scheduler/device_address_utils.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "runtime/graph_scheduler/pipeline/runtime_pipeline.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "utils/ms_exception.h"
@@ -891,11 +891,12 @@ void UpdateDynamicShapeAndSize(tensor::Tensor *input_tensor, const KernelTensorP
 
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   MS_EXCEPTION_IF_NULL(graph_parameter_store);
-  if (!IsDynamic(kernel_tensor->host_shape()) && !graph_parameter_store->IsPositionDynamic(outer_index, inner_index)) {
+  if (!IsDynamic(kernel_tensor->GetShapeVector()) &&
+      !graph_parameter_store->IsPositionDynamic(outer_index, inner_index)) {
     MS_LOG(DEBUG) << "No need to update dynamic shape and size, host shape dynamic is "
-                  << IsDynamic(kernel_tensor->host_shape()) << ", graph parameter store outer index: " << outer_index
-                  << ", inner index: " << inner_index << ", dynamic is "
-                  << graph_parameter_store->IsPositionDynamic(outer_index, inner_index);
+                  << IsDynamic(kernel_tensor->GetShapeVector())
+                  << ", graph parameter store outer index: " << outer_index << ", inner index: " << inner_index
+                  << ", dynamic is " << graph_parameter_store->IsPositionDynamic(outer_index, inner_index);
     return;
   }
 
@@ -1029,8 +1030,7 @@ void PrepareParameterWithCopy(const std::pair<KernelWithIndex, size_t> &paramete
     auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
       {device::GetDeviceNameByType(device_type), MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
     auto new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress();
-    auto new_kernel_tensor =
-      std::make_shared<kernel::KernelTensor>(new_device_tensor, shape, type, nullptr, ShapeVector{});
+    auto new_kernel_tensor = std::make_shared<kernel::KernelTensor>(new_device_tensor, shape, type, nullptr);
     new_kernel_tensor->set_size(LongToSize(tensor->DataNBytes()));
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
       << "Refresh store device tensor, from: " << new_device_tensor.get() << ", to null,"

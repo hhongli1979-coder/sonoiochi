@@ -15,12 +15,12 @@
  */
 
 #include "common/backend_common_test.h"
-#include "common/kernel.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel.h"
 #include "kernel/kash/kernel_pack.h"
 #include "frontend/operator/ops.h"
 #include "ir/tensor.h"
 #include "ir/manager.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "include/common/ir_dump/anf_ir_dump.h"
 #include "common/py_func_graph_fetcher.h"
 #include "plugin/device/ascend/optimizer/format_type/insert_cast.h"
 #include "backend/common/pass/eliminate_redundant_op.h"
@@ -28,7 +28,7 @@
 #include "include/backend/optimizer/pass_manager.h"
 #include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
-#include "include/backend/kernel_info.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_info.h"
 #include "utils/ms_context.h"
 
 #define private public

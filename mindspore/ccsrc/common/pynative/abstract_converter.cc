@@ -15,6 +15,8 @@
  */
 
 #include "include/common/pynative/abstract_converter.h"
+#include <algorithm>
+#include <iterator>
 #include <vector>
 #include "abstract/abstract_value.h"
 
@@ -41,6 +43,15 @@ AbstractBasePtr AbstractConverter::ConvertAbstract(const tensor::TensorPtr &t) {
   auto abs = t->ToAbstract();
   abs->set_value(kValueAny);
   return abs;
+}
+
+AbstractBasePtr AbstractConverter::ConvertAbstract(const std::vector<tensor::TensorPtr> &t) {
+  AbstractBasePtrList abs_list;
+  abs_list.reserve(t.size());
+  for (size_t i = 0; i < t.size(); ++i) {
+    abs_list.push_back(ConvertAbstract(t[i]));
+  }
+  return std::make_shared<abstract::AbstractTuple>(abs_list);
 }
 
 AbstractBasePtr AbstractConverter::ConvertAbstract(const ValueTuplePtr &t) {

@@ -34,10 +34,9 @@
 #include "utils/ms_context.h"
 #include "utils/device_manager_conf.h"
 #include "utils/distributed_meta.h"
-#include "include/common/runtime_conf/runtime_env.h"
-#include "distributed/persistent/storage/json_utils.h"
-#include "runtime/collective/collective_communication_lib.h"
-#include "runtime/collective/dummy_collective_communication_lib.h"
+#include "include/runtime/utils/runtime_conf/runtime_env.h"
+#include "runtime/hardware_abstract/collective/collective_communication_lib.h"
+#include "runtime/hardware_abstract/collective/dummy_collective_communication_lib.h"
 #include "availability/silent_check/silent_check.h"
 #include "utils/ms_exception.h"
 
@@ -1003,6 +1002,9 @@ bool CollectiveManager::CreateDeviceCommunicator(const std::string &group_name, 
 }
 
 void CollectiveManager::ClearUniqueID(const std::string &group_name) {
+  if (!need_host_collective_) {
+    return;
+  }
   MS_EXCEPTION_IF_NULL(host_comm_lib_instance_);
   MS_LOG(INFO) << "Start clearing unique id for group: " << group_name;
   host_comm_lib_instance_->ClearUniqueID(group_name);

@@ -48,7 +48,6 @@ include_directories(${CMAKE_BINARY_DIR}/proto/metadef_protos)
 include_directories(${CMAKE_BINARY_DIR}/proto/ge)
 include_directories(${CUDA_INCLUDE_DIRS})
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ops)
-include_directories(${CMAKE_SOURCE_DIR}/mindspore/ops/kernel/include)
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ops/kernel/cpu)
 
 include(${CMAKE_SOURCE_DIR}/cmake/metadef_variables.cmake)
@@ -134,7 +133,7 @@ list(REMOVE_ITEM UT_SRCS ${REPEATED_DEFINED_FILE})
 set(TEST_DEVICE_ADDRESS_SRC ${CMAKE_CURRENT_SOURCE_DIR}/common/test_device_address.cc)
 add_library(_test_device_address_static STATIC ${TEST_DEVICE_ADDRESS_SRC})
 list(REMOVE_ITEM UT_SRCS ${TEST_DEVICE_ADDRESS_SRC})
-target_link_libraries(mindspore_hardware PRIVATE
+target_link_libraries(mindspore_hardware_abstract PRIVATE
         -Wl,--whole-archive
         _test_device_address_static
         -Wl,--no-whole-archive)
@@ -255,13 +254,13 @@ list(REMOVE_ITEM MINDSPORE_ASCEND_SRC_LIST
 
 add_library(_ut_mindspore_obj STATIC ${MINDSPORE_SRC_LIST})
 target_link_libraries(_ut_mindspore_obj PRIVATE mindspore_ms_backend mindspore_core _c_dataengine proto_input
-        mindspore_common mindspore_ops_kernel_common mindspore_backend_manager mindspore_hardware
-        mindspore_profiler mindspore_backend_common)
+        mindspore_common mindspore_backend_manager mindspore_hardware_abstract mindspore_profiler
+        mindspore_backend_common mindspore_runtime_utils)
 
 add_library(_ut_mindspore_ascend_obj STATIC ${MINDSPORE_ASCEND_SRC_LIST})
 target_link_libraries(_ut_mindspore_ascend_obj PRIVATE mindspore_ms_backend mindspore_core
-        _c_dataengine mindspore_common mindspore_ops_kernel_common mindspore_backend_manager mindspore_hardware
-        mindspore_profiler mindspore_runtime_pipeline mindspore_backend_common)
+        _c_dataengine mindspore_common mindspore_backend_manager mindspore_hardware_abstract
+        mindspore_profiler mindspore_runtime_pipeline mindspore_backend_common mindspore_runtime_utils)
 
 foreach(number RANGE 1 ${CORE_OBJECT_COUNT})
     list(APPEND CORE_OBJECT_LIST $<TARGET_OBJECTS:core_obj_${number}>)
@@ -273,8 +272,7 @@ include_directories("${CMAKE_BINARY_DIR}/plugin/device/ascend/kernel/aicpu")
 
 add_library(_ut_obj_static STATIC ${UT_SRCS})
 target_link_libraries(_ut_obj_static PRIVATE mindspore_ms_backend mindspore_pyboost mindspore_backend_manager
-                      mindspore_hardware mindspore_profiler mindspore_backend_common mindspore_ops_kernel_common
-                      mindspore::protobuf)
+                      mindspore_hardware_abstract mindspore_profiler mindspore_backend_common mindspore::protobuf)
 foreach(comp ${ALL_UT_COMPS})
     add_executable(ut_${comp}_tests ${UT_${comp}_SRCS})
 
@@ -292,7 +290,7 @@ foreach(comp ${ALL_UT_COMPS})
     target_link_libraries(ut_${comp}_tests PRIVATE -Wl,--start-group mindspore_frontend mindspore_pynative
             _ut_obj_static -Wl,--end-group)
     target_link_libraries(ut_${comp}_tests PRIVATE mindspore_ms_backend mindspore_core mindspore_ops mindspore_common
-            mindspore_backend_manager mindspore_profiler mindspore_memory_pool
+            mindspore_backend_manager mindspore_profiler mindspore_memory_pool mindspore_runtime_utils
             mindspore_backend_common)
     if(CMAKE_SYSTEM_NAME MATCHES "Linux")
         target_link_libraries(ut_${comp}_tests PRIVATE mindspore::gtest mindspore::gmock mindspore::mockcpp

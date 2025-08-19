@@ -36,7 +36,7 @@ from mindspore.ops.operations._sequence_ops import TensorToList
 from mindspore.ops.auto_generate import OnesLikeExt, ZerosLikeExt, FillScalar, FillTensor, Arange, Chunk, UniqueDim, \
     Unique2, SortExt, NonZero, NonZeroExt, Scatter, ScatterValue, NewOnes, NewZeros
 # 2
-
+from mindspore.ops.auto_generate.pyboost_inner_prim import squeeze_impl
 # 3
 
 # 4
@@ -1960,10 +1960,7 @@ def squeeze(input, axis=None):
     """
     if axis is None:
         axis = ()
-    if isinstance(axis, list):
-        axis = tuple(axis)
-    squeeze_ = _get_cache_prim(P.Squeeze)(axis)
-    return squeeze_(input)
+    return squeeze_impl(input, axis)
 
 
 def scatter_mul(input_x, indices, updates):

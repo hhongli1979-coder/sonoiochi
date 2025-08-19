@@ -25,11 +25,11 @@
 #include <string>
 #include <functional>
 #include <utility>
-#include "common/kernel_utils.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_utils.h"
 
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
-#include "common/ms_factory.h"
-#include "kernel/philox_random.h"
+#include "include/runtime/hardware_abstract/kernel_base/ms_factory.h"
+#include "runtime/hardware_abstract/kernel_base/philox_random.h"
 
 namespace mindspore {
 namespace kernel {

@@ -29,9 +29,9 @@
 #include "include/common/utils/ms_device_shape_transfer.h"
 #include "include/common/utils/config_manager.h"
 #include "include/common/utils/convert_utils.h"
-#include "debug/profiler/profiling.h"
-#include "debug/profiler/profiler.h"
-#include "common/device_address.h"
+#include "include/runtime/hardware_abstract/kernel_base/device_address.h"
+#include "tools/profiler/profiling.h"
+#include "tools/profiler/profiler.h"
 #include "utils/file_utils.h"
 #include "utils/info.h"
 #include "utils/trace_info.h"
@@ -39,7 +39,7 @@
 #include "backend/ge_backend/dump/hook_debugger.h"
 #include "backend/ge_backend/dump/deprecated_env.h"
 #endif
-#include "debug/summary/summary.h"
+#include "tools/summary/summary.h"
 #include "include/common/utils/callbacks.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "backend/ge_backend/graph_ir/utils.h"
@@ -54,7 +54,7 @@
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "backend/ge_backend/runtime/graph_scheduler.h"
-#include "include/common/runtime_conf/runtime_conf.h"
+#include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "backend/ge_backend/runtime/control_node_parser.h"
 #include "include/common/utils/parallel_context.h"
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
@@ -66,7 +66,7 @@
 #include "plugin/res_manager/ascend/device_context_conf/op_tuning_conf.h"
 #include "plugin/res_manager/ascend/hal_manager/ascend_hal_manager.h"
 #include "plugin/res_manager/ascend/device_context_conf/op_debug_conf.h"
-#include "runtime/device/res_manager/multi_stream_controller.h"
+#include "runtime/hardware_abstract/stream/multi_stream_controller.h"
 #include "plugin/res_manager/ascend/mbuf_manager/tensorreport_utils.h"
 #include "plugin/res_manager/ascend/mbuf_manager/tensorprint_utils.h"
 #include "plugin/res_manager/ascend/mbuf_manager/tensordump_utils.h"
@@ -1169,7 +1169,7 @@ void GEBackend::UpdateInputsShapeAndSize(const ParameterPtr &input_node,
   MS_EXCEPTION_IF_NULL(device_tensor);
   MS_EXCEPTION_IF_NULL(input_tensor);
   // update shape and size, for dynamic shape
-  if (!input_node->has_dynamic_shape() && !IsDynamic(device_tensor->host_shape())) {
+  if (!input_node->has_dynamic_shape() && !IsDynamic(device_tensor->GetShapeVector())) {
     return;
   }
 
@@ -1421,7 +1421,7 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
 
     auto kernel_tensor = AnfAlgo::CreateKernelTensor(
       nullptr, output_addr->GetSize(), kernel::GetFormatFromStrToEnum(output_addr->format()), output_addr->type_id(),
-      output_addr->host_shape(), kAscendDevice, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID));
+      output_addr->GetShapeVector(), kAscendDevice, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID));
     kernel_tensor->SetType(output_kernel_tensor->GetType());
     kernel_tensor->SetShape(output_kernel_tensor->GetShape());
     kernel_tensor->set_stream_id(output_addr->stream_id());
@@ -1446,6 +1446,7 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
                     << ", output node:" << output_node->fullname_with_scope() << " output index:" << idx
                     << " in funcgraph:" << func_graph->ToString();
       output_addr->Swap(tensor_device_address.get());
+      kernel_tensor->set_managed_by_somas(output_kernel_tensor->managed_by_somas());
     }
 
     MS_LOG(DEBUG) << "Create device tensor:" << tensor_device_address << ", size: " << kernel_tensor->size()
@@ -1453,7 +1454,7 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
                   << ", output node:" << output_node->fullname_with_scope() << " output index:" << idx
                   << ", origin output device tensor: " << output_addr;
 
-    tensor_device_address->set_host_shape(out_tensor->shape());
+    tensor_device_address->SetShapeVector(out_tensor->shape());
     out_tensor->set_device_address(tensor_device_address);
     outputs->emplace_back(out_tensor);
     output_types->emplace_back(kernel_tensor->GetType());
