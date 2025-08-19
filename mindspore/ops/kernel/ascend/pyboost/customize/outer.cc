@@ -15,9 +15,9 @@
  */
 
 #include "kernel/ascend/pyboost/customize/outer.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
-#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
+#include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
 #include "mindspore/ccsrc/pyboost/auto_generate/reshape.h"
 
 namespace mindspore {
@@ -27,7 +27,7 @@ tensor::TensorPtr OuterAscendCustomize(const std::shared_ptr<OpRunner> &op, cons
                                        const TensorPtr &vec2) {
   OpRunner::InferOpOutput(op, input, vec2);
 
-  auto reshape_op = CREATE_PYBOOST_OP(Reshape, op->device_context()->device_context_key_.device_name_);
+  auto reshape_op = CREATE_PYBOOST_OP(Reshape, device::DeviceType::kAscend);
   auto real_input = reshape_op->Call(input, {-1, 1});
 
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), real_input, vec2);

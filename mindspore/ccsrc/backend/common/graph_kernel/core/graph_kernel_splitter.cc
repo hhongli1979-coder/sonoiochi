@@ -25,15 +25,17 @@
 #include "utils/anf_utils.h"
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
+#include "utils/trace_info.h"
 #include "backend/common/graph_kernel/core/graph_kernel_callback.h"
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 #include "backend/common/graph_kernel/core/graph_builder.h"
 #include "backend/common/graph_kernel/split_model/split_model_factory.h"
 #include "backend/common/graph_kernel/core/graph_kernel_splitter_rebuild.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "include/common/ir_dump/anf_ir_dump.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "ir/func_graph_flag.h"
 
 namespace mindspore::graphkernel {
 namespace {

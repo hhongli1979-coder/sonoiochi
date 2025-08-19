@@ -16,7 +16,7 @@
 
 #include "kernel/ascend/pyboost/customize/masked_scatter.h"
 #include <memory>
-#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
+#include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "kernel/ascend/pyboost/auto_generate/broadcast_to_view.h"
@@ -52,13 +52,11 @@ tensor::TensorPtr MaskedScatterAscendCustomize(const std::shared_ptr<OpRunner> &
   TensorPtr mask_tensor_bd = mask_tensor;
 
   if (input_shape != expand_shape) {
-    const auto &broadcast_to_op =
-      CREATE_PYBOOST_OP(BroadcastToView, op->device_context()->device_context_key_.device_name_);
+    const auto &broadcast_to_op = CREATE_PYBOOST_OP(BroadcastToView, device::DeviceType::kAscend);
     x_tensor_bd = broadcast_to_op->Call(x_tensor, expand_shape);
   }
   if (target_shape != expand_shape) {
-    const auto &broadcast_to_op =
-      CREATE_PYBOOST_OP(BroadcastToView, op->device_context()->device_context_key_.device_name_);
+    const auto &broadcast_to_op = CREATE_PYBOOST_OP(BroadcastToView, device::DeviceType::kAscend);
     mask_tensor_bd = broadcast_to_op->Call(mask_tensor, expand_shape);
   }
 

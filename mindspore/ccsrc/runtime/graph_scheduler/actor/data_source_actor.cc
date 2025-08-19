@@ -23,9 +23,10 @@
 #include "async/async.h"
 #include "utils/log_adapter.h"
 #include "utils/phase.h"
-#include "common/common_utils.h"
+#include "include/runtime/hardware_abstract/kernel_base/common_utils.h"
 #include "utils/ms_context.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
+#include "utils/ms_exception.h"
 
 namespace mindspore {
 namespace runtime {
@@ -262,8 +263,8 @@ void CopyHostTensorToKernelTensor(const tensor::TensorPtr &host_tensor, const ke
     }
   }
 
-  if (IsDynamic(kernel_tensor->host_shape())) {
-    kernel_tensor->set_host_shape(host_tensor->shape());
+  if (IsDynamic(kernel_tensor->GetShapeVector())) {
+    kernel_tensor->device_address()->SetShapeVector(host_tensor->shape());
   }
 }
 }  // namespace

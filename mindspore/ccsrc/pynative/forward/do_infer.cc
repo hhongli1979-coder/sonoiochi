@@ -18,14 +18,14 @@
 #include "pynative/pynative_utils.h"
 #include "frontend/operator/ops_front_infer_function.h"
 #include "pybind_api/gil_scoped_long_running.h"
-#include "debug/profiler/profiler.h"
+#include "tools/profiler/profiler.h"
 #include "include/common/pynative/common_utils.h"
 #include "mindspore/ops/op_def/nn_op_name.h"
 #include "ops/ops_frontend_func_impl.h"
 #include "ops/infer_info/infer_info_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 #include "include/common/utils/tensor_py.h"
-#include "pipeline/jit/ps/static_analysis/prim_utils.h"
+#include "frontend/jit/ps/static_analysis/prim_utils.h"
 
 namespace mindspore {
 namespace pynative {

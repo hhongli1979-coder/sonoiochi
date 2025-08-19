@@ -21,9 +21,11 @@
 #include <memory>
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "utils/ms_context.h"
+#include "utils/anf_utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_info.h"
 #include "include/common/utils/anfalgo.h"
-#include "common/common_utils.h"
+#include "include/runtime/hardware_abstract/kernel_base/common_utils.h"
 #include "kernel/graph_kernel/fake_abstract_shape.h"
 #include "kernel/framework_utils.h"
 #include "backend/common/graph_kernel/convert_input_and_attr.h"

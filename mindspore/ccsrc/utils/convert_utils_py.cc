@@ -29,14 +29,14 @@
 #include "abstract/abstract_value.h"
 #include "abstract/abstract_function.h"
 #include "abstract/utils.h"
-#include "pipeline/jit/ps/parse/parse_base.h"
-#include "pipeline/jit/ps/parse/resolve.h"
+#include "frontend/jit/ps/parse/parse_base.h"
+#include "frontend/jit/ps/parse/resolve.h"
 #include "ir/value.h"
 #include "ir/anf.h"
 #include "ir/tensor.h"
 #include "ir/param_info.h"
 #include "ir/tensor_new.h"
-#include "frontend/ir/base_ref_py.h"
+#include "frontend/operator/base_ref_py.h"
 #include "ir/dtype/tensor_type.h"
 #include "utils/ms_context.h"
 #include "include/common/fallback.h"
@@ -184,6 +184,7 @@ py::object COOTensorToPyData(const tensor::COOTensorPtr &coo_tensor) {
 
 py::object TensorToPyData(const tensor::TensorPtr &tensor, const AbstractBasePtr &abs) {
   MS_EXCEPTION_IF_NULL(tensor);
+  tensor->set_need_pipeline_sync(true);
   auto scalar_obj = CheckAndConvertToScalar(tensor, abs);
   if (!py::isinstance<py::none>(scalar_obj)) {
     return scalar_obj;

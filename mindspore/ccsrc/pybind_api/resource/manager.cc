@@ -19,11 +19,11 @@
 #include <memory>
 #include <map>
 
-#include "pipeline/jit/ps/executor/executor_py.h"
-#include "pipeline/jit/ps/executor/graph_executor_py.h"
-#include "pipeline/jit/ps/pass.h"
-#include "pipeline/jit/ps/executor/jit_executor_py.h"
-#include "pipeline/jit/ps/parse/data_converter.h"
+#include "frontend/jit/ps/executor/executor_py.h"
+#include "frontend/jit/ps/executor/graph_executor_py.h"
+#include "frontend/jit/ps/pass.h"
+#include "frontend/jit/ps/executor/jit_executor_py.h"
+#include "frontend/jit/ps/parse/data_converter.h"
 #include "pynative/pynative_execute.h"
 #include "pynative/op_function/converter.h"
 #include "frontend/optimizer/ad/dfunctor.h"
@@ -40,24 +40,25 @@
 #include "utils/llm_manager.h"
 #include "include/common/utils/comm_manager.h"
 #include "utils/interpret_node_recorder.h"
-#include "include/common/debug/dump_proto.h"
-#include "pipeline/jit/ps/fallback.h"
-#include "pipeline/jit/ps/debug/trace.h"
-#include "backend/common/session/session_factory.h"
+#include "include/common/ir_dump/dump_proto.h"
+#include "frontend/jit/ps/fallback.h"
+#include "frontend/jit/ps/debug/trace.h"
+#include "frontend/jit/ps/pipeline.h"
+#include "backend/common/kernel_graph/session_factory.h"
 #include "backend/backend_manager/backend_manager.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "runtime/graph_scheduler/execution_order_check/kernel_cache.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/graph_scheduler/pipeline/runtime_pipeline.h"
-#include "debug/profiler/profiler.h"
+#include "tools/profiler/profiler.h"
 #include "include/backend/distributed/collective/collective_manager.h"
-#include "debug/profiler/profiling.h"
+#include "tools/profiler/profiling.h"
 #include "include/backend/debug/tft_adapter/tft_wait_sem.h"
 #include "kernel/graph_kernel/graph_kernel_builder_manager.h"
 #include "kernel/graph_kernel_info.h"
-#include "include/backend/data_queue/data_queue_mgr.h"
+#include "include/runtime/hardware_abstract/data_queue/data_queue_mgr.h"
 #include "include/common/symbol_engine/symbol_engine_impl.h"
-#include "pipeline/jit/ps/pass_config.h"
+#include "frontend/jit/ps/pass_config.h"
 
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "abstract/abstract_value.h"
@@ -71,12 +72,12 @@
 #include "include/backend/distributed/ps/ps_context.h"
 #endif
 #ifdef ENABLE_DUMP_IR
-#include "debug/rdr/graph_recorder.h"
+#include "tools/rdr/graph_recorder.h"
 #include "include/common/debug/rdr/recorder_manager.h"
 #include "ir/cell.h"
 #endif
 
-#include "frontend/ir/py_execute_py.h"  // Only include one-time in the whole project.
+#include "frontend/operator/py_execute_py.h"  // Only include one-time in the whole project.
 #include "mindspore/ccsrc/pynative/op_function/auto_generate/tensor_func_utils.h"
 #include "backend/common/somas/somas.h"
 #include "include/common/utils/pyobj_manager.h"
@@ -164,6 +165,11 @@ void ClearResPart2() {
   // for GE, HcclCommDestroy should after RemoveGraph in ClearGraphWrapper in ClearDeviceContexts
   (void)distributed::collective::CollectiveManager::instance()->Finalize();
   MS_LOG(INFO) << "End clear CollectiveManager.";
+
+  MS_LOG(INFO) << "Start clear ClusterContext...";
+  // ClusterContext should be finalized only after all communication groups have been cleared.
+  pipeline::FinalizeCluster();
+  MS_LOG(INFO) << "End clear ClusterContext.";
 
   MS_LOG(INFO) << "Start clear AnalysisResultCacheMgr...";
   abstract::AnalysisResultCacheMgr::GetInstance().Clear();

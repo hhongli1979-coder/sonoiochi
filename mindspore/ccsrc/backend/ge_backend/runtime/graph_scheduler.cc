@@ -24,12 +24,12 @@
 #include "backend/ge_backend/runtime/actor/profiler_actor.h"
 #include "backend/ge_backend/runtime/actor/recorder_actor.h"
 #include "backend/ge_backend/runtime/graph_scheduler.h"
-#include "include/common/runtime_conf/runtime_conf.h"
-#include "include/common/runtime_conf/thread_bind_core.h"
-#include "debug/profiler/profiler.h"
+#include "include/runtime/utils/runtime_conf/runtime_conf.h"
+#include "include/runtime/utils/runtime_conf/thread_bind_core.h"
+#include "tools/profiler/profiler.h"
 #include "actor/actormgr.h"
 #include "async/async.h"
-#include "common/device_address.h"
+#include "include/runtime/hardware_abstract/kernel_base/device_address.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/parallel_context.h"
@@ -40,7 +40,7 @@
 #include "utils/ms_context.h"
 #include "utils/profile.h"
 #include "utils/phase.h"
-#include "common/common_utils.h"
+#include "include/runtime/hardware_abstract/kernel_base/common_utils.h"
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
 #include "include/common/utils/signal_util.h"
 #endif
@@ -50,7 +50,7 @@
 #ifndef ENABLE_SECURITY
 #include "backend/ge_backend/dump/hook_debugger.h"
 #endif
-#include "debug/profiler/profiling.h"
+#include "tools/profiler/profiling.h"
 #include "include/common/debug/common.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "utils/file_utils.h"
@@ -58,6 +58,7 @@
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
 #include "utils/numa_interface.h"
 #endif
+#include "utils/ms_exception.h"
 
 namespace mindspore {
 namespace ge_backend {
@@ -1457,7 +1458,7 @@ void GraphScheduler::PersistDeviceTensorForValueNode(const AnfNodePtr &value_nod
 
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {value_node, 0}, nullptr, device_tensor->GetSize(), device_tensor->format(), device_tensor->type_id(),
-      device_tensor->host_shape(), device_name, device_id);
+      device_tensor->GetShapeVector(), device_name, device_id);
     kernel_tensor->set_stream_id(device_tensor->stream_id());
     auto other_type_device_tensor = kernel_tensor->device_address().get();
     MS_EXCEPTION_IF_NULL(other_type_device_tensor);
@@ -1509,7 +1510,7 @@ void GraphScheduler::PersistDeviceTensorForParameter(const AnfNodePtr &parameter
 
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {parameter, 0}, nullptr, device_tensor->GetSize(), device_tensor->format(), device_tensor->type_id(),
-      device_tensor->host_shape(), device_name, device_id);
+      device_tensor->GetShapeVector(), device_name, device_id);
     kernel_tensor->set_stream_id(device_tensor->stream_id());
     auto other_type_device_tensor = kernel_tensor->device_address().get();
     if (front_node->isa<ValueNode>()) {
@@ -1567,19 +1568,21 @@ void GraphScheduler::PersistDeviceTensorForRootGraphControlNode(const GraphCompi
         << "#dmsg#Runtime error info:#dmsg#Device tensor store does not support tuple type, node:"
         << backend_node->DebugString() << " index:" << index;
     }
-    auto sub_device_tensor = AnfAlgo::GetMutableOutputAddr(backend_node, index, false);
+    auto sub_kernel_tensor = AnfAlgo::GetOutputKernelTensor(backend_node, index, false);
+    MS_EXCEPTION_IF_NULL(sub_kernel_tensor);
+    auto sub_device_tensor = sub_kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(sub_device_tensor);
 
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {backend_node, index}, nullptr, sub_device_tensor->GetSize(), sub_device_tensor->format(),
-      sub_device_tensor->type_id(), sub_device_tensor->host_shape(), device_name, device_id);
+      sub_device_tensor->type_id(), sub_device_tensor->GetShapeVector(), device_name, device_id);
     kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(backend_node));
     auto new_device_tensor = kernel_tensor->device_address().get();
     MS_EXCEPTION_IF_NULL(new_device_tensor);
     new_device_tensor->SetNodeIndex(backend_node, index);
     new_device_tensor->set_is_ptr_persisted(sub_device_tensor->is_ptr_persisted());
     new_device_tensor->set_from_persistent_mem(true);
-    new_device_tensor->set_user_data(sub_device_tensor->user_data());
+    kernel_tensor->set_user_data(sub_kernel_tensor->user_data());
 
     SchedulerHelper::AddDeviceTensorStore(root_graph_parameter, kernel_tensor);
     MS_LOG(INFO) << "Add device tensor store by root graph parameter:" << root_graph_parameter->fullname_with_scope()

@@ -15,10 +15,10 @@
  */
 
 #include "kernel/ascend/pyboost/customize/log_softmax_ext.h"
-#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
+#include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
-#include "runtime/device/device_address_utils.h"
+#include "runtime/graph_scheduler/device_address_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -52,8 +52,7 @@ tensor::TensorPtr LogSoftmaxExtAscendCustomize(const std::shared_ptr<OpRunner> &
   auto new_tensor = input_tensor;
   if (dtype.has_value()) {
     auto dtype_value = static_cast<TypeId>(GetValue<int64_t>(*dtype));
-    new_tensor =
-      PyBoostUtils::CastTensor(input_tensor, dtype_value, op->device_context()->device_context_key_.device_name_);
+    new_tensor = PyBoostUtils::CastTensor(input_tensor, dtype_value, device::DeviceType::kAscend);
   }
 
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), new_tensor);

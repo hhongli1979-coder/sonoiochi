@@ -17,13 +17,6 @@
     :exclude-members: infer_value, infer_shape, infer_dtype, target
     :members:
 
-{% elif fullname in ["mindspore.experimental.es.EsEmbeddingLookup","mindspore.experimental.es.ESEmbeddingSmallTableLookup"] %}
-{{ fullname | underline }}
-
-.. autoclass:: {{ name }}
-    :exclude-members: construct
-    :members:
-
 {% elif "mindspore.experimental.optim" in fullname and "lr_scheduler" not in fullname and objname[0].istitle() %}
 {{ fullname | underline }}
 
@@ -79,6 +72,20 @@
 
 .. autoclass:: {{ name }}
     :exclude-members: infer_value, infer_shape, infer_dtype
+    :members:
+
+{% elif fullname=="mindspore.runtime.PluggableAllocator" %}
+{{ fullname | underline }}
+
+.. autoclass:: {{ name }}
+    :exclude-members: alloc_fn_ptr, free_fn_ptr
+    :members:
+
+{% elif fullname=="mindspore.runtime.MemPool" %}
+{{ fullname | underline }}
+
+.. autoclass:: {{ name }}
+    :exclude-members: allocator
     :members:
 
 {% elif fullname=="mindspore.train.TrainFaultTolerance" %}
