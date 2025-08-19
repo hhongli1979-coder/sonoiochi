@@ -111,7 +111,11 @@ def __convert_python(obj, to_numpy, _do_copy):
         if to_numpy:
             return np.array(obj, copy=_do_copy)
         if _do_copy:
+            if np.issubdtype(np.asarray(obj).dtype, np.str_):  # don't convert np.str_ to ms.Tensor
+                return np.asarray(obj)
             return Tensor(np.asarray(obj))
+        if np.issubdtype(np.asarray(obj).dtype, np.str_):  # don't convert np.str_ to ms.Tensor
+            return np.asarray(obj)
         return Tensor.from_numpy(np.asarray(obj))
     if isinstance(obj, dict):
         return {key: __convert_python(val, to_numpy, _do_copy) for key, val in obj.items()}
@@ -138,7 +142,11 @@ def _transform_md_to_tensor(t, _do_copy):
         return __convert_python(t.as_python(), False, _do_copy)
     array = t.as_array()
     if _do_copy:
+        if np.issubdtype(array.dtype, np.str_):  # don't convert np.str_ to ms.Tensor
+            return array
         return Tensor(array)
+    if np.issubdtype(array.dtype, np.str_):  # don't convert np.str_ to ms.Tensor
+        return array
     return Tensor.from_numpy(array)
 
 
