@@ -18,6 +18,9 @@
 #include <functional>
 #include <optional>
 #include "ms_extension/all.h"
+#include "graph/module.h"
+
+
 
 namespace ms::pynative {
 using AclnnLaunchFunc = std::function<void(mindspore::device::DeviceContext *, size_t)>;
@@ -86,12 +89,14 @@ ms::Tensor npu_abs_reduce_sum(const ms::Tensor &x, std::optional<std::vector<int
 }
 }  // namespace mindspore
 
+
 auto pyboost_npu_abs_reduce_sum(const ms::Tensor &x, std::optional<std::vector<int64_t>> axis, bool keepdims,
                                 std::optional<int64_t> dtype) {
   return ms::pynative::PyboostRunner::Call<1>(mindspore::npu_abs_reduce_sum, x, axis, keepdims, dtype);
 }
 
-PYBIND11_MODULE(MS_EXTENSION_NAME, m) {
+MS_CUSTOM_OPS_EXTENSION_MODULE(m) {
   m.def("npu_abs_reduce_sum", &pyboost_npu_abs_reduce_sum, "Abs and aclnnReduceSum", pybind11::arg("x"),
         pybind11::arg("axis") = std::nullopt, pybind11::arg("keepdims") = false, pybind11::arg("dtype") = std::nullopt);
 }
+
