@@ -140,13 +140,11 @@ static PyObject *StoragePy_Resize_(PyObject *self, PyObject *number_arg) {
 
   int64_t newsize = PyLong_AsLong(number_arg);
   auto device_type = storage.device();
-  if (device_type == "Ascend") {
+  if (device_type == "Ascend" || device_type == "CPU") {
     // ToDo: inplement resize
     storage.get_mutable_storage_base()->InplaceReSize(newsize);
   } else if (device_type == "GPU") {
     MS_LOG(EXCEPTION) << "Current Storage only support NPU, but got GPU!";
-  } else {
-    MS_LOG(EXCEPTION) << "Current Storage only support NPU, but got CPU!";
   }
   Py_INCREF(self);
   return self;
