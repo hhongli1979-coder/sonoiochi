@@ -34,6 +34,8 @@
 #include "utils/ordered_set.h"
 #include "utils/compile_config.h"
 
+#define EXPERIMENT_A5
+
 namespace mindspore {
 template <typename T>
 struct is_shared_ptr : public std::false_type {};
