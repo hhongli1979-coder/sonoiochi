@@ -31,7 +31,7 @@ bool DeviceContext::initialized() const {
 }
 
 bool DeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t stream_id) const {
-  // MS_LOG(WARNING) << "DeviceResManager::AllocateMemory enter...";
+  MS_LOG(WARNING) << "device_context.cc DeviceResManager::AllocateMemory enter...";
   MS_EXCEPTION_IF_NULL(address);
   if (address->GetPtr() != nullptr) {
     MS_LOG(ERROR) << "Memory leak detected in device address:" << address->ToString();
@@ -44,8 +44,9 @@ bool DeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t st
   const auto &allocator = address->allocator();
   void *device_ptr = nullptr;
   if (allocator != nullptr) {
-    // MS_LOG(WARNING) << "DeviceResManager::AllocateMemory allocator is not null.";
+    MS_LOG(WARNING) << "DeviceResManager::AllocateMemory allocator is not null.";
     device_ptr = allocator->Alloc(address->GetSize(), stream_id);
+    MS_LOG(WARNING) << "DeviceResManager::AllocateMemory.device_ptr:" << device_ptr;
   } else {
     device_ptr = AllocateMemory(address->GetSize(), stream_id);
   }
@@ -61,6 +62,7 @@ bool DeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t st
 }
 
 void DeviceResManager::FreeMemory(DeviceAddress *const &address) const {
+  MS_LOG(WARNING) << "DeviceResManager::FreeMemory enter.address ptr:" << address->GetPtr();
   MS_EXCEPTION_IF_NULL(address);
   if (address->GetPtr() == nullptr) {
     MS_LOG(EXCEPTION) << "Device ptr is null in device address:" << address << " to release!";

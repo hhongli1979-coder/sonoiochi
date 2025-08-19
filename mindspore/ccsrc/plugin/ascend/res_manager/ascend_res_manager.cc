@@ -340,6 +340,7 @@ void *PinMemoryAllocator::Alloc(size_t size, uint32_t) {
 }
 
 bool PinMemoryAllocator::Free(void *address_ptr) {
+  MS_LOG(WARNING) << "PinMemoryAllocator::Free enter.address_ptr:" << address_ptr;
   MS_EXCEPTION_IF_NULL(swap_manager_);
   swap_manager_->FreeHostMemory(address_ptr);
   return true;

@@ -1185,7 +1185,7 @@ static PyMethodDef Tensor_methods[] = {
                                     >>> a = np.ones((2, 3))
                                     >>> t = mindspore.Tensor.from_numpy(a)
                                 )mydelimiter"},
-  {"pin_memory", TensorPython_pin_memory, METH_NOARGS, "Create a Tensor in pin memory."},
+  {"pin_memory", TensorPython_pin_memory, METH_VARARGS, "Create a Tensor in pin memory."},
   {"is_pinned", TensorPython_is_pinned, METH_NOARGS, "Check a Tensor whether use pin memory."},
   {"setitem_index_info", TensorIndex_setitem_index_info, METH_STATIC | METH_VARARGS, "Set item index information."},
   {"getitem_index_info", TensorIndex_getitem_index_info, METH_STATIC | METH_VARARGS, "Get item index information."},

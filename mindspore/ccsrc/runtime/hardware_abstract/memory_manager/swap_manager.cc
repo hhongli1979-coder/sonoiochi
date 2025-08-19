@@ -61,6 +61,7 @@ std::vector<void *> SwapManager::AllocDeviceContinuousMem(const std::vector<size
 }
 
 void SwapManager::FreeDeviceMemory(void *ptr) {
+  MS_LOG(WARNING) << "SwapManager::FreeDeviceMemory enter.ptr:" << ptr;
   MS_EXCEPTION_IF_NULL(device_memory_pool_);
   device_memory_pool_->FreeTensorMem(ptr);
 }
@@ -71,6 +72,7 @@ void *SwapManager::AllocHostMemory(size_t size) {
 }
 
 void SwapManager::FreeHostMemory(void *ptr) {
+  MS_LOG(WARNING) << "SwapManager::FreeHostMemory enter.ptr:" << ptr;
   MS_EXCEPTION_IF_NULL(pin_mem_pool_);
   pin_mem_pool_->FreeTensorMem(ptr);
 }

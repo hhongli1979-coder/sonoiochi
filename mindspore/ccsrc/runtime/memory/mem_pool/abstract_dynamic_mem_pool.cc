@@ -615,19 +615,23 @@ std::vector<DeviceMemPtr> AbstractDynamicMemPool::AllocContinuousTensorMem(const
 
 // The main program entry of memory free.
 void AbstractDynamicMemPool::FreeTensorMem(const DeviceMemPtr &device_addr) {
+  MS_LOG(WARNING) << "AbstractDynamicMemPool::FreeTensorMem enter.device_addr:" << device_addr;
   LockGuard lock(lock_);
   (void)DoFreeTensorMem(device_addr);
 }
 
 // The main program entry of memory free.
 bool AbstractDynamicMemPool::DoFreeTensorMem(const DeviceMemPtr &device_addr) {
+  MS_LOG(WARNING) << "AbstractDynamicMemPool::DoFreeTensorMem enter.device_addr:" << device_addr;
   void *addr = device_addr;
   auto &&it = addr_mem_buf_allocators_.find(device_addr);
   if (MS_LIKELY(it != addr_mem_buf_allocators_.end())) {
+    MS_LOG(WARNING) << "AbstractDynamicMemPool::DoFreeTensorMem.find device_address.";
     auto allocator = it->second.second;
     auto mem_buf = it->second.first;
     auto free_size = mem_buf->size_;
     if (MS_LIKELY(allocator->Free(mem_buf))) {
+      MS_LOG(WARNING) << "AbstractDynamicMemPool::DoFreeTensorMem.allocate free.";
       mem_stat_.used_size_ -= free_size;
       (void)addr_mem_buf_allocators_.erase(it);
       return true;

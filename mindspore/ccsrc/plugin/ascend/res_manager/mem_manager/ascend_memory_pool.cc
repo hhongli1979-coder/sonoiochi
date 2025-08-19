@@ -575,6 +575,8 @@ AbstractAscendMemoryPoolSupportPtr AscendMemoryPool::instance_ = nullptr;
 AbstractAscendMemoryPoolSupportPtr AscendMemoryPool::enhanced_instance_ = nullptr;
 
 AbstractAscendMemoryPoolSupport &AscendMemoryPool::GetInstance() {
+  MS_LOG(WARNING) << "AbstractAscendMemoryPoolSupport &AscendMemoryPool::GetInstance enter.UseOldMemoryPool:" << UseOldMemoryPool()
+                  << ", UseEnhancedMemoryPool:" << UseEnhancedMemoryPool();
   static std::once_flag flag;
   std::call_once(flag, [&]() {
     if (UseOldMemoryPool()) {
