@@ -126,12 +126,12 @@ std::vector<GradLoadInfo> CollectGradLoadInfo(const FuncGraphManagerPtr &mng, co
       continue;
     }
     auto iter = std::find(topo_cnode.begin(), topo_cnode.end(), detach_node);
-    if (iter == topo_cnode.end() || std::distance(iter, topo_cnode.end()) < 11) {
+    if (iter == topo_cnode.end() || std::distance(iter, topo_cnode.end()) < 5) {
       MS_LOG(ERROR) << "Failed to find GradLoad position for node: " << node->DebugString();
       (void)grad_info_list.emplace_back(GradLoadInfo{node, nullptr});
       continue;
     }
-    auto cur_iter = iter + 10;
+    auto cur_iter = iter + 4;
     while (cur_iter != topo_cnode.end() && !IsValidGradLoadPositionNode(*cur_iter)) {
       cur_iter++;
     }
@@ -372,28 +372,9 @@ AnfNodePtrList AddDetachAfterLastForwardUsers(const FuncGraphManagerPtr &mng, co
     if (topo_user_list.size() == 1) {
       depend_node = NewValueNode(kNone);
     } else {
-      AnfNodePtrList depend_nodes_input{NewValueNode(prim::kPrimMakeTuple)};
-      for (const auto &user : topo_user_list) {
-        auto user_node = user.second;
-        if (user_node == last_user_cnode) {
-          continue;
-        }
-        auto user_cnode = user_node->cast<CNodePtr>();
-        MS_EXCEPTION_IF_NULL(user_cnode);
-        if (user_cnode->func_graph() != cur_fg) {
-          MS_LOG(ERROR) << "Unexpected graph not match for user_cnode: " << user_cnode->DebugString();
-          continue;
-        }
-        // todo: tmp fix different types of return node.
-        (void)depend_nodes_input.emplace_back(user_cnode);
-        break;
-      }
-      // todo: tmp fix different types of return node.
-      if (depend_nodes_input[0]->abstract() != nullptr && depend_nodes_input[0]->abstract()->isa<abstract::AbstractTensor>()) {
-        depend_node = cur_fg->NewCNode(depend_nodes_input);
-      } else {
-        depend_node = NewValueNode(kNone);
-      }
+      auto depend_iter = topo_user_list.rbegin();
+      ++depend_iter;
+      depend_node = (*depend_iter).second;
     }
     auto detach_node = CreateDetachNode(cur_fg, cur_node, depend_node, NewValueNode(false));
     (void)detach_nodes.emplace_back(detach_node);
@@ -943,6 +924,7 @@ void EraseUselessActivationRemoteMemoryNodes(const FuncGraphManagerPtr &mng, con
 }
 
 void AddLoadNodeForLossGradInput(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph) {
+  DumpIR("before_add_loss_nodes.ir", func_graph);
   const bool enable_remote_connection = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "2";
   if (!enable_remote_connection) {
     return;
@@ -954,9 +936,20 @@ void AddLoadNodeForLossGradInput(const FuncGraphManagerPtr &mng, const FuncGraph
     MS_LOG(INFO) << "No forward_to_remote_nodes, no need to connect.";
     return;
   }
+  const AnfNodePtrList &topo_nodes = mindspore::TopoSort(func_graph->get_return(), SuccDeeperSimple);
+  AnfNodePtrList topo_cnode;
+  for (const auto &node : topo_nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    (void)topo_cnode.emplace_back(node);
+  }
   auto tr = mng->Transact();
   for (const auto &to_remote_node : forward_to_remote_nodes) {
     const auto &node_users = mng->node_users()[to_remote_node];
+    AnfNodePtr nearest_loss_load_node = nullptr;
+    int nearest_distance = INT_MAX;
+    std::vector<std::pair<AnfNodePtr, int>> replace_users;
     for (const auto &node_user : node_users) {
       auto cur_node = node_user.first;
       auto cur_cnode = cur_node->cast<CNodePtr>();
@@ -967,19 +960,51 @@ void AddLoadNodeForLossGradInput(const FuncGraphManagerPtr &mng, const FuncGraph
       if (IsLoadNode(cur_cnode)) {
         continue;
       }
-      auto cur_fg = cur_cnode->func_graph();
-      MS_EXCEPTION_IF_NULL(cur_fg);
-      MS_LOG(ERROR) << "Found loss load bprop node: " << cur_node->DebugString();
-      auto depend_node = NewValueNode(kNone);
-      depend_node->set_abstract(kNone->ToAbstract());
-      auto sync_node = NewValueNode(false);
-      sync_node->set_abstract(std::make_shared<abstract::AbstractScalar>(false));
-      auto load_node = CreateLoadNode(cur_fg, to_remote_node, depend_node, sync_node);
-      load_node->set_abstract(to_remote_node->abstract());
-      tr.SetEdge(cur_cnode, node_user.second, load_node);
+      auto cur_iter = std::find(topo_cnode.begin(), topo_cnode.end(), cur_node);
+      auto cur_distance = std::distance(topo_cnode.begin(), cur_iter);
+      if (nearest_loss_load_node == nullptr || cur_distance < nearest_distance) {
+        nearest_loss_load_node = cur_cnode;
+        nearest_distance = cur_distance;
+      }
+      (void)replace_users.emplace_back(node_user);
     }
+    if (nearest_loss_load_node == nullptr) {
+      continue;
+    }
+    auto to_remote_iter = std::find(topo_cnode.begin(), topo_cnode.end(), to_remote_node);
+    auto to_remote_distance = std::distance(topo_cnode.begin(), to_remote_iter);
+    if (nearest_distance - to_remote_distance < 30) {
+      MS_LOG(ERROR) << "Erase nearby to_remote node, distance: " << (nearest_distance - to_remote_distance);
+      auto real_data_node = to_remote_node->cast<CNodePtr>()->input(1);
+      tr.Replace(to_remote_node, real_data_node);
+      continue;
+    }
+    MS_LOG(ERROR) << "Found loss load bprop node: " << nearest_loss_load_node->DebugString();
+    auto middle_distance = (nearest_distance - to_remote_distance)/2;
+    auto position_node = *(to_remote_iter + middle_distance);
+    MS_EXCEPTION_IF_NULL(position_node);
+    auto position_cnode = position_node->cast<CNodePtr>();
+    if (position_cnode->func_graph() != nearest_loss_load_node->func_graph()) {
+      MS_LOG(EXCEPTION) << "Not in same graph for position_cnode: " << position_cnode->DebugString()
+                        << " and nearest_loss_load_node: " << nearest_loss_load_node->DebugString();
+    }
+    auto cur_fg = nearest_loss_load_node->func_graph();
+    MS_EXCEPTION_IF_NULL(cur_fg);
+    auto depend_node = NewValueNode(kNone);
+    depend_node->set_abstract(kNone->ToAbstract());
+    auto sync_node = NewValueNode(false);
+    sync_node->set_abstract(std::make_shared<abstract::AbstractScalar>(false));
+    auto load_node = CreateLoadNode(cur_fg, to_remote_node, depend_node, sync_node);
+    load_node->set_abstract(to_remote_node->abstract());
+    for (const auto replace_user : replace_users) {
+      tr.SetEdge(replace_user.first, replace_user.second, load_node);
+    }
+    auto new_position_node = cur_fg->NewCNode({NewValueNode(prim::kPrimDepend), position_node, load_node});
+    new_position_node->set_abstract(position_node->abstract());
+    tr.Replace(position_node, new_position_node);
   }
   tr.Commit();
+  DumpIR("after_add_loss_nodes.ir", func_graph);
 }
 }  // namespace remote_memory
 }  // namespace mindspore
