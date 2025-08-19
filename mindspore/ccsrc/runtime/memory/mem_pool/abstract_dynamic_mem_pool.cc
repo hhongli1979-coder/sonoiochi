@@ -496,6 +496,9 @@ DeviceMemPtr AbstractDynamicMemPool::AllocTensorMem(size_t size, bool from_persi
   }
 
   (void)addr_mem_buf_allocators_.emplace(mem_buf_allocator.first->addr_, mem_buf_allocator);
+  MS_LOG(WARNING) << "Alloc tensor mem, size : " << align_size << ", from_persistent_mem : " << from_persistent_mem
+                  << ", stream_id : " << stream_id << "\n mem buf info : " << mem_buf_allocator.second->DumpStateInfo()
+                  << ".";
   return mem_buf_allocator.first->addr_;
 }
 
@@ -1010,7 +1013,7 @@ void SplitAndDumpLog(const std::string &log_str) {
   size_t count = 0;
   const size_t max_count = 1000;
   while (token && (count++ < max_count)) {
-    MS_LOG(INFO) << token;
+    MS_LOG(WARNING) << token;
 #ifdef _MSC_VER
     token = strtok_s(NULL, delim, &next_token);
 #else
