@@ -18,7 +18,7 @@
 #include <memory>
 #include <algorithm>
 #include <functional>
-#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
+#include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
 #include "mindspore/ccsrc/pyboost/op_register.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -33,7 +33,7 @@ void FlattenExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const Tensor
   OpRunner::InferOpOutput(op, input_x_tensor, start_dim, end_dim);
   const ShapeVector &output_shape = op->output_value_simple_info()->shape_vector_[0];
   auto new_shape = output_shape;
-  auto reshape_op = CREATE_PYBOOST_OP(Reshape, op->device_context()->device_context_key_.device_name_);
+  auto reshape_op = CREATE_PYBOOST_OP(Reshape, device::DeviceType::kAscend);
   reshape_op->Call(input_x_tensor, new_shape);
   op->set_outputs(reshape_op->outputs());
   MS_LOG(DEBUG) << op->primitive()->name() << " Call end";

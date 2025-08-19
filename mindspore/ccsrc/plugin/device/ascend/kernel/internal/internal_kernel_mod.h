@@ -20,16 +20,16 @@
 #include <vector>
 #include <string>
 
-#include "common/kernel.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel.h"
 #include "include/internal.h"
 #include "plugin/device/ascend/kernel/internal/tiling_mem_mgr.h"
-#include "common/ms_factory.h"
+#include "include/runtime/hardware_abstract/kernel_base/ms_factory.h"
 
 #include "plugin/device/ascend/kernel/internal/internal_tiling_cache.h"
 #include "plugin/device/ascend/kernel/internal/internal_spinlock.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_in_out_map.h"
 #include "plugin/device/ascend/kernel/internal/internal_helper.h"
-#include "debug/profiler/profiling.h"
+#include "tools/profiler/profiling.h"
 
 namespace mindspore {
 namespace kernel {

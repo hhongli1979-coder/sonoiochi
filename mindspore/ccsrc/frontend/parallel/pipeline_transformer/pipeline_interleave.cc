@@ -61,6 +61,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_u.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_v.h"
+#include "ir/func_graph_flag.h"
 
 namespace mindspore {
 namespace parallel {
@@ -758,6 +759,7 @@ void PipelineInterleave::InsertSendReceiveForParameter(const AnfNodePtr &param, 
   recv->AddPrimalAttr(CHUNK, MakeValue(chunk));
   recv->AddPrimalAttr(STAGE, MakeValue(dst_stage));
   recv->AddPrimalAttr(ORDER, MakeValue(order));
+  recv->AddPrimalAttr(FREEZE, MakeValue(is_freeze));
   manager_->SetEdge(node, index, recv);
 }
 
@@ -990,7 +992,7 @@ void PipelineInterleave::InsertSendReceive(const AnfNodePtr &node, const AnfNode
   send->AddPrimalAttr(ORDER, MakeValue(order));
   send->AddPrimalAttr(V_SHAPE, MakeValue(is_v_shape));
 
-  auto is_freeze = IsFreezedGradGraph(node);
+  auto is_freeze = IsFreezedGradGraph(node) || IsFreezedGradGraph(user_node);
   send->AddPrimalAttr(FREEZE, MakeValue(is_freeze));
 
   attr_rank = std::make_pair(SRC_RANK, MakeValue(node_stage));

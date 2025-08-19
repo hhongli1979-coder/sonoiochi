@@ -18,10 +18,10 @@
 #include <algorithm>
 #include <string>
 #include "utils/stream_guard.h"
-#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
-#include "runtime/device/device_address_utils.h"
+#include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
+#include "runtime/graph_scheduler/device_address_utils.h"
 #include "kernel/ascend/opapi/aclnn/custom_aclnn_utils.h"
-#include "include/common/runtime_conf/runtime_conf.h"
+#include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "runtime/pynative/op_runner.h"
 #include "mindspore/ops/kernel/ascend/opapi/aclnn/custom_aclnn_utils.h"
 #include "mindspore/ops/kernel/ascend/pyboost/customize/custom_launch_aclnn.h"
@@ -108,7 +108,7 @@ class CustomAclnnOp : public OpRunner {
 void CustomLaunchAclnnImpl(const std::string &aclnn_name, const ValuePtrList &inputs,
                            const tensor::TensorPtrList &outputs) {
   auto p = std::make_shared<Primitive>("CustomLaunchAclnn");
-  auto op = std::make_shared<CustomAclnnOp>(p, runtime::OpRunner::GetDeviceContext("Ascend"));
+  auto op = std::make_shared<CustomAclnnOp>(p, runtime::OpRunner::GetDeviceContext(device::DeviceType::kAscend));
   op->set_stream_id(CurrentStream::id());
 
   tensor::TensorPtrList input_tensors;

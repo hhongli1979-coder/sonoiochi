@@ -19,7 +19,7 @@
 #include "plugin/device/cpu/kernel/pyexecute/py_execute_cpu_kernel.h"
 #include "abstract/utils.h"
 #include "runtime/graph_scheduler/actor/output_actor.h"
-#include "runtime/device/res_manager/utils/utils.h"
+#include "runtime/hardware_abstract/utils.h"
 #include "utils/log_adapter.h"
 #include "include/common/utils/python_adapter.h"
 #include "mindspore/core/include/ir/tensor_new.h"
@@ -84,10 +84,10 @@ size_t SwitchActor::GetIndex(const OpContext<KernelTensor> *const context) const
   int64_t index = 0;
   char buf[kMaxSwitchCondSize] = {0};
   ShapeVector host_shape;
-  if (device_tensor->user_data() != nullptr && device_tensor->need_sync_user_data() &&
-      device_tensor->user_data()->has(kernel::PyExecuteOutputUserData::key)) {
+  if (input_kernel_tensors_[0]->user_data() != nullptr && input_kernel_tensors_[0]->need_sync_user_data() &&
+      input_kernel_tensors_[0]->user_data()->has(kernel::PyExecuteOutputUserData::key)) {
     const auto &user_data_obj =
-      device_tensor->user_data()->get<kernel::PyExecuteOutputUserData>(kernel::PyExecuteOutputUserData::key);
+      input_kernel_tensors_[0]->user_data()->get<kernel::PyExecuteOutputUserData>(kernel::PyExecuteOutputUserData::key);
     MS_EXCEPTION_IF_NULL(user_data_obj);
     const auto &obj = user_data_obj->obj;
     py::gil_scoped_acquire gil_acquire;

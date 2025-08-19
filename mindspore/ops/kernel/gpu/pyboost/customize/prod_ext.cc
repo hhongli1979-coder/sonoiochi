@@ -16,8 +16,8 @@
 
 #include "kernel/gpu/pyboost/customize/prod_ext.h"
 #include "kernel/gpu/pyboost/auto_generate/cast.h"
-#include "runtime/hardware/device_context_manager.h"
-#include "include/common/runtime_conf/runtime_conf.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "plugin/res_manager/gpu/device/gpu_device_manager.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
@@ -78,7 +78,7 @@ void ProdExtGPUCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &i
   if (input_tensor->data_type() != out_dtype) {
     MS_LOG(DEBUG) << "Call Cast gpu kernel, src dtype: " << TypeIdToString(input_tensor->data_type())
                   << ", dst dtype: " << TypeIdToString(out_dtype);
-    const auto &cast_op = CREATE_PYBOOST_OP(Cast, op->device_context()->device_context_key_.device_name_);
+    const auto &cast_op = CREATE_PYBOOST_OP(Cast, device::DeviceType::kGPU);
     cast_op->set_primitive(prim::kPrimCast);
     act_tensor = cast_op->Call(input_tensor, std::make_shared<Int64Imm>(out_dtype));
   }

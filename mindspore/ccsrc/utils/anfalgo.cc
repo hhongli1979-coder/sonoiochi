@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <map>
 #include <numeric>
+#include <queue>
 #include <set>
 #include <complex>
 #include "mindapi/base/shape_vector.h"
@@ -34,10 +35,13 @@
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/arithmetic_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
+#include "base/float8_e4m3fn.h"
 #include "ops_utils/op_utils.h"
 #include "ops/op_def.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
+#include "ir/tensor_new.h"
+#include "include/common/utils/convert_utils.h"
 #include "include/common/utils/utils.h"
 #include "utils/shape_utils.h"
 #include "utils/trace_base.h"
@@ -45,9 +49,9 @@
 #include "utils/phase.h"
 #include "include/common/utils/parallel_context.h"
 #include "utils/ms_context.h"
-#include "frontend/ir/primitive_py.h"
+#include "frontend/operator/primitive_py.h"
 #include "frontend/ir/tensor_py.h"
-#include "common/kernel_build_info.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_build_info.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
@@ -64,6 +68,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_u.h"
+#include "ir/func_graph_flag.h"
 
 namespace mindspore {
 namespace common {
@@ -869,6 +874,82 @@ ShapeVector GetOutputShape(const abstract::AbstractBasePtr &abstract, size_t out
   }
   return shape_vector;
 }
+
+bool CheckValidTensorTuple(const std::vector<ValuePtr> &values) {
+  if (values.empty() || values[0] == nullptr || (!values[0]->isa<tensor::Tensor>())) {
+    return false;
+  }
+  const auto &const_tensor = values[0]->cast<tensor::TensorPtr>();
+  MS_EXCEPTION_IF_NULL(const_tensor);
+  const auto &const_shape = const_tensor->shape();
+  const auto &const_type_id = const_tensor->data_type();
+  size_t const_size = const_tensor->Size();
+  for (size_t i = 1; i < values.size(); ++i) {
+    if (values[i] == nullptr || (!values[i]->isa<tensor::Tensor>())) {
+      MS_LOG(ERROR) << "Invalid value:" << (values[i] == nullptr ? "nullptr" : values[i]->ToString()) << " index:" << i
+                    << " in value tuple";
+      return false;
+    }
+    const auto &tensor = values[i]->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor);
+    const auto &shape = tensor->shape();
+    const auto &type_id = tensor->data_type();
+    size_t size = tensor->Size();
+    if (shape != const_shape || type_id != const_type_id || size != const_size) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// Return a new tensor with type like single_value.
+void SetScalarToTensor(const std::vector<ValuePtr> &values, const tensor::TensorPtr &tensor) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  const auto &tensor_type_id = tensor->data_type();
+  const auto dst_ptr = tensor->data_c();
+  MS_EXCEPTION_IF_NULL(dst_ptr);
+  MS_LOG(DEBUG) << "Set scalar tuple to tensor, dst size:" << tensor->DataNBytes();
+  for (size_t i = 0; i < values.size(); ++i) {
+    // Check mem size.
+    if (abstract::TypeIdSize(tensor_type_id) * (i + 1) > tensor->DataNBytes()) {
+      MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Value size:" << values.size()
+                                 << " type:" << tensor_type_id << " out of range:" << tensor->DataNBytes();
+    }
+    const auto &value = values[i];
+    MS_EXCEPTION_IF_NULL(value);
+    // Check value type.
+    if (value->type()->type_id() != tensor_type_id) {
+      MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Invalid value type:" << value->type()->type_id()
+                                 << " for value:" << value->ToString() << " dst type:" << tensor_type_id;
+    }
+    if (tensor_type_id == TypeId::kNumberTypeInt8) {
+      (reinterpret_cast<int8_t *>(dst_ptr))[i] = GetValue<int8_t>(value);
+    } else if (tensor_type_id == TypeId::kNumberTypeInt16) {
+      (reinterpret_cast<int16_t *>(dst_ptr))[i] = GetValue<int16_t>(value);
+    } else if (tensor_type_id == TypeId::kNumberTypeInt32 || tensor_type_id == kNumberTypeInt) {
+      (reinterpret_cast<int32_t *>(dst_ptr))[i] = GetValue<int32_t>(value);
+    } else if (tensor_type_id == TypeId::kNumberTypeInt64) {
+      (reinterpret_cast<int64_t *>(dst_ptr))[i] = GetValue<int64_t>(value);
+    } else if (tensor_type_id == TypeId::kNumberTypeBool) {
+      (reinterpret_cast<bool *>(dst_ptr))[i] = GetValue<bool>(value);
+    } else if (tensor_type_id == TypeId::kNumberTypeFloat32 || tensor_type_id == TypeId::kNumberTypeFloat) {
+      (reinterpret_cast<float *>(dst_ptr))[i] = GetValue<float>(value);
+    } else if (tensor_type_id == TypeId::kNumberTypeFloat64) {
+      (reinterpret_cast<double *>(dst_ptr))[i] = GetValue<double>(value);
+    } else if (tensor_type_id == TypeId::kNumberTypeUInt8) {
+      (reinterpret_cast<uint8_t *>(dst_ptr))[i] = GetValue<uint8_t>(value);
+    } else if (tensor_type_id == TypeId::kNumberTypeUInt16) {
+      (reinterpret_cast<uint16_t *>(dst_ptr))[i] = GetValue<uint16_t>(value);
+    } else if (tensor_type_id == TypeId::kNumberTypeUInt || tensor_type_id == TypeId::kNumberTypeUInt32) {
+      (reinterpret_cast<uint32_t *>(dst_ptr))[i] = GetValue<uint32_t>(value);
+    } else if (tensor_type_id == TypeId::kNumberTypeUInt64) {
+      (reinterpret_cast<uint64_t *>(dst_ptr))[i] = GetValue<uint64_t>(value);
+    } else {
+      MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Invalid tuple type:" << tensor_type_id
+                                 << " for scalar to tensor.";
+    }
+  }
+}
 }  // namespace
 
 ShapeVector AnfAlgo::GetOutputInferShape(const AnfNodePtr &node, size_t output_idx, bool is_real_squence_output) {
@@ -1484,6 +1565,86 @@ bool AnfAlgo::IsScalarOutput(const CNodePtr &cnode, size_t index) {
     return true;
   }
   return shape.size() == kShape1dDims && shape[0] == 1;
+}
+
+// In dynamic sequence, since the number of members is not determined in compile time, the entire sequence needs
+// to be placed in single tensor, and the shape of the tuple needs to be recorded in the tensor, so that the shape
+// of the tensor can be accurately restored during the dynamic shape derivation process in runtime.
+tensor::TensorPtr AnfAlgo::SequenceToTensor(const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(value);
+  if (!value->isa<ValueSequence>()) {
+    MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Invalid sequence value:" << value->ToString();
+  }
+
+  const auto &sequence_value = value->cast<ValueSequencePtr>();
+  MS_EXCEPTION_IF_NULL(sequence_value);
+  const auto &values = sequence_value->value();
+  if (values.empty()) {
+    auto tensor = std::make_shared<tensor::Tensor>();
+    abstract::BaseShapePtr base_shape = nullptr;
+    if (value->isa<ValueTuple>()) {
+      base_shape = std::make_shared<abstract::TupleShape>(abstract::BaseShapePtrList());
+    } else {
+      base_shape = std::make_shared<abstract::ListShape>(abstract::BaseShapePtrList());
+    }
+    tensor->set_base_shape(base_shape);
+    return tensor;
+  }
+  if (values[0] == nullptr || ((!values[0]->isa<Scalar>()) && (!values[0]->isa<tensor::Tensor>()))) {
+    MS_LOG(WARNING) << "Empty sequence in sequence value:" << value->ToString();
+    return std::make_shared<tensor::Tensor>();
+  }
+
+  ShapeVector shape_vector{SizeToLong(values.size())};
+  if (values[0]->isa<tensor::Tensor>()) {
+    MS_LOG(DEBUG) << "Check dynamic tuple tensor";
+    if (!CheckValidTensorTuple(values)) {
+      MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Invalid dynamic sequence tuple:"
+                                 << value->ToString();
+    }
+    const auto &tensor = values[0]->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor);
+    size_t size = tensor->Size();
+    const auto &type_id = tensor->data_type();
+    auto single_shape_vector = tensor->shape();
+    const auto &single_shape = std::make_shared<abstract::Shape>(single_shape_vector);
+    (void)shape_vector.insert(shape_vector.end(), single_shape_vector.begin(), single_shape_vector.end());
+    const auto &shape = std::make_shared<abstract::Shape>(shape_vector);
+    auto new_tensor = tensor::from_spec(type_id, shape_vector, device::DeviceType::kCPU);
+    MS_EXCEPTION_IF_NULL(new_tensor);
+    const auto dst_ptr = new_tensor->data_c();
+    MS_EXCEPTION_IF_NULL(dst_ptr);
+    MS_LOG(DEBUG) << "Copy start, dst size:" << new_tensor->DataNBytes();
+    for (size_t i = 0; i < values.size(); ++i) {
+      const auto &sub_value = values[i];
+      MS_EXCEPTION_IF_NULL(sub_value);
+      const auto &src_tensor = sub_value->cast<tensor::TensorPtr>();
+      MS_EXCEPTION_IF_NULL(src_tensor);
+      auto src_cpu_tensor = src_tensor->cpu();
+      MS_EXCEPTION_IF_NULL(src_cpu_tensor->data_c());
+      auto ret = memcpy_s((reinterpret_cast<char *>(dst_ptr)) + i * size, static_cast<size_t>(new_tensor->DataNBytes()),
+                          src_cpu_tensor->data_c(), size);
+      if (ret != EOK) {
+        MS_LOG(INTERNAL_EXCEPTION)
+          << "#dmsg#Runtime error info:#dmsg#Failed to copy data into tensor, memcpy_s errorno: " << ret;
+      }
+    }
+    const auto &element_shapes = std::vector<abstract::BaseShapePtr>(values.size(), single_shape);
+    new_tensor->set_base_shape(std::make_shared<abstract::TupleShape>(element_shapes));
+    MS_LOG(DEBUG) << "merge tensor from:" << value->ToString() << " to:" << new_tensor->ToString() << " tensor addr"
+                  << new_tensor;
+    return new_tensor;
+  }
+
+  // Create the tensor.
+  auto tensor = tensor::from_spec(values[0]->type()->type_id(), shape_vector, device::DeviceType::kCPU);
+  MS_EXCEPTION_IF_NULL(tensor);
+  SetScalarToTensor(values, tensor);
+  // Build the tuple shape and set into tensor.
+  const auto &element_shape = std::make_shared<abstract::Shape>(ShapeVector({}));
+  const auto &element_shapes = std::vector<abstract::BaseShapePtr>(values.size(), element_shape);
+  tensor->set_base_shape(std::make_shared<abstract::TupleShape>(element_shapes));
+  return tensor;
 }
 
 namespace {
@@ -3059,6 +3220,15 @@ bool AnfAlgo::IsMonadType(const TypeId &type_id) {
     return true;
   }
   return false;
+}
+
+bool AnfAlgo::IsFusion(const CNodePtr &cnode) {
+  return HasNodeAttr(kAttrFusion, cnode) && GetNodeAttr<int64_t>(cnode, kAttrFusion) > 0;
+}
+
+bool AnfAlgo::IsRecompute(const CNodePtr &cnode) {
+  auto attr_dup = cnode->GetAttr(kAttrDuplicated);
+  return attr_dup != nullptr && GetValue<bool>(attr_dup);
 }
 }  // namespace common
 }  // namespace mindspore

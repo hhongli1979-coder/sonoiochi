@@ -25,8 +25,8 @@
 #include <algorithm>
 #include "ir/tensor_new.h"
 #include "kernel/ascend/acl_ir/acl_utils.h"
-#include "plugin/res_manager/ascend/op_adapter/op_adapter_util.h"
-#include "common/kernel.h"
+#include "plugin/ascend/res_manager/op_adapter/op_adapter_util.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel.h"
 #include "kernel/ascend/visible.h"
 
 namespace mindspore::device::ascend {
@@ -363,7 +363,8 @@ class AttrToInputConverter : public AttrHelper<AttrToInputConverter> {
   template <typename T>
   void ConvertValue(const ValuePtr &value, const AttrDeclType<T> &, TensorParams *) {
     auto tensor = tensor::from_scalar(GetValue<T>(value));
-    auto tensor_data_ptr = tensor->data_c();
+    auto tensor_cpu = tensor->cpu();
+    auto tensor_data_ptr = tensor_cpu->data_c();
     auto size = static_cast<size_t>(tensor->DataNBytes());
     data_.resize(size);
     if (memcpy_s(data_.data(), size, tensor_data_ptr, size) != EOK) {

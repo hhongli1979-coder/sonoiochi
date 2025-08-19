@@ -17,7 +17,7 @@
 #include "kernel/ascend/pyboost/customize/mse_loss_ext.h"
 #include <memory>
 #include <unordered_map>
-#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
+#include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "mindapi/base/types.h"
@@ -53,13 +53,11 @@ tensor::TensorPtr MSELossExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
   TensorPtr target_tensor_bd = target_tensor;
 
   if (input_shape != expand_shape) {
-    const auto &broadcast_to_op =
-      CREATE_PYBOOST_OP(BroadcastTo, op->device_context()->device_context_key_.device_name_);
+    const auto &broadcast_to_op = CREATE_PYBOOST_OP(BroadcastTo, device::DeviceType::kAscend);
     input_tensor_bd = broadcast_to_op->Call(input_tensor, expand_shape_vec);
   }
   if (target_shape != expand_shape) {
-    const auto &broadcast_to_op =
-      CREATE_PYBOOST_OP(BroadcastTo, op->device_context()->device_context_key_.device_name_);
+    const auto &broadcast_to_op = CREATE_PYBOOST_OP(BroadcastTo, device::DeviceType::kAscend);
     target_tensor_bd = broadcast_to_op->Call(target_tensor, expand_shape_vec);
   }
 

@@ -24,10 +24,11 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "abstract/param_validator.h"
 #include "frontend/optimizer/opt.h"
-#include "pipeline/jit/ps/fallback.h"
+#include "frontend/jit/ps/fallback.h"
 #include "include/common/pybind_api/api_register.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "ir/func_graph_flag.h"
 
 namespace mindspore {
 // namespace to support composite operators definition

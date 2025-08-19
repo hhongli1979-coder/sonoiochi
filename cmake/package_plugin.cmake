@@ -93,11 +93,13 @@ if(ENABLE_D)
                 COMPONENT mindspore
         )
     endif()
-    install(
-        TARGETS ms_atb_boost
-        DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
-        COMPONENT mindspore
-    )
+    if(EXISTS ${ASCEND_NNAL_ASDSIP_PATH})
+        install(
+                TARGETS mindspore_extension_ascend_asdsip ARCHIVE
+                DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+                COMPONENT mindspore
+        )
+    endif()
     install(
             TARGETS hccl_plugin
             DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
@@ -174,11 +176,6 @@ if(DEFINED ENV{MS_INTERNAL_KERNEL_HOME})
         set(_MS_INTERNAL_KERNEL_HOME $ENV{MS_INTERNAL_KERNEL_HOME})
         install(
             DIRECTORY ${_MS_INTERNAL_KERNEL_HOME}
-            DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
-            COMPONENT mindspore
-        )
-        install(
-            TARGETS ms_ascend_native_boost
             DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
             COMPONENT mindspore
         )

@@ -27,12 +27,12 @@
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/array_op_name.h"
-#include "frontend/ir/primitive_py.h"
+#include "frontend/operator/primitive_py.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "pynative/grad/hook_py.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
-#include "pipeline/jit/ps/pipeline.h"
+#include "frontend/jit/ps/pipeline.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/pynative/common_utils.h"
 #include "frontend/optimizer/fallback_rewriter.h"
@@ -53,9 +53,11 @@
 #include "frontend/expander/bprop/bprop.h"
 #include "pynative/grad/function/func_grad.h"
 #include "mindspore/ccsrc/frontend/optimizer/optimizer.h"
-#include "mindspore/ccsrc/pipeline/jit/ps/pass.h"
+#include "mindspore/ccsrc/frontend/jit/ps/pass.h"
 #include "mindspore/ccsrc/frontend/optimizer/ad/grad.h"
 #include "mindspore/ccsrc/pyboost/grad_functions/pyboost_grad_functions.h"
+#include "utils/device_manager_conf.h"
+#include "ir/func_graph_flag.h"
 
 namespace mindspore {
 namespace pynative {
@@ -65,8 +67,7 @@ using BaseRefPtr = std::shared_ptr<std::function<BaseRef(const VectorRef &)>>;
 const mindspore::HashSet<std::string> kGradBlackList{kMakeTupleOpName,         kMakeListOpName,
                                                      kTupleGetItemOpName,      kStopGradientOpName,
                                                      kUpdateStateOpName,       kNPUAllocFloatStatusOpName,
-                                                     kNPUGetFloatStatusOpName, kNPUClearFloatStatusOpName,
-                                                     kInplaceStopGradientName};
+                                                     kNPUGetFloatStatusOpName, kNPUClearFloatStatusOpName};
 mindspore::HashMap<std::string, pipeline::ResourcePtr> jit_call_graph_compile_cache_;
 
 // for simply infer (simple infer will push abs in bprop queue)
@@ -239,8 +240,7 @@ bool TensorMeta::IsBroadcastTo(const ShapeVector &expand_shape) const {
 bool TensorMeta::IsSameShape(const ShapeVector &shape) const { return shape_ == shape; }
 
 tensor::TensorPtr TensorMeta::ReduceGrad(const tensor::TensorPtr &grad) const {
-  kernel::pyboost::OpStatus status{false, false, 0,
-                                   MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET)};
+  kernel::pyboost::OpStatus status{false, false, 0, DeviceManagerConf::GetInstance()->device_type()};
   kernel::pyboost::OpRunStatus::Get().set_run_info(std::move(status));
   auto src_size = shape_.size();
   auto grad_size = grad->shape().size();
@@ -266,8 +266,8 @@ tensor::TensorPtr TensorMeta::ReduceGrad(const tensor::TensorPtr &grad) const {
 tensor::TensorPtr TensorMeta::Cast(const tensor::TensorPtr &grad) const {
   if (grad->data_type() != dtype_->type_id()) {
     MS_LOG(DEBUG) << "grad dtype is not same as input, try to cast dtype";
-    kernel::pyboost::OpStatus status{false, false, 0,
-                                     MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET)};
+
+    kernel::pyboost::OpStatus status{false, false, 0, DeviceManagerConf::GetInstance()->device_type()};
     kernel::pyboost::OpRunStatus::Get().set_run_info(std::move(status));
     return kernel::pyboost::cast(grad, std::make_shared<Int64Imm>(static_cast<int64_t>(dtype_->type_id())));
   }
@@ -920,7 +920,7 @@ void AutoGradUtil::CacheOutputAbstract(const ValuePtr &v, const abstract::Abstra
 }
 
 void AutoGradUtil::CheckAndCloneInplaceInput(const kernel::pyboost::OpPtr &inplace_op, const PrimitivePtr &prim,
-                                             const std::string &device_target, ValuePtrList &&inputs) {
+                                             device::DeviceType device_target, ValuePtrList &&inputs) {
   auto input_tensor = inputs[0]->cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(input_tensor);
   ValuePtr val = nullptr;
@@ -952,8 +952,7 @@ ValuePtr AutoGradUtil::ShallowCopyAndDetach(const ValuePtr &value) {
 }
 
 TensorPtr AutoGradUtil::ViewAsSelfWithNoGrad(const TensorPtr &self) {
-  kernel::pyboost::OpStatus status{false, false, 0,
-                                   MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET)};
+  kernel::pyboost::OpStatus status{false, false, 0, DeviceManagerConf::GetInstance()->device_type()};
   kernel::pyboost::OpRunStatus::Get().set_run_info(std::move(status));
   kernel::pyboost::RequireGradGuard require_grad_guard(false);
   return kernel::pyboost::view(self, self->shape());

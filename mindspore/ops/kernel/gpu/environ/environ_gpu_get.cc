@@ -15,8 +15,8 @@
  */
 
 #include "kernel/gpu/environ/environ_gpu_get.h"
-#include "kernel/environ_manager.h"
-#include "common/common_utils.h"
+#include "runtime/hardware_abstract/kernel_base/environ_manager.h"
+#include "include/runtime/hardware_abstract/kernel_base/common_utils.h"
 
 namespace mindspore {
 namespace kernel {

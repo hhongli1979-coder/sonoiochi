@@ -27,6 +27,7 @@
 #include "mindspore/ops/op_def/arithmetic_ops.h"
 #include "symbolic_shape/operation_builder.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_info.h"
 #include "backend/common/graph_kernel/core/graph_builder.h"
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 #include "kernel/graph_kernel/kernel_packet/kernel_packet_engine.h"
@@ -34,6 +35,7 @@
 #include "include/backend/anf_runtime_algorithm.h"
 #include "backend/common/pass/insert_type_transform_op.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "ir/func_graph_flag.h"
 
 namespace mindspore::graphkernel::packet {
 using symshape::DependOn;

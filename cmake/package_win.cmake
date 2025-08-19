@@ -22,11 +22,7 @@ elseif(ENABLE_CPU)
 else()
   set(CPACK_MS_BACKEND "debug")
 endif()
-if(BUILD_DEV_MODE)
-  set(CPACK_MS_PACKAGE_NAME "mindspore_dev")
-else()
-  set(CPACK_MS_PACKAGE_NAME "mindspore")
-endif()
+set(CPACK_MS_PACKAGE_NAME "mindspore")
 include(CPack)
 
 # set install path
@@ -59,8 +55,9 @@ install(
 
 install(
   TARGETS mindspore_core mindspore_ops mindspore_common mindspore_ms_backend mindspore_pyboost mindspore_pynative
-        mindspore_backend_manager mindspore_hardware mindspore_frontend mindspore_ops_kernel_common
-        mindspore_profiler mindspore_memory_pool mindspore_runtime_pipeline mindspore_dump mindspore_backend_common
+        mindspore_backend_manager mindspore_hardware_abstract mindspore_frontend mindspore_profiler
+        mindspore_memory_pool mindspore_runtime_pipeline mindspore_dump mindspore_backend_common
+        mindspore_runtime_utils
   DESTINATION ${INSTALL_LIB_DIR}
   COMPONENT mindspore
 )
@@ -80,8 +77,9 @@ if(MSVC AND DEBUG_MODE)
     $<TARGET_PDB_FILE:mindspore_pyboost>
     $<TARGET_PDB_FILE:mindspore_pynative>
     $<TARGET_PDB_FILE:mindspore_backend_manager>
-    $<TARGET_PDB_FILE:mindspore_hardware>
+    $<TARGET_PDB_FILE:mindspore_hardware_abstract>
     $<TARGET_PDB_FILE:mindspore_profiler>
+    $<TARGET_PDB_FILE:mindspore_runtime_utils>
     $<TARGET_PDB_FILE:mindspore_memory_pool>
     $<TARGET_PDB_FILE:mindspore_runtime_pipeline>
     $<TARGET_PDB_FILE:mindspore_dump>

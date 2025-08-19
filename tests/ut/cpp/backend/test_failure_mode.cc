@@ -18,14 +18,14 @@
 #include "common/graph_optimizer_test_framework.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "include/common/utils/anfalgo.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "include/common/ir_dump/anf_ir_dump.h"
 #include "pre_activate/common/pattern_to_pattern_pass_utils.h"
 #include "backend/ge_backend/graph_ir/utils.h"
 #define private public
 #define protected public
 #include "backend/common/pass/mindir/dropout_unify_mindir.h"
 #include "backend/common/pass/other/lamb_fission.h"
-#include "plugin/res_manager/ascend/op_adapter/op_adapter_map.h"
+#include "plugin/ascend/res_manager/op_adapter/op_adapter_map.h"
 #undef private
 #undef protected
 
