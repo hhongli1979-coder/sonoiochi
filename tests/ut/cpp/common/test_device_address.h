@@ -29,12 +29,12 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "backend/common/pass/communication_op_fusion.h"
-#include "runtime/hardware/device_context.h"
-#include "runtime/hardware/device_context_manager.h"
-#include "common/device_address.h"
-#include "common/kernel_tensor.h"
-#include "common/kernel_utils.h"
-#include "common/common_utils.h"
+#include "runtime/hardware_abstract/device_context/device_context.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "include/runtime/hardware_abstract/kernel_base/device_address.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_tensor.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_utils.h"
+#include "include/runtime/hardware_abstract/kernel_base/common_utils.h"
 #include "kernel/framework_utils.h"
 
 namespace mindspore {
@@ -127,13 +127,13 @@ class TestResManager : public device::DeviceResManager {
                  bool) const override;
 
   DeviceAddressPtr CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format, TypeId type_id,
-                                       const ShapeVector &shape, const UserDataPtr &user_data = nullptr) const {
+                                       const ShapeVector &shape) const {
     return std::make_shared<TestDeviceAddress>(device_ptr, device_size, format, type_id, "CPU", 0);
   }
 
   DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format,
                                        TypeId type_id, const std::string &device_name, uint32_t device_id,
-                                       uint32_t stream_id, const UserDataPtr &user_data = nullptr) const {
+                                       uint32_t stream_id) const {
     return std::make_shared<TestDeviceAddress>(ptr, size, "falut", type_id, device_name, 0);
   }
 

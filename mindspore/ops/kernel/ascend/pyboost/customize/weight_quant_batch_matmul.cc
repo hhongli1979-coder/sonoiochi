@@ -16,7 +16,7 @@
 
 #include "kernel/ascend/pyboost/customize/weight_quant_batch_matmul.h"
 #include <memory>
-#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
+#include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
 #include "kernel/ascend/pyboost/auto_generate/transpose.h"
 #include "mindspore/ops/op_def/op_name.h"
 #include "mindspore/ccsrc/pyboost/op_register.h"
@@ -80,8 +80,8 @@ tensor::TensorPtr WeightQuantBatchMatmulV2AscendCustomize(
     int kInt4ShapeMul = 2;
     weight_shape.back() *= kInt4ShapeMul;
     const ShapeVector &new_weight_shape = weight_shape;
-    new_weight_tensor = tensor::from_buffer(weight_tensor->data_type(), new_weight_shape, weight_tensor->data_c(),
-                                            weight_tensor->data_type());
+    new_weight_tensor =
+      std::make_shared<tensor::Tensor>(weight_tensor->data_type(), new_weight_shape, weight_tensor->device_address());
   }
 
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), x_tensor, new_weight_tensor,
@@ -89,17 +89,20 @@ tensor::TensorPtr WeightQuantBatchMatmulV2AscendCustomize(
                                 quant_offset_tensor, bias_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
-  auto device_context = op->device_context();
+  if (tensor_type->element()->type_id() == kNumberTypeInt4) {
+    auto device_address = std::static_pointer_cast<device::DeviceAddress>(new_weight_tensor->device_address());
+    size_t int4_real_size = device_address->GetSize() / kSizeTwo;
+    device_address->SetSize(int4_real_size);
+  }
+
   TensorPtr x_tensor_trans = x_tensor;
   if (transpose_x_imm) {
-    const auto &device_name = device_context->device_context_key_.device_name_;
-    auto transpose_op = CREATE_PYBOOST_OP(Transpose, device_name);
+    auto transpose_op = CREATE_PYBOOST_OP(Transpose, device::DeviceType::kAscend);
     x_tensor_trans = transpose_op->Call(x_tensor_trans, GetWeightQuantBatchMatmulPerm(x_tensor_trans));
   }
   TensorPtr weight_tensor_trans = new_weight_tensor;
   if (transpose_weight_imm) {
-    const auto &device_name = device_context->device_context_key_.device_name_;
-    auto transpose_op = CREATE_PYBOOST_OP(Transpose, device_name);
+    auto transpose_op = CREATE_PYBOOST_OP(Transpose, device::DeviceType::kAscend);
     weight_tensor_trans = transpose_op->Call(weight_tensor_trans, GetWeightQuantBatchMatmulPerm(weight_tensor_trans));
   }
   PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(

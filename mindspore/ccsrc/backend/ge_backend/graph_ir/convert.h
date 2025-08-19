@@ -39,11 +39,12 @@
 #include "ir/func_graph.h"
 #include "ir/tensor.h"
 #include "backend/ge_backend/graph_ir/df_graph_manager.h"
-#include "plugin/res_manager/ascend/op_adapter/op_adapter.h"
-#include "plugin/res_manager/ascend/op_adapter/op_adapter_desc.h"
+#include "plugin/ascend/res_manager/op_adapter/op_adapter.h"
+#include "plugin/ascend/res_manager/op_adapter/op_adapter_desc.h"
 #include "graph/operator_reg.h"
 #include "ge/ge_api.h"
 #include "include/backend/visible.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore::backend::ge_backend {
 using OpAdapterPtr = device::ascend::OpAdapterPtr;

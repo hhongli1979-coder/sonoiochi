@@ -16,7 +16,7 @@
 
 #include "kernel/ascend/pyboost/customize/one_hot_ext.h"
 #include <memory>
-#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
+#include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
 #include "mindspore/ccsrc/pyboost/op_register.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -33,7 +33,7 @@ tensor::TensorPtr OneHotExtAscendCustomize(const std::shared_ptr<OpRunner> &op, 
 
   int64_t num_class_imm = GetValue<int64_t>(num_classes);
   if (num_class_imm == AUTO_DEPTH) {
-    auto max_op = CREATE_PYBOOST_OP(Max, op->device_context()->device_context_key_.device_name_);
+    auto max_op = CREATE_PYBOOST_OP(Max, device::DeviceType::kAscend);
     auto max_tensor = max_op->Call(tensor_tensor);
     auto max_tensor_cpu = max_tensor->cpu();
     auto max_data = *static_cast<const int64_t *>(max_tensor_cpu->data_c());

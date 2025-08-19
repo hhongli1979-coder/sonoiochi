@@ -22,14 +22,15 @@
 #include "backend/ge_backend/runtime/actor/output_actor.h"
 #include "backend/ge_backend/runtime/actor/memory_manager_actor.h"
 #include "backend/ge_backend/runtime/actor/debug_actor.h"
-#include "runtime/device/res_manager/multi_stream_controller.h"
+#include "runtime/hardware_abstract/stream/multi_stream_controller.h"
 #include "async/async.h"
 #include "utils/phase.h"
 #include "utils/llm_manager.h"
 #include "utils/log_adapter.h"
 #include "op_def/framework_ops.h"
-#include "runtime/hardware/device_context.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "utils/ms_exception.h"
 
 namespace mindspore {
 namespace ge_backend {
@@ -61,7 +62,7 @@ inline bool InputDataNoNeedCopy(const AnfNodePtr &input_node, const KernelTensor
   }
 
   if (input_device_tensor == node_device_tensor) {
-    (void)input_device_tensor->TouchSyncHandler();
+    (void)input_kernel_tensor->TouchSyncHandler();
     return true;
   }
 
@@ -371,11 +372,11 @@ bool SuperKernelActor::CopyInputDataPersistedHandle(const KernelTensorPtr &input
     if (type_ != KernelTransformType::kSuperKernelActor) {
       node_device_tensor->set_ptr(input_device_tensor->GetMutablePtr());
     } else {
-      node_device_tensor->set_ptr(input_device_tensor->GetValidPtr(input_device_tensor->stream_id()));
+      node_device_tensor->set_ptr(input_kernel_tensor->GetValidPtr(input_device_tensor->stream_id()));
     }
     MS_LOG(DEBUG) << "Actor:" << GetAID() << "set need sync flag from:" << input_device_tensor
                   << " to:" << node_device_tensor
-                  << " sync user data handler:" << node_device_tensor->need_sync_user_data();
+                  << " sync user data handler:" << node_kernel_tensor->need_sync_user_data();
     node_device_tensor->set_from_mem_pool(false);
     // continue
     return true;
@@ -403,14 +404,16 @@ bool SuperKernelActor::CopyInputDataPersistedHandle(const KernelTensorPtr &input
     auto new_device_address = host_context->device_res_manager_->CreateDeviceAddress(
       node_device_address->pointer_ref_count()->ptr(), node_device_address->size(),
       node_device_address->GetShapeVector(), node_kernel_tensor->format(), node_device_address->type_id(), device_name,
-      device_id, node_device_address->stream_id(), node_kernel_tensor->user_data());
-    new_device_address->set_host_shape(node_kernel_tensor->host_shape());
+      device_id, node_device_address->stream_id());
+    new_device_address->SetShapeVector(node_kernel_tensor->GetShapeVector());
     auto new_kernel_tensor = node_kernel_tensor->CloneKernelTensor();
     MS_EXCEPTION_IF_NULL(new_kernel_tensor);
     new_kernel_tensor->set_device_address(new_device_address);
     new_kernel_tensor->SetDeviceType(node_device_tensor->GetDeviceType());
     new_kernel_tensor->set_device_id(node_device_tensor->device_id());
     new_kernel_tensor->set_device_ptr(nullptr);
+    new_kernel_tensor->set_user_data(node_kernel_tensor->user_data());
+    new_kernel_tensor->set_need_sync_user_data(node_kernel_tensor->need_sync_user_data());
 
     copy_input_kernel_tensors_[i] = new_kernel_tensor;
     MS_LOG(DEBUG) << "Create new kernel tensor:" << copy_input_kernel_tensors_[i] << " index:" << i
@@ -420,8 +423,8 @@ bool SuperKernelActor::CopyInputDataPersistedHandle(const KernelTensorPtr &input
   MS_EXCEPTION_IF_NULL(copy_kernel_tensor);
   auto &copy_device_tensor = copy_kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(copy_device_tensor);
-  copy_device_tensor->set_user_data(node_device_tensor->user_data());
-  copy_device_tensor->set_need_sync_user_data(node_device_tensor->need_sync_user_data());
+  copy_kernel_tensor->set_user_data(node_kernel_tensor->user_data());
+  copy_kernel_tensor->set_need_sync_user_data(node_kernel_tensor->need_sync_user_data());
   if ((copy_device_tensor->GetPtr() == nullptr) &&
       (!host_context->device_res_manager_->AllocateMemory(copy_device_tensor.get()))) {
     MS_LOG(ERROR) << "Device(id:" << std::to_string(node_device_tensor->device_id())
@@ -434,7 +437,7 @@ bool SuperKernelActor::CopyInputDataPersistedHandle(const KernelTensorPtr &input
   if (type_ != KernelTransformType::kSuperKernelActor) {
     node_device_tensor->set_ptr(copy_device_tensor->GetMutablePtr());
   } else {
-    node_device_tensor->set_ptr(copy_device_tensor->GetValidPtr(copy_device_tensor->stream_id()));
+    node_device_tensor->set_ptr(copy_kernel_tensor->GetValidPtr(copy_device_tensor->stream_id()));
   }
   node_device_tensor->set_from_mem_pool(false);
   return false;
@@ -467,8 +470,8 @@ bool SuperKernelActor::CopyInputData(const OpContext<KernelTensor> *context, con
     auto input_device_tensor = input_kernel_tensors_[i]->device_address();
     MS_EXCEPTION_IF_NULL(input_device_tensor);
     UpdateShape(input_nodes[i], node_device_kernel_tensor, input_kernel_tensor, type_);
-    node_device_tensor->set_user_data(input_device_tensor->user_data());
-    node_device_tensor->set_need_sync_user_data(input_device_tensor->need_sync_user_data());
+    node_device_kernel_tensor->set_user_data(input_kernel_tensors_[i]->user_data());
+    node_device_kernel_tensor->set_need_sync_user_data(input_kernel_tensors_[i]->need_sync_user_data());
     if (type_ != KernelTransformType::kSuperKernelActor) {
       node_device_kernel_tensor->SetValue(input_kernel_tensor->GetValueTrack());
     }

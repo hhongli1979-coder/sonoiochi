@@ -34,12 +34,12 @@
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/tensor_py.h"
 #include "include/common/pynative/common_utils.h"
-#include "pipeline/jit/ps/action.h"
-#include "pipeline/jit/ps/debug/trace.h"
-#include "pipeline/jit/ps/executor/jit_executor_py.h"
-#include "pipeline/jit/ps/parse/data_converter.h"
-#include "pipeline/jit/ps/pass.h"
-#include "pipeline/jit/ps/pipeline.h"
+#include "frontend/jit/ps/action.h"
+#include "frontend/jit/ps/debug/trace.h"
+#include "frontend/jit/ps/executor/jit_executor_py.h"
+#include "frontend/jit/ps/parse/data_converter.h"
+#include "frontend/jit/ps/pass.h"
+#include "frontend/jit/ps/pipeline.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "pynative/grad/custom_function.h"
 #include "pynative/grad/top_cell.h"
@@ -407,7 +407,7 @@ void GradExecutor::Init() {
 #endif
   init_ = true;
 
-  auto func = [](const std::string &device_target, const std::string &op_name) {
+  auto func = [](device::DeviceType device_target, const std::string &op_name) {
     return runtime::PyBoostOpExecute::GetInstance().IsPyBoostOpRegistered(op_name) &&
            (kernel::pyboost::PyBoostUtils::IsKernelModRegistered(device_target, op_name) ||
             kernel::pyboost::PyBoostUtils::IsPyBoostCustomRegistered(device_target, op_name));

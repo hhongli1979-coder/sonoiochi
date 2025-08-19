@@ -24,12 +24,12 @@
 #include "kernel/ascend/acl_ir/acl_adapter_info.h"
 #include "kernel/ascend/acl_ir/acl_helper.h"
 #include "ops_utils/op_utils.h"
-#include "common/device_address.h"
+#include "include/runtime/hardware_abstract/kernel_base/device_address.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "kernel/ascend/acl_ir/op_api_util.h"
-#include "plugin/res_manager/ascend/symbol_interface/acl_base_symbol.h"
-#include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
-#include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
+#include "plugin/ascend/res_manager/symbol_interface/acl_base_symbol.h"
+#include "plugin/ascend/res_manager/symbol_interface/acl_rt_symbol.h"
+#include "plugin/ascend/res_manager/symbol_interface/symbol_utils.h"
 
 namespace mindspore::device::ascend {
 namespace {
@@ -457,6 +457,9 @@ bool AclConverter::IsNeedSkipExecute(const std::string &kernel_name, const std::
       }
       MS_EXCEPTION_IF_NULL(inputs[0]);
       MS_EXCEPTION_IF_NULL(outputs[0]);
+      if (inputs[0]->size() == 0) {
+        return true;
+      }
       aclError status =
         CALL_ASCEND_API(aclrtMemcpyAsync, outputs[0]->device_ptr(), outputs[0]->size(), inputs[0]->device_ptr(),
                         inputs[0]->size(), ACL_MEMCPY_DEVICE_TO_DEVICE, stream_ptr);

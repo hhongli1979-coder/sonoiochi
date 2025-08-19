@@ -17,12 +17,12 @@
 #include "kernel/ascend/pyboost/customize/l1_loss_backward_ext.h"
 #include <memory>
 #include <unordered_map>
-#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
+#include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
 #include "mindspore/ccsrc/pyboost/op_register.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "mindapi/base/types.h"
-#include "common/common_utils.h"
+#include "include/runtime/hardware_abstract/kernel_base/common_utils.h"
 #include "mindspore/ccsrc/pyboost/auto_generate/broadcast_to.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 
@@ -48,13 +48,11 @@ tensor::TensorPtr L1LossBackwardExtAscendCustomize(const std::shared_ptr<OpRunne
   auto expand_target_tensor = target_tensor;
 
   if (input_shape != expand_shape) {
-    const auto broadcast_to_op =
-      CREATE_PYBOOST_OP(BroadcastTo, op->device_context()->device_context_key().device_name_);
+    const auto broadcast_to_op = CREATE_PYBOOST_OP(BroadcastTo, device::DeviceType::kAscend);
     expand_input_tensor = broadcast_to_op->Call(input_tensor, expand_shape_ptr);
   }
   if (target_shape != expand_shape) {
-    const auto broadcast_to_op =
-      CREATE_PYBOOST_OP(BroadcastTo, op->device_context()->device_context_key().device_name_);
+    const auto broadcast_to_op = CREATE_PYBOOST_OP(BroadcastTo, device::DeviceType::kAscend);
     expand_target_tensor = broadcast_to_op->Call(target_tensor, expand_shape_ptr);
   }
 

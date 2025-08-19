@@ -21,24 +21,24 @@
 #include "pynative/predict_out_type_map.h"
 #include "pynative/op_function/auto_grad_register.h"
 #include "include/common/utils/tensor_py.h"
-#include "pipeline/jit/ps/debug/trace.h"
+#include "frontend/jit/ps/debug/trace.h"
 #include "pybind_api/pybind_patch.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "pynative/grad/hook_py.h"
 #include "include/common/utils/config_manager.h"
 #include "include/common/pybind_api/api_register.h"
 #include "frontend/optimizer/ad/grad.h"
-#include "pipeline/jit/ps/pass.h"
+#include "frontend/jit/ps/pass.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/pynative/op_compiler.h"
 #include "runtime/pynative/op_runner.h"
 #include "runtime/pynative/lazy_fusion.h"
-#include "debug/profiler/profiler.h"
-#include "debug/profiler/profiling.h"
+#include "tools/profiler/profiler.h"
+#include "tools/profiler/profiling.h"
 #include "ir/cell.h"
 #include "include/common/utils/stub_tensor.h"
 #include "include/common/utils/python_utils.h"
-#include "common/kernel_mod_cache.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_mod_cache.h"
 #include "runtime/pipeline/pipeline.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/pynative/adapter.h"
@@ -123,7 +123,7 @@ py::object PyNativeExecutor::RunSliceOpStub(const std::vector<ValuePtr> &input_v
   runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kRunOp);
 
   forward_executor()->Init();
-  auto stream_id = forward_executor()->GetStreamId();
+  auto stream_id = CurrentStream::id();
   SetCallbackForInputTensor(input_values);
   auto requires_grad = GradState::Get().RequiresGrad();
   forward_executor()->WaitForwardTask();

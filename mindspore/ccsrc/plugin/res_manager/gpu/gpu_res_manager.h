@@ -21,8 +21,8 @@
 #include <string>
 #include <unordered_map>
 #include <memory>
-#include "runtime/hardware/device_context.h"
-#include "runtime/device/res_manager/swap_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context.h"
+#include "runtime/hardware_abstract/memory_manager/swap_manager.h"
 #include "plugin/res_manager/gpu/gpu_res_manager.h"
 
 namespace mindspore {
@@ -55,7 +55,7 @@ class GPUResManager : public DeviceResManager {
   DeviceAddressPtr CreateDeviceAddress() const override;
   DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format,
                                        TypeId type_id, const std::string &device_name, uint32_t device_id,
-                                       uint32_t stream_id, const UserDataPtr &user_data = nullptr) const override;
+                                       uint32_t stream_id) const override;
 
   bool SyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
                 size_t stream_id) const override;

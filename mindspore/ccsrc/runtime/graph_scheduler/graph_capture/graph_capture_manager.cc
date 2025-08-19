@@ -16,7 +16,7 @@
 
 #include "runtime/graph_scheduler/graph_capture/graph_capture_manager.h"
 #include <string>
-#include "include/common/runtime_conf/runtime_conf.h"
+#include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "utils/llm_manager.h"
 
 namespace mindspore {
@@ -316,7 +316,7 @@ void GraphCaptureManager::FetchAllInputsBeforeCaptureGraph(
           kernel_tensor->GetShape(), kernel_tensor->GetType(), kernel_tensor->GetValueTrack(), nullptr,
           real_input_info->size_, kernel::GetFormatFromEnumToStr(real_input_info->format_), real_input_info->type_id_,
           real_input_info->shape_, cur_device_context->device_context_key().device_name_,
-          cur_device_context->device_context_key().device_id_, device_tensor->user_data());
+          cur_device_context->device_context_key().device_id_, kernel_tensor->user_data());
         MS_EXCEPTION_IF_NULL(kernel_tensor->GetShape());
         fix_kernel_tensor->SetShape(kernel_tensor->GetShape()->Clone());
         fix_kernel_tensor->set_size(device_tensor->GetSize());

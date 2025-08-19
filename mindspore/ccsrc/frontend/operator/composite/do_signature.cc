@@ -27,8 +27,8 @@
 #include "include/common/amp/amp.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/common/pybind_api/api_register.h"
-#include "pipeline/jit/ps/static_analysis/prim.h"
-#include "pipeline/jit/ps/static_analysis/prim_utils.h"
+#include "frontend/jit/ps/static_analysis/prim.h"
+#include "frontend/jit/ps/static_analysis/prim_utils.h"
 #include "ir/anf.h"
 #include "ir/dtype.h"
 #include "ir/core_ops_primitive.h"
@@ -41,6 +41,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "ir/func_graph_flag.h"
 
 namespace mindspore {
 // namespace to support composite operators definition

@@ -17,11 +17,11 @@
 #include "kernel/ascend/pyboost/customize/speed_fusion_attention_grad.h"
 #include "kernel/ascend/pyboost/auto_generate/dropout_gen_mask_ext.h"
 #include "kernel/ascend/pyboost/auto_generate/zeros.h"
-#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
+#include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
-#include "runtime/device/device_address_utils.h"
-#include "plugin/res_manager/ascend/op_adapter/op_adapter_base.h"
+#include "runtime/graph_scheduler/device_address_utils.h"
+#include "plugin/ascend/res_manager/op_adapter/op_adapter_base.h"
 #include "mindspore/ops/op_def/op_enum.h"
 
 namespace mindspore {
@@ -58,15 +58,14 @@ void SpeedFusionAttentionGradAscendCustomize(
     auto p = std::make_shared<FP32Imm>(static_cast<float>(1 - keep_prob_value));
     auto shape = std::make_shared<ValueTuple>(std::vector<ValuePtr>{MakeValue(numels_value)});
     auto dtype = std::make_shared<Int64Imm>(static_cast<int64_t>(query->Dtype()->type_id()));
-    auto dropout_gen_mask_ext_op =
-      CREATE_PYBOOST_OP(DropoutGenMaskExt, op->device_context()->device_context_key_.device_name_);
+    auto dropout_gen_mask_ext_op = CREATE_PYBOOST_OP(DropoutGenMaskExt, device::DeviceType::kAscend);
     dropout_mask.emplace(dropout_gen_mask_ext_op->Call(shape, p, seed.value(), offset.value(), dtype));
   } else if (keep_prob_value == 0) {
     constexpr int64_t kAlignBitNum = 128;
     constexpr int64_t kBitOfByte = 8;
     int64_t align_length = (numels_value + kAlignBitNum - 1) / kAlignBitNum * kAlignBitNum / kBitOfByte;
     auto shape = std::make_shared<ValueTuple>(std::vector<ValuePtr>{MakeValue(align_length)});
-    auto zeros_op = CREATE_PYBOOST_OP(Zeros, op->device_context()->device_context_key_.device_name_);
+    auto zeros_op = CREATE_PYBOOST_OP(Zeros, device::DeviceType::kAscend);
     dropout_mask.emplace(zeros_op->Call(shape, std::make_shared<Int64Imm>(static_cast<int64_t>(kNumberTypeUInt8))));
   }
 

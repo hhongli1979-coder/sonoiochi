@@ -16,8 +16,8 @@
 #include "pynative/grad/top_cell.h"
 #include "pynative/pynative_utils.h"
 #include "ir/tensor.h"
-#include "common/device_address.h"
-#include "debug/profiler/profiler.h"
+#include "include/runtime/hardware_abstract/kernel_base/device_address.h"
+#include "tools/profiler/profiler.h"
 
 namespace mindspore {
 namespace pynative {
