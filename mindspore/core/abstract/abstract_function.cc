@@ -33,6 +33,7 @@ AbstractFunctionPtr AbstractFunction::MakeAbstractFunction(const AbstractFuncAto
   if (func_list.size() == 1) {
     return func_list[0];
   }
+
   return std::make_shared<AbstractFuncUnion>(func_list);
 }
 
