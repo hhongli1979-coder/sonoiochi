@@ -50,6 +50,7 @@
 #include "pipeline/jit/ps/static_analysis/prim_utils.h"
 #include "frontend/operator/composite/composite.h"
 #include "include/common/utils/hook.h"
+#include "pybind11/pytypes.h"
 #include "utils/anf_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "pipeline/jit/pi/utils/py_obj_registry.h"
@@ -2044,17 +2045,57 @@ bool GraphBuilder::DoFormatValue(const Instr &instr) {
 bool GraphBuilder::DoImport(const Instr &instr) {
   int opcode = instr.op();
   if (opcode == IMPORT_FROM) {
+    MS_LOG(INFO) << "Do import '" << instr.name() << "' from module: " << ToString(seek(0));
+    DoStackOp({DUP_TOP, 0});
+    return DoAttrAccess({LOAD_ATTR, 0, instr.name()});
     // any object
-    push(NewValueNode(AObject::MakeAObject(AObject::kTypeAnyValue), instr, {seek(0)}));
+    // push(NewValueNode(AObject::MakeAObject(AObject::kTypeAnyValue), instr, {seek(0)}));
   } else if (opcode == IMPORT_STAR) {
     auto from = pop();
     NewValueNode(AObject::MakeAObject(AObject::kTypeAnyValue), instr, {from});
   } else if (opcode == IMPORT_NAME) {
     auto from_list = pop();
     auto level = pop();
-    auto vo = AObject::MakeAObject(AObject::kTypeModule);
-    auto v = NewValueNode(vo, instr, {level, from_list});
-    push(v);
+    if (!from_list->GetVobj() || !from_list->GetVobj()->GetPyObject().ptr()) {
+      MS_LOG(INFO) << "Invalid from_list: " << from_list->ToString();
+      return false;
+    }
+    if (!level->GetVobj() || !level->GetVobj()->GetPyObject().ptr()) {
+      MS_LOG(INFO) << "Invalid level: " << level->ToString();
+      return false;
+    }
+    py::object from_list_obj = from_list->GetVobj()->GetPyObject();
+    py::object level_obj = level->GetVobj()->GetPyObject();
+    if (py::cast<int>(level_obj) != 0) {
+      MS_LOG(INFO) << "Only support level=0 (absolute import) for now. level: " << py::cast<int>(level_obj);
+      return false;
+    }
+    if (from_list_obj.is_none() || py::len(from_list_obj) == 0) {
+      MS_LOG(INFO) << "Only support non-empty from_list for now. from_list: " << from_list->ToString();
+      return false;
+    }
+    try {
+      auto import_func = py::module::import("builtins").attr("__import__");
+      auto name = py::str(instr.name());
+      auto globals = graph_->GetGlobals();
+      auto locals = py::none();
+      auto mod = import_func(name, globals, locals, from_list_obj, level_obj);
+      if (!mod.ptr() || !py::isinstance<py::module>(mod)) {
+        MS_LOG(INFO) << "Bad import result, not a python module: " << (mod.ptr() ? py::str(mod) : py::str("NULL"));
+        return false;
+      }
+      MS_LOG(DEBUG) << "Import success: " << py::str(mod);
+      auto vo = AObject::Convert(mod);
+      MS_EXCEPTION_IF_NULL(vo);
+      auto v = NewValueNode(vo, instr, {level, from_list});
+      push(v);
+    } catch (const py::error_already_set &e) {
+      MS_LOG(INFO) << "Import failed: " << e.what();
+      return false;
+    }
+    // auto vo = AObject::MakeAObject(AObject::kTypeModule);
+    // auto v = NewValueNode(vo, instr, {level, from_list});
+    // push(v);
   } else {
     return false;
   }
