@@ -352,7 +352,7 @@ TensorPtr TensorPybind::MakeTensorOfNumpy(const py::array &input) {
 //                       .set_maker(GetDeviceAddressMaker(device::DeviceType::kCPU))
 //                       .make_device_address();
 //   std::dynamic_pointer_cast<device::DeviceAddress>(device_address)->set_ptr(pin_data_ptr);
-//   // auto device_address = DeviceAddressMaker(tensor_data->data(), dtype, shape)
+//   // auto device_address = DeviceAddressMaker(pin_data_ptr, dtype, shape)
 //   //                     .set_maker(GetDeviceAddressMaker(device::DeviceType::kCPU))
 //   //                     .make_device_address();
 //   std::dynamic_pointer_cast<device::DeviceAddress>(device_address)->set_allocator(pin_memory_allocator);
@@ -383,7 +383,7 @@ TensorPtr TensorPybind::MakePinMemoryTensor(const tensor::TensorPy &tensor) {
 
   const void *pin_data_ptr = std::dynamic_pointer_cast<device::DeviceAddress>(device_address)->GetPtr();
   // H2H copy
-  (void)memcpy(pin_data_ptr, base_tensor->data_c(), tensor_size);
+  (void)memcpy(const_cast<void*>(pin_data_ptr), base_tensor->data_c(), tensor_size);
   MS_LOG(WARNING) << "TensorPybind::MakePinMemoryTensor.pin_data_ptr:" << pin_data_ptr;
 
   return std::make_shared<Tensor>(dtype, shape, device_address);
