@@ -1898,6 +1898,7 @@ bool AscendResManager::WaitEvent(int64_t task_id_on_stream, uint32_t user_stream
 bool AscendResManager::SyncAllEvents() { return mem_manager_->SyncAllEvents(); }
 
 bool AscendResManager::LaunchCallback(std::function<void(void)> callback_func, size_t stream_id, bool is_block) const {
+  BindDeviceToCurrentThread(false);
   auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
   if (stream == nullptr) {
     stream = AscendStreamMng::GetInstance().default_stream();
