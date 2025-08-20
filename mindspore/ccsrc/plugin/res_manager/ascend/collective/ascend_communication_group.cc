@@ -19,6 +19,7 @@
 #include <variant>
 #include <unordered_map>
 #include <algorithm>
+#include "include/common/utils/tft_adapter_py.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "plugin/res_manager/ascend/hccl_adapter/hccl_adapter.h"
 #include "plugin/res_manager/ascend/collective/hccl_watch_dog_thread.h"
@@ -92,7 +93,9 @@ bool AscendCommunicationGroup::Initialize(void *root_info) {
   initialized_ = true;
 
   // Initialize watch dog for every group.
-  if (HcclWatchDogManager::GetInstance().Enable() && common::GetEnv(kSimulationLevel).empty()) {
+  if ((TFTParser::GetInstance().CheckSupport("hccl_watchdog", true) ||
+       TFTParser::GetInstance().CheckSupport("CCAE", false)) &&
+      common::GetEnv(kSimulationLevel).empty()) {
     MS_LOG(INFO) << "Start initializing hccl watchdog on device side for group: " << name_
                  << ", rank: " << global_rank_;
     HcclWatchDogManager::GetInstance().AddHandler(

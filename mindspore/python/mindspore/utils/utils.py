@@ -27,7 +27,7 @@ from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 from mindspore.common.api import jit_class
 from mindspore._c_expression import _tft_start_record_threads, _tft_finish_record_threads
-from mindspore._c_expression import set_is_reboot_node
+from mindspore._c_expression import set_is_reboot_node, tft_register_config
 
 
 @jit_class
@@ -78,14 +78,39 @@ class RSCPluginHandle:
 
     def __init__(self):
         self.enable = False
+        self.tft_env = os.getenv("MS_ENABLE_TFT", "").strip()
+        self.thm_env = os.getenv("MS_ENABLE_THM", "").strip()
         self._check_env()
         self._parse_thm_env()
+        self._parse_tft_and_thm_env()
         self.msmgr = None
 
     def _check_env(self):
         """Check env"""
-        tft_env = os.getenv("MS_ENABLE_TFT", "")
-        self.enable = any(v in tft_env for v in TFTCommValue.ENABLE_MINDX)
+        self.enable = any(v in self.tft_env for v in TFTCommValue.ENABLE_MINDX)
+
+    def _parse_tft_and_thm_env(self):
+        tft_envs = self.tft_env.strip().replace("{", "").replace("}", "").strip().split(",")
+        thm_envs = self.thm_env.strip().replace("{", "").replace("}", "").strip().split(",")
+        all_config = {}
+        for item in tft_envs:
+            if item == "":
+                continue
+            key_v = item.split(":")
+            all_config[key_v[0]] = key_v[1]
+
+        for item in thm_envs:
+            if item == "":
+                continue
+            key_v = item.split(":")
+            if key_v[0] == "CCAE_CONFIG":
+                with open(key_v[1], 'r', encoding='utf-8') as j:
+                    json_values = json.load(j)
+                    for key, val in json_values.items():
+                        all_config[key] = str(val)
+                continue
+            all_config[key_v[0]] = key_v[1]
+        tft_register_config(all_config)
 
     def _parse_thm_env(self):
         """parse thm config"""

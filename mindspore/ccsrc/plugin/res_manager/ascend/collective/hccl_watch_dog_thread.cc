@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <fstream>
 #include "include/common/utils/anfalgo.h"
+#include "include/common/utils/tft_adapter_py.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "plugin/res_manager/ascend/hccl_adapter/hccl_adapter.h"
 #include "utils/convert_utils_base.h"
@@ -60,8 +61,6 @@ static std::string GetCurrentTimeWithMs(bool for_file) {
 
 std::mutex HcclWatchDogHandler::status_map_mutex_;
 std::unordered_map<std::string, nlohmann::json> HcclWatchDogHandler::status_map_;
-bool HcclWatchDogManager::watchdog_ = true;
-bool HcclWatchDogManager::ccae_ = true;
 
 HcclWorkEvent::HcclWorkEvent() {}
 HcclWorkEvent::~HcclWorkEvent() {}
@@ -125,7 +124,7 @@ nlohmann::json HcclWorkEvent::ToJson(const std::vector<uint32_t> &comm_ids, uint
 }
 
 void HcclWatchDogManager::AddHcclWorkEvent(std::unique_ptr<HcclWorkEvent> &&event) {
-  if (!ccae_) {
+  if (!CheckStatusSaveEnable()) {
     MS_LOG(WARNING) << "No need watch dog, return!";
     return;
   }
@@ -141,17 +140,9 @@ void HcclWatchDogManager::AddHcclWorkEvent(std::unique_ptr<HcclWorkEvent> &&even
   MS_LOG(WARNING) << "No watch dog handler found, group name: " << event->group_name();
 }
 
-bool HcclWatchDogManager::CheckStatusSaveEnable() { return ccae_; }
-
-bool HcclWatchDogManager::Enable() {
-  static auto enable = ([]() -> bool {
-    const auto enable = common::GetEnv("MS_ENABLE_THM");
-    MS_LOG(INFO) << "MS_ENABLE_THM: " << enable;
-    watchdog_ = enable.find("hccl_watchdog:0") == std::string::npos;
-    ccae_ = enable.find("ccae:1") == std::string::npos;
-    return watchdog_ || ccae_;
-  })();
-  return enable;
+bool HcclWatchDogManager::CheckStatusSaveEnable() {
+  static bool ccae = ([]() -> bool { return TFTParser::GetInstance().CheckSupport("CCAE", false); })();
+  return ccae;
 }
 
 bool HcclWatchDogManager::InitHandler(const std::string &name) {
@@ -270,13 +261,15 @@ void HcclWatchDogHandler::WatchDogProcess() {
 }
 
 const std::string &HcclWatchDogHandler::SavePath() {
-  static auto path = ([]() -> std::string { return common::GetEnv("CCAE_SAVE_PATH", "/tmp"); })();
+  static auto path = ([]() -> std::string {
+    return TFTParser::GetInstance().GetConfigValue<std::string>("CCAE_SAVE_PATH", "/tmp");
+  })();
   return path;
 }
 
-const uint32_t HcclWatchDogHandler::GetStatusSaveInterval() {
-  static auto interval = ([]() -> uint32_t {
-    return static_cast<uint32_t>(std::stoul(common::GetEnv("CCAE_SAVE_INTERVAL", "30"))) * 1000;
+const int64_t HcclWatchDogHandler::GetStatusSaveInterval() {
+  static auto interval = ([]() -> int64_t {
+    return TFTParser::GetInstance().GetConfigValue<int64_t>("CCAE_SAVE_INTERVAL", 30) * 1000;
   })();
   return interval;
 }

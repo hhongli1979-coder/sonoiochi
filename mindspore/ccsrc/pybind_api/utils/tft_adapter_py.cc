@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2024-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,6 +15,8 @@
  */
 
 #include <vector>
+#include "utils/file_utils.h"
+#include "include/common/utils/tft_adapter_py.h"
 #include "include/common/pybind_api/api_register.h"
 #include "include/common/runtime_conf/runtime_env.h"
 #include "include/backend/debug/tft_adapter/tft_wait_sem.h"
@@ -269,6 +271,55 @@ void RePreLaunchSendRecv(int32_t device_id) {
   MS_LOG(WARNING) << "Pre-launch send recv success";
 }
 
+TFTParser &TFTParser::GetInstance() {
+  static TFTParser instance{};
+  return instance;
+}
+
+void TFTParser::RegisterConfig(const nlohmann::json &configs) { config_json_ = configs; }
+
+bool TFTParser::CheckSupport(const std::string &flag, bool def_value) {
+  return GetConfigValue<bool>(flag, def_value);
+}
+
+inline nlohmann::json pyobject_to_json(const py::object &obj) {
+  if (obj.is_none()) {
+    return nullptr;
+  } else if (py::isinstance<py::bool_>(obj)) {
+    return obj.cast<bool>();
+  } else if (py::isinstance<py::int_>(obj)) {
+    return obj.cast<int64_t>();
+  } else if (py::isinstance<py::float_>(obj)) {
+    return obj.cast<double>();
+  } else if (py::isinstance<py::str>(obj)) {
+    return obj.cast<std::string>();
+  } else if (py::isinstance<py::list>(obj) || py::isinstance<py::tuple>(obj)) {
+    nlohmann::json j_array = nlohmann::json::array();
+    py::list list = py::cast<py::list>(py::reinterpret_borrow<py::list>(obj));
+    for (size_t i = 0; i < list.size(); ++i) {
+      j_array.push_back(pyobject_to_json(list[i]));
+    }
+    return j_array;
+  } else if (py::isinstance<py::dict>(obj)) {
+    nlohmann::json j_dict = nlohmann::json::object();
+    auto items = obj.attr("items")();
+    for (auto item : items) {
+      auto pair = py::cast<std::pair<py::object, py::object>>(item);
+      auto key = pair.first.cast<std::string>();
+      j_dict[key] = pyobject_to_json(pair.second);
+    }
+    return j_dict;
+  } else {
+    // unsupported type .....
+    MS_LOG(EXCEPTION) << "Unsupported data type: " << obj;
+  }
+}
+
+void RegisterConfigs(const py::object &configs) {
+  auto config = pyobject_to_json(configs);
+  TFTParser::GetInstance().RegisterConfig(config);
+}
+
 void RegTFT(py::module *m) {
   (void)m->def("_stop_device", &mindspore::StopDevice, "Stop the device.");
   (void)m->def("_repair_device", &mindspore::UceMemRepair, "Repair the device.");
@@ -295,5 +346,6 @@ void RegTFT(py::module *m) {
   (void)m->def("set_is_reboot_node", &SetIsRebootNode, "Set reboot node flag for arf.");
   (void)m->def("check_is_arf", &GetIsArf, "Get arf flag.");
   (void)m->def("set_is_arf", &SetIsArf, "Set arf flag.");
+  (void)m->def("tft_register_config", &RegisterConfigs, "Register all configs.");
 }
 }  // namespace mindspore
