@@ -43,6 +43,7 @@ ExecutionTree::ExecutionTree(std::shared_ptr<ConfigManager> cfg)
       tree_state_(kDeTStateInit) {
   tg_ = std::make_unique<TaskGroup>();
   root_ = nullptr;
+  numa_enable_ = false;
   unique_id_ = Services::GetUniqueID();
 }
 #else
