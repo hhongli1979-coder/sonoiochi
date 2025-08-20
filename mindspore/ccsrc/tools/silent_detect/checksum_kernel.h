@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_MINDSPORE_CCSRC_DEBUG_CHECKSUM_KERNEL_H_
-#define MINDSPORE_MINDSPORE_CCSRC_DEBUG_CHECKSUM_KERNEL_H_
+#ifndef MINDSPORE_MINDSPORE_CCSRC_TOOLS_SILENT_DETECT_CHECKSUM_KERNEL_H_
+#define MINDSPORE_MINDSPORE_CCSRC_TOOLS_SILENT_DETECT_CHECKSUM_KERNEL_H_
 
 #include <set>
 #include <vector>
@@ -22,6 +22,7 @@
 #include "include/backend/anf_runtime_algorithm.h"
 #include "runtime/hardware_abstract/device_context/device_context.h"
 #include "ir/dtype/tensor_type.h"
+#include "include/common/visible.h"
 
 namespace mindspore {
 namespace checksum {
@@ -29,7 +30,7 @@ using kernel::KernelTensor;
 using kernel::KernelTensorPtr;
 using mindspore::device::DeviceContext;
 
-class BACKEND_COMMON_EXPORT CheckSumKernel {
+class DUMP_EXPORT CheckSumKernel {
  public:
   explicit CheckSumKernel(const DeviceContext *device_context) : device_context_(device_context) {
     MS_EXCEPTION_IF_NULL(device_context);
@@ -46,7 +47,6 @@ class BACKEND_COMMON_EXPORT CheckSumKernel {
   KernelTensorPtr CalculateC1Trans();
   // std::vector<KernelTensorPtr> GetCErrors();
   // std::vector<KernelTensorPtr> GetDeltas();
-  static const std::set<TypeId> supported_dtype_;
   const DeviceContext *device_context_{nullptr};
   uint32_t stream_id_ = kDefaultStreamIndex;
   KernelTensor *tensor_a_{nullptr};
@@ -61,4 +61,4 @@ class BACKEND_COMMON_EXPORT CheckSumKernel {
 }  // namespace checksum
 }  // namespace mindspore
 
-#endif
+#endif  // MINDSPORE_MINDSPORE_CCSRC_TOOLS_SILENT_DETECT_CHECKSUM_KERNEL_H_
