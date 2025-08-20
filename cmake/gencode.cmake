@@ -15,6 +15,19 @@ else()
     message("Generate operator python/c++ definitions SUCCESS!")
 endif()
 
+# 为 FlashAttentionScore 添加计时
+execute_process(COMMAND "${PYTHON_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../mindspore/ccsrc/pynative/op_function/add_flash_attention_timing.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../mindspore/ccsrc/pynative/op_function/auto_generate/pyboost_api.cc"
+
+        RESULT_VARIABLE TIMING_STATUS)
+
+if(NOT TIMING_STATUS EQUAL "0")
+    message(WARNING "Adding timing code to FlashAttentionScore failed, but continuing build.")
+else()
+    message("Added timing code to Pyboost_FlashAttentionScore_Base function")
+endif()
+
 add_custom_target(generated_code DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/../../mindspore/python/mindspore/ops/auto_generate/gen_ops_def.py"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../mindspore/python/mindspore/ops/auto_generate/cpp_create_prim_instance_helper.py"
