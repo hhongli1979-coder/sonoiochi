@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 
-import time
+import os
 import argparse
 
 import mindspore.context as context
@@ -26,8 +26,8 @@ args, _ = parser.parse_known_args()
 device_target = args.device_target
 context.set_context(mode=context.GRAPH_MODE, device_target=device_target)
 
+os.environ['MS_DEV_RUNTIME_CONF'] = 'async_init_comm:False'
 
 if __name__ == "__main__":
     init()
-    time.sleep(3)
     print("==== End initialize Communication group ====")
