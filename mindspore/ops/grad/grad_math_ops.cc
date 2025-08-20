@@ -2619,6 +2619,7 @@ REG_BPROP_BUILDER("Minimum").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
 });
 
 REG_BPROP_BUILDER("Maximum").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
+  MS_LOG(INFO) << "Test";
   auto x = ib->GetInput(i0);
   auto y = ib->GetInput(i1);
   auto dout = ib->GetInput(i3);
