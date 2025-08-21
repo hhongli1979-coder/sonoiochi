@@ -71,6 +71,18 @@ using BpropGeneratorPtr = std::shared_ptr<BpropGenerator>;
 FRONTEND_EXPORT std::pair<bool, FuncGraphPtr> GetBpropGraph(const pynative::GradParamPtr &grad_param);
 FRONTEND_EXPORT void CheckBpropGraphHasInvalidDout(const std::string &cache_key, const std::vector<bool> &need_grads);
 FRONTEND_EXPORT void ClearGradCache();
+FRONTEND_EXPORT std::pair<FuncGraphPtr, FuncGraphPtr> GetGradAndForwardGraph(const std::string &key);
+FRONTEND_EXPORT void StoreOriginGradGraph(const std::string &key, const FuncGraphPtr &fg,
+                                          const FuncGraphPtr &forward_fg);
+FRONTEND_EXPORT FuncGraphPtr GetOriginGradGraph(const std::string &key);
+FRONTEND_EXPORT FuncGraphPtr GetOriginForwardGraph(const std::string &key);
+FRONTEND_EXPORT bool HasOriginGradGraph(const std::string &key);
+FRONTEND_EXPORT size_t StoreFilteredGradGraph(const std::string &cache_key, size_t hash_key, const FuncGraphPtr &fg,
+                                              bool is_forward_graph = false);
+FRONTEND_EXPORT FuncGraphPtr GetFilteredGradGraph(const std::string &cache_key, size_t hash_key,
+                                                  bool is_forward_graph = false);
+FRONTEND_EXPORT void SetGradAndForwardGraph(const FuncGraphPtr &forward_fg, const FuncGraphPtr &after_opt_fg,
+                                            const std::string &key);
 }  // namespace ad
 }  // namespace mindspore
 
