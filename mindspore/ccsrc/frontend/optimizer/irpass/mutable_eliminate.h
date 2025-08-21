@@ -43,7 +43,34 @@ class MutableEliminater : public AnfVisitor {
 
     auto cnode = node->cast<CNodePtr>();
     constexpr size_t data_index = 1;
-    return cnode->input(data_index);
+    constexpr size_t dynamic_len_index = 2;
+    constexpr size_t mutable_cnode_max_size = 3;
+    if (cnode->size() < mutable_cnode_max_size) {
+      return cnode->input(data_index);
+    }
+
+    auto dynamic_len_node = cnode->input(dynamic_len_index);
+    auto dynamic_len_node_abs = dynamic_len_node->abstract();
+    MS_EXCEPTION_IF_NULL(dynamic_len_node_abs);
+    auto dynamic_len_value = dynamic_len_node_abs->BuildValue();
+    MS_EXCEPTION_IF_NULL(dynamic_len_value);
+    MS_EXCEPTION_IF_CHECK_FAIL(
+      dynamic_len_value->isa<BoolImm>(),
+      std::string("dynamic_len of cnode ") + cnode->DebugString() + std::string(" must be BoolImm"));
+
+    auto dynamic_len = GetValue<bool>(dynamic_len_value);
+    if (!dynamic_len) {
+      return cnode->input(data_index);
+    }
+
+    auto data_node = cnode->input(data_index);
+    auto data_node_abs = data_node->abstract();
+    MS_EXCEPTION_IF_NULL(data_node_abs);
+    auto new_value_node = NewValueNode(data_node_abs->BuildValue());
+    auto cnode_abs = cnode->abstract();
+    MS_EXCEPTION_IF_NULL(cnode_abs);
+    new_value_node->set_abstract(cnode_abs);
+    return new_value_node;
   }
 };
 }  // namespace irpass
