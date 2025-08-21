@@ -30,6 +30,7 @@ class CopyToDeviceKernel : public RtKernel {
   bool Init(const AnfNodePtr &anf_node) override;
   bool Launch(const std::vector<KernelTensor *> &, const std::vector<KernelTensor *> &,
               const std::vector<KernelTensor *> &, void *) override;
+  std::vector<size_t> GetLaunchIgnoredInputAddressIdx() const override { return {kIndex0}; }
 };
 
 MS_REG_RTKERNEL(copytodevice, CopyToDeviceKernel);
