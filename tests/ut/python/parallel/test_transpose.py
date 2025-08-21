@@ -18,12 +18,16 @@ import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor, context
 from mindspore.common.parameter import Parameter
+from mindspore.common.api import _cell_graph_executor
 from mindspore.nn.loss import SoftmaxCrossEntropyWithLogits
 from mindspore.nn.optim.momentum import Momentum
 from mindspore.ops import operations as P
+from mindspore.ops import composite as C
 from mindspore.train import Model
 from mindspore.context import ParallelMode
+from mindspore.parallel.shard import Layout
 from tests.dataset_mock import MindData
+from tests.ut.python.ops.test_math_ops import VirtualLoss
 
 
 class Dataset(MindData):
@@ -110,7 +114,86 @@ def test_transpose2():
     strategy2 = ((1, 8),)
     transpose_common(strategy1, strategy2)
 
+grad_all = C.GradOperation(get_all=True)
+
+class NetWithLoss1(nn.Cell):
+    def __init__(self, network):
+        super(NetWithLoss1, self).__init__()
+        self.loss = VirtualLoss()
+        self.network = network
+    def construct(self, x):
+        predict = self.network(x)
+        return self.loss(predict)
+
+class GradWrap1(nn.Cell):
+    def __init__(self, network):
+        super(GradWrap1, self).__init__()
+        self.network = network
+
+    def construct(self, x):
+        return grad_all(self.network)(x)
+
+
+def test_test34():
+    """
+    Feature: inferring redis op list meeting transpose op
+    Description: run transpose distribute operator and inferring alltoall
+    Expectation: compile done without error.
+    """
+    class Net(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            src = Layout((8, 4), ("ep", "train_mp"))
+            self.id1 = P.Identity().shard(in_strategy=(src("ep", "None", "None"),))
+            self.trans = P.Transpose().shard(in_strategy=(src("ep", "None", "None"),))
+            dst = Layout((32,), ("infer_mp",))
+            self.id2 = P.Identity().shard(in_strategy=(dst("None", "None", "infer_mp"),))
+        def construct(self, x):
+            out = self.id1(x)
+            out = self.trans(out, (0, 2, 1))
+            out = self.id2(out)
+            return out
+    context.set_context(save_graphs=True)
+    context.set_auto_parallel_context(device_num=32, global_rank=0,
+                                      parallel_mode="semi_auto_parallel",
+                                      enable_alltoall=True,
+                                      full_batch=True)
+    net = GradWrap1(NetWithLoss1(Net()))
+
+    x = Tensor(np.ones([32, 32, 32]), dtype=ms.float32)
+    net.set_train()
+    _cell_graph_executor.compile(net, x)
+
+def test_test35():
+    """
+    Feature: inferring redis op list meeting transpose op
+    Description: run transpose distribute operator and inferring alltoall
+    Expectation: compile done without error.
+    """
+    class Net(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            src = Layout((8, 4), ("ep", "train_mp"))
+            self.id1 = P.Identity().shard(in_strategy=(src("ep", "None", "None"),))
+            dst = Layout((32,), ("infer_mp",))
+            self.id2 = P.Identity().shard(in_strategy=(dst("None", "None", "infer_mp"),))
+        def construct(self, x):
+            out = self.id1(x)
+            out = self.id2(out)
+            return out
+    context.set_context(save_graphs=True)
+    context.set_auto_parallel_context(device_num=32, global_rank=0,
+                                      parallel_mode="semi_auto_parallel",
+                                      enable_alltoall=True,
+                                      full_batch=True)
+    net = GradWrap1(NetWithLoss1(Net()))
+
+    x = Tensor(np.ones([32, 32, 32]), dtype=ms.float32)
+    net.set_train()
+    _cell_graph_executor.compile(net, x)
 
 if __name__ == '__main__':
     test_transpose1()
     test_transpose2()
+    test_test34()
+    test_test35()
