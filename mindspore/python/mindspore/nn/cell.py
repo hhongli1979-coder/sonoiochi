@@ -1004,7 +1004,8 @@ class Cell(Cell_):
         if hasattr(self, "compile_cache") and self.compile_cache:
             _cell_graph_executor.del_net_res(self, self.compile_cache)
         Cell.total_instance_count -= 1
-        Cell.global_cells.pop(self, None)
+        if isinstance(Cell.global_cells, dict):
+            Cell.global_cells.pop(self, None)
 
     def __delattr__(self, name):
         if name in self._params:
