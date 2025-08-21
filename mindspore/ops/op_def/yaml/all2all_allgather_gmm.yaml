@@ -1,0 +1,31 @@
+#operator inplace_matmul_add
+all2all_allgather_gmm:
+    args:
+        x:
+            dtype: tensor
+        weight:
+            dtype: tensor
+        #bias:
+        #    dtype: tensor
+        #deqscale:
+        #    dtype: tensor
+        #residual:
+        #    dtype: tensor
+        #dequant_per_token_scale:
+        #    dtype: tensor
+        global_tokens_per_expert_matrix:
+            dtype: tensor
+        max_output_size:
+            dtype: tensor
+    args_signature:
+        dtype_group: (x, weight)
+    returns:
+        out:
+            dtype: tensor
+    function:
+        name: all2all_allgather_gmm_
+    labels:
+        side_effect_mem: True
+    dispatch:
+        enable: True
+        Ascend: All2allAllgatherGmmAscend
