@@ -25,6 +25,7 @@
 #include "ir/anf.h"
 #include "include/common/pynative/variable.h"
 #include "mindspore/ccsrc/pynative/backward/grad_utils.h"
+#include "pynative/backward/saved_data.h"
 
 namespace mindspore {
 namespace pynative {
@@ -93,12 +94,15 @@ class PyBackwardNode : public BackwardNode {
   void Release() override;
   void SetOutAbstract(abstract::AbstractBasePtr out_abstract) { out_abstract_ = std::move(out_abstract); }
   void SetOutputSize(size_t output_size) { output_size_ = output_size; }
+  void SetSavedTensors(SavedTensorPtrList saved_tensors) { saved_tensors_ = std::move(saved_tensors); }
+  const SavedTensorPtrList &GetSavedTensors() const { return saved_tensors_; }
 
  private:
   py::function backward_fn_;
   py::object obj_;
   std::vector<TensorMeta> input_meta_;
   abstract::AbstractBasePtr out_abstract_;
+  SavedTensorPtrList saved_tensors_;
 };
 using PyBackwardNodePtr = std::shared_ptr<PyBackwardNode>;
 
