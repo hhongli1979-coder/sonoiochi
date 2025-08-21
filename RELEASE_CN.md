@@ -4,7 +4,7 @@
 
 ## MindSpore 2.7.0-rc1 Release Notes
 
-### 主要特性及增强
+### 主要特性及增
 
 #### Ascend
 
