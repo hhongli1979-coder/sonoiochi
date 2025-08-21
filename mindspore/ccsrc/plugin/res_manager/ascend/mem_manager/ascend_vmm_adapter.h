@@ -57,11 +57,13 @@ class ASCEND_RES_MANAGER_EXPORT AscendVmmAdapter {
         MS_LOG(EXCEPTION) << "VMM align size must be multiple of 2MB, but got " << vmm_align_size_;
       }
     }
-    MS_LOG(INFO) << "VMM align size is " << vmm_align_size_;
+    if (kGB % vmm_align_size_ != 0) {
+      enable_huge1g_ = false;
+    }
+    MS_LOG(INFO) << "VMM align size is " << vmm_align_size_ << ", enable_huge1g is " << enable_huge1g_;
   }
   ~AscendVmmAdapter() = default;
 
- public:
   size_t GetRoundUpAlignSize(size_t input_size) const;
   size_t GetRoundDownAlignSize(size_t input_size) const;
 
@@ -70,6 +72,8 @@ class ASCEND_RES_MANAGER_EXPORT AscendVmmAdapter {
   size_t MmapDeviceMem(const size_t size, const DeviceMemPtr addr, const size_t max_size);
   size_t EagerFreeDeviceMem(const DeviceMemPtr addr, const size_t size);
   size_t GetAllocatedSize() { return physical_handle_size_ * vmm_align_size_; }
+
+  aclError CallAclrtMallocPhysical(aclrtDrvMemHandle &handle, size_t size, aclrtPhysicalMemProp &prop, uint64_t flags);
 
   size_t EmptyCache();
 
@@ -116,16 +120,20 @@ class ASCEND_RES_MANAGER_EXPORT AscendVmmAdapter {
     return true;
   }
 
- private:
-  uint64_t vmm_align_size_;
   DeviceMemPtr FindVmmSegment(const DeviceMemPtr addr);
+  void FreeCachedHandles(std::set<aclrtDrvMemHandle> cached_handle_set);
   size_t GetHandleSize(size_t input_size);
+  uint64_t vmm_align_size_;
   std::atomic<size_t> physical_handle_size_{0};
+  std::atomic<size_t> large_physical_handle_size_{0};
   std::map<DeviceMemPtr, aclrtDrvMemHandle> vmm_map_;
   std::vector<DeviceMemPtr> all_reserve_mems_;
   std::set<aclrtDrvMemHandle> cached_handle_sets_;
+  std::set<aclrtDrvMemHandle> large_cached_handle_sets_;
   static constexpr uint64_t kMB = 1024 * 1024;
   static constexpr uint64_t kDefaultAlignSize = 2 * kMB;
+  static constexpr uint64_t kGB = 1024 * kMB;
+  bool enable_huge1g_{true};
   static int StringToMB(const std::string &str) {
     std::stringstream ss(str);
     int num;
