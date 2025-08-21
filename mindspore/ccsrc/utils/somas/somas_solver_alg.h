@@ -31,7 +31,7 @@
 #include <vector>
 
 #include "utils/hash_map.h"
-#include "backend/common/somas/somas_solver_pre.h"
+#include "backend/ms_backend/somas_solver_pre.h"
 
 using std::pair;
 using std::set;
