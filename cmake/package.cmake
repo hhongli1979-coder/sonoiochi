@@ -358,6 +358,14 @@ install(
     COMPONENT mindspore
 )
 
+install(
+        FILES
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/ops_generate/pyboost/aclnn_config.yaml
+        DESTINATION
+        ${INSTALL_PY_DIR}/ops_generate/ops_generate/pyboost
+        COMPONENT mindspore
+)
+
 if(ENABLE_AKG AND CMAKE_SYSTEM_NAME MATCHES "Linux")
     set (AKG_PATH ${BUILD_PATH}/mindspore/akg)
     file(REMOVE_RECURSE ${AKG_PATH}/_akg)
