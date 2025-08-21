@@ -86,23 +86,37 @@ bool Node::EnableRecovery() const {
 }
 
 bool Node::Wait(uint64_t request_id, const uint32_t &timeout) {
+  MS_LOG(INFO) << "+++shc+++ Node::Wait 000";
   std::unique_lock<std::mutex> tracker_lock(message_tracker_mutex_);
+  MS_LOG(INFO) << "+++shc+++ Node::Wait 111";
   bool res = message_tracker_cond_.wait_for(tracker_lock, std::chrono::seconds(timeout), [&] {
+    MS_LOG(INFO) << "+++shc+++ Node::Wait 222";
     if (message_tracker_.count(request_id)) {
+      MS_LOG(INFO) << "+++shc+++ Node::Wait 333";
       bool ret = message_tracker_[request_id].first == message_tracker_[request_id].second;
+      MS_LOG(INFO) << "+++shc+++ Node::Wait 444";
       return ret;
     }
+    MS_LOG(INFO) << "+++shc+++ Node::Wait 555";
     return false;
   });
+  MS_LOG(INFO) << "+++shc+++ Node::Wait 666";
   (void)message_tracker_.erase(request_id);
+  MS_LOG(INFO) << "+++shc+++ Node::Wait 777";
   tracker_lock.unlock();
+  MS_LOG(INFO) << "+++shc+++ Node::Wait 888";
 
   std::unique_lock<std::mutex> msgs_lock(receive_messages_mutex_);
+  MS_LOG(INFO) << "+++shc+++ Node::Wait 999";
   // The messages should be already copied before message_tracker_cond_ is notified.
   if (receive_messages_.count(request_id) != 0) {
+    MS_LOG(INFO) << "+++shc+++ Node::Wait 10 10 10";
     (void)receive_messages_.erase(request_id);
+    MS_LOG(INFO) << "+++shc+++ Node::Wait 11 11 11";
   }
+  MS_LOG(INFO) << "+++shc+++ Node::Wait 12 12 12";
   msgs_lock.unlock();
+  MS_LOG(INFO) << "+++shc+++ Node::Wait 13 13 13";
   return res;
 }
 

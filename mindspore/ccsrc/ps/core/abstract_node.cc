@@ -387,11 +387,14 @@ uint64_t AbstractNode::CollectiveSendAsync(const NodeRole &node_role, const uint
 
   std::shared_ptr<MessageMeta> message_meta = std::make_shared<MessageMeta>();
   MS_EXCEPTION_IF_NULL(message_meta);
+  MS_LOG(INFO) << "+++shc+++ AbstractNode::CollectiveSendAsync 000";
   message_meta->set_cmd(NodeCommand::COLLECTIVE_SEND_DATA);
   message_meta->set_rank_id(node_info_.rank_id_);
   message_meta->set_role(node_info_.node_role_);
+  MS_LOG(INFO) << "+++shc+++ AbstractNode::CollectiveSendAsync 111";
 
   auto client = GetOrCreateTcpClient(rank_id, node_role);
+  MS_LOG(INFO) << "+++shc+++ AbstractNode::CollectiveSendAsync 222";
   MS_EXCEPTION_IF_NULL(client);
   return SendCollectiveMeta(client, message_meta, Protos::RAW, data, size);
 }
@@ -673,14 +676,14 @@ bool AbstractNode::Heartbeat(const std::shared_ptr<TcpClient> &client) {
 }
 
 void AbstractNode::UpdateSchedulerTime() {
-  struct timeval current_time {};
+  struct timeval current_time{};
   (void)gettimeofday(&current_time, nullptr);
   scheduler_time_ = current_time;
   MS_LOG(DEBUG) << "Update scheduler time, the current time is: " << current_time.tv_sec;
 }
 
 bool AbstractNode::CheckSchedulerTimeout() const {
-  struct timeval current_time {};
+  struct timeval current_time{};
   (void)gettimeofday(&current_time, nullptr);
   int64_t old_time = scheduler_time_.tv_sec + PSContext::instance()->cluster_config().scheduler_timeout;
   if (old_time < current_time.tv_sec) {
@@ -1128,11 +1131,14 @@ void AbstractNode::ConnectToScheduler() {
 }
 
 const std::shared_ptr<TcpClient> &AbstractNode::GetOrCreateTcpClient(const uint32_t &rank_id, const NodeRole &role) {
+  MS_LOG(INFO) << "+++shc+++ AbstractNode::GetOrCreateTcpClient 000";
   std::lock_guard<std::mutex> lock(client_mutex_);
   auto key = std::make_pair(role, rank_id);
   if (connected_nodes_.find(key) != connected_nodes_.end()) {
+    MS_LOG(INFO) << "+++shc+++ AbstractNode::GetOrCreateTcpClient 111";
     return connected_nodes_[key];
   } else {
+    MS_LOG(INFO) << "+++shc+++ AbstractNode::GetOrCreateTcpClient 222";
     if (nodes_address_.find(key) == nodes_address_.end()) {
       MS_LOG(EXCEPTION) << "Worker receive nodes info from scheduler failed. Role: " << role << ", rank: " << rank_id;
     }
@@ -1145,25 +1151,31 @@ const std::shared_ptr<TcpClient> &AbstractNode::GetOrCreateTcpClient(const uint3
     uint16_t port = nodes_address_[key].second;
     auto client = std::make_shared<TcpClient>(ip, port, role);
     MS_EXCEPTION_IF_NULL(client);
+    MS_LOG(INFO) << "+++shc+++ AbstractNode::GetOrCreateTcpClient 333";
     client->SetMessageCallback([&](const std::shared_ptr<MessageMeta> &meta, const Protos &protos, const void *data,
                                    size_t size) {
+      MS_LOG(INFO) << "+++shc+++ AbstractNode::GetOrCreateTcpClient 444";
       switch (meta->cmd()) {
         case NodeCommand::SEND_DATA:
           ProcessSendDataResp(meta, protos, data, size);
           RunMessageCallback(meta->request_id());
           break;
         case NodeCommand::COLLECTIVE_SEND_DATA:
-          MS_LOG(DEBUG) << "The Node id:" << node_info_.node_id_ << " receive a collective_send_data message response!";
+          MS_LOG(INFO) << "The Node id:" << node_info_.node_id_ << " receive a collective_send_data message response!";
           break;
         case NodeCommand::SEND_EVENT:
-          MS_LOG(DEBUG) << "The Node id:" << node_info_.node_id_ << " receive a send_event command message response!";
+          MS_LOG(INFO) << "The Node id:" << node_info_.node_id_ << " receive a send_event command message response!";
           break;
         default:
           MS_LOG(EXCEPTION) << "The cmd:" << meta->cmd() << " is not supported!";
       }
+      MS_LOG(INFO) << "+++shc+++ AbstractNode::GetOrCreateTcpClient 555";
       NotifyMessageArrival(meta);
+      MS_LOG(INFO) << "+++shc+++ AbstractNode::GetOrCreateTcpClient 666";
     });
+    MS_LOG(INFO) << "+++shc+++ AbstractNode::GetOrCreateTcpClient 777";
     client->Init();
+    MS_LOG(INFO) << "+++shc+++ AbstractNode::GetOrCreateTcpClient 888";
     connected_nodes_[key] = client;
     return connected_nodes_[key];
   }
@@ -1202,8 +1214,8 @@ uint64_t AbstractNode::SendCollectiveMeta(const std::shared_ptr<TcpClient> &clie
   uint64_t request_id = AddMessageTrack(1);
   meta->set_request_id(request_id);
   client->SendMessage(meta, protos, data, size);
-  MS_LOG(DEBUG) << "The node role is:" << CommUtil::NodeRoleToString(node_info_.node_role_)
-                << ", the node id is:" << node_info_.node_id_ << " send the request id is:" << request_id;
+  MS_LOG(INFO) << "The node role is:" << CommUtil::NodeRoleToString(node_info_.node_role_)
+               << ", the node id is:" << node_info_.node_id_ << " send the request id is:" << request_id;
   return request_id;
 }
 
