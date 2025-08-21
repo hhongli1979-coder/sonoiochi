@@ -20,14 +20,25 @@ from mindspore.communication import get_local_rank_size
 
 def stress_detect(detect_type="aic"):
     """
-    Start Stress detection. It will perform AiCore stress test or hccs stress test.
+    Used to detect whether there are faults in hardware accuracy or communication between links.
+    The common usage scenario is to call this interface at each step or when saving checkpoints
+    to check whether hardware malfunctions could affect accuracy.
+
+    Args:
+        detect_type (str, optional): The type of stress test to perform. Must be "aic" or "hccs". Default: "aic".
+
+    Returns:
+        int, the return value represents the error type. 0 indicates normal, 1 indicates failure to start some or
+        all test cases, 2 indicates a hardware failure.
 
     Supported Platforms:
         ``Ascend``
 
     Examples:
-        >>> from mindspore.utils import stress_detect
-        >>> stress_detect("aic")
+        >>> from mindspore import stress_detect
+        >>> ret = stress_detect()
+        >>> print(ret)
+        0
     """
     if detect_type not in ["aic", "hccs"]:
         logger.error(f"For stress detect, detection type must be 'aic' or 'hccs'."
