@@ -88,6 +88,7 @@ constexpr auto kControlNodeJsonSuffix = "_backinfo.json";
 using PrimTypePair = std::pair<PrimitivePtr, abstract::AbstractFunctionPtr>;
 using TypedPrimitiveAbstractClosurePtr = std::shared_ptr<abstract::TypedPrimitiveAbstractClosure>;
 
+
 int64_t GetTupleGetItemOutIndex(const CNodePtr &tuple_get_item) {
   MS_EXCEPTION_IF_NULL(tuple_get_item);
   if (tuple_get_item->size() != kTupleGetItemInputSize) {
