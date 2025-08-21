@@ -17,7 +17,7 @@
 #define MINDSPORE_MINDSPORE_CCSRC_TOOLS_SILENT_DETECT_CHECKSUM_H_
 
 #include <vector>
-#include "include/common/visible.h"
+#include "include/backend/visible.h"
 #include "runtime/hardware_abstract/device_context/device_context.h"
 
 namespace mindspore {
@@ -25,9 +25,10 @@ namespace checksum {
 using kernel::KernelTensor;
 using mindspore::device::DeviceContext;
 
-DUMP_EXPORT void AscendCheckSum(const CNodePtr &cnode, const std::vector<KernelTensor *> &input_kernel_tensors,
-                                const std::vector<KernelTensor *> &output_kernel_tensors,
-                                const DeviceContext *device_context);
+BACKEND_COMMON_EXPORT void AscendCheckSum(const CNodePtr &cnode,
+                                          const std::vector<KernelTensor *> &input_kernel_tensors,
+                                          const std::vector<KernelTensor *> &output_kernel_tensors,
+                                          const DeviceContext *device_context);
 }  // namespace checksum
 }  // namespace mindspore
 

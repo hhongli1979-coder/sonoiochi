@@ -60,6 +60,8 @@ file(GLOB_RECURSE _TFT_SRC_LIST "${CMAKE_CURRENT_SOURCE_DIR}/tft_adapter/*.cc")
 list(APPEND _DEBUG_SRC_LIST ${_TFT_SRC_LIST})
 list(LENGTH _DEBUG_SRC_LIST debug_files_size)
 list(APPEND _DEBUG_SRC_LIST ${_DEVICE_STATISTIC_LIST})
+file(GLOB_RECURSE _SILENT_DETECT_LIST "${CMAKE_CURRENT_SOURCE_DIR}/silent_detect/*.cc")
+list(APPEND _DEBUG_SRC_LIST ${_SILENT_DETECT_LIST})
 if(${debug_files_size} GREATER 0)
   add_library(_mindspore_tools_obj OBJECT ${_DEBUG_SRC_LIST})
   add_dependencies(_mindspore_tools_obj proto_input)
@@ -68,7 +70,6 @@ endif()
 
 set(DEBUG_SUB_COMP
     dump
-    silent_detect
 )
 
 foreach(_comp ${DEBUG_SUB_COMP})
@@ -84,7 +85,7 @@ foreach(_comp ${DEBUG_SUB_COMP})
 endforeach()
 
 add_library(mindspore_dump SHARED ${DEBUG_SUB_OBJECTS_SRC})
-target_link_libraries(mindspore_dump PRIVATE mindspore_core proto_input mindspore_hardware_abstract)
+target_link_libraries(mindspore_dump PRIVATE mindspore_core proto_input)
 set_target_properties(mindspore_dump PROPERTIES INSTALL_RPATH $ORIGIN)
 if(CMAKE_SYSTEM_NAME MATCHES "Windows" OR CMAKE_SYSTEM_NAME MATCHES "Darwin")
     target_link_libraries(mindspore_dump PRIVATE mindspore::pybind11_module)

@@ -17,12 +17,12 @@
 #define MINDSPORE_MINDSPORE_CCSRC_TOOLS_SILENT_DETECT_CHECKSUM_MGR_H_
 
 #include <shared_mutex>
-#include "include/common/visible.h"
+#include "include/backend/visible.h"
 #include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace checksum {
-class DUMP_EXPORT CheckSumMgr {
+class BACKEND_COMMON_EXPORT CheckSumMgr {
  public:
   static CheckSumMgr &GetInstance() {
     static CheckSumMgr instance;

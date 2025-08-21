@@ -22,7 +22,7 @@
 #include "include/backend/anf_runtime_algorithm.h"
 #include "runtime/hardware_abstract/device_context/device_context.h"
 #include "ir/dtype/tensor_type.h"
-#include "include/common/visible.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace checksum {
@@ -30,7 +30,7 @@ using kernel::KernelTensor;
 using kernel::KernelTensorPtr;
 using mindspore::device::DeviceContext;
 
-class DUMP_EXPORT CheckSumKernel {
+class BACKEND_COMMON_EXPORT CheckSumKernel {
  public:
   explicit CheckSumKernel(const DeviceContext *device_context) : device_context_(device_context) {
     MS_EXCEPTION_IF_NULL(device_context);
@@ -45,8 +45,8 @@ class DUMP_EXPORT CheckSumKernel {
   KernelTensorPtr CalculateError();
   KernelTensorPtr CalculateErrorTotal();
   KernelTensorPtr CalculateC1Trans();
-  // std::vector<KernelTensorPtr> GetCErrors();
-  // std::vector<KernelTensorPtr> GetDeltas();
+
+  static const std::set<TypeId> supported_dtype_;
   const DeviceContext *device_context_{nullptr};
   uint32_t stream_id_ = kDefaultStreamIndex;
   KernelTensor *tensor_a_{nullptr};

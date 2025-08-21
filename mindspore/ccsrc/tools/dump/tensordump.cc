@@ -138,6 +138,11 @@ TensorDumpManager::task_type TensorDumpManager::GetTaskType(const std::string &t
   return task_type::dump;
 }
 
+void TensorDumpManager::RegTaskFunc(task_type type, const std::function<void(std::string, tensor::TensorPtr)> func) {
+  MS_VLOG(VL_PRINT_DUMP_V0) << "For 'TensorDump' ops, register task function for type: " << static_cast<int>(type);
+  task_map_[type] = func;
+}
+
 void TensorDumpManager::ExecTask(task_type type, const std::string &tensor_name, tensor::TensorPtr tensor,
                                  const int mode) {
   switch (type) {
@@ -156,8 +161,10 @@ void TensorDumpManager::ExecTask(task_type type, const std::string &tensor_name,
       const std::string sc_flag{silentdetect::kSilentDetectFeatureFlag};
       MS_EXCEPTION_IF_CHECK_FAIL(tensor_name.find(sc_flag) == 0,
                                  "silentdetect task tensor name must start with " + sc_flag);
+      auto func = task_map_.find(task_type::silentdetect);
+      MS_EXCEPTION_IF_CHECK_FAIL(func != task_map_.end(), "silentdetect task function is not registered");
       auto name = tensor_name.substr(sc_flag.length());
-      silentdetect::SilentDetect(name, tensor);
+      func->second(name, tensor);
       break;
     }
     default: {

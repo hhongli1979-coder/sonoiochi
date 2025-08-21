@@ -404,6 +404,8 @@ class SelectKernel : public BaseKernel {
   }
 };
 
+const std::set<TypeId> CheckSumKernel::supported_dtype_ = {kNumberTypeBFloat16};
+
 bool CheckSumKernel::IsCheckSumSupported(const std::vector<KernelTensor *> &matmul_inputs,
                                          const std::vector<KernelTensor *> &matmul_outputs) {
   // inputs: a, b, transpose_a, transpose_b
@@ -413,7 +415,6 @@ bool CheckSumKernel::IsCheckSumSupported(const std::vector<KernelTensor *> &matm
     return false;
   }
   const std::vector<KernelTensor *> matrices = {matmul_inputs[0], matmul_inputs[1], matmul_outputs[0]};
-  static const std::set<TypeId> supported_dtype = {kNumberTypeBFloat16};
   for (const auto &matrix : matrices) {
     MS_EXCEPTION_IF_NULL(matrix);
     size_t dim = matrix->GetShapeVector().size();
@@ -422,7 +423,7 @@ bool CheckSumKernel::IsCheckSumSupported(const std::vector<KernelTensor *> &matm
       return false;
     }
     TypeId type_id = matrix->dtype_id();
-    if (supported_dtype.find(type_id) == supported_dtype.end()) {
+    if (supported_dtype_.find(type_id) == supported_dtype_.end()) {
       MS_VLOG(VL_ASCEND_SILENT_CHECK) << "CheckSum is not supported for dtype " << TypeIdToType(type_id);
       return false;
     }

@@ -18,6 +18,7 @@
 
 #include <string>
 
+#include "tools/dump/tensordump.h"
 #include "tools/silent_detect/silent_detect_config_parser.h"
 #include "tools/silent_detect/checksum_mgr.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
@@ -124,6 +125,8 @@ SilentDetector::SilentDetector() {
   checksum_cooldown_ = std::chrono::minutes(SilentDetectConfigParser::GetInstance().GetChecksumCooldown());
   checksum_result_ = false;
 
+  datadump::TensorDumpManager::GetInstance().RegTaskFunc(datadump::TensorDumpManager::task_type::silentdetect,
+                                                         SilentDetect);
   if (SilentDetectConfigParser::GetInstance().IsEnable() && SilentDetectConfigParser::GetInstance().IsWithChecksum()) {
     MS_LOG(WARNING) << "Feature value detection works with CheckSum, strikes_num: " << strikes_num_
                     << ", strikes_window: " << strikes_window_.count() << " min, cooldown: " << cooldown_.count()
@@ -221,7 +224,6 @@ void SilentDetector::ProcessStrike(const StrikeRecord &record) {
   while (feat_value_strikes_.size() > strikes_num_ && now - feat_value_strikes_.front() > strikes_window_) {
     feat_value_strikes_.pop_front();
   }
-  return;
 }
 
 void SilentDetector::ResetTcpStore() {
@@ -237,7 +239,6 @@ void SilentDetector::ResetTcpStore() {
                              std::string("SilentDetector puts TCPStore key '") + kChecksumResult + "' failed.");
   MS_EXCEPTION_IF_CHECK_FAIL(PutTcpStore(kChecksumResultCnt, "0"),
                              std::string("SilentDetector puts TCPStore key '") + kChecksumResultCnt + "' failed.");
-  return;
 }
 
 bool SilentDetector::PutTcpStore(const std::string &key, const std::string &value) {
@@ -289,8 +290,6 @@ void SilentDetector::AddTcpStore(const std::string &key, int64_t value) {
   auto cgn = std::dynamic_pointer_cast<mindspore::distributed::cluster::topology::ComputeGraphNode>(node);
   MS_EXCEPTION_IF_NULL(cgn);
   cgn->AddMetadata(key, value);
-#else
-  return;
 #endif
 }
 
