@@ -23,7 +23,7 @@
 #include "utils/ms_utils.h"
 
 namespace {
-constexpr auto kMsNpuAsdConfigs = "MS_NPU_ASD_CONFIG";
+constexpr auto kMsNpuAsdConfig = "MS_NPU_ASD_CONFIG";
 
 const char kSpaceChar = ' ';
 const char kColonSeparator = ':';
@@ -146,6 +146,7 @@ void SilentDetectConfigParser::ParseEnable(const ConfigMap &config_map) {
 }
 
 void SilentDetectConfigParser::ParseWithChecksum(const ConfigMap &config_map) {
+#if defined(__linux__) && defined(WITH_BACKEND)
   auto it = config_map.find(kWithChecksum);
   if (it == config_map.end()) return;
 
@@ -158,6 +159,10 @@ void SilentDetectConfigParser::ParseWithChecksum(const ConfigMap &config_map) {
     MS_LOG(WARNING) << "MS_NPU_ASD_CONFIG-with_checksum value '" << value << "' is invalid, use the default value of "
                     << with_checksum_ << ".";
   }
+#else
+  MS_LOG(WARNING) << "MS_NPU_ASD_CONFIG-with_checksum only supported on linux platform, use the default value of "
+                  << with_checksum_ << ".";
+#endif
 }
 
 void SilentDetectConfigParser::ParseCooldown(const ConfigMap &config_map) {
@@ -259,7 +264,7 @@ void SilentDetectConfigParser::ParseGradSampleInterval(const ConfigMap &config_m
 }
 
 void SilentDetectConfigParser::Init() {
-  std::string config_str = common::GetEnv(kMsNpuAsdConfigs);
+  std::string config_str = common::GetEnv(kMsNpuAsdConfig);
   if (!config_str.empty()) {
     config_str = Trim(config_str);
     if (!config_str.empty()) {

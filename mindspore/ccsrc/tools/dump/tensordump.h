@@ -20,6 +20,7 @@
 #include <string>
 #include <vector>
 #include <array>
+#include <map>
 #include <mutex>
 
 #include "utils/ms_utils.h"
@@ -48,6 +49,7 @@ class DUMP_EXPORT TensorDumpManager {
   void Exec(const std::string &, tensor::TensorPtr, const int = kCallFromCXX);
   void ExecTask(task_type, const std::string &, tensor::TensorPtr, const int);
   void SetAclDumpCallbackReg(void *);
+  void RegTaskFunc(task_type, const std::function<void(std::string, tensor::TensorPtr)>);
 
  private:
   TensorDumpManager() = default;
@@ -61,6 +63,7 @@ class DUMP_EXPORT TensorDumpManager {
   std::array<size_t, 2> step_ = {0, 0};
   std::set<size_t> valid_steps_;
   void *aclDumpCallbackReg_;
+  std::map<task_type, std::function<void(const std::string &, tensor::TensorPtr)>> task_map_;
   std::mutex mtx_;
 };
 
