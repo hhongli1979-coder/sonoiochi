@@ -13,10 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "runtime/core/graph_scheduler/base/move_to.h"
 #include <string>
 #include <memory>
 #include <algorithm>
-#include "runtime/core/graph_scheduler/base/move_to.h"
 #include "runtime/hardware_abstract/device_context/device_context.h"
 #include "ir/device_type.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
@@ -90,12 +90,6 @@ void MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_te
   MS_EXCEPTION_IF_NULL(src_tensor);
   MS_EXCEPTION_IF_NULL(dst_tensor);
   MS_EXCEPTION_IF_NULL(return_self);
-
-  const auto &device = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (to != "CPU" && to != device) {
-    MS_LOG(EXCEPTION) << "The value of arg 'to' of method 'move_to' should be same with device target, bug got to:"
-                      << to << ", device target: " << device;
-  }
 
   auto src_addr = src_tensor->device_address();
   device::DeviceAddressPtr src_device_ptr = nullptr;
