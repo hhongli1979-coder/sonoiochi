@@ -1590,6 +1590,15 @@ class _no_grad(contextlib.ContextDecorator):
         return False
 
 
+@contextlib.contextmanager
+def saved_tensor_hooks(pack_hook, unpack_hook):
+    _pynative_executor.push_saved_tensor_hook(pack_hook, unpack_hook)
+    try:
+        yield
+    finally:
+        _pynative_executor.pop_saved_tensor_hook()
+
+
 class _PyNativeExecutor:
     """
     A pynative executor used to compile/manage/run single op.
@@ -1947,6 +1956,28 @@ class _PyNativeExecutor:
             None.
         """
         return self._executor.set_creation_type(tensor, creation_type)
+
+    def push_saved_tensor_hook(self, pack_hook, unpack_hook):
+        """
+        Push default saved tensor hook
+
+        Args:
+            pack_hook (function): pack hook
+            unpack_hook (function): unpack hook
+
+        Return:
+            None.
+        """
+        return self._executor.push_saved_tensor_hook(pack_hook, unpack_hook)
+
+    def pop_saved_tensor_hook(self):
+        """
+        Pop default saved tensor hook
+
+        Return:
+            None.
+        """
+        return self._executor.pop_saved_tensor_hook()
 
 
 class _CellGraphExecutor:

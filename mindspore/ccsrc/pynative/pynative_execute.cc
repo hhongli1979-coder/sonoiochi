@@ -43,6 +43,7 @@
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/pynative/adapter.h"
 #include "include/common/pynative/variable.h"
+#include "include/common/pynative/saved_tensor_hook.h"
 
 namespace mindspore::pynative {
 std::shared_ptr<PyNativeExecutor> PyNativeExecutor::executor_ = nullptr;
@@ -142,6 +143,14 @@ void PyNativeExecutor::SetCreationType(const py::object &obj, autograd::Creation
     MS_LOG(EXCEPTION) << "Tensor has no ViewAutogradMeta";
   }
   view_autograd_meta_data->set_creation_type(creation_type);
+}
+
+void PyNativeExecutor::PushSavedTensorHook(const py::function &pack_hook, const py::function &unpack_hook) {
+  autograd::DefaultSavedTensorHookUtil::PushHook(pack_hook, unpack_hook);
+}
+
+void PyNativeExecutor::PopSavedTensorHook() {
+  autograd::DefaultSavedTensorHookUtil::PopHook();
 }
 
 py::object PyNativeExecutor::RealRunOp(const py::args &args) const {
@@ -387,7 +396,9 @@ void RegPyNativeExecutor(const py::module *m) {
     .def("set_async_for_graph", &PyNativeExecutor::SetAsyncForGraph, py::arg("flag") = py::bool_(false),
          "Executor set async flag.")
     .def("constant_folding", &PyNativeExecutor::CallConstantFolding, "Call Constant Folding Primitive")
-    .def("set_creation_type", &PyNativeExecutor::SetCreationType, "Set tensor's view creation type");
+    .def("set_creation_type", &PyNativeExecutor::SetCreationType, "Set tensor's view creation type")
+    .def("push_saved_tensor_hook", &PyNativeExecutor::PushSavedTensorHook, "push saved tensor hook")
+    .def("pop_saved_tensor_hook", &PyNativeExecutor::PopSavedTensorHook, "pop saved tensor hook");
 }
 
 struct PyNativeExecutorRegister {
