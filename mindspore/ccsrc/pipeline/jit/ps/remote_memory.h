@@ -27,6 +27,7 @@ namespace mindspore {
 namespace remote_memory {
 constexpr auto kRemoteActivationAttr = "remote_activation";
 constexpr auto kEnableGradOffloadAttr = "_enable_grad_offload";
+bool EnableRemoteMemory();
 
 CNodePtr CreateToRemoteNode(const FuncGraphPtr &fg, const AnfNodePtr &data_node, const AnfNodePtr &depend_node,
                             const AnfNodePtr &sync);
@@ -40,13 +41,19 @@ CNodePtr CreateDetachNode(const FuncGraphPtr &fg, const AnfNodePtr &data_node, c
 CNodePtr CreateGradLoadNode(const FuncGraphPtr &fg, const AnfNodePtr &position_node, const AnfNodePtr &data_node,
                             const AnfNodePtr &depend_node, const AnfNodePtr &sync);
 
+bool IsRemoteMemoryNode(const AnfNodePtr &node);
+bool IsLoadNode(const AnfNodePtr &node);
+bool IsToRemoteNode(const AnfNodePtr &node);
+bool IsDetachNode(const AnfNodePtr &node);
+bool IsGradLoadNode(const AnfNodePtr &node);
+
 bool IsEnableGradOffload(const py::object &obj);
 void SetEnableGradOffloadToAbstract(const AbstractBasePtr &abs);
 bool IsEnableGradOffloadAbstract(const AbstractBasePtr &abs);
 
 template <typename T>
 bool NeedActivationToRemote(const T &primal) {
-  static const bool enable_remote_memory = (common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "1");
+  static const bool enable_remote_memory = EnableRemoteMemory();
   if (!enable_remote_memory) {
     return false;
   }
@@ -62,6 +69,11 @@ FuncGraphPtr GenerateMultitypeFGWithRemoteOps(const FuncGraphPtr &func_graph, co
 void InsertPrefetchForLoad(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph);
 void AddRemoteOpsToGraphs(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph);
 bool InsertActivactionRemoteOpsForGraph(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph);
+void ConnectActivationLoadToUser(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph);
+std::vector<AnfNodePtrList> ReplaceForwardToRemoteUserNode(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph);
+void RemoveGradLoadOps(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph);
+void EraseUselessActivationRemoteMemoryNodes(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph);
+void AddLoadNodeForLossGradInput(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph, const std::vector<AnfNodePtrList> &total_forward_users);
 }  // namespace remote_memory
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PIPELINE_REMOTE_MEMORY_H_
