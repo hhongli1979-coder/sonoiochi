@@ -7,10 +7,6 @@ add_subdirectory(dump)
 
 set(_DEBUG_SRC_LIST)
 
-if(ENABLE_DUMP_IR)
-    file(GLOB_RECURSE _RDR_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "rdr/*.cc")
-endif()
-
 if("${ENABLE_HIDDEN}" STREQUAL "OFF" AND NOT MSVC)
     string(REPLACE " -Werror " " " CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
     string(REPLACE " -fvisibility=hidden" " -fvisibility=default" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
@@ -55,15 +51,14 @@ if(NOT CMAKE_SYSTEM_NAME MATCHES "Windows")
     file(GLOB_RECURSE _DEVICE_STATISTIC_LIST "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/device_statistic/*.cc")
 endif()
 
-set_property(SOURCE ${_DEBUG_SRC_LIST} ${_RDR_SRC_LIST} PROPERTY COMPILE_DEFINITIONS
+set_property(SOURCE ${_DEBUG_SRC_LIST} PROPERTY COMPILE_DEFINITIONS
     SUBMODULE_ID=mindspore::SubModuleId::SM_DEBUG)
-list(APPEND _DEBUG_SRC_LIST ${_RDR_SRC_LIST})
-file(GLOB_RECURSE _TFT_SRC_LIST "${CMAKE_CURRENT_SOURCE_DIR}/tft_adapter/*.cc")
-list(APPEND _DEBUG_SRC_LIST ${_TFT_SRC_LIST})
 list(LENGTH _DEBUG_SRC_LIST debug_files_size)
 list(APPEND _DEBUG_SRC_LIST ${_DEVICE_STATISTIC_LIST})
 file(GLOB_RECURSE _CHECKSUM_LIST "${CMAKE_CURRENT_SOURCE_DIR}/checksum/*.cc")
 list(APPEND _DEBUG_SRC_LIST ${_CHECKSUM_LIST})
+file(GLOB_RECURSE _ERROR_HANDLER_LIST "${CMAKE_CURRENT_SOURCE_DIR}/error_handler/*.cc")
+list(APPEND _DEBUG_SRC_LIST ${_ERROR_HANDLER_LIST})
 if(${debug_files_size} GREATER 0)
   add_library(_mindspore_tools_obj OBJECT ${_DEBUG_SRC_LIST})
   add_dependencies(_mindspore_tools_obj proto_input)

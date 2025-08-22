@@ -40,7 +40,7 @@
 #include "utils/llm_manager.h"
 #include "include/common/utils/comm_manager.h"
 #include "utils/interpret_node_recorder.h"
-#include "mindspore/ccsrc/utils/ir_dump/dump_proto.h"
+#include "utils/ir_dump/dump_proto.h"
 #include "frontend/jit/ps/fallback.h"
 #include "frontend/jit/ps/debug/trace.h"
 #include "frontend/jit/ps/pipeline.h"
@@ -53,7 +53,7 @@
 #include "tools/profiler/profiler.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "tools/profiler/profiling.h"
-#include "include/backend/debug/tft_adapter/tft_wait_sem.h"
+#include "tools/error_handler/exit_handler.h"
 #include "kernel/graph_kernel/graph_kernel_builder_manager.h"
 #include "kernel/graph_kernel_info.h"
 #include "include/runtime/hardware_abstract/data_queue/data_queue_mgr.h"
@@ -71,14 +71,9 @@
 #include "include/backend/distributed/cluster/cluster_context.h"
 #include "include/backend/distributed/ps/ps_context.h"
 #endif
-#ifdef ENABLE_DUMP_IR
-#include "tools/rdr/graph_recorder.h"
-#include "include/common/debug/rdr/recorder_manager.h"
-#include "ir/cell.h"
-#endif
 
 #include "frontend/operator/py_execute_py.h"  // Only include one-time in the whole project.
-#include "mindspore/ccsrc/pynative/op_function/auto_generate/tensor_func_utils.h"
+#include "pynative/op_function/auto_generate/tensor_func_utils.h"
 #include "backend/ms_backend/somas.h"
 #include "include/common/utils/pyobj_manager.h"
 
@@ -86,9 +81,6 @@ namespace mindspore {
 void RecordExitStatus() { MS_LOG(INFO) << "Status record: system exit."; }
 
 void MemoryRecycle() {
-#ifdef ENABLE_DUMP_IR
-  mindspore::RDR::ResetRecorder();
-#endif
   pipeline::ReclaimOptimizer();
   ad::g_k_prims.clear();
   ad::PrimBpropOptimizer::GetPrimBpropOptimizerInst().Clear();
@@ -123,10 +115,6 @@ void ClearResPart1() {
   runtime::RuntimePipeline::GetInstance().WorkerJoin();
   device::DeviceContextManager::GetInstance().WaitTaskFinishOnDevice();
   RecordExitStatus();
-#ifdef ENABLE_DUMP_IR
-  mindspore::RDR::Snapshot();
-  mindspore::RDR::ResetRecorder();
-#endif
   runtime::GraphScheduler::GetInstance().Clear();
   MemTrackerInstanceClear();
   runtime::ProfilerAnalyzer::GetInstance().Clear();
@@ -229,7 +217,7 @@ void ClearResPart3() {
 void ClearSingleton() {
   MS_LOG(INFO) << "Start clear singleton...";
   profiler::Profiler::Clear();
-  debug::tft::TFTWaitSem::GetInstance().Clear();
+  tools::TFTWaitSem::GetInstance().Clear();
 #ifdef ENABLE_AKG
   kernel::GraphKernelBuildManager::Instance().Clear();
 #endif
