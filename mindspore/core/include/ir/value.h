@@ -107,6 +107,8 @@ class MS_CORE_API ValueSequence : public Value {
 
   bool ContainsValueAny() const override;
 
+  void SetValue(ValuePtr value, size_t position) { elements_[position] = value; }
+
  protected:
   ValuePtrList elements_;
 };
