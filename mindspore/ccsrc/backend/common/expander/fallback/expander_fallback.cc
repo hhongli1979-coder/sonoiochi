@@ -20,6 +20,8 @@
 #include <map>
 #include <memory>
 #include "base/base.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_i.h"
 #include "mindspore/ops/op_def/op_name.h"
 #include "utils/ms_utils.h"
 #include "utils/anf_utils.h"
@@ -30,6 +32,28 @@
 
 namespace mindspore {
 namespace expander {
+const std::set<PrimitivePtr> AUGASSIGN_INPLACE_LIST = {prim::kPrimInplaceAddExt,
+                                                       prim::kPrimInplaceAddsExt,
+                                                       prim::kPrimInplaceSubExt,
+                                                       prim::kPrimInplaceSubScalar,
+                                                       prim::kPrimInplaceMul,
+                                                       prim::kPrimInplaceMuls,
+                                                       prim::kPrimInplaceDiv,
+                                                       prim::kPrimInplaceDivs,
+                                                       prim::kPrimInplaceFloorDivide,
+                                                       prim::kPrimInplaceFloorDivides,
+                                                       prim::kPrimInplaceRemainderTensorTensor,
+                                                       prim::kPrimInplaceRemainderTensorScalar};
+
+bool IsInAugassignInplaceList(const CNodePtr &cnode) {
+  for (auto &prim : AUGASSIGN_INPLACE_LIST) {
+    if (IsPrimitiveCNode(cnode, prim)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 bool Check(const AnfNodePtr &node) {
   if (common::GetEnv("MS_DEV_EXPANDER_FALLBACK") == "off") {
     return false;
@@ -84,9 +108,108 @@ void DumpGraph(const CNodePtr &ori_node, const CNodePtr &new_output) {
   DumpIR("verbose_ir_files/expand_" + AnfUtils::GetCNodeName(ori_node) + ".ir", expand_fg, true);
 }
 
+CNodePtrList InsertLoadAndAssignForInplaceFallback(const CNodePtr &cnode, const SelectKernelFunc &select_kernel_func) {
+  // %0: PrimFunc_Inplace(x, y, inplace_umonad)
+  // %1: UpdateState(inplace_umonad, %1)
+  // convert to:
+  // %0: Load(x, inplace_umonad)
+  // %1: PrimFunc_Inplace(x, y, inplace_umonad)
+  // %2: UpdateState(inplace_umonad, %1)
+  // %3: PrimFunc_Assign(x, %1, %2)
+  // %4: UpdateState(%2, %3)
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto func_graph = cnode->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  auto manager = func_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  // fallback_users record users of inplace node(%1), will be replaced by fallback output
+  // fallback_users: [%2, %3] after conversion
+  CNodePtrList fallback_users;
+  // inplace_next_updatestate: %1 before conversion
+  AnfNodePtr inplace_next_updatestate = nullptr;
+  AnfNodePtr inplace_umonad = cnode->inputs().back();
+  if (!HasAbstractUMonad(inplace_umonad)) {
+    MS_LOG(DEBUG) << "Need to be umonad, but got: " << inplace_umonad->DebugString();
+    return fallback_users;
+  }
+  for (const auto &node_index : manager->node_users()[cnode]) {
+    const auto &used_node = node_index.first;
+    MS_EXCEPTION_IF_NULL(used_node);
+    if (!IsPrimitiveCNode(used_node, prim::kPrimUpdateState)) {
+      continue;
+    }
+    auto update_cnode = used_node->cast<CNodePtr>();
+    if (update_cnode->input(1) == inplace_umonad && update_cnode->input(2) == cnode) {
+      inplace_next_updatestate = used_node;
+      break;
+    }
+  }
+  MS_EXCEPTION_IF_NULL(inplace_next_updatestate);
+  fallback_users.push_back(inplace_next_updatestate->cast<CNodePtr>());
+
+  auto prim = GetCNodePrimitive(cnode);
+  // inplace_next_updatestate_users: [%3, %4] after conversion
+  CNodePtrList inplace_next_updatestate_users;
+  CNodePtr new_umonad = nullptr;
+  const auto &inplace_indexes = prim->rw_write_input_indexes();
+  for (size_t index = 0; index < inplace_indexes.size(); ++index) {
+    auto inplace_node = cnode->input(inplace_indexes[index] + 1);
+    // cnode will be replaced to fallback output later
+    auto assign_cnode =
+      func_graph->NewCNode({NewValueNode(prim::kPrimAssign), inplace_node, cnode, inplace_next_updatestate});
+    MS_EXCEPTION_IF_NULL(assign_cnode);
+    assign_cnode->set_abstract(inplace_node->abstract());
+    select_kernel_func(assign_cnode);
+    fallback_users.push_back(assign_cnode);
+
+    new_umonad = func_graph->NewCNode({NewValueNode(prim::kPrimUpdateState), inplace_next_updatestate, assign_cnode});
+    MS_EXCEPTION_IF_NULL(new_umonad);
+    new_umonad->set_abstract(inplace_next_updatestate->abstract());
+
+    inplace_next_updatestate_users.push_back(assign_cnode);
+    inplace_next_updatestate_users.push_back(new_umonad);
+  }
+  MS_EXCEPTION_IF_NULL(new_umonad);
+
+  // SetEdge for original inplace_next_updatestate users to new_umonad
+  // insert Assign op
+  auto updatestate_users = manager->node_users()[inplace_next_updatestate];
+  for (const auto &node_index : updatestate_users) {
+    auto used_node = node_index.first;
+    MS_EXCEPTION_IF_NULL(used_node);
+    auto used_cnode = used_node->cast<CNodePtr>();
+    if (used_cnode == nullptr || std::find(inplace_next_updatestate_users.begin(), inplace_next_updatestate_users.end(),
+                                           used_cnode) != inplace_next_updatestate_users.end()) {
+      continue;
+    }
+    manager->SetEdge(used_cnode, node_index.second, new_umonad);
+  }
+
+  // insert Load op
+  for (size_t i = 1; i < cnode->inputs().size(); i++) {
+    auto &input_node = cnode->input(i);
+    const auto abs = input_node->abstract();
+    if (abs == nullptr || !abs->isa<abstract::AbstractRefTensor>()) {
+      continue;
+    }
+    auto load_cnode = func_graph->NewCNode({NewValueNode(prim::kPrimLoad), input_node, inplace_umonad});
+    MS_EXCEPTION_IF_NULL(load_cnode);
+    load_cnode->set_abstract(input_node->abstract());
+    manager->SetEdge(cnode, i, load_cnode);
+  }
+  return fallback_users;
+}
+
 bool IbTryExpandCNode(const IRBuilderHandle &handle, const CNodePtr &cnode, const SelectKernelFunc &func) {
   auto mng = cnode->func_graph()->manager();
   MS_EXCEPTION_IF_NULL(mng);
+
+  auto isAugassignInplaceOp = IsInAugassignInplaceList(cnode);
+  CNodePtrList fallback_users;
+  if (isAugassignInplaceOp) {
+    fallback_users = InsertLoadAndAssignForInplaceFallback(cnode, func);
+  }
+
   FallbackIRBuilder ib(AnfUtils::GetCNodeName(cnode), cnode->func_graph(), func);
   auto output = ib.Run(cnode, handle);
   if (output == nullptr) {
@@ -110,7 +233,47 @@ bool IbTryExpandCNode(const IRBuilderHandle &handle, const CNodePtr &cnode, cons
                     << output->fullname_with_scope() << " does not match original cnode's abstract. "
                     << "new: " << output->abstract()->ToString() << ", old: " << cnode->abstract()->ToString();
   }
-  (void)mng->Replace(cnode, output);
+
+  if (isAugassignInplaceOp && fallback_users.size() > 1) {
+    // %0: Load(x, inplace_umonad)
+    // %1: PrimFunc_Inplace(x, y, inplace_umonad)
+    // %2: UpdateState(inplace_umonad, %1)
+    // %3: PrimFunc_Assign(x, %1, %2)
+    // %4: UpdateState(%2, %3)
+    // %5: PrimFunc_Add(%1, y)
+    // convert to:
+    // %0: Load(x, inplace_umonad)
+    // %1: PrimFunc_Add(x, y)
+    // %2: UpdateState(inplace_umonad, %1)
+    // %3: PrimFunc_Assign(x, %1, %2)
+    // %4: UpdateState(%2, %3)
+    // %5: PrimFunc_Add(%3, y)
+    auto cnode_users = mng->node_users()[cnode];
+    for (const auto &node_index : cnode_users) {
+      auto used_node = node_index.first;
+      MS_EXCEPTION_IF_NULL(used_node);
+      auto used_cnode = used_node->cast<CNodePtr>();
+      if (used_cnode == nullptr) {
+        continue;
+      }
+      // fallback_users: [%2, %3, ...]
+      if (std::find(fallback_users.begin(), fallback_users.end(), used_cnode) != fallback_users.end()) {
+        // replace %1 in %2, %3
+        mng->SetEdge(used_cnode, node_index.second, output);
+      } else {
+        // replace %1 in %5
+        mng->SetEdge(used_cnode, node_index.second, fallback_users[1]);
+      }
+    }
+#ifdef ENABLE_DUMP_IR
+    MS_EXCEPTION_IF_NULL(context);
+    if (context->CanDump(kAdvanced)) {
+      DumpIR("expand_" + AnfUtils::GetCNodeName(cnode) + ".ir", cnode->func_graph(), true);
+    }
+#endif
+  } else {
+    (void)mng->Replace(cnode, output);
+  }
   return true;
 }
 
