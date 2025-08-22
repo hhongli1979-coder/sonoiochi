@@ -281,8 +281,9 @@ bool IsActivationToRemoteWithWhiteList(const AnfNodePtr &node) {
   if (prim->name() == "MoveTo") {
     return false;
   }
-  py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
-  return python_adapter::CallPyModFn(mod, "is_remote_memory_white_list", py::str(prim->ToString())).cast<bool>();
+  return true;
+//  py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
+//  return python_adapter::CallPyModFn(mod, "is_remote_memory_white_list", py::str(prim->ToString())).cast<bool>();
 }
 
 CNodePtrList CollectRemoteActivactionNodes(const FuncGraphPtr &func_graph) {

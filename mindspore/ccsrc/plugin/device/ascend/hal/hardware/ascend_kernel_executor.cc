@@ -1270,6 +1270,38 @@ void AscendKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const 
   if (common::GetEnv("MS_ENABLE_GPTO") == "1") {
     MS_LOG(INFO) << "Current Exec Order Algo in MS Context is GPTO";
     mindspore::gpto::GPTO(res_manager_, kernel_graph, &mock_exec_order);
+  } else {
+    const auto &nodes = kernel_graph->execution_order();
+    MS_LOG(ERROR) << "Before adjust execution order: ";
+    for (const auto &node : nodes) {
+      MS_LOG(ERROR) << "node: " << node->DebugString();
+    }
+    std::vector<CNodePtr> new_execution_order;
+    std::vector<CNodePtr> current_copy_to_device_nodes;
+    for (const auto &node : nodes) {
+      if (IsPrimitiveCNode(node, prim::kPrimCopyToDevice)) {
+        (void)current_copy_to_device_nodes.emplace_back(node);
+        continue;
+      }
+      const auto &node_inputs = node->inputs();
+      for (const auto &input : node_inputs) {
+        if (!IsPrimitiveCNode(input, prim::kPrimCopyToDevice)) {
+          continue;
+        }
+        auto iter = std::find(current_copy_to_device_nodes.begin(), current_copy_to_device_nodes.end(), input);
+        if (iter == current_copy_to_device_nodes.end()) {
+          continue;
+        }
+        (void)new_execution_order.emplace_back(input->cast<CNodePtr>());
+        current_copy_to_device_nodes.erase(iter);
+      }
+      (void)new_execution_order.emplace_back(node->cast<CNodePtr>());
+    }
+    kernel_graph->set_execution_order(new_execution_order);
+    MS_LOG(ERROR) << "After adjust execution order: ";
+    for (const auto &node : new_execution_order) {
+      MS_LOG(ERROR) << "node: " << node->DebugString();
+    }
   }
   DoStreamAssign(kernel_graph, mock_exec_order);
   CreateEventKernelMod(kernel_graph);
