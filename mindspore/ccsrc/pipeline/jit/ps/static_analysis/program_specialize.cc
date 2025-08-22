@@ -264,8 +264,7 @@ void EliminateCollectedSequenceNodes(ProgramSpecializer *const specializer) {
       MS_LOG(DEBUG) << "Erase elements[" << pos << "] DeadNode as zero for " << node->DebugString();
       // Change the node.
       auto zero = MakeValue<int64_t>(0);
-      auto value_list = const_cast<ValuePtrList &>(sequence_value->value());
-      value_list[pos] = zero;
+      sequence_value->SetValue(zero, pos);
 
       // Change the abstract.
       (*flags)[pos] = false;  // Change the use flag as 0.
