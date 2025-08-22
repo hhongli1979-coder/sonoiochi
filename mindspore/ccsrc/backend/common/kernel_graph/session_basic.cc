@@ -53,12 +53,6 @@
 #include "include/runtime/hardware_abstract/kernel_base/oplib/oplib.h"
 #include "backend/common/kernel_graph/session_factory.h"
 #include "include/backend/debug/debugger/proto_exporter.h"
-#ifdef ENABLE_DUMP_IR
-#include "tools/rdr/graph_exec_order_recorder.h"
-#include "include/common/debug/rdr/recorder_manager.h"
-#include "tools/rdr/graph_recorder.h"
-#include "runtime/hardware_abstract/device_context/device_context_manager.h"
-#endif
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "include/backend/debug/data_dump/e2e_dump.h"
 #include "mindspore/ccsrc/tools/summary/summary.h"
@@ -233,67 +227,7 @@ std::shared_ptr<KernelGraph> SessionBasic::ConstructSingleOpGraph(const BackendO
   return graph;
 }
 
-void SessionBasic::DumpGraphs(const std::vector<KernelGraphPtr> &graphs) const {
-#ifdef ENABLE_DUMP_IR
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  bool save_graphs = context_ptr->CanDump(kIntroductory);
-  auto &json_parser = DumpJsonParser::GetInstance();
-  json_parser.Parse();
-  if (!save_graphs && !json_parser.e2e_dump_enabled() && !json_parser.async_dump_enabled() &&
-      !mindspore::RecorderManager::Instance().RdrEnable()) {
-    return;
-  }
-  for (auto &graph : graphs) {
-    MS_EXCEPTION_IF_NULL(graph);
-
-    if (graph->memory_managed_by_ge()) {
-      continue;
-    }
-
-    std::string name = "graph_build." + std::to_string(graph->graph_id());
-    DumpGraphParams dump_params = {true, static_cast<int>(kWholeStack)};
-    (void)mindspore::RDR::RecordAnfGraph(SUBMODULE_ID, name, graph, dump_params, ".ir;.pb");
-
-    auto &kernels = graph->execution_order();
-    std::string exec_order_name = "graph_exec_order." + std::to_string(graph->graph_id());
-    (void)mindspore::RDR::RecordGraphExecOrder(SUBMODULE_ID, exec_order_name, kernels);
-    if (save_graphs) {
-      std::string file_name = "graph_build_" + std::to_string(graph->graph_id()) + ".ir";
-      DumpIR(file_name, graph, true, kWholeStack);
-      DumpIRProto(graph, "vm_build_" + std::to_string(graph->graph_id()));
-      DumpIR("trace_code_graph", graph, true, kWholeStack);
-    }
-    std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-    if (device_target != kAscendDevice) {
-      // Here dump data only with Ascend.
-      continue;
-    }
-    // If the new runtime is used, get rank_id from context via GetRankID(), else get rank_id from rank_id_.
-    uint32_t rank_id = rank_id_;
-    if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
-      rank_id = GetRankId();
-    }
-    std::string final_graph = "trace_code_graph_" + std::to_string(graph->graph_id());
-    if (json_parser.e2e_dump_enabled()) {
-      std::string root_dir = json_parser.path() + "/rank_" + std::to_string(rank_id);
-      MS_LOG(INFO) << "Dump graph and exeorder for graph: " << graph->graph_id()
-                   << ", root_graph_id: " << graph->root_graph_id() << ", rank_id: " << rank_id;
-      std::string target_dir = root_dir + "/graphs";
-      std::string cst_file_dir = GenerateDumpPath(graph->root_graph_id(), rank_id, true);
-      std::string ir_file_path = target_dir + "/" + "ms_output_" + final_graph + ".ir";
-      DumpIRProtoWithSrcInfo(graph, final_graph, target_dir, kDebugWholeStack);
-      if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
-        // Dump constant data for old runtime ascend.
-        DumpConstantInfo(graph, cst_file_dir);
-      }
-      DumpIR("trace_code_graph", graph, true, kWholeStack, ir_file_path);
-      DumpGraphExeOrder("ms_execution_order_graph_" + std::to_string(graph->graph_id()) + ".csv", root_dir,
-                        graph->execution_order());
-    }
-  }
-#endif
-}
+void SessionBasic::DumpGraphs(const std::vector<KernelGraphPtr> &graphs) const {}
 }  // namespace session
 void DumpGraphExeOrder(const std::string &file_name, const std::string &target_dir,
                        const std::vector<CNodePtr> &execution_order) {
