@@ -71,10 +71,7 @@ bool GeDeviceResManager::AllocateMemory(device::DeviceAddress *const &address, u
   }
 
   BindDeviceToCurrentThread(false);
-
-  if (stream_id == UINT32_MAX) {
-    stream_id = address->stream_id();
-  }
+  stream_id = address->stream_id();
   MS_EXCEPTION_IF_NULL(mem_manager_);
   void *device_ptr = mem_manager_->MallocMemFromMemPool(address->GetSize(), address->from_persistent_mem(),
                                                         address->need_recycle(), stream_id);
