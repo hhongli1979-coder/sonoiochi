@@ -1,0 +1,4 @@
+mkdir -p mindspore/ccsrc/pybind_api/fault_tolerance
+mkdir -p mindspore/ccsrc/fault_tolerance
+mkdir -p mindspore/ccsrc/plugin/{ascend,cpu,gpu}/res_manager/fault_tolerance
+mkdir -p mindspore/python/mindspore/fault_tolerance
