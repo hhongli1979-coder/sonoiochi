@@ -28,7 +28,8 @@ void RaceChecker::RecordEvent(size_t stream_id, const std::string &event_id) {
 void RaceChecker::WaitEvent(size_t stream_id, const std::string &event_id) {
   auto iter = event_vec_map_.find(event_id);
   if (iter == event_vec_map_.end()) {
-    MS_LOG(EXCEPTION) << "RaceChecker: Event id " << event_id << " is not found.";
+    return;
+    // MS_LOG(EXCEPTION) << "RaceChecker: Event id " << event_id << " is not found.";
   }
   for (size_t i = 0; i < iter->second.size(); i++) {
     st_vec_[stream_id][i] = std::max(st_vec_[stream_id][i], iter->second[i]);

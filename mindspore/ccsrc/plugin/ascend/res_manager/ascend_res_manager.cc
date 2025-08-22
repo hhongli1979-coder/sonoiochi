@@ -478,9 +478,10 @@ bool AscendResManager::AllocateMemory(DeviceAddress *const &address, uint32_t st
     return false;
   }
   AscendHalManager::GetInstance().SetContext(device_id_);
-  if (stream_id == UINT32_MAX) {
-    stream_id = address->stream_id();
-  }
+  // if (stream_id == UINT32_MAX) {
+  //   stream_id = address->stream_id();
+  // }
+  stream_id = address->stream_id();
 
   void *device_ptr = nullptr;
   const auto &allocator = address->allocator();
