@@ -22,6 +22,9 @@
 #include "plugin/ascend/res_manager/symbol_interface/symbol_utils.h"
 #include "plugin/ascend/res_manager/symbol_interface/acl_rt_symbol.h"
 #include "utils/log_adapter.h"
+#include "symbolic_shape/symbol.h"
+#include "utils/ms_context.h"
+#include "tools/error_handler/error_config.h"
 
 namespace mindspore {
 namespace tools {
@@ -113,6 +116,41 @@ void AscendSnapshotMgr::SaveParameters(const std::vector<AnfNodePtr> &weights, a
       // tensor->set_copy_done_flag(true);
     }
   }
+}
+
+bool NeedSaveAsyncCkpt() {
+  static bool disable_ckpt_d2h_async = common::GetEnv("MS_ENABLE_CKPT_D2H_ASYNC") != "1";
+  if (MS_LIKELY(disable_ckpt_d2h_async)) {
+    return false;
+  }
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (!ms_context->get_param<bool>(MS_CTX_NEED_CKPT)) {
+    return false;
+  }
+
+  auto cur_step = ms_context->get_param<int>(MS_CTX_CUR_STEP_NUM);
+  auto last_triggered_step = ms_context->get_param<int>(MS_CTX_LAST_TRIGGERED_STEP);
+  auto checkpoint_steps = ms_context->get_param<int>(MS_CTX_SAVE_CKPT_STEPS);
+  MS_LOG(DEBUG) << "cur_step:" << cur_step << ", checkpoint_steps: " << checkpoint_steps
+                << ", last_triggered_step:" << last_triggered_step;
+  return cur_step >= (last_triggered_step + checkpoint_steps);
+}
+
+bool NeedSaveSnapshot() {
+  if (!TftConfig::IsEnableStepTRE()) {
+    return false;
+  }
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto cur_step = ms_context->get_param<int>(MS_CTX_CUR_STEP_NUM);
+  auto last_save_step = AscendSnapshotMgr::GetInstance()->LastSaveStep();
+  auto snapshot_steps = TftConfig::GetSnapShotSteps();
+  MS_LOG(DEBUG) << "cur_step:" << cur_step << ", snapshot_steps: " << snapshot_steps
+                << ", last_save_step:" << last_save_step;
+  return cur_step >= (last_save_step + snapshot_steps);
 }
 }  // namespace ascend
 }  // namespace tools

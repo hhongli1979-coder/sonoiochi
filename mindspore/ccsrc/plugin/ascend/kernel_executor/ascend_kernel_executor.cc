@@ -78,7 +78,6 @@
 #include "plugin/ascend/res_manager/symbol_interface/symbol_utils.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
 #include "tools/profiler/profiling.h"
-#include "tools/error_handler/error_config.h"
 #include "utils/anf_utils.h"
 #include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "include/runtime/utils/runtime_conf/runtime_env.h"
@@ -1003,10 +1002,6 @@ void FixExecutionOrderForInlineControlFlowGraph(const KernelGraphPtr &graph) {
   }
   graph->set_execution_order(execution_order);
 }
-
-void SavePrevStepWeight(const std::vector<AnfNodePtr> &weights, aclrtStream stream) {
-  tools::ascend::AscendSnapshotMgr::GetInstance()->SaveParameters(weights, stream);
-}
 }  // namespace
 
 void AscendKernelExecutor::Initialize() {
@@ -1187,41 +1182,6 @@ void CreateEventKernelMod(const KernelGraphPtr &kernel_graph) {
     AnfAlgo::SetKernelMod(kernel_mod_ptr, node.get());
   }
 }
-
-bool NeedSaveAsyncCkpt() {
-  static bool disable_ckpt_d2h_async = common::GetEnv("MS_ENABLE_CKPT_D2H_ASYNC") != "1";
-  if (MS_LIKELY(disable_ckpt_d2h_async)) {
-    return false;
-  }
-
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (!ms_context->get_param<bool>(MS_CTX_NEED_CKPT)) {
-    return false;
-  }
-
-  auto cur_step = ms_context->get_param<int>(MS_CTX_CUR_STEP_NUM);
-  auto last_triggered_step = ms_context->get_param<int>(MS_CTX_LAST_TRIGGERED_STEP);
-  auto checkpoint_steps = ms_context->get_param<int>(MS_CTX_SAVE_CKPT_STEPS);
-  MS_LOG(DEBUG) << "cur_step:" << cur_step << ", checkpoint_steps: " << checkpoint_steps
-                << ", last_triggered_step:" << last_triggered_step;
-  return cur_step >= (last_triggered_step + checkpoint_steps);
-}
-
-bool NeedSaveSnapshot() {
-  if (!tools::TftConfig::IsEnableStepTRE()) {
-    return false;
-  }
-
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto cur_step = ms_context->get_param<int>(MS_CTX_CUR_STEP_NUM);
-  auto last_save_step = tools::ascend::AscendSnapshotMgr::GetInstance()->LastSaveStep();
-  auto snapshot_steps = tools::TftConfig::GetSnapShotSteps();
-  MS_LOG(DEBUG) << "cur_step:" << cur_step << ", snapshot_steps: " << snapshot_steps
-                << ", last_save_step:" << last_save_step;
-  return cur_step >= (last_save_step + snapshot_steps);
-}
 }  // namespace
 
 void ResetNodeIds(const KernelGraphPtr &kernel_graph) {
@@ -1354,7 +1314,7 @@ void AscendKernelExecutor::DoAsyncCkpt(const CNodePtr &kernel) const {
     return;
   }
 
-  if (!NeedSaveAsyncCkpt() && !NeedSaveSnapshot()) {
+  if (!tools::ascend::NeedSaveAsyncCkpt() && !tools::ascend::NeedSaveSnapshot()) {
     return;
   }
 
@@ -1362,7 +1322,8 @@ void AscendKernelExecutor::DoAsyncCkpt(const CNodePtr &kernel) const {
   // TODO(fanrui):
   if (SkipOrResetCopyAction() && !tools::ascend::AscendSnapshotMgr::GetInstance()->IsSavingCkpt()) {
     MS_LOG(INFO) << "Enable async d2h copy";
-    SavePrevStepWeight(kg->GetRootWeights(), ascend_res_manager->GetCopyDataStream());
+    tools::ascend::AscendSnapshotMgr::GetInstance()->SaveParameters(kg->GetRootWeights(),
+                                                                    ascend_res_manager->GetCopyDataStream());
     tools::ascend::AscendSnapshotMgr::GetInstance()->RecordEvent(ascend_res_manager->GetCopyDataStream());
     tools::ascend::AscendSnapshotMgr::GetInstance()->SetSavingCkpt(false);  // TODO(fanrui)
     tools::ascend::AscendSnapshotMgr::GetInstance()->SaveLastSaveStep(
@@ -1395,7 +1356,7 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vecto
 
     auto opt_start_type = OptimizerEventInfo::GetInstance().GetOptimizerStartType(kernel_mod, kernel);
     bool is_opt_start_kernel = (opt_start_type != OptStartType::OPT_START_TYPE_NONE);
-    if (MS_UNLIKELY(NeedSaveAsyncCkpt() || NeedSaveSnapshot())) {
+    if (MS_UNLIKELY(tools::ascend::NeedSaveAsyncCkpt() || tools::ascend::NeedSaveSnapshot())) {
       if (is_opt_start_kernel) {
         tools::ascend::AscendSnapshotMgr::GetInstance()->StreamWaitEvent(stream);
         tools::ascend::AscendSnapshotMgr::GetInstance()->ResetEvent(stream);

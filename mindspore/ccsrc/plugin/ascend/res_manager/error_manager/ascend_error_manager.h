@@ -23,6 +23,9 @@
 namespace mindspore {
 namespace tools {
 namespace ascend {
+bool ASCEND_RES_MANAGER_EXPORT NeedSaveAsyncCkpt();
+bool ASCEND_RES_MANAGER_EXPORT NeedSaveSnapshot();
+
 class AscendSnapshotMgr;
 using AscendSnapshotMgrPtr = std::shared_ptr<AscendSnapshotMgr>;
 
