@@ -11,35 +11,61 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""GRPO training"""
-
+""" GRPO Train Test Case """
 import argparse
+import os
+
+from mindspore import Tensor
+
+no_patch_tensor_shape = Tensor.shape
+
 from mindrlhf.trainer.spmd.grpo_trainer import GRPOTrainer
+from mindrlhf import GRPOConfig
 
-def main():
-    """main"""
-    global args
-    trainer = GRPOTrainer(args)
+
+def main(input_args):
+    if input_args.vllm_test:
+        # Set vllm env.
+        grpo_config = GRPOConfig(args.config)
+        if grpo_config is None:
+            raise ValueError("grpo_config parse failed.")
+        os.environ["MINDFORMERS_MODEL_CONFIG"] = grpo_config.generate_config.model_config
+
+    if input_args.vllm_test:
+        from typing import Iterable, Set, Tuple
+
+        def qwen2_load_weights(self, weights: Iterable[Tuple[str, Tensor]]) -> Set[str]:
+            return None
+
+        from mindrlhf.third_party.vllm import Qwen2ForCausalLM
+
+        # skip load ckpt in ci
+        Qwen2ForCausalLM.load_weights = qwen2_load_weights
+    trainer = GRPOTrainer(no_patch_tensor_shape=no_patch_tensor_shape, args=input_args)
     trainer.run_grpo_train()
+    if input_args.vllm_test and os.getenv("MINDFORMERS_MODEL_CONFIG"):
+        # Unset vllm env.
+        del os.environ["MINDFORMERS_MODEL_CONFIG"]
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="qwen make experience")
     parser.add_argument("--config", type=str, default=None, help="configs path", required=True)
-    parser.add_argument("--sft_path_infer", type=str, default=None, help="sft model path", required=True)
-    parser.add_argument("--sft_path_train", type=str, default=None, help="sft model path", required=True)
-    parser.add_argument("--vocab_path", required=True, help="path to vocab.json")
-    parser.add_argument("--merges_file_path", required=True, help="path to merges.txt")
-    parser.add_argument("--save_data_file", type=str, default=None, help="save_data_file")
-    parser.add_argument("--mind_dataset_dir", type=str, default=None, help="mind_dataset_dir", required=True)
-    parser.add_argument("--save_ckpt_dir", type=str, default="./", help="save_ckpt_dir")
-    parser.add_argument("--use_parallel", type=str, default=False, help="use_parallel")
-    parser.add_argument("--load_sft_checkpoint_infer", type=str, default=None, help="load checkpoint path")
-    parser.add_argument("--load_sft_checkpoint_train", type=str, default=None, help="load checkpoint path")
-    parser.add_argument("--load_ref_checkpoint", type=str, default=None, help="load checkpoint path")
-    parser.add_argument("--enable_compile_cache", type=str, default=False, help="enable compile cache")
-    parser.add_argument("--pre_num_generations", type=int, default=1, help="pre generate times")
-    parser.add_argument("--pre_store_data", type=int, default=16, help="pre generate times")
-    parser.add_argument("--reward_funcs", nargs='*', type=str, help="reward_funcs")
-    parser.add_argument("--reward_weights", nargs='*', type=float, help="reward_weights")
+    parser.add_argument("--custom_model_name", type=str, default="qwen", help="custom model name")
+    parser.add_argument("--dataset_file", type=str, default=None, help="dataset file for training")
+    parser.add_argument("--resume_training", action="store_true", default=False, help="resume training")
+    parser.add_argument("--tokenizer_dir", type=str, default=None, help="the directory contain hf tokenizer files")
+    parser.add_argument("--actor_checkpoint_path", type=str, default=None, help="the actor model file path for loading")
+    parser.add_argument(
+        "--ref_checkpoint_path", type=str, default=None, help="the reference model file path for loading"
+    )
+    parser.add_argument(
+        "--generate_checkpoint_path", type=str, default=None, help="the generate model file path for loading"
+    )
+    parser.add_argument("--verifier_function", type=str, default=None, help="verifier funcs")
+    parser.add_argument("--verifier_weight", type=str, default=None, help="verifier weights")
+    parser.add_argument("--tensorboard", type=str, default=None, help="enable tensorboard")
+    parser.add_argument("--save_checkpoint_dir", type=str, default=None, help="save model path")
+    parser.add_argument("--vllm_test", action="store_true", default=False, help="vllm test")
     args = parser.parse_args()
-    main()
+    main(args)
