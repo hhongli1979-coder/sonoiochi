@@ -18,14 +18,12 @@
 #include <utility>
 #include <algorithm>
 #include <deque>
-#include "ir/device_type.h"
 #include "ir/tensor_new.h"
 #include "include/runtime/hardware_abstract/data_queue/data_queue_mgr.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/runtime/hardware_abstract/kernel_base/kernel.h"
 #include "tools/profiler/profiler.h"
 #include "include/common/utils/utils.h"
-#include "mindapi/base/macros.h"
 #include "mindapi/base/type_id.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
@@ -1007,46 +1005,7 @@ void FixExecutionOrderForInlineControlFlowGraph(const KernelGraphPtr &graph) {
 }
 
 void SavePrevStepWeight(const std::vector<AnfNodePtr> &weights, aclrtStream stream) {
-  int index = 0;
-  for (const auto &node : weights) {
-    index += 1;
-    if (!node->isa<Parameter>()) {
-      continue;
-    }
-    auto param = node->cast<ParameterPtr>();
-    MS_EXCEPTION_IF_NULL(param);
-    if (common::AnfAlgo::IsParameterWeight(param)) {
-      auto out_addr = AnfAlgo::GetMutableOutputAddr(param, 0, false);
-      if (out_addr == nullptr || out_addr->GetPtr() == nullptr || IsOneOfHWSpecialFormat(out_addr->format())) {
-        // skip async copy if addr is nullptr.
-        // special format need convert to default format at host, so skip async copy if format is a special format.
-        continue;
-      }
-      auto &mem_ckpt_params = tools::ascend::AscendSnapshotMgr::GetInstance()->GetSavedParams();
-      auto iter = mem_ckpt_params.find(param->name());
-      if (iter == mem_ckpt_params.end()) {
-        MS_LOG(WARNING) << "Can not find parameter " << param->name() << " in saved parameters.";
-        continue;
-      }
-      auto tensor = param->default_param()->cast<tensor::TensorPtr>();
-      MS_EXCEPTION_IF_NULL(tensor);
-      if (iter->second == nullptr) {
-        mem_ckpt_params[param->name()] = tensor::from_spec(static_cast<mindspore::TypeId>(tensor->data_type_c()),
-                                                           tensor->shape_c(), device::DeviceType::kCPU);
-      }
-      auto host_tensor = mem_ckpt_params[param->name()];
-      auto size = tensor->Size();
-      MS_VLOG(70002) << "Copy parameter " << param->name() << " with size " << size << " " << index << "/"
-                     << weights.size();
-      auto ret = CALL_ASCEND_API(aclrtMemcpyAsync, host_tensor->data_c(), size, out_addr->GetMutablePtr(), size,
-                                 ACL_MEMCPY_DEVICE_TO_HOST, stream);
-      if (ret != ACL_ERROR_NONE) {
-        MS_LOG_WITH_NODE(EXCEPTION, param) << "Call aclrtMemcpyAsync failed, param: " << param->DebugString();
-      }
-      // TODO(fanrui): just for test
-      // tensor->set_copy_done_flag(true);
-    }
-  }
+  tools::ascend::AscendSnapshotMgr::GetInstance()->SaveParameters(weights, stream);
 }
 }  // namespace
 

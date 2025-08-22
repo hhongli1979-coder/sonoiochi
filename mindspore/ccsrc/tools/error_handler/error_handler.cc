@@ -44,6 +44,5 @@ bool SnapshotMgr::Register(const std::string &device, const SnapshotMgrPtr &inst
 }
 
 void SnapshotMgr::Clear() { GetInstanceMap().clear(); }
-
 }  // namespace tools
 }  // namespace mindspore

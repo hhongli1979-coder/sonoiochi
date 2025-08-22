@@ -40,6 +40,8 @@ class ASCEND_RES_MANAGER_EXPORT AscendSnapshotMgr : public SnapshotMgr {
   void ResetEvent(aclrtStream stream);
   void StreamWaitEvent(aclrtStream stream);
 
+  void SaveParameters(const std::vector<AnfNodePtr> &weights, aclrtStream stream);
+
  private:
   // async event for synchronization between compute stream and paramter's d2h copy stream
   aclrtEvent async_copy_event_ = nullptr;
