@@ -12,5 +12,3 @@ copy_to_remote:
   returns:
     output:
       dtype: tensor
-  labels:
-    side_effect_mem: True

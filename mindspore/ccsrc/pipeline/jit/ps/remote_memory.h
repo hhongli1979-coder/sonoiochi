@@ -69,11 +69,9 @@ FuncGraphPtr GenerateMultitypeFGWithRemoteOps(const FuncGraphPtr &func_graph, co
 void InsertPrefetchForLoad(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph);
 void AddRemoteOpsToGraphs(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph);
 bool InsertActivactionRemoteOpsForGraph(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph);
-void ConnectActivationLoadToUser(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph);
 std::vector<AnfNodePtrList> ReplaceForwardToRemoteUserNode(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph);
-void RemoveGradLoadOps(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph);
 void EraseUselessActivationRemoteMemoryNodes(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph);
-void AddLoadNodeForLossGradInput(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph, const std::vector<AnfNodePtrList> &total_forward_users);
+void AddLoadNodeForActivationNode(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph, const std::vector<AnfNodePtrList> &total_forward_users);
 }  // namespace remote_memory
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PIPELINE_REMOTE_MEMORY_H_

@@ -1247,10 +1247,10 @@ void GradOperation::GradByParameter(const FuncGraphPtr &k_child, const AnfNodePt
         k_child->NewCNodeInOrder({NewValueNode(prim::kPrimPartial), NewValueNode(prim::GetPythonOps("env_get")), env});
       MetaFuncGraphPtr hyper_map = std::make_shared<HyperMap>();
       fv_bprop = k_child->NewCNodeInOrder({NewValueNode(hyper_map), partial_env_get, weights});
-//      static const bool enable_remote_memory = remote_memory::EnableRemoteMemory();
-//      if (enable_remote_memory) {
-//        fv_bprop = FvBpropToRemote(fv_bprop, k_child);
-//      }
+      static const bool enable_remote_memory = remote_memory::EnableRemoteMemory();
+      if (enable_remote_memory) {
+        fv_bprop = FvBpropToRemote(fv_bprop, k_child);
+      }
       if (return_ids_) {
         fv_bprop = SetNodeByParameter(fv_bprop, k_child);
       }
