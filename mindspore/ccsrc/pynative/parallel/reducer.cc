@@ -197,7 +197,7 @@ tensor::TensorPtrList Reducer::get_bucket_for_debug() {
 // 3. update metadata
 size_t kDefaultBucketCapMb = 25;
 size_t kDefaultFirstBucketCapByte = 1024 * 1024;
-bool disable_bucketing_if_rebuild = false;
+bool disable_bucketing_if_rebuild = true;
 void Reducer::initialize_buckets(tensor::TensorPtrList &parameters) {
   size_t current_bucket_size = 0;
   Bucket current_bucket;
@@ -209,8 +209,7 @@ void Reducer::initialize_buckets(tensor::TensorPtrList &parameters) {
   if (disable_bucketing_if_rebuild && !inited && should_rebuild_buckets()) {
     current_bucket_size_limit = std::numeric_limits<size_t>::max();
   } else {
-    current_bucket_size_limit =
-      bucket_cap_mb_ == kDefaultBucketCapMb ? kDefaultFirstBucketCapByte : bucket_cap_mb_ * kDefaultFirstBucketCapByte;
+    current_bucket_size_limit = kDefaultFirstBucketCapByte;
   }
 
   std::vector<size_t> bucket_indice;
