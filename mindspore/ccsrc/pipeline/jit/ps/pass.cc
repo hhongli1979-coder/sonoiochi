@@ -701,6 +701,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass, cons
      {"merge_recompute_call_nodes", opt::OptPassConfig(parallel::MergeRecomputeCallNodes)},
      {"before_grad", before_grad},
      {kSetForwardCommIdForCommNodePass, opt::OptPassConfig(parallel::SetForwardCommIdForCommNode)},
+     {"insert_remote_ops_before_grad", opt::OptPassConfig(opt::irpass::InsertRemoteOpsBeforeGrad())},
      {kMetaFgExpandFlag, opt::OptPassConfig(opt::irpass::ExpandMetaFg())},
      {"flash_sp_send_recv_attached", opt::OptPassConfig(parallel::FlashSPSendRecvNodeAttach)},
      {"receive_attached", opt::OptPassConfig(parallel::IsolatedNodeAttach)},
@@ -1762,13 +1763,18 @@ bool EliminateUnusedParamsPass(const ResourcePtr &resource) {
   return true;
 }
 
-// Add this pass for future used.
 bool RemoteAdjustPass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   auto func_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   auto mng = resource->manager();
   MS_EXCEPTION_IF_NULL(mng);
+
+//  remote_memory::RemoveGradLoadOps(mng, func_graph);
+  remote_memory::EraseUselessActivationRemoteMemoryNodes(mng, func_graph);
+  const auto &total_forward_users = remote_memory::ReplaceForwardToRemoteUserNode(mng, func_graph);
+//  remote_memory::ConnectActivationLoadToUser(mng, func_graph);
+  remote_memory::AddLoadNodeForLossGradInput(mng, func_graph, total_forward_users);
   return true;
 }
 

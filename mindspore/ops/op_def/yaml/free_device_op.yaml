@@ -12,3 +12,5 @@ free_device:
   returns:
     output:
       dtype: bool
+  labels:
+    side_effect_mem: True

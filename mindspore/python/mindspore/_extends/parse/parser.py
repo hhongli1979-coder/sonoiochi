@@ -566,6 +566,11 @@ def get_obj_defined_from_obj_type(obj_type):
     return obj_type_defined_map.get(obj_type)
 
 
+def is_remote_memory_white_list(name):
+    remote_white_list = ("PrimFunc_Reshape", )
+    return name in remote_white_list
+
+
 def is_class_type(cls):
     """Check if cls is a class type."""
     return isinstance(cls, type)
