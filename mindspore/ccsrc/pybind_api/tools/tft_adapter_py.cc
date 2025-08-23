@@ -275,13 +275,24 @@ void RePreLaunchSendRecv(int32_t device_id) {
 int RegSnapshotParams(const std::map<std::string, py::object> &param_dict) {
   const auto &device_name = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   auto &mem_ckpt_params = tools::SnapshotMgr::GetInstance(device_name)->GetSavedParams();
+  if (!mem_ckpt_params.empty()) {
+    // parameters has already been registered
+    MS_LOG(INFO) << "Parameters has already been registered.";
+    return 1;
+  }
   for (auto &[name, param] : param_dict) {
     mem_ckpt_params[name] = nullptr;
     auto tensor = tensor::ConvertToTensor(param);
     MS_VLOG(70003) << name << " shape: " << tensor->shape_c() << " size: " << tensor->Size();
   }
 
+  MS_LOG(INFO) << "Parameters has been registered successfully.";
   return 0;
+}
+
+void ResetSnapshotState() {
+  const auto &device_name = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  tools::SnapshotMgr::GetInstance(device_name)->Reset();
 }
 
 std::map<std::string, py::object> GetSnapshotParams() {
@@ -298,6 +309,7 @@ std::map<std::string, py::object> GetSnapshotParams() {
   for (auto &[name, tensor] : snapshot_mgr->GetSavedParams()) {
     if (tensor == nullptr) {
       MS_LOG(WARNING) << "Value of parameter " << name << " is null, skip it.";
+      continue;
     }
     param_dict[name] = tensor::PackTensorToPyObject(tensor);
   }
@@ -340,6 +352,7 @@ void RegTFT(py::module *m) {
   (void)m->def("set_is_arf", &SetIsArf, "Set arf flag.");
   (void)m->def("_reg_snapshot_params", &mindspore::RegSnapshotParams, "Register parmeters for snapshot",
                py::arg("param_dict"));
+  (void)m->def("_reset_snapshot_state", &mindspore::ResetSnapshotState, "Reset snapshot state");
   (void)m->def("_get_snapshot_params", &mindspore::GetSnapshotParams, "Get parmeters from snapshot");
 }
 }  // namespace mindspore

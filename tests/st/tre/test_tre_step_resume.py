@@ -19,6 +19,11 @@ import os
 
 from tests.mark_utils import arg_mark
 
+# 测试因子
+## 1. 是否开启确定性ckpt MS_ENABLE_CKPT_D2H_ASYNC
+## 2. 在snapshot的周期内 连续出现TREError
+## 3. 在snapshot和Ckpt交叉的情况下 出现TREError
+
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_resume_training():

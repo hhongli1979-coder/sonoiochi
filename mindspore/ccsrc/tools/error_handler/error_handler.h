@@ -44,16 +44,21 @@ class BACKEND_COMMON_EXPORT SnapshotMgr {
   bool IsSavingCkpt() const { return saving_ckpt_; }
   void SetSavingCkpt(bool val) { saving_ckpt_ = val; }
 
+  std::map<std::string, tensor::TensorPtr> &GetSavedParams() { return saved_params_; }
+
   int LastSaveStep() const { return last_save_step_; }
   void SaveLastSaveStep(int val) { last_save_step_ = val; }
 
   bool IsSnapshotValid() { return last_save_step_ > 0; }
-
-  std::map<std::string, tensor::TensorPtr> &GetSavedParams() { return saved_params_; }
+  void Reset() {
+    last_save_step_ = 0;
+    saved_params_.clear();
+  }
 
  protected:
-  // whether is in the progress of saving checkpoint to memory
+  // whether is in the progress of copying parameters from device to host
   bool saving_ckpt_ = false;
+
   std::map<std::string, tensor::TensorPtr> saved_params_;
   int last_save_step_ = 0;
 };
