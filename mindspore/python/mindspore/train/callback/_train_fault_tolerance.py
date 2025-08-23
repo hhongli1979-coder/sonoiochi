@@ -549,14 +549,15 @@ class TrainFaultTolerance(Callback):
             run_context (RunContext): Context of the train running. Refer to
                                       :class:`mindspore.train.RunContext` for detail.
         """
-        if self._only_enable_tsp():
-            return
         cb_params = run_context.original_args()
-        if self._enable_step_tre():
+        enable_ckpt_d2h_sync = (os.getenv('MS_ENABLE_D2H_ASYNC') == '1')
+        if self._enable_step_tre() or enable_ckpt_d2h_sync:
             param_dict = {}
             for param in cb_params.train_network.trainable_params():
                 param_dict[param.name] = param
             _reg_snapshot_params(param_dict)
+        if self._only_enable_tsp():
+            return
         if self._only_enable_tre():
             self.cb_params = cb_params
             return

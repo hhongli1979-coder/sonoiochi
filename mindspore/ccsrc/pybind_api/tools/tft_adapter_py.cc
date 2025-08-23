@@ -296,7 +296,9 @@ std::map<std::string, py::object> GetSnapshotParams() {
 
   std::map<std::string, py::object> param_dict;
   for (auto &[name, tensor] : snapshot_mgr->GetSavedParams()) {
-    MS_EXCEPTION_IF_NULL(tensor);
+    if (tensor == nullptr) {
+      MS_LOG(WARNING) << "Value of parameter " << name << " is null, skip it.";
+    }
     param_dict[name] = tensor::PackTensorToPyObject(tensor);
   }
 
