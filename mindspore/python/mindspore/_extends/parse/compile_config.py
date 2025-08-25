@@ -358,9 +358,19 @@ Function: Whether enable augassign inplace.
 Value Range:
     0: Disable
     1: Enable
-    Default: Disable
+    Default: Enable
 """
-JIT_ENABLE_AUGASSIGN_INPLACE = '0'
+JIT_ENABLE_AUGASSIGN_INPLACE = '1'
+
+"""
+Name: JIT_ENABLE_AUGASSIGN_INPLACE_FALLBACK
+Function: Whether enable augassign inplace fallback.
+Value Range:
+    0: Disable
+    1: Enable
+    Default: Enable
+"""
+JIT_ENABLE_AUGASSIGN_INPLACE_FALLBACK = '1'
 
 """
 Name: ENABLE_VIEW_INPLACE_GRAD_SCHEME_CHOOSE
@@ -412,5 +422,6 @@ __all__ = [
     "CHECK_PASS_NODE_SCOPE",
     "CHECK_INVALID_VIEW_INPLACE_DOUT_LEVEL",
     "JIT_ENABLE_AUGASSIGN_INPLACE",
+    "JIT_ENABLE_AUGASSIGN_INPLACE_FALLBACK",
     "ENABLE_VIEW_INPLACE_GRAD_SCHEME_CHOOSE"
 ]
