@@ -641,7 +641,7 @@ public:
             return it->second;
         }
         
-        auto get_distributed_op = py::module_::import("mindspore.parallel.ops.parallel_layout")
+        auto get_distributed_op = py::module_::import("mindspore.parallel.spmd.ops.parallel_ops_register")
                                     .attr("get_distributed_op");
         py::object op = get_distributed_op(op_name);
         op_cache_[op_name] = op;

@@ -32,6 +32,7 @@ from common.op_proto import OpProto
 from pyboost.op_template_parser import OpTemplateParser
 from pyboost import pyboost_utils
 import api.op_api_proto as op_api_proto
+from mindspore.parallel.spmd.ops.parallel_ops_register import layout_infer_reg_ops
 
 
 class TensorFuncRegCppGenerator(BaseGenerator):
@@ -84,7 +85,7 @@ class TensorFuncRegCppGenerator(BaseGenerator):
             'trace::Capture(parse_args.arg_list_, mindspore::prim::kPrim${class_name}, &res);\n'
             'return res;\n'
         )
-        self.layout_infer_ops = ["add_scalar", "add_ext", "sub_scalar", "sub_ext"]
+        self.layout_infer_ops = layout_infer_reg_ops
         self.pyboost_with_layout_infer_template = Template(
             '${arg_handler_processor}\n'
             'MS_LOG(INFO) << "Call Tensor${class_name} with LayoutInfer";\n'
@@ -469,7 +470,7 @@ class TensorFuncRegCppGenerator(BaseGenerator):
             op_pyboost_func_name = op_parser.get_pyboost_func_name() + "_OP"
             convert_args_str = op_parser.get_convert_args_str(func_proto.op_proto, is_tensor_api=True)
             self_index = op_parser.get_input_tensor_index(func_proto.op_proto)
-            if func_proto.op_proto.op_name in self.layout_infer_ops:
+            if func_proto.op_proto.op_class.name in self.layout_infer_ops:
                 num_args = len(func_proto.op_proto.op_args)
                 lambda_params = ""
                 lambda_args = ""
