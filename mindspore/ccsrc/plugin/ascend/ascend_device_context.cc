@@ -133,7 +133,7 @@ void AscendDeviceContext::Initialize() {
   // set MS_CTX_ENABLE_GE_HETEROGENOUS true according to heterogeneous mode
   ms_context->set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, false);
 
-  if (ms_context->GetBackend() == kBackendGE) {
+  if (ms_context->GetBackend() == kBackendGE || soc_version == "ascend910") {
     InitializeForAclop();
   }
 
