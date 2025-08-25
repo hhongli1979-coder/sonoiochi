@@ -363,6 +363,10 @@ void GraphAdapter::ReplaceGraphParameterProperties(const KernelGraphPtr &graph,
       }
       auto shape = abstract->BuildShape();
       auto new_abs = std::make_shared<abstract::AbstractTensor>(TypeIdToType(address->type_id()), shape);
+      if (abstract->isa<abstract::AbstractRefTensor>()) {
+        const auto &ref_abs = abstract->cast<std::shared_ptr<abstract::AbstractRefTensor>>();
+        new_abs = std::make_shared<abstract::AbstractRefTensor>(new_abs, ref_abs->ref_key_value());
+      }
       parameter->set_abstract(new_abs);
     }
   }
