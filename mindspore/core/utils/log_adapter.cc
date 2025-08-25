@@ -35,6 +35,7 @@
 #include <limits>
 #include "utils/convert_utils_base.h"
 #include "utils/ms_utils.h"
+#include "utils/os.h"
 
 // namespace to support utils module definition
 namespace mindspore {

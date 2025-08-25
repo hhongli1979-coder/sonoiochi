@@ -36,6 +36,9 @@
 #include "glog/logging.h"
 #undef google
 #endif
+#ifdef _MSC_VER
+#include <io.h>
+#endif
 
 #undef SM_DEBUG
 
