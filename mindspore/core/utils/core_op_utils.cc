@@ -39,6 +39,8 @@ std::set<int64_t> GetInputDependValueList(const PrimitivePtr &op_prim) {
     if (!op_infer_opt.has_value()) {
       if (op_prim->HasAttr(kAttrMeOpName)) {
         auto ori_prim_name = GetValue<std::string>(op_prim->GetAttr(kAttrMeOpName));
+        MS_LOG(WARNING) << "Primitive " << op_prim->name() << " is not defined in opdef, use primitive "
+                        << ori_prim_name << " to infer.";
         op_infer_opt = abstract::GetPrimitiveInferImpl(std::make_shared<Primitive>(ori_prim_name));
       }
     }
