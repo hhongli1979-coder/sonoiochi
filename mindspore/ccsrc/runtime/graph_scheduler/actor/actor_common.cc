@@ -21,7 +21,7 @@
 #include "mindspore/ops/op_def/framework_op_name.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
-#include "runtime/graph_scheduler/device_tensor_store.h"
+#include "common/device_tensor_store.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
 #include "include/common/utils/anfalgo.h"
@@ -270,8 +270,7 @@ bool EnableAsyncInfer() {
 }
 
 bool EnableTraceMemory() {
-  static const bool enable_mem_tracker = common::IsEnableAllocConfig(common::kAllocMemoryTracker) ||
-                                         !common::GetAllocConfigValue(common::kAllocMemoryTrackerPath).empty();
+  static const bool enable_mem_tracker = memory::mem_pool::IsEnableMemTrack();
   if (enable_mem_tracker) {
     return false;
   }
@@ -317,7 +316,7 @@ void ResetPipelineAndTraceMemoryStatus() {
 }
 
 bool EnableKbkSubGraphExecute() {
-  static bool disable_sub_graph_mode = common::IsDisableRuntimeConfig(common::kRuntimeKbkSubGraphMode);
+  static bool disable_sub_graph_mode = runtime::IsDisableRuntimeConfig(runtime::kRuntimeKbkSubGraphMode);
   if (disable_sub_graph_mode) {
     return false;
   }
@@ -339,7 +338,7 @@ bool EnableKbkSubGraphExecute() {
 }
 
 bool EnableInputOptimize() {
-  static bool disable_input_optimize = common::IsDisableRuntimeConfig(common::kRuntimeInputOptimize);
+  static bool disable_input_optimize = runtime::IsDisableRuntimeConfig(runtime::kRuntimeInputOptimize);
   if (disable_input_optimize) {
     return false;
   }
@@ -360,7 +359,7 @@ bool EnableInputOptimize() {
 }
 
 bool EnableRuntimePipeline() {
-  static bool disable_runtime_pipeline = common::IsDisableRuntimeConfig(common::kRuntimePipeline);
+  static bool disable_runtime_pipeline = runtime::IsDisableRuntimeConfig(runtime::kRuntimePipeline);
   if (disable_runtime_pipeline) {
     return false;
   }
@@ -391,7 +390,7 @@ size_t GetDefragMemoryStepFreq() {
   static std::once_flag init_flag;
   std::call_once(init_flag, [&]() {
     MS_LOG(INFO) << "Init defrag memory step freq.";
-    const auto &value = common::GetConfigValue(common::kAllocConf, common::kAllocDefragMemoryStepFreq);
+    const auto &value = memory::mem_pool::GetAllocConfigValue(memory::mem_pool::kAllocDefragMemoryStepFreq);
     MS_LOG(INFO) << "Config defrag memory step freq : " << value << ".";
     if (value.size() != 0) {
       std::stringstream sstream(value);
@@ -472,8 +471,7 @@ bool CopyDataForParameter(const DeviceTensorPtr &dst_device_tensor, const Device
   MS_LOG(DEBUG) << "Async copy from device tensor:" << src_device_tensor << " to:" << dst_device_tensor
                 << " by stream id:" << stream_id;
   auto ret = AsyncCopy(dst_device_tensor, src_device_tensor, stream_id, false);
-  static const std::string kSyncCopyInput = "sync_copy_input";
-  static bool sync_copy_input = common::IsEnableRuntimeConfig(kSyncCopyInput);
+  static bool sync_copy_input = runtime::IsEnableRuntimeConfig(runtime::kRuntimeSyncCopyInput);
   if (sync_copy_input) {
     if (!SyncAllStreamForDeviceAddress(dst_device_tensor)) {
       MS_LOG(ERROR) << "Failed to sync all stream.";
@@ -488,7 +486,7 @@ void FreeMemoryByDeviceContext(DeviceTensor *const device_tensor, const DeviceCo
   // The device context may be not accurate in the control flow scene, so need fetch by device name and device id.
   if ((device_context == nullptr) || (device_context->GetDeviceType() != device_tensor->GetDeviceType())) {
     const auto &new_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {device_tensor->device_name(), device_tensor->device_id()});
+      {device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->device_id()});
     MS_EXCEPTION_IF_NULL(new_device_context);
     new_device_context->device_res_manager_->FreeMemory(device_tensor);
   } else {
@@ -948,9 +946,9 @@ void UpdateDynamicShapeAndSize(tensor::Tensor *input_tensor, const KernelTensorP
   }
 }
 
-void SyncHostToDeviceFromTensor(size_t outer_index, size_t inner_index, tensor::Tensor *tensor, const AID &from_aid,
-                                const AnfNodePtr &node, bool is_first_user, size_t stream_id,
-                                bool *has_h2d_copy = nullptr) {
+void AllocMemAndCopyForParameter(size_t outer_index, size_t inner_index, tensor::Tensor *tensor, const AID &from_aid,
+                                 const AnfNodePtr &node, bool is_first_user, size_t stream_id,
+                                 bool *has_h2d_copy = nullptr) {
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kKernelPrepareData, from_aid.Name());
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   auto kernel_tensor = graph_parameter_store->Fetch(outer_index, inner_index);
@@ -986,7 +984,7 @@ void SyncHostToDeviceFromTensor(size_t outer_index, size_t inner_index, tensor::
   }
 
   auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device_tensor->device_name(), device_tensor->device_id()});
+    {device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->device_id()});
 
   if (device_tensor->GetPtr() == nullptr) {
     auto mem_type = device_tensor->new_ref_count() == SIZE_MAX ? memory::mem_pool::MemType::kWeight
@@ -1024,9 +1022,8 @@ void SyncHostToDeviceFromTensor(size_t outer_index, size_t inner_index, tensor::
   graph_parameter_store->InsertDeviceTensorIntoCallback(tensor->device_address());
 }
 
-void PrepareForNonTensorAddress(const std::pair<KernelWithIndex, size_t> &parameter_index, Tensor *tensor,
-                                const AID &from_aid, bool is_first_user, size_t stream_id,
-                                bool *has_h2d_copy = nullptr) {
+void PrepareParameterWithCopy(const std::pair<KernelWithIndex, size_t> &parameter_index, Tensor *tensor,
+                              const AID &from_aid, bool is_first_user, size_t stream_id, bool *has_h2d_copy = nullptr) {
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   auto outer_index = parameter_index.second;
   auto inner_index = parameter_index.first.second;
@@ -1048,9 +1045,9 @@ void PrepareForNonTensorAddress(const std::pair<KernelWithIndex, size_t> &parame
     auto old_addr_info = old_addr_info_ret.second;
     TypePtr type = old_addr_info.first;
     MS_EXCEPTION_IF_NULL(type);
-    auto device_name = graph_parameter_store->GetParameterDeviceName(outer_index, inner_index);
+    auto device_type = graph_parameter_store->GetParameterDeviceType(outer_index, inner_index);
     auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {device_name, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+      {device::GetDeviceNameByType(device_type), MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
     auto new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress();
     auto new_kernel_tensor =
       std::make_shared<kernel::KernelTensor>(new_device_tensor, shape, type, nullptr, ShapeVector{});
@@ -1067,8 +1064,8 @@ void PrepareForNonTensorAddress(const std::pair<KernelWithIndex, size_t> &parame
 
   auto front_node = parameter_index.first;
   MS_EXCEPTION_IF_NULL(front_node.first);
-  SyncHostToDeviceFromTensor(outer_index, inner_index, tensor, from_aid, front_node.first, is_first_user, stream_id,
-                             has_h2d_copy);
+  AllocMemAndCopyForParameter(outer_index, inner_index, tensor, from_aid, front_node.first, is_first_user, stream_id,
+                              has_h2d_copy);
   if ((graph_parameter_store->GetPositionWeight(outer_index) || common::AnfAlgo::HasAbstractRef(front_node.first))) {
     tensor->set_device_address(device_tensor);
     device_tensor->set_new_ref_count(SIZE_MAX);
@@ -1094,9 +1091,8 @@ void SetNodeIndexForTensorAddress(const DeviceTensorPtr &device_tensor, const De
 }
 
 void CheckInputSize(const KernelTensorPtr &kernel_tensor, Tensor *tensor, size_t outer_index, size_t inner_index) {
-  static const std::string kSyncCopyInput = "sync_copy_input";
-  static bool sync_copy_input =
-    common::IsEnableRuntimeConfig(kSyncCopyInput) || runtime::RuntimeConf::GetInstance()->launch_blocking();
+  static bool sync_copy_input = runtime::IsEnableRuntimeConfig(runtime::kRuntimeSyncCopyInput) ||
+                                runtime::RuntimeConf::GetInstance()->launch_blocking();
   if (sync_copy_input) {
     MS_EXCEPTION_IF_NULL(kernel_tensor);
     MS_EXCEPTION_IF_NULL(tensor);
@@ -1177,11 +1173,12 @@ void PrepareParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
     PrepareOffloadedParameter(tensor, tensor_address, kernel_tensor, device_tensor);
     MS_LOG(DEBUG) << "Prepare offloaded parameter: " << front_node.first->fullname_with_scope();
   }
-  if (tensor_address->device_name() != graph_parameter_store->GetParameterDeviceName(outer_index, inner_index)) {
+  if (tensor_address->GetDeviceType() != graph_parameter_store->GetParameterDeviceType(outer_index, inner_index)) {
     MS_LOG(DEBUG) << "tensor address:" << tensor_address->ToString() << " parameter store device type:"
-                  << graph_parameter_store->GetParameterDeviceName(outer_index, inner_index)
+                  << device::GetDeviceNameByType(
+                       graph_parameter_store->GetParameterDeviceType(outer_index, inner_index))
                   << " outer index:" << outer_index << " inner index:" << inner_index;
-    PrepareForNonTensorAddress(parameter_index, tensor, from_aid, is_first_user, stream_id);
+    PrepareParameterWithCopy(parameter_index, tensor, from_aid, is_first_user, stream_id);
     return;
   }
   graph_parameter_store->SetDeviceTensorPrepared(outer_index, inner_index, true);

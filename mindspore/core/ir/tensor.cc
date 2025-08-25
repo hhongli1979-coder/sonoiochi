@@ -378,7 +378,7 @@ const int64_t Tensor::storage_offset() const {
 }
 
 void Tensor::ExecuteLazyTask() const {
-  if (lazy_callback_ != nullptr && (need_pipeline_sync_ || device_sync_ != nullptr)) {
+  if (lazy_callback_ != nullptr && need_pipeline_sync_) {
     lazy_callback_();
   }
 }
@@ -459,7 +459,7 @@ std::string Tensor::DataToString(bool use_comma) const {
   }
   if (device_sync_->has_data()) {
     const auto &data = device_sync_->data();
-    return data->ToString(data_type_, shape_, false);
+    return data->ToString(data_type_, shape_, use_comma);
   }
   return GetTensorDataString(data_type_, shape_, device_sync_->GetMutablePtr(), DataSize(), DataDim(), use_comma);
 }

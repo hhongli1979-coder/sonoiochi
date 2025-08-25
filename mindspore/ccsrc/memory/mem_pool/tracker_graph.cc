@@ -30,7 +30,7 @@
 #include "utils/ms_context.h"
 #include "utils/distributed_meta.h"
 #include "include/common/debug/common.h"
-#include "common/device_type.h"
+#include "ir/device_type.h"
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 #include "include/common/utils/utils.h"
 #include "utils/file_utils.h"
@@ -183,7 +183,7 @@ void TrackerGraph::Dump(const std::string &graph_path) {
   std::lock_guard<std::mutex> lock(mutex_);
   RaceCheck();
 
-  static bool is_simple_tracker = common::IsEnableAllocConfig(common::kAllocSimpleTracker);
+  static bool is_simple_tracker = memory::mem_pool::IsEnableAllocConfig(memory::mem_pool::kAllocSimpleTracker);
   if (is_simple_tracker) {
     MS_LOG(WARNING) << "Simple tracker, skip dump";
     return;

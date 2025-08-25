@@ -26,8 +26,6 @@
 #include <unordered_map>
 #include <functional>
 
-#include "backend/graph_compiler/transform.h"
-
 #include "pybind_api/pybind_patch.h"
 #include "pybind11/pybind11.h"
 #include "pipeline/jit/ps/action.h"
@@ -54,7 +52,7 @@
 #include "include/common/debug/dump_proto.h"
 #include "pipeline/jit/ps/fallback.h"
 #include "include/common/debug/draw.h"
-#include "backend/common/session/executor_manager.h"
+#include "backend/ms_backend/graph_partition.h"
 #include "backend/backend_manager/backend_manager.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
 #include "include/backend/distributed/init.h"
@@ -345,7 +343,7 @@ void ResetId(const ResourcePtr &resource) {
 #endif
   mindspore::id_generator::reset_id();
   const auto &all_nodes = TopoSort(resource->func_graph()->get_return(), SuccDeeperSimple);
-  auto ge_mode = common::AnfAlgo::IsBackendGe();
+  auto ge_mode = AnfAlgo::IsBackendGe();
   for (const auto &node : all_nodes) {
     if (node != nullptr && node->isa<CNode>()) {
       const auto &cnode = node->cast<CNodePtr>();
@@ -788,9 +786,10 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
   mindspore::RDR::ResetRecorder();
 #endif
 
-  compile::SetMindRTEnable();
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
+  MS_LOG(DEBUG) << "Enable mindRT.";
+  context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, true);
   context_ptr->Refresh();
 
 #if defined(__linux__) && defined(WITH_BACKEND)
@@ -856,7 +855,6 @@ void FinalizeHccl() {
     return;
   }
 #endif
-  session::ExecutorManager::Instance().Clear();
   device::DeviceContextManager::GetInstance().ClearDeviceContexts();
   device::DeviceContextManager::GetInstance().UnloadPlugin();
 }

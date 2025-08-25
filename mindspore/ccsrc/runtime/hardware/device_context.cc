@@ -16,9 +16,17 @@
 
 #include "runtime/hardware/device_context.h"
 #include "utils/ms_context.h"
+#include "runtime/device/res_manager/auto_mem_offload.h"  // to delect
 
 namespace mindspore {
 namespace device {
+DeviceResManager::DeviceResManager() {
+  collective_comm_lib_ = nullptr;
+  device_context_ = nullptr;
+  // to delete
+  offloaded_mem_pool_ = std::make_shared<device::OffloadedMemPool>();
+}
+
 void *DeviceResManager::AllocateOffloadMemory(size_t size) const { return offloaded_mem_pool_->MallocHost(size); }
 
 void DeviceResManager::FreeOffloadMemory(void *ptr) const { offloaded_mem_pool_->FreeHost(ptr); }

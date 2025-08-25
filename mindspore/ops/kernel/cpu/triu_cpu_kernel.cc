@@ -17,7 +17,6 @@
 #include <Eigen/Dense>
 #include <algorithm>
 #include "kernel/cpu/triu_cpu_kernel.h"
-#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
@@ -59,7 +58,9 @@ bool TriuCpuKernelMod::TriuCompute(const std::vector<KernelTensor *> &inputs,
   MS_EXCEPTION_IF_NULL(outputs[kIndex0]);
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kTriuInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kTriuOutputsNum, kernel_name_);
-
+  if (IsShapeNone(input_shape_)) {
+    return true;
+  }
   auto input_addr = reinterpret_cast<T *>(inputs[kIndex0]->device_ptr());
   MS_EXCEPTION_IF_NULL(input_addr);
   auto output_addr = reinterpret_cast<T *>(outputs[kIndex0]->device_ptr());
