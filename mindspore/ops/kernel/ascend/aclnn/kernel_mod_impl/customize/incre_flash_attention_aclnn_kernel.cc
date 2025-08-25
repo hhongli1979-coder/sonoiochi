@@ -100,7 +100,7 @@ bool IncreFlashAttentionAscend::Launch(const std::vector<KernelTensor *> &inputs
   auto inner_precise = device::ascend::ConvertKernelTensor<int64_t>(inputs[kIndex20]);
 
   auto actual_seq_lengths_vector = ConvertActualSeqLengthsToVector(inputs[kIndex4]);
-  auto actual_seq_lengths_vector_pair = std::make_pair(actual_seq_lengths_vector, true);
+  auto actual_seq_lengths_vector_pair = std::make_pair(actual_seq_lengths_vector, false);
   // For interface aclnnIncreFlashAttentionV4, param inputs[kIndex5] (pse_shift) should follow param value_vector
   RunOp(stream_ptr, workspace, inputs[kIndex0], key_vector, value_vector, inputs[kIndex5], inputs[kIndex3],
         actual_seq_lengths_vector_pair, inputs[kIndex6], inputs[kIndex7], inputs[kIndex8], inputs[kIndex9],

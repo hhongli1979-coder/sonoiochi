@@ -85,13 +85,13 @@ void FusedInferAttentionScoreAscend::GetWorkSpaceInfo(const std::vector<KernelTe
   // Collect tensor elements to std::vector
   auto actual_seq_lengths_vector =
     ConvertTensorToVector("actual_seq_lengths", inputs[ops::kFusedInferAttentionScoreInputActualSeqLengthsIndex]);
-  auto actual_seq_lengths_vector_pair = std::make_pair(actual_seq_lengths_vector, true);
+  auto actual_seq_lengths_vector_pair = std::make_pair(actual_seq_lengths_vector, false);
   auto actual_seq_lengths_kv_vector =
     ConvertTensorToVector("actual_seq_lengths_kv", inputs[ops::kFusedInferAttentionScoreInputActualSeqLengthsKvIndex]);
-  auto actual_seq_lengths_kv_vector_pair = std::make_pair(actual_seq_lengths_kv_vector, true);
+  auto actual_seq_lengths_kv_vector_pair = std::make_pair(actual_seq_lengths_kv_vector, false);
   auto actual_shared_prefix_len_vector = ConvertTensorToVector(
     "actual_shared_prefix_len", inputs[ops::kFusedInferAttentionScoreInputActualSharedPrefixLenIndex]);
-  auto actual_shared_prefix_len_vector_pair = std::make_pair(actual_shared_prefix_len_vector, true);
+  auto actual_shared_prefix_len_vector_pair = std::make_pair(actual_shared_prefix_len_vector, false);
 
   // Convert to c++ scalar
   auto num_heads =
@@ -163,13 +163,13 @@ bool FusedInferAttentionScoreAscend::Launch(const std::vector<KernelTensor *> &i
   // Collect tensor elements to std::vector
   auto actual_seq_lengths_vector =
     ConvertTensorToVector("actual_seq_lengths", inputs[ops::kFusedInferAttentionScoreInputActualSeqLengthsIndex]);
-  auto actual_seq_lengths_vector_pair = std::make_pair(actual_seq_lengths_vector, true);
+  auto actual_seq_lengths_vector_pair = std::make_pair(actual_seq_lengths_vector, false);
   auto actual_seq_lengths_kv_vector =
     ConvertTensorToVector("actual_seq_lengths_kv", inputs[ops::kFusedInferAttentionScoreInputActualSeqLengthsKvIndex]);
-  auto actual_seq_lengths_kv_vector_pair = std::make_pair(actual_seq_lengths_kv_vector, true);
+  auto actual_seq_lengths_kv_vector_pair = std::make_pair(actual_seq_lengths_kv_vector, false);
   auto actual_shared_prefix_len_vector = ConvertTensorToVector(
     "actual_shared_prefix_len", inputs[ops::kFusedInferAttentionScoreInputActualSharedPrefixLenIndex]);
-  auto actual_shared_prefix_len_vector_pair = std::make_pair(actual_shared_prefix_len_vector, true);
+  auto actual_shared_prefix_len_vector_pair = std::make_pair(actual_shared_prefix_len_vector, false);
 
   // Convert to c++ scalar
   auto num_heads =
