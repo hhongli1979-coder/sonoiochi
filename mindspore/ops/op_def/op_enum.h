@@ -69,6 +69,10 @@ enum PagedAttentionMaskMode : int64_t { MASK_DEFAULT = 0, TRAPEZOIDAL = 1 };
 
 enum MLAMode : int64_t { MASK_NONE = 0, MASK_NORM = 1, MASK_ALIBI = 2, MASK_SPEC = 3, MASK_FREE = 4 };
 
+enum RingMLACalcType : int64_t { CALC_TYPE_DEFAULT = 0, CALC_TYPE_FISRT_RING = 1, CALC_TYPE_MAX = 2 };
+
+enum RingMLAMaskType : int64_t { RINGMLA_NO_MASK = 0, MASK_TYPE_TRIU = 1 };
+
 enum ErrorMode : int64_t { CYCLE = 0, SPECIFIC = 1 };
 
 enum FlipMode : int64_t { BITFLIP = 0, BITFLIP_DESIGNED = 1, MULTIPLY = 2, MULTIPLY_MAX = 3 };
