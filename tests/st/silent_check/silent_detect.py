@@ -14,6 +14,7 @@
 # ============================================================================
 
 import os
+import sys
 import time
 import numpy as np
 
@@ -66,12 +67,18 @@ class Net(nn.Cell):
 
 
 if __name__ == '__main__':
-    context.set_auto_parallel_context(device_num=8, dataset_strategy="full_batch", parallel_mode="semi_auto_parallel")
+    parallel_mode = "semi_auto_parallel"
+    if len(sys.argv) > 1:
+        parallel_mode = sys.argv[1]
+    print(f"parallel_mode: {parallel_mode}")
+
+    context.set_auto_parallel_context(device_num=8, parallel_mode=parallel_mode)
     net = Net()
     optimizer = Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
     net = TrainOneStepCell(net, optimizer)
     net.set_train()
-    for i in range(200):
+    epochs = 200 if parallel_mode in ['auto_parallel', 'semi_auto_parallel'] else 1
+    for i in range(epochs):
         inputs = Tensor(np.random.rand(8, 1).astype(np.float32))
         net(inputs)
         time.sleep(1)
