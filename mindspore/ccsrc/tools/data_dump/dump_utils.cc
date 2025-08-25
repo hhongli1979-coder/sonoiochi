@@ -123,23 +123,6 @@ void SplitUint1x8ToUint8s(const void *in_data, size_t in_data_len, ShapeVector s
   }
 }
 
-std::string GenerateDumpPath(uint32_t graph_id, uint32_t rank_id, bool is_cst) {
-  auto &dump_json_parser = DumpJsonParser::GetInstance();
-  std::string net_name = dump_json_parser.net_name();
-  std::string iterator = std::to_string(dump_json_parser.cur_dump_iter());
-  std::string dump_path = dump_json_parser.path();
-  if (dump_path.back() != '/') {
-    dump_path += "/";
-  }
-  if (is_cst) {
-    dump_path += ("rank_" + std::to_string(rank_id) + "/" + net_name + "/" + std::to_string(graph_id) + "/constants/");
-  } else {
-    dump_path +=
-      ("rank_" + std::to_string(rank_id) + "/" + net_name + "/" + std::to_string(graph_id) + "/" + iterator + "/");
-  }
-  return dump_path;
-}
-
 void GetFileKernelName(NotNull<std::string *> kernel_name) {
   const std::string strsrc_to_replace[4] = {"/", "\\", ".", " "};
   const std::string strdst = "_";
