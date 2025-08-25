@@ -331,18 +331,6 @@ void GraphCaptureManager::FetchAllInputsBeforeCaptureGraph(
       // deal with normal inputs
       if (fixed_addrs_for_set_inputs_[shape_key_].find(parameter_index.second.first) ==
           fixed_addrs_for_set_inputs_[shape_key_].end()) {
-        const auto storage_info = device_tensor->GetTensorStorageInfo();
-        if (storage_info) {
-          MS_LOG(EXCEPTION)
-            << "The input[" << kernel_input_index << "] of kernel(" << kernel_actor->GetAID().Name()
-            << ") got a non-contiguous memory layout tensor, and framework will automatically convert it "
-               "to contiguous memory layout."
-               " The capture graph feature can not work in this case, please find the source of "
-               "non-contiguous input and convert it to contiguous memory layout, or disable capture graph "
-               "feature by set_kernel_launch_capture(False). Note: Disabling the capture "
-               "graph feature will degrade cpu execute performance, which may reduce network "
-               "execution performance.";
-        }
         auto strategy = kernel_actor->get_strategy();
         auto fix_kernel_tensor = AnfAlgo::CreateKernelTensor(
           kernel_tensor->GetShape(), kernel_tensor->GetType(), kernel_tensor->GetValueTrack(), nullptr,
@@ -362,9 +350,20 @@ void GraphCaptureManager::FetchAllInputsBeforeCaptureGraph(
                                                         kernel_actor->GetAID().Name(), fix_device_tensor->GetSize());
           }
         }
-        if (!AsyncCopy(fix_device_tensor, device_tensor, 0)) {
-          MS_LOG(EXCEPTION) << "Async copy failed, src kernel tensor: " << kernel_tensor->ToString()
-                            << ", dst kernel tensor: " << fix_kernel_tensor->ToString();
+        const auto storage_info = device_tensor->GetTensorStorageInfo();
+        if (storage_info) {
+          MS_LOG(INFO) << "The input[" << kernel_input_index << "] of kernel(" << kernel_actor->GetAID().Name()
+                       << ") got a non-contiguous memory layout tensor, and framework will automatically convert it "
+                          "to contiguous memory layout.";
+          if (!cur_device_context->GetKernelExecutor()->ExecuteKernelTask(
+                runtime::KernelTaskType::kCONTIGUOUS_TASK, {device_tensor.get()}, {fix_device_tensor.get()}, 0)) {
+            MS_LOG(EXCEPTION) << "Graph mode executeKernelTask Contiguous failed.";
+          }
+        } else {
+          if (!AsyncCopy(fix_device_tensor, device_tensor, 0)) {
+            MS_LOG(EXCEPTION) << "Async copy failed, src kernel tensor: " << kernel_tensor->ToString()
+                              << ", dst kernel tensor: " << fix_kernel_tensor->ToString();
+          }
         }
         fix_kernel_tensor->set_new_ref_count(SIZE_MAX);
 
@@ -478,17 +477,6 @@ void GraphCaptureManager::UpdateFixAddressBeforeReplayGraph(
     MS_EXCEPTION_IF_NULL(kernel_tensor);
     const auto &device_tensor = kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(device_tensor);
-    const auto storage_info = device_tensor->GetTensorStorageInfo();
-    if (storage_info) {
-      MS_LOG(EXCEPTION) << "The input[" << kernel_input_index << "] of kernel(" << kernel_actor->GetAID().Name()
-                        << ") got a non-contiguous memory layout tensor, and framework will automatically convert it "
-                           "to contiguous memory layout."
-                           " The capture graph feature can not work in this case, please find the source of "
-                           "non-contiguous input and convert it to contiguous memory layout, or disable capture graph "
-                           "feature by set_kernel_launch_capture(False). Note: Disabling the capture "
-                           "graph feature will degrade cpu execute performance, which may reduce network "
-                           "execution performance.";
-    }
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
       << "Actor: " << kernel_actor->GetAID().Name() << ", input index: " << kernel_input_index
       << ", device tensor: " << device_tensor << ", ptr: " << device_tensor->GetPtr()
@@ -499,9 +487,21 @@ void GraphCaptureManager::UpdateFixAddressBeforeReplayGraph(
         device_tensor->type_id() != real_input_info->type_id_) {
       MS_EXCEPTION(RuntimeError) << "Does not support heterogeneous scenarios";
     }
-    if (!AsyncCopy(fix_kernel_tensor->device_address(), device_tensor, 0)) {
-      MS_LOG(EXCEPTION) << "Async copy failed, src kernel tensor: " << kernel_tensor->ToString()
-                        << ", dst kernel tensor: " << fix_kernel_tensor->ToString();
+    const auto storage_info = device_tensor->GetTensorStorageInfo();
+    if (storage_info) {
+      MS_LOG(INFO) << "The input[" << kernel_input_index << "] of kernel(" << kernel_actor->GetAID().Name()
+                   << ") got a non-contiguous memory layout tensor, and framework will automatically convert it "
+                      "to contiguous memory layout.";
+      if (!cur_device_context->GetKernelExecutor()->ExecuteKernelTask(runtime::KernelTaskType::kCONTIGUOUS_TASK,
+                                                                      {device_tensor.get()},
+                                                                      {fix_kernel_tensor->device_address().get()}, 0)) {
+        MS_LOG(EXCEPTION) << "Graph mode executeKernelTask Contiguous failed.";
+      }
+    } else {
+      if (!AsyncCopy(fix_kernel_tensor->device_address(), device_tensor, 0)) {
+        MS_LOG(EXCEPTION) << "Async copy failed, src kernel tensor: " << kernel_tensor->ToString()
+                          << ", dst kernel tensor: " << fix_kernel_tensor->ToString();
+      }
     }
     if (is_first_user) {
       HandleFirstUserMemoryFree(kernel_tensor, kernel_actor, memory_free_lists);
