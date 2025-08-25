@@ -39,6 +39,13 @@ from ..auto_generate import (AbsGrad, ACosGrad, LogitGrad, AcoshGrad, AsinGrad, 
                              BinaryCrossEntropyGrad, SoftShrinkGrad, SoftMarginLossGrad, SeluGrad, SmoothL1LossGrad)
 
 
+class PoolingCellGrad(Primitive):
+    """Computes gradients for PoolingCell operation."""
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize PoolingCellGrad"""
+
 class SparseFillEmptyRowsGrad(Primitive):
     """Performs grad of SparseFillEmptyRows operation."""
 

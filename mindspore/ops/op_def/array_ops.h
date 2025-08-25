@@ -25,6 +25,8 @@
 
 namespace mindspore {
 namespace prim {
+constexpr auto kPoolingCellGrad = "PoolingCellGrad";
+
 // Arrays
 GVAR_DEF(PrimitivePtr, kPrimExpand, std::make_shared<Primitive>("Expand"));
 GVAR_DEF(PrimitivePtr, kPrimMakeRange, std::make_shared<Primitive>("make_range"));
@@ -170,6 +172,8 @@ GVAR_DEF(PrimitivePtr, kPrimSegmentMean, std::make_shared<Primitive>(kSegmentMea
 GVAR_DEF(PrimitivePtr, kPrimSegmentProd, std::make_shared<Primitive>(kSegmentProdOpName));
 GVAR_DEF(PrimitivePtr, kPrimBincount, std::make_shared<Primitive>(kBincountOpName));
 GVAR_DEF(PrimitivePtr, kPrimReshapeExt, std::make_shared<Primitive>(kReshapeExtOpName));
+GVAR_DEF(PrimitivePtr, kPrimPoolAndTile, std::make_shared<Primitive>("PoolAndTile"));
+GVAR_DEF(PrimitivePtr, kPrimPoolingCellGrad, std::make_shared<Primitive>(kPoolingCellGrad));
 }  // namespace prim
 }  // namespace mindspore
 

@@ -2460,3 +2460,41 @@ class _VirtualConverterBegin(PrimitiveWithInfer):
 
     def infer_dtype(self, arg):
         return (arg,) * self.output_nums
+
+
+class PoolAndTile(PrimitiveWithInfer):
+    """
+        Pool and Tile.
+    Args:
+        axis (Union[None, int, tuple(int), list(int)]): Compute the `L_2`-norm along the specific dimension.
+                                                       Default: None, all dimensions to calculate.
+
+    Inputs:
+        - **x** (Tensor) - Tensor of shape 2D. The type must be float32.
+        - **lengh_map** (Tensor) - Tensor of shape 2D (N, 6). The type must be Int64.
+        - **output_shape** (tuple) - output shape
+
+    Outputs:
+        Tensor, whose type is float32.
+
+        Supported Platforms:
+            ``CPU``
+    """
+
+    @prim_attr_register
+    def __init__(self, drop_last=True):
+        self.prim = Primitive('PoolAndTile')
+        self.drop_last = drop_last
+        self.add_prim_attr("drop_last", self.drop_last)
+
+    def __infer__(self, x, lengh_map, output_shape):
+        out_shape = output_shape['value']
+        if x['shape'][1] != out_shape[1]:
+            raise ValueError(
+                f"For '{self.name}' the x['shape'][1] must equal to output_shape[1]")
+
+        return {
+            'shape': out_shape,
+            'value': None,
+            'dtype': x['dtype']
+        }
