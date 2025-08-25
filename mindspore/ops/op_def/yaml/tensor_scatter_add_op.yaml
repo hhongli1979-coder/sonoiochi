@@ -12,3 +12,4 @@ tensor_scatter_add:
             dtype: tensor
     dispatch:
         enable: True
+        Ascend: TensorScatterAddAscend
