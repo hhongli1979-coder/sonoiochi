@@ -35,6 +35,7 @@
 #include "frontend/jit/ps/parse/data_converter.h"
 #include "frontend/jit/ps/static_analysis/static_analysis.h"
 #include "frontend/operator/primitive_py.h"
+#include "frontend/jit/pi/utils/utils.h"
 #include "include/common/pynative/variable.h"
 #include "frontend/operator/composite/auto_generate/functional_map.h"
 #include "mindspore/ops/op_def/framework_ops.h"
@@ -74,6 +75,15 @@ bool IsMsClassObject(const py::object &obj) {
 
 bool IsMetaFuncGraphObject(const py::object &obj) { return py::isinstance<MetaFuncGraph>(obj); }
 
+static std::string ExtractFirstPart(const std::string &error_message) {
+  const std::string separator = "----------------------------------------------------";
+  size_t pos = error_message.find(separator);
+  if (pos != std::string::npos) {
+    return error_message.substr(0, pos);
+  }
+  return error_message;
+}
+
 std::pair<AbstractBasePtr, bool> EvalValue(const ValuePtr &value, const AbstractBasePtrList &inputs_abs_list) {
   if (value == nullptr) {
     return std::make_pair(nullptr, false);
@@ -89,12 +99,15 @@ std::pair<AbstractBasePtr, bool> EvalValue(const ValuePtr &value, const Abstract
     } else if (value->ToAbstract()->isa<abstract::AbstractFunction>()) {
       auto analyze_res = pipeline::AbstractAnalyze(value, inputs_abs_list);
       if (analyze_res.eval_result != nullptr) {
+        MS_LOG(DEBUG) << "Eval result, has_side_effect: "
+                      << (analyze_res.eval_result->has_side_effect_node() ? "true" : "false");
         return std::make_pair(analyze_res.eval_result->abstract(), analyze_res.eval_result->has_side_effect_node());
       }
     }
     return std::make_pair(nullptr, false);
   } catch (const std::exception &e) {
     MS_LOG(INFO) << "Failed to EvalValue for value: " << value->ToString() << ". The exception:\n" << e.what();
+    PIJIT_DEBUG_LOG(LogCfg::kGraphBreak) << std::endl << "Eval failed reason: " << ExtractFirstPart(e.what());
     return std::make_pair(nullptr, false);
   }
 }
@@ -118,6 +131,8 @@ void SetParameterName(const ParameterPtr &param) {
 }  // namespace
 
 std::pair<AbstractBasePtr, bool> InferAndCheck(const ValuePtr &value, const AbstractBasePtrList &input_abs_list) {
+  MS_EXCEPTION_IF_NULL(value);
+  MS_LOG(DEBUG) << "Start to infer callable: " << value->ToString();
   const auto &res = EvalValue(value, input_abs_list);
   auto abs = res.first;
   if (abs == nullptr) {

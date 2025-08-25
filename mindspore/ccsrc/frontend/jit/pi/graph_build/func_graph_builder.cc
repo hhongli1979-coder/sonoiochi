@@ -222,6 +222,16 @@ AnfNodePtr ResolveParameter(const FuncGraphPtr &graph, const py::object &paramet
 }
 }  // namespace
 
+FuncGraphBuilder::FuncGraphBuilder(bool is_top) : graph_(std::make_shared<FuncGraph>()) {
+  if (is_top) {
+    parse::Parser::UpdateTopFuncGraph(graph_);
+    mng_ = Manage(graph_, true, true);
+    graph_->set_manager(mng_);
+  }
+  // Add a default output because the first output is not added to the manager.
+  graph_->set_output(NewValueNode(kNone));
+}
+
 AnfNodePtr FuncGraphBuilder::ConvertParameterTupleToNode(const py::object &input_obj) {
   if (!IsParameterSequence(input_obj)) {
     return nullptr;
@@ -352,6 +362,10 @@ AbstractWrapperPtr FuncGraphBuilder::AddLocalVariable(const py::object &obj) {
 
   (void)key_to_node_.emplace(abstract_wrapper, node);
   return abstract_wrapper;
+}
+
+void FuncGraphBuilder::UpdateNodesMap(const AbstractWrapperPtr &key, const AnfNodePtr &node) {
+  (void)key_to_node_.insert_or_assign(key, node);
 }
 
 AnfNodePtr FuncGraphBuilder::ReadLocalVariable(const AbstractWrapperPtr &abstract_wrapper) {
@@ -722,9 +736,6 @@ void FuncGraphBuilder::MarkNodeIsolated(const AnfNodePtr &node, bool force) {
     return;
   }
   auto callable = callable_node->cast<ValueNodePtr>()->value();
-  if (!callable->isa<Primitive>() && !callable->isa<FuncGraph>()) {
-    return;
-  }
   if (callable->isa<Primitive>()) {
     auto prim = callable->cast<PrimitivePtr>();
     if (force || IsSideEffectPrimitive(prim)) {
@@ -735,15 +746,23 @@ void FuncGraphBuilder::MarkNodeIsolated(const AnfNodePtr &node, bool force) {
     }
     return;
   }
-  auto fg = callable->cast<FuncGraphPtr>();
-  if (!force && !fg->has_side_effect_node()) {
+  if (callable->isa<FuncGraph>()) {
+    auto fg = callable->cast<FuncGraphPtr>();
+    if (force || fg->has_side_effect_node()) {
+      (void)isolated_nodes_.emplace_back(cnode);
+      node->set_user_data<bool>(kCandidateIsolatedFlag, std::make_shared<bool>(true));
+      cnode->set_has_side_effect_node(true);
+      graph_->set_has_side_effect_node(true);
+      MS_LOG(INFO) << "Mark function graph call node isolated, node: " << node->DebugString();
+    }
     return;
   }
-  (void)isolated_nodes_.emplace_back(cnode);
-  node->set_user_data<bool>(kCandidateIsolatedFlag, std::make_shared<bool>(true));
-  cnode->set_has_side_effect_node(true);
-  graph_->set_has_side_effect_node(true);
-  MS_LOG(INFO) << "Mark function graph call node isolated, node: " << node->DebugString();
+  if (force) {
+    (void)isolated_nodes_.emplace_back(cnode);
+    cnode->set_has_side_effect_node(true);
+    graph_->set_has_side_effect_node(true);
+    MS_LOG(INFO) << "Mark side effect cnode isolated, node: " << node->DebugString();
+  }
 }
 
 void FuncGraphBuilder::EraseCandidateIsolatedNode(const AnfNodePtr &node) {
@@ -779,7 +798,6 @@ bool FuncGraphBuilder::GetInputNodesAndAbstracts(const ValuePtr &callable_value,
     if (node == nullptr) {
       return false;
     }
-    EraseCandidateIsolatedNode(node);
     (void)input_node_list->emplace_back(node);
     (void)input_abs_list->emplace_back(node->abstract());
   }
@@ -789,6 +807,8 @@ bool FuncGraphBuilder::GetInputNodesAndAbstracts(const ValuePtr &callable_value,
 CNodePtr FuncGraphBuilder::DoPrimitiveInferAndCheck(const PrimitivePtr &primitive,
                                                     const AnfNodePtrList &input_node_list,
                                                     const AbstractBasePtrList &args_abs_list) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  MS_LOG(DEBUG) << "Start to infer Primitive: " << primitive->ToString();
   try {
     MS_LOG_TRY_CATCH_SCOPE;
     const CNodePtr &new_node = AddPrimitiveCNode(primitive, input_node_list, args_abs_list);
@@ -1082,7 +1102,7 @@ py::object FuncGraphBuilder::ConvertMethod(const py::object &obj) {
   py::tuple method_info = GetMethodInfo(obj);
   py::object class_name_obj = method_info[0];
   if (py::isinstance<py::none>(class_name_obj)) {
-    MS_LOG(INFO) << "Can not get the method info of " << py::str(obj);
+    MS_LOG(DEBUG) << "Can not get the method info of " << py::str(obj);
     return py::object();
   }
   auto class_name = class_name_obj.cast<std::string>();
@@ -1117,10 +1137,14 @@ py::object FuncGraphBuilder::ConvertMethod(const std::string &class_name, const 
       MS_LOG(DEBUG) << "Can not find the method '" << require.cast<std::string>() << "' defined in standard_method.";
       return py::object();
     }
+    MS_LOG(DEBUG) << "Convert method '" << class_name << "." << method_name
+                  << "' to function in standard_method: " << require.cast<std::string>();
     return fn;
   } else if (require.is<PrimitivePtr>()) {
     auto ops_mod = python_adapter::GetPyModule("mindspore.ops");
     auto primitive_class = python_adapter::GetPyObjAttr(ops_mod, "Primitive");
+    MS_LOG(DEBUG) << "Convert method '" << class_name << "." << method_name
+                  << "' to Primitive: " << require.cast<PrimitivePtr>()->name();
     return primitive_class(require.cast<PrimitivePtr>()->name());
   }
   MS_LOG(DEBUG) << "The method or attr should be a string or a Primitive, but got " << require.ToString();
@@ -1132,6 +1156,15 @@ py::object FuncGraphBuilder::ConvertFunction(const py::object &obj) {
                                            "convert_object_map");
   auto callable_obj_ptr = PyDict_GetItem(dict.ptr(), obj.ptr());
   return callable_obj_ptr == nullptr ? py::object() : py::cast<py::object>(callable_obj_ptr);
+}
+
+py::object FuncGraphBuilder::ConvertPyStdlibToFunction(const py::object &callable) {
+  py::object dict = python_adapter::GetPyObjAttr(
+    python_adapter::GetPyModule("mindspore._extends.pijit.function_conversion"), "_PIJIT_STDLIB_CONVERSION");
+  MS_EXCEPTION_IF_NULL(dict.ptr());
+  MS_EXCEPTION_IF_NULL(callable.ptr());
+  PyObject *new_function = PyDict_GetItem(dict.ptr(), callable.ptr());
+  return new_function == nullptr ? py::object() : py::cast<py::object>(new_function);
 }
 
 bool FuncGraphBuilder::CanConstantFoldFunc(const py::object &obj) {
