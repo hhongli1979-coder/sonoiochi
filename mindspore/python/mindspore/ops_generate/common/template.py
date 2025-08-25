@@ -641,7 +641,7 @@ public:
             return it->second;
         }
         
-        auto get_distributed_op = py::module_::import("mindspore.parallel.ops.parallel_layout")
+        auto get_distributed_op = py::module_::import("mindspore.parallel.spmd.ops.parallel_ops_register")
                                     .attr("get_distributed_op");
         py::object op = get_distributed_op(op_name);
         op_cache_[op_name] = op;
@@ -718,7 +718,26 @@ py::object WithLayoutInfer(const PrimitivePtr &prim, Func &&func, const py::list
         }
 
         auto py_output = std::forward<Func>(func)(std::forward<Args>(args)...);
-        py_output.attr("_layout") = output_layout;
+        if (py::isinstance<py::tuple>(py_output)) {
+            py::tuple output_tuple = py::cast<py::tuple>(py_output);
+            if (py::isinstance<py::tuple>(output_layout)) {
+                py::tuple layout_tuple = py::cast<py::tuple>(output_layout);
+                if (output_tuple.size() == layout_tuple.size()) {
+                    for (size_t i = 0; i < output_tuple.size(); ++i) {
+                        output_tuple[i].attr("_layout") = layout_tuple[i];
+                    }
+                } else {
+                    MS_LOG(ERROR) << "Output tuple size (" << output_tuple.size() 
+                                  << ") does not match layout tuple size (" << layout_tuple.size() << ")";
+                    throw std::runtime_error("Output and layout tuple size mismatch");
+                }
+            } else {
+                MS_LOG(ERROR) << "Output is a tuple but layout is not";
+                throw std::runtime_error("Output is tuple but layout is not");
+            }
+        } else {
+            py_output.attr("_layout") = output_layout;
+        }
 
         return py_output;
     } catch (const py::error_already_set &e) {
