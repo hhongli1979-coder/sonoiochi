@@ -211,7 +211,7 @@ def test_deepseekv3_cell_dp2mp2ep2pp2mb4gas1bs1_8p_gptdataset():
     env_cmd += 'export MS_MEMORY_STATISTIC=1'
     os.system(f"{env_cmd};bash {sh_path}/run_llm.sh {device_num} {file_path} \
     {case_name} {master_port} {hccl_if_base_port} pp gpt")
-
+    print('=====================deepseek mem')
     # check train over
     check_pair = {"Training Over": 1}
     real_log_path = log_path_preprocess(case_name, device_num)
