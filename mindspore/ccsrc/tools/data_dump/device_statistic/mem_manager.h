@@ -28,7 +28,7 @@ namespace mindspore {
 namespace datadump {
 using device::DeviceContext;
 
-class BACKEND_COMMON_EXPORT DumpMemManager {
+class TOOLS_EXPORT DumpMemManager {
  public:
   static DumpMemManager &GetInstance() {
     static DumpMemManager instance;

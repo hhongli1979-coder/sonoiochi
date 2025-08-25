@@ -75,4 +75,16 @@
 #define FRONTEND_EXPORT __attribute__((visibility("default")))
 #endif
 
+#if (defined(_WIN32) || defined(__WIN32__) || defined(WIN32) || defined(__CYGWIN__))
+#ifdef TOOLS_DLL
+#define TOOLS_EXPORT __declspec(dllexport)
+#else
+#define TOOLS_EXPORT __declspec(dllimport)
+#endif
+#define TOOLS_LOCAL
+#else
+#define TOOLS_EXPORT __attribute__((visibility("default")))
+#define TOOLS_LOCAL __attribute__((visibility("hidden")))
+#endif
+
 #endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_VISIBLE_H_
