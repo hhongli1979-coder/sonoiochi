@@ -35,9 +35,9 @@ def get_strategy_metadata(network, rank_id=None) -> Dict[int, Dict[str, List[Lay
     For more information on layouts, please refer to: :class:`mindspore.parallel.Layout`.
 
     Args:
-        network(str): The network name.
-        rank_id (int, optional): The rank id of the process on which this cell will be launched. \
-        Defaults to "None", which means strategy metadata for all ranks will be returned.
+        network (str): The network name.
+        rank_id (int, optional): The rank id of the process on which this cell will be launched.
+            Defaults to ``None``, which means strategy metadata for all ranks will be returned.
 
     Returns:
         Dict. A dictionary containing the parameter slicing strategies for either all ranks or a specific rank.
