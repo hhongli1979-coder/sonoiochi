@@ -19,7 +19,6 @@
 #include <memory>
 #include <string>
 #include <algorithm>
-#include "runtime/core/actors/base/debug_aware_actor.h"
 #include "async/async.h"
 #include "utils/log_adapter.h"
 #include "tools/data_dump/cpu_e2e_dump.h"

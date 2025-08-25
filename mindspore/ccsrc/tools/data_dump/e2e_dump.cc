@@ -36,9 +36,10 @@
 #include "include/common/utils/config_manager.h"
 #include "utils/file_utils.h"
 #include "include/backend/debug/data_dump/tensor_stat_dump.h"
-#include "include/backend/debug/common/csv_writer.h"
+#include "tools/data_dump/common/csv_writer.h"
 #include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "tools/data_dump/debugger/debugger_utils.h"
+#include "mindspore/ccsrc/backend/common/tools/tools_common.h"
 #ifdef ENABLE_DEBUGGER
 #include "ops/op_def.h"
 #include "tools/data_dump/debug_services.h"

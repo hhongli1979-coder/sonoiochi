@@ -33,6 +33,7 @@
 #include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_dump_utils.h"
+#include "mindspore/ccsrc/backend/common/tools/tools_common.h"
 #ifdef ENABLE_DEBUGGER
 #include "tools/data_dump/debugger/proto_exporter.h"
 #endif
