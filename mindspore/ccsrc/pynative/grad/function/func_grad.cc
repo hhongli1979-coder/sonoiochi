@@ -868,6 +868,31 @@ void RebaseVariable(const OpGradInfoPtr &op_grad_info, const BackwardNodePtr &fu
 void UpdateNextEdges(const BackwardNodePtr &grad_node, const ValuePtrList &inputs) {
   MS_LOG(DEBUG) << "Get input size " << inputs.size();
   std::vector<Edge> next_edges(inputs.size());
+  if (grad_node->name() == "Dense") {
+    for (int64_t i = inputs.size() - 1; i >= 0; --i) {
+      const auto &value = inputs[i];
+      if (value->isa<tensor::Tensor>()) {
+        const auto &tensor = value->cast<tensor::TensorPtr>();
+        auto auto_grad_meta_data = tensor->auto_grad_meta_data();
+        // Get scalar tensor
+        if (auto_grad_meta_data == nullptr) {
+          continue;
+        }
+        if (auto_grad_meta_data->input_type() == InputType::kParameter && !AutoGradUtil::IsParamRequiresGrad(tensor)) {
+          continue;
+        }
+        auto fn = SafeGetGradNodeImpl(tensor);
+        if (fn == nullptr) {
+          continue;
+        }
+        MS_LOG(DEBUG) << "Add next edge for tensor " << tensor->id() << " variable: " << fn->ToString();
+        next_edges[inputs.size() - i - 1] = Edge(fn, auto_grad_meta_data->output_index());
+      }
+      // to do sparse tensor.
+    }
+    grad_node->set_next_edges(std::move(next_edges));
+    return;
+  }
   for (size_t i = 0; i < inputs.size(); ++i) {
     const auto &value = inputs[i];
     if (value->isa<tensor::Tensor>()) {

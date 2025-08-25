@@ -1516,7 +1516,7 @@ REG_BPROP_BUILDER("Dense").FreeUselessValues_IO({i2}, {}).SetBody(BODYFUNC(ib) {
   } else {
     dw = ib->OutZeros(w);
   }
-  return {dx, dw, db};
+  return {db, dw, dx};
 });
 
 REG_BPROP_BUILDER("ReLU").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
