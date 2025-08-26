@@ -26,7 +26,7 @@
 #include "include/common/utils/convert_utils.h"
 #include "runtime/pynative/op_executor.h"
 #include "mindspore/ops/view/view_strides_calculator.h"
-#include "runtime/graph_scheduler/device_address_utils.h"
+#include "runtime/core/graph_scheduler/base/device_address_utils.h"
 #include "include/common/utils/primitive_utils.h"
 #include "mindspore/ccsrc/pyboost/pyboost_kernel_extra_func.h"
 #include "utils/simple_info.h"
@@ -171,6 +171,12 @@ class PYBOOST_API PyBoostUtils {
                               std::vector<kernel::KernelTensor *> *kernel_tensor_list,
                               std::vector<kernel::KernelTensorPtr> *kernel_tensor_ptr_list,
                               const std::vector<tensor::TensorPtr> &tensors);
+
+  static void GetKernelTensor(const DeviceContext *device_context, size_t stream_id,
+                              const abstract::AbstractBasePtr &input_abs, size_t index,
+                              std::vector<kernel::KernelTensor *> *kernel_tensor_list,
+                              std::vector<kernel::KernelTensorPtr> *kernel_tensor_ptr_list,
+                              const ValueTuplePtr &value_tuple);
 
   template <typename T>
   static void GetKernelTensor(const DeviceContext *device_context, size_t stream_id,

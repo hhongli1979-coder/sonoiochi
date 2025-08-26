@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,9 +26,9 @@
 #include "mindspore/ops/op_def/structure_op_name.h"
 #include "mindspore/ops/op_def/framework_op_name.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
-#include "utils/hash_map.h"
 #include "ops/primitive_c.h"
 #include "ir/manager.h"
+#include "ir/map_tensor.h"
 #include "ir/tensor_new.h"
 #include "abstract/utils.h"
 #include "include/runtime/hardware_abstract/kernel_base/common_utils.h"
@@ -45,8 +45,8 @@
 #include "ir/anf.h"
 #include "ir/func_graph_cloner.h"
 #include "include/common/utils/utils.h"
-#include "include/common/ir_dump/anf_ir_dump.h"
-#include "include/common/ir_dump/dump_proto.h"
+#include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
+#include "mindspore/ccsrc/utils/ir_dump/dump_proto.h"
 #include "utils/file_utils.h"
 #include "utils/trace_base.h"
 #include "include/common/utils/parallel_context.h"

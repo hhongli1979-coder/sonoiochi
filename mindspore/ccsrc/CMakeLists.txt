@@ -44,7 +44,6 @@ set(SUB_COMP
         frontend/jit/ps
         frontend/jit/pi
         frontend/jit/trace
-        pipeline/llm_boost
         )
 
 foreach(_comp ${SUB_COMP})
@@ -101,9 +100,7 @@ set(COMMON_SUB_COMP
         common
         common/debug
         common/expander
-        common/symbol_engine
         common/amp
-        common/ir_dump
         )
 
 foreach(_comp ${COMMON_SUB_COMP})
@@ -134,7 +131,6 @@ set(BACKEND_COMMON_SUB_COMP
         tools
         distributed
         kernel
-        backend/operator
         backend/common/pass_manager
         backend/common/pass
         backend/common/kernel_graph
@@ -164,16 +160,11 @@ target_link_libraries(mindspore_backend_common PRIVATE mindspore_core mindspore_
 
 
 set(MS_BACKEND_SUB_COMP
-        backend/common/somas
         backend/ms_backend
-        runtime/device
-        runtime/graph_scheduler
+        runtime/core
         runtime/pynative
-        plugin/device/cpu/hal/device
-        plugin/device/cpu/hal/hardware
-        plugin/device/cpu/optimizer
         plugin/device/cpu/kernel
-        plugin/res_manager/cpu
+        plugin/cpu
         )
 
 foreach(_comp ${MS_BACKEND_SUB_COMP})

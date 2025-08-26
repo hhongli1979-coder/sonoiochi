@@ -32,8 +32,7 @@
 #include "runtime/pynative/op_executor.h"
 #include "runtime/pipeline/pipeline.h"
 #include "include/backend/mbuf_device_address.h"
-#include "utils/ordered_set.h"
-#include "runtime/graph_scheduler/move_to.h"
+#include "runtime/core/graph_scheduler/base/move_to.h"
 #include "ir/device_address_maker.h"
 #include "ir/tensor_new.h"
 namespace mindspore {
@@ -791,23 +790,6 @@ void TensorPybind::SetDeviceAddress(const TensorPtr &tensor, uintptr_t addr, con
   }
 }
 
-std::shared_ptr<StorageBase> TensorPybind::GetStorage(const TensorPtr &tensor) {
-  runtime::Pipeline::Get().WaitAll();
-  auto device_sync = tensor->device_address();
-  device::DeviceAddressPtr device_address = nullptr;
-  if (device_sync != nullptr) {
-    device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
-  } else {
-    return nullptr;
-  }
-  if (device_address->GetDeviceType() != device::DeviceType::kAscend) {
-    MS_LOG(EXCEPTION) << "The current Storage does not yet support "
-                      << device::GetDeviceNameByType(device_address->GetDeviceType());
-  }
-  auto storage_base = std::make_shared<StorageBase>(device_address);
-  return storage_base;
-}
-
 uintptr_t TensorPybind::DataPtr(const TensorPtr &tensor) {
   runtime::Pipeline::Get().WaitForward();
   const auto device_address = tensor->device_address();
@@ -835,11 +817,16 @@ std::string TensorPybind::GetDevice(const TensorPtr &tensor) {
 
 TensorPtr TensorPybind::MoveTo(const Tensor &self, const std::string &to, bool blocking) {
   py::gil_scoped_release gil_release;
-  MS_LOG(INFO) << "Try move tensor to " << to;
-  auto target_tensor = tensor::from_spec(self.data_type(), self.shape(), device::GetDeviceTypeByName(to));
-  bool return_self = false;
   // make sure op execute end before data copy
   runtime::Pipeline::Get().WaitForward();
+  MS_LOG(INFO) << "Try move tensor to " << to;
+  const auto &device = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (to != "CPU" && to != device) {
+    MS_LOG(EXCEPTION) << "The value of arg 'to' of method 'move_to' should be same with device target, bug got to:"
+                      << to << ", device target: " << device;
+  }
+  auto target_tensor = tensor::from_spec(self.data_type(), self.shape(), device::GetDeviceTypeByName(to));
+  bool return_self = false;
   device::MoveTo(std::make_shared<tensor::Tensor>(self), target_tensor, to, blocking, &return_self);
   if (return_self) {
     return std::make_shared<tensor::Tensor>(self);

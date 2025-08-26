@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2024-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,7 +30,6 @@
 #include "availability/silent_check/silent_check.h"
 #include "include/common/utils/utils.h"
 #include "ir/tensor.h"
-#include "ir/primal_attr.h"
 #include "ir/scalar.h"
 #include "ir/value.h"
 #include "ir/tensor_new.h"
@@ -47,7 +46,7 @@
 #include "op_def/op_name.h"
 #include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
-#include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "kernel/ascend/aclnn/pyboost_impl/aclnn_utils.h"
 #include "mindapi/base/types.h"
 #include "plugin/ascend/res_manager/op_adapter/op_adapter_map.h"
 #include "utils/convert_utils_base.h"

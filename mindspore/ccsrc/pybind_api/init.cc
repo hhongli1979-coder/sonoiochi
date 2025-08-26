@@ -28,12 +28,13 @@
 #include "utils/symbolic.h"
 #include "include/common/pybind_api/api_register.h"
 #include "include/common/utils/python_adapter.h"
-#include "include/common/utils/summary/event_writer.h"
+#include "include/backend/debug/event_writer.h"
 #include "include/common/utils/config_manager.h"
 #include "include/common/utils/mpi/mpi_config.h"
 #include "utils/ms_utils.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/parallel_context.h"
+#include "frontend/parallel/strategy_checkpoint/parallel_strategy_checkpoint.h"
 #include "include/common/utils/offload_context.h"
 #include "frontend/parallel/costmodel_context.h"
 #if ((defined ENABLE_CPU) && (!defined _WIN32))
@@ -47,8 +48,6 @@
 #include "runtime/hardware_abstract/collective/collective_communication_lib.h"
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 #include "frontend/parallel/tensor_layout/tensor_transform.h"
-#include "pipeline/llm_boost/utils.h"
-#include "pipeline/llm_boost/llm_boost_binder.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "pybind_api/resource/manager.h"
 #include "tools/profiler/profiling.h"
@@ -58,7 +57,7 @@
 #include "frontend/np_dtypes/np_dtypes.h"
 #include "include/common/amp/amp.h"
 #include "frontend/jit/trace/trace_recorder.h"
-#include "runtime/graph_scheduler/execution_order_check/comm_execution_order_check.h"
+#include "runtime/core/graph_executor/pre_launch/comm_execution_order_check.h"
 #ifdef _WIN32
 #include "kernel/cpu/utils/cpu_utils.h"
 #endif
@@ -72,6 +71,8 @@ using MetaFuncGraph = mindspore::MetaFuncGraph;
 using EventWriter = mindspore::summary::EventWriter;
 using OpLib = mindspore::kernel::OpLib;
 using ParallelContext = mindspore::parallel::ParallelContext;
+using StrategyInfo = mindspore::parallel::StrategyInfo;
+using StrategyLayout = mindspore::parallel::StrategyLayout;
 using CostModelContext = mindspore::parallel::CostModelContext;
 using TensorTransform = mindspore::parallel::TensorTransform;
 using OffloadContext = mindspore::OffloadContext;
@@ -146,21 +147,6 @@ void RegFrameworkPythonProfileRecorder(py::module *m) {
     .def("record_start", &runtime::PythonProfilerRecorder::record_start, "record_start")
     .def("record_end", &runtime::PythonProfilerRecorder::record_end, "record_end");
 }
-
-void RegLlmBoostBinder(const py::module *m) {
-  (void)py::class_<pipeline::LlmBoostBinder, std::shared_ptr<pipeline::LlmBoostBinder>>(*m, "LlmBoostBinder")
-    .def(py::init<const std::string &, const std::string &>())
-    .def("init", &pipeline::LlmBoostBinder::Init, "init")
-    .def("forward", &pipeline::LlmBoostBinder::Forward, py::arg("inputs"), py::arg("params") = py::str(""), "forward")
-    .def("set_kvcache", &pipeline::LlmBoostBinder::SetKVCache, "set_kvcache")
-    .def("set_weights", &pipeline::LlmBoostBinder::SetWeight, "set_weights")
-    .def("set_weights_map", &pipeline::LlmBoostBinder::SetWeightMap, "set_weights_map")
-    .def("init_model", &pipeline::LlmBoostBinder::InitModel, "init_model")
-    .def("add_flags", &pipeline::LlmBoostBinder::AddFlags, py::arg("is_first_iteration") = py::bool_(false),
-         "add_flags");
-}
-
-void RegLlmBoostUtils(py::module *m) { m->def("_set_format", &pipeline::SetFormat, "set_format"); }
 }  // namespace profiler
 }  // namespace mindspore
 
@@ -227,8 +213,6 @@ void RegModule(py::module *m) {
   mindspore::abstract::RegPrimitiveFrontEval();
 #endif
   mindspore::ops::RegOpEnum(m);
-  mindspore::profiler::RegLlmBoostBinder(m);
-  mindspore::profiler::RegLlmBoostUtils(m);
 }
 
 void RegModuleHelper(py::module *m) {
@@ -518,6 +502,30 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("set_auto_parallel_new_interface", &ParallelContext::set_auto_parallel_new_interface, "Set interface flag.")
     .def("get_auto_parallel_new_interface", &ParallelContext::auto_parallel_new_interface, "Get interface flag.")
     .def("reset", &ParallelContext::Reset, "Reset auto parallel context.");
+  MS_LOG(INFO) << "Start StrategyInfo...";
+  (void)py::class_<StrategyInfo, std::shared_ptr<StrategyInfo>>(m, "StrategyInfo")
+    .def(py::init<>())
+    .def("__str__", &StrategyInfo::ToString)
+    .def_property_readonly("dev_matrix", &StrategyInfo::dev_matrix)
+    .def_property_readonly("tensor_map", &StrategyInfo::tensor_map)
+    .def_property_readonly("tensor_shape", &StrategyInfo::tensor_shape)
+    .def_property_readonly("tensor_type", &StrategyInfo::tensor_type)
+    .def_property_readonly("field", &StrategyInfo::field)
+    .def_property_readonly("opt_weight_shard_step", &StrategyInfo::opt_weight_shard_step)
+    .def_property_readonly("opt_weight_shard_size", &StrategyInfo::opt_weight_shard_size)
+    .def_property_readonly("param_split_shape", &StrategyInfo::param_split_shape)
+    .def_property_readonly("indices_offset", &StrategyInfo::indices_offset)
+    .def_property_readonly("stage_id", &StrategyInfo::stage_id)
+    .def_property_readonly("pipeline_stages", &StrategyInfo::pipeline_stages)
+    .def_property_readonly("rank_list", &StrategyInfo::rank_list);
+  MS_LOG(INFO) << "Start StrategyLayout...";
+  (void)py::class_<StrategyLayout, std::shared_ptr<StrategyLayout>>(m, "StrategyLayout")
+    .def_static("get_instance", &StrategyLayout::GetInstance, "Get global_strategy_layout instance.")
+    .def("enable_save_strategy_online", &StrategyLayout::enable_save_strategy_online,
+         "Set save_strategy_online of global network.")
+    .def("global_network_layout", &StrategyLayout::global_network_layout, "Get global network rank param strategy.")
+    .def("local_network_layout", &StrategyLayout::local_network_layout, "Get local network rank param strategy.")
+    .def("clear_strategy_metadata", &StrategyLayout::clear_strategy_metadata, "Clear global network strategy info.");
   MS_LOG(INFO) << "Start CostModelContext...";
   (void)py::class_<CostModelContext, std::shared_ptr<CostModelContext>>(m, "CostModelContext")
     .def_static("get_instance", &CostModelContext::GetInstance, "Get cost_model context instance.")

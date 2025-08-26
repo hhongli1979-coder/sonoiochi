@@ -17,13 +17,11 @@
 #ifndef MINDSPORE_CORE_IR_MAP_TENSOR_H_
 #define MINDSPORE_CORE_IR_MAP_TENSOR_H_
 
-#include <tuple>
 #include <memory>
 #include <vector>
 #include <string>
 #include <utility>
 #include "ir/anf.h"
-#include "ir/dtype.h"
 #include "ir/tensor.h"
 #include "ir/param_info.h"
 #include "ir/scalar.h"

@@ -26,6 +26,7 @@ from mindspore.ops import ReduceOp, cat
 from mindspore.common.tensor import Tensor
 from mindspore._c_expression import TensorPy as Tensor_
 from mindspore.ops.primitive import _primexpr
+from mindspore.common.api import _pynative_executor
 from mindspore.communication._comm_helper import (
     _destroy_group_helper,
     _get_rank_helper,
@@ -150,7 +151,7 @@ class TCPStore:
         - Currently, all parameters provided by the TCPStore class constructor are not supported
           except for `host_name`, `port`, `world_size`, `is_master`, `timeout` and `wait_for_workers`,
           which are reserved parameters and invalid settings.
-        - The current TcpStore function is limited and only supports scenarios where the key is
+        - The current TCPStore function is limited and only supports scenarios where the key is
           less than 4k and the value is less than 1G. Complex scenarios are to be supported.
 
     Args:
@@ -610,6 +611,7 @@ def destroy_process_group(group=None):
     """
 
     if group == GlobalComm.WORLD_COMM_GROUP or group is None:
+        _pynative_executor.sync()
         _finalize_collective()
         _ExistingGroup.ITEMS.clear()
         _ExistingGroup.GROUP_RANKS.clear()

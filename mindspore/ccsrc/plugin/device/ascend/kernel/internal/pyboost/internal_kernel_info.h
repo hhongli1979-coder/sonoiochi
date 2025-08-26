@@ -24,7 +24,6 @@
 #include <unordered_map>
 
 #include "include/runtime/hardware_abstract/kernel_base/kernel.h"
-#include "ir/value.h"
 #include "include/internal.h"
 #include "plugin/device/ascend/kernel/internal/tiling_mem_mgr.h"
 #include "include/runtime/hardware_abstract/kernel_base/ms_factory.h"
@@ -36,11 +35,11 @@
 #include "plugin/device/ascend/kernel/internal/internal_kernel_in_out_map.h"
 #include "plugin/device/ascend/kernel/internal/internal_helper.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_build.h"
-#include "plugin/device/ascend/kernel/utils/kernel_plugin.h"
+#include "kernel/ascend/kernel_plugin.h"
 #include "plugin/device/ascend/kernel/internal/pyboost/internal_pyboost_utils.h"
 #include "mindspore/ccsrc/pyboost/op_runner.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
-#include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "kernel/ascend/aclnn/pyboost_impl/aclnn_utils.h"
 #include "runtime/pipeline/pipeline.h"
 #include "runtime/pynative/op_executor.h"
 

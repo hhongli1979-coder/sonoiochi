@@ -20,8 +20,13 @@
 #include <map>
 #include <memory>
 #include <utility>
-#include "include/common/ir_dump/anf_ir_dump.h"
-#include "include/common/ir_dump/dump_proto.h"
+
+#include "ir/map_tensor.h"
+#include "ir/quantization_param.h"
+#include "ir/dtype/ref.h"
+#include "ir/dtype/tensor_type.h"
+#include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
+#include "mindspore/ccsrc/utils/ir_dump/dump_proto.h"
 #include "ops/op_def.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
