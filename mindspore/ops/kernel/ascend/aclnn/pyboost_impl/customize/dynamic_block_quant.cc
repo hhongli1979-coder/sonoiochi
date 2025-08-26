@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/dynamic_block_quant.h"
+#include "kernel/ascend/aclnn/pyboost_impl/customize/dynamic_block_quant.h"
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -24,7 +24,7 @@
 #include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
 #include "plugin/ascend/res_manager/collective/ascend_collective_comm_lib.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
-#include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "kernel/ascend/aclnn/pyboost_impl/aclnn_utils.h"
 #include "kernel/ascend/acl_ir/acl_convert.h"
 
 namespace mindspore {
