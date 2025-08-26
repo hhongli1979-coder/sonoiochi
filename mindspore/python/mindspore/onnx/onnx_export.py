@@ -34,7 +34,7 @@ PROTO_LIMIT_SIZE = 1024 * 1024 * 2
 def export(net, *inputs, file_name, input_names=None, output_names=None, export_params=True,
            keep_initializers_as_inputs=False, dynamic_axes=None):
     """
-    Export the MindSpore network into an ONNX model.
+    Export the MindSpore network into an ONNX model 1111.
 
     Note:
         - Support exporting network larger than 2GB. When the network exceeds 2GB,
