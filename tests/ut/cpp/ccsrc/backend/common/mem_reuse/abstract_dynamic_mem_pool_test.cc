@@ -676,5 +676,41 @@ TEST_F(TestMemBufAllocator, test_merge_mem_buf_with_friend) {
   mem_buf2_it = allocator->free_mem_bufs_.find(mem_buf2);
   EXPECT_EQ(*mem_buf2_it, mem_buf2);
 }
+
+/// Feature: test search available mem buf for MemBufAllocator.
+/// Description: test a scenario that idle+eager_free can be reused.
+/// Expectation: search function should merge first two mem bufs into one eager free mem buf.
+TEST_F(TestMemBufAllocator, test_search_available_mem_buf_from_eager_free) {
+  auto allocator = GenerateMemBufAllocatorPtr();
+  // Create mem bufs idle(1MB) -> eager_free(1MB) -> idle(1MB) -> eager_free(1MB)
+  constexpr size_t kMB = 1024 * 1024;
+  std::uintptr_t base_addr = 0x10000000;
+  auto mem_buf1 = new MemBuf(kMB, reinterpret_cast<void *>(base_addr), 0, nullptr, MemBufStatus::kMemBufIdle);
+  auto mem_buf2 =
+    new MemBuf(kMB, reinterpret_cast<void *>(base_addr + kMB), 0, nullptr, MemBufStatus::kMemBufEagerFree);
+  auto mem_buf3 = new MemBuf(kMB, reinterpret_cast<void *>(base_addr + 2 * kMB), 0, nullptr, MemBufStatus::kMemBufIdle);
+  auto mem_buf4 =
+    new MemBuf(kMB, reinterpret_cast<void *>(base_addr + 3 * kMB), 0, nullptr, MemBufStatus::kMemBufEagerFree);
+
+  mem_buf1->next_ = mem_buf2;
+  mem_buf2->prev_ = mem_buf1;
+  mem_buf2->next_ = mem_buf3;
+  mem_buf3->prev_ = mem_buf2;
+  mem_buf3->next_ = mem_buf4;
+  mem_buf4->prev_ = mem_buf3;
+  allocator->free_mem_bufs_.insert(mem_buf1);
+  allocator->free_mem_bufs_.insert(mem_buf3);
+  allocator->eager_free_mem_bufs_.insert(mem_buf2);
+  allocator->eager_free_mem_bufs_.insert(mem_buf4);
+
+  auto expect_null_ptr = allocator->SearchAvailableMemBufFromEagerFree(10 * kMB);
+  EXPECT_EQ(expect_null_ptr, nullptr);
+  auto result = allocator->SearchAvailableMemBufFromEagerFree(3.5 * kMB);
+  EXPECT_EQ(result->size_, 4 * kMB);
+  EXPECT_EQ(result->status_, MemBufStatus::kMemBufEagerFree);
+  EXPECT_EQ(allocator->free_mem_bufs_.size(), 0);
+  EXPECT_EQ(result->next_, mem_buf3);
+  EXPECT_EQ(mem_buf3->prev_, result);
+}
 }  // namespace device
 }  // namespace mindspore
