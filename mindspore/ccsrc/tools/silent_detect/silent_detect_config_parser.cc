@@ -19,6 +19,7 @@
 #include <iostream>
 #include <sstream>
 #include <string>
+#include "include/common/utils/parallel_context.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
 
@@ -136,6 +137,16 @@ void SilentDetectConfigParser::ParseEnable(const ConfigMap &config_map) {
 
   const std::string &value = it->second;
   if (value == "true") {
+#if defined(__linux__)
+    auto parallel_context = parallel::ParallelContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(parallel_context);
+    auto parallel_mode = parallel_context->parallel_mode();
+    if (parallel_mode != parallel::kAutoParallel && parallel_mode != parallel::kSemiAutoParallel) {
+      MS_LOG(WARNING) << "Silent detect supports '" << parallel::kAutoParallel << "' and '"
+                      << parallel::kSemiAutoParallel << "' parallel_mode, but got '" << parallel_mode
+                      << "'. It may not take effect.";
+    }
+#endif
     enable_ = true;
   } else if (value == "false") {
     enable_ = false;
