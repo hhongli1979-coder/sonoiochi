@@ -41,6 +41,7 @@ class DistributedOpGenerator:
 
 from mindspore.parallel.spmd.ops.parallel_matmul import MatMulDistributedOp, MatMulExtDistributedOp
 from mindspore.parallel.spmd.ops.parallel_elementwise import ElementWiseDistributedOp
+from mindspore.parallel.spmd.ops.parallel_topk import TopKDistributedOp
 
 ${operator_definitions}
 """)
