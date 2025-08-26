@@ -5,40 +5,36 @@ script_dir=$(dirname "$llm_path")
 networks_dir=$(dirname "$script_dir")
 MindSpeed_Core_MS_PATH="$networks_dir"/MindSpeed-Core-MS
 
-src_tools="$MindSpeed_Core_MS_PATH/tools"
-dst_tools="$llm_path/tools"
-rm -rf "$dst_tools"
-cp -r "$src_tools" "$dst_tools"
 
 #MindSpeed-LLM
 rm -rf MindSpeed-LLM/
-git clone https://gitee.com/ascend/MindSpeed-LLM.git -b 2.1.0
+git clone https://gitee.com/ascend/MindSpeed-LLM.git -b master
 if [ $? -ne 0 ]; then
     echo "Error: git clone MindSpeed-LLM"
     exit 1
 fi
 cd MindSpeed-LLM
-git checkout a840be21ef9582e4afa18538f0ed75db999326f7 #0719
+git checkout ed67f5a3c106e8b598edc159c46adb57cd2fd620 #0908
 rm -rf tests
 cd ..
 echo "------------------------------------done MindSpeed-LLM"
 
 #MindSpeed
 rm -rf MindSpeed/
-git clone https://gitee.com/ascend/MindSpeed.git -b 2.1.0_core_r0.8.0
+git clone https://gitee.com/ascend/MindSpeed.git -b master
 if [ $? -ne 0 ]; then
     echo "Error: git clone MindSpeed"
     exit 1
 fi
 cd MindSpeed
-git checkout 21c1e1ddfb99173ec502039622fe2c70869b23ec #0716
+git checkout 9a34d88672fc441c44f2443625115ae35f2742a1 #0908
 rm -rf tests_extend
 cd ..
 echo "...............................................done MindSpeed"
 
 #Megatron-LM
 rm -rf Megatron-LM/
-git clone https://gitee.com/mirrors/Megatron-LM.git -b core_r0.8.0
+git clone https://gitee.com/mirrors/Megatron-LM.git -b core_v0.12.1
 if [ $? -ne 0 ]; then
     echo "Error: git clone Megatron-LM"
     exit 1
@@ -46,42 +42,21 @@ fi
 rm -rf Megatron-LM/tests
 echo "..............................................done Megatron-LM"
 
-#transformers
-rm -rf transformers/
-git clone https://gitee.com/mirrors/huggingface_transformers.git -b v4.47.0 --depth 1
-if [ $? -ne 0 ]; then
-    echo "Error: git clone msadaptor"
-    exit 1
-fi
-mv huggingface_transformers transformers
-cd transformers
-git apply ../tools/rules/transformers.diff
-rm -rf tests
-cd ..
-echo "..............................................done apply transformers"
 
-#accelerate
-rm -rf accelerate/
-git clone https://gitee.com/modelee/accelerate.git -b v1.6.0 --depth 1
-if [ $? -ne 0 ]; then
-    echo "Error: git clone accelerate"
-    exit 1
-fi
-cd accelerate
-git apply ../tools/rules/accelerate.diff
-rm -rf tests
-cd ..
-echo "..............................................done apply accelerate"
-
-echo "..............................................start code_convert"
 MindSpeed_Core_MS_PATH=$(pwd)
 echo ${MindSpeed_Core_MS_PATH}
 
-python3 tools/transfer.py \
---megatron_path ${MindSpeed_Core_MS_PATH}/Megatron-LM/megatron/ \
---mindspeed_path ${MindSpeed_Core_MS_PATH}/MindSpeed/mindspeed/ \
---mindspeed_llm_path ${MindSpeed_Core_MS_PATH}/MindSpeed-LLM/ \
+modifygrammar() {
+    fname=$1
+    echo "Modifying PY310 grammar to adapt PY39..."
+    # replace num_query_groups: int | None = None
+    sed -i 's/^[[:space:]]*num_query_groups:.*= None/    num_query_groups = None/' "$fname"
+    # replace ffn_hidden_size: float | None = None
+    sed -i 's/^[[:space:]]*ffn_hidden_size:.*= None/    ffn_hidden_size = None/' "$fname"
+    echo "PY310 grammar have been updated to adapt PY39 in $fname"
+}
+modifygrammar ${MindSpeed_Core_MS_PATH}/Megatron-LM/megatron/core/transformer/heterogeneous/heterogeneous_config.py
 
-export PYTHONPATH=${MindSpeed_Core_MS_PATH}/Megatron-LM:${MindSpeed_Core_MS_PATH}/MindSpeed:${MindSpeed_Core_MS_PATH}/MindSpeed-LLM:${MindSpeed_Core_MS_PATH}/transformers/src/:${MindSpeed_Core_MS_PATH}/accelerate/src/:$PYTHONPATH
+export PYTHONPATH=${MindSpeed_Core_MS_PATH}/Megatron-LM:${MindSpeed_Core_MS_PATH}/MindSpeed:${MindSpeed_Core_MS_PATH}/MindSpeed-LLM:$PYTHONPATH
 echo $PYTHONPATH
-echo "..............................................done code_convert"
+echo "..............................................DONE SET_ENV"
