@@ -34,7 +34,7 @@
 #include "frontend/jit/pi/graph_build/build_graph_utils.h"
 #include "frontend/jit/pi/graph_capture/abstract_object.h"
 #include "frontend/jit/pi/capture_context.h"
-#include "include/common/ir_dump/anf_ir_dump.h"
+#include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
 #include "frontend/jit/pi/graph_compiler/utils.h"
 #include "frontend/jit/pi/utils/utils.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
@@ -50,8 +50,8 @@
 #include "frontend/jit/ps/static_analysis/prim_utils.h"
 #include "frontend/operator/composite/composite.h"
 #include "include/common/utils/hook.h"
-#include "utils/anf_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "utils/convert_utils_base.h"
 
 namespace mindspore {
 namespace pijit {

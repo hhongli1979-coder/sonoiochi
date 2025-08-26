@@ -24,11 +24,10 @@
 #include <algorithm>
 
 #include "utils/hash_map.h"
-#include "utils/hash_set.h"
 #include "frontend/operator/composite/composite.h"
 #include "ir/tensor.h"
 #include "include/common/debug/common.h"
-#include "include/common/ir_dump/anf_ir_dump.h"
+#include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
 #include "frontend/jit/ps/static_analysis/evaluator.h"
 #include "frontend/jit/ps/static_analysis/async_eval_result.h"
 #include "utils/log_adapter.h"
@@ -36,6 +35,7 @@
 #include "abstract/abstract_value.h"
 #include "utils/file_utils.h"
 #include "utils/ms_exception.h"
+#include "utils/label.h"
 
 namespace mindspore {
 // namespace to support debug trace information

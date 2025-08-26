@@ -20,11 +20,11 @@
 #include "abstract/param_validator.h"
 #include "infer/deprecated_infer/infer_functions.h"
 #include "abstract/utils.h"
-#include "utils/anf_utils.h"
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
 #include "utils/shape_utils.h"
 #include "utils/check_convert_utils.h"
+#include "utils/compile_config.h"
 
 namespace {
 constexpr auto kRankSize = "rank_size";
@@ -108,6 +108,17 @@ AbstractBasePtr InferImplUpdateState(const AnalysisEnginePtr &, const PrimitiveP
   }
   MS_EXCEPTION_IF_NULL(args_abs_list[0]);
   return args_abs_list[0]->Broaden();
+}
+
+AbstractBasePtr InferImplVirtualViewGrad(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                         const AbstractBasePtrList &args_abs_list) {
+  // Inputs: two tensors, VirtualViewGrad(view_input, view_output)
+  constexpr size_t size_expected = 2;
+  if (args_abs_list.size() < size_expected) {
+    MS_LOG(EXCEPTION) << primitive->name() << " input args size should be at least 2, but got " << args_abs_list.size();
+  }
+  MS_EXCEPTION_IF_NULL(args_abs_list[0]);
+  return args_abs_list[0];
 }
 
 AbstractBasePtr InferImplMakeRowTensor(const AnalysisEnginePtr &, const PrimitivePtr &primitive,

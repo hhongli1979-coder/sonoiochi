@@ -29,40 +29,28 @@ endif()
 
 ########### mindspore_ascend.so #####
 set(ASCEND_SUB_COMP
-        hal/device
-        hal/hardware
+        hal
         kernel
-        optimizer
         )
 
 foreach(a_comp ${ASCEND_SUB_COMP})
     add_subdirectory(${a_comp})
     string(REPLACE "/" "_" sub ${a_comp})
-    if(TARGET _mindspore_plugin_device_ascend_${sub}_obj)
-        list(APPEND ASCEND_SUB_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_plugin_device_ascend_${sub}_obj>)
-        add_dependencies(_mindspore_plugin_device_ascend_${sub}_obj proto_input)
-    endif()
     if(TARGET _mindspore_plugin_device_ascend_${sub}_910b_obj)
         list(APPEND ASCEND_910B_OBJ_SRC $<TARGET_OBJECTS:_mindspore_plugin_device_ascend_${sub}_910b_obj>)
         add_dependencies(_mindspore_plugin_device_ascend_${sub}_910b_obj proto_input)
     endif()
 endforeach()
 
-set(ASCEND_COMMON_SUB
-        hal/profiler
-        hal/special
-        )
+set(ASCEND_PLUGIN_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../../ascend")
+file(GLOB_RECURSE ASCEND_SRC_LIST
+  "${ASCEND_PLUGIN_PATH}/ascend_device_context.cc"
+  "${ASCEND_PLUGIN_PATH}/ascend_device_address_maker.cc"
+  "${ASCEND_PLUGIN_PATH}/graph_optimizer/*.cc"
+  "${ASCEND_PLUGIN_PATH}/kernel_executor/*.cc")
 
-foreach(a_comp ${ASCEND_COMMON_SUB})
-    add_subdirectory(${a_comp})
-    string(REPLACE "/" "_" sub ${a_comp})
-    if(TARGET _mindspore_plugin_device_ascend_${sub}_obj)
-        list(APPEND ASCEND_COMMON_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_plugin_device_ascend_${sub}_obj>)
-        add_dependencies(_mindspore_plugin_device_ascend_${sub}_obj proto_input)
-    endif()
-endforeach()
-
-list(APPEND ASCEND_910B_OBJ_SRC ${ASCEND_COMMON_OBJECTS_SRC})
+list(APPEND ASCEND_910B_OBJ_SRC ${ASCEND_SRC_LIST})
+list(APPEND ASCEND_910B_OBJ_SRC $<TARGET_OBJECTS:_mindspore_plugin_device_ascend_hal_device_910b_obj>)
 add_library(mindspore_ascend SHARED ${ASCEND_910B_OBJ_SRC})
 set_target_properties(mindspore_ascend PROPERTIES VERSION 2)
 

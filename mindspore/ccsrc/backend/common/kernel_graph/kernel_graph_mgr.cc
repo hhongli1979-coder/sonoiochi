@@ -22,7 +22,7 @@
 #include <unordered_map>
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
-#include "include/common/ir_dump/anf_ir_dump.h"
+#include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
 #include "backend/common/pass_manager/common_backend_optimization.h"
 #include "backend/common/kernel_graph/jit_call_graph.h"
 #include "utils/log_adapter.h"
@@ -37,7 +37,7 @@
 #include "include/common/utils/config_manager.h"
 #include "include/runtime/utils/runtime_conf/runtime_env.h"
 #include "load_mindir/load_model.h"
-#include "include/common/ir_dump/dump_proto.h"
+#include "mindspore/ccsrc/utils/ir_dump/dump_proto.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
@@ -1074,49 +1074,6 @@ void HandleParamExistCorrespondFrontendParam(const KernelGraphPtr &graph) {
     }
   }
 }
-
-bool NeedConvertValueNodeToParameter(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->backend_policy() != "ge" || ms_context->IsKByKExecutorMode()) {
-    return false;
-  }
-  if (!node->isa<ValueNode>()) {
-    return false;
-  }
-  auto value_node = node->cast<ValueNodePtr>();
-  MS_EXCEPTION_IF_NULL(value_node);
-  auto value = value_node->value();
-  MS_EXCEPTION_IF_NULL(value);
-  if (value->isa<tensor::Tensor>()) {
-    auto tensor = value->cast<tensor::TensorPtr>();
-    MS_EXCEPTION_IF_NULL(tensor);
-    if (tensor->is_forward_output()) {
-      return true;
-    }
-  }
-  return false;
-}
-
-void ConvertValueNodeToParameter(const KernelGraphPtr &graph, const AnfNodePtr &node,
-                                 std::vector<ParameterPtr> *added_parameters) {
-  MS_EXCEPTION_IF_NULL(graph);
-  MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(added_parameters);
-  auto graph_inputs = graph->MutableInputs();
-  MS_EXCEPTION_IF_NULL(graph_inputs);
-  auto new_parameter = graph->NewParameter(node->abstract());
-  MS_EXCEPTION_IF_NULL(new_parameter);
-  new_parameter->IncreaseUsedGraphCount();
-  graph_inputs->push_back(new_parameter);
-
-  MS_EXCEPTION_IF_NULL(node->cast<ValueNodePtr>());
-  new_parameter->set_user_data(kForwardOutput, node->cast<ValueNodePtr>()->value());
-  graph->FrontBackendMapAdd(node, new_parameter);
-  (void)added_parameters->emplace_back(new_parameter);
-  MS_LOG(DEBUG) << "Replace ValueNode " << node->DebugString() << " with Parameter " << new_parameter->DebugString();
-}
 }  // namespace
 
 ParamInfoPtr GetParamDefaultValue(const AnfNodePtr &node) {
@@ -1156,7 +1113,7 @@ ValueNodePtr KernelGraphMgr::CreateNewValueNode(const AnfNodePtr &anf, KernelGra
   if (value->isa<tensor::Tensor>()) {
     auto tensor = value->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(tensor);
-    if (!tensor->is_forward_output() && !tensor->is_parameter()) {
+    if (!tensor->is_parameter()) {
       auto cpu_tensor = tensor->cpu();
       value_node->set_value(cpu_tensor);
       MS_LOG(INFO) << "Data sync for Tensor " << cpu_tensor->ToString();
@@ -2388,10 +2345,6 @@ void KernelGraphMgr::ConstructKernelGraphInner(const FuncGraphPtr &func_graph,
     MS_LOG(DEBUG) << "Start create new node, node = " << node->DebugString();
     // Create value node
     if (node->isa<ValueNode>()) {
-      if (NeedConvertValueNodeToParameter(node)) {
-        ConvertValueNodeToParameter(graph, node, &added_parameters);
-        continue;
-      }
       // Create common value node
       if (!IsValueNode<FuncGraph>(node)) {
         (void)CreateNewValueNode(node, graph.get());

@@ -23,7 +23,7 @@
 // pyboost headfiles
 #include "mindspore/ccsrc/pyboost/op_register.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
-#include "runtime/graph_scheduler/device_address_utils.h"
+#include "runtime/core/graph_scheduler/base/device_address_utils.h"
 #include "runtime/pynative/op_runner.h"
 #include "mindspore/ccsrc/pyboost/op_runner.h"
 #include "mindspore/ccsrc/pyboost/functions/auto_generate/functions.h"
@@ -32,8 +32,8 @@
 // ascend files
 #ifdef CUSTOM_ASCEND_OP
 #include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
-#include "kernel/ascend/pyboost/aclnn_utils.h"
-#include "kernel/ascend/opapi/aclnn/custom_aclnn_utils.h"
+#include "kernel/ascend/aclnn/pyboost_impl/aclnn_utils.h"
+#include "kernel/ascend/aclnn/kernel_mod_impl/customize/custom_aclnn_utils.h"
 #endif  // CUSTOM_ASCEND_OP
 
 // The BaseTensor is deprecated
