@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,8 +21,6 @@
 #include <string>
 #include <vector>
 
-#include "utils/hash_map.h"
-#include "ir/value.h"
 #include "frontend/parallel/auto_parallel/operator_costmodel.h"
 #include "frontend/parallel/ops_info/operator_info.h"
 #include "frontend/parallel/strategy.h"
@@ -499,6 +497,86 @@ class RemainderTensorTensorInfo : public XdivyInfo {
                             const PrimitiveAttrs &attrs)
       : XdivyInfo(name, inputs_shape, outputs_shape, attrs) {}
   ~RemainderTensorTensorInfo() override = default;
+};
+
+class InplaceAddExtInfo : public ArithmeticBase {
+ public:
+  InplaceAddExtInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                    const PrimitiveAttrs &attrs)
+      : ArithmeticBase(name, inputs_shape, outputs_shape, attrs, std::make_shared<MulCost>()) {}
+  ~InplaceAddExtInfo() override = default;
+};
+
+class InplaceSubExtInfo : public ArithmeticBase {
+ public:
+  InplaceSubExtInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                    const PrimitiveAttrs &attrs)
+      : ArithmeticBase(name, inputs_shape, outputs_shape, attrs, std::make_shared<MulCost>()) {}
+  ~InplaceSubExtInfo() override = default;
+};
+
+class InplaceMulInfo : public ArithmeticBase {
+ public:
+  InplaceMulInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                 const PrimitiveAttrs &attrs)
+      : ArithmeticBase(name, inputs_shape, outputs_shape, attrs, std::make_shared<MulCost>()) {}
+  ~InplaceMulInfo() override = default;
+};
+
+class InplaceDivInfo : public ArithmeticBase {
+ public:
+  InplaceDivInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                 const PrimitiveAttrs &attrs)
+      : ArithmeticBase(name, inputs_shape, outputs_shape, attrs, std::make_shared<MulCost>()) {}
+  ~InplaceDivInfo() override = default;
+};
+
+class InplaceFloorDivideInfo : public ArithmeticBase {
+ public:
+  InplaceFloorDivideInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                         const PrimitiveAttrs &attrs)
+      : ArithmeticBase(name, inputs_shape, outputs_shape, attrs, std::make_shared<MulCost>()) {}
+  ~InplaceFloorDivideInfo() override = default;
+};
+
+class InplaceAddsExtInfo : public ArithmeticScalarBase {
+ public:
+  InplaceAddsExtInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                     const PrimitiveAttrs &attrs)
+      : ArithmeticScalarBase(name, inputs_shape, outputs_shape, attrs, std::make_shared<MulsCost>()) {}
+  ~InplaceAddsExtInfo() override = default;
+};
+
+class InplaceSubScalarInfo : public ArithmeticScalarBase {
+ public:
+  InplaceSubScalarInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                       const PrimitiveAttrs &attrs)
+      : ArithmeticScalarBase(name, inputs_shape, outputs_shape, attrs, std::make_shared<MulsCost>()) {}
+  ~InplaceSubScalarInfo() override = default;
+};
+
+class InplaceMulsInfo : public ArithmeticScalarBase {
+ public:
+  InplaceMulsInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                  const PrimitiveAttrs &attrs)
+      : ArithmeticScalarBase(name, inputs_shape, outputs_shape, attrs, std::make_shared<MulsCost>()) {}
+  ~InplaceMulsInfo() override = default;
+};
+
+class InplaceDivsInfo : public ArithmeticScalarBase {
+ public:
+  InplaceDivsInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                  const PrimitiveAttrs &attrs)
+      : ArithmeticScalarBase(name, inputs_shape, outputs_shape, attrs, std::make_shared<MulsCost>()) {}
+  ~InplaceDivsInfo() override = default;
+};
+
+class InplaceFloorDividesInfo : public ArithmeticScalarBase {
+ public:
+  InplaceFloorDividesInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                          const PrimitiveAttrs &attrs)
+      : ArithmeticScalarBase(name, inputs_shape, outputs_shape, attrs, std::make_shared<MulsCost>()) {}
+  ~InplaceFloorDividesInfo() override = default;
 };
 }  // namespace parallel
 }  // namespace mindspore

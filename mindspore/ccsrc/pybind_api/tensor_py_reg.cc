@@ -24,7 +24,6 @@
 #include "pybind_api/ir/tensor/tensor_index_py.h"
 #include "tools/profiler/profiler.h"
 #include "include/backend/mbuf_device_address.h"
-#include "utils/ordered_set.h"
 #include "utils/ms_context.h"
 #include "pybind_api/ir/tensor/tensor_register/tensor_func_reg.h"
 #include "pybind_api/ir/tensor/tensor_register/auto_generate/tensor_py_gen.h"
@@ -1014,10 +1013,17 @@ extern PyObject *TensorPython_Storage(PyObject *self, PyObject *args, PyObject *
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
   if (tensor->value.GetStorage().is_none()) {
     auto tensorTmp = tensor->value.GetTensor();
-    std::shared_ptr<StorageBase> result = TensorPybind::GetStorage(tensorTmp);
-    if (result == nullptr) {
+    runtime::Pipeline::Get().WaitForward();
+    MS_EXCEPTION_IF_NULL(tensorTmp);
+    tensorTmp->set_need_pipeline_sync(true);
+    auto device_sync = tensorTmp->device_address();
+    device::DeviceAddressPtr device_address = nullptr;
+    if (device_sync != nullptr) {
+      device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
+    } else {
       MS_LOG(EXCEPTION) << "Current Tensor has no device!";
     }
+    auto result = std::make_shared<StorageBase>(device_address);
     Storage storage = Storage(result);
     tensor->value.SetStorage(py::reinterpret_steal<py::object>(CreateStorageObj(storage)));
   }
@@ -1292,7 +1298,7 @@ static PyMethodDef Tensor_methods[] = {
   {"is_contiguous", (PyCFunction)TensorPython_is_contiguous, METH_NOARGS,
    "Check if the tensor is contiguous in memory."},
   {"is_complex", (PyCFunction)TensorPython_is_complex, METH_NOARGS, R"mydelimiter(
-                              For details, please refer to: func:'mindspore.ops.is_complex'.
+                              For details, please refer to :func:`mindspore.ops.is_complex`.
 
                               Examples
                                   >>> x = mindspore.Tensor([1 + 1j], dtype=mindspore.complex128)

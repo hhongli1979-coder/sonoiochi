@@ -1,5 +1,5 @@
 /**
- * Copyright 2022-2023 Huawei Technologies Co., Ltd
+ * Copyright 2022-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -33,7 +33,6 @@
 #include "ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
 #include "ops/op_def.h"
-#include "ir/primitive.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
@@ -125,7 +124,6 @@ PrimitivePtr Emitter::NewPrimitive(const std::string &op_name, const DAttr &attr
     prim->set_inplace_input_indexes(inplace_input_indexes);
     prim->set_rw_write_input_indexes(rw_write_input_indexes);
     prim->set_graph_view_prim(op_def->is_graph_view_);
-
     if (prim->inplace_prim() || prim->graph_view_prim()) {
       prim->set_attr(GRAPH_FLAG_SIDE_EFFECT_MEM, MakeValue(true));
     }

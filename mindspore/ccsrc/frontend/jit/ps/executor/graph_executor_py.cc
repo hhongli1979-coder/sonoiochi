@@ -42,11 +42,11 @@
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/strategy.h"
 
-#include "include/common/ir_dump/dump_proto.h"
+#include "mindspore/ccsrc/utils/ir_dump/dump_proto.h"
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/rdr/recorder_manager.h"
 #endif
-#include "include/common/symbol_engine/utils.h"
+#include "mindspore/ccsrc/utils/symbol_engine/utils.h"
 #include "include/common/utils/compile_cache_context.h"
 #include "include/common/utils/tensor_py.h"
 #include "include/common/utils/tensor_py_wrapper.h"

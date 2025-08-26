@@ -32,7 +32,7 @@
 #include "frontend/jit/ps/parse/data_converter.h"
 #include "backend/common/kernel_graph/jit_call_graph.h"
 #include "ir/anf.h"
-#include "frontend/operator/base_ref_py.h"
+#include "mindspore/ccsrc/utils/base_ref_py.h"
 #include "pybind_api/pybind_patch.h"
 #include "include/common/utils/callbacks.h"
 #include "include/common/utils/convert_utils.h"
@@ -40,10 +40,10 @@
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
 #include "runtime/hardware_abstract/device_context/device_context_manager.h"
-#include "runtime/graph_scheduler/graph_compiler.h"
+#include "runtime/core/graph_scheduler/base/graph_compiler.h"
 #include "runtime/pynative/op_runner.h"
 #include "runtime/pynative/graph_adapter.h"
-#include "runtime/graph_scheduler/actor/actor_common.h"
+#include "runtime/core/actors/base/actor_common.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
@@ -53,7 +53,7 @@
 #include "include/backend/distributed/ps/ps_context.h"
 #endif
 
-#include "runtime/graph_scheduler/device_address_utils.h"
+#include "runtime/core/graph_scheduler/base/device_address_utils.h"
 #include "backend/common/pass_manager/dynamic_shape_helper.h"
 #include "runtime/pipeline/pipeline.h"
 #include "runtime/pipeline/task/run_graph_task.h"
@@ -127,7 +127,6 @@ runtime::ActorSet *MSBackend::RealCompileGraphBeforeRunActor(BackendGraphId grap
   runtime::GraphScheduler::GetInstance().Schedule(actor_set);
 
   for (size_t i = 0; i < graphs.size(); ++i) {
-    pynative::GraphAdapter::ClearForwardOutputValueNodeDeviceAddress(graphs[i], device_contexts[i]);
     pynative::GraphAdapter::GenerateRefCountForBpropValueNode(graphs[i]);
     graph_adapter_.GenerateBackoffValueNodeOwners(graphs[i]);
   }
@@ -202,7 +201,6 @@ void MSBackend::RunActorSet(BackendGraphId graph_id, runtime::ActorSet *actor_se
   if (graph_compiler_info.root_func_graph_->has_flag(kFlagIsPynativeBpropGraph)) {
     for (size_t i = 0; i < graphs.size(); ++i) {
       graph_adapter_.UpdateForwardOutputInBpropGraph(graphs[i], device_contexts[i], no_multi_graph);
-      pynative::GraphAdapter::UpdateDynamicValueNodeAbstract(graphs[i]);
     }
   }
 

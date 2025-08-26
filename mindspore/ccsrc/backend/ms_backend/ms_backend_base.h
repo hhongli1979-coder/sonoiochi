@@ -24,6 +24,7 @@
 #include <utility>
 #include <vector>
 #include <unordered_set>
+
 #include "utils/hash_map.h"
 #include "ir/anf.h"
 #include "abstract/abstract_function.h"
@@ -32,7 +33,7 @@
 #include "backend/ms_backend/graph_partition.h"
 #include "backend/backend_manager/backend_jit_config.h"
 #include "runtime/hardware_abstract/device_context/device_context.h"
-#include "runtime/graph_scheduler/actor/actor_set.h"
+#include "runtime/core/actors/base/actor_set.h"
 #include "tools/profiler/profiler.h"
 
 namespace mindspore {
@@ -125,7 +126,8 @@ class BACKEND_EXPORT MSBackendBase : public BackendBase {
 
   // Backend compile cache interface, handle the control node and graph id in this class.
   bool DumpBackendInfo();
-  bool LoadBackendInfo();
+  bool LoadBackendInfo(const nlohmann::json &data_json);
+  bool CheckBackendInfoValid(nlohmann::json *data_json);
 
   // Check whether this root_graph can enable single op and graph pipeline or not.
   bool CheckEnableGraphPipeline(const std::shared_ptr<GraphCompilerInfo> &graph_compiler_info);

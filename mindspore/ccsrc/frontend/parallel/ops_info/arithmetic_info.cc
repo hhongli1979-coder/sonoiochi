@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,6 +21,7 @@
 #include <vector>
 #include <unordered_set>
 
+#include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
 #include "frontend/parallel/device_matrix.h"
 #include "frontend/parallel/dynamic_creator.h"
@@ -1245,5 +1246,15 @@ REGISTER(FmodScalarInfo);
 REGISTER(MulsInfo);
 REGISTER(FmodTensorInfo);
 REGISTER(InplaceCopyInfo);
+REGISTER(InplaceAddExtInfo);
+REGISTER(InplaceSubExtInfo);
+REGISTER(InplaceMulInfo);
+REGISTER(InplaceDivInfo);
+REGISTER(InplaceFloorDivideInfo);
+REGISTER(InplaceAddsExtInfo);
+REGISTER(InplaceSubScalarInfo);
+REGISTER(InplaceMulsInfo);
+REGISTER(InplaceDivsInfo);
+REGISTER(InplaceFloorDividesInfo);
 }  // namespace parallel
 }  // namespace mindspore

@@ -40,24 +40,24 @@
 #include "utils/llm_manager.h"
 #include "include/common/utils/comm_manager.h"
 #include "utils/interpret_node_recorder.h"
-#include "include/common/ir_dump/dump_proto.h"
+#include "mindspore/ccsrc/utils/ir_dump/dump_proto.h"
 #include "frontend/jit/ps/fallback.h"
 #include "frontend/jit/ps/debug/trace.h"
 #include "frontend/jit/ps/pipeline.h"
 #include "backend/common/kernel_graph/session_factory.h"
 #include "backend/backend_manager/backend_manager.h"
 #include "runtime/hardware_abstract/device_context/device_context_manager.h"
-#include "runtime/graph_scheduler/execution_order_check/kernel_cache.h"
+#include "runtime/core/graph_executor/pre_launch/kernel_cache.h"
 #include "runtime/pynative/op_executor.h"
-#include "runtime/graph_scheduler/pipeline/runtime_pipeline.h"
+#include "runtime/core/graph_executor/pipeline/runtime_pipeline.h"
 #include "tools/profiler/profiler.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "tools/profiler/profiling.h"
-#include "include/backend/debug/tft_adapter/tft_wait_sem.h"
+#include "tools/error_handler/exit_handler.h"
 #include "kernel/graph_kernel/graph_kernel_builder_manager.h"
 #include "kernel/graph_kernel_info.h"
 #include "include/runtime/hardware_abstract/data_queue/data_queue_mgr.h"
-#include "include/common/symbol_engine/symbol_engine_impl.h"
+#include "mindspore/ccsrc/utils/symbol_engine/symbol_engine_impl.h"
 #include "frontend/jit/ps/pass_config.h"
 
 #include "include/backend/debug/data_dump/dump_json_parser.h"
@@ -79,7 +79,7 @@
 
 #include "frontend/operator/py_execute_py.h"  // Only include one-time in the whole project.
 #include "mindspore/ccsrc/pynative/op_function/auto_generate/tensor_func_utils.h"
-#include "backend/common/somas/somas.h"
+#include "backend/ms_backend/somas.h"
 #include "include/common/utils/pyobj_manager.h"
 
 namespace mindspore {
@@ -229,7 +229,7 @@ void ClearResPart3() {
 void ClearSingleton() {
   MS_LOG(INFO) << "Start clear singleton...";
   profiler::Profiler::Clear();
-  debug::tft::TFTWaitSem::GetInstance().Clear();
+  tools::TFTWaitSem::GetInstance().Clear();
 #ifdef ENABLE_AKG
   kernel::GraphKernelBuildManager::Instance().Clear();
 #endif
@@ -241,7 +241,6 @@ void ClearSingleton() {
   OpPrimPyRegister::GetInstance().Clear();
   DumpJsonParser::Finalize();
   CommManager::Clear();
-  expander::ClearAllCache();
   runtime::KernelCache::GetInstance().ClearBuffers();
 
   MS_LOG(INFO) << "End clear singleton.";

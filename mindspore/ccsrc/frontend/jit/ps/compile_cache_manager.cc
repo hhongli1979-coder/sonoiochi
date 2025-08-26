@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,13 +23,14 @@
 #include "frontend/jit/ps/parse/data_converter.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/common/debug/common.h"
-#include "include/common/ir_dump/anf_ir_dump.h"
-#include "include/common/ir_dump/dump_proto.h"
+#include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
+#include "mindspore/ccsrc/utils/ir_dump/dump_proto.h"
 #include "utils/system/sha256.h"
 #include "include/common/utils/utils.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/tensor_layout/shared_parameter.h"
 #include "utils/file_utils.h"
+#include "utils/profile.h"
 
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/cluster/cluster_context.h"

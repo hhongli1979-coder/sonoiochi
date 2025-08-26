@@ -18,13 +18,13 @@
 #include <string>
 #include <vector>
 #include "tools/data_dump/device_statistic/kernel_launcher.h"
-#include "tools/debugger/debugger_utils.h"
+#include "tools/data_dump/debugger/debugger_utils.h"
 #include "tools/dump/utils.h"
-#include "tools/utils.h"
+#include "tools/data_dump/utils.h"
 #include "include/backend/debug/common/csv_writer.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "include/backend/debug/data_dump/dump_utils.h"
-#include "include/common/ir_dump/anf_dump_utils.h"
+#include "mindspore/ccsrc/utils/ir_dump/anf_dump_utils.h"
 #include "backend/common/kernel_graph/session_basic.h"
 
 namespace mindspore {

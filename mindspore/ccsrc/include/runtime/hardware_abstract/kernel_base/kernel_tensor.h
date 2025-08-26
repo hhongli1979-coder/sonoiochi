@@ -37,7 +37,6 @@
 #include "include/backend/visible.h"
 #include "include/common/utils/utils.h"
 #include "ir/anf.h"
-#include "ir/dtype.h"
 #include "ir/tensor.h"
 #include "ir/kernel_tensor_value.h"
 #include "runtime/hardware_abstract/visible.h"
@@ -403,16 +402,6 @@ class RUNTIME_HARDWARE_EXPORT KernelTensor : public AbstractBase {
     }
     (*sync_handler)(this);
     need_sync_user_data_ = false;
-  }
-
-  HeterogeneousInfoPtr heterogeneous_info() const {
-    MS_EXCEPTION_IF_NULL(device_address_);
-    return device_address_->heterogeneous_info();
-  }
-
-  void set_heterogeneous_info(HeterogeneousInfoPtr hete_info) {
-    MS_EXCEPTION_IF_NULL(device_address_);
-    device_address_->set_heterogeneous_info(hete_info);
   }
 
   // Clone a new KernelTensor from this.
