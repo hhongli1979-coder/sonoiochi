@@ -313,7 +313,7 @@ void SilentDetector::DoCheckSum() {
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
   }
   result = GetTcpStore(kChecksumResult) == "true";
-  MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Global CheckSum result is " << result;
+  MS_LOG(WARNING) << "Global CheckSum result is " << result;
   if (result) {
     MS_LOG(WARNING) << "SilentCheck detects SDC error, which means training may be unstable. "
                        "Search 'CheckSum detects MatMul error on rank' in training logs to get abnormal ranks.";
@@ -353,9 +353,8 @@ void SilentDetector::DetectStrikeout() {
                   << "Search 'strikes out on rank' in training logs to get abnormal ranks.";
   prev_checksum_time_ = std::chrono::system_clock::now();
   DoCheckSum();
-  MS_VLOG(VL_ASCEND_SILENT_CHECK) << "CheckSum will not be enabled again within " << checksum_cooldown_.count()
-                                  << " min after timestamp "
-                                  << std::chrono::system_clock::to_time_t(prev_checksum_time_);
+  MS_LOG(WARNING) << "CheckSum will not be enabled again within " << checksum_cooldown_.count()
+                  << " min after timestamp " << std::chrono::system_clock::to_time_t(prev_checksum_time_);
 }
 #endif
 }  // namespace silentdetect
