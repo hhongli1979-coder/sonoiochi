@@ -1,4 +1,4 @@
-# include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/gencode.cmake)
+# include(${OPS_DIR}/../../cmake/gencode.cmake)
 set(INFER_DIR "infer")
 set(VIEW_DIR "view")
 set(UTILS_DIR "ops_utils")
@@ -20,32 +20,30 @@ endif()
 
 # ------- CORE_OPS_LIST, CORE_SYMBOL_OPS_LIST ------
 include(${OPS_DIR}/cmake/merge_ops.cmake)
-if(CMAKE_SIZEOF_VOID_P EQUAL 4 OR NOT BUILD_LITE)
-    file(GLOB_RECURSE INFER_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "${INFER_DIR}/*.cc")
+if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+    file(GLOB_RECURSE INFER_LIST "${INFER_DIR}/*.cc")
 
     # merge infer/ops_func_impl/*.cc and infer/*.cc(no recursive)
-    file(GLOB OLD_INFER_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "${INFER_DIR}/*.cc")
-    file(GLOB_RECURSE INFER_FUNC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "${INFER_DIR}/ops_func_impl/*.cc")
+    file(GLOB OLD_INFER_LIST "${INFER_DIR}/*.cc")
+    file(GLOB_RECURSE INFER_FUNC_LIST "${INFER_DIR}/ops_func_impl/*.cc")
     list(REMOVE_ITEM INFER_LIST ${INFER_FUNC_LIST} ${OLD_INFER_LIST})
     set(INFER_MERGE_DIR ${CMAKE_BINARY_DIR}/merge/mindspore/ops/infer)
-    merge_ops_files(${CMAKE_CURRENT_SOURCE_DIR}/infer/ops_func_impl/ ${INFER_MERGE_DIR} infer_func_merge "")
-    merge_ops_files(${CMAKE_CURRENT_SOURCE_DIR}/infer/ ${INFER_MERGE_DIR} old_infer_merge "" TRUE) # no recursive
+    merge_ops_files(${OPS_DIR}/infer/ops_func_impl/ ${INFER_MERGE_DIR} infer_func_merge "")
+    merge_ops_files(${OPS_DIR}/infer/ ${INFER_MERGE_DIR} old_infer_merge "" TRUE) # no recursive
     file(GLOB_RECURSE INFER_MERGE_LIST "${INFER_MERGE_DIR}/*.cc")
 
-    file(GLOB_RECURSE CORE_SYMBOL_OPS_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "${INFER_DIR}/symbol_ops_impl/*.cc")
-    file(GLOB_RECURSE VIEW_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "${VIEW_DIR}/*.cc")
-    file(GLOB_RECURSE UTILS_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "${UTILS_DIR}/*.cc")
+    file(GLOB_RECURSE CORE_SYMBOL_OPS_LIST "${INFER_DIR}/symbol_ops_impl/*.cc")
+    file(GLOB_RECURSE VIEW_LIST "${VIEW_DIR}/*.cc")
+    file(GLOB_RECURSE UTILS_LIST "${UTILS_DIR}/*.cc")
     set_property(SOURCE ${CORE_SYMBOL_OPS_LIST} PROPERTY COMPILE_DEFINITIONS
                 SUBMODULE_ID=mindspore::SubModuleId::SM_SYMBOLIC_SHAPE)
 
     list(APPEND CORE_OPS_LIST ${VIEW_LIST} ${UTILS_LIST} ${OP_DEF_SRC} ${INFER_LIST} ${INFER_MERGE_LIST})
 else()
-    # ------- LITE merge_files -----
-    merge_ops_files(${CMAKE_CURRENT_SOURCE_DIR}/infer/ ${CMAKE_BINARY_DIR}/merge/mindspore/ops infer_merge "")
-    merge_ops_files(${CMAKE_CURRENT_SOURCE_DIR}/view/ ${CMAKE_BINARY_DIR}/merge/mindspore/ops view_merge "")
-    merge_ops_files(${CMAKE_CURRENT_SOURCE_DIR}/ops_utils/ ${CMAKE_BINARY_DIR}/merge/mindspore/ops utils_merge "")
-    file(GLOB_RECURSE CORE_OPS_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-        "${CMAKE_BINARY_DIR}/merge/mindspore/ops/*.cc")
+    merge_ops_files(${OPS_DIR}/infer/ ${CMAKE_BINARY_DIR}/merge/mindspore/ops infer_merge "")
+    merge_ops_files(${OPS_DIR}/view/ ${CMAKE_BINARY_DIR}/merge/mindspore/ops view_merge "")
+    merge_ops_files(${OPS_DIR}/ops_utils/ ${CMAKE_BINARY_DIR}/merge/mindspore/ops utils_merge "")
+    file(GLOB_RECURSE CORE_OPS_LIST "${CMAKE_BINARY_DIR}/merge/mindspore/ops/*.cc")
     list(APPEND CORE_OPS_LIST ${OP_DEF_SRC})
 endif()
 
