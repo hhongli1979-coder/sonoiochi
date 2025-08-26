@@ -843,7 +843,7 @@ class Linear(Cell):
             out_features, "out_features", self.cls_name)
         self.has_bias = Validator.check_bool(
             bias, "has_bias", self.cls_name)
-        self.dense = ops.Dense()
+        # self.dense = ops.Dense()
         if dtype is None:
             dtype = mstype.float32
         if isinstance(weight_init, Tensor):
@@ -872,8 +872,8 @@ class Linear(Cell):
                 bias_init, [out_features], dtype=dtype), name="bias")
 
     def construct(self, x):
-        x = self.dense(x, self.weight, self.bias)
-        return x
+        # x = self.dense(x, self.weight, self.bias)
+        return ops.function.nn_func.linear(x, self.weight, self.bias)
 
     def extend_repr(self):
         s = f'input_features={self.in_features}, output_features={self.out_features}'

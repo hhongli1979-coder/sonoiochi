@@ -102,7 +102,7 @@ from mindspore.ops.functional_overload import gelu
 # 37
 
 # 38
-from mindspore.ops.functional import dense as linear
+from mindspore.ops.function.nn_func import linear
 # 39
 from mindspore.ops.functional import group_norm
 # 40
