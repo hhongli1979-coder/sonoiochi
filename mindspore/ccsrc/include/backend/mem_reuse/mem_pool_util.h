@@ -177,6 +177,14 @@ inline bool IsEnableSmallPool() {
   static const bool is_enable_small_pool = [] { return IsEnableAllocConfig(kAllocEnableSmallPool); }();
   return is_enable_small_pool;
 }
+
+/// @brief Check if enable_page_size_1g environment variable is enabled.
+///
+/// @return True if enable_page_size_1g is enabled, allocate 1G physical memory each time, false otherwise.
+inline bool IsEnablePageSize1G() {
+  static const bool is_enable_page_size_1g = [] { return IsEnableAllocConfig(kAllocEnablePageSize1G); }();
+  return is_enable_page_size_1g;
+}
 }  // namespace mem_pool
 }  // namespace memory
 }  // namespace mindspore
