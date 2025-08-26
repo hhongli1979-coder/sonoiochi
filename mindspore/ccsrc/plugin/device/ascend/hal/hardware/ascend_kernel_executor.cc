@@ -1234,6 +1234,47 @@ void ResetNodeIds(const KernelGraphPtr &kernel_graph) {
   }
 }
 
+namespace {
+  using RelativeDistance = std::pair<std::pair<AnfNodePtr, AnfNodePtr>, size_t>;
+  using RelativeDistanceList = std::vector<RelativeDistance>;
+  bool CompareByDistance(const std::pair<AnfNodePtr, size_t> &a, const std::pair<AnfNodePtr, size_t> &b) {
+    return a.second < b.second;
+  }
+
+  RelativeDistanceList GenerateDistanceList(const FuncGraphManagerPtr &mng, const AnfNodePtr &node,
+                                            const CNodePtrList &execution_order) {
+    const auto &node_users = mng->node_users()[node];
+    std::vector<std::pair<AnfNodePtr, size_t>> absolute_node_distance_list;
+    for (const auto &node_user : node_users) {
+      auto user_node = node_user.first;
+      auto node_user_iter = std::find(execution_order.begin(), execution_order.end(), user_node);
+      if (node_user_iter == execution_order.end()) {
+        continue;
+      }
+      size_t absolute_distance = std::distance(execution_order.begin(), node_user_iter);
+      (void)absolute_node_distance_list.emplace_back(std::pair<AnfNodePtr, size_t>(user_node, absolute_distance));
+    }
+    std::sort(absolute_node_distance_list.begin(), absolute_node_distance_list.end(), CompareByDistance);
+    RelativeDistanceList distance_list;
+    for (size_t i = 0; i < absolute_node_distance_list.size(); ++i) {
+      if (i == 0) {
+        auto node_iter = std::find(execution_order.begin(), execution_order.end(), node);
+        MS_EXCEPTION_IF_CHECK_FAIL(node_iter != execution_order.end(), "Failed to find node in execution order.");
+        auto node_distance = std::distance(execution_order.begin(), node_iter);
+        std::pair<AnfNodePtr, AnfNodePtr> current_node_pairs{node, absolute_node_distance_list[i].first};
+        int current_distance = absolute_node_distance_list[i].second - node_distance;
+        (void)distance_list.emplace_back(RelativeDistance{current_node_pairs, IntToSize(current_distance)});
+        continue;
+      }
+      std::pair<AnfNodePtr, AnfNodePtr> current_node_pairs{absolute_node_distance_list[i - 1].first,
+                                                           absolute_node_distance_list[i].first};
+      int current_distance = absolute_node_distance_list[i].second - absolute_node_distance_list[i - 1].second;
+      (void)distance_list.emplace_back(RelativeDistance{current_node_pairs, IntToSize(current_distance)});
+    }
+    return distance_list;
+  }
+}
+
 void AscendKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   uint64_t start_time = profiler::GetClockSyscnt();
@@ -1270,38 +1311,133 @@ void AscendKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const 
   if (common::GetEnv("MS_ENABLE_GPTO") == "1") {
     MS_LOG(INFO) << "Current Exec Order Algo in MS Context is GPTO";
     mindspore::gpto::GPTO(res_manager_, kernel_graph, &mock_exec_order);
-  } else {
-    const auto &nodes = kernel_graph->execution_order();
-    MS_LOG(ERROR) << "Before adjust execution order: ";
+  } else if (kernel_graph->manager() != nullptr && kernel_graph->ToString() == "kernel_graph1" &&
+             (common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "3")) {
+    static long int set_prefetch_distance = std::stol(common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY_PREFETCH_DISTANCE"));
+    static int select_distance = std::stoi(common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY_SELECT_DISTANCE"));
+    MS_LOG(ERROR) << "prefetch distance: " << set_prefetch_distance;
+    MS_LOG(ERROR) << "select distance: " << select_distance;
+    const auto &execution_order = kernel_graph->execution_order();
+    auto mng = kernel_graph->manager();
+    // Collect distance information.
+    std::vector<std::pair<AnfNodePtr, std::vector<std::pair<AnfNodePtr, AnfNodePtrList>>>> total_replace_info;
+    const auto &outputs = common::AnfAlgo::GetAllOutputWithIndex(kernel_graph->output());
     for (const auto &node : nodes) {
-      MS_LOG(ERROR) << "node: " << node->DebugString();
-    }
-    std::vector<CNodePtr> new_execution_order;
-    std::vector<CNodePtr> current_copy_to_device_nodes;
-    for (const auto &node : nodes) {
-      if (IsPrimitiveCNode(node, prim::kPrimCopyToDevice)) {
-        (void)current_copy_to_device_nodes.emplace_back(node);
+      if (!AnfUtils::IsRealKernel(node) || IsOneOfPrimitiveCNode(node, {prim::kPrimMoveTo, prim::kPrimTransposeExtView})) {
         continue;
       }
-      const auto &node_inputs = node->inputs();
-      for (const auto &input : node_inputs) {
-        if (!IsPrimitiveCNode(input, prim::kPrimCopyToDevice)) {
-          continue;
-        }
-        auto iter = std::find(current_copy_to_device_nodes.begin(), current_copy_to_device_nodes.end(), input);
-        if (iter == current_copy_to_device_nodes.end()) {
-          continue;
-        }
-        (void)new_execution_order.emplace_back(input->cast<CNodePtr>());
-        current_copy_to_device_nodes.erase(iter);
+      if (std::any_of(outputs.begin(), outputs.end(), [&node](const auto &e) { return e.first == node; })) {
+        continue;
       }
-      (void)new_execution_order.emplace_back(node->cast<CNodePtr>());
+      auto abstract = node->abstract();
+      MS_EXCEPTION_IF_NULL(abstract);
+      if (!abstract->isa<abstract::AbstractTensor>()) {
+        continue;
+      }
+      // (((node1, node2), distance1), ((node2, node3), distance2), ...)
+      const auto &relative_distance_list = GenerateDistanceList(mng, node, execution_order);
+      if (relative_distance_list.empty()) {
+        continue;
+      }
+      std::vector<bool> need_offload;
+      for (const auto &cur_distance_element : relative_distance_list) {
+        (void)need_offload.emplace_back(((int)cur_distance_element.second > select_distance));
+      }
+      if (!std::any_of(need_offload.begin(), need_offload.end(), [](bool offload) { return offload; })) {
+        continue;
+      }
+      // With input:
+      // relative_distance_list: (((node1, node2), distance1), ((node2, node3), distance2), ((node3, node4), distance3))
+      // need_offload: (False, True, False)
+      // generate replace distance info:
+      // ((node2, (node3, node4)), )
+      std::vector<std::pair<AnfNodePtr, AnfNodePtrList>> replace_info;
+      for (size_t i = 0; i < relative_distance_list.size(); ++i) {
+        auto new_need_change_nodes = relative_distance_list[i].first.second;
+        if (need_offload[i] || replace_info.empty()) {
+          AnfNodePtr upper_bound = relative_distance_list[i].first.first;
+          AnfNodePtrList need_change_nodes = AnfNodePtrList{new_need_change_nodes};
+          replace_info.emplace_back(std::pair<AnfNodePtr, AnfNodePtrList>(upper_bound, need_change_nodes));
+          continue;
+        }
+        (void)replace_info.back().second.emplace_back(new_need_change_nodes);
+      }
+      // 第一个元素的distance需要判断一下，可能不需要进行offload.
+      MS_EXCEPTION_IF_CHECK_FAIL(node == replace_info[0].first, "first upper bound node not matched.");
+      auto first_change_node = replace_info[0].second[0];
+      auto first_change_node_iter = std::find(execution_order.begin(), execution_order.end(), first_change_node);
+      auto node_iter = std::find(execution_order.begin(), execution_order.end(), node);
+      auto distance = std::distance(node_iter, first_change_node_iter);
+      if (distance <= select_distance) {
+        if (replace_info.size() == 1) {
+          MS_LOG(EXCEPTION) << "Error distance for node " << node->DebugString() << " with distance " << distance;
+        } else {
+          replace_info.erase(replace_info.begin());
+        }
+      }
+      std::pair<AnfNodePtr, std::vector<std::pair<AnfNodePtr, AnfNodePtrList>>> node_replace_info{node, replace_info};
+      (void)total_replace_info.emplace_back(node_replace_info);
+    }
+    MS_LOG(ERROR) << "total_replace_info size: " << total_replace_info.size();
+    auto new_execution_order = execution_order;
+    auto tmp_node = kernel_graph->NewValueNode(MakeValue(false));
+    tmp_node->set_abstract(std::make_shared<abstract::AbstractScalar>(false));
+    for (const auto replace_info : total_replace_info) {
+      auto data_node = replace_info.first;
+      // Create ToRemote ops.
+      auto to_remote_node = kernel_graph->NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimCopyToRemote->name())), data_node, tmp_node, tmp_node});
+      to_remote_node->set_abstract(data_node->abstract());
+      {
+        device::ascend::GenerateKernelBuildInfo(to_remote_node, RT_KERNEL);
+        auto kernel_mod_ptr = kernel::RtOpBuild(to_remote_node);
+        MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
+        AnfAlgo::SetKernelMod(kernel_mod_ptr, to_remote_node.get());
+      }
+      for (const auto &cur_replace_info : replace_info.second) {
+        auto upper_bound_node = cur_replace_info.first;
+        const auto &change_nodes = cur_replace_info.second;
+        MS_EXCEPTION_IF_CHECK_FAIL(!change_nodes.empty(), "change_nodes should not be empty");
+        // Create ToRemote ops.
+        auto to_device_node = kernel_graph->NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimCopyToDevice->name())), to_remote_node, tmp_node, tmp_node});
+        to_device_node->set_abstract(to_remote_node->abstract());
+        {
+          device::ascend::GenerateKernelBuildInfo(to_device_node, RT_KERNEL);
+          auto kernel_mod_ptr = kernel::RtOpBuild(to_device_node);
+          MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
+          AnfAlgo::SetKernelMod(kernel_mod_ptr, to_device_node.get());
+        }
+        // 进行节点替换。
+        auto tr = mng->Transact();
+        for (const auto &change_node : change_nodes) {
+          int index = -1;
+          auto change_cnode = change_node->cast<CNodePtr>();
+          MS_EXCEPTION_IF_NULL(change_cnode);
+          for (size_t i = 0; i < change_cnode->inputs().size(); ++i) {
+            if (change_cnode->input(i) == data_node) {
+              index = i;
+              break;
+            }
+          }
+          MS_EXCEPTION_IF_CHECK_FAIL(index >= 0, "fail to found index.");
+          tr.SetEdge(change_node, index, to_device_node);
+        }
+        tr.Commit();
+
+        // 添加到执行序列
+        auto lower_bound_node = change_nodes[0];
+        auto upper_bound_node_iter =
+          std::find(new_execution_order.begin(), new_execution_order.end(), upper_bound_node);
+        auto lower_bound_node_iter =
+          std::find(new_execution_order.begin(), new_execution_order.end(), lower_bound_node);
+        auto distance = std::distance(upper_bound_node_iter, lower_bound_node_iter);
+        // todo: 临时的预期算法,且未考虑额外添加的remote算子。
+        int prefetch_distance = std::min(distance / 2, set_prefetch_distance);
+        new_execution_order.insert(std::prev(lower_bound_node_iter, prefetch_distance), to_device_node);
+      }
+      auto data_iter = std::find(new_execution_order.begin(), new_execution_order.end(), data_node);
+      new_execution_order.insert(data_iter + 1, to_remote_node);
     }
     kernel_graph->set_execution_order(new_execution_order);
-    MS_LOG(ERROR) << "After adjust execution order: ";
-    for (const auto &node : new_execution_order) {
-      MS_LOG(ERROR) << "node: " << node->DebugString();
-    }
   }
   DoStreamAssign(kernel_graph, mock_exec_order);
   CreateEventKernelMod(kernel_graph);
