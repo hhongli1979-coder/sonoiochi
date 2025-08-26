@@ -8,6 +8,7 @@ include_directories(${CMAKE_BINARY_DIR})
 
 set(MS_OPS_KERNEL_DIR "${CMAKE_SOURCE_DIR}/mindspore/ops/kernel")
 
+
 if("${ENABLE_HIDDEN}" STREQUAL "OFF" AND NOT MSVC)
     string(REPLACE " -Werror " " " CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
     string(REPLACE " -fvisibility=hidden" " -fvisibility=default" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
@@ -129,6 +130,7 @@ endif()
 set(BACKEND_COMMON_SUB_COMP
         ps
         tools
+        backend/common/tools
         distributed
         kernel
         backend/common/pass_manager
@@ -154,10 +156,15 @@ endforeach()
 set_property(SOURCE ${BACKEND_COMMON_SUB_OBJECTS_SRC} PROPERTY COMPILE_DEFINITIONS
         SUBMODULE_ID=mindspore::SubModuleId::SM_ME)
 add_library(mindspore_backend_common SHARED ${BACKEND_COMMON_SUB_OBJECTS_SRC})
+
 target_link_libraries(mindspore_backend_common PRIVATE mindspore_core mindspore_ops mindspore_common
         proto_input mindspore_memory_pool mindspore_hardware_abstract mindspore_profiler
         mindspore_runtime_pipeline mindspore_dump mindspore_runtime_utils)
 
+target_link_libraries(mindspore_tools PRIVATE mindspore_backend_common mindspore_core mindspore_ops mindspore_common
+        proto_input mindspore_memory_pool mindspore_hardware_abstract mindspore_profiler
+        mindspore_runtime_pipeline mindspore_dump mindspore_runtime_utils
+        mindspore::event_openssl)
 
 set(MS_BACKEND_SUB_COMP
         backend/ms_backend
@@ -189,7 +196,7 @@ target_link_libraries(mindspore_ms_backend PRIVATE mindspore::pybind11_module)
 target_link_libraries(mindspore_ms_backend PRIVATE mindspore_core mindspore_ops
         mindspore_common mindspore_backend_manager proto_input mindspore_hardware_abstract
         mindspore_profiler mindspore_runtime_pipeline mindspore_backend_common mindspore_memory_pool
-        mindspore_runtime_utils)
+        mindspore_runtime_utils  mindspore_tools)
 
 target_link_libraries(mindspore_backend_common PRIVATE mindspore::securec)
 target_link_libraries(mindspore_ms_backend PRIVATE mindspore::securec)
@@ -210,6 +217,7 @@ endif()
 if(NOT WIN32)
     target_link_libraries(mindspore_ms_backend PRIVATE mindspore::crypto)
     target_link_libraries(mindspore_backend_common PRIVATE mindspore::ssl mindspore::crypto)
+    target_link_libraries(mindspore_tools PRIVATE mindspore::ssl mindspore::crypto)
 endif()
 
 if(ENABLE_DEBUGGER)
