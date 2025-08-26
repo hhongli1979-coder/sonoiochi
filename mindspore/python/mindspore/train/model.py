@@ -54,6 +54,7 @@ from mindspore.train import amp
 from mindspore._c_expression import _framework_profiler_step_start, _framework_profiler_step_end
 from mindspore._c_expression import _get_optimzer_timestamps
 from mindspore._c_expression import clean_tdt_channel, _clean_rootinfo, check_is_arf, set_is_arf
+from mindspore._c_expression import _get_snapshot_params
 
 from mindspore.parallel._utils import _init_auto_parallel_context, _clear_auto_parallel_context
 from .serialization import load_param_into_net
@@ -171,7 +172,15 @@ def _handle_training_result_error(model, tft_obj):
     """
     Handle training result error for resuming training.
     """
-    ckpt_load_fn = tft_obj.ckpt_load_func
+    # ckpt_load_fn = tft_obj.ckpt_load_func
+    def ckpt_load_fn():
+        param_dict =  {}
+        for name, tensor in _get_snapshot_params().items():
+            param_dict[name] = mindspore.Parameter(tensor, name=name)
+        # TODO(fanrui): set real epoch_num and step_num
+        # param_dict['epoch_num'] = mindspore.Parameter(mindspore.Tensor(1, dtype=mindspore.int), name='epoch_num')
+        # param_dict['step_num'] = mindspore.Parameter(mindspore.Tensor(9, dtype=mindspore.int), name='step_num')
+        return (param_dict, False)
     train_network = tft_obj.cb_params.train_network
     logger.warning("Process training result error start.")
     # 1. Clear tdt channel
@@ -247,7 +256,7 @@ def _handle_tft(func):
         if obj:
             tft_env = os.getenv("MS_ENABLE_TFT", "")
             uce_env = "UCE:1" in tft_env or "ARF:1" in tft_env or "HCCE:1" in tft_env
-            tre_env = "TRE:1" in tft_env
+            tre_env = "TRE:1" in tft_env or "TRE:2" in tft_env
             while True:
                 try:
                     return func(self, *args, **kwargs)
