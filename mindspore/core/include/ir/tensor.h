@@ -34,7 +34,6 @@
 #include "base/bfloat16.h"
 #include "utils/os.h"
 #include "ir/meta_grad_data.h"
-#include "ir/quantization_param.h"
 #include "ir/dtype/op_dtype.h"
 
 // brief mindspore namespace.
@@ -65,6 +64,7 @@ using ShapeValueDType = int64_t;
 using ShapeVector = std::vector<ShapeValueDType>;
 using ShapeArray = std::vector<ShapeVector>;
 class QuantizationParam;
+using QuantizationParamPtr = std::shared_ptr<QuantizationParam>;
 
 // Pinned memory register interface.
 class MS_CORE_API PinnedMemRegister {
