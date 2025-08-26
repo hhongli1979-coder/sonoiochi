@@ -27,7 +27,7 @@ DeviceAddressPtr MakeCPUDeviceAddress(TypeId data_type, const ShapeVector &shape
   auto data_size = SizeOf(shape) * abstract::TypeIdSize(data_type);
   auto device_address =
     std::make_shared<DeviceAddress>(data_ptr, data_size, shape, Format::DEFAULT_FORMAT, data_type, "CPU", 0);
-  if (deleter != nullptr) {
+  if (deleter != nullptr && data_ptr != nullptr) {
     device_address->SetDevicePointerDeleter(std::move(deleter));
   }
   return device_address;
