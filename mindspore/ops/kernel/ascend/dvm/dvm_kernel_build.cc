@@ -400,7 +400,7 @@ class OpBuilder {
     MS_EXCEPTION_IF_NULL(prim);
     auto group_name = GetValue<std::string>(prim->GetAttr(kAttrGroup));
     auto comm_ptr = device::ascend::DvmCollectiveCommLib::GetInstance().GetCommunicator(group_name);
-    auto op = kernel_->AllReduce(GetInput(node->input(kIndex1)), comm_ptr.get());
+    auto op = kernel_->AllReduce(dvm::kMax, GetInput(node->input(kIndex1)), comm_ptr.get());
     EmitOp(node, op);
   }
 

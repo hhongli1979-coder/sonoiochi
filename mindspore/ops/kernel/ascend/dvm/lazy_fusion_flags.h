@@ -109,6 +109,15 @@ class OPS_ASCEND_API LazyFusionFlags {
   std::vector<std::string> enable_ops_only;
 
   /**
+   * @brief Enables or disables view fusion.
+   *
+   * When set to true, view ops will be fusion.
+   *
+   * Default value: false.
+   */
+  bool enable_view_fusion{false};
+
+  /**
    * @brief Threshold value for triggering a flush operation.
    *
    * When certain metrics (e.g., operation count) reach this threshold, a flush is triggered

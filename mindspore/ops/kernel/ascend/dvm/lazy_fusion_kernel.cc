@@ -165,22 +165,31 @@ dvm::NDObject *LazyFusionKernelAscend::Input(const TensorPtr &x, bool enable_cas
   // ops_map_ uses device_address as key, because TensorPtr is not continuous, e.g. A is use by B, TensorPtr
   // of A may be different from TensorPtr of B's input, which will affect the relationship of dvm NDObject.
   auto iter = ops_map_.find(xp);
-  if (iter == ops_map_.end()) {
+  if (!x->is_contiguous() || iter == ops_map_.end()) {
     if (input_used_ == inputs_.size()) {
       inputs_.push_back(new Load());
     }
     auto load = inputs_[input_used_++];
-    if (shape == std::nullopt) {
-      load->shape = x->shape();  // directly point to Tensor shape
+    dvm::NDObject *load_op;
+    if (x->is_contiguous() || shape != std::nullopt) {
+      if (shape == std::nullopt) {
+        load->shape = x->shape();  // directly point to Tensor shape
+      } else {
+        auto &item = cached_shape_.emplace_back(shape.value(), nullptr);
+        load->shape = item.first;
+      }
+      load_op = dvm::Kernel::Load(nullptr, &(load->shape), input_type);
     } else {
-      auto &item = cached_shape_.emplace_back(shape.value(), nullptr);
-      load->shape = item.first;
+      load->shape = x->shape();
+      load->stride = cached_shape_.emplace_back(x->stride(), nullptr).first;
+      load_op = dvm::Kernel::Load(nullptr, &(load->shape), &(load->stride), nullptr, input_type);
     }
-    auto load_op = dvm::Kernel::Load(nullptr, &(load->shape), input_type);
     auto op = cast_to_fp32 ? Cast(load_op, dvm::DType::kFloat32) : load_op;
     load->op = load_op;
     load->tensor = x;
-    ops_map_[xp] = op;
+    if (x->is_contiguous()) {
+      ops_map_[xp] = op;
+    }
     return op;
   }
   auto op = iter->second;
@@ -218,7 +227,7 @@ void LazyFusionKernelAscend::Launch() {
   device_context_->device_res_manager_->BindDeviceToCurrentThread(false);
   auto stream_ptr = device_context_->device_res_manager_->GetStream(stream_id_);
   if (profiler::Profiler::GetInstance(kAscendDevice)->GetEnableFlag()) {
-    EagerMsProfLaunch(stream_ptr);
+    EagerMsprofLaunch(stream_ptr);
   } else {
     EagerLaunch(stream_ptr);
   }

@@ -75,3 +75,13 @@ def test_fuse():
     Expectation: the result match with the expected result
     """
     _run_new_process("dvm_fuse_pynative.py", "./dvm_fuse")
+
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+def test_view_fuse():
+    """
+    Feature: test dvm fuse view op precision
+    Description: pynative mode
+    Expectation: the result match with the expected result
+    """
+    _run_new_process("dvm_view_pynative.py", "./dvm_view")

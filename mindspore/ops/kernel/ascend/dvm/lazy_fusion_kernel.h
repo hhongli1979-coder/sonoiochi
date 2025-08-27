@@ -225,6 +225,7 @@ class LazyFusionKernelAscend : public dvm::Kernel {
   struct Load {
     Load() = default;
     dvm::ShapeRef shape;
+    dvm::ShapeRef stride;
     dvm::NDObject *op;
     TensorPtr tensor;
   };
