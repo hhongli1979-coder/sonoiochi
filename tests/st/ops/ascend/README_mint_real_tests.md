@@ -1,8 +1,8 @@
-# mint.real 接口兼容性测试
+# mint.real 和 mint.imag 接口兼容性测试
 
 ## 概述
 
-本目录包含用于验证 `mint.real` 接口与 `torch.real` 功能完全一致的测试用例。这些测试确保 MindSpore 的 `mint.real` 操作符在所有场景下都能产生与 PyTorch 相同的结果。
+本目录包含用于验证 `mint.real` 和 `mint.imag` 接口与 `torch.real` 和 `torch.imag` 功能完全一致的测试用例。这些测试确保 MindSpore 的 `mint.real` 和 `mint.imag` 操作符在所有场景下都能产生与 PyTorch 相同的结果。
 
 ## 测试文件
 
@@ -12,11 +12,36 @@
 ### 2. `test_mint_real_compatibility.py` - 兼容性测试套件
 专注于核心兼容性验证的测试文件，包含所有关键测试场景。
 
-### 3. `test_mint_real_cpu_checklist.py` - CPU算子转测checklist测试套件
-根据 [CPU算子转测checklist](https://gitee.com/mindspore/mindspore_op_plugin/wikis/CPU%20%E7%AE%97%E5%AD%90%E8%BD%AC%E6%B5%8B%20checklist) 要求创建的测试文件，包含所有必需的测试场景。
+### 3. `test_mint_real_checklist_complete.py` - 完整算子转测checklist测试套件
+根据算子转测checklist要求，整合所有必需的测试场景，包含42个检查项目的完整验证，适用于所有后端转测验证。
 
 ### 4. `test_mint_real_graph_mode_limitations.py` - 图模式限制测试套件
 专门测试 mint.real 不支持图模式的限制，验证图模式下的正确错误处理。
+
+### 5. `run_checklist_tests.py` - 统一checklist测试运行脚本
+提供完整的checklist测试运行和结果汇总功能。
+
+## mint.imag 测试文件
+
+### 1. `test_mint_imag_checklist_complete.py` - 完整算子转测checklist测试套件
+根据算子转测checklist要求，整合所有必需的测试场景，包含42个检查项目的完整验证，适用于所有后端转测验证。
+
+### 2. `test_mint_imag_graph_mode_limitations.py` - 图模式限制测试套件
+专门测试 mint.imag 不支持图模式的限制，验证图模式下的正确错误处理。
+
+### 3. `test_mint_imag_compatibility.py` - 兼容性测试套件
+专注于mint.imag与torch.imag的兼容性验证，包含10个测试项目，确保功能完全一致。
+
+### 4. `test_mint_imag.py` - 完整功能测试套件
+全面的mint.imag功能测试，包含14个测试项目，覆盖所有可能的使用场景。
+
+### 5. `quick_verify_mint_imag.py` - 快速验证脚本
+轻量级快速验证脚本，包含6个核心测试项目，适合开发过程中的快速反馈。
+
+### 6. `run_mint_imag_tests.py` - mint.imag统一测试运行脚本
+提供完整的mint.imag测试运行和结果汇总功能。
+
+
 
 ## 测试覆盖场景
 
@@ -83,11 +108,34 @@
 
 ## 运行方法
 
-### 运行所有测试
+### 运行 mint.real 测试
 ```bash
 # 在 Ascend 环境下运行
 cd tests/st/ops/ascend
-python test_mint_real_compatibility.py
+
+# 运行完整checklist测试 (推荐)
+python test_mint_real_checklist_complete.py
+
+# 或使用统一运行脚本
+python run_checklist_tests.py
+```
+
+### 运行 mint.imag 测试
+```bash
+# 运行完整checklist测试 (推荐)
+python test_mint_imag_checklist_complete.py
+
+# 运行兼容性测试
+python test_mint_imag_compatibility.py
+
+# 运行完整功能测试
+python test_mint_imag.py
+
+# 快速验证 (开发时推荐)
+python quick_verify_mint_imag.py
+
+# 或使用统一运行脚本
+python run_mint_imag_tests.py
 ```
 
 ### 运行特定测试
@@ -103,10 +151,13 @@ pytest test_mint_real_compatibility.py::test_mint_real_special_values -v
 python test_mint_real.py
 ```
 
-### 运行CPU算子转测checklist测试
+### 运行完整算子转测checklist测试
 ```bash
-# 运行CPU算子转测checklist测试
-python test_mint_real_cpu_checklist.py
+# 运行完整算子转测checklist测试 (推荐)
+python test_mint_real_checklist_complete.py
+
+# 或使用统一运行脚本
+python run_checklist_tests.py
 ```
 
 ### 运行图模式限制测试
@@ -114,6 +165,8 @@ python test_mint_real_cpu_checklist.py
 # 运行图模式限制测试
 python test_mint_real_graph_mode_limitations.py
 ```
+
+
 
 ## 测试环境要求
 
