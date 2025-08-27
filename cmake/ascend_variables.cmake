@@ -7,6 +7,8 @@ endif()
 set(ASCEND_DRIVER_PATH ${ASCEND_PATH}/driver/lib64/common)
 set(ASCEND_DRIVER_HAL_PATH ${ASCEND_PATH}/driver/lib64/driver)
 
+
+#test
 # CANN packages
 set(ASCEND_CANN_RUNTIME_PATH ${ASCEND_PATH}/latest/lib64)
 set(ASCEND_CANN_OPP_PATH ${ASCEND_PATH}/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux)
