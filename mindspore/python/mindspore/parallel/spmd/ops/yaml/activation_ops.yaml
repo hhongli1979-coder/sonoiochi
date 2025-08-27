@@ -1,0 +1,4 @@
+Softmax:
+  dist_op_name: _softmax_dist_op
+  distributed_op_class: ActivationDistributedOp
+  distributed_op_file: parallel_activation
