@@ -35,43 +35,6 @@ from mindspore.ops.operations._sequence_ops import TensorToList
 # 1
 from mindspore.ops.auto_generate import OnesLikeExt, ZerosLikeExt, FillScalar, FillTensor, Arange, Chunk, UniqueDim, \
     Unique2, SortExt, NonZero, NonZeroExt, Scatter, ScatterValue, NewOnes, NewZeros
-# 2
-
-# 3
-
-# 4
-
-# 5
-
-# 6
-
-# 7
-
-# 8
-
-# 9
-
-# 10
-
-# 11
-
-# 12
-
-# 13
-
-# 14
-
-# 15
-
-# 16
-
-# 17
-
-# 18
-
-# 19
-
-# 20
 
 from mindspore.ops.auto_generate.gen_ops_prim import SplitTensor, Meshgrid
 from mindspore.ops.auto_generate.gen_ops_prim import SplitWithSize, RepeatInterleaveInt, RepeatInterleaveTensor
@@ -292,6 +255,7 @@ def arange(start=0, end=None, step=1, *, dtype=None):
         raise ValueError(f"For arange, the input args must be a TensorScalar,"
                          f" but got start shape:{start.shape}, end shape:{end.shape}, step shape:{step.shape}")
     data = range_(start, end, step)
+    print("this is a test case")
     if dtype is not None:
         data = cast_(data, dtype)
     return data

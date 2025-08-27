@@ -56,11 +56,6 @@ def _ascend_910b_target():
 
 
 @constexpr
-def _gpu_target():
-    return context.get_context("device_target") == "GPU"
-
-
-@constexpr
 def _enable_all_finite():
     """check whether enable all finite"""
     logger.debug("Start enable all finite.")
