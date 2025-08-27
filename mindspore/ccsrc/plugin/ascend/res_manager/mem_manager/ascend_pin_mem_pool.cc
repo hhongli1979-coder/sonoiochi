@@ -30,11 +30,15 @@ AscendPinMemPool &AscendPinMemPool::GetInstance() {
 }
 
 void AscendPinMemPool::PinnedMemAlloc(DeviceMemPtr *addr, size_t alloc_size) {
+  MS_LOG(WARNING) << "AscendPinMemPool::PinnedMemAlloc enter...";
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   AscendHalManager::GetInstance().SetContext(device_id);
   aclError rt_ret = CALL_ASCEND_API(aclrtMallocHost, addr, alloc_size);
+  aclrtPtrAttributes attr{};
+  aclrtPointerGetAttributes(addr, &attr);
+  MS_LOG(WARNING) << "AscendPinMemPool::PinnedMemAlloc.attr.location.type:" << attr.location.type;
   if ((rt_ret != ACL_SUCCESS) || (*addr == nullptr)) {
     MS_LOG(ERROR) << "PinMemPool aclrtMallocHost failed.";
     return;

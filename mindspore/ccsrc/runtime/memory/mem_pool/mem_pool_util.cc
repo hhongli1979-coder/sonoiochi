@@ -52,16 +52,19 @@ bool IsNeedProfilieMemoryLog() {
 bool IsMemoryPoolRecycle() {
   static bool disable_optimize_mem = IsDisableAllocConfig(kAllocMemoryRecycle);
   static bool disable_ge_kernel = IsDisableGeKernel();
+  MS_LOG(WARNING) << "IsMemoryPoolRecycle.disable_optimize_mem:" << disable_optimize_mem << ", disable_ge_kernel:" << disable_ge_kernel;
   if (!disable_ge_kernel || disable_optimize_mem) {
     return false;
   }
   if (!IsJit()) {
+    MS_LOG(WARNING) << "IsMemoryPoolRecycle.IsJit:False.";
     return false;
   }
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   auto is_ge = context_ptr->GetBackend() == kBackendGE;
   auto task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+  MS_LOG(WARNING) << "IsMemoryPoolRecycle.is_ge:" << is_ge << ", task_sink:" << task_sink;
   return is_ge && task_sink;
 }
 

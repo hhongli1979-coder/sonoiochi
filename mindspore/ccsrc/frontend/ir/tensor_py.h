@@ -21,6 +21,7 @@
 #include <string>
 #include <vector>
 
+// #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "pybind11/numpy.h"
 
 #include "ir/tensor.h"
@@ -137,6 +138,8 @@ class FRONTEND_EXPORT TensorPybind {
   ///
   /// \param[in] input [py::array] Data value of the tensor.
   static TensorPtr MakeTensorOfNumpy(const py::array &input);
+
+  static TensorPtr MakePinMemoryTensor(const TensorPy &tensor);
 
   static py::bytes GetBytes(const Tensor &tensor);
 

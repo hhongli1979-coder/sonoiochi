@@ -40,6 +40,7 @@ void *PinMemPool::AllocPinMem(size_t size) {
 }
 
 size_t PinMemPool::AllocDeviceMem(size_t alloc_size, DeviceMemPtr *addr) {
+  // MS_LOG(WARNING) << "PinMemPool::AllocDeviceMem enter...";
   if (alloc_size == 0) {
     MS_LOG(EXCEPTION) << "The memory alloc size is 0.";
   }
@@ -47,12 +48,14 @@ size_t PinMemPool::AllocDeviceMem(size_t alloc_size, DeviceMemPtr *addr) {
 #if defined(_WIN32) || defined(_WIN64)
   *addr = malloc(alloc_size);
 #else
+  // MS_LOG(WARNING) << "PinMemPool::AllocDeviceMem pinned_mem_:" << pinned_mem_;
   if (!pinned_mem_) {
     auto status = posix_memalign(addr, kMemPoolAlignSize, alloc_size);
     if (status != 0) {
       MS_LOG(ERROR) << "The PinMemPool posix_memalign failed, error code is " << status << ".";
     }
   } else {
+    // MS_LOG(WARNING) << "PinMemPool::AllocDeviceMem PinnedMemAlloc.";
     PinnedMemAlloc(addr, alloc_size);
   }
 #endif

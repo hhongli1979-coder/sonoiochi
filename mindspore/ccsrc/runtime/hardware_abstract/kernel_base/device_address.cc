@@ -93,9 +93,10 @@ DeviceAddress::DeviceAddress(const DeviceAddress &other) {
 }
 
 DeviceAddress::~DeviceAddress() {
+  MS_LOG(WARNING) << "DeviceAddress deconstructor enter.ptr:" << GetPtr();
   if (IS_OUTPUT_ON(mindspore::kDebug) && pointer_ref_count_ != nullptr &&
       pointer_ref_count_->new_ref_count() != SIZE_MAX && GetPtr() != nullptr) {
-    MS_LOG(DEBUG) << "Maybe memory leak detect in device address:" << ToString();
+    MS_LOG(WARNING) << "Maybe memory leak detect in device address:" << ToString();
   }
   pointer_ref_count_ = nullptr;
 }
@@ -342,6 +343,7 @@ void DeviceAddress::SetDevicePtrDeleter() {
     return;
   }
   auto deleter = GetDevicePtrDeleterMaker(GetDeviceType());
+  MS_LOG(WARNING) << "DeviceAddress::SetDevicePtrDeleter.device type:" << GetDeviceType();
   if (deleter != nullptr) {
     pointer_ref_count_->set_deleter(deleter);
   } else {
@@ -351,6 +353,7 @@ void DeviceAddress::SetDevicePtrDeleter() {
 }
 
 void DeviceAddress::ClearDeviceMemory() {
+  MS_LOG(WARNING) << "DeviceAddress::ClearDeviceMemory.enter...";
   if (pointer_ref_count_ == nullptr) {
     return;
   }

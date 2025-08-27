@@ -56,18 +56,48 @@ device::DeviceType GetEmptyLikeDeviceName(const std::optional<Int64ImmPtr> &devi
 
 tensor::TensorPtr EmptyLikeCPUCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_tensor,
                                         const std::optional<Int64ImmPtr> &dtype,
-                                        const std::optional<Int64ImmPtr> &device) {
-  MS_LOG(DEBUG) << "Call EmptyLike start";
+                                        const std::optional<Int64ImmPtr> &device,
+                                        const BoolImmPtr &pin_memory) {
+  MS_LOG(INFO) << "Call EmptyLikeCPUCustomize start";
   TypeId data_type = GetDataType(input_tensor, dtype);
   auto device_type = GetEmptyLikeDeviceName(device);
 
   auto device_ctx = runtime::OpRunner::GetDeviceContext(device_type);
   MS_EXCEPTION_IF_NULL(device_ctx);
+  // if (device_type == device::DeviceType::kCPU) {
+  //   MS_LOG(WARNING) << "Call EmptyLikeCPUCustomize device_type is CPU.";
+  //   auto ascend_device_ctx = runtime::OpRunner::GetDeviceContext(device::DeviceType::kAscend);
+  //   if (ascend_device_ctx == nullptr) {
+  //     MS_LOG(ERROR) << "EmptyLikeCPUCustomize ascend_device_ctx is null.";
+  //   } else {
+  //     MS_LOG(WARNING) << "EmptyLikeCPUCustomize ascend_device_ctx is not null.";
+  //     auto pin_memory_allocator = ascend_device_ctx->device_res_manager_->pin_mem_allocator();
+  //     MS_LOG(WARNING) << "EmptyLikeCPUCustomize pin_memory_allocator is null:" << (pin_memory_allocator == nullptr);
+  //   }
+  // }
 
   auto output_shape = input_tensor->shape();
   std::vector<tensor::TensorPtr> outputs;
   PyBoostUtils::CreateOutputTensor(data_type, output_shape, &outputs);
   PyBoostUtils::PrepareOpOutputs(device_ctx, op->stream_id(), outputs);
+  if (pin_memory->value()) {
+    MS_LOG(INFO) << "Call EmptyLikeCPUCustomize pin_memory is True.device_type:" << device_type;
+    if (device_type != device::DeviceType::kCPU) {
+      MS_LOG(EXCEPTION) << "Only CPU Tensor can be pinned. device should be CPU.";
+    }
+    MS_LOG(INFO) << "Call EmptyLikeCPUCustomize device_type is CPU.";
+    auto ascend_device_ctx = runtime::OpRunner::GetDeviceContext(device::DeviceType::kAscend);
+    if (ascend_device_ctx == nullptr || ascend_device_ctx->device_res_manager_ == nullptr) {
+      MS_LOG(EXCEPTION) << "ascend_device_ctx or device_res_manager_ is null.";
+    }
+    auto pin_memory_allocator = ascend_device_ctx->device_res_manager_->pin_mem_allocator();
+    MS_LOG(INFO) << "Call EmptyLikeCPUCustomize pin_memory_allocator is null:" << (pin_memory_allocator == nullptr);
+    for (size_t i = 0; i < outputs.size(); ++i) {
+      auto &tensor = outputs[i];
+      auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+      device_address->set_allocator(pin_memory_allocator);
+    }
+  }
   op->set_outputs(outputs);
 
   // Async

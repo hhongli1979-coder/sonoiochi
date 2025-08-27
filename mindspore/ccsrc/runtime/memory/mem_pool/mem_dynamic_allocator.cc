@@ -192,6 +192,7 @@ void DynamicMemPoolBestFit::Initialize(size_t init_size, size_t increase_size, s
 
 DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persistent_mem, bool need_recycle,
                                                    uint32_t stream_id) {
+  // MS_LOG(WARNING) << "DynamicMemPoolBestFit::AllocTensorMem enter...";
   if (stream_id == UINT32_MAX) {
     MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "Rewrite stream id from INT32 MAX to 0.";
     stream_id = kDefaultStreamIndex;
@@ -211,6 +212,7 @@ DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persis
     MS_LOG(INFO) << "Init Recycle Memory";
     device_addr = nullptr;
   }
+  // MS_LOG(WARNING) << "DynamicMemPoolBestFit::AllocTensorMem device_addr is null:" << (device_addr == nullptr);
   if (device_addr == nullptr) {
     device_addr = AddMemBlockAndMemBuf(align_size, from_persistent_mem, need_recycle, stream_id);
 
@@ -255,6 +257,7 @@ DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persis
       ReportMemoryTimeEvent(time_event);
     }
     if (memory::mem_pool::IsMemoryPoolRecycle()) {
+      MS_LOG(WARNING) << "DynamicMemPoolBestFit::AllocTensorMem.IsMemoryPoolRecycle:True.";
       (void)mem_bufs_.insert(device_addr);
     }
   }
@@ -492,6 +495,7 @@ void DynamicMemPoolBestFit::SetMemPoolBlockSize(size_t available_device_mem_size
 
 DeviceMemPtr DynamicMemPoolBestFit::AddMemBlockAndMemBuf(size_t size, bool from_persistent_mem, bool need_recycle,
                                                          uint32_t stream_id) {
+  // MS_LOG(WARNING) << "DynamicMemPoolBestFit::AddMemBlockAndMemBuf enter...";
   if (from_persistent_mem && !need_recycle && !persistent_mem_->Empty()) {
     from_persistent_mem = false;
   }
@@ -787,6 +791,7 @@ DynamicMemBlockPtr DynamicMemPoolBestFit::FindMemBlock(const DeviceMemPtr &devic
 }
 
 void DynamicMemPoolBestFit::FreeTensorMem(const DeviceMemPtr &device_addr) {
+  MS_LOG(WARNING) << "DynamicMemPoolBestFit::FreeTensorMem.device_addr:" << device_addr;
   MS_EXCEPTION_IF_NULL(device_addr);
 #ifdef __APPLE__
   std::lock_guard<SpinLock> spin_lock(spin_lock_);

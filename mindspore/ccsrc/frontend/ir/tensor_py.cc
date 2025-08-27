@@ -35,6 +35,8 @@
 #include "runtime/core/graph_scheduler/base/move_to.h"
 #include "ir/device_address_maker.h"
 #include "ir/tensor_new.h"
+#include "runtime/pynative/op_runner.h"
+
 namespace mindspore {
 namespace tensor {
 namespace {
@@ -321,6 +323,67 @@ TensorPtr TensorPybind::MakeTensorOfNumpy(const py::array &input) {
                           .set_maker(GetDeviceAddressMaker(device::DeviceType::kCPU))
                           .make_device_address();
   device_address->set_data(std::move(tensor_data));
+
+  return std::make_shared<Tensor>(dtype, shape, device_address);
+}
+
+// TensorPtr TensorPybind::MakePinMemoryTensor2(const tensor::TensorPy &tensor) {
+//   MS_LOG(WARNING) << "TensorPybind::MakePinMemoryTensor enter...";
+//   const auto &base_tensor = tensor.GetTensor();
+//   const auto &shape = base_tensor->shape();
+//   const auto &dtype = base_tensor->data_type();
+//   auto tensor_size = LongToSize(base_tensor->DataNBytes());
+
+//   auto ascend_device_ctx = runtime::OpRunner::GetDeviceContext(device::DeviceType::kAscend);
+//   auto pin_memory_allocator = ascend_device_ctx->device_res_manager_->pin_mem_allocator();
+//   void *pin_data_ptr = pin_memory_allocator->Alloc(tensor_size, 0);  // stream_id is not used
+//   MS_LOG(WARNING) << "TensorPybind::MakePinMemoryTensor.pin_data_ptr:" << pin_data_ptr;
+
+//   // aclrtPtrAttributes attr{};
+//   // aclrtPointerGetAttributes(pin_data_ptr, &attr);
+//   // MS_LOG(WARNING) << "MakePinMemoryTensor.attr.location.type:" << attr.location.type;
+//   // H2H copy
+//   (void)memcpy(pin_data_ptr, base_tensor->data_c(), tensor_size);
+
+//   auto tensor_data = tensor::MakeTensorData(dtype, shape);
+//   auto device_address = DeviceAddressMaker(tensor_data->data(), dtype, shape)
+//                       .set_deleter([tensor_data](void *, bool) {})
+//                       .set_maker(GetDeviceAddressMaker(device::DeviceType::kCPU))
+//                       .make_device_address();
+//   std::dynamic_pointer_cast<device::DeviceAddress>(device_address)->set_ptr(pin_data_ptr);
+//   // auto device_address = DeviceAddressMaker(pin_data_ptr, dtype, shape)
+//   //                     .set_maker(GetDeviceAddressMaker(device::DeviceType::kCPU))
+//   //                     .make_device_address();
+//   std::dynamic_pointer_cast<device::DeviceAddress>(device_address)->set_allocator(pin_memory_allocator);
+  
+//   return std::make_shared<Tensor>(dtype, shape, device_address);
+// }
+
+TensorPtr TensorPybind::MakePinMemoryTensor(const tensor::TensorPy &tensor) {
+  MS_LOG(WARNING) << "TensorPybind::MakePinMemoryTensor enter...";
+  const auto &base_tensor = tensor.GetTensor();
+  const auto &shape = base_tensor->shape();
+  const auto &dtype = base_tensor->data_type();
+  auto tensor_size = LongToSize(base_tensor->DataNBytes());
+
+  // auto tensor_data = tensor::MakeTensorData(dtype, shape);
+  auto device_address = DeviceAddressMaker(nullptr, dtype, shape)
+                    .set_maker(GetDeviceAddressMaker(device::DeviceType::kCPU))
+                    .make_device_address();
+  auto ascend_device_ctx = runtime::OpRunner::GetDeviceContext(device::DeviceType::kAscend);
+  auto pin_memory_allocator = ascend_device_ctx->device_res_manager_->pin_mem_allocator();
+  std::dynamic_pointer_cast<device::DeviceAddress>(device_address)->set_allocator(pin_memory_allocator);
+  
+  auto device_ctx = runtime::OpRunner::GetDeviceContext(device::DeviceType::kCPU);
+  bool allocate_mem_ret = device_ctx->device_res_manager_->AllocateMemory(std::dynamic_pointer_cast<device::DeviceAddress>(device_address).get());
+  if (!allocate_mem_ret) {
+    MS_LOG(EXCEPTION) << "Tensor.pin_memory allocate memory failed!";
+  }
+
+  const void *pin_data_ptr = std::dynamic_pointer_cast<device::DeviceAddress>(device_address)->GetPtr();
+  // H2H copy
+  (void)memcpy(const_cast<void*>(pin_data_ptr), base_tensor->data_c(), tensor_size);
+  MS_LOG(WARNING) << "TensorPybind::MakePinMemoryTensor.pin_data_ptr:" << pin_data_ptr;
 
   return std::make_shared<Tensor>(dtype, shape, device_address);
 }

@@ -77,6 +77,10 @@ class AddressAllocator {
    * @return true if free succeeds, false otherwise
    */
   virtual bool Free(void *address_ptr) = 0;
+
+  virtual bool IsPinned() {
+    return false;
+  };
 };
 
 // PointerRefCount encapsulates pointer and reference count-related operations, and supports custom allocator and
@@ -96,10 +100,13 @@ class PointerRefCount {
   PointerRefCount &operator=(const PointerRefCount &) = delete;
 
   ~PointerRefCount() {
+    MS_LOG(WARNING) << "PointerRefCount deconstructor enter.info:" << ToString();
     try {
       if (ptr_ != nullptr && allocator_ && from_mem_pool_) {
+        MS_LOG(WARNING) << "PointerRefCount deconstructor use allocator free.";
         allocator_->Free(ptr_);
       } else if (ptr_ != nullptr && deleter_) {
+        MS_LOG(WARNING) << "PointerRefCount deconstructor use deleter free.";
         deleter_(ptr_, from_mem_pool_);
       }
       ptr_ = nullptr;
