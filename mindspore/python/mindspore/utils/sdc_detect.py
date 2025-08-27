@@ -83,7 +83,8 @@ class _SdcDetector:
         self.param_count = (self.param_count + 1) % grad_sample_interval
         return self.param_count == 0
 
-    def get_dump_name(self, param_name):
+    @staticmethod
+    def get_dump_name(param_name):
         """Get dump file name with sdc prefix."""
         return _c_expression.get_silent_detect_feature_name(param_name)
 
