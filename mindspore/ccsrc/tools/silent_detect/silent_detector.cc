@@ -38,6 +38,10 @@ const auto kChecksumStopCnt = "<sdc-checksum>stop_cnt";      // num of ranks tha
 const auto kChecksumResult = "<sdc-checksum>result";         // global checksum result
 const auto kChecksumResultCnt = "<sdc-checksum>result_cnt";  // num of ranks that get global checksum result
 
+const int kNumber10 = 10;
+const int kNumber100 = 100;
+const float kFactorAvg = 0.99;
+
 std::optional<double> ScalarTensorToDouble(mindspore::tensor::TensorPtr tensor, const std::string &name) {
   MS_EXCEPTION_IF_NULL(tensor);
   size_t size = SizeOf(tensor->shape());
@@ -121,9 +125,10 @@ SilentDetector::SilentDetector() {
   prev_strike_time_ = std::chrono::system_clock::time_point::min();
   prev_checksum_time_ = std::chrono::system_clock::time_point::min();
   cooldown_ = std::chrono::minutes(SilentDetectConfigParser::GetInstance().GetCooldown());
-  strikes_num_ = SilentDetectConfigParser::GetInstance().GetStrikesNum();
+  strikes_num_ = static_cast<uint32_t>(SilentDetectConfigParser::GetInstance().GetStrikesNum());
   strikes_window_ = std::chrono::minutes(SilentDetectConfigParser::GetInstance().GetStrikesWindow());
   checksum_cooldown_ = std::chrono::minutes(SilentDetectConfigParser::GetInstance().GetChecksumCooldown());
+  checksum_enable_ = false;
   checksum_result_ = false;
 #if defined(__linux__) && defined(WITH_BACKEND)
   if (SilentDetectConfigParser::GetInstance().IsEnable() && SilentDetectConfigParser::GetInstance().IsWithChecksum()) {
@@ -135,7 +140,7 @@ SilentDetector::SilentDetector() {
     strikeout_detector_running_ = true;
     strikeout_detector_ = std::thread([this]() {
       while (strikeout_detector_running_) {
-        std::this_thread::sleep_for(std::chrono::seconds(10));
+        std::this_thread::sleep_for(std::chrono::seconds(kNumber10));
         DetectStrikeout();
       }
     });
@@ -192,8 +197,8 @@ std::optional<StrikeRecord> SilentDetector::CheckValue(const std::string &name, 
 
   double thres = value;
   double thres2 = value;
-  if (stat.none_zero_count >= 10 && stat.avg != 0.0) {
-    const double factor = 1.0 - std::pow(0.99, stat.none_zero_count);
+  if (stat.none_zero_count >= kNumber10 && stat.avg != 0.0) {
+    const double factor = 1.0 - std::pow(kFactorAvg, stat.none_zero_count);
     thres = stat.avg * static_cast<double>(alpha1) / factor;
     thres2 = stat.avg * static_cast<double>(alpha2) / factor;
   }
@@ -205,7 +210,7 @@ std::optional<StrikeRecord> SilentDetector::CheckValue(const std::string &name, 
 
   if (value <= thres2) {
     stat.none_zero_count += 1;
-    stat.avg = stat.avg * 0.99 + value * 0.01;
+    stat.avg = stat.avg * kFactorAvg + value * (1.0 - kFactorAvg);
   }
   return std::nullopt;
 }
@@ -309,8 +314,9 @@ void SilentDetector::DoCheckSum() {
   int iter = 0;
   static const int max_iter = 600;
   while (strikeout_detector_running_ && GetTcpStore(kChecksumStopCnt) != std::to_string(rank_size_) &&
-         iter++ < max_iter) {
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+         iter < max_iter) {
+    ++iter;
+    std::this_thread::sleep_for(std::chrono::milliseconds(kNumber100));
   }
   result = GetTcpStore(kChecksumResult) == "true";
   MS_LOG(WARNING) << "Global CheckSum result is " << result;
@@ -322,11 +328,12 @@ void SilentDetector::DoCheckSum() {
   // wait all ranks get global result
   iter = 0;
   while (strikeout_detector_running_ && GetTcpStore(kChecksumResultCnt) != std::to_string(rank_size_) &&
-         iter++ < max_iter) {
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+         iter < max_iter) {
+    ++iter;
+    std::this_thread::sleep_for(std::chrono::milliseconds(kNumber100));
   }
   // wait all ranks before resetting TCPStore
-  std::this_thread::sleep_for(std::chrono::seconds(10));
+  std::this_thread::sleep_for(std::chrono::seconds(kNumber10));
   ResetTcpStore();
 }
 
