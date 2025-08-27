@@ -8411,10 +8411,17 @@ def triplet_margin_loss(anchor, positive, negative, margin=1.0, p=2, eps=1e-06, 
 
 def linear(x, w, b):
     """inner linear"""
-    out = ops.matmul(x, w.swapaxes(-1, -2))
+    w_t = ops.transpose(w, (1, 0))
+    if x.ndim == 2 and b is not None:
+        return ops.function.math_func.addmm_ext(b, x, w_t)
+    if b is not None and (x.ndim == 3 or b.ndim == 1):
+        x_shape = x.shape
+        result = ops.function.math_func.addmm_ext(b, ops.reshape(x, (-1, x_shape[-1])), w_t)
+        return ops.reshape(result, (*x_shape[:-1], result.shape[1]))
+    output = ops.matmul(x, w_t)
     if b is not None:
-        out = out + b
-    return out
+        output = ops.add(output, b)
+    return output
 
 
 def _inner_dropout(x, p, training):
