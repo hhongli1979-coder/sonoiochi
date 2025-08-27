@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 from tests.mark_utils import arg_mark
+from tests.st.ops.test_tools.test_op import TEST_OP
+from tests.st.utils.test_utils import get_inputs_np, get_inputs_tensor
 
 import numpy as np
 import mindspore as ms
@@ -520,3 +522,17 @@ def test_real_view_non_complex_input_no_error():
         assert y.dtype == dt
         np.testing.assert_allclose(y.asnumpy(), data, rtol=1e-5, atol=1e-5)
 
+
+def real_func(x):
+    return mint.real(x)
+
+def imag_func(x):
+    return mint.imag(x)
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+def test_real_imag_view_dyn():
+    context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
+    input_case1 = get_inputs_tensor(get_inputs_np([(2,4,4)], [np.complex64]))
+    input_case2 = get_inputs_tensor(get_inputs_np([(2,2,4,4)], [np.complex64]))
+    TEST_OP(real_func, [input_case1, input_case2], disable_mode=['GRAPH_MODE_GE', 'GRAPH_MODE_O0'])
+    TEST_OP(imag_func, [input_case1, input_case2], disable_mode=['GRAPH_MODE_GE', 'GRAPH_MODE_O0'])
