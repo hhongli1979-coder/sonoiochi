@@ -151,6 +151,15 @@ static void PreProcessActualSeqLenInputForFlashAttentionScore(const FuncGraphPtr
           // Eliminate TensorToTuple
           auto cnode = input->cast<CNodePtr>();
           MS_EXCEPTION_IF_NULL(cnode);
+
+          auto prim = GetCNodePrimitive(cnode);
+          MS_EXCEPTION_IF_NULL(prim);
+          if (prim->HasAttr(kAttrRecompute)) {
+            if (!fa_cnode->HasAttr("tuple_recompute_mark")) {
+              fa_cnode->AddAttr("tuple_recompute_mark", prim->GetAttr(kAttrRecompute));
+            }
+          }
+
           manager->SetEdge(fa_cnode, index + 1, cnode->input(kIndex1));
           MS_LOG(DEBUG) << "Eliminate TensorToTuple for " << fa_cnode->fullname_with_scope() << ", index is "
                         << index + 1;
