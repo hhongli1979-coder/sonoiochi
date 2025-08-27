@@ -915,8 +915,7 @@ const ShapeVector TensorPyImpl::GetShapeFromPython(const py::dict &input) {
 
 TensorPtr TensorPyImpl::InitTensorByInputDta(const py::dict &input, const TypePtr &dtype) {
   py::object input_obj = input["input_data"];
-  if (IsTensorPy(input_obj)) {
-    TensorPtr obj = ConvertToTensor(input_obj);
+  if (const auto obj = ConvertToTensor(input_obj)) {
     TypeId data_type = dtype != nullptr ? dtype->type_id() : kTypeUnknown;
     if (data_type == kTypeUnknown || obj->data_type() == data_type) {
       return std::make_shared<Tensor>(*obj);
