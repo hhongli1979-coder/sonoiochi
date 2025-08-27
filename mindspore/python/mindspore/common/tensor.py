@@ -546,6 +546,42 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         self._dist_tensor_info = input_dtensor_info
 
     @property
+    def layout(self):
+        """
+        Return the distributed layout information. For details,
+        please refer to :class:`mindspore.parallel.Layout`.
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> import numpy as np
+            >>> x = Tensor(np.array([[1, 2], [3, 4]]))
+            >>> print(x.layout)
+            None
+        """
+        if not hasattr(self, '_layout'):
+            self._layout = None
+        return self._layout
+
+    @layout.setter
+    def layout(self, input_layout):
+        """
+        Set the distributed layout to current tensor.
+
+        Args:
+            input_layout (Layout): The distributed layout information.
+
+        Examples:
+            >>> from mindspore import Tensor, Layout
+            >>> import numpy as np
+            >>> layout = Layout((2, 2), ("dp", "mp"))
+            >>> src_layout = layout("dp", "mp")
+            >>> x = Tensor(np.array([[1, 2], [3, 4]]))
+            >>> x.layout = src_layout
+        """
+        self._layout = input_layout
+
+
+    @property
     def shape(self):
         """
         For details, please refer to :func:`mindspore.ops.shape`.

@@ -409,6 +409,16 @@ class Parameter(Tensor_):
         Tensor_.set_param_info(self, param_info_)
 
     @property
+    def layout(self):
+        if not hasattr(self, '_layout'):
+            self._layout = None
+        return self._layout
+
+    @layout.setter
+    def layout(self, input_layout):
+        self._layout = input_layout
+
+    @property
     def name(self):
         """
         Get the name of the parameter.
