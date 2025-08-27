@@ -79,6 +79,7 @@ struct MemBlockInfo {
   uint32_t stream_id;
   size_t actual_peak_memory;
   size_t size;
+  size_t used_size;
   std::string pool_name;
 
   MemBlockInfo()

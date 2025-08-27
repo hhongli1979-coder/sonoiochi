@@ -302,6 +302,7 @@ void MemoryTrackerEnabled::AllocMemBlock(DeviceMemPtr device_addr, size_t size, 
   mem_block->start_time_stamp = time_stamp_;
   mem_block->actual_peak_memory = actual_peak_memory;
   mem_block->size = size;
+  mem_block->used_size = in_used_size;
   mem_block->pool_name = pool_name;
   mem_block->stream_id = stream_id;
   mem_block->is_persistent = is_persistent;
@@ -391,6 +392,7 @@ const std::vector<std::pair<std::string, std::function<void(const MemBlockInfoPt
   {"stream_id", [](const MemBlockInfoPtr &mem_block, std::ofstream &oss) { oss << mem_block->stream_id; }},
   {"pool_type", [](const MemBlockInfoPtr &mem_block, std::ofstream &oss) { oss << mem_block->pool_name; }},
   {"size", [](const MemBlockInfoPtr &mem_block, std::ofstream &oss) { oss << mem_block->size; }},
+  {"actual_used_memory", [](const MemBlockInfoPtr &mem_block, std::ofstream &oss) { oss << mem_block->used_size; }},
   {"actual_peak_memory",
    [](const MemBlockInfoPtr &mem_block, std::ofstream &oss) { oss << mem_block->actual_peak_memory; }},
   {"file_name",
