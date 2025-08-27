@@ -88,14 +88,17 @@ class PointerRefCount {
 
   PointerRefCount() = default;
   explicit PointerRefCount(void *ptr) : ptr_(ptr) {}
-  PointerRefCount(void *ptr, const Deleter &deleter) : ptr_(ptr), deleter_(deleter) {}
+  PointerRefCount(void *ptr, const Deleter &deleter, std::shared_ptr<AddressAllocator> allocator = nullptr)
+      : ptr_(ptr), deleter_(deleter), allocator_(std::move(allocator)) {}
 
   PointerRefCount(const PointerRefCount &) = delete;
   PointerRefCount &operator=(const PointerRefCount &) = delete;
 
   ~PointerRefCount() {
     try {
-      if (ptr_ != nullptr && deleter_) {
+      if (ptr_ != nullptr && allocator_ && from_mem_pool_) {
+        allocator_->Free(ptr_);
+      } else if (ptr_ != nullptr && deleter_) {
         deleter_(ptr_, from_mem_pool_);
       }
       ptr_ = nullptr;
@@ -205,6 +208,10 @@ class PointerRefCount {
   void set_new_ref_count(size_t new_ref_count) { new_ref_count_ = new_ref_count; }
   size_t new_ref_count() const { return new_ref_count_.load(); }
 
+  std::shared_ptr<AddressAllocator> allocator() const { return allocator_; }
+
+  void set_allocator(std::shared_ptr<AddressAllocator> allocator) { allocator_ = allocator; }
+
  private:
   void *ptr_{nullptr};
 
@@ -229,6 +236,9 @@ class PointerRefCount {
   // Application scenario: set to true when the hardware execution mode requires that ptr cannot be changed during
   // execution.
   bool is_ptr_persisted_{false};
+
+  // The device address allocator that contains allocate memory and delete memory functions.
+  std::shared_ptr<AddressAllocator> allocator_;
 };
 using PointerRefCountPtr = std::shared_ptr<PointerRefCount>;
 
@@ -586,6 +596,10 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   ContinuousDeviceAddressesPtr continuous_device_addresses() const;
   void set_continuous_device_addresses(const ContinuousDeviceAddressesPtr &continuous_device_addresses);
   size_t size() const { return address_common_->size_; }
+
+  void set_allocator(const std::shared_ptr<AddressAllocator> &allocator) { address_common_->pointer_ref_count_->set_allocator(allocator); }
+
+  std::shared_ptr<AddressAllocator> allocator() const { return address_common_->pointer_ref_count_->allocator(); }
 
  protected:
   // address basic info

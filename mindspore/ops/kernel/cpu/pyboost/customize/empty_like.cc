@@ -69,10 +69,10 @@ tensor::TensorPtr EmptyLikeCPUCustomize(const std::shared_ptr<OpRunner> &op, con
   PyBoostUtils::CreateOutputTensor(data_type, output_shape, &outputs);
   PyBoostUtils::PrepareOpOutputs(device_ctx, op->stream_id(), outputs);
   if (pin_memory->value()) {
-    if (device_type != device::DeviceType::kCPU) {
+    if (device_name != "CPU") {
       MS_LOG(EXCEPTION) << "Only CPU tensor can be pinned. device should be CPU.";
     }
-    auto ascend_device_ctx = runtime::OpRunner::GetDeviceContext(device::DeviceType::kAscend);
+    auto ascend_device_ctx = runtime::OpRunner::GetDeviceContext("Ascend");
     if (ascend_device_ctx == nullptr || ascend_device_ctx->device_res_manager_ == nullptr) {
       MS_LOG(EXCEPTION) << "Cannot find Ascend device context. ascend_device_ctx or device_res_manager is null.";
     }
