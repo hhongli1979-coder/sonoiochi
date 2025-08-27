@@ -14,3 +14,4 @@
 # ============================================================================
 """Interfaces for pipeline parallel-related"""
 from .stage import PipelineStage, P2PInfo
+from .schedule import ScheduleGPipe, Schedule1F1B

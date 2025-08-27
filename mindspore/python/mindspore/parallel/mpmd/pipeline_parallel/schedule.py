@@ -59,6 +59,9 @@ class MetaStep:
     def __str__(self):
         return f"MetaStep(type={self.type}, micro_index={self.micro_index}, stage_index={self.stage_index})"
 
+    def __repr__(self):
+        return f"MetaStep(type={self.type}, micro_index={self.micro_index}, stage_index={self.stage_index})"
+
     @staticmethod
     def from_str(step_str):
         pass
@@ -149,7 +152,7 @@ class PipelineScheduleSingle(PipelineScheduleBase):
         return out
 
 
-class ScheduleGpipe(PipelineScheduleSingle):
+class ScheduleGPipe(PipelineScheduleSingle):
     def _construct_exec_order(self):
         for stage_index in range(self.stage.stage_num):
             order_list = []
@@ -182,6 +185,7 @@ class Schedule1F1B(PipelineScheduleSingle):
                 order_list.append(MetaStep(fwd_index, MetaStepType.FWD, stage_index))
                 if fwd_index != warmup_micro_batches - 1:
                     order_list.append(MetaStep(fwd_index, MetaStepType.FWD_SEND, stage_index))
+                fwd_index += 1
 
             # steady phase
             steady_micro_batches = self.micro_batch_num - warmup_micro_batches
