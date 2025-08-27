@@ -323,10 +323,6 @@ class TorchViewInplaceHasBprop(torch.autograd.Function):
         b = torch.tensor(np.array([[2.0, 2.0, 2.0], [2.0, 2.0, 2.0], [2.0, 2.0, 2.0]]).astype(np.float32))
         return a, b
 
-@arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
 def test_view_copy():
     """
     Feature: Test view inplace grad.
@@ -359,10 +355,6 @@ def test_view_copy():
     np.testing.assert_almost_equal(grads2[1].asnumpy(), y_torch2.grad.numpy())
 
 
-@arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
 def test_tensor_slice_copy():
     """
     Feature: Test tensor slice inplace grad.
@@ -393,10 +385,6 @@ def test_tensor_slice_copy():
     np.testing.assert_almost_equal(grads2[1].asnumpy(), y_torch2.grad.numpy())
 
 
-@arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
 def test_common_view_copy():
     """
     Feature: Test common view inplace grad.
@@ -443,10 +431,6 @@ def test_common_view_copy():
     # np.testing.assert_almost_equal(grads3[1].asnumpy(), y_torch3.grad.numpy())
 
 
-@arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
 def test_multi_view_copy():
     """
     Feature: Test view inplace grad.
@@ -521,10 +505,6 @@ def test_multi_view_copy():
     np.testing.assert_almost_equal(grads4[2].asnumpy(), z_torch4.grad.numpy())
 
 
-@arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
 def test_view_multi_copy():
     """
     Feature: Test view inplace grad.
@@ -548,10 +528,6 @@ def test_view_multi_copy():
     np.testing.assert_almost_equal(grads1[2].asnumpy(), z_torch1.grad.numpy())
 
 
-@arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
 def test_no_grad_copy():
     """
     Feature: Test view inplace grad.
@@ -569,10 +545,6 @@ def test_no_grad_copy():
     np.testing.assert_almost_equal(grads1[0].asnumpy(), x_torch1.grad.numpy())
 
 
-@arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
 def test_as_strided_overlap_grad():
     """
     Feature: Test as strided grad.
@@ -610,10 +582,6 @@ def test_as_strided_overlap_grad():
     np.testing.assert_almost_equal(grads3[0].asnumpy(), x_torch3.grad.numpy())
 
 
-@arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
 def test_view_inplace_with_bprop():
     """
     Feature: Test view inplace grad with bprop.
@@ -638,10 +606,6 @@ def test_view_inplace_with_bprop():
     np.testing.assert_almost_equal(grads1[1].asnumpy(), y1_torch.grad.numpy())
 
 
-@arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
 def test_view_inplace_grad_check_exception():
     """
     Feature: Test view inplace valid.
@@ -701,10 +665,6 @@ def test_view_inplace_grad_check_exception():
     assert "This view is one of output for multi output operator" in str(err.value)
 
 
-@arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
 def test_view_inplace_triggers_requires_grad_propagation():
     """
     Feature: Test view inplace valid.
@@ -724,10 +684,6 @@ def test_view_inplace_triggers_requires_grad_propagation():
     assert np.allclose(grad.asnumpy(), np.array([4.0, 0.0], dtype=np.float32), 0.000001, 0.000001)
 
 
-@arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
 def test_view_inplace_on_view_base():
     """
     Feature: Test view inplace valid.
@@ -746,3 +702,25 @@ def test_view_inplace_on_view_base():
     grad_op = ops.GradOperation(get_all=True)
     grad = grad_op(fn)(input_tensor)
     np.allclose(grad[0].asnumpy(), np.array([0.0, 1.0], dtype=np.float32), 0.00001, 0.00001)
+
+@arg_mark(plat_marks=['platform_ascend'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_view_inplace_all():
+    """
+    Feature: view + inplace.
+    Description: Test view and inplace feature in PyNative mode.
+    Expectation: success.
+    """
+    test_view_copy()
+    test_tensor_slice_copy()
+    test_common_view_copy()
+    test_multi_view_copy()
+    test_view_multi_copy()
+    test_no_grad_copy()
+    test_as_strided_overlap_grad()
+    test_view_inplace_with_bprop()
+    test_view_inplace_grad_check_exception()
+    test_view_inplace_triggers_requires_grad_propagation()
+    test_view_inplace_on_view_base()
