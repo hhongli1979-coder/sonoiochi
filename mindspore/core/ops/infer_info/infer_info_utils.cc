@@ -31,7 +31,9 @@
 namespace mindspore::ops {
 namespace {
 constexpr size_t kSingleTensor = 1;
-inline bool IsTupleOutput(const OpDefPtr &op_def) {
+}  // namespace
+
+bool IsTupleOutput(const OpDefPtr &op_def) {
   MS_EXCEPTION_IF_NULL(op_def);
   const auto &returns = op_def->returns_;
   if (returns.size() == 0) {
@@ -42,7 +44,6 @@ inline bool IsTupleOutput(const OpDefPtr &op_def) {
                          (output_type <= OP_DTYPE::DT_LIST_ANY && output_type >= OP_DTYPE::DT_TUPLE_BOOL);
   return is_tuple_output;
 }
-}  // namespace
 /*
   Deal with dynamic sequence.
   Dynamic sequence would be split to tensors, so abstract_list.size() might not match the defined input size.

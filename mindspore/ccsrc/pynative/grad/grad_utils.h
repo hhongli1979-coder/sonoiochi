@@ -118,7 +118,6 @@ struct AutoGradUtil {
   static PrimitivePyPtr BuildBpropCutPrim(const PrimitivePtr &prim, bool is_need_recompute = false);
   static void CheckRecomputeInputs(const ValuePtrList &inputs, bool is_need_recompute);
   static void ClearAutoGradStaticCache();
-  static void CheckAndSetAbstract(const OpGradInfoPtr &op_grad_info);
   static void CacheOutputAbstract(const ValuePtr &v, const abstract::AbstractBasePtr &abs);
   static void CheckAndCloneInplaceInput(const kernel::pyboost::OpPtr &inplace_op, const PrimitivePtr &prim,
                                         device::DeviceType device_target, ValuePtrList &&inputs);

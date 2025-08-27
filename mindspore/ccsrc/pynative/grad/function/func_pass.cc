@@ -78,14 +78,10 @@ class SparseSoftmaxCrossEntropyWithLogitsUnifyMindIR {
     std::vector<std::string> output_names = {"output"};
     auto one_hot_primitive = func_builder_->NewPrimitive(
       kOneHotOpName, {{kAttrInputNames, MakeValue(input_names)}, {kAttrOutputNames, MakeValue(output_names)}});
-    auto depth_node = func_builder_->NewFuncNode(MakeValue<int64_t>(depth_), nullptr, InputType::kConstant);
-    depth_node->set_abstract(depth_node->Value()->ToAbstract());
-    auto value_on_node = func_builder_->NewFuncNode(value_on, nullptr, InputType::kConstant);
-    value_on_node->set_abstract(CommonUtils::SetAbstractValueToAnyValue(value_on_node->Value()->ToAbstract()));
-    auto value_off_node = func_builder_->NewFuncNode(value_off, nullptr, InputType::kConstant);
-    value_off_node->set_abstract(value_off_node->Value()->ToAbstract());
-    auto value_axis_node = func_builder_->NewFuncNode(value_axis, nullptr, InputType::kConstant);
-    value_axis_node->set_abstract(CommonUtils::SetAbstractValueToAnyValue(value_axis_node->Value()->ToAbstract()));
+    auto depth_node = func_builder_->NewFuncNode(MakeValue<int64_t>(depth_), InputType::kConstant);
+    auto value_on_node = func_builder_->NewFuncNode(value_on, InputType::kConstant);
+    auto value_off_node = func_builder_->NewFuncNode(value_off, InputType::kConstant);
+    auto value_axis_node = func_builder_->NewFuncNode(value_axis, InputType::kConstant);
     NodePtrList one_hot_inputs{reshape_node, depth_node, value_on_node, value_off_node, value_axis_node};
     return func_builder_->EmitOp(one_hot_primitive, one_hot_inputs);
   }
@@ -127,8 +123,7 @@ class SparseSoftmaxCrossEntropyWithLogitsUnifyMindIR {
       tile_inputs = {dout, shape_node};
     } else {
       std::vector<int64_t> multiples_v = {batch_size_};
-      auto multiples_node = func_builder_->NewFuncNode(MakeValue(multiples_v), nullptr, InputType::kConstant);
-      multiples_node->set_abstract(multiples_node->Value()->ToAbstract());
+      auto multiples_node = func_builder_->NewFuncNode(MakeValue(multiples_v), InputType::kConstant);
       tile_inputs = {dout, multiples_node};
     }
     auto tile_node = func_builder_->EmitOp(tile_primitive, tile_inputs);
@@ -144,8 +139,7 @@ class SparseSoftmaxCrossEntropyWithLogitsUnifyMindIR {
     MS_EXCEPTION_IF_NULL(tile_node);
     auto y_value = static_cast<float>(batch_size_);
     auto y = tensor::from_scalar(y_value, kFloat32);
-    auto y_node = func_builder_->NewFuncNode(y, nullptr, InputType::kConstant);
-    y_node->set_abstract(CommonUtils::SetAbstractValueToAnyValue(y_node->Value()->ToAbstract()));
+    auto y_node = func_builder_->NewFuncNode(y, InputType::kConstant);
     std::vector<std::string> input_names = {"x", "y"};
     std::vector<std::string> output_names = {"output"};
     auto real_div_primitive = func_builder_->NewPrimitive(
@@ -157,8 +151,7 @@ class SparseSoftmaxCrossEntropyWithLogitsUnifyMindIR {
     MS_EXCEPTION_IF_NULL(real_div_node);
     constexpr int64_t axis = -1;
     auto axis_v = MakeValue(axis);
-    auto axis_node = func_builder_->NewFuncNode(axis_v, nullptr, InputType::kConstant);
-    axis_node->set_abstract(axis_v->ToAbstract());
+    auto axis_node = func_builder_->NewFuncNode(axis_v, InputType::kConstant);
     std::vector<std::string> input_names = {"x"};
     std::vector<std::string> output_names = {"output"};
     auto expand_dims_primitive = func_builder_->NewPrimitive(
@@ -192,15 +185,11 @@ size_t SplitTupleInputs(autograd::FuncBuilder *func_builder, const NodePtr &inpu
   MS_EXCEPTION_IF_NULL(input);
   MS_EXCEPTION_IF_NULL(plant_inputs);
   MS_EXCEPTION_IF_NULL(input->Value());
-  auto input_abs = input->abstract();
   auto value_seq = input->Value()->cast<ValueSequencePtr>()->value();
-  auto abs_seq = input_abs->cast<abstract::AbstractSequencePtr>();
-  MS_EXCEPTION_IF_NULL(abs_seq);
   size_t input_size = value_seq.size();
   for (size_t i = 0; i < input_size; ++i) {
     const auto &value = value_seq[i];
-    const auto &abs = abs_seq->elements()[i];
-    (void)plant_inputs->emplace_back(func_builder->NewFuncNode(value, abs, input->input_type()));
+    (void)plant_inputs->emplace_back(func_builder->NewFuncNode(value, input->input_type()));
   }
   return input_size;
 }

@@ -34,15 +34,19 @@ class COMMON_EXPORT Node : public std::enable_shared_from_this<Node> {
  public:
   explicit Node(Emitter *emitter);
   Node(Emitter *emitter, const ValuePtr &value) : emitter_(emitter), value_(value) {}
+  Node(Emitter *emitter, const BaseShapePtr &shape, const TypePtr &type, const ValuePtr &value)
+      : emitter_(emitter), shape_(shape), type_(type), value_(value) {}
   virtual ~Node() = default;
 
+  const BaseShapePtr &base_shape() { return shape_; }
+  const TypePtr &type() { return type_; }
   virtual const AnfNodePtr &get() const { MS_EXCEPTION(NotImplementedError) << "Base Node not implement get() method"; }
 
   virtual InputType input_type();
   virtual AbstractBasePtr abstract();
 
   void SetValue(const ValuePtr &val) { value_ = val; }
-  ValuePtr Value() { return value_; }
+  const ValuePtr &Value() { return value_; }
   virtual ValuePtr BuildValue();
   virtual bool HasAbstractValue();
   virtual BaseShapePtr GetShape();
@@ -101,15 +105,17 @@ using IrNodePtr = std::shared_ptr<IrNode>;
 
 class COMMON_EXPORT FuncNode : public Node {
  public:
-  FuncNode(const ValuePtr &value, const abstract::AbstractBasePtr &abs, InputType input_type, Emitter *emitter)
-      : Node(emitter, value), abstract_(abs), input_type_(input_type) {}
+  FuncNode(const ValuePtr &value, InputType input_type, Emitter *emitter)
+      : Node(emitter, value), input_type_(input_type) {}
+  FuncNode(const ValuePtr &value, const BaseShapePtr &shape, const TypePtr &type, InputType input_type,
+           Emitter *emitter)
+      : Node(emitter, shape, type, value), input_type_(input_type) {}
   ValuePtr BuildValue() override;
   InputType input_type() override;
   std::vector<int64_t> shape() override;
   TypePtr dtype() override;
   void set_node_type(InputType input_type) { input_type_ = input_type; }
   AbstractBasePtr abstract() override;
-  void set_abstract(const AbstractBasePtr &abs) { abstract_ = abs; }
   BaseShapePtr GetShape() override;
   TypePtr GetType() override;
   std::string ToString() const override { return value_->ToString(); }
@@ -119,7 +125,6 @@ class COMMON_EXPORT FuncNode : public Node {
   void set_need_compute_grad_out(bool need_compute_grad_out) { need_compute_grad_out_ = need_compute_grad_out; }
 
  private:
-  AbstractBasePtr abstract_;
   InputType input_type_;
   bool need_compute_grad_out_{true};
 };

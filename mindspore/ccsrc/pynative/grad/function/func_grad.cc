@@ -102,16 +102,6 @@ abstract::AbstractBasePtr GenerateFlattenAbs(const ValuePtrList &flatten_values)
   return CommonUtils::SetAbstractValueToAnyValue(out_value->ToAbstract());
 }
 
-ValuePtr ValueListToValue(const ValuePtrList &values, const abstract::AbstractBasePtr &abs) {
-  if (values.size() == kSizeZero) {
-    MS_LOG(EXCEPTION) << "tensors size should not be empty!";
-  }
-  if (values.size() == kSizeOne && !abs->isa<abstract::AbstractSequence>()) {
-    return values[kIndex0];
-  }
-  return std::make_shared<ValueTuple>(values);
-}
-
 bool IsOutputBothEmpty(const ValuePtr &input_grads, const ValuePtr &weight_grads) {
   if (!input_grads->isa<ValueTuple>() || !weight_grads->isa<ValueTuple>()) {
     return false;
@@ -198,7 +188,7 @@ NodePtrList GenerateNodeInputs(const OpGradInfoPtr &op_grad_info, const FuncBuil
       // Copy auto grad meta data to avoid need_compute_output flag error.
       input = op_grad_info->clone_value;
     }
-    auto func_node = emitter->NewFuncNode(input, op_grad_info->input_abs[i], op_grad_info->input_value_grad_type[i]);
+    auto func_node = emitter->NewFuncNode(input, op_grad_info->input_value_grad_type[i]);
     node_inputs[i] = func_node;
   }
   return node_inputs;
@@ -472,13 +462,7 @@ OpGradInfoPtr GenerateOpGradInfoForCustomFunction(const ValuePtrList &inputs,
   OpGradInfoPtr info = std::make_shared<OpGradInfo>();
   info->input_value = inputs;
   info->op_prim = prim::kPrimCellBackwardHook;
-  info->input_abs.resize(info->input_value.size());
-  for (size_t i = 0; i < info->input_value.size(); i++) {
-    info->input_abs[i] = CommonUtils::SetAbstractValueToAnyValue(info->input_value[i]->ToAbstract());
-  }
-
   info->input_value_grad_type = input_value_grad_type;
-
   return info;
 }
 
@@ -546,7 +530,6 @@ void ProcessForwardOutput(const ValuePtrList &flatten_outputs, const TensorPtrSe
         // For dirty input tensor, we should rebase variable to new tensor.
         OpGradInfoPtr info = GenerateOpGradInfoForCustomFunction(inputs, input_value_grad_type);
         info->out_value = flatten_outputs[i];
-        info->out_abs = GenerateFlattenAbs(flatten_outputs);
         RebaseVariable(info, grad_node, base_tensor, i);
       } else {
         // For the tensor is input and output, we don't need to make a view for it.
@@ -606,7 +589,6 @@ void KPynativeOp(const GradParamPtr &grad_param) {
       fn = BuildCustomBackwardNode(prim, flatten_inputs, grad_param->op_grad_info, flatten_output_size);
     }
   } else {
-    grad_param->op_grad_info->out_abs = GenerateFlattenAbs(flatten_outputs);
     fn = BuildHookBackwardNode(prim, flatten_inputs, grad_param->op_grad_info, flatten_output_size);
   }
   if (is_custom_prim) {
@@ -687,17 +669,16 @@ BackwardNodePtr SafeGetGradNodeImpl(const tensor::TensorPtr &tensor) {
   auto strided_value = MakeValue(tensor->storage_info()->strides);
   auto offset_value = MakeValue(tensor->storage_info()->storage_offset);
   // Here we can not set base() as input, it may cause reference cycle.
-  auto base_node = emitter->NewFuncNode(CommonUtils::ShallowCopyAndDetach(view_meta->view_info().base()), nullptr,
-                                        InputType::kOpOutput);
-  auto shape_node = emitter->NewFuncNode(shape_value, nullptr, InputType::kConstant);
-  auto strided_node = emitter->NewFuncNode(strided_value, nullptr, InputType::kConstant);
-  auto offset_node = emitter->NewFuncNode(offset_value, nullptr, InputType::kConstant);
+  auto base_node =
+    emitter->NewFuncNode(CommonUtils::ShallowCopyAndDetach(view_meta->view_info().base()), InputType::kOpOutput);
+  auto shape_node = emitter->NewFuncNode(shape_value, InputType::kConstant);
+  auto strided_node = emitter->NewFuncNode(strided_value, InputType::kConstant);
+  auto offset_node = emitter->NewFuncNode(offset_value, InputType::kConstant);
   // Tow placeholder for out and dout.
   NodePtrList inputs_node{base_node, shape_node, strided_node, offset_node, nullptr, nullptr};
   mindspore::HashMap<std::string, ValuePtr> attrs;
   auto saved_output = ConstructPlaceHolder(tensor);
-  auto fn = std::make_shared<FuncBackwardNode>("AsStrided", handle->func, emitter, attrs, inputs_node, saved_output,
-                                               nullptr, 1);
+  auto fn = std::make_shared<FuncBackwardNode>("AsStrided", handle->func, emitter, attrs, inputs_node, saved_output, 1);
   std::vector<ValuePtr> inputs{view_meta->view_info().base(), shape_value, strided_value, offset_value};
   UpdateNextEdges(fn, inputs);
   view_meta->set_grad_node(fn);
@@ -822,8 +803,8 @@ void FuncBackwardNode::PreProcess(const ValuePtrList &dout, const FuncBuilderPtr
   // need grad in grad interface.
   int32_t index = -1;
   for (size_t i = 0; i < node_inputs_.size() - kSizeTwo; ++i) {
-    auto value = node_inputs_[i]->Value();
-    auto func_node = std::dynamic_pointer_cast<expander::FuncNode>(node_inputs_[i]);
+    const auto &value = node_inputs_[i]->Value();
+    auto func_node = std::static_pointer_cast<expander::FuncNode>(node_inputs_[i]);
     MS_EXCEPTION_IF_NULL(func_node);
     if (MS_UNLIKELY(index + 1 >= static_cast<int32_t>(next_edges().size()))) {
       MS_LOG(EXCEPTION) << "Index should be less than next edges size, but got " << index + 1 << " vs "
@@ -849,13 +830,31 @@ void FuncBackwardNode::PreProcess(const ValuePtrList &dout, const FuncBuilderPtr
     func_node->set_need_compute_grad_out(is_need_grad);
   }
   auto op_output = saved_output_->Unwrap(shared_from_this());
-  node_inputs_[node_inputs_.size() - kSizeTwo] = emitter->NewFuncNode(op_output, out_abs_, InputType::kOpOutput);
+  node_inputs_[node_inputs_.size() - kSizeTwo] = emitter->NewFuncNode(op_output, InputType::kOpOutput);
   if (dout.size() == kSizeOne && !op_output->isa<ValueSequence>()) {
-    node_inputs_[node_inputs_.size() - kSizeOne] = emitter->NewFuncNode(dout[kIndex0], out_abs_, InputType::kOpOutput);
-  } else {
-    node_inputs_[node_inputs_.size() - kSizeOne] =
-      emitter->NewFuncNode(std::make_shared<ValueTuple>(dout), out_abs_, InputType::kOpOutput);
+    node_inputs_[node_inputs_.size() - kSizeOne] = emitter->NewFuncNode(dout[kIndex0], InputType::kOpOutput);
+    return;
   }
+  bool has_placeholder = std::any_of(dout.begin(), dout.end(), [](const ValuePtr &val) { return val->isa<None>(); });
+  if (!has_placeholder) {
+    node_inputs_[node_inputs_.size() - kSizeOne] =
+      emitter->NewFuncNode(std::make_shared<ValueTuple>(dout), InputType::kOpOutput);
+    return;
+  }
+  auto output = op_output->cast<ValueSequencePtr>();
+  std::vector<BaseShapePtr> shape_seq;
+  shape_seq.reserve(output->value().size());
+  std::vector<TypePtr> type_seq;
+  type_seq.reserve(output->value().size());
+  for (const auto &val : output->value()) {
+    auto t = val->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(t);
+    (void)shape_seq.emplace_back(std::make_shared<abstract::Shape>(t->shape()));
+    (void)type_seq.emplace_back(std::make_shared<TensorType>(t->Dtype()));
+  }
+  node_inputs_[node_inputs_.size() - kSizeOne] =
+    emitter->NewFuncNode(std::make_shared<ValueTuple>(dout), std::make_shared<abstract::TupleShape>(shape_seq),
+                         std::make_shared<Tuple>(type_seq), InputType::kOpOutput);
 }
 
 ValuePtrList FuncBackwardNode::PostProcess(const ValuePtrList &gradient_value) {
@@ -878,12 +877,13 @@ ValuePtrList HookBackwardNode::CallBackward(const ValuePtrList &grads) {
                                      name(), false);
   runtime::Pipeline::Get().WaitFrontend();
   MS_LOG(DEBUG) << "Begin HookBackwardNode CallBackward ";
-  auto gradient = ValueListToValue(grads, out_abstract_);
+  bool is_sequence = out_abs_->isa<abstract::AbstractSequence>();
+  auto gradient = PyNativeAlgo::DataConvert::ValueListToValue(grads, is_sequence);
   const auto &device_target = DeviceManagerConf::GetInstance()->device_type();
   auto func_builder = FuncBuilder(name_, device_target, nullptr);
   // Python grad func can not process None, we need to convert None to zero tensor.
   if (name_ != ops::kNameCellBackwardHook) {
-    gradient = func_builder.FillZeros(gradient, out_abstract_);
+    gradient = func_builder.FillZeros(gradient, out_abs_->GetShape(), out_abs_->GetType());
   }
   (void)args_.emplace_back(gradient);
   py::gil_scoped_acquire gil_acquire;
@@ -993,8 +993,7 @@ ValuePtrList CopySliceNode::CallBackward(const ValuePtrList &grads) {
   MS_LOG(DEBUG) << "Begin CallBackward: " << name();
   const auto &grad = grads[0]->cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(grad);
-  auto base_abs = std::make_shared<abstract::AbstractTensor>(base_.dtype(), base_.shape());
-  auto grad_node = emitter_->NewFuncNode(grad, base_abs, InputType::kOpOutput);
+  auto grad_node = emitter_->NewFuncNode(grad, InputType::kOpOutput);
   ValuePtrList grad_inputs = CallBackwardImpl(grad_node);
   auto gradients = PostProcess(grad_inputs);
   MS_LOG(DEBUG) << "End CallBackward: " << name();
@@ -1027,8 +1026,7 @@ ValuePtrList CopySliceNode::CallBackwardImpl(const NodePtr &grad_node) {
                                        emitter_->Value(static_cast<int64_t>(output_.dtype()->type_id())));
         (void)emitter_->InplaceCopy(grad_slice, partial_grad);
       } else {
-        partial_grad = emitter_->NewFuncNode(
-          res[i], std::make_shared<abstract::AbstractTensor>(output_.dtype(), output_.shape()), InputType::kOpOutput);
+        partial_grad = emitter_->NewFuncNode(res[i], InputType::kOpOutput);
       }
       (void)emitter_->InplaceCopy(grad_slice, partial_grad);
       grad_inputs[i] = result->Value();
@@ -1077,20 +1075,18 @@ void CallCustomCFunction(const ValuePtrList &flatten_outputs, const TensorPtrSet
 BackwardNodePtr BuildFuncBackwardNode(const PrimitivePtr &prim, const expander::bprop::BpropBuilderFunc &func,
                                       const ValuePtrList &flatten_inputs, const OpGradInfoPtr &op_grad_info,
                                       size_t flatten_output_size) {
-  AutoGradUtil::CheckAndSetAbstract(op_grad_info);
   const auto &device_target = DeviceManagerConf::GetInstance()->device_type();
   auto emitter = std::make_shared<FuncBuilder>(prim->name(), device_target, nullptr);
   auto node_inputs = GenerateNodeInputs(op_grad_info, emitter);
   auto saved_output = SavedNode::ConstructSavedNode(op_grad_info->out_value);
   auto fn = std::make_shared<FuncBackwardNode>(prim->name(), func, emitter, prim->attrs(), node_inputs, saved_output,
-                                               op_grad_info->out_abs, flatten_output_size);
+                                               flatten_output_size);
   UpdateNextEdges(fn, flatten_inputs);
   return fn;
 }
 
 BackwardNodePtr BuildCustomBackwardNode(const PrimitivePtr &prim, const ValuePtrList &flatten_inputs,
                                         const OpGradInfoPtr &op_grad_info, size_t flatten_output_size) {
-  AutoGradUtil::CheckAndSetAbstract(op_grad_info);
   MS_EXCEPTION_IF_NULL(prim);
   MS_LOG(DEBUG) << "Try build custom bprop: " << prim->name();
   {
@@ -1119,8 +1115,9 @@ BackwardNodePtr BuildHookBackwardNode(const PrimitivePtr &prim, const ValuePtrLi
   auto bprop_cut = AutoGradUtil::BuildBpropCutPrim(prim, op_grad_info->is_need_recompute);
   VectorRef args = GeneratePythonArgs(op_grad_info, bprop_cut);
   // Out abs used for fill zeros, which need be flatten like output.
-  auto fn = std::make_shared<HookBackwardNode>(prim->name(), bprop_cut, std::move(args), flatten_output_size,
-                                               op_grad_info->out_abs);
+  auto output_abs = CommonUtils::SetAbstractValueToAnyValue(op_grad_info->out_value->ToAbstract());
+  auto fn =
+    std::make_shared<HookBackwardNode>(prim->name(), bprop_cut, std::move(args), output_abs, flatten_output_size);
   UpdateNextEdges(fn, flatten_inputs);
   return fn;
 }

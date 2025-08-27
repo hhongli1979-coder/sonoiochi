@@ -108,7 +108,7 @@ struct Common {
   }
   static bool IsHookNeedSaveInputs(const PrimitivePyPtr &prim);
   static bool IsVmOp(const std::string &op_name);
-  static std::vector<int64_t> BuildShape(const abstract::AbstractBasePtr &abs);
+  static std::vector<int64_t> BuildShape(const BaseShapePtr &base_shape);
   static void ClearRes();
   static OperatorType GetOpTypeFromOpdef(const ops::OpDef &op_def);
   static void DoGradInner(runtime::OpRunnerInfo *op_runner_info, VectorRef *op_outputs);
@@ -155,7 +155,7 @@ struct DataConvert {
   static bool RunOpConvertConstInputToAttr(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &v,
                                            size_t input_index);
   static void TransformValueNodeTensorToTensor(const ValueNodePtr &value_node);
-  static ValuePtr ValueListToValue(const ValuePtrList &values, const abstract::AbstractBasePtr &abs);
+  static ValuePtr ValueListToValue(const ValuePtrList &values, bool is_sequence);
   static ValuePtrList TensorListToValueList(const tensor::TensorPtrList &tensor_list);
 };
 

@@ -92,7 +92,6 @@ struct OpGradInfo {
   PrimitivePtr op_prim{nullptr};
   abstract::AbstractBasePtrList input_abs{};
   abstract::AbstractBasePtr out_abs{nullptr};
-
   std::vector<ValuePtr> input_value{};
   ValuePtr out_value{nullptr};
   tensor::TensorPtr clone_value{nullptr};

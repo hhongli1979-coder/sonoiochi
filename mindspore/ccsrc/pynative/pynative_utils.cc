@@ -914,9 +914,8 @@ bool Common::IsHookNeedSaveInputs(const PrimitivePyPtr &prim) {
 
 bool Common::IsVmOp(const std::string &op_name) { return kVmOperators.find(op_name) != kVmOperators.end(); }
 
-std::vector<int64_t> Common::BuildShape(const abstract::AbstractBasePtr &abs) {
-  MS_EXCEPTION_IF_NULL(abs);
-  auto base_shape = abs->BuildShape();
+std::vector<int64_t> Common::BuildShape(const BaseShapePtr &base_shape) {
+  MS_EXCEPTION_IF_NULL(base_shape);
   if (base_shape->isa<abstract::NoShape>()) {
     return {};
   }
@@ -1348,11 +1347,11 @@ void DataConvert::TransformValueNodeTensorToTensor(const ValueNodePtr &value_nod
   value_node->set_value(std::make_shared<tensor::Tensor>(*tensor));
 }
 
-ValuePtr DataConvert::ValueListToValue(const ValuePtrList &values, const abstract::AbstractBasePtr &abs) {
+ValuePtr DataConvert::ValueListToValue(const ValuePtrList &values, bool is_sequence) {
   if (values.size() == kSizeZero) {
     MS_LOG(EXCEPTION) << "tensors size should not be empty!";
   }
-  if (values.size() == kSizeOne && !abs->isa<abstract::AbstractSequence>()) {
+  if (values.size() == kSizeOne && !is_sequence) {
     return values[kIndex0];
   }
   return std::make_shared<ValueTuple>(values);

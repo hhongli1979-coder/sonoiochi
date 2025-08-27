@@ -371,7 +371,7 @@ class FuncBuilder : public BpropBuilder {
   ValuePtr Add(const ValuePtr &input, const ValuePtr &other);
   void SetInputs(std::string instance_name, const std::vector<NodePtr> *inputs,
                  mindspore::HashMap<std::string, ValuePtr> *attrs_ptr);
-  ValuePtr FillZeros(const ValuePtr &value, const abstract::AbstractBasePtr &abs);
+  ValuePtr FillZeros(const ValuePtr &value, const BaseShapePtr &base_shape, const TypePtr &type);
 
  private:
   NodePtrList FlattenNode(const NodePtr &input);

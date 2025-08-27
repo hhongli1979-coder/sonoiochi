@@ -568,7 +568,8 @@ class _Grad(GradOperation_):
 
     def __call__(self, fn, weights=None, grad_position=0):
         weights_id = ''
-        if context.get_context("mode") == context.GRAPH_MODE:
+        mode = context._get_mode()
+        if mode == context.GRAPH_MODE:
             weights_id = _get_grad_weights_id(weights)
             if self.grad_fn is not None and self.fn == fn and self.grad_position == grad_position and \
                     self.weights_id == weights_id:
@@ -587,7 +588,7 @@ class _Grad(GradOperation_):
         #   In pure PYNATIVE_MODE the out layer after_grad just used to set pynative flag for inner GradOperation.
         #   In PYNATIVE_MODE calling Grad from functions decorated with 'jit', use the out layer after_grad do
         #   grad in GRAPH_MODE.
-        if context.get_context("mode") == context.GRAPH_MODE:
+        if mode == context.GRAPH_MODE:
             if self.get_by_position:
                 @jit
                 def after_grad(*args):
