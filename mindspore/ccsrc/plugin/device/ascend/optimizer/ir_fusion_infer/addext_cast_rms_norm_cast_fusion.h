@@ -17,6 +17,7 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ADDEXT_CAST_RMSNORM_CAST_FUSION_H_
 
 #include <string>
+#include <vector>
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/add_cast_rms_norm_cast_fusion.h"
 #include "include/backend/optimizer/optimizer.h"
 
@@ -30,7 +31,10 @@ class AddExtCastRmsNormCastFusion : public AddCastRmsNormCastFusion {
 
   ~AddExtCastRmsNormCastFusion() override = default;
   const BaseRef DefinePattern() const override;
+
+ private:
+  std::vector<std::string> MustExistPrimitiveName() const override;
 };
 }  // namespace opt
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ADDEXT_RMSNORM_FUSION_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ADDEXT_CAST_RMSNORM_CAST_FUSION_H_

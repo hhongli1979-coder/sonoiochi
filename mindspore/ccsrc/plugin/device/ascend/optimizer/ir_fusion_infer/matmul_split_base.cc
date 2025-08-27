@@ -28,11 +28,6 @@
 
 namespace mindspore {
 namespace opt {
-std::vector<std::string> MatmulSplitBase::MustExistPrimitiveName() const {
-  std::vector<std::string> ret = {prim::kPrimMatMul->name(), prim::kPrimSplitWithSize->name()};
-  return ret;
-}
-
 BaseRef MatmulSplitBase::GetMatmulPattern() const {
   auto input_x = std::make_shared<Var>();
   auto input_w = std::make_shared<Var>();

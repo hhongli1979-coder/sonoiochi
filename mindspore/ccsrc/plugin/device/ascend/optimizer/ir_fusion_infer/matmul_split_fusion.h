@@ -17,6 +17,7 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_IR_FUSION_INFER_MATMUL_SPLIT_FUSION_H_
 
 #include <string>
+#include <vector>
 #include "include/backend/optimizer/optimizer.h"
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/matmul_split_base.h"
 
@@ -32,6 +33,7 @@ class MatmulSplitFusion : public MatmulSplitBase {
   const AnfNodePtr Process(const FuncGraphPtr &graph, const AnfNodePtr &node, const EquivPtr &equiv) const override;
 
  private:
+  std::vector<std::string> MustExistPrimitiveName() const override;
   std::string GetFfnSplitPriName() const override;
   std::string GetQkvSplitPriName() const override;
   void SetMatmulSplitPrimitiveAttr(const PrimitivePtr &matmul_split_prim,

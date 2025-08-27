@@ -17,6 +17,7 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_IR_FUSION_INFER_MATMUL_ADDEXT_SPLIT_FUSION_H_
 
 #include <string>
+#include <vector>
 #include "include/backend/optimizer/optimizer.h"
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/matmul_split_base.h"
 
@@ -43,6 +44,9 @@ class MatmulAddExtSplitFusion : public MatmulSplitBase {
   static constexpr auto kMatmulFfnBiasSplitPrimName = "MatmulBiasSplitOut2";
   static constexpr auto kMatmulQkvBiasSplitPrimName = "MatmulBiasSplitOut3";
   static constexpr auto kWithBias = "with_bias";
+
+ private:
+  std::vector<std::string> MustExistPrimitiveName() const override;
 };
 }  // namespace opt
 }  // namespace mindspore
