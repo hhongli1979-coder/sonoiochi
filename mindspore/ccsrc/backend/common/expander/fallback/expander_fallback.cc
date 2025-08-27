@@ -126,7 +126,7 @@ AnfNodePtr GetInplaceNextUpdateState(const CNodePtr &cnode, const FuncGraphManag
 
 CNodePtrList InsertAssignForInplaceFallback(const CNodePtr &cnode, const SelectKernelFunc &select_kernel_func) {
   // %0: PrimFunc_Inplace(x, y, inplace_umonad)
-  // %1: UpdateState(inplace_umonad, %1)
+  // %1: UpdateState(inplace_umonad, %0)
   // convert to:
   // %0: PrimFunc_Inplace(x, y, inplace_umonad)
   // %1: UpdateState(inplace_umonad, %0)
