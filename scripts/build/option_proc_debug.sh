@@ -63,7 +63,7 @@ build_option_proc_a()
 build_option_proc_p()
 {
   check_on_off $OPTARG p
-  export ENABLE_PROFILE="$OPTARG"
+  #export ENABLE_PROFILE="$OPTARG"
 }
 
 build_option_proc_upper_d()
