@@ -557,11 +557,14 @@ bool CPUKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<K
 
   const auto &profiler_inst = profiler::cpu::CPUProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_inst);
+  AnfAlgo::PrintKernelTensor(inputs, kernel->fullname_with_scope() + " input ", 100);
   if (profiler_inst->GetEnableFlag() && profiler_inst->GetOpTimeFlag()) {
     auto ret = LaunchKernelWithProfiling(kernel, inputs, workspace, outputs, kernel_mod);
+    AnfAlgo::PrintKernelTensor(outputs, kernel->fullname_with_scope() + " output ", 100);
     return ret;
   }
   auto ret = DoLaunchKernel(kernel, inputs, workspace, outputs, kernel_mod);
+  AnfAlgo::PrintKernelTensor(outputs, kernel->fullname_with_scope() + " output ", 100);
   return ret;
 }
 

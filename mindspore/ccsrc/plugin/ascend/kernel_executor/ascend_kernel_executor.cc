@@ -1377,8 +1377,9 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vecto
       // skip execute TensorReport op at the end of optimzer, it is just used as a tag
       return true;
     }
-
+    AnfAlgo::PrintKernelTensor(inputs, kernel->fullname_with_scope() + " input ", 100);
     bool ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
+    AnfAlgo::PrintKernelTensor(outputs, kernel->fullname_with_scope() + " output ", 100);
     if (!ret) {
       MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
       SetUceError();
@@ -1415,7 +1416,9 @@ bool AscendKernelExecutor::LaunchKernelHP(const CNodePtr &kernel, const std::vec
       silentcheck::ascend::SilentChecker::GetInstance().ExecuteCheck(kernel_mod, inputs[0], stream);
     }
 
+    AnfAlgo::PrintKernelTensor(inputs, kernel->fullname_with_scope() + " input ", 100);
     bool ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
+    AnfAlgo::PrintKernelTensor(outputs, kernel->fullname_with_scope() + " output ", 100);
     if (!ret) {
       MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
       SetUceError();
