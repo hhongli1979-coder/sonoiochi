@@ -25,10 +25,8 @@
 #include "utils/ms_utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
-#ifndef BUILD_LITE
 #include "backend/ge_backend/runtime/actor/memory_manager_actor.h"
 #include "backend/ge_backend/utils/device_address_utils.h"
-#endif
 #include "runtime/device/res_manager/hal_res_manager.h"
 
 namespace mindspore {
@@ -201,7 +199,7 @@ size_t GetDefragMemoryStepFreq() {
   static std::once_flag init_flag;
   std::call_once(init_flag, [&]() {
     MS_LOG(INFO) << "Init defrag memory step freq.";
-    const auto &value = common::GetConfigValue(common::kAllocConf, common::kAllocDefragMemoryStepFreq);
+    const auto &value = memory::mem_pool::GetAllocConfigValue(memory::mem_pool::kAllocDefragMemoryStepFreq);
     MS_LOG(INFO) << "Config defrag memory step freq : " << value << ".";
     if (value.size() != 0) {
       std::stringstream sstream(value);
@@ -215,32 +213,6 @@ size_t GetDefragMemoryStepFreq() {
   });
 
   return defrag_memory_step_freq;
-}
-
-bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor) {
-  MS_EXCEPTION_IF_NULL(dst_device_tensor);
-  MS_EXCEPTION_IF_NULL(src_device_tensor);
-  if (src_device_tensor->GetSize() != dst_device_tensor->GetSize()) {
-    MS_LOG(INFO) << "Copy size is not equal, input size:" << src_device_tensor->GetSize()
-                 << ", output size:" << dst_device_tensor->GetSize();
-  }
-
-  // Exist the size alignment in some device, so get the min device size.
-  size_t copy_size = std::min(src_device_tensor->GetSize(), dst_device_tensor->GetSize());
-
-  if (dst_device_tensor->GetDeviceType() == src_device_tensor->GetDeviceType()) {
-    return dst_device_tensor->SyncDeviceToDevice(src_device_tensor);
-  } else if (src_device_tensor->GetDeviceType() == device::DeviceType::kCPU) {
-    // CPU device tensor copy to other device tensor.
-    return dst_device_tensor->SyncHostToDevice(copy_size, src_device_tensor->GetPtr());
-  } else if (dst_device_tensor->GetDeviceType() == device::DeviceType::kCPU) {
-    // Other device tensor copy to CPU device tensor.
-    return src_device_tensor->SyncDeviceToHost(copy_size, dst_device_tensor->GetMutablePtr());
-  } else {
-    MS_LOG(ERROR) << "Invalid device type, src device type: " << src_device_tensor->GetDeviceType()
-                  << ", dst device type: " << dst_device_tensor->GetDeviceType();
-    return false;
-  }
 }
 
 void UpdateRefCount(DeviceTensor *const device_tensor, bool is_max_ref_count) {
@@ -525,7 +497,7 @@ void UpdateDynamicShapeAndSize(tensor::Tensor *input_tensor, KernelTensorPtr ker
     kOpFormat_DEFAULT, kOpFormat_ND, kOpFormat_NCHW, kOpFormat_NHWC, kOpFormat_HWCN,
   };
   if (kNormalFormat.find(device_format) != kNormalFormat.end()) {
-    auto tensor_data_size = input_tensor->data().nbytes();
+    auto tensor_data_size = input_tensor->DataNBytes();
     MS_LOG(DEBUG) << "Set device address:" << device_tensor << " size from:" << device_tensor->GetSize()
                   << " to:" << tensor_data_size;
     device_tensor->SetSize(tensor_data_size);

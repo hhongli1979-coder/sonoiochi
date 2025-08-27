@@ -31,7 +31,7 @@
 #include "utils/dlopen_macro.h"
 #include "utils/log_adapter.h"
 
-#include "include/common/utils/anfalgo.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 #include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
@@ -48,18 +48,18 @@ class ASCEND_RES_MANAGER_EXPORT AscendVmmAdapter {
   }
 
   AscendVmmAdapter() {
-    auto align_size = common::GetAllocConfigValue(common::kAllocVmmAlignSize);
+    auto align_size = memory::mem_pool::GetAllocConfigValue(memory::mem_pool::kAllocVmmAlignSize);
     if (align_size.empty()) {
-      kVmmAlignSize = kDefaultAlignSize;
+      vmm_align_size_ = kDefaultAlignSize;
     } else {
-      kVmmAlignSize = StringToMB(align_size) * kMB;
-      if (kVmmAlignSize % kDefaultAlignSize != 0) {
-        MS_LOG(EXCEPTION) << "VMM align size must be multiple of 2MB, but got " << kVmmAlignSize;
+      vmm_align_size_ = StringToMB(align_size) * kMB;
+      if (vmm_align_size_ % kDefaultAlignSize != 0) {
+        MS_LOG(EXCEPTION) << "VMM align size must be multiple of 2MB, but got " << vmm_align_size_;
       }
     }
-    MS_LOG(INFO) << "VMM align size is " << kVmmAlignSize;
+    MS_LOG(INFO) << "VMM align size is " << vmm_align_size_;
   }
-  ~AscendVmmAdapter();
+  ~AscendVmmAdapter() = default;
 
  public:
   size_t GetRoundUpAlignSize(size_t input_size) const;
@@ -69,7 +69,7 @@ class ASCEND_RES_MANAGER_EXPORT AscendVmmAdapter {
   size_t AllocDeviceMem(size_t size, DeviceMemPtr *addr);
   size_t MmapDeviceMem(const size_t size, const DeviceMemPtr addr, const size_t max_size);
   size_t EagerFreeDeviceMem(const DeviceMemPtr addr, const size_t size);
-  size_t GetAllocatedSize() { return physical_handle_size_ * kVmmAlignSize; }
+  size_t GetAllocatedSize() { return physical_handle_size_ * vmm_align_size_; }
 
   size_t EmptyCache();
 
@@ -82,7 +82,7 @@ class ASCEND_RES_MANAGER_EXPORT AscendVmmAdapter {
   static const bool IsVmmEnabled() {
     auto ctx = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ctx);
-    if (common::AnfAlgo::IsBackendGe() && IsDisableGeKernel()) {
+    if (AnfAlgo::IsBackendGe() && IsDisableGeKernel()) {
       MS_LOG(INFO) << "Jit level is O2, vmm is disabled.";
       return false;
     }
@@ -92,12 +92,12 @@ class ASCEND_RES_MANAGER_EXPORT AscendVmmAdapter {
       return false;
     }
 
-    if (common::IsEnableAllocConfig(common::kAllocEnableVmm)) {
+    if (memory::mem_pool::IsEnableAllocConfig(memory::mem_pool::kAllocEnableVmm)) {
       MS_LOG(INFO) << "VMM is explicitly enabled.";
       return true;
     }
 
-    if (common::IsDisableAllocConfig(common::kAllocEnableVmm)) {
+    if (memory::mem_pool::IsDisableAllocConfig(memory::mem_pool::kAllocEnableVmm)) {
       MS_LOG(INFO) << "VMM is explicitly disabled.";
       return false;
     }
@@ -117,7 +117,7 @@ class ASCEND_RES_MANAGER_EXPORT AscendVmmAdapter {
   }
 
  private:
-  uint64_t kVmmAlignSize;
+  uint64_t vmm_align_size_;
   DeviceMemPtr FindVmmSegment(const DeviceMemPtr addr);
   size_t GetHandleSize(size_t input_size);
   std::atomic<size_t> physical_handle_size_{0};

@@ -28,6 +28,7 @@
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "utils/hash_map.h"
+#include "ir/tensor_new.h"
 #include "ir/func_graph.h"
 #include "ir/func_graph_cloner.h"
 #include "frontend/operator/ops.h"
@@ -149,10 +150,10 @@ void RunSwitchNodeReplace(const FuncGraphManagerPtr &manager, std::vector<std::p
     if (IsPrimitiveCNode(item.second, prim::kPrimReturn)) {
       func_graph->set_output(item.second->cast<CNodePtr>()->input(1));
     } else if (!manager->Replace(item.first, item.second)) {
-      constexpr auto kDebugStrDepth = 2;
       MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, item.first)
-        << "TransformGraphDependNode replace node failed original:" << item.first->DebugString(kDebugStrDepth)
-        << " to new: " << item.second->DebugString(kDebugStrDepth);
+        << "TransformGraphDependNode replace node failed original:"
+        << item.first->DebugString(AnfNode::DebugStringLevel::kLevel2)
+        << " to new: " << item.second->DebugString(AnfNode::DebugStringLevel::kLevel2);
     }
   }
 }
@@ -276,7 +277,7 @@ inline void ResetSharedOp() {
 
 tensor::TensorPtr ConstData() {
   std::vector<int64_t> shp = {1};
-  tensor::TensorPtr const_data = std::make_shared<tensor::Tensor>(kInt64->type_id(), shp);
+  tensor::TensorPtr const_data = tensor::from_spec(kInt64->type_id(), shp, device::DeviceType::kCPU);
   auto *val = static_cast<int64_t *>(const_data->data_c());
   *val = 0;
   return const_data;

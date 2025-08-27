@@ -20,7 +20,6 @@
 #include <list>
 #include <algorithm>
 #include <string>
-#include "include/common/utils/anfalgo.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/other_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
@@ -64,6 +63,9 @@ bool is_first_receive(const AnfNodePtr &node) {
   if (IsPrimitiveCNode(node, prim::kPrimReceive)) {
     auto recv_node = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(recv_node);
+    if (recv_node->HasPrimalAttr(PIPELINE_PARAM)) {
+      return false;
+    }
     if (recv_node->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
       return false;
     }
@@ -89,7 +91,7 @@ bool is_first_receive(const AnfNodePtr &node) {
 void OverlapOptShardInPipeline(const FuncGraphPtr &graph) {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  static const bool is_enable_ge = common::AnfAlgo::IsBackendGe();
+  static const bool is_enable_ge = context->GetBackend() == "GE";
   if (is_enable_ge) {
     return;
   }

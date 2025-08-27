@@ -30,11 +30,12 @@
 #include <future>
 #include <memory>
 #include <cstdint>
+#include "utils/anf_utils.h"
 #include "utils/ms_context.h"
 #include "utils/device_manager_conf.h"
 #include "utils/distributed_meta.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
-#include "include/backend/distributed/collective/collect_hccl_init_info.h"
+#include "include/common/runtime_conf/runtime_env.h"
 #include "distributed/persistent/storage/json_utils.h"
 #include "runtime/collective/collective_communication_lib.h"
 #include "runtime/collective/dummy_collective_communication_lib.h"
@@ -193,10 +194,6 @@ bool CollectiveManager::Initialize() {
     return InitializeDummyCommLib();
   }
 
-  if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode && !need_host_collective_) {
-    MS_LOG(EXCEPTION) << "Ranktable startup method doesn't support pynative mode. Please switch to msrun method.";
-  }
-
   // Initialize real collective libs.
   if (!need_host_collective_) {
     RETURN_IF_FALSE_WITH_LOG(InitDeviceCommLib(), "Failed to initialize device communication library.");
@@ -343,7 +340,7 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
                                                  const std::vector<uint32_t> &group_ranks, const GroupOptions &config) {
   PROF_START(distributed_create_group);
   MS_LOG(WARNING) << "Start to create communication group: " << group_name << " " << group_ranks
-                  << ", async: " << config.async << ", submit_now: " << config.submit_now;
+                  << ", async: " << config.async;
   if (std::find(group_ranks.begin(), group_ranks.end(), global_rank_id_) == group_ranks.end()) {
     MS_LOG(WARNING) << "This rank: " << global_rank_id_ << " is not in the group ranks: " << group_ranks
                     << ". This may cause some exception when initializing the group.";
@@ -397,17 +394,12 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
     MS_LOG(WARNING) << "This group's communicator is async created " << group_name;
     return true;
   } else {
-    // Normally this key is set to false by step_parallel pass for setting hccl buffer size feature.
-    if (!config.submit_now) {
-      CollectHcclInitInfo::GetInstance()->SetInitOrder(group_name);
-    } else {
-      // To ensure the initialization order of async and sync created communicators, we invoke submit and wait methods
-      // for sync ones.
-      SubmitCreateDeviceCommTask(group_name);
-      if (!WaitCommInitDone(group_name)) {
-        MS_LOG(EXCEPTION) << "Failed to wait for communicator of " << group_name
-                          << " init done. Please check ERROR log above.";
-      }
+    // To ensure the initialization order of async and sync created communicators, we invoke submit and wait methods
+    // for sync ones.
+    SubmitCreateDeviceCommTask(group_name);
+    if (!WaitCommInitDone(group_name)) {
+      MS_LOG(EXCEPTION) << "Failed to wait for communicator of " << group_name
+                        << " init done. Please check ERROR log above.";
     }
   }
 
@@ -730,9 +722,9 @@ std::string VectorToString(const std::vector<int> &vec) {
 }
 
 void ParseEnvCpuAffinity(const uint32_t &global_rank_id, const uint32_t &local_rank_id) {
-  const auto &cpu_affinity_list = common::GetConfigValue(common::kRuntimeConf, common::kRuntimeCpuAffinityList);
-  const auto &cpu_affinity_module = common::GetConfigValue(common::kRuntimeConf, common::kRuntimeCpuAffinityMoudule);
-  const auto &actor_thread_fix_bind = common::GetConfigValue(common::kRuntimeConf, common::kRuntimeActorThreadFixBind);
+  const auto &cpu_affinity_list = runtime::GetRuntimeConfigValue(runtime::kRuntimeCpuAffinityList);
+  const auto &cpu_affinity_module = runtime::GetRuntimeConfigValue(runtime::kRuntimeCpuAffinityMoudule);
+  const auto &actor_thread_fix_bind = runtime::GetRuntimeConfigValue(runtime::kRuntimeActorThreadFixBind);
   std::vector<int> rank_core_reserved;
   if (cpu_affinity_list.empty()) {
     return;
@@ -835,6 +827,7 @@ bool CollectiveManager::AssignLocalRank() {
   MS_LOG(INFO) << "The env 'DEVICE_ID' assigned for this process is: " << common::GetEnv("DEVICE_ID");
   common::SetEnv("RANK_ID", std::to_string(global_rank_id_).c_str());
   common::SetEnv("RANK_SIZE", std::to_string(global_rank_size_).c_str());
+  DeviceManagerConf::GetInstance()->distributed_refresh_device_id(local_rank_id_);
   // When starting with msrun and adding argument '--rank_table_file', device_id of ms_context will be set from env
   // "DEVICE_ID"; here env "DEVICE_ID" is not equal to "local_rank_id_".
   if (!common::GetEnv("RANK_TABLE_FILE").empty()) {
@@ -966,17 +959,9 @@ void CollectiveManager::SetGlobalCommInfo(CommunicationGroupPtr group, const std
 
 bool CollectiveManager::CreateDeviceCommunicator(const std::string &group_name, const int32_t buffsize) {
   MS_LOG(INFO) << "Create device communicator for " << group_name;
-
-  // When this is ascend platform, set buffersize for HCCL communicator.
-  std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (device_type == kAscendDevice) {
-    SetCommBuffSize(group_name, buffsize);
-  }
-
   MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
   CommunicationGroupPtr group = device_comm_lib_instance_->GetGroup(group_name);
-  if (group_name.compare(kIndex0, kSizeFour, kPlatFormMccl) == 0 &&
-      MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+  if (group_name.compare(kIndex0, kSizeFour, kPlatFormMccl) == 0) {
     group = host_comm_lib_instance_->GetGroup(group_name);
     MS_LOG(INFO) << "Begin to Create mccl group " << group_name;
   }
@@ -1064,7 +1049,7 @@ bool CollectiveManager::IsAsyncInitGlobalComm() {
   // 5.This NOT using mpirun. OpenMPI has hanging issues when invoking its interfaces in multiple threads.
   // 6.This is Ascend platform. For early version, we only support to create global comm group for Ascend by default.
   // Otherwise user should control whether using async manner.
-  const auto &is_async_str = common::GetConfigValue(common::kRuntimeConf, common::kRuntimeAsyncInitComm);
+  const auto &is_async_str = runtime::GetRuntimeConfigValue(runtime::kRuntimeAsyncInitComm);
   bool async_conf = (is_async_str != "false" && is_async_str != "False");
   bool is_graph = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode;
   bool use_rank_table = !common::GetEnv("RANK_TABLE_FILE").empty();
@@ -1139,30 +1124,6 @@ void CollectiveManager::SubmitCreateDeviceCommTask(const std::string &group_name
   task_queue_blocker_.notify_one();
   MS_LOG(INFO) << "Submit init communicator task for " << group_name
                << ". Call 'WaitCommInitDone' later to wait initialization to be done.";
-}
-
-void CollectiveManager::SetCommBuffSize(const std::string &group_name, const int32_t buffsize) {
-  auto instance = CollectHcclInitInfo::GetInstance();
-  uint32_t res = 200;
-  if (buffsize > 0) {
-    res = buffsize;
-  } else {
-    static std::string hccl_buffer_size_env = common::GetEnv("HCCL_BUFFSIZE");
-    if (!hccl_buffer_size_env.empty()) {
-      MS_LOG(INFO) << "The hccl buff size is: " << hccl_buffer_size_env;
-      int default_size = 0;
-      try {
-        default_size = stoi(hccl_buffer_size_env);
-      } catch (const std::exception &e) {
-        MS_LOG(EXCEPTION) << "Invalid argument: " << e.what() << " when parse " << hccl_buffer_size_env;
-      }
-      if (default_size < 0) {
-        MS_LOG(EXCEPTION) << "the value of `HCCL_BUFFSIZE` must be greater than zero.";
-      }
-      res = default_size;
-    }
-  }
-  instance->SetBuffsize(group_name, res);
 }
 
 void CollectiveManager::RunInitCommTasks() {

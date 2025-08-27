@@ -29,8 +29,10 @@
 #include "include/common/utils/utils.h"
 #include "include/common/debug/draw.h"
 #include "include/common/debug/anf_ir_dump.h"
+#include "include/common/runtime_conf/runtime_env.h"
 #include "abstract/abstract_value.h"
 #include "include/backend/kernel_graph.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/ms_device_shape_transfer.h"
 #include "backend/ge_backend/utils/device_address_utils.h"
 #include "backend/ge_backend/executor/ge_memory_allocator.h"
@@ -38,7 +40,7 @@
 #include "runtime/device/res_manager/hal_res_manager.h"
 #include "plugin/res_manager/ascend/ascend_res_manager.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_memory_adapter.h"
-#include "plugin/res_manager/ascend/ascend_device_address/ascend_device_address.h"
+#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "ge/ge_graph_compile_summary.h"
 #include "op_proto/inc/array_ops.h"
@@ -48,6 +50,7 @@
 #include "utils/singleton.h"
 #include "plugin/res_manager/ascend/op_adapter/op_adapter_map.h"
 #include "backend/ge_backend/pass/ge_backend_optimization.h"
+#include "mindspore/core/include/ir/tensor_new.h"
 
 namespace mindspore {
 namespace backend {
@@ -254,9 +257,23 @@ void SetOutput(GeDeviceResManagerPtr res_manager, GeTensor *ge_output, const Anf
     }
     output_addr->set_from_mem_pool(true);
     output_addr->set_ptr(mem);
-    auto *ascend_addr = dynamic_cast<device::ascend::AscendDeviceAddress *>(output_addr.get());
+    auto *ascend_addr = output_addr.get();
     MS_EXCEPTION_IF_NULL(ascend_addr);
-    ascend_addr->SyncHostToDevice(size, ge_data);
+    ascend_addr->SetDeviceType(device::DeviceType::kAscend);
+    auto tensor = tensor::from_spec(ascend_addr->type_id(), ascend_addr->GetShapeVector(), device::DeviceType::kCPU);
+    MS_EXCEPTION_IF_NULL(tensor);
+    MS_EXCEPTION_IF_NULL(tensor->device_address());
+    auto tmp_ptr = tensor->device_address()->GetMutablePtr();
+    auto tmp_device_address = dynamic_cast<device::DeviceAddress *>(tensor->device_address().get());
+    MS_EXCEPTION_IF_NULL(tmp_device_address);
+    tmp_device_address->set_ptr(ge_data);
+    tmp_device_address->SetSize(size);
+    tmp_device_address->set_format(ascend_addr->format());
+    if (!device::ascend::AscendStreamMng::GetInstance().SyncAllStreams()) {
+      MS_LOG(ERROR) << "Failed to sync all stream.";
+    }
+    SyncCopy(output_addr, tensor->device_address(), ascend_addr->stream_id());
+    tmp_device_address->set_ptr(tmp_ptr);
   }
   // Update shape in kernel tensor.
   const auto &kernel_tensor = AnfAlgo::GetOutputKernelTensor(output_node, idx, false);
@@ -750,7 +767,7 @@ void GeGraphExecutor::AllocGEFixMemory() const {
       MS_LOG(INFO) << "GE fixed memory size == 0, skip update GE fixed memory.";
       return Status::SUCCESS;
     }
-    if (common::IsEnableRuntimeConfig(common::kRuntimeMemoryStat)) {
+    if (runtime::IsEnableRuntimeConfig(runtime::kRuntimeMemoryStat)) {
       std::cout << "[MS_RUNTIME_PROF]"
                 << "Update GE fixed memory, graph name: " << options.name << ", is_refreshable: " << is_refreshable
                 << ", size: " << size << ", memory: " << memory << std::endl;
@@ -959,7 +976,7 @@ bool GeGraphExecutor::RunGraphRefModeInnner(const FuncGraphPtr &graph, const std
   }
 
   bool is_dynamic_shape = kg->is_dynamic_shape();
-  if (IsMemoryPoolRecycle() && !is_dynamic_shape) {
+  if (memory::mem_pool::IsMemoryPoolRecycle() && !is_dynamic_shape) {
     auto max_static_memory_size = ge_res_manager_->GetMaxUsedMemorySize();
     auto feature_memory_size = ge_message_manager_.GetFeatureMemory(graph_name);
     if (feature_memory_size != 0) {

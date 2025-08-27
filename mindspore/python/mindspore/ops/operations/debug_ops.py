@@ -309,6 +309,8 @@ class TensorDump(Primitive):
         """Initialize TensorDump."""
         if security.enable_security():
             raise ValueError('The TensorDump is not supported, please without `-s on` and recompile source.')
+        if input_output not in ['in', 'out']:
+            raise ValueError(f"The 'input_output' argument should be one of ['in', 'out'], but got: {input_output}")
         self.add_prim_attr("side_effect_io", True)
         self.add_prim_attr("channel_name", "ms_tensor_dump")
 
@@ -501,13 +503,11 @@ class DumpGradient(Primitive):
     def __init__(self):
         pass
 
-    def _dump_hook(self, dout):
-        P.TensorDump()(self.bwd_dump_path, dout)
-        return dout
-
     def __call__(self, path, x, input_output):
-        self.bwd_dump_path = path
-        x = P.InsertGradientOf(self._dump_hook)(x)
+        def _dump_hook(dout):
+            P.TensorDump()(path, dout)
+            return dout
+        x = P.InsertGradientOf(_dump_hook)(x)
         return x
 
 

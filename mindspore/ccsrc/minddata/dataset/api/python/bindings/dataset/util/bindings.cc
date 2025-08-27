@@ -13,6 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+#include <memory>
+#include <string>
+#include <vector>
+
 #include "pybind11/numpy.h"
 #include "pybind11/pybind11.h"
 
@@ -57,6 +62,11 @@ PYBIND_REGISTER(SharedMemory, 0, ([](const py::module *m) {
                       return shared_memory.Size();
                     });
                 }));
+
+PYBIND_REGISTER(ReleaseShmAndMsgByWorkerPIDs, 0, ([](py::module *m) {
+                  (void)m->def("release_shm_and_msg_by_worker_pids",
+                               ([](const std::vector<int> &pids) { ReleaseShmAndMsgByWorkerPIDs(pids); }));
+                }));
 #endif
 
 PYBIND_REGISTER(RegisterWorkerHandlers, 0, ([](py::module *m) {
@@ -65,11 +75,17 @@ PYBIND_REGISTER(RegisterWorkerHandlers, 0, ([](py::module *m) {
 
 PYBIND_REGISTER(RegisterWorkerPIDs, 0, ([](py::module *m) {
                   (void)m->def("register_worker_pids",
-                               ([](int64_t id, const std::set<int> &pids) { RegisterWorkerPIDs(id, pids); }));
+                               ([](int64_t id, const std::vector<int> &pids) { RegisterWorkerPIDs(id, pids); }));
                 }));
 
 PYBIND_REGISTER(DeregisterWorkerPIDs, 0, ([](py::module *m) {
                   (void)m->def("deregister_worker_pids", ([](int64_t id) { DeregisterWorkerPIDs(id); }));
+                }));
+
+PYBIND_REGISTER(RegisterShmIDAndMsgID, 0, ([](py::module *m) {
+                  (void)m->def("register_shm_id_and_msg_id", ([](std::string pid, int32_t shm_id, int32_t msg_id) {
+                                 RegisterShmIDAndMsgID(pid, shm_id, msg_id);
+                               }));
                 }));
 }  // namespace dataset
 }  // namespace mindspore

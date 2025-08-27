@@ -34,6 +34,7 @@
 #include "utils/log_adapter.h"
 #include "ir/tensor.h"
 #include "include/common/utils/ms_device_shape_transfer.h"
+#include "include/common/runtime_conf/runtime_env.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
@@ -490,6 +491,8 @@ bool EnableAsyncInfer();
 
 bool EnableTraceMemory();
 
+void ResetPipelineStatus();
+void ResetTraceMemoryStatus();
 void ResetPipelineAndTraceMemoryStatus();
 
 // Kernel by kernel sub graph execute mode need not send actor message by kernel actor, just launch all kernels in
@@ -507,15 +510,22 @@ bool EnableRuntimePipeline();
 
 bool EnableParallelDispatchKernel();
 
+inline bool EnableRuntimeNewPipeline() {
+  static bool disable_new_pipeline = runtime::IsDisableRuntimeConfig(runtime::kRuntimeNewPipeline);
+  return !disable_new_pipeline;
+}
+
 // If enable async launch kernel, wait all kernels launch task finish.
 // If enable infer->resize->launch pipeline, also wait all infer, resize and launch task finish.
 bool WaitRuntimePipelineFinish(const OpContext<KernelTensor> *context, const std::string &name,
                                bool wait_kernel_launch_finish = true);
 
+bool SyncAllStreamForDeviceAddress(const DeviceTensorPtr &device_tensor);
 size_t GetDefragMemoryStepFreq();
 
-// Copy data from src_device_tensor to dst_device_tensor.
-bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor);
+// Use async copy should use callback to avoid src device tenor released.
+bool AsyncCopyForParameter(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor,
+                           size_t stream_id = SIZE_MAX);
 
 void FreeMemoryByDeviceContext(DeviceTensor *const device_tensor, const DeviceContext *device_context);
 // The memory free for the pynative bprop graph which is managed by the value node.
@@ -546,7 +556,7 @@ bool IsInferPhase(const std::string &phase);
 TensorPtr FetchInputTensorByArg(const VectorRef &args, size_t arg_index, const KernelWithIndex &front_node);
 KernelTensorPtr FetchParameter(const std::pair<KernelWithIndex, size_t> &parameter_index, const AID &from_aid,
                                bool is_first_user = true, size_t stream_id = SIZE_MAX,
-                               bool enable_parallel_dispath = false);
+                               bool enable_parallel_dispath = false, bool *has_h2d_copy = nullptr);
 bool IsEmptySequenceTensor(tensor::Tensor *tensor);
 size_t FetchInputTensorIndex(const KernelWithIndex &front_node);
 

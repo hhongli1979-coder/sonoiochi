@@ -17,7 +17,6 @@
 #include "kernel/cpu/check_numerics_cpu_kernel.h"
 #include <cmath>
 #include "abstract/utils.h"
-#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
@@ -64,8 +63,8 @@ void CheckNumericsCpuKernelMod::CheckNanOrInf(T value) const {
 template <typename T>
 void CheckNumericsCpuKernelMod::LaunchKernelFloat(const std::vector<KernelTensor *> &inputs,
                                                   const std::vector<kernel::KernelTensor *> &outputs) {
-  T *input = reinterpret_cast<T *>(inputs[0]->device_ptr());
-  auto *output = reinterpret_cast<T *>(outputs[0]->device_ptr());
+  T *input = GetDeviceAddress<T>(inputs, kIndex0);
+  auto *output = GetDeviceAddress<T>(outputs, kIndex0);
   size_t elem_num = inputs[0]->size() / sizeof(T);
 
   auto task = [&](size_t start, size_t end) {

@@ -16,6 +16,7 @@
 
 #include "runtime/graph_scheduler/actor/control_flow/condition_switch_runner.h"
 #include "runtime/graph_scheduler/actor/control_flow/condition_gather_runner.h"
+#include "runtime/graph_scheduler/pipeline/runtime_pipeline.h"
 
 namespace mindspore {
 namespace runtime {
@@ -33,7 +34,7 @@ ConditionSwitchRunner::ConditionSwitchRunner(const std::string &name, const CNod
 
 void ConditionSwitchRunner::Init() {
   // Check device contexts number.
-  if (device_contexts_.size() != device::kDeviceContextsNumOne) {
+  if (device_contexts_.size() != runtime::kDeviceContextsNumOne) {
     MS_LOG(EXCEPTION) << "The device contexts number is wrong.";
   }
   MS_EXCEPTION_IF_NULL(device_contexts_[0]);
@@ -103,10 +104,6 @@ void ConditionSwitchRunner::UpdateRefDeviceAddress(OpContext<KernelTensor> *cons
     auto output_device_tensor = output_kernel_tensors_[i]->device_address().get();
     MS_EXCEPTION_IF_NULL(output_device_tensor);
     output_device_tensor->set_pointer_ref_count(input_device_tensor->pointer_ref_count());
-    if (input_kernel_tensors_[i + 1]->heterogeneous_info() != nullptr) {
-      output_kernel_tensors_[i]->set_heterogeneous_info(std::make_shared<HeterogeneousInfo>());
-      *(output_kernel_tensors_[i]->heterogeneous_info()) = *(input_kernel_tensors_[i + 1]->heterogeneous_info());
-    }
     output_device_tensor->IncreaseNewRefCount(GetAID().Name());
     MS_LOG(DEBUG) << "Actor:" << GetAID() << " increase new ref count:" << output_device_tensor->new_ref_count()
                   << " and set ref kernel tensor:" << output_kernel_tensors_[i]->ToString()
@@ -117,12 +114,25 @@ void ConditionSwitchRunner::UpdateRefDeviceAddress(OpContext<KernelTensor> *cons
 void ConditionSwitchRunner::ExecuteInferShapeTask(OpContext<KernelTensor> *const context, bool high_perf) {
   MS_EXCEPTION_IF_NULL(kernel_);
   MS_LOG(DEBUG) << "Begin InferShape for kernel: " << kernel_->fullname_with_scope();
-  Async(kernel_async_resize_aid_, &KernelAsyncResizeActor::ResizeKernelModV2, context, this, high_perf);
+
+  if (EnableRuntimeNewPipeline()) {
+    auto resize_task = [context, this, high_perf]() {
+      KernelAsyncResizeActor::GetInstance()->ResizeKernelModV2(context, this, high_perf);
+    };
+    RuntimePipeline::GetInstance().resize_queue()->Push(std::move(resize_task));
+  } else {
+    Async(kernel_async_resize_aid_, &KernelAsyncResizeActor::ResizeKernelModV2, context, this, high_perf);
+  }
   MS_LOG(DEBUG) << "End InferShape for kernel: " << kernel_->fullname_with_scope();
 }
 
 void ConditionSwitchRunner::ExecuteResizeKernelModTask(OpContext<KernelTensor> *const context, bool) {
-  Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernelV2, context, this);
+  if (EnableRuntimeNewPipeline()) {
+    auto launch_task = [context, this]() { KernelAsyncLaunchActor::GetInstance()->LaunchKernelV2(context, this); };
+    RuntimePipeline::GetInstance().launch_queue()->Push(std::move(launch_task));
+  } else {
+    Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernelV2, context, this);
+  }
 }
 
 void ConditionSwitchRunner::UpdateMemoryFreeList(OpContext<KernelTensor> *const context) {

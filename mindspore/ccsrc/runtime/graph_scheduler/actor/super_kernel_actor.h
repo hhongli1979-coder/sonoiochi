@@ -95,6 +95,10 @@ class SuperKernelActor : public DebugAwareActor {
   const std::vector<KernelRunnerPtr> &kernel_actors() const { return kernel_actors_; }
   const std::vector<size_t> &input_param_static_use_cnt() const { return input_params_use_cnt_; }
   const std::vector<bool> &is_input_used() const { return is_input_used_; }
+
+  bool LaunchKernel(OpContext<KernelTensor> *const context, const KernelRunnerPtr &kernel_actor, bool hp_mode,
+                    bool sync_run = false);
+
   bool enable_kbk_sub_graph_execute() const { return enable_kbk_sub_graph_execute_; }
 
   bool enable_inline_control_flow() const { return enable_inline_control_flow_; }
@@ -132,6 +136,8 @@ class SuperKernelActor : public DebugAwareActor {
   // Collect conditions at compilation and execution phase to judge whether running with high performance mode.
   bool IsHighPerfModeAtComp();
   bool IsHighPerfModeAtExec();
+  // Reset state for UCE, ARF.
+  void ResetState(OpContext<KernelTensor> *const context) override;
 
  protected:
   void Init() override;
@@ -153,6 +159,8 @@ class SuperKernelActor : public DebugAwareActor {
   // Generate and initialize all kernel actors by execution order of graph_ for kerkel by kernl execute a sub garph
   // mode.
   void BuildKernelActors();
+  // Generate KernelRunner for each Kernel if need.
+  void GenerateKernelRunners();
   KernelRunnerPtr BuildInnerControlFlowActor(const CNodePtr &kernel, const DeviceContext *device_context,
                                              GraphExecutionStrategy strategy, const std::set<size_t> &ref_input_indexes,
                                              const std::set<size_t> &ref_output_indexes);
@@ -190,7 +198,13 @@ class SuperKernelActor : public DebugAwareActor {
                            const KernelRunnerPtr &kernel_actor);
 
   // Launch all kernels by execution order in kernel graph: graph_.
-  bool LaunchAllKernels(OpContext<KernelTensor> *const context);
+  bool LaunchAllKernels(OpContext<KernelTensor> *const context, bool hp_mode);
+
+  // Async launch a kernel by debug mode or high performance mode.
+  void AsyncLaunchKernelByCondition(OpContext<KernelTensor> *const context, KernelRunner *kernel_actor, bool hp_mode);
+
+  // Sync dispatch a kernel, including infer/resize/launch.
+  void SyncDispatchKernel(OpContext<KernelTensor> *const context, KernelRunner *kernel_actor, bool hp_mode);
 
   void TrackInputMemory();
 
@@ -228,7 +242,7 @@ class SuperKernelActor : public DebugAwareActor {
   std::vector<bool> is_parameters_need_copy_;
 
   // Record the address map of ref node to copy back when running finished.
-  std::map<DeviceAddress *, DeviceAddress *> ref_node_addr_map_;
+  std::map<device::DeviceAddressPtr, device::DeviceAddressPtr> ref_node_addr_map_;
 
   // The received input device type and format may be different from the formal parameter in the control flow scenarios,
   // so it needs to be copied from the input data to real data that graph launch needs.
@@ -274,6 +288,9 @@ class SuperKernelActor : public DebugAwareActor {
   std::vector<std::vector<KernelRunnerPtr>> parallel_launch_kernels_;
   std::vector<KernelRunnerPtr> serial_launch_kernels_;
   HashMap<KernelRunner *, std::vector<DeviceEventPtr>> serial_launch_kernels_to_events_;
+
+  bool enable_capture_graph_{false};
+  static bool already_allocate_trace_memory_;
 
   static size_t parallel_dispatch_num_;
   static size_t parallel_slice_num_;

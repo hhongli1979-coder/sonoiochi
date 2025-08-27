@@ -16,10 +16,10 @@
 
 #include "plugin/device/ascend/kernel/host/dynamic_shape_kernel.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "runtime/device/kernel_runtime_manager.h"
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
+#include "kernel/ascend/acl_ir/op_api_util.h"
 
 namespace mindspore {
 namespace kernel {
@@ -36,14 +36,14 @@ void TensorShapeKernelMod::Execute(const std::vector<KernelTensor *> &inputs,
 
   auto shape = inputs[0]->GetShapeVector();
   auto size = shape.size() > 0 ? shape.size() * sizeof(shape[0]) : 0;
-  if (device::GetDeviceTypeByName(outputs[0]->device_name()) == device::DeviceType::kCPU) {
+  if (outputs[0]->GetDeviceType() == device::DeviceType::kCPU) {
     auto ret = memcpy_s(outputs[0]->GetHostData()->addr, outputs[0]->size(), shape.data(), LongToSize(size));
     if (ret != EOK) {
       MS_LOG(EXCEPTION) << "Execute TensorShapeKernel memcpy_s failed!";
     }
   } else {
     // cppcheck-suppress unreadVariable
-    auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
+    auto lock = device::ascend::AclUtil::LockRuntime(stream_ptr);
     // Memcpy needs to be synchronized first, if tensor data is from numpy.
     if (!device::ascend::AscendStreamMng::GetInstance().SyncStream(stream_ptr)) {
       MS_EXCEPTION(DeviceProcessError) << "Sync stream error!";

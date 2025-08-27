@@ -16,6 +16,21 @@
 from __future__ import absolute_import
 import weakref
 from mindspore._c_expression import TensorPy as Tensor_
+from mindspore._check_jit_forbidden_api import jit_forbidden_register
+
+
+# Global variable to mark the `Parameter` hook and `Cell` hook version
+_HOOK_VERSION = 0
+
+
+def _update_hook_version():
+    global _HOOK_VERSION
+    _HOOK_VERSION += 1
+
+
+def _hook_version():
+    global _HOOK_VERSION
+    return _HOOK_VERSION
 
 
 class _TensorHookHandle:
@@ -31,8 +46,9 @@ class _TensorHookHandle:
 
     def __init__(self, tensor):
         self.id = None
-        self.tensor_ref = weakref.ref(tensor)
+        self.tensor_weakref = weakref.ref(tensor)
 
+    @jit_forbidden_register
     def remove(self):
         """
         Remove the tensor hook function, which corresponds to this '_TensorHookHandle' object.
@@ -67,9 +83,9 @@ class _TensorHookHandle:
         """
         if self.id is not None:
             Tensor_.remove_hook(self.id)
-            tensor = self.tensor_ref()
+            tensor = self.tensor_weakref()
             if tensor is not None:
-                tensor._remove_hook() # pylint:disable=protected-access
+                tensor._remove_hook()  # pylint:disable=protected-access
 
 
 class HookHandle:
@@ -99,6 +115,7 @@ class HookHandle:
             if extra_dict is not None:
                 self.extra_dict_ref = weakref.ref(extra_dict)
 
+    @jit_forbidden_register
     def remove(self):
         """
         Remove the cell hook function, which corresponds to this 'HookHandle' object.
@@ -145,6 +162,8 @@ class HookHandle:
             (Tensor(shape=[1], dtype=Float32, value= [ 2.00000000e+00]), Tensor(shape=[1], dtype=Float32,
             value= [ 2.00000000e+00]))
         """
+        _update_hook_version()  # pylint:disable=protected-access
+
         if self.hook_dict_ref is not None:
             hook_dict = self.hook_dict_ref()
             if hook_dict is not None and self.handle_id in hook_dict:

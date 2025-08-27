@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2021-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -190,6 +190,44 @@ void DumpAbstractActor(const AbstractActor *actor, std::ofstream &ofs) {
   }
 }
 
+void DumpAbstractActorV2(const KernelRunner *actor, std::ofstream &ofs) {
+  MS_EXCEPTION_IF_NULL(actor);
+  // Dump device context.
+  if (actor->device_contexts().size() > 0) {
+    ofs << "\t\tdevice_contexts:" << actor->device_contexts().size() << "\n ";
+    for (const auto &device_context : actor->device_contexts()) {
+      if (device_context == nullptr) {
+        ofs << "\t\t\tdevice_context:" << device_context << "\n";
+        continue;
+      }
+      ofs << "\t\t\tdevice_context:" << device_context->device_context_key().ToString() << "\n";
+    }
+  }
+
+  // Dump device tensor store.
+  if (actor->device_tensor_store_keys().size() > 0) {
+    ofs << "\t\tdevice_tensor_store_keys:" << actor->device_tensor_store_keys().size() << "\n ";
+    for (const auto &device_tensor_store_key : actor->device_tensor_store_keys()) {
+      MS_EXCEPTION_IF_NULL(device_tensor_store_key.second);
+      ofs << "\t\t\tto_input_index:" << device_tensor_store_key.first
+          << "\tfrom_node_name:" << device_tensor_store_key.second->fullname_with_scope()
+          << ", debug_name: " << device_tensor_store_key.second->DebugString() << "\n";
+    }
+  }
+
+  // Dump parameter store.
+  if (actor->parameter_indexs().size() > 0) {
+    ofs << "\t\tparameter index:" << actor->parameter_indexs().size() << "\n ";
+    for (const auto &parameter_index : actor->parameter_indexs()) {
+      ofs << "\t\t\tto_input_index:" << parameter_index.first << "\tfrom_node_name:"
+          << (parameter_index.second.first.first == nullptr ? "null"
+                                                            : parameter_index.second.first.first->DebugString())
+          << " outer index:" << parameter_index.second.second << " inner index:" << parameter_index.second.first.second
+          << "\n";
+    }
+  }
+}
+
 void DumpDSActor(const DataSourceActor *actor, std::ofstream &ofs) {
   MS_EXCEPTION_IF_NULL(actor);
   const auto &actor_name = actor->GetAID().Name();
@@ -241,7 +279,7 @@ void DumpConditionGatherActorV2(const ConditionGatherRunner *actor, std::ofstrea
 
 void DumpKernelActorVectorElement(const KernelActor *actor, std::ofstream &ofs) {
   MS_EXCEPTION_IF_NULL(actor);
-  ofs << "\t\tis output kernel:";
+  ofs << "\t\t\tis output kernel:";
   std::for_each(actor->is_output_kernel().begin(), actor->is_output_kernel().end(),
                 [&ofs](const auto &element) { ofs << element << " "; });
   ofs << "\tis monad input:";
@@ -265,13 +303,13 @@ void DumpKernelActorVectorElement(const KernelActor *actor, std::ofstream &ofs) 
     for (const auto &pair : actor->increase_ref_count_size()) {
       ofs << "(" << pair.first << ", " << pair.second << ")  ";
     }
+    ofs << "\n";
   }
-  ofs << "\n";
 }
 
 void DumpKernelActorVectorElementV2(const KernelRunner *actor, std::ofstream &ofs) {
   MS_EXCEPTION_IF_NULL(actor);
-  ofs << "\t\tis output kernel:";
+  ofs << "\t\t\tis output kernel:";
   std::for_each(actor->is_output_kernel().begin(), actor->is_output_kernel().end(),
                 [&ofs](const auto &element) { ofs << element << " "; });
   ofs << "\tis monad input:";
@@ -295,8 +333,8 @@ void DumpKernelActorVectorElementV2(const KernelRunner *actor, std::ofstream &of
     for (const auto &pair : actor->increase_ref_count_size()) {
       ofs << "(" << pair.first << ", " << pair.second << ")  ";
     }
+    ofs << "\n";
   }
-  ofs << "\n";
 }
 
 void DumpKernelActor(const KernelActor *actor, std::ofstream &ofs) {
@@ -428,6 +466,8 @@ void DumpKernelActorV2(const KernelRunner *actor, std::ofstream &ofs) {
         << "\tsomas_aligned_size:" << kernel_info->GetTensorSomasAlignedSize(somas_workspace, i) << "\n ";
   }
 
+  DumpAbstractActorV2(actor, ofs);
+
   if (actor->modifiable_ref_input_indexes().size() != 0) {
     ofs << "\t\tmodifiable_ref_input_indexes:" << actor->modifiable_ref_input_indexes().size() << "\n";
     for (auto &ref_input_index : actor->modifiable_ref_input_indexes()) {
@@ -452,13 +492,6 @@ void DumpKernelActorV2(const KernelRunner *actor, std::ofstream &ofs) {
   } else if (common::AnfAlgo::CheckPrimitiveType(kernel, prim::kPrimConditionGather)) {
     DumpConditionGatherActorV2(dynamic_cast<const ConditionGatherRunner *>(actor), ofs);
   }
-}
-
-void DumpSwapActor(const MemorySwapActor *actor, std::ofstream &ofs) {
-  MS_EXCEPTION_IF_NULL(actor);
-  ofs << "\tactor_name:" << actor->GetAID().Name() << "\tactor_id:" << actor->actor_id() << "\n";
-  DumpAbstractActor(actor, ofs);
-  ofs << "\n";
 }
 
 void DumpSuperKernelActor(const SuperKernelActor *actor, std::ofstream &ofs) {
@@ -981,21 +1014,6 @@ void DumpKernelActors(const std::vector<KernelActorPtr> &actors, std::ofstream &
   }
 }
 
-void DumpSwapActors(const std::vector<std::vector<MemSwapActorPtr>> &actors, std::ofstream &ofs) {
-  size_t swap_actor_num = 0;
-  (void)std::for_each(actors.cbegin(), actors.cend(),
-                      [&swap_actor_num](const std::vector<MemSwapActorPtr> &actor) { swap_actor_num += actor.size(); });
-  ofs << "\n\n[Swap actors:" << swap_actor_num << "]\n";
-  for (const auto &as : actors) {
-    for (const auto &swap_actor : as) {
-      if (swap_actor == nullptr) {
-        continue;
-      }
-      DumpSwapActor(swap_actor.get(), ofs);
-    }
-  }
-}
-
 void DumpParameterStore(std::ofstream &ofs) {
   if (!EnableInputOptimize()) {
     return;
@@ -1248,7 +1266,7 @@ void FetchGraphParameterStore(const AbstractActor *const actor, ActorInputMap *a
   for (const auto &parameter_index : actor->parameter_indexs()) {
     auto index = parameter_index.first;
     auto parameter_info = parameter_index.second;
-    input_name += parameter_info.first.first->DebugString(0);
+    input_name += parameter_info.first.first->DebugString(AnfNode::DebugStringLevel::kLevel0);
     if (actor_inputs->find(index) != actor_inputs->end()) {
       MS_LOG(INFO) << "Invalid index:" << index << " for actor:" << actor->GetAID()
                    << " input aid:" << parameter_info.first.first->DebugString()
@@ -1270,7 +1288,7 @@ void FetchInputDeviceTensorStore(const AnfNodePtr &key, size_t index, const Abst
   MS_EXCEPTION_IF_NULL(actor_inputs);
   std::string input_name = "%";
   if (key->isa<Parameter>()) {
-    input_name += key->DebugString(0);
+    input_name += key->DebugString(AnfNode::DebugStringLevel::kLevel0);
   } else if (key->isa<ValueNode>()) {
     const auto &value_node = key->cast<ValueNodePtr>();
     MS_EXCEPTION_IF_NULL(value_node);
@@ -1311,7 +1329,7 @@ void FetchInputForHostQueueDSActor(AbstractActor *actor, ActorInputMap *actor_in
       continue;
     }
     auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(node_pair.first, node_pair.second, false);
-    (*actor_inputs)[i] = {node_pair.first->DebugString(0), kernel_tensor};
+    (*actor_inputs)[i] = {node_pair.first->DebugString(AnfNode::DebugStringLevel::kLevel0), kernel_tensor};
   }
 }
 

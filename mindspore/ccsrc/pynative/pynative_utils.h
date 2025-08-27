@@ -95,9 +95,9 @@ struct Common {
         auto tensor = items[i]->template cast<tensor::TensorPtr>();
         auto grad = std::make_shared<tensor::Tensor>(*tensor);
         auto norm_val = CaculateGradNorm(grad);
-        norm_val->data_sync();
+        auto norm_val_cpu = norm_val->cpu();
         buf << i << "th: "
-            << "ptr " << items[i].get() << ", " << norm_val->ToStringRepr() << ", ";
+            << "ptr " << items[i].get() << ", " << norm_val_cpu->ToStringRepr() << ", ";
       } else {
         buf << i << "th: "
             << "ptr " << items[i].get() << ", " << items[i]->ToString() << ", ";
@@ -146,7 +146,6 @@ struct DataConvert {
   static ValuePtr ConvertValueDictToValueTuple(const ValuePtr &v);
   static void PlantTensorTupleToVector(const FrontendOpRunInfoPtr &op_run_info, const ValueSequencePtr &value_seq,
                                        size_t index);
-  static void GetTensorIdFromOutputValue(const ValuePtr &value, std::vector<std::string> *converted_tensor_id);
   static void ConvertTupleValueToTensor(const FrontendOpRunInfoPtr &op_run_info, const ValueSequencePtr &value_seq,
                                         size_t index);
   static void MarkInputs(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &v, size_t index);
@@ -203,7 +202,6 @@ struct PyBoost {
     return ret;
   }
 
-  static void DataSyncForGraph(const kernel::pyboost::OpPtr &op);
   static void MarkPyBoostInputs(const OpGradInfoPtr &op_grad_info);
   static void BumpVersionAsync(const tensor::TensorPtr &tensor);
   static ValuePtr OutputToValue(const tensor::TensorPtr &output) { return output; }

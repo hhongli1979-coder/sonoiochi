@@ -24,6 +24,7 @@
 #include <set>
 #include <deque>
 #include <vector>
+#include "ir/tensor_new.h"
 #include "common/kernel_build_info.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/nn_ops.h"
@@ -43,7 +44,7 @@
 #include "backend/common/pass/const_input_to_attr.h"
 #include "backend/operator/ops_backend_infer_function.h"
 #include "frontend/operator/ops_front_infer_function.h"
-#include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
+#include "backend/common/optimizer/dynamic_shape_helper.h"
 #include "plugin/device/cpu/kernel/pyexecute/py_execute_cpu_kernel.h"
 #include "debug/profiler/profiler.h"
 #include "abstract/ops/primitive_infer_map.h"
@@ -277,14 +278,14 @@ tensor::TensorPtr CreateTensorWithValueTuple(const ValueTuplePtr &value_tuple_pt
     }
   }
   std::vector<int64_t> tensor_shape = {SizeToLong(values.size())};
-  tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(type_ptr->type_id(), tensor_shape);
+  tensor::TensorPtr tensor = tensor::from_spec(type_ptr->type_id(), tensor_shape, device::DeviceType::kCPU);
   MS_EXCEPTION_IF_NULL(tensor);
   tensor::DeviceInfo device_info{kOpFormat_DEFAULT, type_ptr};
   tensor->set_device_info(device_info);
   auto data_ptr = tensor->data_c();
   MS_EXCEPTION_IF_NULL(data_ptr);
   auto elem_num = values.size() * data_length;
-  auto ret_code = memcpy_s(data_ptr, static_cast<size_t>(tensor->data().nbytes()), values.data(), elem_num);
+  auto ret_code = memcpy_s(data_ptr, static_cast<size_t>(tensor->DataNBytes()), values.data(), elem_num);
   if (ret_code != EOK) {
     MS_LOG(EXCEPTION) << "Failed to copy data into tensor, memcpy_s errorno: " << ret_code;
   }
@@ -293,7 +294,7 @@ tensor::TensorPtr CreateTensorWithValueTuple(const ValueTuplePtr &value_tuple_pt
 
 tensor::TensorPtr CreateEmptyTupleTensor(const ValueTuplePtr &value_tuple) {
   std::vector<int64_t> tensor_shape = {0};
-  tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(kInt64->type_id(), tensor_shape);
+  tensor::TensorPtr tensor = tensor::from_spec(kInt64->type_id(), tensor_shape, device::DeviceType::kNone);
   MS_EXCEPTION_IF_NULL(tensor);
   tensor::DeviceInfo device_info{kOpFormat_DEFAULT, kInt64};
   tensor->set_device_info(device_info);
@@ -679,12 +680,12 @@ ValueNodePtr CreateShapeValueNode(const FuncGraphPtr &func_graph, const ShapeVec
     // create Tensor
     int64_t shape_dim = SizeToLong(shape.size());
     std::vector<int64_t> shape_vec_shape = {shape_dim};
-    auto shape_tensor = std::make_shared<tensor::Tensor>(kNumberTypeInt64, shape_vec_shape);
+    auto shape_tensor = tensor::from_spec(kNumberTypeInt64, shape_vec_shape, device::DeviceType::kCPU);
     MS_EXCEPTION_IF_NULL(shape_tensor);
     auto data_ptr = shape_tensor->data_c();
     MS_EXCEPTION_IF_NULL(data_ptr);
     auto elem_num = shape.size() * kType64Len;
-    auto ret_code = memcpy_s(data_ptr, static_cast<size_t>(shape_tensor->data().nbytes()), &shape[0], elem_num);
+    auto ret_code = memcpy_s(data_ptr, static_cast<size_t>(shape_tensor->DataNBytes()), &shape[0], elem_num);
     if (ret_code != EOK) {
       MS_LOG(EXCEPTION) << "Failed to copy data into tensor, memcpy_s errorno: " << ret_code;
     }
@@ -763,65 +764,6 @@ AnfNodePtr CreateNodeBase(const FuncGraphPtr &graph, const std::vector<AnfNodePt
   common::AnfAlgo::SetOutputInferTypeAndShape(types, shapes, new_node.get());
 
   return new_node;
-}
-
-bool AnfEqual(const BaseRef &a, const BaseRef &b) {
-  if (utils::isa<AnfNodePtr>(a) && utils::isa<AnfNodePtr>(b)) {
-    auto a_node = utils::cast<AnfNodePtr>(a);
-    auto b_node = utils::cast<AnfNodePtr>(b);
-    MS_EXCEPTION_IF_NULL(a_node);
-    MS_EXCEPTION_IF_NULL(b_node);
-    if (IsValueNode<Primitive>(a_node) && IsValueNode<Primitive>(b_node)) {
-      auto a_value_node = a_node->cast<ValueNodePtr>();
-      MS_EXCEPTION_IF_NULL(a_value_node);
-      auto a_value = a_value_node->value();
-      MS_EXCEPTION_IF_NULL(a_value);
-      auto a_prim = a_value->cast<PrimitivePtr>();
-      MS_EXCEPTION_IF_NULL(a_prim);
-
-      auto b_value_node = b_node->cast<ValueNodePtr>();
-      MS_EXCEPTION_IF_NULL(b_value_node);
-      auto b_value = b_value_node->value();
-      MS_EXCEPTION_IF_NULL(b_value);
-      auto b_prim = b_value->cast<PrimitivePtr>();
-      MS_EXCEPTION_IF_NULL(b_prim);
-
-      return a_prim->name() == b_prim->name();
-    } else if (a_node->isa<ValueNode>() && b_node->isa<ValueNode>()) {
-      auto a_value_node_ptr = a_node->cast<ValueNodePtr>();
-      if (a_value_node_ptr == nullptr) {
-        MS_LOG(INTERNAL_EXCEPTION) << "Cast value node ptr fail, node: " << a_node->DebugString();
-      }
-      auto a_value_ptr = a_value_node_ptr->value();
-      if (a_value_ptr == nullptr) {
-        MS_LOG(INTERNAL_EXCEPTION) << "Value ptr is nullptr, node: " << a_node->DebugString();
-      }
-
-      auto b_value_node_ptr = b_node->cast<ValueNodePtr>();
-      if (b_value_node_ptr == nullptr) {
-        MS_LOG(INTERNAL_EXCEPTION) << "Cast value node ptr fail, node: " << b_node->DebugString();
-      }
-      auto b_value_ptr = b_value_node_ptr->value();
-      if (b_value_ptr == nullptr) {
-        MS_LOG(INTERNAL_EXCEPTION) << "Value ptr is nullptr, node: " << b_node->DebugString();
-      }
-      if (a_value_ptr->isa<tensor::Tensor>() && b_value_ptr->isa<tensor::Tensor>()) {
-        auto a_tensor_ptr = a_value_ptr->cast<tensor::TensorPtr>();
-        auto b_tensor_ptr = b_value_ptr->cast<tensor::TensorPtr>();
-        if (a_tensor_ptr == nullptr || b_tensor_ptr == nullptr) {
-          MS_LOG(INTERNAL_EXCEPTION) << "Cast value node ptr fail.";
-        }
-        return a_tensor_ptr->ValueEqual(*b_tensor_ptr);
-      } else {
-        return (*a_value_ptr) == (*b_value_ptr);
-      }
-    }
-    MS_LOG(DEBUG) << "check AnfNodePtr equal";
-  }
-  if (utils::isa<FuncGraphPtr>(a) && utils::isa<FuncGraphPtr>(b)) {
-    MS_LOG(DEBUG) << "check GraphPtr equal";
-  }
-  return a == b;
 }
 
 bool CNodeTypeEqual(const BaseRef &a, const BaseRef &b) {
@@ -1536,7 +1478,7 @@ void UseEmptyNodeReplaceNone(const FuncGraphPtr &graph, const std::string &cnode
     // create empty tensor
     auto tensor_type = OpInputDtypeMap.at(cnode_name).at(input_idx);
     std::vector<int64_t> tensor_shape = {0};
-    auto empty_tensor = std::make_shared<tensor::Tensor>(tensor_type, tensor_shape);
+    auto empty_tensor = tensor::from_spec(tensor_type, tensor_shape, device::DeviceType::kCPU);
     // create node
     auto empty_node = opt::CreateValueNodeWithKernelInfo(graph, empty_tensor);
     ValueNodePtr empty_value_node = empty_node->cast<ValueNodePtr>();

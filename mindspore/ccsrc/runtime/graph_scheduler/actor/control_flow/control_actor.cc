@@ -262,6 +262,7 @@ void ControlActor::FetchParameterInput(OpContext<KernelTensor> *const context) {
                   << " inner index:" << parameter_index.second.first.second
                   << " kernel tensor:" << kernel_tensor->ToString();
     input_kernel_tensors_[parameter_index.first] = kernel_tensor;
+    input_parameter_store_kernel_tensors_.emplace_back(kernel_tensor);
   }
 }
 
@@ -543,7 +544,7 @@ void CheckDeviceAddressConsist(OpContext<KernelTensor> *const context, const std
   const auto &shape = addr_list[0]->device_address()->host_shape();
   const auto &size = addr_list[0]->device_address()->GetSize();
   const auto &type = addr_list[0]->device_address()->type_id();
-  const auto &device_name = addr_list[0]->device_name();
+  const auto &device_name = device::GetDeviceNameByType(addr_list[0]->GetDeviceType());
   for (size_t i = 1; i < addr_list.size(); ++i) {
     MS_EXCEPTION_IF_NULL(addr_list[i]);
     MS_EXCEPTION_IF_NULL(addr_list[i]->device_address());
@@ -553,7 +554,7 @@ void CheckDeviceAddressConsist(OpContext<KernelTensor> *const context, const std
                     << " addr2:" << addr_list[i]->device_address().get()
                     << " size:" << addr_list[i]->device_address()->GetSize()
                     << " shape:" << addr_list[i]->device_address()->host_shape()
-                    << " device name:" << addr_list[i]->device_name() << " type"
+                    << " device name:" << device::GetDeviceNameByType(addr_list[i]->GetDeviceType()) << " type"
                     << addr_list[i]->device_address()->type_id() << " for actor:" << actor_name;
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "Failed to merge two device address");
     }
@@ -582,7 +583,8 @@ void ControlActor::MergeDeviceAddress(OpContext<KernelTensor> *const context,
   const auto &shape = addr_list[0]->device_address()->host_shape();
   total_shape.insert(total_shape.end(), shape.begin(), shape.end());
   auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {addr_list[0]->device_address()->device_name(), addr_list[0]->device_address()->device_id()});
+    {device::GetDeviceNameByType(addr_list[0]->device_address()->GetDeviceType()),
+     addr_list[0]->device_address()->device_id()});
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
 
@@ -637,22 +639,10 @@ void ControlActor::MergeDeviceAddress(OpContext<KernelTensor> *const context,
         }
       }
     }
-    bool ret = false;
-    if (addr_list[i]->device_address()->device_name() == addr_list[0]->device_address()->device_name()) {
-      ret = tmp_device_tensor->SyncDeviceToDevice(addr_list[i]->device_address().get());
-    } else if (addr_list[0]->device_address()->device_name() == kCPUDevice) {
-      ret = addr_list[i]->device_address()->SyncDeviceToHost(addr_list[i]->device_address()->GetSize(),
-                                                             tmp_device_tensor->GetMutablePtr());
-    } else if (addr_list[i]->device_address()->device_name() == kCPUDevice) {
-      ret = tmp_device_tensor->SyncHostToDevice(addr_list[i]->device_address()->GetSize(),
-                                                addr_list[i]->device_address()->GetMutablePtr());
-    } else {
-      MS_LOG(ERROR) << "Invalid device name for addr1:" << addr_list[0]->device_address()
-                    << " name:" << addr_list[0]->device_address()->device_name()
-                    << " and addr2:" << addr_list[i]->device_address()
-                    << " name:" << addr_list[i]->device_address()->device_name();
-    }
-    if (!ret) {
+    if (!SyncAllStreamForDeviceAddress(tmp_device_tensor->GetDeviceType() == device::DeviceType::kCPU
+                                         ? addr_list[i]->device_address()
+                                         : tmp_device_tensor) ||
+        !SyncCopy(tmp_device_tensor, addr_list[i]->device_address(), kDefaultStreamIndex)) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR(*context, "Sync device to device failed.");
     }
     tmp_device_tensor->set_ptr((reinterpret_cast<char *>(tmp_device_tensor->GetMutablePtr())) +
@@ -697,7 +687,7 @@ void ControlActor::MergeEmptyAddressDeviceAddress(OpContext<KernelTensor> *const
                 << " for empty addr list";
 }
 
-void ControlActor::ResetState() {
+void ControlActor::ResetState(OpContext<KernelTensor> *const context) {
   MS_LOG(INFO) << "Start free control actor " << GetAID();
   while (!memory_free_lists_.empty()) {
     auto kernel_tensors = memory_free_lists_.front();
@@ -720,7 +710,7 @@ void ControlActor::ResetState() {
         continue;
       }
       const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {device_tensor->device_name(), device_tensor->device_id()});
+        {device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->device_id()});
       MS_EXCEPTION_IF_NULL(device_context);
       FreeMemoryByDeviceContext(device_tensor, device_context);
       device_tensor->set_new_ref_count(0);

@@ -165,14 +165,14 @@ bool ConvertTensorToParameter(const FuncGraphPtr &fg, AnfNodePtrList *inputs_ptr
         continue;
       }
       auto primitive = GetCNodePrimitive(cnode);
+      MS_EXCEPTION_IF_NULL(primitive);
       // For some primitives, the value in valuenode is required for further optimization.
       if (ValueDependOpUtils::KeepValueNode(primitive->name(), i - 1)) {
         continue;
       }
       auto type_id = tensor->data_type();
       // data is nullptr means uninitialized.
-      if (tensor->data().const_data() == nullptr || tensor->DataSize() > 1 ||
-          !IsFiniteScalar(tensor->data_c(), type_id) ||
+      if (tensor->unsafe_data() == nullptr || tensor->DataSize() > 1 || !IsFiniteScalar(tensor->data_c(), type_id) ||
           (type_id == kNumberTypeBool && GraphKernelFlags::GetInstance().kernel_generator == "DVM")) {
         (void)value_nodes.insert(tnode);
       }

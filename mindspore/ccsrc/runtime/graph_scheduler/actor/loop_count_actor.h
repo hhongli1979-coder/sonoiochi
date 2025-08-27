@@ -26,7 +26,7 @@
 #include "utils/hash_map.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "runtime/graph_scheduler/actor/debug_aware_actor.h"
-#include "runtime/graph_scheduler/device_tensor_store.h"
+#include "common/device_tensor_store.h"
 #include "runtime/graph_scheduler/control_node_parser.h"
 
 namespace mindspore {
@@ -72,7 +72,7 @@ class LoopCountActor : public DebugAwareActor {
   const AID &data_prepare_aid() const { return data_prepare_aid_; }
   const std::vector<AID> &entrance_aids() const { return entrance_aids_; }
 
-  void ResetState() { current_count_ = 0; }
+  void ResetState(OpContext<KernelTensor> *const context) { current_count_ = 0; }
 
  protected:
   void Run(OpContext<KernelTensor> *const context) override;

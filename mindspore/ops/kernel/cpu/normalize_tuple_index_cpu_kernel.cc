@@ -17,7 +17,7 @@
 #include "kernel/cpu/normalize_tuple_index_cpu_kernel.h"
 #include <algorithm>
 #include <utility>
-#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
+
 #include "utils/ms_utils.h"
 #include "include/common/thread_pool.h"
 #include "mindspore/ops/infer/normalize_tuple_index.h"
@@ -159,8 +159,8 @@ template <typename T>
 bool NormalizeTupleIndexCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
                                                    const std::vector<KernelTensor *> &workspace,
                                                    const std::vector<KernelTensor *> &outputs) {
-  const auto index_val_addr = static_cast<T *>(inputs[kIndex1]->device_ptr());
-  auto output_addr = static_cast<int64_t *>(outputs[kIndex0]->device_ptr());
+  const auto index_val_addr = GetDeviceAddress<T>(inputs, kIndex1);
+  auto output_addr = GetDeviceAddress<int64_t>(outputs, kIndex0);
   const ShapeVector &data_shape = data_shapes_[0];
   output_sizes_.clear();
   if (index_types_ == kIntIndex) {

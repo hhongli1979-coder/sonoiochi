@@ -1,5 +1,5 @@
 /**
- * Copyright 2023-2024 Huawei Technologies Co., Ltd
+ * Copyright 2023-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -223,22 +223,6 @@ CNodePtr CreatePyInterpretCNode(const FuncGraphPtr &fg, const std::string &scrip
   return node;
 }
 
-CNodePtr CreatePyInterpretCNodeInOrder(const FuncGraphPtr &fg, const std::string &script_text,
-                                       const py::object &global_dict_obj, const AnfNodePtr &local_dict_node,
-                                       const NodeDebugInfoPtr &debug_info) {
-  auto script = std::make_shared<parse::Script>(script_text);
-  auto script_node = NewValueNode(script);
-  parse::PyObjectWrapperPtr global_dict_wrapper = std::make_shared<parse::InterpretedObject>(global_dict_obj);
-  auto global_dict_node = NewValueNode(global_dict_wrapper);
-  auto node =
-    fg->NewCNodeInOrder({NewValueNode(prim::kPrimPyInterpret), script_node, global_dict_node, local_dict_node});
-  if (debug_info != nullptr) {
-    node->set_debug_info(debug_info);
-  }
-  InterpretNodeRecorder::GetInstance().PushPyInterpretNode(node);
-  return node;
-}
-
 void SetPyObjectToLocalVariable(const std::string &key, const py::object &value) {
   py::module mod = python_adapter::GetPyModule("mindspore.common._jit_fallback_utils");
   constexpr auto set_local_variable = "set_local_variable";
@@ -264,9 +248,8 @@ AnfNodePtr ConvertPyObjectToPyExecute(const FuncGraphPtr &fg, const std::string 
   const auto interpreted_cnode =
     CreatePyExecuteCNode(fg, NewValueNode(script_str), NewValueNode(std::make_shared<ValueTuple>(keys)),
                          NewValueNode(std::make_shared<ValueTuple>(values)), node->debug_info());
-  constexpr auto debug_recursive_level = 2;
-  MS_LOG(DEBUG) << "original node: " << node->DebugString(debug_recursive_level)
-                << ", interpreted_cnode: " << interpreted_cnode->DebugString(debug_recursive_level);
+  MS_LOG(DEBUG) << "original node: " << node->DebugString(AnfNode::DebugStringLevel::kLevel2)
+                << ", interpreted_cnode: " << interpreted_cnode->DebugString(AnfNode::DebugStringLevel::kLevel2);
   if (replace) {
     fg->ReplaceInOrder(node, interpreted_cnode);
   }
@@ -438,11 +421,10 @@ bool ContainsSequenceAnyType(const AbstractBasePtr &abs) {
       }
     } else {
       const auto &elements = seq_abs->elements();
-      for (size_t item_index = 0; item_index < elements.size(); ++item_index) {
-        const auto &item_abs = elements[item_index];
-        if (ContainsSequenceAnyType(item_abs)) {
-          return true;
-        }
+      bool has_any = std::any_of(elements.cbegin(), elements.cend(),
+                                 [](const AbstractBasePtr &abs) { return ContainsSequenceAnyType(abs); });
+      if (has_any) {
+        return true;
       }
     }
   }
@@ -750,9 +732,9 @@ AnfNodePtr ConvertCNodeToPyInterpretForPrim(const CNodePtr &cnode, const string 
   }
   script_buffer << ")";
   const std::string &script = script_buffer.str();
-  auto keys_tuple_node = fg->NewCNodeInOrder(keys_tuple_node_inputs);
-  auto values_tuple_node = fg->NewCNodeInOrder(values_tuple_node_inputs);
-  auto local_dict_node = fg->NewCNodeInOrder({NewValueNode(prim::kPrimMakeDict), keys_tuple_node, values_tuple_node});
+  auto keys_tuple_node = fg->NewCNode(keys_tuple_node_inputs);
+  auto values_tuple_node = fg->NewCNode(values_tuple_node_inputs);
+  auto local_dict_node = fg->NewCNode({NewValueNode(prim::kPrimMakeDict), keys_tuple_node, values_tuple_node});
   auto pyinterpret_node = CreatePyInterpretCNode(fg, script, py::dict(), local_dict_node, cnode->debug_info());
   MS_LOG(DEBUG) << "Convert: " << cnode->DebugString() << " -> " << pyinterpret_node->DebugString();
   return pyinterpret_node;

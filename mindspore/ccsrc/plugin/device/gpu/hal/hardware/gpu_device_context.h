@@ -25,7 +25,6 @@
 #include <unordered_map>
 #include "runtime/hardware/device_context.h"
 #include "runtime/hardware/device_context_manager.h"
-#include "plugin/device/gpu/hal/hardware/gpu_deprecated_interface.h"
 #include "kernel/gpu/cuda_impl/cuda_ops/cuda_device_info.h"
 #include "plugin/res_manager/gpu/gpu_res_manager.h"
 
@@ -57,12 +56,11 @@ class GPUDeviceResManager : public DeviceResManager {
   std::vector<void *> AllocateContinuousMemory(const std::vector<size_t> &size_list,
                                                uint32_t stream_id = kDefaultStreamIndex) const override;
 
-  size_t GetAvailableMemSize() const override { return mem_manager_->GetAvailableMemSize(); }
-
   DeviceAddressPtr CreateDeviceAddress() const override;
   DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format,
                                        TypeId type_id, const std::string &device_name, uint32_t device_id,
                                        uint32_t stream_id, const UserDataPtr &user_data = nullptr) const override;
+  bool Copy(void *dst, const void *src, uint64_t size, CopyType kind, size_t stream_id) const override;
   std::pair<std::vector<size_t>, std::vector<size_t>> AllocDeviceMemoryForTensorList(
     const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) override;
   tensor::TensorPtr GetSliceByTensorListIndexHandle(const std::vector<tensor::TensorPtr> &tensor_list,
@@ -156,8 +154,6 @@ class GPUKernelExecutor : public KernelExecutor {
     return LaunchKernel(kernel, inputs, workspace, outputs, kernel_mod, stream);
   }
 
-  uint32_t GetRankID() const override;
-
   bool ExecuteKernelTask(const runtime::KernelTaskType &task_type, const device::DeviceAddressPtrList &input_addr_list,
                          const device::DeviceAddressPtrList &output_addr_list, const size_t &stream_id) const override;
 
@@ -165,6 +161,9 @@ class GPUKernelExecutor : public KernelExecutor {
                          const std::vector<device::DeviceAddress *> &input_addr_list,
                          const std::vector<device::DeviceAddress *> &output_addr_list,
                          const size_t &stream_id) const override;
+  std::vector<size_t> GetLaunchIgnoredInputAddressIdx(const AnfNodePtr &node) const override;
+
+  bool IsLaunchIgnoredInputAddressIdx(const AnfNodePtr &node, size_t input_idx) const override;
 
  private:
   // Select the matching backend kernels according to the data type and format of input and output for all
@@ -210,8 +209,6 @@ class GPUDeviceContext : public DeviceInterface<GPUKernelExecutor, GPUDeviceResM
   // Release device memory, stream, cudnn and cublas handle, etc.
   void Destroy() override;
 
-  DeprecatedInterface *GetDeprecatedInterface() override;
-
   static uint32_t GetDeviceCount();
   static std::string GetDeviceName(uint32_t device_id);
   static std::tuple<int, int> GetDeviceCapability(uint32_t device_id);
@@ -220,7 +217,6 @@ class GPUDeviceContext : public DeviceInterface<GPUKernelExecutor, GPUDeviceResM
 
  private:
   DISABLE_COPY_AND_ASSIGN(GPUDeviceContext);
-  std::unique_ptr<GPUDeprecatedInterface> deprecated_interface_;
 };
 }  // namespace gpu
 }  // namespace device

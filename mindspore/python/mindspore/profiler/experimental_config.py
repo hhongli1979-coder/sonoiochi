@@ -58,8 +58,8 @@ class _ExperimentalConfig:
             - AicoreMetrics.MemoryAccess: Statistics on storage access bandwidth and storage capacity of main
               storage and l2 cache etc.
         l2_cache (bool, optional): (Ascend only) Whether to collect l2 cache data, collect when True.
-            Default: ``False`` . The l2_cache.csv file is generated in the ASCEND_PROFILER_OUTPUT folder.In O2 mode,
-            only wait and skip_first parameters in schedule configuration can be set to 0.
+            Default: ``False`` . The l2_cache.csv file is generated in the ASCEND_PROFILER_OUTPUT folder. In GE backend,
+            only support :class:`mindspore.profiler.schedule` configuration wait and skip_first parameter is 0.
         mstx (bool, optional): (Ascend only) Whether to collect light weight profiling data, collect when True.
             Default: ``False`` .
         data_simplification (bool, optional): (Ascend only) Whether to remove FRAMEWORK data and other redundant data.
@@ -97,6 +97,21 @@ class _ExperimentalConfig:
             script needs to be replaced with `msprof_data_collection.sh
             <https://gitee.com/mindspore/mindspore/blob/master/docs/api/api_python/mindspore/script/
             msprof_data_collection.sh>`_.
+
+            Final deliverables by `MindStudio Insight
+            <https://www.hiascend.com/developer/download/community/result?module=pt+sto+cann>`_
+            tool visualizes the analysis results.
+            For detailed analysis, please refer to `host-side CPU data analysis
+            <https://www.hiascend.com/document/detail/zh/mindstudio/80RC1/T&ITools/Profiling/
+            atlasprofiling_16_0106.html>`_, `host-side MEM data analysis
+            <https://www.hiascend.com/document/detail/zh/mindstudio/80RC1/T&ITools/Profiling/
+            atlasprofiling_16_0107.html>`_, `host-side DISK data analysis
+            <https://www.hiascend.com/document/detail/zh/mindstudio/80RC1/T&ITools/Profiling/
+            atlasprofiling_16_0108.html>`_, `host-side NETWORK data analysis
+            <https://www.hiascend.com/document/detail/zh/mindstudio/80RC1/T&ITools/Profiling/
+            atlasprofiling_16_0109.html>`_, `host-side OSRT data analysis
+            <https://www.hiascend.com/document/detail/zh/mindstudio/80RC1/T&ITools/Profiling/
+            atlasprofiling_16_0110.html>`_.
 
             - HostSystem.CPU: Collect the CPU utilization at the process level.
             - HostSystem.MEM: Collect the memory utilization at the process level.

@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2023 Huawei Technologies Co., Ltd
+ * Copyright 2021-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,7 +19,7 @@
 #include <string>
 #include <unordered_set>
 #include <utility>
-#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
+
 #include "plugin/res_manager/cpu/cpu_mem_manager/cpu_memory_manager.h"
 #include "plugin/device/cpu/optimizer/reg_cpu_const_input_to_attr.h"
 #include "plugin/device/cpu/optimizer/print_value_type.h"
@@ -190,10 +190,9 @@ void SetCpuRefMapToKernelInfo(const CNodePtr &apply_kernel, const std::vector<ke
 
   auto [is_match, index] = match_result;
   if (!is_match) {
-    constexpr auto recursive_level = 2;
     MS_LOG_WITH_NODE(EXCEPTION, apply_kernel)
       << apply_kernel->fullname_with_scope() << " does not support this kernel data type: " << build_info->ToString()
-      << ", node debug name: " << apply_kernel->DebugString(recursive_level);
+      << ", node debug name: " << apply_kernel->DebugString(AnfNode::DebugStringLevel::kLevel2);
   }
 
   auto kernel_info = dynamic_cast<device::KernelInfo *>(apply_kernel->kernel_info());
@@ -294,6 +293,11 @@ DeviceAddressPtr CPUDeviceResManager::CreateDeviceAddress(void *ptr, size_t size
                                                           uint32_t stream_id, const UserDataPtr &user_data) const {
   return cpu_res_manager_->CreateDeviceAddress(ptr, size, shape_vector, format, type_id, device_name, device_id,
                                                stream_id, user_data);
+}
+
+bool CPUDeviceResManager::Copy(void *dst, const void *src, uint64_t size, CopyType kind, size_t stream_id) const {
+  MS_EXCEPTION_IF_NULL(cpu_res_manager_);
+  return cpu_res_manager_->Copy(dst, src, size, kind, stream_id);
 }
 
 bool CPUDeviceResManager::LoadCollectiveCommLib() {
@@ -512,9 +516,8 @@ void CPUKernelExecutor::SetOperatorInfo(const KernelGraphPtr &graph) const {
       };
       auto expand_ret = expander::TryExpandCNode(node, f);
       if (!expand_ret) {
-        constexpr auto recursive_level = 2;
         MS_EXCEPTION(etype) << "#umsg#Kernel select failed:#umsg#" << msg
-                            << "\nnode: " << node->DebugString(recursive_level);
+                            << "\nnode: " << node->DebugString(AnfNode::DebugStringLevel::kLevel2);
       }
       MS_LOG(INFO) << msg << " but expand success.";
       do_expand = true;
@@ -584,6 +587,23 @@ void CPUKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
   kernel::AkgCpuKernelBuilder akg_cpu_kernel_builder;
   (void)akg_cpu_kernel_builder.SingleOpParallelBuild(akg_nodes);
 #endif
+}
+
+std::vector<size_t> CPUKernelExecutor::GetLaunchIgnoredInputAddressIdx(const AnfNodePtr &node) const {
+  MS_EXCEPTION_IF_NULL(node);
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  auto kernel_mod = kernel_info->MutableKernelMod();
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  return kernel_mod->GetLaunchIgnoredInputAddressIdx();
+}
+
+bool CPUKernelExecutor::IsLaunchIgnoredInputAddressIdx(const AnfNodePtr &node, size_t input_idx) const {
+  auto ignored_input_list = GetLaunchIgnoredInputAddressIdx(node);
+  if (std::find(ignored_input_list.begin(), ignored_input_list.end(), input_idx) != ignored_input_list.end()) {
+    return true;
+  }
+  return false;
 }
 
 void CPUKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {

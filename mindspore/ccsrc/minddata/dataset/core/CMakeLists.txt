@@ -16,7 +16,7 @@ set(DATASET_CORE_SRC_FILES
         ascend_resource.cc
         )
 
-if(NOT ${CMAKE_SYSTEM_NAME} MATCHES "Darwin" AND ENABLE_PYTHON AND NOT WIN32 AND NOT WIN64)
+if(ENABLE_PYTHON AND NOT WIN32 AND NOT WIN64)
     set(DATASET_CORE_SRC_FILES
         ${DATASET_CORE_SRC_FILES}
         shared_memory_queue.cc
@@ -29,15 +29,14 @@ if(ENABLE_D)
         ${DATASET_CORE_SRC_FILES}
         # ascend910b
         device_tensor_ascend910b.cc
+        device_buffer.cc
         )
 endif()
 
-if(NOT MSLITE_ENABLE_ACL)
-    set(DATASET_CORE_SRC_FILES
-        ${DATASET_CORE_SRC_FILES}
-        types.cc # in lite, src code has types.cc impl
-        )
-endif()
+set(DATASET_CORE_SRC_FILES
+    ${DATASET_CORE_SRC_FILES}
+    types.cc # in lite, src code has types.cc impl
+    )
 
 ms_protobuf_generate(EXAMPLE_SRCS EXAMPLE_HDRS example.proto)
 ms_protobuf_generate(FEATURE_SRCS FEATURE_HDRS feature.proto)
@@ -50,8 +49,4 @@ endif()
 
 if(ENABLE_PYTHON)
   target_include_directories(core PRIVATE ${pybind11_INCLUDE_DIRS})
-endif()
-
-if(MSLITE_ENABLE_CLOUD_MIND_DATA)
-  add_dependencies(core fbs_src)
 endif()

@@ -28,11 +28,12 @@
 #include <numeric>
 
 #include "plugin/res_manager/ascend/mbuf_manager/mbuf_receive_manager.h"
+#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
 #include "plugin/device/ascend/hal/special/parameter_replication.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "plugin/device/ascend/hal/hardware/stress_detect.h"
-#include "runtime/device/kernel_runtime_manager.h"
+#include "kernel/ascend/acl_ir/op_api_exec.h"
 #include "runtime/device/move_to.h"
 #include "utils/ms_exception.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
@@ -47,11 +48,6 @@ void AscendDeviceResManager::Initialize() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  runtime_instance_ = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id);
-  MS_EXCEPTION_IF_NULL(runtime_instance_);
-  if (!runtime_instance_->Init()) {
-    MS_LOG(EXCEPTION) << "Kernel runtime init error.";
-  }
   ResKey res_key{DeviceType::kAscend, device_id};
   ascend_res_manager_ = dynamic_cast<AscendResManager *>(HalResManager::GetInstance().GetOrCreateResManager(res_key));
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
@@ -63,14 +59,12 @@ void AscendDeviceResManager::Destroy() {
   if (!initialized_) {
     return;
   }
+  // To avoid call aclrtProcessReport after process exit, we should to clear all callback threads first.
+  AscendStreamMng::GetInstance().Clear();
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
   (void)ascend_res_manager_->DestroyAllEvents();
-  // release runtime
-  if (runtime_instance_ != nullptr) {
-    runtime_instance_->ReleaseDeviceRes();
-    runtime_instance_ = nullptr;
-  }
   ascend_res_manager_->Destroy();
+  device::ascend::AclnnFinalize();
   initialized_ = false;
 }
 
@@ -234,6 +228,11 @@ DeviceAddressPtr AscendDeviceResManager::CreateDeviceAddress(void *ptr, size_t s
                                                   stream_id, user_data);
 }
 
+bool AscendDeviceResManager::Copy(void *dst, const void *src, uint64_t size, CopyType kind, size_t stream_id) const {
+  MS_EXCEPTION_IF_NULL(ascend_res_manager_);
+  return ascend_res_manager_->Copy(dst, src, size, kind, stream_id);
+}
+
 bool AscendDeviceResManager::LoadCollectiveCommLib() {
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
   return ascend_res_manager_->LoadCollectiveCommLib();
@@ -243,24 +242,9 @@ CollectiveCommunicationLib *AscendDeviceResManager::collective_comm_lib() const 
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
   return ascend_res_manager_->collective_comm_lib();
 }
-
-std::shared_ptr<MemoryManager> AscendDeviceResManager::mem_manager() const {
-  MS_EXCEPTION_IF_NULL(ascend_res_manager_);
-  return ascend_res_manager_->mem_manager();
-}
-
 std::shared_ptr<SwapManager> AscendDeviceResManager::swap_manager() const {
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
-  if (ascend_res_manager_->swap_manager() != nullptr) {
-    return ascend_res_manager_->swap_manager();
-  }
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
-    MS_LOG(EXCEPTION)
-      << "Device resource has been initialized before memory_offload is set to ON, please set it at the very beginning";
-  }
-  return nullptr;
+  return ascend_res_manager_->swap_manager();
 }
 
 bool AscendDeviceResManager::DestroyEvent(const DeviceEventPtr &event) {
@@ -279,9 +263,8 @@ bool AscendDeviceResManager::BindDeviceToCurrentThread(bool force_bind) const {
 }
 
 void AscendDeviceResManager::ResetStreamAndCtx() {
-  if (runtime_instance_ != nullptr) {
-    runtime_instance_->ResetStreamAndCtx();
-  }
+  MS_EXCEPTION_IF_NULL(ascend_res_manager_);
+  return ascend_res_manager_->ResetStreamAndCtx();
 }
 
 bool AscendDeviceResManager::CreateStream(size_t *stream_id) const {
@@ -325,23 +308,13 @@ void *AscendDeviceResManager::GetStream(size_t stream_id) const {
 }
 
 size_t AscendDeviceResManager::GetCommunicationStreamID() const {
-  if (runtime_instance_ == nullptr) {
-    MS_LOG(WARNING) << "runtime_instance_ is nullptr, can not to get communication stream";
-    return kDefaultStreamIndex;
-  }
-  return runtime_instance_->communication_stream_id();
+  MS_EXCEPTION_IF_NULL(ascend_res_manager_);
+  return ascend_res_manager_->GetCommunicationStreamID();
 }
 
 size_t AscendDeviceResManager::GetCommunicationStreamIDByGroup(const std::string &group) const {
-  if (!BindDeviceToCurrentThread(false)) {
-    MS_LOG(EXCEPTION) << "Bind context to current thread failed";
-    return 0;
-  }
-  if (runtime_instance_ == nullptr) {
-    MS_LOG(WARNING) << "runtime_instance_ is nullptr, can not to get communication stream by group";
-    return GetCommunicationStreamID();
-  }
-  return runtime_instance_->GetCommunicationStreamIDByGroup(group);
+  MS_EXCEPTION_IF_NULL(ascend_res_manager_);
+  return ascend_res_manager_->GetCommunicationStreamIDByGroup(group);
 }
 
 void AscendDeviceResManager::SetCurrentStreamId(size_t stream_id) {
@@ -446,6 +419,11 @@ DeviceEventPtr AscendDeviceResManager::CreateRuntimeEvent(bool enable_blocking, 
   return ascend_res_manager_->CreateRuntimeEvent(enable_blocking, enable_record_wait);
 }
 
+CaptureGraphPtr AscendDeviceResManager::CreateCaptureGraph() {
+  MS_EXCEPTION_IF_NULL(ascend_res_manager_);
+  return ascend_res_manager_->CreateCaptureGraph();
+}
+
 DeviceEventPtr AscendDeviceResManager::CreateEventWithFlag(bool enable_timing, bool blocking,
                                                            bool use_extensional_api) {
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
@@ -483,6 +461,11 @@ void AscendDeviceResManager::StopDevice(int32_t device_id) {
 void *AscendDeviceResManager::GetCopyDataStream() const {
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
   return ascend_res_manager_->GetCopyDataStream();
+}
+
+std::shared_ptr<AddressAllocator> AscendDeviceResManager::pin_mem_allocator() const {
+  MS_EXCEPTION_IF_NULL(ascend_res_manager_);
+  return ascend_res_manager_->GetPinMemAllocator();
 }
 
 }  // namespace ascend

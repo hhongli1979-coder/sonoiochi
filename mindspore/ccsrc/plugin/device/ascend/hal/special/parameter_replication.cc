@@ -108,10 +108,10 @@ void ParamReplication::Init() {
 struct ExchangeDevAddr {
   explicit ExchangeDevAddr(const AscendDeviceResManager *res_mgr) : res_mgr_(res_mgr) {}
   ~ExchangeDevAddr() {
-    if (send_dev_addr != nullptr) {
+    if (send_dev_addr != nullptr && res_mgr_ != nullptr) {
       res_mgr_->FreeMemory(send_dev_addr);
     }
-    if (recv_dev_addr != nullptr) {
+    if (recv_dev_addr != nullptr && res_mgr_ != nullptr) {
       res_mgr_->FreeMemory(recv_dev_addr);
     }
   }
@@ -122,6 +122,8 @@ struct ExchangeDevAddr {
 
 int ParamReplication::DoParamInfoExchange(DataExchangeInfo *local_info, DataExchangeInfo *remote_info, int src_rank,
                                           int dst_rank) {
+  MS_EXCEPTION_IF_NULL(local_info);
+  MS_EXCEPTION_IF_NULL(remote_info);
   size_t xchg_info_size = local_info->GetSize() * sizeof(int64_t);
   ExchangeDevAddr addr(res_mgr_);
   addr.send_dev_addr = res_mgr_->AllocateMemory(xchg_info_size, stream_id_);
@@ -184,7 +186,8 @@ int ParamReplication::CopyParamsInBatches(const std::vector<tensor::TensorPtr> &
     uint64_t sum_size = 0;
     while (index < params.size()) {
       auto &tensor = params[index];
-      if (tensor->device_address() == nullptr || tensor->device_address()->GetMutablePtr() == nullptr) {
+      if (tensor->device_address() == nullptr || tensor->device_address()->GetMutablePtr() == nullptr ||
+          tensor->device_address()->GetDeviceType() == device::DeviceType::kCPU) {
         index += 1;
         continue;
       }
@@ -200,7 +203,8 @@ int ParamReplication::CopyParamsInBatches(const std::vector<tensor::TensorPtr> &
 
       if (CALL_ASCEND_API(aclrtMemcpyAsync, dst_addr, tensor->Size(), src_addr, tensor->Size(),
                           ACL_MEMCPY_DEVICE_TO_DEVICE, stream_) != ACL_SUCCESS) {
-        MS_LOG(EXCEPTION) << "Copy data from device to device fail.";
+        MS_LOG(EXCEPTION) << "Async copy data from device to device fail, dst:" << dst_addr
+                          << " size:" << tensor->Size() << " src:" << src_addr << " size:" << tensor->Size();
       }
       sum_size += aligned_size;
       index += 1;
@@ -238,7 +242,8 @@ int ParamReplication::CopyParamsOneByOne(const std::vector<tensor::TensorPtr> &p
 
   for (size_t index = 0; index < params.size(); ++index) {
     auto &tensor = params[index];
-    if (tensor->device_address() == nullptr || tensor->device_address()->GetMutablePtr() == nullptr) {
+    if (tensor->device_address() == nullptr || tensor->device_address()->GetMutablePtr() == nullptr ||
+        tensor->device_address()->GetDeviceType() == device::DeviceType::kCPU) {
       MS_LOG(INFO) << "Device address is nullptr, skip copying parameter index = " << index << "/" << params.size()
                    << " " << (rank_id_ == src_rank ? " send" : " recv");
       continue;
@@ -282,7 +287,7 @@ int ParamReplication::SendRecv(const std::vector<tensor::TensorPtr> &params, int
                       << ", total MOC size :" << device_hbm_total_size;
   }
   MS_LOG(INFO) << "device_moc_free_size=" << device_hbm_free_size / kMegaByte
-               << "MB, device_moc_total_size=" << device_hbm_total_size / kMegaByte;
+               << "MB, device_moc_total_size=" << device_hbm_total_size / kMegaByte << "MB";
 
   DataExchangeInfo local_info(params, device_hbm_free_size);
   DataExchangeInfo remote_info(params.size());

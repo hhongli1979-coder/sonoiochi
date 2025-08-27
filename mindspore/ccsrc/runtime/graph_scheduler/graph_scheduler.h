@@ -29,7 +29,6 @@
 #include "utils/hash_set.h"
 #include "runtime/graph_scheduler/control_node_scheduler.h"
 #include "runtime/graph_scheduler/any_type_graph_scheduler.h"
-#include "runtime/graph_scheduler/mem_swap_scheduler.h"
 #include "runtime/graph_scheduler/actor/actor_set.h"
 #include "runtime/graph_scheduler/graph_compiler.h"
 #include "runtime/graph_scheduler/actor/actor_dump.h"
@@ -108,7 +107,13 @@ class BACKEND_EXPORT GraphScheduler {
   // The Global actors contain memory manager actor, recorder actor and debug actor.
   void BuildAndScheduleGlobalActor();
 
-  void BindCoreForRuntimeThread(ActorThreadPool *thread_pool, size_t thread_num) const;
+#if defined(__linux__) && defined(BIND_CORE)
+  // Binds runtime pipeline threads to CPU cores for optimization performance.
+  void BindCoreForRuntimeThread(ActorThreadPool *thread_pool) const;
+  // Collects OS-level thread ids of all active runtime workers, including actor threads and new runtime pipeline queue
+  // threads.
+  void GetRuntimeThreadIds(ActorThreadPool *thread_pool, std::vector<pthread_t> *threads) const;
+#endif
 
   // Transform the nodes of graph to actors.
   ActorSetPtr Build(const GraphCompilerInfo &graph_compiler_info);
@@ -219,6 +224,8 @@ class BACKEND_EXPORT GraphScheduler {
                                          const ControlNodeParserPtr &parser);
   void LinkControlArrowForOutputActor(OutputActor *output_actor, const ActorSet *actor_set) const;
   void LinkControlArrowForCopyActor(const ActorSet *actor_set) const;
+  void LinkControlArrowForAnyTypeKernelActor(AbstractActor *to_actor, const AnfNodePtr &input_node,
+                                             const KernelGraphPtr &graph, const ControlNodeParserPtr &parser) const;
   // 3. The processing of linking output result arrows.
   void LinkOutputResultArrowForOutputActor(OutputActor *to_actor, const GraphCompilerInfo &graph_compiler_info) const;
 
@@ -244,14 +251,11 @@ class BACKEND_EXPORT GraphScheduler {
   // bind thread pool to same numa node
   void BindNumaNode();
 
-  // Refresh the context and thread pool before run model.
-  void RefreshContextAndThreadPool(ActorSet *const actor_set, ActorThreadPool *const thread_pool);
-
   // Spawn kernel async infer/resize/launch kernel in run graph phase if need.
   void SpawnMultiPipelineActor(ActorSet *const actor_set, ActorThreadPool *const thread_pool);
 
   // Reset actor state and throw uce exception.
-  void ProcessUceError(ActorSet *const actor_set);
+  void ProcessUceError(ActorSet *const actor_set, OpContext<KernelTensor> *const context);
 
   // The global maps, only be cleared in the deconstruction.
   mindspore::HashMap<ActorInfo, ActorSetPtr> actors_;
@@ -267,9 +271,6 @@ class BACKEND_EXPORT GraphScheduler {
   ControlNodeScheduler control_node_scheduler_;
   // If there is an any type input in graph, it will be used to transform it.
   AnyTypeGraphScheduler any_type_graph_scheduler_;
-
-  // Build and link swap actor when memory offload is enabled.
-  MemSwapScheduler swap_node_scheduler_;
 
 #ifdef ENABLE_RPC_ACTOR
   // Return whether the actor set has rpc actors.

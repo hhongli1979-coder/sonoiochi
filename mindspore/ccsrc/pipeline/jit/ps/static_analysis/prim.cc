@@ -36,7 +36,7 @@
 #include "frontend/operator/ops_front_infer_function.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "mindspore/ccsrc/frontend/operator/meta_dsl/common/meta_impl.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/fallback.h"
 #include "include/common/utils/primfunc_utils.h"
 #include "ir/anf.h"
@@ -923,7 +923,7 @@ AbstractBasePtr PrimitiveFunctionEvaluator::ProcessViewInplaceAbstract(const Abs
     if (close_view_op) {
       prim_func_->set_attr(GRAPH_FLAG_SIDE_EFFECT_MEM, MakeValue(false));
     } else {
-      auto ge_mode = common::AnfAlgo::IsBackendGe();
+      auto ge_mode = AnfAlgo::IsBackendGe();
       if (ge_mode) {
         prim_func_->set_attr(GRAPH_FLAG_SIDE_EFFECT_MEM, MakeValue(false));
         MS_LOG(WARNING) << "The view feature is not currently supported in GE mode. "
@@ -1017,13 +1017,11 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
             !value->isa<FuncGraph>());
   });
 
-  AbstractBasePtr abs_base = nullptr;
-  ValuePtr value = nullptr;
   prim_->BeginRecordAddAttr();
   if (need_infer_value && eval_impl_.IsImplInferValue()) {
-    value = eval_impl_.InferValue(prim_, args);
+    auto value = eval_impl_.InferValue(prim_, args);
     if (value != nullptr) {
-      abs_base = value->ToAbstract();
+      auto abs_base = value->ToAbstract();
       prim_->EndRecordAddAttr();
       auto added_attrs = prim_->evaluate_added_attrs();
       return std::make_shared<EvalResult>(abs_base, std::make_shared<AttrValueMap>(added_attrs));
@@ -1032,7 +1030,7 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
   auto output_abs = eval_impl_.InferShapeAndType(nullptr, prim_, args);
   const auto &rw_write_indexes = rw_write_input_indexes();
   const auto &inplace_indexes = inplace_input_indexes();
-  abs_base = inplace_prim() ? AddRefKeyForArgs(output_abs, args, rw_write_indexes, inplace_indexes) : output_abs;
+  auto abs_base = inplace_prim() ? AddRefKeyForArgs(output_abs, args, rw_write_indexes, inplace_indexes) : output_abs;
   MS_EXCEPTION_IF_NULL(abs_base);
   // Set output's kHasViewOutputFlag according to input args
   if (prim_->name() == kDependOpName) {
@@ -1262,15 +1260,14 @@ EvalResultPtr InterpretGetAttrNode(const AbstractBasePtrList &args_abs_list, con
     CheckObjAttrValid(data_type, item_name, data_args);
   }
 
-  constexpr auto debug_recursive_level = 2;
   const auto &debug_info = trace::GetSourceCodeDebugInfo(out_node->debug_info());
   if (debug_info == nullptr || debug_info->location() == nullptr) {
-    MS_LOG(WARNING) << "Location info is null, node: " << out_node->DebugString(debug_recursive_level);
+    MS_LOG(WARNING) << "Location info is null, node: " << out_node->DebugString(AnfNode::DebugStringLevel::kLevel2);
     return nullptr;
   }
   const auto expr = debug_info->location()->expr_src();
   if (expr.empty()) {
-    MS_LOG(WARNING) << "Location's expr is empty, node: " << out_node->DebugString(debug_recursive_level);
+    MS_LOG(WARNING) << "Location's expr is empty, node: " << out_node->DebugString(AnfNode::DebugStringLevel::kLevel2);
   }
 
   constexpr auto item_index = 1;
@@ -1315,9 +1312,8 @@ EvalResultPtr InterpretSetAttrNode(const AbstractBasePtrList &args_abs_list, con
   }
   auto owner_value = owner_abs->BuildValue();
   auto owner_node = cnode->input(1);
-  constexpr auto debug_recursive_level = 2;
   MS_EXCEPTION_IF_NULL(owner_value);
-  MS_LOG(DEBUG) << "node: " << out_conf->node()->DebugString(debug_recursive_level)
+  MS_LOG(DEBUG) << "node: " << out_conf->node()->DebugString(AnfNode::DebugStringLevel::kLevel2)
                 << ", owner_value: " << owner_value->ToString();
   if (owner_value->isa<parse::InterpretedObject>()) {
     const auto &interpreted_value = dyn_cast<parse::InterpretedObject>(owner_value);
@@ -1356,7 +1352,7 @@ EvalResultPtr InterpretSetAttrNode(const AbstractBasePtrList &args_abs_list, con
 
   const auto setattr_node =
     fallback::CreatePyExecuteCNode(cnode, NewValueNode(script_setattr_str), NewValueNode(key_tuple), value_tuple_node);
-  MS_LOG(DEBUG) << "setattr_node: " << setattr_node->DebugString(debug_recursive_level);
+  MS_LOG(DEBUG) << "setattr_node: " << setattr_node->DebugString(AnfNode::DebugStringLevel::kLevel2);
 
   // Save abstract for getattr.
   constexpr auto value_abs_index = 2;
@@ -1480,6 +1476,36 @@ EvalResultPtr GetEvaluatedValueForNameSpaceString(const AbstractBasePtrList &arg
   auto new_node = resolver.ResolveSymbol(func_graph->manager(), name_space, symbol, out_node);
   if (new_node == nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "Resolve node failed";
+  }
+
+  // If exist side effects of the class method, need insert the Dependent node to retain the side effect info.
+  // h = method(xx, xxx)
+  // h.wait()   // wait() will be parsed into a subgraph
+  // Process h.wait
+  if (IsValueNode<FuncGraph>(new_node)) {
+    auto out_cnode = out_node->cast_ptr<CNode>();
+    MS_EXCEPTION_IF_NULL(out_cnode);
+    auto handle_node = out_cnode->input(1);
+    MS_EXCEPTION_IF_NULL(handle_node);
+    bool need_insert_depend = false;
+    if (handle_node->isa<CNode>()) {
+      MS_LOG(DEBUG) << "handle_node: " << handle_node->DebugString()
+                    << " side_effect:" << handle_node->cast<CNodePtr>()->has_side_effect_node();
+      if (handle_node->cast<CNodePtr>()->has_side_effect_node()) {
+        need_insert_depend = true;
+      }
+    }
+    MS_LOG(DEBUG) << "need_insert_depend: " << need_insert_depend;
+    if (need_insert_depend) {
+      auto func = GetValueNode<FuncGraphPtr>(new_node);
+      auto output = func->output();
+      MS_EXCEPTION_IF_NULL(output);
+      auto depend = func->NewCNodeInOrder({NewValueNode(prim::kPrimDepend), output, handle_node});
+      MS_LOG(DEBUG) << "depend: " << depend->DebugString();
+      depend->set_has_side_effect_node(true);
+      MS_LOG(DEBUG) << "Set has_side_effect_node flag for depend: " << out_cnode->DebugString();
+      func->set_output(depend);
+    }
   }
 
   auto prim = GetPrimitiveWithoutDoSignature(new_node);
@@ -1745,9 +1771,8 @@ EvalResultPtr GetEvaluatedValueForAttrOrMethodNotInMap(const AnalysisEnginePtr &
                                  << trace::GetDebugInfoStr(out_conf->node()->debug_info());
   }
 
-  constexpr auto recursive_level = 3;
   MS_LOG(DEBUG) << "Evaluate " << data_type->ToString() << " attribute: " << item_name
-                << ".\nnode: " << out_conf->node()->DebugString(recursive_level) << "\n"
+                << ".\nnode: " << out_conf->node()->DebugString(AnfNode::DebugStringLevel::kLevel3) << "\n"
                 << trace::GetDebugInfoStr(out_conf->node()->debug_info());
   auto res = InterpretGetAttrNode(args_abs_list, out_conf);
   if (res == nullptr) {
@@ -1871,6 +1896,7 @@ EvalResultPtr GetClassAttrFromPyObject(const py::object &cls_obj, const std::str
     ValuePtr item_value = item_arg->BuildValue();
     MS_EXCEPTION_IF_NULL(item_value);
     const auto &item_str = item_value->cast_ptr<StringImm>();
+    MS_EXCEPTION_IF_NULL(item_str);
     const std::string &item_name = item_str->value();
     return TransPropertyToFunc(out_conf, cls_obj, item_name);
   }
@@ -1937,7 +1963,7 @@ bool CheckHasOverriddenMethod(AnfNodePtr node, ValuePtr item_value) {
 
 bool CheckFunctionalMethod(const TypeId &type_id, const ValuePtr &method_value) {
   // ge does not support tensor method overloading.
-  auto ge_mode = common::AnfAlgo::IsBackendGe();
+  auto ge_mode = AnfAlgo::IsBackendGe();
   if (ge_mode) {
     return false;
   }
@@ -1964,9 +1990,8 @@ EvalResultPtr StaticGetter(const AnalysisEnginePtr &engine, const AbstractBasePt
   MS_EXCEPTION_IF_NULL(item_args);
   MS_EXCEPTION_IF_NULL(out_conf);
   MS_EXCEPTION_IF_NULL(out_conf->node());
-  constexpr auto recursive_level = 2;
   MS_LOG(DEBUG) << "StaticGetter, data: " << data_args->ToString() << ", item: " << item_args->ToString()
-                << ", node: " << out_conf->node()->DebugString(recursive_level);
+                << ", node: " << out_conf->node()->DebugString(AnfNode::DebugStringLevel::kLevel2);
   ScopePtr scope = out_conf->node()->scope();
   ScopeGuard scope_guard(scope);
   ValuePtr item_value = item_args->BuildValue();
@@ -2247,6 +2272,18 @@ bool IsGetAttrNode(const AnfNodePtr &op_node) {
   return symbol_node != nullptr && symbol_node->symbol() == "getattr";
 }
 
+bool IsPrimitiveAbstract(const AnfNodePtr &op_node, const AnalysisEnginePtr &engine, const AnfNodeConfigPtr &out_conf) {
+  auto eval_func = [&engine, &out_conf](const AnfNodePtr &node) {
+    AnfNodeConfigPtr config = engine->MakeConfig(node, out_conf->context(), out_conf->func_graph());
+    MS_EXCEPTION_IF_NULL(config);
+    const auto &eval_result = config->ObtainEvalResult();
+    MS_EXCEPTION_IF_NULL(eval_result);
+    return eval_result->abstract();
+  };
+  auto op_abs = eval_func(op_node);
+  MS_EXCEPTION_IF_NULL(op_abs);
+  return op_abs->isa<PrimitiveAbstractClosure>();
+}
 }  // namespace
 
 EvalResultPtr PrimitiveArgsToInputsEvaluator::EvalPrim(const AnalysisEnginePtr &engine,
@@ -2272,7 +2309,7 @@ EvalResultPtr PrimitiveArgsToInputsEvaluator::EvalPrim(const AnalysisEnginePtr &
     (void)std::copy(cnode->weak_inputs().begin() + index_data, cnode->weak_inputs().end(),
                     std::back_inserter(partial_inputs));
     new_node = ConvertArgsToInputs(prim_, partial_inputs, fg, engine, out_conf);
-  } else if (IsGetAttrNode(op_node)) {
+  } else if (IsGetAttrNode(op_node) && !IsPrimitiveAbstract(op_node, engine, out_conf)) {
     // The input may be a GetAttr node, such as x.abs(): {{prim::kPrimGetAttr, x, abs}} -> {prim::kPrimAbs, x}
     auto op_cnode = op_node->cast<CNodePtr>();
     AnfNodeWeakPtrList getattr_inputs;
@@ -2284,10 +2321,9 @@ EvalResultPtr PrimitiveArgsToInputsEvaluator::EvalPrim(const AnalysisEnginePtr &
                     std::back_inserter(getattr_inputs));
     new_node = ConvertArgsToInputs(prim_, getattr_inputs, fg, engine, out_conf);
   } else {
-    constexpr int recursive_level = 2;
     new_node = ConvertArgsToInputs(prim_, cnode->weak_inputs(), fg, engine, out_conf);
     MS_LOG(DEBUG) << "Convert args to inputs for Operator[" << prim_->name()
-                  << "], node: " << cnode->DebugString(recursive_level);
+                  << "], node: " << cnode->DebugString(AnfNode::DebugStringLevel::kLevel2);
   }
 
   new_node->set_debug_info(cnode->debug_info());
@@ -2487,10 +2523,10 @@ EvalResultPtr PrimInstanceEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
 
   auto new_cnode = fg->NewCNodeInOrder(new_inputs);
   auto new_conf = engine->MakeConfig(new_cnode, out_conf->context(), out_conf->func_graph());
-  constexpr auto recursive_level = 2;
-  MS_LOG(DEBUG) << "For Primitive[" << prim_name_ << "], using old node " << cnode->DebugString(recursive_level)
-                << " and instance node " << partial_cnode->DebugString(recursive_level) << "to create new node "
-                << new_cnode->DebugString(recursive_level);
+  MS_LOG(DEBUG) << "For Primitive[" << prim_name_ << "], using old node "
+                << cnode->DebugString(AnfNode::DebugStringLevel::kLevel2) << " and instance node "
+                << partial_cnode->DebugString(AnfNode::DebugStringLevel::kLevel2) << "to create new node "
+                << new_cnode->DebugString(AnfNode::DebugStringLevel::kLevel2);
   return engine->ForwardConfig(out_conf, new_conf);
 }
 
@@ -2538,9 +2574,9 @@ EvalResultPtr FunctionalEvaluator::EvalPrim(const AnalysisEnginePtr &engine, con
     };
     new_cnode = prim::ConvertFunctionalToPrimitive(name_, inputs_list, args_abs_list, cnode, eval_func, is_method_);
   }
-  constexpr auto debug_recursive_level = 2;
-  MS_LOG(DEBUG) << "Convert Functional[" << name_ << "]. Origin cnode: " << cnode->DebugString(debug_recursive_level)
-                << ", new cnode: " << new_cnode->DebugString(debug_recursive_level);
+  MS_LOG(DEBUG) << "Convert Functional[" << name_
+                << "]. Origin cnode: " << cnode->DebugString(AnfNode::DebugStringLevel::kLevel2)
+                << ", new cnode: " << new_cnode->DebugString(AnfNode::DebugStringLevel::kLevel2);
   auto fn_conf = engine->MakeConfig(new_cnode, out_conf->context(), out_conf->func_graph());
   return engine->ForwardConfig(out_conf, fn_conf);
 }
@@ -3581,7 +3617,7 @@ class CreateInstanceEvaluator final : public TransitionPrimEvaluator {
   }
 };
 
-class PartialEvaluator : public Evaluator {
+class PartialEvaluator final : public Evaluator {
  public:
   PartialEvaluator() : Evaluator("PartialEvaluator") {}
   ~PartialEvaluator() override = default;
@@ -3677,7 +3713,7 @@ class PartialEvaluator : public Evaluator {
   }
 };
 
-class WhileLoopEvaluator : public Evaluator {
+class WhileLoopEvaluator final : public Evaluator {
  public:
   WhileLoopEvaluator() : Evaluator("WhileLoopEvaluator") {}
   ~WhileLoopEvaluator() override = default;
@@ -3780,7 +3816,7 @@ class WhileLoopEvaluator : public Evaluator {
   }
 };
 
-class ScanEvaluator : public Evaluator {
+class ScanEvaluator final : public Evaluator {
  public:
   ScanEvaluator() : Evaluator("ScanEvaluator") {}
   ~ScanEvaluator() override = default;
@@ -4123,7 +4159,7 @@ class ScanEvaluator : public Evaluator {
   }
 };
 
-class ForiLoopEvaluator : public Evaluator {
+class ForiLoopEvaluator final : public Evaluator {
  public:
   ForiLoopEvaluator() : Evaluator("ForiLoopEvaluator") {}
   ~ForiLoopEvaluator() override = default;

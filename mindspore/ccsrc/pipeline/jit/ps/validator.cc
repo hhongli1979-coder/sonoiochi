@@ -155,6 +155,11 @@ bool CheckAbstractScalar(const AnfNodePtr &node) {
       MS_EXCEPTION_IF_NULL(value);
       node->set_abstract(value->ToAbstract());
     }
+    // Backend not support string, need convert to tensor.
+    // JoinedStr: AbstractScalar(Type: String) --> AbstractTensor.
+    if (IsPrimitiveCNode(node, prim::kPrimJoinedStr)) {
+      node->set_abstract(std::make_shared<AbstractTensor>(kInt64, ShapeVector({1})));
+    }
     return true;
   }
   return false;
@@ -284,10 +289,12 @@ void ValidateScope(const AnfNodePtr &node, const std::string &pass_name) {
     return;
   }
   if (node->scope() == nullptr || node->scope() == kDefaultScope) {
-    MS_LOG(ERROR) << "In " << pass_name << ", failed to find scope for node " << node->DebugString(2);
+    MS_LOG(ERROR) << "In " << pass_name << ", failed to find scope for node "
+                  << node->DebugString(AnfNode::DebugStringLevel::kLevel2);
   }
   if (node->scope() == kDefaultScopeUnderGuard) {
-    MS_LOG(INFO) << "In " << pass_name << ", encounter kDefaultScopeUnderGuard for node: " << node->DebugString(2);
+    MS_LOG(INFO) << "In " << pass_name << ", encounter kDefaultScopeUnderGuard for node: "
+                 << node->DebugString(AnfNode::DebugStringLevel::kLevel2);
   }
 }
 

@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2023-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -584,8 +584,8 @@ std::vector<std::pair<AnfNodePtr, size_t>> GetOutputIndex(const std::vector<AnfN
       found = true;
     }
     if (!found) {
-      MS_EXCEPTION(ArgumentError) << "Output [" << i << "][" << output->DebugString(2) << "] of ["
-                                  << output->func_graph()->ToString() << "] found no related kernel info.";
+      MS_EXCEPTION(ArgumentError) << "Output [" << i << "][" << output->DebugString(AnfNode::DebugStringLevel::kLevel2)
+                                  << "] of [" << output->func_graph()->ToString() << "] found no related kernel info.";
     }
   }
   return output_index;
@@ -1056,7 +1056,7 @@ bool CheckResizeCondition(const CNodePtr &node) {
 bool NeedCheckInputContiguous(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   auto kernel_type = AnfAlgo::GetKernelType(cnode);
-  if (kernel_type != KernelType::OPAPI_KERNEL) {
+  if (kernel_type != KernelType::OPAPI_KERNEL && kernel_type != KernelType::INTERNAL_KERNEL) {
     return true;
   }
   return false;

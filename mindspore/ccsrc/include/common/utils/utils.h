@@ -68,7 +68,6 @@ constexpr auto kFlagIsControlFlow = "is_control_flow";
 // custom operator func type
 constexpr auto kCustomTypeAOT = "aot";
 constexpr auto kCustomTypeOPPlugin = "op_plugin";
-constexpr auto kCustomTypeJULIA = "julia";
 constexpr auto kCustomTypePyfunc = "pyfunc";
 constexpr auto kCustomTypeTbe = "tbe";
 constexpr auto kCustomTypeAICPU = "aicpu";
@@ -363,11 +362,7 @@ COMMON_EXPORT bool IsOneOfUnsignedType(const TypeId &type_id);
 COMMON_EXPORT size_t GetSystemMemorySize(const std::string &key);
 COMMON_EXPORT size_t GetSystemFreeDiskSize(const std::string &path);
 
-COMMON_EXPORT bool IsEnableRefMode();
 COMMON_EXPORT bool IsDisableGeKernel();
-COMMON_EXPORT bool IsNeedProfilieMemoryLog();
-COMMON_EXPORT bool IsMemoryPoolRecycle();
-COMMON_EXPORT bool IsEnableGraphPipeline();
 
 COMMON_EXPORT AnfNodeWeakPtrList SuccDeeperWithAttrGraph(const AnfNodePtr &node);
 
@@ -387,6 +382,8 @@ COMMON_EXPORT bool JitCompiling();
 COMMON_EXPORT bool JitPipelineCompiling();
 // Return whether it is compiling by graph mode pipeline.
 COMMON_EXPORT bool GraphPipelineCompiling();
+// Return whether GraphPipelineCompiling was executed
+COMMON_EXPORT bool IsGraphPipelineCompiled();
 // Return whether it is running in jit compilation.
 COMMON_EXPORT bool JitRunning();
 // Return format mode.
@@ -411,7 +408,8 @@ static inline double GetCurrentUSec() {
     std::ostringstream oss;                                                                                    \
     oss << "[PROF]" << #stage << " costs " << (end_usec_##stage - start_usec_##stage) / kBasicTimeTransferUnit \
         << " msec.";                                                                                           \
-    if (common::IsEnableRuntimeConfig(common::kRuntimeCompileStat)) {                                          \
+    const auto &value = common::GetConfigValue("MS_DEV_RUNTIME_CONF", "compile_statistics");                   \
+    if ((value == "True") || (value == "true")) {                                                              \
       std::cout << oss.str() << std::endl;                                                                     \
     }                                                                                                          \
     MS_LOG(INFO) << oss.str();                                                                                 \

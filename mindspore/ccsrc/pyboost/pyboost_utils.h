@@ -26,6 +26,7 @@
 #include "runtime/pynative/op_executor.h"
 #include "mindspore/ops/view/view_strides_calculator.h"
 #include "runtime/device/device_address_utils.h"
+#include "include/common/utils/primitive_utils.h"
 #include "mindspore/ccsrc/pyboost/pyboost_kernel_extra_func.h"
 #include "utils/simple_info.h"
 #include "include/common/pynative/abstract_converter.h"
@@ -275,13 +276,10 @@ class PYBOOST_API PyBoostUtils {
     MS_LOG(DEBUG) << "Convert TensorList to ValueTuple " << result->ToString();
     return result;
   }
+  static BaseRef RunOperation(const PrimitivePtr &prim, const VectorRef &args);
+
   static TensorPtr ScalarToTensor(const ScalarPtr &scalar);
   static TensorPtr ScalarToTensor(const ScalarPtr &scalar, const TypePtr &tensor_dtype);
-
-  static uint32_t cur_stream_id() { return cur_stream_id_; }
-
-  // Set current stream for CREATE_PYBOOST_OP in front queue.
-  static void set_cur_stream_id(uint32_t cur_stream_id) { cur_stream_id_ = cur_stream_id; }
 
   static bool IsBool(const TensorPtr &input_tensor) { return input_tensor->data_type() == TypeId::kNumberTypeBool; }
 
@@ -308,9 +306,6 @@ class PYBOOST_API PyBoostUtils {
   static void GetConstInputToAttr(const PrimitivePtr &op_prim, const std::string &op_name,
                                   const std::string &device_target, bool is_dynamic_shape,
                                   mindspore::HashSet<size_t> *input_to_attr_index);
-
- private:
-  inline static uint32_t cur_stream_id_ = kDefaultStreamIndex;
 };
 
 template <typename T>

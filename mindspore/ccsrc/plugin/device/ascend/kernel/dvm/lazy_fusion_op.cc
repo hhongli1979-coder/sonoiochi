@@ -20,6 +20,7 @@
 #include <string>
 #include <tuple>
 #include <algorithm>
+#include "ir/tensor_new.h"
 #include "base/bfloat16.h"
 #include "infer/ops_func_impl/tile.h"
 #include "plugin/device/ascend/kernel/dvm/lazy_fusion_kernel.h"
@@ -42,7 +43,6 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 #include "mindspore/ccsrc/pyboost/auto_generate/copy.h"
-#include "plugin/res_manager/ascend/ascend_device_address/ascend_device_address.h"
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 
@@ -488,7 +488,7 @@ tensor::TensorPtr ConcatAscendDvm::Call(const ValueTuplePtr &tensors_tensor_list
   }
   MS_LOG(INFO) << op_name() << " call start";
   // create output tensor
-  auto output_tensor = std::make_shared<tensor::Tensor>(output_type, output_shape);
+  auto output_tensor = tensor::from_spec(output_type, output_shape, device::DeviceType::kNone);
   output_tensor->set_need_pipeline_sync(true);
   outputs_.push_back(output_tensor);
   PyBoostUtils::PrepareOpInputs(device_context_, stream_id_, tensors_tensor_list_vector);
@@ -510,8 +510,8 @@ tensor::TensorPtr ConcatAscendDvm::Call(const ValueTuplePtr &tensors_tensor_list
     size_t offset = 0;
     for (size_t i = 0; i < tensors_tensor_list_vector.size(); ++i) {
       auto output_tensor_i =
-        std::make_shared<tensor::Tensor>(outputs[0]->data_type(), tensors_tensor_list_vector[i]->shape());
-      auto sz = LongToSize(output_tensor_i->data().nbytes());
+        tensor::from_spec(outputs[0]->data_type(), tensors_tensor_list_vector[i]->shape(), device::DeviceType::kNone);
+      auto sz = LongToSize(output_tensor_i->DataNBytes());
       device_address->set_ptr(device_ptr + offset);
       device_address->SetSize(sz);
       output_tensor_i->set_device_address(device_address);
@@ -1223,9 +1223,11 @@ std::tuple<tensor::TensorPtr, tensor::TensorPtr, tensor::TensorPtr> AdamWAscendD
   return std::make_tuple(outputs_[kIndex0], outputs_[kIndex1], outputs_[kIndex2]);
 }
 
-tensor::TensorPtr InplaceCopyAscendDvm::Call(const TensorPtr &variable_tensor, const TensorPtr &value_tensor) {
-  if (!InputCheck(variable_tensor, IsFloatIntType) || !InputCheck(value_tensor, IsFloatIntType)) {
-    return InplaceCopyAscend::Call(variable_tensor, value_tensor);
+tensor::TensorPtr InplaceCopyAscendDvm::Call(const TensorPtr &variable_tensor, const TensorPtr &value_tensor,
+                                             const BoolImmPtr &non_blocking) {
+  if (!InputCheck(variable_tensor, IsFloatIntType) || !InputCheck(value_tensor, IsFloatIntType) ||
+      non_blocking->value()) {
+    return InplaceCopyAscend::Call(variable_tensor, value_tensor, non_blocking);
   }
   if (SameTensor(variable_tensor, value_tensor)) {
     MS_LOG(INFO) << op_name() << " call skip";

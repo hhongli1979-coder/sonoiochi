@@ -115,79 +115,12 @@ void Optimize(const ResourcePtr &resource, const std::vector<PassItem> &passes) 
   }
 }
 
-std::vector<PassItem> GetJitPasses(const ResourcePtr &resource, bool build_top_graph = true) {
-  std::vector<PassItem> jit_passes;
-  if (!resource->EnableCompileCache() || resource->func_graph() == nullptr) {
-    // Compile the frontend graph.
-    if (build_top_graph) {
-      (void)jit_passes.emplace_back(kBootstrap, BootstrapAction);
-    }
-    (void)jit_passes.emplace_back(kTypeInference, TypeInferenceAction);
-    (void)jit_passes.emplace_back(kAutoMonad, AutoMonadAction);
-    (void)jit_passes.emplace_back(kGraphReusing, GraphReusingAction);
-    (void)jit_passes.emplace_back(kPreAutoParallel, SetTrainingFlagPass);
-    (void)jit_passes.emplace_back(kPyInterpretToExecute, PyInterpretToExecutePass);
-    (void)jit_passes.emplace_back(kRewriterBeforeOptA, RewriterBeforeOptAPass);
-    (void)jit_passes.emplace_back(kExpandDumpFlag, ExpandDumpFlagPass);
-    (void)jit_passes.emplace_back(kJitOptA, JitOptPassAGroup);
-    (void)jit_passes.emplace_back(kPyInterpretToExecuteAfterOptA, PyInterpretToExecutePass);
-    (void)jit_passes.emplace_back(kRewriterAfterOptA, RewriterAfterOptAPass);
-    (void)jit_passes.emplace_back(kConvertAfterRewriter, ConvertAfterRewriterPass);
-    (void)jit_passes.emplace_back(kOrderPyExecuteAfterRewriter, OrderPyExecuteAfterRewriterPass);
-    (void)jit_passes.emplace_back(kJitOptB, JitOptPassBGroup);
-    (void)jit_passes.emplace_back(kCconv, CconvPass);
-    (void)jit_passes.emplace_back(kLoopUnroll, LoopUnrollPass);
-    (void)jit_passes.emplace_back(kJitOptPassAfterCconv, JitOptPassAfterCconvGroup);
-    (void)jit_passes.emplace_back(kRemoveDupValue, RemoveValueNodeDuplicationsPassForJit);
-    (void)jit_passes.emplace_back(kPartialUnusedArgsEliminate, PartialUnusedArgsEliminatePass);
-    if (common::GetCompileConfig("ENABLE_ELIMINATE_UNUSED_PARAMS") == "1") {
-      (void)jit_passes.emplace_back(kUnusedParamsEliminate, EliminateUnusedParamsPass);
-    }
-    (void)jit_passes.emplace_back(kEnvironConv, EnvironConversionPass);
-    (void)jit_passes.emplace_back(kAddRecomputation, AddRecomputationPass);
-    (void)jit_passes.emplace_back(kCseAfterRecomputation, OptAfterRecomputeGroup);
-    (void)jit_passes.emplace_back(kAutoMonadReorder, OrderEnforceAction);
-    (void)jit_passes.emplace_back(kGetJitBpropGraph, GetJitBpropGraph);
-    (void)jit_passes.emplace_back(kRewriterAfterJitBprop, RewriterAfterOptAPassAfterJitBprop);
-    (void)jit_passes.emplace_back(kOptAfterJitGrad, OptAfterJitGrad);
-    if (IsEnableSilentCheck()) {
-      (void)jit_passes.emplace_back(kSilentCheck, SilentCheckPass);
-    }
-    (void)jit_passes.emplace_back(kValidate, ValidatePass);
-  }
-
-  auto is_precompile_only = MsContext::GetInstance()->get_param<bool>(MS_CTX_PRECOMPILE_ONLY);
-  if (is_precompile_only) {
-    MS_LOG(INFO) << "PrecompileOnly, stop run graph";
-    return jit_passes;
-  }
-
-  if (common::GetEnv(kSimulationLevel) == kSimulationLevelCompileGraph) {
-    return jit_passes;
-  }
-
-  (void)jit_passes.emplace_back(std::make_pair(kBackendPass, BackendPass));
-
-#ifndef WITH_BACKEND
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->backend_policy() != "ge") {
-#endif
-    // Compile the backend graph.
-    (void)jit_passes.emplace_back(kTaskEmit, TaskEmitAction);
-
-    // Execute the graph.
-    (void)jit_passes.emplace_back(kExecute, ExecuteAction);
-#ifndef WITH_BACKEND
-  }
-#endif
-
-  return jit_passes;
-}
-
 void DoOptimize(const ResourcePtr &resource, bool build_top_graph = true) {
-  compile::SetMindRTEnable();
-  std::vector<PassItem> jit_passes = GetJitPasses(resource, build_top_graph);
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  MS_LOG(DEBUG) << "Enable mindRT.";
+  context_ptr->set_param<bool>(MS_CTX_ENABLE_MINDRT, true);
+  std::vector<PassItem> jit_passes = JitPipeline(resource, build_top_graph);
   Optimize(resource, jit_passes);
 }
 }  // namespace
@@ -306,7 +239,7 @@ void JitExecutorPy::ConvertArgs(const py::tuple &args, const py::dict &kwargs, c
     if (iter != cur_convert_input_.end()) {
       (void)arguments.emplace_back(iter->second.first);
       (void)args_abs.emplace_back(iter->second.second);
-      SetHookForArgAbstract(args[i], iter->second.second);
+      SetHookForArgAbstract(resource, args[i], iter->second.second);
       continue;
     }
     ValuePtr converted = nullptr;
@@ -319,7 +252,7 @@ void JitExecutorPy::ConvertArgs(const py::tuple &args, const py::dict &kwargs, c
     auto args_abstract_item = ArgsToAbstract(args[i], converted, enable_tuple_broaden_);
     (void)args_abs.emplace_back(args_abstract_item);
     args_abstract_item->set_user_data<size_t>(kActualArgumentIndex, std::make_shared<size_t>(i));
-    SetHookForArgAbstract(args[i], args_abstract_item);
+    SetHookForArgAbstract(resource, args[i], args_abstract_item);
   }
   for (const auto &item : kwargs) {
     auto iter = cur_convert_input_.find(item.first.ptr());
@@ -327,7 +260,8 @@ void JitExecutorPy::ConvertArgs(const py::tuple &args, const py::dict &kwargs, c
       (void)arguments.emplace_back(iter->second.first);
       (void)args_abs.emplace_back(iter->second.second);
       auto keyword_arg_abs = iter->second.second->cast<abstract::AbstractKeywordArgPtr>();
-      SetHookForArgAbstract(py::cast<py::object>(item.second), keyword_arg_abs->get_arg());
+      MS_EXCEPTION_IF_NULL(keyword_arg_abs);
+      SetHookForArgAbstract(resource, py::cast<py::object>(item.second), keyword_arg_abs->get_arg());
       continue;
     }
     ValuePtr key = nullptr;
@@ -342,7 +276,7 @@ void JitExecutorPy::ConvertArgs(const py::tuple &args, const py::dict &kwargs, c
     auto keyword_arg_abs = std::make_shared<abstract::AbstractKeywordArg>(GetValue<std::string>(key), value_abs);
     (void)arguments.emplace_back(value);
     (void)args_abs.emplace_back(keyword_arg_abs);
-    SetHookForArgAbstract(py::cast<py::object>(item.second), value_abs);
+    SetHookForArgAbstract(resource, py::cast<py::object>(item.second), value_abs);
   }
   AddManagerForFuncGraphArgs(resource, arguments);
   resource->set_arguments(arguments);
@@ -406,7 +340,7 @@ py::object JitExecutorPy::RunInner(const py::tuple &args, const py::object &phas
     MS_LOG(INFO) << "No backend.";
     return py::none();
   }
-  compile::VmEvalFuncPtr run = GetVmEvalFunc(phase);
+  auto run = GetVmEvalFunc(phase);
   if (run == nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "Can't find run graph func for " << phase;
   }

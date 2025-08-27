@@ -1,0 +1,6 @@
+approvers:
+- baochong #
+- limingqi107
+
+options:
+    no_parent_owners: true

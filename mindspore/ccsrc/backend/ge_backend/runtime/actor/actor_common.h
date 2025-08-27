@@ -34,6 +34,7 @@
 #include "utils/ms_context.h"
 #include "ir/tensor.h"
 #include "include/common/utils/ms_device_shape_transfer.h"
+#include "include/common/runtime_conf/runtime_env.h"
 #include "backend/ge_backend/utils/device_address_utils.h"
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 #include "debug/profiler/profiler.h"
@@ -269,9 +270,6 @@ bool IsPersistentDeviceTensor(const AnfNodePtr &node);
 bool IsControlFlowActor(KernelTransformType actor_type);
 
 size_t GetDefragMemoryStepFreq();
-
-// Copy data from src_device_tensor to dst_device_tensor.
-bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor);
 
 void UpdateRefCount(DeviceTensor *const device_tensor, bool is_max_ref_count = false);
 // Update the reference count of device tensor by the output index of node.

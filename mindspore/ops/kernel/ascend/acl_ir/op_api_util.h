@@ -74,6 +74,11 @@ class OPS_ASCEND_API AclUtil {
   static aclError SetPrecisionMode(const std::string &mode);
 
   static void SetOpPrecisionMode();
+
+  // lock runtime
+  static std::lock_guard<std::mutex> LockRuntime(const void *stream);
 };
+
+OPS_ASCEND_API int64_t GetCacheCapaticy();
 }  // namespace  mindspore::device::ascend
 #endif  // MINDSPORE_CCSRC_TRANSFORM_ACL_IR_OP_API_UTIL_H_

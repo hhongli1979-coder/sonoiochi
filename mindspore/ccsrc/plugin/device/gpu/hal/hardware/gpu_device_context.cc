@@ -50,7 +50,7 @@
 #include "plugin/res_manager/gpu/device/gpu_hash_table_util.h"
 #include "plugin/device/gpu/optimizer/reg_gpu_const_input_to_attr.h"
 #include "backend/common/optimizer/common_backend_optimization.h"
-#include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
+#include "backend/common/optimizer/dynamic_shape_helper.h"
 #include "include/common/debug/anf_ir_dump.h"
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/rdr/recorder_manager.h"
@@ -77,7 +77,9 @@
 #include "debug/profiler/profiling.h"
 #include "runtime/device/res_manager/tensor_array.h"
 #include "include/common/runtime_conf/runtime_conf.h"
+#include "backend/common/backend_common_callback.h"
 #include "mindspore/ops/kernel/gpu/arrays/contiguous_gpu_kernel.h"
+#include "mindspore/core/include/ir/tensor_new.h"
 
 namespace mindspore {
 namespace device {
@@ -231,6 +233,11 @@ DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress(void *ptr, size_t size
                                                           uint32_t stream_id, const UserDataPtr &user_data) const {
   return gpu_res_manager_->CreateDeviceAddress(ptr, size, shape_vector, format, type_id, device_name, device_id,
                                                stream_id, user_data);
+}
+
+bool GPUDeviceResManager::Copy(void *dst, const void *src, uint64_t size, CopyType kind, size_t stream_id) const {
+  MS_EXCEPTION_IF_NULL(gpu_res_manager_);
+  return gpu_res_manager_->Copy(dst, src, size, kind, stream_id);
 }
 
 void GPUKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
@@ -639,6 +646,23 @@ void GPUKernelExecutor::UpdateKernelRefInfo(const KernelGraphPtr &graph) const {
   }
 }
 
+std::vector<size_t> GPUKernelExecutor::GetLaunchIgnoredInputAddressIdx(const AnfNodePtr &node) const {
+  MS_EXCEPTION_IF_NULL(node);
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  auto kernel_mod = kernel_info->MutableKernelMod();
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  return kernel_mod->GetLaunchIgnoredInputAddressIdx();
+}
+
+bool GPUKernelExecutor::IsLaunchIgnoredInputAddressIdx(const AnfNodePtr &node, size_t input_idx) const {
+  auto ignored_input_list = GetLaunchIgnoredInputAddressIdx(node);
+  if (std::find(ignored_input_list.begin(), ignored_input_list.end(), input_idx) != ignored_input_list.end()) {
+    return true;
+  }
+  return false;
+}
+
 void GPUKernelExecutor::SetOperatorInfo(const KernelGraphPtr &graph) const {
   uint64_t start_time = profiler::GetClockSyscnt();
   auto mng = graph->manager();
@@ -799,17 +823,6 @@ bool GPUDeviceResManager::SyncNotDefaultStreams() const { return gpu_res_manager
 
 size_t GPUDeviceResManager::DefaultStream() const { return gpu_res_manager_->DefaultStream(); }
 
-uint32_t GPUKernelExecutor::GetRankID() const {
-  bool collective_inited = distributed::collective::CollectiveManager::instance()->initialized();
-  uint32_t rank_id = 0;
-  if (collective_inited) {
-    if (!CommManager::GetInstance().GetRankID(kNcclWorldGroup, &rank_id)) {
-      MS_LOG(EXCEPTION) << "Failed to get rank id.";
-    }
-  }
-  return rank_id;
-}
-
 // cudaEventRecordDefault 0x0 | cudaEventRecordExternal 0x1 | cudaEventWaitExternal 0x1, no need to set again.
 DeviceEventPtr GPUDeviceResManager::CreateRuntimeEvent(bool enable_blocking, bool enable_record_wait) {
   return gpu_res_manager_->CreateRuntimeEvent(enable_blocking, enable_record_wait);
@@ -891,8 +904,20 @@ void MallocMemoryAndCopyValue(const device::DeviceAddressPtr &device_address,
 
   std::reverse(vec.begin(), vec.end());
   vec.resize(kMaxDim, 0);
-  if (!device_address->SyncHostToDevice(ShapeVector(), device_address->GetSize(), kNumberTypeInt64, vec.data(),
-                                        kOpFormat_DEFAULT)) {
+  ShapeVector shape{SizeToLong(device_address->GetSize() / sizeof(int64_t))};
+  auto tensor = tensor::from_spec(kNumberTypeInt64, shape, device::DeviceType::kCPU);
+  MS_EXCEPTION_IF_NULL(tensor);
+  MS_EXCEPTION_IF_NULL(tensor->device_address());
+  auto tensor_device_address = dynamic_cast<DeviceAddress *>(tensor->device_address().get());
+  MS_EXCEPTION_IF_NULL(tensor_device_address);
+  tensor_device_address->set_ptr(vec.data());
+  tensor_device_address->SetSize(device_address->GetSize());
+  tensor_device_address->set_format(kOpFormat_DEFAULT);
+  device::ResKey res_key{device_address->GetDeviceType(), device_address->device_id()};
+  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  MS_EXCEPTION_IF_NULL(res_manager);
+  if (!res_manager->SyncAllStreams() ||
+      !SyncCopy(device_address, tensor->device_address(), device_address->stream_id())) {
     MS_LOG(EXCEPTION) << "SyncHostToDevice failed, vec:" << vec;
   }
 }
@@ -959,13 +984,6 @@ bool GPUDeviceResManager::BindDeviceToCurrentThread(bool force_bind) const {
   return gpu_res_manager_->BindDeviceToCurrentThread(force_bind);
 }
 
-DeprecatedInterface *GPUDeviceContext::GetDeprecatedInterface() {
-  if (deprecated_interface_ == nullptr) {
-    deprecated_interface_ = std::make_unique<GPUDeprecatedInterface>();
-  }
-  return deprecated_interface_.get();
-}
-
 uint32_t GPUDeviceContext::GetDeviceCount() { return IntToUint(CudaDriver::device_count()); }
 
 std::string GPUDeviceContext::GetDeviceName(uint32_t device_id) {
@@ -1030,6 +1048,49 @@ void PybindGPUStatelessFunc(py::module *m) {
   RegGPUOpTuningConf(m);
 }
 REGISTER_DEV_STATELESS_FUNC_CB(kGPUDevice, PybindGPUStatelessFunc);
+
+// Register callback functions for GPU backend.
+int GetGPUCapabilityMajor() {
+  // Check device computing capacity major.
+  int major_version = -1;
+  auto ret = cuDeviceGetAttribute(&major_version, CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR, 0);
+  if (ret != CUDA_SUCCESS) {
+    const char *msg = nullptr;
+    cuGetErrorName(ret, &msg);
+    MS_LOG(ERROR) << "Get CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR fail, error message: " << msg;
+    return -1;
+  }
+  return major_version;
+}
+REGISTER_BACKEND_COMMON_CALLBACK(GetGPUCapabilityMajor);
+
+int GetGPUCapabilityMinor() {
+  // Check device computing capacity minor.
+  int minor_version = -1;
+  auto ret = cuDeviceGetAttribute(&minor_version, CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MINOR, 0);
+  if (ret != CUDA_SUCCESS) {
+    const char *msg = nullptr;
+    cuGetErrorName(ret, &msg);
+    MS_LOG(ERROR) << "Get CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MINOR fail, error message: " << msg;
+    return -1;
+  }
+  return minor_version;
+}
+REGISTER_BACKEND_COMMON_CALLBACK(GetGPUCapabilityMinor);
+
+int GetGPUMultiProcessorCount() {
+  // Check device sm_count.
+  int sm_count = -1;
+  auto ret = cuDeviceGetAttribute(&sm_count, CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT, 0);
+  if (ret != CUDA_SUCCESS) {
+    const char *msg = nullptr;
+    cuGetErrorName(ret, &msg);
+    MS_LOG(ERROR) << "Get CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT fail, error message: " << msg;
+    return -1;
+  }
+  return sm_count;
+}
+REGISTER_BACKEND_COMMON_CALLBACK(GetGPUMultiProcessorCount);
 }  // namespace gpu
 }  // namespace device
 }  // namespace mindspore

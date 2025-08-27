@@ -20,6 +20,7 @@
 #include "include/common/utils/stub_tensor.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "runtime/device/res_manager/hal_res_manager.h"
 #include "plugin/device/cpu/kernel/pyexecute/py_execute_cpu_kernel.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/convert_utils_py.h"
@@ -35,7 +36,6 @@ namespace {
 void TensorToRawMemory(const tensor::TensorPtr &tensor, DeviceAddress *const device_address) {
   MS_EXCEPTION_IF_NULL(tensor);
   MS_EXCEPTION_IF_NULL(device_address);
-  MS_EXCEPTION_IF_NULL(tensor->data_c());
   MS_LOG(DEBUG) << "tensor:" << tensor->ToString();
   if (tensor->Size() != device_address->GetSize()) {
     MS_LOG(EXCEPTION) << "Invalid tensor size:" << tensor->Size() << " device tensor size:" << device_address->GetSize()
@@ -44,10 +44,12 @@ void TensorToRawMemory(const tensor::TensorPtr &tensor, DeviceAddress *const dev
   if (tensor->Size() == 0) {
     return;
   }
-  if (device_address->device_name() == "CPU") {
+  if (device_address->GetDeviceType() == device::DeviceType::kCPU) {
     MS_EXCEPTION_IF_NULL(device_address->GetMutablePtr());
+    auto cpu_tensor = tensor->cpu();
+    MS_EXCEPTION_IF_NULL(cpu_tensor->data_c());
     const auto &res = memcpy_s(reinterpret_cast<char *>(device_address->GetMutablePtr()), device_address->GetSize(),
-                               tensor->data_c(), device_address->GetSize());
+                               cpu_tensor->data_c(), device_address->GetSize());
     if (res != EOK) {
       MS_LOG(EXCEPTION) << "memcpy failed. res: " << res << ", for tensor:" << tensor->ToString()
                         << " size:" << device_address->GetSize();
@@ -55,7 +57,13 @@ void TensorToRawMemory(const tensor::TensorPtr &tensor, DeviceAddress *const dev
   } else {
     MS_LOG(DEBUG) << "Tensor:" << tensor->ToString() << " shape:" << tensor->shape() << " type:" << tensor->data_type()
                   << " size:" << tensor->Size();
-    device_address->SyncHostToDevice(tensor->Size(), tensor->data_c());
+    device::ResKey res_key{device_address->GetDeviceType(), device_address->device_id()};
+    auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+    MS_EXCEPTION_IF_NULL(res_manager);
+    res_manager->SyncAllStreams();
+    MS_EXCEPTION_IF_NULL(tensor->device_address());
+    res_manager->Copy(device_address->GetMutablePtr(), tensor->device_address()->GetMutablePtr(),
+                      device_address->GetSize(), device::CopyType::kH2D, device_address->stream_id());
   }
 }
 
@@ -333,10 +341,11 @@ void UserDataToRawMemory(DeviceAddress *const device_address) {
   device_address->SetSize(GetSizeForAbstract(abstract));
 
   MS_LOG(DEBUG) << "Infer abstract:" << abstract->ToString() << " size:" << device_address->GetSize()
-                << " device name:" << device_address->device_name() << " device id:" << device_address->device_id();
+                << " device name:" << device::GetDeviceNameByType(device_address->GetDeviceType())
+                << " device id:" << device_address->device_id();
 
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device_address->device_name(), device_address->device_id()});
+    {device::GetDeviceNameByType(device_address->GetDeviceType()), device_address->device_id()});
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
   if (device_address->GetPtr() != nullptr) {

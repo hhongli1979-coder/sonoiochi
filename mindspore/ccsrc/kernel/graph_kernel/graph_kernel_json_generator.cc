@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2023 Huawei Technologies Co., Ltd
+ * Copyright 2020-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,16 +27,11 @@
 #include "utils/ms_context.h"
 #include "backend/common/graph_kernel/core/graph_builder.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
+#include "backend/common/backend_common_callback.h"
 #include "kernel/graph_kernel/graph_kernel_json_flags.h"
 #include "include/common/symbol_engine/symbol_engine_impl.h"
-#ifdef MSLITE_ENABLE_GRAPH_KERNEL
-#ifdef ENABLE_GPU
-#include <cuda.h>
-#endif
-#else
 #include "common/oplib/oplib.h"
 #include "runtime/hardware/device_context_manager.h"
-#endif
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 
 namespace mindspore::graphkernel {
@@ -47,7 +42,6 @@ using kernel::OpIOInfo;
 namespace {
 constexpr int kCurrentInfoVersion = 2;
 constexpr auto kAttrParallelDimInfoSize = 2;
-constexpr auto kDebugStrDepth = 2;
 
 std::vector<int64_t> GetDynInputSizes(const AnfNodePtr &anf_node) {
   std::vector<int64_t> dyn_input_sizes;
@@ -86,8 +80,8 @@ std::vector<std::pair<AnfNodePtr, std::pair<size_t, size_t>>> GetInputIndex(cons
     const NodeUsersMap &users = mng->node_users();
     auto input_users = users.find(input);
     if (input_users == users.end() || input_users->second.empty()) {
-      MS_EXCEPTION(ArgumentError) << "Input [" << i << "][" << input->DebugString(kDebugStrDepth) << "] of ["
-                                  << input->func_graph()->ToString() << "] has no users.";
+      MS_EXCEPTION(ArgumentError) << "Input [" << i << "][" << input->DebugString(AnfNode::DebugStringLevel::kLevel2)
+                                  << "] of [" << input->func_graph()->ToString() << "] has no users.";
     }
     bool found = false;
     for (auto const &input_user : input_users->second) {
@@ -124,8 +118,8 @@ std::vector<std::pair<AnfNodePtr, std::pair<size_t, size_t>>> GetInputIndex(cons
     if (found) {
       continue;
     }
-    MS_EXCEPTION(ArgumentError) << "Input [" << i << "][" << input->DebugString(kDebugStrDepth) << "] of ["
-                                << input->func_graph()->ToString() << "] found no related kernel info.";
+    MS_EXCEPTION(ArgumentError) << "Input [" << i << "][" << input->DebugString(AnfNode::DebugStringLevel::kLevel2)
+                                << "] of [" << input->func_graph()->ToString() << "] found no related kernel info.";
   }
   return input_index;
 }
@@ -150,8 +144,8 @@ std::vector<std::pair<AnfNodePtr, size_t>> GetOutputIndex(const std::vector<AnfN
       found = true;
     }
     if (!found) {
-      MS_EXCEPTION(ArgumentError) << "Output [" << i << "][" << output->DebugString(kDebugStrDepth) << "] of ["
-                                  << output->func_graph()->ToString() << "] found no related kernel info.";
+      MS_EXCEPTION(ArgumentError) << "Output [" << i << "][" << output->DebugString(AnfNode::DebugStringLevel::kLevel2)
+                                  << "] of [" << output->func_graph()->ToString() << "] found no related kernel info.";
     }
   }
   return output_index;
@@ -505,7 +499,7 @@ bool GraphKernelJsonGenerator::CreateInputDescJson(const AnfNodePtr &anf_node, c
       auto input_shape = this->cb_->GetInputShape(anf_node, real_input_index);
       if (!is_basic_op_ && GetInputTensorValue(anf_node, real_input_index, &input_shape, &input_desc_json)) {
         MS_LOG(DEBUG) << "Pick value [" << input_desc_json[kJsonKeyValue] << "] from input[" << real_input_index
-                      << "] of node [" << anf_node->DebugString(kDebugStrDepth);
+                      << "] of node [" << anf_node->DebugString(AnfNode::DebugStringLevel::kLevel2);
       }
       if (input_shape.empty()) {
         input_shape.push_back(1);
@@ -609,6 +603,9 @@ void GraphKernelJsonGenerator::GetAttrJson(const AnfNodePtr &anf_node, const std
 
 bool GraphKernelJsonGenerator::CreateAttrDescJson(const AnfNodePtr &anf_node, const OpInfoPtr &op_info,
                                                   nlohmann::json *attrs_json) {
+  MS_EXCEPTION_IF_NULL(anf_node);
+  MS_EXCEPTION_IF_NULL(op_info);
+  MS_EXCEPTION_IF_NULL(attrs_json);
   auto attrs = op_info->attrs_ptr();
   if (attrs.empty()) {
     MS_LOG(DEBUG) << "Apply kernel [" << anf_node->fullname_with_scope() << "] op info attrs is empty";
@@ -616,7 +613,7 @@ bool GraphKernelJsonGenerator::CreateAttrDescJson(const AnfNodePtr &anf_node, co
   }
   auto dyn_input_sizes = GetDynInputSizes(anf_node);
   auto primitive = GetCNodePrimitive(anf_node);
-
+  MS_EXCEPTION_IF_NULL(primitive);
   // create input name list for "x_shape" in attr with "x" in primitive.
   auto inputs = op_info->inputs_ptr();
   std::map<std::string, size_t> op_info_shape_name;
@@ -773,9 +770,6 @@ OpInfoPtr GraphKernelJsonGenerator::ExtractOpInfo(const AnfNodePtr &anf_node) co
     OpInfoExtractor e;
     return e.Run(anf_node);
   } else {
-#ifdef MSLITE_ENABLE_GRAPH_KERNEL
-    MS_LOG(EXCEPTION) << "OpLib is not supported.";
-#else
     OpImplyType imply_type;
     const auto &flags = GraphKernelFlags::GetInstance();
 
@@ -785,7 +779,6 @@ OpInfoPtr GraphKernelJsonGenerator::ExtractOpInfo(const AnfNodePtr &anf_node) co
       imply_type = OpImplyType::kImplyAKG;
     }
     return kernel::OpLib::FindOp(AnfUtils::GetCNodeName(anf_node), imply_type);
-#endif
   }
 }
 
@@ -1385,33 +1378,19 @@ void GetCpuInfo(nlohmann::json *target_info) {
   return;
 }
 
-#ifdef MSLITE_ENABLE_GRAPH_KERNEL
-#ifdef ENABLE_GPU
 bool GetGpuInfo(nlohmann::json *target_info) {
-  int major_version = -1;
-  auto ret = cuDeviceGetAttribute(&major_version, CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR, 0);
-  if (ret != CUDA_SUCCESS) {
-    const char *msg = nullptr;
-    cuGetErrorName(ret, &msg);
-    MS_LOG(WARNING) << "Get CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR fail, error message: " << msg;
-    return false;
-  }
-  int minor_version = -1;
-  auto ret = cuDeviceGetAttribute(&minor_version, CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MINOR, 0);
-  if (ret != CUDA_SUCCESS) {
-    const char *msg = nullptr;
-    cuGetErrorName(ret, &msg);
-    MS_LOG(WARNING) << "Get CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MINOR fail, error message: " << msg;
-    return false;
-  }
-  int sm_count = -1;
-  auto ret = cuDeviceGetAttribute(&sm_count, CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT, 0);
-  if (ret != CUDA_SUCCESS) {
-    const char *msg = nullptr;
-    cuGetErrorName(ret, &msg);
-    MS_LOG(WARNING) << "Get CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT fail, error message: " << msg;
-    return false;
-  }
+  static const auto get_gpu_capability_major_func =
+    backend_common::BackendCommonCallback::GetInstance().GetCallback<int>("GetGPUCapabilityMajor");
+  static const auto get_gpu_capability_minor_func =
+    backend_common::BackendCommonCallback::GetInstance().GetCallback<int>("GetGPUCapabilityMinor");
+  static const auto get_gpu_multi_processor_count_func =
+    backend_common::BackendCommonCallback::GetInstance().GetCallback<int>("GetGPUMultiProcessorCount");
+  MS_EXCEPTION_IF_NULL(get_gpu_capability_major_func);
+  MS_EXCEPTION_IF_NULL(get_gpu_capability_minor_func);
+  MS_EXCEPTION_IF_NULL(get_gpu_multi_processor_count_func);
+  auto major_version = get_gpu_capability_major_func();
+  auto minor_version = get_gpu_capability_minor_func();
+  auto sm_count = get_gpu_multi_processor_count_func();
   if (major_version == -1 || minor_version == -1 || sm_count == -1) {
     return false;
   } else {
@@ -1420,28 +1399,6 @@ bool GetGpuInfo(nlohmann::json *target_info) {
   }
   return true;
 }
-#else
-bool GetGpuInfo(nlohmann::json *target_info) { return false; }
-#endif
-#else
-bool GetGpuInfo(nlohmann::json *target_info) {
-  const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {kGPUDevice, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-  MS_EXCEPTION_IF_NULL(device_context);
-  auto deprecated_ptr = device_context->GetDeprecatedInterface();
-  MS_EXCEPTION_IF_NULL(deprecated_ptr);
-  auto major_version = deprecated_ptr->GetGPUCapabilityMajor();
-  auto minor_version = deprecated_ptr->GetGPUCapabilityMinor();
-  auto sm_count = deprecated_ptr->GetGPUMultiProcessorCount();
-  if (major_version == -1 || minor_version == -1 || sm_count == -1) {
-    return false;
-  } else {
-    (*target_info)[kJsonKeyComputeCapability] = std::to_string(major_version) + "." + std::to_string(minor_version);
-    (*target_info)[kJsonKeySmCount] = sm_count;
-  }
-  return true;
-}
-#endif
 }  // namespace
 
 void TargetInfoSetter::GetTargetInfo() {

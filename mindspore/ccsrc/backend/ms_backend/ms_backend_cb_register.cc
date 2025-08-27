@@ -18,12 +18,12 @@
 #include "common/kernel_callback.h"
 #include "include/backend/distributed/init.h"
 #include "runtime/device/device_address_utils.h"
-#include "runtime/device/kernel_runtime_manager.h"
 #include "runtime/hardware/device_context.h"
 #include "runtime/graph_scheduler/actor/kernel_async_infer_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_async_resize_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_async_launch_actor.h"
 #include "runtime/graph_scheduler/graph_scheduler.h"
+#include "runtime/graph_scheduler/pipeline/runtime_pipeline.h"
 #include "runtime/graph_scheduler/embedding_cache_scheduler.h"
 #include "debug/profiler/profiler.h"
 
@@ -42,18 +42,33 @@ void WaitAsyncResizeAndLaunchFinish() {
 
   if (runtime::ActorDispatcher::enable_runtime_multi_pipeline()) {
     const auto &cur_thread_id = std::this_thread::get_id();
-    if (cur_thread_id != runtime::KernelAsyncResizeActor::GetInstance()->actor_thread_id() &&
-        cur_thread_id != runtime::KernelAsyncLaunchActor::GetInstance()->actor_thread_id()) {
-      runtime::KernelAsyncInferActor::GetInstance()->Wait();
-    }
+    if (runtime::EnableRuntimeNewPipeline()) {
+      if (cur_thread_id != runtime::RuntimePipeline::GetInstance().resize_queue()->thread_id() &&
+          cur_thread_id != runtime::RuntimePipeline::GetInstance().launch_queue()->thread_id()) {
+        runtime::RuntimePipeline::GetInstance().infer_queue()->Wait();
+      }
 
-    if (cur_thread_id != runtime::KernelAsyncLaunchActor::GetInstance()->actor_thread_id()) {
-      runtime::KernelAsyncResizeActor::GetInstance()->Wait();
+      if (cur_thread_id != runtime::RuntimePipeline::GetInstance().launch_queue()->thread_id()) {
+        runtime::RuntimePipeline::GetInstance().resize_queue()->Wait();
+      }
+    } else {
+      if (cur_thread_id != runtime::KernelAsyncResizeActor::GetInstance()->actor_thread_id() &&
+          cur_thread_id != runtime::KernelAsyncLaunchActor::GetInstance()->actor_thread_id()) {
+        runtime::KernelAsyncInferActor::GetInstance()->Wait();
+      }
+
+      if (cur_thread_id != runtime::KernelAsyncLaunchActor::GetInstance()->actor_thread_id()) {
+        runtime::KernelAsyncResizeActor::GetInstance()->Wait();
+      }
     }
   }
 
   if (runtime::ActorDispatcher::enable_async_launch_kernel()) {
-    runtime::KernelAsyncLaunchActor::GetInstance()->Wait();
+    if (runtime::EnableRuntimeNewPipeline()) {
+      runtime::RuntimePipeline::GetInstance().launch_queue()->Wait();
+    } else {
+      runtime::KernelAsyncLaunchActor::GetInstance()->Wait();
+    }
   }
 
   PROFILER_END(start_time, runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kWaitTaskFinish,
@@ -83,17 +98,6 @@ void StopRuntimeSchedulerOnException() {
 #endif
 }
 REGISTER_DISTRIBUTED_CALLBACK(StopRuntimeSchedulerOnException);
-
-void ReleaseKernelRuntime(const std::string &device_name, uint32_t device_id) {
-  return device::KernelRuntimeManager::Instance().ReleaseKernelRuntime(device_name, device_id);
-}
-REGISTER_BACKEND_COMMON_CALLBACK(ReleaseKernelRuntime);
-
-KernelTensorPtr CreateWorkspaceKernelTensor(const device::DeviceContext *device_context, size_t stream_id,
-                                            const size_t &workspace_size) {
-  return runtime::DeviceAddressUtils::CreateWorkspaceKernelTensor(device_context, stream_id, workspace_size);
-}
-REGISTER_BACKEND_COMMON_CALLBACK(CreateWorkspaceKernelTensor);
 }  // namespace ms_backend
 }  // namespace backend
 }  // namespace mindspore

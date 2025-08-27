@@ -23,9 +23,11 @@
 #include <unordered_set>
 #include <utility>
 
+#include "ir/tensor_new.h"
 #include "backend/common/graph_kernel/model/graph_builder.h"
 #include "backend/common/graph_kernel/model/node.h"
 #include "backend/common/graph_kernel/model/op_node.h"
+#include "backend/common/backend_common_callback.h"
 #include "mindspore/ops/op_def/conv_pool_ops.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "runtime/hardware/device_context_manager.h"
@@ -77,7 +79,9 @@ std::string GkUtils::ExtractGraphKernelName(const AnfNodePtrList &nodes, const s
       auto fg_flag_val = GetCNodeFuncGraph(node)->get_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL);
       name << GetValue<std::string>(fg_flag_val) << "_";
     } else if (node->isa<CNode>() && AnfUtils::IsRealKernel(node)) {
-      name << GetCNodePrimitive(node)->name() << "_";
+      auto prim = GetCNodePrimitive(node);
+      MS_EXCEPTION_IF_NULL(prim);
+      name << prim->name() << "_";
     }
   }
   if (!postfix.empty()) {
@@ -112,10 +116,10 @@ std::vector<PrimitivePtr> GkUtils::GetValidOps(const std::vector<OpWithLevel> &o
     return ops;
   }
   auto target = Callback::Instance()->GetTargetFromContext();
-  for (const auto &[op_target, op_level, op] : ops_with_level) {
-    if (op_target == kAllTarget || op_target == target) {
-      if (level >= op_level) {
-        (void)ops.emplace_back(op);
+  for (const auto &item : ops_with_level) {
+    if (item.device == kAllTarget || item.device == target) {
+      if (level >= item.op_level) {
+        (void)ops.emplace_back(item.prim);
       }
     }
   }
@@ -132,17 +136,14 @@ std::vector<PrimitivePtr> GkUtils::GetValidOps(const std::vector<OpWithLevel> &o
 }
 
 std::vector<PrimitivePtr> GkUtils::FilterExcludedOps(const std::vector<PrimitivePtr> &ops) {
-#ifndef MSLITE_ENABLE_GRAPH_KERNEL
   if (Callback::Instance()->GetTargetFromContext() != kGPUDevice) {
     return ops;
   }
   std::vector<PrimitivePtr> dst_ops;
-  const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {kGPUDevice, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-  MS_EXCEPTION_IF_NULL(device_context);
-  auto deprecated_ptr = device_context->GetDeprecatedInterface();
-  MS_EXCEPTION_IF_NULL(deprecated_ptr);
-  auto major_compute_capability = deprecated_ptr->GetGPUCapabilityMajor();
+  static const auto get_gpu_capability_major_func =
+    backend_common::BackendCommonCallback::GetInstance().GetCallback<int>("GetGPUCapabilityMajor");
+  MS_EXCEPTION_IF_NULL(get_gpu_capability_major_func);
+  auto major_compute_capability = get_gpu_capability_major_func();
   std::unordered_map<std::string, int> limited_capacity_ops = {
     {prim::kPrimConv2D->name(), 7}, {prim::kPrimMatMul->name(), 7}, {prim::kPrimBatchMatMul->name(), 7}};
   std::vector<std::string> final_filter_ops;
@@ -165,9 +166,6 @@ std::vector<PrimitivePtr> GkUtils::FilterExcludedOps(const std::vector<Primitive
     }
   }
   return dst_ops;
-#else
-  return ops;
-#endif
 }
 
 void GkUtils::CheckOpLevel(const AnfNodePtr &node, const std::vector<OpWithLevel> &ops_with_level,
@@ -178,7 +176,7 @@ void GkUtils::CheckOpLevel(const AnfNodePtr &node, const std::vector<OpWithLevel
     (void)checked_ops.insert(name);
     auto iter =
       std::find_if(ops_with_level.begin(), ops_with_level.end(), [&node, &target_level](const OpWithLevel &item) {
-        return IsPrimitiveCNode(node, std::get<kIndex2>(item)) && std::get<kIndex1>(item) <= target_level;
+        return IsPrimitiveCNode(node, item.prim) && item.op_level <= target_level;
       });
     if (iter == ops_with_level.end()) {
       MS_LOG(WARNING) << "For Graph Kernel fusion, [" << name << "] is an experimental op.";
@@ -334,21 +332,21 @@ tensor::TensorPtr InputValue2Tensor(ValuePtr input_value) {
   tensor::TensorPtr input_tensor = nullptr;
   if (input_value->isa<Int32Imm>() || input_value->isa<Int64Imm>()) {
     auto input_num = AnfUtils::GetIntValue(input_value);
-    input_tensor = std::make_shared<tensor::Tensor>(input_num);
+    input_tensor = tensor::from_scalar(input_num);
   } else if (input_value->isa<ValueSequence>()) {
     auto input_seq = input_value->cast<ValueSequencePtr>()->value();
     std::vector<int64_t> input_vec;
     (void)std::transform(input_seq.begin(), input_seq.end(), std::back_inserter(input_vec),
                          [](auto v) { return AnfUtils::GetIntValue(v); });
-    input_tensor = std::make_shared<tensor::Tensor>(input_vec);
+    input_tensor = tensor::from_vector(input_vec);
   } else if (input_value->isa<tensor::Tensor>()) {
     input_tensor = input_value->cast<tensor::TensorPtr>();
   } else if (input_value->isa<BoolImm>()) {
     auto input_bool = GetValue<bool>(input_value);
-    input_tensor = std::make_shared<tensor::Tensor>(input_bool);
+    input_tensor = tensor::from_scalar(input_bool);
   } else if (input_value->isa<FP32Imm>()) {
     auto value = GetValue<float>(input_value);
-    input_tensor = std::make_shared<tensor::Tensor>(value);
+    input_tensor = tensor::from_scalar(value);
   } else {
     MS_LOG(EXCEPTION) << "Unsupported Type in InputValue2Tensor";
   }

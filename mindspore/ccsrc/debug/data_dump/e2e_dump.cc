@@ -24,6 +24,7 @@
 #include <set>
 #include <utility>
 #include <vector>
+#include "ir/tensor_new.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "include/common/utils/ms_device_shape_transfer.h"
 #include "include/common/debug/anf_dump_utils.h"
@@ -46,22 +47,6 @@
 #endif
 
 namespace mindspore {
-std::string GenDataFilePath(const CNodePtr &node, const std::string &kernel_name, const std::string &dump_path,
-                            size_t slot, bool is_input) {
-  std::string op_type = common::AnfAlgo::GetCNodeName(node);
-  std::string op_name = kernel_name;
-  uint64_t timestamp = Common::GetTimeStamp();
-  uint32_t task_id = 0;
-  uint32_t stream_id = 0;
-  if (E2eDump::IsDeviceTargetAscend()) {
-    stream_id = AnfAlgo::GetStreamId(node);
-  }
-  std::string tensor_type = is_input ? ".input." : ".output.";
-  std::string file_path = dump_path + '/' + op_type + '.' + op_name + '.' + std::to_string(task_id) + '.' +
-                          std::to_string(stream_id) + '.' + std::to_string(timestamp) + tensor_type +
-                          std::to_string(slot);
-  return file_path;
-}
 
 TypeId ConvertStringToTypeId(const std::string &dtype) {
   const std::map<std::string, TypeId> kDbgDataTypeToStringMap = {
@@ -296,13 +281,12 @@ void E2eDump::DumpArgsSingleNode(const CNodePtr &node, const std::string &dump_p
           }
         } else {
           std::string type = t_data->GetTypeString();
-          converted_tensor = std::make_shared<tensor::Tensor>(
-            ConvertStringToTypeId(type), t_data->GetShape(),
-            static_cast<void *>(const_cast<char *>(t_data->GetDataPtr())), t_data->GetByteSize());
+          converted_tensor =
+            tensor::from_buffer(ConvertStringToTypeId(type), t_data->GetShape(),
+                                static_cast<void *>(const_cast<char *>(t_data->GetDataPtr())), t_data->GetByteSize());
         }
 
-        json[arg_name] =
-          converted_tensor->data().ToString(converted_tensor->data_type(), converted_tensor->shape(), false);
+        json[arg_name] = converted_tensor->DataToString(false);
       }
     }
   }

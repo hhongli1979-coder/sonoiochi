@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_GE_DEVICE_RES_MANAGER_H_
-#define MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_GE_DEVICE_RES_MANAGER_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_HARDWARE_ASCEND_DEVICE_RES_MANAGER_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_HARDWARE_ASCEND_DEVICE_RES_MANAGER_H_
 
 #include <vector>
 #include <memory>
@@ -24,7 +24,7 @@
 #include <utility>
 #include "ir/tensor.h"
 #include "utils/ms_context.h"
-#include "plugin/device/ascend/hal/device/ascend_kernel_runtime.h"
+#include "runtime/hardware/device_context.h"
 #include "plugin/res_manager/ascend/ascend_res_manager.h"
 #include "common/device_address.h"
 
@@ -55,7 +55,6 @@ class AscendDeviceResManager : public DeviceResManager {
 
   bool LoadCollectiveCommLib() override;
   CollectiveCommunicationLib *collective_comm_lib() const override;
-  std::shared_ptr<MemoryManager> mem_manager() const override;
   std::shared_ptr<SwapManager> swap_manager() const override;
   bool DestroyEvent(const DeviceEventPtr &event) override;
   bool DestroyAllEvents() override;
@@ -66,7 +65,7 @@ class AscendDeviceResManager : public DeviceResManager {
   bool BindDeviceToCurrentThread(bool force_bind) const override;
   void *GetStream() const { return ascend_res_manager_->GetStream(); }
   void *GetCopyDataStream() const;
-
+  bool Copy(void *dst, const void *src, uint64_t size, CopyType kind, size_t stream_id) const override;
   // Relevant function to allocate and free device memory of raw ptr.
   bool AllocateMemory(DeviceAddress *const &address, uint32_t stream_id = UINT32_MAX) const override;
   void *AllocateStaticMemory(size_t size, uint32_t stream_id = kDefaultStreamIndex) const;
@@ -130,6 +129,7 @@ class AscendDeviceResManager : public DeviceResManager {
   int CleanTdtChannel() const override;
 
   DeviceEventPtr CreateRuntimeEvent(bool enable_blocking, bool enable_record_wait);
+  CaptureGraphPtr CreateCaptureGraph();
   DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking, bool use_extensional_api) override;
 
   bool single_op_multi_stream_enable() const override;
@@ -140,16 +140,16 @@ class AscendDeviceResManager : public DeviceResManager {
   void UceMemRepair(int32_t device_id) override;
   void StopDevice(int32_t device_id) override;
   std::vector<std::pair<device::DeviceMemPtr, size_t>> GetMemUceAddr() override;
+  std::shared_ptr<AddressAllocator> pin_mem_allocator() const override;
 
  private:
   bool AllocateForHete(DeviceAddress *const &address, HeterogeneousInfoPtr hete_info) const;
   void FreeForHete(HeterogeneousInfoPtr hete_info) const;
 
-  KernelRuntime *runtime_instance_ = nullptr;
   AscendResManager *ascend_res_manager_ = nullptr;
   bool initialized_ = false;
 };
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_GE_DEVICE_RES_MANAGER_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_HARDWARE_ASCEND_DEVICE_RES_MANAGER_H_

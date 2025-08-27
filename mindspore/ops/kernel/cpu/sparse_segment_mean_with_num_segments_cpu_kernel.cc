@@ -15,7 +15,6 @@
  */
 
 #include "kernel/cpu/sparse_segment_mean_with_num_segments_cpu_kernel.h"
-#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
@@ -96,10 +95,10 @@ void SparseSegmentMeanWithNumSegmentsCpuKernelMod::LaunchKernel(const std::vecto
   size_t m = std::accumulate(segment_ids_shape_.begin(), segment_ids_shape_.end(), kMultiply, std::multiplies<int>());
   size_t num_elements = std::accumulate(y_shape_.begin(), y_shape_.end(), kMultiply, std::multiplies<int>());
   auto x_shape_0 = static_cast<T2>(x_shape_[kIndex0]);
-  auto x_addr = static_cast<T1 *>(inputs[kIndex0]->device_ptr());
-  auto indices_addr = static_cast<T2 *>(inputs[kIndex1]->device_ptr());
-  auto segment_ids_addr = static_cast<T2 *>(inputs[kIndex2]->device_ptr());
-  auto num_segments_addr = static_cast<T2 *>(inputs[kIndex3]->device_ptr());
+  auto x_addr = GetDeviceAddress<T1>(inputs, kIndex0);
+  auto indices_addr = GetDeviceAddress<T2>(inputs, kIndex1);
+  auto segment_ids_addr = GetDeviceAddress<T2>(inputs, kIndex2);
+  auto num_segments_addr = GetDeviceAddress<T2>(inputs, kIndex3);
   auto y_addr = static_cast<T1 *>(outputs[kIndex0]->device_ptr());
   for (size_t i = 1; i < m; i++) {
     if (segment_ids_addr[i] < segment_ids_addr[i - 1]) {

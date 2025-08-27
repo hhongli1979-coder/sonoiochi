@@ -25,6 +25,7 @@
 #include "include/common/utils/utils.h"
 #include "utils/singleton.h"
 #include "utils/ms_context.h"
+#include "ir/tensor_new.h"
 
 namespace mindspore::opt {
 bool TrtConverterContext::Init() {
@@ -54,7 +55,9 @@ bool TrtConverterContext::Parser() {
 
     // Transform AnfNode To Trt layer.
     // Bypass control node including Depend, Load, UpdateState, TupleGetItem, MakeTuple.
-    std::string op_name = common::AnfAlgo::GetCNodePrimitive(node)->name();
+    auto prim = common::AnfAlgo::GetCNodePrimitive(node);
+    MS_EXCEPTION_IF_NULL(prim);
+    std::string op_name = prim->name();
     if (!AnfUtils::IsRealKernel(node) && op_name != "Return") {
       continue;
     }
@@ -276,7 +279,7 @@ std::tuple<std::map<size_t, size_t>, std::vector<session::KernelWithIndex>> TrtC
 }
 
 std::shared_ptr<tensor::Tensor> TrtConverterContext::CreateTempWeight(const TypeId &type, const ShapeVector &shape) {
-  auto tensor = std::make_shared<tensor::Tensor>(type, shape);
+  auto tensor = tensor::from_spec(type, shape, device::DeviceType::kCPU);
   temp_weights_.push_back(tensor);
   return tensor;
 }

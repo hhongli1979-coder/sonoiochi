@@ -3,3 +3,6 @@ approvers:
 - ckey_dou
 - dayschan
 - anyrenwei
+
+options:
+    no_parent_owners: true

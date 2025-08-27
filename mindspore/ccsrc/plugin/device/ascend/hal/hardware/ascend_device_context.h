@@ -19,19 +19,18 @@
 #include <memory>
 #include <string>
 #include <map>
-#include "plugin/device/ascend/hal/hardware/ascend_deprecated_interface.h"
 #include "runtime/hardware/device_context.h"
 #include "runtime/device/res_manager/memory_manager.h"
 #include "utils/ms_context.h"
 #include "plugin/res_manager/ascend/collective/ascend_collective_comm_lib.h"
-#include "plugin/device/ascend/hal/hardware/ge_kernel_executor.h"
+#include "plugin/device/ascend/hal/hardware/ascend_kernel_executor.h"
 #include "plugin/device/ascend/hal/hardware/ascend_device_res_manager.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
 class GeGraphExecutor;
-class GeKernelExecutor;
+class AscendKernelExecutor;
 class AscendDeviceResManager;
 // The Ascend device properties defined by MindSpore because ACL does not have interface to get this info.
 struct AscendDeviceProperties {
@@ -40,7 +39,7 @@ struct AscendDeviceProperties {
   size_t free_memory;
 };
 
-class AscendDeviceContext : public DeviceInterface<GeKernelExecutor, AscendDeviceResManager> {
+class AscendDeviceContext : public DeviceInterface<AscendKernelExecutor, AscendDeviceResManager> {
  public:
   explicit AscendDeviceContext(const DeviceContextKey &device_context_key) : DeviceInterface(device_context_key) {}
   ~AscendDeviceContext() override = default;
@@ -51,8 +50,6 @@ class AscendDeviceContext : public DeviceInterface<GeKernelExecutor, AscendDevic
 
   void Destroy() override;
 
-  DeprecatedInterface *GetDeprecatedInterface() override;
-
   static uint32_t GetDeviceCount();
   static std::string GetDeviceName(uint32_t);
   static AscendDeviceProperties GetDeviceProperties(uint32_t);
@@ -62,8 +59,8 @@ class AscendDeviceContext : public DeviceInterface<GeKernelExecutor, AscendDevic
 
   void InitDump() const;
 
-  std::unique_ptr<AscendDeprecatedInterface> deprecated_interface_;
   mutable bool initialized_aclop_{false};
+  pid_t pid_;  // Indicates the process id which creates the context.
 };
 }  // namespace ascend
 }  // namespace device

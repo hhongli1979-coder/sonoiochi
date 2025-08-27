@@ -35,6 +35,7 @@
 #include "include/common/utils/parallel_context.h"
 #include "ir/tensor.h"
 #include "ir/value.h"
+#include "ir/tensor_new.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "utils/log_adapter.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
@@ -593,6 +594,7 @@ Status OperatorInfo::InferMirrorOpsByLayout() {
 
   bool group_is_empty = true;
   for (size_t i = 0; i < inputs_tensor_info_.size(); ++i) {
+    if (inputs_tensor_info_[i].shape().empty()) continue;
     auto input_tensor_layout = inputs_tensor_info_[i].tensor_layout();
     auto repeated_rank_list = input_tensor_layout.InferRepeatedGroup();
 
@@ -843,7 +845,7 @@ Operator CreateDivOp(float scale) {
   OperatorAttrs operator_attrs;
   OperatorParams operator_param;
   constexpr size_t parameter_pos = 2;
-  mindspore::tensor::TensorPtr tensor_ptr = std::make_shared<mindspore::tensor::Tensor>(scale);
+  mindspore::tensor::TensorPtr tensor_ptr = tensor::from_scalar(scale);
   ValuePtr scale_value = MakeValue(tensor_ptr);
   (void)operator_param.emplace_back(std::make_pair(std::make_pair(Y, scale_value), parameter_pos));
   OperatorArgs operator_arg = std::make_pair(operator_attrs, operator_param);
@@ -1447,6 +1449,57 @@ void OperatorInfo::DynamicShapeCheckStrategyLog() {
                 << ", but the divisor info of inputs is " << ShapesToString(inputs_divisor_);
 }
 
+Status OperatorInfo::InferByStrategy(const StrategyPtr &in_strategy, const StrategyPtr &out_strategy) {
+  DivisorsReplaceShapes();  // in dynamic shape, using divisors replace to shapes before CheckStrategy
+  // must be after InferAttrs()
+  if (CheckStrategy(in_strategy) != SUCCESS) {
+    DynamicShapeCheckStrategyLog();
+    FILTER_LOG(is_auto_parallel_) << name_ << ": CheckStrategy failed.";
+    return FAILED;
+  }
+  ResumeShapes();  // in dynamic shape, resume shapes after CheckStrategy
+
+  if (is_dynamic_shape_ && CheckStrategyForDynamicShape(in_strategy) != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": Check strategy for dynamic shape failed";
+    return FAILED;
+  }
+  strategy_ = in_strategy;
+
+  set_out_strategy(out_strategy);
+  if (out_strategy && CheckOutputStrategy(out_strategy) != SUCCESS) {
+    if (is_in_layout_propagation_) {
+      MS_LOG(INFO) << name_ << ": The output strategy is invalid";
+      return FAILED;
+    }
+    MS_LOG(ERROR) << name_ << ": The output strategy is invalid";
+    return FAILED;
+  }
+
+  if (InferDevMatrixShape() != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": InferDevMatrixShape failed.";
+    return FAILED;
+  }
+
+  used_devices_ = std::accumulate(dev_matrix_shape_.begin(), dev_matrix_shape_.end(), 1, std::multiplies<int64_t>());
+
+  // must be after InferDevMatrixShape
+  if (InferRepeatedCalcInfo() != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": InferRepeatedCalcInfo failed.";
+    return FAILED;
+  }
+
+  // if repeated calculation, need to set the repeated_calc_num as the last dimension of dev-matrix for layout
+  SetRepeatedCalcDevMatrix();
+
+  if (InferTensorMap() != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": InferTensorMap failed.";
+    return FAILED;
+  }
+
+  ResetTensorMapIfRepeatedCalc();
+  return SUCCESS;
+}
+
 // auto insert repeated_calculation_num for dev_matrix_shape when repeated_calculation_num > 1
 Status OperatorInfo::InitForCostModelWithAutoRepeatCalc(const StrategyPtr &in_strategy,
                                                         const StrategyPtr &out_strategy) {
@@ -1466,53 +1519,9 @@ Status OperatorInfo::InitForCostModelWithAutoRepeatCalc(const StrategyPtr &in_st
 
   // if layout is configured, no need to check strategy and infer dev matrix
   if (!is_layout_config_) {
-    DivisorsReplaceShapes();  // in dynamic shape, using divisors replace to shapes before CheckStrategy
-    // must be after InferAttrs()
-    if (CheckStrategy(in_strategy) != SUCCESS) {
-      DynamicShapeCheckStrategyLog();
-      FILTER_LOG(is_auto_parallel_) << name_ << ": CheckStrategy failed.";
+    if (InferByStrategy(in_strategy, out_strategy) != SUCCESS) {
       return FAILED;
     }
-    ResumeShapes();  // in dynamic shape, resume shapes after CheckStrategy
-
-    if (is_dynamic_shape_ && CheckStrategyForDynamicShape(in_strategy) != SUCCESS) {
-      MS_LOG(ERROR) << name_ << ": Check strategy for dynamic shape failed";
-      return FAILED;
-    }
-    strategy_ = in_strategy;
-
-    set_out_strategy(out_strategy);
-    if (out_strategy && CheckOutputStrategy(out_strategy) != SUCCESS) {
-      if (is_in_layout_propagation_) {
-        MS_LOG(INFO) << name_ << ": The output strategy is invalid";
-        return FAILED;
-      }
-      MS_LOG(ERROR) << name_ << ": The output strategy is invalid";
-      return FAILED;
-    }
-
-    if (InferDevMatrixShape() != SUCCESS) {
-      MS_LOG(ERROR) << name_ << ": InferDevMatrixShape failed.";
-      return FAILED;
-    }
-
-    used_devices_ = std::accumulate(dev_matrix_shape_.begin(), dev_matrix_shape_.end(), 1, std::multiplies<int64_t>());
-
-    // must be after InferDevMatrixShape
-    if (InferRepeatedCalcInfo() != SUCCESS) {
-      MS_LOG(ERROR) << name_ << ": InferRepeatedCalcInfo failed.";
-      return FAILED;
-    }
-
-    // if repeated calculation, need to set the repeated_calc_num as the last dimension of dev-matrix for layout
-    SetRepeatedCalcDevMatrix();
-
-    if (InferTensorMap() != SUCCESS) {
-      MS_LOG(ERROR) << name_ << ": InferTensorMap failed.";
-      return FAILED;
-    }
-
-    ResetTensorMapIfRepeatedCalc();
   } else {
     if (InferOutputTensorMap() != SUCCESS) {
       MS_LOG(ERROR) << name_ << ": InferOutputTensorMap failed.";
@@ -3324,7 +3333,7 @@ AnfNodePtr CreateTensorTupleAnfNodePtr(const tensor::TensorPtrList &tensor_tuple
 
 Operator CreateDivOpWithType(float divisor, const TypePtr &dtype) {
   OperatorName operator1_name = REAL_DIV;
-  mindspore::tensor::TensorPtr tensor_ptr = std::make_shared<mindspore::tensor::Tensor>(divisor, dtype);
+  mindspore::tensor::TensorPtr tensor_ptr = tensor::from_scalar(divisor, dtype);
   ValuePtr op1_param_value = MakeValue(tensor_ptr);
   Attr op1_param = std::make_pair("divisor", op1_param_value);
   OperatorParams operator1_params = {std::make_pair(op1_param, 2)};
@@ -3334,23 +3343,7 @@ Operator CreateDivOpWithType(float divisor, const TypePtr &dtype) {
   return div_op;
 }
 
-ForwardOp CreateReduceMeanForwardOp(const std::vector<Group> &forward_group, const TypePtr &dtype) {
-  // Create AllReduceSum op
-  Operator op0 = CreateAllReduceOp(REDUCE_OP_SUM, forward_group[0].name());
-  std::string group_name = forward_group[0].name();
-  MS_LOG(INFO) << "The group of forward all reduce is " << group_name;
-
-  // Create RealDiv op
-  std::vector<Device> device_list = forward_group[0].GetDevicesList();
-  auto divisor = SizeToFloat(device_list.size());
-  Operator op1 = CreateDivOpWithType(divisor, dtype);
-  std::string dtype_name = dtype->ToString();
-  MS_LOG(INFO) << "The divisor of Div op is " << device_list.size() << ", the dtype is " << dtype_name;
-
-  return {op0, op1};
-}
-
-ForwardOp CreateMeanExtForwardOp(const Group &forward_group, const TypePtr &dtype) {
+ForwardOp CreateAllReduceMeanForwardOp(const Group &forward_group, const TypePtr &dtype) {
   // Create AllReduceSum op
   Operator op0 = CreateAllReduceOp(REDUCE_OP_SUM, forward_group.name());
   std::string group_name = forward_group.name();
@@ -3373,9 +3366,9 @@ std::vector<int64_t> GetTensorValue(const ValuePtr &ori_value) {
   }
   auto tensor_ptr = ori_value->cast<tensor::TensorPtr>();
   std::vector<int64_t> value;
-  auto element_size = tensor_ptr->data().size();
+  auto element_size = tensor_ptr->DataSize();
   auto *data = static_cast<int64_t *>(tensor_ptr->data_c());
-  for (auto i = 0; i < element_size; i++) {
+  for (size_t i = 0; i < element_size; i++) {
     value.push_back(data[i]);
   }
   return value;

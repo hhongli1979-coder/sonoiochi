@@ -17,16 +17,28 @@
 
 #if !defined(_WIN32) && !defined(_WIN64)
 #include <sys/wait.h>
+#include <sys/msg.h>
+#include <sys/shm.h>
 #endif
 
 #include <csignal>
-#include <set>
 #include <unordered_map>
+#include <vector>
 
 #include "minddata/dataset/util/task_manager.h"
 
 namespace mindspore::dataset {
-static std::unordered_map<int64_t, std::set<int>> worker_groups = {};
+static std::unordered_map<int64_t, std::vector<int>> worker_groups = {};
+
+// The shm_id & msg_id will be registered when the worker process run
+// key: the process id
+// value: the shm_id / msg_id
+// Scenario 1: When the main process is killed, the worker process will release shm & msg in SIGTERMHandler
+// Scenario 2: When the worker process is killed, the main process will release shm & msg in SIGCHLDHandler
+std::mutex shm_mgs_id_mtx_;                      // lock for g_shm_id & g_msg_id
+static std::map<std::string, int32_t> g_shm_id;  // used by map / batch multiprocess mode data transfer
+static std::map<std::string, int32_t> g_msg_id;  // used by map / batch multiprocess mode data transfer
+
 #if !defined(_WIN32) && !defined(_WIN64)
 /// \brief Set handler for the specified signal.
 /// \param[in] signal The signal to set handler.
@@ -53,6 +65,130 @@ void SIGINTHandler(int signal, siginfo_t *info, void *context) {
   TaskManager::WakeUpWatchDog();
 }
 
+void DoReleaseShmAndMsg(const std::string &key) {
+  // release the shm
+  if (g_shm_id[key] != -1) {
+    if (shmctl(g_shm_id[key], IPC_RMID, NULL) == -1 && errno != EINVAL) {
+      MS_LOG(ERROR) << "shmctl delete shm_id: " << std::to_string(g_shm_id[key])
+                    << " error. Errno: " << std::to_string(errno);
+    } else {
+      MS_LOG(INFO) << "Delete shared memory with shm_id: " << std::to_string(g_shm_id[key]) << " successfully.";
+    }
+    g_shm_id[key] = -1;
+  }
+
+  // release the msg
+  if (g_msg_id[key] != -1) {
+    if (msgctl(g_msg_id[key], IPC_RMID, 0) == -1 && errno != EINVAL) {
+      MS_LOG(ERROR) << "msgctl delete msg_id: " << std::to_string(g_msg_id[key])
+                    << " error. Errno: " << std::to_string(errno);
+    } else {
+      MS_LOG(INFO) << "Delete message queue with msg_id: " << std::to_string(g_msg_id[key]) << " successfully.";
+    }
+    g_msg_id[key] = -1;
+  }
+}
+
+/// \brief Release the shared memory and message queue by process ids
+/// \param[in] pids The map / batch worker process ids
+void ReleaseShmAndMsgByWorkerPIDs(const std::vector<int> &pids) {
+  std::string current_pid = std::to_string(getpid());
+  {
+    std::lock_guard<std::mutex> lock(shm_mgs_id_mtx_);
+    for (auto &sub_pid : pids) {
+      std::string key_prefix = current_pid + "_" + std::to_string(sub_pid);
+      for (auto &item : g_shm_id) {
+        if (item.first.find(key_prefix) != 0) {
+          continue;
+        }
+
+        // release the shm and msg
+        DoReleaseShmAndMsg(item.first);
+      }
+    }
+  }
+  return;
+}
+
+/// \brief Release the shared memory and message queue when got signal TERM / CHLD
+void ReleaseShmAndMsg() {
+  std::string current_pid = std::to_string(getpid());
+  std::string ppid = std::to_string(getppid());
+
+  {
+    std::lock_guard<std::mutex> lock(shm_mgs_id_mtx_);
+    // release the shm & msg used by the current process when the main process is killed
+    for (auto &item : g_shm_id) {
+      // so just release the shm used by the current process
+      // scenario 1: for the map / batch in process mode,
+      //     the map / batch thread in main process, the item.first is MainProcessPID_WorkerPID_"PyFuncOp" /
+      //                                                               MainProcessPID_WorkerPID_"BatchOp"
+      //     the map / batch worker, the item.first is WorkerPID_MainProcessPID_"MapOp" /
+      //                                               WorkerPID_MainProcessPID_"BatchOp"
+      // scenario 2: for the independent dataset mode
+      //     main process, the item.first is MainProcessPID_IndependentProcessPID_"ReceiveBridgeOp"
+      //     independent process, the item.first is IndependentProcessPID_ParentPID_"SendBridgeOp"
+      if (item.first.find(current_pid) != 0) {
+        continue;
+      }
+
+      // no need to release the shm & msg in the map worker / batch worker / independent process when the main process
+      // is still alive
+      auto first_underline_char = item.first.find("_");
+      if (first_underline_char == std::string::npos || first_underline_char <= 0) {
+        MS_LOG(ERROR) << "Couldn't find first char '_' in the key which is " << item.first;
+        return;
+      }
+      auto second_underline_char = item.first.find("_", first_underline_char + 1);
+      if (second_underline_char == std::string::npos) {
+        MS_LOG(ERROR) << "Couldn't find second char '_' in the key which is " << item.first;
+        return;
+      }
+
+      auto substr_ppid = item.first.substr(first_underline_char + 1, second_underline_char - first_underline_char - 1);
+      // parent process is still alive, but the msg queue is not used
+      // Scenario 1: when the independet dataset exit and the main process is still alive, not need to release shm & msg
+      // Scenario 2: when the tree_adapter launch Python Workers success, but launch C++ op failed, the status.msg_stime
+      //             is not changed. Should release the shm & msg
+      if (ppid == substr_ppid && kill(std::stoi(ppid), 0) == 0) {
+        // get the msg queue status
+        msqid_ds msg_status;
+        if (g_msg_id[item.first] != -1 && msgctl(g_msg_id[item.first], IPC_STAT, &msg_status) != 0) {
+          // it may have already been released yet
+          MS_LOG(INFO) << "Get msg queue: " << g_msg_id[item.first] << " status failed.";
+        }
+
+        // get the shm queue status
+        shmid_ds shm_status;
+        if (g_shm_id[item.first] != -1 && shmctl(g_shm_id[item.first], IPC_STAT, &shm_status) != 0) {
+          // it may have already been released yet
+          MS_LOG(INFO) << "Get shm queue: " << g_shm_id[item.first] << " status failed.";
+        }
+
+        // the msg & shm already be used by current process and parent process, it will be released by parent process
+        if (msg_status.msg_stime != 0 && shm_status.shm_ctime != 0) {
+          // Scenario 1
+          MS_LOG(INFO) << "Current process: " << current_pid << ", parent process: " << ppid
+                       << " is still alive. And the msg & shm are used by current and parent process."
+                       << " No need to release the shm & msg by current process.";
+          continue;
+        } else {  // the msg & shm just be used by current process, it will be released by current process
+          // Scenario 2
+          MS_LOG(INFO) << "Current process: " << current_pid << ", parent process: " << ppid
+                       << " is still alive. But the msg & shm is not used by parent process yet."
+                       << " Need to release the shm & msg by current process.";
+        }
+      } else {
+        MS_LOG(INFO) << "Current process: " << current_pid << ", parent process: " << ppid
+                     << " is not alive. Need to release the shm & msg by current process.";
+      }
+
+      // release the shm & msg
+      DoReleaseShmAndMsg(item.first);
+    }
+  }
+}
+
 /// \brief A signal handler for SIGTERM to exit the process.
 /// \details When Python exits, it may terminate the children processes before deleting our runtime.
 ///   Then the watch dog has not been aborted, it will report an error and terminate the main process.
@@ -65,6 +201,9 @@ void SIGTERMHandler(int signal, siginfo_t *info, void *context) {
     MS_LOG(ERROR) << "SIGTERMHandler expects SIGTERM signal, but got: " << strsignal(signal);
     _exit(EXIT_FAILURE);
   }
+
+  // release the shm & msg when the main process is killed
+  ReleaseShmAndMsg();
 
   if (info->si_pid == getppid()) {
     MS_LOG(INFO) << "Dataset worker process " << std::to_string(getpid())
@@ -130,7 +269,12 @@ void SIGCHLDHandler(int signal, siginfo_t *info, void *context) {
 
   for (auto &worker_group : worker_groups) {
     auto &pids = worker_group.second;
-    for (const auto &pid : pids) {
+    int ppid = pids[0];
+    if (getpid() != ppid) {
+      continue;  // this worker group is not the children of current process
+    }
+    for (auto i = 1; i < pids.size(); ++i) {
+      int pid = pids[i];
       siginfo_t sig_info{};
       sig_info.si_pid = 0;
       auto error = waitid(P_PID, pid, &sig_info, WEXITED | WNOHANG | WNOWAIT);
@@ -164,11 +308,15 @@ void SIGCHLDHandler(int signal, siginfo_t *info, void *context) {
       auto pids_to_kill = pids;
       pids.clear();  // Clear the monitoring status of the process group before performing a termination.
       for (const auto &pid_to_kill : pids_to_kill) {
-        if (pid_to_kill != pid) {
+        if (pid_to_kill != ppid && pid_to_kill != pid) {
           MS_LOG(INFO) << "Terminating child process: " << pid_to_kill;
           kill(pid_to_kill, SIGTERM);
         }
       }
+
+      // release the shm & msg when the worker process is killed
+      ReleaseShmAndMsg();
+
       MS_LOG(ERROR) << msg << " Main process will be terminated.";
       kill(getpid(), SIGTERM);
       // In case the signal is not responded, return here
@@ -200,7 +348,7 @@ void RegisterWorkerHandlers() {
 #endif
 }
 
-std::string GetPIDsString(const std::set<int> &pids) {
+std::string GetPIDsString(const std::vector<int> &pids) {
   std::string pids_string = "[";
   for (auto itr = pids.begin(); itr != pids.end(); ++itr) {
     if (itr != pids.begin()) {
@@ -212,7 +360,7 @@ std::string GetPIDsString(const std::set<int> &pids) {
   return pids_string;
 }
 
-void RegisterWorkerPIDs(int64_t id, const std::set<int> &pids) {
+void RegisterWorkerPIDs(int64_t id, const std::vector<int> &pids) {
   MS_LOG(INFO) << "Watch dog starts monitoring process(es): " << GetPIDsString(pids);
   worker_groups[id] = pids;
 }
@@ -220,5 +368,15 @@ void RegisterWorkerPIDs(int64_t id, const std::set<int> &pids) {
 void DeregisterWorkerPIDs(int64_t id) {
   MS_LOG(INFO) << "Watch dog stops monitoring process(es): " << GetPIDsString(worker_groups[id]);
   (void)worker_groups.erase(id);
+}
+
+void RegisterShmIDAndMsgID(std::string pid, int32_t shm_id, int32_t msg_id) {
+  {
+    std::lock_guard<std::mutex> lock(shm_mgs_id_mtx_);
+    g_shm_id[pid] = shm_id;
+    g_msg_id[pid] = msg_id;
+  }
+  MS_LOG(INFO) << "Update the shm_id to " << std::to_string(shm_id) << ", msg_id to " << std::to_string(msg_id)
+               << " for pid: " << pid;
 }
 }  // namespace mindspore::dataset

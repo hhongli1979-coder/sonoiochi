@@ -25,7 +25,7 @@
 #include "include/common/utils/parallel_context.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
-#include "runtime/graph_scheduler/device_tensor_store.h"
+#include "common/device_tensor_store.h"
 #include "include/common/utils/ms_device_shape_transfer.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "runtime/graph_scheduler/scheduler_helper.h"
@@ -128,10 +128,9 @@ bool CopyTensorData(const tensor::TensorPtr &tensor, const device::DeviceAddress
   }
 
   // Copy data from host tensor to device.
-  auto host_tensor_size = LongToSize(tensor->data().nbytes());
+  auto host_tensor_size = tensor->DataNBytes();
   auto host_tensor_type = tensor->data_type();
-  if (!device_address->SyncHostToDevice(AnfAlgo::GetRuntimePaddingShape(node, 0), host_tensor_size, host_tensor_type,
-                                        kOpFormat_DEFAULT, tensor->data_ptr())) {
+  if (!AsyncCopy(device_address, tensor->device_address(), device_address->stream_id())) {
     std::string error_info = "SyncHostToDevice failed, node name: " + node->fullname_with_scope() +
                              ", tensor size: " + std::to_string(host_tensor_size) +
                              ", tensor type: " + std::to_string(static_cast<int>(host_tensor_type)) +
@@ -148,16 +147,10 @@ device::DeviceAddressPtr HandleAddressForHeterogeneous(const tensor::TensorPtr &
   MS_EXCEPTION_IF_NULL(value_node);
   MS_EXCEPTION_IF_NULL(device_context);
   auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
-  if (device_address == nullptr) {
-    MS_LOG(INFO) << "Forward output " << tensor->ToString() << " device address is null";
-    device_address = CreateValueNodeAddress(value_node, device_context);
-    if (!CopyTensorData(tensor, device_address, value_node, device_context)) {
-      MS_LOG(EXCEPTION) << "CopyTensorData failed, value_node " << value_node->DebugString();
-    }
-  }
+  MS_EXCEPTION_IF_NULL(device_address);
+
   MS_EXCEPTION_IF_NULL(device_address);
   if (device_address->GetDeviceType() != device_context->GetDeviceType()) {
-    tensor->data_sync();
     auto new_device_address = CreateValueNodeAddress(value_node, device_context);
     MS_EXCEPTION_IF_NULL(new_device_address);
     if (!CopyTensorData(tensor, new_device_address, value_node, device_context)) {
@@ -367,8 +360,6 @@ void GraphAdapter::HandleHeterogeneousTensors(const std::vector<std::vector<tens
         auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
         MS_EXCEPTION_IF_NULL(device_address);
         if (device_address->GetDeviceType() != device_context->GetDeviceType()) {
-          tensor->data_sync();
-          tensor->set_device_address(nullptr);
           actor_set->data_prepare_actor_->set_heter_weights(true);
         }
       }
@@ -444,46 +435,6 @@ bool GraphAdapter::IsPynativeGeGraphSink(const FuncGraphPtr &func_graph) {
   return true;
 }
 
-bool GraphAdapter::PyNativeEnableTaskSink(const FuncGraphPtr &func_graph) {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  bool pynative_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
-  if (!pynative_mode) {
-    return true;
-  }
-
-  MS_EXCEPTION_IF_NULL(func_graph);
-  if (GraphAdapter::IsPynativeGeGraphSink(func_graph)) {
-    MS_LOG(DEBUG) << "Enable graph sink for PyNative";
-    return true;
-  }
-
-  if (!func_graph->has_attr(kAttrJitLevel)) {
-    MS_LOG(EXCEPTION) << "Not jit_level set to func_graph";
-  }
-  auto jit_level_value = func_graph->get_attr(kAttrJitLevel);
-  auto jit_level = GetValue<std::string>(jit_level_value);
-  if (jit_level != kAttrJitLevelO2) {
-    MS_LOG(INFO) << "jit_level is " << jit_level << ", task sink is disabled";
-    return false;
-  }
-
-  std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return());
-  auto is_cut_graph = std::any_of(node_list.begin(), node_list.end(), [](const AnfNodePtr &node) {
-    return common::AnfAlgo::IsBpropCutOpExecInBackend(node);
-  });
-
-  auto has_comm_op = std::any_of(node_list.begin(), node_list.end(),
-                                 [](const AnfNodePtr &node) { return common::AnfAlgo::IsCommunicationOp(node); });
-
-  auto is_auto_parallel = IsAutoParallel();
-
-  MS_LOG(INFO) << "JitLevel is " << jit_level << " is_auto_parallel " << is_auto_parallel << " has_comm_op "
-               << has_comm_op << " is_cut_graph " << is_cut_graph;
-
-  return !is_auto_parallel && !has_comm_op && !is_cut_graph;
-}
-
 void UpdateValueNodeAbstractFromTensor(const ValueNodePtr &value_node, const tensor::TensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(value_node);
   MS_EXCEPTION_IF_NULL(tensor);
@@ -536,16 +487,17 @@ void GraphAdapter::SensTensorToDevice(const KernelGraphPtr &graph, const device:
         continue;
       }
       const auto &device_address = tensor->device_address();
-      if (device_address == nullptr) {
+      MS_EXCEPTION_IF_NULL(device_address);
+      if (device_address->GetDeviceType() != device_context->GetDeviceType()) {
         UpdateValueNodeAbstractFromTensor(value_node, tensor);
         auto node_address = CreateValueNodeAddress(value_node, device_context);
         MS_EXCEPTION_IF_NULL(node_address);
-        tensor->set_device_address(node_address);
         AnfAlgo::SetOutputAddr(node_address, 0, value_node);
         MS_LOG(DEBUG) << "Start to copy sens tensor to device";
         if (!CopyTensorData(tensor, node_address, value_node, device_context)) {
           MS_LOG(EXCEPTION) << "ValueNode host to device copy failed";
         }
+        tensor->set_device_address(node_address);
       }
     }
   }

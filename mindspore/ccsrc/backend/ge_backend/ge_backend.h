@@ -62,7 +62,6 @@ class BACKEND_EXPORT GEBackend : public BackendBase {
   void Init();
   bool OpenTsd(const std::shared_ptr<MsContext> &ms_context_ptr);
   bool CloseTsd(bool force);
-  void DestroyHccl();
 
   // for Build
   BackendGraphId CompileWholeGraph(const FuncGraphPtr &func_graph, const BackendJitConfig &backend_jit_config);
@@ -104,8 +103,8 @@ class BACKEND_EXPORT GEBackend : public BackendBase {
   void SetTensorUpdateCallback(const tensor::TensorPtr &update_tensor);
   void SyncTensorData(const tensor::TensorPtr &host_tensor, const std::shared_ptr<device::DeviceAddress> &device_tensor,
                       const AnfNodePtr &node);
-  bool Copy(const mindspore::device::DeviceAddress *dst_device_tensor,
-            mindspore::device::DeviceAddress *src_device_tensor);
+  bool Copy(const mindspore::device::DeviceAddressPtr &dst_device_tensor,
+            const mindspore::device::DeviceAddressPtr &src_device_tensor) const;
   // outputs
   void ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<tensor::TensorPtr> *outputs,
                         std::vector<TypePtr> *output_types);

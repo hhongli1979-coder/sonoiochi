@@ -34,6 +34,8 @@
 #else
 #include "include/backend/distributed/cluster/dummy_cluster_context.h"
 #endif
+#include "runtime/collective/collective_communication_lib.h"
+#include "runtime/collective/communication_group.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "include/backend/visible.h"
 
@@ -196,8 +198,6 @@ class BACKEND_COMMON_EXPORT CollectiveManager {
 
   // Get timeout window for communicator initialization.
   int64_t GetCommunicatorInitTimeout();
-
-  void SetCommBuffSize(const std::string &group_name, const int32_t buffsize);
 
   // This method will consume the tasks in init_comm_task_queue_.
   void RunInitCommTasks();

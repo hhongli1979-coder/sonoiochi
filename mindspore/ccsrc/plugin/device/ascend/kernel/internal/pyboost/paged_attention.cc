@@ -76,6 +76,13 @@ void PagedAttention::Call(const std::shared_ptr<pyboost::OpRunner> &op, const ui
   if (q_seq_lens.has_value()) {
     (void)GetSeqLenFromInputTensor(q_seq_lens.value(), &param_.q_seq_len);
   }
+  param_.has_q_seq_lens = q_seq_lens.has_value();
+
+  // Shallow copy of Tensor objects to avoid multi-threaded operations on Tensor object.
+  auto new_context_lens = inputs[kIndex4] == nullptr ? nullptr : std::make_shared<tensor::Tensor>(*inputs[kIndex4]);
+  inputs[kIndex4] = new_context_lens;
+  runtime::DeviceAddressUtils::CreateInputTensorAddress(op->device_context(), op->stream_id(), 0, new_context_lens);
+  runtime::DeviceAddressUtils::MallocForInput(op->device_context(), inputs[kIndex4], false);
 
   has_attn_mask_ = attn_mask.has_value();
   has_alibi_mask_ = alibi_mask.has_value();

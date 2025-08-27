@@ -24,11 +24,10 @@
 #include <memory>
 #include <condition_variable>
 #include "runtime/graph_scheduler/actor/rpc/rpc_actor.h"
-#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
+#include "common/device_address.h"
 
 namespace mindspore {
 namespace runtime {
-using CPUDeviceAddress = device::cpu::CPUDeviceAddress;
 // RecvActor inherits from RpcActor and it's used to receive data from other processes.
 class RecvActor : public RpcActor {
  public:
@@ -42,8 +41,7 @@ class RecvActor : public RpcActor {
         is_context_valid_(false),
         recv_data_(nullptr),
         ip_(""),
-        port_(0),
-        rdma_buf_(nullptr) {}
+        port_(0) {}
   ~RecvActor() override;
 
   // Besides set the op context, this method also notify the message handler to 'RunOpInterProcessData'.
@@ -112,7 +110,7 @@ class RecvActor : public RpcActor {
 
   // The received data which should be allocated by framework.
   // It will be used for copying the buffer from the kernel function.
-  std::shared_ptr<CPUDeviceAddress> recv_data_;
+  std::shared_ptr<device::DeviceAddress> recv_data_;
 
  private:
   // Create abstract and add to the abstract list.
@@ -136,9 +134,6 @@ class RecvActor : public RpcActor {
   // The network address of this recv actor. It's generated automatically by rpc module.
   std::string ip_;
   uint32_t port_;
-
-  // Data returned by URPC. It should be released by RecvActor.
-  void *rdma_buf_;
 };
 
 using RecvActorPtr = std::shared_ptr<RecvActor>;

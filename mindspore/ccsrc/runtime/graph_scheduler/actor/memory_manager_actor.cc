@@ -49,7 +49,7 @@ void MemoryManagerActor::AllocateMemory(const std::vector<KernelTensorPtr> *allo
 
     try {
       bool success = false;
-      if (device_tensor->continuous_device_addresses() == nullptr) {
+      if (kernel_tensor->continuous_device_addresses() == nullptr) {
         success = device_context->device_res_manager_->AllocateMemory(device_tensor, kDefaultStreamIndex);
       } else {
         device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, from_aid.Name(), "ContinuousMemory", "", false);
@@ -68,7 +68,7 @@ void MemoryManagerActor::AllocateMemory(const std::vector<KernelTensorPtr> *allo
       return;
     }
 
-    if (IsNeedProfilieMemoryLog()) {
+    if (memory::mem_pool::IsNeedProfilieMemoryLog()) {
       auto output_address = reinterpret_cast<std::uintptr_t>(device_tensor);
       MS_LOG(WARNING) << "Need Profile Memory, alloc type: MemoryManagerActor, device address class ptr: "
                       << output_address << ", device address size: " << device_tensor->GetSize()
@@ -90,7 +90,7 @@ void MemoryManagerActor::AllocateMemoryHP(const std::vector<KernelTensorPtr> *al
     }
     try {
       bool success = false;
-      if (device_tensor->continuous_device_addresses() == nullptr) {
+      if (kernel_tensor->continuous_device_addresses() == nullptr) {
         success = device_context->device_res_manager_->AllocateMemory(device_tensor, kDefaultStreamIndex);
       } else {
         MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
@@ -115,7 +115,7 @@ bool MemoryManagerActor::AllocateContinuousMemory(KernelTensor *kernel_tensor, c
   auto device_tensor = kernel_tensor->device_address().get();
   MS_EXCEPTION_IF_NULL(device_tensor);
   std::vector<size_t> size_list;
-  const auto &continuous_device_addresses = device_tensor->continuous_device_addresses();
+  const auto &continuous_device_addresses = kernel_tensor->continuous_device_addresses();
   for (const auto &device_address_wpr : *continuous_device_addresses) {
     const auto &device_address = device_address_wpr.lock();
     MS_EXCEPTION_IF_NULL(device_address);
@@ -208,8 +208,12 @@ void MemoryManagerActor::AllocateContinuousMemory(const std::vector<std::vector<
           device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
         kernel_tensor->set_stream_id(old_dev_addr->stream_id());
         auto new_dev_addr = kernel_tensor->device_address();
+        MS_EXCEPTION_IF_NULL(new_dev_addr);
         MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS) << "Create kernel tensor:" << kernel_tensor->ToString();
-        (void)new_dev_addr->SyncDeviceToDevice(old_dev_addr.get());
+        (void)SyncCopy(new_dev_addr, old_dev_addr, stream_id);
+        if (!device_context->device_res_manager_->SyncAllStreams()) {
+          MS_LOG(ERROR) << "Failed to sync stream.";
+        }
         device_context->device_res_manager_->FreeMemory(old_dev_addr.get());
       }
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, from_aid.Name(),
@@ -294,7 +298,7 @@ void MemoryManagerActor::AllocateSomasMemory(SomasInfo *const somas_info, const 
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*op_context), error_info);
   }
 
-  if (common::IsEnableAllocConfig(common::kAllocSomasWholeBlock)) {
+  if (memory::mem_pool::IsEnableAllocConfig(memory::mem_pool::kAllocSomasWholeBlock)) {
     try {
       device::DynamicMemAllocatorDebugInfo::SetDebugInfo(from_aid.Name(), memory::mem_pool::MemType::kKernel);
       auto device_ptr = device_context->device_res_manager_->AllocateMemory(somas_info->whole_block_size_);

@@ -4,6 +4,9 @@ approvers:
 - yanghaiao1
 - chujinjin
 - liangchenghui
+- zhangbuxue
+- fary86
+
 
 reviewers:
 - DavidFFFan
@@ -12,3 +15,6 @@ reviewers:
 - yide12
 - heryshi1
 - guozhibin
+
+options:
+    no_parent_owners: true

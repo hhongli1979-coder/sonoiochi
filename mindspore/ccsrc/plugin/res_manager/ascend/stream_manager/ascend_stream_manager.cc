@@ -16,6 +16,7 @@
 
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 
+#include <string>
 #include "utils/log_adapter.h"
 #include "acl/error_codes/rt_error_codes.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_gmem_adapter.h"
@@ -133,20 +134,22 @@ void AscendStreamMng::RegCallback(aclrtStream stream) {
   callback_cached_streams_.clear();
 }
 
-void AscendStreamMng::UnRegCallback(aclrtStream stream) {
+void AscendStreamMng::UnRegCallback(aclrtStream stream, bool delete_item) {
   MS_LOG(INFO) << "Unregister callback thread, stream : " << stream << ".";
   if (!is_enable_callback_) {
     return;
   }
 #ifdef WITH_BACKEND
   if (stream_call_backs_.count(stream) == 0) {
-    MS_LOG(WARNING) << "Unregister callback thread failed, stream : " << stream << " is not exist.";
+    MS_LOG(INFO) << "Unregister callback thread failed, stream : " << stream << " is not exist.";
     return;
   }
   auto callback_thread = stream_call_backs_.at(stream);
   // Cannot call aclrtUnSubscribeReport.
   callback_thread->cancel();
-  stream_call_backs_.erase(stream);
+  if (delete_item) {
+    stream_call_backs_.erase(stream);
+  }
 #endif
 }
 
@@ -282,11 +285,23 @@ bool AscendStreamMng::SyncStream(aclrtStream stream) const {
     GilReleaseWithCheck gil_release;
     RET = CALL_ASCEND_API(aclrtSynchronizeStreamWithTimeout, stream, -1);
     if (RET != ACL_SUCCESS && RET != ACL_ERROR_RT_AICORE_OVER_FLOW) {  // o for switch stream
-      MS_LOG(ERROR) << "Call runtime aclrtSynchronizeStreamWithTimeout error.";
+      MS_LOG(ERROR) << "Call runtime aclrtSynchronizeStreamWithTimeout error."
+                    << "Please do the following three things to confirm whether it is caused by the "
+                    << "execution failure of a certain operator.\n"
+                    << "    1.Set mindspore.runtime.launch_blocking() at the beginning of your python script.\n"
+                    << "    2.Run again your python script.\n"
+                    << "    3.Grep 'Sync run failed' in your logs, it always stays at the end of your logs.\n"
+                    << "Now you will get the certain failed op detailed infos.";
       return false;
     }
   } catch (const std::exception &e) {
-    MS_LOG(ERROR) << "Sync stream failed. " << e.what();
+    MS_LOG(ERROR) << "Sync stream failed. " << e.what()
+                  << "Please do the following three things to confirm whether it is caused by the "
+                  << "execution failure of a certain operator.\n"
+                  << "    1.Set mindspore.runtime.launch_blocking() at the beginning of your python script.\n"
+                  << "    2.Run again your python script.\n"
+                  << "    3.Grep 'Sync run failed' in your logs, it always stays at the end of your logs.\n"
+                  << "Now you will get the certain failed op detailed infos.";
     return false;
   }
   if (RET == ACL_ERROR_RT_AICORE_OVER_FLOW) {
@@ -295,23 +310,53 @@ bool AscendStreamMng::SyncStream(aclrtStream stream) const {
   return true;
 }
 
-bool AscendStreamMng::SyncAllStreams() const {
+bool AscendStreamMng::SyncAllStreams(bool sync_device) const {
   auto RET = ACL_ERROR_NONE;
   try {
     GilReleaseWithCheck gil_release;
-    // According to CANN, we need to set timeout to 2 hours for aclrtSynchronizeDeviceWithTimeout.
-    int timeout = 7200000;
-    RET = CALL_ASCEND_API(aclrtSynchronizeDeviceWithTimeout, timeout);
-    if (RET != ACL_ERROR_NONE && RET != ACL_ERROR_RT_AICORE_OVER_FLOW) {
-      MS_LOG(ERROR) << "Call runtime aclrtSynchronizeDeviceWithTimeout error.";
-      return false;
+    if (sync_device) {
+      // According to CANN, we need to set timeout to 2 hours for aclrtSynchronizeDeviceWithTimeout.
+      int timeout = 7200000;
+      RET = CALL_ASCEND_API(aclrtSynchronizeDeviceWithTimeout, timeout);
+      if (RET != ACL_ERROR_NONE && RET != ACL_ERROR_RT_AICORE_OVER_FLOW) {
+        MS_LOG(ERROR) << "Call runtime aclrtSynchronizeDeviceWithTimeout error."
+                      << "Please do the following three things to confirm whether it is caused by the "
+                      << "execution failure of a certain operator.\n"
+                      << "    1.Set mindspore.runtime.launch_blocking() at the beginning of your python script.\n"
+                      << "    2.Run again your python script.\n"
+                      << "    3.Grep 'Sync run failed' in your logs, it always stays at the end of your logs.\n"
+                      << "Now you will get the certain failed op detailed infos.";
+        return false;
+      }
+    } else {
+      for (size_t i = 0; i < streams_.size(); i++) {
+        const auto stream = streams_[i];
+        if (stream != nullptr && !SyncStream(stream)) {
+          MS_LOG(ERROR) << "SyncStream for stream id " << i << " failed.";
+          return false;
+        }
+      }
     }
   } catch (const std::exception &e) {
-    MS_LOG(ERROR) << "aclrtSynchronizeDeviceWithTimeout failed. " << e.what();
+    std::string sync_method = sync_device ? "aclrtSynchronizeDeviceWithTimeout" : "aclrtSynchronizeStreamWithTimeout";
+    MS_LOG(ERROR) << sync_method << " failed. " << e.what()
+                  << "Please do the following three things to confirm whether it is caused by the "
+                  << "execution failure of a certain operator.\n"
+                  << "    1.Set mindspore.runtime.launch_blocking() at the beginning of your python script.\n"
+                  << "    2.Run again your python script.\n"
+                  << "    3.Grep 'Sync run failed' in your logs, it always stays at the end of your logs.\n"
+                  << "Now you will get the certain failed op detailed infos.";
     return false;
   }
   if (RET == ACL_ERROR_RT_AICORE_OVER_FLOW) {
-    MS_LOG(WARNING) << "Call runtime aclrtSynchronizeDeviceWithTimeout, the stream get overflow.";
+    std::string sync_method = sync_device ? "aclrtSynchronizeDeviceWithTimeout" : "aclrtSynchronizeStreamWithTimeout";
+    MS_LOG(WARNING) << "Call runtime " << sync_method << ", the stream get overflow."
+                    << "Please do the following three things to confirm whether it is caused by the "
+                    << "execution failure of a certain operator.\n"
+                    << "    1.Set mindspore.runtime.launch_blocking() at the beginning of your python script.\n"
+                    << "    2.Run again your python script.\n"
+                    << "    3.Grep 'Sync run failed' in your logs, it always stays at the end of your logs.\n"
+                    << "Now you will get the certain failed op detailed infos.";
   }
   return true;
 }

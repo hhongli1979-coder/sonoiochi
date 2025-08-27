@@ -31,7 +31,6 @@
 #include "plugin/res_manager/ascend/device_context_conf/op_precision_conf.h"
 #include "plugin/res_manager/ascend/device_context_conf/op_tuning_conf.h"
 #include "plugin/res_manager/ascend/op_adapter/op_adapter_util.h"
-#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include "plugin/res_manager/cpu/cpu_mem_manager/cpu_memory_manager.h"
 #include "debug/profiler/profiling.h"
 #include "runtime/hardware/device_context_manager.h"
@@ -40,13 +39,14 @@
 #include "include/common/utils/compile_cache_context.h"
 #include "utils/file_utils.h"
 #include "utils/ms_utils.h"
-#include "plugin/device/ascend/optimizer/ge_backend_optimization.h"
+#include "plugin/device/ascend/optimizer/ascend_pass_optimization.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_base_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_compiler_symbol.h"
 #include "kernel/ascend/availability/silent_check/ascend_silent_check.h"
 #include "plugin/res_manager/ascend/hal_manager/ascend_hal_manager.h"
+#include "plugin/res_manager/ascend/mbuf_manager/tdt_manager.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "acl/acl_dump.h"
 #include "debug/dump/tensordump_control.h"
@@ -76,6 +76,8 @@ void AscendDeviceContext::InitializeForAclop() const {
   if (initialized_aclop_) {
     return;
   }
+
+  MS_LOG(INFO) << "Start initializing for acl.";
   if (!UseSimulationApi()) {
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
@@ -90,6 +92,7 @@ void AscendDeviceContext::InitializeForAclop() const {
   SetAclOpDebugOption();
   datadump::TensorDumpStepManager::GetInstance().SetAclDumpCallbackReg(reinterpret_cast<void *>(acldumpRegCallback));
   initialized_aclop_ = true;
+  MS_LOG(INFO) << "End initializing for acl.";
 }
 
 void AscendDeviceContext::Initialize() {
@@ -135,16 +138,16 @@ void AscendDeviceContext::Initialize() {
 
   InitDump();
   // open tsd
-  if (!GetDeprecatedInterface()->OpenTsd(ms_context)) {
+  if (!TdtManager::GetInstance().OpenTsd(ms_context)) {
     MS_LOG(EXCEPTION) << "Open tsd failed";
   }
   initialized_ = true;
-  pid_ = GetCurrentPID();  // set the pid when first initialize
+  pid_ = getpid();  // set the pid when first initialize
   MS_LOG(INFO) << "End initializing device context.";
 }
 
 void AscendDeviceContext::Destroy() {
-  if (pid_ != GetCurrentPID()) {
+  if (pid_ != getpid()) {
     // Check whether the device context needs to be released.
     // The device context is copied by the dataset independent process, but does not need to be released
     // in the dataset independent process.
@@ -164,27 +167,17 @@ void AscendDeviceContext::Destroy() {
   if (hccl::HcclAdapter::GetInstance().Inited()) {
     (void)hccl::HcclAdapter::GetInstance().FinalizeHccl();
   }
-  if (deprecated_interface_ != nullptr) {
-    (void)deprecated_interface_->CloseTsd(MsContext::GetInstance(), true);
-  }
+  (void)TdtManager::GetInstance().CloseTsd(MsContext::GetInstance(), true);
   initialized_ = false;
 }
 
 void AscendDeviceContext::InitDump() const {
-  if (common::AnfAlgo::IsBackendGe()) {
+  if (AnfAlgo::IsBackendGe()) {
     MS_LOG(INFO) << "In the ge backend, dump is initialized at the same time as the backend.";
     return;
   }
   auto &dump_parser = DumpJsonParser::GetInstance();
   dump_parser.Parse();
-}
-
-DeprecatedInterface *AscendDeviceContext::GetDeprecatedInterface() {
-  // need lock when multi-threads
-  if (deprecated_interface_ == nullptr) {
-    deprecated_interface_ = std::make_unique<AscendDeprecatedInterface>();
-  }
-  return deprecated_interface_.get();
 }
 
 uint32_t AscendDeviceContext::GetDeviceCount() { return AscendHalManager::GetInstance().GetDeviceCount(); }
@@ -229,6 +222,7 @@ void SetContextSocVersion(MsContext *ctx) {
   }
   std::string version(soc_name_c);
   MS_LOG(INFO) << "The soc version :" << version;
+  MS_EXCEPTION_IF_NULL(ctx);
   ctx->set_ascend_soc_name(version);
   auto iter = kAscendSocVersions.find(version);
   if (iter == kAscendSocVersions.end()) {
@@ -253,7 +247,7 @@ MSCONTEXT_REGISTER_INIT_FUNC(kAscendDevice, [](MsContext *ctx) -> void {
   }
 
   device::ascend::LoadAscendApiSymbols();
-  SetContextSocVersion(ctx);
+  ctx->set_ascend_soc_func(SetContextSocVersion);
 });
 #endif
 

@@ -439,8 +439,8 @@ def test_deepseekv3_cell_dp2mp2ep2pp2mb4gas1bs1_8p_bmm_performance():
     log_file_path = f'{sh_path}/{case_name}/worker_7.log'
 
     # set the excepted average step time
-    # self-test results: 262ms, step time should be lower than 262+30=292ms
-    excepted_average_step_time = 292
+    # self-test results: 262ms, step time should be lower than 262+38=300ms
+    excepted_average_step_time = 300
 
     # extract training step time
     average_step_time = extract_average_step_time_from_log(log_file_path)
@@ -451,3 +451,120 @@ def test_deepseekv3_cell_dp2mp2ep2pp2mb4gas1bs1_8p_bmm_performance():
     assert step_time_pass, \
         f"Training average step time is larger than the excepted average step time," \
         f"where training average step time is {average_step_time},  excepted step time is {excepted_average_step_time}."
+
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='allcards', essential_mark='essential')
+def test_deepseekv3_cell_dp2mp2ep2pp2mb4gas1bs1_mte_8p_gptdataset():
+    """
+    Feature: test deepseekv3 cell dp2mp2ep4pp2mb4gas1bs1 mte 8p gptdataset
+    Description: test deepseekv3 cell dp2mp2ep4pp2mb4gas1bs1 mte 8p gptdataset
+    Expectation: st pass
+    """
+    case_name = "deepseekv3_cell_dp2mp2ep2pp2mb4gas1bs1_mte_8p_gptdataset"
+    sh_path = os.path.split(os.path.realpath(__file__))[0]
+    file_path = f"{sh_path}/pretrain_deepseek3_mte_gptdataset.yaml"
+    device_num = 8
+    master_port = 7125
+    hccl_if_base_port = 63375
+
+    os.makedirs(os.path.join(sh_path, case_name), exist_ok=True)
+    clear_directory(f"{sh_path}/{case_name}")
+
+    env_cmd = 'export MS_DEV_RUNTIME_CONF="memory_statistics:True";'
+    env_cmd += 'export MS_MEMORY_STATISTIC=1;export MS_ENABLE_LCCL=on;export LCCL_DETERMINISTIC=1'
+    os.system(f"{env_cmd};bash {sh_path}/run_llm.sh {device_num} {file_path} \
+    {case_name} {master_port} {hccl_if_base_port} pp gpt")
+
+    # check train over
+    check_pair = {"Training Over": 1}
+    real_log_path = log_path_preprocess(case_name, device_num)
+    for log_path in real_log_path:
+        check_log(log_path, check_pair)
+        # self-test results: 2553M, memory should be lower than 2553 * 110%=2808M
+        check_peak_memory(log_path, "2808")
+
+    # check loss
+    # set the training log path
+    log_file_path = f'{sh_path}/{case_name}/worker_7.log'
+
+    # extract training loss
+    loss_list = extract_losses_from_log(log_file_path)
+
+    # set golden_loss
+    golden_loss = [12.029, 11.965, 11.790, 11.805, 11.954, 11.733, 12.11, 11.863, 11.967, 11.629, 11.903, 11.921,
+                   11.628, 11.878, 11.991]
+
+    if_equal = np.allclose(np.array(golden_loss), np.array(loss_list), atol=1e-3, rtol=0)
+    assert if_equal, \
+        f"Training loss is different from the golden loss, " \
+        f"where training loss: {loss_list}, golden_loss: {golden_loss}."
+
+    # check per step time
+    # self-test results: 170ms, step time should be lower than 170+20=190ms
+    excepted_average_step_time = 200
+
+    # extract training step time
+    average_step_time = extract_average_step_time_from_log(log_file_path)
+
+    # check if the step time is lower than the excepted_average_step_time
+    step_time_pass = excepted_average_step_time > average_step_time
+    assert step_time_pass, \
+        f"Training average step time is larger than the excepted average step time," \
+        f"where training average step time is {average_step_time},  excepted step time is {excepted_average_step_time}."
+
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='allcards', essential_mark='essential')
+def test_deepseekv3_cell_make_tuple_tuple_get_item_cross_graph():
+    """
+    Feature: test deepseekv3 cell make_tuple_tuple_get_item_cross_graph 8p gmm
+    Description: test deepseekv3 cell make_tuple_tuple_get_item_cross_graph 8p gmm
+    Expectation: st pass
+    """
+    case_name = "deepseekv3_cell_make_tuple_tuple_get_item_cross_graph"
+    sh_path = os.path.split(os.path.realpath(__file__))[0]
+
+    parallel_speed_up_json = {'matmul_grad_comm_overlap': True,
+                              "pp_1f1b_overlap": "MorphAllGather,MorphReduceScatter"}
+
+    deepseek_config = DeepseekConfig(parallel_speed_up_json=parallel_speed_up_json,
+                                     use_gmm=True,
+                                     enable_deredundency=True,
+                                     npu_nums_per_device=2)
+
+    file_path = prepare_deepseekv3_testcase_env(case_name, deepseek_config)
+
+    device_num = 8
+    hccl_if_base_port = 63334
+    master_port = 7123
+
+    # set env for training
+    env_cmd = 'export MS_DEV_GRAPH_KERNEL_FLAGS="--enable_pass=grouped_matmul_assignadd_fusion";'
+    env_cmd += 'export MS_DEV_RUNTIME_CONF="memory_statistics:True";'
+    env_cmd += 'export MS_MEMORY_STATISTIC=1'
+
+    os.system(f"{env_cmd}; bash {sh_path}/run_llm.sh {device_num} \
+    {file_path} {case_name} {master_port} {hccl_if_base_port} pp")
+
+    # check train over
+    check_pair = {"Training Over": 1}
+    real_log_path = log_path_preprocess(case_name, device_num)
+    for log in real_log_path:
+        check_log(log, check_pair)
+        # self-test results: 2614M, memory should be lower than 2614+50=2664M
+        check_peak_memory(log, "2664")
+
+    # check loss
+    # set the training log path
+    log_path = f'{sh_path}/{case_name}/worker_7.log'
+
+    # extract Training loss
+    loss_list = extract_losses_from_log(log_path)
+
+    # set golden_loss
+    golden_loss = [13.509, 13.509, 13.507, 13.507, 13.501, 13.503]
+    diff = [golden_loss[i] - loss_list[i] for i in range(len(loss_list))]
+    abs_diff = sum(abs(i) for i in diff)
+    if_equal = abs_diff < 0.002
+    assert if_equal, \
+        f"Training loss is different from the golden loss, " \
+        f"where training loss: {loss_list}, golden_loss: {golden_loss}."

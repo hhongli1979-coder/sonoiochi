@@ -43,6 +43,7 @@
 #include "include/common/utils/tensor_py_wrapper.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/common/fallback.h"
+#include "include/common/runtime_conf/runtime_env.h"
 #include "abstract/abstract_value.h"
 #include "frontend/operator/composite/composite.h"
 #include "frontend/parallel/step_auto_parallel.h"
@@ -69,8 +70,8 @@
 #include "utils/ms_utils.h"
 #include "utils/phase.h"
 #include "utils/compile_config.h"
-#include "backend/graph_compiler/transform.h"
 #include "load_mindir/infer_mindir.h"
+#include "backend/ms_backend/graph_partition.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "debug/profiler/profiling.h"
 #include "frontend/optimizer/fallback_rewriter.h"
@@ -100,6 +101,8 @@ namespace {
 const auto kFirstInput = 1;
 const auto kSecondInput = 2;
 const auto kLazyInlineThershold = 64;
+using VmEvalFunc = std::function<BaseRef(const VectorRef &)>;
+using BaseRefPtr = std::shared_ptr<std::function<BaseRef(const VectorRef &)>>;
 
 bool ExistControlFlow(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -137,85 +140,6 @@ bool ContainsAbstractFunction(const abstract::AbstractBasePtr &abs) {
   return false;
 }
 
-ValuePtr CreateInsertGradientOf(const py::function &hook_fn) {
-  auto ops_mod = python_adapter::GetPyModule("mindspore.ops.operations.debug_ops");
-  auto op_class = python_adapter::GetPyObjAttr(ops_mod, "InsertGradientOf");
-
-  auto params = py::tuple(1);
-  params[0] = *hook_fn;
-
-  auto obj = parse::data_converter::CreatePythonObject(op_class, params);
-  if (py::isinstance<py::none>(obj)) {
-    MS_LOG(EXCEPTION) << "Create python object `" << py::str(op_class)
-                      << "` failed, only support to create 'Cell', 'Primitive' or "
-                      << "user-defined class decorated with 'jit_class'.";
-  }
-
-  ValuePtr converted_res = nullptr;
-  bool converted = parse::ConvertData(obj, &converted_res, false);
-  if (!converted) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Convert the python object failed.";
-  }
-  MS_EXCEPTION_IF_NULL(converted_res);
-
-  return converted_res;
-}
-
-bool IsGradFgCaller(const AnfNodePtr &node) {
-  auto cnode = dyn_cast<CNode>(node);
-  if (cnode == nullptr || cnode->empty()) {
-    return false;
-  }
-  auto call_fg = GetValueNode<FuncGraphPtr>(cnode->input(0));
-  return call_fg != nullptr && call_fg->has_flag("grad_fg");
-}
-
-bool IsUsedAsGradFgArgs(const AnfNodePtr &node, const NodeUsersMap &node_users_map) {
-  if (!IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
-    return IsGradFgCaller(node);
-  }
-  auto node_users_iter = node_users_map.find(node);
-  if (node_users_iter == node_users_map.end()) {
-    return false;
-  }
-  auto node_users = node_users_iter->second;
-  if (node_users.size() != 1) {
-    return false;
-  }
-  return IsGradFgCaller(node_users.begin()->first);
-}
-
-void AddHookNodeForParameter(const FuncGraphPtr &func_graph, const ParameterPtr &param_node) {
-  if (!(param_node->has_default() && param_node->default_param()->has_user_data("backward_hook"))) {
-    return;
-  }
-
-  auto hook_map = param_node->default_param()->user_data<std::map<uint64_t, py::function>>("backward_hook");
-  if (hook_map == nullptr) {
-    MS_LOG(EXCEPTION) << "Invalid hook map for abs: " << param_node->default_param()->ToString() << ".";
-  }
-  for (auto iter = hook_map->begin(); iter != hook_map->end(); iter++) {
-    const auto &hook_fn = iter->second;
-    const auto insert_grad_of = CreateInsertGradientOf(hook_fn);
-    auto value_node = NewValueNode(insert_grad_of);
-    value_node->set_abstract(insert_grad_of->ToAbstract());
-    const auto node_users_map = func_graph->manager()->node_users();
-    auto node_users_iter = node_users_map.find(param_node);
-    if (node_users_iter == node_users_map.end()) {
-      return;
-    }
-    for (const auto &node_and_index : node_users_iter->second) {
-      if (IsUsedAsGradFgArgs(node_and_index.first, node_users_map)) {
-        continue;
-      }
-      const auto &fg = node_and_index.first->func_graph();
-      auto new_node = fg->NewCNode({value_node, param_node});
-      new_node->set_abstract(param_node->abstract());
-      func_graph->manager()->SetEdge(node_and_index.first, node_and_index.second, new_node);
-    }
-  }
-}
-
 void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph, const std::vector<ValuePtr> &arguments) {
   MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> new_paras;
@@ -223,9 +147,6 @@ void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph, const std::vector<
     const auto &param = func_graph->parameters()[i];
     auto param_node = param->cast<ParameterPtr>();
     MS_EXCEPTION_IF_NULL(param_node);
-    if (i >= arguments.size()) {
-      AddHookNodeForParameter(func_graph, param_node);
-    }
 
     if (param_node->has_default()) {
       new_paras.push_back(param_node);
@@ -333,7 +254,6 @@ FuncGraphPtr ConstructGraphForEval(const ValuePtr &func, const abstract::Abstrac
   return infer_graph;
 }
 }  // namespace
-using CompileGraphs = compile::CompileGraphs;
 using abstract::AnalysisResult;
 using mindspore::abstract::AnalysisContextPtr;
 
@@ -352,12 +272,12 @@ bool IsDynamicShapeGraph(const FuncGraphPtr &func_graph) {
 }
 
 abstract::AnalysisResult AbstractAnalyze(const abstract::AnalysisEnginePtr &engine, const FuncGraphPtr &func_graph,
-                                         const abstract::AbstractBasePtrList &args_abs, bool is_load_resoure,
+                                         const abstract::AbstractBasePtrList &args_abs, bool is_load_resource,
                                          bool clear) {
   MS_LOG(DEBUG) << "AbstractAnalyze start";
   py::gil_scoped_acquire gil;
   MS_EXCEPTION_IF_NULL(engine);
-  if (clear || is_load_resoure) {
+  if (clear || is_load_resource) {
     auto manager = engine->func_graph_manager();
     MS_EXCEPTION_IF_NULL(manager);
     engine->Clear();
@@ -366,7 +286,7 @@ abstract::AnalysisResult AbstractAnalyze(const abstract::AnalysisEnginePtr &engi
       MS_EXCEPTION_IF_NULL(node);
       // Handle previous inferred value for CNode if is loaded from MindIR
       // If the primitive is not defined in front end, keep the inferred value loaded from MindIR.
-      if (is_load_resoure) {
+      if (is_load_resource) {
         auto primitive = GetCNodePrimitive(node);
         if (primitive != nullptr) {
           auto is_load = primitive->GetAttr("is_load");
@@ -695,8 +615,7 @@ void BuildTopGraph(const FuncGraphPtr &func_graph, const py::object &input,
     }
   }
   auto output = func_graph->NewCNodeInOrder(inputs);
-  constexpr auto recursive_level = 2;
-  MS_LOG(DEBUG) << "output: " << output->DebugString(recursive_level);
+  MS_LOG(DEBUG) << "output: " << output->DebugString(AnfNode::DebugStringLevel::kLevel2);
   func_graph->set_output(output);
 }
 }  // namespace
@@ -839,8 +758,7 @@ bool CombineLikeGraphs(const ResourcePtr &resource) {
       (void)new_node_inputs.insert(new_node_inputs.end(), fvs.cbegin(), fvs.cend());
       AnfNodePtr out = g->NewCNodeBefore(g->get_return(), new_node_inputs);
       g->set_output(out);
-      const int recursive_level = 4;
-      MS_LOG(DEBUG) << "Combine graph newout:" << out->DebugString(recursive_level);
+      MS_LOG(DEBUG) << "Combine graph newout:" << out->DebugString(AnfNode::DebugStringLevel::kLevel4);
     }
     MS_LOG(DEBUG) << "End combine graph:" << it->first;
   }
@@ -1024,7 +942,7 @@ bool GraphReusingAction(const ResourcePtr &resource) {
 
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  const bool force_no_inline = common::IsDisableRuntimeConfig(common::kRuntimeInline);
+  const bool force_no_inline = runtime::IsDisableRuntimeConfig(runtime::kRuntimeInline);
   context->SetCellReuseLevel(CellReuseLevel::kNoCellReuse);
 
   MS_LOG(INFO) << "Cell reuse(@lazy_inline) actually takes effect.";
@@ -1203,66 +1121,6 @@ abstract::AbstractBasePtrList GetArgsAbs(const ResourcePtr &resource) {
   return args_abs;
 }
 
-void AddHookNodeForArgs(const ResourcePtr &resource, const FuncGraphPtr &new_fg) {
-  AnfNodePtr j_node = nullptr;
-  for (const auto &node : resource->manager()->all_nodes()) {
-    if (IsPrimitiveCNode(node, prim::kPrimJ)) {
-      j_node = node;
-      break;
-    }
-  }
-
-  if (j_node == nullptr) {
-    MS_LOG(DEBUG) << "No J node is found, so no hook will be added.";
-    return;
-  }
-
-  auto forward_graph = GetValueNode<FuncGraphPtr>(j_node->cast<CNodePtr>()->input(1));
-  for (const auto &param : forward_graph->parameters()) {
-    auto abs = param->abstract();
-    if (abs == nullptr) {
-      MS_LOG(DEBUG) << "Param: " << param->ToString() << " has no abstract.";
-      continue;
-    }
-    if (!((abs->isa<abstract::AbstractTensor>() && abs->has_user_data("backward_hook")) ||
-          (abs->isa<abstract::AbstractKeywordArg>() &&
-           abs->cast<abstract::AbstractKeywordArgPtr>()->get_arg()->has_user_data("backward_hook")))) {
-      MS_LOG(DEBUG) << "param: " << param->ToString() << " with abs(" << abs.get() << "): " << abs
-                    << " has no backward hook or not support register hook.";
-      continue;
-    }
-    MS_LOG(DEBUG) << "Add hooks for param: " << param->ToString() << " with abs(" << abs.get() << "): " << abs;
-
-    AbstractBasePtr tensor_abs;
-    if (abs->isa<abstract::AbstractTensor>()) {
-      tensor_abs = abs;
-    } else if (abs->isa<abstract::AbstractKeywordArg>()) {
-      tensor_abs = abs->cast<abstract::AbstractKeywordArgPtr>()->get_arg();
-    }
-
-    auto hook_vec = tensor_abs->user_data<std::vector<py::function>>("backward_hook");
-    if (hook_vec == nullptr) {
-      MS_LOG(EXCEPTION) << "Invalid hook list for tensor abs: " << tensor_abs->ToString();
-    }
-    for (size_t idx = 0; idx < hook_vec->size(); idx++) {
-      const auto &hook_fn = hook_vec->at(idx);
-      const auto insert_grad_of = CreateInsertGradientOf(hook_fn);
-      auto new_node = forward_graph->NewCNodeInFront({NewValueNode(insert_grad_of), param});
-      new_node->set_abstract(param->abstract());
-      resource->manager()->Replace(param, new_node);
-    }
-  }
-}
-
-bool IsInplaceOpNode(const AnfNodePtr &node) {
-  if (!node->isa<CNode>()) {
-    return false;
-  }
-  auto cnode = node->cast_ptr<CNode>();
-  auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-  return prim != nullptr && prim->inplace_prim();
-}
-
 bool IsCreatedByViewOp(const AnfNodePtr &node) {
   if (node->isa<CNode>()) {
     auto cnode = node->cast_ptr<CNode>();
@@ -1281,10 +1139,10 @@ bool IsCreatedByViewOp(const AnfNodePtr &node) {
 
 bool IsViewInplaceNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  if (node->isa<CNode>() && IsInplaceOpNode(node)) {
+  const auto &prim = GetCNodePrimitive(node);
+  if (prim != nullptr && prim->inplace_prim()) {
     auto inplace_node = node->cast_ptr<CNode>();
     const AnfNodePtrList &input_nodes = inplace_node->inputs();
-    const auto &prim = GetCNodePrimitive(node);
     const auto &rw_write_index = prim->rw_write_input_indexes();
     auto iter = std::find_if(rw_write_index.begin(), rw_write_index.end(), [&input_nodes](const size_t &index) {
       if (index + 1 >= input_nodes.size()) {
@@ -1449,8 +1307,6 @@ bool TypeInferenceAction(const ResourcePtr &resource) {
   CheckDuplicatedParameterName(new_fg->parameters());
   SetMindIRLoadFlag(resource);
   SetViewInplaceGradFlag(resource);
-
-  AddHookNodeForArgs(resource, new_fg);
 
   MS_LOG(DEBUG) << "End graph: " << new_fg->ToString() << ", return: " << new_fg->get_return()->DebugString(true);
   return true;
@@ -1677,8 +1533,7 @@ bool ExistSwitchRef(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr
   return false;
 }
 
-bool SetModeForControlFlow(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr> &all_nodes,
-                           bool pynative_mode) {
+bool SetModeForControlFlow(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr> &all_nodes) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -1692,8 +1547,9 @@ bool SetModeForControlFlow(const FuncGraphPtr &func_graph, const std::vector<Anf
   (void)graphs.insert(func_graph);
   bool exist_control_flow = ExistControlFlow(func_graph);
   bool exist_func = exist_control_flow && HasIncorporateCall(all_nodes);
+  bool is_ge = AnfAlgo::IsBackendGe();
   if (exist_func) {
-    if (!pynative_mode) {
+    if (is_ge) {
       MS_LOG(INFO) << "Run graph mode with sub graph sink because graph exist control flow and incorporate call.";
       set_ctx(true, false, false);
     } else {
@@ -1706,7 +1562,7 @@ bool SetModeForControlFlow(const FuncGraphPtr &func_graph, const std::vector<Anf
     std::any_of(graphs.cbegin(), graphs.cend(), [](const FuncGraphPtr &fg) { return fg->recursive(); });
   MS_LOG(INFO) << func_graph->ToString() << " exist_while: " << exist_while;
   if (exist_while || ExistSwitchRef(func_graph, all_nodes)) {
-    if (!pynative_mode) {
+    if (is_ge) {
       MS_LOG(INFO) << "Run graph mode with sub graph sink because graph exist while or switch ref.";
       set_ctx(true, false, false);
     } else {
@@ -1718,7 +1574,7 @@ bool SetModeForControlFlow(const FuncGraphPtr &func_graph, const std::vector<Anf
   // Multiple device targets scenario.
   if (func_graph->exist_multi_target()) {
     // Heterogeneous scenario + ControlFlow : KernelByKernel path in MindRT.
-    if (exist_control_flow && pynative_mode) {
+    if (exist_control_flow && !is_ge) {
       MS_LOG(INFO) << "Run graph mode with kernel by kernel because graph exist multi device target and control flow.";
       set_ctx(false, false, false);
       return false;
@@ -1790,7 +1646,7 @@ void ProcessCanNotInline(const FuncGraphPtr &func_graph, const std::shared_ptr<M
     MS_LOG(INFO) << "Set no inline because cell reuse graph has switch or nested cell reuse.";
     context_ptr->SetCellReuseLevel(CellReuseLevel::kNoInline);
   }
-  if (!common::IsEnableRuntimeConfig(common::kRuntimeInline)) {
+  if (!runtime::IsEnableRuntimeConfig(runtime::kRuntimeInline)) {
     const auto &all_nodes = TopoSort(func_graph->return_node(), SuccDeeperSimple, AlwaysInclude);
     size_t micro_num = 0;
     for (auto &node : all_nodes) {
@@ -1810,7 +1666,7 @@ void ProcessCanNotInline(const FuncGraphPtr &func_graph, const std::shared_ptr<M
       return;
     }
     MS_LOG(INFO) << "Cell reuse micro num: " << micro_num;
-    auto not_ge = !common::AnfAlgo::IsBackendGe();
+    auto not_ge = !AnfAlgo::IsBackendGe();
     if (micro_num > kLazyInlineThershold && not_ge) {
       MS_LOG(INFO) << "Set no inline because cell reuse micro num is greater than " << kLazyInlineThershold
                    << ", micro num: " << micro_num;
@@ -1835,9 +1691,9 @@ void SetRunMode(const FuncGraphPtr &func_graph, std::string *kbk_reason) {
   jit_config[kAttrJitLevel] = jit_level;
   graphkernel::GraphKernelFlags::SaveJitConfig(jit_config);
 
-  const bool pynative_mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
+  const bool is_jit = IsJit();
   const auto &device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (pynative_mode && device_target != kAscendDevice) {
+  if (!is_jit && device_target != kAscendDevice) {
     return;
   }
   const auto &all_nodes = TopoSort(func_graph->return_node(), SuccDeeperSimple, AlwaysInclude);
@@ -1877,7 +1733,7 @@ void SetRunMode(const FuncGraphPtr &func_graph, std::string *kbk_reason) {
     set_ctx(false, false, false);
     return;
   }
-  if (!SetModeForControlFlow(func_graph, all_nodes, pynative_mode)) {
+  if (!SetModeForControlFlow(func_graph, all_nodes)) {
     return;
   }
 
@@ -1891,7 +1747,7 @@ void SetRunMode(const FuncGraphPtr &func_graph, std::string *kbk_reason) {
 
   // GRAPH | normal network and if/for/switch scenario etc : MultiGraph path in MindRT.
   MS_LOG(INFO) << "Run graph mode with multi graph sink.";
-  set_ctx(true, true, !pynative_mode);
+  set_ctx(true, true, is_jit);
   return;
 }
 
@@ -1899,13 +1755,13 @@ void OriginSetRunMode(const ResourcePtr &resource) {
   FuncGraphPtr func_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   auto context_ptr = MsContext::GetInstance();
-  std::string backend = MsContext::GetInstance()->backend_policy();
   MS_EXCEPTION_IF_NULL(context_ptr);
+  std::string backend = context_ptr->backend_policy();
   auto task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
   if (func_graph->exist_multi_target() || !task_sink) {
     context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
     context_ptr->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, false);
-  } else if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
+  } else if (IsJit()) {
     std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
     auto manager = func_graph->manager();
     auto graphs = manager->func_graphs();
@@ -1936,16 +1792,15 @@ void SetRunMode(const ResourcePtr &resource) {
   } else {
     OriginSetRunMode(resource);
   }
-  auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
   auto is_task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
   auto enable_hccl = context_ptr->get_param<bool>(MS_CTX_ENABLE_HCCL);
   if ((!is_task_sink ||
        (context_ptr->IsKByKExecutorMode() && common::AnfAlgo::IsDynamicGraph(resource->func_graph()))) &&
-      mode == kGraphMode && enable_hccl && !common::UseHostCollective() && common::GetEnv(kSimulationLevel).empty()) {
+      enable_hccl && !common::UseHostCollective() && common::GetEnv(kSimulationLevel).empty()) {
     MS_LOG(INTERNAL_EXCEPTION) << "Current execution mode is 'kernelbykernel', reason: " << kbk_reason
                                << ", but you're launching job using 'ranktable', which "
                                   "does not support 'kernelbykernel' mode.\n Please refer to link: "
-                                  "https://www.mindspore.cn/tutorials/zh-CN/master/parallel/startup_method.html "
+                                  "https://www.mindspore.cn/tutorials/en/master/parallel/startup_method.html "
                                   "and use 'Dynamic cluster'(suggested) or 'mpirun' to launch your job.";
   }
 }
@@ -1961,15 +1816,15 @@ bool TaskEmitAction(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(context_ptr);
   context_ptr->Refresh();
   const auto &backend = context_ptr->backend_policy();
-  auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
-  if (mode == kGraphMode && CheckGraphOutputConstOrParameter(func_graph)) {
+  auto is_jit = IsJit();
+  if (is_jit && CheckGraphOutputConstOrParameter(func_graph)) {
     return true;
   }
 
   // In PyNative mode, multi target will generate in -1 shape in jit. But, jit in -1 shape will run as a call graph;
   // control flow not has flag kFlagJitCallGraph
   bool is_control_flow = !func_graph->func_graphs_used_total().empty();
-  if (mode == kGraphMode || (mode == kPynativeMode && (func_graph->has_flag(kFlagJitCallGraph) || is_control_flow))) {
+  if (is_jit || (func_graph->has_flag(kFlagJitCallGraph) || is_control_flow)) {
     func_graph->SetMultiTarget();
   }
 
@@ -1995,8 +1850,7 @@ bool TaskEmitAction(const ResourcePtr &resource) {
 
 bool ExecuteAction(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
-  if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode &&
-      CheckGraphOutputConstOrParameter(resource->func_graph())) {
+  if (IsJit() && CheckGraphOutputConstOrParameter(resource->func_graph())) {
     return true;
   }
 
@@ -2010,18 +1864,17 @@ bool ExecuteAction(const ResourcePtr &resource) {
   auto backend_type = resource->GetResult(kBuildBackendType).cast<backend::BackendType>();
   auto backend_graph_id = resource->GetResult(kBuildBackendOutput).cast<backend::BackendGraphId>();
   // Construct the graph run function ptr.
-  compile::VmEvalFuncPtr run =
-    std::make_shared<compile::VmEvalFunc>([backend_type, backend_graph_id](const VectorRef &args) -> BaseRef {
-      MS_LOG(DEBUG) << "Execute args size " << args.size();
-      VectorRef outputs;
-      backend::BackendManager::GetInstance().Run(backend_type, backend_graph_id, args, &outputs);
-      MS_LOG(DEBUG) << "out size " << outputs.size();
-      if (outputs.empty()) {
-        return VectorRef();
-      } else {
-        return outputs[0];
-      }
-    });
+  BaseRefPtr run = std::make_shared<VmEvalFunc>([backend_type, backend_graph_id](const VectorRef &args) -> BaseRef {
+    MS_LOG(DEBUG) << "Execute args size " << args.size();
+    VectorRef outputs;
+    backend::BackendManager::GetInstance().Run(backend_type, backend_graph_id, args, &outputs);
+    MS_LOG(DEBUG) << "out size " << outputs.size();
+    if (outputs.empty()) {
+      return VectorRef();
+    } else {
+      return outputs[0];
+    }
+  });
   resource->SetResult(kOutput, run);
   return true;
 }
@@ -2113,6 +1966,9 @@ bool ParallelVirtualDatasetAction(const ResourcePtr &resource) { return Parallel
 bool AutoParallelSymbolWithReNormalizeAction(const ResourcePtr &resource) {
   return AutoParallelSymbolPassWithReNormalize(resource);
 }
+
+bool DetachBackwardAction(const ResourcePtr &resource) { return DetachBackward(resource); }
+
 bool PipelineSchedulerAction(const ResourcePtr &resource) { return PipelineParallelScheduler(resource); }
 
 bool AutoParallelAction(const ResourcePtr &resource) { return AutoParallelPass(resource); }
@@ -2281,6 +2137,8 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag,
     // Optimize
     (void)actions.emplace_back(std::make_pair(kOptimize, VmOptimizeAction));
 
+    (void)actions.emplace_back(std::make_pair(kDetachBackwardAction, DetachBackwardAction));
+
     (void)actions.emplace_back(std::make_pair(kPipelineParallelScheduler, PipelineSchedulerAction));
 
     (void)actions.emplace_back(std::make_pair(kAutoMonadReorder, OrderEnforceAction));
@@ -2347,12 +2205,6 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag,
 }
 
 std::vector<ActionItem> MindIRPipeline() {
-  auto context_ptr = MsContext::GetInstance();
-  if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
-    MS_LOG(EXCEPTION)
-      << "The graph generated form MindIR is not support to execute in the PynativeMode, please convert "
-         "to the GraphMode.";
-  }
   std::vector<ActionItem> actions;
   // Set funcGraph loaded from MindIR to resource.
   (void)actions.emplace_back(std::make_pair(kLoadMindir, SetMindIRGraphAction));
@@ -2360,6 +2212,77 @@ std::vector<ActionItem> MindIRPipeline() {
   (void)actions.emplace_back(std::make_pair(kInferMindir, InferMindIR));
   (void)actions.emplace_back(std::make_pair(kValidate, ValidateAction));
   return actions;
+}
+
+std::vector<PassItem> JitPipeline(const ResourcePtr &resource, bool build_top_graph) {
+  std::vector<PassItem> jit_passes;
+  if (!resource->EnableCompileCache() || resource->func_graph() == nullptr) {
+    // Compile the frontend graph.
+    if (build_top_graph) {
+      (void)jit_passes.emplace_back(kBootstrap, BootstrapAction);
+    }
+    (void)jit_passes.emplace_back(kTypeInference, TypeInferenceAction);
+    (void)jit_passes.emplace_back(kAutoMonad, AutoMonadAction);
+    (void)jit_passes.emplace_back(kGraphReusing, GraphReusingAction);
+    (void)jit_passes.emplace_back(kPreAutoParallel, SetTrainingFlagPass);
+    (void)jit_passes.emplace_back(kPyInterpretToExecute, PyInterpretToExecutePass);
+    (void)jit_passes.emplace_back(kRewriterBeforeOptA, RewriterBeforeOptAPass);
+    (void)jit_passes.emplace_back(kExpandDumpFlag, ExpandDumpFlagPass);
+    (void)jit_passes.emplace_back(kJitOptA, JitOptPassAGroup);
+    (void)jit_passes.emplace_back(kPyInterpretToExecuteAfterOptA, PyInterpretToExecutePass);
+    (void)jit_passes.emplace_back(kRewriterAfterOptA, RewriterAfterOptAPass);
+    (void)jit_passes.emplace_back(kConvertAfterRewriter, ConvertAfterRewriterPass);
+    (void)jit_passes.emplace_back(kOrderPyExecuteAfterRewriter, OrderPyExecuteAfterRewriterPass);
+    (void)jit_passes.emplace_back(kJitOptB, JitOptPassBGroup);
+    (void)jit_passes.emplace_back(kCconv, CconvPass);
+    (void)jit_passes.emplace_back(kLoopUnroll, LoopUnrollPass);
+    (void)jit_passes.emplace_back(kJitOptPassAfterCconv, JitOptPassAfterCconvGroup);
+    (void)jit_passes.emplace_back(kRemoveDupValue, RemoveValueNodeDuplicationsPassForJit);
+    (void)jit_passes.emplace_back(kPartialUnusedArgsEliminate, PartialUnusedArgsEliminatePass);
+    if (common::GetCompileConfig("ENABLE_ELIMINATE_UNUSED_PARAMS") == "1") {
+      (void)jit_passes.emplace_back(kUnusedParamsEliminate, EliminateUnusedParamsPass);
+    }
+    (void)jit_passes.emplace_back(kEnvironConv, EnvironConversionPass);
+    (void)jit_passes.emplace_back(kAddRecomputation, AddRecomputationPass);
+    (void)jit_passes.emplace_back(kCseAfterRecomputation, OptAfterRecomputeGroup);
+    (void)jit_passes.emplace_back(kAutoMonadReorder, OrderEnforceAction);
+    (void)jit_passes.emplace_back(kGetJitBpropGraph, GetJitBpropGraph);
+    (void)jit_passes.emplace_back(kRewriterAfterJitBprop, RewriterAfterOptAPassAfterJitBprop);
+    (void)jit_passes.emplace_back(kOptAfterJitGrad, OptAfterJitGrad);
+    if (IsEnableSilentCheck()) {
+      (void)jit_passes.emplace_back(kSilentCheck, SilentCheckPass);
+    }
+    (void)jit_passes.emplace_back(kValidate, ValidatePass);
+  }
+
+  auto is_precompile_only = MsContext::GetInstance()->get_param<bool>(MS_CTX_PRECOMPILE_ONLY) ||
+                            common::GetEnv("MS_DEV_PRECOMPILE_ONLY") == "1";
+  if (is_precompile_only) {
+    MS_LOG(INFO) << "PrecompileOnly, stop run graph";
+    return jit_passes;
+  }
+
+  if (common::GetEnv(kSimulationLevel) == kSimulationLevelCompileGraph) {
+    return jit_passes;
+  }
+
+  (void)jit_passes.emplace_back(std::make_pair(kBackendPass, BackendPass));
+
+#ifndef WITH_BACKEND
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->backend_policy() != "ge") {
+#endif
+    // Compile the backend graph.
+    (void)jit_passes.emplace_back(kTaskEmit, TaskEmitAction);
+
+    // Execute the graph.
+    (void)jit_passes.emplace_back(kExecute, ExecuteAction);
+#ifndef WITH_BACKEND
+  }
+#endif
+
+  return jit_passes;
 }
 }  // namespace pipeline
 }  // namespace mindspore

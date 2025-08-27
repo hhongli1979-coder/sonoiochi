@@ -495,6 +495,7 @@ constexpr const char kNameViewCopy[] = "ViewCopy";
 constexpr const char kNameSend[] = "Send";
 constexpr const char kNameReceive[] = "Receive";
 constexpr const char kNameIndexAdd[] = "IndexAdd";
+constexpr const char kNameIndexAddExt[] = "IndexAddExt";
 constexpr const char kNameIndexFill[] = "IndexFill";
 constexpr const char kNameUnique[] = "Unique";
 constexpr const char kNameDynamicBroadcastGradientArgs[] = "DynamicBroadcastGradientArgs";
@@ -585,10 +586,11 @@ constexpr const char kNameRemainderTensorTensor[] = "RemainderTensorTensor";
 constexpr const char kNameRemainderTensorScalar[] = "RemainderTensorScalar";
 constexpr const char kNameRemainderScalarTensor[] = "RemainderScalarTensor";
 constexpr const char kNameFmodTensor[] = "FmodTensor";
-constexpr const char kNameCopy[] = "InplaceCopy";
+constexpr const char kNameInplaceCopy[] = "InplaceCopy";
 constexpr const char kNameAlltoAllAllGatherBatchMatMul[] = "AlltoAllAllGatherBatchMatMul";
 constexpr const char kNameBatchMatMulReduceScatterAlltoAll[] = "BatchMatMulReduceScatterAlltoAll";
 constexpr const char kNameMeanExt[] = "MeanExt";
+constexpr const char kNameAlltoAll[] = "AlltoAll";
 
 class OpAdapterDesc;
 

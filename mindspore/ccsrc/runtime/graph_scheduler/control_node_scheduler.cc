@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -718,6 +718,61 @@ void ParseRealIndex(const mindspore::HashMap<size_t, size_t> &dynamic_len_index,
 }
 }  // namespace
 
+void ControlNodeScheduler::LinkControlArrowBySegmentTopoSort(const GraphCompilerInfo &graph_compiler_info) const {
+  MS_LOG(DEBUG) << "Start link control arrow by segment topo sort.";
+  const auto &parser = graph_compiler_info.control_node_parser_;
+  MS_EXCEPTION_IF_NULL(parser);
+  for (const auto &pair : parser->control_node_to_kernel_graphs_) {
+    const auto &control_node = pair.first;
+    if (control_node == nullptr || !parser->IsNeedStackControlNode(control_node)) {
+      MS_LOG(DEBUG) << "Skip add control arrow for no stack control node:"
+                    << (control_node == nullptr ? "null" : control_node->DebugString());
+      continue;
+    }
+    auto stack_actor_name = GetActorName(control_node) + kStackActorNameSuffix;
+    auto to_actor = FetchActor(stack_actor_name);
+    if (to_actor == nullptr) {
+      MS_LOG(DEBUG) << "Skip add control arrow for stack control node:" << control_node->DebugString();
+      continue;
+    }
+    for (const auto &kernel_graph : pair.second) {
+      const auto &group_info_iter = parser->kernel_graphs_to_group_info_.find(kernel_graph);
+      if (kernel_graph == nullptr || group_info_iter == parser->kernel_graphs_to_group_info_.end() ||
+          group_info_iter->second == nullptr) {
+        MS_LOG(DEBUG) << "Skip add control arrow from stack control node:" << control_node->DebugString()
+                      << " to kernel graph:" << (kernel_graph == nullptr ? "null" : kernel_graph->ToString());
+        continue;
+      }
+      const auto &exit_actor_name = group_info_iter->second->group_name_ + kExitActorNameSuffix;
+      const auto &from_actor = FetchActor(exit_actor_name);
+      const auto &super_actor_name = kernel_graph->ToString() + kSuperKernelActorNameSuffix;
+      const auto &super_actor = FetchActor(super_actor_name);
+      if (from_actor == nullptr || super_actor == nullptr) {
+        MS_LOG(DEBUG) << "Skip add control arrow from stack control node:" << control_node->DebugString()
+                      << " to kernel graph:" << kernel_graph->ToString();
+        continue;
+      }
+      if (std::any_of(from_actor->output_control_arrows_.begin(), from_actor->output_control_arrows_.end(),
+                      [&to_actor](const auto &output_control_arrow) {
+                        MS_EXCEPTION_IF_NULL(output_control_arrow);
+                        return output_control_arrow->to_op_id_.Name() == to_actor->GetAID().Name();
+                      }) ||
+          std::any_of(from_actor->output_data_arrows_.begin(), from_actor->output_data_arrows_.end(),
+                      [&to_actor](const auto &output_data_arrow) {
+                        MS_EXCEPTION_IF_NULL(output_data_arrow);
+                        return output_data_arrow->to_op_id_.Name() == to_actor->GetAID().Name();
+                      })) {
+        MS_LOG(DEBUG) << "Skip add control arrow from stack control node:" << control_node->DebugString()
+                      << " to kernel graph:" << kernel_graph->ToString() << " for same arrow.";
+        continue;
+      }
+      SchedulerHelper::AddControlArrow(from_actor, to_actor);
+      MS_LOG(INFO) << "Add control arrow for execute by topo sort from actor:" << from_actor->GetAID()
+                   << " to:" << to_actor->GetAID();
+    }
+  }
+}
+
 void ControlNodeScheduler::CollectDynamicLenIndexForArgment(const GraphCompilerInfo &graph_compiler_info) const {
   const auto &parser = graph_compiler_info.control_node_parser_;
   MS_EXCEPTION_IF_NULL(parser);
@@ -793,6 +848,8 @@ void ControlNodeScheduler::Link(ActorSet *const actor_set, const GraphCompilerIn
   SetTimeSummaryForControlActor(graph_compiler_info);
 
   CollectDynamicLenIndexForArgment(graph_compiler_info);
+
+  LinkControlArrowBySegmentTopoSort(graph_compiler_info);
   MS_LOG(DEBUG) << "Control node scheduler link end.";
 }
 
@@ -2387,7 +2444,8 @@ void ControlNodeScheduler::LinkArrowForRootGraphEntranceActor(const ActorSet *ac
       auto cur_device_tensor = kernel_tensor->device_address().get();
       MS_EXCEPTION_IF_NULL(cur_device_tensor);
       cur_device_tensor->ClearFlag(device::kDeviceAddressFlagNotUsed);
-      cur_graph_parameter_store->SetUserCnt(real_outer_idx, real_inner_idx, SIZE_MAX);
+      cur_graph_parameter_store->SetUserCnt(real_outer_idx, real_inner_idx,
+                                            (common::AnfAlgo::HasAbstractRef(formal_parameter.first) ? SIZE_MAX : 1));
       MS_LOG(DEBUG) << "Set parameter store ref count to max for outer index:" << real_outer_idx
                     << " inner index:" << real_inner_idx;
       const auto parser = graph_compiler_info.control_node_parser_;
@@ -2396,7 +2454,7 @@ void ControlNodeScheduler::LinkArrowForRootGraphEntranceActor(const ActorSet *ac
         parser->FetchBackendParameterWithContextByFrontParameter(formal_parameter);
       const auto &node_with_index = node_with_index_with_context.first;
       auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {cur_device_tensor->device_name(), cur_device_tensor->device_id()});
+        {device::GetDeviceNameByType(cur_device_tensor->GetDeviceType()), cur_device_tensor->device_id()});
       if (to_actor->device_contexts_.size() > i) {
         to_actor->device_contexts_[i] = device_context;
       }
@@ -2704,7 +2762,7 @@ void GetInputNameForControlActor(AbstractActor *const actor, std::map<size_t, In
   }
   for (const auto &pair : control_actor->local_kernel_tensors()) {
     MS_EXCEPTION_IF_NULL(pair.second.second);
-    std::string name = pair.second.second->DebugString(0);
+    std::string name = pair.second.second->DebugString(AnfNode::DebugStringLevel::kLevel0);
     if (pair.second.second->isa<ValueNode>()) {
       name = GetValueNodeName(pair.second.second->cast<ValueNodePtr>());
     }
@@ -2738,7 +2796,7 @@ void GetAllInputByArrow(AbstractActor *const actor,
           name = input_actor->input_data_arrow_aids()[0].first.Name();
         } else if (input_actor->device_tensor_store_keys().size() == 1 &&
                    input_actor->device_tensor_store_keys()[0].second != nullptr) {
-          name = input_actor->device_tensor_store_keys()[0].second->DebugString(0);
+          name = input_actor->device_tensor_store_keys()[0].second->DebugString(AnfNode::DebugStringLevel::kLevel0);
         }
       }
       GetNameForStubActor(actor, pair.second, &name, &index);
@@ -2755,7 +2813,7 @@ void GetAllInputByStore(AbstractActor *const actor, std::map<size_t, InputInfo> 
   // Get all inputs by device tensor store.
   for (const auto &pair : actor->device_tensor_store_keys()) {
     MS_EXCEPTION_IF_NULL(pair.second);
-    std::string name = pair.second->DebugString(0);
+    std::string name = pair.second->DebugString(AnfNode::DebugStringLevel::kLevel0);
     if (pair.second->isa<ValueNode>()) {
       name = GetValueNodeName(pair.second->cast<ValueNodePtr>());
     }
@@ -2765,7 +2823,7 @@ void GetAllInputByStore(AbstractActor *const actor, std::map<size_t, InputInfo> 
   // Get all inputs by parameter store.
   for (const auto &pair : actor->parameter_indexs()) {
     MS_EXCEPTION_IF_NULL(pair.second.first.first);
-    std::string name = pair.second.first.first->DebugString(0);
+    std::string name = pair.second.first.first->DebugString(AnfNode::DebugStringLevel::kLevel0);
     (*input_aids)[pair.first] = {name, 0};
     *max_index = (*max_index > pair.first ? *max_index : pair.first);
   }
@@ -2785,7 +2843,8 @@ std::map<size_t, InputInfo> GetInputName(AbstractActor *const actor, const Contr
     for (size_t i = 0; i < entrance_actor->formal_parameters().size(); ++i) {
       const auto &formal_parameter = entrance_actor->formal_parameters()[i];
       MS_EXCEPTION_IF_NULL(formal_parameter.first);
-      input_aids[i] = {formal_parameter.first->DebugString(0), formal_parameter.second};
+      input_aids[i] = {formal_parameter.first->DebugString(AnfNode::DebugStringLevel::kLevel0),
+                       formal_parameter.second};
     }
     return input_aids;
   }

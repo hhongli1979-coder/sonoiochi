@@ -81,8 +81,8 @@ std::vector<int64_t> GetIntList(const NodePtr &node) {
     auto tensor = value_ptr->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(tensor);
     // In pynative mode, need data sync before get tensor value, otherwise the tensor value may be undefined.
-    tensor->data_sync();
-    return CheckAndConvertUtils::CheckTensorIntValue("value", value_ptr, "GetIntList");
+    auto cpu_tensor = tensor->cpu();
+    return CheckAndConvertUtils::CheckTensorIntValue("value", cpu_tensor, "GetIntList");
   }
   return std::vector<int64_t>{};
 }
@@ -100,9 +100,9 @@ std::string PrintDebugInfo(std::vector<T> items, const std::string &info_header 
     if (items[i]->template isa<tensor::Tensor>()) {
       auto tensor = items[i]->template cast<tensor::TensorPtr>();
       auto grad = std::make_shared<tensor::Tensor>(*tensor);
-      grad->data_sync();
+      auto cpu_grad = grad->cpu();
       buf << i << "th: "
-          << "ptr " << items[i].get() << ", " << grad->ToStringRepr() << ", ";
+          << "ptr " << items[i].get() << ", " << cpu_grad->ToStringRepr() << ", ";
     } else {
       buf << i << "th: "
           << "ptr " << items[i].get() << ", " << items[i]->ToString() << ", ";
@@ -154,7 +154,10 @@ void SetDependValue(const PrimitivePtr &primitive, const NodePtrList &inputs) {
     const auto value = inputs[index]->Value();
     auto tensor = value->cast<tensor::TensorPtr>();
     if (tensor != nullptr) {
-      tensor->data_sync();
+      auto cpu_tensor = tensor->cpu();
+      inputs[index]->SetValue(cpu_tensor);
+      abstract->set_value(cpu_tensor);
+      continue;
     }
     abstract->set_value(value);
   }
@@ -168,11 +171,11 @@ bool ParseCond(const NodePtr &cond) {
   }
   if (cond_val->isa<tensor::Tensor>()) {
     auto tensor = cond_val->cast<tensor::TensorPtr>();
-    tensor->data_sync();
-    size_t data_size = tensor->DataSize();
-    auto tensor_type = tensor->Dtype();
+    auto cpu_tensor = tensor->cpu();
+    size_t data_size = cpu_tensor->DataSize();
+    auto tensor_type = cpu_tensor->Dtype();
     if (tensor_type->type_id() == kNumberTypeBool) {
-      auto data_c = reinterpret_cast<bool *>(tensor->data_c());
+      auto data_c = reinterpret_cast<bool *>(cpu_tensor->data_c());
       MS_EXCEPTION_IF_NULL(data_c);
       return std::all_of(data_c, data_c + data_size, [](const bool &data) { return static_cast<bool>(data); });
     }
@@ -188,9 +191,9 @@ FuncBuilder::FuncBuilder(const std::string &name, std::string device_target, con
 }
 
 NodePtr FuncBuilder::EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs) {
+  MS_EXCEPTION_IF_NULL(prim);
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kEmitOp, prim->name(),
                                      false);
-  MS_EXCEPTION_IF_NULL(prim);
   MS_LOG(DEBUG) << "Emit op " << prim->name();
   auto real_inputs = pass_forward_->PassForOpInput(prim, inputs);
   std::vector<ValuePtr> op_inputs;
@@ -439,8 +442,8 @@ NodePtr FuncBuilder::Concat(const NodePtr &tensors, const NodePtr &axis) {
   return NativeFunc::Concat(tensors, axis);
 }
 
-NodePtr FuncBuilder::InplaceCopy(const NodePtr &variable, const NodePtr &value) {
-  return NativeFunc::InplaceCopy(variable, value);
+NodePtr FuncBuilder::InplaceCopy(const NodePtr &variable, const NodePtr &value, bool non_blocking) {
+  return NativeFunc::InplaceCopy(variable, value, Value<bool>(non_blocking));
 }
 
 NodePtr FuncBuilder::AsStrided(const NodePtr &input, const NodePtr &size, const NodePtr &stride,

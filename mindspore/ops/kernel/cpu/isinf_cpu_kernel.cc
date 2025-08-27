@@ -17,7 +17,6 @@
 #include "kernel/cpu/isinf_cpu_kernel.h"
 #include <cmath>
 #include "abstract/utils.h"
-#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
@@ -56,8 +55,8 @@ bool IsInfCpuKernelMod::Launch(const std::vector<kernel::KernelTensor *> &inputs
 
 void IsInfCpuKernelMod::LaunchKernelFloat16(const std::vector<KernelTensor *> &inputs,
                                             const std::vector<kernel::KernelTensor *> &outputs) const {
-  float16 *input = static_cast<float16 *>(inputs[0]->device_ptr());
-  bool *output = static_cast<bool *>(outputs[0]->device_ptr());
+  float16 *input = GetDeviceAddress<float16>(inputs, kIndex0);
+  bool *output = GetDeviceAddress<bool>(outputs, kIndex0);
 
   size_t elem_num = inputs[0]->size() / sizeof(float16);
 
@@ -70,8 +69,8 @@ void IsInfCpuKernelMod::LaunchKernelFloat16(const std::vector<KernelTensor *> &i
 template <typename T>
 void IsInfCpuKernelMod::LaunchKernelFloat(const std::vector<KernelTensor *> &inputs,
                                           const std::vector<kernel::KernelTensor *> &outputs) const {
-  T *input = static_cast<T *>(inputs[0]->device_ptr());
-  bool *output = reinterpret_cast<bool *>(outputs[0]->device_ptr());
+  T *input = GetDeviceAddress<T>(inputs, kIndex0);
+  bool *output = GetDeviceAddress<bool>(outputs, kIndex0);
 
   size_t elem_num = inputs[0]->size() / sizeof(T);
 

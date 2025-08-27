@@ -25,6 +25,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/common/utils/utils.h"
+#include "include/common/runtime_conf/runtime_env.h"
 #include "ir/anf.h"
 #include "mindspore/ops/op_def/ascend_op_name.h"
 #include "mindspore/ops/op_def/framework_op_name.h"
@@ -116,6 +117,11 @@ void AddStreamIdByGroup(const AnfNodePtr &node, DeviceResManager *device_res_man
       AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
       common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
     }
+  } else if (common::AnfAlgo::IsLcclCommunicationOp(cnode)) {
+    AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
+    common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
+    MS_LOG(INFO) << "Set stream id by default for node " << node->fullname_with_scope()
+                 << ", because it is an LCCL operator.";
   } else {
     auto prim = GetCNodePrimitive(cnode);
     MS_EXCEPTION_IF_NULL(prim);
@@ -175,7 +181,7 @@ void AclStreamAssign::AssignStream(
     }
     auto parallel_context = parallel::ParallelContext::GetInstance();
     MS_EXCEPTION_IF_NULL(parallel_context);
-    if (common::IsEnableRuntimeConfig(common::kRuntimeMultiStream)) {
+    if (runtime::IsEnableRuntimeConfig(runtime::kRuntimeMultiStream)) {
       // multi_stream:true, all communication op use the same communication stream.
       MS_LOG(INFO) << "Set stream id by no group for node " << node->fullname_with_scope();
       if (common::AnfAlgo::IsCommunicationOp(node) && !common::AnfAlgo::IsLcclCommunicationOp(node)) {
@@ -313,6 +319,7 @@ void AclStreamAssign::AddDelayedSendRecvKernel(const NotNull<mindspore::KernelGr
     // Get pre_fetch size.
     int64_t pre_fetch = kDefaultDelayNum;
     const auto &prim = GetCNodePrimitive(kernel);
+    MS_EXCEPTION_IF_NULL(prim);
     const auto &attrs = prim->attrs();
     const auto &attr_iter = attrs.find(kAttrBackwardPrefetch);
     if (attr_iter != attrs.end()) {

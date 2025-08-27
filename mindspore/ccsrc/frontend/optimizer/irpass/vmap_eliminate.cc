@@ -21,6 +21,8 @@
 #include <set>
 #include <regex>
 #include <algorithm>
+
+#include "ir/tensor_new.h"
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
@@ -621,7 +623,7 @@ void GenerateStackedParams(const FuncGraphPtr &top_fg, size_t cell_size, const s
     }
     ShapeVector stacked_shape(tensor_shape);
     (void)stacked_shape.insert(stacked_shape.begin(), cell_size);
-    tensor::TensorPtr stacked_param_tensor = std::make_shared<tensor::Tensor>(tensor_type, stacked_shape);
+    tensor::TensorPtr stacked_param_tensor = tensor::from_spec(tensor_type, stacked_shape, device::DeviceType::kCPU);
     MS_EXCEPTION_IF_NULL(stacked_param_tensor);
     ParamInfoPtr param_info = std::make_shared<ParamInfo>();
     param_info->set_name(param_name);
@@ -1070,11 +1072,6 @@ bool ExpandVmapPrim::operator()(const FuncGraphPtr &, const OptimizerPtr &optimi
       vmap_fg_copy->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
       manager->AddFuncGraph(vmap_fg_copy);
       vmap_fn_node = NewValueNode(vmap_fg_copy);
-      if (parallel::IsPynativeParallel()) {
-        auto func_graph = GetValueNode<FuncGraphPtr>(vmap_fn_node);
-        MS_EXCEPTION_IF_NULL(func_graph);
-        func_graph->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, false);
-      }
 
       // get axis size, simultaneous correction the negative in_axes.
       auto vmap_app = user.first->cast<CNodePtr>();

@@ -43,15 +43,14 @@
 #include "include/common/debug/dump_proto.h"
 #include "pipeline/jit/ps/fallback.h"
 #include "pipeline/jit/ps/debug/trace.h"
-#include "backend/common/session/executor_manager.h"
 #include "backend/common/session/session_factory.h"
 #include "backend/backend_manager/backend_manager.h"
 #include "runtime/hardware/device_context_manager.h"
-#include "runtime/device/kernel_runtime_manager.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
 #include "runtime/graph_scheduler/execution_order_check/kernel_cache.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/device/stream_synchronizer.h"
+#include "runtime/graph_scheduler/pipeline/runtime_pipeline.h"
 #include "debug/profiler/profiler.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "debug/profiler/profiling.h"
@@ -64,6 +63,9 @@
 
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "abstract/abstract_value.h"
+#ifdef ENABLE_DEBUGGER
+#include "include/backend/debug/debugger/debugger.h"
+#endif
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/constants.h"
 #include "include/backend/distributed/ps/util.h"
@@ -92,7 +94,6 @@ void MemoryRecycle() {
   mindspore::RDR::ResetRecorder();
 #endif
   pipeline::ReclaimOptimizer();
-  session::ExecutorManager::Instance().ClearDoneTasks();
   ad::g_k_prims.clear();
   ad::PrimBpropOptimizer::GetPrimBpropOptimizerInst().Clear();
   abstract::AnalysisResultCacheMgr::GetInstance().Clear();
@@ -123,8 +124,7 @@ void MemTrackerInstanceClear() {
 void ClearResPart1() {
   pynative::PyNativeExecutor::GetInstance()->WorkerJoin();
   runtime::OpExecutor::GetInstance().WorkerJoin();
-  // When the python process exits, the kernels on the device may not have finished executing.
-  device::KernelRuntimeManager::Instance().WaitTaskFinishOnDevice();
+  runtime::RuntimePipeline::GetInstance().WorkerJoin();
   device::DeviceContextManager::GetInstance().WaitTaskFinishOnDevice();
   RecordExitStatus();
 #ifdef ENABLE_DUMP_IR
@@ -161,7 +161,6 @@ void ClearResPart2() {
   ConfigManager::GetInstance().ResetIterNum();
   MS_LOG(INFO) << "End clear ConfigManager.";
 
-  session::ExecutorManager::Instance().Clear();
   device::HalResManager::GetInstance().Clear();
 
   MS_LOG(INFO) << "Start clear BackendManager...";
@@ -171,10 +170,6 @@ void ClearResPart2() {
   MS_LOG(INFO) << "Start clear device context...";
   device::DeviceContextManager::GetInstance().ClearDeviceContexts();
   MS_LOG(INFO) << "End clear device context.";
-
-  MS_LOG(INFO) << "Start clear kernel runtime...";
-  device::KernelRuntimeManager::Instance().ClearRuntimeResource();
-  MS_LOG(INFO) << "End clear kernel runtime.";
 
   MS_LOG(INFO) << "Start clear CollectiveManager...";
   // for GE, HcclCommDestroy should after RemoveGraph in ClearGraphWrapper in ClearDeviceContexts
@@ -247,7 +242,6 @@ void ClearSingleton() {
   GraphKernelInfoManager::Instance().Clear();
   device::DataQueueMgr::GetInstance().Clear();
   session::SessionFactory::Get().Clear();
-  device::KernelRuntimeManager::Instance().Clear();
   ExecuteOrderTracker::GetInstance().Clear();
   OpPrimPyRegister::GetInstance().Clear();
   DumpJsonParser::Finalize();

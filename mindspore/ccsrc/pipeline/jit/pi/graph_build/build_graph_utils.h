@@ -44,7 +44,6 @@ std::string GetTensorMethodName(const py::object &obj);
 bool IsTensorMethod(const py::object &obj);
 bool IsTensorOverloadMethod(const py::object &obj);
 bool EnableTensorOverload();
-void SyncTensor(const py::handle &obj);
 
 ValuePtr ConvertPyObjToValue(const py::handle &handle);
 
@@ -54,16 +53,6 @@ void AttachCustomBPropToGraph(const FuncGraphPtr &graph, const py::object &obj);
 // Check whether it is an nn.CellList.
 bool IsCellList(const py::object &obj);
 bool IsConvertToInterpretedObject(const py::object &obj);
-
-// Check whether it is an nn.CellList.
-bool IsCellList(const py::object &obj);
-bool IsConvertToInterpretedObject(const py::object &obj);
-
-// Function for register hook
-constexpr auto kRegisterHookKey = "backward_register_hook";
-bool HasRegisterHook(const py::object &obj);
-py::list GetRegisterHookList(const py::object &obj);
-void SaveTensorRegisterHook(const py::object &obj, const AnfNodePtr &node);
 }  // namespace pijit
 }  // namespace mindspore
 #endif  // MINDSPORE_PI_JIT_GRAPH_BUILD_BUILD_UTILS_H_

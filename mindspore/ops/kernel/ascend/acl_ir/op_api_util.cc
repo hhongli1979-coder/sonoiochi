@@ -15,6 +15,8 @@
  */
 #include "kernel/ascend/acl_ir/op_api_util.h"
 #include <dlfcn.h>
+#include <memory>
+#include <utility>
 #include <unordered_map>
 #include <unordered_set>
 #include "acl/error_codes/rt_error_codes.h"
@@ -22,12 +24,14 @@
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
+#include "include/common/runtime_conf/runtime_env.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "utils/ms_context.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_base_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_compiler_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 #include "plugin/res_manager/ascend/device_context_conf/op_precision_conf.h"
+#include "plugin/res_manager/ascend/device_context_conf/op_tuning_conf.h"
 #include "common/kernel_callback.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
@@ -83,6 +87,35 @@ bool IsConvHf32Enable() {
     MS_LOG(EXCEPTION) << "Unexpected config conv_allow_hf32, which is " << allow_conv_hf32;
   }
   return iter->second;
+}
+
+// Check whether mutex exists for a stream.
+std::pair<bool, std::mutex *> CheckStreamMutexExist(
+  const void *stream, const mindspore::HashMap<const void *, std::shared_ptr<std::mutex>> &mtxs_for_streams,
+  std::shared_mutex *shd_mtx) {
+  MS_EXCEPTION_IF_NULL(stream);
+  MS_EXCEPTION_IF_NULL(shd_mtx);
+  std::shared_lock<std::shared_mutex> shd_lock(*shd_mtx);
+  auto iter = mtxs_for_streams.find(stream);
+  if (iter != mtxs_for_streams.end()) {
+    MS_EXCEPTION_IF_NULL(iter->second);
+    return std::make_pair(true, iter->second.get());
+  }
+  return std::make_pair(false, nullptr);
+}
+
+// Create a mutex for stream.
+std::mutex *CreateStreamMutex(const void *stream, std::shared_mutex *shd_mtx,
+                              mindspore::HashMap<const void *, std::shared_ptr<std::mutex>> *mtxs_for_streams) {
+  MS_EXCEPTION_IF_NULL(stream);
+  MS_EXCEPTION_IF_NULL(shd_mtx);
+  MS_EXCEPTION_IF_NULL(mtxs_for_streams);
+
+  std::unique_lock<std::shared_mutex> unq_lock(*shd_mtx);
+  auto ret_pair = mtxs_for_streams->emplace(stream, std::make_shared<std::mutex>());
+
+  MS_EXCEPTION_IF_NULL(ret_pair.first->second);
+  return ret_pair.first->second.get();
 }
 }  // namespace
 
@@ -237,5 +270,52 @@ void AclUtil::SetOpPrecisionMode() {
   if (ret != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Acl set op precision mode failed! error flag is " << ret;
   }
+}
+
+std::lock_guard<std::mutex> AclUtil::LockRuntime(const void *stream) {
+  MS_EXCEPTION_IF_NULL(stream);
+  // Read-write lock for accessing mtxs_for_streams map.
+  // When the lock of each stream is created, mtxs_for_streams can be accessed concurrently to improve performance.
+  static std::shared_mutex shd_mtx;
+  static mindspore::HashMap<const void *, std::shared_ptr<std::mutex>> mtxs_for_streams;
+
+  std::mutex *stream_mtx = nullptr;
+  // Check whether mutex exists for a stream.
+  std::pair<bool, std::mutex *> ret_pair = CheckStreamMutexExist(stream, mtxs_for_streams, &shd_mtx);
+  if (ret_pair.first) {
+    stream_mtx = ret_pair.second;
+  } else {
+    // Create a mutex for stream.
+    stream_mtx = CreateStreamMutex(stream, &shd_mtx, &mtxs_for_streams);
+  }
+
+  MS_EXCEPTION_IF_NULL(stream_mtx);
+  return std::lock_guard<std::mutex>(*stream_mtx);
+}
+
+int64_t GetCacheCapaticy() {
+  static bool has_init = false;
+  static int64_t ms_cache_capaticy = 0;
+  if (has_init) {
+    return ms_cache_capaticy;
+  }
+  bool is_configured = device::ascend::OpTuningConf::GetInstance()->IsAclnnCacheConfigured();
+  bool global_cache = device::ascend::OpTuningConf::GetInstance()->IsEnableAclnnGlobalCache();
+  size_t capaticy_from_user = device::ascend::OpTuningConf::GetInstance()->AclnnCacheQueueLength();
+  std::string capaticy_from_env = runtime::GetRuntimeConfigValue(runtime::kRuntimeAclnnCacheQueueLength);
+  if (!is_configured) {
+    if (capaticy_from_env.empty()) {
+      ms_cache_capaticy = -1;
+    } else {
+      ms_cache_capaticy = std::stoll(capaticy_from_env);
+    }
+  } else if (global_cache) {
+    common::SetEnv("ACLNN_CACHE_LIMIT", std::to_string(capaticy_from_user).c_str());
+    ms_cache_capaticy = 0;
+  } else if (capaticy_from_user > 0) {
+    ms_cache_capaticy = capaticy_from_user;
+  }
+  has_init = true;
+  return ms_cache_capaticy;
 }
 }  // namespace  mindspore::device::ascend

@@ -22,7 +22,7 @@
 #include <algorithm>
 #include <vector>
 
-#include "backend/graph_compiler/transform.h"
+#include "ir/tensor_new.h"
 #include "mindspore/ops/op_def/sparse_ops.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
@@ -61,6 +61,7 @@ namespace mindspore {
 namespace pynative {
 constexpr char kGrad[] = "grad";
 using CallBackFn = std::function<VectorRef(const VectorRef &arg_list)>;
+using BaseRefPtr = std::shared_ptr<std::function<BaseRef(const VectorRef &)>>;
 const mindspore::HashSet<std::string> kGradBlackList{kMakeTupleOpName,         kMakeListOpName,
                                                      kTupleGetItemOpName,      kStopGradientOpName,
                                                      kUpdateStateOpName,       kNPUAllocFloatStatusOpName,
@@ -410,6 +411,7 @@ void AutoGradUtil::BuildViewAutoGradMeta(const tensor::TensorPtr &src_tensor, co
     if (src_tensor->is_parameter()) {
       base_tensor->set_param_info(src_tensor->param_info());
     }
+    base_tensor->set_storage_info(src_tensor->storage_info());
     base_tensor->set_device_address(nullptr);
     ViewInfo view_info(base_tensor);
     output->set_version(src_tensor->version());
@@ -576,7 +578,7 @@ bool AutoGradUtil::IsZerosLikeNode(const AnfNodePtr &node) {
 }
 
 ValuePtr AutoGradUtil::GetFakeZeroTensor() {
-  static ValuePtr fake_v = std::make_shared<tensor::Tensor>(0);
+  static ValuePtr fake_v = tensor::from_scalar(0);
   return fake_v;
 }
 
@@ -600,7 +602,7 @@ ValuePtr AutoGradUtil::BuildSpecialValueGrad(const ValuePtr &value, const tensor
     return std::make_shared<ValueTuple>(v_list);
   }
   if (value->isa<Scalar>()) {
-    auto fake_tensor = std::make_shared<tensor::Tensor>(0, value->type());
+    auto fake_tensor = tensor::from_scalar(0, value->type());
     return BuildSpecialValueGrad(fake_tensor, grad, func_builder, type);
   }
   if (value->isa<tensor::CSRTensor>()) {
@@ -612,7 +614,7 @@ ValuePtr AutoGradUtil::BuildSpecialValueGrad(const ValuePtr &value, const tensor
     return WrapCOOTensor(coo_tensor, BuildSpecialValueGrad(coo_tensor->GetValues(), grad, func_builder, type));
   }
   MS_LOG(INFO) << "For value " << value->ToString() << ", the type is not tensor or scalar";
-  return std::make_shared<tensor::Tensor>(0);
+  return tensor::from_scalar(0);
 }
 
 AnfNodePtr AutoGradUtil::BuildSpecialNode(const KernelGraphPtr &tape, const ValuePtr &value,
@@ -783,7 +785,7 @@ CallBackFn AutoGradUtil::CreateGraphCallBack(const FuncGraphPtr &call_graph, con
       resource->SetResult(kNeedCompile, false);
     }
     MS_LOG(DEBUG) << "Start execute action for graph " << resource->func_graph()->ToString();
-    compile::VmEvalFuncPtr run = resource->GetResult(pipeline::kOutput).cast<compile::VmEvalFuncPtr>();
+    BaseRefPtr run = resource->GetResult(pipeline::kOutput).cast<BaseRefPtr>();
     return utils::cast<VectorRef>((*run)(arg_list));
   };
   return fn;

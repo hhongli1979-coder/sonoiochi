@@ -30,6 +30,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_g.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "ir/tensor_new.h"
 
 namespace mindspore::graphkernel {
 namespace {
@@ -169,7 +170,7 @@ AnfNodePtr ConvertBFloat16::CastTensor(const ValueNodePtr &value_node) {
   auto *src_data = reinterpret_cast<bfloat16 *>(tensor->data_c());
   MS_EXCEPTION_IF_NULL(src_data);
   // create float32 tensor
-  auto new_tensor = std::make_shared<tensor::Tensor>(kNumberTypeFloat32, tensor->shape());
+  auto new_tensor = tensor::from_spec(kNumberTypeFloat32, tensor->shape(), device::DeviceType::kCPU);
   MS_EXCEPTION_IF_NULL(new_tensor);
   auto *dst_data = reinterpret_cast<float *>(new_tensor->data_c());
   MS_EXCEPTION_IF_NULL(dst_data);
@@ -222,7 +223,9 @@ void ConvertBFloat16::GetKeepBF16Nodes(const FuncGraphPtr &func_graph) {
     }
     if (NeedKeepBF16(cnode)) {
       // As NeedKeepBF16(cnode), value of GetCNodePrimitive(cnode) is not a nullptr
-      auto prim_name = GetCNodePrimitive(cnode)->name();
+      auto cnode_prim = GetCNodePrimitive(cnode);
+      MS_EXCEPTION_IF_NULL(cnode_prim);
+      auto prim_name = cnode_prim->name();
       for (const auto &input_index : kNeedKeepBF16Ops.at(prim_name)) {
         (void)keep_bf16_nodes_[cnode->input(input_index)].emplace_back(std::make_pair(cnode, input_index));
       }
