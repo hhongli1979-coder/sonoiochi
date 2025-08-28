@@ -1235,6 +1235,11 @@ void ResetNodeIds(const KernelGraphPtr &kernel_graph) {
 }
 
 namespace {
+  bool IsCheckName(const std::string &name) {
+    static std::vector<std::string> check_list{};
+    return std::any_of(check_list.begin(), check_list.end(), [&name](const auto &e) { return name == e; });
+  }
+
   using RelativeDistance = std::pair<std::pair<AnfNodePtr, AnfNodePtr>, size_t>;
   using RelativeDistanceList = std::vector<RelativeDistance>;
   bool CompareByDistance(const std::pair<AnfNodePtr, size_t> &a, const std::pair<AnfNodePtr, size_t> &b) {
@@ -1249,6 +1254,8 @@ namespace {
       auto user_node = node_user.first;
       auto node_user_iter = std::find(execution_order.begin(), execution_order.end(), user_node);
       if (node_user_iter == execution_order.end()) {
+        MS_LOG(ERROR) << "Failed to find in executor for user node: " << user_node->DebugString() << ", node is "
+                      << node->DebugString();
         continue;
       }
       size_t absolute_distance = std::distance(execution_order.begin(), node_user_iter);
@@ -1321,12 +1328,12 @@ void AscendKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const 
     auto mng = kernel_graph->manager();
     // Collect distance information.
     std::vector<std::pair<AnfNodePtr, std::vector<std::pair<AnfNodePtr, AnfNodePtrList>>>> total_replace_info;
-    const auto &outputs = common::AnfAlgo::GetAllOutputWithIndex(kernel_graph->output());
     for (const auto &node : nodes) {
-      if (!AnfUtils::IsRealKernel(node) || IsOneOfPrimitiveCNode(node, {prim::kPrimMoveTo, prim::kPrimTransposeExtView})) {
+      if (!IsCheckName(node->fullname_with_scope())) {
         continue;
       }
-      if (std::any_of(outputs.begin(), outputs.end(), [&node](const auto &e) { return e.first == node; })) {
+      MS_LOG(ERROR) << "Found node: " << node->fullname_with_scope();
+      if (!AnfUtils::IsRealKernel(node) || IsOneOfPrimitiveCNode(node, {prim::kPrimMoveTo, prim::kPrimTransposeExtView})) {
         continue;
       }
       auto abstract = node->abstract();
@@ -1378,6 +1385,7 @@ void AscendKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const 
       std::pair<AnfNodePtr, std::vector<std::pair<AnfNodePtr, AnfNodePtrList>>> node_replace_info{node, replace_info};
       (void)total_replace_info.emplace_back(node_replace_info);
     }
+    const auto &outputs = common::AnfAlgo::GetAllOutputWithIndex(kernel_graph->output());
     MS_LOG(ERROR) << "total_replace_info size: " << total_replace_info.size();
     auto new_execution_order = execution_order;
     auto tmp_node = kernel_graph->NewValueNode(MakeValue(false));
@@ -1433,6 +1441,32 @@ void AscendKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const 
         // todo: 临时的预期算法,且未考虑额外添加的remote算子。
         int prefetch_distance = std::min(distance / 2, set_prefetch_distance);
         new_execution_order.insert(std::prev(lower_bound_node_iter, prefetch_distance), to_device_node);
+      }
+      bool is_output = std::any_of(outputs.begin(), outputs.end(), [&data_node](const auto &e) {
+        return e.first == data_node;
+      });
+      if (is_output) {
+        auto output = kernel_graph->output()->cast<CNodePtr>();
+        MS_EXCEPTION_IF_CHECK_FAIL(IsPrimitiveCNode(output, prim::kPrimMakeTuple), "output not make tuple");
+        int index = -1;
+        for (size_t i = 1; i < output->inputs().size(); ++i) {
+          if (output->input(i) == data_node) {
+            index = SizeToInt(i);
+            break;
+          }
+        }
+        MS_EXCEPTION_IF_CHECK_FAIL(index > 0, "Fail to find index");
+        auto to_device_node = kernel_graph->NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimCopyToDevice->name())), to_remote_node, tmp_node, tmp_node});
+        to_device_node->set_abstract(to_remote_node->abstract());
+        {
+          device::ascend::GenerateKernelBuildInfo(to_device_node, RT_KERNEL);
+          auto kernel_mod_ptr = kernel::RtOpBuild(to_device_node);
+          MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
+          AnfAlgo::SetKernelMod(kernel_mod_ptr, to_device_node.get());
+        }
+        output->set_input(IntToSize(index), to_device_node);
+        // todo: 需要预取。
+        new_execution_order.emplace_back(to_device_node);
       }
       auto data_iter = std::find(new_execution_order.begin(), new_execution_order.end(), data_node);
       new_execution_order.insert(data_iter + 1, to_remote_node);
