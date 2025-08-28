@@ -206,6 +206,7 @@ NodePtr Conv1DPaddingMetaImpl::CalcPadding(const NodePtr &in_shape, const NodePt
 }
 
 BeginFunction(Conv1DPadding, input, weight, bias, stride, padding, dilation, groups) {
+  MS_LOG(ERROR) << "=========== Conv1DPadding KBK start";
   // illegal padding
   auto invalid_padding = [&]() { Return(Raise("ValueError", "Padding must be either 'SAME' or 'VALID'")); };
   // main compute
@@ -269,6 +270,7 @@ BeginFunction(Conv1DPadding, input, weight, bias, stride, padding, dilation, gro
   Return(If(Or(Equal(padding, Value(1)),                    // same
                Equal(padding, Value(kConv1dPaddingNum2))),  // valid
             compute_conv, invalid_padding));
+  MS_LOG(ERROR) << "=========== Conv1DPadding KBK end";
 }
 EndFunction(Conv1DPadding)
 }  // namespace mindspore::prim

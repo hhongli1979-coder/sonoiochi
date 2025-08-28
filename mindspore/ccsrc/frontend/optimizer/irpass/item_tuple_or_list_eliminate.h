@@ -208,8 +208,10 @@ class TupleListGetitemConstEliminator : public AnfVisitor {
     Reset();
     AnfVisitor::Match(prim::kPrimTupleGetItem, {IsVNode, IsVNode})(node);
     AnfVisitor::Match(prim::kPrimListGetItem, {IsVNode, IsVNode})(node);
+    MS_LOG(ERROR) << "=========== TupleListGetitemConstEliminator ode->DebugString(2): " << node->DebugString(2);
 
     if (is_match_) {
+      MS_LOG(ERROR) << "=========== TupleListGetitemConstEliminator matched: ";
       auto out = NewValueNode((*seq_)[id_]);
       out->set_has_new_value(has_new_value_);
       out->set_abstract((*seq_)[id_]->ToAbstract());
@@ -219,6 +221,8 @@ class TupleListGetitemConstEliminator : public AnfVisitor {
   }
 
   void Visit(const ValueNodePtr &vnode) override {
+    MS_LOG(ERROR) << "=========== TupleListGetitemConstEliminator Visited: ";
+    MS_LOG(ERROR) << "=========== Visited vnode->DebugString(2): " << vnode->DebugString(2);
     if (IsValueNode<ValueSequence>(vnode)) {
       seq_ = GetValueNode<ValueSequencePtr>(vnode);
       has_new_value_ = vnode->has_new_value();

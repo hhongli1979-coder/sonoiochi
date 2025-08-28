@@ -84,13 +84,19 @@ template <typename T>
 bool SequenceGetItemCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
                                                const std::vector<KernelTensor *> &,
                                                const std::vector<KernelTensor *> &outputs) {
+
+  MS_LOG(ERROR) << "=========== SequenceGetItem inputs.size(): " << inputs.size();
+  MS_LOG(ERROR) << "=========== SequenceGetItem inputs[0]->ToString(): " << inputs[0]->ToString();
   auto output_size = output_size_list_[0];
+  MS_LOG(ERROR) << "=========== SequenceGetItem output_size: " << output_size_list_[0];
   if (output_size == 0) {
     return true;
   }
-
+  MS_LOG(ERROR) << "=========== SequenceGetItem offset_size_: " << offset_size_;
   const auto input_addr = GetDeviceAddress<T>(inputs, 0);
   auto output_addr = GetDeviceAddress<T>(outputs, 0);
+  MS_EXCEPTION_IF_NULL(output_addr);
+  MS_EXCEPTION_IF_NULL(input_addr);
   auto target_addr_base = reinterpret_cast<char *>(input_addr) + offset_size_;
   auto cp_ret = memcpy_s(output_addr, output_size, target_addr_base, output_size);
   if (cp_ret != EOK) {
