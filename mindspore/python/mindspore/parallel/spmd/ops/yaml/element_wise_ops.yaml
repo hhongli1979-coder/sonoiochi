@@ -52,3 +52,13 @@ SubScalar:
   dist_op_name: _sub_scalar_dist_op
   distributed_op_class: ElementWiseDistributedOp
   distributed_op_file: parallel_elementwise
+
+Swiglu:
+  dist_op_name: _swiglu_dist_op
+  distributed_op_class: ElementWiseDistributedOp
+  distributed_op_file: parallel_elementwise
+
+Silu:
+  dist_op_name: _silu_dist_op
+  distributed_op_class: ElementWiseDistributedOp
+  distributed_op_file: parallel_elementwise
