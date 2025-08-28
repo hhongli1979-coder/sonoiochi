@@ -21,9 +21,9 @@
 #include <map>
 
 #include "pybind11/complex.h"
+#include "include/common/utils/convert_utils_py.h"
 
 #include "include/common/pybind_api/api_register.h"
-#include "abstract/abstract_value.h"
 #include "utils/cache_embedding_hashmap_struct.h"
 #include "include/common/utils/python_adapter.h"
 #include "tools/profiler/profiler.h"
@@ -38,6 +38,7 @@
 #include "ir/tensor_new.h"
 #include "runtime/pynative/op_runner.h"
 #include "utils/ms_utils_secure.h"
+#include "utils/misc.h"
 
 namespace mindspore {
 namespace tensor {
@@ -744,6 +745,31 @@ py::array TensorPybind::AsNumpy(const Tensor &tensor) {
   return py::array(np_dtype, info.shape, info.strides, info.ptr, owner);
 }
 
+TensorPtr TensorPybind::FromDLPack(const py::object &dlpack_capsule) {
+  DLManagedTensor *dlpack = static_cast<DLManagedTensor *>(PyCapsule_GetPointer(dlpack_capsule.ptr(), "dltensor"));
+  if (dlpack == nullptr) {
+    MS_LOG(EXCEPTION) << "from_dlpack received an invalid capsule. Note that DLTensor capsules can be consumed only "
+                         "once, so you might have already constructed a tensor from it once.";
+  }
+  PyCapsule_SetName(dlpack_capsule.ptr(), "used_dltensor");
+  return DLPackUtils::FromDLPack(dlpack);
+}
+
+static void DLPackDestructor(PyObject *data) {
+  if (MS_LIKELY(!PyCapsule_IsValid(data, "dltensor"))) {
+    return;
+  }
+  DLManagedTensor *dlMTensor = reinterpret_cast<DLManagedTensor *>(PyCapsule_GetPointer(data, "dltensor"));
+  dlMTensor->deleter(dlMTensor);
+}
+
+py::object TensorPybind::ToDLPack(const py::object &src) {
+  TensorPtr tensor;
+  tensor = tensor::ConvertToTensor(src);
+  DLManagedTensor *dlpack = DLPackUtils::ToDLPack(tensor);
+  return py::reinterpret_steal<py::object>(PyCapsule_New(dlpack, "dltensor", DLPackDestructor));
+}
+
 void TensorPybind::Offload(const TensorPtr &tensor, bool release) {
   py::gil_scoped_release gil_release;
   if (release) {
@@ -770,7 +796,7 @@ void TensorPybind::Offload(const TensorPtr &tensor, bool release) {
                  << ", the tensor's size is : " << device_address->GetSize();
 
     auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {device::GetDeviceNameByType(device_address->GetDeviceType()), device_address->device_id()});
+      {device_address->GetDeviceType(), device_address->device_id()});
     MS_EXCEPTION_IF_NULL(device_context);
     device_context->device_res_manager_->SyncAllStreams();
     auto cpu_tensor = tensor->cpu();
@@ -803,13 +829,13 @@ void TensorPybind::Load(const Tensor &tensor) {
   }
 
   auto ms_context = MsContext::GetInstance();
-  const auto &device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  const auto &device_target = device::GetDeviceTypeByName(ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
   auto device_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET), ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+    {device_target, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
   // make sure op execute end before data copy
   runtime::Pipeline::Get().WaitForward();
   auto new_device_address = std::static_pointer_cast<device::DeviceAddress>(
-    MakeDeviceAddress(tensor.data_type(), tensor.shape(), false, device::GetDeviceTypeByName(device_target)));
+    MakeDeviceAddress(tensor.data_type(), tensor.shape(), false, device_target));
 
   device_ctx->Initialize();
   device_ctx->device_res_manager_->AllocateMemory(new_device_address.get());
@@ -818,6 +844,66 @@ void TensorPybind::Load(const Tensor &tensor) {
   device_ctx->device_res_manager_->SyncAllStreams();
   SyncCopy(new_device_address, device_address, new_device_address->stream_id());
   const_cast<tensor::Tensor &>(tensor).set_device_address(new_device_address);
+}
+
+bool TensorPybind::SharedMemory(const TensorPtr &tensor) {
+  runtime::Pipeline::Get().WaitForward();
+  MS_LOG(INFO) << "Tensor shared memory allocation start";
+
+  // get tensor info
+  auto data_type = tensor->data_type();
+  auto shape = tensor->shape_c();
+  const auto &device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+
+  // get shared mem allocator
+  std::string device_name = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  uint32_t device_id = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+    {device::GetDeviceTypeByName(device_name), device_id});
+  auto shared_mem_allocator = device_context->device_res_manager_->shared_mem_allocator();
+
+  if (!device_address) {
+    MS_LOG(WARNING) << "Tensor does not have a device address, creation failed";
+    return false;
+  }
+
+  auto device_type = device_address->GetDeviceType();
+  MS_LOG(INFO) << "Src tensor ptr: " << device_address->GetPtr();
+
+  if (device_type == device::DeviceType::kCPU) {
+    // create device address
+    auto device_address_ = DeviceAddressMaker(nullptr, data_type, shape)
+                             .set_maker(GetDeviceAddressMaker(device::DeviceType::kAscend))
+                             .make_device_address();
+
+    MS_EXCEPTION_IF_NULL(device_address_);
+    tensor->set_device_address(device_address_);
+    const auto &device_address_new = std::dynamic_pointer_cast<device::DeviceAddress>(device_address_);
+    device_address_new->set_allocator(shared_mem_allocator);
+
+    if (device_address->GetPtr()) {
+      if (!device_context->device_res_manager_->AllocateMemory(device_address_new.get())) {
+        MS_LOG(WARNING) << "Tensor shared memory allocation error";
+        return false;
+      }
+
+      auto new_host_ptr = shared_mem_allocator->GetHostPtrByDevicePtr(const_cast<void *>(device_address_new->GetPtr()));
+      MS_LOG(INFO) << "Target tensor device ptr: " << device_address_new->GetPtr();
+      MS_LOG(INFO) << "Target tensor host ptr: " << new_host_ptr;
+
+      auto ret =
+        memcpy_s(new_host_ptr, device_address_new->GetSize(), device_address->GetPtr(), device_address->GetSize());
+      if (ret != EOK) {
+        MS_LOG(EXCEPTION) << "memcpy_s errno: " << ret;
+        return false;
+      }
+    }
+  } else if (device_address->GetDeviceType() == device::DeviceType::kAscend) {
+    MS_LOG(WARNING) << "Tensor is on Ascend device, creation failed";
+    return false;
+  }
+  MS_LOG(INFO) << "Tensor shared memory allocation end";
+  return true;
 }
 
 void TensorPybind::SetDeviceAddress(const TensorPtr &tensor, uintptr_t addr, const ShapeVector &shape,
@@ -862,7 +948,7 @@ uintptr_t TensorPybind::DataPtr(const TensorPtr &tensor) {
   runtime::Pipeline::Get().WaitForward();
   const auto device_address = tensor->device_address();
   if (device_address == nullptr) {
-    MS_LOG(ERROR) << "Tensor device address is null";
+    MS_LOG(INFO) << "Tensor device address is null";
     return reinterpret_cast<uintptr_t>(nullptr);
   }
   auto *data_ptr = device_address->GetMutablePtr();
@@ -1057,6 +1143,14 @@ TensorPyPtr TensorPyImpl::ConvertBytesToTensor(const py::bytes &bytes_obj, const
   MS_EXCEPTION_IF_NULL(tensor);
   return std::make_shared<TensorPy>(tensor);
 }
+
+TensorPyPtr TensorPyImpl::FromDLPack(const py::object &dlpack_capsule) {
+  auto tensor = TensorPybind::FromDLPack(dlpack_capsule);
+  MS_EXCEPTION_IF_NULL(tensor);
+  return std::make_shared<TensorPy>(tensor);
+}
+
+py::object TensorPyImpl::ToDLPack(const py::object &tensor) { return TensorPybind::ToDLPack(tensor); }
 
 void TensorPyImpl::SetOffload(const TensorPyPtr &tensorpy, bool release) {
   auto tensor = tensorpy->GetTensor();

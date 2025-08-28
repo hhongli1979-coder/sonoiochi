@@ -24,12 +24,12 @@
 #include "frontend/jit/ps/pass.h"
 #include "frontend/jit/ps/executor/jit_executor_py.h"
 #include "frontend/jit/ps/parse/data_converter.h"
-#include "pynative/pynative_execute.h"
-#include "pynative/op_function/converter.h"
 #include "frontend/optimizer/ad/dfunctor.h"
 #include "frontend/optimizer/ad/prim_bprop_optimizer.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
 #include "frontend/expander/utils.h"
+#include "pynative/utils/pynative_execute.h"
+#include "pynative/forward/pyboost/converter.h"
 #include "include/common/utils/config_manager.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/backend/debug/execute_order_tracker/execute_order_tracker.h"
@@ -39,6 +39,7 @@
 #include "utils/info.h"
 #include "utils/llm_manager.h"
 #include "include/common/utils/comm_manager.h"
+#include "include/common/utils/ms_device_shape_transfer.h"
 #include "utils/interpret_node_recorder.h"
 #include "mindspore/ccsrc/utils/ir_dump/dump_proto.h"
 #include "frontend/jit/ps/fallback.h"
@@ -47,9 +48,10 @@
 #include "backend/common/kernel_graph/session_factory.h"
 #include "backend/backend_manager/backend_manager.h"
 #include "runtime/hardware_abstract/device_context/device_context_manager.h"
-#include "runtime/core/graph_executor/pre_launch/kernel_cache.h"
+#include "include/backend/debug/execute_order_tracker/kernel_cache.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/core/graph_executor/pipeline/runtime_pipeline.h"
+#include "runtime/core/graph_scheduler/base/graph_scheduler.h"
 #include "tools/profiler/profiler.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "tools/profiler/profiling.h"
@@ -61,7 +63,6 @@
 #include "frontend/jit/ps/pass_config.h"
 
 #include "include/backend/debug/data_dump/dump_json_parser.h"
-#include "abstract/abstract_value.h"
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #endif
@@ -72,23 +73,18 @@
 #include "include/backend/distributed/ps/ps_context.h"
 #endif
 #ifdef ENABLE_DUMP_IR
-#include "tools/rdr/graph_recorder.h"
-#include "include/common/debug/rdr/recorder_manager.h"
 #include "ir/cell.h"
 #endif
 
 #include "frontend/operator/py_execute_py.h"  // Only include one-time in the whole project.
-#include "mindspore/ccsrc/pynative/op_function/auto_generate/tensor_func_utils.h"
-#include "backend/ms_backend/somas.h"
+#include "mindspore/ccsrc/pynative/forward/pyboost/auto_generate/tensor_func_utils.h"
+#include "backend/common/somas/somas.h"
 #include "include/common/utils/pyobj_manager.h"
 
 namespace mindspore {
 void RecordExitStatus() { MS_LOG(INFO) << "Status record: system exit."; }
 
 void MemoryRecycle() {
-#ifdef ENABLE_DUMP_IR
-  mindspore::RDR::ResetRecorder();
-#endif
   pipeline::ReclaimOptimizer();
   ad::g_k_prims.clear();
   ad::PrimBpropOptimizer::GetPrimBpropOptimizerInst().Clear();
@@ -123,10 +119,6 @@ void ClearResPart1() {
   runtime::RuntimePipeline::GetInstance().WorkerJoin();
   device::DeviceContextManager::GetInstance().WaitTaskFinishOnDevice();
   RecordExitStatus();
-#ifdef ENABLE_DUMP_IR
-  mindspore::RDR::Snapshot();
-  mindspore::RDR::ResetRecorder();
-#endif
   runtime::GraphScheduler::GetInstance().Clear();
   MemTrackerInstanceClear();
   runtime::ProfilerAnalyzer::GetInstance().Clear();
@@ -156,11 +148,6 @@ void ClearResPart2() {
   MS_LOG(INFO) << "Start clear BackendManager...";
   backend::BackendManager::GetInstance().Clear();
   MS_LOG(INFO) << "End clear BackendManager...";
-
-  MS_LOG(INFO) << "Start clear device context...";
-  device::DeviceContextManager::GetInstance().ClearDeviceContexts();
-  MS_LOG(INFO) << "End clear device context.";
-
   MS_LOG(INFO) << "Start clear CollectiveManager...";
   // for GE, HcclCommDestroy should after RemoveGraph in ClearGraphWrapper in ClearDeviceContexts
   (void)distributed::collective::CollectiveManager::instance()->Finalize();
@@ -170,6 +157,10 @@ void ClearResPart2() {
   // ClusterContext should be finalized only after all communication groups have been cleared.
   pipeline::FinalizeCluster();
   MS_LOG(INFO) << "End clear ClusterContext.";
+
+  MS_LOG(INFO) << "Start clear device context...";
+  device::DeviceContextManager::GetInstance().ClearDeviceContexts();
+  MS_LOG(INFO) << "End clear device context.";
 
   MS_LOG(INFO) << "Start clear AnalysisResultCacheMgr...";
   abstract::AnalysisResultCacheMgr::GetInstance().Clear();

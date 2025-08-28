@@ -23,13 +23,13 @@
 #include <random>
 #include "runtime/hardware_abstract/collective/collective_communication_lib.h"
 #include "include/backend/distributed/cluster/cluster_context.h"
-#include "ps/core/collective_ops_impl.h"
+#include "cluster/rpc/core/collective_ops_impl.h"
 #include "plugin/cpu/res_manager/collective/ms_communication_group.h"
 #include "plugin/cpu/res_manager/collective/allreduce_impl.h"
 #include "plugin/cpu/res_manager/collective/ms_collective_node.h"
 #include "include/backend/distributed/cluster/topology/compute_graph_node.h"
 #include "include/backend/distributed/cluster/topology/tcp_node.h"
-#include "include/backend/visible.h"
+#include "plugin/cpu/visible.h"
 
 namespace mindspore {
 namespace device {
@@ -48,7 +48,7 @@ constexpr uint32_t kWaitDuration = 5;
 constexpr uint32_t kMSCollectiveRetryTime = 200;
 
 // The collective communication library for MindSpore self developed communication framework.
-class BACKEND_EXPORT MsCollectiveCommLib : public CollectiveCommunicationLib {
+class CPU_EXPORT MsCollectiveCommLib : public CollectiveCommunicationLib {
  public:
   static MsCollectiveCommLib &GetInstance() {
     static MsCollectiveCommLib instance;

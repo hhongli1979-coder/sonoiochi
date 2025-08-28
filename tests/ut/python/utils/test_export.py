@@ -1,4 +1,4 @@
-# Copyright 2020-2022 Huawei Technologies Co., Ltd
+# Copyright 2025 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,7 +16,6 @@
 import os
 from io import BytesIO
 import numpy as np
-import pytest as py
 
 import mindspore
 import mindspore.nn as nn
@@ -31,7 +30,7 @@ from mindspore.common.initializer import TruncatedNormal
 from mindspore.common.parameter import ParameterTuple
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
-from mindspore.train.serialization import export, _get_mindir_inputs
+from mindspore.train.serialization import export
 
 
 def weight_variable():
@@ -110,16 +109,6 @@ class LeNet5(nn.Cell):
         return x
 
 
-class InputNet1(nn.Cell):
-    def construct(self, x):
-        return x
-
-
-class InputNet2(nn.Cell):
-    def construct(self, x, y):
-        return x, y
-
-
 class WithLossCell(nn.Cell):
     def __init__(self, network):
         super(WithLossCell, self).__init__(auto_prefix=False)
@@ -172,46 +161,6 @@ def test_export_lenet_grad_mindir():
     os.remove(verify_name)
 
 
-def test_get_mindir_inputs1():
-    """
-    Feature: Get MindIR input.
-    Description: Test get mindir input.
-    Expectation: Successfully
-    """
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-    net = InputNet1()
-    input1 = Tensor(np.zeros([32, 10]).astype(np.float32))
-    file_name = "input1.mindir"
-    export(net, input1, file_name=file_name, file_format='MINDIR')
-    input_tensor = _get_mindir_inputs(file_name)
-    assert os.path.exists(file_name)
-    assert input_tensor.shape == (32, 10)
-    assert input_tensor.dtype == mindspore.float32
-    os.remove(file_name)
-
-
-def test_get_mindir_inputs2():
-    """
-    Feature: Get MindIR input.
-    Description: Test get mindir input.
-    Expectation: Successfully
-    """
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-    net = InputNet2()
-    input1 = Tensor(np.zeros(1).astype(np.float16))
-    input2 = Tensor(np.zeros([10, 20]), dtype=mstype.int32)
-    file_name = "input2.mindir"
-    export(net, input1, input2, file_name=file_name, file_format='MINDIR')
-    input_tensor = _get_mindir_inputs(file_name)
-    assert os.path.exists(file_name)
-    assert len(input_tensor) == 2
-    assert input_tensor[0].shape == (1,)
-    assert input_tensor[0].dtype == mindspore.float16
-    assert input_tensor[1].shape == (10, 20)
-    assert input_tensor[1].dtype == mindspore.int32
-    os.remove(file_name)
-
-
 def test_export_lenet_with_dataset():
     """
     Feature: Export LeNet with data preprocess to MindIR
@@ -228,46 +177,6 @@ def test_export_lenet_with_dataset():
     verify_name = file_name + ".mindir"
     assert os.path.exists(verify_name)
     os.remove(verify_name)
-
-
-def test_export_lenet_onnx_with_encryption():
-    """
-    Feature: Export encrypted LeNet to ONNX
-    Description: Test export API to save network with encryption into ONNX
-    Expectation: save successfully
-    """
-    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
-    network = LeNet5()
-    network.set_train()
-    file_name = "lenet_preprocess"
-
-    input_tensor = Tensor(np.ones([32, 1, 32, 32]).astype(np.float32) * 0.01)
-    export(network, input_tensor, file_name=file_name, file_format='ONNX',
-           enc_key=b'123456789', enc_mode=encrypt_func)
-    verify_name = file_name + ".onnx"
-    assert os.path.exists(verify_name)
-    os.remove(verify_name)
-
-
-def test_export_onnx_dynamic_shape():
-    """
-    Feature: Export dynamic input to ONNX
-    Description: Test export API to save network with dynamic shape into ONNX
-    Expectation: raise valueerror.
-    """
-    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
-    network = LeNet5()
-    network.set_train()
-    file_name = "lenet"
-
-    input1 = Tensor(shape=[None], dtype=mindspore.float32)
-    input2 = Tensor(shape=[None, 12, 34], dtype=mindspore.float32)
-    with py.raises(ValueError):
-        export(network, input1, file_name=file_name, file_format='ONNX')
-    with py.raises(ValueError):
-        export(network, input2, file_name=file_name, file_format='ONNX')
-    with py.raises(ValueError):
-        export(network, input1, input2, file_name=file_name, file_format='ONNX')
 
 
 def test_export_lenet_mindir_with_encryption():

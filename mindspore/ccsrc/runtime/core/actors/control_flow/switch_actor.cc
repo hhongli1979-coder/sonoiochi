@@ -16,9 +16,9 @@
 
 #include "runtime/core/actors/control_flow/switch_actor.h"
 #include "runtime/core/actors/control_flow/entrance_actor.h"
-#include "plugin/cpu/kernel_executor/pyexecute/py_execute_cpu_kernel.h"
 #include "runtime/core/actors/base/output_actor.h"
 #include "runtime/hardware_abstract/utils.h"
+#include "include/common/fallback.h"
 #include "utils/log_adapter.h"
 #include "include/common/utils/python_adapter.h"
 #include "mindspore/core/include/ir/tensor_new.h"
@@ -96,8 +96,7 @@ size_t SwitchActor::GetIndex(const OpContext<KernelTensor> *const context) const
     }
   }
 
-  device::DeviceContextKey host_key = {device::GetDeviceNameByType(device_tensor->GetDeviceType()),
-                                       device_tensor->device_id()};
+  device::DeviceContextKey host_key = {device_tensor->GetDeviceType(), device_tensor->device_id()};
   device::DeviceContext *host_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
   MS_EXCEPTION_IF_NULL(host_context);
   MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);

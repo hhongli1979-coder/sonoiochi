@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "pybind11/numpy.h"
+#include "frontend/ir/dlpack_utils.h"
 
 #include "ir/tensor.h"
 #include "include/common/utils/tensor_py.h"
@@ -157,6 +158,9 @@ class FRONTEND_EXPORT TensorPybind {
 
   static py::array AsNumpy(const Tensor &tensor);
 
+  static TensorPtr FromDLPack(const py::object &dlpack_capsule);
+
+  static py::object ToDLPack(const py::object &tensor);
   static py::tuple GetPyTupleShape(const Tensor &tensor);
 
   static py::tuple GetPyTupleStrides(const Tensor &tensor);
@@ -170,6 +174,8 @@ class FRONTEND_EXPORT TensorPybind {
   static void Offload(const TensorPtr &tensor, bool release);
 
   static void Load(const Tensor &tensor);
+
+  static bool SharedMemory(const TensorPtr &tensor);
 
   // move tensor from device to host, or host to device asynchronously
   static TensorPtr MoveTo(const Tensor &self, const std::string &to, bool blocking = True);
@@ -311,6 +317,8 @@ class FRONTEND_EXPORT TensorPyImpl {
   /// \return The numpy data.
   static py::array SyncAsNumpy(const TensorPyPtr &tensorpy);
   static void FlushFromCache(const TensorPyPtr &tensorpy);
+  static TensorPyPtr FromDLPack(const py::object &dlpack_capsule);
+  static py::object ToDLPack(const py::object &tensor);
   static TensorPyPtr MoveTo(const TensorPyPtr &tensorpy, const std::string &to, bool blocking = True);
   static void SetDeviceAddress(const TensorPyPtr &tensorpy, uintptr_t addr, const ShapeVector &shape,
                                const TypePtr type_ptr);

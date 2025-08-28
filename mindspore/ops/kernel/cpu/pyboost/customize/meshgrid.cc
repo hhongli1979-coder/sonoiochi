@@ -17,7 +17,7 @@
 #include "mindspore/ops/kernel/cpu/pyboost/customize/meshgrid.h"
 
 #include "ir/scalar.h"
-#include "plugin/cpu/kernel_executor/cpu_kernel.h"
+#include "kernel/cpu/cpu_kernel.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "mindspore/ccsrc/pyboost/op_runner.h"
@@ -29,10 +29,10 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 std::vector<tensor::TensorPtr> MeshgridCPUCustomize(const std::shared_ptr<OpRunner> &op,
-                                                    const ValueTuplePtr &tensors_list, const Int64ImmPtr &indexing) {
-  MS_LOG(DEBUG) << "Nonzero CPU start";
-  std::vector<tensor::TensorPtr> output = MeshgridCustomizeCall(op, tensors_list, indexing, device::DeviceType::kCPU);
-  MS_LOG(DEBUG) << "NonZero CPU end";
+                                                    const ValueTuplePtr &tensors_list, const int64_t &indexing) {
+  MS_LOG(DEBUG) << "Nonzero CPU call start";
+  std::vector<tensor::TensorPtr> output = MeshgridCustomizeCall(op, tensors_list, indexing);
+  MS_LOG(DEBUG) << "NonZero CPU call end";
   return output;
 }
 }  // namespace pyboost

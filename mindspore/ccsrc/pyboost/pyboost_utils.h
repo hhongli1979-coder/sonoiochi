@@ -31,9 +31,11 @@
 #include "include/common/utils/primitive_utils.h"
 #include "mindspore/ccsrc/pyboost/pyboost_kernel_extra_func.h"
 #include "utils/simple_info.h"
+#include "include/runtime/hardware_abstract/kernel_base/common_utils.h"
 #include "include/common/pynative/abstract_converter.h"
 #include "ops/infer_info/value_infer_info_adapter.h"
 #include "ops/ops_func_impl/simple_infer.h"
+#include "tools/profiler/profiler.h"
 
 namespace mindspore {
 namespace kernel {
@@ -55,13 +57,30 @@ class PYBOOST_API PyBoostUtils {
                                                                            const device::DeviceContext *device_context,
                                                                            const std::string &op_name);
 
-  // Create output tensors
-  static void CreateOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::TensorPtr> *outputs);
+ private:
+  // Create view output tensor
+  static tensor::TensorPtr CreateOutputTensor(const DeviceContext *device_context, const tensor::TensorPtr &input,
+                                              const TensorStorageInfoPtr &storage_info, const TypeId output_type);
+
+ public:
+  // Create view output tensors
   static void CreateOutputTensor(const DeviceContext *device_context, const tensor::TensorPtr &input,
                                  const TensorStorageInfoPtr &storage_info, std::vector<tensor::TensorPtr> *outputs);
   static void CreateOutputTensor(const DeviceContext *device_context, const tensor::TensorPtr &input,
                                  const TensorStorageInfoPtrList &storage_info_list,
                                  std::vector<tensor::TensorPtr> *outputs);
+  static void CreateOutputTensor(const DeviceContext *device_context, const tensor::TensorPtr &input,
+                                 const std::pair<TensorStorageInfoPtr, TypeId> &view_info,
+                                 std::vector<tensor::TensorPtr> *outputs);
+  static void CreateOutputTensor(const DeviceContext *device_context, const tensor::TensorPtr &input,
+                                 const std::pair<std::vector<TensorStorageInfoPtr>, TypeId> &view_info,
+                                 std::vector<tensor::TensorPtr> *outputs);
+  static void CreateOutputTensor(const DeviceContext *device_context, const tensor::TensorPtr &input,
+                                 const std::pair<std::vector<TensorStorageInfoPtr>, std::vector<TypeId>> &view_info,
+                                 std::vector<tensor::TensorPtr> *outputs);
+
+  // Create output tensors
+  static void CreateOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::TensorPtr> *outputs);
   static void CreateOutputTensor(const ValueSimpleInfoPtr &output_value_simple_info,
                                  std::vector<tensor::TensorPtr> *outputs);
   static void CreateOutputTensor(const TypeId &type_id, const ShapeVector &shape_vector,
@@ -164,10 +183,11 @@ class PYBOOST_API PyBoostUtils {
       MS_EXCEPTION_IF_NULL(kernel_tensor_list);
       MS_EXCEPTION_IF_NULL(kernel_tensor_ptr_list);
 
-      const auto &kernel_tensor = AnfAlgo::CreateKernelTensor(
-        std::make_shared<abstract::TensorShape>(ShapeVector()), kTypeNone, kNone, nullptr, 0, kOpFormat_DEFAULT,
-        kTypeNone->type_id(), ShapeVector(), device_context->device_context_key().device_name_,
-        device_context->device_context_key().device_id_);
+      const auto &kernel_tensor =
+        AnfAlgo::CreateKernelTensor(std::make_shared<abstract::TensorShape>(ShapeVector()), kTypeNone, kNone, nullptr,
+                                    0, kOpFormat_DEFAULT, kTypeNone->type_id(), ShapeVector(),
+                                    device::GetDeviceNameByType(device_context->device_context_key().device_type_),
+                                    device_context->device_context_key().device_id_);
       kernel_tensor->set_stream_id(stream_id);
       (void)kernel_tensor_list->emplace_back(kernel_tensor.get());
       (void)kernel_tensor_ptr_list->emplace_back(kernel_tensor);

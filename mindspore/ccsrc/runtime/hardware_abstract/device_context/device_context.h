@@ -50,12 +50,12 @@ using mindspore::kernel::KernelTensor;
 
 struct DeviceContextKey {
   // device type name, such as 'GPU' 'Ascend' 'CPU'.
-  std::string device_name_;
+  DeviceType device_type_;
   uint32_t device_id_{0};
 
   // Use the result of ToString() as key to look up DeviceContext
   // in cache map which maintains created DeviceContext objects.
-  std::string ToString() const { return device_name_ + "_" + std::to_string(device_id_); }
+  std::string ToString() const { return GetDeviceNameByType(device_type_) + "_" + std::to_string(device_id_); }
 };
 
 class DeviceResManager;
@@ -78,7 +78,7 @@ class RUNTIME_HARDWARE_EXPORT DeviceContext {
   const DeviceContextKey &device_context_key() const { return device_context_key_; }
 
   // Get device address type according different device type, such GPU, Ascend.
-  DeviceType GetDeviceType() const { return GetDeviceTypeByName(device_context_key_.device_name_); }
+  DeviceType GetDeviceType() const { return device_context_key_.device_type_; }
 
   // Get kernel executor.
   std::shared_ptr<KernelExecutor> GetKernelExecutor() const { return kernel_executor_; }
@@ -319,6 +319,8 @@ class RUNTIME_HARDWARE_EXPORT DeviceResManager {
 
   virtual std::shared_ptr<AddressAllocator> pin_mem_allocator() const { return nullptr; }
 
+  virtual std::shared_ptr<AddressAllocator> shared_mem_allocator() const { return nullptr; }
+
   virtual std::pair<std::vector<size_t>, std::vector<size_t>> AllocDeviceMemoryForTensorList(
     const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
@@ -425,6 +427,8 @@ class RUNTIME_HARDWARE_EXPORT KernelExecutor {
   virtual std::vector<size_t> GetLaunchIgnoredInputAddressIdx(const AnfNodePtr &node) const { return {}; }
 
   virtual bool IsLaunchIgnoredInputAddressIdx(const AnfNodePtr &node, size_t input_idx) const { return false; }
+
+  virtual void RebuildKernelSelectBackoffOp(const std::vector<CNodePtr> &nodes) const { return; }
 
  protected:
   DeviceContext *device_context_{nullptr};

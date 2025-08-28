@@ -49,6 +49,7 @@ include_directories(${CMAKE_BINARY_DIR}/proto/ge)
 include_directories(${CUDA_INCLUDE_DIRS})
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ops)
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ops/kernel/cpu)
+include_directories(${CMAKE_SOURCE_DIR}/mindspore/ops/kernel/cpu/native)
 
 include(${CMAKE_SOURCE_DIR}/cmake/metadef_variables.cmake)
 MESSAGE("check  ut_test ${CMAKE_BINARY_DIR}")
@@ -90,7 +91,8 @@ endif()
 file(GLOB_RECURSE UT_SYMBOL_ENGINE_SRCS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         ./backend/graph_optimizer_test_framework.cc ./symbol_engine/*.cc)
 # plugin/device/cpu/hal/test_ms_collective_topo.cc will also open 127.0.0.1:8090
-file(GLOB_RECURSE UT_PS_SRCS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} ./ps/*.cc ./plugin/device/cpu/hal/*.cc)
+file(GLOB_RECURSE UT_PS_SRCS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} ./cluster/rpc/core/*.cc ./cluster/rpc/tcp/*.cc
+        ./plugin/device/cpu/hal/*.cc)
 file(GLOB_RECURSE UT_CCSRC_SRCS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} ./ccsrc/*.cc)
 file(GLOB_RECURSE UT_OTHERS_SRCS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} ./debug/*.cc ./place/*.cc)
 file(GLOB_RECURSE UT_SRCS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} ./stub/*.cc ./common/*.cc ./mock/*.cc
@@ -102,6 +104,7 @@ if(NOT ENABLE_CPU OR WIN32 OR APPLE)
     file(GLOB_RECURSE UT_DISTRIBUTED_SRCS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
             ./cluster/persistent/*.cc
             ./cluster/rpc/tcp/*.cc
+            ./cluster/rpc/core/*.cc
             ./cluster/topology/*.cc)
     list(APPEND UT_PS_SRCS ${UT_DISTRIBUTED_SRCS})
 endif()
@@ -147,13 +150,13 @@ endif()
 file(GLOB_RECURSE MINDSPORE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/cluster/topology/*.cc"
         "../../../mindspore/ccsrc/cluster/rpc/tcp/*.cc"
+        "../../../mindspore/ccsrc/cluster/rpc/core/*.cc"
         "../../../mindspore/ccsrc/plugin/cpu/res_manager/cpu_res_manager.cc"
         "../../../mindspore/ccsrc/plugin/cpu/res_manager/mem_manager/cpu_memory_pool.cc"
         "../../../mindspore/ccsrc/plugin/cpu/res_manager/collective/ms_collective_topo.cc"
-        "../../../mindspore/ccsrc/plugin/device/cpu/optimizer/*.cc"
-        "../../../mindspore/ccsrc/ps/*.cc"
+        "../../../mindspore/ops/kernel/cpu_kernel.cc"
         "../../../mindspore/ops/kernel/cpu/adam_delta_cpu_kernel.cc"
-        "../../../mindspore/ccsrc/plugin/device/cpu/kernel/akg/*.cc"
+        "../../../mindspore/ops/kernel/cpu/akg/*.cc"
         "../../../mindspore/ops/kernel/cpu/fused_ada_factor_cpu_kernel.cc"
         "../../../mindspore/ops/kernel/cpu/nnacl/fp32/adam_fp32.c"
         "../../../mindspore/ops/kernel/cpu/sparse_apply_adam_cpu_kernel.cc"
@@ -194,8 +197,8 @@ file(GLOB_RECURSE MINDSPORE_ASCEND_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/hardware/ascend_device_context.cc"
         "${ASCEND_PLUGIN_PATH}/res_manager/ascend_res_manager.cc"
         "../../../mindspore/ccsrc/backend/ge_backend/executor/ge_memory_manager.cc"
-        "../../../mindspore/ccsrc/plugin/device/ascend/hal/profiler/*.cc"
-        "../../../mindspore/ccsrc/plugin/device/ascend/kernel/hccl/*.cc"
+        "../../../mindspore/ccsrc/plugin/ascend/profiler/*.cc"
+        "../../../mindspore/ops/kernel/ascend/hccl/*.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/kernel/rts/rt_kernel_info.cc"
         "${ASCEND_PLUGIN_PATH}/graph_optimizer/pass/backend_common_unify_mindir.cc"
         "${ASCEND_PLUGIN_PATH}/graph_optimizer/pass/common/gllo_utils.cc"
@@ -230,23 +233,20 @@ file(GLOB_RECURSE MINDSPORE_ASCEND_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "${ASCEND_PLUGIN_PATH}/res_manager/symbol_interface/*.cc"
         )
 
-list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/ps/core/communicator/task_executor.cc")
-list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/ps/ps_context.cc")
-list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/ps/util.cc")
-list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/ps/scheduler.cc")
+list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/cluster/rpc/core/communicator/task_executor.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/plugin/device/cpu/kernel/akg_cpu_kernel_mod.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/plugin/device/cpu/kernel/akg_cpu_kernel_build.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/cluster/topology/cluster_context.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/cluster/topology/actor_route_table_proxy.cc")
 
 # list(REMOVE_ITEM MINDSPORE_ASCEND_SRC_LIST
-#         "../../../mindspore/ccsrc/plugin/device/ascend/hal/profiler/parallel_strategy_profiling.cc")
+#         "../../../mindspore/ccsrc/plugin/ascend/profiler/parallel_strategy_profiling.cc")
 list(REMOVE_ITEM MINDSPORE_ASCEND_SRC_LIST
-        "../../../mindspore/ccsrc/plugin/device/ascend/kernel/hccl/hcom_matmul_all_reduce.cc")
+        "../../../mindspore/ops/kernel/ascend/hccl/hcom_matmul_all_reduce.cc")
 list(REMOVE_ITEM MINDSPORE_ASCEND_SRC_LIST
-        "../../../mindspore/ccsrc/plugin/device/ascend/kernel/hccl/hcom_send.cc")
+        "../../../mindspore/ops/kernel/ascend/hccl/hcom_send.cc")
 list(REMOVE_ITEM MINDSPORE_ASCEND_SRC_LIST
-        "../../../mindspore/ccsrc/plugin/device/ascend/kernel/hccl/hcom_receive.cc")
+        "../../../mindspore/ops/kernel/ascend/hccl/hcom_receive.cc")
 
 add_library(_ut_mindspore_obj STATIC ${MINDSPORE_SRC_LIST})
 target_link_libraries(_ut_mindspore_obj PRIVATE mindspore_ms_backend mindspore_core _c_dataengine proto_input

@@ -39,6 +39,7 @@
 #include "frontend/optimizer/utils.h"
 #include "include/common/fallback.h"
 #include "include/common/utils/parallel_context.h"
+#include "include/common/pynative/grad_state.h"
 #include "frontend/parallel/dynamic_shape/dynamic_shape.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/step_auto_parallel.h"
@@ -101,7 +102,6 @@
 #include "utils/log_adapter.h"
 #include "utils/compile_config.h"
 #include "frontend/jit/ps/pipeline_split.h"
-#include "pynative/pynative_execute.h"
 #include "frontend/jit/ps/static_analysis/auto_monad.h"
 #include "frontend/optimizer/irpass/branch_culling.h"
 #include "frontend/optimizer/irpass/meta_fg_eliminate.h"
@@ -1134,7 +1134,7 @@ bool OptAfterRecomputeGroup(const ResourcePtr &resource) { return OptPassGroup(r
 bool JitOptPassBGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "jit_opt_b"); }
 
 bool OptPassRNGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "renormal"); }
-bool SymEngOptGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "symbol_engine_opt"); }
+bool SymbolEngineOptGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "symbol_engine_opt"); }
 
 bool OptPassGradEpilogueGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "opt_grad_epilogue"); }
 bool OptPassAddAttr(const ResourcePtr &resource) { return OptPassGroup(resource, "add_attr"); }
@@ -1966,7 +1966,7 @@ std::vector<PassItem> kVmPasses = {
   {"split_layernorm_comm", SplitLayerNormCommFpPass},
   // The pass cache hccl group, so the hccl group should be created before the pass
   {"handle_group_info", HandleGroupInfoPass},
-  {"symbol_engine_optimizer", SymEngOptGroup}};
+  {"symbol_engine_optimizer", SymbolEngineOptGroup}};
 
 std::vector<PassItem> kPynativePasses = {{"opt_a", OptPassAGroup},
                                          {"opt_b", OptPassBGroup},
