@@ -328,3 +328,28 @@ def test_hsigmoid():
     output = get_output(nn.HSigmoid, [x0_ms], enable_graph_kernel=True)
     output = output.asnumpy()
     assert np.allclose(expect, output, 1e-4, 1e-4, equal_nan=True)
+
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@pytest.mark.parametrize("input_type", [ms.float16, ms.float32, ms.bfloat16])
+@pytest.mark.parametrize("scalar", [1, 3, 0.1251])
+def test_divs(input_type, scalar):
+    """
+    Feature: Test op Divs precision
+    Description: Divs will be fused
+    Expectation: the result match with expect
+    """
+
+    class DivsNet(nn.Cell):
+        def construct(self, x, s):
+            y0 = ops.auto_generate.Divs()(x, s)
+            return y0
+
+    context.set_context(mode=context.GRAPH_MODE)
+    x0 = Tensor(np.random.normal(0, 1, (10,)).astype(np.float32), input_type)
+    expect = get_output(DivsNet, [x0, scalar], enable_graph_kernel=False)
+    expect = expect.float().asnumpy() if expect.dtype == ms.bfloat16 else expect.asnumpy()
+    output = get_output(DivsNet, [x0, scalar], enable_graph_kernel=True)
+    output = output.float().asnumpy() if output.dtype == ms.bfloat16 else output.asnumpy()
+    eps = 1e-3 if input_type == ms.float16 else 1e-4
+    np.testing.assert_allclose(expect, output, eps, eps)
