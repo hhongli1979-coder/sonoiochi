@@ -19,6 +19,7 @@
 
 #include <memory>
 #include <string>
+
 #include "runtime/graph_scheduler/actor/memory_aware_actor.h"
 
 namespace mindspore {
