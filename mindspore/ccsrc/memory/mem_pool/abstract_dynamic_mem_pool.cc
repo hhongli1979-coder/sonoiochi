@@ -659,6 +659,7 @@ std::vector<MemBuf *> AbstractDynamicMemPool::DoFreePartTensorMems(const std::ve
                                                                    const std::vector<size_t> &keep_addr_sizes) {
   std::vector<MemBuf *> mem_bufs;
   std::map<void *, std::pair<MemBuf *, MemBufAllocator *>> candidates;
+  
   for (const auto &free_addr : free_addrs) {
     auto &&it = addr_mem_buf_allocators_.find(free_addr);
     if (it != addr_mem_buf_allocators_.end()) {
