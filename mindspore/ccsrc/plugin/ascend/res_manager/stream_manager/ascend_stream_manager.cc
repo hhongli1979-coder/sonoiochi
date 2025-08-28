@@ -36,8 +36,10 @@ AscendStreamMng &AscendStreamMng::GetInstance() {
 }
 
 void AscendStreamMng::DestroyAllRtEvents() {
+  MS_LOG(ERROR) << "*** DestroyAllRtEvents events_ size " << events_.size();
   for (size_t i = 0; i < events_.size(); ++i) {
     if (events_[i] != nullptr) {
+      MS_LOG(ERROR) << "*** DestroyAllRtEvents events_[i] " << events_[i] << " i " << i;
       auto rt_ret = CALL_ASCEND_API(aclrtDestroyEvent, events_[i]);
       if (rt_ret != ACL_SUCCESS) {
         MS_LOG(ERROR) << "Call aclrtDestroyEvent failed, ret:" << rt_ret;

@@ -13,6 +13,8 @@
 # limitations under the License.
 
 import os
+os.environ["GLOG_v"] = "0"
+os.environ["VLOG_v"] = "12902"
 os.environ["MS_SIMULATION_LEVEL"] = "3"
 
 import numpy as np
@@ -30,6 +32,7 @@ from mindspore.communication.comm_func import barrier
 from mindspore.mint.distributed.distributed import init_process_group, broadcast, recv, all_gather
 from tests.mark_utils import arg_mark
 
+ms.runtime.launch_blocking()
 context.set_context(mode=context.GRAPH_MODE)
 
 

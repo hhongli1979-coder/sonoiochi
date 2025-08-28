@@ -1700,7 +1700,9 @@ void KernelActor::ProcessMultiStreamBeforeKernelLaunch(OpContext<KernelTensor> *
   // Update output_kernel_tensors_ with task id on stream.
   auto &multi_stream_controller = device::DeviceContextManager::GetInstance().GetMultiStreamController(
     device_context->device_context_key().device_name_);
+  MS_LOG(ERROR) << "***** ProcessMultiStreamBeforeKernelLaunch stream_id:" << stream_id;
   auto task_id_on_stream = multi_stream_controller->LaunchTaskIdOnStream(stream_id);
+  MS_LOG(ERROR) << "***** ProcessMultiStreamBeforeKernelLaunch task_id_on_stream:" << task_id_on_stream;
   // Adapter for mc2 kernel, need more process later.
   if (is_mc2_kernel_) {
     multi_stream_controller->DispatchRecordWaitEvent(kDefaultStreamIndex, kWorldGroupStreamIndex);

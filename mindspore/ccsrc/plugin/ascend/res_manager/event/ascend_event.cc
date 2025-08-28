@@ -64,9 +64,14 @@ AscendTimeEvent::AscendTimeEvent() {
 
 AscendEvent::~AscendEvent() {
   if (!event_destroyed_) {
-    auto ret = CALL_ASCEND_API(aclrtDestroyEvent, event_);
-    if (ret != ACL_SUCCESS) {
-      MS_LOG(ERROR) << "aclrtDestroyEvent failed, ret:" << ret;
+    if (event_ == nullptr) {
+      MS_LOG(ERROR) << "*** AscendEvent event_ is null.";
+    } else {
+      MS_LOG(ERROR) << "*** AscendEvent event_ " << event_;
+      auto ret = CALL_ASCEND_API(aclrtDestroyEvent, event_);
+      if (ret != ACL_SUCCESS) {
+        MS_LOG(ERROR) << "aclrtDestroyEvent failed, ret:" << ret;
+      }
     }
   }
 
@@ -240,7 +245,11 @@ void AscendEvent::ElapsedTime(float *cost_time, const DeviceEvent *other) {
 bool AscendEvent::NeedWait() { return need_wait_; }
 
 bool AscendEvent::DestroyEvent() {
-  MS_EXCEPTION_IF_NULL(event_);
+  if (event_ == nullptr) {
+    MS_LOG(EXCEPTION) << "*** DestroyEvent event_ is null.";
+  }
+  // MS_EXCEPTION_IF_NULL(event_);
+  MS_LOG(ERROR) << "*** DestroyEvent event_ " << event_;
   auto ret = CALL_ASCEND_API(aclrtDestroyEvent, event_);
   if (ret != ACL_SUCCESS) {
     MS_LOG(ERROR) << "aclrtDestroyEvent failed, ret:" << ret;

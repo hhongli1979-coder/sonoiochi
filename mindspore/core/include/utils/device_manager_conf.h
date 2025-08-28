@@ -69,8 +69,6 @@ class MS_CORE_API DeviceManagerConf {
   }
 
  private:
-  static std::shared_ptr<DeviceManagerConf> instance_;
-
   device::DeviceType device_type_{device::DeviceType::kUnknown};
   uint32_t device_id_{0};
   bool is_default_device_id_{true};
@@ -78,6 +76,7 @@ class MS_CORE_API DeviceManagerConf {
   std::string deterministic_{"OFF"};
 
   std::map<std::string, bool> conf_status_;
+  friend std::shared_ptr<DeviceManagerConf> std::make_shared<DeviceManagerConf>();
 };
 }  // namespace mindspore
 
