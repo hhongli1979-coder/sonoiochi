@@ -23,7 +23,6 @@ import mindspore
 from mindspore import ops, Tensor, nn, context
 from tests.security_utils import security_off_wrap
 
-print("start")
 context.set_context(mode=context.GRAPH_MODE)
 
 

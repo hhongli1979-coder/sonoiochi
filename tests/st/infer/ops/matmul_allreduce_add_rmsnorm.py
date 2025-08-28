@@ -24,6 +24,8 @@ from mindspore import nn, Tensor, context, JitConfig, mutable
 import mindspore.communication.management as D
 from tests.st.common.random_generator import generate_numpy_ndarray_by_randn
 
+print("start")
+
 def get_empty_tensor(dtype=mstype.float16):
     x = Tensor([1], dtype)
     output = ops.slice(x, (0,), (0,))
