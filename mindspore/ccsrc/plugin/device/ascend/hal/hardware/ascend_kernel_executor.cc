@@ -1258,6 +1258,32 @@ namespace {
     return ret;
   }
 
+  using UserInfo = std::pair<KernelWithIndex, std::vector<KernelWithIndex>>;
+  using UserInfoList = std::vector<UserInfo>;
+
+  UserInfoList CollectAllNodeUsers(const CNodePtrList &nodes) {
+    UserInfoList user_info_list;
+    for (const CNodePtr &node : nodes) {
+      for (size_t i = 0; i < node->inputs().size(); ++i) {
+        if (node->abstract() == nullptr || !node->abstract()->isa<abstract::AbstractTensor>()) {
+          continue;
+        }
+        const auto &cur_kernel_with_index = common::AnfAlgo::VisitKernelWithReturnType(node, i, false);
+        auto iter = std::find_if(user_info_list.begin(), user_info_list.end(), [&cur_kernel_with_index](const auto &e) {
+          return cur_kernel_with_index == e.first;
+        });
+        auto cur_user = KernelWithIndex{node, i};
+        if (iter == user_info_list.end()) {
+          auto new_user_info = UserInfo(cur_kernel_with_index, {cur_user});
+          (void)user_info_list.emplace_back(new_user_info);
+        } else {
+          (iter->second).emplace_back(cur_user);
+        }
+      }
+    }
+    return user_info_list;
+  }
+
   using RelativeDistance = std::pair<std::pair<AnfNodePtr, AnfNodePtr>, size_t>;
   using RelativeDistanceList = std::vector<RelativeDistance>;
   bool CompareByDistance(const std::pair<AnfNodePtr, size_t> &a, const std::pair<AnfNodePtr, size_t> &b) {
@@ -1315,7 +1341,7 @@ namespace {
         continue;
       }
       MS_LOG(ERROR) << "Found node: " << node->fullname_with_scope();
-      if (!AnfUtils::IsRealKernel(node) || IsOneOfPrimitiveCNode(node, {prim::kPrimMoveTo, prim::kPrimTransposeExtView, prim::kPrimTensorMove()})) {
+      if (!AnfUtils::IsRealKernel(node) || IsOneOfPrimitiveCNode(node, {prim::kPrimMoveTo, prim::kPrimTransposeExtView, prim::kPrimTensorMove})) {
         continue;
       }
       auto abstract = node->abstract();
@@ -1445,6 +1471,16 @@ void AscendKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const 
     MS_LOG(ERROR) << "prefetch distance: " << set_prefetch_distance;
     const auto &outputs = common::AnfAlgo::GetAllOutputWithIndex(kernel_graph->output());
     CNodePtrList new_execution_order = kernel_graph->execution_order();
+    const auto &tmp_all_users_info = CollectAllNodeUsers(new_execution_order);
+    for (const auto &cur_users_info : tmp_all_users_info) {
+      if (!IsCheckName(cur_users_info.first.first->fullname_with_scope())) {
+        continue;
+      }
+      MS_LOG(ERROR) << "Current data_node " << cur_users_info.first.first->DebugString() << ", index: " << cur_users_info.first.second;
+      for (const auto &cur_inner_user : cur_users_info.second) {
+        MS_LOG(ERROR) << "Current user: " << cur_inner_user.first->DebugString() << ", index: " << cur_inner_user.second;;
+      }
+    }
     auto mng = kernel_graph->manager();
     for (const auto replace_info : total_replace_info) {
       auto data_node = replace_info.first;
