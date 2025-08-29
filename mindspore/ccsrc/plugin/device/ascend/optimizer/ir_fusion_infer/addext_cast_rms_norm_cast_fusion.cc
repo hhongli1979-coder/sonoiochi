@@ -15,6 +15,7 @@
  */
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/addext_cast_rms_norm_cast_fusion.h"
 #include <memory>
+#include <vector>
 #include "utils/ms_context.h"
 #include "include/common/utils/anfalgo.h"
 #include "ir/primitive.h"
@@ -25,6 +26,11 @@
 
 namespace mindspore {
 namespace opt {
+std::vector<std::string> AddExtCastRmsNormCastFusion::MustExistPrimitiveName() const {
+  std::vector<std::string> ret = {prim::kPrimRmsNorm->name(), prim::kPrimCast->name(), prim::kPrimAddExt->name()};
+  return ret;
+}
+
 const BaseRef AddExtCastRmsNormCastFusion::DefinePattern() const {
   VarPtr index0 = std::make_shared<CondVar>(IsConstant);
   VarPtr x0 = std::make_shared<Var>();

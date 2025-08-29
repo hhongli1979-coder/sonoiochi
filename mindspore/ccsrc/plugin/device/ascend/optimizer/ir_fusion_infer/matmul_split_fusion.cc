@@ -14,12 +14,19 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/matmul_split_fusion.h"
+#include <vector>
 #include "backend/common/pass/common/gllo_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "utils/ms_context.h"
 
 namespace mindspore {
 namespace opt {
+std::vector<std::string> MatmulSplitFusion::MustExistPrimitiveName() const {
+  std::vector<std::string> ret = {prim::kPrimMatMul->name(), prim::kPrimSplitWithSize->name()};
+  return ret;
+}
+
 const BaseRef MatmulSplitFusion::DefinePattern() const {
   auto matmul_ref = GetMatmulPattern();
   auto split_with_size_ref = GetSplitWithSizePattern(matmul_ref);
