@@ -22,7 +22,7 @@ from mindspore.common import dtype as mstype
 from mindspore.ops.primitive import Primitive, PrimitiveWithCheck, PrimitiveWithInfer
 from mindspore.ops.primitive import prim_attr_register, prim_arg_register
 from mindspore.ops.operations._pyfunc_registry import add_pyfunc
-from mindspore._c_expression import typing
+from mindspore._c_expression import typing, pyboost_stop_gradient
 from mindspore.ops._primitive_cache import _get_cache_prim
 from ..auto_generate import Assign, Identity
 
@@ -636,6 +636,8 @@ class StopGradient(Primitive):
     def __init__(self):
         pass
 
+    def __call__(self, tensor):
+        return pyboost_stop_gradient(tensor)
 
 stop_gradient_op = StopGradient()
 
