@@ -1526,12 +1526,21 @@ void AutoDiff::BackPropagate() {
   std::priority_queue<BackwardNodePtr, std::vector<BackwardNodePtr>, CompareNode> queue;
   queue.emplace(graph_root_);
   mindspore::HashMap<BackwardNode *, ValuePtrList> input_buffer;
+  mindspore::HashMap<BackwardNode *, std::vector<std::string>> input_add_seq;
   (void)input_buffer.insert({graph_root_.get(), root_gradients_});
   MS_LOG(DEBUG) << "Is running recompute grad " << is_run_recompute_;
   while (!queue.empty()) {
     auto fn = queue.top();
     queue.pop();
     MS_LOG(DEBUG) << "Begin calculate op: " << fn->name() << " gradients!";
+    if (auto add_seq = input_add_seq[fn.get()]; !add_seq.empty()) {
+      MS_LOG(DEBUG) << "grad generate seq: ";
+      std::ostringstream add_buf;
+      for (auto seq : add_seq) {
+        add_buf << seq << "\n";
+      }
+      MS_LOG(DEBUG) << add_buf.str();
+    }
     auto ctx_iter = gradient_contexts_.find(fn.get());
     auto gradient_in_iter = input_buffer.find(fn.get());
     if (ctx_iter == gradient_contexts_.end() || gradient_in_iter == input_buffer.end()) {
@@ -1591,6 +1600,7 @@ void AutoDiff::BackPropagate() {
         dependencies_.erase(it);
         queue.push(last_grad_node);
       }
+      input_add_seq[last_grad_node.get()].emplace_back(fn->name() + "_" + std::to_string(next_edge.input_index));
       if (input_buffer.find(last_grad_node.get()) != input_buffer.end()) {
         Add(last_gradient, next_edge.input_index, func_impl_, &input_buffer[last_grad_node.get()]);
       } else {

@@ -257,7 +257,7 @@ class COMMON_EXPORT BackwardNode : public std::enable_shared_from_this<BackwardN
 
   /// \brief name of this Node.
   /// \return name
-  const std::string &name() const { return name_; }
+  std::string name() const { return name_ + "-" + std::to_string(seq_id_); }
 
   /// \brief Check func to check whether the version of input is changed.
   /// \return check_func
