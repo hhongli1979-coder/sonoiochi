@@ -80,6 +80,9 @@
 #include "mindspore/ccsrc/pynative/forward/pyboost/auto_generate/tensor_func_utils.h"
 #include "backend/common/somas/somas.h"
 #include "include/common/utils/pyobj_manager.h"
+#if defined(__linux__) && defined(WITH_BACKEND)
+#include "mindspore/ccsrc/pybind_api/ir/tensor/tensor_index_py.h"
+#endif
 
 namespace mindspore {
 void RecordExitStatus() { MS_LOG(INFO) << "Status record: system exit."; }
@@ -210,6 +213,10 @@ void ClearResPart3() {
 
   LLMManager::GetInstance().Clear();
   PyObjManager::Get().Clear();
+
+#if defined(__linux__) && defined(WITH_BACKEND)
+  tensor::tensor_index::ClearRes();
+#endif
 
   // ResetPythonScope after all py::object is freed.
   MS_LOG(INFO) << "Start clear python_adapter...";
