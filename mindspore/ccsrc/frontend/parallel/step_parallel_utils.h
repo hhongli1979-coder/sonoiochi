@@ -29,6 +29,7 @@
 #include "frontend/parallel/graph_util/node_info.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/strategy_checkpoint/parallel_strategy_checkpoint.h"
+#include "utils/layout_py.h"
 
 namespace mindspore {
 namespace parallel {
@@ -232,6 +233,10 @@ int64_t LongAdd(int64_t base, int64_t shift);
 bool NeededHandleShardParam();
 bool IsCommunicateNode(const AnfNodePtr &node);
 bool StringToInt(std::string *str, int64_t *value);
+
+py::object CastToPyLayout(const LayoutPy &layout);
+LayoutPy CastToLayoutPy(const py::object &layout);
+ValuePtr LayoutPyToValuePtr(const LayoutPy &layout);
 }  // namespace parallel
 }  // namespace mindspore
 

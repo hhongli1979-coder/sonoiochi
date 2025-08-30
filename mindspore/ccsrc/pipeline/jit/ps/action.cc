@@ -1216,6 +1216,34 @@ bool RequireJitGrad(const std::string &phase) {
   return phase.find("export") != 0 && pynative::GradState::Get().RequiresGrad();
 }
 
+AnfNodePtrList AllForwardNodes(const ResourcePtr &resource) {
+  AnfNodePtrList all_forward_nodes;
+  AnfNodePtrList j_nodes;
+  for (const auto &node : resource->manager()->all_nodes()) {
+    if (IsPrimitiveCNode(node, prim::kPrimJ)) {
+      j_nodes.push_back(node);
+    }
+  }
+  if (j_nodes.empty()) {
+    MS_LOG(DEBUG) << "No J node is found";
+    return all_forward_nodes;
+  }
+  for (const auto &j_node : j_nodes) {
+    FuncGraphPtr forward_graph = GetForwardGraphFromJNode(j_node);
+    if (forward_graph == nullptr) {
+      MS_LOG(DEBUG) << "Cannot find forward graph from j node: " << j_node->DebugString();
+      continue;
+    }
+    if (forward_graph->get_return() == nullptr) {
+      MS_LOG(DEBUG) << "The return node of FuncGraph is NULL! fg: " << forward_graph->ToString();
+      continue;
+    }
+    const AnfNodePtrList &all_nodes_from_one_jnode = mindspore::TopoSort(forward_graph->get_return(), SuccDeeperSimple);
+    all_forward_nodes.insert(all_forward_nodes.end(), all_nodes_from_one_jnode.begin(), all_nodes_from_one_jnode.end());
+  }
+  return all_forward_nodes;
+}
+
 void SetViewInplaceGradFlag(const ResourcePtr &resource) {
   // pynative+jit
   if (RequireJitGrad(PhaseManager::GetInstance().phase())) {
@@ -1308,6 +1336,83 @@ bool TypeInferenceAction(const ResourcePtr &resource) {
   SetViewInplaceGradFlag(resource);
 
   MS_LOG(DEBUG) << "End graph: " << new_fg->ToString() << ", return: " << new_fg->get_return()->DebugString(true);
+  return true;
+}
+
+bool SetInferLayoutHook(const ResourcePtr &resource) {
+  EventMessage::PrintCompileStatusMessage("Start performing set infer layout hook.");
+  MS_EXCEPTION_IF_NULL(resource);
+  const auto &nodes = AllForwardNodes(resource);
+  AnfNodePtrList cnodes;
+  std::copy_if(nodes.begin(), nodes.end(), std::back_inserter(cnodes),
+               [](const auto &node) { return node->template isa<CNode>(); });
+  const std::string infer_layout_fn = "get_distributed_op_infer_layout";
+  const std::string infer_layout_fn_module = "mindspore.parallel.spmd.ops.parallel_ops_register";
+  PyGILState_STATE gstate = PyGILState_Ensure();
+  auto infer_layout_py = python_adapter::GetPyFn(infer_layout_fn_module, infer_layout_fn);
+  for (auto &node : cnodes) {
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    const auto &prim = GetCNodePrimitive(cnode);
+    if (prim == nullptr) {
+      continue;
+    }
+    const auto &prim_name = prim->name();
+    try {
+      const auto &infer_layout = infer_layout_py(prim_name);
+      auto custom_infer = [&infer_layout](const AbstractBasePtrList &inputs_abstract,
+                                          const CNodePtr &input_node) -> ValuePtr {
+        py::list layout_list;
+        for (const auto &abs : inputs_abstract) {
+          if (abs->isa<abstract::AbstractMonad>()) {
+            continue;
+          }
+          const auto &layout_py = abs->user_data<parallel::LayoutPy>("layout");
+          if (layout_py != nullptr) {
+            const auto &py_layout = parallel::CastToPyLayout(*layout_py);
+            layout_list.append(py_layout);
+          } else {
+            layout_list.append(py::none());
+          }
+        }
+        py::list extra_args_list;
+        for (size_t i = 1; i < input_node->size(); i++) {
+          const auto &input = input_node->input(i);
+          if (!input->isa<ValueNode>() || IsMonad(input)) {
+            continue;
+          }
+          const auto &vinput = input->cast<ValueNodePtr>();
+          MS_EXCEPTION_IF_NULL(vinput);
+          const auto &value = vinput->value();
+          MS_EXCEPTION_IF_NULL(value);
+          if (value->isa<tensor::Tensor>()) {
+            continue;
+	  }
+          const auto &real_value = ValueToPyData(value, inputs_abstract[i - 1]);
+          extra_args_list.append(real_value);
+        }
+        const auto &out_layouts = infer_layout(layout_list, extra_args_list);
+        if (py::isinstance<py::tuple>(out_layouts)) {
+          std::vector<ValuePtr> value_vec;
+          py::tuple layout_tuple = py::cast<py::tuple>(out_layouts);
+          for (size_t i = 0; i < layout_tuple.size(); i++) {
+            const auto &layout_py = parallel::CastToLayoutPy(layout_tuple[i]);
+            const auto &layout_value = parallel::LayoutPyToValuePtr(layout_py);
+            value_vec.push_back(layout_value);
+          }
+          return std::make_shared<ValueTuple>(value_vec);
+        } else {
+          const auto &layout_py = parallel::CastToLayoutPy(out_layouts);
+          return parallel::LayoutPyToValuePtr(layout_py);
+        }
+      };
+      cnode->set_custom_infer_hook("infer_layout", custom_infer);
+    } catch (...) {
+      PyGILState_Release(gstate);
+      MS_LOG(EXCEPTION) << "For " << prim_name << ":, get infer_layout func from Python failed.";
+    }
+  }
+  PyGILState_Release(gstate);
   return true;
 }
 
@@ -2171,6 +2276,7 @@ std::vector<PassItem> JitPipeline(const ResourcePtr &resource, bool build_top_gr
       (void)jit_passes.emplace_back(kBootstrap, BootstrapAction);
     }
     (void)jit_passes.emplace_back(kTypeInference, TypeInferenceAction);
+    (void)jit_passes.emplace_back(kInferLayoutHook, SetInferLayoutHook);
     (void)jit_passes.emplace_back(kAutoMonad, AutoMonadAction);
     (void)jit_passes.emplace_back(kGraphReusing, GraphReusingAction);
     (void)jit_passes.emplace_back(kPreAutoParallel, SetTrainingFlagPass);

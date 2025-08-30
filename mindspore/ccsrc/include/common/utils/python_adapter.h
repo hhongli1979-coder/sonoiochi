@@ -64,6 +64,7 @@ COMMON_EXPORT bool IsPythonEnv();
 COMMON_EXPORT void SetPythonPath(const std::string &path);
 COMMON_EXPORT void set_python_env_flag(bool python_env) noexcept;
 COMMON_EXPORT py::object GetPyFn(const std::string &module, const std::string &name);
+COMMON_EXPORT py::object GetPyClass(const std::string &module, const std::string &name);
 
 // Call the python function
 template <class... T>

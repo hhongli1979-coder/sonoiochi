@@ -91,5 +91,7 @@ py::object GetPyFn(const std::string &module, const std::string &name) {
   }
   return py::none();
 }
+
+py::object GetPyClass(const std::string &module, const std::string &name) { return GetPyFn(module, name); }
 }  // namespace python_adapter
 }  // namespace mindspore
