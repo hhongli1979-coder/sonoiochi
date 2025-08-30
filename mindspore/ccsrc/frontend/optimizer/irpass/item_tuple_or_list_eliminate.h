@@ -424,6 +424,58 @@ class TupleListGetSetitemEliminator : public AnfVisitor {
   }
 };
 
+// {prim::kPrimTupleGetItem/kPrimListGetItem, {prim::kPrimMutable, X, dynamic_len=false}, idx} =>
+// {prim::kPrimMutable, {prim::kPrimTupleGetItem/kPrimListGetItem, X, idx}, dynamic_len=false}
+class TupleListGetitemMutableReorder : public AnfVisitor {
+ public:
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
+    Reset();
+    AnfVisitor::Match(prim::kPrimTupleGetItem, {IsCNode, IsValueNode<Int64Imm>})(node);
+    AnfVisitor::Match(prim::kPrimListGetItem, {IsCNode, IsValueNode<Int64Imm>})(node);
+
+    if (mutable_sequence_ != nullptr && idx_ != nullptr) {
+      auto cnode = node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      constexpr auto idx_prim = 0;
+      auto op = GetValueNode<PrimitivePtr>(cnode->input(idx_prim));
+      MS_EXCEPTION_IF_NULL(op);
+      auto fg = cnode->func_graph();
+      MS_EXCEPTION_IF_NULL(fg);
+      auto item_node = fg->NewCNode({NewValueNode(op), mutable_sequence_, idx_});
+      return fg->NewCNode({NewValueNode(prim::kPrimMutable), item_node, NewValueNode(MakeValue<bool>(false))});
+    }
+    return nullptr;
+  }
+
+  void Visit(const CNodePtr &cnode) override {
+    // Match {prim::kPrimMutable, tuple/list, dynamic_len=false}
+    if (IsPrimitiveCNode(cnode, prim::kPrimMutable)) {
+      constexpr auto idx_dynamic_len = 2;
+      auto flag_dynamic_len = GetValueNode<BoolImmPtr>(cnode->input(idx_dynamic_len));
+      if (flag_dynamic_len == nullptr || flag_dynamic_len->value()) {
+        return;
+      }
+      constexpr auto idx_sequence = 1;
+      auto value_node = cnode->input(idx_sequence);
+      auto value = GetValueNode<ValueSequencePtr>(value_node);
+      if (value != nullptr) {
+        mutable_sequence_ = value_node;
+      }
+    }
+  }
+
+  void Visit(const ValueNodePtr &vnode) override { idx_ = vnode; }
+
+  void Reset() {
+    idx_ = nullptr;
+    mutable_sequence_ = nullptr;
+  }
+
+ private:
+  ValueNodePtr idx_{nullptr};
+  AnfNodePtr mutable_sequence_{nullptr};
+};
+
 // {prim::kPrimTupleGetItem, {prim::kPrimDepend, X, Y}, C} => {prim::kPrimDepend, {prim::kPrimTupleGetItem, X, C}, Y}
 // {prim::kPrimListGetItem, {prim::kPrimDepend, X, Y}, C} => {prim::kPrimDepend, {prim::kPrimListGetItem, X, C}, Y}
 class TupleListGetitemDependReorder : public AnfVisitor {
