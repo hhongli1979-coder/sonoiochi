@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2023-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,6 +30,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
 #include "backend/common/expander/fallback/fallback_irbuilder.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 
 namespace mindspore {
 namespace expander {
@@ -223,6 +224,20 @@ void InsertLoadForInplaceFallback(const CNodePtr &cnode) {
   }
 }
 
+size_t GetAssignNumsInOutput(const AnfNodePtr &out) {
+  if (!IsPrimitiveCNode(out, prim::kPrimMakeTuple)) {
+    return false;
+  }
+  auto inputs = out->cast<CNodePtr>()->inputs();
+  size_t assign_nums = 0;
+  for (size_t i = 1; i < inputs.size(); ++i) {
+    if (IsPrimitiveCNode(inputs[i], prim::kPrimAssign)) {
+      assign_nums++;
+    }
+  }
+  return assign_nums;
+}
+
 bool IbTryExpandCNode(const IRBuilderHandle &handle, const CNodePtr &cnode, const SelectKernelFunc &func) {
   auto mng = cnode->func_graph()->manager();
   MS_EXCEPTION_IF_NULL(mng);
@@ -298,6 +313,34 @@ bool IbTryExpandCNode(const IRBuilderHandle &handle, const CNodePtr &cnode, cons
 #endif
   } else {
     (void)mng->Replace(cnode, output);
+  }
+
+  const auto &cur_func = cnode->func_graph();
+  MS_EXCEPTION_IF_NULL(cur_func);
+  const auto &out = cur_func->output();
+  size_t assign_nums = GetAssignNumsInOutput(out);
+  if (assign_nums > 1) {
+    const auto &inputs = out->cast<CNodePtr>()->inputs();
+    size_t nums = 0;
+    for (size_t i = 1; i < inputs.size(); ++i) {
+      if (IsPrimitiveCNode(inputs[i], prim::kPrimAssign)) {
+        nums++;
+        if (nums == assign_nums) {
+          MS_LOG(DEBUG) << "Do not insert TensorMove for last Assign node: " << inputs[i]->DebugString();
+          break;
+        }
+        auto input_cnode = inputs[i]->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(input_cnode);
+        auto tensor_move_cnode = cur_func->NewCNode({NewValueNode(prim::kPrimTensorMove), inputs[i]});
+        size_t assign_value_index = 2;
+        const auto &abs = input_cnode->input(assign_value_index)->abstract();
+        MS_EXCEPTION_IF_NULL(abs);
+        tensor_move_cnode->set_abstract(abs);
+        func(tensor_move_cnode);
+        MS_LOG(DEBUG) << "Insert TensorMove for Assign node: " << inputs[i]->DebugString();
+        (void)mng->Replace(inputs[i], tensor_move_cnode);
+      }
+    }
   }
   return true;
 }
