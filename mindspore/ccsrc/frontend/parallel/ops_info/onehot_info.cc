@@ -82,6 +82,7 @@ Status OneHotInfo::InferDevMatrixShape() {
     }
   }
   old_dev_matrix_back_ = dev_matrix_shape_.back();
+  MS_LOG(WARNING) << "axis is " << axis_ << "dev_matrix_shape_ is" << dev_matrix_shape_ << "old_dev_matrix_back_ is " << old_dev_matrix_back_;
   return SUCCESS;
 }
 
@@ -109,6 +110,7 @@ Status OneHotInfo::InferTensorMap() {
   outputs_tensor_map_.push_back(output_tensor_map_index);
 
   inputs_tensor_map_.push_back(input_tensor_map_index);
+  MS_LOG(WARNING) << "axis is " << axis_ << "inputs_tensor_map_" << inputs_tensor_map_ <<  "outputs_tensor_map_ is " << outputs_tensor_map_;
   return SUCCESS;
 }
 
@@ -174,6 +176,7 @@ Status OneHotInfo::ExtractInputInfo() {
 }
 
 Status OneHotInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
+  MS_LOG(WARNING) << "axis is " << axis_ << "ComputeReplaceGraph";
   if (old_dev_matrix_back_ == 1) {
     replace_graph_ = nullptr;
     return SUCCESS;
