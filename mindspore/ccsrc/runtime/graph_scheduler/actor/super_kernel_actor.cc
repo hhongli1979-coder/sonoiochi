@@ -17,6 +17,7 @@
 #include <set>
 #include <algorithm>
 #include "include/backend/mem_reuse/mem_tracker.h"
+#include "include/common/utils/tft_parser.h"
 #include "runtime/graph_scheduler/actor/super_kernel_actor.h"
 #include "runtime/graph_scheduler/scheduler_helper.h"
 #include "runtime/graph_scheduler/actor/output_actor.h"
@@ -2109,6 +2110,7 @@ bool SuperKernelActor::IsHighPerfModeAtComp() {
     common::GetEnv("NPU_ASD_ENABLE") == std::to_string(kIndex1),
     common::GetEnv("NPU_ASD_ENABLE") == std::to_string(kIndex2),
     common::GetEnv("NPU_ASD_ENABLE") == std::to_string(kIndex3),
+    TFTParser::GetInstance() != nullptr && TFTParser::GetInstance()->IsEnableSaveHcclOpStatus(),
   };
   // When this function returns false, it means performance is not cirtical in this context.
   // Otherwise runtime will launch kernels with high performance.
