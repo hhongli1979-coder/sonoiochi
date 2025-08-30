@@ -4927,10 +4927,10 @@ REG_BPROP_BUILDER("Addmm").SetUnusedInputs({i5}).SetBody(BODYFUNC(ib) {
       auto bc_axis_shape = bc_axis_shape_ptr->cast<abstract::TupleShapePtr>();
       MS_EXCEPTION_IF_NULL(bc_axis_shape);
       if (bc_axis_shape->size() > 0) {
-        input_grad = ib->Reshape(ib->Emit("SumExt", {input_grad, bc_axis[i0], ib->Value(false), ib->EmitValue(kNone)}),
-                                 input_shape);
+        input_grad = ib->Emit("SumExt", {input_grad, bc_axis[i0], ib->Value(false), ib->EmitValue(kNone)});
       }
     }
+    input_grad = ib->Reshape(input_grad, input_shape);
   } else {
     input_grad = ib->OutZeros(input);
   }
