@@ -931,7 +931,7 @@ void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_co
   const auto &format = GetFormatByTensorShape(device_context, tensor->shape());
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
     nullptr, tensor_size, tensor->shape(), format, tensor->data_type(),
-    device_context->device_context_key().device_name_, stream_id);
+    device_context->device_context_key().device_name_, 0);
 
   MS_EXCEPTION_IF_NULL(device_address);
   device_address->SetShapeVector(tensor->shape());
