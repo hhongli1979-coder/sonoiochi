@@ -1437,11 +1437,23 @@ OffloadInfoList GenerateOffloadInfoList(const KernelGraphPtr &kernel_graph) {
   return offload_info_list;
 }
 
+CNodePtrList::const_iterator GenerateToDevicePrefetchPosition(const AnfNodePtr &lower_bound_node,
+                                                              const AnfNodePtr &upper_bound_node,
+                                                              const CNodePtrList &new_execution_order) {
+  static long int set_prefetch_distance = std::stol(common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY_PREFETCH_DISTANCE"));
+  auto upper_bound_node_iter =
+    std::find(new_execution_order.begin(), new_execution_order.end(), upper_bound_node);
+  auto lower_bound_node_iter =
+    std::find(new_execution_order.begin(), new_execution_order.end(), lower_bound_node);
+  auto distance = std::distance(upper_bound_node_iter, lower_bound_node_iter);
+  // todo: 临时的预期算法,且未考虑额外添加的remote算子。
+  int prefetch_distance = std::min(distance / 2, set_prefetch_distance);
+  return std::prev(lower_bound_node_iter, prefetch_distance);
+}
+
 void ChangeExecutionOrderByOffloadInfo(const OffloadInfo &offload_info, const std::vector<KernelWithIndex> &outputs,
                                        const KernelGraphPtr &kernel_graph, const FuncGraphManagerPtr &mng,
                                        CNodePtrList &new_execution_order) {
-  static long int set_prefetch_distance = std::stol(common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY_PREFETCH_DISTANCE"));
-  MS_LOG(ERROR) << "prefetch distance: " << set_prefetch_distance;
   auto data_node = offload_info.first;
   auto to_remote_node = BuildToRemoteNode(kernel_graph, data_node);
   const auto &cur_node_users = CollectNodeUsers(data_node, mng);
@@ -1465,16 +1477,19 @@ void ChangeExecutionOrderByOffloadInfo(const OffloadInfo &offload_info, const st
     }
     tr.Commit();
 
-    // 添加到执行序列
-    auto lower_bound_node = change_nodes[0];
-    auto upper_bound_node_iter =
-      std::find(new_execution_order.begin(), new_execution_order.end(), upper_bound_node);
-    auto lower_bound_node_iter =
-      std::find(new_execution_order.begin(), new_execution_order.end(), lower_bound_node);
-    auto distance = std::distance(upper_bound_node_iter, lower_bound_node_iter);
-    // todo: 临时的预期算法,且未考虑额外添加的remote算子。
-    int prefetch_distance = std::min(distance / 2, set_prefetch_distance);
-    new_execution_order.insert(std::prev(lower_bound_node_iter, prefetch_distance), to_device_node);
+    const auto &prefetch_iter =
+      GenerateToDevicePrefetchPosition(change_nodes[0], upper_bound_node, new_execution_order);
+//    // 添加到执行序列
+//    auto lower_bound_node = change_nodes[0];
+//    auto upper_bound_node_iter =
+//      std::find(new_execution_order.begin(), new_execution_order.end(), upper_bound_node);
+//    auto lower_bound_node_iter =
+//      std::find(new_execution_order.begin(), new_execution_order.end(), lower_bound_node);
+//    auto distance = std::distance(upper_bound_node_iter, lower_bound_node_iter);
+//    // todo: 临时的预期算法,且未考虑额外添加的remote算子。
+//    int prefetch_distance = std::min(distance / 2, set_prefetch_distance);
+//    new_execution_order.insert(std::prev(lower_bound_node_iter, prefetch_distance), to_device_node);
+    new_execution_order.insert(prefetch_iter, to_device_node);
   }
   bool is_output = std::any_of(outputs.begin(), outputs.end(), [&data_node](const auto &e) {
     return e.first == data_node;
@@ -1508,61 +1523,6 @@ CNodePtrList BuildExecutionOrderWithRemoteMemoryNode(const KernelGraphPtr &kerne
   auto mng = kernel_graph->manager();
   for (const auto offload_info : offload_info_list) {
     ChangeExecutionOrderByOffloadInfo(offload_info, outputs, kernel_graph, mng, new_execution_order);
-//    auto data_node = offload_info.first;
-//    auto to_remote_node = BuildToRemoteNode(kernel_graph, data_node);
-//    const auto &cur_node_users = CollectNodeUsers(data_node, mng);
-//    for (const auto &cur_replace_info : offload_info.second) {
-//      auto upper_bound_node = cur_replace_info.first;
-//      const auto &change_nodes = cur_replace_info.second;
-//      MS_EXCEPTION_IF_CHECK_FAIL(!change_nodes.empty(), "change_nodes should not be empty");
-//      auto to_device_node = BuildToDeviceNode(kernel_graph, to_remote_node);
-//      // 进行节点替换。
-//      auto tr = mng->Transact();
-//      for (const auto &change_node : change_nodes) {
-//        int index = -1;
-//        for (auto cur_node_user : cur_node_users) {
-//          if (cur_node_user.first == change_node) {
-//            index = cur_node_user.second;
-//            break;
-//          }
-//        }
-//        MS_EXCEPTION_IF_CHECK_FAIL(index >= 0, "fail to found index.");
-//        tr.SetEdge(change_node, index, to_device_node);
-//      }
-//      tr.Commit();
-//
-//      // 添加到执行序列
-//      auto lower_bound_node = change_nodes[0];
-//      auto upper_bound_node_iter =
-//        std::find(new_execution_order.begin(), new_execution_order.end(), upper_bound_node);
-//      auto lower_bound_node_iter =
-//        std::find(new_execution_order.begin(), new_execution_order.end(), lower_bound_node);
-//      auto distance = std::distance(upper_bound_node_iter, lower_bound_node_iter);
-//      // todo: 临时的预期算法,且未考虑额外添加的remote算子。
-//      int prefetch_distance = std::min(distance / 2, set_prefetch_distance);
-//      new_execution_order.insert(std::prev(lower_bound_node_iter, prefetch_distance), to_device_node);
-//    }
-//    bool is_output = std::any_of(outputs.begin(), outputs.end(), [&data_node](const auto &e) {
-//      return e.first == data_node;
-//    });
-//    if (is_output) {
-//      auto output = kernel_graph->output()->cast<CNodePtr>();
-//      MS_EXCEPTION_IF_CHECK_FAIL(IsPrimitiveCNode(output, prim::kPrimMakeTuple), "output not make tuple");
-//      int index = -1;
-//      for (size_t i = 1; i < output->inputs().size(); ++i) {
-//        if (output->input(i) == data_node) {
-//          index = SizeToInt(i);
-//          break;
-//        }
-//      }
-//      MS_EXCEPTION_IF_CHECK_FAIL(index > 0, "Fail to find index");
-//      auto to_device_node = BuildToDeviceNode(kernel_graph, to_remote_node);
-//      output->set_input(IntToSize(index), to_device_node);
-//      // todo: 需要预取。
-//      new_execution_order.emplace_back(to_device_node);
-//    }
-//    auto data_iter = std::find(new_execution_order.begin(), new_execution_order.end(), data_node);
-//    new_execution_order.insert(data_iter + 1, to_remote_node);
   }
   return new_execution_order;
 }
