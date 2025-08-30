@@ -14,6 +14,8 @@
 # ============================================================================
 import numpy as np
 import os
+os.environ["GLOG_v"] = "0"
+os.environ["VLOG_v"] = "12902"
 
 import mindspore as ms
 import mindspore.context as context
@@ -26,6 +28,7 @@ from mindspore.common.initializer import initializer
 from tests.mark_utils import arg_mark
 # disable pylint too broad Exception
 # pylint: disable=W0212
+ms.runtime.launch_blocking()
 context.set_context(mode=context.GRAPH_MODE,
                     memory_optimize_level='O0')
 

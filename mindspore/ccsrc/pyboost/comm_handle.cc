@@ -49,7 +49,9 @@ void CommHandle::UpdateTaskId(size_t stream_id) {
   auto &controller = device::DeviceContextManager::GetInstance().GetMultiStreamController(
     device_ctx_->device_context_key().device_name_);
   controller->Refresh();
+  MS_LOG(ERROR) << "***** UpdateTaskId stream_id:" << stream_id;
   auto task_id = controller->LaunchTaskIdOnStream(stream_id);
+  MS_LOG(ERROR) << "***** UpdateTaskId task_id:" << task_id;
   *task_id_on_stream_ = task_id;
   *record_stream_id_ = stream_id;
 }

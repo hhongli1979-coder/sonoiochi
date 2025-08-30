@@ -75,7 +75,9 @@ void EventPy::DispatchRecordEventTask(const StreamPyPtr &stream) {
         auto &multi_stream_controller = device::DeviceContextManager::GetInstance().GetMultiStreamController(
           stream->device_ctx()->device_context_key().device_name_);
         multi_stream_controller->Refresh();
+        MS_LOG(ERROR) << "***** DispatchRecordEventTask record_stream_id:" << record_stream_id;
         auto task_id = multi_stream_controller->LaunchTaskIdOnStream(record_stream_id);
+        MS_LOG(ERROR) << "***** DispatchRecordEventTask task_id:" << task_id;
         *task_id_on_stream = task_id;
         auto stream_ptr = stream->stream();
         auto device_ctx = stream->device_ctx();

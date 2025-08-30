@@ -85,14 +85,20 @@ class TaskIdOnStreamManager {
   }
 
   inline int64_t Launch(uint32_t stream_id) {
+    MS_LOG(ERROR) << "***** Launch generator_ SIZE :" << generator_.size() << ".";
     if (stream_id >= generator_.size()) {
       MS_LOG(WARNING) << "Launch stream id : " << stream_id << " failed, generator_ size : " << generator_.size();
       generator_.resize(stream_id + 1);
+      MS_LOG(ERROR) << "***** Launch generator_ SIZE :" << generator_.size() << ".";
       status_.resize(stream_id + 1);
+      MS_LOG(ERROR) << "***** Launch status_ SIZE :" << status_.size() << ".";
       for (auto &vec : status_) {
         vec.resize(stream_id + 1);
+        MS_LOG(ERROR) << "***** Launch vec RESIZE TO " << (stream_id + 1) << ".";
       }
+      MS_LOG(ERROR) << "***** Launch vec RESIZE TO " << (stream_id + 1) << ".";
     }
+    MS_LOG(ERROR) << "***** Launch RESIZE DINE stream_id " << stream_id << " generator_ SIZE: " << generator_.size();
     return ++generator_[stream_id].value_;
   }
 
@@ -226,7 +232,9 @@ int64_t MultiStreamController::QueryTaskIdOnStream(uint32_t user_stream_id, uint
 }
 
 int64_t MultiStreamController::LaunchTaskIdOnStream(uint32_t stream_id) {
+  MS_LOG(ERROR) << "***** LaunchTaskIdOnStream stream_id:" << stream_id;
   LockGuard lock(lock_);
+  MS_LOG(ERROR) << "***** LaunchTaskIdOnStream lock_ AND Launch stream_id:" << stream_id << ".";
   return task_id_on_stream_manager_->Launch(stream_id);
 }
 

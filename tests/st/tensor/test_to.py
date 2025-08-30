@@ -15,6 +15,7 @@
 import time
 import pytest
 import numpy as np
+
 from tests.mark_utils import arg_mark
 import mindspore as ms
 import mindspore.nn as nn

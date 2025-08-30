@@ -19,17 +19,8 @@
 #include "utils/log_adapter.h"
 
 namespace mindspore {
-std::shared_ptr<DeviceManagerConf> DeviceManagerConf::instance_ = nullptr;
-
 std::shared_ptr<DeviceManagerConf> DeviceManagerConf::GetInstance() {
-  static std::once_flag instance_init_flag_ = {};
-  std::call_once(instance_init_flag_, [&]() {
-    if (instance_ == nullptr) {
-      MS_LOG(DEBUG) << "Create new mindspore DeviceManagerConf";
-      instance_ = std::make_shared<DeviceManagerConf>();
-    }
-  });
-  MS_EXCEPTION_IF_NULL(instance_);
-  return instance_;
+  static auto instance = std::make_shared<DeviceManagerConf>();
+  return instance;
 }
 }  // namespace mindspore

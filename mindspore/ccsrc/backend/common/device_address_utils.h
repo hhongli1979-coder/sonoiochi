@@ -154,7 +154,7 @@ class BACKEND_COMMON_EXPORT DeviceAddressUtils {
 
   template <typename... T>
   static void ProcessCrossStreamAddress(const std::string &op_name, const DeviceContext *device_context,
-                                        size_t op_stream_id, const T &... args) {
+                                        size_t op_stream_id, const T &...args) {
     // memory_stream_addresses pair : memory_stream_id, address.
     std::vector<std::pair<uint32_t, void *>> cross_stream_addresses;
     (GetCrossStreamAddressInfo(op_stream_id, &cross_stream_addresses, args), ...);
@@ -165,15 +165,16 @@ class BACKEND_COMMON_EXPORT DeviceAddressUtils {
     auto &controller = device::DeviceContextManager::GetInstance().GetMultiStreamController(
       device_context->device_context_key().device_name_);
     controller->Refresh();
+    MS_LOG(ERROR) << "***** ProcessCrossStreamAddress op_stream_id:" << op_stream_id;
     auto task_id_on_stream = controller->LaunchTaskIdOnStream(op_stream_id);
-    MS_LOG(DEBUG) << "Launch stream_id:" << op_stream_id << ", task id:" << task_id_on_stream << ", op_name:" << op_name
+    MS_LOG(ERROR) << "Launch stream_id:" << op_stream_id << ", task id:" << task_id_on_stream << ", op_name:" << op_name
                   << ", cross_stream_addresses size:" << cross_stream_addresses.size();
     controller->RecordEvent(task_id_on_stream, op_stream_id, cross_stream_addresses);
   }
 
   template <typename... T>
   static void ProcessCrossStreamAddressWithEvent(const std::string &op_name, const DeviceContext *device_context,
-                                                 size_t op_stream_id, const DeviceEventPtr &event, const T &... args) {
+                                                 size_t op_stream_id, const DeviceEventPtr &event, const T &...args) {
     // memory_stream_addresses pair : memory_stream_id, address.
     std::vector<std::pair<uint32_t, void *>> cross_stream_addresses;
     (GetCrossStreamAddressInfo(op_stream_id, &cross_stream_addresses, args), ...);
@@ -184,8 +185,9 @@ class BACKEND_COMMON_EXPORT DeviceAddressUtils {
     auto &controller = device::DeviceContextManager::GetInstance().GetMultiStreamController(
       device_context->device_context_key().device_name_);
     controller->Refresh();
+    MS_LOG(ERROR) << "***** ProcessCrossStreamAddressWithEvent op_stream_id:" << op_stream_id;
     auto task_id_on_stream = controller->LaunchTaskIdOnStream(op_stream_id);
-    MS_LOG(DEBUG) << "Launch stream_id:" << op_stream_id << ", task id:" << task_id_on_stream << ", op_name:" << op_name
+    MS_LOG(ERROR) << "Launch stream_id:" << op_stream_id << ", task id:" << task_id_on_stream << ", op_name:" << op_name
                   << ", cross_stream_addresses size:" << cross_stream_addresses.size();
     (void)controller->RecordEvent(task_id_on_stream, op_stream_id, cross_stream_addresses, event);
   }
