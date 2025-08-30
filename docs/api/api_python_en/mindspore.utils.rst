@@ -20,6 +20,10 @@ mindspore.utils
         >>> print(ret)
         0
 
+.. autofunction:: mindspore.utils.dlpack.from_dlpack
+
+.. autofunction:: mindspore.utils.dlpack.to_dlpack
+
 .. autofunction:: mindspore.utils.dryrun.set_simulation
 
 .. autofunction:: mindspore.utils.dryrun.mock
