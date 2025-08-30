@@ -23,6 +23,7 @@
 #include "mindspore/ccsrc/utils/ir_dump/anf_dump_utils.h"
 #include "include/common/debug/common.h"
 #include "utils/file_utils.h"
+#include "mindspore/ccsrc/backend/common/tools/tools_common.h"
 
 namespace mindspore {
 void CPUE2eDump::DumpCNodeData(const CNodePtr &node, uint32_t graph_id) {
