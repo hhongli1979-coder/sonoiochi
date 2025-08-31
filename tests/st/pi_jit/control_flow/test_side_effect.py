@@ -10,7 +10,7 @@
 # limitations under the License.
 # ============================================================================
 
-''' test resolve of side effect in pijit , by break_count_ judge is support side effect handing'''
+'''test resolve of side effect in pijit , by break_count_ judge is support side effect handing'''
 
 from dataclasses import dataclass
 import pytest
@@ -24,8 +24,10 @@ import numpy
 from tests.mark_utils import arg_mark
 from ..share.utils import match_array, match_value, assert_executed_by_graph_mode
 from tests.st.pi_jit.share.utils import pi_jit_with_config
+from tests.st.compiler.utils import run_in_subprocess_with_logging
 
-jit_cfg = {"compile_with_try":False}
+jit_cfg = {"compile_with_try": False}
+
 
 def assert_no_graph_break(func, call_count: int = None):
     jcr = get_code_extra(getattr(func, "__wrapped__", func))
@@ -42,10 +44,12 @@ def assert_graph_break(func, break_count: int = 1):
     assert jcr['stat'] == 'GRAPH_CALLABLE'
     assert jcr['break_count_'] == break_count
 
+
 def run_sequence_pop(s):
     s.pop()
     s.pop()
     return s[0] + s[1]
+
 
 class NetAssign0002(Cell):
 
@@ -131,12 +135,13 @@ def test_del_subscr_side_effect_3():
     context.set_context(mode=context.PYNATIVE_MODE)
     assert jcr["break_count_"] == 0
 
+
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('func', [run_sequence_pop])
-@pytest.mark.parametrize('x1', [Tensor([[1., 2.], [3., 4.]])])
-@pytest.mark.parametrize('x2', [Tensor([[10., 20.], [30., 40.]])])
-@pytest.mark.parametrize('y1', [Tensor([[100., 200.], [300., 400.]])])
-@pytest.mark.parametrize('y2', [Tensor([[1000., 2000.], [3000., 4000.]])])
+@pytest.mark.parametrize('x1', [Tensor([[1.0, 2.0], [3.0, 4.0]])])
+@pytest.mark.parametrize('x2', [Tensor([[10.0, 20.0], [30.0, 40.0]])])
+@pytest.mark.parametrize('y1', [Tensor([[100.0, 200.0], [300.0, 400.0]])])
+@pytest.mark.parametrize('y2', [Tensor([[1000.0, 2000.0], [3000.0, 4000.0]])])
 def test_list_pop(func, x1, x2, y1, y2):
     """
     Feature: LIST POP
@@ -402,10 +407,9 @@ def test_object_consistency2():
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize("assign_fn", [Tensor.assign_value,
-                                       mindspore.ops.assign,
-                                       lambda x, v: x.__setitem__(slice(None), v)
-                                       ])
+@pytest.mark.parametrize(
+    "assign_fn", [Tensor.assign_value, mindspore.ops.assign, lambda x, v: x.__setitem__(slice(None), v)]
+)
 def test_tensor_assign(assign_fn):
     """
     Feature: Test side-effect
@@ -436,10 +440,9 @@ def test_tensor_assign(assign_fn):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize("assign_fn", [Tensor.assign_value,
-                                       mindspore.ops.assign,
-                                       lambda x, v: x.__setitem__(slice(None), v)
-                                       ])
+@pytest.mark.parametrize(
+    "assign_fn", [Tensor.assign_value, mindspore.ops.assign, lambda x, v: x.__setitem__(slice(None), v)]
+)
 def test_tensor_consistency(assign_fn):
     """
     Feature: Test side-effect
@@ -471,6 +474,7 @@ def test_tensor_consistency(assign_fn):
     assert x.value() == x1 and y.value() == y1
     assert a1 == Tensor([3]) and b1 == Tensor([7])
     assert a2 == Tensor([7]) and b2 == Tensor([7])
+
 
 @pytest.mark.skip(reason='unsupported for now')
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -825,8 +829,9 @@ class Net6(mindspore.nn.Cell):
         return ops.add(x, 1), ops.sub(x, 1)
 
 
+@run_in_subprocess_with_logging(env={'GLOG_v': '0', 'MS_JIT_BYTECODE_LOGS': 'all'}, pytest_args=['-v', '-s'])
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-def test_subgraph_return_const_value_and_has_tuple_side_effect():
+def test_subgraph_return_const_value_and_has_tuple_side_effect(request):
     """
     Feature: Side-effect handle
     Description: 1.subgraph has side effect and side effect node is a tuple; 2.subgraph return const value.
@@ -991,7 +996,7 @@ class Net10(mindspore.nn.Cell):
         return self.inner_with_side_effect_2(x)
 
     def inner_with_side_effect_2(self, x: Tensor):
-        self.a += (2 * x)  # because of subgraph break, should reset the side-effect operation in subgraph
+        self.a += 2 * x  # because of subgraph break, should reset the side-effect operation in subgraph
         return ops.sub(x, 1)
 
 
@@ -1017,17 +1022,19 @@ def test_subgraph_break_and_reset_side_effect_node_3():
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize("has_side_effect", [False, True])
-def test_side_effect_eliminate(has_side_effect : bool):
+def test_side_effect_eliminate(has_side_effect: bool):
     """
     Feature: Side-effect handle
     Description: Validate side effect optimize
     Expectation: No exception
     """
     if not has_side_effect:
-        pytest.skip("Variable escape analysis not implement. For this case, the variable 't' is escaped if 'r[1]' returned")
+        pytest.skip(
+            "Variable escape analysis not implement. For this case, the variable 't' is escaped if 'r[1]' returned"
+        )
 
     @pi_jit_with_config(jit_config=jit_cfg)
-    def func(has_side_effect : bool, x : Tensor = Tensor([3])):
+    def func(has_side_effect: bool, x: Tensor = Tensor([3])):
         t = Tensor([1])
         r = [[t + t], [t]]
         t[:] = x
@@ -1049,8 +1056,9 @@ def test_side_effect_eliminate_2():
     Description: Validate side effect optimize
     Expectation: No exception
     """
+
     @pi_jit_with_config(jit_config=jit_cfg)
-    def func(x : Tensor = Tensor([3, 3])):
+    def func(x: Tensor = Tensor([3, 3])):
         # t = Tensor.new_zeros(x, x.shape) builtin method new_zeros of PyCapsule
         # t = mindspore.tensor(x) fix it after Tensor constant
         t = ops.add(x, x)
@@ -1072,14 +1080,15 @@ def test_side_effect_merge():
     Description: Validate side effect merge. Result must be correct
     Expectation: No exception
     """
+
     def func(x):
-        x[:1]=1
-        x[2:]=2
+        x[:1] = 1
+        x[2:] = 2
         return x
 
     data = numpy.random.rand(4, 4)
-    x1=Tensor(data)
-    x2=Tensor(data)
+    x1 = Tensor(data)
+    x2 = Tensor(data)
 
     func(x1)
     pi_jit_with_config(func, jit_config=jit_cfg)(x2)
