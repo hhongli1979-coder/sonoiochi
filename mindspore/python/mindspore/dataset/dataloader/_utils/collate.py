@@ -51,7 +51,7 @@ def default_convert(data):
     of :func:`mindspore.dataset.dataloader.DataLoader.default_collate`. See the description there for more details.
 
     Args:
-        data: a single data point to be converted
+        data (Any): a single data point to be converted
     """
     elem_type = type(data)
 
@@ -110,7 +110,7 @@ def collate(batch, *, collate_fn_map: Optional[dict[Union[type, tuple[type, ...]
     provides default collate functions for tensors, numpy arrays, numbers and strings.
 
     Args:
-        batch: a single batch to be collated
+        batch (list): a single batch to be collated
 
     Keyword Args:
         collate_fn_map: Optional dictionary mapping from element type to the corresponding collate function.
@@ -215,7 +215,7 @@ def default_collate(batch):
           default_collate([V2_1, V2_2, ...]), ...]`
 
     Args:
-        batch: a single batch to be collated
+        batch (list): a single batch to be collated.
     """
 
     def collate_tensor_fn(batch, *, collate_fn_map: Optional[dict[Union[type, tuple[type, ...]], Callable]] = None):
