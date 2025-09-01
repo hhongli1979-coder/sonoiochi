@@ -774,24 +774,13 @@ void SuperKernelActor::FetchParameterInput(const KernelRunnerPtr &kernel_actor, 
       << ", kernel tensor info: " << kernel_tensor->ToString()
       << " super kernel actor context:" << device_contexts_[0]->device_context_key().ToString()
       << " kernel actor context:" << kernel_actor->device_contexts()[0]->device_context_key().ToString();
-    auto device_tensor = kernel_tensor->device_address();
-    MS_EXCEPTION_IF_NULL(device_tensor);
-    const auto storage_info = device_tensor->GetTensorStorageInfo();
-    if (storage_info && IsNonContinuousInputValid()) {
-      if (is_first_user) {
-        HandleFirstUserInputMemoryFree(kernel_actor, kernel_input_index);
-      }
-      if (!kernel_actor->ConvertInputContiguousForSingleKernelTensor(context, kernel_tensor, kernel_input_index)) {
-        kernel_actor->SetInputDeviceTensor(kernel_tensor, kernel_input_index);
-      }
-    } else {
-      kernel_actor->SetInputDeviceTensor(kernel_tensor, kernel_input_index);
-      if (is_first_user) {
-        HandleFirstUserInputMemoryFree(kernel_actor, kernel_input_index);
-      }
-      kernel_actor->CopyInputDeviceTensor(kernel_actor->input_kernel_tensors_[kernel_input_index], kernel_input_index,
-                                          context, enable_infer_boost_);
+
+    kernel_actor->SetInputDeviceTensor(kernel_tensor, kernel_input_index);
+    if (is_first_user) {
+      HandleFirstUserInputMemoryFree(kernel_actor, kernel_input_index);
     }
+    kernel_actor->CopyInputDeviceTensor(kernel_actor->input_kernel_tensors_[kernel_input_index], kernel_input_index,
+                                        context, enable_infer_boost_);
   }
 }
 
@@ -801,7 +790,7 @@ bool SuperKernelActor::IsNonContinuousInputValid() {
       return true;
     }
     if (enable_trace_memory_) {
-      return true;
+      return false;
     }
     return false;
   }
