@@ -308,7 +308,7 @@ class DistributedDataParallel(nn.Cell):
         return output
 
     def zero_grad(self):
-        """DPP will accumulate grads automatically, it will zero grads when call zero_grad() manually."""
+        """DPP will accumulate grads automatically, it will zero grads when call `zero_grad()` manually."""
         if self.reducer_mode == "CppReducer":
             self.reducer.zero_grad()
         else:
