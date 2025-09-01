@@ -270,13 +270,7 @@ void GraphParameterStore::ConvertNormalInputContiguous(const std::vector<size_t>
       MS_LOG(EXCEPTION) << "Index " << i << " is out of range of buffers size: " << buffers_.size();
     }
     auto buffer_inner_size = buffers_[i].size();
-
-    if (buffer_inner_size != 1) {
-      if (buffers_[i][0] != nullptr && buffers_[i][0]->storage_info() != nullptr) {
-        MS_LOG(EXCEPTION) << "The input of tuple type contains non-contiguous inputs, which is not supported in the "
-                             "inference scenario.";
-      }
-    } else {
+    if (buffer_inner_size == 1) {
       const auto &input_tensor = buffers_[i][0];
       DeviceAddressUtils::ConvertContiguousTensorSync(input_tensor, 0);
     }
