@@ -38,6 +38,19 @@ struct MemUceInfo {
   size_t retSize = 0;
 };
 
+class ASCEND_RES_MANAGER_EXPORT PinMemoryAllocator : public AddressAllocator {
+ public:
+  explicit PinMemoryAllocator(std::shared_ptr<SwapManager> swap_manager) : swap_manager_(swap_manager) {}
+  virtual ~PinMemoryAllocator() = default;
+
+  void *Alloc(size_t size, uint32_t stream_id) override;
+  bool Free(void *address_ptr) override;
+  bool IsPinned() override;
+
+ private:
+  std::shared_ptr<SwapManager> swap_manager_{nullptr};
+};
+
 using DeviceMemInfo = std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>;
 class ASCEND_RES_MANAGER_EXPORT AscendResManager : public HalResBase {
  public:

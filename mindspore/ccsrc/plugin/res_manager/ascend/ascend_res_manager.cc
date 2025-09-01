@@ -291,6 +291,23 @@ void RegisterLoadCollectiveCallback(const std::function<CollectiveCommunicationL
   gLoadCollectiveCommLibCallback = func;
 }
 
+void *PinMemoryAllocator::Alloc(size_t size, uint32_t) {
+  MS_EXCEPTION_IF_NULL(swap_manager_);
+  auto host_ptr = swap_manager_->AllocHostMemory(size);
+  if (host_ptr == nullptr) {
+    MS_LOG(ERROR) << "Allocate pin memory failed, size: " << size;
+  }
+  return host_ptr;
+}
+
+bool PinMemoryAllocator::Free(void *address_ptr) {
+  MS_EXCEPTION_IF_NULL(swap_manager_);
+  swap_manager_->FreeHostMemory(address_ptr);
+  return true;
+}
+
+bool PinMemoryAllocator::IsPinned() { return true; }
+
 void AscendResManager::Initialize() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
