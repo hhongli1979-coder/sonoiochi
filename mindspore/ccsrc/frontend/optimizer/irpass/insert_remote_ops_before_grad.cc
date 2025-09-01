@@ -40,6 +40,9 @@ std::vector<FuncGraphPtr> CollectForwardGraphs(const FuncGraphPtr &func_graph) {
 }  // namespace
 
 bool InsertRemoteOpsBeforeGrad::operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer) {
+  if (!remote_memory::EnableRemoteMemory()) {
+    return false;
+  }
   const auto &forward_graphs = CollectForwardGraphs(func_graph);
   if (forward_graphs.empty()) {
     MS_LOG(INFO) << "No forward graph for grad, no need to insert remote ops.";
