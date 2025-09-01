@@ -353,11 +353,7 @@ def _get_parameter_layout():
     return layout
 
 
-<<<<<<< HEAD
-def _handle_arg(obj, arg, has_mutable_arg, is_predict):
-=======
-def _handle_arg(enable_tuple_broaden, arg, compile_arg, is_predict):
->>>>>>> faed30c0d24 (add the backend api)
+def _handle_arg(enable_tuple_broaden, arg, has_mutable_arg, is_predict):
     """Handle arg for runtime .If need handle the arg, return True"""
     from mindspore._extends.parse import compile_config
     if isinstance(arg, PythonTensor):
@@ -402,19 +398,11 @@ def _handle_arg_predict(obj, arg, has_mutable_arg):
     return arg
 
 
-<<<<<<< HEAD
-def _get_args_for_run(obj, args, kwargs, has_mutable_args_list, is_predict=False):
+def _get_args_for_run(enable_tuple_broaden, args, kwargs, has_mutable_args_list, is_predict=False):
     """Get the actual input args and kwargs for runtime."""
     new_args = []
     for arg, has_mutable_arg in zip(args, has_mutable_args_list):
-        new_arg = _handle_arg(obj, arg, has_mutable_arg, is_predict)
-=======
-def _get_args_for_run(enable_tuple_broaden, args, kwargs, compile_args, is_predict=False):
-    """Get the actual input args and kwargs for runtime."""
-    new_args = []
-    for arg, compile_arg in zip(args, compile_args):
-        new_arg = _handle_arg(enable_tuple_broaden, arg, compile_arg, is_predict)
->>>>>>> faed30c0d24 (add the backend api)
+        new_arg = _handle_arg(enable_tuple_broaden, arg, has_mutable_arg, is_predict)
         if new_arg is not None:
             new_args.append(new_arg)
 
@@ -933,11 +921,7 @@ class _JitExecutor:
         """
         if self._compile_args is None and self.obj is not None:
             self._compile_args = self.obj._compile_args
-<<<<<<< HEAD
-        return _get_args_for_run(self, args_list, kwargs, _get_mutable_flags(self._compile_args), is_predict)
-=======
-        return _get_args_for_run(self.enable_tuple_broaden, args_list, kwargs, self._compile_args, is_predict)
->>>>>>> faed30c0d24 (add the backend api)
+        return _get_args_for_run(self.enable_tuple_broaden, args_list, kwargs, _get_mutable_flags(self._compile_args), is_predict)
 
     def _get_func_graph_proto(self, obj, exec_id, ir_type="onnx_ir", use_prefix=False, incremental=False):
         """Get graph proto from pipeline."""
