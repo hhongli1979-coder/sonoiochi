@@ -170,7 +170,7 @@ void TcpServer::Init() {
   }
   MS_LOG(INFO) << "The max connection is:" << max_connection_;
 
-  struct sockaddr_in sin {};
+  struct sockaddr_in sin{};
   if (memset_s(&sin, sizeof(sin), 0, sizeof(sin)) != EOK) {
     MS_LOG(EXCEPTION) << "Initialize sockaddr_in failed!";
   }
@@ -196,7 +196,7 @@ void TcpServer::Init() {
   } while (listener_ == nullptr);
 
   if (server_port_ == 0) {
-    struct sockaddr_in sin_bound {};
+    struct sockaddr_in sin_bound{};
     if (memset_s(&sin, sizeof(sin_bound), 0, sizeof(sin_bound)) != EOK) {
       MS_LOG(EXCEPTION) << "Initialize sockaddr_in failed!";
     }
@@ -385,6 +385,7 @@ void TcpServer::ReadCallbackInner(struct bufferevent *bev, void *const connectio
     if (read == -1) {
       MS_LOG(EXCEPTION) << "Can not drain data from the event buffer!";
     }
+    MS_LOG(WARNING) << "TcpServer call ReceiveMessage: size: " << IntToSize(read);
     conn->OnReadHandler(read_buffer, IntToSize(read));
   }
 }

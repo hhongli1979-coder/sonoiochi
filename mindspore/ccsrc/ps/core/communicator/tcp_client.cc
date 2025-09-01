@@ -216,6 +216,7 @@ void TcpClient::ReadCallbackInner(struct bufferevent *bev) {
   size_t read = 0;
 
   while ((read = bufferevent_read(bev, &read_buffer, sizeof(read_buffer))) > 0) {
+    MS_LOG(WARNING) << "TcpClient call ReceiveMessage: size: " << IntToSize(read);
     OnReadHandler(read_buffer, read);
   }
 }
