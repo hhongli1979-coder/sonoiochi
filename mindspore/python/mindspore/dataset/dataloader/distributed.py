@@ -36,15 +36,15 @@ class DistributedSampler(Sampler[_T_co]):
 
     Args:
         dataset (Dataset): Dataset used for sampling.
-        num_replicas (int, optional): Number of shards participating in distributed training. Default: ``None`` .
-        rank (int, optional): The sequence number of the current shard within `num_replicas`. Default: ``None`` .
-        shuffle (bool, optional): Whether the sampler shuffle samples randomly. Default: ``True`` .
+        num_replicas (int, optional): Number of shards participating in distributed training. Default: ``None``.
+        rank (int, optional): The sequence number of the current shard within `num_replicas`. Default: ``None``.
+        shuffle (bool, optional): Whether the sampler shuffle samples randomly. Default: ``True``.
         seed (int, optional): When `shuffle` is set to `True` , the seed value used for randomizing the sampler.
-            Default: ``0`` .
-        drop_last (bool, optional): Whether the sampler discards trailing data. If ``True`` ,
+            Default: ``0``.
+        drop_last (bool, optional): Whether the sampler discards trailing data. If ``True``,
             the sampler discards trailing data to enable equal distribution across all shards;
-            if ``False`` , the sampler adds extra indices to enable equal distribution across shards.
-            Default: ``False`` .
+            if ``False``, the sampler adds extra indices to enable equal distribution across shards.
+            Default: ``False``.
 
     Examples:
         >>> from mindspore.dataset.dataloader import DistributedSampler

@@ -57,7 +57,9 @@ def set_simulation():
     """
     This interface is used to enable the dryrun function. The dryrun function is mainly used to simulate the actual
     operation of the large model. After it is enabled, the memory usage, compilation information, etc. can be simulated
-    without occupying device card. In the PyNative mode, once it is enabled, if values are fetched from the device to
+    without occupying device card.
+    
+    In the PyNative mode, once it is enabled, if values are fetched from the device to
     the host, the Python call stack log will be printed to inform users that these values are inaccurate.
 
     Supported Platforms:
@@ -86,8 +88,9 @@ def set_simulation():
 def mock(mock_val, *args):
     """
     In the network, if some `if` branch need to use the actual execution values and the virtual execution cannot obtain
-    them, this interface can be used to return simulated values. During actual execution, the correct results can be
-    obtained and the execution values can be returned.
+    them, this interface can be used to return simulated values.
+    
+    During actual execution, the correct results can be obtained and the execution values can be returned.
 
     Args:
         mock_val (Union[Value, Tensor]): The value you want to return.

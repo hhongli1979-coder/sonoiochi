@@ -105,13 +105,13 @@ class DataLoader(Generic[_T_co]):
         batch_size (Union[int, None], optional): The number of samples per mini-batch.
             If ``None`` , will not batch. Default: ``1`` .
         shuffle (Union[bool, None], optional): Whether to shuffle the dataset. Default: ``None`` , not shuffle.
-        sampler (Union[Sampler, Iterable, None], optional): The sampler to use. Default: ``None`` , use
-            ``SequentialSampler`` if `shuffle` is ``False`` , or use ``RandomSampler`` .
+        sampler (Union[Sampler, Iterable, None], optional): The sampler to use. Default: ``None`` ,
+            use ``SequentialSampler`` if `shuffle` is ``False`` , or use ``RandomSampler`` .
         batch_sampler (Union[Sampler[List], Iterable[List], None], optional): The batch sampler to use.
             Default: ``None`` ,generate internal ``BatchSampler`` if `batch_size` is not ``None`` .
         num_workers (int, optional): The number of workers for loading. Default: ``0`` , load in main process.
-        collate_fn (Union[_CollateFnType, None], optional): The collate function to use. Default: ``None`` , use
-            default collate function.
+        collate_fn (Union[_CollateFnType, None], optional): The collate function to use. Default: ``None`` ,
+            use default collate function.
         pin_memory (bool, optional): Whether to copy data into pinned memory. Default: ``False`` .
         drop_last (bool, optional): Whether to drop the last incomplete batch. Default: ``False`` .
         timeout (float, optional): The timeout for waiting the worker to process the data.

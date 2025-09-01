@@ -55,7 +55,7 @@ class TensorDataset(Dataset[tuple[Tensor, ...]]):
     Each sample is retrieved by indexing the input tensors along their first dimension.
 
     Args:
-        *tensors (mindspore.Tensor): Input tensors. All tensors must have the same size in the first dimension.
+        *tensors (:class:`mindspore.Tensor`): Input tensors. All tensors must have the same size in the first dimension.
     """
     def __init__(self, *tensors: Tensor) -> None:
         assert all(
