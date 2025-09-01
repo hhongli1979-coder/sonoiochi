@@ -967,6 +967,28 @@ bool BpropCallback::IsNotRequiresGrad(size_t index) const {
 void BpropCallback::FreeDeviceAddress(ValuePtr *value) const {
   *value = PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(*value);
 }
+
+PythonStackRecoder &PythonStackRecoder::Instance() {
+  static PythonStackRecoder recoder;
+  return recoder;
+}
+
+void PythonStackRecoder::RecordPythonStack() {
+  auto stacks = GetPythonStack();
+  stack_oss_ << "[TID" << mindspore::tl_trace_info.trace_id() << "]"
+             << "\n";
+  for (const auto &stack : stacks) {
+    stack_oss_ << "File \"" << stack.file << "\","
+               << " line " << stack.line << ", in " << stack.func_name << "\n"
+               << stack.expr << "\n";
+  }
+  stack_oss_ << "\n";
+}
+
+void PythonStackRecoder::SaveStackFile(const std::string &file_name) {
+  SaveIRFile(file_name, stack_oss_.str(), "");
+  Clear();
+}
 }  // namespace pynative
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_GRAD_GRAD_UTILS_H_

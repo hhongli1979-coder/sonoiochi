@@ -35,6 +35,35 @@
 namespace mindspore {
 namespace pynative {
 class PyNativeExecutor;
+
+class PythonStackRecoder {
+ public:
+  static PythonStackRecoder &Instance();
+  PythonStackRecoder() = default;
+  PythonStackRecoder(const PythonStackRecoder &) = delete;
+  PythonStackRecoder &operator=(const PythonStackRecoder &) & = delete;
+  void RecordPythonStack();
+  void SaveStackFile(const std::string &file_name);
+
+ private:
+  void Clear() { stack_oss_.clear(); }
+  std::ostringstream stack_oss_;
+};
+
+#define MS_PYNATIVE_RECORD_TRACE_ID \
+  !(IS_VLOG_ON(mindspore::kDebug))  \
+    ? void(0)                       \
+    : PyNativeAlgo::Debug::UpdateLocalThreadTraceId(PyNativeAlgo::Debug::GenUniqueId());
+
+#define MS_PYNATIVE_SET_TRACE_ID(trace_id) \
+  !(IS_VLOG_ON(mindspore::kDebug)) ? void(0) : PyNativeAlgo::Debug::UpdateLocalThreadTraceId(trace_id)
+
+#define MS_PYNATIVE_RESET_TRACE_ID \
+  !(IS_VLOG_ON(mindspore::kDebug)) ? void(0) : PyNativeAlgo::Debug::UpdateLocalThreadTraceId(0);
+
+#define MS_PYNATIVE_RECORD_PYTHON_STACK \
+  !(IS_VLOG_ON(mindspore::kDebug)) ? void(0) : PythonStackRecoder::Instance().RecordPythonStack();
+
 namespace PyNativeAlgo {
 // Common function
 struct Common {
@@ -79,32 +108,6 @@ struct Common {
   static tensor::TensorPtr ConvertToContiguousTensor(const tensor::TensorPtr &tensor, bool requires_grad);
   static ValuePtr ConvertToContiguousValue(const ValuePtr &v, bool requires_grad);
   static ValuePtr CreateTensorByConstantValue(const ValuePtr &value);
-  static tensor::TensorPtr CaculateGradNorm(const tensor::TensorPtr &grad);
-  template <typename T>
-  static std::string PrintDebugInfo(std::vector<T> items, const std::string &info_header = "",
-                                    bool is_print_tensor_data = false) {
-    static constexpr size_t end_char_size = 2;
-    std::ostringstream buf;
-    buf << info_header;
-    for (size_t i = 0; i < items.size(); ++i) {
-      if (items[i] == nullptr) {
-        MS_LOG(DEBUG) << "The " << i << "'th item is nullptr!";
-        continue;
-      }
-      if (items[i]->template isa<tensor::Tensor>() && is_print_tensor_data) {
-        auto tensor = items[i]->template cast<tensor::TensorPtr>();
-        auto grad = std::make_shared<tensor::Tensor>(*tensor);
-        auto norm_val = CaculateGradNorm(grad);
-        norm_val->data_sync();
-        buf << i << "th: "
-            << "ptr " << items[i].get() << ", " << norm_val->ToStringRepr() << ", ";
-      } else {
-        buf << i << "th: "
-            << "ptr " << items[i].get() << ", " << items[i]->ToString() << ", ";
-      }
-    }
-    return buf.str().erase(buf.str().size() - end_char_size);
-  }
   static bool IsHookNeedSaveInputs(const PrimitivePyPtr &prim);
   static bool IsVmOp(const std::string &op_name);
   static std::vector<int64_t> BuildShape(const abstract::AbstractBasePtr &abs);
@@ -230,6 +233,40 @@ struct PyBoost {
   static std::vector<ValuePtr> TupleToVector(const std::tuple<Args...> &t) {
     return UnpackTuple(t, std::index_sequence_for<Args...>{});
   }
+};
+
+struct Debug {
+  static tensor::TensorPtr CaculateGradNorm(const tensor::TensorPtr &grad);
+  template <typename T>
+  static std::string PrintDebugInfo(std::vector<T> items, const std::string &info_header = "",
+                                    bool is_print_tensor_data = false) {
+    static constexpr size_t end_char_size = 2;
+    std::ostringstream buf;
+    buf << info_header;
+    for (size_t i = 0; i < items.size(); ++i) {
+      if (items[i] == nullptr) {
+        MS_LOG(DEBUG) << "The " << i << "'th item is nullptr!";
+        continue;
+      }
+      if (items[i]->template isa<tensor::Tensor>() && is_print_tensor_data) {
+        auto tensor = items[i]->template cast<tensor::TensorPtr>();
+        auto grad = std::make_shared<tensor::Tensor>(*tensor);
+        auto norm_val = CaculateGradNorm(grad);
+        norm_val->data_sync();
+        buf << i << "th: "
+            << "ptr " << items[i].get() << ", " << norm_val->ToStringRepr() << ", ";
+      } else {
+        buf << i << "th: "
+            << "ptr " << items[i].get() << ", " << items[i]->ToString() << ", ";
+      }
+    }
+    return buf.str().erase(buf.str().size() - end_char_size);
+  }
+  static NodeDebugInfoPtr BuildCNodeDbugInfo(const CodeLocation &location);
+  static std::string GetFullPythonStack(const std::vector<CodeLocation> &python_stack);
+  static CodeLocation GetOperatorLocation(const std::vector<CodeLocation> &python_stack);
+  static uint32_t GenUniqueId();
+  static inline void UpdateLocalThreadTraceId(uint32_t trace_id) { mindspore::tl_trace_info.set_trace_id(trace_id); }
 };
 
 // Some common functions used in both jit and PackFunc grad

@@ -287,6 +287,11 @@ class COMMON_EXPORT BackwardNode : public std::enable_shared_from_this<BackwardN
   /// \return sequence number
   size_t seq_id() const { return seq_id_; }
 
+  /// \brief The trace id of the node.
+  ///
+  /// \return trace id
+  uint32_t trace_id() const { return trace_id_; }
+
   /// \brief The size of node output.
   /// \return output size
   size_t output_size() const { return output_size_; }
@@ -307,6 +312,7 @@ class COMMON_EXPORT BackwardNode : public std::enable_shared_from_this<BackwardN
   OrderedMap<uint64_t, std::unique_ptr<PyTensorBackwardNodePreHook>> py_tensor_pre_hooks_;
   std::vector<std::unique_ptr<CppTensorBackwardNodePreHook>> cpp_tensor_pre_hooks_{};
   size_t seq_id_;
+  uint32_t trace_id_;
   size_t output_size_;
 };
 using BackwardNodePtr = std::shared_ptr<BackwardNode>;

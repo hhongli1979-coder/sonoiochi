@@ -16,7 +16,7 @@ ProfileTrackerTask();
 PyBoostUtils::DispatchRun(
 std::make_shared<runtime::PyBoostDeviceTask>(
   [op, ${real_call_args}]() {
-    MS_LOG(DEBUG) << "Run device task " << op_name() << " end";
+    MS_LOG(DEBUG) << "Run device task " << op_name() << " start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors

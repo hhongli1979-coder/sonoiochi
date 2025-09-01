@@ -21,6 +21,7 @@
 #include <exception>
 #include <atomic>
 #include "runtime/pipeline/visible.h"
+#include "mindspore/core/include/utils/log_adapter.h"
 
 namespace mindspore {
 namespace runtime {
@@ -43,7 +44,7 @@ enum class KernelTaskType { kNORMAL_VIEW_TASK = 0, kCONTIGUOUS_TASK, kCOPY_TASK 
 
 class RUNTIME_PIPELINE_EXPORT AsyncTask {
  public:
-  explicit AsyncTask(TaskType task_type) : task_type_(task_type) {}
+  explicit AsyncTask(TaskType task_type) : task_type_(task_type), trace_id_(mindspore::tl_trace_info.trace_id()) {}
   virtual ~AsyncTask() = default;
   virtual void Run() = 0;
   virtual bool RunWithRet() { return false; }
@@ -53,11 +54,13 @@ class RUNTIME_PIPELINE_EXPORT AsyncTask {
   uint64_t task_id() const { return task_id_; }
   void set_task_id(uint64_t task_id) { task_id_ = task_id; }
   static uint64_t MakeId() { return last_id_.fetch_add(1, std::memory_order_relaxed); }
+  uint32_t trace_id() { return trace_id_; }
 
  protected:
   TaskType task_type_;
   uint64_t task_id_{MakeId()};
   inline static std::atomic<uint64_t> last_id_{1};
+  uint64_t trace_id_{0};
 };
 
 class ExitTask : public AsyncTask {
