@@ -1,0 +1,84 @@
+* @baochong @limingqi107
+
+# The maintainers of mindspore/ccsrc.
+/mindspore/ccsrc/availability/ @DavidFFFan
+/mindspore/ccsrc/backend/ @limingqi107
+/mindspore/ccsrc/backend/common/graph_kernel/ @gaoxiong1
+/mindspore/ccsrc/cluster/ @ZPaC
+/mindspore/ccsrc/cmake/ @nicholas_yhr
+/mindspore/ccsrc/common/ @limingqi107
+/mindspore/ccsrc/common/pynative/ @chujinjin
+/mindspore/ccsrc/frontend/ @ginfung
+/mindspore/ccsrc/frontend/np_dtypes/ @changzherui
+/mindspore/ccsrc/frontend/parallel/ @yangzhenzhang
+/mindspore/ccsrc/include/ @limingqi107
+/mindspore/ccsrc/include/utils/expander @gaoxiong1
+/mindspore/ccsrc/kernel/ @limingqi107
+/mindspore/ccsrc/minddata/ @jonyguo
+/mindspore/ccsrc/plugin/ @limingqi107
+/mindspore/ccsrc/pybind_api/ @chujinjin
+/mindspore/ccsrc/pybind_api/ir/ @ginfung
+/mindspore/ccsrc/pybind_api/runtime/ @limingqi107
+/mindspore/ccsrc/pybind_api/tools/ @DavidFFFan
+/mindspore/ccsrc/pyboost/ @chujinjin
+/mindspore/ccsrc/pynative/ @chujinjin
+/mindspore/ccsrc/runtime/ @limingqi107
+/mindspore/ccsrc/runtime/pipeline/ @chujinjin
+/mindspore/ccsrc/runtime/pynative/ @chujinjin
+/mindspore/ccsrc/tools/ @DavidFFFan
+/mindspore/ccsrc/tools/error_handle/ @fary86
+/mindspore/ccsrc/transform/ @changzherui
+/mindspore/ccsrc/utils/ @limingqi107
+/mindspore/ccsrc/utils/expander/ @gaoxiong1
+/mindspore/ccsrc/utils/ir_dump/ @ginfung
+/mindspore/ccsrc/utils/symbol_engine/ @ginfung
+/mindspore/ccsrc/utils/*tensor*.cc @chujinjin
+/mindspore/ccsrc/utils/*utils*.cc @ginfung
+
+# The maintainers of mindspore/core.
+/mindspore/core/ @ginfung
+
+# The maintainers of mindspore/ops.
+/mindspore/ops/ @liangchenghui
+
+# The maintainers of mindspore/python.
+/mindspore/python/ @zwiori
+/mindspore/python/mindspore/_extends/ @ginfung
+/mindspore/python/mindspore/_extends/graph_kernel/ @gaoxiong1
+/mindspore/python/mindspore/_extends/parallel_compile/ @gaoxiong1
+/mindspore/python/mindspore/_extends/remote/ @gaoxiong1
+/mindspore/python/mindspore/boost/ @yuchaojie
+/mindspore/python/mindspore/common/ @changzherui
+/mindspore/python/mindspore/communication/ @zhangyinxia
+/mindspore/python/mindspore/custom_compiler/ @yuchaojie
+/mindspore/python/mindspore/dataset/ @jonyguo
+/mindspore/python/mindspore/device_context/ @limingqi107
+/mindspore/python/mindspore/hal/ @limingqi107
+/mindspore/python/mindspore/mindrecord/ @jonyguo
+/mindspore/python/mindspore/mint/ @liangchenghui
+/mindspore/python/mindspore/multiprocessing/ @ZPaC
+/mindspore/python/mindspore/nn/ @zwiori
+/mindspore/python/mindspore/numpy/ @yi-zhang95
+/mindspore/python/mindspore/onnx/ @changzherui
+/mindspore/python/mindspore/ops/ @liangchenghui
+/mindspore/python/mindspore/ops_generate/ @liangchenghui
+/mindspore/python/mindspore/parallel/ @yangzhenzhang
+/mindspore/python/mindspore/profiler/ @DavidFFFan
+/mindspore/python/mindspore/rewrite/ @changzherui
+/mindspore/python/mindspore/runtime/ @limingqi107
+/mindspore/python/mindspore/scipy/ @yi-zhang95
+/mindspore/python/mindspore/train/ @changzherui
+
+# The maintainers of other code directories.
+/.jenkins/ @nicholas_yhr
+/cmake/ @nicholas_yhr
+/cmake/external_libs/ @tronzhang
+/docs/ @gemini524
+/include/ @jjfeing
+/metadef/ @nicholas_yhr
+/scripts/ @nicholas_yhr
+/third_party/  @tronzhang
+/.gitmodules  @tronzhang
+/requirements.txt  @tronzhang
+/setup.py  @tronzhang
+/Third_Party_Open_Source_Software_Notice  @tronzhang
