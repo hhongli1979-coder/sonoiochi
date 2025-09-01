@@ -13,10 +13,17 @@
 # limitations under the License.
 # ============================================================================
 """HSDP scheduler"""
-from mindspore import Parameter, Tensor, ops
+from __future__ import absolute_import
+
+import os
+from mindspore import Parameter, Tensor, ops, get_auto_parallel_context
 from mindspore.parallel.spmd.hsdp.hsdp_utils import OptimizerLevel, HSDPConfig
 from mindspore.parallel.spmd.hsdp.hsdp_state import HSDPState
 from mindspore.parallel.spmd.hsdp.hsdp_comm import HSDPComm
+from mindspore.communication import get_rank
+from mindspore.ops._grad_experimental.grad_comm_ops import get_squared_device_local_norm_param
+from mindspore.ops import operations as P
+from mindspore.ops import functional as F
 
 
 class HSDPScheduler:
@@ -40,6 +47,7 @@ class HSDPScheduler:
         self.comm = HSDPComm()
         self.hsdp_state = HSDPState(cell, self.comm, self.config)
 
+        self._register_monitor_hook()
         if self.use_cell_hook:
             self._register_cell_hooks()
         else:
@@ -73,6 +81,49 @@ class HSDPScheduler:
         if self.shard_level == OptimizerLevel.SHARD_OPT_GRAD_PARAM:
             return stateless_param_forward_hook
         return stateful_param_forward_hook
+
+    def _get_norm_monitor_hook(self, param):
+        """get grad norm monitor hook."""
+        param_name = param.param.name
+        dump_local_norm = get_auto_parallel_context("dump_local_norm")
+        dump_local_norm_path = get_auto_parallel_context("dump_local_norm_path")
+        dump_device_local_norm = get_auto_parallel_context("dump_device_local_norm")
+        cast = P.Cast()
+        ln_print = P.Print()
+        tensor_dump = P.TensorDump()
+        reduce_sum = P.ReduceSum(keep_dims=False)
+        square = P.Square()
+        sqrt = P.Sqrt()
+        if dump_local_norm_path:
+            global_rank = get_rank()
+            file = os.path.join(dump_local_norm_path, "rank_" + str(global_rank), "local_norm__" + param_name)
+        if dump_device_local_norm:
+            # init _squared _squared_device_local_norm
+            squared_device_local_norm = get_squared_device_local_norm_param()
+
+        def new_hook_func(grad):
+            squared_norm = reduce_sum(square(grad))
+            if dump_local_norm:
+                if dump_local_norm_path:
+                    grad = F.depend(grad, tensor_dump(file, sqrt(squared_norm)))
+                else:
+                    grad = F.depend(grad, ln_print("dump local norm: ", param_name, sqrt(squared_norm)))
+            if dump_device_local_norm:
+                grad = F.depend(grad, F.assign_add(squared_device_local_norm,
+                                                   cast(squared_norm, squared_device_local_norm.dtype)))
+            return grad
+        return new_hook_func
+
+    def _register_monitor_hook(self):
+        """register grad norm monitor hook."""
+        dump_local_norm = get_auto_parallel_context("dump_local_norm")
+        dump_device_local_norm = get_auto_parallel_context("dump_device_local_norm")
+        enable_monitor = dump_local_norm or dump_device_local_norm
+        if not enable_monitor:
+            return
+        for hsdp_param in self.hsdp_state.hsdp_params:
+            if hsdp_param.param.name:
+                hsdp_param.param.register_hook(self._get_norm_monitor_hook(hsdp_param))
 
     def _register_param_hook(self):
         """register param forward and grad hook."""
