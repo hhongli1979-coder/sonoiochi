@@ -1148,11 +1148,11 @@ def irecv(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0):
     Args:
         tensor (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`. The shape and dtype of this
             tensor is used to receive tensor, but the value of input `tensor` would not take effect.
-        src (int, optional): A required integer identifying the source rank(global rank). Default: 0.
+        src (int, optional): A required integer identifying the source rank(global rank). Default: ``0``.
         group (str, optional): The communication group to work on.
             Default: "hccl_world_group" on Ascend, "nccl_world_group" on GPU.
         tag (int, optional): A required integer identifying the send/recv message tag. The message will
-            be received by the Send op with the same "tag". Default: 0.
+            be received by the Send op with the same "tag". Default: ``0``.
 
     Returns:
         Tuple(Tensor, CommHandle), the shape of output is :math:`(x_1, x_2, ..., x_R)`.
