@@ -19,6 +19,7 @@
 #include <set>
 #include "utils/ms_context.h"
 #include "include/backend/distributed/constants.h"
+#include "include/backend/distributed/collective/collective_manager.h"
 #include "runtime/hardware_abstract/collective/collective_communication_lib.h"
 #include "plugin/cpu/res_manager/collective/allreduce_impl.h"
 
@@ -166,10 +167,9 @@ bool MsCollectiveCommLib::AllGatherHostHashName(size_t host_hash_name, std::vect
 bool MsCollectiveCommLib::BroadcastUniqueID(const std::string &group_name, size_t root_info_size, void *root_info) {
   CHECK_IF_NULL(root_info);
   CHECK_IF_NULL(client_node_);
-  auto group = GetGroup(group_name);
-  CHECK_IF_NULL(group);
 
-  uint32_t group_rank_id = group->GetGroupRank(client_node_->rank_id());
+  uint32_t group_rank_id = distributed::collective::CollectiveManager::instance()->GetGroupRankFromWorldRank(
+    client_node_->rank_id(), group_name);
   if (group_rank_id == 0) {
     while (!SendUniqueID(group_name, root_info_size, root_info)) {
       MS_LOG(WARNING) << "Send unique id to scheduler failed, retrying...";
@@ -257,8 +257,7 @@ bool MsCollectiveCommLib::QueryUniqueID(const std::string &group_name, size_t ro
     }
   }
   if (!success) {
-    const auto &group_info = groups_.at(group_name);
-    uint32_t root_rank = group_info->group_ranks().at(0);
+    uint32_t root_rank = distributed::collective::CollectiveManager::instance()->GetGroupRanks(group_name).at(0);
     MS_LOG(EXCEPTION)
       << "Failed to fetch the unique id of the collective lib from the meta server node. Maybe the root rank process "
          "of this group has exited or has not executed to QueryUniqueID step. Please check root rank: "

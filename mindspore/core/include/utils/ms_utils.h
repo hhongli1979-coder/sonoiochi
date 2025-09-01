@@ -239,6 +239,11 @@ inline bool IsExecuteSimulation() {
   return simu_execute;
 }
 
+inline bool IsSimulation() {
+  static bool is_simu = common::IsCompileSimulation() || common::IsExecuteSimulation();
+  return is_simu;
+}
+
 inline void SplitString(const std::string &str, char delim, std::set<std::string> *output_list) {
   std::stringstream ss(str);
   std::string item;

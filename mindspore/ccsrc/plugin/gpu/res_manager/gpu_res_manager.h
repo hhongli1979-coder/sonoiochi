@@ -33,6 +33,10 @@ namespace gpu {
 #define RECOMMEND_SM 7
 #define BASE 10.0
 using DeviceMemInfo = std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>;
+enum class CommBackend { kUNDEFINED = 0, kNCCL = 1, kCommBackendEnd };
+const std::map<CommBackend, std::string> comm_backend_to_name_map = {{CommBackend::kUNDEFINED, "undefined"},
+                                                                     {CommBackend::kNCCL, "nccl"}};
+MS_CORE_API const std::string &GetNameByCommBackend(const CommBackend &type);
 class GPUResManager : public DeviceResManager {
  public:
   GPUResManager() = default;
@@ -98,6 +102,7 @@ class GPUResManager : public DeviceResManager {
 
   bool LoadCollectiveCommLib() override;
   mindspore::device::CollectiveCommunicationLib *collective_comm_lib() const override { return collective_comm_lib_; }
+  std::set<std::string> comm_backend() const override { return comm_backend_; }
 
   bool single_op_multi_stream_enable() const override;
   void set_single_op_multi_stream_enable(bool single_op_multi_stream_enable) override;

@@ -35,8 +35,9 @@ class AscendCommManager : public CommManager {
     // For this method, its will be used only by auto parallel modules.
     GroupOptions config;
     config.async = false;
+    std::string backend = "undefined";
     return distributed::collective::CollectiveManager::instance()->CreateCommunicationGroup(group, rank_id_list,
-                                                                                            config);
+                                                                                            backend, config);
   }
 
   bool GetRankID(const string &group, unsigned int *rank_id) const override {

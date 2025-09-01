@@ -20,9 +20,9 @@ from mindspore.parallel._ps_context import _is_ps_mode, _is_role_pserver, _is_ro
 from mindspore.communication._comm_helper import Backend, _get_rank_helper, _get_size_helper, \
     _get_world_rank_from_group_rank_helper, _get_group_rank_from_world_rank_helper, \
     _create_group_helper, _destroy_group_helper, HCCL_WORLD_COMM_GROUP, NCCL_WORLD_COMM_GROUP, \
-    MCCL_WORLD_COMM_GROUP, DEVICE_TO_BACKEND, _get_local_rank_helper, _get_local_size_helper, GlobalComm, \
+    MCCL_WORLD_COMM_GROUP, _get_local_rank_helper, _get_local_size_helper, GlobalComm, \
     _check_mpi_envs, _set_elegant_exit_handle, _get_group_ranks, _get_comm_name_helper, _comm_switch_nic_helper
-from mindspore._c_expression import init_hccl, finalize_hccl, init_cluster, MSContext, ms_ctx_param, \
+from mindspore._c_expression import _init_hccl, finalize_hccl, _init_cluster, MSContext, ms_ctx_param, \
     _init_hccl_with_store, _init_cluster_with_store
 from mindspore.hal.device import is_initialized
 
@@ -165,18 +165,15 @@ def init(backend_name=None):
     device_target = context.get_context("device_target")
 
     if backend_name is None:
-        if device_target == "Ascend":
-            backend_name = "hccl"
-        elif device_target == "GPU":
-            backend_name = "nccl"
-        elif device_target == "CPU":
-            backend_name = "mccl"
-        else:
+        if device_target not in Backend.default_device_to_backend:
             raise RuntimeError("For 'set_context', the argument 'device_target' {} is not supported in "
                                "parallel initialization, please use Ascend, GPU or CPU.".format(device_target))
+        backend_name = Backend.default_device_to_backend[device_target]
+
     if not isinstance(backend_name, str):
         raise TypeError("For 'init', the argument 'backend_name' must be a string, "
                         "but got the type : {}".format(type(backend_name)))
+
     if os.getenv("MS_ROLE") == "MS_SCHED":
         backend_name = "mccl"
 
@@ -184,15 +181,15 @@ def init(backend_name=None):
     if backend_name == "hccl":
         if _is_ps_mode():
             # Use MindSpore cluster to build network for Parameter Server training.
-            init_cluster()
+            _init_cluster(backend_name)
             if _is_role_sched() or _is_role_pserver():
                 raise RuntimeError("Parameter server and scheduler should use 'CPU' as backend instead of 'Ascend'")
             if _get_ps_context("worker_num") == 1:
                 GlobalComm.INITED = True
                 return
         if device_target != "Ascend":
-            raise RuntimeError("For 'init', the argument 'backend_name' should be '{}' to init '{}', "
-                               "but got 'hccl'.".format(DEVICE_TO_BACKEND[device_target], device_target))
+            raise RuntimeError("For 'init', the argument 'backend_name' should be '{}' to init '{}', but got "
+                               "'hccl'.".format(Backend.default_device_to_backend[device_target], device_target))
         if is_initialized(device_target):
             logger.warning(f"For 'init' in Ascend backend, the backend is already initialized, please set it before "
                            "the definition of any Tensor and Parameter, and the instantiation and execution of any "
@@ -201,19 +198,25 @@ def init(backend_name=None):
             _check_parallel_envs()
         GlobalComm.BACKEND = Backend("hccl")
         _check_hccl()
-        init_hccl()
+        _init_hccl(backend_name)
         GlobalComm.WORLD_COMM_GROUP = HCCL_WORLD_COMM_GROUP
     elif backend_name == "nccl":
         if device_target != "GPU":
-            raise RuntimeError("For 'init', the argument 'backend_name' should be '{}' to init '{}', "
-                               "but got 'nccl'.".format(DEVICE_TO_BACKEND[device_target], device_target))
-        init_cluster()
+            raise RuntimeError("For 'init', the argument 'backend_name' should be '{}' to init '{}', but got "
+                               "'nccl'.".format(Backend.default_device_to_backend[device_target], device_target))
+        _init_cluster(backend_name)
         GlobalComm.BACKEND = Backend("nccl")
         GlobalComm.WORLD_COMM_GROUP = NCCL_WORLD_COMM_GROUP
     elif backend_name == "mccl":
-        init_cluster()
+        _init_cluster(backend_name)
         GlobalComm.BACKEND = Backend("mccl")
         GlobalComm.WORLD_COMM_GROUP = MCCL_WORLD_COMM_GROUP
+    elif backend_name == "mpi":
+        if not _check_mpi_envs():
+            raise RuntimeError("'init' with backend_name: 'mpi', but OpenMPI's configurations are not correctly set up.")
+        _init_cluster(backend_name)
+        GlobalComm.BACKEND = Backend("mpi")
+        GlobalComm.WORLD_COMM_GROUP = MPI_WORLD_COMM_GROUP
     else:
         raise RuntimeError("For 'init', the argument 'backend_name' must be one of 'hccl', 'nccl' and 'mccl', "
                            "but got 'backend_name' : {}".format(backend_name))
@@ -222,13 +225,13 @@ def init(backend_name=None):
     _set_envs()
 
 
-def _init_without_sched(backend_name=None, init_method=None, timeout=None, world_size=-1, rank=-1, store=None):
+def _init_without_sched(backend=None, init_method=None, timeout=None, world_size=-1, rank=-1, store=None):
     """
     Initialize the distributed backends required by the communication services through an existing TcpStore or
     by creating a new TcpStore. This approach does not rely on an additional Scheduler process.
 
     Args:
-        backend_name (str, optional): Backend, using ``"hccl"`` / ``"nccl"`` / ``"mccl"``.
+        backend (str, optional): Backend, using ``"hccl"`` / ``"nccl"`` / ``"mccl"``.
             ``"hccl"`` should be used for Ascend hardware platforms,
             ``"nccl"`` for GPU hardware platforms and ``"mccl"`` for CPU hardware platforms.
             If not set, inference is automatically made based on the hardware platform type (device_target).
@@ -243,7 +246,7 @@ def _init_without_sched(backend_name=None, init_method=None, timeout=None, world
             ``TCPStore`` type is supported.
 
     Raises:
-        TypeError: If `backend_name` is not a string.
+        TypeError: If `backend` is not a string.
         RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails,
                       or the environment variables RANK_ID/MINDSPORE_HCCL_CONFIG_PATH
                       have not been exported when backend is HCCL.
@@ -253,47 +256,47 @@ def _init_without_sched(backend_name=None, init_method=None, timeout=None, world
     """
     device_target = context.get_context("device_target")
 
-    if backend_name is None:
+    if backend is None:
         if device_target == "Ascend":
-            backend_name = "hccl"
+            backend = "hccl"
         elif device_target == "GPU":
-            backend_name = "nccl"
+            backend = "nccl"
         elif device_target == "CPU":
-            backend_name = "mccl"
+            backend = "mccl"
         else:
             raise RuntimeError("For 'set_context', the argument 'device_target' {} is not supported in "
                                "parallel initialization, please use Ascend, GPU or CPU.".format(device_target))
-    if not isinstance(backend_name, str):
+    if not isinstance(backend, str):
         raise TypeError("For 'init', the argument 'backend_name' must be a string, "
-                        "but got the type : {}".format(type(backend_name)))
+                        "but got the type : {}".format(type(backend)))
 
     _set_elegant_exit_handle()
-    if backend_name == "hccl":
+    if backend == "hccl":
         if device_target != "Ascend":
-            raise RuntimeError("For 'init', the argument 'backend_name' should be '{}' to init '{}', "
-                               "but got 'hccl'.".format(DEVICE_TO_BACKEND[device_target], device_target))
+            raise RuntimeError("For 'init', the argument 'backend' should be '{}' to init '{}', but got "
+                               "'hccl'.".format(Backend.default_device_to_backend[device_target], device_target))
         if is_initialized(device_target):
             logger.warning(f"For 'init' in Ascend backend, the backend is already initialized, please set it before "
                            "the definition of any Tensor and Parameter, and the instantiation and execution of any "
                            "operation and net, otherwise the 'init' may not take effect.")
         GlobalComm.BACKEND = Backend("hccl")
         _check_hccl()
-        _init_hccl_with_store(init_method, timeout, world_size, rank, store)
+        _init_hccl_with_store(backend, init_method, timeout, world_size, rank, store)
         GlobalComm.WORLD_COMM_GROUP = HCCL_WORLD_COMM_GROUP
-    elif backend_name == "nccl":
+    elif backend == "nccl":
         if device_target != "GPU":
-            raise RuntimeError("For 'init', the argument 'backend_name' should be '{}' to init '{}', "
-                               "but got 'nccl'.".format(DEVICE_TO_BACKEND[device_target], device_target))
-        _init_cluster_with_store(init_method, timeout, world_size, rank, store)
+            raise RuntimeError("For 'init', the argument 'backend' should be '{}' to init '{}', but got "
+                               "'nccl'.".format(Backend.default_device_to_backend[device_target], device_target))
+        _init_cluster_with_store(backend, init_method, timeout, world_size, rank, store)
         GlobalComm.BACKEND = Backend("nccl")
         GlobalComm.WORLD_COMM_GROUP = NCCL_WORLD_COMM_GROUP
-    elif backend_name == "mccl":
-        _init_cluster_with_store(init_method, timeout, world_size, rank, store)
+    elif backend == "mccl":
+        _init_cluster_with_store(backend, init_method, timeout, world_size, rank, store)
         GlobalComm.BACKEND = Backend("mccl")
         GlobalComm.WORLD_COMM_GROUP = MCCL_WORLD_COMM_GROUP
     else:
-        raise RuntimeError("For 'init', the argument 'backend_name' must be one of 'hccl', 'nccl' and 'mccl', "
-                           "but got 'backend_name' : {}".format(backend_name))
+        raise RuntimeError("For 'init', the argument 'backend' must be one of 'hccl', 'nccl' and 'mccl', "
+                           "but got 'backend' : {}".format(backend))
 
     GlobalComm.INITED = True
     _set_envs()
@@ -623,7 +626,7 @@ def get_group_rank_from_world_rank(world_rank_id, group):
     return _get_group_rank_from_world_rank_helper(world_rank_id=world_rank_id, group=group)
 
 
-def create_group(group, rank_ids, options=None):
+def create_group(group, rank_ids, backend=None, options=None):
     """
     Create a user collective communication group.
 
@@ -636,6 +639,7 @@ def create_group(group, rank_ids, options=None):
     Args:
         group (str): The name of the communication group to be created.
         rank_ids (list): A list of device IDs.
+        backend (str or Backend, optional):
         options (GroupOptions, optional): Additional communication group configuration parameters.
             The backend will automatically select supported parameters and apply them during group
             initialization. i.e. for the ``HCCL`` backend, ``hccl_config`` can be specified so that
@@ -691,7 +695,7 @@ def create_group(group, rank_ids, options=None):
     if not isinstance(group, str):
         raise TypeError("For 'create_group', the argument 'group' must be type of string, "
                         "but got 'group' type : {}.".format(type(group)))
-    _create_group_helper(group, rank_ids, options)
+    _create_group_helper(group, rank_ids, backend, options)
 
 
 def destroy_group(group):

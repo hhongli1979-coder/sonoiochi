@@ -29,8 +29,10 @@ DummyCollectiveCommunicationLib::DummyCollectiveCommunicationLib() {
   MS_EXCEPTION_IF_NULL(context_ptr);
   if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
     global_group_name_ = kHCCLWorldGroup;
-  } else {
+  } else if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice) {
     global_group_name_ = kNCCLWorldGroup;
+  } else {
+    global_group_name_ = kMCCLWorldGroup;
   }
 }
 

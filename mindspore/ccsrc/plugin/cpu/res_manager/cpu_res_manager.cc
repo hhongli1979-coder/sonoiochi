@@ -35,6 +35,13 @@
 namespace mindspore {
 namespace device {
 namespace cpu {
+const std::string &GetNameByCommBackend(const cpu::CommBackend &backend) {
+  auto iter = comm_backend_to_name_map.find(backend);
+  if (iter == comm_backend_to_name_map.end()) {
+    MS_LOG(EXCEPTION) << "Illegal communication backend: " << backend;
+  }
+  return iter->second;
+}
 void CPUResManager::Initialize() {
   mem_manager_ = std::make_shared<CPUMemoryManager>();
   MS_EXCEPTION_IF_NULL(mem_manager_);
@@ -219,16 +226,16 @@ bool CPUResManager::LoadCollectiveCommLib() {
     auto instance_func = DlsymFuncObj(communication_lib_instance, collective_comm_lib_handle);
     collective_comm_lib_ = instance_func();
     MS_EXCEPTION_IF_NULL(collective_comm_lib_);
+    comm_backend_.insert(GetNameByCommBackend(CommBackend::kMPI));
   } else {
 #if defined(__linux__) && defined(WITH_BACKEND)
     collective_comm_lib_ = &MsCollectiveCommLib::GetInstance();
     MS_EXCEPTION_IF_NULL(collective_comm_lib_);
+    comm_backend_.insert(GetNameByCommBackend(CommBackend::kMCCL));
 #endif
   }
   return true;
 }
-
-CollectiveCommunicationLib *CPUResManager::collective_comm_lib() const { return collective_comm_lib_; }
 
 MS_REGISTER_HAL_COPY_FUNC(
   DeviceType::kCPU,

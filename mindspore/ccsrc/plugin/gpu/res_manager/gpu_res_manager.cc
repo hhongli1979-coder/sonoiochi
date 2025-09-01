@@ -41,6 +41,13 @@
 namespace mindspore {
 namespace device {
 namespace gpu {
+const std::string &GetNameByCommBackend(const gpu::CommBackend &backend) {
+  auto iter = comm_backend_to_name_map.find(backend);
+  if (iter == comm_backend_to_name_map.end()) {
+    MS_LOG(EXCEPTION) << "Illegal communication backend: " << backend;
+  }
+  return iter->second;
+}
 std::string GetCurrentDir() {
 #ifndef _WIN32
   Dl_info dl_info;
@@ -700,6 +707,7 @@ bool GPUResManager::LoadCollectiveCommLib() {
   auto instance_func = DlsymFuncObj(communication_lib_instance, collective_comm_lib_handle);
   collective_comm_lib_ = instance_func();
   MS_EXCEPTION_IF_NULL(collective_comm_lib_);
+  comm_backend_.insert(GetNameByCommBackend(CommBackend::kNCCL));
   return true;
 #else
   return false;

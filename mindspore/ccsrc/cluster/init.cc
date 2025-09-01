@@ -32,7 +32,7 @@ namespace mindspore {
 namespace distributed {
 constexpr auto kOpExecutorWorkerJoinName = "OpExecutorWorkerJoin";
 using mindspore::tools::TFTWaitSem;
-bool Initialize() {
+bool Initialize(const std::string &backend) {
   // If this process participates in the cluster building, we need to initialize cluster context.
   PROF_START(distributed_cluster_init);
   if (common::UseDynamicCluster()) {
@@ -49,7 +49,7 @@ bool Initialize() {
 
   PROF_START(distributed_collective_init);
   // Initialize the collective manager regardless of whether the cluster is initialized or not.
-  if (!InitializeCollective()) {
+  if (!InitializeCollective(backend)) {
     MS_LOG(EXCEPTION)
       << "Failed to initialize collective communication because some processes in the cluster are not successfully "
          "spawned. You can run command: 'grep -rn -E 'ERROR|CRITICAL' -C 10' in your log directory to filter out error "
@@ -76,15 +76,15 @@ bool Initialize() {
   return true;
 }
 
-bool Initialize(std::optional<std::string> url, int64_t timeout, uint32_t world_size, uint32_t node_id,
-                cluster::TCPStoreClientPtr store) {
+bool Initialize(const std::string &backend, std::optional<std::string> url, int64_t timeout, uint32_t world_size,
+                uint32_t node_id, cluster::TCPStoreClientPtr store) {
   if (!InitializeCluster(url, timeout, world_size, node_id, store)) {
     MS_LOG(EXCEPTION) << "Failed to initialize distributed job cluster without scheduler!";
   }
 
   PROF_START(distributed_collective_init);
   // Initialize the collective manager regardless of whether the cluster is initialized or not.
-  if (!InitializeCollective()) {
+  if (!InitializeCollective(backend)) {
     MS_LOG(EXCEPTION)
       << "Failed to initialize collective communication because some processes in the cluster are not successfully "
          "spawned. You can run command: 'grep -rn -E 'ERROR|CRITICAL' -C 10' in your log directory to filter out error "
@@ -182,7 +182,7 @@ bool InitializeCluster(std::optional<std::string> url, int64_t timeout, uint32_t
 
 bool FinalizeCluster() { return cluster::ClusterContext::instance()->Finalize(); }
 
-bool InitializeCollective() {
+bool InitializeCollective(const std::string &backend) {
   if (collective::CollectiveManager::instance()->initialized()) {
     return true;
   }
@@ -191,7 +191,7 @@ bool InitializeCollective() {
     MS_LOG(INFO) << "Scheduler node does not need to initialize collective communication.";
     return true;
   }
-  if (!collective::CollectiveManager::instance()->Initialize()) {
+  if (!collective::CollectiveManager::instance()->Initialize(backend)) {
     return false;
   }
   return true;

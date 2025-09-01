@@ -45,12 +45,25 @@
 namespace mindspore {
 namespace distributed {
 namespace collective {
+std::shared_ptr<CommGroupMeta> CommGroupMeta::instance_ = nullptr;
 namespace {
 // pipeline parallel group name prefix
-const size_t kSizeFour = 4;
-const char kPlatFormMccl[] = "mccl";
 const char kPipelineGroupNamePrefix[] = "pp-";
+const char kBackendMccl[] = "mccl";
+const char kBackendMpi[] = "mpi";
 }  // namespace
+
+std::shared_ptr<CommGroupMeta> CommGroupMeta::instance() {
+  static std::once_flag inst_init_flag_;
+  std::call_once(inst_init_flag_, [&]() {
+    if (instance_ == nullptr) {
+      MS_LOG(DEBUG) << "Create new mindspore CommGroupMeta";
+      instance_ = std::make_shared<CommGroupMeta>();
+    }
+  });
+  MS_EXCEPTION_IF_NULL(instance_);
+  return instance_;
+}
 
 CollectiveManager::CollectiveManager()
     : inited_(false),
@@ -142,7 +155,9 @@ bool ExecuteFuncInThread(const std::function<bool()> &func, const int64_t timeou
 }
 }  // namespace
 
-bool CollectiveManager::Initialize() {
+bool IsHostBackend(std::string backend) { return backend == kBackendMccl || backend == kBackendMpi; }
+
+bool CollectiveManager::Initialize(const std::string &backend) {
   need_init_ = true;
   stop_init_comm_ = false;
   if (inited_ && !need_reinit_) {
@@ -157,20 +172,20 @@ bool CollectiveManager::Initialize() {
     MS_LOG(EXCEPTION) << kDetailedFailureReason;
   }
 
-  MS_LOG(INFO) << "Start initializing collective communication for backend: " << device_type << "...";
+  MS_LOG(INFO) << "Start initializing collective communication for device type: " << device_type
+               << " with backend: " << backend << "...";
 
   // Use dummy collective libs in simulation mode.
-  if (!common::GetEnv(kSimulationLevel).empty()) {
+  if (common::IsSimulation()) {
     MS_LOG(WARNING) << "This is simulation mode with level " << common::GetEnv(kSimulationLevel)
-                    << ". Process's RANK_ID: " << common::GetEnv("RANK_ID")
+                    << ". Process's communication backend: " << backend << ", RANK_ID: " << common::GetEnv("RANK_ID")
                     << ", RANK_SIZE: " << common::GetEnv("RANK_SIZE");
-
-    return InitializeDummyCommLib();
+    return InitDummyCommLib(backend);
   }
 
   // Initialize real collective libs.
   if (!need_host_collective_) {
-    RETURN_IF_FALSE_WITH_LOG(InitDeviceCommLib(), "Failed to initialize device communication library.");
+    RETURN_IF_FALSE_WITH_LOG(InitDeviceCommLib(backend), "Failed to initialize device communication library.");
     comm_lib_instance_ = device_comm_lib_instance_;
   } else {
     // Step 1: Initialize host side collective communication.
@@ -188,20 +203,32 @@ bool CollectiveManager::Initialize() {
 
     // Step 3: Initialize device side collective communication.
     PROF_START(InitDeviceBackend);
-    RETURN_IF_FALSE_WITH_LOG(InitDeviceCommLib(), "Failed to initialize device communication library.");
+    RETURN_IF_FALSE_WITH_LOG(InitDeviceCommLib(backend), "Failed to initialize device communication library.");
     PROF_END(InitDeviceBackend);
+
+    // Output registered communication backends.
+    set_default_backend(backend);
+    std::ostringstream oss;
+    for (auto it = available_backends_.begin(); it != available_backends_.end(); ++it) {
+      oss << *it;
+      if (std::next(it) != available_backends_.end()) {
+        oss << ", ";
+      }
+    }
+    MS_LOG(INFO) << "Default communication backend: " << default_backend_ << ", support communication backends: ["
+                 << oss.str() << "].";
 
     // Step 4: Create global communication group asynchronizely
     MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
     bool async = IsAsyncInitGlobalComm();
     GroupOptions config = {};
     config.async = async;
-    auto group_name = device_comm_lib_instance_->global_group_name();
+    auto global_group_name = device_comm_lib_instance_->global_group_name();
     PROF_START(CreateGlobalCommunicationGroup);
-    RETURN_IF_FALSE_WITH_LOG(CreateCommunicationGroup(group_name, global_group_ranks_, config),
-                             "Failed to create group " + group_name);
+    RETURN_IF_FALSE_WITH_LOG(CreateCommunicationGroup(global_group_name, global_group_ranks_, default_backend_, config),
+                             "Failed to create group " + global_group_name);
     if (async) {
-      SubmitCreateDeviceCommTask(group_name);
+      SubmitCreateDeviceCommTask(global_group_name);
     }
     PROF_END(CreateGlobalCommunicationGroup);
   }
@@ -214,7 +241,7 @@ bool CollectiveManager::Initialize() {
   return true;
 }
 
-bool CollectiveManager::InitializeDummyCommLib() {
+bool CollectiveManager::InitDummyCommLib(const std::string &backend) {
   dummy_comm_lib_instance_ = std::make_shared<device::DummyCollectiveCommunicationLib>();
   comm_lib_instance_ = dummy_comm_lib_instance_.get();
   MS_EXCEPTION_IF_NULL(comm_lib_instance_);
@@ -229,7 +256,18 @@ bool CollectiveManager::InitializeDummyCommLib() {
   } else {
     global_rank_id_ = kDefaultRankId;
   }
-  local_rank_id_ = global_rank_id_ % kDefaultLocalRankSize;
+  // +++shc+++ origin local_rank_id always = global_rank_id_ % kDefaultLocalRankSize;, not align to get_local_rank for
+  // dummy, in dummy_collective_communication_lib.cc:114
+  if (!common::GetEnv(kEnvLocalRankId).empty()) {
+    local_rank_id_ = LongToUint(std::strtol(common::GetEnv(kEnvLocalRankId).c_str(), nullptr, kDecimalBase));
+  } else {
+    local_rank_id_ = global_rank_id_ % kDefaultLocalRankSize;
+  }
+  if (!common::GetEnv(kEnvLocalRankSize).empty()) {
+    local_rank_size_ = LongToUint(std::strtol(common::GetEnv(kEnvLocalRankSize).c_str(), nullptr, kDecimalBase));
+  } else {
+    local_rank_size_ = (global_rank_size_ < kDefaultLocalRankSize) ? global_rank_size_ : kDefaultLocalRankSize;
+  }
 
   RETURN_IF_FALSE_WITH_LOG(comm_lib_instance_->Initialize(global_rank_id_, global_rank_size_, local_rank_id_),
                            "Failed to initialize dummy communication library.");
@@ -248,14 +286,33 @@ bool CollectiveManager::InitializeDummyCommLib() {
   // collective lib.
   if (!kbk && device_type == kAscendDevice) {
     MS_LOG(WARNING) << "Initialize dummy Ascend collective communication lib.";
-    RETURN_IF_FALSE_WITH_LOG(InitDeviceCommLib(), "Failed to initialize dummy device communication library on Ascend.");
+    RETURN_IF_FALSE_WITH_LOG(InitDeviceCommLib(backend),
+                             "Failed to initialize dummy device communication library on Ascend.");
 
     MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
     // Create dummy device global communication group.
-    auto group_name = device_comm_lib_instance_->global_group_name();
-    RETURN_IF_FALSE_WITH_LOG(CreateCommunicationGroup(group_name, global_group_ranks_),
-                             "Failed to create group " + group_name);
+    auto hccl_global_group_name = device_comm_lib_instance_->global_group_name();
+    RETURN_IF_FALSE_WITH_LOG(CreateCommunicationGroup(hccl_global_group_name, global_group_ranks_, "hccl"),
+                             "Failed to create group " + hccl_global_group_name);
   }
+
+  available_backends_.insert({kBackendMccl, kBackendMpi, backend});
+  set_default_backend(backend);
+  std::ostringstream oss;
+  for (auto it = available_backends_.begin(); it != available_backends_.end(); ++it) {
+    oss << *it;
+    if (std::next(it) != available_backends_.end()) {
+      oss << ", ";
+    }
+  }
+  MS_LOG(INFO) << "Default communication backend: " << default_backend_ << ", supported communication backends: ["
+               << oss.str() << "].";
+
+  // In simulation mode, global communication group is not created. To enable the retrieval of global communication meta
+  // information via APIs (e.g., get_rank), manually add the meta info of the global communication group.
+  std::string dummy_global_group_name = dummy_comm_lib_instance_->global_group_name();
+  CommGroupMeta::instance()->AddCommGroupMeta(dummy_global_group_name, backend, global_group_ranks_, local_rank_id_,
+                                              local_rank_size_);
 
   inited_ = true;
   finalized_ = false;
@@ -265,6 +322,9 @@ bool CollectiveManager::InitializeDummyCommLib() {
 }
 
 bool CollectiveManager::FinalizeDummyCommLib() {
+  std::string dummy_global_group_name = dummy_comm_lib_instance_->global_group_name();
+  CommGroupMeta::instance()->RemoveCommGroupMeta(dummy_global_group_name);
+
   std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (need_host_collective_ && device_type == kAscendDevice) {
     MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
@@ -310,27 +370,131 @@ bool CollectiveManager::GetLocalGroupRankAndSize(const std::vector<uint32_t> &gr
   return true;
 }
 
+void CommGroupMeta::AddCommGroupMeta(const std::string &group_name, const std::string &backend,
+                                     const std::vector<uint32_t> &rank_list, const uint32_t &local_group_rank,
+                                     const uint32_t &local_group_size) {
+  rank_list_map_.try_emplace(group_name, rank_list);
+  size_map_.try_emplace(group_name, rank_list.size());
+  backend_map_.try_emplace(group_name, backend);
+  local_rank_map_.try_emplace(group_name, local_group_rank);
+  local_size_map_.try_emplace(group_name, local_group_size);
+
+  auto &global_to_group = global_to_group_ranks_map_[group_name];
+  auto &group_to_global = group_to_global_ranks_map_[group_name];
+
+  global_to_group.clear();
+  group_to_global.clear();
+  global_to_group.reserve(rank_list.size());
+  group_to_global.reserve(rank_list.size());
+
+  for (uint32_t group_rank = 0; group_rank < rank_list.size(); ++group_rank) {
+    uint32_t global_rank = rank_list[group_rank];
+    global_to_group[global_rank] = group_rank;
+    group_to_global[group_rank] = global_rank;
+  }
+
+  // +++shc+++ TESTING
+  auto rank_list_map_0 = CommGroupMeta::instance()->rank_list_map();
+  auto size_map_0 = CommGroupMeta::instance()->size_map();
+  auto local_rank_map_0 = CommGroupMeta::instance()->local_rank_map();
+  auto local_size_map_0 = CommGroupMeta::instance()->local_size_map();
+  auto backend_map_0 = CommGroupMeta::instance()->backend_map();
+  auto global_to_group_ranks_map_0 = CommGroupMeta::instance()->global_to_group_ranks_map();
+  auto group_to_global_ranks_map_0 = CommGroupMeta::instance()->group_to_global_ranks_map();
+
+  std::cout << "+++shc+++ rank_list_map +++shc+++ " << std::endl;
+  for (const auto &entry : rank_list_map_0) {
+    std::cout << "  Group: " << entry.first << ", Ranks: ";
+    for (uint32_t rank : entry.second) {
+      std::cout << rank << " ";
+    }
+    std::cout << std::endl;
+  }
+  std::cout << "+++shc+++ rank_list_done +++shc+++ " << std::endl;
+
+  std::cout << "+++shc+++ size_map +++shc+++ " << std::endl;
+  for (const auto &entry : size_map_0) {
+    std::cout << "  Group: " << entry.first << ", Size: " << entry.second << std::endl;
+  }
+  std::cout << "+++shc+++ size_map +++shc+++ " << std::endl;
+
+  std::cout << "+++shc+++ local_rank_map +++shc+++ " << std::endl;
+  for (const auto &entry : local_rank_map_0) {
+    std::cout << "  Group: " << entry.first << ", Local Rank: " << entry.second << std::endl;
+  }
+  std::cout << "+++shc+++ local_rank_map +++shc+++ " << std::endl;
+
+  std::cout << "+++shc+++ local_size_map +++shc+++ " << std::endl;
+  for (const auto &entry : local_size_map_0) {
+    std::cout << "  Group: " << entry.first << ", Local Size: " << entry.second << std::endl;
+  }
+  std::cout << "+++shc+++ local_size_map +++shc+++ " << std::endl;
+
+  std::cout << "+++shc+++ backend_map +++shc+++ " << std::endl;
+  for (const auto &entry : backend_map_0) {
+    std::cout << "  Group: " << entry.first << ", Backend: " << entry.second << std::endl;
+  }
+  std::cout << "+++shc+++ backend_map +++shc+++ " << std::endl;
+
+  std::cout << "+++shc+++ global_to_group_ranks_map +++shc+++ " << std::endl;
+  for (const auto &group_entry : global_to_group_ranks_map_0) {
+    std::cout << "  Group: " << group_entry.first << std::endl;
+    for (const auto &rank_entry : group_entry.second) {
+      std::cout << "    Global Rank: " << rank_entry.first << ", Group Rank: " << rank_entry.second << std::endl;
+    }
+  }
+  std::cout << "+++shc+++ global_to_group_ranks_map +++shc+++ " << std::endl;
+
+  std::cout << "+++shc+++ group_to_global_ranks_map:" << std::endl;
+  for (const auto &group_entry : group_to_global_ranks_map_0) {
+    std::cout << "  Group: " << group_entry.first << std::endl;
+    for (const auto &rank_entry : group_entry.second) {
+      std::cout << "    Group Rank: " << rank_entry.first << ", Global Rank: " << rank_entry.second << std::endl;
+    }
+  }
+  std::cout << "+++shc+++ group_to_global_ranks_map +++shc+++ " << std::endl;
+}
+
+void CommGroupMeta::RemoveCommGroupMeta(const std::string &group_name) {
+  rank_list_map_.erase(group_name);
+  size_map_.erase(group_name);
+  backend_map_.erase(group_name);
+  local_rank_map_.erase(group_name);
+  local_size_map_.erase(group_name);
+  global_to_group_ranks_map_.erase(group_name);
+  group_to_global_ranks_map_.erase(group_name);
+}
+
 bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
-                                                 const std::vector<uint32_t> &group_ranks, const GroupOptions &config) {
+                                                 const std::vector<uint32_t> &group_ranks, std::string backend,
+                                                 const GroupOptions &config) {
   PROF_START(distributed_create_group);
-  MS_LOG(INFO) << "Start to create communication group: " << group_name << " " << group_ranks
-               << ", async: " << config.async;
+  if (backend == "undefined") {
+    backend = default_backend_;
+  }
+
+  if (available_backends_.find(backend) == available_backends_.end()) {
+    MS_LOG(ERROR) << "Communication backend: " << backend << " for group: " + group_name + " is not registered.";
+    return false;
+  }
+
+  MS_LOG(WARNING) << "Start to create communication group: " << group_name << " " << group_ranks
+                  << ", backend: " << backend << ", async: " << config.async;
   if (std::find(group_ranks.begin(), group_ranks.end(), global_rank_id_) == group_ranks.end()) {
     MS_LOG(WARNING) << "This rank: " << global_rank_id_ << " is not in the group ranks: " << group_ranks
                     << ". This may cause some exception when initializing the group.";
   }
-  if (group_map_.count(group_name) == 0) {
+  if (CommGroupMeta::instance()->rank_list_map().count(group_name) == 0) {
     (void)group_infos_.emplace_back(std::make_pair(group_name, group_ranks));
   }
-  group_map_[group_name] = group_ranks;
 
   // Create simulation communication group.
-  if (!common::GetEnv(kSimulationLevel).empty()) {
-    return CreateSimulationGroup(group_name, group_ranks);
+  if (common::IsSimulation()) {
+    return CreateSimulationGroup(group_name, group_ranks, backend);
   }
 
-  MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
   if (!need_host_collective_) {
+    MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
     RETURN_IF_FALSE_WITH_LOG(device_comm_lib_instance_->CreateDeviceCommunicationGroup(group_name, group_ranks),
                              "Failed to create device communication group " + group_name);
     return true;
@@ -339,20 +503,27 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
   uint32_t local_group_size = 0;
   RETURN_IF_FALSE_WITH_LOG(GetLocalGroupRankAndSize(group_ranks, &local_group_rank, &local_group_size),
                            "GetLocalGroupRankAndSize failed for group " + group_name);
-  MS_EXCEPTION_IF_NULL(host_comm_lib_instance_);
-  // Step 1: Create communication group on host side.
-  PROF_START(CreateCommunicationGroupOnHostSide);
-  RETURN_IF_FALSE_WITH_LOG(host_comm_lib_instance_->CreateCommunicationGroup(group_name, group_ranks, local_group_rank,
-                                                                             local_group_size, config),
-                           "Failed to create host communication group" + group_name);
-  PROF_END(CreateCommunicationGroupOnHostSide);
 
-  // Step 2: Create communication group on device side.
-  PROF_START(CreateCommunicationGroupOnDeviceSide);
-  RETURN_IF_FALSE_WITH_LOG(device_comm_lib_instance_->CreateCommunicationGroup(
-                             group_name, group_ranks, local_group_rank, local_group_size, config),
-                           "Failed to create device communication group" + group_name);
-  PROF_END(CreateCommunicationGroupOnDeviceSide);
+  PROF_START(CreateCommunicationGroupObject);
+  if (IsHostBackend(backend)) {
+    // If the communication backend is specified as 'mccl' or 'mpi', use host_comm_lib_instance_ to create a
+    // host-related communication group. This process involves only the CPU.
+    MS_EXCEPTION_IF_NULL(host_comm_lib_instance_);
+    RETURN_IF_FALSE_WITH_LOG(host_comm_lib_instance_->CreateCommunicationGroup(
+                               group_name, group_ranks, local_group_rank, local_group_size, config),
+                             "Failed to create host communication group" + group_name);
+  } else {
+    // Otherwise, use device_comm_lib_instance_ to create a device-related communication group. This process involves
+    // the accelerators on the machine, such as Ascend(hccl, lccl...) or GPU(nccl).
+    MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
+    RETURN_IF_FALSE_WITH_LOG(device_comm_lib_instance_->CreateCommunicationGroup(
+                               group_name, group_ranks, local_group_rank, local_group_size, config),
+                             "Failed to create device communication group" + group_name);
+  }
+  PROF_END(CreateCommunicationGroupObject);
+
+  // Record and save communication group's metadata.
+  CommGroupMeta::instance()->AddCommGroupMeta(group_name, backend, group_ranks, local_group_rank, local_group_size);
 
   // save pipeline parallel local rank for silent check
   if (group_name.find(kPipelineGroupNamePrefix) == 0) {
@@ -366,9 +537,16 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
     }
   }
 
+  if (IsHostBackend(backend)) {
+    MS_LOG(INFO) << "Begin to Create mccl group " << group_name;
+    PROF_END(distributed_create_group);
+    return true;
+  }
+
   if (config.async) {
     // If this is in async manner, it's user's duty to call SubmitCreateDeviceCommTask and join the result.
     MS_LOG(WARNING) << "This group's communicator is async created " << group_name;
+    PROF_END(distributed_create_group);
     return true;
   } else {
     // To ensure the initialization order of async and sync created communicators, we invoke submit and wait methods
@@ -384,30 +562,25 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
   return true;
 }
 
-bool CollectiveManager::DestroyDeviceSideCommunicationGroup(const std::string &group_name) {
-  MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
-  if (!need_host_collective_ || !common::GetEnv(kSimulationLevel).empty()) {
-    RETURN_IF_FALSE_WITH_LOG(device_comm_lib_instance_->DestroyDeviceCommunicationGroup(group_name),
-                             "Failed to destroy device communication group " + group_name);
-    return true;
-  }
-  RETURN_IF_FALSE_WITH_LOG(device_comm_lib_instance_->DestroyCommunicationGroup(group_name),
-                           "Failed to destroy device communication group " + group_name);
-  return true;
-}
-
 bool CollectiveManager::DestroyCommunicationGroup(const std::string &group_name) {
-  MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
-  if (!need_host_collective_ || !common::GetEnv(kSimulationLevel).empty()) {
+  if (!need_host_collective_) {
+    MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
     RETURN_IF_FALSE_WITH_LOG(device_comm_lib_instance_->DestroyDeviceCommunicationGroup(group_name),
                              "Failed to destroy device communication group " + group_name);
     return true;
   }
-  MS_EXCEPTION_IF_NULL(host_comm_lib_instance_);
-  RETURN_IF_FALSE_WITH_LOG(host_comm_lib_instance_->DestroyCommunicationGroup(group_name),
-                           "Failed to destroy host communication group " + group_name);
-  RETURN_IF_FALSE_WITH_LOG(device_comm_lib_instance_->DestroyCommunicationGroup(group_name),
-                           "Failed to destroy device communication group " + group_name);
+
+  std::string backend = CommGroupMeta::instance()->backend_map()[group_name];
+  if (common::IsSimulation() || !IsHostBackend(backend)) {
+    MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
+    RETURN_IF_FALSE_WITH_LOG(device_comm_lib_instance_->DestroyCommunicationGroup(group_name),
+                             "Failed to destroy device communication group " + group_name);
+  } else {
+    MS_EXCEPTION_IF_NULL(host_comm_lib_instance_);
+    RETURN_IF_FALSE_WITH_LOG(host_comm_lib_instance_->DestroyCommunicationGroup(group_name),
+                             "Failed to destroy host communication group " + group_name);
+  }
+  CommGroupMeta::instance()->RemoveCommGroupMeta(group_name);
   return true;
 }
 
@@ -421,7 +594,7 @@ std::string CollectiveManager::GetCommName(const std::string &group_name) {
   if (!WaitCommInitDone(group_name)) {
     MS_LOG(EXCEPTION) << "The communucation group " << group_name << " is not successfully initialized.";
   }
-  if (!common::GetEnv(kSimulationLevel).empty()) {
+  if (common::IsSimulation()) {
     MS_EXCEPTION_IF_NULL(dummy_comm_lib_instance_);
     return dummy_comm_lib_instance_->CommName(group_name);
   }
@@ -431,58 +604,113 @@ std::string CollectiveManager::GetCommName(const std::string &group_name) {
 
 uint32_t CollectiveManager::GetRankId(const std::string &group_name) {
   BY_PASS_SCHED_RANK_ID;
-  if (comm_lib_instance_ == nullptr) {
+  if (!inited_.load()) {
     MS_LOG(DEBUG) << "Distributed module is not initialized, return 0 as rank id.";
     return kIndex0;
   }
-  return comm_lib_instance_->GetRankId(group_name);
+
+  if (!need_host_collective_) {
+    return comm_lib_instance_->GetRankId(group_name);
+  }
+
+  auto global_to_group_ranks_map = CommGroupMeta::instance()->global_to_group_ranks_map();
+  CHECK_RET(global_to_group_ranks_map.count(group_name) != 0, true, "The group " + group_name + " does not exist.");
+  CHECK_RET((global_to_group_ranks_map[group_name].count(global_rank_id_) != 0), true,
+            "Group " + group_name + " doesn't contain the global rank " + std::to_string(global_rank_id_));
+  return global_to_group_ranks_map[group_name][global_rank_id_];
 }
 
 uint32_t CollectiveManager::GetGroupSize(const std::string &group_name) {
   BY_PASS_SCHED_RANK_SIZE;
-  if (comm_lib_instance_ == nullptr) {
+  if (!inited_.load()) {
     MS_LOG(DEBUG) << "Distributed module is not initialized, return 1 as group size.";
     return kSizeOne;
   }
-  return comm_lib_instance_->GetGroupSize(group_name);
+
+  if (!need_host_collective_) {
+    return comm_lib_instance_->GetGroupSize(group_name);
+  }
+
+  auto size_map = CommGroupMeta::instance()->size_map();
+  CHECK_RET(size_map.count(group_name) != 0, true, "The group " + group_name + " does not exist.");
+  return size_map[group_name];
 }
 
 uint32_t CollectiveManager::GetLocalRankId(const std::string &group_name) {
   BY_PASS_SCHED_RANK_ID;
-  if (comm_lib_instance_ == nullptr) {
+  if (!inited_.load()) {
     MS_LOG(DEBUG) << "Distributed module is not initialized, return 0 as local rank id.";
     return kIndex0;
   }
-  return comm_lib_instance_->GetLocalRankId(group_name);
+
+  if (!need_host_collective_) {
+    return comm_lib_instance_->GetLocalRankId(group_name);
+  }
+
+  auto local_rank_map = CommGroupMeta::instance()->local_rank_map();
+  CHECK_RET(local_rank_map.count(group_name) != 0, true, "The group " + group_name + " does not exist.");
+  CHECK_RET((local_rank_map[group_name] != UINT32_MAX), true, "Invalid local_rank_id set for group " + group_name);
+  return local_rank_map[group_name];
 }
 
 uint32_t CollectiveManager::GetLocalGroupSize(const std::string &group_name) {
   BY_PASS_SCHED_RANK_SIZE;
-  if (comm_lib_instance_ == nullptr) {
+  if (!inited_.load()) {
     MS_LOG(DEBUG) << "Distributed module is not initialized, return 1 as group size.";
     return kSizeOne;
   }
-  return comm_lib_instance_->GetLocalGroupSize(group_name);
+
+  if (!need_host_collective_) {
+    return comm_lib_instance_->GetLocalGroupSize(group_name);
+  }
+
+  auto local_size_map = CommGroupMeta::instance()->local_size_map();
+  CHECK_RET(local_size_map.count(group_name) != 0, true, "The group " + group_name + " does not exist.");
+  return local_size_map[group_name];
 }
 
 uint32_t CollectiveManager::GetWorldRankFromGroupRank(const std::string &group_name, uint32_t local_rank) {
   BY_PASS_SCHED_RANK_ID;
-  MS_EXCEPTION_IF_NULL(comm_lib_instance_);
-  return comm_lib_instance_->GetWorldRankFromGroupRank(group_name, local_rank);
+
+  if (!need_host_collective_) {
+    MS_EXCEPTION_IF_NULL(comm_lib_instance_);
+    return comm_lib_instance_->GetWorldRankFromGroupRank(group_name, local_rank);
+  }
+
+  auto group_to_global_ranks_map = CommGroupMeta::instance()->group_to_global_ranks_map();
+  CHECK_RET(group_to_global_ranks_map.count(group_name) != 0, true, "The group " + group_name + " does not exist.");
+  CHECK_RET((group_to_global_ranks_map[group_name].count(local_rank) != 0), true,
+            "Group " + group_name + " doesn't contain the group rank " + std::to_string(local_rank));
+  return group_to_global_ranks_map[group_name][local_rank];
 }
 
 uint32_t CollectiveManager::GetGroupRankFromWorldRank(uint32_t global_rank, const std::string &group_name) {
   BY_PASS_SCHED_RANK_ID;
-  MS_EXCEPTION_IF_NULL(comm_lib_instance_);
-  return comm_lib_instance_->GetGroupRankFromWorldRank(global_rank, group_name);
+
+  if (!need_host_collective_) {
+    MS_EXCEPTION_IF_NULL(comm_lib_instance_);
+    return comm_lib_instance_->GetGroupRankFromWorldRank(global_rank, group_name);
+  }
+
+  auto global_to_group_ranks_map = CommGroupMeta::instance()->global_to_group_ranks_map();
+  CHECK_RET(global_to_group_ranks_map.count(group_name) != 0, true, "The group " + group_name + " does not exist.");
+  CHECK_RET((global_to_group_ranks_map[group_name].count(global_rank) != 0), true,
+            "Group " + group_name + " doesn't contain the global rank " + std::to_string(global_rank));
+  return global_to_group_ranks_map[group_name][global_rank];
 }
 
 std::vector<uint32_t> CollectiveManager::GetGroupRanks(const std::string &group_name) {
-  const auto &group = comm_lib_instance_->GetGroup(group_name);
-  if (group == nullptr) {
-    MS_LOG(EXCEPTION) << "Group " << group_name << " doesn't include this rank " << global_rank_id_ << " process.";
+  if (!need_host_collective_) {
+    const auto &group = comm_lib_instance_->GetGroup(group_name);
+    if (group == nullptr) {
+      MS_LOG(EXCEPTION) << "Group " << group_name << " doesn't include this rank " << global_rank_id_ << " process.";
+    }
+    return group->group_ranks();
   }
-  return group->group_ranks();
+
+  auto rank_list_map = CommGroupMeta::instance()->rank_list_map();
+  CHECK_RET(rank_list_map.count(group_name) != 0, true, "The group " + group_name + " does not exist.");
+  return rank_list_map[group_name];
 }
 
 bool CollectiveManager::Finalize() {
@@ -490,7 +718,7 @@ bool CollectiveManager::Finalize() {
     return true;
   }
 
-  if (!common::GetEnv(kSimulationLevel).empty() || dummy_comm_lib_instance_ != nullptr) {
+  if (common::IsSimulation() || dummy_comm_lib_instance_ != nullptr) {
     return FinalizeDummyCommLib();
   }
 
@@ -532,9 +760,10 @@ bool CollectiveManager::Finalize() {
     comm_lib_instance_ = nullptr;
     local_rank_id_ = 0;
     local_rank_size_ = 1;
+    default_backend_ = "undefined";
+    available_backends_.clear();
     group_infos_.clear();
     inited_groups_.clear();
-    group_map_.clear();
     while (!init_comm_task_queue_.empty()) {
       init_comm_task_queue_.pop();
     }
@@ -553,26 +782,15 @@ bool CollectiveManager::Finalize() {
   return ret;
 }
 
-void CollectiveManager::set_global_rank_id(uint32_t global_rank_id) { global_rank_id_ = global_rank_id; }
-
-void CollectiveManager::set_global_rank_size(uint32_t global_rank_size) { global_rank_size_ = global_rank_size; }
-
-uint32_t CollectiveManager::global_rank_id() const { return global_rank_id_; }
-
-uint32_t CollectiveManager::global_rank_size() const { return global_rank_size_; }
-
-uint32_t CollectiveManager::local_rank_id() const { return local_rank_id_; }
-
-uint32_t CollectiveManager::local_rank_size() const { return local_rank_size_; }
-
 bool CollectiveManager::InitHostCommlib() {
   device::DeviceContextKey host_key = {device::DeviceType::kCPU, 0};
   host_ctx_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
   MS_EXCEPTION_IF_NULL(host_ctx_);
+  host_ctx_->Initialize();
+
   MS_EXCEPTION_IF_NULL(host_ctx_->device_res_manager_);
   RETURN_IF_FALSE_WITH_LOG(host_ctx_->device_res_manager_->LoadCollectiveCommLib(),
                            "Failed to load communication library on the host side.");
-
   host_comm_lib_instance_ = host_ctx_->device_res_manager_->collective_comm_lib();
   MS_EXCEPTION_IF_NULL(host_comm_lib_instance_);
 
@@ -583,10 +801,6 @@ bool CollectiveManager::InitHostCommlib() {
   RETURN_IF_FALSE_WITH_LOG(host_comm_lib_instance_->Initialize(global_rank_id_, global_rank_size_),
                            "Failed to initialize communication library on host side.");
 
-  if (!global_group_ranks_.empty()) {
-    global_group_ranks_.clear();
-  }
-
   // Reassign 'global_rank_id_' and 'global_rank_size_'. Generate global communication group ranks.
   global_rank_id_ = host_comm_lib_instance_->global_rank_id();
   global_rank_size_ = host_comm_lib_instance_->global_rank_size();
@@ -594,23 +808,26 @@ bool CollectiveManager::InitHostCommlib() {
     global_group_ranks_.push_back(i);
   }
 
-  // Create world group on host side for AllGather operation of host name while assigning local rank.
-  host_global_group_name_ = host_comm_lib_instance_->global_group_name();
-  RETURN_IF_FALSE_WITH_LOG(
-    host_comm_lib_instance_->CreateCommunicationGroup(host_global_group_name_, global_group_ranks_, 0, 0),
-    "Failed to create host communication group " + host_global_group_name_);
+  std::set<std::string> comm_backend_set = host_ctx_->device_res_manager_->comm_backend();
+  available_backends_.insert(comm_backend_set.begin(), comm_backend_set.end());
+
   MS_LOG(INFO) << "Communication library on host side is successfully initialized. Global rank id: " << global_rank_id_
                << ", global rank size: " << global_rank_size_;
   return true;
 }
 
-bool CollectiveManager::InitDeviceCommLib() {
+bool CollectiveManager::InitDeviceCommLib(const std::string &backend) {
   std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   uint32_t device_id = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  // +++shc+++ ???not necessary???
   // If library on device side is not supported, replace it with host library.
-  if (!device_lib_supported_) {
+  // if (!device_lib_supported_) {
+  //   device_type = kCPUDevice;
+  // }
+  if (IsHostBackend(backend)) {
     device_type = kCPUDevice;
   }
+
   device::DeviceContextKey device_key = {device::GetDeviceTypeByName(device_type), device_id};
   device_ctx_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(device_key);
   MS_EXCEPTION_IF_NULL(device_ctx_);
@@ -626,10 +843,14 @@ bool CollectiveManager::InitDeviceCommLib() {
   MS_LOG(INFO) << "Start initializing communication library on device side...";
   RETURN_IF_FALSE_WITH_LOG(device_comm_lib_instance_->Initialize(global_rank_id_, global_rank_size_, device_id),
                            "Failed to initialize communication library on device side.");
+
   if (DistributedMeta::GetInstance()->enable_cross_cluster()) {
     MS_LOG(WARNING) << "Set helper for CCOOL collective communication.";
     device_comm_lib_instance_->SetHelperCommLib(host_comm_lib_instance_);
   }
+
+  std::set<std::string> comm_backend_set = device_ctx_->device_res_manager_->comm_backend();
+  available_backends_.insert(comm_backend_set.begin(), comm_backend_set.end());
   MS_LOG(INFO) << "Communication library on device side is successfully initialized.";
   return true;
 }
@@ -815,8 +1036,8 @@ bool CollectiveManager::AssignLocalRank() {
 
   // Need to reset local_rank_id_(device id) if it's set by user.
   SetDeviceIDEnvByRuntimeConf();
-  host_comm_lib_instance_->SetLocalGroupRank(host_comm_lib_instance_->global_group_name(), local_rank_id_);
-  host_comm_lib_instance_->SetLocalGroupSize(host_comm_lib_instance_->global_group_name(), local_group_size);
+  // host_comm_lib_instance_->SetLocalGroupRank(host_comm_lib_instance_->global_group_name(), local_rank_id_);
+  // host_comm_lib_instance_->SetLocalGroupSize(host_comm_lib_instance_->global_group_name(), local_group_size);
   local_rank_size_ = local_group_size;
 
   MS_LOG(INFO) << "The local rank id assigned for this process is " << local_rank_id_;
@@ -846,15 +1067,17 @@ bool CollectiveManager::AssignLocalRank() {
   return true;
 }
 
-bool CollectiveManager::CreateSimulationGroup(const std::string &group_name, const std::vector<uint32_t> &group_ranks) {
-  // Set local group size to 8 in simulation mode.
-  uint32_t local_rank_size = kDefaultLocalRankSize;
+bool CollectiveManager::CreateSimulationGroup(const std::string &group_name, const std::vector<uint32_t> &group_ranks,
+                                              const std::string &backend) {
+  uint32_t local_rank_size = local_rank_size_;
   uint32_t local_rank = global_rank_id_ % local_rank_size;
   MS_LOG(WARNING) << "Create dummy communication group with group name: " << group_name
                   << ", group ranks: " << group_ranks << ". Real group size: 1.";
   RETURN_IF_FALSE_WITH_LOG(
     dummy_comm_lib_instance_->CreateCommunicationGroup(group_name, group_ranks, local_rank, local_rank_size),
     "Failed to create dummy communication group " + group_name);
+
+  CommGroupMeta::instance()->AddCommGroupMeta(group_name, backend, group_ranks, local_rank, local_rank_size);
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -956,12 +1179,8 @@ void CollectiveManager::SetGlobalCommInfo(CommunicationGroupPtr group, const std
 bool CollectiveManager::CreateDeviceCommunicator(const std::string &group_name, const int32_t buffsize) {
   MS_LOG(INFO) << "Create device communicator for " << group_name;
   MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
-  CommunicationGroupPtr group = device_comm_lib_instance_->GetGroup(group_name);
-  bool is_mccl = group_name.compare(kIndex0, kSizeFour, kPlatFormMccl) == 0;
-  if (is_mccl) {
-    group = host_comm_lib_instance_->GetGroup(group_name);
-    MS_LOG(INFO) << "Begin to Create mccl group " << group_name;
-  }
+  CommunicationGroupPtr group;
+  group = device_comm_lib_instance_->GetGroup(group_name);
   MS_EXCEPTION_IF_NULL(group);
 
   SetGlobalCommInfo(group, group_name);
@@ -971,7 +1190,7 @@ bool CollectiveManager::CreateDeviceCommunicator(const std::string &group_name, 
   bool use_cross_cluster = DistributedMeta::GetInstance()->enable_cross_cluster();
   bool ret = false;
   void *root_info;
-  if (!is_mccl && (!use_ranktable || use_cross_cluster)) {
+  if (!use_ranktable || use_cross_cluster) {
     size_t root_info_size = 0;
     PROF_START(GenerateRootInfo);
     root_info = group->GenerateRootInfo(&root_info_size);
@@ -1000,7 +1219,8 @@ bool CollectiveManager::CreateDeviceCommunicator(const std::string &group_name, 
   // Step 2: Initialize communication group on the device side.
   std::function<bool()> init_device_comm_group_func = [&, this]() {
     MS_EXCEPTION_IF_NULL(device_ctx_);
-    device_ctx_->Initialize();
+    // +++shc+++ NOTE: not ???necessary???
+    // device_ctx_->Initialize();
     return group->Initialize(root_info);
   };
   MS_LOG(WARNING) << "Begin initialize communication group on the device side: " << group_name;
@@ -1043,24 +1263,28 @@ bool CollectiveManager::IsAsyncInitGlobalComm() {
   // manner.
   // 4.This is NOT simulation.
   // 5.This NOT using mpirun. OpenMPI has hanging issues when invoking its interfaces in multiple threads.
-  // 6.This is Ascend platform. For early version, we only support to create global comm group for Ascend by default.
+  // 6.This NOT 'mccl' or 'mpi' communication backend. Host-side collective communication groups are not required to
+  // initialize accelerator's communicators.
+  // 7.This is Ascend platform. For early version, we only support to create global comm group for Ascend by default.
   // Otherwise user should control whether using async manner.
   const auto &is_async_str = common::GetConfigValue(runtime::kRuntimeConf, runtime::kRuntimeAsyncInitComm);
   bool async_conf = (is_async_str != "false" && is_async_str != "False");
   bool is_graph = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode;
   bool use_rank_table = !common::GetEnv("RANK_TABLE_FILE").empty();
-  bool simulation = !common::GetEnv(kSimulationLevel).empty();
   bool use_mpi = common::UseMPI();
+  bool is_host_backend = IsHostBackend(default_backend_);
   bool is_ascend = (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
-  bool result = (async_conf && is_graph && !use_rank_table && !simulation && !use_mpi && is_ascend);
+  bool result =
+    (async_conf && is_graph && !use_rank_table && !common::IsSimulation() && !use_mpi && !is_host_backend && is_ascend);
   MS_LOG(INFO) << "Async initialize global comm: " << result << ". async_conf: " << async_conf
-               << ", is_graph: " << is_graph << ", use_rank_table: " << use_rank_table << ", simulation: " << simulation
-               << ", use_mpi: " << use_mpi << ", is_ascend: " << is_ascend;
+               << ", is_graph: " << is_graph << ", use_rank_table: " << use_rank_table
+               << ", simulation: " << common::IsSimulation() << ", use_mpi: " << use_mpi
+               << ", is_host_backend: " << is_host_backend << ", is_ascend: " << is_ascend;
   return result;
 }
 
 bool CollectiveManager::WaitAllCommInitDone() {
-  if (!common::GetEnv(kSimulationLevel).empty()) {
+  if (common::IsSimulation()) {
     MS_LOG(INFO) << "This is dry run, no need to wait for communciators init done";
     return true;
   }
@@ -1081,8 +1305,15 @@ bool CollectiveManager::WaitAllCommInitDone() {
 }
 
 bool CollectiveManager::WaitCommInitDone(const std::string &group_name) {
-  if (!common::GetEnv(kSimulationLevel).empty()) {
+  if (common::IsSimulation()) {
     MS_LOG(INFO) << "This is dry run, no need to wait for communciator init done for " << group_name;
+    return true;
+  }
+
+  std::string backend = CommGroupMeta::instance()->backend_map()[group_name];
+  if (IsHostBackend(backend)) {
+    MS_LOG(INFO) << "This is communication backend: " << backend << ", no need to wait for communciator init done for "
+                 << group_name;
     return true;
   }
 

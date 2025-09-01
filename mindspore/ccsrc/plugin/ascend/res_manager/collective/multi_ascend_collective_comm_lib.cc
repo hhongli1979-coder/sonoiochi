@@ -17,6 +17,7 @@
 #include "plugin/ascend/res_manager/collective/multi_ascend_collective_comm_lib.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "plugin/ascend/res_manager/hal_manager/ascend_hal_manager.h"
+#include "plugin/ascend/res_manager/ascend_res_manager.h"
 #include "kernel/ascend/dvm/kernel_mod_impl/dvm_comm_info.h"
 
 namespace mindspore {
@@ -36,6 +37,16 @@ std::string GetCurrentDir() {
 #else
   return "";
 #endif
+}
+
+device::DeviceContext *GetDeviceCtx() {
+  const auto &device_name = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+    {device::GetDeviceTypeByName(device_name), MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+  MS_EXCEPTION_IF_NULL(device_ctx);
+
+  device_ctx->Initialize();
+  return device_ctx;
 }
 
 MultiAscendCollectiveCommLib &MultiAscendCollectiveCommLib::GetInstance() {
@@ -66,6 +77,7 @@ bool MultiAscendCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t glo
   if (initialized_) {
     return true;
   }
+  device::DeviceContext *device_ctx = GetDeviceCtx();
 #ifdef ENABLE_INTERNAL_KERNELS
   if (device::ascend::AscendHalManager::GetInstance().EnableLccl()) {
     std::string lowlatency_comm_lib_name = GetCurrentDir() + "/ascend/liblowlatency_collective.so";
@@ -81,6 +93,7 @@ bool MultiAscendCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t glo
     auto instance_func = DlsymFuncObj(lowlatency_communication_lib_instance, collective_comm_lib_handle);
     lowlatency_collective_comm_lib_ = instance_func();
     MS_EXCEPTION_IF_NULL(lowlatency_collective_comm_lib_);
+    device_ctx->device_res_manager_->add_comm_backend(ascend::GetNameByCommBackend(ascend::CommBackend::kLCCL));
     MS_LOG(WARNING) << "Loading LCCL because env MS_ENABLE_LCCL is set to on. Pay attention that LCCL only supports "
                        "communication group within single node in KernelByKernel for now.";
     RETURN_IF_FALSE_WITH_LOG(lowlatency_collective_comm_lib_->Initialize(global_rank, global_rank_size, local_rank_id),
@@ -91,10 +104,12 @@ bool MultiAscendCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t glo
   if (graphkernel::EnableDvmComm()) {
     dvm_collective_comm_lib_ = &DvmCollectiveCommLib::GetInstance();
     MS_EXCEPTION_IF_NULL(dvm_collective_comm_lib_);
+    device_ctx->device_res_manager_->add_comm_backend(ascend::GetNameByCommBackend(ascend::CommBackend::kDVM));
     dvm_collective_comm_lib_->Initialize(global_rank, global_rank_size, local_rank_id);
   }
   ascend_collective_comm_lib_ = &AscendCollectiveCommLib::GetInstance();
   MS_EXCEPTION_IF_NULL(ascend_collective_comm_lib_);
+  device_ctx->device_res_manager_->add_comm_backend(ascend::GetNameByCommBackend(ascend::CommBackend::kHCCL));
   RETURN_IF_FALSE_WITH_LOG(ascend_collective_comm_lib_->Initialize(global_rank, global_rank_size, local_rank_id),
                            "Failed to initialize HCCL.");
   MS_LOG(INFO) << "Successfully initialize HCCL.";

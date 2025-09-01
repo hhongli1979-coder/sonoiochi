@@ -69,6 +69,13 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
+const std::string &GetNameByCommBackend(const ascend::CommBackend &backend) {
+  auto iter = comm_backend_to_name_map.find(backend);
+  if (iter == comm_backend_to_name_map.end()) {
+    MS_LOG(EXCEPTION) << "Illegal communication backend: " << backend;
+  }
+  return iter->second;
+}
 namespace {
 constexpr uint32_t kDefaultHcclExecTimeout = 1800;
 
@@ -1274,6 +1281,7 @@ bool AscendResManager::LoadCollectiveCommLib() {
   if (DistributedMeta::GetInstance()->enable_cross_cluster()) {
     collective_comm_lib_ = &CcoolCollectiveCommLib::GetInstance();
     MS_EXCEPTION_IF_NULL(collective_comm_lib_);
+    comm_backend_.insert(GetNameByCommBackend(CommBackend::kCCOOl));
     MS_LOG(INFO) << "Loading CCOOL collective library successfully.";
     return true;
   }

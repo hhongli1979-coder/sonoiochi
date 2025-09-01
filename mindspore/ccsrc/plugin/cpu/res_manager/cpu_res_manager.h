@@ -26,6 +26,10 @@
 namespace mindspore {
 namespace device {
 namespace cpu {
+enum class CommBackend { kUNDEFINED = 0, kMCCL = 1, kMPI = 2, kCommBackendEnd };
+const std::map<CommBackend, std::string> comm_backend_to_name_map = {
+  {CommBackend::kUNDEFINED, "undefined"}, {CommBackend::kMCCL, "mccl"}, {CommBackend::kMPI, "mpi"}};
+MS_CORE_API const std::string &GetNameByCommBackend(const CommBackend &type);
 class CPUResManager : public DeviceResManager {
  public:
   CPUResManager() { Initialize(); }
@@ -64,7 +68,8 @@ class CPUResManager : public DeviceResManager {
   void FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
                        const std::vector<size_t> &keep_addr_sizes) const override;
   bool LoadCollectiveCommLib() override;
-  CollectiveCommunicationLib *collective_comm_lib() const override;
+  CollectiveCommunicationLib *collective_comm_lib() const override { return collective_comm_lib_; }
+  std::set<std::string> comm_backend() const override { return comm_backend_; }
 
  private:
   std::shared_ptr<CPUMemoryManager> mem_manager_{nullptr};

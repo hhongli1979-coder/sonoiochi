@@ -35,7 +35,7 @@ void DistCommBarrierCPUCustomize(const std::shared_ptr<OpRunner> &op, const Stri
 #if defined(__linux__) && defined(WITH_BACKEND)
   MS_LOG(DEBUG) << "Call start";
   const auto &group_str = GetValue<std::string>(group);
-  auto ranks = distributed::collective::CollectiveManager::instance()->GetGroupRanks(group_str).size();
+  auto ranks = distributed::collective::CollectiveManager::instance()->GetGroupSize(group_str);
   TensorPtr input_tensor = tensor::from_vector(ShapeVector(ranks));
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
   op->set_outputs({input_tensor});
