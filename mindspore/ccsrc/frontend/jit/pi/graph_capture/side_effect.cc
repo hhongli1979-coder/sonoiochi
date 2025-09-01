@@ -76,6 +76,29 @@ void SideEffectData::ClearCache() {
   global_cache_.modified_globals_.clear();
 }
 
+void SideEffectData::Track(PyObject *ptr, ValueNode *node) {
+  if (ptr == nullptr) {
+    MS_LOG(INFO) << "Python object is nullptr, track failed.";
+    return;
+  }
+  auto &nodes = id_map_[ptr];
+  if (nodes.empty() || std::find(nodes.begin(), nodes.end(), node) == nodes.end()) {
+    nodes.push_back(node);
+  }
+}
+
+void SideEffectData::UnTrack(PyObject *ptr, ValueNode *node) {
+  if (ptr == nullptr) {
+    MS_LOG(INFO) << "Python object is nullptr, untrack failed.";
+    return;
+  }
+  auto it = id_map_.find(ptr);
+  if (it == id_map_.end()) {
+    return;
+  }
+  it->second.erase(std::remove(it->second.begin(), it->second.end(), node), it->second.end());
+}
+
 SideEffect::CacheResult SideEffect::LoadAttr(ValueNode *src, const std::string &name) const {
   const auto &cache = data_->attr_cache().modified_attrs_;
   if (cache.empty()) {

@@ -552,6 +552,7 @@ TraceVector GuardBuilder::GetTraceClosure(ValueNode *node, bool *succ, int depth
 
 bool Graph::GuardValueNode(ValueNode *node, GuardLevel level) {
   if (node->IsConstantValue()) {
+    MS_LOG(INFO) << "Node is constant value, skip guard. " << node->ToString();
     return true;
   }
   TracePtr tr = this->TraceValueNode(node);

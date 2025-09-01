@@ -249,6 +249,7 @@ class GraphBuilder {
   bool DoGlobalAccess(const Instr &instr);
   bool DoAttrAccess(const Instr &instr);
   ValueNode *HandleGetattr(ValueNode *target_node, const Instr &instr);
+  AbstractWrapperPtr ConvertObjToAnfNodeEx(const py::object &object, ValueNode *node);
   bool DoGetItem(const Instr &instr);
 
   bool DoItemAccess(const Instr &instr);
