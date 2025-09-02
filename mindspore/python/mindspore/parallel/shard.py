@@ -253,11 +253,7 @@ class _DeviceMatrix:
 
         result_ranks = []
         for v in range(device_matrix[dim_index]):
-            new_coord = coord.copy()
-            new_coord[dim_index] = v
-            new_idx = 0
-            for i in range(len(device_matrix)):
-                new_idx += new_coord[i] * strides[i]
+            new_idx = idx - coord[dim_index] * strides[dim_index] + v * strides[dim_index]
 
             result_ranks.append(rank_list[new_idx])
 
