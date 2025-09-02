@@ -36,6 +36,5 @@
 #endif
 #else
 #define DATASET_API __attribute__((visibility("default")))
-#endif  // _MSC_VER
 
 #endif  // MINDSPORE_INCLUDE_API_VISIBLE_H

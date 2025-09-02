@@ -50,7 +50,6 @@ namespace mindspore {
 namespace parallel {
 const std::string GetCNodeOpName(const CNodePtr &cnode) {
   // get the prim name of cnode
-  MS_EXCEPTION_IF_NULL(cnode);
   AnfNodePtr prim_anf_node_ptr = cnode->input(0);
   MS_EXCEPTION_IF_NULL(prim_anf_node_ptr);
   ValueNodePtr prim_anf_node = prim_anf_node_ptr->cast<ValueNodePtr>();

@@ -6,7 +6,7 @@
 /mindspore/ccsrc/backend/ @limingqi107
 /mindspore/ccsrc/backend/common/graph_kernel/ @gaoxiong1
 /mindspore/ccsrc/cluster/ @ZPaC @zhangyinxia
-/mindspore/ccsrc/cmake/ @yanghaoran
+/mindspore/ccsrc/cmake/ @nicholas_yhr
 /mindspore/ccsrc/common/ @limingqi107
 /mindspore/ccsrc/common/pynative/ @chujinjin
 /mindspore/ccsrc/frontend/ @ginfung
