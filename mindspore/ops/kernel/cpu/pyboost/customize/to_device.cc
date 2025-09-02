@@ -23,7 +23,7 @@ namespace kernel {
 namespace pyboost {
 tensor::TensorPtr ToDeviceCPUCustomize(const std::shared_ptr<OpRunner> &op,
                                        const mindspore::tensor::TensorPtr &self_tensor,
-                                       const std::optional<mindspore::Int64ImmPtr> &device,
+                                       const std::optional<mindspore::StringImmPtr> &device,
                                        const std::optional<mindspore::Int64ImmPtr> &dtype,
                                        const mindspore::BoolImmPtr &non_blocking, const mindspore::BoolImmPtr &copy) {
   return ToDeviceCustomize(op, self_tensor, device, dtype, non_blocking, copy);

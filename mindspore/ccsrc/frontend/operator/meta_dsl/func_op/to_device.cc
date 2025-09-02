@@ -17,19 +17,33 @@
 #include "mindspore/ccsrc/frontend/operator/meta_dsl/func_op/to_device.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 
 namespace mindspore::prim {
 BeginFunction(ToDevice, x, device, dtype, non_blocking, copy) {
+  NodePtr current = x;
   const auto &dtype_abs = dtype->abstract();
   MS_EXCEPTION_IF_NULL(dtype_abs);
   auto dtype_value = dtype_abs->BuildValue();
   if (dtype_value->isa<Int64Imm>()) {
     MS_LOG(DEBUG) << "Insert cast for primitive " << prim().get() << " " << prim()->ToString();
-    Return(Call(Prim(Cast), x, dtype));
+    current = Call(Prim(Cast), current, dtype);
   } else {
     MS_LOG(DEBUG) << "No need insert cast for primitive " << prim().get() << " " << prim()->ToString();
-    Return(x);
   }
+
+  const auto &device_abs = device->abstract();
+  MS_EXCEPTION_IF_NULL(device_abs);
+  auto device_value = device_abs->BuildValue();
+  if (device_value->isa<StringImm>()) {
+    MS_LOG(DEBUG) << "Insert MoveTo for primitive " << prim().get() << " " << prim()->ToString();
+    bool non_blocking_value = GetValue<bool>(non_blocking->abstract()->BuildValue());
+    current = Call(Prim(MoveTo), current, device, Value(!non_blocking_value));
+  } else {
+    MS_LOG(DEBUG) << "No need insert MoveTo for primitive " << prim().get() << " " << prim()->ToString();
+  }
+
+  Return(current);
 }
 EndFunction(ToDevice)
 }  // namespace mindspore::prim
