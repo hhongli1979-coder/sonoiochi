@@ -120,12 +120,11 @@ void AddStreamIdByGroup(const AnfNodePtr &node, DeviceResManager *device_res_man
   }
   auto cnode = node->cast<CNodePtr>();
   if (!common::AnfAlgo::HasNodeAttr(kAttrGroup, cnode)) {
-//    if (IsPrimitiveCNode(node, prim::kPrimCopyToRemote)) {
-//      AssignStreamForCopyOut(node);
-//    } else if (IsPrimitiveCNode(node, prim::kPrimCopyToDevice)) {
-//      AssignStreamForCopyIn(node);
-//    } else
-    if (IsPrimitiveCNode(node, prim::kPrimMoveTo)) {
+    if (IsPrimitiveCNode(node, prim::kPrimCopyToRemote)) {
+      AssignStreamForCopyOut(node);
+    } else if (IsPrimitiveCNode(node, prim::kPrimCopyToDevice)) {
+      AssignStreamForCopyIn(node);
+    } else if (IsPrimitiveCNode(node, prim::kPrimMoveTo)) {
       AssignStreamForMoveTo(node);
     } else {
       AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
@@ -202,10 +201,10 @@ void AclStreamAssign::AssignStream(
         AddStreamIdForCommunicationOp(node);
       } else if (IsPrimitiveCNode(node, prim::kPrimMoveTo)) {
         AssignStreamForMoveTo(node);
-//      } else if (IsPrimitiveCNode(node, prim::kPrimCopyToRemote)) {
-//        AssignStreamForCopyOut(node);
-//      } else if (IsPrimitiveCNode(node, prim::kPrimCopyToDevice)) {
-//        AssignStreamForCopyIn(node);
+      } else if (IsPrimitiveCNode(node, prim::kPrimCopyToRemote)) {
+        AssignStreamForCopyOut(node);
+      } else if (IsPrimitiveCNode(node, prim::kPrimCopyToDevice)) {
+        AssignStreamForCopyIn(node);
       } else {
         AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
         common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
@@ -307,6 +306,19 @@ void AclStreamAssign::GenKernelIoExecInfoMap(
       }
     }
   }
+}
+
+std::pair<CNodePtr, CNodePtr> AclStreamAssign::CreateSendReceive(const NotNull<KernelGraphPtr> &kernel_graph,
+                                                                 uint32_t record_stream_id, uint32_t wait_stream_id) {
+  auto &resource_manager = AscendStreamMng::GetInstance();
+  uint32_t event_id = resource_manager.ApplyNewEvent();
+  auto event = resource_manager.ApplyRtEvent();
+  auto event_generate_id = ++event_generate_id_;
+  auto send_node = CreateSendApplyKernel(kernel_graph, event_id, record_stream_id, event_generate_id);
+  common::AnfAlgo::SetNodeAttr(kAttrRecordEvent, MakeValue(reinterpret_cast<uintptr_t>(event)), send_node);
+  auto recv_node = CreateRecvApplyKernel(kernel_graph, event_id, record_stream_id, wait_stream_id, event_generate_id);
+  common::AnfAlgo::SetNodeAttr(kAttrWaitEvent, MakeValue(reinterpret_cast<uintptr_t>(event)), recv_node);
+  return std::pair<CNodePtr, CNodePtr>(send_node, recv_node);
 }
 
 void AclStreamAssign::AddBoundarySendRecvKernel(const NotNull<KernelGraphPtr> &kernel_graph, uint32_t record_stream_id,
