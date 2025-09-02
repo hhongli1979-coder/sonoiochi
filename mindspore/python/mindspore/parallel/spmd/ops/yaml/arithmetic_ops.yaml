@@ -1,0 +1,4 @@
+AssignAdd:
+  dist_op_name: _assign_add_dist_op
+  distributed_op_class: ArithmeticDistributedOp
+  distributed_op_file: parallel_arithmetic
