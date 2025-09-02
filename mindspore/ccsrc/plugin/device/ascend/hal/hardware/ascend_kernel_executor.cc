@@ -1237,6 +1237,17 @@ void ResetNodeIds(const KernelGraphPtr &kernel_graph) {
 }
 
 namespace {
+using UserInfo = std::pair<KernelWithIndex, std::vector<KernelWithIndex>>;
+using UserInfoList = std::vector<UserInfo>;
+using AbsoluteDistance = std::pair<KernelWithIndex, size_t>;
+using AbsoluteDistanceList = std::vector<AbsoluteDistance>;
+using RelativeDistance = std::pair<std::pair<KernelWithIndex, KernelWithIndex>, size_t>;
+using RelativeDistanceList = std::vector<RelativeDistance>;
+using ReplaceInfo = std::pair<KernelWithIndex, std::vector<KernelWithIndex>>;
+using ReplaceInfoList = std::vector<ReplaceInfo>;
+using OffloadInfo = std::pair<KernelWithIndex, ReplaceInfoList>;
+using OffloadInfoList = std::vector<OffloadInfo>;
+
 CNodePtr BuildCopyNode(const KernelGraphPtr &kernel_graph, const AnfNodePtr &data_node, bool D2H) {
   const std::string &prim_name = D2H ? prim::kPrimCopyToRemote->name() : prim::kPrimCopyToDevice->name();
   auto prim = std::make_shared<Primitive>(prim_name);
@@ -1264,7 +1275,8 @@ CNodePtr BuildToDeviceNode(const KernelGraphPtr &kernel_graph, const AnfNodePtr 
 //  return std::any_of(check_list.begin(), check_list.end(), [&name](const auto &e) { return name == e; });
 //}
 
-bool IsValidOffloadNode(const AnfNodePtr &node) {
+bool IsValidOffloadNode(const UserInfo &user_info) {
+  auto node = user_info.first.first;
   MS_EXCEPTION_IF_NULL(node);
 //  if (!IsCheckName(node->fullname_with_scope())) {
 //    return false;
@@ -1276,65 +1288,43 @@ bool IsValidOffloadNode(const AnfNodePtr &node) {
   if (IsOneOfPrimitiveCNode(node, {prim::kPrimMoveTo, prim::kPrimTransposeExtView, prim::kPrimTensorMove})) {
     return false;
   }
-  auto abstract = node->abstract();
-  MS_EXCEPTION_IF_NULL(abstract);
-  if (!abstract->isa<abstract::AbstractTensor>()) {
-    return false;
-  }
   return true;
 }
 
-// 临时寻找user的规避代码，对于make tuple + tuple getitem等类，或者是不在manager内的节点找不到。
-// 后续需要不依赖NodeUsers进行寻找。
-AnfNodeIndexSet CollectNodeUsers(const AnfNodePtr &node, const FuncGraphManagerPtr &mng) {
-  AnfNodeIndexSet ret;
-  for (const auto &e : mng->node_users()[node]) {
-    if (IsOneOfPrimitiveCNode(e.first, {prim::kPrimLoad, prim::kPrimDepend}) && e.second == 1) {
-      const auto &new_set = CollectNodeUsers(e.first, mng);
-      for (const auto &new_e : new_set) {
-        ret.insert(new_e);
+UserInfoList CollectAllNodeUsers(const CNodePtrList &nodes) {
+  UserInfoList user_info_list;
+  for (const CNodePtr &node : nodes) {
+    for (size_t i = 0; i < node->inputs().size(); ++i) {
+      const auto &input = node->input(i);
+      if (input->abstract() == nullptr || !input->abstract()->isa<abstract::AbstractTensor>()) {
+        continue;
+      }
+      const auto &cur_kernel_with_index = common::AnfAlgo::VisitKernelWithReturnType(input, 0, false);
+      if (!cur_kernel_with_index.first->isa<CNode>()) {
+        continue;
+      }
+      auto iter = std::find_if(user_info_list.begin(), user_info_list.end(), [&cur_kernel_with_index](const auto &e) {
+        return cur_kernel_with_index == e.first;
+      });
+      auto cur_user = KernelWithIndex{node, i};
+      if (iter == user_info_list.end()) {
+        auto new_user_info = UserInfo(cur_kernel_with_index, {cur_user});
+        (void)user_info_list.emplace_back(new_user_info);
+      } else {
+        (iter->second).emplace_back(cur_user);
       }
     }
-    ret.insert(e);
   }
-  return ret;
+  return user_info_list;
 }
 
-using UserInfo = std::pair<KernelWithIndex, std::vector<KernelWithIndex>>;
-using UserInfoList = std::vector<UserInfo>;
-
-//UserInfoList CollectAllNodeUsers(const CNodePtrList &nodes) {
-//  UserInfoList user_info_list;
-//  for (const CNodePtr &node : nodes) {
-//    for (size_t i = 0; i < node->inputs().size(); ++i) {
-//      if (node->abstract() == nullptr || !node->abstract()->isa<abstract::AbstractTensor>()) {
-//        continue;
-//      }
-//      const auto &cur_kernel_with_index = common::AnfAlgo::VisitKernelWithReturnType(node, i, false);
-//      auto iter = std::find_if(user_info_list.begin(), user_info_list.end(), [&cur_kernel_with_index](const auto &e) {
-//        return cur_kernel_with_index == e.first;
-//      });
-//      auto cur_user = KernelWithIndex{node, i};
-//      if (iter == user_info_list.end()) {
-//        auto new_user_info = UserInfo(cur_kernel_with_index, {cur_user});
-//        (void)user_info_list.emplace_back(new_user_info);
-//      } else {
-//        (iter->second).emplace_back(cur_user);
-//      }
-//    }
-//  }
-//  return user_info_list;
-//}
-
-using AbsoluteDistance = std::pair<AnfNodePtr, size_t>;
-using AbsoluteDistanceList = std::vector<AbsoluteDistance>;
-
-AbsoluteDistanceList GenerateAbsoluteDistanceList(const AnfNodePtr &node, const AnfNodeIndexSet &node_users,
-                                                  const CNodePtrList &execution_order) {
+AbsoluteDistanceList GenerateAbsoluteDistanceList(const UserInfo &user_info, const CNodePtrList &execution_order) {
+  auto node = user_info.first.first;
   auto node_iter = std::find(execution_order.begin(), execution_order.end(), node);
   MS_EXCEPTION_IF_CHECK_FAIL(node_iter != execution_order.end(), "Failed to find node in execution order.");
   auto node_distance = std::distance(execution_order.begin(), node_iter);
-  AbsoluteDistanceList absolute_distance_list{AbsoluteDistance{node, node_distance}};
+  AbsoluteDistanceList absolute_distance_list{AbsoluteDistance{KernelWithIndex{node, -1}, node_distance}};
+  const auto &node_users = user_info.second;
   for (const auto &node_user : node_users) {
     auto user_node = node_user.first;
     auto node_user_iter = std::find(execution_order.begin(), execution_order.end(), user_node);
@@ -1344,7 +1334,7 @@ AbsoluteDistanceList GenerateAbsoluteDistanceList(const AnfNodePtr &node, const 
       continue;
     }
     size_t absolute_distance = std::distance(execution_order.begin(), node_user_iter);
-    (void)absolute_distance_list.emplace_back(AbsoluteDistance{user_node, absolute_distance});
+    (void)absolute_distance_list.emplace_back(AbsoluteDistance{node_user, absolute_distance});
   }
   std::sort(absolute_distance_list.begin(), absolute_distance_list.end(), [](const auto &e1, const auto &e2) {
     return e1.second < e2.second;
@@ -1352,22 +1342,16 @@ AbsoluteDistanceList GenerateAbsoluteDistanceList(const AnfNodePtr &node, const 
   return absolute_distance_list;
 }
 
-using RelativeDistance = std::pair<std::pair<AnfNodePtr, AnfNodePtr>, size_t>;
-using RelativeDistanceList = std::vector<RelativeDistance>;
-
 RelativeDistanceList GenerateRelativeDistanceList(const AbsoluteDistanceList &absolute_distance_list) {
   RelativeDistanceList relative_distance_list;
   for (size_t i = 1; i < absolute_distance_list.size(); ++i) {
-    std::pair<AnfNodePtr, AnfNodePtr> current_node_pairs{absolute_distance_list[i - 1].first,
-                                                         absolute_distance_list[i].first};
+    std::pair<KernelWithIndex, KernelWithIndex> current_node_pairs{absolute_distance_list[i - 1].first,
+                                                                   absolute_distance_list[i].first};
     int current_distance = absolute_distance_list[i].second - absolute_distance_list[i - 1].second;
     (void)relative_distance_list.emplace_back(RelativeDistance{current_node_pairs, IntToSize(current_distance)});
   }
   return relative_distance_list;
 }
-
-using ReplaceInfo = std::pair<AnfNodePtr, AnfNodePtrList>;
-using ReplaceInfoList = std::vector<ReplaceInfo>;
 
 ReplaceInfoList GenerateReplaceInfoList(const RelativeDistanceList &relative_distance_list) {
   static int select_distance = std::stoi(common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY_SELECT_DISTANCE"));
@@ -1385,32 +1369,27 @@ ReplaceInfoList GenerateReplaceInfoList(const RelativeDistanceList &relative_dis
   // generate replace distance info:
   // ((node2, (node3, node4)), )
   for (size_t i = 0; i < relative_distance_list.size(); ++i) {
-    auto new_need_change_nodes = relative_distance_list[i].first.second;
+    const auto &new_need_change_node = relative_distance_list[i].first.second;
     if (need_offload[i]) {
-      AnfNodePtr upper_bound = relative_distance_list[i].first.first;
-      AnfNodePtrList need_change_nodes = AnfNodePtrList{new_need_change_nodes};
-      replace_info_list.emplace_back(std::pair<AnfNodePtr, AnfNodePtrList>(upper_bound, need_change_nodes));
+      const auto &upper_bound = relative_distance_list[i].first.first;
+      std::vector<KernelWithIndex> need_change_nodes{new_need_change_node};
+      replace_info_list.emplace_back(ReplaceInfo(upper_bound, need_change_nodes));
       continue;
     }
     if (replace_info_list.empty()) {
       continue;
     }
-    (void)replace_info_list.back().second.emplace_back(new_need_change_nodes);
+    (void)replace_info_list.back().second.emplace_back(new_need_change_node);
   }
   MS_EXCEPTION_IF_CHECK_FAIL(!replace_info_list.empty(), "Replace info list should not be empty");
   return replace_info_list;
 }
 
-using OffloadInfo = std::pair<AnfNodePtr, ReplaceInfoList>;
-using OffloadInfoList = std::vector<OffloadInfo>;
-
-std::optional<OffloadInfo> GenerateOffloadInfo(const AnfNodePtr &node, const CNodePtrList &execution_order,
-                                               const FuncGraphManagerPtr &mng) {
-  if (!IsValidOffloadNode(node)) {
+std::optional<OffloadInfo> GenerateOffloadInfo(const UserInfo &user_info, const CNodePtrList &execution_order) {
+  if (!IsValidOffloadNode(user_info)) {
     return std::nullopt;
   }
-  const auto &node_users = CollectNodeUsers(node, mng);
-  const auto &absolute_distance_list = GenerateAbsoluteDistanceList(node, node_users, execution_order);
+  const auto &absolute_distance_list = GenerateAbsoluteDistanceList(user_info, execution_order);
   if (absolute_distance_list.size() == 1) {
     return std::nullopt;
   }
@@ -1419,15 +1398,14 @@ std::optional<OffloadInfo> GenerateOffloadInfo(const AnfNodePtr &node, const CNo
   if (replace_info_list.empty()) {
     return std::nullopt;
   }
-  return OffloadInfo{node, replace_info_list};
+  return OffloadInfo{user_info.first, replace_info_list};
 }
 
-OffloadInfoList GenerateOffloadInfoList(const KernelGraphPtr &kernel_graph) {
+OffloadInfoList GenerateOffloadInfoList(const KernelGraphPtr &kernel_graph, const UserInfoList& user_info_list) {
   const auto &execution_order = kernel_graph->execution_order();
-  auto mng = kernel_graph->manager();
   OffloadInfoList offload_info_list;
-  for (const auto &node : execution_order) {
-    const auto &offload_info_opt = GenerateOffloadInfo(node, execution_order, mng);
+  for (const auto &cur_user_info : user_info_list) {
+    const auto &offload_info_opt = GenerateOffloadInfo(cur_user_info, execution_order);
     if (!offload_info_opt.has_value()) {
       continue;
     }
@@ -1452,38 +1430,45 @@ CNodePtrList::const_iterator GenerateToDevicePrefetchPosition(const AnfNodePtr &
 }
 
 void ChangeExecutionOrderByOffloadInfo(const OffloadInfo &offload_info, const std::vector<KernelWithIndex> &outputs,
-                                       const KernelGraphPtr &kernel_graph, const FuncGraphManagerPtr &mng,
+                                       const KernelGraphPtr &kernel_graph, const UserInfoList& user_info_list,
                                        CNodePtrList &new_execution_order) {
-  auto data_node = offload_info.first;
-  auto to_remote_node = BuildToRemoteNode(kernel_graph, data_node);
-  const auto &cur_node_users = CollectNodeUsers(data_node, mng);
-  for (const auto &cur_replace_info : offload_info.second) {
-    auto upper_bound_node = cur_replace_info.first;
-    const auto &change_nodes = cur_replace_info.second;
-    MS_EXCEPTION_IF_CHECK_FAIL(!change_nodes.empty(), "change_nodes should not be empty");
-    auto to_device_node = BuildToDeviceNode(kernel_graph, to_remote_node);
-    // 进行节点替换。
-    auto tr = mng->Transact();
-    for (const auto &change_node : change_nodes) {
-      int index = -1;
-      for (auto cur_node_user : cur_node_users) {
-        if (cur_node_user.first == change_node) {
-          index = cur_node_user.second;
-          break;
-        }
-      }
-      MS_EXCEPTION_IF_CHECK_FAIL(index >= 0, "fail to found index.");
-      tr.SetEdge(change_node, index, to_device_node);
+  const auto &data_node_info = offload_info.first;
+  auto data_node = data_node_info.first;
+  auto data_node_abstract = data_node->abstract();
+  MS_EXCEPTION_IF_NULL(data_node_abstract);
+  if (!data_node_abstract->isa<abstract::AbstractTensor>()) {
+    if (!data_node_abstract->isa<abstract::AbstractTuple>()) {
+      MS_LOG(EXCEPTION) << "Found non-except abstract for node " << data_node->fullname_with_scope()
+                        << " with abstract: " << data_node_abstract->ToString();
     }
-    tr.Commit();
+    auto index_node = kernel_graph->NewValueNode(MakeValue(int64_t(data_node_info.second)));
+    index_node->set_abstract(std::make_shared<abstract::AbstractScalar>(int64_t(data_node_info.second)));
+    data_node = kernel_graph->NewCNode(
+      {NewValueNode(std::make_shared<Primitive>(prim::kPrimTupleGetItem->name())), data_node, index_node});
+    data_node->set_abstract(data_node_abstract->cast<abstract::AbstractTuplePtr>()->elements()[data_node_info.second]);
+  }
+  auto to_remote_node = BuildToRemoteNode(kernel_graph, data_node);
+  for (const auto &cur_replace_info : offload_info.second) {
+    auto to_device_node = BuildToDeviceNode(kernel_graph, to_remote_node);
+    auto upper_bound_node = cur_replace_info.first.first;
+    const auto &change_nodes_infos = cur_replace_info.second;
+    MS_EXCEPTION_IF_CHECK_FAIL(!change_nodes_infos.empty(), "change_nodes should not be empty");
+    for (const auto &change_node_info : change_nodes_infos) {
+      auto change_node = change_node_info.first->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(change_node);
+      size_t index = change_node_info.second;
+      MS_EXCEPTION_IF_CHECK_FAIL(index >= 0, "fail to found index.");
+      change_node->set_input(index, to_device_node);
+    }
 
     const auto &prefetch_iter =
-      GenerateToDevicePrefetchPosition(change_nodes[0], upper_bound_node, new_execution_order);
+      GenerateToDevicePrefetchPosition(change_nodes_infos[0].first, upper_bound_node, new_execution_order);
     new_execution_order.insert(prefetch_iter, to_device_node);
   }
   bool is_output = std::any_of(outputs.begin(), outputs.end(), [&data_node](const auto &e) {
     return e.first == data_node;
   });
+  // todo: 此处需要整合整改，并且需要预取。
   if (is_output) {
     auto output = kernel_graph->output()->cast<CNodePtr>();
     MS_EXCEPTION_IF_CHECK_FAIL(IsPrimitiveCNode(output, prim::kPrimMakeTuple), "output not make tuple");
@@ -1500,19 +1485,21 @@ void ChangeExecutionOrderByOffloadInfo(const OffloadInfo &offload_info, const st
     // todo: 需要预取。
     new_execution_order.emplace_back(to_device_node);
   }
-  auto data_iter = std::find(new_execution_order.begin(), new_execution_order.end(), data_node);
+  auto data_iter = std::find(new_execution_order.begin(), new_execution_order.end(), data_node_info.first);
+  MS_EXCEPTION_IF_CHECK_FAIL(data_iter != new_execution_order.end(), "Fail to find node in execution order.");
   new_execution_order.insert(data_iter + 1, to_remote_node);
 }
 
 CNodePtrList BuildExecutionOrderWithRemoteMemoryNode(const KernelGraphPtr &kernel_graph) {
-  const auto &offload_info_list = GenerateOffloadInfoList(kernel_graph);
+  const auto &user_info_list = CollectAllNodeUsers(kernel_graph->execution_order());
+  const auto &offload_info_list = GenerateOffloadInfoList(kernel_graph, user_info_list);
   MS_LOG(ERROR) << "offload_info_list size: " << offload_info_list.size();
 
   const auto &outputs = common::AnfAlgo::GetAllOutputWithIndex(kernel_graph->output());
   CNodePtrList new_execution_order = kernel_graph->execution_order();
   auto mng = kernel_graph->manager();
-  for (const auto offload_info : offload_info_list) {
-    ChangeExecutionOrderByOffloadInfo(offload_info, outputs, kernel_graph, mng, new_execution_order);
+  for (const auto &offload_info : offload_info_list) {
+    ChangeExecutionOrderByOffloadInfo(offload_info, outputs, kernel_graph, user_info_list, new_execution_order);
   }
   return new_execution_order;
 }
