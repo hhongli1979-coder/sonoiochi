@@ -1963,3 +1963,9 @@ def tensor_broadcast_to(x, shape):
 
 def tensor_squeeze(input, axis=None):
     return F.squeeze(input, axis)
+
+def tensor_real(input):
+    return ops.real(input)
+
+def tensor_imag(input):
+    return ops.imag(input)
