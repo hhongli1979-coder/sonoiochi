@@ -3024,6 +3024,37 @@ AnfNodePtr ConvertToPyExecuteList(const AnfNodePtr &node) {
   return ConvertToPyExecuteListInner(cnode->input(pyexecute_value_index), fg);
 }
 
+AnfNodePtr ConvertInterpretedObjectToPyExecute(const AnfNodePtr &node, const AnfNodePtr &input) {
+  auto cur_func = node->func_graph();
+  MS_EXCEPTION_IF_NULL(cur_func);
+  MS_LOG(ERROR) << "input: " << input->DebugString();
+  auto tuple_value = input->cast<ValueNodePtr>()->value();
+  MS_EXCEPTION_IF_NULL(tuple_value);
+  std::vector<ValuePtr> inputs_seq = tuple_value->cast<ValueTuplePtr>()->value();
+  std::vector<AnfNodePtr> new_inputs{NewValueNode(prim::kPrimMakeTuple)};
+  bool exist_interpreted_obj = false;
+  for (auto ele : inputs_seq) {
+    MS_LOG(ERROR) << "ele: " << ele->ToString();
+    if (ele->isa<parse::InterpretedObject>()) {
+      MS_LOG(ERROR) << "ele: " << ele->ToString();
+      // Convert InterpretedObject value node to PyExecute CNode.
+      const auto interpreted_value = dyn_cast<parse::InterpretedObject>(ele);
+      MS_EXCEPTION_IF_NULL(interpreted_value);
+      const std::string &key = interpreted_value->name();
+      auto execute_node = fallback::ConvertPyObjectToPyExecute(cur_func, key, interpreted_value->obj(), NewValueNode(ele), true);
+      MS_LOG(ERROR) << "execute_node: " << execute_node->DebugString();
+      new_inputs.push_back(execute_node);
+      exist_interpreted_obj = true;
+    } else {
+      new_inputs.push_back(NewValueNode(ele));
+    }
+  }
+  if (!exist_interpreted_obj) {
+    return input;
+  }
+  return cur_func->NewCNode(new_inputs);
+}
+
 bool ConvertPyExecuteAfterRewriter(const FuncGraphPtr &graph, const FuncGraphManagerPtr &manager) {
   MS_EXCEPTION_IF_NULL(graph);
   AnfNodePtr return_node = graph->get_return();
@@ -3041,12 +3072,33 @@ bool ConvertPyExecuteAfterRewriter(const FuncGraphPtr &graph, const FuncGraphMan
       change = true;
       continue;
     }
+
     auto new_value_input = ConvertToPyExecuteList(node);
     if (new_value_input != nullptr) {
       tr.SetEdge(node, pyexecute_value_index, new_value_input);
       tr.Commit();
       change = true;
       continue;
+    }
+
+    // Recheck the inputs of PyExecute which is InterpretedObject.
+    if (IsPrimitiveCNode(node, prim::kPrimPyExecute)) {
+      MS_LOG(ERROR) << "node: " << node->DebugString();
+      auto inputs = node->cast<CNodePtr>()->inputs();
+      for (size_t index = 1; index < inputs.size(); ++index) {
+        auto input = inputs[index];
+        if (IsValueNode<ValueTuple>(input)) {
+          auto new_input = ConvertInterpretedObjectToPyExecute(node, input);
+          if (new_input != input) {
+            MS_LOG(ERROR) << "new_input: " << new_input->DebugString();
+            MS_LOG(ERROR) << "input: " << input->DebugString();
+            tr.SetEdge(node, index, new_input);
+            tr.Commit();
+            change = true;
+            continue;
+          }
+        }
+      }
     }
   }
   return change;
