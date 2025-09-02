@@ -6,7 +6,6 @@
 # DEBUG:  default: "-g"
 # RELEASE:  default: "-O3 -DNDEBUG"
 # RELWITHDEBINFO: default: "-O2 -g -DNDEBUG"
-# MINSIZEREL: default: "-O2 -g -DNDEBUG"
 
 if(MSVC)
   message("init cxx_flags on windows")
