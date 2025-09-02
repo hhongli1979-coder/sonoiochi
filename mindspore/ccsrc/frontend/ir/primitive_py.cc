@@ -290,6 +290,9 @@ py::dict PrimitivePy::RunInfer(const py::tuple &args) {
   if (!py::hasattr(python_obj_, PY_PRIM_METHOD_INFER)) {
     MS_LOG(EXCEPTION) << "prim:" << ToString() << " has no attr:" << PY_PRIM_METHOD_INFER;
   }
+  for (size_t i = 0; i < args.size(); ++i) {
+  MS_LOG(ERROR) << "idx " << i << ": " << py::str(args[i]).cast<std::string>();
+  }
   auto infer_fuc = python_obj_.attr(PY_PRIM_METHOD_INFER);
   return infer_fuc(*args);
 }

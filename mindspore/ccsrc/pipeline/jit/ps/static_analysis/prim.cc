@@ -673,11 +673,24 @@ EvalResultPtr SwitchEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList
 namespace {
 py::object BuildPyObject(const ValuePtr &value_ptr) {
   if (value_ptr == nullptr) {
+    MS_LOG(ERROR) << "value_ptr is nullptr";
     return py::none();
   } else {
+    auto py_data = ValueToPyData(value_ptr);
+    if (py_data.is_none()) {
+      MS_LOG(ERROR) << "py_data is None. " << value_ptr->ToString();
+    }
     return ValueToPyData(value_ptr);
   }
 }
+// py::object BuildPyObject(const ValuePtr &value_ptr) {
+//   if (value_ptr == nullptr) {
+//     MS_LOG(ERROR) << "value_ptr is nullptr";
+//     return py::none();
+//   } else {
+//     return ValueToPyData(value_ptr);
+//   }
+// }
 
 py::object AbstractTupleValueToPython(const AbstractTuple *tuple_abs) {
   MS_EXCEPTION_IF_NULL(tuple_abs);
@@ -831,6 +844,8 @@ void ConvertAbstractTensorToPython(const AbstractBasePtr &abs_base, bool only_co
   (*dic)[ATTR_SHAPE] = arg_tensor->shape()->shape();
 
   (*dic)[ATTR_DTYPE] = arg_tensor->BuildType();
+  MS_LOG(ERROR) << "arg_tensor: " << arg_tensor->ToString();
+  MS_LOG(ERROR) << "arg_tensor value nullptr ? : " << (arg_tensor->BuildValue() == nullptr ? "True" : "False");
   (*dic)[ATTR_VALUE] = BuildPyObject(arg_tensor->BuildValue());
 }
 namespace {
