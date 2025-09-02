@@ -33,13 +33,18 @@ void TcpMessageHandler::ReceiveMessage(const void *buffer, size_t num) {
   auto buffer_data = reinterpret_cast<const uint8_t *>(buffer);
 
   while (num > 0) {
+    MS_LOG(WARNING) << "+++shc+++ num: " << num << ", remaining_length_: " << remaining_length_;
     if (remaining_length_ == 0) {
+      MS_LOG(WARNING) << "+++shc+++ There is header";
       for (size_t i = 0; cur_header_len_ < kHeaderLen && num > 0; ++i) {
+        MS_LOG(WARNING) << "+++shc+++ i: " << i << ", cur_header_len_: " << cur_header_len_ << ", num: " << num
+                        << ", kHeaderLen: " << kHeaderLen;
         header_[cur_header_len_] = buffer_data[i];
         cur_header_len_ += 1;
         --num;
         if (cur_header_len_ == kHeaderLen) {
           message_header_.message_proto_ = *reinterpret_cast<const Protos *>(header_);
+          MS_LOG(WARNING) << "+++shc+++ message_header_.message_proto_: " << message_header_.message_proto_;
           if (message_header_.message_proto_ != Protos::RAW && message_header_.message_proto_ != Protos::FLATBUFFERS &&
               message_header_.message_proto_ != Protos::PROTOBUF) {
             MS_LOG(WARNING) << "The proto:" << message_header_.message_proto_ << " is illegal!";
@@ -48,9 +53,11 @@ void TcpMessageHandler::ReceiveMessage(const void *buffer, size_t num) {
           }
           message_header_.message_meta_length_ =
             *reinterpret_cast<const uint32_t *>(header_ + sizeof(message_header_.message_proto_));
-          message_header_.message_length_ = *reinterpret_cast<const size_t *>(
+          MS_LOG(WARNING) << "+++shc+++ message_header_.message_meta_length_: " << message_header_.message_meta_length_;
+          message_header_.message_length_ = *reinterpret_cast<const uint64_t *>(
             header_ + sizeof(message_header_.message_proto_) + sizeof(message_header_.message_meta_length_));
-          if (message_header_.message_length_ >= UINT32_MAX) {
+          MS_LOG(WARNING) << "+++shc+++ message_header_.message_length_: " << message_header_.message_length_;
+          if (message_header_.message_length_ >= UINT64_MAX) {
             MS_LOG(WARNING) << "The message len:" << message_header_.message_length_ << " is too long.";
             Reset();
             return;
@@ -70,6 +77,7 @@ void TcpMessageHandler::ReceiveMessage(const void *buffer, size_t num) {
     }
 
     if (remaining_length_ > 0 && num > 0) {
+      MS_LOG(WARNING) << "+++shc+++ There is body";
       size_t copy_len = remaining_length_ <= num ? remaining_length_ : num;
       remaining_length_ -= copy_len;
       num -= copy_len;
