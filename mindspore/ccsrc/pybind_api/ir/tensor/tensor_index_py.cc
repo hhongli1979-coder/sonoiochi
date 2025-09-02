@@ -2559,6 +2559,10 @@ TensorPtr CpuDirectly(const TensorPtr &tensor) {
   // copy data from device to host
   host_context->device_res_manager_->CopyDirectly(dst->GetMutablePtr(), dst->GetSize(), src->GetMutablePtr(),
                                                   src->GetSize(), device::CopyType::kD2H);
+  // sync stream to ensure copy is finished
+  runtime::Pipeline::Get().WaitForward();
+  host_context->device_res_manager_->SyncStream(CurrentStream::id());
+  // return a new tensor with cpu device address
   return std::make_shared<Tensor>(tensor->data_type(), tensor->shape(), dst);
 }
 
