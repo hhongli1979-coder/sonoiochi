@@ -38,6 +38,12 @@
 #include "utils/ms_utils.h"
 #include "include/common/debug/common.h"
 #include "utils/file_utils.h"
+#include "frontend/jit/ps/graph_circle_handler.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
+
+using mindspore::tensor::Tensor;
 
 namespace mindspore {
 namespace device {
@@ -109,6 +115,138 @@ void AssignStreamForMoveTo(const AnfNodePtr &node) {
   }
 }
 
+bool IsBwOp(CNodePtr cnode){
+  if (cnode->HasAttr("is_bp")){
+    MS_LOG(ERROR)<<"has is_bp";
+    if (GetValue<bool>(cnode->GetAttr("is_bp")) == true){
+      MS_LOG(ERROR)<<"has is_bp "<<GetValue<bool>(cnode->GetAttr("is_bp"));
+      return true;
+    }
+  }
+  return false;
+}
+
+bool IsValidNode(CNodePtr cur_node, CNodePtr next_node, std::unordered_set<CNodePtr> &visited){
+  bool flag = false;
+  if (next_node && visited.find(next_node) == visited.end()){
+    flag = true;
+  }
+  if (!IsBwOp(next_node)){
+    MS_LOG(ERROR) << "next node is not a bw op: "<<next_node->fullname_with_scope()<<next_node->DebugString();
+    return false;
+  }
+  MS_LOG(ERROR)<<"cur node is a valid node 1111111111"<<cur_node->fullname_with_scope();
+  if (next_node->fullname_with_scope().find("Depend")!=std::string::npos){
+    MS_LOG(ERROR)<<"IsValidNode 111111111111";
+    MS_LOG(ERROR)<<"IsValidNode next_node scope name: "<<next_node->fullname_with_scope()<<next_node->DebugString();
+    auto input1 = next_node->input(1);
+    MS_LOG(ERROR)<<"111111111111111111111";
+    MS_LOG(ERROR)<<"input1: "<<input1;
+    if (IsValueNode<Tensor>(input1)){
+      MS_LOG(ERROR)<<"input1 is a tensor node"<<input1;
+      return false;
+    }
+    auto input1_cnode = input1->cast<CNodePtr>();
+
+    MS_LOG(ERROR)<<"IsValidNode pre_node debug string: "<<input1_cnode->DebugString();
+    MS_LOG(ERROR)<<"IsValidNode pre_node scope name: "<<input1_cnode->fullname_with_scope();
+//    MS_LOG(ERROR)<<"IsValidNode pre_node debug string: "<<input1_cnode->DebugString();
+    if (input1->cast<CNodePtr>()->fullname_with_scope() != cur_node->fullname_with_scope()){
+      MS_LOG(ERROR)<<"IsValidNode 3333333333333333333333";
+      return false;
+    }
+  }
+  return flag;
+}
+
+void BFS(CNodePtr start, const NodeUsersMap node_users, int value){
+  std::vector<CNodePtr>stack;
+  stack.push_back(start);
+  std::unordered_set<CNodePtr> visited;
+  visited.insert(start);
+  auto prim = GetCNodePrimitive(start);
+  auto attrs = prim->attrs();
+  MS_LOG(ERROR)<<"---------------------";
+  for (auto i=attrs.begin();i!=attrs.end();i++){
+    MS_LOG(ERROR)<<i->first<<": "<<i->second;
+  }
+  MS_LOG(ERROR)<<"---------------------";
+  auto cnode_attrs = start->attrs();
+
+  MS_LOG(ERROR)<<"-------------------------------";
+  while (!stack.empty()){
+    CNodePtr current = stack.back();
+    stack.pop_back();
+    MS_LOG(ERROR)<<"000000000000here current node is: "<<current->DebugString();
+    if (IsPrimitiveCNode(current, prim::kPrimConcat)){
+      continue;
+    }
+    current->AddAttr("compute_stream", MakeValue<size_t>(value));
+    MS_LOG(ERROR)<<"11111111111111 SET COMPUTE STREAM"+std::to_string(value)+" For node: "+current->DebugString()<<current->fullname_with_scope();
+    for(auto &output: node_users.at(current)){
+      auto next_node = output.first->cast<CNodePtr>();
+      MS_LOG(ERROR)<<"22222222222222next node is here1 "<<next_node->DebugString()<<next_node->fullname_with_scope();
+
+      if (IsValidNode(current, next_node, visited)){
+        visited.insert(next_node);
+        stack.push_back(next_node);
+      }
+    }
+  }
+  MS_LOG(ERROR)<<"-------------------------------";
+}
+
+bool IsTargetBwNode(CNodePtr cnode, mindspore::HashMap<std::string, CNodePtr> &forward_nodes_map){
+  MS_LOG(ERROR)<<"start to check IsTrgetBwNode";
+  MS_LOG(ERROR)<<"CNODE:"<<cnode->fullname_with_scope()<<cnode->DebugString();
+  if (!IsPrimitiveCNode(cnode, prim::kPrimSplit)) return false;
+  if (cnode->HasPrimalAttr(kPrimalAttrForwardUniqueId)){
+    auto forward_node_unique_id = GetValue<std::string>(cnode->GetPrimalAttr(kPrimalAttrForwardUniqueId));
+    if (forward_nodes_map.find(forward_node_unique_id) != forward_nodes_map.end()){
+      return true;
+    }
+  }
+  return false;
+}
+
+auto const kEnableInterleave = "enable_interleave";
+FuncGraphManagerPtr GetManager(const FuncGraphPtr &cur_graph) {
+ auto mng = cur_graph->manager();
+ if (mng == nullptr) {
+   auto manager = MakeManager({cur_graph}, false);
+   MS_EXCEPTION_IF_NULL(manager);
+   manager->AddFuncGraph(cur_graph);
+   cur_graph->set_manager(manager);
+   mng = manager;
+ }
+ return mng;
+}
+void LabelStream(const FuncGraphPtr &cur_graph, mindspore::HashMap<std::string, CNodePtr> &forward_nodes_map) {
+  auto mng = GetManager(cur_graph);
+  auto &node_users = mng->node_users();
+
+  auto order_cnodes = cur_graph->GetOrderedCnodes();
+  CNodePtrList order_cnode_list(order_cnodes.cbegin(), order_cnodes.cend());
+  for (size_t idx=0; idx < order_cnode_list.size();idx++){
+    auto cnode = order_cnode_list[idx];
+    auto prim = common::AnfAlgo::GetCNodePrimitive(cnode);
+    if (prim->HasAttr(kEnableInterleave)) {
+      auto node_unique_id = GetValue<std::string>(cnode->GetPrimalAttr(kPrimalAttrUniqueId));
+      forward_nodes_map[node_unique_id] = cnode;
+    }
+
+    if (IsTargetBwNode(cnode, forward_nodes_map)){
+      auto concat_outputs = node_users.at(cnode);
+      if (concat_outputs.size()!=2) throw "output should be 2 bug got " + concat_outputs.size();
+      int value = 1;
+      for (auto output:concat_outputs) {
+        MS_LOG(ERROR)<<"output node is: "<<output.first->cast<CNodePtr>()->fullname_with_scope();
+        BFS(output.first->cast<CNodePtr>(), node_users, value);
+        value++;
+      }
+    }
+  }
+}
 void AddStreamIdByGroup(const AnfNodePtr &node, DeviceResManager *device_res_manager) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
@@ -119,8 +257,41 @@ void AddStreamIdByGroup(const AnfNodePtr &node, DeviceResManager *device_res_man
     if (IsPrimitiveCNode(node, prim::kPrimMoveTo) || IsPrimitiveCNode(node, prim::kPrimMoveAssign)) {
       AssignStreamForMoveTo(node);
     } else {
-      AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
-      common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
+//      AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
+//      common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
+      bool flag = false;
+      auto stream = kDefaultStreamIndex;
+
+      auto prim = GetCNodePrimitive(cnode);
+      auto attrs = prim->attrs();
+//      for (auto pair:attrs){
+//        if (pair.first == "compute_stream"){
+//          flag = true;
+//          if (GetValue<int64_t>(pair.second)==1){
+//            stream = kCubeStreamIndex;
+//          }else{
+//            stream = kCube2StreamIndex;
+//          }
+//          MS_LOG(ERROR)<<"444444444444444 CNODE: "<<stream;
+//          break;
+//        }
+//      }
+      if (cnode->HasAttr("compute_stream")){
+        flag = true;
+        if (GetValue<uint64_t>(cnode->GetAttr("compute_stream") == 1)){
+          stream = kCubeStreamIndex;
+        }else{
+          stream = kCube2StreamIndex;
+          }
+      }
+      if (common::GetEnv("MS_ENABLE_CUBE_VECTOR_PARALLEL") == "1" && flag){
+        AnfAlgo::SetStreamId(stream, node.get());
+        common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(stream), node);
+        MS_LOG(ERROR)<<"set stream id for node: "<<node->fullname_with_scope()<<stream;
+      }else{
+        AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
+        common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
+      }
     }
   } else if (common::AnfAlgo::IsLcclCommunicationOp(cnode)) {
     AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
@@ -156,6 +327,10 @@ void AclStreamAssign::AssignStream(
   const std::vector<std::pair<CNodePtr, std::tuple<char, size_t, size_t, size_t>>> &mock_exec_order,
   DeviceResManager *device_res_manager) {
   auto kernels = kernel_graph->execution_order();
+  mindspore::HashMap<std::string, CNodePtr> forward_nodes_map;
+  mindspore::HashMap<std::string, CNodePtr> grad_forward_nodes_map;
+  LabelStream(kernel_graph->cast<FuncGraphPtr>(), forward_nodes_map);
+  DumpIR("111111exe", kernel_graph->cast<KernelGraphPtr>());
   if (kernels.empty()) {
     return;
   }

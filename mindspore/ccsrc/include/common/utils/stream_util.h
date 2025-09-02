@@ -18,6 +18,9 @@
 #define MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_STREAM_UTIL_H_
 namespace mindspore {
 constexpr auto kDefaultStreamIndex = 0;
-constexpr auto kWorldGroupStreamIndex = 1;
+constexpr auto kCubeStreamIndex = 1;
+constexpr auto kCube2StreamIndex = 2;
+constexpr auto kVecStreamIndex = 3;
+constexpr auto kWorldGroupStreamIndex = 4;
 }  // namespace mindspore
 #endif
