@@ -18,7 +18,7 @@
 #define MINDSPORE_CCSRC_RUNTIME_HARDWARE_CPU_MS_COLLECTIVE_NODE_H_
 
 #include <memory>
-#include "ps/core/ps_worker_node.h"
+#include "cluster/rpc/core/ps_worker_node.h"
 #include "include/backend/distributed/cluster/topology/compute_graph_node.h"
 
 namespace mindspore {
