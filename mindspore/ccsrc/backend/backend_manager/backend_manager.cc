@@ -22,6 +22,7 @@
 #include "utils/ms_context.h"
 #include "utils/dlopen_macro.h"
 
+
 namespace mindspore {
 namespace backend {
 namespace {
