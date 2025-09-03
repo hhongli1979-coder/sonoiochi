@@ -27,7 +27,6 @@
 #include "include/common/utils/config_manager.h"
 #include "sys/time.h"
 #include "include/common/utils/utils.h"
-#include "include/common/utils/callbacks.h"
 #if (defined ENABLE_D) || (defined ENABLE_LITE_ACL)
 #include "backend/ge_backend/graph_ir/callbacks_ge.h"
 #include "external/ge_common/ge_api_error_codes.h"

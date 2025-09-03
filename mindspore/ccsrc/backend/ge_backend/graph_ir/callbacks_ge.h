@@ -24,6 +24,12 @@
 namespace mindspore {
 namespace callbacks {
 using mindspore::tensor::TensorPtr;
+extern const char PYTHON_MOD_CALLBACK_MODULE[];
+extern const char PYTHON_FUN_PROCESS_CHECKPOINT[];
+extern const char PYTHON_FUN_PROCESS_SUMMARY[];
+extern const char kSummary[];
+extern const char kCheckPoint[];
+extern const int ONE_SHAPE;
 
 uint32_t CheckpointSaveCallback(uint32_t, const std::map<std::string, ge::Tensor> &);
 uint32_t SummarySaveCallback(uint32_t, const std::map<std::string, ge::Tensor> &);

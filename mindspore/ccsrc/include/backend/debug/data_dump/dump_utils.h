@@ -54,16 +54,6 @@ BACKEND_COMMON_EXPORT bool SplitInt8ToInt4x2(const void *int4_data, size_t in_da
 BACKEND_COMMON_EXPORT void SplitUint1x8ToUint8s(const void *in_data, size_t in_data_len, ShapeVector shape,
                                                 void *out_data);
 
-/*
- * Feature group: Dump.
- * Target device group: Ascend, GPU and CPU.
- * Runtime category: Old runtime, MindRT.
- * Description: Generate dir path to dump data. It will be in these formats:
- * 1) tensor/statistic: /dump_path/rank_{rank_id}/{net_name}/{graph_id}/{iter_num}.
- * 2) constant data: /dump_path/rank_{rank_id}/{net_name}/{graph_id}/constants/.
- */
-std::string GenerateDumpPath(uint32_t graph_id, uint32_t rank_id = 0, bool is_cst = false);
-
 void GetFileKernelName(NotNull<std::string *> kernel_name);
 
 /*
