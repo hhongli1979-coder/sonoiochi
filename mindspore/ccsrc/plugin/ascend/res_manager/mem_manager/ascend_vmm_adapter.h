@@ -103,8 +103,8 @@ class ASCEND_RES_MANAGER_EXPORT AscendVmmAdapter {
     }
 
     const auto &soc_version = ctx->ascend_soc_version();
-    if (!(soc_version == "ascend910b" || soc_version == "ascend910_93")) {
-      MS_LOG(INFO) << "Soc is neither ascend910b nor ascend910_93, vmm is disabled by default.";
+    if (!(soc_version == "A2G" || soc_version == "ascend910_93")) {
+      MS_LOG(INFO) << "Soc is neither A2G nor ascend910_93, vmm is disabled by default.";
       return false;
     }
 

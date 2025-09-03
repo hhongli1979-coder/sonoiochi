@@ -93,7 +93,7 @@ const AnfNodePtr MatMulSigmoidCastAddFusion::Process(const FuncGraphPtr &func_gr
     return nullptr;
   }
   auto const &soc_ver = ms_context->ascend_soc_version();
-  if (!soc_ver.empty() && soc_ver != "ascend910b" && soc_ver != "ascend910_93") {
+  if (!soc_ver.empty() && soc_ver != "A2G" && soc_ver != "ascend910_93") {
     return nullptr;
   }
 

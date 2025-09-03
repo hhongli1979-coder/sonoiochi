@@ -196,7 +196,7 @@ void OverlapRecomputeAllGatherAndFlashAttentionGrad(const FuncGraphPtr &graph) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto soc_version = ms_context->ascend_soc_version();
-  if (soc_version != "ascend910" && soc_version != "ascend910b" && soc_version != "ascend910_93") {
+  if (soc_version != "ascend910" && soc_version != "A2G" && soc_version != "ascend910_93") {
     return;
   }
   auto is_enable = ms_context->get_param<bool>(MS_CTX_RECOMPUTE_ALLGATHER_OVERLAP_FAGRAD);

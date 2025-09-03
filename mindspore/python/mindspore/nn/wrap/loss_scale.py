@@ -370,7 +370,7 @@ class TrainOneStepWithLossScaleCell(TrainOneStepCell):
         self.is_distributed = (self.parallel_mode != ParallelMode.STAND_ALONE)
         self.gpu_target = context.get_context("device_target") == "GPU"
         self.ascend_910a_target = MSContext.get_instance().get_ascend_soc_version() == 'ascend910'
-        self.ascend_910b_target = MSContext.get_instance().get_ascend_soc_version() in ['ascend910b', 'ascend910_93']
+        self.ascend_910b_target = MSContext.get_instance().get_ascend_soc_version() in ['A2G', 'ascend910_93']
         self.loss_scaling_manager = None
         self._ascend_check_overflow_mode = os.environ.get('MS_ASCEND_CHECK_OVERFLOW_MODE')
 

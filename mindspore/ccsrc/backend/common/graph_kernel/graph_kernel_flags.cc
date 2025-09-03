@@ -290,7 +290,7 @@ void GraphKernelFlags::CheckSupport() const {
 #else
       if (const_cast<GraphKernelFlags *>(this)->kernel_generator == "DVM") {
         auto const &soc_version = context->ascend_soc_version();
-        if (!soc_version.empty() && soc_version != "ascend910b" && soc_version != "ascend910_93") {
+        if (!soc_version.empty() && soc_version != "A2G" && soc_version != "ascend910_93") {
           MS_LOG(WARNING) << "DVM does not support " << soc_version << ".";
           const_cast<GraphKernelFlags *>(this)->opt_level = OptLevel_0;
           return;
@@ -333,7 +333,7 @@ void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_ma
   auto context_ptr = MsContext::GetInstance();
   if (context_ptr != nullptr) {
     auto const &soc_version = context_ptr->ascend_soc_version();
-    is_910b = (soc_version == "ascend910b") || (soc_version == "ascend910_93");
+    is_910b = (soc_version == "A2G") || (soc_version == "ascend910_93");
     is_ascend = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
   }
 

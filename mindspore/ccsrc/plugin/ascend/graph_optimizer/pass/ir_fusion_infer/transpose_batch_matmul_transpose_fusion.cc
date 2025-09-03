@@ -84,7 +84,7 @@ const AnfNodePtr TransposeBatchMatmulTranspose::Process(const FuncGraphPtr &func
     return nullptr;
   }
   auto const &soc_version = ms_context->ascend_soc_version();
-  if (!soc_version.empty() && soc_version != "ascend910b" && soc_version != "ascend910_93") {
+  if (!soc_version.empty() && soc_version != "A2G" && soc_version != "ascend910_93") {
     return nullptr;
   }
 

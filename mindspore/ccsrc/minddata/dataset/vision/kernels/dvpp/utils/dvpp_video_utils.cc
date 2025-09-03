@@ -126,7 +126,7 @@ hi_s32 VideoDecoder::sys_init(void) {
     }
     if (soc_version.find("Ascend910B") == std::string::npos && soc_version.find("Ascend910_93") == std::string::npos) {
       device_context_ = nullptr;
-      MS_EXCEPTION(RuntimeError) << "Only support running on Ascend910B or Ascend910_93, but got: " << soc_version;
+      MS_EXCEPTION(RuntimeError) << "Only support running on A2G or Ascend910_93, but got: " << soc_version;
     }
     ret = hi_mpi_sys_init();
   });

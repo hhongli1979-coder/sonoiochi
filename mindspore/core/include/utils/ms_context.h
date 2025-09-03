@@ -83,7 +83,7 @@ const unsigned int kOpTimeout = 900;
 const int kOptimizeO0 = 0;
 const int kOptimizeO1 = 1;
 constexpr auto kAscendVersion910 = "ascend910";
-constexpr auto kAscendVersion910b = "ascend910b";
+constexpr auto kAscendVersion910b = "A2G";
 constexpr auto kAscendVersion910_93 = "ascend910_93";
 constexpr auto kAscendVersion310p = "ascend310p";
 

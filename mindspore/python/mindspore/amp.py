@@ -52,7 +52,7 @@ def _ascend_910a_target():
 
 @constexpr
 def _ascend_910b_target():
-    return MSContext.get_instance().get_ascend_soc_version() in ["ascend910b", "ascend910_93"]
+    return MSContext.get_instance().get_ascend_soc_version() in ["A2G", "ascend910_93"]
 
 
 @constexpr

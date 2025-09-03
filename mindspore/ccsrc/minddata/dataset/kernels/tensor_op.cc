@@ -71,7 +71,7 @@ Status TensorOp::Compute(const std::shared_ptr<DeviceTensorAscend910B> &input,
   IO_CHECK(input, output);
   RETURN_STATUS_UNEXPECTED(
     "Wrong Compute() function is called. This is a function for operators which can be executed by"
-    " Ascend910B device. If so, please implement it in the derived class.");
+    " A2G device. If so, please implement it in the derived class.");
 }
 #endif
 
