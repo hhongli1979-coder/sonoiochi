@@ -86,6 +86,7 @@ bool NeedInfectViewOutputFlag(const AbstractBasePtrList &args) {
     if (arg->isa<abstract::AbstractRefTensor>()) {
       const auto ref = arg->cast<abstract::AbstractRefPtr>();
       if (ref->is_view_output()) {
+        MS_LOG(DEBUG) << "test";
         return true;
       }
     }
