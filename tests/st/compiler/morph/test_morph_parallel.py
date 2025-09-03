@@ -24,6 +24,7 @@ def test_semi_auto_parallel():
     Expectation: Run successfully.
     """
     ret = os.system(
-        f"msrun --worker_num=2 --local_worker_num=2 --join=True pytest -s morph_parallel.py::test_semi_auto_parallel"
+        "export VLOG_v=12902; export MS_DEV_HOST_BLOCKING_RUN=1; export MS_DEV_LAUNCH_BLOCKING=1; " \
+        "msrun --worker_num=2 --local_worker_num=2 --join=True pytest -s morph_parallel.py::test_semi_auto_parallel"
     )
     assert ret == 0
