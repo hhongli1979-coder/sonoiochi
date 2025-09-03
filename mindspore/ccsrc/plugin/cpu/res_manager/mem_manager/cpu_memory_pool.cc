@@ -16,7 +16,8 @@
 
 #include "plugin/cpu/res_manager/mem_manager/cpu_memory_pool.h"
 #include "utils/log_adapter.h"
-
+#include "include/common/debug/common.h"
+#include "include/common/utils/comm_manager.h"
 #include "include/common/utils/utils.h"
 #ifdef ENABLE_DEBUGGER
 #include "plugin/cpu/profiler/cpu_profiling.h"
@@ -73,7 +74,7 @@ size_t CPUMemoryPool::AllocDeviceMem(size_t alloc_size, DeviceMemPtr *addr) {
 
   *addr = malloc(alloc_size);
   if (*addr == nullptr) {
-    MS_LOG(ERROR) << "malloc memory failed.";
+    MS_LOG(ERROR) << "malloc memory failed, error message: " << ErrnoToString(errno);
     return 0;
   }
 
