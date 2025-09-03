@@ -37,7 +37,11 @@ MemBuf::MemBuf(size_t size, void *addr, uint32_t stream_id, MemBlock *mem_block,
       addr_(addr),
       stream_id_(stream_id),
       mem_block_(mem_block),
-      status_(status) {}
+      status_(status) {
+  if (mem_block and addr and addr == mem_block->addr_) {
+    mem_block_->head_ = this;
+  }
+}
 
 MemBuf::~MemBuf() {}
 
@@ -102,7 +106,7 @@ MemBuf *MemBufAllocator::Malloc(size_t size) {
   // 2. Try to search available buf, free and eager free buf.
   candidate = SearchAvailableMemBuf(size);
   if (MS_UNLIKELY(candidate != nullptr)) {
-    return candidate;
+    return MapAndSplitMemBuf(candidate, size);
   }
   // 3. Try to find in eager free mem bufs.
   it = eager_free_mem_bufs_.lower_bound(search_key_);
@@ -119,45 +123,62 @@ inline MemBuf *MemBufAllocator::SearchAvailableMemBuf(size_t size) {
   if (!enable_eager_free_ || MS_UNLIKELY(is_customized_)) {
     return nullptr;
   }
-  // Search from back to front, because the free mem buf is sorted by size.
-  // More efficient way is to search more candidates, do it in the next version.
-  for (auto backward_it = free_mem_bufs_.rbegin(); backward_it != free_mem_bufs_.rend(); backward_it++) {
-    auto mem_buf = *backward_it;
-    auto next_buf = mem_buf->next_;
-    if (next_buf == nullptr || next_buf->status_ != MemBufStatus::kMemBufEagerFree ||
-        mem_buf->size_ + next_buf->size_ < size) {
-      continue;
+
+  auto usable = [](const MemBuf *mem_buf) -> bool {
+    return mem_buf->status_ == MemBufStatus::kMemBufIdle || mem_buf->status_ == MemBufStatus::kMemBufEagerFree;
+  };
+  auto has_enough_space = [&](const MemBuf *mem_buf, const size_t need_size) -> bool {
+    size_t free_size = 0;
+    while (mem_buf != nullptr && usable(mem_buf) && free_size < need_size) {
+      free_size += mem_buf->size_;
+      mem_buf = mem_buf->next_;
+    }
+    return free_size >= need_size;
+  };
+
+  // Since free mem buf is not big enough, try to search in eager free mem bufs.
+  for (auto it = eager_free_mem_bufs_.begin(); it != eager_free_mem_bufs_.end(); ++it) {
+    auto mem_buf = *it;
+    // Two mem bufs with the same status will merge to one when they perform allocate/free operation,
+    // so prev mem buf can't be eager free.
+    if (mem_buf->prev_ != nullptr && mem_buf->status_ == MemBufStatus::kMemBufIdle) {
+      mem_buf = mem_buf->prev_;
     }
 
-    // Located candidates, try map and split.
-    auto need_map_size = size - mem_buf->size_;
-    auto mapped_size = mem_mapper_(need_map_size, next_buf->addr_);
-    if (mapped_size != need_map_size) {
-      MS_LOG(WARNING) << "Map mem buf : " << mem_buf->ToJson() << ", next buf : " << next_buf->ToJson()
-                      << ", size : " << size << ", need_map_size : " << need_map_size
-                      << ", mapped_size : " << mapped_size << " failed.";
-      return nullptr;
-    }
-    // Update mem buf.
-    free_mem_bufs_.erase(mem_buf);
-    mem_buf->size_ = size;
-    mem_buf->status_ = MemBufStatus::kMemBufUsed;
-    // Remove eager free buf and try update it.
-    eager_free_mem_bufs_.erase(next_buf);
-    next_buf->addr_ = static_cast<uint8_t *>(next_buf->addr_) + need_map_size;
-    next_buf->size_ = next_buf->size_ - need_map_size;
-    // If next buf is empty, remove it or update remain eager free mem buf.
-    if (next_buf->size_ == 0) {
-      mem_buf->next_ = next_buf->next_;
-      if (next_buf->next_ != nullptr) {
-        next_buf->next_->prev_ = mem_buf;
+    if (has_enough_space(mem_buf, size)) {
+      if (mem_buf->status_ == MemBufStatus::kMemBufIdle) {
+        free_mem_bufs_.erase(mem_buf);
+        // set the status to eager free so the following eager free mem bufs
+        // will be mapped in the method MapAndSplitMemBuf
+        mem_buf->status_ = MemBufStatus::kMemBufEagerFree;
+      } else {
+        eager_free_mem_bufs_.erase(mem_buf);
       }
-      delete next_buf;
-    } else {
-      eager_free_mem_bufs_.insert(next_buf);
+      // here need do a lot of job.
+      //  eager_free -> idle -> eager_free
+      //  idle -> eager_free -> idle
+      while (mem_buf->size_ < size) {
+        auto next = mem_buf->next_;
+        mem_buf->size_ += next->size_;
+        // remove next mem buf
+        mem_buf->next_ = next->next_;
+        if (next->next_ != nullptr) {
+          next->next_->prev_ = mem_buf;
+        }
+        // Since there are enough usable mem bufs for allocating size,
+        // so next mem buf must be idle or eager_free.
+        if (next->status_ == MemBufStatus::kMemBufEagerFree) {
+          eager_free_mem_bufs_.erase(next);
+        } else {
+          free_mem_bufs_.erase(next);
+        }
+        delete next;
+      }
+
+      return mem_buf;
     }
-    return mem_buf;
   }
+
   return nullptr;
 }
 
@@ -177,6 +198,9 @@ bool MemBufAllocator::Free(MemBuf *mem_buf, MemBufStatus target_status) {
     mem_buf->prev_ = prev;
     if (prev != nullptr) {
       prev->next_ = mem_buf;
+    } else {
+      // prev is the first node in the linked list, update head
+      mem_buf->mem_block_->head_ = mem_buf;
     }
 
     mem_buf->addr_ = prev_buf->addr_;
@@ -557,6 +581,7 @@ std::pair<MemBuf *, MemBufAllocator *> AbstractDynamicMemPool::AllocMemBuf(size_
   // Update stat.
   mem_stat_.used_size_ += mem_buf->size_;
   mem_stat_.UpdatePeakSize(enable_vmm_, GetVmmUsedMemSize());
+  MS_LOG(INFO) << "Memory stat info : " << mem_stat_.ToJson() << ".";
   return std::make_pair(mem_buf, allocator);
 }
 
@@ -1097,6 +1122,24 @@ void AbstractDynamicMemPool::DumpDynamicMemPoolDebugInfo() {
   std::ofstream file_stream(file_path);
   file_stream << ss.str();
   file_stream.close();
+}
+
+std::string AbstractDynamicMemPool::DumpAllocatorStateInfo(const MemBufAllocator *allocator) {
+  std::ostringstream os;
+  os << allocator->BriefInfo() << ", ";
+  for (const auto &mem_block : allocator->mem_blocks_) {
+    const MemBuf *cur = mem_block->head_;
+    if (cur->prev_) {
+      MS_LOG(ERROR) << "MemBuf prev is not null, mem_buf : " << cur->ToString() << ".";
+    }
+    os << mem_block->ToJson();
+    while (cur != nullptr) {
+      os << "->" << cur->ToString();
+      cur = cur->next_;
+    }
+    os << "\n";
+  }
+  return os.str();
 }
 
 const std::pair<size_t, size_t> AbstractDynamicMemPool::FreeIdleMemsByEagerFree() {

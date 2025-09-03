@@ -303,6 +303,8 @@ DeviceMemPtr DefaultEnhancedAscendMemoryPool::AllocTensorMem(size_t size, bool f
 
   MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "Allocate tensor mem, return : " << mem_buf->ToJson()
                                        << ", stat info : " << instance_->mem_stat().ToJson() << ".";
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << DumpAllocatorStateInfo(allocator) << ", peak with fragments "
+                                       << AscendVmmAdapter::GetInstance().GetAllocatedSize();
   return device_addr;
 }
 
