@@ -26,7 +26,19 @@ internal::InternalOpPtr InternalTransposeBatchMatmulTranspose::CreateKernel(
   const std::vector<KernelTensor *> &ms_inputs, const std::vector<KernelTensor *> &ms_outputs) {
   internal::TransBMMTransParam param;
   param.perm_in = ms_inputs[kIndex2]->GetValueWithCheck<std::vector<int64_t>>();
+  if (param.perm_in.empty()) {
+    auto perm_in_tuple = ms_inputs[kIndex2]->GetValueWithCheck<ValueTuplePtr>();
+    for (auto &v : perm_in_tuple->value()) {
+      param.perm_in.push_back(GetValue<int64_t>(v));
+    }
+  }
   param.perm_out = ms_inputs[kIndex3]->GetValueWithCheck<std::vector<int64_t>>();
+  if (param.perm_out.empty()) {
+    auto perm_out_tuple = ms_inputs[kIndex3]->GetValueWithCheck<ValueTuplePtr>();
+    for (auto &v : perm_out_tuple->value()) {
+      param.perm_out.push_back(GetValue<int64_t>(v));
+    }
+  }
   param.transpose_a = ms_inputs[kIndex4]->GetValueWithCheck<bool>();
   param.transpose_b = ms_inputs[kIndex5]->GetValueWithCheck<bool>();
   if (param.perm_in.size() != param.perm_out.size()) {
