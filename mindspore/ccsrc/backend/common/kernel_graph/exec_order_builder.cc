@@ -67,7 +67,6 @@ ExecOrderBuilder::~ExecOrderBuilder() {}
 
 void ExecOrderBuilder::Build(KernelGraph *graph, std::vector<CNodePtr> *execution_order, NodeUser *node_user) {
   MS_EXCEPTION_IF_NULL(graph);
-  MS_EXCEPTION_IF_NULL(execution_order);
   MS_EXCEPTION_IF_NULL(node_user);
   graph_ = graph;
   execution_order_ = execution_order;
