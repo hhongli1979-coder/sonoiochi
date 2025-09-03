@@ -3491,7 +3491,7 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
     }
     auto node = out_conf->node();
     MS_EXCEPTION_IF_NULL(node);
-    MS_LOG(DEBUG) << "The current interpret node: " << node->DebugString();
+    MS_LOG(ERROR) << "The current interpret node: " << node->DebugString(3);
 
     // If the interpret node contains FuncGraph node input, need to convert the Graph node to Interpreted object.
     AnfNodePtr converted_interpret_node = ConvertPyInterpretNode(node, args_abs_list);

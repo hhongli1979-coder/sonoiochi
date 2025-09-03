@@ -782,7 +782,7 @@ ValuePtr ConvertOtherObj(const py::object &obj, bool forbid_reuse = false) {
       bool is_third_party_function =
         python_adapter::CallPyModFn(mod, PYTHON_MOD_IS_FROM_THIRD_PARTY_LIBRARY, obj).cast<bool>();
       if (is_third_party_function) {
-        MS_LOG(DEBUG) << "Converting the function from third-party library: " << py::str(obj);
+        MS_LOG(ERROR) << "[simple debug] Converting the function from third-party library: " << py::str(obj);
         return std::make_shared<InterpretedObject>(obj);
       }
     }
@@ -808,7 +808,7 @@ ValuePtr ConvertOtherObj(const py::object &obj, bool forbid_reuse = false) {
   }
   auto res = std::make_shared<InterpretedObject>(obj);
   MS_EXCEPTION_IF_NULL(res);
-  MS_LOG(DEBUG) << "Get interpreted object: " << res->ToString();
+  MS_LOG(ERROR) << "[simple debug] Get interpreted object: " << res->ToString();
   return res;
 }
 
