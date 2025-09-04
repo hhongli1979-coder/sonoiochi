@@ -460,7 +460,7 @@ void CheckInferPerformanceFeature(const GraphCompilerInfo &graph_compiler_info, 
     return;
   }
 
-  bool enable_trace_memory = EnableTraceMemory();
+  bool enable_trace_memory = false;
   auto multi_sub_graph = graph_compiler_info.graphs_.size() > 1;
   // The trace memory can not use in multi-stream and multi-subgraph case.
   if (enable_trace_memory) {
