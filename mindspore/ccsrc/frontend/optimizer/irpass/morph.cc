@@ -20,16 +20,12 @@
 #include <map>
 #include <string>
 
-#include "frontend/operator/primitive_py.h"
 #include "frontend/optimizer/optimizer_caller.h"
 #include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/anf_visitor.h"
-#include "pybind11/pybind11.h"
 #include "ir/anf.h"
 #include "ir/value.h"
 #include "ir/func_graph_flag.h"
-
-namespace py = pybind11;
 
 namespace mindspore {
 namespace opt {
@@ -144,43 +140,6 @@ void AddMonadParameterForFuncGraph(const FuncGraphPtr &fg, size_t target_fg_para
   fg->set_attr(kFlagMonadParameterSize, MakeValue(SizeToLong(monad_param_size)));
 }
 
-FuncGraphPtr CreateMorphGraph(const PrimitivePtr &prim) {
-  MS_EXCEPTION_IF_NULL(prim);
-  auto prim_py = prim->cast_ptr<PrimitivePy>();
-  if (prim_py == nullptr) {
-    return nullptr;
-  }
-
-  auto py_obj = prim_py->GetPyObj();
-  auto fn = py::getattr(py_obj, "__morph_fn__", py::none());
-  if (fn.is_none()) {
-    MS_LOG(EXCEPTION) << "Primitive " << prim->name() << " does not have __morph_fn__ attribute.";
-  }
-
-  ValuePtr morph_fn = nullptr;
-  bool succ = parse::ConvertData(fn, &morph_fn);
-  if (!succ || morph_fn == nullptr || !morph_fn->isa<FuncGraph>()) {
-    MS_LOG(EXCEPTION) << "Failed to convert morph fn to funcgraph.";
-  }
-
-  auto morph_fg = morph_fn->cast<FuncGraphPtr>();
-
-  auto bprop_fn = py::getattr(py_obj, "__morph_bprop_fn__", py::none());
-  if (!bprop_fn.is_none()) {
-    ValuePtr morph_bprop_fn = nullptr;
-    succ = parse::ConvertData(bprop_fn, &morph_bprop_fn);
-    if (!succ || morph_bprop_fn == nullptr || !morph_bprop_fn->isa<FuncGraph>()) {
-      MS_LOG(EXCEPTION) << "Failed to convert morph bprop fn to funcgraph.";
-    }
-    auto morph_bprop_fg = morph_bprop_fn->cast<FuncGraphPtr>();
-    (void)morph_fg->transforms().emplace(parse::CUSTOM_BPROP_NAME, FuncGraphTransform(morph_bprop_fg));
-    (void)morph_bprop_fg->transforms().emplace("primal", FuncGraphTransform(morph_fg));
-    morph_fg->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
-    morph_fg->set_flag(FUNC_GRAPH_FLAG_PRIMAL_OF_BPROP, true);
-  }
-
-  return morph_fg;
-}
 }  // namespace
 
 AnfNodePtr Morph::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
@@ -190,20 +149,11 @@ AnfNodePtr Morph::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
     return nullptr;
   }
 
-  auto metamorphosis_value = prim->GetAttr("__metamorphosis__");
-  if (metamorphosis_value == nullptr) {
-    return nullptr;
-  }
+  auto fn = prim->GetAttr("__metamorphosis__");
+  MS_EXCEPTION_IF_NULL(fn);
 
-  auto metamorphosis = GetValue<bool>(metamorphosis_value);
-  if (!metamorphosis) {
-    return nullptr;
-  }
-
-  auto fg = CreateMorphGraph(prim);
-  if (fg == nullptr) {
-    return nullptr;
-  }
+  auto fg = GetValue<FuncGraphPtr>(fn);
+  MS_EXCEPTION_IF_NULL(fg);
 
   bool has_recompute_scope =
     (node->scope() != nullptr && node->scope()->name().compare(0, strlen(kAttrRecompute), kAttrRecompute) == 0);

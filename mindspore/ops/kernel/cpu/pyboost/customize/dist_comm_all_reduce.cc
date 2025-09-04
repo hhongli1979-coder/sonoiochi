@@ -21,14 +21,15 @@
 #include <unordered_map>
 #include "mindspore/ccsrc/pyboost/customize/op_common.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
-#include "include/backend/distributed/collective/collective_manager.h"
-#include "utils/misc.h"
+#include "plugin/cpu/res_manager/collective/ms_collective_comm_lib.h"
 #endif
 
 namespace mindspore {
 namespace kernel {
 #if defined(__linux__) && defined(WITH_BACKEND)
 using device::CollectiveOpReduceType;
+using device::cpu::kMCCLGlobalGroupName;
+using device::cpu::MsCollectiveCommLib;
 #endif
 namespace pyboost {
 void DistCommAllReduceCPUCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &tensor,
@@ -58,9 +59,9 @@ void DistCommAllReduceCPUCustomize(const std::shared_ptr<OpRunner> &op, const Te
     auto in_addr = input_address_info.first;
     const auto &group_str = GetValue<std::string>(group);
     size_t type_len = GetDataTypeSize(in_addr[0]->dtype_id());
-    auto comm_lib = distributed::collective::CollectiveManager::instance()->host_comm_lib();
-    bool ret = comm_lib->AllReduce(in_addr[0]->device_ptr(), in_addr[0]->device_ptr(), in_addr[0]->size() / type_len,
-                                   in_addr[0]->dtype_id(), op_type_enum, group_str);
+    bool ret = MsCollectiveCommLib::GetInstance().AllReduce(in_addr[0]->device_ptr(), in_addr[0]->device_ptr(),
+                                                            in_addr[0]->size() / type_len, in_addr[0]->dtype_id(),
+                                                            op_type_enum, group_str);
     if (!ret) {
       MS_LOG(EXCEPTION) << "AllReduce failed.";
     }

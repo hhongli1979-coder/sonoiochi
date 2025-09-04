@@ -441,7 +441,8 @@ bool SyncAllStreamForDeviceAddress(const DeviceTensorPtr &dst_device_tensor, con
     return ret;
   }();
   if (!sync_stream_on_demand || !enable_sync_stream_on_demand) {
-    device::DeviceContextKey host_key = {dst_device_tensor->GetDeviceType(), dst_device_tensor->device_id()};
+    device::DeviceContextKey host_key = {device::GetDeviceNameByType(dst_device_tensor->GetDeviceType()),
+                                         dst_device_tensor->device_id()};
     device::DeviceContext *host_context =
       device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
     MS_EXCEPTION_IF_NULL(host_context);
@@ -477,7 +478,7 @@ bool SyncStreamOnDemandForDeviceAddress(const DeviceTensorPtr &dst_device_tensor
                                      : dst_device_tensor->GetDeviceType();
   auto ms_context = MsContext::GetInstance();
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  device::DeviceContextKey host_key = {device_type, device_id};
+  device::DeviceContextKey host_key = {device::GetDeviceNameByType(device_type), device_id};
   device::DeviceContext *host_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
   MS_EXCEPTION_IF_NULL(host_context);
   MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
@@ -511,7 +512,7 @@ bool CopyDataForParameter(const DeviceTensorPtr &dst_device_tensor, const Device
     }
     MS_LOG(DEBUG) << "Sync copy from device tensor:" << src_device_tensor << " to:" << dst_device_tensor
                   << " by stream id:" << stream_id;
-    if (!SyncAllStreamForDeviceAddress(dst_device_tensor, src_device_tensor, static_cast<uint32_t>(stream_id))) {
+    if (!SyncAllStreamForDeviceAddress(dst_device_tensor, src_device_tensor, stream_id)) {
       MS_LOG(ERROR) << "Failed to sync all stream.";
       return false;
     }
@@ -526,7 +527,7 @@ bool CopyDataForParameter(const DeviceTensorPtr &dst_device_tensor, const Device
   auto ret = AsyncCopy(dst_device_tensor, src_device_tensor, stream_id, false);
   static bool sync_copy_input = runtime::IsEnableRuntimeConfig(runtime::kRuntimeSyncCopyInput);
   if (sync_copy_input) {
-    if (!SyncAllStreamForDeviceAddress(dst_device_tensor, src_device_tensor, static_cast<uint32_t>(stream_id), false)) {
+    if (!SyncAllStreamForDeviceAddress(dst_device_tensor, src_device_tensor, stream_id, false)) {
       MS_LOG(ERROR) << "Failed to sync all stream.";
       return false;
     }
@@ -539,7 +540,7 @@ void FreeMemoryByDeviceContext(DeviceTensor *const device_tensor, const DeviceCo
   // The device context may be not accurate in the control flow scene, so need fetch by device name and device id.
   if ((device_context == nullptr) || (device_context->GetDeviceType() != device_tensor->GetDeviceType())) {
     const auto &new_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {device_tensor->GetDeviceType(), device_tensor->device_id()});
+      {device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->device_id()});
     MS_EXCEPTION_IF_NULL(new_device_context);
     new_device_context->device_res_manager_->FreeMemory(device_tensor);
   } else {
@@ -765,7 +766,7 @@ void MemoryTraceManager::MergeBlocks() {
     auto &kernel_memory_trace_blocks = item.second;
     MergeBlocksForSameDeviceContext(&kernel_memory_trace_blocks, &((*merged_memory_trace_blocks_)[device_context]));
     MS_LOG(DEBUG) << "The number of merged blocks is " << (*merged_memory_trace_blocks_)[device_context].size()
-                  << ", device type: " << device_context->device_context_key().device_type_;
+                  << ", device type: " << device_context->device_context_key().device_name_;
   }
 }
 
@@ -1026,7 +1027,7 @@ void AllocMemAndCopyForParameter(size_t outer_index, size_t inner_index, tensor:
   }
 
   auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device_tensor->GetDeviceType(), device_tensor->device_id()});
+    {device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->device_id()});
 
   if (device_tensor->GetPtr() == nullptr) {
     auto mem_type = kernel_tensor->new_ref_count() == SIZE_MAX ? memory::mem_pool::MemType::kWeight
@@ -1091,7 +1092,7 @@ void PrepareParameterWithCopy(const std::pair<KernelWithIndex, size_t> &paramete
     MS_EXCEPTION_IF_NULL(type);
     auto device_type = graph_parameter_store->GetParameterDeviceType(outer_index, inner_index);
     auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {device_type, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+      {device::GetDeviceNameByType(device_type), MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
     auto new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress();
     auto new_kernel_tensor = std::make_shared<kernel::KernelTensor>(new_device_tensor, shape, type, nullptr);
     new_kernel_tensor->set_size(LongToSize(tensor->DataNBytes()));
@@ -1184,12 +1185,10 @@ device::DeviceAddressPtr PrepareOffloadedParameter(Tensor *tensor, const device:
   pinned_tensor_address->set_allocator(allocator);
   auto pin_mem_ptr = allocator->Alloc(size, kDefaultStreamIndex);
   if (pin_mem_ptr != nullptr && tensor_address->GetPtr() != nullptr) {
-    if (!UseSimulationApi()) {
-      errno_t ret = memcpy_s(pin_mem_ptr, size, tensor_address->GetPtr(), size);
-      if (ret != EOK) {
-        MS_LOG(EXCEPTION) << "Copy from origin host ptr[" << tensor_address->GetPtr() << "] to pin memory["
-                          << pin_mem_ptr << "failed, size: " << size;
-      }
+    errno_t ret = memcpy_s(pin_mem_ptr, size, tensor_address->GetPtr(), size);
+    if (ret != EOK) {
+      MS_LOG(EXCEPTION) << "Copy from origin host ptr[" << tensor_address->GetPtr() << "] to pin memory[" << pin_mem_ptr
+                        << "failed, size: " << size;
     }
   }
   pinned_tensor_address->set_ptr(pin_mem_ptr);

@@ -27,7 +27,7 @@
 #include "minddata/dataset/util/command.h"
 #include "minddata/dataset/util/ftok_key.h"
 #include "minddata/dataset/util/sig_handler.h"
-#include "minddata/dataset/util/thread_bind_core_utils.h"
+#include "minddata/utils.h"
 
 namespace mindspore {
 namespace dataset {
@@ -1172,14 +1172,7 @@ Status BatchOp::Launch() {
   // Launch Python multiprocessing. This will create the MP pool and shared memory if needed.
   if (python_multiprocessing_runtime_) {
     MS_LOG(DEBUG) << "Launch Python Multiprocessing for BatchOp:" << id();
-    {
-      // When start multiple dataset iterators in the same time, it is necessary to acquire the lock before launching
-      // the map/batch subprocess, and then release this lock in the python _worker_loop(...) function.
-      // Reason: When the first dataset map/batch thread holds the shm_msg_id_mtx_ lock, the second dataset's
-      // map/batch subprocess will be hang when it tries to use the shm_msg_id_mtx_ lock after starting.
-      std::lock_guard<std::mutex> lock(shm_msg_id_mtx_);
-      python_multiprocessing_runtime_->launch(id(), kBatchOp, ftok_keys_);
-    }
+    python_multiprocessing_runtime_->launch(id(), kBatchOp, ftok_keys_);
     std::vector<int32_t> worker_ids = python_multiprocessing_runtime_->get_pids();
     for (int i = 0; i < worker_ids.size(); i++) {
       BindThreadCoreForMindDataOp("dataset::BatchOp", worker_ids[i], false);

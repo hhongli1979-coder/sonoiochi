@@ -61,6 +61,9 @@
 #include "include/backend/distributed/cluster/topology/compute_graph_node.h"
 #endif
 #include "include/backend/debug/data_dump/dump_json_parser.h"
+#ifdef ENABLE_DUMP_IR
+#include "include/common/debug/rdr/recorder_manager.h"
+#endif
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #endif
@@ -741,6 +744,11 @@ void GraphScheduler::BuildAndScheduleGlobalActor() {
   if (profiler::ProfilerManager::GetInstance()->GetProfilingEnableFlag()) {
     recorder_actor_need = true;
   }
+#ifdef ENABLE_DUMP_IR
+  if (mindspore::RecorderManager::Instance().RdrEnable()) {
+    recorder_actor_need = true;
+  }
+#endif
   if (recorder_actor_need) {
     auto recorder_actor = std::make_shared<RecorderActor>();
     MS_EXCEPTION_IF_NULL(recorder_actor);
@@ -1149,6 +1157,9 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
   thread_pool->SetSpinCountMinValue();
   if (!result_future.IsOK()) {
     actor_set->is_execution_failed_ = true;
+#ifdef ENABLE_DUMP_IR
+    mindspore::RDR::TriggerAll();
+#endif
     // When temporary variable 'op_context' has beed set failed status, the main thread need wait other threads until
     // they finish respective task, otherwise segmentation fault will happen when these task access 'op_context',
     // because it has been destroyed.
@@ -2504,7 +2515,7 @@ DeviceContext *GetFromActorDeviceContext(AbstractActor *const from_actor, Abstra
       AnfAlgo::GetMutableOutputAddr(from_kernel_with_output_idx.first, from_kernel_with_output_idx.second, false);
     MS_EXCEPTION_IF_NULL(device_tensor);
     from_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {device_tensor->GetDeviceType(), device_tensor->device_id()});
+      {device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->device_id()});
     return from_device_context;
   }
   auto position = from_actor->FetchNodePosition({from_kernel_with_output_idx.first, 0});
@@ -3285,7 +3296,7 @@ void GraphScheduler::LinkOutputResultArrowForOutputActor(OutputActor *to_actor,
           auto device_tensor = AnfAlgo::GetMutableOutputAddr(real_from_kernel, real_from_index, false);
           MS_EXCEPTION_IF_NULL(device_tensor);
           auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-            {device_tensor->GetDeviceType(), device_tensor->device_id()});
+            {device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->device_id()});
           SchedulerHelper::AddResultParameter(from_actor, to_actor, front_output_with_index, device_context,
                                               output_position);
         } else {
@@ -3476,7 +3487,8 @@ void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<Ab
                                      : kernel_tensors[0]->device_address();
       MS_EXCEPTION_IF_NULL(another_device_tensor);
       const auto &another_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {another_device_tensor->GetDeviceType(), input_device_context->device_context_key().device_id_});
+        {device::GetDeviceNameByType(another_device_tensor->GetDeviceType()),
+         input_device_context->device_context_key().device_id_});
       MS_EXCEPTION_IF_NULL(another_device_context);
       (void)copy_actor->device_contexts_.emplace_back(another_device_context);
 
@@ -3551,8 +3563,7 @@ void GraphScheduler::PersistDeviceTensorForValueNode(const AnfNodePtr &value_nod
 
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {value_node, 0}, nullptr, device_tensor->GetSize(), device_tensor->format(), device_tensor->type_id(),
-      old_kernel_tensor->GetShapeVector(),
-      device::GetDeviceNameByType(device_context->device_context_key().device_type_),
+      old_kernel_tensor->GetShapeVector(), device_context->device_context_key().device_name_,
       device_context->device_context_key().device_id_);
     kernel_tensor->set_stream_id(device_tensor->stream_id());
     const auto &other_type_device_tensor = kernel_tensor->device_address();
@@ -3596,8 +3607,6 @@ void GraphScheduler::PersistDeviceTensorForParameter(const AnfNodePtr &parameter
     SchedulerHelper::AddDeviceTensorStore(front_node, old_kernel_tensor);
   }
 
-  const auto &device_name = device::GetDeviceNameByType(device_context->device_context_key().device_type_);
-  auto device_id = device_context->device_context_key().device_id_;
   if (EnableInputOptimize()) {
     auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
     MS_EXCEPTION_IF_NULL(graph_parameter_store);
@@ -3608,7 +3617,8 @@ void GraphScheduler::PersistDeviceTensorForParameter(const AnfNodePtr &parameter
                      << ", type:" << device_context->GetDeviceType();
         const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
           {parameter, 0}, nullptr, device_tensor->GetSize(), device_tensor->format(), device_tensor->type_id(),
-          old_kernel_tensor->GetShapeVector(), device_name, device_id);
+          old_kernel_tensor->GetShapeVector(), device_context->device_context_key().device_name_,
+          device_context->device_context_key().device_id_);
         kernel_tensor->set_stream_id(device_tensor->stream_id());
         const auto &other_type_device_tensor = kernel_tensor->device_address();
         other_type_device_tensor->SetNodeIndex(parameter, 0);
@@ -3631,7 +3641,8 @@ void GraphScheduler::PersistDeviceTensorForParameter(const AnfNodePtr &parameter
 
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {parameter, 0}, nullptr, device_tensor->GetSize(), device_tensor->format(), device_tensor->type_id(),
-      old_kernel_tensor->GetShapeVector(), device_name, device_id);
+      old_kernel_tensor->GetShapeVector(), device_context->device_context_key().device_name_,
+      device_context->device_context_key().device_id_);
     kernel_tensor->set_stream_id(device_tensor->stream_id());
     const auto &other_type_device_tensor = kernel_tensor->device_address();
     if (front_node->isa<ValueNode>()) {
@@ -3701,7 +3712,7 @@ void GraphScheduler::PersistDeviceTensorForRootGraphControlNode(const GraphCompi
                       << root_graph_parameter->fullname_with_scope();
       }
       device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {device::GetDeviceTypeByName(parameter_device), device_context->device_context_key().device_id_});
+        {parameter_device, device_context->device_context_key().device_id_});
       MS_LOG(INFO) << "Offloaded parameter:" << root_graph_parameter->fullname_with_scope();
     }
     if (index != 0) {
@@ -3717,8 +3728,7 @@ void GraphScheduler::PersistDeviceTensorForRootGraphControlNode(const GraphCompi
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {backend_node, index}, nullptr, sub_device_tensor->GetSize(), sub_device_tensor->format(),
       sub_device_tensor->type_id(), sub_kernel_tensor->GetShapeVector(),
-      device::GetDeviceNameByType(device_context->device_context_key().device_type_),
-      device_context->device_context_key().device_id_);
+      device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
     MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
     kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(backend_node));
     const auto &new_device_tensor = kernel_tensor->device_address();

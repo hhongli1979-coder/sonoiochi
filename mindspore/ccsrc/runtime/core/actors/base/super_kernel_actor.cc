@@ -31,7 +31,6 @@
 #include "async/async.h"
 #include "utils/llm_manager.h"
 #include "utils/log_adapter.h"
-#include "utils/ms_exception.h"
 #include "utils/trace_base.h"
 #include "op_def/framework_ops.h"
 #include "pybind_api/gil_scoped_long_running.h"
@@ -546,8 +545,7 @@ void SuperKernelActor::UpdateMemoryTraceMangerStatus(OpContext<KernelTensor> *co
           for (auto &block : kernel_mem_block) {
             MS_EXCEPTION_IF_NULL(block);
             if (block->mem_type_ == kOutputMem) {
-              auto &kernel_tensor = kernel_actor->output_kernel_tensors_.at(block->index_);
-              kernel_tensor->set_device_ptr(nullptr);
+              kernel_actor->output_kernel_tensors_.at(block->index_)->set_device_ptr(nullptr);
             } else {
               kernel_actor->workspace_kernel_tensors_.at(block->index_)->set_device_ptr(nullptr);
             }
@@ -584,16 +582,14 @@ void SuperKernelActor::SetTraceMemoryForKernel(const KernelRunnerPtr &kernel_act
     const auto &kernel_mem_block = iter->second;
     const auto &merge_blocks_with_device_context = MemoryTraceManager::GetInstance().GetMergeBlocks();
     MS_EXCEPTION_IF_NULL(merge_blocks_with_device_context);
-    const auto &merge_blocks = merge_blocks_with_device_context->at(kernel_actor->real_output_device_context_);
+    const auto &merge_blocks = merge_blocks_with_device_context->at(kernel_actor->device_contexts_[0]);
     for (auto &block : kernel_mem_block) {
       MS_EXCEPTION_IF_NULL(block);
       void *ptr = merge_blocks.at(block->in_memory_trace_block_index_)->start_ + block->offset_in_memory_trace_block_;
       MS_EXCEPTION_IF_NULL(ptr);
       if (block->mem_type_ == kOutputMem) {
         if (!safe_update) {
-          auto &kernel_tensor = kernel_actor->output_kernel_tensors_.at(block->index_);
-          kernel_tensor->set_device_ptr(ptr);
-
+          kernel_actor->output_kernel_tensors_.at(block->index_)->set_device_ptr(ptr);
         } else {
           auto &kernel_tensor = kernel_actor->output_kernel_tensors_.at(block->index_);
           std::lock_guard<SpinLock> lock(block->lock_);
@@ -611,6 +607,7 @@ void SuperKernelActor::SetTraceMemoryForKernel(const KernelRunnerPtr &kernel_act
 void SuperKernelActor::SetInputTraceMemory(const KernelRunnerPtr &kernel_actor) const {
   const auto &merge_blocks_with_device_context = MemoryTraceManager::GetInstance().GetMergeBlocks();
   MS_EXCEPTION_IF_NULL(merge_blocks_with_device_context);
+  const auto &merge_blocks = merge_blocks_with_device_context->at(kernel_actor->device_contexts_[0]);
 
   const auto &kernel_tensor_to_kernel_mem_blocks = MemoryTraceManager::GetInstance().GetKernelTensorToMemBlocksInfo();
   MS_EXCEPTION_IF_NULL(kernel_tensor_to_kernel_mem_blocks);
@@ -621,7 +618,6 @@ void SuperKernelActor::SetInputTraceMemory(const KernelRunnerPtr &kernel_actor) 
       continue;
     }
     auto &kernel_mem_block = iter->second;
-    const auto &merge_blocks = merge_blocks_with_device_context->at(kernel_mem_block->device_context_);
     void *ptr = merge_blocks.at(kernel_mem_block->in_memory_trace_block_index_)->start_ +
                 kernel_mem_block->offset_in_memory_trace_block_;
 
@@ -645,7 +641,7 @@ void SuperKernelActor::AllocateTraceMemory(OpContext<KernelTensor> *const contex
       static const size_t kMemoryAlignSize = 1024;
       void *block_addr = device_context->device_res_manager_->AllocateMemory(block->size_ + kMemoryAlignSize);
       if (block_addr == nullptr) {
-        SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, *device_context,
+        SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, *(device_contexts_[0]),
                                                     GetAID().Name(), block->size_);
       }
       block->start_ = reinterpret_cast<uint8_t *>(block_addr);
@@ -775,14 +771,38 @@ void SuperKernelActor::FetchParameterInput(const KernelRunnerPtr &kernel_actor, 
       << ", kernel tensor info: " << kernel_tensor->ToString()
       << " super kernel actor context:" << device_contexts_[0]->device_context_key().ToString()
       << " kernel actor context:" << kernel_actor->device_contexts()[0]->device_context_key().ToString();
-
-    kernel_actor->SetInputDeviceTensor(kernel_tensor, kernel_input_index);
-    if (is_first_user) {
-      HandleFirstUserInputMemoryFree(kernel_actor, kernel_input_index);
+    auto device_tensor = kernel_tensor->device_address();
+    MS_EXCEPTION_IF_NULL(device_tensor);
+    const auto storage_info = device_tensor->GetTensorStorageInfo();
+    if (storage_info && IsNonContinuousInputValid()) {
+      if (is_first_user) {
+        HandleFirstUserInputMemoryFree(kernel_actor, kernel_input_index);
+      }
+      if (!kernel_actor->ConvertInputContiguousForSingleKernelTensor(context, kernel_tensor, kernel_input_index)) {
+        kernel_actor->SetInputDeviceTensor(kernel_tensor, kernel_input_index);
+      }
+    } else {
+      kernel_actor->SetInputDeviceTensor(kernel_tensor, kernel_input_index);
+      if (is_first_user) {
+        HandleFirstUserInputMemoryFree(kernel_actor, kernel_input_index);
+      }
+      kernel_actor->CopyInputDeviceTensor(kernel_actor->input_kernel_tensors_[kernel_input_index], kernel_input_index,
+                                          context, enable_infer_boost_);
     }
-    kernel_actor->CopyInputDeviceTensor(kernel_actor->input_kernel_tensors_[kernel_input_index], kernel_input_index,
-                                        context, enable_infer_boost_);
   }
+}
+
+bool SuperKernelActor::IsNonContinuousInputValid() {
+  if (enable_infer_boost_) {
+    if (enable_capture_graph_) {
+      return true;
+    }
+    if (enable_trace_memory_) {
+      return true;
+    }
+    return false;
+  }
+  return false;
 }
 
 void SuperKernelActor::HandleFirstUserInputMemoryFree(const KernelRunnerPtr &kernel_actor, size_t kernel_input_index) {
@@ -1190,10 +1210,6 @@ void SuperKernelActor::DispatchSerialLaunchKernels(OpContext<KernelTensor> *cons
         &(kernel_actor->max_ref_cnt_output_list_), kernel_actor->device_contexts_[0], context, kernel_actor->GetAID());
     }
 
-    const auto &event_array = comm_iter->second;
-    auto &wait_event = event_array[0];
-    wait_event->WaitEventWithoutReset(0);
-
     auto &llm_manager = LLMManager::GetInstance();
     bool need_force_resize =
       llm_manager.need_force_resize(kernel_actor->kernel_mod_->kernel_name()) || kernel_actor->is_dynamic_value_;
@@ -1202,6 +1218,10 @@ void SuperKernelActor::DispatchSerialLaunchKernels(OpContext<KernelTensor> *cons
       kernel_actor->FetchOutputDeviceTensor(nullptr);
       kernel_actor->FetchWorkspaceDeviceTensor();
     }
+
+    const auto &event_array = comm_iter->second;
+    auto &wait_event = event_array[0];
+    wait_event->WaitEventWithoutReset(0);
 
     MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Begin serial launch kernel: "
                                          << kernel_actor->kernel_->fullname_with_scope();
@@ -1490,7 +1510,7 @@ bool SuperKernelActor::CopyInputDataPersistedHandle(const DeviceContext *device_
   }
   if (device_context->GetDeviceType() != node_device_tensor->GetDeviceType()) {
     device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {node_device_tensor->GetDeviceType(), node_device_tensor->device_id()});
+      {device::GetDeviceNameByType(node_device_tensor->GetDeviceType()), node_device_tensor->device_id()});
     MS_EXCEPTION_IF_NULL(device_context);
     MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
   }
@@ -1800,10 +1820,7 @@ void SuperKernelActor::PartitionParallelDispatchKernels() {
     auto &llm_manager = LLMManager::GetInstance();
     const auto &kernel_name = kernel_actor->kernel_mod_->kernel_name();
     bool need_force_resize = llm_manager.need_force_resize(kernel_name) || kernel_actor->is_dynamic_value_;
-    // The heterogeneous operator like MoveTo, device context type maybe 'Ascend' type, but output DeviceAddress type is
-    // 'CPU'.
-    bool is_heter_op = (kernel_actor->real_output_device_context_ != kernel_actor->device_contexts_[0]);
-    if (need_force_resize || common::AnfAlgo::IsCommunicationFusionOp(kernel_name) || is_heter_op) {
+    if (need_force_resize || common::AnfAlgo::IsCommunicationFusionOp(kernel_name)) {
       serial_launch_kernels_.push_back(kernel_actor);
       continue;
     }
@@ -2467,6 +2484,7 @@ void SuperKernelActor::SetFreePositionForKernelActor() {
       MS_LOG(EXCEPTION) << "Invalid device context, context size:" << kernel_actor->device_contexts().size()
                         << " for actor:" << kernel_actor->GetAID();
     }
+    auto kernel_device_context_key = kernel_actor->device_contexts()[0]->device_context_key();
 
     SetInputFreePositionForKernelActor(kernel_actor, kernel_to_context_key, graph_device_context_key, &checked_nodes);
     SetOutputFreePositionForKernelActor(kernel_actor, kernel_to_context_key, graph_device_context_key, &checked_nodes);
@@ -2750,8 +2768,8 @@ void SuperKernelActor::LinkKernelActorByDeviceType(const CNodePtr &kernel, size_
   if (enable_trace_memory_ && graph_phase_.find("increment") != std::string::npos) {
     MS_LOG(EXCEPTION)
       << "Find heterogeneous operators in graph: " << graph_->ToString() << ", the input[" << input_index << "] of ["
-      << device_context->device_context_key().device_type_ << "] op(" << kernel->fullname_with_scope() << ") is ["
-      << input_device_context->device_context_key().device_type_ << "] op(" << input_kernel->fullname_with_scope()
+      << device_context->device_context_key().device_name_ << "] op(" << kernel->fullname_with_scope() << ") is ["
+      << input_device_context->device_context_key().device_name_ << "] op(" << input_kernel->fullname_with_scope()
       << "). Trace memory feature can not work in this case. Please eliminate heterogeneity(cpu "
          "kernel), or disable trace memory feature by export MS_ENABLE_TRACE_MEMORY=off. Note: Disabling the trace "
          "memory feature will degrade memory management performance. Additionally, it will automatically disable "

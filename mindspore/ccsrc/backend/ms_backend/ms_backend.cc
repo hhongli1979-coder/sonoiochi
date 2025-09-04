@@ -42,7 +42,7 @@
 #include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "runtime/core/graph_scheduler/base/graph_compiler.h"
 #include "runtime/pynative/op_runner.h"
-#include "runtime/core/graph_scheduler/base/graph_adapter.h"
+#include "runtime/pynative/graph_adapter.h"
 #include "runtime/core/actors/base/actor_common.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #ifdef ENABLE_DEBUGGER
@@ -204,8 +204,8 @@ void MSBackend::WaitTaskFinish() const {
 }
 
 void MSBackend::SyncStream() {
-  const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device::GetDeviceTypeByName(device_name_), device_id_});
+  const auto &device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
 

@@ -84,7 +84,8 @@ void AsdSipFFTOpRunner::Init(const FFTParam &param) {
   asd_fft_handle_ = FFTCache::GetInstance().Get(param);
 }
 
-void AsdSipFFTOpRunner::ProcessWithWorkspace() {
+void AsdSipFFTOpRunner::_MallocDeviceAddress() {
+  PyboostRunner::_MallocDeviceAddress();
   AsdFftSetWorkSpace(asd_fft_handle_, _workspace_ptr_);
   AsdFftSetStream(asd_fft_handle_, stream());
   if (_inputs_[0].is_defined() && !_inputs_[0].is_contiguous()) {
