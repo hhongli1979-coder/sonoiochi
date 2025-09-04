@@ -1416,7 +1416,7 @@ tensor::TensorPtr Common::CaculateGradNorm(const tensor::TensorPtr &grad) {
 
 void DispatchOp(const std::shared_ptr<runtime::AsyncTask> &task) {
   GilReleaseWithCheck no_gil;
-  static bool need_sync = runtime::OpExecutor::NeedSync();
+  bool need_sync = runtime::OpExecutor::NeedSync();
   if (need_sync && !runtime::OpExecutor::GetInstance().async_for_graph()) {
     MS_LOG(INFO) << "PyBoost sync run frontend task";
     runtime::Pipeline::Get().WaitForward();
