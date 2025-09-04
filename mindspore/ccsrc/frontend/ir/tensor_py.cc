@@ -39,6 +39,7 @@
 #include "runtime/pynative/op_runner.h"
 #include "utils/ms_utils_secure.h"
 #include "utils/misc.h"
+#include "utils/stream_guard.h"
 
 namespace mindspore {
 namespace tensor {
@@ -46,6 +47,20 @@ namespace {
 struct TensorToNumpyRegister {
   TensorToNumpyRegister() { python_adapter::PyAdapterCallback::SetTensorToNumpyHandler(tensor::TensorPybind::AsNumpy); }
 } callback_register;
+
+device::DeviceAddressPtr MakeCPUDeviceAddressFromTensor(const TensorPtr &tensor) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  auto cpu_device_address = std::static_pointer_cast<device::DeviceAddress>(
+    MakeDeviceAddress(tensor->data_type(), tensor->shape(), false, device::DeviceType::kCPU));
+  auto cpu_device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({kCPUDevice, device_id});
+  if (!cpu_device_context->device_res_manager_->AllocateMemory(cpu_device_address.get())) {
+    MS_LOG(EXCEPTION) << "Allocate cpu memory failed, size " << cpu_device_address->GetSize();
+  }
+  return cpu_device_address;
+}
 }  // namespace
 constexpr ssize_t kPyBufItemSize1 = 1;
 constexpr ssize_t kPyBufItemSize2 = 2;
@@ -798,14 +813,25 @@ void TensorPybind::Offload(const TensorPtr &tensor, bool release) {
     auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
       {device_address->GetDeviceType(), device_address->device_id()});
     MS_EXCEPTION_IF_NULL(device_context);
-    device_context->device_res_manager_->SyncAllStreams();
-    auto cpu_tensor = tensor->cpu();
-    tensor->set_device_address(cpu_tensor->device_address());
+    if (!device_context->device_res_manager_->SyncAllStreams()) {
+      MS_LOG(EXCEPTION) << "SyncStream failed before offload.";
+    }
+
+    auto cpu_device_address = MakeCPUDeviceAddressFromTensor(tensor);
+
+    if (!SyncCopy(cpu_device_address, device_address, CurrentStream::id())) {
+      MS_LOG(EXCEPTION) << "Copy data from device to cpu failed.";
+    }
+
+    tensor->set_device_address(cpu_device_address);
     device_address->ClearDeviceMemory();
   } else {
-    auto cpu_tensor = tensor->cpu();
+    auto cpu_device_address = MakeCPUDeviceAddressFromTensor(tensor);
+    if (!SyncCopy(cpu_device_address, tensor->device_address(), CurrentStream::id())) {
+      MS_LOG(EXCEPTION) << "Copy data from device to cpu failed.";
+    }
     // Release device address of graph output tensor.
-    tensor->set_device_address(cpu_tensor->device_address());
+    tensor->set_device_address(cpu_device_address);
   }
 }
 
@@ -841,8 +867,13 @@ void TensorPybind::Load(const Tensor &tensor) {
   device_ctx->device_res_manager_->AllocateMemory(new_device_address.get());
   MS_LOG(INFO) << "Tensor Load start, the tensor's device_address is : " << new_device_address.get()
                << ", the tensor's size is : " << new_device_address->GetSize();
-  device_ctx->device_res_manager_->SyncAllStreams();
-  SyncCopy(new_device_address, device_address, new_device_address->stream_id());
+  if (!device_ctx->device_res_manager_->SyncAllStreams()) {
+    MS_LOG(EXCEPTION) << "SyncStream failed before Tensor Load";
+  }
+  if (!SyncCopy(new_device_address, device_address, new_device_address->stream_id())) {
+    MS_LOG(EXCEPTION) << "Copy data failed, src " << device_address->ToString() << " dst "
+                      << new_device_address->ToString();
+  }
   const_cast<tensor::Tensor &>(tensor).set_device_address(new_device_address);
 }
 
