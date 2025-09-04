@@ -28,7 +28,6 @@ BaseOperator::BaseOperator(const std::string &name) : api::Primitive(std::make_s
 
 PrimitiveCPtr BaseOperator::GetPrim() {
   PrimitiveCPtr res = std::dynamic_pointer_cast<PrimitiveC>(impl_);
-  PrimitiveCPtr res1 = std::dynamic_pointer_cast2<PrimitiveC>(impl_);
   return res;
 }
 
