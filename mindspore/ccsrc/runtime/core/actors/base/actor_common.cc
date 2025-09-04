@@ -1188,7 +1188,7 @@ device::DeviceAddressPtr PrepareOffloadedParameter(Tensor *tensor, const device:
       errno_t ret = memcpy_s(pin_mem_ptr, size, tensor_address->GetPtr(), size);
       if (ret != EOK) {
         MS_LOG(EXCEPTION) << "Copy from origin host ptr[" << tensor_address->GetPtr() << "] to pin memory["
-                          << pin_mem_ptr << "failed, size: " << size;
+                          << pin_mem_ptr << "failed, size:: " << size;
       }
     }
   }
