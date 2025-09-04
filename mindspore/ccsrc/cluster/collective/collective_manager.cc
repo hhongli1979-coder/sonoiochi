@@ -76,12 +76,6 @@ CollectiveManager::~CollectiveManager() {
       MS_LOG(ERROR) << "Failed to finalize collective manager.";
     }
   }
-  inited_ = false;
-  finalized_ = true;
-  host_ctx_ = nullptr;
-  device_ctx_ = nullptr;
-  host_comm_lib_instance_ = nullptr;
-  device_comm_lib_instance_ = nullptr;
   comm_lib_instance_ = nullptr;
   group_infos_.clear();
   inited_groups_.clear();

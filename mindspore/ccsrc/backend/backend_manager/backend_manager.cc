@@ -104,7 +104,6 @@ void BackendManager::Clear() {
   }
 
   backend_creators_.clear();
-  backend_load_handle_.clear();
 }
 
 std::pair<BackendType, BackendGraphId> BackendManager::Build(const FuncGraphPtr &func_graph,
