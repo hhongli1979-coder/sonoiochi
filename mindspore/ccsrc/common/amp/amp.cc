@@ -33,6 +33,7 @@ PrimCastStrategyInfo GetPrimCastStrategyInfo(const AmpStrategyPtr &amp_strategy,
   PrimCastStrategyInfo strategy_info = {PrimCastStrategy::Ignore, kFloat32, {}};
   // Check cache to improve performance
   auto strategy_info_cache = amp_strategy->GetStrategyInfoCache();
+  PrimArg("=======================================")
   if (strategy_info_cache.find(op_name) != strategy_info_cache.end()) {
     strategy_info = strategy_info_cache[op_name];
     MS_LOG(DEBUG) << "Cache hits, prim " << op_name << " amp strategy: " << strategy_info.strategy
