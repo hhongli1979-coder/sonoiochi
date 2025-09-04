@@ -838,7 +838,6 @@ class _JitExecutor:
         else:
             _pynative_executor.set_dynamic_input(self.fn, *compile_args)
         logger.info(f"dynamic shape compile_args: {compile_args}")
-        Validator.check_symbolic_shape(compile_args, args_list)
         return compile_args
 
     def _generate_compile_args_by_set_inputs(self, args_list):
@@ -1351,7 +1350,7 @@ def jit(
     elif capture_mode == "bytecode":
         wrap_func = PIJitCaptureContext(fullgraph=fullgraph, jit_config=jit_config)
     else:
-        wrap_func = _jit_trace(jit_config)
+        wrap_func = _jit_trace()
 
     if function is not None:
         return wrap_func(function)
@@ -1556,20 +1555,6 @@ def _parameter_broadcast(obj):
                 broadcast_params_dict[param_name] = param
     broadcast_phase = "_broadcast_subgraph"
     _build_broadcast_graph(broadcast_params_dict, broadcast_phase)
-
-
-def _run_in_jit():
-    """In jit, this function always returns true. Otherwise, returns false."""
-    def _temp_func():
-        return 0
-
-    from mindspore.ops.primitive import constexpr
-
-    @constexpr(check=False)
-    def _check_func(func):
-        return func is None
-
-    return _check_func(_temp_func)
 
 
 class _no_grad(contextlib.ContextDecorator):
@@ -2251,7 +2236,12 @@ class _CellGraphExecutor:
             exec_id = exec_id + '.' + obj.arguments_key
         if self._graph_executor.has_compiled(exec_id) is False:
             return None
-
+        if input_names is None:
+            input_names = []
+        if output_names is None:
+            output_names = []
+        if dynamic_axes is None:
+            dynamic_axes = {}
         return self._graph_executor.get_onnx_func_graph_proto(exec_id, input_names, output_names, opset_version,
                                                               export_params, keep_initializers_as_inputs, dynamic_axes,
                                                               extra_save_params, save_file_dir)

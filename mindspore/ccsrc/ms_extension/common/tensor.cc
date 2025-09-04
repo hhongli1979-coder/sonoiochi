@@ -20,7 +20,7 @@
 #include "ir/tensor.h"
 #include "ir/tensor_new.h"
 #include "mindspore/ccsrc/include/common/utils/tensor_utils.h"
-#include "mindspore/ccsrc/pynative/utils/pynative_utils.h"
+#include "mindspore/ccsrc/pynative/pynative_utils.h"
 #include "mindspore/ccsrc/frontend/jit/ps/parse/data_converter.h"
 #include "frontend/ir/tensor_py.h"
 #include "include/common/utils/stub_tensor.h"
@@ -67,18 +67,6 @@ void *Tensor::GetDataPtr() const {
 TypeId Tensor::data_type() const {
   MS_EXCEPTION_IF_NULL(tensor());
   return tensor()->data_type();
-}
-
-std::string Tensor::format() const {
-  auto t = tensor();
-  MS_EXCEPTION_IF_NULL(t);
-  if (t->device_address() == nullptr) {
-    return "DefaultFormat";
-  }
-  auto device_sync = t->device_address();
-  auto device_address = std::dynamic_pointer_cast<mindspore::device::DeviceAddress>(device_sync);
-  MS_EXCEPTION_IF_NULL(device_address);
-  return device_address->format();
 }
 
 const ShapeVector &Tensor::shape() const {

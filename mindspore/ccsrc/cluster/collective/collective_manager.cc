@@ -311,8 +311,8 @@ bool CollectiveManager::GetLocalGroupRankAndSize(const std::vector<uint32_t> &gr
 bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
                                                  const std::vector<uint32_t> &group_ranks, const GroupOptions &config) {
   PROF_START(distributed_create_group);
-  MS_LOG(INFO) << "Start to create communication group: " << group_name << " " << group_ranks
-               << ", async: " << config.async;
+  MS_LOG(WARNING) << "Start to create communication group: " << group_name << " " << group_ranks
+                  << ", async: " << config.async;
   if (std::find(group_ranks.begin(), group_ranks.end(), global_rank_id_) == group_ranks.end()) {
     MS_LOG(WARNING) << "This rank: " << global_rank_id_ << " is not in the group ranks: " << group_ranks
                     << ". This may cause some exception when initializing the group.";
@@ -490,16 +490,6 @@ bool CollectiveManager::Finalize() {
   }
 
   std::function<bool()> finalize_comm_lib_func = [&, this]() {
-    // Ensure all comms are initialized to avoid exiting error.
-    (void)WaitAllCommInitDone();
-    stop_init_comm_ = true;
-    task_queue_blocker_.notify_one();
-    group_name_to_result_.clear();
-    task_list_.clear();
-    if (run_init_comm_task_thread_.joinable()) {
-      run_init_comm_task_thread_.join();
-    }
-
     if (need_host_collective_) {
       MS_EXCEPTION_IF_NULL(host_comm_lib_instance_);
       MS_LOG(INFO) << "Start finalizing host communication lib.";
@@ -516,6 +506,14 @@ bool CollectiveManager::Finalize() {
       MS_LOG(WARNING) << "Failed to finalize device communication library.";
     }
     MS_LOG(INFO) << "End finalizing device communication lib.";
+
+    stop_init_comm_ = true;
+    task_queue_blocker_.notify_one();
+    group_name_to_result_.clear();
+    task_list_.clear();
+    if (run_init_comm_task_thread_.joinable()) {
+      run_init_comm_task_thread_.join();
+    }
 
     inited_ = false;
     finalized_ = true;
@@ -561,7 +559,7 @@ uint32_t CollectiveManager::local_rank_id() const { return local_rank_id_; }
 uint32_t CollectiveManager::local_rank_size() const { return local_rank_size_; }
 
 bool CollectiveManager::InitHostCommlib() {
-  device::DeviceContextKey host_key = {device::DeviceType::kCPU, 0};
+  device::DeviceContextKey host_key = {"CPU", 0};
   host_ctx_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
   MS_EXCEPTION_IF_NULL(host_ctx_);
   MS_EXCEPTION_IF_NULL(host_ctx_->device_res_manager_);
@@ -606,7 +604,7 @@ bool CollectiveManager::InitDeviceCommLib() {
   if (!device_lib_supported_) {
     device_type = kCPUDevice;
   }
-  device::DeviceContextKey device_key = {device::GetDeviceTypeByName(device_type), device_id};
+  device::DeviceContextKey device_key = {device_type, device_id};
   device_ctx_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(device_key);
   MS_EXCEPTION_IF_NULL(device_ctx_);
   // We can initialize device context now because device id(local_rank_id_) is already assigned.

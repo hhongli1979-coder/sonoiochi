@@ -18,7 +18,7 @@
 #include "runtime/pynative/op_executor.h"
 #include "mindspore/ccsrc/pyboost/grad_functions/value_converter.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
-#include "pynative/utils/pynative_utils.h"
+#include "pynative/pynative_utils.h"
 #include "include/common/utils/python_adapter.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "mindspore/ccsrc/pyboost/functions/auto_generate/functions.h"
@@ -89,7 +89,7 @@ session::BackendOpRunInfoPtr GetBackendOpRunInfo(OpRunnerInfo *op_runner_info) {
   // Do infer and refresh output abstract
   op_runner_info->output_abs = kernel::pyboost::PyBoostUtils::InferByOpDef(op_runner_info->prim, op_runner_info->inputs_abs);
   base_op_run_info.abstract = op_runner_info->output_abs ;
-  return std::make_shared<session::BackendOpRunInfo>(base_op_run_info, op_runner_info->prim, false, false);
+  return std::make_shared<BackendOpRunInfo>(base_op_run_info, op_runner_info->prim, false, false);
 }
 
 DoGradFunc do_grad_func{nullptr};

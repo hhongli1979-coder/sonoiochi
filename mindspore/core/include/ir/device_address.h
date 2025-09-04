@@ -60,8 +60,6 @@ class AddressAllocator {
   virtual bool Free(void *address_ptr) = 0;
 
   virtual bool IsPinned() { return false; }
-
-  virtual void *GetHostPtrByDevicePtr(void *devicePtr) { return nullptr; }
 };
 
 // DevicePointer encapsulates pointer and reference count-related operations, and supports custom allocator and
@@ -182,7 +180,7 @@ class MS_CORE_API DeviceAddress {
                          const KernelWithIndex &node_index, const std::string &device_name);
   explicit DeviceAddress(const DeviceAddress &other);
   DeviceAddress &operator=(const DeviceAddress &) = delete;
-  virtual ~DeviceAddress();
+  ~DeviceAddress();
 
   std::string ToString() const;
 
