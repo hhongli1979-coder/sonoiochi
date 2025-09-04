@@ -93,10 +93,11 @@ from mindspore.ops.auto_generate import avg_pool3d_ext_op
 
 # 20
 from mindspore.ops.functional_overload import conv3d as conv3d_op
+from mindspore.ops.functional_overload import conv1d as conv1d_op
 from mindspore.ops.auto_generate.gen_ops_prim import embedding_op, MaxPoolWithIndices, \
     PromptFlashAttention, MaxPoolWithMask
 from mindspore.ops.auto_generate.gen_ops_prim import conv2d_ext_op, \
-    conv2d_padding_op, conv1d_ext_op, conv1d_padding_op, speed_fusion_attention_op
+    conv2d_padding_op, speed_fusion_attention_op
 from mindspore.common.generator import default_generator
 from mindspore.ops.auto_generate import hardshrink, hardsigmoid, hardswish
 from mindspore.ops.auto_generate import softshrink
@@ -6382,12 +6383,7 @@ def conv1d_ext(input, weight, bias=None, stride=1, padding=0, dilation=1, groups
         >>> print(output.shape)
         (10, 32, 30)
     """
-    if isinstance(padding, (int, tuple, list)):
-        return conv1d_ext_op(input, weight, bias, stride, padding, dilation, groups)
-    if isinstance(padding, str):
-        return conv1d_padding_op(input, weight, bias, stride, padding, dilation, groups)
-    raise TypeError(f"For conv1d, the parameter 'padding' must be a tuple/list " \
-                    f"or a string, but got {type(padding)}")
+    return conv1d_op(input, weight, bias, stride, padding, dilation, groups)
 
 
 def _check_stride_when_same_mode(stride):
