@@ -90,3 +90,4 @@ else
     cp -rf ${BUILD_PATH}/package/mindspore/*.so ${BASEPATH}/mindspore/python/mindspore
 fi
 echo "---------------- MindSpore: build end   ----------------"
+echo "test"
