@@ -13,8 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "include/backend/debug/execute_order_tracker/kernel_cache.h"
+// kernel_cache.cpp
 #include <utility>
+#include "runtime/core/graph_executor/pre_launch/kernel_cache.h"
 
 namespace mindspore {
 namespace runtime {
