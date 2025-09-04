@@ -866,44 +866,84 @@ AnfNodePtr GeneratePyInterpretNodeFromMetaFuncGraph(const FuncGraphPtr &func_gra
   MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
   std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
-  AnfNodePtr call_node = GeneratePyExecuteNodeForCallObj(func_graph, meta_obj, node_inputs[0], name);
+//  AnfNodePtr call_node = GeneratePyExecuteNodeForCallObj(func_graph, meta_obj, node_inputs[0], name);
   auto node_inputs_size = node_inputs.size();
   std::stringstream script_buffer;
-  if (call_node != nullptr) {
-    (void)key_value_list.emplace_back(call_node);
-    std::string uniname = fallback::ConvertRealStrToUnicodeStr(name, 0);
-    (void)key_value_names_list.push_back(NewValueNode(uniname));
-    script_buffer << uniname << "(";
-  } else {
-    script_buffer << "__import__('mindspore').ops.composite.multitype_ops." << name << "(";
-  }
-  for (size_t i = 0; i < node_inputs_size; i++) {
-    if (types[i]->isa<Slice>()) {
-      (void)key_value_names_list.emplace_back(NewValueNode("__start__"));
-      (void)key_value_names_list.emplace_back(NewValueNode("__stop__"));
-      (void)key_value_names_list.emplace_back(NewValueNode("__step__"));
-      auto start_node =
-        func_graph->NewCNode({NewValueNode(prim::kPrimSliceGetItem), node_inputs[i], NewValueNode("start")});
-      auto end_node =
-        func_graph->NewCNode({NewValueNode(prim::kPrimSliceGetItem), node_inputs[i], NewValueNode("stop")});
-      auto step_node =
-        func_graph->NewCNode({NewValueNode(prim::kPrimSliceGetItem), node_inputs[i], NewValueNode("step")});
-      (void)key_value_list.emplace_back(start_node);
-      (void)key_value_list.emplace_back(end_node);
-      (void)key_value_list.emplace_back(step_node);
-      script_buffer << "slice(__start__,__stop__,__step__)";
-    } else {
+
+  if (name == "less") {
+    script_buffer << "__input_key_0__ < __input_key_1__";
+    for (size_t i = 0; i < node_inputs_size; i++) {
       std::stringstream input_key;
       input_key << "__input_key_" << i << "__";
       (void)key_value_names_list.push_back(NewValueNode(input_key.str()));
       (void)key_value_list.emplace_back(node_inputs[i]);
-      script_buffer << input_key.str();
     }
-    if (i != node_inputs_size) {
-      script_buffer << ",";
+  } else if (name == "greater") {
+    script_buffer << "__input_key_0__ > __input_key_1__";
+    for (size_t i = 0; i < node_inputs_size; i++) {
+      std::stringstream input_key;
+      input_key << "__input_key_" << i << "__";
+      (void)key_value_names_list.push_back(NewValueNode(input_key.str()));
+      (void)key_value_list.emplace_back(node_inputs[i]);
     }
+  } else if (name == "augassign_add") {
+    script_buffer << "__input_key_0__ = __input_key_0__ + __input_key_1__";
+    for (size_t i = 0; i < node_inputs_size; i++) {
+      std::stringstream input_key;
+      input_key << "__input_key_" << i << "__";
+      (void)key_value_names_list.push_back(NewValueNode(input_key.str()));
+      (void)key_value_list.emplace_back(node_inputs[i]);
+    }
+  } else if (name == "augassign_div") {
+    script_buffer << "__input_key_0__ = __input_key_0__ / __input_key_1__";
+    for (size_t i = 0; i < node_inputs_size; i++) {
+      std::stringstream input_key;
+      input_key << "__input_key_" << i << "__";
+      (void)key_value_names_list.push_back(NewValueNode(input_key.str()));
+      (void)key_value_list.emplace_back(node_inputs[i]);
+    }
+  } else {
+    AnfNodePtr call_node = GeneratePyExecuteNodeForCallObj(func_graph, meta_obj, node_inputs[0], name);
+    if (call_node != nullptr) {
+      (void)key_value_list.emplace_back(call_node);
+      std::string uniname = fallback::ConvertRealStrToUnicodeStr(name, 0);
+      (void)key_value_names_list.push_back(NewValueNode(uniname));
+      script_buffer << uniname << "(";
+    } else {
+      script_buffer << "__import__('mindspore').ops.composite.multitype_ops."
+                    << name << "(";
+    }
+    for (size_t i = 0; i < node_inputs_size; i++) {
+      if (types[i]->isa<Slice>()) {
+        (void)key_value_names_list.emplace_back(NewValueNode("__start__"));
+        (void)key_value_names_list.emplace_back(NewValueNode("__stop__"));
+        (void)key_value_names_list.emplace_back(NewValueNode("__step__"));
+        auto start_node =
+            func_graph->NewCNode({NewValueNode(prim::kPrimSliceGetItem),
+                                  node_inputs[i], NewValueNode("start")});
+        auto end_node =
+            func_graph->NewCNode({NewValueNode(prim::kPrimSliceGetItem),
+                                  node_inputs[i], NewValueNode("stop")});
+        auto step_node =
+            func_graph->NewCNode({NewValueNode(prim::kPrimSliceGetItem),
+                                  node_inputs[i], NewValueNode("step")});
+        (void)key_value_list.emplace_back(start_node);
+        (void)key_value_list.emplace_back(end_node);
+        (void)key_value_list.emplace_back(step_node);
+        script_buffer << "slice(__start__,__stop__,__step__)";
+      } else {
+        std::stringstream input_key;
+        input_key << "__input_key_" << i << "__";
+        (void)key_value_names_list.push_back(NewValueNode(input_key.str()));
+        (void)key_value_list.emplace_back(node_inputs[i]);
+        script_buffer << input_key.str();
+      }
+      if (i != node_inputs_size) {
+        script_buffer << ",";
+      }
+    }
+    script_buffer << ")";
   }
-  script_buffer << ")";
   const auto script_str = script_buffer.str();
   const auto key_value_name_tuple = func_graph->NewCNode(key_value_names_list);
   const auto key_value_tuple = func_graph->NewCNode(key_value_list);
