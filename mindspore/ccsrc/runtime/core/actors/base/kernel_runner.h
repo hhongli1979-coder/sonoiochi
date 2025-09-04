@@ -196,6 +196,9 @@ class KernelRunner {
   // Only aclnn kernel support no-contiguous input, so need make input contiguous.
   void ConvertInputContiguous(OpContext<KernelTensor> *const context);
 
+  bool ConvertInputContiguousForSingleKernelTensor(OpContext<KernelTensor> *const context,
+                                                   KernelTensorPtr input_kernel_tensor, size_t kernel_input_index);
+
   // Recover the inputs with contiguous.
   void RecoverInputs();
 
@@ -207,7 +210,6 @@ class KernelRunner {
                                OpContext<KernelTensor> *const context) const;
 
   std::vector<const DeviceContext *> device_contexts_;
-  const DeviceContext *real_output_device_context_;
 
   KernelTransformType type_;
 

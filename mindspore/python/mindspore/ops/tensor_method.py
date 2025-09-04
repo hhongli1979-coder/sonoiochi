@@ -1814,17 +1814,8 @@ def deprecated_tensor_var(input, axis=None, ddof=0, keepdims=False):
     return _tensor_div(x_sum, nums - ddof)
 
 
-# 1222
-def tensor_index_fill_(input, dim, index, value):
-    raise NotImplementedError('Tensor.index_fill_ only supports Ascend.')
-
-
 def tensor_kthvalue(input, k, dim=-1, keepdim=False):
     raise ValueError("should not come here for kthvalue py_method.")
-
-
-def tensor_index_copy_(input, dim, index, tensor):
-    raise NotImplementedError('Tensor.index_copy_ only supports Ascend.')
 
 
 def tensor_sub_empty_(input, other, alpha=1):
@@ -1954,16 +1945,8 @@ def tensor_masked_scatter(input, mask, source):
     return masked_scatter(input, mask, source)
 
 
-def tensor_inplace_masked_scatter(input, mask, source):
-    return F.inplace_masked_scatter(input, mask, source)
-
-
 def tensor_broadcast_to(x, shape):
     return F.broadcast_to(x, shape)
 
 def tensor_squeeze(input, axis=None):
     return F.squeeze(input, axis)
-
-
-def conv2d(input, weight, bias=None, stride=1, padding=0, dilation=1, groups=1):
-    raise NotImplementedError('conv2d only supports Ascend.')

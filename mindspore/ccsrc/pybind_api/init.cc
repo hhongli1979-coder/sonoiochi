@@ -24,7 +24,7 @@
 #include "frontend/jit/ps/executor/jit_executor_py.h"
 #include "frontend/operator/composite/composite.h"
 #include "frontend/operator/composite/functional_overload.h"
-#include "pynative/utils/pynative_execute.h"
+#include "pynative/pynative_execute.h"
 #include "utils/symbolic.h"
 #include "include/common/pybind_api/api_register.h"
 #include "include/common/utils/python_adapter.h"
@@ -202,11 +202,9 @@ void RegModule(py::module *m) {
   mindspore::pynative::RegisterPyBoostFunction(m);
   mindspore::pynative::RegisterCustomizeFunction(m);
   mindspore::pynative::RegisterCellBackwardHookFunction(m);
-  mindspore::pynative::RegisterDetachFunction(m);
   mindspore::pynative::RegisterFunctional(m);
+  mindspore::pynative::RegDirectOps(m);
   mindspore::pynative::distributed::RegReducer(m);
-  mindspore::pynative::autograd::RegBackwardFunction(m);
-  mindspore::pynative::autograd::RegBackwardNode(m);
   mindspore::pijit::RegPIJitInterface(m);
   mindspore::prim::RegCompositeOpsGroup(m);
   mindspore::profiler::RegProfilerManager(m);
@@ -229,7 +227,7 @@ void RegModuleHelper(py::module *m) {
 // Interface with python
 PYBIND11_MODULE(_c_expression, m) {
 #ifdef _WIN32
-  // Use dummy function to force link to mindspore_ops_cpu on windows
+  // Use dummy function to force link to mindspore_ops_host on windows
   mindspore::kernel::ForceLinkOpsHost();
 #endif
   // The OMP_NUM_THREADS has no effect when set in backend, so set it here in advance.

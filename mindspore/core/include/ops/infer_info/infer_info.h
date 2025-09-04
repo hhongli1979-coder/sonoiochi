@@ -63,11 +63,11 @@ class MS_CORE_API InferInfo {
 
   template <class T>
   T GetScalarValueWithCheck() {
-    T result;
-    if (!mindspore::GetScalarValuePtr<T>(GetValuePtr(), &result)) {
+    const auto &opt = GetScalarValue<T>();
+    if (!opt.has_value()) {
       MS_LOG(EXCEPTION) << "Unable to get scalar value, " << BaseDebugInfo();
     }
-    return result;
+    return opt.value();
   }
 
   template <class T>

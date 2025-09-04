@@ -23,7 +23,6 @@
 #include "include/backend/kernel_graph.h"
 #include "runtime/pynative/op_compiler.h"
 #include "runtime/hardware_abstract/device_context/device_context.h"
-#include "tools/profiler/profiler.h"
 
 namespace mindspore::runtime {
 class OpRunner {

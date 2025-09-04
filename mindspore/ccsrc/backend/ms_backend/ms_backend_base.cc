@@ -51,7 +51,7 @@
 #include "runtime/hardware_abstract/utils.h"
 #include "runtime/core/graph_scheduler/base/graph_compiler.h"
 #include "runtime/core/graph_scheduler/base/graph_scheduler.h"
-#include "runtime/core/graph_scheduler/base/graph_adapter.h"
+#include "runtime/pynative/graph_adapter.h"
 #include "runtime/pipeline/pipeline.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "utils/log_adapter.h"
@@ -614,41 +614,35 @@ void TraverseGraphMap(
   const std::function<std::shared_ptr<FuncGraph>(const PrimitivePtr, const AbstractFunctionPtr)> &get_prim_graph) {
   MS_EXCEPTION_IF_NULL(manager_ptr);
   MS_EXCEPTION_IF_NULL(tr);
-  auto is_prim_array_map_reduce_skip = [](const PrimitivePtr &value, int64_t key, bool key_is_const) {
-    if (value == nullptr) {
-      return false;
-    }
-    bool is_prim_array_map = !(prim::kPrimArrayMap->name().compare(value->name()));
-    bool is_prim_array_reduce = !(prim::kPrimArrayReduce->name().compare(value->name()));
-    return key == 1 && key_is_const && (is_prim_array_map || is_prim_array_reduce);
-  };
   for (const auto &fg : fgs) {
     MS_EXCEPTION_IF_NULL(fg);
     for (const auto &ct_any : fg->value_nodes()) {
       AnfNodePtr const_primitive_node = ct_any.first;
-      if (const_primitive_node == nullptr || !IsValueNode<Primitive>(const_primitive_node)) {
-        continue;
-      }
-      auto users = manager_ptr->node_users()[const_primitive_node];
-      for (auto &use : users) {
-        CNodePtr node = use.first->cast<CNodePtr>();
-        MS_EXCEPTION_IF_NULL(node);
-        if (node->func_graph() != fg) {
-          continue;
+      if (const_primitive_node != nullptr && IsValueNode<Primitive>(const_primitive_node)) {
+        auto users = manager_ptr->node_users()[const_primitive_node];
+        for (auto &use : users) {
+          CNodePtr node = use.first->cast<CNodePtr>();
+          MS_EXCEPTION_IF_NULL(node);
+          if (node->func_graph() != fg) {
+            continue;
+          }
+          int64_t key = use.second;
+          if (key != 0) {
+            MS_EXCEPTION_IF_NULL(node->input(0));
+            bool key_is_const = node->input(0)->isa<ValueNode>();
+            PrimitivePtr value = GetValueNode<PrimitivePtr>(node->input(0));
+            if (value != nullptr) {
+              bool is_prim_array_map = !(prim::kPrimArrayMap->name().compare(value->name()));
+              bool is_prim_array_reduce = !(prim::kPrimArrayReduce->name().compare(value->name()));
+              if (key == 1 && key_is_const && (is_prim_array_map || is_prim_array_reduce)) {
+                continue;
+              }
+            }
+            FuncGraphPtr g = get_prim_graph(GetValueNode<PrimitivePtr>(const_primitive_node),
+                                            dyn_cast<AbstractFunction>(const_primitive_node->abstract()));
+            tr->SetEdge(node, key, NewValueNode(g));
+          }
         }
-        MS_EXCEPTION_IF_NULL(node->input(0));
-        bool key_is_const = node->input(0)->isa<ValueNode>();
-        int64_t key = use.second;
-        if (key == 0) {
-          continue;
-        }
-        PrimitivePtr value = GetValueNode<PrimitivePtr>(node->input(0));
-        if (is_prim_array_map_reduce_skip(value, key, key_is_const)) {
-          continue;
-        }
-        FuncGraphPtr g = get_prim_graph(GetValueNode<PrimitivePtr>(const_primitive_node),
-                                        dyn_cast<AbstractFunction>(const_primitive_node->abstract()));
-        tr->SetEdge(node, key, NewValueNode(g));
       }
     }
   }
@@ -795,7 +789,7 @@ void MSBackendBase::CompileGraphFromSegment(const FuncGraphPtr &func_graph, cons
     MS_LOG(INFO) << "Compile normal segment, the first node: " << segment->nodes_[0]->DebugString();
 
     // Get the device context.
-    const auto &cur_device_name = device::GetDeviceTypeByName(GetCNodeTarget(segment->nodes_[0]));
+    const auto &cur_device_name = GetCNodeTarget(segment->nodes_[0]);
     auto device_context =
       device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({cur_device_name, device_id_});
     MS_EXCEPTION_IF_NULL(device_context);
@@ -945,8 +939,7 @@ bool MSBackendBase::DumpBackendInfo() {
     const auto &graph_id = graph_id_to_device_context.first;
     MS_EXCEPTION_IF_NULL(graph_id_to_device_context.second);
     const auto &device_id = graph_id_to_device_context.second->device_context_key().device_id_;
-    const auto &device_name =
-      device::GetDeviceNameByType(graph_id_to_device_context.second->device_context_key().device_type_);
+    const auto &device_name = graph_id_to_device_context.second->device_context_key().device_name_;
     kernel_graph_json[kGraphId] = graph_id;
     kernel_graph_json[kKernelGraphToDeviceId] = device_id;
     kernel_graph_json[kKernelGraphToDeviceName] = device_name;
@@ -1061,8 +1054,7 @@ bool MSBackendBase::LoadBackendInfo(const nlohmann::json &data_json) {
       for (const auto &kernelgraph : kernel_graph_json) {
         const auto &graph_id = kernelgraph[kGraphId].get<GraphId>();
         const auto &graph_device_id = kernelgraph[kKernelGraphToDeviceId].get<GraphId>();
-        const auto &graph_device_name =
-          device::GetDeviceTypeByName(kernelgraph[kKernelGraphToDeviceName].get<std::string>());
+        const auto &graph_device_name = kernelgraph[kKernelGraphToDeviceName].get<std::string>();
         const auto &device_context =
           device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({graph_device_name, graph_device_id});
         MS_EXCEPTION_IF_NULL(device_context);
@@ -1294,7 +1286,7 @@ void MSBackendBase::WaitMultiStream(const GraphCompilerInfo &graph_compiler_info
     MS_EXCEPTION_IF_NULL(device_context);
     if (device_context->device_res_manager_->single_op_multi_stream_enable()) {
       device::DeviceContextManager::GetInstance()
-        .GetMultiStreamController(device_context->device_context_key().device_type_)
+        .GetMultiStreamController(device_context->device_context_key().device_name_)
         ->WaitMultiStream(kDefaultStreamIndex);
     }
   }
@@ -1437,7 +1429,7 @@ void MSBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_tensor
   auto tensor_device_size = device_tensor->GetSize();
   MS_EXCEPTION_IF_NULL(tensor_device_ptr);
   auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device_tensor->GetDeviceType(), device_tensor->device_id()});
+    {device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->device_id()});
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
 
@@ -1461,7 +1453,7 @@ void MSBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_tensor
 
     auto kernel_tensor = AnfAlgo::CreateKernelTensor(
       nullptr, split_tensor_size, kernel::GetFormatFromStrToEnum(device_tensor->format()), device_tensor->type_id(),
-      split_tensor_shape, device::GetDeviceNameByType(device_context->device_context_key().device_type_),
+      split_tensor_shape, device_context->device_context_key().device_name_,
       device_context->device_context_key().device_id_);
     kernel_tensor->SetType(element_types[i]);
     kernel_tensor->SetShape((*tensor_shape)[i]);
@@ -1695,8 +1687,8 @@ MSBackendBase::MSBackendBase() {
   MS_EXCEPTION_IF_NULL(ms_context);
   device_name_ = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device::GetDeviceTypeByName(device_name_), device_id});
+  const auto &device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id});
   MS_EXCEPTION_IF_NULL(device_context);
   uint64_t start_time = profiler::GetClockSyscnt();
   device_context->Initialize();
@@ -1765,8 +1757,8 @@ BackendGraphId MSBackendBase::Build(const FuncGraphPtr &func_graph, const Backen
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   device_name_ = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device::GetDeviceTypeByName(device_name_), device_id_});
+  const auto &device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
   MS_EXCEPTION_IF_NULL(device_context);
   device_context->Initialize();
   device_context->device_res_manager_->BindDeviceToCurrentThread(false);
@@ -1835,7 +1827,7 @@ BackendGraphId MSBackendBase::Build(const FuncGraphPtr &func_graph, const Backen
   for (const auto &graph_id_to_context : graph_id_to_device_context_) {
     auto context = graph_id_to_context.second;
     device::DeviceContextManager::GetInstance()
-      .GetMultiStreamController(context->device_context_key().device_type_)
+      .GetMultiStreamController(context->device_context_key().device_name_)
       ->Refresh();
   }
 

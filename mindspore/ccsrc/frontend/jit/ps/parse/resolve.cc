@@ -414,11 +414,7 @@ AnfNodePtr Resolver::ConvertObjectToNode(const AnfNodePtr &origin_node, const py
   }
 
   if (convert_result->isa<FuncGraph>() && has_recompute_scope) {
-    auto converted_fg = convert_result->cast<FuncGraphPtr>();
-    if (converted_fg->has_flag(FUNC_GRAPH_OUTPUT_NO_RECOMPUTE)) {
-      MS_LOG(EXCEPTION) << "The cell passed into the recompute api should be set recomputed only once.";
-    }
-    UpdateRecomputeScope(converted_fg);
+    UpdateRecomputeScope(convert_result->cast<FuncGraphPtr>());
   }
   ConvertLoadedGraph(func_graph, convert_result);
   AnfNodePtr output = NewValueNode(convert_result);
@@ -772,22 +768,6 @@ void ApplyCellHooks(const AnfNodePtr &resolved_node, const py::object &obj, cons
 }
 }  // namespace
 
-void UnsetTraceTag(const py::object &obj) {
-  const std::string trace_tag = "__trace_func__";
-  const std::string construct_func = "construct";
-  if (py::hasattr(obj, construct_func.c_str())) {
-    const auto &construct_obj = py::getattr(obj, construct_func.c_str());
-    if (py::hasattr(construct_obj, trace_tag.c_str())) {
-      py::delattr(construct_obj, trace_tag.c_str());
-      MS_LOG(WARNING)
-        << "Trace mode in ast mode does not support getting kwargs. Pure ast mode will be executed instead";
-    }
-  } else if (py::hasattr(obj, trace_tag.c_str())) {
-    py::delattr(obj, trace_tag.c_str());
-    MS_LOG(WARNING) << "Trace mode in ast mode does not support getting kwargs. Pure ast mode will be executed instead";
-  }
-}
-
 AnfNodePtr Resolver::ResolveSymbol(const FuncGraphManagerPtr &manager, const NameSpacePtr &name_space,
                                    const SymbolPtr &symbol, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
@@ -798,9 +778,6 @@ AnfNodePtr Resolver::ResolveSymbol(const FuncGraphManagerPtr &manager, const Nam
                 << ", loc: " << trace::GetDebugInfoStr(node->debug_info());
   TraceGuard trace_guard(MakeTraceInfo<TraceResolve>(trace::GetSourceCodeDebugInfo(node->debug_info())));
   auto obj = GetSymbolObject(name_space, symbol, node);
-  if (node->has_user_data(CONTAIN_KWARGS_INPUT)) {
-    UnsetTraceTag(obj);
-  }
   AnfNodePtr resolved_node = ResolveObjectAndAddToManager(manager, obj, node);
   if (IsPrimitive(resolved_node, prim::kPrimTraceGraph)) {
     auto cell_obj = name_space->module_obj();
@@ -1181,30 +1158,29 @@ TensorHookMapPtr ResolveTensorHooks(const pipeline::ResourceBasePtr &resource, c
   if (grad_node == nullptr) {
     return nullptr;
   }
+  const auto &backward_hooks = grad_node->py_tensor_pre_hooks();
 
   TensorHookMapPtr hooks = std::make_shared<TensorHookMap>();
-  if (const auto &backward_hooks = grad_node->py_tensor_pre_hooks()) {
-    for (const auto &[id, hook] : *backward_hooks) {
-      py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
-      py::object wrappered_hook = python_adapter::CallPyModFn(mod, parse::PYTHON_MOD_HOOK_WRAPPER, hook->hook_fn_);
-      auto func = parse::ParsePythonCode(wrappered_hook);
-      MS_EXCEPTION_IF_NULL(func);
+  for (const auto &[id, hook] : backward_hooks) {
+    py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
+    py::object wrappered_hook = python_adapter::CallPyModFn(mod, parse::PYTHON_MOD_HOOK_WRAPPER, hook->hook_fn_);
+    auto func = parse::ParsePythonCode(wrappered_hook);
+    MS_EXCEPTION_IF_NULL(func);
 
-      // Hook may have side effects.
-      func->set_flag(mindspore::kFuncGraphFlagBackPropEntry, true);
-      func->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
+    // Hook may have side effects.
+    func->set_flag(mindspore::kFuncGraphFlagBackPropEntry, true);
+    func->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
 
-      pipeline::ResourceBasePtr res = (resource != nullptr ? resource : std::make_shared<pipeline::Resource>());
-      (void)parse::ResolveFuncGraph(func, res, false);
+    pipeline::ResourceBasePtr res = (resource != nullptr ? resource : std::make_shared<pipeline::Resource>());
+    (void)parse::ResolveFuncGraph(func, res, false);
 
-      func->set_reserved(true);
-      for (auto &fg : func->func_graphs_used_total()) {
-        MS_EXCEPTION_IF_NULL(fg);
-        fg->set_reserved(true);
-      }
-
-      hooks->emplace(id, func);
+    func->set_reserved(true);
+    for (auto &fg : func->func_graphs_used_total()) {
+      MS_EXCEPTION_IF_NULL(fg);
+      fg->set_reserved(true);
     }
+
+    hooks->emplace(id, func);
   }
 
   return hooks;

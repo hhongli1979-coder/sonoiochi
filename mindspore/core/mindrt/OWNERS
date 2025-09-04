@@ -1,6 +1,8 @@
 approvers:
-- zyli2020 #
+- zhang_xue_tong #
+- jpc_chenjianping
+- hangangqiang
 - limingqi107
-
-options:
-    no_parent_owners: true
+reviewers:
+- yangruoqi713
+- ling_qiao_min

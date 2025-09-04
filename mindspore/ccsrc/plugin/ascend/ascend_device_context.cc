@@ -46,7 +46,6 @@
 #include "plugin/ascend/res_manager/symbol_interface/symbol_utils.h"
 #include "plugin/ascend/res_manager/symbol_interface/acl_compiler_symbol.h"
 #include "plugin/ascend/res_manager/mem_manager/ascend_pluggable_mem_allocator.h"
-#include "plugin/ascend/res_manager/error_manager/ascend_error_manager.h"
 #include "kernel/ascend/availability/silent_check/ascend_silent_check.h"
 #include "plugin/ascend/res_manager/hal_manager/ascend_hal_manager.h"
 #include "plugin/ascend/res_manager/mbuf_manager/tdt_manager.h"
@@ -86,7 +85,7 @@ void AscendDeviceContext::InitializeForAclop() const {
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
     auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    device::DeviceContextKey host_key = {device::DeviceType::kAscend, device_id};
+    device::DeviceContextKey host_key = {device::GetDeviceNameByType(device::DeviceType::kAscend), device_id};
     device::DeviceContext *host_context =
       device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
     MS_EXCEPTION_IF_NULL(host_context);
@@ -170,7 +169,6 @@ void AscendDeviceContext::Destroy() {
     return;
   }
   silentcheck::ascend::SilentChecker::GetInstance().ClearCheckHooks();
-  tools::ascend::AscendSnapshotMgr::GetInstance()->Clear();
   // Device resource manager must be destroyed before 'FinalizeGe' unless some runtime APIs will throw exception.
   // for ge, has destropy in graph_executor->finalize
   device_res_manager_->Destroy();

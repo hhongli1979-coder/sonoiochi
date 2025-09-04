@@ -27,7 +27,7 @@
 #include "ms_extension/common/tensor.h"
 #include "mindspore/ccsrc/tools/profiler/profiler.h"
 #include "mindspore/ccsrc/include/common/utils/tensor_utils.h"
-#include "mindspore/ccsrc/pynative/utils/pynative_utils.h"
+#include "mindspore/ccsrc/pynative/pynative_utils.h"
 
 namespace mindspore {
 namespace stub {
@@ -188,7 +188,7 @@ class EXTENSION_API PyboostRunner : public std::enable_shared_from_this<PyboostR
     auto op_name = inner::GetFunctionName(typeid(FuncType).name());
     mindspore::runtime::ProfilerRecorder profiler(mindspore::runtime::ProfilerModule::kPynative,
                                                   mindspore::runtime::ProfilerEvent::kRunOp, op_name);
-    auto py_output = mindspore::tensor::MakeTuple<mindspore::tensor::TensorWrapper, OUT_NUM, false>();
+    auto py_output = mindspore::tensor::MakeTuple<mindspore::tensor::TensorWrapper, OUT_NUM>();
     auto promises = mindspore::tensor::TransformPromise(py_output);
     mindspore::pynative::DispatchOp(std::make_shared<mindspore::pynative::PassthroughFrontendTask>(
       [=]() {

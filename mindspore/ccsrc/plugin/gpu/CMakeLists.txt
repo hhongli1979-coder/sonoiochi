@@ -7,8 +7,7 @@ include_directories(${CUDNN_INCLUDE_PATH} ${CUDA_PATH} ${CUDA_INCLUDE_DIRS} ${CU
 set(GPU_SUB_COMP
         graph_optimizer
         kernel_executor
-        res_manager
-        profiler)
+        res_manager)
 
 if(ENABLE_GPU)
     file(GLOB GPU_DEVICE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "*.cc")
@@ -28,7 +27,8 @@ endif()
 if(ENABLE_GPU)
     set(PLUGIN_GPU_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../device/gpu/hal")
     file(GLOB_RECURSE GPU_PLUGIN_SRC_LIST
-        "${PLUGIN_GPU_PATH}/device/distribution/*.cc")
+        "${PLUGIN_GPU_PATH}/device/distribution/*.cc"
+        "${PLUGIN_GPU_PATH}/profiler/*.cc")
     list(REMOVE_ITEM GPU_PLUGIN_SRC_LIST
             "${PLUGIN_GPU_PATH}/device/distribution/collective_wrapper.cc"
             "${PLUGIN_GPU_PATH}/device/distribution/mpi_wrapper.cc"
@@ -55,7 +55,7 @@ if(MSVC)
 target_link_options(mindspore_gpu PRIVATE /FORCE:UNRESOLVED)
 endif()
 target_link_libraries(mindspore_gpu PRIVATE mindspore_ms_backend mindspore_core mindspore_ops mindspore_common
-    mindspore_hardware_abstract mindspore_profiler mindspore_backend_common mindspore_runtime_utils mindspore_cpu)
+    mindspore_hardware_abstract mindspore_profiler mindspore_backend_common mindspore_runtime_utils)
 target_link_libraries(mindspore_gpu PRIVATE -Wl,--no-as-needed mindspore_pyboost -Wl,--as-needed)
 target_link_libraries(mindspore_gpu PRIVATE -Wl,--whole-archive mindspore_ops_gpu -Wl,--no-whole-archive)
 target_link_libraries(mindspore_gpu PRIVATE mindspore::securec)

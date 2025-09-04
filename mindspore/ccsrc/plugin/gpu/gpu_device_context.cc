@@ -44,14 +44,18 @@
 #include "kernel/gpu/cuda_impl/cuda_ops/cuda_common.h"
 #include "include/common/utils/ms_device_shape_transfer.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
-#include "plugin/gpu/profiler/gpu_profiling.h"
-#include "plugin/gpu/profiler/gpu_profiling_utils.h"
+#include "plugin/device/gpu/hal/profiler/gpu_profiling.h"
+#include "plugin/device/gpu/hal/profiler/gpu_profiling_utils.h"
 #include "include/backend/kernel_graph.h"
 #include "kernel/gpu/gpu_kernel.h"
 #include "kernel/gpu/gpu_kernel_factory.h"
 #include "backend/common/pass_manager/common_backend_optimization.h"
 #include "backend/common/pass_manager/dynamic_shape_helper.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
+#ifdef ENABLE_DUMP_IR
+#include "include/common/debug/rdr/recorder_manager.h"
+#include "tools/rdr/mem_address_recorder.h"
+#endif
 #include "include/common/utils/comm_manager.h"
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
@@ -61,11 +65,12 @@
 #include "abstract/ops/primitive_infer_map.h"
 #include "backend/common/expander/fallback/expander_fallback.h"
 #include "backend/common/pass/value_graph_binder.h"
-#include "kernel/cpu/cpu_kernel.h"
+#include "plugin/cpu/kernel_executor/cpu_kernel.h"
 #include "tools/profiler/profiler.h"
 #include "mindspore/ops/op_def/ascend_op_name.h"
 #include "backend/common/device_address_utils.h"
 #include "runtime/pipeline/task/kernel_task.h"
+#include "runtime/core/graph_scheduler/base/move_to.h"
 #include "include/runtime/memory/mem_pool/mem_tracker.h"
 #include "include/common/utils/parallel_context.h"
 #include "tools/profiler/profiling.h"
@@ -763,7 +768,7 @@ void MallocMemoryAndCopyValue(const device::DeviceAddressPtr &device_address,
   tensor_device_address->set_ptr(vec.data());
   tensor_device_address->SetSize(device_address->GetSize());
   tensor_device_address->set_format(kOpFormat_DEFAULT);
-  DeviceContextKey host_key = {device_address->GetDeviceType(), device_address->device_id()};
+  DeviceContextKey host_key = {GetDeviceNameByType(device_address->GetDeviceType()), device_address->device_id()};
   DeviceContext *host_context = DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
   MS_EXCEPTION_IF_NULL(host_context);
   MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
@@ -787,7 +792,6 @@ bool GPUKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_ty
   const auto &output_address = output_addr_list[0];
   const auto &input_storage_info = input_address->GetTensorStorageInfo();
   auto stream = device_context_->device_res_manager_->GetStream(stream_id);
-  auto device_name = device::GetDeviceNameByType(device_context_->device_context_key().device_type_);
   MS_EXCEPTION_IF_NULL(stream);
 
   MS_LOG(DEBUG) << "Input_storage_info:" << (input_storage_info == nullptr ? "" : input_storage_info->ToString())
@@ -805,13 +809,13 @@ bool GPUKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_ty
 
   if (!input_storage_info->is_contiguous) {
     // No need shape_addr and strides_addr, when tensor is contiguous
-    auto shape_kernel_tensor =
-      AnfAlgo::CreateKernelTensor(nullptr, kMaxDim * sizeof(int64_t), Format::DEFAULT_FORMAT, kNumberTypeInt64,
-                                  ShapeVector(), device_name, device_context_->device_context_key().device_id_);
+    auto shape_kernel_tensor = AnfAlgo::CreateKernelTensor(
+      nullptr, kMaxDim * sizeof(int64_t), Format::DEFAULT_FORMAT, kNumberTypeInt64, ShapeVector(),
+      device_context_->device_context_key().device_name_, device_context_->device_context_key().device_id_);
 
-    auto strides_kernel_tensor =
-      AnfAlgo::CreateKernelTensor(nullptr, kMaxDim * sizeof(int64_t), Format::DEFAULT_FORMAT, kNumberTypeInt64,
-                                  ShapeVector(), device_name, device_context_->device_context_key().device_id_);
+    auto strides_kernel_tensor = AnfAlgo::CreateKernelTensor(
+      nullptr, kMaxDim * sizeof(int64_t), Format::DEFAULT_FORMAT, kNumberTypeInt64, ShapeVector(),
+      device_context_->device_context_key().device_name_, device_context_->device_context_key().device_id_);
 
     shape_dev_addr = shape_kernel_tensor->device_address();
     strides_dev_addr = strides_kernel_tensor->device_address();
