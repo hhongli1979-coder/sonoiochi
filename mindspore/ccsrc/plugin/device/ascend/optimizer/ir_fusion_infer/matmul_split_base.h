@@ -31,7 +31,6 @@ class MatmulSplitBase : public PatternProcessPass {
       : PatternProcessPass(pass_name, multigraph) {}
 
  protected:
-  std::vector<std::string> MustExistPrimitiveName() const override;
   BaseRef GetMatmulPattern() const;
   BaseRef GetSplitWithSizePattern(const BaseRef &pre_pattern_ref) const;
   bool IsEnableMatmulSplit() const;

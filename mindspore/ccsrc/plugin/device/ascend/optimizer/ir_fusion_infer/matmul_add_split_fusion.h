@@ -17,6 +17,7 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_IR_FUSION_INFER_MATMUL_ADD_SPLIT_FUSION_H_
 
 #include <string>
+#include <vector>
 #include "include/backend/optimizer/optimizer.h"
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/matmul_addext_split_fusion.h"
 
@@ -29,6 +30,9 @@ class MatmulAddSplitFusion : public MatmulAddExtSplitFusion {
 
   ~MatmulAddSplitFusion() override = default;
   const BaseRef DefinePattern() const override;
+
+ private:
+  std::vector<std::string> MustExistPrimitiveName() const override;
 };
 }  // namespace opt
 }  // namespace mindspore

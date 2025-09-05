@@ -38,13 +38,14 @@ class AddCastRmsNormCastFusion : public PatternProcessPass {
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
 
  protected:
-  std::vector<std::string> MustExistPrimitiveName() const override;
-
   VarPtr x1_;
   VarPtr x2_;
   VarPtr gamma_;
   VarPtr eps_;
+
+ private:
+  std::vector<std::string> MustExistPrimitiveName() const override;
 };
 }  // namespace opt
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ADD_RMSNORM_FUSION_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ADD_CAST_RMSNORM_CAST_FUSION_H_

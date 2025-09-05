@@ -20,6 +20,8 @@
 #include "backend/common/pass/common/gllo_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "utils/ms_context.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/anf_runtime_algorithm.h"
@@ -27,6 +29,12 @@
 
 namespace mindspore {
 namespace opt {
+std::vector<std::string> MatmulAddExtSplitFusion::MustExistPrimitiveName() const {
+  std::vector<std::string> ret = {prim::kPrimMatMul->name(), prim::kPrimSplitWithSize->name(),
+                                  prim::kPrimAddExt->name()};
+  return ret;
+}
+
 const BaseRef MatmulAddExtSplitFusion::DefinePattern() const {
   auto matmul_ref = GetMatmulPattern();
   auto add_input = std::make_shared<Var>();
