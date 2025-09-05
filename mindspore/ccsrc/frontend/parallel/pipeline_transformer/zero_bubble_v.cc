@@ -305,7 +305,9 @@ void ZeroBubbleV::GetBackwardBorder(const CNodePtr &cnode) {
 
   if (cnode->HasPrimalAttr(PIPELINE_BEGIN)) {
     auto bwd_cell = GetCellBySend(cnode);
-    MS_EXCEPTION_IF_NULL(bwd_cell);
+    if (bwd_cell == nullptr) {
+      return;
+    }
     if ((stage_ == stage_num_ - 1 && chunk == 0) || (stage_ == 0 && chunk == 1)) {
       Border bwd_begin = {bwd_cell, chunk, micro};
       bwd_begin_.emplace_back(bwd_begin);
@@ -413,7 +415,9 @@ void ZeroBubbleV::GetBorderNode() {
 
     if (cnode->HasPrimalAttr(PIPELINE_END)) {
       auto fwd_cell = GetCellBySend(cnode);
-      MS_EXCEPTION_IF_NULL(fwd_cell);
+      if (fwd_cell == nullptr) {
+        continue;
+      }
       if ((stage_ == 0 && chunk == 0) || (stage_ == stage_num_ - 1 && chunk == 1)) {
         Border fwd_begin = {fwd_cell, chunk, micro};
         fwd_begin_.emplace_back(fwd_begin);

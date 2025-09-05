@@ -71,7 +71,9 @@ CNodePtr GetCellBySend(const AnfNodePtr &node) {
     fg_node = fg_node->cast<CNodePtr>()->input(1);
   }
   auto fg_cnode = fg_node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(fg_cnode);
+  if (fg_cnode == nullptr) {
+    return nullptr;
+  }
   if (cnode->HasPrimalAttr(ORDER)) {
     auto order = cnode->GetPrimalAttr(ORDER);
     fg_cnode->AddPrimalAttr(ORDER, order);
@@ -88,7 +90,9 @@ void PipelineScheduler::GetBackwardBorderNode(const CNodePtr &cnode) {
   if (cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
     if (cnode->HasPrimalAttr(PIPELINE_BEGIN)) {
       auto bwd_cell = GetCellBySend(cnode);
-      MS_EXCEPTION_IF_NULL(bwd_cell);
+      if (bwd_cell == nullptr) {
+        return;
+      }
       if (stage_ == stage_num_ - 1 && chunk == chunk_num_ - 1) {
         Border bwd_begin = {bwd_cell, chunk, micro, seq_chunk};
         bwd_begin_.emplace_back(bwd_begin);
@@ -172,7 +176,9 @@ void PipelineScheduler::GetBorderNode() {
     }
     if (cnode->HasPrimalAttr(PIPELINE_END)) {
       auto fwd_cell = GetCellBySend(cnode);
-      MS_EXCEPTION_IF_NULL(fwd_cell);
+      if (fwd_cell == nullptr) {
+        continue;
+      }
       if (stage_ == 0 && chunk == 0) {
         Border fwd_begin = {fwd_cell, chunk, micro, seq_chunk};
         fwd_begin_.emplace_back(fwd_begin);
