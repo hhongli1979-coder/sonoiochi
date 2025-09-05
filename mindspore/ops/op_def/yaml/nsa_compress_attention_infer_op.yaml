@@ -1,0 +1,70 @@
+#operator NsaCompressAttentionInfer
+nsa_compress_attention_infer:
+  args:
+    query:
+      dtype: tensor
+    key:
+      dtype: tensor
+    value:
+      dtype: tensor
+    attention_mask_optional:
+      dtype: tensor
+      default: None
+    block_table_optional:
+      dtype: tensor
+      default: None
+    actual_q_seq_len_optional:
+      dtype: tensor
+      default: None
+    actual_cmp_kv_seq_len_optional:
+      dtype: tensor
+      default: None
+    actual_sel_kv_seq_len_optional:
+      dtype: tensor
+      default: None
+    top_k_mask_optional:
+      dtype: tensor
+      default: None
+    num_heads:
+      dtype: int
+      default: 0
+    num_key_value_heads:
+      dtype: int
+      default: 0
+    select_block_size:
+      dtype: int
+      default: 0
+    select_block_count:
+      dtype: int
+      default: 0
+    compress_block_size:
+      dtype: int
+      default: 0
+    compress_block_stride:
+      dtype: int
+      default: 0
+    scale_value:
+      dtype: float
+      default: 1.0
+    layout_optional:
+      dtype: int
+      default: "'TND'"
+      arg_handler: str_to_enum
+    page_block_size:
+      dtype: int
+      default: 0
+    sparse_mode:
+      dtype: int
+      default: 0
+  returns:
+    output:
+      dtype: tensor
+    top_k_output:
+      dtype: tensor
+  function:
+    name: nsa_compress_attention_infer
+  class:
+    name: NsaCompressAttentionInfer
+  dispatch:
+    enable: True
+    Ascend: NsaCompressAttentionInferAscend
