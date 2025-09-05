@@ -485,6 +485,7 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
   MS_LOG(INFO) << "Start compile " << ToString(frame.GetCode());
 
   ParameterManager::ScopedCleaner param_auto_cleaner;
+  GraphBuilder::ResourceGuard resource_guard;
   PyObjRegistry py_obj_registry;
   // new guard code
   c->set_code(c->codehub()->AddOptTarget(OptOption::CreateOptionByPoint(c)));

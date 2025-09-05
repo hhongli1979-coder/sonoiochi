@@ -202,6 +202,7 @@ void UpdateParameterFuncGraph(const AnfNodePtr &node) {
   param->set_func_graph(top_graph);
   MS_LOG(INFO) << "Update parameter function graph from " << origin_fg->ToString() << " to " << top_graph->ToString();
 }
+}  // namespace
 
 AnfNodePtr ResolveParameter(const FuncGraphPtr &graph, const py::object &parameter_obj) {
   parse::Resolver resolver(parse::Parser::GetTopFuncGraph());
@@ -220,7 +221,6 @@ AnfNodePtr ResolveParameter(const FuncGraphPtr &graph, const py::object &paramet
   ParameterManager::GetInstance().AddParameter(param_name, parameter_obj);
   return param_node;
 }
-}  // namespace
 
 FuncGraphBuilder::FuncGraphBuilder(bool is_top) : graph_(std::make_shared<FuncGraph>()) {
   if (is_top) {

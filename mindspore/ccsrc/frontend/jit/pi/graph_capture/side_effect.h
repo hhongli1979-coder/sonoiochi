@@ -50,9 +50,10 @@ class SideEffectData {
   const auto &modified_and_replaced_map() const { return modified_and_replaced_map_; }
 
   // track object and nodes
-  void Track(PyObject *ptr, ValueNode *node) { (ptr ? (void)id_map_[ptr].insert(node) : (void)0); }
-  void UnTrack(PyObject *ptr, ValueNode *node) { (ptr ? (void)id_map_[ptr].erase(node) : (void)0); }
-
+  // void Track(PyObject *ptr, ValueNode *node) { (ptr ? (void)id_map_[ptr].insert(node) : (void)0); }
+  // void UnTrack(PyObject *ptr, ValueNode *node) { (ptr ? (void)id_map_[ptr].erase(node) : (void)0); }
+  void Track(PyObject *ptr, ValueNode *node);
+  void UnTrack(PyObject *ptr, ValueNode *node);
   /**
    * record replaced node
    * NOTE: avoid this case:
@@ -75,7 +76,8 @@ class SideEffectData {
  private:
   // an unique map that record python object and nodes in the whole compilation
   // used to resolve object consistency
-  std::map<PyObject *, std::set<ValueNode *>> id_map_;
+  // std::map<PyObject *, std::set<ValueNode *>> id_map_;
+  std::map<PyObject *, std::vector<ValueNode *>> id_map_;
 
   // an unique map of new value(key) and old_value(value)
   std::map<ValueNode *, ValueNode *> modified_and_replaced_map_;

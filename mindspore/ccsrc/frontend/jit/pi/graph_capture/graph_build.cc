@@ -34,6 +34,7 @@
 #include "frontend/jit/pi/graph_build/build_graph_utils.h"
 #include "frontend/jit/pi/graph_capture/abstract_object.h"
 #include "frontend/jit/pi/capture_context.h"
+#include "frontend/jit/ps/parse/resolve.h"
 #include "include/common/ir_dump/anf_ir_dump.h"
 #include "frontend/jit/pi/graph_compiler/utils.h"
 #include "frontend/jit/pi/utils/utils.h"
@@ -1389,6 +1390,27 @@ bool GraphBuilder::DoGetItem(const Instr &instr) {
     MS_LOG(INFO) << "Getitem infer failed, l: " << l->ToString() << ", r: " << r->ToString();
     return false;
   }
+  if (l->GetVobj()->GetType() == AObject::kTypeDict) {
+    auto value_vobj = l->GetVobj()->GetItem(r->GetVobj())->GetLatestVersion();
+    auto object = value_vobj->GetPyObject();
+    if (value_vobj->GetType() == AObject::kTypeTensor && object.ptr()) {
+      const auto &id_map = graph_->GetSideEffect()->data()->id_map();
+      if (id_map.find(object.ptr()) != id_map.end()) {
+        const auto &tracked_nodes = id_map.at(object.ptr());
+        if (!tracked_nodes.empty()) {
+          auto wrapper = tracked_nodes.front()->abstract_wrapper();
+          if (FGBuilder()->FindNodeByWrapper(wrapper) != nullptr) {
+            node->SetVobj(value_vobj);
+            node->set_abstract_wrapper(wrapper);
+            MS_LOG(INFO) << "Use AbstractDict::GetItem result: " << object.ptr() << ", vnode: " << node->ToString()
+                         << ", anf node: " << FGBuilder()->FindNodeByWrapper(wrapper)->DebugString();
+            push(node);
+            return true;
+          }
+        }
+      }
+    }
+  }
   node->SetVobj(l->GetVobj()->GetItem(r->GetVobj()));
   push(node);
   return true;
@@ -2719,11 +2741,12 @@ ScopePtr GetScopeForCallNode(CallNode *node) {
 
 AbstractWrapperPtrList GraphBuilder::HandleInputArgs(const std::vector<ValueNode *> args) {
   AbstractWrapperPtrList ret;
-  for (auto arg : args) {
+  for (size_t i = 0; i < args.size(); ++i) {
+    auto arg = args[i];
     MS_EXCEPTION_IF_NULL(arg);
     auto wrapper = arg->abstract_wrapper();
     if (wrapper == nullptr) {
-      MS_LOG(INFO) << "infer failed with nullptr abstract wrapper";
+      MS_LOG(INFO) << "Arg node has no abstract_wrapper! Args[" << i << "]: " << arg->ToString();
       return {nullptr};
     }
     if (FGBuilder()->FindNodeByWrapper(wrapper) == nullptr) {
@@ -5172,6 +5195,185 @@ void Graph::GuardAttribute(ValueNode *attr_node) {
   }
 }
 
+bool ContainsTensor(const py::object &object) {
+  if (object.ptr() == nullptr) {
+    return false;
+  }
+  // Check if the object itself is a tensor
+  if (tensor::IsTensorPy(object)) {
+    return true;
+  }
+  // Check tuple/list recursively
+  if ((py::isinstance<py::tuple>(object) || py::isinstance<py::list>(object)) && py::len(object) != 0) {
+    // // NamedTuple should return false, same as ContainsParameter
+    // if (py::hasattr(object, "_fields")) {
+    //   return false;
+    // }
+    auto tuple = object.cast<py::tuple>();
+    for (size_t i = 0; i < tuple.size(); ++i) {
+      if (ContainsTensor(tuple[i])) {
+        return true;
+      }
+    }
+  } else if (py::isinstance<py::dict>(object)) {
+    // Check dict values recursively
+    auto dict = object.cast<py::dict>();
+    for (auto item : dict) {
+      auto item_value = py::cast<py::object>(item.second);
+      if (ContainsTensor(item_value)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+AbstractWrapperPtr GraphBuilder::ConvertObjToAnfNodeEx(const py::object &object, ValueNode *node) {
+  if (object.ptr() == nullptr) {
+    MS_LOG(INFO) << "Python object is nullptr, convert failed.";
+    return nullptr;
+  }
+  MS_EXCEPTION_IF_NULL(node);
+  // 1.If can be found in SideEffect tracked nodes, then return the founded anf node.
+  const auto &id_map = graph_->GetSideEffect()->data()->id_map();
+  if (id_map.find(object.ptr()) != id_map.end()) {
+    const auto &tracked_nodes = id_map.at(object.ptr());
+    if (!tracked_nodes.empty()) {
+      auto wrapper = tracked_nodes.front()->abstract_wrapper();
+      if (FGBuilder()->FindNodeByWrapper(wrapper) != nullptr) {
+        MS_LOG(INFO) << "Found anf node from tracked object: " << object.ptr() << ", vnode: " << node->ToString()
+                     << ", anf node: " << FGBuilder()->FindNodeByWrapper(wrapper)->DebugString();
+        return wrapper;
+      }
+    }
+  }
+  AnfNodePtr anf_node = nullptr;
+  AbstractWrapperPtr wrapper = nullptr;
+  // 2.If not contains Parameter/Tensor, then convert to const value node.
+  if (!parse::ContainsParameter(object) && !ContainsTensor(object)) {
+    MS_LOG(INFO) << "Convert python object to constant value node: " << node->ToString();
+    ValuePtr val = ConvertPyObjToValue(object);
+    if (val == nullptr) {
+      MS_LOG(INFO) << "Failed to convert python object to value: " << py::str(object);
+      return nullptr;
+    }
+    anf_node = mindspore::NewValueNode(val);
+    anf_node->set_abstract(val->ToAbstract());
+  } else if (parse::IsParameterObject(object)) {
+    // 3.If is Parameter, then ResolveParameter().
+    MS_LOG(INFO) << "Convert python object to Parameter, " << node->ToString();
+    anf_node = pijit::ResolveParameter(FGBuilder()->graph(true), object);
+  } else if (tensor::IsTensorPy(object)) {
+    // 4.If is Tensor, add the Tensor as graph input.
+    wrapper = root()->FGBuilder()->AddTopGraphArgInput(object);
+    if (wrapper == nullptr || wrapper->abstract() == nullptr) {
+      MS_LOG(INFO) << "Failed to add tensor to top graph input. " << node->ToString();
+      return nullptr;
+    }
+    anf_node = FGBuilder()->FindNodeByWrapper(wrapper);
+    MS_EXCEPTION_IF_NULL(anf_node);
+    MS_EXCEPTION_IF_NULL(anf_node->abstract());
+    bool succ = root()->GetGraph()->PrepareParameter(node);
+    if (!succ) {
+      MS_LOG(INFO) << "Failed to prepare parameter for top graph input. " << node->ToString();
+      return nullptr;
+    }
+    node->SetConstantValue(false);
+    if (!node->GetGraph()->Config().GetBoolConfig(GraphJitConfig::kEliminateRedundantArgs)) {
+      // todo fix const
+      node->set_abstract_wrapper(wrapper);
+      GetGraph()->GuardParameter(node);
+    }
+    MS_LOG(INFO) << "Convert Tensor object to top graph input, " << node->ToString();
+  } else if (py::isinstance<py::tuple>(object) || py::isinstance<py::list>(object)) {
+    // 5.If is tuple/list, handle recursively.
+    PrimitivePtr prim = py::isinstance<py::tuple>(object) ? prim::kPrimMakeTuple : prim::kPrimMakeList;
+    std::vector<AnfNodePtr> args{mindspore::NewValueNode(prim)};
+    std::vector<AbstractBasePtr> args_abs;
+
+    auto sequence = object.cast<py::sequence>();
+    int index = 0;
+    for (const auto &elem : sequence) {
+      py::object elem_obj = py::cast<py::object>(elem);
+
+      // Create ValueNode for the element using BINARY_SUBSCR if parent node exists
+      auto index_node = NewValueNode(AObject::Convert(py::int_(index)), {LOAD_CONST, -1}, {});
+      auto vobj = static_cast<AbstractSequence *>(node->GetOwnVobj())->GetItem(index_node->GetOwnVobj());
+      ValueNode *elem_vnode = NewValueNode(vobj, {BINARY_SUBSCR, 0}, {node, index_node});
+
+      auto elem_wrapper = ConvertObjToAnfNodeEx(elem_obj, elem_vnode);
+      if (elem_wrapper == nullptr) {
+        MS_LOG(INFO) << "Failed to convert tuple/list element to anf node, " << node->ToString();
+        return nullptr;
+      }
+      AnfNodePtr elem_node = FGBuilder()->FindNodeByWrapper(elem_wrapper);
+      MS_EXCEPTION_IF_NULL(elem_node);
+      MS_EXCEPTION_IF_NULL(elem_node->abstract());
+      args.push_back(elem_node);
+      args_abs.push_back(elem_node->abstract());
+      ++index;
+    }
+    anf_node = NewCNode(std::move(args), parse::Parser::GetTopFuncGraph());
+    anf_node->set_abstract(std::make_shared<abstract::AbstractTuple>(args_abs));
+    MS_LOG(INFO) << "Convert tuple/list object to CNode, " << node->ToString();
+  } else if (py::isinstance<py::dict>(object)) {
+    // 6.If is dict, handle recursively.
+    auto dict = object.cast<py::dict>();
+    std::vector<AnfNodePtr> keys{mindspore::NewValueNode(prim::kPrimMakeTuple)};
+    std::vector<AnfNodePtr> values{mindspore::NewValueNode(prim::kPrimMakeTuple)};
+    std::vector<abstract::AbstractElementPair> kv_abs;
+
+    for (auto &item : dict) {
+      py::object key_obj = py::cast<py::object>(item.first);
+      py::object value_obj = py::cast<py::object>(item.second);
+
+      // Create key node for dict access
+      auto key_vnode = NewValueNode(AObject::Convert(key_obj), {LOAD_CONST, -1}, {});
+      auto vobj = static_cast<AbstractDict *>(node->GetOwnVobj())->GetItem(key_vnode->GetOwnVobj());
+      ValueNode *value_vnode = NewValueNode(vobj, {BINARY_SUBSCR, 0}, {node, key_vnode});
+
+      auto key_wrapper = ConvertObjToAnfNodeEx(key_obj, key_vnode);
+      auto value_wrapper = ConvertObjToAnfNodeEx(value_obj, value_vnode);
+
+      if (key_wrapper == nullptr || value_wrapper == nullptr) {
+        MS_LOG(INFO) << "Failed to convert dict element to anf node, " << node->ToString();
+        return nullptr;
+      }
+
+      AnfNodePtr key_node = FGBuilder()->FindNodeByWrapper(key_wrapper);
+      AnfNodePtr value_node = FGBuilder()->FindNodeByWrapper(value_wrapper);
+      MS_EXCEPTION_IF_NULL(key_node);
+      MS_EXCEPTION_IF_NULL(value_node);
+      MS_EXCEPTION_IF_NULL(key_node->abstract());
+      MS_EXCEPTION_IF_NULL(value_node->abstract());
+
+      keys.push_back(key_node);
+      values.push_back(value_node);
+      (void)kv_abs.emplace_back(key_node->abstract(), value_node->abstract());
+    }
+
+    FuncGraphPtr fg = parse::Parser::GetTopFuncGraph();
+    anf_node = fg->NewCNode({mindspore::NewValueNode(prim::kPrimMakeDict), fg->NewCNode(keys), fg->NewCNode(values)});
+    anf_node->set_abstract(std::make_shared<abstract::AbstractDictionary>(kv_abs));
+    MS_LOG(INFO) << "Convert dict object to CNode, " << node->ToString();
+  }
+
+  if (anf_node != nullptr) {
+    // 7.Set AbstractWrapper to ValueNode and call UpdateNodesMap.
+    if (wrapper == nullptr) {
+      MS_EXCEPTION_IF_NULL(anf_node->abstract());
+      wrapper = std::make_shared<AbstractWrapper>(anf_node->abstract());
+    }
+    FGBuilder()->UpdateNodesMap(wrapper, anf_node);
+    node->set_abstract_wrapper(wrapper);
+    return wrapper;
+  }
+
+  MS_LOG(INFO) << "Failed to convert python object to anf node, unsupported data type: " << py::str(object)
+               << ", node: " << node->ToString();
+  return nullptr;
+}
+
 ValueNode *GraphBuilder::HandleGetattr(ValueNode *target_node, const Instr &instr) {
   if (IsNamedtupleGetElem(target_node, instr.name())) {
     return HandleNamedtupleGetElem(instr, target_node);
@@ -5194,17 +5396,24 @@ ValueNode *GraphBuilder::HandleGetattr(ValueNode *target_node, const Instr &inst
   if (Symbolic(attr_node)) {
     return attr_node;
   }
-  MS_LOG(INFO) << "constant attribute " << attr_node->ToString();
-
-  // If the attr_obj can convert to anf node directly, return the origin attr node.
-  auto abstract_wrapper = FGBuilder()->AddAttrPythonObject(attr_obj);
+  auto wrapper = ConvertObjToAnfNodeEx(attr_obj, attr_node);
+  if (wrapper == nullptr) {
+    MS_LOG(INFO) << "Failed to convert attr object to anf node, " << attr_node->ToString();
+  }
+  attr_node->set_abstract_wrapper(wrapper);
   graph_attr_node = attr_node;
-  if (abstract_wrapper == nullptr) {
-    abstract_wrapper = FGBuilder()->AddLocalVariable(attr_obj);
-  }
-  if (abstract_wrapper != nullptr) {
-    graph_attr_node->set_abstract_wrapper(abstract_wrapper);
-  }
+
+  // MS_LOG(INFO) << "constant attribute " << attr_node->ToString();
+
+  // // If the attr_obj can convert to anf node directly, return the origin attr node.
+  // auto abstract_wrapper = FGBuilder()->AddAttrPythonObject(attr_obj);
+  // graph_attr_node = attr_node;
+  // if (abstract_wrapper == nullptr) {
+  //   abstract_wrapper = FGBuilder()->AddLocalVariable(attr_obj);
+  // }
+  // if (abstract_wrapper != nullptr) {
+  //   graph_attr_node->set_abstract_wrapper(abstract_wrapper);
+  // }
   GetGraph()->GuardAttribute(graph_attr_node);
   return graph_attr_node;
 }

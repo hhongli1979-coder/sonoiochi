@@ -336,6 +336,9 @@ class FuncGraphBuilder {
 
   std::pair<std::string, CallableGraph> compile_result_;
 };
+
+AnfNodePtr ResolveParameter(const FuncGraphPtr &graph, const py::object &parameter_obj);
+
 }  // namespace pijit
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_FRONTEND_JIT_PI_GRAPH_BUILD_FUNC_GRAPH_BUILDER_H_
