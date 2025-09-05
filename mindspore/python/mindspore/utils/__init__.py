@@ -18,7 +18,8 @@ from mindspore._c_expression import stress_detect, _reuse_data_ptr
 from .utils import ExitByRequest, _tft_handler
 from .runtime_execution_order_check import runtime_execution_order_check, comm_exec_order_check
 from . import dryrun
+from .dlpack import from_dlpack, to_dlpack
 
 # Symbols from utils module.
 __all__ = ["stress_detect", "ExitByRequest", "runtime_execution_order_check", "dryrun", "_reuse_data_ptr",
-           "_tft_handler", "comm_exec_order_check"]
+           "_tft_handler", "comm_exec_order_check", "from_dlpack", "to_dlpack"]
