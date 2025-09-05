@@ -21,12 +21,12 @@
 namespace mindspore::expander::bprop {
 REG_BPROP_BUILDERS_BEGIN(GradScipyOps)
 REG_BPROP_BUILDER("SolveTriangular").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
-  auto a = ib->GetInput(i0);
-  auto out = ib->GetInput(i5);
-  auto dout = ib->GetInput(i6);
-  auto trans = ib->GetInput(i2);
-  auto lower = ib->GetInput(i3);
-  auto unit_diagonal = ib->GetInput(i4);
+  const auto &a = ib->GetInput(i0);
+  const auto &out = ib->GetInput(i5);
+  const auto &dout = ib->GetInput(i6);
+  const auto &trans = ib->GetInput(i2);
+  const auto &lower = ib->GetInput(i3);
+  const auto &unit_diagonal = ib->GetInput(i4);
   auto target = ib->GetTargetFromContext();
   if (target == "GPU") {
     constexpr int64_t KTransN = 0;
@@ -82,9 +82,9 @@ REG_BPROP_BUILDER("Eigh").SetBody(BODYFUNC(ib) {
   auto is_compute_v = GetValue<bool>(ib->GetAttr("compute_eigenvectors"));
   auto is_lower = GetValue<bool>(ib->GetAttr("lower"));
   auto lower = static_cast<int64_t>(is_lower);
-  auto a = ib->GetInput(i0);
-  auto out = ib->GetInput(i1);
-  auto dout = ib->GetInput(i2);
+  const auto &a = ib->GetInput(i0);
+  const auto &out = ib->GetInput(i1);
+  const auto &dout = ib->GetInput(i2);
 
   // helper functions
   auto Adjoint = [](BpropBuilder *ib, const NodePtr &x) -> NodePtr {

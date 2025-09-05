@@ -382,11 +382,11 @@ NodePtr SvdBpropStatic(BpropBuilder *ib, const NodePtr &a, const ShapeVector &a_
 }
 
 REG_BPROP_BUILDER("Svd").SetBody(BODYFUNC(ib) {
-  auto a = ib->GetInput(i0);
-  auto full_matrices = ib->GetInput(i1);
-  auto compute_uv = ib->GetInput(i2);
-  auto out = ib->GetInput(i3);
-  auto dout = ib->GetInput(i4);
+  const auto &a = ib->GetInput(i0);
+  const auto &full_matrices = ib->GetInput(i1);
+  const auto &compute_uv = ib->GetInput(i2);
+  const auto &out = ib->GetInput(i3);
+  const auto &dout = ib->GetInput(i4);
   auto full_matrices_opt = GetScalarValue<bool>(full_matrices->BuildValue());
   auto compute_uv_opt = GetScalarValue<bool>(compute_uv->BuildValue());
   if (!full_matrices_opt.has_value() || !compute_uv_opt.has_value()) {
@@ -413,10 +413,10 @@ REG_BPROP_BUILDER("Svd").SetBody(BODYFUNC(ib) {
 });
 
 REG_BPROP_BUILDER("LstsqV2").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
-  auto a = ib->GetInput(i0);
-  auto b = ib->GetInput(i1);
-  auto driver = ib->GetInput(i2);
-  auto grad_outs = ib->GetInput(i4);
+  const auto &a = ib->GetInput(i0);
+  const auto &b = ib->GetInput(i1);
+  const auto &driver = ib->GetInput(i2);
+  const auto &grad_outs = ib->GetInput(i4);
   auto grad_solution = ib->TupleGetItem(grad_outs, 0);
   auto grads = ib->Emit("LstsqV2Grad", {grad_solution, a, b});
   auto grad_a = ib->TupleGetItem(grads, 0);
@@ -459,7 +459,7 @@ DEF_PURE_SHAPE_CALC(dynamic_cal_m_n)
 
 REG_BPROP_BUILDER("LinalgQr").SetBody(BODYFUNC(ib) {
   // A.shape = (*, M, N)
-  auto a_mat = ib->GetInput(i0);
+  const auto &a_mat = ib->GetInput(i0);
   auto dtype = ib->GetDtype(a_mat);
   auto dtype_id = ib->GetDtypeId(a_mat);
   if (dtype_id == kNumberTypeComplex64 || dtype_id == kNumberTypeComplex128) {
@@ -471,7 +471,7 @@ REG_BPROP_BUILDER("LinalgQr").SetBody(BODYFUNC(ib) {
     MS_LOG_EXCEPTION << "For gradient of 'LinalgQr' ops, the dimension of input must greater than or equal to 2.";
   }
 
-  auto mode_node = ib->GetInput(i1);
+  const auto &mode_node = ib->GetInput(i1);
   auto mode = GetScalarValue<int64_t>(mode_node->BuildValue());
   if (!mode.has_value()) {
     MS_EXCEPTION(ValueError) << "For gradient of 'LinalgQr', 'mode' should not be empty.";
@@ -482,8 +482,8 @@ REG_BPROP_BUILDER("LinalgQr").SetBody(BODYFUNC(ib) {
     MS_LOG_EXCEPTION << "In LinalgQr backward, 'r' mode is unsupported. Please use 'reduced' or 'complete'.";
   }
 
-  auto out = ib->GetInput(i2);
-  auto dout = ib->GetInput(i3);
+  const auto &out = ib->GetInput(i2);
+  const auto &dout = ib->GetInput(i3);
   auto q_mat = ib->TupleGetItem(out, 0);
   auto r_mat = ib->TupleGetItem(out, 1);
   auto dq = ib->TupleGetItem(dout, 0);
