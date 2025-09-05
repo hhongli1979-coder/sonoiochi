@@ -67,6 +67,7 @@ const AnfNodePtr AscendConvertTupleInputToDynamicInput::Process(const FuncGraphP
                                                           prim::kPrimConcatOffset,
                                                           prim::kPrimAllFinite,
                                                           prim::kPrimFusedInferAttentionScore,
+                                                          prim::kPrimFusedInferAttentionScoreV3,
                                                           prim::kPrimGroupedMatmul,
                                                           prim::kPrimStackExt,
                                                           prim::kPrimInnerIndex,
