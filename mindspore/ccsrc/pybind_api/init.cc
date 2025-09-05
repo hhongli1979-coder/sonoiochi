@@ -324,9 +324,12 @@ PYBIND11_MODULE(_c_expression, m) {
   MS_LOG(INFO) << "Start JitExecutorPy...";
   (void)py::class_<JitExecutorPy, std::shared_ptr<JitExecutorPy>>(m, "JitExecutor_")
     .def_static("get_instance", &JitExecutorPy::GetInstance, "Executor get_instance.")
+    .def("build_backend_graph", &JitExecutorPy::BuildBackendGraph, "Build backend graph.")
+    .def("run_backend_graph", &JitExecutorPy::RunBackendGraph, "Run backend graph.")
     .def("__call__", &JitExecutorPy::Run, py::arg("args"), py::arg("phase") = py::str(""), "Executor run function.")
     .def("del_net_res", &JitExecutorPy::DelNetRes, py::arg("obj"), py::arg("network_id") = py::set(),
          "Delete network resource.")
+    .def("get_func_graph", &JitExecutorPy::GetFuncGraph, py::arg("phase") = py::str(""), "Get graph pointer.")
     .def("compile", &JitExecutorPy::Compile, py::arg("obj"), py::arg("args"), py::arg("kwargs"),
          py::arg("phase") = py::str(""), "Compile obj by executor.")
     .def("has_compiled", &JitExecutorPy::HasCompiled, py::arg("phase") = py::str(""),
@@ -352,6 +355,10 @@ PYBIND11_MODULE(_c_expression, m) {
          "Get graph proto string by specifying ir type.");
 
   (void)m.def("_run_jit_pipeline", &mindspore::pipeline::RunJitPipeline, "Whether to run the jit pipeline.");
+  (void)m.def("dump_func_graph", &mindspore::pipeline::DumpFuncGraph, py::arg("func_graph"),
+              "Get the dump string of a func_graph");
+  (void)m.def("dump_kernel_graph", &mindspore::pipeline::DumpKernelGraph, "Get the dump string of kernel graph");
+  (void)m.def("dump_exec_order", &mindspore::pipeline::DumpExecOrder, "Get the dump string of exec order");
   (void)m.def("disable_multi_thread", &mindspore::runtime::Pipeline::DisableMultiThreadAfterFork,
               "Disable multi thread");
   (void)m.def("reset_op_id", &mindspore::pipeline::ResetOpId, "Reset Operator Id");

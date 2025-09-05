@@ -1716,7 +1716,8 @@ class Cell(Cell_):
             Object, the result of executing.
         """
         self.compile(*args, **kwargs)
-        new_args = _get_args_for_run(self, args, kwargs, self._compile_args)
+        enable_tuple_broaden = False if not hasattr(self, "enable_tuple_broaden") else self.enable_tuple_broaden
+        new_args = _get_args_for_run(enable_tuple_broaden, args, kwargs, self._compile_args)
         return _cell_graph_executor(self, *new_args, phase=self.phase)
 
     def insert_param_to_cell(self, param_name, param, check_name_contain_dot=True):
