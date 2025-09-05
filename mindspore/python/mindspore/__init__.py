@@ -23,6 +23,7 @@ from mindspore.common import _tensor_docs, bool, int, float
 del _tensor_docs
 from mindspore.mindrecord import *
 from mindspore.ops import _op_impl, grad, value_and_grad, vjp, jvp, jacfwd, jacrev, vmap, get_grad, constexpr
+from mindspore.tools import stress_detect
 from mindspore.train import *
 from mindspore.log import *
 from mindspore.utils import *

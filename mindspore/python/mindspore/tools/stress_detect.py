@@ -37,7 +37,7 @@ def stress_detect(detect_type="aic"):
         ``Ascend``
 
     Examples:
-        >>> from mindspore.utils import stress_detect
+        >>> from mindspore.tools import stress_detect
         >>> ret = stress_detect()
         >>> print(ret)
         0
@@ -57,7 +57,7 @@ def stress_detect(detect_type="aic"):
     for i in range(local_rank_size):
         local_ranks.append(local_rank_size * node_num + i)
     if get_rank() in local_ranks:
-        group = f"new_group_{node_num}"
+        group = f"stress_detect_group_{node_num}"
         create_group(group, local_ranks)
 
     return _c_expression.stress_detect(group)
