@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_CCSRC_UTILS_DLPACK_UTILS_H_
 #define MINDSPORE_CCSRC_UTILS_DLPACK_UTILS_H_
 
-#include "frontend/ir/dlpack.h"
+#include "pybind_api/utils/dlpack.h"
 #include "mindspore/core/include/mindapi/base/type_id.h"
 #include "ir/tensor.h"
 

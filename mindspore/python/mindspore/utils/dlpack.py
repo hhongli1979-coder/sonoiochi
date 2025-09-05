@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """dlpack for tensor."""
-from mindspore._c_expression import TensorPy as TensorPy_
+from mindspore import _c_expression
 
 def from_dlpack(dlpack):
     r"""
@@ -48,7 +48,7 @@ def from_dlpack(dlpack):
         >>> print(x.shape == y.shape)
         True
     """
-    return TensorPy_.from_dlpack(dlpack)
+    return _c_expression.from_dlpack(dlpack)
 
 
 def to_dlpack(tensor):
@@ -88,4 +88,4 @@ def to_dlpack(tensor):
     """
     if tensor.has_init:
         tensor.init_data()
-    return TensorPy_.to_dlpack(tensor)
+    return _c_expression.to_dlpack(tensor)
