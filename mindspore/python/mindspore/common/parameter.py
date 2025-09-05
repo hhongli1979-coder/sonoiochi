@@ -49,20 +49,41 @@ import mindspore.common._monad as monad
 __all__ = ['Parameter', 'ParameterTuple']
 
 PARAMETER_NAME_DEFAULT = "Parameter"
+_GENERATED_PARAMETER_NAME_PREFIX = PARAMETER_NAME_DEFAULT + '#'
 PARAMETER_NAME_PREFIX_MAX_LEN = 1024
+
+_PARAMETER_NAME_ID = 0
+
+
+def _generate_parameter_name():
+    global _PARAMETER_NAME_ID
+    name = _GENERATED_PARAMETER_NAME_PREFIX + str(_PARAMETER_NAME_ID)
+    _PARAMETER_NAME_ID += 1
+    return name
+
+
+def _is_parameter_generated(param_name):
+    if not param_name or not isinstance(param_name, str):
+        return False
+    return param_name.startswith(_GENERATED_PARAMETER_NAME_PREFIX)
+
 
 # Global variable for parameter unique key.
 _GLOBAL_PARAMETER_KEY = -1
 
 # Global variable to mark the hook of parameter is updated
-_parameter_hook_updated = True
+_PARAMETER_HOOK_UPDATED = True
+
+
 def set_parameter_hook_updated(value):
-    global _parameter_hook_updated
-    _parameter_hook_updated = value
+    global _PARAMETER_HOOK_UPDATED
+    _PARAMETER_HOOK_UPDATED = value
+
+
 
 def parameter_hook_updated():
-    global _parameter_hook_updated
-    return _parameter_hook_updated
+    global _PARAMETER_HOOK_UPDATED
+    return _PARAMETER_HOOK_UPDATED
 
 
 def _is_in_auto_parallel_mode():
@@ -72,7 +93,7 @@ def _is_in_auto_parallel_mode():
 
 def _is_parallel_mode():
     """ Whether is parallel mode """
-    if not _is_initialized() or context.get_context('mode') == context.PYNATIVE_MODE:
+    if not _is_initialized():
         return False
     if os.getenv("RUN_MODE") != "predict":
         return False
@@ -301,6 +322,7 @@ class Parameter(Tensor_):
         self.is_in_parallel = _is_in_auto_parallel_mode()
         self._pipeline_stage_list = []
         self.slice_num = 1
+        self.created_by_mutable = False
         if -1 in self.shape:
             raise ValueError(f"All shape elements of the Parameter must be positive. But got None.")
         if isinstance(default_input, (Tensor_, Tensor)):
@@ -366,8 +388,6 @@ class Parameter(Tensor_):
     @staticmethod
     def _get_parameter_new_args(data, rc, init_param=True):
         """Set `set_data` of current `Parameter`."""
-        if isinstance(data, bool):
-            raise ValueError('Parameter data can not be `bool`')
         if isinstance(data, Tensor):
             if not data.has_init:
                 if rc == 4:
@@ -385,6 +405,8 @@ class Parameter(Tensor_):
                 # do not init data while in auto parallel.
                 return (Tensor, None, data.dtype, get_slice_shape(data.dtype, data.shape), data.init)
             return (Tensor, data.init_data())
+        if isinstance(data, bool):
+            return (Tensor, data, mstype.bool_)
         if isinstance(data, int):
             return (Tensor, data, mstype.int32)
         if isinstance(data, float):
@@ -410,10 +432,6 @@ class Parameter(Tensor_):
                                "1. context.set_ps_context(enable_ps=True) \n"
                                "2. export MS_ROLE environment variable \n"
                                "Please refer to the official website for detailed usage.")
-
-        if context.get_context("mode") == context.PYNATIVE_MODE:
-            raise RuntimeError("Parameter server training is not supported in pynative mode currently."
-                               "Please switch to graph mode and retry.")
         self.is_param_ps = True
         self.init_in_server = init_in_server
         self.param_info.init_in_server = init_in_server
@@ -496,11 +514,11 @@ class Parameter(Tensor_):
                 the default value `PARAMETER_NAME_DEFAULT` is used.
         """
         if name_ is None:
-            name_ = PARAMETER_NAME_DEFAULT
+            name_ = _generate_parameter_name()
         elif isinstance(name_, str):
             name_ = name_.strip()
             if name_ == '':
-                name_ = PARAMETER_NAME_DEFAULT
+                name_ = _generate_parameter_name()
             if len(name_) > PARAMETER_NAME_PREFIX_MAX_LEN:
                 raise ValueError("The length of the '{}' name should be less than {}.".
                                  format(name_, PARAMETER_NAME_PREFIX_MAX_LEN))
@@ -904,13 +922,10 @@ class Parameter(Tensor_):
         incoming_tensor_is_init = isinstance(data, Tensor) and not data.has_init
         current_tensor_is_init = isinstance(self, Tensor) and not self.has_init
         if self.dtype != data.dtype:
-            if mstype.implicit_conversion_seq.get(self.dtype) < mstype.implicit_conversion_seq.get(data.dtype):
-                self._raise_type_error(data.dtype)
-            else:
-                from mindspore.ops import functional as F
-                if isinstance(data, Tensor) and data.init is not None:
-                    data.init_data()
-                data = F.cast(data, self.dtype)
+            from mindspore.ops import functional as F
+            if isinstance(data, Tensor) and data.init is not None:
+                data.init_data()
+            data = F.cast(data, self.dtype)
         if isinstance(data, Tensor) and data.has_init:
             # The parameter has been initialized, directly update by the data
             if current_tensor_is_init:
@@ -937,7 +952,6 @@ class Parameter(Tensor_):
             slice_index = int(_get_slice_index(layout[0], layout[1], layout[5]))
             init_data_args += (slice_index, layout[2], layout[5])
         return init_data_args
-
 
     def init_data(self, layout=None, set_sliced=False):
         """
@@ -1029,7 +1043,6 @@ class Parameter(Tensor_):
             >>> x._offload()
         """
         return Tensor_._offload(self, True)
-
 
     def _load(self):
         r"""
@@ -1159,7 +1172,6 @@ class ParameterTuple(tuple):
                 _clone_hash_table(x.name, x.key, x1.name, x1.key)
                 _insert_accumu_init_info(x1.name, init_to_value(init))
         return ParameterTuple(new)
-
 
     def __parameter_tuple__(self):
         """For parse check."""

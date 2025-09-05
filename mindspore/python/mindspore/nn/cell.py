@@ -1468,7 +1468,7 @@ class Cell(Cell_):
         params = self.__dict__.get('_params')
         if params is not None and name in params:
             if value is not None:
-                if isinstance(value, Tensor):
+                if isinstance(value, Tensor) or (isinstance(value, (int, float)) and params[name].created_by_mutable):
                     params[name].set_data(value)
                     return
                 raise TypeError(
@@ -1509,6 +1509,10 @@ class Cell(Cell_):
             value.set_prim_instance_name(name)
             self._primitives[name] = value
             object.__setattr__(self, name, value)
+        elif isinstance(value, (int, float, Tensor)) and hasattr(value, "__ms_mutable__"):
+            param = Parameter(value, requires_grad=False)
+            param.created_by_mutable = True
+            self._set_attr_for_param_or_param_tuple(name, param)
         else:
             self._set_attr_for_object(name, value)
 
