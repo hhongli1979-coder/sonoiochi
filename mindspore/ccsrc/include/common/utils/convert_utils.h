@@ -25,6 +25,7 @@
 #include <map>
 #include <set>
 #include <optional>
+#include <algorithm>
 
 #include "utils/hash_map.h"
 #include "base/base.h"
@@ -113,9 +114,6 @@ COMMON_EXPORT std::string ValueSimpleInfoToString(const ValueSimpleInfo &value_s
 
 COMMON_EXPORT abstract::AbstractBasePtr TransformValueSimpleInfoToAbstract(const ValueSimpleInfo &value_simple_info);
 
-COMMON_EXPORT ValueTuplePtr PackBasicTypeToValue(const std::vector<int64_t> &val);
-COMMON_EXPORT Int64ImmPtr PackBasicTypeToValue(const int64_t &val);
-
 template <typename T>
 ValuePtr OptionalToValue(const std::optional<T> &val) {
   if (!val.has_value()) {
@@ -124,19 +122,26 @@ ValuePtr OptionalToValue(const std::optional<T> &val) {
   return val.value();
 }
 
+template <typename T, typename U = typename ImmTraits<T>::type::element_type>
+auto PackToValue(const T &val) {
+  return std::make_shared<U>(val);
+}
+
 template <typename T>
-auto PackToValue(const std::optional<T> &val) {
+ValueTuplePtr PackToValue(const std::vector<T> &vals) {
+  std::vector<ValuePtr> values;
+  values.reserve(vals.size());
+  (void)std::transform(vals.begin(), vals.end(), values.begin(), [](const T &val) { return PackToValue(val); });
+  return std::make_shared<ValueTuple>(values);
+}
+
+template <typename T>
+auto PackToValue(const std::optional<T> &val) -> std::optional<decltype(PackToValue(std::declval<const T &>()))> {
   if (!val.has_value()) {
-    return kNone;
+    return std::nullopt;
   }
   return PackToValue(val.value());
 }
-
-template <typename T>
-auto PackToValue(const T &val) {
-  return PackBasicTypeToValue(val);
-}
-
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_CONVERT_UTILS_H_

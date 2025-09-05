@@ -55,7 +55,7 @@ ValuePtrList TransposeExtViewBackwardNode::CallBackward(const ValuePtrList &grad
 
 ValuePtrList SelectExtViewBackwardNode::CallBackward(const ValuePtrList &grads) {
   SetDeviceTarget();
-  auto size = PackBasicTypeToValue(self_shape_);
+  auto size = PackToValue(self_shape_);
   auto grad = grads.at(0)->cast<TensorPtr>();
   MS_EXCEPTION_IF_NULL(grad);
   auto dtype = std::make_shared<Int64Imm>(grad->data_type());
@@ -67,7 +67,7 @@ ValuePtrList SelectExtViewBackwardNode::CallBackward(const ValuePtrList &grads) 
 
 ValuePtrList SliceExtViewBackwardNode::CallBackward(const ValuePtrList &grads) {
   SetDeviceTarget();
-  auto size = PackBasicTypeToValue(self_shape_);
+  auto size = PackToValue(self_shape_);
   auto grad = grads.at(0)->cast<TensorPtr>();
   MS_EXCEPTION_IF_NULL(grad);
   auto dtype = std::make_shared<Int64Imm>(grad->data_type());
