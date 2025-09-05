@@ -2741,11 +2741,12 @@ ScopePtr GetScopeForCallNode(CallNode *node) {
 
 AbstractWrapperPtrList GraphBuilder::HandleInputArgs(const std::vector<ValueNode *> args) {
   AbstractWrapperPtrList ret;
-  for (auto arg : args) {
+  for (size_t i = 0; i < args.size(); ++i) {
+    auto arg = args[i];
     MS_EXCEPTION_IF_NULL(arg);
     auto wrapper = arg->abstract_wrapper();
     if (wrapper == nullptr) {
-      MS_LOG(INFO) << "infer failed with nullptr abstract wrapper";
+      MS_LOG(INFO) << "Arg node has no abstract_wrapper! Args[" << i << "]: " << arg->ToString();
       return {nullptr};
     }
     if (FGBuilder()->FindNodeByWrapper(wrapper) == nullptr) {
@@ -5398,7 +5399,6 @@ ValueNode *GraphBuilder::HandleGetattr(ValueNode *target_node, const Instr &inst
   auto wrapper = ConvertObjToAnfNodeEx(attr_obj, attr_node);
   if (wrapper == nullptr) {
     MS_LOG(INFO) << "Failed to convert attr object to anf node, " << attr_node->ToString();
-    return nullptr;
   }
   attr_node->set_abstract_wrapper(wrapper);
   graph_attr_node = attr_node;

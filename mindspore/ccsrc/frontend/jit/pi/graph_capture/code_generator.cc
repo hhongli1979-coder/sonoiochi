@@ -936,6 +936,13 @@ void CodeGenerator::LoadValue(ValueNode *node) {
     LoadConst(node->GetVobj()->GetPyObject());
     return;
   }
+
+  auto it = GraphBuilder::GetReplaceInputMap().find(node);
+  if (it != GraphBuilder::GetReplaceInputMap().end()) {
+    LoadValue(it->second);
+    return;
+  }
+
   if (missing_value_to_undefine_) {
     std::stringstream name;
     const size_t limit = 40;

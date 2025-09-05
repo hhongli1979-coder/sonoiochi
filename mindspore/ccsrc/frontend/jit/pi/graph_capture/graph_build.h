@@ -325,6 +325,18 @@ class GraphBuilder {
                                                      ValueNode *self_node = nullptr, bool eliminate_sens = false);
   GraphBuilderPtr get_prev_call_builder() const { return prev_call_builder_; }
   static const std::unordered_map<ValueNode *, ValueNode *> &GetExpandInputMap() { return expand_input_map_; }
+  static void ClearExpandInputMap() { expand_input_map_.clear(); }
+  static std::unordered_map<ValueNode *, ValueNode *> &GetReplaceInputMap() { return replace_input_map_; }
+  static void ClearReplaceInputMap() { replace_input_map_.clear(); }
+
+  class ResourceGuard {
+   public:
+    ResourceGuard() = default;
+    ~ResourceGuard() {
+      GraphBuilder::ClearExpandInputMap();
+      GraphBuilder::ClearReplaceInputMap();
+    }
+  };
 
  private:
   GraphBuilderPtr prev_call_builder_ = nullptr;
@@ -343,6 +355,7 @@ class GraphBuilder {
 
   static const std::unordered_map<int, bool (GraphBuilder::*)(const Instr &)> bytecode_meth_map_;
   static std::unordered_map<ValueNode *, ValueNode *> expand_input_map_;
+  static std::unordered_map<ValueNode *, ValueNode *> replace_input_map_;
 
   bool IsTopGraph() const { return this == root_; }
   LocationPtr GetLocation(const Instr &instr) const;

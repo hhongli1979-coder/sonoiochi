@@ -28,6 +28,8 @@
 #include "frontend/jit/pi/graph_guard/infer.h"
 #include "frontend/jit/pi/graph_guard/cache.h"
 #include "frontend/jit/pi/graph_capture/graph_build.h"
+#include "opcode.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace pijit {
@@ -180,6 +182,25 @@ bool Graph::PrepareParameter(ValueNode *node) {
     }
     bool isExpandInput =
       (isExpandOn && (GraphBuilder::GetExpandInputMap().find(node) != GraphBuilder::GetExpandInputMap().end()));
+    if (opcode == BINARY_SUBSCR && !isExpandInput) {
+      MS_EXCEPTION_IF_CHECK_FAIL(!node->inputs().empty(), "BINARY_SUBSCR node has no inputs!");
+      auto l = node->input(0);
+      if (l->GetOpcode() == BUILD_MAP || l->GetOpcode() == BUILD_CONST_KEY_MAP) {
+        auto it = std::find_if(l->inputs().begin(), l->inputs().end(),
+                               [node](const auto &v) { return node->GetVobj() == v->GetVobj(); });
+        if (it != l->inputs().end()) {
+          auto src_node = *it;
+          if (!prepare_oper(src_node, oper)) {
+            return false;
+          }
+          oper->push_back(src_node);
+          MS_LOG(INFO) << "replace_input_map_ origin node: " << node->ToString()
+                       << ", new node: " << src_node->ToString();
+          GraphBuilder::GetReplaceInputMap()[node] = src_node;
+          return true;
+        }
+      }
+    }
     if (opcode != LOAD_ATTR && opcode != BINARY_SUBSCR && !isExpandInput) {
       return false;
     }
