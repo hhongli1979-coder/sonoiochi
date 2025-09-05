@@ -93,11 +93,16 @@ bool RealMakeTupleCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &
                                              const std::vector<KernelTensor *> &,
                                              const std::vector<KernelTensor *> &outputs) {
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputNum, kernel_name_);
+  MS_LOG(ERROR) << "=========== RealMakeTuple inputs.size(): " << inputs.size();
+  MS_LOG(ERROR) << "=========== RealMakeTuple inputs[0]->ToString(): " << inputs[0]->ToString();
   size_t elem_offset = (output_size_list_[0] / sizeof(T) / inputs.size());
   T *output_addr = GetDeviceAddress<T>(outputs, 0);
   for (size_t i = 0; i < inputs.size(); ++i) {
     T *input_addr = GetDeviceAddress<T>(inputs, i);
     auto input_size = inputs[i]->size();
+    MS_LOG(ERROR) << "=========== RealMakeTuple input[i]_size: " << input_size;
+    // MS_EXCEPTION_IF_NULL(output_addr);
+    // MS_EXCEPTION_IF_NULL(input_addr);
     if (input_size != 0) {
       auto cp_ret = memcpy_s(output_addr, input_size, input_addr, input_size);
       if (cp_ret != EOK) {

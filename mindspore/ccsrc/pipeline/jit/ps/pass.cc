@@ -546,6 +546,7 @@ opt::OptPassConfig GetOptPassA1(const opt::irpass::OptimizeIRPassLib &irpass) {
     irpass.tuple_list_set_item_eliminator_,
     irpass.tuple_list_get_set_item_eliminator_,
     irpass.tuple_list_get_item_depend_reorder_,
+    irpass.tuple_list_get_item_mutable_reorder_,
     irpass.tuple_list_convert_item_index_to_positive_,
     irpass.dict_get_item_eliminator_,
     irpass.dict_get_item_const_eliminator_,

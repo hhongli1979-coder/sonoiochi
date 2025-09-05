@@ -35,18 +35,25 @@ void ExpandParamIfNeeded(std::vector<int64_t> *const param, size_t expect_dim) {
 
 void ConvolutionGradAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                              const std::vector<KernelTensor *> &outputs) {
+  MS_LOG(ERROR) << "=========== Convlution Grad KBK start";
   const auto &dout_shape = inputs[kIndex0]->GetShape()->GetShapeVector();
   bias_size_ = {dout_shape[1]};
 
   auto spatial_len = dout_shape.size() - kIndex2;
+
+  MS_LOG(ERROR) << "=========== Convlution Grad KBK spatial_len: " << spatial_len;
   stride_ = device::ascend::ConvertKernelTensor<std::vector<int64_t>>(inputs[kIndex4]);
+  MS_LOG(ERROR) << "=========== Convlution Grad KBK stride_: " << stride_;
   ExpandParamIfNeeded(&stride_, spatial_len);
   padding_ = device::ascend::ConvertKernelTensor<std::vector<int64_t>>(inputs[kIndex5]);
+  MS_LOG(ERROR) << "=========== Convlution Grad KBK padding_: " << padding_;
   ExpandParamIfNeeded(&padding_, spatial_len);
   dilation_ = device::ascend::ConvertKernelTensor<std::vector<int64_t>>(inputs[kIndex6]);
+  MS_LOG(ERROR) << "=========== Convlution Grad KBK dilation_: " << dilation_;
   ExpandParamIfNeeded(&dilation_, spatial_len);
   transposed_ = device::ascend::ConvertKernelTensor<bool>(inputs[kIndex7]);
   output_padding_ = device::ascend::ConvertKernelTensor<std::vector<int64_t>>(inputs[kIndex8]);
+  MS_LOG(ERROR) << "=========== Convlution Grad KBK output_padding_: " << output_padding_;
   ExpandParamIfNeeded(&output_padding_, spatial_len);
   groups_ = device::ascend::ConvertKernelTensor<int64_t>(inputs[kIndex9]);
   cube_math_type_ = OpApiUtil::GetCubeMathType(OpApiUtil::IsAllowConvHF32());
@@ -58,15 +65,18 @@ void ConvolutionGradAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &
   GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], bias_size_, stride_, padding_, dilation_,
                         transposed_, output_padding_, groups_, output_mask_, cube_math_type_, outputs[kIndex0],
                         outputs[kIndex1], outputs[kIndex2]);
+  MS_LOG(ERROR) << "=========== Convlution Grad KBK end: ";
 }
 
 bool ConvolutionGradAscend::Launch(const std::vector<KernelTensor *> &inputs,
                                    const std::vector<KernelTensor *> &workspace,
                                    const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
+  MS_LOG(ERROR) << "=========== Convlution Grad KBK launch start: ";
   RunOp(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], bias_size_, stride_, padding_,
         dilation_, transposed_, output_padding_, groups_, output_mask_, cube_math_type_, outputs[kIndex0],
         outputs[kIndex1], outputs[kIndex2]);
+  MS_LOG(ERROR) << "=========== Convlution Grad KBK launch end: ";
   return true;
 }
 
