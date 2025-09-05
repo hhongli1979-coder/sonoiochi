@@ -48,7 +48,7 @@
 #include "include/common/utils/ms_device_shape_transfer.h"
 #include "frontend/jit/ps/static_analysis/static_analysis.h"
 #include "abstract/ops/primitive_infer_map.h"
-#include "include/common/convert_tensor_utils.h"
+#include "mindspore/core/include/device_address/convert_tensor_utils.h"
 #include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "runtime/hardware_abstract/utils.h"
 #include "utils/trace_base.h"
