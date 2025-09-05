@@ -130,49 +130,152 @@ void PatternMap::Clear() {
 bool PatternMap::Check(const std::string &name, const AnfNodePtr &node) const { return opt::AnfEqual(node, Get(name)); }
 
 SrcPattern &SrcPattern::AddVar(const std::string &name, const PatternConditionFunc &f) {
+  MS_LOG(INFO) << "=== SrcPattern::AddVar INFO ===";
+  MS_LOG(INFO) << "Adding variable to SrcPattern: " << name;
+  MS_LOG(INFO) << "Current object address: " << this;
+  MS_LOG(INFO) << "ref_map_ address: " << &ref_map_;
+  MS_LOG(INFO) << "ref_map_ size: " << ref_map_.size();
+  
+  // 添加空指针检查
+  if (&ref_map_ == nullptr) {
+    MS_LOG(ERROR) << "CRITICAL ERROR: ref_map_ is a null pointer!";
+    MS_LOG(ERROR) << "This indicates a serious memory corruption or initialization issue";
+    MS_LOG(ERROR) << "Current object address: " << this;
+    MS_LOG(ERROR) << "ref_map_ address: " << &ref_map_;
+    MS_LOG(INTERNAL_EXCEPTION) << "ref_map_ is null pointer in SrcPattern::AddVar";
+  }
+  
+  // 检查变量名是否已存在
   if (ref_map_.find(name) != ref_map_.end()) {
+    MS_LOG(ERROR) << "Variable name '" << name << "' is already defined in SrcPattern";
+    MS_LOG(ERROR) << "Current ref_map_ size: " << ref_map_.size();
+    MS_LOG(ERROR) << "Existing variables:";
+    for (const auto& pair : ref_map_) {
+      MS_LOG(ERROR) << "  - " << pair.first;
+    }
     MS_LOG(INTERNAL_EXCEPTION) << "Var: " << name << " is already in SrcPattern.";
   }
 
+  MS_LOG(INFO) << "Variable name '" << name << "' is unique, proceeding with creation";
+  
+  // 创建条件变量
   auto var = std::make_shared<CondVar>(f);
+  MS_LOG(INFO) << "Created CondVar for '" << name << "' with condition function: " << (f ? "provided" : "null");
+  
+  // 添加到引用映射
   ref_map_.emplace(name, var);
+  MS_LOG(INFO) << "Successfully added variable '" << name << "' to ref_map_";
+  MS_LOG(INFO) << "Updated ref_map_ size: " << ref_map_.size();
+  
+  MS_LOG(INFO) << "=== END SrcPattern::AddVar INFO ===";
   return *this;
 }
 
 SrcPattern &SrcPattern::AddSeqVar(const std::string &name, const PatternConditionFunc &f) {
+  MS_LOG(INFO) << "=== SrcPattern::AddSeqVar INFO ===";
+  MS_LOG(INFO) << "Adding sequence variable to SrcPattern: " << name;
+  MS_LOG(INFO) << "Current object address: " << this;
+  MS_LOG(INFO) << "ref_map_ address: " << &ref_map_;
+  MS_LOG(INFO) << "ref_map_ size: " << ref_map_.size();
+  
+  // 添加空指针检查
+  if (&ref_map_ == nullptr) {
+    MS_LOG(ERROR) << "CRITICAL ERROR: ref_map_ is a null pointer in AddSeqVar!";
+    MS_LOG(ERROR) << "Current object address: " << this;
+    MS_LOG(ERROR) << "ref_map_ address: " << &ref_map_;
+    MS_LOG(INTERNAL_EXCEPTION) << "ref_map_ is null pointer in SrcPattern::AddSeqVar";
+  }
+  
   if (ref_map_.find(name) != ref_map_.end()) {
+    MS_LOG(ERROR) << "Sequence variable name '" << name << "' is already defined in SrcPattern";
+    MS_LOG(ERROR) << "Current ref_map_ size: " << ref_map_.size();
     MS_LOG(INTERNAL_EXCEPTION) << "SeqVar: " << name << " is already in SrcPattern.";
   }
 
+  MS_LOG(INFO) << "Sequence variable name '" << name << "' is unique, proceeding with creation";
+  
   auto seq_var = std::make_shared<SeqVar>(f);
+  MS_LOG(INFO) << "Created SeqVar for '" << name << "' with condition function: " << (f ? "provided" : "null");
+  
   ref_map_.emplace(name, seq_var);
+  MS_LOG(INFO) << "Successfully added sequence variable '" << name << "' to ref_map_";
+  MS_LOG(INFO) << "Updated ref_map_ size: " << ref_map_.size();
+  
+  MS_LOG(INFO) << "=== END SrcPattern::AddSeqVar INFO ===";
   return *this;
 }
 
 const BaseRef &SrcPattern::GetRef(const std::string &name) const {
+  MS_LOG(INFO) << "=== SrcPattern::GetRef INFO ===";
+  MS_LOG(INFO) << "Getting reference for name: " << name;
+  MS_LOG(INFO) << "Current object address: " << this;
+  MS_LOG(INFO) << "ref_map_ address: " << &ref_map_;
+  MS_LOG(INFO) << "ref_map_ size: " << ref_map_.size();
+  
+  // 添加空指针检查
+  if (&ref_map_ == nullptr) {
+    MS_LOG(ERROR) << "CRITICAL ERROR: ref_map_ is a null pointer in GetRef!";
+    MS_LOG(ERROR) << "Current object address: " << this;
+    MS_LOG(ERROR) << "ref_map_ address: " << &ref_map_;
+    MS_LOG(INTERNAL_EXCEPTION) << "ref_map_ is null pointer in SrcPattern::GetRef";
+  }
+  
   auto iter = ref_map_.find(name);
   if (iter == ref_map_.end()) {
+    MS_LOG(ERROR) << "Key '" << name << "' not found in PatternMap";
+    MS_LOG(ERROR) << "Available keys in ref_map_:";
+    for (const auto& pair : ref_map_) {
+      MS_LOG(ERROR) << "  - " << pair.first;
+    }
     MS_LOG(INTERNAL_EXCEPTION) << "Key: " << name << " not in PatternMap";
   }
+  
+  MS_LOG(INFO) << "Successfully found reference for key: " << name;
+  MS_LOG(INFO) << "=== END SrcPattern::GetRef INFO ===";
   return iter->second;
 }
 
 SrcPattern &SrcPattern::AddCNode(const std::string &name, const std::initializer_list<PatternNode> &v) {
+  MS_LOG(INFO) << "=== SrcPattern::AddCNode INFO ===";
+  MS_LOG(INFO) << "Adding CNode to SrcPattern: " << name;
+  MS_LOG(INFO) << "Current object address: " << this;
+  MS_LOG(INFO) << "ref_map_ address: " << &ref_map_;
+  MS_LOG(INFO) << "ref_map_ size: " << ref_map_.size();
+  MS_LOG(INFO) << "Input pattern nodes count: " << v.size();
+  
+  // 添加空指针检查
+  if (&ref_map_ == nullptr) {
+    MS_LOG(ERROR) << "CRITICAL ERROR: ref_map_ is a null pointer in AddCNode!";
+    MS_LOG(ERROR) << "Current object address: " << this;
+    MS_LOG(ERROR) << "ref_map_ address: " << &ref_map_;
+    MS_LOG(INTERNAL_EXCEPTION) << "ref_map_ is null pointer in SrcPattern::AddCNode";
+  }
+  
   if (ref_map_.find(name) != ref_map_.end()) {
+    MS_LOG(ERROR) << "CNode name '" << name << "' is already defined in SrcPattern";
+    MS_LOG(ERROR) << "Current ref_map_ size: " << ref_map_.size();
     MS_LOG(INTERNAL_EXCEPTION) << "CNode: " << name << " is already in SrcPattern.";
   }
 
+  MS_LOG(INFO) << "CNode name '" << name << "' is unique, proceeding with creation";
+  
   std::vector<BaseRef> ele;
   for (auto &node : v) {
+    MS_LOG(INFO) << "Processing pattern node type: " << node.type_;
     if (node.type_ == "name") {
+      MS_LOG(INFO) << "Getting reference for name: " << node.name_;
       ele.emplace_back(GetRef(node.name_));
     } else if (node.type_ == "prim") {
+      MS_LOG(INFO) << "Adding primitive node";
       ele.emplace_back(node.p_);
     } else {
+      MS_LOG(ERROR) << "Error MatchNode Type: " << node.type_ << ", CNode: " << name;
       MS_LOG(INTERNAL_EXCEPTION) << "Error MatchNode Type: " << node.type_ << ", CNode: " << name;
     }
   }
 
+  MS_LOG(INFO) << "Built BaseRef vector with " << ele.size() << " elements";
+  
   MS_EXCEPTION_IF_CHECK_FAIL(
     ele.size() == v.size(),
     "The length of BaseRef Vector and CNode Input is not equal, BaseRef Vector length: " + std::to_string(ele.size()) +
@@ -183,6 +286,12 @@ SrcPattern &SrcPattern::AddCNode(const std::string &name, const std::initializer
   ref_map_.emplace(name, vec);
   has_root_ = true;
   root_ = name;
+  
+  MS_LOG(INFO) << "Successfully added CNode '" << name << "' to SrcPattern";
+  MS_LOG(INFO) << "Updated ref_map_ size: " << ref_map_.size();
+  MS_LOG(INFO) << "Set as root node: " << name;
+  MS_LOG(INFO) << "=== END SrcPattern::AddCNode INFO ===";
+  
   return *this;
 }
 

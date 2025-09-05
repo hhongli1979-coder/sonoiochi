@@ -49,7 +49,7 @@
 #include "plugin/device/gpu/hal/device/gpu_kernel_task.h"
 #include "plugin/res_manager/gpu/device/gpu_hash_table_util.h"
 #include "plugin/device/gpu/optimizer/reg_gpu_const_input_to_attr.h"
-#include "backend/common/optimizer/common_backend_optimization.h"
+#include "backend/common/custom_pass/custom_pass_plugin.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #include "include/common/debug/anf_ir_dump.h"
 #ifdef ENABLE_DUMP_IR
@@ -300,6 +300,7 @@ void GPUKernelExecutor::OptimizeGraphWithDeviceInfo(const KernelGraphPtr &graph)
   pm->AddPass(std::make_shared<opt::InsertTensorMoveForCommunication>());
   optimizer->AddPassManager(pm);
   (void)optimizer->Optimize(graph);
+  
   graph->SetExecOrderByDefault();
   (void)profiler::CollectHostInfo(kModelNameGPU, kEventOptimizeGraph, kStageOptimizeWithDeviceInfo, start_time,
                                   profiler::GetClockSyscnt(), 1);
@@ -953,6 +954,45 @@ bool GPUKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_ty
   MS_LOG(DEBUG) << "End gpu contiguous task.";
 
   return true;
+}
+
+void GPUKernelExecutor::AddCustomPass(const KernelGraphPtr &graph) const {
+  // GPU后端的自定义优化实现
+  MS_EXCEPTION_IF_NULL(graph);
+  PROF_START(CustomOptimization);
+  MS_LOG(INFO) << "start custom optimization. graph id: " << graph->graph_id();
+#ifdef ENABLE_DUMP_IR
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (context_ptr->CanDump(kIntroductory)) {
+    std::string file_name =
+      "hwopt_gpu_custom_optimization_before_graph_" + std::to_string(graph->graph_id()) + ".ir";
+    DumpIR(file_name, graph);
+  }
+#endif
+
+  // 使用动态插件系统
+  auto opt = std::make_shared<opt::GraphOptimizer>();
+
+  // 集成自定义 pass
+  MS_LOG(INFO) << "=== CUSTOM PASS INTEGRATION DEBUG ===";
+  MS_LOG(INFO) << "Starting custom pass integration...";
+
+  // 使用插件管理器注册Pass到优化器
+  auto &plugin_manager = mindspore::opt::CustomPassPluginManager::GetInstance();
+  MS_LOG(INFO) << "Registering passes from plugins to optimizer for GPU device";
+  plugin_manager.RegisterPassesToOptimizer(opt, "gpu");
+
+  MS_LOG(INFO) << "=== END CUSTOM PASS INTEGRATION DEBUG ===";
+
+  (void)opt->Optimize(graph);
+  PROF_END(CustomOptimization);
+#ifdef ENABLE_DUMP_IR
+  if (context_ptr->CanDump(kIntroductory)) {
+    std::string file_name = "hwopt_gpu_custom_optimization_after_graph_" + std::to_string(graph->graph_id()) + ".ir";
+    DumpIR(file_name, graph);
+  }
+#endif
 }
 
 bool GPUDeviceResManager::BindDeviceToCurrentThread(bool force_bind) const {

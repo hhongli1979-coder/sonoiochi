@@ -50,6 +50,8 @@
 #include "backend/common/session/session_basic.h"
 #endif
 
+#include "backend/common/custom_pass/custom_pass_plugin.h"
+
 namespace mindspore {
 namespace opt {
 PassManagerPtr GetBackendCommonOptimizationPassManagerPtr() {
@@ -69,6 +71,7 @@ PassManagerPtr GetBackendCommonOptimizationPassManagerPtr() {
   common_pm->AddFusionPass(std::make_shared<BroadcastToFusion>());
   common_pm->AddPass(std::make_shared<AddAttrToNode>());
   common_pm->AddFusionPass(std::make_shared<ReplaceAddNFusion>());
+  
   return common_pm;
 }
 
@@ -87,6 +90,7 @@ void BackendCommonOptimization(const std::shared_ptr<session::KernelGraph> &kern
   auto optimizer = std::make_shared<GraphOptimizer>();
   optimizer->AddPassManager(GetBackendCommonOptimizationPassManagerPtr());
   (void)optimizer->Optimize(kernel_graph);
+  
   PROF_END(BackendCommonOptimization);
 #ifdef ENABLE_DUMP_IR
   if (context_ptr->CanDump(kIntroductory)) {
@@ -166,6 +170,7 @@ void CommonUnifyMindIR(const std::shared_ptr<session::KernelGraph> &kernel_graph
   }
 #endif
 }
+
 
 void AddDynamicShapeAttrPass(const std::shared_ptr<session::KernelGraph> &kernel_graph) {
   auto opt = std::make_shared<GraphOptimizer>();
@@ -249,6 +254,7 @@ void OptimizationWithoutBackend(const std::shared_ptr<session::KernelGraph> &ker
   }
 #endif
   EliminateIllegalDataTypePass(kernel_graph);
+
   CommonUnifyMindIR(kernel_graph);
   BackendCommonOptimization(kernel_graph);
   MS_LOG(DEBUG) << "End OptimizationWithoutBackend for kernel graph id:" << kernel_graph->graph_id();

@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/ascend/optimizer/ge_backend_optimization.h"
+#include "backend/common/optimizer/common_backend_optimization.h"
 
 #include <memory>
 #include <string>
@@ -120,6 +121,7 @@ void GEBackendOptimizeACL(const KernelGraphPtr &kernel_graph) {
   opt_acl_pm->AddPass(std::make_shared<opt::CustomDefinedDepend>(false, kernel_graph->graph_id()));
   optimizer->AddPassManager(opt_acl_pm);
   (void)optimizer->Optimize(kernel_graph);
+  
   PROF_END(GEBackendOptimizeACL);
 #ifdef ENABLE_DUMP_IR
   if (context_ptr->CanDump(kIntroductory)) {

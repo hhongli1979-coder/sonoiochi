@@ -141,6 +141,7 @@ set(BACKEND_COMMON_SUB_COMP
         backend/common/mem_reuse
         backend/common/optimizer
         backend/common/pass
+        backend/common/custom_pass
         backend/common/session
         backend/common/graph_kernel
         backend/common/expander

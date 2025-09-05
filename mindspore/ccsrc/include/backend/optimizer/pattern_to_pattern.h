@@ -131,7 +131,27 @@ class BACKEND_COMMON_EXPORT SrcPattern {
   BaseRef GetRoot() const;
 
  private:
-  explicit SrcPattern(PatternMapPtr m) : m_(std::move(m)), has_root_(false) {}
+  explicit SrcPattern(PatternMapPtr m) : m_(std::move(m)), ref_map_(), inputs_map_(), has_root_(false), root_() {
+    MS_LOG(INFO) << "=== SrcPattern Constructor ===";
+    MS_LOG(INFO) << "this pointer: " << this;
+    MS_LOG(INFO) << "ref_map_ address: " << &ref_map_;
+    MS_LOG(INFO) << "ref_map_ size: " << ref_map_.size();
+    MS_LOG(INFO) << "inputs_map_ address: " << &inputs_map_;
+    MS_LOG(INFO) << "inputs_map_ size: " << inputs_map_.size();
+    MS_LOG(INFO) << "has_root_: " << has_root_;
+    MS_LOG(INFO) << "root_: " << root_;
+    MS_LOG(INFO) << "=== SrcPattern Constructor End ===";
+  }
+  
+  ~SrcPattern() {
+    MS_LOG(INFO) << "=== SrcPattern Destructor ===";
+    MS_LOG(INFO) << "this pointer: " << this;
+    MS_LOG(INFO) << "ref_map_ address: " << &ref_map_;
+    MS_LOG(INFO) << "ref_map_ size: " << ref_map_.size();
+    MS_LOG(INFO) << "inputs_map_ address: " << &inputs_map_;
+    MS_LOG(INFO) << "inputs_map_ size: " << inputs_map_.size();
+    MS_LOG(INFO) << "=== SrcPattern Destructor End ===";
+  }
   bool CheckEmptySeqVar(const std::string &name, const EquivPtr &equiv, const std::vector<PatternNode> &inputs,
                         size_t *now_pattern);
   bool match(const std::string &name, const AnfNodePtr &node, const EquivPtr &equiv);
@@ -151,7 +171,25 @@ class BACKEND_COMMON_EXPORT DstPattern {
   DstPattern &AddValueNode(const string &name, const BuildValueFunc &buildfunc);
 
  private:
-  explicit DstPattern(PatternMapPtr m) : m_(std::move(m)) {}
+  explicit DstPattern(PatternMapPtr m) : m_(std::move(m)), dst_set_(), fail_(false), root_(nullptr), fg_(nullptr), pass_(nullptr) {
+    MS_LOG(INFO) << "=== DstPattern Constructor ===";
+    MS_LOG(INFO) << "this pointer: " << this;
+    MS_LOG(INFO) << "dst_set_ address: " << &dst_set_;
+    MS_LOG(INFO) << "dst_set_ size: " << dst_set_.size();
+    MS_LOG(INFO) << "fail_: " << fail_;
+    MS_LOG(INFO) << "root_: " << root_;
+    MS_LOG(INFO) << "fg_: " << fg_;
+    MS_LOG(INFO) << "pass_: " << pass_;
+    MS_LOG(INFO) << "=== DstPattern Constructor End ===";
+  }
+  
+  ~DstPattern() {
+    MS_LOG(INFO) << "=== DstPattern Destructor ===";
+    MS_LOG(INFO) << "this pointer: " << this;
+    MS_LOG(INFO) << "dst_set_ address: " << &dst_set_;
+    MS_LOG(INFO) << "dst_set_ size: " << dst_set_.size();
+    MS_LOG(INFO) << "=== DstPattern Destructor End ===";
+  }
   AnfNodePtr Root();
   void clear();
   void set_info(PatternToPatternPass *now_pass, const FuncGraphPtr &func_graph);

@@ -45,6 +45,7 @@ from mindspore._check_jit_forbidden_api import get_obj_module_and_name_info, is_
     is_invalid_or_jit_forbidden_method
 from mindspore import mint
 from mindspore.ops._utils import arg_handler, arg_dtype_cast
+from mindspore._c_expression import register_custom_pass as _register_custom_pass
 
 __all__ = ["run_check"]
 __all__.extend(__version__)
@@ -58,3 +59,19 @@ __all__.extend(safeguard.__all__)
 __all__.extend(device_manager.__all__)
 __all__.extend(runtime.__all__)
 __all__.append("Profiler")
+
+# Expose register_custom_pass at top-level
+def register_custom_pass(pass_name: str, plugin_so_path: str, device: str = "all") -> bool:
+    """Register a custom pass plugin.
+
+    Args:
+        pass_name: Name of the pass expected to be provided by the plugin.
+        plugin_so_path: Absolute path to the plugin shared library.
+        device: Target device for the pass ("cpu", "gpu", "ascend", or "all"). Defaults to "all".
+
+    Returns:
+        True if plugin loaded successfully, otherwise False.
+    """
+    return _register_custom_pass(pass_name, plugin_so_path, device)
+
+__all__.append("register_custom_pass")

@@ -146,6 +146,7 @@ class GPUKernelExecutor : public KernelExecutor {
   kernel::KernelModPtr CreateKernelMod(const std::string &op_name) const override;
 
   void PreprocessBeforeRun(const FuncGraphPtr &graph) const override;
+  void AddCustomPass(const KernelGraphPtr &graph) const override;
 
   bool LaunchKernel(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs,
                     const std::vector<KernelTensor *> &workspace, const std::vector<KernelTensor *> &outputs,
