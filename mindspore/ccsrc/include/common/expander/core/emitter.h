@@ -538,10 +538,12 @@ class COMMON_EXPORT Emitter {
                                       const NodePtr &actual_seq_kvlen, const NodePtr &head_num,
                                       const NodePtr &keep_prob, const NodePtr &scale_value, const NodePtr &pre_tokens,
                                       const NodePtr &next_tokens, const NodePtr &inner_precise,
-                                      const NodePtr &input_layout, const NodePtr &sparse_mode) {
+                                      const NodePtr &input_layout, const NodePtr &sparse_mode,
+                                      const NodePtr &window_size, const NodePtr &mask_type) {
     return Emit("FlashAttentionScore", {query, key, value, real_shift, drop_mask, padding_mask, attn_mask, prefix,
                                         actual_seq_qlen, actual_seq_kvlen, head_num, keep_prob, scale_value, pre_tokens,
-                                        next_tokens, inner_precise, input_layout, sparse_mode});
+                                        next_tokens, inner_precise, input_layout, sparse_mode,
+                                        window_size, mask_type});
   }
   virtual NodePtr FlattenExt(const NodePtr &input, const NodePtr &start_dim, const NodePtr &end_dim) {
     return Emit("FlattenExt", {input, start_dim, end_dim});
