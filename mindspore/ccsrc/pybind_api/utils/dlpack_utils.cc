@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "frontend/ir/dlpack_utils.h"
+#include "pybind_api/utils/dlpack_utils.h"
 #include <memory>
 #include <string>
 #include <utility>
@@ -221,7 +221,7 @@ TensorPtr DLPackUtils::FromDLPack(DLManagedTensor *dlpack) {
   auto [ori_shape, ori_strides] = GetOriShapeAndStrides(shape_vec, strides_vec);
   auto storage_info = std::make_shared<TensorStorageInfo>(shape_vec, strides_vec, offset, ori_shape, ori_strides,
                                                           IsContiguous(shape_vec, strides_vec));
-  auto tensor = std::make_shared<Tensor>(type_id, shape_vec);
+  auto tensor = tensor::from_spec(type_id, shape_vec, device::DeviceType::kNone);
   tensor->set_need_pipeline_sync(true);
   tensor->set_storage_info(storage_info);
 
@@ -315,7 +315,7 @@ DLManagedTensor *DLPackUtils::ToDLPack(const TensorPtr &src) {
     MS_LOG(EXCEPTION) << "Device address is nullptr";
   }
   dlm_tensor->handle = view;
-  const auto &ms_device = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  const auto &ms_device = DeviceManagerConf::GetInstance().device_type();
   if (ms_device != kAscendDevice) {
     MS_LOG(EXCEPTION) << "Only support Ascend device now, but got " << ms_device;
   }
