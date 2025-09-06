@@ -137,6 +137,9 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   tuple_list_get_item_depend_reorder_ =
     MakeSubstitution(std::make_shared<TupleListGetitemDependReorder>(), "tuple_list_get_item_depend_reorder",
                      {prim::kPrimTupleGetItem, prim::kPrimListGetItem});
+  tuple_list_get_item_mutable_reorder_ =
+    MakeSubstitution(std::make_shared<TupleListGetitemMutableReorder>(), "tuple_list_get_item_mutable_reorder",
+                     {prim::kPrimTupleGetItem, prim::kPrimListGetItem});
   list_to_tuple_eliminator_ =
     MakeSubstitution(std::make_shared<ListToTupleEliminator>(), "list_to_tuple_eliminator_", {prim::kPrimListToTuple});
   tuple_to_list_eliminator_ =
