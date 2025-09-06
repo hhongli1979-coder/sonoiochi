@@ -102,7 +102,8 @@ tensor::TensorPtr FlashAttentionScoreAscendCustomize(
   const std::optional<ValueTuplePtr> &prefix, const std::optional<ValueTuplePtr> &actual_seq_qlen,
   const std::optional<ValueTuplePtr> &actual_seq_kvlen, const Int64ImmPtr head_num, const FP32ImmPtr keep_prob,
   const FP32ImmPtr scale_value, const Int64ImmPtr pre_tokens, const Int64ImmPtr next_tokens,
-  const Int64ImmPtr inner_precise, const Int64ImmPtr input_layout, const Int64ImmPtr sparse_mode) {
+  const Int64ImmPtr inner_precise, const Int64ImmPtr input_layout, const Int64ImmPtr sparse_mode,
+  const Int64ImmPtr window_size, const Int64ImmPtr mask_type) {
   OpRunner::InferOpOutput(op, query, key, value, real_shift, drop_mask, padding_mask, attn_mask, prefix,
                           actual_seq_qlen, actual_seq_kvlen, head_num, keep_prob, scale_value, pre_tokens, next_tokens,
                           inner_precise, input_layout, sparse_mode);

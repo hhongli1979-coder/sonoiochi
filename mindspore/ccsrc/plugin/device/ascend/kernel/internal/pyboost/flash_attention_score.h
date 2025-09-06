@@ -37,7 +37,8 @@ class FlashAttentionScore : public InternalKernelInfo {
             const std::vector<int64_t> &prefix, const std::vector<int64_t> &actual_seq_len,
             const std::vector<int64_t> &actual_seq_kvlen, const int64_t &head_num, const float &keep_prob,
             const float &scale_value, const int64_t &pre_tokens, const int64_t &next_tokens,
-            const int64_t &inner_precise, const int64_t &input_layout, const int64_t &sparse_mode);
+            const int64_t &inner_precise, const int64_t &input_layout, const int64_t &sparse_mode,
+            const int64_t &window_size, const int64_t &mask_type);
 
  protected:
   uint64_t GetOrGenerateOpTilingKey(const uint64_t &tiling_key) const override;

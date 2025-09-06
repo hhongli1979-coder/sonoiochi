@@ -79,6 +79,13 @@ internal::InternalOpPtr InternalFlashAttentionScore::CreateKernel(const internal
   param_.inner_precise = static_cast<int32_t>(ms_inputs[kIndex15]->GetValueWithCheck<int64_t>());
   param_.input_layout = static_cast<int32_t>(ms_inputs[kIndex16]->GetValueWithCheck<int64_t>());
   param_.sparse_mode = static_cast<int32_t>(ms_inputs[kIndex17]->GetValueWithCheck<int64_t>());
+  uint32_t window_size = static_cast<uint32_t>(ms_inputs[kIndex18]->GetValueWithCheck<int64_t>());
+
+  if (window_size > 0) {
+    param_.is_swa = true;
+    param_.win_size = window_size;
+    param_.mask_type = static_cast<int32_t>(ms_inputs[kIndex19]->GetValueWithCheck<int64_t>());
+  }
 
   (void)UpdateSeqLen(ms_inputs);
 

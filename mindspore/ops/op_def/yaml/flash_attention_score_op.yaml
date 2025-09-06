@@ -63,6 +63,14 @@ flash_attention_score:
       dtype: int
       default: 0
       prim_init: True
+    window_size:
+      dtype: int
+      default: 0
+      prim_init: True
+    mask_type:
+      dtype: int
+      default: 0
+      prim_init: True
   returns:
     softmax_max:
       dtype: tensor
