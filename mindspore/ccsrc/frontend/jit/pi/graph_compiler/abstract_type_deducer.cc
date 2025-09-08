@@ -21,7 +21,6 @@
 #include <string>
 #include "abstract/abstract_value.h"
 #include "include/common/utils/python_adapter.h"
-#include "ir/anf.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "frontend/jit/pi/graph_compiler/abstract_type.h"

@@ -17,7 +17,6 @@
 #include "common/common_test.h"
 #include "ir/dtype.h"
 #include "ir/dtype/ref.h"
-#include "ir/dtype/number.h"
 #include "ir/dtype/container.h"
 #include "ir/dtype/empty.h"
 #include "ir/scalar.h"

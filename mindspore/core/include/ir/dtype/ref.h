@@ -19,7 +19,6 @@
 
 #include <memory>
 #include <string>
-#include "ir/dtype/type.h"
 #include "ir/dtype/tensor_type.h"
 
 namespace mindspore {

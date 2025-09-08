@@ -26,7 +26,6 @@
 
 #include "utils/trace_base.h"
 #include "utils/info.h"
-#include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "frontend/jit/ps/static_analysis/static_analysis.h"
 #include "utils/any.h"

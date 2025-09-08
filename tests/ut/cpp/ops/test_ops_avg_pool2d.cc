@@ -21,7 +21,6 @@
 #include "ir/tensor.h"
 #include "ir/dtype/number.h"
 #include "infer/ops_func_impl/avg_pool2d.h"
-#include "ir/dtype/type.h"
 #include "abstract/dshape.h"
 #include "utils/tensor_construct_utils.h"
 #include "ir/primitive.h"

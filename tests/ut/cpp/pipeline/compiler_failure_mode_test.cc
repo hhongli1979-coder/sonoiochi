@@ -18,7 +18,6 @@
 #include "common/resource.h"
 #include "common/py_func_graph_fetcher.h"
 
-#include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "ir/func_graph_cloner.h"
 #include "ir/manager.h"

@@ -16,7 +16,6 @@
 
 #include "ir/dtype/number.h"
 #include "utils/hashing.h"
-#include "ir/dtype/type.h"
 
 namespace mindspore {
 bool Number::operator==(const Type &other) const {

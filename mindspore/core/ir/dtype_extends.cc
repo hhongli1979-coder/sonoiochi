@@ -30,10 +30,8 @@
 #include "ir/dtype/container.h"
 #include "ir/dtype/empty.h"
 #include "ir/dtype/monad_type.h"
-#include "ir/dtype/number.h"
 #include "ir/dtype/ref.h"
 #include "ir/dtype/tensor_type.h"
-#include "ir/dtype/type.h"
 #include "utils/hash_map.h"
 
 namespace mindspore {

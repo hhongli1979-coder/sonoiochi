@@ -29,7 +29,6 @@
 #include "abstract/ops/op_infer.h"
 #include "abstract/utils.h"
 #include "base/base.h"
-#include "ir/dtype/number.h"
 #include "ir/dtype/tensor_type.h"
 #include "mindapi/base/shape_vector.h"
 #include "utils/convert_utils_base.h"

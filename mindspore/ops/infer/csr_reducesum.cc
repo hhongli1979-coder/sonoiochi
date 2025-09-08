@@ -24,7 +24,6 @@
 #include "abstract/param_validator.h"
 #include "base/base.h"
 #include "ir/anf.h"
-#include "ir/dtype/type.h"
 #include "ir/scalar.h"
 #include "mindapi/base/shape_vector.h"
 #include "mindapi/helper.h"

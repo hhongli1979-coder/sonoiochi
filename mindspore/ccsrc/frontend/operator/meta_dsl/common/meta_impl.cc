@@ -17,7 +17,6 @@
 #include "mindspore/ccsrc/frontend/operator/meta_dsl/common/meta_impl.h"
 #include <algorithm>
 #include <utility>
-#include "ir/anf.h"
 #include "ir/dtype.h"
 #include "ops/op_def.h"
 #include "abstract/abstract_value.h"

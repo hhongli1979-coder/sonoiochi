@@ -24,7 +24,6 @@
 #include "abstract/ops/primitive_infer_map.h"
 #include "base/base.h"
 #include "ir/anf.h"
-#include "ir/dtype/number.h"
 #include "ir/scalar.h"
 #include "ir/tensor.h"
 #include "ir/value.h"

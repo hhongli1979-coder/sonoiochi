@@ -29,7 +29,6 @@
 #include "base/base.h"
 #include "ir/anf.h"
 #include "ir/dtype/container.h"
-#include "ir/dtype/number.h"
 #include "ir/dtype/tensor_type.h"
 #include "ir/value.h"
 #include "mindapi/base/shape_vector.h"

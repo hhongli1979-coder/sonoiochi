@@ -26,7 +26,6 @@
 #include "ir/anf.h"
 #include "ir/dtype/container.h"
 #include "ir/dtype/tensor_type.h"
-#include "ir/dtype/type.h"
 #include "mindapi/base/shape_vector.h"
 #include "mindapi/helper.h"
 #include "mindspore/ops/op_def/array_ops.h"

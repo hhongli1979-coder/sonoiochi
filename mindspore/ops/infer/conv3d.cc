@@ -30,7 +30,6 @@
 #include "base/base.h"
 #include "ops_utils/op_constants.h"
 #include "ir/anf.h"
-#include "ir/dtype/number.h"
 #include "ir/scalar.h"
 #include "ir/value.h"
 #include "mindapi/base/shape_vector.h"

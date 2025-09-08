@@ -18,7 +18,6 @@
 
 #include <vector>
 #include <set>
-#include "ir/dtype/number.h"
 #include "ir/dtype/tensor_type.h"
 #include "ops/ops_func_impl/op_func_impl.h"
 #include "utils/check_convert_utils.h"

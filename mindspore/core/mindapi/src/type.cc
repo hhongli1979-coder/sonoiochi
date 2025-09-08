@@ -18,7 +18,6 @@
 #include "mindapi/ir/value.h"
 #include "mindapi/helper.h"
 #include "ir/dtype.h"
-#include "ir/dtype/type.h"
 #include "ir/dtype/tensor_type.h"
 
 namespace mindspore::api {

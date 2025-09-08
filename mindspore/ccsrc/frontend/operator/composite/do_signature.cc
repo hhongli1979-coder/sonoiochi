@@ -29,7 +29,6 @@
 #include "include/common/pybind_api/api_register.h"
 #include "frontend/jit/ps/static_analysis/prim.h"
 #include "frontend/jit/ps/static_analysis/prim_utils.h"
-#include "ir/anf.h"
 #include "ir/dtype.h"
 #include "ir/dtype/ref.h"
 #include "ir/core_ops_primitive.h"

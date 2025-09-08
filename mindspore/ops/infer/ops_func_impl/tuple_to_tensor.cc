@@ -23,7 +23,6 @@
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "ir/dtype.h"
 #include "ir/dtype/number.h"
-#include "ir/dtype/type.h"
 #include "ir/anf.h"
 #include "ir/primitive.h"
 #include "mindspore/ops/op_def/op_name.h"

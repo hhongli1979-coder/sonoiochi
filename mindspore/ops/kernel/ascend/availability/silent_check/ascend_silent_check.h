@@ -23,7 +23,6 @@
 #include <vector>
 #include <memory>
 #include <string>
-#include "ir/dtype/number.h"
 #include "ir/scalar.h"
 #include "ir/tensor.h"
 #include "ir/value.h"

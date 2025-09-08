@@ -26,7 +26,6 @@
 #include "abstract/utils.h"
 #include "base/base.h"
 #include "ir/anf.h"
-#include "ir/dtype/number.h"
 #include "ir/dtype/tensor_type.h"
 #include "mindapi/helper.h"
 #include "mindspore/ops/op_def/framework_ops.h"

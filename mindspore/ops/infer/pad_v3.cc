@@ -30,7 +30,6 @@
 #include "ops_utils/op_constants.h"
 #include "ir/anf.h"
 #include "ir/dtype/container.h"
-#include "ir/dtype/number.h"
 #include "ir/dtype/tensor_type.h"
 #include "ir/value.h"
 #include "mindapi/ir/value.h"

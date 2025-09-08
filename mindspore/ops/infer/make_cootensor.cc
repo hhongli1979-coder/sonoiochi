@@ -24,7 +24,6 @@
 #include "base/base.h"
 #include "ir/anf.h"
 #include "ir/dtype/number.h"
-#include "ir/dtype/type.h"
 #include "ir/value.h"
 #include "mindapi/helper.h"
 #include "mindspore/ops/op_def/sparse_tensor_ops.h"

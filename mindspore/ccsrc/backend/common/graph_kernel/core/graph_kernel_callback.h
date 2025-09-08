@@ -20,7 +20,6 @@
 #include <vector>
 #include <functional>
 
-#include "ir/anf.h"
 #include "ir/dtype/type_id.h"
 #include "utils/shape_utils.h"
 #include "backend/common/graph_kernel/model/node.h"
