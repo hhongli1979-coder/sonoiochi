@@ -209,8 +209,8 @@ def calculate_loss(model_outputs, model_targets, micro_batch_num, vocab_size=256
     def loss_fn(outputs, targets, vocab_size):
         loss_func = CrossEntropyLoss()
         if isinstance(outputs, tuple):
-            outputs = outputs[0]
-        outputs = mint.reshape(outputs, (-1, vocab_size))
+            outputs, _ = outputs[0]
+        outputs, _ = mint.reshape(outputs, (-1, vocab_size))
         targets = mint.reshape(targets, (-1,))
         return loss_func(outputs, targets)
 
@@ -268,7 +268,7 @@ def test_schedule_1f1b_less_micro():
     if stage_index == 0:
         schedule.run(input_ids)
     elif stage_index == model_config.num_stages - 1:
-        outputs = schedule.run()
+        outputs, _ = schedule.run()
         loss = calculate_loss(outputs, targets, micro_batch_num)
         assert np.allclose([loss], [5.386], atol=1e-3)
     else:
@@ -316,7 +316,7 @@ def test_schedule_1f1b():
     if stage_index == 0:
         schedule.run(input_ids)
     elif stage_index == model_config.num_stages - 1:
-        outputs = schedule.run()
+        outputs, _ = schedule.run()
         loss = calculate_loss(outputs, targets, micro_batch_num)
         assert np.allclose([loss], [5.383], atol=1e-3)
     else:
@@ -383,7 +383,7 @@ def test_pipeline_dynamic_shape():
     if stage_index == 0:
         schedule.run(input_ids)
     elif stage_index == model_config.num_stages - 1:
-        outputs = schedule.run()
+        outputs, _ = schedule.run()
         loss = calculate_loss(outputs, targets, micro_batch_num)
         assert np.allclose([loss], [5.383], atol=1e-3)
     else:
@@ -450,7 +450,7 @@ def test_pipeline_dynamic_rank():
     if stage_index == 0:
         schedule.run(input_ids)
     elif stage_index == model_config.num_stages - 1:
-        outputs = schedule.run()
+        outputs, _ = schedule.run()
         loss = calculate_loss(outputs, targets, micro_batch_num)
         assert np.allclose([loss], [5.383], atol=1e-3)
     else:

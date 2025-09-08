@@ -120,18 +120,19 @@ class _RecvInfo:
     """
     Used for construct forward Receive operation and backward Send operation.
     """
-    def __init__(self, dtype, shape, src_stage, dyn_shape, dyn_rank):
+    def __init__(self, dtype, shape, layout, src_stage, dyn_shape, dyn_rank):
         self._src_stage = src_stage
         self.buffer = None
         self._shape = shape
         self._dtype = dtype
+        self._layout = layout
         self._dyn_shape = dyn_shape
         self._dyn_rank = dyn_rank
         self.src_stage = src_stage
 
     @classmethod
     def from_instance(cls, recv_info):
-        return cls(recv_info.dtype, recv_info.shape, recv_info.src_stage,
+        return cls(recv_info.dtype, recv_info.shape, recv_info.layout, recv_info.src_stage,
                    recv_info.dyn_shape, recv_info.dyn_rank)
 
     @property
@@ -149,3 +150,7 @@ class _RecvInfo:
     @property
     def dyn_rank(self):
         return self._dyn_rank
+
+    @property
+    def layout(self):
+        return self._layout
