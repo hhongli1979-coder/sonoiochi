@@ -104,31 +104,7 @@ class Mstx:
             ...             train(net)
             ...             profiler.step()
         """
-        if not Mstx.enable:
-            return
-        if context.get_context('device_target') != DeviceTarget.NPU.value:
-            return
-        if not Mstx.NPU_PROFILER:
-            logging.warning("Invalid npu profiler for mstx, please check.")
-            return
-        if not message or not isinstance(message, str):
-            logging.warning("Invalid message for mstx.mark func. Please input valid message string.")
-            return
-        if not isinstance(domain, str) or domain == "":
-            logging.warning(
-                "Invalid domain name for mstx.mark func. Please input str and can not be empty."
-            )
-            return
-        if stream:
-            if isinstance(stream, Stream):
-                device_stream = stream.device_stream()
-                Mstx.NPU_PROFILER.mstx_mark(message, device_stream, domain)
-            else:
-                logging.warning(
-                    f"Invalid stream for mstx.mark func. Expected mindspore.runtime.Stream but got {type(stream)}.",
-                )
-        else:
-            Mstx.NPU_PROFILER.mstx_mark(message, None, domain)
+        return
 
     @staticmethod
     def range_start(message: str, stream: mindspore.runtime.Stream = None, domain: str = "default") -> int:
@@ -200,34 +176,7 @@ class Mstx:
             ...             train(net)
             ...             profiler.step()
         """
-        if not Mstx.enable:
-            return 0
-        if context.get_context('device_target') != DeviceTarget.NPU.value:
-            return 0
-        if not Mstx.NPU_PROFILER:
-            logging.warning("Invalid npu profiler for mstx, please check.")
-            return 0
-        if not message or not isinstance(message, str):
-            logging.warning("Invalid message for mstx.range_start func. Please input valid message string.")
-            return 0
-        # pylint: disable=no-else-return
-        if not isinstance(domain, str) or domain == "":
-            logging.warning(
-                "Invalid domain name for mstx.range_start func. Please input str and can not be empty."
-            )
-            return 0
-        if stream:
-            if isinstance(stream, Stream):
-                device_stream = stream.device_stream()
-                return Mstx.NPU_PROFILER.mstx_range_start(message, device_stream, domain)
-            else:
-                logging.warning(
-                    f"Invalid stream for mstx.range_start func. "
-                    f"Expected mindspore.runtime.Stream but got {type(stream)}.",
-                )
-                return 0
-        else:
-            return Mstx.NPU_PROFILER.mstx_range_start(message, None, domain)
+        return 0
 
     @staticmethod
     def range_end(range_id: int, domain: str = "default") -> None:
@@ -243,21 +192,4 @@ class Mstx:
             >>> # model.train(1, data)
             >>> # mstx.range_end(range_id, "domain_name")
         """
-        if not Mstx.enable or range_id == 0:
-            return
-        if context.get_context('device_target') != DeviceTarget.NPU.value:
-            return
-        if not Mstx.NPU_PROFILER:
-            logging.warning("Invalid npu profiler for mstx, please check.")
-            return
-        if not isinstance(range_id, int) or range_id < 0:
-            logging.warning(
-                "Invalid range_id for mstx.range_end func. Please input return value from mstx.range_start."
-            )
-            return
-        if not isinstance(domain, str) or domain == "":
-            logging.warning(
-                "Invalid domain name for mstx.range_end func. Please input str and can not be empty."
-            )
-            return
-        Mstx.NPU_PROFILER.mstx_range_end(range_id, domain)
+        return
