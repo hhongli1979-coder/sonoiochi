@@ -444,15 +444,17 @@ bool DumpJsonParser::DumpToFile(const std::string &filename, const void *data, s
   msTime.Start();
   std::ofstream fd(file_path_str, std::ios::out | std::ios::trunc | std::ios::binary);
   if (!fd.is_open()) {
-    MS_LOG(EXCEPTION) << "Open file " << file_path_str << " failed." << ErrnoToString(errno);
+    MS_LOG(ERROR) << "Open file " << file_path_str << " failed." << ErrnoToString(errno);
+    return false;
   }
   fd << npy_header;
   (void)fd.write(reinterpret_cast<const char *>(data), SizeToLong(len));
   if (fd.bad()) {
     fd.close();
-    MS_LOG(EXCEPTION)
+    MS_LOG(ERROR)
       << "Write mem to file " << file_path_str
       << " failed. This error may be caused by insufficient disk space. Please check the available disk space.";
+    return false;
   }
   fd.close();
   msTime.End();

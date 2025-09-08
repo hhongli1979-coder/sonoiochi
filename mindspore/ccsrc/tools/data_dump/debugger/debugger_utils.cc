@@ -133,7 +133,7 @@ std::vector<size_t> GetValidDumpIndex(const CNodePtr &cnode, size_t index_size, 
                        << " deviceaddress is nullptr.";
       continue;
     }
-    if (tensor->tensor_storage_info()) {
+    if (tensor->tensor_storage_info() && !tensor->tensor_storage_info()->is_contiguous) {
       MS_LOG(WARNING) << cnode->fullname_with_scope() << (is_input ? " input" : " output") << ", index " << index
                       << " deviceaddress is not contiguous. Dump currently does not support non-contiguous data and is "
                          "currently skipped.";
