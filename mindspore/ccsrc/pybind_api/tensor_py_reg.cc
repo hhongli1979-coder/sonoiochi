@@ -676,6 +676,19 @@ extern PyObject *TensorPython_is_pinned(PyObject *self, PyObject *args) {
   HANDLE_MS_EXCEPTION_END
 }
 
+extern PyObject *TensorPython_stream_id(PyObject *self, PyObject *args) {
+  HANDLE_MS_EXCEPTION
+  PyType<TensorPy> *tensor = reinterpret_cast<PyType<TensorPy> *>(self);
+  TensorPy &tensor_py = tensor->value;
+  const auto &base_tensor = tensor_py.GetTensor();
+  if (base_tensor->device_address() == nullptr) {
+    MS_LOG(EXCEPTION) << "TensorPython_stream_id device_address is nullptr.";
+  }
+  const auto device_address = base_tensor->device_address();
+  return PyLong_FromSize_t(static_cast<size_t>(device_address->stream_id()));
+  HANDLE_MS_EXCEPTION_END
+}
+
 extern PyObject *TensorIndex_setitem_index_info(PyObject *self, PyObject *args) {
   HANDLE_MS_EXCEPTION
   PyObject *py_data;
@@ -1371,6 +1384,8 @@ static PyMethodDef Tensor_methods[] = {
                                     >>> print(x.is_pinned())
                                     False
                                 )mydelimiter"},
+  {"stream_id", TensorPython_stream_id, METH_NOARGS, R"mydelimiter(
+                                Get stream id of tensor."},
   {"setitem_index_info", TensorIndex_setitem_index_info, METH_STATIC | METH_VARARGS, "Set item index information."},
   {"getitem_index_info", TensorIndex_getitem_index_info, METH_STATIC | METH_VARARGS, "Get item index information."},
   {"_is_test_stub", TensorPython_check_stub, METH_STATIC | METH_NOARGS, "Check if this is a test stub."},
