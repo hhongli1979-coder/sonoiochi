@@ -87,7 +87,7 @@ REG_BPROP_BUILDER("RotaryPositionEmbedding").SetUnusedInputs({i0, i4}).SetBody(B
   const auto &sin = ib->GetInput(i2);
   const auto &mode = ib->GetInput(i3);
   const auto &dout = ib->GetInput(i5);
-  auto grad_out = ib->Emit("RotaryPositionEmbeddingGrad", {dout, cos, sin, ib->EmitValue(kNone), mode});
+  auto grad_out = ib->RotaryPositionEmbeddingGrad(dout, cos, sin, ib->EmitValue(kNone), mode);
   auto dx = ib->TupleGetItem(grad_out, 0);
   return {dx, ib->OutZeros(cos), ib->OutZeros(sin), ib->OutZeros(mode)};
 });

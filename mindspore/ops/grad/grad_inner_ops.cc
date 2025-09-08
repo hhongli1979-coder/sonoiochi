@@ -132,7 +132,7 @@ REG_BPROP_BUILDER("FillTensor").SetUnusedInputs({i0, i1, i2, i3}).SetBody(BODYFU
     auto input_dtype = ib->GetDtype(value)->type_id();
     auto value_dtype = ib->Value(static_cast<int64_t>(input_dtype));
     auto real_dvalue = ib->Reshape(dvalue, v_shape);
-    auto dvalue_out = ib->Emit("FillTensor", {v_shape, real_dvalue, value_dtype});
+    auto dvalue_out = ib->FillTensor(v_shape, real_dvalue, value_dtype);
     return {ib->OutZeros(size), dvalue_out, ib->OutZeros(type)};
   }
   if (!value->shape().empty()) {
@@ -169,16 +169,16 @@ REG_BPROP_BUILDER("Roll").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
   }
   if (is_dynamic_shifts) {
     auto shifts_tensor = ib->Emit("TupleToTensor", {shifts, ib->Value<int64_t>(kInt64->type_id())});
-    auto neg_shifts = ib->Emit("Neg", {shifts_tensor});
+    auto neg_shifts = ib->Neg(shifts_tensor);
     auto neg_shifts_tuple = ib->TensorToTuple(neg_shifts);
-    return {ib->Emit("Roll", {dout, neg_shifts_tuple, dims}), ib->OutZeros(shifts), ib->OutZeros(dims)};
+    return {ib->Roll(dout, neg_shifts_tuple, dims), ib->OutZeros(shifts), ib->OutZeros(dims)};
   }
   auto shift_array = shift_array_opt.value();
   std::vector<int64_t> shift_vec = shift_array.ToVector();
   std::vector<int64_t> neg_shift(shift_vec.size());
   (void)std::transform(shift_vec.begin(), shift_vec.end(), neg_shift.begin(),
                        [](const int64_t &shift) { return shift * -1; });
-  return {ib->Emit("Roll", {dout, ib->Value(neg_shift), dims}), ib->OutZeros(shifts), ib->OutZeros(dims)};
+  return {ib->Roll(dout, ib->Value(neg_shift), dims), ib->OutZeros(shifts), ib->OutZeros(dims)};
 });
 
 DEF_PURE_SHAPE_CALC(g_dynamic_resize_nearest_neighbor)

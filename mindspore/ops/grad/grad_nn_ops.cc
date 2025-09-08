@@ -530,7 +530,7 @@ REG_BPROP_BUILDER("Conv2DPadding").SetUnusedInputs({i7}).SetBody(BODYFUNC(ib) {
     };
     auto conv2d_grad_out_false = [&](Emitter *e) -> NodePtrList {
       auto zero = e->EmitValue(MakeValue<int64_t>(0));
-      auto x_new = e->Emit("ConstantPadND", {batchfy_x, pad_nd, zero});
+      auto x_new = e->ConstantPadND(batchfy_x, pad_nd, zero);
       return {e->ConvolutionGrad(batchfy_dout, x_new, w, bias, stride_value, padding_l, dilation_value,
                                  transposed_value, output_padding_value, group_value, output_mask)};
     };
@@ -758,7 +758,7 @@ REG_BPROP_BUILDER("ConvolutionStr").SetUnusedInputs({i9}).SetBody(BODYFUNC(ib) {
     const auto &padding_neg_pad = ret_shape[i3];
 
     auto zero = ib->EmitValue(MakeValue<int64_t>(0));
-    auto x_new = ib->Emit("ConstantPadND", {x, pad_nd, zero});
+    auto x_new = ib->ConstantPadND(x, pad_nd, zero);
 
     // // get conv2d_grad_out
     auto d_out_ori = ib->GetInput(i10);
@@ -768,7 +768,7 @@ REG_BPROP_BUILDER("ConvolutionStr").SetUnusedInputs({i9}).SetBody(BODYFUNC(ib) {
     };
     auto conv2d_grad_out_false = [&](Emitter *e) -> NodePtrList {
       auto zero = e->EmitValue(MakeValue<int64_t>(0));
-      auto x_new = e->Emit("ConstantPadND", {x, pad_nd, zero});
+      auto x_new = e->ConstantPadND(x, pad_nd, zero);
       return {e->ConvolutionGrad(d_out_ori, x_new, w, bias, stride_value, padding_l, dilation_value, transposed_value,
                                  output_padding_value, group_value, output_mask)};
     };
@@ -957,7 +957,7 @@ REG_BPROP_BUILDER("AddLayerNormV2").FreeUselessValues_IO({i3}, {0, 3}).SetBody(B
       sum_optional = ib->ZerosLikeExt(dy, ib->EmitValue(kNone));
     }
   }
-  auto grad_out = ib->Emit("AddLayerNormGrad", {dy, x1, x2, rstd, mean, gamma, sum_optional});
+  auto grad_out = ib->AddLayerNormGrad(dy, x1, x2, rstd, mean, gamma, sum_optional);
   auto dx = ib->TupleGetItem(grad_out, i0);
   auto dgamma = ib->TupleGetItem(grad_out, i1);
   auto dbeta = ib->TupleGetItem(grad_out, i2);
@@ -1054,10 +1054,10 @@ REG_BPROP_BUILDER("Dense").FreeUselessValues_IO({i2}, {}).SetBody(BODYFUNC(ib) {
     if (no_bias) {
       if (ops::UseOptimizedOpImpl()) {
         MS_LOG(DEBUG) << "Using optimized operator implementation in Dense's backward.";
-        dw = ib->MatMulExt(ib->Emit("Transpose", {dout_conj, ib->Value(ShapeVector{1, 0})}), x);
+        dw = ib->MatMulExt(ib->Transpose(dout_conj, ib->Value(ShapeVector{1, 0})), x);
       } else {
-        x = ib->Emit("Transpose", {x, ib->Value(ShapeVector{1, 0})});
-        dw = ib->Emit("Transpose", {ib->MatMulExt(x, dout_conj), ib->Value(ShapeVector{1, 0})});
+        x = ib->Transpose(x, ib->Value(ShapeVector{1, 0}));
+        dw = ib->Transpose(ib->MatMulExt(x, dout_conj), ib->Value(ShapeVector{1, 0}));
       }
     } else {
       dw = ib->MatMul(dout_conj, x, true, false);
@@ -1097,7 +1097,7 @@ REG_BPROP_BUILDER("Threshold").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
   const auto &threshold = ib->GetInput(i1);
   const auto &value = ib->GetInput(i2);
   const auto &dout = ib->GetInput(i4);
-  auto dx = ib->Emit("ThresholdGrad", {dout, input, threshold});
+  auto dx = ib->ThresholdGrad(dout, input, threshold);
   return {dx, ib->OutZeros(threshold), ib->OutZeros(value)};
 });
 
@@ -1106,7 +1106,7 @@ REG_BPROP_BUILDER("InplaceThreshold").SetUnusedInputs({i3}).CloneInplaceInput().
   const auto &threshold = ib->GetInput(i1);
   const auto &value = ib->GetInput(i2);
   const auto &dout = ib->GetInput(i4);
-  auto dx = ib->Emit("ThresholdGrad", {dout, input, threshold});
+  auto dx = ib->ThresholdGrad(dout, input, threshold);
   return {dx, ib->OutZeros(threshold), ib->OutZeros(value)};
 });
 
@@ -1118,12 +1118,12 @@ REG_BPROP_BUILDER("ThresholdGrad").FreeUselessValues(FreeTensorsOfThresholdGrad)
   NodePtr dx = nullptr;
   NodePtr dy = nullptr;
   if (grad_output->need_compute_grad_out()) {
-    dx = ib->Emit("ThresholdGrad", {dout, input, threshold});
+    dx = ib->ThresholdGrad(dout, input, threshold);
   } else {
     dx = ib->OutZeros(grad_output);
   }
   if (input->need_compute_grad_out()) {
-    dy = ib->Emit("ZerosLikeExt", {input, ib->Value(static_cast<int64_t>(ib->GetDtypeId(dout)))});
+    dy = ib->ZerosLikeExt(input, ib->Value(static_cast<int64_t>(ib->GetDtypeId(dout))));
   } else {
     dy = ib->OutZeros(input);
   }
@@ -1198,8 +1198,8 @@ REG_BPROP_BUILDER("TopkExt").FreeUselessValues_IO({i0, i3, i4}, {i0}).SetBody(BO
   auto indices = ib->TupleGetItem(out, i1);
   auto dout0 = ib->TupleGetItem(dout, i0);
   const auto &dim = ib->GetInput(i2);
-  auto out_grad = ib->Emit("ZerosLikeExt", {input_x, ib->Value(static_cast<int64_t>(ib->GetDtypeId(input_x)))});
-  (void)ib->Emit("InplaceScatterSrc", {out_grad, dim, indices, dout0});
+  auto out_grad = ib->ZerosLikeExt(input_x, ib->Value(static_cast<int64_t>(ib->GetDtypeId(input_x))));
+  (void)ib->InplaceScatterSrc(out_grad, dim, indices, dout0);
   return {out_grad, ib->OutZeros(ib->GetInput(i1)), ib->OutZeros(ib->GetInput(i2)), ib->OutZeros(ib->GetInput(i3)),
           ib->OutZeros(ib->GetInput(i4))};
 });
@@ -1215,7 +1215,7 @@ REG_BPROP_BUILDER("Kthvalue").FreeUselessValues_IO({i1}, {i0}).SetBody(BODYFUNC(
   auto dout0 = ib->TupleGetItem(dout, i0);
   const auto &dim = ib->GetInput(i2);
   auto dim_opt = mindspore::GetScalarValue<int64_t>(dim->BuildValue());
-  auto zeros = ib->Emit("ZerosLikeExt", {input_x, ib->Value(static_cast<int64_t>(ib->GetDtypeId(input_x)))});
+  auto zeros = ib->ZerosLikeExt(input_x, ib->Value(static_cast<int64_t>(ib->GetDtypeId(input_x))));
   auto reduce = ib->Value(static_cast<int64_t>(Reduce::REDUCE_NONE));
   if (keepdim_opt.has_value()) {
     if (!keepdim_opt.value()) {
@@ -1226,13 +1226,13 @@ REG_BPROP_BUILDER("Kthvalue").FreeUselessValues_IO({i1}, {i0}).SetBody(BODYFUNC(
   } else {
     auto true_branch = [&indices, &dout0](Emitter *e) -> NodePtrList { return {indices, dout0}; };
     auto false_branch = [&indices, &dout0, &dim](Emitter *e) -> NodePtrList {
-      return {e->Emit("ExpandDims", {indices, dim}), e->Emit("ExpandDims", {dout0, dim})};
+      return {e->ExpandDims(indices, dim), e->ExpandDims(dout0, dim)};
     };
     auto unsqueezed_outputs = ib->Conditional(keepdim, true_branch, false_branch);
     indices = ib->TupleGetItem(unsqueezed_outputs, 0);
     dout0 = ib->TupleGetItem(unsqueezed_outputs, 1);
   }
-  auto out_grad = ib->Emit("Scatter", {zeros, dim, indices, dout0, reduce});
+  auto out_grad = ib->Scatter(zeros, dim, indices, dout0, reduce);
   return {out_grad, ib->OutZeros(ib->GetInput(i1)), ib->OutZeros(ib->GetInput(i2)), ib->OutZeros(ib->GetInput(i3))};
 });
 
@@ -1240,7 +1240,7 @@ REG_BPROP_BUILDER("PReLU").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   const auto &x = ib->GetInput(i0);
   const auto &w = ib->GetInput(i1);
   const auto &dout = ib->GetInput(i3);
-  auto res = ib->Emit("PReLUGrad", {dout, x, w});
+  auto res = ib->PReLUGrad(dout, x, w);
   auto dx = ib->TupleGetItem(res, i0);
   auto dw = ib->TupleGetItem(res, i1);
   return {dx, dw};
@@ -1492,7 +1492,7 @@ REG_BPROP_BUILDER("GLU").FreeUselessValues_O({}).SetBody(BODYFUNC(ib) {
   const auto x = ib->GetInput(i0);
   const auto axis = ib->GetInput(i1);
   const auto dout = ib->GetInput(i3);
-  const auto dx = ib->Emit("GluGrad", {dout, x, axis});
+  const auto dx = ib->GluGrad(dout, x, axis);
   return {dx, ib->OutZeros(axis)};
 });
 
@@ -1702,7 +1702,7 @@ REG_BPROP_BUILDER("NLLLoss").FreeUselessValues_O({i0}).SetBody(BODYFUNC(ib) {
   const auto &dout = ib->GetInput(i6);
   auto total_weight = ib->TupleGetItem(out, 1);
   auto dout_x = ib->TupleGetItem(dout, 0);
-  auto dx = ib->Emit("NLLLossGrad", {logits, dout_x, labels, weight, total_weight, reduction, ignore_index});
+  auto dx = ib->NLLLossGrad(logits, dout_x, labels, weight, total_weight, reduction, ignore_index);
   return {dx, ib->OutZeros(labels), ib->OutZeros(weight), ib->OutZeros(reduction), ib->OutZeros(ignore_index)};
 });
 
@@ -1718,7 +1718,7 @@ REG_BPROP_BUILDER("NLLLoss2d").FreeUselessValues_O({i0}).SetBody(BODYFUNC(ib) {
   const auto &dout = ib->GetInput(i6);
   auto total_weight = ib->TupleGetItem(out, 1);
   auto dout_x = ib->TupleGetItem(dout, 0);
-  auto dx = ib->Emit("NLLLoss2dGrad", {dout_x, logits, labels, weight, reduction, ignore_index, total_weight});
+  auto dx = ib->NLLLoss2dGrad(dout_x, logits, labels, weight, reduction, ignore_index, total_weight);
   return {dx, ib->OutZeros(labels), ib->OutZeros(weight), ib->OutZeros(reduction), ib->OutZeros(ignore_index)};
 });
 
@@ -1756,10 +1756,9 @@ REG_BPROP_BUILDER("SmoothL1Loss").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
   const auto &beta = ib->GetInput(i2);
   const auto &reduction = ib->GetInput(i3);
   const auto &dout = ib->GetInput(i5);
-  auto dx = prediction->need_compute_grad_out()
-              ? ib->Emit("SmoothL1LossGrad", {prediction, target, dout, beta, reduction})
-              : ib->OutZeros(prediction);
-  auto dy = target->need_compute_grad_out() ? ib->Emit("SmoothL1LossGrad", {target, prediction, dout, beta, reduction})
+  auto dx = prediction->need_compute_grad_out() ? ib->SmoothL1LossGrad(prediction, target, dout, beta, reduction)
+                                                : ib->OutZeros(prediction);
+  auto dy = target->need_compute_grad_out() ? ib->SmoothL1LossGrad(target, prediction, dout, beta, reduction)
                                             : ib->OutZeros(target);
   return {dx, dy, ib->OutZeros(beta), ib->OutZeros(reduction)};
 });
@@ -1771,8 +1770,8 @@ REG_BPROP_BUILDER("L1LossExt").SetUnusedInputs({i3}).SetBody((BODYFUNC(ib) {
   auto target = ib->GetInput(i1);
   auto reduction = ib->GetInput(i2);
 
-  auto dx = ib->Emit("L1LossBackwardExt", {grad_output, input, target, reduction});
-  auto dy = ib->Emit("L1LossBackwardExt", {grad_output, target, input, reduction});
+  auto dx = ib->L1LossBackwardExt(grad_output, input, target, reduction);
+  auto dy = ib->L1LossBackwardExt(grad_output, target, input, reduction);
   std::vector<NodePtr> ret = BinopGradCommon(ib, input, target, dx, dy);
   ret[i0] = ib->Cast(ret[i0], ib->GetDtype(input));
   ret[i1] = ib->Cast(ret[i1], ib->GetDtype(target));
@@ -1787,13 +1786,13 @@ REG_BPROP_BUILDER("MSELossExt").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
   NodePtr dx = nullptr;
   NodePtr dtarget = nullptr;
   if (input->need_compute_grad_out()) {
-    dx = ib->Emit("MSELossGradExt", {dout, input, target, reduction});
+    dx = ib->MSELossGradExt(dout, input, target, reduction);
     if (target->need_compute_grad_out()) {
       dtarget = ib->Neg(dx);
     }
   } else {
     if (target->need_compute_grad_out()) {
-      dtarget = ib->Emit("MSELossGradExt", {dout, target, input, reduction});
+      dtarget = ib->MSELossGradExt(dout, target, input, reduction);
     }
   }
   std::vector<NodePtr> ret = BinopGradCommon(ib, input, target, dx, dtarget);
@@ -2176,8 +2175,8 @@ REG_BPROP_BUILDER("AvgPool3DExt").SetUnusedInputs({i7}).SetBody(BODYFUNC(ib) {
   const auto &count_include_pad = ib->GetInput(i5);
   const auto &divisor_override = ib->GetInput(i6);
   const auto &dout = ib->GetInput(i8);
-  auto dx = ib->Emit("AvgPool3DGradExt",
-                     {dout, input, kernel_size, stride, padding, ceil_mode, count_include_pad, divisor_override});
+  auto dx =
+    ib->AvgPool3DGradExt(dout, input, kernel_size, stride, padding, ceil_mode, count_include_pad, divisor_override);
   return {dx,
           ib->OutZeros(kernel_size),
           ib->OutZeros(stride),
@@ -2199,7 +2198,7 @@ REG_BPROP_BUILDER("Mish").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
 REG_BPROP_BUILDER("MishExt").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   const auto &x = ib->GetInput(i0);
   const auto &dout = ib->GetInput(i2);
-  auto dx = ib->Emit("MishGradExt", {dout, x});
+  auto dx = ib->MishGradExt(dout, x);
   return {dx};
 });
 
@@ -2215,7 +2214,7 @@ REG_BPROP_BUILDER("SeLU").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
 REG_BPROP_BUILDER("SeLUExt").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   const auto &out = ib->GetInput(i1);
   const auto &dout = ib->GetInput(i2);
-  auto dx = ib->Emit("SeluGrad", {dout, out});
+  auto dx = ib->SeluGrad(dout, out);
   return {dx};
 });
 
@@ -2223,7 +2222,7 @@ REG_BPROP_BUILDER("Swiglu").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   const auto &input_x = ib->GetInput(i0);
   const auto &dim = ib->GetInput(i1);
   const auto &dout = ib->GetInput(i3);
-  auto dx = ib->Emit("SwigluGrad", {dout, input_x, dim});
+  auto dx = ib->SwigluGrad(dout, input_x, dim);
   return {dx, ib->OutZeros(dim)};
 });
 
@@ -2239,7 +2238,7 @@ REG_BPROP_BUILDER("Hardtanh").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
   const auto &min_val = ib->GetInput(i1);
   const auto &max_val = ib->GetInput(i2);
   const auto &dout = ib->GetInput(i4);
-  auto dx = ib->Emit("HardtanhGrad", {dout, x, min_val, max_val});
+  auto dx = ib->HardtanhGrad(dout, x, min_val, max_val);
   return {dx, ib->OutZeros(min_val), ib->OutZeros(max_val)};
 });
 
@@ -2248,7 +2247,7 @@ REG_BPROP_BUILDER("InplaceHardtanh").CloneInplaceInput().SetUnusedInputs({i3}).S
   const auto &min_val = ib->GetInput(i1);
   const auto &max_val = ib->GetInput(i2);
   const auto &dout = ib->GetInput(i4);
-  auto dx = ib->Emit("HardtanhGrad", {dout, x, min_val, max_val});
+  auto dx = ib->HardtanhGrad(dout, x, min_val, max_val);
   return {dx, ib->OutZeros(min_val), ib->OutZeros(max_val)};
 });
 
@@ -2347,14 +2346,14 @@ REG_BPROP_BUILDER("ExtractImagePatches").SetUnusedInputs({i0, i5}).SetBody(BODYF
 REG_BPROP_BUILDER("HSwish").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   const auto &x = ib->GetInput(i0);
   const auto &dout = ib->GetInput(i2);
-  auto dx = ib->Emit("HSwishGrad", {dout, x});
+  auto dx = ib->HSwishGrad(dout, x);
   return {dx};
 });
 
 REG_BPROP_BUILDER("HSigmoid").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   const auto &x = ib->GetInput(i0);
   const auto &dout = ib->GetInput(i2);
-  auto dx = ib->Emit("HSigmoidGrad", {dout, x});
+  auto dx = ib->HSigmoidGrad(dout, x);
   return {dx};
 });
 
@@ -2414,14 +2413,14 @@ REG_BPROP_BUILDER("LogSigmoid").FreeUselessValues_O({i0}).SetBody(BODYFUNC(ib) {
   const auto &dout = ib->GetInput(i2);
   auto buffer = ib->TupleGetItem(out, i1);
   auto dy = ib->TupleGetItem(dout, i0);
-  return {ib->Emit("LogSigmoidGrad", {dy, input, buffer})};
+  return {ib->LogSigmoidGrad(dy, input, buffer)};
 });
 
 REG_BPROP_BUILDER("LogSoftmax").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   const auto &axis = ib->GetInput(i1);
   const auto &out = ib->GetInput(i2);
   const auto &dout = ib->GetInput(i3);
-  auto dx = ib->Emit("LogSoftmaxGrad", {out, dout, axis});
+  auto dx = ib->LogSoftmaxGrad(out, dout, axis);
   return {dx, ib->OutZeros(axis)};
 });
 
@@ -2456,7 +2455,7 @@ REG_BPROP_BUILDER("LogSoftmaxExt").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
     new_dim = ib->ShapeCalc(g_log_softmax_ext_shape, {input})[0];
     new_dim = ib->TupleGetItem(new_dim, 0);
   }
-  auto dx = ib->Emit("LogSoftmaxGrad", {out, dout, new_dim});
+  auto dx = ib->LogSoftmaxGrad(out, dout, new_dim);
   if (ib->GetDtype(input) != ib->GetDtype(dx)) {
     dx = ib->Cast(dx, ib->GetDtype(input));
   }
@@ -2702,7 +2701,7 @@ REG_BPROP_BUILDER("MoeTokenPermute").FreeUselessValues_IO({i0, i1, i2}, {i0}).Se
   padded_mode = padded_mode_type->isa<TypeNone>() ? ib->Value<bool>(false) : padded_mode;
   NodePtr num_topk = ib->Value<int64_t>(1);
   num_topk = ib->TupleGetItem(ib->ShapeCalc(moe_token_permute_shapecalc, {indices})[i1], i0);
-  res_grad = ib->Emit("MoeTokenPermuteGrad", {d_permuted_tokens, sorted_indices, num_topk, padded_mode});
+  res_grad = ib->MoeTokenPermuteGrad(d_permuted_tokens, sorted_indices, num_topk, padded_mode);
   return {res_grad, ib->OutZeros(indices), ib->OutZeros(num_out_tokens), ib->OutZeros(padded_mode)};
 });
 
@@ -2721,9 +2720,8 @@ REG_BPROP_BUILDER("CrossEntropyLoss").FreeUselessValues_IO({i0}, {i0}).SetBody(B
   auto log_prob = ib->TupleGetItem(out, kIndex1);
   auto lse_for_zloss = ib->TupleGetItem(out, kIndex3);
 
-  auto input_grad =
-    ib->Emit("CrossEntropyLossGrad", {grad_loss, log_prob, target, weight, grad_zloss, lse_for_zloss, reduction,
-                                      ignore_index, label_smoothing, lse_square_scale_for_zloss});
+  auto input_grad = ib->CrossEntropyLossGrad(grad_loss, log_prob, target, weight, grad_zloss, lse_for_zloss, reduction,
+                                             ignore_index, label_smoothing, lse_square_scale_for_zloss);
   return {input_grad,
           ib->OutZeros(target),
           ib->OutZeros(weight),
@@ -3096,7 +3094,7 @@ REG_BPROP_BUILDER("HShrink").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   const auto &features = ib->GetInput(i0);
   const auto &lambd = ib->GetInput(i1);
   const auto &gradients = ib->GetInput(i3);
-  auto dx = ib->Emit("HShrinkGrad", {gradients, features, lambd});
+  auto dx = ib->HShrinkGrad(gradients, features, lambd);
   return {dx, ib->OutZeros(lambd)};
 });
 
@@ -3104,7 +3102,7 @@ REG_BPROP_BUILDER("SoftShrink").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   const auto &input_x = ib->GetInput(i0);
   const auto &lambd = ib->GetInput(i1);
   const auto &dout = ib->GetInput(i3);
-  auto dx = ib->Emit("SoftShrinkGrad", {dout, input_x, lambd});
+  auto dx = ib->SoftShrinkGrad(dout, input_x, lambd);
   return {dx, ib->OutZeros(lambd)};
 });
 
@@ -3113,10 +3111,10 @@ REG_BPROP_BUILDER("SoftMarginLoss").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
   const auto &label = ib->GetInput(i1);
   const auto &reduction = ib->GetInput(i2);
   const auto &dout = ib->GetInput(i4);
-  auto dx = predict->need_compute_grad_out() ? ib->Emit("SoftMarginLossGrad", {predict, label, dout, reduction})
-                                             : ib->OutZeros(predict);
-  auto dy = label->need_compute_grad_out() ? ib->Emit("SoftMarginLossGrad", {label, predict, dout, reduction})
-                                           : ib->OutZeros(label);
+  auto dx =
+    predict->need_compute_grad_out() ? ib->SoftMarginLossGrad(predict, label, dout, reduction) : ib->OutZeros(predict);
+  auto dy =
+    label->need_compute_grad_out() ? ib->SoftMarginLossGrad(label, predict, dout, reduction) : ib->OutZeros(label);
   return {dx, dy, ib->OutZeros(reduction)};
 });
 
@@ -3308,14 +3306,14 @@ REG_BPROP_BUILDER("MaxUnpool2DExt").SetUnusedInputs({i0, i6}).SetBody(BODYFUNC(i
     NodePtrList ret_shape = ib->ShapeCalc(max_unpool2d_ext_shapecalc, {indices});
     auto indices_view = ib->Reshape(indices, ret_shape[0]);
     auto dout_view = ib->Reshape(dout, ret_shape[0]);
-    auto dx_gather = ib->Emit("GatherD", {dout_view, ib->Value<int64_t>(-1), indices_view});
+    auto dx_gather = ib->GatherD(dout_view, ib->Value<int64_t>(-1), indices_view);
     dx = ib->Reshape(dx_gather, indices_shape);
   } else if (indices_shape_vec.size() != 0) {
     ShapeVector indices_size{indices_shape_vec.begin(), indices_shape_vec.end() - 2};
     indices_size.push_back(-1);
     auto indices_view = ib->Reshape(indices, indices_size);
     auto dout_view = ib->Reshape(dout, indices_size);
-    auto dx_gather = ib->Emit("GatherD", {dout_view, ib->Value<int64_t>(-1), indices_view});
+    auto dx_gather = ib->GatherD(dout_view, ib->Value<int64_t>(-1), indices_view);
     dx = ib->Reshape(dx_gather, indices_shape);
   } else {
     dx = ib->OutZeros(indices);
@@ -3370,13 +3368,13 @@ REG_BPROP_BUILDER("AdaptiveAvgPool3DExt").FreeUselessValues_O({}).SetBody(BODYFU
   auto out_shape = out->shape();
 
   if (IsDynamic(out_shape)) {
-    return {ib->Emit("AdaptiveAvgPool3DGradExt", {dout, x}), ib->OutZeros(output_size)};
+    return {ib->AdaptiveAvgPool3DGradExt(dout, x), ib->OutZeros(output_size)};
   } else {
     ShapeVector out_shape_last_3d(out_shape.begin() + out_shape.size() - 3, out_shape.end());
     if (out_shape_last_3d[i0] == dim1d && out_shape_last_3d[i1] == dim1d && out_shape_last_3d[i2] == dim1d) {
       return {MeanExtGrad(ib, x, out, dout), ib->OutZeros(output_size)};
     } else {
-      return {ib->Emit("AdaptiveAvgPool3DGradExt", {dout, x}), ib->OutZeros(output_size)};
+      return {ib->AdaptiveAvgPool3DGradExt(dout, x), ib->OutZeros(output_size)};
     }
   }
 });
@@ -3420,7 +3418,7 @@ REG_BPROP_BUILDER("AdaptiveAvgPool1D").SetUnusedInputs({i1, i2}).SetBody(BODYFUN
 
   auto dout_expand_dim = ib->ExpandDims(dout, -2);
   auto x_expand_dim = ib->ExpandDims(x, -2);
-  auto dx = ib->Emit("AdaptiveAvgPool2DGradExt", {dout_expand_dim, x_expand_dim});
+  auto dx = ib->AdaptiveAvgPool2DGradExt(dout_expand_dim, x_expand_dim);
   auto res_shape = ib->ShapeCalc(g_adaptive_pool1d_squeeze, {dx, output_size}, {1});
   auto dx_squeeze = ib->Reshape(dx, res_shape[0]);
   return {dx_squeeze, ib->OutZeros(output_size)};
@@ -3430,7 +3428,7 @@ REG_BPROP_BUILDER("AdaptiveAvgPool2DExt").SetUnusedInputs({i1, i2}).SetBody(BODY
   const auto &x = ib->GetInput(i0);
   const auto &output_size = ib->GetInput(i1);
   const auto &dout = ib->GetInput(i3);
-  auto dx = ib->Emit("AdaptiveAvgPool2DGradExt", {dout, x});
+  auto dx = ib->AdaptiveAvgPool2DGradExt(dout, x);
   return {dx, ib->OutZeros(output_size)};
 });
 
@@ -3836,36 +3834,10 @@ REG_BPROP_BUILDER("SpeedFusionAttention").SetBody((BODYFUNC(ib) {
   auto numels = ib->TupleGetItem(out, i6);
   auto dy = ib->TupleGetItem(dout, i0);
 
-  auto ret = ib->Emit("SpeedFusionAttentionGrad", {query,
-                                                   key,
-                                                   value,
-                                                   dy,
-                                                   head_num,
-                                                   input_layout,
-                                                   pse,
-                                                   padding_mask,
-                                                   atten_mask,
-                                                   softmax_max,
-                                                   softmax_sum,
-                                                   softmax_out,
-                                                   attention_out,
-                                                   scale,
-                                                   keep_prob,
-                                                   pre_tokens,
-                                                   next_tokens,
-                                                   inner_precise,
-                                                   seed,
-                                                   offset,
-                                                   numels,
-                                                   prefix,
-                                                   actual_seq_qlen,
-                                                   actual_seq_kvlen,
-                                                   sparse_mode,
-                                                   gen_mask_parallel,
-                                                   sync,
-                                                   pse_type,
-                                                   q_start_idx,
-                                                   kv_start_idx});
+  auto ret = ib->SpeedFusionAttentionGrad(
+    query, key, value, dy, head_num, input_layout, pse, padding_mask, atten_mask, softmax_max, softmax_sum, softmax_out,
+    attention_out, scale, keep_prob, pre_tokens, next_tokens, inner_precise, seed, offset, numels, prefix,
+    actual_seq_qlen, actual_seq_kvlen, sparse_mode, gen_mask_parallel, sync, pse_type, q_start_idx, kv_start_idx);
 
   auto dq = ib->TupleGetItem(ret, i0);
   auto dk = ib->TupleGetItem(ret, i1);
@@ -4075,7 +4047,7 @@ REG_BPROP_BUILDER("KLDiv").SetUnusedInputs({i4}).SetBody((BODYFUNC(ib) {
   auto log_target = ib->GetInput(i3);
   auto dout = ib->GetInput(i5);
 
-  auto dx = ib->Emit("KLDivGrad", {dout, input, target, reduction, log_target});
+  auto dx = ib->KLDivGrad(dout, input, target, reduction, log_target);
   return {dx, ib->OutZeros(target), ib->OutZeros(reduction), ib->OutZeros(log_target)};
 }));
 
