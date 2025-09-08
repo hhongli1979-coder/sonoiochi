@@ -73,6 +73,7 @@
 #include "kernel/ascend/aclnn/pyboost_impl/auto_generate/matmul.h"
 #include "kernel/ascend/aclnn/pyboost_impl/auto_generate/batch_mat_mul.h"
 #include "kernel/ascend/aclnn/pyboost_impl/auto_generate/matmul_ext.h"
+#include "kernel/ascend/aclnn/pyboost_impl/auto_generate/grouped_matmul_v4.h"
 #include "kernel/ascend/aclnn/pyboost_impl/auto_generate/bmm_ext.h"
 #include "kernel/ascend/aclnn/pyboost_impl/auto_generate/baddbmm.h"
 #include "kernel/ascend/aclnn/pyboost_impl/auto_generate/batch_norm_stats.h"
@@ -597,6 +598,29 @@ class BatchNormElemtGradAscendDvm : public BatchNormElemtGradAscend {
     const mindspore::tensor::TensorPtr &mean_tensor, const mindspore::tensor::TensorPtr &invstd_tensor,
     const mindspore::tensor::TensorPtr &weight_tensor, const mindspore::tensor::TensorPtr &sumd_dy_tensor,
     const mindspore::tensor::TensorPtr &sum_dy_xmu_tensor, const mindspore::tensor::TensorPtr &count_tensor) override;
+};
+
+class GroupedMatmulV4AscendDvm : public GroupedMatmulV4Ascend {
+ public:
+  GroupedMatmulV4AscendDvm(PrimitivePtr primitive, const DeviceContext *device_context)
+      : GroupedMatmulV4Ascend(std::move(primitive), device_context) {}
+  ~GroupedMatmulV4AscendDvm() = default;
+
+  std::vector<mindspore::tensor::TensorPtr> Call(
+    const mindspore::ValueTuplePtr &x_tensor_list, const mindspore::ValueTuplePtr &weight_tensor_list,
+    const std::optional<mindspore::ValueTuplePtr> &bias_tensor_list,
+    const std::optional<mindspore::ValueTuplePtr> &scale_tensor_list,
+    const std::optional<mindspore::ValueTuplePtr> &offset_tensor_list,
+    const std::optional<mindspore::ValueTuplePtr> &antiquant_scale_tensor_list,
+    const std::optional<mindspore::ValueTuplePtr> &antiquant_offset_tensor_list,
+    const std::optional<mindspore::ValueTuplePtr> &pre_token_scale_tensor_list,
+    const std::optional<mindspore::tensor::TensorPtr> &group_list_tensor,
+    const std::optional<mindspore::ValueTuplePtr> &activation_input_tensor_list,
+    const std::optional<mindspore::ValueTuplePtr> &activation_quant_scale_tensor_list,
+    const std::optional<mindspore::ValueTuplePtr> &activation_quant_offset_tensor_list,
+    const mindspore::Int64ImmPtr &split_item, const mindspore::Int64ImmPtr &group_type,
+    const mindspore::Int64ImmPtr &group_list_type, const mindspore::Int64ImmPtr &act_type,
+    const std::optional<mindspore::Int64ImmPtr> &output_dtype) override;
 };
 }  // namespace pyboost
 }  // namespace kernel

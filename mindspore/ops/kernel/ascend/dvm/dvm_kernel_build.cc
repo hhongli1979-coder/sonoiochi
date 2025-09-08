@@ -431,7 +431,7 @@ class OpBuilder {
       bias_op = GetInput(bias_node);
     }
     auto op = kernel_->GroupedMatMul(GetInput(node->input(kIndex1)), GetInput(node->input(kIndex2)), transpose_a,
-                                     transpose_b, bias_op, GetInput(node->input(kIndex8)), dvm::GroupType(group_type));
+                                     transpose_b, bias_op, GetInput(node->input(kIndex8)), dvm::GroupType(group_type), 0);
     EmitOp(node, op);
   }
 

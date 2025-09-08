@@ -31,7 +31,7 @@ def _run_new_process(file_name, output_dir):
     # env
     base_env = "DVM_OUTPUT_DIR={}".format(output_dir)
     # dvm env
-    non_default_ops = ["Dense", "MatMul", "MatMulExt", "BatchMatMul", "BatchMatMulExt"]
+    non_default_ops = ["Dense", "MatMul", "MatMulExt", "BatchMatMul", "BatchMatMulExt", "GroupedMatmulV4"]
     dvm_env = 'MS_DEV_PYNATIVE_FUSION_FLAGS="--opt_level=1 --enable_ops={}"'.format(",".join(non_default_ops))
     dvm_env = dvm_env + " " + base_env
     commands = [
