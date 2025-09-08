@@ -18,7 +18,7 @@ set -e
 BASEPATH=$(cd "$(dirname $0)"; pwd)
 export CUDA_PATH=""
 export BUILD_PATH="${BASEPATH}/build/"
-# echo "===========test================"
+echo "===========test================"
 
 source ./scripts/build/usage.sh
 source ./scripts/build/default_options.sh
