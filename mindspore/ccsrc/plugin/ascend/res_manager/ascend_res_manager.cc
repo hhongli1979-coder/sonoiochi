@@ -857,8 +857,8 @@ bool AscendResManager::BaseCopy(void *dst, const void *src, uint64_t size, aclrt
     MS_LOG(EXCEPTION) << "Failed to get stream by id:" << stream_id;
   }
   LockRuntime(stream);
-  static bool sync_copy_input = runtime::IsEnableRuntimeConfig(runtime::kRuntimeSyncCopyInput);
-  if (sync_copy_input) {
+  static bool sync_copy_input = true;
+  if (sync_copy_input && src_device_sync != nullptr) {
     device::DeviceContextKey host_key = {src_device_sync->GetDeviceType(), src_device_sync->device_id()};
     device::DeviceContext *host_context =
       device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
