@@ -29,7 +29,6 @@
 #include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/graph_util/node_info.h"
 #include "ir/tensor_new.h"
-#include "ir/anf.h"
 #include "ir/value.h"
 #include "mindspore/ccsrc/frontend/jit/ps/parse/parse_base.h"
 #include "utils/log_adapter.h"

@@ -31,7 +31,6 @@
 #include "abstract/utils.h"
 #include "base/base.h"
 #include "ir/anf.h"
-#include "ir/dtype/number.h"
 #include "ir/scalar.h"
 #include "ir/tensor.h"
 #include "mindapi/base/shape_vector.h"

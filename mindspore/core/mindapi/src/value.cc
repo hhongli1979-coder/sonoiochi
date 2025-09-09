@@ -20,7 +20,6 @@
 #include "mindapi/helper.h"
 #include "abstract/abstract_value.h"
 #include "ir/anf.h"
-#include "ir/dtype/type.h"
 #include "ir/value.h"
 #include "ir/scalar.h"
 

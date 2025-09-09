@@ -23,7 +23,6 @@
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "abstract/abstract_value.h"
-#include "ir/anf.h"
 #include "abstract/dshape.h"
 #include "frontend/operator/cc_implementations.h"
 #include "frontend/operator/ops.h"

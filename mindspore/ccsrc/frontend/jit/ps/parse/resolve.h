@@ -22,7 +22,6 @@
 #include <string>
 #include <vector>
 
-#include "ir/anf.h"
 #include "ir/manager.h"
 #include "include/common/utils/python_adapter.h"
 #include "frontend/jit/ps/parse/parse_base.h"

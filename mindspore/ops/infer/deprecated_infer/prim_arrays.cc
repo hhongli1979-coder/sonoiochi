@@ -31,8 +31,6 @@
 #include "base/base.h"
 #include "ir/anf.h"
 #include "ir/dtype.h"
-#include "ir/dtype/number.h"
-#include "ir/dtype/type.h"
 #include "ir/primitive.h"
 #include "ir/scalar.h"
 #include "ir/tensor.h"

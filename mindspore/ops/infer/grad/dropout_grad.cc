@@ -27,7 +27,6 @@
 #include "ir/anf.h"
 #include "ir/dtype.h"
 #include "ir/dtype/number.h"
-#include "ir/dtype/type.h"
 #include "mindapi/base/shape_vector.h"
 #include "mindapi/helper.h"
 #include "mindspore/ops/op_def/nn_ops.h"

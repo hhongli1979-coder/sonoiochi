@@ -31,7 +31,6 @@
 #include "frontend/jit/ps/parse/parse_base.h"
 #include "frontend/jit/ps/parse/resolve.h"
 #include "ir/value.h"
-#include "ir/anf.h"
 #include "ir/tensor.h"
 #include "ir/param_info.h"
 #include "ir/tensor_new.h"

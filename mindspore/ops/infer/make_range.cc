@@ -25,8 +25,6 @@
 #include "base/base.h"
 #include "ops_utils/op_constants.h"
 #include "ir/anf.h"
-#include "ir/dtype/number.h"
-#include "ir/dtype/type.h"
 #include "ir/scalar.h"
 #include "ir/value.h"
 #include "mindspore/ops/ops_utils/op_utils.h"

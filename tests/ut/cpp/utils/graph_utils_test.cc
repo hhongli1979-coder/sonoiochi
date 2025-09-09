@@ -21,7 +21,6 @@
 #include "common/common_test.h"
 #include "common/py_func_graph_fetcher.h"
 
-#include "ir/anf.h"
 #include "ir/graph_utils.h"
 #include "include/common/utils/convert_utils.h"
 #include "frontend/jit/ps/parse/parse_base.h"

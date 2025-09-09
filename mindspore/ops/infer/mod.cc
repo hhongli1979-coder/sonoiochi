@@ -27,7 +27,6 @@
 #include "base/base.h"
 #include "ir/anf.h"
 #include "ir/dtype/number.h"
-#include "ir/dtype/type.h"
 #include "mindapi/base/type_id.h"
 #include "mindapi/helper.h"
 #include "mindspore/ops/op_def/math_ops.h"

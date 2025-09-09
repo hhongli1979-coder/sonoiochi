@@ -38,7 +38,6 @@
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/fallback.h"
 #include "include/common/utils/primfunc_utils.h"
-#include "ir/anf.h"
 #include "ir/cell.h"
 #include "ir/dtype/tensor_type.h"
 #include "mindspore/ops/op_def/array_op_name.h"

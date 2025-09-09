@@ -22,7 +22,6 @@
 #include "common/common_test.h"
 #include "frontend/operator/composite/composite.h"
 #include "frontend/operator/ops.h"
-#include "ir/anf.h"
 #include "ir/value.h"
 #include "frontend/jit/ps/debug/trace.h"
 #include "frontend/jit/ps/static_analysis/prim.h"

@@ -29,7 +29,6 @@
 #include "utils/hash_map.h"
 #include "utils/trace_info.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
-#include "ir/anf.h"
 #include "ir/meta_func_graph.h"
 #include "ir/func_graph_cloner.h"
 #include "ir/primal_attr.h"

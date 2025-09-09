@@ -27,7 +27,6 @@
 #include "abstract/ops/op_infer.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "abstract/utils.h"
-#include "ir/dtype/number.h"
 #include "ir/scalar.h"
 #include "ir/value.h"
 #include "mindapi/base/shape_vector.h"

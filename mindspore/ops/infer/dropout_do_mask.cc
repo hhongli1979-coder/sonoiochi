@@ -27,7 +27,6 @@
 #include "base/base.h"
 #include "base/float16.h"
 #include "ir/anf.h"
-#include "ir/dtype/number.h"
 #include "ir/scalar.h"
 #include "ir/tensor.h"
 #include "mindapi/base/type_id.h"

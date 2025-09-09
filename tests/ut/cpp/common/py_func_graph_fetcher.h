@@ -19,7 +19,6 @@
 #include <string>
 #include <memory>
 #include "resource.h"
-#include "ir/anf.h"
 #include "ir/primitive.h"
 #include "ir/manager.h"
 #include "ir/func_graph.h"

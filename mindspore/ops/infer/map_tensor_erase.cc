@@ -20,7 +20,6 @@
 #include "abstract/ops/primitive_infer_map.h"
 #include "ir/anf.h"
 #include "ir/dtype/tensor_type.h"
-#include "ir/dtype/type.h"
 #include "mindapi/base/shape_vector.h"
 #include "mindapi/helper.h"
 #include "mindspore/ops/op_def/sparse_tensor_ops.h"

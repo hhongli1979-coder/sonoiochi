@@ -22,7 +22,6 @@
 #include <memory>
 #include <string>
 #include <utility>
-#include "ir/anf.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "frontend/operator/primitive_py.h"
