@@ -30,7 +30,7 @@ process_options()
       y)
         export ENABLE_SYM_FILE="on" ;;
       r)
-        export DEBUG_MODE="off" ;;
+        export DEBUG_MODE="on" ;;
       v)
         build_option_proc_v ;;
       j)
