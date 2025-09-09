@@ -30,7 +30,7 @@
 #include "include/runtime/hardware_abstract/kernel_base/kernel.h"
 #include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "mindspore/ccsrc/pyboost/op_runner.h"
-#include "availability/silent_check/silent_check.h"
+#include "tools/silent_detect/silent_check.h"
 #include "kernel/ascend/visible.h"
 
 namespace mindspore {

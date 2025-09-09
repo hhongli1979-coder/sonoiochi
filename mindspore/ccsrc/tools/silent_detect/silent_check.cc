@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "availability/silent_check/silent_check.h"
+#include "tools/silent_detect/silent_check.h"
 #include <map>
 #include <memory>
 #include <string>
