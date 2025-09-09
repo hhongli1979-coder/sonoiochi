@@ -120,12 +120,11 @@ void AddStreamIdByGroup(const AnfNodePtr &node, DeviceResManager *device_res_man
   }
   auto cnode = node->cast<CNodePtr>();
   if (!common::AnfAlgo::HasNodeAttr(kAttrGroup, cnode)) {
-//    if (IsPrimitiveCNode(node, prim::kPrimCopyToRemote)) {
-//      AssignStreamForCopyOut(node);
-//    } else if (IsPrimitiveCNode(node, prim::kPrimCopyToDevice)) {
-//      AssignStreamForCopyIn(node);
-//    } else
-    if (IsPrimitiveCNode(node, prim::kPrimMoveTo)) {
+    if (IsPrimitiveCNode(node, prim::kPrimCopyToRemote)) {
+      AssignStreamForCopyOut(node);
+    } else if (IsPrimitiveCNode(node, prim::kPrimCopyToDevice)) {
+      AssignStreamForCopyIn(node);
+    } else if (IsPrimitiveCNode(node, prim::kPrimMoveTo)) {
       AssignStreamForMoveTo(node);
     } else {
       AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
@@ -202,10 +201,10 @@ void AclStreamAssign::AssignStream(
         AddStreamIdForCommunicationOp(node);
       } else if (IsPrimitiveCNode(node, prim::kPrimMoveTo)) {
         AssignStreamForMoveTo(node);
-//      } else if (IsPrimitiveCNode(node, prim::kPrimCopyToRemote)) {
-//        AssignStreamForCopyOut(node);
-//      } else if (IsPrimitiveCNode(node, prim::kPrimCopyToDevice)) {
-//        AssignStreamForCopyIn(node);
+      } else if (IsPrimitiveCNode(node, prim::kPrimCopyToRemote)) {
+        AssignStreamForCopyOut(node);
+      } else if (IsPrimitiveCNode(node, prim::kPrimCopyToDevice)) {
+        AssignStreamForCopyIn(node);
       } else {
         AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
         common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);

@@ -1505,18 +1505,31 @@ CNodePtrList BuildExecutionOrderWithRemoteMemoryNode(const KernelGraphPtr &kerne
 }
 
 void AddEventToRemoteMemoryOps(const KernelGraphPtr &kernel_graph) {
-  CNodePtrList new_execution_order = kernel_graph->execution_order();
-  for (int i = new_execution_order.size() - 1; i >= 0; --i) {
-    const auto &node = new_execution_order[i];
-    if (!IsPrimitiveCNode(node, prim::kPrimCopyToRemote)) {
+  CNodePtrList new_execution_order{};
+  const auto &nodes = kernel_graph->execution_order();
+  for (size_t i = 0; i < nodes.size(); ++i) {
+    const auto &node = nodes[i];
+    if (IsPrimitiveCNode(node, prim::kPrimCopyToDevice)) {
+      auto process_stream_id = 0;
+      auto wait_stream_id = AnfAlgo::GetStreamId(node);
+      const auto &send_recv_pair =
+        AclStreamAssign::GetInstance().CreateSendReceive(NOT_NULL(kernel_graph), process_stream_id, wait_stream_id);
+      (void)new_execution_order.emplace_back(send_recv_pair.first);
+      (void)new_execution_order.emplace_back(send_recv_pair.second);
+      (void)new_execution_order.emplace_back(node);
       continue;
     }
-    auto process_stream_id = AnfAlgo::GetStreamId(node);
-    auto wait_stream_id = 0;
-    const auto &send_recv_pair =
-      AclStreamAssign::GetInstance().CreateSendReceive(NOT_NULL(kernel_graph), process_stream_id, wait_stream_id);
-    (void)new_execution_order.insert(new_execution_order.begin() + i + 1, send_recv_pair.first);
-    (void)new_execution_order.insert(new_execution_order.begin() + i + 3, send_recv_pair.second);
+    if (IsPrimitiveCNode(node, prim::kPrimCopyToRemote)) {
+      auto process_stream_id = AnfAlgo::GetStreamId(node);
+      auto wait_stream_id = 0;
+      const auto &send_recv_pair =
+        AclStreamAssign::GetInstance().CreateSendReceive(NOT_NULL(kernel_graph), process_stream_id, wait_stream_id);
+      (void)new_execution_order.emplace_back(node);
+      (void)new_execution_order.emplace_back(send_recv_pair.first);
+      (void)new_execution_order.emplace_back(send_recv_pair.second);
+      continue;
+    }
+    (void)new_execution_order.emplace_back(node);
   }
   kernel_graph->set_execution_order(new_execution_order);
 }
