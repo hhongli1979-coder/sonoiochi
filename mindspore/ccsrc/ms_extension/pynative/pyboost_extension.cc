@@ -140,7 +140,7 @@ void PyboostRunner::_MallocDeviceAddress() {
       if (!inp.is_defined()) {
         continue;
       }
-      mindspore::kernel::pyboost::PyBoostUtils::MallocForInput(_device_context_, inp.tensor(), false);
+      mindspore::kernel::pyboost::PyBoostUtils::MallocForInput(_device_context_, inp.tensor());
     }
   }
   {

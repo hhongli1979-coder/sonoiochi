@@ -17,6 +17,7 @@
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include <algorithm>
 #include <functional>
+#include <memory>
 #include <utility>
 #include <unordered_map>
 #include "abstract/ops/primitive_infer_map.h"
@@ -210,16 +211,17 @@ kernel::KernelModPtr PyBoostUtils::CreateKernelMod(const PrimitivePtr &prim, con
   return kernel_mod;
 }
 
-DeviceAddressPtr PyBoostUtils::ContiguousByDeviceAddress(const DeviceAddressPtr &device_sync) {
-  const auto &storage_info = device_sync->GetTensorStorageInfo();
+DeviceAddressPtr PyBoostUtils::MakeContiguousDeviceAddress(const tensor::TensorPtr &input_tensor) {
+  const auto &storage_info = input_tensor->storage_info();
+  const auto &device_sync = input_tensor->device_address();
   if (storage_info == nullptr) {
     return device_sync;
   }
 
   auto old_device_address = device_sync;
-
   MS_EXCEPTION_IF_NULL(old_device_address);
   MS_EXCEPTION_IF_NULL(storage_info);
+
   GilReleaseWithCheck gil_release;
 
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
@@ -232,8 +234,11 @@ DeviceAddressPtr PyBoostUtils::ContiguousByDeviceAddress(const DeviceAddressPtr 
     nullptr, address_size, storage_info->shape, DEFAULT_FORMAT, old_device_address->type_id(),
     device::GetDeviceNameByType(device_context->device_context_key().device_type_), stream_id);
 
-  if (!device_context->GetKernelExecutor()->ExecuteKernelTask(runtime::KernelTaskType::kCONTIGUOUS_TASK,
-                                                              {old_device_address}, {new_device_address}, stream_id)) {
+  auto output_tensor =
+    std::make_shared<tensor::Tensor>(new_device_address->type_id(), storage_info->shape, new_device_address);
+
+  if (!device_context->GetKernelExecutor()->ExecuteKernelTask(runtime::KernelTaskType::kCONTIGUOUS_TASK, {input_tensor},
+                                                              {output_tensor}, stream_id)) {
     MS_LOG(EXCEPTION) << "ExecuteKernelTask failed, task_type:" << runtime::KernelTaskType::kCONTIGUOUS_TASK;
   }
   runtime::Pipeline::Get().WaitForward();
@@ -251,9 +256,8 @@ tensor::TensorPtr PyBoostUtils::CreateOutputTensor(const DeviceContext *device_c
                                      runtime::ProfilerRecorder::kNoName, false);
   auto output_tensor = tensor::from_spec(output_type, storage_info->shape, device::DeviceType::kNone);
   output_tensor->set_need_pipeline_sync(true);
-  output_tensor->set_contiguous_callback([](const DeviceAddressPtr &device_address) -> DeviceAddressPtr {
-    return ContiguousByDeviceAddress(device_address);
-  });
+  output_tensor->set_contiguous_callback(
+    [](const tensor::TensorPtr &self_tensor) -> DeviceAddressPtr { return MakeContiguousDeviceAddress(self_tensor); });
 
   auto input_device_address = input->device_address();
   MS_EXCEPTION_IF_NULL(input_device_address);
@@ -263,9 +267,9 @@ tensor::TensorPtr PyBoostUtils::CreateOutputTensor(const DeviceContext *device_c
     nullptr, input_device_address->GetSize(), output_tensor->shape(), DEFAULT_FORMAT, output_tensor->data_type(),
     device::GetDeviceNameByType(device_context->device_context_key().device_type_), input_device_address->stream_id());
   MS_EXCEPTION_IF_NULL(output_device_address);
-  output_device_address->set_tensor_storage_info(storage_info);
   output_device_address->set_device_pointer(input_device_address->device_pointer());
   output_tensor->set_device_address(output_device_address);
+  output_tensor->set_storage_info(storage_info);
   MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString() << " with " << storage_info->ToString();
 
   return output_tensor;
@@ -318,7 +322,7 @@ void PyBoostUtils::CreateOutputTensor(
   }
 }
 
-void PyBoostUtils::MallocForInput(const DeviceContext *device_context, const tensor::TensorPtr &tensor, bool is_view) {
+void PyBoostUtils::MallocForInput(const DeviceContext *device_context, const tensor::TensorPtr &tensor) {
   if (tensor == nullptr) {
     return;
   }
@@ -356,14 +360,13 @@ void PyBoostUtils::MallocForInput(const DeviceContext *device_context, const ten
   }
 }
 
-void PyBoostUtils::MallocForInput(const DeviceContext *device_context, const std::vector<tensor::TensorPtr> &tensors,
-                                  bool is_view) {
+void PyBoostUtils::MallocForInput(const DeviceContext *device_context, const std::vector<tensor::TensorPtr> &tensors) {
   for (const auto &tensor : tensors) {
-    MallocForInput(device_context, tensor, is_view);
+    MallocForInput(device_context, tensor);
   }
 }
 
-void PyBoostUtils::MallocForInput(const DeviceContext *device_context, const ValueTuplePtr &value_tuple, bool is_view) {
+void PyBoostUtils::MallocForInput(const DeviceContext *device_context, const ValueTuplePtr &value_tuple) {
   MS_EXCEPTION_IF_NULL(value_tuple);
   const auto &values = value_tuple->value();
   std::vector<tensor::TensorPtr> tensors;
@@ -373,15 +376,14 @@ void PyBoostUtils::MallocForInput(const DeviceContext *device_context, const Val
       tensors.push_back(GetValue<tensor::TensorPtr>(value));
     }
   }
-  return PyBoostUtils::MallocForInput(device_context, tensors, is_view);
+  return PyBoostUtils::MallocForInput(device_context, tensors);
 }
 
-void PyBoostUtils::MallocForInput(const DeviceContext *device_context, const std::optional<tensor::TensorPtr> &val,
-                                  bool is_view) {
+void PyBoostUtils::MallocForInput(const DeviceContext *device_context, const std::optional<tensor::TensorPtr> &val) {
   if (!val.has_value()) {
     return;
   }
-  MallocForInput(device_context, val.value(), is_view);
+  MallocForInput(device_context, val.value());
 }
 
 AbstractBasePtr PyBoostUtils::InferByOpDef(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_abs) {
@@ -460,6 +462,7 @@ void PyBoostUtils::GetKernelTensor(const DeviceContext *device_context, size_t s
   auto value = tmp_abs->GetValue();
   auto kernel_tensor = std::make_shared<KernelTensor>(shape, type, value);
   kernel_tensor->set_device_address(device_address);
+  kernel_tensor->set_tensor_storage_info(tensor->storage_info());
   device_address->SetShapeVector(tensor->shape());
   MS_LOG(DEBUG) << "Create input " << tmp_abs->ToString() << " device address for " << index
                 << "th input, Shape: " << shape->ToString() << ", Type: " << type->ToString()
@@ -871,8 +874,7 @@ void ProfileTracker::TrackerInputTensors(const PrimitivePtr &primitive, const st
       }
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
         MarkTensorAsInput, "PyNative", device::GetDeviceNameByType(device_address->GetDeviceType()),
-        device_address->GetPtr(), device_address->type_id(), device_address->GetShapeVector(),
-        device_address->GetTensorStorageInfo());
+        device_address->GetPtr(), device_address->type_id(), device_address->GetShapeVector(), tensor->storage_info());
     }
   }));
 }
@@ -895,8 +897,7 @@ void ProfileTracker::TrackerOutputTensors(const PrimitivePtr &primitive,
       }
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
         MarkTensorAsOutput, "PyNative", device::GetDeviceNameByType(device_address->GetDeviceType()),
-        device_address->GetPtr(), device_address->type_id(), device_address->GetShapeVector(),
-        device_address->GetTensorStorageInfo());
+        device_address->GetPtr(), device_address->type_id(), device_address->GetShapeVector(), tensor->storage_info());
     }
     device::tracker::CALL_MEMORY_TRACKER(DelNestedTask);
   }));

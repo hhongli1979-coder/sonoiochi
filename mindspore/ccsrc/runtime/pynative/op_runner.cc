@@ -68,6 +68,7 @@ void UpdateInputTensorFromDevice(const std::vector<AnfNodePtr> &input_nodes,
     MS_EXCEPTION_IF_NULL(tensor);
     auto tensor_address = tensor->device_address();
     auto node_address = AnfAlgo::GetMutableOutputAddr(input_node, 0);
+    auto node_storage_info = AnfAlgo::GetMutableOutputStorageInfo(input_node, 0);
     // node_address can't be null
     MS_EXCEPTION_IF_NULL(node_address);
     MS_EXCEPTION_IF_NULL(device_context);
@@ -86,6 +87,7 @@ void UpdateInputTensorFromDevice(const std::vector<AnfNodePtr> &input_nodes,
         tensor->set_sync_status(kNeedSyncHostToDeviceImmediately);
         tensor->set_need_pipeline_sync(true);
         tensor->set_device_address(node_address);
+        tensor->set_storage_info(node_storage_info);
         tensor->set_implicit_copy_address(tensor_address);
         MS_LOG(DEBUG) << "Set to_device callback for tensor " << tensor->ToString() << " id " << tensor->id();
       }
@@ -123,10 +125,10 @@ void SetDeviceAddress(const AnfNodePtr &input_node, const tensor::TensorPtr &inp
   // The DeviceType and format of DeviceAddress is always the same after UpdateInputTensor
   if (tensor_address != nullptr && tensor_address != node_address) {
     auto address = tensor_address;
-    if (tensor_address->GetTensorStorageInfo() != nullptr) {
+    if (input_tensor->storage_info() != nullptr) {
       MS_EXCEPTION(RuntimeError) << "Not support view tensor.";
     }
-    AnfAlgo::SetOutputAddr(address, 0, input_node);
+    AnfAlgo::SetOutputAddr(address, input_tensor->storage_info(), 0, input_node);
   }
 }
 
@@ -192,8 +194,7 @@ void CopyTensorDataToDevice(const tensor::TensorPtr &tensor, const AnfNodePtr &n
 
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
     MarkTensorAsOutput, "PyNative", device::GetDeviceNameByType(device_address->GetDeviceType()),
-    device_address->GetPtr(), device_address->type_id(), device_address->GetShapeVector(),
-    device_address->GetTensorStorageInfo());
+    device_address->GetPtr(), device_address->type_id(), device_address->GetShapeVector(), tensor->storage_info());
 }
 
 void CopyValueNodeDataToDevice(const KernelGraphPtr &graph, const device::DeviceContext *device_context) {
@@ -845,13 +846,13 @@ void OpRunner::RunSingleOpGraph(const session::BackendOpRunInfoPtr &op_run_info,
 }
 
 void OpRunner::LaunchKernelTask(const runtime::KernelTaskType &task_type, DeviceContext *device_context,
-                                const device::DeviceAddressPtrList &input_addr_list,
-                                const device::DeviceAddressPtrList &output_addr_list, size_t stream_id) {
+                                const tensor::TensorPtrList &input_tensors, const tensor::TensorPtrList &output_tensors,
+                                size_t stream_id) {
   MS_EXCEPTION_IF_NULL(device_context);
   MS_LOG(DEBUG) << "Start, task_type:" << task_type;
   static auto no_simu = !common::IsCompileSimulation();
-  if (no_simu && !device_context->GetKernelExecutor()->ExecuteKernelTask(task_type, input_addr_list, output_addr_list,
-                                                                         stream_id)) {
+  if (no_simu &&
+      !device_context->GetKernelExecutor()->ExecuteKernelTask(task_type, input_tensors, output_tensors, stream_id)) {
     MS_LOG(EXCEPTION) << "ExecuteKernelTask failed, task_type:" << task_type;
   }
   MS_LOG(DEBUG) << "End";
@@ -1013,7 +1014,7 @@ void DynamicOpRunner::UpdateInputDeviceAddress(const OpCompilerInfoPtr &op_compi
 
     auto device_address = input_tensor->device_address();
 
-    if (device_address->GetTensorStorageInfo() != nullptr) {
+    if (input_tensor->storage_info() != nullptr) {
       MS_EXCEPTION(RuntimeError) << "Not support view tensor for " << op_compiler_info->graph_info_;
     }
 
@@ -1030,10 +1031,12 @@ void DynamicOpRunner::UpdateInputDeviceAddress(const OpCompilerInfoPtr &op_compi
                     << device::GetDeviceNameByType(new_device_address->GetDeviceType());
       input_tensor->set_implicit_copy_address(device_address);
       input_tensor->set_device_address(new_device_address);
+      input_tensor->set_storage_info(input_edge->kernel_tensor_->tensor_storage_info());
     } else {
       MS_LOG(DEBUG) << "Input device type is same, set tensor device address to ir input.";
       input_tensor->set_implicit_copy_address(nullptr);
       input_edge->kernel_tensor_->set_device_address(device_address);
+      input_edge->kernel_tensor_->set_tensor_storage_info(input_tensor->storage_info());
     }
 
     if (device_address->GetDeviceType() == device::DeviceType::kCPU && input_edge->ignore_h2d_) {

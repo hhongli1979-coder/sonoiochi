@@ -59,7 +59,8 @@ TensorPtr MakeCpuTensor(const TensorPtr &tensor) {
   }
   auto cpu_tensor = tensor::from_spec_fast(tensor->data_type(), tensor->shape_c(), device::DeviceType::kCPU);
 
-  if (!SyncCopy(cpu_tensor->device_address(), device_address, CurrentStream::id())) {
+  if (!SyncCopy(cpu_tensor->device_address(), cpu_tensor->storage_info(), device_address, tensor->storage_info(),
+                CurrentStream::id())) {
     MS_LOG(EXCEPTION) << "Offload failed. Copy data from device to host failed. Src:" << device_address->ToString()
                       << " Dst:" << cpu_tensor->device_address()->ToString();
   }
@@ -815,6 +816,7 @@ void TensorPybind::Offload(const TensorPtr &tensor, bool release) {
 
   auto cpu_tensor = MakeCpuTensor(tensor);
   tensor->set_device_address(cpu_tensor->device_address());
+  tensor->set_storage_info(cpu_tensor->storage_info());
   if (release) {
     device_address->ClearDeviceMemory();
   }
@@ -853,8 +855,9 @@ void TensorPybind::Load(const Tensor &tensor) {
   MS_LOG(INFO) << "Tensor Load start, the tensor's device_address is : " << new_device_address.get()
                << ", the tensor's size is : " << new_device_address->GetSize();
   device_ctx->device_res_manager_->SyncAllStreams();
-  SyncCopy(new_device_address, device_address, new_device_address->stream_id());
+  SyncCopy(new_device_address, nullptr, device_address, tensor.storage_info(), new_device_address->stream_id());
   const_cast<tensor::Tensor &>(tensor).set_device_address(new_device_address);
+  const_cast<tensor::Tensor &>(tensor).set_storage_info(nullptr);
 }
 
 bool TensorPybind::SharedMemory(const TensorPtr &tensor) {
@@ -889,6 +892,7 @@ bool TensorPybind::SharedMemory(const TensorPtr &tensor) {
 
     MS_EXCEPTION_IF_NULL(device_address_);
     tensor->set_device_address(device_address_);
+    tensor->set_storage_info(nullptr);
     const auto &device_address_new = std::dynamic_pointer_cast<device::DeviceAddress>(device_address_);
     device_address_new->set_allocator(shared_mem_allocator);
 
@@ -948,6 +952,7 @@ void TensorPybind::SetDeviceAddress(const TensorPtr &tensor, uintptr_t addr, con
   if (device_sync_->GetDeviceType() != device::DeviceType::kAscend) {
     auto device_address = std::make_shared<device::MbufDeviceAddress>(data, data_size, shape, data_type, kAscendDevice);
     const_cast<TensorPtr &>(tensor)->set_device_address(device_address);
+    const_cast<TensorPtr &>(tensor)->set_storage_info(nullptr);
   } else {
     auto device_address = std::dynamic_pointer_cast<device::MbufDeviceAddress>(device_sync_);
     MS_EXCEPTION_IF_NULL(device_address);

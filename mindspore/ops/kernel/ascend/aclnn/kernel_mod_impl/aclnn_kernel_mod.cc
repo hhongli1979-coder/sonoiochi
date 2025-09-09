@@ -38,7 +38,19 @@ int AclnnKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std:
     return ret;
   }
   GetWorkSpaceInfo(inputs, outputs);
+  UpdateOutputSizeListForViewOutputs(outputs);
   return ret;
+}
+
+void AclnnKernelMod::UpdateOutputSizeListForViewOutputs(const std::vector<KernelTensor *> &outputs) {
+  MS_ASSERT(output_size_list_.size() == outputs.size());
+  for (size_t i = 0; i < outputs.size(); ++i) {
+    const auto &output = outputs[i];
+    if (MS_LIKELY(output->tensor_storage_info() == nullptr)) {
+      continue;
+    }
+    output_size_list_[i] = output->device_address()->GetSize();
+  }
 }
 
 bool AclnnKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,

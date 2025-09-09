@@ -235,9 +235,11 @@ class LazyFusionKernelAscend : public dvm::Kernel {
         : op(p), skip(is_skip), inplace(is_inplace) {
       dev_addr = std::static_pointer_cast<device::DeviceAddress>(t->device_address());
       MS_EXCEPTION_IF_NULL(dev_addr);
+      storage_info = t->storage_info();
     }
     dvm::NDObject *op;
     device::DeviceAddressPtr dev_addr;
+    TensorStorageInfoPtr storage_info;
     bool skip{false};
     bool inplace{false};
   };
