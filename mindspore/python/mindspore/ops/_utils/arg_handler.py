@@ -169,13 +169,16 @@ def _normalize_int_sequence(op_name, arg_name, data):
         return data
     if not isinstance(data, (tuple, list)):
         data = (data,)
+    if not data:
+        return data
+    is_tuple = isinstance(data, tuple)
     for item in data:
         if isinstance(item, Tensor):
             if not arg_dtype_cast.is_integral_mstype(item.dtype):
                 raise ValueError(arg_invalid_info(op_name, arg_name, data))
         elif not isinstance(item, int):
             raise TypeError(arg_invalid_info(op_name, arg_name, data))
-    return arg_dtype_cast.normalize_int_sequence(data)
+    return arg_dtype_cast.normalize_int_sequence(data, is_tuple)
 
 dtype_to_type_id = DtypeToEnum()
 
