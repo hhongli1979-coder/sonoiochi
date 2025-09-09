@@ -153,8 +153,13 @@ void TrackerGraph::RaceCheck() {
       }
       race_checker.WaitEvent(stream_id, iter->second);
     } else {
+      MS_LOG(INFO) << "Check operator: " << op->task_info->node_name;
       // check read and write
       if (op->task_info->node_name == "Reshape") {
+        continue;
+      }
+      if (op->task_info->node_name.find("Reshape-op") != std::string::npos) {
+        MS_LOG(WARNING) << "Skip Reshape operator: " << op->task_info->node_name;
         continue;
       }
       // not need to check side effect, because assign output and input are the same address.
@@ -163,7 +168,8 @@ void TrackerGraph::RaceCheck() {
         MS_EXCEPTION_IF_NULL(input);
         bool read_error = race_checker.CheckRead(input->start_addr, input->end_addr, stream_id);
         if (read_error) {
-          MS_LOG(ERROR) << "Read error, task info: " << op->task_info->time_stamp;
+          MS_LOG(ERROR) << "Read error, task info: " << op->task_info->time_stamp
+                        << ", operator: " << op->task_info->node_name;
         }
       }
       for (size_t i = 0; i < op->outputs.size(); i++) {
@@ -171,7 +177,8 @@ void TrackerGraph::RaceCheck() {
         MS_EXCEPTION_IF_NULL(output);
         bool write_error = race_checker.CheckWrite(output->start_addr, output->end_addr, stream_id);
         if (write_error) {
-          MS_LOG(ERROR) << "Write error, task info: " << op->task_info->time_stamp;
+          MS_LOG(ERROR) << "Write error, task info: " << op->task_info->time_stamp
+                        << ", operator: " << op->task_info->node_name;
         }
       }
     }
