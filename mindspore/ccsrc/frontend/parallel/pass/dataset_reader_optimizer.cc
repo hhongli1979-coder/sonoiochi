@@ -340,6 +340,7 @@ void DatasetReaderOptimizer::InsertBroadcast(const RankList &rank_list) {
   prim->set_attr(ROOT_RANK, MakeValue(BROADCAST_ROOT_RANK));
   prim->set_attr(GROUP, MakeValue(data_repeat_group.name()));
   prim->set_attr(DATASET_BROADCAST, MakeValue(True));
+  prim->set_attr(GRAPH_FLAG_SIDE_EFFECT_MEM, MakeValue<bool>(True));
 
   broadcast->AddAttr(kDatasetBroadcast, MakeValue<bool>(true));
   depend->AddAttr(kDatasetBroadcast, MakeValue<bool>(true));

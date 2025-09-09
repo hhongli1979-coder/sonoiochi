@@ -384,6 +384,9 @@ void AclStreamAssign::ProcessSideEffect(const NotNull<KernelGraphPtr> &kernel_gr
     has_side_effect = true;
   }
 
+  MS_LOG(WARNING) << "ProcessSideEffect, kernel: " << kernel->fullname_with_scope() << ", stream: " << process_stream_id
+                  << ", has_side_effect: " << has_side_effect;
+
   if (has_side_effect) {
     for (auto real_input : (*real_inputs)) {
       auto &stream_set = (*side_effect_map)[real_input];

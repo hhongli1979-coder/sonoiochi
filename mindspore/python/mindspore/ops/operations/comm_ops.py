@@ -709,6 +709,7 @@ class Broadcast(PrimitiveWithInfer):
         validator.check_value_type('group', _get_group(group), (str,), self.name)
         self.add_prim_attr('group', _get_group(group))
         self.add_prim_attr('no_eliminate', True)
+        self.add_prim_attr('side_effect_mem', True)
 
 
 class _AllSwap(PrimitiveWithCheck):
