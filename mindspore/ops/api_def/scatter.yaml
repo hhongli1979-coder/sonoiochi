@@ -4,14 +4,14 @@ scatter:
     Ascend: pyboost
     CPU: pyboost
     GPU: pyboost
-    interface: tensor
+    interface: tensor, function
 
   - op_yaml: scatter_value_op.yaml
     py_method: tensor_scatter
     Ascend: pyboost
     CPU: pyboost
     GPU: pyboost
-    interface: tensor
+    interface: tensor, function
 
   - op_yaml: deprecated/scatter_method.yaml
     py_method: deprecated_tensor_scatter
