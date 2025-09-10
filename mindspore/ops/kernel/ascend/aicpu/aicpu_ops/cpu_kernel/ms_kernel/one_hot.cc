@@ -26,7 +26,6 @@
 #include "cpu_types.h"
 #include "utils/kernel_util.h"
 #include "utils/eigen_tensor.h"
-#include "utils/sparse_tensor.h"
 
 namespace {
 const uint32_t kInputNum = 4;
@@ -136,7 +135,7 @@ uint32_t OneHotCpuKernel::OneHotCompute(CpuKernelContext &ctx) {
     for (int64_t i = start; i < end; ++i) {
       int64_t d0 = i / suffix_dim_size;
       int64_t d1 = i - (d0 * suffix_dim_size);
-      int64_t depth_v = SubtleMustCopy<int64_t>(*(indices_data + d0 * suffix_dim_size + d1));
+      int64_t depth_v = *(indices_data + d0 * suffix_dim_size + d1);
       if (depth_v < static_cast<int64_t>(depth_value) && depth_v >= 0) {
         int64_t offset = suffix_dim_size == 1 ? i * depth_value + depth_v
                                               : d0 * depth_value * suffix_dim_size + depth_v * suffix_dim_size + d1;

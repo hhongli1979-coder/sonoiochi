@@ -28,7 +28,6 @@
 #include "utils/broadcast_iterator.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
-#include "utils/sparse_tensor.h"
 
 namespace aicpu {
 namespace {

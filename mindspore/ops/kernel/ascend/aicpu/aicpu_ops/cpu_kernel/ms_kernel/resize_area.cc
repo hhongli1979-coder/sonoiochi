@@ -24,7 +24,6 @@ Additional modifications made by Huawei Technologies Co., Ltd in 2021.
 #include "include/securec.h"
 #include "context/inc/cpu_kernel_utils.h"
 #include "utils/kernel_util.h"
-#include "utils/sparse_tensor.h"
 
 namespace {
 constexpr uint32_t kInputNum = 2;
