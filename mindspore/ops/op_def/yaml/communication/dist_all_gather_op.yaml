@@ -13,6 +13,8 @@ dist_comm_all_gather:
     returns:
         output:
             dtype: tensor
+    labels:
+        side_effect_mem: True
     function:
         disable: True
     dispatch:
