@@ -531,6 +531,9 @@ class Morph(PrimitiveWithInfer):
     Raises:
         RuntimeError: if not used in GRAPH_MODE.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
     Examples:
         >>> import numpy as np
         >>> import mindspore as ms
