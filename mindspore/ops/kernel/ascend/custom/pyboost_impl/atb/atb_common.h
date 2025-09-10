@@ -23,7 +23,7 @@
 #include "acl/acl.h"
 #include "atb/atb_infer.h"
 #include "atb/infer_op_params.h"
-#include "ms_extension/ascend/atb/operation_cache.h"
+#include "kernel/ascend/custom/pyboost_impl/atb/operation_cache.h"
 
 namespace ms::pynative {
 /**
