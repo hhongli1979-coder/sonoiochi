@@ -1,5 +1,7 @@
 tensor_scatter_add:
     description: |
+        tensor_scatter_add(input_x, indices, updates)
+
         Return a new tensor by adding the values from `updates` in `input_x` indicated by `indices` .
 
         .. math::
@@ -13,12 +15,21 @@ tensor_scatter_add:
               unknown errors may be caused.
 
         Args:
-            input_x (Tensor): The input tensor.
-            indices (Tensor): The specified indices.
-            updates (Tensor): The update values.
+            input_x (Tensor): The target tensor. The dimension of input_x must be no less than indices.shape[-1].
+            indices (Tensor): The index of input tensor whose data type is int32 or int64. The rank must be at least 2.
+            updates (Tensor): The tensor to update the input tensor, has the same type as input, and updates. 
+                Shape should be equal to indices.shape[:-1] + input_x.shape[indices.shape[-1]:].
 
         Returns:
-            Tensor
+            Tensor, has the same shape and type as `input_x`.
+        
+        Raises:
+            TypeError: If `input_x` , `indices` or `updates` is not a Tensor.
+            TypeError: If the data type of `input_x` or `updates` is not supported.
+            TypeError: If the data type of `input_x` and `updates` is different.
+            ValueError: If the rank of `indices` is less than 2.
+            ValueError: If the last dimension of `indices` is greater than the dimension of `input_x`.
+            ValueError: If the shape of `updates` is not equal to indices.shape[:-1] + input_x.shape[indices.shape[-1]:].
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
