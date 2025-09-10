@@ -1035,7 +1035,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
             >>> print(z.is_contiguous())
             True
         """
-        if not self._need_contiguous():
+        if TensorPy_.is_contiguous(self):
             return self
         return tensor_operator_registry.get('contiguous')(self)
 
