@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "infer/apply_power_sign_d.h"
+#include "infer/ops_func_impl/apply_adamw.h"
 
 #include <map>
 #include <memory>
@@ -44,16 +44,8 @@
 namespace mindspore {
 namespace ops {
 namespace {
-const int64_t kApplyPowerSignDInputNum = 7;
-abstract::TupleShapePtr ApplyPowerSignDInferShape(const PrimitivePtr &primitive,
-                                                  const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
+BaseShapePtr ApplyPowerSignInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
-  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual,
-                                           kApplyPowerSignDInputNum, prim_name);
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
   auto var_shape = input_args[kInputIndex0]->GetShape();
   auto m_shape = input_args[kInputIndex1]->GetShape();
   auto lr_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->GetShape())[kShape];
@@ -61,29 +53,10 @@ abstract::TupleShapePtr ApplyPowerSignDInferShape(const PrimitivePtr &primitive,
   auto sign_decay_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex4]->GetShape())[kShape];
   auto beta_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex5]->GetShape())[kShape];
   auto grad_shape = input_args[kInputIndex6]->GetShape();
-  int64_t batch_rank = 0;
-  if (primitive->HasAttr(kBatchRank)) {
-    auto value_ptr = primitive->GetAttr(kBatchRank);
-    batch_rank = GetValue<int64_t>(value_ptr);
-  }
   std::vector<std::pair<std::string, std::vector<int64_t>>> check_inputs_shape{{"lr_shape", lr_shape},
                                                                                {"logbase_shape", logbase_shape},
                                                                                {"sign_decay_shape", sign_decay_shape},
                                                                                {"beta_shape", beta_shape}};
-  if (batch_rank != 0) {
-    for (auto item : check_inputs_shape) {
-      (void)CheckAndConvertUtils::CheckInteger(item.first + " rank", SizeToLong(item.second.size()), kEqual, batch_rank,
-                                               prim_name);
-    }
-  } else {
-    for (auto item : check_inputs_shape) {
-      (void)CheckAndConvertUtils::CheckInteger(item.first + " rank", SizeToLong(item.second.size()), kLessEqual, 1,
-                                               prim_name);
-      if (item.second.size() == 1 && item.second[0] > 0) {
-        (void)CheckAndConvertUtils::CheckInteger(item.first + "[0]", item.second[0], kEqual, 1, prim_name);
-      }
-    }
-  }
 
   if (grad_shape->IsDynamic() || var_shape->IsDynamic() || m_shape->IsDynamic()) {
     return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{var_shape, m_shape});
@@ -103,14 +76,8 @@ abstract::TupleShapePtr ApplyPowerSignDInferShape(const PrimitivePtr &primitive,
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{var_shape, m_shape});
 }
 
-TuplePtr ApplyPowerSignDInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(prim);
+TuplePtr ApplyPowerSignInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = prim->name();
-  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual,
-                                           kApplyPowerSignDInputNum, prim_name);
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
   auto var_type = input_args[kInputIndex0]->GetType();
   auto m_type = input_args[kInputIndex1]->GetType();
   auto lr_type = input_args[kInputIndex2]->GetType();
@@ -132,32 +99,14 @@ TuplePtr ApplyPowerSignDInferType(const PrimitivePtr &prim, const std::vector<Ab
 }
 }  // namespace
 
-MIND_API_OPERATOR_IMPL(ApplyPowerSign, BaseOperator);
-AbstractBasePtr ApplyPowerSignInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                    const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto infer_type = ApplyPowerSignDInferType(primitive, input_args);
-  auto infer_shape = ApplyPowerSignDInferShape(primitive, input_args);
-  return abstract::MakeAbstract(infer_shape, infer_type);
+BaseShapePtr ApplyPowerSignFuncImpl::InferShape(const PrimitivePtr &primitive,
+                                                const std::vector<AbstractBasePtr> &input_args) const {
+  return ApplyPowerSignInferShape(Primitive, input_args);
 }
 
-// AG means auto generated
-class OPS_API AGApplyPowerSignInfer : public abstract::OpInferBase {
- public:
-  BaseShapePtr InferShape(const PrimitivePtr &primitive,
-                          const std::vector<AbstractBasePtr> &input_args) const override {
-    return ApplyPowerSignDInferShape(primitive, input_args);
-  }
-
-  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
-    return ApplyPowerSignDInferType(primitive, input_args);
-  }
-  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
-                                    const std::vector<AbstractBasePtr> &input_args) const override {
-    return ApplyPowerSignInfer(engine, primitive, input_args);
-  }
-};
-
-REGISTER_PRIMITIVE_OP_INFER_IMPL(ApplyPowerSign, prim::kPrimApplyPowerSign, AGApplyPowerSignInfer, false);
+TypePtr ApplyPowerSignFuncImpl::InferType(const PrimitivePtr &primitive,
+                                          const std::vector<AbstractBasePtr> &input_args) const {
+  return ApplyPowerSignInferType(Primitive, input_args);
+}
 }  // namespace ops
 }  // namespace mindspore
