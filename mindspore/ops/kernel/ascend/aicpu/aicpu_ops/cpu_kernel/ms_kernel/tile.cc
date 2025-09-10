@@ -19,7 +19,6 @@
 #include <stdint.h>
 #include <algorithm>
 #include <tuple>
-#include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
 namespace {

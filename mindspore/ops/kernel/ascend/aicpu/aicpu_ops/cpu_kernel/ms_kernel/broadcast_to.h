@@ -17,8 +17,6 @@
 #ifndef AICPU_KERNELS_NORMALIZED_BROADCAST_TO_H_
 #define AICPU_KERNELS_NORMALIZED_BROADCAST_TO_H_
 
-#include "utils/eigen_tensor.h"
-
 #include "inc/ms_cpu_kernel.h"
 #include "cpu_types.h"
 #include "utils/bcast.h"

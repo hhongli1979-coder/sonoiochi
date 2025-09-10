@@ -18,7 +18,6 @@
 
 #include "context/inc/cpu_kernel_utils.h"
 #include "inc/kernel_log.h"
-#include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 #define N2 2
 #define N3 3

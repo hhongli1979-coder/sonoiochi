@@ -16,7 +16,6 @@
 #ifndef AICPU_KERNELS_NORMALIZED_RANDOM_CATEGORICAL_H_
 #define AICPU_KERNELS_NORMALIZED_RANDOM_CATEGORICAL_H_
 #include "inc/ms_cpu_kernel.h"
-#include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 #include "random/utils.h"
 

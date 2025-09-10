@@ -20,7 +20,6 @@
 #include <vector>
 
 #include "inc/ms_cpu_kernel.h"
-#include "utils/eigen_tensor.h"
 
 namespace aicpu {
 constexpr uint32_t kValue4 = 4;

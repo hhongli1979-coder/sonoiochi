@@ -27,7 +27,6 @@
 #include "inc/kernel_log.h"
 #include "context/common/status.h"
 #include "unsupported/Eigen/CXX11/Tensor"
-#include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
 namespace {

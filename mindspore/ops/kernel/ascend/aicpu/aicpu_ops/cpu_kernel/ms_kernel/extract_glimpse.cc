@@ -17,7 +17,6 @@
 #include <iostream>
 #include <random>
 #include "context/inc/cpu_kernel_utils.h"
-#include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 using namespace std;
 random_device rd;

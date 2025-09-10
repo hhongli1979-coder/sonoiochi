@@ -23,7 +23,6 @@
 #include "include/securec.h"
 #include "proto/aicpu_tensor.pb.h"
 #include "common/atomic_op.h"
-#include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 #include "unsupported/Eigen/CXX11/Tensor"
 #include "Eigen/Core"

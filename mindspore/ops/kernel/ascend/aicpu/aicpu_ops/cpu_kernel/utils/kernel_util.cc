@@ -23,7 +23,6 @@
 #include <math.h>
 
 #include "inc/cust_cpu_utils.h"
-#include "utils/eigen_tensor.h"
 
 namespace aicpu {
 namespace {

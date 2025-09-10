@@ -19,7 +19,6 @@
 
 #include "inc/ms_cpu_kernel.h"
 #include "utils/bcast.h"
-#include "utils/eigen_tensor.h"
 
 namespace aicpu {
 

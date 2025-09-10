@@ -18,7 +18,6 @@
 
 #include "inc/ms_cpu_kernel.h"
 #include "cpu_types.h"
-#include "utils/eigen_tensor.h"
 
 namespace aicpu {
 class NonMaxSuppressionWithOverlapsCpuKernel : public CpuKernel {

@@ -21,7 +21,6 @@
 #include <vector>
 #include "./utils/kernel_util.h"
 #include "context/inc/cpu_kernel_utils.h"
-#include "utils/eigen_tensor.h"
 
 namespace {
 const uint32_t kOutputNum = 1;

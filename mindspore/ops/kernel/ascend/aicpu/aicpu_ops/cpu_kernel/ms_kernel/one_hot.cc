@@ -25,7 +25,6 @@
 #include "context/common/status.h"
 #include "cpu_types.h"
 #include "utils/kernel_util.h"
-#include "utils/eigen_tensor.h"
 
 namespace {
 const uint32_t kInputNum = 4;

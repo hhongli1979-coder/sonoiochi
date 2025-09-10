@@ -17,14 +17,13 @@
 #include "cpu_kernel/ms_kernel/coalesce.h"
 
 #include <Eigen/Dense>
-
+#include <unsupported/Eigen/CXX11/Tensor>
 #include <algorithm>
 #include <iostream>
 #include <map>
 #include <vector>
 
 #include "context/inc/cpu_kernel_utils.h"
-#include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
 namespace {

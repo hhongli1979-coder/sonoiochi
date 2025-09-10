@@ -17,7 +17,6 @@
 
 #include "context/inc/cpu_kernel_utils.h"
 #include "math.h"
-#include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
 #include <math.h>
