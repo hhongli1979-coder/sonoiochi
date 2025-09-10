@@ -17,6 +17,7 @@
 #include "include/common/pynative//variable.h"
 #include <memory>
 #include "include/common/pynative/common_utils.h"
+#include "include/common/utils/utils.h"
 #include "tools/profiler/profiler.h"
 #include "mindspore/ccsrc/pyboost/functions/auto_generate/functions.h"
 #include "mindspore/ccsrc/pyboost/functions/auto_grad_guard.h"
@@ -107,7 +108,10 @@ bool ViewAutoGradMetaData::requires_grad() const {
 }
 
 BackwardNode::BackwardNode(string name, uint64_t seq_id, size_t output_size) noexcept
-    : name_(std::move(name)), seq_id_(seq_id), output_size_(output_size) {}
+    : name_(std::move(name)), seq_id_(seq_id), output_size_(output_size) {
+  MS_LOG(DEBUG) << "Create BackwardNode.";
+  MS_LOG(DEBUG) << GetPythonStackStr();
+}
 
 BackwardNode::BackwardNode(string name, size_t output_size) noexcept
     : BackwardNode(std::move(name), AddId(), output_size) {}
