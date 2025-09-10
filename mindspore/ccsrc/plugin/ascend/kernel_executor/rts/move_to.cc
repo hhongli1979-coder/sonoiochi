@@ -155,23 +155,53 @@ device::SwapManagerPtr MoveTo::GetSwapManager(const KernelTensor *tensor) {
 bool MoveTo::SyncStream(void *stream_ptr) { return CALL_ASCEND_API(aclrtSynchronizeStream, stream_ptr) == ACL_SUCCESS; }
 
 bool MoveTo::D2H(void *host_ptr, const void *device_ptr, void *stream_ptr, size_t size) {
-  const auto status =
-    CALL_ASCEND_API(aclrtMemcpyAsync, host_ptr, size, device_ptr, size, ACL_MEMCPY_DEVICE_TO_HOST, stream_ptr);
-  if (status != ACL_SUCCESS) {
-    MS_LOG(ERROR) << "Moveto kernel aclrtMemcpyAsync device to host failed! src ptr: " << device_ptr
-                  << ", dst ptr: " << host_ptr << ", size: " << size << ", stream: " << stream_ptr;
-    return false;
+  constexpr size_t kStride = 2 * 1024 * 1024;
+  const size_t count = size / kStride;
+  const size_t tiling = size % kStride;
+  MS_LOG(INFO) << "Start MoveTo D2H copy, stride: " << kStride << ", count: " << count << ", tiling: " << tiling;
+  for (size_t i = 0; i < count; i += 1) {
+    const auto status =
+      CALL_ASCEND_API(aclrtMemcpyAsync, (void *)((uint8_t *)host_ptr + kStride * i), kStride, (void *)((uint8_t *)device_ptr + kStride * i), kStride, ACL_MEMCPY_DEVICE_TO_HOST, stream_ptr);
+    if (status != ACL_SUCCESS) {
+      MS_LOG(ERROR) << "Moveto kernel aclrtMemcpyAsync device to host failed! src ptr: " << (void *)((uint8_t *)device_ptr + kStride * i)
+                    << ", dst ptr: " << (void *)((uint8_t *)host_ptr + kStride * i) << ", size: " << kStride << ", stream: " << stream_ptr;
+      return false;
+    }
+  }
+  if (tiling != 0) {
+    const auto status =
+      CALL_ASCEND_API(aclrtMemcpyAsync, (void *)((uint8_t *)host_ptr + kStride * count), tiling, (void *)((uint8_t *)device_ptr + kStride * count), tiling, ACL_MEMCPY_DEVICE_TO_HOST, stream_ptr);
+    if (status != ACL_SUCCESS) {
+      MS_LOG(ERROR) << "Moveto kernel aclrtMemcpyAsync device to host failed! src ptr: " << (void *)((uint8_t *)device_ptr + kStride * count)
+                    << ", dst ptr: " << (void *)((uint8_t *)host_ptr + kStride * count) << ", size: " << tiling << ", stream: " << stream_ptr;
+      return false;
+    }
   }
   return true;
 }
 
 bool MoveTo::H2D(void *device_ptr, const void *host_ptr, void *stream_ptr, size_t size) {
-  const auto status =
-    CALL_ASCEND_API(aclrtMemcpyAsync, device_ptr, size, host_ptr, size, ACL_MEMCPY_HOST_TO_DEVICE, stream_ptr);
-  if (status != ACL_SUCCESS) {
-    MS_LOG(ERROR) << "Moveto kernel aclrtMemcpyAsync host to device failed! src ptr: " << device_ptr
-                  << ", dst ptr: " << host_ptr << ", size: " << size << ", stream: " << stream_ptr;
-    return false;
+  constexpr size_t kStride = 2 * 1024 * 1024;
+  const size_t count = size / kStride;
+  const size_t tiling = size % kStride;
+  MS_LOG(INFO) << "Start MoveTo H2D copy, stride: " << kStride << ", count: " << count << ", tiling: " << tiling;
+  for (size_t i = 0; i < count; i += 1) {
+    const auto status =
+      CALL_ASCEND_API(aclrtMemcpyAsync, (void *)((uint8_t *)device_ptr + kStride * i), kStride, (void *)((uint8_t *)host_ptr + kStride * i), kStride, ACL_MEMCPY_HOST_TO_DEVICE, stream_ptr);
+    if (status != ACL_SUCCESS) {
+      MS_LOG(ERROR) << "Moveto kernel aclrtMemcpyAsync host to device failed! src ptr: " << (void *)((uint8_t *)host_ptr + kStride * i)
+                    << ", dst ptr: " << (void *)((uint8_t *)device_ptr + kStride * i) << ", size: " << kStride << ", stream: " << stream_ptr;
+      return false;
+    }
+  }
+  if (tiling != 0) {
+    const auto status =
+      CALL_ASCEND_API(aclrtMemcpyAsync, (void *)((uint8_t *)device_ptr + kStride * count), tiling, (void *)((uint8_t *)host_ptr + kStride * count), tiling, ACL_MEMCPY_HOST_TO_DEVICE, stream_ptr);
+    if (status != ACL_SUCCESS) {
+      MS_LOG(ERROR) << "Moveto kernel aclrtMemcpyAsync host to device failed! src ptr: " << (void *)((uint8_t *)host_ptr + kStride * count)
+                    << ", dst ptr: " << (void *)((uint8_t *)device_ptr + kStride * count) << ", size: " << tiling << ", stream: " << stream_ptr;
+      return false;
+    }
   }
   return true;
 }
