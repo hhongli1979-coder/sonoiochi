@@ -359,6 +359,9 @@ def arange_ext(start=0, end=None, step=1, *, dtype=None):
 def concat(tensors, axis=0):
     """
     Alias for :func:`mindspore.ops.cat()`.
+    
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
 
     Tutorial Examples:
         - `Tensor - Tensor Operation <https://mindspore.cn/tutorials/en/master/beginner/tensor.html#tensor-operation>`_
