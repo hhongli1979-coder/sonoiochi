@@ -112,7 +112,8 @@ void LstmMatMul(float *c, const float *a, const float *b, const float *bias, int
     if (!need_packed) {
       packed_ptr = c;
     }
-    MatVecMulAvxFp32(a, b, packed_ptr, bias, ActType_No, deep, col, col_align);
+    int col_step = UP_ROUND(col, C8NUM);
+    MatVecMulAvxFp32(a, b, packed_ptr, bias, ActType_No, deep, col_step, col_align);
     if (need_packed) {
       PackNHWCXToNHWCFp32(packed_ptr, c, 1, row, col, C8NUM);
     }
