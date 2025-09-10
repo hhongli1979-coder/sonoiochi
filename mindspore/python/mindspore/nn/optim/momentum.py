@@ -34,6 +34,7 @@ def _tensor_run_opt_ext(opt, momentum, learning_rate, gradient, weight, moment):
     success = F.depend(True, opt(weight, moment, learning_rate, gradient, momentum))
     return success
 
+
 class Momentum(Optimizer):
     r"""
     Implements the Momentum algorithm.

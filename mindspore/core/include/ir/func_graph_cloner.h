@@ -137,7 +137,7 @@ class MS_CORE_API Cloner {
   bool clone_all_child_graphs_;
   bool clone_all_used_graphs_;
   bool preset_abstract_{true};
-  bool clone_for_recompute_;
+  bool clone_for_recompute_{false};
   GraphFilterFunc lifting_func_graph_filter_;
   TraceInfoPtr relation_;
   TraceInfoPtr target_relation_;
