@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_CCSRC_EXTENSION_TENSOR_UTILS_H_
 #define MINDSPORE_CCSRC_EXTENSION_TENSOR_UTILS_H_
 #include <vector>
-#include "ms_extension/common/tensor.h"
+#include "pyboost/custom/tensor.h"
 
 namespace ms {
 /// \brief Creates a tensor from a single integer value.

@@ -15,8 +15,8 @@
  */
 #ifndef MINDSPORE_CCSRC_MS_EXTENSION_ALL_H_
 #define MINDSPORE_CCSRC_MS_EXTENSION_ALL_H_
-#include "ms_extension/api.h"
-
+#include "pybind11/pybind11.h"
+#include "pybind11/stl.h"
 #include "ir/tensor.h"
 #include "mindspore/ccsrc/frontend/ir/tensor_py.h"
 
@@ -36,6 +36,24 @@
 #include "kernel/ascend/aclnn/kernel_mod_impl/customize/custom_aclnn_utils.h"
 #include "mindspore/ccsrc/pynative/backward/function.h"
 #include "mindspore/ops/kernel/ascend/aclnn/pyboost_impl/customize/custom_launch_aclnn.h"
+#endif  // CUSTOM_ASCEND_OP
+
+
+#include "pyboost/custom/tensor.h"
+#include "pyboost/custom/tensor_utils.h"
+#include "kernel/ascend/custom/kernel_mod_impl/custom_register.h"
+#include "kernel/ascend/custom/kernel_mod_impl/custom_kernel_factory.h"
+#include "pyboost/custom/pyboost_extension.h"
+
+// ascend files
+#ifdef CUSTOM_ASCEND_OP
+#include "kernel/ascend/custom/pyboost_impl/aclnn/aclnn_op_runner.h"
+#ifdef CUSTOM_ENABLE_ATB
+#include "kernel/ascend/custom/pyboost_impl/atb/atb_common.h"
+#endif  // CUSTOM_ENABLE_ATB
+#ifdef CUSTOM_ENABLE_ASDSIP
+#include "kernel/ascend/custom/pyboost_impl/asdsip/asdsip_common.h"
+#endif  // CUSTOM_ENABLE_ASDSIP
 #endif  // CUSTOM_ASCEND_OP
 
 // The BaseTensor is deprecated
