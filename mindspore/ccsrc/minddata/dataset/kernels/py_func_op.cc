@@ -49,7 +49,7 @@ Status ConvertPythonToTensor(const py::object &py_obj, TensorRow *output) {
   return Status::OK();
 }
 
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
 PyFuncOp::PyFuncOp(const py::function &func)
     : output_type_(DataType::DE_UNKNOWN), worker_pid_(-1), thread_idx_(-1), msg_queue_(nullptr), shm_queue_(nullptr) {
   py::gil_scoped_acquire gil_acquire;
@@ -91,7 +91,7 @@ PyFuncOp::~PyFuncOp() {
     py::gil_scoped_acquire gil_acquire;
     py_func_ptr_ = py::object();
   }
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
   if (shm_queue_) {
     shm_queue_->SetReleaseFlag(true);
   }
@@ -101,7 +101,7 @@ PyFuncOp::~PyFuncOp() {
 #endif
 }
 
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
 Status PyFuncOp::ComputeWithWorker(const TensorRow &input, TensorRow *output) {
   IO_CHECK_VECTOR(input, output);
   uint64_t start_time = GetSyscnt();
@@ -249,7 +249,7 @@ Status PyFuncOp::ComputeWithThread(const TensorRow &input, TensorRow *output) {
 
 Status PyFuncOp::Compute(const TensorRow &input, TensorRow *output) {
   IO_CHECK_VECTOR(input, output);
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
   if (msg_queue_ != nullptr) {  // map with python_multiprocessing=True
     return ComputeWithWorker(input, output);
   }
@@ -318,7 +318,7 @@ bool PyFuncOp::IsRandom() {
   return random;
 }
 
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
 void PyFuncOp::CreateMsgQueueAndShmQueue(const int32_t &thread_idx, const key_t &key) {
   MS_LOG(INFO) << "Create msg queue and shm queue for pyfunc map thread: " << std::to_string(thread_idx)
                << " with ftok_key: " << std::to_string(key);

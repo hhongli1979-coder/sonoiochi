@@ -129,7 +129,7 @@ class BatchOp : public ParallelOp<std::pair<std::unique_ptr<TensorQTable>, CBatc
   /// \param python_multiprocessing_runtime PythonMultiprocessingRuntime
   void SetPythonMp(std::shared_ptr<PythonMultiprocessingRuntime> python_multiprocessing_runtime);
 
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
   /// Return the list of PIDs of worker processes
   /// \return vector of int
   std::vector<int32_t> GetMPWorkerPIDs() const override;
@@ -140,7 +140,7 @@ class BatchOp : public ParallelOp<std::pair<std::unique_ptr<TensorQTable>, CBatc
 #endif
 
  private:
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
   // Execute the per_batch_map with python multiprocessing worker
   Status ComputeWithWorker(TensorTable *input, TensorTable *output, CBatchInfo info, bool *concat_batch,
                            int32_t worker_id);
@@ -222,7 +222,7 @@ class BatchOp : public ParallelOp<std::pair<std::unique_ptr<TensorQTable>, CBatc
   py::function batch_map_func_;   // Function pointer of per batch map function
 #endif
   std::shared_ptr<PythonMultiprocessingRuntime> python_multiprocessing_runtime_;  // python multiprocessing instance
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
   std::vector<key_t> ftok_keys_;  // used to create msg queue and shm queue for per_batch_map in process mode
   std::vector<std::shared_ptr<MessageQueue>> msg_queues_;
   std::vector<std::shared_ptr<SharedMemoryQueue>> shm_queues_;
@@ -230,7 +230,7 @@ class BatchOp : public ParallelOp<std::pair<std::unique_ptr<TensorQTable>, CBatc
 #endif
 
  protected:
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
   Status Launch() override;
 
   Status AddNewWorkers(int32_t num_new_workers) override;

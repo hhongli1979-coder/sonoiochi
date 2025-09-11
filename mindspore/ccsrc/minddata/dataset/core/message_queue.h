@@ -20,7 +20,7 @@
 #include <string>
 #include <utility>
 #include <vector>
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
 #include <unistd.h>
 #include <stdio.h>
 #include <sys/types.h>
@@ -39,7 +39,7 @@
 
 namespace mindspore {
 namespace dataset {
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
 const int kMsgQueuePermission = 0600;
 const int kMsgQueueClosed = 2;
 const int kMsgQueueInterrupted = 4;

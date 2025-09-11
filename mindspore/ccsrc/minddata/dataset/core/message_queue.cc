@@ -22,7 +22,7 @@
 
 namespace mindspore {
 namespace dataset {
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
 MessageQueue::MessageQueue(key_t key)
     : mtype_(0), shm_id_(-1), shm_size_(0), key_(key), release_flag_(true), state_(MessageState::kInit) {
   // create message queue id first

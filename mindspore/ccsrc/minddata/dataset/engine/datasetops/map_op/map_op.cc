@@ -78,7 +78,7 @@ MapOp::MapOp(const std::vector<std::string> &in_col_names, const std::vector<std
     out_columns_ = in_columns_;
   }
 
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
   ftok_keys_.resize(num_workers);
 #endif
 }
@@ -398,7 +398,7 @@ Status MapOp::WorkerEntry(int32_t worker_id) {
   if (python_multiprocessing_runtime_ != nullptr) {
     python_multiprocessing_runtime_->set_thread_to_worker(worker_id);
 
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
     // Create message queue id if not exist for two stage pipeline scenario
     for (auto &op : tfuncs_[worker_id]) {
       if (op->Name() == kPyFuncOp && dynamic_cast<PyFuncOp *>(op.get()) != nullptr) {
@@ -810,7 +810,7 @@ Status MapOp::SendQuitFlagToWorker(int32_t worker_id) {
   return Status::OK();
 }
 
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
 Status MapOp::AddNewWorkers(int32_t num_new_workers) {
   RETURN_IF_NOT_OK(ParallelOp::AddNewWorkers(num_new_workers));
   for (int32_t wkr_id = 0; wkr_id < num_new_workers; wkr_id++) {
@@ -892,7 +892,7 @@ Status MapOp::RemoveWorkers(int32_t num_workers) {
 void MapOp::SetPythonMp(std::shared_ptr<PythonMultiprocessingRuntime> python_multiprocessing_runtime) {
   python_multiprocessing_runtime_ = std::move(python_multiprocessing_runtime);
 
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
   for (int32_t wkr_id = 0; wkr_id < num_workers_; wkr_id++) {
     // Create new ftok key for PyFunc which will be used to create msg queue and shared memory queue
     auto status = GetKey(&ftok_keys_[wkr_id]);
@@ -912,7 +912,7 @@ void MapOp::SetPythonMp(std::shared_ptr<PythonMultiprocessingRuntime> python_mul
 #endif
 }
 
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
 Status MapOp::Launch() {
   // launch python multiprocessing. This will create the MP pool and shared memory if needed.
   if (python_multiprocessing_runtime_) {

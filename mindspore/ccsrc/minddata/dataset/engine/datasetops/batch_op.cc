@@ -50,7 +50,7 @@ BatchOp::~BatchOp() {
     batch_size_func_ = py::object();
     batch_map_func_ = py::object();
   }
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
   for (auto &item : shm_queues_) {
     if (item) {
       item->SetReleaseFlag(true);
@@ -86,7 +86,7 @@ BatchOp::BatchOp(int32_t batch_size, bool drop, bool pad, int32_t op_queue_size,
     worker_connector_size_ = std::max(2, worker_connector_size_);
   }
 
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
   ftok_keys_.resize(num_workers);
   msg_queues_.resize(num_workers);
   shm_queues_.resize(num_workers);
@@ -428,7 +428,7 @@ Status BatchOp::WorkerEntry(int32_t workerId) {
   if (python_multiprocessing_runtime_ != nullptr) {
     python_multiprocessing_runtime_->set_thread_to_worker(workerId);
 
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
     // Create message queue id if not exist for two stage pipeline scenario
     RETURN_IF_NOT_OK(msg_queues_[workerId]->GetOrCreateMessageQueueID());
 #endif
@@ -622,7 +622,7 @@ Status BatchOp::InvokeBatchSizeFunc(int32_t *batch_size, CBatchInfo info) {
   return Status(StatusCode::kSuccess, "batch_size function call succeeded.");
 }
 
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
 Status BatchOp::ComputeWithWorker(TensorTable *input, TensorTable *output, CBatchInfo info, bool *concat_batch,
                                   int32_t worker_id) {
   RETURN_UNEXPECTED_IF_NULL(input);
@@ -806,7 +806,7 @@ Status BatchOp::InvokeBatchMapFunc(TensorTable *input, TensorTable *output, CBat
                                    int32_t worker_id) {
   RETURN_UNEXPECTED_IF_NULL(input);
   RETURN_UNEXPECTED_IF_NULL(output);
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
   if (python_multiprocessing_runtime_ != nullptr) {  // multiprocess mode
     return ComputeWithWorker(input, output, info, concat_batch, worker_id);
   }
@@ -1092,7 +1092,7 @@ Status BatchOp::SendQuitFlagToWorker(int32_t worker_id) {
   return Status::OK();
 }
 
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
 Status BatchOp::AddNewWorkers(int32_t num_new_workers) {
   RETURN_IF_NOT_OK(ParallelOp::AddNewWorkers(num_new_workers));
 
@@ -1148,7 +1148,7 @@ Status BatchOp::RemoveWorkers(int32_t num_workers) {
 void BatchOp::SetPythonMp(std::shared_ptr<PythonMultiprocessingRuntime> python_multiprocessing_runtime) {
   python_multiprocessing_runtime_ = std::move(python_multiprocessing_runtime);
 
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
   for (int32_t wkr_id = 0; wkr_id < num_workers_; wkr_id++) {
     // Create new ftok key for PyFunc which will be used to create msg queue and shared memory queue
     auto status = GetKey(&ftok_keys_[wkr_id]);
@@ -1167,7 +1167,7 @@ void BatchOp::SetPythonMp(std::shared_ptr<PythonMultiprocessingRuntime> python_m
 #endif
 }
 
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
 Status BatchOp::Launch() {
   // Launch Python multiprocessing. This will create the MP pool and shared memory if needed.
   if (python_multiprocessing_runtime_) {
