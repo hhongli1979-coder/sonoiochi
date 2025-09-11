@@ -1650,7 +1650,11 @@ REG_BPROP_BUILDER("Dense").FreeUselessValues_IO({i2}, {}).SetBody(BODYFUNC(ib) {
 
   if (w->need_compute_grad_out()) {
     x = ib->Reshape(x, x_2d_shape);
-    dw = ib->MatMul(dout, x, true, false);
+    if (no_bias) {
+      dw = ib->Transpose(ib->MatMulExt(ib->Transpose(x, {1, 0}), dout), {1, 0});
+    } else {
+      dw = ib->MatMulExt(ib->Transpose(dout, {1, 0}), x);
+    }
     if (is_complex) {
       dw = ib->Emit("Conj", {dw});
     }
