@@ -29,7 +29,7 @@ class HSDPScheduler:
         self.cell = cell
         self.shard_level = shard_level
         self.no_param_sharded = (shard_size == 1)
-        self.use_cell_hook = True
+        self.use_cell_hook = False
         self.requires_acc_grad = enable_grad_accumulation
         self.grad_scale = grad_scale
 
@@ -81,6 +81,7 @@ class HSDPScheduler:
             else:
                 hsdp_param.param.register_hsdp_hook(self._get_hsdp_param_forward_hook(hsdp_param),
                                                     self._get_hsdp_param_grad_hook(hsdp_param))
+        self.cell.register_backward_hook(_hsdp_graph_grap_backward_hook)
 
     def _register_cell_hooks(self):
         """register cell process hooks."""
@@ -114,6 +115,11 @@ class HSDPScheduler:
     def _hsdp_backward_hook(self, cell, grad_inputs, grad_outputs):
         """backward hook to shard parameter for optimizer process or saving memory."""
         self.hsdp_state.shard()
+    
+    def _hsdp_graph_grap_backward_hook(self, cell, grad_inputs, grad_outputs):
+        """backward hook to shard parameter for optimizer process or saving memory."""
+        for hsdp_param in self.hsdp_state.hsdp_params:
+            ops.assign(hsdp_param.unsharded_param_available, Tensor(False))
 
     def _hsdp_acc_backward_hook(self, cell, grad_inputs, grad_outputs):
         """backward hook to shard parameter for grad accumulation when requires_grad_sync is True."""
