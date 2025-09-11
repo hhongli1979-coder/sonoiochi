@@ -58,7 +58,7 @@ void InjectByteError(const CNodePtr &cnode, const std::vector<KernelTensor *> &o
     }
   }
 }
-}
+}  // namespace test
 
 inline TensorPtr KernelTensor2Tensor(KernelTensorPtr kernel_tensor) {
   if (!kernel_tensor) {
@@ -153,7 +153,7 @@ void AscendCheckSum(const CNodePtr &cnode, const std::vector<KernelTensor *> &in
   }
   auto prim = GetCNodePrimitive(cnode);
   if (prim != nullptr && prim->name() == kMatMul) {
-    test::InjectByteError(cnode, output_kernel_tensors);	  
+    test::InjectByteError(cnode, output_kernel_tensors);
     CheckSumViaCallback(cnode, input_kernel_tensors, output_kernel_tensors, device_context);
   }
 }
