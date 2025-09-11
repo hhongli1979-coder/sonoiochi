@@ -232,6 +232,8 @@ DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persis
   }
   // report memory data to mstx
   if (memory_malloc_mstx_callback_) {
+    MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "[DynamicMemPoolBestFit]: report malloc memory data to mstx: ptr: "
+                                         << device_addr << " size: " << align_size;
     memory_malloc_mstx_callback_(device_addr, align_size);
   }
 
@@ -861,6 +863,8 @@ void DynamicMemPoolBestFit::CombineMemBuf(const DynamicMemBlockPtr &mem_block,
   }
   // report memory data to mstx
   if (memory_free_mstx_callback_) {
+    MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "[DynamicMemPoolBestFit]: report free memory data to mstx: ptr: "
+                                         << mem_buf->device_addr_;
     memory_free_mstx_callback_(mem_buf->device_addr_);
   }
 
