@@ -215,7 +215,8 @@ DeviceMemPtr DefaultEnhancedAscendMemoryPool::AllocTensorMem(size_t size, bool f
 
   instance_->ReportMemoryPoolInfo();
   instance_->ReportMemoryPoolMallocInfoToMstx(device_addr, align_size);
-
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "[DefaultEnhancedAscendMemoryPool]: report malloc memory data to mstx: ptr: "
+                                       << device_addr << " size: " << align_size;
   // Adapt for dry run.
   if (IsNeedProfilieMemoryLog()) {
     MS_LOG(WARNING) << "Need Profile Memory, Memory pool alloc, total mem: " << TotalMemStatistics()
@@ -289,7 +290,8 @@ bool DefaultEnhancedAscendMemoryPool::DoFreeTensorMem(const DeviceMemPtr &device
   if (ret) {
     instance_->ReportMemoryPoolInfo();
     instance_->ReportMemoryPoolFreeInfoToMstx(device_addr);
-
+    MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "[DefaultEnhancedAscendMemoryPool]: report free memory data to mstx: ptr: "
+                                         << device_addr;
     // Adapt for dry run.
     if (IsNeedProfilieMemoryLog()) {
       MS_LOG(WARNING) << "Need Profile Memory, Memory pool free, total mem: " << TotalMemStatistics()
@@ -553,6 +555,8 @@ AbstractAscendMemoryPoolSupport &AscendMemoryPool::GetInstance() {
           profiler::mstxMemHeapDesc_t heapDesc;
           heapDesc.typeSpecificDesc = reinterpret_cast<void const *>(&descTotal);
           profiler::MstxImpl::GetInstance().MemHeapRegisterImpl(msleaksDomain, &heapDesc);
+          MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "malloc call back: "
+                                               << "device id: " << device_id << " addr: " << addr;
         }
       },
       [&](void *addr) {
@@ -573,6 +577,8 @@ AbstractAscendMemoryPoolSupport &AscendMemoryPool::GetInstance() {
           profiler::mstxMemHeapDesc_t heapDesc;
           heapDesc.typeSpecificDesc = reinterpret_cast<void const *>(&descTotal);
           profiler::MstxImpl::GetInstance().MemHeapRegisterImpl(msleaksDomain, &heapDesc);
+          MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "free call back: "
+                                               << "device id: " << device_id << " addr: " << addr;
         }
       });
 
