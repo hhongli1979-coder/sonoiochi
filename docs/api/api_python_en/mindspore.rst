@@ -208,7 +208,6 @@ Debugging and Tuning
     mindspore.SummaryCollector
     mindspore.SummaryLandscape
     mindspore.SummaryRecord
-    mindspore.set_dump
     mindspore.Profiler
 
 Log
