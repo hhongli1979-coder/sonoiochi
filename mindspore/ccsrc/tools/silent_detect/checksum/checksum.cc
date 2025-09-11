@@ -26,6 +26,7 @@
 #include "runtime/hardware_abstract/stream/multi_stream_controller.h"
 #include "tools/silent_detect/checksum/checksum_kernel.h"
 #include "tools/silent_detect/checksum/checksum_mgr.h"
+#include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
 namespace checksum {
