@@ -15,6 +15,7 @@
  */
 
 #include "tools/silent_detect/checksum/checksum.h"
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <vector>
@@ -34,6 +35,30 @@ using tensor::TensorPtr;
 
 constexpr auto kMatMul = "MatMul";
 constexpr float kCheckSumThreshold = 1e-20;
+
+namespace test {
+const std::string high_inject_error(16, '\xF0');
+const std::string low_inject_error(16, '\x00');
+const char kByteInjectFlag[] = "byte_inject";
+const char kLowInjectFlag[] = "low";
+
+void InjectByteError(const CNodePtr &cnode, const std::vector<KernelTensor *> &output_kernel_tensors) {
+  if (common::AnfAlgo::HasNodeAttr(kByteInjectFlag, cnode)) {
+    auto inject_mode = common::AnfAlgo::GetNodeAttr<std::string>(cnode, kByteInjectFlag);
+    auto stream_id = AnfAlgo::GetStreamId(cnode);
+    auto inject_data = (inject_mode == kLowInjectFlag) ? low_inject_error : high_inject_error;
+    auto output = output_kernel_tensors[0];
+    size_t inject_size = std::min(inject_data.size(), output->size());
+    MS_LOG(WARNING) << "Inject error for Node: " << cnode->fullname_with_scope() << ", stream: " << stream_id
+                    << ", mode: " << inject_mode << ", inject size: " << inject_size;
+    auto ret = output->device_address()->AsyncHostToDevice(std::vector<int64_t>(), inject_size, kTypeUnknown,
+                                                           inject_data.c_str(), stream_id);
+    if (!ret) {
+      MS_LOG(ERROR) << "Inject error failed for Node: " << cnode->fullname_with_scope();
+    }
+  }
+}
+}
 
 inline TensorPtr KernelTensor2Tensor(KernelTensorPtr kernel_tensor) {
   if (!kernel_tensor) {
@@ -128,6 +153,7 @@ void AscendCheckSum(const CNodePtr &cnode, const std::vector<KernelTensor *> &in
   }
   auto prim = GetCNodePrimitive(cnode);
   if (prim != nullptr && prim->name() == kMatMul) {
+    test::InjectByteError(cnode, output_kernel_tensors);	  
     CheckSumViaCallback(cnode, input_kernel_tensors, output_kernel_tensors, device_context);
   }
 }
