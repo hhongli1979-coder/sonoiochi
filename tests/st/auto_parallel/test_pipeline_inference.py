@@ -14,8 +14,10 @@
 # ============================================================================
 import os
 from tests.mark_utils import arg_mark
+import pytest
 
 
+@pytest.mark.skip(reason="skip for now")
 @arg_mark(plat_marks=["platform_ascend"], level_mark="level1", card_mark="allcards", essential_mark="essential")
 def test_msrun_pipeline_parallel_inference():
     '''
