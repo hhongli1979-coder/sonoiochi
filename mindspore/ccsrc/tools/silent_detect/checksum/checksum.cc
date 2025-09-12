@@ -53,13 +53,33 @@ void InjectByteError(const CNodePtr &cnode, const std::vector<KernelTensor *> &o
     size_t inject_size = std::min(inject_data.size(), output->size());
     MS_LOG(WARNING) << "Inject error for Node: " << cnode->fullname_with_scope() << ", stream: " << stream_id
                     << ", mode: " << inject_mode << ", inject size: " << inject_size;
-    auto device_address = output->device_address();
-    auto device_res_manager = device_context_dir->device_res_manager_.get();
+    auto ascend_device_address = output->device_address();
+    auto ascend_device_res_manager = device_context_dir->device_res_manager_.get();
 
-    auto host_addr = std::make_shared<DeviceAddress>(const_cast<char *>(inject_data.c_str()), inject_size, kTypeUnknown,
-                                                     DeviceType::kCPU);
+    device::DeviceContextKey cpu_device_key;
+    cpu_device_key.device_type_ = device::DeviceType::kCPU;
+    cpu_device_key.device_id_ = 0;
 
-    auto ret = device_res_manager->AsyncCopy(device_address, host_addr, stream_id, false);
+    auto host_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(cpu_device_key);
+    auto host_device_res_manager = host_device_context->device_res_manager_.get();
+    auto host_addr = host_device_res_manager->CreateDeviceAddress(
+      const_cast<char*>(inject_data.c_str()),
+      inject_size,
+      ShapeVector(),
+      Format(),
+      kTypeUnknown,
+      "CPU",
+      0
+    );
+
+    if (host_addr == nullptr) {
+      MS_LOG(ERROR) << "Failed to create host device address";
+      return;
+    }
+    // auto host_addr = std::make_shared<DeviceAddress>(const_cast<char *>(inject_data.c_str()), inject_size, kTypeUnknown,
+    //                                                  mindspore::device::DeviceType::kCPU);
+
+    auto ret = device_res_manager->AsyncCopy(ascend_device_address, host_addr, stream_id, false);
 
     if (!ret) {
       MS_LOG(ERROR) << "Inject error failed for Node: " << cnode->fullname_with_scope();
