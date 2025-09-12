@@ -27,6 +27,7 @@
 #include "tools/silent_detect/checksum/checksum_kernel.h"
 #include "tools/silent_detect/checksum/checksum_mgr.h"
 #include "include/common/utils/anfalgo.h"
+#include "plugin/ascend/res_manager/ascend_res_manager.h"
 
 namespace mindspore {
 namespace checksum {
@@ -43,7 +44,8 @@ const std::string low_inject_error(16, '\x00');
 const char kByteInjectFlag[] = "byte_inject";
 const char kLowInjectFlag[] = "low";
 
-void InjectByteError(const CNodePtr &cnode, const std::vector<KernelTensor *> &output_kernel_tensors) {
+void InjectByteError(const CNodePtr &cnode, const std::vector<KernelTensor *> &output_kernel_tensors,
+                     const DeviceContext *device_context_dir) {
   if (common::AnfAlgo::HasNodeAttr(kByteInjectFlag, cnode)) {
     auto inject_mode = common::AnfAlgo::GetNodeAttr<std::string>(cnode, kByteInjectFlag);
     auto stream_id = AnfAlgo::GetStreamId(cnode);
@@ -52,33 +54,14 @@ void InjectByteError(const CNodePtr &cnode, const std::vector<KernelTensor *> &o
     size_t inject_size = std::min(inject_data.size(), output->size());
     MS_LOG(WARNING) << "Inject error for Node: " << cnode->fullname_with_scope() << ", stream: " << stream_id
                     << ", mode: " << inject_mode << ", inject size: " << inject_size;
-    // auto ret = output->device_address()->AsyncHostToDevice(std::vector<int64_t>(), inject_size, kTypeUnknown,
-    //                                                        inject_data.c_str(), stream_id);
-    auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(kAscend);
-    if (device_context == nullptr) {
-      MS_LOG(ERROR) << "Failed to get Ascend device context for Node: " << cnode->fullname_with_scope();
-      return;
-    }
-    
-    auto device_res_manager = device_context->device_res_manager_.get();
-    if(device_res_manager == nullptr) {
-      MS_LOG(ERROR) << "Failed to get Ascned resource manager for Node: " << cnode->fullname_with_scope();
-    }
+    auto device_address = output->device_address();
+    auto device_res_manager = device_context_dir->device_res_manager_.get();
+    auto ascend_res_manager = dynamic_cast<AscendResManager *>(device_res_manager);
+    auto host_addr = std::make_shared<DeviceAddress>(const_cast<char *>(inject_data.c_str()), inject_size, kTypeUnknown,
+                                                     DeviceType::kCPU);
 
-    auto host_addr = std::make_shared<DeviceAddress>(
-      const_cast<char*>(inject_data.c_str()),
-      inject_size,
-      kTypeUnknown,
-      DeviceType::kAscend
-    );
+    auto ret = device_res_manager->AsyncHostToDevice(device_address, host_addr, stream_id, false);
 
-    auto ret = device_res_manager->AsyncHostToDevice(
-      output->device_address(),
-      host_addr,
-      stream_id,
-      false
-    );
-    
     if (!ret) {
       MS_LOG(ERROR) << "Inject error failed for Node: " << cnode->fullname_with_scope();
     }
@@ -179,7 +162,7 @@ void AscendCheckSum(const CNodePtr &cnode, const std::vector<KernelTensor *> &in
   }
   auto prim = GetCNodePrimitive(cnode);
   if (prim != nullptr && prim->name() == kMatMul) {
-    test::InjectByteError(cnode, output_kernel_tensors);
+    test::InjectByteError(cnode, output_kernel_tensors, device_context);
     CheckSumViaCallback(cnode, input_kernel_tensors, output_kernel_tensors, device_context);
   }
 }
