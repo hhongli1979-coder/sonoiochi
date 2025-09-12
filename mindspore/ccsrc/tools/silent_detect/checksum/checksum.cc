@@ -52,8 +52,33 @@ void InjectByteError(const CNodePtr &cnode, const std::vector<KernelTensor *> &o
     size_t inject_size = std::min(inject_data.size(), output->size());
     MS_LOG(WARNING) << "Inject error for Node: " << cnode->fullname_with_scope() << ", stream: " << stream_id
                     << ", mode: " << inject_mode << ", inject size: " << inject_size;
-    auto ret = output->device_address()->AsyncHostToDevice(std::vector<int64_t>(), inject_size, kTypeUnknown,
-                                                           inject_data.c_str(), stream_id);
+    // auto ret = output->device_address()->AsyncHostToDevice(std::vector<int64_t>(), inject_size, kTypeUnknown,
+    //                                                        inject_data.c_str(), stream_id);
+    auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(kAscend);
+    if (device_context == nullptr) {
+      MS_LOG(ERROR) << "Failed to get Ascend device context for Node: " << cnode->fullname_with_scope();
+      return;
+    }
+    
+    auto device_res_manager = device_context->device_res_manager_.get();
+    if(device_res_manager == nullptr) {
+      MS_LOG(ERROR) << "Failed to get Ascned resource manager for Node: " << cnode->fullname_with_scope();
+    }
+
+    auto host_addr = std::make_shared<DeviceAddress>(
+      const_cast<char*>(inject_data.c_str()),
+      inject_size,
+      kTypeUnknown,
+      DeviceType::kAscend
+    );
+
+    auto ret = device_res_manager->AsyncHostToDevice(
+      output->device_address(),
+      host_addr,
+      stream_id,
+      false
+    );
+    
     if (!ret) {
       MS_LOG(ERROR) << "Inject error failed for Node: " << cnode->fullname_with_scope();
     }
