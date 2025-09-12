@@ -27,7 +27,7 @@
 #include "tools/silent_detect/checksum/checksum_kernel.h"
 #include "tools/silent_detect/checksum/checksum_mgr.h"
 #include "include/common/utils/anfalgo.h"
-#include "plugin/ascend/res_manager/ascend_res_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context.h"
 
 namespace mindspore {
 namespace checksum {
@@ -56,11 +56,11 @@ void InjectByteError(const CNodePtr &cnode, const std::vector<KernelTensor *> &o
                     << ", mode: " << inject_mode << ", inject size: " << inject_size;
     auto device_address = output->device_address();
     auto device_res_manager = device_context_dir->device_res_manager_.get();
-    auto ascend_res_manager = dynamic_cast<AscendResManager *>(device_res_manager);
+
     auto host_addr = std::make_shared<DeviceAddress>(const_cast<char *>(inject_data.c_str()), inject_size, kTypeUnknown,
                                                      DeviceType::kCPU);
 
-    auto ret = ascend_res_manager->AsyncHostToDevice(device_address, host_addr, stream_id, false);
+    auto ret = device_res_manager->AsyncCopy(device_address, host_addr, stream_id, false);
 
     if (!ret) {
       MS_LOG(ERROR) << "Inject error failed for Node: " << cnode->fullname_with_scope();
