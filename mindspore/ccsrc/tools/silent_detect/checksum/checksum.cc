@@ -69,7 +69,7 @@ void InjectByteError(const CNodePtr &cnode, const std::vector<KernelTensor *> &o
       return;
     }
 
-    auto ret = device_res_manager->AsyncCopy(ascend_device_address, host_addr, stream_id, false);
+    auto ret = host_device_res_manager->AsyncCopy(ascend_device_address, host_addr, stream_id, false);
 
     if (!ret) {
       MS_LOG(ERROR) << "Inject error failed for Node: " << cnode->fullname_with_scope();
