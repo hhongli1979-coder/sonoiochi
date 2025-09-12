@@ -184,7 +184,7 @@ def _single_parameter_broadcast(net, layout, param_not_load=None):
     if not single_params:
         return
     param_redundancy_reversed = _get_param_redundancy_reversed(param_redundancy, cur_rank)
-    if not param_redundancy_reversed or cur_rank not in single_params:
+    if not param_redundancy_reversed:
         return
     net_param_dict = net.parameters_dict()
     _chang_parallel_context(origin_dataset_strategy)
@@ -201,7 +201,7 @@ def _single_parameter_broadcast(net, layout, param_not_load=None):
                 continue
             real_param = net_param_dict[param]
             _remove_param_not_load(real_param.name, param_not_load)
-            if param not in single_params[cur_rank]:
+            if cur_rank not in single_params or param not in single_params[cur_rank]:
                 real_param.set_data(Tensor(np.zeros(real_param.shape), dtype=real_param.dtype), real_param.sliced)
             allreduce_input.append(real_param)
         if not allreduce_input:
