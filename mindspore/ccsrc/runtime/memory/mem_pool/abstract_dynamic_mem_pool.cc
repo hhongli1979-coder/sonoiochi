@@ -37,7 +37,11 @@ MemBuf::MemBuf(size_t size, void *addr, uint32_t stream_id, MemBlock *mem_block,
       addr_(addr),
       stream_id_(stream_id),
       mem_block_(mem_block),
-      status_(status) {}
+      status_(status) {
+  if (mem_block and addr and addr == mem_block->addr_) {
+    mem_block_->head_ = this;
+  }
+}
 
 MemBuf::~MemBuf() {}
 
@@ -177,6 +181,9 @@ bool MemBufAllocator::Free(MemBuf *mem_buf, MemBufStatus target_status) {
     mem_buf->prev_ = prev;
     if (prev != nullptr) {
       prev->next_ = mem_buf;
+    } else {
+      // prev is the first node in the linked list, update head
+      mem_buf->mem_block_->head_ = mem_buf;
     }
 
     mem_buf->addr_ = prev_buf->addr_;
@@ -1097,6 +1104,24 @@ void AbstractDynamicMemPool::DumpDynamicMemPoolDebugInfo() {
   std::ofstream file_stream(file_path);
   file_stream << ss.str();
   file_stream.close();
+}
+
+std::string AbstractDynamicMemPool::DumpAllocatorStateInfo(const MemBufAllocator *allocator) {
+  std::ostringstream os;
+  os << allocator->BriefInfo() << ", ";
+  for (const auto &mem_block : allocator->mem_blocks_) {
+    const MemBuf *cur = mem_block->head_;
+    if (cur->prev_) {
+      MS_LOG(ERROR) << "MemBuf prev is not null, mem_buf : " << cur->ToString() << ".";
+    }
+    os << mem_block->ToJson();
+    while (cur != nullptr) {
+      os << "->" << cur->ToString();
+      cur = cur->next_;
+    }
+    os << "\n";
+  }
+  return os.str();
 }
 
 const std::pair<size_t, size_t> AbstractDynamicMemPool::FreeIdleMemsByEagerFree() {
