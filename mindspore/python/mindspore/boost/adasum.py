@@ -75,6 +75,7 @@ def _send_recv_res(left_send, recv_part, local_part, allreduce, parameter_divisi
     else:
         res = allreduce(local_part)
         res /= allreduce_node_num
+    #123
     return res
 
 
