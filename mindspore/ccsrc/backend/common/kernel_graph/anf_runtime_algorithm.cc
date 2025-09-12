@@ -1998,7 +1998,7 @@ bool AnfRuntimeAlgorithm::IsNeedContinuesMemoryOp(const AnfNodePtr &kernel) {
     kDistCommAllReduceOpName,
     kInnerCommIRecvOpName,
     kDistCommIRecvOpName,
-    kDistCommISendOpName,
+    kInnerCommISendOpName,
   };
   bool flag =
     (common::AnfAlgo::IsNaiveCommunicationOp(kernel)) && (names.count(common::AnfAlgo::GetCNodeName(kernel)) == 0);

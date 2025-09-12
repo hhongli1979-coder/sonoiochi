@@ -1488,7 +1488,7 @@ bool AnfAlgo::IsNaiveCommunicationOp(const std::string &kernel_name) {
                                                               kDistCommAllReduceOpName,
                                                               kInnerCommIRecvOpName,
                                                               kDistCommIRecvOpName,
-                                                              kDistCommISendOpName};
+                                                              kInnerCommISendOpName};
   return kCommunicationOpNames.find(kernel_name) != kCommunicationOpNames.end();
 }
 
