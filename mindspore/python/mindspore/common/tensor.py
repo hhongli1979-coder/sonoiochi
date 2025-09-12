@@ -1197,7 +1197,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('angle')(self)
 
-    def view(self, *shape):
+    def view(self, *args):
         """
         Reshape the tensor according to the input shape. It's the same as :func:`mindspore.Tensor.reshape`,
         implemented by the underlying reshape operator.
@@ -1218,11 +1218,10 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
             [3. 2.]
             [3. 4.]]
         """
-        if not shape:
-            raise ValueError("The shape variable should not be empty")
-        if isinstance(shape[0], tuple):
-            if len(shape) != 1:
-                raise ValueError(f"Only one tuple is needed, but got {shape}")
+        if len(args) == 1 and isinstance(args[0], mstype.Type):
+            return tensor_operator_registry.get('view_dtype')(self, args)
+        shape = args
+        if len(shape) == 1 and isinstance(shape[0], tuple):
             shape = shape[0]
         return tensor_operator_registry.get('reshape')(self, shape)
 

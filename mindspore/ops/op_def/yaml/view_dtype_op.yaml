@@ -1,0 +1,13 @@
+#operator view
+view_dtype:
+  args:
+    input:
+      dtype: tensor
+    dtype:
+        dtype: TypeId
+  returns:
+    output:
+      dtype: tensor
+  view: True
+  dispatch:
+    enable: True
