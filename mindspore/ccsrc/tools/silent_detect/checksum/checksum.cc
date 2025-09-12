@@ -60,7 +60,7 @@ void InjectByteError(const CNodePtr &cnode, const std::vector<KernelTensor *> &o
     auto host_addr = std::make_shared<DeviceAddress>(const_cast<char *>(inject_data.c_str()), inject_size, kTypeUnknown,
                                                      DeviceType::kCPU);
 
-    auto ret = device_res_manager->AsyncHostToDevice(device_address, host_addr, stream_id, false);
+    auto ret = ascend_res_manager->AsyncHostToDevice(device_address, host_addr, stream_id, false);
 
     if (!ret) {
       MS_LOG(ERROR) << "Inject error failed for Node: " << cnode->fullname_with_scope();
