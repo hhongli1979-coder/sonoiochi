@@ -18,6 +18,7 @@ import hashlib
 import builtins
 import io
 import pickle
+import os
 from datetime import timedelta
 import numpy as np
 from mindspore import log as logger
@@ -56,13 +57,13 @@ from mindspore.ops.auto_generate.gen_ops_prim import (
     inner_comm_all_gather_op,
     inner_comm_all_to_all_v_op,
     inner_comm_irecv_op,
+    inner_comm_isend_op,
     inner_comm_reduce_scatter_op
 )
 from mindspore.ops.auto_generate.gen_ops_prim import (
     dist_comm_all_gather_op,
     dist_comm_all_reduce_op,
     dist_comm_reduce_scatter_op,
-    dist_comm_isend_op,
     dist_comm_all_to_all_v_op,
     dist_comm_reduce_scatter_tensor_op,
     dist_comm_reduce_scatter_tensor_uneven_op,
@@ -71,6 +72,7 @@ from mindspore.ops.auto_generate.gen_ops_prim import (
     dist_comm_all_gather_into_tensor_op,
     dist_comm_all_gather_into_tensor_uneven_op,
     dist_comm_irecv_op,
+    dist_comm_isend_op,
     dist_comm_scatter_tensor_op,
     dist_comm_gather_into_tensor_op,
     dist_comm_gather_op,
@@ -2519,9 +2521,11 @@ def send(tensor, dst=0, group=None, tag=0):
             "the rank of the current process."
         )
     _dst = _get_group_rank_from_world_rank_from_cache_helper(dst, group)
-    output = dist_comm_isend_op(tensor, _dst, group, tag)
+    if is_inplace_func("send") is False:
+        output = inner_comm_isend_op(tensor, _dst, group, tag)
+    else:
+        output = dist_comm_isend_op(tensor, _dst, group, tag)
     _deal_comm_outputs(output, False)
-
 
 
 def recv(tensor, src=0, group=None, tag=0):
@@ -2683,7 +2687,10 @@ def isend(tensor, dst=0, group=None, tag=0):
             "the rank of the current process."
         )
     _dst = _get_group_rank_from_world_rank_from_cache_helper(dst, group)
-    output = dist_comm_isend_op(tensor, _dst, group, tag)
+    if is_inplace_func("send") is False:
+        output = inner_comm_isend_op(tensor, _dst, group, tag)
+    else:
+        output = dist_comm_isend_op(tensor, _dst, group, tag)
     _, handle = _deal_comm_outputs(output, True)
     return handle
 

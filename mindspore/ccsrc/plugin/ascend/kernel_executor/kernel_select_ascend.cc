@@ -808,7 +808,10 @@ std::tuple<bool, std::string, ExceptionType, bool> SelectKernelInfoWithMsg(const
 bool IsEnableAclnn(const KernelGraphPtr &kernel_graph, const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_EXCEPTION_IF_NULL(node);
-
+  if (common::AnfAlgo::IsNaiveCommunicationOp(node)) {
+    MS_LOG(DEBUG) << "Kernel " << node->fullname_with_scope() << " is comm op.";
+    return false;
+  }
   auto primitive = GetCNodePrimitive(node);
   MS_EXCEPTION_IF_NULL(primitive);
   if (IsPrimitiveCNode(node, prim::kPrimCustom)) {
@@ -828,11 +831,6 @@ bool IsEnableAclnn(const KernelGraphPtr &kernel_graph, const CNodePtr &node) {
 
   static bool special_format = GetFormatMode() == "0";
   if (special_format && !kernel_graph->is_dynamic_shape()) {
-    return false;
-  }
-
-  if (common::AnfAlgo::IsCommunicationOp(node)) {
-    MS_LOG(DEBUG) << "Kernel " << node->fullname_with_scope() << " is comm op.";
     return false;
   }
 

@@ -181,14 +181,14 @@ REG_BPROP_BUILDER(kInnerCommIRecvOpName).FreeUselessValues_IO({i2, i4}, {}).SetB
 
   auto out_tensor = ib->Tensor(0.0, kFloat16);
 
-  auto send_out = ib->Emit(kDistCommISendOpName, {dout, rank, group, tag});
+  auto send_out = ib->Emit(kInnerCommISendOpName, {dout, rank, group, tag});
   auto dx = ib->Depend(ib->Cast(out_tensor, dtype_node), send_out);
 
   return {
     dx, ib->OutZeros(tag), ib->OutZeros(rank), ib->OutZeros(shape), ib->OutZeros(group), ib->OutZeros(dtype_node)};
 });
 
-REG_BPROP_BUILDER(kDistCommISendOpName).FreeUselessValues_IO({i0}, {}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER(kInnerCommISendOpName).FreeUselessValues_IO({i0}, {}).SetBody(BODYFUNC(ib) {
   auto input = ib->GetInput(i0);
   auto rank = ib->GetInput(i1);
   auto group = ib->GetInput(i2);

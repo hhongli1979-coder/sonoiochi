@@ -70,6 +70,7 @@ constexpr auto kDistCommAllReduceOpName = "DistCommAllReduce";
 constexpr auto kInnerCommIRecvOpName = "InnerCommIrecv";
 constexpr auto kDistCommIRecvOpName = "DistCommIrecv";
 constexpr auto kDistCommISendOpName = "DistCommIsend";
+constexpr auto kInnerCommISendOpName = "InnerCommIsend";
 constexpr auto kAlltoAllVGEOpName = "AlltoAllVGE";
 constexpr auto kBarrierOpName = "Barrier";
 constexpr auto kMatMulAllReduceOpName = "MatMulAllReduce";
