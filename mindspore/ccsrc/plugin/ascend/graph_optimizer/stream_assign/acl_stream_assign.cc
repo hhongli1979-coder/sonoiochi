@@ -396,7 +396,7 @@ void AclStreamAssign::ProcessSideEffect(const NotNull<KernelGraphPtr> &kernel_gr
         if (no_event_iter == no_event_stream_set.end()) {
           continue;
         }
-        MS_LOG(INFO) << "Add side effect event " << stream_id << " to " << process_stream_id << " for kernel "
+        MS_LOG(INFO) << "Add side effect event  " << stream_id << " to " << process_stream_id << " for kernel "
                      << kernel->fullname_with_scope();
         AddBoundarySendRecvKernel(kernel_graph, stream_id, process_stream_id, new_exec_orders, no_event_streams,
                                   last_kernel, kernel);
