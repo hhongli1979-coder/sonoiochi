@@ -2530,7 +2530,7 @@ void RecordTensorIndex(const TensorPtr index, TensorPtrList *remain_indexes, con
 
 TensorPtr DoSelect(const TensorPtr &self, int dim, int index, int dim_size) {
   if (index >= dim_size || index < -dim_size) {
-    MS_EXCEPTION(IndexError) << "Index is out of bounds";
+    throw py::index_error("Index is out of bounds");
   }
   index = (index + dim_size) % dim_size;
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunOp,
