@@ -90,14 +90,19 @@ MemBuf *MemBufAllocator::Malloc(size_t size) {
     return MallocExpandBlock(size);
   }
 
-  search_key_->size_ = size;
-  auto it = free_mem_bufs_.lower_bound(search_key_);
+  // search_key_->size_ = size;
+  auto it = free_mem_bufs_.begin();
   MemBuf *candidate = nullptr;
   // 1. Try to find in free mem bufs.
   if (MS_LIKELY(it != free_mem_bufs_.end())) {
-    candidate = *it;
-    (void)free_mem_bufs_.erase(it);
-    return MapAndSplitMemBuf(candidate, size);
+    while ((*it)->size_ < size && it != free_mem_bufs_.end()) {
+      it++;
+    }
+    if (it != free_mem_bufs_.end()) {
+      candidate = *it;
+      (void)free_mem_bufs_.erase(it);
+      return MapAndSplitMemBuf(candidate, size);
+    }
   }
   // 2. Try to search available buf, free and eager free buf.
   candidate = SearchAvailableMemBuf(size);
@@ -105,11 +110,16 @@ MemBuf *MemBufAllocator::Malloc(size_t size) {
     return candidate;
   }
   // 3. Try to find in eager free mem bufs.
-  it = eager_free_mem_bufs_.lower_bound(search_key_);
-  if (it != eager_free_mem_bufs_.end()) {
-    candidate = *it;
-    (void)eager_free_mem_bufs_.erase(it);
-    return MapAndSplitMemBuf(candidate, size);
+  it = eager_free_mem_bufs_.begin();
+  if (it != eager_free_mem_bufs_.end() && it != eager_free_mem_bufs_.end()) {
+    while ((*it)->size_ < size && it != eager_free_mem_bufs_.end()) {
+      it++;
+    }
+    if (it != eager_free_mem_bufs_.end()) {
+      candidate = *it;
+      (void)eager_free_mem_bufs_.erase(it);
+      return MapAndSplitMemBuf(candidate, size);
+    }
   }
 
   return nullptr;

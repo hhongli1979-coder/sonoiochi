@@ -103,7 +103,8 @@ struct BACKEND_EXPORT MemBuf : EventBase {
 
 struct MemBufComparator {
   bool operator()(MemBuf *const &left, MemBuf *const &right) const {
-    return (left->size_ != right->size_) ? left->size_ < right->size_ : left->addr_ < right->addr_;
+    // return (left->size_ != right->size_) ? left->size_ < right->size_ : left->addr_ < right->addr_;
+    return left->addr_ < right->addr_;
   }
 };
 
