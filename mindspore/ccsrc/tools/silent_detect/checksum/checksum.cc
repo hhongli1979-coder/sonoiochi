@@ -54,7 +54,6 @@ void InjectByteError(const CNodePtr &cnode, const std::vector<KernelTensor *> &o
     MS_LOG(WARNING) << "Inject error for Node: " << cnode->fullname_with_scope() << ", stream: " << stream_id
                     << ", mode: " << inject_mode << ", inject size: " << inject_size;
     auto ascend_device_address = output->device_address();
-    auto ascend_device_res_manager = device_context_dir->device_res_manager_.get();
 
     device::DeviceContextKey cpu_device_key;
     cpu_device_key.device_type_ = device::DeviceType::kCPU;
