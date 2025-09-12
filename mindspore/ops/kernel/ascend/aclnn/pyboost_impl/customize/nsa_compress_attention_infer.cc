@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/nsa_compress_attention_infer.h"
+#include "/kernel/ascend/aclnn/pyboost_impl/customize/nsa_compress_attention_infer.h"
 #include <memory>
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 #include "pyboost/op_register.h"
 #include "pyboost/pyboost_utils.h"
-#include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "kernel/ascend/aclnn/pyboost_impl/aclnn_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -41,7 +41,8 @@ tensor::TensorPtr NsaCompressAttentionInferAscendCustomize(
   auto select_block_count_int = GetValue<int64_t>(select_block_count);
   auto compress_block_size_int = GetValue<int64_t>(compress_block_size);
   auto compress_block_stride_int = GetValue<int64_t>(compress_block_stride);
-  auto scale_value_double = GetValue<double>(scale_value);
+  auto scale_value_float = GetValue<float>(scale_value);
+  auto scale_value_double = static_cast<double>(scale_value_float);
   auto layout_str = device::ascend::FASInputLayoutMode::ConvertEnumToString(GetValue<int64_t>(layout_optional));
   auto page_block_size_int = GetValue<int64_t>(page_block_size);
   auto sparse_mode_int = GetValue<int64_t>(sparse_mode);
