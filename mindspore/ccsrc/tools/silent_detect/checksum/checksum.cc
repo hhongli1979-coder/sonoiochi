@@ -27,7 +27,6 @@
 #include "tools/silent_detect/checksum/checksum_kernel.h"
 #include "tools/silent_detect/checksum/checksum_mgr.h"
 #include "include/common/utils/anfalgo.h"
-#include "runtime/hardware_abstract/device_context/device_context.h"
 
 namespace mindspore {
 namespace checksum {
