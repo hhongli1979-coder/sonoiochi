@@ -15,19 +15,12 @@
 import os
 from tests.mark_utils import arg_mark
 
-
-LOSS_REL_ABSOLUTE_TOL: float = 1e-2
-FIRST_STEP_LOSS_REL_ABSOLUTE_TOL: float = 5e-3
-
-
 def _run_hsdp_case_by_name(case_name: str):
     log = f"log_{case_name}"
     ret = os.system(
         f"msrun --worker_num=8 --local_worker_num=8 --log_dir={log} --join=True --master_port=18181\
-            pytest -s hsdp.py::{case_name}"
-    )
+        pytest -s hsdp.py::{case_name}")
     assert ret == 0
-
 
 @arg_mark(plat_marks=["platform_ascend"], level_mark="level0", card_mark="allcards", essential_mark="essential")
 def test_pure_dp():

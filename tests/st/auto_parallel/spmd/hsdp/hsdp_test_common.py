@@ -19,7 +19,6 @@ class Network(nn.Cell):
         logits = self.dense_relu_sequential(x)
         return logits
 
-hsdp_network_ckpt_path: str = "hsdp_network.ckpt"
 
 def extract_metrics_from_log(log_path: str) -> List[Tuple]:
     # expected log format
@@ -40,16 +39,14 @@ def extract_metrics_from_log(log_path: str) -> List[Tuple]:
     return indicator_list
 
 class ErrorComparator:
-    def __init__(self, baseline_log_path: str, hsdp_case_log_path: str):
-        self.baseline_path = baseline_log_path
-        self.hsdp_case_path = hsdp_case_log_path
-        self.baseline_metrics = extract_metrics_from_log(self.baseline_path)
-        self.hsdp_case_metrics = extract_metrics_from_log(self.hsdp_case_path)
+    def __init__(self, baseline_metrics: List[Tuple], hsdp_case_metrics: List[Tuple]):
+        self.baseline_metrics = baseline_metrics
+        self.hsdp_case_metrics = hsdp_case_metrics
         assert self.baseline_metrics,\
-            f"For HSDP precision case, {self.baseline_path} hasn't capture any metrics, Please check the log."
+            f"For HSDP precision case, baseline metrics list is empty."
         assert len(self.baseline_metrics) == len(self.hsdp_case_metrics),\
-            f"For HSDP precision case, get {len(self.baseline_metrics)} steps from {self.baseline_path},\
-                but get {len(self.hsdp_case_metrics)} steps from {self.hsdp_case_path}"
+            f"For HSDP precision case, get {len(self.baseline_metrics)} steps,\
+                but get {len(self.hsdp_case_metrics)} steps"
 
     def get_relative_absolute_error(self) -> float:
         baseline_loss_list = self._extract_loss_from_metrics(self.baseline_metrics)

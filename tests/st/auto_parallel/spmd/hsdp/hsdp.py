@@ -12,25 +12,28 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+import copy
 from tests.mark_utils import arg_mark
 from typing import Optional
 import mindspore as ms
 import mindspore.dataset as ds
-from mindspore.communication import get_rank, get_group_size
+from mindspore.communication import get_rank
 from mindspore import nn, ops
 from mindspore.communication import init
 from mindspore.parallel import hsdp
-from hsdp_test_common import Network, hsdp_network_ckpt_path
+from hsdp_test_common import Network, ErrorComparator
+
 
 ms.set_seed(1)
 ms.set_deterministic(True)
+
 
 def create_dataset(local_batch_size: int, num_shards: Optional[int] = None, shard_id: Optional[int] = None):
     dataset_path = "/home/workspace/mindspore_dataset/mnist/train"
     if (num_shards is None) or (shard_id is None):
         dataset = ds.MnistDataset(dataset_path, shuffle=False)
     else:
-        dataset = ds.MnistDataset(dataset_path, num_shards=rank_size, shard_id=rank_id, shuffle=False)
+        dataset = ds.MnistDataset(dataset_path, num_shards=num_shards, shard_id=rank_id, shuffle=False)
     image_transforms = [
         ds.vision.Rescale(1.0 / 255.0, 0),
         ds.vision.Normalize(mean=(0.1307,), std=(0.3081,)),
@@ -53,58 +56,60 @@ def get_forward_fn(net):
 
 # Global hyper parameters:
 local_bs = 32
-dp_size = get_group_size()
+dp_size = 8
 rank_id = get_rank()
-rank_size = get_group_size()
 learning_rate = 1e-3
 max_step = 10
 
-def make_baseline_by_standalone_run():
+def standalone_run(net):
+    net = net if net else Network()
     data_set = create_dataset(local_batch_size=local_bs * dp_size)
-    net = Network()
-    param_dict = ms.load_checkpoint(hsdp_network_ckpt_path)
-    param_not_load, _ = ms.load_param_into_net(net, param_dict)
-    assert not param_not_load, f"For hsdp test case, not completely load ckpt from {hsdp_network_ckpt_path}"
     optimizer = nn.Adam(net.trainable_params(), learning_rate)
     grad_fn = ms.value_and_grad(get_forward_fn(net), None, net.trainable_params(), has_aux=True)
-
+    standalone_metrics = []
     i = 0
     for data, label in data_set:
         (loss, _), grads = grad_fn(data, label)
         optimizer(grads)
-        if rank_id == 0:
-            print(f"step: {i}, loss: {loss}")
+        loss_item = loss.item()
+        print(f"step: {i}, loss: {loss_item}")
+        standalone_metrics.append((loss_item,))
         i += 1
         if i >= max_step:
             break
+    return standalone_metrics
 
-def hsdp_without_accumulate_grad(shard_size, threshold=64, optimizer_level="level1"):
+def hsdp_without_accumulate_grad(net, shard_size, threshold=64, optimizer_level="level1"):
+    net = net if net else Network()
     data_set = create_dataset(local_batch_size=local_bs, num_shards=dp_size, shard_id=rank_id)
-    net = Network()
     hsdp(net, shard_size, threshold, optimizer_level)
     optimizer = nn.Adam(net.trainable_params(), learning_rate)
     grad_fn = ms.value_and_grad(get_forward_fn(net), None, net.trainable_params(), has_aux=True)
+    hsdp_case_metrics = []
     loss_sync_allreduce = ops.AllReduce(ops.ReduceOp.SUM)
     i = 0
     for data, label in data_set:
         (loss, _), grads = grad_fn(data, label)
         optimizer(grads)
         reduced_loss = loss_sync_allreduce(loss)
-        if rank_id == 0:
-            print(f"step: {i}, loss: {reduced_loss / dp_size}")
+        loss_item = (reduced_loss / dp_size).item()
+        print(f"step: {i}, loss: {loss_item}")
+        hsdp_case_metrics.append((loss_item,))
         i += 1
         if i >= max_step:
             break
+    return hsdp_case_metrics
 
-def hsdp_with_accumulate_grad(shard_size, threshold=64, optimizer_level="level1", micro_step=1):
+def hsdp_with_accumulate_grad(net, shard_size, threshold=64, optimizer_level="level1", micro_step=1):
+    net = net if net else Network()
     data_set = create_dataset(local_batch_size=local_bs, num_shards=dp_size, shard_id=rank_id)
-    net = Network()
     hsdp(net, shard_size, threshold, optimizer_level, enable_grad_accumulation=True)
     optimizer = nn.Adam(net.trainable_params(), learning_rate)
     grad_fn = ms.value_and_grad(get_forward_fn(net), None, net.trainable_params(), has_aux=True)
     loss_sync_allreduce = ops.AllReduce(ops.ReduceOp.SUM)
     i = 0
     micro_size = local_bs // micro_step
+    hsdp_case_metrics = []
     for data, label in data_set:
         data_list = ops.split(data, micro_size)
         label_list = ops.split(label, micro_size)
@@ -120,76 +125,87 @@ def hsdp_with_accumulate_grad(shard_size, threshold=64, optimizer_level="level1"
             total_loss = total_loss + loss
         reduced_loss = loss_sync_allreduce(total_loss)
         optimizer(grads)
-        if rank_id == 0:
-            print(f"step: {i}, loss: {reduced_loss / (micro_step * dp_size)}")
+        loss_item = (reduced_loss / (micro_step * dp_size)).item()
+        print(f"step: {i}, loss: {loss_item}")
+        hsdp_case_metrics.append((loss_item,))
         i += 1
         if i >= max_step:
             break
+    return hsdp_case_metrics
 
-@arg_mark(plat_marks=["platform_ascend"], level_mark="level0", card_mark="allcards", essential_mark="essential")
-def test_standalone_run():
-    '''
-    Feature: Run the network with standalone mode
-    Description: run network with standalone, gbs = local_batch_size * dp_size
-    Expectation: Run success
-    '''
-    make_baseline_by_standalone_run()
+def compare_standalone_and_hsdp(shard_size=8, threshold=64, optimizer_level="level1", micro_step=1):
+    LOSS_REL_ABSOLUTE_TOL: float = 1e-2
+    FIRST_STEP_LOSS_REL_ABSOLUTE_TOL: float = 5e-3
+    standalone_net = Network()
+    hsdp_net = copy.deepcopy(standalone_net)
+    standalone_metrics = standalone_run(standalone_net)
+    if micro_step > 1:
+        hsdp_metrics = hsdp_with_accumulate_grad(hsdp_net, shard_size, threshold, optimizer_level, micro_step)
+    else:
+        hsdp_metrics = hsdp_without_accumulate_grad(hsdp_net, shard_size, threshold, optimizer_level)
+    err_comp = ErrorComparator(standalone_metrics, hsdp_metrics)
+    errors_list = err_comp.get_rel_abs_error_of_steps()
+    assert not any(x > LOSS_REL_ABSOLUTE_TOL for x in errors_list), \
+        f"HSDP testcase compare with standalone, \
+        Relative absolute error list is {errors_list}, but tolerance is {LOSS_REL_ABSOLUTE_TOL}"
+    assert err_comp.get_first_step_rel_abs_error() < FIRST_STEP_LOSS_REL_ABSOLUTE_TOL
+
 
 def test_pure_dp():
     init()
-    hsdp_without_accumulate_grad(shard_size=1)
+    compare_standalone_and_hsdp(shard_size=1)
 
 def test_zero1_fully_shard():
     init()
-    hsdp_without_accumulate_grad(shard_size=8, optimizer_level="level1")
+    compare_standalone_and_hsdp(shard_size=8, optimizer_level="level1")
 
 def test_zero1_partial_shard():
     init()
-    hsdp_without_accumulate_grad(shard_size=4, optimizer_level="level1")
+    compare_standalone_and_hsdp(shard_size=4, optimizer_level="level1")
 
 def test_zero2_fully_shard():
     init()
-    hsdp_without_accumulate_grad(shard_size=8, optimizer_level="level2")
+    compare_standalone_and_hsdp(shard_size=8, optimizer_level="level2")
 
 def test_zero2_partial_shard():
     init()
-    hsdp_without_accumulate_grad(shard_size=4, optimizer_level="level2")
+    compare_standalone_and_hsdp(shard_size=4, optimizer_level="level2")
 
 def test_zero3_fully_shard():
     init()
-    hsdp_without_accumulate_grad(shard_size=8, optimizer_level="level3")
+    compare_standalone_and_hsdp(shard_size=8, optimizer_level="level3")
 
 def test_zero3_partial_shard():
     init()
-    hsdp_without_accumulate_grad(shard_size=4, optimizer_level="level3")
+    compare_standalone_and_hsdp(shard_size=4, optimizer_level="level3")
 
 def test_pure_dp_with_acc_grad():
     init()
-    hsdp_with_accumulate_grad(shard_size=1, micro_step=8)
+    compare_standalone_and_hsdp(shard_size=1, micro_step=8)
 
 def test_zero1_fully_shard_with_acc_grad():
     init()
-    hsdp_with_accumulate_grad(shard_size=8, optimizer_level="level1", micro_step=8)
+    compare_standalone_and_hsdp(shard_size=8, optimizer_level="level1", micro_step=8)
 
 def test_zero1_partial_shard_with_acc_grad():
     init()
-    hsdp_with_accumulate_grad(shard_size=4, optimizer_level="level1", micro_step=8)
+    compare_standalone_and_hsdp(shard_size=4, optimizer_level="level1", micro_step=8)
 
 def test_zero2_fully_shard_with_acc_grad():
     init()
-    hsdp_with_accumulate_grad(shard_size=8, optimizer_level="level2", micro_step=8)
+    compare_standalone_and_hsdp(shard_size=8, optimizer_level="level2", micro_step=8)
 
 def test_zero2_partial_shard_with_acc_grad():
     init()
-    hsdp_with_accumulate_grad(shard_size=4, optimizer_level="level2", micro_step=8)
+    compare_standalone_and_hsdp(shard_size=4, optimizer_level="level2", micro_step=8)
 
 def test_zero3_fully_shard_with_acc_grad():
     init()
-    hsdp_with_accumulate_grad(shard_size=8, optimizer_level="level3", micro_step=8)
+    compare_standalone_and_hsdp(shard_size=8, optimizer_level="level3", micro_step=8)
 
 def test_zero3_partial_shard_with_acc_grad():
     init()
-    hsdp_with_accumulate_grad(shard_size=4, optimizer_level="level3", micro_step=8)
+    compare_standalone_and_hsdp(shard_size=4, optimizer_level="level3", micro_step=8)
 
 @arg_mark(plat_marks=["platform_ascend"], level_mark="level1", card_mark="onecard", essential_mark="essential")
 def test_no_dp():
@@ -198,7 +214,7 @@ def test_no_dp():
     Description: apply hsdp with single node.
     Expectation: Run success
     '''
-    hsdp_without_accumulate_grad(shard_size=1)
+    hsdp_without_accumulate_grad(net=None, shard_size=1)
 
 @arg_mark(plat_marks=["platform_ascend"], level_mark="level1", card_mark="onecard", essential_mark="essential")
 def test_no_dp_with_acc_grad():
@@ -207,4 +223,4 @@ def test_no_dp_with_acc_grad():
     Description: apply hsdp with single node gradient accumulation.
     Expectation: Run success
     '''
-    hsdp_with_accumulate_grad(shard_size=1, micro_step=8)
+    hsdp_with_accumulate_grad(net=None, shard_size=1, micro_step=8)
