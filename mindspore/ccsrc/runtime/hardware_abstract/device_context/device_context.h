@@ -31,9 +31,6 @@
 #include "ir/tensor.h"
 #include "include/backend/kernel_graph.h"
 #include "runtime/hardware_abstract/visible.h"
-#ifdef __APPLE__
-#include "async/spinlock.h"
-#endif
 
 namespace mindspore {
 class DeviceEvent;
@@ -83,37 +80,27 @@ class RUNTIME_HARDWARE_EXPORT DeviceContext {
   // Get kernel executor.
   std::shared_ptr<KernelExecutor> GetKernelExecutor() const { return kernel_executor_; }
 
-  void SetKernelExecutor(const std::shared_ptr<KernelExecutor> &kernel_executor) { kernel_executor_ = kernel_executor; }
-
   // Return whether this device context is initialized.
   bool initialized() const;
 
-  DeviceContextKey device_context_key_;
   std::unique_ptr<DeviceResManager> device_res_manager_;
 
- protected:
-#ifdef __APPLE__
-  // There are some problems with using mutex on Mac, use spinlocks instead.
-  inline static SpinLock init_lock_;
-#else
-  inline static std::mutex init_mutex_;
-#endif
-  bool initialized_;
-
  private:
+  void SetKernelExecutor(const std::shared_ptr<KernelExecutor> &kernel_executor) { kernel_executor_ = kernel_executor; }
   std::shared_ptr<KernelExecutor> kernel_executor_;
+  DeviceContextKey device_context_key_;
+  bool initialized_;
 };
 using DeviceContextPtr = std::shared_ptr<DeviceContext>;
 class SwapManager;
 class MemoryManager;
 class CollectiveCommunicationLib;
-class OffloadedMemPool;
 using DeviceMemPtr = void *;
 enum class CopyType;
 
 class RUNTIME_HARDWARE_EXPORT DeviceResManager {
  public:
-  DeviceResManager();
+  DeviceResManager() : collective_comm_lib_(nullptr), device_context_(nullptr) {}
 
   virtual ~DeviceResManager() = default;
 
@@ -358,7 +345,6 @@ class RUNTIME_HARDWARE_EXPORT DeviceResManager {
   template <class... Args>
   friend class DeviceInterface;
   void SetDeviceContext(DeviceContext *device_context) { device_context_ = device_context; }
-  std::shared_ptr<device::OffloadedMemPool> offloaded_mem_pool_;
 };
 
 using CallbackFunc = std::function<void(void)>;

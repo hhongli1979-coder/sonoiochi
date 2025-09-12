@@ -20,11 +20,6 @@
 
 namespace mindspore {
 namespace device {
-DeviceResManager::DeviceResManager() {
-  collective_comm_lib_ = nullptr;
-  device_context_ = nullptr;
-}
-
 bool DeviceContext::initialized() const {
   runtime::Pipeline::Get().WaitForward();
   return initialized_;
