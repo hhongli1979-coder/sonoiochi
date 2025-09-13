@@ -48,22 +48,34 @@ struct TensorToNumpyRegister {
   TensorToNumpyRegister() { python_adapter::PyAdapterCallback::SetTensorToNumpyHandler(tensor::TensorPybind::AsNumpy); }
 } callback_register;
 
-TensorPtr MakeCpuTensor(const TensorPtr &tensor) {
-  MS_EXCEPTION_IF_NULL(tensor);
-  const auto &device_address = tensor->device_address();
-  auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device_address->GetDeviceType(), device_address->device_id()});
-  MS_EXCEPTION_IF_NULL(device_context);
-  if (!device_context->device_res_manager_->SyncAllStreams()) {
-    MS_LOG(EXCEPTION) << "SyncStream failed in Offload.";
-  }
-  auto cpu_tensor = tensor::from_spec_fast(tensor->data_type(), tensor->shape_c(), device::DeviceType::kCPU);
+TensorPtr MakeEmptyPinnedTensorFrom(const tensor::TensorPtr &tensor) {
+  const auto &shape = tensor->shape();
+  const auto &dtype = tensor->data_type();
 
-  if (!SyncCopy(cpu_tensor->device_address(), device_address, CurrentStream::id())) {
-    MS_LOG(EXCEPTION) << "Offload failed. Copy data from device to host failed. Src:" << device_address->ToString()
-                      << " Dst:" << cpu_tensor->device_address()->ToString();
+  auto device_address = DeviceAddressMaker(nullptr, dtype, shape)
+                          .set_maker(GetDeviceAddressMaker(device::DeviceType::kCPU))
+                          .make_device_address();
+  auto ascend_device_ctx = runtime::OpRunner::GetDeviceContext(device::DeviceType::kAscend);
+  if (ascend_device_ctx == nullptr || ascend_device_ctx->device_res_manager_ == nullptr) {
+    MS_LOG(EXCEPTION) << "Cannot find Ascend device context. ascend_device_ctx or device_res_manager is null.";
   }
-  return cpu_tensor;
+  auto pin_memory_allocator = ascend_device_ctx->device_res_manager_->pin_mem_allocator();
+  std::dynamic_pointer_cast<device::DeviceAddress>(device_address)->set_allocator(pin_memory_allocator);
+  auto device_ctx = runtime::OpRunner::GetDeviceContext(device::DeviceType::kCPU);
+  bool allocate_mem_ret = device_ctx->device_res_manager_->AllocateMemory(
+    std::dynamic_pointer_cast<device::DeviceAddress>(device_address).get());
+  if (!allocate_mem_ret) {
+    MS_LOG(EXCEPTION) << "Tensor.pin_memory allocate memory failed!";
+  }
+
+  if (!SyncCopy(device_address, tensor->device_address(), CurrentStream::id())) {
+    MS_LOG(EXCEPTION) << "Offload failed. Copy data from device to host failed. Src:"
+                      << tensor->device_address()->ToString() << " Dst:" << device_address->ToString();
+  }
+
+  auto empty_tensor = std::make_shared<Tensor>(dtype, shape, device_address);
+  empty_tensor->set_need_pipeline_sync(true);
+  return empty_tensor;
 }
 }  // namespace
 constexpr ssize_t kPyBufItemSize1 = 1;
@@ -812,8 +824,8 @@ void TensorPybind::Offload(const TensorPtr &tensor, bool release) {
   MS_LOG(INFO) << "Tensor Offload start, the tensor's device_address is : " << device_address.get()
                << ", the tensor's size is : " << device_address->GetSize();
 
-  auto cpu_tensor = MakeCpuTensor(tensor);
-  tensor->set_device_address(cpu_tensor->device_address());
+  auto pinned_tensor = MakeEmptyPinnedTensorFrom(tensor);
+  tensor->set_device_address(pinned_tensor->device_address());
   if (release) {
     device_address->ClearDeviceMemory();
   }
