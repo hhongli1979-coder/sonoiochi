@@ -25,8 +25,8 @@
 #include "pybind11/pybind11.h"
 #include "mindapi/base/shape_vector.h"
 #include "mindapi/base/type_id.h"
-#include "ms_extension/common/visible.h"
-#include "ms_extension/common/tensor_accessor.h"
+#include "pyboost/custom//visible.h"
+#include "pyboost/custom/tensor_accessor.h"
 
 namespace mindspore {
 namespace tensor {

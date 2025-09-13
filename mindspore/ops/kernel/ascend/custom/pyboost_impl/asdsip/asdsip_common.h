@@ -23,7 +23,7 @@
 #include <utility>
 #include <list>
 #include <unordered_map>
-#include "ms_extension/ascend/asdsip/asdsip_utils.h"
+#include "kernel/ascend/custom/pyboost_impl/asdsip/asdsip_utils.h"
 
 namespace ms::pynative {
 /// \brief A runner for executing Ascend SiP Boost (ASDSIP) FFT operations.

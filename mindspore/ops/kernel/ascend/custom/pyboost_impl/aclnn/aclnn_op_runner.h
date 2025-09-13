@@ -23,7 +23,7 @@
 #include <utility>
 #include <functional>
 #include <string>
-#include "ms_extension/pynative/pyboost_extension.h"
+#include "pyboost/custom/pyboost_extension.h"
 #include "kernel/ascend/aclnn/pyboost_impl/aclnn_utils.h"
 #include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
 

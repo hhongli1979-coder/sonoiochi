@@ -24,7 +24,7 @@
 #include <utility>
 #include <optional>
 #include <type_traits>
-#include "ms_extension/common/tensor.h"
+#include "pyboost/custom/tensor.h"
 #include "mindspore/ccsrc/tools/profiler/profiler.h"
 #include "mindspore/ccsrc/include/common/utils/tensor_utils.h"
 #include "mindspore/ccsrc/pynative/utils/pynative_utils.h"
