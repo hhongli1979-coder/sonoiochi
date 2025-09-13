@@ -83,6 +83,9 @@ inline void MemcpyToBuf(const void *data_expression, size_t size_expression) {
   g_hash_offset += size_expression;
 }
 
+// Add core num to hash
+void GatherCoreNumHash();
+
 // Old cache hash for kbk only when cache is disabled.
 BACKEND_EXPORT void GatherInfo(mindspore::kernel::KernelTensor *);
 BACKEND_EXPORT void GatherInfo(const std::pair<mindspore::kernel::KernelTensor *, bool> &);
@@ -130,6 +133,7 @@ BACKEND_EXPORT void GatherInfo();
 
 template <typename T, typename... Args>
 void GatherInfo(const T &arg, const Args &... args) {
+  GatherCoreNumHash();
   GatherInfo(arg);
   GatherInfo(args...);
 }
@@ -260,6 +264,7 @@ void GatherHash(const T &arg, const Args &... args) {
 template <typename... Args>
 uint64_t AclnnHash(const std::string &arg, const Args &... args) {
   g_hash_offset = 0;
+  GatherCoreNumHash();
   GatherHash(arg, args...);
   return calc_hash_id();
 }
