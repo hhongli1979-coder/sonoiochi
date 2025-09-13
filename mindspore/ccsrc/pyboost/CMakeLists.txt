@@ -8,10 +8,10 @@ file(GLOB_RECURSE _PYBOOST_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "grad_functions/auto_generate/*.cc"
 )
 
-if(CMAKE_SYSTEM_NAME MATCHES "Linux")
-    file(GLOB_RECURSE _CUSTOM_SRC "custom/*.cc")
-    list(APPEND _PYBOOST_SRC_LIST ${_CUSTOM_SRC})
-endif()
+#if(CMAKE_SYSTEM_NAME MATCHES "Linux")
+#    file(GLOB_RECURSE _CUSTOM_SRC "custom/*.cc")
+#    list(APPEND _PYBOOST_SRC_LIST ${_CUSTOM_SRC})
+#endif()
 
 set_property(SOURCE ${_PYBOOST_SRC_LIST} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_PYNATIVE)
 add_library(mindspore_pyboost SHARED ${_PYBOOST_SRC_LIST})
