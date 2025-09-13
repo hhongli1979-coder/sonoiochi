@@ -1086,7 +1086,7 @@ class Profile:
             ...     prof.add_metadata("test_key", "test_value")
         """
         if not isinstance(key, str) or not isinstance(value, str):
-            logger.warning("The key and value of metadata must be string. Skip this metadata.")
+            logger.warning("The key or value of metadata must be string. Skip this metadata.")
             return
 
         add_size = getsizeof(key) + getsizeof(value)
@@ -1115,7 +1115,7 @@ class Profile:
             ...     prof.add_metadata_json("test_key", json.dumps({"key1": 1, "key2": 2}))
         """
         if not isinstance(key, str) or not isinstance(value, str):
-            logger.warning("The key and value of metadata must be string. Skip this metadata.")
+            logger.warning("The key or value of metadata must be string. Skip this metadata.")
             return
 
         add_size = getsizeof(key) + getsizeof(value)
@@ -1167,7 +1167,7 @@ def analyse(profiler_path: str, max_process_number: int = os.cpu_count() // 2, p
         >>> from mindspore.profiler.profiler import analyse
         >>> analyse(profiler_path="./profiling_path")
     """
-    if not isinstance(max_process_number, int) or isinstance(max_process_number, bool) or max_process_number <= 0:
+    if not isinstance(max_process_number, int) or max_process_number <= 0:
         logger.warning(f"Parameter 'max_process_number' should be of type int, but got "
                        f"{type(max_process_number).__name__}. reset to int {os.cpu_count() // 2}.")
         max_process_number = os.cpu_count() // 2
@@ -1181,6 +1181,8 @@ def analyse(profiler_path: str, max_process_number: int = os.cpu_count() // 2, p
                "or a parent directory of multiple *_ascend_ms_*")
         logger.error(msg)
         return
+
+    max_process_number = min(max_process_number, len(ascend_ms_path_list))
 
     with ProcessPoolExecutor(max_workers=max_process_number) as executor:
         futures = [
