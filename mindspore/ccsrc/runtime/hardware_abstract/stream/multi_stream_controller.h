@@ -68,6 +68,9 @@ class RUNTIME_HARDWARE_EXPORT MultiStreamController {
   bool WaitEvent(int64_t task_id_on_stream, uint32_t user_stream_id);
   bool DispatchRecordWaitEvent(uint32_t user_stream_id, uint32_t memory_stream_id);
 
+  DeviceEventPtr DispatchRecordEvent(uint32_t stream_id);
+  bool DispatchWaitEvent(uint32_t stream_id, const DeviceEventPtr &event);
+
   bool SyncStream(size_t stream_id);
   bool SyncAllStreams();
   bool SyncNotDefaultStreams();
