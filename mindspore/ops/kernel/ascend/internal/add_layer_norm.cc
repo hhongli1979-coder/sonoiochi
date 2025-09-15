@@ -16,7 +16,6 @@
 
 #include "kernel/ascend/internal/add_layer_norm.h"
 
-#include <memory>
 #include "include/runtime/hardware_abstract/kernel_base/kernel.h"
 
 namespace mindspore {

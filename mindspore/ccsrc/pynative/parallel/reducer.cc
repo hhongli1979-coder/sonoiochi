@@ -24,7 +24,6 @@
 #include "runtime/pipeline/pipeline.h"
 #include "pynative/backward/hook/hook_py.h"
 #include "pynative/utils/pynative_utils.h"
-#include "pynative/utils/pynative_execute.h"
 #include "pynative/backward/op_grad/func_grad.h"
 #include "mindspore/ccsrc/pynative/parallel/reducer.h"
 #include "mindspore/ccsrc/pyboost/functions/auto_generate/functions.h"
