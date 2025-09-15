@@ -141,7 +141,8 @@ struct Vec256 {
   }
   static Vec256<T> LoadU(const void *ptr, int64_t count) {
     Vec256 vec;
-    auto cp_ret = memcpy_s(static_cast<void *>(vec.values), count * sizeof(T), ptr, count * sizeof(T));
+    size_t val_count = 32;
+    auto cp_ret = memcpy_s(static_cast<void *>(vec.values), val_count, ptr, count * sizeof(T));
     if (cp_ret != EOK) {
       MS_LOG(ERROR) << "memcpy_s failed. errorno is: " << cp_ret;
     }

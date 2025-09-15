@@ -18,6 +18,9 @@
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_ATOMIC_ADD_H_
 
 #include <cstdint>
+#ifdef _MSC_VER
+#include <windows.h>
+#endif
 
 #include "utils/log_adapter.h"
 
@@ -41,7 +44,7 @@ void AtomicAddTask(T *const address, const T val) {
 #else
 template <typename T, typename U>
 void AtomicAddTask(T *const address, const T val) {
-  *address = (*address) + val;
+  InterlockedAdd(reinterpret_cast<volatile LONG *>(address), val);
 }
 #endif
 
