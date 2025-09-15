@@ -41,6 +41,8 @@
 #include "utils/compile_config.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ccsrc/runtime/graph_scheduler/actor/remote_memory/mem_use_analyzer.h"
+
 namespace mindspore {
 namespace runtime {
 namespace {
@@ -1222,6 +1224,10 @@ void KernelRunner::ExecuteLaunchKernelTask(OpContext<KernelTensor> *const contex
     return;
   }
 
+  MS_LOG(ERROR) << "Enter";
+
+  MemUseAnalyzer::GetInstance().LaunchTaskBefore(this);
+
   // 1. Allocate memory.
   if (!ActorDispatcher::enable_use_trace_memory()) {
     if (!memory_alloc_list_.empty()) {
@@ -1275,6 +1281,9 @@ void KernelRunner::ExecuteLaunchKernelTask(OpContext<KernelTensor> *const contex
     RefreshDeviceTensorCopyStore(context);
   }
 
+  // ToDo: check if current output need swap out
+  MemUseAnalyzer::GetInstance().LaunchTaskAfter(this, device_contexts_[0]);
+
   // 3. Fix ref count.
   if (!ActorDispatcher::enable_use_trace_memory()) {
     if (new_memory_free_list_.size() > 0 && copy_output_kernel_tensors_.empty()) {
@@ -1289,6 +1298,9 @@ void KernelRunner::ExecuteLaunchKernelTaskHP(OpContext<KernelTensor> *const cont
                                          << kernel_->fullname_with_scope();
     return;
   }
+
+  MS_LOG(ERROR) << "Enter";
+  MemUseAnalyzer::GetInstance().LaunchTaskBefore(this);
 
   // 1. Allocate memory.
   if (!ActorDispatcher::enable_use_trace_memory()) {
@@ -1331,6 +1343,9 @@ void KernelRunner::ExecuteLaunchKernelTaskHP(OpContext<KernelTensor> *const cont
   if ((modifiable_ref_input_indexes_.size() != 0) || (modifiable_ref_output_indexes_.size() != 0)) {
     RefreshDeviceTensorCopyStore(context);
   }
+
+  // ToDo: check if current output need swap out
+  MemUseAnalyzer::GetInstance().LaunchTaskAfter(this, device_contexts_[0]);
 
   // 3. Fix ref count.
   if (!ActorDispatcher::enable_use_trace_memory()) {
