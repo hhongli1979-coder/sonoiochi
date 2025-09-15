@@ -93,7 +93,9 @@ def test_pixel_shuffle_static(mode):
     expect_backward = np.ones(input_tensor.shape).astype(np.float32)
 
     loss = 1e-5
-    # assert np.allclose(forward_out.asnumpy(), expect_forward, loss, loss)
+    print("forward_out.asnumpy()", forward_out.asnumpy())
+    print("expect_forward", expect_forward)
+    assert np.allclose(forward_out.asnumpy(), expect_forward, loss, loss)
     assert np.allclose(backward_out.asnumpy(), expect_backward, loss, loss)
 
 
