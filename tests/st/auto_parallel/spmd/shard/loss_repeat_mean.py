@@ -18,8 +18,7 @@ import numpy as np
 import mindspore as ms
 import mindspore.communication.management as D
 from mindspore import nn, Tensor
-from mindspore.parallel import Layout
-from mindspore.parallel.spmd.hsdp.hsdp import hsdp
+from mindspore.parallel import Layout, hsdp
 
 learning_rate = 0.01
 epochs = 2
@@ -114,7 +113,6 @@ def base_case(dp, mp, hsdp_shard_size):
     batch_size = 4
     input_size = 32
     output_size = 2
-    batch_size = 4
 
     x = np.ones([batch_size, input_size]).astype(np.float32)
     standalone_loss, standalone_grads = run_standalone(x, input_size, output_size)
