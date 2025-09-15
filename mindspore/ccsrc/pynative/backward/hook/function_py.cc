@@ -145,9 +145,9 @@ static TensorPtrSet parse_non_differentiable(const FunctionPtr &fptr) {
   return non_diff;
 }
 
-static TensorPtrSet parse_to_save(const FunctionPtr &fptr) {
-  TensorPtrSet to_save_tensors;
-  py::object to_save_obj = fptr->saved_tensors();
+static TensorPtrList parse_to_save(const FunctionPtr &fptr) {
+  TensorPtrList to_save_tensors;
+  py::object to_save_obj = fptr->raw_saved_tensors();
   if (!to_save_obj) {
     return to_save_tensors;
   }
@@ -165,8 +165,9 @@ static TensorPtrSet parse_to_save(const FunctionPtr &fptr) {
       continue;
     }
     auto base_tensor = tensor::ConvertToTensor(elem);
-    to_save_tensors.insert(base_tensor);
+    (void)to_save_tensors.emplace_back(base_tensor);
   }
+  fptr->set_saved_tensors(py::none());
   return to_save_tensors;
 }
 
@@ -200,18 +201,19 @@ void UpdateTensorSetIfNeeded(const std::shared_ptr<FunctionContext> &context, te
 
 void CleanBackwardUnusedTensorDeviceAddress(const std::shared_ptr<FunctionContext> &context) {
   std::unordered_map<tensor::TensorPtr, tensor::TensorPtr> changed;
+  TensorPtrSet save_tensors_set(context->to_save_tensors.begin(), context->to_save_tensors.end());
   for (size_t i = 0; i < context->inputs.size(); i++) {
     if (context->inputs[i]->isa<tensor::Tensor>()) {
-      auto base_tensor = context->inputs[i]->cast<tensor::TensorPtr>();
-      if (context->to_save_tensors.count(base_tensor) == 0) {
+      auto tensor = context->inputs[i]->cast<tensor::TensorPtr>();
+      if (save_tensors_set.count(tensor) == 0) {
         ValuePtr fake_value;
-        if (changed.count(base_tensor) == 0) {
-          fake_value = PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(base_tensor);
-          changed.emplace(base_tensor, fake_value->cast<tensor::TensorPtr>());
+        if (changed.count(tensor) == 0) {
+          fake_value = PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(tensor);
+          changed.emplace(tensor, fake_value->cast<tensor::TensorPtr>());
         } else {
-          fake_value = changed[base_tensor];
+          fake_value = changed[tensor];
         }
-        UpdateTensorSetIfNeeded(context, base_tensor, fake_value->cast<tensor::TensorPtr>());
+        UpdateTensorSetIfNeeded(context, tensor, fake_value->cast<tensor::TensorPtr>());
         context->inputs[i] = fake_value;
         MS_LOG(DEBUG) << "clean input tensor address, index: " << i;
       }
@@ -219,16 +221,16 @@ void CleanBackwardUnusedTensorDeviceAddress(const std::shared_ptr<FunctionContex
   }
   for (size_t i = 0; i < context->flatten_outputs.size(); i++) {
     if (context->flatten_outputs[i]->isa<tensor::Tensor>()) {
-      auto base_tensor = context->flatten_outputs[i]->cast<tensor::TensorPtr>();
-      if (context->to_save_tensors.count(base_tensor) == 0) {
+      auto tensor = context->flatten_outputs[i]->cast<tensor::TensorPtr>();
+      if (save_tensors_set.count(tensor) == 0) {
         ValuePtr fake_value;
-        if (changed.count(base_tensor) == 0) {
-          fake_value = PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(base_tensor);
-          changed.emplace(base_tensor, fake_value->cast<tensor::TensorPtr>());
+        if (changed.count(tensor) == 0) {
+          fake_value = PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(tensor);
+          changed.emplace(tensor, fake_value->cast<tensor::TensorPtr>());
         } else {
-          fake_value = changed[base_tensor];
+          fake_value = changed[tensor];
         }
-        UpdateTensorSetIfNeeded(context, base_tensor, fake_value->cast<tensor::TensorPtr>());
+        UpdateTensorSetIfNeeded(context, tensor, fake_value->cast<tensor::TensorPtr>());
         context->flatten_outputs[i] = fake_value;
         MS_LOG(DEBUG) << "clean output tensor address, index: " << i;
       }
@@ -366,7 +368,7 @@ py::object FunctionBase::apply(const py::object &cls, const py::args &inputs) {
   // Clean device address to reduce the occupation of resources.
   CleanBackwardUnusedTensorDeviceAddress(context);
   // Generate saved nodes， and clear saved tensor.
-  ctx->GenerateSavedNodes(context);
+  ctx->GenerateSavedDatas(context);
 
   const auto &pynative_executor = PyNativeAlgo::Common::GetPyNativeExecutor();
   const auto &forward_executor = pynative_executor->forward_executor();
@@ -385,7 +387,7 @@ py::object FunctionBase::apply(const py::object &cls, const py::args &inputs) {
   return std::move(output_ret);
 }
 
-void FunctionBase::GenerateSavedNodes(const std::shared_ptr<FunctionContext> &ctx) {
+void FunctionBase::GenerateSavedDatas(const std::shared_ptr<FunctionContext> &ctx) {
   if (!saved_tensors_) {
     return;
   }
