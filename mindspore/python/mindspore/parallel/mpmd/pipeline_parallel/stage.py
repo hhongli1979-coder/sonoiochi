@@ -15,10 +15,7 @@
 """pipeline stage"""
 from abc import ABC
 import mindspore as ms
-from mindspore import ops, Tensor, nn, mint
-from mindspore.mint.distributed import isend, irecv, get_global_rank
 from mindspore.parallel.spmd.hsdp.hsdp import HSDPCell
-from ._utils import _RecvInfo
 
 
 class P2PInfo:
@@ -85,7 +82,7 @@ class PipelineStage(ABC):
     as well as P2P communication.
 
     Args:
-        submodule (nn.Cell): Segmented model.
+        submodule (HSDPCell): Segmented model.
         stage_index (int): Stage index of current stage.
         stage_num (int): Total stage number.
         group (str): Group of p2p communication.
@@ -93,7 +90,7 @@ class PipelineStage(ABC):
         recv_info(P2PInfo, optional): Specify Receive information. Default ``None``.
         send_info(P2PInfo, optional): Specify Send information. Default ``None``.
     """
-    def __init__(self, submodule: nn.Cell, stage_index: int, stage_num: int, group: str,
+    def __init__(self, submodule: HSDPCell, stage_index: int, stage_num: int, group: str,
                  has_backward=True, recv_info=None, send_info=None):
         super().__init__()
         if not isinstance(submodule, HSDPCell):
@@ -163,26 +160,31 @@ class PipelineStage(ABC):
             shape = self._communicate_shape(global_rank, shape_dim)
         else:
             shape = recv_info.shape
+        from mindspore import mint
         return mint.empty(shape, dtype=recv_info.dtype)
 
     def _communicate_shape(self, global_rank, shape_dim=None, tensor_send=None):
         if tensor_send is not None:
-            handle = isend(Tensor(tensor_send.shape, dtype=ms.int64), global_rank)
+            from mindspore.mint.distributed import isend
+            handle = isend(ms.Tensor(tensor_send.shape, dtype=ms.int64), global_rank)
             handle.wait()
             return None
-
+        from mindspore import mint
         recv_tensor = mint.empty([shape_dim], dtype=ms.int64)
+        from mindspore.mint.distributed import irecv
         handle = irecv(recv_tensor, global_rank)
         handle.wait()
         return recv_tensor.tolist()
 
     def _communicate_rank(self, global_rank, tensor_send=None):
         if tensor_send is not None:
-            handle = isend(Tensor([tensor_send.ndim], dtype=ms.int64), global_rank)
+            from mindspore.mint.distributed import isend
+            handle = isend(ms.Tensor([tensor_send.ndim], dtype=ms.int64), global_rank)
             handle.wait()
             return None
-
+        from mindspore import mint
         recv_tensor = mint.empty([1], dtype=ms.int64)
+        from mindspore.mint.distributed import irecv
         handle = irecv(recv_tensor, global_rank)
         handle.wait()
         return recv_tensor.tolist()[0]
@@ -211,6 +213,7 @@ class PipelineStage(ABC):
 
     def _prepare_forward_infra(self, microbatches_num):
         """_prepare_forward_infra"""
+        from ._utils import _RecvInfo
         for mbs_index in range(microbatches_num):
             recv_infos = []
             for info in self._recv_info:
@@ -222,6 +225,7 @@ class PipelineStage(ABC):
 
     def _prepare_backward_infra(self, microbatches_num):
         """_prepare_backward_infra"""
+        from ._utils import _RecvInfo
         for mbs_index in range(microbatches_num):
             recv_infos = []
             for info in self._send_info:
@@ -273,6 +277,7 @@ class PipelineStage(ABC):
         """Execute the forward recv operation"""
         if micro_index not in self.args_recv_info.keys():
             return
+        from mindspore.mint.distributed import irecv, get_global_rank
         for recv_info in self.args_recv_info[micro_index]:
             global_rank = get_global_rank(self.pp_group, recv_info.src_stage)
             self._init_recv_buffer(recv_info, global_rank)
@@ -284,6 +289,7 @@ class PipelineStage(ABC):
         if not self._send_info:
             return
         out = self.fwd_outputs_cache.pop(micro_index)
+        from mindspore.mint.distributed import isend, get_global_rank
         for idx, send_info in enumerate(self._send_info):
             dst_stage = self.stage_index + 1 if send_info.dst_stage is None else send_info.dst_stage
             global_rank = get_global_rank(self.pp_group, dst_stage)
@@ -298,6 +304,7 @@ class PipelineStage(ABC):
         """Execute the backward recv operation"""
         if micro_index not in self.grad_recv_info.keys():
             return
+        from mindspore.mint.distributed import irecv, get_global_rank
         for recv_info in self.grad_recv_info[micro_index]:
             src_stage = self.stage_index + 1 if recv_info.src_stage is None else recv_info.src_stage
             global_rank = get_global_rank(self.pp_group, src_stage)
@@ -310,6 +317,7 @@ class PipelineStage(ABC):
         if micro_index not in self.args_recv_info.keys():
             return
         out = self.bwd_cache.pop(micro_index)
+        from mindspore.mint.distributed import isend, get_global_rank
         for idx, info in enumerate(self.args_recv_info[micro_index]):
             global_rank = get_global_rank(self.pp_group, info.src_stage)
             if info.dyn_rank:
@@ -321,12 +329,13 @@ class PipelineStage(ABC):
 
     def _construct_backward_func(self):
         self._backward_func = None
+        from mindspore.ops import GradOperation
         if self.is_first_stage:
-            self._backward_func = ops.GradOperation(get_by_list=True, sens_param=True)(
+            self._backward_func = GradOperation(get_by_list=True, sens_param=True)(
                 self.submodule, self.submodule.trainable_params())
         elif self.is_last_stage:
-            self._backward_func = ops.GradOperation(get_by_list=True, get_all=True, sens_param=False)(
+            self._backward_func = GradOperation(get_by_list=True, get_all=True, sens_param=False)(
                 self.submodule, self.submodule.trainable_params())
         else:
-            self._backward_func = ops.GradOperation(get_by_list=True, get_all=True, sens_param=True)(
+            self._backward_func = GradOperation(get_by_list=True, get_all=True, sens_param=True)(
                 self.submodule, self.submodule.trainable_params())

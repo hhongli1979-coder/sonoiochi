@@ -15,7 +15,6 @@
 """pipeline schedule"""
 from abc import ABC, abstractmethod
 from enum import Enum, auto
-from ._utils import _MicroBatch
 
 
 class MetaStepType(Enum):
@@ -87,6 +86,7 @@ class PipelineScheduleBase(ABC):
         self._kwargs_batch_dim = kwargs_batch_dim
         self._output_concat_dim = output_concat_dim
         self._scale_grads = scale_grads
+        from ._utils import _MicroBatch
         self.split_micro_batch = _MicroBatch(self.micro_batch_num, self._args_batch_dim, self._kwargs_batch_dim)
 
     def split_microbatches(self, args, kwargs):
