@@ -38,6 +38,11 @@ class OPS_API ScalarDiv : public ScalarIntOp {
     if (x % y != 0) {
       MS_LOG(EXCEPTION) << "For operation 'ScalarDiv', the 'x' should be divisible by 'y', but got " << x << "/" << y;
     }
+    int64_t minus_one = -1;
+    if (x == INT64_MIN && y == minus_one) {
+      MS_EXCEPTION(ValueError) << "For operation 'SalarDiv', the denominator can not be -1 when the numerator is "
+                                  "INT64_MIN, or else overflow will occur.";
+    }
     return x / y;
   }
   void UpdateMathInfo() override;
