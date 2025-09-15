@@ -95,8 +95,8 @@ def test_pixel_shuffle_static(mode):
     loss = 1e-5
     print("forward_out.asnumpy()", forward_out.asnumpy())
     print("expect_forward", expect_forward)
-    assert np.allclose(forward_out.asnumpy(), expect_forward, loss, loss)
     assert np.allclose(backward_out.asnumpy(), expect_backward, loss, loss)
+    assert np.allclose(forward_out.asnumpy(), expect_forward, loss, loss)
 
 
 @arg_mark(
