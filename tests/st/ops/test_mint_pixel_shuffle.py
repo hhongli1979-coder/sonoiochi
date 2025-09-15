@@ -101,7 +101,7 @@ def test_pixel_shuffle_static(mode):
           level_mark='level0',
           card_mark='onecard',
           essential_mark='essential')
-def test_pixel_shuffle_static(mode):
+def test_pixel_shuffle_static():
     """
     Feature: PixelShuffle
     Description: test mint.nn.functional.pixel_shuffle
