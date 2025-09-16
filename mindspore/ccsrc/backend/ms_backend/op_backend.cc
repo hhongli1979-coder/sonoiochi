@@ -33,23 +33,8 @@
 
 namespace mindspore::compile {
 namespace {
-#if !defined(__APPLE__)
-bool EnablePyNativeSyncRunning() {
-  bool sync_stream = runtime::RuntimeConf::GetInstance()->launch_blocking();
-  return sync_stream;
-}
-#endif
-
 bool DisableRunOpAsync(const OpCompilerInfoPtr &op_compiler_info, const session::BackendOpRunInfoPtr &op_run_info) {
-#if defined(__APPLE__)
   return true;
-#else
-  return op_run_info->base_op_run_info.has_dynamic_output ||  // Infer output is dynamic.
-         op_compiler_info->need_refresh_abstract_ ||          // Graph output is dynamic after IR Pass. (e.g. Dropout)
-         op_compiler_info->need_erase_ ||                     // Random op cache need to be erased.
-         runtime::OpExecutor::NeedSync() ||                   // Cannot find a wait point before compile graph.
-         EnablePyNativeSyncRunning();                         // context.set_context(pynative_synchronize=True)
-#endif
 }
 
 void WaitTasksFinish() {
