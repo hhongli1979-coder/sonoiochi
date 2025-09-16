@@ -295,13 +295,13 @@ def test_tensor_to_with_numpy_perf():
 def test_empty_tensor():
     x = Tensor([1, 2, 3, 4, 5], dtype=ms.float32)
     y = x[0:0]
-    out1 = x.to("CPU")
+    out1 = y.to("CPU")
     assert "CPU" in out1.device
-    assert out1.asnumpy() == np.array([], dtype=np.float32)
+    assert np.array_equal(out1.asnumpy(), np.array([], dtype=np.float32))
 
-    out2 = x.to(ms.float16)
+    out2 = y.to(ms.float16)
     assert out2.dtype == ms.float16
-    assert out2.asnumpy() == np.array([], dtype=np.float32)
+    assert np.array_equal(out2.asnumpy(), np.array([], dtype=np.float32))
 
 def test_nan_inf():
     x = Tensor(np.full((10, 10), np.inf))
@@ -315,7 +315,7 @@ def test_nan_inf():
     x = Tensor(np.full((10, 10), np.nan))
 
     out3 = x.to("Ascend")
-    assert np.all(np.isnan(out1.asnumpy()))
+    assert np.all(np.isnan(out3.asnumpy()))
 
     out4 = x.to(ms.float16)
     assert np.all(np.isnan(out4.asnumpy()))
