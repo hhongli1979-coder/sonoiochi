@@ -41,8 +41,6 @@ struct CustomContext {
   std::vector<InputType> input_value_grad_type;
   // Custom bprop function
   py::function bprop_fn;
-  // Python inputs for bprop_fn
-  py::object original_inputs;
   // Recompute weight size
   size_t weight_size{0};
   // Whether the cell is recompute cell
@@ -50,18 +48,16 @@ struct CustomContext {
   ~CustomContext() {
     py::gil_scoped_acquire gil_acquire;
     bprop_fn = py::object();
-    original_inputs = py::object();
   }
 };
 
 class CustomBackward : public BackwardNode {
  public:
-  CustomBackward(string name, py::function bprop_fn, py::list bprop_inputs, SavedNodePtr saved_output,
+  CustomBackward(string name, py::function bprop_fn, SavedNodePtr saved_output,
                  const std::vector<TensorMeta> &input_meta, abstract::AbstractBasePtr out_abstract,
                  bool is_recompute = false, size_t output_size = 1)
       : BackwardNode(std::move(name), output_size),
         bprop_fn_(std::move(bprop_fn)),
-        bprop_inputs_(std::move(bprop_inputs)),
         saved_output_(std::move(saved_output)),
         input_meta_(input_meta),
         out_abstract_(std::move(out_abstract)),
@@ -73,7 +69,6 @@ class CustomBackward : public BackwardNode {
 
  private:
   py::function bprop_fn_;
-  py::object bprop_inputs_;
   SavedNodePtr saved_output_;
   std::vector<TensorMeta> input_meta_;
   abstract::AbstractBasePtr out_abstract_;

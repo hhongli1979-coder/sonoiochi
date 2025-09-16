@@ -825,12 +825,11 @@ void CallCustomBprop(const CustomContext &context) {
   auto input_meta = GenerateInputsMeta(flatten_inputs);
   {
     py::gil_scoped_acquire gil;
-    py::list bprop_inputs = context.original_inputs.cast<py::list>();
     SavedNodePtr saved_output = nullptr;
     if (!context.is_recompute) {
       saved_output = SavedNode::ConstructSavedNode(context.output);
     }
-    custom_fn = BackwardNode::Create<CustomBackward>("CellCustomBackward", context.bprop_fn, bprop_inputs, saved_output,
+    custom_fn = BackwardNode::Create<CustomBackward>("CellCustomBackward", context.bprop_fn, saved_output,
                                                      std::move(input_meta), GenerateFlattenAbs(flatten_outputs),
                                                      context.is_recompute, flatten_outputs.size());
   }
