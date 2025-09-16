@@ -620,9 +620,15 @@ bool AbstractDynamicMemPool::DoFreeTensorMem(const DeviceMemPtr &device_addr) {
     auto allocator = it->second.second;
     auto mem_buf = it->second.first;
     auto free_size = mem_buf->size_;
+    MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "[before Free] mem buf addr:" << mem_buf->addr_;
     if (MS_LIKELY(allocator->Free(mem_buf))) {
+      MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "[after Free] mem buf addr:" << mem_buf->addr_
+                                           << " device_addr: " << device_addr
+                                           << " addr: " << addr;
       mem_stat_.used_size_ -= free_size;
       (void)addr_mem_buf_allocators_.erase(it);
+      MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "[exit DoFreeTensorMem] device_addr:" << device_addr
+                                           << " addr: " << addr;
       return true;
     }
     MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "Free tensor failed, allocator->Free ret 0";
