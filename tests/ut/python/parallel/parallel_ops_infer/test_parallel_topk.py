@@ -34,7 +34,7 @@ def test_topk_layout_data_parallel():
     values_layout, indices_layout = op.infer_layout((x_layout,), True)
     expected_map = (1, -1)  # Expected output tensor map
     assert values_layout.to_dict()["tensor_map"] == indices_layout.to_dict()["tensor_map"] == expected_map, \
-        f"Data Parallel with transpose_a test failed. Expected {expected_map}," \
+        f"Data Parallel test failed. Expected {expected_map}," \
         f" got {values_layout.to_dict()['tensor_map']}"
 
 
@@ -55,13 +55,13 @@ def test_topk_layout_tensor_parallel():
     values_layout, indices_layout = op.infer_layout((x_layout,), True)
     expected_map = (0, -1)  # Expected output tensor map
     assert values_layout.to_dict()["tensor_map"] == indices_layout.to_dict()["tensor_map"] == expected_map, \
-        f"Data Parallel with transpose_a test failed. Expected {expected_map}," \
+        f"Tensor Parallel test failed. Expected {expected_map}," \
         f" got {values_layout.to_dict()['tensor_map']}"
 
-def test_topk_layout_tensor_and_data_parallel():
+def test_topk_layout_hybrid_parallel():
     """
-    Feature: TopK tensor parallel
-    Description: Tensor parallel scenario
+    Feature: TopK hybrid parallel
+    Description: Hybrid parallel scenario
     Expectation: Success
     """
     base_device_matrix = (2, 4)
@@ -75,5 +75,5 @@ def test_topk_layout_tensor_and_data_parallel():
     values_layout, indices_layout = op.infer_layout((x_layout,), True)
     expected_map = (1, 0)  # Expected output tensor map
     assert values_layout.to_dict()["tensor_map"] == indices_layout.to_dict()["tensor_map"] == expected_map, \
-        f"Data Parallel with transpose_a test failed. Expected {expected_map}," \
+        f"Hybrid Parallel test failed. Expected {expected_map}," \
         f" got {values_layout.to_dict()['tensor_map']}"
