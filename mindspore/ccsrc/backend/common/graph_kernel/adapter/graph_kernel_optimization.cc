@@ -74,6 +74,7 @@
 #include "backend/common/graph_kernel/shrink_only_shape_needed.h"
 #include "backend/common/graph_kernel/depend_edge_elimination.h"
 #include "backend/common/graph_kernel/add_attr.h"
+#include "backend/common/graph_kernel/reshape_splitter.h"
 #ifdef ENABLE_AKG
 #include "backend/common/graph_kernel/graph_kernel_build.h"
 #endif
@@ -202,6 +203,8 @@ PassManagerPtr GraphKernelOptimizer::Split() const {
   pm->Add(std::make_shared<ShrinkOnlyShapeNeeded>(), OptLevel_1, is_dvm);
   // Split kernel according to costmodel
   pm->Add(std::make_shared<GraphKernelSplitterWithPy>(false), OptLevel_1);
+
+  pm->Add(std::make_shared<ReshapeSplitter>(), OptLevel_1, is_dvm);
   // After Simplify and Splitter, a lot of redundant getitem/maketuple
   // will be exposed, use GetitemTuple Pass to delete them.
   pm->Add(std::make_shared<GetitemTuple>(), OptLevel_1);

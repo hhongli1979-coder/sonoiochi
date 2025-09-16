@@ -38,6 +38,9 @@ class ReachTable : public CircleChecker {
   // Fuse the area `target` and `other`. After that, the `other` area will be discarded.
   void FuseArea(size_t target, size_t other);
 
+  // Dump all the info of reachtable
+  const std::string ToString() const;
+
  private:
   // check the reachability from `from` to `to`
   bool Reachable(size_t from, size_t to) const { return reach_[from][to]; }

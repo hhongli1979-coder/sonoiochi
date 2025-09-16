@@ -32,8 +32,11 @@ class SplitSchemer {
   virtual bool Split(const FuncGraphPtr &func_graph) = 0;
   virtual bool NeedInline(size_t group_id) const;
   const std::vector<AnfNodePtrList> &split_plan() const { return split_plan_; }
+  std::string Dump() const;
 
  protected:
+ // nodes in the list of split plan must be sorted in topological order
+ // the order of lists can be random
   std::vector<AnfNodePtrList> split_plan_;
   std::vector<int> need_inline_;
 };

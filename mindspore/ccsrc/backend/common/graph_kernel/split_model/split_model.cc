@@ -85,6 +85,38 @@ bool ReachTable::HasCircle(const AreaPtr &a, const AreaPtr &b) const {
   return false;
 }
 
+const std::string ReachTable::ToString() const {
+  std::stringstream ss;
+  ss << "Reachability Matrix\n";
+  ss << "    ";
+  for (size_t j = 0; j < size_; ++j) {
+    ss << std::setw(2) << j << " ";
+  }
+  ss << "\n";
+
+  ss << "   ";
+  for (size_t j = 0; j < size_; ++j) {
+    ss << "---";
+  }
+  ss << "\n";
+
+  for (size_t i = 0; i < size_; ++i) {
+    ss << std::setw(2) << i << "| ";
+    for (size_t j = 0; j < size_; ++j) {
+      ss << (reach_[i][j] ? "1" : "0") << "  ";
+    }
+    ss << "\n";
+  }
+
+  ss << "\nAlive areas: { ";
+  for (size_t a : alive_) {
+    ss << a << " ";
+  }
+  ss << "}\n";
+
+  return ss.str();
+}
+
 AreaPtr SplitModel::NewArea(const PrimOpPtr &op, bool is_output) {
   auto new_area = std::make_shared<Area>(cur_area_id_++, op->As<PrimOp>(), is_output, node_area_map_);
   (void)areas_.emplace_back(new_area);
