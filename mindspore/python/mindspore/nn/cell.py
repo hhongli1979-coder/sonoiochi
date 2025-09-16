@@ -1739,12 +1739,8 @@ class Cell(Cell_):
             Object, the result of executing.
         """
         self.compile(*args, **kwargs)
-        new_args = _get_args_for_run(self, args, kwargs, self._has_mutable_args_list, False)
-        if self.jit_config_dict:
-            jit_config_dict = self.jit_config_dict
-        else:
-            jit_config_dict = JitConfig().jit_config_dict
-        _cell_graph_executor._graph_executor.set_jit_config(jit_config_dict)
+        enable_tuple_broaden = False if not hasattr(self, "enable_tuple_broaden") else self.enable_tuple_broaden
+        new_args = _get_args_for_run(enable_tuple_broaden, args, kwargs, self._compile_args)
         return _cell_graph_executor(self, *new_args, phase=self.phase)
 
     def insert_param_to_cell(self, param_name, param, check_name_contain_dot=True):

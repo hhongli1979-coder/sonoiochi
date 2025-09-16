@@ -2031,6 +2031,48 @@ RunningStatus MSBackendBase::Run(BackendGraphId graph_id, const VectorRef &input
   return kRunningSuccess;
 }
 
+std::string MSBackendBase::Dump(BackendGraphId graph_id) {
+  // Fetch the graph compiler info.
+  const auto &graph_iter = actor_to_graph_compiler_info_.find(graph_id);
+  if (graph_iter == actor_to_graph_compiler_info_.end()) {
+    MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Can't find the graph compiler info.";
+  }
+  MS_EXCEPTION_IF_NULL(graph_iter->second);
+
+  std::string out_string =
+    "Print backend graph IR, graph nums: " + std::to_string(graph_iter->second->graphs_.size()) + "\n";
+  for (auto &kernel_graph : graph_iter->second->graphs_) {
+    MS_EXCEPTION_IF_NULL(kernel_graph);
+    out_string += "Kernel graph: " + std::to_string(kernel_graph->graph_id()) + "\n";
+    std::ostringstream out_oss;
+    DumpIR(out_oss, kernel_graph, false, kOff, false);
+    out_string += out_oss.str();
+  }
+
+  return out_string;
+}
+
+std::string MSBackendBase::DumpExecOrder(BackendGraphId graph_id) {
+  // Fetch the graph compiler info.
+  const auto &graph_iter = actor_to_graph_compiler_info_.find(graph_id);
+  if (graph_iter == actor_to_graph_compiler_info_.end()) {
+    MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Can't find the graph compiler info.";
+  }
+  MS_EXCEPTION_IF_NULL(graph_iter->second);
+
+  std::string out_string =
+    "Print backend graph exec order, graph nums: " + std::to_string(graph_iter->second->graphs_.size()) + "\n";
+  for (auto &kernel_graph : graph_iter->second->graphs_) {
+    MS_EXCEPTION_IF_NULL(kernel_graph);
+    out_string += "Kernel graph: " + std::to_string(kernel_graph->graph_id()) + "\n";
+    std::ostringstream out_oss;
+    kernel_graph->PrintGraphExecuteOrder(out_oss);
+    out_string += out_oss.str();
+  }
+
+  return out_string;
+}
+
 void MSBackendBase::UpdateGraphCompilerInfo(const GraphCompilerInfo &graph_compile_info) {
   MS_EXCEPTION_IF_NULL(graph_compile_info.root_func_graph_);
   graph_compile_info.origin_outputs_order_ = FetchOriginOutputOrder(graph_compile_info.root_func_graph_->output());

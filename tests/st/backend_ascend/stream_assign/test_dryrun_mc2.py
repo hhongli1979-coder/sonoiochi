@@ -49,7 +49,7 @@ def run_command(cmd, log_path):
     order = []
     with open(log_path, 'r') as file:
         for line in file:
-            has_exec_order = ('PrintGraphExecuteOrder' in line)
+            has_exec_order = ('OrderIndex' in line)
             has_hccl_op = any(keyword in line for keyword in ['AllGatherMatmul', 'MatmulReduceScatter', 'AllReduce'])
             if has_exec_order and has_hccl_op:
                 order.append(line)

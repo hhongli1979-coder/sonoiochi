@@ -928,11 +928,7 @@ std::vector<CNodePtr> KernelGraph::FindNodeByPrimitive(const std::vector<Primiti
   return result;
 }
 
-void KernelGraph::PrintGraphExecuteOrder() const {
-  if (!(IS_OUTPUT_ON(mindspore::kInfo))) {
-    return;
-  }
-  MS_LOG(INFO) << "Graph " << graph_id_ << " execution order:";
+void KernelGraph::PrintGraphExecuteOrder(std::ostringstream &out_oss) const {
   for (size_t i = 0; i < execution_order_.size(); i++) {
     CNodePtr cur_cnode_ptr = execution_order_[i];
     MS_EXCEPTION_IF_NULL(cur_cnode_ptr);
@@ -972,10 +968,10 @@ void KernelGraph::PrintGraphExecuteOrder() const {
       group_str = ", group[" + common::AnfAlgo::GetNodeAttr<std::string>(cur_cnode_ptr, kAttrGroup) + "]";
     }
 
-    MS_LOG(INFO) << "Index[" << i << "], node name[" << cur_cnode_ptr->fullname_with_scope() << "], logic id["
-                 << AnfAlgo::GetStreamDistinctionLabel(cur_cnode_ptr.get()) << "], stream id["
-                 << AnfAlgo::GetStreamId(cur_cnode_ptr) << "], node info[" << cur_cnode_ptr->DebugString() << "]"
-                 << event_str << label_str << active_stream_str << group_str;
+    out_oss << "OrderIndex[" << i << "], node name[" << cur_cnode_ptr->fullname_with_scope() << "], logic id["
+            << AnfAlgo::GetStreamDistinctionLabel(cur_cnode_ptr.get()) << "], stream id["
+            << AnfAlgo::GetStreamId(cur_cnode_ptr) << "], node info[" << cur_cnode_ptr->DebugString() << "]"
+            << event_str << label_str << active_stream_str << group_str << std::endl;
   }
 }
 

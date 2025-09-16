@@ -22,8 +22,7 @@ def check_comm_order_same(rank_size, log_path, remove_log=True):
         worker_log = "{}/worker_{}.log".format(log_path, rank_id)
         comm_log = "worker_{}_comm.log".format(rank_id)
         ret = os.system(
-            "grep -Po PrintGraphExecuteOrder.* {} | grep All | grep -o 'All[^ ]*-op' &> {}".format(worker_log,
-                                                                                                   comm_log))
+            "grep -Po OrderIndex.* {} | grep All | grep -o 'All[^ ]*-op' &> {}".format(worker_log, comm_log))
         assert ret == 0
         log_files.append(comm_log)
     reference_file = log_files[0]

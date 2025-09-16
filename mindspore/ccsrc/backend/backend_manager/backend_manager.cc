@@ -96,6 +96,8 @@ void BackendManager::Register(const std::string &backend_name, BackendCreator &&
 }
 
 void BackendManager::Clear() {
+  arg_lists_.clear();
+
   for (size_t i = 0; i < kInvalidBackend; i++) {
     if (backends_[i] != nullptr) {
       backends_[i]->Clear();
@@ -119,6 +121,13 @@ std::pair<BackendType, BackendGraphId> BackendManager::Build(const FuncGraphPtr 
   auto backend = GetOrCreateBackend(backend_type);
   MS_EXCEPTION_IF_NULL(backend);
   auto graph_id = backend->Build(func_graph, backend_jit_config);
+
+  // Cache the arg list.
+  if (arg_lists_.count({backend_type, graph_id}) == 0) {
+    VectorRef arg_list;
+    arg_lists_[{backend_type, graph_id}] = arg_list;
+  }
+
   MS_LOG(INFO) << "Backend build graph, backend name: " << backend_name << ", backend type: " << backend_type
                << ", backend graph id: " << graph_id;
   return {backend_type, graph_id};
@@ -130,6 +139,20 @@ RunningStatus BackendManager::Run(BackendType backend_type, BackendGraphId graph
   MS_EXCEPTION_IF_NULL(backend);
   MS_LOG(INFO) << "Backend run graph: " << graph_id << ", backend type: " << backend_type;
   return backend->Run(graph_id, inputs, outputs);
+}
+
+std::string BackendManager::Dump(BackendType backend_type, BackendGraphId graph_id) {
+  auto backend = backends_[backend_type];
+  MS_EXCEPTION_IF_NULL(backend);
+  MS_LOG(INFO) << "Dump graph: " << graph_id << ", backend type: " << backend_type;
+  return backend->Dump(graph_id);
+}
+
+std::string BackendManager::DumpExecOrder(BackendType backend_type, BackendGraphId graph_id) {
+  auto backend = backends_[backend_type];
+  MS_EXCEPTION_IF_NULL(backend);
+  MS_LOG(INFO) << "Dump exec order: " << graph_id << ", backend type: " << backend_type;
+  return backend->DumpExecOrder(graph_id);
 }
 
 string BackendManager::ExportIR(const FuncGraphPtr &anf_graph, const std::string &file_name, bool is_save_to_file,
