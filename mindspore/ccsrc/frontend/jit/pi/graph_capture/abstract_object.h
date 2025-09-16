@@ -134,6 +134,7 @@ class AbstractObjectBase {
   static AObject *MakeAObject(Type real_type) { return MakeAObject(real_type, nullptr, nullptr); }
   static auto MakeResource() { return Resource(); }
   static AObject *TryConvertDynamicLengthSequence(const abstract::AbstractBasePtr &abstract);
+  static AObject *MakeGetAttrProxy(AObject *obj, const std::string &name);
 
   static AObject *MakeFunction(const std::vector<AObject *> &args, const py::object &globals, int oparg);
 
@@ -204,6 +205,23 @@ class AbstractObject : public AbstractObjectBase {
  protected:
   py::object value_;
   std::unordered_map<std::string, AObject *> attrs_;  // cache
+};
+
+class GetAttrProxy : public AbstractObject {
+ public:
+  GetAttrProxy(AObject *obj, const std::string &name)
+      : AbstractObject(kTypeAnyValue, py::object()), obj_(obj), name_(name) {}
+  virtual ~GetAttrProxy() {}
+
+  static GetAttrProxy *Create(AObject *obj, const std::string &name);
+
+  AObject *obj() const { return obj_; }
+  const std::string &name() const { return name_; }
+  std::string ToString() const override;
+
+ private:
+  AObject *obj_;
+  std::string name_;
 };
 
 class AbstractString : public AbstractObject {

@@ -790,9 +790,11 @@ bool FuncGraphBuilder::GetInputNodesAndAbstracts(const ValuePtr &callable_value,
   input_abs_list->reserve(inputs_abstract_wrapper.size());
 
   (void)input_node_list->emplace_back(NewValueNode(callable_value));
-  for (const auto &input_wrapper : inputs_abstract_wrapper) {
+  for (size_t i = 0; i < inputs_abstract_wrapper.size(); ++i) {
+    const auto &input_wrapper = inputs_abstract_wrapper[i];
     if (input_wrapper == nullptr) {
-      MS_LOG(INFO) << "The input python object of " << callable_value->ToString() << ", is NULL";
+      MS_LOG(INFO) << "The inputs[" << i << "] of callable " << callable_value->ToString()
+                   << " has no abstract wrapper";
       return false;
     }
     auto node = FindOrCreateNodeByWrapper(input_wrapper);
