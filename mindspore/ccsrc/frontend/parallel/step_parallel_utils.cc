@@ -3974,5 +3974,66 @@ bool StringToInt(std::string *str, int64_t *value) {
   }
   return true;
 }
+
+py::object CastToPyLayout(const LayoutPy &layout) {
+  const auto &dev_matrix = layout.get_device_matrix();
+  const auto &alias_name = layout.get_alias_name();
+  const auto &rank_list = layout.get_rank_list();
+  const auto &dev_matrix_py = py::cast(dev_matrix);
+  const auto &alias_name_py = py::cast(alias_name);
+  py::object rank_list_py = rank_list.empty() ? py::none() : py::cast(rank_list);
+  const std::string layout_module = "mindspore.parallel.shard";
+  const std::string layout_class = "Layout";
+  const auto &layout_class_py = python_adapter::GetPyClass(layout_module, layout_class);
+  auto layout_py = layout_class_py(dev_matrix_py, alias_name_py, rank_list_py);
+  const auto &tensor_map = layout.get_tensor_map();
+  py::list tensor_map_py;
+  for (const auto &ele : tensor_map) {
+    auto ele_py = ele.size() == 1 ? py::cast(ele.front()) : py::cast(ele);
+    tensor_map_py.append(ele_py);
+  }
+  return layout_py(tensor_map_py);
+}
+
+LayoutPy CastToLayoutPy(const py::object &layout) {
+  const auto &device_shape_py = layout.attr("_device_shape");
+  const auto &device_shape = device_shape_py.cast<std::vector<DeviceDim>>();
+  const auto &alias_name_py = layout.attr("_alias_name");
+  const auto &alias_name = device_shape_py.cast<std::vector<std::string>>();
+  const auto &rank_list_py = layout.attr("_rank_list");
+  const auto &rank_list = rank_list_py.cast<std::vector<RankDim>>();
+  const auto &tensor_map_py = layout.attr("_tensor_map");
+  std::vector<std::vector<TensorDim>> tensor_map;
+  if (!py::isinstance<py::tuple>(tensor_map_py)) {
+    MS_LOG(EXCEPTION) << "CastToLayoutPy: Layout's _tensor_map is not a tuple.";
+  }
+  py::tuple tensor_map_tuple = py::cast<py::tuple>(tensor_map_py);
+  for (size_t i = 0; i < tensor_map_tuple.size(); i++) {
+    const auto &tensor_map_ele = tensor_map_tuple[i];
+    std::vector<TensorDim> ele;
+    if (py::isinstance<py::tuple>(tensor_map_ele)) {
+      ele = tensor_map_ele.cast<std::vector<TensorDim>>();
+    } else {
+      ele.push_back(tensor_map_ele.cast<TensorDim>());
+    }
+    tensor_map.push_back(ele);
+  }
+  LayoutPy layout_py(device_shape, alias_name, rank_list);
+  layout_py.set_tensor_map(tensor_map);
+  return layout_py;
+}
+
+ValuePtr LayoutPyToValuePtr(const LayoutPy &layout) {
+  const auto &dev_matrix = layout.get_device_matrix();
+  const auto &alias_name = layout.get_alias_name();
+  const auto &rank_list = layout.get_rank_list();
+  const auto &tensor_map = layout.get_tensor_map();
+  auto dev_matrix_value = MakeValue(dev_matrix);
+  auto alias_name_value = MakeValue(alias_name);
+  auto rank_list_value = MakeValue(rank_list);
+  auto tensor_map_value = MakeValue(tensor_map);
+  std::vector<ValuePtr> value_vec = {dev_matrix_value, alias_name_value, rank_list_value, tensor_map_value};
+  return std::make_shared<ValueTuple>(value_vec);
+}
 }  // namespace parallel
 }  // namespace mindspore

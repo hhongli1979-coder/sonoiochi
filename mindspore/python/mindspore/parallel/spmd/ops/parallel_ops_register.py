@@ -40,3 +40,18 @@ def get_distributed_op(op_name):
     """
     global _DISTRIBUTED_OPS
     return _DISTRIBUTED_OPS.get(op_name, None)
+
+def get_distributed_op_infer_layout(op_name):
+    """
+    Get distributed operator's infer_layout implementation by operator name.
+
+    Args:
+        op_name (str): Name of the operator
+
+    Returns:
+        object: Distributed operator's infer layout func or None if not found
+    """
+    op = get_distributed_op(op_name)
+    if op is not None:
+        return op.infer_layout
+    return None
