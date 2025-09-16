@@ -26,7 +26,7 @@
 #include <list>
 
 #include "atb/atb_infer.h"
-#include "ms_extension/pynative/pyboost_extension.h"
+#include "pyboost/custom/pyboost_extension.h"
 
 #define CHECK_ATB_RET(op, st, func)                                                                                 \
   do {                                                                                                              \
