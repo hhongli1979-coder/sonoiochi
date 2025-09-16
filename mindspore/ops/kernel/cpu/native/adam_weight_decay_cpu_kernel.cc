@@ -134,8 +134,10 @@ bool AdamWeightDecayCpuKernelMod::Launch(const std::vector<kernel::KernelTensor 
   }
   if (dtype_ == kNumberTypeFloat32) {
     LaunchAdamWeightDecayNnacl(inputs, outputs);
+    MS_LOG(ERROR) << ">>>>>> adam fp32";
   } else if (dtype_ == kNumberTypeFloat16) {
     LaunchAdamWeightDecay<float16>(inputs, outputs);
+    MS_LOG(ERROR) << ">>>>>> adam fp16";
   } else {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dtype of 'var' must be Float16 or Float32, but got "
                       << TypeIdToType(dtype_)->ToString();
