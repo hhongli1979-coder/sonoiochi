@@ -18,6 +18,8 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "kernel/framework_utils.h"
+#include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
+#include "plugin/res_manager/ascend/symbol_interface/acl_uvm_symbol.h"
 
 namespace mindspore {
 namespace kernel {
@@ -59,7 +61,19 @@ bool ReshapeExtKernel::Launch(const std::vector<KernelTensor *> &inputs, const s
   if (inputs[kIndex0]->size() == 0) {
     return true;
   }
-
+  if (common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "1") {
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    memManagedLocation device_loc = {0, device_id};
+    auto uvm_copy_status = CALL_ASCEND_API(halUvmMemcpyAsync, outputs[0]->device_ptr(), inputs[0]->device_ptr(),
+                                           inputs[0]->size(), device_loc, device_loc, stream_ptr);
+    if (uvm_copy_status != ACL_SUCCESS) {
+      MS_LOG(ERROR) << "ReshapeExt Launch and call halUvmMemcpyAsync failed, ret = 0x" << uvm_copy_status;
+      return false;
+    }
+    return true;
+  }
   auto status =
     aclrtMemcpyAsync(outputs[kIndex0]->device_ptr(), outputs[kIndex0]->size(), inputs[kIndex0]->device_ptr(),
                      inputs[kIndex0]->size(), ACL_MEMCPY_DEVICE_TO_DEVICE, stream_ptr);
@@ -67,7 +81,6 @@ bool ReshapeExtKernel::Launch(const std::vector<KernelTensor *> &inputs, const s
     MS_LOG(ERROR) << "Launch failed. kernel: " << kernel_name_ << ", call aclrtMemcpyAsync failed, ret = 0x" << status;
     return false;
   }
-
   return true;
 }
 }  // namespace kernel

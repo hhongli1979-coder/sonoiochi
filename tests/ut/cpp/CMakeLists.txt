@@ -191,6 +191,8 @@ file(GLOB_RECURSE MINDSPORE_ASCEND_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/plugin/res_manager/ascend/hal_manager/ascend_error_manager.cc"
         "../../../mindspore/ccsrc/plugin/res_manager/ascend/mem_manager/ascend_two_pointer_mem_adapter.cc"
         "../../../mindspore/ccsrc/plugin/res_manager/ascend/mem_manager/ascend_vmm_adapter.cc"
+        "../../../mindspore/ccsrc/plugin/res_manager/ascend/mem_manager/ascend_remote_mem_adapter.cc"
+        "../../../mindspore/ccsrc/plugin/res_manager/ascend/mem_manager/ascend_uvm_interface.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/kernel_select_ascend.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/lic_manager.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/profiling/*.cc"
@@ -257,6 +259,8 @@ list(REMOVE_ITEM MINDSPORE_ASCEND_SRC_LIST
         "../../../mindspore/ccsrc/plugin/device/ascend/kernel/hccl/hcom_receive.cc")
 
 add_library(_ut_mindspore_obj STATIC ${MINDSPORE_SRC_LIST})
+target_link_directories(_ut_mindspore_obj PRIVATE /usr/lib/)
+target_link_libraries(_ut_mindspore_obj PRIVATE uvm)
 target_link_libraries(_ut_mindspore_obj PRIVATE mindspore_ms_backend mindspore_core _c_dataengine proto_input
         mindspore_common mindspore_ops_kernel_common mindspore_backend_manager mindspore_hardware
         mindspore_profiler mindspore_backend_common)
