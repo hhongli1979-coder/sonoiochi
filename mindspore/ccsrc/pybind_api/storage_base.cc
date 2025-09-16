@@ -27,6 +27,7 @@
 #include "pynative/utils/pynative_utils.h"
 #include "mindspore/ccsrc/pyboost/functions/auto_generate/functions.h"
 #include "mindspore/ccsrc/pyboost/functions/auto_grad_guard.h"
+#include "mindspore/core/include/utils/stream_guard.h"
 
 namespace mindspore {
 namespace {
@@ -39,7 +40,7 @@ device::DeviceAddressPtr CreateTempDeviceAddress(const device::DeviceAddressPtr 
   auto new_device_address = device_context->device_res_manager_->CreateDeviceAddress(
     device_address->GetMutablePtr(), device_address->size(), shape,
     kernel::GetFormatFromStrToEnum(device_address->format()), kNumberTypeUInt8,
-    device::GetDeviceNameByType(device_address->GetDeviceType()), device_address->stream_id());
+    device::GetDeviceNameByType(device_address->GetDeviceType()), CurrentStream::id());
   new_device_address->set_from_mem_pool(false);
   return new_device_address;
 }
@@ -93,13 +94,14 @@ void StorageBase::InplaceReSize(int64_t size) {
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "ResizeStorage", "ResizeStorage", "");
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "ResizeStorage", memory::mem_pool::MemType::kOther, size,
                                                  device_data_.get());
-  device_ptr = host_context->device_res_manager_->AllocateMemory(size, device_data_->stream_id());
+  device_ptr = host_context->device_res_manager_->AllocateMemory(size, CurrentStream::id());
   if (!device_ptr) {
     return;
   }
   device_data_->set_ptr(device_ptr);
   device_data_->set_from_mem_pool(true);
   device_data_->SetSize(size);
+  device_data_->set_stream_id(CurrentStream::id());
 }
 
 int64_t StorageBase::NBytes() const {
@@ -121,6 +123,12 @@ void StorageBase::InplaceCopy(const StorageBasePtr &src, bool non_blocking) {
       auto dst_tensor = tensor::from_spec(kNumberTypeUInt8, dst_shape, device::DeviceType::kNone);
       dst_tensor->set_device_address(dst);
       auto non_blocking_value = std::make_shared<mindspore::BoolImm>(non_blocking);
+      // Fix inplace_copy. In recompute task, the rng state will be set, which cause the device_target to be cpu,
+      // then the inplace_copy operator will not be dispatched Ascend. So reset the device_target of OpStatus here.
+      if (device::IsAscendDeviceType(src_tensor->device_address()->GetDeviceType()) ||
+          device::IsAscendDeviceType(dst_tensor->device_address()->GetDeviceType())) {
+        kernel::pyboost::OpRunStatus::Get().set_run_info(kernel::pyboost::OpStatus(true, device::DeviceType::kAscend));
+      }
       kernel::pyboost::inplace_copy(dst_tensor, src_tensor, non_blocking_value);
       (void)kernel::pyboost::OpRunStatus::Get().GetLastOp();
     }));

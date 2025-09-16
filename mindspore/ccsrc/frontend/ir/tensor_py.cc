@@ -485,7 +485,6 @@ void MemCopyFromCacheToHost(void *hashmap_addr, void *host_addr, void *cache_add
 void TensorPybind::FlushFromCache(const Tensor &tensor) {
   py::gil_scoped_release gil_release;
   tensor::TensorPtr cpu_tensor = tensor.cpu();
-
   if (cpu_tensor->cache_enable()) {
     MS_LOG(INFO) << cpu_tensor->ToString() << " is cache enable.";
     auto hashmap_tensor_ptr = cpu_tensor->hashmap_tensor_ptr();
@@ -872,6 +871,10 @@ bool TensorPybind::SharedMemory(const TensorPtr &tensor) {
   auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
     {device::GetDeviceTypeByName(device_name), device_id});
   auto shared_mem_allocator = device_context->device_res_manager_->shared_mem_allocator();
+  if (shared_mem_allocator == nullptr) {
+    MS_LOG(ERROR) << "Shared memory allocator is null!";
+    return false;
+  }
 
   if (!device_address) {
     MS_LOG(WARNING) << "Tensor does not have a device address, creation failed";
