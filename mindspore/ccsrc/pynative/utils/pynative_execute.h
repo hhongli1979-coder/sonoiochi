@@ -101,7 +101,7 @@ class PYNATIVE_EXPORT PyNativeExecutor : public std::enable_shared_from_this<PyN
   void SetSavedTensorHookDisableErrorMessage(std::optional<std::string> error_msg);
   bool DisableFrontendAndBpropPipeline();
   void EnableFrontendAndBpropPipeline();
-
+  int64_t CurrentAutoDiffEngineId();
  private:
   PyNativeExecutor() = default;
   static std::shared_ptr<PyNativeExecutor> executor_;
