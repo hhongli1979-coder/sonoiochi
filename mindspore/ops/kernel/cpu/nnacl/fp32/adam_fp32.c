@@ -163,8 +163,8 @@ int AdamWeightDecayFp32(float *var, float *m, float *v, float lr, float beta1, f
 
   // remaining
   for (; c1 < end; c1++) {
-    m[c1] += beta1 * m[c1] + (1.0f - beta1) * gradient[c1];
-    v[c1] += beta2 * v[c1] + (1.0f - beta2) * gradient[c1] * gradient[c1];
+    m[c1] = beta1 * m[c1] + (1.0f - beta1) * gradient[c1];
+    v[c1] = beta2 * v[c1] + (1.0f - beta2) * gradient[c1] * gradient[c1];
     var[c1] -= lr * (m[c1] / (sqrt(v[c1]) + epsilon) + decay * var[c1]);
   }
   return NNACL_OK;
