@@ -8,6 +8,7 @@ inplace_copy:
     non_blocking:
       dtype: bool
       default: False
+  device_check: False
   args_signature:
     rw_write: input
   returns:

@@ -229,13 +229,28 @@ class FunctionsGenerator(BaseGenerator):
         create_op_str = self.create_aclnn_op_template.replace(class_name=op_proto.op_class.name)
         if getattr(op_proto.op_dispatch, 'internal_op_ascend') != 'None':
             create_op_str = self.create_internal_op_template.replace(class_name=op_proto.op_class.name)
+        check_inputs_str = self._get_check_inputs_str(op_proto)
         return self.FUNCTION_BODY_TEMPLATE.replace(op_name=op_proto.op_name,
                                                    class_name=op_proto.op_class.name,
+                                                   check_inputs=check_inputs_str,
                                                    create_op=create_op_str,
                                                    input_args=input_args,
                                                    clone_func=clone_func_str,
                                                    input_args_with_type=input_args_with_type,
                                                    return_type=return_type_str)
+
+
+    def _get_check_inputs_str(self, op_proto):
+        check_inputs = ""
+        if not op_proto.device_check:
+            check_inputs += ".NoDeviceCheck()\n"
+        for op_arg in op_proto.op_args:
+            if op_arg.arg_dtype == "tensor":
+                check_inputs += f".AddInput({op_arg.arg_name})\n"
+            elif op_arg.arg_dtype == "tuple[tensor]" or op_arg.arg_dtype == "list[tensor]":
+                check_inputs += f".AddInputs({op_arg.arg_name})\n"
+        return check_inputs
+
 
     def _get_input_args(self, op_proto, has_type):
         """

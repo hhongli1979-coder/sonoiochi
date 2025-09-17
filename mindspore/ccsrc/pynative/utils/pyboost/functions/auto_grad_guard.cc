@@ -39,6 +39,11 @@ void OpRunStatus::HeterBarrier(device::DeviceType device) {
     runtime::Pipeline::Get().WaitAll();
   }
 }
+
+bool DisableAutoH2D() {
+  static bool disable = common::GetEnv("MS_DEV_DISABLE_AUTO_H2D") == "1";
+  return disable;
+}
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

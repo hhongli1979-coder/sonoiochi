@@ -20,7 +20,9 @@
 #include <string>
 #include <utility>
 #include <memory>
+#include "ir/tensor.h"
 #include "ir/device_type.h"
+#include "utils/device_manager_conf.h"
 #include "utils/ms_utils.h"
 #include "include/backend/visible.h"
 
@@ -96,6 +98,71 @@ class PYBOOST_API IsSafeViewGuard {
  private:
   bool origin_is_safe_view_{true};
 };
+
+class PYBOOST_API DeviceChecker {
+ public:
+  DeviceChecker() = default;
+  inline DeviceChecker &AddInput(const tensor::TensorPtr &input) {
+    // todo: SOURCE_TYPE check.
+    auto incoming_device = input->device_type();
+    if (device_ == device::DeviceType::kUnknown) {
+      device_ = incoming_device;
+    } else if (device_ != incoming_device) {
+      if (check_on_) {
+        MS_LOG(EXCEPTION) << "Input device should be same, but got at least 2 device type:"
+                          << device::GetDeviceNameByType(device_) << " and "
+                          << device::GetDeviceNameByType(incoming_device);
+      } else if (incoming_device > device_) {
+        device_ = incoming_device;
+      }
+    }
+    return *this;
+  }
+
+  inline DeviceChecker &AddInput(const std::optional<tensor::TensorPtr> &input) {
+    if (input.has_value()) {
+      AddInput(input.value());
+    }
+    return *this;
+  }
+
+  inline DeviceChecker &AddInputs(const ValueTuplePtr &inputs) {
+    const auto &values = inputs->value();
+    for (const auto &value : values) {
+      if (value->isa<tensor::Tensor>()) {
+        auto tensor = value->cast<tensor::TensorPtr>();
+        AddInput(tensor);
+      }
+    }
+    return *this;
+  }
+
+  inline DeviceChecker &AddInputs(const std::optional<ValueTuplePtr> &inputs) {
+    if (inputs.has_value()) {
+      AddInputs(inputs.value());
+    }
+    return *this;
+  }
+
+  inline device::DeviceType Device() const {
+    if (device_ != device::DeviceType::kUnknown) {
+      return device_;
+    }
+    // No input tensor
+    return DeviceManagerConf::GetInstance()->device_type();
+  }
+
+  inline DeviceChecker &NoDeviceCheck() {
+    check_on_ = false;
+    return *this;
+  }
+
+ private:
+  device::DeviceType device_{device::DeviceType::kUnknown};
+  bool check_on_{true};
+};
+
+bool DisableAutoH2D();
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
