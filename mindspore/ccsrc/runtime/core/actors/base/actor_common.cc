@@ -22,6 +22,8 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
 #include "include/runtime/hardware_abstract/kernel_base/device_tensor_store.h"
+#include "tools/error_handler/error_config.h"
+#include "tools/error_handler/error_handler.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
 #include "include/common/utils/anfalgo.h"
@@ -64,19 +66,23 @@ bool IsSuperKernelActor(const AnfNodePtr &node, const KernelGraphPtr &kernel_gra
 }
 
 bool IsRunningFailed(const OpContext<KernelTensor> *context) {
-  if (UCEException::IsEnableUCE() || UCEException::GetInstance().enable_arf()) {
-    if (UCEException::GetInstance().get_force_stop_flag() && !UCEException::GetInstance().get_has_throw_error()) {
+  if (mindspore::tools::TftConfig::GetInstance()->IsEnableUCE() ||
+      mindspore::tools::TftConfig::GetInstance()->IsEnableHCCE() ||
+      mindspore::tools::TftConfig::GetInstance()->IsEnableARF()) {
+    if (mindspore::tools::ErrorHandler::GetInstance().GetForceStopFlag() &&
+        !mindspore::tools::ErrorHandler::GetInstance().HasThrownError()) {
       if (context->error_info_.empty()) {
         const_cast<OpContext<KernelTensor> *>(context)->error_info_ =
-          std::string(UCEException::GetInstance().GetForceStopErrorMsg());
-        MS_LOG(EXCEPTION) << UCEException::GetInstance().GetForceStopErrorMsg();
+          std::string(mindspore::tools::ErrorHandler::GetInstance().GetForceStopErrorMsg());
+        MS_LOG(EXCEPTION) << mindspore::tools::ErrorHandler::GetInstance().GetForceStopErrorMsg();
       }
     }
-    if (UCEException::GetInstance().get_uce_flag() && !UCEException::GetInstance().get_has_throw_error()) {
+    if (mindspore::tools::ErrorHandler::GetInstance().GetUceFlag() &&
+        !mindspore::tools::ErrorHandler::GetInstance().HasThrownError()) {
       if (context->error_info_.empty()) {
         const_cast<OpContext<KernelTensor> *>(context)->error_info_ =
-          std::string(UCEException::GetInstance().GetUceErrorMsg());
-        MS_LOG(EXCEPTION) << UCEException::GetInstance().GetUceErrorMsg();
+          std::string(mindspore::tools::ErrorHandler::GetInstance().GetUceErrorMsg());
+        MS_LOG(EXCEPTION) << mindspore::tools::ErrorHandler::GetInstance().GetUceErrorMsg();
       }
     }
   }
@@ -1067,7 +1073,7 @@ void AllocMemAndCopyForParameter(size_t outer_index, size_t inner_index, tensor:
     }
   }
 
-  auto skip_h2d = UCEException::GetInstance().is_reboot_node();
+  auto skip_h2d = mindspore::tools::ErrorHandler::GetInstance().IsRebootNode();
   if (skip_h2d && graph_parameter_store->GetPositionWeight(outer_index)) {
     return;
   }

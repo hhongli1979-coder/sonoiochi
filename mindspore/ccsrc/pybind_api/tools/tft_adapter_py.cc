@@ -197,7 +197,7 @@ void FinalizeCommunication() {
 
 void RebuildHcclWorldGroup() {
   MS_LOG(WARNING) << "Try to rebuild hccl world group communication";
-  UCEException::GetInstance().set_rebuild_group_flag(true);
+  mindspore::tools::ErrorHandler::GetInstance().SetRebuildGroupFlag(true);
   auto ranks = distributed::collective::CollectiveManager::instance()->GetGroupRanks(kHcclWorldGroup);
   auto ret = distributed::collective::CollectiveManager::instance()->CreateCommunicationGroup(kHcclWorldGroup, ranks);
   if (!ret) {
@@ -209,7 +209,7 @@ void RebuildHcclWorldGroup() {
 void RebuildSubCommunication() {
   // rebuild sub comm
   MS_LOG(WARNING) << "Try to rebuild sub communication";
-  UCEException::GetInstance().set_rebuild_group_flag(true);
+  mindspore::tools::ErrorHandler::GetInstance().SetRebuildGroupFlag(true);
   auto group_info = distributed::collective::CollectiveManager::instance()->get_group_info();
   for (const auto &item : group_info) {
     if (item.first == kHcclWorldGroup) {
@@ -225,32 +225,33 @@ void RebuildSubCommunication() {
     MS_LOG(DEBUG) << "Wait all group init ok";
   }
   MS_LOG(WARNING) << "All group init done";
-  UCEException::GetInstance().set_force_stop_flag(false);
-  UCEException::GetInstance().clear_uce_error();
-  UCEException::GetInstance().set_rootinfo_clean_flag(false);
+  mindspore::tools::ErrorHandler::GetInstance().SetForceStopFlag(false);
+  mindspore::tools::ErrorHandler::GetInstance().ClearUCEError();
+  mindspore::tools::ErrorHandler::GetInstance().SetRootinfoCleanFlag(false);
   MS_LOG(WARNING) << "Rebuild communication end";
 }
-bool IsRebootNode() { return UCEException::GetInstance().is_reboot_node(); }
+bool IsRebootNode() { return mindspore::tools::ErrorHandler::GetInstance().IsRebootNode(); }
 
 void SetIsRebootNode(bool is_reboot) {
   MS_LOG(WARNING) << "Set is reboot node flag: " << is_reboot;
-  UCEException::GetInstance().set_reboot_node(is_reboot);
+  mindspore::tools::ErrorHandler::GetInstance().SetRebootNode(is_reboot);
 }
 
 void SetIsArf(bool is_arf) {
   MS_LOG(WARNING) << "Set is arf flag: " << is_arf;
-  UCEException::GetInstance().set_is_arf(is_arf);
+  mindspore::tools::ErrorHandler::GetInstance().SetIsArf(is_arf);
   if (!is_arf) {
     // reset reboot node flag when reset arf flag at train step end
-    UCEException::GetInstance().set_reboot_node(false);
-    UCEException::GetInstance().set_rebuild_group_flag(false);
+    mindspore::tools::ErrorHandler::GetInstance().SetRebootNode(false);
+    mindspore::tools::ErrorHandler::GetInstance().SetRebuildGroupFlag(false);
   }
 }
 
-bool GetIsArf() { return UCEException::GetInstance().is_arf(); }
+bool GetIsArf() { return mindspore::tools::ErrorHandler::GetInstance().IsArf(); }
 
 void CleanRootInfo() {
-  if (!UCEException::GetInstance().need_clean_rootinfo() || UCEException::GetInstance().check_rootinfo_clean_flag()) {
+  if (!mindspore::tools::TftConfig::GetInstance()->IsEnableRsc() ||
+      mindspore::tools::ErrorHandler::GetInstance().GetRootinfoCleanFlag()) {
     return;
   }
   MS_LOG(WARNING) << "Start clean unique id";
@@ -258,7 +259,7 @@ void CleanRootInfo() {
   for (const auto &item : group_info) {
     distributed::collective::CollectiveManager::instance()->ClearUniqueID(item.first);
   }
-  UCEException::GetInstance().set_rootinfo_clean_flag(true);
+  mindspore::tools::ErrorHandler::GetInstance().SetRootinfoCleanFlag(true);
   MS_LOG(WARNING) << "End clean unique id";
 }
 

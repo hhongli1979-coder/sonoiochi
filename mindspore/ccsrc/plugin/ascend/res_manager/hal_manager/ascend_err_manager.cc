@@ -19,6 +19,8 @@
 #include <map>
 #include "acl/acl_rt.h"
 #include "acl/error_codes/rt_error_codes.h"
+#include "tools/error_handler/error_config.h"
+#include "tools/error_handler/error_handler.h"
 #include "utils/log_adapter.h"
 #include "plugin/ascend/res_manager/symbol_interface/acl_base_symbol.h"
 #include "plugin/ascend/res_manager/symbol_interface/acl_rt_symbol.h"
@@ -141,19 +143,21 @@ void ErrorManagerAdapter::TaskExceptionCallback(aclrtExceptionInfo *task_fail_in
   auto tid = CALL_ASCEND_API(aclrtGetThreadIdFromExceptionInfo, task_fail_info);
   auto aclrt_get_last_error = mindspore::device::ascend::aclrtGetLastError_;
   auto acl_get_recent_err_msg = mindspore::device::ascend::aclGetRecentErrMsg_;
-  if ((UCEException::IsEnableUCE() || UCEException::IsEnableHCCE()) && aclrt_get_last_error != nullptr) {
+  if ((mindspore::tools::TftConfig::GetInstance()->IsEnableUCE() ||
+       mindspore::tools::TftConfig::GetInstance()->IsEnableHCCE()) &&
+      aclrt_get_last_error != nullptr) {
     auto last_error = aclrt_get_last_error(ACL_RT_THREAD_LEVEL);
     auto error_type = GetErrorType(last_error);
-    UCEException::GetInstance().ProcessUceError(
-      mindspore::FuncInfo{FILE_NAME, __LINE__, __FUNCTION__, "Run task failed"}, last_error, acl_get_recent_err_msg,
-      error_type);
+    mindspore::tools::ErrorHandler::GetInstance().ProcessError(
+      mindspore::tools::FuncInfo{FILE_NAME, __LINE__, __FUNCTION__, "Run task failed"}, last_error,
+      acl_get_recent_err_msg, error_type);
   }
-  if (UCEException::GetInstance().enable_arf()) {
+  if (mindspore::tools::TftConfig::GetInstance()->IsEnableARF()) {
     if (aclrt_get_last_error != nullptr) {
       auto rt_error = aclrt_get_last_error(ACL_RT_THREAD_LEVEL);
       MS_LOG(ERROR) << "Run task failed, error rt code [" << rt_error << "].";
       if (rt_error == ACL_ERROR_RT_DEVICE_TASK_ABORT) {
-        UCEException::GetInstance().set_force_stop_flag(true);
+        mindspore::tools::ErrorHandler::GetInstance().SetForceStopFlag(true);
         MS_LOG(ERROR) << "ForceStopError occurs, wait to catch.";
       }
     }

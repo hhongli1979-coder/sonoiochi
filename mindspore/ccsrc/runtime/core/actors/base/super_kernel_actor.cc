@@ -2130,7 +2130,7 @@ bool SuperKernelActor::IsHighPerfModeAtComp() {
     recorder_aid_ != nullptr,
     EnableExecuteOrderDump(),
     device::tracker::MemTrackerManager::GetInstance().IsEnabled(),
-    UCEException::IsEnableUCE(),
+    mindspore::tools::TftConfig::GetInstance()->IsEnableUCE(),  // TODO(fanrui): 这里是否会受图编译模式参数的变量的影响
     mindspore::runtime::RuntimeConf::GetInstance()->launch_blocking(),
     common::GetEnv("MS_ENABLE_CKPT_D2H_ASYNC") == "1",
     memory::mem_pool::IsNeedProfilieMemoryLog(),
