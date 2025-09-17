@@ -155,6 +155,32 @@ void UpdateDataNodeDeviceAddressSize(const AnfNodePtr &input_node, const TensorP
                << device_address_size;
   device_address->SetSize(device_address_size);
 }
+
+struct CoptTensorParams {
+  const AnfNodePtr &backend_node;
+  const AnfNodePtr &front_node;
+  const KernelTensorPtr &node_kernel_tensor;
+  DeviceAddressPtr *host_tensor_address;
+  DeviceAddressPtr *device_tensor;
+  OpContext<KernelTensor> *const context;
+  std::shared_ptr<KernelTensor> *host_kernel_tensor;
+  GraphExecutionStrategy real_strategy;
+  std::set<AnfNode *> *address_modified_input_nodes;
+
+  CoptTensorParams(const AnfNodePtr &backend, const AnfNodePtr &front, const KernelTensorPtr &node_tensor,
+                   DeviceAddressPtr *host_address, DeviceAddressPtr *dev_tensor, OpContext<KernelTensor> *const ctx,
+                   std::shared_ptr<KernelTensor> *host_tensor, GraphExecutionStrategy strategy,
+                   std::set<AnfNode *> *modified_nodes)
+      : backend_node(backend),
+        front_node(front),
+        node_kernel_tensor(node_tensor),
+        host_tensor_address(host_address),
+        device_tensor(dev_tensor),
+        context(ctx),
+        host_kernel_tensor(host_tensor),
+        real_strategy(strategy),
+        address_modified_input_nodes(modified_nodes) {}
+};
 }  // namespace
 
 std::atomic<size_t> DataPrepareActor::execution_count_ = 0;
@@ -895,18 +921,15 @@ void DataPrepareActor::PrepareDataForValueNode(const ValueNodePtr &node, const A
   }
 }
 
-void CopyHostTensorToDeviceTensor(const AnfNodePtr &backend_node, const AnfNodePtr &front_node,
-                                  const KernelTensorPtr &node_kernel_tensor, DeviceAddressPtr host_tensor_address,
-                                  DeviceAddressPtr device_tensor, OpContext<KernelTensor> *const context,
-                                  std::shared_ptr<KernelTensor> host_kernel_tensor, GraphExecutionStrategy strategy,
-                                  std::set<AnfNode *> address_modified_input_nodes) {
-  MS_EXCEPTION_IF_NULL(backend_node);
-  MS_EXCEPTION_IF_NULL(front_node);
-  MS_EXCEPTION_IF_NULL(context);
-  MS_EXCEPTION_IF_NULL(node_kernel_tensor);
-  MS_EXCEPTION_IF_NULL(host_tensor_address);
-  MS_EXCEPTION_IF_NULL(device_tensor);
-  MS_EXCEPTION_IF_NULL(host_kernel_tensor);
+void CopyHostTensorToDeviceTensor(CoptTensorParams *params) {
+  MS_EXCEPTION_IF_NULL(params->backend_node);
+  MS_EXCEPTION_IF_NULL(params->front_node);
+  MS_EXCEPTION_IF_NULL(params->context);
+  MS_EXCEPTION_IF_NULL(params->node_kernel_tensor);
+  MS_EXCEPTION_IF_NULL(params->host_tensor_address);
+  MS_EXCEPTION_IF_NULL(params->device_tensor);
+  MS_EXCEPTION_IF_NULL(params->host_kernel_tensor);
+  MS_EXCEPTION_IF_NULL(params->address_modified_input_nodes);
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -917,34 +940,35 @@ void CopyHostTensorToDeviceTensor(const AnfNodePtr &backend_node, const AnfNodeP
   MS_EXCEPTION_IF_NULL(host_context);
   MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
 
-  if (host_tensor_address->GetDeviceType() != device_tensor->GetDeviceType()) {
-    MS_LOG(INFO) << "The device type is not equal, host tensor type:" << host_tensor_address->GetDeviceType()
-                 << ", device tensor type:" << device_tensor->GetDeviceType();
+  if ((*params->host_tensor_address)->GetDeviceType() != (*params->device_tensor)->GetDeviceType()) {
+    MS_LOG(INFO) << "The device type is not equal, host tensor type:" << (*params->host_tensor_address)->GetDeviceType()
+                 << ", device tensor type:" << (*params->device_tensor)->GetDeviceType();
     // The fake heterogeneous scenario.
-    if (DeviceTensorStore::GetInstance().Fetch(front_node.get()).size() == 1) {
+    if (DeviceTensorStore::GetInstance().Fetch(params->front_node.get()).size() == 1) {
       MS_LOG(ERROR) << "Deprecated code is called. Execution aborted.";
-      std::abort();
+      return;
     }
-  } else if (host_tensor_address != device_tensor) {
+  } else if ((*params->host_tensor_address) != (*params->device_tensor)) {
     // In the scenario of training + inference , the device address of the weight node can not be changed when
     // multi-graphs sink mode is set.
-    if (node_kernel_tensor->is_ptr_persisted() ||
-        !AnfAlgo::IsEquivalentFormat(kernel::GetFormatFromStrToEnum(host_tensor_address->format()),
-                                     kernel::GetFormatFromStrToEnum(device_tensor->format()))) {
-      if ((device_tensor->GetPtr() == nullptr) &&
-          (!host_context->device_res_manager_->AllocateMemory(device_tensor.get(), kDefaultStreamIndex))) {
-        SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(strategy, *context, backend_node->fullname_with_scope(),
-                                                    device_tensor->GetSize());
+    if (params->node_kernel_tensor->is_ptr_persisted() ||
+        !AnfAlgo::IsEquivalentFormat(kernel::GetFormatFromStrToEnum((*params->host_tensor_address)->format()),
+                                     kernel::GetFormatFromStrToEnum((*params->device_tensor)->format()))) {
+      if (((*params->device_tensor)->GetPtr() == nullptr) &&
+          (!host_context->device_res_manager_->AllocateMemory((*params->device_tensor).get(), kDefaultStreamIndex))) {
+        SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(params->real_strategy, *(params->context),
+                                                    params->backend_node->fullname_with_scope(),
+                                                    (*params->device_tensor)->GetSize());
       }
       if (!host_context->device_res_manager_->SyncAllStreams() ||
-          !SyncCopy(device_tensor, host_tensor_address, kDefaultStreamIndex)) {
+          !SyncCopy((*params->device_tensor), (*params->host_tensor_address), kDefaultStreamIndex)) {
         std::string error_info = "Sync data error.";
-        SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy, (*context), error_info);
+        SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(params->real_strategy, *(params->context), error_info);
       }
-      host_tensor_address = device_tensor;
+      (*params->host_tensor_address) = (*params->device_tensor);
     } else {
-      (void)address_modified_input_nodes.insert(backend_node.get());
-      host_kernel_tensor->set_flag(node_kernel_tensor->flag());
+      (void)(*params->address_modified_input_nodes).insert(params->backend_node.get());
+      (*params->host_kernel_tensor)->set_flag(params->node_kernel_tensor->flag());
     }
   }
 }
@@ -1004,8 +1028,10 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
     }
     MS_EXCEPTION_IF_NULL(host_tensor_address);
 
-    CopyHostTensorToDeviceTensor(backend_node, front_node, node_kernel_tensor, host_tensor_address, device_tensor,
-                                 context, host_kernel_tensor, real_strategy_, address_modified_input_nodes_);
+    CoptTensorParams copy_tensor_param(backend_node, front_node, node_kernel_tensor, &host_tensor_address,
+                                       &device_tensor, context, &host_kernel_tensor, real_strategy_,
+                                       &address_modified_input_nodes_);
+    CopyHostTensorToDeviceTensor(&copy_tensor_param);
   }
   // Maybe the same host_tensor_address corresponds to the different front_node in shared weight scene,
   // so need update the device tensor store always.
