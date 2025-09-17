@@ -19,7 +19,7 @@ def test_distribute_on_1dmesh():
     Expectation: Run success.
     '''
     case_name = "test_distribute_on_1dmesh"
-    master_port = 116677
+    master_port = 11667
     run_case(case_name, master_port)
 
 @arg_mark(plat_marks=["platform_ascend910b"], level_mark="level0", card_mark="allcards", essential_mark="unessential")
@@ -30,5 +30,5 @@ def test_distribute_on_2dmesh():
     Expectation: Run success.
     '''
     case_name = "test_distribute_on_2dmesh"
-    master_port = 116677
+    master_port = 11668
     run_case(case_name, master_port)
