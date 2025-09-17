@@ -29,12 +29,14 @@
 
 #include "include/runtime/hardware_abstract/kernel_base/kernel.h"
 #include "include/runtime/hardware_abstract/kernel_base/ms_factory.h"
-#include "kernel/cpu/cpu_kernel_mod.h"
+#include "plugin/device/cpu/kernel/cpu_kernel_mod.h"
+#include "include/backend/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
 #include "include/runtime/hardware_abstract/kernel_base/common_utils.h"
 #include "ir/anf.h"
 #include "actor/actormgr.h"
 #include "include/common/thread_pool.h"
-#include "kernel/cpu/utils/visible.h"
+#include "include/backend/visible.h"
 
 using mindspore::kernel::Address;
 using mindspore::kernel::AddressPtr;
@@ -137,7 +139,7 @@ struct ParallelSearchInfo {
   size_t max_pow{6};
 };
 
-class OPS_HOST_API NativeCpuKernelMod : public CpuKernelMod {
+class BACKEND_EXPORT NativeCpuKernelMod : public CpuKernelMod {
  public:
   NativeCpuKernelMod() = default;
   ~NativeCpuKernelMod() override = default;
@@ -176,7 +178,7 @@ class OPS_HOST_API NativeCpuKernelMod : public CpuKernelMod {
   inline static mindspore::HashMap<std::string, std::vector<KernelAttr>> support_map_;
 };
 
-class CpuKernelFunc {
+class BACKEND_EXPORT CpuKernelFunc {
  public:
   CpuKernelFunc() = default;
   virtual ~CpuKernelFunc() = default;
@@ -208,7 +210,7 @@ class CpuKernelFunc {
   ParallelSearchInfo parallel_search_info_;
 };
 
-class CPUKernelUtils {
+class BACKEND_EXPORT CPUKernelUtils {
  public:
   static void ExpandDimsTo4(ShapeVector *shape);
   static size_t CalcOffset(const ShapeVector &shape, size_t dim0, size_t dim1, size_t dim2, size_t dim3);
@@ -246,7 +248,7 @@ class CPUKernelUtils {
   }
 };
 
-class BroadcastIterator {
+class BACKEND_EXPORT BroadcastIterator {
  public:
   BroadcastIterator(ShapeVector input_shape_a, ShapeVector input_shape_b, ShapeVector output_shape);
   virtual ~BroadcastIterator() = default;
@@ -271,11 +273,11 @@ class BroadcastIterator {
   int output_dimension_{0};
 };
 
-void GetBroadCastIndex(const std::vector<size_t> &unaligned_input_shape, const std::vector<size_t> &output_shape,
-                       std::vector<size_t> *index_list);
+void BACKEND_EXPORT GetBroadCastIndex(const std::vector<size_t> &unaligned_input_shape,
+                                      const std::vector<size_t> &output_shape, std::vector<size_t> *index_list);
 
 // Broadcast for multi_inputs and single output
-class MultipleBroadcastIterator {
+class BACKEND_EXPORT MultipleBroadcastIterator {
  public:
   using shape_info = ShapeVector;
   MultipleBroadcastIterator(std::vector<shape_info> multi_inputs, shape_info output_shape);
@@ -297,7 +299,7 @@ class MultipleBroadcastIterator {
   int output_dimension_{0};
 };
 
-class TransposeIterator {
+class BACKEND_EXPORT TransposeIterator {
  public:
   TransposeIterator(ShapeVector output_shape, std::vector<size_t> axes, const ShapeVector &input_shape);
   virtual ~TransposeIterator() = default;
@@ -315,15 +317,16 @@ class TransposeIterator {
   size_t pos_{0};
 };
 
-OPS_HOST_API ActorThreadPool *GetActorMgrInnerThreadPool();
-void ParallelLaunch(const CTask &task, size_t count, float block_size = 128.0, Content content = nullptr,
-                    ThreadPool *pool = nullptr);
-void ParallelLaunch(const std::vector<common::Task> &tasks, Content content = nullptr, ThreadPool *pool = nullptr);
-void ParallelLaunchAutoSearch(const CTask &task, size_t count, Content content,
-                              ParallelSearchInfo *parallel_search_info, ThreadPool *pool = nullptr);
+BACKEND_EXPORT ActorThreadPool *GetActorMgrInnerThreadPool();
+void BACKEND_EXPORT ParallelLaunch(const CTask &task, size_t count, float block_size = 128.0, Content content = nullptr,
+                                   ThreadPool *pool = nullptr);
+void BACKEND_EXPORT ParallelLaunch(const std::vector<common::Task> &tasks, Content content = nullptr,
+                                   ThreadPool *pool = nullptr);
+void BACKEND_EXPORT ParallelLaunchAutoSearch(const CTask &task, size_t count, Content content,
+                                             ParallelSearchInfo *parallel_search_info, ThreadPool *pool = nullptr);
 
 // Deal with pytorch style axis iteration, to iterate every value on specific axis
-class AxisIterator {
+class BACKEND_EXPORT AxisIterator {
  public:
   AxisIterator() = default;
   virtual ~AxisIterator() = default;
@@ -352,7 +355,7 @@ class AxisIterator {
 };
 
 template <size_t Ndim>
-class NdTensorIterator {
+class BACKEND_EXPORT NdTensorIterator {
  public:
   template <typename... Indexes>
   NdTensorIterator(int64_t first_dim, Indexes... rest_dims)
@@ -403,7 +406,7 @@ class NdTensorIterator {
   const std::array<int64_t, Ndim> dims_;
   const int64_t size_;
 };
-int Sign(float x);
+int BACKEND_EXPORT Sign(float x);
 }  // namespace kernel
 }  // namespace mindspore
 
