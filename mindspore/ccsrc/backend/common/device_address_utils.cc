@@ -50,7 +50,7 @@
 #include "mindspore/core/include/ir/tensor_new.h"
 #include "utils/stream_guard.h"
 #include "utils/log_adapter.h"
-#include "include/runtime/utils/dispatch/dispatch_env.h"
+#include "include/runtime/utils/dispatch/dispatch.h"
 
 namespace mindspore {
 using tensor::TensorPtr;
@@ -870,13 +870,10 @@ KernelTensorPtr DeviceAddressUtils::CloneEmptyKernelTensor(const KernelTensorPtr
 }
 
 void CheckAutoH2D(const DeviceContext *device_context, const tensor::TensorPtr &tensor) {
-  if (!EnableDispatch()) {
-    return;
-  }
   auto addr = tensor->device_address();
   auto device_address = std::static_pointer_cast<device::DeviceAddress>(addr);
   if (device_address->GetDeviceType() != device_context->GetDeviceType()) {
-    MS_LOG(WARNING) << "[Dispatch]The tensor device address type is " << device_address->GetDeviceType()
+    MS_LOG(WARNING) << "The tensor device address type is " << device_address->GetDeviceType()
                     << ". Need to call Tensor.to first";
   }
 }
@@ -923,6 +920,10 @@ void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_co
                       << "You need to call Tensor.init_data before using this Tensor. "
                       << "For more detail with 'Tensor', Please refer to "
                       << "https://www.mindspore.cn/docs/zh-CN/master/api_python/mindspore/mindspore.Tensor.html";
+  }
+
+  if (EnableDispatch()) {
+    CheckAutoH2D(device_context, tensor);
   }
 
   auto tensor_address = std::static_pointer_cast<device::DeviceAddress>(addr);

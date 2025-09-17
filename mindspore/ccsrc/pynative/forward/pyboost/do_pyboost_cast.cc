@@ -17,10 +17,9 @@
 #include "pynative/forward/pyboost/do_pyboost_cast.h"
 #include "pynative/backward/grad_utils.h"
 #include "pynative/utils/pyboost/functions/auto_generate/functions.h"
-#include "pynative/utils/pyboost/functions/auto_grad_guard.h"
 #include "mindspore/ccsrc/pynative/utils/pyboost/auto_generate/cast.h"
 #include "include/utils/pynative/common_utils.h"
-#include "include/runtime/utils/dispatch/dispatch_env.h"
+#include "include/runtime/utils/dispatch/dispatch.h"
 
 namespace mindspore {
 namespace pynative {
@@ -44,14 +43,13 @@ tensor::TensorPtr PyBoostCastOperation::DoAutoCast(const PyboostOpRunInfoPtr &op
                                                    const tensor::TensorPtr &t) const {
   if (op_run_info->source_type[index] != ops::OP_DTYPE::DT_BEGIN) {
     if (!EnableDispatch()) {
-      MS_LOG(DEBUG) << "[Dispatch]Try cast Source tensor: " << t->ToString();
+      MS_LOG(DEBUG) << "Try cast Source tensor: " << t->ToString();
       auto dst_tensor = CastUtils::TensorToDstDtypeValue(t, dst_type.first);
-      MS_LOG(DEBUG) << "[Dispatch]Cast to dst tensor: " << dst_tensor->ToString() << " without dispatching cast op";
+      MS_LOG(DEBUG) << "Cast to dst tensor: " << dst_tensor->ToString() << " without dispatching cast op";
       return dst_tensor;
     }
   }
   auto type_id64 = std::make_shared<Int64Imm>(static_cast<int64_t>(dst_type.first));
-  kernel::pyboost::RequireGradGuard require_grad(op_run_info->requires_grad);
   return kernel::pyboost::cast(t, type_id64);
 }
 

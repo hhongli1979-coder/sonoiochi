@@ -233,7 +233,7 @@ class FunctionsGenerator(BaseGenerator):
         if getattr(op_proto.op_dispatch, 'internal_op_ascend') != 'None':
             create_op_str = self.create_internal_op_template.replace(class_name=op_proto.op_class.name)
 
-        function_body = self.FUNCTION_BODY_TEMPLATE.replace(op_name=op_proto.op_name,
+        functoion_body = self.FUNCTION_BODY_TEMPLATE.replace(op_name=op_proto.op_name,
                                                    class_name=op_proto.op_class.name,
                                                    create_op=create_op_str,
                                                    input_args=input_args,
@@ -241,12 +241,17 @@ class FunctionsGenerator(BaseGenerator):
                                                    input_args_with_type=input_args_with_type,
                                                    return_type=return_type_str)
 
+        if op_proto.composite:
+            # only generate function with grad.
+            # The function wrapper is written by developer.
+            return functoion_body
+
         function_body_wrapper \
             = self.FUNCTION_BODY_WRAPPER_TEMPLATE.replace(op_name=op_proto.op_name,
                                                           input_args=input_args,
                                                           input_args_with_type=input_args_with_type,
                                                           return_type=return_type_str)
-        return function_body + function_body_wrapper
+        return functoion_body + function_body_wrapper
 
 
     def _get_input_args(self, op_proto, has_type):

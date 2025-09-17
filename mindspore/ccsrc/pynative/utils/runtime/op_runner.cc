@@ -46,7 +46,7 @@
 #include "pynative/utils/runtime/ir_converter.h"
 #include "mindspore/ops/op_def/framework_op_name.h"
 #include "utils/stream_guard.h"
-#include "include/runtime/utils/dispatch/dispatch_env.h"
+#include "include/runtime/utils/dispatch/dispatch.h"
 using mindspore::profiler::ProfilerManager;
 using EdgePtr = mindspore::pynative::EdgePtr;
 
@@ -72,7 +72,9 @@ void UpdateInputTensorFromDevice(const std::vector<AnfNodePtr> &input_nodes,
     // node_address can't be null
     MS_EXCEPTION_IF_NULL(node_address);
     MS_EXCEPTION_IF_NULL(device_context);
-
+    if (EnableDispatch()) {
+      CheckAutoH2D(device_context, tensor);
+    }
     if (tensor_address != nullptr) {
       if (tensor_address->GetDeviceType() != device_context->GetDeviceType() ||
           tensor_address->format() != node_address->format()) {
