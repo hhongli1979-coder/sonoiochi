@@ -37,7 +37,6 @@ class CPU_EXPORT CPUMemoryManager : public MemoryManager {
   void ResetDynamicMemory() override;
 
   void *StaticMemMalloc(size_t mem_size);
-  void MemFree(void *ptr);
 
   void *MallocMemFromMemPool(size_t size, bool from_persistent_mem, bool need_recycle = false,
                              uint32_t stream_id = kDefaultStreamIndex) override {
