@@ -892,6 +892,7 @@ void RebaseVariable(const OpGradInfoPtr &op_grad_info, const BackwardNodePtr &fu
 }
 
 void UpdateNextEdges(const BackwardNodePtr &grad_node, const ValuePtrList &inputs) {
+  MS_LOG(DEBUG) << "python stack " << GetPythonStackStr();
   MS_LOG(DEBUG) << "Get input size " << inputs.size();
   std::vector<Edge> next_edges(inputs.size());
   for (size_t i = 0; i < inputs.size(); ++i) {
