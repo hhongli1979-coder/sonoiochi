@@ -56,11 +56,12 @@ REG_BPROP_BUILDER("CopyToDevice").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib)
   return {dout, ib->OutZeros(depend_nodes), ib->OutZeros(sync)};
 });
 
-REG_BPROP_BUILDER("CopyToRemote").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("CopyToRemote").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   auto depend_nodes = ib->GetInput(i1);
   auto sync = ib->GetInput(i2);
-  auto dout = ib->GetInput(i4);
-  return {dout, ib->OutZeros(depend_nodes), ib->OutZeros(sync)};
+  auto param = ib->GetInput(i3);
+  auto dout = ib->GetInput(i5);
+  return {dout, ib->OutZeros(depend_nodes), ib->OutZeros(sync), ib->OutZeros(param)};
 });
 
 REG_BPROP_BUILDER("ToRemote").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {

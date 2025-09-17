@@ -53,16 +53,25 @@ bool CopyToRemoteKernel::Launch(const std::vector<KernelTensor *> &inputs, const
   }
   const auto input = inputs[0];
   MS_EXCEPTION_IF_NULL(input);
-  const auto output = outputs[0];
+  auto param = inputs[kIndex3];
+  const auto output = (param->dtype_id() == kMetaTypeNone) ? outputs[0] : param;
   MS_EXCEPTION_IF_NULL(output);
   MS_EXCEPTION_IF_NULL(input->device_address());
   MS_EXCEPTION_IF_NULL(output->device_address());
   const auto input_device = input->device_address()->GetDeviceType();
   const auto output_device = output->device_address()->GetDeviceType();
   if (input_device != device::DeviceType::kAscend || output_device != device::DeviceType::kCPU) {
-    MS_LOG(EXCEPTION) << "For Primitive '" << kernel_name_
-                      << "', the device type of the first input and output must be Ascend(2) and CPU(1)."
-                      << "But got input device type: " << input_device << ", output device type: " << output_device;
+    MS_LOG(WARNING) << "For Primitive '" << kernel_name_
+                    << "', the device type of the first input and output must be Ascend(2) and CPU(1)."
+                    << "But got input device type: " << input_device << ", output device type: " << output_device;
+    auto output_address = output->device_address();
+    auto input_address = input->device_address();
+    output_address->set_pointer_ref_count(input_address->pointer_ref_count());
+    output_address->IncreaseNewRefCount("CopyToRemote");
+    if (input_address->GetTensorStorageInfo() != nullptr) {
+      output_address->set_tensor_storage_info(input_address->GetTensorStorageInfo());
+    }
+    return true;
   }
 
   // Get input ptr.
@@ -75,7 +84,7 @@ bool CopyToRemoteKernel::Launch(const std::vector<KernelTensor *> &inputs, const
   const auto output_device_ptr = output->device_ptr();
   MS_EXCEPTION_IF_NULL(output_device_ptr);
   const auto size = input->size();
-  auto sync = device::ascend::ConvertKernelTensor<bool>(inputs[inputs.size() - 1]);
+  auto sync = device::ascend::ConvertKernelTensor<bool>(inputs[kIndex2]);
   const auto mem_cpy_status = CALL_ASCEND_API(aclrtMemcpyAsync, output_device_ptr, size, input_device_ptr, size,
                                               ACL_MEMCPY_DEVICE_TO_HOST, stream_ptr);
   if (mem_cpy_status != ACL_SUCCESS) {
