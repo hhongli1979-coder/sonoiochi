@@ -181,12 +181,7 @@ if(ENABLE_CPU)
     COMPONENT mindspore
   )
   install(
-    TARGETS mindspore_cpu
-    DESTINATION ${INSTALL_LIB_DIR}
-    COMPONENT mindspore
-  )
-  install(
-    TARGETS mindspore_ops_cpu
+    TARGETS mindspore_ops_host
     DESTINATION ${INSTALL_PLUGIN_DIR}
     COMPONENT mindspore
   )
