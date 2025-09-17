@@ -1,5 +1,5 @@
-mindspore.dataset
-=================
+mindspore.dataset.loading
+===========================
 
 .. automodule:: mindspore.dataset
 

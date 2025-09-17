@@ -1,5 +1,5 @@
-mindspore.dataset
-==================
+mindspore.dataset.loading
+============================
 
 MindSpore的核心数据加载模块是Dataset，是一种基于Pipeline设计的 `数据引擎 <https://www.mindspore.cn/docs/zh-CN/master/features/data_engine.html>`_ 。
 
