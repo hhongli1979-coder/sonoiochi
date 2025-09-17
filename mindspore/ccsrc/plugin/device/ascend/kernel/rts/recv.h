@@ -35,6 +35,11 @@ class RecvKernel : public RtKernel {
  private:
   uint32_t event_id_{0};
   aclrtEvent event_{nullptr};
+  bool show_time_{false};
+  std::string show_scope_{};
+  std::string show_debug_string_{};
+  std::string show_abstract_{};
+  std::string show_before_execution_{};
 };
 
 MS_REG_RTKERNEL(streamrecv, RecvKernel);

@@ -64,7 +64,8 @@ class AclStreamAssign {
                     DeviceResManager *device_res_manager);
   void CreateEvent(const NotNull<KernelGraphPtr> &kernel_graph);
   std::pair<CNodePtr, CNodePtr> CreateSendReceive(const NotNull<KernelGraphPtr> &kernel_graph,
-                                                  uint32_t record_stream_id, uint32_t wait_stream_id);
+                                                  uint32_t record_stream_id, uint32_t wait_stream_id,
+                                                  const AnfNodePtr &node);
 
  private:
   AclStreamAssign() = default;
@@ -79,7 +80,8 @@ class AclStreamAssign {
   void UpdateEventsToExecutionOrder(const NotNull<KernelGraphPtr> &kernel_graph,
                                     const mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> &send_after_node,
                                     const mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> &recv_before_node,
-                                    const mindspore::HashMap<AnfNodePtr, std::set<size_t>> &producer_streams);
+                                    const mindspore::HashMap<AnfNodePtr, std::set<size_t>> &producer_streams,
+                                    const mindspore::HashMap<AnfNodePtr, std::set<AnfNodePtr>> &producer_nodesf);
 
   void UpdateGPTOEventsToExecutionOrder(
     const NotNull<KernelGraphPtr> &kernel_graph,
@@ -88,7 +90,8 @@ class AclStreamAssign {
   void GenEventsForParallelOp(const NotNull<KernelGraphPtr> &kernel_graph,
                               mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_send,
                               mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv,
-                              mindspore::HashMap<AnfNodePtr, std::set<size_t>> *producer_streams);
+                              mindspore::HashMap<AnfNodePtr, std::set<size_t>> *producer_streams,
+                              mindspore::HashMap<AnfNodePtr, std::set<AnfNodePtr>> *producer_nodes);
 
   void InsertEventForNonTaskSink(
     const NotNull<KernelGraphPtr> &kernel_graph,
@@ -98,7 +101,8 @@ class AclStreamAssign {
                               const NodeIoExecInfoPtr &io_exec_info,
                               mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_send,
                               mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv,
-                              mindspore::HashMap<AnfNodePtr, std::set<size_t>> *producer_streams);
+                              mindspore::HashMap<AnfNodePtr, std::set<size_t>> *producer_streams,
+                              mindspore::HashMap<AnfNodePtr, std::set<AnfNodePtr>> *producer_nodes);
 
   void InsertEventsForOutputs(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr &kernel,
                               const NodeIoExecInfoPtr &io_exec_info,
@@ -118,7 +122,7 @@ class AclStreamAssign {
   void AddBoundarySendRecvKernel(const NotNull<KernelGraphPtr> &kernel_graph, uint32_t record_stream_id,
                                  uint32_t wait_stream_id, std::vector<CNodePtr> *exec_order,
                                  std::map<size_t, std::set<size_t>> *no_event_streams, CNodePtr pre_cnode = nullptr,
-                                 CNodePtr next_cnode = nullptr);
+                                 CNodePtr next_cnode = nullptr, const AnfNodePtr &show_node = nullptr);
   void AddDelayedSendRecvKernel(const NotNull<mindspore::KernelGraphPtr> &kernel_graph, const CNodePtr &kernel,
                                 size_t exec_idx, uint32_t record_stream_id,
                                 const std::vector<CNodePtr> &origin_exec_order, std::vector<CNodePtr> *exec_order,

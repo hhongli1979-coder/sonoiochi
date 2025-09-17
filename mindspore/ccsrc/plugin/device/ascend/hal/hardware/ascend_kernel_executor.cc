@@ -1614,21 +1614,26 @@ void AddEventToRemoteMemoryOps(const KernelGraphPtr &kernel_graph) {
     if (IsPrimitiveCNode(node, prim::kPrimCopyToDevice)) {
       auto process_stream_id = 0;
       auto wait_stream_id = AnfAlgo::GetStreamId(node);
+
+      auto data_node = node->cast<CNodePtr>()->input(1);
       const auto &send_recv_pair =
-        AclStreamAssign::GetInstance().CreateSendReceive(NOT_NULL(kernel_graph), process_stream_id, wait_stream_id);
+        AclStreamAssign::GetInstance().CreateSendReceive(NOT_NULL(kernel_graph), process_stream_id, wait_stream_id,
+                                                         data_node);
       (void)new_execution_order.emplace_back(send_recv_pair.first);
       (void)new_execution_order.emplace_back(send_recv_pair.second);
       (void)new_execution_order.emplace_back(node);
     } else if (IsPrimitiveCNode(node, prim::kPrimCopyToRemote)) {
       auto process_stream_id = AnfAlgo::GetStreamId(node);
       auto wait_stream_id = 0;
-      const auto &send_recv_pair =
-        AclStreamAssign::GetInstance().CreateSendReceive(NOT_NULL(kernel_graph), process_stream_id, wait_stream_id);
-      (void)new_execution_order.emplace_back(node);
-      (void)new_execution_order.emplace_back(send_recv_pair.first);
 
       auto cnode = node->cast<CNodePtr>();
       auto data_node = cnode->input(1);
+      const auto &send_recv_pair = AclStreamAssign::GetInstance().CreateSendReceive(NOT_NULL(kernel_graph),
+                                                                                    process_stream_id,
+                                                                                    wait_stream_id, data_node);
+      (void)new_execution_order.emplace_back(node);
+      (void)new_execution_order.emplace_back(send_recv_pair.first);
+
       auto data_node_with_index = KernelWithIndex{data_node, 0};
       auto data_node_users_iter = std::find_if(all_node_users.begin(), all_node_users.end(),
                                                [&data_node_with_index](const auto &e) {
