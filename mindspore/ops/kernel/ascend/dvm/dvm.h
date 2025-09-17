@@ -74,6 +74,8 @@ enum BinaryOpType {
 
 enum ReduceOpType {
   kSum = 0,
+  kMax,
+  kMin,
   kReduceOpEnd,
 };
 
@@ -84,14 +86,25 @@ enum KernelType {
   kStaticMix,
   kDynMix,
   kStaticStages,
+  kHccl,
+  kCommPipe,
   kEager,
+  kSchStage,
   kKernelTypelEnd,
+};
+
+enum MetaStageType {
+  kMetaVector = 0,
+  kMetaCube,
+  kMetaHccl,
+  kMetaEnd,
 };
 
 class NDObject;
 class VKernel;
-class MsProfHelper;
+class MsprofHelper;
 class Communicator;
+class StageNode;
 
 struct ShapeRef {
   ShapeRef() {}
@@ -149,12 +162,15 @@ typedef void *(*WsAllocFunc)(uint64_t size, void *user_data);
 
 class Comm {
  public:
+  enum { kMemory, kHccl, kDummy };
   Comm() = default;
   ~Comm();
-  bool Init(int rank_id, int rank_size);
+  bool Init(int rank_id, int rank_size, int comm_type, const uint32_t *group_ranks = nullptr);
+  bool Init(int rank_id, int rank_size) { return Init(rank_id, rank_size, kMemory); }
+  void Init(void *hccl_comm);
   inline const Communicator *GetImpl() const { return comm_; }
 
- private:
+ protected:
   Communicator *comm_{nullptr};
 };
 
@@ -167,6 +183,7 @@ class Kernel {
   int ParallelNext();
 
   NDObject *Load(void *addr, ShapeRef *shape, DType type);
+  NDObject *Load(void *addr, ShapeRef *shape, ShapeRef *stride, const int64_t *offset, DType type);
   NDObject *SliceLoad(void *addr, ShapeRef *shape, ShapeRef *start, ShapeRef *size, DType type);
   NDObject *StridedSliceLoad(void *addr, ShapeRef *shape, ShapeRef *start, ShapeRef *end, ShapeRef *step, DType type);
   NDObject *MultiLoad(void *addr, ShapeRef *shape, DType type, const Comm *comm);
@@ -202,7 +219,7 @@ class Kernel {
                           NDObject *group_list, GroupType group_type);
 
   // collective communication
-  NDObject *AllReduce(NDObject *input, const Comm *comm);
+  NDObject *AllReduce(int op_type, NDObject *input, const Comm *comm);
   NDObject *AllGather(NDObject *input, const Comm *comm);
   NDObject *AllGatherV2(NDObject *input, const Comm *comm);
   NDObject *ReduceScatter(NDObject *input, const Comm *comm);
@@ -212,18 +229,23 @@ class Kernel {
   NDObject *StageStore(NDObject *input);
   NDObject *StagePadStore(NDObject *input, int64_t pad_size);
 
+  StageNode *AddStage(MetaStageType meta_type);
+  int Schedule();
+  void SetMaxThread(StageNode *node, size_t max_thread);
+  StageNode *Parallel(StageNode **nodes, size_t node_num);
+
   uint64_t CodeGen();
   // only used for dynamic-shape kernel shape inference
   void Infer();
   int Launch(void *workspace, void *stream);
   int Launch(const RelocTable &reloc_table, void **inputs, void **outputs, void *workspace, void *stream);
-  int MsProfLaunch(const char *op_name, const char *op_fullname, const RelocTable &reloc_table, void **inputs,
+  int MsprofLaunch(const char *op_name, const char *op_fullname, const RelocTable &reloc_table, void **inputs,
                    void **outputs, void *workspace, void *stream);
 
   void EagerReset(WsAllocFunc ws_alloc, void *user_data);
   void EagerCodeGen(const RelocEntry *reloc_table, size_t reloc_size);
   int EagerLaunch(void *stream);
-  int EagerMsProfLaunch(void *stream);
+  int EagerMsprofLaunch(void *stream);
   void EagerClear();
 
   ShapeRef *GetShape(NDObject *op) const;
@@ -234,9 +256,9 @@ class Kernel {
 
   VKernel *GetImpl() const { return kernel_; }
 
- private:
+ protected:
   VKernel *kernel_;
-  MsProfHelper *msprof_helper_;
+  MsprofHelper *msprof_helper_;
 };
 
 void SetDeterministic(bool enable);

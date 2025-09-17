@@ -87,6 +87,11 @@ bool IsFloatType(const TypeId &type) {
   }
 }
 
+bool SupportView(const TensorPtr &x) {
+  return x->is_contiguous() ||
+         (LazyFusionFlags::GetInstance().enable_view_fusion && x->stride().back() == 1 && x->shape().back() != 1);
+}
+
 bool NeedSync() {
   static auto need_sync = runtime::OpExecutor::NeedSync();
   return (need_sync && !runtime::OpExecutor::GetInstance().async_for_graph());
@@ -97,7 +102,7 @@ bool IsFloatIntType(const TypeId &type) { return IsFloatType(type) || type == kN
 bool IsSupportType(const TypeId &type) { return IsFloatIntType(type) || type == kNumberTypeBool; }
 
 bool InputCheck(const TensorPtr &x, const std::function<bool(const TypeId &type)> &type_check = IsFloatType) {
-  return !NeedSync() && x->is_contiguous() && type_check(x->data_type());
+  return !NeedSync() && SupportView(x) && type_check(x->data_type());
 }
 
 bool CheckShapeBroadcast(const ShapeVector &shape1, const ShapeVector &shape2) {
@@ -117,7 +122,7 @@ bool CheckShapeBroadcast(const ShapeVector &shape1, const ShapeVector &shape2) {
 
 bool BinaryInputCheck(const TensorPtr &input_tensor, const TensorPtr &other_tensor,
                       const std::function<bool(const TypeId &type)> &type_check = IsFloatType) {
-  return !NeedSync() && input_tensor->is_contiguous() && other_tensor->is_contiguous() &&
+  return !NeedSync() && SupportView(input_tensor) && SupportView(other_tensor) &&
          type_check(input_tensor->data_type()) && other_tensor->data_type() == input_tensor->data_type() &&
          CheckShapeBroadcast(input_tensor->shape(), other_tensor->shape());
 }
@@ -166,7 +171,7 @@ ShapeVector GetReduceDim(const std::optional<ValueTuplePtr> &dim, size_t rank) {
 }
 
 template <typename F, typename... Args>
-void DvmCall(const std::string &op_name, OpRunner *op, const F &func, const Args &... inputs) {
+void DvmCall(const std::string &op_name, OpRunner *op, const F &func, const Args &...inputs) {
   size_t stream = op->stream_id();
   const DeviceContext *context = op->device_context();
   PyBoostUtils::PrepareOpInputs(context, stream, inputs...);
@@ -452,7 +457,7 @@ struct MatMulAdapter {
 };
 
 template <typename... Args>
-void DumpOp(const std::string &op_name, OpRunner *op, const Args &... inputs) {
+void DumpOp(const std::string &op_name, OpRunner *op, const Args &...inputs) {
   if (LazyFusionFlags::GetInstance().dump_as_text) {
     auto k = g_lazy_fusion_manager.Get(op->device_context(), op->stream_id());
     k->DumpOp(op_name, op->outputs(), inputs...);
@@ -1882,6 +1887,7 @@ void RegisterLazyFusionOp() {
   MS_REPLACE_DVM_OP(OpLevel_1, BatchMatMul);
   MS_REPLACE_DVM_OP(OpLevel_1, BatchMatMulExt);
   MS_REPLACE_DVM_OP(OpLevel_1, MatMulExt);
+  MS_REPLACE_DVM_OP(OpLevel_1, Baddbmm);
   MS_REPLACE_DVM_OP(OpLevel_0, BatchNormStats);
   MS_REPLACE_DVM_OP(OpLevel_0, BatchNormGatherStatsWithCounts);
   MS_REPLACE_DVM_OP(OpLevel_0, BatchNormElemt);

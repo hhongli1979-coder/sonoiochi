@@ -241,7 +241,7 @@ bool SingleDvmKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const
     outputs_addr_[i] = outputs[outputs_idx_[i]]->device_ptr();
   }
   if (profiler::Profiler::GetInstance(kAscendDevice)->GetEnableFlag()) {
-    auto ret = kernel_.MsProfLaunch(op_name_.c_str(), op_fullname_.c_str(), reloc_table_, inputs_addr_.data(),
+    auto ret = kernel_.MsprofLaunch(op_name_.c_str(), op_fullname_.c_str(), reloc_table_, inputs_addr_.data(),
                                     outputs_addr_.data(), workspace.empty() ? nullptr : workspace.back()->device_ptr(),
                                     stream_ptr);
     return ret == 0;
@@ -317,7 +317,7 @@ bool ParallelDvmKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
     outputs_addr_[i] = outputs[outputs_map_[i]]->device_ptr();
   }
   if (profiler::Profiler::GetInstance(kAscendDevice)->GetEnableFlag()) {
-    auto ret = kernel_.MsProfLaunch(op_name_.c_str(), op_fullname_.c_str(), reloc_table_, inputs_addr_.data(),
+    auto ret = kernel_.MsprofLaunch(op_name_.c_str(), op_fullname_.c_str(), reloc_table_, inputs_addr_.data(),
                                     outputs_addr_.data(), nullptr, stream_ptr);
     return ret == 0;
   }

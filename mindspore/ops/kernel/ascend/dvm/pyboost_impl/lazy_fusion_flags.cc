@@ -185,6 +185,7 @@ void LazyFusionFlags::RegisterFlags(std::map<std::string, std::string> *flag_map
   reg.AddFlag("disable_ops", &disable_ops);
   reg.AddFlag("enable_ops", &enable_ops);
   reg.AddFlag("enable_ops_only", &enable_ops_only);
+  reg.AddFlag("enable_view_fusion", &enable_view_fusion);
   for (const auto &item : *flag_map) {
     MS_LOG(WARNING) << "Unknown flag: " << item.first;
   }
@@ -205,6 +206,7 @@ std::string LazyFusionFlags::DumpAllFlags() const {
   j["opt_level"] = opt_level;
   j["online_tuning"] = online_tuning;
   j["flush_threshold"] = flush_threshold;
+  j["enable_view_fusion"] = enable_view_fusion;
   return j.dump();
 }
 }  // namespace mindspore
