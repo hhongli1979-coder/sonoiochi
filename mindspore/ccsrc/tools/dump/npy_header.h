@@ -20,7 +20,7 @@
 #include <string>
 #include "utils/shape_utils.h"
 #include "ir/dtype/type_id.h"
-#include "include/common/visible.h"
+#include "tools/visible.h"
 
 namespace mindspore {
 DUMP_EXPORT std::string GenerateNpyHeader(const ShapeVector &shape, TypeId type_id, bool fortran_order = false);
