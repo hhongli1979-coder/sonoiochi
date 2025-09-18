@@ -40,6 +40,7 @@ ONE_IN_ONE_OUT_INFER(Tanh, x, y);
 ONE_IN_ONE_OUT_INFER(Sin, x, y);
 ONE_IN_ONE_OUT_INFER(Reciprocal, x, y);
 ONE_IN_ONE_OUT_INFER(Sign, x, y);
+CUST_ONE_IN_ONE_OUT_INFER(SignCust666, x, y);
 // ----------------------------------OneInOneOutCommonInfer END-----------------------------
 
 // ----------------------------------TowInOneOutCommonInfer-----------------------------
