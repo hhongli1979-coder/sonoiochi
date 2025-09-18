@@ -28,10 +28,11 @@ class TransposeDistributedOp(DistributedOp):
         Infer output layout for Transpose operator.
 
         Rules:
-        1.
+          1. Output layout is determined by input layout and permutation
+
         Args:
             input_layouts: Layouts of input tensor
-            extra_args (tuple): 
+            extra_args (tuple): permutation of transpose
 
         Returns:
             tuple: Layout for output tensor
