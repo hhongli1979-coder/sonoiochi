@@ -149,7 +149,7 @@ class PYBOOST_API DeviceChecker {
       return device_;
     }
     // No input tensor
-    return DeviceManagerConf::GetInstance()->device_type();
+    return OpRunStatus::Get().device_target();
   }
 
   inline DeviceChecker &NoDeviceCheck() {
