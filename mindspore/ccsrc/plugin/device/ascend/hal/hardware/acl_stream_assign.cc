@@ -328,10 +328,13 @@ std::pair<CNodePtr, CNodePtr> AclStreamAssign::CreateSendReceive(const NotNull<K
   common::AnfAlgo::SetNodeAttr(kAttrWaitEvent, MakeValue(reinterpret_cast<uintptr_t>(event)), recv_node);
   common::AnfAlgo::SetNodeAttr("show_time", MakeValue(true), recv_node);
 
-  auto info_map = GetNodeInfo(node);
+  auto data_node = node->cast<CNodePtr>()->input(1);
+
+  auto info_map = GetNodeInfo(data_node);
   common::AnfAlgo::SetNodeAttr("ShowScope", MakeValue(info_map["Scope"]), recv_node);
   common::AnfAlgo::SetNodeAttr("ShowDebugString", MakeValue(info_map["DebugString"]), recv_node);
   common::AnfAlgo::SetNodeAttr("ShowAbstract", MakeValue(info_map["Abstract"]), recv_node);
+  common::AnfAlgo::SetNodeAttr("ShowRemoteNodeScope", MakeValue(node->fullname_with_scope()), recv_node);
   common::AnfAlgo::SetNodeAttr("ShowBeforeExecution", MakeValue("True"), recv_node);
 
   return std::pair<CNodePtr, CNodePtr>(send_node, recv_node);
@@ -351,11 +354,13 @@ void AclStreamAssign::AddBoundarySendRecvKernel(const NotNull<KernelGraphPtr> &k
   common::AnfAlgo::SetNodeAttr(kAttrWaitEvent, MakeValue(reinterpret_cast<uintptr_t>(event)), recv_node);
 
   if (show_node != nullptr) {
-    auto info_map = GetNodeInfo(show_node);
+    auto data_node = show_node->cast<CNodePtr>()->input(1);
+    auto info_map = GetNodeInfo(data_node);
     common::AnfAlgo::SetNodeAttr("show_time", MakeValue(true), recv_node);
     common::AnfAlgo::SetNodeAttr("ShowScope", MakeValue(info_map["Scope"]), recv_node);
     common::AnfAlgo::SetNodeAttr("ShowDebugString", MakeValue(info_map["DebugString"]), recv_node);
     common::AnfAlgo::SetNodeAttr("ShowAbstract", MakeValue(info_map["Abstract"]), recv_node);
+    common::AnfAlgo::SetNodeAttr("ShowRemoteNodeScope", MakeValue(show_node->fullname_with_scope()), recv_node);
     common::AnfAlgo::SetNodeAttr("ShowBeforeExecution", MakeValue("False"), recv_node);
   }
 
@@ -513,8 +518,7 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
           auto node = *node_iter;
           AnfNodePtr show_node = nullptr;
           if (IsOneOfPrimitiveCNode(node, {prim::kPrimCopyToDevice, prim::kPrimCopyToRemote})) {
-            MS_LOG(ERROR) << "@@@@@@@@@@@@@@ Has remote node";
-            show_node = node->cast<CNodePtr>()->input(1);
+            show_node = node;
           }
           AddBoundarySendRecvKernel(kernel_graph, record_stream_id, process_stream_id, &new_exec_orders,
                                     &no_event_streams, last_kernel, kernel, show_node);

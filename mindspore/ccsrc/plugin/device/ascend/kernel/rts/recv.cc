@@ -50,6 +50,7 @@ bool RecvKernel::Init(const AnfNodePtr &anf_node) {
     show_scope_ = common::AnfAlgo::GetNodeAttr<std::string>(anf_node->cast<CNodePtr>(), "ShowScope");
     show_debug_string_ = common::AnfAlgo::GetNodeAttr<std::string>(anf_node->cast<CNodePtr>(), "ShowDebugString");
     show_abstract_ = common::AnfAlgo::GetNodeAttr<std::string>(anf_node->cast<CNodePtr>(), "ShowAbstract");
+    show_remote_node_ = common::AnfAlgo::GetNodeAttr<std::string>(anf_node->cast<CNodePtr>(), "ShowRemoteNodeScope");
     show_before_execution_ = common::AnfAlgo::GetNodeAttr<std::string>(anf_node->cast<CNodePtr>(), "ShowBeforeExecution");
   }
 
@@ -74,9 +75,11 @@ bool RecvKernel::Launch(const std::vector<KernelTensor *> &, const std::vector<K
   auto show_debug_string = show_debug_string_;
   auto show_abstract = show_abstract_;
   auto show_before_execution = show_before_execution_;
+  auto show_remote_node = show_remote_node_;
 
   auto start_time = std::chrono::high_resolution_clock::now();
-  device::CallbackFunc callback_func = [start_time, show_scope, show_debug_string, show_abstract, show_before_execution]() {
+  device::CallbackFunc callback_func = [start_time, show_scope, show_debug_string, show_abstract,
+                                        show_before_execution, show_remote_node]() {
     auto end_time = std::chrono::high_resolution_clock::now();
     auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end_time - start_time);
     MS_LOG(ERROR) << "##################### Recv time info";
@@ -84,7 +87,8 @@ bool RecvKernel::Launch(const std::vector<KernelTensor *> &, const std::vector<K
                   << "2. scope: " << show_scope
                   << "3. debug string: " << show_debug_string
                   << "4. abstract: " << show_abstract
-                  << "5. is before execution: " << show_before_execution;
+                  << "5. remote node scope: " << show_remote_node
+                  << "6. is before execution: " << show_before_execution;
   };
 
   auto status = CALL_ASCEND_API(aclrtStreamWaitEvent, stream_ptr, event_);

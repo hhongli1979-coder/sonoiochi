@@ -1411,7 +1411,7 @@ AbsoluteDistanceList GenerateAbsoluteDistanceList(const UserInfo &user_info, con
   auto node_iter = std::find(execution_order.begin(), execution_order.end(), node);
   MS_EXCEPTION_IF_CHECK_FAIL(node_iter != execution_order.end(), "Failed to find node in execution order.");
   auto node_distance = std::distance(execution_order.begin(), node_iter);
-  AbsoluteDistanceList absolute_distance_list{AbsoluteDistance{KernelWithIndex{node, -1}, node_distance}};
+  AbsoluteDistanceList absolute_distance_list{AbsoluteDistance{user_info.first, node_distance}};
   const auto &node_users = user_info.second;
   for (const auto &node_user : node_users) {
     auto user_node = node_user.first;
@@ -1442,7 +1442,13 @@ RelativeDistanceList GenerateRelativeDistanceList(const AbsoluteDistanceList &ab
 }
 
 ReplaceInfoList GenerateReplaceInfoList(const RelativeDistanceList &relative_distance_list) {
-  static int select_distance = std::stoi(common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY_SELECT_DISTANCE"));
+//  static int select_distance = std::stoi(common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY_SELECT_DISTANCE"));
+  static int select_distance_ratio = std::stoi(common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY_SELECT_DISTANCE_RATIO"));
+
+  auto data_with_index = relative_distance_list[0].first.first;
+  auto data_node_size = AnfAlgo::GetOutputTensorMemSize(data_with_index.first, data_with_index.second);
+  int select_distance = data_node_size / select_distance_ratio;
+
   std::vector<bool> need_offload;
   for (const auto &cur_distance_element : relative_distance_list) {
     (void)need_offload.emplace_back(((int)cur_distance_element.second > select_distance));
@@ -1577,7 +1583,10 @@ CNodePtrList BuildExecutionOrderWithRemoteMemoryNode(const KernelGraphPtr &kerne
 }
 
 CNodePtrList AdjustExecutionOrderWithRemoteMemoryNode(const CNodePtrList &nodes) {
+  static int prefetch_distance_ratio = std::stoi(common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY_PREFETCH_DISTANCE_RATIO"));
   CNodePtrList new_execution_order{};
+  int larger_count = 0;
+  int half_larger_count = 0;
   for (const auto &node : nodes) {
     if (IsPrimitiveCNode(node, prim::kPrimCopyToDevice)) {
       auto cnode = node->cast<CNodePtr>();
@@ -1596,11 +1605,27 @@ CNodePtrList AdjustExecutionOrderWithRemoteMemoryNode(const CNodePtrList &nodes)
       auto data_size = AnfAlgo::GetOutputTensorMemSize(node, 0);
       MS_LOG(ERROR) << "For node with size: " << data_size << ", upper bound index: " << upper_bound_index
                     << ", lower bound index: " << (new_execution_order.size() - 1);
-      (void)new_execution_order.emplace_back(node);
+      auto prefetch_distance = data_size / prefetch_distance_ratio;
+      auto maximum_enable_distance = (new_execution_order.size() - 1) - upper_bound_index;
+      if (prefetch_distance > maximum_enable_distance) {
+        MS_LOG(ERROR) << "Prefetch distance is larger than maximum enable distance. Prefetch distance is: "
+                      << prefetch_distance << ", maximum enable distance is : " << maximum_enable_distance;
+        prefetch_distance = maximum_enable_distance / 2;
+        larger_count++;
+      } else if (prefetch_distance > maximum_enable_distance / 2) {
+        MS_LOG(ERROR) << "Prefetch distance is larger than half of maximum enable distance. Prefetch distance is: "
+                      << prefetch_distance << ", maximum enable distance is : " << maximum_enable_distance;
+        half_larger_count++;
+      }
+      (void)new_execution_order.insert(new_execution_order.begin() + new_execution_order.size() - 1 + prefetch_distance,
+                                       node);
+//      (void)new_execution_order.emplace_back(node);
       continue;
     }
     (void)new_execution_order.emplace_back(node);
   }
+  MS_LOG(ERROR) << "Total larger prefetch num: " << larger_count;
+  MS_LOG(ERROR) << "Total half larger prefetch num: " << half_larger_count;
   return new_execution_order;
 }
 
@@ -1614,11 +1639,9 @@ void AddEventToRemoteMemoryOps(const KernelGraphPtr &kernel_graph) {
     if (IsPrimitiveCNode(node, prim::kPrimCopyToDevice)) {
       auto process_stream_id = 0;
       auto wait_stream_id = AnfAlgo::GetStreamId(node);
-
-      auto data_node = node->cast<CNodePtr>()->input(1);
       const auto &send_recv_pair =
         AclStreamAssign::GetInstance().CreateSendReceive(NOT_NULL(kernel_graph), process_stream_id, wait_stream_id,
-                                                         data_node);
+                                                         node);
       (void)new_execution_order.emplace_back(send_recv_pair.first);
       (void)new_execution_order.emplace_back(send_recv_pair.second);
       (void)new_execution_order.emplace_back(node);
@@ -1630,7 +1653,7 @@ void AddEventToRemoteMemoryOps(const KernelGraphPtr &kernel_graph) {
       auto data_node = cnode->input(1);
       const auto &send_recv_pair = AclStreamAssign::GetInstance().CreateSendReceive(NOT_NULL(kernel_graph),
                                                                                     process_stream_id,
-                                                                                    wait_stream_id, data_node);
+                                                                                    wait_stream_id, node);
       (void)new_execution_order.emplace_back(node);
       (void)new_execution_order.emplace_back(send_recv_pair.first);
 

@@ -40,6 +40,7 @@ class RecvKernel : public RtKernel {
   std::string show_debug_string_{};
   std::string show_abstract_{};
   std::string show_before_execution_{};
+  std::string show_remote_node_{};
 };
 
 MS_REG_RTKERNEL(streamrecv, RecvKernel);
