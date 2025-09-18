@@ -227,8 +227,6 @@ void SetCustomBpropInputs(const py::object &obj, const TopCellInfoPtr top_cell, 
       if (used_inputs.find(i) == used_inputs.end()) {
         auto fake_value = PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(input_value);
         context->inputs[i] = fake_value;
-        py::list origin_inputs = context->original_inputs.cast<py::list>();
-        origin_inputs[i] = py::none();
         MS_LOG(DEBUG) << "Clear input value" << i << "device address";
       }
     }
@@ -1081,14 +1079,11 @@ py::object GradExecutor::CallCustomBprop(const py::object &obj, const py::object
   (void)CheckBpropWithJit(context.bprop_fn);
   context.inputs.reserve(args.size() + kSizeEight);
   context.input_value_grad_type.reserve(args.size() + kSizeEight);
-  py::list list_inputs(args.size());
   for (size_t i = 0; i < args.size(); ++i) {
     auto input = PyNativeAlgo::Common::StubNodeToValue(parse::data_converter::PyObjToValue(args[i], true));
     (void)context.input_value_grad_type.emplace_back(AutoGradUtil::SetValueGradInfo(input, InputType::kConstant));
     (void)context.inputs.emplace_back(std::move(input));
-    list_inputs[i] = args[i];
   }
-  context.original_inputs = list_inputs;
   auto output = PyNativeAlgo::Common::StubNodeToValue(parse::data_converter::PyObjToValue(out, true));
   if (context.is_recompute) {
     output = ConvertOutputValueToTensor(output, !top_cell()->jit_out_has_dict());

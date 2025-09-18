@@ -23,20 +23,23 @@
 #include "pynative/backward/op_grad/func_grad.h"
 
 namespace mindspore::pynative::autograd {
-void PrepareForForward() {
-  runtime::Pipeline::Get().WaitFrontend();
-
+void PrepareForForward(const TensorPtrList &inputs, const BackwardNodePtr &grad_node) {
   const auto &pynative_executor = PyNativeExecutor::GetInstance();
   MS_EXCEPTION_IF_NULL(pynative_executor);
   kernel::pyboost::OpStatus status{false, pynative_executor->forward_executor()->device_target()};
   kernel::pyboost::OpRunStatus::Get().set_run_info(std::move(status));
+  runtime::Pipeline::Get().WaitFrontend();
+  runtime::Pipeline::Get().WaitBpropStage();
+  UpdateNextEdges(grad_node, PyNativeAlgo::DataConvert::TensorListToValueList(inputs));
 }
 
 const TensorPtrList AutogradContext::GetSavedTensors() const {
+  auto grad_node = node_.lock();
+  MS_EXCEPTION_IF_NULL(grad_node);
   TensorPtrList res;
-  res.reserve(saved_nodes_.size());
-  for (size_t i = 0; i < saved_nodes_.size(); ++i) {
-    const auto output = saved_nodes_[i]->Unwrap(node_.lock());
+  res.reserve(saved_tensors_.size());
+  for (size_t i = 0; i < saved_tensors_.size(); ++i) {
+    const auto output = saved_tensors_[i]->UnWrap(grad_node);
     if (output == nullptr) {
       (void)res.emplace_back(nullptr);
       continue;
@@ -76,21 +79,27 @@ bool AutogradContext::NeedGrad(const TensorPtr &tensor) {
   return AutoGradUtil::NeedGrad(tensor);
 }
 
-void AutogradContext::GenerateSavedNodes() {
+void AutogradContext::GenerateSavedTensors(const BackwardNodePtr &grad_node) {
   if (to_save_.empty()) {
     return;
   }
-  saved_nodes_.reserve(to_save_.size());
-  for (const auto &val : to_save_) {
-    if (val == nullptr) {
-      (void)saved_nodes_.emplace_back(std::make_shared<SavedNode>(nullptr, nullptr, false, true));
+  saved_tensors_.reserve(to_save_.size());
+  for (size_t i = 0; i < to_save_.size(); i++) {
+    auto tensor = to_save_[i];
+    if (tensor == nullptr) {
+      saved_tensors_.emplace_back(nullptr);
       continue;
     }
-    const auto &tensor = val->cast<tensor::TensorPtr>();
-    MS_EXCEPTION_IF_NULL(tensor);
-    (void)saved_nodes_.emplace_back(SavedNode::ConstructSavedNode(tensor));
+
+    bool is_output = impl::GetUnsafeGradNodeImpl(tensor) == grad_node;
+    bool is_view_inplace = false;
+    if (!is_output) {
+      is_view_inplace =
+        dirty_inputs_.count(tensor) > 0 && impl::GetViewAutogradMetaImpl(tensor) != nullptr;
+    }
+    saved_tensors_.emplace_back(
+      std::make_shared<SavedTensor>(tensor, is_view_inplace ? true : is_output, is_view_inplace, i, true));
   }
-  to_save_.clear();
 }
 
 void CppFunctionDoGrad(AutogradContext *context, const TensorPtrList &inputs, TensorPtrList *outputs) {
@@ -137,21 +146,21 @@ void CppFunctionDoGrad(AutogradContext *context, const TensorPtrList &inputs, Te
       auto task = [context, node, flatten_outputs_value = std::move(flatten_outputs_value),
                    input_tensor_set = std::move(input_tensor_set), input_value_list = std::move(input_value_list),
                    input_value_grad_type = std::move(input_value_grad_type)]() mutable {
-        (void)CallCustomCFunction(flatten_outputs_value, input_tensor_set, context->dirty_inputs_,
-                                  context->non_differentiable_, input_value_list, input_value_grad_type, node);
+        CallCustomCFunction(flatten_outputs_value, input_tensor_set, context->dirty_inputs_,
+                            context->non_differentiable_, input_value_list, input_value_grad_type, node);
         context->non_differentiable_.clear();
         context->dirty_inputs_.clear();
         // Generate saved nodes and clear to_save.
-        context->GenerateSavedNodes();
+        context->GenerateSavedTensors(node);
       };
       grad_executor->DispatchGradQueueTask(std::move(task));
     } else {
-      (void)CallCustomCFunction(flatten_outputs_value, input_tensor_set, context->dirty_inputs_,
-                                context->non_differentiable_, input_value_list, input_value_grad_type, node);
+      CallCustomCFunction(flatten_outputs_value, input_tensor_set, context->dirty_inputs_, context->non_differentiable_,
+                          input_value_list, input_value_grad_type, node);
       context->non_differentiable_.clear();
       context->dirty_inputs_.clear();
       // Generate saved nodes and clear to_save.
-      context->GenerateSavedNodes();
+      context->GenerateSavedTensors(node);
     }
   } else {
     MS_LOG(DEBUG) << function_name << " Run in no grad mode";
