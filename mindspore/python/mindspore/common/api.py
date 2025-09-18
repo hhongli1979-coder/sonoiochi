@@ -1613,20 +1613,22 @@ class _no_grad(contextlib.ContextDecorator):
         return False
 
 
-@jit_forbidden_register
-@contextlib.contextmanager
-def saved_tensors_hooks(pack_hook, unpack_hook):
-    old_sync = ms.get_context("pynative_synchronize")
-    ms.set_context(pynative_synchronize=True)
-    pushed = False
-    try:
-        _pynative_executor.push_saved_tensor_hook(pack_hook, unpack_hook)
+class saved_tensors_hooks:
+    def __init__(self, pack_hook, unpack_hook):
+        self.pack_hook = pack_hook
+        self.unpack_hook = unpack_hook
+        self.pushed = False
+        self.old_sync = None
+
+    def __enter__(self):
+        self.old_sync = ms.get_context("pynative_synchronize")
         ms.set_context(pynative_synchronize=True)
-        pushed = True
-        yield
-    finally:
-        ms.set_context(pynative_synchronize=old_sync)
-        if pushed:
+        _pynative_executor.push_saved_tensor_hook(self.pack_hook, self.unpack_hook)
+        self.pushed = True
+
+    def __exit__(self, *args):
+        ms.set_context(pynative_synchronize=self.old_sync)
+        if self.pushed:
             _pynative_executor.pop_saved_tensor_hook()
 
 

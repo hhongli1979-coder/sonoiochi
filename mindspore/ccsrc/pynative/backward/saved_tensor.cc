@@ -40,7 +40,7 @@ SavedTensor::SavedTensor(const TensorPtr &tensor, bool is_output, bool is_view_i
   saved_tensor_hook_ = DefaultSavedTensorHookUtil::IsEnabled() ? DefaultSavedTensorHookUtil::GetTopHook() : nullptr;
   if (saved_tensor_hook_ && isFromTensor(tensor)) {
     SaveMetaData(tensor);
-    saved_tensor_hook_->RunPackHook(CommonUtils::ShallowCopyAndDetachForTensor(tensor));
+    saved_tensor_hook_->RunPackHook(tensor);
     if (tensor->version().current_version() != version_) {
       MS_LOG(EXCEPTION) << "Pack hook inputs cannot be modified in-place, as this may cause unexpected side effects.";
     }

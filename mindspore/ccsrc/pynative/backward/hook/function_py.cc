@@ -170,15 +170,6 @@ static TensorPtrList parse_to_save(const FunctionPtr &fptr) {
   return to_save_tensors;
 }
 
-class ForwardGradGuard {
- public:
-  ForwardGradGuard() : enable_grad_(GradState::Get().enable_grad()) { GradState::Get().set_enable_grad(false); }
-  ~ForwardGradGuard() { GradState::Get().set_enable_grad(enable_grad_); }
-
- private:
-  bool enable_grad_;
-};
-
 void UpdateTensorSetIfNeeded(const std::shared_ptr<FunctionContext> &context, tensor::TensorPtr old_value,
                              tensor::TensorPtr new_value) {
   if (context->input_base_tensors.count(old_value) > 0) {
@@ -299,7 +290,7 @@ py::object FunctionBase::apply(const py::object &cls, const py::args &inputs) {
   // Call forward function.
   py::object outputs;
   {
-    ForwardGradGuard guard;
+    NoGradGuard no_grad;
     outputs = forward_fn(ctx_obj, *inputs);
   }
   bool modified = ensure_obj_tuple(&outputs);
