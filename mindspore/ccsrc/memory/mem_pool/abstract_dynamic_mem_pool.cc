@@ -614,16 +614,24 @@ void AbstractDynamicMemPool::FreeTensorMem(const DeviceMemPtr &device_addr) {
 // The main program entry of memory free.
 bool AbstractDynamicMemPool::DoFreeTensorMem(const DeviceMemPtr &device_addr) {
   void *addr = device_addr;
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "enter actual DoFreeTensorMem, device_addr:" << device_addr;
   auto &&it = addr_mem_buf_allocators_.find(device_addr);
   if (MS_LIKELY(it != addr_mem_buf_allocators_.end())) {
     auto allocator = it->second.second;
     auto mem_buf = it->second.first;
     auto free_size = mem_buf->size_;
+    MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "[before Free] mem buf addr:" << mem_buf->addr_;
     if (MS_LIKELY(allocator->Free(mem_buf))) {
+      MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "[after Free] mem buf addr:" << mem_buf->addr_
+                                           << " device_addr: " << device_addr
+                                           << " addr: " << addr;
       mem_stat_.used_size_ -= free_size;
       (void)addr_mem_buf_allocators_.erase(it);
+      MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "[exit DoFreeTensorMem] device_addr:" << device_addr
+                                           << " addr: " << addr;
       return true;
     }
+    MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "Free tensor failed, allocator->Free ret 0";
   } else {
     // This may be normal case.
     MS_LOG(INFO) << "Free tensor mem failed, can not find address : " << addr << ".";
