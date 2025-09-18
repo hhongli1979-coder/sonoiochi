@@ -712,6 +712,52 @@ tensor::TensorPtr GenerateUniqueGradTensor(const tensor::TensorPtr &grad_tensor)
   }
   return unique_tensor;
 }
+
+void ProcessFuncBackwardNode(const PrimitivePtr &prim, const expander::bprop::BpropBuilderFunc &func,
+                             const ValuePtrList &flatten_inputs, const OpGradInfoPtr &op_grad_info,
+                             const ValuePtrList &flatten_outputs) {
+  auto grad_node = BuildFuncBackwardNode(prim, func, flatten_inputs, op_grad_info, flatten_outputs.size());
+  auto saved_inputs = GenerateSavedInputValues(op_grad_info);
+  grad_node->SetSavedInputs(saved_inputs);
+
+  // We need update version after update next edges, to avoid update variable of inputs.
+  // We need collect version of inputs and outputs separately,
+  // to avoid that x *= x scene, which not detected.
+  UpdateVersion(op_grad_info, flatten_outputs);
+
+  ValuePtr saved_output;
+  if (op_grad_info->operator_type != OperatorType::kInplaceOp) {
+    SetVariable(flatten_outputs, grad_node);
+    saved_output = GenerateSavedOutputValue(op_grad_info->out_value);
+  } else {
+    CheckInplace(op_grad_info);
+    auto output_tensor = op_grad_info->out_value->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(output_tensor);
+    RebaseVariable(op_grad_info, grad_node, output_tensor, kIndex0);
+    MS_EXCEPTION_IF_NULL(grad_node);
+    bool is_view_inplace = impl::GetViewAutogradMetaImpl(output_tensor) != nullptr;
+    saved_output = CreateSavedValue(output_tensor, true, kIndex0, is_view_inplace);
+  }
+  grad_node->SetSavedOutput(saved_output);
+}
+
+void ProcessCustomBackwardNode(const PrimitivePtr &prim, const ValuePtrList &flatten_inputs,
+                               const OpGradInfoPtr &op_grad_info, const ValuePtrList &flatten_outputs) {
+  auto grad_node = BuildCustomBackwardNode(prim, flatten_inputs, op_grad_info, flatten_outputs.size());
+  UpdateVersion(op_grad_info, flatten_outputs);
+  SetVariable(flatten_outputs, grad_node);
+}
+
+void ProcessHookBackwardNode(const PrimitivePtr &prim, const ValuePtrList &flatten_inputs,
+                             const OpGradInfoPtr &op_grad_info, const ValuePtrList &flatten_outputs) {
+  op_grad_info->out_abs = GenerateFlattenAbs(flatten_outputs);
+  auto grad_node = BuildHookBackwardNode(prim, flatten_inputs, op_grad_info, flatten_outputs.size());
+  if (IsPrimitiveEquals(prim, prim::kPrimCellBackwardHook)) {
+    op_grad_info->operator_type = OperatorType::kViewOp;
+    UpdateVersion(op_grad_info, flatten_outputs);
+  }
+  SetVariableCustom(flatten_inputs, flatten_outputs, grad_node);
+}
 }  // namespace
 
 void KPynativeOp(const GradParamPtr &grad_param) {
@@ -728,42 +774,19 @@ void KPynativeOp(const GradParamPtr &grad_param) {
     return;
   }
   auto flatten_inputs = CommonUtils::FlattenTensorSeqInValueSeq(grad_param->op_grad_info->input_value);
-  BackwardNodePtr fn = nullptr;
-  size_t flatten_output_size = flatten_outputs.size();
   bool is_custom_prim =
     IsPrimitiveEquals(prim, prim::kPrimHookBackward) || IsPrimitiveEquals(prim, prim::kPrimCellBackwardHook);
   if (!is_custom_prim) {
     auto handle = expander::bprop::BpropIRBuilderFactory::Instance().GetBuilder(prim->name());
     if (handle != nullptr) {
-      fn = BuildFuncBackwardNode(prim, handle->func, flatten_inputs, grad_param->op_grad_info, flatten_output_size);
+      ProcessFuncBackwardNode(prim, handle->func, flatten_inputs, grad_param->op_grad_info, flatten_outputs);
     } else {
-      fn = BuildCustomBackwardNode(prim, flatten_inputs, grad_param->op_grad_info, flatten_output_size);
+      ProcessCustomBackwardNode(prim, flatten_inputs, grad_param->op_grad_info, flatten_outputs);
     }
   } else {
-    grad_param->op_grad_info->out_abs = GenerateFlattenAbs(flatten_outputs);
-    fn = BuildHookBackwardNode(prim, flatten_inputs, grad_param->op_grad_info, flatten_output_size);
+    ProcessHookBackwardNode(prim, flatten_inputs, grad_param->op_grad_info, flatten_outputs);
   }
-  if (is_custom_prim) {
-    SetVariableCustom(flatten_inputs, flatten_outputs, fn);
-    ClearMetaInfofPlaceHolder(flatten_inputs);
-    return;
-  }
-  // We need update version after update next edges, to avoid update variable of inputs.
-  // We need collect version of inputs and outputs separately,
-  // to avoid that x *= x scene, which not detected.
-  UpdateVersion(grad_param->op_grad_info, flatten_outputs);
-  if (grad_param->op_grad_info->operator_type != OperatorType::kInplaceOp) {
-    SetVariable(flatten_outputs, fn);
-  } else {
-    CheckInplace(grad_param->op_grad_info);
-    auto output_tensor = grad_param->op_grad_info->out_value->cast<tensor::TensorPtr>();
-    MS_EXCEPTION_IF_NULL(output_tensor);
-    RebaseVariable(grad_param->op_grad_info, fn, output_tensor, kIndex0);
-    auto grad_node = std::static_pointer_cast<FuncBackwardNode>(fn);
-    MS_EXCEPTION_IF_NULL(grad_node);
-    bool is_view_inplace = impl::GetViewAutogradMetaImpl(output_tensor) != nullptr;
-    grad_node->SetSavedOutput(CreateSavedValue(output_tensor, true, kIndex0, is_view_inplace));
-  }
+
   ClearMetaInfofPlaceHolder(flatten_inputs);
 }
 
@@ -1289,9 +1312,9 @@ tensor::TensorPtrList SearchUnusedParameters(const tensor::TensorPtrList &output
   return unused_params;
 }
 
-BackwardNodePtr BuildFuncBackwardNode(const PrimitivePtr &prim, const expander::bprop::BpropBuilderFunc &func,
-                                      const ValuePtrList &flatten_inputs, const OpGradInfoPtr &op_grad_info,
-                                      size_t flatten_output_size) {
+FuncBackwardNodePtr BuildFuncBackwardNode(const PrimitivePtr &prim, const expander::bprop::BpropBuilderFunc &func,
+                                          const ValuePtrList &flatten_inputs, const OpGradInfoPtr &op_grad_info,
+                                          size_t flatten_output_size) {
   AutoGradUtil::CheckAndSetAbstract(op_grad_info);
   const auto &device_target = DeviceManagerConf::GetInstance()->device_type();
   auto emitter = std::make_shared<FuncBuilder>(prim->name(), device_target, nullptr);
@@ -1299,12 +1322,6 @@ BackwardNodePtr BuildFuncBackwardNode(const PrimitivePtr &prim, const expander::
                                                    op_grad_info->input_value_grad_type, op_grad_info->out_abs,
                                                    flatten_output_size);
   UpdateNextEdges(fn, flatten_inputs);
-
-  auto saved_inputs = GenerateSavedInputValues(op_grad_info);
-  fn->SetSavedInputs(saved_inputs);
-  if (op_grad_info->operator_type != OperatorType::kInplaceOp) {
-    fn->SetSavedOutput(GenerateSavedOutputValue(op_grad_info->out_value));
-  }
   return fn;
 }
 

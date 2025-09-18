@@ -69,6 +69,7 @@ class FuncBackwardNode : public BackwardNode {
   std::vector<InputType> input_value_grad_type_;
   abstract::AbstractBasePtr out_abs_;
 };
+using FuncBackwardNodePtr = std::shared_ptr<FuncBackwardNode>;
 
 class HookBackwardNode : public BackwardNode {
  public:
@@ -203,9 +204,10 @@ void UpdateNextEdges(const BackwardNodePtr &grad_node, const ValuePtrList &input
 void UpdateVersion(const tensor::TensorPtr &output);
 
 // Build func node for common op
-BackwardNodePtr BuildFuncBackwardNode(const PrimitivePtr &prim, const expander::bprop::BpropBuilderFunc &func,
-                                      const ValuePtrList &flatten_inputs, const OpGradInfoPtr &op_grad_info,
-                                      size_t flatten_output_size);
+FuncBackwardNodePtr BuildFuncBackwardNode(const PrimitivePtr &prim,
+                                                        const expander::bprop::BpropBuilderFunc &func,
+                                                        const ValuePtrList &flatten_inputs,
+                                                        const OpGradInfoPtr &op_grad_info, size_t flatten_output_size);
 
 // Build custom backward node info like custom bprop cell.
 BackwardNodePtr BuildCustomBackwardNode(const PrimitivePtr &prim, const ValuePtrList &flatten_inputs,

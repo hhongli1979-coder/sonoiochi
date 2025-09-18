@@ -19,6 +19,7 @@
 #include <memory>
 #include "runtime/pipeline/pipeline.h"
 #include "include/common/utils/tensor_py.h"
+#include "include/common/pynative/grad_state.h"
 
 namespace mindspore::pynative::autograd {
 std::stack<std::pair<py::function, py::function>> DefaultSavedTensorHookUtil::hook_stack_ = {};
@@ -36,6 +37,7 @@ PySavedTensorHook::~PySavedTensorHook() {
 
 void PySavedTensorHook::RunPackHook(const tensor::TensorPtr &tensor) {
   py::gil_scoped_acquire gil;
+  NoGradGuard no_grad;
   data_ = pack_hook_(py::reinterpret_steal<py::object>(tensor::Wrap(tensor)));
 }
 
