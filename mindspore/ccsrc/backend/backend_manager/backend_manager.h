@@ -57,6 +57,8 @@ class BACKEND_MANAGER_EXPORT BackendManager {
   // Record the BackendCreator by the backend name.
   void Register(const std::string &backend_name, BackendCreator &&backend_creator);
 
+  std::vector<GraphFragmentPtr> Split(const FuncGraphPtr &func_graph, const std::string &backend_name);
+
   // The processing entry of graph building by the given backend.
   // The return value are the selected backend type and the built graph id.
   std::pair<BackendType, BackendGraphId> Build(const FuncGraphPtr &func_graph,
@@ -66,6 +68,13 @@ class BACKEND_MANAGER_EXPORT BackendManager {
   // The processing entry of graph running by the backend_type and graph_id
   // which are generated through the graph Build interface above.
   RunningStatus Run(BackendType backend_type, BackendGraphId graph_id, const VectorRef &inputs, VectorRef *outputs);
+
+  std::string Dump(BackendType backend_type, BackendGraphId graph_id);
+  std::string DumpExecOrder(BackendType backend_type, BackendGraphId graph_id);
+
+  VectorRef &FetchArgList(BackendType backend_type, BackendGraphId graph_id) {
+    return arg_lists_[{backend_type, graph_id}];
+  }
 
   // Clear the members.
   void Clear();
@@ -95,6 +104,9 @@ class BACKEND_MANAGER_EXPORT BackendManager {
 
   IsPyBoostRegisteredFunc func_;
   RunPyBoostCallFunc call_func_;
+
+  // The save data of arg list data.
+  std::map<std::pair<BackendType, BackendGraphId>, VectorRef> arg_lists_;
 
   // BackendType -> BackendLoadHandle.
   std::map<BackendType, void *> backend_load_handle_;

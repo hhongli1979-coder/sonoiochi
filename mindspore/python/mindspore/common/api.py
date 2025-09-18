@@ -353,7 +353,7 @@ def _get_parameter_layout():
     return layout
 
 
-def _handle_arg(obj, arg, has_mutable_arg, is_predict):
+def _handle_arg(enable_tuple_broaden, arg, has_mutable_arg, is_predict):
     """Handle arg for runtime .If need handle the arg, return True"""
     from mindspore._extends.parse import compile_config
     if isinstance(arg, PythonTensor):
@@ -371,7 +371,7 @@ def _handle_arg(obj, arg, has_mutable_arg, is_predict):
     elif not is_predict and (context.get_context("grad_for_scalar") or str(compile_config.GRAD_FOR_SCALAR) == '1') and \
             isinstance(arg, (int, float)):
         return arg
-    elif hasattr(obj, "enable_tuple_broaden") and obj.enable_tuple_broaden and isinstance(arg, tuple) and \
+    elif enable_tuple_broaden and isinstance(arg, tuple) and \
             _check_all_tensor(arg):
         return arg
     return None
@@ -398,16 +398,16 @@ def _handle_arg_predict(obj, arg, has_mutable_arg):
     return arg
 
 
-def _get_args_for_run(obj, args, kwargs, has_mutable_args_list, is_predict=False):
+def _get_args_for_run(enable_tuple_broaden, args, kwargs, has_mutable_args_list, is_predict=False):
     """Get the actual input args and kwargs for runtime."""
     new_args = []
     for arg, has_mutable_arg in zip(args, has_mutable_args_list):
-        new_arg = _handle_arg(obj, arg, has_mutable_arg, is_predict)
+        new_arg = _handle_arg(enable_tuple_broaden, arg, has_mutable_arg, is_predict)
         if new_arg is not None:
             new_args.append(new_arg)
 
     for _, value in kwargs.items():
-        new_value = _handle_arg(obj, value, None, is_predict)
+        new_value = _handle_arg(enable_tuple_broaden, value, None, is_predict)
         if new_value is not None:
             new_args.append(new_value)
 
@@ -925,7 +925,7 @@ class _JitExecutor:
             mutable_flags = self.obj._mutable_flags
         else:
             mutable_flags = self._mutable_flags
-        return _get_args_for_run(self, args_list, kwargs, mutable_flags, is_predict)
+        return _get_args_for_run(self.enable_tuple_broaden, args_list, kwargs, mutable_flags, is_predict)
 
     def _get_func_graph_proto(self, obj, exec_id, ir_type="onnx_ir", use_prefix=False, incremental=False):
         """Get graph proto from pipeline."""
@@ -2360,8 +2360,10 @@ def flops_collection(phase='train'):
 
 class _ScriptGraph:
     """Store the graph compiled by the frontend compiler."""
-    def __init__(self, func_graph, mutable_flags, phase, enable_tuple_broaden):
+    def __init__(self, func_graph, func, origin_cell, mutable_flags, phase, enable_tuple_broaden):
         self.func_graph = func_graph
+        self.func = func
+        self.origin_cell = origin_cell
         self.mutable_flags = mutable_flags
         self.phase = phase
         self.enable_tuple_broaden = enable_tuple_broaden
@@ -2407,7 +2409,7 @@ def _frontend_compile_ast(dynamic, jit_config, jit_graph_name=''):
                 jit_graph_name = staging_specialize.__jit_graph_name__
             jit_executor = _JitExecutor(func, hash_obj, None, process_obj, jit_config, dynamic, jit_graph_name)
             func_graph, mutable_flags, phase, enable_tuple_broaden = jit_executor.compile_frontend(*args, **kwargs)
-            return _ScriptGraph(func_graph, mutable_flags, phase, enable_tuple_broaden)
+            return _ScriptGraph(func_graph, func, process_obj, mutable_flags, phase, enable_tuple_broaden)
 
         # `inspect.getfullargspec(func)` will get the specification of the decorated function by default. By set
         # `__signature__` for the decorated function, `inspect.getfullargspec(func)` will get the specification of
