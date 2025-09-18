@@ -16,6 +16,7 @@
 import os
 import numpy as np
 
+import mindspore
 from mindspore.communication.management import init
 from mindspore.communication.management import release
 from mindspore.communication.management import get_rank
@@ -311,6 +312,7 @@ class OptimizerSemiAutoAndAutoParallelFactory:
         allclose_nparray(optimizer_parallel_out.asnumpy(), parallel_out.asnumpy(), 0.001, 0.001)
 
 def test_optimizer_parallel_auto_4p_6_parameter_same_strategy_1_1_2_1_momentum():
+    mindspore.runtime.launch_blocking()
     inputs_np = np.random.randn(16, 1, 32, 32).astype(np.float32)
     ds1 = FakeData(size=32,
                    batch_size=4,

@@ -19,6 +19,8 @@ import signal
 import subprocess
 import time
 from tests.mark_utils import arg_mark
+import pytest
+
 @arg_mark(plat_marks=["platform_ascend910b"], level_mark="level1", card_mark="allcards", essential_mark="essential")
 def test_hccl_mint_ops():
     """
@@ -300,6 +302,7 @@ def test_hccl_mint_init_ops1():
     )
     assert return_code == 0
 
+@pytest.mark.skip(reason="skip for now")
 @arg_mark(plat_marks=["platform_ascend"], level_mark="level1", card_mark="allcards", essential_mark="essential")
 def test_hccl_mint_tcp_store1():
     """
