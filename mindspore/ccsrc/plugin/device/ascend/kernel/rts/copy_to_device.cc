@@ -46,7 +46,7 @@ bool CopyToDeviceKernel::Init(const AnfNodePtr &anf_node) {
 
 bool CopyToDeviceKernel::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
                                 const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
-  MS_LOG(ERROR) << "Begin to call CopyToDevice kernel.";
+  MS_LOG(INFO) << "Begin to call CopyToDevice kernel.";
   if (inputs.empty() || outputs.empty()) {
     MS_LOG(EXCEPTION) << "Invalid TensorShape input or output size (" << inputs.size() << ", " << outputs.size()
                       << ").";
@@ -60,9 +60,19 @@ bool CopyToDeviceKernel::Launch(const std::vector<KernelTensor *> &inputs, const
   const auto input_device = input->device_address()->GetDeviceType();
   const auto output_device = output->device_address()->GetDeviceType();
   if (input_device != device::DeviceType::kCPU || output_device != device::DeviceType::kAscend) {
-    MS_LOG(EXCEPTION) << "For Primitive '" << kernel_name_
-                      << "', the device type of the first input and output must be CPU(1) and Ascend(2)."
-                      << "But got input device type: " << input_device << ", output device type: " << output_device;
+    MS_LOG(INFO) << "For Primitive '" << kernel_name_
+                 << "', the device type of the first input and output must be CPU(1) and Ascend(2)."
+                 << "But got input device type: " << input_device << ", output device type: " << output_device
+                 << ", input_device_address: " << input->device_address()->ToString();
+    // output->set_device_address(input->device_address());
+    auto output_address = output->device_address();
+    auto input_address = input->device_address();
+    output_address->set_pointer_ref_count(input_address->pointer_ref_count());
+    output_address->IncreaseNewRefCount("CopyToDevice");
+    if (input_address->GetTensorStorageInfo() != nullptr) {
+      output_address->set_tensor_storage_info(input_address->GetTensorStorageInfo());
+    }
+    return true;
   }
 
   // Get src input ptr.

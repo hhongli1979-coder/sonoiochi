@@ -28,7 +28,9 @@ namespace device {
 namespace cpu {
 class CPUResManager : public HalResBase {
  public:
-  explicit CPUResManager(const ResKey &res_key) : HalResBase(res_key) {}
+  explicit CPUResManager(const ResKey &res_key) : HalResBase(res_key) {
+    Initialize();
+  }
   ~CPUResManager() override = default;
 
   void Initialize() override;

@@ -9,6 +9,9 @@ copy_to_remote:
     sync:
       dtype: bool
       default: False
+    param:
+      dtype: tensor
+      default: None
   returns:
     output:
       dtype: tensor

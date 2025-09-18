@@ -1162,12 +1162,11 @@ void PrepareParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
     PrepareOffloadedParameter(tensor, tensor_address, kernel_tensor, device_tensor);
     MS_LOG(DEBUG) << "Prepare offloaded parameter: " << front_node.first->fullname_with_scope();
   }
-  if (tensor_address->GetDeviceType() != graph_parameter_store->GetParameterDeviceType(outer_index, inner_index)) {
-    MS_LOG(DEBUG) << "tensor address:" << tensor_address->ToString() << " parameter store device type:"
-                  << device::GetDeviceNameByType(
-                       graph_parameter_store->GetParameterDeviceType(outer_index, inner_index))
-                  << " outer index:" << outer_index << " inner index:" << inner_index;
-    PrepareParameterWithCopy(parameter_index, tensor, from_aid, is_first_user, stream_id);
+  if (common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") != "3") {
+    if (tensor_address->GetDeviceType() != graph_parameter_store->GetParameterDeviceType(outer_index, inner_index)) {
+      PrepareParameterWithCopy(parameter_index, tensor, from_aid, is_first_user, stream_id);
+      return;
+    }
     return;
   }
   graph_parameter_store->SetDeviceTensorPrepared(outer_index, inner_index, true);
