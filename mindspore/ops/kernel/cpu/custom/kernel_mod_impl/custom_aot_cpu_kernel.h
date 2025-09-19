@@ -20,14 +20,13 @@
 #include <vector>
 #include <string>
 #include <map>
-#include "kernel/cpu/cpu_kernel.h"
+#include "plugin/cpu/kernel_executor/cpu_kernel.h"
 #include "utils/custom_aot_extra.h"
-#include "kernel/cpu/utils/visible.h"
 
 namespace mindspore {
 namespace kernel {
 
-class OPS_HOST_API CustomAOTCpuKernelMod : public NativeCpuKernelMod {
+class CustomAOTCpuKernelMod : public NativeCpuKernelMod {
  public:
   CustomAOTCpuKernelMod() : handle_(nullptr), init_func_(nullptr), aot_func_(nullptr) {}
   ~CustomAOTCpuKernelMod();
