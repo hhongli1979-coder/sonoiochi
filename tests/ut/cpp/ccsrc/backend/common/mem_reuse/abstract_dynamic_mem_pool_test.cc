@@ -13,6 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "mem_pool_test_utils.h"
+
 #include <map>
 #include <vector>
 
@@ -190,66 +192,6 @@ TEST_F(TestMemBufAllocator, test_search_available_mem_buf) {
   mem_buf = allocator->Malloc(2 << 10);
   EXPECT_EQ(ptr_3->next_, mem_buf);
 }
-
-class LinearDynamicMemPool : public AbstractDynamicMemPool {
- public:
-  LinearDynamicMemPool() { SetEnableVmm(true); }
-  ~LinearDynamicMemPool() override = default;
-
-  size_t AllocDeviceMem(size_t size, DeviceMemPtr *addr) override {
-    static size_t base_addr = 0;
-    *addr = (void *)base_addr;
-    alloc_infos_[*addr] = size;
-    base_addr += size;
-    return size;
-  }
-
-  bool FreeDeviceMem(const DeviceMemPtr &addr) override {
-    auto &&iter = alloc_infos_.find(addr);
-    if (iter == alloc_infos_.end()) {
-      return false;
-    }
-    alloc_infos_.erase(iter);
-    return true;
-  }
-
-  size_t MmapDeviceMem(const size_t size, const DeviceMemPtr addr) override {
-    vmm_mmap_size_ += size;
-    return size;
-  }
-
-  size_t GetMaxUsedMemSize() const override { return SIZE_MAX; }
-
-  size_t GetVmmUsedMemSize() const override { return vmm_mmap_size_; }
-
-  size_t free_mem_size() override { return SIZE_MAX; }
-
-  uint64_t total_mem_size() const override {
-    // when enable eager free, this size effect block size, use small size.
-    return 1 << 30;
-  }
-
-  size_t ReservedMemorySize() {
-    size_t reserved_memory_size = 0;
-    for (auto &alloc_info : alloc_infos_) {
-      reserved_memory_size += alloc_info.second;
-    }
-    return reserved_memory_size;
-  }
-
- protected:
-  // The related interface of device memory eager free.
-  const bool IsEnableEagerFree() const override { return false; }
-
-  const bool SyncAllStreams() override { return true; }
-  size_t AllocDeviceMemByEagerFree(size_t size, DeviceMemPtr *addr) override { return AllocDeviceMem(size, addr); }
-
-  size_t FreeDeviceMemByEagerFree(const DeviceMemPtr addr, const size_t size) override { return size; }
-
- private:
-  size_t vmm_mmap_size_{0};
-  std::map<void *, size_t> alloc_infos_;
-};
 
 class TestAbstractDynamicMemPool : public UT::Common {
  public:
