@@ -95,7 +95,7 @@ class BACKEND_COMMON_EXPORT DumpJsonParser {
   bool IsCallbackRegistered() { return dumpdatacallback_registered_; }
   void SetCallbackRegistered() { dumpdatacallback_registered_ = true; }
   void SetInitialIteration(uint32_t initial_iteration);
-
+  std::string get_dumpjson() { return dump_json_; }
   void ClearGraph() { graphs_.clear(); }
   void SaveGraph(session::KernelGraph *graph) { (void)graphs_.emplace_back(graph); }
   const std::vector<session::KernelGraph *> &graphs() const { return graphs_; }
@@ -135,6 +135,7 @@ class BACKEND_COMMON_EXPORT DumpJsonParser {
   std::string saved_data_;
   std::string iteration_;
   uint32_t input_output_{0};
+  std::string dump_json_;
   std::map<std::string, uint32_t> kernels_;
   std::map<std::string, uint32_t> kernel_types_;
   std::map<std::string, std::regex> kernel_regs_;

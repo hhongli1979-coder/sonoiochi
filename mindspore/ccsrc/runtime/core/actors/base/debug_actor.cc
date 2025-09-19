@@ -91,6 +91,7 @@ void DebugActor::DebugPostLaunch(const AnfNodePtr &node, const std::vector<Kerne
   if (device_context->GetDeviceType() == device::DeviceType::kAscend) {
     checksum::AscendCheckSum(cnode, raw_input_kernel_tensors, raw_output_kernel_tensors, device_context);
 #ifdef ENABLE_DEBUGGER
+    MS_VLOG(VL_DUMP) << "AscendKbkDump will run.";
     AscendKbkDump(cnode, raw_input_kernel_tensors, raw_output_kernel_tensors, device_context);
 #endif
   } else if (device_context->GetDeviceType() == device::DeviceType::kCPU) {
@@ -142,6 +143,7 @@ void DebugActor::AscendKbkDump(const CNodePtr &cnode, const std::vector<KernelTe
     debugger->InsertExecutedGraph(kernel_graph);
     debugger->SetAscendKernelByKernelFlag(true);
     auto &dump_json_parser = DumpJsonParser::GetInstance();
+    MS_VLOG(VL_DUMP) << "The dump json config is : " << dump_json_parser.get_dumpjson();
     bool e2e_dump_enabled = dump_json_parser.e2e_dump_enabled();
     uint32_t op_debug_mode = dump_json_parser.op_debug_mode();
     bool abnormal_dump = false;
@@ -179,8 +181,10 @@ void DebugActor::AscendKbkDump(const CNodePtr &cnode, const std::vector<KernelTe
         cnode->set_fullname_with_scope(new_scope_name);
       }
       if (dump_json_parser.e2e_sync_dump_enabled()) {
+        MS_VLOG(VL_DUMP) << "start ReadDataAndDump with e2e_sync_dump";
         ReadDataAndDump(cnode, input_kernel_tensors, output_kernel_tensors, exec_order_, device_context, abnormal_dump);
       } else {
+        MS_VLOG(VL_DUMP) << "start ReadDataAndDump with e2e_Async_dump";
         DumpDataViaCallback(cnode, input_kernel_tensors, output_kernel_tensors, device_context);
       }
       if (common::AnfAlgo::HasNodeAttr(kTensorDumpFlag, cnode)) {
@@ -192,6 +196,9 @@ void DebugActor::AscendKbkDump(const CNodePtr &cnode, const std::vector<KernelTe
       }
     }
     datadump::DumpMemManager::GetInstance().Reset();
+  }
+  else {
+    MS_LOG(ERROR) << "The debugger is nullptr, no data will be dumped.";
   }
   exec_order_ += 1;
 }

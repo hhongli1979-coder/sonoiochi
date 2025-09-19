@@ -276,6 +276,8 @@ void LoadInputs(const CNodePtr &cnode, std::vector<KernelTensor *> kernel_tensor
 
     auto ret = LoadMemToHost(*device_addr, input_tensor_name, UintToInt(exec_order), host_format, dump_shape, type, 0,
                              true, root_graph_id, false, trans_flag, async_copy);
+    MS_VLOG(VL_DUMP) << "LoadMemToHost success: tensor_name: " << input_tensor_name << ", host_format:" << host_format
+            << ", device_format:" << device_format << ".";
     if (!ret) {
       MS_LOG(WARNING) << "LoadMemToHost failed: tensor_name:" << input_tensor_name << ", host_format:" << host_format
                       << ", device_format:" << device_format << ".";
@@ -402,10 +404,14 @@ void ReadDataAndDump(const CNodePtr &cnode, std::vector<KernelTensor *> input_ke
   uint32_t sample_mode = GetSampleMode();
   uint32_t sample_num = GetSampleNum();
   if (dump_json_parser.InputNeedDump()) {
+    MS_VLOG(VL_DUMP) << "Input tensor dumping is enabled for node " 
+            << cnode->fullname_with_scope() << ", Dump path: " << dump_json_parser.path();
     if (DumpJsonParser::GetInstance().IsDeviceCalcStats()) {
+      MS_VLOG(VL_DUMP) << "start datadump::DumpKernelTensorStats";
       datadump::DumpKernelTensorStats(device_context, input_kernel_tensors, true, cnode, root_graph_id);
     } else {
       bool async_copy = !abnormal_dump;
+      MS_VLOG(VL_DUMP) << "start Load inputs from device to host " << ", Async copy mode: " << (async_copy ? "Enabled" : "Disabled");
       LoadInputs(cnode, input_kernel_tensors, exec_order, root_graph_id, device_context, trans_flag, sample_mode,
                  sample_num, async_copy);
     }
@@ -426,6 +432,8 @@ void ReadDataAndDump(const CNodePtr &cnode, std::vector<KernelTensor *> input_ke
     if (IsDeviceTargetGPU()) {
       debugger->DumpSingleNode(cnode, graph_id);
     } else {
+      MS_VLOG(VL_DUMP) << "Dumping single node '" << cnode->fullname_with_scope() << "' in root graph " << root_graph_id 
+        << " on device " << device_context->device_context_key().device_name_;
       // for Ascend, node are dumped in root_graph_id directory.
       debugger->DumpSingleNode(cnode, root_graph_id, device_context);
     }

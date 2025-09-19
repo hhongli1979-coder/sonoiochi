@@ -180,9 +180,9 @@ void DumpJsonParser::Parse() {
   // convert json to string
   std::stringstream ss;
   ss << j;
-  std::string cfg = ss.str();
+  this->dump_json_ = ss.str();
   json_file.close();
-  MS_VLOG(VL_DUMP) << "Dump json:" << cfg;
+  MS_VLOG(VL_DUMP) << "Dump json:" << this->dump_json_;
 
   ParseE2eDumpSetting(j);
   ParseCommonDumpSetting(j);
