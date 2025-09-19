@@ -72,6 +72,13 @@ def test_exception_dump():
         del os.environ['MINDSPORE_DUMP_CONFIG']
 
 
+def check_moveto_dump(dump_path):
+    stat_list = get_dumped_stat_list(Path(dump_path) / "rank_0" / "Net" / "0" / "0")
+    for data in stat_list:
+        if data['Op Name'] == 'Default_MoveTo-op0':
+            assert data['IO'] == 'input'
+
+            
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_lite_exception_dump():
     """
@@ -91,3 +98,32 @@ def test_lite_exception_dump():
             time.sleep(2)
     assert os.path.exists(exception_file_path)
     shutil.rmtree(exception_file_path)
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_e2e_statistic_moveto():
+    """
+    Feature: test kernel mindspore.ops.move_to
+    Description: If tensor's target device is different from running device, skip this tensor while dumping.
+    Expectation: The statistics result meet the requirement.
+    """
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend", jit_config={"jit_level": "O0"})
+
+    def extra_json_settings(data):
+        data["e2e_dump_settings"]["stat_calc_mode"] = "device"
+        data["e2e_dump_settings"]["enable"] = True
+
+    with tempfile.TemporaryDirectory() as test_dir:
+        path = Path(test_dir)
+        dump_path = str(path / "debug_dump")
+        dump_config_path = str(path / "config.json")
+        generate_e2edump_json(dump_path, dump_config_path, extra_json_settings)
+
+        try:
+            os.environ['MINDSPORE_DUMP_CONFIG'] = dump_config_path
+            net = MoveToNet()
+            x = Tensor([1, 2, 3])
+            y = net(x)
+            assert (x.numpy() == y.numpy()).all()
+            check_moveto_dump(dump_path)
+        finally:
+            del os.environ['MINDSPORE_DUMP_CONFIG']

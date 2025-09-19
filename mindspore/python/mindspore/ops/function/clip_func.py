@@ -113,6 +113,7 @@ def clip_by_norm(x, max_norm, norm_type=2.0, error_if_nonfinite=False):
         ret = x
     if is_tensor:
         return ret[0]
+    print("this is a test case")
     return ret
 
 
