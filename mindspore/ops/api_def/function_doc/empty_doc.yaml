@@ -1,6 +1,6 @@
 empty:
   description: |
-    empty(*size, *, dtype=None, device=None, pin_memory=False) -> Tensor
+    empty(*size, *, dtype=None, device=None, pin_memory=False) -> Tensortest
   
     Creates a tensor with uninitialized data, whose shape, dtype and device are described by the argument `size`,
     `dtype` and `device` respectively. If `pin_memory` is True, the tensor will be allocated in pinned memory.
