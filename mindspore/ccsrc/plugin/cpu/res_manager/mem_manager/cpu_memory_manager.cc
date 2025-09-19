@@ -96,17 +96,6 @@ void *CPUMemoryManager::StaticMemMalloc(size_t mem_size) {
     MS_LOG(EXCEPTION) << "Malloc memory failed: size " << mem_size;
   }
 }
-
-void CPUMemoryManager::MemFree(void *ptr) {
-  auto iter = static_mem_.find(ptr);
-  if (iter != static_mem_.end()) {
-    (void)static_mem_.erase(iter);
-    auto block_iter = mem_block_map_.find(ptr);
-    if (block_iter != mem_block_map_.end()) {
-      (void)mem_block_map_.erase(block_iter);
-    }
-  }
-}
 }  // namespace cpu
 }  // namespace device
 }  // namespace mindspore

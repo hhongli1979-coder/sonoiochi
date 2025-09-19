@@ -364,11 +364,7 @@ void AscendResManager::Initialize() {
   AscendHalManager::GetInstance().InitDevice(device_id_);
   AscendStreamMng::GetInstance().CreateDefaultStream();
 
-  if (!(IS_VLOG_ON(VL_RUNTIME_FRAMEWORK_MEMORY_ALLOCATE_CHECK))) {
-    mem_manager_ = std::make_shared<AscendMemoryManager>();
-  } else {
-    mem_manager_ = std::make_shared<EnhancedAscendMemoryManager>();
-  }
+  mem_manager_ = std::make_shared<AscendMemoryManager>();
   MS_EXCEPTION_IF_NULL(mem_manager_);
   mem_manager_->Initialize();
   swap_manager_ = std::make_shared<SwapManager>(kDefaultStreamIndex, &AscendMemoryPool::GetInstance(),

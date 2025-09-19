@@ -36,13 +36,6 @@ std::vector<void *> GPUMemoryManager::MallocContinuousMemFromMemPool(const std::
   return GPUMemoryAllocator::GetInstance().AllocContinuousTensorMem(size_list, stream_id);
 }
 
-size_t GPUMemoryManager::GetAvailableMemSize() {
-  auto available_mem_size = GPUMemoryAllocator::GetInstance().free_mem_size() +
-                            GPUMemoryAllocator::GetInstance().TotalMemStatistics() -
-                            GPUMemoryAllocator::GetInstance().TotalUsedMemStatistics();
-  return available_mem_size;
-}
-
 // Relevant function to manage memory statistics
 size_t GPUMemoryManager::GetTotalMemStatistics() const {
   return GPUMemoryAllocator::GetInstance().TotalMemStatistics();

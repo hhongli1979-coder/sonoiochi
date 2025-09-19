@@ -37,12 +37,6 @@ void AscendMemoryManager::Finalize() {
 
 void AscendMemoryManager::ResetDynamicMemory() { AscendMemAdapter::GetInstance()->ResetDynamicMemory(); }
 
-void AscendMemoryManager::ClearGlobalIdleMem() { AscendMemoryPool::GetInstance().ResetIdleMemBuf(); }
-
-uint64_t AscendMemoryManager::GetMsMaxMemSize() const { return AscendMemAdapter::GetInstance()->MaxHbmSizeForMs(); }
-
-uint64_t AscendMemoryManager::GetMsUsedHbmSize() const { return AscendMemAdapter::GetInstance()->GetMsUsedHbmSize(); }
-
 void *AscendMemoryManager::MallocMemFromMemPool(size_t size, bool from_persistent_mem, bool need_recycle,
                                                 uint32_t stream_id) {
   auto align_size = GetCommonAlignSize(size);
@@ -90,7 +84,6 @@ AscendMemoryManager::GetPersistentMemBlocksInfoStatistics() const {
 }
 void AscendMemoryManager::ResetMaxMemoryReserved() { AscendMemoryPool::GetInstance().ResetMaxMemReserved(); }
 void AscendMemoryManager::ResetMaxMemoryAllocated() { AscendMemoryPool::GetInstance().ResetMaxMemAllocated(); }
-size_t AscendMemoryManager::EmptyCache() { return AscendMemoryPool::GetInstance().EmptyCache(); }
 
 uint8_t *AscendMemoryManager::MallocStaticMem(size_t size, bool communication_mem, uint32_t graph_id) {
   size_t align_size = 0;
@@ -145,13 +138,6 @@ bool AscendMemoryManager::MallocContinuousMemFromMemPool(const DeviceAddressPtrL
   return true;
 }
 
-size_t AscendMemoryManager::GetAvailableMemSize() {
-  auto available_mem_size = AscendMemoryPool::GetInstance().free_mem_size() +
-                            AscendMemoryPool::GetInstance().TotalMemStatistics() -
-                            AscendMemoryPool::GetInstance().TotalUsedMemStatistics();
-  return available_mem_size;
-}
-
 void AscendMemoryManager::SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) {
   if (stream == nullptr) {
     auto ret_rt_memcpy =
@@ -197,59 +183,6 @@ DynamicMemPool *AscendMemoryManager::GetMemoryPool() {
   return memory_pool_;
 }
 
-void EnhancedAscendMemoryManager::Initialize() {
-  AscendMemoryManager::Initialize();
-  MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY_ALLOCATE_CHECK) << "EnhancedAscendMemoryManager initialize.";
-  alloc_costs_.clear();
-}
-
-void EnhancedAscendMemoryManager::Finalize() {
-  AscendMemoryManager::Finalize();
-  MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY_ALLOCATE_CHECK) << "EnhancedAscendMemoryManager finalize";
-  std::sort(alloc_costs_.begin(), alloc_costs_.end());
-  // Calculate mean and median, then print them.
-  auto total_size = alloc_costs_.size();
-  if (total_size == 0) {
-    MS_LOG(WARNING) << "No memory operation.";
-    return;
-  }
-  double median = 0;
-  if (total_size & 1) {
-    median = (alloc_costs_[total_size >> 1] + alloc_costs_[(total_size >> 1) + 1]) >> 1;
-  } else {
-    median = alloc_costs_[total_size >> 1];
-  }
-  MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY_ALLOCATE_CHECK) << "EnhancedAscendMemoryManager median : " << median << "ns.";
-
-  double sum = std::accumulate(alloc_costs_.begin(), alloc_costs_.end(), 0.0);
-  double mean = sum / total_size;
-  MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY_ALLOCATE_CHECK) << "EnhancedAscendMemoryManager mean : " << mean << "ns.";
-
-  const double cost_high_water = 1800;
-  if (median > cost_high_water || mean > cost_high_water) {
-    MS_LOG(WARNING) << "EnhancedAscendMemoryManager check failed, median : " << median << ", mean : " << mean;
-  }
-}
-
-void *EnhancedAscendMemoryManager::MallocMemFromMemPool(size_t size, bool from_persistent_mem, bool need_recycle,
-                                                        uint32_t stream_id) {
-  auto start_tick = GetCurrentTick();
-  auto ret = AscendMemoryManager::MallocMemFromMemPool(size, from_persistent_mem, need_recycle, stream_id);
-  auto cost = GetCurrentTick() - start_tick;
-  (void)alloc_costs_.emplace_back(cost);
-  MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY_ALLOCATE_CHECK) << "Malloc memory cost : " << cost << "ns.";
-  return ret;
-}
-
-bool EnhancedAscendMemoryManager::MallocContinuousMemFromMemPool(const DeviceAddressPtrList &addr_list,
-                                                                 size_t total_size, std::vector<size_t> size_list,
-                                                                 uint32_t stream_id) {
-  auto start_tick = GetCurrentTick();
-  auto ret = AscendMemoryManager::MallocContinuousMemFromMemPool(addr_list, total_size, size_list, stream_id);
-  auto cost = GetCurrentTick() - start_tick;
-  (void)alloc_costs_.emplace_back(cost);
-  return ret;
-}
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore
