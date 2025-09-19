@@ -1,0 +1,147 @@
+# Copyright 2025 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+
+import time
+import numpy as np
+import mindspore as ms
+import mindspore.communication.management as D
+from mindspore import nn, Tensor
+from mindspore.parallel import Layout
+from mindspore.parallel.spmd.hsdp.hsdp import hsdp
+
+learning_rate = 0.01
+epochs = 2
+
+
+class SimpleModel(nn.Cell):
+    def __init__(self, input_size, output_size):
+        super().__init__()
+        self.input_size = input_size
+        self.weight = ms.Parameter(
+            Tensor(np.ones([input_size, output_size]).astype(np.float32)),
+            name='weight'
+        )
+
+    def construct(self, x):
+        x, _, _ = ms.mint.split(x, (self.input_size, self.input_size, self.input_size), 1)
+        x = ms.mint.matmul(x, self.weight)
+        return x
+
+
+def create_dtensor(data, layout):
+    """create_dtensor"""
+    tensor = Tensor(data, dtype=ms.float32)
+    return tensor.local_to_global(layout)
+
+
+def create_tensor(data):
+    return Tensor(data, dtype=ms.float32)
+
+
+def run_standalone(x, input_size, output_size):
+    model = SimpleModel(input_size, output_size)
+
+    def forward_fn(data):
+        logits = model(data)
+        return logits
+
+    optimizer = nn.Adam(model.trainable_params(), learning_rate=learning_rate)
+    grad_fn = ms.value_and_grad(forward_fn, None, optimizer.parameters, has_aux=False)
+
+    x = create_tensor(x)
+
+    ret_loss = None
+    ret_grads = None
+    for epoch in range(epochs):
+        start = time.time()
+        (loss_value, grads) = grad_fn(x)
+        optimizer(grads)
+        end = time.time()
+        ret_loss = loss_value
+        ret_grads = grads
+        print(f"[standalone] Epoch: {epoch+1}/{epochs}, Loss: {loss_value}, Time: {end - start}")
+
+    return ret_loss, ret_grads
+
+
+def run_parallel(local_x, local_input_size, local_output_size, x_layout, w_layout, hsdp_shard_size):
+    model = SimpleModel(local_input_size, local_output_size)
+
+    model.weight = model.weight.local_to_global(w_layout)
+    model.shard(in_strategy=(x_layout,))
+    model = hsdp(model, shard_size=hsdp_shard_size, threshold=0)
+
+    def forward_fn(data):
+        logits = model(data)
+        return logits
+
+    optimizer = nn.Adam(model.trainable_params(), learning_rate=learning_rate)
+    grad_fn = ms.value_and_grad(forward_fn, None, optimizer.parameters, has_aux=False)
+
+    x = create_dtensor(local_x, x_layout)
+
+    ret_loss = None
+    ret_grads = None
+    for epoch in range(epochs):
+        start = time.time()
+        (loss_value, grads) = grad_fn(x)
+        optimizer(grads)
+        end = time.time()
+        ret_loss = loss_value
+        ret_grads = grads
+        print(f"[parallel] Epoch: {epoch+1}/{epochs}, Loss: {loss_value}, Time: {end - start}")
+
+    return ret_loss, ret_grads
+
+
+def base_case(dp, mp):
+    D.init()
+
+    # standalone
+    input_size = 32
+    output_size = 2
+    batch_size = 8
+
+    x = np.ones([batch_size, input_size * 3]).astype(np.float32)
+    standalone_loss, standalone_grads = run_standalone(x, input_size, output_size)
+
+    # parallel
+    local_batch_size = batch_size // mp
+    local_input_size = input_size
+    local_output_size = output_size
+    local_x = np.ones([local_batch_size, local_input_size * 3]).astype(np.float32)
+    layout = Layout((dp, mp), ("dp", "mp"))
+    x_layout = layout("None", "mp")
+    w_layout = layout("mp", "None")
+    parallel_loss, parallel_grads = run_parallel(local_x, local_input_size, local_output_size, x_layout, w_layout,
+                                                 dp * mp)
+
+    # compare loss
+    assert np.allclose(standalone_loss.asnumpy()[:batch_size // mp], parallel_loss.asnumpy(), 0.001, 0.001)
+
+    standalone_grad = standalone_grads[0].asnumpy()
+    # note: this way of obtaining grad slice is a simplified way, not a strict way
+    standalone_grad_slice = standalone_grad[:local_input_size // dp // mp, :local_output_size]
+    parallel_grad = parallel_grads[0].asnumpy()
+    assert np.allclose(standalone_grad_slice, parallel_grad, 0.001, 0.001)
+
+
+def test_loss_repeat_mean_0():
+    '''
+    Feature: Reshape parallel op.
+    Description: Test Reshape parallel op.
+    Expectation: Run success.
+    '''
+    base_case(dp=4, mp=2)
