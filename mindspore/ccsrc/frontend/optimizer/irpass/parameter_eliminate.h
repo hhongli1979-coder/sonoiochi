@@ -244,6 +244,7 @@ static inline void AdjustCallerArgs(const FuncGraphPtr &called, const CNodePtr &
   new_caller->set_attrs(caller->attrs());
   new_caller->set_scope(caller->scope());
   new_caller->set_abstract(caller->abstract());
+
   // Should be done before manager. Replace as caller CNode will be dropped after Replace, the ReplaceInOrder will be
   // no effect.
   caller->func_graph()->ReplaceInOrder(caller, new_caller);
