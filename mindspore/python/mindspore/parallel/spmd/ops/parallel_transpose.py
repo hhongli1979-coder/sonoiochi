@@ -38,24 +38,16 @@ class TransposeDistributedOp(DistributedOp):
             tuple: Layout for output tensor
         """
 
-        if len(layouts) != 1:
-            raise ValueError(f"Transpose layout length is not 1, but {len(layouts)}")
         layout = layouts[0]
-
-        if len(extra_args) != 1:
-            raise ValueError("Transpose requires one input perm")
-        if not isinstance(extra_args[0], tuple):
-            raise ValueError(f"Operation {self.op_name}: The extra args should be tuple, but got ({type(extra_args)})")
-        
-        axis = list(extra_args[0])
+        axis = extra_args
         in_tensor_map = layout.alias_tensor_map
 
         if len(in_tensor_map) != len(axis):
             raise ValueError(f"Input tensor shape and permutation must have the same size."
-                             f"Got {len(map)} and {len(axis)}")
+                             f"Got {len(in_tensor_map)} and {len(axis)}")
         
         # check if axis is a permutation
-        num = len(map)
+        num = len(in_tensor_map)
         seen = set()
         for v in axis:
             if v < 0 or v >= num or v in seen:
@@ -73,6 +65,4 @@ class TransposeDistributedOp(DistributedOp):
         out_layout = output_layout(*out_tensor_map)
 
         return out_layout
-    
-
     
