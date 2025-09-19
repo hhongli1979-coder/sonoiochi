@@ -64,6 +64,13 @@ void DumpMemManager::Reset() {
   MS_VLOG(VL_DUMP) << "Reset dump memory cache index";
 }
 
+KernelTensorPtr DumpMemManager::GetWorkSpaceTensorWithoutCache(const DeviceContext *device_context, size_t stream_id, size_t size) {
+  MS_EXCEPTION_IF_NULL(device_context);
+  Initialize(device_context);
+  MS_VLOG(VL_DUMP) << "Workspace was not obtained from the cache, Size is " << size;
+  return CreateWorkspaceKernelTensor(device_context, size, stream_id);
+}
+
 KernelTensorPtr DumpMemManager::GetWorkSpaceTensor(const DeviceContext *device_context, size_t stream_id, size_t size) {
   MS_EXCEPTION_IF_NULL(device_context);
   Initialize(device_context);
@@ -131,21 +138,21 @@ KernelTensorPtr DumpMemManager::CreateOutPutKernelTensor(const DeviceContext *de
 }
 
 KernelTensorPtr DumpMemManager::CreateWorkspaceKernelTensor(const DeviceContext *device_context,
-                                                            const size_t &workspace_size) {
+                                                            const size_t &workspace_size, size_t stream_id) {
   MS_EXCEPTION_IF_NULL(device_context);
 
   auto kernel_tensor =
     AnfAlgo::CreateKernelTensor(nullptr, workspace_size, Format::DEFAULT_FORMAT, kTypeUnknown, ShapeVector(),
                                 device::GetDeviceNameByType(device_context->device_context_key().device_type_),
                                 device_context->device_context_key().device_id_);
-  kernel_tensor->set_stream_id(kDefaultStreamIndex);
+  kernel_tensor->set_stream_id(stream_id);
 
   auto device_address = kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(device_address);
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, kDump, kWorkspaceAddress, "");
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, kDump, device::tracker::MemType::kWorkSpace,
                                                  device_address->GetSize(), device_address.get());
-  if (!device_context->device_res_manager_->AllocateMemory(device_address.get(), kDefaultStreamIndex)) {
+  if (!device_context->device_res_manager_->AllocateMemory(device_address.get(), stream_id)) {
     MS_LOG(EXCEPTION) << "Allocate dynamic workspace memory failed";
   } else {
     static std::string name = "Alloc memory";
