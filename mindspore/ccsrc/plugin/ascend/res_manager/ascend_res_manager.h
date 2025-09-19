@@ -67,7 +67,7 @@ class ASCEND_RES_MANAGER_EXPORT AscendResManager : public DeviceResManager {
   void SetDeterministic() const;
   void SetDebugKernel() const;
 
-  void SetAclDeterministic() override;
+  void SetAclDeterministic();
 
   CollectiveCommunicationLib *collective_comm_lib() const override { return collective_comm_lib_; }
   std::shared_ptr<MemoryManager> mem_manager() const override { return mem_manager_; }
@@ -183,7 +183,7 @@ class ASCEND_RES_MANAGER_EXPORT AscendResManager : public DeviceResManager {
 
   void DestroyHccl();
 
-  void ResetStreamAndCtx() const override;
+  void ResetStreamAndCtx() const;
 
   size_t GetCommunicationStreamID() const override;
 

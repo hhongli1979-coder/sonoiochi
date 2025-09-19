@@ -27,6 +27,9 @@
 #include "include/runtime/hardware_abstract/collective/collective_comm_lib_loader.h"
 #include "include/runtime/hardware_abstract/memory_manager/memory_manager.h"
 #include "plugin/cpu/res_manager/cpu_res_manager.h"
+#ifdef __APPLE__
+#include "async/spinlock.h"
+#endif
 
 namespace mindspore {
 namespace device {
@@ -99,6 +102,10 @@ class CPUDeviceContext : public DeviceInterface<CPUKernelExecutor, CPUResManager
 
  private:
   DISABLE_COPY_AND_ASSIGN(CPUDeviceContext);
+#ifdef __APPLE__
+  // There are some problems with using mutex on Mac, use spinlocks instead.
+  inline static SpinLock init_lock_;
+#endif
 };
 }  // namespace cpu
 }  // namespace device

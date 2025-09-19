@@ -984,7 +984,9 @@ void AscendKernelExecutor::Initialize() {
   }
   device::ascend::AscendHalManager::GetInstance().InitializeAcl();
   MS_EXCEPTION_IF_NULL(device_context_);
-  res_manager_ = device_context_->device_res_manager_.get();
+  auto res_manager = device_context_->device_res_manager_.get();
+  MS_EXCEPTION_IF_NULL(res_manager);
+  res_manager_ = dynamic_cast<AscendResManager *>(res_manager);
   MS_EXCEPTION_IF_NULL(res_manager_);
   initialized_ = true;
 }

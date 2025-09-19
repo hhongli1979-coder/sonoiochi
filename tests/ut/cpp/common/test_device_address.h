@@ -93,6 +93,9 @@ class TestResManager : public device::DeviceResManager {
  public:
   TestResManager() = default;
   ~TestResManager() override = default;
+  void Initialize() override{};
+
+  void Destroy() override{};
 
   bool AllocateMemory(DeviceAddress *const &address, uint32_t stream_id = UINT32_MAX) const {
     static size_t total_size_{1024};
@@ -206,6 +209,14 @@ class TestKernelExecutor : public device::KernelExecutor {
       AnfAlgo::SetKernelMod(kernel_mod_ptr, node.get());
       AnfAlgo::SetWorkspaceAddr(std::make_shared<TestDeviceAddress>(nullptr, kDefaultWorkSpaceSize), 0, node);
     }
+  }
+
+  void PreprocessBeforeRun(const FuncGraphPtr &graph) const override{};
+
+  bool LaunchKernel(const CNodePtr &, const std::vector<kernel::KernelTensor *> &,
+                    const std::vector<kernel::KernelTensor *> &, const std::vector<kernel::KernelTensor *> &,
+                    kernel::KernelMod *, void *) const override {
+    return true;
   }
 
  private:

@@ -32,6 +32,7 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
+class AscendResManager;
 class AscendKernelExecutor : public KernelExecutor {
  public:
   AscendKernelExecutor() = default;
@@ -111,7 +112,7 @@ class AscendKernelExecutor : public KernelExecutor {
   bool LaunchCallback(CallbackFunc callback_func, size_t stream_id, bool is_block) const;
 
   mutable std::set<CNodePtr> nop_op_to_memcpy_;
-  DeviceResManager *res_manager_{nullptr};
+  AscendResManager *res_manager_{nullptr};
   bool initialized_ = false;
 };
 }  // namespace ascend
