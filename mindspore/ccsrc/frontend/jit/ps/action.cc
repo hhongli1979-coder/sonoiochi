@@ -202,6 +202,13 @@ void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph, const std::vector<
   func_graph->set_parameters(new_paras);
 }
 
+void ClearRealArguments(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  resource->set_real_arguments({});
+  JitExecutorPy::GetInstance()->set_real_arguments({});
+  GraphExecutorPy::GetInstance()->set_real_arguments({});
+}
+
 bool CheckDuplicatedParameterName(const ValuePtr &arg, std::map<std::string, ValuePtr> *param_names) {
   if (arg->isa<ValueSequence>()) {
     const auto &elements = arg->cast<ValueSequencePtr>()->value();
@@ -1363,6 +1370,8 @@ bool TypeInferenceAction(const ResourcePtr &resource) {
   }
 
   UpdateFuncGraphParameter(new_fg, resource->arguments(), resource->real_arguments());
+  // after set format from real arguments, release real arguments in resource and excutor
+  ClearRealArguments(resource);
   CheckDuplicatedParameterName(new_fg->parameters());
   SetMindIRLoadFlag(resource);
   SetViewInplaceGradFlag(resource);
