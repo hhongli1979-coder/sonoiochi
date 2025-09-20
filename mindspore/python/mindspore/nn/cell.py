@@ -1739,7 +1739,8 @@ class Cell(Cell_):
             Object, the result of executing.
         """
         self.compile(*args, **kwargs)
-        new_args = _get_args_for_run(self, args, kwargs, self._has_mutable_args_list, False)
+        enable_tuple_broaden = False if not hasattr(self, "enable_tuple_broaden") else self.enable_tuple_broaden
+        new_args = _get_args_for_run(enable_tuple_broaden, args, kwargs, self._compile_args)
         if self.jit_config_dict:
             jit_config_dict = self.jit_config_dict
         else:
