@@ -20,14 +20,13 @@
 #include <vector>
 #include <string>
 #include <map>
-#include "kernel/cpu/custom/kernel_mod_impl/custom_kernel_input_info.h"
-#include "kernel/cpu/cpu_kernel.h"
-#include "kernel/cpu/utils/visible.h"
+#include "plugin/cpu/kernel_executor/custom/custom_kernel_input_info.h"
+#include "plugin/cpu/kernel_executor/cpu_kernel.h"
 
 namespace mindspore {
 namespace kernel {
 
-class OPS_HOST_API CustomOpPluginCpuKernelMod : public NativeCpuKernelMod {
+class BACKEND_EXPORT CustomOpPluginCpuKernelMod : public NativeCpuKernelMod {
  public:
   CustomOpPluginCpuKernelMod() = default;
   ~CustomOpPluginCpuKernelMod() = default;
