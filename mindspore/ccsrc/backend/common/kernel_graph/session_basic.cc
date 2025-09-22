@@ -138,7 +138,7 @@ void RecurseSetSummaryNodesForAllGraphs(KernelGraph *graph) {
   MS_LOG(INFO) << "Recurse set summary nodes for all graphs in graph: " << graph->graph_id() << " start";
   constexpr char kRecurseSetSummaryNodesForAllGraphs[] = "RecurseSetSummaryNodesForAllGraphs";
   static const auto RecurseSetSummaryNodesForAllGraphs_callback =
-    callback::CommonCallback::GetCallback<void, KernelGraph*>(kRecurseSetSummaryNodesForAllGraphs);
+    callback::CommonCallback::GetCallback<void, KernelGraph *>(kRecurseSetSummaryNodesForAllGraphs);
   if (RecurseSetSummaryNodesForAllGraphs_callback) {
     RecurseSetSummaryNodesForAllGraphs_callback(graph);
   }
@@ -147,8 +147,7 @@ void RecurseSetSummaryNodesForAllGraphs(KernelGraph *graph) {
 void Summary(KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   constexpr char kSummaryTensor[] = "SummaryTensor";
-  static const auto SummaryTensor_callback = 
-    callback::CommonCallback::GetCallBack<void, KernelGraph*>(kSummaryTensor);
+  static const auto SummaryTensor_callback = callback::CommonCallback::GetCallBack<void, KernelGraph *>(kSummaryTensor);
   if (SummaryTensor_callback) {
     SummaryTensor_callback(graph);
   }
