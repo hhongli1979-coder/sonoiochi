@@ -22,12 +22,11 @@
 #include <functional>
 #include "ir/tensor_storage_info.h"
 #include "include/runtime/hardware_abstract/kernel_base/kernel.h"
-#include "kernel/cpu/cpu_kernel.h"
-#include "kernel/cpu/utils/visible.h"
+#include "plugin/cpu/kernel_executor/cpu_kernel.h"
 
 namespace mindspore {
 namespace kernel {
-class OPS_HOST_API CopyWithSliceCpuKernel : public NativeCpuKernelMod {
+class CopyWithSliceCpuKernel : public NativeCpuKernelMod {
  public:
   CopyWithSliceCpuKernel() = default;
   ~CopyWithSliceCpuKernel() = default;

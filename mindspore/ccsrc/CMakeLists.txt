@@ -154,6 +154,8 @@ set(MS_BACKEND_SUB_COMP
         backend/ms_backend
         runtime/core
         runtime/pynative
+        plugin/device/cpu/kernel
+        plugin/cpu
         )
 
 foreach(_comp ${MS_BACKEND_SUB_COMP})
@@ -186,13 +188,18 @@ if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     set_target_properties(mindspore_backend_common PROPERTIES MACOSX_RPATH ON)
     set_target_properties(mindspore_backend_common PROPERTIES INSTALL_RPATH @loader_path)
     set_target_properties(mindspore_ms_backend PROPERTIES MACOSX_RPATH ON)
-    set_target_properties(mindspore_ms_backend PROPERTIES INSTALL_RPATH @loader_path)
+    set_target_properties(mindspore_ms_backend PROPERTIES INSTALL_RPATH @loader_path:@loader_path/plugin/cpu)
 else()
     set_target_properties(mindspore_backend_common PROPERTIES INSTALL_RPATH $ORIGIN)
-    set_target_properties(mindspore_ms_backend PROPERTIES INSTALL_RPATH $ORIGIN)
+    set_target_properties(mindspore_ms_backend PROPERTIES INSTALL_RPATH $ORIGIN:$ORIGIN/plugin/cpu)
+endif()
+
+if(ENABLE_CPU)
+    target_link_libraries(mindspore_ms_backend PRIVATE mindspore::dnnl mindspore::mkldnn nnacl)
 endif()
 
 if(NOT WIN32)
+    target_link_libraries(mindspore_ms_backend PRIVATE mindspore::crypto)
     target_link_libraries(mindspore_backend_common PRIVATE mindspore::ssl mindspore::crypto)
 endif()
 
@@ -228,13 +235,12 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows")
                 -Wl,--no-whole-archive mindspore_core mindspore_frontend mindspore_hardware_abstract mindspore_ops
                 mindspore_common mindspore_ms_backend mindspore_pyboost mindspore_pynative
                 mindspore_backend_manager mindspore_profiler mindspore_runtime_pipeline
-                mindspore_dump mindspore_backend_common mindspore_runtime_utils mindspore_cluster
-                mindspore_tools)
-        target_link_libraries(_c_expression PRIVATE -Wl,--no-as-needed mindspore_ops_cpu -Wl,--as-needed)
+                mindspore_dump mindspore_backend_common mindspore_runtime_utils)
+        target_link_libraries(_c_expression PRIVATE -Wl,--no-as-needed mindspore_ops_host -Wl,--as-needed)
     else()
         target_link_libraries(_c_expression PRIVATE mindspore_core mindspore_ops mindspore_common
                 mindspore_ms_backend mindspore_frontend mindspore_ops_grad mindspore_ops_fallback mindspore_pyboost
-                mindspore_pynative mindspore_backend_manager mindspore_hardware_abstract mindspore_ops_cpu
+                mindspore_pynative mindspore_backend_manager mindspore_hardware_abstract mindspore_ops_host
                 mindspore_profiler mindspore_runtime_pipeline mindspore_dump mindspore_backend_common
                 mindspore_runtime_utils mindspore_cluster mindspore_tools)
         target_link_options(_c_expression PRIVATE
@@ -261,16 +267,16 @@ else()
 endif()
 
 target_link_libraries(_c_expression PRIVATE mindspore::glog)
-if(ENABLE_CPU)
-    target_link_libraries(_c_expression PRIVATE mindspore_cpu)
-endif()
+set_target_properties(_c_expression PROPERTIES INSTALL_RPATH ${ORIGIN_PATH}/lib:${ORIGIN_PATH}/lib/plugin)
 
 if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     set(CMAKE_MACOSX_RPATH 1)
-    set(CMAKE_INSTALL_RPATH "@loader_path;@loader_path/lib;@loader_path/lib/plugin")
+    set(CMAKE_INSTALL_RPATH "@loader_path/lib;@loader_path;@loader_path/lib/plugin/cpu")
     set_target_properties(_c_expression PROPERTIES INSTALL_RPATH "${CMAKE_INSTALL_RPATH}")
-else()
-    set_target_properties(_c_expression PROPERTIES INSTALL_RPATH $ORIGIN:$ORIGIN/lib:$ORIGIN/lib/plugin)
+endif()
+
+if(ENABLE_CPU)
+    target_link_libraries(_c_expression PRIVATE mindspore::dnnl mindspore::mkldnn nnacl)
 endif()
 
 add_subdirectory(pyboost)
