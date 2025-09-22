@@ -633,10 +633,12 @@ BackendGraphId GEBackend::Build(const FuncGraphPtr &func_graph, const BackendJit
   }
 
   // Register a summary callback function, which is called in the final stages of summary.
-  // debug::Summary::GetInstance().RegisterSummaryCallBackFunc();
   constexpr char kRegisterSummaryCallBackFunc[] = "RegisterSummaryCallBackFunc";
-  callback::CommonCallback::GetInstance().GetCallback<void>(
-    kRegisterSummaryCallBackFunc)();
+  static auto RegisterSummaryCallBackFunc_callback = callback::CommonCallback::GetInstance().GetCallback<void>(
+    kRegisterSummaryCallBackFunc);
+  if(RegisterSummaryCallBackFunc_callback) {
+    RegisterSummaryCallBackFunc_callback();
+  }
 
   // check if supported in ge_backend, and the compile_type
   auto compile_type = CheckGraph(func_graph);
