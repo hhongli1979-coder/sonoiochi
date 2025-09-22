@@ -117,7 +117,7 @@ void AsyncRQueue::WorkerLoop() {
   while (true) {
     std::shared_ptr<AsyncTask> task = tasks_queue_->Head();
 
-    MS_LOG(DEBUG) << "Get task";
+    MS_LOG(INFO) << "Get task " << name_;
     MS_EXCEPTION_IF_NULL(task);
     if (task->task_type() == kExitTask) {
       tasks_queue_->Dequeue();
