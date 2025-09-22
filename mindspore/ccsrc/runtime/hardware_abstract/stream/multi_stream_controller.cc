@@ -252,7 +252,7 @@ bool MultiStreamController::RecordEvent(int64_t task_id_on_stream, uint32_t user
     if (event == nullptr) {
       return true;
     }
-    event->RecordEvent(user_stream_id);
+    (void)event->RecordEvent(user_stream_id);
   }
 
   return device_res_base_->RecordEvent(task_id_on_stream, user_stream_id, memory_stream_addresses, event);
@@ -284,33 +284,42 @@ bool MultiStreamController::DispatchRecordWaitEvent(uint32_t user_stream_id, uin
   }
   auto event = event_pool_->Get();
   // Note : record event on memory stream id and wait event on user stream id to make sure memory is safe.
-  event->RecordEvent(memory_stream_id);
-  event->WaitEvent(user_stream_id);
+  (void)event->RecordEvent(memory_stream_id);
+  (void)event->WaitEvent(user_stream_id);
   return true;
 }
 
 bool MultiStreamController::SyncStream(size_t stream_id) {
   LockGuard lock(lock_);
   bool ret = device_res_base_->SyncStream(stream_id);
-  auto task_id_on_stream = task_id_on_stream_manager_->Get(stream_id);
-  device_res_base_->WaitEvent(task_id_on_stream, stream_id);
+  if (ret) {
+    auto task_id_on_stream = task_id_on_stream_manager_->Get(stream_id);
+    (void)device_res_base_->WaitEvent(task_id_on_stream, stream_id);
+  } else {
+    MS_LOG(WARNING) << "Sync stream failed, stream id : " << stream_id << ", skip wait event.";
+  }
   return ret;
 }
 
 bool MultiStreamController::SyncAllStreams() {
   LockGuard lock(lock_);
-  bool ret = device_res_base_->SyncAllStreams();
-  device_res_base_->SyncAllEvents();
-  return ret;
+  // Sync all events before sync all streams as to release memory referred by event.
+  (void)device_res_base_->SyncAllEvents();
+  return device_res_base_->SyncAllStreams();
 }
 
 bool MultiStreamController::SyncNotDefaultStreams() {
   LockGuard lock(lock_);
   bool ret = device_res_base_->SyncNotDefaultStreams();
+  if (!ret) {
+    MS_LOG(WARNING) << "Sync not default streams failed, skip wait event.";
+    return ret;
+  }
+
   const auto &stream_ids = device_res_base_->GetStreamIds();
   for (auto stream_id : stream_ids) {
     auto task_id_on_stream = task_id_on_stream_manager_->Get(stream_id);
-    device_res_base_->WaitEvent(task_id_on_stream, stream_id);
+    (void)device_res_base_->WaitEvent(task_id_on_stream, stream_id);
   }
   return ret;
 }
@@ -330,8 +339,8 @@ bool MultiStreamController::WaitMultiStream(size_t wait_stream_id) {
   auto event = event_pool_->Get();
   for (auto stream_id : stream_ids) {
     if (stream_id != wait_stream_id) {
-      event->RecordEvent(stream_id);
-      event->WaitEvent(wait_stream_id);
+      (void)event->RecordEvent(stream_id);
+      (void)event->WaitEvent(wait_stream_id);
     }
   }
   return true;
