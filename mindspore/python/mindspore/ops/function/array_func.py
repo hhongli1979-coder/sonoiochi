@@ -2831,6 +2831,11 @@ def tensor_scatter_add(input_x, indices, updates):
     .. math::
         output\left [indices  \right ] = input\_x + update
 
+    The figure below shows an example of the computational process of tensor_scatter_add:
+
+    .. image:: ../images/TensorScatterAdd.png
+        :align: center
+
     Note:
         - On GPU, if some values of the `indices` are out of bound, instead of raising an index error,
           the corresponding `updates` will not be updated to self tensor.
@@ -3573,7 +3578,7 @@ def meshgrid_ext(*tensors, indexing=None):
             for ``'ij'`` indexing, the shape of outputs is :math:`(M, N)`. In the 3-D
             case with inputs of length `M`, `N` and `P`, for ``'xy'`` indexing, the shape of outputs is
             :math:`(N, M, P)` and for ``'ij'`` indexing, the shape of outputs is :math:`(M, N, P)`.
-            Default: ``'ij'`` .
+            Default: ``None`` , which is equivalent to the value ``'ij'`` .
 
     Returns:
         Tensors, a Tuple of N N-D Tensor objects. The data type is the same with the Inputs.

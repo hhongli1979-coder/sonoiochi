@@ -47,13 +47,13 @@
 #include "kernel/ascend/internal/internal_kernel_build.h"
 #include "kernel/ascend/custom/kernel_mod_impl/custom_kernel_build.h"
 #include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel/kernel_packet/kernel_packet_infer_functor.h"
-#include "kernel/ascend/kernel_packet/kernel_packet_ascend_kernel_mod.h"
+#include "kernel/ascend/kernel_packet/kernel_mod_impl/kernel_packet_ascend_kernel_mod.h"
 #include "plugin/ascend/res_manager/mbuf_manager/tensorreport_utils.h"
 #include "plugin/ascend/res_manager/hal_manager/ascend_hal_manager.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_exception.h"
 #ifdef ENABLE_DVM
-#include "kernel/ascend/dvm/dvm_kernel_build.h"
+#include "kernel/ascend/dvm/kernel_mod_impl/dvm_kernel_build.h"
 #endif
 
 #include "mindspore/ops/kernel/ascend/aclnn/pyboost_impl/aclnn_utils.h"
@@ -65,7 +65,7 @@
 #include "include/backend/optimizer/helper.h"
 #include "plugin/ascend/kernel_executor/kernel_select_ascend.h"
 #include "kernel/ascend/aclnn/kernel_mod_impl/aclnn_kernel_build.h"
-#include "kernel/ascend/acl/acl_kernel_build.h"
+#include "kernel/ascend/aclop/kernel_mod_impl/acl_kernel_build.h"
 #include "kernel/ascend/atb/kernel_mod_impl/atb_kernel_build.h"
 #include "plugin/ascend/kernel_executor/host/host_kernel_build.h"
 #include "plugin/ascend/kernel_executor/host/host_kernel_metadata.h"
@@ -77,6 +77,7 @@
 #include "kernel/ascend/acl_ir/ge_adapter_info.h"
 #include "plugin/ascend/res_manager/symbol_interface/acl_compiler_symbol.h"
 #include "plugin/ascend/res_manager/symbol_interface/acl_rt_symbol.h"
+#include "backend/common/custom_pass/custom_pass_plugin.h"
 #include "plugin/ascend/res_manager/symbol_interface/acl_symbol.h"
 #include "plugin/ascend/res_manager/symbol_interface/symbol_utils.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
@@ -85,7 +86,7 @@
 #include "include/runtime/utils/runtime_conf/runtime_env.h"
 #include "kernel/ascend/silent_detect/ascend_silent_check.h"
 #include "plugin/ascend/res_manager/ascend_res_manager.h"
-#include "kernel/ascend/acl/acl_kernel_mod.h"
+#include "kernel/ascend/aclop/kernel_mod_impl/acl_kernel_mod.h"
 #include "plugin/ascend/ascend_device_context.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
@@ -1029,6 +1030,40 @@ void AscendKernelExecutor::Destroy() {
 
 void AscendKernelExecutor::AddMindIRPass(const KernelGraphPtr &graph) const {
   AscendGraphOptimization::GetInstance().AscendUnifyMindIR(graph);
+}
+
+void AscendKernelExecutor::AddCustomPass(const KernelGraphPtr &graph) const {
+  MS_EXCEPTION_IF_NULL(graph);
+  PROF_START(CustomOptimization);
+  MS_LOG(INFO) << "start custom optimization. graph id: " << graph->graph_id();
+#ifdef ENABLE_DUMP_IR
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (context_ptr->CanDump(kIntroductory)) {
+    std::string file_name =
+      "hwopt_ascend_custom_optimization_before_graph_" + std::to_string(graph->graph_id()) + ".ir";
+    DumpIR(file_name, graph);
+  }
+#endif
+
+  auto opt = std::make_shared<opt::GraphOptimizer>();
+
+  auto &plugin_manager = mindspore::opt::CustomPassPluginManager::GetInstance();
+
+  // Plugin passes enable extensible optimization for Ascend hardware
+  plugin_manager.RegisterPassesToOptimizer(opt, "ascend");
+
+  (void)opt->Optimize(graph);
+
+#ifdef ENABLE_DUMP_IR
+  if (context_ptr->CanDump(kIntroductory)) {
+    std::string file_name = "hwopt_ascend_custom_optimization_after_graph_" + std::to_string(graph->graph_id()) + ".ir";
+    DumpIR(file_name, graph);
+  }
+#endif
+
+  MS_LOG(INFO) << "end custom optimization. graph id: " << graph->graph_id();
+  PROF_END(CustomOptimization);
 }
 
 void AscendKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {

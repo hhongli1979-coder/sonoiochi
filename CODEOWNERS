@@ -11,7 +11,7 @@
 
 # The maintainers of mindspore/ccsrc.
 /mindspore/ccsrc/backend/ @limingqi107
-/mindspore/ccsrc/backend/common/graph_kernel/ @gaoxiong1
+/mindspore/ccsrc/backend/ms_backend/graph_fusion/ @gaoxiong1
 /mindspore/ccsrc/cluster/ @ZPaC
 /mindspore/ccsrc/cmake/ @nicholas_yhr
 /mindspore/ccsrc/common/ @limingqi107
@@ -21,21 +21,35 @@
 /mindspore/ccsrc/frontend/np_dtypes/ @changzherui
 /mindspore/ccsrc/frontend/parallel/ @yangzhenzhang
 /mindspore/ccsrc/include/ @limingqi107
+/mindspore/ccsrc/include/backend/distributed/ @ZPaC
 /mindspore/ccsrc/include/utils/expander @gaoxiong1
 /mindspore/ccsrc/kernel/ @limingqi107
 /mindspore/ccsrc/minddata/ @jonyguo
 /mindspore/ccsrc/plugin/ @limingqi107
 /mindspore/ccsrc/plugin/ascend/graph_optimizer/pass/ir_fusion_infer/ @liulili-huawei
 /mindspore/ccsrc/plugin/ascend/res_manager/error_manager/ @fary86
+/mindspore/ccsrc/plugin/ascend/res_manager/mbuf_manager/tensorprint_utils.* @fary86
+/mindspore/ccsrc/plugin/ascend/res_manager/mbuf_manager/tensorreport_utils.* @fary86
+/mindspore/ccsrc/plugin/ascend/res_manager/collective/ @ZPaC
+/mindspore/ccsrc/plugin/ascend/res_manager/stream_manager/ @ZPaC
+/mindspore/ccsrc/plugin/ascend/res_manager/mem_menager/ @ZPaC
+/mindspore/ccsrc/plugin/ascend/res_manager/event/ @ZPaC
+/mindspore/ccsrc/plugin/cpu/res_manager/collective/ @ZPaC
+/mindspore/ccsrc/plugin/cpu/res_manager/mem_menager/ @ZPaC
+/mindspore/ccsrc/plugin/gpu/res_manager/collective/ @ZPaC
+/mindspore/ccsrc/plugin/gpu/res_manager/mem_menager/ @ZPaC
+/mindspore/ccsrc/plugin/gpu/res_manager/event_manager/ @ZPaC
 /mindspore/ccsrc/pybind_api/ @chujinjin
 /mindspore/ccsrc/pybind_api/ir/ @ginfung
 /mindspore/ccsrc/pybind_api/ir/tensor @chujinjin
 /mindspore/ccsrc/pybind_api/runtime/ @limingqi107
-/mindspore/ccsrc/pybind_api/tools/ @DavidFFFan
+/mindspore/ccsrc/pybind_api/tools/ @fary86
+/mindspore/ccsrc/pybind_api/tools/data_dump_py.cc @DavidFFFan
 /mindspore/ccsrc/pyboost/ @chujinjin
 /mindspore/ccsrc/pynative/ @chujinjin
 /mindspore/ccsrc/runtime/ @limingqi107
 /mindspore/ccsrc/runtime/hardware_abstract/kernel_base/graph_fusion/ @gaoxiong1
+/mindspore/ccsrc/runtime/hardware_abstract/collective/ @ZPaC
 /mindspore/ccsrc/runtime/pipeline/ @chujinjin
 /mindspore/ccsrc/runtime/pynative/ @chujinjin
 /mindspore/ccsrc/tools/ @DavidFFFan
@@ -56,7 +70,7 @@
 
 # The maintainers of mindspore/ops.
 /mindspore/ops/ @liangchenghui
-/mindspore/ops/kernel/ascend/acl/ @limingqi107
+/mindspore/ops/kernel/ascend/aclop/ @limingqi107
 /mindspore/ops/kernel/ascend/acl_ir/ @limingqi107
 /mindspore/ops/kernel/ascend/akg/ @gaoxiong1
 /mindspore/ops/kernel/ascend/ascendc/ @limingqi107
@@ -85,6 +99,8 @@
 /mindspore/ops/api_def/method_doc/ @gemini524
 /mindspore/ops/api_def/function_doc/ @gemini524
 /mindspore/ops/op_def/yaml/doc/ @gemini524
+/mindspore/ops/op_def/yaml/communication/ @zhangyinxia
+/mindspore/ops/infer/ops_func_impl/communication/  @zhangyinxia
 
 # The maintainers of mindspore/python.
 /mindspore/python/ @zwiori
@@ -108,6 +124,7 @@
 /mindspore/python/mindspore/nn/layer/ @liangchenghui
 /mindspore/python/mindspore/nn/loss/ @zwiori
 /mindspore/python/mindspore/nn/optim/ @zwiori
+/mindspore/python/mindspore/nn/optim/tft_wrapper.py @fary86
 /mindspore/python/mindspore/nn/probability/ @yi-zhang95
 /mindspore/python/mindspore/nn/sparse/ @yi-zhang95
 /mindspore/python/mindspore/numpy/ @yi-zhang95
@@ -115,11 +132,18 @@
 /mindspore/python/mindspore/ops/ @liangchenghui
 /mindspore/python/mindspore/ops_generate/ @chujinjin
 /mindspore/python/mindspore/parallel/ @yangzhenzhang
+/mindspore/python/mindspore/parallel/cluster/ @ZPaC
 /mindspore/python/mindspore/profiler/ @DavidFFFan
 /mindspore/python/mindspore/rewrite/ @changzherui
 /mindspore/python/mindspore/runtime/ @limingqi107
 /mindspore/python/mindspore/scipy/ @yi-zhang95
 /mindspore/python/mindspore/train/ @changzherui
+/mindspore/python/mindspore/train/callback/_train_fault_tolerance.py @fary86
+/mindspore/python/mindspore/train/callback/_on_request_exit.py @fary86
+/mindspore/python/mindspore/utils/utils.py @fary86
+
+# The maintainers of mindspore/include.
+/mindspore/include/ @limingqi107
 
 # The maintainers of tests/st.
 /tests/st/auto_parallel/ @yangzhenzhang
@@ -127,7 +151,7 @@
 /tests/st/broadcast/ @yangzhenzhang
 /tests/st/compiler/ @ginfung
 /tests/st/container/ @changzherui
-/tests/st/cpu_data_parallel/ @fary86
+/tests/st/cpu_data_parallel/ @ZPaC
 /tests/st/dataset/ @jonyguo
 /tests/st/dataset_helper/ @changzherui
 /tests/st/data_transfer/ @jonyguo
@@ -151,7 +175,7 @@
 /tests/st/msrun/ @ZPaC
 /tests/st/nccl/ @ZPaC
 /tests/st/nn/ @changzherui
-/tests/st/nontask_sink/ @yangzhenzhang
+/tests/st/nontask_sink/ @zhangyinxia
 /tests/st/numpy_native/ @yi-zhang95
 /tests/st/offload/ @limingqi107
 /tests/st/ops/ @liangchenghui
@@ -174,7 +198,7 @@
 
 # The maintainers of tests/ut/cpp.
 /tests/ut/cpp/backend/ @limingqi107
-/tests/ut/cpp/backend/common/graph_kernel/ @gaoxiong1
+/tests/ut/cpp/backend/ms_backend/graph_fusion/ @gaoxiong1
 /tests/ut/cpp/cluster/ @ZPaC
 /tests/ut/cpp/common/ @limingqi107
 /tests/ut/cpp/common/pynative/ @chujinjin

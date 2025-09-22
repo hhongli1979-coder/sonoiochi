@@ -45,7 +45,7 @@ install(
     TARGETS mindspore_core mindspore_ops mindspore_common mindspore_ms_backend mindspore_pyboost mindspore_pynative
         mindspore_backend_manager mindspore_hardware_abstract mindspore_frontend mindspore_profiler
         mindspore_memory_pool mindspore_runtime_pipeline mindspore_dump mindspore_backend_common
-        mindspore_runtime_utils mindspore_cluster
+        mindspore_runtime_utils mindspore_cluster mindspore_tools
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
 )
@@ -169,6 +169,7 @@ install(
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/safeguard
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/run_check
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/experimental
+    ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/graph
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/mint
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/multiprocessing
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/hal

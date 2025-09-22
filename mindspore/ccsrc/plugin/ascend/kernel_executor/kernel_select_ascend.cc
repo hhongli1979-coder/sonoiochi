@@ -27,7 +27,7 @@
 #include "include/backend/optimizer/helper.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "kernel/ascend/aclnn/kernel_mod_impl/aclnn_kernel_build.h"
-#include "kernel/ascend/acl/acl_kernel_build.h"
+#include "kernel/ascend/aclop/kernel_mod_impl/acl_kernel_build.h"
 #include "kernel/ascend/atb/kernel_mod_impl/atb_kernel_build.h"
 #include "plugin/ascend/kernel_executor/host/host_kernel_build.h"
 #include "plugin/ascend/kernel_executor/host/host_kernel_metadata.h"
@@ -849,17 +849,18 @@ bool IsEnableAclnn(const KernelGraphPtr &kernel_graph, const CNodePtr &node) {
     return iter->second;
   }
 
+  std::string group = "";
+  if (primitive->HasAttr(kAttrGroup)) {
+    auto group_attr = primitive->GetAttr(kAttrGroup);
+    if (group_attr != nullptr && group_attr->isa<StringImm>()) {
+      group = GetValue<std::string>(group_attr);
+    }
+  }
+  if (IsSupportLcoc(group, op_name)) {
+    return false;
+  }
+
   if (kernel::IsEnabledAclnnDispatch(op_name)) {
-    std::string group = "";
-    if (primitive->HasAttr(kAttrGroup)) {
-      auto group_attr = primitive->GetAttr(kAttrGroup);
-      if (group_attr != nullptr && group_attr->isa<StringImm>()) {
-        group = GetValue<std::string>(group_attr);
-      }
-    }
-    if (IsSupportLcoc(group, op_name)) {
-      return false;
-    }
     if (!kernel::IsRegisteredAclnnOp(op_name)) {
       if (kernel::IsViewOp(op_name)) {
         MS_LOG(INFO) << "Kernel " << node->fullname_with_scope() << " is view op and not support aclnn";
