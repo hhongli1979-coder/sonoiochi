@@ -20,6 +20,7 @@
 #include <string>
 #include <utility>
 #include "include/backend/anf_runtime_algorithm.h"
+#include "include/common/callback.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/callbacks.h"
 #include "mindspore/ops/op_def/structure_ops.h"
@@ -83,6 +84,10 @@ void Summary::RecurseSetSummaryNodesForAllGraphs(KernelGraph *graph) {
   MS_LOG(INFO) << "The total summary nodes is: " << summary.size() << " for graph: " << graph->graph_id();
 }
 
+void RecurseSetSummaryNodesForAllGraphs(KernelGraph *graph) {
+  Summary::GetInstance().RecurseSetSummaryNodesForAllGraphs(graph);
+}
+
 void Summary::SummaryTensor(KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   auto ms_context = MsContext::GetInstance();
@@ -134,7 +139,15 @@ void Summary::SummaryTensor(KernelGraph *graph) {
   summary_callback_(0, params_list);
 }
 
+void SummaryTensor(KernelGraph *graph) {
+  Summary::GetInstance().SummaryTensor(graph);
+}
+
 void Summary::RegisterSummaryCallBackFunc() { summary_callback_ = mindspore::callbacks::SummarySaveCallback; }
+
+void RegisterSummaryCallBackFunc() {
+  Summary::GetInstance().RegisterSummaryCallBackFunc();
+}
 
 void Summary::SetSummaryNodes(KernelGraph *graph) {
   MS_LOG(DEBUG) << "Update summary Start";

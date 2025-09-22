@@ -22,7 +22,7 @@
 #include "ir/tensor.h"
 #include "include/backend/visible.h"
 
-namespace mindspore::debug {
+namespace mindspore::tools::summary {
 using CallBackFunc = uint32_t (*)(uint32_t graph_id,
                                   const std::map<std::string, mindspore::tensor::TensorPtr> &params_list);
 using mindspore::session::KernelGraph;
@@ -38,5 +38,8 @@ class BACKEND_COMMON_EXPORT Summary {
  private:
   CallBackFunc summary_callback_;
 };
-}  // namespace mindspore::debug
-#endif  // MINDSPORE_CCSRC_DEBUG_SUMMARY_SUMMARY_H_
+void RegisterSummaryCallBackFunc();
+void SummaryTensor(KernelGraph*);
+void RecurseSetSummaryNodesForAllGraphs(KernelGraph*);
+}  // namespace mindspore::tools::summary
+#endif  // MINDSPORE_CCSRC_TOOLS_SUMMARY_SUMMARY_H_

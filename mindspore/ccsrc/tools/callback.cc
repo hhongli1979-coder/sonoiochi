@@ -19,6 +19,7 @@
 #include "tools/silent_detect/checksum/checksum_mgr.h"
 #include "tools/silent_detect/silent_detect_config_parser.h"
 #include "tools/tensor_dump/tensordump_utils.h"
+#include "tools/summary/summary.h"
 
 namespace mindspore {
 namespace tools {
@@ -26,6 +27,9 @@ namespace tools {
 using checksum::NeedEnableCheckSum;
 using datadump::MbufTensorDumpCallback;
 using silentdetect::IsSilentDetectEnable;
+using mindspore::tools::summary::RecurseSetSummaryNodesForAllGraphs;
+using mindspore::tools::summary::RegisterSummaryCallBackFunc;
+using mindspore::tools::summary::SummaryTensor;
 
 REGISTER_COMMON_CALLBACK(DebugOnStepBegin);
 REGISTER_COMMON_CALLBACK(DebugPostLaunch);
@@ -34,6 +38,8 @@ REGISTER_COMMON_CALLBACK(DebugFinalize);
 REGISTER_COMMON_CALLBACK(MbufTensorDumpCallback);
 REGISTER_COMMON_CALLBACK(NeedEnableCheckSum);
 REGISTER_COMMON_CALLBACK(IsSilentDetectEnable);
-
+REGISTER_COMMON_CALLBACK(RecurseSetSummaryNodesForAllGraphs);
+REGISTER_COMMON_CALLBACK(RegisterSummaryCallBackFunc);
+REGISTER_COMMON_CALLBACK(SummaryTensor);
 }  // namespace tools
 }  // namespace mindspore
