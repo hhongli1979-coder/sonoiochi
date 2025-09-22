@@ -163,7 +163,7 @@ def init(backend_name=None):
     """
     host_init = _host_distribute()
     device_target = context.get_context("device_target")
-
+    # debug
     if backend_name is None:
         if device_target == "Ascend":
             backend_name = "hccl"
