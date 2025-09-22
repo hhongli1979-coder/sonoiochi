@@ -76,6 +76,7 @@
 #include "mindspore/ccsrc/plugin/device/cpu/kernel/contiguous_cpu_kernel.h"
 #include "plugin/cpu/kernel_executor/custom/op_plugin_utils.h"
 #include "plugin/cpu/kernel_executor/custom/custom_op_plugin_kernel.h"
+#include "backend/common/custom_pass/custom_pass_plugin.h"
 
 namespace mindspore {
 namespace device {
