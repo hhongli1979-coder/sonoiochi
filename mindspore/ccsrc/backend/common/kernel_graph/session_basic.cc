@@ -21,6 +21,9 @@
 #include <utility>
 #include <functional>
 #include <unordered_map>
+#include <memory>
+#include <vector>
+#include <string>
 
 #include "mindspore/ops/op_def/ascend_op_name.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
