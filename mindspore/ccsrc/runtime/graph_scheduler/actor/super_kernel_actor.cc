@@ -753,6 +753,7 @@ void SuperKernelActor::UpdateOutputAddress(
 
 void SuperKernelActor::FetchParameterInput(const KernelRunnerPtr &kernel_actor, OpContext<KernelTensor> *const context,
                                            size_t stream_id) {
+  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kKernelPrepareData, "FetchParameterInput");
   if (!enable_input_optimize_) {
     return;
   }
@@ -974,6 +975,7 @@ bool SuperKernelActor::LaunchKernel(OpContext<KernelTensor> *const context, cons
 }
 
 bool SuperKernelActor::LaunchAllKernels(OpContext<KernelTensor> *const context, bool hp_mode) {
+  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kKernelLaunch, "LaunchAllKernels");
   size_t kernel_num = kernel_actors_.size();
   for (size_t i = 0; i < kernel_num; i++) {
     const auto &kernel_actor = kernel_actors_[i];
