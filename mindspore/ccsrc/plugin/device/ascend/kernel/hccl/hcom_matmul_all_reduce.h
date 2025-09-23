@@ -43,12 +43,12 @@ class HcomMatMulAllReduceKernel : public HcclKernel {
   bool transpose_a_{false};
   bool transpose_b_{false};
 
-  Lcal::CoCDataTypeDesc lcoc_dtype_{Lcal::CoCDataTypeDesc::FP16FP16_FP32_FP16};
-  Lcal::LcalType lcoc_type_{Lcal::LcalType::MATMUL_ALL_REDUCE};
-  Lcal::QuantInfo quant_info_{};
-  Lcal::CoCTiling tiling_{};
-  Lcal::MatMulInfo matmul_info_{};
-  Lcal::CoCParamDesc param_desc_{};
+  Lcal_msce::CoCDataTypeDesc lcoc_dtype_{Lcal_msce::CoCDataTypeDesc::FP16FP16_FP32_FP16};
+  Lcal_msce::LcalType lcoc_type_{Lcal_msce::LcalType::MATMUL_ALL_REDUCE};
+  Lcal_msce::QuantInfo quant_info_{};
+  Lcal_msce::CoCTiling tiling_{};
+  Lcal_msce::MatMulInfo matmul_info_{};
+  Lcal_msce::CoCParamDesc param_desc_{};
 
   SetParamForLcocFunPtr set_param_for_lcoc_func_{nullptr};
   GetLcocWorkspaceSizeFunPtr get_lcoc_workspace_func_{nullptr};
