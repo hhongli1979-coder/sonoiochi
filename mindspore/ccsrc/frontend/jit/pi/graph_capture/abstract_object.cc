@@ -409,9 +409,11 @@ AbstractObjectBase::Type AbstractObjectBase::GetMsType(PyTypeObject *tp) {
 
 AObject *AbstractObjectBase::TryConvertDynamicLengthSequence(const abstract::AbstractBasePtr &abstract) {
   if (abstract->isa<abstract::AbstractTuple>() && abstract->cast<abstract::AbstractSequencePtr>()->dynamic_len()) {
+    MS_LOG(DEBUG) << "Convert a dynamic length tuple to kTypeTuple, " << abstract->ToString();
     return MakeAObject(kTypeTuple);
   }
   if (abstract->isa<abstract::AbstractList>() && abstract->cast<abstract::AbstractSequencePtr>()->dynamic_len()) {
+    MS_LOG(DEBUG) << "Convert a dynamic length list to kTypeList, " << abstract->ToString();
     return MakeAObject(kTypeList);
   }
   return nullptr;
@@ -419,6 +421,7 @@ AObject *AbstractObjectBase::TryConvertDynamicLengthSequence(const abstract::Abs
 
 AObject *AbstractObjectBase::Convert(const abstract::AbstractBasePtr &abstract) {
   if (abstract == nullptr) {
+    MS_LOG(INFO) << "Abstract is null, return a kTypeAnyValue object";
     return MakeAObject(kTypeAnyValue);
   }
   if (auto ret = TryConvertDynamicLengthSequence(abstract); ret) {
@@ -476,6 +479,7 @@ AObject *AbstractObjectBase::Convert(const abstract::AbstractBasePtr &abstract) 
 
 AObject *AbstractObjectBase::Convert(const AbstractWrapperPtr &wrapper) {
   if (wrapper == nullptr) {
+    MS_LOG(INFO) << "Abstract wrapper is null, return a kTypeAnyValue object";
     return Resource::Current()->pool()->New<AbstractObjectBase>(kTypeAnyValue);
   }
   return Convert(wrapper->abstract());
@@ -520,11 +524,13 @@ AObject *AbstractObjectBase::MakeAObject(AObject::Type type, PyTypeObject *tp, P
     {kTypeString, [](const py::object &obj,
                      const std::vector<AObject *> &elements) { return ConstructAbstract<AbstractString>(obj); }},
     {kTypeTensor,
-     [](const py::object &obj, const std::vector<AObject *>
-                                 &elements) { return Resource::Current()->pool()->New<AbstractTensor>(obj, false); }},
+     [](const py::object &obj, const std::vector<AObject *> &elements) {
+       return Resource::Current()->pool()->New<AbstractTensor>(obj, false);
+     }},
     {kTypeTuple,
-     [](const py::object &obj,
-        const std::vector<AObject *> &elements) { return ConstructAbstract<AbstractTuple>(obj, elements); }},
+     [](const py::object &obj, const std::vector<AObject *> &elements) {
+       return ConstructAbstract<AbstractTuple>(obj, elements);
+     }},
     {kTypeNamedTuple, [&tp](const py::object &obj,
                             const std::vector<AObject *>
                               &elements) { return Resource::Current()->pool()->New<AbstractNamedTuple>(obj, tp); }},
@@ -1705,6 +1711,31 @@ std::string AbstractTensor::ToString() const {
   if (value_.ptr() != nullptr) {
     s << " data_allocated=" << (CheckTensorDataInitialized(value_) ? "True" : "False");
   }
+  return s.str();
+}
+
+// GetAttrProxy implementations
+GetAttrProxy *GetAttrProxy::Create(AObject *obj, const std::string &name) {
+  return static_cast<GetAttrProxy *>(AbstractObjectBase::MakeGetAttrProxy(obj, name));
+}
+
+AObject *AbstractObjectBase::MakeGetAttrProxy(AObject *obj, const std::string &name) {
+  auto resource = Resource::Current();
+  MS_EXCEPTION_IF_NULL(resource);
+  auto pool = resource->pool();
+  MS_EXCEPTION_IF_NULL(pool);
+  return pool->New<GetAttrProxy>(obj, name);
+}
+
+std::string GetAttrProxy::ToString() const {
+  std::stringstream s;
+  s << "GetAttrProxy(";
+  if (obj_ != nullptr) {
+    s << GetTypeDesc(obj_->GetType());
+  } else {
+    s << "NULL";
+  }
+  s << ", " << name_ << ")";
   return s.str();
 }
 

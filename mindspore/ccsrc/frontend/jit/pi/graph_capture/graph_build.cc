@@ -2174,7 +2174,11 @@ std::string GraphBuilder::FormatStackStr() const {
   for (size_t i = 0; i < frame_.GetStacks().size(); ++i) {
     ValueNode *node = frame_.GetStacks()[i];
     if (node && node->GetVobj()) {
-      PrintPyObject(&ss, node->GetVobj()->GetPyObject().ptr(), false);
+      if (auto *attr_proxy = dynamic_cast<GetAttrProxy *>(node->GetVobj())) {
+        ss << attr_proxy->ToString();
+      } else {
+        PrintPyObject(&ss, node->GetVobj()->GetPyObject().ptr(), false);
+      }
     } else {
       ss << "nil";
     }
@@ -2815,11 +2819,12 @@ ScopePtr GetScopeForCallNode(CallNode *node) {
 
 AbstractWrapperPtrList GraphBuilder::HandleInputArgs(const std::vector<ValueNode *> args) {
   AbstractWrapperPtrList ret;
-  for (auto arg : args) {
+  for (size_t i = 0; i < args.size(); ++i) {
+    auto arg = args[i];
     MS_EXCEPTION_IF_NULL(arg);
     auto wrapper = arg->abstract_wrapper();
     if (wrapper == nullptr) {
-      MS_LOG(INFO) << "infer failed with nullptr abstract wrapper";
+      MS_LOG(INFO) << "Args[" << i << "] has no abstract wrapper: " << ToString(arg);
       return {nullptr};
     }
     if (FGBuilder()->FindNodeByWrapper(wrapper) == nullptr) {
@@ -3090,6 +3095,14 @@ ValueNode *GetBoundSelfHelper(CallNode *call_node, bool *check_method) {
           (Py_IS_TYPE(method_object, &PyMethodDescr_Type) || Py_IS_TYPE(method_object, &_PyMethodWrapper_Type))) {
         // no bound self
         break;
+      }
+      if (dynamic_cast<GetAttrProxy *>(vo) != nullptr) {
+        if (func_val->GetOpcode() == LOAD_ATTR) {
+          self = func_val->input(0);
+          MS_LOG(INFO) << "Get self from GetAttrProxy: " << ToString(self);
+          is_method = true;
+          break;
+        }
       }
       self = func_val;
       break;
@@ -4819,6 +4832,35 @@ static void MarkPIJitSpecializedCall(const FuncGraphBuilderPtr &fg_builder, Call
 py::object GraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReason *stop_reason) {
   py::object callable_info = GetPyObject(call_node->input(0));
   *stop_reason = StopTraceReason::kStopTraceFunc_Trace_Fail;
+
+  AObject *vobj = call_node->input(0)->GetVobj();
+  if (vobj != nullptr) {
+    auto *attr_proxy = dynamic_cast<GetAttrProxy *>(vobj);
+    if (attr_proxy != nullptr) {
+      AObject *obj = attr_proxy->obj();
+      MS_EXCEPTION_IF_NULL(obj);
+      const std::string &name = attr_proxy->name();
+      MS_EXCEPTION_IF_CHECK_FAIL(!name.empty(), "Fail to get attr name");
+
+      PyTypeObject *type_obj = obj->GetTypeObject();
+      std::string class_name;
+      if (type_obj != nullptr && type_obj->tp_name != nullptr) {
+        class_name = type_obj->tp_name;
+      }
+
+      if (!class_name.empty()) {
+        py::object converted_method = FGBuilder()->ConvertMethod(class_name, name);
+        if (converted_method.ptr() != nullptr) {
+          MS_LOG(INFO) << "Convert method: " << class_name << "." << name << " to function: " << py::str(converted_method);
+          return FGAddNodeAst(call_node, converted_method, py::object(), stop_reason);
+        } else {
+          MS_LOG(INFO) << "ConvertMethod returned empty for class: " << class_name << ", method: " << name;
+          return py::object();
+        }
+      }
+    }
+  }
+
   if (!FGBuilder()->ValidateCallableObject(callable_info)) {
     *stop_reason = StopTraceReason::kStopTraceFunc_Type_Unsupported;
     return py::object();
@@ -5205,6 +5247,7 @@ abstract::AbstractNamedTuplePtr ConvertToAbstractNamedTuple(const AbstractBasePt
 AbstractWrapperPtr GraphBuilder::HandleGetShapeOfDynamicLengthTensor(const AbstractWrapperPtr &abstract_wrapper) {
   auto anf_node = FGBuilder()->ReadLocalVariable(abstract_wrapper);
   if (anf_node == nullptr || anf_node->abstract() == nullptr) {
+    MS_LOG(INFO) << "Can not find anf node by abstract wrapper: " << ToString(abstract_wrapper);
     return nullptr;
   }
   auto abs = anf_node->abstract();
@@ -5216,6 +5259,7 @@ AbstractWrapperPtr GraphBuilder::HandleGetShapeOfDynamicLengthTensor(const Abstr
   if (std::all_of(tensor_shape.begin(), tensor_shape.end(), [](auto e) { return e > 0; })) {
     return nullptr;
   }
+  MS_LOG(DEBUG) << "Get shape of a dynamic shape tensor: " << ToString(abstract_wrapper);
   AbstractWrapperPtrList input_abstract_wrapper = {abstract_wrapper};
   return FGBuilder()->AddNode(prim::kPrimShape, input_abstract_wrapper);
 }
@@ -5293,6 +5337,15 @@ ValueNode *GraphBuilder::HandleGetattr(ValueNode *target_node, const Instr &inst
   if (Symbolic(attr_node)) {
     return attr_node;
   }
+
+  // Handle null attr_obj case with GetAttrProxy
+  if (attr_obj.ptr() == nullptr) {
+    auto proxy = GetAttrProxy::Create(target_node->GetVobj(), instr.name());
+    attr_node->SetVobj(proxy);
+    MS_LOG(INFO) << "Created GetAttrProxy for attribute: " << instr.name() << " on " << target_node->ToString();
+    return attr_node;
+  }
+
   MS_LOG(INFO) << "constant attribute " << attr_node->ToString();
 
   // If the attr_obj can convert to anf node directly, return the origin attr node.

@@ -199,6 +199,8 @@ py::object ConvertToPyObjInner(const AbstractBasePtr &abs) {
   auto py_obj = ValueToPyData(build_value, abs);
   // Return none means failed converting.
   if (py::isinstance<py::none>(py_obj)) {
+    MS_LOG(INFO) << "Failed to convert abstract to python object, abstract: " << abs->ToString()
+                 << ", value: " << (build_value == nullptr ? "nullptr" : build_value->ToString());
     return py::object();
   }
 
@@ -217,6 +219,7 @@ py::object ConvertToPyObj(const AbstractBasePtr &abs) {
     for (size_t i = 0; i < elements.size(); ++i) {
       auto tmp = ConvertToPyObj(elements[i]);
       if (tmp.ptr() == nullptr) {
+        MS_LOG(INFO) << "Failed to convert list elements[" << i << "] to python object, abstract: " << abs->ToString();
         return py::object();
       }
       ret[i] = tmp;
@@ -231,6 +234,7 @@ py::object ConvertToPyObj(const AbstractBasePtr &abs) {
     for (size_t i = 0; i < elements.size(); ++i) {
       auto tmp = ConvertToPyObj(elements[i]);
       if (tmp.ptr() == nullptr) {
+        MS_LOG(INFO) << "Failed to convert tuple elements[" << i << "] to python object, abstract: " << abs->ToString();
         return py::object();
       }
       ret[i] = tmp;
@@ -243,12 +247,14 @@ py::object ConvertToPyObj(const AbstractBasePtr &abs) {
     for (size_t i = 0; i < key_value_pairs.size(); ++i) {
       py::object key = ConvertToPyObj(key_value_pairs[i].first);
       if (key.ptr() == nullptr) {
+        MS_LOG(INFO) << "Failed to convert dict keys[" << i << "] to python object, abstract: " << abs->ToString();
         return py::object();
       }
       // The key should be unique.
       key = py::isinstance<py::none>(key) ? py::str(std::to_string(i)) : key;
       auto tmp = ConvertToPyObj(key_value_pairs[i].second);
       if (tmp.ptr() == nullptr) {
+        MS_LOG(INFO) << "Failed to convert dict values[" << i << "] to python object, abstract: " << abs->ToString();
         return py::object();
       }
       ret[key] = tmp;
@@ -267,7 +273,7 @@ py::object ConvertToPyNamedtuple(const abstract::AbstractNamedTuplePtr &abstract
   for (size_t i = 0; i < sz; ++i) {
     values[i] = ConvertToPyObj(abstract->elements()[i]);
     if (values[i].ptr() == nullptr) {
-      MS_LOG(INFO) << "Failed to convert elements[" << i << "] to python obj";
+      MS_LOG(INFO) << "Failed to convert elements[" << i << "] to python obj, abstract: " << abstract->ToString();
       return py::object();
     }
   }
@@ -309,6 +315,7 @@ py::object ConvertToPyNamedtuple(const abstract::AbstractNamedTuplePtr &abstract
 
 py::object AbstractWrapper::ConvertToPyObject(const AbstractWrapperPtr &wrapper) {
   if (wrapper == nullptr || wrapper->abstract() == nullptr) {
+    MS_LOG(INFO) << "Abstract wrapper is null, can not convert to python object.";
     return py::object();
   }
   return ConvertToPyObj(wrapper->abstract());
@@ -316,6 +323,7 @@ py::object AbstractWrapper::ConvertToPyObject(const AbstractWrapperPtr &wrapper)
 
 py::object AbstractWrapper::ConvertToPyObject(const AbstractBasePtr &abstract) {
   if (abstract == nullptr) {
+    MS_LOG(INFO) << "Abstract is null, can not convert to python object.";
     return py::object();
   }
   return ConvertToPyObj(abstract);

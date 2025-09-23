@@ -16,6 +16,7 @@
 # ============================================================================
 """test builtin dict"""
 import pytest
+import mindspore
 from mindspore import context, jit, Tensor, ops
 
 from tests.mark_utils import arg_mark
@@ -221,6 +222,52 @@ def test_dict_getitem_by_user_defined_class_object():
 
     compiled_fn = jit(fn, capture_mode='bytecode', fullgraph=True)
     o2 = compiled_fn(d, k1, x)
+
+    assert_equal(o1, o2)
+    assert_executed_by_graph_mode(compiled_fn)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_dict_get_method_v1():
+    """
+    Feature: dict.get().
+    Description: Get item from dict by dict.get().
+    Expectation: no graph break.
+    """
+
+    def fn(d: dict, bias: int):
+        return d.get('tensor') + bias
+
+    d = {'tensor': Tensor([1, 2, 3])}
+    bias = 1
+    o1 = fn(d, bias)
+
+    compiled_fn = jit(fn, capture_mode='bytecode', fullgraph=True)
+    o2 = compiled_fn(d, bias)
+
+    assert_equal(o1, o2)
+    assert_executed_by_graph_mode(compiled_fn)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_dict_get_method_v2():
+    """
+    Feature: dict.get().
+    Description: 1.Build a dict with *mutable* value; 2.Get item from dict by dict.get().
+    Expectation: no graph break.
+    """
+
+    def fn(x: Tensor, mutable_int: int):
+        bias = mutable_int + 1
+        d = {'tensor': x, 'bias': bias}
+        return d.get('tensor') + d.get('bias')
+
+    x = Tensor([1, 2, 3])
+    i = mindspore.mutable(1)
+    o1 = fn(x, i)
+
+    compiled_fn = jit(fn, capture_mode='bytecode', fullgraph=True)
+    o2 = compiled_fn(x, i)
 
     assert_equal(o1, o2)
     assert_executed_by_graph_mode(compiled_fn)
