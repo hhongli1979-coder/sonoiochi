@@ -139,15 +139,11 @@ void Summary::SummaryTensor(KernelGraph *graph) {
   summary_callback_(0, params_list);
 }
 
-void SummaryTensor(KernelGraph *graph) {
-  Summary::GetInstance().SummaryTensor(graph);
-}
+void SummaryTensor(KernelGraph *graph) { Summary::GetInstance().SummaryTensor(graph); }
 
 void Summary::RegisterSummaryCallBackFunc() { summary_callback_ = mindspore::callbacks::SummarySaveCallback; }
 
-void RegisterSummaryCallBackFunc() {
-  Summary::GetInstance().RegisterSummaryCallBackFunc();
-}
+void RegisterSummaryCallBackFunc() { Summary::GetInstance().RegisterSummaryCallBackFunc(); }
 
 void Summary::SetSummaryNodes(KernelGraph *graph) {
   MS_LOG(DEBUG) << "Update summary Start";
