@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """shard"""
+from collections import namedtuple
 
 import mindspore as ms
 import mindspore.communication as comm
@@ -20,6 +21,7 @@ from mindspore._c_expression import TensorTransform
 from mindspore import log as logger
 from mindspore.communication import get_rank, create_group
 from mindspore.parallel.redistribute_infer import RedistributionOperatorInfer
+from mindspore.parallel.shard import Layout
 
 _tensor_transform = TensorTransform.get_instance()
 
@@ -39,13 +41,11 @@ def _get_comm_group(rank_list):
     return group_name
 
 
-
 def _construct_layout_tuple_for_transform_operator_list(from_layout, to_layout, from_full_shape):
     """_construct_layout_tuple_for_transform_operator_list"""
-    from_layout_dict = from_layout.to_dict()
-    to_layout_dict = to_layout.to_dict()
-    from_layout_tuple = (from_layout_dict["device_matrix"], from_layout_dict["tensor_map"], list(from_full_shape))
-    to_layout_tuple = (to_layout_dict["device_matrix"], to_layout_dict["tensor_map"], list(from_full_shape))  # TODO: 考虑reshape的场景
+    from_layout_tuple = (from_layout.device_matrix, from_layout.tensor_map, list(from_full_shape))
+    to_layout_tuple = (to_layout.device_matrix, to_layout.tensor_map,
+                       list(from_full_shape))  # TODO: 考虑reshape的场景
     return from_layout_tuple, to_layout_tuple
 
 
@@ -56,14 +56,45 @@ def print_transform_operator(transform_operator_list):
         logger.warning(f"[{i}] {transform_operator[0]}: {transform_operator[1]}")
 
 
+def _infer_redist_op_list_py(from_layout_tuple, to_layout_tuple):
+    def flatten_tensor_map(tensor_map):
+        new_tensor_map = []
+        for ele in tensor_map:
+            for val in ele:
+                new_tensor_map.append(val)
+        return new_tensor_map
+    layout = namedtuple("Layout",
+                        ["device_matrix", "tensor_map", "rank_list", "alias_name", "full_shape", "compact_str"])
+    from_tensor_map = flatten_tensor_map(from_layout_tuple[1])
+    to_tensor_map = flatten_tensor_map(to_layout_tuple[1])
+    full_shape = []
+    for i, local_shape in enumerate(from_layout_tuple[4]):
+        idx = from_tensor_map[i]
+        if idx == -1:
+            full_shape.append(local_shape)
+        else:
+            full_shape.append(local_shape * from_layout_tuple[0][len(from_layout_tuple[0]) - from_tensor_map[i] - 1])
+    from_compact_str = Layout._obtain_compact_str(from_layout_tuple[0], from_tensor_map, from_layout_tuple[2],
+                                                  from_layout_tuple[3])
+    from_layout = layout(from_layout_tuple[0], from_tensor_map, from_layout_tuple[2], from_layout_tuple[3],
+                         full_shape, from_compact_str)
+    to_compact_str = Layout._obtain_compact_str(to_layout_tuple[0], to_tensor_map, to_layout_tuple[2],
+                                                to_layout_tuple[3])
+    to_layout = layout(to_layout_tuple[0], to_tensor_map, to_layout_tuple[2], to_layout_tuple[3],
+                       full_shape, to_compact_str)
+    op_list_py = _tensor_redistribution._infer_redist_op_list(from_layout, to_layout)
+    return op_list_py
+
+
 class TensorRedistribution:
     """
     TensorRedistribution.
     """
+
     def __init__(self):
         self.is_init = False
-        self.rank_list = None # rank_list for current stage
-        self.rank_id = None # current rank_lid
+        self.rank_list = None  # rank_list for current stage
+        self.rank_id = None  # current rank_lid
         self._transform_cache = {}
         self._construct_op_operator = {
             "Reshape": self._construct_reshape,
@@ -213,6 +244,36 @@ class TensorRedistribution:
             local_x = self._construct_op_operator[op[0]](local_x, *op[1])
         return local_x
 
+    def _infer_redist_op_list(self, from_layout, to_layout):
+        if not self.is_init:
+            self.rank_id = get_rank()
+            self.rank_list = from_layout.rank_list
+            self.is_init = True
+        key = from_layout.compact_str + to_layout.compact_str + str(self.rank_id)
+        full_shape = from_layout.full_shape
+        key_and_shape = key + str(full_shape)
+
+        if key in self._transform_cache:
+            transform_operator_list = self._transform_cache[key]
+            return transform_operator_list
+
+        if key_and_shape in self._transform_cache:
+            transform_operator_list = self._transform_cache[key_and_shape]
+            return transform_operator_list
+
+        if self._apply_eazy_redistribute(from_layout, to_layout):
+            inferrer = RedistributionOperatorInfer(
+                dev_mat=from_layout.device_matrix,
+                in_tensor_map=list(from_layout.tensor_map),
+                out_tensor_map=list(to_layout.tensor_map)
+            )
+            transform_operator_list = inferrer.InferOpsList(self.rank_id, self.rank_list)
+            self._transform_cache[key] = transform_operator_list
+        else:
+            transform_operator_list = self._infer_transform_operator_list(from_layout, to_layout,
+                                                                          full_shape, key_and_shape)
+        return transform_operator_list
+
     def redistribution(self, x, to_layout):
         """ tensor redistribution """
         if x.layout.is_partial():
@@ -232,7 +293,7 @@ class TensorRedistribution:
         if self.rank_list != to_layout.rank_list:
             raise ValueError(f"The from_layout rank list: {self.rank_list} is not equal to "
                              f"to_layout rank list: {to_layout.rank_list}")
-        key = from_layout.compact_str + to_layout.compact_str +  str(self.rank_id)
+        key = from_layout.compact_str + to_layout.compact_str + str(self.rank_id)
         if key in self._transform_cache:
             x = x.to_local()
             transform_operator_list = self._transform_cache[key]
@@ -319,7 +380,7 @@ class TensorRedistribution:
             else:
                 dev_map_order[dev_axis] = 0
 
-        pending_reduce_op_list = [] # List[Tuple[comm_op, op, dev_dim, reduce_dim]]
+        pending_reduce_op_list = []  # List[Tuple[comm_op, op, dev_dim, reduce_dim]]
         for dev_axis_index, op in enumerate(from_layout.partial):
             if op is None:
                 continue

@@ -472,6 +472,7 @@ class Layout:
                 "interleaved_parallel": interleaved_parallel, "alias_name": self._alias_name,
                 "rank_list": self._rank_list}
 
+
     @property
     def mesh(self):
         return self._mesh
@@ -684,16 +685,20 @@ class Layout:
         Returns:
             str: string for compact
         """
-        device_str = '_'.join(str(d) for d in self._device_shape)
-        alias_str = '_'.join(self._alias_name)
+        return Layout._obtain_compact_str(self._device_shape, self._tensor_map, self._rank_list, self._alias_name)
+    
+    @staticmethod
+    def _obtain_compact_str(dev_mat, tensor_map, rank_list, alias_name):
+        device_str = '_'.join(str(d) for d in dev_mat)
+        alias_str = '_'.join(alias_name)
         def map_to_str(item):
             if isinstance(item, tuple):
                 return '(' + '_'.join(str(i) for i in item) + ')'
             return str(item)
 
-        tensor_str = '_'.join(map_to_str(item) for item in self._tensor_map) if self._tensor_map else "None"
-        rank_str = '_'.join(str(r) for r in self._rank_list)
-        interleaved = "T" if "interleaved_parallel" in self._alias_name else "F"
+        tensor_str = '_'.join(map_to_str(item) for item in tensor_map) if tensor_map else "None"
+        rank_str = '_'.join(str(r) for r in rank_list)
+        interleaved = "T" if "interleaved_parallel" in alias_name else "F"
         return f"{device_str}|{alias_str}|{tensor_str}|{interleaved}|{rank_str}"
 
     @property

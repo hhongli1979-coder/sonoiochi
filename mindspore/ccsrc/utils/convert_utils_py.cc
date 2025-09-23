@@ -24,6 +24,7 @@
 #include <utility>
 #include <cfloat>
 
+#include "frontend/parallel/step_parallel_utils.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "Eigen/Core"
 #include "abstract/abstract_value.h"
@@ -44,6 +45,7 @@
 #include "include/common/utils/convert_utils.h"
 #include "mindspore/ccsrc/include/common/utils/utils.h"
 #include "include/common/utils/tensor_py.h"
+#include "include/common/utils/layout_py.h"
 #include "include/common/utils/tensor_py_wrapper.h"
 
 namespace mindspore {
@@ -938,6 +940,21 @@ py::object MakeCOOTensor(const VectorRef &value_list) {
   return ret[0];
 }
 
+void SetParallelInfoToTensor(const py::handle &obj, tensor::TensorPtr *tensor) {
+  bool has_layout = py::hasattr(obj, "_layout");
+  if (has_layout) {
+    auto global_shape = py::cast<py::tuple>(py::getattr(obj, "shape"));
+    auto global_shape_vec = std::make_shared<std::vector<int64_t>>();
+    for (const auto &shape : global_shape) {
+      global_shape_vec->push_back(py::cast<int64_t>(shape));
+    }
+    (*tensor)->set_user_data("global_shape", global_shape_vec);
+    auto layout_py = parallel::CastToLayoutPy(py::getattr(obj, "_layout"));
+    auto layout_py_ptr = std::make_shared<parallel::LayoutPy>(layout_py);
+    (*tensor)->set_user_data("layout", layout_py_ptr);
+  }
+}
+
 tensor::TensorPtr ConvertTensorAndSyncCompiling(const py::handle &obj) {
   auto tensor = tensor::ConvertToTensor(obj);
   MS_EXCEPTION_IF_NULL(tensor);
@@ -945,6 +962,7 @@ tensor::TensorPtr ConvertTensorAndSyncCompiling(const py::handle &obj) {
   if (JitCompiling() && !is_parameter) {
     return tensor->cpu();
   }
+  SetParallelInfoToTensor(obj, &tensor);
   return tensor;
 }
 

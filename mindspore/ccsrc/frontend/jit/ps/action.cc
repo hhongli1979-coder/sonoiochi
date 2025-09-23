@@ -77,6 +77,14 @@
 #include "frontend/optimizer/fallback_rewriter.h"
 #include "frontend/jit/ps/load_mindir.h"
 #include "frontend/jit/ps/pass_config.h"
+#include "base/base.h"
+#include "include/common/utils/layout_py.h"
+#include "frontend/parallel/came_parallel_handler.h"
+#include "frontend/parallel/device_matrix.h"
+#include "frontend/parallel/graph_util/generate_graph.h"
+#include "frontend/parallel/status.h"
+#include "ir/tensor.h"
+#include "ops_utils/op_constants.h"
 
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/cluster/cluster_context.h"
@@ -1369,6 +1377,125 @@ bool TypeInferenceAction(const ResourcePtr &resource) {
   return true;
 }
 
+CNodePtr CreateIdentityNode(const FuncGraphPtr &fg, const AnfNodePtr &pre_node, const std::vector<int64_t> &dev_mat,
+                            const std::vector<std::vector<int64_t>> &tensor_map, const std::vector<int64_t> &rank_list,
+                            const std::vector<std::string> &alias_name, const parallel::Shape &input_shape) {
+  auto identity_node = fg->NewCNodeAfter(pre_node, {NewValueNode(prim::kPrimIdentity), pre_node});
+  parallel::LayoutPy layout_py(dev_mat, alias_name, rank_list);
+  layout_py.set_tensor_map(tensor_map);
+  identity_node->set_node_expand_hook(parallel::RedistributionFunc);
+  identity_node->set_user_data("cell_shard", std::make_shared<parallel::LayoutPy>(layout_py));
+  return identity_node;
+}
+
+void ToLocalShape(const ResourcePtr &resource) {
+  FuncGraphPtr func_graph = resource->func_graph();
+  AnfNodePtrList func_graph_input = func_graph->parameters();
+  ValuePtrList arguments = resource->arguments();
+  for (size_t i = 0; i < func_graph_input.size(); ++i) {
+    AnfNodePtr input = func_graph_input.at(i);
+    ValuePtr argument = arguments.at(i);
+    auto input_abs = input->abstract();
+    ShapeVector local_shape;
+    if (argument->isa<tensor::Tensor>()) {
+      auto tvalue = argument->cast<tensor::TensorPtr>();
+      local_shape = tvalue->shape();
+    }
+    if (!local_shape.empty()) {
+      MS_LOG(INFO) << "Set shape for " << i << "th parameter: " << input->ToString() << " to " << local_shape;
+      auto local_shape_ptr = std::make_shared<abstract::Shape>(local_shape);
+      input_abs->set_shape(local_shape_ptr);
+    }
+    input->set_abstract(input_abs);
+  }
+}
+
+bool ParallelPassGroup(const ResourcePtr &resource) {
+  EventMessage::PrintCompileStatusMessage("Start performing parallel_pass.");
+  parallel::ParallelInit();
+  MS_EXCEPTION_IF_NULL(resource);
+  if (resource->func_graph() == nullptr) {
+    MS_LOG(INTERNAL_EXCEPTION) << "ParallelPassGroup error, function graph is nullptr";
+  }
+  auto func_graph = resource->func_graph();
+  auto manager = func_graph->manager();
+  for (auto &fg : func_graph->func_graphs_used_total()) {
+    if (fg->has_attr(parallel::kInLayout)) {
+      auto in_layout_list = GetValue<std::vector<ValuePtr>>(fg->get_attr(parallel::kInLayout));
+      auto all_inputs = fg->get_inputs();
+      if (in_layout_list.size() != all_inputs.size()) {
+        MS_LOG(INTERNAL_EXCEPTION) << "in_device_matrix size must equal to input size, but got "
+                                   << in_layout_list.size() << " and " << all_inputs.size();
+      }
+      for (size_t i = 0; i < all_inputs.size(); ++i) {
+        auto in_layout = GetValue<std::vector<ValuePtr>>(in_layout_list.at(i));
+        auto in_device_matrix = GetValue<std::vector<int64_t>>(in_layout.at(kIndex0));
+        auto in_alias_name = GetValue<std::vector<std::string>>(in_layout.at(kIndex1));
+        auto in_rank_list = GetValue<std::vector<int64_t>>(in_layout.at(kIndex2));
+        auto in_tensor_map = GetValue<std::vector<std::vector<int64_t>>>(in_layout.at(kIndex3));
+
+        AnfNodePtr input = all_inputs.at(i);
+        AbstractBasePtr input_abs = input->abstract();
+        MS_EXCEPTION_IF_NULL(input_abs);
+        if (input_abs->isa<abstract::AbstractSequence>()) {
+          MS_LOG(EXCEPTION) << "Cell input has tuple or list, this scenarios is not supported yet";
+        }
+        auto input_shapes = parallel::GetNodeShape(input);
+        CNodePtr in_identity_node = CreateIdentityNode(fg, input, in_device_matrix, in_tensor_map, in_rank_list,
+                                                       in_alias_name, input_shapes.at(0));
+        manager->Replace(input, in_identity_node);
+      }
+    }
+    if (fg->has_attr(parallel::kOutLayout)) {
+      auto out_layout_list = GetValue<std::vector<ValuePtr>>(fg->get_attr(parallel::kOutLayout));
+      AnfNodePtr output = fg->output();
+      AbstractBasePtr output_abstract = output->abstract();
+      MS_EXCEPTION_IF_NULL(output_abstract);
+      auto output_shapes = parallel::GetNodeShape(output);
+      if (output_abstract->isa<abstract::AbstractSequence>()) {
+        auto abs_seq = dyn_cast<abstract::AbstractSequence>(output_abstract);
+        if (out_layout_list.size() != abs_seq->size()) {
+          MS_LOG(EXCEPTION) << "The output device matrix size is not equal output size, which is "
+                            << out_layout_list.size() << ", and 1.";
+        }
+        std::vector<AnfNodePtr> make_tuple_inputs;
+        make_tuple_inputs.push_back(NewValueNode(prim::kPrimMakeTuple));
+        for (size_t i = 0; i < abs_seq->size(); ++i) {
+          auto out_layout = GetValue<std::vector<ValuePtr>>(out_layout_list.at(i));
+          auto out_device_matrix = GetValue<std::vector<int64_t>>(out_layout.at(kIndex0));
+          auto out_alias_name = GetValue<std::vector<std::string>>(out_layout.at(kIndex1));
+          auto out_rank_list = GetValue<std::vector<int64_t>>(out_layout.at(kIndex2));
+          auto out_tensor_map = GetValue<std::vector<std::vector<int64_t>>>(out_layout.at(kIndex3));
+
+          std::vector<AnfNodePtr> tuple_get_item_inputs{NewValueNode(prim::kPrimTupleGetItem), output,
+                                                        parallel::CreatInt64Imm(SizeToLong(i))};
+          auto tuple_get_item_node = fg->NewCNode(tuple_get_item_inputs);
+          auto identity_node = CreateIdentityNode(fg, tuple_get_item_node, out_device_matrix, out_tensor_map,
+                                                  out_rank_list, out_alias_name, output_shapes.at(i));
+          make_tuple_inputs.push_back(identity_node);
+        }
+        auto make_tuple = fg->NewCNode(make_tuple_inputs);
+        fg->set_output(make_tuple);
+      } else {
+        if (out_layout_list.size() != 1) {
+          MS_LOG(EXCEPTION) << "The output device matrix size is not equal output size, which is "
+                            << out_layout_list.size() << ", and 1.";
+        }
+        auto out_layout = GetValue<std::vector<ValuePtr>>(out_layout_list.at(0));
+        auto out_device_matrix = GetValue<std::vector<int64_t>>(out_layout.at(kIndex0));
+        auto out_alias_name = GetValue<std::vector<std::string>>(out_layout.at(kIndex1));
+        auto out_rank_list = GetValue<std::vector<int64_t>>(out_layout.at(kIndex2));
+        auto out_tensor_map = GetValue<std::vector<std::vector<int64_t>>>(out_layout.at(kIndex3));
+        auto out_identity_node = CreateIdentityNode(fg, output, out_device_matrix, out_tensor_map, out_rank_list,
+                                                    out_alias_name, output_shapes.at(0));
+        manager->Replace(output, out_identity_node);
+      }
+    }
+  }
+  ToLocalShape(resource);
+  return true;
+}
+
 bool OptimizeAction(const ResourcePtr &resource, const std::vector<PassItem> &passes) {
   MS_EXCEPTION_IF_NULL(resource);
   size_t counter = 0;
@@ -2229,6 +2356,7 @@ std::vector<PassItem> JitPipeline(const ResourcePtr &resource, bool build_top_gr
       (void)jit_passes.emplace_back(kBootstrap, BootstrapAction);
     }
     (void)jit_passes.emplace_back(kTypeInference, TypeInferenceAction);
+    (void)jit_passes.emplace_back(kParallelPass, ParallelPassGroup);
     (void)jit_passes.emplace_back(kAutoMonad, AutoMonadAction);
     (void)jit_passes.emplace_back(kGraphReusing, GraphReusingAction);
     (void)jit_passes.emplace_back(kPreAutoParallel, SetTrainingFlagPass);
