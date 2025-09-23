@@ -19,6 +19,10 @@
 #include <algorithm>
 #include <set>
 #include <utility>
+#include <vector>
+#include <memory>
+#include <map>
+#include <string>
 #include <queue>
 #include <regex>
 #include "backend/ge_backend/pass/ge_backend_optimization.h"
