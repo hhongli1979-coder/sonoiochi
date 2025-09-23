@@ -25,7 +25,7 @@
 #include "runtime/collective/communication_group.h"
 #include "utils/dlopen_macro.h"
 
-using namespace Lcal;
+using namespace Lcal_msce;
 using LcclPtr = std::shared_ptr<Lccl>;
 using LcocPtr = std::shared_ptr<Lcoc>;
 
