@@ -24,6 +24,8 @@
 #include <queue>
 #include <algorithm>
 #include <functional>
+#include <string>
+#include <memory>
 #include "mindspore/core/include/ir/tensor_new.h"
 #include "utils/ms_context.h"
 #include "tools/data_dump/dump_json_parser.h"
