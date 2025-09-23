@@ -128,13 +128,12 @@ ParameterPtr ConstructRunOpParameter(const std::shared_ptr<KernelGraph> &graph, 
 }  // namespace
 
 void SessionBasic::RegisterSummaryCallBackFunc() {
-    constexpr char kRegisterSummaryCallBackFuncCallback[] = "RegisterSummaryCallBackFuncCallback";
-    static auto RegisterSummaryCallBackFuncCallback_callback =
-      callback::CommonCallback::GetInstance().GetCallback<void>(
-        kRegisterSummaryCallBackFuncCallback);
-    if (RegisterSummaryCallBackFuncCallback_callback) {
-      RegisterSummaryCallBackFuncCallback_callback();
-    }
+  constexpr char kRegisterSummaryCallBackFuncCallback[] = "RegisterSummaryCallBackFuncCallback";
+  static auto RegisterSummaryCallBackFuncCallback_callback =
+    callback::CommonCallback::GetInstance().GetCallback<void>(kRegisterSummaryCallBackFuncCallback);
+  if (RegisterSummaryCallBackFuncCallback_callback) {
+    RegisterSummaryCallBackFuncCallback_callback();
+  }
 }
 
 void SessionBasic::RecurseSetSummaryNodesForAllGraphs(KernelGraph *graph) {
@@ -142,9 +141,8 @@ void SessionBasic::RecurseSetSummaryNodesForAllGraphs(KernelGraph *graph) {
   MS_LOG(INFO) << "Recurse set summary nodes for all graphs in graph: " << graph->graph_id() << " start";
   constexpr char kRecurseSetSummaryNodesForAllGraphs[] = "RecurseSetSummaryNodesForAllGraphs";
 
-  static auto RecurseSetSummaryNodesForAllGraphs_callback = 
-    callback::CommonCallback::GetInstance().GetCallback<void, KernelGraph*>(
-      kRecurseSetSummaryNodesForAllGraphs);
+  static auto RecurseSetSummaryNodesForAllGraphs_callback =
+    callback::CommonCallback::GetInstance().GetCallback<void, KernelGraph *>(kRecurseSetSummaryNodesForAllGraphs);
   if (RecurseSetSummaryNodesForAllGraphs_callback) {
     RecurseSetSummaryNodesForAllGraphs_callback(graph);
   }
@@ -155,8 +153,8 @@ void SessionBasic::Summary(KernelGraph *graph) {
   // debug::Summary::GetInstance().SummaryTensor(graph);
   constexpr char kSummaryTensor[] = "SummaryTensor";
 
-  static auto SummaryTensor_callback = callback::CommonCallback::GetInstance().GetCallback<void, KernelGraph*>(
-    kSummaryTensor);
+  static auto SummaryTensor_callback =
+    callback::CommonCallback::GetInstance().GetCallback<void, KernelGraph *>(kSummaryTensor);
   if (SummaryTensor_callback) {
     SummaryTensor_callback(graph);
   }
@@ -265,18 +263,18 @@ void SessionBasic::DumpGraphs(const std::vector<KernelGraphPtr> &graphs) const {
   if (Parse_callback) {
     Parse_callback();
   }
-  
+
   constexpr char ke2e_dump_enabled[] = "e2e_dump_enabled";
   constexpr char kasync_dump_enabled[] = "async_dump_enabled";
 
-  static auto e2e_dump_enabled_callback = 
-    callback::CommonCallback::GetInstance().GetCallback<bool>(ke2e_dump_enabled);
+  static auto e2e_dump_enabled_callback = callback::CommonCallback::GetInstance().GetCallback<bool>(ke2e_dump_enabled);
   bool e2e_dump_enabled_flag = false;
   if (e2e_dump_enabled_callback) {
     e2e_dump_enabled_flag = e2e_dump_enabled_callback();
   }
 
-  static auto async_dump_enabled_callback = callback::CommonCallback::GetInstance().GetCallback<bool>(kasync_dump_enabled);
+  static auto async_dump_enabled_callback =
+    callback::CommonCallback::GetInstance().GetCallback<bool>(kasync_dump_enabled);
   bool async_dump_enabled_flag = false;
   if (async_dump_enabled_callback) {
     async_dump_enabled_flag = async_dump_enabled_callback();
@@ -323,7 +321,8 @@ void SessionBasic::DumpGraphs(const std::vector<KernelGraphPtr> &graphs) const {
       std::string target_dir = root_dir + "/graphs";
       // std::string cst_file_dir = GenerateDumpPath(graph->root_graph_id(), rank_id, true);
       constexpr char kGenerateDumpPath[] = "GenerateDumpPath";
-      static auto GenerateDumpPath_callback = callback::CommonCallback::GetInstance().GetCallback<std::string, uint32_t, uint32_t, bool>(kGenerateDumpPath);
+      static auto GenerateDumpPath_callback =
+        callback::CommonCallback::GetInstance().GetCallback<std::string, uint32_t, uint32_t, bool>(kGenerateDumpPath);
       if (!GenerateDumpPath_callback) {
         MS_LOG(ERROR) << "Fail to get function GenerateDumpPath()";
       }
