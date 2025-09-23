@@ -14,8 +14,6 @@ set(ASCEND_KERNEL_COMP
         acl_ir
         aclnn
         akg
-        custom
-        hccl
         kernel_packet
         simu
 )
