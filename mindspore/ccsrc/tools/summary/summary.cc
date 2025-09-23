@@ -34,7 +34,7 @@
 #include "ir/tensor_new.h"
 #include "ir/graph_utils.h"
 
-namespace mindspore::debug {
+namespace mindspore::tools::summary {
 constexpr int kSummaryGetItem = 2;
 
 namespace {
@@ -187,4 +187,4 @@ void Summary::SetSummaryNodes(KernelGraph *graph) {
   MS_LOG(DEBUG) << "Update summary end size: " << summary.size();
 }
 
-}  // namespace mindspore::debug
+}  // namespace mindspore::tools::summary
