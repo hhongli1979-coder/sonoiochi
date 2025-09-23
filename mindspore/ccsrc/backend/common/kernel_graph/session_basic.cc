@@ -15,6 +15,9 @@
  */
 #include "backend/common/kernel_graph/session_basic.h"
 
+#include <memory>
+#include <vector>
+#include <string>
 #include <algorithm>
 #include <set>
 #include <queue>
@@ -124,24 +127,24 @@ ParameterPtr ConstructRunOpParameter(const std::shared_ptr<KernelGraph> &graph, 
 }
 }  // namespace
 
-void SessionBasic::RegisterSummaryCallBackFunc() { 
+void SessionBasic::RegisterSummaryCallBackFunc() {
     constexpr char kRegisterSummaryCallBackFuncCallback[] = "RegisterSummaryCallBackFuncCallback";
-    static auto RegisterSummaryCallBackFuncCallback_callback = callback::CommonCallback::GetInstance().GetCallback<void>(
-    kRegisterSummaryCallBackFuncCallback);
+    static auto RegisterSummaryCallBackFuncCallback_callback =
+      callback::CommonCallback::GetInstance().GetCallback<void>(
+        kRegisterSummaryCallBackFuncCallback);
     if (RegisterSummaryCallBackFuncCallback_callback) {
       RegisterSummaryCallBackFuncCallback_callback();
     }
-  // debug::Summary::GetInstance().RegisterSummaryCallBackFunc(); 
 }
 
 void SessionBasic::RecurseSetSummaryNodesForAllGraphs(KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Recurse set summary nodes for all graphs in graph: " << graph->graph_id() << " start";
-  // debug::Summary::GetInstance().RecurseSetSummaryNodesForAllGraphs(graph);
   constexpr char kRecurseSetSummaryNodesForAllGraphs[] = "RecurseSetSummaryNodesForAllGraphs";
 
-  static auto RecurseSetSummaryNodesForAllGraphs_callback = callback::CommonCallback::GetInstance().GetCallback<void, KernelGraph*>(
-    kRecurseSetSummaryNodesForAllGraphs);
+  static auto RecurseSetSummaryNodesForAllGraphs_callback = 
+    callback::CommonCallback::GetInstance().GetCallback<void, KernelGraph*>(
+      kRecurseSetSummaryNodesForAllGraphs);
   if (RecurseSetSummaryNodesForAllGraphs_callback) {
     RecurseSetSummaryNodesForAllGraphs_callback(graph);
   }
@@ -266,10 +269,8 @@ void SessionBasic::DumpGraphs(const std::vector<KernelGraphPtr> &graphs) const {
   constexpr char ke2e_dump_enabled[] = "e2e_dump_enabled";
   constexpr char kasync_dump_enabled[] = "async_dump_enabled";
 
-  // if (!save_graphs && !json_parser.e2e_dump_enabled() && !json_parser.async_dump_enabled()) {
-  //   return;
-  // }
-  static auto e2e_dump_enabled_callback = callback::CommonCallback::GetInstance().GetCallback<bool>(ke2e_dump_enabled);
+  static auto e2e_dump_enabled_callback = 
+    callback::CommonCallback::GetInstance().GetCallback<bool>(ke2e_dump_enabled);
   bool e2e_dump_enabled_flag = false;
   if (e2e_dump_enabled_callback) {
     e2e_dump_enabled_flag = e2e_dump_enabled_callback();

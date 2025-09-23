@@ -16,6 +16,10 @@
 
 #include "backend/ge_backend/ge_backend.h"
 
+#include <map>
+#include <string>
+#include <memory>
+#include <vector>
 #include <algorithm>
 #include <set>
 #include <utility>
@@ -42,7 +46,6 @@
 #include "backend/ge_backend/dump/hook_debugger.h"
 #include "backend/ge_backend/dump/deprecated_env.h"
 #endif
-#include "include/common/callback.h"
 #include "include/common/utils/callbacks.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "backend/ge_backend/graph_ir/utils.h"

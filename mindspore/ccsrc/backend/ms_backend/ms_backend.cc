@@ -15,6 +15,7 @@
  */
 #include "backend/ms_backend/ms_backend.h"
 
+#include <memory>
 #include <algorithm>
 #include <vector>
 #include <map>

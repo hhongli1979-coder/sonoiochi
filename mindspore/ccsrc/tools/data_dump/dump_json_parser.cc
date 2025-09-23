@@ -193,9 +193,7 @@ void DumpJsonParser::Parse() {
   already_parsed_ = true;
 }
 
-void Parse() {
-  DumpJsonParser::GetInstance().Parse();
-}
+void Parse() { DumpJsonParser::GetInstance().Parse(); }
 
 bool async_dump_enabled() { return DumpJsonParser::GetInstance().async_dump_enabled(); }
 bool e2e_dump_enabled() { return DumpJsonParser::GetInstance().e2e_dump_enabled(); }
@@ -1140,9 +1138,7 @@ bool DumpJsonParser::InputNeedDump() const {
   return input_output_ == kDumpInputAndOutput || input_output_ == kDumpInputOnly;
 }
 
-bool InputNeedDump() {
-  return DumpJsonParser::GetInstance().InputNeedDump();
-}
+bool InputNeedDump() { return DumpJsonParser::GetInstance().InputNeedDump(); }
 
 bool DumpJsonParser::OutputNeedDump() const {
   return input_output_ == kDumpInputAndOutput || input_output_ == kDumpOutputOnly;
