@@ -20,7 +20,7 @@ from mindspore import context
 from mindspore import jit, ops
 from mindspore.ops import GradOperation
 from tests.mark_utils import arg_mark
-from tests.st.pynative.hook.common import assert_jit_grad_net_by_grad_op
+from tests.st.pynative.grad.hook.cell_hook.common import assert_jit_grad_net_by_grad_op
 
 context.set_context(mode=context.PYNATIVE_MODE)
 

@@ -1404,12 +1404,8 @@ def args_type_check(*type_args, **type_kwargs):
 
 def check_hook_fn(hook_fn):
     """Check hook fn"""
-    if not isinstance(hook_fn, (FunctionType, MethodType)):
-        raise TypeError(f"When using 'hook_type(hook_fn)', the type of 'hook_fn' must be python "
-                        f"function, but got {type(hook_fn)}.")
-
-    if hook_fn.__code__.co_name == "staging_specialize":
-        raise TypeError(f"Decorating hook function {hook_fn.__name__} with '@jit' is not supported.")
+    if not callable(hook_fn):
+        raise TypeError("hook_fn must be callable.")
 
 
 _set_record = {}

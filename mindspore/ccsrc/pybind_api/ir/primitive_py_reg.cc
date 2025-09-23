@@ -25,7 +25,6 @@ void RegPrimitive(const py::module *m) {
     .value("CustomOpBprop", HookType::kCustomOpBprop)
     .value("CellCustomBprop", HookType::kCellCustomBprop)
     .value("HookBackward", HookType::kHookBackwardOp)
-    .value("TensorHook", HookType::kTensorHook)
     .value("BackwardPreHook", HookType::kBackwardPreHook)
     .value("BackwardHook", HookType::kBackwardHook);
   (void)py::enum_<PrimType>(*m, "prim_type", py::arithmetic())

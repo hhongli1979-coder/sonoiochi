@@ -152,7 +152,7 @@ static TensorPtrSet parse_to_save(const FunctionPtr &fptr) {
     return to_save_tensors;
   }
   if (!py::isinstance<py::tuple>(to_save_obj)) {
-    MS_LOG(EXCEPTION) << "saved_tensors of functionbase should be a tuple, but get a " << to_save_obj.get_type();
+    MS_LOG(EXCEPTION) << "saved_tensors of function base should be a tuple, but get a " << to_save_obj.get_type();
   }
   py::tuple to_save_tp = py::cast<py::tuple>(to_save_obj);
   size_t num_to_save = to_save_tp.size();

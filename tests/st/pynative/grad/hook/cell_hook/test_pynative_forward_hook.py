@@ -25,7 +25,9 @@ from mindspore.common.api import jit
 from mindspore import ops as P
 from mindspore.common.api import _pynative_executor
 from tests.mark_utils import arg_mark
-from tests.st.pynative.hook.common import assert_jit_net, assert_jit_grad_net_by_grad_op, assert_jit_grad_net_by_ms_grad
+from tests.st.pynative.grad.hook.cell_hook.common import assert_jit_net, assert_jit_grad_net_by_grad_op, \
+    assert_jit_grad_net_by_ms_grad
+
 
 def forward_pre_hook_fn_bn(cell, inp):
     out = nn.BatchNorm2d(2, momentum=0.99, eps=0.00001, gamma_init="ones")(inp[0])
@@ -74,7 +76,6 @@ def forward_hook_fn_with_ms_func(cell, inp, outp):
 
 
 def backward_hook_fn(cell, grad_inp, grad_outp):
-
     return grad_inp
 
 
@@ -223,15 +224,15 @@ class CompareSingleNet5(nn.Cell):
 
     def construct(self, x):
         x = self.conv(x)
-        x = x + x # inner
-        x = x + x # inner.bn
-        x = x * x # inner.bn
+        x = x + x  # inner
+        x = x + x  # inner.bn
+        x = x * x  # inner.bn
         x = self.bn(x)
-        x = x + x # inner.bn
-        x = x * x # inner.bn
+        x = x + x  # inner.bn
+        x = x * x  # inner.bn
         x = self.relu(x)
-        x = x + x # inner
-        x = x * x # inner
+        x = x + x  # inner
+        x = x * x  # inner
         x = x + x
         return x
 
@@ -288,6 +289,7 @@ class CompareMultiNet2(nn.Cell):
         x = self.bn(x)
         x = self.mul(x, x)
         return x
+
 
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level0',
@@ -408,8 +410,8 @@ def test_pynative_forward_hook_multi_inp():
     with pytest.raises(RuntimeError) as e:
         assert_jit_grad_net_by_grad_op(grad_op, net, grad, True, inputs)
     assert (
-        "Failed to compile in GRAPH_MODE because the method or function 'mindspore.nn.cell.Cell.register_forward_hook' "
-        "is not supported in 'construct' or function with @jit decorator" in str(e.value))
+            "Failed to compile in GRAPH_MODE because the method or function 'mindspore.nn.cell.Cell.register_forward_hook' "
+            "is not supported in 'construct' or function with @jit decorator" in str(e.value))
     expect_grad = grad_op(compare_net, ParameterTuple(compare_net.trainable_params()))(inputs)
     assert len(grad) == len(expect_grad)
     assert np.allclose(grad[0][0].asnumpy(), expect_grad[0][0].asnumpy(), 0.000001, 0.000001)
@@ -481,7 +483,6 @@ def test_pynative_forward_hook_with_ms_func():
     single_net_msfunc.inner.construct = jit(single_net_msfunc.inner.construct)
     run_test()
     single_net_msfunc.construct = old_construct
-
 
 
 def forward_pre_hook_fn(cell, inputs):
@@ -648,6 +649,7 @@ def test_pynative_forward_hook_with_kwargs():
     Description: Verify the correctness of forward_hook with keyword arguments.
     Expectation: The calculation result is correct.
     """
+
     def forward_hook_kwargs(cell, args, kwargs, output):
         return output + kwargs['bias']
 

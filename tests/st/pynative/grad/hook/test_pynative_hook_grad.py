@@ -23,7 +23,7 @@ from mindspore.ops.composite import GradOperation
 from mindspore import ops as OP
 from tests.st.pynative.utils import GradOfAllInputs
 from tests.mark_utils import arg_mark
-from tests.st.pynative.hook.common import assert_jit_net, assert_jit_grad_net_by_grad_op, \
+from tests.st.pynative.grad.hook.cell_hook.common import assert_jit_net, assert_jit_grad_net_by_grad_op, \
     assert_jit_grad_net_by_grad_of_all_inputs
 
 
@@ -550,99 +550,3 @@ def test_pynative_hook_child_cell_record_grad():
     """
     context.set_context(mode=context.PYNATIVE_MODE)
     pynative_hook_child_cell_record_grad()
-
-
-def backward_hook(cell, grad_input, grad_output):
-    """
-    print backward hook
-    """
-    print("input: ", grad_input)
-    print("outpt: ", grad_output)
-    return Tensor(np.array([2, 3, 4, 5])).astype(np.float32), Tensor(np.array([5, 6, 7, 8]).astype(np.float32))
-
-
-class HookNet(nn.Cell):
-    def __init__(self):
-        super(HookNet, self).__init__()
-        self.mul = nn.MatMul()
-        self.relu = nn.ReLU()
-        self.handle = self.mul.register_backward_hook(backward_hook)
-
-    def construct(self, x, y):
-        x = self.mul(x, y)
-        x = self.relu(x)
-        x = x + y
-        return x
-
-
-@arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
-def test_backward_hook_normal():
-    """
-    Feature: Test hook grad feature
-    Description: test backward hook normal
-    Expectation: Success
-    """
-
-    context.set_context(mode=context.PYNATIVE_MODE)
-    input_x = Tensor(np.array([1, 2, 3, 4]).astype(np.float32))
-    input_y = Tensor(np.array([5, 6, 7, 8]).astype(np.float32))
-    net = HookNet()
-    for _ in range(5):
-        grad_op = GradOperation(get_all=True, get_by_list=False, sens_param=False)
-        grad = grad_op(net)(input_x, input_y)
-        assert_jit_grad_net_by_grad_op(grad_op, net, grad, False, input_x, input_y)
-    assert np.allclose(grad[0].asnumpy(), Tensor(np.array([2, 3, 4, 5])).astype(np.float32).asnumpy(), 0.001, 0.001)
-    assert np.allclose(grad[1].asnumpy(), Tensor(np.array([6, 7, 8, 9])).astype(np.float32).asnumpy(), 0.001, 0.001)
-
-
-class NetWithSaveGrad(nn.Cell):
-    def __init__(self):
-        super(NetWithSaveGrad, self).__init__()
-        self.dense = nn.Dense(3, 2)
-
-    def construct(self, x):
-        x = self.dense(x)
-        hook = OP.HookBackward(hook_wrapper())
-        x = hook(x)
-        return x
-
-
-def hook_wrapper():
-    cnt = 0
-
-    def hook_fn(grad):
-        nonlocal cnt
-        assert cnt == 0
-        cnt = cnt + 1
-
-    return hook_fn
-
-
-@arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
-def test_hookbackward_should_two_zero():
-    """
-    Feature: Test hook backward feature
-    Description: test hook need reconstruct grad graph
-    Expectation: Success
-    """
-    context.set_context(mode=context.PYNATIVE_MODE)
-    data = np.array([0.2, 0.5, 0.2], dtype=np.float32)
-    label = np.array([1, 0], dtype=np.float32)
-
-    net = NetWithSaveGrad()
-    loss_fn = nn.CrossEntropyLoss()
-
-    def forward_fn(data, label):
-        logits = OP.squeeze(net(data))
-        loss = loss_fn(logits, label)
-        return loss, logits
-
-    grad_fn = grad_func(forward_fn, grad_position=None, weights=net.trainable_params(), has_aux=True)
-    for _ in range(2):
-        _, _ = grad_fn(OP.unsqueeze(Tensor(data), dim=0), Tensor(label))
