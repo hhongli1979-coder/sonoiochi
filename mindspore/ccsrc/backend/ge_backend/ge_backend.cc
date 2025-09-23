@@ -42,7 +42,7 @@
 #include "backend/ge_backend/dump/hook_debugger.h"
 #include "backend/ge_backend/dump/deprecated_env.h"
 #endif
-#include "tools/summary/summary.h"
+#include "include/common/callback.h"
 #include "include/common/utils/callbacks.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "backend/ge_backend/graph_ir/utils.h"
@@ -633,7 +633,10 @@ BackendGraphId GEBackend::Build(const FuncGraphPtr &func_graph, const BackendJit
   }
 
   // Register a summary callback function, which is called in the final stages of summary.
-  debug::Summary::GetInstance().RegisterSummaryCallBackFunc();
+  constexpr char kRegisterSummaryCallBackFuncCallback[] = "RegisterSummaryCallBackFuncCallback";
+  callback::CommonCallback::GetInstance().GetCallback<void>(
+    kRegisterSummaryCallBackFuncCallback)();
+
 
   // check if supported in ge_backend, and the compile_type
   auto compile_type = CheckGraph(func_graph);

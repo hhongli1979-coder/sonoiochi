@@ -61,7 +61,7 @@
 #include "include/runtime/hardware_abstract/data_queue/data_queue_mgr.h"
 #include "frontend/jit/ps/pass_config.h"
 
-#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "tools/data_dump/dump_json_parser.h"
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #endif

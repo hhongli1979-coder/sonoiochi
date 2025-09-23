@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "include/backend/debug/data_dump/e2e_dump.h"
+#include "tools/data_dump/e2e_dump.h"
 
 #include <unistd.h>
 #include <sstream>
@@ -25,7 +25,7 @@
 #include <utility>
 #include <vector>
 #include "ir/tensor_new.h"
-#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "tools/data_dump/dump_json_parser.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_dump_utils.h"
 #include "include/common/debug/common.h"
 #include "include/common/utils/convert_utils.h"
@@ -34,7 +34,7 @@
 #include "utils/ms_context.h"
 #include "include/common/utils/config_manager.h"
 #include "utils/file_utils.h"
-#include "include/backend/debug/data_dump/tensor_stat_dump.h"
+#include "tools/data_dump/tensor_stat_dump.h"
 #include "include/backend/debug/common/csv_writer.h"
 #include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "tools/data_dump/debugger/debugger_utils.h"

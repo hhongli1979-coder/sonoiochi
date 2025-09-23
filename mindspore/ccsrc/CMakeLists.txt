@@ -123,9 +123,9 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows" OR CMAKE_SYSTEM_NAME MATCHES "Darwin")
     target_link_libraries(mindspore_common PRIVATE mindspore::pybind11_module)
 endif()
 
+add_subdirectory(tools)
 
 set(BACKEND_COMMON_SUB_COMP
-        tools
         backend/common
         )
 

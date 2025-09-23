@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "tools/data_dump/dump_json_parser.h"
 #include <algorithm>
 #include <fstream>
 #include <chrono>
@@ -32,7 +32,7 @@
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
-#include "include/backend/debug/data_dump/dump_control.h"
+#include "tools/data_dump/dump_control.h"
 
 namespace {
 constexpr auto kCommonDumpSettings = "common_dump_settings";
@@ -192,6 +192,14 @@ void DumpJsonParser::Parse() {
   ParseStatisticCategory(j);
   already_parsed_ = true;
 }
+
+void Parse() {
+  DumpJsonParser::GetInstance().Parse();
+}
+
+bool async_dump_enabled() { return DumpJsonParser::GetInstance().async_dump_enabled(); }
+bool e2e_dump_enabled() { return DumpJsonParser::GetInstance().e2e_dump_enabled(); }
+std::string path() { return DumpJsonParser::GetInstance().path(); }
 
 void DumpJsonParser::ParseStatisticCategory(const nlohmann::json &content) {
   if (!IsStatisticDump()) {
@@ -1130,6 +1138,10 @@ void DumpJsonParser::PrintUnusedKernel() {
 
 bool DumpJsonParser::InputNeedDump() const {
   return input_output_ == kDumpInputAndOutput || input_output_ == kDumpInputOnly;
+}
+
+bool InputNeedDump() {
+  return DumpJsonParser::GetInstance().InputNeedDump();
 }
 
 bool DumpJsonParser::OutputNeedDump() const {
