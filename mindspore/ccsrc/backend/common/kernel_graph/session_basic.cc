@@ -21,6 +21,9 @@
 #include <utility>
 #include <functional>
 #include <unordered_map>
+#include <memory>
+#include <vector>
+#include <string>
 
 #include "mindspore/ops/op_def/ascend_op_name.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
@@ -42,6 +45,7 @@
 #include "ir/anf.h"
 #include "ir/func_graph_cloner.h"
 #include "include/common/utils/utils.h"
+#include "include/common/callback.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
 #include "mindspore/ccsrc/utils/ir_dump/dump_proto.h"
 #include "utils/file_utils.h"
@@ -55,7 +59,7 @@
 #endif
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "include/backend/debug/data_dump/e2e_dump.h"
-#include "mindspore/ccsrc/tools/summary/summary.h"
+
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 
@@ -123,17 +127,33 @@ ParameterPtr ConstructRunOpParameter(const std::shared_ptr<KernelGraph> &graph, 
 }
 }  // namespace
 
-void SessionBasic::RegisterSummaryCallBackFunc() { debug::Summary::GetInstance().RegisterSummaryCallBackFunc(); }
-
-void SessionBasic::RecurseSetSummaryNodesForAllGraphs(KernelGraph *graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  MS_LOG(INFO) << "Recurse set summary nodes for all graphs in graph: " << graph->graph_id() << " start";
-  debug::Summary::GetInstance().RecurseSetSummaryNodesForAllGraphs(graph);
+void RegisterSummaryCallBackFunc() {
+  constexpr char kRegisterSummaryCallBackFunc[] = "RegisterSummaryCallBackFunc";
+  static const auto RegisterSummaryCallBackFunc_callback =
+    callback::CommonCallback::GetCallback<void>(kRegisterSummaryCallBackFunc);
+  if (RegisterSummaryCallBackFunc_callback) {
+    RegisterSummaryCallBackFunc_callback();
+  }
 }
 
-void SessionBasic::Summary(KernelGraph *graph) {
+void RecurseSetSummaryNodesForAllGraphs(KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  debug::Summary::GetInstance().SummaryTensor(graph);
+  MS_LOG(INFO) << "Recurse set summary nodes for all graphs in graph: " << graph->graph_id() << " start";
+  constexpr char kRecurseSetSummaryNodesForAllGraphs[] = "RecurseSetSummaryNodesForAllGraphs";
+  static const auto RecurseSetSummaryNodesForAllGraphs_callback =
+    callback::CommonCallback::GetCallback<void, KernelGraph *>(kRecurseSetSummaryNodesForAllGraphs);
+  if (RecurseSetSummaryNodesForAllGraphs_callback) {
+    RecurseSetSummaryNodesForAllGraphs_callback(graph);
+  }
+}
+
+void Summary(KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  constexpr char kSummaryTensor[] = "SummaryTensor";
+  static const auto SummaryTensor_callback = callback::CommonCallback::GetCallBack<void, KernelGraph *>(kSummaryTensor);
+  if (SummaryTensor_callback) {
+    SummaryTensor_callback(graph);
+  }
 }
 
 void SessionBasic::CreateOutputNode(const CNodePtr &cnode, const std::shared_ptr<KernelGraph> &graph) const {

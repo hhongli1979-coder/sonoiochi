@@ -19,6 +19,10 @@
 #include <algorithm>
 #include <set>
 #include <utility>
+#include <vector>
+#include <memory>
+#include <map>
+#include <string>
 #include <queue>
 #include <regex>
 #include "backend/ge_backend/pass/ge_backend_optimization.h"
@@ -42,8 +46,6 @@
 #include "backend/ge_backend/dump/hook_debugger.h"
 #include "backend/ge_backend/dump/deprecated_env.h"
 #endif
-#include "tools/summary/summary.h"
-#include "include/common/utils/callbacks.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "backend/ge_backend/graph_ir/utils.h"
 #include "abstract/abstract_function.h"
@@ -633,7 +635,12 @@ BackendGraphId GEBackend::Build(const FuncGraphPtr &func_graph, const BackendJit
   }
 
   // Register a summary callback function, which is called in the final stages of summary.
-  debug::Summary::GetInstance().RegisterSummaryCallBackFunc();
+  constexpr char kRegisterSummaryCallBackFunc[] = "RegisterSummaryCallBackFunc";
+  static auto RegisterSummaryCallBackFunc_callback =
+    callback::CommonCallback::GetInstance().GetCallback<void>(kRegisterSummaryCallBackFunc);
+  if (RegisterSummaryCallBackFunc_callback) {
+    RegisterSummaryCallBackFunc_callback();
+  }
 
   // check if supported in ge_backend, and the compile_type
   auto compile_type = CheckGraph(func_graph);
@@ -1322,7 +1329,7 @@ void GEBackend::ConstructInputsRefMode(const KernelGraphPtr &func_graph, const V
   }
   // clear every step
   weights_need_reprepare_.clear();
-  // GEBackend is only cerated once in new backend.
+  // GEBackend is only created once in new backend.
   is_weight_init_.clear();
 }
 
