@@ -90,7 +90,7 @@ list(APPEND _TOOLS_SRC_INDEPENDENT_LIST "${CMAKE_CURRENT_SOURCE_DIR}/callback.cc
                                         "${CMAKE_CURRENT_SOURCE_DIR}/debug_func.cc"
                                         "${CMAKE_CURRENT_SOURCE_DIR}/summary/summary.cc"
                                         "${CMAKE_CURRENT_SOURCE_DIR}/summary/event_writer.cc"
-                                        "${CMAKE_CURRENT_SOURCE_DIR}/summary/callback.cc")
+                                        "${CMAKE_CURRENT_SOURCE_DIR}/summary/callbacks.cc")
 file(GLOB_RECURSE _TENSOR_DUMP_LIST "${CMAKE_CURRENT_SOURCE_DIR}/tensor_dump/*.cc")
 list(APPEND _TOOLS_SRC_INDEPENDENT_LIST ${_TENSOR_DUMP_LIST})
 
