@@ -182,12 +182,7 @@ if(ENABLE_CPU)
     COMPONENT mindspore
   )
   install(
-    TARGETS mindspore_cpu
-    DESTINATION ${INSTALL_LIB_DIR}
-    COMPONENT mindspore
-  )
-  install(
-    TARGETS mindspore_ops_cpu
+    TARGETS mindspore_ops_host
     DESTINATION ${INSTALL_PLUGIN_DIR}
     COMPONENT mindspore
   )
@@ -195,6 +190,11 @@ endif()
 
 if(ENABLE_MPI)
   if(ENABLE_CPU)
+    install(
+      TARGETS mpi_adapter
+      DESTINATION ${INSTALL_LIB_DIR}
+      COMPONENT mindspore
+    )
     install(
       TARGETS mpi_collective
       DESTINATION ${INSTALL_LIB_DIR}

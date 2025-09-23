@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace ps {
 namespace core {
-class CollectiveNode : public PSWorkerNode {
+class BACKEND_EXPORT CollectiveNode : public PSWorkerNode {
  public:
   explicit CollectiveNode(const std::shared_ptr<distributed::cluster::topology::TcpNodeBase> &client_node)
       : client_node_(client_node) {}
