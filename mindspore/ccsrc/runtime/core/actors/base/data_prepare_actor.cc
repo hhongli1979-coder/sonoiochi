@@ -289,7 +289,11 @@ void DataPrepareActor::Init() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   is_enable_infer_boost_ = ms_context->IsEnableInferBoost();
-  enable_trace_memory_ = EnableTraceMemory();
+  if (is_enable_infer_boost_) {
+    enable_trace_memory_ = false;
+  } else {
+    enable_trace_memory_ = EnableTraceMemory();
+  }
 }
 
 void DataPrepareActor::UpdateDynamicShapeAndSize(const AnfNodePtr &input_node, const TensorPtr &input_tensor) const {
@@ -438,7 +442,7 @@ void DataPrepareActor::RecordGraphInputsForInputOptimize(const VectorRef &args) 
                << ", enable parallel dispatch: " << EnableParallelDispatchKernel()
                << ", graph phase: " << graph_compiler_info_->graph_phase_;
   if (has_dynamic_shape_) {
-    ActorDispatcher::set_enable_static_shape(!isDyn);
+    ActorDispatcher::set_enable_static_shape(false);
     const auto &phase = graph_compiler_info_->graph_phase_;
     bool is_increment_graph = (phase.find("increment") != std::string::npos);
     if (GraphCaptureManager ::GetInstance().GetEnableGraphCapture()) {
@@ -822,7 +826,7 @@ void DataPrepareActor::RecordInputAndConvertStatic(const std::vector<TensorPtr> 
                  << ", enable parallel dispatch: " << EnableParallelDispatchKernel()
                  << ", graph phase: " << graph_compiler_info_->graph_phase_;
     if (has_dynamic_shape_) {
-      ActorDispatcher::set_enable_static_shape(!isDyn);
+      ActorDispatcher::set_enable_static_shape(false);
 
       const auto &phase = graph_compiler_info_->graph_phase_;
       bool is_increment_graph = (phase.find("increment") != std::string::npos);

@@ -311,6 +311,8 @@ class SuperKernelActor : public DebugAwareActor {
 
   bool enable_infer_boost_{false};
 
+  bool in_increment_{false};
+
   // Whether the actor include a control flow actor.
   bool enable_inline_control_flow_{false};
 

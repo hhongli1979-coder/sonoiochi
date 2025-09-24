@@ -968,11 +968,11 @@ void KernelRunner::CopyInputDeviceTensor(KernelTensorPtr kernel_tensor, size_t i
       device_tensor->type_id() == real_input_info->type_id_) {
     return;
   }
-  if (inference_param) {
-    MS_LOG(EXCEPTION) << GetAID().Name()
-                      << " not support copy parameter input for parallel dispatch, input index: " << input_index
-                      << " input kernel tensor:" << kernel_tensor->ToString();
-  }
+  // if (inference_param) {
+  //   MS_LOG(EXCEPTION) << GetAID().Name()
+  //                     << " not support copy parameter input for parallel dispatch, input index: " << input_index
+  //                     << " input kernel tensor:" << kernel_tensor->ToString();
+  // }
   uint64_t start_time = 0;
   PROFILER_START(start_time);
   if (!WaitRuntimePipelineFinish(context, GetAID().Name())) {
