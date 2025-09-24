@@ -61,7 +61,8 @@ inline size_t IntToSize(int u) {
 
 inline size_t LongToSize(int64_t u) {
   if (u < 0) {
-    MS_LOG(INTERNAL_EXCEPTION) << "The int64_t value(" << u << ") is less than 0.";
+    MS_LOG(ERROR) << "The int64_t value(" << u << ") is less than 0.";
+    std::abort();
   }
   if (static_cast<uint64_t>(u) > std::numeric_limits<size_t>::max()) {
     MS_LOG(INTERNAL_EXCEPTION) << "The int value(" << u << ") exceeds the maximum value of size_t.";
