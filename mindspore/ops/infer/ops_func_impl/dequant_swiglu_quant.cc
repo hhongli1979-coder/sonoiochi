@@ -31,7 +31,7 @@ bool DequantSwigluQuantFuncImpl::CompareExceptLast(const ShapeVector &a, const S
   if (a.size() != b.size()) return false;
   if (a.size() < kInputXMinShapeSize) return false;
 
-  // 比较除了最后一个元素以外的所有元素
+  // 比较除了最后一个元素以外的所有元素 
   for (size_t i = 0; i < a.size() - 1; ++i) {
     if (a[i] != b[i]) return false;
   }
