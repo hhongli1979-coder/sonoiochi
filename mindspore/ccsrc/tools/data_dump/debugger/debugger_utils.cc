@@ -133,12 +133,12 @@ std::vector<size_t> GetValidDumpIndex(const CNodePtr &cnode, size_t index_size, 
                        << " deviceaddress is nullptr.";
       continue;
     }
-    if (tensor->tensor_storage_info()) {
-      MS_LOG(WARNING) << cnode->fullname_with_scope() << (is_input ? " input" : " output") << ", index " << index
-                      << " deviceaddress is not contiguous. Dump currently does not support non-contiguous data and is "
-                         "currently skipped.";
-      continue;
-    }
+    // if (tensor->tensor_storage_info()) {
+    //   MS_LOG(WARNING) << cnode->fullname_with_scope() << (is_input ? " input" : " output") << ", index " << index
+    //                   << " deviceaddress is not contiguous. Dump currently does not support non-contiguous data and is "
+    //                      "currently skipped.";
+    //   continue;
+    // }
     if (tensor->GetDeviceType() != device_context->GetDeviceType()) {
       MS_LOG(WARNING) << cnode->fullname_with_scope() << (is_input ? " input" : " output") << ", index " << index
                       << " tensor's target device(" << tensor->GetDeviceType() << ") is different from running device("
@@ -401,6 +401,7 @@ void ReadDataAndDump(const CNodePtr &cnode, std::vector<KernelTensor *> input_ke
   bool trans_flag = GetTransFlag();
   uint32_t sample_mode = GetSampleMode();
   uint32_t sample_num = GetSampleNum();
+  // auto new_input_address = runtime::DeviceAddressUtils::ConvertContiguousDeviceAddress(nullptr, device_address);
   if (dump_json_parser.InputNeedDump()) {
     if (DumpJsonParser::GetInstance().IsDeviceCalcStats()) {
       datadump::DumpKernelTensorStats(device_context, input_kernel_tensors, true, cnode, root_graph_id);
