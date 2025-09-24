@@ -254,7 +254,7 @@ class Parameter(Tensor_):
         init_param = getattr(cls, "init_param", True)
         input_class, *class_init_args = Parameter._get_parameter_new_args(default_input, rc, init_param)
         new_type = Parameter._get_base_class(input_class)
-        obj = input_class.__new__(new_type)
+        obj = input_class.__new__(new_type) # pylint: disable=too-many-function-args
         input_class.__init__(obj, *class_init_args)
         # it's better to make the Initializer a kind of tensor.
         obj.init_mode = None
@@ -409,6 +409,35 @@ class Parameter(Tensor_):
         param_info_.obj = self
         self._param_info = param_info_
         Tensor_.set_param_info(self, param_info_)
+
+    def local_to_global(self, layout):
+        """create global dtensor"""
+        self._layout = layout
+        return self
+
+    def to_local(self):
+        """covert global_tensor to local_tensor"""
+        self._layout = None
+        del self._layout
+        return self
+
+    @property
+    def layout(self):
+        """
+        Return the distributed layout information. For details,
+        please refer to :class:`mindspore.parallel.Layout`.
+
+        Examples:
+            >>> from mindspore import Parameter, Layout
+            >>> import numpy as np
+            >>> x = Parameter(np.array([[1, 2], [3, 4]]))
+            >>> x_layout = Layout((2, 4), ("dp", "mp"))("dp", "mp")
+            >>> x = x.local_to_global(x_layout)
+            >>> print(x.layout)
+        """
+        if not hasattr(self, '_layout'):
+            return None
+        return self._layout
 
     @property
     def name(self):
@@ -582,11 +611,13 @@ class Parameter(Tensor_):
         if self.cache_shape:
             x.cache_shape = self.cache_shape
         if init != 'same':
-            shape = self.shape
+            # Use local shape if 'self' has layout
+            shape = self.local_shape
             dtype = self.dtype
             tensor = initializer(init, shape=shape, dtype=dtype)
             x.set_data(tensor)
             x.init = tensor.init
+            x.local_to_global(self.layout)
         device = self._get_user_data("parameter_device")
         if device is not None:
             x._set_user_data("parameter_device", device)
