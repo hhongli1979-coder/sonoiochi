@@ -90,7 +90,6 @@ void LoadSimulationApiSymbols() {
   LoadSimulationTdtApi();
   LoadSimulationAclOpCompilerApi();
   LoadSimulationAclMdlApi();
-  LoadSimulationAclOpApi();
   LoadSimulationProfApi();
   LoadSimulationAclAllocatorApi();
   LoadSimulationAclApi();
