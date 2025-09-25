@@ -788,31 +788,12 @@ py::object TensorPybind::ToDLPack(const py::object &src) {
 void TensorPybind::Offload(const TensorPtr &tensor, bool release) {
   py::gil_scoped_release gil_release;
 
-  const auto &device_sync = tensor->device_address();
-  if (device_sync == nullptr) {
-    MS_LOG(WARNING) << "Tensor without DeviceSync can not be offloaded.";
-    return;
-  }
-  const auto &device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
-  if (device_address == nullptr) {
-    MS_LOG(WARNING) << "Tensor without DeviceAddress can not be loaded.";
-    return;
-  }
-  if (device_address->GetDeviceType() == device::DeviceType::kCPU) {
-    MS_LOG(WARNING) << "Tensor with CPUDeviceAddress can not be offloaded.";
-    return;
-  }
-  if (device_address->GetPtr() == nullptr) {
-    MS_LOG(WARNING) << "For Offload, this tensor's device_ptr is nullptr, it may have been offloaded or released by"
-                    << " the framework.";
-    return;
-  }
-  MS_LOG(INFO) << "Tensor Offload start, the tensor's device_address is : " << device_address.get()
-               << ", the tensor's size is : " << device_address->GetSize();
-
-  auto cpu_tensor = MakeCpuTensor(tensor);
-  tensor->set_device_address(cpu_tensor->device_address());
-  if (release) {
+    auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+      {device::GetDeviceNameByType(device_address->GetDeviceType()), device_address->device_id()});
+    MS_EXCEPTION_IF_NULL(device_context);
+    device_context->device_res_manager_->SyncAllStreams();
+    auto cpu_tensor = tensor->cpu();
+    tensor->set_device_address(cpu_tensor->device_address());
     device_address->ClearDeviceMemory();
   }
 }
@@ -837,13 +818,13 @@ void TensorPybind::Load(const Tensor &tensor) {
   }
 
   auto ms_context = MsContext::GetInstance();
-  const auto &device_target = device::GetDeviceTypeByName(ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
+  const auto &device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   auto device_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device_target, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+    {ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET), ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
   // make sure op execute end before data copy
   runtime::Pipeline::Get().WaitForward();
   auto new_device_address = std::static_pointer_cast<device::DeviceAddress>(
-    MakeDeviceAddress(tensor.data_type(), tensor.shape(), false, device_target));
+    MakeDeviceAddress(tensor.data_type(), tensor.shape(), false, device::GetDeviceTypeByName(device_target)));
 
   device_ctx->Initialize();
   device_ctx->device_res_manager_->AllocateMemory(new_device_address.get());
@@ -866,8 +847,7 @@ bool TensorPybind::SharedMemory(const TensorPtr &tensor) {
   // get shared mem allocator
   std::string device_name = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   uint32_t device_id = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device::GetDeviceTypeByName(device_name), device_id});
+  auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
   auto shared_mem_allocator = device_context->device_res_manager_->shared_mem_allocator();
   if (shared_mem_allocator == nullptr) {
     MS_LOG(ERROR) << "Shared memory allocator is null!";
