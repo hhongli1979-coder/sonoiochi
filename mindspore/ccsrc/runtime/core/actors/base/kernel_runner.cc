@@ -213,7 +213,7 @@ void InsertEventForInput(uint32_t stream_id, const DeviceContext *device_context
     MS_EXCEPTION_IF_NULL(device_context);
     MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
     auto &multi_stream_controller = device::DeviceContextManager::GetInstance().GetMultiStreamController(
-      device_context->device_context_key().device_type_);
+      device_context->device_context_key().device_name_);
     MS_EXCEPTION_IF_NULL(multi_stream_controller);
     multi_stream_controller->DispatchRecordWaitEvent(stream_id, kDefaultStreamIndex);
   }
@@ -314,7 +314,8 @@ void KernelRunner::Init() {
   if (!output_kernel_tensors_.empty() && output_kernel_tensors_[0] &&
       output_kernel_tensors_[0]->GetDeviceType() != device_contexts_[0]->GetDeviceType()) {
     real_output_device_context_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {output_kernel_tensors_[0]->GetDeviceType(), device_contexts_[0]->device_context_key().device_id_});
+      {device::GetDeviceNameByType(output_kernel_tensors_[0]->GetDeviceType()),
+       device_contexts_[0]->device_context_key().device_id_});
     MS_EXCEPTION_IF_NULL(real_output_device_context_);
     if (!real_output_device_context_->initialized()) {
       const_cast<DeviceContext *>(real_output_device_context_)->Initialize();
@@ -580,6 +581,74 @@ void KernelRunner::SetShapeDependInfo() {
   input_free_index_.swap(need_free_input_index);
 }
 
+bool KernelRunner::ConvertInputContiguousForSingleKernelTensor(OpContext<KernelTensor> *const context,
+                                                               KernelTensorPtr input_kernel_tensor,
+                                                               size_t kernel_input_index) {
+  auto stream_id = kernel_info_->stream_id();
+  auto input_device_tensor = input_kernel_tensor->device_address().get();
+  MS_EXCEPTION_IF_NULL(input_device_tensor);
+  const auto old_storage_info = input_device_tensor->GetTensorStorageInfo();
+  if ((SizeOf(old_storage_info->shape) == SizeOf(old_storage_info->ori_shape)) && old_storage_info->is_contiguous) {
+    return false;
+  }
+  if (!launch_ignored_inputs_.empty() && (std::find(launch_ignored_inputs_.begin(), launch_ignored_inputs_.end(),
+                                                    kernel_input_index) != launch_ignored_inputs_.end())) {
+    MS_LOG(DEBUG) << GetAID().Name() << " ignore the input address for input index: " << kernel_input_index;
+    return false;
+  }
+  MS_LOG(INFO) << "Make input [" << kernel_input_index << "] contiguous for kernel " << kernel_->DebugString();
+  if (contiguous_tensors_[kernel_input_index] == nullptr) {
+    // Make new device tensor and run InplaceCopy to make contiguous.
+    MS_EXCEPTION_IF_NULL(old_storage_info);
+    auto address_size = GetTypeByte(TypeIdToType(input_device_tensor->type_id())) * SizeOf(old_storage_info->shape);
+    auto kernel_tensor = AnfAlgo::CreateKernelTensor(
+      nullptr, address_size, Format::DEFAULT_FORMAT, input_device_tensor->type_id(), old_storage_info->shape,
+      device_contexts_[0]->device_context_key().device_name_, device_contexts_[0]->device_context_key().device_id_);
+    kernel_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(input_device_tensor->type_id())));
+    kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(old_storage_info->shape));
+    kernel_tensor->set_stream_id(stream_id);
+
+    auto new_device_address = kernel_tensor->device_address();
+    MS_EXCEPTION_IF_NULL(new_device_address);
+    // Store the temp device address
+    contiguous_tensors_[kernel_input_index] = kernel_tensor;
+    MS_LOG(DEBUG) << "Create kernel tensor:" << kernel_tensor->ToString();
+  }
+  auto &new_kernel_tensor = contiguous_tensors_[kernel_input_index];
+  MS_EXCEPTION_IF_NULL(new_kernel_tensor);
+  auto &new_device_address = new_kernel_tensor->device_address();
+  MS_EXCEPTION_IF_NULL(new_device_address);
+  if (is_dynamic_shape_) {
+    auto input_tensor = input_kernel_tensors_[kernel_input_index];
+    MS_EXCEPTION_IF_NULL(input_tensor);
+    MS_EXCEPTION_IF_NULL(input_tensor->GetShape());
+    new_kernel_tensor->SetShape(input_tensor->GetShape()->Clone());
+    MS_EXCEPTION_IF_NULL(input_tensor->device_address());
+    auto address_size =
+      GetTypeByte(TypeIdToType(input_tensor->device_address()->type_id())) * SizeOf(old_storage_info->shape);
+    new_kernel_tensor->set_size(address_size);
+  }
+
+  new_device_address->set_tensor_storage_info(nullptr);
+  // Launch CopyInplace to make tensor contiguous.
+  if (kernel_input_index >= depend_shape_input_list_.size() || !depend_shape_input_list_[kernel_input_index]) {
+    if (!device_contexts_[0]->GetKernelExecutor()->ExecuteKernelTask(
+          runtime::KernelTaskType::kCONTIGUOUS_TASK, {input_device_tensor}, {new_device_address.get()}, stream_id)) {
+      MS_LOG(EXCEPTION) << "Graph mode executeKernelTask Contiguous failed.";
+    }
+    // Store the old tensor storage info , input device tensor and input kernel tensor.
+    // Recover them when launch finished.
+  }
+  temp_input_kernel_tensors_[kernel_input_index] = input_kernel_tensors_[kernel_input_index];
+  MS_LOG(DEBUG) << "Repalce input kernel tensor from:" << input_kernel_tensors_[kernel_input_index]->ToString()
+                << " to:" << new_kernel_tensor->ToString() << " input index:" << kernel_input_index
+                << " for actor:" << GetAID();
+  input_kernel_tensors_[kernel_input_index] = new_kernel_tensor;
+  input_launch_tensors_[kernel_input_index] = new_kernel_tensor.get();
+  input_kernel_tensors_for_infer_[kernel_input_index] = new_kernel_tensor;
+  return true;
+}
+
 void KernelRunner::ConvertInputContiguous(OpContext<KernelTensor> *const context) {
   auto cur_stream_id = device_contexts_[0]->device_res_manager_->GetCurrentStreamId();
   auto stream_id = kernel_info_->stream_id();
@@ -622,8 +691,7 @@ void KernelRunner::ConvertInputContiguous(OpContext<KernelTensor> *const context
         auto address_size = GetTypeByte(TypeIdToType(input_device_tensor->type_id())) * SizeOf(old_storage_info->shape);
         auto kernel_tensor = AnfAlgo::CreateKernelTensor(
           nullptr, address_size, Format::DEFAULT_FORMAT, input_device_tensor->type_id(), old_storage_info->shape,
-          device::GetDeviceNameByType(device_contexts_[0]->device_context_key().device_type_),
-          device_contexts_[0]->device_context_key().device_id_);
+          device_contexts_[0]->device_context_key().device_name_, device_contexts_[0]->device_context_key().device_id_);
         kernel_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(input_device_tensor->type_id())));
         kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(old_storage_info->shape));
         kernel_tensor->set_stream_id(stream_id);
@@ -717,10 +785,9 @@ void KernelRunner::FetchWorkspaceDeviceTensor() {
       return;
     }
     for (size_t i = workspace_kernel_tensors_.size(); i < workspace_sizes.size(); ++i) {
-      auto kernel_tensor =
-        AnfAlgo::CreateKernelTensor(nullptr, workspace_sizes[i], Format::DEFAULT_FORMAT, kTypeUnknown, ShapeVector(),
-                                    device::GetDeviceNameByType(device_contexts_[0]->device_context_key().device_type_),
-                                    device_contexts_[0]->device_context_key().device_id_);
+      auto kernel_tensor = AnfAlgo::CreateKernelTensor(
+        nullptr, workspace_sizes[i], Format::DEFAULT_FORMAT, kTypeUnknown, ShapeVector(),
+        device_contexts_[0]->device_context_key().device_name_, device_contexts_[0]->device_context_key().device_id_);
       kernel_tensor->set_stream_id(kernel_info_->stream_id());
       auto device_address = kernel_tensor->device_address();
       MS_EXCEPTION_IF_NULL(device_address);
@@ -1001,7 +1068,7 @@ void KernelRunner::CopyInputDeviceTensor(KernelTensorPtr kernel_tensor, size_t i
     auto new_kernel_tensor = AnfAlgo::CreateKernelTensor(
       pre_kernel_tensor->GetShape(), pre_kernel_tensor->GetType(), pre_kernel_tensor->GetValueTrack(), nullptr,
       real_input_info->size_, kernel::GetFormatFromEnumToStr(real_input_info->format_), real_input_info->type_id_,
-      real_input_info->shape_, device::GetDeviceNameByType(device_contexts_[0]->device_context_key().device_type_),
+      real_input_info->shape_, device_contexts_[0]->device_context_key().device_name_,
       device_contexts_[0]->device_context_key().device_id_, kernel_tensor->user_data());
     auto pre_stream_id = pre_kernel_tensor->stream_id();
     if (pre_stream_id == UINT32_MAX) {
@@ -1550,7 +1617,7 @@ bool KernelRunner::LaunchKernel(OpContext<KernelTensor> *const context, bool is_
   }
 
   auto &multi_stream_controller = device::DeviceContextManager::GetInstance().GetMultiStreamController(
-    device_contexts_[0]->device_context_key().device_type_);
+    device_contexts_[0]->device_context_key().device_name_);
   bool ret = false;
   if (!ActorDispatcher::enable_async_launch_kernel()) {
     std::lock_guard<std::mutex> lock(multi_stream_controller->GetStreamMutex(kernel_info_->stream_id()));
@@ -1608,7 +1675,7 @@ bool KernelRunner::LaunchKernelHP(OpContext<KernelTensor> *const context, bool i
     }
   } else {
     auto &multi_stream_controller = device::DeviceContextManager::GetInstance().GetMultiStreamController(
-      device_contexts_[0]->device_context_key().device_type_);
+      device_contexts_[0]->device_context_key().device_name_);
     if (!ActorDispatcher::enable_async_launch_kernel()) {
       std::lock_guard<std::mutex> lock(multi_stream_controller->GetStreamMutex(kernel_info_->stream_id()));
       ProcessMultiStreamBeforeKernelLaunch(context);
@@ -1636,14 +1703,14 @@ void KernelRunner::ProcessMultiStreamBeforeKernelLaunch(OpContext<KernelTensor> 
   auto stream_id = kernel_info_->stream_id();
   // Update output_kernel_tensors_ with task id on stream.
   auto &multi_stream_controller = device::DeviceContextManager::GetInstance().GetMultiStreamController(
-    device_context->device_context_key().device_type_);
+    device_context->device_context_key().device_name_);
   auto task_id_on_stream = multi_stream_controller->LaunchTaskIdOnStream(stream_id);
   // Adapter for mc2 kernel, need more process later.
   if (is_mc2_kernel_) {
     multi_stream_controller->DispatchRecordWaitEvent(kDefaultStreamIndex, kWorldGroupStreamIndex);
   }
   MS_LOG(DEBUG) << "device context : " << device_context
-                << ", type : " << device_context->device_context_key().device_type_ << ", stream id : " << stream_id
+                << ", name : " << device_context->device_context_key().device_name_ << ", stream id : " << stream_id
                 << ", actor name : " << GetAID().Name() << ", task_id_on_stream : " << task_id_on_stream << ".";
   if (INT64_MAX == task_id_on_stream) {
     // Cpu kernel task id on stream is meanless.
@@ -1768,7 +1835,7 @@ void KernelRunner::ProcessMultiStreamAfterKernelLaunch(OpContext<KernelTensor> *
       // Record event on stream.
       auto device_context = device_contexts_[0];
       auto &multi_stream_controller = device::DeviceContextManager::GetInstance().GetMultiStreamController(
-        device_context->device_context_key().device_type_);
+        device_context->device_context_key().device_name_);
       multi_stream_controller->RecordEvent(*task_id_on_stream_, stream_id, cross_stream_addresses_);
     }
   }
@@ -1780,7 +1847,7 @@ void KernelRunner::ProcessMultiStreamAfterKernelLaunch(OpContext<KernelTensor> *
   if ((!rw_write_index_.empty() || common::AnfAlgo::GetCNodeName(kernel_) == kBroadcastOpName) &&
       stream_id != kDefaultStreamIndex) {
     auto &multi_stream_controller = device::DeviceContextManager::GetInstance().GetMultiStreamController(
-      device_contexts_[0]->device_context_key().device_type_);
+      device_contexts_[0]->device_context_key().device_name_);
     multi_stream_controller->DispatchRecordWaitEvent(kDefaultStreamIndex, stream_id);
   }
 }
