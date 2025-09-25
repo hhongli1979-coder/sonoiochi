@@ -43,6 +43,7 @@ std::tuple<tensor::TensorPtr, tensor::TensorPtr> SortExtAscendCustomize(const st
   PyBoostUtils::DispatchRun(
     std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, stable_imm, dim_imm, descending_imm]() {
       MS_LOG(DEBUG) << "Run device task Sort start";
+      MS_LOG(ERROR) << "input tensor: " << input_tensor->ToStringRepr();
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors

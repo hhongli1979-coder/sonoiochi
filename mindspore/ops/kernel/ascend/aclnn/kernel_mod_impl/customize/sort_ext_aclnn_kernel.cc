@@ -31,12 +31,15 @@ void SortExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
   dim = device::ascend::ConvertKernelTensor<int64_t>(inputs[kIndex1]);
   descending = device::ascend::ConvertKernelTensor<bool>(inputs[kIndex2]);
   stable = device::ascend::ConvertKernelTensor<bool>(inputs[kIndex3]);
+  MS_LOG(ERROR) << "op sort_ext GetWorkSpaceInfo shape: " << inputs[kIndex0]->GetShape()->ToString() << " type: " << inputs[kIndex0]->GetType()->ToString();
   GetWorkspaceForResize(inputs[kIndex0], stable, dim, descending, outputs[kIndex0], outputs[kIndex1]);
 }
 
 bool SortExtAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                            const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
+  MS_LOG(ERROR) << "op sort_ext Launch shape: " << inputs[kIndex0]->GetShape()->ToString() << " type: " << inputs[kIndex0]->GetType()->ToString()
+                << " workspace size: " << workspace[kIndex0]->GetSize();
   RunOp(stream_ptr, workspace, inputs[kIndex0], stable, dim, descending, outputs[kIndex0], outputs[kIndex1]);
   return true;
 }
