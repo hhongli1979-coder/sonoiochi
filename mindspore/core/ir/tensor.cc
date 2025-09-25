@@ -244,6 +244,7 @@ bool Tensor::ValueEqual(const Tensor &tensor) const {
 }
 
 TypeId Tensor::set_data_type(TypeId data_type) {
+  // TEST CI	
   if (data_type != data_type_) {
     if (device_sync_ == nullptr) {
       // For Parameter with initializer.
