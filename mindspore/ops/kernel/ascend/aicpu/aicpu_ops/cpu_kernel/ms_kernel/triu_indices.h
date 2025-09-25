@@ -19,7 +19,6 @@
 #include "inc/ms_cpu_kernel.h"
 #include "cpu_types.h"
 #include "utils/bcast.h"
-#include "utils/sparse_tensor.h"
 
 namespace aicpu {
 class TriuIndicesCpuKernel : public CpuKernel {

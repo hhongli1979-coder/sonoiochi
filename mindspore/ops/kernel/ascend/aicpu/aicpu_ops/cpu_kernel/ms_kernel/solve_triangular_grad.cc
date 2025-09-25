@@ -16,8 +16,8 @@
 #include "solve_triangular_grad.h"
 #include <cstdint>
 #include <string.h>
+#include <numeric>
 #include "securec.h"
-#include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 #include "solve_triangular.h"
 

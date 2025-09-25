@@ -29,7 +29,6 @@ Additional modifications made by Huawei Technologies Co., Ltd in 2021.
 #include "inc/kernel_log.h"
 #include "context/common/status.h"
 #include "utils/kernel_util.h"
-#include "utils/sparse_tensor.h"
 
 namespace {
 constexpr uint32_t kInputNum = 2;

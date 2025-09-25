@@ -22,7 +22,6 @@
 
 #include "context/inc/cpu_kernel_utils.h"
 #include "cpu_types.h"
-#include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
 namespace {

@@ -23,7 +23,6 @@
 #include <iostream>
 #include <map>
 
-#include "utils/eigen_tensor.h"
 #include "securec.h"
 #include "utils/kernel_util.h"
 

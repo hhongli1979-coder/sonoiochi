@@ -25,7 +25,6 @@
 #include "Eigen/Core"
 #include "complex"
 #include "context/inc/cpu_kernel_utils.h"
-#include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 #include "inc/kernel_log.h"
 

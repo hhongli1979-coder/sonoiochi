@@ -19,7 +19,6 @@
 #include <complex>
 #include "proto/aicpu_tensor.pb.h"
 #include "common/atomic_op.h"
-#include "utils/eigen_tensor.h"
 #include "aicpu_sharder/aicpu_sharder.h"
 
 namespace aicpu {

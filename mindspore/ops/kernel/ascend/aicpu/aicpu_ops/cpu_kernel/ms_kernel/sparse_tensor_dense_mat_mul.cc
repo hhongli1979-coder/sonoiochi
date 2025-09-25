@@ -21,7 +21,6 @@
 #include <utility>
 #include "context/inc/cpu_kernel_utils.h"
 #include "cpu_kernel/ms_kernel/sparse_tensor_dense_mat_mul.h"
-#include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
 namespace {

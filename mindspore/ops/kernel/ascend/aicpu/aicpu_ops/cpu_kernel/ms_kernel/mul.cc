@@ -16,7 +16,7 @@
 
 #include "mul.h"
 #include <algorithm>
-#include "utils/eigen_tensor.h"
+#include <unsupported/Eigen/CXX11/Tensor>
 #include "utils/kernel_util.h"
 #include "context/inc/cpu_kernel_utils.h"
 

@@ -17,6 +17,7 @@
 #include <random>
 #include <complex>
 #include <algorithm>
+#include <unsupported/Eigen/CXX11/Tensor>
 #include "context/inc/cpu_kernel_utils.h"
 #include "random/utils.h"
 

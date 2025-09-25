@@ -16,8 +16,8 @@
 #ifndef AICPU_KERNELS_NORMALIZED_MATRIX_EXP_H_
 #define AICPU_KERNELS_NORMALIZED_MATRIX_EXP_H_
 
+#include <Eigen/Core>
 #include "inc/ms_cpu_kernel.h"
-#include "utils/eigen_tensor.h"
 namespace aicpu {
 class MatrixExpCpuKernel : public CpuKernel {
  public:

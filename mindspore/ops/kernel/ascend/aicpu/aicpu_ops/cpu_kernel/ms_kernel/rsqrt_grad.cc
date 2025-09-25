@@ -20,8 +20,6 @@
 #include <complex>
 #include <iostream>
 
-#include "utils/eigen_tensor.h"
-
 namespace {
 const char *kRsqrtGrad = "RsqrtGrad";
 constexpr uint32_t kOutputNum = 1;

@@ -15,6 +15,7 @@
  */
 #include "ms_kernel/random_poisson.h"
 #include <random>
+#include <unsupported/Eigen/CXX11/Tensor>
 #include "random/utils.h"
 
 namespace {

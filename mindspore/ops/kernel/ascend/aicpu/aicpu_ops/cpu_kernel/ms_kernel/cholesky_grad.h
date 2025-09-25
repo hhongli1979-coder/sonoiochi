@@ -23,7 +23,6 @@
 #include "inc/ms_cpu_kernel.h"
 #include "cpu_types.h"
 #include "utils/bcast.h"
-#include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
 namespace aicpu {

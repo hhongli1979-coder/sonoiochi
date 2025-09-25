@@ -14,17 +14,16 @@
  * limitations under the License.
  */
 
+#include "linear_sum_assignment.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <numeric>
 #include <memory>
-
-#include "linear_sum_assignment.h"
+#include <vector>
 #include "securec.h"
 #include "context/common/status.h"
 #include "utils/kernel_util.h"
-#include "utils/eigen_tensor.h"
 
 #include "inc/kernel_log.h"
 
@@ -142,7 +141,7 @@ uint32_t LinearSumAssignmentCpuKernel::LinearSumAssignmentCompute(CpuKernelConte
   Tensor *output2 = ctx.Output(1);
 
   auto input_shape = input1->GetTensorShape();
-  ShapeVector dim_sizes = input_shape->GetDimSizes();
+  std::vector<int64_t> dim_sizes = input_shape->GetDimSizes();
   if (!IsMatrix(dim_sizes)) {
     CUST_KERNEL_LOG_ERROR(
       ctx, "LinearSumAssignment first input is not a matrix. Expected dim size is 2, but got dim size [%u].",

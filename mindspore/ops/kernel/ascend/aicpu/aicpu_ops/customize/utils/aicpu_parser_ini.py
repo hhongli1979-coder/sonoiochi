@@ -148,7 +148,6 @@ cust_op_lists = [
     "lcm",
     "leftshift",
     "lessequal",
-    "listdiff",
     "lgamma",
     "log",
     "log1p",

@@ -19,7 +19,6 @@
 #include "context/inc/cpu_kernel_utils.h"
 #include "unsupported/Eigen/CXX11/Tensor"
 #include "unsupported/Eigen/FFT"
-#include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
 #define FFTWITHSIZE_CALCULATE_TYPE(type1, type2, dim, real, rinverse) \

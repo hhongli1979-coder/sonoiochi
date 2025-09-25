@@ -15,7 +15,6 @@
  */
 
 #include "inc/cpu_kernel.h"
-#include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 #include "topkrouter.h"
 #include <vector>

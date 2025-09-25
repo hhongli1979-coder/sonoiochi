@@ -26,7 +26,6 @@
 #include "context/common/status.h"
 #include "cpu_types.h"
 #include "utils/kernel_util.h"
-#include "utils/sparse_tensor.h"
 
 namespace aicpu {
 namespace {

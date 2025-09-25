@@ -24,7 +24,6 @@ Copyright (c) Huawei Technologies Co., Ltd. 2021-2023. All rights reserved.
 #include "cpu_types.h"
 #include "inc/kernel_log.h"
 #include "context/common/status.h"
-#include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
 namespace {
