@@ -129,7 +129,7 @@ class Utils {
     }
     std::vector<char> temp_path(path.begin(), path.end());
     temp_path.push_back('\0');
-    char *path_c = dirname(temp_path.data());
+    auto path_c = dirname(temp_path.data());
     return path_c ? std::string(path_c) : "";
   }
 
