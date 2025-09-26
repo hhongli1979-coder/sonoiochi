@@ -85,6 +85,7 @@ using CacheTuple = std::tuple<uint64_t, mindspore::device::ascend::aclOpExecutor
     if (capacity_ == 0) {                                                                                         \
       auto [ws_size, executor, cache, release_func] = GEN_EXECUTOR(api_str, args...);                             \
       std::function<void()> update_func = nullptr;                                                                \
+      MS_LOG(ERROR) << "no capacity op " << api_str << " ws_size: " << ws_size;                                   \
       return std::make_tuple(ws_size, executor, cache, release_func, update_func);                                \
     }                                                                                                             \
     uint64_t hash_id = mindspore::device::ascend::AclnnHash(api_str, args...);                                    \
@@ -95,6 +96,7 @@ using CacheTuple = std::tuple<uint64_t, mindspore::device::ascend::aclOpExecutor
       const auto &ws_size = std::get<3>(cur_run);                                                                 \
       const auto &executor = std::get<1>(cur_run);                                                                \
       const auto &cache = std::get<2>(cur_run);                                                                   \
+      MS_LOG(ERROR) << "hit capacity op " << api_str << " ws_size: " << ws_size;                                  \
       auto address_list = mindspore::device::ascend::GetTensorAddress(args...);                                   \
       std::function<void()> update_func = [cache, address_list]() -> void {                                       \
         cache(mindspore::device::ascend::ProcessCacheType::kUpdateTensorAddress, address_list);                   \
@@ -105,6 +107,7 @@ using CacheTuple = std::tuple<uint64_t, mindspore::device::ascend::aclOpExecutor
       MS_LOG(INFO) << "Api " << api_str << " miss cache, with hash id:" << hash_id;                               \
       MS_VLOG(mindspore::VLogLevel::VL_ACLNN_OP) << "Api " << api_str << " miss cache, with hash id:" << hash_id; \
       auto [ws_size, executor, cache, fail_cache] = GEN_EXECUTOR_FOR_RESIZE(api_str, args...);                    \
+      MS_LOG(ERROR) << "miss capacity op " << api_str << " ws_size: " << ws_size;                                 \
       auto update_func = std::function<void()>(nullptr);                                                          \
       if (hash_id != 0 && !fail_cache) {                                                                          \
         hash_cache_.emplace_front(hash_id, executor, cache, ws_size);                                             \
@@ -160,6 +163,7 @@ using CacheTuple = std::tuple<uint64_t, mindspore::device::ascend::aclOpExecutor
       DISPATCH_LAUNCH_KERNEL_NO_WS(device_context, aclnn_name, executor_handle, stream_ptr, release_function,     \
                                    update_function);                                                              \
     } else {                                                                                                      \
+      MS_LOG(ERROR) << "op " << aclnn_name << " ws_size: " << ws_size;                                            \
       auto work_ptr = std::make_shared<mindspore::kernel::pyboost::MemBlock>(device_context, ws_size, stream_id); \
       DISPATCH_LAUNCH_KERNEL(device_context, aclnn_name, work_ptr->ptr_, ws_size, executor_handle, stream_ptr,    \
                              release_function, update_function);                                                  \

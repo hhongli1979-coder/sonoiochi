@@ -183,6 +183,7 @@ using CacheTuple = std::tuple<uint64_t, aclOpExecutor *, ProcessCache, size_t>;
         hash_id_ = 0;                                                                                           \
       } else {                                                                                                  \
         std::tie(cur_workspace, std::ignore, std::ignore) = GEN_EXECUTOR_CUST(op_type_, args...);               \
+        MS_LOG(ERROR) << "op " << op_type_ << " init cur_workspace: " << cur_workspace;                         \
         if (cur_workspace != 0) {                                                                               \
           std::vector<size_t> workspace_size_list = {cur_workspace};                                            \
           SetWorkspaceSizeList(workspace_size_list);                                                            \
@@ -196,10 +197,12 @@ using CacheTuple = std::tuple<uint64_t, aclOpExecutor *, ProcessCache, size_t>;
       MS_VLOG(VL_ACLNN_OP) << "op " << op_type_ << " hit cache with hash id: " << hash_id_;                     \
       hash_cache_.splice(hash_cache_.begin(), hash_cache_, iter->second);                                       \
       cur_workspace = std::get<3>(hash_cache_.front());                                                         \
+      MS_LOG(ERROR) << "op " << op_type_ << " cache cur_workspace: " << cur_workspace;                          \
     } else {                                                                                                    \
       MS_VLOG(VL_ACLNN_OP) << "op " << op_type_ << " miss cache with hash id: " << hash_id_;                    \
       auto [workspace, executor, cache, fail_cache] = GEN_EXECUTOR_FOR_RESIZE(op_type_, args...);               \
       cur_workspace = workspace;                                                                                \
+      MS_LOG(ERROR) << "op " << op_type_ << " miss cur_workspace: " << cur_workspace;                           \
       if (!fail_cache) {                                                                                        \
         hash_cache_.emplace_front(hash_id_, executor, cache, workspace);                                        \
         hash_map_[hash_id_] = hash_cache_.begin();                                                              \
