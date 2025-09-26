@@ -103,8 +103,11 @@ class PYBOOST_API DeviceChecker {
  public:
   DeviceChecker() = default;
   inline DeviceChecker &AddInput(const tensor::TensorPtr &input) {
-    // todo: SOURCE_TYPE check.
+    if (input->source_type() != ops::OP_DTYPE::DT_BEGIN) {
+      return *this;
+    }
     auto incoming_device = input->device_type();
+    MS_LOG(DEBUG) << "Check input " << input->ToString() << " device " << device::GetDeviceNameByType(incoming_device);
     if (device_ == device::DeviceType::kUnknown) {
       device_ = incoming_device;
     } else if (device_ != incoming_device) {

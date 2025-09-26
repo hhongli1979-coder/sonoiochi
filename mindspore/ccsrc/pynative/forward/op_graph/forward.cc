@@ -599,13 +599,17 @@ ValuePtr ForwardExecutor::RunSliceOpFrontend(const std::vector<ValuePtr> &input_
 void ValueCheck(const ValuePtr &value, device::DeviceType *device) {
   if (value->isa<tensor::Tensor>()) {
     auto tensor = value->cast<tensor::TensorPtr>();
-    auto incomming_device = tensor->device_type();
+    if (tensor->source_type() != ops::OP_DTYPE::DT_BEGIN) {
+      return;
+    }
+    auto incoming_device = tensor->device_type();
+    MS_LOG(DEBUG) << "Check input " << tensor->ToString() << " device " << device::GetDeviceNameByType(incoming_device);
     if (*device == device::DeviceType::kUnknown) {
-      *device = incomming_device;
+      *device = incoming_device;
     } else {
       MS_LOG(EXCEPTION) << "Input device should be same, but got at least 2 device type:"
                         << device::GetDeviceNameByType(*device) << " and "
-                        << device::GetDeviceNameByType(incomming_device);
+                        << device::GetDeviceNameByType(incoming_device);
     }
   } else if (value->isa<ValueSequence>()) {
     auto seq = value->cast<ValueSequeuePtr>();
