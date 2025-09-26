@@ -95,10 +95,13 @@ ValuePtr CastOperation::DoAutoCast(const FrontendOpRunInfoPtr &op_run_info, cons
   }
   MS_EXCEPTION_IF_NULL(op_run_info);
   if (op_run_info->source_type[index] != ops::OP_DTYPE::DT_BEGIN && v->isa<tensor::Tensor>()) {
-    MS_LOG(DEBUG) << "Source value: " << v->ToString();
-    dst_value = CastUtils::TensorToDstDtypeValue(v, dst_type.first);
-    MS_LOG(DEBUG) << "Cast to value: " << dst_value->ToString() << " without dispatching cast op";
-    return dst_value;
+    static bool disable = common::GetEnv("MS_DEV_DISABLE_AUTO_H2D") == "1";
+    if (!disable) {
+      MS_LOG(DEBUG) << "Source value: " << v->ToString();
+      dst_value = CastUtils::TensorToDstDtypeValue(v, dst_type.first);
+      MS_LOG(DEBUG) << "Cast to value: " << dst_value->ToString() << " without dispatching cast op";
+      return dst_value;
+    }
   }
 
   auto type_id64 = std::make_shared<Int64Imm>(static_cast<int64_t>(dst_type.first));

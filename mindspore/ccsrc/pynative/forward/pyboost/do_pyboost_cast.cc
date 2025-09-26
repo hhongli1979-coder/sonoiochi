@@ -42,10 +42,13 @@ tensor::TensorPtr PyBoostCastOperation::DoAutoCast(const PyboostOpRunInfoPtr &op
                                                    const std::pair<TypeId, bool> &dst_type, size_t index,
                                                    const tensor::TensorPtr &t) const {
   if (op_run_info->source_type[index] != ops::OP_DTYPE::DT_BEGIN) {
-    MS_LOG(DEBUG) << "Try cast Source tensor: " << t->ToString();
-    auto dst_tensor = CastUtils::TensorToDstDtypeValue(t, dst_type.first);
-    MS_LOG(DEBUG) << "Cast to dst tensor: " << dst_tensor->ToString() << " without dispatching cast op";
-    return dst_tensor;
+    static bool disable = common::GetEnv("MS_DEV_DISABLE_AUTO_H2D") == "1";
+    if (!disable) {
+      MS_LOG(DEBUG) << "Try cast Source tensor: " << t->ToString();
+      auto dst_tensor = CastUtils::TensorToDstDtypeValue(t, dst_type.first);
+      MS_LOG(DEBUG) << "Cast to dst tensor: " << dst_tensor->ToString() << " without dispatching cast op";
+      return dst_tensor;
+    }
   }
   auto type_id64 = std::make_shared<Int64Imm>(static_cast<int64_t>(dst_type.first));
   return kernel::pyboost::cast(t, type_id64);
