@@ -1017,8 +1017,10 @@ class Cell(Cell_):
             cells_compile_cache.pop(id(self), None)
         if hasattr(self, "compile_cache") and self.compile_cache:
             _cell_graph_executor.del_net_res(self, self.compile_cache)
-        Cell.total_instance_count -= 1
-        Cell.global_cells.pop(self, None)
+
+        if Cell is not None:
+            Cell.total_instance_count -= 1
+            Cell.global_cells.pop(self, None)
 
     def __delattr__(self, name):
         if name in self._params:
@@ -1031,15 +1033,6 @@ class Cell(Cell_):
             del self._params_list[name]
         else:
             object.__delattr__(self, name)
-
-    def cast_inputs(self, inputs, dst_type):
-        """
-        Cast inputs to specified type.
-
-        .. warning::
-            This interface will be deprecated in future versions.
-        """
-        logger.warning(f"'cast_inputs' will be deprecated in future versions.")
 
     def run_construct(self, cast_inputs, kwargs):
         """
