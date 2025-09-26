@@ -55,6 +55,8 @@ py::object PYNATIVE_EXPORT PyboostCellBackwardHookBase(const PrimitivePtr &prim,
   op->set_primitive(prim);
   // Run op
   {
+    kernel::pyboost::OpRunStatus::Get().set_run_info(
+      kernel::pyboost::OpStatus(op_run_info->async_status.disable_mix_precision, op_run_info->device_target));
     kernel::pyboost::RequireGradGuard require_grad_guard(op_run_info->requires_grad);
     (void)op->Call(tensors_tensor_list);
   }
