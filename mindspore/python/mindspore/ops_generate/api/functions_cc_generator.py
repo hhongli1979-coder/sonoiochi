@@ -188,11 +188,13 @@ class FunctionsGenerator(BaseGenerator):
         storage_calc_str = op_proto.op_class.name
         return_values, _ = op_parser.generate_pyboost_outputs()
         return_type_str = _get_return_type_str(op_proto)
+        check_inputs_str = self.get_device_check_inputs_with_type_str(op_proto)
         function_body = function_body_template.replace(op_name=op_proto.op_name,
                                                        class_name=op_proto.op_class.name,
                                                        input_args_with_type=input_args_with_type,
                                                        input_args=input_args,
                                                        storage_calc=storage_calc_str,
+                                                       check_inputs=check_inputs_str,
                                                        call_args_with_type=call_args_with_type,
                                                        call_args=call_args,
                                                        call_tensors=call_args_tensors,
@@ -218,9 +220,11 @@ class FunctionsGenerator(BaseGenerator):
         return_type_str = _get_return_type_str(op_proto)
         if op_proto.op_dispatch.is_comm_op:
             return_type_with_handle = _get_return_type_with_handle_str(return_type_str)
+            check_inputs_str = self.get_device_check_inputs_str(op_proto)
             comm_body = self.FUNCTION_COMM_BODY_TEMPLATE.replace(op_name=op_proto.op_name,
                                                                  class_name=op_proto.op_class.name,
                                                                  input_args=input_args,
+                                                                 check_inputs=check_inputs_str,
                                                                  clone_func=clone_func_str,
                                                                  input_args_with_type=input_args_with_type,
                                                                  return_type=return_type_str,
@@ -229,7 +233,7 @@ class FunctionsGenerator(BaseGenerator):
         create_op_str = self.create_aclnn_op_template.replace(class_name=op_proto.op_class.name)
         if getattr(op_proto.op_dispatch, 'internal_op_ascend') != 'None':
             create_op_str = self.create_internal_op_template.replace(class_name=op_proto.op_class.name)
-        check_inputs_str = self._get_check_inputs_str(op_proto)
+        check_inputs_str = self.get_device_check_inputs_str(op_proto)
         return self.FUNCTION_BODY_TEMPLATE.replace(op_name=op_proto.op_name,
                                                    class_name=op_proto.op_class.name,
                                                    check_inputs=check_inputs_str,
@@ -240,7 +244,7 @@ class FunctionsGenerator(BaseGenerator):
                                                    return_type=return_type_str)
 
 
-    def _get_check_inputs_str(self, op_proto):
+    def get_device_check_inputs_str(self, op_proto):
         check_inputs = ""
         if not op_proto.device_check:
             check_inputs += ".NoDeviceCheck()\n"
@@ -249,6 +253,18 @@ class FunctionsGenerator(BaseGenerator):
                 check_inputs += f".AddInput({op_arg.arg_name})\n"
             elif op_arg.arg_dtype == "tuple[tensor]" or op_arg.arg_dtype == "list[tensor]":
                 check_inputs += f".AddInputs({op_arg.arg_name})\n"
+        return check_inputs
+
+
+    def get_device_check_inputs_with_type_str(self, op_proto):
+        check_inputs = ""
+        if not op_proto.device_check:
+            check_inputs += ".NoDeviceCheck()\n"
+        for op_arg in op_proto.op_args:
+            if op_arg.arg_dtype == "tensor":
+                check_inputs += f".AddInput({op_arg.arg_name}_tensor)\n"
+            elif op_arg.arg_dtype == "tuple[tensor]" or op_arg.arg_dtype == "list[tensor]":
+                check_inputs += f".AddInputs({op_arg.arg_name}_tensor_list)\n"
         return check_inputs
 
 

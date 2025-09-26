@@ -606,7 +606,7 @@ void ValueCheck(const ValuePtr &value, device::DeviceType *device) {
     MS_LOG(DEBUG) << "Check input " << tensor->ToString() << " device " << device::GetDeviceNameByType(incoming_device);
     if (*device == device::DeviceType::kUnknown) {
       *device = incoming_device;
-    } else {
+    } else if (*device != incoming_device) {
       MS_LOG(EXCEPTION) << "Input device should be same, but got at least 2 device type:"
                         << device::GetDeviceNameByType(*device) << " and "
                         << device::GetDeviceNameByType(incoming_device);
