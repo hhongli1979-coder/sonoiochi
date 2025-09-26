@@ -54,7 +54,8 @@ bool GraphCaptureManager::CheckKernelSupportCapture(const KernelRunnerPtr &kerne
   }
 
   if ((kernel_runner->device_contexts())[0]->GetDeviceType() != expected_device_context->GetDeviceType()) {
-    MS_LOG(EXCEPTION) << "Capture graph mode can not support cpu kernel: " << kernel->fullname_with_scope();
+    MS_LOG(INFO) << "Capture graph mode can not capture cpu kernel: " << kernel->fullname_with_scope();
+    return false;
   }
 
   if (kernel_mod->IsNeedUpdateOutputShapeAndSize()) {
