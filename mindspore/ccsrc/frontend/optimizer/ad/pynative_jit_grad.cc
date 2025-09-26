@@ -913,7 +913,7 @@ void UpdateNextEdge(std::vector<pynative::autograd::Edge> *next_edges, const Fun
   const auto &need_grad_value = func_graph->attrs()[need_grad_key];
   const auto &need_grad = GetValue<std::vector<bool>>(need_grad_value);
   std::vector<pynative::autograd::Edge> new_edge;
-  MS_EXCEPTION_IF_CHECK_FAIL(need_grad.size() == next_edges->size(), "size not match");
+  MS_EXCEPTION_IF_CHECK_FAIL(need_grad.size() == next_edges->size(), "size of input not match");
   for (size_t i = 0; i < need_grad.size(); ++i) {
     if (need_grad[i]) {
       (void)new_edge.emplace_back(std::move((*next_edges)[i]));
