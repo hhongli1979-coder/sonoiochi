@@ -38,6 +38,7 @@
 #include "runtime/collective/collective_communication_lib.h"
 #include "runtime/collective/dummy_collective_communication_lib.h"
 #include "availability/silent_check/silent_check.h"
+#include "pybind11/pybind11.h"
 
 namespace mindspore {
 namespace distributed {
@@ -1088,6 +1089,12 @@ bool CollectiveManager::WaitCommInitDone(const std::string &group_name) {
     return true;
   }
 
+  MS_LOG(WARNING) << "================= before comminit gil release ==================";
+  std::optional<py::gil_scoped_release> release;
+  if(PyGILState_Check()) {
+    release.emplace();
+  }
+  MS_LOG(WARNING) << "================= after comminit gil release ==================";
   std::unique_lock<std::mutex> lock(task_queue_mutex_);
   // If the task is not submitted, throw exception.
   if (!std::any_of(task_list_.begin(), task_list_.end(),
