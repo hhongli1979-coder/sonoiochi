@@ -1226,7 +1226,8 @@ void KernelRunner::ExecuteLaunchKernelTask(OpContext<KernelTensor> *const contex
 
   MS_LOG(ERROR) << "Enter";
 
-  MemUseAnalyzer::GetInstance().LaunchTaskBefore(this);
+  // TODO: check position, whether need in launch queue
+  MemUseAnalyzer::GetInstance().LaunchTaskBefore(this, device_contexts_[0]);
 
   // 1. Allocate memory.
   if (!ActorDispatcher::enable_use_trace_memory()) {
@@ -1299,8 +1300,7 @@ void KernelRunner::ExecuteLaunchKernelTaskHP(OpContext<KernelTensor> *const cont
     return;
   }
 
-  MS_LOG(ERROR) << "Enter";
-  MemUseAnalyzer::GetInstance().LaunchTaskBefore(this);
+  MemUseAnalyzer::GetInstance().LaunchTaskBefore(this, device_contexts_[0]);
 
   // 1. Allocate memory.
   if (!ActorDispatcher::enable_use_trace_memory()) {

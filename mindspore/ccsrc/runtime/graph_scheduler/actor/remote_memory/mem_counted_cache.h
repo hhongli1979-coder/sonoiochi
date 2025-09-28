@@ -44,9 +44,10 @@ class MemCountedCache {
   // Check if all inputs in device, if not, insert Wait Events
   // Args:
   //  idx: Current execution index
-  //  kernel_tensors: inputs kernel tensors and next user idx(if equal to current execution idx, means this op is the last user)
-  void CheckInputsAvailable(size_t idx, const std::vector<std::pair<KernelTensorPtr, size_t>> &kernel_tensors) {
-  }
+  //  kernel_tensors: inputs kernel tensors and next user idx(if equal to current execution idx, means this op is the
+  //  last user)
+  void CheckInputsAvailable(size_t idx, const std::vector<std::pair<KernelTensorPtr, size_t>> &kernel_tensors,
+                            const device::DeviceContext *device_context) {}
 
   // After finish execution, analyze D2H and H2D actions
   // Args:
@@ -55,7 +56,7 @@ class MemCountedCache {
   //  kernel_tensors_info: kernel tensor and next user idx
   // Return:
   //  return copydata pair {orignal_kernel_tenor, new_kernel_tensor}
-  KernelTensorPtrPairList ProcessOutput(const device::DeviceContext *device_context, uint32_t stream_id,
+  KernelTensorPtrPairList ProcessOutput(const device::DeviceContext *device_context, uint32_t stream_id, size_t idx,
                                         const std::vector<std::pair<KernelTensorPtr, size_t>> &kernel_tensors_info) {
     return {};
   }

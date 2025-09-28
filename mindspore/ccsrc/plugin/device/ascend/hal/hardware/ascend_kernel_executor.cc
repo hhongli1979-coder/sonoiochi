@@ -81,6 +81,7 @@
 #include "kernel/ascend/acl/acl_kernel_mod.h"
 #include "plugin/device/ascend/hal/hardware/ascend_device_res_manager.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
+#include "runtime/graph_scheduler/actor/remote_memory/mem_use_analyzer.h"
 #include "plugin/device/ascend/hal/hardware/ascend_device_context.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
@@ -1138,6 +1139,11 @@ void AscendKernelExecutor::DoStreamAssign(
     MS_LOG(INFO) << "Force single stream.";
   } else {
     AclStreamAssign::GetInstance().AssignStream(NOT_NULL(kernel_graph), mock_exec_order, res_manager_);
+    // Set CopyToDeviceStreamId and CopyToRemoteStreamId
+    auto copy_out_stream_id = AclStreamAssign::GetInstance().GetCopyOutDataStream();
+    auto copy_in_stream_id = AclStreamAssign::GetInstance().GetCopyOutDataStream();
+    runtime::MemUseAnalyzer::GetInstance().SetCopyToHostStreamId(copy_out_stream_id);
+    runtime::MemUseAnalyzer::GetInstance().SetCopyToDeviceStreamId(copy_in_stream_id);
   }
 #ifdef ENABLE_DUMP_IR
   auto context_ptr = MsContext::GetInstance();
