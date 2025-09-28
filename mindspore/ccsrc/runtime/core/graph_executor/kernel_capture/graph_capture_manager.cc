@@ -157,7 +157,7 @@ void GraphCaptureManager::Initialize(const DeviceContext *device_context) {
 bool GraphCaptureManager::LaunchAllKernelsWithCapture(OpContext<KernelTensor> *const context,
                                                       const std::vector<KernelRunnerPtr> &kernel_runners,
                                                       SuperKernelActor *super_kernel_actor, bool hp_mode) {
-  MS_LOG(INFO) << "Begin launch all kernels with capture graph.";
+  MS_LOG(INFO) << "Begin launch all kernels with capture graph, cur shape key: " << shape_key_;
   size_t executor_num = executors_.size();
   for (size_t i = 0; i < executor_num; i++) {
     auto &executor = executors_[i];
@@ -208,7 +208,7 @@ bool GraphCaptureManager::LaunchAllKernelsWithCapture(OpContext<KernelTensor> *c
 bool GraphCaptureManager::LaunchAllKernelsWithReplayGraph(OpContext<KernelTensor> *const context,
                                                           const std::vector<KernelRunnerPtr> &kernel_runners,
                                                           SuperKernelActor *super_kernel_actor, bool hp_mode) {
-  MS_LOG(INFO) << "Begin launch all kernels with replay graph.";
+  MS_LOG(INFO) << "Begin launch all kernels with replay graph, cur shape key: " << shape_key_;
   size_t executor_num = executors_.size();
   PreprocessGraphOutputForReplayGraph(kernel_runners);
   for (size_t i = 0; i < executor_num; i++) {
@@ -223,6 +223,12 @@ bool GraphCaptureManager::LaunchAllKernelsWithReplayGraph(OpContext<KernelTensor
       if (!super_kernel_actor->LaunchKernelForReplayGraph(context, kernel_runner, executor.second)) {
         MS_LOG(ERROR) << "Launch kernel failed: " << kernel_runner->kernel()->fullname_with_scope();
         return false;
+      }
+      MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Begin launch kernel, executor order index: " << executor.second
+                                           << ", kernel: " << kernel_runner->kernel()->fullname_with_scope();
+      if (runtime::IsEnableRuntimeConfig(runtime::kRuntimeCaptureGraphLaunchBlocking)) {
+        device::DeviceContextManager::GetInstance().SyncAllStreams();
+        MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "End launch single op in capture step with sync all streams";
       }
       MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "End launch single op in replay step";
     }

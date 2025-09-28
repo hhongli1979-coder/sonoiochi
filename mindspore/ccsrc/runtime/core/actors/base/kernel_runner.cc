@@ -1611,6 +1611,19 @@ bool KernelRunner::LaunchKernelHP(OpContext<KernelTensor> *const context, bool i
   bool ret = true;
   if (!ActorDispatcher::enable_multi_stream() || is_multi_stream_process_skipped_) {
     if (!is_skip_launch) {
+      MS_LOG(WARNING) << "Launch kernel: " << kernel_->fullname_with_scope();
+      MS_LOG(WARNING) << "input_launch_tensors_";
+      for (auto &input : input_launch_tensors_) {
+        MS_LOG(WARNING) << "input tensor: " << input->ToString();
+      }
+      MS_LOG(WARNING) << "output_launch_tensors_";
+      for (auto &output : output_launch_tensors_) {
+        MS_LOG(WARNING) << "output tensor: " << output->ToString();
+      }
+      MS_LOG(WARNING) << "workspace_launch_tensors_";
+      for (auto &workspace : workspace_launch_tensors_) {
+        MS_LOG(WARNING) << "workspace tensor: " << workspace->ToString();
+      }
       ret = kernel_mod_->Launch(input_launch_tensors_, workspace_launch_tensors_, output_launch_tensors_, stream_);
     }
   } else {
