@@ -21,7 +21,7 @@
 #include "mindspore/ccsrc/pyboost/op_register.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "kernel/ascend/aclnn/pyboost_impl/aclnn_utils.h"
-#include "kernel/ascend/aclnn/pyboost_impl/auto_generate/transpose.h"
+#include "kernel/ascend/aclnn/pyboost_impl/auto_generate/transpose_view.h"
 #include "mindspore/ccsrc/pyboost/auto_generate/copy.h"
 
 namespace mindspore {
@@ -34,7 +34,7 @@ void TExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &i
   if (MS_UNLIKELY(input_rank > kIndex2)) {
     MS_EXCEPTION(ValueError) << "For TExt, the input rank should be less equal to 2, but got " << input_rank;
   }
-  auto transpose_op = CREATE_PYBOOST_OP(Transpose, device::DeviceType::kAscend);
+  auto transpose_op = CREATE_PYBOOST_OP(TransposeView, device::DeviceType::kAscend);
   std::vector<int64_t> perm;
   perm.reserve(input_rank);
   for (size_t i = 0; i < input_rank; ++i) {

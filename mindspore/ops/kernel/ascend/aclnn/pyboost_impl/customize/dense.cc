@@ -19,7 +19,7 @@
 #include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
 #include "kernel/ascend/aclnn/pyboost_impl/aclnn_utils.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
-#include "kernel/ascend/aclnn/pyboost_impl/auto_generate/transpose.h"
+#include "kernel/ascend/aclnn/pyboost_impl/auto_generate/transpose_view.h"
 #include "kernel/ascend/aclnn/pyboost_impl/auto_generate/matmul_ext.h"
 #include "kernel/ascend/aclnn/pyboost_impl/auto_generate/matmul.h"
 #include "kernel/ascend/aclnn/pyboost_impl/auto_generate/addmm.h"
@@ -79,7 +79,7 @@ void DenseAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &
   }
 
   auto perm = pyboost_dense::GetTransposePerm(weight_tensor);
-  auto transpose_op = CREATE_PYBOOST_OP(Transpose, device::DeviceType::kAscend);
+  auto transpose_op = CREATE_PYBOOST_OP(TransposeView, device::DeviceType::kAscend);
   auto weight_transposed = transpose_op->Call(weight_tensor, perm);
 
   auto input_tensor_shape = input_tensor->shape();

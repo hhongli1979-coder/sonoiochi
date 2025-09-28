@@ -21,7 +21,7 @@
 #include "mindspore/ccsrc/pyboost/op_register.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "kernel/ascend/aclnn/pyboost_impl/aclnn_utils.h"
-#include "kernel/ascend/aclnn/pyboost_impl/auto_generate/transpose.h"
+#include "kernel/ascend/aclnn/pyboost_impl/auto_generate/transpose_view.h"
 #include "kernel/ascend/acl_ir/op_api_util.h"
 
 namespace mindspore {
@@ -59,7 +59,7 @@ std::vector<tensor::TensorPtr> AllGatherMatmulAscendCustomize(
   mindspore::device::ascend::OpApiUtil::CheckWorldSize(group_imm, world_size_imm, op->primitive()->name());
   TensorPtr input_ = input;
   TensorPtr x2_ = x2;
-  auto transpose_op = CREATE_PYBOOST_OP(Transpose, device::DeviceType::kAscend);
+  auto transpose_op = CREATE_PYBOOST_OP(TransposeView, device::DeviceType::kAscend);
   if (trans_input_imm) {
     input_ = transpose_op->Call(input, all_gather_matmul::GetTransposePerm(input));
   }

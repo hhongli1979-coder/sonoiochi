@@ -1723,10 +1723,6 @@ def tensor_sinc(input):
     return sinc(input)
 
 
-def tensor_unsqueeze(input, dim):
-    return
-
-
 def deprecated_tensor_unsqueeze(input, dim):
     return unsqueeze(input, dim)
 
@@ -2003,3 +1999,7 @@ def tensor_imag(input):
     For details, please refer to :func:`mindspore.ops.imag`.
     """
     return ops.imag(input)
+
+
+def tensor_broadcast_to(input, shape):
+    return F.broadcast_to(input, shape)

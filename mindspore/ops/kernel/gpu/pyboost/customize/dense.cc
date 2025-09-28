@@ -15,8 +15,9 @@
  */
 
 #include "kernel/gpu/pyboost/customize/dense.h"
+#include <vector>
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
-#include "kernel/gpu/pyboost/auto_generate/transpose.h"
+#include "kernel/gpu/pyboost/auto_generate/transpose_view.h"
 #include "kernel/gpu/pyboost/auto_generate/contiguous.h"
 #include "kernel/gpu/pyboost/auto_generate/matmul_ext.h"
 #include "kernel/gpu/pyboost/auto_generate/add.h"
@@ -46,7 +47,7 @@ void DenseGPUCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &inp
                        const TensorPtr &weight_tensor, const std::optional<TensorPtr> &bias_tensor) {
   MS_LOG(DEBUG) << "Dense Launch start";
   OpRunner::InferOpOutput(op, input_tensor, weight_tensor, bias_tensor);
-  auto transpose_op = CREATE_PYBOOST_OP(Transpose, device::DeviceType::kGPU);
+  auto transpose_op = CREATE_PYBOOST_OP(TransposeView, device::DeviceType::kGPU);
   auto contiguous_op = CREATE_PYBOOST_OP(Contiguous, device::DeviceType::kGPU);
   auto perm = GetTransposePerm(weight_tensor);
   auto matmul_op = CREATE_PYBOOST_OP(MatMulExt, device::DeviceType::kGPU);

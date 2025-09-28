@@ -3183,7 +3183,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
 
     def expand(self, *size):
         r"""
-        For details, please refer to :func:`mindspore.ops.broadcast_to`.
+        For details, please refer to :func:`mindspore.mint.broadcast_to`.
         The parameter `size` of the current interface is the same as the parameter `shape` of the reference interface.
         """
         return self.broadcast_to(*size)

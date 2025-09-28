@@ -151,7 +151,7 @@ Tensor Tensor::cast(TypeId dtype) const {
 }
 
 std::vector<Tensor> Tensor::chunk(int64_t chunks, int64_t dim) const {
-  return ToTensorList(mindspore::kernel::pyboost::chunk(tensor(), chunks, dim));
+  return ToTensorList(mindspore::kernel::pyboost::chunk_view(tensor(), chunks, dim));
 }
 
 Tensor Tensor::contiguous() const { return Tensor(mindspore::kernel::pyboost::contiguous(tensor())); }
