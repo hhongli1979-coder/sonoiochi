@@ -45,12 +45,13 @@ std::vector<std::pair<KernelTensorPtr, size_t>> MemUseAnalyzer::GetKernelTensorU
     user_lists.pop();
   };
 
-  for (const auto &input_kernel_tensor : kernel_actor->input_kernel_tensors()) {
-    process_kernel_tensor(input_kernel_tensor);
-  }
   if (need_output) {
     for (const auto &output_kernel_tensor : kernel_actor->output_kernel_tensors()) {
       process_kernel_tensor(output_kernel_tensor);
+    }
+  } else {
+    for (const auto &input_kernel_tensor : kernel_actor->input_kernel_tensors()) {
+      process_kernel_tensor(input_kernel_tensor);
     }
   }
   return kernel_users_info;
@@ -90,25 +91,24 @@ void MemUseAnalyzer::InitGraphInfo(SuperKernelActor *super_actor) {
   MS_LOG(ERROR) << "Finish init graph info: " << kernel_actor_info_.size();
 }
 
-void MemUseAnalyzer::LaunchTaskBefore(KernelRunner *kernel_actor) {
-  MS_LOG(ERROR) << "Launch kernel before: " << kernel_actor->kernel()->DebugString();
+void MemUseAnalyzer::LaunchTaskBefore(KernelRunner *kernel_actor, const device::DeviceContext *device_context) {
   KernelTensorPtr real_output = kernel_actor->output_kernel_tensors()[0];
   auto idx = kernel_actor_info_[real_output].first;
   auto kernel_user_info = GetKernelTensorUserInfo(kernel_actor);
   // TODO: reset MCC buffer size
-  MemCountedCache::GetInstance().CheckInputsAvailable(idx, kernel_user_info);
+  MemCountedCache::GetInstance().CheckInputsAvailable(idx, kernel_user_info, device_context);
 }
 
 void MemUseAnalyzer::LaunchTaskAfter(KernelRunner *kernel_actor, const device::DeviceContext *device_context) {
   auto cnode = kernel_actor->kernel();
-  MS_LOG(ERROR) << "Launch kernel after: " << cnode->DebugString();
   auto stream_id = kernel_actor->get_stream();
-  std::vector<std::pair<KernelTensorPtr, size_t>> kernel_users_info;
-  auto kernel_user_info = GetKernelTensorUserInfo(kernel_actor, true);
-  std::function<void(void)> callback_func = [this, stream_id, &kernel_users_info, device_context, cnode]() {
-    MS_LOG(ERROR) << "Execute kernel after: " << cnode->DebugString();
+  KernelTensorPtr real_output = kernel_actor->output_kernel_tensors()[0];
+  auto idx = kernel_actor_info_[real_output].first;
+  auto kernel_users_info = GetKernelTensorUserInfo(kernel_actor, true);
+  std::function<void(void)> callback_func = [this, stream_id, kernel_users_info, device_context, cnode, idx]() {
+    MS_LOG(ERROR) << "Execute kernel after: " << cnode->DebugString() << " , idx: " << idx;
     auto kernel_tensors_pair =
-      MemCountedCache::GetInstance().ProcessOutput(device_context, stream_id, kernel_users_info);
+      MemCountedCache::GetInstance().ProcessOutput(device_context, stream_id, idx, kernel_users_info);
     UpdateCopyKernelTensors(kernel_tensors_pair);
   };
   auto ms_context = MsContext::GetInstance();
@@ -125,11 +125,12 @@ void MemUseAnalyzer::LaunchTaskAfter(KernelRunner *kernel_actor, const device::D
 }
 
 void MemUseAnalyzer::ClearGraphInfo(SuperKernelActor *super_actor) {
-  if (super_actor != super_actor_) {
-    MS_LOG(EXCEPTION) << "Unmatched super actor";
-  }
-  super_actor_ = nullptr;
-  kernel_actor_info_.clear();
+  // TODO: when call this function
+  // if (super_actor != super_actor_) {
+  //   MS_LOG(EXCEPTION) << "Unmatched super actor";
+  // }
+  // super_actor_ = nullptr;
+  // kernel_actor_info_.clear();
 }
 }  // namespace runtime
 }  // namespace mindspore
