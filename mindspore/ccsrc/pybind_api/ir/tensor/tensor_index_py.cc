@@ -2530,7 +2530,10 @@ void RecordTensorIndex(const TensorPtr index, TensorPtrList *remain_indexes, con
 
 TensorPtr DoSelect(const TensorPtr &self, int dim, int index, int dim_size) {
   if (index >= dim_size || index < -dim_size) {
-    MS_EXCEPTION(IndexError) << "Index is out of bounds";
+    // Fix the issue in the test environment where Python fails to correctly catch the exception thrown when the index
+    // is out of bounds during loop traversal of each data element in a Tensor. The original exception handling method
+    // is: MS_EXCEPTION(IndexError) << "Index is out of bounds"
+    throw py::index_error("Index is out of bounds");
   }
   index = (index + dim_size) % dim_size;
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunOp,
@@ -2686,17 +2689,16 @@ TensorPtr ProcessDimInMultiDimIndex(const TensorPtr &prev_result, const TensorPt
     const std::vector<TypeId> int_types = {kNumberTypeInt8,  kNumberTypeInt16,  kNumberTypeInt32,  kNumberTypeInt64,
                                            kNumberTypeUInt8, kNumberTypeUInt16, kNumberTypeUInt32, kNumberTypeUInt64};
     auto type_id = tensor_index->data_type();
-    if (tensor_index->DataDim() == 0) {
-      if (std::find(int_types.begin(), int_types.end(), type_id) != int_types.end()) {
-        result = DoSelect(prev_result, *dim, DoItem(tensor_index), orig_tensor->shape_c()[*orig_dim]);
-        *orig_dim += 1;
-      } else if (type_id == kNumberTypeBool) {
+    if (tensor_index->DataDim() == 0 &&
+        (std::find(int_types.begin(), int_types.end(), type_id) != int_types.end() || type_id == kNumberTypeBool)) {
+      if (type_id == kNumberTypeBool) {
         result = DoExpandDims(prev_result, *dim);
         TensorPtr index_for_bool = DoItem(tensor_index) ? tensor_1d : empty_tensor_1d;
         RecordTensorIndex(index_for_bool, remain_indexes, *dim);
         *dim += 1;
       } else {
-        MS_EXCEPTION(IndexError) << "Invalid tensor index type";
+        result = DoSelect(prev_result, *dim, DoItem(tensor_index), orig_tensor->shape_c()[*orig_dim]);
+        *orig_dim += 1;
       }
     } else {
       RecordTensorIndex(tensor_index, remain_indexes, *dim);

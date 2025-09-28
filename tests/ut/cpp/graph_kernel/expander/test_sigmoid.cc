@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2024-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,7 +22,7 @@
 #include "abstract/abstract_value.h"
 #include "common/graph_optimizer_test_framework.h"
 #include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
-#include "backend/common/graph_kernel/adapter/graph_kernel_expander_cloud.h"
+#include "backend/ms_backend/graph_fusion/adapter/graph_kernel_expander_cloud.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "pre_activate/common/pattern_to_pattern_pass_utils.h"
 #include "graph_kernel/expander/base.h"
@@ -32,9 +32,16 @@
 namespace mindspore::graphkernel::test {
 namespace {
 struct SigmoidParams {
+  bool can_expand;
   ShapeVector input_shape;
   ShapeVector expect_shape;
   TypePtr type;
+};
+
+struct GradParams {
+  bool can_expand;
+  TypePtr type;
+  ShapeVector shape;
 };
 }  // namespace
 
@@ -70,19 +77,37 @@ TEST_P(TestSigmoidExpander, Sigmoid) {
       CompareShapeAndType(output_node, 0, param.expect_shape, kFloat32->type_id());
     }
   }
-  auto g = c.GetGraph();
-  UT_CHECK_NULL(g);
-  auto gknodes = GetAllGKNodes(g);
-  if (param.type == kInt64) {
-    EXPECT_EQ(gknodes.size(), 0);
-  } else {
-    EXPECT_EQ(gknodes.size(), 1);
-  }
+  size_t gk_size = param.can_expand ? 1 : 0;
+  ASSERT_EQ(GetAllGKNodes(c.GetGraph()).size(), gk_size);
+}
+
+/// Feature: Test graph kernel SigmoidGrad expander
+/// Description: test op with different inputs
+/// Expectation: Can be expanded only when its input data types are supported.
+class TestSigmoidGradExpander : public TestGraphKernelExpander, public testing::WithParamInterface<GradParams> {
+  void SetUp() override { SetDeviceTarget(kAscendDevice); }
+};
+
+TEST_P(TestSigmoidGradExpander, sigmoid_grad) {
+  const auto &param = GetParam();
+  ConstructGraph c;
+  auto y = c.NewTensorInput("y", param.type, param.shape);
+  auto dy = c.NewTensorInput("dy", param.type, param.shape);
+  auto op = c.NewCNodeWithBuildInfo("SigmoidGrad", {y, dy});
+  c.SetOutput(op);
+  RunPass(c.GetGraph(), {std::make_shared<graphkernel::GraphKernelExpanderCloud>()});
+  size_t gk_size = param.can_expand ? 1 : 0;
+  ASSERT_EQ(GetAllGKNodes(c.GetGraph()).size(), gk_size);
 }
 
 INSTANTIATE_TEST_CASE_P(TestOpSigmoid, TestSigmoidExpander,
-                        testing::Values(SigmoidParams{{16, 16}, {16, 16}, kFloat16},
-                                        SigmoidParams{{16, 16}, {16, 16}, kFloat32},
-                                        SigmoidParams{{16, 16}, {16, 16}, kBFloat16},
-                                        SigmoidParams{{16, 16}, {16, 16}, kInt64}));
+                        testing::Values(SigmoidParams{true, {16, 16}, {16, 16}, kFloat16},
+                                        SigmoidParams{true, {16, 16}, {16, 16}, kFloat32},
+                                        SigmoidParams{true, {16, 16}, {16, 16}, kBFloat16},
+                                        SigmoidParams{false, {16, 16}, {16, 16}, kInt64}));
+
+INSTANTIATE_TEST_CASE_P(TestOpSigmoidGrad, TestSigmoidGradExpander,
+                        testing::Values(GradParams{true, kFloat16, {16, 16}}, GradParams{true, kFloat32, {16, 16}},
+                                        GradParams{true, kBFloat16, {16, 16}}, GradParams{true, kBFloat16, {-1, -1}},
+                                        GradParams{false, kInt64, {16, 16}}));
 }  // namespace mindspore::graphkernel::test

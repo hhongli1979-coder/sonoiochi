@@ -47,13 +47,13 @@
 #include "kernel/ascend/internal/internal_kernel_build.h"
 #include "kernel/ascend/custom/kernel_mod_impl/custom_kernel_build.h"
 #include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel/kernel_packet/kernel_packet_infer_functor.h"
-#include "kernel/ascend/kernel_packet/kernel_packet_ascend_kernel_mod.h"
+#include "kernel/ascend/kernel_packet/kernel_mod_impl/kernel_packet_ascend_kernel_mod.h"
 #include "plugin/ascend/res_manager/mbuf_manager/tensorreport_utils.h"
 #include "plugin/ascend/res_manager/hal_manager/ascend_hal_manager.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_exception.h"
 #ifdef ENABLE_DVM
-#include "kernel/ascend/dvm/dvm_kernel_build.h"
+#include "kernel/ascend/dvm/kernel_mod_impl/dvm_kernel_build.h"
 #endif
 
 #include "mindspore/ops/kernel/ascend/aclnn/pyboost_impl/aclnn_utils.h"
@@ -1188,28 +1188,32 @@ void CreateEventKernelMod(const KernelGraphPtr &kernel_graph) {
 }
 }  // namespace
 
+void ResetCNodeName(const AnfNodePtrList &all_nodes) {
+  mindspore::HashMap<std::string, int> node_ids;
+  for (const auto &node : all_nodes) {
+    if (node != nullptr && node->isa<CNode>()) {
+      const auto &cnode = node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      const auto &fullname = cnode->fullname_with_scope();
+      auto op_index = fullname.rfind("-op");
+      if (op_index != string::npos) {
+        auto scope_prefix = fullname.substr(0, op_index);
+        if (node_ids.find(scope_prefix) == node_ids.end()) {
+          node_ids[scope_prefix] = 0;
+        } else {
+          node_ids[scope_prefix]++;
+        }
+        cnode->set_fullname_with_scope(scope_prefix + "-op" + std::to_string(node_ids[scope_prefix]));
+      }
+    }
+  }
+}
+
 void ResetNodeIds(const KernelGraphPtr &kernel_graph) {
   if (!kernel_graph->memory_managed_by_ge()) {
     MS_LOG(INFO) << "Start reset node id";
-    mindspore::HashMap<std::string, int> node_ids;
     const auto &all_nodes = mindspore::TopoSort(kernel_graph->get_return(), SuccDeeperSimple);
-    for (const auto &node : all_nodes) {
-      if (node != nullptr && node->isa<CNode>()) {
-        const auto &cnode = node->cast<CNodePtr>();
-        MS_EXCEPTION_IF_NULL(cnode);
-        const auto &fullname = cnode->fullname_with_scope();
-        auto op_index = fullname.rfind("-op");
-        if (op_index != string::npos) {
-          auto scope_prefix = fullname.substr(0, op_index);
-          if (node_ids.find(scope_prefix) == node_ids.end()) {
-            node_ids[scope_prefix] = 0;
-          } else {
-            node_ids[scope_prefix]++;
-          }
-          cnode->set_fullname_with_scope(scope_prefix + "-op" + std::to_string(node_ids[scope_prefix]));
-        }
-      }
-    }
+    ResetCNodeName(all_nodes);
     MS_LOG(INFO) << "End reset node id";
   }
 }
@@ -1348,11 +1352,9 @@ bool AscendKernelExecutor::SilentCheckAndPreSaveWeight(const CNodePtr &kernel, K
   // 2. async ckpt and snap short
   auto opt_start_type = OptimizerEventInfo::GetInstance().GetOptimizerStartType(kernel_mod, kernel);
   bool is_opt_start_kernel = (opt_start_type != OptStartType::OPT_START_TYPE_NONE);
-  if (MS_UNLIKELY(tools::ascend::NeedSaveAsyncCkpt() || tools::ascend::NeedSaveSnapshot())) {
-    if (is_opt_start_kernel) {
-      tools::ascend::AscendSnapshotMgr::GetInstance()->StreamWaitEvent(stream);
-      tools::ascend::AscendSnapshotMgr::GetInstance()->ResetEvent(stream);
-    }
+  if (MS_UNLIKELY(is_opt_start_kernel && tools::ascend::AscendSnapshotMgr::GetInstance()->IsSavingSnapshot())) {
+    tools::ascend::AscendSnapshotMgr::GetInstance()->StreamWaitEvent(stream);
+    tools::ascend::AscendSnapshotMgr::GetInstance()->ResetEvent(stream);
   }
   if (opt_start_type == OptStartType::OPT_START_TYPE_SNAPSHOT) {
     // skip execute TensorReport op with attribute "snapshot", it is just used as a tag
