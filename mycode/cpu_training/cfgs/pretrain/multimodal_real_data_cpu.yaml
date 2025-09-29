@@ -1,0 +1,133 @@
+# ReCon模型3D点云+图像多模态CPU训练配置文件
+# 当NPU不可用时的备选方案
+
+# 数据路径配置
+data:
+  DATA_PATH: "data/ShapeNet-55"
+  PC_PATH: "data/shapenet_pc"
+  IMG_PATH: "data/shapenet_img"
+  TEXT_PATH: "data/shapenet55.json"
+
+# 优化器配置
+optimizer:
+  type: Adam
+  kwargs:
+    lr: 0.0001  # 学习率设置为0.0001
+    weight_decay: 0.05
+
+# 学习率调度器
+scheduler:
+  type: CosLR
+  kwargs:
+    epochs: 20  # 训练20个epoch
+    initial_epochs: 1
+
+# 数据集配置 - CPU完整数据集版本
+dataset:
+  train:
+    NAME: ShapeNet
+    DATA_PATH: "data/ShapeNet-55"
+    PC_PATH: "data/shapenet_pc"
+    IMG_PATH: "data/shapenet_img"
+    TEXT_PATH: "data/shapenet55.json"
+    subset: 'train'
+    N_POINTS: 1024
+    npoints: 1024
+    ratio: 1.0  # 使用全部数据进行训练
+    whole: false
+    others:
+      bs: 32  # 训练批次大小
+    IMG_RESIZE: 224
+    IMG_CROP: 224
+  val:
+    NAME: ShapeNet
+    DATA_PATH: "data/ShapeNet-55"
+    PC_PATH: "data/shapenet_pc"
+    IMG_PATH: "data/shapenet_img"
+    TEXT_PATH: "data/shapenet55.json"
+    subset: 'test'
+    N_POINTS: 1024
+    npoints: 1024
+    ratio: 1.0  # 使用全部验证数据
+    whole: false
+    others:
+      bs: 64
+    IMG_RESIZE: 224
+    IMG_CROP: 224
+  test:
+    NAME: ShapeNet
+    DATA_PATH: "data/ShapeNet-55"
+    PC_PATH: "data/shapenet_pc"
+    IMG_PATH: "data/shapenet_img"
+    TEXT_PATH: "data/shapenet55.json"
+    subset: 'test'
+    N_POINTS: 1024
+    npoints: 1024
+    ratio: 1.0  # 使用全部测试数据
+    whole: false
+    others:
+      bs: 64
+    IMG_RESIZE: 224
+    IMG_CROP: 224
+
+# 模型配置 - CPU优化版本
+model:
+  NAME: ReCon
+  group_size: 32
+  num_group: 32  # 减少组数以适应CPU内存
+  loss: cdl2
+  img_encoder: "ViT-B/16"  # 启用CLIP ViT-B/16图像编码器
+  text_encoder: null  # 禁用文本编码器以节省内存
+  self_contrastive: true  # 启用3D自对比学习
+  cross_modal_contrastive: true  # 启用跨模态对比学习
+  # 损失权重配置 - 调整后的权重
+  loss_weights:
+    reconstruction: 1.0    # MAE重建损失权重
+    contrastive: 0.6       # 对比学习损失权重 (从0.1调整到0.6)
+    image_alignment: 0.3   # 跨模态对齐损失权重 (从0.1调整到0.3)
+    text_alignment: 0.2    # 分类损失权重 (从0.1调整到0.2)
+  transformer_config:
+    mask_ratio: 0.6
+    mask_type: 'rand'
+    trans_dim: 512  # 特征维度设置为512
+    encoder_dims: 512  # 特征维度设置为512
+    depth: 6  # 循环数设置为10
+    drop_path_rate: 0.1
+    num_heads: 8  # 注意力头数设置为8
+    decoder_depth: 2  # CPU优化解码器深度
+    decoder_num_heads: 8  # 注意力头数设置为8
+
+# 训练参数 - CPU版本
+training:
+  batch_size: 32  # 训练批次大小
+  learning_rate: 0.0001  # 学习率设置为0.0001
+  epochs: 10  # 训练20个epoch
+  npoints: 1024
+  device_target: "CPU"  # 使用CPU
+  device_id: 0  # CPU设备ID
+  gradient_accumulation_steps: 4  # CPU梯度累积
+  enable_auto_parallel: true  # 启用CPU自动并行
+  num_parallel_workers: 8  # CPU数据并行工作进程数
+
+# 验证配置
+validate: "val"
+
+# 实验配置
+experiment:
+  save_path: "./experiments/multimodal_cpu_512d_8h"
+  log_dir: "experiments/multimodal_cpu_512d_8h"
+  checkpoint_dir: "./checkpoints"
+
+# 其他配置
+total_bs: 32  # 总批次大小
+launcher: 'none'  # CPU单进程启动器
+seed: 42
+deterministic: true
+
+# 分布式配置
+distributed: false
+world_size: 1
+local_rank: 0
+
+# 检查点配置
+# pretrain_model: null  # 从头开始训练，不加载任何断点
