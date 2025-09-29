@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include <vector>
+
 #include "plugin/ascend/kernel_executor/rts/send.h"
 #include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
 #include "include/backend/anf_runtime_algorithm.h"
