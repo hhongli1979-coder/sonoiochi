@@ -684,6 +684,40 @@ void MSBackendBase::ClearGraphBuildMember() {
   control_nodes_.clear();
 }
 
+void RecordStreamIdForCustomizedEvent(const CNodePtr &cnode, std::unordered_map<uint32_t, int64_t> &event_stream_map) {
+  auto name = common::AnfAlgo::GetCNodeName(cnode);
+  if (name != kStreamSendOpName) {
+    return;
+  }
+
+  auto event_id = common::AnfAlgo::GetNodeAttr<uint32_t>(cnode, kAttrEventId);
+  auto stream_id = common::AnfAlgo::GetNodeAttr<int64_t>(cnode, "stream_name");
+  event_stream_map[event_id] = stream_id;
+
+  for (const auto &cnode : kernels) {
+    if (common::AnfAlgo::GetCNodeName(cnode) == kStreamRecvOpName) {
+      MS_LOG(INFO) << "+++shc+++ Enter kStreamRecvOpName, " << cnode->fullname_with_scope();
+      auto event_id = common::AnfAlgo::GetNodeAttr<uint32_t>(cnode, kAttrEventId);
+      MS_LOG(INFO) << "+++shc+++ event_id: " << event_id;
+
+      auto map_iter = event_stream_map.find(event_id);
+      if (map_iter == event_stream_map.end()) {
+        // Only StreamRecv in graph, no StreamSend, skip.
+        MS_LOG(ERROR) << "StreamRecv cnode " << cnode->fullname_with_scope() << " has event_id " << event_id
+                      << ", which is not found in event_stream_map.";
+        continue;
+      }
+
+      auto record_stream_id = map_iter->second;
+      MS_LOG(INFO) << "+++shc+++ record_stream_id: " << record_stream_id;
+      common::AnfAlgo::SetNodeAttr(kAttrRecordEventStream, MakeValue(record_stream_id), cnode);
+      MS_LOG(INFO) << "+++shc+++ SetNodeAttr kAttrRecordEventStream";
+      auto record_stream_id_get = GetValue<uint32_t>(cnode->GetAttr(kAttrRecordEventStream));
+      MS_LOG(INFO) << "+++shc+++ record_stream_id_get: " << record_stream_id_get;
+    }
+  }
+}
+
 void MSBackendBase::UnifyMindIR(const FuncGraphPtr &root_graph) const {
   MS_EXCEPTION_IF_NULL(root_graph);
   MS_EXCEPTION_IF_NULL(root_graph->manager());
