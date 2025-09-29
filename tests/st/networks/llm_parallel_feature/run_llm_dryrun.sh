@@ -47,6 +47,6 @@ do
   rm -rf "$BASE_PATH"/"$CASE_NAME"/rank_${RANK_ID}
   mkdir -p "$BASE_PATH"/"$CASE_NAME"/rank_${RANK_ID}
   python "$BASE_PATH"/../mindformers/run_mindformer.py \
-        --config "$CONFIG_FILE" --register_path "./research/deepseek3/"  > "$BASE_PATH"/"$CASE_NAME"/rank_${RANK_ID}/"$OUTPUT_FILE" 2>&1
+        --config "$CONFIG_FILE" > "$BASE_PATH"/"$CASE_NAME"/rank_${RANK_ID}/"$OUTPUT_FILE" 2>&1
 done
 bash clear_env_compile_config.sh
