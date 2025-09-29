@@ -16,6 +16,7 @@
 
 #include "op_def/ops_def.h"
 #include "infer/ops_func_impl/ge_graph_op.h"
+#include "ops/op_def/compress_attention_register.cc"
 
 namespace mindspore::ops {
 GEGraphOpFuncImpl gGEGraphOpFuncImpl;

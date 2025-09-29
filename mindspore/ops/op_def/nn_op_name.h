@@ -48,6 +48,7 @@ constexpr auto kDropout2DOpName = "Dropout2D";
 constexpr auto kDropout3DOpName = "Dropout3D";
 constexpr auto kMishOpName = "Mish";
 constexpr auto kLRNOpName = "LRN";
+constexpr auto kCompressAttentionOpName = "CompressAttention";
 constexpr auto kGridSampler2DOpName = "GridSampler2D";
 constexpr auto kGridSampler2DGradOpName = "GridSampler2DGrad";
 constexpr auto kGridSampler3DOpName = "GridSampler3D";

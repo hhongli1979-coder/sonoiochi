@@ -22,6 +22,7 @@
 #include "ir/anf.h"
 #include "ir/primitive.h"
 #include "mindspore/ops/op_def/nn_op_name.h"
+#include "ops/op_def/compress_attention.h"
 
 namespace mindspore {
 namespace prim {
@@ -156,6 +157,8 @@ GVAR_DEF(PrimitivePtr, kPrimROIAlignGrad, std::make_shared<Primitive>("ROIAlignG
 GVAR_DEF(PrimitivePtr, kPrimBNTrainingUpdate, std::make_shared<Primitive>("BNTrainingUpdate"));
 GVAR_DEF(PrimitivePtr, kPrimBNTrainingUpdateGrad, std::make_shared<Primitive>("BNTrainingUpdateGrad"));
 GVAR_DEF(PrimitivePtr, kPrimMish, std::make_shared<Primitive>(kMishOpName));
+GVAR_DEF(PrimitivePtr, kPrimCompressAttention, std::make_shared<Primitive>(kCompressAttentionOpName));
+GVAR_DEF(PrimitivePtr, kPrimCompressAttentionGrad, std::make_shared<Primitive>("CompressAttentionGrad"));
 GVAR_DEF(PrimitivePtr, kPrimBiasDropoutAdd, std::make_shared<Primitive>("BiasDropoutAdd"));
 GVAR_DEF(PrimitivePtr, kPrimNthElement, std::make_shared<Primitive>("NthElement"));
 GVAR_DEF(PrimitivePtr, kPrimIFMR, std::make_shared<Primitive>(kIFMROpName));
