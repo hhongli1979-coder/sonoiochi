@@ -900,6 +900,26 @@ void DeviceAddressUtils::LazyCopy(const tensor::TensorPtr &tensor, size_t stream
   MS_LOG(DEBUG) << "Copy success, and delete implicit address of tensor " << tensor->ToString();
 }
 
+std::string get_python_stack() {
+  py::gil_scoped_acquire acquire;
+
+  try {
+    py::module tb = py::module::import("traceback");
+    py::object format_stack = tb.attr("format_stack");
+    py::list stack_list = format_stack();
+
+    std::ostringstream oss;
+
+    oss << "Python Stack Trace:\n";
+    for (auto& frame : stack_list) {
+        oss << py::str(frame).cast<std::string>() << "\n";
+    }
+    return oss.str();
+  } catch (const std::exception& e) {
+    MS_LOG(EXCEPTION) << "Error getting Python stack: " << e.what();
+  }
+}
+
 void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_context, size_t stream_id, size_t index,
                                                   const tensor::TensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(device_context);
@@ -933,6 +953,14 @@ void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_co
   }
   MS_LOG(DEBUG) << "Input tensor device type is " << tensor_address->GetDeviceType()
                 << " but current device context is " << device_context->GetDeviceType();
+
+  // check input pin memory
+  if (tensor_address->GetDeviceType() == device::DeviceType::kCPU) {
+    if (tensor_address->allocator() == nullptr || !tensor_address->allocator()->IsPinned()) {
+      MS_LOG(ERROR) << "Input tensor " << tensor->ToString() << " is not pinned!";
+      MS_LOG(ERROR) << "Get python stack:" << get_python_stack();
+    }
+  }
 
   auto tensor_size = LongToSize(tensor->DataNBytes());
   const auto &format = GetFormatByTensorShape(device_context, tensor->shape());
