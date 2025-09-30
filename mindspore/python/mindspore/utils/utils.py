@@ -65,6 +65,34 @@ class ExitByRequest:
         return grad
 
 
+def trigger_stop_device():
+    """Using a dummy operator to trigger an exception in CANN after detecting the stop device flag,
+        ensuring that training stops before the optimizer is updated.
+    """
+
+    def matmul_case():
+        """
+        Define the matmul method.
+        """
+        import numpy as np
+        import mindspore as ms
+
+        input_x = ms.Tensor(np.array([1.0, 2.0, 3.0, 4.0]).reshape(2, 2), ms.float32)
+        input_y = ms.Tensor(np.array([4.0, 5.0, 6.0, 7.0]).reshape(2, 2), ms.float32)
+        matmul = ms.ops.MatMul()
+        ret = matmul(input_x, input_y)
+        print(ret)
+
+    try:
+        matmul_case()
+    # pylint: disable=broad-except
+    except Exception as e:
+        print("Running failed.")
+        print(str(e))
+    finally:
+        pass
+
+
 class TFTCommValue:
     """Config values"""
     ENABLE_MINDX = ['TTP:1', 'UCE:1', 'ARF:1', 'TSP:1', 'HCCE:1', 'RSC:1']  # support mindx to schedule
