@@ -124,6 +124,7 @@ class ConstOutputEliminater : public AnfVisitor {
       return false;
     }
     size_t element_cnt = 0;
+    size_t scalar_zero_cnt = 0;
     for (const auto &element : tuple->elements()) {
       element_cnt++;
       if (element->isa<abstract::AbstractTensor>()) {
@@ -144,7 +145,7 @@ class ConstOutputEliminater : public AnfVisitor {
         if (!dim_zero) {
           return false;
         }
-
+        ++scalar_zero_cnt;
         continue;
       }
 
@@ -160,6 +161,7 @@ class ConstOutputEliminater : public AnfVisitor {
         if (abs_int32->value() != 0) {
           return false;
         }
+        ++scalar_zero_cnt;
         continue;
       }
 
@@ -171,9 +173,10 @@ class ConstOutputEliminater : public AnfVisitor {
       if (abs_int64->value() != 0) {
         return false;
       }
+      ++scalar_zero_cnt;
     }
 
-    return true;
+    return scalar_zero_cnt > 1;
   }
 
   bool IsEliminate(const AnfNodePtr &node) {
