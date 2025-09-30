@@ -67,6 +67,13 @@ class ReduceScatterVInfer : public abstract::OpInferBase {
     } else {
       MS_LOG(EXCEPTION) << "ReduceScatterV input numbers must be 2.";
     }
+
+    std::string temp;
+    for (long long input_split_size : input_split_sizes) {
+      temp += std::to_string(input_split_size) + ", ";
+    }
+    MS_LOG(ERROR) << ">>>>>> input_split_sizes: " << temp;
+
     (void)CheckAndConvertUtils::CheckInteger("input_split_sizes size", static_cast<int64_t>(input_split_sizes.size()),
                                              kEqual, rank_size, prim_name);
     int64_t output_numel = 0;
