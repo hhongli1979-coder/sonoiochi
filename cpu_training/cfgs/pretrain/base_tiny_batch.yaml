@@ -1,0 +1,145 @@
+# ReCon模型小批次预训练配置文件
+# 适用于内存受限的环境
+
+# 数据路径配置
+data:
+  DATA_PATH: "data/ShapeNet55-34/ShapeNet-55"
+  PC_PATH: "data/ShapeNet55-34/shapenet_pc"
+  IMG_PATH: "data/ShapeNet55-34/shapenet_img"
+  TEXT_PATH: "data/ShapeNet55-34/shapenet55.json"
+
+# 优化器配置
+optimizer:
+  type: Adam
+  kwargs:
+    lr: 0.0005
+    weight_decay: 0.05
+
+# 学习率调度器
+scheduler:
+  type: CosLR
+  kwargs:
+    epochs: 30
+    initial_epochs: 10
+
+# 数据集配置
+dataset:
+  train:
+    NAME: ShapeNet
+    DATA_PATH: "data/ShapeNet55-34/ShapeNet-55"
+    PC_PATH: "data/ShapeNet55-34/shapenet_pc"
+    IMG_PATH: "data/ShapeNet55-34/shapenet_img"
+    TEXT_PATH: "data/ShapeNet55-34/shapenet55.json"
+    subset: 'train'
+    N_POINTS: 1024
+    npoints: 1024
+    ratio: 0.1  # 使用1/10的数据集
+    whole: false
+    others:
+      bs: 2  # 减小批次大小
+    IMG_RESIZE: 160
+    IMG_CROP: 160
+  val:
+    NAME: ShapeNet
+    DATA_PATH: "data/ShapeNet55-34/ShapeNet-55"
+    PC_PATH: "data/ShapeNet55-34/shapenet_pc"
+    IMG_PATH: "data/ShapeNet55-34/shapenet_img"
+    TEXT_PATH: "data/ShapeNet55-34/shapenet55.json"
+    subset: 'test'
+    N_POINTS: 1024
+    npoints: 1024
+    ratio: 0.1  # 使用1/10的数据集
+    whole: false
+    others:
+      bs: 2
+    IMG_RESIZE: 160
+    IMG_CROP: 160
+  test:
+    NAME: ShapeNet
+    DATA_PATH: "data/ShapeNet55-34/ShapeNet-55"
+    PC_PATH: "data/ShapeNet55-34/shapenet_pc"
+    IMG_PATH: "data/ShapeNet55-34/shapenet_img"
+    TEXT_PATH: "data/ShapeNet55-34/shapenet55.json"
+    subset: 'test'
+    N_POINTS: 1024
+    npoints: 1024
+    ratio: 0.1  # 使用1/10的数据集
+    whole: false
+    others:
+      bs: 2
+    IMG_RESIZE: 160
+    IMG_CROP: 160
+  extra_train:
+    NAME: ShapeNet
+    DATA_PATH: "data/ShapeNet55-34/ShapeNet-55"
+    PC_PATH: "data/ShapeNet55-34/shapenet_pc"
+    IMG_PATH: "data/ShapeNet55-34/shapenet_img"
+    TEXT_PATH: "data/ShapeNet55-34/shapenet55.json"
+    subset: 'train'
+    N_POINTS: 1024
+    npoints: 1024
+    ratio: 0.1  # 使用1/10的数据集
+    whole: false
+    others:
+      bs: 2
+    IMG_RESIZE: 160
+    IMG_CROP: 160
+  extra_val:
+    NAME: ShapeNet
+    DATA_PATH: "data/ShapeNet55-34/ShapeNet-55"
+    PC_PATH: "data/ShapeNet55-34/shapenet_pc"
+    IMG_PATH: "data/ShapeNet55-34/shapenet_img"
+    TEXT_PATH: "data/ShapeNet55-34/shapenet55.json"
+    subset: 'test'
+    N_POINTS: 1024
+    npoints: 1024
+    ratio: 0.1  # 使用1/10的数据集
+    whole: false
+    others:
+      bs: 2
+    IMG_RESIZE: 160
+    IMG_CROP: 160
+
+# 模型配置
+model:
+  NAME: ReCon
+  group_size: 32
+  num_group: 64
+  loss: cdl2
+  img_encoder: "vit_base_patch16_160"
+  text_encoder: "ViT-B/32"
+  self_contrastive: false
+  transformer_config:
+    mask_ratio: 0.6
+    mask_type: 'rand'
+    trans_dim: 384
+    encoder_dims: 384
+    depth: 12
+    drop_path_rate: 0.1
+    num_heads: 6
+    decoder_depth: 4
+    decoder_num_heads: 6
+
+# 训练参数
+training:
+  batch_size: 2  # 进一步减小批次大小以适应CPU
+  learning_rate: 0.0005
+  epochs: 30  # 减少训练轮数
+  npoints: 1024
+  device_target: "CPU"  # 使用CPU进行训练
+  gradient_accumulation_steps: 16  # 增加梯度累积步数
+
+# 验证配置
+validate: "val"
+
+# 实验配置
+experiment:
+  save_path: "./experiments/pretrain"
+  log_dir: "experiments/pretrain"
+  checkpoint_dir: "./checkpoints"
+
+# 其他配置
+total_bs: 2  # 使用更小的总批次大小
+launcher: 'none'  # 使用单进程启动器
+seed: 42
+deterministic: true
