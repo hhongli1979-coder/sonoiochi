@@ -405,6 +405,8 @@ def _get_args_for_run(obj, args, kwargs, has_mutable_args_list, is_predict=False
         new_arg = _handle_arg(obj, arg, has_mutable_arg, is_predict)
         if new_arg is not None:
             new_args.append(new_arg)
+        elif isinstance(arg, (list, tuple)):
+            new_args.append(arg)
 
     for _, value in kwargs.items():
         new_value = _handle_arg(obj, value, None, is_predict)

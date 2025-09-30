@@ -89,7 +89,7 @@ class FRONTEND_EXPORT ExecutorPy : public std::enable_shared_from_this<ExecutorP
   void ProcessVmArg(const py::tuple &args, const std::string &phase, VectorRef *const arg_list);
   std::shared_ptr<std::function<BaseRef(const VectorRef &)>> GetVmEvalFunc(const std::string &phase,
                                                                            const std::string &kind = kOutput);
-  void ClearRunArgumentsResource(size_t input_arg_size, VectorRef *arg_list);
+  void ClearRunArgumentsResource(VectorRef *arg_list);
   // If enable compile cache, get the compile cache resource.
   void InitCompileCacheInfo(const ResourcePtr &resource, const std::string &phase);
   void InitCompileCacheResource(const ResourcePtr &resource, const std::string &phase);
