@@ -17,7 +17,7 @@
 #include "pynative/forward/pyboost/do_pyboost_cast.h"
 #include "pynative/utils/pynative_utils.h"
 #include "pynative/backward/grad_utils.h"
-#include "pyboost/functions/auto_generate/functions.h"
+#include "pynative/utils/pyboost/functions/auto_generate/functions.h"
 #include "mindspore/ccsrc/pynative/utils/pyboost/auto_generate/cast.h"
 #include "include/utils/pynative/common_utils.h"
 
