@@ -130,10 +130,14 @@ bool AscendCommunicationGroup::Finalize() {
   // Delete these codes when these threads can be bind.
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  MS_LOG(WARNING) << "Finalize group: " << name_;
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   (void)CALL_ASCEND_API(aclrtSetDevice, device_id);
+  MS_LOG(WARNING) << "Destroy watchdog handler";
   HcclWatchDogManager::GetInstance().DestroyHandlerByName(name_);
+  MS_LOG(WARNING) << "start HcclCommDestroy, "<< name_;
   (void)HcclCommDestroy(comm_);
+  MS_LOG(WARNING) << "end  HcclCommDestroy, " << name_;
   (void)CALL_ASCEND_API(aclrtResetDevice, device_id);
   initialized_ = false;
   comm_ = nullptr;
