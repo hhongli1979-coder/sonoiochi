@@ -455,6 +455,22 @@ class Cell(Cell_):
             raise TypeError(f"For 'Cell', the property 'bprop_debug' must be bool type, but got type {type(value)}.")
         self._bprop_debug = value
 
+    def bprop_debug_test(self, value):
+        """
+        Set whether to enable cell custom bprop debug.
+
+        Note:
+            When bprop is defined in cell, the bprop function will be executed
+            in python interpreter when bprop debug is true, and will be parsed
+            and add to graph when bprop debug is false.
+
+        Args:
+            value (bool, optional): Specifies whether to enable bprop debug. Default: ``False``.
+        """
+        if not isinstance(value, bool):
+            raise TypeError(f"For 'Cell', the property 'bprop_debug' must be bool type, but got type {type(value)}.")
+        self._bprop_debug = value
+
     def update_cell_prefix(self):
         """
         Update the `param_prefix` of all child cells.
@@ -1253,10 +1269,10 @@ class Cell(Cell_):
         Args:
             in_strategy (tuple): Define the layout of inputs, each element of the tuple should be a tuple. Tuple
                                  defines the layout of the corresponding input.
-            out_strategy (Union[None, tuple]): Define the layout of outputs similar with in_strategy.
+            out_strategy (Union[None, tuple], optional): Define the layout of outputs similar with in_strategy.
                                                Default: ``None`` .
-            parameter_plan (Union[dict, None]): Define the layout for the specified parameters. Each element in dict
-                                                defines the layout of the parameter like "param_name: layout".
+            parameter_plan (Union[dict, None], optional): Define the layout for the specified parameters. Each element
+                                                in dict defines the layout of the parameter like "param_name: layout".
                                                 The key is a parameter name of type 'str'.
                                                 The value is a 1-D integer tuple, indicating the corresponding layout.
                                                 If the parameter name is incorrect or the corresponding parameter

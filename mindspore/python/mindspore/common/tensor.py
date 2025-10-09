@@ -228,21 +228,22 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         `Tensor(sourceTensor, dtype=newDtype)`.
 
     Args:
-        input_data (Union[Tensor, float, int, bool, tuple, list, numpy.ndarray]): The data to be stored. It can be
-            another Tensor, Python number or NumPy ndarray. Default: ``None`` .
-        dtype (:class:`mindspore.dtype`): Used to indicate the data type of the output Tensor. The argument should
-            be defined in `mindspore.dtype`. If it is ``None`` , the data type of the output Tensor will be the same
-            as the `input_data`. Default: ``None`` .
-        shape (Union[tuple, list, int, :class:`mindspore.Symbol`]): Used to indicate the shape of the output Tensor.
+        input_data (Union[Tensor, float, int, bool, tuple, list, numpy.ndarray], optional): The data to be stored. It
+            can be another Tensor, Python number or NumPy ndarray. Default: ``None`` .
+        dtype (:class:`mindspore.dtype`, optional): Used to indicate the data type of the output Tensor. The argument
+            should be defined in `mindspore.dtype`. If it is ``None`` , the data type of the output Tensor will be the
+            same as the `input_data`. Default: ``None`` .
+        shape (Union[tuple, list, int, :class:`mindspore.Symbol`], optional): Used to indicate the shape of the output
+            Tensor.
             If `input_data` is available, `shape` doesn't need to be set. If ``None`` or `Symbol` exists in `shape` ,
             a tensor of dynamic shape is created, `input_data` doesn't need to be set; if only integers exist in
             `shape`, a tensor of static shape is created, `input_data` or `init` must be set. Default: ``None`` .
-        init (Initializer): The information of init data.
+        init (Initializer, optional): The information of init data.
             `init` is used for delayed initialization in parallel mode, when using init, `dtype` and `shape` must be
             set. Default: ``None`` .
-        const_arg (bool): Whether the tensor is a constant when it is used for the argument of a network.
+        const_arg (bool, optional): Whether the tensor is a constant when it is used for the argument of a network.
             Default: ``False`` .
-        device(str): This parameter is reserved and does not need to be configured.
+        device(str, optional): This parameter is reserved and does not need to be configured.
             Default: ``None`` .
 
     Outputs:
@@ -753,7 +754,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         Specify whether the tensor is a constant when it is used for the argument of a network.
 
         Args:
-            const_arg (bool): Whether the tensor is a constant when it is used for the argument of a network.
+            const_arg (bool, optional): Whether the tensor is a constant when it is used for the argument of a network.
                 Default: ``True`` .
 
         Returns:
