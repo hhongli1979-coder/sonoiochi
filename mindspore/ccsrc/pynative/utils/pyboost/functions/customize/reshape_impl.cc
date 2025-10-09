@@ -29,7 +29,7 @@ mindspore::tensor::TensorPtr reshape_impl(const mindspore::tensor::TensorPtr &in
   auto storage_info = ops::ReshapeBasicTypeCalc(input, shape);
 
   device::DeviceType device_target;
-  if (DisableAutoH2D()) {
+  if (DisableAutoH2D("reshape")) {
     device_target = DeviceChecker()
         .AddInput(input).Device();
   } else {

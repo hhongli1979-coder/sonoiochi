@@ -40,8 +40,31 @@ void OpRunStatus::HeterBarrier(device::DeviceType device) {
   }
 }
 
-bool DisableAutoH2D() {
+std::set<std::string> SplitToSet(const std::string& str, char delimiter = '|') {
+  std::set<std::string> result;
+  std::stringstream ss(str);
+  std::string item;
+
+  while (std::getline(ss, item, delimiter)) {
+    if (!item.empty()) {
+      result.insert(item);
+    }
+  }
+
+  return result;
+}
+
+bool DisableAutoH2D(const std::string &op_name) {
   static bool disable = common::GetEnv("MS_DEV_DISABLE_AUTO_H2D") == "1";
+  static std::string white_list = common::GetEnv("MS_DEV_H2D_WHITE_LIST");
+  static std::set<std::string> white_list_set = SplitToSet(white_list);
+
+  if (white_list_set.find(op_name) != white_list_set.end()) {
+    MS_LOG(DEBUG) << op_name << " in while list";
+    // not disable h2d.
+    return false;
+  }
+  MS_LOG(DEBUG) << op_name << " Not in while list";
   return disable;
 }
 }  // namespace pyboost

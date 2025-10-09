@@ -165,7 +165,7 @@ class PYBOOST_API DeviceChecker {
   bool check_on_{true};
 };
 
-bool DisableAutoH2D();
+bool DisableAutoH2D(const std::string &op_name);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

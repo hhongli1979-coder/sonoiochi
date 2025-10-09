@@ -3,7 +3,7 @@ inline static ${return_type} ${op_name}_inner(${call_args_with_type}) {
   MS_LOG(DEBUG) << "View ${op_name} Call start";
 
   device::DeviceType device_target;
-  if (DisableAutoH2D()) {
+  if (DisableAutoH2D("${op_name}")) {
     device_target = DeviceChecker()
     ${check_inputs}.Device();
   } else {
