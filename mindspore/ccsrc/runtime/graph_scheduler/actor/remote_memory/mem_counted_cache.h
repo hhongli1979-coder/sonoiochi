@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_MEM_COUNTED_CACHE_H_
 
 #include <memory>
+#include <unordered_map>
 #include "mindspore/ops/kernel/include/common/kernel_tensor.h"
 #include "runtime/graph_scheduler/actor/remote_memory/remote_mem_utils.h"
 #include "runtime/hardware/device_context.h"
@@ -25,6 +26,17 @@
 namespace mindspore {
 namespace runtime {
 using namespace mindspore::kernel;
+
+struct TensorInfo {
+  KernelTensorPtr kernel_tensor;
+  size_t next_use_idx;
+  bool need_free;
+
+  TensorInfo(const KernelTensorPtr &kernel_tensor, size_t next_use_idx, bool need_free)
+      : kernel_tensor(kernel_tensor), next_use_idx(next_use_idx), need_free(need_free) {}
+
+  bool operator<(const TensorInfo &other) const { return next_use_idx < other.next_use_idx; }
+};
 
 class MemCountedCache {
  public:
@@ -37,6 +49,8 @@ class MemCountedCache {
     return instance;
   }
 
+  void Init();
+
   void SetMaxMemSize(size_t max_mem) { max_mem_ = max_mem; }
 
   void SetBufferSize(size_t buffer_size) { buffer_size_ = buffer_size; }
@@ -47,7 +61,7 @@ class MemCountedCache {
   //  kernel_tensors: inputs kernel tensors and next user idx(if equal to current execution idx, means this op is the
   //  last user)
   void CheckInputsAvailable(size_t idx, const std::vector<std::pair<KernelTensorPtr, size_t>> &kernel_tensors,
-                            const device::DeviceContext *device_context) {}
+                            const device::DeviceContext *device_context);
 
   // After finish execution, analyze D2H and H2D actions
   // Args:
@@ -57,26 +71,41 @@ class MemCountedCache {
   // Return:
   //  return copydata pair {orignal_kernel_tenor, new_kernel_tensor}
   KernelTensorPtrPairList ProcessOutput(const device::DeviceContext *device_context, uint32_t stream_id, size_t idx,
-                                        const std::vector<std::pair<KernelTensorPtr, size_t>> &kernel_tensors_info) {
-    return {};
-  }
+                                        const std::vector<std::pair<KernelTensorPtr, size_t>> &kernel_tensors_info);
 
   // Update tensor after copy task
   // Args:
   //  kernel_tensor: kernel tensor need refresh info
   //  event_type: which task finished
-  void UpdateTensorStatus(const KernelTensorPtr &kernel_tensor, RemoteMemEventType event_type) {
-    MS_LOG(ERROR) << "Need updatate kernel_tensor: " << kernel_tensor->ToString();
-  }
+  void UpdateTensorStatus(const KernelTensorPtr &kernel_tensor, RemoteMemEventType event_type);
 
   void ClearMCCInstance() {}
 
  private:
-  MemCountedCache() {};
+  MemCountedCache(){};
   size_t GetAvailableMemSize();
+
+  void CleanExpiredDeviceTensors(size_t current_idx);
+  void InsertNewTensorsToDevice(const std::vector<std::pair<KernelTensorPtr, size_t>> &kernel_tensors_info);
+  KernelTensorPtrPairList LoadAllWithinHorizon(size_t current_idx, size_t horizon, uint32_t stream_id,
+                                               const device::DeviceContext *device_context);
+  KernelTensorPtrPairList OffloadAndPrefetchTensors(size_t current_idx, size_t horizon, uint32_t stream_id,
+                                                    size_t need_load_size, size_t available_mem,
+                                                    const device::DeviceContext *device_context);
+
+  std::vector<size_t> GetOverHorizonDeviceSize(size_t idx, size_t horizon);
+  std::vector<size_t> GetInHorizonHostSize(size_t idx, size_t horizon);
 
   size_t max_mem_;
   size_t buffer_size_;
+
+  size_t to_host_stream_;
+  size_t to_device_stream_;
+
+  std::set<TensorInfo> device_cache_;
+  std::set<TensorInfo> host_cache_;
+  std::unordered_map<KernelTensorPtr, KernelTensorPtr> copying_to_device_cache_;
+  std::unordered_map<KernelTensorPtr, KernelTensorPtr> copying_to_host_cache_;
 };
 
 }  // namespace runtime
