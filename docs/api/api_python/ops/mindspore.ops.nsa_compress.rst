@@ -24,7 +24,7 @@ mindspore.ops.nsa_compress
 
     返回：
         Tensor。形状为 ``(T', N, D)``，数据类型与 ``input`` 相同。:math:`T'` 由 ``actual_seq_len``、``compress_block_size``、``compress_stride`` 联合决定。
-        设每段长度为 :math:`L_i`（由前缀和差分得到），则
+        设每段长度为 :math:`L_i` （由前缀和差分得到），则
         :math:`T' = \sum_i \max\big(0,\; 1 + \big\lfloor \frac{L_i - \mathrm{compress\_block\_size}}
         {\mathrm{compress\_stride}} \big\rfloor\big)`。
 
@@ -34,7 +34,7 @@ mindspore.ops.nsa_compress
           或 ``actual_seq_len`` 不是由 int 构成的 tuple/list。
         - **ValueError** - 当 ``input`` 的秩不是 3 或 ``weight`` 的秩不是 2；
           或 ``weight.shape[0] != compress_block_size``；
-          或 ``weight.shape[1] != N``（其中 ``N`` 为 ``input`` 的第 2 维）；
+          或 ``weight.shape[1] != N`` （其中 ``N`` 为 ``input`` 的第 2 维）；
           或 ``D % 16 != 0`` 或 ``D > 256`` 或 ``N < 1`` 或 ``N > 128``；
           或 ``compress_block_size`` 非 16 的倍数或不在 ``[16, 128]``；
           或 ``compress_stride`` 非 16 的倍数或不在 ``[16, compress_block_size]``；
