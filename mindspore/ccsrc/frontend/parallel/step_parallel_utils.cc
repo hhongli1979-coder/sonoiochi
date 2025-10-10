@@ -26,6 +26,7 @@
 #include <string>
 #include <utility>
 
+#include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "base/base.h"
 #include "frontend/operator/ops.h"
@@ -41,7 +42,10 @@
 #include "frontend/parallel/node_check.h"
 #include "frontend/parallel/parameter_manager.h"
 #include "frontend/parallel/dynamic_shape/dynamic_shape.h"
+#include "frontend/parallel/status.h"
+#include "frontend/parallel/tensor_layout/tensor_transform.h"
 #include "include/common/utils/comm_manager.h"
+#include "include/common/utils/layout_py.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/common/utils/anfalgo.h"
 #include "ir/param_info.h"
@@ -83,6 +87,8 @@ static const std::set<std::string> INVALID_LOSS_OPS = {GET_NEXT, VIRTUALLOSS, LO
 // g_RefMap, for CNode B input i is a RefKey[Parameter C],
 // it will be one item in map with key: C, and value: (B, i)
 std::map<AnfNodePtr, std::pair<AnfNodePtr, int64_t>> g_RefMap;
+constexpr char INFER_REDIST_OP_LIST_PY[] = "_infer_redist_op_list_py";
+constexpr char INFER_REDIST_OP_LIST_PY_FN_PATH[] = "mindspore.parallel.tensor_redistribution";
 
 bool IsDynamicShapeInput(const CNodePtr &node, const AnfNodePtr &input) {
   if (IsSomePrimitiveList(node, CANDIDATE_DYNAMIC_VALUE_OPS) &&
@@ -3997,6 +4003,305 @@ AnfNodePtr GetInputNodeBySkipDependAndUpdateState(const CNodePtr &cnode, size_t 
     ret_node = ret_cnode->input(kIndex1);
   }
   return ret_node;
+}
+
+std::pair<std::vector<RedisOpPair>, std::vector<int64_t>> TransferPyOpListToCPP(py::object &py_transform_op_list) {
+  std::vector<RedisOpPair> cpp_transform_op_list;
+  std::vector<int64_t> tuple_get_item_idx_list;
+
+  // Create a map to replace the switch statement
+  static const std::unordered_map<
+    std::string, std::function<void(const py::tuple &, std::vector<RedisOpPair> *, std::vector<int64_t> *)>>
+    op_handlers = {{"all_concat",
+                    [](const py::tuple &op_info_tuple, std::vector<RedisOpPair> *cpp_transform_op_list,
+                       std::vector<int64_t> *tuple_get_item_idx_list) {
+                      // (concat_dim, concat_size, group)
+                      auto op_args = py::cast<py::tuple>(op_info_tuple[1]);
+                      auto group_py_obj = py::cast<py::tuple>(op_args[2]);
+                      std::vector<int64_t> all_concat_args;
+                      std::transform(group_py_obj.begin(), group_py_obj.end(), std::back_inserter(all_concat_args),
+                                     [](const auto &rank) { return py::cast<int64_t>(rank); });
+                      all_concat_args.push_back(py::cast<int64_t>(op_args[0]));
+                      cpp_transform_op_list->push_back(std::make_pair("AllConcat", all_concat_args));
+                      tuple_get_item_idx_list->push_back(-1);
+                    }},
+                   {"all_to_all",
+                    [](const py::tuple &op_info_tuple, std::vector<RedisOpPair> *cpp_transform_op_list,
+                       std::vector<int64_t> *tuple_get_item_idx_list) {
+                      // (split_dim, concat_dim, permute_size, group)
+                      auto op_args = py::cast<py::tuple>(op_info_tuple[1]);
+                      auto group_py_obj = py::cast<py::tuple>(op_args[3]);
+                      auto split_count = py::cast<int64_t>(op_args[2]);
+                      auto split_dim = py::cast<int64_t>(op_args[0]);
+                      auto concat_dim = py::cast<int64_t>(op_args[1]);
+                      std::vector<int64_t> all_to_all_args = {split_count, split_dim, concat_dim};
+                      std::transform(group_py_obj.begin(), group_py_obj.end(), std::back_inserter(all_to_all_args),
+                                     [](const auto &rank) { return py::cast<int64_t>(rank); });
+                      cpp_transform_op_list->push_back(std::make_pair("AlltoAll", all_to_all_args));
+                      tuple_get_item_idx_list->push_back(-1);
+                    }},
+                   {"all_split", [](const py::tuple &op_info_tuple, std::vector<RedisOpPair> *cpp_transform_op_list,
+                                    std::vector<int64_t> *tuple_get_item_idx_list) {
+                      // (split_dim, split_size, group)
+                      auto op_args = py::cast<py::tuple>(op_info_tuple[1]);
+                      auto group_py_obj = py::cast<py::tuple>(op_args[2]);
+                      std::vector<int64_t> all_split_args;
+                      std::vector<int64_t> rank_list;
+                      for (size_t i = 0; i < op_args.size() - 1; ++i) {
+                        all_split_args.push_back(py::cast<int64_t>(op_args[i]));
+                      }
+                      std::transform(group_py_obj.begin(), group_py_obj.end(), std::back_inserter(rank_list),
+                                     [](const auto &rank) { return py::cast<int64_t>(rank); });
+                      int64_t rank_id = g_device_manager->global_rank();
+
+                      auto pos = std::find(rank_list.begin(), rank_list.end(), rank_id);
+                      int64_t get_item_idx;
+                      if (pos != rank_list.end()) {
+                        get_item_idx = std::distance(rank_list.begin(), pos);
+                      } else {
+                        MS_LOG(EXCEPTION) << "Can not find rank_id " << rank_id << " in rank_list " << rank_list;
+                      }
+                      cpp_transform_op_list->push_back(RedisOpPair("Split", all_split_args));
+                      tuple_get_item_idx_list->push_back(get_item_idx);
+                    }}};
+
+  for (const auto &py_obj : py_transform_op_list) {
+    auto op_info_tuple = py::cast<py::tuple>(py_obj);
+    auto op_name = py::cast<std::string>(op_info_tuple[0]);
+
+    // Look up the handler in the map and call it if found
+    auto it = op_handlers.find(op_name);
+    if (it != op_handlers.end()) {
+      it->second(op_info_tuple, &cpp_transform_op_list, &tuple_get_item_idx_list);
+    } else {
+      auto op_args_py = py::cast<py::tuple>(op_info_tuple[1]);
+      std::vector<int64_t> op_args;
+      std::transform(op_args_py.begin(), op_args_py.end(), std::back_inserter(op_args),
+                     [](const auto &arg) { return py::cast<int64_t>(arg); });
+      cpp_transform_op_list.push_back(RedisOpPair(op_name, op_args));
+      tuple_get_item_idx_list.push_back(-1);
+    }
+  }
+  return std::make_pair(cpp_transform_op_list, tuple_get_item_idx_list);
+}
+
+py::tuple TransferCPPLayoutToPy(const LayoutPyPtr &tensor_layout, const Shape &shape) {
+  const auto &device_arrangement = tensor_layout->get_device_matrix();
+  const auto &tensor_map = tensor_layout->get_tensor_map();
+  auto rank_list = tensor_layout->get_rank_list();
+  auto alias_name = tensor_layout->get_alias_name();
+  py::tuple tensor_layout_tuple = py::make_tuple(device_arrangement, tensor_map, rank_list, alias_name, shape);
+  return tensor_layout_tuple;
+}
+
+std::vector<int64_t> TransAllConcatToAllGatherForIdxList(const std::vector<RedisOpPair> &transform_op_list,
+                                                         const std::vector<int64_t> &tuple_get_item_idx_list) {
+  std::vector<int64_t> new_tuple_get_item_idx_list;
+  for (size_t i = 0; i < tuple_get_item_idx_list.size(); ++i) {
+    std::string op_name = transform_op_list[i].first;
+    if (op_name == "AllConcat") {
+      std::vector<int64_t> op_args = transform_op_list[i].second;
+      int64_t concat_axis = op_args.at(op_args.size() - 1);
+      if (concat_axis == 0) {
+        new_tuple_get_item_idx_list.push_back(-1);
+      } else {
+        for (size_t j = 0; j < 3; ++j) {
+          new_tuple_get_item_idx_list.push_back(-1);
+        }
+      }
+    } else {
+      new_tuple_get_item_idx_list.push_back(tuple_get_item_idx_list[i]);
+    }
+  }
+  return new_tuple_get_item_idx_list;
+}
+
+std::pair<RedistributionOpList, std::vector<int64_t>> InferRedistributionOpList(const LayoutPyPtr &from_tensor_layout,
+                                                                                const LayoutPyPtr &to_tensor_layout,
+                                                                                const Shape &shape) {
+  auto from_tensor_layout_tuple = TransferCPPLayoutToPy(from_tensor_layout, shape);
+  auto to_tensor_layout_tuple = TransferCPPLayoutToPy(to_tensor_layout, shape);
+  auto op_list = python_adapter::CallPyFn(INFER_REDIST_OP_LIST_PY_FN_PATH, INFER_REDIST_OP_LIST_PY,
+                                          from_tensor_layout_tuple, to_tensor_layout_tuple);
+  auto [cpp_transform_op_list, tuple_get_item_idx_list] = TransferPyOpListToCPP(op_list);
+  auto new_tuple_get_item_idx_list =
+    TransAllConcatToAllGatherForIdxList(cpp_transform_op_list, tuple_get_item_idx_list);
+  TensorTransform::GetInstance()->TransAllConcatToAllGather(&cpp_transform_op_list);
+  auto redistribution_op_list =
+    TensorTransform::GetInstance()->ConstructRedistributionOpListByRedisOpList(cpp_transform_op_list);
+  return std::make_pair(redistribution_op_list, new_tuple_get_item_idx_list);
+}
+
+CNodePtr CreateRedistOp(const Operator &op, const CNodePtr &node, size_t index, const AnfNodePtr &pre_node,
+                        const FuncGraphPtr &func_graph, const std::string &instance_name, const std::string &param_name,
+                        const FuncGraphPtr &root, const TensorRedistributionPtr &tensor_redistribution) {
+  // insert new node before the node
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(func_graph);
+  FuncGraphManagerPtr manager = func_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  ScopePtr scope = node->scope();
+  MS_EXCEPTION_IF_NULL(scope);
+  std::vector<AnfNodePtr> node_input;
+
+  if (root && !param_name.empty()) {
+    node_input = CreateMirrorInput(root, op, pre_node, instance_name, param_name);
+  } else {
+    node_input = CreateInput(op, pre_node, instance_name, node);
+  }
+
+  CNodePtr new_node = func_graph->NewCNode(node_input);
+  MS_EXCEPTION_IF_NULL(new_node);
+  if (instance_name.find(SPLIT_SENS) == std::string::npos) {
+    new_node->set_in_forward_flag(true);  // mark forward flag
+  }
+  auto new_node_value = node_input[0]->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(new_node_value);
+  auto new_node_prim = new_node_value->value()->cast<PrimitivePtr>();
+  MS_EXCEPTION_IF_NULL(new_node_prim);
+  new_node_prim->set_instance_name(instance_name);
+  new_node_prim->set_attr("keep_value_node_input", MakeValue(true));
+  if (instance_name.find(NOT_RECOMPUTE) != std::string::npos) {
+    new_node_prim->set_attr("recompute", MakeValue(false));
+  } else if (instance_name.find(RECOMPUTE) != std::string::npos) {
+    new_node_prim->set_attr("recompute", MakeValue(true));
+  }
+
+  auto primitive = common::AnfAlgo::GetCNodePrimitive(new_node);
+  MS_EXCEPTION_IF_NULL(primitive);
+  if (node->HasPrimalAttr(SEGMENT)) {
+    primitive->AddAttr(SEGMENT, node->GetPrimalAttr(SEGMENT));
+    new_node->AddPrimalAttr(SEGMENT, node->GetPrimalAttr(SEGMENT));
+  }
+  if (node->HasPrimalAttr(MICRO)) {
+    new_node->AddPrimalAttr(MICRO, node->GetPrimalAttr(MICRO));
+  }
+  new_node->set_scope(scope);
+  node_input[0]->set_scope(scope);
+  if (instance_name.find(REDISTRIBUTION_OP) != std::string::npos) {
+    new_node->AddPrimalAttr(kPrimalAttrForwardCommNodeUniqueId, MakeValue<std::string>(new_node->UniqueId()));
+    if (node->HasPrimalAttr(MICRO)) {
+      new_node->AddPrimalAttr(MICRO, node->GetPrimalAttr(MICRO));
+    }
+  }
+  MS_LOG(INFO) << "Insert " << instance_name << " success";
+  return new_node;
+}
+
+static CNodePtr InsertMakeTuple(const AnfNodePtr &prev, uint64_t num, const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(prev);
+  MS_EXCEPTION_IF_NULL(func_graph);
+  ScopeGuard scope_guard(prev->scope());
+  std::vector<AnfNodePtr> make_tuple_inputs;
+  make_tuple_inputs.push_back(NewValueNode(prim::kPrimMakeTuple));
+  for (uint64_t i = 0; i < num; i++) {
+    std::vector<AnfNodePtr> tuple_get_item_inputs{NewValueNode(prim::kPrimTupleGetItem), prev,
+                                                  CreatInt64Imm(UlongToLong(i))};
+    auto tuple_get_item = func_graph->NewCNode(tuple_get_item_inputs);
+    MS_EXCEPTION_IF_NULL(tuple_get_item);
+    make_tuple_inputs.push_back(tuple_get_item);
+  }
+  auto make_tuple = func_graph->NewCNode(make_tuple_inputs);
+  MS_EXCEPTION_IF_NULL(make_tuple);
+  FuncGraphManagerPtr manager = func_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  return make_tuple;
+}
+
+CNodePtr InsertRedistributionOps(const CNodePtr &pre_node, const CNodePtr &next_node, const int64_t &pos,
+                                 const RedistributionOpList &redistribution_op_list,
+                                 const std::vector<int64_t> &tuple_get_item_idx_list) {
+  if (redistribution_op_list.first.empty()) {
+    return pre_node;
+  }
+  CNodePtr new_node = pre_node;
+  auto func_graph = next_node->func_graph();
+  for (size_t index = 0; index < (redistribution_op_list.first).size(); ++index) {
+    // Create new node
+    AnfNodePtr target_node = next_node->input(pos);
+    MS_EXCEPTION_IF_NULL(target_node);
+    // Create instance_name
+    auto op = (redistribution_op_list.first)[index];
+    std::string op_name = (redistribution_op_list.first)[index].first;
+    std::string instance_name_base = REDISTRIBUTION_OP;
+    std::string instance_name = instance_name_base + "_" + CreateInstanceName(pre_node, index) + op_name;
+    auto prim_out = GetCNodePrimitive(next_node);
+    auto prim_in = GetCNodePrimitive(pre_node);
+    if (prim_out != nullptr && prim_in != nullptr) {
+      auto prim_out_attr = prim_out->attrs();
+      auto prim_in_attr = prim_in->attrs();
+      std::string recompute_str = "";
+      if (prim_out_attr.find(RECOMPUTE_COMM_OP) != prim_out_attr.end()) {
+        recompute_str = GetValue<bool>(prim_out_attr[RECOMPUTE_COMM_OP]) ? RECOMPUTE : NOT_RECOMPUTE;
+      }
+      if (recompute_str.empty() && prim_in_attr.find(RECOMPUTE_COMM_OP) != prim_in_attr.end()) {
+        recompute_str = GetValue<bool>(prim_in_attr[RECOMPUTE_COMM_OP]) ? RECOMPUTE : NOT_RECOMPUTE;
+      }
+      instance_name = instance_name + "_" + recompute_str;
+    }
+    auto node_input = CreateInput(op, new_node, instance_name, next_node);
+    new_node = func_graph->NewCNode(node_input);
+    if ((redistribution_op_list.second)[index].first) {
+      new_node = InsertMakeTuple(new_node, (redistribution_op_list.second)[index].second, func_graph);
+    }
+    if (tuple_get_item_idx_list[index] != -1) {
+      std::vector<AnfNodePtr> tuple_get_item_inputs{NewValueNode(prim::kPrimTupleGetItem), new_node,
+                                                    CreatInt64Imm(tuple_get_item_idx_list[index])};
+      new_node = func_graph->NewCNode(tuple_get_item_inputs);
+    }
+  }
+  return new_node;
+}
+
+AnfNodePtr RedistributionFunc(const AbstractBasePtrList &abs_list, const AnfNodePtr &next_node) {
+  auto next_cnode = next_node->cast<CNodePtr>();
+  auto fg = next_cnode->func_graph();
+  auto next_tensor_layout = next_node->user_data<LayoutPy>("cell_shard");
+  auto all_inputs = next_cnode->inputs();
+  MS_EXCEPTION_IF_NULL(next_tensor_layout);
+  AnfNodePtrList new_inputs_list = {all_inputs.at(0)};
+  if (abs_list.size() != all_inputs.size() - 1) {
+    MS_LOG(EXCEPTION) << "The size of abstract list is not equal to the size of inputs list. abstract size: "
+                      << abs_list.size() << ", inputs size: " << all_inputs.size() - 1;
+  }
+  for (size_t i = 1; i < all_inputs.size(); ++i) {
+    auto input = all_inputs[i];
+    if (input->isa<CNode>()) {
+      auto pre_node = input->cast<CNodePtr>();
+      AbstractBasePtr abs = abs_list.at(i - 1);
+      MS_EXCEPTION_IF_NULL(abs);
+      auto from_tensor_layout = input->user_data<LayoutPy>("cell_shard");
+      if (from_tensor_layout == nullptr) {
+        MS_LOG(WARNING) << "The input node of " << pre_node->DebugString()
+                        << " has no tensor layout. Redistribution op will not be inserted.";
+        new_inputs_list.emplace_back(input);
+        continue;
+      }
+      BaseShapePtr base_shape_ptr = abs->GetShape();
+      Shape shape_value;
+      if (base_shape_ptr->isa<abstract::DynamicSequenceShape>()) {
+        shape_value = Shape{-1};
+      } else if (base_shape_ptr->isa<abstract::Shape>()) {
+        auto shape_ptr = dyn_cast<abstract::Shape>(base_shape_ptr);
+        MS_EXCEPTION_IF_NULL(shape_ptr);
+        shape_value = shape_ptr->shape();
+      } else if (base_shape_ptr->isa<abstract::NoShape>()) {
+        shape_value = Shape{};
+      } else {
+        MS_LOG_WITH_NODE(EXCEPTION, next_node)
+          << "RedistributionFunc: " << next_node->ToString() << " should be Tensor/Scalar, but got "
+          << base_shape_ptr->ToString() << "full name is " << next_node->fullname_with_scope();
+      }
+      auto [redist_op_list, tuple_get_item_idx_list] =
+        InferRedistributionOpList(from_tensor_layout, next_tensor_layout, shape_value);
+      auto redist_pre_node = InsertRedistributionOps(pre_node, next_cnode, i, redist_op_list, tuple_get_item_idx_list);
+      new_inputs_list.emplace_back(redist_pre_node);
+    } else {
+      new_inputs_list.emplace_back(input);
+    }
+  }
+  auto redist_cnode = fg->NewCNodeAfter(next_node, new_inputs_list);
+  return redist_cnode;
 }
 }  // namespace parallel
 }  // namespace mindspore

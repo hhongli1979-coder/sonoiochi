@@ -38,6 +38,8 @@ using ParamOutIndex = std::pair<AnfNodePtr, size_t>;
 // the first index is pos in next node's input
 // the second index is pos in tuple when the input is multi input node
 using PosPair = std::pair<int, size_t>;
+static constexpr auto kInLayout = "in_layout";
+static constexpr auto kOutLayout = "out_layout";
 
 bool IsDynamicShapeInput(const CNodePtr &node, const AnfNodePtr &input);
 // maybe the input value is dynamic for these ops
@@ -92,6 +94,7 @@ bool IsSomePrimitiveList(const CNodePtr &cnode, const std::set<string> &check_li
 bool IsParallelCareNode(const CNodePtr &cnode);
 bool IsAutoParallelCareNode(const CNodePtr &cnode);
 Shapes GetNodeShape(const AnfNodePtr &node);
+NewShapes GetNodeNewShape(const AnfNodePtr &node);
 bool IsSupportNewShapeBaseNode(const CNodePtr &node);
 bool CheckShardingPropagation();
 // Extract shape from anfnode
@@ -233,6 +236,7 @@ bool NeededHandleShardParam();
 bool IsCommunicateNode(const AnfNodePtr &node);
 bool StringToInt(std::string *str, int64_t *value);
 AnfNodePtr GetInputNodeBySkipDependAndUpdateState(const CNodePtr &cnode, size_t index);
+AnfNodePtr RedistributionFunc(const AbstractBasePtrList &abs_list, const AnfNodePtr &node);
 }  // namespace parallel
 }  // namespace mindspore
 

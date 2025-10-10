@@ -21,12 +21,15 @@
 #include <iomanip>
 #include <functional>
 #include <type_traits>
+#include <memory>
 #include <utility>
 #include <algorithm>
 #include <map>
+#include "mindapi/base/shape_vector.h"
 #include "mindapi/base/type_id.h"
 #include "abstract/abstract_value.h"
 #include "base/complex_storage.h"
+#include "mindspore/ccsrc/include/common/utils/layout_py.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
 #include "utils/system/env.h"
@@ -200,9 +203,17 @@ abstract::AbstractBasePtr Tensor::ToAbstract() {
   if (!IsSubType(dtype, kNumber) && !IsSubType(dtype, kString) && !IsSubType(dtype, kTensorType)) {
     MS_LOG(EXCEPTION) << "Expect tensor type kNumber or kString or kTensor but got: " << dtype->ToString() << ".";
   }
+  auto layout_py = tens->user_data<parallel::LayoutPy>("layout");
+  ShapeVector shape = tens->shape();
+  auto global_shape = tens->user_data<std::vector<int64_t>>("global_shape");
+  if (global_shape != nullptr) {
+    shape = *global_shape;
+    std::shared_ptr<std::vector<int64_t>> global_shape_nullptr = nullptr;
+    tens->set_user_data("global_shape", global_shape_nullptr);
+  }
   abstract::AbstractTensorPtr abs_tensor = nullptr;
   if (base_shape_ptr_ == nullptr) {
-    auto tensor_shape = tens->shape();
+    auto tensor_shape = shape;
     abs_tensor = std::make_shared<abstract::AbstractTensor>(dtype, tensor_shape);
   } else {
     abs_tensor = std::make_shared<abstract::AbstractTensor>(dtype, base_shape_ptr_);
@@ -214,6 +225,9 @@ abstract::AbstractBasePtr Tensor::ToAbstract() {
     abs_tensor = std::make_shared<abstract::AbstractRefTensor>(abs_tensor, ref_key);
   } else {
     abs_tensor->set_value(shared_from_base<Tensor>());
+  }
+  if (layout_py != nullptr) {
+    abs_tensor->set_user_data("layout", layout_py);
   }
   return abs_tensor;
 }

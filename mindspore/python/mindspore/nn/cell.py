@@ -61,6 +61,7 @@ from mindspore.parallel._utils import _init_auto_parallel_context, _clear_auto_p
 from mindspore._check_jit_forbidden_api import jit_forbidden_register
 from mindspore.common._register_for_recompute import recompute_registry
 from mindspore.common.jit_config import JitConfig
+from mindspore.parallel.shard import Layout
 
 
 _global_buffer_registration_hooks: Dict[int, Callable] = OrderedDict()
@@ -1404,6 +1405,29 @@ class Cell(Cell_):
             raise ValueError(f"The size of outputs and out_layout must be equal, but got 1 and "
                              f"{len(self.out_layout)}")
         return outputs.redistribute(self.out_layout[0])
+
+    @staticmethod
+    def _process_layout(layout_tuple):
+        if not isinstance(layout_tuple, tuple):
+            raise TypeError(f"Input layout must be tuple type, but got {type(layout_tuple)}")
+        device_matrix_list = []
+        tensor_map_list = []
+        rank_list_list = []
+        alias_name_list = []
+        for layout in layout_tuple:
+            if not isinstance(layout, Layout):
+                raise TypeError(f"Input layout must be Layout type, but got {type(layout)}")
+            layout_dict = layout.to_dict()
+            device_matrix = layout_dict["device_matrix"]
+            temp_tensor_map = layout_dict["tensor_map"]
+            # [[2, 3], 1] -> [[2, 3], [1]]
+            tensor_map = [tuple(map_value) if isinstance(map_value, (list, tuple)) else (map_value,) for map_value in
+                          temp_tensor_map]
+            device_matrix_list.append(tuple(device_matrix))
+            tensor_map_list.append(tuple(tensor_map))
+            rank_list_list.append(tuple(layout_dict["rank_list"]))
+            alias_name_list.append(tuple(layout_dict["alias_name"]))
+        return device_matrix_list, tensor_map_list, rank_list_list, alias_name_list
 
     def __call__(self, *args, **kwargs):
         # Run in Graph mode.

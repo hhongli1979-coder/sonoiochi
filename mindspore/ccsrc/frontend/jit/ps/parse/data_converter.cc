@@ -48,6 +48,8 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 #include "ir/func_graph_flag.h"
+#include "pybind11/pytypes.h"
+#include "frontend/parallel/step_parallel_utils.h"
 
 namespace mindspore {
 namespace parse {
@@ -594,6 +596,30 @@ ValuePtr ConvertCellObjToFuncGraph(const py::object &obj, const ValuePtrList &ar
 
   if (py::hasattr(obj, CELL_COMPILE_PHASE) && !py::getattr(obj, CELL_COMPILE_PHASE).is_none()) {
     SetAttrForCell(obj, CELL_COMPILE_PHASE, func_graph);
+  }
+
+  if (py::hasattr(obj, parallel::kInLayout) && !py::getattr(obj, parallel::kInLayout).is_none()) {
+    auto layout_py_obj_list = py::cast<py::tuple>(py::getattr(obj, parallel::kInLayout));
+    std::vector<ValuePtr> value_vec = {};
+    for (size_t i = 0; i < layout_py_obj_list.size(); ++i) {
+      auto in_layout_py = parallel::CastToLayoutPy(layout_py_obj_list[i]);
+      auto layout_py_value_ptr = parallel::LayoutPyToValuePtr(in_layout_py);
+      value_vec.push_back(layout_py_value_ptr);
+      MS_LOG(INFO) << "Input " << i << " tensor layout is set to cell, layout is " << layout_py_value_ptr->ToString();
+    }
+    func_graph->set_attr(parallel::kInLayout, std::make_shared<ValueTuple>(value_vec));
+  }
+
+  if (py::hasattr(obj, parallel::kOutLayout) && !py::getattr(obj, parallel::kOutLayout).is_none()) {
+    auto layout_py_obj_list = py::cast<py::tuple>(py::getattr(obj, parallel::kOutLayout));
+    std::vector<ValuePtr> value_vec = {};
+    for (size_t i = 0; i < layout_py_obj_list.size(); ++i) {
+      auto output_layout_py = parallel::CastToLayoutPy(layout_py_obj_list[i]);
+      auto layout_py_value_ptr = parallel::LayoutPyToValuePtr(output_layout_py);
+      value_vec.push_back(layout_py_value_ptr);
+      MS_LOG(INFO) << "Output " << i << " tensor layout is set to cell, layout is " << layout_py_value_ptr->ToString();
+    }
+    func_graph->set_attr(parallel::kOutLayout, std::make_shared<ValueTuple>(value_vec));
   }
 
   if (py::hasattr(obj, CELL_IN_STRATEGY)) {

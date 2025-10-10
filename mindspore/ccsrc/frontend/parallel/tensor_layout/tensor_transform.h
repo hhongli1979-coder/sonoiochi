@@ -43,6 +43,8 @@ class FRONTEND_EXPORT TensorTransform {
                                               const bool redist_opt, int64_t rank_id);
   RedistributionOpListPtr OptimizeTensorRedistributionOperatorList(
     const RedistributionOpListPtr &redistribution_op_list, const Shape &input_shape, int64_t virtual_rank = -1);
+  RedistributionOpList ConstructRedistributionOpListByRedisOpList(const std::vector<RedisOpPair> &transform_op_list);
+  Status TransAllConcatToAllGather(std::vector<RedisOpPair> *transform_op_list);
 
  private:
   TensorTransform();
@@ -74,7 +76,6 @@ class FRONTEND_EXPORT TensorTransform {
   std::vector<Shape> GetRedistributionOpShape(const Shape &ori_shape,
                                               const std::vector<RedisOpPair> &transform_op_list);
   Status TransAllGatherToAllConcat(std::vector<RedisOpPair> *transform_op_list);
-  Status TransAllConcatToAllGather(std::vector<RedisOpPair> *transform_op_list);
   Status TransStridedSliceToSlice(const Shape &input_shape, std::vector<RedisOpPair> *transform_op_list);
   Status TransSliceToStridedSlice(const Shape &input_shape, std::vector<RedisOpPair> *transform_op_list);
   Status ReorderAndMergeRedistributionOp(const Shape &input_shape, std::vector<RedisOpPair> *transform_op_list);
@@ -84,7 +85,6 @@ class FRONTEND_EXPORT TensorTransform {
   void OptimizeSlice(const Shape &input_shape, std::vector<RedisOpPair> *transform_op_list);
   void MergeAllConcat(std::vector<RedisOpPair> *transform_op_list);
   void MergeSlice(std::vector<RedisOpPair> *transform_op_list);
-  RedistributionOpList ConstructRedistributionOpListByRedisOpList(const std::vector<RedisOpPair> &transform_op_list);
   TensorRedistribution tensor_redistribution_;
 
  private:
