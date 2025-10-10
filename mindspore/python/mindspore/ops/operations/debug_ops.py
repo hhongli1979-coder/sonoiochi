@@ -304,7 +304,7 @@ class TensorDump(Primitive):
          [6. 7. 8. 9.]]
     """
     @prim_attr_register
-    def __init__(self, input_output='out'):
+    def __init__(self, input_output='out', flush=False):
         """Initialize TensorDump."""
         if security.enable_security():
             raise ValueError('The TensorDump is not supported, please without `-s on` and recompile source.')
@@ -312,6 +312,7 @@ class TensorDump(Primitive):
             raise ValueError(f"The 'input_output' argument should be one of ['in', 'out'], but got: {input_output}")
         self.add_prim_attr("side_effect_io", True)
         self.add_prim_attr("channel_name", "ms_tensor_dump")
+        self.add_prim_attr("flush", flush)
 
     def __call__(self, file, input_x):
         validator.check_value_type('file', file, [str], self.__class__.__name__)
