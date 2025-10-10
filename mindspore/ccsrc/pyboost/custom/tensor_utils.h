@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_EXTENSION_TENSOR_UTILS_H_
 #define MINDSPORE_CCSRC_EXTENSION_TENSOR_UTILS_H_
 #include <vector>
+#include "mindspore/core/include/ir/device_type.h"
 #include "pyboost/custom/tensor.h"
 
 namespace ms {
@@ -79,5 +80,17 @@ PYBOOST_API Tensor ones(const ShapeVector &shape, TypeId dtype = TypeId::kNumber
 ///
 /// \return A tensor filled with zeros.
 PYBOOST_API Tensor zeros(const ShapeVector &shape, TypeId dtype = TypeId::kNumberTypeFloat32);
+
+/// \brief Creates an empty tensor.
+///
+/// Constructs a tensor of the specified shape, where every element is initialized to `0`.
+///
+/// \param[in] type_id The data type of the tensor. Defaults to `TypeId::kNumberTypeFloat32`.
+/// \param[in] shape The shape of the tensor as a vector of integers.
+/// \param[in] device The device target of the tensor.
+///
+/// \return An empty tensor.
+PYBOOST_API Tensor empty(TypeId type_id, const ShapeVector &shape,
+                         mindspore::device::DeviceType device = mindspore::device::DeviceType::kNone);
 }  // namespace ms
 #endif  // MINDSPORE_CCSRC_EXTENSION_TENSOR_UTILS_H_
