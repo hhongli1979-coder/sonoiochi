@@ -44,7 +44,7 @@ const char kByteInjectFlag[] = "byte_inject";
 const char kLowInjectFlag[] = "low";
 
 void InjectByteError(const CNodePtr &cnode, const std::vector<KernelTensor *> &output_kernel_tensors,
-                     const DeviceContext *device_context_dir) {
+                     const DeviceContext *device_context_dis) {
   if (common::AnfAlgo::HasNodeAttr(kByteInjectFlag, cnode)) {
     auto inject_mode = common::AnfAlgo::GetNodeAttr<std::string>(cnode, kByteInjectFlag);
     auto stream_id = AnfAlgo::GetStreamId(cnode);
@@ -53,25 +53,55 @@ void InjectByteError(const CNodePtr &cnode, const std::vector<KernelTensor *> &o
     size_t inject_size = std::min(inject_data.size(), output->size());
     MS_LOG(WARNING) << "Inject error for Node: " << cnode->fullname_with_scope() << ", stream: " << stream_id
                     << ", mode: " << inject_mode << ", inject size: " << inject_size;
-    auto ascend_device_address = output->device_address();
 
+    auto ascend_device_address = output->device_address();
+    if (ascend_device_address == nullptr) {
+      MS_LOG(ERROR) << "Device address is null for Node: " << cnode->fullname_with_scope();
+      return;
+    }
+    MS_LOG(ERROR) << "output->size() = " << output->size();
+    size_t device_size = ascend_device_address->size();
+    auto myshape = ascend_device_address->GetShapeVector();
+    if (output->size() != device_size) {
+      MS_LOG(ERROR) << "Ascend Device address size != Tensor size, ascend_device_address->size() = "
+                    << ascend_device_address->size() << " , output_kernel_tensors[0]->size() = " << output->size();
+      return;
+    }
     device::DeviceContextKey cpu_device_key;
     cpu_device_key.device_type_ = device::DeviceType::kCPU;
     cpu_device_key.device_id_ = 0;
 
     auto host_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(cpu_device_key);
+    if (host_device_context == nullptr) {
+      MS_LOG(ERROR) << "Failed to create host device context";
+      return;
+    }
+    auto dis_device_res_manager = device_context_dis->device_res_manager_.get();
+    if (dis_device_res_manager == nullptr) {
+      MS_LOG(ERROR) << "Failed to dis host device resource manager(Ascend)";
+      return;
+    }
     auto host_device_res_manager = host_device_context->device_res_manager_.get();
-    auto target_format = FromStrToEnum(ascend_device_address->format());
-    auto host_addr = host_device_res_manager->CreateDeviceAddress(const_cast<char *>(inject_data.c_str()), inject_size,
-                                                                  ShapeVector(), target_format, kTypeUnknown, "CPU", 0);
-
+    if (host_device_res_manager == nullptr) {
+      MS_LOG(ERROR) << "Failed to get host device resource manager(CPU)";
+      return;
+    }
+    auto device_format_str = ascend_device_address->format();
+    Format device_format = mindspore::FromStrToEnum(device_format_str);
+    auto device_type = ascend_device_address->type_id();
+    std::vector<char> buffer(device_size, 0);
+    std::memcpy(buffer.data(), inject_data.c_str(), inject_size);
+    auto host_addr = host_device_res_manager->CreateDeviceAddress(buffer.data(), device_size, myshape, device_format,
+                                                                  device_type, "CPU", 0);
+    bool sync_ok = device_context_dis->device_res_manager_->SyncAllStreams();
+    if (!sync_ok) {
+      MS_LOG(ERROR) << "Sync stream error! The node input will be dumped";
+    }
     if (host_addr == nullptr) {
       MS_LOG(ERROR) << "Failed to create host device address";
       return;
     }
-
-    auto ret = host_device_res_manager->AsyncCopy(ascend_device_address, host_addr, stream_id, false);
-
+    auto ret = dis_device_res_manager->AsyncCopy(ascend_device_address, host_addr, stream_id, true);
     if (!ret) {
       MS_LOG(ERROR) << "Inject error failed for Node: " << cnode->fullname_with_scope();
     }
