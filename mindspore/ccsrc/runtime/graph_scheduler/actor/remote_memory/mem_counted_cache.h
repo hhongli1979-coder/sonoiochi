@@ -49,7 +49,7 @@ class MemCountedCache {
     return instance;
   }
 
-  void Init();
+  void SetCopyStreamId(size_t copy_out_stream_id, size_t copy_in_stream_id);
 
   void SetMaxMemSize(size_t max_mem) { max_mem_ = max_mem * kGBToByte; }
 

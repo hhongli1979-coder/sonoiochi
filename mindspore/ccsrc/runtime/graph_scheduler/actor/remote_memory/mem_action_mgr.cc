@@ -69,7 +69,6 @@ kernel::KernelTensorPtr MemActionMgr::InsertCopyDataTask(uint32_t src_stream_id,
   auto dst_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
     {GetDeviceNameByType(dst_ty), MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
   MS_EXCEPTION_IF_NULL(dst_ctx);
-  dst_ctx->Initialize();
   auto dst_addr = dst_ctx->device_res_manager_->CreateDeviceAddress();
   auto new_tensor = std::make_shared<kernel::KernelTensor>(dst_addr, kernel_tensor->GetShape(),
                                                            kernel_tensor->GetType(), nullptr, ShapeVector{});
@@ -80,10 +79,15 @@ kernel::KernelTensorPtr MemActionMgr::InsertCopyDataTask(uint32_t src_stream_id,
     MS_LOG(EXCEPTION) << "Allocat memory for copy data task failed, dst device: " << dst_ty;
   }
 
-  // Todo: launch copy task in stream id
-  if (!SyncCopy(dst_addr, src_addr, src_stream_id)) {
+  if (!AsyncCopy(dst_addr, src_addr, src_stream_id)) {
     MS_LOG(ERROR) << "Copy failed";
+  } else {
+    MS_LOG(ERROR) << "Launch success: " << new_tensor->ToString();
   }
+  auto src_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+    {GetDeviceNameByType(src_ty), MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+  MS_EXCEPTION_IF_NULL(src_ctx);
+  src_ctx->device_res_manager_->FreeMemory(src_addr.get());
   return new_tensor;
 }
 

@@ -1334,7 +1334,7 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<KernelTensor> *const con
     GraphCaptureManager::GetInstance().SetInReplay(need_replay_graph);
 
     if (!need_capture_graph && !need_replay_graph) {
-      MemUseAnalyzer::GetInstance().InitGraphInfo(this);
+      MemUseAnalyzer::GetInstance().InitGraphInfo(this, device_contexts_[0]);
       if (!LaunchAllKernels(context, is_high_perf_mode_ && IsHighPerfModeAtExec())) {
         MS_INTERNAL_EXCEPTION(RuntimeError)
           << "Launch kernels by execution order failed for graph: " << graph_->ToString();
@@ -1391,7 +1391,6 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<KernelTensor> *const con
 
   // Free input data for use trace memory (run by static shape) step.
   PostRun(context);
-  MemUseAnalyzer::GetInstance().ClearGraphInfo(this);
 }
 
 void SuperKernelActor::SendMemoryAllocReq(OpContext<KernelTensor> *const context) {

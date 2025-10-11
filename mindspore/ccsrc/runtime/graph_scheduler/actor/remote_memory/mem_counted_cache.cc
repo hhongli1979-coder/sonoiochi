@@ -25,10 +25,9 @@
 namespace mindspore {
 namespace runtime {
 
-void MemCountedCache::Init() {
-  // Todo: get stream id
-  to_host_stream_ = 2;
-  to_device_stream_ = 3;
+void MemCountedCache::SetCopyStreamId(size_t copy_out_stream_id, size_t copy_in_stream_id) {
+  to_host_stream_ = copy_out_stream_id;
+  to_device_stream_ = copy_in_stream_id;
 }
 
 size_t MemCountedCache::GetAvailableMemSize() {

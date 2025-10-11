@@ -1120,10 +1120,6 @@ void AscendKernelExecutor::DoStreamAssign(
     MS_LOG(INFO) << "Force single stream.";
   } else {
     AclStreamAssign::GetInstance().AssignStream(NOT_NULL(kernel_graph), mock_exec_order, res_manager_);
-    // Set CopyToDeviceStreamId and CopyToRemoteStreamId
-    auto copy_out_stream_id = AclStreamAssign::GetInstance().GetCopyOutDataStream();
-    auto copy_in_stream_id = AclStreamAssign::GetInstance().GetCopyInDataStream();
-    MS_LOG(ERROR) << "Copy data stream: " << copy_out_stream_id << " , " << copy_in_stream_id;
   }
 #ifdef ENABLE_DUMP_IR
   auto context_ptr = MsContext::GetInstance();
