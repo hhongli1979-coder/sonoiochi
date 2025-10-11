@@ -15,6 +15,7 @@
  */
 
 #include "tools/silent_detect/checksum/checksum.h"
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <vector>
@@ -25,6 +26,7 @@
 #include "runtime/hardware_abstract/stream/multi_stream_controller.h"
 #include "tools/silent_detect/checksum/checksum_kernel.h"
 #include "tools/silent_detect/checksum/checksum_mgr.h"
+#include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
 namespace checksum {
@@ -34,6 +36,48 @@ using tensor::TensorPtr;
 
 constexpr auto kMatMul = "MatMul";
 constexpr float kCheckSumThreshold = 1e-20;
+
+namespace test {
+const std::string high_inject_error(16, '\xF0');
+const std::string low_inject_error(16, '\x00');
+const char kByteInjectFlag[] = "byte_inject";
+const char kLowInjectFlag[] = "low";
+
+void InjectByteError(const CNodePtr &cnode, const std::vector<KernelTensor *> &output_kernel_tensors,
+                     const DeviceContext *device_context_dir) {
+  if (common::AnfAlgo::HasNodeAttr(kByteInjectFlag, cnode)) {
+    auto inject_mode = common::AnfAlgo::GetNodeAttr<std::string>(cnode, kByteInjectFlag);
+    auto stream_id = AnfAlgo::GetStreamId(cnode);
+    auto inject_data = (inject_mode == kLowInjectFlag) ? low_inject_error : high_inject_error;
+    auto output = output_kernel_tensors[0];
+    size_t inject_size = std::min(inject_data.size(), output->size());
+    MS_LOG(WARNING) << "Inject error for Node: " << cnode->fullname_with_scope() << ", stream: " << stream_id
+                    << ", mode: " << inject_mode << ", inject size: " << inject_size;
+    auto ascend_device_address = output->device_address();
+
+    device::DeviceContextKey cpu_device_key;
+    cpu_device_key.device_type_ = device::DeviceType::kCPU;
+    cpu_device_key.device_id_ = 0;
+
+    auto host_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(cpu_device_key);
+    auto host_device_res_manager = host_device_context->device_res_manager_.get();
+    auto target_format = FromStrToEnum(ascend_device_address->format());
+    auto host_addr = host_device_res_manager->CreateDeviceAddress(const_cast<char *>(inject_data.c_str()), inject_size,
+                                                                  ShapeVector(), target_format, kTypeUnknown, "CPU", 0);
+
+    if (host_addr == nullptr) {
+      MS_LOG(ERROR) << "Failed to create host device address";
+      return;
+    }
+
+    auto ret = host_device_res_manager->AsyncCopy(ascend_device_address, host_addr, stream_id, false);
+
+    if (!ret) {
+      MS_LOG(ERROR) << "Inject error failed for Node: " << cnode->fullname_with_scope();
+    }
+  }
+}
+}  // namespace test
 
 inline TensorPtr KernelTensor2Tensor(KernelTensorPtr kernel_tensor) {
   if (!kernel_tensor) {
@@ -128,6 +172,7 @@ void AscendCheckSum(const CNodePtr &cnode, const std::vector<KernelTensor *> &in
   }
   auto prim = GetCNodePrimitive(cnode);
   if (prim != nullptr && prim->name() == kMatMul) {
+    test::InjectByteError(cnode, output_kernel_tensors, device_context);
     CheckSumViaCallback(cnode, input_kernel_tensors, output_kernel_tensors, device_context);
   }
 }
