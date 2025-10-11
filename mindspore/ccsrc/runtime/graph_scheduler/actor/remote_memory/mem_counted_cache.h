@@ -82,7 +82,7 @@ class MemCountedCache {
   void ClearMCCInstance() {}
 
  private:
-  MemCountedCache(){};
+  MemCountedCache() {}
   size_t GetAvailableMemSize();
 
   void CleanExpiredDeviceTensors(size_t current_idx);
