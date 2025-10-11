@@ -38,7 +38,8 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "include/backend/debug/execute_order_tracker/execute_order_tracker.h"
-
+#include "runtime/graph_scheduler/actor/remote_memory/mem_counted_cache.h"
+#include "runtime/graph_scheduler/actor/remote_memory/mem_use_analyzer.h"
 namespace mindspore {
 namespace runtime {
 size_t SuperKernelActor::parallel_dispatch_num_ = 2;
@@ -1246,6 +1247,7 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<KernelTensor> *const con
     bool need_replay_graph = enable_capture_graph_ && GraphCaptureManager::GetInstance().HasCapturedGraph() &&
                              ActorDispatcher::enable_static_shape();
     if (!need_capture_graph && !need_replay_graph) {
+      MemUseAnalyzer::GetInstance().InitGraphInfo(this, device_contexts_[0]);
       if (!LaunchAllKernels(context, is_high_perf_mode_ && IsHighPerfModeAtExec())) {
         MS_INTERNAL_EXCEPTION(RuntimeError)
           << "Launch kernels by execution order failed for graph: " << graph_->ToString();

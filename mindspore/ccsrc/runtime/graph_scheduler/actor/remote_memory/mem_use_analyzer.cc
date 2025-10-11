@@ -1,0 +1,153 @@
+/**
+ * Copyright 2025 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "runtime/graph_scheduler/actor/remote_memory/mem_use_analyzer.h"
+
+#include "runtime/graph_scheduler/actor/remote_memory/mem_counted_cache.h"
+#include "runtime/device/res_manager/utils/utils.h"
+#include "runtime/device/res_manager/hal_res_manager.h"
+#include "runtime/graph_scheduler/pipeline/runtime_pipeline.h"
+
+namespace mindspore {
+namespace runtime {
+
+std::vector<std::pair<KernelTensorPtr, size_t>> MemUseAnalyzer::GetKernelTensorUserInfo(KernelRunner *kernel_actor,
+                                                                                        bool need_output) {
+  std::vector<std::pair<KernelTensorPtr, size_t>> kernel_users_info;
+  auto process_kernel_tensor = [this, &kernel_users_info](const KernelTensorPtr &kernel_tensor) {
+    if (kernel_tensor == nullptr) {
+      return;
+    }
+    auto iter = kernel_actor_info_.find(kernel_tensor);
+    if (iter == kernel_actor_info_.end()) {
+      // Constant value or param
+      return;
+    }
+    auto &user_lists = iter->second.second;
+    if (user_lists.empty()) {
+      kernel_users_info.emplace_back(kernel_tensor, SIZE_MAX);
+      return;
+    }
+    kernel_users_info.emplace_back(kernel_tensor, user_lists.front());
+    user_lists.pop();
+  };
+
+  if (need_output) {
+    for (const auto &output_kernel_tensor : kernel_actor->output_kernel_tensors()) {
+      process_kernel_tensor(output_kernel_tensor);
+    }
+  } else {
+    for (const auto &input_kernel_tensor : kernel_actor->input_kernel_tensors()) {
+      process_kernel_tensor(input_kernel_tensor);
+    }
+  }
+  return kernel_users_info;
+}
+
+void MemUseAnalyzer::UpdateCopyKernelTensors(const KernelTensorPtrPairList &kernel_tensors_pair) {
+  for (auto tensor_pair : kernel_tensors_pair) {
+    tensors_copy_map_[tensor_pair.first] = tensor_pair.second;
+  }
+}
+
+void MemUseAnalyzer::RefreshInputKernelTensors(KernelRunner *kernel_actor) {
+  auto input_kernel_tensors = kernel_actor->input_kernel_tensors();
+  for (size_t index = 0; index < input_kernel_tensors.size(); ++index) {
+    auto kernel_tensor = input_kernel_tensors[index];
+    auto iter = tensors_copy_map_.find(kernel_tensor);
+    if (iter == tensors_copy_map_.end()) {
+      continue;
+    }
+    auto new_kernel_tensor = kernel_tensor;
+    while (iter != tensors_copy_map_.end()) {
+      new_kernel_tensor = iter->second;
+      iter = tensors_copy_map_.find(new_kernel_tensor);
+    }
+    kernel_actor->SetInputDeviceTensor(new_kernel_tensor, index);
+  }
+}
+
+void MemUseAnalyzer::InitGraphInfo(SuperKernelActor *super_actor, const device::DeviceContext *device_context) {
+  const auto &kernel_actors = super_actor->kernel_actors();
+  // TODO: init not include param and const value, need consider param
+  for (size_t i = 0; i < kernel_actors.size(); ++i) {
+    const auto &kernel_actor = kernel_actors[i];
+    MS_LOG(ERROR) << "Process kernel: " << kernel_actor->kernel()->DebugString();
+    if (kernel_actor == nullptr) {
+      continue;
+    }
+    for (const auto &real_input : kernel_actor->input_kernel_tensors()) {
+      if (real_input == nullptr) {
+        continue;
+      }
+      auto iter = kernel_actor_info_.find(real_input);
+      if (iter == kernel_actor_info_.end()) {
+        MS_LOG(ERROR) << "Invalid input: " << real_input->ToString();
+        continue;
+      }
+      // TODO: use multi times, need remove repeat user idx
+      kernel_actor_info_[real_input].second.emplace(i);
+    }
+    for (const auto &real_output : kernel_actor->output_kernel_tensors()) {
+      if (real_output == nullptr) {
+        continue;
+      }
+      kernel_actor_info_[real_output] = {i, {}};
+    }
+  }
+  max_idx_ = kernel_actors.size();
+  MS_LOG(ERROR) << "GetDeviceType: " << device_context->GetDeviceType();
+  device_context->device_res_manager_->CreateStream(&copy_out_stream_id_);
+  device_context->device_res_manager_->CreateStream(&copy_in_stream_id_);
+  MemCountedCache::GetInstance().SetCopyStreamId(copy_out_stream_id_, copy_in_stream_id_);
+  MS_LOG(ERROR) << "Finish init graph info: " << kernel_actor_info_.size()
+                << " , copy out stream id: " << copy_out_stream_id_ << " , copy in stream id: " << copy_in_stream_id_;
+}
+
+void MemUseAnalyzer::LaunchTaskBefore(KernelRunner *kernel_actor, const device::DeviceContext *device_context) {
+  MS_LOG(ERROR) << "Start launch task before: " << kernel_actor->kernel()->DebugString();
+  RefreshInputKernelTensors(kernel_actor);
+  KernelTensorPtr real_output = kernel_actor->output_kernel_tensors()[0];
+  auto idx = kernel_actor_info_[real_output].first;
+  auto kernel_user_info = GetKernelTensorUserInfo(kernel_actor);
+  MemCountedCache::GetInstance().CheckInputsAvailable(idx, kernel_user_info, device_context);
+  MS_LOG(ERROR) << "Finish launch task before: " << kernel_actor->kernel()->DebugString();
+}
+
+void MemUseAnalyzer::LaunchTaskAfter(KernelRunner *kernel_actor, const device::DeviceContext *device_context) {
+  MS_LOG(ERROR) << "Start launch task after: " << kernel_actor->kernel()->DebugString();
+  auto cnode = kernel_actor->kernel();
+  auto stream_id = kernel_actor->get_stream();
+  KernelTensorPtr real_output = kernel_actor->output_kernel_tensors()[0];
+  auto idx = kernel_actor_info_[real_output].first;
+  auto kernel_users_info = GetKernelTensorUserInfo(kernel_actor, true);
+  auto kernel_tensors_pair =
+    MemCountedCache::GetInstance().ProcessOutput(device_context, stream_id, idx, kernel_users_info);
+  UpdateCopyKernelTensors(kernel_tensors_pair);
+  if (idx == max_idx_) {
+    ClearGraphInfo(device_context);
+  }
+  MS_LOG(ERROR) << "Finish launch task after: " << kernel_actor->kernel()->DebugString();
+}
+
+void MemUseAnalyzer::ClearGraphInfo(const device::DeviceContext *device_context) {
+  MS_LOG(ERROR) << "Clear graph info";
+  kernel_actor_info_.clear();
+  device_context->device_res_manager_->DestroyStream(copy_out_stream_id_);
+  device_context->device_res_manager_->DestroyStream(copy_in_stream_id_);
+}
+}  // namespace runtime
+}  // namespace mindspore
