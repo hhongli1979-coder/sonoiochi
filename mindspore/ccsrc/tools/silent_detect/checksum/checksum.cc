@@ -61,8 +61,9 @@ void InjectByteError(const CNodePtr &cnode, const std::vector<KernelTensor *> &o
 
     auto host_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(cpu_device_key);
     auto host_device_res_manager = host_device_context->device_res_manager_.get();
+    auto target_format = FromStrToEnum(ascend_device_address->format());
     auto host_addr = host_device_res_manager->CreateDeviceAddress(const_cast<char *>(inject_data.c_str()), inject_size,
-                                                                  ShapeVector(), Format(), kTypeUnknown, "CPU", 0);
+                                                                  ShapeVector(), target_format, kTypeUnknown, "CPU", 0);
 
     if (host_addr == nullptr) {
       MS_LOG(ERROR) << "Failed to create host device address";
