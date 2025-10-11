@@ -25,10 +25,9 @@
 namespace mindspore {
 namespace runtime {
 
-void MemCountedCache::Init() {
-  // Todo: get stream id
-  to_host_stream_ = 2;
-  to_device_stream_ = 3;
+void MemCountedCache::SetCopyStreamId(size_t copy_out_stream_id, size_t copy_in_stream_id) {
+  to_host_stream_ = copy_out_stream_id;
+  to_device_stream_ = copy_in_stream_id;
 }
 
 size_t MemCountedCache::GetAvailableMemSize() {
@@ -204,9 +203,11 @@ KernelTensorPtrPairList MemCountedCache::OffloadAndPrefetchTensors(size_t curren
     }
   }
   if (!device_to_host_actions.empty()) {
-    auto record_wait_before_action = std::make_shared<RemoteAction>(RemoteMemEventType::kRecordWaitPairEvent, nullptr, stream_id, to_host_stream_);
+    auto record_wait_before_action =
+      std::make_shared<RemoteAction>(RemoteMemEventType::kRecordWaitPairEvent, nullptr, stream_id, to_host_stream_);
     device_to_host_actions.insert(device_to_host_actions.begin(), record_wait_before_action);
-    auto record_wait_after_action = std::make_shared<RemoteAction>(RemoteMemEventType::kRecordWaitPairEvent, nullptr, to_host_stream_, stream_id);
+    auto record_wait_after_action =
+      std::make_shared<RemoteAction>(RemoteMemEventType::kRecordWaitPairEvent, nullptr, to_host_stream_, stream_id);
     device_to_host_actions.push_back(record_wait_after_action);
     auto offload_pairs = MemActionMgr::GetInstance().CreatRemoteEvents(device_to_host_actions, device_context);
     for (auto &pair : offload_pairs) {

@@ -57,10 +57,30 @@ std::vector<std::pair<KernelTensorPtr, size_t>> MemUseAnalyzer::GetKernelTensorU
   return kernel_users_info;
 }
 
-void MemUseAnalyzer::UpdateCopyKernelTensors(const KernelTensorPtrPairList &kernel_tensors_pair) {}
+void MemUseAnalyzer::UpdateCopyKernelTensors(const KernelTensorPtrPairList &kernel_tensors_pair) {
+  for (auto tensor_pair : kernel_tensors_pair) {
+    tensors_copy_map_[tensor_pair.first] = tensor_pair.second;
+  }
+}
 
-void MemUseAnalyzer::InitGraphInfo(SuperKernelActor *super_actor) {
-  super_actor_ = super_actor;
+void MemUseAnalyzer::RefreshInputKernelTensors(KernelRunner *kernel_actor) {
+  auto input_kernel_tensors = kernel_actor->input_kernel_tensors();
+  for (size_t index = 0; index < input_kernel_tensors.size(); ++index) {
+    auto kernel_tensor = input_kernel_tensors[index];
+    auto iter = tensors_copy_map_.find(kernel_tensor);
+    if (iter == tensors_copy_map_.end()) {
+      continue;
+    }
+    auto new_kernel_tensor = kernel_tensor;
+    while (iter != tensors_copy_map_.end()) {
+      new_kernel_tensor = iter->second;
+      iter = tensors_copy_map_.find(new_kernel_tensor);
+    }
+    kernel_actor->SetInputDeviceTensor(new_kernel_tensor, index);
+  }
+}
+
+void MemUseAnalyzer::InitGraphInfo(SuperKernelActor *super_actor, const device::DeviceContext *device_context) {
   const auto &kernel_actors = super_actor->kernel_actors();
   // TODO: init not include param and const value, need consider param
   for (size_t i = 0; i < kernel_actors.size(); ++i) {
@@ -88,12 +108,18 @@ void MemUseAnalyzer::InitGraphInfo(SuperKernelActor *super_actor) {
       kernel_actor_info_[real_output] = {i, {}};
     }
   }
-  MemCountedCache::GetInstance().Init();
-  MS_LOG(ERROR) << "Finish init graph info: " << kernel_actor_info_.size();
+  max_idx_ = kernel_actors.size();
+  MS_LOG(ERROR) << "GetDeviceType: " << device_context->GetDeviceType();
+  device_context->device_res_manager_->CreateStream(&copy_out_stream_id_);
+  device_context->device_res_manager_->CreateStream(&copy_in_stream_id_);
+  MemCountedCache::GetInstance().SetCopyStreamId(copy_out_stream_id_, copy_in_stream_id_);
+  MS_LOG(ERROR) << "Finish init graph info: " << kernel_actor_info_.size()
+                << " , copy out stream id: " << copy_out_stream_id_ << " , copy in stream id: " << copy_in_stream_id_;
 }
 
 void MemUseAnalyzer::LaunchTaskBefore(KernelRunner *kernel_actor, const device::DeviceContext *device_context) {
   MS_LOG(ERROR) << "Start launch task before: " << kernel_actor->kernel()->DebugString();
+  RefreshInputKernelTensors(kernel_actor);
   KernelTensorPtr real_output = kernel_actor->output_kernel_tensors()[0];
   auto idx = kernel_actor_info_[real_output].first;
   auto kernel_user_info = GetKernelTensorUserInfo(kernel_actor);
@@ -111,16 +137,17 @@ void MemUseAnalyzer::LaunchTaskAfter(KernelRunner *kernel_actor, const device::D
   auto kernel_tensors_pair =
     MemCountedCache::GetInstance().ProcessOutput(device_context, stream_id, idx, kernel_users_info);
   UpdateCopyKernelTensors(kernel_tensors_pair);
+  if (idx == max_idx_) {
+    ClearGraphInfo(device_context);
+  }
   MS_LOG(ERROR) << "Finish launch task after: " << kernel_actor->kernel()->DebugString();
 }
 
-void MemUseAnalyzer::ClearGraphInfo(SuperKernelActor *super_actor) {
-  // TODO: when call this function
-  // if (super_actor != super_actor_) {
-  //   MS_LOG(EXCEPTION) << "Unmatched super actor";
-  // }
-  // super_actor_ = nullptr;
-  // kernel_actor_info_.clear();
+void MemUseAnalyzer::ClearGraphInfo(const device::DeviceContext *device_context) {
+  MS_LOG(ERROR) << "Clear graph info";
+  kernel_actor_info_.clear();
+  device_context->device_res_manager_->DestroyStream(copy_out_stream_id_);
+  device_context->device_res_manager_->DestroyStream(copy_in_stream_id_);
 }
 }  // namespace runtime
 }  // namespace mindspore

@@ -40,23 +40,27 @@ class MemUseAnalyzer {
     return instance;
   }
 
-  void InitGraphInfo(SuperKernelActor *super_actor);
+  void InitGraphInfo(SuperKernelActor *super_actor, const device::DeviceContext *device_context);
 
   void LaunchTaskBefore(KernelRunner *kernel_actor, const device::DeviceContext *device_context);
 
   void LaunchTaskAfter(KernelRunner *kernel_actor, const device::DeviceContext *device_context);
 
-  void ClearGraphInfo(SuperKernelActor *super_actor);
+  void ClearGraphInfo(const device::DeviceContext *device_context);
 
  private:
-  MemUseAnalyzer() { MS_LOG(ERROR) << "MemUseAnalyzer init"; };
+  MemUseAnalyzer() {};
 
   std::vector<std::pair<KernelTensorPtr, size_t>> GetKernelTensorUserInfo(KernelRunner *kernel_actor,
                                                                           bool need_output = false);
   void UpdateCopyKernelTensors(const KernelTensorPtrPairList &kernel_tensors_pair);
+  void RefreshInputKernelTensors(KernelRunner *kernel_actor);
 
-  SuperKernelActor *super_actor_;
   std::unordered_map<KernelTensorPtr, std::pair<size_t, std::queue<size_t>>> kernel_actor_info_;
+  std::unordered_map<KernelTensorPtr, KernelTensorPtr> tensors_copy_map_;
+  size_t copy_out_stream_id_;
+  size_t copy_in_stream_id_;
+  size_t max_idx_;
 };
 
 }  // namespace runtime
