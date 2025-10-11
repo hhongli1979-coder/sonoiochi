@@ -41,7 +41,7 @@ size_t MemCountedCache::GetAvailableMemSize() {
   MS_EXCEPTION_IF_NULL(res_manager);
   // Todo
   size_t used_mem = res_manager->GetTotalUsedMemStatistics();
-  return used_mem;
+  return max_mem_ - used_mem;
 }
 
 std::vector<size_t> MemCountedCache::GetOverHorizonDeviceSize(size_t idx, size_t horizon) {
@@ -98,37 +98,26 @@ void MemCountedCache::CheckInputsAvailable(size_t idx,
   for (auto kernel_tensor_info : kernel_tensors) {
     KernelTensorPtr kernel_tensor = kernel_tensor_info.first;
     size_t next_use_idx = kernel_tensor_info.second;
-    auto it = copying_to_device_cache_.find(kernel_tensor);
-    if (it != copying_to_device_cache_.end()) {
-      KernelTensorPtr old_kernel_tensor = it->second;
-      auto it_host_cache =
-        std::find_if(host_cache_.begin(), host_cache_.end(),
-                     [&old_kernel_tensor](const TensorInfo &r) { return r.kernel_tensor == old_kernel_tensor; });
-      if (it_host_cache != host_cache_.end()) {
-        TensorInfo new_tensor_info(kernel_tensor, next_use_idx, false);
-        if (idx == next_use_idx) {
-          new_tensor_info.need_free = true;
-        }
-        host_cache_.erase(it_host_cache);
+    auto it = std::find_if(device_cache_.begin(), device_cache_.end(),
+                           [&kernel_tensor](const TensorInfo &info) { return info.kernel_tensor == kernel_tensor; });
+    if (it != device_cache_.end()) {
+      if (idx == next_use_idx) {
+        TensorInfo new_tensor_info(kernel_tensor, next_use_idx, true);
+        device_cache_.erase(it);
         device_cache_.insert(new_tensor_info);
       }
+    } else {
+      TensorInfo new_tensor_info(kernel_tensor, next_use_idx, false);
+      if (idx == next_use_idx) {
+        new_tensor_info.need_free = true;
+      }
+      device_cache_.insert(new_tensor_info);
       auto action = std::make_shared<RemoteAction>(RemoteMemEventType::kWaitEvent, kernel_tensor, to_device_stream_,
                                                    kernel_tensor->stream_id());
       action_list.emplace_back(action);
-    } else {
-      auto it_device_cache =
-        std::find_if(device_cache_.begin(), device_cache_.end(),
-                     [&kernel_tensor](const TensorInfo &r) { return r.kernel_tensor == kernel_tensor; });
-      if (it_device_cache != device_cache_.end()) {
-        TensorInfo new_tensor_info(kernel_tensor, next_use_idx, false);
-        if (idx == next_use_idx) {
-          new_tensor_info.need_free = true;
-        }
-        device_cache_.erase(it_device_cache);
-        device_cache_.insert(new_tensor_info);
-      }
     }
   }
+
   (void)MemActionMgr::GetInstance().CreatRemoteEvents(action_list, device_context);
 }
 
@@ -179,7 +168,6 @@ KernelTensorPtrPairList MemCountedCache::LoadAllWithinHorizon(size_t current_idx
   if (!host_to_device_actions.empty()) {
     kernel_tensor_pair_list = MemActionMgr::GetInstance().CreatRemoteEvents(host_to_device_actions, device_context);
     for (const auto &kernel_tensor_pair : kernel_tensor_pair_list) {
-      copying_to_device_cache_.emplace(kernel_tensor_pair.second, kernel_tensor_pair.first);
       UpdateTensorStatus(kernel_tensor_pair.first, RemoteMemEventType::kHostToDevice);
     }
   }
@@ -193,26 +181,34 @@ KernelTensorPtrPairList MemCountedCache::OffloadAndPrefetchTensors(size_t curren
   RemoteActionPtrList device_to_host_actions;
   RemoteActionPtrList host_to_device_actions;
   KernelTensorPtrPairList result;
-  size_t need_offload_size = need_load_size - available_mem + buffer_size_;
+  size_t need_offload_size = need_load_size - available_mem;
   size_t has_offload_size = 0;
+  std::vector<size_t> next_use_idx_list;
   for (auto it = device_cache_.rbegin(); it != device_cache_.rend(); ++it) {
     has_offload_size += it->kernel_tensor->GetSize();
     auto action = std::make_shared<RemoteAction>(RemoteMemEventType::kDeviceToHost, it->kernel_tensor, to_host_stream_);
     device_to_host_actions.emplace_back(action);
+    next_use_idx_list.emplace_back(it->next_use_idx);
     if (has_offload_size >= need_offload_size) {
       break;
     }
   }
+  // Todo when CopyToHost, how to insert wait event.
   if (!device_to_host_actions.empty()) {
-    auto record_wait_before_action = std::make_shared<RemoteAction>(RemoteMemEventType::kRecordWaitPairEvent, nullptr, stream_id, to_host_stream_);
+    auto record_wait_before_action =
+      std::make_shared<RemoteAction>(RemoteMemEventType::kRecordWaitPairEvent, nullptr, stream_id, to_host_stream_);
     device_to_host_actions.insert(device_to_host_actions.begin(), record_wait_before_action);
-    auto record_wait_after_action = std::make_shared<RemoteAction>(RemoteMemEventType::kRecordWaitPairEvent, nullptr, to_host_stream_, stream_id);
+    auto record_wait_after_action =
+      std::make_shared<RemoteAction>(RemoteMemEventType::kRecordWaitPairEvent, nullptr, to_host_stream_, stream_id);
     device_to_host_actions.push_back(record_wait_after_action);
     auto offload_pairs = MemActionMgr::GetInstance().CreatRemoteEvents(device_to_host_actions, device_context);
+    auto idx_it = next_use_idx_list.begin();
     for (auto &pair : offload_pairs) {
-      copying_to_host_cache_.emplace(pair.second, pair.first);
       result.emplace_back(pair);
       UpdateTensorStatus(pair.first, RemoteMemEventType::kDeviceToHost);
+      TensorInfo new_info(pair.second, *idx_it, false);
+      host_cache_.insert(new_info);
+      ++idx_it;
     }
   }
 
@@ -238,20 +234,20 @@ KernelTensorPtrPairList MemCountedCache::ProcessOutput(
     size_t load_size = need_load_sizes[i - 1];
     size_t max_offload_size = max_offload_sizes[i - 1];
 
-    if (load_size + buffer_size_ <= max_offload_size + available_mem) {
+    if (load_size <= max_offload_size + available_mem) {
       new_horizon = i;
       break;
     }
   }
 
   if (new_horizon == 0) {
-    // ToDo can't load
+    // ToDo can't load, need offload data?
     KernelTensorPtrPairList ret;
     return ret;
   }
 
   size_t total_load_size = need_load_sizes[new_horizon];
-  if (total_load_size + buffer_size_ < available_mem) {
+  if (total_load_size < available_mem) {
     return LoadAllWithinHorizon(idx, new_horizon, stream_id, device_context);
   }
 
@@ -260,34 +256,18 @@ KernelTensorPtrPairList MemCountedCache::ProcessOutput(
 
 void MemCountedCache::UpdateTensorStatus(const KernelTensorPtr &kernel_tensor, RemoteMemEventType event_type) {
   if (event_type == RemoteMemEventType::kDeviceToHost) {
-    auto it = copying_to_host_cache_.find(kernel_tensor);
-    if (it != copying_to_host_cache_.end()) {
-      auto old_kernel_tensor = it->second;
-      auto iter = std::find_if(device_cache_.begin(), device_cache_.end(), [&old_kernel_tensor](const TensorInfo &r) {
-        return r.kernel_tensor == old_kernel_tensor;
-      });
-      if (iter != device_cache_.end()) {
-        TensorInfo new_tensor_info(kernel_tensor, iter->next_use_idx, iter->need_free);
-        host_cache_.insert(new_tensor_info);
-        device_cache_.erase(iter);
-      }
-      copying_to_host_cache_.erase(kernel_tensor);
+    auto it = std::find_if(device_cache_.begin(), device_cache_.end(),
+                           [&kernel_tensor](const TensorInfo &info) { return info.kernel_tensor == kernel_tensor; });
+    if (it != device_cache_.end()) {
+      device_cache_.erase(it);
     }
   }
 
   if (event_type == RemoteMemEventType::kHostToDevice) {
-    auto it = copying_to_device_cache_.find(kernel_tensor);
-    if (it != copying_to_device_cache_.end()) {
-      auto old_kernel_tensor = it->second;
-      auto iter = std::find_if(host_cache_.begin(), host_cache_.end(), [&old_kernel_tensor](const TensorInfo &r) {
-        return r.kernel_tensor == old_kernel_tensor;
-      });
-      if (iter != host_cache_.end()) {
-        TensorInfo new_tensor_info(kernel_tensor, iter->next_use_idx, iter->need_free);
-        device_cache_.insert(new_tensor_info);
-        host_cache_.erase(iter);
-      }
-      copying_to_device_cache_.erase(kernel_tensor);
+    auto it = std::find_if(host_cache_.begin(), host_cache_.end(),
+                           [&kernel_tensor](const TensorInfo &info) { return info.kernel_tensor == kernel_tensor; });
+    if (it != host_cache_.end()) {
+      host_cache_.erase(it);
     }
   }
 }

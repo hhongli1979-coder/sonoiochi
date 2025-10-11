@@ -51,9 +51,7 @@ class MemCountedCache {
 
   void Init();
 
-  void SetMaxMemSize(size_t max_mem) { max_mem_ = max_mem; }
-
-  void SetBufferSize(size_t buffer_size) { buffer_size_ = buffer_size; }
+  void SetMaxMemSize(size_t max_mem) { max_mem_ = max_mem * kGBToByte; }
 
   // Check if all inputs in device, if not, insert Wait Events
   // Args:
@@ -97,15 +95,12 @@ class MemCountedCache {
   std::vector<size_t> GetInHorizonHostSize(size_t idx, size_t horizon);
 
   size_t max_mem_;
-  size_t buffer_size_;
 
   size_t to_host_stream_;
   size_t to_device_stream_;
 
   std::set<TensorInfo> device_cache_;
   std::set<TensorInfo> host_cache_;
-  std::unordered_map<KernelTensorPtr, KernelTensorPtr> copying_to_device_cache_;
-  std::unordered_map<KernelTensorPtr, KernelTensorPtr> copying_to_host_cache_;
 };
 
 }  // namespace runtime
