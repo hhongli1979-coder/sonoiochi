@@ -35,6 +35,7 @@ enum asdFftType {
   ASCEND_STFT_C2C = 0x20,
   ASCEND_STFT_C2R = 0x21,
   ASCEND_STFT_R2C = 0x22,
+  ASCEND_FFT_C2C_SEP = 0x30,
 };
 
 enum asdFftDirection {
@@ -68,7 +69,12 @@ typedef int (*_asdFftMakePlan1D)(asdFftHandle handle, int64_t fftXSize, asdFftTy
 typedef int (*_asdFftMakePlan2D)(asdFftHandle handle, int64_t fftXSize, int64_t fftYSize, asdFftType fftType,
                                  asdFftDirection direction, int64_t batch_size);
 
-using AsdFftExecFunc = int (*)(asdFftHandle handle, aclTensor *input, aclTensor *output);
+// Function signature for complex input output
+using AsdFftExecFuncIn1Out1 = int (*)(asdFftHandle handle, aclTensor *input, aclTensor *output);
+
+// Function signature for real number input and output
+using AsdFftExecFuncIn2Out2 = int (*)(asdFftHandle handle, aclTensor *real_in, aclTensor *imag_in, aclTensor *real_out,
+                                  aclTensor *imag_out);
 
 #define GET_API_FUNC(func_name) reinterpret_cast<_##func_name>(GetAsdSipApiFuncAddr(#func_name))
 
