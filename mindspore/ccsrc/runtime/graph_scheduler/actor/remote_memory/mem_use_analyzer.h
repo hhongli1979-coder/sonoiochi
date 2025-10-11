@@ -46,26 +46,10 @@ class MemUseAnalyzer {
 
   void LaunchTaskAfter(KernelRunner *kernel_actor, const device::DeviceContext *device_context);
 
-  size_t GetCopyToHostStreamId() { return copy_out_stream_id_; }
-
-  size_t GetCopyToDeviceStreamId() { return copy_in_stream_id_; }
-
-  void SetCopyToHostStreamId(size_t copy_out_stream_id) { copy_out_stream_id_ = copy_out_stream_id; }
-
-  void SetCopyToDeviceStreamId(size_t copy_in_stream_id) { copy_in_stream_id_ = copy_in_stream_id; }
-
-  device::CallbackFunc CopyDataCallBackFunc(const KernelTensorPtr &kernel_tensor) {
-    device::CallbackFunc callback_func = [kernel_tensor]() {
-      MemCountedCache::GetInstance().UpdateTensorStatus(kernel_tensor, RemoteMemEventType::kDeviceToHost);
-      MS_LOG(ERROR) << "I am finished";
-    };
-    return callback_func;
-  }
-
   void ClearGraphInfo(SuperKernelActor *super_actor);
 
  private:
-  MemUseAnalyzer() {};
+  MemUseAnalyzer() { MS_LOG(ERROR) << "MemUseAnalyzer init"; };
 
   std::vector<std::pair<KernelTensorPtr, size_t>> GetKernelTensorUserInfo(KernelRunner *kernel_actor,
                                                                           bool need_output = false);
@@ -73,10 +57,6 @@ class MemUseAnalyzer {
 
   SuperKernelActor *super_actor_;
   std::unordered_map<KernelTensorPtr, std::pair<size_t, std::queue<size_t>>> kernel_actor_info_;
-  // Stream id for CopyToHost
-  size_t copy_out_stream_id_ = SIZE_MAX;
-  // Stream id for CopyToDevice
-  size_t copy_in_stream_id_ = SIZE_MAX;
 };
 
 }  // namespace runtime

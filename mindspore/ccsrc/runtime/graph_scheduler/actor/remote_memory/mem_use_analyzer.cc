@@ -88,40 +88,30 @@ void MemUseAnalyzer::InitGraphInfo(SuperKernelActor *super_actor) {
       kernel_actor_info_[real_output] = {i, {}};
     }
   }
+  MemCountedCache::GetInstance().Init();
   MS_LOG(ERROR) << "Finish init graph info: " << kernel_actor_info_.size();
 }
 
 void MemUseAnalyzer::LaunchTaskBefore(KernelRunner *kernel_actor, const device::DeviceContext *device_context) {
+  MS_LOG(ERROR) << "Start launch task before: " << kernel_actor->kernel()->DebugString();
   KernelTensorPtr real_output = kernel_actor->output_kernel_tensors()[0];
   auto idx = kernel_actor_info_[real_output].first;
   auto kernel_user_info = GetKernelTensorUserInfo(kernel_actor);
-  // TODO: reset MCC buffer size
   MemCountedCache::GetInstance().CheckInputsAvailable(idx, kernel_user_info, device_context);
+  MS_LOG(ERROR) << "Finish launch task before: " << kernel_actor->kernel()->DebugString();
 }
 
 void MemUseAnalyzer::LaunchTaskAfter(KernelRunner *kernel_actor, const device::DeviceContext *device_context) {
+  MS_LOG(ERROR) << "Start launch task after: " << kernel_actor->kernel()->DebugString();
   auto cnode = kernel_actor->kernel();
   auto stream_id = kernel_actor->get_stream();
   KernelTensorPtr real_output = kernel_actor->output_kernel_tensors()[0];
   auto idx = kernel_actor_info_[real_output].first;
   auto kernel_users_info = GetKernelTensorUserInfo(kernel_actor, true);
-  std::function<void(void)> callback_func = [this, stream_id, kernel_users_info, device_context, cnode, idx]() {
-    MS_LOG(ERROR) << "Execute kernel after: " << cnode->DebugString() << " , idx: " << idx;
-    auto kernel_tensors_pair =
-      MemCountedCache::GetInstance().ProcessOutput(device_context, stream_id, idx, kernel_users_info);
-    UpdateCopyKernelTensors(kernel_tensors_pair);
-  };
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
-  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
-  MS_EXCEPTION_IF_NULL(res_manager);
-  auto callback_ret = res_manager->LaunchCallback(callback_func, stream_id, true);
-  if (!callback_ret) {
-    MS_LOG(ERROR) << "Async copy data callback launch fail.";
-  }
+  auto kernel_tensors_pair =
+    MemCountedCache::GetInstance().ProcessOutput(device_context, stream_id, idx, kernel_users_info);
+  UpdateCopyKernelTensors(kernel_tensors_pair);
+  MS_LOG(ERROR) << "Finish launch task after: " << kernel_actor->kernel()->DebugString();
 }
 
 void MemUseAnalyzer::ClearGraphInfo(SuperKernelActor *super_actor) {

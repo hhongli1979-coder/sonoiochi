@@ -26,8 +26,9 @@ namespace mindspore {
 namespace runtime {
 
 void MemCountedCache::Init() {
-  to_host_stream_ = MemUseAnalyzer::GetInstance().GetCopyToHostStreamId();
-  to_device_stream_ = MemUseAnalyzer::GetInstance().GetCopyToDeviceStreamId();
+  // Todo: get stream id
+  to_host_stream_ = 2;
+  to_device_stream_ = 3;
 }
 
 size_t MemCountedCache::GetAvailableMemSize() {
@@ -179,6 +180,7 @@ KernelTensorPtrPairList MemCountedCache::LoadAllWithinHorizon(size_t current_idx
     kernel_tensor_pair_list = MemActionMgr::GetInstance().CreatRemoteEvents(host_to_device_actions, device_context);
     for (const auto &kernel_tensor_pair : kernel_tensor_pair_list) {
       copying_to_device_cache_.emplace(kernel_tensor_pair.second, kernel_tensor_pair.first);
+      UpdateTensorStatus(kernel_tensor_pair.first, RemoteMemEventType::kHostToDevice);
     }
   }
   return kernel_tensor_pair_list;
@@ -195,44 +197,27 @@ KernelTensorPtrPairList MemCountedCache::OffloadAndPrefetchTensors(size_t curren
   size_t has_offload_size = 0;
   for (auto it = device_cache_.rbegin(); it != device_cache_.rend(); ++it) {
     has_offload_size += it->kernel_tensor->GetSize();
-    auto action = std::make_shared<RemoteAction>(RemoteMemEventType::kDeviceToHost, it->kernel_tensor, stream_id);
+    auto action = std::make_shared<RemoteAction>(RemoteMemEventType::kDeviceToHost, it->kernel_tensor, to_host_stream_);
     device_to_host_actions.emplace_back(action);
     if (has_offload_size >= need_offload_size) {
       break;
     }
   }
-  auto offload_pairs = MemActionMgr::GetInstance().CreatRemoteEvents(device_to_host_actions, device_context);
-  for (auto &pair : offload_pairs) {
-    copying_to_host_cache_.emplace(pair.second, pair.first);
-    result.emplace_back(pair);
-  }
-
-  auto record_wait_action =
-    std::make_shared<RemoteAction>(RemoteMemEventType::kRecordWaitPairEvent, nullptr, stream_id, to_device_stream_);
-  host_to_device_actions.emplace_back(record_wait_action);
-  for (auto it = host_cache_.begin(); it != host_cache_.end(); ++it) {
-    if (it->next_use_idx >= current_idx + horizon) {
-      break;
-    }
-    auto action =
-      std::make_shared<RemoteAction>(RemoteMemEventType::kHostToDevice, it->kernel_tensor, to_device_stream_);
-    host_to_device_actions.emplace_back(action);
-    auto record_action =
-      std::make_shared<RemoteAction>(RemoteMemEventType::kRecordEvent, it->kernel_tensor, to_device_stream_);
-    host_to_device_actions.emplace_back(record_action);
-  }
-
-  if (host_to_device_actions.size() == 1) {
-    host_to_device_actions.clear();
-  }
-  if (!host_to_device_actions.empty()) {
-    KernelTensorPtrPairList kernel_tensor_pair_list =
-      MemActionMgr::GetInstance().CreatRemoteEvents(host_to_device_actions, device_context);
-    for (const auto &kernel_tensor_pair : kernel_tensor_pair_list) {
-      copying_to_device_cache_.emplace(kernel_tensor_pair.second, kernel_tensor_pair.first);
-      result.emplace_back(kernel_tensor_pair);
+  if (!device_to_host_actions.empty()) {
+    auto record_wait_before_action = std::make_shared<RemoteAction>(RemoteMemEventType::kRecordWaitPairEvent, nullptr, stream_id, to_host_stream_);
+    device_to_host_actions.insert(device_to_host_actions.begin(), record_wait_before_action);
+    auto record_wait_after_action = std::make_shared<RemoteAction>(RemoteMemEventType::kRecordWaitPairEvent, nullptr, to_host_stream_, stream_id);
+    device_to_host_actions.push_back(record_wait_after_action);
+    auto offload_pairs = MemActionMgr::GetInstance().CreatRemoteEvents(device_to_host_actions, device_context);
+    for (auto &pair : offload_pairs) {
+      copying_to_host_cache_.emplace(pair.second, pair.first);
+      result.emplace_back(pair);
+      UpdateTensorStatus(pair.first, RemoteMemEventType::kDeviceToHost);
     }
   }
+
+  auto kernel_pairs = LoadAllWithinHorizon(current_idx, horizon, stream_id, device_context);
+  result.insert(result.end(), kernel_pairs.begin(), kernel_pairs.end());
 
   return result;
 }
