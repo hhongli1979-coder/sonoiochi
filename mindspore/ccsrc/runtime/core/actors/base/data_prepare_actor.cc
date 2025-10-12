@@ -119,7 +119,8 @@ bool TensorCopy(const DeviceAddressPtr &dst_device_address, const DeviceAddressP
   } else {
     copy_type = device::CopyType::kD2D;
   }
-  MS_LOG(WARNING) << "Make sure copy directly.";
+  MS_LOG(WARNING) << "Make sure copy directly from:" << src_device_address->ToString()
+                  << " to:" << dst_device_address->ToString();
   return device_context->device_res_manager_->CopyDirectly(
     dst_device_address->GetDevicePtr(), dst_device_address->GetSize(), src_device_address->GetDevicePtr(),
     src_device_address->GetSize(), copy_type);
