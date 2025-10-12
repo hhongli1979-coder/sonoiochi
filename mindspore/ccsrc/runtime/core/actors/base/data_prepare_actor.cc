@@ -29,6 +29,7 @@
 #include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "backend/common/device_address_utils.h"
 #include "runtime/core/graph_scheduler/base/scheduler_helper.h"
+#include "runtime/hardware_abstract/utils.h"
 #include "runtime/core/graph_executor/pipeline/runtime_pipeline.h"
 #include "runtime/core/graph_executor/kernel_capture/graph_capture_manager.h"
 #include "async/async.h"
@@ -191,11 +192,11 @@ bool TensorCopy(const DeviceAddressPtr &dst_device_address, const DeviceAddressP
   }
 
   device::CopyType copy_type = device::CopyType::kCopyTypeUnknown;
-  if (dst_device_address->GetDeviceType() == DeviceType::kAscend &&
-      src_device_address->GetDeviceType() == DeviceType::kCPU) {
+  if (dst_device_address->GetDeviceType() == device::DeviceType::kAscend &&
+      src_device_address->GetDeviceType() == device::DeviceType::kCPU) {
     copy_type = device::CopyType::kH2D;
-  } else if (dst_device_address->GetDeviceType() == DeviceType::kCPU &&
-             src_device_address->GetDeviceType() == DeviceType::kAscend) {
+  } else if (dst_device_address->GetDeviceType() == device::DeviceType::kCPU &&
+             src_device_address->GetDeviceType() == device::DeviceType::kAscend) {
     copy_type = device::CopyType::kD2H;
   } else {
     copy_type = device::CopyType::kD2D;
