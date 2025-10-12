@@ -785,12 +785,14 @@ TensorPtr DataPrepareActor::FetchInputTensor(const std::vector<TensorPtr> &tenso
 
 void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::vector<TensorPtr>> &input_tensors,
                                                        const VectorRef &args, OpContext<KernelTensor> *const context) {
+  auto start_time = GetTime();
   MS_LOG(INFO) << "Prepare store data, input tensor size: " << input_tensors.size() << ", arg size: " << args.size();
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, "PrepareStoreData", true);
   MS_EXCEPTION_IF_NULL(graph_compiler_info_);
   const auto &parser = graph_compiler_info_->control_node_parser_;
   MS_EXCEPTION_IF_NULL(parser);
   for (size_t i = 0; i < graph_compiler_info_->graphs_.size(); ++i) {
+    auto value_node_start_time = GetTime();
     const auto &graph = graph_compiler_info_->graphs_[i];
     const auto &device_context = graph_compiler_info_->device_contexts_[i];
 
@@ -820,6 +822,7 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
         }
       }
     }
+    auto parameter_start_time = GetTime();
     MS_LOG(ERROR) << "Prepare value node for graph:" << graph->ToString() << " cost:" << GetTime() - start_time;
     // Uce error restart do not need to prepare weights.
     if (UCEException::GetInstance().get_uce_flag()) {
@@ -848,8 +851,11 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
         PrepareDataForWeightNode(input_node, front_node, input_tensor, real_device_context, context);
       }
     }
+    MS_LOG(WARNING) << "for kernel graph:" << graph->ToString()
+                    << " prepare value node cost:" << parameter_start_time - value_node_start_time
+                    << " parameter cost:" << GetTime() - parameter_start_time;
   }
-
+  auto end_time = GetTime();
   if (UCEException::GetInstance().get_uce_flag()) {
     MS_LOG(INFO) << "Clear UCE state.";
     UCEException::GetInstance().clear_uce_error();
@@ -858,6 +864,8 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
   std::vector<TensorPtr> control_input = input_tensors.empty() ? std::vector<TensorPtr>() : input_tensors.back();
   PrepareDeviceTensorStoreForControlNode(parser, control_input, args, context);
   RaiseARFError(args);
+  MS_LOG(WARNING) << "PrepareDataForDeviceTensorStore cost:" << GetTime() - start_time
+                  << " graph cost:" << end_time - start_time;
 }
 
 void DataPrepareActor::RaiseARFError(const VectorRef &args) {
