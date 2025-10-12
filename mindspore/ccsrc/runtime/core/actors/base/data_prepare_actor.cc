@@ -203,6 +203,7 @@ bool TensorCopy(const DeviceAddressPtr &dst_device_address, const DeviceAddressP
   } else {
     copy_type = device::CopyType::kD2D;
   }
+  MS_LOG(WARNING) << "Make sure copy directly.";
   return device_context->device_res_manager_->CopyDirectly(
     dst_device_address->GetDevicePtr(), dst_device_address->GetSize(), src_device_address->GetDevicePtr(),
     src_device_address->GetSize(), copy_type);
@@ -819,7 +820,7 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
         }
       }
     }
-    MS_LOG(WARNING) << "Prepare value node for graph:" << graph->ToString() << " cost:" << GetTime() - start_time;
+    MS_LOG(ERROR) << "Prepare value node for graph:" << graph->ToString() << " cost:" << GetTime() - start_time;
     // Uce error restart do not need to prepare weights.
     if (UCEException::GetInstance().get_uce_flag()) {
       continue;
