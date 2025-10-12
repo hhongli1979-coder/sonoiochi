@@ -25,6 +25,7 @@
 
 #include "include/backend/kernel_graph.h"
 #include "include/common/utils/contract.h"
+#include "include/common/callback.h"
 #include "ir/device_address.h"
 
 using DeviceTensor = mindspore::device::DeviceAddress;

@@ -37,9 +37,6 @@ list(APPEND _TOOLS_SRC_LIST
     "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/utils.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/data_dump.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/common/csv_writer.cc"
-    "${CMAKE_CURRENT_SOURCE_DIR}/summary/summary.cc"
-    "${CMAKE_CURRENT_SOURCE_DIR}/summary/callbacks.cc"
-    "${CMAKE_CURRENT_SOURCE_DIR}/summary/event_writer.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/dump_control.cc"
     )
 
@@ -57,13 +54,6 @@ list(APPEND _TOOLS_SRC_LIST ${_DEVICE_STATISTIC_LIST})
 file(GLOB_RECURSE _ERROR_HANDLER_LIST "${CMAKE_CURRENT_SOURCE_DIR}/error_handler/*.cc")
 list(APPEND _TOOLS_SRC_LIST ${_ERROR_HANDLER_LIST})
 list(APPEND _TOOLS_SRC_LIST ${_SILENTCHECK_LIST})
-
-list(LENGTH _TOOLS_SRC_LIST debug_files_size)
-if(${debug_files_size} GREATER 0)
-  add_library(_mindspore_tools_obj OBJECT ${_TOOLS_SRC_LIST})
-  add_dependencies(_mindspore_tools_obj proto_input)
-endif()
-
 
 set(DEBUG_SUB_COMP
     dump
@@ -87,7 +77,11 @@ set_target_properties(mindspore_dump PROPERTIES INSTALL_RPATH $ORIGIN)
 
 set(_TOOLS_SRC_INDEPENDENT_LIST)
 list(APPEND _TOOLS_SRC_INDEPENDENT_LIST "${CMAKE_CURRENT_SOURCE_DIR}/callback.cc"
-                                        "${CMAKE_CURRENT_SOURCE_DIR}/debug_func.cc")
+                                        "${CMAKE_CURRENT_SOURCE_DIR}/debug_func.cc"
+                                        "${CMAKE_CURRENT_SOURCE_DIR}/summary/summary.cc"
+                                        "${CMAKE_CURRENT_SOURCE_DIR}/summary/callbacks.cc"
+                                        "${CMAKE_CURRENT_SOURCE_DIR}/summary/event_writer.cc"
+                                        )
 file(GLOB_RECURSE _TENSOR_DUMP_LIST "${CMAKE_CURRENT_SOURCE_DIR}/tensor_dump/*.cc")
 list(APPEND _TOOLS_SRC_INDEPENDENT_LIST ${_TENSOR_DUMP_LIST})
 
@@ -96,7 +90,9 @@ list(REMOVE_ITEM _ALL_SILENTDETECT_LIST ${_SILENTCHECK_LIST})
 set(_SILENTDETECT_LIST ${_ALL_SILENTDETECT_LIST})
 list(APPEND _TOOLS_SRC_INDEPENDENT_LIST ${_SILENTDETECT_LIST})
 
+list(APPEND _TOOLS_SRC_INDEPENDENT_LIST ${_TOOLS_SRC_LIST})
 add_library(mindspore_tools SHARED ${_TOOLS_SRC_INDEPENDENT_LIST})
+
 target_link_libraries(mindspore_tools PRIVATE mindspore_core mindspore_common proto_input
         mindspore_backend_common mindspore_dump mindspore_hardware_abstract mindspore_memory_pool)
 set_target_properties(mindspore_tools PROPERTIES INSTALL_RPATH $ORIGIN)

@@ -16,6 +16,10 @@
 
 #include "backend/ge_backend/ge_backend.h"
 
+#include <map>
+#include <string>
+#include <memory>
+#include <vector>
 #include <algorithm>
 #include <set>
 #include <utility>
@@ -42,7 +46,6 @@
 #include "backend/ge_backend/dump/hook_debugger.h"
 #include "backend/ge_backend/dump/deprecated_env.h"
 #endif
-#include "tools/summary/summary.h"
 #include "include/common/utils/callbacks.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "backend/ge_backend/graph_ir/utils.h"
@@ -633,7 +636,8 @@ BackendGraphId GEBackend::Build(const FuncGraphPtr &func_graph, const BackendJit
   }
 
   // Register a summary callback function, which is called in the final stages of summary.
-  debug::Summary::GetInstance().RegisterSummaryCallBackFunc();
+  constexpr char kRegisterSummaryCallBackFuncCallback[] = "RegisterSummaryCallBackFuncCallback";
+  callback::CommonCallback::GetInstance().GetCallback<void>(kRegisterSummaryCallBackFuncCallback)();
 
   // check if supported in ge_backend, and the compile_type
   auto compile_type = CheckGraph(func_graph);
@@ -1322,7 +1326,7 @@ void GEBackend::ConstructInputsRefMode(const KernelGraphPtr &func_graph, const V
   }
   // clear every step
   weights_need_reprepare_.clear();
-  // GEBackend is only cerated once in new backend.
+  // GEBackend is only created once in new backend.
   is_weight_init_.clear();
 }
 

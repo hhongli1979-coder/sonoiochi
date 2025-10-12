@@ -20,8 +20,8 @@
 #include <map>
 #include <string>
 
-#include "include/backend/debug/data_dump/dump_json_parser.h"
-#include "include/backend/debug/data_dump/dump_utils.h"
+#include "tools/data_dump/dump_json_parser.h"
+#include "tools/data_dump/dump_utils.h"
 #include "include/backend/visible.h"
 
 namespace mindspore {

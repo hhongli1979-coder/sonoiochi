@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "include/backend/debug/data_dump/dump_utils.h"
+#include "tools/data_dump/dump_utils.h"
 #include <dirent.h>
 #ifdef ENABLE_DEBUGGER
 #include <sys/stat.h>
@@ -23,10 +23,12 @@
 #include <stack>
 #include <queue>
 #include <algorithm>
-
+#include <functional>
+#include <string>
+#include <memory>
 #include "mindspore/core/include/ir/tensor_new.h"
 #include "utils/ms_context.h"
-#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "tools/data_dump/dump_json_parser.h"
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #include "include/backend/debug/tensor_data.h"
