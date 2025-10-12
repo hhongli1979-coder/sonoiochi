@@ -161,11 +161,13 @@ bool TensorCopy(const DeviceAddressPtr &dst_device_address, const DeviceAddressP
                 size_t stream_id) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  static bool is_sync_copy =
+  static bool is_disable_directly_copy =
     ((!ms_context->IsEnableInferBoost()) || runtime::IsDisableRuntimeConfig("tensor_sync_copy"));
-  if (is_sync_copy) {
+  if (is_disable_directly_copy) {
+    MS_LOG(WARNING) << "Disable copy directly.";
     return SyncCopy(dst_device_address, src_device_address, stream_id);
   }
+  MS_LOG(WARNING) << "Enable copy directly.";
   MS_EXCEPTION_IF_NULL(dst_device_address);
   MS_EXCEPTION_IF_NULL(src_device_address);
   static const std::set<std::string> basic_format = {kOpFormat_NCHW, kOpFormat_DEFAULT, kOpFormat_NCDHW, kOpFormat_ND};
