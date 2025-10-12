@@ -36,6 +36,7 @@
 #include "utils/log_adapter.h"
 #include "utils/ms_exception.h"
 #include "utils/llm_manager.h"
+#include "utils/profile.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/backend/common/ms_device_shape_transfer.h"
 #include "include/runtime/memory/mem_pool/mem_tracker.h"
@@ -672,6 +673,7 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
     MS_EXCEPTION_IF_NULL(graph);
     MS_LOG(DEBUG) << "prepare data for graph:" << graph->ToString();
     // Prepare the data of device tensor store(value nodes of graph).
+    auto start_time = GetTime();
     for (const auto &value_node : graph->graph_value_nodes()) {
       MS_EXCEPTION_IF_NULL(value_node);
       if (AnfAlgo::OutputAddrExist(value_node, 0)) {
@@ -694,7 +696,7 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
         }
       }
     }
-
+    MS_LOG(WARNING) << "Prepare value node for graph:" << graph->ToString() << " cost:" << GetTime() - start_time;
     // Uce error restart do not need to prepare weights.
     if (UCEException::GetInstance().get_uce_flag()) {
       continue;
