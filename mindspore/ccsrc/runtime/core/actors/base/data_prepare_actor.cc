@@ -199,7 +199,7 @@ void SyncWeightData(const TensorPtr &host_tensor, const KernelTensorPtr &kernel_
       host_shape = real_host_tensor->shape();
     }
     if (!skip_h2d && (!device_context->device_res_manager_->SyncAllStreams() ||
-                      !SyncCopy(device_tensor, real_host_tensor->device_address(), kDefaultStreamIndex))) {
+                      !TensorCopy(device_tensor, real_host_tensor->device_address(), kDefaultStreamIndex))) {
       std::string error_info = "SyncHostToDevice failed, node name: " + node->fullname_with_scope() +
                                ", host tensor size: " + std::to_string(host_tensor_size) +
                                ", host tensor type: " + std::to_string(static_cast<int>(host_tensor_type)) +
