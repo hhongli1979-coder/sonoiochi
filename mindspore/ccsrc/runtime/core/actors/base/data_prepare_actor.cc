@@ -1454,7 +1454,7 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
     MS_LOG(WARNING) << "Host tensor is empty for node:" << backend_node->DebugString();
     return;
   }
-
+  auto time_a = GetTime();
   auto node_kernel_tensor = AnfAlgo::GetOutputKernelTensor(backend_node, 0, false);
   MS_EXCEPTION_IF_NULL(node_kernel_tensor);
   auto device_tensor = node_kernel_tensor->device_address();
@@ -1469,6 +1469,7 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
     MS_LOG(DEBUG) << "Create device address:" << host_tensor_address->ToString() << " for host tensor:" << tensor.get()
                   << " for backend node:" << backend_node->DebugString() << " front node:" << front_node->DebugString();
   }
+  auto time_b = GetTime();
   auto host_kernel_tensor = node_kernel_tensor->CloneKernelTensor();
   host_kernel_tensor->set_device_address(host_tensor_address);
   MS_LOG(DEBUG) << "Create kernel tensor:" << host_kernel_tensor->ToString();
@@ -1536,6 +1537,7 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
   host_kernel_tensor->set_device_address(host_tensor_address);
   DeviceTensorStore::GetInstance().Insert(front_node.get(), host_kernel_tensor);
 
+  auto time_c = GetTime();
   // If the ptr of device tensor is not nullptr, it indicates that the device data has been prepared.
   if (is_need_sync || (!host_tensor_address->IsPtrValid())) {
     MS_LOG(INFO) << "Prepare device data for weight node:" << backend_node->DebugString()
@@ -1545,8 +1547,12 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
   }
   tensor->set_device_address(host_tensor_address);
 
+  auto time_d = GetTime();
   // Allocate another device memory and copy data from host tensor to another device(if exist).
   CopyDataFromDeviceTensorStore(front_node, backend_node, host_tensor_address, device_context, context);
+  MS_LOG(WARNING) << "Prepare for weight:" << backend_node->DebugString() << " cost:" << GetTime() - time_a
+                  << " time 1:" << time_b - time_a << " time 2:" << time_c - time_b << " time 3:" << time_d - time_c
+                  << " time 4:" << GetTime() - time_d;
 }
 
 void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeParserPtr &control_node_parser,
