@@ -253,6 +253,11 @@ void UnifyIR(const CNodePtr &cnode) {
     MS_LOG(INFO) << "Rename op from MakeTuple to RealMakeTuple for op " << cnode->fullname_with_scope()
                  << ", debug name:" << cnode->DebugString();
   }
+
+  // Set fake record_event_stream for users set StreamRecv, real record_event_stream will be set while stream_assign.
+  if (op_name == kStreamRecvOpName && cnode->HasAttr(kAttrStreamId)) {
+    common::AnfAlgo::SetNodeAttr(kAttrRecordEventStream, MakeValue(static_cast<uint32_t>(kDefaultStreamIndex)), cnode);
+  }
 }
 
 void DoUnifyMindIRPass(const FuncGraphPtr &graph, const std::shared_ptr<opt::GraphOptimizer> &optimizer) {
@@ -684,39 +689,57 @@ void MSBackendBase::ClearGraphBuildMember() {
   control_nodes_.clear();
 }
 
-void RecordStreamIdForCustomizedEvent(const CNodePtr &cnode, std::unordered_map<uint32_t, int64_t> &event_stream_map) {
-  auto name = common::AnfAlgo::GetCNodeName(cnode);
-  if (name != kStreamSendOpName) {
-    return;
-  }
+// void RecordStreamIdForUsersSetEvent(const CNodePtr &cnode, std::unordered_map<uint32_t, int64_t> &event_stream_map) {
+//   auto name = common::AnfAlgo::GetCNodeName(cnode);
+//   MS_LOG(INFO) << "+++shc+++ enter RecordStreamIdForUsersSetEvent for " << name;
+//   if (name != kStreamSendOpName) {
+//     return;
+//   }
 
-  auto event_id = common::AnfAlgo::GetNodeAttr<uint32_t>(cnode, kAttrEventId);
-  auto stream_id = common::AnfAlgo::GetNodeAttr<int64_t>(cnode, "stream_name");
-  event_stream_map[event_id] = stream_id;
+//   MS_LOG(INFO) << "+++shc+++ Begin event";
+//   auto event_id = common::AnfAlgo::GetNodeAttr<uint32_t>(cnode, kAttrEventId);
+//   MS_LOG(INFO) << "+++shc+++ End event";
+//   auto stream_id = GetValue<int64_t>(cnode->GetAttr(kAttrStreamId));
+//   MS_LOG(INFO) << "+++shc+++ End stream id";
+//   event_stream_map[event_id] = stream_id;
+// }
 
-  for (const auto &cnode : kernels) {
-    if (common::AnfAlgo::GetCNodeName(cnode) == kStreamRecvOpName) {
-      MS_LOG(INFO) << "+++shc+++ Enter kStreamRecvOpName, " << cnode->fullname_with_scope();
-      auto event_id = common::AnfAlgo::GetNodeAttr<uint32_t>(cnode, kAttrEventId);
-      MS_LOG(INFO) << "+++shc+++ event_id: " << event_id;
+// void AddRecordStreamIdForUsersSetEvent(const std::vector<AnfNodePtr> &all_nodes,
+//                                        std::unordered_map<uint32_t, int64_t> &event_stream_map) {
+//   MS_LOG(INFO) << "+++shc+++ Enter kStreamRecvOpName";
+//   for (auto &node : all_nodes) {
+//     if (!node->isa<CNode>()) {
+//       MS_LOG(INFO) << "+++shc+++ AddRecordStreamIdForUsersSetEvent::not cnode";
+//       continue;
+//     }
+//     const auto &cnode = node->cast<CNodePtr>();
+//     MS_EXCEPTION_IF_NULL(cnode);
 
-      auto map_iter = event_stream_map.find(event_id);
-      if (map_iter == event_stream_map.end()) {
-        // Only StreamRecv in graph, no StreamSend, skip.
-        MS_LOG(ERROR) << "StreamRecv cnode " << cnode->fullname_with_scope() << " has event_id " << event_id
-                      << ", which is not found in event_stream_map.";
-        continue;
-      }
+//     MS_LOG(INFO) << "+++shc+++ Enter kStreamRecvOpName, " << cnode->fullname_with_scope();
+//     auto name = common::AnfAlgo::GetCNodeName(cnode);
+//     if (name != kStreamRecvOpName) {
+//       continue;
+//     }
 
-      auto record_stream_id = map_iter->second;
-      MS_LOG(INFO) << "+++shc+++ record_stream_id: " << record_stream_id;
-      common::AnfAlgo::SetNodeAttr(kAttrRecordEventStream, MakeValue(record_stream_id), cnode);
-      MS_LOG(INFO) << "+++shc+++ SetNodeAttr kAttrRecordEventStream";
-      auto record_stream_id_get = GetValue<uint32_t>(cnode->GetAttr(kAttrRecordEventStream));
-      MS_LOG(INFO) << "+++shc+++ record_stream_id_get: " << record_stream_id_get;
-    }
-  }
-}
+//     auto event_id = common::AnfAlgo::GetNodeAttr<uint32_t>(cnode, kAttrEventId);
+//     MS_LOG(INFO) << "+++shc+++ event_id: " << event_id;
+
+//     auto map_iter = event_stream_map.find(event_id);
+//     if (map_iter == event_stream_map.end()) {
+//       // Only StreamRecv in graph, no StreamSend, skip.
+//       MS_LOG(WARNING) << "StreamRecv cnode " << cnode->fullname_with_scope() << " has event_id " << event_id
+//                       << ", which is not found in event_stream_map.";
+//       continue;
+//     }
+
+//     auto record_stream_id = map_iter->second;
+//     MS_LOG(INFO) << "+++shc+++ record_stream_id: " << record_stream_id;
+//     common::AnfAlgo::SetNodeAttr(kAttrRecordEventStream, MakeValue(static_cast<uint32_t>(record_stream_id)), cnode);
+//     MS_LOG(INFO) << "+++shc+++ SetNodeAttr kAttrRecordEventStream";
+//     auto record_stream_id_get = common::AnfAlgo::GetNodeAttr<uint32_t>(cnode, kAttrRecordEventStream);
+//     MS_LOG(INFO) << "+++shc+++ record_stream_id_get: " << record_stream_id_get;
+//   }
+// }
 
 void MSBackendBase::UnifyMindIR(const FuncGraphPtr &root_graph) const {
   MS_EXCEPTION_IF_NULL(root_graph);
@@ -735,6 +758,7 @@ void MSBackendBase::UnifyMindIR(const FuncGraphPtr &root_graph) const {
       }
     }
   }
+  // std::unordered_map<uint32_t, int64_t> event_stream_map;
   const auto &graphs = root_graph->manager()->func_graphs();
   for (const auto &graph : graphs) {
     MS_EXCEPTION_IF_NULL(graph);
@@ -754,6 +778,7 @@ void MSBackendBase::UnifyMindIR(const FuncGraphPtr &root_graph) const {
       const auto &cnode = node->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(cnode);
       UnifyIR(cnode);
+      // RecordStreamIdForUsersSetEvent(cnode, event_stream_map);
       for (auto &input : cnode->inputs()) {
         MS_EXCEPTION_IF_NULL(input);
         if (input->seen_ == seen || !input->isa<CNode>()) {
@@ -764,6 +789,24 @@ void MSBackendBase::UnifyMindIR(const FuncGraphPtr &root_graph) const {
       }
     }
   }
+
+  // // 打印容器大小
+  // std::cout << "+++shc+++ event_stream_map 包含 " << event_stream_map.size() << " 个元素：" << std::endl;
+
+  // // 遍历所有键值对并打印
+  // for (const auto &pair : event_stream_map) {
+  //   // first 是 uint32_t 类型的键，second 是 int64_t 类型的值
+  //   std::cout << "键: " << pair.first << ", 值: " << pair.second << std::endl;
+  // }
+
+  // const auto &all_graphs = root_graph->manager()->func_graphs();
+  // for (const auto &graph : all_graphs) {
+  //   MS_EXCEPTION_IF_NULL(graph);
+  //   AnfNodePtr return_node = graph->get_return();
+  //   MS_EXCEPTION_IF_NULL(return_node);
+  //   std::vector<AnfNodePtr> all_nodes = TopoSort(return_node);
+  //   AddRecordStreamIdForUsersSetEvent(all_nodes, event_stream_map);
+  // }
 
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto unify_mindir_pm = std::make_shared<opt::PassManager>("unify_mindir_pm");

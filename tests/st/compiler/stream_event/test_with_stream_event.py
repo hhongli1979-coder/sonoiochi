@@ -94,7 +94,6 @@ def test_with_event_no_return():
     print("out:", out)
 
 
-@pytest.mark.skip(reason='Not support yet')
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_with_event_record_multi_streams():
     """
