@@ -156,6 +156,126 @@ void SyncTensorData(const TensorPtr &host_tensor, const KernelTensorPtr &kernel_
   }
 }
 
+bool TensorCopy(const DeviceAddressPtr &dst_device_address, const DeviceAddressPtr &src_device_address,
+                size_t stream_id) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  static bool is_sync_copy =
+    ((!ms_context->IsEnableInferBoost()) || runtime::IsDisableRuntimeConfig("tensor_sync_copy"));
+  if (is_sync_copy) {
+    return SyncCopy(dst_device_address, src_device_address, stream_id);
+  }
+  MS_EXCEPTION_IF_NULL(dst_device_address);
+  MS_EXCEPTION_IF_NULL(src_device_address);
+  static const std::set<std::string> basic_format = {kOpFormat_NCHW, kOpFormat_DEFAULT, kOpFormat_NCDHW, kOpFormat_ND};
+  if (basic_format.find(dst_device_address->format()) == basic_format.end() &&
+      src_device_address->format() != dst_device_address->format()) {
+    return SyncCopy(dst_device_address, src_device_address, stream_id);
+  }
+
+  // Check type.
+  if (src_device_address->type_id() != dst_device_address->type_id()) {
+    return SyncCopy(dst_device_address, src_device_address, stream_id);
+  }
+  if (src_device_address->GetSize() != dst_device_address->GetSize() &&
+      dst_device_address->type_id() != kObjectTypeString) {
+    MS_LOG(WARNING) << "Invalid size for host to device copy, host device address:" << src_device_address->ToString()
+                    << " device address:" << dst_device_address->ToString();
+  }
+  auto device_address =
+    (dst_device_address->GetDeviceType() == device::DeviceType::kCPU ? src_device_address : dst_device_address);
+  const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+    {device_address->GetDeviceType(), device_address->device_id()});
+  if (device_context == nullptr || device_context->device_res_manager_ == nullptr) {
+    return SyncCopy(dst_device_address, src_device_address, stream_id);
+  }
+
+  device::CopyType copy_type = device::CopyType::kCopyTypeUnknown;
+  if (dst_device_address->GetDeviceType() == DeviceType::kAscend &&
+      src_device_address->GetDeviceType() == DeviceType::kCPU) {
+    copy_type = device::CopyType::kH2D;
+  } else if (dst_device_address->GetDeviceType() == DeviceType::kCPU &&
+             src_device_address->GetDeviceType() == DeviceType::kAscend) {
+    copy_type = device::CopyType::kD2H;
+  } else {
+    copy_type = device::CopyType::kD2D;
+  }
+  return device_context->device_res_manager_->CopyDirectly(
+    dst_device_address->GetDevicePtr(), dst_device_address->GetSize(), src_device_address->GetDevicePtr(),
+    src_device_address->GetSize(), copy_type);
+}
+
+void SyncTensorDataForTensor(const TensorPtr &host_tensor, const KernelTensorPtr &kernel_tensor, const AnfNodePtr &node,
+                             const DeviceContext *device_context, OpContext<KernelTensor> *const context,
+                             GraphExecutionStrategy strategy) {
+  MS_EXCEPTION_IF_NULL(host_tensor);
+  MS_EXCEPTION_IF_NULL(kernel_tensor);
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
+  MS_EXCEPTION_IF_NULL(context);
+  auto &device_tensor = kernel_tensor->device_address();
+  MS_EXCEPTION_IF_NULL(device_tensor);
+  const bool taken_over_by_swap_manager = IsDataTakenOverByMemOffload(device_context, device_tensor);
+  if (taken_over_by_swap_manager) {
+    MS_LOG(EXCEPTION) << "Offload parameter is not supported when optimize_input is false.";
+  }
+  bool need_alloc_memory = !taken_over_by_swap_manager && (device_tensor->GetPtr() == nullptr);
+  auto graph_str = (node->func_graph() == nullptr) ? "" : node->func_graph()->ToString();
+  auto mem_type = memory::mem_pool::MemType::kConstantValue;
+  if (need_alloc_memory) {
+    UpdateTracker("SyncTensorData", node, graph_str, mem_type, kernel_tensor);
+    if (!device_context->device_res_manager_->AllocateMemory(device_tensor.get(), kDefaultStreamIndex)) {
+      SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(strategy, *context, *device_context, node->fullname_with_scope(),
+                                                  device_tensor->GetSize());
+    }
+    static std::string name = "Alloc memory";
+    kernel_tensor->IncreaseNewRefCount(name);
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
+      MarkTensorAsOutput, "SyncTensorData", device::GetDeviceNameByType(device_tensor->GetDeviceType()),
+      device_tensor->GetPtr(), device_tensor->type_id(), device_tensor->GetShapeVector(),
+      device_tensor->GetTensorStorageInfo());
+    if (memory::mem_pool::IsNeedProfilieMemoryLog()) {
+      auto output_address = reinterpret_cast<std::uintptr_t>(device_tensor.get());
+      MS_LOG(WARNING) << "Need Profile Memory, alloc type: SyncTensorData, device address class ptr: " << output_address
+                      << ", node: " << node->fullname_with_scope() << ", graph: " << graph_str
+                      << ", device address size: " << device_tensor->GetSize()
+                      << ", device address addr: " << device_tensor->GetPtr();
+    }
+  }
+
+  auto get_tensor_by_index = [&host_tensor](size_t index) {
+    if (!host_tensor->isa<tensor::MapTensor>()) {
+      return host_tensor;
+    }
+    const auto &map_tensor = host_tensor->cast<tensor::MapTensorPtr>();
+    MS_EXCEPTION_IF_NULL(map_tensor);
+    switch (index) {
+      case kMapTensorKeyIndex:
+        return map_tensor->key_tensor();
+      case kMapTensorValueIndex:
+        return map_tensor->value_tensor();
+      case kMapTensorStatusIndex:
+        return map_tensor->status_tensor();
+      default:
+        MS_LOG(EXCEPTION) << "Invalid index:" << index << " for map tensor:" << host_tensor->ToString();
+    }
+  };
+
+  auto get_tensor_num = (host_tensor->isa<tensor::MapTensor>() ? kMapTensorNum : kNormalTensorNum);
+  for (size_t i = 0; i < get_tensor_num; ++i) {
+    const auto &real_host_tensor = get_tensor_by_index(i);
+    MS_EXCEPTION_IF_NULL(real_host_tensor);
+    // Copy data from host tensor to device.
+    if (!device_context->device_res_manager_->SyncAllStreams() ||
+        !TensorCopy(device_tensor, real_host_tensor->device_address(), kDefaultStreamIndex)) {
+      std::string error_info = "SyncHostToDevice failed, node name: " + node->fullname_with_scope() +
+                               ", device tensor size: " + std::to_string(device_tensor->GetSize());
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy, (*context), error_info);
+    }
+  }
+}
+
 void ValueTupleToValue(const ValuePtr &value, std::vector<ValuePtr> *const values) {
   MS_EXCEPTION_IF_NULL(value);
   MS_EXCEPTION_IF_NULL(values);
@@ -962,7 +1082,7 @@ void DataPrepareActor::PrepareDataForValueNodeTensor(const ValueNodePtr &node, c
     return;
   }
 
-  SyncTensorData(tensor, kernel_tensor, node, device_context, context, real_strategy_);
+  SyncTensorDataForTensor(tensor, kernel_tensor, node, device_context, context, real_strategy_);
   tensor->set_device_address(device_tensor);
   MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
     << "Prepare device data for value node: " << node->DebugString() << ", output index: " << 0
