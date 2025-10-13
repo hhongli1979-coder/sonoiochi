@@ -271,6 +271,7 @@ void AclStreamAssign::AssignStream(
   const NotNull<KernelGraphPtr> &kernel_graph,
   const std::vector<std::pair<CNodePtr, std::tuple<char, size_t, size_t, size_t>>> &mock_exec_order,
   DeviceResManager *device_res_manager) {
+  static std::map<int64_t, size_t> stream_map;  // usr stream id, create stream id
   auto kernels = kernel_graph->execution_order();
   if (kernels.empty()) {
     return;
