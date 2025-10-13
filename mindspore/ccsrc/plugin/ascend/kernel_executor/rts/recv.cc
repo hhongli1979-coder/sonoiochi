@@ -34,7 +34,9 @@ bool RecvKernel::Init(const AnfNodePtr &anf_node) {
     MS_LOG(INTERNAL_EXCEPTION) << "RecvKernel has no attr kAttrEventId";
   }
   event_id_ = GetValue<uint32_t>(primitive->GetAttr(kAttrEventId));
+  MS_LOG(INFO) << "+++shc+++ event_id_ done";
   record_stream_id_ = GetValue<uint32_t>(primitive->GetAttr(kAttrRecordEventStream));
+  MS_LOG(INFO) << "+++shc+++ record_stream_id_ done";
 
   if (common::AnfAlgo::HasNodeAttr(kAttrWaitEvent, anf_node->cast<CNodePtr>())) {
     event_ = reinterpret_cast<aclrtEvent>(GetValue<uintptr_t>(primitive->GetAttr(kAttrWaitEvent)));
@@ -43,8 +45,8 @@ bool RecvKernel::Init(const AnfNodePtr &anf_node) {
   return true;
 }
 
-bool RecvKernel::Launch(const std::vector<KernelTensor *> &, const std::vector<KernelTensor *> &,
-                        const std::vector<KernelTensor *> &, void *stream_ptr) {
+bool RecvKernel::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
+                        const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(event_);
   MS_EXCEPTION_IF_NULL(stream_ptr);
   auto status = CALL_ASCEND_API(aclrtStreamWaitEvent, stream_ptr, event_);

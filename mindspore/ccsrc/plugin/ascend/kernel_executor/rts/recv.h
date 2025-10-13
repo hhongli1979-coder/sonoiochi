@@ -29,8 +29,8 @@ class RecvKernel : public RtKernel {
   ~RecvKernel() override;
 
   bool Init(const AnfNodePtr &anf_node) override;
-  bool Launch(const std::vector<KernelTensor *> &, const std::vector<KernelTensor *> &,
-              const std::vector<KernelTensor *> &, void *stream_ptr) override;
+  bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
+              const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
 
  private:
   uint32_t event_id_{0};
