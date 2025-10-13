@@ -25,6 +25,7 @@
 #include <functional>
 #include "include/common/callback.h"
 #include "tools/error_handler/exit_handler.h"
+#include "tools/profiler/mstx/mstx_impl.h"
 #include "runtime/pipeline/pipeline.h"
 #include "utils/ms_exception.h"
 
@@ -35,6 +36,9 @@ using mindspore::tools::TFTWaitSem;
 bool Initialize() {
   // If this process participates in the cluster building, we need to initialize cluster context.
   PROF_START(distributed_cluster_init);
+  uint64_t communication_init_id = 0;
+  MSTX_START(communication_init_id, std::string("communication_init").c_str(), nullptr,
+             mindspore::profiler::MSTX_DOMAIN_SLOW_START);
   if (common::UseDynamicCluster()) {
     if (!InitializeCluster()) {
       MS_LOG(EXCEPTION)
@@ -73,6 +77,7 @@ bool Initialize() {
   }
 
   MsException::Instance().CheckException();
+  MSTX_END(communication_init_id, "slow_start");
   return true;
 }
 

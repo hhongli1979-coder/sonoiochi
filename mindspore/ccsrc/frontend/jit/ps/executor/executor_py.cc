@@ -31,6 +31,7 @@
 
 #include "tools/profiler/profiling.h"
 #include "tools/profiler/profiler.h"
+#include "tools/profiler/mstx/mstx_impl.h"
 
 #include "mindspore/ccsrc/utils/ir_dump/dump_proto.h"
 #include "include/common/utils/compile_cache_context.h"
@@ -559,6 +560,8 @@ bool ExecutorPy::Compile(const py::object &source, const py::tuple &args, const 
                           << "https://www.mindspore.cn/search?inputValue=Nested%20execution";
       }
       ProcessStatus::GetInstance().RecordStart(kCompiler);
+      uint64_t k_compiler_id = 0;
+      MSTX_START(k_compiler_id, kCompiler, nullptr, mindspore::profiler::MSTX_DOMAIN_SLOW_START);
       std::map<std::string, std::string> custom_info;
       custom_info["phase"] = py::cast<std::string>(phase);
       uint64_t start_time = profiler::GetClockSyscnt();
@@ -567,6 +570,7 @@ bool ExecutorPy::Compile(const py::object &source, const py::tuple &args, const 
       res = CompileInner(source, args, kwargs, phase);
       (void)profiler::CollectHostInfo(kCompiler, kCompiler, kCompiler, start_time, profiler::GetClockSyscnt(), 1,
                                       custom_info);
+      MSTX_END(k_compiler_id, "slow_start");
       ProcessStatus::GetInstance().RecordEnd();
       ProcessStatus::GetInstance().Print();
     },

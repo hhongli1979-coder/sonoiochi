@@ -753,6 +753,8 @@ class Model:
 
     def _exec_preprocess(self, is_train, dataset, dataset_sink_mode, sink_size=-1, epoch_num=1, dataset_helper=None):
         """Initializes dataset."""
+        from mindspore.profiler import mstx
+        range_id_model_exec_preprocess = mstx.range_start(message="model_exec_preprocess", domain="slow_start")
         if is_train:
             network = self._train_network
             phase = 'train'
@@ -779,7 +781,7 @@ class Model:
         network.set_train(is_train)
         network.phase = phase
         self._backbone_is_train = is_train
-
+        mstx.range_end(range_id=range_id_model_exec_preprocess, domain="slow_start")
         return dataset_helper, network
 
     def _check_network_mode(self, network, is_train):

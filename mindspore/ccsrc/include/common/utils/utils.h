@@ -36,6 +36,7 @@
 #include "include/common/utils/stream_util.h"
 #include "ir/dtype/type_id.h"
 #include "utils/log_adapter.h"
+#include "tools/profiler/mstx/mstx_impl.h"
 
 #include "ops_utils/op_constants.h"
 
@@ -401,8 +402,14 @@ static inline double GetCurrentUSec() {
   return static_cast<double>(tv_usec);
 }
 
-#define PROF_START(stage) double start_usec_##stage = mindspore::GetCurrentUSec()
+#define PROF_START(stage)                                  \
+  double start_usec_##stage = mindspore::GetCurrentUSec(); \
+  const char stage_name[] = #stage;                        \
+  uint64_t id_##stage = 0;                                 \
+  MSTX_START(id_##stage, stage_name, nullptr, mindspore::profiler::MSTX_DOMAIN_SLOW_START);
+
 #define PROF_END(stage)                                                                                        \
+  MSTX_END(id_##stage, mindspore::profiler::MSTX_DOMAIN_SLOW_START);                                           \
   do {                                                                                                         \
     double end_usec_##stage = mindspore::GetCurrentUSec();                                                     \
     std::ostringstream oss;                                                                                    \
