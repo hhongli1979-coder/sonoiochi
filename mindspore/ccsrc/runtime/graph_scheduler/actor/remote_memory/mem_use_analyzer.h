@@ -52,7 +52,8 @@ class MemUseAnalyzer {
   MemUseAnalyzer() {};
 
   std::vector<std::pair<KernelTensorPtr, size_t>> GetKernelTensorUserInfo(KernelRunner *kernel_actor,
-                                                                          bool need_output = false);
+                                                                          bool need_output = false,
+                                                                          bool need_pop_user = true);
   void UpdateCopyKernelTensors(const KernelTensorPtrPairList &kernel_tensors_pair);
   void RefreshInputKernelTensors(KernelRunner *kernel_actor);
 

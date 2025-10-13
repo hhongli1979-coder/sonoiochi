@@ -61,10 +61,13 @@ class MemCountedCache {
   // Check if all inputs in device, if not, insert Wait Events
   // Args:
   //  idx: Current execution index
-  //  kernel_tensors: inputs kernel tensors and next user idx(if equal to current execution idx, means this op is the
-  //  last user)
+  //  kernel_tensors: inputs kernel tensors and next user idx
   void CheckInputsAvailable(size_t idx, const std::vector<std::pair<KernelTensorPtr, size_t>> &kernel_tensors,
                             const device::DeviceContext *device_context);
+
+  KernelTensorPtrPairList CheckOutputsEnough(size_t idx,
+                                             const std::vector<std::pair<KernelTensorPtr, size_t>> &kernel_tensors,
+                                             const device::DeviceContext *device_context);
 
   // After finish execution, analyze D2H and H2D actions
   // Args:
