@@ -22,14 +22,14 @@
 #include <fstream>
 #include <mutex>
 #include "utils/ms_utils.h"
-#include "include/backend/visible.h"
+#include "tools/visible.h"
 #include "ir/dtype/type_id.h"
 
 namespace mindspore {
 class Debugger;
 class TensorData;
 
-class BACKEND_COMMON_EXPORT TensorStatDump {
+class TOOLS_EXPORT TensorStatDump {
  public:
   TensorStatDump(const std::string &op_type, const std::string &op_name, uint32_t task_id, uint32_t stream_id,
                  uint64_t timestamp, bool input, size_t slot, size_t tensor_loader_slot_);

@@ -20,6 +20,9 @@
 #include "tools/silent_detect/silent_detect_config_parser.h"
 #include "tools/tensor_dump/tensordump_utils.h"
 #include "tools/summary/summary.h"
+#include "tools/data_dump/dump_json_parser.h"
+#include "tools/data_dump/e2e_dump.h"
+#include "tools/data_dump/dump_utils.h"
 namespace mindspore {
 namespace tools {
 
@@ -37,5 +40,16 @@ REGISTER_COMMON_CALLBACK(IsSilentDetectEnable);
 REGISTER_COMMON_CALLBACK(RecurseSetSummaryNodesForAllGraphs);
 REGISTER_COMMON_CALLBACK(SummaryTensor);
 REGISTER_COMMON_CALLBACK(RegisterSummaryCallBackFunc);
+REGISTER_COMMON_CALLBACK(Parse);
+REGISTER_COMMON_CALLBACK(async_dump_enabled);
+REGISTER_COMMON_CALLBACK(e2e_dump_enabled);
+REGISTER_COMMON_CALLBACK(DumpJsonParserPath);
+REGISTER_COMMON_CALLBACK(GenerateDumpPath);
+REGISTER_COMMON_CALLBACK(CopyDumpJsonToDir);
+REGISTER_COMMON_CALLBACK(CopyMSCfgJsonToDir);
+REGISTER_COMMON_CALLBACK(Finalize);
+REGISTER_COMMON_CALLBACK(UpdateNeedDumpKernels);
+REGISTER_COMMON_CALLBACK(DumpJsonParserDumpToFile);
+REGISTER_COMMON_CALLBACK(InputNeedDump);
 }  // namespace tools
 }  // namespace mindspore

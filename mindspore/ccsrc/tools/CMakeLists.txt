@@ -10,8 +10,10 @@ if("${ENABLE_HIDDEN}" STREQUAL "OFF" AND NOT MSVC)
     string(REPLACE " -fvisibility=hidden" " -fvisibility=default" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 endif()
 
+set(_DATADUMP_SRC_LIST)
+
 if(ENABLE_DEBUGGER)
-    list(APPEND _TOOLS_SRC_LIST
+    list(APPEND _DATADUMP_SRC_LIST
         "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/debugger/debugger.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/debugger/proto_exporter.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/debugger/tensor_summary.cc"
@@ -20,7 +22,7 @@ if(ENABLE_DEBUGGER)
         "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/tensor_stat_dump.cc"
         )
 else()
-    list(APPEND _TOOLS_SRC_LIST
+    list(APPEND _DATADUMP_SRC_LIST
         "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/debugger/proto_exporter_stub.cc"
         )
 endif()
@@ -30,7 +32,7 @@ list(APPEND _TOOLS_SRC_LIST
         "${CMAKE_CURRENT_SOURCE_DIR}/execute_order_tracker/kernel_cache.cc"
     )
 
-list(APPEND _TOOLS_SRC_LIST
+list(APPEND _DATADUMP_SRC_LIST
     "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/cpu_e2e_dump.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/dump_json_parser.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/dump_utils.cc"
@@ -43,13 +45,13 @@ list(APPEND _TOOLS_SRC_LIST
 file(GLOB_RECURSE _SILENTCHECK_LIST "${CMAKE_CURRENT_SOURCE_DIR}/silent_detect/silent_check/*.cc")
 
 if(NOT CMAKE_SYSTEM_NAME MATCHES "Windows")
-    list(APPEND _TOOLS_SRC_LIST
+    list(APPEND _DATADUMP_SRC_LIST
         "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/e2e_dump.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/tensor_statistic.cc"
         )
     file(GLOB_RECURSE _DEVICE_STATISTIC_LIST "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/device_statistic/*.cc")
 endif()
-list(APPEND _TOOLS_SRC_LIST ${_DEVICE_STATISTIC_LIST})
+list(APPEND _DATADUMP_SRC_LIST ${_DEVICE_STATISTIC_LIST})
 
 file(GLOB_RECURSE _ERROR_HANDLER_LIST "${CMAKE_CURRENT_SOURCE_DIR}/error_handler/*.cc")
 list(APPEND _TOOLS_SRC_LIST ${_ERROR_HANDLER_LIST})
@@ -82,12 +84,13 @@ add_library(mindspore_dump SHARED ${DEBUG_SUB_OBJECTS_SRC})
 target_link_libraries(mindspore_dump PRIVATE mindspore_core proto_input)
 set_target_properties(mindspore_dump PROPERTIES INSTALL_RPATH $ORIGIN)
 
-set(_TOOLS_SRC_INDEPENDENT_LIST)
+file(GLOB_RECURSE _TOOLS_SRC_INDEPENDENT_LIST "${CMAKE_CURRENT_SOURCE_DIR}/summary/*.cc")
 list(APPEND _TOOLS_SRC_INDEPENDENT_LIST "${CMAKE_CURRENT_SOURCE_DIR}/callback.cc"
                                         "${CMAKE_CURRENT_SOURCE_DIR}/debug_func.cc"
-                                        "${CMAKE_CURRENT_SOURCE_DIR}/summary/summary.cc"
-                                        "${CMAKE_CURRENT_SOURCE_DIR}/summary/callbacks.cc"
-                                        "${CMAKE_CURRENT_SOURCE_DIR}/summary/event_writer.cc")
+                                        )
+
+list(APPEND _TOOLS_SRC_INDEPENDENT_LIST ${_DATADUMP_SRC_LIST})
+
 file(GLOB_RECURSE _TENSOR_DUMP_LIST "${CMAKE_CURRENT_SOURCE_DIR}/tensor_dump/*.cc")
 list(APPEND _TOOLS_SRC_INDEPENDENT_LIST ${_TENSOR_DUMP_LIST})
 

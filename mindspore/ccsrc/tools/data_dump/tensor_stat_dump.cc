@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "include/backend/debug/data_dump/tensor_stat_dump.h"
+#include "tools/data_dump/tensor_stat_dump.h"
 #include <map>
 #include "tools/data_dump/debug_services.h"
 #include "tools/data_dump/utils.h"

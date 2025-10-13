@@ -27,7 +27,7 @@
 #include "include/common/utils/parallel_context.h"
 #include "include/common/utils/scoped_long_running.h"
 #include "include/backend/distributed/constants.h"
-#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "tools/data_dump/dump_json_parser.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "plugin/ascend/res_manager/device_context_conf/op_debug_conf.h"
 #include "plugin/ascend/res_manager/device_context_conf/op_precision_conf.h"
@@ -189,8 +189,13 @@ void AscendDeviceContext::InitDump() const {
     MS_LOG(INFO) << "In the ge backend, dump is initialized at the same time as the backend.";
     return;
   }
-  auto &dump_parser = DumpJsonParser::GetInstance();
-  dump_parser.Parse();
+  constexpr char kParse[] = "Parse";
+  static auto Parse_callback = callback::CommonCallback::GetInstance().GetCallback<void>(kParse);
+  if (Parse_callback) {
+    Parse_callback();
+  } else {
+    MS_LOG(WARNING) << "Failed to get Parse, data dump function may not work.";
+  }
 }
 
 uint32_t AscendDeviceContext::GetDeviceCount() { return AscendHalManager::GetInstance().GetDeviceCount(); }
