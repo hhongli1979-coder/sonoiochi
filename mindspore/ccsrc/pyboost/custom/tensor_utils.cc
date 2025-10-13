@@ -51,4 +51,8 @@ Tensor ones(const ShapeVector &shape, TypeId dtype) {
 Tensor zeros(const ShapeVector &shape, TypeId dtype) {
   return Tensor(mindspore::kernel::pyboost::zeros(MakeI64Tuple(shape), MakeI64Value(dtype)));
 }
+
+Tensor empty(TypeId type_id, const ShapeVector &shape, mindspore::device::DeviceType device) {
+  return Tensor(mindspore::tensor::from_spec(type_id, shape, device));
+}
 }  // namespace ms

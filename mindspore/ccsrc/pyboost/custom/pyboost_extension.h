@@ -157,8 +157,9 @@ class PYBOOST_API PyboostRunner : public std::enable_shared_from_this<PyboostRun
   /**
    * @brief Constructs a PyboostRunner with the specified operation name.
    * @param op_name The name of the operation.
+   * @param device The device target, support "CPU", "Ascend" or "default" (which is set in global context).
    */
-  explicit PyboostRunner(const std::string &op_name);
+  explicit PyboostRunner(const std::string &op_name, const std::string &device = "default");
 
   /**
    * @brief Virtual destructor for PyboostRunner.

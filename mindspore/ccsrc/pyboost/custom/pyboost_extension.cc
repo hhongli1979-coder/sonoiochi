@@ -79,12 +79,20 @@ struct MemBlock {
 };
 using MemBlockPtr = std::shared_ptr<MemBlock>;
 
-mindspore::device::DeviceType GetDeviceTarget() { return mindspore::DeviceManagerConf::GetInstance()->device_type(); }
+mindspore::device::DeviceType GetDeviceTarget(const std::string &device) {
+  if (device == "CPU") {
+    return mindspore::device::DeviceType::kCPU;
+  }
+  if (device == "Ascend") {
+    return mindspore::device::DeviceType::kAscend;
+  }
+  return mindspore::DeviceManagerConf::GetInstance()->device_type();
+}
 }  // namespace inner
 
 namespace pynative {
-PyboostRunner::PyboostRunner(const std::string &op_name) : _op_name_(op_name) {
-  _device_context_ = mindspore::runtime::OpRunner::GetDeviceContext(inner::GetDeviceTarget());
+PyboostRunner::PyboostRunner(const std::string &op_name, const std::string &device) : _op_name_(op_name) {
+  _device_context_ = mindspore::runtime::OpRunner::GetDeviceContext(inner::GetDeviceTarget(device));
 }
 
 void PyboostRunner::Run(const std::vector<Tensor> &inputs, const std::vector<Tensor> &outputs) {
