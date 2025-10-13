@@ -35,7 +35,12 @@ struct TensorInfo {
   TensorInfo(const KernelTensorPtr &kernel_tensor, size_t next_use_idx, bool need_free)
       : kernel_tensor(kernel_tensor), next_use_idx(next_use_idx), need_free(need_free) {}
 
-  bool operator<(const TensorInfo &other) const { return next_use_idx < other.next_use_idx; }
+  bool operator<(const TensorInfo &other) const {
+    if (next_use_idx == other.next_use_idx) {
+      return kernel_tensor.get() < other.kernel_tensor.get();
+    }
+    return next_use_idx < other.next_use_idx;
+  }
 };
 
 class MemCountedCache {
