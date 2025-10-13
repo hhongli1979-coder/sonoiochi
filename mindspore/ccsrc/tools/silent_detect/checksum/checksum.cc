@@ -59,7 +59,6 @@ void InjectByteError(const CNodePtr &cnode, const std::vector<KernelTensor *> &o
       MS_LOG(ERROR) << "Device address is null for Node: " << cnode->fullname_with_scope();
       return;
     }
-    MS_LOG(ERROR) << "output->size() = " << output->size();
     size_t device_size = ascend_device_address->size();
     auto myshape = ascend_device_address->GetShapeVector();
     if (output->size() != device_size) {
