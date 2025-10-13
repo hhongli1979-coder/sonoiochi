@@ -22,6 +22,11 @@
 #include "ir/primitive.h"
 #include "infer/ops_func_impl/mul.h"
 #include "ops/test_ops.h"
+#include "ops/utils/general_infer_utils.h"
+#include "ir/tensor_new.h"
+#include "ops/test_value_utils.h"
+#include "abstract/ops/primitive_infer_map.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 
 namespace mindspore {
 namespace ops {
@@ -59,5 +64,67 @@ INSTANTIATE_TEST_CASE_P(
                   BroadcastOpParams{{-1, 1, 4}, kFloat32, {1, -1, 4}, kFloat32, {-1, -1, 4}, kFloat32},
                   BroadcastOpParams{{-1, 2, 3}, kFloat32, {2, -1, 3}, kFloat32, {2, 2, 3}, kFloat32},
                   BroadcastOpParams{{-2}, kFloat32, {2, 3}, kFloat32, {-2}, kFloat32}));
+
+struct MulInferValueParams {
+  tensor::TensorPtr x;
+  tensor::TensorPtr y;
+  tensor::TensorPtr out;
+  bool expect_throw{false};
+};
+
+class TestMulInferValue : public TestOps, public testing::WithParamInterface<MulInferValueParams> {};
+
+TEST_P(TestMulInferValue, infer_value_cases) {
+  const auto &param = GetParam();
+  ASSERT_NE(param.x, nullptr);
+  ASSERT_NE(param.y, nullptr);
+  auto x_abs = param.x->ToAbstract();
+  auto y_abs = param.y->ToAbstract();
+  auto primitive = std::make_shared<Primitive>("Mul");
+  ASSERT_NE(primitive, nullptr);
+
+  auto input_args = abstract::AbstractBasePtrList{x_abs, y_abs};
+  auto value_opt = abstract::InferValueByFuncImpl(primitive, input_args);
+  ASSERT_TRUE(value_opt.has_value());
+  auto infer_out = value_opt.value();
+  ASSERT_NE(infer_out, nullptr);
+  auto infer_tensor = infer_out->cast<tensor::TensorPtr>();
+  ASSERT_NE(infer_tensor, nullptr);
+  ASSERT_TRUE(infer_tensor->ValueEqual(*param.out));
+}
+
+static tensor::TensorPtr CreateTensorF32(const ShapeVector &shape, const std::vector<float> &vals) {
+  return CreateTensor<float>(kNumberTypeFloat32, shape, vals);
+}
+
+static tensor::TensorPtr CreateTensorF16(const ShapeVector &shape, const std::vector<float16> &vals) {
+  return CreateTensor<float16>(kNumberTypeFloat16, shape, vals);
+}
+
+static tensor::TensorPtr CreateTensorI32(const ShapeVector &shape, const std::vector<int32_t> &vals) {
+  return CreateTensor<int32_t>(kNumberTypeInt32, shape, vals);
+}
+
+// static tensor::TensorPtr CreateTensorBool(const ShapeVector &shape, const std::vector<bool> &vals) {
+//   return CreateTensor<bool>(kNumberTypeBool, shape, vals);
+// }
+
+INSTANTIATE_TEST_CASE_P(
+  TestMulInferValueGroup, TestMulInferValue,
+  testing::Values(
+    // same type
+    MulInferValueParams{CreateTensorF32({2}, {1.0, 2.0}), CreateTensorF32({2}, {3.0, 4.0}),
+                        CreateTensorF32({2}, {3.0, 8.0})},
+    MulInferValueParams{CreateTensorF16({2}, {float16(1.0), float16(2.0)}),
+                        CreateTensorF16({2}, {float16(3.0), float16(4.0)}),
+                        CreateTensorF16({2}, {float16(3.0), float16(8.0)})},
+    MulInferValueParams{CreateTensorI32({2}, {1, 2}), CreateTensorI32({2}, {3, 4}), CreateTensorI32({2}, {3, 8})},
+    // mixed type
+    MulInferValueParams{CreateTensorF32({2}, {1.0, 2.0}), CreateTensorI32({2}, {3, 4}),
+                        CreateTensorF32({2}, {3.0, 8.0})},
+    MulInferValueParams{CreateTensorF16({2}, {float16(1.0), float16(2.0)}), CreateTensorI32({2}, {3, 4}),
+                        CreateTensorF16({2}, {float16(3.0), float16(8.0)})},
+    MulInferValueParams{CreateTensorF32({2}, {1.0, 2.0}), CreateTensorF16({2}, {float16(3.0), float16(4.0)}),
+                        CreateTensorF32({2}, {3.0, 8.0})}));
 }  // namespace ops
 }  // namespace mindspore
