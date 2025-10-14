@@ -41,6 +41,10 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_u.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_v.h"
+#include "include/common/utils/compile_cache_context.h"
+#include "pipeline/jit/ps/compile_cache_manager.h"
+#include "pipeline/jit/ps/executor/graph_executor_py.h"
+#include "pipeline/jit/ps/executor/jit_executor_py.h"
 namespace mindspore {
 namespace ad {
 mindspore::HashMap<std::string, std::pair<FuncGraphPtr, FuncGraphPtr>> pass_grad_graph_;
@@ -391,60 +395,39 @@ bool IsViewInplaceAbs(const AbstractBasePtr &abs) {
 }
 }  // namespace
 
-std::pair<bool, FuncGraphPtr> GetBpropGraph(const pynative::GradParamPtr &grad_param) {
-  MS_EXCEPTION_IF_NULL(grad_param);
-  MS_EXCEPTION_IF_NULL(grad_param->op_grad_info);
-
-  FuncGraphPtr after_opt_fg = nullptr;
-  FuncGraphPtr forward_fg = nullptr;
-  BpropGeneratorPtr jit_adgrad_processer = nullptr;
-
-  // Determine if forward result is needed, eg: second grad for high grad no need
-  const bool need_forward_result = (grad_param->op_grad_info->out_value == nullptr);
-  // Determine if forward node reuse is needed, first grad for high grad is ir_grad, no need reuse forward node
-  const bool need_reuse_forward_node = need_forward_result && !grad_param->is_high_order;
-  grad_param->graph_cache_key = grad_param->graph_cache_key + (grad_param->is_high_order ? ".high_order" : "");
-  MS_LOG(INFO) << "Get Bprop from fprop, need forward result: " << need_forward_result
-               << " , need reuse forward node: " << need_reuse_forward_node
-               << " , is high order: " << grad_param->is_high_order << " , cache key: " << grad_param->graph_cache_key;
-
-  // 1. Check cache for existing graphs
-  const auto it = pass_grad_graph_.find(grad_param->graph_cache_key);
-  bool cache_hit = it != pass_grad_graph_.end();
-  if (cache_hit) {
-    MS_LOG(DEBUG) << "Get ad grad graph by cache, cache key: " << grad_param->graph_cache_key;
-    std::tie(forward_fg, after_opt_fg) = it->second;
+std::pair<FuncGraphPtr, pipeline::CompileCacheManagerPtr> GetCompileCacheResource(
+  const py::dict &weights, const std::string &extension, size_t compile_cache_id) {
+  pipeline::CompileCacheManagerPtr compile_cache_manager =
+    std::make_shared<pipeline::CompileCacheManager>(compile_cache_id);
+  compile_cache_manager->SetIdExtension(extension);
+  compile_cache_manager->InitParallelGroupCkptSaveFile();
+  const bool force_use_compile_cache = (common::GetEnv("MS_DEV_FORCE_USE_COMPILE_CACHE") == "1");
+  auto &context = CompileCacheContext::GetInstance();
+  auto jit_executor = pipeline::JitExecutorPy::GetInstance();
+  const py::list &compile_cache_dep_files = jit_executor->get_compile_cache_dep_files();
+  // When enabling compile cache, it is possible to enable it even without Python script.
+  if (force_use_compile_cache || compile_cache_dep_files.empty()) {
+    context.set_init_compile_cache(true);
+    MS_LOG(WARNING)
+      << "The env MS_DEV_FORCE_USE_COMPILE_CACHE has been set. It will force to use the compile cache without "
+         "checking whether the network has been changed. Please note the correctness.";
   } else {
-    // Generate backward graph and forward graph with reused cnode as output
-    jit_adgrad_processer = std::make_shared<BpropGenerator>(
-      BasicClone(grad_param->fg), grad_param->op_grad_info->input_abs, grad_param->op_grad_info->input_value,
-      grad_param->op_grad_info->out_abs, need_reuse_forward_node);
-
-    // Generating backward_graph
-    MS_LOG(INFO) << "Start generating brop graph.";
-    after_opt_fg = jit_adgrad_processer->GenerateBpropGraph();
-    MS_LOG(INFO) << "Start optimizing brop graph.";
-    pynative::CommonUtils::DumpGraphIR("opt_backward_before_opt.ir", after_opt_fg);
-    // Cache original bprop graph to do invalid view inplace dout check
-    if (after_opt_fg->has_flag(opt::irpass::kFlagNeedCheckViewInplaceDoutBprop)) {
-      auto check_invalid_dout_level = common::GetCompileConfig("CHECK_INVALID_VIEW_INPLACE_DOUT_LEVEL");
-      if (check_invalid_dout_level == "" || check_invalid_dout_level == opt::irpass::kCheckDoutLevelSceneOne) {
-        original_bprop_graph[grad_param->graph_cache_key] = BasicClone(after_opt_fg);
-      }
-      after_opt_fg->erase_flag(opt::irpass::kFlagNeedCheckViewInplaceDoutBprop);
+    MsProfileStatGuard stat_guard("InitCompileCache", "compile_cache", true);
+    if (!common::UseHostCollective()) {
+      context.set_init_compile_cache(true);
     }
-    after_opt_fg = OptimizeBpropGraph(after_opt_fg, grad_param);
-    pynative::CommonUtils::DumpGraphIR("opt_backward_after_opt.ir", after_opt_fg);
-    jit_adgrad_processer->EraseUnusedReuseCNode(after_opt_fg);
-    MS_LOG(INFO) << "Bprop graph generated successfully.";
-
-    // Generating forward_graph
-    MS_LOG(INFO) << "Start generating forward graph.";
-    forward_fg = jit_adgrad_processer->GenerateForwardGraph(grad_param->source_fg, grad_param->is_control_flow);
-    MS_LOG(INFO) << "Forward graph generated successfully.";
-    pynative::CommonUtils::DumpGraphIR("opt_forward.ir", forward_fg);
+    bool compile_cache_consistent = jit_executor->GetCompileCacheConsistent();
+    if (!compile_cache_consistent) {
+      MS_LOG(WARNING) << "Check the consistency of dependency files hash failed. Execute all the compilation actions.";
+      return std::make_pair(nullptr, compile_cache_manager);
+    }
   }
+  FuncGraphPtr func_graph = compile_cache_manager->GetCachedFuncGraph(nullptr, weights, "");
+  return std::make_pair(func_graph, compile_cache_manager);
+}
 
+VectorRef ExecuteForward(const pynative::GradParamPtr &grad_param, const FuncGraphPtr &forward_fg,
+                         const bool need_forward_result, const bool need_reuse_forward_node, const bool cache_hit) {
   // 2. Execute forward graph if needed
   // Prepare argument list for graph execution
   VectorRef arg_list;
@@ -479,6 +462,87 @@ std::pair<bool, FuncGraphPtr> GetBpropGraph(const pynative::GradParamPtr &grad_p
     forward_output_value = PyObjToValue(py_forward_result);
     grad_param->op_grad_info->out_value = forward_output_value;
   }
+  return arg_list;
+}
+
+std::pair<bool, FuncGraphPtr> GetBpropGraph(const pynative::GradParamPtr &grad_param) {
+  MS_EXCEPTION_IF_NULL(grad_param);
+  MS_EXCEPTION_IF_NULL(grad_param->op_grad_info);
+
+  FuncGraphPtr after_opt_fg = nullptr;
+  FuncGraphPtr forward_fg = nullptr;
+  BpropGeneratorPtr jit_adgrad_processer = nullptr;
+
+  // Determine if forward result is needed, eg: second grad for high grad no need
+  const bool need_forward_result = (grad_param->op_grad_info->out_value == nullptr);
+  // Determine if forward node reuse is needed, first grad for high grad is ir_grad, no need reuse forward node
+  const bool need_reuse_forward_node = need_forward_result && !grad_param->is_high_order;
+  grad_param->graph_cache_key = grad_param->graph_cache_key + (grad_param->is_high_order ? ".high_order" : "");
+  MS_LOG(INFO) << "Get Bprop from fprop, need forward result: " << need_forward_result
+               << " , need reuse forward node: " << need_reuse_forward_node
+               << " , is high order: " << grad_param->is_high_order << " , cache key: " << grad_param->graph_cache_key;
+
+  // 1. Check cache for existing graphs
+  const auto it = pass_grad_graph_.find(grad_param->graph_cache_key);
+  bool cache_hit = it != pass_grad_graph_.end();
+  pipeline::CompileCacheManagerPtr compile_cache_manager = nullptr;
+  pipeline::CompileCacheManagerPtr compile_cache_manager_forward = nullptr;
+  bool loaded = false;
+  if (CompileCacheEnable() && !cache_hit) {
+    auto graph_executor = pipeline::GraphExecutorPy::GetInstance();
+    const auto &weights = graph_executor->get_weights_values();
+    {
+      MsProfileStatGuard stat_guard("LoadCachedFuncGraph");
+      static size_t idx = 0;
+      auto pair = GetCompileCacheResource(weights, "grad", idx++);
+      after_opt_fg = pair.first;
+      compile_cache_manager = pair.second;
+    }
+    {
+      MsProfileStatGuard stat_guard("LoadCachedFuncGraph");
+      static size_t idx_forward = 0;
+      auto pair_forward = GetCompileCacheResource(weights, "grad_forward", idx_forward++);
+      forward_fg = pair_forward.first;
+      compile_cache_manager_forward = pair_forward.second;
+    }
+    loaded = after_opt_fg != nullptr && forward_fg != nullptr;
+  }
+  if (cache_hit) {
+    MS_LOG(DEBUG) << "Get ad grad graph by cache, cache key: " << grad_param->graph_cache_key;
+    std::tie(forward_fg, after_opt_fg) = it->second;
+  } else if (!loaded) {
+    // Generate backward graph and forward graph with reused cnode as output
+    jit_adgrad_processer = std::make_shared<BpropGenerator>(
+      BasicClone(grad_param->fg), grad_param->op_grad_info->input_abs, grad_param->op_grad_info->input_value,
+      grad_param->op_grad_info->out_abs, need_reuse_forward_node);
+    // Generating backward_graph
+    MS_LOG(INFO) << "Start generating brop graph.";
+    after_opt_fg = jit_adgrad_processer->GenerateBpropGraph();
+    MS_LOG(INFO) << "Start optimizing brop graph.";
+    pynative::CommonUtils::DumpGraphIR("opt_backward_before_opt.ir", after_opt_fg);
+    // Cache original bprop graph to do invalid view inplace dout check
+    if (after_opt_fg->has_flag(opt::irpass::kFlagNeedCheckViewInplaceDoutBprop)) {
+      auto check_invalid_dout_level = common::GetCompileConfig("CHECK_INVALID_VIEW_INPLACE_DOUT_LEVEL");
+      if (check_invalid_dout_level == "" || check_invalid_dout_level == opt::irpass::kCheckDoutLevelSceneOne) {
+        original_bprop_graph[grad_param->graph_cache_key] = BasicClone(after_opt_fg);
+      }
+      after_opt_fg->erase_flag(opt::irpass::kFlagNeedCheckViewInplaceDoutBprop);
+    }
+    after_opt_fg = OptimizeBpropGraph(after_opt_fg, grad_param);
+    pynative::CommonUtils::DumpGraphIR("opt_backward_after_opt.ir", after_opt_fg);
+    jit_adgrad_processer->EraseUnusedReuseCNode(after_opt_fg);
+    MS_LOG(INFO) << "Bprop graph generated successfully.";
+
+    // Generating forward_graph
+    MS_LOG(INFO) << "Start generating forward graph.";
+    forward_fg = jit_adgrad_processer->GenerateForwardGraph(grad_param->source_fg, grad_param->is_control_flow);
+    MS_LOG(INFO) << "Forward graph generated successfully.";
+    pynative::CommonUtils::DumpGraphIR("opt_forward.ir", forward_fg);
+  }
+
+  VectorRef arg_list = ExecuteForward(grad_param, forward_fg, need_forward_result, need_reuse_forward_node, cache_hit);
+  ValuePtr forward_output_value = grad_param->op_grad_info->out_value;
+  AbstractBasePtr origin_forward_output_abs = grad_param->op_grad_info->out_abs;
 
   // 3. Update grad_param info about forward output value
   grad_param->args = arg_list;
@@ -493,8 +557,20 @@ std::pair<bool, FuncGraphPtr> GetBpropGraph(const pynative::GradParamPtr &grad_p
 
   // 4. Store forward_graph and bprop
   if (!cache_hit) {
-    jit_adgrad_processer->SetForwardOutputAbs(grad_param->op_grad_info->out_abs, after_opt_fg);
-    pynative::CommonUtils::DumpGraphIR("opt_backward.ir", after_opt_fg);
+    if (!CompileCacheEnable() || !loaded) {
+      jit_adgrad_processer->SetForwardOutputAbs(grad_param->op_grad_info->out_abs, after_opt_fg);
+      pynative::CommonUtils::DumpGraphIR("opt_backward.ir", after_opt_fg);
+    }
+    if (CompileCacheEnable() && !loaded) {
+      {
+        MsProfileStatGuard stat_guard("SaveCacheFuncGraph", "compile_cache", true);
+        compile_cache_manager->CacheFuncGraph(after_opt_fg, nullptr, false);
+      }
+      {
+        MsProfileStatGuard stat_guard("SaveCacheFuncGraph", "compile_cache", true);
+        compile_cache_manager_forward->CacheFuncGraph(forward_fg, nullptr, false);
+      }
+    }
     if (grad_param->is_jit_graph) {
       pass_grad_graph_[grad_param->graph_cache_key] = {forward_fg, after_opt_fg};
     }
@@ -509,6 +585,7 @@ void ClearGradCache() {
   check_invalid_dout_bprop_graph.clear();
   origin_grad_graph_.clear();
   filtered_grad_graph.clear();
+  CompileCacheContext::GetInstance().Clear();
 }
 
 void CheckBpropGraphHasInvalidDout(const std::string &cache_key, const std::vector<bool> &need_grads) {
