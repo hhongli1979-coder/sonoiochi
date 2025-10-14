@@ -148,14 +148,18 @@ void Adjoint::CallDoutHole(const pipeline::ResourceBasePtr &resources) {
   auto dout = ApplyTensorHookForDout(resources);
   if (dout != nullptr) {
     for (auto &user : dout_user_) {
-      MS_LOG(DEBUG) << "Update dout user " << user.first->ToString() << " " << user.second << " input with dout "
-                    << dout->ToString();
+      MS_LOG(DEBUG) << "Update dout user " << user.first->DebugString() << "  " << user.second << " input with dout "
+                    << dout->DebugString();
       if (user.first->input(user.second) != dout_hole_) {
         MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, user.first)
           << "Update dout user " << user.first->ToString() << " " << user.second << " input with dout "
           << dout->ToString() << ", user relation is set wrongly";
       }
       user.first->set_input(user.second, dout);
+      auto cnode = user.first->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      auto func = cnode->func_graph();
+      func->InsertInOrder(dout, cnode);
     }
   }
 }

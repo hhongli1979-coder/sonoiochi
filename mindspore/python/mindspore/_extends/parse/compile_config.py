@@ -383,6 +383,16 @@ Value Range:
 """
 GRAD_JIT_FILTER = '1'
 
+"""
+Name: JIT_CHOOSE_NEW_RE_AUTO_MONAD
+Function: Whether enable augassign inplace.
+Value Range:
+    0: Old ReAutoMonad
+    1: New ReAutoMonad
+    Default: Disable
+"""
+JIT_CHOOSE_NEW_RE_AUTO_MONAD = '1'
+
 __all__ = [
     "COMPILE_PROFILE",
     "COMPILE_PROFILE_FINISH_ACTION",
@@ -423,5 +433,6 @@ __all__ = [
     "CHECK_INVALID_VIEW_INPLACE_DOUT_LEVEL",
     "JIT_ENABLE_AUGASSIGN_INPLACE",
     "ENABLE_VIEW_INPLACE_GRAD_SCHEME_CHOOSE",
-    "GRAD_JIT_FILTER"
+    "GRAD_JIT_FILTER",
+    "JIT_CHOOSE_NEW_RE_AUTO_MONAD"\
 ]
