@@ -1116,14 +1116,14 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
               - Register `hook` in the graph will return then `Tensor` it self.
 
         Args:
-            hook (function): Python function. Tensor backward hook function.
+            hook (Callable): Tensor backward hook function.
 
         Returns:
             A handle corresponding to the `hook` . The handle can be used to remove the added `hook` by calling
             `handle.remove()` .
 
         Raises:
-            TypeError: If the `hook` is not a function of python.
+            TypeError: If the `hook` is not callable.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``

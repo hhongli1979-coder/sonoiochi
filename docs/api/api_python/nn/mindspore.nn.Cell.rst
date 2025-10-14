@@ -410,13 +410,13 @@
             - PyNative模式下，如果在Cell对象的 `construct` 函数中调用 `register_backward_hook(hook_fn)` ，那么Cell对象每次运行都将增加一个 `hook_fn` 。
 
         参数：
-            - **hook_fn** (function) - 捕获Cell对象信息和反向输入，输出梯度的 `hook_fn` 函数。
+            - **hook_fn** (Callable) - 捕获Cell对象信息和反向输入，输出梯度的 `hook_fn` 函数。
 
         返回：
             返回与 `hook_fn` 函数对应的 `handle` 对象。可通过调用 `handle.remove()` 来删除添加的 `hook_fn` 函数。
 
         异常：
-            - **TypeError** - 如果 `hook_fn` 不是Python函数。
+            - **TypeError** - 如果 `hook_fn` 不是可调用对象。
 
     .. py:method:: register_backward_pre_hook(hook_fn)
 
@@ -429,13 +429,13 @@
             - PyNative模式下，如果在Cell对象的 `construct` 函数中调用 `register_backward_pre_hook(hook_fn)` ，那么Cell对象每次运行都将增加一个 `hook_fn` 。
 
         参数：
-            - **hook_fn** (function) - 捕获Cell对象信息和反向输入梯度的 `hook_fn` 函数。
+            - **hook_fn** (Callable) - 捕获Cell对象信息和反向输入梯度的 `hook_fn` 函数。
 
         返回：
             返回与 `hook_fn` 函数对应的 `handle` 对象。可通过调用 `handle.remove()` 来删除添加的 `hook_fn` 函数。
 
         异常：
-            - **TypeError** - 如果 `hook_fn` 不是Python函数。
+            - **TypeError** - 如果 `hook_fn` 不是可调用对象。
 
     .. py:method:: register_buffer(name, tensor, persistent=True)
 
@@ -476,14 +476,14 @@
             - PyNative模式下，如果在Cell对象的 `construct` 函数中调用此方法，那么Cell对象每次运行都将增加一个 `hook_fn` 。
 
         参数：
-            - **hook_fn** (function) - 捕获Cell对象信息和正向输入，输出数据的 `hook_fn` 函数。
+            - **hook_fn** (Callable) - 捕获Cell对象信息和正向输入，输出数据的 `hook_fn` 函数。
             - **with_kwargs** (bool，可选) - 是否将 `construct` 的关键字参数传递给hook函数。默认值： ``False`` 。
 
         返回：
             返回与 `hook_fn` 函数对应的 `handle` 对象。可通过调用 `handle.remove()` 来删除添加的 `hook_fn` 函数。
 
         异常：
-            - **TypeError** - 如果 `hook_fn` 不是Python函数。
+            - **TypeError** - 如果 `hook_fn` 不是可调用对象。
 
     .. py:method:: register_forward_pre_hook(hook_fn, with_kwargs=False)
 
@@ -510,14 +510,14 @@
             - PyNative模式下，如果在Cell对象的 `construct` 函数中调用此方法，那么Cell对象每次运行都将增加一个 `hook_fn` 。
 
         参数：
-            - **hook_fn** (function) - 捕获Cell对象信息和正向输入数据的hook_fn函数。
+            - **hook_fn** (Callable) - 捕获Cell对象信息和正向输入数据的hook_fn函数。
             - **with_kwargs** (bool，可选) - 是否将 `construct` 的关键字参数传递给hook函数。默认值： ``False`` 。
 
         返回：
             返回与 `hook_fn` 函数对应的 `handle` 对象。可通过调用 `handle.remove()` 来删除添加的 `hook_fn` 函数。
 
         异常：
-            - **TypeError** - 如果 `hook_fn` 不是Python函数。
+            - **TypeError** - 如果 `hook_fn` 不是可调用对象。
 
     .. py:method:: register_load_state_dict_post_hook(hook)
 

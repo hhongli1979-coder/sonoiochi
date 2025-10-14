@@ -17,10 +17,10 @@ mindspore.Tensor.register_hook
           - 图内对 `Tensor` 注册 `hook` 将返回 `Tensor` 本身。
 
     参数：
-        - **hook** (function) - 捕获 `Tensor` 反向传播时的梯度，并输出或更改该梯度的 `hook` 函数。
+        - **hook** (Callable) - 捕获 `Tensor` 反向传播时的梯度，并输出或更改该梯度的 `hook` 函数。
 
     返回：
         返回与该 `hook` 函数对应的 `handle` 对象。可通过调用 `handle.remove()` 来删除添加的 `hook` 函数。
 
     异常：
-        - **TypeError** - 如果 `hook` 不是Python函数。
+        - **TypeError** - 如果 `hook` 不是可调用对象。
