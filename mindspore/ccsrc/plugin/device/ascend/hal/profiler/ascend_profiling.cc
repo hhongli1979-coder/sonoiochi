@@ -392,7 +392,6 @@ void AscendProfiler::MstxRangeEnd(int range_id, const std::string &domain_name) 
 }
 
 bool AscendProfiler::EnableRecordShapes() { return config_.recordShapes; }
-
 }  // namespace ascend
 }  // namespace profiler
 }  // namespace mindspore

@@ -130,6 +130,7 @@ class AscendProfiler : public Profiler {
                      const std::string &domain_name = "default") override;
   void MstxRangeEnd(int range_id, const std::string &domain_name = "default") override;
   bool EnableRecordShapes();
+  AscendProfilerConfig GetConfig() { return config_; }
 
  protected:
   void SaveProfileData() override { return; }
