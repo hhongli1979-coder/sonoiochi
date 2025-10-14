@@ -329,12 +329,14 @@ class DynamicProfilerMonitorBase(Callback):
             # Dyno monitor process
             if self.NPU_MONITOR_START in prof_json:
                 self._call_dyno_monitor(prof_json)
-            else:
-                prof_args = DynamicProfilerConfigContext(prof_json)
-                if not prof_args.is_valid:
-                    logger.error("Dynamic profiler config is not valid, please check the json or dyno config.")
-                    return
-                self._handle_profiler_setup(prof_args)
+                return
+
+        prof_args = DynamicProfilerConfigContext(prof_json)
+        if not prof_args.is_valid:
+            logger.error("Dynamic profiler config is not valid, please check the json or dyno config.")
+            return
+        self._handle_profiler_setup(prof_args)
+
         if self._profiler:
             self._profiler.step()
             self._collection_step_num -= 1
@@ -476,9 +478,10 @@ class DynamicProfilerMonitorBase(Callback):
                 if self._is_dyno else \
                 [self._shared_loop_flag, self._poll_interval, self._shm, self._cfg_json_path]
             # daemon need to be set to True, otherwise the process will not be killed when the main process exits.
-            self._process = multiprocessing.Process(target=worker_dyno_func if self._is_dyno else worker_func,
-                                                    daemon=True,
-                                                    args=args)
+            ctx = multiprocessing.get_context("fork")
+            self._process = ctx.Process(target=worker_dyno_func if self._is_dyno else worker_func,
+                                        daemon=True,
+                                        args=args)
             self._process.start()
             logger.info("Config monitor process has been created by rank %d.", self._rank_id)
         else:
@@ -498,7 +501,7 @@ class DynamicProfilerMonitorBase(Callback):
         if not os.path.exists(shm_path):
             return
 
-        MAX_TIME_DIFF = 60  # seconds
+        MAX_TIME_DIFF = 900  # seconds
         time_shm = os.stat(shm_path).st_ctime
         cur_proc_time = self._get_pid_st_ctime(os.getpid())
 
@@ -569,16 +572,19 @@ def worker_dyno_func(loop_flag, poll_interval, shm, rank_id, profiler_status):
     """ dyno monitor process worker function python version >= 3.8"""
     proxy = MsDynamicMonitorProxySingleton().get_proxy()
     ret = proxy.init_dyno(rank_id)
+    last_status = profiler_status.value
 
     if not ret:
         logger.warning("Rank %d init dynolog failed !")
         return
     print_msg("Init dynolog success !")
 
+    has_update_method = hasattr(proxy, "update_profiler_status")
     while loop_flag.value:
         try:
-            if hasattr(proxy, "update_profiler_status"):
+            if has_update_method and last_status != profiler_status.value:
                 proxy.update_profiler_status({"profiler_status": str(profiler_status.value)})
+                last_status = profiler_status.value
             res = proxy.poll_dyno()
             if not res:
                 continue
@@ -593,6 +599,8 @@ def worker_dyno_func(loop_flag, poll_interval, shm, rank_id, profiler_status):
         byte_data = DynamicProfilerConfigContext.json_to_bytes(data)
         write_bytes(shm, byte_data)
         time.sleep(poll_interval)
+    if has_update_method:
+        proxy.update_profiler_status({"profiler_status": "-1"})
     logger.info("Dynolog process done")
 
 
