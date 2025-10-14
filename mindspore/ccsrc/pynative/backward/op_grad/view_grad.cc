@@ -42,7 +42,7 @@ ValuePtrList TransposeBackwardNode::CallBackward(const ValuePtrList &grads) {
   for (int64_t i = 0; i < ndims; ++i) {
     invert_perm[ops::DynamicDimWrap(perm_[i], ndims)] = i;
   }
-  auto output = kernel::pyboost::transpose(grads[0]->cast<TensorPtr>(), invert_perm);
+  auto output = kernel::pyboost::transpose_view(grads[0]->cast<TensorPtr>(), invert_perm);
   return {output};
 }
 

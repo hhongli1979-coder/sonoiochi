@@ -231,8 +231,8 @@ NodePtr Emitter::MatMulExt(const NodePtr &a, const NodePtr &b) {
   return UnifyDtypeAndEmit(prim::kPrimMatMulExt->name(), a, b, {});
 }
 
-NodePtr Emitter::Transpose(const NodePtr &node, int64_t dim0, int64_t dim1) {
-  return Emit(prim::kPrimTransposeExtView->name(), {node, Value(dim0), Value(dim1)});
+NodePtr Emitter::TransposeView(const NodePtr &node, const NodePtr &dim0, const NodePtr &dim1) {
+  return Emit(prim::kPrimTransposeExtView->name(), {node, dim0, dim1});
 }
 
 NodePtr Emitter::Transpose(const NodePtr &node, const NodePtr &perm) {
@@ -241,7 +241,7 @@ NodePtr Emitter::Transpose(const NodePtr &node, const NodePtr &perm) {
   auto [success, perm_list] = GetIntList(perm);
   if (!success) {
     auto tuple_perm = TensorToTuple(perm);
-    return Emit(kTransposeOpName, {node, tuple_perm});
+    return Emit(prim::kPrimTranspose->name(), {node, tuple_perm});
   }
   // perm like [0, 1, 2, 3] does not need transpose.
   auto n = SizeToLong(perm_list.size());
@@ -249,7 +249,27 @@ NodePtr Emitter::Transpose(const NodePtr &node, const NodePtr &perm) {
     // perm value may be negative, e.g. [0, -3, 2, 3] is equal to [0, 1, 2, 3]
     auto perm_i = perm_list[i] < 0 ? (perm_list[i] + n) : perm_list[i];
     if (perm_i != static_cast<int64_t>(i)) {
-      return Emit(kTransposeOpName, {node, perm});
+      return Emit(prim::kPrimTranspose->name(), {node, perm});
+    }
+  }
+  return node;
+}
+
+NodePtr Emitter::TransposeView(const NodePtr &node, const NodePtr &perm) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(perm);
+  auto [success, perm_list] = GetIntList(perm);
+  if (!success) {
+    auto tuple_perm = TensorToTuple(perm);
+    return Emit(prim::kPrimTransposeView->name(), {node, tuple_perm});
+  }
+  // perm like [0, 1, 2, 3] does not need transpose.
+  auto n = SizeToLong(perm_list.size());
+  for (size_t i = 0; i < perm_list.size(); ++i) {
+    // perm value may be negative, e.g. [0, -3, 2, 3] is equal to [0, 1, 2, 3]
+    auto perm_i = perm_list[i] < 0 ? (perm_list[i] + n) : perm_list[i];
+    if (perm_i != static_cast<int64_t>(i)) {
+      return Emit(prim::kPrimTransposeView->name(), {node, perm});
     }
   }
   return node;
@@ -277,6 +297,14 @@ NodePtr Emitter::BroadcastTo(const NodePtr &x, const NodePtr &y) {
     return Emit("BroadcastTo", {x, Shape(y)});
   }
   return x->shape() == y->shape() ? x : Emit("BroadcastTo", {x, Shape(y)});
+}
+
+NodePtr Emitter::BroadcastToView(const NodePtr &x, const NodePtr &y) {
+  // y must be NodePtr of Tensor
+  if (IsDynamic(x->shape()) || IsDynamic(y->shape())) {
+    return Emit("BroadcastToView", {x, Shape(y)});
+  }
+  return x->shape() == y->shape() ? x : Emit("BroadcastToView", {x, Shape(y)});
 }
 
 NodePtr Emitter::ZerosLike(const NodePtr &node) {

@@ -63,7 +63,7 @@ NodePtr SafeReciprocal(BpropBuilder *ib, const NodePtr &x) {
  */
 constexpr int64_t matrix_max_length = 200000000;
 NodePtr Syminvadj(BpropBuilder *ib, const NodePtr &x) {
-  auto ret = ib->Add(x, ib->Emit("TransposeExtView", {x, ib->Value<int64_t>(-1), ib->Value<int64_t>(-2)}));
+  auto ret = ib->Add(x, ib->TransposeView(x, ib->Value<int64_t>(-1), ib->Value<int64_t>(-2)));
 
   // Extract the diagonal and multiply the value on the diagonal by 0.5.
   auto diag_half = ib->Emit(
@@ -89,7 +89,7 @@ NodePtr Syminvadj_dyn(Emitter *e, const NodePtr &x) {
 
 /* return tril(x - x^T) */
 NodePtr TrilImInvAdjSkew(BpropBuilder *ib, const NodePtr &x) {
-  auto tmp = ib->Sub(x, ib->Emit("TransposeExtView", {x, ib->Value<int64_t>(-1), ib->Value<int64_t>(-2)}));
+  auto tmp = ib->Sub(x, ib->TransposeView(x, ib->Value<int64_t>(-1), ib->Value<int64_t>(-2)));
   auto out = ib->Emit("TrilExt", {tmp, ib->EmitValue(MakeValue<int64_t>(0))});
   return out;
 }
@@ -227,7 +227,7 @@ NodePtr ControlFlowMatrixTranspose(Emitter *e, const NodePtr &x) {
                                e->Value<ShapeVector>(ShapeVector{1}), e->Value<int64_t>(0LL), e->Value<int64_t>(0LL),
                                e->Value<int64_t>(0LL), e->Value<int64_t>(0LL), e->Value<int64_t>(0LL)});
     perm = e->Emit("Concat", {e->MakeTuple({part_1, part_2, part_3}), e->Value<int64_t>(-1LL)});
-    return e->Transpose(x, e->TensorToTuple(perm));
+    return e->TransposeView(x, e->TensorToTuple(perm));
   }
   auto dim = shape.size();
   if (dim < i2) {
@@ -238,7 +238,7 @@ NodePtr ControlFlowMatrixTranspose(Emitter *e, const NodePtr &x) {
     perm[i] = static_cast<int64_t>(i);
   }
   std::swap(perm[dim - i2], perm[dim - i1]);
-  return e->Transpose(x, perm);
+  return e->TransposeView(x, perm);
 }
 
 NodePtr ControlFlowAdjoint(Emitter *e, const NodePtr &x) { return ControlFlowMatrixTranspose(e, e->Conj(x)); }
@@ -262,8 +262,8 @@ NodePtr SvdBpropDynamic(BpropBuilder *ib, const NodePtr &a, const NodePtr &out, 
   auto s2 = ib->Square(s);
   constexpr int64_t kMaxLength = 200000000;
   auto f = ib->Emit("MatrixSetDiagV3",
-                    {SafeReciprocal(ib, ib->Sub(ib->ExpandDims(s2, -2), ib->ExpandDims(s2, -1))), ib->ZerosLike(s),
-                     ib->Tensor(0, kInt32)},
+                    {SafeReciprocal(ib, ib->Sub(ib->ExpandDimsView(s2, -2), ib->ExpandDimsView(s2, -1))),
+                     ib->ZerosLike(s), ib->Tensor(0, kInt32)},
                     {{"align", MakeValue("RIGHT_LEFT")}, {"max_length", MakeValue(kMaxLength)}});
   auto s_inv_mat = MatrixDiag(ib, SafeReciprocal(ib, s));
 
@@ -342,8 +342,8 @@ NodePtr SvdBpropStatic(BpropBuilder *ib, const NodePtr &a, const ShapeVector &a_
   auto s2 = ib->Square(s);
   constexpr int64_t max_length = 200000000;
   auto f = ib->Emit("MatrixSetDiagV3",
-                    {SafeReciprocal(ib, ib->Sub(ib->ExpandDims(s2, -2), ib->ExpandDims(s2, -1))), ib->ZerosLike(s),
-                     ib->Tensor(0, kInt32)},
+                    {SafeReciprocal(ib, ib->Sub(ib->ExpandDimsView(s2, -2), ib->ExpandDimsView(s2, -1))),
+                     ib->ZerosLike(s), ib->Tensor(0, kInt32)},
                     {{"align", MakeValue("RIGHT_LEFT")}, {"max_length", MakeValue(max_length)}});
   auto s_inv_mat = MatrixDiag(ib, SafeReciprocal(ib, s));
   std::map<int64_t, std::vector<int64_t>> slices;
@@ -500,8 +500,8 @@ REG_BPROP_BUILDER("LinalgQr").SetBody(BODYFUNC(ib) {
   // are transposed. Other dimensions are processed in batches.
   // Init dx based on dq and dr.
   NodePtr dx = nullptr;
-  auto q_mat_T = ib->Emit("TransposeExtView", {q_mat, ib->Value<int64_t>(-1), ib->Value<int64_t>(-2)});
-  auto r_mat_T = ib->Emit("TransposeExtView", {r_mat, ib->Value<int64_t>(-1), ib->Value<int64_t>(-2)});
+  auto q_mat_T = ib->TransposeView(q_mat, ib->Value<int64_t>(-1), ib->Value<int64_t>(-2));
+  auto r_mat_T = ib->TransposeView(r_mat, ib->Value<int64_t>(-1), ib->Value<int64_t>(-2));
   dx = ib->MatMulExt(dr, r_mat_T) - ib->MatMulExt(q_mat_T, dq);
 
   if (!IsDynamic(a_shape)) {
@@ -517,24 +517,23 @@ REG_BPROP_BUILDER("LinalgQr").SetBody(BODYFUNC(ib) {
       // 'r_mat' is a upper triangular matrix, so 'r_mat_T' is the lower triangular.
       // 'TriangularSolve' is equivalent to solving `A*X=B`. In torch, calculate x * r^T = dx
       // So, here we should do convert: [x * r^T = dx] => [(r^T)^T * x^T = dx^T] => [r * x^T = dx^T]
-      auto dx_T = ib->TupleGetItem(
-        ib->Emit("TriangularSolve", {ib->Emit("TransposeExtView", {dx, ib->Value<int64_t>(-1), ib->Value<int64_t>(-2)}),
-                                     r_mat, ib->Value(true), ib->Value(false), ib->Value(false)}),
-        0);
-      dx = ib->Emit("TransposeExtView", {dx_T, ib->Value<int64_t>(-1), ib->Value<int64_t>(-2)});
+      auto dx_T = ib->TupleGetItem(ib->Emit("TriangularSolve", {ib->TransposeView(dx, -1, -2), r_mat, ib->Value(true),
+                                                                ib->Value(false), ib->Value(false)}),
+                                   0);
+      dx = ib->TransposeView(dx_T, -1, -2);
     } else {
       dx = ib->MatMulExt(q_mat, TrilImInvAdjSkew(ib, ib->Neg(dx)));
 
       // Extract the `m_` columns of the r matrix.
-      auto r_narrow = ib->Emit("Narrow", {r_mat, ib->EmitValue(MakeValue<int64_t>(-1)),
-                                          ib->EmitValue(MakeValue<int64_t>(0)), ib->EmitValue(MakeValue<int64_t>(m_))});
+      auto r_narrow =
+        ib->Emit("NarrowView", {r_mat, ib->EmitValue(MakeValue<int64_t>(-1)), ib->EmitValue(MakeValue<int64_t>(0)),
+                                ib->EmitValue(MakeValue<int64_t>(m_))});
 
       // [x * r_narrow^T = dx] => [r_narrow * x^T = dx^T]
-      auto dx_T = ib->TupleGetItem(
-        ib->Emit("TriangularSolve", {ib->Emit("TransposeExtView", {dx, ib->Value<int64_t>(-1), ib->Value<int64_t>(-2)}),
-                                     r_narrow, ib->Value(true), ib->Value(false), ib->Value(false)}),
-        0);
-      dx = ib->Emit("TransposeExtView", {dx_T, ib->Value<int64_t>(-1), ib->Value<int64_t>(-2)});
+      auto dx_T = ib->TupleGetItem(ib->Emit("TriangularSolve", {ib->TransposeView(dx, -1, -2), r_narrow,
+                                                                ib->Value(true), ib->Value(false), ib->Value(false)}),
+                                   0);
+      dx = ib->TransposeView(dx_T, -1, -2);
 
       // Step1. Modify the tensor shape of r_mat so that the size of the last dimension becomes `n - m`.
       // Step2. Concatenate dx along the last dimension and an all-zero tensor of the shape r_shape.
@@ -574,7 +573,7 @@ REG_BPROP_BUILDER("LinalgQr").SetBody(BODYFUNC(ib) {
       NodePtr ret = nullptr;
       ret = e->MatMulExt(q_mat, TrilImInvAdjSkew_dyn(e, e->Mul(e->Tensor(-1, dtype), dx)));
       auto r_narrow =
-        e->Emit("Narrow", {r_mat, e->EmitValue(MakeValue<int64_t>(-1)), e->EmitValue(MakeValue<int64_t>(0)), m_});
+        e->Emit("NarrowView", {r_mat, e->EmitValue(MakeValue<int64_t>(-1)), e->EmitValue(MakeValue<int64_t>(0)), m_});
       auto dx_T = e->TupleGetItem(
         e->Emit("TriangularSolve", {e->Emit("TransposeExtView", {ret, e->Value<int64_t>(-1), e->Value<int64_t>(-2)}),
                                     r_narrow, e->Value(true), e->Value(false), e->Value(false)}),

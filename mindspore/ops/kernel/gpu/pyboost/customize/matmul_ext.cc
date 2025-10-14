@@ -124,13 +124,13 @@ void MatMulExtGPUCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr 
     ShapeVector shape_cur2(shape2_aligned.begin(), shape2_aligned.end() - kDim2);
 
     if (shape_cur1 != shape_backbone) {
-      auto broadcast_to = CREATE_PYBOOST_OP(BroadcastTo, device::DeviceType::kGPU);
+      auto broadcast_to = CREATE_PYBOOST_OP(BroadcastToView, device::DeviceType::kGPU);
       input =
         contiguous_5->Call(broadcast_to->Call(input, ops::GetMatMulExtBroadcastShape(shape_backbone, shape1_orig)));
     }
 
     if (shape_cur2 != shape_backbone) {
-      auto broadcast_to = CREATE_PYBOOST_OP(BroadcastTo, device::DeviceType::kGPU);
+      auto broadcast_to = CREATE_PYBOOST_OP(BroadcastToView, device::DeviceType::kGPU);
       other =
         contiguous_6->Call(broadcast_to->Call(other, ops::GetMatMulExtBroadcastShape(shape_backbone, shape2_orig)));
     }

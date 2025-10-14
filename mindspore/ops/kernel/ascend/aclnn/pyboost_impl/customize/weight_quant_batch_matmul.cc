@@ -17,7 +17,7 @@
 #include "kernel/ascend/aclnn/pyboost_impl/customize/weight_quant_batch_matmul.h"
 #include <memory>
 #include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
-#include "kernel/ascend/aclnn/pyboost_impl/auto_generate/transpose.h"
+#include "kernel/ascend/aclnn/pyboost_impl/auto_generate/transpose_view.h"
 #include "mindspore/ops/op_def/op_name.h"
 #include "mindspore/ccsrc/pyboost/op_register.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
@@ -97,12 +97,12 @@ tensor::TensorPtr WeightQuantBatchMatmulV2AscendCustomize(
 
   TensorPtr x_tensor_trans = x_tensor;
   if (transpose_x_imm) {
-    auto transpose_op = CREATE_PYBOOST_OP(Transpose, device::DeviceType::kAscend);
+    auto transpose_op = CREATE_PYBOOST_OP(TransposeView, device::DeviceType::kAscend);
     x_tensor_trans = transpose_op->Call(x_tensor_trans, GetWeightQuantBatchMatmulPerm(x_tensor_trans));
   }
   TensorPtr weight_tensor_trans = new_weight_tensor;
   if (transpose_weight_imm) {
-    auto transpose_op = CREATE_PYBOOST_OP(Transpose, device::DeviceType::kAscend);
+    auto transpose_op = CREATE_PYBOOST_OP(TransposeView, device::DeviceType::kAscend);
     weight_tensor_trans = transpose_op->Call(weight_tensor_trans, GetWeightQuantBatchMatmulPerm(weight_tensor_trans));
   }
   PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(

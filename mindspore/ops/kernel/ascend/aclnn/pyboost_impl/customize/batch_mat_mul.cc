@@ -17,7 +17,7 @@
 #include "kernel/ascend/aclnn/pyboost_impl/customize/batch_mat_mul.h"
 #include <memory>
 #include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
-#include "kernel/ascend/aclnn/pyboost_impl/auto_generate/transpose.h"
+#include "kernel/ascend/aclnn/pyboost_impl/auto_generate/transpose_view.h"
 #include "mindspore/ccsrc/pyboost/op_register.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "kernel/ascend/aclnn/pyboost_impl/aclnn_utils.h"
@@ -55,13 +55,13 @@ tensor::TensorPtr BatchMatMulAscendCustomize(const std::shared_ptr<OpRunner> &op
 
   TensorPtr input_tensor_ = input_tensor;
   if (transpose_a_imm) {
-    auto transpose_op = CREATE_PYBOOST_OP(Transpose, device::DeviceType::kAscend);
+    auto transpose_op = CREATE_PYBOOST_OP(TransposeView, device::DeviceType::kAscend);
     input_tensor_ = transpose_op->Call(input_tensor, batch_matmul::GetTransposePerm(input_tensor));
   }
 
   TensorPtr mat2_tensor_ = mat2_tensor;
   if (transpose_b_imm) {
-    auto transpose_op = CREATE_PYBOOST_OP(Transpose, device::DeviceType::kAscend);
+    auto transpose_op = CREATE_PYBOOST_OP(TransposeView, device::DeviceType::kAscend);
     mat2_tensor_ = transpose_op->Call(mat2_tensor, batch_matmul::GetTransposePerm(mat2_tensor));
   }
   // Async

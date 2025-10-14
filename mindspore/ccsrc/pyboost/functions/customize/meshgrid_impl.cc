@@ -65,7 +65,7 @@ std::vector<tensor::TensorPtr> meshgrid_impl(const ValueTuplePtr &tensors_list, 
   broadcast_to_outputs.reserve(view_outputs.size());
   (void)std::transform(view_outputs.begin(), view_outputs.end(), std::back_inserter(broadcast_to_outputs),
                        [&broadcasted_shape](const tensor::TensorPtr &view_tensor) {
-                         return broadcast_to(view_tensor, broadcasted_shape);
+                         return broadcast_to_view(view_tensor, broadcasted_shape);
                        });
 
   if (swap_tensors) {

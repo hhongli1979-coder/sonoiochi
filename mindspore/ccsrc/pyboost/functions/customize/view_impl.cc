@@ -18,18 +18,16 @@
 #include "mindspore/ccsrc/pyboost/functions/auto_generate/functions.h"
 
 namespace mindspore::kernel::pyboost {
-mindspore::tensor::TensorPtr t_ext_impl(const mindspore::tensor::TensorPtr &input) {
+tensor::TensorPtr t_ext_impl(const tensor::TensorPtr &input) {
   const auto input_rank = input->shape().size();
   return transpose_ext_view(input, 0, input_rank < kIndex2 ? 0 : 1);
 }
 
-mindspore::tensor::TensorPtr view_as_impl(const mindspore::tensor::TensorPtr &input,
-                                          const mindspore::tensor::TensorPtr &other) {
+tensor::TensorPtr view_as_impl(const tensor::TensorPtr &input, const tensor::TensorPtr &other) {
   return reshape_impl(input, other->shape());
 }
 
-mindspore::tensor::TensorPtr expand_as_impl(const mindspore::tensor::TensorPtr &input,
-                                            const mindspore::tensor::TensorPtr &other) {
-  return broadcast_to(input, other->shape());
+tensor::TensorPtr expand_as_impl(const tensor::TensorPtr &input, const tensor::TensorPtr &other) {
+  return broadcast_to_view(input, other->shape());
 }
 }  // namespace mindspore::kernel::pyboost
