@@ -41,8 +41,10 @@ bool SendKernel::Init(const AnfNodePtr &anf_node) {
   return true;
 }
 
-bool SendKernel::Launch(const std::vector<KernelTensor *> &, const std::vector<KernelTensor *> &,
-                        const std::vector<KernelTensor *> &, void *stream_ptr) {
+bool SendKernel::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
+                        const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
+  MS_EXCEPTION_IF_NULL(inputs[0]);
+  MS_EXCEPTION_IF_NULL(outputs[0]);
   MS_EXCEPTION_IF_NULL(event_);
   MS_EXCEPTION_IF_NULL(stream_ptr);
   auto status = CALL_ASCEND_API(aclrtRecordEvent, event_, stream_ptr);
