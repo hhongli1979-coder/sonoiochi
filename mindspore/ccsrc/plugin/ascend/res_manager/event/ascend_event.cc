@@ -95,7 +95,7 @@ void AscendEvent::RecordEvent() {
 }
 
 void AscendEvent::RecordEvent(uint32_t stream_id) {
-  MS_LOG(ERROR) << "Ascend record event on stream id : " << stream_id << ".";
+  MS_LOG(DEBUG) << "Ascend record event on stream id : " << stream_id << ".";
   MS_EXCEPTION_IF_NULL(event_);
   record_stream_ = AscendStreamMng::GetInstance().GetStream(stream_id);
   MS_EXCEPTION_IF_NULL(record_stream_);

@@ -62,8 +62,6 @@ class AclStreamAssign {
   void AssignStream(const NotNull<KernelGraphPtr> &kernel_graph,
                     const std::vector<std::pair<CNodePtr, std::tuple<char, size_t, size_t, size_t>>> &mock_exec_order,
                     DeviceResManager *device_res_manager);
-  size_t GetCopyOutDataStream();
-  size_t GetCopyInDataStream();
   void CreateEvent(const NotNull<KernelGraphPtr> &kernel_graph);
 
  private:

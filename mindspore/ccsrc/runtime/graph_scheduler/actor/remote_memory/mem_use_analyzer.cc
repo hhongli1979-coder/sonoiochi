@@ -38,11 +38,17 @@ std::vector<std::pair<KernelTensorPtr, size_t>> MemUseAnalyzer::GetKernelTensorU
         continue;
       }
       auto &user_lists = iter->second.second;
+      auto new_kernel_tensor = kernel_tensor;
+      auto it = tensors_copy_map_.find(new_kernel_tensor);
+      while (it != tensors_copy_map_.end()) {
+        new_kernel_tensor = it->second;
+        it = tensors_copy_map_.find(new_kernel_tensor);
+      }
       if (user_lists.empty()) {
-        kernel_users_info.emplace_back(kernel_tensor, SIZE_MAX);
+        kernel_users_info.emplace_back(new_kernel_tensor, SIZE_MAX);
         continue;
       }
-      kernel_users_info.emplace_back(kernel_tensor, user_lists.front());
+      kernel_users_info.emplace_back(new_kernel_tensor, user_lists.front());
       if (need_pop_user) {
         user_lists.pop();
       }
@@ -120,7 +126,6 @@ void MemUseAnalyzer::InitGraphInfo(SuperKernelActor *super_actor, const device::
 
 void MemUseAnalyzer::LaunchTaskBefore(KernelRunner *kernel_actor, const device::DeviceContext *device_context) {
   MS_LOG(ERROR) << "Start launch task before: " << kernel_actor->kernel()->DebugString();
-  RefreshInputKernelTensors(kernel_actor);
   KernelTensorPtr real_output = kernel_actor->output_kernel_tensors()[0];
   auto idx = kernel_actor_info_[real_output].first;
   auto kernel_user_info = GetKernelTensorUserInfo(kernel_actor);
@@ -130,6 +135,7 @@ void MemUseAnalyzer::LaunchTaskBefore(KernelRunner *kernel_actor, const device::
       idx, GetKernelTensorUserInfo(kernel_actor, true, false), device_context);
      UpdateCopyKernelTensors(kernel_tensors_pair);
   }
+  RefreshInputKernelTensors(kernel_actor);
   MS_LOG(ERROR) << "Finish launch task before: " << kernel_actor->kernel()->DebugString();
 }
 

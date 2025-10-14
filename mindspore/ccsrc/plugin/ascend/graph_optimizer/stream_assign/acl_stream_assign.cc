@@ -211,34 +211,6 @@ void AclStreamAssign::AssignStream(
   InsertEventForNonTaskSink(kernel_graph, mock_exec_order);
 }
 
-size_t AclStreamAssign::GetCopyOutDataStream() {
-  auto copy_out_stream = AscendStreamMng::GetInstance().GetCopyOutStream();
-  size_t copy_out_stream_id;
-  if (copy_out_stream == nullptr) {
-    AscendStreamMng::GetInstance().CreateStream(&copy_out_stream_id);
-    MS_LOG(INFO) << "Create ascend copy out stream, stream id: " << copy_out_stream_id;
-    copy_out_stream = AscendStreamMng::GetInstance().GetStream(copy_out_stream_id);
-    AscendStreamMng::GetInstance().SetCopyOutStream(copy_out_stream);
-  } else {
-    copy_out_stream_id = AscendStreamMng::GetInstance().GetStreamId(copy_out_stream);
-  }
-  return copy_out_stream_id;
-}
-
-size_t AclStreamAssign::GetCopyInDataStream() {
-  auto copy_in_stream = AscendStreamMng::GetInstance().GetCopyInStream();
-  size_t copy_in_stream_id;
-  if (copy_in_stream == nullptr) {
-    AscendStreamMng::GetInstance().CreateStream(&copy_in_stream_id);
-    MS_LOG(INFO) << "Create ascend copy in stream, stream id: " << copy_in_stream_id;
-    copy_in_stream = AscendStreamMng::GetInstance().GetStream(copy_in_stream_id);
-    AscendStreamMng::GetInstance().SetCopyInStream(copy_in_stream);
-  } else {
-    copy_in_stream_id = AscendStreamMng::GetInstance().GetStreamId(copy_in_stream);
-  }
-  return copy_in_stream_id;
-}
-
 void AclStreamAssign::CreateEvent(const NotNull<KernelGraphPtr> &kernel_graph) {
   std::map<uint32_t, CNodePtr> event_send_map;
   std::map<uint32_t, CNodePtr> event_recv_map;
