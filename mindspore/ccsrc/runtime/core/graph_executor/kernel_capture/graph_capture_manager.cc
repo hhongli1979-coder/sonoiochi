@@ -20,6 +20,7 @@
 #include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "utils/llm_manager.h"
+#include "tools/profiler/profiler.h"
 
 namespace mindspore {
 namespace runtime {
@@ -252,6 +253,8 @@ void GraphCaptureManager::RecordGraphOutputKernelInfo(OpContext<KernelTensor> *c
 }
 
 void GraphCaptureManager::PreprocessGraphOutputForReplayGraph(const std::vector<KernelRunnerPtr> &kernel_runners) {
+  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kKernelPrepareData,
+                            "PreprocessGraphOutputForReplayGraph1");
   size_t executor_num = executors_.size();
   for (size_t i = 0; i < executor_num; i++) {
     auto &executor = executors_[i];
@@ -270,6 +273,8 @@ void GraphCaptureManager::PreprocessGraphOutputForReplayGraph(const std::vector<
 }
 
 void GraphCaptureManager::RecoverGraphOutputKernelInfo(const KernelRunnerPtr &kernel_actor, size_t index) {
+  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kKernelPrepareData,
+                            "RecoverGraphOutputKernelInfo");
   MS_LOG(INFO) << "Recover current kernel actor: " << kernel_actor->kernel()->fullname_with_scope();
   size_t tmp = 0;
   auto kernel_with_idx = std::make_pair(kernel_actor, index);
@@ -511,6 +516,8 @@ void GraphCaptureManager::FetchNonFixedInput(const KernelRunnerPtr &kernel_actor
 }
 
 void GraphCaptureManager::UpdateFixAddressBeforeReplayGraph(
+  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kKernelPrepareData,
+                            "UpdateFixAddressBeforeReplayGraph");
   size_t stream_id, std::queue<std::vector<KernelTensorPtr>> *memory_free_lists) {
   MS_LOG(INFO) << "Begin update all fixed inputs before replay graph.";
   for (const auto &fix_pair : fixed_addrs_for_update_[shape_key_]) {
