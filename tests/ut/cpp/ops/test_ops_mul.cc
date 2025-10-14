@@ -110,7 +110,7 @@ static tensor::TensorPtr CreateTensorI32(const ShapeVector &shape, const std::ve
 // }
 
 INSTANTIATE_TEST_CASE_P(
-  TestMulInferValueGroup, TestMulInferValue,
+  TestMulInferValue, TestMulInferValue,
   testing::Values(
     // same type
     MulInferValueParams{CreateTensorF32({2}, {1.0, 2.0}), CreateTensorF32({2}, {3.0, 4.0}),

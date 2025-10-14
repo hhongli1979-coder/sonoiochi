@@ -23,6 +23,84 @@ struct BinaryFunc<BinaryOpType::kMul, In0_t, In1_t, Out_t> {
   __device__ __forceinline__ Out_t operator()(In0_t val0, In1_t val1) const { return val0 * val1; }
 };
 
+template <typename In0_t, typename In1_t, typename Out_t>
+struct BinaryFunc<BinaryOpType::kMul, In0_t, In1_t, Out_t,
+                  typename std::enable_if<std::is_integral<In0_t>::value && std::is_integral<In1_t>::value &&
+                                          !std::is_same<In0_t, bool>::value && !std::is_same<In1_t, bool>::value>::type> {
+  __device__ __host__ __forceinline__ BinaryFunc() {}
+  __device__ __forceinline__ Out_t operator()(In0_t val0, In1_t val1) const {
+    return static_cast<Out_t>(static_cast<Out_t>(val0) * static_cast<Out_t>(val1));
+  }
+};
+
+template <typename In0_t, typename In1_t, typename Out_t>
+struct BinaryFunc<
+  BinaryOpType::kMul, In0_t, In1_t, Out_t,
+  typename std::enable_if<std::is_floating_point<In0_t>::value && std::is_floating_point<In1_t>::value>::type> {
+  __device__ __host__ __forceinline__ BinaryFunc() {}
+  __device__ __forceinline__ Out_t operator()(In0_t val0, In1_t val1) const {
+    return static_cast<Out_t>(static_cast<Out_t>(val0) * static_cast<Out_t>(val1));
+  }
+};
+
+template <typename In0_t, typename In1_t, typename Out_t>
+struct BinaryFunc<
+  BinaryOpType::kMul, In0_t, In1_t, Out_t,
+  typename std::enable_if<std::is_floating_point<In0_t>::value && std::is_integral<In1_t>::value>::type> {
+  __device__ __host__ __forceinline__ BinaryFunc() {}
+  __device__ __forceinline__ Out_t operator()(In0_t val0, In1_t val1) const {
+    return static_cast<Out_t>(static_cast<Out_t>(val0) * static_cast<Out_t>(val1));
+  }
+};
+
+template <typename In0_t, typename In1_t, typename Out_t>
+struct BinaryFunc<
+  BinaryOpType::kMul, In0_t, In1_t, Out_t,
+  typename std::enable_if<std::is_integral<In0_t>::value && std::is_floating_point<In1_t>::value>::type> {
+  __device__ __host__ __forceinline__ BinaryFunc() {}
+  __device__ __forceinline__ Out_t operator()(In0_t val0, In1_t val1) const {
+    return static_cast<Out_t>(static_cast<Out_t>(val0) * static_cast<Out_t>(val1));
+  }
+};
+
+template <typename In0_t, typename In1_t, typename Out_t>
+struct BinaryFunc<BinaryOpType::kMul, In0_t, In1_t, Out_t,
+                  typename std::enable_if<std::is_integral<In0_t>::value && std::is_same<In1_t, bool>::value>::type> {
+  __device__ __host__ __forceinline__ BinaryFunc() {}
+  __device__ __forceinline__ Out_t operator()(In0_t val0, In1_t val1) const {
+    return static_cast<Out_t>(static_cast<Out_t>(val0) * static_cast<Out_t>(val1));
+  }
+};
+
+template <typename In0_t, typename In1_t, typename Out_t>
+struct BinaryFunc<BinaryOpType::kMul, In0_t, In1_t, Out_t,
+                  typename std::enable_if<std::is_same<In0_t, bool>::value && std::is_integral<In1_t>::value>::type> {
+  __device__ __host__ __forceinline__ BinaryFunc() {}
+  __device__ __forceinline__ Out_t operator()(In0_t val0, In1_t val1) const {
+    return static_cast<Out_t>(static_cast<Out_t>(val0) * static_cast<Out_t>(val1));
+  }
+};
+
+template <typename In0_t, typename In1_t, typename Out_t>
+struct BinaryFunc<
+  BinaryOpType::kMul, In0_t, In1_t, Out_t,
+  typename std::enable_if<std::is_floating_point<In0_t>::value && std::is_same<In1_t, bool>::value>::type> {
+  __device__ __host__ __forceinline__ BinaryFunc() {}
+  __device__ __forceinline__ Out_t operator()(In0_t val0, In1_t val1) const {
+    return static_cast<Out_t>(static_cast<Out_t>(val0) * static_cast<Out_t>(val1));
+  }
+};
+
+template <typename In0_t, typename In1_t, typename Out_t>
+struct BinaryFunc<
+  BinaryOpType::kMul, In0_t, In1_t, Out_t,
+  typename std::enable_if<std::is_same<In0_t, bool>::value && std::is_floating_point<In1_t>::value>::type> {
+  __device__ __host__ __forceinline__ BinaryFunc() {}
+  __device__ __forceinline__ Out_t operator()(In0_t val0, In1_t val1) const {
+    return static_cast<Out_t>(static_cast<Out_t>(val0) * static_cast<Out_t>(val1));
+  }
+};
+
 template <>
 struct BinaryFunc<BinaryOpType::kMul, bool, bool, bool> {
   __device__ __host__ __forceinline__ BinaryFunc() {}
