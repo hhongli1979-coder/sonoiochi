@@ -30,13 +30,6 @@ constexpr auto kCheckDoutLevelSceneTwo = "2";
 constexpr auto kInvalidInplaceDout = "invalid_inplace_dout";
 constexpr auto kFlagNeedCheckViewInplaceDoutBprop = "need_check_view_inplace_dout_bprop";
 
-class CheckInvalidViewInplaceDout {
- public:
-  CheckInvalidViewInplaceDout() = default;
-  virtual ~CheckInvalidViewInplaceDout() = default;
-  bool operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer);
-};
-
 void CheckBpropGraphHasInvalidDoutHelper(const FuncGraphPtr &func_graph, const std::vector<bool> &need_grads);
 void MarkInvalidInplaceOpDout(const FuncGraphPtr &fprop_graph);
 }  // namespace irpass
