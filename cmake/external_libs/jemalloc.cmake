@@ -26,7 +26,9 @@ else()
             URL ${REQ_URL}
             SHA256 ${SHA256}
             PRE_CONFIGURE_COMMAND ${PRE_CONFIGURE_CMD}
-            CONFIGURE_COMMAND ./configure)
+            CONFIGURE_COMMAND
+                ./configure --enable-prof
+    )
 
     include_directories(${jemalloc_INC})
     add_library(mindspore::jemalloc ALIAS jemalloc::jemalloc)

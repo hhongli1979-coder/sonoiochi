@@ -35,7 +35,7 @@ class DeviceSync {
  public:
   // Used to sync data between different device addresses, only need the data size and data ptr. The CPU device doesn't
   // need use the interfaces, so need the default implementation.
-  virtual bool SyncDeviceToHost(size_t, void *) const { return true; }
+  virtual bool SyncDeviceToHost(size_t, void *, bool skip = false) const { return true; }
   virtual bool SyncHostToDevice(size_t, const void *) const { return true; }
 
   // Used to sync data between host tensor and device address, additional need the data shape and data type.

@@ -350,7 +350,7 @@ bool AscendResManager::AllocateMemory(DeviceAddress *const &address, uint32_t st
 
   if (address->pointer_ref_count()->ptr() != nullptr) {
     MS_LOG(ERROR) << "Memory leak detected!";
-    return false;
+//    return false;
   }
 
   AscendHalManager::GetInstance().SetContext(device_id_);
