@@ -289,6 +289,7 @@ void MemoryTrackerEnabled::BindDevicePtr(DeviceAddress *device_address, DeviceMe
   mem_info->mem_block = mem_block_iter->second;
   mem_info->mem_block->is_bind = true;
   mem_info->mem_block->mem_info = mem_info;
+  MS_LOG(WARNING) << "BindDevicePtr: " << device_ptr << " " << file_name << ":" << line_num;
 }
 
 void MemoryTrackerEnabled::AllocMemBlock(DeviceMemPtr device_addr, size_t size, const std::string &pool_name,

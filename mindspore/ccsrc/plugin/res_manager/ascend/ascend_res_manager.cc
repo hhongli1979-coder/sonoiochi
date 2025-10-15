@@ -349,7 +349,7 @@ bool AscendResManager::AllocateMemory(DeviceAddress *const &address, uint32_t st
   MS_EXCEPTION_IF_NULL(mem_manager_);
 
   if (address->pointer_ref_count()->ptr() != nullptr) {
-    MS_LOG(ERROR) << "Memory leak detected!";
+    MS_LOG(ERROR) << "Memory leak detected! Address: " << address->pointer_ref_count()->ptr();
     return false;
   }
 

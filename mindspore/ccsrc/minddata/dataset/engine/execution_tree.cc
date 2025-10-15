@@ -44,6 +44,8 @@ ExecutionTree::ExecutionTree(std::shared_ptr<ConfigManager> cfg)
   tg_ = std::make_unique<TaskGroup>();
   root_ = nullptr;
   unique_id_ = Services::GetUniqueID();
+  numa_enable_ = false;
+  MS_LOG(WARNING) << "manula set numa to false";
 }
 #else
 ExecutionTree::ExecutionTree() : id_count_(0), tree_state_(kDeTStateInit) {

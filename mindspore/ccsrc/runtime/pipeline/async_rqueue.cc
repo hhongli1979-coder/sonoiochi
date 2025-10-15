@@ -17,6 +17,7 @@
 #include "runtime/pipeline/async_rqueue.h"
 
 #include <utility>
+#include <thread>
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
 #include "include/common/utils/signal_util.h"
 #endif
@@ -113,6 +114,7 @@ void AsyncRQueue::WorkerLoop() {
   }
 
   BindCoreForThread();
+  MS_LOG(WARNING) << "Thread ID: zyh" << std::this_thread::get_id() << " is: " << name_;
 
   while (true) {
     std::shared_ptr<AsyncTask> task = tasks_queue_->Head();
