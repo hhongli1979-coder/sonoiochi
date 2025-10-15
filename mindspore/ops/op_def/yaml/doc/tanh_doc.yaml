@@ -25,7 +25,7 @@ tanh:
         Examples:
             >>> import mindspore
             >>> import numpy as np
-            >>> input = mindspore.Tensor(np.array([1, 2, 3, 4, 5]), mindspore.float32)
+            >>> input = mindspore.tensor(np.array([1, 2, 3, 4, 5]), mindspore.float32)
             >>> output = mindspore.ops.tanh(input)
             >>> print(output)
             [0.7615942 0.9640276 0.9950548 0.9993293 0.9999092]
