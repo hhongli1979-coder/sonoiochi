@@ -45,4 +45,6 @@ void Storage::SetDevicePointer(const DevicePointerPtr device_pointer) {
 
 PyTypeObject *StoragePyClass = nullptr;
 
+uint32_t Storage::GetStreamId() const { return storage_base_->GetStreamId(); }
+const DevicePointerPtr &Storage::GetDevicePointer() const { return storage_base_->GetDevicePointer(); }
 }  // namespace mindspore

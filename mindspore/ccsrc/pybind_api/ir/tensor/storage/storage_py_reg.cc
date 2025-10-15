@@ -26,6 +26,7 @@
 #include "include/utils/pybind_api/api_register.h"
 #include "ir/device_address_maker.h"
 #include "utils/ms_utils_secure.h"
+#include "include/utils/pynative/storage_py.h"
 
 namespace mindspore {
 static Py_ssize_t StoragePy_Length(StoragePy *self) {
@@ -338,6 +339,7 @@ void RegStorage(py::module *m) {
     return;
   }
   Py_INCREF(&StoragePyType);
+  SetStoragePyType(&StoragePyType);
   m->add_object("StoragePy", reinterpret_cast<PyObject *>(&StoragePyType));
 }
 
