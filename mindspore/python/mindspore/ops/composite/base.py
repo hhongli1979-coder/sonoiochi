@@ -37,6 +37,7 @@ from mindspore.common import dtype as mstype
 from mindspore.common.api import jit, _pynative_executor, _wrap_func
 from mindspore.common.api import _add_flags, _core
 from mindspore.ops import signature as sig
+from mindspore.common.sparse_tensor import COOTensor, CSRTensor
 
 __all__ = [TupleAdd_, ListAdd_, UnpackCall_, TupleGetItemTensor_, SequenceSliceGetItem_,
            ListSliceSetItem_, ZerosLike_, TensorIndexGetitem_, TensorIndexSetitem_,
@@ -102,6 +103,46 @@ def _get_grad_weights_id(weights=None):
     if isinstance(weights, list):
         res = ''.join(item.name + str(item.requires_grad) for item in weights if isinstance(item, Parameter))
     return res
+
+
+def _is_differentiable_type(dtype):
+    """check dtype is differentiable"""
+    if dtype == ms.float16 or dtype == ms.half or dtype == ms.float32 or dtype == ms.single \
+            or dtype == ms.float64 or dtype == ms.double or dtype == ms.complex64 or \
+            dtype == ms.float_ or dtype == ms.complex128:
+        return True
+    return False
+
+
+def _check_tensor_differentiable(t):
+    """check tensor is differentiable"""
+    if isinstance(t, (Tensor, COOTensor, CSRTensor)):
+        if not _is_differentiable_type(t.dtype):
+            raise TypeError("Compute grad need real or complex type inputs, but got ", t.dtype)
+
+
+def _check_args_validation(sens_param, get_all, grad_position, *args, **kwargs):
+    """check input tensors is differentiable"""
+    if sens_param and 'sens' not in kwargs.keys():
+        args = args[:-1]
+    if not args:
+        return
+    if get_all:
+        for t in args:
+            _check_tensor_differentiable(t)
+        return
+    if isinstance(grad_position, int):
+        if grad_position > len(args):
+            raise RuntimeError("Index out of grad position, please check your inputs of grad or value_and_grad "
+                               "function!")
+        _check_tensor_differentiable(args[grad_position])
+        return
+    if isinstance(grad_position, (tuple, list)):
+        for index in grad_position:
+            if index > len(args):
+                raise RuntimeError("Index out of grad position, please check your inputs of grad or "
+                                   "value_and_grad function!")
+            _check_tensor_differentiable(args[index])
 
 
 class GradOperation(GradOperation_):
@@ -325,7 +366,7 @@ class GradOperation(GradOperation_):
          [ 1.29020004e+01]),))
     """
 
-    def __init__(self, get_all=False, get_by_list=False, sens_param=False):
+    def __init__(self, get_all=False, get_by_list=False, sens_param=False, get_by_position=False):
         """Initialize GradOperation."""
         if not isinstance(get_all, bool):
             raise TypeError(f"For 'GradOperation', the 'get_all' should be bool, but got {type(get_all).__name__}")
@@ -335,23 +376,27 @@ class GradOperation(GradOperation_):
         if not isinstance(sens_param, bool):
             raise TypeError(f"For 'GradOperation', the 'sens_param' should be bool, "
                             f"but got {type(sens_param).__name__}")
+        if not isinstance(get_by_position, bool):
+            raise TypeError(f"For 'GradOperation', the 'sens_param' should be bool, "
+                            f"but got {type(get_by_position).__name__}")
         self.get_all = get_all
         self.get_by_list = get_by_list
         self.sens_param = sens_param
-        GradOperation_.__init__(self, 'grad', get_all, get_by_list, sens_param, False, False, False, False, False)
+        self.get_by_position = get_by_position
+        GradOperation_.__init__(self, 'grad', get_all, get_by_list, sens_param, get_by_position, False, False, False, False)
         self.grad_fn = None
         self.fn = None
         self.weights_id = None
         self.pynative_ = False
         self.grad_position = (0,)
 
-    def __call__(self, fn, weights=None):
+    def __call__(self, fn, weights=None, grad_position=(0,)):
         weights_id = ''
         if context.get_context("mode") == context.GRAPH_MODE:
             weights_id = _get_grad_weights_id(weights)
             if self.grad_fn is not None and self.fn == fn and self.weights_id == weights_id:
                 return self.grad_fn
-        grad_ = GradOperation(self.get_all, self.get_by_list, self.sens_param)
+        grad_ = GradOperation(self.get_all, self.get_by_list, self.sens_param, self.get_by_position)
         # If calling Grad in GRAPH_MODE or calling Grad in functions decorated with 'jit', do grad in GRAPH_MODE
         # If calling Grad in pure PYNATIVE_MODE do grad in PYNATIVE_MODE
         #   In pure PYNATIVE_MODE the out layer after_grad just used to set pynative flag for inner GradOperation.
@@ -360,7 +405,11 @@ class GradOperation(GradOperation_):
         if context.get_context("mode") == context.GRAPH_MODE:
             if isinstance(fn, ms.nn.Cell):
                 fn.grad_ops_label = True
-            if self.get_by_list:
+            if self.get_by_position:
+                @jit
+                def after_grad(*args):
+                    return grad_(fn, weights, grad_position)(*args)
+            elif self.get_by_list:
                 @jit
                 def after_grad(*args, **kwargs):
                     return grad_(fn, weights)(*args, **kwargs)
@@ -374,8 +423,9 @@ class GradOperation(GradOperation_):
 
             @_wrap_func
             def after_grad(*args, **kwargs):
+                _check_args_validation(self.sens_param, self.get_all, self.grad_position, *args, **kwargs)
                 run_args = self._pynative_forward_run(fn, grad_, weights, *args, **kwargs)
-                out = _pynative_executor.grad(fn, grad_, weights, self.grad_position, *run_args)
+                out = _pynative_executor.grad(fn, grad_, weights, grad_position, *run_args)
                 out = _grads_divided_by_device_num_if_recomputation(out)
                 return out
         else:
@@ -384,16 +434,22 @@ class GradOperation(GradOperation_):
             if not _pynative_executor.enable_grad():
                 raise RuntimeError("In no_grad context, you can not calculate gradient")
             # after_grad of this branch can't use @jit, just directly call grad_
-            if self.get_by_list:
+            if self.get_by_position:
                 def after_grad(*args, **kwargs):
+                    return grad_(fn, weights, grad_position)(*args, **kwargs)
+            elif self.get_by_list:
+                def after_grad(*args, **kwargs):
+                    _check_args_validation(self.sens_param, self.get_all, self.grad_position, *args, **kwargs)
                     return grad_(fn, weights)(*args, **kwargs)
             else:
                 def after_grad(*args, **kwargs):
+                    _check_args_validation(self.sens_param, self.get_all, self.grad_position, *args, **kwargs)
                     return grad_(fn)(*args, **kwargs)
 
         self.grad_fn = after_grad
         self.fn = fn
         self.weights_id = weights_id
+        self.grad_position = grad_position
         return self.grad_fn
 
     def _pynative_forward_run(self, fn, grad, weights, *args, **kwargs):
@@ -431,6 +487,26 @@ class GradOperation(GradOperation_):
         if sens is not None:
             run_args += (sens,) if sens is not isinstance(run_args, tuple) else sens
         return run_args
+
+    def check_args_validation(self, *args, **kwargs):
+        if self.sens_param and 'sens' not in kwargs.keys():
+            args = args[:-1]
+        if self.get_all:
+            for t in args:
+                _check_tensor_differentiable(t)
+            return
+        if isinstance(self.grad_position, int):
+            if self.grad_position > len(args):
+                raise RuntimeError("Index out of grad position, please check your inputs of grad or value_and_grad "
+                                   "function!")
+            _check_tensor_differentiable(args[self.grad_position])
+            return
+        if isinstance(self.grad_position, (tuple, list)):
+            for index in self.grad_position:
+                if index > len(args):
+                    raise RuntimeError("Index out of grad position, please check your inputs of grad or "
+                                       "value_and_grad function!")
+                _check_tensor_differentiable(args[index])
 
 
 class _TaylorOperation(TaylorOperation_):
@@ -608,6 +684,7 @@ class _Grad(GradOperation_):
 
             @_wrap_func
             def after_grad(*args, **kwargs):
+                _check_args_validation(self.sens_param, self.get_all, self.grad_position, *args, **kwargs)
                 run_args, res = self._pynative_forward_run(fn, grad_, weights, *args, **kwargs)
                 if self.has_aux:
                     out = _pynative_executor.grad_aux(fn, grad_, weights, grad_position, *run_args)
@@ -632,13 +709,16 @@ class _Grad(GradOperation_):
             # after_grad of this branch can't use @jit, just directly call grad_
             if self.get_by_position:
                 def after_grad(*args, **kwargs):
+                    _check_args_validation(self.sens_param, self.get_all, self.grad_position, *args, **kwargs)
                     return grad_(fn_, weights, grad_position)(*args, **kwargs)
             else:
                 if self.get_by_list:
                     def after_grad(*args, **kwargs):
+                        _check_args_validation(self.sens_param, self.get_all, self.grad_position, *args, **kwargs)
                         return grad_(fn_, weights)(*args, **kwargs)
                 else:
                     def after_grad(*args, **kwargs):
+                        _check_args_validation(self.sens_param, self.get_all, self.grad_position, *args, **kwargs)
                         return grad_(fn_)(*args, **kwargs)
 
         self.grad_fn = after_grad
@@ -819,6 +899,7 @@ class MultitypeFuncGraph(MultitypeFuncGraph_):
             self.register_fn(type_names, fn)
             self.entries.append((types, fn))
             return fn
+
         return deco
 
     def _register_default(self, convert_to_interpret=True):
@@ -828,6 +909,7 @@ class MultitypeFuncGraph(MultitypeFuncGraph_):
             else:
                 self.default_func = fn
             return fn
+
         return deco
 
     # pylint: disable=missing-docstring
