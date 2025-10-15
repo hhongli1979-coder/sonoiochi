@@ -27,13 +27,20 @@ namespace mindspore {
 namespace runtime {
 using namespace mindspore::kernel;
 
+enum class TensorStatus {
+  kReady,
+  kCopyingToDevice,
+  kCopyingToHost
+};
+
 struct TensorInfo {
   KernelTensorPtr kernel_tensor;
   size_t next_use_idx;
   bool need_free;
+  TensorStatus status;
 
-  TensorInfo(const KernelTensorPtr &kernel_tensor, size_t next_use_idx, bool need_free)
-      : kernel_tensor(kernel_tensor), next_use_idx(next_use_idx), need_free(need_free) {}
+  TensorInfo(const KernelTensorPtr &kernel_tensor, size_t next_use_idx, bool need_free, TensorStatus status)
+      : kernel_tensor(kernel_tensor), next_use_idx(next_use_idx), need_free(need_free), status(status) {}
 
   bool operator<(const TensorInfo &other) const {
     if (next_use_idx == other.next_use_idx) {

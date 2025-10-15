@@ -136,10 +136,10 @@ void MemUseAnalyzer::LaunchTaskBefore(KernelRunner *kernel_actor, const device::
   auto kernel_user_info = GetKernelTensorUserInfo(kernel_actor);
   if (!kernel_user_info.empty()) {
     MemCountedCache::GetInstance().CheckInputsAvailable(idx, kernel_user_info, device_context);
-    auto kernel_tensors_pair = MemCountedCache::GetInstance().CheckOutputsEnough(
-      idx, GetKernelTensorUserInfo(kernel_actor, true, false), device_context);
-     UpdateCopyKernelTensors(kernel_tensors_pair);
   }
+  auto kernel_tensors_pair = MemCountedCache::GetInstance().CheckOutputsEnough(
+    idx, GetKernelTensorUserInfo(kernel_actor, true, false), device_context);
+  UpdateCopyKernelTensors(kernel_tensors_pair);
   RefreshInputKernelTensors(kernel_actor);
   MS_LOG(ERROR) << "Finish launch task before: " << kernel_actor->kernel()->DebugString();
 }
