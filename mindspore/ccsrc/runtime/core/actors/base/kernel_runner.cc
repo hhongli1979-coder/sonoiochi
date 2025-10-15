@@ -1253,7 +1253,9 @@ void KernelRunner::ExecuteLaunchKernelTask(OpContext<KernelTensor> *const contex
   MS_LOG(ERROR) << "Enter";
 
   // TODO: check position, whether need in launch queue
-  MemUseAnalyzer::GetInstance().LaunchTaskBefore(this, device_contexts_[0]);
+  if (common::GetEnv("MS_DEV_DISABLE_REMOTE_MEM_SLIDE") != "1") {
+    MemUseAnalyzer::GetInstance().LaunchTaskBefore(this, device_contexts_[0]);
+  }
 
   // 1. Allocate memory.
   if (!ActorDispatcher::enable_use_trace_memory()) {
@@ -1308,14 +1310,16 @@ void KernelRunner::ExecuteLaunchKernelTask(OpContext<KernelTensor> *const contex
     RefreshDeviceTensorCopyStore(context);
   }
 
-  // ToDo: check if current output need swap out
-  MemUseAnalyzer::GetInstance().LaunchTaskAfter(this, device_contexts_[0]);
-
   // 3. Fix ref count.
   if (!ActorDispatcher::enable_use_trace_memory()) {
     if (new_memory_free_list_.size() > 0 && copy_output_kernel_tensors_.empty()) {
       SendMemoryFreeReq(context);
     }
+  }
+
+  // ToDo: check if current output need swap out
+  if (common::GetEnv("MS_DEV_DISABLE_REMOTE_MEM_SLIDE") != "1") {
+    MemUseAnalyzer::GetInstance().LaunchTaskAfter(this, device_contexts_[0]);
   }
 }
 
@@ -1326,7 +1330,9 @@ void KernelRunner::ExecuteLaunchKernelTaskHP(OpContext<KernelTensor> *const cont
     return;
   }
 
-  MemUseAnalyzer::GetInstance().LaunchTaskBefore(this, device_contexts_[0]);
+  if (common::GetEnv("MS_DEV_DISABLE_REMOTE_MEM_SLIDE") != "1") {
+    MemUseAnalyzer::GetInstance().LaunchTaskBefore(this, device_contexts_[0]);
+  }
 
   // 1. Allocate memory.
   if (!ActorDispatcher::enable_use_trace_memory()) {
@@ -1370,14 +1376,16 @@ void KernelRunner::ExecuteLaunchKernelTaskHP(OpContext<KernelTensor> *const cont
     RefreshDeviceTensorCopyStore(context);
   }
 
-  // ToDo: check if current output need swap out
-  MemUseAnalyzer::GetInstance().LaunchTaskAfter(this, device_contexts_[0]);
-
   // 3. Fix ref count.
   if (!ActorDispatcher::enable_use_trace_memory()) {
     if (new_memory_free_list_.size() > 0 && copy_output_kernel_tensors_.empty()) {
       SendMemoryFreeReq(context);
     }
+  }
+
+  if (common::GetEnv("MS_DEV_DISABLE_REMOTE_MEM_SLIDE") != "1") {
+    // ToDo: check if current output need swap out
+    MemUseAnalyzer::GetInstance().LaunchTaskAfter(this, device_contexts_[0]);
   }
 }
 
