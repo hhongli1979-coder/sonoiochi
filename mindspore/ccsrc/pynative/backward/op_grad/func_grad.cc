@@ -155,6 +155,10 @@ bool IsNeedComputeGrad(const ValuePtr &input) {
 
 void SetTensorGradMetaData(const ValuePtr &value, const BackwardNodePtr &grad_node, size_t index) {
   auto tensor = value->cast<tensor::TensorPtr>();
+  if (!autograd::impl::IsDifferentiable(tensor->Dtype()->type_id())) {
+    MS_LOG(DEBUG) << "For op " << grad_node->name() << ", which scalar type is " << tensor->Dtype();
+    return;
+  }
   auto auto_grad_meta_data = tensor->auto_grad_meta_data();
   if (auto_grad_meta_data == nullptr) {
     MS_LOG(DEBUG) << "Tensor " << tensor->id() << " has no auto_grad_meta_data";
@@ -580,7 +584,7 @@ void ProcessForwardOutput(const ValuePtrList &flatten_outputs, const TensorPtrSe
         auto view_meta = impl::GetViewAutogradMetaImpl(base_tensor);
         if (view_meta != nullptr && flatten_outputs.size() > 1) {
           MS_LOG(EXCEPTION) << "A view is one of output for multi output operator, "
-                            << "which is forbidden. You can use out-of-place op to repalce.";
+                            << "which is forbidden. You can use out-of-place op to replace.";
         }
         // For dirty input tensor, we should rebase variable to new tensor.
         OpGradInfoPtr info = GenerateOpGradInfoForCustomFunction(inputs, input_value_grad_type);

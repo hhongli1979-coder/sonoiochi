@@ -195,7 +195,7 @@ def test_jit_network_with_list_inplace():
     class ListInplaceNet(nn.Cell):
         @jit
         def construct(self, input1, input2):
-            x1 = [[1], [2], [3], [4]]
+            x1 = [[1.], [2.], [3.], [4.]]
             for i in range(1, len(x1)):
                 y = x1[Tensor([i])]
                 y.extend([4])
@@ -216,8 +216,8 @@ def test_jit_network_with_list_inplace():
             grads = self.grad(self.network)(*inputs)
             return grads
 
-    input1 = Tensor([2])
-    input2 = [Tensor([1]), Tensor([2]), Tensor([3]), Tensor([4])]
+    input1 = Tensor([2.])
+    input2 = [Tensor([1.]), Tensor([2.]), Tensor([3.]), Tensor([4.])]
     list_inplace_net = ListInplaceNet()
     list_inplace_grad = ListInplaceGradCell(list_inplace_net)
     out_grad = list_inplace_grad(input1, input2)
@@ -297,7 +297,7 @@ def test_grad_jit_with_multiple_output_contain_list():
         x = [a + 1, a + 2]
         return x, a + 1
 
-    x = ms.Tensor([1])
+    x = ms.Tensor([1.])
     out = GradOperation()(func)(x)
     assert out == 3
 
@@ -317,7 +317,7 @@ def test_grad_jit_with_string_output():
     def func(x):
         return "aaa", x + 1
 
-    x = Tensor([1])
+    x = Tensor([1.])
     grad1 = GradOperation()(func)(x)
     assert grad1 == 1
 
