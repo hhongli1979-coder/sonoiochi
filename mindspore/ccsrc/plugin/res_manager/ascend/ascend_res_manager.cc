@@ -637,12 +637,15 @@ void AscendResManager::SetDeterministic() const {
   bool is_deterministic = ms_context->get_param<std::string>(MS_CTX_DETERMINISTIC) == "ON" ? true : false;
   MS_LOG(INFO) << "Set kernel deterministic value: " << (is_deterministic ? "1" : "0");
   // Set acl sys
+  MS_LOG(WARNING) << "yzwdebug SetDeterministic 640";
   auto ret = CALL_ASCEND_API(aclrtCtxSetSysParamOpt, aclSysParamOpt::ACL_OPT_DETERMINISTIC, is_deterministic ? 1 : 0);
+  MS_LOG(WARNING) << "yzwdebug SetDeterministic 642";
   if (ret != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Acl sys set deterministic mode failed! mode is " << is_deterministic << " and error flag is "
                       << ret;
   }
   // Set hccl
+  MS_LOG(WARNING) << "yzwdebug Set hccl 648";
   const std::string hccl_lib = "libhccl.so";
   const std::string hccl_set_config_name = "HcclSetConfig";
   auto hccl_set_config = GetAclFunc(hccl_lib, hccl_set_config_name);
@@ -656,6 +659,7 @@ void AscendResManager::SetDeterministic() const {
     MS_LOG(EXCEPTION) << "Hccl set deterministic mode failed! mode is " << is_deterministic << " and error flag is "
                       << ret;
   }
+  MS_LOG(WARNING) << "yzwdebug Set hccl 662";
 }
 
 void AscendResManager::SetDebugKernel() const {
@@ -663,7 +667,9 @@ void AscendResManager::SetDebugKernel() const {
   MS_EXCEPTION_IF_NULL(op_debug_conf);
   auto op_debug_option = op_debug_conf->debug_option();
   if (op_debug_option == "oom") {
+    MS_LOG(WARNING) << "yzwdebug SetDebugKernel 670";
     auto ret = CALL_ASCEND_API(aclrtCtxSetSysParamOpt, aclSysParamOpt::ACL_OPT_ENABLE_DEBUG_KERNEL, 1);
+    MS_LOG(WARNING) << "yzwdebug SetDebugKernel 672";
     if (ret != ACL_SUCCESS) {
       MS_LOG(EXCEPTION) << "Acl enable debug kernel failed! Error flag is " << ret;
     }
@@ -673,7 +679,9 @@ void AscendResManager::SetDebugKernel() const {
 bool AscendResManager::BindDeviceToCurrentThread(bool force_bind) const {
   static thread_local std::once_flag is_set;
   std::call_once(is_set, [this]() {
+    MS_LOG(WARNING) << "yzwdebug BindDeviceToCurrentThread 676";
     auto ret = CALL_ASCEND_API(aclrtSetDevice, static_cast<int32_t>(device_id_));
+    MS_LOG(WARNING) << "yzwdebug BindDeviceToCurrentThread 678";
     if (ret != ACL_SUCCESS) {
       MS_LOG(EXCEPTION) << "Device " << device_id_ << " call aclrtSetDevice failed, ret:" << static_cast<int>(ret);
     }

@@ -163,7 +163,9 @@ void AscendHalManager::SetContextForce(uint32_t device_id) {
   if (default_device_context_map_[device_id] == nullptr) {
     return;
   }
+  MS_LOG(WARNING) << "yzwdebug SetContextForce 166";
   auto ret = CALL_ASCEND_API(aclrtSetCurrentContext, default_device_context_map_[device_id]);
+  MS_LOG(WARNING) << "yzwdebug SetContextForce 168";
   if (ret != ACL_SUCCESS) {
     MS_EXCEPTION(DeviceProcessError) << "Call aclrtSetCurrentContext, ret[" << ret << "]";
   }
@@ -176,7 +178,9 @@ void AscendHalManager::SetContext(uint32_t device_id) {
   if (thread_local_rt_context == default_device_context_map_[device_id]) {
     return;
   }
+  MS_LOG(WARNING) << "yzwdebug SetContext 181";
   auto ret = CALL_ASCEND_API(aclrtSetCurrentContext, default_device_context_map_[device_id]);
+  MS_LOG(WARNING) << "yzwdebug SetContext 183";
   if (ret != ACL_SUCCESS) {
     MS_EXCEPTION(DeviceProcessError) << "Call aclrtSetCurrentContext, ret[" << ret << "]";
   }

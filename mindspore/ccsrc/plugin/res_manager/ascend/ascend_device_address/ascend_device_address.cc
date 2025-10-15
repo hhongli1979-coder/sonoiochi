@@ -102,12 +102,14 @@ bool SyncStreamUtils() {
   if (AscendStreamMng::GetInstance().default_stream() != nullptr) {
     // cppcheck-suppress unreadVariable
     auto lock = LockRuntime(AscendStreamMng::GetInstance().default_stream());
+    MS_LOG(WARNING) << "yzwdebug LockRuntime 105";
     if (!AscendStreamMng::GetInstance().SyncStream(AscendStreamMng::GetInstance().default_stream())) {
       MS_LOG(ERROR) << "Sync default stream failed.";
       return false;
     }
     (void)except_streams.insert(AscendStreamMng::GetInstance().default_stream());
   }
+  MS_LOG(WARNING) << "yzwdebug SyncStreamUtils if1";
   if (AscendStreamMng::GetInstance().communication_stream() != nullptr) {
     // cppcheck-suppress unreadVariable
     auto lock = LockRuntime(AscendStreamMng::GetInstance().communication_stream());
@@ -117,12 +119,13 @@ bool SyncStreamUtils() {
     }
     (void)except_streams.insert(AscendStreamMng::GetInstance().communication_stream());
   }
-
+  MS_LOG(WARNING) << "yzwdebug SyncStreamUtils if2";
   // Sync all stream except stream_ and communication_stream_.
   if (!AscendStreamMng::GetInstance().SyncExceptStreamsInList(except_streams)) {
     MS_LOG(ERROR) << "Sync except streams failed.";
     return false;
   }
+  MS_LOG(WARNING) << "yzwdebug out SyncStreamUtils 127";
   return true;
 }
 
@@ -301,13 +304,17 @@ void AscendDeviceAddress::SyncMemory(void *dst, const void *src, uint64_t size, 
   // Only apply asynchronous copy in Pynative && ACL_MEMCPY_HOST_TO_DEVICE mode
   if (execution_mode != kPynativeMode || kind != ACL_MEMCPY_HOST_TO_DEVICE) {
     if (!sync_on_demand) {
+      MS_LOG(WARNING) << "yzwdebug sync_on_demand 304";
       auto ret = SyncStreamUtils();
+      MS_LOG(WARNING) << "yzwdebug sync_on_demand 306";
       if (!ret) {
         MS_LOG(EXCEPTION) << "Sync stream error!";
       }
     }
     if (!common::IsCompileSimulation()) {
+      MS_LOG(WARNING) << "yzwdebug IsCompileSimulation 310";
       auto ret_rt_memcpy = CALL_ASCEND_API(aclrtMemcpy, dst, size, src, size, kind);
+      MS_LOG(WARNING) << "yzwdebug IsCompileSimulation 312";
       if (ret_rt_memcpy != ACL_SUCCESS) {
         MS_EXCEPTION(DeviceProcessError) << "aclrtMemcpy failed";
       }
@@ -315,13 +322,19 @@ void AscendDeviceAddress::SyncMemory(void *dst, const void *src, uint64_t size, 
   } else {
     if (tensor_data == nullptr) {
       // tensor_data is nullptr. Need to copy host first, then dispatch callbacks.
+      MS_LOG(WARNING) << "yzwdebug tensor_data == nullptr 322";
       SyncHostMemoryToDeviceWithCopySrc(dst, src, size, kind);
+      MS_LOG(WARNING) << "yzwdebug tensor_data == nullptr 324";
       return;
     }
     if (tensor_data->is_from_numpy()) {
+      MS_LOG(WARNING) << "yzwdebug tensor_data->is_from_numpy() 328";
       SyncHostMemoryToDeviceForTensorFromNumpy(dst, src, size, kind);
+      MS_LOG(WARNING) << "yzwdebug tensor_data->is_from_numpy() 330";
     } else {
+      MS_LOG(WARNING) << "yzwdebug !tensor_data->is_from_numpy() 332";
       SyncHostMemoryToDeviceWithTensorData(dst, src, size, kind, tensor_data);
+      MS_LOG(WARNING) << "yzwdebug !tensor_data->is_from_numpy() 334";
     }
   }
 }
@@ -372,9 +385,11 @@ void AscendDeviceAddress::SetDevicePtrDeleter() {
 }
 
 void AscendDeviceAddress::BindDevice() const {
+  MS_LOG(WARNING) << "yzwdebug BindDevice 375 start";
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
+    MS_LOG(WARNING) << "yzwdebug BindDevice 379 end";
     return;
   }
 
@@ -390,6 +405,7 @@ void AscendDeviceAddress::BindDevice() const {
   } else {
     MS_LOG(DEBUG) << "Device name is null.";
   }
+  MS_LOG(WARNING) << "yzwdebug BindDevice 394 end";
 }
 
 void AscendDeviceAddress::SyncStream() const {
@@ -500,14 +516,19 @@ void AscendDeviceAddress::DeviceToDevice(void *dst, void *src, size_t size, size
 }
 
 bool AscendDeviceAddress::SyncDeviceToHost(size_t size, void *const host_ptr) const {
+  MS_LOG(WARNING) << "yzwdebug step into SyncDeviceToHost 2";
   MS_EXCEPTION_IF_NULL(host_ptr);
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   BindDevice();
+  MS_LOG(WARNING) << "yzwdebug BindDevice done 2";
   SyncStream();
+  MS_LOG(WARNING) << "yzwdebug SyncStream done 2";
   if (!MoveToDevice(false)) {
     MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
   }
+  MS_LOG(WARNING) << "yzwdebug MoveToDevice done 2";
   CopyDeviceToHost(host_ptr, size);
+  MS_LOG(WARNING) << "yzwdebug CopyDeviceToHost done 2";
   return true;
 }
 
@@ -529,15 +550,19 @@ bool AscendDeviceAddress::SyncDeviceToHost(const ShapeVector &shape, size_t size
   if (type_id() > kMonadTypeBegin && type_id() < kMonadTypeEnd) {
     return true;
   }
+  MS_LOG(WARNING) << "yzwdebug BindDevice start";
   BindDevice();
+  MS_LOG(WARNING) << "yzwdebug BindDevice done";
   if (!sync_on_demand) {
     SyncStream();
   } else {
     SyncStream(address_common_->stream_id_);
   }
+  MS_LOG(WARNING) << "yzwdebug SyncStream done";
   if (!MoveToDevice(false)) {
     MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
   }
+  MS_LOG(WARNING) << "yzwdebug MoveToDevice done";
   bool sync_ok = false;
   ShapeVector host_shape = shape;
   if (host_shape.empty()) {
@@ -568,6 +593,7 @@ bool AscendDeviceAddress::SyncDeviceToHost(const ShapeVector &shape, size_t size
       MS_LOG(INFO) << "Can not find format transfer function for :" << format();
     }
   }
+  MS_LOG(WARNING) << "yzwdebug basic_format done";
   if (!sync_ok) {
     MS_LOG(ERROR) << "Unsupported to trans, dev_format:" << format() << ", dev_type:" << TypeIdLabel(type_id())
                   << ", host_type:" << TypeIdLabel(type);
@@ -822,30 +848,39 @@ bool AscendDeviceAddress::AsyncDeviceToDevice(const ShapeVector & /* shape */, s
 
 bool AscendDeviceAddress::AsyncHostToDevice(size_t size, TypeId type, const tensor::TensorDataPtr &tensor_data,
                                             const std::string &host_format, size_t stream_id) const {
-  MS_LOG(DEBUG) << "Async host to device, size: " << size << ", host ptr: " << tensor_data->data()
+  MS_LOG(WARNING) << "Async host to device, size: " << size << ", host ptr: " << tensor_data->data()
                 << ", device format: " << format() << ", tensor format: " << host_format
                 << ", device type id: " << TypeIdToString(type_id()) << ", tensor type id: " << TypeIdToString(type)
                 << ", device shape: " << GetShapeVector();
   if (format() != host_format || type_id() != type) {
+    MS_LOG(WARNING) << "yzwdebug FORMAT 843";
     return SyncHostToDeviceImpl(GetShapeVector(), size, type, tensor_data->data(), host_format, tensor_data);
   }
-
-  return AsyncHostToDevice(size, type, tensor_data->data(), stream_id);
+  MS_LOG(WARNING) << "yzwdebug AsyncHostToDevice 845";
+  auto hostptr = tensor_data->data();
+  MS_LOG(WARNING) << "yzwdebug tensor_data->data() 861";
+  return AsyncHostToDevice(size, type, hostptr, stream_id);
 }
 
 bool AscendDeviceAddress::AsyncHostToDevice(size_t size, TypeId /* type */, const void *host_ptr,
                                             size_t stream_id) const {
+  MS_LOG(WARNING) << "yzwdebug AsyncHostToDevice 852";                                       
   MS_ERROR_IF_NULL(host_ptr);
+  MS_LOG(WARNING) << "yzwdebug binddevice 849";
   BindDevice();
+  MS_LOG(WARNING) << "yzwdebug binddevice 851";
   if (!MoveToDevice(false)) {
     MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
   }
+  MS_LOG(WARNING) << "yzwdebug binddevice 858";
   MS_ERROR_IF_NULL(GetDevicePtr());
 
   aclrtStream stream = (stream_id == SIZE_MAX) ? AscendStreamMng::GetInstance().default_stream()
                                                : AscendStreamMng::GetInstance().GetStream(stream_id);
   MS_EXCEPTION_IF_NULL(stream);
+  MS_LOG(WARNING) << "yzwdebug AsyncHostToDevice 857";
   auto ret = CALL_ASCEND_API(aclrtMemcpyAsync, GetDevicePtr(), size, host_ptr, size, ACL_MEMCPY_HOST_TO_DEVICE, stream);
+  MS_LOG(WARNING) << "yzwdebug AsyncHostToDevice 859";
   if (ret != ACL_SUCCESS) {
     MS_LOG(ERROR) << "Call aclrtMemcpyAsync host to device failed, the error num[" << ret << "]";
     return false;
