@@ -557,8 +557,8 @@ def test_grad_jit_output_list():
         return ops.value_and_grad(net, grad_position=1)(x, y)
 
     context.set_context(mode=context.PYNATIVE_MODE)
-    x = Tensor([1])
-    y = Tensor([4])
+    x = Tensor([1.])
+    y = Tensor([4.])
     net = Net()
     value_grads = func(x, y, net)
     assert isinstance(value_grads[0][1], list)

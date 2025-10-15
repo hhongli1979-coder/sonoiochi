@@ -55,8 +55,8 @@ def test_base_grad_operation():
     context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
-    a = Tensor([1, 1, 1])
-    b = Tensor([2, 2, 2])
+    a = Tensor([1., 1., 1.])
+    b = Tensor([2., 2., 2.])
     jit_mode_pi_disable()
     pynative_res = grad_net(a, b)
     jit_mode_pi_enable()
@@ -94,8 +94,8 @@ def test_base_grad_operation_2():
     context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
-    a = Tensor([1, 1, 1])
-    b = Tensor([2, 2, 2])
+    a = Tensor([1., 1., 1.])
+    b = Tensor([2., 2., 2.])
     jit_mode_pi_disable()
     pynative_res = grad_net(a, b)
     jit_mode_pi_enable()
@@ -120,7 +120,7 @@ def test_base_grad_operation_3():
     class Net(nn.Cell):
         def __init__(self):
             super(Net, self).__init__()
-            self.w = Parameter(Tensor([1]), name='w')
+            self.w = Parameter(Tensor([1.]), name='w')
 
         def construct(self, x, y):
             ret = self.w * x + y
@@ -141,8 +141,8 @@ def test_base_grad_operation_3():
     context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
-    a = Tensor([1, 1, 1])
-    b = Tensor([2, 2, 2])
+    a = Tensor([1., 1., 1.])
+    b = Tensor([2., 2., 2.])
     jit_mode_pi_disable()
     pynative_res = grad_net(a, b)
     jit_mode_pi_enable()
@@ -166,7 +166,7 @@ def test_base_grad_operation_4():
     class Net(nn.Cell):
         def __init__(self):
             super(Net, self).__init__()
-            self.w = Parameter(Tensor([1]), name='w')
+            self.w = Parameter(Tensor([1.]), name='w')
 
         def construct(self, x, y):
             ret = self.w * x + y
@@ -187,8 +187,8 @@ def test_base_grad_operation_4():
     context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
-    a = Tensor([1, 1, 1])
-    b = Tensor([2, 2, 2])
+    a = Tensor([1., 1., 1.])
+    b = Tensor([2., 2., 2.])
     jit_mode_pi_disable()
     pynative_res = grad_net(a, b)
     jit_mode_pi_enable()
@@ -215,7 +215,7 @@ def test_base_grad_operation_5():
     class Net(nn.Cell):
         def __init__(self):
             super(Net, self).__init__()
-            self.w = Parameter(Tensor([1]), name='w')
+            self.w = Parameter(Tensor([1.]), name='w')
 
         def construct(self, x, y):
             ret = self.w * x + y
@@ -939,8 +939,8 @@ def test_with_no_grad():
     context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
-    a = Tensor([1, 1, 1])
-    b = Tensor([2, 2, 2])
+    a = Tensor([1., 1., 1.])
+    b = Tensor([2., 2., 2.])
     o1 = grad_net(a, b)
 
     net.block.construct = pi_jit_with_config(net.block.construct)

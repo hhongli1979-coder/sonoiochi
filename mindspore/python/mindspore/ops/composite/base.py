@@ -37,6 +37,7 @@ from mindspore.common import dtype as mstype
 from mindspore.common.api import jit, _pynative_executor, _wrap_func
 from mindspore.common.api import _add_flags, _core
 from mindspore.ops import signature as sig
+from mindspore.common.sparse_tensor import COOTensor, CSRTensor
 
 __all__ = [TupleAdd_, ListAdd_, UnpackCall_, TupleGetItemTensor_, SequenceSliceGetItem_,
            ListSliceSetItem_, ZerosLike_, TensorIndexGetitem_, TensorIndexSetitem_,
@@ -102,6 +103,15 @@ def _get_grad_weights_id(weights=None):
     if isinstance(weights, list):
         res = ''.join(item.name + str(item.requires_grad) for item in weights if isinstance(item, Parameter))
     return res
+
+
+def _is_differentiable_type(dtype):
+    """check dtype is differentiable"""
+    if dtype == ms.float16 or dtype == ms.half or dtype == ms.float32 or dtype == ms.single \
+            or dtype == ms.float64 or dtype == ms.double or dtype == ms.complex64 or \
+            dtype == ms.float_ or dtype == ms.complex128:
+        return True
+    return False
 
 
 class GradOperation(GradOperation_):
@@ -431,6 +441,26 @@ class GradOperation(GradOperation_):
         if sens is not None:
             run_args += (sens,) if sens is not isinstance(run_args, tuple) else sens
         return run_args
+
+    def check_args_validation(self, *args, **kwargs):
+        if self.sens_param and 'sens' not in kwargs.keys():
+            args = args[:-1]
+        if self.get_all:
+            for t in args:
+                _check_tensor_differentiable(t)
+            return
+        if isinstance(self.grad_position, int):
+            if self.grad_position > len(args):
+                raise RuntimeError("Index out of grad position, please check your inputs of grad or value_and_grad "
+                                   "function!")
+            _check_tensor_differentiable(args[self.grad_position])
+            return
+        if isinstance(self.grad_position, (tuple, list)):
+            for index in self.grad_position:
+                if index > len(args):
+                    raise RuntimeError("Index out of grad position, please check your inputs of grad or "
+                                       "value_and_grad function!")
+                _check_tensor_differentiable(args[index])
 
 
 class _TaylorOperation(TaylorOperation_):
@@ -818,6 +848,7 @@ class MultitypeFuncGraph(MultitypeFuncGraph_):
             self.register_fn(type_names, fn)
             self.entries.append((types, fn))
             return fn
+
         return deco
 
     def _register_default(self, convert_to_interpret=True):
@@ -827,6 +858,7 @@ class MultitypeFuncGraph(MultitypeFuncGraph_):
             else:
                 self.default_func = fn
             return fn
+
         return deco
 
     # pylint: disable=missing-docstring
