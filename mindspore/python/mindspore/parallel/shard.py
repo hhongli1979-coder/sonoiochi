@@ -555,8 +555,8 @@ class Layout:
 
     def get_global_shape(self, slice_shape):
         """get global shape"""
-        if slice_shape in self._global_shape_map:
-            return tuple(self._global_shape_map[slice_shape])
+        # if slice_shape in self._global_shape_map:
+        #     return tuple(self._global_shape_map[slice_shape])
         if self._tensor_map is None:
             raise ValueError("tensor_map is not set. Please configure the tensor map by calling the layout.")
 

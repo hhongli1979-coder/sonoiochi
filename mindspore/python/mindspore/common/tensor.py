@@ -3750,7 +3750,12 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         return tensor_operator_registry.get('triangular_solve')(self, A, upper, transpose, unitriangular)
 
     def redistribute(self, dst_layout):
+        _layout = self._layout
+        _id = id(self)
         out = _tensor_redistribution.redistribution(self, dst_layout)
+        _id_out = id(out)
+        if _id != _id_out:
+            self._layout = _layout
         return out
 
     def reduce_partial(self):

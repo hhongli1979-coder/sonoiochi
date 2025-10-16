@@ -1389,6 +1389,7 @@ class Cell(Cell_):
         # 1. layout -> (dev_matrix, tensor_map, tensor_slice_shape)
         # 2. get transform operator list
         # 3. convert op list to actual op and execute it
+        new_args = args
         if self.in_layout is not None:
             if len(self.in_layout) != len(args):
                 raise ValueError(f"The size of in_layout must be equal to inputs num, but got {len(self.in_layout)} "
@@ -1411,8 +1412,9 @@ class Cell(Cell_):
                     raise ValueError(f"Key word {k} in optional inputs dose not configured layout.")
                 to_layout = self.optional_in_layout[k]
                 new_kwargs[k] = v.redistribute(to_layout)
+            args = new_args
 
-        return args, new_kwargs
+        return new_args, new_kwargs
 
     def _parallel_out_args(self, outputs):
         """_parallel_out_args"""
