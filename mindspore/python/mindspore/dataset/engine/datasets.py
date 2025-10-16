@@ -1033,7 +1033,7 @@ class Dataset:
             the repeat operation is used after the batch operation.
 
         Args:
-            count (int): Number of times the dataset is going to be repeated. Default: ``None``.
+            count (int, optional): Number of times the dataset is going to be repeated. Default: ``None``.
 
         Returns:
             Dataset, a new dataset with the above operation applied.
