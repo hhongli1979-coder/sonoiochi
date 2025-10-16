@@ -558,6 +558,16 @@ class TrainFaultTolerance(Callback):
             self.clean_unique_id = False
         self._clear_unique_id()
         logger.info("END Set optimizer finish step status to TFT.")
+        if self.cur_step_num == 5:
+            if get_rank() == 0:
+                # notify ttp hot switch
+                _tft_handler.tft_notify_controller_prepare_action(action="hot switch", fault_ranks={4: 1, 5: 1, 6: 1, 7: 1})
+        # reboot rank 4, 5, 6, 7
+        # pause train
+        self.tft.tft_pause_train(self.cur_step_num)
+        # kill 4, 5, 6, 7
+        if get_rank() == 0:
+            _tft_handler.tft_notify_controller_change_strategy(strategy="migration")
         if "TSP:1" in os.getenv("MS_ENABLE_TFT", ""):
             logger.info("Go into tft_pause_train.")
             self.tft.tft_pause_train(self.cur_step_num)
