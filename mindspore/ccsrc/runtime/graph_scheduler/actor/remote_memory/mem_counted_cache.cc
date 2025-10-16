@@ -253,7 +253,7 @@ KernelTensorPtrPairList MemCountedCache::LoadAllWithinHorizon(size_t current_idx
   RemoteActionPtrList host_to_device_actions;
   std::vector<size_t> idx_list;
   for (auto it = host_cache_.begin(); it != host_cache_.end(); ++it) {
-    if (it->next_use_idx >= current_idx + horizon) {
+    if (it->next_use_idx > current_idx + horizon) {
       break;
     }
     // Todo judge if tensor status is ready
@@ -374,7 +374,7 @@ KernelTensorPtrPairList MemCountedCache::ProcessOutput(
     }
   }
 
-  if (max_offload_sizes[0] < need_load_sizes[0]) {
+  if (max_offload_sizes[0] + available_mem < need_load_sizes[0]) {
     MS_EXCEPTION(RuntimeError) << "memory not enough, can't load next ops inputs to device.";
   }
 
