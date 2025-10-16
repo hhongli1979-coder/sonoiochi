@@ -1402,6 +1402,8 @@ class Cell(Cell_):
                 to_layout = self.in_layout[i]
                 new_args.append(arg.redistribute(to_layout))
             args = new_args
+        if not hasattr(self, "optional_in_layout"):
+            return args, kwargs
         new_kwargs = {}
         if kwargs:
             for k, v in kwargs.items():
