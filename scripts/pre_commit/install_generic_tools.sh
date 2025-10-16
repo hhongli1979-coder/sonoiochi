@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2022 Huawei Technologies Co., Ltd
+# Copyright 2025 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,13 +18,13 @@ which python || (echo "[ERROR] Please install 'python' first" && return 1)
 if [ $? -eq "1" ]; then
     exit 1
 fi
-available_py_version=(3.7 3.8 3.9)
+available_py_version=(3.9 3.10 3.11)
 PYTHON_VERSION=$(python --version | awk -F' ' '{print $2}')
 if [[ $PYTHON_VERSION == "" ]]; then
     echo "python version is 2.x, but available versions are [${available_py_version[*]}]."
     exit 1
 fi
-PYTHON_VERSION=${PYTHON_VERSION:0:3}
+PYTHON_VERSION=$(python -c "import sys; print('.'.join(str(x) for x in sys.version_info[:2]))")
 if [[ " ${available_py_version[*]} " != *" $PYTHON_VERSION "* ]]; then
     echo "python version is '$PYTHON_VERSION', but available versions are [${available_py_version[*]}]."
     exit 1
@@ -47,7 +47,7 @@ echo "[INFO] prepare to install lizard"
 pip install --upgrade --force-reinstall lizard
 # pylint
 echo "[INFO] prepare to install pylint"
-pip install pylint==2.3.1
+pip install pylint==3.3.7
 # check version
 echo "[INFO] check cmakelint version"
 cmakelint --version || echo "[WARMING] cmakelint not installed!"

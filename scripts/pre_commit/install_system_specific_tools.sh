@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2022 Huawei Technologies Co., Ltd
+# Copyright 2025 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -27,7 +27,9 @@ function install_Linux_codecheck_tool() {
     if [ "$name_release" == '"Ubuntu"' ] || [ "$name_release" == '"Debian GNU/Linux"' ]; then
         # clang-format
         echo "[INFO] prepare to install clang-format"
-        sudo apt-get install clang-format-9
+        echo "deb http://apt.llvm.org/bionic/ llvm-toolchain-bionic-18 main" | sudo tee /etc/apt/sources.list.d/llvm.list
+        wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc
+        sudo apt install -y clang-format-18
         # install shellcheck
         echo "[INFO] prepare to install shellcheck"
         sudo apt-get install shellcheck
@@ -39,7 +41,7 @@ function install_Linux_codecheck_tool() {
             sudo yum install -y git-clang-format.x86_64
         else
             sudo yum install -y centos-release-scl-rh
-            sudo yum install -y llvm-toolset-7-git-clang-format
+            sudo yum install -y llvm-toolset-18-git-clang-format 
             llvm_path=$(sudo find / -name *clang-format* | grep -E "/clang-format$")
             llvm_home=${llvm_path%/*}
             sudo chmod 666 /etc/profile
@@ -84,7 +86,7 @@ echo "[INFO] check clang-format version"
 if [ "$os_name" == "Linux" ]; then
     name_release=$(cat </etc/os-release | awk -F'=' '/^NAME/{print $2}')
     if [ "$name_release" == '"Ubuntu"' ]; then
-        clang-format-9 --version || echo "[WARMING] clang-format not installed!"
+        clang-format-18 --version || echo "[WARMING] clang-format not installed!"
     else
         clang-format --version || echo "[WARMING] clang-format not installed!"
     fi
