@@ -35,19 +35,19 @@ void OpExecutor::Reset() {
   runtime::Pipeline::Get().launch_stage()->Reset();
 }
 
-void OpExecutor::PushOpRunTask(const std::shared_ptr<DeviceOpRunTask> &op_run_task) {
+void OpExecutor::PushOpRunTask(std::unique_ptr<DeviceOpRunTask> &&op_run_task) {
   MS_EXCEPTION_IF_NULL(op_run_task);
   MS_EXCEPTION_IF_NULL(op_run_task->context());
-  runtime::Pipeline::Get().backend_stage()->Push(op_run_task);
+  runtime::Pipeline::Get().backend_stage()->Push(std::move(op_run_task));
 }
 
-void OpExecutor::PushOpRunTask(const std::shared_ptr<PyBoostDeviceTask> &op_run_task) {
+void OpExecutor::PushOpRunTask(std::unique_ptr<PyBoostDeviceTask> &&op_run_task) {
   MS_EXCEPTION_IF_NULL(op_run_task);
-  runtime::Pipeline::Get().backend_stage()->Push(op_run_task);
+  runtime::Pipeline::Get().backend_stage()->Push(std::move(op_run_task));
 }
 
-void OpExecutor::PushSimpleOpRunTask(const std::shared_ptr<AsyncTask> &op_run_task) {
-  runtime::Pipeline::Get().backend_stage()->Push(op_run_task);
+void OpExecutor::PushSimpleOpRunTask(std::unique_ptr<AsyncTask> &&op_run_task) {
+  runtime::Pipeline::Get().backend_stage()->Push(std::move(op_run_task));
 }
 
 bool OpExecutor::RunQueueEmpty() {
@@ -66,9 +66,9 @@ void OpExecutor::DispatchLaunchTask(std::function<void()> &&func) {
     runtime::Pipeline::Get().WaitForward();
     func();
   } else {
-    auto task = std::make_shared<runtime::DeviceLaunchTask>(std::move(func));
+    auto task = std::make_unique<runtime::DeviceLaunchTask>(std::move(func));
     runtime::ProfilerAnalyzer::GetInstance().RecordFlowData(task->task_id());
-    runtime::Pipeline::Get().launch_stage()->Push(task);
+    runtime::Pipeline::Get().launch_stage()->Push(std::move(task));
   }
 }
 

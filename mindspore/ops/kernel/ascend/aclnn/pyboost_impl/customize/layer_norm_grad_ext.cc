@@ -46,23 +46,22 @@ void LayerNormGradExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const 
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, dy_tensor, x_tensor, normalized_shape_vector, mean_tensor,
-                                                  variance_tensor, gamma_tensor, beta_tensor, output_mask_u8_vec]() {
-      MS_LOG(DEBUG) << "Run device task LayerNormGradExt start";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, dy_tensor, x_tensor, mean_tensor, variance_tensor, gamma_tensor,
-                                   beta_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+  PyBoostUtils::DispatchRun([op, dy_tensor, x_tensor, normalized_shape_vector, mean_tensor, variance_tensor,
+                             gamma_tensor, beta_tensor, output_mask_u8_vec]() {
+    MS_LOG(DEBUG) << "Run device task LayerNormGradExt start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, dy_tensor, x_tensor, mean_tensor, variance_tensor, gamma_tensor,
+                                 beta_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
-      LAUNCH_ACLNN(aclnnLayerNormBackward, device_context, op->stream_id(), dy_tensor, x_tensor,
-                   normalized_shape_vector, mean_tensor, variance_tensor, gamma_tensor, beta_tensor, output_mask_u8_vec,
-                   outputs[kIndex0], outputs[kIndex1], outputs[kIndex2]);
-      MS_LOG(DEBUG) << "Run device task LayerNormGradExt end";
-    }));
+    LAUNCH_ACLNN(aclnnLayerNormBackward, device_context, op->stream_id(), dy_tensor, x_tensor, normalized_shape_vector,
+                 mean_tensor, variance_tensor, gamma_tensor, beta_tensor, output_mask_u8_vec, outputs[kIndex0],
+                 outputs[kIndex1], outputs[kIndex2]);
+    MS_LOG(DEBUG) << "Run device task LayerNormGradExt end";
+  });
 }
 }  // namespace pyboost
 }  // namespace kernel

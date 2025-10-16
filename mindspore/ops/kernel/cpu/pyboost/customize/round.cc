@@ -29,7 +29,7 @@ void RoundCPUCall(const std::shared_ptr<OpRunner> &op, const TensorPtr &input, c
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input, decimals, input_abs]() {
+  PyBoostUtils::DispatchRun([op, input, decimals, input_abs]() {
     MS_LOG(DEBUG) << "The cpu task 'Round' start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
@@ -44,7 +44,7 @@ void RoundCPUCall(const std::shared_ptr<OpRunner> &op, const TensorPtr &input, c
 
     PyBoostUtils::LaunchKernel(op->primitive(), device_context, input_address_info, output_address_info);
     MS_LOG(DEBUG) << "For 'Round', the cpu task end";
-  }));
+  });
 }
 }  // namespace
 

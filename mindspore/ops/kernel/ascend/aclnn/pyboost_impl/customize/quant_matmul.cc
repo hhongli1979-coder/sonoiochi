@@ -75,7 +75,7 @@ TensorPtr QuantMatmulFastEmpty(const ShapeVector &shape, const TypeId &type) {
   auto fn = [device_ctx, outputs]() { kernel::pyboost::PyBoostUtils::MallocOpOutputs(device_ctx, outputs); };
 
   if (!runtime::OpExecutor::NeedSync()) {
-    runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(std::make_shared<runtime::PassthroughNoWaitDeviceTask>(fn));
+    runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(std::make_unique<runtime::PassthroughNoWaitDeviceTask>(fn));
   } else {
     fn();
   }
@@ -133,27 +133,25 @@ void QuantMatmulAscendCustomize(const std::shared_ptr<OpRunner> &op, const Tenso
       quant_param_shape = scale_shape.at(kIndex0) > offset_shape.at(kIndex0) ? scale_shape : offset_shape;
     }
     auto quant_param = QuantMatmulFastEmpty(quant_param_shape, kNumberTypeInt64);
-    PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-      [op, x1_val, x2_val, pertoken_scale, scale, y_scale, x1_offset, offset, y_offset, bias, transpose1, transpose2,
-       group_size_val, quant_param]() {
-        MS_LOG(DEBUG) << "Run device task QuantMatmul start with quant_param";
-        auto device_context = op->device_context();
-        const auto &outputs = op->outputs();
-        // Malloc for input tensors
-        PyBoostUtils::MallocOpInputs(device_context, x1_val, x2_val, pertoken_scale, scale, offset);
-        // Malloc for output tensors
-        PyBoostUtils::MallocOpOutputs(device_context, outputs);
-        LAUNCH_ACLNN(aclnnTransQuantParamV2, device_context, op->stream_id(), scale, offset, quant_param);
+    PyBoostUtils::DispatchRun([op, x1_val, x2_val, pertoken_scale, scale, y_scale, x1_offset, offset, y_offset, bias,
+                               transpose1, transpose2, group_size_val, quant_param]() {
+      MS_LOG(DEBUG) << "Run device task QuantMatmul start with quant_param";
+      auto device_context = op->device_context();
+      const auto &outputs = op->outputs();
+      // Malloc for input tensors
+      PyBoostUtils::MallocOpInputs(device_context, x1_val, x2_val, pertoken_scale, scale, offset);
+      // Malloc for output tensors
+      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+      LAUNCH_ACLNN(aclnnTransQuantParamV2, device_context, op->stream_id(), scale, offset, quant_param);
 
-        LAUNCH_ACLNN(aclnnQuantMatmulV5, device_context, op->stream_id(), x1_val, x2_val, pertoken_scale, quant_param,
-                     y_scale, x1_offset, offset, y_offset, bias, transpose1, transpose2, group_size_val,
-                     outputs[kIndex0]);
-        MS_LOG(DEBUG) << "Run device task QuantMatmul end with quant_param";
-      }));
+      LAUNCH_ACLNN(aclnnQuantMatmulV5, device_context, op->stream_id(), x1_val, x2_val, pertoken_scale, quant_param,
+                   y_scale, x1_offset, offset, y_offset, bias, transpose1, transpose2, group_size_val,
+                   outputs[kIndex0]);
+      MS_LOG(DEBUG) << "Run device task QuantMatmul end with quant_param";
+    });
   } else {
-    PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, x1_val, x2_val, pertoken_scale, scale,
-                                                                            y_scale, x1_offset, offset, y_offset, bias,
-                                                                            transpose1, transpose2, group_size_val]() {
+    PyBoostUtils::DispatchRun([op, x1_val, x2_val, pertoken_scale, scale, y_scale, x1_offset, offset, y_offset, bias,
+                               transpose1, transpose2, group_size_val]() {
       MS_LOG(DEBUG) << "Run device task QuantMatmul start";
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
@@ -164,7 +162,7 @@ void QuantMatmulAscendCustomize(const std::shared_ptr<OpRunner> &op, const Tenso
       LAUNCH_ACLNN(aclnnQuantMatmulV5, device_context, op->stream_id(), x1_val, x2_val, pertoken_scale, scale, y_scale,
                    x1_offset, offset, y_offset, bias, transpose1, transpose2, group_size_val, outputs[kIndex0]);
       MS_LOG(DEBUG) << "Run device task QuantMatmul end";
-    }));
+    });
   }
 }
 }  // namespace pyboost

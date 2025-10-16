@@ -32,7 +32,7 @@ tensor::TensorPtr AdaptiveMaxPool2DGradAscendCustomize(const std::shared_ptr<OpR
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, y_grad, x, argmax]() {
+  PyBoostUtils::DispatchRun([op, y_grad, x, argmax]() {
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
@@ -42,7 +42,7 @@ tensor::TensorPtr AdaptiveMaxPool2DGradAscendCustomize(const std::shared_ptr<OpR
     MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
     LAUNCH_ACLNN(aclnnAdaptiveMaxPool2dBackward, device_context, op->stream_id(), y_grad, x, argmax, outputs[0]);
     MS_LOG(DEBUG) << op->primitive()->name() << " Call end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

@@ -39,29 +39,28 @@ std::tuple<tensor::TensorPtr, tensor::TensorPtr, tensor::TensorPtr> UniqueDimAsc
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, sorted_imm, return_inverse_imm, dim_imm]() {
-      auto device_context = op->device_context();
+  PyBoostUtils::DispatchRun([op, input_tensor, sorted_imm, return_inverse_imm, dim_imm]() {
+    auto device_context = op->device_context();
 
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      // Run sync
-      const auto &all_acl_tensor =
-        LAUNCH_ACLNN_SYNC(aclnnUniqueDim, device_context, op->stream_id(), input_tensor, sorted_imm, return_inverse_imm,
-                          dim_imm, outputs[kIndex0], outputs[kIndex1], outputs[kIndex2]);
-      // update shape
-      auto output_real_shape0 = all_acl_tensor[kIndex4];
-      auto output_real_shape1 = all_acl_tensor[kIndex5];
-      auto output_real_shape2 = all_acl_tensor[kIndex6];
-      auto simple_infer_ptr = op->output_value_simple_info();
-      simple_infer_ptr->shape_vector_ = ShapeArray{output_real_shape0, output_real_shape1, output_real_shape2};
-      op->UpdateOutputShape(op->output(kIndex0), output_real_shape0);
-      op->UpdateOutputShape(op->output(kIndex1), output_real_shape1);
-      op->UpdateOutputShape(op->output(kIndex2), output_real_shape2);
-    }));
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, input_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    // Run sync
+    const auto &all_acl_tensor =
+      LAUNCH_ACLNN_SYNC(aclnnUniqueDim, device_context, op->stream_id(), input_tensor, sorted_imm, return_inverse_imm,
+                        dim_imm, outputs[kIndex0], outputs[kIndex1], outputs[kIndex2]);
+    // update shape
+    auto output_real_shape0 = all_acl_tensor[kIndex4];
+    auto output_real_shape1 = all_acl_tensor[kIndex5];
+    auto output_real_shape2 = all_acl_tensor[kIndex6];
+    auto simple_infer_ptr = op->output_value_simple_info();
+    simple_infer_ptr->shape_vector_ = ShapeArray{output_real_shape0, output_real_shape1, output_real_shape2};
+    op->UpdateOutputShape(op->output(kIndex0), output_real_shape0);
+    op->UpdateOutputShape(op->output(kIndex1), output_real_shape1);
+    op->UpdateOutputShape(op->output(kIndex2), output_real_shape2);
+  });
   runtime::Pipeline::Get().backend_stage()->Wait();
   MS_LOG(DEBUG) << "Run device task unique_dim end";
   return std::make_tuple(op->output(kIndex0), op->output(kIndex1), op->output(kIndex2));

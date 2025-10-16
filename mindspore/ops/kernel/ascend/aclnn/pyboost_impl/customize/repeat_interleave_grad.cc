@@ -43,7 +43,7 @@ tensor::TensorPtr RepeatInterleaveGradAscendCustomize(const std::shared_ptr<OpRu
   MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, repeats, dim_imm]() {
+  PyBoostUtils::DispatchRun([op, input_tensor, repeats, dim_imm]() {
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
@@ -53,7 +53,7 @@ tensor::TensorPtr RepeatInterleaveGradAscendCustomize(const std::shared_ptr<OpRu
 
     LAUNCH_ACLNN(aclnnRepeatInterleaveGrad, device_context, op->stream_id(), input_tensor, repeats, dim_imm,
                  outputs[0]);
-  }));
+  });
 
   MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";
   return op->output(0);

@@ -31,7 +31,7 @@ void FloorDivCall(const std::shared_ptr<OpRunner> &op, const TensorPtr &x_tensor
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), x_tensor, y_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, x_tensor, y_tensor]() {
+  PyBoostUtils::DispatchRun([op, x_tensor, y_tensor]() {
     MS_LOG(DEBUG) << "Run device task DivMod-FloorDiv' start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
@@ -48,7 +48,7 @@ void FloorDivCall(const std::shared_ptr<OpRunner> &op, const TensorPtr &x_tensor
     const auto primitive = std::make_shared<Primitive>(prim::kPrimFloorDiv->name());
     PyBoostUtils::LaunchKernel(primitive, device_context, input_address_info, output_address_info, op->stream_id());
     MS_LOG(DEBUG) << "Run device task DivMod-FloorDiv end";
-  }));
+  });
 }
 
 void TruncCall(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_tensor) {
@@ -56,7 +56,7 @@ void TruncCall(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_tenso
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor]() {
+  PyBoostUtils::DispatchRun([op, input_tensor]() {
     MS_LOG(DEBUG) << "For 'DivMod', the gpu task 'Trunc' start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
@@ -73,7 +73,7 @@ void TruncCall(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_tenso
     const auto primitive = std::make_shared<Primitive>(prim::kPrimTrunc->name());
     PyBoostUtils::LaunchKernel(primitive, device_context, input_address_info, output_address_info, op->stream_id());
     MS_LOG(DEBUG) << "Run device task DivMod-Trunc end";
-  }));
+  });
 }
 }  // namespace
 tensor::TensorPtr DivModCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &x_tensor,

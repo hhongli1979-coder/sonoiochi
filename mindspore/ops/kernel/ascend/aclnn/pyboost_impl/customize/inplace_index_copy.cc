@@ -28,7 +28,7 @@ tensor::TensorPtr InplaceIndexCopyAscendCustomize(const std::shared_ptr<OpRunner
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input, index, tensor);
   op->set_outputs({input});
   auto dim_imm = dim->value();
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input, dim_imm, index, tensor]() {
+  PyBoostUtils::DispatchRun([op, input, dim_imm, index, tensor]() {
     auto device_context = op->device_context();
 
     PyBoostUtils::MallocOpInputs(device_context, input, index, tensor);
@@ -36,7 +36,7 @@ tensor::TensorPtr InplaceIndexCopyAscendCustomize(const std::shared_ptr<OpRunner
     MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
     LAUNCH_ACLNN(aclnnInplaceIndexCopy, device_context, op->stream_id(), input, dim_imm, index, tensor);
     MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

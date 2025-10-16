@@ -36,7 +36,7 @@ tensor::TensorPtr InplaceFillTensorAscendCustomize(const std::shared_ptr<OpRunne
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input);
   op->set_outputs({input});
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input, value, is_host_tensor]() {
+  PyBoostUtils::DispatchRun([op, input, value, is_host_tensor]() {
     auto device_context = op->device_context();
     if (is_host_tensor) {
       MS_LOG(INFO) << "For " << op->primitive()->name() << ", Input [value] is a host tensor, FillScalar will be used.";
@@ -55,7 +55,7 @@ tensor::TensorPtr InplaceFillTensorAscendCustomize(const std::shared_ptr<OpRunne
     MS_LOG(DEBUG) << "Call FillTensor start";
     LAUNCH_ACLNN(aclnnInplaceFillTensor, device_context, op->stream_id(), input, value);
     MS_LOG(DEBUG) << "Launch FillTensor end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

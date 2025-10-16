@@ -31,14 +31,14 @@ tensor::TensorPtr InplaceThresholdAscendCustomize(const std::shared_ptr<OpRunner
   op->set_outputs({input_tensor});
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, threshold, value]() {
+  PyBoostUtils::DispatchRun([op, input_tensor, threshold, value]() {
     MS_LOG(DEBUG) << "Run device task InplaceThreshold start";
     auto device_context = op->device_context();
     // Malloc for input tensors
     PyBoostUtils::MallocOpInputs(device_context, input_tensor);
     LAUNCH_ACLNN(aclnnInplaceThreshold, device_context, op->stream_id(), input_tensor, threshold, value);
     MS_LOG(DEBUG) << "Run device task InplaceThreshold end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

@@ -32,7 +32,7 @@ tensor::TensorPtr LogSoftmaxGradAscendCustomize(const std::shared_ptr<OpRunner> 
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), grad_tensor, logits_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, grad_tensor, logits_tensor, axis_imm]() {
+  PyBoostUtils::DispatchRun([op, grad_tensor, logits_tensor, axis_imm]() {
     auto device_context = op->device_context();
 
     PyBoostUtils::MallocOpInputs(device_context, grad_tensor, logits_tensor);
@@ -42,7 +42,7 @@ tensor::TensorPtr LogSoftmaxGradAscendCustomize(const std::shared_ptr<OpRunner> 
     LAUNCH_ACLNN(aclnnLogSoftmaxBackward, device_context, op->stream_id(), grad_tensor, logits_tensor, axis_imm,
                  op->output(0));
     MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

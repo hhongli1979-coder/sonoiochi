@@ -47,20 +47,19 @@ tensor::TensorPtr InnerMoeTokenUnpermuteAscendCustomize(const std::shared_ptr<Op
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, permuted_tokens, sorted_indices, probs, padded_mode_imm, restore_shape_val]() {
-      MS_LOG(DEBUG) << "Run device task MoeTokenUnpermuteInner end";
+  PyBoostUtils::DispatchRun([op, permuted_tokens, sorted_indices, probs, padded_mode_imm, restore_shape_val]() {
+    MS_LOG(DEBUG) << "Run device task MoeTokenUnpermuteInner end";
 
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(op->device_context(), permuted_tokens, sorted_indices, probs);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
-      LAUNCH_ACLNN(aclnnMoeTokenUnpermute, device_context, op->stream_id(), permuted_tokens, sorted_indices, probs,
-                   padded_mode_imm, restore_shape_val, outputs[0]);
-      MS_LOG(DEBUG) << "Run device task MoeTokenUnpermuteInner end";
-    }));
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(op->device_context(), permuted_tokens, sorted_indices, probs);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
+    LAUNCH_ACLNN(aclnnMoeTokenUnpermute, device_context, op->stream_id(), permuted_tokens, sorted_indices, probs,
+                 padded_mode_imm, restore_shape_val, outputs[0]);
+    MS_LOG(DEBUG) << "Run device task MoeTokenUnpermuteInner end";
+  });
   return op->output(0);
 }
 }  // namespace pyboost

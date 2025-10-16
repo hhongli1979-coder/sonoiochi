@@ -32,7 +32,7 @@ tensor::TensorPtr AddAscendCustomize(const std::shared_ptr<OpRunner> &op, const 
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, x_tensor, y_tensor]() {
+  PyBoostUtils::DispatchRun([op, x_tensor, y_tensor]() {
     MS_LOG(DEBUG) << "Run device task Add start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
@@ -43,7 +43,7 @@ tensor::TensorPtr AddAscendCustomize(const std::shared_ptr<OpRunner> &op, const 
     ScalarPtr alpha = std::make_shared<Int64Imm>(1);
     LAUNCH_ACLNN(aclnnAdd, device_context, op->stream_id(), x_tensor, y_tensor, alpha, outputs[0]);
     MS_LOG(DEBUG) << "Run device task Add end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

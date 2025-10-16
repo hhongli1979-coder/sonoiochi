@@ -32,7 +32,7 @@ tensor::TensorPtr FloorDivAscendCustomize(const std::shared_ptr<OpRunner> &op, c
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input, other]() {
+  PyBoostUtils::DispatchRun([op, input, other]() {
     MS_LOG(DEBUG) << "Run device task FloorDiv start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
@@ -43,7 +43,7 @@ tensor::TensorPtr FloorDivAscendCustomize(const std::shared_ptr<OpRunner> &op, c
 
     LAUNCH_ACLNN(aclnnFloorDivide, device_context, op->stream_id(), input, other, outputs[0]);
     MS_LOG(DEBUG) << "Run device task FloorDiv end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

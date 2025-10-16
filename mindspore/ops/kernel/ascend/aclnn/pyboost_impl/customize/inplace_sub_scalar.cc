@@ -38,7 +38,7 @@ tensor::TensorPtr InplaceSubScalarAscendCustomize(const std::shared_ptr<OpRunner
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
   op->set_outputs({input_tensor});
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, other, alpha]() {
+  PyBoostUtils::DispatchRun([op, input_tensor, other, alpha]() {
     MS_LOG(DEBUG) << "Run device task InplaceSubScalar start";
     auto device_context = op->device_context();
     // Malloc for input tensors
@@ -47,7 +47,7 @@ tensor::TensorPtr InplaceSubScalarAscendCustomize(const std::shared_ptr<OpRunner
     // Inplace output need be front
     LAUNCH_ACLNN(aclnnInplaceSubs, device_context, op->stream_id(), input_tensor, other, alpha);
     MS_LOG(DEBUG) << "Launch InplaceSubScalar end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

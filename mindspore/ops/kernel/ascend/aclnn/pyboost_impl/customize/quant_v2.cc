@@ -43,20 +43,19 @@ void QuantV2AscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), x_tensor, scale_tensor, offset_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, x_tensor, scale_tensor, offset_tensor, sqrt_mode_imm, rounding_mode_str, out_type]() {
-      MS_LOG(DEBUG) << "Run device task QuantV2 start";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, x_tensor, scale_tensor, offset_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+  PyBoostUtils::DispatchRun([op, x_tensor, scale_tensor, offset_tensor, sqrt_mode_imm, rounding_mode_str, out_type]() {
+    MS_LOG(DEBUG) << "Run device task QuantV2 start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, x_tensor, scale_tensor, offset_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
-      LAUNCH_ACLNN(aclnnAscendQuant, device_context, op->stream_id(), x_tensor, scale_tensor, offset_tensor,
-                   sqrt_mode_imm, rounding_mode_str, out_type, outputs[0]);
-      MS_LOG(DEBUG) << "Run device task QuantV2 end";
-    }));
+    LAUNCH_ACLNN(aclnnAscendQuant, device_context, op->stream_id(), x_tensor, scale_tensor, offset_tensor,
+                 sqrt_mode_imm, rounding_mode_str, out_type, outputs[0]);
+    MS_LOG(DEBUG) << "Run device task QuantV2 end";
+  });
 }
 }  // namespace pyboost
 }  // namespace kernel

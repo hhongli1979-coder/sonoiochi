@@ -45,7 +45,7 @@ tensor::TensorPtr SoftmaxAscendCustomize(const std::shared_ptr<OpRunner> &op, co
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, logits_tensor, dim]() {
+  PyBoostUtils::DispatchRun([op, logits_tensor, dim]() {
     MS_LOG(DEBUG) << "Run device task Softmax start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
@@ -56,7 +56,7 @@ tensor::TensorPtr SoftmaxAscendCustomize(const std::shared_ptr<OpRunner> &op, co
     // Call aclnnSoftmax
     SoftmaxAscendCall(op, device_context, logits_tensor, dim, outputs);
     MS_LOG(DEBUG) << "Run device task Softmax end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

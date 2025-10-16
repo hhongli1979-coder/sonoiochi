@@ -30,7 +30,7 @@ tensor::TensorPtr FillScalarAscendCustomize(const std::shared_ptr<OpRunner> &op,
   // No need to convert input
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, fill_value]() {
+  PyBoostUtils::DispatchRun([op, fill_value]() {
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for output tensors
@@ -38,7 +38,7 @@ tensor::TensorPtr FillScalarAscendCustomize(const std::shared_ptr<OpRunner> &op,
     MS_LOG(DEBUG) << "Call FillScalar start";
     LAUNCH_ACLNN(aclnnInplaceFillScalar, device_context, op->stream_id(), outputs[0], fill_value);
     MS_LOG(DEBUG) << "Launch FillScalar end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

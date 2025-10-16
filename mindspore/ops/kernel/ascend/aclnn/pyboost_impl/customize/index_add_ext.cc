@@ -36,18 +36,17 @@ tensor::TensorPtr IndexAddExtAscendCustomize(const std::shared_ptr<OpRunner> &op
   auto copy_op = CREATE_PYBOOST_OP(InplaceCopy, device::DeviceType::kAscend);
   (void)copy_op->Call(op->output(0), input_tensor, std::make_shared<BoolImm>(false));
 
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, index_tensor, source_tensor, dim_imm, alpha]() {
-      auto device_context = op->device_context();
+  PyBoostUtils::DispatchRun([op, index_tensor, source_tensor, dim_imm, alpha]() {
+    auto device_context = op->device_context();
 
-      PyBoostUtils::MallocOpInputs(device_context, index_tensor, source_tensor);
-      PyBoostUtils::MallocOpOutputs(device_context, op->outputs());
+    PyBoostUtils::MallocOpInputs(device_context, index_tensor, source_tensor);
+    PyBoostUtils::MallocOpOutputs(device_context, op->outputs());
 
-      MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
-      LAUNCH_ACLNN(aclnnIndexAdd, device_context, op->stream_id(), op->output(0), dim_imm, index_tensor, source_tensor,
-                   alpha, op->output(0));
-      MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";
-    }));
+    MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
+    LAUNCH_ACLNN(aclnnIndexAdd, device_context, op->stream_id(), op->output(0), dim_imm, index_tensor, source_tensor,
+                 alpha, op->output(0));
+    MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";
+  });
   return op->output(0);
 }
 }  // namespace pyboost

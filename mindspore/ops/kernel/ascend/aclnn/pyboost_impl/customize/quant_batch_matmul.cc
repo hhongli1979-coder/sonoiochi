@@ -53,21 +53,20 @@ tensor::TensorPtr QuantMatmulV4AscendCustomize(const std::shared_ptr<OpRunner> &
                                 offset_tensor, bias_tensor, pertokenScaleOptional_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, x1_tensor, x2_tensor, scale_tensor, offset_tensor, bias_tensor,
-                                                  pertokenScaleOptional_tensor, transpose_x1_imm, transpose_x2_imm]() {
-      MS_LOG(DEBUG) << "Run device task QuantMatmulV4 start";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, x1_tensor, x2_tensor, scale_tensor, offset_tensor, bias_tensor,
-                                   pertokenScaleOptional_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      QuantMatmulV4AscendCall(op, device_context, x1_tensor, x2_tensor, scale_tensor, offset_tensor, bias_tensor,
-                              pertokenScaleOptional_tensor, transpose_x1_imm, transpose_x2_imm, outputs);
-      MS_LOG(DEBUG) << "Run device task QuantMatmulV4 end";
-    }));
+  PyBoostUtils::DispatchRun([op, x1_tensor, x2_tensor, scale_tensor, offset_tensor, bias_tensor,
+                             pertokenScaleOptional_tensor, transpose_x1_imm, transpose_x2_imm]() {
+    MS_LOG(DEBUG) << "Run device task QuantMatmulV4 start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, x1_tensor, x2_tensor, scale_tensor, offset_tensor, bias_tensor,
+                                 pertokenScaleOptional_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    QuantMatmulV4AscendCall(op, device_context, x1_tensor, x2_tensor, scale_tensor, offset_tensor, bias_tensor,
+                            pertokenScaleOptional_tensor, transpose_x1_imm, transpose_x2_imm, outputs);
+    MS_LOG(DEBUG) << "Run device task QuantMatmulV4 end";
+  });
   return op->output(0);
 }
 }  // namespace pyboost

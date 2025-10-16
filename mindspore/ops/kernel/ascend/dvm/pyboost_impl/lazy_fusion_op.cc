@@ -502,7 +502,7 @@ tensor::TensorPtr ConcatAscendDvm::Call(const ValueTuplePtr &tensors_tensor_list
   ProfileTrackerTask();
   // Async
   auto op = get_op();
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, tensors_tensor_list_vector]() {
+  PyBoostUtils::DispatchRun([op, tensors_tensor_list_vector]() {
     MS_LOG(INFO) << "Run device task " << op_name() << " start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
@@ -528,7 +528,7 @@ tensor::TensorPtr ConcatAscendDvm::Call(const ValueTuplePtr &tensors_tensor_list
     device_address->set_ptr(device_ptr);
     device_address->SetSize(device_size);
     MS_LOG(INFO) << "Run device task " << op_name() << " end";
-  }));
+  });
   CreateOutputSimpleInfo();
   ProfileTrackerInput(tensors_tensor_list, axis);
   ProfileTrackerOutput(outputs_[0]);

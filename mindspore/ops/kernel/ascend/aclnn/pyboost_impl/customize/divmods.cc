@@ -39,7 +39,7 @@ tensor::TensorPtr DivModsAscendCustomize(const std::shared_ptr<OpRunner> &op, co
   }
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input, other_real, mode]() {
+  PyBoostUtils::DispatchRun([op, input, other_real, mode]() {
     MS_LOG(DEBUG) << "Run device task DivMods start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
@@ -50,7 +50,7 @@ tensor::TensorPtr DivModsAscendCustomize(const std::shared_ptr<OpRunner> &op, co
 
     LAUNCH_ACLNN(aclnnDivMods, device_context, op->stream_id(), input, other_real, mode, outputs[0]);
     MS_LOG(DEBUG) << "Run device task DivMods end";
-  }));
+  });
 
   return op->output(0);
 }

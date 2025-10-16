@@ -40,11 +40,11 @@ class PYNATIVE_UTILS_EXPORT OpExecutor {
  public:
   static OpExecutor &GetInstance();
 
-  void PushOpRunTask(const std::shared_ptr<DeviceOpRunTask> &op_run_task);
+  void PushOpRunTask(std::unique_ptr<DeviceOpRunTask> &&op_run_task);
 
-  void PushOpRunTask(const std::shared_ptr<PyBoostDeviceTask> &op_run_task);
+  void PushOpRunTask(std::unique_ptr<PyBoostDeviceTask> &&op_run_task);
 
-  void PushSimpleOpRunTask(const std::shared_ptr<AsyncTask> &op_run_task);
+  void PushSimpleOpRunTask(std::unique_ptr<AsyncTask> &&op_run_task);
 
   bool RunQueueEmpty();
 

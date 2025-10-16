@@ -275,7 +275,7 @@ void ReleaseResource(const BackwardNodePtr &grad_node) {
   const auto &forward = PyNativeExecutor::forward_executor();
   if (forward->enable_async()) {
     const auto task = [grad_node]() { grad_node->Release(); };
-    runtime::Pipeline::Get().backend_stage()->Push(std::make_shared<BpropTask>(task));
+    runtime::Pipeline::Get().backend_stage()->Push(std::make_unique<BpropTask>(task));
   } else {
     grad_node->Release();
   }

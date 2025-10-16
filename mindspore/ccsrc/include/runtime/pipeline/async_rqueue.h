@@ -36,7 +36,7 @@
 
 namespace mindspore {
 namespace runtime {
-using AsyncTaskPtr = std::shared_ptr<AsyncTask>;
+using AsyncTaskPtr = std::unique_ptr<AsyncTask>;
 constexpr auto kQueueCapacity = 1024;
 enum kThreadWaitLevel : int {
   kLevelUnknown = 0,
@@ -58,7 +58,7 @@ class RUNTIME_PIPELINE_EXPORT AsyncRQueue {
   virtual ~AsyncRQueue();
 
   // Add task to the end of the queue.
-  virtual void Push(const AsyncTaskPtr &task);
+  virtual void Push(AsyncTaskPtr &&task);
 
   bool CanPush() const;
 

@@ -32,7 +32,7 @@ std::mutex EventCnt::unrecorded_cnt_mtx_;
 EventPy::~EventPy() {
   if (creator_stream_ != nullptr && event_ != nullptr) {
     pynative::DispatchOp(
-      std::make_shared<pynative::PassthroughFrontendTask>([creator_stream = creator_stream_, event = event_]() {
+      std::make_unique<pynative::PassthroughFrontendTask>([creator_stream = creator_stream_, event = event_]() {
         auto destruct_fn = [creator_stream, event]() {
           const auto &device_ctx = creator_stream->device_ctx();
           if (device_ctx != nullptr && device_ctx->initialized()) {
@@ -43,7 +43,7 @@ EventPy::~EventPy() {
 
         if (!runtime::OpExecutor::NeedSync()) {
           runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(
-            std::make_shared<runtime::PassthroughNoWaitDeviceTask>(destruct_fn));
+            std::make_unique<runtime::PassthroughNoWaitDeviceTask>(destruct_fn));
         } else {
           destruct_fn();
         }
@@ -69,7 +69,7 @@ void EventPy::DispatchRecordEventTask(const StreamPyPtr &stream) {
   EventCnt::IncreaseUnrecordedCnt(event_);
 
   // Record event async.
-  pynative::DispatchOp(std::make_shared<pynative::PassthroughFrontendTask>(
+  pynative::DispatchOp(std::make_unique<pynative::PassthroughFrontendTask>(
     [stream, event = event_, record_stream_id = record_stream_id_, task_id_on_stream = task_id_on_stream_]() {
       auto record_fn = [stream, event, record_stream_id, task_id_on_stream]() {
         auto &multi_stream_controller = device::DeviceContextManager::GetInstance().GetMultiStreamController(
@@ -91,7 +91,7 @@ void EventPy::DispatchRecordEventTask(const StreamPyPtr &stream) {
       };
       if (!runtime::OpExecutor::NeedSync()) {
         runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(
-          std::make_shared<runtime::PassthroughNoWaitDeviceTask>(record_fn));
+          std::make_unique<runtime::PassthroughNoWaitDeviceTask>(record_fn));
       } else {
         record_fn();
       }
@@ -113,7 +113,7 @@ void EventPy::Record(const StreamPyPtr &stream) {
 
 void EventPy::DispatchWaitEventTask(const StreamPyPtr &stream) {
   // Wait event async.
-  pynative::DispatchOp(std::make_shared<pynative::PassthroughFrontendTask>(
+  pynative::DispatchOp(std::make_unique<pynative::PassthroughFrontendTask>(
     [stream, event = event_, record_stream_id = record_stream_id_, task_id_on_stream = task_id_on_stream_]() {
       auto wait_fn = [stream, event, record_stream_id, task_id_on_stream]() {
         auto stream_ptr = stream->stream();
@@ -135,7 +135,7 @@ void EventPy::DispatchWaitEventTask(const StreamPyPtr &stream) {
       };
       if (!runtime::OpExecutor::NeedSync()) {
         runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(
-          std::make_shared<runtime::PassthroughNoWaitDeviceTask>(wait_fn));
+          std::make_unique<runtime::PassthroughNoWaitDeviceTask>(wait_fn));
       } else {
         wait_fn();
       }

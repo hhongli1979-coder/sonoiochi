@@ -40,20 +40,19 @@ tensor::TensorPtr SoftMarginLossGradAscendCustomize(const std::shared_ptr<OpRunn
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, dout_tensor, predict_tensor, label_tensor, reduction_value]() {
-      MS_LOG(DEBUG) << "Run device task SoftMarginLossGrad end";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, dout_tensor, predict_tensor, label_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+  PyBoostUtils::DispatchRun([op, dout_tensor, predict_tensor, label_tensor, reduction_value]() {
+    MS_LOG(DEBUG) << "Run device task SoftMarginLossGrad end";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, dout_tensor, predict_tensor, label_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
-      LAUNCH_ACLNN(aclnnSoftMarginLossBackward, device_context, op->stream_id(), dout_tensor, predict_tensor,
-                   label_tensor, reduction_value, outputs[0]);
-      MS_LOG(DEBUG) << "Run device task SoftMarginLossGrad end";
-    }));
+    LAUNCH_ACLNN(aclnnSoftMarginLossBackward, device_context, op->stream_id(), dout_tensor, predict_tensor,
+                 label_tensor, reduction_value, outputs[0]);
+    MS_LOG(DEBUG) << "Run device task SoftMarginLossGrad end";
+  });
   return op->output(0);
 }
 }  // namespace pyboost

@@ -31,7 +31,7 @@ tensor::TensorPtr GatherNdExtAscendCustomize(const std::shared_ptr<OpRunner> &op
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_x, indices);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_x, indices, negative_index]() {
+  PyBoostUtils::DispatchRun([op, input_x, indices, negative_index]() {
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
@@ -41,7 +41,7 @@ tensor::TensorPtr GatherNdExtAscendCustomize(const std::shared_ptr<OpRunner> &op
     MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
     LAUNCH_ACLNN(aclnnGatherNd, device_context, op->stream_id(), input_x, indices, negative_index, outputs[0]);
     MS_LOG(DEBUG) << op->primitive()->name() << " Call end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

@@ -30,29 +30,28 @@ tensor::TensorPtr SearchSortedCustomizeCall(const std::shared_ptr<OpRunner> &op,
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), sorted_sequence, values, sorter);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, sorted_sequence, values, sorter, dtype, right]() {
-      MS_LOG(DEBUG) << "Run device task searchsorted start";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
+  PyBoostUtils::DispatchRun([op, sorted_sequence, values, sorter, dtype, right]() {
+    MS_LOG(DEBUG) << "Run device task searchsorted start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
 
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, sorted_sequence, values, sorter);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, sorted_sequence, values, sorter);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
-      // Get inputs kernel tensors, the not-tensor value will malloc here
-      const auto &input_address_info = PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), op->input_abs(),
-                                                                    sorted_sequence, values, sorter, dtype, right);
+    // Get inputs kernel tensors, the not-tensor value will malloc here
+    const auto &input_address_info = PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), op->input_abs(),
+                                                                  sorted_sequence, values, sorter, dtype, right);
 
-      // Get outputs kernel tensors
-      const auto &output_address_info =
-        PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), {op->output_abs()}, outputs);
+    // Get outputs kernel tensors
+    const auto &output_address_info =
+      PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), {op->output_abs()}, outputs);
 
-      PyBoostUtils::LaunchKernel(op->primitive(), op->device_context(), input_address_info, output_address_info,
-                                 op->stream_id());
-      MS_LOG(DEBUG) << "Run device task searchsorted end";
-    }));
+    PyBoostUtils::LaunchKernel(op->primitive(), op->device_context(), input_address_info, output_address_info,
+                               op->stream_id());
+    MS_LOG(DEBUG) << "Run device task searchsorted end";
+  });
 
   return op->output(0);
 }

@@ -53,7 +53,7 @@ tensor::TensorPtr EmbeddingDenseBackwardAscendCustomize(const std::shared_ptr<Op
   auto scale_grad_by_freq_imm = scale_grad_by_freq->value();
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
+  PyBoostUtils::DispatchRun(
     [op, grad_tensor, indices_tensor, num_weights_imm, padding_idx_imm, scale_grad_by_freq_imm]() {
       MS_LOG(DEBUG) << "Run device task EmbeddingDenseBackward start";
       auto device_context = op->device_context();
@@ -68,7 +68,7 @@ tensor::TensorPtr EmbeddingDenseBackwardAscendCustomize(const std::shared_ptr<Op
                    scale_grad_by_freq_imm, outputs[0]);
 
       MS_LOG(DEBUG) << "Run device task EmbeddingDenseBackward end";
-    }));
+    });
   return op->output(0);
 }
 }  // namespace pyboost

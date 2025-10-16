@@ -32,7 +32,7 @@ tensor::TensorPtr ThresholdAscendCustomize(const std::shared_ptr<OpRunner> &op, 
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, threshold, value]() {
+  PyBoostUtils::DispatchRun([op, input_tensor, threshold, value]() {
     MS_LOG(DEBUG) << "Run device task Threshold start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
@@ -42,7 +42,7 @@ tensor::TensorPtr ThresholdAscendCustomize(const std::shared_ptr<OpRunner> &op, 
     PyBoostUtils::MallocOpOutputs(device_context, outputs);
     LAUNCH_ACLNN(aclnnThreshold, device_context, op->stream_id(), input_tensor, threshold, value, outputs[0]);
     MS_LOG(DEBUG) << "Run device task Threshold end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

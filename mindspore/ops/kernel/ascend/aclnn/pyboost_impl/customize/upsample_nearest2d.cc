@@ -51,7 +51,7 @@ tensor::TensorPtr UpsampleNearest2DAscendCustomize(const std::shared_ptr<OpRunne
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, output_size_vector]() {
+  PyBoostUtils::DispatchRun([op, input_tensor, output_size_vector]() {
     MS_LOG(DEBUG) << "Run device task UpsampleNearest2d start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
@@ -62,7 +62,7 @@ tensor::TensorPtr UpsampleNearest2DAscendCustomize(const std::shared_ptr<OpRunne
     // Call aclnnUpsampleNearest2d
     UpsampleNearest2dAscendCall(op, device_context, input_tensor, output_size_vector, outputs);
     MS_LOG(DEBUG) << "Run device task UpsampleNearest2d end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

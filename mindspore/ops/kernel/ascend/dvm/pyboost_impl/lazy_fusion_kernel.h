@@ -41,7 +41,7 @@ class LazyFusionQueue : public runtime::AsyncRQueue {
  public:
   LazyFusionQueue(const string &name, runtime::kThreadWaitLevel waitLevel) : AsyncRQueue(name, waitLevel) {}
 
-  void Push(const runtime::AsyncTaskPtr &task) override;
+  void Push(runtime::AsyncTaskPtr &&task) override;
   void Wait() override;
   bool Empty() override;
   void WorkerJoin() override;

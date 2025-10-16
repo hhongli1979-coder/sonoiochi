@@ -29,7 +29,7 @@ tensor::TensorPtr NeScalarAscendCustomize(const std::shared_ptr<OpRunner> &op, c
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
   // Async
 
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, other]() {
+  PyBoostUtils::DispatchRun([op, input_tensor, other]() {
     auto device_context = op->device_context();
     // Malloc for input tensors
     PyBoostUtils::MallocOpInputs(op->device_context(), input_tensor);
@@ -37,7 +37,7 @@ tensor::TensorPtr NeScalarAscendCustomize(const std::shared_ptr<OpRunner> &op, c
     const auto &outputs = op->outputs();
     PyBoostUtils::MallocOpOutputs(op->device_context(), outputs);
     LAUNCH_ACLNN(aclnnNeScalar, device_context, op->stream_id(), input_tensor, other, outputs[0]);
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

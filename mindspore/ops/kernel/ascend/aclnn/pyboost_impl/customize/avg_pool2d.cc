@@ -57,19 +57,18 @@ tensor::TensorPtr AvgPool2DAscendCustomize(const std::shared_ptr<OpRunner> &op, 
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, input, kernel_size_val, stride_val, padding_val, ceil_mode_val,
-                                                  count_include_pad_val, divisor_override_val]() {
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, input);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      // Call aclnnAvgPool2d
-      AvgPool2DAscendCall(op, device_context, input, kernel_size_val, stride_val, padding_val, ceil_mode_val,
-                          count_include_pad_val, divisor_override_val, outputs);
-    }));
+  PyBoostUtils::DispatchRun([op, input, kernel_size_val, stride_val, padding_val, ceil_mode_val, count_include_pad_val,
+                             divisor_override_val]() {
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, input);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    // Call aclnnAvgPool2d
+    AvgPool2DAscendCall(op, device_context, input, kernel_size_val, stride_val, padding_val, ceil_mode_val,
+                        count_include_pad_val, divisor_override_val, outputs);
+  });
 
   MS_LOG(INFO) << "AvgPool2DAscendCustomize end";
 

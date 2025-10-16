@@ -422,7 +422,7 @@ AbstractBasePtr PyBoostUtils::InferByOpDef(const PrimitivePtr &prim, const std::
   }
 }
 
-void PyBoostUtils::DispatchRun(const std::shared_ptr<runtime::PyBoostDeviceTask> &task) {
+void PyBoostUtils::DispatchRun(std::unique_ptr<runtime::PyBoostDeviceTask> &&task) {
   GilReleaseWithCheck no_gil;
   static auto need_sync = runtime::OpExecutor::NeedSync();
   if (need_sync && !runtime::OpExecutor::GetInstance().async_for_graph()) {
@@ -431,7 +431,21 @@ void PyBoostUtils::DispatchRun(const std::shared_ptr<runtime::PyBoostDeviceTask>
     task->Run();
   } else {
     runtime::ProfilerAnalyzer::GetInstance().RecordFlowData(task->task_id());
-    runtime::OpExecutor::GetInstance().PushOpRunTask(task);
+    runtime::OpExecutor::GetInstance().PushOpRunTask(std::move(task));
+  }
+}
+
+void PyBoostUtils::DispatchRun(std::function<void(void)> &&func) {
+  GilReleaseWithCheck no_gil;
+  static auto need_sync = runtime::OpExecutor::NeedSync();
+  if (need_sync && !runtime::OpExecutor::GetInstance().async_for_graph()) {
+    MS_LOG(INFO) << "PyBoost sync run device task";
+    runtime::Pipeline::Get().WaitAll();
+    func();
+  } else {
+    auto task = std::make_unique<runtime::PyBoostDeviceTask>(func);
+    runtime::ProfilerAnalyzer::GetInstance().RecordFlowData(task->task_id());
+    runtime::OpExecutor::GetInstance().PushOpRunTask(std::move(task));
   }
 }
 
@@ -852,18 +866,18 @@ std::vector<tensor::TensorPtr> PyBoostUtils::CastTensor(const std::vector<tensor
 bool ProfileTracker::ProfileTrackerTask(const PrimitivePtr &primitive) {
   static bool enable_trace_mem = device::tracker::MemTrackerManager::GetInstance().IsEnabled();
   if (MS_UNLIKELY(enable_trace_mem || device::tracker::MemTrackerManager::GetInstance().enable_memory_debug_info())) {
-    PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([primitive]() {
+    PyBoostUtils::DispatchRun([primitive]() {
       // wait for event
       runtime::Pipeline::Get().launch_stage()->Wait();
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddNestedTask, "PyNative", primitive->name(), "");
-    }));
+    });
   }
   bool skip_tracker = !enable_trace_mem;
   return skip_tracker;
 }
 
 void ProfileTracker::TrackerInputTensors(const PrimitivePtr &primitive, const std::vector<tensor::TensorPtr> &tensors) {
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([primitive, tensors]() {
+  PyBoostUtils::DispatchRun([primitive, tensors]() {
     for (const auto &tensor : tensors) {
       MS_EXCEPTION_IF_NULL(tensor);
       const auto &device_sync = tensor->device_address();
@@ -882,12 +896,12 @@ void ProfileTracker::TrackerInputTensors(const PrimitivePtr &primitive, const st
         device_address->GetPtr(), device_address->type_id(), device_address->GetShapeVector(),
         device_address->GetTensorStorageInfo());
     }
-  }));
+  });
 }
 
 void ProfileTracker::TrackerOutputTensors(const PrimitivePtr &primitive,
                                           const std::vector<tensor::TensorPtr> &tensors) {
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([primitive, tensors]() {
+  PyBoostUtils::DispatchRun([primitive, tensors]() {
     for (const auto &tensor : tensors) {
       MS_EXCEPTION_IF_NULL(tensor);
       const auto &device_sync = tensor->device_address();
@@ -907,7 +921,7 @@ void ProfileTracker::TrackerOutputTensors(const PrimitivePtr &primitive,
         device_address->GetTensorStorageInfo());
     }
     device::tracker::CALL_MEMORY_TRACKER(DelNestedTask);
-  }));
+  });
 }
 }  // namespace pyboost
 }  // namespace kernel

@@ -89,28 +89,27 @@ std::tuple<tensor::TensorPtr, tensor::TensorPtr, tensor::TensorPtr> MultiScaleDe
   bool is_equal = (weight_shape[4] == shape_shape[0]);
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, value_tensor_cp, shape_tensor_cp, offset_tensor_cp, locations_trans_tensor_cp, weight_tensor_cp,
-     grad_output_tensor_cp, is_equal]() {
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, value_tensor_cp, shape_tensor_cp, offset_tensor_cp,
-                                   locations_trans_tensor_cp, weight_tensor_cp, grad_output_tensor_cp);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+  PyBoostUtils::DispatchRun([op, value_tensor_cp, shape_tensor_cp, offset_tensor_cp, locations_trans_tensor_cp,
+                             weight_tensor_cp, grad_output_tensor_cp, is_equal]() {
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, value_tensor_cp, shape_tensor_cp, offset_tensor_cp,
+                                 locations_trans_tensor_cp, weight_tensor_cp, grad_output_tensor_cp);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
-      LAUNCH_ACLNN(aclnnInplaceZero, device_context, op->stream_id(), outputs[0]);
+    LAUNCH_ACLNN(aclnnInplaceZero, device_context, op->stream_id(), outputs[0]);
 
-      if (!is_equal) {
-        LAUNCH_ACLNN(aclnnInplaceZero, device_context, op->stream_id(), outputs[1]);
-        LAUNCH_ACLNN(aclnnInplaceZero, device_context, op->stream_id(), outputs[2]);
-      }
+    if (!is_equal) {
+      LAUNCH_ACLNN(aclnnInplaceZero, device_context, op->stream_id(), outputs[1]);
+      LAUNCH_ACLNN(aclnnInplaceZero, device_context, op->stream_id(), outputs[2]);
+    }
 
-      LAUNCH_ACLNN(aclnnMultiScaleDeformableAttentionGrad, device_context, op->stream_id(), value_tensor_cp,
-                   shape_tensor_cp, offset_tensor_cp, locations_trans_tensor_cp, weight_tensor_cp,
-                   grad_output_tensor_cp, outputs[0], outputs[1], outputs[2]);
-    }));
+    LAUNCH_ACLNN(aclnnMultiScaleDeformableAttentionGrad, device_context, op->stream_id(), value_tensor_cp,
+                 shape_tensor_cp, offset_tensor_cp, locations_trans_tensor_cp, weight_tensor_cp, grad_output_tensor_cp,
+                 outputs[0], outputs[1], outputs[2]);
+  });
   op->CreateOutputSimpleInfo();
 
   auto res_type1 = (ori_type1 == kFloat32) ? kNumberTypeFloat32 : kNumberTypeFloat16;

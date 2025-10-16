@@ -15,7 +15,7 @@ PYNATIVE_EXPORT PyObject* ${func_name}_OP(const PrimitivePtr &prim, const std::v
   auto promises = tensor::TransformVectorPromise(py_output);
 
   DispatchOp(
-  std::make_shared<ViewPyboostPromiseTask>(
+    std::make_unique<ViewPyboostPromiseTask>(
     [${call_args}, promises, requires_grad, device_target]() {
 
       kernel::pyboost::OpRunStatus::Get().set_run_info(

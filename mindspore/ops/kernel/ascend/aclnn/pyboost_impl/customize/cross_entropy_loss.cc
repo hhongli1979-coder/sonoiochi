@@ -66,26 +66,26 @@ std::tuple<tensor::TensorPtr, tensor::TensorPtr, tensor::TensorPtr, tensor::Tens
   }
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, input_contiguous, target_contiguous, weight_contiguous, reduction_value, ignore_index_imm, label_smoothing_imm,
-     lse_square_scale_for_zloss_imm, return_zloss_imm]() {
-      MS_LOG(DEBUG) << "Run device task CrossEntropyLoss start";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
+  PyBoostUtils::DispatchRun([op, input_contiguous, target_contiguous, weight_contiguous, reduction_value,
+                             ignore_index_imm, label_smoothing_imm, lse_square_scale_for_zloss_imm,
+                             return_zloss_imm]() {
+    MS_LOG(DEBUG) << "Run device task CrossEntropyLoss start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
 
-      std::optional<TensorPtr> weight_opt;
-      if (weight_contiguous) {
-        weight_opt = weight_contiguous;
-      }
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(op->device_context(), input_contiguous, target_contiguous, weight_opt);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(op->device_context(), outputs);
-      LAUNCH_ACLNN(aclnnCrossEntropyLoss, device_context, op->stream_id(), input_contiguous, target_contiguous,
-                   weight_opt, reduction_value, ignore_index_imm, label_smoothing_imm, lse_square_scale_for_zloss_imm,
-                   return_zloss_imm, outputs[kIndex0], outputs[kIndex1], outputs[kIndex2], outputs[kIndex3]);
-      MS_LOG(DEBUG) << "Run device task CrossEntropyLoss end";
-    }));
+    std::optional<TensorPtr> weight_opt;
+    if (weight_contiguous) {
+      weight_opt = weight_contiguous;
+    }
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(op->device_context(), input_contiguous, target_contiguous, weight_opt);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(op->device_context(), outputs);
+    LAUNCH_ACLNN(aclnnCrossEntropyLoss, device_context, op->stream_id(), input_contiguous, target_contiguous,
+                 weight_opt, reduction_value, ignore_index_imm, label_smoothing_imm, lse_square_scale_for_zloss_imm,
+                 return_zloss_imm, outputs[kIndex0], outputs[kIndex1], outputs[kIndex2], outputs[kIndex3]);
+    MS_LOG(DEBUG) << "Run device task CrossEntropyLoss end";
+  });
   return std::make_tuple(op->output(kIndex0), op->output(kIndex1), op->output(kIndex2), op->output(kIndex3));
 }
 }  // namespace pyboost

@@ -38,21 +38,20 @@ tensor::TensorPtr DequantSwigluQuantAscendCustomize(
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), x, weight_scale, activation_scale, bias,
                                 quant_scale, quant_offset, group_index);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, x, weight_scale, activation_scale, bias, quant_scale,
-                                                  quant_offset, group_index, activate_left_bool, quant_mode_str]() {
-      MS_LOG(DEBUG) << "Run device task DequantSwigluQuant start";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, x, weight_scale, activation_scale, bias, quant_scale, quant_offset,
-                                   group_index);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      LAUNCH_ACLNN(aclnnDequantSwigluQuant, device_context, op->stream_id(), x, weight_scale, activation_scale, bias,
-                   quant_scale, quant_offset, group_index, activate_left_bool, quant_mode_str, outputs[0], outputs[1]);
-      MS_LOG(DEBUG) << "Run device task DequantSwigluQuant end";
-    }));
+  PyBoostUtils::DispatchRun([op, x, weight_scale, activation_scale, bias, quant_scale, quant_offset, group_index,
+                             activate_left_bool, quant_mode_str]() {
+    MS_LOG(DEBUG) << "Run device task DequantSwigluQuant start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, x, weight_scale, activation_scale, bias, quant_scale, quant_offset,
+                                 group_index);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    LAUNCH_ACLNN(aclnnDequantSwigluQuant, device_context, op->stream_id(), x, weight_scale, activation_scale, bias,
+                 quant_scale, quant_offset, group_index, activate_left_bool, quant_mode_str, outputs[0], outputs[1]);
+    MS_LOG(DEBUG) << "Run device task DequantSwigluQuant end";
+  });
   return op->output(0);
 }
 }  // namespace pyboost

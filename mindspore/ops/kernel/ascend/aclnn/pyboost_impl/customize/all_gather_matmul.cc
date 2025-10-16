@@ -69,23 +69,22 @@ std::vector<tensor::TensorPtr> AllGatherMatmulAscendCustomize(
     x2_ = transpose(x2, AllGatherMatmulGetTransposePerm(x2));
   }
 
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, input_, x2_, hccl_inner_comm_name_imm, bias, gather_index_imm, comm_turn_imm]() {
-      MS_LOG(DEBUG) << op->primitive()->name() << " run device task start";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      PyBoostUtils::MallocOpInputs(device_context, input_, x2_, bias);
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      constexpr int64_t stream_mode = 1;
-      if (bias.has_value()) {
-        LAUNCH_ACLNN(aclnnAllGatherMatmul, device_context, op->stream_id(), input_, x2_, bias, hccl_inner_comm_name_imm,
-                     gather_index_imm, comm_turn_imm, stream_mode, outputs[0], outputs[1]);
-      } else {
-        LAUNCH_ACLNN(aclnnAllGatherMatmul, device_context, op->stream_id(), input_, x2_, nullptr,
-                     hccl_inner_comm_name_imm, gather_index_imm, comm_turn_imm, stream_mode, outputs[0], outputs[1]);
-      }
-      MS_LOG(DEBUG) << op->primitive()->name() << " run device task end";
-    }));
+  PyBoostUtils::DispatchRun([op, input_, x2_, hccl_inner_comm_name_imm, bias, gather_index_imm, comm_turn_imm]() {
+    MS_LOG(DEBUG) << op->primitive()->name() << " run device task start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    PyBoostUtils::MallocOpInputs(device_context, input_, x2_, bias);
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    constexpr int64_t stream_mode = 1;
+    if (bias.has_value()) {
+      LAUNCH_ACLNN(aclnnAllGatherMatmul, device_context, op->stream_id(), input_, x2_, bias, hccl_inner_comm_name_imm,
+                   gather_index_imm, comm_turn_imm, stream_mode, outputs[0], outputs[1]);
+    } else {
+      LAUNCH_ACLNN(aclnnAllGatherMatmul, device_context, op->stream_id(), input_, x2_, nullptr,
+                   hccl_inner_comm_name_imm, gather_index_imm, comm_turn_imm, stream_mode, outputs[0], outputs[1]);
+    }
+    MS_LOG(DEBUG) << op->primitive()->name() << " run device task end";
+  });
   return op->outputs();
 }
 }  // namespace pyboost

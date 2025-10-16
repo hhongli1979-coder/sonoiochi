@@ -30,7 +30,7 @@ tensor::TensorPtr OnesAscendCustomize(const std::shared_ptr<OpRunner> &op, const
   // No need to convert input
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op]() {
+  PyBoostUtils::DispatchRun([op]() {
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for output tensors
@@ -38,7 +38,7 @@ tensor::TensorPtr OnesAscendCustomize(const std::shared_ptr<OpRunner> &op, const
     MS_LOG(DEBUG) << "Call Ones start";
     LAUNCH_ACLNN(aclnnInplaceOne, device_context, op->stream_id(), outputs[0]);
     MS_LOG(DEBUG) << "Launch Ones end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

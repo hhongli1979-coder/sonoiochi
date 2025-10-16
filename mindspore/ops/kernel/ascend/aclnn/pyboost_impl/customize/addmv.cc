@@ -34,22 +34,21 @@ tensor::TensorPtr AddmvAscendCustomize(const std::shared_ptr<OpRunner> &op, cons
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, mat_tensor, vec_tensor, beta, alpha]() {
-      MS_LOG(DEBUG) << "Run device task Addmv start";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor, mat_tensor, vec_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+  PyBoostUtils::DispatchRun([op, input_tensor, mat_tensor, vec_tensor, beta, alpha]() {
+    MS_LOG(DEBUG) << "Run device task Addmv start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, input_tensor, mat_tensor, vec_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
-      // cubeMathType: 0 - KEEP_DTYPE, 1 - ALLOW_FP32_DOWN_PRECISION
-      auto cube_math_type = GetCubeMathType(IsAllowMatmulHF32());
-      LAUNCH_ACLNN(aclnnAddmv, device_context, op->stream_id(), input_tensor, mat_tensor, vec_tensor, alpha, beta,
-                   outputs[0], cube_math_type);
-      MS_LOG(DEBUG) << "Run device task Addmv end";
-    }));
+    // cubeMathType: 0 - KEEP_DTYPE, 1 - ALLOW_FP32_DOWN_PRECISION
+    auto cube_math_type = GetCubeMathType(IsAllowMatmulHF32());
+    LAUNCH_ACLNN(aclnnAddmv, device_context, op->stream_id(), input_tensor, mat_tensor, vec_tensor, alpha, beta,
+                 outputs[0], cube_math_type);
+    MS_LOG(DEBUG) << "Run device task Addmv end";
+  });
   return op->output(0);
 }
 }  // namespace pyboost

@@ -37,7 +37,7 @@ tensor::TensorPtr EluExtAscendCustomize(const std::shared_ptr<OpRunner> &op, con
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input, alpha]() {
+  PyBoostUtils::DispatchRun([op, input, alpha]() {
     MS_LOG(DEBUG) << "Run device task EluExt start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
@@ -50,7 +50,7 @@ tensor::TensorPtr EluExtAscendCustomize(const std::shared_ptr<OpRunner> &op, con
     static const ScalarPtr input_scale = std::make_shared<FP32Imm>(1.f);
     LAUNCH_ACLNN(aclnnElu, device_context, op->stream_id(), input, alpha, scale, input_scale, outputs[0]);
     MS_LOG(DEBUG) << "Run device task EluExt end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

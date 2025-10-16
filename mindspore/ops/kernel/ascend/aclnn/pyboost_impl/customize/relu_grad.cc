@@ -38,7 +38,7 @@ tensor::TensorPtr ReluGradAscendCustomize(const std::shared_ptr<OpRunner> &op, c
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, dy_tensor, y_tensor]() {
+  PyBoostUtils::DispatchRun([op, dy_tensor, y_tensor]() {
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
@@ -49,7 +49,7 @@ tensor::TensorPtr ReluGradAscendCustomize(const std::shared_ptr<OpRunner> &op, c
     MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
     ReluGradAscendCall(op, device_context, dy_tensor, y_tensor, threshold, outputs);
     MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

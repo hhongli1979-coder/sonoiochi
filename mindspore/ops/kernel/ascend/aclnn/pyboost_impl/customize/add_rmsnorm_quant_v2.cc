@@ -36,20 +36,19 @@ void AddRmsNormQuantAscendCustomize(const std::shared_ptr<OpRunner> &op, const T
                                 offset_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, x1_tensor, x2_tensor, gamma_tensor, scale_tensor, offset_tensor, epsilon_imm]() {
-      MS_LOG(DEBUG) << "Run device task AddRmsNormQuant start";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, x1_tensor, x2_tensor, gamma_tensor, scale_tensor, offset_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      LAUNCH_ACLNN(aclnnAddRmsNormQuant, device_context, op->stream_id(), x1_tensor, x2_tensor, gamma_tensor,
-                   scale_tensor, nullptr, offset_tensor, nullptr, nullptr, epsilon_imm, outputs[0], outputs[1],
-                   outputs[2]);
-      MS_LOG(DEBUG) << "Run device task AddRmsNormQuant end";
-    }));
+  PyBoostUtils::DispatchRun([op, x1_tensor, x2_tensor, gamma_tensor, scale_tensor, offset_tensor, epsilon_imm]() {
+    MS_LOG(DEBUG) << "Run device task AddRmsNormQuant start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, x1_tensor, x2_tensor, gamma_tensor, scale_tensor, offset_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    LAUNCH_ACLNN(aclnnAddRmsNormQuant, device_context, op->stream_id(), x1_tensor, x2_tensor, gamma_tensor,
+                 scale_tensor, nullptr, offset_tensor, nullptr, nullptr, epsilon_imm, outputs[0], outputs[1],
+                 outputs[2]);
+    MS_LOG(DEBUG) << "Run device task AddRmsNormQuant end";
+  });
 }
 }  // namespace pyboost
 }  // namespace kernel

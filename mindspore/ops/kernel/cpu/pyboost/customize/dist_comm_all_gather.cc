@@ -76,7 +76,7 @@ void DistCommAllGatherCPUCustomize(const std::shared_ptr<OpRunner> &op, const Va
     }
   };
 
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(launch_func));
+  PyBoostUtils::DispatchRun(launch_func);
 #else
   MS_LOG(EXCEPTION) << "The CPU op allgather is only supported on linux platform.";
 #endif

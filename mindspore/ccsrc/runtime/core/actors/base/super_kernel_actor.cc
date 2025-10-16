@@ -1098,7 +1098,7 @@ void SuperKernelActor::ParallelDispatchKernels(OpContext<KernelTensor> *const co
   for (size_t i = 0; i < parallel_dispatch_num_; i++) {
     const auto &queue = queues_[i];
     queue->Push(
-      std::make_shared<BatchLaunchKernelTask>([this, i, context]() { DispatchParallelLaunchKernels(i, context); }));
+      std::make_unique<BatchLaunchKernelTask>([this, i, context]() { DispatchParallelLaunchKernels(i, context); }));
   }
 
   // Dispatch serial launch kernels: communication ops and the kernel need force resize.

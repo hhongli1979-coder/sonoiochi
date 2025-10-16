@@ -42,19 +42,18 @@ void LinalgVectorNormAscendCustomize(const std::shared_ptr<OpRunner> &op, const 
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), x_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, x_tensor, ord_scalar, dim_vector, keepdim_imm, out_dtype]() {
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, x_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+  PyBoostUtils::DispatchRun([op, x_tensor, ord_scalar, dim_vector, keepdim_imm, out_dtype]() {
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, x_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
-      LAUNCH_ACLNN(aclnnLinalgVectorNorm, device_context, op->stream_id(), x_tensor, ord_scalar, dim_vector,
-                   keepdim_imm, out_dtype, outputs[kIndex0]);
-      MS_LOG(DEBUG) << "Launch LinalgVectorNorm end";
-    }));
+    LAUNCH_ACLNN(aclnnLinalgVectorNorm, device_context, op->stream_id(), x_tensor, ord_scalar, dim_vector, keepdim_imm,
+                 out_dtype, outputs[kIndex0]);
+    MS_LOG(DEBUG) << "Launch LinalgVectorNorm end";
+  });
 }
 }  // namespace pyboost
 }  // namespace kernel

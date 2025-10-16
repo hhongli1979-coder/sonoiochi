@@ -44,21 +44,20 @@ tensor::TensorPtr AvgPool3DGradExtAscendCustomize(const std::shared_ptr<OpRunner
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, grad, input, kernel_size_val, stride_val, padding_val,
-                                                  ceil_mode_val, count_include_pad_val, divisor_override_val]() {
-      MS_LOG(DEBUG) << "Run device task AvgPool3DGradExtAscend start";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, grad, input);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      // Call aclnnAvgPool2dBackward
-      LAUNCH_ACLNN(aclnnAvgPool3dBackward, device_context, op->stream_id(), grad, input, kernel_size_val, stride_val,
-                   padding_val, ceil_mode_val, count_include_pad_val, divisor_override_val, outputs[0]);
-      MS_LOG(DEBUG) << "Run device task AvgPool3DGradExtAscend end";
-    }));
+  PyBoostUtils::DispatchRun([op, grad, input, kernel_size_val, stride_val, padding_val, ceil_mode_val,
+                             count_include_pad_val, divisor_override_val]() {
+    MS_LOG(DEBUG) << "Run device task AvgPool3DGradExtAscend start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, grad, input);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    // Call aclnnAvgPool2dBackward
+    LAUNCH_ACLNN(aclnnAvgPool3dBackward, device_context, op->stream_id(), grad, input, kernel_size_val, stride_val,
+                 padding_val, ceil_mode_val, count_include_pad_val, divisor_override_val, outputs[0]);
+    MS_LOG(DEBUG) << "Run device task AvgPool3DGradExtAscend end";
+  });
 
   MS_LOG(INFO) << "AvgPool3DGradExtAscendCustomize end";
 

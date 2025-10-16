@@ -58,17 +58,16 @@ tensor::TensorPtr InplaceUniformAscendCustomize(const std::shared_ptr<OpRunner> 
   op->set_outputs({input_tensor});
 
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, from_imm, to_imm, seed_imm, offset_imm]() {
-      MS_LOG(DEBUG) << "Run device task aclnnInplaceUniform start";
-      auto device_context = op->device_context();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor);
+  PyBoostUtils::DispatchRun([op, input_tensor, from_imm, to_imm, seed_imm, offset_imm]() {
+    MS_LOG(DEBUG) << "Run device task aclnnInplaceUniform start";
+    auto device_context = op->device_context();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, input_tensor);
 
-      LAUNCH_ACLNN(aclnnInplaceUniform, device_context, op->stream_id(), input_tensor, from_imm, to_imm,
-                   static_cast<uint64_t>(seed_imm), static_cast<uint64_t>(offset_imm));
-      MS_LOG(DEBUG) << "Run device task aclnnInplaceUniform end";
-    }));
+    LAUNCH_ACLNN(aclnnInplaceUniform, device_context, op->stream_id(), input_tensor, from_imm, to_imm,
+                 static_cast<uint64_t>(seed_imm), static_cast<uint64_t>(offset_imm));
+    MS_LOG(DEBUG) << "Run device task aclnnInplaceUniform end";
+  });
   return op->output(0);
 }
 }  // namespace pyboost

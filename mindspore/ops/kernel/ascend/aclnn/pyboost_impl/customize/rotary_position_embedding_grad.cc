@@ -37,26 +37,25 @@ void RotaryPositionEmbeddingGradAscendCustomize(const std::shared_ptr<OpRunner> 
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, dy_tensor, cos_tensor, sin_tensor, dx_tensor, mode_imm]() {
-      MS_LOG(DEBUG) << "Run device task RotaryPositionEmbeddingGrad start";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, dy_tensor, cos_tensor, sin_tensor, dx_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+  PyBoostUtils::DispatchRun([op, dy_tensor, cos_tensor, sin_tensor, dx_tensor, mode_imm]() {
+    MS_LOG(DEBUG) << "Run device task RotaryPositionEmbeddingGrad start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, dy_tensor, cos_tensor, sin_tensor, dx_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
-      if (dx_tensor.has_value()) {
-        LAUNCH_ACLNN(aclnnRotaryPositionEmbeddingGrad, device_context, op->stream_id(), dy_tensor, cos_tensor,
-                     sin_tensor, dx_tensor.value(), mode_imm, outputs[kIndex0], outputs[kIndex1], outputs[kIndex2]);
-      } else {
-        LAUNCH_ACLNN(aclnnRotaryPositionEmbeddingGrad, device_context, op->stream_id(), dy_tensor, cos_tensor,
-                     sin_tensor, nullptr, mode_imm, outputs[kIndex0], outputs[kIndex1], outputs[kIndex2]);
-      }
+    if (dx_tensor.has_value()) {
+      LAUNCH_ACLNN(aclnnRotaryPositionEmbeddingGrad, device_context, op->stream_id(), dy_tensor, cos_tensor, sin_tensor,
+                   dx_tensor.value(), mode_imm, outputs[kIndex0], outputs[kIndex1], outputs[kIndex2]);
+    } else {
+      LAUNCH_ACLNN(aclnnRotaryPositionEmbeddingGrad, device_context, op->stream_id(), dy_tensor, cos_tensor, sin_tensor,
+                   nullptr, mode_imm, outputs[kIndex0], outputs[kIndex1], outputs[kIndex2]);
+    }
 
-      MS_LOG(DEBUG) << "Run device task RotaryPositionEmbeddingGrad end";
-    }));
+    MS_LOG(DEBUG) << "Run device task RotaryPositionEmbeddingGrad end";
+  });
 }
 }  // namespace pyboost
 }  // namespace kernel

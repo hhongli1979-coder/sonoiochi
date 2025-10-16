@@ -33,24 +33,23 @@ void GroupNormCPUCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr 
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor, gamma_opt_tensor, beta_opt_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, input_tensor, num_groups, gamma_opt_tensor, beta_opt_tensor, eps]() {
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor, gamma_opt_tensor, beta_opt_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+  PyBoostUtils::DispatchRun([op, input_tensor, num_groups, gamma_opt_tensor, beta_opt_tensor, eps]() {
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, input_tensor, gamma_opt_tensor, beta_opt_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
-      const auto &input_address_info =
-        PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), op->input_abs(), input_tensor, num_groups,
-                                     gamma_opt_tensor, beta_opt_tensor, eps);
-      const auto &output_address_info =
-        PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), {op->output_abs()}, outputs);
+    const auto &input_address_info =
+      PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), op->input_abs(), input_tensor, num_groups,
+                                   gamma_opt_tensor, beta_opt_tensor, eps);
+    const auto &output_address_info =
+      PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), {op->output_abs()}, outputs);
 
-      PyBoostUtils::LaunchKernel(op->primitive(), op->device_context(), input_address_info, output_address_info);
-      MS_LOG(DEBUG) << "Launch end";
-    }));
+    PyBoostUtils::LaunchKernel(op->primitive(), op->device_context(), input_address_info, output_address_info);
+    MS_LOG(DEBUG) << "Launch end";
+  });
 }
 }  // namespace pyboost
 }  // namespace kernel

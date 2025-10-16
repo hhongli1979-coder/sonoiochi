@@ -30,7 +30,7 @@ void MeanExtGPUCall(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, axis, keep_dims]() {
+  PyBoostUtils::DispatchRun([op, input_tensor, axis, keep_dims]() {
     MS_LOG(DEBUG) << "For 'MeanExt', the gpu task 'ReduceMean' start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
@@ -53,7 +53,7 @@ void MeanExtGPUCall(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_
       MS_LOG(EXCEPTION) << "SyncStream failed for op " << primitive->name();
     }
     MS_LOG(DEBUG) << "For 'MeanExt', the gpu task 'ReduceMean' end";
-  }));
+  });
 }
 }  // namespace
 

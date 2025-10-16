@@ -49,7 +49,7 @@ static void SetStreamForCurrentThread() {
   device::ascend::AscendHalManager::GetInstance().SetContext(device_id);
 }
 
-static void DispatchFrontendTask(const std::shared_ptr<runtime::AsyncTask> &task) {
+static void DispatchFrontendTask(runtime::AsyncTaskPtr &&task) {
   static bool need_sync = runtime::OpExecutor::NeedSync();
   if (need_sync && !runtime::OpExecutor::GetInstance().async_for_graph()) {
     MS_LOG(INFO) << "PyBoost sync run frontend task";
@@ -57,15 +57,15 @@ static void DispatchFrontendTask(const std::shared_ptr<runtime::AsyncTask> &task
     task->Run();
   } else {
     runtime::ProfilerAnalyzer::GetInstance().RecordFlowData(task->task_id());
-    runtime::Pipeline::Get().frontend_stage()->Push(task);
+    runtime::Pipeline::Get().frontend_stage()->Push(std::move(task));
   }
 }
 
 static void DispatchDeviceTask(std::function<void(void)> run_func, MstxTaskType type) {
-  auto deviceTask = std::make_shared<MstxDeviceTask>(run_func, type);
+  auto deviceTask = std::make_unique<MstxDeviceTask>(run_func, type);
   MS_EXCEPTION_IF_NULL(deviceTask);
   runtime::ProfilerAnalyzer::GetInstance().RecordFlowData(deviceTask->task_id());
-  runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(deviceTask);
+  runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(std::move(deviceTask));
 }
 
 void MstxFrontendTask::Run() {
@@ -110,7 +110,7 @@ void MstxDispatcher::DispatchMarkTask(const std::string &domain_name, const char
   auto msgPtr = std::make_shared<std::string>(message);
   MS_EXCEPTION_IF_NULL(msgPtr);
 
-  DispatchFrontendTask(std::make_shared<MstxFrontendTask>(
+  DispatchFrontendTask(std::make_unique<MstxFrontendTask>(
     [domain_name, msgPtr, stream]() {
       auto txTask = [domain_name, msgPtr, stream]() {
         runtime::OpExecutor::DispatchLaunchTask([domain_name, msgPtr, stream]() {
@@ -133,7 +133,7 @@ void MstxDispatcher::DispatchRangeStartTask(const std::string &domain_name, cons
   auto msgPtr = std::make_shared<std::string>(message);
   MS_EXCEPTION_IF_NULL(msgPtr);
 
-  DispatchFrontendTask(std::make_shared<MstxFrontendTask>(
+  DispatchFrontendTask(std::make_unique<MstxFrontendTask>(
     [domain_name, msgPtr, stream, msRangeId]() {
       auto txTask = [domain_name, msgPtr, stream, msRangeId]() {
         runtime::OpExecutor::DispatchLaunchTask([domain_name, msgPtr, stream, msRangeId]() {
@@ -151,7 +151,7 @@ void MstxDispatcher::DispatchRangeStartTask(const std::string &domain_name, cons
 }
 
 void MstxDispatcher::DispatchRangeEndTask(const std::string &domain_name, uint64_t msRangeId) {
-  DispatchFrontendTask(std::make_shared<MstxFrontendTask>(
+  DispatchFrontendTask(std::make_unique<MstxFrontendTask>(
     [domain_name, msRangeId]() {
       auto txTask = [domain_name, msRangeId]() {
         runtime::OpExecutor::DispatchLaunchTask([domain_name, msRangeId]() {

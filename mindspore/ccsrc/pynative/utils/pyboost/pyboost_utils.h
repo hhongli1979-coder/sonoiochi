@@ -47,7 +47,8 @@ class PYBOOST_API PyBoostUtils {
  public:
   static AbstractBasePtr InferByOpDef(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_abs);
 
-  static void DispatchRun(const std::shared_ptr<runtime::PyBoostDeviceTask> &task);
+  static void DispatchRun(std::unique_ptr<runtime::PyBoostDeviceTask> &&task);
+  static void DispatchRun(std::function<void(void)> &&func);
 
   static DeviceAddressPtr MakeContiguousDeviceAddress(const tensor::TensorPtr &input_tensor);
 

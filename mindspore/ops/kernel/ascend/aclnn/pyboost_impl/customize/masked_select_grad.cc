@@ -31,18 +31,17 @@ tensor::TensorPtr MaskedSelectGradAscendCustomize(const std::shared_ptr<OpRunner
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor, mask_tensor, grad_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, mask_tensor, grad_tensor]() {
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor, mask_tensor, grad_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      LAUNCH_ACLNN(aclnnInplaceZero, device_context, op->stream_id(), outputs[0]);
-      LAUNCH_ACLNN(aclnnInplaceMaskedScatter, device_context, op->stream_id(), outputs[0], mask_tensor, grad_tensor);
-      MS_LOG(DEBUG) << "Run device task " << op->primitive()->name() << " end";
-    }));
+  PyBoostUtils::DispatchRun([op, input_tensor, mask_tensor, grad_tensor]() {
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, input_tensor, mask_tensor, grad_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    LAUNCH_ACLNN(aclnnInplaceZero, device_context, op->stream_id(), outputs[0]);
+    LAUNCH_ACLNN(aclnnInplaceMaskedScatter, device_context, op->stream_id(), outputs[0], mask_tensor, grad_tensor);
+    MS_LOG(DEBUG) << "Run device task " << op->primitive()->name() << " end";
+  });
   return op->output(0);
 }
 }  // namespace pyboost

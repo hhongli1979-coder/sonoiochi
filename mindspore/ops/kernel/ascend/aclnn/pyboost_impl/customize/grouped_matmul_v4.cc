@@ -100,25 +100,25 @@ void GroupedMatmulV4AscendCustomize(
   UnifyWeightShape(weight, &new_weights);
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, x, new_weights, weight, bias, scale, offset, antiquant_scale, antiquant_offset, pre_token_scale, group_list,
-     activation_input, activation_quant_scale, activation_quant_offset, split_item, group_type, group_list_type,
-     act_type, activation_feature_out, dyn_quant_scale_out]() {
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, x, weight, bias, scale, offset, antiquant_scale, antiquant_offset,
-                                   pre_token_scale, group_list, activation_input, activation_quant_scale,
-                                   activation_quant_offset);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+  PyBoostUtils::DispatchRun([op, x, new_weights, weight, bias, scale, offset, antiquant_scale, antiquant_offset,
+                             pre_token_scale, group_list, activation_input, activation_quant_scale,
+                             activation_quant_offset, split_item, group_type, group_list_type, act_type,
+                             activation_feature_out, dyn_quant_scale_out]() {
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, x, weight, bias, scale, offset, antiquant_scale, antiquant_offset,
+                                 pre_token_scale, group_list, activation_input, activation_quant_scale,
+                                 activation_quant_offset);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
-      LAUNCH_ACLNN(aclnnGroupedMatmulV4, device_context, op->stream_id(), x, new_weights, bias, scale, offset,
-                   antiquant_scale, antiquant_offset, pre_token_scale, group_list, activation_input,
-                   activation_quant_scale, activation_quant_offset, split_item, group_type, group_list_type, act_type,
-                   outputs, activation_feature_out, dyn_quant_scale_out);
-      MS_LOG(DEBUG) << "Launch GroupedMatmulV4 end";
-    }));
+    LAUNCH_ACLNN(aclnnGroupedMatmulV4, device_context, op->stream_id(), x, new_weights, bias, scale, offset,
+                 antiquant_scale, antiquant_offset, pre_token_scale, group_list, activation_input,
+                 activation_quant_scale, activation_quant_offset, split_item, group_type, group_list_type, act_type,
+                 outputs, activation_feature_out, dyn_quant_scale_out);
+    MS_LOG(DEBUG) << "Launch GroupedMatmulV4 end";
+  });
 }
 }  // namespace pyboost
 }  // namespace kernel

@@ -47,22 +47,22 @@ tensor::TensorPtr NsaSelectAttentionAscendCustomize(const std::shared_ptr<OpRunn
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), query, key, value, topk_indices, atten_mask);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, query, key, value, topk_indices, scale_value_imm, head_num_imm, select_block_size_imm, select_block_count_imm,
-     atten_mask, actual_seq_qlen_array, actual_seq_kvlen_array, sparse_mode, layout_str]() {
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
+  PyBoostUtils::DispatchRun([op, query, key, value, topk_indices, scale_value_imm, head_num_imm, select_block_size_imm,
+                             select_block_count_imm, atten_mask, actual_seq_qlen_array, actual_seq_kvlen_array,
+                             sparse_mode, layout_str]() {
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
 
-      PyBoostUtils::MallocOpInputs(device_context, query, key, value, topk_indices, atten_mask);
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    PyBoostUtils::MallocOpInputs(device_context, query, key, value, topk_indices, atten_mask);
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
-      MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
-      LAUNCH_ACLNN(aclnnNsaSelectedAttention, device_context, op->stream_id(), query, key, value, topk_indices,
-                   atten_mask, actual_seq_qlen_array, actual_seq_kvlen_array, scale_value_imm, head_num_imm, layout_str,
-                   sparse_mode, select_block_size_imm, select_block_count_imm, outputs[kIndex1], outputs[kIndex2],
-                   outputs[kIndex0]);
-      MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";
-    }));
+    MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
+    LAUNCH_ACLNN(aclnnNsaSelectedAttention, device_context, op->stream_id(), query, key, value, topk_indices,
+                 atten_mask, actual_seq_qlen_array, actual_seq_kvlen_array, scale_value_imm, head_num_imm, layout_str,
+                 sparse_mode, select_block_size_imm, select_block_count_imm, outputs[kIndex1], outputs[kIndex2],
+                 outputs[kIndex0]);
+    MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";
+  });
   return op->output(0);
 }
 }  // namespace pyboost

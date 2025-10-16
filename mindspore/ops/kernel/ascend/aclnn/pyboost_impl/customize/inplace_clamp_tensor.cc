@@ -31,7 +31,7 @@ tensor::TensorPtr InplaceClampTensorAscendCustomize(const std::shared_ptr<OpRunn
 
   op->set_outputs({input_tensor});
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, min_tensor, max_tensor]() {
+  PyBoostUtils::DispatchRun([op, input_tensor, min_tensor, max_tensor]() {
     auto device_context = op->device_context();
     // Malloc for input tensors
     PyBoostUtils::MallocOpInputs(device_context, input_tensor, min_tensor, max_tensor);
@@ -39,7 +39,7 @@ tensor::TensorPtr InplaceClampTensorAscendCustomize(const std::shared_ptr<OpRunn
     // Inplace output need be front
     LAUNCH_ACLNN(aclnnClampTensor, device_context, op->stream_id(), input_tensor, min_tensor, max_tensor, input_tensor);
     MS_LOG(DEBUG) << "Launch InplaceClampTensor end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

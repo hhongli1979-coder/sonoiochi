@@ -55,13 +55,12 @@ tensor::TensorPtr InplaceRandomAscendCustomize(const std::shared_ptr<OpRunner> &
   op->set_outputs({tensor_tensor});
 
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, tensor_tensor, seed_imm, offset_imm, from_imm, to_imm]() {
-      auto device_context = op->device_context();
-      PyBoostUtils::MallocOpInputs(device_context, tensor_tensor);
-      LAUNCH_ACLNN(aclnnInplaceRandom, device_context, op->stream_id(), tensor_tensor, from_imm, to_imm, seed_imm,
-                   offset_imm);
-    }));
+  PyBoostUtils::DispatchRun([op, tensor_tensor, seed_imm, offset_imm, from_imm, to_imm]() {
+    auto device_context = op->device_context();
+    PyBoostUtils::MallocOpInputs(device_context, tensor_tensor);
+    LAUNCH_ACLNN(aclnnInplaceRandom, device_context, op->stream_id(), tensor_tensor, from_imm, to_imm, seed_imm,
+                 offset_imm);
+  });
   return op->output(0);
 }
 }  // namespace pyboost

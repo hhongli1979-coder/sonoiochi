@@ -39,7 +39,7 @@ tensor::TensorPtr SquareAscendCustomize(const std::shared_ptr<OpRunner> &op, con
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), x_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, x_tensor]() {
+  PyBoostUtils::DispatchRun([op, x_tensor]() {
     MS_LOG(DEBUG) << "Run device task Square start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
@@ -49,7 +49,7 @@ tensor::TensorPtr SquareAscendCustomize(const std::shared_ptr<OpRunner> &op, con
     PyBoostUtils::MallocOpOutputs(device_context, outputs);
     SquareAscendCall(op, device_context, x_tensor, outputs);
     MS_LOG(DEBUG) << "Run device task Square end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

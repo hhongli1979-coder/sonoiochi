@@ -112,22 +112,21 @@ tensor::TensorPtr FlashAttentionScoreAscendCustomize(
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, query, key, value, real_shift, drop_mask, padding_mask, attn_mask, prefix, actual_seq_qlen, actual_seq_kvlen,
-     head_num, keep_prob, scale_value, pre_tokens, next_tokens, inner_precise, input_layout, sparse_mode]() {
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, query, key, value, real_shift, drop_mask, padding_mask, attn_mask);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
-      FlashAttentionScoreAscendCall(op, device_context, query, key, value, real_shift, drop_mask, padding_mask,
-                                    attn_mask, prefix, actual_seq_qlen, actual_seq_kvlen, head_num, keep_prob,
-                                    scale_value, pre_tokens, next_tokens, inner_precise, input_layout, sparse_mode,
-                                    outputs);
-      MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";
-    }));
+  PyBoostUtils::DispatchRun([op, query, key, value, real_shift, drop_mask, padding_mask, attn_mask, prefix,
+                             actual_seq_qlen, actual_seq_kvlen, head_num, keep_prob, scale_value, pre_tokens,
+                             next_tokens, inner_precise, input_layout, sparse_mode]() {
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, query, key, value, real_shift, drop_mask, padding_mask, attn_mask);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
+    FlashAttentionScoreAscendCall(op, device_context, query, key, value, real_shift, drop_mask, padding_mask, attn_mask,
+                                  prefix, actual_seq_qlen, actual_seq_kvlen, head_num, keep_prob, scale_value,
+                                  pre_tokens, next_tokens, inner_precise, input_layout, sparse_mode, outputs);
+    MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";
+  });
   return op->output(0);
 }
 }  // namespace pyboost

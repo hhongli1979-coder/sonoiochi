@@ -276,10 +276,10 @@ void OpBackend::DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs, con
     pynative::OpCompiler::GetInstance().KernelBuild(op_compiler_info, op_compiler_info->device_context_, false);
   }
 
-  auto run_task = std::make_shared<runtime::DeviceOpRunTask>(
+  auto run_task = std::make_unique<runtime::DeviceOpRunTask>(
     run_op_context, [this](const std::shared_ptr<runtime::OpTaskContext> &ctx) { OpRunCallback(ctx); });
   runtime::ProfilerAnalyzer::GetInstance().RecordFlowData(run_task->task_id());
-  op_executor.PushOpRunTask(run_task);
+  op_executor.PushOpRunTask(std::move(run_task));
 }
 
 void OpBackend::OpRunCallback(const std::shared_ptr<runtime::OpTaskContext> &context) {
@@ -317,10 +317,10 @@ void OpBackend::DispatchOpTaskDynamic(VectorRef *outputs, const OpCompilerInfoPt
     std::make_shared<runtime::OpTaskContext>(graph->graph_id(), graph, op_run_info, op_compiler_info, infer_flag);
 
   auto &op_executor = runtime::OpExecutor::GetInstance();
-  auto task = std::make_shared<runtime::DeviceOpRunTask>(
+  auto task = std::make_unique<runtime::DeviceOpRunTask>(
     run_op_context, [this](const std::shared_ptr<runtime::OpTaskContext> &ctx) { OpRunCallbackDynamic(ctx); });
   runtime::ProfilerAnalyzer::GetInstance().RecordFlowData(task->task_id());
-  op_executor.PushOpRunTask(task);
+  op_executor.PushOpRunTask(std::move(task));
 }
 
 void OpBackend::OpRunCallbackDynamic(const std::shared_ptr<runtime::OpTaskContext> &context) {
@@ -614,7 +614,7 @@ void ViewBackend::RunAllocMemTask(DeviceContext *device_context, const tensor::T
   }
   auto alloc_mem_func = [this, device_context, tensor]() { AllocateMemForTensor(tensor, device_context); };
   runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(
-    std::make_shared<runtime::PassthroughDeviceTask>(alloc_mem_func));
+    std::make_unique<runtime::PassthroughDeviceTask>(alloc_mem_func));
 }
 
 void ViewBackend::RunViewKernelTaskAsyncImpl(const runtime::KernelTaskType &task_type, DeviceContext *device_context,
@@ -626,7 +626,7 @@ void ViewBackend::RunViewKernelTaskAsyncImpl(const runtime::KernelTaskType &task
   };
 
   runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(
-    std::make_shared<runtime::PassthroughDeviceTask>(kernel_task_func));
+    std::make_unique<runtime::PassthroughDeviceTask>(kernel_task_func));
 }
 
 void ViewBackend::AllocateMemForTensor(const tensor::TensorPtr &tensor, DeviceContext *device_context) const {

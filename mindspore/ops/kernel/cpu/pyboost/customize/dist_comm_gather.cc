@@ -83,7 +83,7 @@ void DistCommGatherCPUCustomize(const std::shared_ptr<OpRunner> &op, const Tenso
     }
   };
 
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(run_func));
+  PyBoostUtils::DispatchRun(run_func);
 #else
   MS_LOG(EXCEPTION) << "The CPU op gather is only supported on linux platform.";
 #endif

@@ -32,7 +32,7 @@ tensor::TensorPtr RandnAscendCustomize(const std::shared_ptr<OpRunner> &op, cons
   PyBoostUtils::PrepareOpOutputs(device_context, op->stream_id(), outputs);
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, seed_imm, offset_imm]() {
+  PyBoostUtils::DispatchRun([op, seed_imm, offset_imm]() {
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
@@ -43,7 +43,7 @@ tensor::TensorPtr RandnAscendCustomize(const std::shared_ptr<OpRunner> &op, cons
     constexpr float std = 1.0;
     LAUNCH_ACLNN(aclnnInplaceNormal, device_context, op->stream_id(), outputs[kIndex0], mean, std, seed_imm,
                  offset_imm);
-  }));
+  });
   return outputs[kIndex0];
 }
 }  // namespace pyboost

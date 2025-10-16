@@ -1107,7 +1107,7 @@ void PyBoost::BumpVersionAsync(tensor::Version version) {
   if (forward->enable_async()) {
     const auto task = [version]() mutable { version.BumpVersion(); };
     const auto &bprop_queue = runtime::Pipeline::Get().bprop_stage();
-    bprop_queue->Push(std::make_shared<BpropTask>(task));
+    bprop_queue->Push(std::make_unique<BpropTask>(task));
   } else {
     version.BumpVersion();
   }
@@ -1118,7 +1118,7 @@ void PyBoost::UpdateVersionAsync(const autograd::ViewAutoGradMetaDataPtr &view_m
   if (forward->enable_async()) {
     const auto task = [view_meta, version]() { view_meta->set_version_attr(version.current_version()); };
     const auto &bprop_queue = runtime::Pipeline::Get().bprop_stage();
-    bprop_queue->Push(std::make_shared<BpropTask>(task));
+    bprop_queue->Push(std::make_unique<BpropTask>(task));
   } else {
     view_meta->set_version_attr(version.current_version());
   }
@@ -1416,7 +1416,7 @@ tensor::TensorPtr Common::CaculateGradNorm(const tensor::TensorPtr &grad) {
 }
 }  // namespace PyNativeAlgo
 
-void DispatchOp(const std::shared_ptr<runtime::AsyncTask> &task) {
+void DispatchOp(runtime::AsyncTaskPtr &&task) {
   GilReleaseWithCheck no_gil;
   static bool need_sync = runtime::OpExecutor::NeedSync();
   if (need_sync && !runtime::OpExecutor::GetInstance().async_for_graph()) {
@@ -1425,7 +1425,7 @@ void DispatchOp(const std::shared_ptr<runtime::AsyncTask> &task) {
     task->Run();
   } else {
     runtime::ProfilerAnalyzer::GetInstance().RecordFlowData(task->task_id());
-    runtime::Pipeline::Get().frontend_stage()->Push(task);
+    runtime::Pipeline::Get().frontend_stage()->Push(std::move(task));
   }
 }
 }  // namespace pynative

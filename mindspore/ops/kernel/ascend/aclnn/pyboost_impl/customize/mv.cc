@@ -33,7 +33,7 @@ tensor::TensorPtr MvAscendCustomize(const std::shared_ptr<OpRunner> &op, const T
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, vec_tensor]() {
+  PyBoostUtils::DispatchRun([op, input_tensor, vec_tensor]() {
     MS_LOG(DEBUG) << "Run device task Mv start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
@@ -46,7 +46,7 @@ tensor::TensorPtr MvAscendCustomize(const std::shared_ptr<OpRunner> &op, const T
     auto cube_math_type = GetCubeMathType(IsAllowMatmulHF32());
     LAUNCH_ACLNN(aclnnMv, device_context, op->stream_id(), input_tensor, vec_tensor, outputs[0], cube_math_type);
     MS_LOG(DEBUG) << "Run device task Mv end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

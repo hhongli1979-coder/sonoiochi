@@ -34,7 +34,7 @@ py::object PYNATIVE_EXPORT PyboostDetach(const py::object &input) {
   auto py_output = tensor::MakeTuple<tensor::TensorWrapper, 1, true>();
   auto promises = tensor::TransformPromise(py_output);
   const auto input_value = tensor::ConvertToValue(input);
-  DispatchOp(std::make_shared<PassthroughFrontendTask>(
+  DispatchOp(std::make_unique<PassthroughFrontendTask>(
     [input_value, promises]() {
       const auto &input_tensor = PyNativeAlgo::Common::StubNodeToTensor(input_value);
       auto output = std::make_shared<tensor::Tensor>(*input_tensor);

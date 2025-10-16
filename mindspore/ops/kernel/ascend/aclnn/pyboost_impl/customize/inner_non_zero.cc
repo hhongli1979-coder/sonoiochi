@@ -34,7 +34,7 @@ tensor::TensorPtr InnerNonZeroAscendCustomize(const std::shared_ptr<OpRunner> &o
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor]() {
+  PyBoostUtils::DispatchRun([op, input_tensor]() {
     auto device_context = op->device_context();
     // exec aclnnNonzero
     const auto &outputs = op->outputs();
@@ -55,7 +55,7 @@ tensor::TensorPtr InnerNonZeroAscendCustomize(const std::shared_ptr<OpRunner> &o
     auto simple_infer_ptr = op->output_value_simple_info();
     simple_infer_ptr->shape_vector_ = ShapeArray{output_real_shape};
     op->UpdateOutputShape(outputs[kIndex0], output_real_shape);
-  }));
+  });
   runtime::Pipeline::Get().backend_stage()->Wait();
   MS_LOG(DEBUG) << "InnerNonZero Ascend end";
   return op->output(0);

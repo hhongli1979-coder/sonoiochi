@@ -45,7 +45,7 @@ void BinaryCrossEntropyWithLogitsCPUCustomize(const std::shared_ptr<OpRunner> &o
   const auto &outputs = op->outputs();
   const auto &real_outputs = PyBoostUtils::CastTensor(outputs[0], kNumberTypeFloat32, device::DeviceType::kCPU);
 
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
+  PyBoostUtils::DispatchRun(
     [op, real_input_tensor, real_target_tensor, real_weight_tensor, real_posWeight_tensor, reduction, real_outputs]() {
       MS_LOG(DEBUG) << "For 'binary_cross_entropy_with_logits', the cpu task start";
       auto device_context = op->device_context();
@@ -61,7 +61,7 @@ void BinaryCrossEntropyWithLogitsCPUCustomize(const std::shared_ptr<OpRunner> &o
 
       PyBoostUtils::LaunchKernel(op->primitive(), device_context, input_address_info, output_address_info);
       MS_LOG(DEBUG) << "For 'binary_cross_entropy_with_logits', the cpu task end";
-    }));
+    });
 
   const auto &real_output_tensor =
     PyBoostUtils::CastTensor(real_outputs, outputs[0]->data_type(), device::DeviceType::kCPU);

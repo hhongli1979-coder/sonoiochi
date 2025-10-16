@@ -52,26 +52,26 @@ tensor::TensorPtr FFNExtAscendCustomize(
                                 antiquant_offset2);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, x_tensor, weight1_tensor, weight2_tensor, expertTokens_array, bias1_tensor, bias2_tensor, scale_tensor,
-     offset_tensor, deqScale1_tensor, deqScale2_tensor, antiquant_scale1, antiquant_scale2, antiquant_offset1,
-     antiquant_offset2, activation_string, inner_precise]() {
-      MS_LOG(DEBUG) << "Run device task FFN start";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, x_tensor, weight1_tensor, weight2_tensor, bias1_tensor, bias2_tensor,
-                                   scale_tensor, offset_tensor, deqScale1_tensor, deqScale2_tensor, antiquant_scale1,
-                                   antiquant_scale2, antiquant_offset1, antiquant_offset2);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      auto innerPrecise_ = GetValue<int64_t>(inner_precise);
-      LAUNCH_ACLNN(aclnnFFN, device_context, op->stream_id(), x_tensor, weight1_tensor, weight2_tensor,
-                   expertTokens_array, bias1_tensor, bias2_tensor, scale_tensor, offset_tensor, deqScale1_tensor,
-                   deqScale2_tensor, antiquant_scale1, antiquant_scale2, antiquant_offset1, antiquant_offset2,
-                   activation_string, innerPrecise_, outputs[0]);
-      MS_LOG(DEBUG) << "Run device task FFN end";
-    }));
+  PyBoostUtils::DispatchRun([op, x_tensor, weight1_tensor, weight2_tensor, expertTokens_array, bias1_tensor,
+                             bias2_tensor, scale_tensor, offset_tensor, deqScale1_tensor, deqScale2_tensor,
+                             antiquant_scale1, antiquant_scale2, antiquant_offset1, antiquant_offset2,
+                             activation_string, inner_precise]() {
+    MS_LOG(DEBUG) << "Run device task FFN start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, x_tensor, weight1_tensor, weight2_tensor, bias1_tensor, bias2_tensor,
+                                 scale_tensor, offset_tensor, deqScale1_tensor, deqScale2_tensor, antiquant_scale1,
+                                 antiquant_scale2, antiquant_offset1, antiquant_offset2);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    auto innerPrecise_ = GetValue<int64_t>(inner_precise);
+    LAUNCH_ACLNN(aclnnFFN, device_context, op->stream_id(), x_tensor, weight1_tensor, weight2_tensor,
+                 expertTokens_array, bias1_tensor, bias2_tensor, scale_tensor, offset_tensor, deqScale1_tensor,
+                 deqScale2_tensor, antiquant_scale1, antiquant_scale2, antiquant_offset1, antiquant_offset2,
+                 activation_string, innerPrecise_, outputs[0]);
+    MS_LOG(DEBUG) << "Run device task FFN end";
+  });
   return op->output(0);
 }
 }  // namespace pyboost

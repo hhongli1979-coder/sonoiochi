@@ -37,7 +37,7 @@ tensor::TensorPtr PowScalarTensorAscendCustomize(const std::shared_ptr<OpRunner>
   ScalarPtr input_scalar_real = ops::FetchRealScalar(input_scalar);
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_scalar_real, exponent_tensor]() {
+  PyBoostUtils::DispatchRun([op, input_scalar_real, exponent_tensor]() {
     MS_LOG(DEBUG) << "Run device task PowScalarTensor start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
@@ -47,7 +47,7 @@ tensor::TensorPtr PowScalarTensorAscendCustomize(const std::shared_ptr<OpRunner>
     PyBoostUtils::MallocOpOutputs(device_context, outputs);
     LAUNCH_ACLNN(aclnnPowScalarTensor, device_context, op->stream_id(), input_scalar_real, exponent_tensor, outputs[0]);
     MS_LOG(DEBUG) << "Run device task PowScalarTensor end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

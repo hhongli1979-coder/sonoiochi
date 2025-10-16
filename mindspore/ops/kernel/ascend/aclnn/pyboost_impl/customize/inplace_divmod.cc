@@ -33,7 +33,7 @@ tensor::TensorPtr InplaceDivModAscendCustomize(const std::shared_ptr<OpRunner> &
   op->set_outputs({input_tensor});
   auto mode = rounding_mode.has_value() ? GetValue<int64_t>(rounding_mode.value()) : 0;
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, other_tensor, mode]() {
+  PyBoostUtils::DispatchRun([op, input_tensor, other_tensor, mode]() {
     MS_LOG(DEBUG) << "Run device task InplaceDivMod start";
     auto device_context = op->device_context();
     // Malloc for input tensors
@@ -42,7 +42,7 @@ tensor::TensorPtr InplaceDivModAscendCustomize(const std::shared_ptr<OpRunner> &
     CheckMemory({input_tensor, other_tensor}, {input_tensor});
     LAUNCH_ACLNN(aclnnInplaceDivMod, device_context, op->stream_id(), input_tensor, other_tensor, mode);
     MS_LOG(DEBUG) << "Run device task InplaceDivMod end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

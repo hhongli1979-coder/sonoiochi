@@ -111,7 +111,7 @@ std::enable_if_t<!has_int_or_vector_int_v<Args...>, std::vector<tensor::TensorPt
 
   // Async
   // pass 'outputs' by value because op->outputs() is occasionally broken in the dispatch task
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, &op_name, outputs, args...]() {
+  PyBoostUtils::DispatchRun([op, &op_name, outputs, args...]() {
     auto device_context = op->device_context();
     constexpr bool is_inplace_lambda = sizeof...(InplaceIndices) > 0;
 
@@ -142,7 +142,7 @@ std::enable_if_t<!has_int_or_vector_int_v<Args...>, std::vector<tensor::TensorPt
     if (ret != 0) {
       MS_LOG(EXCEPTION) << "Launch op plugin kernel failed, op name: " << op_name << ", return code: " << ret;
     }
-  }));
+  });
   op->ProfileTrackerInput(args...);
   op->ProfileTrackerOutput(outputs);
   MS_LOG(DEBUG) << op_name << " op plugin kernel call end";

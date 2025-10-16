@@ -120,22 +120,21 @@ tensor::TensorPtr ConvolutionStrAscendCustomize(const std::shared_ptr<OpRunner> 
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, input_tensor_new, weight_tensor, bias_tensor, pad_vector, stride_vector, dilation_vector, transposed_imm,
-     output_padding_vector, group_imm]() {
-      MS_LOG(DEBUG) << "Run device task ConvolutionStr end";
+  PyBoostUtils::DispatchRun([op, input_tensor_new, weight_tensor, bias_tensor, pad_vector, stride_vector,
+                             dilation_vector, transposed_imm, output_padding_vector, group_imm]() {
+    MS_LOG(DEBUG) << "Run device task ConvolutionStr end";
 
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(op->device_context(), input_tensor_new, weight_tensor, bias_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
-      LAUNCH_ACLNN(aclnnConvolution, device_context, op->stream_id(), input_tensor_new, weight_tensor, bias_tensor,
-                   stride_vector, pad_vector, dilation_vector, transposed_imm, output_padding_vector, group_imm,
-                   outputs[0], GetCubeMathType());
-      MS_LOG(DEBUG) << "Run device task ConvolutionStr end";
-    }));
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(op->device_context(), input_tensor_new, weight_tensor, bias_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
+    LAUNCH_ACLNN(aclnnConvolution, device_context, op->stream_id(), input_tensor_new, weight_tensor, bias_tensor,
+                 stride_vector, pad_vector, dilation_vector, transposed_imm, output_padding_vector, group_imm,
+                 outputs[0], GetCubeMathType());
+    MS_LOG(DEBUG) << "Run device task ConvolutionStr end";
+  });
   return op->output(0);
 }
 }  // namespace pyboost

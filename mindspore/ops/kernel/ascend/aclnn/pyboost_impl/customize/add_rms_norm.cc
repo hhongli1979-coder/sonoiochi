@@ -32,19 +32,18 @@ std::tuple<tensor::TensorPtr, tensor::TensorPtr, tensor::TensorPtr> AddRmsNormAs
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, x1_tensor, x2_tensor, gamma_tensor, epsilon_imm]() {
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, x1_tensor, x2_tensor, gamma_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
-      LAUNCH_ACLNN(aclnnAddRmsNorm, device_context, op->stream_id(), x1_tensor, x2_tensor, gamma_tensor, epsilon_imm,
-                   outputs[kIndex0], outputs[kIndex1], outputs[kIndex2]);
-      MS_LOG(DEBUG) << op->primitive()->name() << " Call end";
-    }));
+  PyBoostUtils::DispatchRun([op, x1_tensor, x2_tensor, gamma_tensor, epsilon_imm]() {
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, x1_tensor, x2_tensor, gamma_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
+    LAUNCH_ACLNN(aclnnAddRmsNorm, device_context, op->stream_id(), x1_tensor, x2_tensor, gamma_tensor, epsilon_imm,
+                 outputs[kIndex0], outputs[kIndex1], outputs[kIndex2]);
+    MS_LOG(DEBUG) << op->primitive()->name() << " Call end";
+  });
   return std::make_tuple(op->output(kIndex0), op->output(kIndex1), op->output(kIndex2));
 }
 }  // namespace pyboost

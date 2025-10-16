@@ -106,22 +106,21 @@ tensor::TensorPtr WeightQuantBatchMatmulV2AscendCustomize(
   if (transpose_weight_imm) {
     weight_tensor_trans = transpose(weight_tensor_trans, GetWeightQuantBatchMatmulPerm(weight_tensor_trans));
   }
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, x_tensor_trans, weight_tensor_trans, antiquant_scale_tensor, antiquant_offset_tensor, quant_scale_tensor,
-     quant_offset_tensor, bias_tensor, antiquant_group_size_imm]() {
-      MS_LOG(DEBUG) << "Run device task weight quant batchMatmul v2 start";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, x_tensor_trans, weight_tensor_trans, antiquant_scale_tensor,
-                                   antiquant_offset_tensor, quant_scale_tensor, quant_offset_tensor, bias_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      WeightQuantBatchMatmulV2AscendCall(op, device_context, x_tensor_trans, weight_tensor_trans,
-                                         antiquant_scale_tensor, antiquant_offset_tensor, quant_scale_tensor,
-                                         quant_offset_tensor, bias_tensor, antiquant_group_size_imm, outputs);
-      MS_LOG(DEBUG) << "Run device task weight quant batchMatmul v2 end";
-    }));
+  PyBoostUtils::DispatchRun([op, x_tensor_trans, weight_tensor_trans, antiquant_scale_tensor, antiquant_offset_tensor,
+                             quant_scale_tensor, quant_offset_tensor, bias_tensor, antiquant_group_size_imm]() {
+    MS_LOG(DEBUG) << "Run device task weight quant batchMatmul v2 start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, x_tensor_trans, weight_tensor_trans, antiquant_scale_tensor,
+                                 antiquant_offset_tensor, quant_scale_tensor, quant_offset_tensor, bias_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    WeightQuantBatchMatmulV2AscendCall(op, device_context, x_tensor_trans, weight_tensor_trans, antiquant_scale_tensor,
+                                       antiquant_offset_tensor, quant_scale_tensor, quant_offset_tensor, bias_tensor,
+                                       antiquant_group_size_imm, outputs);
+    MS_LOG(DEBUG) << "Run device task weight quant batchMatmul v2 end";
+  });
   return op->output(0);
 }
 }  // namespace pyboost

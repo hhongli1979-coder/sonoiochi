@@ -33,17 +33,16 @@ tensor::TensorPtr InplacePutAscendCustomize(const std::shared_ptr<OpRunner> &op,
 
   op->set_outputs({input_tensor});
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, index, source, accumulate_imm]() {
-      auto device_context = op->device_context();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor, index, source);
-      // Check Memory Partial Overlap
-      CheckMemory({input_tensor, index, source}, {input_tensor});
-      // Inplace output need be front
-      LAUNCH_ACLNN(aclnnInplacePut, device_context, op->stream_id(), input_tensor, index, source, accumulate_imm);
-      MS_LOG(DEBUG) << "Launch aclnnInplacePut end";
-    }));
+  PyBoostUtils::DispatchRun([op, input_tensor, index, source, accumulate_imm]() {
+    auto device_context = op->device_context();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, input_tensor, index, source);
+    // Check Memory Partial Overlap
+    CheckMemory({input_tensor, index, source}, {input_tensor});
+    // Inplace output need be front
+    LAUNCH_ACLNN(aclnnInplacePut, device_context, op->stream_id(), input_tensor, index, source, accumulate_imm);
+    MS_LOG(DEBUG) << "Launch aclnnInplacePut end";
+  });
   return op->output(0);
 }
 }  // namespace pyboost

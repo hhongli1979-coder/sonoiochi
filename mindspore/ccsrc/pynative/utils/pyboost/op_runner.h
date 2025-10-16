@@ -123,11 +123,11 @@ class PYBOOST_API OpRunner : public std::enable_shared_from_this<OpRunner> {
   void ProfileTrackerTask() {
     static bool enable_trace_mem = device::tracker::MemTrackerManager::GetInstance().IsEnabled();
     if (MS_UNLIKELY(enable_trace_mem || device::tracker::MemTrackerManager::GetInstance().enable_memory_debug_info())) {
-      PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([primitive = primitive_]() {
+      PyBoostUtils::DispatchRun([primitive = primitive_]() {
         // wait for event
         runtime::Pipeline::Get().launch_stage()->Wait();
         device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddNestedTask, "PyNative", primitive->name(), "");
-      }));
+      });
     }
     if (MS_LIKELY(!enable_trace_mem)) {
       return;
@@ -158,7 +158,7 @@ class PYBOOST_API OpRunner : public std::enable_shared_from_this<OpRunner> {
     std::vector<tensor::TensorPtr> tensors;
     (CollectTrackerTensor(args, &tensors), ...);
 
-    PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([primitive = primitive_, tensors]() {
+    PyBoostUtils::DispatchRun([primitive = primitive_, tensors]() {
       for (const auto &tensor : tensors) {
         MS_EXCEPTION_IF_NULL(tensor);
         const auto &device_sync = tensor->device_address();
@@ -177,7 +177,7 @@ class PYBOOST_API OpRunner : public std::enable_shared_from_this<OpRunner> {
           device_address->GetPtr(), device_address->type_id(), device_address->GetShapeVector(),
           device_address->GetTensorStorageInfo());
       }
-    }));
+    });
   }
 
   template <typename... Args>
@@ -285,7 +285,7 @@ class PYBOOST_API OpRunner : public std::enable_shared_from_this<OpRunner> {
   }
 
   void TrackerOutputTensors(const std::vector<tensor::TensorPtr> &tensors) {
-    PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([primitive = primitive_, tensors]() {
+    PyBoostUtils::DispatchRun([primitive = primitive_, tensors]() {
       for (const auto &tensor : tensors) {
         MS_EXCEPTION_IF_NULL(tensor);
         const auto &device_address = tensor->device_address();
@@ -304,7 +304,7 @@ class PYBOOST_API OpRunner : public std::enable_shared_from_this<OpRunner> {
           device_address->GetTensorStorageInfo());
       }
       device::tracker::CALL_MEMORY_TRACKER(DelNestedTask);
-    }));
+    });
   }
 };
 using OpPtr = std::shared_ptr<OpRunner>;

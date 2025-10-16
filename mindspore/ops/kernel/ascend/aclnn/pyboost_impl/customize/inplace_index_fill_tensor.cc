@@ -64,16 +64,15 @@ tensor::TensorPtr InplaceIndexFillTensorAscendCustomize(const std::shared_ptr<Op
   op->set_outputs({input});
 
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, input, dim_imm, index_vector, value_scalar]() {
-      MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
-      auto device_context = op->device_context();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, input);
-      LAUNCH_ACLNN(aclnnInplaceIndexFillTensor, device_context, op->stream_id(), input, dim_imm, index_vector,
-                   value_scalar);
-      MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";
-    }));
+  PyBoostUtils::DispatchRun([op, input, dim_imm, index_vector, value_scalar]() {
+    MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
+    auto device_context = op->device_context();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, input);
+    LAUNCH_ACLNN(aclnnInplaceIndexFillTensor, device_context, op->stream_id(), input, dim_imm, index_vector,
+                 value_scalar);
+    MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";
+  });
   return op->output(0);
 }
 }  // namespace pyboost

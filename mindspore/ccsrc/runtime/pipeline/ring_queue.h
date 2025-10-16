@@ -23,6 +23,7 @@
 #include <cstdint>
 #include <thread>
 #include <mutex>
+#include <utility>
 #include <condition_variable>
 
 namespace mindspore {
@@ -34,7 +35,7 @@ class RingQueue {
  public:
   RingQueue() : head_(0), tail_(0) {}
 
-  void Enqueue(const T &value) {
+  void Enqueue(T &&value) {
     std::size_t current_tail = tail_.load(std::memory_order_relaxed);
     std::size_t next_tail = (current_tail + 1) % Capacity;
     std::size_t spins = 0;
@@ -54,7 +55,7 @@ class RingQueue {
       }
     }
 
-    buffer_[current_tail] = value;
+    buffer_[current_tail] = std::move(value);
     tail_.store(next_tail, std::memory_order_release);
 
     // Notify consumer (under mutex to avoid missed wakes)

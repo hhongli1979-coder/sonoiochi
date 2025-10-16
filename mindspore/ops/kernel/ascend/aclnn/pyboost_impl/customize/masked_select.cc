@@ -33,7 +33,7 @@ tensor::TensorPtr MaskedSelectAscendCustomize(const std::shared_ptr<OpRunner> &o
   PyBoostUtils::PrepareOpInputs(op->device_context(), stream_id, input_tensor, mask_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), stream_id, op->outputs());
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, mask_tensor]() {
+  PyBoostUtils::DispatchRun([op, input_tensor, mask_tensor]() {
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
@@ -48,7 +48,7 @@ tensor::TensorPtr MaskedSelectAscendCustomize(const std::shared_ptr<OpRunner> &o
     simple_infer_ptr->shape_vector_ = ShapeArray{output_real_shape};
 
     op->UpdateOutputShape(op->output(kIndex0), output_real_shape);
-  }));
+  });
   runtime::Pipeline::Get().backend_stage()->Wait();
   MS_LOG(DEBUG) << "Run device task MaskedSelect end";
   return op->output(0);

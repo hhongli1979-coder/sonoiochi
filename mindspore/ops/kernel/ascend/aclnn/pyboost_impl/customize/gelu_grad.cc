@@ -30,7 +30,7 @@ tensor::TensorPtr GeLUGradAscendCustomize(const std::shared_ptr<OpRunner> &op, c
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, dy_tensor, x_tensor, y_tensor]() {
+  PyBoostUtils::DispatchRun([op, dy_tensor, x_tensor, y_tensor]() {
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
@@ -40,7 +40,7 @@ tensor::TensorPtr GeLUGradAscendCustomize(const std::shared_ptr<OpRunner> &op, c
     MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
     LAUNCH_ACLNN(aclnnGeluBackward, device_context, op->stream_id(), dy_tensor, x_tensor, outputs[0]);
     MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

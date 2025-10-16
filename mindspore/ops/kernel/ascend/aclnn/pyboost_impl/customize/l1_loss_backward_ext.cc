@@ -62,19 +62,18 @@ tensor::TensorPtr L1LossBackwardExtAscendCustomize(const std::shared_ptr<OpRunne
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, grad_output_tensor, expand_input_tensor, expand_target_tensor, reduction_value]() {
-      MS_LOG(DEBUG) << "Run device task L1LossBackwardExt start";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, grad_output_tensor, expand_input_tensor, expand_target_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      LAUNCH_ACLNN(aclnnL1LossBackward, device_context, op->stream_id(), grad_output_tensor, expand_input_tensor,
-                   expand_target_tensor, reduction_value, outputs[0]);
-      MS_LOG(DEBUG) << "Run device task L1LossBackwardExt end";
-    }));
+  PyBoostUtils::DispatchRun([op, grad_output_tensor, expand_input_tensor, expand_target_tensor, reduction_value]() {
+    MS_LOG(DEBUG) << "Run device task L1LossBackwardExt start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, grad_output_tensor, expand_input_tensor, expand_target_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    LAUNCH_ACLNN(aclnnL1LossBackward, device_context, op->stream_id(), grad_output_tensor, expand_input_tensor,
+                 expand_target_tensor, reduction_value, outputs[0]);
+    MS_LOG(DEBUG) << "Run device task L1LossBackwardExt end";
+  });
   return op->output(0);
 }
 }  // namespace pyboost

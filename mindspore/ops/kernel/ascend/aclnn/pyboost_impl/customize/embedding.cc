@@ -41,17 +41,16 @@ void InplaceEmbeddingRenormCall(const std::shared_ptr<OpRunner> &op, const Tenso
   copy_input = view(copy_input, {-1});
 
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), copy_input, weight);
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, copy_input, weight, max_norm, norm_type]() {
-      MS_LOG(DEBUG) << "Run device task EmbeddingRenorm start";
-      auto device_context = op->device_context();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, copy_input, weight);
-      MS_EXCEPTION_IF_NULL(max_norm.value());
-      LAUNCH_ACLNN(aclnnEmbeddingRenorm, device_context, op->stream_id(), weight, copy_input,
-                   static_cast<double>(max_norm.value()->value()), static_cast<double>(norm_type->value()));
-      MS_LOG(DEBUG) << "Run device task EmbeddingRenorm end";
-    }));
+  PyBoostUtils::DispatchRun([op, copy_input, weight, max_norm, norm_type]() {
+    MS_LOG(DEBUG) << "Run device task EmbeddingRenorm start";
+    auto device_context = op->device_context();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, copy_input, weight);
+    MS_EXCEPTION_IF_NULL(max_norm.value());
+    LAUNCH_ACLNN(aclnnEmbeddingRenorm, device_context, op->stream_id(), weight, copy_input,
+                 static_cast<double>(max_norm.value()->value()), static_cast<double>(norm_type->value()));
+    MS_LOG(DEBUG) << "Run device task EmbeddingRenorm end";
+  });
 }
 }  // namespace
 
@@ -69,7 +68,7 @@ tensor::TensorPtr EmbeddingAscendCustomize(const std::shared_ptr<OpRunner> &op, 
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input, weight]() {
+  PyBoostUtils::DispatchRun([op, input, weight]() {
     MS_LOG(DEBUG) << "Run device task Embedding start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
@@ -80,7 +79,7 @@ tensor::TensorPtr EmbeddingAscendCustomize(const std::shared_ptr<OpRunner> &op, 
 
     LAUNCH_ACLNN(aclnnEmbedding, device_context, op->stream_id(), weight, input, outputs[0]);
     MS_LOG(DEBUG) << "Run device task Embedding end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

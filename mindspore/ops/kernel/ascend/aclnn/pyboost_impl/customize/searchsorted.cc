@@ -39,26 +39,25 @@ tensor::TensorPtr SearchSortedAscendCustomize(const std::shared_ptr<OpRunner> &o
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, sorted_sequence, values, sorter, in_dtype, in_right]() {
-      MS_LOG(DEBUG) << "Run device task SearchSorted start";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, sorted_sequence, values, sorter);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+  PyBoostUtils::DispatchRun([op, sorted_sequence, values, sorter, in_dtype, in_right]() {
+    MS_LOG(DEBUG) << "Run device task SearchSorted start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, sorted_sequence, values, sorter);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
-      auto in_dtype_id = static_cast<TypeId>(in_dtype);
-      bool out_int32 = false;
-      if (in_dtype_id == kNumberTypeInt32) {
-        out_int32 = true;
-      }
+    auto in_dtype_id = static_cast<TypeId>(in_dtype);
+    bool out_int32 = false;
+    if (in_dtype_id == kNumberTypeInt32) {
+      out_int32 = true;
+    }
 
-      LAUNCH_ACLNN(aclnnSearchSorted, device_context, op->stream_id(), sorted_sequence, values, out_int32, in_right,
-                   sorter, outputs[0]);
-      MS_LOG(DEBUG) << "Run device task SearchSorted end";
-    }));
+    LAUNCH_ACLNN(aclnnSearchSorted, device_context, op->stream_id(), sorted_sequence, values, out_int32, in_right,
+                 sorter, outputs[0]);
+    MS_LOG(DEBUG) << "Run device task SearchSorted end";
+  });
   return op->output(0);
 }
 }  // namespace pyboost

@@ -96,7 +96,7 @@ void PyboostRunner::Run(const std::vector<Tensor> &inputs, const std::vector<Ten
 void PyboostRunner::_Run() {
   this->_PrepareStream();
   this->_PrepareDeviceAddress();
-  PyBoostUtils::DispatchRun(std::make_shared<mindspore::runtime::PyBoostDeviceTask>([runner = shared_from_this()]() {
+  PyBoostUtils::DispatchRun([runner = shared_from_this()]() {
     static auto simu = mindspore::common::IsCompileSimulation();
     if (simu) {
       return;
@@ -104,7 +104,7 @@ void PyboostRunner::_Run() {
     runner->_MallocDeviceAddress();
     runner->_MallocWorkspace();
     runner->_DispatchLaunchTask();
-  }));
+  });
 }
 
 void PyboostRunner::_PrepareStream() {

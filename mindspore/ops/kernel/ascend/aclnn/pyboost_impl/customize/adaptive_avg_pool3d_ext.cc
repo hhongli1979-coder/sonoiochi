@@ -53,18 +53,17 @@ tensor::TensorPtr AdaptiveAvgPool3DExtAscendCustomize(const std::shared_ptr<OpRu
 
   if (output_size_update[kIndex0] == kShapeDim1d && output_size_update[kIndex1] == kShapeDim1d &&
       output_size_update[kIndex2] == kShapeDim1d) {
-    PyBoostUtils::DispatchRun(
-      std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, axis_vector, keep_dims, out_dtype]() {
-        auto device_context = op->device_context();
-        PyBoostUtils::MallocOpInputs(device_context, input_tensor);
-        PyBoostUtils::MallocOpOutputs(device_context, op->outputs());
-        MS_LOG(DEBUG) << "Run device task AdaptiveAvgPool3DExt-Mean start";
-        LAUNCH_ACLNN(aclnnMean, device_context, op->stream_id(), input_tensor, axis_vector, keep_dims, out_dtype,
-                     op->output(0));
-        MS_LOG(DEBUG) << "Run device task AdaptiveAvgPool3DExt-Mean end";
-      }));
+    PyBoostUtils::DispatchRun([op, input_tensor, axis_vector, keep_dims, out_dtype]() {
+      auto device_context = op->device_context();
+      PyBoostUtils::MallocOpInputs(device_context, input_tensor);
+      PyBoostUtils::MallocOpOutputs(device_context, op->outputs());
+      MS_LOG(DEBUG) << "Run device task AdaptiveAvgPool3DExt-Mean start";
+      LAUNCH_ACLNN(aclnnMean, device_context, op->stream_id(), input_tensor, axis_vector, keep_dims, out_dtype,
+                   op->output(0));
+      MS_LOG(DEBUG) << "Run device task AdaptiveAvgPool3DExt-Mean end";
+    });
   } else {
-    PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, output_size_update]() {
+    PyBoostUtils::DispatchRun([op, input_tensor, output_size_update]() {
       auto device_context = op->device_context();
       PyBoostUtils::MallocOpInputs(device_context, input_tensor);
       PyBoostUtils::MallocOpOutputs(device_context, op->outputs());
@@ -72,7 +71,7 @@ tensor::TensorPtr AdaptiveAvgPool3DExtAscendCustomize(const std::shared_ptr<OpRu
       LAUNCH_ACLNN(aclnnAdaptiveAvgPool3d, device_context, op->stream_id(), input_tensor, output_size_update,
                    op->output(0));
       MS_LOG(DEBUG) << "Run device task AdaptiveAvgPool3DExt-AdaptiveAvgPool3D end";
-    }));
+    });
   }
 
   return op->output(0);

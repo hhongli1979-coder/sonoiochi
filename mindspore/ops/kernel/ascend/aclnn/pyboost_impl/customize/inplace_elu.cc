@@ -35,7 +35,7 @@ tensor::TensorPtr InplaceEluAscendCustomize(const std::shared_ptr<OpRunner> &op,
   op->set_outputs({input_tensor});
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, alpha]() {
+  PyBoostUtils::DispatchRun([op, input_tensor, alpha]() {
     MS_LOG(DEBUG) << "Run device task InplaceElu start";
     auto device_context = op->device_context();
     // Malloc for input tensors
@@ -45,7 +45,7 @@ tensor::TensorPtr InplaceEluAscendCustomize(const std::shared_ptr<OpRunner> &op,
     static const ScalarPtr input_scale = std::make_shared<FP32Imm>(1.f);
     LAUNCH_ACLNN(aclnnInplaceElu, device_context, op->stream_id(), input_tensor, alpha, scale, input_scale);
     MS_LOG(DEBUG) << "Run device task InplaceElu end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

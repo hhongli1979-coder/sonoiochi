@@ -38,7 +38,7 @@ tensor::TensorPtr GatherDGradAscendCustomize(const std::shared_ptr<OpRunner> &op
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, dim_value, index, d_out]() {
+  PyBoostUtils::DispatchRun([op, dim_value, index, d_out]() {
     MS_LOG(DEBUG) << "Run device task GatherDGrad start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
@@ -49,7 +49,7 @@ tensor::TensorPtr GatherDGradAscendCustomize(const std::shared_ptr<OpRunner> &op
     LAUNCH_ACLNN(aclnnInplaceZero, device_context, op->stream_id(), outputs[0]);
     LAUNCH_ACLNN(aclnnScatterAdd, device_context, op->stream_id(), outputs[0], dim_value, index, d_out, outputs[0]);
     MS_LOG(DEBUG) << "Run device task GatherDGrad end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

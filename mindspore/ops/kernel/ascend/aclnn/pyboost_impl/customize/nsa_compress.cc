@@ -68,9 +68,8 @@ tensor::TensorPtr NsaCompressAscendCustomize(const std::shared_ptr<OpRunner> &op
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input, weight);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input, weight, compress_block_size_value,
-                                                                          compress_stride_value, actual_seq_len_array,
-                                                                          layout_string, actual_seq_len_type_value]() {
+  PyBoostUtils::DispatchRun([op, input, weight, compress_block_size_value, compress_stride_value, actual_seq_len_array,
+                             layout_string, actual_seq_len_type_value]() {
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     PyBoostUtils::MallocOpInputs(device_context, input, weight);
@@ -78,7 +77,7 @@ tensor::TensorPtr NsaCompressAscendCustomize(const std::shared_ptr<OpRunner> &op
     MS_LOG(DEBUG) << "Run aclnnNsaCompress in pyboost";
     LAUNCH_ACLNN(aclnnNsaCompress, device_context, op->stream_id(), input, weight, actual_seq_len_array, layout_string,
                  compress_block_size_value, compress_stride_value, actual_seq_len_type_value, outputs[0]);
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

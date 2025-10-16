@@ -30,7 +30,7 @@ tensor::TensorPtr InplaceMaskedScatterAscendCustomize(const std::shared_ptr<OpRu
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input, mask, source);
   op->set_outputs({input});
   // source
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input, mask, source]() {
+  PyBoostUtils::DispatchRun([op, input, mask, source]() {
     auto device_context = op->device_context();
     // Malloc for input tensors
     PyBoostUtils::MallocOpInputs(device_context, input, mask, source);
@@ -40,7 +40,7 @@ tensor::TensorPtr InplaceMaskedScatterAscendCustomize(const std::shared_ptr<OpRu
     MS_LOG(DEBUG) << "Call InplaceMaskedScatter start";
     LAUNCH_ACLNN(aclnnInplaceMaskedScatter, device_context, op->stream_id(), input, mask, source);
     MS_LOG(DEBUG) << "Launch InplaceMaskedScatter end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

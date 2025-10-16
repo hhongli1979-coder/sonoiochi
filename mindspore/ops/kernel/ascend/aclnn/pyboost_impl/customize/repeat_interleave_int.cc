@@ -36,39 +36,38 @@ tensor::TensorPtr RepeatInterleaveIntAscendCustomize(const std::shared_ptr<OpRun
   MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
 
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, repeats_imm, dim, output_size, output_shape]() {
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      if (dim.has_value()) {
-        int64_t dim_imm = GetValue<int64_t>(*dim);
-        auto rank = SizeToLong(output_shape.size());
-        dim_imm = (dim_imm < 0) ? (dim_imm + rank) : dim_imm;
-        if (output_size.has_value()) {
-          int64_t output_size_imm = GetValue<int64_t>(*output_size);
-          if (output_size_imm != output_shape[dim_imm]) {
-            MS_EXCEPTION(RuntimeError) << "Allocated size does not match required size.";
-          }
+  PyBoostUtils::DispatchRun([op, input_tensor, repeats_imm, dim, output_size, output_shape]() {
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, input_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    if (dim.has_value()) {
+      int64_t dim_imm = GetValue<int64_t>(*dim);
+      auto rank = SizeToLong(output_shape.size());
+      dim_imm = (dim_imm < 0) ? (dim_imm + rank) : dim_imm;
+      if (output_size.has_value()) {
+        int64_t output_size_imm = GetValue<int64_t>(*output_size);
+        if (output_size_imm != output_shape[dim_imm]) {
+          MS_EXCEPTION(RuntimeError) << "Allocated size does not match required size.";
         }
-
-        LAUNCH_ACLNN(aclnnRepeatInterleaveIntWithDim, device_context, op->stream_id(), input_tensor, repeats_imm,
-                     dim_imm, output_shape[dim_imm], outputs[0]);
-      } else {
-        if (output_size.has_value()) {
-          int64_t output_size_imm = GetValue<int64_t>(*output_size);
-          if (output_size_imm != output_shape[0]) {
-            MS_EXCEPTION(RuntimeError) << "Allocated size does not match required size.";
-          }
-        }
-
-        LAUNCH_ACLNN(aclnnRepeatInterleaveInt, device_context, op->stream_id(), input_tensor, repeats_imm,
-                     output_shape[0], outputs[0]);
       }
-    }));
+
+      LAUNCH_ACLNN(aclnnRepeatInterleaveIntWithDim, device_context, op->stream_id(), input_tensor, repeats_imm, dim_imm,
+                   output_shape[dim_imm], outputs[0]);
+    } else {
+      if (output_size.has_value()) {
+        int64_t output_size_imm = GetValue<int64_t>(*output_size);
+        if (output_size_imm != output_shape[0]) {
+          MS_EXCEPTION(RuntimeError) << "Allocated size does not match required size.";
+        }
+      }
+
+      LAUNCH_ACLNN(aclnnRepeatInterleaveInt, device_context, op->stream_id(), input_tensor, repeats_imm,
+                   output_shape[0], outputs[0]);
+    }
+  });
 
   MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";
   return op->output(0);

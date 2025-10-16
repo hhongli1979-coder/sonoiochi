@@ -34,7 +34,7 @@ std::tuple<tensor::TensorPtr, tensor::TensorPtr> CumminExtAscendCustomize(const 
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, dim_imm]() {
+  PyBoostUtils::DispatchRun([op, input_tensor, dim_imm]() {
     MS_LOG(DEBUG) << "Run device task cumminext end";
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostDeviceTask,
                                        op->primitive()->name(), false);
@@ -46,7 +46,7 @@ std::tuple<tensor::TensorPtr, tensor::TensorPtr> CumminExtAscendCustomize(const 
     PyBoostUtils::MallocOpOutputs(device_context, outputs);
     LAUNCH_ACLNN(aclnnCummin, device_context, op->stream_id(), input_tensor, dim_imm, outputs[0], outputs[1]);
     MS_LOG(DEBUG) << "Run device task " << op->primitive()->name() << " end";
-  }));
+  });
   return std::make_tuple(op->outputs()[0], op->outputs()[1]);
 }
 }  // namespace pyboost

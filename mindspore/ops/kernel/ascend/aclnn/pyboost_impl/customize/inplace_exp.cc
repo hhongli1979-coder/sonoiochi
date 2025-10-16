@@ -30,7 +30,7 @@ tensor::TensorPtr InplaceExpAscendCustomize(const std::shared_ptr<OpRunner> &op,
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input);
   op->set_outputs({input});
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input]() {
+  PyBoostUtils::DispatchRun([op, input]() {
     auto device_context = op->device_context();
     // Malloc for input tensors
     PyBoostUtils::MallocOpInputs(device_context, input);
@@ -39,7 +39,7 @@ tensor::TensorPtr InplaceExpAscendCustomize(const std::shared_ptr<OpRunner> &op,
     MS_LOG(DEBUG) << "Call InplaceExp start";
     LAUNCH_ACLNN(aclnnInplaceExp, device_context, op->stream_id(), input);
     MS_LOG(DEBUG) << "Launch InplaceExp end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

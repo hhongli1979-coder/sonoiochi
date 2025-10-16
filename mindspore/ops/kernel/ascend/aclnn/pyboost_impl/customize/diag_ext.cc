@@ -29,7 +29,7 @@ tensor::TensorPtr DiagExtAscendCustomize(const std::shared_ptr<OpRunner> &op, co
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, diagonal_imm]() {
+  PyBoostUtils::DispatchRun([op, input_tensor, diagonal_imm]() {
     MS_LOG(DEBUG) << "Run device task cumminext end";
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostDeviceTask,
                                        op->primitive()->name(), false);
@@ -41,7 +41,7 @@ tensor::TensorPtr DiagExtAscendCustomize(const std::shared_ptr<OpRunner> &op, co
     PyBoostUtils::MallocOpOutputs(device_context, outputs);
     LAUNCH_ACLNN(aclnnDiag, device_context, op->stream_id(), input_tensor, diagonal_imm, outputs[0]);
     MS_LOG(DEBUG) << "Run device task " << op->primitive()->name() << " end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

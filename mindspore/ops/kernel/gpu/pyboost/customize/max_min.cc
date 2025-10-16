@@ -34,28 +34,27 @@ void MinOrMaxGPUCall(const std::shared_ptr<OpRunner> &op, const TensorPtr &input
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, axis, keep_dims, input_abs, reduce_op]() {
-      MS_LOG(DEBUG) << "For '" << op->primitive()->name() << "', the gpu task start";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      const auto primitive = std::make_shared<Primitive>(reduce_op);
-      MS_EXCEPTION_IF_NULL(primitive);
+  PyBoostUtils::DispatchRun([op, input_tensor, axis, keep_dims, input_abs, reduce_op]() {
+    MS_LOG(DEBUG) << "For '" << op->primitive()->name() << "', the gpu task start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    const auto primitive = std::make_shared<Primitive>(reduce_op);
+    MS_EXCEPTION_IF_NULL(primitive);
 
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor);
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      const auto &input_address_info =
-        PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), input_abs, input_tensor, axis, keep_dims);
-      const auto &output_address_info =
-        PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), {op->output_abs()}, outputs);
-      PyBoostUtils::LaunchKernel(primitive, device_context, input_address_info, output_address_info, op->stream_id());
+    PyBoostUtils::MallocOpInputs(device_context, input_tensor);
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    const auto &input_address_info =
+      PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), input_abs, input_tensor, axis, keep_dims);
+    const auto &output_address_info =
+      PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), {op->output_abs()}, outputs);
+    PyBoostUtils::LaunchKernel(primitive, device_context, input_address_info, output_address_info, op->stream_id());
 
-      auto sync = runtime::RuntimeConf::GetInstance()->launch_blocking();
-      if (sync && !device_context->device_res_manager_->SyncAllStreams()) {
-        MS_LOG(EXCEPTION) << "SyncStream failed for op " << primitive->name();
-      }
-      MS_LOG(DEBUG) << "For '" << op->primitive()->name() << "', the gpu task end";
-    }));
+    auto sync = runtime::RuntimeConf::GetInstance()->launch_blocking();
+    if (sync && !device_context->device_res_manager_->SyncAllStreams()) {
+      MS_LOG(EXCEPTION) << "SyncStream failed for op " << primitive->name();
+    }
+    MS_LOG(DEBUG) << "For '" << op->primitive()->name() << "', the gpu task end";
+  });
 }
 }  // namespace
 

@@ -46,52 +46,51 @@ tensor::TensorPtr IsInfAscendCustomize(const std::shared_ptr<OpRunner> &op, cons
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, abs_out, is_int_type, input_type]() {
-      MS_LOG(DEBUG) << "Run device task IsInf start";
+  PyBoostUtils::DispatchRun([op, input_tensor, abs_out, is_int_type, input_type]() {
+    MS_LOG(DEBUG) << "Run device task IsInf start";
 
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
-      if (is_int_type) {
-        LAUNCH_ACLNN(aclnnInplaceZero, op->device_context(), op->stream_id(), op->output(0));
-        return;
+    if (is_int_type) {
+      LAUNCH_ACLNN(aclnnInplaceZero, op->device_context(), op->stream_id(), op->output(0));
+      return;
+    }
+
+    PyBoostUtils::MallocOpInputs(device_context, abs_out);
+
+    switch (input_type) {
+      case kNumberTypeFloat:
+      case kNumberTypeFloat32: {
+        static const ScalarPtr inf_value = std::make_shared<FP32Imm>(std::numeric_limits<float>::infinity());
+        LAUNCH_ACLNN(aclnnEqScalar, device_context, op->stream_id(), abs_out, inf_value, outputs[0]);
+        break;
       }
-
-      PyBoostUtils::MallocOpInputs(device_context, abs_out);
-
-      switch (input_type) {
-        case kNumberTypeFloat:
-        case kNumberTypeFloat32: {
-          static const ScalarPtr inf_value = std::make_shared<FP32Imm>(std::numeric_limits<float>::infinity());
-          LAUNCH_ACLNN(aclnnEqScalar, device_context, op->stream_id(), abs_out, inf_value, outputs[0]);
-          break;
-        }
-        case kNumberTypeFloat64: {
-          static const ScalarPtr inf_value = std::make_shared<FP64Imm>(std::numeric_limits<double>::infinity());
-          LAUNCH_ACLNN(aclnnEqScalar, device_context, op->stream_id(), abs_out, inf_value, outputs[0]);
-          break;
-        }
-        case kNumberTypeBFloat16: {
-          static const ScalarPtr inf_value = std::make_shared<BF16Imm>(std::numeric_limits<BFloat16>::infinity());
-          LAUNCH_ACLNN(aclnnEqScalar, device_context, op->stream_id(), abs_out, inf_value, outputs[0]);
-          break;
-        }
-        case kNumberTypeFloat16: {
-          static const ScalarPtr inf_value =
-            std::make_shared<FP32Imm>(static_cast<float>(std::numeric_limits<float>::infinity()));
-          LAUNCH_ACLNN(aclnnEqScalar, device_context, op->stream_id(), abs_out, inf_value, outputs[0]);
-          break;
-        }
-        default:
-          MS_EXCEPTION(TypeError) << "Op IsInf does not support type " << TypeIdToString(input_type);
-          break;
+      case kNumberTypeFloat64: {
+        static const ScalarPtr inf_value = std::make_shared<FP64Imm>(std::numeric_limits<double>::infinity());
+        LAUNCH_ACLNN(aclnnEqScalar, device_context, op->stream_id(), abs_out, inf_value, outputs[0]);
+        break;
       }
-      MS_LOG(DEBUG) << "Run device task IsInf end";
-    }));
+      case kNumberTypeBFloat16: {
+        static const ScalarPtr inf_value = std::make_shared<BF16Imm>(std::numeric_limits<BFloat16>::infinity());
+        LAUNCH_ACLNN(aclnnEqScalar, device_context, op->stream_id(), abs_out, inf_value, outputs[0]);
+        break;
+      }
+      case kNumberTypeFloat16: {
+        static const ScalarPtr inf_value =
+          std::make_shared<FP32Imm>(static_cast<float>(std::numeric_limits<float>::infinity()));
+        LAUNCH_ACLNN(aclnnEqScalar, device_context, op->stream_id(), abs_out, inf_value, outputs[0]);
+        break;
+      }
+      default:
+        MS_EXCEPTION(TypeError) << "Op IsInf does not support type " << TypeIdToString(input_type);
+        break;
+    }
+    MS_LOG(DEBUG) << "Run device task IsInf end";
+  });
   return op->output(0);
 }
 }  // namespace pyboost

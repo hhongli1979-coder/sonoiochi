@@ -48,21 +48,20 @@ tensor::TensorPtr OneHotExtAscendCustomize(const std::shared_ptr<OpRunner> &op, 
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), tensor_tensor, on_value, off_value);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, tensor_tensor, num_class_imm, on_value, off_value]() {
-      MS_LOG(DEBUG) << "Run device task OneHotExt start";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      int64_t axis_imm = -1;
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, tensor_tensor, on_value, off_value);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+  PyBoostUtils::DispatchRun([op, tensor_tensor, num_class_imm, on_value, off_value]() {
+    MS_LOG(DEBUG) << "Run device task OneHotExt start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    int64_t axis_imm = -1;
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, tensor_tensor, on_value, off_value);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
-      LAUNCH_ACLNN(aclnnOneHot, device_context, op->stream_id(), tensor_tensor, num_class_imm, on_value, off_value,
-                   axis_imm, outputs[0]);
-      MS_LOG(DEBUG) << "Run device task OneHotExt end";
-    }));
+    LAUNCH_ACLNN(aclnnOneHot, device_context, op->stream_id(), tensor_tensor, num_class_imm, on_value, off_value,
+                 axis_imm, outputs[0]);
+    MS_LOG(DEBUG) << "Run device task OneHotExt end";
+  });
   return op->output(0);
 }
 }  // namespace pyboost

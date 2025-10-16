@@ -31,7 +31,7 @@ tensor::TensorPtr InplaceFillDiagonalAscendCustomize(const std::shared_ptr<OpRun
   auto wrap_imm = GetValue<bool>(wrap);
   op->set_outputs({input});
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input, fill_value, wrap_imm]() {
+  PyBoostUtils::DispatchRun([op, input, fill_value, wrap_imm]() {
     auto device_context = op->device_context();
     // Malloc for input tensors
     PyBoostUtils::MallocOpInputs(device_context, input);
@@ -40,7 +40,7 @@ tensor::TensorPtr InplaceFillDiagonalAscendCustomize(const std::shared_ptr<OpRun
     MS_LOG(DEBUG) << "Call FillDiagonal start";
     LAUNCH_ACLNN(aclnnInplaceFillDiagonal, device_context, op->stream_id(), input, fill_value, wrap_imm);
     MS_LOG(DEBUG) << "Launch FillDiagonal end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

@@ -28,7 +28,7 @@ void InplaceCopyCPUCustomize(const std::shared_ptr<OpRunner> &op, const TensorPt
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), dst, src);
   // Set inplace output
   op->set_outputs({dst});
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, dst, src, non_blocking]() {
+  PyBoostUtils::DispatchRun([op, dst, src, non_blocking]() {
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
@@ -41,7 +41,7 @@ void InplaceCopyCPUCustomize(const std::shared_ptr<OpRunner> &op, const TensorPt
 
     PyBoostUtils::LaunchKernel(op->primitive(), op->device_context(), input_address_info, output_address_info);
     MS_LOG(DEBUG) << "InplaceCopy cpu pyboost launch end";
-  }));
+  });
 }
 }  // namespace pyboost
 }  // namespace kernel

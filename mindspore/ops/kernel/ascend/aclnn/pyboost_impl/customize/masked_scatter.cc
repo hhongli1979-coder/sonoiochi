@@ -65,15 +65,14 @@ tensor::TensorPtr MaskedScatterAscendCustomize(const std::shared_ptr<OpRunner> &
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, x_tensor_bd, mask_tensor_bd, updates_tensor]() {
-      auto device_context = op->device_context();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(op->device_context(), x_tensor_bd, mask_tensor_bd, updates_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
-      MaskedScatterAscendCall(op, device_context, x_tensor_bd, mask_tensor_bd, updates_tensor, op->output(0));
-    }));
+  PyBoostUtils::DispatchRun([op, x_tensor_bd, mask_tensor_bd, updates_tensor]() {
+    auto device_context = op->device_context();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(op->device_context(), x_tensor_bd, mask_tensor_bd, updates_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
+    MaskedScatterAscendCall(op, device_context, x_tensor_bd, mask_tensor_bd, updates_tensor, op->output(0));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

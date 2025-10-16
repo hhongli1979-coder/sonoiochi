@@ -6,7 +6,7 @@ PYNATIVE_EXPORT PyObject* ${func_name}_OP(const PrimitivePtr &prim, const std::v
   auto promises = tensor::TransformPromise(py_output);
 
   DispatchOp(
-    std::make_shared<PyboostPromiseTask>(
+    std::make_unique<PyboostPromiseTask>(
       [${op_args}, prim, promises](const PyboostOpRunInfoPtr &op_run_info) {
 
         // stub tensor to tensor.

@@ -92,7 +92,7 @@ void WaitTaskFunc(CommHandlePtr comm_handle) {
   };
   if (!runtime::OpExecutor::NeedSync()) {
     runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(
-      std::make_shared<runtime::PassthroughNoWaitDeviceTask>(wait_fn));
+      std::make_unique<runtime::PassthroughNoWaitDeviceTask>(wait_fn));
   } else {
     wait_fn();
   }
