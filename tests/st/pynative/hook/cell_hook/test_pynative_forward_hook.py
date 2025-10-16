@@ -23,7 +23,6 @@ from mindspore.ops import GradOperation
 from mindspore.common import ParameterTuple
 from mindspore.common.api import jit
 from mindspore import ops as P
-from mindspore.common.api import _pynative_executor
 from tests.mark_utils import arg_mark
 from tests.st.pynative.hook.cell_hook.common import assert_jit_net, assert_jit_grad_net_by_grad_op, \
     assert_jit_grad_net_by_ms_grad

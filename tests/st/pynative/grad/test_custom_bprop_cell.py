@@ -18,10 +18,8 @@ import pytest
 import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor, Parameter, ops
-from mindspore._extends.parse import compile_config
 from mindspore.ops import composite as C
 from mindspore.ops import GradOperation
-from mindspore.common.api import _pynative_executor
 from tests.mark_utils import arg_mark
 from tests.st.pynative.utils import GradOfFirstInput, GradOfAllInputsAndParams, GradOfAllInputs
 import torch
