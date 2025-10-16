@@ -34,6 +34,7 @@ from mindspore.nn.wrap.cell_wrapper import WithLossCell
 from mindspore import ops
 from mindspore import recompute
 from tests.mark_utils import arg_mark
+
 random.seed(1)
 np.random.seed(1)
 ds.config.set_seed(1)
