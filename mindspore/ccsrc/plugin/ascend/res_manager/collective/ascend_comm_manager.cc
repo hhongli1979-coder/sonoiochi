@@ -22,6 +22,8 @@
 #include "include/utils/utils.h"
 #include "include/cluster/init.h"
 #include "mindspore/ops/op_def/ascend_op_name.h"
+#include "tools/error_handler/error_config.h"
+#include "utils/ms_exception.h"
 
 namespace mindspore {
 namespace {
@@ -35,6 +37,13 @@ class AscendCommManager : public CommManager {
     // For this method, its will be used only by auto parallel modules.
     GroupOptions config;
     config.async = false;
+    static bool async = tools::TftConfig::GetInstance() != nullptr && tools::TftConfig::GetInstance()->IsEnableSHS();
+    auto reboot_type = UCEException::GetInstance().get_reboot_type();
+    if (async && reboot_type == "hot_switch") {
+      // TODO
+      MS_LOG(WARNING) << "TODO: Enable async config to create group";
+      config.async = true;
+    }
     return distributed::collective::CollectiveManager::instance()->CreateCommunicationGroup(group, rank_id_list,
                                                                                             config);
   }

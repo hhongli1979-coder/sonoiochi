@@ -36,7 +36,7 @@ from mindspore.ops.operations.manually_defined._inner import TensorReport
 import mindspore
 import mindspore.common.dtype as mstype
 from mindspore import runtime
-from mindspore._c_expression import set_is_arf
+from mindspore._c_expression import set_is_arf, set_is_hot_switch, get_reboot_type
 
 
 def _get_ckpt_dir(step, ckpt_save_path, is_tmp_file):

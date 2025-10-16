@@ -26,7 +26,7 @@ from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 from mindspore.common.api import jit_class
 from mindspore._c_expression import _tft_start_record_threads, _tft_finish_record_threads
-from mindspore._c_expression import set_is_reboot_node, tft_register_config
+from mindspore._c_expression import set_is_reboot_node, tft_register_config, set_reboot_type
 
 
 @jit_class
@@ -67,9 +67,10 @@ class ExitByRequest:
 
 class TFTCommValue:
     """Config values"""
-    ENABLE_MINDX = ['TTP:1', 'UCE:1', 'ARF:1', 'TSP:1', 'HCCE:1', 'RSC:1']  # support mindx to schedule
-    NEED_MINDIO = ["TTP:1", "UCE:1", "ARF:1", "TSP:1", "HCCE:1"]  # need mindio-ttp pkg
+    ENABLE_MINDX = ['TTP:1', 'UCE:1', 'ARF:1', 'TSP:1', 'HCCE:1', 'RSC:1', 'SHS']  # support mindx to schedule
+    NEED_MINDIO = ["TTP:1", "UCE:1", "ARF:1", "TSP:1", "HCCE:1", "SHS:1"]  # need mindio-ttp pkg
     DISABLE_WATCHDOG = ['ARF:1', 'TSP:1', 'HCCE:1']  # close watchdog
+    # SHS: Sub-health Hot Switch
 
 
 def _getenv():
@@ -213,6 +214,8 @@ class TftHandle:
         self._controller_port = None
         self.tft = None
         self.enable_mindx = False
+        self.tft_notify_controller_prepare_action = None
+        self.tft_notify_controller_change_strategy = None
 
     def get_tft(self):
         """return tft handle"""
@@ -229,8 +232,12 @@ class TftHandle:
         """stub func for mindx"""
         from mindio_ttp.controller_ttp import (tft_register_mindx_callback,
                                                tft_notify_controller_stop_train,
+                                               tft_notify_controller_prepare_action,
                                                tft_notify_controller_on_global_rank,
                                                tft_notify_controller_change_strategy)
+
+        self.tft_notify_controller_prepare_action = tft_notify_controller_prepare_action
+        self.tft_notify_controller_change_strategy = tft_notify_controller_change_strategy
 
         def report_fault_ranks_func(error_rank_dict):
             tft_notify_controller_stop_train(error_rank_dict)
@@ -315,6 +322,12 @@ class TftHandle:
         _tft_finish_record_threads()
         logger.info("Finished start tft processor.")
         if self.tft.tft_is_reboot_node():
+            reboot_type = self.tft.tft_get_reboot_type()
+            logger.warning(f"get reboot type:{reboot_type}")
+            if reboot_type == "arf":
+                set_reboot_type("arf")
+            else:
+                set_reboot_type("hot_switch")
             logger.warning("tft report reboot init finish ")
             tft.tft_report_error(tft.ReportState.RS_INIT_FINISH.value)
             set_is_reboot_node(True)

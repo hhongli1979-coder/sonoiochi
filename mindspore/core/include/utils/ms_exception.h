@@ -162,6 +162,10 @@ class MS_CORE_API UCEException {
 
   void set_reboot_node(bool flag) { is_reboot_node_ = flag; }
   bool is_reboot_node() const { return is_reboot_node_; }
+  bool is_hot_switch() const { return is_hot_switch_; }
+  void set_is_hot_switch(bool flag) { is_hot_switch_ = flag; }
+  void set_reboot_type(const std::string &type) { reboot_type_ = type; }
+  std::string get_reboot_type() const { return reboot_type_; }
   void set_is_arf(bool flag) { is_arf_ = flag; }
   bool is_arf() const { return is_arf_; }
   bool enable_arf();
@@ -232,6 +236,8 @@ class MS_CORE_API UCEException {
   bool had_clean_{false};
   bool clean_rootinfo_{false};
   bool init_{false};
+  bool is_hot_switch_{false};
+  std::string reboot_type_{""};
   uint64_t uce_occur_time_{0};
   UCEError uce_error_type_{UCEError::kNoneError};
   bool is_graph_pipeline_compiled_{false};

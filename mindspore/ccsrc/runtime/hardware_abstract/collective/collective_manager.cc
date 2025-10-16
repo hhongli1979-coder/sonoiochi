@@ -38,6 +38,7 @@
 #include "utils/ms_exception.h"
 #include "tools/profiler/mstx/mstx_impl.h"
 #include "pybind11/pybind11.h"
+#include "tools/error_handler/error_config.h"
 
 namespace mindspore {
 namespace distributed {
@@ -197,9 +198,6 @@ bool CollectiveManager::Initialize() {
     PROF_START(CreateGlobalCommunicationGroup);
     RETURN_IF_FALSE_WITH_LOG(CreateCommunicationGroup(group_name, global_group_ranks_, config),
                              "Failed to create group " + group_name);
-    if (async) {
-      SubmitCreateDeviceCommTask(group_name);
-    }
     PROF_END(CreateGlobalCommunicationGroup);
   }
 
@@ -362,7 +360,7 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
       silent_check_set_pipeline_stage(local_group_rank, group_name, group_ranks, local_group_size);
     }
   }
-
+  SubmitCreateDeviceCommTask(group_name);
   if (config.async) {
     // If this is in async manner, it's user's duty to call SubmitCreateDeviceCommTask and join the result.
     MS_LOG(WARNING) << "This group's communicator is async created " << group_name;
@@ -370,7 +368,6 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
   } else {
     // To ensure the initialization order of async and sync created communicators, we invoke submit and wait methods
     // for sync ones.
-    SubmitCreateDeviceCommTask(group_name);
     if (!WaitCommInitDone(group_name)) {
       MS_LOG(EXCEPTION) << "Failed to wait for communicator of " << group_name
                         << " init done. Please check ERROR log above.";
@@ -1075,6 +1072,14 @@ void CollectiveManager::SubmitCreateDeviceCommTask(const std::string &group_name
   if (!run_init_comm_task_thread_.joinable()) {
     run_init_comm_task_thread_ = std::thread(&CollectiveManager::RunInitCommTasks, this);
     MS_LOG(INFO) << "Launch init comm thread.";
+  }
+  // hot backup node no need submit task before get rebuild hcom flag
+  static bool async = tools::TftConfig::GetInstance() != nullptr && tools::TftConfig::GetInstance()->IsEnableSHS();
+  auto reboot_type = UCEException::GetInstance().get_reboot_type();
+  auto rebuild_flag = UCEException::GetInstance().rebuild_group_flag();
+  if (async && reboot_type == "hot_switch" && rebuild_flag) {
+    MS_LOG(WARNING) << "HOT SWAP node no need submit create task before rebuild hcom flag";
+    return;
   }
   std::unique_lock<std::mutex> lock(task_queue_mutex_);
   init_comm_task_queue_.push(std::make_pair(group_name, buffsize));
