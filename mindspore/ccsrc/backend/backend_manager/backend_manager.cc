@@ -16,6 +16,10 @@
 
 #include "include/backend/backend_manager/backend_manager.h"
 #include <vector>
+#include <utility>
+#include <map>
+#include <memory>
+#include <string>
 #ifndef _WIN32
 #include <libgen.h>
 #endif
@@ -26,7 +30,10 @@
 namespace mindspore {
 namespace backend {
 namespace {
-BackendType GetBackendTypeByName(const std::string &backend_name) {
+std::map<BackendName, std::string> backend_name_to_lib_name = {{kGEBackendName, kGEBackendLibName}};
+std::map<BackendName, BackendType> backend_name_to_type = {{kMSBackendName, kMSBackend}};
+
+BackendType GetBackendTypeByName(const BackendName &backend_name) {
   auto iter = backend_name_to_type.find(backend_name);
   if (iter == backend_name_to_type.end()) {
     MS_LOG(EXCEPTION) << "Illegal backend name: " << backend_name;
@@ -34,38 +41,30 @@ BackendType GetBackendTypeByName(const std::string &backend_name) {
   return iter->second;
 }
 
-std::string GetBackendNameByType(BackendType backend_type) {
-  auto iter = backend_type_to_name.find(backend_type);
-  if (iter == backend_type_to_name.end()) {
-    MS_LOG(EXCEPTION) << "Illegal backend type: " << backend_type;
+std::string GetBackendLibNameByType(BackendName backend_name) {
+  auto iter = backend_name_to_lib_name.find(backend_name);
+  if (iter == backend_name_to_lib_name.end()) {
+    MS_LOG(EXCEPTION) << "Invalid backend type for the dynamic load: " << backend_name;
   }
   return iter->second;
 }
 
-std::string GetBackendLibNameByType(BackendType backend_type) {
-  auto iter = backend_type_to_lib_name.find(backend_type);
-  if (iter == backend_type_to_lib_name.end()) {
-    MS_LOG(EXCEPTION) << "Invalid backend type for the dynamic load: " << backend_type;
-  }
-  return iter->second;
-}
-
-BackendType GetBackendType(const std::string &backend_name) {
+BackendName GetRealBackendName(const std::string &backend_name) {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
+  // GE backend is only used for ascend
   auto device_target = context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (device_target != kAscendDevice) {
-    return kMSBackend;
+  if (device_target != kAscendDevice && (backend_name == kGEBackendName || !context->IsKByKExecutorMode())) {
+    return kMSBackendName;
   }
 
   if (!backend_name.empty()) {
-    return GetBackendTypeByName(backend_name);
+    return backend_name;
   }
-
   if (context->IsKByKExecutorMode()) {
-    return kMSBackend;
+    return kMSBackendName;
   } else {
-    return kGEBackend;
+    return kGEBackendName;
   }
 }
 
@@ -89,18 +88,19 @@ BackendManager &BackendManager::GetInstance() {
   return instance;
 }
 
-void BackendManager::Register(const std::string &backend_name, BackendCreator &&backend_creator) {
-  auto backend_type = GetBackendTypeByName(backend_name);
-  if (backend_creators_.find(backend_type) == backend_creators_.end()) {
-    (void)backend_creators_.emplace(backend_type, std::move(backend_creator));
+void BackendManager::Register(const BackendName &backend_name, BackendCreator &&backend_creator) {
+  if (backend_creators_.find(backend_name) == backend_creators_.end()) {
+    (void)backend_creators_.emplace(backend_name, std::move(backend_creator));
+  } else {
+    MS_LOG(EXCEPTION) << "Backend name: " << backend_name << " has been registered.";
   }
 }
 
 void BackendManager::Clear() {
-  for (size_t i = 0; i < kInvalidBackend; i++) {
-    if (backends_[i] != nullptr) {
-      backends_[i]->Clear();
-      backends_[i] = nullptr;
+  for (auto &item : backends_) {
+    if (item.second != nullptr) {
+      item.second->Clear();
+      item.second = nullptr;
     }
   }
 
@@ -109,13 +109,13 @@ void BackendManager::Clear() {
 }
 
 std::vector<GraphFragmentPtr> BackendManager::Split(const FuncGraphPtr &func_graph, const std::string &backend_name) {
-  auto backend_type = GetBackendType(backend_name);
-  auto backend = GetOrCreateBackend(backend_type);
+  auto real_backend_name = GetRealBackendName(backend_name);
+  auto backend = GetOrCreateBackend(real_backend_name);
   MS_EXCEPTION_IF_NULL(backend);
   return backend->Split(func_graph);
 }
 
-std::pair<BackendType, BackendGraphId> BackendManager::Build(const FuncGraphPtr &func_graph,
+std::pair<BackendName, BackendGraphId> BackendManager::Build(const FuncGraphPtr &func_graph,
                                                              const BackendJitConfig &backend_jit_config,
                                                              const std::string &backend_name) {
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -123,27 +123,29 @@ std::pair<BackendType, BackendGraphId> BackendManager::Build(const FuncGraphPtr 
   if (common::IsCompileSimulation()) {
     common::SetEnv("MS_KERNEL_LAUNCH_SKIP", "all", 1);
   }
-  auto backend_type = GetBackendType(backend_name);
-  auto backend = GetOrCreateBackend(backend_type);
+  auto real_backend_name = GetRealBackendName(backend_name);
+  auto backend = GetOrCreateBackend(real_backend_name);
   MS_EXCEPTION_IF_NULL(backend);
   auto graph_id = backend->Build(func_graph, backend_jit_config);
-  MS_LOG(INFO) << "Backend build graph, backend name: " << backend_name << ", backend type: " << backend_type
-               << ", backend graph id: " << graph_id;
-  return {backend_type, graph_id};
+  MS_LOG(INFO) << "Backend build graph, backend name: " << real_backend_name
+               << ", backend type: " << GetBackendTypeByName(real_backend_name) << ", backend graph id: " << graph_id;
+  return {real_backend_name, graph_id};
 }
 
-RunningStatus BackendManager::Run(BackendType backend_type, BackendGraphId graph_id, const VectorRef &inputs,
+RunningStatus BackendManager::Run(BackendName backend_name, BackendGraphId graph_id, const VectorRef &inputs,
                                   VectorRef *outputs) {
-  auto backend = backends_[backend_type];
+  auto real_backend_name = GetRealBackendName(backend_name);
+  auto backend = backends_[real_backend_name];
   MS_EXCEPTION_IF_NULL(backend);
-  MS_LOG(INFO) << "Backend run graph: " << graph_id << ", backend type: " << backend_type;
+  MS_LOG(INFO) << "Backend run graph: " << graph_id << ", backend name: " << real_backend_name
+               << ", backend type: " << GetBackendTypeByName(real_backend_name);
   return backend->Run(graph_id, inputs, outputs);
 }
 
 string BackendManager::ExportIR(const FuncGraphPtr &anf_graph, const std::string &file_name, bool is_save_to_file,
                                 IRFormat ir_format, const std::string &backend_name) {
-  auto backend_type = GetBackendType(backend_name);
-  auto backend = GetOrCreateBackend(backend_type);
+  auto real_backend_name = GetRealBackendName(backend_name);
+  auto backend = GetOrCreateBackend(real_backend_name);
   MS_EXCEPTION_IF_NULL(backend);
   return backend->ExportIR(anf_graph, file_name, is_save_to_file, ir_format);
 }
@@ -151,38 +153,51 @@ string BackendManager::ExportIR(const FuncGraphPtr &anf_graph, const std::string
 void BackendManager::ConvertIR(const FuncGraphPtr &anf_graph,
                                const std::map<std::string, std::shared_ptr<tensor::Tensor>> &init_tensors,
                                IRFormat ir_format, const std::string &backend_name) {
-  auto backend_type = GetBackendType(backend_name);
-  auto backend = GetOrCreateBackend(backend_type);
+  auto real_backend_name = GetRealBackendName(backend_name);
+  auto backend = GetOrCreateBackend(real_backend_name);
   MS_EXCEPTION_IF_NULL(backend);
   return backend->ConvertIR(anf_graph, init_tensors, ir_format);
 }
 
-void BackendManager::LoadBackend(BackendType backend_type) {
-  if (backend_load_handle_.count(backend_type) > 0) {
-    return;
+bool BackendManager::LoadBackend(const BackendName &backend_name, const std::string &backend_path) {
+  if (backend_load_handle_.count(backend_name) > 0) {
+    return true;
   }
-  if (backend_type != kGEBackend) {
-    MS_LOG(EXCEPTION) << "Only the ge backend support the dynamic load. ";
+  if (backend_name == kMSBackendName) {
+    MS_LOG(EXCEPTION) << "MS backend is bulit-in backend, don't support the dynamic load.";
   }
 
-  std::string backend_lib_name = GetBackendLibNameByType(backend_type);
-  MS_LOG(INFO) << "Backendmanager dlopen backend lib name: " << backend_lib_name;
+  MS_LOG(INFO) << "Backendmanager dlopen backend lib name: " << backend_name;
   void *handle;
   std::string err_msg = "";
+  std::string cur_backend_lib_name;
+  std::lock_guard<std::mutex> lock(backend_mutex_);
 #ifndef _WIN32
-  std::string cur_backend_lib_name = GetCurrentDir() + "/" + backend_lib_name;
+  if (backend_name != kGEBackendName) {
+    cur_backend_lib_name = backend_path;
+    backend_name_to_type.insert({backend_name, BackendType::kCustomBackend});
+  } else {
+    cur_backend_lib_name = GetCurrentDir() + "/" + kGEBackendLibName;
+    backend_name_to_type.insert({backend_name, BackendType::kGEBackend});
+  }
   MS_LOG(INFO) << "Backendmanager dlopen current backend lib name: " << cur_backend_lib_name;
   handle = dlopen(cur_backend_lib_name.c_str(), RTLD_LAZY);
   err_msg = GetDlErrorMsg();
 #else
-  handle = LoadLibrary(backend_lib_name.c_str());
+  handle = LoadLibrary(cur_backend_lib_name.c_str());
   err_msg = std::to_string(GetLastError());
 #endif
-
-  if (handle == nullptr) {
-    MS_LOG(EXCEPTION) << "Loading " + backend_lib_name + " failed. Error: " + err_msg;
+  if (cur_backend_lib_name.empty()) {
+    MS_LOG(ERROR) << "Backend path: " << cur_backend_lib_name << " is empty.";
+    return false;
   }
-  (void)backend_load_handle_.emplace(backend_type, handle);
+  if (handle == nullptr) {
+    MS_LOG(ERROR) << "Loading " + cur_backend_lib_name + " failed. Error: " + err_msg;
+    return false;
+  }
+  (void)backend_load_handle_.emplace(backend_name, handle);
+  backend_name_to_lib_name.insert({backend_name, cur_backend_lib_name});
+  return true;
 }
 
 void BackendManager::UnloadBackend() {
@@ -201,26 +216,32 @@ void BackendManager::UnloadBackend() {
   }
 }
 
-BackendBase *BackendManager::GetOrCreateBackend(BackendType backend_type) {
-  if (backends_[backend_type] != nullptr) {
-    return backends_[backend_type].get();
+BackendBase *BackendManager::GetOrCreateBackend(BackendName backend_name) {
+  auto iter = backends_.find(backend_name);
+  if (iter != backends_.end()) {
+    return iter->second.get();
   }
 
-  // Only the ge backend support the dynamic load.
-  if (backend_type == kGEBackend) {
-    LoadBackend(backend_type);
+  // Only the ge backend or custom backend support the dynamic load.
+  if (backend_name != kMSBackendName) {
+    auto ret = LoadBackend(backend_name);
+    if (!ret) {
+      MS_LOG(EXCEPTION) << "Load backend failed, please make sure the backend:" << backend_name << " is correct.";
+    }
   }
 
-  auto creator_iter = backend_creators_.find(backend_type);
+  auto creator_iter = backend_creators_.find(backend_name);
   if (creator_iter == backend_creators_.end()) {
-    MS_LOG(EXCEPTION) << "Create backend failed, please make sure the backend:" << GetBackendNameByType(backend_type)
-                      << " has been registered.";
+    MS_LOG(EXCEPTION)
+      << "Create backend failed, please make sure the backend:" << backend_name
+      << " has been registered. If you want to use the custom backend, please register it first and keep the "
+         "name same as the register_custom_backend api.";
   }
 
-  MS_LOG(INFO) << "The created backend type: " << backend_type;
+  MS_LOG(INFO) << "The created backend name: " << backend_name;
   auto backend = (creator_iter->second)();
   MS_EXCEPTION_IF_NULL(backend);
-  backends_[backend_type] = backend;
+  backends_[backend_name] = backend;
   return backend.get();
 }
 }  // namespace backend

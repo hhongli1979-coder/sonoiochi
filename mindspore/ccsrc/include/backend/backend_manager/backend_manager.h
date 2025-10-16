@@ -20,16 +20,14 @@
 #include <string>
 #include <utility>
 #include <map>
+#include <mutex>
 #include <vector>
 #include "include/backend/backend_manager/backend_base.h"
 
 namespace mindspore {
 namespace backend {
-// The register entry of new backend.
-#define MS_REGISTER_BACKEND(BACKEND_NAME, BACKEND_CLASS)                    \
-  static const BackendRegister g_backend_##BACKEND_NAME##_reg(BACKEND_NAME, \
-                                                              []() { return std::make_shared<BACKEND_CLASS>(); });
 using BackendCreator = std::function<std::shared_ptr<BackendBase>()>;
+using BackendName = std::string;
 
 // The backend name must be equal to the backend field of api "mindspore.jit".
 const char kMSBackendName[] = "ms_backend";
@@ -42,15 +40,9 @@ const char kGEBackendLibName[] = "libmindspore_ge_backend.so";
 enum BackendType {
   kMSBackend = 0,
   kGEBackend,
+  kCustomBackend,
   kInvalidBackend,
 };
-
-const std::map<std::string, BackendType> backend_name_to_type = {{kMSBackendName, kMSBackend},
-                                                                 {kGEBackendName, kGEBackend}};
-const std::map<BackendType, std::string> backend_type_to_name = {{kMSBackend, kMSBackendName},
-                                                                 {kGEBackend, kGEBackendName}};
-
-const std::map<BackendType, std::string> backend_type_to_lib_name = {{kGEBackend, kGEBackendLibName}};
 
 class BACKEND_MANAGER_EXPORT BackendManager {
  public:
@@ -62,13 +54,16 @@ class BACKEND_MANAGER_EXPORT BackendManager {
 
   // The processing entry of graph building by the given backend.
   // The return value are the selected backend type and the built graph id.
-  std::pair<BackendType, BackendGraphId> Build(const FuncGraphPtr &func_graph,
+  std::pair<BackendName, BackendGraphId> Build(const FuncGraphPtr &func_graph,
                                                const BackendJitConfig &backend_jit_config,
                                                const std::string &backend_name = "");
 
-  // The processing entry of graph running by the backend_type and graph_id
+  // The processing entry of graph running by the backend_name and graph_id
   // which are generated through the graph Build interface above.
-  RunningStatus Run(BackendType backend_type, BackendGraphId graph_id, const VectorRef &inputs, VectorRef *outputs);
+  RunningStatus Run(BackendName backend_name, BackendGraphId graph_id, const VectorRef &inputs, VectorRef *outputs);
+
+  // Load backend plugin for GE backend or custom backend.
+  bool LoadBackend(const BackendName &backend_name, const std::string &backend_path = "");
 
   // Clear the members.
   void Clear();
@@ -86,18 +81,20 @@ class BACKEND_MANAGER_EXPORT BackendManager {
   BackendManager() = default;
   ~BackendManager() = default;
 
-  void LoadBackend(BackendType backend_type);
   void UnloadBackend();
 
-  BackendBase *GetOrCreateBackend(BackendType backend_type);
+  BackendBase *GetOrCreateBackend(BackendName backend_name);
 
-  // BackendType -> BackendLoadHandle.
-  std::map<BackendType, void *> backend_load_handle_;
+  // BackendName -> BackendLoadHandle.
+  std::map<BackendName, void *> backend_load_handle_;
 
-  // BackendType -> BackendCreator.
-  std::map<BackendType, BackendCreator> backend_creators_;
+  // BackendName -> BackendCreator.
+  std::map<BackendName, BackendCreator> backend_creators_;
 
-  BackendBasePtr backends_[kInvalidBackend];
+  // BackendName -> BackendBasePtr.
+  std::map<BackendName, BackendBasePtr> backends_;
+
+  std::mutex backend_mutex_;
 };
 
 class BackendRegister {
@@ -109,4 +106,9 @@ class BackendRegister {
 };
 }  // namespace backend
 }  // namespace mindspore
+
+// The register entry of new backend.
+#define MS_REGISTER_BACKEND(BACKEND_NAME, BACKEND_CLASS)                           \
+  static const mindspore::backend::BackendRegister g_backend_##BACKEND_NAME##_reg( \
+    BACKEND_NAME, []() { return std::make_shared<BACKEND_CLASS>(); });
 #endif  // MINDSPORE_CCSRC_INCLUDE_BACKEND_BACKEND_MANAGER_BACKEND_MANAGER_H_
