@@ -27,6 +27,8 @@
 #include "ops/test_value_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "ops/op_def.h"
+#include "ops/infer_info/abstract_infer_info_adapter.h"
 
 namespace mindspore {
 namespace ops {
@@ -40,20 +42,24 @@ TEST_P(TestMul, mul_dyn_shape) {
   auto y = std::make_shared<abstract::AbstractTensor>(param.y_type, param.y_shape);
   ASSERT_NE(x, nullptr);
   ASSERT_NE(y, nullptr);
-  std::vector<abstract::AbstractBasePtr> input_args{std::move(x), std::move(y)};
+  auto x_info = std::make_unique<AbstractInferInfoAdapter>(x, "Mul", "x");
+  auto y_info = std::make_unique<AbstractInferInfoAdapter>(y, "Mul", "y");
+  InferInfoPtrList input_infos;
+  input_infos.push_back(std::move(x_info));
+  input_infos.push_back(std::move(y_info));
   auto infer_impl = std::make_shared<MulFuncImpl>();
   ASSERT_NE(infer_impl, nullptr);
-  auto infer_shape = infer_impl->InferShape(primitive, input_args);
+  auto infer_shape = std::make_shared<abstract::Shape>(infer_impl->InferShape(primitive, input_infos)[0]);
   ASSERT_NE(infer_shape, nullptr);
-  auto infer_type = infer_impl->InferType(primitive, input_args);
+  auto infer_type = TypeIdToType(infer_impl->InferType(primitive, input_infos)[0]);
   ASSERT_NE(infer_type, nullptr);
 
   auto expect_shape = std::make_shared<abstract::Shape>(param.out_shape);
   ASSERT_NE(expect_shape, nullptr);
-  auto expect_type = std::make_shared<TensorType>(param.out_type);
+  auto expect_type = param.out_type;
   ASSERT_NE(expect_type, nullptr);
   ASSERT_TRUE(*infer_shape == *expect_shape);
-  ASSERT_TRUE(*infer_type == *expect_type);
+  ASSERT_TRUE(infer_type == expect_type);
 }
 
 INSTANTIATE_TEST_CASE_P(
@@ -104,10 +110,6 @@ static tensor::TensorPtr CreateTensorF16(const ShapeVector &shape, const std::ve
 static tensor::TensorPtr CreateTensorI32(const ShapeVector &shape, const std::vector<int32_t> &vals) {
   return CreateTensor<int32_t>(kNumberTypeInt32, shape, vals);
 }
-
-// static tensor::TensorPtr CreateTensorBool(const ShapeVector &shape, const std::vector<bool> &vals) {
-//   return CreateTensor<bool>(kNumberTypeBool, shape, vals);
-// }
 
 INSTANTIATE_TEST_CASE_P(
   TestMulInferValue, TestMulInferValue,
