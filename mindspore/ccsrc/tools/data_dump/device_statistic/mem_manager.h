@@ -42,11 +42,12 @@ class BACKEND_COMMON_EXPORT DumpMemManager {
   void Reset();
   KernelTensorPtr GetOutputTensor(const DeviceContext *device_context, size_t stream_id, TypeId dtype_id);
   KernelTensorPtr GetWorkSpaceTensor(const DeviceContext *device_context, size_t stream_id, size_t size);
+  KernelTensorPtr GetWorkSpaceTensorWithoutCache(const DeviceContext *device_context, size_t stream_id, size_t size);
 
  private:
   void Initialize(const DeviceContext *device_context);
   KernelTensorPtr CreateOutPutKernelTensor(const DeviceContext *device_context, const TypeId &dtype_id);
-  KernelTensorPtr CreateWorkspaceKernelTensor(const DeviceContext *device_context, const size_t &workspace_size);
+  KernelTensorPtr CreateWorkspaceKernelTensor(const DeviceContext *device_context, const size_t &workspace_size, size_t stream_id = kDefaultStreamIndex);
   DumpMemManager() = default;
 
   std::unordered_map<size_t, std::vector<KernelTensorPtr>> output_cache_;

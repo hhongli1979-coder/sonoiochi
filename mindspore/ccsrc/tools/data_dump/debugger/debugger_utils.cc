@@ -27,6 +27,7 @@
 #include "tools/data_dump/overflow_counter.h"
 #include "tools/dump/utils.h"
 #include "tools/data_dump/utils.h"
+#include "include/backend/debug/data_dump/dump_utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/debug/common/csv_writer.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
@@ -43,6 +44,7 @@
 #include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "runtime/hardware_abstract/utils.h"
 #include "runtime/hardware_abstract/stream/multi_stream_controller.h"
+#include "backend/common/device_address_utils.h"
 
 constexpr int kFailure = 1;
 constexpr int kQint4ShapeModify = 2;
@@ -133,9 +135,9 @@ std::vector<size_t> GetValidDumpIndex(const CNodePtr &cnode, size_t index_size, 
                        << " deviceaddress is nullptr.";
       continue;
     }
-    if (tensor->tensor_storage_info()) {
+    if (tensor->tensor_storage_info() && tensor->dtype_id() == kNumberTypeInt4) {
       MS_LOG(WARNING) << cnode->fullname_with_scope() << (is_input ? " input" : " output") << ", index " << index
-                      << " deviceaddress is not contiguous. Dump currently does not support non-contiguous data and is "
+                      << " deviceaddress is not contiguous and the tensor type is int4 . Dump currently does not support non-contiguous int4 data and is "
                          "currently skipped.";
       continue;
     }
@@ -540,6 +542,10 @@ void LaunchDumpCallback(const std::vector<TensorInfoForDump> &tensor_info_list, 
                               tensor_info.io + '.' + std::to_string(tensor_info.io_index) + '.' + tensor_info.format +
                               "." + type_str;
       auto host_shape = tensor_info.host_shape;
+      auto tensor_storage_info = tensor_info.kernel_tensor->device_address()->GetTensorStorageInfo();
+      if (tensor_storage_info != nullptr) {
+        host_shape = tensor_storage_info->ori_shape;
+      }
       if (host_type == kNumberTypeInt4 && !GetSampleNum()) {
         host_shape.back() *= 2;
       }
@@ -570,11 +576,15 @@ void LaunchDumpCallback(const std::vector<TensorInfoForDump> &tensor_info_list, 
       auto ret = host_context->device_res_manager_->CopyDirectly(
         out_tensor->data_c(), host_size, tensor_info.device_ptr, device_size, device::CopyType::kD2H);
       MS_LOG(DEBUG) << "Callback aclrtmemcpy for " << file_path << ". result is: " << ret << file_path;
-
+      // Convert the non-contiguous Tensor to contiguous
+      if (tensor_storage_info != nullptr) {
+        out_tensor = ExtractContiguousTensor(out_tensor, tensor_info.host_shape, tensor_info.host_type, tensor_storage_info->storage_offset, tensor_storage_info->strides);
+        host_size = LongToSize(out_tensor->DataNBytes());
+      }
       // Tensor must be saved before statistic. Because the tensor would be changed in DumpTensorStatsToFile when data
       // type is int4, if tensor saved after statistic, the tensor value would be wrong.
       if (dump_tensor) {
-        DumpTensorToFile(file_path, out_tensor, host_type, host_size, host_shape);
+        DumpTensorToFile(file_path, out_tensor, tensor_info.host_type, host_size, out_tensor->shape());
       }
 
       if (dump_host_stat) {
@@ -649,6 +659,7 @@ void PrepareOutputDataViaCallback(const CNodePtr &cnode, const DeviceContext *de
     }
 
     MS_EXCEPTION_IF_NULL(output_kernel_tensors[index]);
+
     auto &device_tensor = output_kernel_tensors[index]->device_address();
     MS_EXCEPTION_IF_NULL(device_tensor);
 
@@ -837,8 +848,10 @@ void DumpDataViaCallback(const CNodePtr &cnode, const std::vector<KernelTensor *
   }
   bool calc_device_stat = DumpJsonParser::GetInstance().IsDeviceCalcStats();
   if (calc_device_stat) {
+    MS_VLOG(VL_DUMP) << "compute statistics in " << "Device";
     LaunchDeviceStatCallback(&tensor_info_list, device_context, stream_id, tensor_info_comm);
   } else {
+    MS_VLOG(VL_DUMP) << "compute statistics in " << "host";
     LaunchDumpCallback(tensor_info_list, device_context, stream_id, tensor_info_comm);
   }
 }

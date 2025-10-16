@@ -57,6 +57,7 @@ void AscendDataDump(const CNodePtr &cnode, const std::vector<kernel::KernelTenso
     bool abnormal_dump = false;
     bool sync_ok = true;
     bool read_data = false;
+    MS_VLOG(VL_DUMP) << "e2e_dump_enabled " << e2e_dump_enabled;
     if (!e2e_dump_enabled) {
       return;
     }
@@ -88,8 +89,10 @@ void AscendDataDump(const CNodePtr &cnode, const std::vector<kernel::KernelTenso
         cnode->set_fullname_with_scope(new_scope_name);
       }
       if (dump_json_parser.e2e_sync_dump_enabled()) {
+        MS_VLOG(VL_DUMP) << "ReadDataAndDump " << " the e2e_sync_dump_enabled is " << e2e_dump_enabled;
         ReadDataAndDump(cnode, input_kernel_tensors, output_kernel_tensors, device_context, abnormal_dump);
       } else {
+        MS_VLOG(VL_DUMP) << "DumpDataViaCallback " << " the e2e_sync_dump_enabled is " << e2e_dump_enabled;
         DumpDataViaCallback(cnode, input_kernel_tensors, output_kernel_tensors, device_context);
       }
       if (common::AnfAlgo::HasNodeAttr(kTensorDumpFlag, cnode)) {
