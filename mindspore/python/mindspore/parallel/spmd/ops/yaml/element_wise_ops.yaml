@@ -76,3 +76,4 @@ Contiguous:
 Tile:
   dist_op_name: _tile_dist_op
   distributed_op_class: ElementWiseDistributedOp
+  distributed_op_file: parallel_elementwise

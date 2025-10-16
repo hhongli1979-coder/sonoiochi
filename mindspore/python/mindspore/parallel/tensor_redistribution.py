@@ -238,7 +238,7 @@ class TensorRedistribution:
             for transform_operator in transform_operator_list:
                 x = self._construct_op_operator[transform_operator[0]](x, *transform_operator[1])
             x = x.local_to_global(to_layout)
-            input_x.local_to_global(x_layout)
+            # input_x.local_to_global(x_layout)
             return x
 
         full_shape = x.shape
@@ -249,7 +249,7 @@ class TensorRedistribution:
             for transform_operator in transform_operator_list:
                 x = self._construct_op_operator[transform_operator[0]](x, *transform_operator[1])
             x = x.local_to_global(to_layout)
-            input_x.local_to_global(x_layout)
+            # input_x.local_to_global(x_layout)
             return x
 
         if self._apply_eazy_redistribute(from_layout, to_layout):
@@ -263,7 +263,7 @@ class TensorRedistribution:
             for transform_operator in transform_operator_list:
                 x = self._construct_op_operator[transform_operator[0]](x, *transform_operator[1])
         x = x.local_to_global(to_layout)
-        input_x.local_to_global(x_layout)
+        # input_x.local_to_global(x_layout)
         return x
 
     def _infer_transform_operator_list(self, from_layout, to_layout, from_full_shape, key):
