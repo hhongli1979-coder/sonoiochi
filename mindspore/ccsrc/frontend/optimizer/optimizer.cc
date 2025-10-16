@@ -25,6 +25,7 @@
 #include <initializer_list>
 
 #include "tools/profiler/profiling.h"
+#include "tools/profiler/mstx/mstx_impl.h"
 #include "mindspore/ccsrc/utils/ir_dump/draw.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
 #include "frontend/optimizer/opt.h"
@@ -233,9 +234,12 @@ void Optimizer::RunFunc(int *counter, bool use_profile) {
     uint64_t start_time = profiler::GetClockSyscnt();
     MS_LOG(INFO) << "Start " << profiler_pass_name;
     ProcessStatus::GetInstance().RecordStart(profiler_pass_name);
+    uint64_t profiler_pass_name_id = 0;
+    MSTX_START(profiler_pass_name_id, profiler_pass_name.c_str(), nullptr, mindspore::profiler::MSTX_DOMAIN_SLOW_START);
     auto last_version = FuncGraphManager::version();
     use_profile ? ProfileExecute(MsProfile::GetProfile()->Step(pass_names_[i]), opt_func) : opt_func();
     auto current_changed = (FuncGraphManager::version() != last_version);
+    MSTX_END(profiler_pass_name_id, "slow_start");
     ProcessStatus::GetInstance().RecordEnd();
     MS_LOG(INFO) << "End " << profiler_pass_name << (current_changed ? ".changed" : ".unchanged");
     (void)profiler::CollectHostInfo(pipeline::kCompiler, pipeline::kOptimize, profiler_pass_name, start_time,

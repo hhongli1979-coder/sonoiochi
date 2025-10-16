@@ -85,6 +85,7 @@
 #endif
 #include "tools/profiler/profiling_framework_data.h"
 #include "tools/profiler/profiler.h"
+#include "tools/profiler/mstx/mstx_impl.h"
 #include "tools/silent_detect/silent_check/silent_check.h"
 #include "backend/backend_manager/backend_manager.h"
 #include "include/common/pynative/adapter.h"
@@ -1378,6 +1379,8 @@ bool OptimizeAction(const ResourcePtr &resource, const std::vector<PassItem> &pa
     std::string pass_name = pass.first;
     MsProfileStatGuard stat_guard(std::move(pass_name), "compile_irpass", true);
     ProcessStatus::GetInstance().RecordStart(pass.first);
+    uint64_t pass_first_id = 0;
+    MSTX_START(pass_first_id, pass.first.c_str(), nullptr, mindspore::profiler::MSTX_DOMAIN_SLOW_START);
     uint64_t start_time = profiler::GetClockSyscnt();
     auto profile_context = MsProfile::GetProfile()->Step(pass.first);
     auto pass_func = [&pass, &resource, &counter]() {
@@ -1410,6 +1413,7 @@ bool OptimizeAction(const ResourcePtr &resource, const std::vector<PassItem> &pa
     };
     ProfileExecute(profile_context, pass_func);
     (void)profiler::CollectHostInfo(kCompiler, kOptimize, pass.first, start_time, profiler::GetClockSyscnt(), 0);
+    MSTX_END(pass_first_id, "slow_start");
     ProcessStatus::GetInstance().RecordEnd();
   }
 

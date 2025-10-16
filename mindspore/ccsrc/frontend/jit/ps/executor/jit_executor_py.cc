@@ -31,6 +31,7 @@
 #include "include/common/fallback.h"
 #include "include/common/utils/compile_cache_context.h"
 #include "backend/backend_manager/backend_manager.h"
+#include "tools/profiler/mstx/mstx_impl.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -60,6 +61,8 @@ void Optimize(const ResourcePtr &resource, const std::vector<PassItem> &passes) 
       std::string pass_name = pass.first;
       MsProfileStatGuard stat_guard(std::move(pass_name), "compile_irpass", true);
       ProcessStatus::GetInstance().RecordStart(pass.first);
+      uint64_t pass_first_id = 0;
+      MSTX_START(pass_first_id, pass.first.c_str(), nullptr, "slow_start");
       auto profile_context = MsProfile::GetProfile()->Step(pass.first);
       auto pass_func = [&pass, &resource, &counter]() {
         MS_LOG(INFO) << "Pass " << pass.first << " start ...";
@@ -88,6 +91,7 @@ void Optimize(const ResourcePtr &resource, const std::vector<PassItem> &passes) 
         MS_LOG(INFO) << "Pass " << pass.first << " end.";
       };
       ProfileExecute(profile_context, pass_func);
+      MSTX_END(pass_first_id, mindspore::profiler::MSTX_DOMAIN_SLOW_START);
       ProcessStatus::GetInstance().RecordEnd();
       if (pass.first == kTaskEmit) {
         SetLoopCount(resource);
