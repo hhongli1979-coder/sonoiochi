@@ -57,8 +57,8 @@ class ArgMaxWithValueDistributedOp(DistributedOp):
 
         # Create output layout
         for i in range(len(input_tensor_map)):
-            if axis != i and is_shard(i):
-                raise ValueError(f"{self.__class__.__name__} cannot perform sharding on non axis dim")
+            if axis == i and is_shard(i):
+                raise ValueError(f"{self.__class__.__name__} cannot perform sharding on axis dim")
 
         if not keep_dims:
             tensor_map = input_alias_tensor_map[:axis] + input_alias_tensor_map[axis + 1 :]
