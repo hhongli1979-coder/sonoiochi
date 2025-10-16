@@ -23,6 +23,14 @@
 
 namespace mindspore {
 namespace runtime {
+
+enum RUNTIME_PIPELINE_EXPORT QueueType : uint8_t {
+  kFrontend = 1,
+  kBackend = 2,
+  kLaunch = 4,
+  kBprop = 8
+};
+
 class RUNTIME_PIPELINE_EXPORT Pipeline {
  public:
   static Pipeline &Get();
@@ -36,6 +44,8 @@ class RUNTIME_PIPELINE_EXPORT Pipeline {
   void UpdateBackendStage(AsyncRQueuePtr backend_stage) { backend_stage_ = std::move(backend_stage); }
 
   void SetSpin(bool spin);
+
+  void Wait(uint8_t type);
 
   void WaitAll();
   // No need to wait bprop queue finish.

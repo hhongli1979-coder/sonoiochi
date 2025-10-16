@@ -32,6 +32,22 @@ Pipeline::Pipeline()
       launch_stage_(std::make_unique<AsyncRQueue>("launch_queue", kThreadWaitLevel::kLevelDevice)),
       stress_detect_(std::make_unique<AsyncRQueue>("stress_detect_queue", kThreadWaitLevel::kLevelStressDetect)) {}
 
+void Pipeline::Wait(uint8_t type) {
+  GilReleaseWithCheck gil_release;
+  if (type & QueueType::kFrontend) {
+    frontend_stage_->Wait();
+  }
+  if (type & QueueType::kBackend) {
+    backend_stage_->Wait();
+  }
+  if (type & QueueType::kBprop) {
+    bprop_stage_->Wait();
+  }
+  if (type & QueueType::kLaunch) {
+    launch_stage_->Wait();
+  }
+}
+
 void Pipeline::WaitAll() {
   GilReleaseWithCheck gil_release;
   frontend_stage_->Wait();
