@@ -17,7 +17,7 @@
 
 1. Check the environment.
 
-  Ensure that the Git tool, Python, and pip have been installed in the local environment. (The `python --version` command output indicates that the version is 3.7, 3.8, or 3.9.)
+  Ensure that the Git tool, Python, and pip have been installed in the local environment. (The `python --version` command output indicates that the version is 3.9, 3.10 or 3.11.)
 
 2. Use scripts to install code check tools.
 
@@ -93,7 +93,7 @@ In the Windows environment, run commands in the `git bash` window.
 
 1. clang-format
 
-   (1) Download clang-format at [https://releases.llvm.org/download.html](https://releases.llvm.org/download.html). Download `Windows(64-bit)(.sig)` under `Pre-Built Binaries` 9.0.0. Double-click `LLVM-9.0.0-win64.exe` to install it. During the installation, select `Add to PATH`.
+   (1) Download clang-format at [https://releases.llvm.org/download.html](https://releases.llvm.org/download.html). Download `Windows(64-bit)(.sig)` under `Pre-Built Binaries` 18.1.0. Double-click `LLVM-18.1.0-win64.exe` to install it. During the installation, select `Add to PATH`.
 
    (2) View the version information.
 
@@ -194,7 +194,7 @@ In the Windows environment, run commands in the `git bash` window.
    (1) Install pylint.
 
    ```bash
-   pip install pylint==2.3.1
+   pip install pylint==3.3.7
    ```
 
    (2) View the version information.
@@ -226,13 +226,13 @@ There are too many Linux distributions to be fully compatible. The following use
    (2) For Ubuntu or Debian, run the following command to install clang-format:
 
    ```bash
-   apt install clang-format-9
+   apt install clang-format-18
    ```
 
    View version information.
 
    ```bash
-   clang-format-9 --version
+   clang-format-18 --version
    ```
 
    (3) For CentOS, update the yum source.
@@ -247,10 +247,10 @@ There are too many Linux distributions to be fully compatible. The following use
    yum search clang-format
    ```
 
-   Select a version from the search result and install it. (Select a version later than 9.0. If the version is not available, download the installation package from the official website and install it. Otherwise, the version is too early to be used.)
+   Select a version from the search result and install it. (Select a version later than 18.1.0. If the version is not available, download the installation package from the official website and install it. Otherwise, the version is too early to be used.)
 
    ```bash
-   sudo yum install llvm-toolset-9-git-clang-gotmat
+   sudo yum install llvm-toolset-18-git-clang-format
    ```
 
    Add environment variables.
@@ -453,12 +453,12 @@ There are too many Linux distributions to be fully compatible. The following use
 
 |   Tool  | Version in the CI Gating System| Latest Version| Windows|  Linux |   macOS  |
 | :----------: | :--------: | :------: | :-----: | :-----: | :-----: |
-| clang-format |   9.0.1    |  14.0.6  |  9.0.0  | ≥ 9.0.1 | ≥ 9.0.0 |
+| clang-format |   18.1.0    |  18.1.8  |  18.1.0  | ≥ 18.1.0 | ≥ 18.1.0 |
 |  cmakelint   |   1.4.1    |  1.4.2   |  1.4.2  |  1.4.2  |  1.4.2  |
 |  codespell   |   2.0.0    |  2.1.0   |  2.1.0  |  2.1.0  |  2.1.0  |
-|   cpplint    |   1.4.5    |  1.6.0   |  1.6.0  |  1.6.0  |  1.6.0  |
+|   cpplint    |   2.0.2    |  2.0.2   |  2.0.2  |  2.0.2  |  2.0.2  |
 |    lizard    |   1.17.7   | 1.17.10  | 1.17.10 | 1.17.10 | 1.17.10 |
 | markdownlint |   0.11.0   |  0.11.0  | 0.11.0  | 0.11.0  | 0.11.0  |
-|    pylint    |   2.3.1    |  2.13.9  |  2.3.1  |  2.3.1  |  2.3.1  |
+|    pylint    |   3.3.7    |  3.3.8  |  3.3.7  |  3.3.7  |  3.3.7  |
 |  shellcheck  |   0.7.1    |  0.8.0   |    —    |  0.8.0  |  0.8.0  |
 |     tab      |     —      |    —     |    —    |    —    |    —    |

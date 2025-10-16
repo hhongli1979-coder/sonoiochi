@@ -17,7 +17,7 @@
 
 1. 确认环境
 
-  确认本地环境已经安装Git工具、Python（**python --version命令打印的版本信息是3.7、3.8或3.9版本**）、pip命令。
+  确认本地环境已经安装Git工具、Python（**python --version命令打印的版本信息是3.9、3.10或3.11版本**）、pip命令。
 
 2. 使用脚本安装代码检查工具
 
@@ -93,7 +93,7 @@ Windows环境的命令请在`git bash`窗口执行。
 
 1. clang-format
 
-   （1）浏览器访问clang-format下载地址[https://releases.llvm.org/download.html](https://releases.llvm.org/download.html)，下载9.0.0版本`Pre-Built Binaries`下的`Windows(64-bit)(.sig)`，下载后双击`LLVM-9.0.0-win64.exe`文件进行安装，**安装过程中选择添加到环境变量**。
+   （1）浏览器访问clang-format下载地址[https://releases.llvm.org/download.html](https://releases.llvm.org/download.html)，下载18.1.0版本`Pre-Built Binaries`下的`Windows(64-bit)(.sig)`，下载后双击`LLVM-18.1.0-win64.exe`文件进行安装，**安装过程中选择添加到环境变量**。
 
    （2）查看版本信息：
 
@@ -194,7 +194,7 @@ Windows环境的命令请在`git bash`窗口执行。
    （1）安装pylint：
 
    ```bash
-   pip install pylint==2.3.1
+   pip install pylint==3.3.7
    ```
 
    （2）查看版本信息：
@@ -226,13 +226,13 @@ Linux的发行版本众多，无法兼容所有的发行版本，本文以CentOS
    （2）如果发行版本是Ubuntu或Debian，安装clang-format命令如下：
 
    ```bash
-   apt install clang-format-9
+   apt install clang-format-18
    ```
 
    查看版本信息：
 
    ```bash
-   clang-format-9 --version
+   clang-format-18 --version
    ```
 
    （3）如果发行版本是CentOS，更新yum的源：
@@ -247,10 +247,10 @@ Linux的发行版本众多，无法兼容所有的发行版本，本文以CentOS
    yum search clang-format
    ```
 
-   从搜索结果中选择一个版本安装（请选择9.0以上版本，若没有请在官网下载安装包进行安装，否则会因版本过低无法使用）：
+   从搜索结果中选择一个版本安装（请选择18.1.0以上版本，若没有请在官网下载安装包进行安装，否则会因版本过低无法使用）：
 
    ```bash
-   sudo yum install llvm-toolset-9-git-clang-gotmat
+   sudo yum install llvm-toolset-18-git-clang-format
    ```
 
    添加环境变量：
@@ -453,12 +453,12 @@ Linux的发行版本众多，无法兼容所有的发行版本，本文以CentOS
 
 |   工具名称   | CI门禁版本 | 最新版本 | Windows |  Linux  |   Mac   |
 | :----------: | :--------: | :------: | :-----: | :-----: | :-----: |
-| clang-format |   9.0.1    |  14.0.6  |  9.0.0  | >=9.0.1 | >=9.0.0 |
+| clang-format |   18.1.0    |  18.1.8  |  18.1.0  | >=18.1.0 | >=18.1.0 |
 |  cmakelint   |   1.4.1    |  1.4.2   |  1.4.2  |  1.4.2  |  1.4.2  |
 |  codespell   |   2.0.0    |  2.1.0   |  2.1.0  |  2.1.0  |  2.1.0  |
-|   cpplint    |   1.4.5    |  1.6.0   |  1.6.0  |  1.6.0  |  1.6.0  |
+|   cpplint    |   2.0.2    |  2.0.2   |  2.0.2  |  2.0.2  |  2.0.2  |
 |    lizard    |   1.17.7   | 1.17.10  | 1.17.10 | 1.17.10 | 1.17.10 |
 | markdownlint |   0.11.0   |  0.11.0  | 0.11.0  | 0.11.0  | 0.11.0  |
-|    pylint    |   2.3.1    |  2.13.9  |  2.3.1  |  2.3.1  |  2.3.1  |
+|    pylint    |   3.3.7    |  3.3.8  |  3.3.7  |  3.3.7  |  3.3.7  |
 |  shellcheck  |   0.7.1    |  0.8.0   |    —    |  0.8.0  |  0.8.0  |
 |     tab      |     —      |    —     |    —    |    —    |    —    |
