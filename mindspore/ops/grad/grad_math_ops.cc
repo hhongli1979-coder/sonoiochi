@@ -508,13 +508,13 @@ NodePtr MeanExtGrad(BpropBuilder *ib, const NodePtr &input, NodePtr axis, const 
     auto is_zero_out_sz = ib->Equal(shape_out_sz, ib->Tensor(0, kFloat32));
     auto div_shape = ib->Conditional(is_zero_out_sz, true_branch, false_branch);
     div_shape_node = ib->Cast(div_shape, ib->GetDtype(grad));
+    return ib->Div(grad, div_shape_node);
   } else {
     auto shape_out_sz = ib->GetSize(out);
     auto div_shape = shape_out_sz == 0 ? 1 : ib->GetSize(input) / shape_out_sz;
-    div_shape_node = ib->Tensor(div_shape, ib->GetDtype(grad));
+    div_shape_node = ib->ScalarValue(div_shape);
+    return ib->Divs(grad, div_shape_node);
   }
-  auto dx = ib->Div(grad, div_shape_node);
-  return dx;
 }
 
 DEF_PURE_SHAPE_CALC(g_addbmm_shapecalc)
