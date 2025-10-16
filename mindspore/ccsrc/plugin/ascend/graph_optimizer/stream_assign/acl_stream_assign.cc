@@ -33,6 +33,7 @@
 #include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/framework_ops.h"
+#include "ops_utils/op_utils.h"
 
 namespace mindspore {
 namespace device {
@@ -110,7 +111,7 @@ void AddStreamIdByGroup(const AnfNodePtr &node, DeviceResManager *device_res_man
     MS_LOG(EXCEPTION) << "Node is not a cnode: " << node->DebugString();
   }
   auto cnode = node->cast<CNodePtr>();
-  if (!common::AnfAlgo::HasNodeAttr(kAttrGroup, cnode)) {
+  if (!common::AnfAlgo::IsCommunicationOp(cnode)) {
     if (IsPrimitiveCNode(node, prim::kPrimMoveTo) || IsPrimitiveCNode(node, prim::kPrimMoveAssign)) {
       AssignStreamForMoveTo(node);
     } else {
@@ -125,12 +126,32 @@ void AddStreamIdByGroup(const AnfNodePtr &node, DeviceResManager *device_res_man
   } else {
     auto prim = GetCNodePrimitive(cnode);
     MS_EXCEPTION_IF_NULL(prim);
-    auto group_value = prim->GetAttr(kAttrGroup);
-    if (group_value == nullptr) {
-      MS_LOG(EXCEPTION) << "Group value is nullptr, node: " << node->fullname_with_scope();
+    bool is_string = false;
+    string group_name;
+    if (common::AnfAlgo::HasNodeAttr(kAttrGroup, cnode)) {
+      auto group_value = prim->GetAttr(kAttrGroup);
+      if (group_value == nullptr) {
+        MS_LOG(EXCEPTION) << "Group value is nullptr, node: " << node->fullname_with_scope();
+      }
+      if (group_value->isa<StringImm>()) {
+        is_string = true;
+        group_name = common::AnfAlgo::GetNodeAttr<std::string>(cnode, kAttrGroup);
+      }
+    } else {
+      size_t group_idx = ops::GetInputIndexByName(common::AnfAlgo::GetCNodeName(cnode), kAttrGroup);
+      if (group_idx == SIZE_MAX) {
+        MS_LOG(EXCEPTION) << "Group value is nullptr, node: " << node->fullname_with_scope();
+      }
+      auto group_node = common::AnfAlgo::GetInputNode(cnode, group_idx);
+      auto group = GetScalarValue<std::string>(group_node->cast<ValueNodePtr>()->value());
+      if (group.has_value()) {
+        is_string = true;
+        group_name = group.value();
+      } else {
+        MS_LOG(EXCEPTION) << "Group value is nullptr, node: " << node->fullname_with_scope();
+      }
     }
-    if (group_value->isa<StringImm>()) {
-      auto group_name = common::AnfAlgo::GetNodeAttr<std::string>(cnode, kAttrGroup);
+    if (is_string) {
       size_t comm_stream_id = device_res_manager->GetCommunicationStreamIDByGroup(group_name);
       AnfAlgo::SetStreamId(comm_stream_id, node.get());
       common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(comm_stream_id), node);
@@ -139,8 +160,8 @@ void AddStreamIdByGroup(const AnfNodePtr &node, DeviceResManager *device_res_man
     } else {
       AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
       common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
-      MS_LOG(INFO) << "Set stream id by default for node " << node->fullname_with_scope() << ", because group value is "
-                   << group_value->ToString();
+      MS_LOG(INFO) << "Set stream id by default for node " << node->fullname_with_scope()
+                   << ", because group value is not string.";
     }
   }
 }
