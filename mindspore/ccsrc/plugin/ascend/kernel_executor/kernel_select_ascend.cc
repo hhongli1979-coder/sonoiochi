@@ -861,6 +861,17 @@ bool IsEnableAclnn(const KernelGraphPtr &kernel_graph, const CNodePtr &node) {
     return false;
   }
 
+  if (op_name == "TensorDump") {
+    MS_LOG(WARNING) << "ENTER TENSORDUMP KERNEL SELECT";
+    if (primitive->HasAttr("flush")) {
+      auto flush_attr = primitive->GetAttr("flush");
+      if (flush_attr != nullptr && flush_attr->isa<BoolImm>()) {
+        MS_LOG(WARNING) << "flush is " << GetValue<bool>(flush_attr) << ", if ture run alcnn op";
+        return GetValue<bool>(flush_attr);
+      }
+    }
+  }
+
   if (kernel::IsEnabledAclnnDispatch(op_name)) {
     if (!kernel::IsRegisteredAclnnOp(op_name)) {
       if (kernel::IsViewOp(op_name)) {

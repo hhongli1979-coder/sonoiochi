@@ -63,6 +63,8 @@ class TOOLS_EXPORT TensorDumpManager {
   std::mutex mtx_;
 };
 
+void TensorDumpExec(const std::string &, tensor::TensorPtr);
+
 }  // namespace datadump
 }  // namespace mindspore
 

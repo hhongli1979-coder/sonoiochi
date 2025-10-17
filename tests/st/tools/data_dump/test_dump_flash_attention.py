@@ -71,6 +71,8 @@ class FlashAttentionNet(nn.Cell):
                 self.keep_prob, dtype=mstype.float16)
             self.drop_gen_mask = P.DropoutGenMask()
 
+        self.td = P.TensorDump(flush=True)
+
     def construct(self, query, key, value, real_shift, attention_mask):
         bsz, head_num, seq_len, _ = query.shape
         key = self.transpose_key(key, (0, 1, 3, 2))
@@ -80,6 +82,7 @@ class FlashAttentionNet(nn.Cell):
         else:
             drop_mask = None
         attention_mask = F.reshape(attention_mask, (bsz, 1, seq_len, seq_len))
+        self.td("abc", attention_mask)
         _, _, _, attention = self.flash_attention(
             query, key, value, real_shift, drop_mask, None, attention_mask, None)
         return attention
