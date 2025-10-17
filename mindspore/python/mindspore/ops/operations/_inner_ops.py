@@ -54,6 +54,7 @@ string_mul = Primitive("string_mul")
 string_getitem = Primitive("string_getitem")
 
 
+from mindspore._c_expression import GeneratorImpl
 class Generator(Primitive):
     r"""
     Manage the state of random number generation.
@@ -68,14 +69,13 @@ class Generator(Primitive):
         - **state** (Tensor): State tensor, can be used to restore current state.
     """
 
-    @prim_attr_register
-    def __init__(self):
+    def __init__(self, seed, offset):
+        Primitive.__init__(self, "Generator")
         self.add_prim_attr("side_effect_mem", True)
+        self._generator_impl = GeneratorImpl(seed, offset)
 
     def __call__(self, cmd, inputs):
-        if cmd == 0:  # step cmd
-            return inputs[0], inputs[1]
-        return pyboost_generator(self, [cmd, inputs])
+        return self._generator_impl(cmd, inputs)
 
 
 class Quant(PrimitiveWithInfer):

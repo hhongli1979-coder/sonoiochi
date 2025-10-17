@@ -39,6 +39,7 @@ FRONTEND_EXPORT void RegSignatureEnumRW(const py::module *m);
 FRONTEND_EXPORT void RegValues(const py::module *m);
 void RegMsContext(const py::module *m);
 void RegDeviceManagerConf(const py::module *m);
+void RegGeneratorImpl(const py::module *m);
 void RegSecurity(py::module *m);
 void RegForkUtils(py::module *m);
 void RegRandomSeededGenerator(py::module *m);
