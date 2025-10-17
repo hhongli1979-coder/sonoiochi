@@ -84,7 +84,7 @@ CollectiveManager::~CollectiveManager() {
   device_comm_lib_instance_ = nullptr;
   comm_lib_instance_ = nullptr;
   group_infos_.clear();
-  inited_groups_.clear();
+//  inited_groups_.clear();
 }
 
 std::shared_ptr<CollectiveManager> CollectiveManager::instance() {
@@ -527,7 +527,7 @@ bool CollectiveManager::Finalize() {
     local_rank_id_ = 0;
     local_rank_size_ = 1;
     group_infos_.clear();
-    inited_groups_.clear();
+//    inited_groups_.clear();
     group_map_.clear();
     while (!init_comm_task_queue_.empty()) {
       init_comm_task_queue_.pop();
@@ -1150,19 +1150,20 @@ void CollectiveManager::SetDistributedMeta() {
   DistributedMeta::GetInstance()->set_local_rank_size(local_rank_size_);
 }
 
-void CollectiveManager::CacheInitedGroups(const std::string &name) {
-  MS_LOG(INFO) << "Cache inited group: " << name;
-  std::unique_lock<std::mutex> result_lock(cache_mutes_);
-  (void)inited_groups_.emplace_back(name);
-  MS_LOG(INFO) << "Cache inited group: " << name << " end.";
-}
+//void CollectiveManager::CacheInitedGroups(const std::string &name) {
+//  MS_LOG(INFO) << "Cache inited group: " << name;
+//  std::unique_lock<std::mutex> result_lock(cache_mutes_);
+////  (void)inited_groups_.emplace_back(name);
+//  MS_LOG(INFO) << "Cache inited group: " << name << " end.";
+//}
 
-void CollectiveManager::ClearCacheInitedGroups() { inited_groups_.clear(); }
+//void CollectiveManager::ClearCacheInitedGroups() { inited_groups_.clear(); }
 
-size_t CollectiveManager::InitedGroupSize() {
-  std::unique_lock<std::mutex> result_lock(cache_mutes_);
-  return inited_groups_.size();
-}
+//size_t CollectiveManager::InitedGroupSize() {
+//  std::unique_lock<std::mutex> result_lock(cache_mutes_);
+//  return inited_groups_.size();
+//}
+
 }  // namespace collective
 }  // namespace distributed
 }  // namespace mindspore

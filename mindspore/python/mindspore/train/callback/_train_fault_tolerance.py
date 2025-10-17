@@ -566,8 +566,8 @@ class TrainFaultTolerance(Callback):
         # pause train
         self.tft.tft_pause_train(self.cur_step_num)
         # kill 4, 5, 6, 7
-        if get_rank() == 0:
-            _tft_handler.tft_notify_controller_change_strategy(strategy="migration")
+        # if get_rank() == 0:
+        #     _tft_handler.tft_notify_controller_change_strategy(strategy="migration")
         if "TSP:1" in os.getenv("MS_ENABLE_TFT", ""):
             logger.info("Go into tft_pause_train.")
             self.tft.tft_pause_train(self.cur_step_num)

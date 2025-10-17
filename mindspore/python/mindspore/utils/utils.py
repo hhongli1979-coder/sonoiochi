@@ -322,18 +322,18 @@ class TftHandle:
         _tft_finish_record_threads()
         logger.info("Finished start tft processor.")
         if self.tft.tft_is_reboot_node():
+            logger.warning("tft report reboot init finish ")
+            tft.tft_report_error(tft.ReportState.RS_INIT_FINISH.value)
+            set_is_reboot_node(True)
             reboot_type = self.tft.tft_get_reboot_type()
             logger.warning(f"get reboot type:{reboot_type}")
             if reboot_type == "arf":
                 set_reboot_type("arf")
+                ret = tft.tft_wait_next_action()
+                if ret != tft.Action.RETRY.value:
+                    raise RuntimeError(f"ARF init failed!")
             else:
                 set_reboot_type("hot_switch")
-            logger.warning("tft report reboot init finish ")
-            tft.tft_report_error(tft.ReportState.RS_INIT_FINISH.value)
-            set_is_reboot_node(True)
-            ret = tft.tft_wait_next_action()
-            if ret != tft.Action.RETRY.value:
-                raise RuntimeError(f"ARF init failed!")
             logger.warning("tft reboot success.")
 
 

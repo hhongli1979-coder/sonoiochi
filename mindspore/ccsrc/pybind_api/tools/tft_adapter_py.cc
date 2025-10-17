@@ -191,7 +191,7 @@ void FinalizeCommunication() {
     }
     MS_LOG(WARNING) << "Destroy sub-group, group name: " << item.first << " ok";
   }
-  distributed::collective::CollectiveManager::instance()->ClearCacheInitedGroups();
+  //distributed::collective::CollectiveManager::instance()->ClearCacheInitedGroups();
   MS_LOG(WARNING) << "Finalize communication end";
 }
 
@@ -221,9 +221,10 @@ void RebuildSubCommunication() {
     }
     MS_LOG(WARNING) << "Rebuild sub-group, group name: " << item.first << " ok";
   }
-  while (group_info.size() != distributed::collective::CollectiveManager::instance()->InitedGroupSize()) {
-    MS_LOG(DEBUG) << "Wait all group init ok";
-  }
+//  while (group_info.size() != distributed::collective::CollectiveManager::instance()->InitedGroupSize()) {
+//    MS_LOG(DEBUG) << "Wait all group init ok";
+//  }
+  (void)distributed::collective::CollectiveManager::instance()->WaitAllCommInitDone();
   MS_LOG(WARNING) << "All group init done";
   UCEException::GetInstance().set_force_stop_flag(false);
   UCEException::GetInstance().clear_uce_error();
