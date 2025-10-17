@@ -26,8 +26,9 @@ from mindspore.runtime.memory import set_memory, memory_stats, memory_reserved, 
 from mindspore.runtime.stream import Stream, synchronize, set_cur_stream, current_stream, \
     default_stream, communication_stream, StreamCtx
 from mindspore.runtime.event import Event
-from mindspore.runtime.res_limit import get_device_limit, set_device_limit, get_stream_limit, set_stream_limit,\
-                                 reset_stream_limit, StreamLimitCtx
+from mindspore.runtime.device_limit import get_device_limit, set_device_limit
+from mindspore.runtime.stream_limit import get_stream_limit, set_stream_limit,\
+    reset_stream_limit, StreamLimitCtx
 from .executor import launch_blocking
 
 

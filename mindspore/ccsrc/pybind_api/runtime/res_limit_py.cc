@@ -68,14 +68,12 @@ py::tuple GetStreamLimit(const StreamPyPtr &stream) {
 
 void SetStreamLimit(const StreamPyPtr &stream, int32_t cube_num, int32_t vector_num) {
   MS_EXCEPTION_IF_NULL(stream);
-  // runtime::Pipeline::Get().WaitForward();
   MS_LOG(DEBUG) << "stream_id:" << stream->stream_id();
-  // stream->device_ctx()->device_res_manager_->SetStreamLimit(stream->stream_id(), cube_num, vector_num);
   DispatchSetStreamLimitTask(stream, cube_num, vector_num);
 }
 
 void DispatchSetStreamLimitTask(const StreamPyPtr &stream, int32_t cube_num, int32_t vector_num) {
-  // Wait event async.
+  // Wait set stream limit async.
   pynative::DispatchOp(std::make_shared<pynative::PassthroughFrontendTask>([stream, cube_num, vector_num]() {
     auto wait_fn = [stream, cube_num, vector_num]() {
       auto stream_id = stream->stream_id();

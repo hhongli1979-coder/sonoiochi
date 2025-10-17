@@ -25,7 +25,7 @@ context.set_context(mode=context.PYNATIVE_MODE)
 def test_runtime_get_device_limit():
     """
     Feature: runtime stream api.
-    Description: Test runtime.Stream api.
+    Description: Test runtime.get_device_limit api.
     Expectation: runtime.get_device_limit api performs as expected.
     """
     ret = ms.runtime.get_device_limit(0)
@@ -40,7 +40,7 @@ def test_runtime_get_device_limit():
 def test_runtime_set_device_limit():
     """
     Feature: runtime stream api.
-    Description: Test runtime.Stream api.
+    Description: Test runtime.set_device_limit api.
     Expectation: runtime.set_device_limit api performs as expected.
     """
     ret = ms.runtime.get_device_limit(0)
@@ -79,7 +79,7 @@ def test_runtime_set_device_limit():
 def test_runtime_get_stream_limit():
     """
     Feature: runtime stream api.
-    Description: Test runtime.Stream api.
+    Description: Test runtime.get_stream_limit api.
     Expectation: runtime.get_stream_limit api performs as expected.
     """
     s1 = ms.runtime.Stream()
@@ -94,7 +94,7 @@ def test_runtime_get_stream_limit():
 def test_runtime_set_stream_limit():
     """
     Feature: runtime stream api.
-    Description: Test runtime.Stream api.
+    Description: Test runtime.set_stream_limit api.
     Expectation: runtime.set_stream_limit api performs as expected.
     """
     s1 = ms.runtime.Stream()
@@ -134,7 +134,7 @@ def test_runtime_set_stream_limit():
 def test_runtime_reset_stream_limit():
     """
     Feature: runtime stream api.
-    Description: Test runtime.Stream api.
+    Description: Test runtime.reset_stream_limit api.
     Expectation: runtime.reset_stream_limit api performs as expected.
     """
     s1 = ms.runtime.Stream()
@@ -159,8 +159,8 @@ def test_runtime_reset_stream_limit():
 def test_runtime_stream_limit_ctx():
     """
     Feature: runtime stream api.
-    Description: Test runtime.Stream api.
-    Expectation: runtime.Stream api performs as expected.
+    Description: Test runtime.StreamLimitCtx api.
+    Expectation: runtime.StreamLimitCtx api performs as expected.
     """
     a = Tensor(2.0)
     s1 = ms.runtime.Stream()
