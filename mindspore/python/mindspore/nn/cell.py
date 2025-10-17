@@ -24,6 +24,7 @@ import os
 import time
 import warnings
 import itertools
+from queue import PriorityQueue
 from collections import OrderedDict, namedtuple
 from typing import (
     Dict,
@@ -1350,7 +1351,13 @@ class Cell(Cell_):
         self.optional_in_layout = optional_in_strategy
 
     def _search_parameter_by_name(self, param_name):
-        return self.parameters_dict().get(param_name.replace("self.", ""), None)
+        match_param = PriorityQueue()
+        for name, param in self.parameters_dict().items():
+            if param_name == name[len(name) - len(param_name):]:
+                match_param.put((len(name) - len(param_name), param))
+        if match_param.empty():
+            return None
+        return match_param.get()[1]
 
     def _init_check(self):
         for param in self.get_parameters(expand=False):

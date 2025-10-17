@@ -145,7 +145,7 @@ def base_case(dp, mp, hsdp_shard_size):
     model.shard(in_strategy=(x_layout,), out_strategy=(out_layout,), parameter_plan={"weight": w_layout})
     model.mlp.shard(in_strategy=(mlp_x_layout,),
                     optional_in_strategy={"activation": mlp_activation_layout, "extra_loss": layout()},
-                    parameter_plan={"mlp.weight": mlp_w_layout})
+                    parameter_plan={"weight": mlp_w_layout})
     model.relu.shard(in_strategy=relu_strategy[0], out_strategy=relu_strategy[1])
 
     # step 3: hsdp
