@@ -55,6 +55,7 @@
 #include "frontend/jit/trace/trace_recorder.h"
 #include "runtime/core/graph_executor/pre_launch/comm_execution_order_check.h"
 #include "pybind_api/graph/custom_pass_py.h"
+#include "frombuffer.h"
 #ifdef _WIN32
 #include "kernel/cpu/utils/cpu_utils.h"
 #endif
@@ -342,6 +343,9 @@ PYBIND11_MODULE(_c_expression, m) {
     "Init Cluster without scheduler process");
   (void)m.def("set_cluster_exit_with_exception", &mindspore::distributed::set_cluster_exit_with_exception,
               "Set this process exits with exception.");
+  (void)m.def("frombuffer", &mindspore::tensor::TensorFrombuffer, py::arg("buffer"), py::arg("dtype"),
+              py::arg("count") = -1, py::arg("offset") = 0, py::arg("requires_grad") = false,
+              "Create a Tensor from a Python buffer object.");
 
   (void)py::class_<TensorTransform, std::shared_ptr<TensorTransform>>(m, "TensorTransform")
     .def_static("get_instance", &TensorTransform::GetInstance, "Get tensor_transform instance.")

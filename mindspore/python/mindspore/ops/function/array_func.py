@@ -111,6 +111,7 @@ from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, gather_
     split_tensor_op, split_with_size_op, chunk_op
 from mindspore.ops.operations.manually_defined import tile, rank, scalar_cast
 from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostOneHotExtPrim
+from mindspore._c_expression import frombuffer as _frombuffer
 
 arg_max_with_value_ = ArgMaxWithValue()
 arg_min_with_value_ = ArgMinWithValue()
@@ -6636,6 +6637,36 @@ def type_as(input, other):
         (2, 3, 4, 5)
     """
     return type_as_(input, other)
+
+
+
+def frombuffer(buffer,*,dtype,count=-1,offset=0,requires_grad=False):
+    r"""
+    Creates a 1-D tensor from a buffer.
+    Args:
+        buffer (buffer): An object that exposes the buffer interface.
+        dtype (mindspore.dtype): The desired data type for the tensor.
+        count (int, optional): The number of items to read. Default: -1, meaning all data in the buffer.
+        offset (int, optional): The offset in bytes
+        requires_grad (bool, optional): If autograd should record operations on the returned tensor.
+
+    Returns:
+        Tensor, a 1-D tensor containing the data from the buffer.
+
+    Raises:
+        TypeError: If `buffer` is not a buffer object.
+        TypeError: If `dtype` is not a valid MindSpore data type.
+        ValueError: If `count` is negative and not -1.
+        ValueError: If `offset` is negative.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> data = bytearray([1, 2, 3, 4, 5, 6])
+        >>> tensor = ms.frombuffer(data, dtype=ms.uint8)
+        >>> print(tensor)
+        [1 2 3 4 5 6]
+    """
+    return _frombuffer(buffer,dtype,count,offset,requires_grad)
 
 
 __all__ = [
