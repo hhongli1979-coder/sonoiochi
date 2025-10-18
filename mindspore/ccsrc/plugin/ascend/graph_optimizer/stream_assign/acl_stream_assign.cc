@@ -121,8 +121,22 @@ bool IsUsersSetStreamsOp(const AnfNodePtr &node) {
   return false;
 }
 
-void AddStreamIdForUsersSetStreamsOp(const AnfNodePtr &node, std::map<int64_t, size_t> *stream_map) {
-  // Add backend stream_id for operators where users have specified streams.
+bool IsUsersSetResLimitOp(const AnfNodePtr &node, const string &attr, int64_t *pnum) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  if (cnode->HasAttr(attr)) {
+    int64_t num = GetValue<int64_t>(cnode->GetAttr(attr));
+    MS_LOG(DEBUG) << "User set res limit num for node " << node->fullname_with_scope() << ", core num is " << num;
+    *pnum = num;
+    return true;
+  }
+  return false;
+}
+
+void AddStreamIdForUsersSetStreamsOp(const AnfNodePtr &node, mindspore::HashMap<int64_t, size_t> *stream_map) {
   auto cnode = node->cast<CNodePtr>();
   int64_t stream_id = GetValue<int64_t>(cnode->GetAttr(kAttrStreamId));
   size_t new_stream_id;
@@ -131,17 +145,16 @@ void AddStreamIdForUsersSetStreamsOp(const AnfNodePtr &node, std::map<int64_t, s
     new_stream_id = iter->second;
   } else {
     AscendStreamMng::GetInstance().CreateStream(&new_stream_id);
-    // if repeated stream_id, not overwrite the previous one; pick the first stream_id.
-    stream_map->insert(std::pair(stream_id, new_stream_id));
+    (*stream_map)[stream_id] = new_stream_id;
     MS_LOG(INFO) << "Create ascend copy out stream, stream id: " << new_stream_id;
   }
+  MS_LOG(INFO) << "Set stream id by no group for node " << node->fullname_with_scope();
   AnfAlgo::SetStreamId(new_stream_id, node.get());
   common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(new_stream_id), node);
-  MS_LOG(INFO) << "Set stream_id: " << new_stream_id << " by no group for node " << node->fullname_with_scope();
 }
 
 void AddStreamIdByGroup(const AnfNodePtr &node, DeviceResManager *device_res_manager,
-                        std::map<int64_t, size_t> *stream_map) {
+                        mindspore::HashMap<int64_t, size_t> *stream_map) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
     MS_LOG(EXCEPTION) << "Node is not a cnode: " << node->DebugString();
@@ -267,6 +280,59 @@ void AddRecordStreamIdForUsersStreamRecv(const AnfNodePtr &node, const std::map<
 }
 }  // namespace
 
+CNodePtr AclStreamAssign::CreateLimitApplyKernel(const NotNull<KernelGraphPtr> &graph_ptr,
+                                                 const mindspore::HashMap<std::string, uint32_t> &res_limit_map) {
+  auto limit_op = std::make_shared<Primitive>(kResLimitOpName);
+  MS_EXCEPTION_IF_NULL(limit_op);
+  auto limit_apply = std::make_shared<ValueNode>(limit_op);
+  MS_EXCEPTION_IF_NULL(limit_apply);
+  auto limit_node_ptr = graph_ptr->NewCNode({limit_apply});
+  MS_EXCEPTION_IF_NULL(limit_node_ptr);
+  for (const auto &iter : res_limit_map) {
+    common::AnfAlgo::SetNodeAttr(iter.first, MakeValue(iter.second), limit_node_ptr);
+  }
+  return limit_node_ptr;
+}
+
+void AclStreamAssign::InsertResLimitForNonTaskSink(const NotNull<KernelGraphPtr> &kernel_graph) {
+  std::map<size_t, int64_t> strem_res_limit_cube;
+  std::map<size_t, int64_t> strem_res_limit_vector;
+  auto kernels = kernel_graph->execution_order();
+  std::vector<CNodePtr> new_exec_orders;
+  for (auto &kernel : kernels) {
+    auto process_stream_id = AnfAlgo::GetStreamId(kernel);
+    strem_res_limit_cube[process_stream_id] = -1;
+    strem_res_limit_vector[process_stream_id] = -1;
+  }
+  for (const auto &node : kernels) {
+    if (IsUsersSetStreamsOp(node)) {
+      int64_t cube_num = -1;
+      int64_t vector_num = -1;
+      mindspore::HashMap<std::string, uint32_t> res_limit_map;
+      auto process_stream_id = AnfAlgo::GetStreamId(node);
+      if (IsUsersSetResLimitOp(node, kAttrCubeNum, &cube_num)) {
+        if (strem_res_limit_cube[process_stream_id] != cube_num) {
+          strem_res_limit_cube[process_stream_id] = cube_num;
+          res_limit_map[kAttrCubeNum] = cube_num;
+        }
+      }
+      if (IsUsersSetResLimitOp(node, kAttrVectorNum, &vector_num)) {
+        if (strem_res_limit_vector[process_stream_id] != vector_num) {
+          strem_res_limit_vector[process_stream_id] = vector_num;
+          res_limit_map[kAttrVectorNum] = vector_num;
+        }
+      }
+      if (res_limit_map.size() != 0) {
+        auto limit_node = CreateLimitApplyKernel(kernel_graph, res_limit_map);
+        MS_LOG(INFO) << "Create Limit node " << limit_node->fullname_with_scope();
+        new_exec_orders.push_back(limit_node);
+      }
+    }
+    new_exec_orders.push_back(node);
+  }
+  kernel_graph->set_execution_order(new_exec_orders);
+}
+
 void AclStreamAssign::AssignStream(
   const NotNull<KernelGraphPtr> &kernel_graph,
   const std::vector<std::pair<CNodePtr, std::tuple<char, size_t, size_t, size_t>>> &mock_exec_order,
@@ -346,6 +412,7 @@ void AclStreamAssign::AssignStream(
     AddRecordStreamIdForUsersStreamRecv(node, event_stream_map);
   }
   InsertEventForNonTaskSink(kernel_graph, mock_exec_order);
+  InsertResLimitForNonTaskSink(kernel_graph);
 }
 
 void AclStreamAssign::CreateEvent(const NotNull<KernelGraphPtr> &kernel_graph) {
