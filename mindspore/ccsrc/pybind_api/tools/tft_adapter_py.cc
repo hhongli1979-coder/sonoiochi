@@ -198,8 +198,10 @@ void FinalizeCommunication() {
 void RebuildHcclWorldGroup() {
   MS_LOG(WARNING) << "Try to rebuild hccl world group communication";
   UCEException::GetInstance().set_rebuild_group_flag(true);
+  device::GroupOptions config = {};
+  config.async = true;
   auto ranks = distributed::collective::CollectiveManager::instance()->GetGroupRanks(kHcclWorldGroup);
-  auto ret = distributed::collective::CollectiveManager::instance()->CreateCommunicationGroup(kHcclWorldGroup, ranks);
+  auto ret = distributed::collective::CollectiveManager::instance()->CreateCommunicationGroup(kHcclWorldGroup, ranks, config);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Rebuild group:" << kHcclWorldGroup << " failed, ranks: " << ranks;
   }
@@ -211,12 +213,14 @@ void RebuildSubCommunication() {
   MS_LOG(WARNING) << "Try to rebuild sub communication";
   UCEException::GetInstance().set_rebuild_group_flag(true);
   auto group_info = distributed::collective::CollectiveManager::instance()->get_group_info();
+  device::GroupOptions config = {};
+  config.async = true;
   for (const auto &item : group_info) {
     if (item.first == kHcclWorldGroup) {
       continue;
     }
     MS_LOG(WARNING) << "Rebuild sub-group, group name: " << item.first << ", ranks: " << item.second;
-    if (!distributed::collective::CollectiveManager::instance()->CreateCommunicationGroup(item.first, item.second)) {
+    if (!distributed::collective::CollectiveManager::instance()->CreateCommunicationGroup(item.first, item.second, config)) {
       MS_LOG(EXCEPTION) << "Rebuild group:" << item.first << " failed, ranks: " << item.second;
     }
     MS_LOG(WARNING) << "Rebuild sub-group, group name: " << item.first << " ok";

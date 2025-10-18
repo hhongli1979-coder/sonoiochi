@@ -308,7 +308,7 @@ bool CollectiveManager::GetLocalGroupRankAndSize(const std::vector<uint32_t> &gr
 bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
                                                  const std::vector<uint32_t> &group_ranks, const GroupOptions &config) {
   PROF_START(distributed_create_group);
-  MS_LOG(INFO) << "Start to create communication group: " << group_name << " " << group_ranks
+  MS_LOG(WARNING) << "Start to create communication group: " << group_name << " " << group_ranks
                << ", async: " << config.async;
   if (std::find(group_ranks.begin(), group_ranks.end(), global_rank_id_) == group_ranks.end()) {
     MS_LOG(WARNING) << "This rank: " << global_rank_id_ << " is not in the group ranks: " << group_ranks
@@ -480,7 +480,9 @@ std::vector<uint32_t> CollectiveManager::GetGroupRanks(const std::string &group_
 }
 
 bool CollectiveManager::Finalize() {
+  MS_LOG(WARNING) << "Start finalizing device communication lib.";
   if (!inited_.load() || finalized_.load()) {
+    MS_LOG(WARNING) << "exit ";
     return true;
   }
 
@@ -514,7 +516,7 @@ bool CollectiveManager::Finalize() {
     if (!device_comm_lib_instance_->Finalize()) {
       MS_LOG(WARNING) << "Failed to finalize device communication library.";
     }
-    MS_LOG(INFO) << "End finalizing device communication lib.";
+    MS_LOG(WARNING) << "End finalizing device communication lib.";
 
     inited_ = false;
     finalized_ = true;
@@ -904,7 +906,7 @@ bool CollectiveManager::ResumeHcclComm() {
 }
 
 bool CollectiveManager::CreateDeviceCommunicator(const std::string &group_name, const int32_t buffsize) {
-  MS_LOG(INFO) << "Create device communicator for " << group_name;
+  MS_LOG(WARNING) << "Create device communicator for " << group_name;
   MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
   CommunicationGroupPtr group = device_comm_lib_instance_->GetGroup(group_name);
   bool is_mccl = group_name.compare(kIndex0, kSizeFour, kPlatFormMccl) == 0;
@@ -1018,13 +1020,14 @@ bool CollectiveManager::WaitAllCommInitDone() {
   std::unique_lock<std::mutex> lock(task_queue_mutex_);
   auto group_name_list = task_list_;
   lock.unlock();
+  MS_LOG(WARNING) << "Wait task list: " << group_name_list;
   for (const std::string &group_name : group_name_list) {
     if (!WaitCommInitDone(group_name)) {
       MsException::Instance().CheckException();
       return false;
     }
   }
-  MS_LOG(INFO) << "All device communictor is initialized. You can launch communication operators after this step.";
+  MS_LOG(WARNING) << "All device communictor is initialized. You can launch communication operators after this step.";
   return true;
 }
 
@@ -1055,7 +1058,7 @@ bool CollectiveManager::WaitCommInitDone(const std::string &group_name) {
   }
   lock.unlock();
 
-  MS_LOG(DEBUG) << "Start waiting for communciator of " << group_name << " to be done...";
+  MS_LOG(WARNING) << "Start waiting for communciator of " << group_name << " to be done...";
   std::unique_lock<std::mutex> result_lock(init_result_mutex_);
   // This will always unblock because there's timeout window for every device communicator.
   result_blocker_.wait(result_lock, [&]() { return group_name_to_result_.count(group_name) != 0; });
@@ -1063,7 +1066,7 @@ bool CollectiveManager::WaitCommInitDone(const std::string &group_name) {
     MS_LOG(EXCEPTION) << "Communicator of group " << group_name
                       << " inited: failed. Result: " << group_name_to_result_[group_name].second;
   }
-  MS_LOG(DEBUG) << "Communicator of group " << group_name << " inited: success.";
+  MS_LOG(WARNING) << "Communicator of group " << group_name << " inited: success.";
 
   return true;
 }
@@ -1077,7 +1080,7 @@ void CollectiveManager::SubmitCreateDeviceCommTask(const std::string &group_name
   static bool async = tools::TftConfig::GetInstance() != nullptr && tools::TftConfig::GetInstance()->IsEnableSHS();
   auto reboot_type = UCEException::GetInstance().get_reboot_type();
   auto rebuild_flag = UCEException::GetInstance().rebuild_group_flag();
-  if (async && reboot_type == "hot_switch" && rebuild_flag) {
+  if (async && reboot_type == "hot_switch" && !rebuild_flag) {
     MS_LOG(WARNING) << "HOT SWAP node no need submit create task before rebuild hcom flag";
     return;
   }
@@ -1085,7 +1088,7 @@ void CollectiveManager::SubmitCreateDeviceCommTask(const std::string &group_name
   init_comm_task_queue_.push(std::make_pair(group_name, buffsize));
   task_list_.push_back(group_name);
   task_queue_blocker_.notify_one();
-  MS_LOG(INFO) << "Submit init communicator task for " << group_name
+  MS_LOG(WARNING) << "Submit init communicator task for " << group_name
                << ". Call 'WaitCommInitDone' later to wait initialization to be done.";
 }
 
@@ -1096,7 +1099,7 @@ void CollectiveManager::RunInitCommTasks() {
     task_queue_blocker_.wait(lock, [&]() { return !init_comm_task_queue_.empty() || stop_init_comm_; });
 
     if (stop_init_comm_) {
-      MS_LOG(INFO) << "Initialize communciator thread is stopped.";
+      MS_LOG(WARNING) << "Initialize communciator thread is stopped.";
       break;
     }
 
@@ -1109,8 +1112,9 @@ void CollectiveManager::RunInitCommTasks() {
     std::string group_name = task_element.first;
     int32_t buffsize = task_element.second;
     try {
-      MS_LOG(INFO) << "Create device communicator in thread for group: " << group_name;
+      MS_LOG(WARNING) << "Create device communicator in thread for group: " << group_name;
       if (!CreateDeviceCommunicator(group_name, buffsize)) {
+        MS_LOG(WARNING) << "CreateDeviceCommunicator failed: " << group_name;
         MS_LOG(EXCEPTION) << "Failed to init communicator asynchronizely for group " << group_name
                           << ". Please check ERROR log.";
       }
@@ -1124,6 +1128,7 @@ void CollectiveManager::RunInitCommTasks() {
       result_blocker_.notify_one();
       MsException::Instance().SetException();
       // If fail to initialize any communicator, exit immediately and stop the thread.
+      MS_LOG(WARNING) << " Exception: " << err_info;
       stop_init_comm_ = true;
       continue;
     }
