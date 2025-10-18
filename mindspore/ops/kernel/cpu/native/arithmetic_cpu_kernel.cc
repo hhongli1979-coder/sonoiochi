@@ -20,6 +20,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
 #include <typeinfo>
 #include <complex>
 #include <unordered_map>

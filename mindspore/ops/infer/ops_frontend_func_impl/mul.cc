@@ -17,6 +17,7 @@
 #include <complex>
 #include <map>
 #include <memory>
+#include <vector>
 #include "ops/ops_frontend_func_impl.h"
 #include "ops_utils/op_utils.h"
 #include "utils/log_adapter.h"

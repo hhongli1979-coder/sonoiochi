@@ -7,10 +7,10 @@ mul:
         other:
             dtype: tensor
             type_cast: number
+    args_signature:
+        rw_read: input, other
     returns:
         output: 
             dtype: tensor
     dispatch:
         enable: True
-
-

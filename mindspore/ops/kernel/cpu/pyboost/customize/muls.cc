@@ -15,6 +15,7 @@
  */
 
 #include "mindspore/ops/kernel/cpu/pyboost/customize/muls.h"
+#include <memory>
 #include "mindspore/ops/kernel/cpu/pyboost/auto_generate/mul.h"
 
 namespace mindspore {

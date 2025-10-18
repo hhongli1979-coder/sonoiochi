@@ -16,7 +16,7 @@
 #include "backend/ge_backend/pass/promote_cast_for_mul.h"
 #include <memory>
 #include <vector>
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
 #include "include/backend/optimizer/helper.h"
 #include "op_def/auto_generate/gen_ops_primitive_m.h"
 #include "ops_utils/op_utils.h"

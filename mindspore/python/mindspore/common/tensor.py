@@ -138,7 +138,7 @@ def _init(input_data=None, dtype=None, shape=None, init=None, const_arg=False, d
 
     if input_data is None and shape is None and init is None and dtype is not None:
         validator.check_type_name('dtype', dtype, mstype.number_type + (mstype.bool_, mstype.string), "Tensor")
-        logger.warning(f"For 'Tensor', if 'dtype' is not None, 'input_data', 'shape' or 'init' must not be None.")
+        logger.warning("For 'Tensor', if 'dtype' is not None, 'input_data', 'shape' or 'init' must not be None.")
         return {"dtype": dtype, "shape": [-2], "init": init, "const_arg": const_arg, "device": device}
 
     # If input data is numpy number, convert it to np array
@@ -375,8 +375,8 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         try:
             data = self._item()
             return float(data)
-        except ValueError:
-            raise ValueError("Only one element tensors can be converted to Python scalars")
+        except ValueError as e:
+            raise ValueError("Only one element tensors can be converted to Python scalars") from e
 
     def __index__(self):
         try:
@@ -3758,7 +3758,11 @@ def _check_tensor_input(input_data=None, dtype=None, shape=None, init=None):
                 _ = np.array(input_data)
             except ValueError as e:
                 if "The requested array has an inhomogeneous shape" in str(e):
-                    raise TypeError(f"For Tensor, the input_data is {input_data} that contain unsupported element.")
+                    raise TypeError(
+                        "For Tensor, the input_data is "
+                        f"{input_data} "
+                        "that contain unsupported element."
+                    ) from e
                 raise
 
 

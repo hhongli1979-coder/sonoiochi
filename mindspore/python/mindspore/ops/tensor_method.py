@@ -29,6 +29,7 @@ from mindspore.ops.auto_generate.gen_ops_prim import (
 from mindspore.ops.auto_generate.gen_ops_prim import (
     floor_div_op, floor_div_scalar_op
 )
+from mindspore.ops.auto_generate import (mul, muls)
 # 1 common import
 
 # 2 common import
@@ -879,7 +880,9 @@ def tensor_minimum(input, other):
 
 # 70 mul
 def tensor_mul(input, other):
-    return F.mul(input, other)
+    if isinstance(input, Tensor) and isinstance(other, (int, float, bool)):
+        return muls(input, other)
+    return mul(input, other)
 
 
 # 71 nan_to_num
@@ -1249,8 +1252,7 @@ def deprecated_tensor_unique(input, sorted=True, return_inverse=False, return_co
         TypeError: If the `return_counts` argument is not a boolean when `dim` is specified.
     """
     if not F.isconstant(return_inverse) or not F.isconstant(return_counts):
-        raise ValueError(
-            f"For 'unique_ext', 'return_inverse' and 'return_counts' cannot be mutable")
+        raise ValueError("For 'unique_ext', 'return_inverse' and 'return_counts' cannot be mutable")
     if dim is None:
         y, inverse_, counts = unique2_(
             input, sorted, return_inverse, return_counts)
@@ -1633,7 +1635,7 @@ def deprecated_tensor_addmm(input, mat1, mat2, *, beta=1, alpha=1):
 
 # 543
 def tensor_put_(input, index, source, accumulate=False):
-    raise RuntimeError(f"There is no branch to go function tensor_put_!")
+    raise RuntimeError("There is no branch to go function tensor_put_!")
 
 
 # 790

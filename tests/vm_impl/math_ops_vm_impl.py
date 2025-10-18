@@ -23,7 +23,7 @@ from mindspore.ops import operations as P
 from mindspore.ops.auto_generate.gen_ops_prim import SubExt
 from mindspore.ops.vm_impl_registry import vm_impl_registry as vm_impl_getters
 from .vm_interface import vm
-from mindspore.ops.auto_generate.gen_ops_prim import AddExt
+from mindspore.ops.auto_generate.gen_ops_prim import AddExt, Muls
 
 
 # pylint: disable=unused-argument
@@ -193,9 +193,18 @@ def vm_impl_mul(self):
     def vm_impl(x, y):
         x = x.asnumpy()
         y = y.asnumpy()
-        ## 暂时规避vm impl中int64和int32的转换问题
+        return Tensor(x * y)
+    return vm_impl
+
+
+@vm_impl_getters.register(Muls)
+def vm_impl_muls(self):
+    """Generate vm_impl function for Muls."""
+
+    def vm_impl(x, y):
+        x = x.asnumpy()
         out = x * y
-        return Tensor(out.astype(np.int64))
+        return Tensor(np.array(out, x.dtype))
 
     return vm_impl
 
