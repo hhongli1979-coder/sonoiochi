@@ -62,9 +62,9 @@
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
 #include "include/backend/distributed/cluster/topology/compute_graph_node.h"
 #endif
-#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "tools/data_dump/dump_json_parser.h"
 #ifdef ENABLE_DEBUGGER
-#include "include/backend/debug/debugger/debugger.h"
+#include "tools/data_dump/debugger/debugger.h"
 #endif
 #include "tools/profiler/profiling.h"
 #include "include/utils/common.h"
@@ -765,21 +765,46 @@ void GraphScheduler::BuildAndScheduleGlobalActor() {
   // Create and schedule debug actor.
   // debugger_actor_need is true for CPU when e2e dump is enabled and for Ascend and GPU is true when debugger or dump
   // is enabled.
-  auto &json_parser = DumpJsonParser::GetInstance();
-  json_parser.Parse();
-  bool debugger_actor_need = DumpJsonParser::GetInstance().e2e_dump_enabled();
+  constexpr char kParse[] = "Parse";
+  static auto Parse_callback = callback::CommonCallback::GetInstance().GetCallback<void>(kParse);
+  if (Parse_callback) {
+    Parse_callback();
+  } else {
+    MS_LOG(WARNING) << "Failed to get Parse, data dump function may not work.";
+  }
+  constexpr char ke2e_dump_enabled[] = "E2eDumpEnabled";
+  static auto e2e_dump_enabled_callback = callback::CommonCallback::GetInstance().GetCallback<bool>(ke2e_dump_enabled);
+  bool debugger_actor_need = false;
+  if (e2e_dump_enabled_callback) {
+    debugger_actor_need = e2e_dump_enabled_callback();
+  } else {
+    MS_LOG(WARNING) << "Failed to get e2e_dump_enabled, data dump function may not work.";
+  }
 #ifdef ENABLE_DEBUGGER
-  auto debugger = Debugger::GetInstance();
-  MS_EXCEPTION_IF_NULL(debugger);
-  if (debugger->DebuggerBackendEnabled()) {
-    debugger_actor_need = true;
+  constexpr char kGetInstance[] = "GetInstance";
+  static auto GetInstance_callback =
+    callback::CommonCallback::GetInstance().GetCallback<std::shared_ptr<Debugger>>(kGetInstance);
+  if (!GetInstance_callback) {
+    MS_LOG(WARNING) << "Failed to get GetInstance, data dump function may not work.";
+  } else {
+    auto debugger = GetInstance_callback();
+    MS_EXCEPTION_IF_NULL(debugger);
+    constexpr char kDebuggerBackendEnabled[] = "DebuggerBackendEnabled";
+    static auto DebuggerBackendEnabled_callback =
+      callback::CommonCallback::GetInstance().GetCallback<bool>(kDebuggerBackendEnabled);
+    if (DebuggerBackendEnabled_callback) {
+      debugger_actor_need = DebuggerBackendEnabled_callback();
+    } else {
+      MS_LOG(WARNING) << "Failed to get DebuggerBackendEnabled, data dump function may not work.";
+    }
   }
 #endif
   // if silent check is enabled, create debugger actor for CheckSum
   constexpr char kNeedEnableCheckSum[] = "NeedEnableCheckSum";
   static const auto need_enable_checksum =
     callback::CommonCallback::GetInstance().GetCallback<bool>(kNeedEnableCheckSum);
-  MS_EXCEPTION_IF_CHECK_FAIL(need_enable_checksum, "Failed to get NeedEnableCheckSum");
+  MS_EXCEPTION_IF_CHECK_FAIL(need_enable_checksum,
+                             "Failed to get NeedEnableCheckSum, silent detect function may not work.");
   if (need_enable_checksum()) {
     debugger_actor_need = true;
   }

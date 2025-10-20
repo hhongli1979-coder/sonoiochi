@@ -21,7 +21,8 @@
 #include <vector>
 
 #include "include/utils/common.h"
-#include "include/backend/debug/data_dump/dump_json_parser.h"
+
+#include "tools/data_dump/dump_json_parser.h"
 #include "include/backend/debug/debugger/proto_exporter.h"
 #include "utils/symbolic.h"
 #include "utils/trace_base.h"

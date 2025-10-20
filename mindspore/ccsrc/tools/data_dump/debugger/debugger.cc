@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "include/backend/debug/debugger/debugger.h"
+#include "tools/data_dump/debugger/debugger.h"
 #include <dirent.h>
 #include <tuple>
 #include <vector>
@@ -22,14 +22,17 @@
 #include <iostream>
 #include <map>
 #include <regex>
-#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "tools/data_dump/dump_json_parser.h"
 #include "backend/common/kernel_graph/session_basic.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/utils/anfalgo.h"
-#include "include/backend/debug/data_dump/e2e_dump.h"
+
 #include "include/utils/config_manager.h"
 #include "include/utils/env_config_parser.h"
 #include "include/utils/comm_manager.h"
+
+#include "tools/data_dump/e2e_dump.h"
+
 #include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_dump_utils.h"
@@ -579,4 +582,14 @@ bool Debugger::TensorExistsInCurrent(const std::string &tensor_name) {
   }
   return false;
 }
+std::shared_ptr<Debugger> GetInstance() { return Debugger::GetInstance(); }
+void Reset() { Debugger::GetInstance()->Reset(); }
+void Init(const uint32_t device_id, const std::string device_target) {
+  Debugger::GetInstance()->Init(device_id, device_target);
+}
+void DumpInGraphCompiler(const KernelGraphPtr &kernel_graph) {
+  Debugger::GetInstance()->DumpInGraphCompiler(kernel_graph);
+}
+bool DebuggerBackendEnabled() { return Debugger::GetInstance()->DebuggerBackendEnabled(); }
+void LoadGraphs(const KernelGraphPtr &graph_ptr) { Debugger::GetInstance()->LoadGraphs(graph_ptr); }
 }  // namespace mindspore

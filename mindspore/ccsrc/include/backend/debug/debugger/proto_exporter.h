@@ -19,11 +19,11 @@
 #include <string>
 #include "utils/symbolic.h"
 #include "include/backend/kernel_graph.h"
-
+#include "tools/visible.h"
 namespace mindspore {
 enum LocDebugDumpMode { kDebugOff = 0, kDebugTopStack = 1, kDebugWholeStack = 2 };
-BACKEND_COMMON_EXPORT void DumpIRProtoWithSrcInfo(const FuncGraphPtr &func_graph, const std::string &suffix,
-                                                  const std::string &target_dir,
-                                                  LocDebugDumpMode dump_location = kDebugWholeStack);
+TOOLS_EXPORT void DumpIRProtoWithSrcInfo(const FuncGraphPtr &func_graph, const std::string &suffix,
+                                         const std::string &target_dir,
+                                         LocDebugDumpMode dump_location = kDebugWholeStack);
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_INCLUDE_BACKEND_DEBUG_DEBUGGER_PROTO_EXPORTER_H

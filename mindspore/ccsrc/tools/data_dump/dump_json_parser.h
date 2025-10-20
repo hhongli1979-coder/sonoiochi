@@ -196,5 +196,15 @@ class BACKEND_COMMON_EXPORT DumpJsonParser {
   void HandleHostStatisticCategory(const nlohmann::json::const_iterator user_statistics,
                                    std::string *unsupported_items);
 };
+bool InputNeedDump();
+void Parse();
+void CopyDumpJsonToDir(uint32_t);
+void CopyMSCfgJsonToDir(uint32_t);
+bool E2eDumpEnabled();
+bool AsyncDumpEnabled();
+std::string DumpJsonParserPath();
+void Finalize();
+void UpdateNeedDumpKernels(const session::KernelGraph &);
+bool DumpJsonParserDumpToFile(const std::string &, const void *, size_t, const ShapeVector &, TypeId);
 }  // namespace mindspore
 #endif  // MINDSPORE_MINDSPORE_CCSRC_DEBUG_DUMP_JSON_PARSER_H_

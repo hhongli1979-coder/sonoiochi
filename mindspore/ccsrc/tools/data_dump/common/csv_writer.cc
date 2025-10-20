@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "include/backend/debug/common/csv_writer.h"
+#include "tools/data_dump/common/csv_writer.h"
 
 #include <memory>
 #include <map>

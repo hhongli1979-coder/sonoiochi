@@ -111,6 +111,13 @@
 "mindspore/mindspore/ccsrc/plugin/gpu/gpu_register_callback.cc"                                  "build/include_order"
 "mindspore/mindspore/ccsrc/frontend/jit/ps/parse/data_converter.cc"                              "runtime/int"
 
+"mindspore/mindspore/ccsrc/plugin/gpu/gpu_register_callback.cc" "build/include_order"
+"mindspore/mindspore/ccsrc/backend/common/kernel_graph/kernel_graph_mgr.cc" "whitespace/indent"
+"mindspore/mindspore/ccsrc/plugin/ascend/kernel_executor/kernel_select_ascend.cc" "whitespace/indent"
+"mindspore/mindspore/ccsrc/tools/data_dump/debugger/debugger.cc" "whitespace/indent"
+"mindspore/mindspore/ccsrc/tools/data_dump/debugger/proto_exporter.cc" "whitespace/indent"
+"mindspore/mindspore/ccsrc/tools/data_dump/dump_json_parser.cc" "whitespace/indent"
+"mindspore/mindspore/ccsrc/backend/ms_backend/ms_backend_base.cc" "whitespace/newline"
 
 # Modelzoo
 "mindspore/model_zoo/official/cv/yolov4_tiny/infer/mxbase/src/Yolov4TinyDetection.h"                 "runtime/references"

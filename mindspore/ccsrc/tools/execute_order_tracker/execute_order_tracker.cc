@@ -21,6 +21,8 @@
 #include <sstream>
 #include <iomanip>
 #include "include/utils/common.h"
+#include <limits>
+
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "include/utils/anfalgo.h"
 #include "utils/ms_context.h"

@@ -24,10 +24,10 @@
 #include <map>
 #include <set>
 #include "google/protobuf/repeated_field.h"
-#include "include/backend/debug/tensor_data.h"
+#include "tools/tensor_data.h"
 #include "include/backend/kernel_graph.h"
 #include "ir/device_address.h"
-#include "include/backend/visible.h"
+#include "tools/visible.h"
 #include "runtime/hardware_abstract/device_context/device_context.h"
 
 namespace debugger {
@@ -48,7 +48,7 @@ namespace mindspore {
 using mindspore::device::DeviceContext;
 
 class DebugServices;
-class BACKEND_COMMON_EXPORT Debugger : public std::enable_shared_from_this<Debugger> {
+class TOOLS_EXPORT Debugger : public std::enable_shared_from_this<Debugger> {
  public:
   static std::shared_ptr<Debugger> GetInstance();
 
@@ -179,5 +179,11 @@ class BACKEND_COMMON_EXPORT Debugger : public std::enable_shared_from_this<Debug
   std::string version_;
 };
 using DebuggerPtr = std::shared_ptr<Debugger>;
+std::shared_ptr<Debugger> GetInstance();
+void Reset();
+void Init(const uint32_t, const std::string);
+void DumpInGraphCompiler(const KernelGraphPtr &);
+bool DebuggerBackendEnabled();
+void LoadGraphs(const KernelGraphPtr &);
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_DEBUG_DEBUGGER_DEBUGGER_H_

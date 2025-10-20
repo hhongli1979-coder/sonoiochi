@@ -32,6 +32,9 @@
 #include "pynative/forward/pyboost/converter.h"
 #include "include/utils/config_manager.h"
 #include "include/utils/convert_utils.h"
+
+#include "include/utils/callback.h"
+
 #include "include/backend/debug/execute_order_tracker/execute_order_tracker.h"
 #include "include/runtime/memory/mem_pool/mem_tracker.h"
 #include "utils/distributed_meta.h"
@@ -61,9 +64,9 @@
 #include "include/runtime/hardware_abstract/data_queue/data_queue_mgr.h"
 #include "frontend/jit/ps/pass_config.h"
 
-#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "tools/data_dump/dump_json_parser.h"
 #ifdef ENABLE_DEBUGGER
-#include "include/backend/debug/debugger/debugger.h"
+#include "tools/data_dump/debugger/debugger.h"
 #endif
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/cluster/cluster_context.h"
@@ -170,9 +173,22 @@ void ClearResPart2() {
   abstract::AnalysisSchedule::GetInstance().Stop();
   MS_LOG(INFO) << "End clear AnalysisSchedule...";
 #ifdef ENABLE_DEBUGGER
-  auto debugger = Debugger::GetInstance();
-  MS_EXCEPTION_IF_NULL(debugger);
-  debugger->Reset();
+  constexpr char kGetInstance[] = "GetInstance";
+  static auto GetInstance_callback =
+    callback::CommonCallback::GetInstance().GetCallback<std::shared_ptr<Debugger>>(kGetInstance);
+  if (!GetInstance_callback) {
+    MS_LOG(WARNING) << "Failed to get GetInstance, data dump function may not work.";
+  } else {
+    auto debugger = GetInstance_callback();
+    MS_EXCEPTION_IF_NULL(debugger);
+    constexpr char kReset[] = "Reset";
+    static auto Reset_callback = callback::CommonCallback::GetInstance().GetCallback<void>(kReset);
+    if (Reset_callback) {
+      Reset_callback();
+    } else {
+      MS_LOG(WARNING) << "Failed to get Reset, data dump function may not work.";
+    }
+  }
 #endif
   pipeline::CleanCache();
 }
@@ -226,7 +242,13 @@ void ClearSingleton() {
   session::SessionFactory::Get().Clear();
   ExecuteOrderTracker::GetInstance().Clear();
   OpPrimPyRegister::GetInstance().Clear();
-  DumpJsonParser::Finalize();
+  constexpr char kFinalize[] = "Finalize";
+  static auto Finalize_callback = callback::CommonCallback::GetInstance().GetCallback<void>(kFinalize);
+  if (Finalize_callback) {
+    Finalize_callback();
+  } else {
+    MS_LOG(WARNING) << "Failed to get Finalize, data dump function may not work.";
+  }
   CommManager::Clear();
   runtime::KernelCache::GetInstance().ClearBuffers();
 
