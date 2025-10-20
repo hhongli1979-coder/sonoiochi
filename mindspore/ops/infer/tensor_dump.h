@@ -25,17 +25,17 @@
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameTensorDump = "TensorDump";
+// constexpr auto kNameTensorDump = "TensorDump";
 
-class OPS_API TensorDump : public BaseOperator {
- public:
-  MIND_API_BASE_MEMBER(TensorDump);
+// class OPS_API TensorDump : public BaseOperator {
+//  public:
+//   MIND_API_BASE_MEMBER(TensorDump);
 
-  TensorDump() : BaseOperator(kNameTensorDump) {}
-  void Init();
-  void set_side_effect_io();
-  bool get_side_effect_io() const;
-};
+//   TensorDump() : BaseOperator(kNameTensorDump) {}
+//   void Init();
+//   void set_side_effect_io();
+//   bool get_side_effect_io() const;
+// };
 }  // namespace ops
 }  // namespace mindspore
 

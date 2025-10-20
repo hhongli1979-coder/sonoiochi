@@ -172,5 +172,9 @@ void TensorDumpManager::Exec(const std::string &tensor_name, tensor::TensorPtr t
   ExecTask(type, tensor_name, tensor, mode);
 }
 
+void TensorDumpExec(const std::string &name, tensor::TensorPtr tensor) {
+  TensorDumpManager::GetInstance().Exec(name, tensor, kCallFromCXX);
+}
+
 }  // namespace datadump
 }  // namespace mindspore

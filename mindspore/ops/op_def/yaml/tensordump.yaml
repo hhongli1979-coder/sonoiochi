@@ -1,0 +1,20 @@
+#operator tensordump
+tensor_dump:
+  args:
+    file:
+      dtype: str
+    x:
+      dtype: tensor
+  returns:
+    output:
+      dtype: tensor
+  function:
+    disable: True
+  labels:
+    side_effect_io: True
+  dispatch:
+    enable: True
+    Ascend: TensorDumpAscend
+  class:
+    disable: True
+    name: TensorDump
