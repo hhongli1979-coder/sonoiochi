@@ -87,8 +87,6 @@
 #include "plugin/ascend/res_manager/ascend_res_manager.h"
 #include "kernel/ascend/aclop/kernel_mod_impl/acl_kernel_mod.h"
 #include "plugin/ascend/ascend_device_context.h"
-#include "runtime/graph_scheduler/actor/remote_memory/mem_use_analyzer.h"
-#include "runtime/graph_scheduler/actor/remote_memory/remote_mem_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_g.h"
