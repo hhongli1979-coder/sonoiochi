@@ -46,6 +46,17 @@ std::string GetMindIOPath() {
     return "";
   }
 }
+
+void TriggerLaunch() {
+  try {
+    MS_LOG(WARNING) << "Trigger stop device";
+    py::gil_scoped_acquire acquire;
+    py::function fn = python_adapter::GetPyFn("mindspore.utils.utils", "trigger_stop_device");
+    py::object res = fn();
+  } catch (const std::exception &e) {
+    MS_LOG(WARNING) << "trigger stop device failed: " << e.what();
+  }
+}
 }  // namespace
 
 OptimizerEventInfo &OptimizerEventInfo::GetInstance() {
@@ -183,6 +194,9 @@ void TensorReportUtils::ReportReceiveData(
   }
   if (_optStart != nullptr) {
     auto ret = _optStart(-1);
+    if (UCEException::GetInstance().get_force_stop_flag()) {
+      TriggerLaunch();
+    }
     MS_LOG(INFO) << "Send start updating optimizer event to TFT. ret=" << ret;
   }
   MS_LOG(DEBUG) << "Finish report recevice data.";
