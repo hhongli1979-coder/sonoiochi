@@ -479,6 +479,12 @@ std::vector<uint32_t> CollectiveManager::GetGroupRanks(const std::string &group_
   return group->group_ranks();
 }
 
+void CollectiveManager::ClearInitResult() {
+  std::unique_lock<std::mutex> result_lock(init_result_mutex_);
+  MS_LOG(WARNING) << "Clean init result.";
+  group_name_to_result_.clear();
+}
+
 bool CollectiveManager::Finalize() {
   MS_LOG(WARNING) << "Start finalizing device communication lib.";
   if (!inited_.load() || finalized_.load()) {

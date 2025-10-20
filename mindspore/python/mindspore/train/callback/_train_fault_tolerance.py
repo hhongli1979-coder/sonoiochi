@@ -180,6 +180,7 @@ def _tft_stop_callback(args, cb_ctx):
 def _tft_rebuild_sub_groups(fault_ranks, args, ctx):
     """Callback used for TFT Rebuild Group function."""
     logger.warning(f"Enter _tft_rebuild_sub_groups, device id: {ctx.device_id}")
+    _finalize_comm()
     _rebuild_world_group()
     _rebuild_sub_group()
     set_is_arf(True)

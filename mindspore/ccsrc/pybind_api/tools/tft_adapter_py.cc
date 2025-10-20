@@ -191,7 +191,7 @@ void FinalizeCommunication() {
     }
     MS_LOG(WARNING) << "Destroy sub-group, group name: " << item.first << " ok";
   }
-  //distributed::collective::CollectiveManager::instance()->ClearCacheInitedGroups();
+  distributed::collective::CollectiveManager::instance()->ClearInitResult();
   MS_LOG(WARNING) << "Finalize communication end";
 }
 

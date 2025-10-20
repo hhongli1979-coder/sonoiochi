@@ -80,6 +80,9 @@ class RUNTIME_HARDWARE_EXPORT CollectiveManager {
   // Finalize the collective communication.
   bool Finalize();
 
+  // clean init result after create communication
+  void ClearInitResult();
+
   // Create communication group.
   bool CreateCommunicationGroup(const std::string &group_name, const std::vector<uint32_t> &group_ranks,
                                 const GroupOptions &config = {});
