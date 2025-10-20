@@ -54,7 +54,6 @@ from mindspore.train import amp
 from mindspore._c_expression import _framework_profiler_step_start, _framework_profiler_step_end
 from mindspore._c_expression import _get_optimzer_timestamps
 from mindspore._c_expression import clean_tdt_channel, check_is_arf, set_is_arf, set_reboot_type
-# set_is_hot_switch, check_is_hot_switch
 from mindspore._c_expression import _get_snapshot_params, _is_snapshot_valid
 
 from mindspore.parallel._utils import _init_auto_parallel_context, _clear_auto_parallel_context
@@ -165,7 +164,6 @@ def _handle_exception_info(obj, uce_env, tft, e):
         tft.tft_report_error(tft.ReportState.RS_PREREPAIR_FINISH.value)
     elif "STEP FINISH" in e_str:
         logger.warning(f"uce wrapper caught step FINISH")
-        # set_is_hot_switch(True)
         tft.tft_report_error(tft.ReportState.RS_NORMAL.value)
     else:
         logger.error("uce wrapper caught other RuntimeError, enter MindIO TTP process.", exc_info=True)
@@ -1030,7 +1028,6 @@ class Model:
         cb_params.latest_ckpt_file = None
         cb_params.loss_scale_mananger = self._loss_scale_manager
         cb_params.is_arf = check_is_arf()
-        # cb_params.is_hot_switch = check_is_hot_switch()
         cb_params.initial_step = self._initial_step
 
         # build callback list
@@ -1126,10 +1123,6 @@ class Model:
                 if cb_params.is_arf:
                     cb_params.is_arf = False
                     set_is_arf(False)
-
-                # if cb_params.is_hot_switch:
-                #     cb_params.is_hot_switch = False
-                #     set_is_hot_switch(False)
 
             dataset_helper.continue_send()
 
@@ -1232,9 +1225,6 @@ class Model:
                 if cb_params.is_arf:
                     cb_params.is_arf = False
                     set_is_arf(False)
-                # if cb_params.is_hot_switch:
-                #     cb_params.is_hot_switch = False
-                #     set_is_hot_switch(False)
                 should_stop = run_context.get_stop_requested()
                 if should_stop:
                     break

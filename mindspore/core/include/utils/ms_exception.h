@@ -171,10 +171,6 @@ class MS_CORE_API UCEException {
   bool enable_arf();
   void set_rebuild_group_flag(bool flag) { rebuild_group_ = flag; }
   bool rebuild_group_flag() const { return rebuild_group_; }
-  bool check_rootinfo_clean_flag() const { return had_clean_; }
-  bool need_clean_rootinfo() const { return clean_rootinfo_; }
-  void set_rootinfo_clean_flag(bool flag) { had_clean_ = flag; }
-
   void CheckUceARFEnv() {
     if (init_) {
       return;
@@ -188,11 +184,9 @@ class MS_CORE_API UCEException {
     const std::string optRSC = "RSC:1";
     if (tftEnv.find(optARF) != std::string::npos) {
       arf_env_ = true;
-      clean_rootinfo_ = true;
       MS_LOG(WARNING) << "ARF enabled.";
     }
     if (tftEnv.find(optRSC) != std::string::npos) {
-      clean_rootinfo_ = true;
       MS_LOG(WARNING) << "RSC enabled.";
     }
     init_ = true;
@@ -233,8 +227,6 @@ class MS_CORE_API UCEException {
   bool is_reboot_node_{false};
   bool is_arf_{false};
   bool rebuild_group_{false};
-  bool had_clean_{false};
-  bool clean_rootinfo_{false};
   bool init_{false};
   bool is_hot_switch_{false};
   std::string reboot_type_{""};

@@ -84,7 +84,6 @@ CollectiveManager::~CollectiveManager() {
   device_comm_lib_instance_ = nullptr;
   comm_lib_instance_ = nullptr;
   group_infos_.clear();
-//  inited_groups_.clear();
 }
 
 std::shared_ptr<CollectiveManager> CollectiveManager::instance() {
@@ -308,7 +307,7 @@ bool CollectiveManager::GetLocalGroupRankAndSize(const std::vector<uint32_t> &gr
 bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
                                                  const std::vector<uint32_t> &group_ranks, const GroupOptions &config) {
   PROF_START(distributed_create_group);
-  MS_LOG(WARNING) << "Start to create communication group: " << group_name << " " << group_ranks
+  MS_LOG(INFO) << "Start to create communication group: " << group_name << " " << group_ranks
                << ", async: " << config.async;
   if (std::find(group_ranks.begin(), group_ranks.end(), global_rank_id_) == group_ranks.end()) {
     MS_LOG(WARNING) << "This rank: " << global_rank_id_ << " is not in the group ranks: " << group_ranks
@@ -360,6 +359,7 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
       silent_check_set_pipeline_stage(local_group_rank, group_name, group_ranks, local_group_size);
     }
   }
+
   SubmitCreateDeviceCommTask(group_name);
   if (config.async) {
     // If this is in async manner, it's user's duty to call SubmitCreateDeviceCommTask and join the result.
@@ -486,9 +486,7 @@ void CollectiveManager::ClearInitResult() {
 }
 
 bool CollectiveManager::Finalize() {
-  MS_LOG(WARNING) << "Start finalizing device communication lib.";
   if (!inited_.load() || finalized_.load()) {
-    MS_LOG(WARNING) << "exit ";
     return true;
   }
 
@@ -522,7 +520,7 @@ bool CollectiveManager::Finalize() {
     if (!device_comm_lib_instance_->Finalize()) {
       MS_LOG(WARNING) << "Failed to finalize device communication library.";
     }
-    MS_LOG(WARNING) << "End finalizing device communication lib.";
+    MS_LOG(INFO) << "End finalizing device communication lib.";
 
     inited_ = false;
     finalized_ = true;
@@ -535,7 +533,6 @@ bool CollectiveManager::Finalize() {
     local_rank_id_ = 0;
     local_rank_size_ = 1;
     group_infos_.clear();
-//    inited_groups_.clear();
     group_map_.clear();
     while (!init_comm_task_queue_.empty()) {
       init_comm_task_queue_.pop();
@@ -912,7 +909,7 @@ bool CollectiveManager::ResumeHcclComm() {
 }
 
 bool CollectiveManager::CreateDeviceCommunicator(const std::string &group_name, const int32_t buffsize) {
-  MS_LOG(WARNING) << "Create device communicator for " << group_name;
+  MS_LOG(INFO) << "Create device communicator for " << group_name;
   MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
   CommunicationGroupPtr group = device_comm_lib_instance_->GetGroup(group_name);
   bool is_mccl = group_name.compare(kIndex0, kSizeFour, kPlatFormMccl) == 0;
@@ -1026,14 +1023,13 @@ bool CollectiveManager::WaitAllCommInitDone() {
   std::unique_lock<std::mutex> lock(task_queue_mutex_);
   auto group_name_list = task_list_;
   lock.unlock();
-  MS_LOG(WARNING) << "Wait task list: " << group_name_list;
   for (const std::string &group_name : group_name_list) {
     if (!WaitCommInitDone(group_name)) {
       MsException::Instance().CheckException();
       return false;
     }
   }
-  MS_LOG(WARNING) << "All device communictor is initialized. You can launch communication operators after this step.";
+  MS_LOG(INFO) << "All device communictor is initialized. You can launch communication operators after this step.";
   return true;
 }
 
@@ -1064,7 +1060,7 @@ bool CollectiveManager::WaitCommInitDone(const std::string &group_name) {
   }
   lock.unlock();
 
-  MS_LOG(WARNING) << "Start waiting for communciator of " << group_name << " to be done...";
+  MS_LOG(DEBUG) << "Start waiting for communciator of " << group_name << " to be done...";
   std::unique_lock<std::mutex> result_lock(init_result_mutex_);
   // This will always unblock because there's timeout window for every device communicator.
   result_blocker_.wait(result_lock, [&]() { return group_name_to_result_.count(group_name) != 0; });
@@ -1072,7 +1068,7 @@ bool CollectiveManager::WaitCommInitDone(const std::string &group_name) {
     MS_LOG(EXCEPTION) << "Communicator of group " << group_name
                       << " inited: failed. Result: " << group_name_to_result_[group_name].second;
   }
-  MS_LOG(WARNING) << "Communicator of group " << group_name << " inited: success.";
+  MS_LOG(DEBUG) << "Communicator of group " << group_name << " inited: success.";
 
   return true;
 }
@@ -1094,7 +1090,7 @@ void CollectiveManager::SubmitCreateDeviceCommTask(const std::string &group_name
   init_comm_task_queue_.push(std::make_pair(group_name, buffsize));
   task_list_.push_back(group_name);
   task_queue_blocker_.notify_one();
-  MS_LOG(WARNING) << "Submit init communicator task for " << group_name
+  MS_LOG(INFO) << "Submit init communicator task for " << group_name
                << ". Call 'WaitCommInitDone' later to wait initialization to be done.";
 }
 
@@ -1105,7 +1101,7 @@ void CollectiveManager::RunInitCommTasks() {
     task_queue_blocker_.wait(lock, [&]() { return !init_comm_task_queue_.empty() || stop_init_comm_; });
 
     if (stop_init_comm_) {
-      MS_LOG(WARNING) << "Initialize communciator thread is stopped.";
+      MS_LOG(INFO) << "Initialize communciator thread is stopped.";
       break;
     }
 
@@ -1118,9 +1114,8 @@ void CollectiveManager::RunInitCommTasks() {
     std::string group_name = task_element.first;
     int32_t buffsize = task_element.second;
     try {
-      MS_LOG(WARNING) << "Create device communicator in thread for group: " << group_name;
+      MS_LOG(INFO) << "Create device communicator in thread for group: " << group_name;
       if (!CreateDeviceCommunicator(group_name, buffsize)) {
-        MS_LOG(WARNING) << "CreateDeviceCommunicator failed: " << group_name;
         MS_LOG(EXCEPTION) << "Failed to init communicator asynchronizely for group " << group_name
                           << ". Please check ERROR log.";
       }
@@ -1134,7 +1129,6 @@ void CollectiveManager::RunInitCommTasks() {
       result_blocker_.notify_one();
       MsException::Instance().SetException();
       // If fail to initialize any communicator, exit immediately and stop the thread.
-      MS_LOG(WARNING) << " Exception: " << err_info;
       stop_init_comm_ = true;
       continue;
     }
@@ -1160,21 +1154,6 @@ void CollectiveManager::SetDistributedMeta() {
   DistributedMeta::GetInstance()->set_local_rank_id(local_rank_id_);
   DistributedMeta::GetInstance()->set_local_rank_size(local_rank_size_);
 }
-
-//void CollectiveManager::CacheInitedGroups(const std::string &name) {
-//  MS_LOG(INFO) << "Cache inited group: " << name;
-//  std::unique_lock<std::mutex> result_lock(cache_mutes_);
-////  (void)inited_groups_.emplace_back(name);
-//  MS_LOG(INFO) << "Cache inited group: " << name << " end.";
-//}
-
-//void CollectiveManager::ClearCacheInitedGroups() { inited_groups_.clear(); }
-
-//size_t CollectiveManager::InitedGroupSize() {
-//  std::unique_lock<std::mutex> result_lock(cache_mutes_);
-//  return inited_groups_.size();
-//}
-
 }  // namespace collective
 }  // namespace distributed
 }  // namespace mindspore

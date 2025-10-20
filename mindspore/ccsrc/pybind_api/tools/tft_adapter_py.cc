@@ -225,14 +225,10 @@ void RebuildSubCommunication() {
     }
     MS_LOG(WARNING) << "Rebuild sub-group, group name: " << item.first << " ok";
   }
-//  while (group_info.size() != distributed::collective::CollectiveManager::instance()->InitedGroupSize()) {
-//    MS_LOG(DEBUG) << "Wait all group init ok";
-//  }
   (void)distributed::collective::CollectiveManager::instance()->WaitAllCommInitDone();
   MS_LOG(WARNING) << "All group init done";
   UCEException::GetInstance().set_force_stop_flag(false);
   UCEException::GetInstance().clear_uce_error();
-  UCEException::GetInstance().set_rootinfo_clean_flag(false);
   MS_LOG(WARNING) << "Rebuild communication end";
 }
 bool IsRebootNode() { return UCEException::GetInstance().is_reboot_node(); }
@@ -276,19 +272,6 @@ void SetIsArf(bool is_arf) {
 }
 
 bool GetIsArf() { return UCEException::GetInstance().is_arf(); }
-
-void CleanRootInfo() {
-  if (!UCEException::GetInstance().need_clean_rootinfo() || UCEException::GetInstance().check_rootinfo_clean_flag()) {
-    return;
-  }
-  MS_LOG(WARNING) << "Start clean unique id";
-  auto group_info = distributed::collective::CollectiveManager::instance()->get_group_info();
-  for (const auto &item : group_info) {
-    distributed::collective::CollectiveManager::instance()->ClearUniqueID(item.first);
-  }
-  UCEException::GetInstance().set_rootinfo_clean_flag(true);
-  MS_LOG(WARNING) << "End clean unique id";
-}
 
 void RePreLaunchSendRecv(int32_t device_id) {
   MS_LOG(WARNING) << "Try to pre-launch send recv. device id: " << device_id;
@@ -390,7 +373,6 @@ void RegTFT(py::module *m) {
   (void)m->def(
     "_tft_finish_record_threads", []() { mindspore::tools::TFTWaitSem::GetInstance().FinishRecordThreads(); },
     "TFT finish recording newly created threads");
-  (void)m->def("_clean_rootinfo", &CleanRootInfo, "Clean comm root info.");
   (void)m->def("_finalize_comm", &FinalizeCommunication, "Finalize comm.");
   (void)m->def("_rebuild_sub_group", &RebuildSubCommunication, "Rebuild comm.");
   (void)m->def("_rebuild_world_group", &RebuildHcclWorldGroup, "Rebuild comm.");
