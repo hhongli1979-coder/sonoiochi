@@ -43,7 +43,7 @@
 #include "utils/compile_config.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
-#include "mindspore/ccsrc/runtime/graph_scheduler/actor/remote_memory/mem_use_analyzer.h"
+#include "mindspore/ccsrc/runtime/core/actors/remote_memory/mem_use_analyzer.h"
 
 namespace mindspore {
 namespace runtime {

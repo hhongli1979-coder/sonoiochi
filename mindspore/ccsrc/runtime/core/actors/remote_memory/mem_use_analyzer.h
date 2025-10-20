@@ -20,10 +20,10 @@
 #include <memory>
 #include <unordered_map>
 
-#include "runtime/graph_scheduler/actor/kernel_runner.h"
-#include "runtime/graph_scheduler/actor/super_kernel_actor.h"
-#include "runtime/graph_scheduler/actor/remote_memory/mem_counted_cache.h"
-#include "runtime/graph_scheduler/actor/remote_memory/remote_mem_utils.h"
+#include "runtime/core/actors/base/kernel_runner.h"
+#include "runtime/core/actors/base/super_kernel_actor.h"
+#include "runtime/core/actors/remote_memory/mem_counted_cache.h"
+#include "runtime/core/actors/remote_memory/remote_mem_utils.h"
 
 namespace mindspore {
 namespace runtime {

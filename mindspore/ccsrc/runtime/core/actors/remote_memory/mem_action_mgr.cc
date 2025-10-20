@@ -14,10 +14,11 @@
  * limitations under the License.
  */
 
-#include "runtime/graph_scheduler/actor/remote_memory/mem_action_mgr.h"
-#include "runtime/graph_scheduler/actor/remote_memory/mem_use_analyzer.h"
+#include "runtime/core/actors/remote_memory/mem_action_mgr.h"
+#include "runtime/core/actors/remote_memory/mem_use_analyzer.h"
 
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "runtime/hardware_abstract/stream/multi_stream_controller.h"
 
 namespace mindspore {
 namespace runtime {
@@ -66,12 +67,14 @@ kernel::KernelTensorPtr MemActionMgr::InsertCopyDataTask(uint32_t src_stream_id,
     MS_LOG(EXCEPTION) << "Device type error: " << src_addr->GetDeviceType();
   }
 
-  auto dst_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {GetDeviceNameByType(dst_ty), MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-  MS_EXCEPTION_IF_NULL(dst_ctx);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  device::DeviceContextKey dst_key = {dst_ty, device_id};
+  device::DeviceContext *dst_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(dst_key);
   auto dst_addr = dst_ctx->device_res_manager_->CreateDeviceAddress();
-  auto new_tensor = std::make_shared<kernel::KernelTensor>(dst_addr, kernel_tensor->GetShape(),
-                                                           kernel_tensor->GetType(), nullptr, ShapeVector{});
+  auto new_tensor =
+    std::make_shared<kernel::KernelTensor>(dst_addr, kernel_tensor->GetShape(), kernel_tensor->GetType(), nullptr);
   new_tensor->set_size(kernel_tensor->GetSize());
   new_tensor->set_device_address(dst_addr);
 
@@ -84,8 +87,8 @@ kernel::KernelTensorPtr MemActionMgr::InsertCopyDataTask(uint32_t src_stream_id,
   } else {
     MS_LOG(ERROR) << "Launch success: " << new_tensor->ToString();
   }
-  auto src_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {GetDeviceNameByType(src_ty), MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+  device::DeviceContextKey src_key = {src_ty, device_id};
+  auto src_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(src_key);
   MS_EXCEPTION_IF_NULL(src_ctx);
   src_ctx->device_res_manager_->FreeMemory(src_addr.get());
   return new_tensor;
@@ -100,8 +103,8 @@ bool MemActionMgr::InsertWaitEvent(uint32_t stream_id, const device::DeviceConte
     MS_LOG(ERROR) << "Invalid kernel tensor";
     return false;
   }
-  auto &multi_stream_controller =
-    device::HalResManager::GetInstance().GetMultiStreamController(device_context->device_context_key().device_name_);
+  auto &multi_stream_controller = device::DeviceContextManager::GetInstance().GetMultiStreamController(
+    device_context->device_context_key().device_type_);
   multi_stream_controller->DispatchWaitEvent(stream_id, it->second);
   return true;
 }
@@ -109,8 +112,8 @@ bool MemActionMgr::InsertWaitEvent(uint32_t stream_id, const device::DeviceConte
 // Insert Record event for kernel_tensor on stream_id, using kernel_tensor as key, manage this event
 bool MemActionMgr::InsertRecordEvent(uint32_t stream_id, const device::DeviceContext *device_context,
                                      const kernel::KernelTensorPtr &kernel_tensor) {
-  auto &multi_stream_controller =
-    device::HalResManager::GetInstance().GetMultiStreamController(device_context->device_context_key().device_name_);
+  auto &multi_stream_controller = device::DeviceContextManager::GetInstance().GetMultiStreamController(
+    device_context->device_context_key().device_type_);
   auto event = multi_stream_controller->DispatchRecordEvent(stream_id);
   kernel_events_map[kernel_tensor] = event;
   return true;
@@ -122,8 +125,8 @@ bool MemActionMgr::InsertRecordWaitEvents(uint32_t src_stream_id, uint32_t dst_s
   if (src_stream_id != dst_stream_id) {
     MS_EXCEPTION_IF_NULL(device_context);
     MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
-    auto &multi_stream_controller =
-      device::HalResManager::GetInstance().GetMultiStreamController(device_context->device_context_key().device_name_);
+    auto &multi_stream_controller = device::DeviceContextManager::GetInstance().GetMultiStreamController(
+      device_context->device_context_key().device_type_);
     MS_EXCEPTION_IF_NULL(multi_stream_controller);
     return multi_stream_controller->DispatchRecordWaitEvent(src_stream_id, dst_stream_id);
   }

@@ -18,10 +18,9 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_REMOTE_MEM_ACTION_MGR_H_
 #define MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_REMOTE_MEM_ACTION_MGR_H_
 
-#include "runtime/hardware/device_context.h"
-#include "runtime/device/res_manager/hal_res_manager.h"
-#include "runtime/graph_scheduler/actor/remote_memory/remote_mem_utils.h"
-#include "mindspore/core/include/ir/device_event.h"
+#include "runtime/hardware_abstract/device_context/device_context.h"
+#include "runtime/core/actors/remote_memory/remote_mem_utils.h"
+#include "runtime/hardware_abstract/event/device_event.h"
 
 namespace mindspore {
 namespace runtime {

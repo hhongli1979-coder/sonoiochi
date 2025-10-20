@@ -14,12 +14,9 @@
  * limitations under the License.
  */
 
-#include "runtime/graph_scheduler/actor/remote_memory/mem_use_analyzer.h"
+#include "runtime/core/actors/remote_memory/mem_use_analyzer.h"
 
-#include "runtime/graph_scheduler/actor/remote_memory/mem_counted_cache.h"
-#include "runtime/device/res_manager/utils/utils.h"
-#include "runtime/device/res_manager/hal_res_manager.h"
-#include "runtime/graph_scheduler/pipeline/runtime_pipeline.h"
+#include "runtime/core/actors/remote_memory/mem_counted_cache.h"
 
 namespace mindspore {
 namespace runtime {

@@ -39,8 +39,8 @@
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "include/backend/debug/execute_order_tracker/execute_order_tracker.h"
 #include "tools/error_handler/error_config.h"
-#include "runtime/graph_scheduler/actor/remote_memory/mem_counted_cache.h"
-#include "runtime/graph_scheduler/actor/remote_memory/mem_use_analyzer.h"
+#include "runtime/core/actors/remote_memory/mem_counted_cache.h"
+#include "runtime/core/actors/remote_memory/mem_use_analyzer.h"
 
 namespace mindspore {
 namespace runtime {

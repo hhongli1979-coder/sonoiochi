@@ -14,14 +14,13 @@
  * limitations under the License.
  */
 
-#include "runtime/graph_scheduler/actor/remote_memory/mem_counted_cache.h"
+#include "runtime/core/actors/remote_memory/mem_counted_cache.h"
 
-#include "runtime/device/res_manager/hal_res_manager.h"
 #include "utils/ms_context.h"
 #include "utils/log_adapter.h"
-#include "runtime/graph_scheduler/actor/remote_memory/mem_action_mgr.h"
-#include "runtime/graph_scheduler/actor/remote_memory/mem_use_analyzer.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/core/actors/remote_memory/mem_action_mgr.h"
+#include "runtime/core/actors/remote_memory/mem_use_analyzer.h"
+#include "runtime/hardware_abstract/device_context/device_context_manager.h"
 
 namespace mindspore {
 namespace runtime {
@@ -41,12 +40,11 @@ size_t MemCountedCache::GetAvailableMemSize() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
-  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
-  MS_EXCEPTION_IF_NULL(res_manager);
+  device::DeviceContextKey device_key = {device::DeviceType::kAscend, device_id};
+  device::DeviceContext *device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(device_key);
   // Todo
-  size_t used_mem = res_manager->GetTotalUsedMemStatistics();
+  size_t used_mem = device_context->device_res_manager_->GetTotalUsedMemStatistics();
   if (used_mem > max_mem_) {
     MS_EXCEPTION(RuntimeError) << "Device memory not enough.";
   }
@@ -156,7 +154,7 @@ void MemCountedCache::CheckInputsAvailable(size_t idx,
         device_cache_.erase(it);
         device_cache_.insert(new_tensor_info);
       }
-    } else if(it_host != host_cache_.end()) {
+    } else if (it_host != host_cache_.end()) {
       //
       MS_EXCEPTION(RuntimeError) << "CopyToDevice Error: can't find kernel tensor in device_cache, memory not enough";
     }
@@ -234,8 +232,7 @@ void MemCountedCache::CleanExpiredDeviceTensors(size_t current_idx) {
 
     if (it->next_use_idx == current_idx && it->need_free) {
       auto src_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {GetDeviceNameByType(device::DeviceType::kAscend),
-         MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+        {device::DeviceType::kAscend, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
       MS_EXCEPTION_IF_NULL(src_ctx);
       auto src_addr = it->kernel_tensor->device_address();
       src_ctx->device_res_manager_->FreeMemory(src_addr.get());
