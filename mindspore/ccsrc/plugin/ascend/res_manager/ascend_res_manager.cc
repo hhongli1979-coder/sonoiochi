@@ -470,9 +470,12 @@ void AscendResManager::Destroy() {
 bool AscendResManager::IsEnableVmm() const { return AscendVmmAdapter::IsEnabled(); }
 
 bool AscendResManager::AllocateMemory(DeviceAddress *const &address, uint32_t stream_id) const {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kMemoryAlloc,
+                                     "AllocateMemory", false, false);
   MS_EXCEPTION_IF_NULL(address);
   MS_EXCEPTION_IF_NULL(mem_manager_);
 
+  MS_LOG(INFO) << "Call AllocateMemory for address: " << address->ToString();
   if (address->device_pointer()->ptr() != nullptr) {
     MS_LOG(ERROR) << "Memory leak detected in device address:" << address->ToString();
     return false;
