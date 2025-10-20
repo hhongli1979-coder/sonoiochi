@@ -22,7 +22,7 @@
 #include <algorithm>
 
 #include "mindspore/ccsrc/utils/ir_dump/anf_dump_utils.h"
-#include "include/backend/debug/data_dump/dump_utils.h"
+#include "tools/data_dump/dump_utils.h"
 #include "include/common/debug/common.h"
 #include "include/backend/debug/debugger/debugger.h"
 #include "ir/graph_utils.h"
@@ -31,7 +31,7 @@
 #include "ir/dtype/tensor_type.h"
 #include "utils/symbolic.h"
 #include "utils/trace_base.h"
-#include "include/backend/debug/data_dump/e2e_dump.h"
+#include "tools/data_dump/e2e_dump.h"
 #include "utils/file_utils.h"
 #include "utils/anf_utils.h"
 #include "tools/data_dump/debugger/debugger_utils.h"

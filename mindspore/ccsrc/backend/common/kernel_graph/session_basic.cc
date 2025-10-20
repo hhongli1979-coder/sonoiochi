@@ -54,9 +54,19 @@
 #ifdef ENABLE_DUMP_IR
 #include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #endif
+<<<<<<< HEAD
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "include/backend/debug/data_dump/e2e_dump.h"
+<<<<<<< HEAD
 #include "include/common/callback.h"
+=======
+#include "mindspore/ccsrc/tools/summary/summary.h"
+=======
+#include "tools/data_dump/dump_json_parser.h"
+#include "tools/data_dump/e2e_dump.h"
+#include "include/common/callback.h"
+>>>>>>> 85cc1587464 (refactor data_dump)
+>>>>>>> 234ed2acd21 (refactor data_dump)
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 
@@ -124,6 +134,12 @@ ParameterPtr ConstructRunOpParameter(const std::shared_ptr<KernelGraph> &graph, 
 }
 }  // namespace
 
+<<<<<<< HEAD
+=======
+<<<<<<< HEAD
+void SessionBasic::RegisterSummaryCallBackFunc() { debug::Summary::GetInstance().RegisterSummaryCallBackFunc(); }
+=======
+>>>>>>> 234ed2acd21 (refactor data_dump)
 void SessionBasic::RegisterSummaryCallBackFunc() {
   constexpr char kRegisterSummaryCallBackFunc[] = "RegisterSummaryCallBackFunc";
   static auto RegisterSummaryCallBackFunc_callback =
@@ -134,10 +150,20 @@ void SessionBasic::RegisterSummaryCallBackFunc() {
     MS_LOG(WARNING) << "Failed to get RegisterSummaryCallBackFunc, summary function may not work.";
   }
 }
+<<<<<<< HEAD
+=======
+>>>>>>> 85cc1587464 (refactor data_dump)
+>>>>>>> 234ed2acd21 (refactor data_dump)
 
 void SessionBasic::RecurseSetSummaryNodesForAllGraphs(KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Recurse set summary nodes for all graphs in graph: " << graph->graph_id() << " start";
+<<<<<<< HEAD
+=======
+<<<<<<< HEAD
+  debug::Summary::GetInstance().RecurseSetSummaryNodesForAllGraphs(graph);
+=======
+>>>>>>> 234ed2acd21 (refactor data_dump)
   constexpr char kRecurseSetSummaryNodesForAllGraphs[] = "RecurseSetSummaryNodesForAllGraphs";
   static auto RecurseSetSummaryNodesForAllGraphs_callback =
     callback::CommonCallback::GetInstance().GetCallback<void, KernelGraph *>(kRecurseSetSummaryNodesForAllGraphs);
@@ -146,10 +172,20 @@ void SessionBasic::RecurseSetSummaryNodesForAllGraphs(KernelGraph *graph) {
   } else {
     MS_LOG(WARNING) << "Failed to get RecurseSetSummaryNodesForAllGraphs, summary function may not work.";
   }
+<<<<<<< HEAD
+=======
+>>>>>>> 85cc1587464 (refactor data_dump)
+>>>>>>> 234ed2acd21 (refactor data_dump)
 }
 
 void SessionBasic::Summary(KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
+<<<<<<< HEAD
+=======
+<<<<<<< HEAD
+  debug::Summary::GetInstance().SummaryTensor(graph);
+=======
+>>>>>>> 234ed2acd21 (refactor data_dump)
   constexpr char kSummaryTensor[] = "SummaryTensor";
   static auto SummaryTensor_callback =
     callback::CommonCallback::GetInstance().GetCallback<void, KernelGraph *>(kSummaryTensor);
@@ -158,6 +194,10 @@ void SessionBasic::Summary(KernelGraph *graph) {
   } else {
     MS_LOG(WARNING) << "Failed to get SummaryTensor, summary function may not work.";
   }
+<<<<<<< HEAD
+=======
+>>>>>>> 85cc1587464 (refactor data_dump)
+>>>>>>> 234ed2acd21 (refactor data_dump)
 }
 
 void SessionBasic::CreateOutputNode(const CNodePtr &cnode, const std::shared_ptr<KernelGraph> &graph) const {
@@ -256,9 +296,36 @@ void SessionBasic::DumpGraphs(const std::vector<KernelGraphPtr> &graphs) const {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   bool save_graphs = context_ptr->CanDump(kIntroductory);
-  auto &json_parser = DumpJsonParser::GetInstance();
-  json_parser.Parse();
-  if (!save_graphs && !json_parser.e2e_dump_enabled() && !json_parser.async_dump_enabled()) {
+
+  constexpr char kParse[] = "Parse";
+  static auto Parse_callback = callback::CommonCallback::GetInstance().GetCallback<void>(kParse);
+  if (Parse_callback) {
+    Parse_callback();
+  } else {
+    MS_LOG(WARNING) << "Failed to get Parse, data dump function may not work.";
+  }
+
+  constexpr char ke2e_dump_enabled[] = "e2e_dump_enabled";
+  constexpr char kasync_dump_enabled[] = "async_dump_enabled";
+
+  static auto e2e_dump_enabled_callback = callback::CommonCallback::GetInstance().GetCallback<bool>(ke2e_dump_enabled);
+  bool e2e_dump_enabled_flag = false;
+  if (e2e_dump_enabled_callback) {
+    e2e_dump_enabled_flag = e2e_dump_enabled_callback();
+  } else {
+    MS_LOG(WARNING) << "Failed to get e2e_dump_enabled, data dump function may not work.";
+  }
+
+  static auto async_dump_enabled_callback =
+    callback::CommonCallback::GetInstance().GetCallback<bool>(kasync_dump_enabled);
+  bool async_dump_enabled_flag = false;
+  if (async_dump_enabled_callback) {
+    async_dump_enabled_flag = async_dump_enabled_callback();
+  } else {
+    MS_LOG(WARNING) << "Failed to get async_dump_enabled, data dump function may not work.";
+  }
+
+  if (!save_graphs && !e2e_dump_enabled_flag && !async_dump_enabled_flag) {
     return;
   }
   for (auto &graph : graphs) {
@@ -285,12 +352,24 @@ void SessionBasic::DumpGraphs(const std::vector<KernelGraphPtr> &graphs) const {
       rank_id = GetRankId();
     }
     std::string final_graph = "trace_code_graph_" + std::to_string(graph->graph_id());
-    if (json_parser.e2e_dump_enabled()) {
-      std::string root_dir = json_parser.path() + "/rank_" + std::to_string(rank_id);
+    if (e2e_dump_enabled_callback()) {
+      constexpr char kpath[] = "DumpJsonParserPath";
+      static auto path_callback = callback::CommonCallback::GetInstance().GetCallback<std::string>(kpath);
+      if (!path_callback) {
+        MS_LOG(WARNING) << "Failed to get json_parser.path(), data dump function may not work.";
+      }
+      std::string root_dir = path_callback() + "/rank_" + std::to_string(rank_id);
       MS_LOG(INFO) << "Dump graph and exeorder for graph: " << graph->graph_id()
                    << ", root_graph_id: " << graph->root_graph_id() << ", rank_id: " << rank_id;
       std::string target_dir = root_dir + "/graphs";
-      std::string cst_file_dir = GenerateDumpPath(graph->root_graph_id(), rank_id, true);
+
+      constexpr char kGenerateDumpPath[] = "GenerateDumpPath";
+      static auto GenerateDumpPath_callback =
+        callback::CommonCallback::GetInstance().GetCallback<std::string, uint32_t, uint32_t, bool>(kGenerateDumpPath);
+      if (!GenerateDumpPath_callback) {
+        MS_LOG(WARNING) << "Failed to get GenerateDumpPath, data dump function may not work.";
+      }
+      std::string cst_file_dir = GenerateDumpPath_callback(graph->root_graph_id(), rank_id, true);
       std::string ir_file_path = target_dir + "/" + "ms_output_" + final_graph + ".ir";
       DumpIRProtoWithSrcInfo(graph, final_graph, target_dir, kDebugWholeStack);
       if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {

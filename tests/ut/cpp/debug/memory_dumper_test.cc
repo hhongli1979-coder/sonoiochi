@@ -20,7 +20,8 @@
 #include "utils/system/file_system.h"
 #include "utils/system/env.h"
 #define private public
-#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "tools/data_dump/dump_json_parser.h"
+#include "include/common/callback.h"
 #undef private
 
 namespace mindspore {
@@ -38,7 +39,15 @@ TEST_F(TestMemoryDumper, test_DumpToFileAbsPath) {
 
   int ret;
   const std::string filename = "/tmp/dumpToFileTestFile";
-  ret = DumpJsonParser::DumpToFile(filename, data, len * sizeof(int), ShapeVector{10, 100}, kNumberTypeInt32);
+  constexpr char kDumpJsonParserDumpToFile[] = "DumpJsonParserDumpToFile";
+  static auto DumpJsonParserDumpToFile_callback =
+    callback::CommonCallback::GetInstance()
+      .GetCallback<bool, const std::string &, const void *, size_t, const ShapeVector &, TypeId>(kDumpToFile);
+  if (DumpJsonParserDumpToFile_callback) {
+    ret = DumpJsonParserDumpToFile_callback(filename, data, len * sizeof(int), ShapeVector{10, 100}, kNumberTypeInt32);
+  } else {
+    MS_LOG(WARNING) << "Fail to get DumpJsonParserDumpToFile, data dump function may not work.";
+  }
   ASSERT_EQ(ret, true);
 
   int fd = open((filename + ".npy").c_str(), O_RDONLY);
@@ -52,7 +61,7 @@ TEST_F(TestMemoryDumper, test_DumpToFileAbsPath) {
   ret = true;
   for (uint32_t i = 0; i < len; i++) {
     // Skip the size of npy header.
-    if (data[i] != readBack[i+header_size]) {
+    if (data[i] != readBack[i + header_size]) {
       ret = false;
       break;
     }
@@ -72,8 +81,16 @@ TEST_F(TestMemoryDumper, test_DumpToFileRelativePath) {
   }
 
   int ret;
-   const std::string filename = "../../dumpToFileTestFile";
-  ret = DumpJsonParser::DumpToFile(filename, data, len * sizeof(int), ShapeVector{100, 10}, kNumberTypeInt32);
+  const std::string filename = "../../dumpToFileTestFile";
+  constexpr char kDumpJsonParserDumpToFile[] = "DumpJsonParserDumpToFile";
+  static auto DumpJsonParserDumpToFile_callback =
+    callback::CommonCallback::GetInstance()
+      .GetCallback<bool, const std::string &, const void *, size_t, const ShapeVector &, TypeId>(kDumpToFile);
+  if (DumpJsonParserDumpToFile_callback) {
+    ret = DumpJsonParserDumpToFile_callback(filename, data, len * sizeof(int), ShapeVector{10, 100}, kNumberTypeInt32);
+  } else {
+    MS_LOG(WARNING) << "Fail to get DumpJsonParserDumpToFile, data dump function may not work.";
+  }
   ASSERT_EQ(ret, false);
 }
 
@@ -85,7 +102,16 @@ TEST_F(TestMemoryDumper, test_DumpToFileNotExistDir) {
   }
 
   const std::string filename = "./tmp/dumpToFileTestFile";
-  int ret = DumpJsonParser::DumpToFile(filename, data, len * sizeof(int), ShapeVector {1,}, kNumberTypeInt32);
+  int ret;
+  constexpr char kDumpToFile[] = "DumpToFile";
+  static auto DumpToFile_callback =
+    callback::CommonCallback::GetInstance()
+      .GetCallback<bool, const std::string &, const void *, size_t, const ShapeVector &, TypeId>(kDumpToFile);
+  if (DumpToFile_callback) {
+    ret = DumpToFile_callback(filename, data, len * sizeof(int), ShapeVector{10, 100}, kNumberTypeInt32);
+  } else {
+    MS_LOG(WARNING) << "Fail to get DumpToFile, data dump function may not work.";
+  }
   ASSERT_EQ(ret, true);
 
   int fd = open((filename + ".npy").c_str(), O_RDONLY);
@@ -97,7 +123,7 @@ TEST_F(TestMemoryDumper, test_DumpToFileNotExistDir) {
   ret = true;
   for (uint32_t i = 0; i < len; i++) {
     // Skip the size of npy header.
-    if (data[i] != readBack[i+1]) {
+    if (data[i] != readBack[i + 1]) {
       ret = false;
       break;
     }

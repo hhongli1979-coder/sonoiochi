@@ -30,6 +30,7 @@
 #include "frontend/expander/utils.h"
 #include "pynative/utils/pynative_execute.h"
 #include "pynative/forward/pyboost/converter.h"
+#include "include/common/callback.h"
 #include "include/common/utils/config_manager.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/backend/debug/execute_order_tracker/execute_order_tracker.h"
@@ -61,7 +62,7 @@
 #include "include/runtime/hardware_abstract/data_queue/data_queue_mgr.h"
 #include "frontend/jit/ps/pass_config.h"
 
-#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "tools/data_dump/dump_json_parser.h"
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #endif
@@ -226,7 +227,13 @@ void ClearSingleton() {
   session::SessionFactory::Get().Clear();
   ExecuteOrderTracker::GetInstance().Clear();
   OpPrimPyRegister::GetInstance().Clear();
-  DumpJsonParser::Finalize();
+  constexpr char kFinalize[] = "Finalize";
+  static auto Finalize_callback = callback::CommonCallback::GetInstance().GetCallback<void>(kFinalize);
+  if (Finalize_callback) {
+    Finalize_callback();
+  } else {
+    MS_LOG(WARNING) << "Failed to get Finalize, data dump function may not work.";
+  }
   CommManager::Clear();
   runtime::KernelCache::GetInstance().ClearBuffers();
 
