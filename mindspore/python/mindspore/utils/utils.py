@@ -108,8 +108,8 @@ def _parser_tft_and_thm_env():
                     all_config[key] = val
             continue
         all_config[key_v[0].strip()] = key_v[1].strip()
-    if all_config.get("ARF") == "1":
-        logger.warning(f"Disable hccl_watchdog and turn on TTP when using ARF.")
+    if all_config.get("ARF") == "1" or all_config.get("SHS") == "1":
+        logger.warning(f"Disable hccl_watchdog and turn on TTP when using ARF or SHS.")
         all_config["HCCL_WATCHDOG"] = "0"
         all_config["TTP"] = "1"
     if all_config.get("HCCL_STATUS_SAVE") == "1":

@@ -163,8 +163,8 @@ def _handle_exception_info(obj, uce_env, tft, e):
         set_is_arf(True)
         tft.tft_report_error(tft.ReportState.RS_PREREPAIR_FINISH.value)
     elif "STEP FINISH" in e_str:
-        logger.warning(f"uce wrapper caught step FINISH")
-        tft.tft_report_error(tft.ReportState.RS_NORMAL.value)
+        logger.warning(f"uce wrapper caught STEP FINISH")
+        tft.tft_report_error(tft.ReportState.RS_STEP_FINISH.value)
     else:
         logger.error("uce wrapper caught other RuntimeError, enter MindIO TTP process.", exc_info=True)
         tft.tft_report_error(tft.ReportState.RS_UNKNOWN.value)

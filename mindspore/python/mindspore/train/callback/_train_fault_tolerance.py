@@ -556,7 +556,6 @@ class TrainFaultTolerance(Callback):
                 _tft_handler.tft_notify_controller_prepare_action(action="hot switch",
                                                                   fault_ranks={4: 1, 5: 1, 6: 1, 7: 1})
         # pause train
-        self.tft.tft_pause_train(self.cur_step_num)
         envs = os.getenv("MS_ENABLE_TFT", "")
         if any([opt in envs for opt in ["TSP:1", "SHS:1"]]):
             logger.info("Go into tft_pause_train.")
