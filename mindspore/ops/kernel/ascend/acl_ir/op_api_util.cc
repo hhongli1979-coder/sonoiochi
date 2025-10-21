@@ -26,6 +26,7 @@
 #include "include/common/utils/utils.h"
 #include "include/runtime/utils/runtime_conf/runtime_env.h"
 #include "mindspore/ops/op_def/array_ops.h"
+#include "tools/error_handler/error_config.h"
 #include "utils/ms_context.h"
 #include "plugin/ascend/res_manager/symbol_interface/acl_base_symbol.h"
 #include "plugin/ascend/res_manager/symbol_interface/acl_compiler_symbol.h"
@@ -197,7 +198,7 @@ std::string OpApiUtil::GetCommName(const std::string &group) {
 }
 
 bool OpApiUtil::NeedRebuildWorkspaceSize(const std::string &group, const std::string &inner_name) {
-  if (!mindspore::UCEException::GetInstance().enable_arf()) {
+  if (!mindspore::tools::TftConfig::GetInstance()->IsEnableARF()) {
     return false;
   }
   return OpApiUtil::GetCommName(group) != inner_name;

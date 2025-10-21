@@ -15,6 +15,7 @@
  */
 
 #include "include/backend/distributed/collective/collective_manager.h"
+#include "tools/error_handler/error_handler.h"
 #if !defined(_WIN32) && !defined(_WIN64)
 #include <arpa/inet.h>
 #endif
@@ -905,7 +906,7 @@ bool CollectiveManager::ResumeHcclComm() {
     MS_LOG(EXCEPTION) << "Failed to resume comm group.";
   }
   MS_LOG(INFO) << "Resume hccl comm, and clear force stop state.";
-  UCEException::GetInstance().set_force_stop_flag(false);
+  mindspore::tools::ErrorHandler::GetInstance().SetForceStopFlag(false);
   return true;
 }
 

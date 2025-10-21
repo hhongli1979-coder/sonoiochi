@@ -29,6 +29,8 @@
 #include "kernel/ascend/acl_ir/op_api_convert.h"
 #include "kernel/ascend/acl_ir/op_api_cache.h"
 #include "kernel/ascend/acl_ir/op_api_util.h"
+#include "tools/error_handler/error_config.h"
+#include "tools/error_handler/error_handler.h"
 #include "plugin/ascend/res_manager/symbol_interface/acl_rt_symbol.h"
 #include "plugin/ascend/res_manager/symbol_interface/acl_symbol.h"
 #include "plugin/ascend/res_manager/symbol_interface/symbol_utils.h"
@@ -228,18 +230,19 @@ class ApiCachePool {
 };
 
 // check and throw only when enable uce.
-#define CHECK_AND_THROW_RECOVERABLE_ERROR(aclnn_api)                                                             \
-  do {                                                                                                           \
-    auto aclrt_get_last_error = mindspore::device::ascend::aclrtGetLastError_;                                   \
-    auto acl_get_recent_err_msg = mindspore::device::ascend::aclGetRecentErrMsg_;                                \
-    if ((mindspore::UCEException::IsEnableUCE() || mindspore::UCEException::IsEnableHCCE()) &&                   \
-        aclrt_get_last_error != nullptr) {                                                                       \
-      auto error_code = aclrt_get_last_error(ACL_RT_THREAD_LEVEL);                                               \
-      auto error_type = GetErrorType(error_code);                                                                \
-      mindspore::UCEException::GetInstance().ProcessApiUceError(                                                 \
-        mindspore::FuncInfo{FILE_NAME, __LINE__, __FUNCTION__, (aclnn_api)}, error_code, acl_get_recent_err_msg, \
-        error_type);                                                                                             \
-    }                                                                                                            \
+#define CHECK_AND_THROW_RECOVERABLE_ERROR(aclnn_api)                                            \
+  do {                                                                                          \
+    auto aclrt_get_last_error = mindspore::device::ascend::aclrtGetLastError_;                  \
+    auto acl_get_recent_err_msg = mindspore::device::ascend::aclGetRecentErrMsg_;               \
+    if ((mindspore::tools::TftConfig::GetInstance()->IsEnableUCE() ||                           \
+         mindspore::tools::TftConfig::GetInstance()->IsEnableHCCE()) &&                         \
+        aclrt_get_last_error != nullptr) {                                                      \
+      auto error_code = aclrt_get_last_error(ACL_RT_THREAD_LEVEL);                              \
+      auto error_type = GetErrorType(error_code);                                               \
+      mindspore::tools::ErrorHandler::GetInstance().ProcessApiError(                            \
+        mindspore::tools::FuncInfo{FILE_NAME, __LINE__, __FUNCTION__, (aclnn_api)}, error_code, \
+        acl_get_recent_err_msg, error_type);                                                    \
+    }                                                                                           \
   } while (false)
 
 // For custom op generate executor.
