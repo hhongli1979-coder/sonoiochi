@@ -81,7 +81,7 @@ protected:
     bool closed_ = false;
     int flags_ = 0;
     void* base_ptr_ = nullptr;
-}
+};
 using MapAllocatorPtr = std::shared_ptr<MapAllocator>;
 
 class AddressAllocator {
@@ -165,7 +165,7 @@ class DevicePointer {
 
   std::shared_ptr<MapAllocator> map_allocator() const { return map_allocator_; }
 
-  void set_map_allocator(std::shared_ptr<MapAllocator> map_allocator) const { map_allocator_ = map_allocator; }
+  void set_map_allocator(std::shared_ptr<MapAllocator> map_allocator) { map_allocator_ = map_allocator; }
 
  private:
   void *ptr_{nullptr};
@@ -294,7 +294,7 @@ class MS_CORE_API DeviceAddress {
 
   std::shared_ptr<AddressAllocator> allocator() const { return device_pointer_->allocator(); }
 
-  void set_map_allocator(std::shared_ptr<MapAllocator> map_allocator) const { device_pointer_->set_map_allocator(map_allocator); }
+  void set_map_allocator(std::shared_ptr<MapAllocator> map_allocator) { device_pointer_->set_map_allocator(map_allocator); }
 
   std::shared_ptr<MapAllocator> map_allocator() const { return device_pointer_->map_allocator(); }
 
