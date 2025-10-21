@@ -91,13 +91,8 @@ TensorPtr SavedTensor::UnWrapToTensor(const BackwardNodePtr &saved_for) {
     return data_;
   }
 
-  auto data = saved_tensor_hook_ ? saved_tensor_hook_->RunUnpackHook() : data_;
-  // Must create a new tensor here:
-  // Using the original `data` would introduce a cycle
-  // (data -> saved_for -> data), causing a circular reference
-  // and potential memory leak. Therefore, we use
-  // ShallowCopyAndDetachForTensor to break the cycle.
-  data = CommonUtils::ShallowCopyAndDetachForTensor(data);
+  auto data =
+    saved_tensor_hook_ ? CommonUtils::ShallowCopyAndDetachForTensor(saved_tensor_hook_->RunUnpackHook()) : data_;
   // recover
   auto auto_grad_meta_data = std::make_shared<AutoGradMetaData>(gn);
   auto_grad_meta_data->set_output_index(output_index_);
