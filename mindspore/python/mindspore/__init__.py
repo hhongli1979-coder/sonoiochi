@@ -64,3 +64,7 @@ __all__.extend(runtime.__all__)
 __all__.extend(graph.__all__)
 __all__.append("Profiler")
 __all__.append("frombuffer")
+
+from mindspore._c_expression import _init_module_extension
+
+_init_module_extension()
