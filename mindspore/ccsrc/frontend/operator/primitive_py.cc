@@ -49,7 +49,6 @@ std::map<HookType, std::string> hook_type_with_str = {
   {HookType::kCustomOpBprop, "CustomOpBprop"},
   {HookType::kCellCustomBprop, "CellCustomBprop"},
   {HookType::kHookBackwardOp, "HookBackwardOp"},
-  {HookType::kTensorHook, "TensorHook"},
   {HookType::kBackwardPreHook, "BackwardPreHook"},
   {HookType::kBackwardHook, "BackwardHook"},
   {HookType::kUnknown, "Unknown"},

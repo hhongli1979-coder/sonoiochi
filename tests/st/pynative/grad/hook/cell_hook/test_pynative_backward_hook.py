@@ -15,13 +15,14 @@
 import pytest
 import numpy as np
 import mindspore as ms
-from mindspore import nn, ops, Tensor, context
+from mindspore import nn, ops, Tensor, context, jit
 from mindspore.ops import GradOperation
 from mindspore.common import ParameterTuple
 from mindspore.common.api import _pynative_executor
 from mindspore._c_expression import CreationType
 from tests.mark_utils import arg_mark
-from tests.st.pynative.hook.common import assert_jit_net, assert_jit_grad_net_by_grad_op
+from tests.st.pynative.grad.hook.cell_hook.common import assert_jit_net, assert_jit_grad_net_by_grad_op
+
 
 def forward_pre_hook_fn_add(cell, inp):
     x = inp[0] + inp[0]
@@ -504,6 +505,7 @@ def test_pynative_backward_hook_pack_and_unpack():
     Description: Pack and Unpack error-prone case for PyNative hook function.
     Expectation: The calculation result is correct.
     """
+
     class UnpackAndPackNet(nn.Cell):
         def construct(self, x):
             return x
@@ -533,7 +535,7 @@ def test_pynative_backward_hook_pack_and_unpack():
           level_mark='level0',
           card_mark='onecard',
           essential_mark='essential')
-def test_pynative_backward_recompute():
+def test_pynative_backward_hook_recompute():
     """
     Feature: PyNative backward hook function.
     Description: Verify the correctness of backward hooks in recompute cell.
@@ -555,3 +557,112 @@ def test_pynative_backward_recompute():
     grad_op = GradOperation(get_all=True)
     grad_x = grad_op(net)(x)
     assert np.allclose(grad_x[0].asnumpy(), np.array([4.0, 8.0], dtype=np.float32), 0.000001, 0.000001)
+
+
+def cell_hook_function(cell, grad_input, grad_output):
+    print("grad input:", grad_input)
+    print("grad output:", grad_output)
+
+
+class GraphCellHook(nn.Cell):
+    def __init__(self):
+        super(GraphCellHook, self).__init__()
+        self.relu = nn.ReLU()
+        self.relu.register_backward_hook(cell_hook_function)
+
+    def construct(self, x):
+        x = x + x
+        x = x * x
+        x = self.relu(x)
+        return x
+
+
+class MsFuncCellHook(nn.Cell):
+    def __init__(self):
+        super(MsFuncCellHook, self).__init__()
+        self.relu = nn.ReLU()
+        self.relu.register_backward_hook(cell_hook_function)
+
+    @jit
+    def construct(self, x):
+        x = x + x
+        x = x * x
+        x = self.relu(x)
+        return x
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_cell_hook_forward():
+    input_x = Tensor(np.random.randn(2, 2).astype(np.float32))
+    context.set_context(mode=context.PYNATIVE_MODE)
+    net1 = MsFuncCellHook()
+    out1 = net1(input_x)
+    context.set_context(mode=context.GRAPH_MODE)
+    net2 = GraphCellHook()
+    out2 = net2(input_x)
+    assert np.allclose(out1.asnumpy(), out2.asnumpy(), 0.00001, 0.00001)
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_cell_hook_grad():
+    input_x = Tensor(np.random.randn(2, 2).astype(np.float32))
+    context.set_context(mode=context.PYNATIVE_MODE)
+    grad_op = GradOperation(get_all=True)
+    net1 = MsFuncCellHook()
+    grad_out1 = grad_op(net1)(input_x)
+    context.set_context(mode=context.GRAPH_MODE)
+    net2 = GraphCellHook()
+    grad_out2 = grad_op(net2)(input_x)
+    assert np.allclose(grad_out1[0].asnumpy(), grad_out2[0].asnumpy(), 0.00001, 0.00001)
+
+
+def backward_hook(cell, grad_input, grad_output):
+    """
+    print backward hook
+    """
+    print("input: ", grad_input)
+    print("outpt: ", grad_output)
+    return Tensor(np.array([2, 3, 4, 5])).astype(np.float32), Tensor(np.array([5, 6, 7, 8]).astype(np.float32))
+
+
+class HookNet(nn.Cell):
+    def __init__(self):
+        super(HookNet, self).__init__()
+        self.mul = nn.MatMul()
+        self.relu = nn.ReLU()
+        self.handle = self.mul.register_backward_hook(backward_hook)
+
+    def construct(self, x, y):
+        x = self.mul(x, y)
+        x = self.relu(x)
+        x = x + y
+        return x
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_backward_hook_normal():
+    """
+    Feature: Test hook grad feature
+    Description: test backward hook normal
+    Expectation: Success
+    """
+
+    context.set_context(mode=context.PYNATIVE_MODE)
+    input_x = Tensor(np.array([1, 2, 3, 4]).astype(np.float32))
+    input_y = Tensor(np.array([5, 6, 7, 8]).astype(np.float32))
+    net = HookNet()
+    for _ in range(5):
+        grad_op = GradOperation(get_all=True, get_by_list=False, sens_param=False)
+        grad = grad_op(net)(input_x, input_y)
+        assert_jit_grad_net_by_grad_op(grad_op, net, grad, False, input_x, input_y)
+    assert np.allclose(grad[0].asnumpy(), Tensor(np.array([2, 3, 4, 5])).astype(np.float32).asnumpy(), 0.001, 0.001)
+    assert np.allclose(grad[1].asnumpy(), Tensor(np.array([6, 7, 8, 9])).astype(np.float32).asnumpy(), 0.001, 0.001)

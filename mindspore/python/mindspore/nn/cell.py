@@ -2631,7 +2631,7 @@ class Cell(Cell_):
               `hook_fn` will be added at each run time of Cell object.
 
         Args:
-            hook_fn (function): Python function. Forward pre hook function.
+            hook_fn (Callable): Forward pre hook function.
             with_kwargs (bool, optional): Specifies whether hook_fn will be passed the kwargs given to the `construct`
                 function. Default: ``False`` .
 
@@ -2640,7 +2640,7 @@ class Cell(Cell_):
             `handle.remove()` .
 
         Raises:
-            TypeError: If the `hook_fn` is not a function of python.
+            TypeError: If the `hook_fn` is not callable.
 
         Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2760,7 +2760,7 @@ class Cell(Cell_):
               `hook_fn` will be added at each run time of Cell object.
 
         Args:
-            hook_fn (function): Python function. Forward hook function.
+            hook_fn (Callable): Forward hook function.
             with_kwargs (bool, optional): Specifies whether hook_fn will be passed the kwargs given to the `construct`
                 function. Default: ``False`` .
 
@@ -2803,8 +2803,6 @@ class Cell(Cell_):
             (Tensor(shape=[1], dtype=Float32, value= [ 2.00000000e+00]), Tensor(shape=[1], dtype=Float32,
             value= [ 2.00000000e+00]))
         """
-        if self.has_bprop:
-            return HookHandle()
         check_hook_fn(hook_fn)
         handle = HookHandle(self._forward_hook, extra_dict=self._forward_hook_with_kwargs)
         self._forward_hook[handle.handle_id] = hook_fn
@@ -2873,14 +2871,14 @@ class Cell(Cell_):
               object, a hook function will be added at each run time of Cell object.
 
         Args:
-            hook_fn (function): Python function. Backward pre hook function.
+            hook_fn (Callable): Backward pre hook function.
 
         Returns:
             A handle corresponding to the `hook_fn` . The handle can be used to remove the added `hook_fn` by calling
             `handle.remove()` .
 
         Raises:
-            TypeError: If the `hook_fn` is not a function of python.
+            TypeError: If the `hook_fn` is not callable.
 
         Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -3455,14 +3453,14 @@ class Cell(Cell_):
               a hook function will be added at each run time of Cell object.
 
         Args:
-            hook_fn (function): Python function. Backward hook function.
+            hook_fn (Callable): Backward hook function.
 
         Returns:
             A handle corresponding to the `hook_fn` . The handle can be used to remove the added `hook_fn` by calling
             `handle.remove()` .
 
         Raises:
-            TypeError: If the `hook_fn` is not a function of python.
+            TypeError: If the `hook_fn` is not callable.
 
         Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``

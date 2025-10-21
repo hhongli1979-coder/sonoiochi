@@ -52,8 +52,6 @@ enum class HookType {
   kCellCustomBprop,
   // HookBackward op
   kHookBackwardOp,
-  // TensorHook
-  kTensorHook,
   // Backward pre hook
   kBackwardPreHook,
   // Backward hook

@@ -27,8 +27,7 @@ init()
 
 
 def hook_fn(grad_out):
-    """改变梯度"""
-    print("hook_fn print grad_out:", grad_out, flush=True)  # 该梯度是传播到该tensor时，该tensor所对应的梯度
+    print("hook_fn print grad_out:", grad_out, flush=True)
     output, _ = reduce_scatter_tensor(grad_out, ops.ReduceOp.SUM)
     return output
 
