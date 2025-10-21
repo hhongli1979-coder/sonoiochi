@@ -16,11 +16,13 @@
 
 #include <utility>
 #include <vector>
+#include <Python.h>
 #include "pybind_api/ir/tensor/storage/storage_py.h"
 #include "include/common/utils/exception.h"
 #include "include/common/pybind_api/api_register.h"
 #include "plugin/cpu/map_allocator.h"
 #include "ir/device_address_maker.h"
+#include "utils/ms_utils_secure.h"
 
 namespace mindspore {
 static Py_ssize_t StoragePy_Length(StoragePy *self) {
@@ -173,18 +175,21 @@ static PyObject *StoragePy_shareFd(PyObject *self, PyObject *noargs) {
   HANDLE_MS_EXCEPTION
   StoragePy_assertNotNull(self);
   auto self_ = StoragePy_Unpack(self);
-  if(self_.map_allocator) {
+  int64_t nbytes = self_.NBytes();
+  auto map_allocator = self_.GetMapAllocator();
+  if(map_allocator) {
     // pass
     MS_LOG(WARNING) << "StoragePy_shareFd map_allocator exist.";
   } else {
-    
+    MS_LOG(WARNING) << "StoragePy_shareFd type_id:" << self_.GetTypeId();
+    MS_LOG(WARNING) << "StoragePy_shareFd shape:" << self_.GetShapeVector();
     std::string filename = NewShareMemoryHandle();
-    int64_t nbytes = self_->NBytes();
+    MS_LOG(WARNING) << "StoragePy_shareFd filename:" << filename;
+
     // auto* map_allocator = new MapAllocator(filename, true, -1, nbytes);
-    auto* map_allocator = std::make_shared<MapAllocator(filename, true, -1, nbytes);
-    MS_LOG(WARNING) << "StoragePy_shareFd type_id:" << self_->GetTypeId();
-    MS_LOG(WARNING) << "StoragePy_shareFd shape:" << self_->GetShapeVector();
-    auto device_address = DeviceAddressMaker(map_allocator->base_ptr_, self_->GetTypeId(), self_->GetShapeVector())
+    map_allocator = std::make_shared<MapAllocator>(filename, true, -1, nbytes);
+
+    auto device_address = DeviceAddressMaker(map_allocator->data(), self_.GetTypeId(), self_.GetShapeVector())
                           .set_maker(GetDeviceAddressMaker(device::DeviceType::kCPU))
                           .make_device_address();
     // TODO: shared_ptr, or unique_ptr ?
@@ -195,18 +200,19 @@ static PyObject *StoragePy_shareFd(PyObject *self, PyObject *noargs) {
       // copy data to share memory may take long time, so release gil
       pybind11::gil_scoped_release release_gil;
       // H2H copy
-      auto memcpy_ret = common::huge_memcpy(reinterpret_cast<uint8_t *>(map_allocator->base_ptr_), static_cast<size_t>(nbytes),
-                                            reinterpret_cast<uint8_t *>(self_->DataPtr()), static_cast<size_t>(nbytes));
+      auto memcpy_ret = common::huge_memcpy(reinterpret_cast<uint8_t *>(map_allocator->data()), static_cast<size_t>(nbytes),
+                                            reinterpret_cast<uint8_t *>(self_.DataPtr()), static_cast<size_t>(nbytes));
       if (memcpy_ret != EOK) {
         MS_LOG(EXCEPTION) << "memcpy failed!";
       }
     }
-    PyObject *tuple_ret = PyNew_Tuple(2);
-    PyTuple_SetItem(tuple_ret, 0, PyLong_FromLong(map_allocator->fd()));
-    PyTuple_SetItem(tuple_ret, 0, PyLong_FromLong(nbytes));
 
-    return tuple_ret;
   }
+  PyObject *tuple_ret = PyTuple_New(2);
+  PyTuple_SetItem(tuple_ret, 0, PyLong_FromLong(map_allocator->fd()));
+  PyTuple_SetItem(tuple_ret, 0, PyLong_FromLong(nbytes));
+
+  return tuple_ret;
 
   HANDLE_MS_EXCEPTION_END 
 }
@@ -225,8 +231,8 @@ static PyMethodDef StoragePy_methods[] = {
   {"nbytes", StoragePy_NBytes, METH_NOARGS, nullptr},
   {"size", StoragePy_NBytes, METH_NOARGS, nullptr},
   {"data_ptr", StoragePy_DataPtr, METH_NOARGS, nullptr},
-  {"_share_fd_cpu_", StoragePy_shareFd, META_NOARGS, nullptr},
-  {"_new_shared_fd_cpu", StoragePy_newSharedFd, METH_VARARGS | META_STATIC, nullptr},
+  {"_share_fd_cpu_", StoragePy_shareFd, METH_NOARGS, nullptr},
+  {"_new_shared_fd_cpu", StoragePy_newSharedFd, METH_VARARGS | METH_STATIC, nullptr},
   {nullptr}};
 
 void RegStorage(py::module *m) {
