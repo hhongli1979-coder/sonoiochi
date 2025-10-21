@@ -786,7 +786,7 @@ class LayerNorm(Cell):
 
 class LayerNormExt(Cell):
     r"""
-    Applies Layer Normalization over a mini-batch of inputs.
+    Layer normalization of the input mini-batch.
 
     Layer Normalization is widely used in recurrent neural networks. It applies
     normalization on a mini-batch of inputs for each single training case as described
@@ -818,20 +818,17 @@ class LayerNormExt(Cell):
         - **x** (Tensor) - The shape is :math:`(N, *)`, where :math:`*` is equal to normalized_shape.
 
     Outputs:
-        Tensor, the normalized and scaled offset tensor, has the same shape and data type as the `x`.
-
-    Raises:
-        TypeError: If `eps` is not a float.
+        - **output** (Tensor) - the normalized and scaled offset tensor, has the same shape and data type as the `x`.
 
     Supported Platforms:
         ``Ascend``
 
     Examples:
-        >>> import mindspore as ms
+        >>> import mindspore
         >>> import numpy as np
-        >>> x = ms.Tensor(np.ones([20, 5, 10, 10]), ms.float32)
+        >>> x = mindspore.tensor(np.ones([20, 5, 10, 10]), ms.float32)
         >>> shape1 = x.shape[1:]
-        >>> m = ms.nn.LayerNormExt(shape1)
+        >>> m = mindspore.nn.LayerNormExt(shape1)
         >>> output = m(x).shape
         >>> print(output)
         (20, 5, 10, 10)
