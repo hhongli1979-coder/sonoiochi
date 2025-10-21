@@ -21,45 +21,45 @@ namespace mindspore {
 namespace device {
 namespace cpu {
 
-std::string NewShareMemoryHandle();
+// std::string NewShareMemoryHandle();
 
-class MapAllocator{
-public:
-    MapAllocator(const std::string &name, bool create, int fd, size_t size);
+// class MapAllocator{
+// public:
+//     MapAllocator(const std::string &name, bool create, int fd, size_t size);
 
-    const char* filename() const {
-        return filename.c_str();
-    }
+//     const char* filename() const {
+//         return filename.c_str();
+//     }
 
-    int fd() const {
-        return fd_;
-    }
+//     int fd() const {
+//         return fd_;
+//     }
 
-    ptrdiff_t size() const {
-        return size_;
-    }
+//     ptrdiff_t size() const {
+//         return size_;
+//     }
 
-    virtual void* data() const {
-        return base_ptr_;
-    }
+//     virtual void* data() const {
+//         return base_ptr_;
+//     }
 
-    int flags() const {
-        return flags_;
-    }
+//     int flags() const {
+//         return flags_;
+//     }
 
-    virtual void close();
+//     virtual void close();
 
-    virtual ~MapAllocator();
+//     virtual ~MapAllocator();
 
-protected:
-    bool closed_ = false;
-    bool create_;
-    std::string filename_;
-    int flags_ = 0;
-    size_t size_;
-    int fd_ = -1;
-    void* base_ptr_ = nullptr;
-}
+// protected:
+//     bool closed_ = false;
+//     bool create_;
+//     std::string filename_;
+//     int flags_ = 0;
+//     size_t size_;
+//     int fd_ = -1;
+//     void* base_ptr_ = nullptr;
+// }
 
 }  // namespace cpu
 }  // namespace device

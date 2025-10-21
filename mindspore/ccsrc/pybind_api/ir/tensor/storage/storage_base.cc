@@ -149,4 +149,10 @@ ShapeVector StorageBase::GetShapeVector() const {
   return device_data_->GetShapeVector();
 }
 
+MapAllocatorPtr StorageBase::GetMapAllocator() const {
+  MS_EXCEPTION_IF_NULL(device_data_);
+  std::shared_ptr<MapAllocator> map_allocator = device_data_->map_allocator();
+  return map_allocator;
+}
+
 }  // namespace mindspore
