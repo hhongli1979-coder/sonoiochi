@@ -204,10 +204,9 @@ void UpdateNextEdges(const BackwardNodePtr &grad_node, const ValuePtrList &input
 void UpdateVersion(const tensor::TensorPtr &output);
 
 // Build func node for common op
-FuncBackwardNodePtr BuildFuncBackwardNode(const PrimitivePtr &prim,
-                                                        const expander::bprop::BpropBuilderFunc &func,
-                                                        const ValuePtrList &flatten_inputs,
-                                                        const OpGradInfoPtr &op_grad_info, size_t flatten_output_size);
+FuncBackwardNodePtr BuildFuncBackwardNode(const PrimitivePtr &prim, const expander::bprop::BpropBuilderFunc &func,
+                                          const ValuePtrList &flatten_inputs, const OpGradInfoPtr &op_grad_info,
+                                          size_t flatten_output_size);
 
 // Build custom backward node info like custom bprop cell.
 BackwardNodePtr BuildCustomBackwardNode(const PrimitivePtr &prim, const ValuePtrList &flatten_inputs,
