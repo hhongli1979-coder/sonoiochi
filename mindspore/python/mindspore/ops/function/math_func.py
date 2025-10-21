@@ -901,41 +901,35 @@ def float_power_ext(input, exponent):
         This is an experimental API that is subject to change or deletion.
 
     Note:
-        Unlike `ops.pow`, this function always uses double precision for calculations, while
-        the precision of `ops.pow` depends on type promotion.
-        Currently, this function does not support complex number calculations.
-        Since float64 calculations are significantly slower on ascend devices compared to other data
+        - Unlike `ops.pow`, this function always uses double precision for calculations, while the precision of `ops.pow` depends on type promotion.
+        - Currently, this function does not support complex number calculations.
+        - Since float64 calculations are significantly slower on ascend devices compared to other data
         types, it is strongly recommended to use this function only in scenarios where double precision
         is required and performance is not a priority. Otherwise, using `ops.pow` is a better choice.
 
     Args:
-        input (Union[Tensor, Number]): The first input is a tensor or a number.
-        exponent (Union[Tensor, Number]): The second input, if the first input is Tensor,
-            the second input can be Number or Tensor. Otherwise, it must be a Tensor.
+        input (Union[Tensor, Number]): The first input.
+        exponent (Union[Tensor, Number]): The second input. If the first input is Number, it should be a Tensor.
 
     Returns:
-        Tensor, the shape is the same as the one after broadcasting, the return value type
-        is mindspore.float64.
-
-    Raises:
-        TypeError: If neither `input` nor `exponent` is a Tensor.
-        TypeError: If the data type of `input` or `exponent` is neither a tensor nor a number,
-            or it contains complex numbers.
-        ValueError: If `input` and `exponent` have different shapes and cannot be broadcasted
-            to each other.
+        Tensor, with data type mindspore.float64.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore import Tensor, ops
-        >>> input = Tensor([1, 2, 3])
-        >>> ops.function.math_func.float_power_ext(input, 2)
-        Tensor(shape=[3], dtype=Float64, value= [ 1.00000000e+00,  4.00000000e+00,  9.00000000e+00])
+        >>> import mindspore
+        >>> # case 1: When exponent is scalar:
+        >>> input = mindspore.tensor([-1.5, 0., 2.])
+        >>> output = mindspore.ops.function.math_func.float_power_ext(input, 2)
+        >>> print(output)
+        [2.25 0.   4.  ]
         >>>
-        >>> exp = Tensor([2, -3, -4])
-        >>> ops.function.math_func.float_power_ext(input, exp)
-        Tensor(shape=[3], dtype=Float64, value= [ 1.00000000e+00,  1.25000000e-01,  1.23456790e-02])
+        >>> # case 2: When exponent is a tensor:
+        >>> exponent = mindspore.tensor([0, 1, 2])
+        >>> output = mindspore.ops.function.math_func.float_power_ext(input, exponent)
+        >>> print(output)
+        [1. 0. 4.]
     """
     if not (isinstance(input, Tensor) or isinstance(exponent, Tensor)):
         raise TypeError("At least one of the types of inputs must be tensor, " +
@@ -1769,7 +1763,7 @@ def pow_ext(input, exponent):
     """
     Calculates the `exponent` power of each element in `input`.
 
-    When `exponent` is a Tensor, the shapes of `input` and `exponent` must be broadcastable.
+    When `exponent` is a tensor, the shapes of `input` and `exponent` must be broadcastable.
 
     .. math::
 
@@ -1779,37 +1773,25 @@ def pow_ext(input, exponent):
         This is an experimental API that is subject to change or deletion.
 
     Args:
-        input (Union[Tensor, Number]): The first input is a Number or a tensor whose data type is
-            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_ or
-            `bool <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_.
-        exponent (Union[Tensor, Number]): The second input is a Number or a tensor whose data type is
-            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_ or
-            `bool <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_.
+        input (Union[Tensor, Number]): The first input.
+        exponent (Union[Tensor, Number]): The second input.
 
     Returns:
-        Tensor, the shape is the same as the one after broadcasting,
-        and the data type is the one with higher precision or higher digits among the two inputs.
-
-    Raises:
-        TypeError: If types of `input` and `exponent` are bool.
-        TypeError: The `input` is tensor and of type int or bool, while the `exponent` is negative int.
+        Tensor
 
     Supported Platforms:
         ``Ascend``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> input = Tensor(np.array([1.0, 2.0, 4.0]), mindspore.float32)
-        >>> exponent = 3.0
-        >>> output = ops.pow(input, exponent)
+        >>> input = mindspore.tensor([1.0, 2.0, 4.0], mindspore.float32)
+        >>> output = mindspore.ops.pow_ext(input, exponent=3.0)
         >>> print(output)
         [ 1.  8. 64.]
         >>>
-        >>> input = Tensor(np.array([1.0, 2.0, 4.0]), mindspore.float32)
-        >>> exponent = Tensor(np.array([2.0, 4.0, 3.0]), mindspore.float32)
-        >>> output = ops.pow(input, exponent)
+        >>> input = mindspore.tensor([1.0, 2.0, 4.0], mindspore.float32)
+        >>> exponent = mindspore.tensor([2.0, 4.0, 3.0], mindspore.float32)
+        >>> output = mindspore.ops.pow_ext(input, exponent)
         >>> print(output)
         [ 1. 16. 64.]
     """
@@ -1901,38 +1883,34 @@ def bitwise_and(input, other):
 
 def bitwise_and_ext(input, other):
     r"""
-    Returns bitwise `and` of two tensors element-wise.
+    Compute the bitwise AND of two input tensors.
 
     .. math::
 
         out_i = input_{i} \wedge other_{i}
 
     Note:
-        Args of `input` and `other` comply with the implicit type conversion rules to
-        make the data types consistent.
-        If they have different data types, the lower precision data type will be converted to
-        the relatively highest precision data type.
+        The `input` and `other` arguments support implicit type conversion and type promotion.
 
     Args:
-        input (Tensor): The input tensor.
-        other (Tensor, Number.number): The input tensor or scalar. It has the same shape
-            with `input` or its shape is able to broadcast with `input`.
+        input (Tensor): The first input tensor.
+        other (Tensor, Number.number): The second input tensor or scalar.
 
     Returns:
-        Tensor, the shape is the same as the one after broadcasting, and the data type is same as `input`.
+        Tensor
 
     Supported Platforms:
         ``Ascend``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> input = Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mindspore.int16)
-        >>> other = Tensor(np.array([0, 1, 1, -1, -1, 2, 3]), mindspore.int16)
-        >>> output = ops.bitwise_and_ext(input, other)
-        >>> print(output)
-        [ 0  0  1 -1  1  0  1]
+        >>> input = mindspore.tensor([-1, -2, 3])
+        >>> other = mindspore.tensor([1, 0, 3])
+        >>> mindspore.ops.bitwise_and_ext(input, other)
+        Tensor(shape=[3], dtype=Int64, value= [1, 0, 3])
+        >>> # Same as calling via the | operator:
+        >>> input & other
+        Tensor(shape=[3], dtype=Int64, value= [1, 0, 3])
     """
     if not isinstance(other, Tensor):
         return bitwise_and_scalar_(input, other)
@@ -1970,38 +1948,34 @@ def bitwise_or(input, other):
 
 def bitwise_or_ext(input, other):
     r"""
-    Returns bitwise `or` of two tensors element-wise.
+    Compute the bitwise OR of two input tensors.
 
     .. math::
 
         out_i = input_{i} \mid other_{i}
 
     Note:
-        Args of `input` and `other` comply with the implicit type conversion rules to
-        make the data types consistent.
-        If they have different data types, the lower precision data type will be converted to
-        the relatively highest precision data type.
+        The `input` and `other` arguments support implicit type conversion and type promotion.
 
     Args:
-        input (Tensor): The input tensor.
-        other (Tensor, Number.number): The input tensor or scalar. It has the same shape
-            with `input` or its shape is able to broadcast with `input`.
+        input (Tensor): The first input tensor.
+        other (Tensor, Number.number): The second input tensor or scalar.
 
     Returns:
-        Tensor, the shape is the same as the one after broadcasting, and the data type is same as `input`.
+        Tensor
 
     Supported Platforms:
         ``Ascend``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> input = Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mindspore.int16)
-        >>> other = Tensor(np.array([0, 1, 1, -1, -1, 2, 3]), mindspore.int16)
-        >>> output = ops.bitwise_or_ext(input, other)
-        >>> print(output)
-        [ 0  1  1 -1 -1  3  3]
+        >>> input = mindspore.tensor([-1, -2, 3])
+        >>> other = mindspore.tensor([1, 0, 3])
+        >>> mindspore.ops.bitwise_or_ext(input, other)
+        Tensor(shape=[3], dtype=Int64, value= [-1, -2,  3])
+        >>> # Same as calling via the | operator:
+        >>> input | other
+        Tensor(shape=[3], dtype=Int64, value= [-1, -2,  3])
     """
     if not isinstance(other, Tensor):
         return bitwise_or_scalar_(input, other)
@@ -2039,38 +2013,34 @@ def bitwise_xor(input, other):
 
 def bitwise_xor_ext(input, other):
     r"""
-    Returns bitwise `xor` of two tensors element-wise.
+    Return bitwise `xor` of two tensors element-wise.
 
     .. math::
 
         out_i = input_{i} \oplus other_{i}
 
     Note:
-        Args of `input` and `other` comply with the implicit type conversion rules to
-        make the data types consistent.
-        If they have different data types, the lower precision data type will be converted to
-        the relatively highest precision data type.
+        The arguments `input` and `other` support implicit type conversion and type promotion.
 
     Args:
-        input (Tensor): The input tensor.
-        other (Tensor, Number.number): The input tensor or scalar. It has the same shape
-            with `input` or its shape is able to broadcast with `input`.
+        input (Tensor): The first input tensor.
+        other (Tensor): The second input tensor.
 
     Returns:
-        Tensor, the shape is the same as the one after broadcasting, and the data type is same as `input`.
+        Tensor
 
     Supported Platforms:
         ``Ascend``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> input = Tensor(np.array([0, 0, 1, -1, 1, 1, 1]), mindspore.int16)
-        >>> other = Tensor(np.array([0, 1, 1, -1, -1, 2, 3]), mindspore.int16)
-        >>> output = ops.bitwise_xor_ext(input, other)
-        >>> print(output)
-        [ 0  1  0  0 -2  3  2]
+        >>> input = mindspore.tensor([-1, -2, 3])
+        >>> other = mindspore.tensor([1, 0, 3])
+        >>> mindspore.ops.bitwise_xor_ext(input, other)
+        Tensor(shape=[3], dtype=Int64, value= [-2, -2,  0])
+        >>> # Same as calling via the ^ operator:
+        >>> input ^ other
+        Tensor(shape=[3], dtype=Int64, value= [-2, -2,  0])
     """
     if not isinstance(other, Tensor):
         return bitwise_xor_scalar_(input, other)
@@ -4859,45 +4829,40 @@ def addmv(input, mat, vec, *, beta=1, alpha=1):
 
 def addmv_ext(input, mat, vec, *, beta=1, alpha=1):
     r"""
-    Performs a matrix-vector product of `mat` and `vec`, and add the input vector `input` to the final result.
-
-    If `mat` is a tensor of size :math:`(N, M)` , `vec` is a 1-D tensor of size :math:`M` , then `input` must be
-    broadcastable with a 1-D tensor of size :math:`N` . In this case, `output` is a 1-D Tensor of size :math:`N` .
+    Multiply the matrix `mat` and vector `vec` , and then add the result to the `input` .
 
     .. math::
         output = \beta input + \alpha (mat @ vec)
+    
+    .. note::
+        - If `mat` is a :math:`(N, M)` tensor, `vec` is a 1-D tensor of size :math:`M`, then `input` must
+          be broadcastable with a 1-D tensor of size :math:`N`, `out` will be a 1-D tensor of size :math:`N`.
+        - If `beta` is 0, `input` will be ignored.
 
     .. warning::
         This is an experimental API that is subject to change or deletion.
 
     Args:
-        input (Tensor): Vector to be added.
-        mat (Tensor): The first tensor needs to be multiplied.
-        vec (Tensor): The second tensor needs to be multiplied.
+        input (Tensor): The input tensor.
+        mat (Tensor): The matrix tensor to be multiplied.
+        vec (Tensor): The vector tensor to be multiplied.
 
     Keyword Args:
-        beta (Union[float, int], optional): Coefficient of `input`. Default: ``1``.
-        alpha (Union[float, int], optional): Coefficient of :math:`mat @ vec` . Default: ``1``.
+        beta (Union[float, int], optional): Scale factor for `input`. Default ``1``.
+        alpha (Union[float, int], optional): Scale factor for ( `mat` @ `vec` ). Default ``1``.
 
     Returns:
-        Tensor, with a shape of :math:`(N,)` , and its dtype is the same as `input`.
-
-    Raises:
-        TypeError: If dtype of `input`, `mat` or `vec` is not tensor.
-        TypeError: If dtypes of `mat` and `vec` are not the same.
-        ValueError: If `mat` is not a 2-D tensor.
-        ValueError: If `vec` is not a 1-D tensor.
+        Tensor
 
     Supported Platforms:
         ``Ascend``
 
     Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor, mint
-        >>> input = Tensor(np.array([2., 3.]).astype(np.float32))
-        >>> mat = Tensor(np.array([[2., 5., 3.], [4., 2., 2.]]).astype(np.float32))
-        >>> vec = Tensor(np.array([3., 2., 4.]).astype(np.float32))
-        >>> output = mint.addmv(input, mat, vec)
+        >>> import mindspore
+        >>> input = mindspore.tensor([2., 3.])
+        >>> mat = mindspore.tensor([[2., 5., 3.], [4., 2., 2.]])
+        >>> vec = mindspore.tensor([3., 2., 4.])
+        >>> output = mindspore.mint.addmv_ext(input, mat, vec)
         >>> print(output)
         [30. 27.]
     """
@@ -5818,43 +5783,58 @@ def diff_ext(input, n=1, dim=-1, prepend=None, append=None):
     r"""
     Computes the n-th forward difference along the given dimension.
 
-    The first-order differences are given by :math:`out[i] = input[i+1] - input[i]`. Higher-order differences are
-    calculated by using `diff` recursively.
+    The first-order differences are given by :math:`out[i] = input[i+1] - input[i]`. 
+    Higher-order differences are calculated by using :func:`mindspore.mint.diff` recursively.
 
     .. warning::
         This is an experimental API that is subject to change or deletion.
 
     Args:
-        input (Tensor): the tensor to compute the differences on.
-        n (int, optional): the number of times to recursively compute the difference.
-            Default: ``1`` .
-        dim (int, optional): the dimension to compute the difference along.
-            Default is the last dimension. Default: ``0`` .
-        prepend (Tensor, optional): values to prepend or append to `input` along `dim`
-            before computing the difference. Their dimensions must be equivalent to that of input,
-            and their shapes must match input's shape except on `dim`. Default: ``None`` .
-        append (Tensor, optional): values to prepend or append to `input` along `dim`
-            before computing the difference. Their dimensions must be equivalent to that of input,
-            and their shapes must match input's shape except on `dim`. Default: ``None`` .
+        input (Tensor): The input tensor.
+        n (int, optional): The number of times to compute the difference.
+            Default ``1`` .
+        dim (int, optional): The dimension to compute the difference along.
+            Default ``-1`` .
+        prepend (Tensor, optional): Values to prepend to `input` along `dim`
+            before performing the difference. Their dimensions must be equivalent to that of input,
+            and their shapes must match input's shape except on `dim`. Default ``None`` .
+        append (Tensor, optional): values to prepend to `input` along `dim`
+            before performing the difference. Their dimensions must be equivalent to that of input,
+            and their shapes must match input's shape except on `dim`. Default ``None`` .
 
     Returns:
-        Tensor, the result of n-th forward difference computation.
-
-    Raises:
-        TypeError: If `input` is not a tensor.
-        TypeError: If `n` is not a scalar or scalar tensor.
-        TypeError: If `dim` is not a scalar or scalar tensor.
-        TypeError: If `input` type is complex64, complex128, float64, int16.
+        Tensor, the n-th differences of input. The shape of the output is the same as `input`
+        except along `dim` where the size is reduced by `n`. The type of the output
+        is the same as `input`.
 
     Supported Platforms:
         ``Ascend``
 
     Examples:
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor([1, 3, -1, 0, 4])
-        >>> out = ops.diff_ext(x)
-        >>> print(out.asnumpy())
-        [ 2 -4  1  4]
+        >>> import mindspore
+        >>> input = mindspore.tensor([1, 3, 2])
+        >>> # case 1: By default, compute the first-order differences along dim -1.
+        >>> mindspore.ops.diff_ext(input)
+        Tensor(shape=[2], dtype=Int64, value= [ 2, -1])
+        >>>
+        >>> # case 2: When argument prepend is setting:
+        >>> n = mindspore.tensor([4, 5])
+        >>> mindspore.ops.diff_ext(input, prepend=n)
+        Tensor(shape=[4], dtype=Int64, value= [ 1, -4,  2, -1])
+        >>>
+        >>> # case 3: When argument append is setting:
+        >>> mindspore.ops.diff_ext(input, append=n)
+        Tensor(shape=[4], dtype=Int64, value= [ 2, -1,  2,  1])
+        >>>
+        >>> # case 4: When input is 2-D dimensional tensor, compute forward difference along different dim.
+        >>> input = mindspore.tensor([[1, 2, 3], [3, 4, 5]])
+        >>> mindspore.ops.diff_ext(input, dim=0)
+        Tensor(shape=[1, 3], dtype=Int64, value=
+        [[2, 2, 2]])
+        >>> mindspore.ops.diff_ext(input, dim=1)
+        Tensor(shape=[2, 2], dtype=Int64, value=
+        [[1, 1],
+         [1, 1]])
     """
     _diff_check(input, n, dim)
 
@@ -12079,41 +12059,39 @@ def mul_ext(input, other):
 
     Note:
         - When the two inputs have different shapes, they must be able to broadcast to a common shape.
-        - The two inputs comply with the implicit type conversion rules to make the data types
-          consistent.
+        - The two inputs support implicit type conversion
 
     Args:
-        input (Union[Tensor, number.Number, bool]): The first input is a number.Number or
-            a bool or a tensor whose data type is
-            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_ or
-            `bool <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_.
-        other (Union[Tensor, number.Number, bool]): The second input, is a number.Number or
-            a bool or a tensor whose data type is
-            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_ or
-            `bool <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_.
+        input (Union[Tensor, number.Number, bool]): The first input.
+        other (Union[Tensor, number.Number, bool]): The second input.
 
     Returns:
-        Tensor, the shape is the same as the one after broadcasting,
-        and the data type is the one with higher precision or higher digits among the two inputs.
-
-    Raises:
-        TypeError: If the type of `input`, `other` is not one of the following: Tensor, number.Number, bool.
+        Tensor
 
     Supported Platforms:
         ``Ascend``
 
     Examples:
-        >>> import numpy as np
         >>> import mindspore
-        >>> from mindspore import Tensor
-        >>> from mindspore import ops
-        >>> x = Tensor(np.array([2, 6, 9]).astype(np.int32))
-        >>> y = Tensor(np.array([4, 5, 6]).astype(np.float32))
-        >>> output = ops.mul_ext(x, y)
+        >>> # case 1: The shape of two inputs are different
+        >>> x = mindspore.tensor([1.0, 2.0, 3.0], mindspore.float32)
+        >>> output = mindspore.ops.mul_ext(x, 100)
         >>> print(output)
-        [8. 30. 54.]
-        >>> # the data type of x is int32, the data type of y is float32,
-        >>> # and the output is the data format of higher precision float32.
+        [100. 200. 300.]
+        >>>
+        >>> # case 2: The shape of two inputs are the same
+        >>> x = mindspore.tensor([1.0, 2.0, 3.0], mindspore.float32)
+        >>> y = mindspore.tensor([4.0, 5.0, 6.0], mindspore.float32)
+        >>> output = mindspore.ops.mul_ext(x, y)
+        >>> print(output)
+        [ 4. 10. 18.]
+        >>>
+        >>> # case 3: The data type of two inputs are different
+        >>> x = mindspore.tensor([1, 2, 3], mindspore.float32)
+        >>> y = mindspore.tensor([4, 5, 6], mindspore.int32)
+        >>> output = mindspore.ops.mul_ext(x, y)
+        >>> print(output)
+        [ 4. 10. 18.]
         >>> print(output.dtype)
         Float32
     """

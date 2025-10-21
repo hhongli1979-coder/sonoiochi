@@ -12,8 +12,7 @@ div:
         - When the two inputs have different shapes, they must be able to broadcast to a common shape.
         - The two inputs can not be bool type at the same time,
           [True, Tensor(True), Tensor(np.array([True]))] are all considered bool type.
-        - The two inputs comply with the implicit type conversion rules to make the data types
-          consistent.
+        - The two inputs support implicit type conversion.
 
     Args:
         input (Union[Tensor, Number, bool]): The dividend.
@@ -23,30 +22,35 @@ div:
         rounding_mode (str, optional): Type of rounding applied to the result. Default: ``None`` .
             Three types are defined as,
 
-            - None: Default behavior, which is the same as true division in Python or `true_divide` in NumPy.
+            - None: The same as true division in Python or `true_divide` in NumPy.
 
-            - "floor": Rounds the division of the inputs down, which is the same as floor division in Python
+            - "floor": Rounds the results of the division down, which is the same as floor division in Python
               or `floor_divide` in NumPy.
 
-            - "trunc": Rounds the division of the inputs towards zero, which is the same as C-style integer division.
+            - "trunc": Rounds the results of division towards zero, which is the same as C-style integer division.
 
     Returns:
-        Tensor, the shape is the same as the one after broadcasting,
-        and the data type is the one with higher precision or higher digits among the two inputs.
-
-    Raises:
-        TypeError: If `input` and `other` is not one of the following: Tensor, Number, bool.
-        ValueError: If `rounding_mode` value is not None, "floor" or "trunc".
+        Tensor
 
     Supported Platforms:
         ``Ascend``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, mint
-        >>> x = Tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)
-        >>> y = Tensor(np.array([4.0, 5.0, 6.0]), mindspore.float32)
-        >>> output = mint.div(x, y)
+        >>> input = mindspore.tensor([[-0.3711, -1.9353, -0.4605, -0.2917],
+        ...                           [ 0.1815, -1.0111,  0.9805, -1.5923],
+        ...                           [ 0.1062,  1.4581,  0.7759, -1.2344],
+        ...                           [-0.1830, -0.0313,  1.1908, -1.4757]])
+        >>> other = mindspore.tensor([ 0.8032,  0.2930, -0.8113, -0.2308])
+        >>> output = mindspore.mint.div(input, other)
         >>> print(output)
-        [0.25 0.4 0.5]
+        [[-0.4620269  -6.605119    0.5676076   1.2638649 ]
+         [ 0.22597112 -3.4508533  -1.2085541   6.899047  ]
+         [ 0.13222112  4.97645    -0.95636636  5.348354  ]
+         [-0.22783864 -0.10682594 -1.4677677   6.3938475 ]]
+        >>> output = mindspore.mint.div(input, other, rounding_mode='floor')
+        >>> print(output)
+        [[-1. -7.  0.  1.]
+         [ 0. -4. -2.  6.]
+         [ 0.  4. -1.  5.]
+         [-1. -1. -2.  6.]]

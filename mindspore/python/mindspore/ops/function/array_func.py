@@ -516,25 +516,21 @@ def reverse(x, axis):
 
 def ravel(input):
     """
-    Expand the multidimensional Tensor into 1D along the 0 axis direction.
+    Expand the multidimensional tensor into 1D along the 0 axis direction.
 
     Args:
-        input (Tensor): A tensor to be flattened.
+        input (Tensor): The input tensor.
 
     Returns:
-        Tensor, a 1-D tensor, containing the same elements of the input.
-
-    Raises:
-        TypeError: If argument `input` is not Tensor.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.array([[0, 1], [2, 1]]).astype(np.float32))
-        >>> output = ops.ravel(x)
+        >>> import minsdpore
+        >>> x = mindspore.tensor([[0, 1], [2, 1]], mindspore.float32)
+        >>> output = mindspore.ops.ravel(x)
         >>> print(output)
         [0. 1. 2. 1.]
         >>> print(output.shape)

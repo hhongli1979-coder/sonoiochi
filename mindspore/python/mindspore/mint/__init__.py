@@ -1249,23 +1249,18 @@ def sqrt(input):
         out_{i} = \sqrt{input_{i}}
 
     Args:
-        input (Tensor): The input tensor with a dtype of number.Number.
+        input (Tensor): The input tensor.
 
     Returns:
-        Tensor, has the same shape as the `input`.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, mint
-        >>> input = Tensor(np.array([1.0, 4.0, 9.0]), mindspore.float32)
-        >>> output = mint.sqrt(input)
+        >>> x = mindspore.tensor([1.0, 4.0, 9.0], mindspore.float32)
+        >>> output = mindspore.mint.sqrt(x)
         >>> print(output)
         [1. 2. 3.]
     """

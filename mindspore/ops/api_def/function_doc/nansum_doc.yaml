@@ -9,42 +9,37 @@ nansum:
         This is an experimental API that is subject to change or deletion.
 
     Args:
-        input (Tensor): The input Tensor.
+        input (Tensor): The input tensor.
         dim (Union[int, tuple(int)], optional): The dimensions to sum.
-            Dim must be in the range [-rank(input), rank(input)). Default: ``None``, which indicates the sum of all
+            Dim must be in the range [-rank(input), rank(input)). Default ``None``, which indicates the sum of all
             elements in a tensor.
-        keepdim (bool, optional): Whether the output Tensor keeps dimensions or not. Default: ``False``, indicating that no dimension is kept.
+        keepdim (bool, optional): Whether the output tensor keeps dimensions or not. Default ``False``, indicating that no dimension is kept.
 
     Keyword Args:
-        dtype (:class:`mindspore.dtype`, optional): The dtype of output Tensor. Default: ``None``.
+        dtype (:class:`mindspore.dtype`, optional): The dtype of output Tensor. Default ``None``.
 
     Returns:
-        Tensor, the sum of input `input` in the given dimension dim, treating NaNs as zero.
-
-        - If dim is None, keepdim is False,
-          the output is a 0-D Tensor representing the sum of all elements in the input Tensor.
-        - If dim is int, set as 2, and keepdim is False,
-          the shape of output is :math:`(input_1, input_3, ..., input_R)`.
-        - If dim is tuple(int) or list(int), set as (2, 3), and keepdim is False,
-          the shape of output is :math:`(input_1, input_4, ..., input_R)`.
-
-    Raises:
-        TypeError: If `input` is not Tensor.
-        TypeError: If `keepdim` is not a bool.
-        TypeError: If the dtype of `input` or `dtype` is complex type.
-        ValueError: If `dim` is not in [-rank(input), rank(input)).
+        Tensor
 
     Supported Platforms:
         ``Ascend``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, mint
-        >>> x = Tensor(np.array([[float("nan"), 2, 3], [1, 2, float("nan")]]), mindspore.float32)
-        >>> output1 = mint.nansum(x, dim=0, keepdim=False, dtype=mindspore.float32)
-        >>> output2 = mint.nansum(x, dim=0, keepdim=True, dtype=mindspore.float32)
+        >>> x = mindspore.tensor([[float("nan"), 2, 3], [1, float("nan"), 3], [1, 2, float("nan")]], mindspore.float32)
+        >>> # case1: dim is None, keepdims is False,
+        >>> output1 = mindspore.mint.nansum(x, dim=None, dtype=mindspore.float32)
         >>> print(output1)
-        [1. 4. 3.]
+        12.0
+        >>> # case2: dim is int, set as 0, and keepdims is False
+        >>> output2 = mindspore.mint.nansum(x, dim=0, dtype=mindspore.float32)
         >>> print(output2)
-        [[1. 4. 3.]]
+        [2. 4. 6.]
+        >>> # case3: dim is int, set as 0, and keepdims is False
+        >>> output3 = mindspore.mint.nansum(x, dim=0, keepdims=True, dtype=mindspore.float32)
+        >>> print(output3)
+        [[2. 4. 6.]]
+        >>> # case4: dim is tuple(int) or list(int), set as (0, 1), and keepdims is False
+        >>> output4 = mindspore.mint.nansum(x, dim=(0, 1), dtype=mindspore.float32)
+        >>> print(output4)
+        12.0

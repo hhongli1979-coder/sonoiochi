@@ -8,27 +8,17 @@ mv:
             This is an experimental API that is subject to change or deletion.
 
         Args:
-            input (Tensor): The input matrix which shape is :math:`(N,M)` and the rank must be 2-D.
-            vec (Tensor): The input vector which shape is :math:`(M,)` and the rank is 1-D.
+            input (Tensor): Input matrix.
+            vec (Tensor): Input vector.
 
         Returns:
-            Tensor, the shape is :math:`(N,)`.
-
-        Raises:
-            TypeError: If `input` or `vec` is not a tensor.
-            TypeError: If the dtype of `input` or `vec` is not float16 or float32.
-            TypeError: If the dtypes of `input` and `vec` are different.
-            ValueError: If the `input` is not a 2-D tensor or the `vec` is not a 1-D tensor.
+            Tensor
 
         Supported Platforms:
             ``Ascend``
 
         Examples:
             >>> import mindspore
-            >>> import numpy as np
-            >>> from mindspore import Tensor, ops
-            >>> input = Tensor(np.array([[3., 4.], [1., 6.], [1., 3.]]).astype(np.float32))
-            >>> vec = Tensor(np.array([1., 2.]).astype(np.float32))
-            >>> output = ops.auto_generate.mv(input, vec)
+            >>> output = mindspore.ops.mv(mindspore.tensor([[3., 4.], [1., 6.], [1., 3.]]), mindspore.tensor([1., 2.]))
             >>> print(output)
             [11. 13. 7.]
