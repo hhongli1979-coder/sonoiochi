@@ -27,7 +27,7 @@ namespace kernel {
 namespace pyboost {
 tensor::TensorPtr MultinomialExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_tensor,
                                                 const Int64ImmPtr &num_samples, const BoolImmPtr &replacement,
-                                                const TensorPtr &seed, const TensorPtr &offset);
+                                                const Int64ImmPtr &seed, const Int64ImmPtr &offset);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

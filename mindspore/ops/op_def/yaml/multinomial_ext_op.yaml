@@ -9,9 +9,9 @@ multinomial_ext:
         replacement:
             dtype: bool
         seed:
-            dtype: tensor
+            dtype: int
         offset:
-            dtype: tensor
+            dtype: int
     returns:
         output: 
             dtype: tensor

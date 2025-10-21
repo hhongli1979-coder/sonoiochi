@@ -26,13 +26,14 @@ namespace kernel {
 namespace pyboost {
 tensor::TensorPtr NormalFloatFloatAscendCustomize(const std::shared_ptr<OpRunner> &op, const ScalarPtr &mean_float,
                                                   const ScalarPtr &std_float, const ValueTuplePtr &size,
-                                                  const TensorPtr &seed, const TensorPtr &offset) {
+                                                  const Int64ImmPtr &seed, const Int64ImmPtr &offset) {
   MS_LOG(DEBUG) << "NormalFloatFloat call start";
   OpRunner::InferOpOutput(op, mean_float, std_float, size, seed, offset);
   // ValueTuple to std::vector
   auto mean_imm = GetScalarCastValue<float>("NormalFloatFloat", mean_float);
   auto std_imm = GetScalarCastValue<float>("NormalFloatFloat", std_float);
-  auto [seed_imm, offset_imm] = UpdateGeneratorState(seed, offset);
+  auto seed_imm = GetValueWithCheck<int64_t>(seed);
+  auto offset_imm = GetValueWithCheck<int64_t>(offset);
 
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 

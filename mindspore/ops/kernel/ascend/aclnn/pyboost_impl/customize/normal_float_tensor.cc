@@ -25,13 +25,14 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 tensor::TensorPtr NormalFloatTensorAscendCustomize(const std::shared_ptr<OpRunner> &op, const ScalarPtr &mean_float,
-                                                   const TensorPtr &std_tensor, const TensorPtr &seed,
-                                                   const TensorPtr &offset) {
+                                                   const TensorPtr &std_tensor, const Int64ImmPtr &seed,
+                                                   const Int64ImmPtr &offset) {
   MS_LOG(DEBUG) << "NormalFloatTensor call start";
   OpRunner::InferOpOutput(op, mean_float, std_tensor, seed, offset);
   // ValueTuple to std::vector
   auto mean_imm = GetScalarCastValue<float>("NormalFloatTensor", mean_float);
-  auto [seed_imm, offset_imm] = UpdateGeneratorState(seed, offset);
+  auto seed_imm = GetValueWithCheck<int64_t>(seed);
+  auto offset_imm = GetValueWithCheck<int64_t>(offset);
 
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), std_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());

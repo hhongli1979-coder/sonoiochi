@@ -47,14 +47,6 @@ static std::unordered_map<int64_t, std::vector<TypePtr>> kGeneratorInputFormat{
   {INITIAL_SEED, {ParamType, ParamType}},            // seed, offset
 };
 }  // namespace
-ShapeArray GeneratorFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
-  return {{1}, {1}, {sizeof(param_type) * 2}};
-}
-
-TypePtrList GeneratorFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
-  return {ParamType, ParamType, StateType};
-}
-
 int32_t GeneratorFuncImpl::CheckValidation(const PrimitivePtr &primitive,
                                            const std::vector<AbstractBasePtr> &input_args) const {
   int64_t cmd = GetCmd(input_args[kCmdIndex]->GetValue());
@@ -79,7 +71,7 @@ int32_t GeneratorFuncImpl::CheckValidation(const PrimitivePtr &primitive,
 
 BaseShapePtr GeneratorFuncImpl::InferShape(const PrimitivePtr &primitive,
                                            const std::vector<AbstractBasePtr> &input_args) const {
-  ShapeArray infer_shapes = {{1}, {1}, {sizeof(param_type) * 2}};
+  ShapeArray infer_shapes = {{}, {}, {sizeof(param_type) * 2}};
   std::vector<abstract::BaseShapePtr> infer_shape_ptrs(infer_shapes.size());
   std::transform(infer_shapes.begin(), infer_shapes.end(), infer_shape_ptrs.begin(),
                  [](ShapeVector &v) { return std::make_shared<abstract::Shape>(v); });
@@ -90,6 +82,4 @@ TypePtr GeneratorFuncImpl::InferType(const PrimitivePtr &prim, const std::vector
   const TypePtrList infer_types = {ParamType, ParamType, StateType};
   return std::make_shared<Tuple>(infer_types);
 }
-
-REGISTER_SIMPLE_INFER(kNameGenerator, GeneratorFuncImpl)
 }  // namespace mindspore::ops

@@ -25,11 +25,12 @@ namespace kernel {
 namespace pyboost {
 tensor::TensorPtr MultinomialExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_tensor,
                                                 const Int64ImmPtr &num_samples, const BoolImmPtr &replacement,
-                                                const TensorPtr &seed, const TensorPtr &offset) {
+                                                const Int64ImmPtr &seed, const Int64ImmPtr &offset) {
   MS_LOG(DEBUG) << op->primitive()->name() << " call start";
   OpRunner::InferOpOutput(op, input_tensor, num_samples, replacement, seed, offset);
 
-  auto [seed_imm, offset_imm] = UpdateGeneratorState(seed, offset);
+  auto seed_imm = GetValueWithCheck<int64_t>(seed);
+  auto offset_imm = GetValueWithCheck<int64_t>(offset);
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 

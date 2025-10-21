@@ -12,10 +12,10 @@ inplace_random:
             type_cast: Tensor
             default: None
         seed:
-            dtype: tensor
+            dtype: int
             default: 0
         offset:
-            dtype: tensor
+            dtype: int
             default: 0
     args_signature:
         rw_write: input

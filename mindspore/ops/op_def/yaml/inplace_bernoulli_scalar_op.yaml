@@ -7,9 +7,9 @@ inplace_bernoulli_scalar:
             dtype: float
             type_cast: int, bool
         seed:
-            dtype: tensor
+            dtype: int
         offset:
-            dtype: tensor
+            dtype: int
     args_signature:
         rw_write: input
     returns:

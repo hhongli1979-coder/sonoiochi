@@ -5,9 +5,9 @@ randperm_ext:
             dtype: int
             type_cast: Tensor
         seed:
-            dtype: tensor
+            dtype: int
         offset:
-            dtype: tensor
+            dtype: int
         dtype:
             dtype: TypeId
             default: mstype.int64

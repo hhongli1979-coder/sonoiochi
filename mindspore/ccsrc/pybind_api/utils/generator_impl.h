@@ -15,7 +15,7 @@
  */
 
 #include "ir/tensor.h"
-#include "include/common/pybind_api/api_register.h"
+#include "include/utils/pybind_api/api_register.h"
 #include "infer/ops_func_impl/generator.h"
 
 #ifndef MINDSPORE_CCSRC_PYBINDAPI_UTILS_GENERATOR_IMPL_H_

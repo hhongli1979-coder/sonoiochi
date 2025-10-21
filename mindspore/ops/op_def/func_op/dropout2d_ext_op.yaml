@@ -11,9 +11,9 @@ dropout2d_ext:
         inplace:
             dtype: bool
         seed:
-            dtype: tensor
+            dtype: int
         offset:
-            dtype: tensor
+            dtype: int
     returns:
         output:
             dtype: tensor

@@ -26,8 +26,8 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 tensor::TensorPtr InplaceBernoulliTensorAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &input,
-                                                        const TensorPtr &p, const TensorPtr &seed,
-                                                        const TensorPtr &offset);
+                                                        const TensorPtr &p, const Int64ImmPtr &seed,
+                                                        const Int64ImmPtr &offset);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

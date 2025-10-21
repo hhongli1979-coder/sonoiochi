@@ -26,8 +26,8 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 tensor::TensorPtr NormalFloatTensorAscendCustomize(const std::shared_ptr<OpRunner> &op, const ScalarPtr &mean_float,
-                                                   const TensorPtr &std_tensor, const TensorPtr &seed,
-                                                   const TensorPtr &offset);
+                                                   const TensorPtr &std_tensor, const Int64ImmPtr &seed,
+                                                   const Int64ImmPtr &offset);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

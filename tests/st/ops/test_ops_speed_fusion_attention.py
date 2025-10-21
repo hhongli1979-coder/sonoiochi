@@ -333,9 +333,7 @@ def speed_fusion_attention_case2():
     np.testing.assert_allclose(out[1].asnumpy(), softmax_max, rtol=1e-4)
     np.testing.assert_allclose(out[2].asnumpy(), softmax_sum, rtol=1e-4)
     assert out[3].shape == (0,)
-    assert out[4] == Tensor(10, dtype=ms.int64)
-    assert out[5] == Tensor(0, dtype=ms.int64)
-    assert out[6] == Tensor(32, dtype=ms.int64)
+    assert out[4] == Tensor(32, dtype=ms.int64)
 
 
 def speed_fusion_attention_case3():
@@ -429,9 +427,7 @@ def speed_fusion_attention_case3():
     np.testing.assert_allclose(out[1].asnumpy(), softmax_max, rtol=1e-4)
     np.testing.assert_allclose(out[2].asnumpy(), softmax_sum, rtol=1e-4)
     assert out[3].shape == (0,)
-    assert out[4] == Tensor(10, dtype=ms.int64)
-    assert out[5] == Tensor(0, dtype=ms.int64)
-    assert out[6] == Tensor(32, dtype=ms.int64)
+    assert out[4] == Tensor(32, dtype=ms.int64)
 
 
 def speed_fusion_attention_case4():
@@ -522,7 +518,7 @@ def speed_fusion_attention_case4():
     np.testing.assert_allclose(out[1].asnumpy(), softmax_max, rtol=1e-4)
     np.testing.assert_allclose(out[2].asnumpy(), softmax_sum, rtol=1e-4)
     assert out[3].shape == (0,)
-    assert out[6] == Tensor(32, dtype=ms.int64)
+    assert out[4] == Tensor(32, dtype=ms.int64)
 
 
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])

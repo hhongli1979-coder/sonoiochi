@@ -17,10 +17,11 @@
 #include "pybind_api/utils/generator_impl.h"
 #include <random>
 #include <memory>
+#include <cstring>
 #include "ir/tensor.h"
-#include "include/common/utils/tensor_py.h"
+#include "include/utils/tensor_py.h"
 #include "utils/core_op_utils.h"
-#include "runtime/pipeline/pipeline.h"
+#include "include/runtime/pipeline/pipeline.h"
 #include "infer/ops_func_impl/generator.h"
 
 namespace mindspore {
@@ -55,24 +56,24 @@ GeneratorImpl::GeneratorImpl(const py::handle &seed_param, const py::handle &off
 }
 
 py::object GeneratorImpl::output() const {
-  return py::make_tuple(tensor::PackTensorToPyObject(seed_), tensor::PackTensorToPyObject(offset_), tensor::PackTensorToPyObject(state_));
+  return py::make_tuple(*seed_data_, *offset_data_, tensor::PackTensorToPyObject(state_));
 }
 
 py::object GeneratorImpl::set_state(const py::handle &state) {
   auto new_state_tensor = tensor::ConvertToTensor(state);
   TensorCheck(new_state_tensor, StateTypeId, sizeof(param_type) * 2, "State");
+  new_state_tensor = new_state_tensor->cpu();
   auto new_state_data = static_cast<state_type *>(new_state_tensor->data_c());
   runtime::Pipeline::Get().WaitAll();
-  *seed_data_ = *reinterpret_cast<param_type *>(new_state_data);
-  *offset_data_ = *reinterpret_cast<param_type *>(new_state_data + sizeof(param_type));
-  *state_data_ = *new_state_data;
+  std::memcpy(seed_data_, new_state_data, sizeof(param_type));
+  std::memcpy(offset_data_, new_state_data + sizeof(param_type), sizeof(param_type));
   return output();
 }
 
 py::object GeneratorImpl::get_state() const {
   runtime::Pipeline::Get().WaitAll();
-  *reinterpret_cast<param_type *>(state_data_) = *seed_data_;
-  *reinterpret_cast<param_type *>(state_data_ + sizeof(param_type)) = *offset_data_;
+  std::memcpy(state_data_, seed_data_, sizeof(param_type));
+  std::memcpy(state_data_ + sizeof(param_type), offset_data_, sizeof(param_type));
   return output();
 }
 
@@ -88,12 +89,10 @@ py::object GeneratorImpl::step(const py::handle &step_py) {
   TensorCheck(step_tensor, ParamTypeId, 1, "Step");
   auto step_val = *static_cast<param_type *>(step_tensor->cpu()->data_c());
 
-  auto old_offset = std::make_shared<tensor::Tensor>(ParamTypeId, ShapeVector({1}))->cpu();
-  auto old_offset_data = static_cast<param_type*>(old_offset->data_c());
+  auto old_offset = *offset_data_;
   runtime::Pipeline::Get().WaitAll();
-  *old_offset_data = *offset_data_;
   *offset_data_ += step_val;
-  return py::make_tuple(tensor::PackTensorToPyObject(seed_), tensor::PackTensorToPyObject(old_offset), tensor::PackTensorToPyObject(state_));
+  return py::make_tuple(*seed_data_, old_offset, tensor::PackTensorToPyObject(state_));
 }
 
 py::object GeneratorImpl::manual_seed(const py::handle &seed) {

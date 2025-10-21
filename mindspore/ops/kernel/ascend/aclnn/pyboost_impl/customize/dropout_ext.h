@@ -26,7 +26,7 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 tensor::TensorPtr DropoutExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &input,
-                                            const FP32ImmPtr &p, const TensorPtr &seed, const TensorPtr &offset);
+                                            const FP32ImmPtr &p, const Int64ImmPtr &seed, const Int64ImmPtr &offset);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
