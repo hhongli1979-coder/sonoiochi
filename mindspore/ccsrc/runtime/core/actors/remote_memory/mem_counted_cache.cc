@@ -234,8 +234,10 @@ void MemCountedCache::CleanExpiredDeviceTensors(size_t current_idx) {
       auto src_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
         {device::DeviceType::kAscend, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
       MS_EXCEPTION_IF_NULL(src_ctx);
-      auto src_addr = it->kernel_tensor->device_address();
-      src_ctx->device_res_manager_->FreeMemory(src_addr.get());
+      MS_LOG(ERROR) << "Clean expired data: " << it->kernel_tensor;
+      // TODO: do not free memory directly
+      // auto src_addr = it->kernel_tensor->device_address();
+      // src_ctx->device_res_manager_->FreeMemory(src_addr.get());
       it = device_cache_.erase(it);
     } else {
       ++it;

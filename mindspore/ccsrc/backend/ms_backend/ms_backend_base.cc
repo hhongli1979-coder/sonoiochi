@@ -308,6 +308,9 @@ bool HasAbstractRefOutput(const abstract::AbstractBasePtr &abs) {
 }
 
 bool IsNodeValid(const AnfNodePtr &node) {
+  if (common::GetEnv("MS_DEV_DISABLE_REMOTE_MEM_SLIDE") != "1") {
+    return false;
+  }
   if (node == nullptr) {
     return false;
   } else if (common::AnfAlgo::IsNodeOutputDynamicShape(node)) {

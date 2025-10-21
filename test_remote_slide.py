@@ -58,3 +58,22 @@ def test_remote_slide2():
     x = Tensor(np.ones([90, 90, 200, 300]), ms.float32)
     out = func(x, Tensor(2))
     print(out)
+
+
+# MakeTuple
+def test_remote_slide3():
+    @ms.jit
+    def func(x):
+        y = 2 * x
+        z = y + y
+        t = x + x
+        w = x * x
+        m = x - 2
+        n = y + 5
+        q = y - 1
+        s = ms.mutable((m, q))
+        v = z + w + n + s[0] + s[1] + t
+        return v
+
+    x = Tensor(np.ones([90, 90, 200, 400]), ms.float32)
+    print(func(x))

@@ -102,7 +102,7 @@ void MemUseAnalyzer::InitGraphInfo(SuperKernelActor *super_actor, const device::
         continue;
       }
       // TODO: use multi times, need remove repeat user idx
-      kernel_actor_info_[real_input].second.emplace(i);
+      iter->second.second.emplace(i);
     }
     for (const auto &real_output : kernel_actor->output_kernel_tensors()) {
       if (real_output == nullptr) {
@@ -128,6 +128,10 @@ void MemUseAnalyzer::InitGraphInfo(SuperKernelActor *super_actor, const device::
 
 void MemUseAnalyzer::LaunchTaskBefore(KernelRunner *kernel_actor, const device::DeviceContext *device_context) {
   MS_LOG(ERROR) << "Start launch task before: " << kernel_actor->kernel()->DebugString();
+  if (kernel_actor->output_kernel_tensors().empty()) {
+    MS_LOG(ERROR) << "kernel_actor->output_kernel_tensors() empty.";
+    return;
+  }
   KernelTensorPtr real_output = kernel_actor->output_kernel_tensors()[0];
   auto idx = kernel_actor_info_[real_output].first;
   auto kernel_user_info = GetKernelTensorUserInfo(kernel_actor);
@@ -145,6 +149,9 @@ void MemUseAnalyzer::LaunchTaskAfter(KernelRunner *kernel_actor, const device::D
   MS_LOG(ERROR) << "Start launch task after: " << kernel_actor->kernel()->DebugString();
   auto cnode = kernel_actor->kernel();
   auto stream_id = kernel_actor->get_stream();
+  if (kernel_actor->output_kernel_tensors().empty()) {
+    return;
+  }
   KernelTensorPtr real_output = kernel_actor->output_kernel_tensors()[0];
   auto idx = kernel_actor_info_[real_output].first;
   auto kernel_users_info = GetKernelTensorUserInfo(kernel_actor, true, true);
