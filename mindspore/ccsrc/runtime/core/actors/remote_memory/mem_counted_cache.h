@@ -27,11 +27,7 @@ namespace mindspore {
 namespace runtime {
 using namespace mindspore::kernel;
 
-enum class TensorStatus {
-  kReady,
-  kCopyingToDevice,
-  kCopyingToHost
-};
+enum class TensorStatus { kReady, kCopyingToDevice, kCopyingToHost };
 
 struct TensorInfo {
   KernelTensorPtr kernel_tensor;
@@ -99,7 +95,7 @@ class MemCountedCache {
   size_t GetAvailableMemSize();
 
   void CleanExpiredDeviceTensors(size_t current_idx);
-  void InsertNewTensorsToDevice(const std::vector<std::pair<KernelTensorPtr, size_t>> &kernel_tensors_info);
+  void InsertNewTensorsToDevice(size_t idx, const std::vector<std::pair<KernelTensorPtr, size_t>> &kernel_tensors_info);
   KernelTensorPtrPairList LoadAllWithinHorizon(size_t current_idx, size_t horizon, uint32_t stream_id,
                                                const device::DeviceContext *device_context);
   KernelTensorPtrPairList OffloadAndPrefetchTensors(size_t current_idx, size_t horizon, uint32_t stream_id,

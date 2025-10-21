@@ -157,6 +157,14 @@ void MemCountedCache::CheckInputsAvailable(size_t idx,
     } else if (it_host != host_cache_.end()) {
       //
       MS_EXCEPTION(RuntimeError) << "CopyToDevice Error: can't find kernel tensor in device_cache, memory not enough";
+    } else {
+      // Todo insert to device
+      TensorInfo new_info(kernel_tensor, next_use_idx, false, TensorStatus::kReady);
+      if (next_use_idx == SIZE_MAX) {
+        new_info.next_use_idx = idx;
+        new_info.need_free = true;
+      }
+      device_cache_.insert(new_info);
     }
   }
   MS_LOG(ERROR) << "***************CheckInputsAvailable end***************";
@@ -245,9 +253,13 @@ void MemCountedCache::CleanExpiredDeviceTensors(size_t current_idx) {
 }
 
 void MemCountedCache::InsertNewTensorsToDevice(
-  const std::vector<std::pair<KernelTensorPtr, size_t>> &kernel_tensors_info) {
+  size_t idx, const std::vector<std::pair<KernelTensorPtr, size_t>> &kernel_tensors_info) {
   for (auto &kernel_tensor_info : kernel_tensors_info) {
     TensorInfo info(kernel_tensor_info.first, kernel_tensor_info.second, false, TensorStatus::kReady);
+    if (kernel_tensor_info.second == SIZE_MAX) {
+      info.next_use_idx = idx;
+      info.need_free = true;
+    }
     device_cache_.insert(info);
   }
 }
@@ -354,8 +366,8 @@ KernelTensorPtrPairList MemCountedCache::ProcessOutput(
     MS_LOG(ERROR) << oo.first;
   }
   MS_LOG(ERROR) << "***************print output end***************";
+  InsertNewTensorsToDevice(idx, kernel_tensors_info);
   CleanExpiredDeviceTensors(idx);
-  InsertNewTensorsToDevice(kernel_tensors_info);
   MS_LOG(ERROR) << "***************Print device cache begin***************";
   PrintCache(device_cache_);
   MS_LOG(ERROR) << "***************Print device cache end***************";
