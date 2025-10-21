@@ -138,4 +138,15 @@ std::string StorageBase::device() const {
   MS_EXCEPTION_IF_NULL(device_data_);
   return device::GetDeviceNameByType(device_data_->GetDeviceType());
 }
+
+TypeId StorageBase::GetTypeId() const {
+  MS_EXCEPTION_IF_NULL(device_data_);
+  return device_data_->type_id();
+}
+
+ShapeVector StorageBase::GetShapeVector() const {
+  MS_EXCEPTION_IF_NULL(device_data_);
+  return device_data_->GetShapeVector();
+}
+
 }  // namespace mindspore
