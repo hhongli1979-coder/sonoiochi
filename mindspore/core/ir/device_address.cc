@@ -131,7 +131,6 @@ std::string NewShareMemoryHandle() {
   return handle;
 }
 
-
 MapAllocator::MapAllocator(const std::string &name, bool create, int fd, size_t size)
     : filename_(name), create_(create), fd_(fd), size_(size) {
   if (filename_.empty()) {
@@ -184,10 +183,10 @@ MapAllocator::MapAllocator(const std::string &name, bool create, int fd, size_t 
 }
 
 MapAllocator::~MapAllocator() {
-    Close();
+    close();
 }
 
-void MapAllocator::Close() {
+void MapAllocator::close() {
   if (base_ptr_ != nullptr) {
     if (munmap(base_ptr_, size_) != 0) {
       MS_EXCEPTION(RuntimeError) << "MapAllocator munmap failed.";
