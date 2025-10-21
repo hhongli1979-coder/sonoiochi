@@ -16,6 +16,16 @@
 
 #include "device_address/device_address.h"
 #include <complex>
+#include <atomic>
+#include <cerrno>
+#include <random>
+
+#if !defined(_WIN32) && !defined(_WIN64)
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#endif
+
 #include "ir/format_utils.h"
 #include "utils/ms_context.h"
 #include "device_address/convert_tensor_utils.h"
@@ -108,6 +118,106 @@ bool AsyncCopy(const DeviceAddressPtr &dst_device_address, const DeviceAddressPt
   return g_async_copy_func[static_cast<int>(device::DeviceType::kGPU)](dst_device_address, src_device_address,
                                                                        stream_id, keep_host, src_ext, dst_ext);
 }
+
+std::string NewShareMemoryHandle() {
+  static std::atomic<uint64_t> counter{0};
+  static std::random_device rd;
+  std::string handle = "/mindspore_";
+  handle += std::to_string(getpid());
+  handle += "_";
+  handle += std::to_string(rd());
+  handle += "_";
+  handle += std::to_string(counter.fetch_add(1, std::memory_order_relaxed));
+  return handle;
+}
+
+MapAllocator::MapAllocator(const std::string &name, bool create, int fd, size_t size)
+    : filename_(name), create_(create), fd_(fd), size_(size) {
+#if defined(_WIN32) || defined(_WIN64)
+  MS_EXCEPTION(RuntimeError) << "MapAllocator don't support Win32 or Win64 platform.";
+#else
+  if (create_ && filename_.empty()) {
+    MS_EXCEPTION(RuntimeError) << "MapAllocator: when create is true, filename_ can not be empty.";
+  }
+
+  if (!create_ && fd_ < 0) {
+    MS_EXCEPTION(RuntimeError) << "MapAllocator: fd must be non-negative when create is false, but got: " << fd_;
+  }
+
+  if (size_ == 0) {
+    MS_EXCEPTION(RuntimeError) << "MapAllocator: size must be a positive integer, but got: " << size_;
+  }
+
+  if (create_) {
+    mode_t mode = 0600;
+    if ((fd_ = shm_open(filename_.c_str(), O_RDWR | O_CREAT | O_EXCL, mode)) == -1) {
+      MS_EXCEPTION(RuntimeError) << "MapAllocator: shm_open failed with errno: " << errno;
+    }
+  }
+
+  struct stat file_stat{};
+  if (fstat(fd_, &file_stat) == -1) {
+    errno_t fstat_errno = errno;
+    if (create) {
+      ::close(fd_);
+    }
+    MS_EXCEPTION(RuntimeError) << "MapAllocator: fstat failed with errno: " << fstat_errno;
+  }
+
+  if (size_ > static_cast<size_t>(file_stat.st_size)) {
+    MS_LOG(INFO) << "MapAllocator: size_:" << size_ << ", file_stat.st_size:" << static_cast<size_t>(file_stat.st_size);
+    if (ftruncate(fd_, static_cast<off_t>(size_)) == -1) {
+      MS_EXCEPTION(RuntimeError) << "MapAllocator: ftruncate failed with errno: " << errno;
+    }
+  }
+
+  if ((base_ptr_ = mmap(nullptr, size_, PROT_READ | PROT_WRITE, MAP_SHARED, fd_, 0)) == MAP_FAILED) {
+    base_ptr_ = nullptr;
+    MS_EXCEPTION(RuntimeError) << "MapAllocator: mmap failed with errno: " << errno;
+  }
+
+  if (create_) {
+    if (shm_unlink(filename_.c_str()) == -1) {
+      MS_EXCEPTION(RuntimeError) << "MapAllocator: shm_unlink failed with errno: " + std::to_string(errno);
+    }
+    MS_LOG(INFO) << "MapAllocator: " << filename_ << " has been created, fd: " << fd_ << ", size: " << size_;
+  } else {
+    MS_LOG(INFO) << "Attach to shared memory " << filename_ << ", fd: " << fd_ << ", size: " << size_;
+  }
+#endif
+}
+
+MapAllocator::~MapAllocator() {
+  MS_LOG(INFO) << "MapAllocator deconstructor enter.filename:" << filename_;
+  close();
+}
+
+void MapAllocator::close() {
+  if (closed_) {
+    MS_LOG(INFO) << "MapAllocator has been closed.filename:" << filename_;
+    return;
+  }
+  closed_ = true;
+#if defined(_WIN32) || defined(_WIN64)
+  MS_EXCEPTION(RuntimeError) << "MapAllocator.close() don't support Win32 or Win64 platform.";
+#else
+  if (base_ptr_ != nullptr) {
+    if (munmap(base_ptr_, size_) != 0) {
+      MS_EXCEPTION(RuntimeError) << "MapAllocator munmap failed.";
+    }
+    base_ptr_ = nullptr;
+  }
+
+  if (fd_ >= 0) {
+    if (::close(fd_) != 0) {
+      MS_EXCEPTION(RuntimeError) << "MapAllocator close fd failed.";
+    }
+    fd_ = -1;
+  }
+#endif
+  MS_LOG(INFO) << "MapAllocator filename:" << filename_ << " closed successfully.";
+}
+
 namespace device {
 DevicePtrDeleterMakerFunc g_deleter_func[static_cast<int>(device::DeviceType::kDeviceEnd)];
 void SetDevicePtrDeleterMaker(device::DeviceType device_type, DevicePtrDeleterMakerFunc &&func) {

@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_PYBIND_API_IR_TENSOR_STORAGE_STORAGE_H
 #define MINDSPORE_CCSRC_PYBIND_API_IR_TENSOR_STORAGE_STORAGE_H
 
+#include <Python.h>
 #include "pybind_api/ir/tensor/storage/storage_base.h"
 #include <string>
 #include <memory>
@@ -34,11 +35,16 @@ class Storage {
   int64_t NBytes() const;
   void InplaceCopy(const Storage &src, bool non_blocking = false);
   std::string device() const;
+  TypeId GetTypeId() const;
+  ShapeVector GetShapeVector() const;
+  MapAllocatorPtr GetMapAllocator() const;
   const StorageBasePtr get_storage_base() const { return storage_base_; }
   StorageBasePtr get_mutable_storage_base() const { return storage_base_; }
+  void SetDevicePointer(const DevicePointerPtr device_pointer);
 
  private:
   StorageBasePtr storage_base_;
 };
+
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PYBIND_API_IR_TENSOR_STORAGE_STORAGE_H
