@@ -34,6 +34,8 @@ class Storage {
   int64_t NBytes() const;
   void InplaceCopy(const Storage &src, bool non_blocking = false);
   std::string device() const;
+  TypeId GetTypeId() const;
+  ShapeVector GetShapeVector() const;
   const StorageBasePtr get_storage_base() const { return storage_base_; }
   StorageBasePtr get_mutable_storage_base() const { return storage_base_; }
 
