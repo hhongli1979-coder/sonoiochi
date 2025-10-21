@@ -173,8 +173,7 @@ void StopDevice(int32_t device_id) {
 void FinalizeCommunication() {
   MS_LOG(WARNING) << "Try to finalize communication";
   // Finalize HCCL_WORLD_GROUP
-  auto ret =
-    distributed::collective::CollectiveManager::instance()->DestroyDeviceSideCommunicationGroup(kHcclWorldGroup);
+  auto ret = distributed::collective::CollectiveManager::instance()->DestroyCommunicationGroup(kHcclWorldGroup);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Destroy group:" << kHcclWorldGroup << " failed.";
   }
@@ -186,7 +185,7 @@ void FinalizeCommunication() {
       continue;
     }
     MS_LOG(WARNING) << "Destroy sub-group, group name: " << item.first << ", ranks: " << item.second;
-    if (!distributed::collective::CollectiveManager::instance()->DestroyDeviceSideCommunicationGroup(item.first)) {
+    if (!distributed::collective::CollectiveManager::instance()->DestroyCommunicationGroup(item.first)) {
       MS_LOG(EXCEPTION) << "Destroy group:" << item.first << " failed, ranks: " << item.second;
     }
     MS_LOG(WARNING) << "Destroy sub-group, group name: " << item.first << " ok";
@@ -354,10 +353,8 @@ void RegTFT(py::module *m) {
   (void)m->def("_get_uce_mem_info", &mindspore::GetMemUceInfo, "Get UCE mem info.");
   (void)m->def("_get_optimzer_timestamps", &mindspore::GetOptimizerTimestamps,
                "Get optimizer start and finish timestamps.");
-  (void)m->def(
-    "_tft_sem_post", []() { mindspore::tools::TFTWaitSem::GetInstance().Post(); }, "TFT sem start post");
-  (void)m->def(
-    "_tft_sem_enable", []() { mindspore::tools::TFTWaitSem::Enable(); }, "TFT enable sem feature");
+  (void)m->def("_tft_sem_post", []() { mindspore::tools::TFTWaitSem::GetInstance().Post(); }, "TFT sem start post");
+  (void)m->def("_tft_sem_enable", []() { mindspore::tools::TFTWaitSem::Enable(); }, "TFT enable sem feature");
   (void)m->def(
     "_tft_start_record_threads", []() { mindspore::tools::TFTWaitSem::GetInstance().StartRecordThreads(); },
     "TFT start recording newly created threads");

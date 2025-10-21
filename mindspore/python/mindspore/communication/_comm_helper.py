@@ -59,14 +59,23 @@ if _HCCL_TEST_AVAILABLE:
 HCCL_WORLD_COMM_GROUP = "hccl_world_group"
 NCCL_WORLD_COMM_GROUP = "nccl_world_group"
 MCCL_WORLD_COMM_GROUP = "mccl_world_group"
+MPI_WORLD_COMM_GROUP = "mpi_world_group"
 
-DEVICE_TO_BACKEND = {
-    "Ascend": "hccl",
-    "GPU": "nccl",
-    "CPU": "mccl"
-}
 
-class Backend:
+def _check_mpi_envs():
+    """
+    Check whether mpi environment variables have been exported or not.
+
+    return True if mpi environment variables have been exported, False otherwise.
+    """
+    ompi_command_env = os.getenv("OMPI_COMMAND")
+    pmix_rank_env = os.getenv("PMIX_RANK")
+    if ompi_command_env and pmix_rank_env:
+        return True
+    return False
+
+
+class Backend(str):
     """
     Class for available backends.
 
@@ -89,6 +98,28 @@ class Backend:
     HCCL = "hccl"
     NCCL = "nccl"
     MCCL = "mccl"
+    MPI = "mpi"
+
+    # backend_supported_by_device = {
+    #     MCCL: ["CPU", "GPU", "Ascend"],
+    #     HCCL: ["Ascend"],
+    #     LCCL: ["Ascend"],
+    #     NCCL: ["GPU"],
+    #     MPI: ["CPU", "GPU", "Ascend"]
+    # }
+
+    default_device_to_backend = {
+        "CPU": MCCL,
+        "GPU": NCCL,
+        "Ascend": HCCL
+    }
+
+    if _check_mpi_envs():
+        default_device_to_backend = {
+            "CPU": MPI,
+            "GPU": NCCL,
+            "Ascend": HCCL
+        }
 
     @staticmethod
     def __new__(cls, name):
@@ -133,19 +164,6 @@ class _ExistingGroup:
 
 def _hccl_test():
     return _HCCL_TEST_AVAILABLE and GlobalComm.BACKEND == Backend.HCCL
-
-
-def _check_mpi_envs():
-    """
-    Check whether mpi environment variables have been exported or not.
-
-    return True if mpi environment variables have been exported, False otherwise.
-    """
-    ompi_command_env = os.getenv("OMPI_COMMAND")
-    pmix_rank_env = os.getenv("PMIX_RANK")
-    if ompi_command_env and pmix_rank_env:
-        return True
-    return False
 
 
 def _check_bypass_rank_id_and_size():
@@ -471,13 +489,19 @@ def _get_group_ranks(group):
 
 
 @check_parameter_available
-def _create_group_helper(group, rank_ids, options=None):
+def _create_group_helper(
+    group,
+    rank_ids,
+    backend=None,
+    options=None
+):
     """
     The Helper to do create_group.
 
     Args:
         group (str): The communication group.
         rank_ids (list): Rank ids in the group.
+        backend (str or Backend, optional):
         options (GroupOptions, optional): Additional communication group configuration parameters.
             The backend will automatically select supported parameters and apply them during group
             initialization. i.e. for the ``HCCL`` backend, ``hccl_config`` can be specified so that
@@ -511,6 +535,11 @@ def _create_group_helper(group, rank_ids, options=None):
                          "but got 'rank_ids' size : {}.".format(len(rank_ids)))
     if len(rank_ids) - len(list(set(rank_ids))) > 0:
         raise ValueError("List rank_ids in Group {} has duplicate data!".format(group))
+
+    if backend is None:
+        backend = GlobalComm.BACKEND
+    backend = Backend(backend)
+
     if options is None:
         options = GroupOptions()
     if not isinstance(options, GroupOptions):
@@ -519,7 +548,7 @@ def _create_group_helper(group, rank_ids, options=None):
     if _hccl_test():
         hccl.create_group(group, rank_size, rank_ids)
     else:
-        result = CollectiveManager.get_instance().create_group(group, rank_ids, options)
+        result = CollectiveManager.get_instance().create_group(group, rank_ids, backend, options)
         if not result:
             raise RuntimeError("Failed to create communication group for {} with rank ids {}. "
                                "If NCCL is used, 'export NCCL_DEBUG=INFO' "

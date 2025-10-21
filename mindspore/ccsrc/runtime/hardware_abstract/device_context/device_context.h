@@ -313,6 +313,11 @@ class RUNTIME_HARDWARE_EXPORT DeviceResManager {
   // Return collective communication object for caller to access
   virtual CollectiveCommunicationLib *collective_comm_lib() const = 0;
 
+  // Return communication backend.
+  virtual std::set<std::string> comm_backend() const = 0;
+
+  virtual void add_comm_backend(std::string backend) {};
+
   virtual std::shared_ptr<MemoryManager> mem_manager() const { return nullptr; }
 
   virtual std::shared_ptr<SwapManager> swap_manager() const { return nullptr; }
@@ -351,6 +356,7 @@ class RUNTIME_HARDWARE_EXPORT DeviceResManager {
  protected:
   // The collective communication library.
   CollectiveCommunicationLib *collective_comm_lib_;
+  std::set<std::string> comm_backend_;
 
   DeviceContext *device_context_{nullptr};
 

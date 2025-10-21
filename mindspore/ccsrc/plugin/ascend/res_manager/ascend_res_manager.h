@@ -33,6 +33,13 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
+enum class CommBackend { kUNDEFINED = 0, kHCCL = 1, kCCOOl = 2, kDVM = 3, kLCCL = 4, kCommBackendEnd };
+const std::map<CommBackend, std::string> comm_backend_to_name_map = {{CommBackend::kUNDEFINED, "undefined"},
+                                                                     {CommBackend::kHCCL, "hccl"},
+                                                                     {CommBackend::kCCOOl, "ccool"},
+                                                                     {CommBackend::kDVM, "dvm"},
+                                                                     {CommBackend::kLCCL, "lccl"}};
+MS_CORE_API const std::string &GetNameByCommBackend(const CommBackend &type);
 using TensorPtr = tensor::TensorPtr;
 struct MemUceInfo {
   int device_id = 0;
@@ -70,6 +77,8 @@ class ASCEND_RES_MANAGER_EXPORT AscendResManager : public DeviceResManager {
   void SetAclDeterministic() override;
 
   CollectiveCommunicationLib *collective_comm_lib() const override { return collective_comm_lib_; }
+  void add_comm_backend(std::string backend) override { comm_backend_.insert(backend); }
+  std::set<std::string> comm_backend() const override { return comm_backend_; }
   std::shared_ptr<MemoryManager> mem_manager() const override { return mem_manager_; }
   std::shared_ptr<SwapManager> swap_manager() const override { return swap_manager_; }
 

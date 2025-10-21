@@ -124,6 +124,7 @@ constexpr auto kSimulationLevelCompileKernel = "1";
 // comm
 constexpr auto kHCCLWorldGroup = "hccl_world_group";
 constexpr auto kNCCLWorldGroup = "nccl_world_group";
+constexpr auto kMCCLWorldGroup = "mccl_world_group";
 constexpr auto kEnvRankSize = "RANK_SIZE";
 constexpr auto kEnvRankId = "RANK_ID";
 constexpr auto kEnvDeviceId = "DEVICE_ID";
