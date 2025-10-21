@@ -417,3 +417,78 @@ PyObject* WithLayoutInferWithShape(const PrimitivePtr &prim, Func &&func, PyObje
         throw;
     }
 }
+
+template <typename Func>
+PyObject* WithLayoutInferSlice(const PrimitivePtr &prim, Func &&func, PyObject* py_args) {
+    try {
+        if (!py::isinstance<py::list>(py_args)) {
+            MS_LOG(EXCEPTION) << "Input args is not a list.";
+        }
+        py::list py_args_list = py::cast<py::list>(py_args);
+
+        static Converter converter(&ops::gSlice);
+        converter.Parse(py_args);
+        auto source_type = converter.source_type();
+        auto input = converter.ToTensor(py_args, kIndex0);
+
+        const auto &input_py = py_args_list[kIndex0];
+        if (!py::hasattr(input_py, "_layout")) {
+            auto begin = converter.ToBasicIntVector(py_args, kIndex1);
+            auto end = converter.ToBasicIntVector(py_args, kIndex2);
+            return func(prim, source_type, input, begin, end);
+        }
+
+        // Input layouts.
+        LayoutCacheKey cache_key;
+        py::list input_layouts;
+        py::object layout = input_py.attr("_layout");
+        auto global_shape = py::getattr(input_py, "shape");
+        input_layouts.append(layout);
+        py::object layout_id = layout.attr("compact_str");
+        std::string id_str = py::cast<std::string>(py::str(layout_id));
+        cache_key.layout_ids.emplace_back(id_str);
+
+        // Extra args: shape, input shape.
+        py::list extra_args;
+        extra_args.append(py_args_list[kIndex1]);
+        extra_args.append(py_args_list[kIndex2]);
+        extra_args.append(global_shape);
+        cache_key.layout_ids.emplace_back(py::str(py_args_list[kIndex1]));
+        cache_key.layout_ids.emplace_back(py::str(py_args_list[kIndex2]));
+        cache_key.layout_ids.emplace_back(py::str(global_shape));
+
+        // Run Slice infer layout or use cache.
+        auto& cache_manager = LayoutCacheManager::GetInstance();
+        auto& layout_cache = cache_manager.GetLayoutCache()[prim->name()];
+        py::object infer_output;
+        auto it = layout_cache.find(cache_key);
+        if (it != layout_cache.end()) {
+            infer_output = it->second;
+        } else {
+            py::object distribute_op = cache_manager.GetDistributedOp(prim->name());
+            py::tuple all_args = py::make_tuple(input_layouts, extra_args);
+            infer_output = distribute_op.attr("infer_layout")(*all_args);
+            layout_cache[cache_key] = infer_output;
+        }
+
+        // Run Reshape op with local destination shape.
+        py::tuple infer_output_tuple = py::cast<py::tuple>(infer_output);
+        py::list converter_input;
+        converter_input.append(py::none());
+        converter_input.append(infer_output_tuple[kIndex1]);
+        converter_input.append(infer_output_tuple[kIndex2]);
+        auto new_begin = converter.ToBasicIntVector(converter_input.ptr(), kIndex1);
+        auto new_end = converter.ToBasicIntVector(converter_input.ptr(), kIndex2);
+        auto py_output = func(prim, source_type, input, new_begin, new_end);
+
+        auto obj = py::reinterpret_borrow<py::object>(py_output);
+        obj.attr("_layout") = infer_output_tuple[kIndex0];
+        return py_output;
+    } catch (const py::error_already_set &e) {
+        MS_LOG(ERROR) << "Python exception in layout inference: " << e.what();
+        throw;
+    } catch (const std::exception &e) {
+        MS_LOG(ERROR) << "Exception in layout inference: " << e.what();
+        throw;
+    }
+}
