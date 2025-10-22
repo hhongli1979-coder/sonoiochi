@@ -21,43 +21,50 @@
 namespace mindspore {
 namespace runtime {
 
-std::vector<std::pair<KernelTensorPtr, size_t>> MemUseAnalyzer::GetKernelTensorUserInfo(KernelRunner *kernel_actor,
-                                                                                        bool need_output, bool need_pop_user) {
+std::vector<std::pair<KernelTensorPtr, size_t>> MemUseAnalyzer::GetDeviceKernelTensorsInfo(
+  size_t idx, const KernelTensorPtrList &kernel_tensors, bool need_pop_user) {
   std::vector<std::pair<KernelTensorPtr, size_t>> kernel_users_info;
-  auto process_kernel_tensor = [this, &kernel_users_info](const std::vector<KernelTensorPtr> &kernel_tensors, bool need_pop_user) {
-    for (auto kernel_tensor : kernel_tensors) {
-      if (kernel_tensor == nullptr) {
-        continue;
-      }
-      auto iter = kernel_actor_info_.find(kernel_tensor);
-      if (iter == kernel_actor_info_.end()) {
-        // Constant value or param
-        continue;
-      }
-      auto &user_lists = iter->second.second;
-      auto new_kernel_tensor = kernel_tensor;
-      auto it = tensors_copy_map_.find(new_kernel_tensor);
-      while (it != tensors_copy_map_.end()) {
-        new_kernel_tensor = it->second;
-        it = tensors_copy_map_.find(new_kernel_tensor);
-      }
-      if (user_lists.empty()) {
-        kernel_users_info.emplace_back(new_kernel_tensor, SIZE_MAX);
-        continue;
-      }
-      kernel_users_info.emplace_back(new_kernel_tensor, user_lists.front());
-      if (need_pop_user) {
-        user_lists.pop();
-      }
+  for (auto kernel_tensor : kernel_tensors) {
+    if (kernel_tensor == nullptr) {
+      continue;
     }
-  };
-
-  if (need_output) {
-    process_kernel_tensor(kernel_actor->output_kernel_tensors(), need_pop_user);
-  } else {
-    process_kernel_tensor(kernel_actor->input_kernel_tensors(), need_pop_user);
+    auto iter = kernel_actor_info_.find(kernel_tensor);
+    if (iter == kernel_actor_info_.end()) {
+      // Constant value or param
+      continue;
+    }
+    auto &user_lists = iter->second.second;
+    auto new_kernel_tensor = kernel_tensor;
+    auto it = tensors_copy_map_.find(new_kernel_tensor);
+    while (it != tensors_copy_map_.end()) {
+      new_kernel_tensor = it->second;
+      it = tensors_copy_map_.find(new_kernel_tensor);
+    }
+    if (user_lists.empty()) {
+      MS_LOG(ERROR) << "Input kernel tensor: " << new_kernel_tensor << " , next user idx: " << SIZE_MAX;
+      kernel_users_info.emplace_back(new_kernel_tensor, SIZE_MAX);
+      continue;
+    }
+    MS_LOG(ERROR) << "Input kernel tensor: " << new_kernel_tensor << " , next user idx: " << user_lists.front();
+    while (user_lists.front() < idx) {
+      user_lists.pop();
+    }
+    kernel_users_info.emplace_back(new_kernel_tensor, user_lists.front());
+    if (need_pop_user) {
+      user_lists.pop();
+    }
   }
   return kernel_users_info;
+}
+
+std::vector<std::pair<KernelTensorPtr, size_t>> MemUseAnalyzer::GetKernelTensorUserInfo(size_t idx,
+                                                                                        KernelRunner *kernel_actor,
+                                                                                        bool need_output,
+                                                                                        bool need_pop_user) {
+  if (need_output) {
+    return GetDeviceKernelTensorsInfo(idx, kernel_actor->output_kernel_tensors(), need_pop_user);
+  }
+  return GetDeviceKernelTensorsInfo(idx, kernel_actor->input_kernel_tensors(), need_pop_user);
 }
 
 void MemUseAnalyzer::UpdateCopyKernelTensors(const KernelTensorPtrPairList &kernel_tensors_pair) {
@@ -124,6 +131,22 @@ void MemUseAnalyzer::InitGraphInfo(SuperKernelActor *super_actor, const device::
   MemCountedCache::GetInstance().SetMaxMemSize(max_mem_size);
   MS_LOG(ERROR) << "Finish init graph info: " << kernel_actor_info_.size()
                 << " , copy out stream id: " << copy_out_stream_id_ << " , copy in stream id: " << copy_in_stream_id_;
+
+  // Process output kernel tensor
+  auto graph_output = super_actor->graph()->output();
+  MS_LOG(ERROR) << "Output: " << graph_output->DebugString();
+  const auto &output_with_indexs = common::AnfAlgo::GetAllOutputWithIndex(graph_output);
+  for (auto output : output_with_indexs) {
+    auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(output.first, output.second, false);
+    MS_EXCEPTION_IF_NULL(kernel_tensor);
+    MS_LOG(ERROR) << "Output kernel tensor: " << kernel_tensor->ToString();
+    auto iter = kernel_actor_info_.find(kernel_tensor);
+    if (iter == kernel_actor_info_.end()) {
+      MS_LOG(ERROR) << "Invalid output: " << kernel_tensor->ToString();
+    } else {
+      iter->second.second.emplace(max_idx_);
+    }
+  }
 }
 
 void MemUseAnalyzer::LaunchTaskBefore(KernelRunner *kernel_actor, const device::DeviceContext *device_context) {
@@ -134,12 +157,12 @@ void MemUseAnalyzer::LaunchTaskBefore(KernelRunner *kernel_actor, const device::
   }
   KernelTensorPtr real_output = kernel_actor->output_kernel_tensors()[0];
   auto idx = kernel_actor_info_[real_output].first;
-  auto kernel_user_info = GetKernelTensorUserInfo(kernel_actor);
+  auto kernel_user_info = GetKernelTensorUserInfo(idx, kernel_actor);
   if (!kernel_user_info.empty()) {
     MemCountedCache::GetInstance().CheckInputsAvailable(idx, kernel_user_info, device_context);
   }
   auto kernel_tensors_pair = MemCountedCache::GetInstance().CheckOutputsEnough(
-    idx, GetKernelTensorUserInfo(kernel_actor, true, false), device_context);
+    idx, GetKernelTensorUserInfo(idx, kernel_actor, true, false), device_context);
   UpdateCopyKernelTensors(kernel_tensors_pair);
   RefreshInputKernelTensors(kernel_actor);
   MS_LOG(ERROR) << "Finish launch task before: " << kernel_actor->kernel()->DebugString();
@@ -154,14 +177,30 @@ void MemUseAnalyzer::LaunchTaskAfter(KernelRunner *kernel_actor, const device::D
   }
   KernelTensorPtr real_output = kernel_actor->output_kernel_tensors()[0];
   auto idx = kernel_actor_info_[real_output].first;
-  auto kernel_users_info = GetKernelTensorUserInfo(kernel_actor, true, true);
+  auto kernel_users_info = GetKernelTensorUserInfo(idx, kernel_actor, true, true);
   auto kernel_tensors_pair =
     MemCountedCache::GetInstance().ProcessOutput(device_context, stream_id, idx, kernel_users_info);
   UpdateCopyKernelTensors(kernel_tensors_pair);
-  if (idx == max_idx_) {
+  if (idx == max_idx_ - 1) {
+    MS_LOG(ERROR) << "Start processing output node.";
+    // MUSTTODO: move in all output nodes
     ClearGraphInfo(device_context);
   }
   MS_LOG(ERROR) << "Finish launch task after: " << kernel_actor->kernel()->DebugString();
+}
+
+void MemUseAnalyzer::FreeKernelTensors(const KernelTensorPtrList &kernel_tensors) {
+  auto src_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+    {device::DeviceType::kAscend, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+  MS_EXCEPTION_IF_NULL(src_ctx);
+  for (const auto &kernel_tensor : kernel_tensors) {
+    auto iter = kernel_actor_info_.find(kernel_tensor);
+    // Move-in data, free directly
+    if (iter == kernel_actor_info_.end()) {
+      auto src_addr = kernel_tensor->device_address();
+      src_ctx->device_res_manager_->FreeMemory(src_addr.get());
+    }
+  }
 }
 
 void MemUseAnalyzer::ClearGraphInfo(const device::DeviceContext *device_context) {

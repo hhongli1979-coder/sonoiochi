@@ -225,23 +225,22 @@ KernelTensorPtrPairList MemCountedCache::CheckOutputsEnough(
 }
 
 void MemCountedCache::CleanExpiredDeviceTensors(size_t current_idx) {
+  KernelTensorPtrList expired_kernel_tensors;
   for (auto it = device_cache_.begin(); it != device_cache_.end();) {
     if (it->next_use_idx > current_idx) {
       break;
     }
 
-    if (it->next_use_idx == current_idx && it->need_free) {
-      auto src_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {device::DeviceType::kAscend, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-      MS_EXCEPTION_IF_NULL(src_ctx);
+    if ((it->next_use_idx == current_idx && it->need_free) || it->next_use_idx < current_idx) {
       MS_LOG(ERROR) << "Clean expired data: " << it->kernel_tensor;
-      // TODO: do not free memory directly
-      // auto src_addr = it->kernel_tensor->device_address();
-      // src_ctx->device_res_manager_->FreeMemory(src_addr.get());
+      (void)expired_kernel_tensors.emplace_back(it->kernel_tensor);
       it = device_cache_.erase(it);
     } else {
       ++it;
     }
+  }
+  if (!expired_kernel_tensors.empty()) {
+    MemUseAnalyzer::GetInstance().FreeKernelTensors(expired_kernel_tensors);
   }
 }
 

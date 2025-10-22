@@ -15,10 +15,11 @@
  */
 
 #include "runtime/core/actors/remote_memory/mem_action_mgr.h"
-#include "runtime/core/actors/remote_memory/mem_use_analyzer.h"
 
+#include "runtime/core/actors/remote_memory/mem_use_analyzer.h"
 #include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "runtime/hardware_abstract/stream/multi_stream_controller.h"
+#include "runtime/core/actors/base/memory_manager_actor.h"
 
 namespace mindspore {
 namespace runtime {
@@ -47,9 +48,12 @@ KernelTensorPtrPairList MemActionMgr::CreatRemoteEvents(const RemoteActionPtrLis
 }
 
 // Create CopyData task for kernel_tensor
-kernel::KernelTensorPtr MemActionMgr::InsertCopyDataTask(uint32_t src_stream_id, const device::DeviceContext *,
+kernel::KernelTensorPtr MemActionMgr::InsertCopyDataTask(uint32_t src_stream_id, const device::DeviceContext *device_context,
                                                          RemoteMemEventType event_type,
                                                          const kernel::KernelTensorPtr &kernel_tensor) {
+  if (kernel_tensor->new_ref_count() != 1) {
+    return nullptr;
+  }
   device::DeviceType src_ty;
   device::DeviceType dst_ty;
   if (event_type == RemoteMemEventType::kDeviceToHost) {
@@ -77,6 +81,7 @@ kernel::KernelTensorPtr MemActionMgr::InsertCopyDataTask(uint32_t src_stream_id,
     std::make_shared<kernel::KernelTensor>(dst_addr, kernel_tensor->GetShape(), kernel_tensor->GetType(), nullptr);
   new_tensor->set_size(kernel_tensor->GetSize());
   new_tensor->set_device_address(dst_addr);
+  new_tensor->IncreaseNewRefCount("kernel_tensor_output");
 
   if (!dst_ctx->device_res_manager_->AllocateMemory(dst_addr.get(), src_stream_id)) {
     MS_LOG(EXCEPTION) << "Allocat memory for copy data task failed, dst device: " << dst_ty;
@@ -90,6 +95,8 @@ kernel::KernelTensorPtr MemActionMgr::InsertCopyDataTask(uint32_t src_stream_id,
   device::DeviceContextKey src_key = {src_ty, device_id};
   auto src_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(src_key);
   MS_EXCEPTION_IF_NULL(src_ctx);
+  MS_LOG(ERROR) << "Kernel tensor: " << kernel_tensor << " , dst: " << new_tensor;
+  MS_LOG(ERROR) << "Device address: " << src_addr << " , dst: " << dst_addr;
   src_ctx->device_res_manager_->FreeMemory(src_addr.get());
   return new_tensor;
 }

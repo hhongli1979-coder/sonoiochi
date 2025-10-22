@@ -257,13 +257,14 @@ DeviceMemPtr DefaultEnhancedAscendMemoryPool::AllocTensorMem(size_t size, bool f
   LockGuard lock(instance_->lock());
   const auto [mem_buf, allocator] = instance_->AllocMemBuf(align_size, from_persistent_mem, stream_id);
   if (mem_buf == nullptr) {
-    MS_LOG(INFO) << "Allocate tensor mem, return nullptr.";
+    MS_LOG(ERROR) << "Allocate tensor mem, return nullptr.";
     // Dump mem pool state info and debug info when alloc tensor failed.
     DumpDynamicMemPoolStateInfo();
     DumpDynamicMemPoolDebugInfo();
     return nullptr;
   }
 
+  MS_LOG(ERROR) << "Emplace: " << mem_buf->addr_;
   mem_buf->SetDebugInfo();
   instance_->addr_mem_buf_allocators().emplace(mem_buf->addr_, std::make_pair(mem_buf, allocator));
   auto device_addr = mem_buf->addr_;

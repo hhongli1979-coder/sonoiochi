@@ -894,6 +894,7 @@ void KernelRunner::SendMemoryAllocReqHP(OpContext<KernelTensor> *const context, 
   }
 }
 
+// TODO: FreeMemByRefCount
 void KernelRunner::SendMemoryFreeReq(OpContext<KernelTensor> *const context) {
   MemoryManagerActor::GetInstance()->FreeMemory(&new_memory_free_list_, device_contexts_[0], context, GetAID());
   // Free the address that is the temp store for kernel input copy.

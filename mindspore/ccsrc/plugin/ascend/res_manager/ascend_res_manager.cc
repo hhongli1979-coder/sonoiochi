@@ -534,7 +534,7 @@ void AscendResManager::FreeMemory(DeviceAddress *const &address) const {
     return;
   }
 
-  MS_LOG(DEBUG) << "Free memory from device address:" << address << " ptr:" << device_ptr;
+  MS_LOG(ERROR) << "Free memory from device address:" << address << " ptr:" << device_ptr;
   if (MS_UNLIKELY(allocator != nullptr)) {
     allocator->Free(device_ptr);
   } else {

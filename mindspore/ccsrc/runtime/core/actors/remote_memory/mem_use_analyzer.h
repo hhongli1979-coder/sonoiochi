@@ -46,12 +46,18 @@ class MemUseAnalyzer {
 
   void LaunchTaskAfter(KernelRunner *kernel_actor, const device::DeviceContext *device_context);
 
+  std::vector<std::pair<KernelTensorPtr, size_t>> GetDeviceKernelTensorsInfo(size_t idx,
+                                                                             const KernelTensorPtrList &kernel_tensors,
+                                                                             bool need_pop_user);
+
+  void FreeKernelTensors(const KernelTensorPtrList &kernel_tensors);
+
   void ClearGraphInfo(const device::DeviceContext *device_context);
 
  private:
   MemUseAnalyzer() {};
 
-  std::vector<std::pair<KernelTensorPtr, size_t>> GetKernelTensorUserInfo(KernelRunner *kernel_actor,
+  std::vector<std::pair<KernelTensorPtr, size_t>> GetKernelTensorUserInfo(size_t idx, KernelRunner *kernel_actor,
                                                                           bool need_output = false,
                                                                           bool need_pop_user = true);
   void UpdateCopyKernelTensors(const KernelTensorPtrPairList &kernel_tensors_pair);

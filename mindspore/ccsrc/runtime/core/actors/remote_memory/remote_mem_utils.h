@@ -41,6 +41,7 @@ struct RemoteAction {
 
 using RemoteActionPtr = std::shared_ptr<RemoteAction>;
 using RemoteActionPtrList = std::vector<RemoteActionPtr>;
+using KernelTensorPtrList = std::vector<kernel::KernelTensorPtr>;
 using KernelTensorPtrPair = std::pair<kernel::KernelTensorPtr, kernel::KernelTensorPtr>;
 using KernelTensorPtrPairList = std::vector<KernelTensorPtrPair>;
 
