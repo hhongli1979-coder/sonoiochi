@@ -584,7 +584,7 @@ bool Debugger::TensorExistsInCurrent(const std::string &tensor_name) {
 }
 std::shared_ptr<Debugger> GetInstance() { return Debugger::GetInstance(); }
 void Reset() { Debugger::GetInstance()->Reset(); }
-void Init(const uint32_t device_id, const std::string device_target) {
+void Init(const uint32_t device_id, const std::string &device_target) {
   Debugger::GetInstance()->Init(device_id, device_target);
 }
 void DumpInGraphCompiler(const KernelGraphPtr &kernel_graph) {

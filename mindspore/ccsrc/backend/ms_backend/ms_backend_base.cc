@@ -1707,7 +1707,7 @@ void MSBackendBase::SetDebuggerInit() const {
     MS_EXCEPTION_IF_NULL(debugger_);
     constexpr char kInit[] = "Init";
     static auto Init_callback =
-      callback::CommonCallback::GetInstance().GetCallback<void, const uint32_t, const std::string>(kInit);
+      callback::CommonCallback::GetInstance().GetCallback<void, const uint32_t, const std::string &>(kInit);
     if (Init_callback) {
       Init_callback(device_id_, ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
     } else {

@@ -181,7 +181,7 @@ class TOOLS_EXPORT Debugger : public std::enable_shared_from_this<Debugger> {
 using DebuggerPtr = std::shared_ptr<Debugger>;
 std::shared_ptr<Debugger> GetInstance();
 void Reset();
-void Init(const uint32_t, const std::string);
+void Init(const uint32_t, const std::string &);
 void DumpInGraphCompiler(const KernelGraphPtr &);
 bool DebuggerBackendEnabled();
 void LoadGraphs(const KernelGraphPtr &);
