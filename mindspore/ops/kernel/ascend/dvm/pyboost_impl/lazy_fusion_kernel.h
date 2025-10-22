@@ -115,6 +115,8 @@ class LazyFusionKernelAscend : public dvm::Kernel {
         return dvm::DType::kBool;
       case kNumberTypeInt32:
         return dvm::DType::kInt32;
+      case kNumberTypeInt64:
+        return dvm::DType::kInt64;
       case kNumberTypeFloat16:
         return dvm::DType::kFloat16;
       case kNumberTypeFloat32:
@@ -176,7 +178,7 @@ class LazyFusionKernelAscend : public dvm::Kernel {
   }
 
   template <typename... Args>
-  void DumpOp(const std::string &op_name, const std::vector<TensorPtr> &outputs, const Args &... inputs) {
+  void DumpOp(const std::string &op_name, const std::vector<TensorPtr> &outputs, const Args &...inputs) {
     auto &op = dump_ops_.emplace_back();
     op.name = op_name;
     // record outputs
@@ -257,7 +259,10 @@ class LazyFusionKernelAscend : public dvm::Kernel {
   std::vector<Op> dump_ops_;
 };
 
-static inline void FlushLazyFusion() { g_lazy_fusion_manager.Flush(); }
+static inline void FlushLazyFusion() {
+  MS_LOG(INFO) << "FlushLazyFusion()";
+  g_lazy_fusion_manager.Flush();
+}
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_DVM_LAZY_FUSION_KERNEL_H

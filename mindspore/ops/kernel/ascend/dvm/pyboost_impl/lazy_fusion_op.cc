@@ -166,7 +166,7 @@ ShapeVector GetReduceDim(const std::optional<ValueTuplePtr> &dim, size_t rank) {
 }
 
 template <typename F, typename... Args>
-void DvmCall(const std::string &op_name, OpRunner *op, const F &func, const Args &... inputs) {
+void DvmCall(const std::string &op_name, OpRunner *op, const F &func, const Args &...inputs) {
   size_t stream = op->stream_id();
   const DeviceContext *context = op->device_context();
   PyBoostUtils::PrepareOpInputs(context, stream, inputs...);
@@ -452,7 +452,7 @@ struct MatMulAdapter {
 };
 
 template <typename... Args>
-void DumpOp(const std::string &op_name, OpRunner *op, const Args &... inputs) {
+void DumpOp(const std::string &op_name, OpRunner *op, const Args &...inputs) {
   if (LazyFusionFlags::GetInstance().dump_as_text) {
     auto k = g_lazy_fusion_manager.Get(op->device_context(), op->stream_id());
     k->DumpOp(op_name, op->outputs(), inputs...);
@@ -1821,6 +1821,79 @@ TensorPtr BatchNormElemtGradAscendDvm::Call(const TensorPtr &dout_tensor, const 
   return outputs_.front();
 }
 
+std::vector<TensorPtr> ConvertOptiaonlValueTupleToVector(const std::optional<ValueTuplePtr> &tensor_list_opt) {
+  if (tensor_list_opt.has_value()) {
+    return ConvertValueTupleToVector<TensorPtr>(tensor_list_opt.value());
+  }
+  return {};
+}
+
+std::vector<mindspore::tensor::TensorPtr> GroupedMatmulV4AscendDvm::Call(
+  const mindspore::ValueTuplePtr &x_tensor_list, const mindspore::ValueTuplePtr &weight_tensor_list,
+  const std::optional<mindspore::ValueTuplePtr> &bias_tensor_list,
+  const std::optional<mindspore::ValueTuplePtr> &scale_tensor_list,
+  const std::optional<mindspore::ValueTuplePtr> &offset_tensor_list,
+  const std::optional<mindspore::ValueTuplePtr> &antiquant_scale_tensor_list,
+  const std::optional<mindspore::ValueTuplePtr> &antiquant_offset_tensor_list,
+  const std::optional<mindspore::ValueTuplePtr> &pre_token_scale_tensor_list,
+  const std::optional<mindspore::tensor::TensorPtr> &group_list_tensor,
+  const std::optional<mindspore::ValueTuplePtr> &activation_input_tensor_list,
+  const std::optional<mindspore::ValueTuplePtr> &activation_quant_scale_tensor_list,
+  const std::optional<mindspore::ValueTuplePtr> &activation_quant_offset_tensor_list,
+  const mindspore::Int64ImmPtr &split_item, const mindspore::Int64ImmPtr &group_type,
+  const mindspore::Int64ImmPtr &group_list_type, const mindspore::Int64ImmPtr &act_type,
+  const std::optional<mindspore::Int64ImmPtr> &output_dtype) {
+  // Convert ValuePtr to c++ scalar
+  std::vector<TensorPtr> x = pyboost::ConvertValueTupleToVector<TensorPtr>(x_tensor_list);
+  std::vector<TensorPtr> weight = pyboost::ConvertValueTupleToVector<TensorPtr>(weight_tensor_list);
+  std::vector<TensorPtr> bias = ConvertOptiaonlValueTupleToVector(bias_tensor_list);
+  std::vector<TensorPtr> scale = ConvertOptiaonlValueTupleToVector(scale_tensor_list);
+  std::vector<TensorPtr> offset = ConvertOptiaonlValueTupleToVector(offset_tensor_list);
+  std::vector<TensorPtr> antiquant_scale = pyboost::ConvertOptiaonlValueTupleToVector(antiquant_scale_tensor_list);
+  std::vector<TensorPtr> antiquant_offset = pyboost::ConvertOptiaonlValueTupleToVector(antiquant_offset_tensor_list);
+  std::vector<TensorPtr> pre_token_scale = pyboost::ConvertOptiaonlValueTupleToVector(pre_token_scale_tensor_list);
+  std::vector<TensorPtr> activation_input = pyboost::ConvertOptiaonlValueTupleToVector(activation_input_tensor_list);
+  std::vector<TensorPtr> activation_quant_scale =
+    pyboost::ConvertOptiaonlValueTupleToVector(activation_quant_scale_tensor_list);
+  std::vector<TensorPtr> activation_quant_offset =
+    pyboost::ConvertOptiaonlValueTupleToVector(activation_quant_offset_tensor_list);
+
+  auto split_item_value = GetValue<int64_t>(split_item);
+  auto group_type_value = GetValue<int64_t>(group_type);
+  auto group_list_type_value = GetValue<int64_t>(group_list_type);
+  if (!scale.empty() || !offset.empty() || !antiquant_scale.empty() || !antiquant_offset.empty() ||
+      !pre_token_scale.empty() || !activation_input.empty() || !activation_quant_scale.empty() ||
+      !activation_quant_offset.empty() || split_item_value != 3 || (group_type_value != 0 && group_type_value != 2)) {
+    return GroupedMatmulV4Ascend::Call(x_tensor_list, weight_tensor_list, bias_tensor_list, scale_tensor_list,
+                                       offset_tensor_list, antiquant_scale_tensor_list, antiquant_offset_tensor_list,
+                                       pre_token_scale_tensor_list, group_list_tensor, activation_input_tensor_list,
+                                       activation_quant_scale_tensor_list, activation_quant_offset_tensor_list,
+                                       split_item, group_type, group_list_type, act_type, output_dtype);
+  }
+  MatMulAdapter info(x[0], weight[0], false, false);
+  if (!info.Check(this)) {
+    return GroupedMatmulV4Ascend::Call(x_tensor_list, weight_tensor_list, bias_tensor_list, scale_tensor_list,
+                                       offset_tensor_list, antiquant_scale_tensor_list, antiquant_offset_tensor_list,
+                                       pre_token_scale_tensor_list, group_list_tensor, activation_input_tensor_list,
+                                       activation_quant_scale_tensor_list, activation_quant_offset_tensor_list,
+                                       split_item, group_type, group_list_type, act_type, output_dtype);
+  }
+  FlushLazyFusion();
+  DvmCall(
+    op_name_, this,
+    [&](LazyFusionKernelAscend *k) -> TensorPtr {
+      auto input_obj = k->Input(info.x_tensor, false, info.x_shape);
+      auto weight_obj = k->Input(info.y_tensor, false, info.y_shape);
+      auto group_list_obj = k->Input(group_list_tensor.value());
+      auto out_obj = k->GroupedMatMul(input_obj, weight_obj, info.trans_a, info.trans_b, nullptr, group_list_obj,
+                                      dvm::GroupType(group_type_value), group_list_type_value);
+      return k->Output(out_obj, info.x_tensor->data_type(), k->GetShape(out_obj));
+    },
+    info.x_tensor, info.y_tensor);
+  DumpOp(op_name_, this, x[0], weight[0]);
+  return outputs_;
+}
+
 #define MS_REPLACE_DVM_OP(op_level, clazz)                                                                         \
   if (EnableFuse(#clazz, op_level)) {                                                                              \
     MS_LOG(INFO) << "Register dvm op [" << #clazz << "]";                                                          \
@@ -1882,6 +1955,7 @@ void RegisterLazyFusionOp() {
   MS_REPLACE_DVM_OP(OpLevel_1, BatchMatMul);
   MS_REPLACE_DVM_OP(OpLevel_1, BatchMatMulExt);
   MS_REPLACE_DVM_OP(OpLevel_1, MatMulExt);
+  MS_REPLACE_DVM_OP(OpLevel_1, GroupedMatmulV4);
   MS_REPLACE_DVM_OP(OpLevel_0, BatchNormStats);
   MS_REPLACE_DVM_OP(OpLevel_0, BatchNormGatherStatsWithCounts);
   MS_REPLACE_DVM_OP(OpLevel_0, BatchNormElemt);

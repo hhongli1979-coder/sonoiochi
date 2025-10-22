@@ -17,6 +17,8 @@ import numpy as np
 import mindspore.ops as ops
 import mindspore.context as context
 from mindspore import mint
+import mindspore as ms
+from mindspore.ops.auto_generate import grouped_matmul_v4
 from tests.st.graph_kernel.gk_utils import gen_flag, gen_input, get_func_name, compare_outputs
 
 np.random.seed(1)
@@ -100,3 +102,38 @@ def test_matmul_ext_view():
     _run_transpose(mint.matmul, (2, 4096, 1024), (2048, 1024), "float16", (1, 0))
     _run_transpose(mint.matmul, (4096, 1024), (4, 2048, 1024), "float16", (0, 2, 1))
     _run_transpose(ops.auto_generate.BatchMatMulExt(), (4, 4096, 7168), (7168, 4, 2112), "float16", (1, 0, 2))
+
+
+def test_gmm_0():
+    """
+    Feature: grouped_mamtmul split_item=3 group_type=2
+    Description: pynative mode
+    Expectation: the result match with the expected result
+    """
+    x = gen_input((1024, 2048), "float16", data_range=0.1).to("Ascend")
+    weight = gen_input((1024, 512), "float16", data_range=0.1).to("Ascend")
+    z = gen_input((8, 2048, 512), "float16", data_range=0.1).to("Ascend")
+    group_list = ms.Tensor(
+        [10, 100, 300, 400, 500, 600, 700, 1024]).to("Ascend")
+    x = x.T
+    y = grouped_matmul_v4([x], [weight], None, None, None, None, None,
+                          None, group_list, split_item=3, group_type=2,
+                          group_list_type=1, output_dtype=ms.float16)
+    y = ops.add(y[0], z)
+    compare_outputs("test_gmm_0", [y], cmp_precision=1e-3)
+
+
+def test_gmm_1():
+    """
+    Feature: grouped_mamtmul split_item=3 group_type=0
+    Description: pynative mode
+    Expectation: the result match with the expected result
+    """
+    x = gen_input((2048, 1024), "float16", data_range=0.1).to("Ascend")
+    weight = gen_input((1024, 512), "float16", data_range=0.1).to("Ascend")
+    group_list = ms.Tensor(
+        [10, 100, 300, 400, 500, 600, 700, 1024]).to("Ascend")
+    y = grouped_matmul_v4([x], [weight], None, None, None, None, None,
+                          None, group_list, split_item=3, group_type=0,
+                          group_list_type=1, output_dtype=ms.float16)
+    compare_outputs("test_gmm_1", [y[0]], cmp_precision=1e-3)
