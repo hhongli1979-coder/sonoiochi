@@ -57,7 +57,8 @@ class MoveTo : public RtKernel {
   // Move Func
   bool MoveFromDToH(const KernelTensor *dst_tensor, const KernelTensor *src_tensor, void *stream_ptr);
   bool MoveFromHToD(const KernelTensor *dst_tensor, const KernelTensor *src_tensor, void *stream_ptr);
-  bool EmptyMove(const KernelTensor *dst_tensor, const KernelTensor *src_tensor, void *stream_ptr);
+  bool MoveD2D(const KernelTensor *dst_tensor, const KernelTensor *src_tensor, void *stream_ptr);
+  bool MoveH2H(const KernelTensor *dst_tensor, const KernelTensor *src_tensor, void *stream_ptr);
 
  private:
   static std::map<std::pair<int64_t, int64_t>, MoveFunc> func_map_;
