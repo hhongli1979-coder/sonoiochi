@@ -1751,8 +1751,32 @@ FuncGraphPtr MSBackendBase::WrapPrimitives(const FuncGraphPtr &graph) {
 
   return graph;
 }
+
+ValueNodePtr BuildValueNodeForInput(const abstract::AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  if (abs->isa<abstract::AbstractTensor>()) {
+    const auto &shape = abs->GetShape();
+    const auto &type = abs->GetType();
+    MS_EXCEPTION_IF_NULL(shape);
+    MS_EXCEPTION_IF_NULL(type);
+    const auto &tensor_shape = shape->cast<abstract::TensorShapePtr>();
+    const auto &tensor_type = type->cast<TensorTypePtr>();
+    MS_EXCEPTION_IF_NULL(tensor_shape);
+    MS_EXCEPTION_IF_NULL(tensor_type);
+    MS_EXCEPTION_IF_NULL(tensor_type->element());
+    const auto &tensor =
+      tensor::from_spec(tensor_type->element()->type_id(), tensor_shape->shape(), device::DeviceType::kCPU);
+    MS_EXCEPTION_IF_NULL(tensor);
+    const auto &value_node = NewValueNode(tensor);
+    value_node->set_abstract(tensor->ToAbstract());
+    return value_node;
+  }
+  MS_LOG(EXCEPTION) << "Invalid abstract:" << abs->ToString();
+}
+
 BackendGraphId CompileSegment(const GraphSegmentPtr &segment, const AnfNodePtrList &inputs,
-                              const AnfNodePtrList &outputs, MSBackendBase *backend) {
+                              const AnfNodePtrList &outputs, const std::set<AnfNodePtr> &valid_inputs,
+                              MSBackendBase *backend) {
   MS_EXCEPTION_IF_NULL(segment);
   MS_EXCEPTION_IF_NULL(backend);
   MS_LOG(DEBUG) << "Compile segment";
@@ -1765,6 +1789,9 @@ BackendGraphId CompileSegment(const GraphSegmentPtr &segment, const AnfNodePtrLi
       auto u = NewValueNode(kUMonad);
       u->set_abstract(kUMonad->ToAbstract());
       node_map[input] = u;
+      continue;
+    } else if (valid_inputs.find(input) == valid_inputs.end()) {
+      node_map[input] = BuildValueNodeForInput(input->abstract());
       continue;
     }
     auto parameter = func_graph->add_parameter();
@@ -1843,6 +1870,58 @@ BackendGraphId CompileSegment(const GraphSegmentPtr &segment, const AnfNodePtrLi
   return backend->Build(func_graph, backend_jit_config);
 }
 
+bool IsValidInput(const AnfNodePtr &input, const std::set<AnfNodePtr> &outputs,
+                  const std::map<AnfNodePtr, std::set<std::pair<CNodePtr, size_t>>> &node_users) {
+  MS_EXCEPTION_IF_NULL(input);
+  if (outputs.find(input) != outputs.end() || node_users.find(input) == node_users.end()) {
+    return true;
+  }
+  for (const auto &user : node_users.at(input)) {
+    if (common::AnfAlgo::CheckPrimitiveType(user.first, prim::kPrimUpdateState)) {
+      continue;
+    } else if (common::AnfAlgo::CheckPrimitiveType(user.first, prim::kPrimMakeTuple) &&
+               !IsValidInput(user.first, outputs, node_users)) {
+      continue;
+    }
+    return true;
+  }
+  return false;
+}
+
+std::set<AnfNodePtr> FetchValidInput(const GraphSegmentPtr &segment, const AnfNodePtrList &inputs,
+                                     const AnfNodePtrList &outputs, size_t index) {
+  MS_EXCEPTION_IF_NULL(segment);
+  std::map<AnfNodePtr, std::set<std::pair<CNodePtr, size_t>>> node_users;
+  for (const auto &node : segment->nodes_) {
+    MS_EXCEPTION_IF_NULL(node);
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    const auto &cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    for (size_t i = 1; i < cnode->size(); ++i) {
+      node_users[cnode->input(i)].emplace(cnode, i);
+    }
+  }
+  std::set<AnfNodePtr> output_set;
+  std::for_each(outputs.begin(), outputs.end(), [&output_set](const AnfNodePtr &node) { output_set.emplace(node); });
+  std::set<AnfNodePtr> valid_inputs;
+  for (const auto &input : inputs) {
+    MS_EXCEPTION_IF_NULL(input);
+    MS_EXCEPTION_IF_NULL(input->abstract());
+    if (!input->abstract()->isa<abstract::AbstractTensor>()) {
+      valid_inputs.emplace(input);
+      continue;
+    }
+    if (!IsValidInput(input, output_set, node_users)) {
+      MS_LOG(DEBUG) << "In fragment:" << index << ", no real user for input node:" << input->DebugString();
+      continue;
+    }
+    valid_inputs.emplace(input);
+  }
+  return valid_inputs;
+}
+
 std::vector<GraphFragmentPtr> MSBackendBase::Split(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   auto root_graph = WrapPrimitives(func_graph);
@@ -1910,18 +1989,16 @@ std::vector<GraphFragmentPtr> MSBackendBase::Split(const FuncGraphPtr &func_grap
         func_key = GetValue<std::string>(func_key_value);
       }
     }
-
-    auto runner = [this, segment, inputs, outputs](GraphFragment *frag, const VectorRef &input_list,
-                                                   VectorRef *output_list) {
+    const auto &valid_inputs = FetchValidInput(segment, inputs, outputs, i);
+    auto runner = [this, segment, inputs, valid_inputs, outputs](GraphFragment *frag, const VectorRef &input_list,
+                                                                 VectorRef *output_list) {
       MS_EXCEPTION_IF_NULL(frag);
-      size_t input_size =
-        std::count_if(inputs.begin(), inputs.end(), [](const auto &node) { return !HasAbstractMonad(node); });
-      if (input_list.size() != input_size) {
-        MS_LOG(EXCEPTION) << "Invalid input size:" << input_list.size() << " need:" << input_size
+      if (input_list.size() != valid_inputs.size()) {
+        MS_LOG(EXCEPTION) << "Invalid input size:" << input_list.size() << " need:" << valid_inputs.size()
                           << " for fragment id:" << frag->id_;
       }
       if (frag->graph_id_ == UINT32_MAX) {
-        frag->graph_id_ = CompileSegment(segment, inputs, outputs, this);
+        frag->graph_id_ = CompileSegment(segment, inputs, outputs, valid_inputs, this);
       }
       MS_LOG(DEBUG) << "inputs :" << input_list.ToString();
       Run(frag->graph_id_, input_list, output_list);
@@ -1930,7 +2007,7 @@ std::vector<GraphFragmentPtr> MSBackendBase::Split(const FuncGraphPtr &func_grap
     std::vector<std::pair<int, std::string>> args_list;
     for (const auto &input : inputs) {
       MS_EXCEPTION_IF_NULL(input);
-      if (HasAbstractMonad(input)) {
+      if (HasAbstractMonad(input) || valid_inputs.find(input) == valid_inputs.end()) {
         continue;
       }
       const auto &iter = output_nodes.find(input);
