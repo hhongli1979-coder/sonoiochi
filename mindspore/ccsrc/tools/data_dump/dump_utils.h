@@ -41,8 +41,7 @@ constexpr size_t kValueNodeOutputIndex = 0;
  * Description: Convert int4 data_type into int8 data_type. The int4_data is 2 int4 data stored in 1 int8 data. After
  * split, the int8_data is 1 int4 data stored int 1 int8 data.
  */
-TOOLS_EXPORT bool SplitInt8ToInt4x2(const void *int4_data, size_t in_data_len, void *int8_data,
-                                             size_t out_data_len);
+TOOLS_EXPORT bool SplitInt8ToInt4x2(const void *int4_data, size_t in_data_len, void *int8_data, size_t out_data_len);
 
 /*
  * Feature group: Dump.
