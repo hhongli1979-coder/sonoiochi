@@ -77,6 +77,10 @@ class TensorFuncRegCppGenerator(BaseGenerator):
             '}'
         )
         self.pyboost_return_template = Template(
+            'if (parse_args.has_fallback()) {\n'
+            '  auto op_call = std::make_shared<TensorOverloadCall>("${class_name}", callback);\n'
+            '  return pynative::HandleFallback(self, py_args, py_kwargs, py::cast(op_call));\n'
+            '}\n'
             '${arg_handler_processor}\n'
             'MS_LOG(INFO) << "Call Tensor${class_name}";\n'
             'auto res = mindspore::pynative::'
@@ -86,6 +90,10 @@ class TensorFuncRegCppGenerator(BaseGenerator):
         )
 
         self.callback_python_template = Template(
+            'if (parse_args.has_fallback()) {\n'
+            '  auto op_call = std::make_shared<TensorOverloadCall>("${class_name}", callback);\n'
+            '  return pynative::HandleFallback(self, py_args, py_kwargs, py::cast(op_call));\n'
+            '}\n'
             'py::object self_new = py::reinterpret_borrow<py::object>(self);\n'
             'py::args py_args_new = py::reinterpret_borrow<py::args>(py_args);\n'
             'py::dict empty_dict = py::dict();\n'
@@ -275,7 +283,8 @@ class TensorFuncRegCppGenerator(BaseGenerator):
                                                                               signatures=signature_str,
                                                                               max_args=max_size,
                                                                               self_index=self_index,
-                                                                              ut_body=ut_body)
+                                                                              ut_body=ut_body,
+                                                                              op_name=func_proto.op_proto.op_name)
             func_call_body_list.append(tensor_func_single_call_body)
 
     def _create_overload_op_source_files(self, overload_op_func_data, func_call_body_list):
@@ -462,12 +471,14 @@ class TensorFuncRegCppGenerator(BaseGenerator):
             self_index = op_parser.get_input_tensor_index(func_proto.op_proto)
             return self.pyboost_return_template.replace(arg_handler_processor=arg_handler_processor_str,
                                                         class_name=func_proto.op_proto.op_class.name,
+                                                        op_name=func_proto.op_proto.op_name,
                                                         pyboost_function=op_pyboost_func_name,
                                                         self_index=self_index,
                                                         convert_args=convert_args_str)
 
         if func_proto_device == 'py_method':
-            return self.callback_python_template.replace(py_method=func_proto.py_method)
+            return self.callback_python_template.replace(py_method=func_proto.py_method,
+                                                         class_name=func_proto.op_proto.op_class.name)
 
         raise TypeError("Only support pyboost or python_method.")
 

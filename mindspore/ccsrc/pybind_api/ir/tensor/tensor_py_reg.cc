@@ -17,6 +17,7 @@
 #include <complex>
 #include <algorithm>
 
+#include "ir/tensor_new.h"
 #include "pybind11/complex.h"
 #include "frontend/ir/tensor_py.h"
 #include "include/common/pybind_api/api_register.h"
@@ -573,8 +574,54 @@ extern int TensorPy_pyinit(PyObject *obj, PyObject *args, PyObject *kwargs) {
   self->value.SetDevice(TensorPyImpl::GetDeviceFromPython(p));
   self->value.SetSymbolicShape(TensorPyImpl::GetSymbolicShapeFromPython(p));
   self->value.SetInitFinished(true);
+
+  constexpr auto kFallback = "__fallback__";
+  if (PyObject_HasAttrString(obj, kFallback)) {
+    MS_LOG(DEBUG) << "Set fallback flag to " << tensor->ToString();
+    tensor->set_has_fallback(true);
+  }
+
   return 0;
   HANDLE_MS_EXCEPTION_RET_FAIL_END
+}
+
+PyObject *TensorPy_make_subclass(PyTypeObject *, PyObject *args, PyObject *kwargs) {
+  if (!PyTuple_Check(args) || PyTuple_GET_SIZE(args) < 2) {
+    PyErr_SetString(PyExc_TypeError, "Expected (cls, local_tensor)");
+    return nullptr;
+  }
+
+  PyObject *cls_obj = PyTuple_GET_ITEM(args, 0);
+  if (!PyType_Check(cls_obj)) {
+    PyErr_SetString(PyExc_TypeError, "First argument must be a type");
+    return nullptr;
+  }
+
+  PyObject *local_tensor_obj = PyTuple_GET_ITEM(args, 1);
+  if (!tensor::IsPyObjectTensorPy(local_tensor_obj)) {
+    PyErr_SetString(PyExc_TypeError, "Second argument must be a Tensor");
+    return nullptr;
+  }
+  auto local_tensor = ConvertPyObjectToTensor(local_tensor_obj);
+
+  PyTypeObject *type = (PyTypeObject *)cls_obj;
+  // alloc memory
+  PyObject *obj = type->tp_alloc(type, 0);
+  MS_EXCEPTION_IF_NULL(obj);
+
+  auto v = reinterpret_cast<PyType<TensorPy> *>(obj);
+  MS_EXCEPTION_IF_NULL(v);
+
+  TensorPtr tensor = std::make_shared<Tensor>(*local_tensor);
+  new (&v->value) TensorPy(tensor);
+  v->value.SetInitFinished(true);
+
+  constexpr auto kFallback = "__fallback__";
+  if (PyObject_HasAttrString(obj, kFallback)) {
+    MS_LOG(DEBUG) << "Set fallback flag to " << tensor->ToString();
+    tensor->set_has_fallback(true);
+  }
+  return obj;
 }
 
 extern PyObject *TensorPython_set_paramInfo_(PyObject *, PyObject *args) {
@@ -1313,6 +1360,8 @@ static PyObject *TensorPython_ToDLPack(PyObject *self, PyObject *args) {
 }
 
 static PyMethodDef Tensor_methods[] = {
+  {"_make_subclass", (PyCFunction)TensorPy_make_subclass, METH_STATIC | METH_VARARGS | METH_KEYWORDS,
+   "Make subclass of Tensor"},
   {"set_param_info", (PyCFunction)TensorPython_set_paramInfo_, METH_STATIC | METH_VARARGS, "set param info"},
   {"asnumpy", (PyCFunction)TensorPython_asnumpy, METH_VARARGS, R"mydelimiter(
                                 Convert tensor to numpy.ndarray.

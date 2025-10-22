@@ -23,6 +23,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <algorithm>
+#include "pynative/forward/pyboost/fallback.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "frontend/operator/composite/functional_overload.h"
 #include "frontend/jit/ps/parse/data_converter.h"
@@ -325,6 +326,14 @@ std::optional<std::vector<int64_t>> ConvertIntVectorTuple(PyObject *obj) {
   }
   return convert;
 }
+
+bool PyObjectHasFallbackAttr(PyObject *obj) {
+  constexpr auto kFallback = "__fallback__";
+  if (!tensor::IsPyObjectTensorPy(obj)) {
+    return false;
+  }
+  return PyObject_HasAttrString(obj, kFallback);
+}
 }  // namespace
 namespace py = pybind11;
 
@@ -372,6 +381,9 @@ std::optional<std::vector<int64_t>> Converter::ToBasicIntVectorOptional(PyObject
 }
 
 void Converter::Parse(PyObject *python_args) {
+  // Converter is a static object
+  // reset the flag every time.
+  has_fallback_ = false;
   Py_ssize_t args_size = (python_args && python_args != Py_None) ? GetListOrTupleSize(python_args) : 0;
   if (op_def_->args_.size() != static_cast<size_t>(args_size)) {
     MS_LOG(EXCEPTION) << "For operator " << op_def_->name_ << ", it requires " << op_def_->args_.size()
@@ -383,6 +395,13 @@ ValuePtr Converter::ToTensor(PyObject *python_args, size_t i) {
   // type of python_args is py::list
   const auto &op_arg = op_def_->args_[i];
   PyObject *obj = PyList_GetItem(python_args, i);
+
+  if (!has_fallback_) {
+    if (fallback_enabled() && PyObjectHasFallbackAttr(obj)) {
+      has_fallback_ = true;
+    }
+  }
+
   source_type_[i] = OP_DTYPE::DT_BEGIN;
   auto tensor = parse::ConvertPyObjectTensor(obj);
   if (tensor != nullptr) {
@@ -1527,6 +1546,24 @@ int64_t ParserArgs::ToBasicInt(size_t index) {
   return 0;
 }
 
+template <>
+std::shared_ptr<Value> ParserArgs::Convert<Value>(size_t index) {
+  if (index >= arg_list_.size()) {
+    MS_LOG(EXCEPTION) << "Invalid index" << index << "for argument convert.";
+  }
+  auto convert = ConvertByParseDtype(index);
+  if (convert != nullptr && convert->isa<Value>()) {
+    if (!has_fallback_) {
+      if (fallback_enabled() && PyObjectHasFallbackAttr(arg_list_[index])) {
+        has_fallback_ = true;
+      }
+    }
+    return convert->cast<std::shared_ptr<Value>>();
+  }
+  PrintConvertError(index);
+  return nullptr;
+}
+
 void ParserArgs::InsertInputTensor(size_t index, PyObject *input) {
   arg_list_.insert(arg_list_.begin() + index, input);
   src_types_.insert(src_types_.begin() + index, ops::OP_DTYPE::DT_BEGIN);
@@ -1588,6 +1625,30 @@ void ParserArgs::PrintConvertError(size_t index) {
        << ").";
   }
   MS_EXCEPTION(TypeError) << ss.str();
+}
+
+void ParserArgs::CheckHasFallback() {
+  if (!fallback_enabled()) {
+    return;
+  }
+  for (const auto &arg : arg_list_) {
+    MS_LOG(DEBUG) << "Has fallback " << PyObjectHasFallbackAttr(arg) << " for " << PyUnicode_AsUTF8(PyObject_Str(arg));
+    if (PyObjectHasFallbackAttr(arg)) {
+      has_fallback_ = true;
+      return;
+    }
+  }
+}
+
+void ParserArgs::CheckHasFallback(PyObject *obj) {
+  if (!fallback_enabled()) {
+    return;
+  }
+  MS_LOG(DEBUG) << "Has fallback " << PyObjectHasFallbackAttr(obj) << " for " << PyUnicode_AsUTF8(PyObject_Str(obj));
+  if (PyObjectHasFallbackAttr(obj)) {
+    has_fallback_ = true;
+    return;
+  }
 }
 
 std::vector<std::string> GetInvalidKwargsName(PyObject *kwargs, const std::vector<FunctionParameter> &params) {
@@ -1721,6 +1782,180 @@ std::string PythonArgParser::PrintParseError(PyObject *args, PyObject *kwargs, c
 ParserDefaultObjects &ParserDefaultObjects::GetInstance() {
   static ParserDefaultObjects default_objs_instance;
   return default_objs_instance;
+}
+
+PyObject *MergeSelfAndArgs(PyObject *self, PyObject *args) {
+  if (!self) {
+    PyErr_SetString(PyExc_RuntimeError, "self is null");
+    return nullptr;
+  }
+
+  PyObject *result = nullptr;
+
+  // Case 1: args is nullptr
+  if (args == nullptr) {
+    result = PyTuple_New(1);
+    if (!result) return nullptr;
+
+    Py_INCREF(self);  // SET_ITEM steals ref
+    PyTuple_SET_ITEM(result, 0, self);
+    return result;
+  }
+
+  // Case 2: args is a tuple
+  if (PyTuple_Check(args)) {
+    Py_ssize_t n = PyTuple_GET_SIZE(args);
+    result = PyTuple_New(n + 1);
+    if (!result) return nullptr;
+
+    Py_INCREF(self);
+    PyTuple_SET_ITEM(result, 0, self);
+
+    for (Py_ssize_t i = 0; i < n; ++i) {
+      PyObject *item = PyTuple_GET_ITEM(args, i);  // borrowed
+      Py_INCREF(item);
+      PyTuple_SET_ITEM(result, i + 1, item);
+    }
+    return result;
+  }
+
+  // Case 3: args is a single object
+  result = PyTuple_New(2);
+  if (!result) return nullptr;
+
+  Py_INCREF(self);
+  Py_INCREF(args);
+  PyTuple_SET_ITEM(result, 0, self);
+  PyTuple_SET_ITEM(result, 1, args);
+  return result;
+}
+
+PyObject *HandleFallback(PyObject *self, PyObject *py_args, PyObject *py_kwargs, const std::string &func_name) {
+  MS_LOG(DEBUG) << "Start HandleFallback";
+  // 1. self is tensor or subclass of tensor
+
+  // 2. get attr: self.__fallback__
+  PyObject *fallback = PyObject_GetAttrString(self, "__fallback__");
+  if (fallback == nullptr) {
+    MS_LOG(EXCEPTION) << "Cannot found __fallback__ attr from object " << Py_TYPE(self)->tp_name;
+  }
+
+  // 3. get `func` by `self.func_name`
+  PyObject *func = PyObject_GetAttrString((PyObject *)tensor::GetTensorPyType(), func_name.c_str());
+  if (func == nullptr) {
+    MS_LOG(EXCEPTION) << "Cannot found " << func_name << " from object " << Py_TYPE(self)->tp_name;
+  }
+
+  // 4. combine `self` and `py_args` to `new_args`
+  PyObject *new_args = MergeSelfAndArgs(self, py_args);
+
+  // 5. Call (self.__fallback__, func,  new_args, py_kwargs)
+  PyObject *ret = PyObject_CallFunctionObjArgs(fallback, func, new_args, py_kwargs, NULL);
+  if (ret == nullptr) {
+    PyErr_Print();
+    MS_LOG(EXCEPTION) << "Python fallback failed.";
+  }
+  MS_LOG(DEBUG) << "End HandleFallback";
+  return ret;
+}
+
+PyObject *HandleFallback(PyObject *self, PyObject *py_args, PyObject *py_kwargs, const py::object &primitive) {
+  MS_LOG(DEBUG) << "Start HandleFallback";
+  PyObject *fallback = PyObject_GetAttrString(self, "__fallback__");
+  if (fallback == nullptr) {
+    MS_LOG(EXCEPTION) << "Cannot found __fallback__ attr from object " << Py_TYPE(self)->tp_name;
+  }
+  // combine `self` and `py_args` to `new_args`
+  PyObject *new_args = MergeSelfAndArgs(self, py_args);
+  PyObject *ret = PyObject_CallFunctionObjArgs(fallback, primitive.ptr(), new_args, py_kwargs, NULL);
+  if (ret == nullptr) {
+    PyErr_Print();
+    MS_LOG(EXCEPTION) << "Python fallback failed.";
+  }
+  MS_LOG(DEBUG) << "End HandleFallback";
+  return ret;
+}
+
+PyObject *HandleFallback(PyObject *self, PyObject *py_args, PyObject *py_kwargs, const std::string &func_name,
+                         const py::cpp_function &func) {
+  MS_LOG(DEBUG) << "Start HandleFallback";
+  PyObject *fallback = PyObject_GetAttrString(self, "__fallback__");
+  if (fallback == nullptr) {
+    MS_LOG(EXCEPTION) << "Cannot found __fallback__ attr from object " << Py_TYPE(self)->tp_name;
+  }
+
+  // func -> OpDef
+  auto cls = py::module_::import("mindspore.common").attr("OpDef");
+  auto callable_obj = cls(py::cast(func_name), func);
+
+  // combine `self` and `py_args` to `new_args`
+  PyObject *new_args = MergeSelfAndArgs(self, py_args);
+
+  // 5. Call (self.__fallback__, func,  new_args, py_kwargs)
+  PyObject *ret = PyObject_CallFunctionObjArgs(fallback, callable_obj.ptr(), new_args, py_kwargs, NULL);
+  if (ret == nullptr) {
+    PyErr_Print();
+    MS_LOG(EXCEPTION) << "Python fallback failed.";
+  }
+  MS_LOG(DEBUG) << "End HandleFallback";
+  return ret;
+}
+
+PyObject *GetFallbackFromTensors(PyObject *py_args) {
+  if (PyTuple_Check(py_args)) {
+    Py_ssize_t size = PyTuple_Size(py_args);
+    for (Py_ssize_t i = 0; i < size; ++i) {
+      PyObject *item = PyTuple_GetItem(py_args, i);
+      if (PyObjectHasFallbackAttr(item)) {
+        constexpr auto kFallback = "__fallback__";
+        return PyObject_GetAttrString(item, kFallback);
+      }
+    }
+    MS_LOG(EXCEPTION) << "The tensors in tuple have no fallback attribute!";
+  } else if (PyList_Check(py_args)) {
+    Py_ssize_t size = PyList_Size(py_args);
+    for (Py_ssize_t i = 0; i < size; ++i) {
+      PyObject *item = PyList_GetItem(py_args, i);
+      if (PyObjectHasFallbackAttr(item)) {
+        constexpr auto kFallback = "__fallback__";
+        return PyObject_GetAttrString(item, kFallback);
+      }
+    }
+    MS_LOG(EXCEPTION) << "The tensors in list have no fallback attribute!";
+  } else {
+    MS_LOG(EXCEPTION) << "Input args is not a tuple or list!";
+  }
+}
+
+py::object HandleFallback(const py::args &args, const py::kwargs &kwargs, const py::object &primitive) {
+  MS_LOG(DEBUG) << "Start HandleFallback";
+  PyObject *fallback = GetFallbackFromTensors(args.ptr());
+  if (fallback == nullptr) {
+    MS_LOG(EXCEPTION) << "Cannot found __fallback__ attr from inputs";
+  }
+  PyObject *ret = PyObject_CallFunctionObjArgs(fallback, primitive.ptr(), args.ptr(), kwargs.ptr(), NULL);
+  if (ret == nullptr) {
+    PyErr_Print();
+    MS_LOG(EXCEPTION) << "Python fallback failed.";
+  }
+  MS_LOG(DEBUG) << "End HandleFallback";
+  return py::reinterpret_steal<py::object>(ret);
+}
+
+PyObject *HandleFallback(PyObject *py_args, const py::object &primitive) {
+  MS_LOG(DEBUG) << "Start HandleFallback";
+  PyObject *fallback = GetFallbackFromTensors(py_args);
+  if (fallback == nullptr) {
+    MS_LOG(EXCEPTION) << "Cannot found __fallback__ attr from py_args";
+  }
+  // combine `self` and `py_args` to `new_args`
+  PyObject *ret = PyObject_CallFunctionObjArgs(fallback, primitive.ptr(), py_args, NULL);
+  if (ret == nullptr) {
+    PyErr_Print();
+    MS_LOG(EXCEPTION) << "Python fallback failed.";
+  }
+  MS_LOG(DEBUG) << "End HandleFallback";
+  return ret;
 }
 
 // Declare template to compile corresponding method.
