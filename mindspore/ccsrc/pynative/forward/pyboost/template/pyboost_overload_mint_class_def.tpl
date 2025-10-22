@@ -7,6 +7,9 @@ class ${cpp_func_name}Functional : public Functional {
     ${signatures}
       }, "${func_name}");
     auto parse_args = parser.Parse(args.ptr(), kwargs.ptr(), false);
+    if (parse_args.has_fallback()) {
+      MS_LOG(DEBUG) << "Call overload function ${cpp_func_name} with fallback";
+    }
     auto backend = DeviceManagerConf::GetInstance()->device_type();
     #ifndef ENABLE_TEST
       switch (parse_args.GetOvertLoadIndex()) {
