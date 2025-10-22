@@ -43,6 +43,7 @@
 #include "include/utils/convert_utils_py.h"
 #include "include/utils/pynative/adapter.h"
 #include "include/utils/pynative/variable.h"
+#include "pynative/forward/pyboost/converter.h"
 
 namespace mindspore::pynative {
 std::shared_ptr<PyNativeExecutor> PyNativeExecutor::executor_ = nullptr;
@@ -101,10 +102,23 @@ void PyNativeExecutor::StoreAsyncStatus(const FrontendOpRunInfoPtr &op_run_info)
   op_run_info->async_status.disable_mix_precision = forward_executor()->CellNotSetMixedPrecision(op_run_info);
 }
 
+bool CheckHasFallback(const FrontendOpRunInfoPtr &op_run_info) {
+  const auto &values = op_run_info->op_grad_info->input_value;
+  return std::any_of(values.begin(), values.end(), [](const ValuePtr &value) {
+    MS_EXCEPTION_IF_NULL(value);
+    return value->isa<Tensor>() && value->cast<TensorPtr>()->has_fallback();
+  });
+}
+
 py::object PyNativeExecutor::RunOpStub(const py::args &args) const {
   FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(args, true);
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunOp,
                                      op_run_info->base_op_run_info.op_name, false, true);
+
+  if (CheckHasFallback(op_run_info)) {
+    return py::reinterpret_steal<py::object>(pynative::HandleFallback(args[2].ptr(), args[0]));
+  }
+
   SetCallbackForInputTensor(op_run_info->op_grad_info->input_value);
 
   StoreAsyncStatus(op_run_info);
