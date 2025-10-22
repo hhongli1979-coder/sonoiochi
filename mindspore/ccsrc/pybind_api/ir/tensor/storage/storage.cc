@@ -32,4 +32,17 @@ void Storage::InplaceCopy(const Storage &src, bool non_blocking) {
 }
 
 std::string Storage::device() const { return storage_base_->device(); }
+
+TypeId Storage::GetTypeId() const {
+  return storage_base_->GetTypeId();
+}
+
+ShapeVector Storage::GetShapeVector() const {
+  return storage_base_->GetShapeVector();
+}
+
+MapAllocatorPtr Storage::GetMapAllocator() const {
+  return storage_base_->GetMapAllocator();
+}
+
 }  // namespace mindspore

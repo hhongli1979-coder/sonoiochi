@@ -138,4 +138,21 @@ std::string StorageBase::device() const {
   MS_EXCEPTION_IF_NULL(device_data_);
   return device::GetDeviceNameByType(device_data_->GetDeviceType());
 }
+
+TypeId StorageBase::GetTypeId() const {
+  MS_EXCEPTION_IF_NULL(device_data_);
+  return device_data_->type_id();
+}
+
+ShapeVector StorageBase::GetShapeVector() const {
+  MS_EXCEPTION_IF_NULL(device_data_);
+  return device_data_->GetShapeVector();
+}
+
+MapAllocatorPtr StorageBase::GetMapAllocator() const {
+  MS_EXCEPTION_IF_NULL(device_data_);
+  std::shared_ptr<MapAllocator> map_allocator = device_data_->map_allocator();
+  return map_allocator;
+}
+
 }  // namespace mindspore
