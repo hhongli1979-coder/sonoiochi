@@ -44,8 +44,8 @@ class TensorData;
 using TensorDataPtr = std::shared_ptr<TensorData>;
 }  // namespace tensor
 
-std::string NewShareMemoryHandle();
-class MapAllocator{
+MS_CORE_API std::string NewShareMemoryHandle();
+class MS_CORE_API MapAllocator{
 public:
     MapAllocator(const std::string &name, bool create, int fd, size_t size);
 
