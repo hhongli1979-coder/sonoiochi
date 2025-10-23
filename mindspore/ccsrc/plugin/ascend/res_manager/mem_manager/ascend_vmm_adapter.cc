@@ -22,6 +22,9 @@
 #include "utils/ms_utils.h"
 #include "plugin/ascend/res_manager/symbol_interface/symbol_utils.h"
 #include "plugin/ascend/res_manager/symbol_interface/acl_rt_symbol.h"
+#include "plugin/ascend/res_manager/hal_manager/ascend_err_manager.h"
+#include "include/runtime/hardware_abstract/device_context/device_context.h"
+#include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
 
 namespace mindspore {
 namespace device {
@@ -57,6 +60,15 @@ void AscendVmmAdapter::ClearAllMemory() {
     if (kv.second == nullptr) {
       continue;
     }
+    if (hccl_comm_) {
+      MS_LOG(WARNING) << "+++shc++ entry HcclCommDeactivateCommMemory";
+      if (hccl::HcclAdapter::GetInstance().HcclCommDeactivateCommMemory(hccl_comm_, kv.first) !=
+          static_cast<int32_t>(HCCL_SUCCESS)) {
+        const string &error_message = ErrorManagerAdapter::GetErrorMessage(true);
+        MS_LOG(EXCEPTION) << "HcclCommDeactivateCommMemory failed. " + error_message;
+      }
+      MS_LOG(WARNING) << "+++shc++ exit HcclCommDeactivateCommMemory";
+    }
     auto ret = CALL_ASCEND_API(aclrtUnmapMem, kv.first);
     if (ret != ACL_SUCCESS) {
       MS_LOG(ERROR) << "Unmap memory failed.";
@@ -75,6 +87,15 @@ void AscendVmmAdapter::ClearAllMemory() {
     }
   }
   for (auto &addr : all_reserve_mems_) {
+    if (hccl_comm_) {
+      MS_LOG(WARNING) << "+++shc++ entry HcclCommUnsetMemoryRange";
+      if (hccl::HcclAdapter::GetInstance().HcclCommUnsetMemoryRange(hccl_comm_, addr) !=
+          static_cast<int32_t>(HCCL_SUCCESS)) {
+        const string &error_message = ErrorManagerAdapter::GetErrorMessage(true);
+        MS_LOG(EXCEPTION) << "HcclCommUnsetMemoryRange failed. " + error_message;
+      }
+      MS_LOG(WARNING) << "+++shc++ exit HcclCommUnsetMemoryRange";
+    }
     CALL_ASCEND_API(aclrtReleaseMemAddress, addr);
   }
   all_reserve_mems_.clear();
@@ -86,6 +107,14 @@ void MoveBackMappedHandle(std::map<DeviceMemPtr, aclrtDrvMemHandle> *mapped_vmm_
                           std::map<DeviceMemPtr, aclrtDrvMemHandle> *vmm_map,
                           std::set<aclrtDrvMemHandle> *cached_handle_sets_) {
   for (const auto [address, handle] : *mapped_vmm_handle) {
+    // why unmap here???
+    // if (hccl_comm_) {
+    //   if (hccl::HcclAdapter::GetInstance().HcclCommDeactivateCommMemory(hccl_comm_, address) !=
+    //       static_cast<int32_t>(HCCL_SUCCESS)) {
+    //     const string &error_message = ErrorManagerAdapter::GetErrorMessage(true);
+    //     MS_LOG(EXCEPTION) << "HcclCommDeactivateCommMemory failed. " + error_message;
+    //   }
+    // }
     auto ret = CALL_ASCEND_API(aclrtUnmapMem, address);
     if (ret != ACL_SUCCESS) {
       MS_LOG(ERROR) << "Unmap memory failed, address : " << address << ".";
@@ -184,6 +213,15 @@ size_t AscendVmmAdapter::MmapDeviceMem(const size_t size, const DeviceMemPtr add
       MoveBackMappedHandle(&mapped_vmm_handle, &vmm_map_, &cached_handle_sets_);
       return 0;
     }
+    if (hccl_comm_) {
+      MS_LOG(WARNING) << "+++shc++ entry HcclCommActivateCommMemory";
+      if (hccl::HcclAdapter::GetInstance().HcclCommActivateCommMemory(hccl_comm_, new_addr, vmm_align_size_, 0, handle,
+                                                                      0) != static_cast<int32_t>(HCCL_SUCCESS)) {
+        const string &error_message = ErrorManagerAdapter::GetErrorMessage(true);
+        MS_LOG(EXCEPTION) << "HcclCommActivateCommMemory failed. " + error_message;
+      }
+      MS_LOG(WARNING) << "+++shc++ exit HcclCommActivateCommMemory";
+    }
     mapped_vmm_handle[iter->first] = handle;
     iter->second = handle;
     iter++;
@@ -197,6 +235,19 @@ size_t AscendVmmAdapter::MmapDeviceMem(const size_t size, const DeviceMemPtr add
 }
 
 size_t AscendVmmAdapter::AllocDeviceMem(size_t size, DeviceMemPtr *addr) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  MS_LOG(WARNING) << "+++shc++ AscendVmmAdapter::device_id:" << device_id << ", device_name:" << device_name;
+  device::DeviceContextKey device_key = {device::GetDeviceTypeByName(device_name), device_id};
+  device::DeviceContext *device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(device_key);
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
+  (void)device_context->device_res_manager_->BindDeviceToCurrentThread(false);
+  MS_LOG(WARNING) << "+++shc++ AscendVmmAdapter::BindDeviceToCurrentThread::done";
+
   MS_EXCEPTION_IF_NULL(addr);
   size_t align_size = GetRoundUpAlignSize(size);
   MS_LOG(INFO) << "VMM AllocDeviceMem size:" << size << ", align_size:" << align_size;
@@ -204,6 +255,15 @@ size_t AscendVmmAdapter::AllocDeviceMem(size_t size, DeviceMemPtr *addr) {
   if (ret != ACL_SUCCESS) {
     MS_LOG(ERROR) << "Reserve memory address failed.";
     return 0;
+  }
+  if (hccl_comm_) {
+    MS_LOG(WARNING) << "+++shc++ entry HcclCommSetMemoryRange";
+    if (hccl::HcclAdapter::GetInstance().HcclCommSetMemoryRange(hccl_comm_, &addr, align_size, 0, 1) !=
+        static_cast<int32_t>(HCCL_SUCCESS)) {
+      const string &error_message = ErrorManagerAdapter::GetErrorMessage(true);
+      MS_LOG(EXCEPTION) << "HcclCommSetMemoryRange failed. " + error_message;
+    }
+    MS_LOG(WARNING) << "+++shc++ exit HcclCommSetMemoryRange";
   }
   all_reserve_mems_.push_back(*addr);
   auto handle_size = GetHandleSize(align_size);
@@ -247,6 +307,15 @@ size_t AscendVmmAdapter::EagerFreeDeviceMem(const DeviceMemPtr addr, const size_
       // Here nullptr may be huge, skip do logging.
       continue;
     }
+    if (hccl_comm_) {
+      MS_LOG(WARNING) << "+++shc++ entry HcclCommDeactivateCommMemory";
+      if (hccl::HcclAdapter::GetInstance().HcclCommDeactivateCommMemory(hccl_comm_, vmm_start_addr) !=
+          static_cast<int32_t>(HCCL_SUCCESS)) {
+        const string &error_message = ErrorManagerAdapter::GetErrorMessage(true);
+        MS_LOG(EXCEPTION) << "HcclCommDeactivateCommMemory failed. " + error_message;
+      }
+      MS_LOG(WARNING) << "+++shc++ exit HcclCommDeactivateCommMemory";
+    }
     auto ret = CALL_ASCEND_API(aclrtUnmapMem, vmm_start_addr);
     if (ret != ACL_SUCCESS) {
       MS_LOG(ERROR) << "Unmap memory failed.";
@@ -279,6 +348,11 @@ size_t AscendVmmAdapter::EmptyCache() {
   MS_LOG(INFO) << "Empty cache size: " << empty_size << ", cached handle set size: " << cached_handle_sets_.size()
                << ".";
   return empty_size;
+}
+
+void AscendVmmAdapter::SetServerCommForVmm(void *hccl_comm) {
+  hccl_comm_ = static_cast<HcclComm *>(hccl_comm);
+  MS_LOG(WARNING) << "+++shc++ AscendVmmAdapter::SetServerCommForVmm, hccl_comm_:" << hccl_comm_;
 }
 }  // namespace ascend
 }  // namespace device

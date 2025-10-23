@@ -197,6 +197,19 @@ bool CollectiveManager::Initialize() {
     RETURN_IF_FALSE_WITH_LOG(CreateCommunicationGroup(group_name, global_group_ranks_, config),
                              "Failed to create group " + group_name);
     PROF_END(CreateGlobalCommunicationGroup);
+
+    if (device_type == kAscendDevice && common::GetEnv("MS_HCCL_ZERO_COPY") == "1") {
+      // Step 5: Create inner server communication group for HCCL zero copy
+      config.async = false;
+      MS_LOG(INFO) << "Enable HCCL Zero copy feature.";
+      size_t host_hash = all_host_hashs_[global_rank_id_];
+      auto inner_server_group_name = "hccl_zero_copy_" + std::to_string(host_hash);
+      PROF_START(CreateServerCommunicationGroup);
+      RETURN_IF_FALSE_WITH_LOG(CreateCommunicationGroup(inner_server_group_name, inner_server_ranks_, config),
+                               "Failed to create group " + inner_server_group_name);
+      device_comm_lib_instance_->SetServerCommForVmm(inner_server_group_name);
+      PROF_END(CreateServerCommunicationGroup);
+    }
   }
 
   MS_LOG(INFO) << "End initializing collective communication for backend: " << device_type;
@@ -274,8 +287,8 @@ bool CollectiveManager::FinalizeDummyCommLib() {
   return true;
 }
 
-bool CollectiveManager::GetLocalGroupRankAndSize(const std::vector<uint32_t> &group_ranks, uint32_t *local_group_rank,
-                                                 uint32_t *local_group_size) {
+bool CollectiveManager::GetLocalGroupInfo(const std::vector<uint32_t> &group_ranks, uint32_t *local_group_rank,
+                                          uint32_t *local_group_size, std::vector<uint32_t> *local_group_global_ranks) {
   MS_EXCEPTION_IF_NULL(local_group_rank);
   MS_EXCEPTION_IF_NULL(local_group_size);
   auto it =
@@ -289,9 +302,14 @@ bool CollectiveManager::GetLocalGroupRankAndSize(const std::vector<uint32_t> &gr
                   << all_host_hashs_.size();
     return false;
   }
-  *local_group_size = static_cast<uint32_t>(std::count_if(group_ranks.begin(), group_ranks.end(), [&](uint32_t rank) {
-    return all_host_hashs_[rank] == all_host_hashs_[global_rank_id_];
-  }));
+
+  for (uint32_t rank : group_ranks) {
+    if (all_host_hashs_[rank] == all_host_hashs_[global_rank_id_]) {
+      local_group_global_ranks->push_back(rank);
+    }
+  }
+  *local_group_size = static_cast<uint32_t>(local_group_global_ranks->size());
+
   auto pos = find(group_ranks.begin(), group_ranks.end(), global_rank_id_);
   if (pos == group_ranks.end()) {
     *local_group_rank = UINT32_MAX;
@@ -330,8 +348,10 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
   }
   uint32_t local_group_rank = 0;
   uint32_t local_group_size = 0;
-  RETURN_IF_FALSE_WITH_LOG(GetLocalGroupRankAndSize(group_ranks, &local_group_rank, &local_group_size),
-                           "GetLocalGroupRankAndSize failed for group " + group_name);
+  std::vector<uint32_t> local_group_global_ranks;
+  RETURN_IF_FALSE_WITH_LOG(
+    GetLocalGroupInfo(group_ranks, &local_group_rank, &local_group_size, &local_group_global_ranks),
+    "GetLocalGroupInfo failed for group " + group_name);
   MS_EXCEPTION_IF_NULL(host_comm_lib_instance_);
   // Step 1: Create communication group on host side.
   PROF_START(CreateCommunicationGroupOnHostSide);
@@ -796,8 +816,8 @@ bool CollectiveManager::AssignLocalRank() {
   std::vector<uint32_t> world_ranks(global_rank_size_);
   std::iota(world_ranks.begin(), world_ranks.end(), 0);
   uint32_t local_group_size = 0;
-  RETURN_IF_FALSE_WITH_LOG(GetLocalGroupRankAndSize(world_ranks, &local_rank_id_, &local_group_size),
-                           "GetLocalGroupRankAndSize for world group failed.");
+  RETURN_IF_FALSE_WITH_LOG(GetLocalGroupInfo(world_ranks, &local_rank_id_, &local_group_size, &inner_server_ranks_),
+                           "GetLocalGroupInfo for world group failed.");
 
   // Need to reset local_rank_id_(device id) if it's set by user.
   SetDeviceIDEnvByRuntimeConf();

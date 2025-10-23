@@ -23,6 +23,7 @@
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
 #include "plugin/ascend/res_manager/error_manager/collective_comm_monitor.h"
+#include "plugin/ascend/res_manager/mem_manager/ascend_vmm_adapter.h"
 #include "include/cluster/topology/collective_manager.h"
 
 constexpr size_t kPathMax = 4096;
@@ -427,6 +428,21 @@ bool AscendCollectiveCommLib::ResumeHcclComm() {
                    hccl::HcclAdapter::GetInstance().HcclCommResume(hccl_comm));
   }
   return true;
+}
+
+void AscendCollectiveCommLib::SetServerCommForVmm(const std::string &group_name) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  device::DeviceContextKey device_key = {device::GetDeviceTypeByName(device_name), device_id};
+  device::DeviceContext *device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(device_key);
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
+
+  auto hccl_comm = HcclCommunicator(group_name);
+  device_context->device_res_manager_->SetServerCommForVmm(&hccl_comm);
 }
 
 bool AscendCollectiveCommLib::AllGather(const void *send_buff, void *recv_buff, size_t send_count, TypeId data_type,

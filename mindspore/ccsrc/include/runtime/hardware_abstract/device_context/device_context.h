@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_INCLUDE_RUNTIMR_HARDWARE_ABSTRACT_DEVICE_CONTEXT_DEVICE_CONTEXT_H_
 #define MINDSPORE_CCSRC_INCLUDE_RUNTIMR_HARDWARE_ABSTRACT_DEVICE_CONTEXT_DEVICE_CONTEXT_H_
 
+#include <iostream>
 #include <map>
 #include <memory>
 #include <string>
@@ -205,6 +206,8 @@ class RUNTIME_HARDWARE_EXPORT DeviceResManager {
   virtual void ResetMaxMemoryAllocated() {}
 
   virtual size_t EmptyCache() { return -1L; }
+
+  virtual void SetServerCommForVmm(void *hccl_comm) {}
 
   // Allocate host memory with raii and ref count
   virtual std::shared_ptr<void> AllocateHostMemory(size_t size) const {

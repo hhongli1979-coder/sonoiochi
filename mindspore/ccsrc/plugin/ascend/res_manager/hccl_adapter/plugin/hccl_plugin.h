@@ -89,6 +89,12 @@ ORIGIN_METHOD(HcomGetWorldRankFromGroupRank, HcclResult, const char *, uint32_t,
 ORIGIN_METHOD(HcomGetGroupRankFromWorldRank, HcclResult, uint32_t, const char *, uint32_t *);
 ORIGIN_METHOD(HcclCommWorkingDevNicSet, HcclResult, HcclComm, uint32_t *, bool *, uint32_t);
 
+// HCCL comm zero copy
+ORIGIN_METHOD(HcclCommSetMemoryRange, HcclResult, HcclComm, void *, size_t, size_t, uint64_t);
+ORIGIN_METHOD(HcclCommUnsetMemoryRange, HcclResult, HcclComm, void *);
+ORIGIN_METHOD(HcclCommActivateCommMemory, HcclResult, HcclComm, void *, size_t, size_t, aclrtDrvMemHandle, uint64_t);
+ORIGIN_METHOD(HcclCommDeactivateCommMemory, HcclResult, HcclComm, void *);
+
 ORIGIN_METHOD(HcomCreateGroup, HcclResult, const char *, uint32_t, uint32_t *);
 ORIGIN_METHOD(HcomDestroyGroup, HcclResult, const char *);
 ORIGIN_METHOD(HcomGetRankId, HcclResult, const char *, uint32_t *);

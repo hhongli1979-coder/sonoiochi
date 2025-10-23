@@ -607,6 +607,10 @@ void AscendResManager::SwapOut(const void *device_ptr, void *host_ptr, size_t me
   (void)mem_manager_->SwapOut(device_ptr, host_ptr, mem_size, stream);
 }
 
+void AscendResManager::SetServerCommForVmm(void *hccl_comm) {
+  AscendVmmAdapter::GetInstance().SetServerCommForVmm(hccl_comm);
+}
+
 std::vector<void *> AscendResManager::AllocateContinuousMemory(const std::vector<size_t> &size_list,
                                                                uint32_t stream_id) const {
   AscendHalManager::GetInstance().SetContext(device_id_);

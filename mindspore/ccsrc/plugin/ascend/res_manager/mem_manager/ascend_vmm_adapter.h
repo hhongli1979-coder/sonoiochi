@@ -34,6 +34,7 @@
 #include "include/runtime/memory/mem_pool/mem_dynamic_allocator.h"
 #include "include/utils/utils.h"
 #include "utils/ms_context.h"
+#include "plugin/ascend/res_manager/hccl_adapter/hccl_adapter.h"
 
 namespace mindspore {
 namespace device {
@@ -70,6 +71,8 @@ class AscendVmmAdapter {
   size_t GetAllocatedSize() { return physical_handle_size_ * vmm_align_size_; }
 
   size_t EmptyCache();
+
+  void SetServerCommForVmm(void *hccl_comm);
 
   static const bool IsEnabled() {
     static bool is_enable_vmm = IsVmmEnabled();
@@ -116,6 +119,7 @@ class AscendVmmAdapter {
 
  private:
   uint64_t vmm_align_size_;
+  HcclComm hccl_comm_ = nullptr;
   DeviceMemPtr FindVmmSegment(const DeviceMemPtr addr);
   size_t GetHandleSize(size_t input_size);
   std::atomic<size_t> physical_handle_size_{0};
