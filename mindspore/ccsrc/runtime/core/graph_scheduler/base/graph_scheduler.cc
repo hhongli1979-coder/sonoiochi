@@ -959,6 +959,8 @@ void CheckUceBeforeGraphRun(ActorSet *const actor_set) {
   if (UCEException::IsEnableUCE() || UCEException::IsEnableHCCE() || UCEException::GetInstance().enable_arf()) {
     if (UCEException::GetInstance().get_hcce_flag()) {
       MS_LOG(INFO) << "Restart from step after a hcce error occurs.";
+    } else if (UCEException::GetInstance().get_link_flag()) {
+      MS_LOG(INFO) << "Restart from step after a link error occurs.";
     } else if (UCEException::GetInstance().get_uce_flag()) {
       MS_LOG(INFO) << "Restart from step after a uce error occurs.";
     } else if (UCEException::GetInstance().get_force_stop_flag()) {
@@ -1046,7 +1048,11 @@ void GraphScheduler::ProcessUceError(ActorSet *const actor_set, OpContext<Kernel
     }
     if (UCEException::GetInstance().get_hcce_flag()) {
       MS_LOG(WARNING) << "There is a HCCE error, reset the actor state.";
-    } else if (UCEException::GetInstance().get_uce_flag()) {
+    } 
+    else if (UCEException::GetInstance().get_link_flag()) {
+      MS_LOG(WARNING) << "There is a Link error, reset the actor state.";
+    }
+    else if (UCEException::GetInstance().get_uce_flag()) {
       MS_LOG(WARNING) << "There is a UCE error, reset the actor state.";
     }
     MS_LOG(WARNING) << "Clear state start.";
