@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_PYBIND_API_IR_TENSOR_STORAGE_STORAGE_H
 #define MINDSPORE_CCSRC_PYBIND_API_IR_TENSOR_STORAGE_STORAGE_H
 
+#include <Python.h>
 #include "pybind_api/ir/tensor/storage/storage_base.h"
 #include <string>
 #include <memory>
