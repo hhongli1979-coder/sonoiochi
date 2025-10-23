@@ -51,6 +51,7 @@ FRONTEND_EXPORT void RegTensorDoc(py::module *m);
 void RegReuseDataPtr(py::module *m);
 void RegPreJit(py::module *m);
 void RegStorage(py::module *m);
+void PostRegStorage(py::module *m);
 namespace backend {
 void RegBackendGraphMock(py::module *m);
 }
