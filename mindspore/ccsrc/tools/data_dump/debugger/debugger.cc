@@ -43,7 +43,6 @@
 #include "tools/data_dump/debugger/debugger_utils.h"
 #include "tools/data_dump/debug_services.h"
 #include "tools/dump/utils.h"
-#include "proto/debug_graph.pb.h"
 
 using debugger::GraphProto;
 using debugger::ModelProto;
