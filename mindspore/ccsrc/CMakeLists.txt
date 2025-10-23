@@ -174,8 +174,10 @@ if(ENABLE_DEBUGGER)
     # debugger: link grpc
     if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
         target_link_libraries(mindspore_backend_common PRIVATE mindspore::grpc++)
+        target_link_libraries(mindspore_tools PRIVATE mindspore::grpc++)
     else()
         target_link_libraries(mindspore_backend_common PRIVATE -Wl,--no-as-needed mindspore::grpc++)
+        target_link_libraries(mindspore_tools PRIVATE -Wl,--no-as-needed mindspore::grpc++)
     endif()
 endif()
 
