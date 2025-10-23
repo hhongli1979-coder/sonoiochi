@@ -100,6 +100,8 @@ set(_SILENTDETECT_LIST ${_ALL_SILENTDETECT_LIST})
 list(APPEND _TOOLS_SRC_INDEPENDENT_LIST ${_SILENTDETECT_LIST})
 
 add_library(mindspore_tools SHARED ${_TOOLS_SRC_INDEPENDENT_LIST})
+
+add_dependencies(mindspore_tools proto_input)
 target_link_libraries(mindspore_tools PRIVATE mindspore_core mindspore_common proto_input
         mindspore_backend_common mindspore_dump mindspore_hardware_abstract mindspore_memory_pool)
 set_target_properties(mindspore_tools PROPERTIES INSTALL_RPATH $ORIGIN)
