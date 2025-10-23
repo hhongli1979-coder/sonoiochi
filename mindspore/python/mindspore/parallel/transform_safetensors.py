@@ -1227,6 +1227,7 @@ def unified_safetensors(src_dir, src_strategy_file, dst_dir, merge_with_redundan
         >>> ms.parallel.unified_safetensors(src_dir, src_strategy_file, dst_dir)
     """
     set_affinity_pid()
+
     _check_transform_safetensors(src_dir, "", src_strategy_file, None)
     _make_dir(dst_dir, "path")
     if os.path.isfile(src_dir):
