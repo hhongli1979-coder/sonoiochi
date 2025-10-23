@@ -19,7 +19,7 @@ import mindspore.nn as nn
 from mindspore import context, Tensor, jit
 from mindspore import Parameter
 from mindspore.common import dtype as mstype
-from mindspore._extends.parse import compile_config
+from mindspore.graph._extends.parse import compile_config
 from tests.mark_utils import arg_mark
 
 

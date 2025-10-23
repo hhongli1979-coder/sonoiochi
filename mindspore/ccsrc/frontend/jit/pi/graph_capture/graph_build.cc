@@ -2521,7 +2521,9 @@ bool ApplyInlinePolicy(CallNode *call_node) {
     if (Opcode(i->GetOpcode()).IsCall() && static_cast<CallNode *>(i)->GetInlineReason() == InlineReason::kInline) {
       begin++;
     }
-    if (std::any_of(begin, i->inputs().end(), [](ValueNode *n) { return n->GetOpcode() == MAKE_FUNCTION; })) {
+    if (std::any_of(begin, i->inputs().end(),[](ValueNode *n) {
+        return n->GetOpcode() == MAKE_FUNCTION;
+      })) {
       return false;
     }
   }
@@ -4640,7 +4642,7 @@ std::string GetClassTypeName(const py::object &obj) {
 
 py::object ConvertPythonBuiltInFunction(const py::object &obj, const std::string &func_name) {
   py::str func_name_obj = py::str(func_name);
-  auto dict = python_adapter::GetPyObjAttr(python_adapter::GetPyModule("mindspore._extends.parse.resources"),
+  auto dict = python_adapter::GetPyObjAttr(python_adapter::GetPyModule("mindspore.graph._extends.parse.resources"),
                                            "convert_class_to_function_map");
   auto callable_obj_ptr = PyDict_GetItem(dict.ptr(), func_name_obj.ptr());
   return callable_obj_ptr == nullptr ? py::object() : py::cast<py::object>(callable_obj_ptr);
@@ -5107,7 +5109,9 @@ AbstractNamedTuple *MakeNamedtupleAObj(const CallNode *call_node) {
   auto *abstract_type = static_cast<AbstractType *>(callable);
   // 1.create namedtuple python object
   const auto &params = call_node->inputs();
-  if (std::any_of(params.begin() + 1, params.end(), [](auto *node) { return !HasPyObj(node); })) {
+  if (std::any_of(params.begin() + 1, params.end(), [](auto *node) {
+      return !HasPyObj(node);
+    })) {
     MS_LOG(INFO) << "Create namedtuple failed, has null argument";
     return nullptr;
   }
@@ -5225,7 +5229,9 @@ AbstractWrapperPtr GraphBuilder::HandleGetShapeOfDynamicLengthTensor(const Abstr
     return nullptr;
   }
   const auto &tensor_shape = shape->cast<abstract::TensorShapePtr>()->GetShapeVector();
-  if (std::all_of(tensor_shape.begin(), tensor_shape.end(), [](auto e) { return e > 0; })) {
+  if (std::all_of(tensor_shape.begin(), tensor_shape.end(), [](auto e) {
+      return e > 0;
+    })) {
     return nullptr;
   }
   AbstractWrapperPtrList input_abstract_wrapper = {abstract_wrapper};
@@ -5451,7 +5457,9 @@ AbstractWrapperPtr GraphBuilder::HandleBuildStringOp(const PrimitivePtr &primiti
   // The string_concat primitive only supports concatenating two strings.
   // Thus, if we want to concatenate multiple strings, we need to call this primitive multiple times.
   MS_LOG(DEBUG) << "Handle BUILD_STRING op, concat " << inputs_wrapper.size() << " strings";
-  if (std::any_of(inputs_wrapper.begin(), inputs_wrapper.end(), [](auto abs) { return abs == nullptr; })) {
+  if (std::any_of(inputs_wrapper.begin(), inputs_wrapper.end(), [](auto abs) {
+      return abs == nullptr;
+    })) {
     MS_LOG(INFO) << "Failed to do string concat, found null input arg";
     return nullptr;
   }

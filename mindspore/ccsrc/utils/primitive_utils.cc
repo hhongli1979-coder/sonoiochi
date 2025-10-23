@@ -17,6 +17,7 @@
 #include "include/common/utils/primitive_utils.h"
 
 #include <memory>
+#include <string>
 
 #include "ir/primitive.h"
 #include "include/common/utils/python_adapter.h"
@@ -51,7 +52,7 @@ py::function GetTaylorRuleFunction(const std::string &name) {
 }
 
 py::function GetComputeFunction(const std::string &name) {
-  static const std::string module = "mindspore._extends.builtin_operations";
+  static const std::string module = "mindspore.graph._extends.builtin_operations";
   py::module mod = py::module::import(common::SafeCStr(module));
   if (!py::hasattr(mod, common::SafeCStr(name))) {
     PyErr_SetString(PyExc_NotImplementedError, common::SafeCStr(name));

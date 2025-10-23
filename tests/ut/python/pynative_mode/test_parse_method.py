@@ -24,7 +24,7 @@ import pytest
 
 import mindspore.nn as nn
 from mindspore import context
-from mindspore._extends.parse.standard_method import ms_len
+from mindspore.graph._extends.parse.standard_method import ms_len
 from mindspore.common.api import jit, jit_class
 from mindspore.common.tensor import Tensor
 from mindspore.ops.composite.base import core

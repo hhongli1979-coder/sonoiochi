@@ -17,7 +17,7 @@ import pytest
 import mindspore.nn as nn
 from mindspore import context, Tensor, jit, ParameterTuple
 from mindspore import ops
-from mindspore._extends.parse import compile_config
+from mindspore.graph._extends.parse import compile_config
 from tests.mark_utils import arg_mark
 
 

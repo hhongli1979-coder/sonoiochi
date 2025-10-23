@@ -67,7 +67,7 @@ ms_compile_cache = set()
 # Store cell compiled pipeline cache.
 cells_compile_cache = {}
 # Store function compiled times information.
-function_phases = dict()
+function_phases = {}
 
 BROADCAST_PHASE = "_broadcast_"
 _PYNATIVE_PARALLEL_FUNC_NAME = "after_shard"
@@ -107,7 +107,7 @@ def _check_recompile_args(compile_args, kwargs):
 def _check_recompile(obj, compile_args, kwargs, full_function_name, create_time, echo_function_name):
     """Warning when the function has been compiled."""
     ignore_dirs = ["mindspore/ops", "mindspore/nn"]
-    if any((lambda x: x in full_function_name)(x) for x in ignore_dirs):
+    if any((x in full_function_name)(x) for x in ignore_dirs):
         return
 
     if full_function_name in function_phases:
@@ -159,8 +159,8 @@ def _convert_python_data(data):
         return PythonRowTensor(row_tensor=data)
     if data.__class__ is list:
         # Keep list object not change for inplace operation.
-        for i in range(len(data)):
-            data[i] = _convert_python_data(data[i])
+        for i, item in enumerate(data):
+            data[i] = _convert_python_data(item)
         return data
     if data.__class__ is dict:
         # Keep the dict object not change.
@@ -355,7 +355,7 @@ def _get_parameter_layout():
 
 def _handle_arg(obj, arg, has_mutable_arg, is_predict):
     """Handle arg for runtime .If need handle the arg, return True"""
-    from mindspore._extends.parse import compile_config
+    from mindspore.graph._extends.parse import compile_config
     if isinstance(arg, PythonTensor):
         if arg.has_init:
             arg.init_data()

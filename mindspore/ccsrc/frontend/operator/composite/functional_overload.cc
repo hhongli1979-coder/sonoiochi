@@ -515,7 +515,7 @@ std::string BuildFunctionalErrorMsg(const std::string &function_name, const std:
 }
 
 FuncGraphPtr DeprecatedTensorMethod::GenerateFuncGraph(const abstract::AbstractBasePtrList &) {
-  static const std::string module_path = "mindspore._extends.parse.deprecated.deprecated_tensor_method";
+  static const std::string module_path = "mindspore.graph._extends.parse.deprecated.deprecated_tensor_method";
   static const std::string method_map = "deprecated_tensor_method_map";
   py::dict map_obj = python_adapter::GetPyFn(module_path, method_map);
   const auto &method_name = method();

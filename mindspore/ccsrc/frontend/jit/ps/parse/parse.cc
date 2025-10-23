@@ -21,7 +21,9 @@
 #include <utility>
 #include <string>
 #include <memory>
+#include <set>
 #include <map>
+#include <vector>
 #include <sstream>
 #include <algorithm>
 #include <stack>
@@ -5162,7 +5164,7 @@ struct CompileConfigCollectRegister {
   CompileConfigCollectRegister() noexcept {
     CompileConfigManager::set_collect_func([]() {
       std::map<std::string, std::string> compile_config;
-      const auto module_name = "mindspore._extends.parse.compile_config";
+      const auto module_name = "mindspore.graph._extends.parse.compile_config";
       py::list config_list = py::cast<py::list>(python_adapter::GetPyFn(module_name, "__all__"));
       for (size_t i = 0; i < config_list.size(); ++i) {
         auto config_name = config_list[i].cast<std::string>();

@@ -21,6 +21,8 @@
 #include <functional>
 #include <utility>
 #include <regex>
+#include <string>
+#include <memory>
 #include <algorithm>
 #include "frontend/jit/pi/graph_guard/guard.h"
 #include "frontend/jit/pi/graph_guard/guard_utils.h"
@@ -67,7 +69,7 @@ static const char kIsSeqShapeUnknown[] = "is_sequence_shape_unknown";
 static const char kTrainingFlag[] = "training";
 static const char kMindSporePackPrefix[] = "mindspore.";
 
-constexpr const char *kFuncWhiteListModuleName = "mindspore._extends.pijit.pijit_func_white_list";
+constexpr const char *kFuncWhiteListModuleName = "mindspore.graph._extends.pijit.pijit_func_white_list";
 constexpr const char *kGuardFuncMapName = "_guard_func_map";
 
 static PyObject *RichCompare(PyObject *left, PyObject *right, int oparg);
@@ -1060,26 +1062,24 @@ static std::unordered_map<int, PythonBytecodeFuncSet> kBytecodeExecuter = {
     }}},
   {INPLACE_XOR,
    {ByteCodeTest(INPLACE_XOR),
-    [](int opargs, const PyObjectArray &objs, PTraceContext ctx) -> PyObject
-                                                                   * {
-                                                                     if (ByteCodeCheck(INPLACE_XOR, opargs, objs)) {
-                                                                       return PyNumber_InPlaceXor(objs[0], objs[1]);
-                                                                     } else {
-                                                                       Py_INCREF(objs[0]);
-                                                                       return objs[0];
-                                                                     }
-                                                                   }}},
+    [](int opargs, const PyObjectArray &objs, PTraceContext ctx) -> PyObject * {
+      if (ByteCodeCheck(INPLACE_XOR, opargs, objs)) {
+        return PyNumber_InPlaceXor(objs[0], objs[1]);
+      } else {
+        Py_INCREF(objs[0]);
+        return objs[0];
+      }
+    }}},
   {INPLACE_OR,
    {ByteCodeTest(INPLACE_OR),
-    [](int opargs, const PyObjectArray &objs, PTraceContext ctx) -> PyObject
-                                                                   * {
-                                                                     if (ByteCodeCheck(INPLACE_OR, opargs, objs)) {
-                                                                       return PyNumber_InPlaceOr(objs[0], objs[1]);
-                                                                     } else {
-                                                                       Py_INCREF(objs[0]);
-                                                                       return objs[0];
-                                                                     }
-                                                                   }}},
+    [](int opargs, const PyObjectArray &objs, PTraceContext ctx) -> PyObject * {
+      if (ByteCodeCheck(INPLACE_OR, opargs, objs)) {
+        return PyNumber_InPlaceOr(objs[0], objs[1]);
+      } else {
+        Py_INCREF(objs[0]);
+        return objs[0];
+      }
+    }}},
   {RETURN_VALUE, {ByteCodeUnsupported, nullptr}},
   {IMPORT_STAR, {ByteCodeUnsupported, nullptr}},
   {SETUP_ANNOTATIONS, {ByteCodeUnsupported, nullptr}},
@@ -1398,7 +1398,9 @@ OpTrace::OpTrace(PyObject *obj, int opcode, int opargs, TraceVector params, std:
   if (opcode_ == LOAD_ATTR) {
     opargs_ = -1;
   }
-  if (!std::any_of(params.begin(), params.end(), [](const TracePtr &item) { return !item->IsConst(); })) {
+  if (!std::any_of(params.begin(), params.end(), [](const TracePtr &item) {
+      return !item->IsConst();
+    })) {
     is_const_ = true;
   } else if (name.find(kIsSeqValUnknown) != std::string::npos || name.find(kIsSeqShapeUnknown) != std::string::npos) {
     is_const_ = true;
@@ -1919,7 +1921,9 @@ TracePtr OpTrace::Optimize() {
     params_[i] = OptimizeTrace(params_[i], &need_update);
   }
   if (need_update) {
-    if (!std::any_of(params_.begin(), params_.end(), [](const TracePtr &item) { return !item->IsConst(); })) {
+    if (!std::any_of(params_.begin(), params_.end(), [](const TracePtr &item) {
+        return !item->IsConst();
+      })) {
       is_const_ = true;
     }
     info_ = nullptr;
@@ -2080,7 +2084,9 @@ bool CustomizedTrace::Support(TraceType tt) { return tt == TraceType::Customized
 UnsupportedTrace::UnsupportedTrace(PyObject *obj, TraceVector params, int op, int arg)
     : Trace(obj, nullptr), params_(params), op_(op), arg_(arg) {
   curType_ = TraceType::Unsupported;
-  if (!std::any_of(params.begin(), params.end(), [](const TracePtr &item) { return !item->IsConst(); })) {
+  if (!std::any_of(params.begin(), params.end(), [](const TracePtr &item) {
+      return !item->IsConst();
+    })) {
     is_const_ = true;
   }
   depth_ = std::accumulate(params.begin(), params.end(), 1, [](int depth, const TracePtr &i) {
