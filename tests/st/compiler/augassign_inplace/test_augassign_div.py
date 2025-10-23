@@ -110,12 +110,12 @@ def test_augassign_div_tensor_tensor(mode):
     """
     net = Net()
     x = Tensor(3.0)
-    y = Tensor(1)
+    y = Tensor(1.)
     set_context_mode(net, mode)
     graph_ret = net(x, y)
 
     x2 = Tensor(3.0)
-    y2 = Tensor(1)
+    y2 = Tensor(1.)
     set_context_mode(net, 'pynative')
     pynative_ret = net(x2, y2)
     assert graph_ret == pynative_ret
@@ -132,12 +132,12 @@ def test_tensor_tensor_grad_first_input(mode):
     """
     net = Net()
     x = Tensor(3.0)
-    y = Tensor(2)
+    y = Tensor(2.)
     set_context_mode(net, mode)
     graph_ret = GradOfFirstInput(net)(x, y)
 
     x2 = Tensor(3.0)
-    y2 = Tensor(2)
+    y2 = Tensor(2.)
     set_context_mode(net, 'pynative')
     pynative_ret = GradOfFirstInput(net)(x2, y2)
     assert graph_ret == pynative_ret
@@ -176,12 +176,12 @@ def test_tensor_tensor_grad_all_inputs(mode):
     """
     net = Net()
     x = Tensor(3.0)
-    y = Tensor(2)
+    y = Tensor(2.)
     set_context_mode(net, mode)
     graph_ret = GradOfAllInputs(net)(x, y)
 
     x2 = Tensor(3.0)
-    y2 = Tensor(2)
+    y2 = Tensor(2.)
     set_context_mode(net, 'pynative')
     pynative_ret = GradOfAllInputs(net)(x2, y2)
     assert graph_ret == pynative_ret
@@ -220,12 +220,12 @@ def test_tensor_tensor_grad_all_inputs_and_params(mode):
     """
     net = Net()
     x = Tensor(3.0)
-    y = Tensor(2)
+    y = Tensor(2.)
     set_context_mode(net, mode)
     graph_ret = GradOfAllInputsAndParams(net)(x, y)
 
     x2 = Tensor(3.0)
-    y2 = Tensor(2)
+    y2 = Tensor(2.)
     set_context_mode(net, 'pynative')
     pynative_ret = GradOfAllInputsAndParams(net)(x2, y2)
     assert graph_ret == pynative_ret

@@ -114,37 +114,6 @@ def _is_differentiable_type(dtype):
     return False
 
 
-def _check_tensor_differentiable(t):
-    """check tensor is differentiable"""
-    if isinstance(t, (Tensor, COOTensor, CSRTensor)):
-        if not _is_differentiable_type(t.dtype):
-            raise TypeError("Compute grad need real or complex type inputs, but got ", t.dtype)
-
-
-def _check_args_validation(sens_param, get_all, grad_position, *args, **kwargs):
-    """check input tensors is differentiable"""
-    if sens_param and 'sens' not in kwargs.keys():
-        args = args[:-1]
-    if not args:
-        return
-    if get_all:
-        for t in args:
-            _check_tensor_differentiable(t)
-        return
-    if isinstance(grad_position, int):
-        if grad_position > len(args):
-            raise RuntimeError("Index out of grad position, please check your inputs of grad or value_and_grad "
-                               "function!")
-        _check_tensor_differentiable(args[grad_position])
-        return
-    if isinstance(grad_position, (tuple, list)):
-        for index in grad_position:
-            if index > len(args):
-                raise RuntimeError("Index out of grad position, please check your inputs of grad or "
-                                   "value_and_grad function!")
-            _check_tensor_differentiable(args[index])
-
-
 class GradOperation(GradOperation_):
     """
     A higher-order function which is used to generate the gradient function for the input function.
@@ -415,7 +384,6 @@ class GradOperation(GradOperation_):
 
             @_wrap_func
             def after_grad(*args, **kwargs):
-                _check_args_validation(self.sens_param, self.get_all, self.grad_position, *args, **kwargs)
                 run_args = self._pynative_forward_run(fn, grad_, weights, *args, **kwargs)
                 out = _pynative_executor.grad(fn, grad_, weights, self.grad_position, *run_args)
                 out = _grads_divided_by_device_num_if_recomputation(out)
@@ -428,11 +396,9 @@ class GradOperation(GradOperation_):
             # after_grad of this branch can't use @jit, just directly call grad_
             if self.get_by_list:
                 def after_grad(*args, **kwargs):
-                    _check_args_validation(self.sens_param, self.get_all, self.grad_position, *args, **kwargs)
                     return grad_(fn, weights)(*args, **kwargs)
             else:
                 def after_grad(*args, **kwargs):
-                    _check_args_validation(self.sens_param, self.get_all, self.grad_position, *args, **kwargs)
                     return grad_(fn)(*args, **kwargs)
 
         self.grad_fn = after_grad
@@ -671,7 +637,6 @@ class _Grad(GradOperation_):
 
             @_wrap_func
             def after_grad(*args, **kwargs):
-                _check_args_validation(self.sens_param, self.get_all, self.grad_position, *args, **kwargs)
                 run_args, res = self._pynative_forward_run(fn, grad_, weights, *args, **kwargs)
                 if self.has_aux:
                     out = _pynative_executor.grad_aux(fn, grad_, weights, grad_position, *run_args)
@@ -696,16 +661,13 @@ class _Grad(GradOperation_):
             # after_grad of this branch can't use @jit, just directly call grad_
             if self.get_by_position:
                 def after_grad(*args, **kwargs):
-                    _check_args_validation(self.sens_param, self.get_all, self.grad_position, *args, **kwargs)
                     return grad_(fn_, weights, grad_position)(*args, **kwargs)
             else:
                 if self.get_by_list:
                     def after_grad(*args, **kwargs):
-                        _check_args_validation(self.sens_param, self.get_all, self.grad_position, *args, **kwargs)
                         return grad_(fn_, weights)(*args, **kwargs)
                 else:
                     def after_grad(*args, **kwargs):
-                        _check_args_validation(self.sens_param, self.get_all, self.grad_position, *args, **kwargs)
                         return grad_(fn_)(*args, **kwargs)
 
         self.grad_fn = after_grad

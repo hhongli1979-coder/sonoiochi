@@ -216,8 +216,8 @@ def test_jit_network_with_list_inplace():
             grads = self.grad(self.network)(*inputs)
             return grads
 
-    input1 = Tensor([2.])
-    input2 = [Tensor([1.]), Tensor([2.]), Tensor([3.]), Tensor([4.])]
+    input1 = Tensor([2])
+    input2 = [Tensor([1]), Tensor([2]), Tensor([3]), Tensor([4])]
     list_inplace_net = ListInplaceNet()
     list_inplace_grad = ListInplaceGradCell(list_inplace_net)
     out_grad = list_inplace_grad(input1, input2)
