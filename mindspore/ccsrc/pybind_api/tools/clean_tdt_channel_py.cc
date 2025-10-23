@@ -18,6 +18,7 @@
 #include "utils/ms_context.h"
 #include "include/common/pybind_api/api_register.h"
 #include "runtime/hardware_abstract/stream/multi_stream_controller.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace {
@@ -29,7 +30,11 @@ int CleanTdtChannel() {
   MS_EXCEPTION_IF_NULL(device_ctx);
   MS_EXCEPTION_IF_NULL(device_ctx->GetKernelExecutor());
   device::DeviceContextManager::GetInstance().SyncAllStreams();
-  return device_ctx->GetKernelExecutor()->CleanTdtChannel();
+  auto ret = device_ctx->GetKernelExecutor()->CleanTdtChannel();
+  if (common::GetEnv("SYNC_CLEAN_CHANNEL") == "1") {
+    device::DeviceContextManager::GetInstance().SyncAllStreams();
+  }
+  return ret;
 }
 }  // namespace
 
