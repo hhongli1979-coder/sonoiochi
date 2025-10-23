@@ -57,10 +57,10 @@ def test_trace_1():
             return z
 
     trace_net = TraceNet()
-    res1 = grad(trace_net)(ms.Tensor(1), ms.Tensor(3))
-    res2 = grad(trace_net)(ms.Tensor(1), ms.Tensor(3))
+    res1 = grad(trace_net)(ms.Tensor(1.), ms.Tensor(3.))
+    res2 = grad(trace_net)(ms.Tensor(1.), ms.Tensor(3.))
     print(f'res1: {res1}, res2: {res2}')
-    assert res1 == res2
+    assert np.allclose(res1.asnumpy(), res2.asnumpy())
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -95,14 +95,14 @@ def test_trace_2():
             return z3 * z3
 
     grad_net = GradNet()
-    res1 = grad(grad_net)(ms.Tensor(1), ms.Tensor(3))
-    res2 = grad(grad_net)(ms.Tensor(1), ms.Tensor(3))
-    res3 = grad(grad_net)(ms.Tensor(1), ms.Tensor(3))
-    res4 = grad(grad_net)(ms.Tensor(1), ms.Tensor(3))
+    res1 = grad(grad_net)(ms.Tensor(1.), ms.Tensor(3.))
+    res2 = grad(grad_net)(ms.Tensor(1.), ms.Tensor(3.))
+    res3 = grad(grad_net)(ms.Tensor(1.), ms.Tensor(3.))
+    res4 = grad(grad_net)(ms.Tensor(1.), ms.Tensor(3.))
     print(f'res1: {res1}, res2: {res2}, res3: {res3}, res4: {res4}')
-    assert res1 == res2
-    assert res2 == res3
-    assert res3 == res4
+    assert np.allclose(res1.asnumpy(), res2.asnumpy())
+    assert np.allclose(res2.asnumpy(), res3.asnumpy())
+    assert np.allclose(res3.asnumpy(), res4.asnumpy())
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -126,11 +126,11 @@ def test_trace_3():
             return z
 
     trace_net = TraceNet()
-    forward_res = trace_net(ms.Tensor(1), ms.Tensor(3))
-    res1 = grad(trace_net)(ms.Tensor(1), ms.Tensor(3))
-    res2 = grad(trace_net)(ms.Tensor(1), ms.Tensor(3))
+    forward_res = trace_net(ms.Tensor(1.), ms.Tensor(3.))
+    res1 = grad(trace_net)(ms.Tensor(1.), ms.Tensor(3.))
+    res2 = grad(trace_net)(ms.Tensor(1.), ms.Tensor(3.))
     print(f'res1: {res1}, res2: {res2}, forward_res: {forward_res}')
-    assert res1 == res2
+    assert np.allclose(res1.asnumpy(), res2.asnumpy())
 
 
 GRADIENT_CLIP_TYPE = 1
@@ -348,10 +348,10 @@ def test_trace_4():
 
     trace_net = TraceNet()
     jit_net = JitNet()
-    res1 = grad(trace_net)((ms.Tensor(1), ms.Tensor(3)))
-    res2 = grad(jit_net)((ms.Tensor(1), ms.Tensor(3)))
+    res1 = grad(trace_net)((ms.Tensor(1.), ms.Tensor(3.)))
+    res2 = grad(jit_net)((ms.Tensor(1.), ms.Tensor(3.)))
     print(f'res1: {res1}, res2: {res2}')
-    assert res1 == res2
+    assert np.allclose(res1.asnumpy(), res2.asnumpy())
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -402,14 +402,14 @@ def test_trace_5():
     jit_net = JitNet()
     trace_grad_net = GradNet(trace_net)
     jit_grad_net = GradNet(jit_net)
-    res1 = grad(trace_grad_net)(ms.Tensor(1), ms.Tensor(3))
-    res2 = grad(trace_grad_net)(ms.Tensor(1), ms.Tensor(3))
-    res3 = grad(trace_grad_net)(ms.Tensor(1), ms.Tensor(3))
-    res4 = grad(jit_grad_net)(ms.Tensor(1), ms.Tensor(3))
+    res1 = grad(trace_grad_net)(ms.Tensor(1.), ms.Tensor(3.))
+    res2 = grad(trace_grad_net)(ms.Tensor(1.), ms.Tensor(3.))
+    res3 = grad(trace_grad_net)(ms.Tensor(1.), ms.Tensor(3.))
+    res4 = grad(jit_grad_net)(ms.Tensor(1.), ms.Tensor(3.))
     print(f'res1: {res1}, res2: {res2}, res3: {res3}, res4: {res4}')
-    assert res1 == res2
-    assert res2 == res3
-    assert res3 == res4
+    assert np.allclose(res1.asnumpy(), res2.asnumpy())
+    assert np.allclose(res2.asnumpy(), res3.asnumpy())
+    assert np.allclose(res3.asnumpy(), res4.asnumpy())
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')

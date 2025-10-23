@@ -55,7 +55,7 @@ def test_for_after_for_in_if():
         def construct(self, *inputs):
             return grad_all(self.net)(*inputs)
 
-    x = Tensor(5, mstype.int32)
+    x = Tensor(5, mstype.float32)
 
     # graph mode
     context.set_context(mode=context.GRAPH_MODE)

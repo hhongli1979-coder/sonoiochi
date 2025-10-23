@@ -207,21 +207,20 @@ def test_jit_network_with_list_inplace():
             return x1
 
     class ListInplaceGradCell(nn.Cell):
-        def __init__(self, network, get_all=False, get_by_list=False, sens_param=False):
+        def __init__(self, network):
             super().__init__()
             self.network = network
-            self.grad = C.GradOperation(get_all, get_by_list, sens_param)
 
         def construct(self, *inputs):
-            grads = self.grad(self.network)(*inputs)
+            grads = ms.grad(self.network, grad_position=(1,))(*inputs)
             return grads
 
-    input1 = Tensor([2.])
-    input2 = [Tensor([1.]), Tensor([2.]), Tensor([3.]), Tensor([4.])]
+    input1 = Tensor([2])
+    input2 = [Tensor([1]), Tensor([2]), Tensor([3]), Tensor([4])]
     list_inplace_net = ListInplaceNet()
     list_inplace_grad = ListInplaceGradCell(list_inplace_net)
     out_grad = list_inplace_grad(input1, input2)
-    assert out_grad == 0
+    assert out_grad == ()
 
 
 @arg_mark(plat_marks=['cpu_linux'],

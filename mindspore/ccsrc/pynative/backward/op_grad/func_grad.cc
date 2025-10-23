@@ -674,6 +674,35 @@ void ProcessHookBackwardNode(const PrimitivePtr &prim, const ValuePtrList &flatt
   }
   SetVariableCustom(flatten_inputs, flatten_outputs, grad_node);
 }
+
+void CheckTensorDifferentiable(const ValuePtr &t) {
+  auto tensor = PyNativeAlgo::Common::GetTensorFromSparseTensor(t);
+  if (tensor != nullptr && !autograd::impl::IsDifferentiable(tensor->Dtype()->type_id())) {
+    MS_EXCEPTION(TypeError) << "Compute grad need real or complex type inputs, but got " << tensor->Dtype()->ToString()
+                            << ", please check your inputs of network.";
+  }
+}
+
+void CheckArgsValidation(const std::vector<ValuePtr> &inputs, const std::vector<size_t> grad_positions,
+                         const autograd::GradAttr &grad_attr) {
+  if (inputs.empty()) {
+    return;
+  }
+  if (grad_attr.grad_all_inputs) {
+    for (const auto &input : inputs) {
+      CheckTensorDifferentiable(input);
+    }
+  }
+  if (!grad_attr.get_by_position) {
+    return;
+  }
+  for (const auto idx : grad_positions) {
+    if (idx >= inputs.size()) {
+      MS_EXCEPTION(RuntimeError) << "Index out of grad position, please check your inputs of grad of network!";
+    }
+    CheckTensorDifferentiable(inputs[idx]);
+  }
+}
 }  // namespace
 
 void KPynativeOp(const GradParamPtr &grad_param) {
@@ -1336,6 +1365,7 @@ ValuePtr AutoDiff::GetGrads(const ValuePtrList &inputs, const std::vector<Backwa
   // If there are input nodes, return gradient of first input node.
   // Tuple, List, scalar will be ignore
   if (IsValidTensorInput(inputs[kIndex0])) {
+    CheckTensorDifferentiable(inputs[kIndex0]);
     return GetTensorGrad(inputs[kIndex0], false, true);
   }
   MS_LOG(DEBUG) << "Get first input node is not tensor " << inputs[0]->ToString();
@@ -1859,6 +1889,7 @@ void AutoDiff::PruningInput(const ValuePtrList &inputs, bool accumulate_grad) {
 ValuePtr AutoDiff::RunGradFunc(const ValuePtrList &inputs, const tensor::TensorPtrList &weights,
                                const std::vector<size_t> &grad_position, const GradAttr &grad_attr,
                                bool collect_default_weights, bool has_aux, const ValuePtr &sens) {
+  CheckArgsValidation(inputs, grad_position, grad_attr);
   CheckSensShapeAndType(sens);
   GilReleaseWithCheck gil_release;
   BuildGraphRoot(sens, has_aux);

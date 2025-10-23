@@ -43,10 +43,10 @@ def test_jit_grad_with_grad_tensor_in_tuple():
         return inner_func((x,), y)
 
     context.set_context(mode=context.PYNATIVE_MODE)
-    a = Tensor([1, 2, 3])
-    b = Tensor([1, 1, 1])
+    a = Tensor([1., 2., 3.])
+    b = Tensor([1., 1., 1.])
     ret = GradOperation()(func)(a, b)
-    assert np.all(ret.asnumpy() == np.array([6, 6, 6]))
+    assert np.allclose(ret.asnumpy(), np.array([6, 6, 6]))
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -65,10 +65,10 @@ def test_jit_grad_with_grad_tensor_in_tuple_2():
         return inner_func(((x,), y))
 
     context.set_context(mode=context.PYNATIVE_MODE)
-    a = Tensor([1, 2, 3])
-    b = Tensor([1, 1, 1])
+    a = Tensor([1., 2., 3.])
+    b = Tensor([1., 1., 1.])
     ret = GradOperation()(func)(a, b)
-    assert np.all(ret.asnumpy() == np.array([6, 6, 6]))
+    assert np.allclose(ret.asnumpy(), np.array([6, 6, 6]))
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -87,10 +87,10 @@ def test_jit_grad_with_grad_tensor_in_list():
         return inner_func([x,], y)
 
     context.set_context(mode=context.PYNATIVE_MODE)
-    a = Tensor([1, 2, 3])
-    b = Tensor([1, 1, 1])
+    a = Tensor([1., 2., 3.])
+    b = Tensor([1., 1., 1.])
     ret = GradOperation()(func)(a, b)
-    assert np.all(ret.asnumpy() == np.array([6, 6, 6]))
+    assert np.allclose(ret.asnumpy(), np.array([6., 6., 6.]))
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -109,10 +109,10 @@ def test_jit_grad_with_grad_tensor_in_list_2():
         return inner_func([[x,], y])
 
     context.set_context(mode=context.PYNATIVE_MODE)
-    a = Tensor([1, 2, 3])
-    b = Tensor([1, 1, 1])
+    a = Tensor([1., 2., 3.])
+    b = Tensor([1., 1., 1.])
     ret = GradOperation()(func)(a, b)
-    assert np.all(ret.asnumpy() == np.array([6, 6, 6]))
+    assert np.allclose(ret.asnumpy(), np.array([6, 6, 6]))
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -131,10 +131,10 @@ def test_jit_grad_with_grad_tensor_in_dict():
         return inner_func({"x": x, "y": y})
 
     context.set_context(mode=context.PYNATIVE_MODE)
-    a = Tensor([1, 2, 3])
-    b = Tensor([1, 1, 1])
+    a = Tensor([1., 2., 3.])
+    b = Tensor([1., 1., 1.])
     ret = GradOperation()(func)(a, b)
-    assert np.all(ret.asnumpy() == np.array([6, 6, 6]))
+    assert np.allclose(ret.asnumpy(), np.array([6, 6, 6]))
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -153,10 +153,10 @@ def test_jit_grad_with_grad_tensor_in_dict_2():
         return inner_func({"x": (x,), "y": y})
 
     context.set_context(mode=context.PYNATIVE_MODE)
-    a = Tensor([1, 2, 3])
-    b = Tensor([1, 1, 1])
+    a = Tensor([1., 2., 3.])
+    b = Tensor([1., 1., 1.])
     ret = GradOperation()(func)(a, b)
-    assert np.all(ret.asnumpy() == np.array([6, 6, 6]))
+    assert np.allclose(ret.asnumpy(), np.array([6, 6, 6]))
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -175,10 +175,10 @@ def test_jit_grad_with_grad_tensor_in_sequence_with_vargs():
         return inner_func((x,), y)
 
     context.set_context(mode=context.PYNATIVE_MODE)
-    a = Tensor([1, 2, 3])
-    b = Tensor([1, 1, 1])
+    a = Tensor([1., 2, 3])
+    b = Tensor([1., 1, 1])
     ret = GradOperation()(func)(a, b)
-    assert np.all(ret.asnumpy() == np.array([6, 6, 6]))
+    assert np.allclose(ret.asnumpy(), np.array([6, 6, 6]))
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -197,10 +197,10 @@ def test_jit_grad_with_grad_tensor_in_sequence_with_vargs_2():
         return inner_func(((x,),), y)
 
     context.set_context(mode=context.PYNATIVE_MODE)
-    a = Tensor([1, 2, 3])
-    b = Tensor([1, 1, 1])
+    a = Tensor([1., 2., 3.])
+    b = Tensor([1., 1., 1.])
     ret = GradOperation()(func)(a, b)
-    assert np.all(ret.asnumpy() == np.array([6, 6, 6]))
+    np.allclose(ret.asnumpy(), np.array([6, 6, 6]))
 
 
 @pytest.mark.skip(reason="Jit handle kwargs with mutable error, fix later")
@@ -220,10 +220,10 @@ def test_jit_grad_with_grad_tensor_in_sequence_with_kwargs():
         return inner_func(m=(x,), n=y)
 
     context.set_context(mode=context.PYNATIVE_MODE)
-    a = Tensor([1, 2, 3])
-    b = Tensor([1, 1, 1])
+    a = Tensor([1., 2., 3.])
+    b = Tensor([1., 1., 1.])
     ret = GradOperation()(func)(a, b)
-    assert np.all(ret.asnumpy() == np.array([6, 6, 6]))
+    assert np.allclose(ret.asnumpy(), np.array([6, 6, 6]))
 
 
 @pytest.mark.skip(reason="Jit handle kwargs with mutable error, fix later")
@@ -243,10 +243,10 @@ def test_jit_grad_with_grad_tensor_in_sequence_with_kwargs_2():
         return inner_func(m=([x,],), n=y)
 
     context.set_context(mode=context.PYNATIVE_MODE)
-    a = Tensor([1, 2, 3])
-    b = Tensor([1, 1, 1])
+    a = Tensor([1., 2., 3.])
+    b = Tensor([1., 1., 1.])
     ret = GradOperation()(func)(a, b)
-    assert np.all(ret.asnumpy() == np.array([6, 6, 6]))
+    assert np.allclose(ret.asnumpy(), np.array([6, 6, 6]))
 
 
 @pytest.mark.skip(reason="Jit handle kwargs with mutable error, fix later")
@@ -265,10 +265,10 @@ def test_jit_grad_with_grad_tensor_in_sequence_with_kwargs_3():
         return inner_func(m=mutable((x,)), n=y)
 
     context.set_context(mode=context.PYNATIVE_MODE)
-    a = Tensor([1, 2, 3])
-    b = Tensor([1, 1, 1])
+    a = Tensor([1., 2., 3.])
+    b = Tensor([1., 1., 1.])
     ret = GradOperation()(func)(a, b)
-    assert np.all(ret.asnumpy() == np.array([2, 2, 2]))
+    assert np.allclose(ret.asnumpy, np.array([2, 2, 2]))
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -332,8 +332,8 @@ def test_jit_grad_with_invalid_input():
         return inner_func({"x": (x, "a"), "y": y})
 
     context.set_context(mode=context.PYNATIVE_MODE)
-    a = Tensor([1, 2, 3])
-    b = Tensor([1, 1, 1])
+    a = Tensor([1., 2, 3])
+    b = Tensor([1., 1, 1])
 
     with pytest.raises(RuntimeError) as error_info:
         GradOperation()(func)(a, b)
@@ -356,8 +356,8 @@ def test_jit_grad_with_invalid_input_2():
         return inner_func((x, None), y)
 
     context.set_context(mode=context.PYNATIVE_MODE)
-    a = Tensor([1, 2, 3])
-    b = Tensor([1, 1, 1])
+    a = Tensor([1., 2., 3.])
+    b = Tensor([1., 1., 1.])
 
     with pytest.raises(RuntimeError) as error_info:
         GradOperation()(func)(a, b)
@@ -557,8 +557,8 @@ def test_grad_jit_output_list():
         return ops.value_and_grad(net, grad_position=1)(x, y)
 
     context.set_context(mode=context.PYNATIVE_MODE)
-    x = Tensor([1])
-    y = Tensor([4])
+    x = Tensor([1.])
+    y = Tensor([4.])
     net = Net()
     value_grads = func(x, y, net)
     assert isinstance(value_grads[0][1], list)

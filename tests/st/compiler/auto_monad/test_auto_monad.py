@@ -1772,8 +1772,8 @@ def test_print_assign_print_for_tensor():
     context.set_context(mode=context.PYNATIVE_MODE)
     cap = Capture()
     with capture(cap):
-        input_x = Tensor(3, dtype=ms.int64)
-        param = Tensor(1, dtype=ms.int64)
+        input_x = Tensor(3, dtype=ms.float32)
+        param = Tensor(1, dtype=ms.float32)
         net = Print()
         out, grad = ops.value_and_grad(net, grad_position=1)(input_x, param)
         sys.stdout.flush()
@@ -1784,7 +1784,8 @@ def test_print_assign_print_for_tensor():
                 'param_2:\nTensor(shape=[], dtype=Int64, value=5)\n'
                 'param_3:\nTensor(shape=[], dtype=Int64, value=3)\n'}
     check_output(cap.output, patterns)
-    assert out == 3 and grad == 1
+    assert np.allclose(out.asnumpy(), np.array(3.))
+    assert np.allclose(grad.asnumpy(), np.array(1.))
     context.set_context(mode=context.GRAPH_MODE)
 
 
@@ -1954,8 +1955,8 @@ def test_bprop_assign_func():
             gradient_function = self.grad_op(self.net)
             return gradient_function(x, y)
 
-    x = Parameter(Tensor([1], dtype=ms.int32), name='para')
-    y = ms.Tensor([2], dtype=ms.int32)
+    x = Parameter(Tensor([1], dtype=ms.float32), name='para')
+    y = ms.Tensor([2], dtype=ms.float32)
     out = GradNet(Net())(x, y)
     print("out:", out)
     assert out[0] == 5

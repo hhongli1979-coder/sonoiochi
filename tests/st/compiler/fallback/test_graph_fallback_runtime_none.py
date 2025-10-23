@@ -794,9 +794,9 @@ def test_grad_with_return_none():
     def func(input_x):
         return None
 
-    x = ms.Tensor([10])
+    x = ms.Tensor([10.])
     out = ops.GradOperation()(func)(x)
-    assert out == Tensor([0])
+    assert np.allclose(out.asnumpy(), np.array([0.]))
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -811,7 +811,7 @@ def test_grad_with_return_none_2():
     def func(input_x):
         return [None]
 
-    x = ms.Tensor([10])
+    x = ms.Tensor([10.])
     out = ops.GradOperation()(func)(x)
     assert out == Tensor([0])
 

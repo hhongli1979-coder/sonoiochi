@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+import numpy as np
 from tests.mark_utils import arg_mark
 from mindspore import context
 from mindspore import Tensor, nn
@@ -57,7 +58,7 @@ def test_for_after_if_in_if():
         def construct(self, *inputs):
             return grad_all(self.net)(*inputs)
 
-    x = Tensor(5, mstype.int32)
+    x = Tensor(5., mstype.float32)
 
     # graph mode
     context.set_context(mode=context.GRAPH_MODE)
@@ -67,9 +68,8 @@ def test_for_after_if_in_if():
     forward_net = ForAfterIfInIfNet()
     graph_forward_res = forward_net(x)
     graph_backward_res = net(x)
-
-    assert graph_forward_res == Tensor(715, mstype.int32)
-    assert graph_backward_res == (Tensor(55, mstype.int32),)
+    assert np.allclose(graph_forward_res.asnumpy(), np.array(715.))
+    assert np.allclose(graph_backward_res.asnumpy(), np.array(55.))
 
 
 def test_for_after_if_in_if_in_vm():

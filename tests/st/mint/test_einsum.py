@@ -340,7 +340,7 @@ def test_einsum_promotetype_mul(mode):
         def construct(self, x, y):
             return self.grad(self.net)(x, y)
 
-    x_np = np.random.randn(8,).astype(np.int64)
+    x_np = np.random.randn(8,).astype(np.float32)
     y_np = np.random.randn(9,).astype(np.float32)
     x = ms.Tensor(x_np)
     y = ms.Tensor(y_np)

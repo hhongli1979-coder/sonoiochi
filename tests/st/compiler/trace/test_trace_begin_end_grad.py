@@ -40,6 +40,7 @@ from tests.st.networks.models.resnetv1_5 import resnet50 as resnet_pynative
 grad_all = C.GradOperation(get_all=True)
 grad_by_list = C.GradOperation(get_by_list=True)
 
+
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_trace_begin_end_1():
     """
@@ -73,14 +74,14 @@ def test_trace_begin_end_1():
             return z3 * z3
 
     grad_net = GradNet()
-    res1 = grad(grad_net)(ms.Tensor(1), ms.Tensor(3))
-    res2 = grad(grad_net)(ms.Tensor(1), ms.Tensor(3))
-    res3 = grad(grad_net)(ms.Tensor(1), ms.Tensor(3))
-    res4 = grad(grad_net)(ms.Tensor(1), ms.Tensor(3))
+    res1 = grad(grad_net)(ms.Tensor(1.), ms.Tensor(3))
+    res2 = grad(grad_net)(ms.Tensor(1.), ms.Tensor(3.))
+    res3 = grad(grad_net)(ms.Tensor(1.), ms.Tensor(3.))
+    res4 = grad(grad_net)(ms.Tensor(1.), ms.Tensor(3.))
     print(f'res1: {res1}, res2: {res2}, res3: {res3}, res4: {res4}')
-    assert res1 == res2
-    assert res2 == res3
-    assert res3 == res4
+    assert np.allclose(res1.asnumpy(), res2.asnumpy())
+    assert np.allclose(res2.asnumpy(), res3.asnumpy())
+    assert np.allclose(res3.asnumpy(), res4.asnumpy())
 
 
 GRADIENT_CLIP_TYPE = 1

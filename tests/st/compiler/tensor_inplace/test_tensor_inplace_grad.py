@@ -354,8 +354,8 @@ def test_inplace_backward_with_control_flow():
         return ms.grad(net, grad_position=1)(x, y)
 
     ms.set_context(mode=0)
-    x = ms.Tensor([1])
-    y = ms.Tensor([4])
+    x = ms.Tensor([1.])
+    y = ms.Tensor([4.])
     net = Net()
     grads = func(x, y, net)
     assert grads == 1
@@ -379,11 +379,11 @@ def test_inplace_backward_param_replace():
         return ms.grad(net, grad_position=1)(x, y)
 
     ms.set_context(mode=0)
-    x = ms.Tensor([1])
-    y = ms.Tensor([4])
+    x = ms.Tensor([1.])
+    y = ms.Tensor([4.])
     net = Net()
     grads = func(x, y, net)
-    assert grads == 1
+    assert np.allclose(grads.asnumpy(), np.array(1.))
 
 
 @arg_mark(plat_marks=['platform_gpu', 'cpu_linux'], level_mark='level0',
@@ -407,11 +407,11 @@ def test_inplace_backward_param_replace2():
         return ms.grad(net, grad_position=1)(x, y)
 
     ms.set_context(mode=0)
-    x = ms.Tensor([1])
-    y = ms.Tensor([4])
+    x = ms.Tensor([1.])
+    y = ms.Tensor([4.])
     net = Net()
     grads = func(x, y, net)
-    assert grads == 2
+    assert np.allclose(grads.asnumpy(), np.array(2.))
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0',
@@ -453,8 +453,8 @@ def test_inplace_gradjit_inplace_node_reuse():
             out = y * x
             return out
 
-    x = Tensor(3, dtype=mstype.int32)
-    y = Tensor(2, dtype=mstype.int32)
+    x = Tensor(3, dtype=mstype.float32)
+    y = Tensor(2, dtype=mstype.float32)
     context.set_context(mode=1)
     grad_ops = ops.GradOperation()
     graph_backward_res = grad_ops(Net())(x, y)
@@ -476,8 +476,8 @@ def test_inplace_gradjit_load_node_reuse():
             y = ops.AssignAdd()(y, 10)
             return out
 
-    x = Tensor(3, dtype=mstype.int32)
-    y = Tensor(2, dtype=mstype.int32)
+    x = Tensor(3, dtype=mstype.float32)
+    y = Tensor(2, dtype=mstype.float32)
     context.set_context(mode=1)
     grad_ops = ops.GradOperation()
     graph_backward_res = grad_ops(Net())(x, y)
