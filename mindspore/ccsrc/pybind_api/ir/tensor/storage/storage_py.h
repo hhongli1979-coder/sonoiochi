@@ -35,7 +35,5 @@ PyObject *CreateStorageObj(const Storage &storage);
 
 PyObject *CreateStoragePyObj(const Storage &storage);
 
-MS_CORE_API extern PyTypeObject* StoragePyClass;
-
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PYBIND_API_IR_TENSOR_STORAGE_STORAGE_PY_H

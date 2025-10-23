@@ -260,6 +260,7 @@ void RegStorage(py::module *m) {
 }
 
 void PostRegStorage(py::module *m) {
+  MS_LOG(WARNING) << "PostRegStorage enter.";
   py::object obj = m->attr("UntypedStorage");
   StoragePyClass = (PyTypeObject*)obj.ptr();
   if (!StoragePyClass) {

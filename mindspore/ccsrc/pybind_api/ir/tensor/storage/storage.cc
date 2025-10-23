@@ -45,4 +45,6 @@ MapAllocatorPtr Storage::GetMapAllocator() const {
   return storage_base_->GetMapAllocator();
 }
 
+PyTypeObject* StoragePyClass = nullptr;
+
 }  // namespace mindspore
