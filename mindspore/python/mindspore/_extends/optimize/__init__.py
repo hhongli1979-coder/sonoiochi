@@ -20,4 +20,4 @@ from __future__ import absolute_import
 
 __all__ = ['set_lazy_inline']
 
-from .cell_utils import set_lazy_inline
+from mindspore.graph._extends.optimize.cell_utils import set_lazy_inline
