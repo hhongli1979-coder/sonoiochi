@@ -1842,6 +1842,11 @@ PyObject *HandleFallback(PyObject *self, PyObject *py_args, PyObject *py_kwargs,
   return ret;
 }
 
+py::object HandleFallback(const py::args &args, const py::kwargs &kwargs, const py::object &func) {
+  py::object fallback = py::module_::import("mindspore").attr("Tensor").attr("__fallback__");
+  return fallback(func, args, kwargs);
+}
+
 // Declare template to compile corresponding method.
 template ValueTuplePtr Converter::ToIntList<CPythonTuple>(PyObject *python_args, size_t i);
 template ValueTuplePtr Converter::ToIntList<CPythonList>(PyObject *python_args, size_t i);

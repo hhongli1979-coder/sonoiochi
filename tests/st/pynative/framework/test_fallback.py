@@ -38,4 +38,3 @@ def test_pynative_fallback():
     x = Tensor(1.0)
     y = x.add(x)
     assert y == 3
-
