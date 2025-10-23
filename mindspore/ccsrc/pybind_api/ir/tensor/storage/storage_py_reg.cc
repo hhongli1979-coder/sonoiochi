@@ -188,6 +188,7 @@ static PyObject *StoragePy_shareFd(PyObject *self, PyObject *noargs) {
 
     // auto* map_allocator = new MapAllocator(filename, true, -1, nbytes);
     map_allocator = std::make_shared<MapAllocator>(filename, true, -1, nbytes);
+    MS_LOG(WARNING) << "StoragePy_shareFd map_allocator init.";
 
     auto device_address = DeviceAddressMaker(map_allocator->data(), self_.GetTypeId(), self_.GetShapeVector())
                           .set_maker(GetDeviceAddressMaker(device::DeviceType::kCPU))
@@ -196,22 +197,26 @@ static PyObject *StoragePy_shareFd(PyObject *self, PyObject *noargs) {
     std::dynamic_pointer_cast<device::DeviceAddress>(device_address)->set_map_allocator(map_allocator);
     auto storage_base = std::make_shared<StorageBase>(device_address);
     Storage storage = Storage(storage_base);
+    MS_LOG(WARNING) << "StoragePy_shareFd storage init.";
     {
       // copy data to share memory may take long time, so release gil
       pybind11::gil_scoped_release release_gil;
       // H2H copy
+      MS_LOG(WARNING) << "StoragePy_shareFd begin huge_memcpy.";
       auto memcpy_ret = common::huge_memcpy(reinterpret_cast<uint8_t *>(map_allocator->data()), static_cast<size_t>(nbytes),
                                             reinterpret_cast<uint8_t *>(self_.DataPtr()), static_cast<size_t>(nbytes));
       if (memcpy_ret != EOK) {
         MS_LOG(EXCEPTION) << "memcpy failed!";
       }
+      MS_LOG(WARNING) << "StoragePy_shareFd end huge_memcpy.";
     }
 
   }
   PyObject *tuple_ret = PyTuple_New(2);
   PyTuple_SetItem(tuple_ret, 0, PyLong_FromLong(map_allocator->fd()));
-  PyTuple_SetItem(tuple_ret, 0, PyLong_FromLong(nbytes));
+  PyTuple_SetItem(tuple_ret, 1, PyLong_FromLong(nbytes));
 
+  MS_LOG(WARNING) << "StoragePy_shareFd exit.";
   return tuple_ret;
 
   HANDLE_MS_EXCEPTION_END 
@@ -254,6 +259,14 @@ void RegStorage(py::module *m) {
   m->add_object("StoragePy", reinterpret_cast<PyObject *>(&StoragePyType));
 }
 
+void PostRegStorage(py::module *m) {
+  py::object obj = m->attr("UntypedStorage");
+  StoragePyClass = (PyTypeObject*)obj.ptr();
+  if (!StoragePyClass) {
+    MS_LOG(EXCEPTION) << "PostRegStorage error. StoragePyClass is null.";
+  }
+}
+
 PyObject *CreateStorageObj(const Storage &storage) {
   PyTypeObject *type = &StoragePyType;
   PyObject *obj = type->tp_alloc(type, 0);
@@ -262,4 +275,14 @@ PyObject *CreateStorageObj(const Storage &storage) {
   s->cdata = std::move(storage);
   return obj;
 }
+
+PyObject *CreateStoragePyObj(const Storage &storage) {
+  PyTypeObject *type = StoragePyClass;
+  PyObject *obj = type->tp_alloc(type, 0);
+  auto s = reinterpret_cast<StoragePy *>(obj);
+  new (&s->cdata) Storage();
+  s->cdata = std::move(storage);
+  return obj;
+}
+
 }  // namespace mindspore

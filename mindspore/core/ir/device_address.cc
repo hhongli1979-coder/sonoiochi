@@ -162,6 +162,7 @@ MapAllocator::MapAllocator(const std::string &name, bool create, int fd, size_t 
   }
 
   if (size_ > static_cast<size_t>(file_stat.st_size)) {
+    MS_LOG(WARNING) << "MapAllocator: size_:" << size_ << ", file_stat.st_size:" << static_cast<size_t>(file_stat.st_size);
     if (ftruncate(fd_, static_cast<off_t>(size_)) == -1) {
       MS_EXCEPTION(RuntimeError) << "MapAllocator: ftruncate failed with errno: " << errno;
     }
@@ -176,9 +177,9 @@ MapAllocator::MapAllocator(const std::string &name, bool create, int fd, size_t 
     if (shm_unlink(filename_.c_str()) == -1) {
       MS_EXCEPTION(RuntimeError) << "MapAllocator: shm_unlink failed with errno: " + std::to_string(errno);
     }
-    MS_LOG(INFO) << "MapAllocator: " << filename_ << " has been created, fd: " << fd_ << ", size: " << size_;
+    MS_LOG(WARNING) << "MapAllocator: " << filename_ << " has been created, fd: " << fd_ << ", size: " << size_;
   } else {
-    MS_LOG(INFO) << "Attach to shared memory " << filename_ << ", fd: " << fd_ << ", size: " << size_;
+    MS_LOG(WARNING) << "Attach to shared memory " << filename_ << ", fd: " << fd_ << ", size: " << size_;
   }
 }
 
