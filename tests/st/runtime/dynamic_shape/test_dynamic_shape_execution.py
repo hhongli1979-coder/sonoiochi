@@ -36,7 +36,7 @@ class Net(nn.Cell):
         self.sub = P.Sub()
         self.reshape = P.Reshape()
 
-    @jit
+    @jit(backend="ms_backend")
     def construct(self, x):
         x = self.reshape(x, (1, -1))
 
