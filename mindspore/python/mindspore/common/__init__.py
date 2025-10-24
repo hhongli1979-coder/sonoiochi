@@ -40,7 +40,7 @@ from mindspore.common.recompute import recompute
 from mindspore.common import generator
 from mindspore.common.generator import (
     Generator, default_generator, seed, manual_seed, initial_seed, get_rng_state, set_rng_state)
-from mindspore.ops.function.array_func import is_tensor, from_numpy
+from mindspore.ops.function.array_func import is_tensor, from_numpy, frombuffer
 from mindspore.common._grad_function import _Function
 from mindspore.common.dynamic_shape.enable_dynamic import enable_dynamic
 
@@ -115,6 +115,7 @@ __all__.extend([
     "Symbol",
     "recompute",
     "is_tensor", "from_numpy", "_Function",
-    "set_mindio_server_info", "mindio_preload"
+    "set_mindio_server_info", "mindio_preload",
+    "frombuffer"
 ])
 __all__.extend(generator.__all__)
