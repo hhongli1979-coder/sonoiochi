@@ -33,6 +33,7 @@
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_f.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 
 namespace mindspore {
@@ -120,10 +121,7 @@ void AddStreamIdByGroup(const AnfNodePtr &node, DeviceResManager *device_res_man
   }
   auto cnode = node->cast<CNodePtr>();
   if (!common::AnfAlgo::HasNodeAttr(kAttrGroup, cnode)) {
-    if (IsPrimitiveCNode(node, prim::kPrimCopyToRemote)) {
-//      AssignStreamForCopyOut(node);
-      AssignStreamForCopyIn(node);
-    } else if (IsPrimitiveCNode(node, prim::kPrimCopyToDevice)) {
+    if (IsOneOfPrimitiveCNode(node, {prim::kPrimFreeDevice, prim::kPrimCopyToRemote, prim::kPrimCopyToDevice})) {
       AssignStreamForCopyIn(node);
     } else if (IsPrimitiveCNode(node, prim::kPrimMoveTo)) {
       AssignStreamForMoveTo(node);
@@ -202,10 +200,8 @@ void AclStreamAssign::AssignStream(
         AddStreamIdForCommunicationOp(node);
       } else if (IsPrimitiveCNode(node, prim::kPrimMoveTo)) {
         AssignStreamForMoveTo(node);
-      } else if (IsPrimitiveCNode(node, prim::kPrimCopyToRemote)) {
-//        AssignStreamForCopyOut(node);
-        AssignStreamForCopyIn(node);
-      } else if (IsPrimitiveCNode(node, prim::kPrimCopyToDevice)) {
+      } else if (IsOneOfPrimitiveCNode(node, {prim::kPrimFreeDevice, prim::kPrimCopyToRemote,
+                                              prim::kPrimCopyToDevice})) {
         AssignStreamForCopyIn(node);
       } else {
         AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
