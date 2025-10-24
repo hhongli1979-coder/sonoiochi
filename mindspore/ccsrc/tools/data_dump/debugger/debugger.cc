@@ -43,6 +43,7 @@
 #include "tools/data_dump/debugger/debugger_utils.h"
 #include "tools/data_dump/debug_services.h"
 #include "tools/dump/utils.h"
+#include "proto/debug_graph.pb.h"
 
 using debugger::GraphProto;
 using debugger::ModelProto;
@@ -404,7 +405,7 @@ void Debugger::LoadGraphs(const KernelGraphPtr &graph_ptr) {
       // get proto for new graph_ptr
       auto graph_proto = GetGraphProto(graph_ptr);
       // add new graph proto to graph_proto_list_
-      graph_proto_list_.push_back(graph_proto);
+      graph_proto_list_.push_back(std::move(graph_proto));
       graph_ptr_list_.push_back(graph_ptr);
       not_dataset_graph_sum_++;
     }
@@ -435,10 +436,10 @@ void Debugger::CheckDatasetGraph() {
   is_dataset_graph_ = false;
 }
 
-GraphProto Debugger::GetGraphProto(const KernelGraphPtr &graph_ptr) const {
+std::unique_ptr<GraphProto> Debugger::GetGraphProto(const KernelGraphPtr &graph_ptr) const {
   // convert kernel graph to debugger modelproto
   ModelProto model = GetDebuggerFuncGraphProto(graph_ptr);
-  return model.graph();
+  return std::make_unique<GraphProto>(model.graph());
 }
 
 std::shared_ptr<TensorData> Debugger::GetTensor(const std::string &tensor_name) const {

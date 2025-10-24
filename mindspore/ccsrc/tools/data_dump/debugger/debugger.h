@@ -29,7 +29,6 @@
 #include "ir/device_address.h"
 #include "tools/visible.h"
 #include "runtime/hardware_abstract/device_context/device_context.h"
-#include "proto/debug_graph.pb.h"
 
 namespace debugger {
 class Chunk;
@@ -143,7 +142,7 @@ class TOOLS_EXPORT Debugger : public std::enable_shared_from_this<Debugger> {
   void CheckDatasetGraph();
 
   // serialize graph and get proto
-  debugger::GraphProto GetGraphProto(const KernelGraphPtr &graph_ptr) const;
+  std::unique_ptr<debugger::GraphProto> GetGraphProto(const KernelGraphPtr &graph_ptr) const;
 
   void LoadSingleAnfnode(const AnfNodePtr &anf_node, const size_t output_index, uint32_t root_graph_id);
 
@@ -158,7 +157,7 @@ class TOOLS_EXPORT Debugger : public std::enable_shared_from_this<Debugger> {
   std::mutex access_lock_;
   uint32_t cur_root_graph_id_ = UINT32_MAX;
   uint32_t prev_root_graph_id_ = UINT32_MAX;
-  std::list<debugger::GraphProto> graph_proto_list_;
+  std::list<std::unique_ptr<debugger::GraphProto>> graph_proto_list_;
   std::list<KernelGraphPtr> graph_ptr_list_;
   // The vector of all the kernel graph pointers for the root graph that will execute in the current step.
   std::vector<KernelGraphPtr> graph_ptr_step_vec_;
