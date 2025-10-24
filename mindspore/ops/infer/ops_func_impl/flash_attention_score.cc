@@ -287,6 +287,9 @@ BaseShapePtr FlashAttentionScoreFuncImpl::InferShape(const PrimitivePtr &primiti
   auto query_shape = input_args[kFlashAttentionScoreInputQueryIndex]->GetShape()->GetShapeVector();
   auto key_shape = input_args[kFlashAttentionScoreInputKeyIndex]->GetShape()->GetShapeVector();
   auto value_shape = input_args[kFlashAttentionScoreInputValueIndex]->GetShape()->GetShapeVector();
+  MS_LOG(INFO) << "x86 q shape :" << query_shape;
+  MS_LOG(INFO) << "x86 k shape :" << key_shape;
+  MS_LOG(INFO) << "x86 v shape :" << value_shape;
   ShapeVector dyn_rank{abstract::Shape::kShapeRankAny};
   ShapeVector dyn_shape{abstract::Shape::kShapeDimAny};
   if (IsFlashAttentionScoreOptionalInputNotPass(input_args[kFlashAttentionScoreInputLayoutIndex])) {
