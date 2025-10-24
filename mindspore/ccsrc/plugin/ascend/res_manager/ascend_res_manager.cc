@@ -1155,7 +1155,14 @@ bool AscendResManager::AsyncHostToDevice(const DeviceAddressPtr &dst_device_sync
   const auto &src_device_address = dynamic_cast<const DeviceAddress *>(src_device_sync.get());
   MS_EXCEPTION_IF_NULL(dst_device_address);
   MS_EXCEPTION_IF_NULL(src_device_address);
-  if (src_device_address->GetTensorStorageInfo() != nullptr || dst_device_address->GetTensorStorageInfo() != nullptr) {
+
+  auto is_contigous = [](const TensorStorageInfoPtr &info) {
+    return SizeOf(info->shape) == SizeOf(info->ori_shape) && info->is_contiguous;
+  };
+  if ((src_device_address->GetTensorStorageInfo() != nullptr &&
+       !is_contigous(src_device_address->GetTensorStorageInfo())) ||
+      (dst_device_address->GetTensorStorageInfo() != nullptr &&
+       !is_contigous(dst_device_address->GetTensorStorageInfo()))) {
     MS_LOG(EXCEPTION) << "Invalid sync host to device for tensor storage info in device address:"
                       << src_device_address->ToString() << " and:" << dst_device_address->ToString();
   }
