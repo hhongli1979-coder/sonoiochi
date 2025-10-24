@@ -57,6 +57,12 @@ void Pipeline::WaitBpropStage() {
   bprop_stage()->Wait();
 }
 
+void Pipeline::WaitFrontendAndBprop() {
+  GilReleaseWithCheck gil_release;
+  frontend_stage_->Wait();
+  bprop_stage_->Wait();
+}
+
 void Pipeline::SetSpin(bool spin) {
   frontend_stage_->SetSpin(spin);
   bprop_stage_->SetSpin(spin);
@@ -97,6 +103,18 @@ void Pipeline::DisablePipeline() {
 }
 
 void Pipeline::DisableMultiThreadAfterFork() { Pipeline::Get().DisablePipeline(); }
+
+void Pipeline::DisableFrontendAndBpropPipeline() {
+  WaitFrontendAndBprop();
+  frontend_stage_->DisableMultiThread();
+  bprop_stage_->DisableMultiThread();
+}
+
+void Pipeline::EnableFrontendAndBpropPipeline() {
+  frontend_stage_->EnableMultiThread();
+  bprop_stage_->EnableMultiThread();
+}
+
 
 void Pipeline::WorkerJoin() {
   GilReleaseWithCheck gil_release;

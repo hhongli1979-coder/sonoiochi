@@ -52,13 +52,11 @@ tensor::TensorPtr PySavedTensorHook::RunUnpackHook() {
 }
 
 void DefaultSavedTensorHookUtil::PushHook(const py::function &pack_hook, const py::function &unpack_hook) {
-  runtime::Pipeline::Get().WaitAll();
   MS_EXCEPTION_IF_CHECK_FAIL(IsEnabled(), disabled_error_message_.value());
   (void)hook_stack_.emplace(pack_hook, unpack_hook);
 }
 
 void DefaultSavedTensorHookUtil::PopHook() {
-  runtime::Pipeline::Get().WaitAll();
   MS_EXCEPTION_IF_CHECK_FAIL(!hook_stack_.empty(), "Saved tensor hook stack is empty.");
   hook_stack_.pop();
 }

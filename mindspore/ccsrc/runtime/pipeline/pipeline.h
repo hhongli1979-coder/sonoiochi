@@ -45,6 +45,8 @@ class RUNTIME_PIPELINE_EXPORT Pipeline {
 
   void WaitBpropStage();
 
+  void WaitFrontendAndBprop();
+
   void ChildAfterFork();
 
   void ParentBeforeFork();
@@ -52,6 +54,10 @@ class RUNTIME_PIPELINE_EXPORT Pipeline {
   void DisablePipeline();
 
   static void DisableMultiThreadAfterFork();
+
+  void DisableFrontendAndBpropPipeline();
+
+  void EnableFrontendAndBpropPipeline();
 
   void WorkerJoin();
 

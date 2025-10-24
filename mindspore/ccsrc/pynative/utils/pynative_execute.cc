@@ -353,7 +353,8 @@ void PyNativeExecutor::PushSavedTensorHook(const py::function &pack_hook, const 
 
 void PyNativeExecutor::PopSavedTensorHook() { autograd::DefaultSavedTensorHookUtil::PopHook(); }
 
-std::optional<std::string> PyNativeExecutor::DisableSavedTensorHook(const string &error_msg, bool is_error_on_outer_hook = true) {
+std::optional<std::string> PyNativeExecutor::DisableSavedTensorHook(const string &error_msg,
+                                                                    bool is_error_on_outer_hook = true) {
   auto pre_disable_error_msg = autograd::DefaultSavedTensorHookUtil::Disable(error_msg, is_error_on_outer_hook);
   return pre_disable_error_msg;
 }
@@ -361,6 +362,10 @@ std::optional<std::string> PyNativeExecutor::DisableSavedTensorHook(const string
 void PyNativeExecutor::SetSavedTensorHookDisableErrorMessage(std::optional<std::string> error_msg) {
   autograd::DefaultSavedTensorHookUtil::SetDisableErrorMessage(std::move(error_msg));
 }
+
+void PyNativeExecutor::DisableFrontendAndBpropPipeline() { runtime::Pipeline::Get().DisableFrontendAndBpropPipeline(); }
+
+void PyNativeExecutor::EnableFrontendAndBpropPipeline() { runtime::Pipeline::Get().EnableFrontendAndBpropPipeline(); }
 
 void RegPyNativeExecutor(const py::module *m) {
   autograd::RegFunctionBase(m);
@@ -413,7 +418,11 @@ void RegPyNativeExecutor(const py::module *m) {
     .def("pop_saved_tensor_hook", &PyNativeExecutor::PopSavedTensorHook, "pop saved tensor hook")
     .def("disable_saved_tensor_hook", &PyNativeExecutor::DisableSavedTensorHook, "disable saved tensors hook")
     .def("set_saved_tensor_hook_disable_error_message", &PyNativeExecutor::SetSavedTensorHookDisableErrorMessage,
-         "set saved tensor hook disable error message");
+         "set saved tensor hook disable error message")
+    .def("disable_frontend_and_bprop_pipeline", &PyNativeExecutor::DisableFrontendAndBpropPipeline,
+         "disable frontend and bprop pipeline")
+    .def("enable_frontend_and_bprop_pipeline", &PyNativeExecutor::EnableFrontendAndBpropPipeline,
+         "enable frontend and bprop pipeline,");
 }
 
 struct PyNativeExecutorRegister {

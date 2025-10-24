@@ -1614,22 +1614,67 @@ class _no_grad(contextlib.ContextDecorator):
 
 
 class saved_tensors_hooks:
+    """
+    A context manager used to customize how saved tensors are packed and unpacked.
+
+    In MindSpore, certain intermediate tensors from the forward pass are stored for use in the backward process.
+    By using this context, users can specify how these tensors are packed before saving and how they are restored
+    when accessed during gradient computation.
+
+    The hooks should have the following signatures:
+
+        pack_hook(tensor: Tensor) -> Any
+        unpack_hook(packed: Any) -> Tensor
+
+    Args:
+        pack_hook (Callable): A function that defines how to process a tensor before it is saved during the forward
+                              pass.
+        unpack_hook (Callable): A function that defines how to recover the tensor when it is needed during the
+                                backward computation.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> from mindspore import ops
+        >>> def pack_hook(x):
+        ...     print("packing ", x)
+        ...     return x + 1
+        >>>
+        >>> def unpack_hook(x):
+        ...     print("unpacking ", x)
+        ...     return x
+        >>>
+        >>> def forward_fn(x, y):
+        ...     with ms.saved_tensors_hooks():
+        ...         out = x * y
+        ...     print("forward end")
+        ...     return out
+        >>> x = ops.ones(2, dtype=ms.float32)
+        >>> y = ops.ones(2, dtype=ms.float32)
+        >>> ms.value_and_grad(forward_fn, grad_position=(0,1))(x, y)
+        packing [1. 1.]
+        packing [1. 1.]
+        forward end
+        unpacking [2. 2.]
+        unpacking [2. 2.]
+    """
+
     def __init__(self, pack_hook, unpack_hook):
         self.pack_hook = pack_hook
         self.unpack_hook = unpack_hook
         self.pushed = False
-        self.old_sync = None
 
     def __enter__(self):
-        self.old_sync = ms.get_context("pynative_synchronize")
-        ms.set_context(pynative_synchronize=True)
+        _pynative_executor.disable_frontend_and_bprop_pipeline()
         _pynative_executor.push_saved_tensor_hook(self.pack_hook, self.unpack_hook)
         self.pushed = True
 
     def __exit__(self, *args):
-        ms.set_context(pynative_synchronize=self.old_sync)
         if self.pushed:
             _pynative_executor.pop_saved_tensor_hook()
+        _pynative_executor.enable_frontend_and_bprop_pipeline()
 
 
 @jit_forbidden_register
@@ -2014,8 +2059,8 @@ class _PyNativeExecutor:
         Push default saved tensor hook
 
         Args:
-            pack_hook (function): pack hook
-            unpack_hook (function): unpack hook
+            pack_hook (Callable): pack hook
+            unpack_hook (Callable): unpack hook
 
         Return:
             None.
@@ -2041,7 +2086,7 @@ class _PyNativeExecutor:
             an active saved tensor hook scope.
 
         Return:
-            str, pre error message
+            None.
         """
         return self._executor.disable_saved_tensor_hook(error_msg, is_error_on_outer_hook)
 
@@ -2056,6 +2101,24 @@ class _PyNativeExecutor:
             None.
         """
         self._executor.set_saved_tensor_hook_disable_error_message(error_msg)
+
+    def disable_frontend_and_bprop_pipeline(self):
+        """
+        Disable frontend and bprop pipeline.
+
+        Return:
+            None.
+        """
+        self._executor.disable_frontend_and_bprop_pipeline()
+
+    def enable_frontend_and_bprop_pipeline(self):
+        """
+        Enable frontend and bprop pipeline.
+
+        Return:
+            None.
+        """
+        self._executor.enable_frontend_and_bprop_pipeline()
 
 
 class _CellGraphExecutor:
@@ -2439,6 +2502,7 @@ def flops_collection(phase='train'):
 
 class _ScriptGraph:
     """Store the graph compiled by the frontend compiler."""
+
     def __init__(self, func_graph, func, origin_cell, mutable_flags, phase, enable_tuple_broaden):
         self.func_graph = func_graph
         self.func = func
@@ -2455,6 +2519,7 @@ class _ScriptGraph:
 
 def _frontend_compile_ast(dynamic, jit_config, jit_graph_name=''):
     """Return the wrapped function for ast mode jit."""
+
     def wrap_func(func):
         if hasattr(func, "construct") and isinstance(func, ms.nn.Cell):
             # Bound the cell object to get the self arg.
@@ -2559,6 +2624,7 @@ class _GraphFragment(_GraphFragment_):
     """
     Represents the output by backend graph split.
     """
+
     def __init__(self, frag):
         if frag is None or not isinstance(frag, _GraphFragment_):
             raise TypeError(f"Expect input `frag` to be a _GraphFragment_, but got {type(frag)}")
@@ -2621,6 +2687,7 @@ def _graph_split(script_graph):
     for arg in outputs:
         fragments.append(_GraphFragment(arg))
     return fragments
+
 
 _cell_graph_executor = _CellGraphExecutor()
 _pynative_executor = _PyNativeExecutor()
