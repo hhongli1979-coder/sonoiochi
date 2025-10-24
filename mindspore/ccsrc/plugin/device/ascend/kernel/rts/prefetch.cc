@@ -19,6 +19,7 @@
 #include "include/backend/anf_runtime_algorithm.h"
 #include "kernel/framework_utils.h"
 #include "kernel/ascend/acl_ir/op_api_convert.h"
+#include "plugin/res_manager/ascend/mem_manager/ascend_uvm_interface.h"
 
 namespace mindspore {
 namespace kernel {
@@ -51,17 +52,12 @@ bool PrefetchKernel::Launch(const std::vector<KernelTensor *> &inputs, const std
   }
 
   MS_EXCEPTION_IF_NULL(inputs[0]);
-
   const auto device_ptr = inputs[0]->device_ptr();
   MS_EXCEPTION_IF_NULL(device_ptr);
-  auto src_addr = inputs[0]->device_address();
-  MS_EXCEPTION_IF_NULL(src_addr);
-
-  auto input_device_addr = std::dynamic_pointer_cast<device::DeviceAddress>(src_addr);
   constexpr size_t offset = 0;
   auto sync = device::ascend::ConvertKernelTensor<bool>(inputs[inputs.size() - 1]);
-  MS_EXCEPTION_IF_NULL(input_device_addr);
-  return input_device_addr->UpdateRemoteToDevice(device_id_, device_ptr, inputs[0]->size(), stream_ptr, offset, sync);
+  return device::ascend::AscendUvmInterface::GetInstance().UpdateRemoteToDevice(
+    device_id_, device_ptr, inputs[0]->size(), stream_ptr, offset, sync);
 }
 }  // namespace kernel
 }  // namespace mindspore

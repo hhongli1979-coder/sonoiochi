@@ -18,7 +18,10 @@
 #include <algorithm>
 #include <memory>
 #include <string>
+#include "plugin/res_manager/ascend/mem_manager/ascend_uvm_interface.h"
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
+#include "plugin/res_manager/ascend/symbol_interface/acl_uvm_symbol.h"
+#include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 #include "mindspore/ccsrc/pyboost/op_register.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
@@ -75,8 +78,17 @@ tensor::TensorPtr InplaceCopyD2D(const std::shared_ptr<OpRunner> &op, const Tens
     // Malloc for input tensors
     PyBoostUtils::MallocOpInputs(device_context, dst, src);
 
-    // Inplace output need be front
-    LAUNCH_ACLNN(aclnnInplaceCopy, device_context, op->stream_id(), dst, src);
+    static bool is_enable_uvm = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "1";
+    if (is_enable_uvm && dst->Size() != 0 && src->Size() != 0) {
+      auto dst_ptr = dst->device_address()->GetMutablePtr();
+      auto src_ptr = src->device_address()->GetMutablePtr();
+      auto stream_ptr = device_context->device_res_manager_->GetStream(op->stream_id());
+      MS_EXCEPTION_IF_NULL(stream_ptr);
+      device::ascend::AscendUvmInterface::GetInstance().InplaceCopy(dst_ptr, src_ptr, dst->Size(), stream_ptr);
+    } else {
+      // Inplace output need be front
+      LAUNCH_ACLNN(aclnnInplaceCopy, device_context, op->stream_id(), dst, src);
+    }
     MS_LOG(DEBUG) << "Launch InplaceCopy D2D end";
   }));
   return op->output(0);
@@ -113,6 +125,7 @@ tensor::TensorPtr InplaceCopyH2D(const std::shared_ptr<OpRunner> &op, const Tens
         runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,
                                            runtime::ProfilerEvent::kPyNativeLaunchTask, "InplaceCopyH2D", false);
         device_context->device_res_manager_->BindDeviceToCurrentThread(false);
+        static bool is_enable_uvm = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "1";
         void *src_ptr = src->data_c();
 
         if (MS_UNLIKELY(dst_ptr == nullptr)) {
@@ -125,7 +138,9 @@ tensor::TensorPtr InplaceCopyH2D(const std::shared_ptr<OpRunner> &op, const Tens
             MS_LOG(EXCEPTION) << "For InplaceCopyH2D, SyncStream failed with non_blocking = " << non_blocking;
           }
           auto ret_rt_memcpy =
-            CALL_ASCEND_API(aclrtMemcpy, dst_ptr, dst->Size(), src_ptr, src->Size(), ACL_MEMCPY_HOST_TO_DEVICE);
+            is_enable_uvm
+              ? CALL_ASCEND_API(halUvmMemcpy, dst_ptr, src_ptr, src->Size(), default_location, default_location)
+              : CALL_ASCEND_API(aclrtMemcpy, dst_ptr, dst->Size(), src_ptr, src->Size(), ACL_MEMCPY_HOST_TO_DEVICE);
           if (ret_rt_memcpy != ACL_SUCCESS) {
             MS_LOG(EXCEPTION) << "For InplaceCopyH2D, aclrtMemcpy call failed with error = " << ret_rt_memcpy
                               << ", src_ptr: " << src_ptr << ", dst_ptr: " << dst_ptr << ", copySize: " << src->Size();
@@ -134,8 +149,10 @@ tensor::TensorPtr InplaceCopyH2D(const std::shared_ptr<OpRunner> &op, const Tens
         } else {
           // call aclrtMemcpyAsync to copy host tor device async
           auto stream_ptr = device_context->device_res_manager_->GetStream(stream_id);
-          auto ret_rt_memcpy = CALL_ASCEND_API(aclrtMemcpyAsync, dst_ptr, dst->Size(), src_ptr, src->Size(),
-                                               ACL_MEMCPY_HOST_TO_DEVICE, stream_ptr);
+          auto ret_rt_memcpy = is_enable_uvm ? CALL_ASCEND_API(halUvmMemcpyAsync, dst_ptr, src_ptr, src->Size(),
+                                                               default_location, default_location, stream_ptr)
+                                             : CALL_ASCEND_API(aclrtMemcpyAsync, dst_ptr, dst->Size(), src_ptr,
+                                                               src->Size(), ACL_MEMCPY_HOST_TO_DEVICE, stream_ptr);
           if (ret_rt_memcpy != ACL_SUCCESS) {
             MS_LOG(EXCEPTION) << "For InplaceCopyH2D, aclrtMemcpyAsync call failed with error = " << ret_rt_memcpy
                               << ", src_ptr: " << src_ptr << ", dst_ptr: " << dst_ptr << ", copySize: " << src->Size();
@@ -185,6 +202,7 @@ tensor::TensorPtr InplaceCopyD2H(const std::shared_ptr<OpRunner> &op, const Tens
       runtime::OpExecutor::DispatchLaunchTask([device_context, stream_id, dst, src, src_ptr, non_blocking]() {
         runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,
                                            runtime::ProfilerEvent::kPyNativeLaunchTask, "InplaceCopyD2H", false);
+        static bool is_enable_uvm = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "1";
         device_context->device_res_manager_->BindDeviceToCurrentThread(false);
         void *dst_ptr = dst->data_c();
         MS_EXCEPTION_IF_NULL(dst_ptr);
@@ -199,7 +217,9 @@ tensor::TensorPtr InplaceCopyD2H(const std::shared_ptr<OpRunner> &op, const Tens
             MS_LOG(EXCEPTION) << "For InplaceCopyD2H, SyncStream failed with non_blocking = " << non_blocking;
           }
           auto ret_rt_memcpy =
-            CALL_ASCEND_API(aclrtMemcpy, dst_ptr, dst->Size(), src_ptr, src->Size(), ACL_MEMCPY_DEVICE_TO_HOST);
+            is_enable_uvm
+              ? CALL_ASCEND_API(halUvmMemcpy, dst_ptr, src_ptr, src->Size(), default_location, default_location)
+              : CALL_ASCEND_API(aclrtMemcpy, dst_ptr, dst->Size(), src_ptr, src->Size(), ACL_MEMCPY_DEVICE_TO_HOST);
           if (ret_rt_memcpy != ACL_SUCCESS) {
             MS_LOG(EXCEPTION) << "For InplaceCopyD2H, aclrtMemcpy call failed with error = " << ret_rt_memcpy
                               << ", src_ptr: " << src_ptr << ", dst_ptr: " << dst_ptr << ", copySize: " << src->Size();
@@ -207,8 +227,10 @@ tensor::TensorPtr InplaceCopyD2H(const std::shared_ptr<OpRunner> &op, const Tens
           MS_LOG(DEBUG) << "Launch InplaceCopyD2H SyncCopy end";
         } else {
           auto stream_ptr = device_context->device_res_manager_->GetStream(stream_id);
-          auto ret_rt_memcpy = CALL_ASCEND_API(aclrtMemcpyAsync, dst_ptr, dst->Size(), src_ptr, src->Size(),
-                                               ACL_MEMCPY_DEVICE_TO_HOST, stream_ptr);
+          auto ret_rt_memcpy = is_enable_uvm ? CALL_ASCEND_API(halUvmMemcpyAsync, dst_ptr, src_ptr, src->Size(),
+                                                               default_location, default_location, stream_ptr)
+                                             : CALL_ASCEND_API(aclrtMemcpyAsync, dst_ptr, dst->Size(), src_ptr,
+                                                               src->Size(), ACL_MEMCPY_DEVICE_TO_HOST, stream_ptr);
           if (ret_rt_memcpy != ACL_SUCCESS) {
             MS_LOG(EXCEPTION) << "For InplaceCopyD2H, aclrtMemcpyAsync call failed with error = " << ret_rt_memcpy
                               << ", src_ptr: " << src_ptr << ", dst_ptr: " << dst_ptr << ", copySize: " << src->Size();

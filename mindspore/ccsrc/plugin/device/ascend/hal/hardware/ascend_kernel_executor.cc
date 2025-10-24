@@ -68,8 +68,10 @@
 #include "kernel/ascend/acl_ir/acl_helper.h"
 #include "kernel/ascend/acl_ir/op_api_util.h"
 #include "kernel/ascend/acl_ir/ge_adapter_info.h"
+#include "plugin/res_manager/ascend/mem_manager/ascend_uvm_interface.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_compiler_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
+#include "plugin/res_manager/ascend/symbol_interface/acl_uvm_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 #include "include/common/debug/anf_ir_dump.h"
@@ -1506,8 +1508,18 @@ void CustomizeCopyAscendInner(device::DeviceContext *device_context, const devic
                 << ", input address size:" << input_addr->GetSize()
                 << ", output address size:" << output_addr->GetSize();
 
-  // Inplace output need be front
-  LAUNCH_ACLNN(aclnnInplaceCopy, device_context, stream_id, output_addr, input_addr);
+  // Wait for prefetch to complete
+  static bool is_enable_uvm = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "1";
+  if (is_enable_uvm && input_addr->GetSize() != 0 && output_addr->GetSize() != 0) {
+    const auto input_ptr = input_addr->GetMutablePtr();
+    const auto output_ptr = output_addr->GetMutablePtr();
+    auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
+    MS_EXCEPTION_IF_NULL(stream);
+    AscendUvmInterface::GetInstance().InplaceCopy(output_ptr, input_ptr, input_addr->GetSize(), stream);
+  } else {
+    // Inplace output need be front
+    LAUNCH_ACLNN(aclnnInplaceCopy, device_context, stream_id, output_addr, input_addr);
+  }
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
     MarkTensorAsOutput, "PyNative", device::GetDeviceNameByType(output_addr->GetDeviceType()), output_addr->GetPtr(),
     output_addr->type_id(), output_addr->GetShapeVector(), output_addr->GetTensorStorageInfo());

@@ -46,6 +46,7 @@
 #include "mindapi/base/type_id.h"
 #include "op_def/op_name.h"
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
+#include "plugin/res_manager/ascend/mem_manager/ascend_uvm_interface.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "mindapi/base/types.h"
@@ -391,8 +392,17 @@ void CheckObject::LaunchInplaceCopy(const DynamicCheckStatePtr &state) {
   PyBoostUtils::MallocOpInputs(device_context, state->avg, src_tensor);
   // Malloc for output tensors
   PyBoostUtils::MallocOpOutputs(device_context, outputs);
-
-  LAUNCH_ACLNN(aclnnInplaceCopy, device_context, op->stream_id(), state->avg, src_tensor);
+  static bool is_enable_uvm = common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "1";
+  if (is_enable_uvm && src_tensor->Size() != 0 && state->avg->Size() != 0) {
+    auto input_ptr = src_tensor->device_address()->GetMutablePtr();
+    auto output_ptr = state->avg->device_address()->GetMutablePtr();
+    auto stream_ptr = device_context->device_res_manager_->GetStream(op->stream_id());
+    MS_EXCEPTION_IF_NULL(stream_ptr);
+    device::ascend::AscendUvmInterface::GetInstance().InplaceCopy(output_ptr, input_ptr, src_tensor->Size(),
+                                                                  stream_ptr);
+  } else {
+    LAUNCH_ACLNN(aclnnInplaceCopy, device_context, op->stream_id(), state->avg, src_tensor);
+  }
 
   MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Call " << op->primitive()->name() << " end";
 }
