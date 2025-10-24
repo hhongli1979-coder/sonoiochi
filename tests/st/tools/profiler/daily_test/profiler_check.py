@@ -884,10 +884,11 @@ class MSProfilerChecker:
                               'cpu_analysis_details', 'queue_analysis_details', 'bottleneck_warning',
                               'bottleneck_suggestion']
             with open(check_minddata_pipeline_summary_json_path[0], 'r', encoding='utf-8') as files:
-                data = files.read()
+                data = json.load(files)
                 logger.warning(data)
-                for chars in specified_list:
-                    if chars not in data:
+                for key in data.keys():
+                    if key not in specified_list:
+                        logger.warning("Unexpected key found in minddata_pipeline_summary_json: %s", key)
                         return False
         return True
 

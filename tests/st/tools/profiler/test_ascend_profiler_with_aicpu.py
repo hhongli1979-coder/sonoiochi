@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """test ascend profiler with aicpu."""
+import os
 import os.path
 import tempfile
 import numpy as np
@@ -26,6 +27,7 @@ from mindspore.profiler import ProfilerLevel
 from tests.mark_utils import arg_mark
 from model_zoo import CustomAICpuNet
 from file_check import FileChecker
+from profiler_check import MSProfilerChecker
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
@@ -52,3 +54,14 @@ def test_collect_custom_aicpu():
                                        f"logs/profiler_*.log")
         for profiler_log_path in profiler_log_paths:
             FileChecker.check_file_for_keyword(profiler_log_path, "error")
+
+
+def test_func_profiler_single_aicpu_ops_adaptiveavgpool3d_01():
+    with tempfile.TemporaryDirectory() as tmpdir:
+        context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+        context.set_context(jit_level="O2")
+        ret = os.system(f"python ./run_net_with_adaptive_avg_pool3d.py --output_path {tmpdir}")
+        assert ret == 0
+        prof_config = {"output_path": tmpdir, "profiler_memory": True, "profiler_level":2, "hbm":True, "pcie":True, "aicpu_ops":True, "minddata":False}
+        prof_check = MSProfilerChecker(prof_config, 1)
+        prof_check()

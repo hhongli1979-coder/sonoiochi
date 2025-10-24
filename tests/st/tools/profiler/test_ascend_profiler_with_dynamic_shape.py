@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """test ascend profiler with dynamic shape."""
+import os
 import glob
 import tempfile
 import numpy as np
@@ -27,6 +28,7 @@ from mindspore import Model
 from mindspore import Profiler
 from mindspore import Tensor
 from mindspore.profiler import ProfilerLevel
+from profiler_check import MSProfilerChecker
 
 
 def dataset_generator():
@@ -109,3 +111,14 @@ def test_dynamic_shape_kbk_with_profiler_all_parameters_on():
                                        f"logs/profiler_*.log")
         for profiler_log_path in profiler_log_paths:
             FileChecker.check_file_for_keyword(profiler_log_path, "error")
+
+
+def test_func_profiler_host_ops_dynamic_data_01():
+    with tempfile.TemporaryDirectory() as tmpdir:
+        context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+        context.set_context(jit_level="O0")
+        ret = os.system(f"python ./run_net_with_dynamic.py --output_path {tmpdir}")
+        assert ret == 0
+        prof_config = {"output_path": tmpdir, "profiler_memory": True, "profiler_level":2, "hbm":True, "pcie":True, "minddata":False}
+        prof_check = MSProfilerChecker(prof_config, 1)
+        prof_check()

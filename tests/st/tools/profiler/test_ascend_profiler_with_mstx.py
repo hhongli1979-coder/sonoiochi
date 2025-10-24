@@ -22,10 +22,11 @@ import matplotlib.pyplot as plt
 import mindspore as ms
 from mindspore import dataset as ds
 from mindspore import context, Tensor, Profiler
-from mindspore.profiler import ProfilerLevel, ProfilerActivity, mstx
+from mindspore.profiler import ProfilerLevel, ProfilerActivity, mstx, AicoreMetrics
 from model_zoo import TinyAddNet
 from tests.mark_utils import arg_mark
 from file_check import FileChecker
+from profiler_check import TimeLineChecker
 
 DATASET_PATH = "/home/workspace/mindspore_dataset/mnist"
 
@@ -95,7 +96,7 @@ def test_mstx_profiler():
                         output_path=tmpdir,
                         data_simplification=False)
 
-        ms.save_checkpoint(net, "./add.ckpt") # to get save checkpoint tx data
+        ms.save_checkpoint(net, "./add.ckpt")  # to get save checkpoint tx data
 
         # to get dataset tx data
         images = []
@@ -215,3 +216,46 @@ def test_mstx_profiler_with_domain_exclude():
                 "mark2"
             ],
         )
+
+
+class TinyNet(ms.nn.Cell):
+    def __init__(self):
+        super(TinyNet, self).__init__()
+        self.add = ms.ops.Add()
+
+    def construct(self, x_, y_):
+        stream = ms.runtime.current_stream()
+        range_id1 = mstx.range_start("Add net", stream=stream)
+        mstx.mark("Start add", stream=stream)
+        out = self.add(x_, y_)
+        mstx.mark("End add", stream=stream)
+        mstx.range_end(range_id1)
+        return out
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+def test_func_profiler_mstx_dot_with_schedule_001():
+    with tempfile.TemporaryDirectory(suffix="_mstx_profiler") as tmpdir:
+        context.set_context(mode=ms.PYNATIVE_MODE, device_target="Ascend")
+        net = TinyNet()
+        profiler_dir = os.path.join(tmpdir, "data")
+        schedule = ms.profiler.schedule(wait=0, warmup=1, active=2, repeat=1, skip_first=1)
+        prof = Profiler(output_path=profiler_dir, profiler_level=ProfilerLevel.LevelNone,
+                      activities=[ProfilerActivity.CPU, ProfilerActivity.NPU],
+                      aicore_metrics=AicoreMetrics.PipeUtilization, with_stack=False,
+                      profile_memory=False, data_process=False,
+                      parallel_strategy=False, start_profile=True,
+                      l2_cache=False, hbm_ddr=False, pcie=False,
+                      sync_enable=True, data_simplification=True, mstx=True,
+                      on_trace_ready=ms.profiler.tensorboard_trace_handler(), schedule=schedule)
+        prof.start()
+        for _ in range(10):
+            train(net)
+            prof.step()
+        prof.analyse()
+        trace_view_json_path = glob.glob(os.path.join(profiler_dir, "*", "ASCEND_PROFILER_OUTPUT", "trace_view.json"))[
+            0]
+        tlc = TimeLineChecker(trace_view_json_path)
+        assert tlc.check_mstx_dot(python_to_device=True)
+        assert tlc.check_mstx_msg(["Reduce and Fullconnect", "End reduce"])
+        assert tlc.check_mstx_msg_dict(["communication", "dataloader"])
