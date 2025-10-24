@@ -43,6 +43,7 @@
 #include "tools/data_dump/debugger/debugger_utils.h"
 #include "tools/data_dump/debug_services.h"
 #include "tools/dump/utils.h"
+#include "proto/debug_graph.pb.h"
 
 using debugger::GraphProto;
 using debugger::ModelProto;
@@ -142,7 +143,6 @@ void Debugger::Reset() {
   is_dataset_graph_ = false;
   graph_ptr_ = nullptr;
   debug_services_ = nullptr;
-  graph_proto_list_.clear();
   graph_ptr_list_.clear();
   graph_ptr_step_vec_.clear();
   executed_graph_ptr_set_.clear();
@@ -404,7 +404,6 @@ void Debugger::LoadGraphs(const KernelGraphPtr &graph_ptr) {
       // get proto for new graph_ptr
       auto graph_proto = GetGraphProto(graph_ptr);
       // add new graph proto to graph_proto_list_
-      graph_proto_list_.push_back(std::move(graph_proto));
       graph_ptr_list_.push_back(graph_ptr);
       not_dataset_graph_sum_++;
     }
