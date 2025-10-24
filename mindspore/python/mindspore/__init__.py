@@ -48,7 +48,6 @@ from mindspore.ops._utils import arg_handler, arg_dtype_cast
 from mindspore import onnx
 from mindspore import graph
 from mindspore import multiprocessing
-from mindspore._c_expression import _init_module_extension
 
 __all__ = ["run_check"]
 __all__.extend(__version__)
@@ -63,5 +62,7 @@ __all__.extend(device_manager.__all__)
 __all__.extend(runtime.__all__)
 __all__.extend(graph.__all__)
 __all__.append("Profiler")
+
+from mindspore._c_expression import _init_module_extension
 
 _init_module_extension()

@@ -24,6 +24,7 @@ try:
 except ImportError:
     pass
 from mindspore.common import Tensor
+from mindspore.common import UntypedStorage
 from mindspore._c_expression import StoragePy
 
 
@@ -88,4 +89,5 @@ def rebuild_storage_fd(cls, df, size):
 def init_reductions():
     print(f'*****init_reductions enter.')
     reduction.register(StoragePy, reduce_storage)
+    reduction.register(UntypedStorage, reduce_storage)
     reduction.register(Tensor, reduce_tensor)
