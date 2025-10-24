@@ -26,6 +26,7 @@ ShapeArray GatherNdFuncImpl::InferShape(const PrimitivePtr &primitive, const Inf
   const auto &input_x_shape = input_infos[kIndex0]->GetShape();
   MS_EXCEPTION_IF_NULL(input_infos[kIndex1]);
   const auto &indices_shape = input_infos[kIndex1]->GetShape();
+  MS_LOG(INFO) << "nd_input_id shape :" << indices_shape;
   if (IsDynamicRank(input_x_shape) || IsDynamicRank(indices_shape)) {
     return {{abstract::Shape::kShapeRankAny}};
   }
@@ -57,7 +58,7 @@ ShapeArray GatherNdFuncImpl::InferShape(const PrimitivePtr &primitive, const Inf
   for (size_t i = LongToSize(indices_end_value); i < input_x_rank; ++i) {
     output_shape.push_back(input_x_shape[i]);
   }
-
+  MS_LOG(INFO) << "nd_gather_out shape :" << output_shape;
   return {output_shape};
 }
 

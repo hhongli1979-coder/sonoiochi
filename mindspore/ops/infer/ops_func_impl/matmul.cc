@@ -37,7 +37,8 @@ BaseShapePtr MatMulFuncImpl::InferShape(const PrimitivePtr &primitive,
   auto y = CheckAndConvertUtils::CheckArgsType(op_name, input_args, kIndex1, kObjectTypeTensorType);
   const auto &x_shp = x->GetShape()->GetShapeVector();
   const auto &y_shp = y->GetShape()->GetShapeVector();
-
+  MS_LOG(INFO) << "matmul x :" << x_shp;
+  MS_LOG(INFO) << "matmul y :" << y_shp;
   if (IsDynamicRank(x_shp) || IsDynamicRank(y_shp)) {
     ShapeVector ret_shape{abstract::Shape::kShapeRankAny};
     return std::make_shared<abstract::Shape>(ret_shape);
@@ -89,6 +90,7 @@ BaseShapePtr MatMulFuncImpl::InferShape2D(const ShapeVector &x_shp, const ShapeV
     return;
   };
   make_shape(ret_shape, x_shp, y_shp);
+  MS_LOG(INFO) << "matmul out :" << ret_shape;
   return std::make_shared<abstract::Shape>(ret_shape);
 }
 

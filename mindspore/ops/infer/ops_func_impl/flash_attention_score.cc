@@ -305,15 +305,19 @@ ShapeArray FlashAttentionScoreFuncImpl::InferShape(const PrimitivePtr &primitive
   auto query_shape = input_infos[kFlashAttentionScoreInputQueryIndex]->GetShape();
   auto key_shape = input_infos[kFlashAttentionScoreInputKeyIndex]->GetShape();
   auto value_shape = input_infos[kFlashAttentionScoreInputValueIndex]->GetShape();
+  MS_LOG(INFO) << "x86 q shape :" << query_shape;
+  MS_LOG(INFO) << "x86 k shape :" << key_shape;
+  MS_LOG(INFO) << "x86 v shape :" << value_shape;
   ShapeVector dyn_rank{abstract::Shape::kShapeRankAny};
   if (IsFlashAttentionScoreOptionalInputNotPass(input_infos[kFlashAttentionScoreInputLayoutIndex])) {
     return ConstructInferShape(dyn_rank, query_shape, key_shape, value_shape);
   }
+  MS_LOG(INFO) << "x86_2";
   auto input_layout_opt = input_infos[kFlashAttentionScoreInputLayoutIndex]->GetScalarValue<int64_t>();
   if (!input_layout_opt.has_value()) {
     return ConstructInferShape(dyn_rank, query_shape, key_shape, value_shape);
   }
-
+  MS_LOG(INFO) << "x86_3";
   bool head_num_no_value = false;
   std::optional<int64_t> head_num_opt_cached;
   if (IsFlashAttentionScoreOptionalInputNotPass(input_infos[kFlashAttentionScoreInputHeadNumIndex])) {
@@ -342,6 +346,7 @@ ShapeArray FlashAttentionScoreFuncImpl::InferShape(const PrimitivePtr &primitive
                                  query_shape, key_shape, value_shape, input_layout_opt);
     } else {
       if (IsDynamicRank(query_shape)) {
+        MS_LOG(INFO) << "x86 is_dynamic_shape";
         return ConstructInferShape(ShapeVector{abstract::Shape::kShapeDimAny, abstract::Shape::kShapeDimAny},
                                    query_shape, key_shape, value_shape, input_layout_opt);
       }
@@ -354,13 +359,13 @@ ShapeArray FlashAttentionScoreFuncImpl::InferShape(const PrimitivePtr &primitive
                                  input_layout_opt);
     }
   }
-
+  MS_LOG(INFO) << "x86_4";
   if (IsDynamicRank(query_shape)) {
     return ConstructInferShape(ShapeVector{abstract::Shape::kShapeDimAny, abstract::Shape::kShapeDimAny,
                                            abstract::Shape::kShapeDimAny, kFlashAttentionScoreSoftmaxLastDim},
                                query_shape, key_shape, value_shape, input_layout_opt);
   }
-
+  MS_LOG(INFO) << "x86_5";
   size_t seq_index = kIndex1, batch_index = kIndex0;
   if (input_layout == FASInputLayoutMode::SBH) {
     seq_index = kIndex0;
@@ -373,14 +378,14 @@ ShapeArray FlashAttentionScoreFuncImpl::InferShape(const PrimitivePtr &primitive
                                            query_shape[seq_index], kFlashAttentionScoreSoftmaxLastDim},
                                query_shape, key_shape, value_shape, input_layout_opt);
   }
-
+  MS_LOG(INFO) << "x86_6";
   auto q_head_num = head_num_opt_cached.value();
   if (IsDynamicShape(query_shape) || IsDynamic(key_shape)) {
     return ConstructInferShape(
       ShapeVector{query_shape[batch_index], q_head_num, query_shape[seq_index], kFlashAttentionScoreSoftmaxLastDim},
       query_shape, key_shape, value_shape, input_layout_opt);
   }
-
+  MS_LOG(INFO) << "x86_7";
   auto shape_info = GetFASInfoFromInputLayout(input_layout, q_head_num, op_name, query_shape, key_shape, value_shape);
   int64_t batch_size = shape_info[kIndex0];
   int64_t q_seq_len = shape_info[kIndex1];
