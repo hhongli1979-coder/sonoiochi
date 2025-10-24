@@ -233,8 +233,7 @@ REG_BPROP_BUILDER("InnerCommAllToAllV").FreeUselessValues_IO({i0}, {}).SetBody(B
   auto rank_size = ib->GetInput(i4);
   auto split_sizes_empty = ib->GetInput(i5);
   auto dout = ib->GetInput(i7);
-  auto dx =
-    ib->Emit("InnerCommAllToAllV", {dout, group, recv_numel_list, send_numel_list, rank_size, split_sizes_empty});
+  auto dx = ib->InnerCommAllToAllV(dout, group, recv_numel_list, send_numel_list, rank_size, split_sizes_empty);
   return {dx,
           ib->OutZeros(group),
           ib->OutZeros(send_numel_list),

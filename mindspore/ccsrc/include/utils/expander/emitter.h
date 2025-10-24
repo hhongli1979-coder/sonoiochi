@@ -932,6 +932,12 @@ class COMMON_EXPORT Emitter {
                                            bias, transpose_x, transpose_weight, antiquant_group_size});
   }
 
+  virtual NodePtr InnerCommAllToAllV(const NodePtr &grad, const NodePtr &group, const NodePtr &send_numel_list,
+                                     const NodePtr &recv_numel_list, const NodePtr &rank_size,
+                                     const NodePtr &split_sizes_empty) {
+    return Emit("InnerCommAllToAllV", {grad, group, send_numel_list, recv_numel_list, rank_size, split_sizes_empty});
+  }
+
  protected:
   virtual NodePtr EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs);
   NodePtr CmpOpWithCast(const std::string &op, const NodePtr &lhs, const NodePtr &rhs, const TypePtr &dst_type) {
