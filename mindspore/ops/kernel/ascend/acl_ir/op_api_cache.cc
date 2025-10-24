@@ -15,10 +15,24 @@
  */
 
 #include "kernel/ascend/acl_ir/op_api_cache.h"
+#include "plugin/ascend/res_manager/symbol_interface/symbol_utils.h"
+#include "plugin/ascend/res_manager/symbol_interface/acl_rt_symbol.h"
+#include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
 
 namespace mindspore::device::ascend {
 namespace {
 constexpr size_t kSizeFive = 5;
+
+void GatherCoreNumHash() {
+  auto stream_id = AscendStreamMng::GetInstance().current_stream();
+  auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
+  uint32_t cude_limit = 0;
+  CALL_ASCEND_API(aclrtGetStreamResLimit, stream, aclrtDevResLimitType::ACL_RT_DEV_RES_CUBE_CORE, &cude_limit);
+  uint32_t vector_limit = 0;
+  CALL_ASCEND_API(aclrtGetStreamResLimit, stream, aclrtDevResLimitType::ACL_RT_DEV_RES_VECTOR_CORE, &vector_limit);
+  MemcpyToBuf(&cude_limit, sizeof(uint32_t));
+  MemcpyToBuf(&vector_limit, sizeof(uint32_t));
+}
 
 void Gather(mindspore::kernel::KernelTensor *tensor) {
   if (tensor == nullptr || tensor->type_id() == kMetaTypeNone) {
@@ -36,7 +50,6 @@ void Gather(mindspore::kernel::KernelTensor *tensor) {
   // data type
   auto dtype = tensor->dtype_id();
   MemcpyToBuf(&dtype, sizeof(int));
-
   const auto &storage_info = tensor->tensor_storage_info();
   if (storage_info != nullptr) {
     // strides
