@@ -121,7 +121,8 @@ void AddStreamIdByGroup(const AnfNodePtr &node, DeviceResManager *device_res_man
   auto cnode = node->cast<CNodePtr>();
   if (!common::AnfAlgo::HasNodeAttr(kAttrGroup, cnode)) {
     if (IsPrimitiveCNode(node, prim::kPrimCopyToRemote)) {
-      AssignStreamForCopyOut(node);
+//      AssignStreamForCopyOut(node);
+      AssignStreamForCopyIn(node);
     } else if (IsPrimitiveCNode(node, prim::kPrimCopyToDevice)) {
       AssignStreamForCopyIn(node);
     } else if (IsPrimitiveCNode(node, prim::kPrimMoveTo)) {
@@ -202,7 +203,8 @@ void AclStreamAssign::AssignStream(
       } else if (IsPrimitiveCNode(node, prim::kPrimMoveTo)) {
         AssignStreamForMoveTo(node);
       } else if (IsPrimitiveCNode(node, prim::kPrimCopyToRemote)) {
-        AssignStreamForCopyOut(node);
+//        AssignStreamForCopyOut(node);
+        AssignStreamForCopyIn(node);
       } else if (IsPrimitiveCNode(node, prim::kPrimCopyToDevice)) {
         AssignStreamForCopyIn(node);
       } else {
