@@ -29,6 +29,7 @@
 #include "ir/device_address.h"
 #include "tools/visible.h"
 #include "runtime/hardware_abstract/device_context/device_context.h"
+#include "tools/data_dump/debug_services.h"
 
 namespace debugger {
 class Chunk;
