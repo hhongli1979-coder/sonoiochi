@@ -402,7 +402,6 @@ void Debugger::LoadGraphs(const KernelGraphPtr &graph_ptr) {
     CheckDatasetGraph();
     if (!is_dataset_graph_) {
       // get proto for new graph_ptr
-      auto graph_proto = GetGraphProto(graph_ptr);
       // add new graph proto to graph_proto_list_
       graph_ptr_list_.push_back(graph_ptr);
       not_dataset_graph_sum_++;
