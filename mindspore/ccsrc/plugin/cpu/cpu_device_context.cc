@@ -65,9 +65,13 @@
 #include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
 #endif
 #include "tools/profiler/profiler.h"
+<<<<<<< HEAD
 #include "include/utils/parallel_context.h"
 
 #include "include/utils/callback.h"
+=======
+#include "include/common/utils/parallel_context.h"
+>>>>>>> c9426c8ca8f (code check 2)
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "ops_utils/op_constants.h"
 #include "include/runtime/hardware_abstract/kernel_base/oplib/oplib.h"

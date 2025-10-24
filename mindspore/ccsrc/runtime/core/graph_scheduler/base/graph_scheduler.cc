@@ -2630,10 +2630,11 @@ CopyActor *GraphScheduler::CreateCopyActor(AbstractActor *const from_actor, Abst
   MS_EXCEPTION_IF_NULL(to_actor);
   auto from_kernel = from_kernel_with_output_idx.first;
   MS_EXCEPTION_IF_NULL(from_kernel);
-  std::string name = "copy_from:" + from_actor->GetAID().Name() + "_node:" +
-                     (from_kernel->fullname_with_scope() == "" ? std::to_string(reinterpret_cast<int64_t>(from_kernel.get()))
-                                                               : from_kernel->fullname_with_scope()) +
-                     "_output_index:" + std::to_string(from_kernel_with_output_idx.second);
+  std::string name =
+    "copy_from:" + from_actor->GetAID().Name() + "_node:" +
+    (from_kernel->fullname_with_scope() == "" ? std::to_string(reinterpret_cast<int64_t>(from_kernel.get()))
+                                              : from_kernel->fullname_with_scope()) +
+    "_output_index:" + std::to_string(from_kernel_with_output_idx.second);
   CopyActor *copy_actor = dynamic_cast<CopyActor *>(FetchActor(name));
   // Link between from actor and copy actor.
   if (copy_actor == nullptr) {
