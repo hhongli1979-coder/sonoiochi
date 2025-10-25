@@ -18,7 +18,7 @@
 #include <memory>
 #include <set>
 #include <vector>
-
+#include <string>
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
@@ -39,33 +39,6 @@
 
 namespace mindspore {
 namespace ops {
-void ReduceScatter::set_group(const string &group) {
-  std::string g = group;
-  (void)this->AddAttr(kGroup, api::MakeValue(g));
-}
-std::string ReduceScatter::get_group() const {
-  auto value_ptr = GetAttr(kGroup);
-  return GetValue<std::string>(value_ptr);
-}
-
-void ReduceScatter::set_mode(const ReduceMode &mode) {
-  int64_t m = mode;
-  (void)this->AddAttr(kMode, api::MakeValue(m));
-}
-
-ReduceMode ReduceScatter::get_mode() const {
-  auto value_ptr = this->GetAttr(kMode);
-  return ReduceMode(GetValue<int64_t>(value_ptr));
-}
-
-void ReduceScatter::set_rank_size(int rank_size) {
-  (void)this->AddAttr(kRankSize, api::MakeValue(static_cast<int64_t>(rank_size)));
-}
-int ReduceScatter::get_rank_size() const {
-  auto value_ptr = GetAttr(kRankSize);
-  return static_cast<int>(GetValue<int64_t>(value_ptr));
-}
-
 class ReduceScatterInfer : public abstract::OpInferBase {
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive,

@@ -16,6 +16,9 @@
 
 #include "infer/ops_func_impl/communication/all_gather.h"
 #include <set>
+#include <memory>
+#include <string>
+#include <vector>
 #include "mindapi/ir/value.h"
 #include "mindapi/helper.h"
 #include "mindspore/ops/op_def/op_name.h"
@@ -31,22 +34,6 @@
 namespace mindspore {
 namespace ops {
 MIND_API_OPERATOR_IMPL(AllGather, BaseOperator);
-void AllGather::set_group(const string &group) {
-  std::string g = group;
-  (void)this->AddAttr(kGroup, api::MakeValue(g));
-}
-std::string AllGather::get_group() const {
-  auto value_ptr = GetAttr(kGroup);
-  return GetValue<std::string>(value_ptr);
-}
-
-void AllGather::set_rank_size(int rank_size) {
-  (void)this->AddAttr(kRankSize, api::MakeValue(static_cast<int64_t>(rank_size)));
-}
-int AllGather::get_rank_size() const {
-  auto value_ptr = GetAttr(kRankSize);
-  return static_cast<int>(GetValue<int64_t>(value_ptr));
-}
 
 class AllGatherInfer : public abstract::OpInferBase {
  public:
