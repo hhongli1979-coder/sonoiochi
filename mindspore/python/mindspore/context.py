@@ -1394,7 +1394,10 @@ def set_context(**kwargs):
             to NHWC. Default ``False`` . This parameter will be deprecated and removed in future versions. Please
             use the related parameter of :func:`mindspore.jit` instead.
         jit_syntax_level (int): Set JIT syntax support level. Default ``LAX`` . This parameter is deprecated
-            and removed in future versions. Please use the related parameter of :func:`mindspore.jit` instead.
+            and removed in future versions. Please use the `fullgraph` parameter of :func:`mindspore.jit` instead.
+            Setting the `fullgraph` parameter to True is equivalent to setting the `jit_syntax_level` parameter to
+            ``STRICT``, and setting the `fullgraph` parameter to False is equivalent to setting the `jit_syntax_level`
+            parameter to ``LAX``.
         jit_config (dict): Set the global jit config for compile. This parameter is deprecated
             and removed in future versions. Please use the related parameter of :func:`mindspore.jit` instead.
         exec_order (str): The sorting method for operator execution. This parameter is deprecated
