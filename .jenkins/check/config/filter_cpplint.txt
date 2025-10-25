@@ -140,6 +140,7 @@
 "mindspore/mindspore/ccsrc/tools/data_dump/e2e_dump.cc" "build/include_what_you_use"
 "mindspore/mindspore/ccsrc/tools/data_dump/tensor_stat_dump.cc" "build/include_what_you_use"
 "mindspore/mindspore/ccsrc/tools/execute_order_tracker/execute_order_tracker.cc" "build/include_what_you_use"
+"mindspore/mindspore/ccsrc/plugin/gpu/gpu_device_context.cc" "build/include_what_you_use"
 
 # Modelzoo
 "mindspore/model_zoo/official/cv/yolov4_tiny/infer/mxbase/src/Yolov4TinyDetection.h"                 "runtime/references"
