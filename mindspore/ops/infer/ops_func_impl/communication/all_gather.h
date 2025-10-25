@@ -30,11 +30,6 @@ class OPS_API AllGather : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(AllGather);
   AllGather() : BaseOperator(kNameAllGather) { InitIOName({"input_x"}, {"output"}); }
-  void Init() {}
-  void set_group(const std::string &format);
-  std::string get_group() const;
-  void set_rank_size(int rank_size);
-  int get_rank_size() const;
 };
 }  // namespace ops
 }  // namespace mindspore

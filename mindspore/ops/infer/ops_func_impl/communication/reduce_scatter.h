@@ -33,13 +33,6 @@ class OPS_API ReduceScatter : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ReduceScatter);
   ReduceScatter() : BaseOperator(kNameReduceScatter) { InitIOName({"input_x"}, {"output"}); }
-  void Init() {}
-  void set_group(const std::string &format);
-  std::string get_group() const;
-  void set_mode(const ReduceMode &mode);
-  ReduceMode get_mode() const;
-  void set_rank_size(int rank_size);
-  int get_rank_size() const;
 };
 }  // namespace ops
 }  // namespace mindspore
