@@ -18,41 +18,83 @@ import os
 import pytest
 from tests.mark_utils import arg_mark
 
-from mindspore import ops, nn, context
+from mindspore import ops, nn, context, jit
 import mindspore as ms
 from mindspore.communication import init
 
-class ReduceNet(nn.Cell):
-    def __init__(self):
-        super(ReduceNet, self).__init__()
-        self.reducesum = ops.ReduceSum(keep_dims=False)
+class ReduceMatmulNet(nn.Cell):
+    def __init__(self, shape):
+        super(ReduceMatmulNet, self).__init__()
+        self.weight = ms.Parameter(ms.Tensor(np.full(shape, 1), dtype=ms.float32), name="weight")
+        self.reducemean = ops.ReduceMean()
+        self.matmul = ops.MatMul()
+        self.reducesum = ops.ReduceSum()
 
     def construct(self, x):
-        output = self.reducesum(x, 1)
+        output = self.reducemean(x, 1)
+        output = self.matmul(output, self.weight)
+        output = self.reducesum(output)
         return output
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level1', card_mark='onecard',
+@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level0', card_mark='onecard',
           essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_deterministic_reducesum(mode):
+@pytest.mark.parametrize('mode', ['pynative', 'jit'])
+def test_deterministic_reduce_matmul(mode):
     """
     Feature: ascend op deterministic test case
-    Description: test deterministic for reducesum in acl/ge
+    Description: test deterministic for reduce ops and matmul in acl/ge
     Expectation: the result of multiple run should be same
     """
-    context.set_context(mode=mode, deterministic="ON")
-    x = ms.Tensor(np.random.randn(16, 1024), ms.float32)
-    reduce_net = ReduceNet()
-    output1 = reduce_net(x)
-    output2 = reduce_net(x)
+    context.set_context(deterministic="ON")
+    x = ms.Tensor(np.random.randn(8090, 4, 8), ms.float32)
+    net = ReduceMatmulNet(shape=(8, 4096))
+    if mode == 'pynative':
+        output1 = net(x)
+        output2 = net(x)
+    elif mode == 'jit':
+        output1 = (jit(net))(x)
+        output2 = (jit(net))(x)
+    assert np.allclose(output1.asnumpy(), output2.asnumpy(), rtol=0, atol=0)
+
+
+class USSNet(nn.Cell):
+    def __init__(self):
+        super(USSNet, self).__init__()
+        self.uss = ops.UnsortedSegmentSum()
+
+    def construct(self, input_x, segment_ids, num_segments):
+        output = self.uss(input_x, segment_ids, num_segments)
+        return output
+
+
+@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level0', card_mark='onecard',
+          essential_mark='essential')
+@pytest.mark.parametrize('mode', ['pynative', 'jit'])
+def test_deterministic_uss(mode):
+    """
+    Feature: ascend op deterministic test case
+    Description: test deterministic for unsorted_segment_sum in acl/ge
+    Expectation: the result of multiple run should be same
+    """
+    context.set_context(deterministic="ON")
+    input_x = ms.Tensor(np.random.randn(16, 1024).astype(np.float32))
+    segment_ids = ms.Tensor(np.ones([16, 1024]).astype(np.int32))
+    num_segments = 4
+    uss_net = USSNet()
+    if mode == 'pynative':
+        output1 = uss_net(input_x, segment_ids, num_segments)
+        output2 = uss_net(input_x, segment_ids, num_segments)
+    elif mode == 'jit':
+        output1 = (jit(uss_net))(input_x, segment_ids, num_segments)
+        output2 = (jit(uss_net))(input_x, segment_ids, num_segments)
     assert np.allclose(output1.asnumpy(), output2.asnumpy(), rtol=0, atol=0)
 
 
 class AllReduceNet(nn.Cell):
     def __init__(self):
         super(AllReduceNet, self).__init__()
-        self.allreduce = ops.AllReduce()
+        self.allreduce = ops.AllReduce(ops.ReduceOp.SUM)
 
     def construct(self, x):
         output = self.allreduce(x)
@@ -65,22 +107,23 @@ def test_allreduce_deterministic():
     Description: test deterministic for allreduce
     Expectation: the result of multiple run should be same
     """
-    context.set_context(mode=ms.GRAPH_MODE, deterministic="ON")
+    context.set_context(deterministic="ON")
     init()
     x = ms.Tensor(np.random.randn(16, 1024), ms.float32)
     allreduce_net = AllReduceNet()
-    output1 = allreduce_net(x)
-    output2 = allreduce_net(x)
+    output1 = (jit(allreduce_net))(x)
+    output2 = (jit(allreduce_net))(x)
     assert np.allclose(output1.asnumpy(), output2.asnumpy(), rtol=0, atol=0)
 
 
-@arg_mark(plat_marks=["platform_ascend"], level_mark="level0", card_mark="allcards", essential_mark="essential")
+@arg_mark(plat_marks=["platform_ascend", "platform_ascend910b"], level_mark="level0", card_mark="allcards",
+          essential_mark="essential")
 def test_deterministic_allreduce():
     """
     Feature: mpirun ascend op deterministic test case
     Description: test deterministic for allreduce
     Expectation: the result of multiple run should be same
     """
-    return_code = os.system("mpirun --allow-run-as-root -n 8 pytest -s test_deterministic.py::" \
-                            "test_allreduce_deterministic")
+    return_code = os.system("msrun --worker_num=8 --local_worker_num=8 --master_addr=127.0.0.1 --master_port=10808 " \
+                            "--join=True pytest -s test_deterministic.py::test_allreduce_deterministic")
     assert return_code == 0

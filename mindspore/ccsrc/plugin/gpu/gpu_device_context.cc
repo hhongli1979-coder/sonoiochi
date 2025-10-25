@@ -23,6 +23,7 @@
 #include <utility>
 #include <unordered_set>
 #include "kernel/gpu/gpu_common.h"
+#include "include/common/callback.h"
 #include "plugin/gpu/kernel_executor/gpu_kernel_build.h"
 #include "plugin/gpu/kernel_executor/gpu_kernel_task.h"
 #include "plugin/gpu/res_manager/gpu_device_manager.h"
@@ -81,6 +82,7 @@ const char kEventOptimizeGraph[] = "OptimizeGraph";
 const char kStageOptimizeWithoutDeviceInfo[] = "OptimizeWithoutDeviceInfo";
 const char kStageSetKernelInfo[] = "SetKernelInfo";
 const char kStageOptimizeWithDeviceInfo[] = "OptimizeWithDeviceInfo";
+constexpr char kKernelObjectTypeNotSupportedStr[] = "KernelObjectTypeNotSupported";
 std::string GetCurrentDir() {
 #ifndef _WIN32
   Dl_info dl_info;
@@ -302,6 +304,10 @@ void RunOpRemoveNopNode(const KernelGraphPtr &kernel_graph) {
   }
 }
 
+bool IsKernelObjectTypeNotSupportedError(const std::string &error_str) {
+  return error_str.find(kKernelObjectTypeNotSupportedStr) != std::string::npos;
+}
+
 bool CheckSupportBackoff(const KernelGraphPtr &graph, const CNodePtr &node,
                          const std::pair<std::string, ExceptionType> &failure_info) {
   MS_EXCEPTION_IF_NULL(node);
@@ -312,7 +318,7 @@ bool CheckSupportBackoff(const KernelGraphPtr &graph, const CNodePtr &node,
   const auto &kernel_name = common::AnfAlgo::GetCNodeName(node);
   const auto &kernel_attrs = kernel::NativeCpuKernelMod::GetCpuSupportedList(kernel_name);
   // CPU also doesn't support the kernel.
-  if (kernel_attrs.empty() || kernel::IsKernelObjectTypeNotSupportedError(failure_info.first)) {
+  if (kernel_attrs.empty() || IsKernelObjectTypeNotSupportedError(failure_info.first)) {
     return false;
   }
   return true;
@@ -522,7 +528,13 @@ void GPUKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
 
     // Graph kernel fusion optimization
     if (graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
-      graphkernel::GraphKernelOptimize(kernel_graph);
+      constexpr char kGraphKernelOptimizeCallBackFunc[] = "GraphKernelOptimize";
+      static auto graphkernel_optimize_callback =
+        callback::CommonCallback::GetInstance().GetCallback<void, const KernelGraphPtr &>(
+          kGraphKernelOptimizeCallBackFunc);
+      if (graphkernel_optimize_callback) {
+        graphkernel_optimize_callback(kernel_graph);
+      }
       kernel_graph->SetExecOrderByDefault();
     }
 

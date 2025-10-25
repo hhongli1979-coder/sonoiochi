@@ -21,21 +21,7 @@
 
 #include "mindapi/base/types.h"
 #include "ops/base_operator.h"
-
-namespace mindspore {
-namespace ops {
-constexpr auto kNameTensorScatterAdd = "TensorScatterAdd";
-/// \brief Creates a new tensor by adding the values from the positions in input_x indicated by indices, with values
-/// from updates. Refer to Python API @ref mindspore.ops.TensorScatterAdd for more details.
-class OPS_API TensorScatterAdd : public BaseOperator {
- public:
-  MIND_API_BASE_MEMBER(TensorScatterAdd);
-  /// \brief Constructor.
-  TensorScatterAdd() : BaseOperator(kNameTensorScatterAdd) { InitIOName({"input_x", "indices", "updates"}, {"y"}); }
-};
-
-using kPrimTensorScatterAddPtr = std::shared_ptr<TensorScatterAdd>;
-}  // namespace ops
-}  // namespace mindspore
+#include "mindspore/ops/op_def/auto_generate/gen_ops_name_t.h"
+#include "mindspore/ops/op_def/auto_generate/gen_lite_ops.h"
 
 #endif  // MINDSPORE_CORE_OPS_TENSOR_SCATTER_ADD_H_
