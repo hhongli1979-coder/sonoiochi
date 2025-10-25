@@ -41,6 +41,8 @@
 #include "utils/compile_config.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_f.h"
 namespace mindspore {
 namespace runtime {
 namespace {
@@ -1728,6 +1730,9 @@ void KernelRunner::ProcessMultiStreamBeforeKernelLaunch(OpContext<KernelTensor> 
 }
 
 void KernelRunner::ProcessMultiStreamAfterKernelLaunch(OpContext<KernelTensor> *const context) {
+  if (IsOneOfPrimitiveCNode(kernel_, {prim::kPrimCopyToRemote, prim::kPrimFreeDevice})) {
+    return;
+  }
   auto stream_id = kernel_info_->stream_id();
   if (stream_id != kDefaultStreamIndex) {
     for (const auto &workspace_kernel_tensor : workspace_kernel_tensors_) {

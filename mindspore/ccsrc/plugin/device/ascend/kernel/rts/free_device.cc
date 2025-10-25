@@ -50,7 +50,7 @@ bool FreeDeviceKernel::Init(const AnfNodePtr &anf_node) {
 
 bool FreeDeviceKernel::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
                               const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
-  MS_LOG(ERROR) << "Begin to call FreeDevice kernel.";
+  MS_LOG(INFO) << "Begin to call FreeDevice kernel.";
   if (inputs.empty() || outputs.empty()) {
     MS_LOG(EXCEPTION) << "Invalid TensorShape input or output size (" << inputs.size() << ", " << outputs.size()
                       << ").";
@@ -70,6 +70,7 @@ bool FreeDeviceKernel::Launch(const std::vector<KernelTensor *> &inputs, const s
     MS_LOG(WARNING) << "the input of Primitive '" << kernel_name_ << "' has been released before. Please Check!";
     return true;
   }
+  /*
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
@@ -79,7 +80,7 @@ bool FreeDeviceKernel::Launch(const std::vector<KernelTensor *> &inputs, const s
   MS_EXCEPTION_IF_NULL(res_manager);
   MS_EXCEPTION_IF_NULL(input->device_address());
   MS_LOG(ERROR) << "Try to release input memory, the addr: " << input_device_ptr;
-  res_manager->FreeMemory(input->device_address().get());
+  res_manager->FreeMemory(input->device_address().get());*/
   return true;
 }
 }  // namespace kernel
