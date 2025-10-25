@@ -27,14 +27,14 @@
 #include "nlohmann/json.hpp"
 #include "utils/ms_utils.h"
 #include "include/backend/kernel_graph.h"
-#include "include/backend/visible.h"
+#include "tools/visible.h"
 
 namespace mindspore {
 void CheckJsonUnsignedType(const nlohmann::json &content, const std::string &key);
 void CheckJsonStringType(const nlohmann::json &content, const std::string &key);
 void CheckJsonArrayType(const nlohmann::json &content, const std::string &key);
 
-class BACKEND_COMMON_EXPORT DumpJsonParser {
+class TOOLS_EXPORT DumpJsonParser {
  public:
   static DumpJsonParser &GetInstance() {
     std::call_once(instance_mutex_, []() {

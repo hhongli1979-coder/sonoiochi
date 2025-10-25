@@ -22,7 +22,7 @@
 #include "tools/data_dump/debugger/debugger.h"
 #include "include/runtime/hardware_abstract/kernel_base/kernel.h"
 #include "runtime/hardware_abstract/device_context/device_context.h"
-#include "include/backend/visible.h"
+#include "tools/visible.h"
 
 using mindspore::device::DeviceContext;
 using mindspore::kernel::KernelLaunchAddr;
@@ -43,16 +43,16 @@ void LoadOutputs(const CNodePtr &cnode, std::vector<KernelTensor *> device_tenso
                  const DeviceContext *device_context, const bool trans_flag, const uint32_t sample_mode,
                  const uint32_t sample_num);
 
-BACKEND_COMMON_EXPORT bool CheckReadData(const CNodePtr &cnode);
+TOOLS_EXPORT bool CheckReadData(const CNodePtr &cnode);
 
-BACKEND_COMMON_EXPORT void ReadDataAndDump(const CNodePtr &cnode,
+TOOLS_EXPORT void ReadDataAndDump(const CNodePtr &cnode,
                                            std::vector<kernel::KernelTensor *> input_kernel_tensors,
                                            std::vector<kernel::KernelTensor *> output_kernel_tensors,
                                            const DeviceContext *device_context, const bool abnormal_dump = false);
 
-BACKEND_COMMON_EXPORT void DumpDataViaCallback(const CNodePtr &cnode,
+TOOLS_EXPORT void DumpDataViaCallback(const CNodePtr &cnode,
                                                const std::vector<KernelTensor *> &input_device_tensors,
-                                               const std::vector<KernelTensor *> &output_kernel_tensors,
+             8                                  const std::vector<KernelTensor *> &output_kernel_tensors,
                                                const DeviceContext *device_context);
 
 }  // namespace mindspore

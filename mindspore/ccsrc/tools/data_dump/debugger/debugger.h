@@ -179,11 +179,11 @@ class TOOLS_EXPORT Debugger : public std::enable_shared_from_this<Debugger> {
   std::string version_;
 };
 using DebuggerPtr = std::shared_ptr<Debugger>;
-std::shared_ptr<Debugger> GetInstance();
-void Reset();
-void Init(const uint32_t, const std::string &);
-void DumpInGraphCompiler(const KernelGraphPtr &);
-bool DebuggerBackendEnabled();
-void LoadGraphs(const KernelGraphPtr &);
+TOOLS_EXPORT std::shared_ptr<Debugger> GetInstance();
+TOOLS_EXPORT void Reset();
+TOOLS_EXPORT void Init(const uint32_t, const std::string &);
+TOOLS_EXPORT void DumpInGraphCompiler(const KernelGraphPtr &);
+TOOLS_EXPORT bool DebuggerBackendEnabled();
+TOOLS_EXPORT void LoadGraphs(const KernelGraphPtr &);
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_DEBUG_DEBUGGER_DEBUGGER_H_

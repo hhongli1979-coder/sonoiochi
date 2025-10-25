@@ -52,13 +52,7 @@
 #include "backend/common/pass_manager/common_backend_optimization.h"
 #include "backend/common/pass_manager/dynamic_shape_helper.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
-<<<<<<< HEAD
 #include "include/utils/comm_manager.h"
-
-#include "include/utils/callbacks.h"
-=======
-#include "include/common/utils/comm_manager.h"
->>>>>>> c9426c8ca8f (code check 2)
 #ifdef ENABLE_DEBUGGER
 #include "tools/data_dump/debugger/debugger.h"
 #endif
