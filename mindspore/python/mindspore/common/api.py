@@ -2726,5 +2726,103 @@ def _graph_split(script_graph):
     return fragments
 
 
+def register_saved_tensors_hooks(pack_hook, unpack_hook):
+    """
+    A decorator used in graph mode to customize the packing and unpacking of saved tensors.
+
+    It is functionally equivalent to using `with mindspore.saved_tensors_hooks(pack_hook, unpack_hook)` in
+    PyNative mode. 
+
+    For more details, please refer to :func:`mindspore.saved_tensors_hooks`.
+
+    .. note::
+        - This decorator only supports graph mode.
+        - `pack_hook` and `unpack_hook` must satisfy the syntax constraints of the graph mode.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> from mindspore import register_saved_tensors_hooks
+        >>> from mindspore import ops
+        >>>
+        >>> def pack_hook(x):
+        ...     print("packing ", x)
+        ...     return x + 1
+        >>>
+        >>> def unpack_hook(x):
+        ...     print("unpacking ", x)
+        ...     return x
+        >>>
+        >>> @register_saved_tensors_hooks(pack_hook, unpack_hook)
+        ... def forward_fn(x, y):
+        ...     out = x * y
+        ...     return out
+        >>>
+        >>> x = ops.ones(2, dtype=ms.float32)
+        >>> y = ops.ones(2, dtype=ms.float32)
+        >>> ms.jit(ms.value_and_grad(forward_fn, grad_position=(0,1)))(x, y)
+        packing
+        Tensor(shape=[2], dtype=Float32, value=[ 1.00000000e+00  1.00000000e+00])
+        packing
+        Tensor(shape=[2], dtype=Float32, value=[ 1.00000000e+00  1.00000000e+00])
+        unpacking
+        Tensor(shape=[2], dtype=Float32, value=[ 2.00000000e+00  2.00000000e+00])
+        unpacking
+        Tensor(shape=[2], dtype=Float32, value=[ 2.00000000e+00  2.00000000e+00])
+    """
+
+    def decorator(func):
+        # If the function is wrapped (e.g., by functools.wraps), apply hooks to the original function
+        # to ensure they are accessible even when multiple decorators are stacked.
+        wrapped_func = inspect.unwrap(func)
+        setattr(wrapped_func, "_saved_tensors_pack_hook", pack_hook)
+        setattr(wrapped_func, "_saved_tensors_unpack_hook", unpack_hook)
+        return func
+    return decorator
+
+
+def disable_saved_tensors_hooks(func):
+    """
+    A decorator used in graph mode to deregister the `pack_hook` and `unpack_hook` functions 
+    previously registered via :func:`mindspore.register_saved_tensors_hooks`.
+
+    Args:
+        func (Callable): The function previously registered via :func:`mindspore.register_saved_tensors_hooks`
+            to disable.
+
+    .. note::
+        This decorator only supports Graph mode.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> from mindspore import register_saved_tensors_hooks, disable_saved_tensors_hooks
+        >>> from mindspore import ops
+        >>>
+        >>> def pack_hook(x):
+        ...     print("packing ", x)
+        ...     return x + 1
+        >>>
+        >>> def unpack_hook(x):
+        ...     print("unpacking ", x)
+        ...     return x
+        >>>
+        >>> @register_saved_tensors_hooks(pack_hook, unpack_hook)
+        ... def forward_fn(x, y):
+        ...     out = x * y
+        ...     return out
+        >>>
+        >>> x = ops.ones(2, dtype=ms.float32)
+        >>> y = ops.ones(2, dtype=ms.float32)
+        >>>
+        >>> disabled_fn = disable_saved_tensors_hooks(forward_fn)
+        >>> ms.jit(ms.value_and_grad(disabled_fn, grad_position=(0,1)))(x, y)
+    """
+    wrapped_func = inspect.unwrap(func)
+    if hasattr(wrapped_func, "_saved_tensors_pack_hook"):
+        delattr(wrapped_func, "_saved_tensors_pack_hook")
+    if hasattr(wrapped_func, "_saved_tensors_unpack_hook"):
+        delattr(wrapped_func, "_saved_tensors_unpack_hook")
+    return func
+
+
 _cell_graph_executor = _CellGraphExecutor()
 _pynative_executor = _PyNativeExecutor()
