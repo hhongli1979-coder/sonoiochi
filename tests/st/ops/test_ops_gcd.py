@@ -67,15 +67,11 @@ def ops_gcd_binary_compare(input_binary_data, output_binary_data, loss, mode):
         context.set_context(mode=ms.GRAPH_MODE, jit_level="O0")
     elif mode == "GRAPH":
         context.set_context(mode=ms.GRAPH_MODE, jit_level="O2")
-    input_x = Tensor(input_binary_data[0], dtype=ms.float32)
-    other = Tensor(input_binary_data[1], dtype=ms.float32)
+    input_x = Tensor(input_binary_data[0])
+    other = Tensor(input_binary_data[1])
 
     output = gcd_forward_func(input_x, other)
     allclose_nparray(output.asnumpy(), output_binary_data[0], loss, loss)
-
-    with pytest.raises(RuntimeError):
-        gcd_backward_func(input_x, other)
-        _pynative_executor.sync()
 
 
 @ops_binary_cases(

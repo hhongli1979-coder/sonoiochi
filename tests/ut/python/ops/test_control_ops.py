@@ -409,7 +409,7 @@ def test_switch_layer():
     net(index, Tensor(np.full([128, 96], 0.6, dtype=np.float32)))
     grad_by_list(net, ParameterTuple(net.trainable_params()))(index,
                                                               Tensor(np.full([128, 96], 0.6, dtype=np.float32)))
-    grad_all(net)(index, Tensor(np.full([128, 96], 0.6, dtype=np.float32)))
+    ms.grad(net, grad_position=(1,))(index, Tensor(np.full([128, 96], 0.6, dtype=np.float32)))
 
 
 def test_index_to_switch_layer():
@@ -447,7 +447,7 @@ def test_index_to_switch_layer():
     net(index, Tensor(np.full([128, 96], 0.6, dtype=np.float32)))
     grad_by_list(net, ParameterTuple(net.trainable_params()))(index,
                                                               Tensor(np.full([128, 96], 0.6, dtype=np.float32)))
-    grad_all(net)(index, Tensor(np.full([128, 96], 0.6, dtype=np.float32)))
+    ms.grad(net, grad_position=(1,))(index, Tensor(np.full([128, 96], 0.6, dtype=np.float32)))
 
 
 def test_parser_switch_layer_switch_in_bprop():
@@ -486,7 +486,7 @@ def test_parser_switch_layer_switch_in_bprop():
     input1 = Tensor(np.ones([2, 2]).astype(np.float32))
     grad = Tensor(np.random.randn(2, 2).astype(np.float32))
     i = Tensor(1, mstype.int32)
-    grad_net = grad_all_with_sens(net)
+    grad_net = ms.grad(net, grad_position=(1,))
     grad_net(i, input1, grad)
 
 
@@ -529,7 +529,7 @@ def test_parser_switch_layer_inputs_tuple():
     input2 = Tensor(np.random.randn(2, 3, 4, 5).astype(np.float32))
     i = Tensor(1, mstype.int32)
     grad = Tensor(np.random.randn(2, 3, 4, 5).astype(np.float32))
-    back_net = grad_all_with_sens(net)
+    back_net = ms.grad(net, grad_position=(1,))
     back_out = back_net(i, input1, input2, grad)
 
 

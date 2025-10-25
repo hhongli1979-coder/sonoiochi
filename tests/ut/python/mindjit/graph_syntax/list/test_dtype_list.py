@@ -342,7 +342,7 @@ def test_grad_make_list():
             self.net = net
 
         def construct(self, *inputs):
-            return grad_all(self.net)(*inputs)
+            return ms.grad(self.net, grad_position=(1,))(*inputs)
 
     while_net = MyWhileNet()
     net = GradNet(while_net)

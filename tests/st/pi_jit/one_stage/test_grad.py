@@ -104,7 +104,7 @@ def test_base_grad_operation_2():
     assert jcr["break_count_"] == 0
     assert isinstance(pynative_res, tuple) and isinstance(pijit_res, tuple)
     assert len(pynative_res) == 2 and len(pijit_res) == 2
-    assert pynative_res[0] == pijit_res[0].asnumpy()
+    assert np.allclose(pynative_res[0].asnumpy(), pijit_res[0].asnumpy())
     assert np.allclose(pynative_res[1].asnumpy(), pijit_res[1].asnumpy())
     jit_mode_pi_disable()
 

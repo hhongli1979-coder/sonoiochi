@@ -351,7 +351,7 @@ def test_trace_4():
     res1 = grad(trace_net)((ms.Tensor(1.), ms.Tensor(3.)))
     res2 = grad(jit_net)((ms.Tensor(1.), ms.Tensor(3.)))
     print(f'res1: {res1}, res2: {res2}')
-    assert np.allclose(res1.asnumpy(), res2.asnumpy())
+    assert res1 == res2
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')

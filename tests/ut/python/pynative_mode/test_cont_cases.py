@@ -16,6 +16,7 @@
 import os
 import pytest
 import numpy as np
+import mindspore
 from mindspore import dtype as ms
 from mindspore import Tensor
 from mindspore import context
@@ -100,7 +101,7 @@ def test_while_opt_endless():
 
         @jit
         def construct(self, *inputs):
-            return grad_all(self.net)(*inputs)
+            return mindspore.grad(self.net, (2,))(*inputs)
 
     while_net = MyWhileNet()
     net = GradNet(while_net)
@@ -548,7 +549,7 @@ def test_with_param_if_by_if_grad_inputs():
 
         @jit
         def construct(self, *inputs):
-            return grad_all(self.net)(*inputs)
+            return mindspore.grad(self.net, grad_position=(2,))(*inputs)
 
     if_net = MyIfByIfNet()
     net = GradNet(if_net)

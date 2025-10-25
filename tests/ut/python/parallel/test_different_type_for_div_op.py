@@ -105,7 +105,7 @@ def test_sum_as_loss_int32():
     context.set_auto_parallel_context(device_num=16, global_rank=0)
     strategy0 = ((4, 1), (4, 1))
     strategy1 = ((4, 1),)
-    net = GradWrap(Net(strategy0, strategy1))
+    net = Net(strategy0, strategy1)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
 
     x = Tensor(np.ones([64, 32]), dtype=ms.int32)

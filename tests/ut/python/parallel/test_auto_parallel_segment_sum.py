@@ -48,7 +48,7 @@ class GradWrap(nn.Cell):
         self.network = network
 
     def construct(self, vectors, index):
-        return grad_all(self.network)(vectors, index)
+        return ms.grad(self.network, (0,))(vectors, index)
 
 
 def test_auto_parallel_unsortedsegmentsum():

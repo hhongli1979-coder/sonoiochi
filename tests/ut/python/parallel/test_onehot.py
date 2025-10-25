@@ -16,6 +16,7 @@ import numpy as np
 
 import mindspore as ms
 import mindspore.nn as nn
+from mindspore.ops.composite.base import _is_differentiable_type
 from mindspore import Tensor
 from mindspore import context
 from mindspore.common.api import _cell_graph_executor
@@ -49,12 +50,13 @@ class NetWithLoss(nn.Cell):
 
 
 class GradWrap(nn.Cell):
-    def __init__(self, network):
+    def __init__(self, network, grad_position):
         super(GradWrap, self).__init__()
         self.network = network
+        self.grad_position = grad_position
 
     def construct(self, x, y, b):
-        return grad_all(self.network)(x, y, b)
+        return ms.grad(self.network, grad_position=self.grad_position)(x, y, b)
 
 
 class Net(nn.Cell):
@@ -70,7 +72,6 @@ class Net(nn.Cell):
 
 
 def compile_graph(strategy1, strategy2, strategy3, strategy4, auto=False, onthot_axis=-1):
-    net = GradWrap(_VirtualDatasetCell(NetWithLoss(Net(strategy1, strategy2), strategy3, strategy4, axis=onthot_axis)))
     if auto:
         context.set_auto_parallel_context(parallel_mode="auto_parallel", search_mode="sharding_propagation")
     else:
@@ -79,6 +80,8 @@ def compile_graph(strategy1, strategy2, strategy3, strategy4, auto=False, onthot
     x = Tensor(np.ones([64, 32]), dtype=ms.float32)
     y = Tensor(np.ones([32, 64]), dtype=ms.float32)
     b = Tensor(np.ones([64]), dtype=ms.int32)
+    net = GradWrap(_VirtualDatasetCell(NetWithLoss(Net(strategy1, strategy2), strategy3, strategy4, axis=onthot_axis)),
+                   (0, 1))
     net.set_train()
     _cell_graph_executor.compile(net, x, y, b)
 

@@ -693,9 +693,9 @@ def test_tensor_view_inplace_grad_new_method():
             return self.func(input_tensor1_1, input_tensor2_1)
 
     net = Net()
-    out_expect = grad(net, grad_position=1)(Tensor([1, 2]), Tensor([3, 4]))
+    out_expect = grad(net, grad_position=1)(Tensor([1, 2]), Tensor([3., 4.]))
     net.construct = ms.jit(net.construct, backend="ms_backend")
-    out_jit = grad(net, grad_position=1)(Tensor([1, 2]), Tensor([3, 4]))
+    out_jit = grad(net, grad_position=1)(Tensor([1, 2]), Tensor([3., 4.]))
     assert np.allclose(out_expect.asnumpy(), out_jit.asnumpy())
 
 

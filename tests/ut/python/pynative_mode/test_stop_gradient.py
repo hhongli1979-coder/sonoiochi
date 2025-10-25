@@ -253,7 +253,8 @@ def test_stop_gradient_4():
     def stop_test(x):
         return stop_gradient(x)
 
-    assert grad_all(stop_test)(Tensor(1, dtype=ms.int32)) == (0,)
+    res = grad_all(stop_test)(Tensor(1, dtype=ms.float32))
+    assert np.allclose(res[0].asnumpy(), np.array(0.))
 
 
 def test_stop_gradient_5():
@@ -262,8 +263,8 @@ def test_stop_gradient_5():
         y = stop_gradient(y)
         ret = x + y
         return ret
-
-    assert grad_all(stop_test)(Tensor(1, dtype=ms.int32)) == (1,)
+    res = grad_all(stop_test)(Tensor(1., dtype=ms.float32))
+    assert np.allclose(res[0].asnumpy(), np.array(1.))
 
 
 def test_stop_gradient_6():
@@ -271,8 +272,9 @@ def test_stop_gradient_6():
         ret = x * y
         ret = stop_gradient(ret)
         return ret
-
-    assert grad_all(stop_test)(Tensor(1, dtype=ms.int32), Tensor(3, dtype=ms.int32)) == (0, 0)
+    res = grad_all(stop_test)(Tensor(1., dtype=ms.float32), Tensor(3, dtype=ms.float32))
+    assert np.allclose(res[0].asnumpy(), np.array(0.))
+    assert np.allclose(res[1].asnumpy(), np.array(0.))
 
 
 class PrimWithMultiOutputs(PrimitiveWithInfer):

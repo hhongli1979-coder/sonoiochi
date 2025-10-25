@@ -314,7 +314,7 @@ def test_raise_joinedstr_control_flow():
     with pytest.raises(ValueError) as raise_info:
         res = func(input_x, input_y)
         print(res)
-    assert "The input can not be [1]." in str(raise_info.value)
+    assert "The input can not be [1.]." in str(raise_info.value)
     os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 

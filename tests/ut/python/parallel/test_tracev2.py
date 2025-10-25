@@ -28,7 +28,7 @@ def setup_function():
     context.set_auto_parallel_context(dataset_strategy="full_batch")
 
 
-a = Tensor(np.array([[[2, 3, 4], [3, 4, 5], [4, 5, 6]],
+a = Tensor(np.array([[[2., 3, 4], [3, 4, 5], [4, 5, 6]],
                      [[2, 3, 4], [3, 4, 5], [4, 5, 6]]]))
 
 grad_all = C.GradOperation(get_all=True)

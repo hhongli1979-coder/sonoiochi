@@ -46,10 +46,9 @@ class BackwardNet(nn.Cell):
     def __init__(self, net):
         super(BackwardNet, self).__init__(auto_prefix=False)
         self.forward_net = net
-        self.grad = ops.GradOperation(get_all=True)
 
     def construct(self, *inputs):
-        grads = self.grad(self.forward_net)(*inputs)
+        grads = mindspore.grad(self.forward_net)(*inputs)
         return grads
 
 
@@ -82,8 +81,8 @@ def test_save_graphs1():
             return out
 
     context.set_context(save_graphs=3, save_graphs_path="test_save_graphs1")
-    a = Tensor(np.array(1), mindspore.int32)
-    b = Tensor(np.array(3), mindspore.int32)
+    a = Tensor(np.array(1), mindspore.float32)
+    b = Tensor(np.array(3), mindspore.float32)
     graph_forward_net = ForwardNet(max_cycles=10)
     graph_backward_net = BackwardNet(graph_forward_net)
     graph_backward_net(a, b)
@@ -108,7 +107,7 @@ def test_save_graphs2():
         def __init__(self, max_cycles=10):
             super(ForwardNet, self).__init__()
             self.max_cycles = max_cycles
-            self.zero = Tensor(np.array(0), mindspore.int32)
+            self.zero = Tensor(np.array(0), mindspore.float32)
             self.i = Tensor(np.array(0), mindspore.int32)
 
         def construct(self, x, y):
@@ -122,8 +121,9 @@ def test_save_graphs2():
                 j = j + 2
             return out
 
-    a = Tensor(np.array(1), mindspore.int32)
-    b = Tensor(np.array(3), mindspore.int32)
+    context.set_context(jit_level="O0")
+    a = Tensor(np.array(1), mindspore.float32)
+    b = Tensor(np.array(3), mindspore.float32)
     forward_net = ForwardNet(max_cycles=4)
     backward_net = BackwardNet(forward_net)
 
@@ -150,9 +150,9 @@ def test_save_graphs3():
         def __init__(self, max_cycles=10):
             super(ForwardNetNoAssign, self).__init__()
             self.max_cycles = max_cycles
-            self.zero = Tensor(np.array(0), mindspore.int32)
+            self.zero = Tensor(np.array(0), mindspore.float32)
             self.i = Tensor(np.array(0), mindspore.int32)
-            self.weight = Parameter(Tensor(np.array(0), mindspore.int32))
+            self.weight = Parameter(Tensor(np.array(0), mindspore.float32))
 
         def construct(self, x, y):
             out = self.zero
@@ -166,8 +166,8 @@ def test_save_graphs3():
                 out = out - 19
             return out
 
-    a = Tensor(np.array(1), mindspore.int32)
-    b = Tensor(np.array(3), mindspore.int32)
+    a = Tensor(np.array(1), mindspore.float32)
+    b = Tensor(np.array(3), mindspore.float32)
     graph_forward_net = ForwardNetNoAssign(max_cycles=4)
     graph_backward_net = BackwardNet(graph_forward_net)
 

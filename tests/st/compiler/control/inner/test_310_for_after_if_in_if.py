@@ -69,7 +69,7 @@ def test_for_after_if_in_if():
     graph_forward_res = forward_net(x)
     graph_backward_res = net(x)
     assert np.allclose(graph_forward_res.asnumpy(), np.array(715.))
-    assert np.allclose(graph_backward_res.asnumpy(), np.array(55.))
+    assert np.allclose(graph_backward_res[0].asnumpy(), np.array(55.))
 
 
 def test_for_after_if_in_if_in_vm():

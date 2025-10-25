@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 import numpy as np
-
+from mindspore.ops.composite.base import _is_differentiable_type
 import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor
@@ -47,12 +47,13 @@ class Net(nn.Cell):
 
 
 class GradWrap(nn.Cell):
-    def __init__(self, network):
+    def __init__(self, network, grad_positions):
         super(GradWrap, self).__init__()
         self.network = network
+        self.grad_positions = tuple(grad_positions)
 
     def construct(self, x, y):
-        return grad_all(self.network)(x, y)
+        return ms.grad(self.network, grad_position=self.grad_positions)(x, y)
 
 
 class NetWithLoss(nn.Cell):
@@ -67,7 +68,8 @@ class NetWithLoss(nn.Cell):
 
 
 def compile_graph(x, y, segments, strategy1, strategy2, auto=False):
-    net = GradWrap(NetWithLoss(Net(strategy1, strategy2, segments)))
+    grad_positions = [idx for idx, val in enumerate([x, y]) if _is_differentiable_type(val.dtype)]
+    net = GradWrap(NetWithLoss(Net(strategy1, strategy2, segments)), grad_positions)
     net.set_train()
     if auto:
         context.set_auto_parallel_context(parallel_mode="auto_parallel", search_mode="sharding_propagation")

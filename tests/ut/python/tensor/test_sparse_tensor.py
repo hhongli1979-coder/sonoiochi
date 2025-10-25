@@ -108,6 +108,7 @@ def test_sparse_tensor_to_tensor():
             super(SparseToDenseCell, self).__init__()
             self.dense_shape = dense_shape
             self.sparse_to_dense = nn.SparseToDense()
+
         def construct(self, indices, values):
             sparse = COOTensor(indices, values, self.dense_shape)
             return self.sparse_to_dense(sparse)
@@ -116,4 +117,4 @@ def test_sparse_tensor_to_tensor():
     values = Tensor([1, 2], dtype=ms.float32)
     dense_shape = (3, 4)
     SparseToDenseCell(dense_shape)(indices, values)
-    grad_op(SparseToDenseCell(dense_shape))(indices, values)
+    ms.grad(SparseToDenseCell(dense_shape), grad_position=(1,))(indices, values)

@@ -179,8 +179,8 @@ def test_bprop_with_wrong_output_num(enable_check_bprop):
             return BpropWithWrongOutputNum()(x, y)
 
     with pytest.raises(ValueError):
-        grad_all(BpropWithWrongOutputNumCell())(Tensor(np.array(1).astype(np.int32)),
-                                                Tensor(np.array(2).astype(np.int32)))
+        grad_all(BpropWithWrongOutputNumCell())(Tensor(np.array(1).astype(np.float32)),
+                                                Tensor(np.array(2).astype(np.float32)))
 
 
 def test_bprop_with_wrong_output_type(enable_check_bprop):
@@ -212,7 +212,7 @@ def test_bprop_with_wrong_output_type(enable_check_bprop):
             return BpropWithWrongOutputType()(x)
 
     with pytest.raises(TypeError):
-        grad_all(BpropWithWrongOutputTypeCell())(Tensor(np.ones([64, 10]).astype(np.int32)))
+        grad_all(BpropWithWrongOutputTypeCell())(Tensor(np.ones([64, 10]).astype(np.float32)))
 
 
 def test_bprop_with_wrong_output_shape(enable_check_bprop):
@@ -233,7 +233,7 @@ def test_bprop_with_wrong_output_shape(enable_check_bprop):
     @bprop_getters.register(BpropWithWrongOutputShape)
     def get_bprop_with_wrong_output_shape(self):
         """Generate bprop for BpropWithWrongOutputShape"""
-        ones = Tensor(np.ones([2,]).astype(np.int32))
+        ones = Tensor(np.ones([2,]).astype(np.float32))
 
         def bprop(x, out, dout):
             return (ones,)
@@ -247,7 +247,7 @@ def test_bprop_with_wrong_output_shape(enable_check_bprop):
     with pytest.raises(ValueError):
         net = BpropWithWrongOutputShapeCell()
         net.set_grad()
-        grad_all(net)(Tensor(np.ones([64, 10]).astype(np.int32)))
+        grad_all(net)(Tensor(np.ones([64, 10]).astype(np.float32)))
 
 
 class AssignWhenInsertGrad(nn.Cell):
@@ -308,7 +308,7 @@ class Assign(nn.Cell):
 def test_assign(enable_check_bprop):
     context.set_context(mode=context.GRAPH_MODE)
     net = Assign()
-    input_data = ms.Tensor(np.array(1).astype(np.int32))
+    input_data = ms.Tensor(np.array(1).astype(np.float32))
     net_back = GradNet(net)
     net_back(input_data)
 

@@ -343,11 +343,10 @@ def test_flash_attention_semi_auto_parallel_flops(input_layout, use_mqa, with_re
     class Grad(nn.Cell):
         def __init__(self, network):
             super().__init__()
-            self.grad = GradOperation(get_all=True, sens_param=False)
             self.network = network
 
         def construct(self, *inputs):
-            gout = self.grad(self.network)(*inputs)
+            gout = ms.grad(self.network, grad_position=(0, 1, 2, 3))(*inputs)
             return gout
 
     class Net(nn.Cell):

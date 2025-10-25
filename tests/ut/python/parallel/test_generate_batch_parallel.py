@@ -54,6 +54,16 @@ class GradWrap(nn.Cell):
         return grad_all(self.network)(x, y)
 
 
+class GradWrapPosition(nn.Cell):
+    def __init__(self, network, grad_position):
+        super().__init__()
+        self.network = network
+        self.grad_position = grad_position
+
+    def construct(self, x, y, b):
+        return ms.grad(self.network, self.grad_position)(x, y, b)
+
+
 def test_concat():
     """
     Feature: Test Concat with axis=0 and generate batch parallel strategy.
@@ -134,7 +144,7 @@ def test_onehot():
 
     context.reset_auto_parallel_context()
     context.set_auto_parallel_context(device_num=8, global_rank=0)
-    net = GradWrap(NetWithLoss(Net()))
+    net = GradWrapPosition(NetWithLoss(Net()), grad_position=(1,))
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", full_batch=True)
 
     x = Tensor(np.ones([2, 128]), dtype=ms.int32)
