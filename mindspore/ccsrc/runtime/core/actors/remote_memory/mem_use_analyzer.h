@@ -62,9 +62,11 @@ class MemUseAnalyzer {
                                                                           bool need_pop_user = true);
   void UpdateCopyKernelTensors(const KernelTensorPtrPairList &kernel_tensors_pair);
   void RefreshInputKernelTensors(KernelRunner *kernel_actor);
+  KernelTensorPtr FindDeviceKernelTensor(const KernelTensorPtr &kernel_tensor);
 
-  std::unordered_map<KernelTensorPtr, std::pair<size_t, std::queue<size_t>>> kernel_actor_info_;
+  std::unordered_map<KernelTensorPtr, std::queue<size_t>> kernel_tensor_info_;
   std::unordered_map<KernelTensorPtr, KernelTensorPtr> tensors_copy_map_;
+  std::unordered_map<KernelRunner *, size_t> kernel_actor_idx_map_;
   size_t copy_out_stream_id_;
   size_t copy_in_stream_id_;
   size_t max_idx_;

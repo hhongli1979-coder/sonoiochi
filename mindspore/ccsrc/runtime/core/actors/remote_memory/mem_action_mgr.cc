@@ -48,7 +48,8 @@ KernelTensorPtrPairList MemActionMgr::CreatRemoteEvents(const RemoteActionPtrLis
 }
 
 // Create CopyData task for kernel_tensor
-kernel::KernelTensorPtr MemActionMgr::InsertCopyDataTask(uint32_t src_stream_id, const device::DeviceContext *device_context,
+kernel::KernelTensorPtr MemActionMgr::InsertCopyDataTask(uint32_t src_stream_id,
+                                                         const device::DeviceContext *device_context,
                                                          RemoteMemEventType event_type,
                                                          const kernel::KernelTensorPtr &kernel_tensor) {
   if (kernel_tensor->new_ref_count() != 1) {
@@ -74,6 +75,16 @@ kernel::KernelTensorPtr MemActionMgr::InsertCopyDataTask(uint32_t src_stream_id,
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  device::DeviceContextKey src_key = {src_ty, device_id};
+  auto src_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(src_key);
+  MS_EXCEPTION_IF_NULL(src_ctx);
+
+  if (event_type == RemoteMemEventType::kDeviceToHost &&
+      !src_ctx->device_res_manager_->IsAbleFreeMemory(src_addr.get())) {
+    MS_LOG(ERROR) << "Unable free: " << kernel_tensor << " , src_addr: " << src_addr;
+    return nullptr;
+  }
+
   device::DeviceContextKey dst_key = {dst_ty, device_id};
   device::DeviceContext *dst_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(dst_key);
   auto dst_addr = dst_ctx->device_res_manager_->CreateDeviceAddress();
@@ -89,15 +100,16 @@ kernel::KernelTensorPtr MemActionMgr::InsertCopyDataTask(uint32_t src_stream_id,
 
   if (!AsyncCopy(dst_addr, src_addr, src_stream_id)) {
     MS_LOG(ERROR) << "Copy failed";
+    dst_ctx->device_res_manager_->FreeMemory(dst_addr.get());
+    return nullptr;
   } else {
     MS_LOG(ERROR) << "Launch success: " << new_tensor->ToString();
   }
-  device::DeviceContextKey src_key = {src_ty, device_id};
-  auto src_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(src_key);
-  MS_EXCEPTION_IF_NULL(src_ctx);
   MS_LOG(ERROR) << "Kernel tensor: " << kernel_tensor << " , dst: " << new_tensor;
   MS_LOG(ERROR) << "Device address: " << src_addr << " , dst: " << dst_addr;
+
   src_ctx->device_res_manager_->FreeMemory(src_addr.get());
+  src_addr->set_ptr(nullptr);
   return new_tensor;
 }
 

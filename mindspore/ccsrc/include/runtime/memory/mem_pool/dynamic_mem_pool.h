@@ -118,6 +118,8 @@ class BACKEND_EXPORT DynamicMemPool {
   // The main program entry of memory free.
   virtual void FreeTensorMem(const DeviceMemPtr &device_addr) = 0;
 
+  virtual bool IsAbleFreeTensorMem(const DeviceMemPtr &device_addr) { return true; }
+
   virtual bool DoFreeTensorMem(const DeviceMemPtr &device_addr) { return false; }
 
   // The main program entry of part memorys free and part memorys keep.
