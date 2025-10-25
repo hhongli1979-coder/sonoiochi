@@ -92,7 +92,7 @@ def test_remote_slide4():
         m = x - 2
         n = y + 5
         q = y - 1
-        return (z, t, w, m, n, q)
+        return (z, t + w + m + n + q)
 
     x = Tensor(np.ones([90, 90, 200, 400]), ms.float32)
     print(func(x))

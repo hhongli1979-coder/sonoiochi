@@ -2879,5 +2879,29 @@ void SuperKernelActor::IncreaseNewRefCounts(OpContext<KernelTensor> *const conte
   std::for_each(output_data_.begin(), output_data_.end(),
                 [this](const auto &pair) { IncreaseNewRefCount(pair.first.get()); });
 }
+
+void SuperKernelActor::UpdateOutputKernelTensors(const std::vector<std::pair<KernelTensorPtr, size_t>> &new_kernel_pair,
+                                                 const std::vector<KernelTensorPtr> &output_kernel_tensors) {
+  size_t output_idx = 0;
+  std::unordered_map<KernelTensorPtr, KernelTensorPtr> new_kernel_tensors_map;
+  for (size_t index = 0; index < output_kernel_tensors.size(); ++index) {
+    if (output_kernel_tensors[index] == nullptr) {
+      continue;
+    }
+    auto new_kernel_tensor = new_kernel_pair[output_idx++].first;
+    if (new_kernel_tensor != nullptr && output_kernel_tensors[index] != new_kernel_tensor) {
+      new_kernel_tensors_map[output_kernel_tensors[index]] = new_kernel_tensor;
+    }
+  }
+  for (const auto &kernel_tensor_pair : output_data_) {
+    auto data = kernel_tensor_pair.first.get();
+    MS_EXCEPTION_IF_NULL(data);
+    if (new_kernel_tensors_map.find(data->data_) != new_kernel_tensors_map.end()) {
+      MS_LOG(ERROR) << "Old: " << data->data_->ToString()
+                    << " , new: " << new_kernel_tensors_map[data->data_]->ToString();
+      data->data_->set_device_address(new_kernel_tensors_map[data->data_]->device_address());
+    }
+  }
+}
 }  // namespace runtime
 }  // namespace mindspore

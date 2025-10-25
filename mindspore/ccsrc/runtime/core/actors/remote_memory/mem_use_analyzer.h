@@ -67,6 +67,8 @@ class MemUseAnalyzer {
   std::unordered_map<KernelTensorPtr, std::queue<size_t>> kernel_tensor_info_;
   std::unordered_map<KernelTensorPtr, KernelTensorPtr> tensors_copy_map_;
   std::unordered_map<KernelRunner *, size_t> kernel_actor_idx_map_;
+  std::vector<KernelTensorPtr> output_kernel_tensors_;
+  SuperKernelActor *super_kernel_actor_;
   size_t copy_out_stream_id_;
   size_t copy_in_stream_id_;
   size_t max_idx_;

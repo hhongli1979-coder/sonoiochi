@@ -99,6 +99,7 @@ void MemUseAnalyzer::RefreshInputKernelTensors(KernelRunner *kernel_actor) {
 
 void MemUseAnalyzer::InitGraphInfo(SuperKernelActor *super_actor, const device::DeviceContext *device_context) {
   const auto &kernel_actors = super_actor->kernel_actors();
+  super_kernel_actor_ = super_actor;
   // TODO: init not include param and const value, need consider param
   for (size_t i = 0; i < kernel_actors.size(); ++i) {
     const auto &kernel_actor = kernel_actors[i];
@@ -147,8 +148,10 @@ void MemUseAnalyzer::InitGraphInfo(SuperKernelActor *super_actor, const device::
     auto iter = kernel_tensor_info_.find(kernel_tensor);
     if (iter == kernel_tensor_info_.end()) {
       MS_LOG(ERROR) << "Invalid output: " << kernel_tensor->ToString();
+      (void)output_kernel_tensors_.emplace_back(nullptr);
     } else {
       iter->second.emplace(max_idx_);
+      (void)output_kernel_tensors_.emplace_back(kernel_tensor);
     }
   }
 }
@@ -184,7 +187,9 @@ void MemUseAnalyzer::LaunchTaskAfter(KernelRunner *kernel_actor, const device::D
   UpdateCopyKernelTensors(kernel_tensors_pair);
   if (idx == max_idx_ - 1) {
     MS_LOG(ERROR) << "Start processing output node.";
-    // MUSTTODO: move in all output nodes
+    auto current_output_kernel_tensors_info = GetDeviceKernelTensorsInfo(max_idx_, output_kernel_tensors_, true);
+    MemCountedCache::GetInstance().CheckInputsAvailable(max_idx_, current_output_kernel_tensors_info, device_context);
+    super_kernel_actor_->UpdateOutputKernelTensors(current_output_kernel_tensors_info, output_kernel_tensors_);
     ClearGraphInfo(device_context);
   }
   MS_LOG(ERROR) << "Finish launch task after: " << cnode->DebugString();
