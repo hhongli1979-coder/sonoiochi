@@ -45,15 +45,13 @@ void LoadOutputs(const CNodePtr &cnode, std::vector<KernelTensor *> device_tenso
 
 TOOLS_EXPORT bool CheckReadData(const CNodePtr &cnode);
 
-TOOLS_EXPORT void ReadDataAndDump(const CNodePtr &cnode,
-                                           std::vector<kernel::KernelTensor *> input_kernel_tensors,
-                                           std::vector<kernel::KernelTensor *> output_kernel_tensors,
-                                           const DeviceContext *device_context, const bool abnormal_dump = false);
+TOOLS_EXPORT void ReadDataAndDump(const CNodePtr &cnode, std::vector<kernel::KernelTensor *> input_kernel_tensors,
+                                  std::vector<kernel::KernelTensor *> output_kernel_tensors,
+                                  const DeviceContext *device_context, const bool abnormal_dump = false);
 
-TOOLS_EXPORT void DumpDataViaCallback(const CNodePtr &cnode,
-                                               const std::vector<KernelTensor *> &input_device_tensors,
-                                               const std::vector<KernelTensor *> &output_kernel_tensors,
-                                               const DeviceContext *device_context);
+TOOLS_EXPORT void DumpDataViaCallback(const CNodePtr &cnode, const std::vector<KernelTensor *> &input_device_tensors,
+                                      const std::vector<KernelTensor *> &output_kernel_tensors,
+                                      const DeviceContext *device_context);
 
 }  // namespace mindspore
 #endif
