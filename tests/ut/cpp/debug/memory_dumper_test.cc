@@ -42,7 +42,8 @@ TEST_F(TestMemoryDumper, test_DumpToFileAbsPath) {
   constexpr char kDumpJsonParserDumpToFile[] = "DumpJsonParserDumpToFile";
   static auto DumpJsonParserDumpToFile_callback =
     callback::CommonCallback::GetInstance()
-      .GetCallback<bool, const std::string &, const void *, size_t, const ShapeVector &, TypeId>(kDumpJsonParserDumpToFile);
+      .GetCallback<bool, const std::string &, const void *, size_t, const ShapeVector &, TypeId>(
+        kDumpJsonParserDumpToFile);
   if (DumpJsonParserDumpToFile_callback) {
     ret = DumpJsonParserDumpToFile_callback(filename, data, len * sizeof(int), ShapeVector{10, 100}, kNumberTypeInt32);
   } else {
@@ -85,7 +86,8 @@ TEST_F(TestMemoryDumper, test_DumpToFileRelativePath) {
   constexpr char kDumpJsonParserDumpToFile[] = "DumpJsonParserDumpToFile";
   static auto DumpJsonParserDumpToFile_callback =
     callback::CommonCallback::GetInstance()
-      .GetCallback<bool, const std::string &, const void *, size_t, const ShapeVector &, TypeId>(kDumpJsonParserDumpToFile);
+      .GetCallback<bool, const std::string &, const void *, size_t, const ShapeVector &, TypeId>(
+        kDumpJsonParserDumpToFile);
   if (DumpJsonParserDumpToFile_callback) {
     ret = DumpJsonParserDumpToFile_callback(filename, data, len * sizeof(int), ShapeVector{10, 100}, kNumberTypeInt32);
   } else {
@@ -103,14 +105,15 @@ TEST_F(TestMemoryDumper, test_DumpToFileNotExistDir) {
 
   const std::string filename = "./tmp/dumpToFileTestFile";
   int ret;
-  constexpr char kDumpToFile[] = "DumpToFile";
-  static auto DumpToFile_callback =
+  constexpr char kDumpJsonParserDumpToFile[] = "DumpJsonParserDumpToFile";
+  static auto DumpJsonParserDumpToFile_callback =
     callback::CommonCallback::GetInstance()
-      .GetCallback<bool, const std::string &, const void *, size_t, const ShapeVector &, TypeId>(kDumpToFile);
-  if (DumpToFile_callback) {
-    ret = DumpToFile_callback(filename, data, len * sizeof(int), ShapeVector{10, 100}, kNumberTypeInt32);
+      .GetCallback<bool, const std::string &, const void *, size_t, const ShapeVector &, TypeId>(
+        kDumpJsonParserDumpToFile);
+  if (DumpJsonParserDumpToFile_callback) {
+    ret = DumpJsonParserDumpToFile_callback(filename, data, len * sizeof(int), ShapeVector{10, 100}, kNumberTypeInt32);
   } else {
-    MS_LOG(WARNING) << "Fail to get DumpToFile, data dump function may not work.";
+    MS_LOG(WARNING) << "Fail to get DumpJsonParserDumpToFile, data dump function may not work.";
   }
   ASSERT_EQ(ret, true);
 
