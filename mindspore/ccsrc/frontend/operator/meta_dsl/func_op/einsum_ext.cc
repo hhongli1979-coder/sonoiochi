@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <string>
 #include <utility>
+#include <vector>
 #include "ir/dtype/type.h"
 #include "utils/shape_utils.h"
 #include "utils/core_op_utils.h"
@@ -318,7 +319,7 @@ void EinsumExtMetaImpl::AdjustOperands(const std::vector<NodePtr> &operands_list
 
     for (auto &axis : perm_axis) {
       if (axis == kIdleIdx) {
-        operand = Call(Prim(ExpandDims), operand, Value(dim));
+        operand = Call(Prim(ExpandDimsView), operand, Value(dim));
         shape.insert(shape.begin() + dim, 1LL);
         axis = dim++;
       }
@@ -361,7 +362,8 @@ NodePtr EinsumExtMetaImpl::Multiplication(const NodePtr &left_operand, const Nod
     auto r_dim = r_shape[i];
     auto sum_l = l_dim != 1;
     auto sum_r = r_dim != 1;
-    if (std::any_of(sum_dims.begin(), sum_dims.end(), [i](const auto &dim) { return i == dim; })) {
+    const bool is_sum_dim = std::any_of(sum_dims.begin(), sum_dims.end(), [i](const auto &dim) { return i == dim; });
+    if (is_sum_dim) {
       if (sum_l && sum_r) {
         if (MS_UNLIKELY(l_dim != r_dim)) {
           MS_EXCEPTION(ValueError) << "For EinsumExt, no-broadcast dimensions to sum must be matched.";
