@@ -92,7 +92,7 @@ class MemCountedCache {
 
  private:
   MemCountedCache() {}
-  size_t GetAvailableMemSize();
+  std::pair<size_t, size_t> GetAvailableMemSize();
 
   void CleanExpiredDeviceTensors(size_t current_idx);
   void InsertNewTensorsToDevice(size_t idx, const std::vector<std::pair<KernelTensorPtr, size_t>> &kernel_tensors_info);
@@ -105,6 +105,15 @@ class MemCountedCache {
   std::vector<size_t> GetOverHorizonDeviceSize(size_t idx, size_t horizon);
   std::vector<size_t> GetInHorizonHostSize(size_t idx, size_t horizon);
 
+  // KernelTensorPtrPairList Offload(size_t first_offloadable_idx, size_t need_size, size_t min_offload_size, size_t
+  // stream_id, const device::DeviceContext *device_context);
+  KernelTensorPtrPairList Offload(size_t first_offloadable_idx, size_t need_size, size_t stream_id,
+                                  const device::DeviceContext *device_context);
+  size_t GetIdleMemSize();
+  size_t GetDeviceAvailableMemSize();
+  size_t GetUsedMemSize();
+  size_t EmptyDeviceMemCache();
+
   size_t max_mem_;
 
   size_t to_host_stream_;
@@ -112,6 +121,8 @@ class MemCountedCache {
 
   std::set<TensorInfo> device_cache_;
   std::set<TensorInfo> host_cache_;
+
+  std::vector<KernelTensorPtr> cur_inputs_;
 };
 
 }  // namespace runtime
