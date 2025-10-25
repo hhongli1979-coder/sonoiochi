@@ -42,7 +42,7 @@ class MultiScaleDeformableAttnGradAscend : public AclnnKernelMod {
   DEFINE_GET_WORKSPACE_FOR_OPS(aclnnCast, CastFirstOutput)
   DEFINE_GET_WORKSPACE_FOR_OPS(aclnnCast, CastSecondOutput)
   DEFINE_GET_WORKSPACE_FOR_OPS(aclnnCast, CastThirdOutput)
-  DEFINE_GET_WORKSPACE_FOR_OPS(aclnnMultiScaleDeformableAttentionGrad, MultiScaleDeformableAttnGrad)
+  DEFINE_GET_WORKSPACE_FOR_OPS(aclnnMultiScaleDeformableAttnGrad, MultiScaleDeformableAttnGrad)
   DEFINE_GET_WORKSPACE_FOR_OPS(aclnnInplaceZero, InplaceZeroValue)
   DEFINE_GET_WORKSPACE_FOR_OPS(aclnnInplaceZero, InplaceZeroLocations)
   DEFINE_GET_WORKSPACE_FOR_OPS(aclnnInplaceZero, InplaceZeroWeight)

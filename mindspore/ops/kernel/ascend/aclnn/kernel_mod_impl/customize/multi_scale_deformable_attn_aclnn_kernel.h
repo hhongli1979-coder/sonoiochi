@@ -39,7 +39,7 @@ class MultiScaleDeformableAttnAscend : public AclnnKernelMod {
   DEFINE_GET_WORKSPACE_FOR_OPS(aclnnCast, CastLocations)
   DEFINE_GET_WORKSPACE_FOR_OPS(aclnnCast, CastWeight)
   DEFINE_GET_WORKSPACE_FOR_OPS(aclnnCast, CastOutput)
-  DEFINE_GET_WORKSPACE_FOR_OPS(aclnnMultiScaleDeformableAttnFunction, MultiScaleDeformableAttn)
+  DEFINE_GET_WORKSPACE_FOR_OPS(aclnnMultiScaleDeformableAttn, MultiScaleDeformableAttn)
 
   KernelTensor value_expand_;
   KernelTensor shape_expand_;
