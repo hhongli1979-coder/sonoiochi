@@ -16,6 +16,7 @@
 
 import numpy as np
 import mindspore
+from mindspore import mint
 from mindspore.ops import composite as C
 from mindspore import Tensor, Parameter, _Function
 from mindspore import nn
@@ -902,6 +903,48 @@ def test_pynative_temporary_cell_variables():
     assert np.allclose(grad_second[0].asnumpy(), compare_grad_second[0].asnumpy(), 0.01, 0.01)
 
 
+def test_reduce_scalar():
+    """
+    Feature: reduce scalar.
+    Description: Test auto reduce.
+    Expectation: success.
+    """
+    class SelectCell(nn.Cell):
+        def construct(self, x, y):
+            c = x + y * 2
+            d = c[1][1]
+            return d
+
+    x = Tensor([[3, 3, 3], [3, 3, 3]], mindspore.float32)
+    y = Tensor([[1, 2, 3], [1, 2, 3]], mindspore.float32)
+    net = SelectCell()
+    grad_net = C.GradOperation(get_all=True, sens_param=True)
+    sens = Tensor([1.])
+    grad_net(net)(x, y, sens)
+
+
+def test_reduce_grad_modify_output():
+    """
+    Feature: reduce grad.
+    Description: Test auto reduce with modify output.
+    Expectation: success.
+    """
+    class NormalCell(nn.Cell):
+        def construct(self, x, y):
+            c = x + y * 2
+            return c
+
+    x = Tensor([[3, 3, 3], [3, 3, 3]], mindspore.float32)
+    y = Tensor([[1, 2, 3], [1, 2, 3]], mindspore.float32)
+    net = NormalCell()
+    net.set_grad()
+    out = net(x, y)
+    out.data = mint.empty([1, 2], dtype=mindspore.float32)
+    grad_net = C.GradOperation(get_all=True, sens_param=True)
+    sens = Tensor([[[3, 3, 3], [3, 3, 3]]], dtype=mindspore.float32)
+    grad_net(net)(x, y, sens)
+
+
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level0',
           card_mark='onecard',
@@ -947,6 +990,8 @@ def test_all_tests():
     test_cootensor_values_abs_train()
     test_csrtensor_values_sum_train()
     test_pynative_temporary_cell_variables()
+    test_reduce_scalar()
+    test_reduce_grad_modify_output()
 
 
 @arg_mark(plat_marks=['platform_ascend910b'],
