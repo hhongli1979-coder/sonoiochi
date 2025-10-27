@@ -444,7 +444,7 @@ std::string GetPythonStackStr() {
   std::stringstream ss;
   for (const auto &stack_info : stacks) {
     ss << "File:" << std::get<0>(stack_info) << ";Line:" << std::get<1>(stack_info)
-       << ";Function:" << std::get<func_name_index>(stack_info) << '|';
+       << ";Function:" << std::get<func_name_index>(stack_info) << '\n';
   }
   return ss.str();
 }
