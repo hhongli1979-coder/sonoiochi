@@ -234,7 +234,7 @@ def generate_dump_json(dump_path, json_file_name, test_key, net_name='Net', over
         data = e2e_dump_dict
         data["common_dump_settings"]["path"] = dump_path
         data["e2e_dump_settings"]["trans_flag"] = True
-    elif test_key in ["test_e2e_dump_trans_true_op_debug_mode", "test_e2e_dump_set_overflow_number"]:
+    elif test_key in ["test_e2e_dump_trans_true_op_debug_mode", "test_e2e_dump_set_overflow_number", "test_dump_dynamic_net_sync_overflow_dump"]:
         data = e2e_dump_dict
         data["common_dump_settings"]["path"] = dump_path
         data["e2e_dump_settings"]["trans_flag"] = True
