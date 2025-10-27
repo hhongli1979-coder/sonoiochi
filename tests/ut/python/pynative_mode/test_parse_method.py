@@ -22,7 +22,7 @@ import logging
 import numpy as np
 import pytest
 
-import mindspore.nn as nn
+from mindspore import nn
 from mindspore import context
 from mindspore.graph._extends.parse.standard_method import ms_len
 from mindspore.common.api import jit, jit_class
@@ -93,7 +93,7 @@ class Net(nn.Cell):
     """ Net definition """
 
     def __init__(self, value1):
-        super(Net, self).__init__()
+        super().__init__()
         self.relu = nn.ReLU()
         self.softmax = nn.Softmax(0)
         self.axis = 0
@@ -150,7 +150,7 @@ class Net1(nn.Cell):
     """ Net1 definition """
 
     def __init__(self, v1, v2):
-        super(Net1, self).__init__()
+        super().__init__()
         self.relu = nn.ReLU()
         self.softmax = nn.Softmax(0)
         self.axis = 0
@@ -190,7 +190,7 @@ class Net2(nn.Cell):
     """ Net2 definition """
 
     def __init__(self, value1):
-        super(Net2, self).__init__()
+        super().__init__()
         self.value = value1
 
     @jit

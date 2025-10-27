@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Test constexpr modified"""
 from tests.mark_utils import arg_mark
 import numpy as np
 import mindspore as ms
@@ -32,7 +33,7 @@ def test_repeat_interleave():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.func = ops.repeat_interleave
 
         def construct(self, x):
@@ -58,7 +59,7 @@ def test_tensor_dot():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.func = ops.tensor_dot
 
         def construct(self, input_x1, input_x2):
@@ -84,7 +85,7 @@ def test_dot():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.func = ops.dot
 
         def construct(self, input_x1, input_x2):
@@ -109,7 +110,7 @@ def test_batch_dot():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.func = ops.batch_dot
 
         def construct(self, input_x1, input_x2):
@@ -135,7 +136,7 @@ def test_cummin():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.func = ops.cummin
 
         def construct(self, a):
@@ -161,7 +162,7 @@ def test_matmul():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.func = ops.matmul
 
         def construct(self, a, b):
@@ -186,7 +187,7 @@ def test_flip():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.func = ops.flip
 
         def construct(self, a):
@@ -212,7 +213,7 @@ def test_unsqueeze():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.func = unsqueeze
 
         def construct(self, x, dim):
@@ -236,7 +237,7 @@ def test_infer_out_shape():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.func = _infer_out_shape
 
         def construct(self, *shape):
@@ -258,7 +259,7 @@ def test_tensor_bool():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.func = tensor_bool
 
         def construct(self, x):
@@ -282,7 +283,7 @@ def test_canonicalize_axis():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.func = _canonicalize_axis
 
         def construct(self, axis, ndim):
@@ -304,7 +305,7 @@ def test_topk():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.func = topk
 
         def construct(self, x, k):
@@ -328,7 +329,7 @@ def test_bernoulli():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.func = bernoulli
 
         def construct(self, x):
@@ -353,7 +354,7 @@ def test_view():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.func = view
 
         def construct(self, x, y):
@@ -378,7 +379,7 @@ def test_reshape():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.func = reshape
 
         def construct(self, x, y):
@@ -403,7 +404,7 @@ def test_swapaxes():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.func = swapaxes
 
         def construct(self, x, y, z):
@@ -434,7 +435,7 @@ def test_squeeze():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.func = squeeze
 
         def construct(self, x, y):
@@ -460,7 +461,7 @@ def test_argmax():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.func = argmax
 
         def construct(self, x, y):
@@ -485,7 +486,7 @@ def test_diagonal():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.func = diagonal
 
         def construct(self, x):
@@ -510,7 +511,7 @@ def test_take():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.func = take
 
         def construct(self, x, y):
@@ -536,7 +537,7 @@ def test_choose():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.func = choose
 
         def construct(self, x, y):
@@ -563,7 +564,7 @@ def test_var():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.func = var
 
         def construct(self, x,):
@@ -588,7 +589,7 @@ def test_searchsorted():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.func = searchsorted
 
         def construct(self, x, y):
@@ -614,7 +615,7 @@ def test_is_equal_one():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.func = _is_equal_one
 
         def construct(self, x):
@@ -797,7 +798,7 @@ def test_generate_inverse_index():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.func = _generate_inverse_index
 
         def construct(self, x_shape, axis):
@@ -821,7 +822,7 @@ def test_fft_rank_offset():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.func = _fft_rank_offset
 
         def construct(self, norm_shape, rank):
@@ -845,7 +846,7 @@ def test_rfft_reshape():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.func = _rfft_reshape
 
         def construct(self, shape_a, shape_b):
@@ -869,7 +870,7 @@ def test_rfft_tile_reshape():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.func = _rfft_tile_reshape
 
         def construct(self, shape_a):
@@ -892,7 +893,7 @@ def test_rfft_last_term_shape():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.func = _rfft_last_term_shape
 
         def construct(self, shape_a, shape_b):

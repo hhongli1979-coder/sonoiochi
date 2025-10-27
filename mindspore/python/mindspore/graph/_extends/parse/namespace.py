@@ -15,6 +15,7 @@
 # limitations under the License.
 # ============================================================================
 """Define the namespace of parse."""
+# pylint: disable=raise-missing-from
 
 from __future__ import absolute_import
 import builtins

@@ -1740,7 +1740,7 @@ def _infer_out_shape(*shapes):
     """
     Returns shape of output after broadcasting. Raises ValueError if shapes cannot be broadcast.
     """
-    shape_out = list()
+    shape_out = []
     max_len = ms_max([len(it) for it in shapes])
     for i in range(max_len):
         items = [it[i - (max_len - len(it))] if i - (max_len - len(it))
@@ -1871,7 +1871,7 @@ def searchsorted(x, v, side='left', sorter=None):
             raise ValueError('The size of sorter must be the same as the Tensor')
 
     dtype = mstype.int32
-    right = (side == 'right')
+    right = side == 'right'
     search_sorted_ = P.SearchSorted(dtype, right)
     return search_sorted_(x, v, sorter)
 
@@ -2157,7 +2157,7 @@ def sum_to_size(input, *size):
     pre_axis = []
     if len(size) < input.ndim:
         pre_len = input.ndim - len(size)
-        pre_axis = [axis for axis in range(pre_len)]
+        pre_axis = list(range(pre_len))
 
     axes = _count_axes(size, input.shape, shape_input, pre_len, pre_axis)
     if axes:
@@ -4553,7 +4553,7 @@ def move_to(input, to, blocking=True):
     r"""
         Copy Tensor to target device synchronously or asynchronously, default synchronously. only support PyNative mode.
     """
-    raise ValueError(f"The method 'move_to' is not supported in jit.")
+    raise ValueError("The method 'move_to' is not supported in jit.")
 
 
 def index_put_(input, indices, values, accumulate=False):

@@ -13,11 +13,11 @@
 # limitations under the License.
 # ============================================================================
 """ test graph raise """
-# pylint: disable=R1705
+# pylint: disable=R1705,f-string-without-interpolation
 import pytest
 import numpy as np
 import mindspore as ms
-import mindspore.nn as nn
+from mindspore import nn
 import mindspore.ops.operations as P
 from mindspore import Tensor, context, jit
 from mindspore import dtype as mstype
@@ -44,8 +44,7 @@ def test_raise_with_variable_1():
     with pytest.raises(ValueError) as raise_info_9:
         net = RaiseNet()
         x = Tensor(11)
-        res = net(x)
-        print("res:", res)
+        net(x)
     assert "The input can not be 11." in str(raise_info_9.value)
     compile_config.FALLBACK_SUPPORT_LIST_DICT_INPLACE = 0
 
@@ -64,8 +63,7 @@ def test_raise_with_variable_2():
 
     with pytest.raises(ValueError) as raise_info_10:
         net = RaiseNet()
-        res = net(Tensor(11))
-        print("res:", res)
+        net(Tensor(11))
     assert "The input can not be 11." in str(raise_info_10.value)
 
 
@@ -83,11 +81,8 @@ def test_raise_with_variable_3():
 
     with pytest.raises(ValueError) as raise_info_11:
         net = RaiseNet()
-        res = net(Tensor(11))
-        print("res:", res)
-    assert "('The input can not be ', Tensor(shape=[], dtype=Int64, value= 11), '.')" or \
-        "('The input can not be ', Tensor(shape=[1], dtype=Int64, value= [11]), '.')" in str(
-            raise_info_11.value)
+        net(Tensor(11))
+    assert "('The input can not be ', 11, '.')" in str(raise_info_11.value)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
@@ -106,11 +101,8 @@ def test_raise_with_variable_list():
     with pytest.raises(ValueError) as raise_info_list:
         net = RaiseNet()
         y = Tensor(11)
-        res = net(y)
-        print("res:", res)
-    assert "[Tensor(shape=[], dtype=Int64, value= 1)," or \
-        "(Tensor(shape=[1], dtype=Int64, value= [1])," in str(
-            raise_info_list.value)
+        net(y)
+    assert "(1, 2, 3, 4)"in str(raise_info_list.value)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
@@ -129,11 +121,8 @@ def test_raise_with_variable_tuple_1():
     with pytest.raises(ValueError) as raise_info_tuple:
         net = RaiseNet()
         y = Tensor(11)
-        res = net(y)
-        print("res:", res)
-    assert "(Tensor(shape=[], dtype=Int64, value= 1)," or \
-        "(Tensor(shape=[1], dtype=Int64, value= [1])," in str(
-            raise_info_tuple.value)
+        net(y)
+    assert "(1, 2, 3, 4)" in str(raise_info_tuple.value)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
@@ -152,11 +141,8 @@ def test_raise_with_variable_tuple_2():
     with pytest.raises(ValueError) as raise_info_string_tuple:
         net = RaiseNet()
         y = Tensor(11)
-        res = net(y)
-        print("res:", res)
-    assert "('test_string_tuple', (Tensor(shape=[], dtype=Int64, value= 1)" or \
-        "('test_string_tuple', (Tensor(shape=[1], dtype=Int64, value= [1])" in str(
-            raise_info_string_tuple.value)
+        net(y)
+    assert "('test_string_tuple', 1, 2, 3, 4)" in str(raise_info_string_tuple.value)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
@@ -174,15 +160,14 @@ def test_raise_with_variable_joinedstr_tensor():
     with pytest.raises(RuntimeError) as raise_info_joinedstr_tensor:
         net = RaiseNet()
         x = Tensor(1)
-        res = net(x)
-        print("res:", res)
+        net(x)
     assert "The input should not be 1" in str(
         raise_info_joinedstr_tensor.value)
 
 
 @pytest.mark.skip(reason='Not support dict yet')
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-def test_raise_with_variable_dic():
+def test_raise_with_variable_dict():
     """
     Feature: graph raise.
     Description: Test raise.
@@ -199,11 +184,8 @@ def test_raise_with_variable_dic():
     with pytest.raises(ValueError) as raise_info_list:
         net = RaiseNet()
         z = Tensor(11)
-        res = net(z)
-        print("res:", res)
-    assert "{'x': Tensor(shape=[], dtype=Int64, value= 1)" or \
-        "{'x': Tensor(shape=[1], dtype=Int64, value= [1])" in str(
-            raise_info_list.value)
+        net(z)
+    assert "{'x': Tensor(shape=[], dtype=Int64, value= 11)" in str(raise_info_list.value)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
@@ -222,8 +204,7 @@ def test_raise_with_variable_control_flow1():
         net = RaiseNet()
         x = Tensor(1)
         y = Tensor(1)
-        res = net(x, y)
-        print("res:", res)
+        net(x, y)
     assert "The input should not be 1" in str(
         raise_info_joinedstr_tensor.value)
 
@@ -245,8 +226,7 @@ def test_raise_with_variable_control_flow2():
         net = RaiseNet()
         x = Tensor(1)
         y = Tensor(1)
-        res = net(x, y)
-        print("res:", res)
+        net(x, y)
     assert "The input should not be 1" in str(
         raise_info_joinedstr_tensor.value)
 
@@ -266,7 +246,7 @@ def _check_test(shp, x):
 
 class CheckNet(ms.nn.Cell):
     def __init__(self):
-        super(CheckNet, self).__init__()
+        super().__init__()
         self.one = ms.Tensor(1, dtype=ms.float32)
 
     def construct(self, x):
@@ -327,8 +307,7 @@ def test_raise_with_none_join():
         net = RaiseNet()
         x = Tensor(1)
         y = Tensor(1)
-        res = net(x, y)
-        print("res:", res)
+        net(x, y)
     assert "The input should not be 1" in str(
         raise_info_joinedstr_tensor.value)
 
@@ -352,8 +331,7 @@ def test_raise_with_raise_join():
         net = RaiseNet()
         x = Tensor(1)
         y = Tensor(1)
-        res = net(x, y)
-        print("res:", res)
+        net(x, y)
     assert "The input 1 should not equal 1" in str(
         raise_info_joinedstr_tensor.value)
 
@@ -416,8 +394,7 @@ def test_raise_with_input_error_type_1():
     with pytest.raises(ValueError) as raise_info:
         net = RaiseNet()
         x = Tensor(11)
-        res = net(x)
-        print("res:", res)
+        net(x)
     assert "The input can not be 11." in str(raise_info.value)
 
 
@@ -438,8 +415,7 @@ def test_raise_with_input_error_type_2():
     with pytest.raises(ValueError) as raise_info:
         net = RaiseNet()
         x = Tensor(11)
-        res = net(x)
-        print("res:", res)
+        net(x)
     assert "The input can not be 11." in str(raise_info.value)
 
 
@@ -543,8 +519,7 @@ def test_raise_constant_folding():
 
     with pytest.raises(ValueError) as raise_info_constant:
         x = Tensor(11)
-        res = foo(x)
-        print("res:", res)
+        foo(x)
     assert "The input can not be 11." in str(raise_info_constant.value)
 
 
@@ -564,8 +539,7 @@ def test_raise_constant_folding_int64():
 
     with pytest.raises(ValueError) as raise_info_constant_int64:
         x = Tensor(11)
-        res = foo(x)
-        print("res:", res)
+        foo(x)
     assert "The input can not be 11." in str(raise_info_constant_int64.value)
 
 
@@ -628,8 +602,7 @@ def test_raise_in_sub_func_graph_with_isolate_node():
     with pytest.raises(IndexError) as err:
         index = Tensor([[0, 1], [0, 1]], dtype=ms.bool_)
         data = Tensor([[0, 1], [2, 3]])
-        output = bool_index(data, index, Tensor([1]))
-        print(output)
+        bool_index(data, index, Tensor([1]))
     assert "The dim of index cannot be greater than indexed data" in str(err)
 
 

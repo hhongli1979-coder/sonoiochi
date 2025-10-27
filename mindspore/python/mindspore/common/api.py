@@ -106,8 +106,9 @@ def _check_recompile_args(compile_args, kwargs):
 
 def _check_recompile(obj, compile_args, kwargs, full_function_name, create_time, echo_function_name):
     """Warning when the function has been compiled."""
+    # pylint: disable=C3002
     ignore_dirs = ["mindspore/ops", "mindspore/nn"]
-    if any((x in full_function_name)(x) for x in ignore_dirs):
+    if any((lambda x: x in full_function_name)(x) for x in ignore_dirs):
         return
 
     if full_function_name in function_phases:
@@ -254,6 +255,7 @@ def _in_sys_path(file_path):
 
 def __get_compile_cache_dep_files(file_path, compile_cache_dep_files, pkg):
     """Get the dependency files of the network"""
+    # pylint: disable=W1514
     with open(file_path) as fh:
         root = ast.parse(fh.read(), file_path)
     for node in ast.iter_child_nodes(root):
@@ -347,7 +349,7 @@ def _add_mutable_attr(args_list, compile_args, is_grad):
 
 def _get_parameter_layout():
     graph_executor = GraphExecutor_.get_instance()
-    layout = dict()
+    layout = {}
     for phase in ms_compile_cache:
         layout.update(graph_executor.get_parameter_layout(phase))
     return layout
@@ -869,7 +871,7 @@ class _JitExecutor:
     def _generate_compile_args_by_input_signature(self, args_list):
         """Generate compile args by input_signature."""
         compile_args = list(_generate_dyn_compile_args(args_list, self.input_signature))
-        dyn_shape = any([is_shape_unknown(elem.shape) for elem in compile_args if isinstance(elem, PythonTensor)])
+        dyn_shape = any(is_shape_unknown(elem.shape) for elem in compile_args if isinstance(elem, PythonTensor))
         Validator.check_symbolic_shape(self.input_signature, args_list)
         if dyn_shape:
             # Checkout whether the `sens` has been added to args_list.

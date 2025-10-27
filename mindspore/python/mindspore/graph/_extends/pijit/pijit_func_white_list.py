@@ -595,7 +595,7 @@ for const_code in _get_pijit_constexpr_code():
     _func_map[id(const_code)] = FUNC_KEY_PIJIT_CONSTEXPR
 
 GUARD_KEY_RELAX_FUNC = 1
-_guard_func_map = dict()
+_guard_func_map = {}
 
 
 def infer_after_grad(after_grad_func, inputs, outputs):

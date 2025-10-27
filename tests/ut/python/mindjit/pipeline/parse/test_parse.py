@@ -23,7 +23,7 @@ import pytest
 import numpy as np
 
 import mindspore as ms
-import mindspore.nn as nn
+from mindspore import nn
 from mindspore import Tensor
 from mindspore import context
 from mindspore.ops import composite as C
@@ -36,7 +36,7 @@ from mindspore.graph._extends.parse import compile_config
 from tests.ut.python.ut_filter import non_graph_engine
 
 
-# pylint: disable=W0613,W0612
+# pylint: disable=W0613,W0612,global-variable-not-assigned
 # W0613: unused-argument
 
 @pytest.fixture(name='enable_check_bprop')
@@ -58,7 +58,7 @@ class Net(nn.Cell):
     """ Net definition """
 
     def __init__(self, dim):
-        super(Net, self).__init__()
+        super().__init__()
         self.softmax1 = nn.Softmax(dim)
         self.softmax2 = nn.Softmax(dim + 1)
 
@@ -133,9 +133,9 @@ class NetWithNDarray(nn.Cell):
     """ NetWithNDarray definition """
 
     def __init__(self, dim):
-        super(NetWithNDarray, self).__init__()
+        super().__init__()
         self.softmax = nn.Softmax(dim)
-        self.x = ms.Tensor(np.ones(shape=(1)).astype(np.float32))
+        self.x = ms.Tensor(np.ones(shape=[1]).astype(np.float32))
 
     def construct(self, input_data):
         return self.softmax(input_data) * self.x
@@ -154,7 +154,7 @@ def test_bprop_with_wrong_output_num(enable_check_bprop):
     class BpropWithWrongOutputNum(PrimitiveWithInfer):
         @prim_attr_register
         def __init__(self):
-            super(BpropWithWrongOutputNum, self).__init__('BpropWithWrongOutputNum')
+            super().__init__('BpropWithWrongOutputNum')
 
         def __call__(self, x, y):
             return x
@@ -187,7 +187,7 @@ def test_bprop_with_wrong_output_type(enable_check_bprop):
     class BpropWithWrongOutputType(PrimitiveWithInfer):
         @prim_attr_register
         def __init__(self):
-            super(BpropWithWrongOutputType, self).__init__('BpropWithWrongOutputType')
+            super().__init__('BpropWithWrongOutputType')
 
         def __call__(self, x):
             return x
@@ -219,7 +219,7 @@ def test_bprop_with_wrong_output_shape(enable_check_bprop):
     class BpropWithWrongOutputShape(PrimitiveWithInfer):
         @prim_attr_register
         def __init__(self):
-            super(BpropWithWrongOutputShape, self).__init__('BpropWithWrongOutputShape')
+            super().__init__('BpropWithWrongOutputShape')
 
         def __call__(self, x):
             return x
@@ -254,7 +254,7 @@ class AssignWhenInsertGrad(nn.Cell):
     """ NetWithNDarray definition """
 
     def __init__(self):
-        super(AssignWhenInsertGrad, self).__init__()
+        super().__init__()
         self.gather = P.Gather()
         self.damping = Tensor(np.array([0.03, 0.03]).astype(np.float32))
         self.cov_step = ms.Parameter(0, name="cov_step", requires_grad=False)
@@ -277,7 +277,7 @@ grad_all = C.GradOperation(get_all=True)
 
 class GradNet(nn.Cell):
     def __init__(self, net):
-        super(GradNet, self).__init__()
+        super().__init__()
         self.net = net
 
     def construct(self, *inputs):
@@ -297,7 +297,7 @@ class Assign(nn.Cell):
     """ NetWithNDarray definition """
 
     def __init__(self):
-        super(Assign, self).__init__()
+        super().__init__()
         self.cov_step = ms.Parameter(0.0, name="cov_step", requires_grad=False)
 
     def construct(self, x):
@@ -317,7 +317,7 @@ class AssignCheck(nn.Cell):
     """ NetWithNDarray definition """
 
     def __init__(self):
-        super(AssignCheck, self).__init__()
+        super().__init__()
         self.cov_step = ms.Parameter(0.0, name="cov_step", requires_grad=False)
 
     def construct(self, x):

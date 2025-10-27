@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Test scalar operation"""
 from tests.mark_utils import arg_mark
 from math import log
 import numpy as np

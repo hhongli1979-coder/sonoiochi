@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Test dynamic shape with scalar arithmetic unary"""
 import pytest
 import numpy as np
 import mindspore as ms

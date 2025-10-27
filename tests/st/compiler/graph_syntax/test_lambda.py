@@ -13,9 +13,10 @@
 # limitations under the License.
 # ============================================================================
 """ test map for lambda with fv. """
+# pylint: disable=unnecessary-lambda-assignment
 import pytest
 import mindspore as ms
-import mindspore.nn as nn
+from mindspore import nn
 from mindspore import context
 from mindspore.graph._extends.parse import compile_config
 from tests.mark_utils import arg_mark
@@ -54,7 +55,7 @@ def test_lambda_location():
 
     class Net(nn.Cell):
         def __init__(self, combine_fn=lambda x: x + 1):
-            super(Net, self).__init__()
+            super().__init__()
             self.combine_fn = combine_fn
 
         def construct(self, x):
@@ -78,7 +79,7 @@ def test_lambda_location_2():
 
     class Net(nn.Cell):
         def __init__(self, y):
-            super(Net, self).__init__()
+            super().__init__()
             self.func = nn.ReLU() if y < 1 else lambda x: x + 1
 
         def construct(self, x):
@@ -103,7 +104,7 @@ def test_lambda_location_3():
 
     class Net(nn.Cell):
         def __init__(self, y):
-            super(Net, self).__init__()
+            super().__init__()
             lambda_func = lambda x: x + 1
             self.func = nn.ReLU() if y < 1 else lambda_func
 
