@@ -42,7 +42,8 @@ class MemUseAnalyzer {
 
   void InitGraphInfo(SuperKernelActor *super_actor, const device::DeviceContext *device_context);
 
-  void LaunchTaskBefore(KernelRunner *kernel_actor, const device::DeviceContext *device_context);
+  void LaunchTaskBefore(KernelRunner *kernel_actor, const device::DeviceContext *device_context,
+                        bool need_check_output_mem = true);
 
   void LaunchTaskAfter(KernelRunner *kernel_actor, const device::DeviceContext *device_context);
 

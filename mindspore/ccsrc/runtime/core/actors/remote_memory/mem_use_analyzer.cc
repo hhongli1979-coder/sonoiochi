@@ -59,8 +59,13 @@ std::vector<std::pair<KernelTensorPtr, size_t>> MemUseAnalyzer::GetDeviceKernelT
       kernel_users_info.emplace_back(new_kernel_tensor, SIZE_MAX);
       continue;
     }
-    MS_LOG(ERROR) << "Kernel tensor info: " << new_kernel_tensor << " , next user idx: " << user_lists.front();
-    kernel_users_info.emplace_back(new_kernel_tensor, user_lists.front());
+    auto next_user_idx = user_lists.front();
+    while(next_user_idx <= idx) {
+      user_lists.pop();
+      next_user_idx = user_lists.empty() ? SIZE_MAX : user_lists.front();
+    }
+    MS_LOG(ERROR) << "Kernel tensor info: " << new_kernel_tensor << " , next user idx: " << next_user_idx;
+    kernel_users_info.emplace_back(new_kernel_tensor, next_user_idx);
     if (need_pop_user) {
       user_lists.pop();
     }
@@ -133,7 +138,7 @@ void MemUseAnalyzer::InitGraphInfo(SuperKernelActor *super_actor, const device::
   std::string max_mem_size_str = common::GetEnv("MS_DEV_REMOTE_MEM_SLIDE_MAX_SIZE");
   int max_mem_size = max_mem_size_str.empty() ? kMaxMemSize : std::stoi(max_mem_size_str);
   MemCountedCache::GetInstance().SetMaxMemSize(max_mem_size);
-  MS_LOG(ERROR) << "Finish init graph info: " << kernel_tensor_info_.size()
+  MS_LOG(ERROR) << "Finish init graph info: " << kernel_actors.size()
                 << " , copy out stream id: " << copy_out_stream_id_ << " , copy in stream id: " << copy_in_stream_id_;
 
   // Process output kernel tensor
@@ -156,7 +161,8 @@ void MemUseAnalyzer::InitGraphInfo(SuperKernelActor *super_actor, const device::
   }
 }
 
-void MemUseAnalyzer::LaunchTaskBefore(KernelRunner *kernel_actor, const device::DeviceContext *device_context) {
+void MemUseAnalyzer::LaunchTaskBefore(KernelRunner *kernel_actor, const device::DeviceContext *device_context,
+                                      bool need_check_output_mem) {
   MS_EXCEPTION_IF_NULL(kernel_actor);
   const auto &cnode = kernel_actor->kernel();
   MS_LOG(ERROR) << "Start launch task before: " << cnode->DebugString();
@@ -166,12 +172,13 @@ void MemUseAnalyzer::LaunchTaskBefore(KernelRunner *kernel_actor, const device::
     MemCountedCache::GetInstance().CheckInputsAvailable(idx, kernel_user_info, device_context);
   }
   const auto &output_kernel_user_info = GetKernelTensorUserInfo(idx, kernel_actor, true, false);
-  if (!output_kernel_user_info.empty()) {
+  // Todo: inplace and view op no need
+  if (!output_kernel_user_info.empty() && need_check_output_mem) {
     const auto &kernel_tensors_pair =
       MemCountedCache::GetInstance().CheckOutputsEnough(idx, output_kernel_user_info, device_context);
     UpdateCopyKernelTensors(kernel_tensors_pair);
-    RefreshInputKernelTensors(kernel_actor);
   }
+  RefreshInputKernelTensors(kernel_actor);
   MS_LOG(ERROR) << "Finish launch task before: " << cnode->DebugString();
 }
 
@@ -202,6 +209,7 @@ void MemUseAnalyzer::FreeKernelTensors(const KernelTensorPtrList &kernel_tensors
   for (const auto &kernel_tensor : kernel_tensors) {
     // Move-in data, free directly
     if (kernel_tensor_info_.find(kernel_tensor) == kernel_tensor_info_.end()) {
+      MS_LOG(ERROR) << "Free kernel_tensor: " << kernel_tensor;
       auto src_addr = kernel_tensor->device_address();
       src_ctx->device_res_manager_->FreeMemory(src_addr.get());
     }
