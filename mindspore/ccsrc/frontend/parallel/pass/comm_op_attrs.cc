@@ -21,6 +21,7 @@
 #include <algorithm>
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/device_manager.h"
+#include "frontend/optimizer/anal_comm_op_info.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
 #include "ir/graph_utils.h"
@@ -53,12 +54,20 @@ void CommOpAttrs(const FuncGraphPtr &graph) {
     if (comm_prim->HasAttr(parallel::GROUP)) {
       group_name = GetValue<std::string>(comm_prim->GetAttr(parallel::GROUP));
     }
-    std::vector<unsigned int> rank_list = {};
+    std::vector<uint16_t> rank_list = {};
     auto long_rank_list = parallel::g_device_manager->FindRankListByHashName(group_name);
     (void)std::transform(long_rank_list.begin(), long_rank_list.end(), std::back_inserter(rank_list),
                          [](int64_t d) -> unsigned int { return IntToUint(LongToInt(d)); });
-    (void)comm_prim->AddAttr(kAttrGroupRankIds, MakeValue<std::vector<unsigned int>>(rank_list));
+    (void)comm_prim->AddAttr(kAttrGroupRankIds, MakeValue<std::vector<uint16_t>>(rank_list));
+
+    bool is_opt_ranktbl = (common::GetEnv("ENABLE_OPT_RANKTABLE") == "1");
+    if (is_opt_ranktbl == false) {
+      return;
+    }
+    ExtractCommGrpInfo(rank_list, node);
   }
+  ClassifyCommGrpInfo();
+  GenerateAllRankAbstractCommGrp();
 }
 }  // namespace opt
 }  // namespace mindspore

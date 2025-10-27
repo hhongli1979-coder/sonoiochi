@@ -36,6 +36,7 @@ namespace pipeline {
 using PassItem = std::pair<std::string, std::function<bool(ResourcePtr)>>;
 
 extern std::vector<PassItem> kVmPasses;
+extern std::vector<PassItem> kVmOptRanktablePasses;
 extern std::vector<PassItem> kInlinePasses;
 extern std::vector<PassItem> kPynativePasses;
 extern std::vector<PassItem> kAddAttrWithInlinePass;

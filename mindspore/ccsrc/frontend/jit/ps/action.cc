@@ -24,6 +24,7 @@
 #include <string>
 #include <algorithm>
 #include <functional>
+#include <iostream>
 
 #include "mindspore/ccsrc/utils/ir_dump/draw.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
@@ -1383,7 +1384,13 @@ bool OptimizeAction(const ResourcePtr &resource, const std::vector<PassItem> &pa
     auto profile_context = MsProfile::GetProfile()->Step(pass.first);
     auto pass_func = [&pass, &resource, &counter]() {
       MS_LOG(INFO) << "Pass " << pass.first << " start ...";
+      std::cout << "Pass " << pass.first << " start ..." << std::endl;
+      MSLogTime msTime;
+      msTime.Start();
       auto result = pass.second(resource);
+      msTime.End();
+      uint64_t time = msTime.GetRunTimeUS();
+      std::cout << "name: " << pass.first << " use time " << time << std::endl;
       if (!result) {
         MS_LOG(INTERNAL_EXCEPTION) << "Pass running to end, failed in pass:" << pass.first;
       }
@@ -1434,6 +1441,12 @@ bool VmOptimizeAction(const ResourcePtr &resource) {
   bool ret;
   auto custom_passes = opt::PassConfigure::Instance().GetPasses();
   if (custom_passes.empty()) {
+    if ((common::GetEnv("ENABLE_OPT_RANKTABLE") == "1") == true) {
+      MS_LOG(INFO) << "Execute kVmOptRanktablePasses in optimize ranktable scenario.";
+      std::cout << "Execute kVmOptRanktablePasses in optimize ranktable scenario." << std::endl; // debug code
+      OptimizeAction(resource, kVmOptRanktablePasses);
+      MS_LOG(EXCEPTION) << "kVmOptRanktablePasses have executed.";
+    }
     ret = OptimizeAction(resource, kVmPasses);
   } else {
     MS_LOG(INFO) << "Use custom passes, size: " << custom_passes.size();
