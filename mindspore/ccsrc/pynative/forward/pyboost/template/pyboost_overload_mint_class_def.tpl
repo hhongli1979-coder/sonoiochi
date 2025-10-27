@@ -7,6 +7,11 @@ class ${cpp_func_name}Functional : public Functional {
     ${signatures}
       }, "${func_name}");
     auto parse_args = parser.Parse(args.ptr(), kwargs.ptr(), false);
+    if (parse_args.has_fallback()) {
+      MS_LOG(DEBUG) << "Call overload function ${cpp_func_name} with fallback";
+      py::object func = py::module_::import("mindspore._c_expression").attr("${cpp_func_name}Functional_").attr("__call__");
+      return HandleFallback(args, kwargs, func);
+    }
     auto backend = DeviceManagerConf::GetInstance()->device_type();
     #ifndef ENABLE_TEST
       switch (parse_args.GetOvertLoadIndex()) {

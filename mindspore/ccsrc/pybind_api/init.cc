@@ -25,6 +25,7 @@
 #include "frontend/operator/composite/composite.h"
 #include "frontend/operator/composite/functional_overload.h"
 #include "pynative/utils/pynative_execute.h"
+#include "pynative/forward/pyboost/fallback.h"
 #include "utils/symbolic.h"
 #include "include/common/pybind_api/api_register.h"
 #include "include/common/utils/python_adapter.h"
@@ -150,6 +151,7 @@ void RegModule(py::module *m) {
   mindspore::abstract::RegPrimitiveFrontEval();
 #endif
   mindspore::ops::RegOpEnum(m);
+  mindspore::pynative::RegFallback(m);
 }
 
 void RegModuleHelper(py::module *m) {
