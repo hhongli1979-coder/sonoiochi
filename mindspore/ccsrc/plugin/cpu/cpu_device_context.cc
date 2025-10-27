@@ -71,7 +71,11 @@
 #include "include/utils/callback.h"
 =======
 #include "include/common/utils/parallel_context.h"
+<<<<<<< HEAD
 >>>>>>> c9426c8ca8f (code check 2)
+=======
+#include "include/common/callback.h"
+>>>>>>> 9ceee0ee270 (cpu_device callback.h)
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "ops_utils/op_constants.h"
 #include "include/runtime/hardware_abstract/kernel_base/oplib/oplib.h"
