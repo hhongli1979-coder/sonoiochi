@@ -28,8 +28,8 @@
 #include <utility>
 #include <vector>
 #include "base/base.h"
-#include "include/common/utils/contract.h"
-#include "include/common/visible.h"
+#include "include/utils/contract.h"
+#include "include/utils/visible.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "mindspore/ops/op_def/array_op_name.h"

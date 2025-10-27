@@ -23,9 +23,9 @@
 #if defined(SYSTEM_ENV_POSIX)
 #include <mutex>
 #endif
-#include "include/common/visible.h"
+#include "include/utils/visible.h"
 #include "utils/ms_context.h"
-#include "include/common/utils/comm_manager.h"
+#include "include/utils/comm_manager.h"
 #include "utils/system/base.h"
 #include "utils/distributed_meta.h"
 
