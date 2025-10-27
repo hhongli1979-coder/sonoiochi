@@ -245,6 +245,10 @@ class Cell(Cell_):
         super().__setattr__("_in_strategy", None)
         super().__setattr__("_out_strategy", None)
         super().__setattr__("has_bprop", False)
+
+        super().__setattr__("_saved_tensor_pack_hook", None)
+        super().__setattr__("_saved_tensor_unpack_hook", None)
+
         if hasattr(self, "bprop"):
             super().__setattr__("has_bprop", True)
 
@@ -1071,12 +1075,11 @@ class Cell(Cell_):
         if self._shard_fn is not None:
             output = self._shard_fn(*args, **kwargs)
         elif _pynative_executor.requires_grad():
-            if self._recompute_cell is not None:
-                output = self._recompute_cell(*args, **kwargs)
-            elif self.has_bprop:
-                output = self._call_custom_bprop(*args, **kwargs)
+            if self._saved_tensor_pack_hook is not None:
+                with ms.saved_tensors_hooks(self._saved_tensor_pack_hook, self._saved_tensor_unpack_hook):
+                    output = self._run_grad_construct(*args, **kwargs)
             else:
-                output = self.construct(*args, **kwargs)
+                output = self._run_grad_construct(*args, **kwargs)
         else:
             output = self.construct(*args, **kwargs)
 
@@ -1089,6 +1092,15 @@ class Cell(Cell_):
         if self._backward_pre_hook:
             output = self._cell_backward_pre_hook(output)
 
+        return output
+
+    def _run_grad_construct(self, *args, **kwargs):
+        if self._recompute_cell is not None:
+            output = self._recompute_cell(*args, **kwargs)
+        elif self.has_bprop:
+            output = self._call_custom_bprop(*args, **kwargs)
+        else:
+            output = self.construct(*args, **kwargs)
         return output
 
     def _check_construct_args(self, *args):
@@ -3505,6 +3517,23 @@ class Cell(Cell_):
         _update_hook_version()
         return handle
 
+    def register_saved_tensors_hook(self, pack_hook, unpack_hook):
+        """
+        Register the saved tensors hook function.
+
+        Args:
+            pack_hook (Callable): pack hook function.
+            unpack_hook (Callable): unpack hook function.
+
+        Returns:
+            None.
+
+        Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+        """
+        self._saved_tensor_pack_hook = pack_hook
+        self._saved_tensor_unpack_hook = unpack_hook
+
     def set_comm_fusion(self, fusion_type, recurse=True):
         """
         Set `comm_fusion` for all the parameters in this cell. Please refer to the description of
@@ -3697,6 +3726,7 @@ class Cell(Cell_):
                 "The backward hook return value size is {} not equal to input size {}".format(
                     len(backward_hook_input), len(grad_input)))
         return backward_hook_input
+
 
 class GraphCell(Cell):
     """

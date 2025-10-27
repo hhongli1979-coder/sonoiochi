@@ -91,6 +91,8 @@ class RUNTIME_PIPELINE_EXPORT AsyncRQueue {
 
   void DisableMultiThread() { disable_multi_thread_ = true; }
 
+  void EnableMultiThread() { disable_multi_thread_ = false; }
+
  protected:
   void WorkerLoop();
   void SetThreadName() const;
