@@ -30,6 +30,13 @@ from mindspore import Tensor
 from tests.mark_utils import arg_mark
 from tests.security_utils import security_off_wrap
 from dump_test_utils import generate_dump_json, check_dump_structure
+from mindspore.common import dtype as mstype
+from mindspore.common.parameter import Parameter
+from mindspore import dataset
+from mindspore.nn import Momentum
+from mindspore.nn import SoftmaxCrossEntropyWithLogits
+from mindspore.train import Model
+import string
 
 class ConvNet(nn.Cell):
     def __init__(self):
@@ -54,6 +61,28 @@ class NetMulAdd(nn.Cell):
         y_ = self.add(x_, y_)
         return self.add(x_, y_)
 
+class AddMulNet(nn.Cell):
+    def __init__(self, fill_value, strategy=None, dtype=np.float32):
+        super().__init__()
+        add_np = np.full((1, 3), fill_value=fill_value, dtype=dtype)
+        self.add_weight = Parameter(Tensor(add_np), name="add_weight")
+        mul_np = np.full((1, 3), fill_value=1, dtype=dtype)
+        self.mul_weight = Parameter(Tensor(mul_np), name="mul_weight")
+        self.add = ops.Add()
+        self.mul = ops.Mul()
+        if strategy is not None:
+            self.add.shard(strategy[0])
+            self.mul.shard(strategy[1])
+
+    def construct(self, x):
+        x = self.add(x, self.add_weight)
+        out = self.mul(x, self.mul_weight)
+        return out
+
+def two_dataset_generator_fp32_parallel():
+    for num in range(0, 3):
+        yield (np.full((8 + 8 * num, 3), fill_value=num, dtype=np.float32),
+               np.full((8 + 8 * num, 3), fill_value=num, dtype=np.float32))
 
 class ViewNet(nn.Cell):
     def __init__(self):
@@ -129,6 +158,31 @@ def run_trans_flag(test_name):
             overflow_files_num = len(overflow_files)
             assert overflow_files_num == set_overflow_num * 3
 
+        if test_name == "test_dump_dynamic_net_sync_overflow_dump":
+            generate_dump_json(dump_path, dump_config_path, test_name)
+            net_parallel = AddMulNet(fill_value=3.4e38, strategy=None, dtype=np.float32)
+            input_x = Tensor(shape=[None, 3], dtype=mstype.float32)
+            input_y = Tensor(shape=[None, 3], dtype=mstype.float32)
+            parallel_dataset = dataset.GeneratorDataset(two_dataset_generator_fp32_parallel, ["data", "label"])
+            loss = SoftmaxCrossEntropyWithLogits(reduction='mean')
+            opt_fn = Momentum(learning_rate=0.01, momentum=0.9, params=net_parallel.get_parameters())
+            model = Model(network=net_parallel, loss_fn=loss, optimizer=opt_fn, amp_level="O0")
+            model.train_network.set_inputs(input_x, input_y)
+            model.train(epoch=3, train_dataset=parallel_dataset, dataset_sink_mode=False, sink_size=-1)
+
+            check_dump_structure(dump_path, dump_config_path, 1, 0, 1)
+            dump_data_path = os.path.join(dump_path, 'rank_0', 'Net', '0', '0')
+            assert os.path.exists(dump_data_path)
+            # tensor data in host format.
+            output_name1 = "TupleToTensor.Gradients_Default_network-WithLossCell__loss_fn-SoftmaxCrossEntropyWithLogits_Grad_"
+            output_name2 = "ReduceMean_TupleToTensor-op*.input.0.DefaultFormat.*.npy"
+            output_name = output_name1 + output_name2
+            output_path = glob.glob(os.path.join(dump_data_path, output_name))[0]
+            real_path = os.path.realpath(output_path)
+            output = np.load(real_path)
+            assert output.shape == (1,)
+            assert oct(os.stat(real_path).st_mode)[-3:] == str(400)
+
         del os.environ['MINDSPORE_DUMP_CONFIG']
 
 
@@ -179,5 +233,21 @@ def test_e2e_dump_set_overflow_number():
     os.environ['MS_ASCEND_CHECK_OVERFLOW_MODE'] = "INFNAN_MODE"
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     run_trans_flag("test_e2e_dump_set_overflow_number")
+    del os.environ['INF_NAN_MODE_ENABLE']
+    del os.environ['MS_ASCEND_CHECK_OVERFLOW_MODE']
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@security_off_wrap
+def test_dump_dynamic_net_sync_overflow_dump():
+    """
+    Feature: The number of overflow dump during the training process can be configured.
+    Description: Test kernel by kernel dump in Ascend with overflow_number is configured.
+    Expectation: The number of dump files matches the value of the overflow_number parameter that has been set.
+    """
+    context.set_context(jit_level='O0')
+    os.environ['INF_NAN_MODE_ENABLE'] = "1"
+    os.environ['MS_ASCEND_CHECK_OVERFLOW_MODE'] = "INFNAN_MODE"
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    run_trans_flag("test_dump_dynamic_net_sync_overflow_dump")
     del os.environ['INF_NAN_MODE_ENABLE']
     del os.environ['MS_ASCEND_CHECK_OVERFLOW_MODE']
