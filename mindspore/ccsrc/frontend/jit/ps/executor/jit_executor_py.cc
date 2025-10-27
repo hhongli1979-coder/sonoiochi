@@ -379,7 +379,7 @@ py::object JitExecutorPy::RunInner(const py::tuple &args, const py::object &phas
   MS_EXCEPTION_IF_NULL(output_abs);
   BaseRef value = (*run)(execute_info->arg_list);
   py::object res = BaseRefToPyDataWithUserData(value, output_abs);
-  ClearRunArgumentsResource(args.size(), &execute_info->arg_list);
+  ClearRunArgumentsResource(&execute_info->arg_list);
   PhaseManager::GetInstance().ClearPhase();
   PhaseManager::GetInstance().ClearJitConfig();
   MS_LOG(DEBUG) << "Run end";

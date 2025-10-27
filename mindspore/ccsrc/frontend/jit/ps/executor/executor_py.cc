@@ -585,11 +585,51 @@ bool ExecutorPy::Compile(const py::object &source, const py::tuple &args, const 
 }
 
 namespace {
+bool CheckSequenceArg(const py::object &arg, std::size_t i, const std::vector<AnfNodePtr> &graph_params) {
+  MS_LOG(DEBUG) << "The tuple or list arg is: " << py::str(arg);
+  if (i < graph_params.size()) {
+    auto param = graph_params[i];
+    auto param_abs = param->abstract();
+    if (param_abs != nullptr && param_abs->inplace_abstract() != nullptr) {
+      MS_LOG(DEBUG) << "The tuple or list need append.";
+      return true;
+    }
+    auto seq = param_abs->cast<abstract::AbstractSequencePtr>();
+    if (seq == nullptr) {
+      return false;
+    }
+    auto elements = seq->elements();
+    for (auto ele : elements) {
+      if (ele == nullptr || !ele->isa<abstract::AbstractRefTensor>()) {
+        return false;
+      }
+      auto ref_abs = ele->cast<abstract::AbstractRefPtr>();
+      if (ref_abs->is_inplace()) {
+        MS_LOG(DEBUG) << "The tuple or list need append.";
+        return true;
+      }
+    }
+  }
+  return false;
+}
 void ProcessVmArgInner(const py::tuple &args, const ResourcePtr &res, VectorRef *const arg_list) {
   MS_EXCEPTION_IF_NULL(arg_list);
   bool arg_list_inited = !arg_list->empty();
+
+  MS_EXCEPTION_IF_NULL(res);
+  auto graph = res->func_graph();
+  MS_EXCEPTION_IF_NULL(graph);
+  const std::vector<AnfNodePtr> &graph_params = graph->parameters();
+
   for (std::size_t i = 0; i < args.size(); i++) {
     py::object arg = args[i];
+    if (py::isinstance<py::tuple>(arg) || py::isinstance<py::list>(arg)) {
+      bool need_append = CheckSequenceArg(arg, i, graph_params);
+      if (!need_append) {
+        continue;
+      }
+    }
+
     ValuePtr converted = nullptr;
     bool succ = parse::ConvertData(arg, &converted);
     if (!succ) {
@@ -604,11 +644,6 @@ void ProcessVmArgInner(const py::tuple &args, const ResourcePtr &res, VectorRef 
     }
     (*arg_list)[i] = converted;
   }
-
-  MS_EXCEPTION_IF_NULL(res);
-  auto graph = res->func_graph();
-  MS_EXCEPTION_IF_NULL(graph);
-  const std::vector<AnfNodePtr> &graph_params = graph->parameters();
   std::size_t graph_params_size = graph_params.size();
   if ((*arg_list).size() != graph_params_size) {
     // Maybe some default parameter
@@ -653,8 +688,8 @@ py::object ExecutorPy::Run(const py::tuple &args, const py::object &phase) {
   return res;
 }
 
-void ExecutorPy::ClearRunArgumentsResource(size_t input_arg_size, VectorRef *arg_list) {
-  for (std::size_t i = 0; i < input_arg_size; ++i) {
+void ExecutorPy::ClearRunArgumentsResource(VectorRef *arg_list) {
+  for (std::size_t i = 0; i < (*arg_list).size(); ++i) {
     (*arg_list)[i] = nullptr;
   }
 }
