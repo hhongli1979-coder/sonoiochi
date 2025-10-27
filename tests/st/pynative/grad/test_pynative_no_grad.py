@@ -187,10 +187,10 @@ def test_no_grad_for_jit_run_twice():
     def foo2(a, b):
         return inner(a, b)
 
-    m = Tensor([1, 2, 3])
-    n = Tensor([1, 1, 1])
+    m = Tensor([1., 2., 3.])
+    n = Tensor([1., 1., 1.])
 
     grad1 = ops.grad(foo1)(m, n)
-    assert np.all(grad1.asnumpy() == np.array([0, 0, 0]))
+    assert np.all(grad1.asnumpy() == np.array([0., 0., 0.]))
     grad2 = ops.grad(foo2)(m, n)
-    assert np.all(grad2.asnumpy() == np.array([1, 1, 1]))
+    assert np.all(grad2.asnumpy() == np.array([1., 1., 1.]))
