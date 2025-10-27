@@ -21,7 +21,7 @@
 #include "utils/system/env.h"
 #define private public
 #include "tools/data_dump/dump_json_parser.h"
-#include "include/common/callback.h"
+#include "include/utils/callback.h"
 #undef private
 
 namespace mindspore {
