@@ -453,8 +453,8 @@ def test_inplace_gradjit_inplace_node_reuse():
             out = y * x
             return out
 
-    x = Tensor(3, dtype=mstype.int32)
-    y = Tensor(2, dtype=mstype.int32)
+    x = Tensor(3, dtype=mstype.float32)
+    y = Tensor(2, dtype=mstype.float32)
     context.set_context(mode=1)
     grad_ops = ops.GradOperation()
     graph_backward_res = grad_ops(Net())(x, y)
@@ -476,8 +476,8 @@ def test_inplace_gradjit_load_node_reuse():
             y = ops.AssignAdd()(y, 10)
             return out
 
-    x = Tensor(3, dtype=mstype.int32)
-    y = Tensor(2, dtype=mstype.int32)
+    x = Tensor(3, dtype=mstype.float32)
+    y = Tensor(2, dtype=mstype.float32)
     context.set_context(mode=1)
     grad_ops = ops.GradOperation()
     graph_backward_res = grad_ops(Net())(x, y)
