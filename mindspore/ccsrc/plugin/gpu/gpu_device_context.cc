@@ -53,6 +53,11 @@
 #include "backend/common/pass_manager/dynamic_shape_helper.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
 #include "include/utils/comm_manager.h"
+<<<<<<< HEAD
+=======
+
+#include "include/utils/callbacks.h"
+>>>>>>> 72b89db3c97 (modify for cpplint)
 #ifdef ENABLE_DEBUGGER
 #include "tools/data_dump/debugger/debugger.h"
 #endif
