@@ -793,7 +793,7 @@ void GraphScheduler::BuildAndScheduleGlobalActor() {
     static auto DebuggerBackendEnabled_callback =
       callback::CommonCallback::GetInstance().GetCallback<bool>(kDebuggerBackendEnabled);
     if (DebuggerBackendEnabled_callback) {
-      debugger_actor_need = DebuggerBackendEnabled_callback();
+      debugger_actor_need = true;
     } else {
       MS_LOG(WARNING) << "Failed to get DebuggerBackendEnabled, data dump function may not work.";
     }
