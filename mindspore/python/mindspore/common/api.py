@@ -61,6 +61,7 @@ from mindspore.common.hook_handle import _hook_version
 from mindspore.common.jit_context import jit_context
 from mindspore.common.jit_trace import _jit_trace
 from mindspore.parallel._utils import _init_auto_parallel_context, _clear_auto_parallel_context
+from mindspore._check_jit_forbidden_api import jit_forbidden_register
 
 # Store jit class compiled pipeline cache.
 ms_compile_cache = set()
@@ -1088,6 +1089,7 @@ def _check_options(options, backend):
 
 def _jit_ast(hash_obj, dynamic, jit_config, jit_graph_name):
     """Return the wrapped function for ast mode jit."""
+
     def wrap_func(func):
         nonlocal hash_obj
         if hasattr(func, "construct"):
@@ -1579,6 +1581,7 @@ def _parameter_broadcast(obj):
 
 def _run_in_jit():
     """In jit, this function always returns true. Otherwise, returns false."""
+
     def _temp_func():
         return 0
 
@@ -1608,6 +1611,33 @@ class _no_grad(contextlib.ContextDecorator):
     def __exit__(self, exc_type, exc_val, exc_tb):
         _pynative_executor.set_enable_grad(self.prev_state)
         return False
+
+
+class saved_tensors_hooks:
+    def __init__(self, pack_hook, unpack_hook):
+        self.pack_hook = pack_hook
+        self.unpack_hook = unpack_hook
+        self.pushed = False
+        self.old_sync = None
+
+    def __enter__(self):
+        self.old_sync = ms.get_context("pynative_synchronize")
+        ms.set_context(pynative_synchronize=True)
+        _pynative_executor.push_saved_tensor_hook(self.pack_hook, self.unpack_hook)
+        self.pushed = True
+
+    def __exit__(self, *args):
+        ms.set_context(pynative_synchronize=self.old_sync)
+        if self.pushed:
+            _pynative_executor.pop_saved_tensor_hook()
+
+
+@jit_forbidden_register
+@contextlib.contextmanager
+def disable_saved_tensors_hooks(error_msg: str, *, is_error_on_outer_hook=True):
+    pre_error_msg = _pynative_executor.disable_saved_tensor_hook(error_msg, is_error_on_outer_hook)
+    yield
+    _pynative_executor.set_saved_tensor_hook_disable_error_message(pre_error_msg)
 
 
 class _PyNativeExecutor:
@@ -1979,6 +2009,53 @@ class _PyNativeExecutor:
         """
         return self._executor.queue_backward_final_callback(callback)
 
+    def push_saved_tensor_hook(self, pack_hook, unpack_hook):
+        """
+        Push default saved tensor hook
+
+        Args:
+            pack_hook (function): pack hook
+            unpack_hook (function): unpack hook
+
+        Return:
+            None.
+        """
+        return self._executor.push_saved_tensor_hook(pack_hook, unpack_hook)
+
+    def pop_saved_tensor_hook(self):
+        """
+        Pop default saved tensor hook
+
+        Return:
+            None.
+        """
+        return self._executor.pop_saved_tensor_hook()
+
+    def disable_saved_tensor_hook(self, error_msg, is_error_on_outer_hook):
+        """
+        Disable default saved tensor hook
+
+        Args:
+            error_msg (str): error message to raise when disabling conflicts.
+            is_error_on_outer_hook (bool): Whether to raise an error if called inside
+            an active saved tensor hook scope.
+
+        Return:
+            str, pre error message
+        """
+        return self._executor.disable_saved_tensor_hook(error_msg, is_error_on_outer_hook)
+
+    def set_saved_tensor_hook_disable_error_message(self, error_msg):
+        """
+        Set saved tensor hook disable error message
+
+        Args:
+            error_msg (str): current disable message
+
+        Return:
+            None.
+        """
+        self._executor.set_saved_tensor_hook_disable_error_message(error_msg)
 
 
 class _CellGraphExecutor:

@@ -1312,6 +1312,20 @@ static PyObject *TensorPython_ToDLPack(PyObject *self, PyObject *args) {
   HANDLE_MS_EXCEPTION_END
 }
 
+static PyObject *TensorPython__IsSame(PyObject *self, PyObject *other) {
+  HANDLE_MS_EXCEPTION
+  if (!IsTensorPy(other)) {
+    MS_LOG(EXCEPTION) << "Other should be a tensor.";
+  }
+  PyType<TensorPy> *self_obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  auto self_tensor = self_obj->value.GetTensor();
+
+  PyType<TensorPy> *other_obj = reinterpret_cast<PyType<TensorPy> *>(other);
+  auto other_tensor = other_obj->value.GetTensor();
+  return PyBool_FromLong(self_tensor.get() == other_tensor.get());
+  HANDLE_MS_EXCEPTION_END
+}
+
 static PyMethodDef Tensor_methods[] = {
   {"set_param_info", (PyCFunction)TensorPython_set_paramInfo_, METH_STATIC | METH_VARARGS, "set param info"},
   {"asnumpy", (PyCFunction)TensorPython_asnumpy, METH_VARARGS, R"mydelimiter(
@@ -1626,6 +1640,7 @@ static PyMethodDef Tensor_methods[] = {
    "shared host memory with device."},
   {"from_dlpack", (PyCFunction)TensorPython_FromDLPack, METH_STATIC | METH_VARARGS, "from_dlpack."},
   {"to_dlpack", (PyCFunction)TensorPython_ToDLPack, METH_VARARGS, "to_dlpack."},
+  {"_is_same", (PyCFunction)TensorPython__IsSame, METH_O, "Check whether the tensors are the same."},
   {NULL, NULL, 0, NULL}};
 
 extern void TensorPy_pydealloc(PyObject *obj) {
