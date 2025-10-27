@@ -23,9 +23,9 @@ import glob
 import shutil
 import numpy as np
 import mindspore
+from mindspore import ops
+from mindspore import nn
 from mindspore import context
-import mindspore as ops
-import mindspore as nn
 from mindspore import Tensor
 from tests.mark_utils import arg_mark
 from tests.security_utils import security_off_wrap
