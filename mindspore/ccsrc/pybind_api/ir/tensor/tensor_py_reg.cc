@@ -1062,7 +1062,8 @@ extern PyObject *TensorPython_GetItem(PyObject *self, PyObject *args) {
     PyType<TensorPy> *py_tensor = (PyType<TensorPy> *)self;
     TensorPtr tensor = py_tensor->value.GetTensor();
     PyObject *py_result_obj;
-    TensorPtr result = TensorIndex::TensorGetItem(tensor, py::reinterpret_borrow<py::object>(py_index), &py_result_obj);
+    TensorPtr result =
+      tensor_index::TensorGetItem(tensor, py::reinterpret_borrow<py::object>(py_index), &py_result_obj);
     if (result == nullptr) {
       return py_result_obj;
     }
@@ -1086,8 +1087,8 @@ extern PyObject *TensorPython_SetItem(PyObject *self, PyObject *args) {
       !Tensor::CheckStub()) {
     PyType<TensorPy> *py_tensor = (PyType<TensorPy> *)self;
     TensorPtr tensor = py_tensor->value.GetTensor();
-    TensorPtr result = TensorIndex::TensorSetItem(tensor, py::reinterpret_borrow<py::object>(py_index),
-                                                  py::reinterpret_borrow<py::object>(py_value));
+    TensorPtr result = tensor_index::TensorSetItem(tensor, py::reinterpret_borrow<py::object>(py_index),
+                                                   py::reinterpret_borrow<py::object>(py_value));
     return tensor::PackTensor(result);
   }
   py::object self_obj = py::reinterpret_borrow<py::object>(self);

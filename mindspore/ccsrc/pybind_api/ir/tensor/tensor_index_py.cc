@@ -50,12 +50,26 @@ IndexOpType TensorIndex::index_op_type_ = IndexOpType::GetItem;
 py::module TensorIndex::np_module_ = py::module();
 static const std::vector<TypeId> kIntTypes{kNumberTypeInt8, kNumberTypeInt16, kNumberTypeInt32, kNumberTypeInt64};
 // ****************************************tensor index refactor**************************************
+namespace tensor_index {
 ShapeVector empty_shape_1d = {0};
 ShapeVector empty_shape_9d = {0, 0, 0, 0, 0, 0, 0, 0, 0};
 std::vector<int64_t> input = {0};
 TensorPtr tensor_1d = tensor::from_vector(input, TypeIdToType(TypeId::kNumberTypeInt64));
 TensorPtr empty_tensor_1d = tensor::from_spec(kNumberTypeInt64, empty_shape_1d, device::DeviceType::kCPU);
 TensorPtr empty_tensor_9d = tensor::from_spec(kNumberTypeInt64, empty_shape_9d, device::DeviceType::kCPU);
+static std::shared_ptr<py::module> np_module;
+std::shared_ptr<py::module> GetNumpyModule() {
+  if (!np_module) {
+    np_module = std::make_shared<py::module>(py::module::import("numpy"));
+  }
+  return np_module;
+}
+void ClearRes() {
+  if (np_module) {
+    np_module.reset();
+  }
+}
+}  // namespace tensor_index
 // ***********************************************utils*******************************************
 std::ostream &operator<<(std::ostream &stream, const TensorIndex &tensor_index) {
   TensorIndexType tensor_index_type = tensor_index.type();
@@ -2402,6 +2416,7 @@ py::object TensorIndex::SetItemIndexByIndexType(const TensorIndex &index, const 
 }
 
 // ****************************************tensor index refactor**************************************
+namespace tensor_index {
 ValueTuplePtr TensorListToValueTuple(const tensor::TensorPtrList &tensor_list) {
   std::vector<ValuePtr> values;
   values.reserve(tensor_list.size());
@@ -2611,7 +2626,6 @@ TensorPtr ProcessDimInMultiDimIndex(const TensorPtr &prev_result, const TensorPt
 
 TensorPtr ProcessMultiDimIndex(const TensorPtr &self, const py::tuple &indexes, TensorPtrList *remain_indexes,
                                const int indexed_dims) {
-  static py::module np_module = py::module::import("numpy");
   TensorPtr self_viewed = self;
   int dim = 0;
   int orig_dim = 0;
@@ -2619,7 +2633,7 @@ TensorPtr ProcessMultiDimIndex(const TensorPtr &self, const py::tuple &indexes, 
     py::object py_index = indexes[i];
     if (py::isinstance<py::list>(py_index) || py::isinstance<py::tuple>(py_index) ||
         py::isinstance<py::array>(py_index)) {
-      py::array np_index = np_module.attr("array")(py_index).cast<py::array>();
+      py::array np_index = GetNumpyModule()->attr("array")(py_index).cast<py::array>();
       TypePtr index_dtype = np_index.dtype().kind() == 'b' ? kBool : kInt64;
       TensorPtr tensor_ptr = TensorPybind::MakeTensor(np_index, index_dtype);
       py_index = py::cast(tensor_ptr);
@@ -2704,7 +2718,7 @@ PyObject *DoIndexPyMethod(TensorPtr self, const TensorPtrList &indices) {
   return result;
 }
 
-TensorPtr TensorIndex::TensorGetItem(const TensorPtr &self, const py::object &py_index, PyObject **py_result) {
+TensorPtr TensorGetItem(const TensorPtr &self, const py::object &py_index, PyObject **py_result) {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeFrontendTask,
                                      "TensorGetItem");
   runtime::Pipeline::Get().WaitFrontend();
@@ -2796,7 +2810,7 @@ TensorPtr DoInplaceIndexPut(TensorPtr self, const TensorPtrList &indices, const 
                                             std::make_shared<BoolImm>(false));
 }
 
-TensorPtr TensorIndex::TensorSetItem(TensorPtr self, const py::object &py_index, const py::object &py_value) {
+TensorPtr TensorSetItem(TensorPtr self, const py::object &py_index, const py::object &py_value) {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeFrontendTask,
                                      "TensorSetItem");
   runtime::Pipeline::Get().WaitFrontend();
@@ -2856,4 +2870,5 @@ TensorPtr TensorIndex::TensorSetItem(TensorPtr self, const py::object &py_index,
   }
   return DoInplaceIndexPut(self_viewed, remain_indexes, tensor_value);
 }
+}  // namespace tensor_index
 }  // namespace mindspore::tensor

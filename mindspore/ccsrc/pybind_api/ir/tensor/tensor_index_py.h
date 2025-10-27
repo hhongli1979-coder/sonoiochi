@@ -328,10 +328,6 @@ class TensorIndex final {
                                             const ShapeVector &data_shape, const TypePtr &data_type,
                                             const TensorIndexType &value_type, bool is_parameter);
 
-  // ****************************************tensor index refactor**************************************
-  static TensorPtr TensorGetItem(const TensorPtr &py_data, const py::object &py_index, PyObject **py_result);
-  static TensorPtr TensorSetItem(TensorPtr py_data, const py::object &py_index, const py::object &py_value);
-
   static py::handle py_index_handle_;
   static py::handle py_value_handle_;
   static bool is_ascend_;
@@ -588,6 +584,13 @@ class TensorIndex final {
   friend std::ostream &operator<<(std::ostream &stream, const TensorIndex &tensor_index);
   friend std::ostream &operator<<(std::ostream &stream, const std::vector<TensorIndex> &tensor_indices);
 };
+
+// ****************************************tensor index refactor**************************************
+namespace tensor_index {
+TensorPtr TensorGetItem(const TensorPtr &py_data, const py::object &py_index, PyObject **py_result);
+TensorPtr TensorSetItem(TensorPtr py_data, const py::object &py_index, const py::object &py_value);
+void ClearRes();
+}  // namespace tensor_index
 }  // namespace tensor
 }  // namespace mindspore
 #endif  // MINDSPORE_MINDSPORE_CCSRC_PYBIND_API_IR_TENSOR_INDEX_PY_H_
