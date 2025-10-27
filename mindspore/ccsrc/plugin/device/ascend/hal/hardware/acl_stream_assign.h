@@ -63,6 +63,8 @@ class AclStreamAssign {
                     const std::vector<std::pair<CNodePtr, std::tuple<char, size_t, size_t, size_t>>> &mock_exec_order,
                     DeviceResManager *device_res_manager);
   void CreateEvent(const NotNull<KernelGraphPtr> &kernel_graph);
+  std::pair<CNodePtr, CNodePtr> CreateSendReceive(const NotNull<KernelGraphPtr> &kernel_graph,
+                                                  uint32_t record_stream_id, uint32_t wait_stream_id);
 
  private:
   AclStreamAssign() = default;
