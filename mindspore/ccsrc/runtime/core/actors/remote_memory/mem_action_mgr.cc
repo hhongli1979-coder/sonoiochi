@@ -125,6 +125,7 @@ bool MemActionMgr::InsertWaitEvent(uint32_t stream_id, const device::DeviceConte
   auto &multi_stream_controller = device::DeviceContextManager::GetInstance().GetMultiStreamController(
     device_context->device_context_key().device_type_);
   multi_stream_controller->DispatchWaitEvent(stream_id, it->second);
+  kernel_events_map.erase(it);
   return true;
 }
 

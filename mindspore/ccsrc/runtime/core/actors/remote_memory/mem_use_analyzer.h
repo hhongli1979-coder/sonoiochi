@@ -51,8 +51,6 @@ class MemUseAnalyzer {
                                                                              const KernelTensorPtrList &kernel_tensors,
                                                                              bool need_pop_user);
 
-  void FreeKernelTensors(const KernelTensorPtrList &kernel_tensors);
-
   void ClearGraphInfo(const device::DeviceContext *device_context);
 
  private:
@@ -65,8 +63,13 @@ class MemUseAnalyzer {
   void RefreshInputKernelTensors(KernelRunner *kernel_actor);
   KernelTensorPtr FindDeviceKernelTensor(const KernelTensorPtr &kernel_tensor);
 
+  // Original kernel tensors map user_indexes
   std::unordered_map<KernelTensorPtr, std::queue<size_t>> kernel_tensor_info_;
-  std::unordered_map<KernelTensorPtr, KernelTensorPtr> tensors_copy_map_;
+  // Original kernel tensors map copyed kernel tensors
+  std::unordered_map<KernelTensorPtr, KernelTensorPtr> original_tensors_copyed_map_;
+  // Copyed kernel tensors map original kernel tensors
+  std::unordered_map<KernelTensorPtr, KernelTensorPtr> copyed_tensors_original_map_;
+  // KernelActor map idx
   std::unordered_map<KernelRunner *, size_t> kernel_actor_idx_map_;
   std::vector<KernelTensorPtr> output_kernel_tensors_;
   SuperKernelActor *super_kernel_actor_;

@@ -39,7 +39,10 @@ class MemActionMgr {
   KernelTensorPtrPairList CreatRemoteEvents(const RemoteActionPtrList &remote_events,
                                             const device::DeviceContext *device_context);
 
-  void ClearMAMInstance() {}
+  void ClearMAMInstance() {
+    MS_LOG(ERROR) << "kernel_events_map.size(): " << kernel_events_map.size();
+    kernel_events_map.clear();
+  }
 
  private:
   MemActionMgr() {};

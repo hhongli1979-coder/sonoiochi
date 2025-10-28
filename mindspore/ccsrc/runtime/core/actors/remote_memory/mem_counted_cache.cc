@@ -166,15 +166,17 @@ size_t MemCountedCache::GetUsedMemSize() {
 }
 
 size_t MemCountedCache::EmptyDeviceMemCache() {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  device::DeviceContextKey device_key = {device::DeviceType::kAscend, device_id};
-  device::DeviceContext *device_context =
-    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(device_key);
-  size_t empty_size = device_context->device_res_manager_->EmptyCache();
-
-  return empty_size;
+  return 0;
+  // MS_LOG(ERROR) << "***************EmptyDeviceMemCache begin***************";
+  // auto ms_context = MsContext::GetInstance();
+  // MS_EXCEPTION_IF_NULL(ms_context);
+  // auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  // device::DeviceContextKey device_key = {device::DeviceType::kAscend, device_id};
+  // device::DeviceContext *device_context =
+  //   device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(device_key);
+  // size_t empty_size = device_context->device_res_manager_->EmptyCache();
+  // MS_LOG(ERROR) << "***************EmptyDeviceMemCache end***************";
+  // return empty_size;
 }
 
 std::vector<size_t> MemCountedCache::GetOverHorizonDeviceSize(size_t idx, size_t horizon) {
@@ -323,27 +325,21 @@ KernelTensorPtrPairList MemCountedCache::CheckOutputsEnough(
 
   ret = Offload(idx + 1, total_output_size, stream_id, device_context);
 
-  // MS_LOG(ERROR) << "***************CheckOutputsEnough end***************";
+  MS_LOG(ERROR) << "***************CheckOutputsEnough end***************";
   return ret;
 }
 
 void MemCountedCache::CleanExpiredDeviceTensors(size_t current_idx) {
-  KernelTensorPtrList expired_kernel_tensors;
   for (auto it = device_cache_.begin(); it != device_cache_.end();) {
     if (it->next_use_idx > current_idx) {
       break;
     }
-
     if ((it->next_use_idx == current_idx && it->need_free) || it->next_use_idx < current_idx) {
       MS_LOG(ERROR) << "Clean expired data: " << it->kernel_tensor;
-      (void)expired_kernel_tensors.emplace_back(it->kernel_tensor);
       it = device_cache_.erase(it);
     } else {
       ++it;
     }
-  }
-  if (!expired_kernel_tensors.empty()) {
-    MemUseAnalyzer::GetInstance().FreeKernelTensors(expired_kernel_tensors);
   }
 }
 
