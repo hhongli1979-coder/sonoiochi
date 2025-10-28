@@ -31,11 +31,11 @@ namespace mindspore {
 class PyCommon : public testing::Test {
  protected:
   virtual void SetUp() {
-    m_ = pybind11::module::import("mindspore");
+    // m_ = pybind11::module::import("mindspore");
   }
 
   virtual void TearDown() { 
-    m_.release();
+    // m_.release();
     GlobalMockObject::verify(); 
   }
 
@@ -57,8 +57,8 @@ class PyCommon : public testing::Test {
     return tensor_module_.attr("Tensor")(tensor_obj);
   }
 
- protected:
-  pybind11::module m_;
+//  protected:
+  // pybind11::module m_;
   // inline static pybind11::module tensor_module_;
   // inline static std::unique_ptr<pybind11::scoped_interpreter> guard_;
 };
