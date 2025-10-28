@@ -15,8 +15,6 @@
  */
 #include "gtest/gtest.h"
 #include "pybind_api/resource/manager.h"
-#include "pybind11/embed.h"
-#include "pybind11/pybind11.h"
 
 extern "C" {
 void common_log_init(void);
@@ -26,7 +24,6 @@ __attribute__((section(".init_array"), used)) static auto *init = common_log_ini
 
 GTEST_API_ int main(int argc, char **argv) {
   testing::InitGoogleTest(&argc, argv);
-  pybind11::scoped_interpreter guard{};
   int ret = RUN_ALL_TESTS();
   mindspore::ClearResAtexit();
   return ret;
