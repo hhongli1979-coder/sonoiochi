@@ -56,7 +56,7 @@
 #ifdef ENABLE_DUMP_IR
 #include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #endif
-#include "tools/data_dump/debugger/proto_exporter.cc"
+#include "tools/data_dump/debugger/proto_exporter.h"
 #include "include/utils/callback.h"
 
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
