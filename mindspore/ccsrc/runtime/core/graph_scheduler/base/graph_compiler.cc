@@ -818,40 +818,31 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
 #endif
 
 #ifdef ENABLE_DEBUGGER
-  constexpr char kGetInstance[] = "GetInstance";
-  static auto GetInstance_callback =
-    callback::CommonCallback::GetInstance().GetCallback<std::shared_ptr<Debugger>>(kGetInstance);
-  if (!GetInstance_callback) {
-    MS_LOG(WARNING) << "Failed to get GetInstance, data dump function may not work.";
+  // Dump graph for GPU mindRT if dump is enabled.
+  constexpr char kDumpInGraphCompiler[] = "DumpInGraphCompiler";
+  static auto DumpInGraphCompiler_callback =
+    callback::CommonCallback::GetInstance().GetCallback<void, const KernelGraphPtr &>(kDumpInGraphCompiler);
+  if (!DumpInGraphCompiler_callback) {
+    MS_LOG(WARNING) << "Failed to get DumpInGraphCompiler, data dump function may not work.";
   } else {
-    auto debugger = GetInstance_callback();
-    MS_EXCEPTION_IF_NULL(debugger);
-    // Dump graph for GPU mindRT if dump is enabled.
-    constexpr char kDumpInGraphCompiler[] = "DumpInGraphCompiler";
-    static auto DumpInGraphCompiler_callback =
-      callback::CommonCallback::GetInstance().GetCallback<void, const KernelGraphPtr &>(kDumpInGraphCompiler);
-    if (!DumpInGraphCompiler_callback) {
-      MS_LOG(WARNING) << "Failed to get DumpInGraphCompiler, data dump function may not work.";
+    DumpInGraphCompiler_callback(graph);
+    bool enabled = false;
+    constexpr char kDebuggerBackendEnabled[] = "DebuggerBackendEnabled";
+    static auto DebuggerBackendEnabled_callback =
+      callback::CommonCallback::GetInstance().GetCallback<bool>(kDebuggerBackendEnabled);
+    if (DebuggerBackendEnabled_callback) {
+      enabled = DebuggerBackendEnabled_callback();
     } else {
-      DumpInGraphCompiler_callback(graph);
-      bool enabled = false;
-      constexpr char kDebuggerBackendEnabled[] = "DebuggerBackendEnabled";
-      static auto DebuggerBackendEnabled_callback =
-        callback::CommonCallback::GetInstance().GetCallback<bool>(kDebuggerBackendEnabled);
-      if (DebuggerBackendEnabled_callback) {
-        enabled = DebuggerBackendEnabled_callback();
+      MS_LOG(WARNING) << "Failed to get DebuggerBackendEnabled, data dump function may not work.";
+    }
+    if (enabled) {
+      constexpr char kLoadGraphs[] = "DebuggerLoadGraphs";
+      static auto LoadGraphs_callback =
+        callback::CommonCallback::GetInstance().GetCallback<void, const KernelGraphPtr &>(kLoadGraphs);
+      if (LoadGraphs_callback) {
+        LoadGraphs_callback(graph);
       } else {
-        MS_LOG(WARNING) << "Failed to get DebuggerBackendEnabled, data dump function may not work.";
-      }
-      if (debugger && enabled) {
-        constexpr char kLoadGraphs[] = "LoadGraphs";
-        static auto LoadGraphs_callback =
-          callback::CommonCallback::GetInstance().GetCallback<void, const KernelGraphPtr &>(kLoadGraphs);
-        if (LoadGraphs_callback) {
-          LoadGraphs_callback(graph);
-        } else {
-          MS_LOG(WARNING) << "Failed to get LoadGraphs, data dump function may not work.";
-        }
+        MS_LOG(WARNING) << "Failed to get DebuggerLoadGraphs, data dump function may not work.";
       }
     }
   }

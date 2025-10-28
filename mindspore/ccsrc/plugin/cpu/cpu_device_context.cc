@@ -231,12 +231,12 @@ void CPUDeviceContext::Initialize() {
   if (ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
     // Dump json config file if dump is enabled.
     uint32_t rank_id = 0;
-    constexpr char kParse[] = "Parse";
+    constexpr char kParse[] = "DumpJsonParserParse";
     static auto Parse_callback = callback::CommonCallback::GetInstance().GetCallback<void>(kParse);
     if (Parse_callback) {
       Parse_callback();
     } else {
-      MS_LOG(WARNING) << "Failed to get Parse, data dump function may not work.";
+      MS_LOG(WARNING) << "Failed to get DumpJsonParserParse, data dump function may not work.";
     }
     constexpr char kCopyDumpJsonToDir[] = "CopyDumpJsonToDir";
     static auto CopyDumpJsonToDir_callback =

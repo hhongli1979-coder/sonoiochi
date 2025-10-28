@@ -59,9 +59,6 @@
 #endif
 
 #include "include/utils/callback.h"
-#include "tools/summary/summary.h"
-#include "tools/data_dump/dump_json_parser.h"
-#include "tools/data_dump/e2e_dump.h"
 
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
@@ -263,12 +260,12 @@ void SessionBasic::DumpGraphs(const std::vector<KernelGraphPtr> &graphs) const {
   MS_EXCEPTION_IF_NULL(context_ptr);
   bool save_graphs = context_ptr->CanDump(kIntroductory);
 
-  constexpr char kParse[] = "Parse";
+  constexpr char kParse[] = "DumpJsonParserParse";
   static auto Parse_callback = callback::CommonCallback::GetInstance().GetCallback<void>(kParse);
   if (Parse_callback) {
     Parse_callback();
   } else {
-    MS_LOG(WARNING) << "Failed to get Parse, data dump function may not work.";
+    MS_LOG(WARNING) << "Failed to get DumpJsonParserParse, data dump function may not work.";
   }
 
   constexpr char ke2e_dump_enabled[] = "E2eDumpEnabled";

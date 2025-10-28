@@ -197,13 +197,13 @@ class TOOLS_EXPORT DumpJsonParser {
                                    std::string *unsupported_items);
 };
 bool InputNeedDump();
-void Parse();
+void DumpJsonParserParse();
 void CopyDumpJsonToDir(uint32_t);
 void CopyMSCfgJsonToDir(uint32_t);
 bool E2eDumpEnabled();
 bool AsyncDumpEnabled();
 std::string DumpJsonParserPath();
-void Finalize();
+void DumpJsonParserFinalize();
 void UpdateNeedDumpKernels(const session::KernelGraph &);
 bool DumpJsonParserDumpToFile(const std::string &, const void *, size_t, const ShapeVector &, TypeId);
 }  // namespace mindspore

@@ -1163,14 +1163,14 @@ void DumpJsonParser::UpdateNeedDumpKernels(const session::KernelGraph &kernel_gr
 
 bool DumpJsonParser::IsDeviceStatHighPrecisionMode() const { return device_stat_precision_mode_ == kHighPrecision; }
 
-void Parse() { DumpJsonParser::GetInstance().Parse(); }
+void DumpJsonParserParse() { DumpJsonParser::GetInstance().Parse(); }
 bool AsyncDumpEnabled() { return DumpJsonParser::GetInstance().async_dump_enabled(); }
 bool E2eDumpEnabled() { return DumpJsonParser::GetInstance().e2e_dump_enabled(); }
 std::string DumpJsonParserPath() { return DumpJsonParser::GetInstance().path(); }
 bool InputNeedDump() { return DumpJsonParser::GetInstance().InputNeedDump(); }
 void CopyDumpJsonToDir(uint32_t rank_id) { return DumpJsonParser::GetInstance().CopyDumpJsonToDir(rank_id); }
 void CopyMSCfgJsonToDir(uint32_t rank_id) { return DumpJsonParser::GetInstance().CopyMSCfgJsonToDir(rank_id); }
-void Finalize() { return DumpJsonParser::GetInstance().Finalize(); }
+void DumpJsonParserFinalize() { return DumpJsonParser::GetInstance().Finalize(); }
 void UpdateNeedDumpKernels(const session::KernelGraph &kernel_graph) {
   return DumpJsonParser::GetInstance().UpdateNeedDumpKernels(kernel_graph);
 }

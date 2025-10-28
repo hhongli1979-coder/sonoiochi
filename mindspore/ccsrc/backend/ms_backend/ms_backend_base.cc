@@ -61,9 +61,6 @@
 #include "utils/ms_utils.h"
 #include "utils/info.h"
 #include "utils/trace_info.h"
-#ifdef ENABLE_DEBUGGER
-#include "tools/data_dump/debugger/debugger.h"
-#endif
 #include "tools/profiler/profiling.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/ps_context.h"
@@ -1695,24 +1692,15 @@ void MSBackendBase::CreateTensorArgs(const VectorRef &args, const GraphCompilerI
 
 #ifdef ENABLE_DEBUGGER
 void MSBackendBase::SetDebuggerInit() const {
-  constexpr char kGetInstance[] = "GetInstance";
-  static auto GetInstance_callback =
-    callback::CommonCallback::GetInstance().GetCallback<std::shared_ptr<Debugger>>(kGetInstance);
-  if (!GetInstance_callback) {
-    MS_LOG(WARNING) << "Failed to get GetInstance, data dump function may not work.";
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  constexpr char kInit[] = "DebuggerInit";
+  static auto Init_callback =
+    callback::CommonCallback::GetInstance().GetCallback<void, const uint32_t, const std::string &>(kInit);
+  if (Init_callback) {
+    Init_callback(device_id_, ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
   } else {
-    auto debugger_ = GetInstance_callback();
-    auto ms_context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(ms_context);
-    MS_EXCEPTION_IF_NULL(debugger_);
-    constexpr char kInit[] = "Init";
-    static auto Init_callback =
-      callback::CommonCallback::GetInstance().GetCallback<void, const uint32_t, const std::string &>(kInit);
-    if (Init_callback) {
-      Init_callback(device_id_, ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
-    } else {
-      MS_LOG(WARNING) << "Failed to get Init, data dump function may not work.";
-    }
+    MS_LOG(WARNING) << "Failed to get DebuggerInit, data dump function may not work.";
   }
 }
 #endif

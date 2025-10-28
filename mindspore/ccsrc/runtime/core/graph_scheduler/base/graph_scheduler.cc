@@ -765,12 +765,12 @@ void GraphScheduler::BuildAndScheduleGlobalActor() {
   // Create and schedule debug actor.
   // debugger_actor_need is true for CPU when e2e dump is enabled and for Ascend and GPU is true when debugger or dump
   // is enabled.
-  constexpr char kParse[] = "Parse";
+  constexpr char kParse[] = "DumpJsonParserParse";
   static auto Parse_callback = callback::CommonCallback::GetInstance().GetCallback<void>(kParse);
   if (Parse_callback) {
     Parse_callback();
   } else {
-    MS_LOG(WARNING) << "Failed to get Parse, data dump function may not work.";
+    MS_LOG(WARNING) << "Failed to get DumpJsonParserParse, data dump function may not work.";
   }
   constexpr char ke2e_dump_enabled[] = "E2eDumpEnabled";
   static auto e2e_dump_enabled_callback = callback::CommonCallback::GetInstance().GetCallback<bool>(ke2e_dump_enabled);
@@ -781,22 +781,13 @@ void GraphScheduler::BuildAndScheduleGlobalActor() {
     MS_LOG(WARNING) << "Failed to get e2e_dump_enabled, data dump function may not work.";
   }
 #ifdef ENABLE_DEBUGGER
-  constexpr char kGetInstance[] = "GetInstance";
-  static auto GetInstance_callback =
-    callback::CommonCallback::GetInstance().GetCallback<std::shared_ptr<Debugger>>(kGetInstance);
-  if (!GetInstance_callback) {
-    MS_LOG(WARNING) << "Failed to get GetInstance, data dump function may not work.";
+  constexpr char kDebuggerBackendEnabled[] = "DebuggerBackendEnabled";
+  static auto DebuggerBackendEnabled_callback =
+    callback::CommonCallback::GetInstance().GetCallback<bool>(kDebuggerBackendEnabled);
+  if (DebuggerBackendEnabled_callback) {
+    debugger_actor_need = true;
   } else {
-    auto debugger = GetInstance_callback();
-    MS_EXCEPTION_IF_NULL(debugger);
-    constexpr char kDebuggerBackendEnabled[] = "DebuggerBackendEnabled";
-    static auto DebuggerBackendEnabled_callback =
-      callback::CommonCallback::GetInstance().GetCallback<bool>(kDebuggerBackendEnabled);
-    if (DebuggerBackendEnabled_callback) {
-      debugger_actor_need = true;
-    } else {
-      MS_LOG(WARNING) << "Failed to get DebuggerBackendEnabled, data dump function may not work.";
-    }
+    MS_LOG(WARNING) << "Failed to get DebuggerBackendEnabled, data dump function may not work.";
   }
 #endif
   // if silent check is enabled, create debugger actor for CheckSum

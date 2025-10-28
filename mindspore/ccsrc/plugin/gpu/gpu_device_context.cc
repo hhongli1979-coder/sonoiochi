@@ -133,12 +133,12 @@ void GPUDeviceContext::Initialize() {
   }
 
   MS_LOG(INFO) << "Set rank id " << rank_id << " for dumping.";
-  constexpr char kParse[] = "Parse";
+  constexpr char kParse[] = "DumpJsonParserParse";
   static auto Parse_callback = callback::CommonCallback::GetInstance().GetCallback<void>(kParse);
   if (Parse_callback) {
     Parse_callback();
   } else {
-    MS_LOG(WARNING) << "Failed to get Parsex, data dump function may not work.";
+    MS_LOG(WARNING) << "Failed to get DumpJsonParserParse, data dump function may not work.";
   }
   constexpr char kCopyDumpJsonToDir[] = "CopyDumpJsonToDir";
   static auto CopyDumpJsonToDir_callback =

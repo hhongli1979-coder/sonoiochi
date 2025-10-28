@@ -45,8 +45,6 @@
 #include "frontend/ir/tensor_py.h"
 #include "include/runtime/memory/mem_pool/mem_tracker.h"
 #ifdef ENABLE_DEBUGGER
-#include "tools/data_dump/debugger/debugger.h"
-#include "tools/data_dump/dump_json_parser.h"
 #include "ir/device_type.h"
 #endif
 #include "runtime/pipeline/pipeline.h"

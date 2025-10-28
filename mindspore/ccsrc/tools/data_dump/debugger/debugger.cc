@@ -579,14 +579,30 @@ bool Debugger::TensorExistsInCurrent(const std::string &tensor_name) {
   }
   return false;
 }
-std::shared_ptr<Debugger> GetInstance() { return Debugger::GetInstance(); }
-void Reset() { Debugger::GetInstance()->Reset(); }
-void Init(const uint32_t device_id, const std::string &device_target) {
-  Debugger::GetInstance()->Init(device_id, device_target);
+
+void DebuggerReset() {
+  auto debugger = Debugger::GetInstance();
+  MS_EXCEPTION_IF_NULL(debugger);
+  debugger->Reset();
+}
+void DebuggerInit(const uint32_t device_id, const std::string &device_target) {
+  auto debugger_ = Debugger::GetInstance();
+  MS_EXCEPTION_IF_NULL(debugger_);
+  debugger_->Init(device_id, device_target);
 }
 void DumpInGraphCompiler(const KernelGraphPtr &kernel_graph) {
-  Debugger::GetInstance()->DumpInGraphCompiler(kernel_graph);
+  auto debugger = Debugger::GetInstance();
+  MS_EXCEPTION_IF_NULL(debugger);
+  debugger->DumpInGraphCompiler(kernel_graph);
 }
-bool DebuggerBackendEnabled() { return Debugger::GetInstance()->DebuggerBackendEnabled(); }
-void LoadGraphs(const KernelGraphPtr &graph_ptr) { Debugger::GetInstance()->LoadGraphs(graph_ptr); }
+bool DebuggerBackendEnabled() {
+  auto debugger = Debugger::GetInstance();
+  MS_EXCEPTION_IF_NULL(debugger);
+  return debugger->DebuggerBackendEnabled();
+}
+void DebuggerLoadGraphs(const KernelGraphPtr &graph_ptr) {
+  auto debugger = Debugger::GetInstance();
+  MS_EXCEPTION_IF_NULL(debugger);
+  debugger->LoadGraphs(graph_ptr);
+}
 }  // namespace mindspore

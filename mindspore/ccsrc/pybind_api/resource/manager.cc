@@ -173,21 +173,12 @@ void ClearResPart2() {
   abstract::AnalysisSchedule::GetInstance().Stop();
   MS_LOG(INFO) << "End clear AnalysisSchedule...";
 #ifdef ENABLE_DEBUGGER
-  constexpr char kGetInstance[] = "GetInstance";
-  static auto GetInstance_callback =
-    callback::CommonCallback::GetInstance().GetCallback<std::shared_ptr<Debugger>>(kGetInstance);
-  if (!GetInstance_callback) {
-    MS_LOG(WARNING) << "Failed to get GetInstance, data dump function may not work.";
+  constexpr char kReset[] = "DebuggerReset";
+  static auto Reset_callback = callback::CommonCallback::GetInstance().GetCallback<void>(kReset);
+  if (Reset_callback) {
+    Reset_callback();
   } else {
-    auto debugger = GetInstance_callback();
-    MS_EXCEPTION_IF_NULL(debugger);
-    constexpr char kReset[] = "Reset";
-    static auto Reset_callback = callback::CommonCallback::GetInstance().GetCallback<void>(kReset);
-    if (Reset_callback) {
-      Reset_callback();
-    } else {
-      MS_LOG(WARNING) << "Failed to get Reset, data dump function may not work.";
-    }
+    MS_LOG(WARNING) << "Failed to get DebuggerReset, data dump function may not work.";
   }
 #endif
   pipeline::CleanCache();
@@ -242,12 +233,12 @@ void ClearSingleton() {
   session::SessionFactory::Get().Clear();
   ExecuteOrderTracker::GetInstance().Clear();
   OpPrimPyRegister::GetInstance().Clear();
-  constexpr char kFinalize[] = "Finalize";
+  constexpr char kFinalize[] = "DumpJsonParserFinalize";
   static auto Finalize_callback = callback::CommonCallback::GetInstance().GetCallback<void>(kFinalize);
   if (Finalize_callback) {
     Finalize_callback();
   } else {
-    MS_LOG(WARNING) << "Failed to get Finalize, data dump function may not work.";
+    MS_LOG(WARNING) << "Failed to get DumpJsonParserFinalize, data dump function may not work.";
   }
   CommManager::Clear();
   runtime::KernelCache::GetInstance().ClearBuffers();

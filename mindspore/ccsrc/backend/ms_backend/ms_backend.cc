@@ -42,9 +42,6 @@
 #include "runtime/core/graph_scheduler/base/graph_adapter.h"
 #include "runtime/core/actors/base/actor_common.h"
 #include "pybind_api/gil_scoped_long_running.h"
-#ifdef ENABLE_DEBUGGER
-#include "tools/data_dump/debugger/debugger.h"
-#endif
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/ps_context.h"
 #endif

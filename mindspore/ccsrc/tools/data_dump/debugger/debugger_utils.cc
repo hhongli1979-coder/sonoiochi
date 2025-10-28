@@ -27,7 +27,7 @@
 #include "tools/data_dump/overflow_counter.h"
 #include "tools/dump/utils.h"
 #include "tools/data_dump/utils.h"
-#include "include/backend/debug/data_dump/dump_utils.h"
+#include "tools/data_dump/dump_utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "tools/data_dump/common/csv_writer.h"
 #include "tools/data_dump/dump_json_parser.h"
