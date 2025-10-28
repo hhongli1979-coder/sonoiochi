@@ -40,13 +40,9 @@
 #include "mindspore/ccsrc/utils/ir_dump/dump_proto.h"
 #include "include/utils/parallel_context.h"
 #include "include/utils/callback.h"
-#ifdef ENABLE_DEBUGGER
-#include "tools/data_dump/debugger/debugger.h"
-#endif
 #ifdef ENABLE_DUMP_IR
 #include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
 #endif
-#include "tools/data_dump/dump_json_parser.h"
 #include "include/backend/optimizer/graph_optimizer.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/ps_context.h"

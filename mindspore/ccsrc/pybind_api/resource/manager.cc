@@ -64,10 +64,6 @@
 #include "include/runtime/hardware_abstract/data_queue/data_queue_mgr.h"
 #include "frontend/jit/ps/pass_config.h"
 
-#include "tools/data_dump/dump_json_parser.h"
-#ifdef ENABLE_DEBUGGER
-#include "tools/data_dump/debugger/debugger.h"
-#endif
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/cluster/cluster_context.h"
 #endif

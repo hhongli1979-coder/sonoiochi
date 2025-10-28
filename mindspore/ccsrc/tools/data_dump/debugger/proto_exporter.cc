@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "tools/data_dump/debugger/proto_exporter.h"
+#include "tools/data_dump/debugger/debugger_proto_exporter.h"
 
 #include <fstream>
 #include <map>

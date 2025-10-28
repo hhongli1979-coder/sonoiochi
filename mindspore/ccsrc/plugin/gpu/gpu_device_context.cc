@@ -53,10 +53,7 @@
 #include "backend/common/pass_manager/dynamic_shape_helper.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
 #include "include/utils/comm_manager.h"
-#ifdef ENABLE_DEBUGGER
-#include "tools/data_dump/debugger/debugger.h"
-#endif
-#include "tools/data_dump/dump_json_parser.h"
+
 #include "backend/common/pass/optimize_updatestate.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "backend/common/expander/fallback/expander_fallback.h"

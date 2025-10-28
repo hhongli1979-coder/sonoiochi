@@ -39,7 +39,7 @@
 #ifdef ENABLE_DEBUGGER
 #include "tools/data_dump/debugger/proto_exporter.h"
 #endif
-#include "include/backend/debug/debugger/proto_exporter.h"
+#include "tools/data_dump/debugger/proto_exporter.h"
 #include "tools/data_dump/debugger/debugger_utils.h"
 #include "tools/data_dump/debug_services.h"
 #include "tools/dump/utils.h"

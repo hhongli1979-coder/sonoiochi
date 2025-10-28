@@ -23,7 +23,7 @@
 #include "tools/data_dump/dump_json_parser.h"
 #include "tools/data_dump/e2e_dump.h"
 #include "tools/data_dump/dump_utils.h"
-#include "include/backend/debug/debugger/proto_exporter.h"
+#include "tools/data_dump/debugger/proto_exporter.h"
 #include "tools/data_dump/debugger/debugger.h"
 namespace mindspore {
 namespace tools {

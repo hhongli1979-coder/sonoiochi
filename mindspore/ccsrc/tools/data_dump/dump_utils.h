@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_MINDSPORE_CCSRC_DEBUG_DATA_DUMP_DUMP_UTILS_H_
-#define MINDSPORE_MINDSPORE_CCSRC_DEBUG_DATA_DUMP_DUMP_UTILS_H_
+#ifndef MINDSPORE_MINDSPORE_CCSRC_TOOLS_DATA_DUMP_DUMP_UTILS_H_
+#define MINDSPORE_MINDSPORE_CCSRC_TOOLS_DATA_DUMP_DUMP_UTILS_H_
 
 #include <map>
 #include <vector>
@@ -106,4 +106,4 @@ mindspore::tensor::TensorPtr ExtractContiguousTensor(const tensor::TensorPtr &or
 TOOLS_EXPORT void DumpToFile(const std::string &file_name, const std::string &dump_str);
 }  // namespace mindspore
 
-#endif  // MINDSPORE_MINDSPORE_CCSRC_DEBUG_DATA_DUMP_DUMP_UTILS_H_
+#endif  // MINDSPORE_MINDSPORE_CCSRC_TOOLS_DATA_DUMP_DUMP_UTILS_H_

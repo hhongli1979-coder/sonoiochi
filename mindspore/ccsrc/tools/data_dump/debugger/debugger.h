@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_DEBUG_DEBUGGER_DEBUGGER_H_
-#define MINDSPORE_CCSRC_DEBUG_DEBUGGER_DEBUGGER_H_
+#ifndef MINDSPORE_CCSRC_TOOLS_DATA_DUMP_DEBUGGER_DEBUGGER_H_
+#define MINDSPORE_CCSRC_TOOLS_DATA_DUMP_DEBUGGER_DEBUGGER_H_
 
 #include <list>
 #include <memory>
@@ -186,4 +186,4 @@ TOOLS_EXPORT void DumpInGraphCompiler(const KernelGraphPtr &);
 TOOLS_EXPORT bool DebuggerBackendEnabled();
 TOOLS_EXPORT void DebuggerLoadGraphs(const KernelGraphPtr &);
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_DEBUG_DEBUGGER_DEBUGGER_H_
+#endif  // MINDSPORE_CCSRC_TOOLS_DATA_DUMP_DEBUGGER_DEBUGGER_H_

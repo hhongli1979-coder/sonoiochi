@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_MINDSPORE_CCSRC_DEBUG_DATA_DUMP_TENSOR_STAT_DUMP_H_
-#define MINDSPORE_MINDSPORE_CCSRC_DEBUG_DATA_DUMP_TENSOR_STAT_DUMP_H_
+#ifndef MINDSPORE_MINDSPORE_CCSRC_TOOLS_DATA_DUMP_TENSOR_STAT_DUMP_H_
+#define MINDSPORE_MINDSPORE_CCSRC_TOOLS_DATA_DUMP_TENSOR_STAT_DUMP_H_
 
 #include <memory>
 #include <string>
@@ -49,4 +49,4 @@ class TOOLS_EXPORT TensorStatDump {
   mindspore::TypeId data_type_{mindspore::TypeId::kTypeUnknown};
 };
 }  // namespace mindspore
-#endif  // MINDSPORE_MINDSPORE_CCSRC_DEBUG_DATA_DUMP_TENSOR_STAT_DUMP_H_
+#endif  // MINDSPORE_MINDSPORE_CCSRC_TOOLS_DATA_DUMP_TENSOR_STAT_DUMP_H_

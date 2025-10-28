@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_MINDSPORE_CCSRC_DEBUG_DUMP_JSON_PARSER_H_
-#define MINDSPORE_MINDSPORE_CCSRC_DEBUG_DUMP_JSON_PARSER_H_
+#ifndef MINDSPORE_MINDSPORE_CCSRC_TOOLS_DATA_DUMP_DUMP_JSON_PARSER_H_
+#define MINDSPORE_MINDSPORE_CCSRC_TOOLS_DATA_DUMP_DUMP_JSON_PARSER_H_
 
 #include <string>
 #include <map>
@@ -207,4 +207,4 @@ void DumpJsonParserFinalize();
 void UpdateNeedDumpKernels(const session::KernelGraph &);
 bool DumpJsonParserDumpToFile(const std::string &, const void *, size_t, const ShapeVector &, TypeId);
 }  // namespace mindspore
-#endif  // MINDSPORE_MINDSPORE_CCSRC_DEBUG_DUMP_JSON_PARSER_H_
+#endif  // MINDSPORE_MINDSPORE_CCSRC_TOOLS_DATA_DUMP_DUMP_JSON_PARSER_H_

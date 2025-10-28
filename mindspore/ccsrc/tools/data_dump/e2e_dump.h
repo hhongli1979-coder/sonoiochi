@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_MINDSPORE_CCSRC_DEBUG_DATA_DUMP_E_2_E_DUMP_H_
-#define MINDSPORE_MINDSPORE_CCSRC_DEBUG_DATA_DUMP_E_2_E_DUMP_H_
+#ifndef MINDSPORE_MINDSPORE_CCSRC_TOOLS_DATA_DUMP_E_2_E_DUMP_H_
+#define MINDSPORE_MINDSPORE_CCSRC_TOOLS_DATA_DUMP_E_2_E_DUMP_H_
 
 #include <dirent.h>
 #include <map>
@@ -98,4 +98,4 @@ class TOOLS_EXPORT E2eDump {
   inline static unsigned int starting_graph_id = INT32_MAX;
 };
 }  // namespace mindspore
-#endif  // MINDSPORE_MINDSPORE_CCSRC_DEBUG_DATA_DUMP_E_2_E_DUMP_UTIL_H_
+#endif  // MINDSPORE_MINDSPORE_CCSRC_TOOLS_DATA_DUMP_E_2_E_DUMP_H_

@@ -62,10 +62,6 @@
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
 #include "include/backend/distributed/cluster/topology/compute_graph_node.h"
 #endif
-#include "tools/data_dump/dump_json_parser.h"
-#ifdef ENABLE_DEBUGGER
-#include "tools/data_dump/debugger/debugger.h"
-#endif
 #include "tools/profiler/profiling.h"
 #include "include/utils/common.h"
 #include "include/backend/distributed/collective/collective_manager.h"
