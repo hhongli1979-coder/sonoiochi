@@ -418,6 +418,8 @@ bool AscendTdtQueue::AssembleTensor2AclDataset(const std::vector<DataQueueItem> 
 
     MS_LOG(DEBUG) << "TDT data type is TDT_TENSOR, tensor type is " << acl_type << ", tensor shape is " << shape_str
                   << ", data length is " << data_size << ".";
+    MS_VLOG(70001) << "TDT data type is TDT_TENSOR, tensor type is " << acl_type << ", tensor shape is " << shape_str
+                  << ", data length is " << data_size << ".";
   }
 
   return true;

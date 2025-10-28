@@ -245,7 +245,7 @@ Status DataQueueOp::WaitForAscendQueue(size_t batch_data_len) {
   return Status::OK();
 }
 
-Status DataQueueOp::SendDataToAscend() {
+Status DataQueueOp::SendDataToAscend() {  // FIXME(fanrui)
   MS_LOG(INFO) << "Device queue, sending data to Ascend.";
   uint64_t batch_start_time = 0;
   uint64_t end_time = 0;
@@ -335,6 +335,7 @@ Status DataQueueOp::SendDataToAscend() {
       batch_record_start = ProfilingTime::GetCurMilliSecond();
       send_batch++;
       MS_LOG(INFO) << "Have sent " << send_batch << " batch(es) to device, channel name: " << channel_name_;
+      MS_VLOG(70002) << "Have sent " << send_batch << " batch(es) to device, channel name: " << channel_name_;
 #ifdef ENABLE_DUMP_IR
       RETURN_IF_NOT_OK(md_channel_info_->RecordBatchQueue(ChildOpConnectorSize()));
       RETURN_IF_NOT_OK(md_channel_info_->RecordPreprocessBatch(send_batch));
@@ -447,7 +448,7 @@ void DataQueueOp::LimitSendingBatches(int64_t send_batch, int64_t *sending_num,
   }
 }
 
-Status DataQueueOp::SendRowToTdt(TensorRow *curr_row, bool is_profiling_enable, int32_t *tdt_cost) {
+Status DataQueueOp::SendRowToTdt(TensorRow *curr_row, bool is_profiling_enable, int32_t *tdt_cost) {  // FIXME(xxx)
   std::vector<device::DataQueueItem> items = ConvertTensorRowToDataQueueItem(*curr_row);
   double start_time = 0;
   if (is_profiling_enable) {

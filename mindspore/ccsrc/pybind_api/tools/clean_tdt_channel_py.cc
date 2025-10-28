@@ -33,7 +33,7 @@ int CleanTdtChannel() {
   auto ret = device_ctx->GetKernelExecutor()->CleanTdtChannel();
   if (common::GetEnv("SYNC_CLEAN_CHANNEL") == "1") {
     device::DeviceContextManager::GetInstance().SyncAllStreams();
-  }
+  } else if (common::GetEnv("SYNC_CLEAN_CHANNEL") == "1") {
   return ret;
 }
 }  // namespace
