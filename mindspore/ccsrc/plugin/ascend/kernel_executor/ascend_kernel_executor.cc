@@ -23,6 +23,7 @@
 #include "include/common/utils/parallel_context.h"
 #include "include/runtime/hardware_abstract/kernel_base/kernel.h"
 #include "ir/graph_utils.h"
+#include "tools/error_handler/error_handler.h"
 #include "tools/profiler/profiler.h"
 #include "include/common/utils/utils.h"
 #include "mindapi/base/type_id.h"
@@ -1414,10 +1415,15 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vecto
     }
   }
   // for PyNative and KBK Sync Run mode
-  if (MS_UNLIKELY(mindspore::runtime::RuntimeConf::GetInstance()->launch_blocking())) {
+  if (MS_UNLIKELY(mindspore::runtime::RuntimeConf::GetInstance()->launch_blocking()) ||
+      (tools::ErrorHandler::GetInstance().IsNeedSyncGetNext() && common::AnfAlgo::IsGetNextNode(kernel))) {
+    MS_VLOG(70001) << "Sync op " << kernel->fullname_with_scope();
     if (!AscendStreamMng::GetInstance().SyncStream(stream)) {
       MS_LOG_WITH_NODE(EXCEPTION, kernel)
         << "Sync run failed, detail: " << CALL_ASCEND_API(aclGetRecentErrMsg) << trace::DumpSourceLines(kernel);
+    }
+    if (tools::ErrorHandler::GetInstance().IsNeedSyncGetNext()) {
+      tools::ErrorHandler::GetInstance().SetNeedSyncGetNext(false);
     }
   }
   PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunch,

@@ -313,6 +313,8 @@ bool IsSnapshotValid() {
   return tools::SnapshotMgr::GetInstance(device_name)->IsSnapshotValid();
 }
 
+void SetNeedSyncGetNext(bool val) { tools::ErrorHandler::GetInstance().SetNeedSyncGetNext(val); }
+
 std::map<std::string, py::object> GetSnapshotParams() {
   const auto &device_name = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   auto snapshot_mgr = tools::SnapshotMgr::GetInstance(device_name);
@@ -380,6 +382,8 @@ void RegTFT(py::module *m) {
                "Return true when snapshot is valid, otherwise false.");
   (void)m->def("_clear_snapshot_saving_flag", &mindspore::ClearSnapshotSavingFlag, "Clear snapshot saving flag.");
   (void)m->def("_get_snapshot_params", &mindspore::GetSnapshotParams, "Get parameters from snapshot");
+  (void)m->def("_set_need_sync_get_next", &mindspore::SetNeedSyncGetNext, "Set whether need sync get-next operation",
+               py::arg("value"));
   (void)m->def("tft_register_config", &RegisterConfig, "Register all configs.");
 }
 }  // namespace mindspore

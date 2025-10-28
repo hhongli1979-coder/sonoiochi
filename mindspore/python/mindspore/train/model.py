@@ -54,7 +54,7 @@ from mindspore.train import amp
 from mindspore._c_expression import _framework_profiler_step_start, _framework_profiler_step_end
 from mindspore._c_expression import _get_optimzer_timestamps
 from mindspore._c_expression import clean_tdt_channel, _clean_rootinfo, check_is_arf, set_is_arf
-from mindspore._c_expression import _get_snapshot_params, _is_snapshot_valid
+from mindspore._c_expression import _get_snapshot_params, _is_snapshot_valid, _set_need_sync_get_next
 
 from mindspore.parallel._utils import _init_auto_parallel_context, _clear_auto_parallel_context
 from .serialization import load_param_into_net
@@ -268,6 +268,7 @@ def _handle_tft(func):
                 except RuntimeError as e:
                     if tre_env and 'TREError' in str(e):
                         _, resume_step = _handle_training_result_error(self, obj)
+                        _set_need_sync_get_next(True)
                         repair_step = int(resume_step.asnumpy())
                         _update_ckpt_callback_info(repair_step, **kwargs)
                         logger.warning(f'Resume training after TREError from step {repair_step}.')
