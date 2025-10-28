@@ -4688,12 +4688,20 @@ py::object Parser::GetStreamIdFromMsJitStreamCtx(const FunctionBlockPtr &block, 
   if (args.size() != 1) {
     MS_LOG(EXCEPTION) << "Only supports a stream in the with statement.";
   }
-  std::string stream_name = py::cast<std::string>(python_adapter::GetPyObjAttr(args[0], "id"));
-  py::object stream_obj_id = ast_->CallParserObjMethod(PYTHON_MOD_GET_MS_JIT_STREAM_OBJ_ID, stream_name);
-  if (!stream_obj_id.is_none()) {
-    return stream_obj_id;
+  auto arg0_type = AstSubType(py::cast<int32_t>(ast_->CallParseModFunction(PYTHON_PARSE_GET_AST_TYPE, args[0])));
+  MS_LOG(DEBUG) << "arg0_type:" << arg0_type;
+  py::object stream_obj_id = py::none();
+  if (arg0_type == AST_SUB_TYPE_NAME) {
+    std::string stream_name = py::cast<std::string>(python_adapter::GetPyObjAttr(args[0], "id"));
+    stream_obj_id = ast_->CallParserObjMethod(PYTHON_MOD_GET_MS_JIT_STREAM_OBJ_ID, stream_name);
+  } else if (arg0_type == AST_SUB_TYPE_ATTRIBUTE) {
+    // with StreamCtx(self.s1):
+    auto arg0_attr_name = py::cast<std::string>(python_adapter::GetPyObjAttr(args[0], "attr"));
+    MS_LOG(DEBUG) << "arg0_attr_name:" << arg0_attr_name;
+    stream_obj_id =
+      ast_->CallParseModFunction(PYTHON_PARSE_GET_STREAM_ID_FROM_CLASS_MEMBER, ast()->obj(), arg0_attr_name);
   }
-  return py::none();
+  return stream_obj_id;
 }
 
 std::vector<int64_t> Parser::ParseStreamLimitCtx(const FunctionBlockPtr &block, const py::object &context_expr_obj) {
