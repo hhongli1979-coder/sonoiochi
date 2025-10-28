@@ -723,3 +723,39 @@ def test_with_stream_with_morph():
     except FileNotFoundError:
         pass
     assert len(stream_id_num) == 1
+
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_my_ms_jit_stream_ctx_self():
+    """
+    Feature: Support with stream.
+    Description: Support with stream.
+    Expectation: Run success.
+    """
+
+    class MyMsJitStreamCtxNet(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.s5 = Stream()
+
+        def construct(self, x):
+            y = x * 2
+            with MyMsJitStreamCtx(self.s5):
+                z = a + b + x
+            return z - y
+
+    save_path = "./test_my_ms_jit_stream_ctx_self"
+    os.environ['MS_DEV_DUMP_IR_PASSES'] = 'validate'
+    ms.set_context(jit_config={"jit_level": "O0"}, save_graphs=True, save_graphs_path=save_path)
+    net = MyMsJitStreamCtxNet()
+    x = Tensor(np.ones([3, 3]), ms.float32)
+    out = net(x)
+    os.unsetenv('MS_DEV_DUMP_IR_PASSES')
+    assert (out.asnumpy() == x.asnumpy()).all()
+    content = read_file(save_path)
+    stream_id_num = re.findall('stream_id', content)
+    try:
+        shutil.rmtree(save_path)
+    except FileNotFoundError:
+        pass
+    assert len(stream_id_num) == 1
