@@ -4404,7 +4404,7 @@ def std_mean(input, axis=None, ddof=0, keepdims=False):
 
 def std_mean_ext(input, dim=None, *, correction=1, keepdim=False):
     r"""
-    By default, return the standard deviation and mean of each dimension in Tensor.
+    By default, return the standard deviation and mean of each dimension in the input tensor.
     If dim is a dimension list, calculate the standard deviation and mean of the corresponding dimension.
 
     The standard deviation (:math:`\sigma`) is calculated as:
@@ -4420,7 +4420,7 @@ def std_mean_ext(input, dim=None, *, correction=1, keepdim=False):
         This is an experimental API that is subject to change or deletion.
 
     Args:
-        input (Tensor): The input tensor. Supported dtypes: float16, float32.
+        input (Tensor): The input tensor. Supported dtypes: mindspore.float16, mindspore.float32.
         dim (Union[int, tuple(int), list(int)], optional):
             Specify the dimensions for calculating standard deviation and mean. Default value: ``None``.
 
@@ -4432,21 +4432,18 @@ def std_mean_ext(input, dim=None, *, correction=1, keepdim=False):
             Default value: ``False``.
 
     Returns:
-        A tuple of standard deviation and mean.
+        Tensors, a tuple of standard deviation and mean.
 
     Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If `dim` is not one of the following data types: int, tuple, list, or Tensor.
-        TypeError: If `keepdim` is not a bool.
         ValueError: If `dim` is out of range.
 
     Supported Platforms:
         ``Ascend``
 
     Examples:
-        >>> import mindspore as ms
-        >>> input = ms.Tensor([[1, 2, 3, 4], [-1, 1, 4, -10]], ms.float32)
-        >>> output_std, output_mean = ms.ops.function.math_func.std_mean_ext(input, 1, correction=2, keepdim=True)
+        >>> import mindspore
+        >>> input = mindspore.tensor([[1, 2, 3, 4], [-1, 1, 4, -10]], mindspore.float32)
+        >>> output_std, output_mean = mindspore.ops.function.math_func.std_mean_ext(input, 1, correction=2, keepdim=True)
         >>> print(output_std)
         [[1.5811388]
          [7.3824115]]
