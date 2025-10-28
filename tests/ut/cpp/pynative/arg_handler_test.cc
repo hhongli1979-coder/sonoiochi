@@ -39,7 +39,7 @@ class ArgHandlerTest : public PyCommon {};
 /// Expectation: DtypeToTypeId success.
 TEST_F(ArgHandlerTest, DtypeToTypeIdTest) {
   py::gil_scoped_acquire gil;
-  py::moduel m_ = pybind11::module::import("mindspore");
+  py::module m_ = pybind11::module::import("mindspore");
 
   auto obj_1 = py::none();
 
