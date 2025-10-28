@@ -19,7 +19,10 @@
 #include <utility>
 #include <set>
 #include <tuple>
-
+#include <memory>
+#include <map>
+#include <vector>
+#include <string>
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/utils/anfalgo.h"
@@ -70,7 +73,7 @@ void SetForSwitchInline(const NotNull<KernelGraphPtr> &kernel_graph, const CNode
 void AddStreamIdForCommunicationOp(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   AnfAlgo::SetStreamId(kWorldGroupStreamIndex, node.get());
-  common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kWorldGroupStreamIndex), node);
+  common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue<uint32_t>(kWorldGroupStreamIndex), node);
 }
 
 void AssignStreamForMoveTo(const AnfNodePtr &node) {
@@ -86,7 +89,7 @@ void AssignStreamForMoveTo(const AnfNodePtr &node) {
     }
     copy_out_stream_id = AscendStreamMng::GetInstance().GetStreamId(copy_out_stream);
     AnfAlgo::SetStreamId(copy_out_stream_id, node.get());
-    common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(copy_out_stream_id), node);
+    common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue<uint32_t>(copy_out_stream_id), node);
   } else if (dst_str == kToNpu) {
     auto copy_in_stream = AscendStreamMng::GetInstance().GetCopyInStream();
     size_t copy_in_stream_id;
@@ -98,13 +101,66 @@ void AssignStreamForMoveTo(const AnfNodePtr &node) {
     }
     copy_in_stream_id = AscendStreamMng::GetInstance().GetStreamId(copy_in_stream);
     AnfAlgo::SetStreamId(copy_in_stream_id, node.get());
-    common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(copy_in_stream_id), node);
+    common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue<uint32_t>(copy_in_stream_id), node);
   } else {
     MS_LOG(EXCEPTION) << "Get error MoveTo dst string: " << dst_str;
   }
 }
 
-void AddStreamIdByGroup(const AnfNodePtr &node, DeviceResManager *device_res_manager) {
+bool IsUsersSetStreamsOp(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  if (cnode->HasAttr(kAttrStreamId)) {
+    int64_t stream_id = GetValue<int64_t>(cnode->GetAttr(kAttrStreamId));
+    if (stream_id != kDefaultStreamIndex) {
+      MS_LOG(DEBUG) << "User set attr stream id for node " << node->fullname_with_scope() << ", stream id is "
+                    << stream_id;
+      return true;
+    }
+  }
+  return false;
+}
+
+bool IsUsersSetResLimitOp(const AnfNodePtr &node, const string &attr, uint32_t *pnum) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  if (cnode->HasAttr(attr)) {
+    int64_t num = GetValue<int64_t>(cnode->GetAttr(attr));
+    MS_LOG(DEBUG) << "User set res limit num for node " << node->fullname_with_scope() << ", core num is " << num;
+    if (num > 0) {
+      *pnum = static_cast<uint32_t>(num);
+      return true;
+    }
+  }
+  return false;
+}
+
+void AddStreamIdForUsersSetStreamsOp(const AnfNodePtr &node, mindspore::HashMap<int64_t, size_t> *stream_map) {
+  // Add backend stream_id for operators where users have specified streams.
+  auto cnode = node->cast<CNodePtr>();
+  int64_t stream_id = GetValue<int64_t>(cnode->GetAttr(kAttrStreamId));
+  size_t new_stream_id;
+  const auto &iter = stream_map->find(stream_id);
+  if (iter != stream_map->end()) {
+    new_stream_id = iter->second;
+  } else {
+    AscendStreamMng::GetInstance().CreateStream(&new_stream_id);
+    (*stream_map)[stream_id] = new_stream_id;
+    MS_LOG(INFO) << "Create ascend copy out stream, stream id: " << new_stream_id;
+  }
+  AnfAlgo::SetStreamId(new_stream_id, node.get());
+  common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue<uint32_t>(new_stream_id), node);
+  MS_LOG(INFO) << "Set stream_id: " << new_stream_id << " by no group for node " << node->fullname_with_scope();
+}
+
+void AddStreamIdByGroup(const AnfNodePtr &node, DeviceResManager *device_res_manager,
+                        mindspore::HashMap<int64_t, size_t> *stream_map) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
     MS_LOG(EXCEPTION) << "Node is not a cnode: " << node->DebugString();
@@ -113,13 +169,17 @@ void AddStreamIdByGroup(const AnfNodePtr &node, DeviceResManager *device_res_man
   if (!common::AnfAlgo::HasNodeAttr(kAttrGroup, cnode)) {
     if (IsPrimitiveCNode(node, prim::kPrimMoveTo) || IsPrimitiveCNode(node, prim::kPrimMoveAssign)) {
       AssignStreamForMoveTo(node);
+    } else if (IsUsersSetStreamsOp(node)) {
+      AddStreamIdForUsersSetStreamsOp(node, stream_map);
+      MS_LOG(INFO) << "Set stream id by default for node " << node->fullname_with_scope()
+                   << ", because it is users set stream operator.";
     } else {
       AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
-      common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
+      common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue<uint32_t>(kDefaultStreamIndex), node);
     }
   } else if (common::AnfAlgo::IsLcclCommunicationOp(cnode)) {
     AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
-    common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
+    common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue<uint32_t>(kDefaultStreamIndex), node);
     MS_LOG(INFO) << "Set stream id by default for node " << node->fullname_with_scope()
                  << ", because it is an LCCL operator.";
   } else {
@@ -133,18 +193,175 @@ void AddStreamIdByGroup(const AnfNodePtr &node, DeviceResManager *device_res_man
       auto group_name = common::AnfAlgo::GetNodeAttr<std::string>(cnode, kAttrGroup);
       size_t comm_stream_id = device_res_manager->GetCommunicationStreamIDByGroup(group_name);
       AnfAlgo::SetStreamId(comm_stream_id, node.get());
-      common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(comm_stream_id), node);
+      common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue<uint32_t>(comm_stream_id), node);
       MS_LOG(INFO) << "Set stream id by group " << comm_stream_id << " for node " << node->fullname_with_scope()
                    << ", group: " << group_name;
     } else {
       AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
-      common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
+      common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue<uint32_t>(kDefaultStreamIndex), node);
       MS_LOG(INFO) << "Set stream id by default for node " << node->fullname_with_scope() << ", because group value is "
                    << group_value->ToString();
     }
   }
 }
+
+void AddEventForUsersSetEvent(const AnfNodePtr &node, std::map<uint32_t, uint32_t> *event_map,
+                              std::map<uint32_t, aclrtEvent> *rt_event_map,
+                              std::map<uint32_t, uint32_t> *event_stream_map) {
+  // Add backend event_id and aclrtEvent for operators where users have specified events.
+  auto cnode = node->cast<CNodePtr>();
+  auto name = common::AnfAlgo::GetCNodeName(cnode);
+  if (name != kStreamSendOpName && name != kStreamRecvOpName) {
+    return;
+  }
+  if (cnode->GetAttr(kAttrEventId) == nullptr) {
+    return;
+  }
+  auto &resource_manager = AscendStreamMng::GetInstance();
+  uint32_t event_id = GetValue<uint32_t>(cnode->GetAttr(kAttrEventId));
+  uint32_t new_event_id;
+  aclrtEvent event;
+  const auto &iter = event_map->find(event_id);
+  if (iter != event_map->end()) {
+    new_event_id = iter->second;
+    event = (*rt_event_map)[new_event_id];
+  } else {
+    new_event_id = resource_manager.ApplyNewEvent();
+    event = resource_manager.ApplyRtEvent();
+    // if repeated event_id, not overwrite the previous one; pick the first event_id.
+    event_map->insert(std::pair(event_id, new_event_id));
+    rt_event_map->insert(std::pair(new_event_id, event));
+    MS_LOG(INFO) << "Create ascend copy out event, event id: " << new_event_id;
+  }
+  cnode->AddAttr(kAttrEventId, MakeValue(static_cast<uint32_t>(new_event_id)));
+  MS_LOG(INFO) << "Set event_id: " << new_event_id << " for user set event node " << node->fullname_with_scope();
+
+  if (name == kStreamSendOpName) {
+    common::AnfAlgo::SetNodeAttr(kAttrRecordEvent, MakeValue(reinterpret_cast<uintptr_t>(event)), node);
+    // Record stream_id and event_id corresponding to user-inserted 'event.record', and store them in event_stream_map.
+    // This is for subsequent use of record_stream_id when processing user-inserted 'event.wait' in the func
+    // 'AddRecordStreamIdForUsersStreamRecv'.
+    auto prim = GetCNodePrimitive(cnode);
+    MS_EXCEPTION_IF_NULL(prim);
+    auto stream_value = prim->GetAttr(kAttrStreamId);
+    MS_EXCEPTION_IF_NULL(stream_value);
+    uint32_t stream_id;
+    stream_id = GetValue<uint32_t>(stream_value);
+    // if repeated event_id, not overwrite the previous one; pick the first event_id.
+    const auto &iter_event = event_stream_map->find(new_event_id);
+    if (iter_event == event_stream_map->end()) {
+      event_stream_map->insert(std::pair(new_event_id, stream_id));
+    }
+  } else {
+    common::AnfAlgo::SetNodeAttr(kAttrWaitEvent, MakeValue(reinterpret_cast<uintptr_t>(event)), node);
+  }
+}
+
+void AddRecordStreamIdForUsersStreamRecv(const AnfNodePtr &node, const std::map<uint32_t, uint32_t> &event_stream_map) {
+  // Add record_stream_id attribute to 'event.wait', which is the stream_id of 'event.record' stored in
+  // event_stream_map.
+  const auto &cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto name = common::AnfAlgo::GetCNodeName(cnode);
+  if (name != kStreamRecvOpName) {
+    return;
+  }
+
+  auto event_id = GetValue<uint32_t>(cnode->GetAttr(kAttrEventId));
+  const auto &iter = event_stream_map.find(event_id);
+  if (iter == event_stream_map.end()) {
+    // Only StreamRecv in graph, no StreamSend.
+    MS_LOG(EXCEPTION) << "Before StreamRecv, there is no StreamSend corresponding to event_id: " << event_id
+                      << ". Please verify that event.record and event.wait are present in pairs and in the correct "
+                         "order in the network script.";
+  }
+
+  auto record_stream_id = iter->second;
+  common::AnfAlgo::SetNodeAttr(kAttrRecordEventStream, MakeValue(static_cast<uint32_t>(record_stream_id)), node);
+}
 }  // namespace
+
+CNodePtr AclStreamAssign::CreateLimitApplyKernel(const NotNull<KernelGraphPtr> &graph_ptr,
+                                                 const mindspore::HashMap<std::string, uint32_t> &res_limit_map) {
+  auto limit_op = std::make_shared<Primitive>(kResLimitOpName);
+  MS_EXCEPTION_IF_NULL(limit_op);
+  auto limit_apply = std::make_shared<ValueNode>(limit_op);
+  MS_EXCEPTION_IF_NULL(limit_apply);
+  auto limit_node_ptr = graph_ptr->NewCNode({limit_apply});
+  MS_EXCEPTION_IF_NULL(limit_node_ptr);
+  for (const auto &iter : res_limit_map) {
+    common::AnfAlgo::SetNodeAttr(iter.first, MakeValue(iter.second), limit_node_ptr);
+  }
+  return limit_node_ptr;
+}
+
+void AclStreamAssign::InsertResLimitForNonTaskSink(const NotNull<KernelGraphPtr> &kernel_graph,
+                                                   DeviceResManager *device_res_manager) {
+  bool enable_with_stream = false;
+  mindspore::HashMap<size_t, ResLimitInfoPtr> stream_res_limit_map;
+  auto kernels = kernel_graph->execution_order();
+  std::vector<CNodePtr> new_exec_orders;
+  for (auto &kernel : kernels) {
+    auto process_stream_id = AnfAlgo::GetStreamId(kernel);
+    auto iter = stream_res_limit_map.find(process_stream_id);
+    if (iter == stream_res_limit_map.end()) {
+      auto limit_info = std::make_shared<ResLimitInfo>();
+      MS_EXCEPTION_IF_NULL(limit_info);
+      limit_info->cube_num = UINT32_MAX;
+      limit_info->vector_num = UINT32_MAX;
+      limit_info->cube_num_modify_flag = false;
+      limit_info->vector_num_modify_flag = false;
+      stream_res_limit_map[process_stream_id] = limit_info;
+    }
+    uint32_t cube_num = 0;
+    uint32_t vector_num = 0;
+    if (IsUsersSetResLimitOp(kernel, kAttrCubeNum, &cube_num) ||
+        IsUsersSetResLimitOp(kernel, kAttrVectorNum, &vector_num)) {
+      enable_with_stream = true;
+    }
+  }
+  if (!enable_with_stream) {
+    return;
+  }
+  MS_LOG(INFO) << "Begin to Insert ResLimit node.";
+  uint32_t device_cube_num = 0;
+  uint32_t device_vector_num = 0;
+  int32_t default_device_id = -1;
+  MS_EXCEPTION_IF_NULL(device_res_manager);
+  device_res_manager->GetDeviceLimit(default_device_id, &device_cube_num, &device_vector_num);
+  for (const auto &node : kernels) {
+    uint32_t cube_num = device_cube_num;
+    uint32_t vector_num = device_vector_num;
+    mindspore::HashMap<std::string, uint32_t> res_limit_map;
+    auto process_stream_id = AnfAlgo::GetStreamId(node);
+    auto iter = stream_res_limit_map.find(process_stream_id);
+    if (iter == stream_res_limit_map.end()) {
+      MS_LOG(EXCEPTION) << "Can't get process_stream_id for  " << process_stream_id;
+    }
+    if (IsUsersSetResLimitOp(node, kAttrCubeNum, &cube_num)) {
+      iter->second->cube_num_modify_flag = true;
+    }
+    if (iter->second->cube_num_modify_flag && iter->second->cube_num != cube_num) {
+      iter->second->cube_num = cube_num;
+      res_limit_map[kAttrCubeNum] = cube_num;
+    }
+    if (IsUsersSetResLimitOp(node, kAttrVectorNum, &vector_num)) {
+      iter->second->vector_num_modify_flag = true;
+    }
+    if (iter->second->vector_num_modify_flag && iter->second->vector_num != vector_num) {
+      iter->second->vector_num = vector_num;
+      res_limit_map[kAttrVectorNum] = vector_num;
+    }
+    if (res_limit_map.size() != 0) {
+      auto limit_node = CreateLimitApplyKernel(kernel_graph, res_limit_map);
+      MS_LOG(INFO) << "Create Limit node " << limit_node->fullname_with_scope();
+      new_exec_orders.push_back(limit_node);
+    }
+    new_exec_orders.push_back(node);
+  }
+  MS_LOG(INFO) << "End to Insert ResLimit node.";
+  kernel_graph->set_execution_order(new_exec_orders);
+}
 
 void AclStreamAssign::AssignStream(
   const NotNull<KernelGraphPtr> &kernel_graph,
@@ -159,6 +376,14 @@ void AclStreamAssign::AssignStream(
     return;
   }
   uint32_t max_stream_id = kDefaultStreamIndex;
+  // Frontend's stream_id --> backend's stream_id
+  mindspore::HashMap<int64_t, size_t> stream_map;
+  // Frontend's event_id --> backend's event_id
+  static std::map<uint32_t, uint32_t> event_map;
+  // backend's event_id --> backend's aclrt event
+  static std::map<uint32_t, aclrtEvent> rt_event_map;
+  // backend's event_id --> backend's stream_id
+  static std::map<uint32_t, uint32_t> event_stream_map;
   for (const auto &node : kernels) {
     if (AnfAlgo::IsKernelSelectBackoffOp(node)) {
       continue;
@@ -188,16 +413,20 @@ void AclStreamAssign::AssignStream(
         AddStreamIdForCommunicationOp(node);
       } else if (IsPrimitiveCNode(node, prim::kPrimMoveTo)) {
         AssignStreamForMoveTo(node);
+      } else if (IsUsersSetStreamsOp(node)) {
+        AddStreamIdForUsersSetStreamsOp(node, &stream_map);
       } else {
         AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
-        common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
+        common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue<uint32_t>(kDefaultStreamIndex), node);
       }
     } else {
       // Default scene, multi_stream:group, all communication op use the communication stream by group
       MS_LOG(INFO) << "Set stream id by group for node " << node->fullname_with_scope();
-      AddStreamIdByGroup(node, device_res_manager);
+      AddStreamIdByGroup(node, device_res_manager, &stream_map);
     }
     max_stream_id = std::max(max_stream_id, AnfAlgo::GetStreamId(node));
+
+    AddEventForUsersSetEvent(node, &event_map, &rt_event_map, &event_stream_map);
   }
   kernel_graph->set_enable_multi_stream(max_stream_id != kDefaultStreamIndex);
 
@@ -205,10 +434,15 @@ void AclStreamAssign::AssignStream(
     if (common::AnfAlgo::GetCNodeName(kernels[i - 1]) == kMemSetOpName) {
       auto stream_id = AnfAlgo::GetStreamId(kernels[i]);
       AnfAlgo::SetStreamId(stream_id, kernels[i - 1].get());
-      common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(stream_id), kernels[i - 1]);
+      common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue<uint32_t>(stream_id), kernels[i - 1]);
     }
   }
+
+  for (const auto &node : kernels) {
+    AddRecordStreamIdForUsersStreamRecv(node, event_stream_map);
+  }
   InsertEventForNonTaskSink(kernel_graph, mock_exec_order);
+  InsertResLimitForNonTaskSink(kernel_graph, device_res_manager);
 }
 
 void AclStreamAssign::CreateEvent(const NotNull<KernelGraphPtr> &kernel_graph) {
@@ -219,11 +453,15 @@ void AclStreamAssign::CreateEvent(const NotNull<KernelGraphPtr> &kernel_graph) {
     MS_EXCEPTION_IF_NULL(node);
     auto name = common::AnfAlgo::GetCNodeName(node);
     if (name == kStreamRecvOpName) {
-      auto event_id = common::AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrEventId);
+      auto cnode = node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      auto event_id = GetValue<uint32_t>(cnode->GetAttr(kAttrEventId));
       event_recv_map[event_id] = node;
     }
     if (name == kStreamSendOpName) {
-      auto event_id = common::AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrEventId);
+      auto cnode = node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      auto event_id = GetValue<uint32_t>(cnode->GetAttr(kAttrEventId));
       event_send_map[event_id] = node;
     }
   }
@@ -437,7 +675,7 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
       (void)std::copy(before_iter->second.begin(), before_iter->second.end(), std::back_inserter(new_exec_orders));
     }
     auto process_stream_id = AnfAlgo::GetStreamId(kernel);
-    if (process_stream_id != kDefaultStreamIndex) {
+    if (process_stream_id != kDefaultStreamIndex && !IsUsersSetStreamsOp(kernel)) {
       AddBoundarySendRecvKernel(kernel_graph, kDefaultStreamIndex, process_stream_id, &new_exec_orders,
                                 &no_event_streams, last_kernel, kernel);
       auto it = producer_streams.find(kernel);
@@ -547,7 +785,7 @@ void AclStreamAssign::InsertEventsForOutputs(const NotNull<KernelGraphPtr> &kern
 
   for (auto output_exec : stream_min_exec_node_map) {
     MS_EXCEPTION_IF_NULL(output_exec.second);
-    if (output_exec.second->stream_id == process_stream_id) {
+    if (output_exec.second->stream_id == process_stream_id || IsUsersSetStreamsOp(kernel)) {
       continue;
     }
     InsertEvents(kernel_graph, kernel, kernel, kernel_send, kernel_recv, output_exec.second->node);
@@ -562,7 +800,7 @@ CNodePtr AclStreamAssign::CreateSendApplyKernel(const NotNull<KernelGraphPtr> &g
   MS_EXCEPTION_IF_NULL(send_apply);
   auto send_node_ptr = graph_ptr->NewCNode({send_apply});
   MS_EXCEPTION_IF_NULL(send_node_ptr);
-  common::AnfAlgo::SetNodeAttr(kAttrEventId, MakeValue(event_id), send_node_ptr);
+  send_node_ptr->AddAttr(kAttrEventId, MakeValue(static_cast<uint32_t>(event_id)));
   common::AnfAlgo::SetNodeAttr(kAttrRecordWaitEventStreamPairId, MakeValue(event_generate_id), send_node_ptr);
   AnfAlgo::SetStreamId(stream_id, send_node_ptr.get());
   return send_node_ptr;
@@ -577,7 +815,7 @@ CNodePtr AclStreamAssign::CreateRecvApplyKernel(const NotNull<KernelGraphPtr> &g
   MS_EXCEPTION_IF_NULL(recv_apply);
   auto recv_node_ptr = graph_ptr->NewCNode({recv_apply});
   MS_EXCEPTION_IF_NULL(recv_node_ptr);
-  common::AnfAlgo::SetNodeAttr(kAttrEventId, MakeValue(event_id), recv_node_ptr);
+  recv_node_ptr->AddAttr(kAttrEventId, MakeValue(static_cast<uint32_t>(event_id)));
   common::AnfAlgo::SetNodeAttr(kAttrRecordEventStream, MakeValue(record_stream_id), recv_node_ptr);
   common::AnfAlgo::SetNodeAttr(kAttrRecordWaitEventStreamPairId, MakeValue(event_generate_id), recv_node_ptr);
   AnfAlgo::SetStreamId(stream_id, recv_node_ptr.get());
