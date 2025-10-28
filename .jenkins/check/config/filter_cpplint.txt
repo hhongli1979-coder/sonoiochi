@@ -49,7 +49,8 @@
 "mindspore/mindspore/ops/kernel/cpu/native/sparse_apply_centered_rms_prop_cpu_kernel.cc"           "build/namespaces"
 "mindspore/mindspore/ops/kernel/cpu/native/sparse_apply_adagrad_da_cpu_kernel.cc"           "build/namespaces"
 "mindspore/mindspore/ccsrc/frontend/jit/ps/resource.cc"                                            "readability/fn_size"
-"mindspore/ccsrc/frontend/jit/ps/static_analysis/prim.cc"                                     "whitespace/indent_namspace"
+"mindspore/mindspore/ccsrc/frontend/jit/ps/static_analysis/prim.cc"                         "whitespace/indent_namespace"
+"mindspore/mindspore/ccsrc/frontend/jit/ps/executor/executor_py.cc"                         "whitespace/indent_namespace"
 "mindspore/mindspore/ccsrc/pybind_api/init.cc"                                                "readability/fn_size"
 "mindspore/mindspore/ops/kernel/gpu/cuda/math/binary_ops_gpu_kernel.cc"                 "whitespace/indent"
 "mindspore/mindspore/ops/kernel/cpu/native/cast_cpu_kernel.cc"                            "readability/braces"
@@ -142,6 +143,7 @@
 "mindspore/mindspore/ccsrc/tools/execute_order_tracker/execute_order_tracker.cc" "build/include_what_you_use"
 "mindspore/mindspore/ccsrc/plugin/gpu/gpu_device_context.cc" "build/include_what_you_use"
 "mindspore/mindspore/ccsrc/plugin/cpu/cpu_device_context.cc" "build/include"
+"mindspore/mindspore/ops/grad/grad_array_ops.cc"        "whitespace/indent_namespace"               
 
 # Modelzoo
 "mindspore/model_zoo/official/cv/yolov4_tiny/infer/mxbase/src/Yolov4TinyDetection.h"                 "runtime/references"
