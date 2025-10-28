@@ -61,9 +61,6 @@
 #include "utils/ms_utils.h"
 #include "utils/info.h"
 #include "utils/trace_info.h"
-#ifdef ENABLE_DEBUGGER
-#include "include/backend/debug/debugger/debugger.h"
-#endif
 #include "tools/profiler/profiling.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/ps_context.h"
@@ -75,6 +72,9 @@
 #include "include/utils/compile_cache_context.h"
 #include "include/utils/common.h"
 #include "include/utils/stub_tensor.h"
+
+#include "include/utils/callback.h"
+
 #include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "include/runtime/utils/runtime_conf/thread_bind_core.h"
 
@@ -1692,11 +1692,16 @@ void MSBackendBase::CreateTensorArgs(const VectorRef &args, const GraphCompilerI
 
 #ifdef ENABLE_DEBUGGER
 void MSBackendBase::SetDebuggerInit() const {
-  auto debugger_ = Debugger::GetInstance();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  MS_EXCEPTION_IF_NULL(debugger_);
-  debugger_->Init(device_id_, ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
+  constexpr char kInit[] = "DebuggerInit";
+  static auto Init_callback =
+    callback::CommonCallback::GetInstance().GetCallback<void, const uint32_t, const std::string &>(kInit);
+  if (Init_callback) {
+    Init_callback(device_id_, ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
+  } else {
+    MS_LOG(WARNING) << "Failed to get DebuggerInit, data dump function may not work.";
+  }
 }
 #endif
 

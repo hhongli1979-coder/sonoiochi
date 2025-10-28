@@ -44,6 +44,7 @@ mindspore/mindspore/ccsrc/runtime/core/actors/base/kernel_runner.cc:mindspore::r
 mindspore/mindspore/ccsrc/runtime/core/actors/base/super_kernel_actor.cc:mindspore::runtime::SuperKernelActor::LaunchKernel
 mindspore/mindspore/ccsrc/runtime/core/actors/base/output_actor.cc:mindspore::runtime::OutputActor::HandleOutput
 mindspore/mindspore/ccsrc/runtime/core/actors/base/kernel_runner.cc:mindspore::runtime::KernelRunner::CopyInputDeviceTensor
+mindspore/mindspore/ccsrc/runtime/core/graph_scheduler/base/graph_compiler.cc:mindspore::runtime::GraphCompiler::CompileGraphImpl
 mindspore/mindspore/ccsrc/pybind_api/init.cc:PYBIND11_MODULE
 mindspore/mindspore/ccsrc/frontend/jit/ps/parse/resolve.cc:mindspore::parse::Resolver::ResolveObjectToNode
 mindspore/mindspore/ccsrc/frontend/jit/ps/parse/parse.cc:mindspore::parse::Parser::ParseIf
@@ -211,7 +212,7 @@ mindspore/mindspore/ops/kernel/cpu/mkldnn/pooling_cpu_kernel_nnacl.cc:mindspore:
 mindspore/mindspore/ccsrc/frontend/ir/tensor_py.cc:mindspore::tensor::TensorPybind::Item
 mindspore/mindspore/ccsrc/frontend/ir/tensor_py.cc:mindspore::tensor::GetItemForToList
 mindspore/mindspore/python/mindspore/nn/cell.py:_load_from_state_dict
-
+mindspore/mindspore/ccsrc/runtime/core/graph_scheduler/base/graph_scheduler.cc:mindspore::runtime::GraphScheduler::LinkControlArrowByAutoMonad
 # AICPU migration
 mindspore/mindspore/ops/kernel/ascend/aicpu/aicpu_ops/cpu_kernel/ms_kernel/bias_add_grad.cc:aicpu::BiasAddGradCpuKernel::BiasAddGradCompute
 mindspore/mindspore/ops/kernel/ascend/aicpu/aicpu_ops/cpu_kernel/ms_kernel/fractional_max_pool_3d_with_fixed_ksize.cc:aicpu::FractionalMaxPool3DWithFixedKsizeCpuKernel::FractionalMaxPool3DWithFixedKsizeOutCpuTemplate

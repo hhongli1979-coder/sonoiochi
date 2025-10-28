@@ -554,11 +554,12 @@ bool GEBackend::OpenTsd(const std::shared_ptr<MsContext> &ms_context_ptr) {
   static auto tensordump_callback =
     callback::CommonCallback::GetInstance().GetCallback<void, const std::string &, const std::vector<MbufDataItem> &>(
       kMbufTensorDumpCallback);
-  if (!tensordump_callback) {
-    MS_LOG(WARNING) << "Failed to get MbufTensorDumpCallback, summary function may not work.";
+  if (tensordump_callback) {
+    device::ascend::MbufDataHandlerManager::GetInstance().AddHandler(std::make_unique<device::ascend::MbufDataHandler>(
+      tensordump_callback, device_id, kTensorDumpChannelName, kTensorDumpOpName));
+  } else {
+    MS_LOG(WARNING) << "Failed to get MbufTensorDumpCallback, tensor dump function may not work.";
   }
-  device::ascend::MbufDataHandlerManager::GetInstance().AddHandler(std::make_unique<device::ascend::MbufDataHandler>(
-    tensordump_callback, device_id, kTensorDumpChannelName, kTensorDumpOpName));
   if (device::ascend::TensorReportUtils::IsEnable()) {
     device::ascend::MbufDataHandlerManager::GetInstance().AddHandler(std::make_unique<device::ascend::MbufDataHandler>(
       std::bind(&device::ascend::TensorReportUtils::ReportReceiveData,
