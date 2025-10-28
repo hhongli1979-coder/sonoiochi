@@ -575,9 +575,8 @@ extern int TensorPy_pyinit(PyObject *obj, PyObject *args, PyObject *kwargs) {
   self->value.SetInitFinished(true);
 
   constexpr auto kFallback = "__fallback__";
-  PyObject *fallback_attr = PyObject_GetAttrString(obj, kFallback);
-  MS_LOG(DEBUG) << "Check Tensor obj has fallback attr: " << fallback_attr;
-  if (fallback_attr != nullptr) {
+  if (PyObject_HasAttrString(obj, kFallback)) {
+    MS_LOG(DEBUG) << "Set fallback flag to " << tensor->ToString();
     tensor->set_has_fallback(true);
   }
 
