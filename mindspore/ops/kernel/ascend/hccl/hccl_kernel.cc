@@ -157,13 +157,13 @@ bool HcclKernel::Init(const std::vector<KernelTensor *> &inputs, const std::vect
   if (common::GetEnv(kSimulationLevel).empty()) {
     // Before calling each hccl operator, we need to wait for communicator to be initialized.
     // TODO
-    static bool async = tools::TftConfig::GetInstance() != nullptr && tools::TftConfig::GetInstance()->IsEnableSHS();
-    auto reboot_type = UCEException::GetInstance().get_reboot_type();
-    if (async && reboot_type == "hot_switch") {
-      MS_LOG(WARNING) << "TODO, hot swap node using fake hcom ptr";
-    } else {
-      distributed::collective::CollectiveManager::instance()->WaitCommInitDone(group_);
-    }
+//    static bool async = tools::TftConfig::GetInstance() != nullptr && tools::TftConfig::GetInstance()->IsEnableSHS();
+//    auto reboot_type = UCEException::GetInstance().get_reboot_type();
+//    if (async && reboot_type == "hot_switch") {
+//      MS_LOG(WARNING) << "TODO, hot swap node using fake hcom ptr";
+//    } else {
+//      distributed::collective::CollectiveManager::instance()->WaitCommInitDone(group_);
+//    }
 #ifdef ENABLE_INTERNAL_KERNELS
     use_lccl_ = IsSupportLccl(group_, kernel_name_);
     if (use_lccl_) {
@@ -291,18 +291,20 @@ int HcclKernel::Resize(const std::vector<KernelTensor *> &inputs, const std::vec
 }
 
 void HcclKernel::LoadHcclLibrary() {
-  comm_ = AscendCollectiveCommLib::GetInstance().HcclCommunicator(group_);
-  if (common::UseHostCollective() && !hccl::HcclAdapter::GetInstance().UseHcclCM()) {
-    // TODO  reboot_node == 1,  and reboot_type == 'hot_switch'
-    static bool async = tools::TftConfig::GetInstance() != nullptr && tools::TftConfig::GetInstance()->IsEnableSHS();
-    auto reboot_type = UCEException::GetInstance().get_reboot_type();
-    if (async && reboot_type == "hot_switch") {
-      MS_LOG(WARNING) << "TODO, hot swap node using fake hcom ptr";
-    } else {
-      MS_EXCEPTION_IF_NULL(comm_);
-      primitive_->set_attr(kAttrComm, MakeValue<int64_t>(reinterpret_cast<int64_t>(comm_)));
-    }
-  }
+  // TODO
+  //comm_ = AscendCollectiveCommLib::GetInstance().HcclCommunicator(group_);
+
+//  if (common::UseHostCollective() && !hccl::HcclAdapter::GetInstance().UseHcclCM()) {
+//    // TODO  reboot_node == 1,  and reboot_type == 'hot_switch'
+//    static bool async = tools::TftConfig::GetInstance() != nullptr && tools::TftConfig::GetInstance()->IsEnableSHS();
+//    auto reboot_type = UCEException::GetInstance().get_reboot_type();
+//    if (async && reboot_type == "hot_switch") {
+//      MS_LOG(WARNING) << "TODO, hot swap node using fake hcom ptr";
+//    } else {
+//      MS_EXCEPTION_IF_NULL(comm_);
+//      primitive_->set_attr(kAttrComm, MakeValue<int64_t>(reinterpret_cast<int64_t>(comm_)));
+//    }
+//  }
   hccl_inner_comm_name_ = AscendCollectiveCommLib::GetInstance().CommName(group_);
   primitive_->set_attr(kAttrCollectiveCommLib, MakeValue<std::string>("HCCL"));
 }

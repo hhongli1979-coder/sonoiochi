@@ -1078,11 +1078,10 @@ void CollectiveManager::SubmitCreateDeviceCommTask(const std::string &group_name
     run_init_comm_task_thread_ = std::thread(&CollectiveManager::RunInitCommTasks, this);
     MS_LOG(INFO) << "Launch init comm thread.";
   }
-  // hot backup node no need submit task before get rebuild hcom flag
-  static bool async = tools::TftConfig::GetInstance() != nullptr && tools::TftConfig::GetInstance()->IsEnableSHS();
+//  // hot backup node no need submit task before get rebuild hcom flag
   auto reboot_type = UCEException::GetInstance().get_reboot_type();
   auto rebuild_flag = UCEException::GetInstance().rebuild_group_flag();
-  if (async && reboot_type == "hot_switch" && !rebuild_flag) {
+  if (reboot_type == "hot_switch" && !rebuild_flag) {
     MS_LOG(WARNING) << "HOT SWAP node no need submit create task before rebuild hcom flag";
     return;
   }

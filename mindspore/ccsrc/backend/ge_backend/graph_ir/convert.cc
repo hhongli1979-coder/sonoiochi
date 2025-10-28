@@ -69,6 +69,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_n.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "include/cluster/topology/collective_manager.h"
 
 namespace mindspore::backend::ge_backend {
 using ::ge::Operator;
@@ -4079,6 +4080,7 @@ void DfGraphConvertor::AddCommAttrForHcclNode(const CNodePtr &node, const Operat
   if (common::UseHostCollective() && !hccl::HcclAdapter::GetInstance().UseHcclCM()) {
     // For HcclCommInitRootInfo manner, set 'group' and 'comm' attrs. 'group' attr value should be hccl's inner comm
     // name.
+    distributed::collective::CollectiveManager::instance()->WaitCommInitDone(group);
     auto comm = device::ascend::AscendCollectiveCommLib::GetInstance().HcclCommunicator(group);
     auto hccl_inner_comm_name = device::ascend::AscendCollectiveCommLib::GetInstance().CommName(group);
     MS_LOG(INFO) << "Set comm handle and comm group name of the hccl node: " << node->fullname_with_scope()
