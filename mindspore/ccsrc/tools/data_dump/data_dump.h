@@ -17,7 +17,7 @@
 #include <memory>
 #include <string>
 #include "utils/ms_context.h"
-#include "include/backend/visible.h"
+#include "tools/visible.h"
 #include "ir/anf.h"
 #include "runtime/hardware_abstract/device_context/device_context.h"
 
@@ -35,7 +35,7 @@ void GPUDataDump(const CNodePtr &cnode, std::vector<kernel::KernelTensor *>, std
 
 void CPUDataDump(const CNodePtr &cnode);
 
-BACKEND_COMMON_EXPORT void DataDump(const CNodePtr &cnode,
+TOOLS_EXPORT void DataDump(const CNodePtr &cnode,
                                     const std::vector<kernel::KernelTensor *> &input_kernel_tensors,
                                     const std::vector<kernel::KernelTensor *> &output_kernel_tensors,
                                     const device::DeviceContext *device_context);

@@ -20,7 +20,9 @@
 #include <numeric>
 #include <sstream>
 #include <iomanip>
+#include <limits>
 #include "include/utils/common.h"
+
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "include/utils/anfalgo.h"
 #include "utils/ms_context.h"
