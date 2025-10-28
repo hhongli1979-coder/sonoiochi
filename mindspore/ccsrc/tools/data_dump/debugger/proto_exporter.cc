@@ -13,14 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "tools/data_dump/debugger/debugger_proto_exporter.h"
-
 #include <fstream>
 #include <map>
 #include <memory>
 #include <utility>
 #include <algorithm>
-
+#include "tools/data_dump/debugger/debugger_proto_exporter.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_dump_utils.h"
 
 #include "include/utils/common.h"

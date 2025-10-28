@@ -144,7 +144,7 @@
 "mindspore/mindspore/ccsrc/plugin/gpu/gpu_device_context.cc" "build/include_what_you_use"
 "mindspore/mindspore/ccsrc/plugin/cpu/cpu_device_context.cc" "build/include"
 "mindspore/mindspore/ops/grad/grad_array_ops.cc"        "whitespace/indent_namespace"               
-
+"mindspore\ccsrc\tools\data_dump\debugger\proto_exporter.cc" "build/include"
 # Modelzoo
 "mindspore/model_zoo/official/cv/yolov4_tiny/infer/mxbase/src/Yolov4TinyDetection.h"                 "runtime/references"
 "mindspore/model_zoo/official/cv/yolov4_tiny/infer/mxbase/src/PostProcess/Yolov4TinyMindsporePost.h" "runtime/references"

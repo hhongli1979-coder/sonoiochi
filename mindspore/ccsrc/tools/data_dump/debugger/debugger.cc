@@ -37,7 +37,7 @@
 #include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_dump_utils.h"
 #ifdef ENABLE_DEBUGGER
-#include "tools/data_dump/debugger/proto_exporter.h"
+#include "tools/data_dump/debugger/debugger_proto_exporter.h"
 #endif
 #include "tools/data_dump/debugger/proto_exporter.h"
 #include "tools/data_dump/debugger/debugger_utils.h"
