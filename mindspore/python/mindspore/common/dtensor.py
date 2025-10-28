@@ -12,5 +12,10 @@ class DTensor(Tensor):
         if kwargs is None:
             kwargs = {}
 
+        # find infer_layerout strategy with func
+        # todo: new_args, new_kwargs = infer_layout(args)
+
         with NoFallbackGuard():
             return func(*args, **kwargs) + 1
+
+        # todo: wrap output from Tensor to DTensor

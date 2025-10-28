@@ -1842,6 +1842,31 @@ PyObject *HandleFallback(PyObject *self, PyObject *py_args, PyObject *py_kwargs,
   return ret;
 }
 
+PyObject *HandleFallback(PyObject *self, PyObject *py_args, PyObject *py_kwargs,
+                         const std::string &func_name, const py::cpp_function &func) {
+  MS_LOG(DEBUG) << "Start HandleFallback";
+  PyObject *fallback = PyObject_GetAttrString(self, "__fallback__");
+  if (fallback == nullptr) {
+    MS_LOG(EXCEPTION) << "Cannot found __fallback__ attr from object " << Py_TYPE(self)->tp_name;
+  }
+
+  // func -> OpDef
+  auto cls = py::module_::import("mindspore.common").attr("OpDef");
+  auto callable_obj = cls(py::cast(func_name), func);
+
+  // combine `self` and `py_args` to `new_args`
+  PyObject *new_args = MergeSelfAndArgs(self, py_args);
+
+  // 5. Call (self.__fallback__, func,  new_args, py_kwargs)
+  PyObject *ret = PyObject_CallFunctionObjArgs(fallback, callable_obj.ptr(), new_args, py_kwargs, NULL);
+  if (ret == nullptr) {
+    PyErr_Print();
+    MS_LOG(EXCEPTION) << "Python fallback failed.";
+  }
+  MS_LOG(DEBUG) << "End HandleFallback";
+  return ret;
+}
+
 py::object HandleFallback(const py::args &args, const py::kwargs &kwargs, const py::object &func) {
   py::object fallback = py::module_::import("mindspore").attr("Tensor").attr("__fallback__");
   return fallback(func, args, kwargs);

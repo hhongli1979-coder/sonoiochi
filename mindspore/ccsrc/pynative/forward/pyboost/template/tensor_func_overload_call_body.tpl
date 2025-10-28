@@ -9,7 +9,10 @@ PyObject* TensorMethod${cpp_func_name}(PyObject* self, PyObject* py_args, PyObje
   parse_args.InsertInputTensor(${self_index}, self);
 
   if (parse_args.has_fallback()) {
-    return pynative::HandleFallback(self, py_args, py_kwargs, "${func_name}");
+    return pynative::HandleFallback(self, py_args, py_kwargs, "${func_name}", py::cpp_function(
+                    [](const py::args& args, const py::kwargs& kwargs){
+                    MS_LOG(DEBUG) << "Call into cpp_function!";
+                  }));
   }
 
   ${mark_side_effect}
