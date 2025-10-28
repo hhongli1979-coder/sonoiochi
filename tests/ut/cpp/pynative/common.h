@@ -30,31 +30,36 @@
 namespace mindspore {
 class PyCommon : public testing::Test {
  protected:
-  virtual void SetUp() {}
+  virtual void SetUp() {
+    m_ = pybind11::module::import("mindspore");
+  }
 
-  virtual void TearDown() { GlobalMockObject::verify(); }
+  virtual void TearDown() { 
+    m_.release();
+    GlobalMockObject::verify(); 
+  }
 
   static void SetUpTestCase() {
     UT::InitPythonPath();
-    m_ = pybind11::module::import("mindspore");
-    tensor_module_ = pybind11::module::import("mindspore.common.tensor");
+    // m_ = pybind11::module::import("mindspore");
+    // tensor_module_ = pybind11::module::import("mindspore.common.tensor");
   }
 
   static void TearDownTestCase() {
-    tensor_module_.release();
-    m_.release();
+    // tensor_module_.release();
+    // m_.release();
     // guard_ = nullptr;
   }
 
   pybind11::object NewPyTensor(const tensor::TensorPtr &tensor) {
-    // py::module tensor_module_ = pybind11::module::import("mindspore.common.tensor");
+    py::module tensor_module_ = pybind11::module::import("mindspore.common.tensor");
     py::object tensor_obj = tensor::PackTensorToPyObject(tensor);
     return tensor_module_.attr("Tensor")(tensor_obj);
   }
 
  protected:
-  inline static pybind11::module m_;
-  inline static pybind11::module tensor_module_;
+  pybind11::module m_;
+  // inline static pybind11::module tensor_module_;
   // inline static std::unique_ptr<pybind11::scoped_interpreter> guard_;
 };
 }  // namespace mindspore
