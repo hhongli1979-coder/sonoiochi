@@ -160,7 +160,12 @@ ValuePtr AbstractInferInfoAdapter::GetValuePtr() {
 
 AbstractBasePtr AbstractInferInfoAdapter::GetAbstractPtr() { return abs_; }
 
-const std::string &AbstractInferInfoAdapter::BaseDebugInfo() { return base_debug_info_; }
+const std::string &AbstractInferInfoAdapter::BaseDebugInfo() {
+  if (!base_debug_info_.has_value()) {
+    base_debug_info_ = "op type: [" + op_type_ + "], arg name: [" + arg_name_ + "]";
+  }
+  return base_debug_info_.value();
+}
 
 std::string AbstractInferInfoAdapter::DebugInfo() { return BaseDebugInfo() + " -> " + GetAbstractPtr()->ToString(); }
 }  // namespace mindspore::ops

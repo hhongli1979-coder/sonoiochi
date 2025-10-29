@@ -20,6 +20,7 @@
 #include <vector>
 #include <memory>
 #include <string>
+#include <optional>
 #include "ops/infer_info/infer_info.h"
 #include "mindapi/base/shape_vector.h"
 #include "utils/log_adapter.h"
@@ -32,9 +33,7 @@ class MS_CORE_API ValueInferInfoAdapter : public InferInfo {
  public:
   ValueInferInfoAdapter() = delete;
   ValueInferInfoAdapter(const ValuePtr &value, const std::string &op_type, const std::string &arg_name)
-      : value_(value), op_type_(op_type), arg_name_(arg_name) {
-    base_debug_info_ = "op type: [" + op_type_ + "], arg name: [" + arg_name_ + "]";
-  }
+      : value_(value), op_type_(op_type), arg_name_(arg_name) {}
 
   // Shape
   ShapeVector GetShape() override;
@@ -63,7 +62,7 @@ class MS_CORE_API ValueInferInfoAdapter : public InferInfo {
   const ValuePtr value_;
   const std::string op_type_;
   const std::string arg_name_;
-  std::string base_debug_info_;
+  std::optional<std::string> base_debug_info_;
 
   std::optional<bool> is_none_;
   std::optional<bool> is_sequence_;
