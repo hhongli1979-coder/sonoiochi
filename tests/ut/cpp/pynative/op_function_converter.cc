@@ -53,9 +53,9 @@ TEST_F(PyBoostConverterTest, ToBasicIntOptionalTest) {
   Converter converter(&ops::gTriu);
 
   auto x_obj = py::none();
-  // auto y_obj = NewPyTensor(tensor::from_scalar(1));
-  py::module mod = python_adapter::GetPyModule("mindspore.common");
-  auto y_obj = python_adapter::CallPyModFn(mod, "Tensor", 1);
+  auto y_obj = NewPyTensor(tensor::from_scalar(1));
+  // py::module mod = python_adapter::GetPyModule("mindspore.common");
+  // auto y_obj = python_adapter::CallPyModFn(mod, "Tensor", 1);
   // auto y_obj = py::none();
 
   py::list list;
