@@ -329,7 +329,10 @@ std::optional<std::vector<int64_t>> ConvertIntVectorTuple(PyObject *obj) {
 
 bool PyObjectHasFallbackAttr(PyObject *obj) {
   constexpr auto kFallback = "__fallback__";
-  return PyObject_GetAttrString(obj, kFallback) != nullptr;
+  if (!tensor::IsPyObjectTensorPy(obj)) {
+    return false;
+  }
+  return PyObject_HasAttrString(obj, kFallback);
 }
 }  // namespace
 namespace py = pybind11;
@@ -1631,6 +1634,17 @@ void ParserArgs::CheckHasFallback() {
       has_fallback_ = true;
       return;
     }
+  }
+}
+
+void ParserArgs::CheckHasFallback(PyObject *obj) {
+  if (!fallback_enabled()) {
+    return;
+  }
+  MS_LOG(DEBUG) << "Has fallback " << PyObjectHasFallbackAttr(obj) << " for " << PyUnicode_AsUTF8(PyObject_Str(obj));
+  if (PyObjectHasFallbackAttr(obj)) {
+    has_fallback_ = true;
+    return;
   }
 }
 

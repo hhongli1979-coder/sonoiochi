@@ -184,6 +184,7 @@ struct PYNATIVE_EXPORT ParserArgs {
   }
 
   void CheckHasFallback();
+  void CheckHasFallback(PyObject *obj);
 
   bool has_fallback() const { return has_fallback_; }
 
