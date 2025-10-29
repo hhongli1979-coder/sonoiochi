@@ -27,23 +27,23 @@
 
 namespace mindspore {
 namespace pynative {
-// class PyBoostConverterTest : public PyCommon {};
+class PyBoostConverterTest : public PyCommon {};
 
-// /// Feature: Test Pyboost Converter.
-// /// Description: Test ToBasicInt for pyboost input converter.
-// /// Expectation: ToBasicInt will throw exception when input is invalid.
-// TEST_F(PyBoostConverterTest, ToBasicInt_TypeCastError) {
-//   py::gil_scoped_acquire gil;
-//   Converter converter(&ops::gSin);
+/// Feature: Test Pyboost Converter.
+/// Description: Test ToBasicInt for pyboost input converter.
+/// Expectation: ToBasicInt will throw exception when input is invalid.
+TEST_F(PyBoostConverterTest, ToBasicInt_TypeCastError) {
+  py::gil_scoped_acquire gil;
+  Converter converter(&ops::gSin);
 
-//   py::list list;
-//   list.append(py::str("invalid"));
-//   converter.Parse(list.ptr());
+  py::list list;
+  list.append(py::str("invalid"));
+  converter.Parse(list.ptr());
 
-//   EXPECT_THROW({
-//     converter.ToBasicInt(list.ptr(), kIndex0);
-//   }, std::exception);
-// }
+  EXPECT_THROW({
+    converter.ToBasicInt(list.ptr(), kIndex0);
+  }, std::exception);
+}
 
 // /// Feature: Test Pyboost Converter.
 // /// Description: Test ToBasicIntOptional for pyboost input converter.
