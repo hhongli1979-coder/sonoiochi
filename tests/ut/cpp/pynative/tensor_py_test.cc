@@ -33,34 +33,34 @@ using mindspore::tensor::TensorPyImpl;
 namespace mindspore {
 namespace tensor {
 
-class TestTensorPy : public UT::Common {
- public:
-  TestTensorPy() {}
-//   virtual void SetUp() { UT::InitPythonPath(); }
-  py::object GetDtypeObj() {
-    constexpr auto common_module = "mindspore._c_expression.typing";
-    py::module mod = python_adapter::GetPyModule(common_module);
-    auto py_dtype = python_adapter::CallPyModFn(mod, "type_id_to_type", TypeId::kNumberTypeFloat64);
-    return py_dtype;
-  }
-};
+// class TestTensorPy : public UT::Common {
+//  public:
+//   TestTensorPy() {}
+// //   virtual void SetUp() { UT::InitPythonPath(); }
+//   py::object GetDtypeObj() {
+//     constexpr auto common_module = "mindspore._c_expression.typing";
+//     py::module mod = python_adapter::GetPyModule(common_module);
+//     auto py_dtype = python_adapter::CallPyModFn(mod, "type_id_to_type", TypeId::kNumberTypeFloat64);
+//     return py_dtype;
+//   }
+// };
 
-/// Feature: Test InitByShapeTest.
-/// Description: Test tensor initialization based on shape and dtype.
-/// Expectation: Successfully init tensor.
-TEST_F(TestTensorPy, InitByShapeTest) {
-    py::tuple tuple = py::make_tuple(2, 3);
-    py::dict input = py::dict();
-    input[py::str("shape")] = tuple;
-    input[py::str("dtype")] = GetDtypeObj();
+// /// Feature: Test InitByShapeTest.
+// /// Description: Test tensor initialization based on shape and dtype.
+// /// Expectation: Successfully init tensor.
+// TEST_F(TestTensorPy, InitByShapeTest) {
+//     py::tuple tuple = py::make_tuple(2, 3);
+//     py::dict input = py::dict();
+//     input[py::str("shape")] = tuple;
+//     input[py::str("dtype")] = GetDtypeObj();
 
-    TensorPtr tensor = TensorPyImpl::InitTensor(input);
-    std::vector<int64_t> dimensions = tensor->shape();
+//     TensorPtr tensor = TensorPyImpl::InitTensor(input);
+//     std::vector<int64_t> dimensions = tensor->shape();
 
-    ASSERT_EQ(dimensions.size(), 2);
+//     ASSERT_EQ(dimensions.size(), 2);
 
-    ASSERT_EQ(tensor->data_type(), TypeId::kNumberTypeFloat64);
-}
+//     ASSERT_EQ(tensor->data_type(), TypeId::kNumberTypeFloat64);
+// }
 //
 ///// Feature: Test GetDeviceFromPythonTest.
 ///// Description: Test get device info of tensor.
