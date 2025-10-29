@@ -33,7 +33,8 @@ using namespace ms;
 class TensorTest : public testing::Test {
 protected:
  void SetUp() override {
-
+   UT::InitPythonPath();
+   
    auto context = MsContext::GetInstance();
    MS_EXCEPTION_IF_NULL(context);
    context->set_param<std::string>(MS_CTX_DEVICE_TARGET, kCPUDevice);
