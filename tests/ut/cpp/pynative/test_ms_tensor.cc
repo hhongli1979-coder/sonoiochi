@@ -33,8 +33,7 @@ using namespace ms;
 class TensorTest : public testing::Test {
 protected:
  void SetUp() override {
-   py::module ms_module = py::module::import("mindspore");
-   
+
    auto context = MsContext::GetInstance();
    MS_EXCEPTION_IF_NULL(context);
    context->set_param<std::string>(MS_CTX_DEVICE_TARGET, kCPUDevice);
@@ -86,6 +85,7 @@ TEST_F(TensorTest, PropertyAccess) {
 /// Description: Test ShapeOperations of ms_tensor.
 /// Expectation: ShapeOperations success.
 TEST_F(TensorTest, ShapeOperations) {
+ py::module ms_module = py::module::import("mindspore");
  auto flat_tensor = normal_tensor_.flatten(0, 1);
  EXPECT_EQ(flat_tensor.shape(), (ShapeVector{6}));
 
@@ -97,6 +97,7 @@ TEST_F(TensorTest, ShapeOperations) {
 /// Description: Test chunk of ms_tensor.
 /// Expectation: Chunk success.
 TEST_F(TensorTest, ChunkOperation) {
+ py::module ms_module = py::module::import("mindspore");
  auto chunks = normal_tensor_.chunk(2, 0);
  ASSERT_EQ(chunks.size(), 2);
  EXPECT_EQ(chunks[0].shape(), (ShapeVector{1, 3}));
