@@ -36,7 +36,7 @@ namespace tensor {
 class TestTensorPy : public UT::Common {
  public:
   TestTensorPy() {}
-  virtual void SetUp() { UT::InitPythonPath(); }
+  void SetUp() { UT::InitPythonPath(); }
   py::object GetDtypeObj() {
     constexpr auto common_module = "mindspore._c_expression.typing";
     py::module mod = python_adapter::GetPyModule(common_module);
