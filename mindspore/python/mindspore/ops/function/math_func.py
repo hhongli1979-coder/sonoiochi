@@ -7731,11 +7731,11 @@ def norm_ext(input, p='fro', dim=None, keepdim=False, *, dtype=None):
 
     Examples:
         >>> import mindspore
-        >>> data_range = mindspore.ops.arange(-13, 13, dtype=ms.float32)
+        >>> data_range = mindspore.ops.arange(-13, 13, dtype=mindspore.float32)
         >>> x = data_range[data_range != 0]
         >>> y = x.reshape(5, 5)
         >>> print(mindspore.ops.function.math_func.norm_ext(x, 2.0))
-        38.327538
+        38.327534
     """
     if not isinstance(input, (Tensor, Tensor_)):
         raise TypeError(f"For `norm_ext`, the `input` must be Tensor!, but get {type(input)}.")
