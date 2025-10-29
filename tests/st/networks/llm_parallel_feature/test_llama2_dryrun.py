@@ -65,6 +65,7 @@ def test_llama2_dp4mp4pp1op_recompute():
     Description: test llama2 dp4mp4pp1op full_recompute
     Expectation: st pass
     """
+    # wzb debug
     case_name = "llama2_dp4mp4pp1op_recompute"
     rank_list = "0"
     # wait for fixing
@@ -797,6 +798,7 @@ def test_llama2_dp4mp4pp1op_recompute_2():
     Description: test llama2 dp4mp4pp1op_recompute_2
     Expectation: st pass
     """
+    # wzb debug
     case_name = "llama2_dp4mp4pp1op_recompute_2"
     rank_list = "0"
     llama2_config = LLMConfig(case_name=case_name,
