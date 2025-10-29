@@ -1,3 +1,4 @@
+"""HookBackward operator test"""
 # Copyright 2025 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -16,12 +17,13 @@ import numpy as np
 import pytest
 import mindspore as ms
 from mindspore import ops, nn, jit, context
+from mindspore.parallel import Layout
 from tests.mark_utils import arg_mark
 from tests.st.pynative.utils import GradOfFirstInput, GradOfAllInputs
 
 
 def hook_fn_add(grads):
-    return tuple([grad + 1.0 for grad in grads])
+    return tuple(grad + 1.0 for grad in grads)
 
 
 def hook_fn_return_single(grads):
@@ -39,10 +41,13 @@ def hook_fn_return_int(unused):
 def hook_fn_duplicate_grads(grads):
     return grads + grads
 
+def hook_fn_return_input(input_tensor):
+    return input_tensor
+
 
 class HookNet(nn.Cell):
     def __init__(self, hook):
-        super(HookNet, self).__init__()
+        super().__init__()
         self.hook = ops.HookBackward(hook)
 
     def construct(self, x):
@@ -54,7 +59,7 @@ class HookNet(nn.Cell):
 
 class MultiInputHookNet(nn.Cell):
     def __init__(self, hook):
-        super(MultiInputHookNet, self).__init__()
+        super().__init__()
         self.hook = ops.HookBackward(hook)
 
     def construct(self, x, y):
@@ -85,6 +90,21 @@ def test_hook_backward_ops_op_output():
     grad_x = GradOfFirstInput(net, sens_param=False)(input_x)
     assert np.allclose(grad_x.asnumpy(), (input_x * 8.0).asnumpy(), 0.00001, 0.00001)
 
+def test_hook_backward_ops_output_layout():
+    """
+    Feature: Hook backward ops
+    Description: Test hook backward layout attribute spread.
+    Expectation: Success
+    """
+    input_tensor = ms.Tensor(np.random.rand(5, 5), dtype=ms.float32)
+    dp = 1
+    mp = 2
+    layout = Layout((dp, mp), ("dp", "mp"), rank_list=[4 + i for i in range(2)])
+    in_layout = layout("dp", "mp")
+    input_tensor.local_to_global(in_layout)
+    output_tensor = ops.HookBackward(hook_fn_return_input)(input_tensor)
+    assert output_tensor.layout.device_matrix == (1, 2)
+
 
 def test_hook_backward_ops_multi_input():
     """
@@ -107,8 +127,9 @@ def var_hook_function(grad_out):
 
 
 class GraphVarHook(nn.Cell):
+    """wrap HookBackward operator"""
     def __init__(self):
-        super(GraphVarHook, self).__init__()
+        super().__init__()
         self.relu = nn.ReLU()
         self.hook = ops.HookBackward(var_hook_function)
 
@@ -121,8 +142,9 @@ class GraphVarHook(nn.Cell):
 
 
 class MsFuncVarHook(nn.Cell):
+    """wrap HookBackward operator"""
     def __init__(self):
-        super(MsFuncVarHook, self).__init__()
+        super().__init__()
         self.relu = nn.ReLU()
         self.hook = ops.HookBackward(var_hook_function)
 
@@ -163,6 +185,7 @@ def test_hook_backward_ops():
     Expectation: Success
     """
     test_hook_backward_ops_op_output()
+    test_hook_backward_ops_output_layout()
     test_hook_backward_ops_multi_input()
     test_hook_backward_ops_graph_and_jit()
 
