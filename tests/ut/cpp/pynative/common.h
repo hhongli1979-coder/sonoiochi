@@ -52,9 +52,10 @@ class PyCommon : public testing::Test {
   }
 
   pybind11::object NewPyTensor(const tensor::TensorPtr &tensor) {
-    py::module tensor_module_ = pybind11::module::import("mindspore.common.tensor");
+    // py::module tensor_module_ = pybind11::module::import("mindspore.common.tensor");
     py::object tensor_obj = tensor::PackTensorToPyObject(tensor);
-    return tensor_module_.attr("Tensor")(tensor_obj);
+    // return tensor_module_.attr("Tensor")(tensor_obj);
+    return tensor_obj;
   }
 
 //  protected:
