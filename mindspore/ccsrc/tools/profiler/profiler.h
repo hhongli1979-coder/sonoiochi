@@ -50,6 +50,7 @@ enum class ProfilerStage {
   kCapture,
   kRunGraph,
   kRunGrad,
+  kRunBackward,
   kRunOp,
   kAsnumpy,
   kCompileGradGraph,
@@ -148,6 +149,7 @@ static const std::map<ProfilerStage, std::string> kProfilerStageString = {
   {ProfilerStage::kRunGrad, "RunGrad"},           {ProfilerStage::kRunOp, "RunOp"},
   {ProfilerStage::kAsnumpy, "Asnumpy"},           {ProfilerStage::kCompileGradGraph, "CompileGradGraph"},
   {ProfilerStage::kWaitPipeline, "WaitPipeline"}, {ProfilerStage::kSyncStream, "SyncStream"},
+  {ProfilerStage::kRunBackward, "RunBackward"},
 };
 
 static const std::map<ProfilerModule, std::string> kProfilerModuleString = {

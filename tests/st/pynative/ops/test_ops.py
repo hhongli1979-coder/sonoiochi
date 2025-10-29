@@ -17,7 +17,7 @@ import numpy as np
 import mindspore.nn as nn
 
 import mindspore as ms
-from mindspore import context
+from mindspore import context, mint
 from mindspore import ops, Tensor, dtype, jit
 from mindspore.common.api import _pynative_executor
 from tests.st.pynative.utils import GradOfFirstInput, GradOfAllInputs, allclose_nparray
@@ -378,3 +378,28 @@ def test_dropout():
     _, mask = net(Tensor(np.ones([1, 2, 3, 4, 5]), ms.float32))
     assert mask.shape == (16,)
     assert mask.dtype == ms.uint8
+
+
+class MinimumNet(nn.Cell):
+    def construct(self, x, y):
+        m = mint.minimum(x, y)
+        n = mint.maximum(x, y)
+        return m + n
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_min_max_direct_call():
+    """
+    Feature: expander direct call
+    Description: Test Dropout need refresh output.
+    Expectation: No exception.
+    """
+    net = MinimumNet()
+    grad_net2 = GradOfAllInputs(net)
+    grads = grad_net2(Tensor([1, 2, 3, 4, 5], ms.float32), Tensor([0, 1, 3, 6, 7], ms.float32),
+                      Tensor([1, 1, 1, 1, 1], ms.float32))
+    assert np.allclose(grads[0].asnumpy(), np.array([1, 1, 1, 1, 1]))
+    assert np.allclose(grads[1].asnumpy(), np.array([1, 1, 1, 1, 1]))
