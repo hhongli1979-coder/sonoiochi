@@ -16,6 +16,14 @@ from mindspore import Tensor
 from mindspore._c_expression import NoFallbackGuard
 from tests.mark_utils import arg_mark
 
+class DTensor(Tensor):
+    def __fallback__(cls, func, args={}, kwargs=None):
+        if kwargs is None:
+            kwargs = {}
+
+        with NoFallbackGuard():
+            return func(*args, **kwargs) + 1
+
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level0',
           card_mark='onecard',
@@ -26,15 +34,7 @@ def test_pynative_fallback():
     Description: Test pynative fallback
     Expectation: run success
     """
-    def __fallback__(cls, func, args={}, kwargs=None):
-        if kwargs is None:
-            kwargs = {}
 
-        with NoFallbackGuard():
-            return func(*args, **kwargs) + 1
-
-    Tensor.__fallback__ = __fallback__
-
-    x = Tensor(1.0)
+    x = DTensor(Tensor(1.0))
     y = x.add(x)
     assert y == 3
