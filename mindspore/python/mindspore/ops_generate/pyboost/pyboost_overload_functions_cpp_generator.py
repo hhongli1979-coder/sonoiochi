@@ -68,6 +68,10 @@ class PyboostOverloadFunctionsGenerator(BaseGenerator):
             '}'
         )
         self.pyboost_return_template = Template(
+            'if (parse_args.has_fallback()) {\n'
+            '  py::object primitive = py::module_::import("mindspore.ops.auto_generate.gen_ops_prim").attr("${op_name}_op");\n'
+            '  return pynative::HandleFallback(args, kwargs, primitive);\n'
+            '}\n'
             '${arg_handler_processor}\n'
             'MS_LOG(INFO) << "Call Tensor${class_name}";\n'
             'auto res = ${pyboost_base_func_name}_OP(${prim_name}, parse_args.src_types_, ${convert_args});\n'
@@ -75,6 +79,9 @@ class PyboostOverloadFunctionsGenerator(BaseGenerator):
             'return py::reinterpret_steal<py::object>(res);\n'
         )
         self.callback_python_template = Template(
+            'if (parse_args.has_fallback()) {'
+            '  MS_LOG(EXCEPTION) << "Not support now!";'
+            '}'
             'MS_LOG(INFO) << "Callback python method: ${py_method}";\n'
             'py::function fn = python_adapter::GetPyFn(\"mindspore.ops.tensor_method\", \"${py_method}\");\n'
             'py::object res = fn(*args, **kwargs);\n'
@@ -321,6 +328,7 @@ class PyboostOverloadFunctionsGenerator(BaseGenerator):
             return self.pyboost_return_template.replace(arg_handler_processor=arg_handler_processor_str,
                                                         class_name=func_proto.op_proto.op_class.name,
                                                         prim_name=prim_name,
+                                                        op_name=func_proto.op_proto.op_name,
                                                         pyboost_base_func_name=op_pyboost_func_name,
                                                         convert_args=convert_args_str)
         if func_proto_device == 'py_method':

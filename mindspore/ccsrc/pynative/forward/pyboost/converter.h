@@ -288,7 +288,8 @@ PYNATIVE_EXPORT PyObject *HandleFallback(PyObject *self, PyObject *py_args, PyOb
                                          const py::object &primitive);
 PYNATIVE_EXPORT PyObject *HandleFallback(PyObject *self, PyObject *py_args, PyObject *py_kwargs,
                                          const std::string &func_name, const py::cpp_function &func);
-PYNATIVE_EXPORT py::object HandleFallback(const py::args &args, const py::kwargs &kwargs, const py::object &func);
+PYNATIVE_EXPORT py::object HandleFallback(const py::args &args, const py::kwargs &kwargs,
+                                         const py::object &primitive);
 }  // namespace pynative
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_OP_FUNCTION_CONVERTER_H

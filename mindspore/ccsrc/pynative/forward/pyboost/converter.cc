@@ -1899,9 +1899,36 @@ PyObject *HandleFallback(PyObject *self, PyObject *py_args, PyObject *py_kwargs,
   return ret;
 }
 
-py::object HandleFallback(const py::args &args, const py::kwargs &kwargs, const py::object &func) {
-  py::object fallback = py::module_::import("mindspore").attr("Tensor").attr("__fallback__");
-  return fallback(func, args, kwargs);
+PyObject *GetFallbackFromTensors(PyObject *py_args) {
+  if (PyTuple_Check(py_args)) {
+    Py_ssize_t size = PyTuple_Size(py_args);
+    for (Py_ssize_t i = 0; i < size; ++i) {
+      PyObject *item = PyTuple_GetItem(py_args, i);
+      if (PyObjectHasFallbackAttr(item)) {
+        constexpr auto kFallback = "__fallback__";
+        return PyObject_GetAttrString(item, kFallback);
+      }
+    }
+    MS_LOG(EXCEPTION) << "The tensors in tuple have no fallback attribute!";
+  } else {
+    MS_LOG(EXCEPTION) << "Input args is not a tuple!";
+  }
+}
+
+py::object HandleFallback(const py::args &args, const py::kwargs &kwargs,
+                         const py::object &primitive) {
+  MS_LOG(DEBUG) << "Start HandleFallback";
+  PyObject *fallback = GetFallbackFromTensors(args.ptr());
+  if (fallback == nullptr) {
+    MS_LOG(EXCEPTION) << "Cannot found __fallback__ attr from inputs";
+  }
+  PyObject *ret = PyObject_CallFunctionObjArgs(fallback, primitive.ptr(), args.ptr(), kwargs.ptr(), NULL);
+  if (ret == nullptr) {
+    PyErr_Print();
+    MS_LOG(EXCEPTION) << "Python fallback failed.";
+  }
+  MS_LOG(DEBUG) << "End HandleFallback";
+  return py::reinterpret_steal<py::object>(ret);
 }
 
 // Declare template to compile corresponding method.
