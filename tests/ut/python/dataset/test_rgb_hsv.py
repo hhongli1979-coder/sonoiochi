@@ -1,4 +1,4 @@
-# Copyright 2019-2022 Huawei Technologies Co., Ltd
+# Copyright 2025 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,14 +19,33 @@ Testing RgbToHsv and HsvToRgb op in DE
 import colorsys
 import numpy as np
 from numpy.testing import assert_allclose
+import os
+import pytest
+from PIL import Image
 
 import mindspore.dataset as ds
 import mindspore.dataset.transforms
+import mindspore.dataset.transforms as tansforms
 import mindspore.dataset.vision as vision
 import mindspore.dataset.vision.py_transforms_util as util
 
 DATA_DIR = ["../data/dataset/test_tf_file_3_images/train-0000-of-0001.data"]
 SCHEMA_DIR = "../data/dataset/test_tf_file_3_images/datasetSchema.json"
+TEST_DATA_DATASET_FUNC ="../data/dataset/"
+
+
+def chw_to_hwc(img):
+    """
+    Transpose the input image; shape (C, H, W) to shape (H, W, C).
+
+    Args:
+        img (numpy.ndarray): Image to be converted.
+
+    Returns:
+        img (numpy.ndarray), Converted image.
+    """
+    res = np.transpose(img, (1, 2, 0))
+    return res
 
 
 def generate_numpy_random_rgb(shape):
@@ -188,9 +207,169 @@ def test_rgb_hsv_pipeline():
         assert ori_img.shape == cvt_img.shape
 
 
+def test_hsv_to_rgb_operation_01():
+    """
+    Feature: HsvToRgb operation
+    Description: Testing the normal functionality of the HsvToRgb operator
+    Expectation: The Output is equal to the expected output
+    """
+    # HsvToRgb Operator: Test normally
+    data_dir1 = os.path.join(TEST_DATA_DATASET_FUNC, "test_data", "imagenet_file_10_jpgs")
+    transforms = [
+        vision.Decode(),
+        vision.ToTensor(),
+        vision.HsvToRgb()
+    ]
+    transform = tansforms.Compose(transforms)
+    dataset = ds.ImageFolderDataset(data_dir1)
+    dataset = dataset.map(input_columns=["image"], operations=transform)
+    for _ in dataset.create_dict_iterator(output_numpy=True):
+        pass
+
+    # HsvToRgb Operator: Normal testing, is_hwc=False
+    data_dir1 = os.path.join(TEST_DATA_DATASET_FUNC, "test_data", "imagenet_file_10_jpgs")
+    transforms = [
+        vision.Decode(),
+        vision.ToTensor(),
+        vision.HsvToRgb(is_hwc=False)
+    ]
+    transform = tansforms.Compose(transforms)
+    dataset = ds.ImageFolderDataset(data_dir1)
+    dataset = dataset.map(input_columns=["image"], operations=transform)
+
+    for _ in dataset.create_dict_iterator(output_numpy=True):
+        pass
+
+    # HsvToRgb Operator: Normal testing, is_hwc=False
+    data_dir1 = os.path.join(TEST_DATA_DATASET_FUNC, "test_data", "imagenet_file_10_jpgs")
+    transforms = [
+        vision.Decode(),
+        vision.ToTensor(),
+        chw_to_hwc,
+        vision.HsvToRgb(is_hwc=True),
+        vision.HWC2CHW()
+    ]
+    transform = tansforms.Compose(transforms)
+    dataset = ds.ImageFolderDataset(data_dir1)
+    dataset = dataset.map(input_columns=["image"], operations=transform)
+
+    for _ in dataset.create_dict_iterator(output_numpy=True):
+        pass
+
+    # HsvToRgb Operator: Normal testing, eager mode, jpg image
+    image_file = os.path.join(TEST_DATA_DATASET_FUNC, "test_data", "test_cv_image", "jpg.jpg")
+    is_hwc = True
+    hsv_to_rgb_op = vision.HsvToRgb(is_hwc)
+    with Image.open(image_file) as image:
+        _ = hsv_to_rgb_op(np.array(image))
+
+    # HsvToRgb Operator: Normal testing, eager mode, bmp image
+    image_file3 = os.path.join(TEST_DATA_DATASET_FUNC, "test_data", "test_cv_image", "bmp.bmp")
+    is_hwc = True
+    hsv_to_rgb_op = vision.HsvToRgb(is_hwc)
+    with Image.open(image_file3) as image:
+        _ = hsv_to_rgb_op(np.array(image))
+
+
+def test_hsv_to_rgb_operation_02():
+    """
+    Feature: HsvToRgb operation
+    Description: Testing the normal functionality of the HsvToRgb operator
+    Expectation: The Output is equal to the expected output
+    """
+    # HsvToRgb Operator: Normal testing, eager mode, jpg image, is_hwc=False
+    image_file = os.path.join(TEST_DATA_DATASET_FUNC, "test_data", "test_cv_image", "jpg.jpg")
+    is_hwc = False
+    hsv_to_rgb_op = vision.HsvToRgb(is_hwc)
+    with Image.open(image_file) as image:
+        _ = hsv_to_rgb_op(np.array(image).transpose(2, 0, 1))
+
+    # HsvToRgb Operator: Normal testing, is_hwc default value
+    hsv_to_rgb_op1 = vision.HsvToRgb()
+    hsv_to_rgb_op2 = vision.HsvToRgb(is_hwc=False)
+    image_file = os.path.join(TEST_DATA_DATASET_FUNC, "test_data", "test_cv_image", "jpg.jpg")
+    with Image.open(image_file) as image:
+        out1 = hsv_to_rgb_op1(np.array(image).transpose(2, 0, 1))
+        out2 = hsv_to_rgb_op2(np.array(image).transpose(2, 0, 1))
+        assert (out1 == out2).all()
+
+    # HsvToRgb Operator: Normal testing, input data is a 3D numpy uint8 array <32, 32, 3>
+    image = np.random.randint(0, 255, (32, 32, 3)).astype(np.uint8)
+    is_hwc = True
+    hsv_to_rgb_op = vision.HsvToRgb(is_hwc)
+    _ = hsv_to_rgb_op(np.array(image))
+
+
+def test_hsv_to_rgb_exception_01():
+    """
+    Feature: HsvToRgb operation
+    Description: Testing the HsvToRgb Operator in Exceptional Scenarios
+    Expectation: Throw an exception
+    """
+    # HsvToRgb Operator: Anomaly Testing, Eager Mode, 4-Channel PNG Image
+    image_file2 = os.path.join(TEST_DATA_DATASET_FUNC, "test_data", "test_cv_image", "png.PNG")
+    is_hwc = True
+    hsv_to_rgb_op = vision.HsvToRgb(is_hwc)
+    with Image.open(image_file2) as image:
+        with pytest.raises(TypeError, match=r'img should be 3 channels RGB img. Got 4 channels.'):
+            hsv_to_rgb_op(np.array(image))
+
+    # HsvToRgb Operator: Error Testing, Eager Mode, GIF Image <H,W>
+    image_file1 = os.path.join(TEST_DATA_DATASET_FUNC, "test_data", "test_cv_image", "gif.gif")
+    is_hwc = False
+    hsv_to_rgb_op = vision.HsvToRgb(is_hwc)
+    with Image.open(image_file1) as image:
+        with pytest.raises(TypeError,
+                           match=r'img shape should be \(H, W, C\)\/\(N, H, W, C\)\/\(C, H, W\)\/\(N, C, H, W\).'
+                                 r' Got \(283, 212\).'):
+            hsv_to_rgb_op(np.array(image))
+
+    # HsvToRgb Operator: Exception Test, is_hwc Type Error: float
+    is_hwc = -0.5
+    with pytest.raises(TypeError, match=r'is not of type \[\<class \'bool\'\>\]'):
+        vision.HsvToRgb(is_hwc)
+
+    # HsvToRgb Operator: Exception Test, is_hwc Type Error: tuple
+    is_hwc = (0.2, 0.5)
+    with pytest.raises(TypeError, match=r'is not of type \[\<class \'bool\'\>\]'):
+        vision.HsvToRgb(is_hwc)
+
+    # HsvToRgb Operator: Exception Test, is_hwc Type Error: list
+    is_hwc = [0.2, 0.5]
+    with pytest.raises(TypeError, match=r'is not of type \[\<class \'bool\'\>\]'):
+        vision.HsvToRgb(is_hwc)
+
+    # HsvToRgb Operator: Anomaly Testing, input data is a 3D numpy uint8 array <32, 32, 1>
+    in_c = 1
+    image = np.random.randint(0, 255, (32, 32, in_c)).astype(np.uint8)
+    is_hwc = False
+    hsv_to_rgb_op = vision.HsvToRgb(is_hwc)
+    with pytest.raises(TypeError, match=r'img should be 3 channels RGB img'):
+        hsv_to_rgb_op(np.array(image))
+
+    # HsvToRgb Operator: Anomaly Testing, input data is a 3D numpy uint8 array <32, 32, 2>
+    in_c = 2
+    image = np.random.randint(0, 255, (32, 32, in_c)).astype(np.uint8)
+    is_hwc = False
+    hsv_to_rgb_op = vision.HsvToRgb(is_hwc)
+    with pytest.raises(TypeError, match=r'img should be 3 channels RGB img'):
+        hsv_to_rgb_op(np.array(image))
+
+    # HsvToRgb Operator: Anomaly Testing, input data is a 3D numpy uint8 array <32, 32, 4>
+    in_c = 4
+    image = np.random.randint(0, 255, (32, 32, in_c)).astype(np.uint8)
+    is_hwc = False
+    hsv_to_rgb_op = vision.HsvToRgb(is_hwc)
+    with pytest.raises(TypeError, match=r'img should be 3 channels RGB img'):
+        hsv_to_rgb_op(np.array(image))
+
+
 if __name__ == "__main__":
     test_rgb_hsv_hwc()
     test_rgb_hsv_batch_hwc()
     test_rgb_hsv_chw()
     test_rgb_hsv_batch_chw()
     test_rgb_hsv_pipeline()
+    test_hsv_to_rgb_operation_01()
+    test_hsv_to_rgb_operation_02()
+    test_hsv_to_rgb_exception_01()
