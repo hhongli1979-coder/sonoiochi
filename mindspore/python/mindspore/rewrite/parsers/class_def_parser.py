@@ -20,7 +20,7 @@ import sys
 from textwrap import dedent
 from mindspore import log as logger
 from mindspore.nn import Cell
-from mindspore._extends.parse.namespace import ModuleNamespace
+from mindspore.graph._extends.parse.namespace import ModuleNamespace
 from . import Parser, ParserRegister, reg_parser
 from ..node import NodeManager
 from ..symbol_tree import SymbolTree
@@ -46,7 +46,7 @@ class ClassDefParser(Parser):
 
     def __init__(self):
         """Constructor"""
-        super(ClassDefParser, self).__init__()
+        super().__init__()
         self._cell_namespace = ModuleNamespace('mindspore.nn')
 
     @staticmethod

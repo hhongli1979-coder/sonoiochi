@@ -161,8 +161,8 @@ def _convert_python_data(data):
         return PythonRowTensor(row_tensor=data)
     if data.__class__ is list:
         # Keep list object not change for inplace operation.
-        for i in range(len(data)):
-            data[i] = _convert_python_data(data[i])
+        for i, item in enumerate(data):
+            data[i] = _convert_python_data(item)
         return data
     if data.__class__ is dict:
         # Keep the dict object not change.
@@ -358,7 +358,7 @@ def _get_parameter_layout():
 
 def _handle_arg(obj, arg, has_mutable_arg, is_predict):
     """Handle arg for runtime .If need handle the arg, return True"""
-    from mindspore._extends.parse import compile_config
+    from mindspore.graph._extends.parse import compile_config
     if isinstance(arg, PythonTensor):
         if arg.has_init:
             arg.init_data()
@@ -887,7 +887,7 @@ class _JitExecutor:
         """Generate compile args by input_signature."""
         # pylint: disable=R1729
         compile_args = list(_generate_dyn_compile_args(args_list, self.input_signature))
-        dyn_shape = any([is_shape_unknown(elem.shape) for elem in compile_args if isinstance(elem, PythonTensor)])
+        dyn_shape = any(is_shape_unknown(elem.shape) for elem in compile_args if isinstance(elem, PythonTensor))
         Validator.check_symbolic_shape(self.input_signature, args_list)
         if dyn_shape:
             # Checkout whether the `sens` has been added to args_list.

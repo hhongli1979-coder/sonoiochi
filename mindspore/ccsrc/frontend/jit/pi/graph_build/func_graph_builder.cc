@@ -20,6 +20,9 @@
 #include <utility>
 #include <set>
 #include <queue>
+#include <vector>
+#include <memory>
+#include <string>
 
 #include "frontend/operator/composite/do_signature.h"
 #include "frontend/jit/ps/static_analysis/prim_utils.h"
@@ -1149,7 +1152,7 @@ py::object FuncGraphBuilder::ConvertMethod(const std::string &class_name, const 
 }
 
 py::object FuncGraphBuilder::ConvertFunction(const py::object &obj) {
-  auto dict = python_adapter::GetPyObjAttr(python_adapter::GetPyModule("mindspore._extends.parse.resources"),
+  auto dict = python_adapter::GetPyObjAttr(python_adapter::GetPyModule("mindspore.graph._extends.parse.resources"),
                                            "convert_object_map");
   auto callable_obj_ptr = PyDict_GetItem(dict.ptr(), obj.ptr());
   return callable_obj_ptr == nullptr ? py::object() : py::cast<py::object>(callable_obj_ptr);

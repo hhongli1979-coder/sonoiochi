@@ -12,12 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Test augassign mod"""
 
 import pytest
-import mindspore.nn as nn
+from mindspore import nn
 from mindspore import context, Tensor, jit, ParameterTuple
 from mindspore import ops
-from mindspore._extends.parse import compile_config
+from mindspore.graph._extends.parse import compile_config
 from tests.mark_utils import arg_mark
 
 
@@ -30,7 +31,7 @@ def setup_teardown():
 
 class GradOfFirstInput(nn.Cell):
     def __init__(self, net):
-        super(GradOfFirstInput, self).__init__()
+        super().__init__()
         self.net = net
         self.grad_op = ops.GradOperation()
 
@@ -41,7 +42,7 @@ class GradOfFirstInput(nn.Cell):
 
 class GradOfAllInputs(nn.Cell):
     def __init__(self, net):
-        super(GradOfAllInputs, self).__init__()
+        super().__init__()
         self.net = net
         self.grad_op = ops.GradOperation(get_all=True)
 
@@ -52,7 +53,7 @@ class GradOfAllInputs(nn.Cell):
 
 class GradOfAllInputsAndParams(nn.Cell):
     def __init__(self, net):
-        super(GradOfAllInputsAndParams, self).__init__()
+        super().__init__()
         self.net = net
         self.params = ParameterTuple(net.trainable_params())
         self.grad_op = ops.GradOperation(get_all=True, get_by_list=True)

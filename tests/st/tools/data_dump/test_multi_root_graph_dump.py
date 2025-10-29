@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Test multiple root graph dump"""
 import os
 from os import path
 import tempfile
@@ -19,11 +20,11 @@ import time
 import shutil
 import csv
 import numpy as np
-import mindspore.context as context
+from mindspore import context
 from mindspore import Tensor
 from mindspore.ops import operations as P
 from mindspore.nn import Cell
-from mindspore._extends.parse import compile_config
+from mindspore.graph._extends.parse import compile_config
 from dump_test_utils import generate_dump_json
 from tests.mark_utils import arg_mark
 from tests.security_utils import security_off_wrap
@@ -31,7 +32,7 @@ from tests.security_utils import security_off_wrap
 
 class AddNet(Cell):
     def __init__(self):
-        super(AddNet, self).__init__()
+        super().__init__()
         self.add = P.TensorAdd()
 
     def construct(self, input_x, input_y):
@@ -41,7 +42,7 @@ class AddNet(Cell):
 
 class NewAddNet(Cell):
     def __init__(self):
-        super(NewAddNet, self).__init__()
+        super().__init__()
         self.add = P.AddN()
 
     def construct(self, b1, b2, x, y):
@@ -76,6 +77,7 @@ def check_graph_structure(dump_file_path, execution_order_path, graph_id, expect
     graph_history_file_path = os.path.join(
         execution_order_path, 'ms_global_execution_order_graph_{}.csv'.format(graph_id))
     assert path.exists(graph_history_file_path)
+    # pylint: disable=W1514
     with open(graph_history_file_path) as csvfile:
         history_graph = csv.reader(csvfile)
         iter_list_graph = [row[0] for row in history_graph]

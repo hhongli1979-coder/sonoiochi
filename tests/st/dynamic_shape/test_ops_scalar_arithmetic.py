@@ -12,12 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Test dynamic shape with scalar arithmetic"""
 import pytest
 import numpy as np
 import mindspore as ms
 from mindspore import context
 from mindspore import ops
-from mindspore._extends.parse import compile_config
+from mindspore.graph._extends.parse import compile_config
 import mindspore.ops.operations.manually_defined as F
 from tests.st.utils import test_utils
 from tests.mark_utils import arg_mark

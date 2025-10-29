@@ -15,14 +15,14 @@
 """test the feature of mutable in graph"""
 import os
 import numpy as np
-import mindspore.nn as nn
+from mindspore import nn
 from mindspore import Tensor, Parameter, jit
 from mindspore.ops.composite import GradOperation
 from mindspore.ops import operations as P
 from mindspore.common import dtype as mstype
 from mindspore.common import mutable
 from mindspore import context
-from mindspore._extends.parse import compile_config
+from mindspore.graph._extends.parse import compile_config
 from tests.mark_utils import arg_mark
 
 context.set_context(mode=context.GRAPH_MODE)
@@ -92,7 +92,7 @@ def test_cal_mutable_bool():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.w = mutable(True)
 
         def construct(self, x, y):
@@ -121,7 +121,7 @@ def test_cal_mutable_scalar():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.w = mutable(1)
 
         def construct(self, x, y):
@@ -147,7 +147,7 @@ def test_cal_mutable_tuple_scalar():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.w = mutable((1, 2, 3))
 
         def construct(self, x, y):
@@ -173,7 +173,7 @@ def test_cal_mutable_dyn_tuple_scalar():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.w = mutable((1, 2, 3), True)
 
         def construct(self, x, y):
@@ -199,7 +199,7 @@ def test_cal_mutable_list_scalar():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.w = mutable([1, 2, 3])
 
         def construct(self, x, y):
@@ -225,7 +225,7 @@ def test_cal_mutable_dyn_list_scalar():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.w = mutable([1, 2, 3], True)
 
         def construct(self, x, y):
@@ -251,7 +251,7 @@ def test_cal_mutable_dict_any():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.w = mutable({'a': 1, 'b': Tensor([0]), 'c': (3, 4, 5), 'd': [1, 3, 5]})
 
         def construct(self, x, y):
@@ -278,7 +278,7 @@ def test_cal_mutable_tensor():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.w = mutable(Tensor([1]))
 
         def construct(self, x, y):
@@ -308,7 +308,7 @@ def test_mutable_scalar_mul_grad_first():
 
     class GradNet(nn.Cell):
         def __init__(self, net):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
 
@@ -335,7 +335,7 @@ def test_mutable_scalar_mul_grad_all():
 
     class GradNet(nn.Cell):
         def __init__(self, net):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation(get_all=True)
 
@@ -363,7 +363,7 @@ def test_mutable_tuple_or_list_scalar_mul_grad():
 
     class GradNet(nn.Cell):
         def __init__(self, net):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
 
@@ -394,7 +394,7 @@ def test_mutable_dict_scalar_mul_grad():
 
     class GradNet(nn.Cell):
         def __init__(self, net):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
 
@@ -423,7 +423,7 @@ def test_mutable_dict_scalar_mul_grad_with_fallback():
 
     class GradNet(nn.Cell):
         def __init__(self, net):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
 
@@ -450,7 +450,7 @@ def test_mutable_dict_mix_scalar_mul_grad_all():
 
     class GradNet(nn.Cell):
         def __init__(self, net):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation(get_all=True)
 
@@ -480,7 +480,7 @@ def test_mutable_dict_mix_scalar_mul_grad_all_with_fallback():
 
     class GradNet(nn.Cell):
         def __init__(self, net):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation(get_all=True)
 
@@ -504,7 +504,7 @@ def test_grad_const_tensor_to_mutable():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.matmul = P.MatMul()
             self.w = Parameter(Tensor(np.array([1.0], np.float32)), name='w')
 
@@ -514,7 +514,7 @@ def test_grad_const_tensor_to_mutable():
 
     class GradNetWrtX(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
 
@@ -526,7 +526,7 @@ def test_grad_const_tensor_to_mutable():
 
     class GradNetWrtX1(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX1, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
             self.x = mutable(Tensor([[0.5, 0.6, 0.4], [1.2, 1.3, 1.1]], dtype=mstype.float32))
@@ -557,7 +557,7 @@ def test_grad_const_tensor_arg_to_mutable():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.matmul = P.MatMul()
             self.w = Parameter(Tensor(np.array([1.0], np.float32)), name='w')
 
@@ -567,7 +567,7 @@ def test_grad_const_tensor_arg_to_mutable():
 
     class GradNetWrtX(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
 
@@ -578,7 +578,7 @@ def test_grad_const_tensor_arg_to_mutable():
 
     class GradNetWrtX1(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX1, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
 
@@ -612,7 +612,7 @@ def test_grad_const_tuple_tensor_to_mutable():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.matmul = P.MatMul()
             self.w = Parameter(Tensor(np.array([1.0], np.float32)), name='w')
 
@@ -624,7 +624,7 @@ def test_grad_const_tuple_tensor_to_mutable():
 
     class GradNetWrtX(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
 
@@ -637,7 +637,7 @@ def test_grad_const_tuple_tensor_to_mutable():
 
     class GradNetWrtX1(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX1, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
             self.x = mutable((Tensor([[0.5, 0.6, 0.4], [1.2, 1.3, 1.1]], dtype=mstype.float32),
@@ -674,7 +674,7 @@ def test_grad_const_list_tensor_to_mutable():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.matmul = P.MatMul()
             self.w = Parameter(Tensor(np.array([1.0], np.float32)), name='w')
 
@@ -686,7 +686,7 @@ def test_grad_const_list_tensor_to_mutable():
 
     class GradNetWrtX(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
 
@@ -699,7 +699,7 @@ def test_grad_const_list_tensor_to_mutable():
 
     class GradNetWrtX1(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX1, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
             self.x = mutable([Tensor([[0.5, 0.6, 0.4], [1.2, 1.3, 1.1]], dtype=mstype.float32),
@@ -736,7 +736,7 @@ def test_grad_const_list_and_tuple_tensor_to_mutable():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.matmul = P.MatMul()
             self.w = Parameter(Tensor(np.array([1.0], np.float32)), name='w')
 
@@ -748,7 +748,7 @@ def test_grad_const_list_and_tuple_tensor_to_mutable():
 
     class GradNetWrtX(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
 
@@ -762,7 +762,7 @@ def test_grad_const_list_and_tuple_tensor_to_mutable():
 
     class GradNetWrtX1(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX1, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
             self.x = mutable(([Tensor([[0.5, 0.6, 0.4], [1.2, 1.3, 1.1]], dtype=mstype.float32),
@@ -803,7 +803,7 @@ def test_grad_const_tuple_or_list_tensor_arg_to_mutable():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.matmul = P.MatMul()
             self.w = Parameter(Tensor(np.array([1.0], np.float32)), name='w')
 
@@ -815,7 +815,7 @@ def test_grad_const_tuple_or_list_tensor_arg_to_mutable():
 
     class GradNetWrtX(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
 
@@ -826,7 +826,7 @@ def test_grad_const_tuple_or_list_tensor_arg_to_mutable():
 
     class GradNetWrtX1(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX1, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
 
@@ -881,7 +881,7 @@ def test_grad_const_dict_tensor_to_mutable():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.matmul = P.MatMul()
             self.w = Parameter(Tensor(np.array([1.0], np.float32)), name='w')
 
@@ -893,7 +893,7 @@ def test_grad_const_dict_tensor_to_mutable():
 
     class GradNetWrtX(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
 
@@ -906,7 +906,7 @@ def test_grad_const_dict_tensor_to_mutable():
 
     class GradNetWrtX1(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX1, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
             self.x = mutable({'a': Tensor([[0.5, 0.6, 0.4], [1.2, 1.3, 1.1]], dtype=mstype.float32),
@@ -947,7 +947,7 @@ def test_grad_const_dict_tensor_arg_to_mutable():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.matmul = P.MatMul()
             self.w = Parameter(Tensor(np.array([1.0], np.float32)), name='w')
 
@@ -959,7 +959,7 @@ def test_grad_const_dict_tensor_arg_to_mutable():
 
     class GradNetWrtX(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
 
@@ -969,7 +969,7 @@ def test_grad_const_dict_tensor_arg_to_mutable():
 
     class GradNetWrtX1(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX1, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
 
@@ -1013,7 +1013,7 @@ def test_grad_const_dict_and_tuple_tensor_to_mutable():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.matmul = P.MatMul()
             self.w = Parameter(Tensor(np.array([1.0], np.float32)), name='w')
 
@@ -1025,7 +1025,7 @@ def test_grad_const_dict_and_tuple_tensor_to_mutable():
 
     class GradNetWrtX(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
 
@@ -1039,7 +1039,7 @@ def test_grad_const_dict_and_tuple_tensor_to_mutable():
 
     class GradNetWrtX1(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX1, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
             self.x = mutable(
@@ -1085,7 +1085,7 @@ def test_grad_const_dict_and_tuple_tensor_arg_to_mutable():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.matmul = P.MatMul()
             self.w = Parameter(Tensor(np.array([1.0], np.float32)), name='w')
 
@@ -1097,7 +1097,7 @@ def test_grad_const_dict_and_tuple_tensor_arg_to_mutable():
 
     class GradNetWrtX(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
 
@@ -1107,7 +1107,7 @@ def test_grad_const_dict_and_tuple_tensor_arg_to_mutable():
 
     class GradNetWrtX1(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX1, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
 
@@ -1151,7 +1151,7 @@ def test_grad_const_tuple_any_to_mutable():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.matmul = P.MatMul()
             self.w = Parameter(Tensor(np.array([1.0], np.float32)), name='w')
 
@@ -1163,7 +1163,7 @@ def test_grad_const_tuple_any_to_mutable():
 
     class GradNetWrtX(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
 
@@ -1178,7 +1178,7 @@ def test_grad_const_tuple_any_to_mutable():
 
     class GradNetWrtX1(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX1, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
             self.x = mutable((Tensor([[0.5, 0.6, 0.4], [1.2, 1.3, 1.1]], dtype=mstype.float32),
@@ -1218,7 +1218,7 @@ def test_grad_const_list_any_to_mutable():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.matmul = P.MatMul()
             self.w = Parameter(Tensor(np.array([1.0], np.float32)), name='w')
 
@@ -1230,7 +1230,7 @@ def test_grad_const_list_any_to_mutable():
 
     class GradNetWrtX(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
 
@@ -1245,7 +1245,7 @@ def test_grad_const_list_any_to_mutable():
 
     class GradNetWrtX1(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX1, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
             self.x = mutable([Tensor([[0.5, 0.6, 0.4], [1.2, 1.3, 1.1]], dtype=mstype.float32),
@@ -1286,7 +1286,7 @@ def test_grad_const_tuple_or_list_any_arg_to_mutable():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.matmul = P.MatMul()
             self.w = Parameter(Tensor(np.array([1.0], np.float32)), name='w')
 
@@ -1298,7 +1298,7 @@ def test_grad_const_tuple_or_list_any_arg_to_mutable():
 
     class GradNetWrtX(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
 
@@ -1309,7 +1309,7 @@ def test_grad_const_tuple_or_list_any_arg_to_mutable():
 
     class GradNetWrtX1(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX1, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
 
@@ -1367,7 +1367,7 @@ def test_grad_const_dict_any_to_mutable():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.matmul = P.MatMul()
             self.w = Parameter(Tensor(np.array([1.0], np.float32)), name='w')
 
@@ -1379,7 +1379,7 @@ def test_grad_const_dict_any_to_mutable():
 
     class GradNetWrtX(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
 
@@ -1394,7 +1394,7 @@ def test_grad_const_dict_any_to_mutable():
 
     class GradNetWrtX1(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX1, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
             self.x = mutable({'a': Tensor([[0.5, 0.6, 0.4], [1.2, 1.3, 1.1]], dtype=mstype.float32),
@@ -1435,7 +1435,7 @@ def test_grad_const_dict_any_arg_to_mutable():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.matmul = P.MatMul()
             self.w = Parameter(Tensor(np.array([1.0], np.float32)), name='w')
 
@@ -1447,7 +1447,7 @@ def test_grad_const_dict_any_arg_to_mutable():
 
     class GradNetWrtX(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
 
@@ -1457,7 +1457,7 @@ def test_grad_const_dict_any_arg_to_mutable():
 
     class GradNetWrtX1(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX1, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
 
@@ -1502,7 +1502,7 @@ def test_grad_const_dict_any_to_mutable_with_fallback():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.matmul = P.MatMul()
             self.w = Parameter(Tensor(np.array([1.0], np.float32)), name='w')
 
@@ -1514,7 +1514,7 @@ def test_grad_const_dict_any_to_mutable_with_fallback():
 
     class GradNetWrtX(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
 
@@ -1529,7 +1529,7 @@ def test_grad_const_dict_any_to_mutable_with_fallback():
 
     class GradNetWrtX1(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX1, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
             self.x = mutable({'a': Tensor([[0.5, 0.6, 0.4], [1.2, 1.3, 1.1]], dtype=mstype.float32),
@@ -1571,7 +1571,7 @@ def test_grad_const_dict_any_arg_to_mutable_with_fallback():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.matmul = P.MatMul()
             self.w = Parameter(Tensor(np.array([1.0], np.float32)), name='w')
 
@@ -1583,7 +1583,7 @@ def test_grad_const_dict_any_arg_to_mutable_with_fallback():
 
     class GradNetWrtX(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
 
@@ -1593,7 +1593,7 @@ def test_grad_const_dict_any_arg_to_mutable_with_fallback():
 
     class GradNetWrtX1(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX1, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
 
@@ -1638,7 +1638,7 @@ def test_grad_mutable_in_primal():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.matmul = P.MatMul()
             self.w = Parameter(Tensor(np.array([1.0], np.float32)), name='w')
 
@@ -1648,7 +1648,7 @@ def test_grad_mutable_in_primal():
 
     class GradNetWrtX(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = GradOperation()
 

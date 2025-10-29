@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Test scalar operation"""
 from tests.mark_utils import arg_mark
 from math import log
 import numpy as np
@@ -19,7 +20,7 @@ from mindspore import context
 from mindspore.nn import Cell
 from mindspore.ops import functional as F
 from mindspore.common import mutable
-from mindspore._extends.parse import compile_config
+from mindspore.graph._extends.parse import compile_config
 from sequence_help import TupleFactory, context_prepare
 
 context.set_context(mode=context.GRAPH_MODE)

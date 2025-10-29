@@ -18,5 +18,8 @@ Helper module for pijit analyze
 
 __all__ = ['pijit_func_white_list_map', "get_tensor_method_name"]
 
-from .pijit_func_white_list import _func_map as pijit_func_white_list_map
-from .tensor_func_list import get_tensor_method_name
+from mindspore.graph._extends.pijit.pijit_func_white_list import _func_map as pijit_func_white_list_map
+from mindspore.graph._extends.pijit.tensor_func_list import get_tensor_method_name
+from mindspore.graph._mark_deprecated import mark_deprecated
+
+mark_deprecated(__name__, 'mindspore.graph._extends.pijit')

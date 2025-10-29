@@ -18,7 +18,7 @@ import pytest
 
 from mindspore import Tensor, nn, context
 from mindspore.ops import composite as C
-from mindspore._extends.parse import compile_config
+from mindspore.graph._extends.parse import compile_config
 
 
 grad_all_with_sens = C.GradOperation(get_all=True, sens_param=True)
@@ -27,7 +27,7 @@ grad_all_with_sens = C.GradOperation(get_all=True, sens_param=True)
 def test_user_define_bprop_check_ok():
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.grad = Tensor(np.array([[1.1, 2.2, 3.3], [2.0, 3.0, 4.0]], dtype=np.float32))
 
         def construct(self, x):
@@ -39,7 +39,7 @@ def test_user_define_bprop_check_ok():
 
     class GradNet(nn.Cell):
         def __init__(self, net):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = net
 
         def construct(self, x, sens):
@@ -58,7 +58,7 @@ def test_user_define_bprop_check_ok():
 def test_user_define_bprop_check_shape():
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.grad = Tensor(np.array([[1.1, 2.2], [2.0, 3.0]], dtype=np.float32))
 
         def construct(self, x):
@@ -70,7 +70,7 @@ def test_user_define_bprop_check_shape():
 
     class GradNet(nn.Cell):
         def __init__(self, net):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = net
 
         def construct(self, x, sens):
@@ -90,7 +90,7 @@ def test_user_define_bprop_check_shape():
 def test_user_define_bprop_check_dtype():
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.grad = Tensor(np.array([[1.1, 2.2, 3.3], [2.0, 3.0, 4.0]], dtype=np.float16))
 
         def construct(self, x):
@@ -102,7 +102,7 @@ def test_user_define_bprop_check_dtype():
 
     class GradNet(nn.Cell):
         def __init__(self, net):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = net
 
         def construct(self, x, sens):
@@ -122,7 +122,7 @@ def test_user_define_bprop_check_dtype():
 def test_user_define_bprop_check_number():
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.grad = Tensor(np.array([[1.1, 2.2, 3.3], [2.0, 3.0, 4.0]], dtype=np.float32))
 
         def construct(self, x, y):
@@ -134,7 +134,7 @@ def test_user_define_bprop_check_number():
 
     class GradNet(nn.Cell):
         def __init__(self, net):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = net
 
         def construct(self, x, y, sens):

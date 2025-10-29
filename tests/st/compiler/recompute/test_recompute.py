@@ -12,12 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Test recompute"""
 import numpy as np
 from mindspore.nn import Cell
 from mindspore.common import Tensor, Parameter
 import mindspore.ops.operations as P
 from mindspore import context, ops, lazy_inline, nn, jit, recompute
-from mindspore._extends.parse import compile_config
+from mindspore.graph._extends.parse import compile_config
 
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 context.set_context(jit_level='O0')
@@ -25,7 +26,7 @@ context.set_context(jit_level='O0')
 
 class Grad(Cell):
     def __init__(self, net):
-        super(Grad, self).__init__()
+        super().__init__()
         self.grad = ops.GradOperation()
         self.net = net
 
@@ -36,7 +37,7 @@ class Grad(Cell):
 
 class GradInJit(Cell):
     def __init__(self, net):
-        super(GradInJit, self).__init__()
+        super().__init__()
         self.grad = ops.GradOperation()
         self.net = net
 
@@ -48,7 +49,7 @@ class GradInJit(Cell):
 
 class Block(Cell):
     def __init__(self):
-        super(Block, self).__init__()
+        super().__init__()
         self.transpose1 = P.Transpose()
         self.transpose2 = P.Transpose()
         self.transpose3 = P.Transpose()
@@ -85,7 +86,7 @@ class Block(Cell):
 
 class TestBlock(Cell):
     def __init__(self):
-        super(TestBlock, self).__init__()
+        super().__init__()
         self.y = Parameter(Tensor(5))
 
     def construct(self, x):
@@ -97,7 +98,7 @@ class TestBlock(Cell):
 
 class TestIfBlock(Cell):
     def __init__(self):
-        super(TestIfBlock, self).__init__()
+        super().__init__()
         self.y = Parameter(Tensor(5))
 
     def construct(self, x):
@@ -119,7 +120,7 @@ def test_recompute_block_recompute():
     class OuterBlock(Cell):
         @lazy_inline
         def __init__(self):
-            super(OuterBlock, self).__init__()
+            super().__init__()
             self.block = Block()
 
         def construct(self, x):
@@ -127,7 +128,7 @@ def test_recompute_block_recompute():
 
     class Net(Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.blocks = nn.CellList()
             for _ in range(3):
                 b = OuterBlock()
@@ -156,7 +157,7 @@ def test_recompute_block_recompute_func_api():
     class OuterBlock(Cell):
         @lazy_inline
         def __init__(self):
-            super(OuterBlock, self).__init__()
+            super().__init__()
             self.block = Block()
 
         def construct(self, x):
@@ -164,7 +165,7 @@ def test_recompute_block_recompute_func_api():
 
     class Net(Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.blocks = nn.CellList()
             for _ in range(3):
                 b = OuterBlock()
@@ -191,7 +192,7 @@ def test_recompute_block_recompute_func_api_with_kwargs():
 
     class Block1(Cell):
         def __init__(self):
-            super(Block1, self).__init__()
+            super().__init__()
             self.transpose1 = P.Transpose()
             self.transpose2 = P.Transpose()
             self.transpose3 = P.Transpose()
@@ -227,7 +228,7 @@ def test_recompute_block_recompute_func_api_with_kwargs():
     class OuterBlock(Cell):
         @lazy_inline
         def __init__(self):
-            super(OuterBlock, self).__init__()
+            super().__init__()
             self.block = Block1()
 
         def construct(self, x, y):
@@ -235,7 +236,7 @@ def test_recompute_block_recompute_func_api_with_kwargs():
 
     class Net(Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.blocks = nn.CellList()
             for _ in range(3):
                 b = OuterBlock()
@@ -264,7 +265,7 @@ def test_recompute_op_recompute1():
     class OuterBlock(Cell):
         @lazy_inline
         def __init__(self):
-            super(OuterBlock, self).__init__()
+            super().__init__()
             self.block = Block()
             self.block.real_div1.recompute()
             self.block.batch_matmul1.recompute()
@@ -276,7 +277,7 @@ def test_recompute_op_recompute1():
 
     class Net(Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.blocks = nn.CellList()
             for _ in range(3):
                 b = OuterBlock()
@@ -304,7 +305,7 @@ def test_recompute_op_recompute2():
     class OuterBlock(Cell):
         @lazy_inline
         def __init__(self):
-            super(OuterBlock, self).__init__()
+            super().__init__()
             self.block = Block()
             self.block.transpose1.recompute()
             self.block.transpose2.recompute()
@@ -320,7 +321,7 @@ def test_recompute_op_recompute2():
 
     class Net(Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.blocks = nn.CellList()
             for _ in range(3):
                 b = OuterBlock()
@@ -347,7 +348,7 @@ def test_recompute_op_recompute3():
 
     class Block1(Cell):
         def __init__(self):
-            super(Block1, self).__init__()
+            super().__init__()
             self.transpose1 = P.Transpose()
             self.transpose2 = P.Transpose()
             self.transpose3 = P.Transpose()
@@ -382,7 +383,7 @@ def test_recompute_op_recompute3():
     class OuterBlock(Cell):
         @lazy_inline
         def __init__(self):
-            super(OuterBlock, self).__init__()
+            super().__init__()
             self.block = Block1()
             self.block.mul.recompute()
             self.block.real_div1.recompute()
@@ -396,7 +397,7 @@ def test_recompute_op_recompute3():
 
     class Net(Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.blocks = nn.CellList()
             for _ in range(3):
                 b = OuterBlock()
@@ -423,7 +424,7 @@ def test_recompute_cell_and_op_recompute1():
 
     class Net1(Cell):
         def __init__(self):
-            super(Net1, self).__init__()
+            super().__init__()
             self.transpose2 = P.Transpose()
             self.real_div2 = P.RealDiv()
 
@@ -434,7 +435,7 @@ def test_recompute_cell_and_op_recompute1():
 
     class Block1(Cell):
         def __init__(self):
-            super(Block1, self).__init__()
+            super().__init__()
             self.transpose1 = P.Transpose()
             self.transpose2 = P.Transpose()
             self.transpose3 = P.Transpose()
@@ -476,7 +477,7 @@ def test_recompute_cell_and_op_recompute1():
     class OuterBlock(Cell):
         @lazy_inline
         def __init__(self):
-            super(OuterBlock, self).__init__()
+            super().__init__()
             self.block = Block1()
 
         def construct(self, x):
@@ -484,7 +485,7 @@ def test_recompute_cell_and_op_recompute1():
 
     class Net(Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.blocks = nn.CellList()
             for _ in range(3):
                 b = OuterBlock()
@@ -511,7 +512,7 @@ def test_recompute_cell_and_op_recompute_with_func_api():
 
     class Net1(Cell):
         def __init__(self):
-            super(Net1, self).__init__()
+            super().__init__()
             self.transpose2 = P.Transpose()
             self.real_div2 = P.RealDiv()
 
@@ -522,7 +523,7 @@ def test_recompute_cell_and_op_recompute_with_func_api():
 
     class Block1(Cell):
         def __init__(self):
-            super(Block1, self).__init__()
+            super().__init__()
             self.transpose1 = P.Transpose()
             self.transpose2 = P.Transpose()
             self.transpose3 = P.Transpose()
@@ -563,7 +564,7 @@ def test_recompute_cell_and_op_recompute_with_func_api():
     class OuterBlock(Cell):
         @lazy_inline
         def __init__(self):
-            super(OuterBlock, self).__init__()
+            super().__init__()
             self.block = Block1()
 
         def construct(self, x):
@@ -571,7 +572,7 @@ def test_recompute_cell_and_op_recompute_with_func_api():
 
     class Net(Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.blocks = nn.CellList()
             for _ in range(3):
                 b = OuterBlock()
@@ -598,7 +599,7 @@ def test_recompute_cell_and_op_recompute2():
 
     class Net1(Cell):
         def __init__(self):
-            super(Net1, self).__init__()
+            super().__init__()
             self.transpose2 = P.Transpose()
             self.real_div2 = P.RealDiv()
 
@@ -609,7 +610,7 @@ def test_recompute_cell_and_op_recompute2():
 
     class Block1(Cell):
         def __init__(self):
-            super(Block1, self).__init__()
+            super().__init__()
             self.transpose1 = P.Transpose()
             self.transpose2 = P.Transpose()
             self.transpose3 = P.Transpose()
@@ -653,7 +654,7 @@ def test_recompute_cell_and_op_recompute2():
     class OuterBlock(Cell):
         @lazy_inline
         def __init__(self):
-            super(OuterBlock, self).__init__()
+            super().__init__()
             self.block = Block1()
 
         def construct(self, x):
@@ -661,7 +662,7 @@ def test_recompute_cell_and_op_recompute2():
 
     class Net(Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.blocks = nn.CellList()
             for _ in range(3):
                 b = OuterBlock()
@@ -688,7 +689,7 @@ def test_recompute_cell_and_op_recompute_with_tuple_outputs1():
 
     class Net1(Cell):
         def __init__(self):
-            super(Net1, self).__init__()
+            super().__init__()
             self.transpose2 = P.Transpose()
             self.real_div2 = P.RealDiv()
 
@@ -699,7 +700,7 @@ def test_recompute_cell_and_op_recompute_with_tuple_outputs1():
 
     class Block1(Cell):
         def __init__(self):
-            super(Block1, self).__init__()
+            super().__init__()
             self.transpose1 = P.Transpose()
             self.transpose2 = P.Transpose()
             self.transpose3 = P.Transpose()
@@ -744,7 +745,7 @@ def test_recompute_cell_and_op_recompute_with_tuple_outputs1():
     class OuterBlock(Cell):
         @lazy_inline
         def __init__(self):
-            super(OuterBlock, self).__init__()
+            super().__init__()
             self.block = Block1()
 
         def construct(self, x, z):
@@ -752,7 +753,7 @@ def test_recompute_cell_and_op_recompute_with_tuple_outputs1():
 
     class Net(Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.blocks = nn.CellList()
             for _ in range(3):
                 b = OuterBlock()
@@ -779,7 +780,7 @@ def test_recompute_cell_and_op_recompute_with_tuple_outputs2():
 
     class Net1(Cell):
         def __init__(self):
-            super(Net1, self).__init__()
+            super().__init__()
             self.transpose2 = P.Transpose()
             self.real_div2 = P.RealDiv()
 
@@ -790,7 +791,7 @@ def test_recompute_cell_and_op_recompute_with_tuple_outputs2():
 
     class Block1(Cell):
         def __init__(self):
-            super(Block1, self).__init__()
+            super().__init__()
             self.transpose1 = P.Transpose()
             self.transpose2 = P.Transpose()
             self.transpose3 = P.Transpose()
@@ -836,7 +837,7 @@ def test_recompute_cell_and_op_recompute_with_tuple_outputs2():
     class OuterBlock(Cell):
         @lazy_inline
         def __init__(self):
-            super(OuterBlock, self).__init__()
+            super().__init__()
             self.block = Block1()
 
         def construct(self, x, z):
@@ -844,7 +845,7 @@ def test_recompute_cell_and_op_recompute_with_tuple_outputs2():
 
     class Net(Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.blocks = nn.CellList()
             for _ in range(3):
                 b = OuterBlock()
@@ -871,7 +872,7 @@ def test_recompute_block_recompute_with_jit1():
 
     class OuterBlock(Cell):
         def __init__(self):
-            super(OuterBlock, self).__init__()
+            super().__init__()
             self.block = Block()
 
         def construct(self, x):
@@ -879,7 +880,7 @@ def test_recompute_block_recompute_with_jit1():
 
     class Net(Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.blocks = nn.CellList()
             for _ in range(3):
                 b = OuterBlock()
@@ -908,7 +909,7 @@ def test_recompute_block_recompute_func_api_with_jit1():
 
     class OuterBlock(Cell):
         def __init__(self):
-            super(OuterBlock, self).__init__()
+            super().__init__()
             self.block = Block()
 
         def construct(self, x):
@@ -916,7 +917,7 @@ def test_recompute_block_recompute_func_api_with_jit1():
 
     class Net(Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.blocks = nn.CellList()
             for _ in range(3):
                 b = OuterBlock()
@@ -945,7 +946,7 @@ def test_recompute_block_recompute_with_jit2():
 
     class OuterBlock(Cell):
         def __init__(self):
-            super(OuterBlock, self).__init__()
+            super().__init__()
             self.block = Block()
 
         def construct(self, x):
@@ -953,7 +954,7 @@ def test_recompute_block_recompute_with_jit2():
 
     class Net(Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.blocks = nn.CellList()
             for _ in range(3):
                 b = OuterBlock()
