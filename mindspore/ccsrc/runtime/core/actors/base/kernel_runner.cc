@@ -110,8 +110,8 @@ void AddNodeToGraphTracker(const CNodePtr cnode, const std::string &actor_name) 
   if (type == kStreamSendOpName || type == kStreamRecvOpName) {
     auto node_name = type == kStreamSendOpName ? "RecordEvent" : "WaitEvent";
     std::string event_id;
-    if (cnode->GetAttr(kAttrEventId) != nullptr) {
-      event_id = std::to_string(GetValue<uint32_t>(cnode->GetAttr(kAttrEventId)));
+    if (common::AnfAlgo::HasNodeAttr(kAttrEventId, cnode)) {
+      event_id = std::to_string(common::AnfAlgo::GetNodeAttr<uint32_t>(cnode, kAttrEventId));
     } else {
       MS_LOG(EXCEPTION) << "StreamSend or StreamRecv ops does not have attribute kAttrEventId.";
     }
@@ -681,7 +681,7 @@ void KernelRunner::ConvertInputContiguous(OpContext<KernelTensor> *const context
         }
       }
       temp_input_kernel_tensors_[i] = input_kernel_tensors_[i];
-      MS_LOG(DEBUG) << "Repalce input kernel tensor from:" << input_kernel_tensors_[i]->ToString()
+      MS_LOG(DEBUG) << "Replace input kernel tensor from:" << input_kernel_tensors_[i]->ToString()
                     << " to:" << new_kernel_tensor->ToString() << " input index:" << i << " for actor:" << GetAID();
       input_kernel_tensors_[i] = new_kernel_tensor;
       input_launch_tensors_[i] = new_kernel_tensor.get();
