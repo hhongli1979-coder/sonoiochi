@@ -364,6 +364,216 @@ def test_hsv_to_rgb_exception_01():
         hsv_to_rgb_op(np.array(image))
 
 
+def test_rgb_to_hsv_operation_01():
+    """
+    Feature: RgbToHsv operation
+    Description: Testing the normal functionality of the RgbToHsv operator
+    Expectation: The Output is equal to the expected output
+    """
+    # Test RgbToHsv func to convert ten Numpy RGB images to HSV images.
+    data_dir1 = os.path.join(TEST_DATA_DATASET_FUNC, "test_data", "imagenet_file_10_jpgs")
+    transforms = [
+        vision.Decode(),
+        vision.ToTensor(),
+        vision.RgbToHsv()
+    ]
+    transforms = tansforms.Compose(transforms)
+    dataset = ds.ImageFolderDataset(data_dir1)
+    dataset = dataset.map(input_columns=["image"], operations=transforms)
+    for _ in dataset.create_dict_iterator(output_numpy=True):
+        pass
+
+    # Test RgbToHsv func ten images and is_hwc=False.
+    data_dir1 = os.path.join(TEST_DATA_DATASET_FUNC, "test_data", "imagenet_file_10_jpgs")
+    transforms2 = [
+        vision.Decode(),
+        vision.ToTensor(),
+        vision.RgbToHsv(is_hwc=False)
+    ]
+    transform = tansforms.Compose(transforms2)
+    dataset = ds.ImageFolderDataset(data_dir1)
+    dataset = dataset.map(input_columns=["image"], operations=transform)
+
+    for _ in dataset.create_dict_iterator(output_numpy=True):
+        pass
+
+    # Test RgbToHsv func ten images and is_hwc=True.
+    data_dir1 = os.path.join(TEST_DATA_DATASET_FUNC, "test_data", "imagenet_file_10_jpgs")
+    transforms2 = [
+        vision.Decode(),
+        vision.ToTensor(),
+        chw_to_hwc,
+        vision.RgbToHsv(is_hwc=True),
+        vision.HWC2CHW()
+    ]
+    transform = tansforms.Compose(transforms2)
+    dataset = ds.ImageFolderDataset(data_dir1)
+    dataset = dataset.map(input_columns=["image"], operations=transform)
+
+    for _ in dataset.create_dict_iterator(output_numpy=True):
+        pass
+
+    # Test RgbToHsv func normal: image_path
+    image_file = os.path.join(TEST_DATA_DATASET_FUNC, "test_data", "test_cv_image", "jpg.jpg")
+    image = Image.open(image_file)
+    is_hwc = True
+    rgb_to_hsv_op = vision.RgbToHsv(is_hwc)
+    _ = rgb_to_hsv_op(np.array(image))
+    image.close()
+
+
+def test_rgb_to_hsv_operation_02():
+    """
+    Feature: RgbToHsv operation
+    Description: Testing the normal functionality of the RgbToHsv operator
+    Expectation: The Output is equal to the expected output
+    """
+    # Test RgbToHsv func normal: image_path
+    image_file3 = os.path.join(TEST_DATA_DATASET_FUNC, "test_data", "test_cv_image", "bmp.bmp")
+    image = Image.open(image_file3)
+    is_hwc = True
+    rgb_to_hsv_op = vision.RgbToHsv(is_hwc)
+    _ = rgb_to_hsv_op(np.array(image))
+    image.close()
+
+    # Test RgbToHsv func normal: [0.5, 1.5]
+    image_file = os.path.join(TEST_DATA_DATASET_FUNC, "test_data", "test_cv_image", "jpg.jpg")
+    image = Image.open(image_file)
+    is_hwc = False
+    rgb_to_hsv_op = vision.RgbToHsv(is_hwc)
+    _ = rgb_to_hsv_op(np.array(image).transpose(2, 0, 1))
+    image.close()
+
+    # Test RgbToHsv func normal: is_hwc default
+    image_file = os.path.join(TEST_DATA_DATASET_FUNC, "test_data", "test_cv_image", "jpg.jpg")
+    image = Image.open(image_file)
+    rgb_to_hsv_op = vision.RgbToHsv()
+    _ = rgb_to_hsv_op(np.array(image).transpose(2, 0, 1))
+    image.close()
+
+    # Test RgbToHsv func normal:  three channel
+    image = np.random.randint(0, 255, (32, 32, 3)).astype(np.uint8)
+    is_hwc = True
+    rgb_to_hsv_op = vision.RgbToHsv(is_hwc)
+    _ = rgb_to_hsv_op(np.array(image))
+
+    # Test RgbToHsv func normal: test Numpy format
+    image = np.random.randn(23, 43, 3)
+    is_hwc = True
+    rgb_to_hsv_op = vision.RgbToHsv(is_hwc)
+    _ = rgb_to_hsv_op(np.array(image))
+
+    # Test RgbToHsv func normal: test tolist
+    image = np.random.randn(23, 43, 3).tolist()
+    is_hwc = True
+    rgb_to_hsv_op = vision.RgbToHsv(is_hwc)
+    _ = rgb_to_hsv_op(np.array(image))
+
+    # Test RgbToHsv func normal: test list format
+    image = list(np.random.randn(23, 43, 3))
+    is_hwc = True
+    rgb_to_hsv_op = vision.RgbToHsv(is_hwc)
+    _ = rgb_to_hsv_op(np.array(image))
+
+    # Test RgbToHsv func normal: test Numpy format, 2-D
+    image = np.random.randn(23, 43)
+    is_hwc = True
+    rgb_to_hsv_op = vision.RgbToHsv(is_hwc)
+    with pytest.raises(TypeError, match="img shape should be \\(H, W, C\\)/\\(N, H, W, C\\)/"
+                                        "\\(C ,H, W\\)/\\(N, C, H, W\\)."):
+        rgb_to_hsv_op(np.array(image))
+
+    # Test RgbToHsv func normal: test Numpy format, 4-D
+    image = np.random.randn(23, 43, 3, 3)
+    is_hwc = True
+    rgb_to_hsv_op = vision.RgbToHsv(is_hwc)
+    _ = rgb_to_hsv_op(np.array(image))
+
+
+def test_rgb_to_hsv_exception_01():
+    """
+    Feature: RgbToHsv operation
+    Description: Testing the RgbToHsv Operator in Exceptional Scenarios
+    Expectation: Throw an exception
+    """
+    # Test RgbToHsv func normal: image_path
+    image_file2 = os.path.join(TEST_DATA_DATASET_FUNC, "test_data", "test_cv_image", "png.PNG")
+    image = Image.open(image_file2)
+    is_hwc = True
+    rgb_to_hsv_op = vision.RgbToHsv(is_hwc)
+    with pytest.raises(TypeError, match=r'img should be 3 channels RGB img. Got 4 channels.'):
+        rgb_to_hsv_op(np.array(image))
+        image.close()
+
+    # Test RgbToHsv func normal: image_file1
+    image_file1 = os.path.join(TEST_DATA_DATASET_FUNC, "test_data", "test_cv_image", "gif.gif")
+    image = Image.open(image_file1)
+    is_hwc = False
+    rgb_to_hsv_op = vision.RgbToHsv(is_hwc)
+    with pytest.raises(TypeError, match=r'img shape should be \(H, W, C\)/\(N, H, W, C\)/\(C ,H, W\)/\(N, C, H, W\).'):
+        rgb_to_hsv_op(np.array(image))
+        image.close()
+
+    # Test RgbToHsv func normal: -0.5
+    is_hwc = -0.5
+    with pytest.raises(TypeError, match=r'is not of type \[\<class \'bool\'\>]'):
+        vision.RgbToHsv(is_hwc)
+
+    # Test RgbToHsv func normal: 0
+    is_hwc = 0
+    with pytest.raises(TypeError, match=r'is not of type \[\<class \'bool\'\>]'):
+        vision.RgbToHsv(is_hwc)
+
+    # Test RgbToHsv func normal: 1
+    is_hwc = 1
+    with pytest.raises(TypeError, match=r'is not of type \[\<class \'bool\'\>]'):
+        vision.RgbToHsv(is_hwc)
+
+    # Test RgbToHsv func normal: (0.2, 0.5)
+    is_hwc = (0.2, 0.5)
+    with pytest.raises(TypeError, match=r'is not of type \[\<class \'bool\'\>]'):
+        vision.RgbToHsv(is_hwc)
+
+    # Test RgbToHsv func normal: [0.2, 0.5]
+    is_hwc = [0.2, 0.5]
+    with pytest.raises(TypeError, match=r'is not of type \[\<class \'bool\'\>]'):
+        vision.RgbToHsv(is_hwc)
+
+    # Test RgbToHsv func normal:  3
+    is_hwc = 3
+    with pytest.raises(TypeError, match=r'is not of type \[\<class \'bool\'\>]'):
+        vision.RgbToHsv(is_hwc)
+
+    # Test RgbToHsv func normal:  3.0
+    is_hwc = "3.0"
+    with pytest.raises(TypeError, match=r'Argument is_hwc with value 3.0 is not of type \[\<class \'bool\'\>]'):
+        vision.RgbToHsv(is_hwc)
+
+    # Test RgbToHsv func normal: one channel   "in_c" is 1
+    in_c = 1
+    image = np.random.randint(0, 255, (32, 32, in_c)).astype(np.uint8)
+    is_hwc = False
+    rgb_to_hsv_op = vision.RgbToHsv(is_hwc)
+    with pytest.raises(TypeError, match=r'img should be 3 channels RGB img'):
+        rgb_to_hsv_op(np.array(image))
+
+    # Test RgbToHsv func normal: two channel "in_c" is 2
+    in_c = 2
+    image = np.random.randint(0, 255, (32, 32, in_c)).astype(np.uint8)
+    is_hwc = False
+    rgb_to_hsv_op = vision.RgbToHsv(is_hwc)
+    with pytest.raises(TypeError, match=r'img should be 3 channels RGB img'):
+        rgb_to_hsv_op(np.array(image))
+
+    # Test RgbToHsv func normal: four channel "in_c" is 4
+    in_c = 4
+    image = np.random.randint(0, 255, (32, 32, in_c)).astype(np.uint8)
+    is_hwc = False
+    rgb_to_hsv_op = vision.RgbToHsv(is_hwc)
+    with pytest.raises(TypeError, match=r'img should be 3 channels RGB img'):
+        rgb_to_hsv_op(np.array(image))
+
+
 if __name__ == "__main__":
     test_rgb_hsv_hwc()
     test_rgb_hsv_batch_hwc()
@@ -373,3 +583,6 @@ if __name__ == "__main__":
     test_hsv_to_rgb_operation_01()
     test_hsv_to_rgb_operation_02()
     test_hsv_to_rgb_exception_01()
+    test_rgb_to_hsv_operation_01()
+    test_rgb_to_hsv_operation_02()
+    test_rgb_to_hsv_exception_01()
