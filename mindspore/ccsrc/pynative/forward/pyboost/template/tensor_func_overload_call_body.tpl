@@ -9,10 +9,8 @@ PyObject* TensorMethod${cpp_func_name}(PyObject* self, PyObject* py_args, PyObje
   parse_args.InsertInputTensor(${self_index}, self);
 
   if (parse_args.has_fallback()) {
-    return pynative::HandleFallback(self, py_args, py_kwargs, "${func_name}", py::cpp_function(
-                    [](const py::args& args, const py::kwargs& kwargs){
-                    MS_LOG(DEBUG) << "Call into cpp_function!";
-                  }));
+    py::object primitive = py::module_::import("mindspore.ops.auto_generate.gen_ops_prim").attr("${func_name}_op");
+    return pynative::HandleFallback(self, py_args, py_kwargs, primitive);
   }
 
   ${mark_side_effect}

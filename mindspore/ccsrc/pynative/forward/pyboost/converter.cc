@@ -1843,6 +1843,24 @@ PyObject *HandleFallback(PyObject *self, PyObject *py_args, PyObject *py_kwargs,
 }
 
 PyObject *HandleFallback(PyObject *self, PyObject *py_args, PyObject *py_kwargs,
+                         const py::object &primitive) {
+  MS_LOG(DEBUG) << "Start HandleFallback";
+  PyObject *fallback = PyObject_GetAttrString(self, "__fallback__");
+  if (fallback == nullptr) {
+    MS_LOG(EXCEPTION) << "Cannot found __fallback__ attr from object " << Py_TYPE(self)->tp_name;
+  }
+  // combine `self` and `py_args` to `new_args`
+  PyObject *new_args = MergeSelfAndArgs(self, py_args);
+  PyObject *ret = PyObject_CallFunctionObjArgs(fallback, primitive.ptr(), new_args, py_kwargs, NULL);
+  if (ret == nullptr) {
+    PyErr_Print();
+    MS_LOG(EXCEPTION) << "Python fallback failed.";
+  }
+  MS_LOG(DEBUG) << "End HandleFallback";
+  return ret;
+}
+
+PyObject *HandleFallback(PyObject *self, PyObject *py_args, PyObject *py_kwargs,
                          const std::string &func_name, const py::cpp_function &func) {
   MS_LOG(DEBUG) << "Start HandleFallback";
   PyObject *fallback = PyObject_GetAttrString(self, "__fallback__");
