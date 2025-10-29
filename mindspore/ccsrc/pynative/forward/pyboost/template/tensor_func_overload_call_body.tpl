@@ -10,11 +10,6 @@ PyObject* TensorMethod${cpp_func_name}(PyObject* self, PyObject* py_args, PyObje
 
   parse_args.CheckHasFallback(self);
 
-  if (parse_args.has_fallback()) {
-    py::object primitive = py::module_::import("mindspore.ops.auto_generate.gen_ops_prim").attr("${func_name}_op");
-    return pynative::HandleFallback(self, py_args, py_kwargs, primitive);
-  }
-
   ${mark_side_effect}
   auto backend = DeviceManagerConf::GetInstance()->device_type();
   #ifndef ENABLE_TEST

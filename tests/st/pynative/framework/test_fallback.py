@@ -39,7 +39,7 @@ def test_pynative_fallback():
 
     x = DTensor(Tensor([1,1,1]))
     y = x.add(x)
-    assert np.allclose(y.asnumpy() == np.array([2,2,2]))
+    assert np.allclose(y.asnumpy(), np.array([2,2,2]))
     # z = y.reshape(3,1) # NOT SUPPORT YET!
     z = y.reshape((3,1))
-    assert np.allclose(z.asnumpy() == np.array([[2],[2],[2]]))
+    assert np.allclose(z.asnumpy(), np.array([[2],[2],[2]]))
