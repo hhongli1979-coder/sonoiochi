@@ -64,6 +64,15 @@ struct BackendJitConfig {
       if (options_json.contains("ge_options")) {
         options_json["ge_options"].get_to(backend_jit_config.ge_options);
       }
+      if (options_json.contains("offload_activation")) {
+        options_json["offload_activation"].get_to(backend_jit_config.offload_activation);
+      }
+      if (options_json.contains("offload_grad")) {
+        options_json["offload_grad"].get_to(backend_jit_config.offload_grad);
+      }
+      if (options_json.contains("offload_parameter")) {
+        options_json["offload_parameter"].get_to(backend_jit_config.offload_parameter);
+      }
     }
 
     return backend_jit_config;
@@ -96,6 +105,10 @@ struct BackendJitConfig {
   std::string exec_order = "";
   // GE options, {"graph":{option:value}, "session":{option:value}, "graph":{option:value}}
   std::map<std::string, std::map<std::string, std::string> > ge_options = {};
+  // offload options
+  bool offload_activation = false;
+  bool offload_grad = false;
+  bool offload_parameter = false;
 };
 }  // namespace backend
 }  // namespace mindspore

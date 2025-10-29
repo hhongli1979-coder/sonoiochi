@@ -1256,6 +1256,22 @@ using ReplaceInfoList = std::vector<ReplaceInfo>;
 using OffloadInfo = std::pair<KernelWithIndex, ReplaceInfoList>;
 using OffloadInfoList = std::vector<OffloadInfo>;
 
+bool NeedOffloadParameter(const KernelGraphPtr &kernel_graph) {
+  return kernel_graph->has_user_data("offload_parameter");
+}
+
+bool NeedOffloadActivation(const KernelGraphPtr &kernel_graph) {
+  return kernel_graph->has_user_data("offload_activation");
+}
+
+bool NeedOffloadGrad(const KernelGraphPtr &kernel_graph) {
+  return kernel_graph->has_user_data("offload_grad");
+}
+
+bool NeedOffload(const KernelGraphPtr &kernel_graph) {
+  return NeedOffloadParameter(kernel_graph) || NeedOffloadActivation(kernel_graph) || NeedOffloadGrad(kernel_graph);
+}
+
 CNodePtr BuildCopyNode(const KernelGraphPtr &kernel_graph, const AnfNodePtr &data_node, bool D2H) {
   const std::string &prim_name = D2H ? prim::kPrimCopyToRemote->name() : prim::kPrimCopyToDevice->name();
   auto prim = std::make_shared<Primitive>(prim_name);
@@ -1291,10 +1307,19 @@ CNodePtr BuildFreeDeviceNode(const KernelGraphPtr &kernel_graph, const AnfNodePt
   return ret_node;
 }
 
-bool IsValidOffloadNode(const UserInfo &user_info) {
+bool IsValidOffloadNode(const UserInfo &user_info, bool offload_activation, bool offload_grad) {
   auto node = user_info.first.first;
   MS_EXCEPTION_IF_NULL(node);
   if (!AnfUtils::IsRealKernel(node)) {
+    return false;
+  }
+  const auto &scope = node->fullname_with_scope();
+  const std::string activation_prefix = "Default";
+  const std::string gradient_prefix = "Gradient";
+  if (!offload_activation && scope.compare(0, activation_prefix.length(), activation_prefix) == 0) {
+    return false;
+  }
+  if (!offload_grad && scope.compare(0, gradient_prefix.length(), gradient_prefix) == 0) {
     return false;
   }
   // todo: 临时规避节点。
@@ -1302,7 +1327,13 @@ bool IsValidOffloadNode(const UserInfo &user_info) {
                                    prim::kPrimConditionSwitch, prim::kPrimOneHot})) {
     return false;
   }
+  // todo: 临时规避，可以尝试去掉
   if (AnfAlgo::GetOutputTensorMemSize(node, user_info.first.second) < 10000) {
+    return false;
+  }
+  if (std::any_of(user_info.second.begin(), user_info.second.end(), [](const auto &e) {
+        return IsPrimitiveCNode(e.first, prim::kPrimCopyToRemote);
+      })) {
     return false;
   }
   return true;
@@ -1402,8 +1433,9 @@ ReplaceInfoList GenerateReplaceInfoList(const RelativeDistanceList &relative_dis
   return replace_info_list;
 }
 
-std::optional<OffloadInfo> GenerateOffloadInfo(const UserInfo &user_info, const CNodePtrList &execution_order) {
-  if (!IsValidOffloadNode(user_info)) {
+std::optional<OffloadInfo> GenerateOffloadInfo(const UserInfo &user_info, const CNodePtrList &execution_order,
+                                               bool offload_activation, bool offload_grad) {
+  if (!IsValidOffloadNode(user_info, offload_activation, offload_grad)) {
     return std::nullopt;
   }
   const auto &absolute_distance_list = GenerateAbsoluteDistanceList(user_info, execution_order);
@@ -1421,8 +1453,11 @@ std::optional<OffloadInfo> GenerateOffloadInfo(const UserInfo &user_info, const 
 OffloadInfoList GenerateOffloadInfoList(const KernelGraphPtr &kernel_graph, const UserInfoList& user_info_list) {
   const auto &execution_order = kernel_graph->execution_order();
   OffloadInfoList offload_info_list;
+  bool offload_activation = NeedOffloadActivation(kernel_graph);
+  bool offload_grad = NeedOffloadGrad(kernel_graph);
   for (const auto &cur_user_info : user_info_list) {
-    const auto &offload_info_opt = GenerateOffloadInfo(cur_user_info, execution_order);
+    const auto &offload_info_opt =
+      GenerateOffloadInfo(cur_user_info, execution_order, offload_activation, offload_grad);
     if (!offload_info_opt.has_value()) {
       continue;
     }
@@ -1482,7 +1517,6 @@ void ChangeExecutionOrderByOffloadInfo(const OffloadInfo &offload_info, const st
     MS_EXCEPTION_IF_CHECK_FAIL(index > 0, "Fail to find index");
     auto to_device_node = BuildToDeviceNode(kernel_graph, to_remote_node);
     output->set_input(IntToSize(index), to_device_node);
-    // todo: 需要预取。
     new_execution_order.emplace_back(to_device_node);
   }
   auto data_iter = std::find(new_execution_order.begin(), new_execution_order.end(), data_node_info.first);
@@ -1532,15 +1566,16 @@ std::optional<AnfNodePtr> FindLastRealUser(const AnfNodePtr &node, const UserInf
   return std::nullopt;
 }
 
-CNodePtrList BuildExecutionOrderWithRemoteMemoryNode(const KernelGraphPtr &kernel_graph) {
+void AutoBuildExecutionOrderWithRemoteMemoryNode(const KernelGraphPtr &kernel_graph) {
+  if (!NeedOffload(kernel_graph)) {
+    return;
+  }
   const auto &user_info_list = CollectAllNodeUsers(kernel_graph->execution_order());
   const auto &offload_info_list = GenerateOffloadInfoList(kernel_graph, user_info_list);
-  MS_LOG(ERROR) << "offload_info_list size: " << offload_info_list.size();
+  MS_LOG(INFO) << "offload_info_list size: " << offload_info_list.size();
 
   const auto &outputs = common::AnfAlgo::GetAllOutputWithIndex(kernel_graph->output());
   CNodePtrList new_execution_order = kernel_graph->execution_order();
-  auto mng = kernel_graph->manager();
-
   static int offload_total_number = std::stoi(common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY_SELECT_ACTIVATION_NUM"));
   int current_offload_number = 0;
   const auto &black_list = GetBlackList();
@@ -1576,12 +1611,13 @@ CNodePtrList BuildExecutionOrderWithRemoteMemoryNode(const KernelGraphPtr &kerne
     MS_EXCEPTION_IF_CHECK_FAIL(last_node_user_iter != new_execution_order.end(), "Find last user in order failed.");
     auto free_device_node = BuildFreeDeviceNode(kernel_graph, data_node);
     new_execution_order.insert(last_node_user_iter + 1, free_device_node);
-    MS_LOG(ERROR) << "Add FreeDevice node for data node: " << data_node->fullname_with_scope();
+    MS_LOG(INFO) << "Add FreeDevice node for data node: " << data_node->fullname_with_scope();
   }
-  return new_execution_order;
+  kernel_graph->set_execution_order(new_execution_order);
 }
 
-CNodePtrList AdjustExecutionOrderWithRemoteMemoryNode(const CNodePtrList &nodes) {
+void AdjustExecutionOrderWithRemoteMemoryNode(const KernelGraphPtr &kernel_graph) {
+  const auto &nodes = kernel_graph->execution_order();
   static int prefetch_distance = std::stoi(common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY_PREFETCH_DISTANCE"));
   CNodePtrList new_execution_order{};
   for (const auto &node : nodes) {
@@ -1604,16 +1640,28 @@ CNodePtrList AdjustExecutionOrderWithRemoteMemoryNode(const CNodePtrList &nodes)
       auto data_size = AnfAlgo::GetOutputTensorMemSize(node, 0);
       MS_LOG(INFO) << "For node with size: " << data_size << ", upper bound index: " << upper_bound_index
                    << ", lower bound index: " << (new_execution_order.size() - 1);
-      (void)new_execution_order.insert(
-        new_execution_order.begin() + new_execution_order.size() - 1 - prefetch_distance, node);
+      if (node->has_user_data("prefetch_distance")) {
+        size_t custom_prefetch_distance = *(node->user_data<size_t>("prefetch_distance"));
+        if (new_execution_order.size() - 1 - custom_prefetch_distance <= upper_bound_index) {
+          MS_LOG(EXCEPTION) << "Prefetch distance is too large";
+        }
+        (void)new_execution_order.insert(
+          new_execution_order.begin() + new_execution_order.size() - 1 - custom_prefetch_distance, node);
+      } else {
+        (void)new_execution_order.insert(
+          new_execution_order.begin() + new_execution_order.size() - 1 - prefetch_distance, node);
+      }
       continue;
     }
     (void)new_execution_order.emplace_back(node);
   }
-  return new_execution_order;
+  kernel_graph->set_execution_order(new_execution_order);
 }
 
 void AddEventToRemoteMemoryOps(const KernelGraphPtr &kernel_graph) {
+  if (!NeedOffload(kernel_graph)) {
+    return;
+  }
   CNodePtrList new_execution_order{};
   const auto &all_node_users = CollectAllNodeUsers(kernel_graph->execution_order());
   for (const CNodePtr &node : kernel_graph->execution_order()) {
@@ -1642,6 +1690,36 @@ void AddEventToRemoteMemoryOps(const KernelGraphPtr &kernel_graph) {
     auto last_user_iter = std::find(new_execution_order.begin(), new_execution_order.end(), last_user_node);
     MS_EXCEPTION_IF_CHECK_FAIL(last_user_iter != new_execution_order.end(), "Fail to find last user.");
     (void)new_execution_order.insert(last_user_iter + 1, send_recv_pair.first);
+  }
+  kernel_graph->set_execution_order(new_execution_order);
+}
+
+void AdjustExecutionOrderForRemoteMemoryOps(const KernelGraphPtr &kernel_graph) {
+  CNodePtrList new_execution_order{};
+  const auto &all_node_users = CollectAllNodeUsers(kernel_graph->execution_order());
+  for (const auto node : kernel_graph->execution_order()) {
+    if (IsPrimitiveCNode(node, prim::kPrimCopyToDevice)) {
+      continue;
+    }
+    if (IsPrimitiveCNode(node, prim::kPrimCopyToRemote)) {
+      constexpr size_t data_index = 1;
+      auto data_node = node->input(data_index);
+      auto data_node_iter = std::find(new_execution_order.begin(), new_execution_order.end(), data_node);
+      MS_EXCEPTION_IF_CHECK_FAIL(data_node_iter != new_execution_order.end(), "Find data_node failed.");
+      new_execution_order.insert(data_node_iter + 1, node);
+      continue;
+    }
+    const auto &inputs = node->inputs();
+    for (auto input : inputs) {
+      if (!IsPrimitiveCNode(node, prim::kPrimCopyToDevice)) {
+        continue;
+      }
+      if (std::find(new_execution_order.begin(), new_execution_order.end(), node) != new_execution_order.end()) {
+        continue;
+      }
+      (void)new_execution_order.emplace_back(input->cast<CNodePtr>());
+    }
+    (void)new_execution_order.emplace_back(node);
   }
   kernel_graph->set_execution_order(new_execution_order);
 }
@@ -1683,20 +1761,14 @@ void AscendKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const 
   if (common::GetEnv("MS_ENABLE_GPTO") == "1") {
     MS_LOG(INFO) << "Current Exec Order Algo in MS Context is GPTO";
     mindspore::gpto::GPTO(res_manager_, kernel_graph, &mock_exec_order);
-  } else if (kernel_graph->manager() != nullptr && (common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "3")) {
-    const auto &new_execution_order = BuildExecutionOrderWithRemoteMemoryNode(kernel_graph);
-    kernel_graph->set_execution_order(new_execution_order);
-    if (common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY_PREFETCH") == "1") {
-      const auto &adjust_execution_order = AdjustExecutionOrderWithRemoteMemoryNode(new_execution_order);
-      kernel_graph->set_execution_order(adjust_execution_order);
-    }
-    DumpIR("new_kernel_graph.ir", kernel_graph);
   }
 
+  AdjustExecutionOrderForRemoteMemoryOps(kernel_graph);
+  AutoBuildExecutionOrderWithRemoteMemoryNode(kernel_graph);
+  AdjustExecutionOrderWithRemoteMemoryNode(kernel_graph);
+
   DoStreamAssign(kernel_graph, mock_exec_order);
-  if (common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "3") {
-    AddEventToRemoteMemoryOps(kernel_graph);
-  }
+  AddEventToRemoteMemoryOps(kernel_graph);
   CreateEventKernelMod(kernel_graph);
   kernel_graph->PrintGraphExecuteOrder();
   DoSomas(NOT_NULL(graph));
