@@ -137,6 +137,7 @@ class PyboostFunctionsGenerator(BaseGenerator):
                                                                            op_def_name=op_def_name_str,
                                                                            parser_body=parser_body_str,
                                                                            class_name=op_proto.op_class.name,
+                                                                           op_name=op_proto.op_name,
                                                                            op_args=op_args_str,
                                                                            mark_side_effect=side_effect_str)
 

@@ -381,6 +381,9 @@ std::optional<std::vector<int64_t>> Converter::ToBasicIntVectorOptional(PyObject
 }
 
 void Converter::Parse(PyObject *python_args) {
+  // Converter is a static object
+  // reset the flag every time.
+  has_fallback_ = false;
   Py_ssize_t args_size = (python_args && python_args != Py_None) ? GetListOrTupleSize(python_args) : 0;
   if (op_def_->args_.size() != static_cast<size_t>(args_size)) {
     MS_LOG(EXCEPTION) << "For operator " << op_def_->name_ << ", it requires " << op_def_->args_.size()
@@ -1910,8 +1913,18 @@ PyObject *GetFallbackFromTensors(PyObject *py_args) {
       }
     }
     MS_LOG(EXCEPTION) << "The tensors in tuple have no fallback attribute!";
+  } else if (PyList_Check(py_args)) {
+    Py_ssize_t size = PyList_Size(py_args);
+    for (Py_ssize_t i = 0; i < size; ++i) {
+      PyObject *item = PyList_GetItem(py_args, i);
+      if (PyObjectHasFallbackAttr(item)) {
+        constexpr auto kFallback = "__fallback__";
+        return PyObject_GetAttrString(item, kFallback);
+      }
+    }
+    MS_LOG(EXCEPTION) << "The tensors in list have no fallback attribute!";
   } else {
-    MS_LOG(EXCEPTION) << "Input args is not a tuple!";
+    MS_LOG(EXCEPTION) << "Input args is not a tuple or list!";
   }
 }
 
@@ -1929,6 +1942,23 @@ py::object HandleFallback(const py::args &args, const py::kwargs &kwargs,
   }
   MS_LOG(DEBUG) << "End HandleFallback";
   return py::reinterpret_steal<py::object>(ret);
+}
+
+
+PyObject *HandleFallback(PyObject *py_args, const py::object &primitive) {
+  MS_LOG(DEBUG) << "Start HandleFallback";
+  PyObject *fallback = GetFallbackFromTensors(py_args);
+  if (fallback == nullptr) {
+    MS_LOG(EXCEPTION) << "Cannot found __fallback__ attr from py_args";
+  }
+  // combine `self` and `py_args` to `new_args`
+  PyObject *ret = PyObject_CallFunctionObjArgs(fallback, primitive.ptr(), py_args, NULL);
+  if (ret == nullptr) {
+    PyErr_Print();
+    MS_LOG(EXCEPTION) << "Python fallback failed.";
+  }
+  MS_LOG(DEBUG) << "End HandleFallback";
+  return ret;
 }
 
 // Declare template to compile corresponding method.

@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 import numpy as np
-from mindspore import Tensor
+from mindspore import Tensor, mint
 from mindspore._c_expression import NoFallbackGuard
 from tests.mark_utils import arg_mark
 
@@ -43,3 +43,9 @@ def test_pynative_fallback():
     # z = y.reshape(3,1) # NOT SUPPORT YET!
     z = y.reshape((3,1))
     assert np.allclose(z.asnumpy(), np.array([[2],[2],[2]]))
+    # call tensor overload api.
+    w = z + 1
+    assert np.allclose(w.asnumpy(), np.array([[3],[3],[3]]))
+
+    a = mint.sin(w)
+    assert np.allclose(a.asnumpy(), np.sin(np.array([[3],[3],[3]])))

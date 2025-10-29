@@ -285,9 +285,11 @@ class PYNATIVE_EXPORT Converter {
 PYNATIVE_EXPORT PyObject *HandleFallback(PyObject *self, PyObject *py_args, PyObject *py_kwargs,
                                          const std::string &func_name);
 PYNATIVE_EXPORT PyObject *HandleFallback(PyObject *self, PyObject *py_args, PyObject *py_kwargs,
-                                         const py::object &primitive);
-PYNATIVE_EXPORT PyObject *HandleFallback(PyObject *self, PyObject *py_args, PyObject *py_kwargs,
                                          const std::string &func_name, const py::cpp_function &func);
+
+PYNATIVE_EXPORT PyObject *HandleFallback(PyObject *self, PyObject *py_args, PyObject *py_kwargs,
+                                         const py::object &primitive);
+PYNATIVE_EXPORT PyObject *HandleFallback(PyObject *py_args, const py::object &primitive);
 PYNATIVE_EXPORT py::object HandleFallback(const py::args &args, const py::kwargs &kwargs,
                                          const py::object &primitive);
 }  // namespace pynative
