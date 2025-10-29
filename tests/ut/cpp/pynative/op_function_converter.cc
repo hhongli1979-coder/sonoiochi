@@ -49,7 +49,7 @@ TEST_F(PyBoostConverterTest, ToBasicInt_TypeCastError) {
 /// Description: Test ToBasicIntOptional for pyboost input converter.
 /// Expectation: ToBasicIntOptional success.
 TEST_F(PyBoostConverterTest, ToBasicIntOptionalTest) {
-  py::gil_scoped_acquire gil;
+  
   Converter converter(&ops::gTriu);
 
   auto x_obj = py::none();
