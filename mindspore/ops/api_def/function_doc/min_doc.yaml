@@ -52,7 +52,7 @@ min:
         >>> x = mindspore.tensor(np.array([0.0, 0.4, 0.6, 0.7, 0.1]), mindspore.float32)
         >>> output, index = mindspore.mint.min(x, 0, keepdim=True)
         >>> print(output, index)
-        [0.0] [0]
+        [0.] [0]
 
     .. function:: min(input, other) -> Tensor
         :noindex:
