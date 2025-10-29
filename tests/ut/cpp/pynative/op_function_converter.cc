@@ -45,162 +45,162 @@ TEST_F(PyBoostConverterTest, ToBasicInt_TypeCastError) {
   }, std::exception);
 }
 
-// /// Feature: Test Pyboost Converter.
-// /// Description: Test ToBasicIntOptional for pyboost input converter.
-// /// Expectation: ToBasicIntOptional success.
-// TEST_F(PyBoostConverterTest, ToBasicIntOptionalTest) {
-//   Converter converter(&ops::gTriu);
+/// Feature: Test Pyboost Converter.
+/// Description: Test ToBasicIntOptional for pyboost input converter.
+/// Expectation: ToBasicIntOptional success.
+TEST_F(PyBoostConverterTest, ToBasicIntOptionalTest) {
+  Converter converter(&ops::gTriu);
 
-//   auto x_obj = py::none();
-//   auto y_obj = NewPyTensor(tensor::from_scalar(1));
+  auto x_obj = py::none();
+  auto y_obj = NewPyTensor(tensor::from_scalar(1));
 
-//   py::list list;
-//   list.append(x_obj);
-//   list.append(y_obj);
-//   converter.Parse(list.ptr());
+  py::list list;
+  list.append(x_obj);
+  list.append(y_obj);
+  converter.Parse(list.ptr());
 
-//   auto x_out = converter.ToBasicIntOptional(list.ptr(), kIndex0);
-//   auto y_out = converter.ToBasicIntOptional(list.ptr(), kIndex1);
+  auto x_out = converter.ToBasicIntOptional(list.ptr(), kIndex0);
+  auto y_out = converter.ToBasicIntOptional(list.ptr(), kIndex1);
 
-//   ASSERT_EQ(x_out.has_value(), false);
-//   ASSERT_EQ(y_out.value(), 1);
-// }
+  ASSERT_EQ(x_out.has_value(), false);
+  ASSERT_EQ(y_out.value(), 1);
+}
 
-// /// Feature: Test Pyboost Converter.
-// /// Description: Test ToBasicIntVectorOptional for pyboost input converter.
-// /// Expectation: ToBasicIntVectorOptional success.
-// TEST_F(PyBoostConverterTest, ToBasicIntVectorOptionalTest) {
-//   Converter converter(&ops::gResizeNearestNeighborV2Grad);
+/// Feature: Test Pyboost Converter.
+/// Description: Test ToBasicIntVectorOptional for pyboost input converter.
+/// Expectation: ToBasicIntVectorOptional success.
+TEST_F(PyBoostConverterTest, ToBasicIntVectorOptionalTest) {
+  Converter converter(&ops::gResizeNearestNeighborV2Grad);
 
-//   py::list python_args;
-//   python_args.append(py::none());
-//   python_args.append(NewPyTensor(tensor::from_vector(std::vector<int>{1, 2, 3})));
-//   python_args.append(py::none());
-//   python_args.append(py::none());
-//   converter.Parse(python_args.ptr());
+  py::list python_args;
+  python_args.append(py::none());
+  python_args.append(NewPyTensor(tensor::from_vector(std::vector<int>{1, 2, 3})));
+  python_args.append(py::none());
+  python_args.append(py::none());
+  converter.Parse(python_args.ptr());
 
-//   auto x_out = converter.ToBasicIntVectorOptional(python_args.ptr(), kIndex0);
-//   auto y_out = converter.ToBasicIntVectorOptional(python_args.ptr(), kIndex1);
+  auto x_out = converter.ToBasicIntVectorOptional(python_args.ptr(), kIndex0);
+  auto y_out = converter.ToBasicIntVectorOptional(python_args.ptr(), kIndex1);
 
-//   ASSERT_EQ(x_out.has_value(), false);
-//   ASSERT_EQ(y_out.has_value(), true);
-//   ASSERT_EQ(y_out.value(), (std::vector<int64_t>{1, 2, 3}));
-// }
+  ASSERT_EQ(x_out.has_value(), false);
+  ASSERT_EQ(y_out.has_value(), true);
+  ASSERT_EQ(y_out.value(), (std::vector<int64_t>{1, 2, 3}));
+}
 
-// /// Feature: Test Pyboost Converter.
-// /// Description: Test ToTensor for pyboost input converter.
-// /// Expectation: Python Tensor to Tensor success.
-// TEST_F(PyBoostConverterTest, ToTensorTest1) {
-//   Converter converter(&ops::gSin);
+/// Feature: Test Pyboost Converter.
+/// Description: Test ToTensor for pyboost input converter.
+/// Expectation: Python Tensor to Tensor success.
+TEST_F(PyBoostConverterTest, ToTensorTest1) {
+  Converter converter(&ops::gSin);
 
-//   auto tensor_py = NewPyTensor(tensor::from_scalar(1));
+  auto tensor_py = NewPyTensor(tensor::from_scalar(1));
 
-//   py::list list;
-//   list.append(tensor_py);
-//   converter.Parse(list.ptr());
+  py::list list;
+  list.append(tensor_py);
+  converter.Parse(list.ptr());
 
-//   auto t = converter.ToTensor(list.ptr(), kIndex0);
-//   ASSERT_EQ(t, tensor::ConvertToTensor(tensor_py));
-// }
+  auto t = converter.ToTensor(list.ptr(), kIndex0);
+  ASSERT_EQ(t, tensor::ConvertToTensor(tensor_py));
+}
 
-// /// Feature: Test Pyboost Converter.
-// /// Description: Test ToTensor for pyboost input converter.
-// /// Expectation: Python float to Tensor success.
-// TEST_F(PyBoostConverterTest, ToTensorTest3) {
-//   Converter converter(&ops::gAdd);
+/// Feature: Test Pyboost Converter.
+/// Description: Test ToTensor for pyboost input converter.
+/// Expectation: Python float to Tensor success.
+TEST_F(PyBoostConverterTest, ToTensorTest3) {
+  Converter converter(&ops::gAdd);
 
-//   auto x_obj = NewPyTensor(tensor::from_scalar(1));
-//   auto y_obj = py::float_(1.0);
+  auto x_obj = NewPyTensor(tensor::from_scalar(1));
+  auto y_obj = py::float_(1.0);
 
-//   py::list list;
-//   list.append(x_obj);
-//   list.append(y_obj);
-//   converter.Parse(list.ptr());
+  py::list list;
+  list.append(x_obj);
+  list.append(y_obj);
+  converter.Parse(list.ptr());
 
-//   auto x_out = converter.ToTensor(list.ptr(), kIndex0);
-//   auto y_out = converter.ToTensor(list.ptr(), kIndex1);
-//   ASSERT_NE(x_out, nullptr);
-//   ASSERT_NE(y_out, nullptr);
-//   ASSERT_EQ(y_out->isa<tensor::Tensor>(), true);
-// }
+  auto x_out = converter.ToTensor(list.ptr(), kIndex0);
+  auto y_out = converter.ToTensor(list.ptr(), kIndex1);
+  ASSERT_NE(x_out, nullptr);
+  ASSERT_NE(y_out, nullptr);
+  ASSERT_EQ(y_out->isa<tensor::Tensor>(), true);
+}
 
-// /// Feature: Test Pyboost Converter.
-// /// Description: Test ToTensorOptional for pyboost input input converter.
-// /// Expectation: ToTensorOptional return none when input is py::none().
-// TEST_F(PyBoostConverterTest, ToTensorOptionalTest) {
-//   Converter converter(&ops::gClampTensor);
+/// Feature: Test Pyboost Converter.
+/// Description: Test ToTensorOptional for pyboost input input converter.
+/// Expectation: ToTensorOptional return none when input is py::none().
+TEST_F(PyBoostConverterTest, ToTensorOptionalTest) {
+  Converter converter(&ops::gClampTensor);
 
-//   auto input = NewPyTensor(tensor::from_scalar(1));
-//   auto min = NewPyTensor(tensor::from_scalar(1));
-//   auto max = py::none();
+  auto input = NewPyTensor(tensor::from_scalar(1));
+  auto min = NewPyTensor(tensor::from_scalar(1));
+  auto max = py::none();
 
-//   py::list list;
-//   list.append(input);
-//   list.append(min);
-//   list.append(max);
-//   converter.Parse(list.ptr());
+  py::list list;
+  list.append(input);
+  list.append(min);
+  list.append(max);
+  converter.Parse(list.ptr());
 
-//   auto min_out = converter.ToTensorOptional(list.ptr(), kIndex1);
-//   ASSERT_EQ(min_out.has_value(), true);
-//   ASSERT_NE(min_out.value(), nullptr);
-//   ASSERT_EQ(min_out.value()->isa<tensor::Tensor>(), true);
+  auto min_out = converter.ToTensorOptional(list.ptr(), kIndex1);
+  ASSERT_EQ(min_out.has_value(), true);
+  ASSERT_NE(min_out.value(), nullptr);
+  ASSERT_EQ(min_out.value()->isa<tensor::Tensor>(), true);
 
-//   auto max_out = converter.ToTensorOptional(list.ptr(), kIndex2);
-//   ASSERT_EQ(max_out.has_value(), false);
-// }
+  auto max_out = converter.ToTensorOptional(list.ptr(), kIndex2);
+  ASSERT_EQ(max_out.has_value(), false);
+}
 
-// /// Feature: Test Pyboost Converter.
-// /// Description: Test ToTensorOptional for pyboost input converter.
-// /// Expectation: To int success.
-// TEST_F(PyBoostConverterTest, ToIntOptionalTest1) {
-//   py::gil_scoped_acquire gil;
-//   Converter converter(&ops::gArgMaxExt);
+/// Feature: Test Pyboost Converter.
+/// Description: Test ToTensorOptional for pyboost input converter.
+/// Expectation: To int success.
+TEST_F(PyBoostConverterTest, ToIntOptionalTest1) {
+  py::gil_scoped_acquire gil;
+  Converter converter(&ops::gArgMaxExt);
 
-//   auto input = NewPyTensor(tensor::from_scalar(1));
-//   auto dim = py::none();
-//   auto keep_dim = py::bool_(true);
+  auto input = NewPyTensor(tensor::from_scalar(1));
+  auto dim = py::none();
+  auto keep_dim = py::bool_(true);
 
-//   py::list list;
-//   list.append(input);
-//   list.append(dim);
-//   list.append(keep_dim);
-//   converter.Parse(list.ptr());
+  py::list list;
+  list.append(input);
+  list.append(dim);
+  list.append(keep_dim);
+  converter.Parse(list.ptr());
 
-//   auto input_out = converter.ToTensor(list.ptr(), kIndex0);
-//   ASSERT_NE(input_out, nullptr);
-//   ASSERT_EQ(input_out->isa<tensor::Tensor>(), true);
+  auto input_out = converter.ToTensor(list.ptr(), kIndex0);
+  ASSERT_NE(input_out, nullptr);
+  ASSERT_EQ(input_out->isa<tensor::Tensor>(), true);
 
-//   auto dim_out = converter.ToIntOptional(list.ptr(), kIndex1);
-//   ASSERT_EQ(dim_out.has_value(), false);
+  auto dim_out = converter.ToIntOptional(list.ptr(), kIndex1);
+  ASSERT_EQ(dim_out.has_value(), false);
 
-//   auto keep_dim_out = converter.ToBool(list.ptr(), kIndex2);
-//   ASSERT_EQ(keep_dim_out->value(), true);
-// }
+  auto keep_dim_out = converter.ToBool(list.ptr(), kIndex2);
+  ASSERT_EQ(keep_dim_out->value(), true);
+}
 
-// /// Feature: Test Pyboost Converter.
-// /// Description: Test ToIntOptional for pyboost input converter.
-// /// Expectation: To in success.
-// TEST_F(PyBoostConverterTest, ToIntOptionalTest2) {
-//   py::gil_scoped_acquire gil;
-//   Converter converter(&ops::gArgMaxExt);
+/// Feature: Test Pyboost Converter.
+/// Description: Test ToIntOptional for pyboost input converter.
+/// Expectation: To in success.
+TEST_F(PyBoostConverterTest, ToIntOptionalTest2) {
+  py::gil_scoped_acquire gil;
+  Converter converter(&ops::gArgMaxExt);
 
-//   auto input = NewPyTensor(tensor::from_scalar(1));
-//   auto dim = py::int_(1);
-//   auto keep_dim = py::bool_(false);
+  auto input = NewPyTensor(tensor::from_scalar(1));
+  auto dim = py::int_(1);
+  auto keep_dim = py::bool_(false);
 
-//   py::list list;
-//   list.append(input);
-//   list.append(dim);
-//   list.append(keep_dim);
-//   converter.Parse(list.ptr());
+  py::list list;
+  list.append(input);
+  list.append(dim);
+  list.append(keep_dim);
+  converter.Parse(list.ptr());
 
-//   auto dim_out = converter.ToIntOptional(list.ptr(), kIndex1);
-//   ASSERT_EQ(dim_out.has_value(), true);
-//   ASSERT_EQ(dim_out.value()->value(), 1);
+  auto dim_out = converter.ToIntOptional(list.ptr(), kIndex1);
+  ASSERT_EQ(dim_out.has_value(), true);
+  ASSERT_EQ(dim_out.value()->value(), 1);
 
-//   auto keep_dim_out = converter.ToBool(list.ptr(), kIndex2);
-//   ASSERT_EQ(keep_dim_out->value(), false);
-// }
+  auto keep_dim_out = converter.ToBool(list.ptr(), kIndex2);
+  ASSERT_EQ(keep_dim_out->value(), false);
+}
 
 // /// Feature: Test Pyboost Converter.
 // /// Description: Test ToInt for pyboost input converter.
