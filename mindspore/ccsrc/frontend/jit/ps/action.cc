@@ -2243,6 +2243,7 @@ std::vector<PassItem> JitPipeline(const ResourcePtr &resource, bool build_top_gr
     (void)jit_passes.emplace_back(kRewriterBeforeOptA, RewriterBeforeOptAPass);
     (void)jit_passes.emplace_back(kExpandDumpFlag, ExpandDumpFlagPass);
     (void)jit_passes.emplace_back(kJitOptA, JitOptPassAGroup);
+    (void)jit_passes.emplace_back(kMutableEliminate, MutableEliminatePass);
     (void)jit_passes.emplace_back(kPyInterpretToExecuteAfterOptA, PyInterpretToExecutePass);
     (void)jit_passes.emplace_back(kRewriterAfterOptA, RewriterAfterOptAPass);
     (void)jit_passes.emplace_back(kConvertAfterRewriter, ConvertAfterRewriterPass);
