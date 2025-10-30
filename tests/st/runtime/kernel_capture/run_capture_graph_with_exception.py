@@ -59,6 +59,7 @@ class SeqNet(nn.Cell):
         output = self.net(x)
         return output
 
+
 def run_single_graph_save():
     rt.set_kernel_launch_capture(True)
     dyn_input_data = Tensor(shape=[2, None], dtype=mstype.float32)

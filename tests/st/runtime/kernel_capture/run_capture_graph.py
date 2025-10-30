@@ -18,7 +18,7 @@ import mindspore as ms
 import mindspore.nn as nn
 import mindspore.ops as P
 import mindspore.runtime as rt
-from mindspore import Tensor, context
+from mindspore import Tensor, context, jit
 from mindspore.common import Parameter
 from mindspore import dtype as mstype
 
@@ -96,6 +96,30 @@ class Net1(nn.Cell):
             x = self.add(x, key)
         x = self.reshape(x, (2, -1))
         return x
+
+
+class Net2(nn.Cell):
+    def __init__(self):
+        super().__init__()
+        self.param = Parameter(Tensor([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], mstype.float32))
+        self.transpose = P.Transpose()
+        self.add = P.Add()
+
+    def construct(self, x):
+        transposed_param = self.transpose(self.param, (1, 0))
+        output = self.add(x, transposed_param)
+        return output
+
+class SeqTransposeNet(nn.Cell):
+    def __init__(self):
+        super().__init__()
+        self.net = Net2()
+
+    @jit
+    def construct(self, x):
+        output = self.net(x)
+        return output
+
 
 def expected_output(x):
     return (x + 3.5) * 2 + 0.5
