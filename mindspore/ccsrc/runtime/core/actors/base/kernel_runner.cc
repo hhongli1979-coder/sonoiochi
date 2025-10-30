@@ -20,7 +20,11 @@
 #include <algorithm>
 #include <unordered_map>
 #include <limits>
-
+#include <set>
+#include <memory>
+#include <utility>
+#include <vector>
+#include <string>
 #include "ir/dtype/tensor_type.h"
 #include "include/runtime/core/graph_executor/pipeline/runtime_pipeline.h"
 #include "runtime/core/actors/base/memory_manager_actor.h"
@@ -677,7 +681,7 @@ void KernelRunner::ConvertInputContiguous(OpContext<KernelTensor> *const context
         }
       }
       temp_input_kernel_tensors_[i] = input_kernel_tensors_[i];
-      MS_LOG(DEBUG) << "Repalce input kernel tensor from:" << input_kernel_tensors_[i]->ToString()
+      MS_LOG(DEBUG) << "Replace input kernel tensor from:" << input_kernel_tensors_[i]->ToString()
                     << " to:" << new_kernel_tensor->ToString() << " input index:" << i << " for actor:" << GetAID();
       input_kernel_tensors_[i] = new_kernel_tensor;
       input_launch_tensors_[i] = new_kernel_tensor.get();

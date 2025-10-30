@@ -20,6 +20,11 @@
 #include <numeric>
 #include <sstream>
 #include <iomanip>
+#include <memory>
+#include <utility>
+#include <limits>
+#include <string>
+#include <vector>
 #include "include/utils/common.h"
 #include "include/cluster/topology/collective_manager.h"
 #include "include/utils/anfalgo.h"
