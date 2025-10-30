@@ -84,6 +84,18 @@ void ValidateInplaceOperation(const AnfNodePtr &node) {
       MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, node) << "Illegal inplace node:" << node->DebugString()
                                                  << ", location:" << trace::GetDebugInfoStr(node->debug_info());
     }
+
+    if (!rw_write_input->isa<CNode>()) {
+      continue;
+    }
+    auto input_cnode = rw_write_input->cast<CNodePtr>();
+    auto input_prim = GetValueNode<PrimitivePtr>(input_cnode->input(0));
+    if (input_prim != nullptr && input_prim->name() == "PyExecute") {
+      MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, node)
+        << "In-place modification operations are not supported for PyExecute operators.\n"
+        << "Illegal inplace node:" << node->DebugString(AnfNode::DebugStringLevel::kLevel2) << "\n"
+        << "location:" << trace::GetDebugInfoStr(node->debug_info());
+    }
   }
 }
 
