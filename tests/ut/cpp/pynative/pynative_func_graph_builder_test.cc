@@ -32,7 +32,7 @@
 using mindspore::tensor::Tensor;
 
 namespace mindspore {
-namespace pynative {
+namespace pijit {
 class TestFuncGraphBuilder : public UT::Common {
  public:
   TestFuncGraphBuilder() : get_py_fun_("gtest_input.pipeline.pi.func_graph_builder", true) {}
