@@ -90,7 +90,7 @@ class TestFuncGraphBuilder : public UT::Common {
 class TestAddLocalVariable : public TestFuncGraphBuilder {
  public:
   py::object GetParameterObj() {
-    constexpr auto common_module = "mindspore.common";
+    constexpr auto common_module = "mindspore.common.tensor";
     py::module mod = python_adapter::GetPyModule(common_module);
     auto py_tensor = python_adapter::CallPyModFn(mod, "Tensor", 1.1);
     auto py_parameter = python_adapter::CallPyModFn(mod, "Parameter", py_tensor);
