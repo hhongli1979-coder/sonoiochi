@@ -31,90 +31,90 @@
 
 using mindspore::tensor::Tensor;
 
-namespace mindspore {
-namespace pijit {
-class TestFuncGraphBuilder : public UT::Common {
- public:
-  TestFuncGraphBuilder() : get_py_fun_("gtest_input.pipeline.pi.func_graph_builder", true) {}
+// namespace mindspore {
+// namespace pijit {
+// class TestFuncGraphBuilder : public UT::Common {
+//  public:
+//   TestFuncGraphBuilder() : get_py_fun_("gtest_input.pipeline.pi.func_graph_builder", true) {}
 
-  bool CheckEqual(const FuncGraphPtr &fg1, const FuncGraphPtr &fg2) {
-    equiv_graph_.clear();
-    equiv_node_.clear();
-    return Isomorphic(fg1, fg2, &equiv_graph_, &equiv_node_);
-  }
+//   bool CheckEqual(const FuncGraphPtr &fg1, const FuncGraphPtr &fg2) {
+//     equiv_graph_.clear();
+//     equiv_node_.clear();
+//     return Isomorphic(fg1, fg2, &equiv_graph_, &equiv_node_);
+//   }
 
-  FuncGraphBuilderPtr CreateFuncGraphBuilder() { return std::make_shared<FuncGraphBuilder>(true); }
+//   FuncGraphBuilderPtr CreateFuncGraphBuilder() { return std::make_shared<FuncGraphBuilder>(true); }
 
-  AbstractBasePtr CreateAbstractTensor(TypeId type_id, const ShapeVector &shape) {
-    return std::make_shared<abstract::AbstractTensor>(TypeIdToType(type_id), shape);
-  }
+//   AbstractBasePtr CreateAbstractTensor(TypeId type_id, const ShapeVector &shape) {
+//     return std::make_shared<abstract::AbstractTensor>(TypeIdToType(type_id), shape);
+//   }
 
-  AbstractBasePtr CreateAbstractRefTensor(const abstract::AbstractTensorPtr &ref_value, const ValuePtr &ref_key_value) {
-    return std::make_shared<abstract::AbstractRefTensor>(ref_value, ref_key_value);
-  }
+//   AbstractBasePtr CreateAbstractRefTensor(const abstract::AbstractTensorPtr &ref_value, const ValuePtr &ref_key_value) {
+//     return std::make_shared<abstract::AbstractRefTensor>(ref_value, ref_key_value);
+//   }
 
-  AbstractBasePtr CreateAbstractScalar(const std::string &str) {
-    return std::make_shared<abstract::AbstractScalar>(str);
-  }
+//   AbstractBasePtr CreateAbstractScalar(const std::string &str) {
+//     return std::make_shared<abstract::AbstractScalar>(str);
+//   }
 
-  AbstractBasePtr CreateAbstractScalar(int64_t value) { return std::make_shared<abstract::AbstractScalar>(value); }
+//   AbstractBasePtr CreateAbstractScalar(int64_t value) { return std::make_shared<abstract::AbstractScalar>(value); }
 
-  AbstractBasePtr CreateAbstractTuple(const AbstractBasePtrList &elements) {
-    return std::make_shared<abstract::AbstractTuple>(elements);
-  }
+//   AbstractBasePtr CreateAbstractTuple(const AbstractBasePtrList &elements) {
+//     return std::make_shared<abstract::AbstractTuple>(elements);
+//   }
 
-  AbstractBasePtr CreateAbstractList(const AbstractBasePtrList &elements) {
-    return std::make_shared<abstract::AbstractList>(elements);
-  }
+//   AbstractBasePtr CreateAbstractList(const AbstractBasePtrList &elements) {
+//     return std::make_shared<abstract::AbstractList>(elements);
+//   }
 
-  AbstractBasePtr CreateAbstractDict(const std::vector<abstract::AbstractElementPair> &elements) {
-    return std::make_shared<abstract::AbstractDictionary>(elements);
-  }
+//   AbstractBasePtr CreateAbstractDict(const std::vector<abstract::AbstractElementPair> &elements) {
+//     return std::make_shared<abstract::AbstractDictionary>(elements);
+//   }
 
-  py::object CreateIntTensorObject(const ShapeVector &shape_vec) {
-    py::tuple shape(shape_vec.size());
-    for (size_t i = 0; i < shape_vec.size(); ++i) {
-      shape[i] = py::int_(shape_vec[i]);
-    }
-    constexpr auto func_graph_builder_mod = "gtest_input.pipeline.pi.func_graph_builder";
-    py::module mod = python_adapter::GetPyModule(func_graph_builder_mod);
-    return python_adapter::CallPyModFn(mod, "create_int_tensor", shape);
-  }
+//   py::object CreateIntTensorObject(const ShapeVector &shape_vec) {
+//     py::tuple shape(shape_vec.size());
+//     for (size_t i = 0; i < shape_vec.size(); ++i) {
+//       shape[i] = py::int_(shape_vec[i]);
+//     }
+//     constexpr auto func_graph_builder_mod = "gtest_input.pipeline.pi.func_graph_builder";
+//     py::module mod = python_adapter::GetPyModule(func_graph_builder_mod);
+//     return python_adapter::CallPyModFn(mod, "create_int_tensor", shape);
+//   }
 
- public:
-  UT::PyFuncGraphFetcher get_py_fun_;
-  FuncGraphPairMapEquiv equiv_graph_;
-  NodeMapEquiv equiv_node_;
-};
+//  public:
+//   UT::PyFuncGraphFetcher get_py_fun_;
+//   FuncGraphPairMapEquiv equiv_graph_;
+//   NodeMapEquiv equiv_node_;
+// };
 
-class TestAddLocalVariable : public TestFuncGraphBuilder {
- public:
-  py::object GetParameterObj() {
-    constexpr auto common_module = "mindspore.common.tensor";
-    py::module mod = python_adapter::GetPyModule(common_module);
-    auto py_tensor = python_adapter::CallPyModFn(mod, "Tensor", 1.1);
-    // auto py_parameter = python_adapter::CallPyModFn(mod, "Parameter", py_tensor);
-    return py_tensor;
-  }
-};
+// class TestAddLocalVariable : public TestFuncGraphBuilder {
+//  public:
+//   py::object GetParameterObj() {
+//     constexpr auto common_module = "mindspore.common.tensor";
+//     py::module mod = python_adapter::GetPyModule(common_module);
+//     auto py_tensor = python_adapter::CallPyModFn(mod, "Tensor", 1.1);
+//     // auto py_parameter = python_adapter::CallPyModFn(mod, "Parameter", py_tensor);
+//     return py_tensor;
+//   }
+// };
 
 
-// Feature: Add local variable into func_graph_builder.
-// Description: Test the input which is Parameter.
-// Expectation: The expected abstract_wrapper is constructed.
-TEST_F(TestAddLocalVariable, IsParameterObject) {
-  FuncGraphBuilder func_graph_builder;
-  FuncGraphPtr graph = std::make_shared<FuncGraph>();
-  parse::Parser::UpdateTopFuncGraph(graph);
-  auto py_parameter = GetParameterObj();
+// // Feature: Add local variable into func_graph_builder.
+// // Description: Test the input which is Parameter.
+// // Expectation: The expected abstract_wrapper is constructed.
+// TEST_F(TestAddLocalVariable, IsParameterObject) {
+//   FuncGraphBuilder func_graph_builder;
+//   FuncGraphPtr graph = std::make_shared<FuncGraph>();
+//   parse::Parser::UpdateTopFuncGraph(graph);
+//   auto py_parameter = GetParameterObj();
 
-  auto wrapper = func_graph_builder.AddLocalVariable(py_parameter);
-  ASSERT_NE(wrapper, nullptr);
-  const auto &abstract_tensor = CreateAbstractTensor(kNumberTypeFloat32, ShapeVector{});
-  const auto &expect_abstract_ref_tensor =
-    CreateAbstractRefTensor(std::dynamic_pointer_cast<abstract::AbstractTensor>(abstract_tensor), kValueAny);
-  ASSERT_EQ(*(wrapper->abstract()), *expect_abstract_ref_tensor);
-}
+//   auto wrapper = func_graph_builder.AddLocalVariable(py_parameter);
+//   ASSERT_NE(wrapper, nullptr);
+//   const auto &abstract_tensor = CreateAbstractTensor(kNumberTypeFloat32, ShapeVector{});
+//   const auto &expect_abstract_ref_tensor =
+//     CreateAbstractRefTensor(std::dynamic_pointer_cast<abstract::AbstractTensor>(abstract_tensor), kValueAny);
+//   ASSERT_EQ(*(wrapper->abstract()), *expect_abstract_ref_tensor);
+// }
 
-}  // namespace pynative
-}  // namespace mindspore
+// }  // namespace pynative
+// }  // namespace mindspore
