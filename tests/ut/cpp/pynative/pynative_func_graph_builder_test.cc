@@ -32,7 +32,7 @@
 using mindspore::tensor::Tensor;
 
 namespace mindspore {
-namespace pijit {
+namespace pynative {
 class TestFuncGraphBuilder : public UT::Common {
  public:
   TestFuncGraphBuilder() : get_py_fun_("gtest_input.pipeline.pi.func_graph_builder", true) {}
@@ -116,3 +116,5 @@ TEST_F(TestAddLocalVariable, IsParameterObject) {
   ASSERT_EQ(*(wrapper->abstract()), *expect_abstract_ref_tensor);
 }
 
+}  // namespace pynative
+}  // namespace mindspore
