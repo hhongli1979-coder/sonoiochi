@@ -34,6 +34,7 @@
 #include "mindspore/ops/op_def/arithmetic_op_name.h"
 #include "mindspore/ops/op_def/math_ops.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_e.h"
 #include "infer/shape_calc.h"
 
 namespace mindspore {
@@ -75,6 +76,10 @@ class COMMON_EXPORT Emitter {
   virtual NodePtr Reshape(const NodePtr &node, const NodePtr &shape);
   NodePtr Reshape(const NodePtr &node, const ShapeVector &shape) { return Reshape(node, Value(shape)); }
   NodePtr ExpandDims(const NodePtr &node, int64_t axis) { return Emit(kExpandDimsOpName, {node, Value(axis)}); }
+  virtual NodePtr ExpandDimsView(const NodePtr &node, const NodePtr &dim) {
+    return Emit(prim::kPrimExpandDimsView->name(), {node, dim});
+  }
+  NodePtr ExpandDimsView(const NodePtr &node, int64_t dim) { return ExpandDimsView(node, Value(dim)); }
   virtual NodePtr Exp(const NodePtr &x);
   NodePtr Log(const NodePtr &x);
   virtual NodePtr Transpose(const NodePtr &node, const NodePtr &perm);

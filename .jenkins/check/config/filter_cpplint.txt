@@ -241,3 +241,4 @@
 "mindspore/mindspore/ops/kernel/ascend/aicpu/aicpu_ops/customize/op_proto/utils/" "runtime/references"
 "mindspore/mindspore/ops/kernel/ascend/aicpu/aicpu_ops/customize/op_proto/utils/" "readability/casting"
 "mindspore/mindspore/ops/kernel/ascend/aicpu/aicpu_ops/customize/op_proto/utils/" "readability/namespace"
+"mindspore/mindspore/ops/kernel/cpu/native/memcpy_cpu_kernel.cc" "whitespace/indent_namespace"
