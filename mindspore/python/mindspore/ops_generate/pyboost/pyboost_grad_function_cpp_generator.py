@@ -49,6 +49,7 @@ class PyboostGradFunctionsGenerator(BaseGenerator):
             "convert_$arg_name = runtime::ValueConverter::ContiguousTensorValue($device_target, convert_$arg_name);\n")
         self.PYBOOST_GRAD_FUNCTION_TEMPLATE = template.PYBOOST_GRAD_FUNCTION_TEMPLATE
         self.PYBOOST_VIEW_GRAD_FUNCTION_TEMPLATE = template.PYBOOST_VIEW_GRAD_FUNCTION_TEMPLATE
+        self.PYBOOST_GRAD_COMM_FUNCTION_TEMPLATE = template.PYBOOST_GRAD_COMM_FUNCTION_TEMPLATE
 
     def generate(self, work_path, op_protos):
         """
@@ -106,6 +107,9 @@ class PyboostGradFunctionsGenerator(BaseGenerator):
     def _get_pyboost_grad_function_template(self, op_proto: OpProto):
         if op_proto.op_view:
             return self.PYBOOST_VIEW_GRAD_FUNCTION_TEMPLATE
+        if op_proto.op_dispatch.is_comm_op:
+            return self.PYBOOST_GRAD_COMM_FUNCTION_TEMPLATE
+
         return self.PYBOOST_GRAD_FUNCTION_TEMPLATE
 
     def _convert_value_type(self, op_proto: OpProto) -> str:
