@@ -3173,16 +3173,6 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('fold')(self, output_size, kernel_size, dilation, padding, stride)
 
-    def unfold(self, kernel_size, dilation=1, padding=0, stride=1):
-        r"""
-        For details, please refer to :func:`mindspore.ops.unfold`.
-
-        .. warning::
-            This is an experimental API that is subject to change or deletion.
-
-        """
-        return tensor_operator_registry.get('unfold')(self, kernel_size, dilation, padding, stride)
-
     def expand(self, *size):
         r"""
         For details, please refer to :func:`mindspore.ops.broadcast_to`.
