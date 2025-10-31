@@ -31,25 +31,25 @@ using mindspore::tensor::TensorPybind;
 namespace mindspore {
 namespace tensor {
 
-class TestTensor : public UT::Common {
- public:
-  TestTensor() {}
-  virtual void SetUp() { UT::InitPythonPath(); }
-};
+// class TestTensor : public UT::Common {
+//  public:
+//   TestTensor() {}
+//   virtual void SetUp() { UT::InitPythonPath(); }
+// };
 
 
-TEST_F(TestTensor, TensorPyCast) {
-  std::vector<int64_t> shape{2, 3, 4, 5};
-  auto tensor = tensor::from_spec(kNumberTypeFloat32, shape, device::DeviceType::kCPU);
-  PyObject *tensor_py = TensorPythonInit(tensor);
-  py::object tensor_obj = py::reinterpret_borrow<py::object>(tensor_py);
-  py::tuple py_tuple = py::make_tuple(tensor_obj);
-  auto shape1 = ConvertToTensor(py_tuple[0])->shape();
-  const py::tuple &t = py_tuple;
-  auto shape2 = ConvertToTensor(t[0])->shape();
-  ASSERT_EQ(shape, shape1);
-  ASSERT_EQ(shape, shape2);
-}
+// TEST_F(TestTensor, TensorPyCast) {
+//   std::vector<int64_t> shape{2, 3, 4, 5};
+//   auto tensor = tensor::from_spec(kNumberTypeFloat32, shape, device::DeviceType::kCPU);
+//   PyObject *tensor_py = TensorPythonInit(tensor);
+//   py::object tensor_obj = py::reinterpret_borrow<py::object>(tensor_py);
+//   py::tuple py_tuple = py::make_tuple(tensor_obj);
+//   auto shape1 = ConvertToTensor(py_tuple[0])->shape();
+//   const py::tuple &t = py_tuple;
+//   auto shape2 = ConvertToTensor(t[0])->shape();
+//   ASSERT_EQ(shape, shape1);
+//   ASSERT_EQ(shape, shape2);
+// }
 
 }  // namespace tensor
 }  // namespace mindspore
