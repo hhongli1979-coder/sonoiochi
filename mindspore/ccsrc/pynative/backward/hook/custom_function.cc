@@ -16,14 +16,14 @@
 
 #include "pynative/backward/hook/custom_function.h"
 #include "pynative/backward/hook/function_py.h"
-#include "runtime/pipeline/pipeline.h"
+#include "include/runtime/pipeline/pipeline.h"
 #include "pynative/backward/op_grad/func_builder.h"
 #include "pynative/utils/pynative_execute.h"
-#include "include/common/utils/python_adapter.h"
-#include "include/common/utils/convert_utils_py.h"
-#include "include/common/utils/tensor_py.h"
+#include "include/utils/python_adapter.h"
+#include "include/utils/convert_utils_py.h"
+#include "include/utils/tensor_py.h"
 #include "pynative/utils/pynative_utils.h"
-#include "include/common/pynative/common_utils.h"
+#include "include/utils/pynative/common_utils.h"
 #include "mindspore/ccsrc/pynative/backward/op_grad/func_grad.h"
 
 namespace mindspore {

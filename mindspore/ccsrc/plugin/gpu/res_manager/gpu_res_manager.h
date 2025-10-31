@@ -22,7 +22,7 @@
 #include <unordered_map>
 #include <memory>
 #include "runtime/hardware_abstract/device_context/device_context.h"
-#include "runtime/hardware_abstract/memory_manager/swap_manager.h"
+#include "include/runtime/hardware_abstract/memory_manager/swap_manager.h"
 #include "plugin/gpu/res_manager/gpu_res_manager.h"
 #include "plugin/gpu/res_manager/mem_manager/gpu_memory_manager.h"
 
@@ -50,6 +50,8 @@ class GPUResManager : public DeviceResManager {
 
   std::vector<void *> AllocateContinuousMemory(const std::vector<size_t> &size_list,
                                                uint32_t stream_id = kDefaultStreamIndex) const override;
+
+  size_t GetAvailableMemSize() const override;
 
   DeviceAddressPtr CreateDeviceAddress() const override;
   DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format,

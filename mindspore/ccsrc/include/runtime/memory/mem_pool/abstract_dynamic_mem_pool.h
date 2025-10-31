@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_MEM_REUSE_ABSTRACT_DYNAMIC_MEM_POOL_H_
-#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_MEM_REUSE_ABSTRACT_DYNAMIC_MEM_POOL_H_
+#ifndef MINDSPORE_CCSRC_INCLUDE_RUNTIME_MEMORY_MEM_POOL_ABSTRACT_DYNAMIC_MEM_POOL_H_
+#define MINDSPORE_CCSRC_INCLUDE_RUNTIME_MEMORY_MEM_POOL_ABSTRACT_DYNAMIC_MEM_POOL_H_
 
 #include <algorithm>
 #include <functional>
@@ -30,7 +30,7 @@
 
 #include "include/runtime/memory/mem_pool/dynamic_mem_pool.h"
 #include "include/backend/visible.h"
-#include "include/common/utils/stream_util.h"
+#include "include/utils/stream_util.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
@@ -550,4 +550,4 @@ class BACKEND_EXPORT AbstractEnhancedDynamicMemPool : public AbstractDynamicMemP
 };
 }  // namespace device
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_MEM_REUSE_ABSTRACT_DYNAMIC_MEM_POOL_H_
+#endif  // MINDSPORE_CCSRC_INCLUDE_RUNTIME_MEMORY_MEM_POOL_ABSTRACT_DYNAMIC_MEM_POOL_H_

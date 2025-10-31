@@ -16,7 +16,7 @@
 
 #include "plugin/gpu/res_manager/mem_manager/gpu_memory_manager.h"
 #include "utils/ms_context.h"
-#include "include/common/utils/convert_utils.h"
+#include "include/utils/convert_utils.h"
 #include "kernel/gpu/gpu_common.h"
 #include "plugin/gpu/res_manager/gpu_device_manager.h"
 #include "plugin/gpu/res_manager/mem_manager/gpu_memory_allocator.h"
@@ -34,6 +34,13 @@ void GPUMemoryManager::FreeMemFromMemPool(void *device_ptr) {
 std::vector<void *> GPUMemoryManager::MallocContinuousMemFromMemPool(const std::vector<size_t> &size_list,
                                                                      uint32_t stream_id) {
   return GPUMemoryAllocator::GetInstance().AllocContinuousTensorMem(size_list, stream_id);
+}
+
+size_t GPUMemoryManager::GetAvailableMemSize() {
+  auto available_mem_size = GPUMemoryAllocator::GetInstance().free_mem_size() +
+                            GPUMemoryAllocator::GetInstance().TotalMemStatistics() -
+                            GPUMemoryAllocator::GetInstance().TotalUsedMemStatistics();
+  return available_mem_size;
 }
 
 // Relevant function to manage memory statistics
@@ -117,6 +124,16 @@ void GPUMemoryManager::Initialize() {
 }
 
 void GPUMemoryManager::Finalize() { GPUMemoryAllocator::GetInstance().ReleaseDeviceRes(); }
+
+uint8_t *GPUMemoryManager::MallocStaticMem(size_t size, bool, uint32_t) {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  auto device_ptr = MallocMemFromMemPool(size, false);
+  if (device_ptr == nullptr) {
+    MS_LOG(EXCEPTION) << "Device memory isn't enough and alloc failed, alloc size:" << size;
+  }
+  return AddressOffset(device_ptr, 0);
+}
 
 DynamicMemPool *GPUMemoryManager::GetMemoryPool() {
   if (MS_UNLIKELY(memory_pool_ == nullptr)) {

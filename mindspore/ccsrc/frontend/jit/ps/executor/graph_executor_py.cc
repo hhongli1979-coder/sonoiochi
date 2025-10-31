@@ -44,11 +44,11 @@
 
 #include "mindspore/ccsrc/utils/ir_dump/dump_proto.h"
 #include "mindspore/ccsrc/utils/symbol_engine/utils.h"
-#include "include/common/utils/compile_cache_context.h"
-#include "include/common/utils/tensor_py.h"
-#include "include/common/utils/tensor_py_wrapper.h"
-#include "include/common/utils/parallel_context.h"
-#include "include/common/utils/config_manager.h"
+#include "include/utils/compile_cache_context.h"
+#include "include/utils/tensor_py.h"
+#include "include/utils/tensor_py_wrapper.h"
+#include "include/utils/parallel_context.h"
+#include "include/utils/config_manager.h"
 
 #include "frontend/jit/ps/event_message_print.h"
 #include "frontend/jit/ps/pass_config.h"
@@ -494,25 +494,12 @@ void GraphExecutorPy::ConvertArgs(const py::tuple &args, const py::dict &kwargs,
   }
 }
 
-#ifdef ENABLE_DEBUGGER
-void GraphExecutorPy::TerminateDebugger() {
-  if (Common::GetDebugTerminate()) {
-    MS_LOG(INFO) << "Terminate debugger and clear resources!";
-    exit(static_cast<int>(!Common::GetDebugExitSuccess()));
-  }
-}
-#endif
-
 py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &phase_obj) {
   JitRunningScope jit_running_scope;
   if (common::GetEnv(kSimulationLevel) == kSimulationLevelCompileGraph) {
     py::int_ ret = 0;
     return ret;
   }
-  // Mindspore debugger notify main thread to exit after one step, and will not run next step
-#ifdef ENABLE_DEBUGGER
-  TerminateDebugger();
-#endif
   if (!py::isinstance<py::str>(phase_obj)) {
     MS_LOG(INTERNAL_EXCEPTION) << "Run failed, phase input is not a str";
   }

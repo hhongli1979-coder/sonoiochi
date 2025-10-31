@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "runtime/core/graph_scheduler/base/graph_scheduler.h"
+#include "include/runtime/core/graph_scheduler/base/graph_scheduler.h"
 #include <algorithm>
 #include <queue>
 #include <vector>
@@ -24,9 +24,9 @@
 #include "mindspore/core/mindrt/include/thread/threadpool.h"
 #include "runtime/core/graph_scheduler/base/scheduler_helper.h"
 #include "runtime/core/actors/base/memory_manager_actor.h"
-#include "runtime/core/actors/base/kernel_async_launch_actor.h"
-#include "runtime/core/actors/dynamic_shape/kernel_async_infer_actor.h"
-#include "runtime/core/actors/dynamic_shape/kernel_async_resize_actor.h"
+#include "include/runtime/core/actors/base/kernel_async_launch_actor.h"
+#include "include/runtime/core/actors/dynamic_shape/kernel_async_infer_actor.h"
+#include "include/runtime/core/actors/dynamic_shape/kernel_async_resize_actor.h"
 #include "runtime/core/actors/base/debug_actor.h"
 #include "runtime/core/actors/base/profiler_actor.h"
 #include "runtime/core/actors/base/recorder_actor.h"
@@ -36,43 +36,43 @@
 #include "runtime/core/graph_scheduler/optimizer/batch_data_arrow_fusion.h"
 #include "runtime/core/graph_scheduler/optimizer/multi_actor_fusion.h"
 #include "runtime/core/graph_scheduler/base/parameter_store.h"
-#include "runtime/core/graph_scheduler/base/graph_parameter_store.h"
+#include "include/runtime/core/graph_scheduler/base/graph_parameter_store.h"
 #include "runtime/core/graph_executor/kernel_capture/graph_capture_manager.h"
 #include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "include/runtime/utils/runtime_conf/thread_bind_core.h"
-#include "runtime/pipeline/pipeline.h"
-#include "runtime/core/graph_executor/pipeline/runtime_pipeline.h"
+#include "include/runtime/pipeline/pipeline.h"
+#include "include/runtime/core/graph_executor/pipeline/runtime_pipeline.h"
 #include "tools/error_handler/error_handler.h"
 #include "tools/profiler/profiler.h"
 #include "actor/actormgr.h"
 #include "async/async.h"
 #include "ir/device_address.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/callback.h"
-#include "include/common/utils/anfalgo.h"
-#include "include/common/utils/parallel_context.h"
+#include "include/utils/callback.h"
+#include "include/utils/anfalgo.h"
+#include "include/utils/parallel_context.h"
 #include "include/backend/optimizer/helper.h"
-#include "include/common/utils/config_manager.h"
+#include "include/utils/config_manager.h"
 #include "utils/log_adapter.h"
-#include "include/common/utils/convert_utils.h"
+#include "include/utils/convert_utils.h"
 #include "utils/ms_context.h"
 #include "utils/profile.h"
 #include "include/runtime/hardware_abstract/kernel_base/common_utils.h"
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
-#include "include/backend/distributed/cluster/topology/compute_graph_node.h"
+#include "include/cluster/topology/compute_graph_node.h"
 #endif
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #endif
 #include "tools/profiler/profiling.h"
-#include "include/common/debug/common.h"
-#include "include/backend/distributed/collective/collective_manager.h"
+#include "include/utils/common.h"
+#include "include/cluster/topology/collective_manager.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
-#include "include/backend/distributed/cluster/cluster_context.h"
+#include "include/cluster/topology/cluster_context.h"
 #else
-#include "include/backend/distributed/cluster/dummy_cluster_context.h"
+#include "include/cluster/topology/dummy_cluster_context.h"
 #endif
 #include "abstract/ops/primitive_infer_map.h"
 #include "utils/file_utils.h"
@@ -82,7 +82,7 @@
 #endif
 
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
-#include "include/common/utils/signal_util.h"
+#include "include/utils/signal_util.h"
 #endif
 
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"

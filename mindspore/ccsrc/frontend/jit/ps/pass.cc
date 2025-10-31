@@ -37,9 +37,9 @@
 #include "frontend/optimizer/graph_transform.h"
 #include "frontend/optimizer/auto_monad_eliminate.h"
 #include "frontend/optimizer/utils.h"
-#include "include/common/fallback.h"
-#include "include/common/utils/parallel_context.h"
-#include "include/common/pynative/grad_state.h"
+#include "include/utils/fallback.h"
+#include "include/utils/parallel_context.h"
+#include "include/utils/pynative/grad_state.h"
 #include "frontend/parallel/dynamic_shape/dynamic_shape.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/step_auto_parallel.h"
@@ -1725,6 +1725,9 @@ bool ValidatePass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   MS_EXCEPTION_IF_NULL(resource->func_graph());
   FuncGraphPtr func_graph = resource->func_graph();
+  auto jit_config = PhaseManager::GetInstance().jit_config();
+  resource->func_graph()->set_user_data<std::map<std::string, std::string>>(
+    "jit_config", std::make_shared<std::map<std::string, std::string>>(jit_config));
   Validate(func_graph);
   return true;
 }

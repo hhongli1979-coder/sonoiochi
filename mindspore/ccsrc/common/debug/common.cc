@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "include/common/debug/common.h"
+#include "include/utils/common.h"
 
 #include <memory>
 #include <iomanip>
@@ -28,7 +28,7 @@
 #include "utils/log_adapter.h"
 #include "utils/file_utils.h"
 #include "utils/ms_utils.h"
-#include "include/common/utils/utils.h"
+#include "include/utils/utils.h"
 #include "utils/convert_utils_base.h"
 
 namespace mindspore {
@@ -389,15 +389,6 @@ std::string Common::GetKernelMetaTempDir() {
   auto kernel_meta_temp_dir = cache_path + +"rank_" + rank_id_str + "/kernel_meta_temp_dir/";
   (void)FileUtils::CreateNotExistDirs(kernel_meta_temp_dir, true);
   return kernel_meta_temp_dir;
-}
-
-bool Common::GetDebugTerminate() { return debugger_terminate_; }
-
-bool Common::GetDebugExitSuccess() { return exit_success_; }
-
-void Common::DebugTerminate(bool val, bool exit_success) {
-  debugger_terminate_ = val;
-  exit_success_ = exit_success;
 }
 
 uint64_t Common::GetTimeStamp() {

@@ -34,11 +34,11 @@
 #include "backend/common/pass/erase_invalid_micro_depend.h"
 #include "backend/common/pass/erase_not_cut_attr.h"
 #include "backend/common/pass/switch_not_cut.h"
-#include "include/common/utils/callbacks.h"
-#include "include/common/utils/scoped_long_running.h"
-#include "include/common/utils/convert_utils.h"
+#include "include/utils/callbacks.h"
+#include "include/utils/scoped_long_running.h"
+#include "include/utils/convert_utils.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
-#include "include/common/fallback.h"
+#include "include/utils/fallback.h"
 #include "include/runtime/utils/runtime_conf/runtime_env.h"
 #include "include/runtime/memory/mem_pool/mem_tracker.h"
 #include "ir/anf.h"
@@ -47,13 +47,13 @@
 #include "mindspore/ops/op_def/sparse_tensor_ops.h"
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "backend/common/device_address_utils.h"
-#include "runtime/core/graph_executor/pre_launch/pre_launch_comm.h"
-#include "runtime/hardware_abstract/stream/multi_stream_controller.h"
+#include "include/runtime/core/graph_executor/pre_launch/pre_launch_comm.h"
+#include "include/runtime/hardware_abstract/stream/multi_stream_controller.h"
 #include "runtime/hardware_abstract/utils.h"
-#include "runtime/core/graph_scheduler/base/graph_compiler.h"
-#include "runtime/core/graph_scheduler/base/graph_scheduler.h"
+#include "include/runtime/core/graph_scheduler/base/graph_compiler.h"
+#include "include/runtime/core/graph_scheduler/base/graph_scheduler.h"
 #include "runtime/core/graph_scheduler/base/graph_adapter.h"
-#include "runtime/pipeline/pipeline.h"
+#include "include/runtime/pipeline/pipeline.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "utils/file_utils.h"
 #include "utils/log_adapter.h"
@@ -66,19 +66,19 @@
 #endif
 #include "tools/profiler/profiling.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
-#include "include/backend/distributed/ps/ps_context.h"
+#include "include/cluster/topology/ps_context.h"
 #endif
 #include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
 #include "include/backend/optimizer/graph_optimizer.h"
 #include "mindspore/ccsrc/utils/symbol_engine/symbol_engine_impl.h"
 
-#include "include/common/utils/compile_cache_context.h"
-#include "include/common/debug/common.h"
-#include "include/common/utils/stub_tensor.h"
+#include "include/utils/compile_cache_context.h"
+#include "include/utils/common.h"
+#include "include/utils/stub_tensor.h"
 #include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "include/runtime/utils/runtime_conf/thread_bind_core.h"
 
-#include "include/backend/distributed/collective/collective_manager.h"
+#include "include/cluster/topology/collective_manager.h"
 #include "ir/func_graph_flag.h"
 #include "ir/graph_utils.h"
 
@@ -2232,11 +2232,6 @@ RunningStatus MSBackendBase::Run(BackendGraphId graph_id, const VectorRef &input
                                   profiler::GetClockSyscnt(), 1);
   MS_LOG(INFO) << "Status record: end run actor: " << graph_id;
   return kRunningSuccess;
-}
-
-void MSBackendBase::UpdateGraphCompilerInfo(const GraphCompilerInfo &graph_compile_info) {
-  MS_EXCEPTION_IF_NULL(graph_compile_info.root_func_graph_);
-  graph_compile_info.origin_outputs_order_ = FetchOriginOutputOrder(graph_compile_info.root_func_graph_->output());
 }
 }  // namespace ms_backend
 }  // namespace backend

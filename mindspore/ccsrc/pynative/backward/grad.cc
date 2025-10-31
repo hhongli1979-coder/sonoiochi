@@ -20,7 +20,6 @@
 #include <unordered_set>
 
 #include "tools/silent_detect/silent_check/silent_check.h"
-#include "backend/backend_manager/backend_manager.h"
 #include "ir/cell.h"
 #include "ir/func_graph_cloner.h"
 #include "ir/value.h"
@@ -29,9 +28,9 @@
 #include "frontend/optimizer/environ_conversion.h"
 #include "frontend/optimizer/fallback_rewriter.h"
 #include "include/backend/optimizer/helper.h"
-#include "include/common/utils/convert_utils_py.h"
-#include "include/common/utils/tensor_py.h"
-#include "include/common/pynative/common_utils.h"
+#include "include/utils/convert_utils_py.h"
+#include "include/utils/tensor_py.h"
+#include "include/utils/pynative/common_utils.h"
 #include "frontend/jit/ps/action.h"
 #include "frontend/jit/ps/debug/trace.h"
 #include "frontend/jit/ps/executor/jit_executor_py.h"
@@ -44,7 +43,7 @@
 #include "pynative/backward/op_grad/func_grad.h"
 #include "pynative/backward/grad_utils.h"
 #include "pynative/utils/pynative_utils.h"
-#include "runtime/pynative/op_executor.h"
+#include "pynative/utils/runtime/op_executor.h"
 #include "utils/log_adapter.h"
 #include "mindspore/ccsrc/pyboost/grad_functions/pyboost_grad_functions.h"
 #include "mindspore/ccsrc/pyboost/grad_functions/value_converter.h"
@@ -404,16 +403,6 @@ void GradExecutor::Init() {
   MS_LOG(DEBUG) << "Do windows bprop expander register";
 #endif
   init_ = true;
-
-  auto func = [](device::DeviceType device_target, const std::string &op_name) {
-    return runtime::PyBoostOpExecute::GetInstance().IsPyBoostOpRegistered(op_name) &&
-           (kernel::pyboost::PyBoostUtils::IsKernelModRegistered(device_target, op_name) ||
-            kernel::pyboost::PyBoostUtils::IsPyBoostCustomRegistered(device_target, op_name));
-  };
-  auto call_func = [](runtime::OpRunnerInfo *op_runner_info, VectorRef *op_outputs) {
-    runtime::PyBoostOpExecute::GetInstance().RunPyBoostCall(op_runner_info, op_outputs);
-  };
-  backend::BackendManager::GetInstance().SetPyBoostRegistered(func, call_func);
 }
 
 TopCellInfoPtr GradExecutor::PopTopCellStack() {

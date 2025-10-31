@@ -19,7 +19,7 @@
 
 #include <memory>
 #include <utility>
-#include "include/common/visible.h"
+#include "include/utils/visible.h"
 
 namespace mindspore {
 // Base Class for scoped long running code.

@@ -31,8 +31,8 @@
 #include "backend/ms_backend/graph_fusion/graph_kernel_helper.h"
 #include "include/backend/kernel_graph.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
-#include "include/common/utils/parallel_context.h"
-#include "include/common/utils/utils.h"
+#include "include/utils/parallel_context.h"
+#include "include/utils/utils.h"
 #include "include/runtime/hardware_abstract/kernel_base/kernel.h"
 #include "utils/log_adapter.h"
 #include "runtime/hardware_abstract/kernel_base/graph_fusion/framework_utils.h"
@@ -97,7 +97,7 @@ bool HaveReduceInPredecessors(const AnfNodePtr &node) {
 }  // namespace
 
 std::shared_ptr<AtomicAddChecker> AtomicAddChecker::Init() {
-  auto processor = kernel::GetProcessorFromContext();
+  auto processor = GetProcessorFromContext();
   if (processor == kernel::Processor::AICORE) {
     return std::make_shared<AtomicAddCheckerAscend>();
   } else if (processor == kernel::Processor::CUDA) {

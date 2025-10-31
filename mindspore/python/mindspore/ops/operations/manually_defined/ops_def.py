@@ -28,7 +28,7 @@ from mindspore.ops._utils.arg_dtype_cast import DtypeToEnum
 from mindspore.common import Tensor, CSRTensor, COOTensor
 from mindspore._c_expression import typing
 from mindspore._c_expression import TensorPy as Tensor_
-from mindspore._c_expression import pyboost_cast, pyboost_tile, pyboost_zeros, pyboost_ones, pyboost_type_as
+from mindspore._c_expression import pyboost_cast, pyboost_tile, pyboost_type_as
 from mindspore.common import dtype as mstype
 from mindspore.common._utils import is_shape_unknown
 from mindspore import _checkparam as validator
@@ -1740,127 +1740,6 @@ def infer_value_for_Reshape(x, shape):
     return out
 
 
-class Ones(Primitive):
-    r"""
-    Creates a tensor filled with value ones.
-
-    Refer to :func:`mindspore.ops.ones` for more details.
-
-    .. warning::
-        For argument `size`, Tensor type input will be deprecated in the future version.
-
-    Inputs:
-        - **shape** (Union[tuple[int], List[int], int, Tensor]) - The specified shape of output tensor.
-        - **type** (:class:`mindspore.dtype`) - The specified type of output tensor.
-
-    Outputs:
-        Tensor, whose dtype and size are defined by input.
-
-    Raises:
-        TypeError: If `shape` is neither an int nor a tuple/list/Tensor of int.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> from mindspore import ops
-        >>> ones = ops.Ones()
-        >>> output = ones((2, 2), mindspore.float32)
-        >>> print(output)
-        [[1. 1.]
-         [1. 1.]]
-        >>> output = ones((3, 3), mindspore.float32)
-        >>> print(output)
-        [[1. 1. 1.]
-         [1. 1. 1.]
-         [1. 1. 1.]]
-    """
-
-    __mindspore_signature__ = (
-        sig.make_sig('size'),
-        sig.make_sig('type', default=None),
-    )
-
-    @prim_arg_register
-    def __init__(self):
-        pass
-
-    def __call__(self, size, type=None):
-        # Add for jit context.
-        if jit_context() and jit_context().compiled:
-            return jit_context().default_output()
-        res = pyboost_ones(self, [size, type if type is None \
-            else handler.dtype_to_type_id('Ones', 'type', type)])
-        # Add for jit context.
-        if jit_context():
-            if validator.is_stub_tensor(res):
-                res = res.stub_sync()
-            return jit_context().run_op(self, res, size, type if type is None \
-                else handler.dtype_to_type_id('Ones', 'type', type))
-        return res
-
-
-class Zeros(Primitive):
-    r"""
-    Zeros will be deprecated in the future. Please use class :func:`mindspore.ops.zeros` instead.
-
-    Creates a tensor filled with value zeros.
-
-    Creates a tensor with shape described by the first argument and
-    fills it with value zeros in type of the second argument.
-
-    .. warning::
-        For argument `size`, Tensor type input will be deprecated in the future version.
-
-    Inputs:
-        - **shape** (tuple[int], List[int], int, Tensor) - The specified shape of output tensor.
-        - **type** (mindspore.dtype) - The specified type of output tensor.
-
-    Outputs:
-        Tensor, whose dtype and size are defined by input.
-
-    Raises:
-        TypeError: If `shape` is neither an int nor a tuple/list/Tensor of int.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> from mindspore import ops
-        >>> zeros = ops.Zeros()
-        >>> output = zeros((2, 2), mindspore.float32)
-        >>> print(output)
-        [[0. 0.]
-         [0. 0.]]
-
-    """
-
-    __mindspore_signature__ = (
-        sig.make_sig('size'),
-        sig.make_sig('type', default=None),
-    )
-
-    @prim_arg_register
-    def __init__(self):
-        pass
-
-    def __call__(self, size, type=None):
-        # Add for jit context.
-        if jit_context() and jit_context().compiled:
-            return jit_context().default_output()
-        res = pyboost_zeros(self, [size, type if type is None else \
-            handler.dtype_to_type_id('Zeros', 'type', type)])
-        # Add for jit context.
-        if jit_context():
-            if validator.is_stub_tensor(res):
-                res = res.stub_sync()
-            return jit_context().run_op(self, res, size, type if type is None else \
-                handler.dtype_to_type_id('Zeros', 'type', type))
-        return res
-
-
 def flash_attention_score(query, key, value, head_num, real_shift=None, drop_mask=None, padding_mask=None,
                           attn_mask=None, prefix=None, actual_seq_qlen=None, actual_seq_kvlen=None, keep_prob=1.0,
                           scalar_value=1.0, pre_tokens=2147483647, next_tokens=2147483647, inner_precise=0,
@@ -1924,8 +1803,8 @@ def flash_attention_score(query, key, value, head_num, real_shift=None, drop_mas
               :math:`(S1, S2)`.
 
         prefix (Union[Tensor, tuple[int], list[int]], optional): N value of each Batch in the prefix sparse calculation
-            scenario. Input tensor of shape :math:`(B,)`. B max value 32. Not none only when `sparse_mode` is 5.
-            Default: ``None``.
+            scenario. Input tensor of shape :math:`(B,)`. B max value 32. This parameter takes effect only when
+            `sparse_mode` is 5. Default: ``None``.
             If S1 > S2, N ranges from 0 to S2. If S1 <= S2, N ranges from S2 - S1 to S2.
         actual_seq_qlen (Union[Tensor, tuple[int], list[int]], optional): Size of query corresponding to each batch,
             array with increasing values and the last value equal to T1.
@@ -1994,8 +1873,8 @@ def flash_attention_score(query, key, value, head_num, real_shift=None, drop_mas
             - 4: Represents the band scenario, that is, the part between counting `next_tokens` and `pre_tokens`,
               and the optimized `attn_mask` matrix (2048*2048) is required.
             - 5: Represents the prefix scenario, that is, on the basis of rightDownCasual, a matrix with length S1 and
-              width N is added to the left side. The value of N is obtained by the new input prefix, and the N value
-              of each Batch axis is different, not implemented yet.
+              width N is added to the left side. The value of N is obtained by the new input `prefix`, and the N value
+              of each Batch axis is different. `prefix` takes effect only when `sparse_mode` is 5.
             - 6: Represents the global scenario, not implemented yet.
             - 7: Represents the dilated scenario, not implemented yet.
             - 8: Represents the block_local scenario, not implemented yet.
@@ -2561,7 +2440,7 @@ class WhileLoop(Primitive):
                 val = loop_func(val)
         except Exception as e:
             raise ValueError(f"Invalid loop_func, please check input arguments and "
-                             f"return value, error info: {e}")
+                             f"return value, error info: {e}") from e
         return val
 
 
@@ -2657,7 +2536,7 @@ class Scan(Primitive):
                 i = i + 1
         except Exception as e:
             raise ValueError(f"Invalid loop_func, please check input arguments and "
-                             f"return value, error info: {e}")
+                             f"return value, error info: {e}") from e
         return carry, ys
 
 
@@ -2733,5 +2612,5 @@ class ForiLoop(Primitive):
                 val = loop_func(i, val)
         except Exception as e:
             raise ValueError(f"Invalid loop_func, please check input arguments and "
-                             f"return value, error info: {e}")
+                             f"return value, error info: {e}") from e
         return val

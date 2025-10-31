@@ -34,7 +34,7 @@
 #include "utils/trace_base.h"
 #include "utils/trace_info.h"
 #include "utils/anf_utils.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_dump_utils.h"
 #include "utils/file_utils.h"
 #include "ir/meta_func_graph.h"
@@ -45,7 +45,7 @@
 #include "frontend/operator/composite/map.h"
 #include "mindspore/ccsrc/frontend/operator/meta_dsl/common/meta_impl.h"
 #include "frontend/operator/composite/functional_overload.h"
-#include "include/common/utils/parallel_context.h"
+#include "include/utils/parallel_context.h"
 
 using MetaFuncGraph = mindspore::MetaFuncGraph;
 using MetaFuncGraphPtr = std::shared_ptr<MetaFuncGraph>;
@@ -473,6 +473,16 @@ void DumpGlobalInfoEntry(const FuncGraphPtr &graph, std::ostringstream &buffer, 
   buffer << "# IR entry: @" << graph->ToString() << std::endl;
   buffer << "# Total subgraphs: " << sub_graphs_size << std::endl;
   buffer << std::endl;
+  if (graph->has_user_data("jit_config")) {
+    std::map<std::string, std::string> jit_config =
+      *(graph->user_data<std::map<std::string, std::string>>("jit_config"));
+    buffer << "jit config {" << std::endl;
+    for (const auto &config : jit_config) {
+      buffer << config.first << ": " << config.second << std::endl;
+    }
+    buffer << "}" << std::endl;
+    buffer << std::endl;
+  }
 
   if (!graph->attrs().empty()) {
     buffer << "# Attrs:" << std::endl;

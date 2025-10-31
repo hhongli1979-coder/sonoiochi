@@ -20,7 +20,7 @@
 #include <map>
 #include <memory>
 #include "ir/device_address.h"
-#include "runtime/hardware_abstract/memory_manager/memory_manager.h"
+#include "include/runtime/hardware_abstract/memory_manager/memory_manager.h"
 #include "plugin/cpu/res_manager/mem_manager/cpu_memory_pool.h"
 
 namespace mindspore {
@@ -58,6 +58,7 @@ class CPUMemoryManager : public MemoryManager {
   bool GetDynamicMalloc() { return dynamic_malloc_; }
 
  protected:
+  uint8_t *MallocStaticMem(size_t size, bool communication_mem, uint32_t graph_id) override;
   uint8_t *MallocDynamicMem(size_t size, bool communication_mem) override;
 
  private:

@@ -27,10 +27,10 @@
 #include "op_proto/inc/save_ops.h"
 #include "op_proto/inc/state_ops.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
-#include "include/common/utils/anfalgo.h"
-#include "include/common/utils/config_manager.h"
-#include "include/common/utils/parallel_context.h"
-#include "include/common/utils/utils.h"
+#include "include/utils/anfalgo.h"
+#include "include/utils/config_manager.h"
+#include "include/utils/parallel_context.h"
+#include "include/utils/utils.h"
 #include "backend/ge_backend/graph_ir/utils.h"
 #include "ir/graph_utils.h"
 #include "mindspore/ops/op_def/array_ops.h"
@@ -3425,12 +3425,26 @@ void DfGraphConvertor::RemoveIdentity(::ge::GNode identity_node) {
   }
 }
 
+bool DfGraphConvertor::IsIdentityInUpdateGraph(const ::ge::GNode &node) const {
+  MS_EXCEPTION_IF_NULL(anf_graph_);
+  auto node_type = GetGNodeType(node);
+  auto is_identity = (node_type == kTypeIdentityN || node_type == kTypeIdentity);
+  auto is_update_graph_attr = anf_graph_->get_attr("is_update_graph");
+  bool is_update_graph = false;
+  if (is_update_graph_attr != nullptr) {
+    is_update_graph = GetValue<bool>(is_update_graph_attr);
+  }
+  return is_update_graph && is_identity;
+}
+
 void DfGraphConvertor::IdentityOptimization() {
   MS_LOG(INFO) << "Start IdentityOptimization, graph: " << anf_graph_->ToString();
   MS_EXCEPTION_IF_NULL(df_graph_);
   auto all_nodes = df_graph_->GetDirectNode();
   for (const auto &node : all_nodes) {
     if (IsIdentityRedundant(node)) {
+      RemoveIdentity(node);
+    } else if (IsIdentityInUpdateGraph(node)) {
       RemoveIdentity(node);
     }
   }

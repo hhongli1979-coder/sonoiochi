@@ -27,7 +27,7 @@ from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.ops.primitive import constexpr
 from mindspore.ops.primitive import _primexpr
-import mindspore.ops as ops
+from mindspore import ops
 from mindspore.ops.operations._inner_ops import DynamicBroadcastTo
 from mindspore.ops.operations._sequence_ops import TupleToTensor
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
@@ -104,7 +104,7 @@ from mindspore.ops._utils.utils import ms_arrange
 from mindspore.ops.auto_generate import cat, range, scatter_nd, deepcopy, masked_fill, diagonal, expand_dims, \
     flip, transpose, triu, unsorted_segment_sum, diag, gather, gather_d, gather_nd, reshape, masked_select, \
     broadcast_to, strided_slice, ones, zeros, max_, min_, select, zero_, view_as, \
-    expand_as, unstack_ext_view_op, full_like_op, \
+    expand_as, unstack_ext_view_op, full_like_op, tensor_scatter_add, \
     index_fill_scalar, index_fill_tensor
 from mindspore.ops.auto_generate import take, tensor_scatter_elements as tensor_scatter_elements_ext
 from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, gather_d_op, slice_op, tril_ext_op, \
@@ -149,7 +149,6 @@ shape_ = P.Shape()
 split_tensor = SplitTensor()
 split_with_size = SplitWithSize()
 size_ = P.Size()
-tensor_scatter_add_ = P.TensorScatterAdd()
 tensor_scatter_div_ = P.TensorScatterDiv()
 tensor_scatter_max_ = P.TensorScatterMax()
 tensor_scatter_min_ = P.TensorScatterMin()
@@ -445,8 +444,7 @@ def hamming_window(window_length, periodic=True, alpha=0.54, beta=0.46, *, dtype
         raise TypeError(f"For array function 'hamming_window', 'window_length' must be int, but got"
                         f" {type(window_length)}.")
     if window_length < 0:
-        raise ValueError(
-            f"For array function 'hamming_window', 'window_length' must be non negative number.")
+        raise ValueError("For array function 'hamming_window', 'window_length' must be non negative number.")
     if not isinstance(periodic, bool):
         raise TypeError(
             f"For array function 'hamming_window', 'periodic' must be bool, but got {type(periodic)}.")
@@ -870,14 +868,13 @@ def full_like_ext(input, fill_value, *, dtype=None):
 
     Examples:
         >>> import mindspore
-        >>> from mindspore import Tensor, mint
-        >>> input = Tensor([[0, 1], [2, 1]], dtype=mindspore.int32)
-        >>> output = mint.full_like(input, 1)
+        >>> input = mindspore.Tensor([[0, 1], [2, 1]], dtype=mindspore.int32)
+        >>> output = mindspore.ops.function.array_func.full_like_ext(input, 1)
         >>> print(output)
         [[1 1]
          [1 1]]
-        >>> input = Tensor([[0, 1, 1], [2, 1, 2], [1, 3, 4]], dtype=mindspore.int32)
-        >>> output = mint.full_like(input, 0, dtype=mindspore.float32)
+        >>> input = mindspore.Tensor([[0, 1, 1], [2, 1, 2], [1, 3, 4]], dtype=mindspore.int32)
+        >>> output = mindspore.ops.function.array_func.full_like_ext(input, 0, dtype=mindspore.float32)
         >>> print(output)
         [[0. 0. 0.]
          [0. 0. 0.]
@@ -985,9 +982,8 @@ def chunk_ext(input, chunks, dim=0):
     Examples:
         >>> import numpy as np
         >>> import mindspore
-        >>> from mindspore import Tensor
         >>> input_x = np.arange(9).astype("float32")
-        >>> output = mindspore.mint.chunk(Tensor(input_x), 3)
+        >>> output = mindspore.ops.function.array_func.chunk_ext(mindspore.Tensor(input_x), 3)
         >>> print(output)
         (Tensor(shape=[3], dtype=Float32, value= [ 0.00000000e+00,  1.00000000e+00,  2.00000000e+00]),
          Tensor(shape=[3], dtype=Float32, value= [ 3.00000000e+00,  4.00000000e+00,  5.00000000e+00]),
@@ -1316,8 +1312,7 @@ def unique_ext(input, sorted=True, return_inverse=False, return_counts=False, di
         [0 1 2 1]
     """
     if not F.isconstant(return_inverse) or not F.isconstant(return_counts):
-        raise ValueError(
-            f"For 'unique_ext', 'return_inverse' and 'return_counts' cannot be mutable")
+        raise ValueError("For 'unique_ext', 'return_inverse' and 'return_counts' cannot be mutable")
     if dim is None:
         y, inverse, counts = unique2_(
             input, sorted, return_inverse, return_counts)
@@ -1421,8 +1416,7 @@ def unique_consecutive(input, return_inverse=False, return_counts=False, dim=Non
     """
 
     if not F.isconstant(return_inverse) or not F.isconstant(return_counts):
-        raise ValueError(
-            f"For 'unique_consecutive', 'return_inverse' and 'return_counts' cannot be mutable")
+        raise ValueError("For 'unique_consecutive', 'return_inverse' and 'return_counts' cannot be mutable")
     output, idx, counts = unique_consecutive_impl(input, return_inverse, return_counts, dim)
     if return_inverse and return_counts:
         return output, idx, counts
@@ -1473,8 +1467,8 @@ def searchsorted(sorted_sequence, values, *, out_int32=False, right=False, side=
     validator.check_value_type("right", right, [bool], "search_sorted")
     dtype = mstype.int32 if bool(out_int32) else mstype.int64
     if (side == "left" and right is True):
-        raise ValueError(f"For 'searchsorted', side and right can't be set to opposites,"
-                         f"got side of left while right was True.")
+        raise ValueError("For 'searchsorted', side and right can't be set to opposites, "
+                         "got side of left while right was True.")
     if side == "right":
         right = True
     return search_sorted_(sorted_sequence, values, sorter, dtype, right)
@@ -1691,11 +1685,11 @@ def flatten(input, order='C', *, start_dim=1, end_dim=-1):
 
     # Check the types of arguments.
     if not isinstance(input, Tensor):
-        raise TypeError(f"For 'flatten', argument 'input' must be Tensor.")
+        raise TypeError("For 'flatten', argument 'input' must be Tensor.")
     if not isinstance(start_dim, int) or not isinstance(end_dim, int) or \
             isinstance(start_dim, bool) or isinstance(end_dim, bool):
         raise TypeError(
-            f"For 'flatten', both 'start_dim' and 'end_dim' must be int.")
+            "For 'flatten', both 'start_dim' and 'end_dim' must be int.")
     check_flatten_order_const(order)
     if order == 'F':
         x_rank = rank_(input)
@@ -1923,6 +1917,36 @@ def unsqueeze(input, dim):
          [4]])
     """
     return expand_dims(input, dim)
+
+
+def unsqueeze_view(input, dim):
+    """
+    Adds an additional dimension to the input tensor at the given dimension.
+
+    Args:
+        input (Tensor): The input tensor.
+        dim (int): The dimension specified.
+
+    Returns:
+        Tensor
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> input = mindspore.tensor([1, 2, 3, 4])
+        >>> mindspore.ops.function.array_func.unsqueeze_view(input, 0)
+        Tensor(shape=[1, 4], dtype=Int64, value=
+        [[1, 2, 3, 4]])
+        >>> mindspore.ops.function.array_func.unsqueeze_view(input, 1)
+        Tensor(shape=[4, 1], dtype=Int64, value=
+        [[1],
+         [2],
+         [3],
+         [4]])
+    """
+    return ops.auto_generate.expand_dims_view(input, dim)
 
 
 def squeeze(input, axis=None):
@@ -2823,51 +2847,6 @@ def gather_elements(input, dim, index):
     return gather_d_(input, dim, index)
 
 
-def tensor_scatter_add(input_x, indices, updates):
-    r"""
-    Return a new tensor by adding the values from `updates` in `input_x` indicated by
-    `indices` .
-
-    .. math::
-        output\left [indices  \right ] = input\_x + update
-
-    The figure below shows an example of the computational process of tensor_scatter_add:
-
-    .. image:: ../images/TensorScatterAdd.png
-        :align: center
-
-    Note:
-        - On GPU, if some values of the `indices` are out of bound, instead of raising an index error,
-          the corresponding `updates` will not be updated to self tensor.
-        - On CPU, if some values of the `indices` are out of bound, raising an index error.
-        - On Ascend, out of bound checking is not supported, if some values of the `indices` are out of bound,
-          unknown errors may be caused.
-
-    Args:
-        input_x (Tensor): The input tensor.
-        indices (Tensor): The specified indices.
-        updates (Tensor): The update values.
-
-    Returns:
-        Tensor
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> input_x = mindspore.tensor([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]], mindspore.float32)
-        >>> indices = mindspore.tensor([[0, 0], [0, 0]], mindspore.int32)
-        >>> updates = mindspore.tensor([1.0, 2.2], mindspore.float32)
-        >>> output = mindspore.ops.tensor_scatter_add(input_x, indices, updates)
-        >>> print(output)
-        [[ 3.1  0.3  3.6]
-         [ 0.4  0.5 -3.2]]
-    """
-
-    return tensor_scatter_add_(input_x, indices, updates)
-
-
 def tensor_scatter_sub(input_x, indices, updates):
     r"""
     Return a new tensor by performing a subtraction update on `input_x` at the specified indices with the given update
@@ -3641,6 +3620,8 @@ def meshgrid_ext(*tensors, indexing=None):
     """
     if indexing is None:
         indexing = 'ij'
+    if len(tensors) == 1 and isinstance(tensors[0], (tuple, list)):
+        tensors = tensors[0]
     return meshgrid_impl(tensors, indexing)
 
 
@@ -4022,7 +4003,7 @@ def index_select(input, axis, index):
     """
     if not (isinstance(input, Tensor) and isinstance(index, Tensor)):
         raise TypeError(
-            f"For 'index_select', `input` and `index` must be all tensors.")
+            "For 'index_select', `input` and `index` must be all tensors.")
     if index.ndim != 1:
         raise ValueError(
             f"For 'index_select', the dimension of `index` must be 1, but got {index.ndim}")
@@ -4666,7 +4647,7 @@ def _canonicalize_axis(axis, ndim):
     def canonicalizer(ax):
         return ax + ndim if ax < 0 else ax
 
-    axis = tuple([canonicalizer(ax) for ax in axis])
+    axis = tuple(canonicalizer(ax) for ax in axis)
     if all(axis.count(el) <= 1 for el in axis):
         return tuple(sorted(axis)) if len(axis) > 1 else axis[0]
     raise ValueError(f"duplicate axis in {axis}.")
@@ -5924,7 +5905,7 @@ def column_stack(tensors):
         trans_x += (tensor,)
     if not trans_x:
         raise ValueError(
-            f"For column_stack, the input must have at least 1 tensor, but got 0.")
+            "For column_stack, the input must have at least 1 tensor, but got 0.")
     _concat = _get_cache_prim(P.Concat)(1)
     return _concat(trans_x)
 

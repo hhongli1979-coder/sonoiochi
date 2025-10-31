@@ -20,7 +20,7 @@
 #include <vector>
 #include "utils/log_adapter.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
 #include "include/backend/kernel_graph.h"
 #include "include/runtime/hardware_abstract/kernel_base/kernel_info.h"
 #include "include/runtime/hardware_abstract/kernel_base/kernel.h"
@@ -125,7 +125,7 @@ std::pair<AnfNodePtr, size_t> TsaAtomicAddToFirstTensor::GetOrCreateNewTsaFirstN
   para_info_builder.SetOutputsFormat({parameter_format});
   para_info_builder.SetOutputsDeviceType({parameter_type});
   para_info_builder.SetKernelType(KernelType::AKG_KERNEL);
-  para_info_builder.SetProcessor(kernel::GetProcessorFromContext());
+  para_info_builder.SetProcessor(GetProcessorFromContext());
   AnfAlgo::SetSelectKernelBuildInfo(para_info_builder.Build(), parameter.get());
 
   // Create inner op.

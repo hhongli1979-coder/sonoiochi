@@ -21,6 +21,9 @@
 #include <utility>
 #include <functional>
 #include <unordered_map>
+#include <vector>
+#include <string>
+#include <memory>
 
 #include "mindspore/ops/op_def/ascend_op_name.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
@@ -31,9 +34,9 @@
 #include "ir/tensor_new.h"
 #include "include/runtime/hardware_abstract/kernel_base/common_utils.h"
 #include "base/base_ref_utils.h"
-#include "include/common/utils/config_manager.h"
+#include "include/utils/config_manager.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
 #include "backend/common/pass_manager/common_backend_optimization.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/optimizer/op_adaptation_info_factory.h"
@@ -41,13 +44,13 @@
 #include "utils/ms_utils.h"
 #include "ir/anf.h"
 #include "ir/func_graph_cloner.h"
-#include "include/common/utils/utils.h"
+#include "include/utils/utils.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
 #include "mindspore/ccsrc/utils/ir_dump/dump_proto.h"
 #include "utils/file_utils.h"
 #include "utils/trace_base.h"
 #include "utils/log_adapter.h"
-#include "include/common/utils/parallel_context.h"
+#include "include/utils/parallel_context.h"
 #include "include/runtime/hardware_abstract/kernel_base/oplib/oplib.h"
 #include "backend/common/kernel_graph/session_factory.h"
 #include "include/backend/debug/debugger/proto_exporter.h"
@@ -56,7 +59,7 @@
 #endif
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "include/backend/debug/data_dump/e2e_dump.h"
-#include "include/common/callback.h"
+#include "include/utils/callback.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 
@@ -281,9 +284,7 @@ void SessionBasic::DumpGraphs(const std::vector<KernelGraphPtr> &graphs) const {
     }
     // If the new runtime is used, get rank_id from context via GetRankID(), else get rank_id from rank_id_.
     uint32_t rank_id = rank_id_;
-    if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
-      rank_id = GetRankId();
-    }
+    rank_id = GetRankId();
     std::string final_graph = "trace_code_graph_" + std::to_string(graph->graph_id());
     if (json_parser.e2e_dump_enabled()) {
       std::string root_dir = json_parser.path() + "/rank_" + std::to_string(rank_id);
@@ -293,10 +294,6 @@ void SessionBasic::DumpGraphs(const std::vector<KernelGraphPtr> &graphs) const {
       std::string cst_file_dir = GenerateDumpPath(graph->root_graph_id(), rank_id, true);
       std::string ir_file_path = target_dir + "/" + "ms_output_" + final_graph + ".ir";
       DumpIRProtoWithSrcInfo(graph, final_graph, target_dir, kDebugWholeStack);
-      if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
-        // Dump constant data for old runtime ascend.
-        DumpConstantInfo(graph, cst_file_dir);
-      }
       DumpIR("trace_code_graph", graph, true, kWholeStack, ir_file_path);
       DumpGraphExeOrder("ms_execution_order_graph_" + std::to_string(graph->graph_id()) + ".csv", root_dir,
                         graph->execution_order());

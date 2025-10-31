@@ -63,7 +63,8 @@ add_library(mindspore_frontend SHARED ${SUB_OBJECTS_SRC})
 target_link_libraries(mindspore_frontend PRIVATE mindspore_ms_backend mindspore_core mindspore::pybind11_module
                       mindspore::securec mindspore_pyboost mindspore_common mindspore_ops
                       mindspore_backend_manager proto_input mindspore_profiler mindspore_runtime_pipeline
-                      mindspore_backend_common mindspore_hardware_abstract mindspore_runtime_utils mindspore_cluster)
+                      mindspore_backend_common mindspore_hardware_abstract mindspore_runtime_utils mindspore_cluster
+                      mindspore_pynative_utils)
 if(NOT WIN32)
     target_link_libraries(mindspore_frontend PRIVATE dl)
 endif()
@@ -94,35 +95,7 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows" OR CMAKE_SYSTEM_NAME MATCHES "Darwin")
     target_link_libraries(mindspore_profiler PRIVATE mindspore::pybind11_module)
 endif()
 
-
-set(COMMON_SUB_COMP
-        utils
-        common
-        common/debug
-        common/amp
-        )
-
-foreach(_comp ${COMMON_SUB_COMP})
-    add_subdirectory(${_comp})
-    string(REPLACE "/" "_" sub ${_comp})
-    if(TARGET _mindspore_${sub}_obj)
-        list(APPEND COMMON_SUB_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_${sub}_obj>)
-        add_dependencies(_mindspore_${sub}_obj proto_input mindspore_core)
-        if(CMAKE_SYSTEM_NAME MATCHES "Windows")
-            target_compile_definitions(_mindspore_${sub}_obj PRIVATE COMMON_DLL)
-        endif()
-    endif()
-endforeach()
-
-
-add_library(mindspore_common SHARED ${COMMON_SUB_OBJECTS_SRC})
-target_link_libraries(mindspore_common PRIVATE mindspore_core mindspore_ops proto_input
-                      mindspore::securec mindspore_profiler)
-set_target_properties(mindspore_common PROPERTIES INSTALL_RPATH $ORIGIN)
-if(CMAKE_SYSTEM_NAME MATCHES "Windows" OR CMAKE_SYSTEM_NAME MATCHES "Darwin")
-    target_link_libraries(mindspore_common PRIVATE mindspore::pybind11_module)
-endif()
-
+add_subdirectory(utils)
 
 set(BACKEND_COMMON_SUB_COMP
         tools
@@ -153,7 +126,6 @@ target_link_libraries(mindspore_backend_common PRIVATE mindspore_core mindspore_
 set(MS_BACKEND_SUB_COMP
         backend/ms_backend
         runtime/core
-        runtime/pynative
         )
 
 foreach(_comp ${MS_BACKEND_SUB_COMP})
@@ -238,14 +210,14 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows")
                 mindspore_common mindspore_ms_backend mindspore_pyboost mindspore_pynative
                 mindspore_backend_manager mindspore_profiler mindspore_runtime_pipeline
                 mindspore_dump mindspore_backend_common mindspore_runtime_utils mindspore_cluster
-                mindspore_tools)
+                mindspore_tools mindspore_pynative_utils)
         target_link_libraries(_c_expression PRIVATE -Wl,--no-as-needed mindspore_ops_cpu -Wl,--as-needed)
     else()
         target_link_libraries(_c_expression PRIVATE mindspore_core mindspore_ops mindspore_common
                 mindspore_ms_backend mindspore_frontend mindspore_ops_grad mindspore_ops_fallback mindspore_pyboost
                 mindspore_pynative mindspore_backend_manager mindspore_hardware_abstract mindspore_ops_cpu
                 mindspore_profiler mindspore_runtime_pipeline mindspore_dump mindspore_backend_common
-                mindspore_runtime_utils mindspore_cluster mindspore_tools)
+                mindspore_runtime_utils mindspore_cluster mindspore_tools mindspore_pynative_utils)
         target_link_options(_c_expression PRIVATE
                 "/WHOLEARCHIVE:mindspore_ops_grad.lib"
                 "/WHOLEARCHIVE:mindspore_ops_fallback.lib"
@@ -257,7 +229,7 @@ elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
         -Wl,-noall_load mindspore_core mindspore_ops mindspore_common mindspore_ms_backend mindspore_pyboost
         mindspore_hardware_abstract mindspore_frontend mindspore_pynative mindspore_profiler mindspore_runtime_pipeline
         mindspore_dump mindspore_backend_common mindspore_runtime_utils mindspore_backend_manager mindspore_cluster
-        mindspore_tools)
+        mindspore_tools mindspore_pynative_utils)
     target_link_libraries(_c_expression PRIVATE mindspore::pybind11_module)
 else()
     target_link_libraries(_c_expression PRIVATE
@@ -265,7 +237,7 @@ else()
             -Wl,--no-whole-archive mindspore_core mindspore_ops mindspore_common mindspore_ms_backend mindspore_frontend
             mindspore_runtime_pipeline mindspore_dump mindspore_backend_common mindspore_pyboost mindspore_pynative
             mindspore_backend_manager mindspore_hardware_abstract mindspore_profiler mindspore_runtime_utils
-            mindspore_cluster mindspore_tools)
+            mindspore_cluster mindspore_tools mindspore_pynative_utils)
     target_link_libraries(_c_expression PRIVATE mindspore::pybind11_module)
 endif()
 
@@ -289,6 +261,7 @@ add_subdirectory(runtime/hardware_abstract)
 add_subdirectory(runtime/utils)
 add_subdirectory(runtime/pipeline)
 add_subdirectory(pynative)
+add_subdirectory(pynative/utils/runtime)
 
 if(ENABLE_MINDDATA)
     add_subdirectory(minddata/mindrecord)

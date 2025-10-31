@@ -36,14 +36,14 @@
 #include "ir/param_info.h"
 #include "ir/cell.h"
 #include "ir/device_address.h"
-#include "include/common/pynative/grad_state.h"
+#include "include/utils/pynative/grad_state.h"
 #include "include/backend/py_execute_utils.h"
-#include "include/common/utils/python_adapter.h"
-#include "include/common/utils/anfalgo.h"
-#include "include/common/utils/utils.h"
-#include "include/common/utils/tensor_py_wrapper.h"
-#include "include/common/utils/parallel_context.h"
-#include "include/common/fallback.h"
+#include "include/utils/python_adapter.h"
+#include "include/utils/anfalgo.h"
+#include "include/utils/utils.h"
+#include "include/utils/tensor_py_wrapper.h"
+#include "include/utils/parallel_context.h"
+#include "include/utils/fallback.h"
 #include "include/runtime/utils/runtime_conf/runtime_env.h"
 #include "abstract/abstract_value.h"
 #include "frontend/operator/composite/composite.h"
@@ -79,15 +79,15 @@
 #include "frontend/jit/ps/pass_config.h"
 
 #if defined(__linux__) && defined(WITH_BACKEND)
-#include "include/backend/distributed/cluster/cluster_context.h"
+#include "include/cluster/topology/cluster_context.h"
 #else
-#include "include/backend/distributed/cluster/dummy_cluster_context.h"
+#include "include/cluster/topology/dummy_cluster_context.h"
 #endif
 #include "tools/profiler/profiling_framework_data.h"
 #include "tools/profiler/profiler.h"
 #include "tools/silent_detect/silent_check/silent_check.h"
 #include "backend/backend_manager/backend_manager.h"
-#include "include/common/pynative/adapter.h"
+#include "include/utils/pynative/adapter.h"
 #include "backend/backend_manager/backend_jit_config.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
@@ -1855,6 +1855,10 @@ bool TaskEmitAction(const ResourcePtr &resource) {
   FuncGraphPtr func_graph = resource->func_graph();
   if (func_graph == nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "TaskEmit args error";
+  }
+  if (func_graph->has_user_data("jit_config")) {
+    PhaseManager::GetInstance().set_jit_config(
+      *(func_graph->user_data<std::map<std::string, std::string>>("jit_config")));
   }
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);

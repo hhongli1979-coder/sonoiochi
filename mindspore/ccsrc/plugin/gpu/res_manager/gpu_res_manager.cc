@@ -25,7 +25,7 @@
 #include "plugin/gpu/res_manager/mem_manager/gpu_memory_manager.h"
 #include "plugin/gpu/res_manager/device_context_conf/op_precision_conf.h"
 #include "plugin/gpu/res_manager/device_context_conf/op_tuning_conf.h"
-#include "include/backend/distributed/collective/collective_manager.h"
+#include "include/cluster/topology/collective_manager.h"
 #include "include/runtime/hardware_abstract/data_queue/data_queue_mgr.h"
 #include "include/runtime/memory/mem_pool/mem_tracker.h"
 #include "ir/tensor_new.h"
@@ -33,7 +33,7 @@
 #include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "runtime/hardware_abstract/utils.h"
 #include "utils/dlopen_macro.h"
-#include "runtime/hardware_abstract/collective/collective_comm_lib_loader.h"
+#include "include/runtime/hardware_abstract/collective/collective_comm_lib_loader.h"
 #ifdef ENABLE_MPI
 #include "plugin/cpu/res_manager/collective/ms_collective_comm_lib.h"
 #endif
@@ -157,6 +157,8 @@ void *GPUResManager::AllocateMemory(size_t size, uint32_t stream_id) const {
   }
   return mem_manager_->MallocMemFromMemPool(size, false, false, stream_id);
 }
+
+size_t GPUResManager::GetAvailableMemSize() const { return mem_manager_->GetAvailableMemSize(); }
 
 void GPUResManager::FreeMemory(void *ptr) const {
   MS_EXCEPTION_IF_NULL(mem_manager_);

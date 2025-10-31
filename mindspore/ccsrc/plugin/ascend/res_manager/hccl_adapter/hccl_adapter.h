@@ -76,8 +76,6 @@ class ASCEND_RES_MANAGER_EXPORT HcclAdapter {
   bool InitHccl(uint32_t device_id, std::string_view rank_id, std::string_view rank_file, HcclMode hccl_mode);
   bool InitHccl(uint32_t device_id, std::string_view rank_id);
   uint32_t HcclGetCommConfigCapability();
-  HcclResult HcclSetGlobalCommInfo(uint32_t masterIp, uint32_t masterPort, uint32_t totalRankSize, uint32_t nodeId,
-                                   uint32_t localRankSize);
   HcclResult HcclCommInitClusterInfoConfig(const char *rank_table, uint32_t rank_id, HcclCommConfig *config,
                                            HcclComm *hccl_comm_);
   HcclResult HcclCommInitRootInfoConfig(uint32_t n_ranks, const HcclRootInfo *root_info, uint32_t rank,
@@ -132,10 +130,6 @@ class ASCEND_RES_MANAGER_EXPORT HcclAdapter {
   HcclResult HcclBatchISendIRecv(HcclSendRecvItem *sendRecvInfo, uint32_t itemNum, HcclComm comm,
                                  aclrtStream stream) const;
 
-  // for enqueue op
-  HcclResult HcclExecEnqueueOp(const ::HcomOperation &op_info, const HExecCallBack &callback) const;
-  HcclResult HcclExecAlltoAllV(const ::HcomAllToAllVParams &params, const HExecCallBack &callback) const;
-
   HcclResult HcclCommResume(HcclComm comm) const;
 
   HcclResult HcclCommWorkingDevNicSet(HcclComm comm, uint32_t *ranks, bool *useBackup, uint32_t nRanks);
@@ -160,9 +154,6 @@ class ASCEND_RES_MANAGER_EXPORT HcclAdapter {
   bool InitHcclComm(std::string_view rank_id, std::string_view rank_file);
   bool FinalizeHcclComm();
 
-  bool InitHcclExec();
-  bool FinalizeHcclExec();
-
   static std::string GetHcclModeString(HcclMode hccl_mode);
   string DoGetHcomGroup(const string &original_group, const std::vector<uint32_t> &rank_ids) const;
 
@@ -176,7 +167,6 @@ class ASCEND_RES_MANAGER_EXPORT HcclAdapter {
   HcomDestroyFunObj hcom_destroy_ = nullptr;
 
   HcclGetCommConfigCapabilityFunObj get_hccl_comm_config_capability_ = nullptr;
-  HcclSetGlobalCommInfoFunObj set_hccl_global_comm_info_ = nullptr;
   HcclCommInitClusterInfoFunObj init_hccl_comm_ = nullptr;
   HcclCommInitClusterInfoConfigFunObj init_hccl_global_comm_ranktable_ = nullptr;
   HcclCommInitRootInfoConfigFunObj init_hccl_root_info_config_ = nullptr;

@@ -15,9 +15,9 @@
  */
 
 #include "plugin/cpu/res_manager/mem_manager/cpu_memory_manager.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
 #include "utils/ms_context.h"
-#include "include/common/utils/convert_utils.h"
+#include "include/utils/convert_utils.h"
 namespace mindspore {
 namespace device {
 namespace cpu {
@@ -31,6 +31,12 @@ uint8_t *CPUMemoryManager::MemMalloc(size_t size) {
   } catch (const std::exception &e) {
     MS_LOG(EXCEPTION) << "Malloc memory failed: size " << size;
   }
+}
+
+uint8_t *CPUMemoryManager::MallocStaticMem(size_t size, bool, uint32_t) {
+  auto ptr = MemMalloc(size);
+  static_mem_[ptr] = size;
+  return ptr;
 }
 
 uint8_t *CPUMemoryManager::MallocDynamicMem(size_t size, bool) {

@@ -23,7 +23,7 @@
 #include <memory>
 
 #include "include/backend/kernel_graph.h"
-#include "include/common/utils/contract.h"
+#include "include/utils/contract.h"
 #include "ir/device_address.h"
 
 using DeviceTensor = mindspore::device::DeviceAddress;
@@ -86,6 +86,16 @@ bool LoadMemToHost(const device::DeviceAddress &addr, const std::string &tensor_
                    const ShapeVector &host_shape, TypeId host_type, size_t slot, bool keep_prev, uint32_t root_graph_id,
                    bool force_update, bool trans_flag, bool async_copy = True);
 
+/*
+ * Feature group: Dump.
+ * Target device group: Ascend, GPU.
+ * Runtime category: MSBackend
+ * Description: Extracts elements from the original tensor via specified shape, storage offset and strides,
+ * then constructs a new contiguous tensor in host memory (output is contiguous regardless of the original layout).
+ */
+mindspore::tensor::TensorPtr ExtractContiguousTensor(const tensor::TensorPtr &ori_tensor, const ShapeVector &host_shape,
+                                                     TypeId host_type, size_t storage_offset,
+                                                     std::vector<int64_t> host_strides);
 /*
  * Feature group: Dump.
  * Target device group: Ascend, GPU, CPU.

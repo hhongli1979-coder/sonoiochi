@@ -16,7 +16,7 @@
 #include "backend/common/pass/transpose_to_reshape_pass.h"
 #include <vector>
 #include "include/backend/optimizer/helper.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 
@@ -48,6 +48,7 @@ AnfNodePtr BuildShape(const PatternMap &m) {
 }
 
 AnfNodePtr BuildReshape(const PatternMap &m, const AnfNodePtr &reshape) {
+  MS_EXCEPTION_IF_NULL(reshape);
   auto transpose = m.Get(kTranspose);
   MS_EXCEPTION_IF_NULL(transpose);
   reshape->set_abstract(transpose->abstract());
@@ -76,11 +77,10 @@ bool TransposeToReshapePass::CheckMatchedDAG(const PatternMap &m, const FuncGrap
                       << "], permute dim size [" << permute.size() << "].";
   }
   // 2. remove shape==1 dimension in permute list
+  std::transform(permute.cbegin(), permute.cend(), permute.begin(),
+                 [&input_shape](int64_t dim) { return dim < 0 ? dim + SizeToLong(input_shape.size()) : dim; });
   permute.erase(std::remove_if(permute.begin(), permute.end(),
-                               [&input_shape](int64_t dim) {
-                                 auto permute_dim = LongToSize(dim < 0 ? dim + SizeToLong(input_shape.size()) : dim);
-                                 return input_shape[permute_dim] == 1;
-                               }),
+                               [&input_shape](int64_t dim) { return input_shape.at(LongToSize(dim)) == 1; }),
                 permute.end());
   // 3. check if rest dimension in permute list is ascending
   for (size_t i = 1; i < permute.size(); ++i) {

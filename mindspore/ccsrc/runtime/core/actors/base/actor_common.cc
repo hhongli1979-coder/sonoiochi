@@ -14,8 +14,14 @@
  * limitations under the License.
  */
 
-#include "runtime/core/actors/base/actor_common.h"
+#include "include/runtime/core/actors/base/actor_common.h"
 #include <memory>
+#include <map>
+#include <algorithm>
+#include <vector>
+#include <set>
+#include <string>
+#include <utility>
 #include <unordered_map>
 #include "ir/tensor_new.h"
 #include "mindspore/ops/op_def/framework_op_name.h"
@@ -24,18 +30,18 @@
 #include "include/runtime/hardware_abstract/kernel_base/device_tensor_store.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
-#include "include/common/utils/anfalgo.h"
-#include "include/backend/distributed/ps/ps_context.h"
+#include "include/utils/anfalgo.h"
+#include "include/cluster/topology/ps_context.h"
 #include "include/runtime/memory/mem_pool/mem_tracker.h"
 #include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "runtime/core/graph_scheduler/base/parameter_store.h"
-#include "runtime/core/actors/base/kernel_async_launch_actor.h"
-#include "runtime/core/actors/dynamic_shape/kernel_async_infer_actor.h"
-#include "runtime/core/actors/dynamic_shape/kernel_async_resize_actor.h"
+#include "include/runtime/core/actors/base/kernel_async_launch_actor.h"
+#include "include/runtime/core/actors/dynamic_shape/kernel_async_infer_actor.h"
+#include "include/runtime/core/actors/dynamic_shape/kernel_async_resize_actor.h"
 #include "runtime/core/actors/base/memory_manager_actor.h"
 #include "backend/common/device_address_utils.h"
 #include "runtime/hardware_abstract/device_context/device_context_manager.h"
-#include "runtime/core/graph_executor/pipeline/runtime_pipeline.h"
+#include "include/runtime/core/graph_executor/pipeline/runtime_pipeline.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "utils/ms_exception.h"
 
@@ -739,18 +745,18 @@ void MemoryTraceManager::AddKernelMemoryTraceBlock(const KernelMemoryTraceBlockP
   (*kernel_memory_trace_blocks_)[device_context].emplace_back(block);
 }
 
-const std::shared_ptr<std::map<const DeviceContext *, std::vector<MemoryTraceBlockPtr>>>
-  &MemoryTraceManager::GetMergeBlocks() {
+const std::shared_ptr<std::map<const DeviceContext *, std::vector<MemoryTraceBlockPtr>>> &
+MemoryTraceManager::GetMergeBlocks() {
   return merged_memory_trace_blocks_;
 }
 
-const std::shared_ptr<mindspore::HashMap<CNodePtr, std::vector<KernelMemoryTraceBlockPtr>>>
-  &MemoryTraceManager::GetAllKernelBlocksnfo() {
+const std::shared_ptr<mindspore::HashMap<CNodePtr, std::vector<KernelMemoryTraceBlockPtr>>> &
+MemoryTraceManager::GetAllKernelBlocksnfo() {
   return kernel_to_block_;
 }
 
-const std::shared_ptr<HashMap<kernel::KernelTensor *, KernelMemoryTraceBlockPtr>>
-  &MemoryTraceManager::GetKernelTensorToMemBlocksInfo() const {
+const std::shared_ptr<HashMap<kernel::KernelTensor *, KernelMemoryTraceBlockPtr>> &
+MemoryTraceManager::GetKernelTensorToMemBlocksInfo() const {
   return kernel_tensor_to_kernel_mem_blocks_;
 }
 
@@ -1090,6 +1096,21 @@ void AllocMemAndCopyForParameter(size_t outer_index, size_t inner_index, tensor:
   graph_parameter_store->InsertDeviceTensorIntoCallback(tensor->device_address());
 }
 
+bool IsRefOutputInTuple(const AnfNodePtr &node, size_t index) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (node->abstract() == nullptr || !node->abstract()->isa<abstract::AbstractSequence>()) {
+    return false;
+  }
+  const auto &seq_abs = node->abstract()->cast<abstract::AbstractSequencePtr>();
+  MS_EXCEPTION_IF_NULL(seq_abs);
+  if (seq_abs->dynamic_len() || index >= seq_abs->size()) {
+    return false;
+  }
+  const auto &sub_abs = seq_abs->elements()[index];
+  MS_EXCEPTION_IF_NULL(sub_abs);
+  return sub_abs->isa<abstract::AbstractRefTensor>();
+}
+
 void PrepareParameterWithCopy(const std::pair<KernelWithIndex, size_t> &parameter_index, Tensor *tensor,
                               const AID &from_aid, bool is_first_user, size_t stream_id, bool *has_h2d_copy = nullptr) {
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
@@ -1133,10 +1154,13 @@ void PrepareParameterWithCopy(const std::pair<KernelWithIndex, size_t> &paramete
   MS_EXCEPTION_IF_NULL(front_node.first);
   AllocMemAndCopyForParameter(outer_index, inner_index, tensor, from_aid, front_node.first, is_first_user, stream_id,
                               has_h2d_copy);
-  if ((graph_parameter_store->GetPositionWeight(outer_index) || common::AnfAlgo::HasAbstractRef(front_node.first))) {
+  if (graph_parameter_store->GetPositionWeight(outer_index) || common::AnfAlgo::HasAbstractRef(front_node.first) ||
+      IsRefOutputInTuple(front_node.first, inner_index)) {
     tensor->set_device_address(device_tensor);
     kernel_tensor->set_new_ref_count(SIZE_MAX);
-    MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS) << "Set new ref count to max for device address:" << device_tensor;
+    MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS) << "Set new ref count to max for device address:" << device_tensor
+                                                 << " parameter:" << front_node.first->DebugString()
+                                                 << " outer index:" << outer_index << " inner index:" << inner_index;
   }
   graph_parameter_store->SetDeviceTensorPrepared(outer_index, inner_index, true);
 }

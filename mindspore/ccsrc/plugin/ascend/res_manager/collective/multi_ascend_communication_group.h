@@ -20,7 +20,7 @@
 #include <string>
 #include <vector>
 #include <memory>
-#include "runtime/hardware_abstract/collective/communication_group.h"
+#include "include/runtime/hardware_abstract/collective/communication_group.h"
 #include "plugin/ascend/res_manager/collective/ascend_communication_group.h"
 #ifdef ENABLE_INTERNAL_KERNELS
 #include "plugin/ascend/res_manager/collective/lowlatency_communication_group.h"
@@ -40,10 +40,6 @@ class MultiAscendCommunicationGroup : public CommunicationGroup {
   bool Finalize() override;
 
   void *GenerateRootInfo(size_t *root_info_size) override;
-
-  // Set global comm information for nslb feature.
-  bool SetGlobalCommInfo(uint32_t master_ip, uint32_t master_port, uint32_t total_rank_size, uint32_t node_rank,
-                         uint32_t local_rank_size) override;
 
   void SetHcclGroup(CommunicationGroupPtr hccl_group) { hccl_group_ = hccl_group; }
 #ifdef ENABLE_INTERNAL_KERNELS

@@ -25,8 +25,8 @@
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "utils/hash_map.h"
-#include "include/common/utils/utils.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/utils.h"
+#include "include/utils/anfalgo.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "backend/ms_backend/graph_fusion/model/lite_graph.h"
 #include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel/graph_kernel_callback.h"
@@ -148,13 +148,12 @@ class GkUtils {
   /**
    * @brief Get manager of func graph. If there is no manager, a new one will be created.
    */
-  BACKEND_EXPORT static FuncGraphManagerPtr GetFuncGraphManager(const FuncGraphPtr &func_graph);
+  static FuncGraphManagerPtr GetFuncGraphManager(const FuncGraphPtr &func_graph);
 
   /**
    * @brief Update func graph manager. Do nothing if the manager is nullptr.
    */
-  BACKEND_EXPORT static void UpdateFuncGraphManager(const FuncGraphManagerPtr &mng,
-                                                           const FuncGraphPtr &func_graph);
+  static void UpdateFuncGraphManager(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph);
 
   /**
    * @brief Get op's prim by op name.

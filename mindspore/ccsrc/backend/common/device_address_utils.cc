@@ -34,7 +34,7 @@
 #include "ir/device_address.h"
 #include "include/runtime/hardware_abstract/kernel_base/kernel_info.h"
 #include "include/backend/py_execute_utils.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/common/ms_device_shape_transfer.h"
 #include "runtime/hardware_abstract/device_context/device_context_manager.h"
@@ -47,7 +47,7 @@
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "ir/device_type.h"
 #endif
-#include "runtime/pipeline/pipeline.h"
+#include "include/runtime/pipeline/pipeline.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/core/include/ir/tensor_new.h"
 #include "utils/stream_guard.h"

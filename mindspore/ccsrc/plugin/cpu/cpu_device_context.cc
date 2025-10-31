@@ -20,6 +20,7 @@
 #include <unordered_set>
 #include <utility>
 
+#include "include/utils/callback.h"
 #include "plugin/cpu/res_manager/mem_manager/cpu_memory_manager.h"
 #include "plugin/cpu/graph_optimizer/pass/base/reg_cpu_const_input_to_attr.h"
 #include "plugin/cpu/graph_optimizer/pass/train/insert_cast_to_pyexecute.h"
@@ -51,11 +52,10 @@
 #include "backend/common/pass/add_training_attr.h"
 #include "backend/common/pass/insert_tensor_move_for_communication.h"
 #include "backend/common/pass/dynamic_sequence_ops_adaptation.h"
-#include "backend/ms_backend/graph_fusion/adapter/graph_kernel_optimization.h"
 #include "backend/common/expander/fallback/expander_fallback.h"
 #include "backend/common/pass/value_graph_binder.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
 #include "plugin/cpu/profiler/cpu_profiling.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "plugin/cpu/res_manager/collective/ms_collective_comm_lib.h"
@@ -65,7 +65,7 @@
 #include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
 #endif
 #include "tools/profiler/profiler.h"
-#include "include/common/utils/parallel_context.h"
+#include "include/utils/parallel_context.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "ops_utils/op_constants.h"
 #include "include/runtime/hardware_abstract/kernel_base/oplib/oplib.h"
@@ -159,6 +159,15 @@ void MallocMemoryForDeviceAddress(device::DeviceAddress *device_address, const d
 }
 
 }  // namespace
+
+void SyncOutInRef(const kernel::KernelAttr &from_kernel_attr, kernel::KernelAttr *to_kernel_attr) {
+  const auto &out_in_ref = from_kernel_attr.GetOutInRefMap();
+  bool all_out_in_ref = from_kernel_attr.GetAllOutInRef();
+  for (const auto &ref : out_in_ref) {
+    (void)to_kernel_attr->AddOutInRef(ref.first, ref.second);
+  }
+  (void)to_kernel_attr->AddAllOutInRef(all_out_in_ref);
+}
 
 void SetCpuRefMapToKernelInfo(const CNodePtr &apply_kernel, const std::vector<kernel::KernelAttr> &apply_kernel_attrs) {
   MS_EXCEPTION_IF_NULL(apply_kernel);
@@ -277,7 +286,13 @@ void CPUKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
 
     // Run graph kernel fusion optimization
     if (graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
-      graphkernel::GraphKernelOptimize(kernel_graph);
+      constexpr char kGraphKernelOptimizeCallBackFunc[] = "GraphKernelOptimize";
+      static auto graphkernel_optimize_callback =
+        callback::CommonCallback::GetInstance().GetCallback<void, const KernelGraphPtr &>(
+          kGraphKernelOptimizeCallBackFunc);
+      if (graphkernel_optimize_callback) {
+        graphkernel_optimize_callback(kernel_graph);
+      }
       kernel_graph->SetExecOrderByDefault();
     }
   }

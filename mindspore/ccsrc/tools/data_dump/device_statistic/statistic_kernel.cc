@@ -21,7 +21,7 @@
 #include <vector>
 #include "tools/data_dump/debugger/debugger_utils.h"
 #include "tools/data_dump/device_statistic/mem_manager.h"
-#include "include/common/debug/common.h"
+#include "include/utils/common.h"
 #include "include/runtime/memory/mem_pool/mem_tracker.h"
 #include "runtime/hardware_abstract/device_context/device_context.h"
 #include "runtime/hardware_abstract/device_context/device_context_manager.h"
@@ -99,11 +99,6 @@ std::vector<KernelTensorPtr> StatisticKernel::LaunchKernelAsync(KernelTensor *in
   void *stream_ptr = device_context_->device_res_manager_->GetStream(stream_id_);
   MS_EXCEPTION_IF_NULL(stream_ptr);
   auto workspace_kernel_tensor = GetWorkSpaceDeviceAddress(inputs, outputs);
-  // in low precision mode, workspace is about 1-13KB.
-  // don't use memreuse capture workspace mem.
-  if (!DumpJsonParser::GetInstance().IsDeviceStatHighPrecisionMode()) {
-    res.emplace_back(workspace_kernel_tensor);
-  }
   res.emplace_back(output_kernel_tensor);
   std::vector<KernelTensor *> workspace;
   if (workspace_kernel_tensor) {
