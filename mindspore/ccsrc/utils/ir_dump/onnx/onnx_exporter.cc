@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2024 Huawei Technologies Co., Ltd
+ * Copyright 2020-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,6 +24,7 @@
 #include "ir/func_graph.h"
 #include "ir/tensor.h"
 #include "ir/graph_utils.h"
+#include "mindspore/ccsrc/utils/ir_dump/dump_proto.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/comparison_ops.h"
 #include "mindspore/ops/op_def/conv_pool_ops.h"
@@ -6507,11 +6508,11 @@ void OnnxExporter::SetTensorData(const ValuePtr &value, onnx::TensorProto *tenso
   }
 }
 
-std::string GetOnnxProtoString(const FuncGraphPtr &func_graph, const std::vector<std::string> &input_names = {},
-                               const std::vector<std::string> &outputs_names = {}, const int &opset_version = 11,
-                               const bool &export_params = true, const bool &keep_initializers_as_inputs = false,
-                               const std::map<std::string, std::map<int, std::string>> &dynamic_axes = {},
-                               const bool &extra_save_params = false, const std::string &save_file_dir = "") {
+std::string GetOnnxProtoString(const FuncGraphPtr &func_graph, const std::vector<std::string> &input_names,
+                               const std::vector<std::string> &outputs_names, const int &opset_version,
+                               const bool &export_params, const bool &keep_initializers_as_inputs,
+                               const std::map<std::string, std::map<int, std::string>> &dynamic_axes,
+                               const bool &extra_save_params, const std::string &save_file_dir) {
   OnnxExporter exporter;
   exporter.SetRenameInputNames(input_names);
   exporter.SetRenameOutputNames(outputs_names);
