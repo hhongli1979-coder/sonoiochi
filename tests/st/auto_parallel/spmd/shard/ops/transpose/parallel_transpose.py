@@ -26,12 +26,19 @@ epochs = 2
 
 
 class SimpleModel(nn.Cell):
-    def __init__(self):
+    def __init__(self, input_size, output_size):
         super().__init__()
-        self.transpose = ms.ops.Transpose()
+        self.weight = ms.Parameter(
+            Tensor(np.ones([input_size, output_size]).astype(np.float32)),
+            name='weight'
+        )
+
+        self.relu = ms.mint.nn.ReLU()
 
     def construct(self, x):
-        x = self.transpose(x, (1, 0, 2))
+        x = ms.ops.transpose(x, (1, 0))
+        x = ms.mint.matmul(x, self.weight)
+        x = self.relu(x)
         return x
 
 
@@ -45,77 +52,102 @@ def create_tensor(data):
     return Tensor(data, dtype=ms.float32)
 
 
-def run_standalone(x):
-    model = SimpleModel()
+def run_standalone(x, input_size, output_size):
+    model = SimpleModel(input_size, output_size)
 
     def forward_fn(data):
         logits = model(data)
         return logits
+
+    optimizer = nn.Adam(model.trainable_params(), learning_rate=learning_rate)
+    grad_fn = ms.value_and_grad(forward_fn, None, optimizer.parameters, has_aux=False)
 
     x = create_tensor(x)
 
-    ret_output = None
+    ret_loss = None
+    ret_grads = None
     for epoch in range(epochs):
         start = time.time()
-        output = forward_fn(x)
+        (loss_value, grads) = grad_fn(x)
+        optimizer(grads)
         end = time.time()
-        ret_output = output
-        print(f"[standalone] Epoch: {epoch+1}/{epochs}, Time: {end - start}")
+        ret_loss = loss_value
+        ret_grads = grads
+        print(f"[standalone] Epoch: {epoch+1}/{epochs}, Loss: {loss_value}, Time: {end - start}")
 
-    return ret_output
+    return ret_loss, ret_grads
 
 
-def run_parallel(local_x, x_layout):
-    model = SimpleModel()
+def run_parallel(local_x, local_input_size, local_output_size, x_layout, w_layout, relu_strategy, hsdp_shard_size):
+    model = SimpleModel(local_input_size, local_output_size)
 
-    model.transpose.shard(in_strategy=(x_layout,))
-    model = hsdp(model, shard_size=1, threads=0)
+    model.weight = model.weight.local_to_global(w_layout)
+    model.shard(in_strategy=(x_layout,))
+    model.relu.shard(in_strategy=relu_strategy[0], out_strategy=relu_strategy[1])
+    model = hsdp(model, shard_size=hsdp_shard_size)
 
     def forward_fn(data):
         logits = model(data)
         return logits
 
+    optimizer = nn.Adam(model.trainable_params(), learning_rate=learning_rate)
+    grad_fn = ms.value_and_grad(forward_fn, None, optimizer.parameters, has_aux=False)
+
     x = create_dtensor(local_x, x_layout)
 
-    ret_output = None
+    ret_loss = None
+    ret_grads = None
     for epoch in range(epochs):
         start = time.time()
-        output = forward_fn(x)
+        (loss_value, grads) = grad_fn(x)
+        optimizer(grads)
         end = time.time()
-        ret_output = output
-        print(f"[parallel] Epoch: {epoch+1}/{epochs}, Time: {end - start}")
+        ret_loss = loss_value
+        ret_grads = grads
+        print(f"[parallel] Epoch: {epoch+1}/{epochs}, Loss: {loss_value}, Time: {end - start}")
 
-    return ret_output
+    return ret_loss, ret_grads
 
 
 def base_case(dp, mp):
     D.init()
 
     # standalone
+    input_size = 32
+    output_size = 2
     batch_size = 4
-    seq_length = 8
-    hidden_size = 16
 
-    x = np.ones([batch_size, seq_length, hidden_size]).astype(np.float32)
-    standalone_output = run_standalone(x)
+    x = np.ones([input_size, batch_size]).astype(np.float32)
+    standalone_loss, standalone_grads = run_standalone(x, input_size, output_size)
 
     # parallel
+    hsdp_shard_size = dp
     local_batch_size = batch_size // dp
-    local_seq_length = seq_length // mp
-    local_x = np.ones([local_batch_size, local_seq_length, hidden_size]).astype(np.float32)
+    local_input_size = input_size // mp
+    local_output_size = output_size
+    local_x = np.ones([local_input_size, local_batch_size]).astype(np.float32)
     layout = Layout((dp, mp), ("dp", "mp"))
-    x_layout = layout("dp", "mp", "None")
-    parallel_output = run_parallel(local_x, x_layout)
+    # x_layout = layout("dp", "mp", "None")
+    x_layout = layout("mp", "dp")
+    w_layout = layout("mp", "None")
+    relu_strategy = ((layout("dp", "None"),), (layout("dp", "None"),))
+    parallel_loss, parallel_grads = run_parallel(local_x, local_input_size, local_output_size, x_layout, w_layout,
+                                                 relu_strategy, hsdp_shard_size)
 
-    # compare output
-    assert np.allclose(standalone_output.asnumpy()[::dp, ::mp, :], 
-                       parallel_output.asnumpy(), 0.001, 0.001)
+    # compare loss
+    assert np.allclose(standalone_loss.asnumpy(), parallel_loss.asnumpy(), 0.001, 0.001)
+
+    standalone_grad = standalone_grads[0].asnumpy()
+    # note: this way of obtaining grad slice is a simplified way, not a strict way
+    standalone_grad_slice = standalone_grad[:local_input_size, :local_output_size]
+    parallel_grad = parallel_grads[0].asnumpy()
+    assert np.allclose(standalone_grad_slice, parallel_grad, 0.001, 0.001)
 
 
-def test_loss_repeat_mean_0():
+def test_parallel_transpose():
     '''
     Feature: Transpose parallel op.
     Description: Test Transpose parallel op.
     Expectation: Run success.
     '''
-    base_case(dp=2, mp=2)
+    base_case(dp=4, mp=2)
