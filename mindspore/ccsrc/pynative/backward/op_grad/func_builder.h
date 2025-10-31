@@ -355,6 +355,9 @@ class FuncBuilder : public BpropBuilder {
                                  const NodePtr &quant_offset, const NodePtr &bias, const NodePtr &transpose_x,
                                  const NodePtr &transpose_weight, const NodePtr &antiquant_group_size) override;
 
+  NodePtr InnerCommAllToAllV(const NodePtr &grad, const NodePtr &group, const NodePtr &send_numel_list,
+                             const NodePtr &recv_numel_list, const NodePtr &rank_size,
+                             const NodePtr &split_sizes_empty) override;
   // paas
   NodePtr BatchNormGrad(const NodePtrList &inputs, bool is_scale_or_bias_grad) override;
   NodePtr SparseSoftmaxCrossEntropyWithLogits(const NodePtrList &inputs, const expander::DAttr &attrs,
