@@ -135,7 +135,7 @@ class TestResManager : public device::DeviceResManager {
 
   DeviceAddressPtr CreateDeviceAddress() const {
     auto device_address = std::make_shared<TestDeviceAddress>();
-    device_address->SetDeviceType(device_context_->device_context_key().device_type_);
+    device_address->SetDeviceType(device::DeviceType::kCPU);
     return device_address;
   }
   bool LoadCollectiveCommLib() { return false; }

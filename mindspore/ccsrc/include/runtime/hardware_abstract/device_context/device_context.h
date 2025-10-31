@@ -339,13 +339,6 @@ class RUNTIME_HARDWARE_EXPORT DeviceResManager {
  protected:
   // The collective communication library.
   CollectiveCommunicationLib *collective_comm_lib_{nullptr};
-
-  DeviceContext *device_context_{nullptr};
-
- private:
-  template <class... Args>
-  friend class DeviceInterface;
-  void SetDeviceContext(DeviceContext *device_context) { device_context_ = device_context; }
 };
 
 using CallbackFunc = std::function<void(void)>;
@@ -444,7 +437,6 @@ class DeviceInterface<T, Args...> : public DeviceInterface<Args...> {
       DeviceInterface::CheckUnset(reinterpret_cast<void *>(DeviceContext::device_res_manager_.get()),
                                   "DeviceResManager has been registered!");
       DeviceContext::device_res_manager_ = std::make_unique<T>();
-      DeviceContext::device_res_manager_->SetDeviceContext(this);
     } else if constexpr (std::is_base_of_v<KernelExecutor, T>) {
       DeviceInterface::CheckUnset(reinterpret_cast<void *>(DeviceContext::GetKernelExecutor().get()),
                                   "KernelExecutor has been registered!");
