@@ -55,6 +55,9 @@ TEST_F(PyBoostConverterTest, ToBasicIntOptionalTest) {
   auto x_obj = py::none();
   py::module mod = python_adapter::GetPyModule("mindspore.common");
 
+  mod.release();  // 尝试手动释放
+  x_obj.release();
+
   // // auto y_obj = NewPyTensor(tensor::from_scalar(1));
   // auto y_obj = NewPyTensor();
   // // py::module mod = python_adapter::GetPyModule("mindspore.common");
