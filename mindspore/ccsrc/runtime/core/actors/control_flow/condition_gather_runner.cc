@@ -115,7 +115,6 @@ void ConditionGatherRunner::ExecuteLaunchKernelTask(OpContext<KernelTensor> *con
   MS_LOG(DEBUG) << "End launch kernel: " << kernel_->fullname_with_scope();
 
   if (common::GetEnv("MS_DEV_DISABLE_REMOTE_MEM_SLIDE") != "1") {
-    // ToDo: check if current output need swap out
     MemUseAnalyzer::GetInstance().LaunchTaskAfter(this, device_contexts_[0]);
   }
 }

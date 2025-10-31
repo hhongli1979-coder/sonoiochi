@@ -1251,9 +1251,6 @@ void KernelRunner::ExecuteLaunchKernelTask(OpContext<KernelTensor> *const contex
     return;
   }
 
-  MS_LOG(ERROR) << "Enter";
-
-  // TODO: check position, whether need in launch queue
   if (common::GetEnv("MS_DEV_DISABLE_REMOTE_MEM_SLIDE") != "1") {
     MemUseAnalyzer::GetInstance().LaunchTaskBefore(this, device_contexts_[0]);
   }
@@ -1318,7 +1315,6 @@ void KernelRunner::ExecuteLaunchKernelTask(OpContext<KernelTensor> *const contex
     }
   }
 
-  // ToDo: check if current output need swap out
   if (common::GetEnv("MS_DEV_DISABLE_REMOTE_MEM_SLIDE") != "1") {
     MemUseAnalyzer::GetInstance().LaunchTaskAfter(this, device_contexts_[0]);
   }
@@ -1385,7 +1381,6 @@ void KernelRunner::ExecuteLaunchKernelTaskHP(OpContext<KernelTensor> *const cont
   }
 
   if (common::GetEnv("MS_DEV_DISABLE_REMOTE_MEM_SLIDE") != "1") {
-    // ToDo: check if current output need swap out
     MemUseAnalyzer::GetInstance().LaunchTaskAfter(this, device_contexts_[0]);
   }
 }

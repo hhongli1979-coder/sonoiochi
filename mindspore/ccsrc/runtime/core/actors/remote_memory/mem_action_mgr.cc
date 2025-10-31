@@ -27,21 +27,23 @@ namespace runtime {
 KernelTensorPtrPairList MemActionMgr::CreatRemoteEvents(const RemoteActionPtrList &remote_actions,
                                                         const device::DeviceContext *device_context) {
   KernelTensorPtrPairList copy_create_kernel_tensors;
-  for (auto remote_action : remote_actions) {
-    MS_LOG(ERROR) << "Insert event: " << remote_action->event_type;
-    if (remote_action->event_type == RemoteMemEventType::kDeviceToHost ||
-        remote_action->event_type == RemoteMemEventType::kHostToDevice) {
-      auto new_kernel_tensor = InsertCopyDataTask(remote_action->src_stream_id, device_context,
-                                                  remote_action->event_type, remote_action->kernel_tensor);
-      copy_create_kernel_tensors.emplace_back(remote_action->kernel_tensor, new_kernel_tensor);
-    } else if (remote_action->event_type == RemoteMemEventType::kRecordEvent) {
-      InsertRecordEvent(remote_action->src_stream_id, device_context, remote_action->kernel_tensor);
-    } else if (remote_action->event_type == RemoteMemEventType::kWaitEvent) {
-      InsertWaitEvent(remote_action->src_stream_id, device_context, remote_action->kernel_tensor);
-    } else if (remote_action->event_type == RemoteMemEventType::kRecordWaitPairEvent) {
+  for (const auto &remote_action : remote_actions) {
+    const auto &event_type = remote_action->event_type;
+    const auto &kernel_tensor = remote_action->kernel_tensor;
+    MS_EXCEPTION_IF_NULL(kernel_tensor);
+    MS_LOG(ERROR) << "Insert event: " << event_type;
+    if (event_type == RemoteMemEventType::kDeviceToHost || event_type == RemoteMemEventType::kHostToDevice) {
+      auto new_kernel_tensor =
+        InsertCopyDataTask(remote_action->src_stream_id, device_context, event_type, kernel_tensor);
+      copy_create_kernel_tensors.emplace_back(kernel_tensor, new_kernel_tensor);
+    } else if (event_type == RemoteMemEventType::kRecordEvent) {
+      InsertRecordEvent(remote_action->src_stream_id, device_context, kernel_tensor);
+    } else if (event_type == RemoteMemEventType::kWaitEvent) {
+      InsertWaitEvent(remote_action->src_stream_id, device_context, kernel_tensor);
+    } else if (event_type == RemoteMemEventType::kRecordWaitPairEvent) {
       InsertRecordWaitEvents(remote_action->src_stream_id, remote_action->dst_stream_id, device_context);
     } else {
-      MS_LOG(EXCEPTION) << "Unsupport event type: " << remote_action->event_type;
+      MS_LOG(EXCEPTION) << "Unsupport event type: " << event_type;
     }
   }
   return copy_create_kernel_tensors;
@@ -52,9 +54,6 @@ kernel::KernelTensorPtr MemActionMgr::InsertCopyDataTask(uint32_t src_stream_id,
                                                          const device::DeviceContext *device_context,
                                                          RemoteMemEventType event_type,
                                                          const kernel::KernelTensorPtr &kernel_tensor) {
-  if (kernel_tensor->new_ref_count() != 1) {
-    return nullptr;
-  }
   device::DeviceType src_ty;
   device::DeviceType dst_ty;
   if (event_type == RemoteMemEventType::kDeviceToHost) {
@@ -67,7 +66,7 @@ kernel::KernelTensorPtr MemActionMgr::InsertCopyDataTask(uint32_t src_stream_id,
     MS_LOG(EXCEPTION) << "Unsupported event type " << event_type;
   }
 
-  auto src_addr = kernel_tensor->device_address();
+  auto &src_addr = kernel_tensor->device_address();
   if (src_addr->GetDeviceType() != src_ty) {
     MS_LOG(EXCEPTION) << "Device type error: " << src_addr->GetDeviceType();
   }
@@ -92,21 +91,22 @@ kernel::KernelTensorPtr MemActionMgr::InsertCopyDataTask(uint32_t src_stream_id,
     std::make_shared<kernel::KernelTensor>(dst_addr, kernel_tensor->GetShape(), kernel_tensor->GetType(), nullptr);
   new_tensor->set_size(kernel_tensor->GetSize());
   new_tensor->set_device_address(dst_addr);
-  new_tensor->IncreaseNewRefCount("kernel_tensor_output");
-
   if (!dst_ctx->device_res_manager_->AllocateMemory(dst_addr.get(), src_stream_id)) {
     MS_LOG(EXCEPTION) << "Allocat memory for copy data task failed, dst device: " << dst_ty;
   }
 
+  MS_LOG(ERROR) << "Kernel tensor: " << kernel_tensor->ToString() << " , dst: " << new_tensor->ToString();
+  MS_LOG(ERROR) << "Device address: " << src_addr << " , dst: " << dst_addr;
   if (!AsyncCopy(dst_addr, src_addr, src_stream_id)) {
     MS_LOG(ERROR) << "Copy failed";
     dst_ctx->device_res_manager_->FreeMemory(dst_addr.get());
     return nullptr;
-  } else {
-    MS_LOG(ERROR) << "Launch success: " << new_tensor->ToString();
   }
-  MS_LOG(ERROR) << "Kernel tensor: " << kernel_tensor << " , dst: " << new_tensor;
-  MS_LOG(ERROR) << "Device address: " << src_addr << " , dst: " << dst_addr;
+  auto &multi_stream_controller = device::DeviceContextManager::GetInstance().GetMultiStreamController(
+    device_context->device_context_key().device_type_);
+  auto last_task_id_on_stream = multi_stream_controller->GetTaskIdOnStream(src_stream_id);
+  MS_LOG(ERROR) << "Get current task id: " << last_task_id_on_stream << " , stream id: " << src_stream_id;
+  MS_LOG(ERROR) << "Launch success: " << new_tensor;
 
   src_ctx->device_res_manager_->FreeMemory(src_addr.get());
   src_addr->set_ptr(nullptr);
@@ -125,6 +125,8 @@ bool MemActionMgr::InsertWaitEvent(uint32_t stream_id, const device::DeviceConte
   auto &multi_stream_controller = device::DeviceContextManager::GetInstance().GetMultiStreamController(
     device_context->device_context_key().device_type_);
   multi_stream_controller->DispatchWaitEvent(stream_id, it->second);
+  auto last_task_id_on_stream = multi_stream_controller->GetTaskIdOnStream(stream_id);
+  MS_LOG(ERROR) << "Get current task id: " << last_task_id_on_stream << " , stream id: " << stream_id;
   kernel_events_map.erase(it);
   return true;
 }
@@ -135,6 +137,8 @@ bool MemActionMgr::InsertRecordEvent(uint32_t stream_id, const device::DeviceCon
   auto &multi_stream_controller = device::DeviceContextManager::GetInstance().GetMultiStreamController(
     device_context->device_context_key().device_type_);
   auto event = multi_stream_controller->DispatchRecordEvent(stream_id);
+  auto last_task_id_on_stream = multi_stream_controller->GetTaskIdOnStream(stream_id);
+  MS_LOG(ERROR) << "Get current task id: " << last_task_id_on_stream << " , stream id: " << stream_id;
   kernel_events_map[kernel_tensor] = event;
   return true;
 }
@@ -148,7 +152,12 @@ bool MemActionMgr::InsertRecordWaitEvents(uint32_t src_stream_id, uint32_t dst_s
     auto &multi_stream_controller = device::DeviceContextManager::GetInstance().GetMultiStreamController(
       device_context->device_context_key().device_type_);
     MS_EXCEPTION_IF_NULL(multi_stream_controller);
-    return multi_stream_controller->DispatchRecordWaitEvent(src_stream_id, dst_stream_id);
+    bool result = multi_stream_controller->DispatchRecordWaitEvent(src_stream_id, dst_stream_id);
+    auto last_task_id_on_stream = multi_stream_controller->GetTaskIdOnStream(src_stream_id);
+    MS_LOG(ERROR) << "Get current task id: " << last_task_id_on_stream << " , stream id: " << src_stream_id;
+    auto last_task_id_on_stream2 = multi_stream_controller->GetTaskIdOnStream(dst_stream_id);
+    MS_LOG(ERROR) << "Get current task id: " << last_task_id_on_stream2 << " , stream id: " << dst_stream_id;
+    return result;
   }
   MS_LOG(EXCEPTION) << "No need insert events";
 }

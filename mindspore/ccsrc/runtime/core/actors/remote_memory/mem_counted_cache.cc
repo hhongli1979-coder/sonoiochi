@@ -166,17 +166,16 @@ size_t MemCountedCache::GetUsedMemSize() {
 }
 
 size_t MemCountedCache::EmptyDeviceMemCache() {
-  return 0;
-  // MS_LOG(ERROR) << "***************EmptyDeviceMemCache begin***************";
-  // auto ms_context = MsContext::GetInstance();
-  // MS_EXCEPTION_IF_NULL(ms_context);
-  // auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  // device::DeviceContextKey device_key = {device::DeviceType::kAscend, device_id};
-  // device::DeviceContext *device_context =
-  //   device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(device_key);
-  // size_t empty_size = device_context->device_res_manager_->EmptyCache();
-  // MS_LOG(ERROR) << "***************EmptyDeviceMemCache end***************";
-  // return empty_size;
+  MS_LOG(ERROR) << "***************EmptyDeviceMemCache begin***************";
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  device::DeviceContextKey device_key = {device::DeviceType::kAscend, device_id};
+  device::DeviceContext *device_context =
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(device_key);
+  size_t empty_size = device_context->device_res_manager_->EmptyCache();
+  MS_LOG(ERROR) << "***************EmptyDeviceMemCache end***************";
+  return empty_size;
 }
 
 std::vector<size_t> MemCountedCache::GetOverHorizonDeviceSize(size_t idx, size_t horizon) {
@@ -249,7 +248,7 @@ void MemCountedCache::CheckInputsAvailable(size_t idx,
   MS_LOG(ERROR) << "***************Print host cache begin***************";
   PrintCache(host_cache_);
   MS_LOG(ERROR) << "***************Print host cache end***************";
-  for (auto kernel_tensor_info : kernel_tensors) {
+  for (const auto &kernel_tensor_info : kernel_tensors) {
     cur_inputs_.emplace_back(kernel_tensor_info.first);
     KernelTensorPtr kernel_tensor = kernel_tensor_info.first;
     size_t next_use_idx = kernel_tensor_info.second;
@@ -313,7 +312,7 @@ KernelTensorPtrPairList MemCountedCache::CheckOutputsEnough(
   size_t total_output_size = 0;
   KernelTensorPtrPairList ret;
   size_t stream_id = 0;
-  for (auto kernel_tensor_info : kernel_tensors) {
+  for (const auto &kernel_tensor_info : kernel_tensors) {
     size_t cur_output_size = kernel_tensor_info.first->GetSize();
     total_output_size += cur_output_size;
     stream_id = kernel_tensor_info.first->stream_id();
