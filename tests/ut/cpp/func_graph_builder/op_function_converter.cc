@@ -50,19 +50,19 @@ TEST_F(PyBoostConverterTest, ToBasicInt_TypeCastError) {
 /// Description: Test ToBasicIntOptional for pyboost input converter.
 /// Expectation: ToBasicIntOptional success.
 TEST_F(PyBoostConverterTest, ToBasicIntOptionalTest) {
-  std::cout << "PyBoostConverterTest.ToBasicIntOptionalTest enter." << std:;endl;
+  std::cout << "PyBoostConverterTest.ToBasicIntOptionalTest enter." << std::endl;
   
   Converter converter(&ops::gTriu);
-  std::cout << "PyBoostConverterTest.ToBasicIntOptionalTest 1." << std:;endl;
+  std::cout << "PyBoostConverterTest.ToBasicIntOptionalTest 1." << std::endl;
 
   auto x_obj = py::none();
-  std::cout << "PyBoostConverterTest.ToBasicIntOptionalTest 2." << std:;endl;
+  std::cout << "PyBoostConverterTest.ToBasicIntOptionalTest 2." << std::endl;
   py::module mod = python_adapter::GetPyModule("mindspore.common");
-  std::cout << "PyBoostConverterTest.ToBasicIntOptionalTest 3." << std:;endl;
+  std::cout << "PyBoostConverterTest.ToBasicIntOptionalTest 3." << std::endl;
 
   mod.release();  // 尝试手动释放
   x_obj.release();
-  std::cout << "PyBoostConverterTest.ToBasicIntOptionalTest 4." << std:;endl;
+  std::cout << "PyBoostConverterTest.ToBasicIntOptionalTest 4." << std::endl;
 
   // // auto y_obj = NewPyTensor(tensor::from_scalar(1));
   // auto y_obj = NewPyTensor();
