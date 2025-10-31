@@ -81,7 +81,6 @@
 #include "include/cluster/topology/collective_manager.h"
 #include "ir/func_graph_flag.h"
 #include "ir/graph_utils.h"
-#include "tools/error_handler/error_config.h"
 
 namespace mindspore {
 namespace backend {
@@ -1976,14 +1975,7 @@ BackendGraphId MSBackendBase::Build(const FuncGraphPtr &func_graph, const Backen
   MS_EXCEPTION_IF_NULL(root_graph);
 
   PROF_START(WaitAllCommInit);
-//  static bool async = tools::TftConfig::GetInstance() != nullptr && tools::TftConfig::GetInstance()->IsEnableSHS();
-//  auto reboot_type = UCEException::GetInstance().get_reboot_type();
-//  // TODO
-//  if (async && reboot_type == "hot_switch") {
-//    MS_LOG(WARNING) << "TODO, hot switch no need wait all hcom init done.";
-//  } else {
-//    (void)distributed::collective::CollectiveManager::instance()->WaitAllCommInitDone();
-//  }
+  (void)distributed::collective::CollectiveManager::instance()->WaitAllCommInitDone();
   PROF_END(WaitAllCommInit);
   UnifyMindIR(root_graph);
   root_graph_ = root_graph;

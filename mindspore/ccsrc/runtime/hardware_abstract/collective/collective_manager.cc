@@ -38,7 +38,6 @@
 #include "utils/ms_exception.h"
 #include "tools/profiler/mstx/mstx_impl.h"
 #include "pybind11/pybind11.h"
-#include "tools/error_handler/error_config.h"
 
 namespace mindspore {
 namespace distributed {
@@ -1017,6 +1016,10 @@ bool CollectiveManager::WaitAllCommInitDone() {
     MS_LOG(INFO) << "This is dry run, no need to wait for communciators init done";
     return true;
   }
+  static auto skip_wait = callback::CommonCallback::GetInstance().GetCallback<bool>("SkipHcomInitWait");
+  if (skip_wait && skip_wait()) {
+    return true;
+  }
   // This is a shared lock so the cost is little, but we need to guarantee there's no thread-safe issue.
   // Because WaitCommInitDone also acquires this lock, we just copy this task_list_ and release the lock immediately to
   // avoid dead lock.
@@ -1036,6 +1039,10 @@ bool CollectiveManager::WaitAllCommInitDone() {
 bool CollectiveManager::WaitCommInitDone(const std::string &group_name) {
   if (!common::GetEnv(kSimulationLevel).empty()) {
     MS_LOG(INFO) << "This is dry run, no need to wait for communciator init done for " << group_name;
+    return true;
+  }
+  static auto skip_wait = callback::CommonCallback::GetInstance().GetCallback<bool>("SkipHcomInitWait");
+  if (skip_wait && skip_wait()) {
     return true;
   }
 
@@ -1078,11 +1085,8 @@ void CollectiveManager::SubmitCreateDeviceCommTask(const std::string &group_name
     run_init_comm_task_thread_ = std::thread(&CollectiveManager::RunInitCommTasks, this);
     MS_LOG(INFO) << "Launch init comm thread.";
   }
-//  // hot backup node no need submit task before get rebuild hcom flag
-  auto reboot_type = UCEException::GetInstance().get_reboot_type();
-  auto rebuild_flag = UCEException::GetInstance().rebuild_group_flag();
-  if (reboot_type == "hot_switch" && !rebuild_flag) {
-    MS_LOG(WARNING) << "HOT SWAP node no need submit create task before rebuild hcom flag";
+  static auto skip_submit = callback::CommonCallback::GetInstance().GetCallback<bool>("SkipSubmitTask");
+  if (skip_submit && skip_submit()) {
     return;
   }
   std::unique_lock<std::mutex> lock(task_queue_mutex_);

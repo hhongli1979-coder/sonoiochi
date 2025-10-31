@@ -28,6 +28,7 @@
 #include "ir/tensor_new.h"
 #include "tools/error_handler/error_handler.h"
 #include "tools/error_handler/error_config.h"
+#include "include/utils/callback.h"
 
 namespace mindspore {
 using DeviceContext = mindspore::device::DeviceContext;
@@ -49,6 +50,25 @@ constexpr auto RS_UCE_HIGHLEVEL = "RS_UCE_HIGHLEVEL";
 constexpr auto RS_UCE_LOWLEVEL = "RS_UCE_LOWLEVEL";
 constexpr auto RS_UNKNOWN = "RS_UNKNOWN";
 }  // namespace
+
+bool SkipHcomInitWait() {
+  auto reboot_type = UCEException::GetInstance().get_reboot_type();
+  auto rebuild_flag = UCEException::GetInstance().rebuild_group_flag();
+  return reboot_type == "hot_switch" && !rebuild_flag;
+}
+
+REGISTER_COMMON_CALLBACK(SkipHcomInitWait);
+
+bool SkipSubmitTask() {
+  auto reboot_type = UCEException::GetInstance().get_reboot_type();
+  auto rebuild_flag = UCEException::GetInstance().rebuild_group_flag();
+  auto flag = reboot_type == "hot_switch" && !rebuild_flag;
+  if (flag) {
+    MS_LOG(WARNING) << "HOT Switch node no need submit hcom init task before rebuild hcom flag";
+  }
+  return flag;
+}
+REGISTER_COMMON_CALLBACK(SkipSubmitTask);
 
 bool GetMemUceInfo(int32_t device_id) {
   auto device_ctx = GetDeviceCtx();
@@ -172,58 +192,31 @@ void StopDevice(int32_t device_id) {
 
 void FinalizeCommunication() {
   MS_LOG(WARNING) << "Try to finalize communication";
-  // Finalize HCCL_WORLD_GROUP
-  auto ret =
-    distributed::collective::CollectiveManager::instance()->DestroyDeviceSideCommunicationGroup(kHcclWorldGroup);
-  if (!ret) {
-    MS_LOG(EXCEPTION) << "Destroy group:" << kHcclWorldGroup << " failed.";
-  }
-  // Finalize sub communication group
-  MS_LOG(WARNING) << "Finalize sub communication";
   auto group_info = distributed::collective::CollectiveManager::instance()->get_group_info();
   for (const auto &item : group_info) {
-    if (item.first == kHcclWorldGroup) {
-      continue;
-    }
-    MS_LOG(WARNING) << "Destroy sub-group, group name: " << item.first << ", ranks: " << item.second;
+    MS_LOG(WARNING) << "Destroy group, group name: " << item.first << ", ranks: " << item.second;
     if (!distributed::collective::CollectiveManager::instance()->DestroyDeviceSideCommunicationGroup(item.first)) {
       MS_LOG(EXCEPTION) << "Destroy group:" << item.first << " failed, ranks: " << item.second;
     }
-    MS_LOG(WARNING) << "Destroy sub-group, group name: " << item.first << " ok";
+    MS_LOG(WARNING) << "Destroy group, group name: " << item.first << " ok";
   }
   distributed::collective::CollectiveManager::instance()->ClearInitResult();
   MS_LOG(WARNING) << "Finalize communication end";
 }
 
-void RebuildHcclWorldGroup() {
-  MS_LOG(WARNING) << "Try to rebuild hccl world group communication";
-  UCEException::GetInstance().set_rebuild_group_flag(true);
-  device::GroupOptions config = {};
-  config.async = true;
-  auto ranks = distributed::collective::CollectiveManager::instance()->GetGroupRanks(kHcclWorldGroup);
-  auto ret = distributed::collective::CollectiveManager::instance()->CreateCommunicationGroup(kHcclWorldGroup, ranks, config);
-  if (!ret) {
-    MS_LOG(EXCEPTION) << "Rebuild group:" << kHcclWorldGroup << " failed, ranks: " << ranks;
-  }
-  MS_LOG(WARNING) << "Try to rebuild hccl world group communication ok";
-}
-
-void RebuildSubCommunication() {
-  // rebuild sub comm
-  MS_LOG(WARNING) << "Try to rebuild sub communication";
+void RebuildGroup() {
+  // rebuild comm
+  MS_LOG(WARNING) << "Try to rebuild group communication";
   UCEException::GetInstance().set_rebuild_group_flag(true);
   auto group_info = distributed::collective::CollectiveManager::instance()->get_group_info();
   device::GroupOptions config = {};
   config.async = true;
   for (const auto &item : group_info) {
-    if (item.first == kHcclWorldGroup) {
-      continue;
-    }
-    MS_LOG(WARNING) << "Rebuild sub-group, group name: " << item.first << ", ranks: " << item.second;
+    MS_LOG(WARNING) << "Rebuild group, group name: " << item.first << ", ranks: " << item.second;
     if (!distributed::collective::CollectiveManager::instance()->CreateCommunicationGroup(item.first, item.second, config)) {
       MS_LOG(EXCEPTION) << "Rebuild group:" << item.first << " failed, ranks: " << item.second;
     }
-    MS_LOG(WARNING) << "Rebuild sub-group, group name: " << item.first << " ok";
+    MS_LOG(WARNING) << "Rebuild group, group name: " << item.first << " ok";
   }
   (void)distributed::collective::CollectiveManager::instance()->WaitAllCommInitDone();
   MS_LOG(WARNING) << "All group init done";
@@ -246,19 +239,6 @@ void SetRebootNodeType(const std::string &type) {
 string GetRebootNodeType() {
   return UCEException::GetInstance().get_reboot_type();
 }
-
-void SetIsHotSwitch(bool is_hot_switch) {
-  MS_LOG(WARNING) << "Set is hot switch flag: " << is_hot_switch;
-  UCEException::GetInstance().set_is_hot_switch(is_hot_switch);
-  if (!is_hot_switch) {
-    // reset reboot node flag when reset arf flag at train step end
-    UCEException::GetInstance().set_reboot_node(false);
-    UCEException::GetInstance().set_reboot_type("");
-    UCEException::GetInstance().set_rebuild_group_flag(false);
-  }
-}
-
-bool GetIsHotSwitch() { return UCEException::GetInstance().is_hot_switch(); }
 
 void SetIsArf(bool is_arf) {
   MS_LOG(WARNING) << "Set is arf flag: " << is_arf;
@@ -374,15 +354,12 @@ void RegTFT(py::module *m) {
     "_tft_finish_record_threads", []() { mindspore::tools::TFTWaitSem::GetInstance().FinishRecordThreads(); },
     "TFT finish recording newly created threads");
   (void)m->def("_finalize_comm", &FinalizeCommunication, "Finalize comm.");
-  (void)m->def("_rebuild_sub_group", &RebuildSubCommunication, "Rebuild comm.");
-  (void)m->def("_rebuild_world_group", &RebuildHcclWorldGroup, "Rebuild comm.");
+  (void)m->def("_rebuild_group", &RebuildGroup, "Rebuild group");
   (void)m->def("is_reboot_node", &IsRebootNode, "Get reboot node flag.");
   (void)m->def("_pre_launch_send_recv", &RePreLaunchSendRecv, "PreLaunch Send Recv before launch graph.");
   (void)m->def("set_is_reboot_node", &SetIsRebootNode, "Set reboot node flag for arf.");
   (void)m->def("set_reboot_type", &SetRebootNodeType, "Set reboot node type, arf or hot_switch.");
   (void)m->def("get_reboot_type", &GetRebootNodeType, "Get reboot node type, arf or hot_switch.");
-  (void)m->def("set_is_hot_switch", &SetIsHotSwitch, "Set hot switch flag.");
-  (void)m->def("check_is_hot_switch", &GetIsHotSwitch, "Get hot switch flag.");
   (void)m->def("check_is_arf", &GetIsArf, "Get arf flag.");
   (void)m->def("set_is_arf", &SetIsArf, "Set arf flag.");
   (void)m->def("_reg_snapshot_params", &mindspore::RegSnapshotParams, "Register parameters for snapshot",
