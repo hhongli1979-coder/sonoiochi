@@ -383,7 +383,7 @@ class PipelineStage(ABC):
         """construct forward recv info."""
         shape = self._communicate_shape(global_rank, idx)
         layout, dtype = self._communicate_layout(global_rank, idx)
-        dtensor = mint.empty(shape, dtype=dtype).local_to_global(layout)
+        dtensor = ms.parallel.DTensor.from_local(mint.empty(shape, dtype=dtype), layout)
         if micro_index in self.args_recv_info:
             recv_info = self.args_recv_info[micro_index][idx]
             recv_info.buffer = dtensor

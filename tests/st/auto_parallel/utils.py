@@ -14,11 +14,16 @@
 # ============================================================================
 
 from typing import List, Optional
+import mindspore as ms
 from mindspore import Tensor, mint
-from mindspore.parallel import Layout
+from mindspore.parallel import Layout, DTensor
 from mindspore.parallel.shard import _DeviceMatrix
 from mindspore.communication import get_rank, create_group
 
+
+def create_dtensor(data, layout, dtype=ms.float16):
+    """create_dtensor"""
+    return DTensor.from_local(Tensor(data, dtype=dtype), layout)
 
 def _infer_slice_area_by_rank(dev_matrix, tensor_map, rank_id: int, full_shape: tuple): # -> tuple[tuple[int]]:
     """Return the range of each axis from full tensor for slice in current rank."""
@@ -71,8 +76,7 @@ def global_to_local(global_tensor, layout):
         return full_data[area]
 
     local_tensor = get_slice_data(global_tensor, slice_area)
-    local_tensor.local_to_global(layout)
-    return local_tensor
+    return DTensor.from_local(local_tensor, layout)
 
 
 def local_to_global(local_tensor):
@@ -85,7 +89,7 @@ def local_to_global(local_tensor):
     tensor_map = layout.tensor_map
     none_structure = tuple(update_layout(dim) for dim in tensor_map)
     to_layout = layout(*none_structure)
-    return local_tensor.redistribute(to_layout)
+    return local_tensor.redistribute(to_layout).to_local()
 
 
 def mesh_scatter(output: Tensor, scatter_list: List[Tensor], dev_mesh: _DeviceMatrix,
@@ -148,5 +152,4 @@ def distribute_tensor(tensor: Tensor,
         if dev_mat_dim_alias in sharded_dim_set:
             continue
         local_tensor = mesh_broadcast(local_tensor, dev_matrix, dev_mat_dim_alias, src_data_rank)
-    local_tensor.local_to_global(layout)
-    return local_tensor
+    return DTensor.from_local(local_tensor, layout)
