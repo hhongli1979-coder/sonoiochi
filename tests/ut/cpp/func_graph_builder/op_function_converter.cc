@@ -27,12 +27,12 @@
 
 namespace mindspore {
 namespace pynative {
-class PyBoostConverterTest : public PyCommon {};
+class FuncPyBoostConverterTest : public PyCommon {};
 
 /// Feature: Test Pyboost Converter.
 /// Description: Test ToBasicInt for pyboost input converter.
 /// Expectation: ToBasicInt will throw exception when input is invalid.
-TEST_F(PyBoostConverterTest, ToBasicInt_TypeCastError) {
+TEST_F(FuncPyBoostConverterTest, ToBasicInt_TypeCastError) {
   py::gil_scoped_acquire gil;
   Converter converter(&ops::gSin);
 
@@ -47,22 +47,22 @@ TEST_F(PyBoostConverterTest, ToBasicInt_TypeCastError) {
 
 
 /// Feature: Test Pyboost Converter.
-/// Description: Test ToBasicIntOptional for pyboost input converter.
-/// Expectation: ToBasicIntOptional success.
-TEST_F(PyBoostConverterTest, ToBasicIntOptionalTest) {
-  std::cout << "PyBoostConverterTest.ToBasicIntOptionalTest enter." << std::endl;
+/// Description: Test FuncToBasicIntOptionalTest for pyboost input converter.
+/// Expectation: FuncToBasicIntOptionalTest success.
+TEST_F(FuncPyBoostConverterTest, FuncToBasicIntOptionalTest) {
+  std::cout << "FuncPyBoostConverterTest.FuncToBasicIntOptionalTest enter." << std::endl;
   
   Converter converter(&ops::gTriu);
-  std::cout << "PyBoostConverterTest.ToBasicIntOptionalTest 1." << std::endl;
+  std::cout << "FuncPyBoostConverterTest.FuncToBasicIntOptionalTest 1." << std::endl;
 
   auto x_obj = py::none();
-  std::cout << "PyBoostConverterTest.ToBasicIntOptionalTest 2." << std::endl;
+  std::cout << "FuncPyBoostConverterTest.FuncToBasicIntOptionalTest 2." << std::endl;
   py::module mod = python_adapter::GetPyModule("mindspore.common");
-  std::cout << "PyBoostConverterTest.ToBasicIntOptionalTest 3." << std::endl;
+  std::cout << "FuncPyBoostConverterTest.FuncToBasicIntOptionalTest 3." << std::endl;
 
   mod.release();  // 尝试手动释放
   x_obj.release();
-  std::cout << "PyBoostConverterTest.ToBasicIntOptionalTest 4." << std::endl;
+  std::cout << "FuncPyBoostConverterTest.FuncToBasicIntOptionalTest 4." << std::endl;
 
   // // auto y_obj = NewPyTensor(tensor::from_scalar(1));
   // auto y_obj = NewPyTensor();
