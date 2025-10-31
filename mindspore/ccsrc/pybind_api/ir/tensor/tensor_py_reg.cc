@@ -1694,6 +1694,7 @@ void RegPyTensor(py::module *m) {
   }
   Py_DECREF(module_name);
   PyObject *abc_meta = PyObjManager::Get().GetAbcModule();
+  std::cout << "*****RegPyTensor.get_abc_module." << std::endl;
   if (abc_meta == nullptr) {
     PyErr_Print();
     return;
