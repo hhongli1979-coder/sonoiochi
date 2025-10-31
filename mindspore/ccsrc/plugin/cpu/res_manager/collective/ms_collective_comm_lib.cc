@@ -51,7 +51,7 @@ MsCollectiveCommLib::MsCollectiveCommLib() {
 bool MsCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_rank_size, uint32_t local_rank_id) {
   if (initialized_) {
     MS_LOG(WARNING) << "MsCollectiveCommLib has already been initialized.";
-    return true;
+    // return true;
   }
 
   // Only use AllReduceLauncher when this is CPU backend.

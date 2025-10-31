@@ -138,11 +138,12 @@ bool ExecuteFuncInThread(const std::function<bool()> &func, const int64_t timeou
 }
 }  // namespace
 
-bool CollectiveManager::Initialize() {
+bool CollectiveManager::Initialize(std::string group_name) {
   need_init_ = true;
   stop_init_comm_ = false;
   if (inited_ && !need_reinit_) {
-    return true;
+    MS_LOG(INFO) << "CollectiveManager has been init.";
+    // return true;
   }
 
   need_host_collective_ = common::UseHostCollective();
@@ -171,7 +172,7 @@ bool CollectiveManager::Initialize() {
   } else {
     // Step 1: Initialize host side collective communication.
     PROF_START(InitHostCommlib);
-    RETURN_IF_FALSE_WITH_LOG(InitHostCommlib(), "Failed to initialize host communication library.");
+    RETURN_IF_FALSE_WITH_LOG(InitHostCommlib(group_name), "Failed to initialize host communication library.");
     PROF_END(InitHostCommlib);
     comm_lib_instance_ = host_comm_lib_instance_;
 
@@ -192,10 +193,14 @@ bool CollectiveManager::Initialize() {
     bool async = IsAsyncInitGlobalComm();
     GroupOptions config = {};
     config.async = async;
-    auto group_name = device_comm_lib_instance_->global_group_name();
+    std::string device_global_group_name = device_comm_lib_instance_->global_group_name();
+    if (!group_name.empty()) {
+      device_global_group_name = group_name;
+    }
+    device_comm_lib_instance_->set_global_group_name(device_global_group_name);
     PROF_START(CreateGlobalCommunicationGroup);
-    RETURN_IF_FALSE_WITH_LOG(CreateCommunicationGroup(group_name, global_group_ranks_, config),
-                             "Failed to create group " + group_name);
+    RETURN_IF_FALSE_WITH_LOG(CreateCommunicationGroup(device_global_group_name, global_group_ranks_, config),
+                             "Failed to create group " + device_global_group_name);
     PROF_END(CreateGlobalCommunicationGroup);
   }
 
@@ -245,9 +250,9 @@ bool CollectiveManager::InitializeDummyCommLib() {
 
     MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
     // Create dummy device global communication group.
-    auto group_name = device_comm_lib_instance_->global_group_name();
-    RETURN_IF_FALSE_WITH_LOG(CreateCommunicationGroup(group_name, global_group_ranks_),
-                             "Failed to create group " + group_name);
+    std::string dummy_global_group_name = device_comm_lib_instance_->global_group_name();
+    RETURN_IF_FALSE_WITH_LOG(CreateCommunicationGroup(dummy_global_group_name, global_group_ranks_),
+                             "Failed to create group " + dummy_global_group_name);
   }
 
   inited_ = true;
@@ -551,7 +556,7 @@ uint32_t CollectiveManager::local_rank_id() const { return local_rank_id_; }
 
 uint32_t CollectiveManager::local_rank_size() const { return local_rank_size_; }
 
-bool CollectiveManager::InitHostCommlib() {
+bool CollectiveManager::InitHostCommlib(std::string group_name) {
   device::DeviceContextKey host_key = {device::DeviceType::kCPU, 0};
   host_ctx_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
   MS_EXCEPTION_IF_NULL(host_ctx_);
@@ -581,10 +586,14 @@ bool CollectiveManager::InitHostCommlib() {
   }
 
   // Create world group on host side for AllGather operation of host name while assigning local rank.
-  host_global_group_name_ = host_comm_lib_instance_->global_group_name();
+  std::string host_global_group_name = host_comm_lib_instance_->global_group_name();
+  if (!group_name.empty()) {
+    host_global_group_name = group_name;
+  }
+  host_comm_lib_instance_->set_global_group_name(host_global_group_name);
   RETURN_IF_FALSE_WITH_LOG(
-    host_comm_lib_instance_->CreateCommunicationGroup(host_global_group_name_, global_group_ranks_, 0, 0),
-    "Failed to create host communication group " + host_global_group_name_);
+    host_comm_lib_instance_->CreateCommunicationGroup(host_global_group_name, global_group_ranks_, 0, 0),
+    "Failed to create host communication group " + host_global_group_name);
   MS_LOG(INFO) << "Communication library on host side is successfully initialized. Global rank id: " << global_rank_id_
                << ", global rank size: " << global_rank_size_;
   return true;

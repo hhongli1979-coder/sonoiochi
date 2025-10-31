@@ -149,7 +149,7 @@ bool ClusterContext::Initialize(std::optional<std::string> url, int64_t timeout,
                                 TCPStoreClientPtr store) {
   if (inited_) {
     MS_LOG(INFO) << "The cluster has been initialized.";
-    return true;
+    // return true;
   }
 
   node_id_ = std::to_string(node_id).c_str();

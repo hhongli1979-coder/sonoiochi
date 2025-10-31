@@ -155,7 +155,8 @@ bool AscendCollectiveCommLib::InitializeHccl() {
 
 bool AscendCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_rank_size, uint32_t local_rank_id) {
   if (initialized_) {
-    return true;
+    MS_LOG(WARNING) << "AscendCollectiveCommLib has allready been init.";
+    // return true;
   }
   try {
     if (!common::GetEnv(kSimulationLevel).empty()) {

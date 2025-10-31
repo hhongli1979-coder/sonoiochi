@@ -33,7 +33,7 @@ from mindspore.common.tensor import Tensor
 from mindspore._c_expression import TensorPy as Tensor_
 from mindspore._c_expression import CollectiveManager
 from mindspore.ops.primitive import _primexpr, constexpr
-from mindspore.communication.management import _init_without_sched
+from mindspore.communication.management import _init_with_store
 from mindspore.communication._comm_helper import (
     _destroy_group_helper,
     _get_size_helper,
@@ -842,7 +842,7 @@ def init_process_group(backend="hccl",
         if timeout is None:
             timeout = timedelta(seconds=300)
         timeout_ms = int(timeout.total_seconds() * 1000)
-        _init_without_sched(backend, init_method, timeout_ms, world_size, rank, store)
+        _init_with_store(backend, init_method, timeout_ms, world_size, rank, store)
     else:
         init(backend)
 

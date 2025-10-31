@@ -215,7 +215,14 @@ def init(backend_name=None):
     _set_envs()
 
 
-def _init_without_sched(backend_name=None, init_method=None, timeout=None, world_size=-1, rank=-1, store=None):
+def _init_with_store(
+        backend_name=None, 
+        init_method=None, 
+        timeout=None, 
+        world_size=-1, 
+        rank=-1, 
+        store=None, 
+        group_name=None):
     """
     Initialize the distributed backends required by the communication services through an existing TcpStore or
     by creating a new TcpStore. This approach does not rely on an additional Scheduler process.
@@ -271,19 +278,28 @@ def _init_without_sched(backend_name=None, init_method=None, timeout=None, world
                            "operation and net, otherwise the 'init' may not take effect.")
         GlobalComm.BACKEND = Backend("hccl")
         _check_hccl()
-        _init_hccl_with_store(init_method, timeout, world_size, rank, store)
-        GlobalComm.WORLD_COMM_GROUP = HCCL_WORLD_COMM_GROUP
+        _init_hccl_with_store(init_method, timeout, world_size, rank, store, group_name)
+        if group_name:
+            GlobalComm.WORLD_COMM_GROUP = group_name
+        else:
+            GlobalComm.WORLD_COMM_GROUP = HCCL_WORLD_COMM_GROUP
     elif backend_name == "nccl":
         if device_target != "GPU":
             raise RuntimeError("For 'init', the argument 'backend_name' should be '{}' to init '{}', "
                                "but got 'nccl'.".format(DEVICE_TO_BACKEND[device_target], device_target))
-        _init_cluster_with_store(init_method, timeout, world_size, rank, store)
+        _init_cluster_with_store(init_method, timeout, world_size, rank, store, group_name)
         GlobalComm.BACKEND = Backend("nccl")
-        GlobalComm.WORLD_COMM_GROUP = NCCL_WORLD_COMM_GROUP
+        if group_name:
+            GlobalComm.WORLD_COMM_GROUP = group_name
+        else:
+            GlobalComm.WORLD_COMM_GROUP = NCCL_WORLD_COMM_GROUP
     elif backend_name == "mccl":
-        _init_cluster_with_store(init_method, timeout, world_size, rank, store)
+        _init_cluster_with_store(init_method, timeout, world_size, rank, store, group_name)
         GlobalComm.BACKEND = Backend("mccl")
-        GlobalComm.WORLD_COMM_GROUP = MCCL_WORLD_COMM_GROUP
+        if group_name:
+            GlobalComm.WORLD_COMM_GROUP = group_name
+        else:
+            GlobalComm.WORLD_COMM_GROUP = MCCL_WORLD_COMM_GROUP
     else:
         raise RuntimeError("For 'init', the argument 'backend_name' must be one of 'hccl', 'nccl' and 'mccl', "
                            "but got 'backend_name' : {}".format(backend_name))

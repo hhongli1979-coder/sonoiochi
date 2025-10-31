@@ -38,7 +38,7 @@ from mindspore.communication._comm_helper import (
     _is_initialized,
     _ExistingGroup,
 )
-from mindspore.communication.management import _init_without_sched
+from mindspore.communication.management import _init_with_store
 from mindspore.communication import (
     init,
     get_group_size,
@@ -499,6 +499,7 @@ def init_process_group(backend="hccl",
                        world_size=-1,
                        rank=-1,
                        store=None,
+                       group_name="",
                        pg_options=None,
                        device_id=None):
     """
@@ -582,7 +583,7 @@ def init_process_group(backend="hccl",
         if timeout is None:
             timeout = timedelta(seconds=300)
         timeout_ms = int(timeout.total_seconds() * 1000)
-        _init_without_sched(backend, init_method, timeout_ms, world_size, rank, store)
+        _init_with_store(backend, init_method, timeout_ms, world_size, rank, store, group_name)
     else:
         init(backend)
 
