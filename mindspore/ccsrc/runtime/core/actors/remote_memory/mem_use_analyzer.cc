@@ -173,17 +173,22 @@ void MemUseAnalyzer::InitGraphInfo(SuperKernelActor *super_actor, const device::
   const auto &graph_output = super_actor->graph()->output();
   MS_LOG(ERROR) << "Output: " << graph_output->DebugString();
   const auto &output_with_indexs = common::AnfAlgo::GetAllOutputWithIndex(graph_output);
-  for (const auto &output : output_with_indexs) {
-    auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(output.first, output.second, false);
-    MS_EXCEPTION_IF_NULL(kernel_tensor);
-    MS_LOG(ERROR) << "Output kernel tensor: " << kernel_tensor->ToString();
-    auto iter = kernel_tensor_info_.find(kernel_tensor);
-    if (iter == kernel_tensor_info_.end()) {
-      MS_LOG(ERROR) << "Invalid output: " << kernel_tensor->ToString();
-      (void)output_kernel_tensors_.emplace_back(nullptr);
-    } else {
-      iter->second.emplace(max_idx_);
-      (void)output_kernel_tensors_.emplace_back(kernel_tensor);
+  for (const auto &origin_output_with_index : output_with_indexs) {
+    const auto &output_with_index = common::AnfAlgo::FetchRealNodeSkipMonadControl(origin_output_with_index);
+    const auto &output_node = output_with_index.first;
+    MS_EXCEPTION_IF_NULL(output_node);
+    if (output_node->isa<CNode>() && (!HasAbstractMonad(output_node))) {
+      auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(output_node, output_with_index.second, false);
+      MS_EXCEPTION_IF_NULL(kernel_tensor);
+      MS_LOG(ERROR) << "Output kernel tensor: " << kernel_tensor->ToString();
+      auto iter = kernel_tensor_info_.find(kernel_tensor);
+      if (iter == kernel_tensor_info_.end()) {
+        MS_LOG(ERROR) << "Invalid output: " << kernel_tensor->ToString();
+        (void)output_kernel_tensors_.emplace_back(nullptr);
+      } else {
+        iter->second.emplace(max_idx_);
+        (void)output_kernel_tensors_.emplace_back(kernel_tensor);
+      }
     }
   }
 }

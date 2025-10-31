@@ -18,7 +18,7 @@
 
 #include "runtime/core/actors/remote_memory/mem_use_analyzer.h"
 #include "runtime/hardware_abstract/device_context/device_context_manager.h"
-#include "runtime/hardware_abstract/stream/multi_stream_controller.h"
+#include "include/runtime/hardware_abstract/stream/multi_stream_controller.h"
 #include "runtime/core/actors/base/memory_manager_actor.h"
 
 namespace mindspore {
@@ -30,9 +30,9 @@ KernelTensorPtrPairList MemActionMgr::CreatRemoteEvents(const RemoteActionPtrLis
   for (const auto &remote_action : remote_actions) {
     const auto &event_type = remote_action->event_type;
     const auto &kernel_tensor = remote_action->kernel_tensor;
-    MS_EXCEPTION_IF_NULL(kernel_tensor);
     MS_LOG(ERROR) << "Insert event: " << event_type;
     if (event_type == RemoteMemEventType::kDeviceToHost || event_type == RemoteMemEventType::kHostToDevice) {
+      MS_EXCEPTION_IF_NULL(kernel_tensor);
       auto new_kernel_tensor =
         InsertCopyDataTask(remote_action->src_stream_id, device_context, event_type, kernel_tensor);
       copy_create_kernel_tensors.emplace_back(kernel_tensor, new_kernel_tensor);

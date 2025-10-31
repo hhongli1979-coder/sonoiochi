@@ -308,9 +308,10 @@ bool HasAbstractRefOutput(const abstract::AbstractBasePtr &abs) {
 }
 
 bool IsNodeValid(const AnfNodePtr &node) {
-  // if (common::GetEnv("MS_DEV_DISABLE_REMOTE_MEM_SLIDE") != "1") {
-  //   return false;
-  // }
+  bool enable_switch_inline = common::GetEnv("MS_DEV_ENABLE_SWITCH_INLINE") == "1";
+  if (!enable_switch_inline) {
+    return false;
+  }
   if (node == nullptr) {
     return false;
   } else if (common::AnfAlgo::IsNodeOutputDynamicShape(node)) {

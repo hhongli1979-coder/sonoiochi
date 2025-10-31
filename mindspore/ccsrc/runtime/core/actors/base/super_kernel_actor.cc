@@ -2899,7 +2899,8 @@ void SuperKernelActor::UpdateOutputKernelTensors(const std::vector<std::pair<Ker
     if (new_kernel_tensors_map.find(data->data_) != new_kernel_tensors_map.end()) {
       MS_LOG(ERROR) << "Old: " << data->data_->ToString()
                     << " , new: " << new_kernel_tensors_map[data->data_]->ToString();
-      data->data_->set_device_address(new_kernel_tensors_map[data->data_]->device_address());
+      data->data_->device_address()->SetDevicePtr(
+        new_kernel_tensors_map[data->data_]->device_address()->GetDevicePtr());
     }
   }
 }
