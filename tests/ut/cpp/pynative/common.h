@@ -35,10 +35,10 @@ class PyCommon : public testing::Test {
   virtual void TearDown() { GlobalMockObject::verify(); }
 
   static void SetUpTestCase() {
-    if (Py_IsInitialized() == 0) {
-      guard_ = std::make_unique<pybind11::scoped_interpreter>();
-    }
-    // UT::InitPythonPath();
+    // if (Py_IsInitialized() == 0) {
+    //   guard_ = std::make_unique<pybind11::scoped_interpreter>();
+    // }
+    UT::InitPythonPath();
     m_ = pybind11::module::import("mindspore");
     tensor_module_ = pybind11::module::import("mindspore.common.tensor");
   }
@@ -46,7 +46,7 @@ class PyCommon : public testing::Test {
   static void TearDownTestCase() {
     tensor_module_.release();
     m_.release();
-    guard_ = nullptr;
+    // guard_ = nullptr;
   }
 
   pybind11::object NewPyTensor(const tensor::TensorPtr &tensor) {
@@ -62,7 +62,7 @@ class PyCommon : public testing::Test {
  protected:
   inline static pybind11::module m_;
   inline static pybind11::module tensor_module_;
-  inline static std::unique_ptr<pybind11::scoped_interpreter> guard_;
+  // inline static std::unique_ptr<pybind11::scoped_interpreter> guard_;
 };
 }  // namespace mindspore
 
