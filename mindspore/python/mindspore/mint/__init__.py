@@ -794,22 +794,18 @@ def isfinite(input):
     Returns:
         Tensor, has the same shape of input, and the dtype is bool.
 
-    Raises:
-        TypeError: If input is not a Tensor.
-
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
         >>> import numpy as np
-        >>> from mindspore import Tensor, mint
-        >>> x = Tensor(np.array([np.log(-1), 1, np.log(0)]), mindspore.float32)
-        >>> output = mint.isfinite(x)
+        >>> x = mindspore.tensor(np.array([np.log(-1), 1, np.log(0)]), mindspore.float32)
+        >>> output = mindspore.mint.isfinite(x)
         >>> print(output)
         [False True False]
-        >>> x = Tensor(2.1, mindspore.float64)
-        >>> output = mint.isfinite(x)
+        >>> x = mindspore.tensor(2.1, mindspore.float64)
+        >>> output = mindspore.mint.isfinite(x)
         >>> print(output)
         True
     """
