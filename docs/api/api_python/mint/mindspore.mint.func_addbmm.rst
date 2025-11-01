@@ -13,18 +13,17 @@ mindspore.mint.addbmm
         这是一个实验性API，后续可能修改或删除。
 
     参数：
-        - **input** (Tensor) - 被添加的Tensor。
-        - **batch1** (Tensor) - 矩阵乘法中的第一个Tensor。
-        - **batch2** (Tensor) - 矩阵乘法中的第二个Tensor。
+        - **input** (Tensor) - 被添加的tensor。
+        - **batch1** (Tensor) - 矩阵乘法中的第一个tensor。
+        - **batch2** (Tensor) - 矩阵乘法中的第二个tensor。
 
     关键字参数：
-        - **beta** (Union[int, float]，可选) - `input` 的乘数。默认值： ``1`` 。
-        - **alpha** (Union[int, float]，可选) - `batch1` @ `batch2` 的乘数。默认值： ``1`` 。
+        - **beta** (Union[int, float]，可选) - `input` 的乘数。默认 ``1`` 。
+        - **alpha** (Union[int, float]，可选) - `batch1` @ `batch2` 的乘数。默认 ``1`` 。
 
     返回：
         Tensor，和 `input` 具有相同的dtype。
 
     异常：
-        - **TypeError** - 如果 `alpha`， `beta` 不是int或者float。
         - **ValueError** - 如果 `batch1`， `batch2` 不能进行批量矩阵乘法。
         - **ValueError** - 如果 `batch1` 或 `batch2` 的不是三维Tensor。
