@@ -4716,7 +4716,7 @@ def addbmm_ext(input, batch1, batch2, *, beta=1, alpha=1):
 
 def addmm_ext(input, mat1, mat2, *, beta=1, alpha=1):
     r"""
-    Performs a matrix multiplication of the 2-D matrices mat1 and mat2. The matrix input is added to the final result.
+    Perform a matrix multiplication of the 2-D matrices mat1 and mat2. The matrix input is added to the final result.
     The formula is defined as follows:
 
     .. math::
@@ -4726,20 +4726,18 @@ def addmm_ext(input, mat1, mat2, *, beta=1, alpha=1):
         This is an experimental API that is subject to change or deletion.
 
     Args:
-        input (Tensor): matrix to be added, the shape must be broadcastable with :math:`mat1 @ mat2`.
-        mat1 (Tensor): the first matrix to be matrix multiplied, must be 2-D Tensor, with the same shape of the input.
-        mat2 (Tensor): the second matrix to be matrix multiplied, must be 2-D Tensor, with the same shape of the input.
+        input (Tensor): The tensor to be added, the shape must be broadcastable with :math:`mat1 @ mat2`.
+        mat1 (Tensor): The first matrix to be matrix multiplied, must be 2-D tensor, with the same shape of the input.
+        mat2 (Tensor): The second matrix to be matrix multiplied, must be 2-D tensor, with the same shape of the input.
 
     Keyword Args:
-        beta (Union[float, int], optional): multiplier for input. Default: ``1`` .
-        alpha (Union[float, int], optional): multiplier for :math:`mat1 @ mat2`. Default: ``1`` .
+        beta (Union[float, int], optional): multiplier for input. Default ``1`` .
+        alpha (Union[float, int], optional): multiplier for :math:`mat1 @ mat2`. Default ``1`` .
 
     Returns:
         Tensor, with the same dtype as `input` and the same shape as :math:`mat1 @ mat2`.
 
     Raises:
-        TypeError: If the type of `input`, `mat1` or `mat2` is not Tensor.
-        TypeError: If the types of `input`, `mat1`, `mat2` are different.
         ValueError: If `mat1` and `mat2` are not 2-D tensors.
 
     Supported Platforms:
@@ -4747,11 +4745,11 @@ def addmm_ext(input, mat1, mat2, *, beta=1, alpha=1):
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> input = Tensor(np.ones([3, 3]).astype(np.float32))
-        >>> mat1 = Tensor(np.ones([3, 4]).astype(np.float32))
-        >>> mat2 = Tensor(np.ones([4, 3]).astype(np.float32))
-        >>> output =  ops.function.math_func.addmm_ext(input, mat1, mat2)
+        >>> import mindspore
+        >>> input = mindspore.tensor(np.ones([3, 3]).astype(np.float32))
+        >>> mat1 = mindspore.tensor(np.ones([3, 4]).astype(np.float32))
+        >>> mat2 = mindspore.tensor(np.ones([4, 3]).astype(np.float32))
+        >>> output = mindspore.ops.function.math_func.addmm_ext(input, mat1, mat2)
         >>> print(output)
         [[5. 5. 5.]
          [5. 5. 5.]
