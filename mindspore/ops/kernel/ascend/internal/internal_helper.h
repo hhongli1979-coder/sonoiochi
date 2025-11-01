@@ -56,8 +56,8 @@ class NameMapper {
   ~NameMapper() = default;
 
   static NameMapper &GetInstance() {
-    static NameMapper name_mammer;
-    return name_mammer;
+    static NameMapper name_mammer1;
+    return name_mammer1;
   }
 
   inline std::string GetInternalName(const std::string &ms_name) const {
