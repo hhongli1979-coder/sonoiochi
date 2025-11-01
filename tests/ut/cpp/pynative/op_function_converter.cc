@@ -49,24 +49,10 @@ TEST_F(PyBoostConverterTest, ToBasicInt_TypeCastError) {
 /// Description: Test ToBasicIntOptional for pyboost input converter.
 /// Expectation: ToBasicIntOptional success.
 TEST_F(PyBoostConverterTest, ToBasicIntOptionalTest) {
-  std::cout << "PyBoostConverterTest.ToBasicIntOptionalTest enter." << std::endl;
-  
   Converter converter(&ops::gTriu);
 
   auto x_obj = py::none();
-  std::cout << "PyBoostConverterTest.ToBasicIntOptionalTest 1." << std::endl;
-  // py::module mod = python_adapter::GetPyModule("mindspore.common");
-  // mod.release();  // 尝试手动释放
-  // x_obj.release();
-
-  // auto y_obj = NewPyTensor(tensor::from_scalar(1));
-  // auto y_obj = NewPyTensor();
-  // auto y_obj = py::none();
-  py::module mod = python_adapter::GetPyModule("mindspore.common");
-  std::cout << "PyBoostConverterTest.ToBasicIntOptionalTest 2." << std::endl;
-  auto y_obj = python_adapter::CallPyModFn(mod, "Tensor", 1);
-  std::cout << "PyBoostConverterTest.ToBasicIntOptionalTest 3." << std::endl;
-  
+  auto y_obj = NewPyTensor(tensor::from_scalar(1));
 
   py::list list;
   list.append(x_obj);
@@ -78,8 +64,6 @@ TEST_F(PyBoostConverterTest, ToBasicIntOptionalTest) {
 
   ASSERT_EQ(x_out.has_value(), false);
   ASSERT_EQ(y_out.value(), 1);
-  std::cout << "PyBoostConverterTest.ToBasicIntOptionalTest exit." << std::endl;
-  // ASSERT_EQ(y_out.has_value(), false);
 }
 
 /// Feature: Test Pyboost Converter.

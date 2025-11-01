@@ -30,14 +30,9 @@
 namespace mindspore {
 class PyCommon : public testing::Test {
  protected:
-  virtual void SetUp() {
-    // m_ = pybind11::module::import("mindspore");
-  }
+  virtual void SetUp() {}
 
-  virtual void TearDown() { 
-    // m_.release();
-    GlobalMockObject::verify(); 
-  }
+  virtual void TearDown() { GlobalMockObject::verify(); }
 
   static void SetUpTestCase() {
     UT::InitPythonPath();
