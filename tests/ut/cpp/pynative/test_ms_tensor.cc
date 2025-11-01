@@ -30,10 +30,10 @@ using namespace std;
 using namespace mindspore;
 using namespace ms;
 
-class TensorTest : public testing::Test {
+class TensorTest : public PyCommon {
 protected:
  void SetUp() override {
-   UT::InitPythonPath();
+  //  UT::InitPythonPath();
 
    auto context = MsContext::GetInstance();
    MS_EXCEPTION_IF_NULL(context);
