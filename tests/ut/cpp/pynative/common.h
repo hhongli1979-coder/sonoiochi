@@ -57,7 +57,7 @@ class PyCommon : public testing::Test {
   }
 
  protected:
-  pybind11::module m_;
+  inline static pybind11::module m_;
   inline static pybind11::module tensor_module_;
   // inline static std::unique_ptr<pybind11::scoped_interpreter> guard_;
 };
