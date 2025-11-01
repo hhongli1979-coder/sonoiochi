@@ -1,4 +1,4 @@
-# Copyright 2020-2022 Huawei Technologies Co., Ltd
+# Copyright 2025 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,11 +16,14 @@
 Test CutMixBatch in DE
 """
 import numpy as np
+import os
 import pytest
 
 import mindspore.dataset as ds
 import mindspore.dataset.transforms as transforms
 import mindspore.dataset.vision as vision
+import mindspore.dataset.vision.transforms as v_trans
+import mindspore.dataset.vision.utils as mode
 from mindspore import log as logger
 from util import save_and_check_md5, diff_mse, visualize_list, config_get_set_seed, \
     config_get_set_num_parallel_workers
@@ -30,6 +33,17 @@ DATA_DIR2 = "../data/dataset/testImageNetData2/train/"
 DATA_DIR3 = "../data/dataset/testCelebAData/"
 
 GENERATE_GOLDEN = False
+TEST_DATA_DATASET_FUNC ="../data/dataset/"
+
+
+def dir_data():
+    """Obtain the dataset"""
+    data_list = []
+    data_dir1 = os.path.join(TEST_DATA_DATASET_FUNC, "test_data", "testImageNetData2", "train/")
+    data_dir2 = os.path.join(TEST_DATA_DATASET_FUNC, "testCifar10Data")
+    data_list.append(data_dir1)
+    data_list.append(data_dir2)
+    return data_list
 
 
 def test_cut_mix_batch_specified_param_on_chw_image(plot=False):
@@ -488,6 +502,381 @@ def test_cut_mix_batch_invalid_label_type():
     assert error_message in str(error.value)
 
 
+def test_cutmix_batch_operation_01():
+    """
+    Feature: CutMixBatch operation
+    Description: Testing the normal functionality of the CutMixBatch operator
+    Expectation: The Output is equal to the expected output
+    """
+    # CutMixBatch Normal Functionality: Test image_batch_format = mode.ImageBatchFormat.NHWC
+    dataset = ds.Cifar10Dataset(dir_data()[1], num_samples=8, shuffle=False)
+    dataset = dataset.map(input_columns=["label"], operations=transforms.OneHot(num_classes=10))
+    dataset = dataset.map(input_columns=["image"], operations=v_trans.Resize(size=256))
+    image_batch_format = mode.ImageBatchFormat.NHWC
+    cutmix_batch_op = v_trans.CutMixBatch(image_batch_format=image_batch_format)
+    dataset = dataset.batch(4, drop_remainder=True)
+    dataset = dataset.map(input_columns=["image", "label"], operations=cutmix_batch_op)
+    for _ in dataset.create_dict_iterator(output_numpy=True):
+        pass
+
+    # CutMixBatch Normal Functionality: Test alpha = 0.1
+    dataset = ds.Cifar10Dataset(dir_data()[1], num_samples=8, shuffle=False)
+    dataset = dataset.map(input_columns=["label"], operations=transforms.OneHot(num_classes=10))
+    dataset = dataset.map(input_columns=["image"], operations=v_trans.Resize(size=256))
+
+    cutmix_batch_op = v_trans.CutMixBatch(image_batch_format=mode.ImageBatchFormat.NHWC, alpha=0.1)
+    dataset = dataset.batch(4, drop_remainder=True)
+    dataset = dataset.map(input_columns=["image", "label"], operations=cutmix_batch_op)
+    for _ in dataset.create_dict_iterator(output_numpy=True):
+        pass
+
+    # CutMixBatch Normal Functionality: Test alpha = 16777216
+    dataset = ds.Cifar10Dataset(dir_data()[1], num_samples=8, shuffle=False)
+    dataset = dataset.map(input_columns=["label"], operations=transforms.OneHot(num_classes=10))
+    dataset = dataset.map(input_columns=["image"], operations=v_trans.Resize(size=256))
+
+    cutmix_batch_op = v_trans.CutMixBatch(image_batch_format=mode.ImageBatchFormat.NHWC, alpha=16777216)
+    dataset = dataset.batch(4, drop_remainder=True)
+    dataset = dataset.map(input_columns=["image", "label"], operations=cutmix_batch_op)
+    for _ in dataset.create_dict_iterator(output_numpy=True):
+        pass
+
+    # CutMixBatch Normal Functionality: Test prob = 0.8
+    resize_op = v_trans.Resize(size=256)
+    dataset = ds.Cifar10Dataset(dir_data()[1], num_samples=8, shuffle=False)
+    dataset = dataset.map(input_columns=["label"], operations=transforms.OneHot(num_classes=10))
+    dataset = dataset.map(input_columns=["image"], operations=resize_op)
+
+    cutmix_batch_op = v_trans.CutMixBatch(image_batch_format=mode.ImageBatchFormat.NHWC, prob=0.8)
+    dataset = dataset.batch(4, drop_remainder=True)
+    dataset = dataset.map(input_columns=["image", "label"], operations=cutmix_batch_op)
+    for _ in dataset.create_dict_iterator(output_numpy=True):
+        pass
+
+
+def test_cutmix_batch_operation_02():
+    """
+    Feature: CutMixBatch operation
+    Description: Testing the normal functionality of the CutMixBatch operator
+    Expectation: The Output is equal to the expected output
+    """
+    # CutMixBatch Normal Functionality: Test prob = 0.0
+    resize_op = v_trans.Resize(size=256)
+    dataset = ds.Cifar10Dataset(dir_data()[1], num_samples=8, shuffle=False)
+    dataset = dataset.map(input_columns=["label"], operations=transforms.OneHot(num_classes=10))
+    dataset = dataset.map(input_columns=["image"], operations=resize_op)
+
+    cutmix_batch_op = v_trans.CutMixBatch(image_batch_format=mode.ImageBatchFormat.NHWC, prob=0.0)
+    dataset = dataset.batch(4, drop_remainder=True)
+    dataset = dataset.map(input_columns=["image", "label"], operations=cutmix_batch_op)
+    for _ in dataset.create_dict_iterator(output_numpy=True):
+        pass
+
+    # CutMixBatch Normal Functionality: Test prob = 1.0
+    resize_op = v_trans.Resize(size=256)
+    dataset = ds.Cifar10Dataset(dir_data()[1], num_samples=8, shuffle=False)
+    dataset = dataset.map(input_columns=["label"], operations=transforms.OneHot(num_classes=10))
+    dataset = dataset.map(input_columns=["image"], operations=resize_op)
+
+    cutmix_batch_op = v_trans.CutMixBatch(image_batch_format=mode.ImageBatchFormat.NHWC, prob=1.0)
+    dataset = dataset.batch(4, drop_remainder=True)
+    dataset = dataset.map(input_columns=["image", "label"], operations=cutmix_batch_op)
+    for _ in dataset.create_dict_iterator(output_numpy=True):
+        pass
+
+    # CutMixBatch Normal Functionality: Test all para
+    resize_op = v_trans.Resize(size=256)
+    dataset = ds.Cifar10Dataset(dir_data()[1], num_samples=8, shuffle=False)
+    dataset = dataset.map(input_columns=["label"], operations=transforms.OneHot(num_classes=10))
+    dataset = dataset.map(input_columns=["image"], operations=resize_op)
+
+    cutmix_batch_op = v_trans.CutMixBatch(image_batch_format=mode.ImageBatchFormat.NHWC, alpha=100, prob=1.0)
+    dataset = dataset.batch(4, drop_remainder=True)
+    dataset = dataset.map(input_columns=["image", "label"], operations=cutmix_batch_op)
+    for _ in dataset.create_dict_iterator(output_numpy=True):
+        pass
+
+    # CutMixBatch Normal Functionality: Test no 2 para
+    resize_op = v_trans.Resize(size=256)
+    dataset = ds.Cifar10Dataset(dir_data()[1], num_samples=8, shuffle=False)
+    dataset = dataset.map(input_columns=["label"], operations=transforms.OneHot(num_classes=10))
+    dataset = dataset.map(input_columns=["image"], operations=resize_op)
+
+    cutmix_batch_op = v_trans.CutMixBatch(image_batch_format=mode.ImageBatchFormat.NHWC, prob=1.0)
+    dataset = dataset.batch(4, drop_remainder=True)
+    dataset = dataset.map(input_columns=["image", "label"], operations=cutmix_batch_op)
+    for _ in dataset.create_dict_iterator(output_numpy=True):
+        pass
+
+
+def test_cutmix_batch_operation_03():
+    # CutMixBatch normal functionality: Test without a third parameter
+    resize_op = v_trans.Resize(size=256)
+    dataset = ds.Cifar10Dataset(dir_data()[1], num_samples=8, shuffle=False)
+    dataset = dataset.map(input_columns=["label"], operations=transforms.OneHot(num_classes=10))
+    dataset = dataset.map(input_columns=["image"], operations=resize_op)
+
+    cutmix_batch_op = v_trans.CutMixBatch(image_batch_format=mode.ImageBatchFormat.NHWC, alpha=100)
+    dataset = dataset.batch(4, drop_remainder=True)
+    dataset = dataset.map(input_columns=["image", "label"], operations=cutmix_batch_op)
+    for _ in dataset.create_dict_iterator(output_numpy=True):
+        pass
+
+    # CutMixBatch Normal Functionality: Test normal:image_batch_format=NHWC。
+    image = np.random.randint(0, 255, (3, 10, 10, 3)).astype(np.uint8)
+    label = np.array([[0, 1], [1, 0], [1, 0]])
+    cutmix_batch_op = v_trans.CutMixBatch(v_trans.ImageBatchFormat.NHWC, 1.0, 1.0)
+    out = cutmix_batch_op(image, label)
+    assert len(out) == 2
+    assert out[0].shape == (3, 10, 10, 3)
+
+    # CutMixBatch Normal Functionality: Test normal:image_batch_format=NCHW。
+    image = np.random.randint(0, 255, (3, 3, 10, 10)).astype(np.uint8)
+    label = np.array([[0, 1], [1, 0], [1, 0]])
+    cutmix_batch_op = v_trans.CutMixBatch(v_trans.ImageBatchFormat.NCHW, 1.0, 1.0)
+    out = cutmix_batch_op(image, label)
+    assert len(out) == 2
+    assert out[0].shape == (3, 3, 10, 10)
+
+
+def test_cutmix_batch_exception_01():
+    """
+    Feature: CutMixBatch operation
+    Description: Testing the CutMixBatch Operator in Exceptional Scenarios
+    Expectation: Throw an exception
+    """
+    # CutMixBatch Exception Scenarios: Test format not mode.ImageBatchFormat.NHWC
+    dataset = ds.Cifar10Dataset(dir_data()[1], num_samples=8, shuffle=False)
+    dataset = dataset.map(input_columns=["label"], operations=transforms.OneHot(num_classes=10))
+    dataset = dataset.map(input_columns=["image"], operations=v_trans.Resize(size=256))
+    hwc2chw_op = v_trans.HWC2CHW()
+    dataset = dataset.map(input_columns=["image"], operations=hwc2chw_op)
+    image_batch_format = mode.ImageBatchFormat.NHWC
+    with pytest.raises(RuntimeError, match=r"map operation: \[CutMixBatch\] failed."):
+        cutmix_batch_op = v_trans.CutMixBatch(image_batch_format=image_batch_format)
+        dataset = dataset.batch(4, drop_remainder=True)
+        dataset = dataset.map(input_columns=["image", "label"], operations=cutmix_batch_op)
+        for _ in dataset.create_dict_iterator(output_numpy=True):
+            pass
+
+    # CutMixBatch Exception Scenarios: Test image_batch_format = ''
+    dataset = ds.Cifar10Dataset(dir_data()[1], num_samples=8, shuffle=False)
+    onehot_op = transforms.OneHot(num_classes=10)
+    dataset = dataset.map(input_columns=["label"], operations=onehot_op)
+    resize_op = v_trans.Resize(size=256)
+    dataset = dataset.map(input_columns=["image"], operations=resize_op)
+    hwc2chw_op = v_trans.HWC2CHW()
+    dataset = dataset.map(input_columns=["image"], operations=hwc2chw_op)
+    image_batch_format = ""
+    with pytest.raises(TypeError, match="Argument image_batch_format"):
+        cutmix_batch_op = v_trans.CutMixBatch(image_batch_format=image_batch_format)
+        dataset = dataset.batch(4, drop_remainder=True)
+        dataset = dataset.map(input_columns=["image", "label"], operations=cutmix_batch_op)
+        for _ in dataset.create_dict_iterator(output_numpy=True):
+            pass
+
+    # CutMixBatch Exception Scenarios: Test image_batch_format = 1
+    dataset = ds.Cifar10Dataset(dir_data()[1], num_samples=8, shuffle=False)
+    onehot_op = transforms.OneHot(num_classes=10)
+    dataset = dataset.map(input_columns=["label"], operations=onehot_op)
+    resize_op = v_trans.Resize(size=256)
+    dataset = dataset.map(input_columns=["image"], operations=resize_op)
+    hwc2chw_op = v_trans.HWC2CHW()
+    dataset = dataset.map(input_columns=["image"], operations=hwc2chw_op)
+    image_batch_format = 1
+    with pytest.raises(TypeError, match="Argument image_batch_format"):
+        cutmix_batch_op = v_trans.CutMixBatch(image_batch_format=image_batch_format)
+        dataset = dataset.batch(4, drop_remainder=True)
+        dataset = dataset.map(input_columns=["image", "label"], operations=cutmix_batch_op)
+        for _ in dataset.create_dict_iterator(output_numpy=True):
+            pass
+
+    # CutMixBatch Exception Scenarios: Test alpha = 0
+    dataset = ds.Cifar10Dataset(dir_data()[1], num_samples=8, shuffle=False)
+    onehot_op = transforms.OneHot(num_classes=10)
+    dataset = dataset.map(input_columns=["label"], operations=onehot_op)
+    resize_op = v_trans.Resize(size=256)
+    dataset = dataset.map(input_columns=["image"], operations=resize_op)
+
+    image_batch_format = mode.ImageBatchFormat.NHWC
+    alpha = 0
+    with pytest.raises(ValueError, match="Input is not within the required interval of \\(0, 16777216\\]"):
+        cutmix_batch_op = v_trans.CutMixBatch(image_batch_format=image_batch_format, alpha=alpha)
+        dataset = dataset.batch(4, drop_remainder=True)
+        dataset = dataset.map(input_columns=["image", "label"], operations=cutmix_batch_op)
+        for _ in dataset.create_dict_iterator(output_numpy=True):
+            pass
+
+    # CutMixBatch Exception Scenarios: Test alpha = 16777217
+    dataset = ds.Cifar10Dataset(dir_data()[1], num_samples=8, shuffle=False)
+    onehot_op = transforms.OneHot(num_classes=10)
+    dataset = dataset.map(input_columns=["label"], operations=onehot_op)
+    resize_op = v_trans.Resize(size=256)
+    dataset = dataset.map(input_columns=["image"], operations=resize_op)
+
+    image_batch_format = mode.ImageBatchFormat.NHWC
+    alpha = 16777217
+    with pytest.raises(ValueError, match="Input is not within the required interval"):
+        cutmix_batch_op = v_trans.CutMixBatch(image_batch_format=image_batch_format, alpha=alpha)
+        dataset = dataset.batch(4, drop_remainder=True)
+        dataset = dataset.map(input_columns=["image", "label"], operations=cutmix_batch_op)
+        for _ in dataset.create_dict_iterator(output_numpy=True):
+            pass
+
+
+def test_cutmix_batch_exception_02():
+    """
+    Feature: CutMixBatch operation
+    Description: Testing the CutMixBatch Operator in Exceptional Scenarios
+    Expectation: Throw an exception
+    """
+    # CutMixBatch Exception Scenarios: Test alpha = ''
+    dataset = ds.Cifar10Dataset(dir_data()[1], num_samples=8, shuffle=False)
+    onehot_op = transforms.OneHot(num_classes=10)
+    dataset = dataset.map(input_columns=["label"], operations=onehot_op)
+    resize_op = v_trans.Resize(size=256)
+    dataset = dataset.map(input_columns=["image"], operations=resize_op)
+
+    image_batch_format = mode.ImageBatchFormat.NHWC
+    alpha = ""
+    with pytest.raises(TypeError, match="is not of type \\[<class 'int'>, <class 'float'>\\]."):
+        cutmix_batch_op = v_trans.CutMixBatch(image_batch_format=image_batch_format, alpha=alpha)
+        dataset = dataset.batch(4, drop_remainder=True)
+        dataset = dataset.map(input_columns=["image", "label"], operations=cutmix_batch_op)
+        for _ in dataset.create_dict_iterator(output_numpy=True):
+            pass
+
+    # CutMixBatch Exception Scenarios: Test prob = -0.8
+    dataset = ds.Cifar10Dataset(dir_data()[1], num_samples=8, shuffle=False)
+    onehot_op = transforms.OneHot(num_classes=10)
+    dataset = dataset.map(input_columns=["label"], operations=onehot_op)
+    resize_op = v_trans.Resize(size=256)
+    dataset = dataset.map(input_columns=["image"], operations=resize_op)
+
+    image_batch_format = mode.ImageBatchFormat.NHWC
+    prob = -0.8
+    with pytest.raises(ValueError, match="Input prob is not within the required interval"):
+        cutmix_batch_op = v_trans.CutMixBatch(image_batch_format=image_batch_format, prob=prob)
+        dataset = dataset.batch(4, drop_remainder=True)
+        dataset = dataset.map(input_columns=["image", "label"], operations=cutmix_batch_op)
+        for _ in dataset.create_dict_iterator(output_numpy=True):
+            pass
+
+    # CutMixBatch Exception Scenarios: Test prob = 1.1
+    dataset = ds.Cifar10Dataset(dir_data()[1], num_samples=8, shuffle=False)
+    onehot_op = transforms.OneHot(num_classes=10)
+    dataset = dataset.map(input_columns=["label"], operations=onehot_op)
+    resize_op = v_trans.Resize(size=256)
+    dataset = dataset.map(input_columns=["image"], operations=resize_op)
+
+    image_batch_format = mode.ImageBatchFormat.NHWC
+    prob = 1.1
+    with pytest.raises(ValueError, match="Input prob is not within the required interval"):
+        cutmix_batch_op = v_trans.CutMixBatch(image_batch_format=image_batch_format, prob=prob)
+        dataset = dataset.batch(4, drop_remainder=True)
+        dataset = dataset.map(input_columns=["image", "label"], operations=cutmix_batch_op)
+        for _ in dataset.create_dict_iterator(output_numpy=True):
+            pass
+
+    # CutMixBatch Exception Scenarios: Test prob = ''
+    dataset = ds.Cifar10Dataset(dir_data()[1], num_samples=8, shuffle=False)
+    onehot_op = transforms.OneHot(num_classes=10)
+    dataset = dataset.map(input_columns=["label"], operations=onehot_op)
+    resize_op = v_trans.Resize(size=256)
+    dataset = dataset.map(input_columns=["image"], operations=resize_op)
+
+    image_batch_format = mode.ImageBatchFormat.NHWC
+    prob = ""
+    with pytest.raises(TypeError, match="is not of type \\[<class 'int'>, <class 'float'>\\]."):
+        cutmix_batch_op = v_trans.CutMixBatch(image_batch_format=image_batch_format, prob=prob)
+        dataset = dataset.batch(4, drop_remainder=True)
+        dataset = dataset.map(input_columns=["image", "label"], operations=cutmix_batch_op)
+        for _ in dataset.create_dict_iterator(output_numpy=True):
+            pass
+
+    # CutMixBatch Exception Scenarios: Test no para
+    dataset = ds.Cifar10Dataset(dir_data()[1], num_samples=8, shuffle=False)
+    onehot_op = transforms.OneHot(num_classes=10)
+    dataset = dataset.map(input_columns=["label"], operations=onehot_op)
+    resize_op = v_trans.Resize(size=256)
+    dataset = dataset.map(input_columns=["image"], operations=resize_op)
+
+    with pytest.raises(TypeError, match="missing a required argument"):
+        cutmix_batch_op = v_trans.CutMixBatch()
+        dataset = dataset.batch(4, drop_remainder=True)
+        dataset = dataset.map(input_columns=["image", "label"], operations=cutmix_batch_op)
+        for _ in dataset.create_dict_iterator(output_numpy=True):
+            pass
+
+
+def test_cutmix_batch_exception_03():
+    """
+    Feature: CutMixBatch operation
+    Description: Testing the CutMixBatch Operator in Exceptional Scenarios
+    Expectation: Throw an exception
+    """
+    # CutMixBatch Exception Scenarios: Test no 1 para
+    dataset = ds.Cifar10Dataset(dir_data()[1], num_samples=8, shuffle=False)
+    onehot_op = transforms.OneHot(num_classes=10)
+    dataset = dataset.map(input_columns=["label"], operations=onehot_op)
+    resize_op = v_trans.Resize(size=256)
+    dataset = dataset.map(input_columns=["image"], operations=resize_op)
+
+    alpha = 100
+    prob = 1.0
+    with pytest.raises(TypeError, match="missing a required argument"):
+        cutmix_batch_op = v_trans.CutMixBatch(alpha=alpha, prob=prob)
+        dataset = dataset.batch(4, drop_remainder=True)
+        dataset = dataset.map(input_columns=["image", "label"], operations=cutmix_batch_op)
+        for _ in dataset.create_dict_iterator(output_numpy=True):
+            pass
+
+    # CutMixBatch Exception Scenarios: Test no batch
+    dataset = ds.Cifar10Dataset(dir_data()[1], num_samples=8, shuffle=False)
+    onehot_op = transforms.OneHot(num_classes=10)
+    dataset = dataset.map(input_columns=["label"], operations=onehot_op)
+    resize_op = v_trans.Resize(size=256)
+    dataset = dataset.map(input_columns=["image"], operations=resize_op)
+    image_batch_format = mode.ImageBatchFormat.NHWC
+    alpha = 100
+    prob = 1.0
+    with pytest.raises(RuntimeError, match=(r"map operation: \[CutMixBatch\] failed.")):
+        cutmix_batch_op = v_trans.CutMixBatch(image_batch_format=image_batch_format, alpha=alpha, prob=prob)
+        dataset = dataset.map(input_columns=["image", "label"], operations=cutmix_batch_op)
+        for _ in dataset.create_dict_iterator(output_numpy=True):
+            pass
+
+    # CutMixBatch Exception Scenarios: Test normal:image_batch_format=NCHW, shape=(3, 10, 10, 3)。
+    image = np.random.randint(0, 255, (3, 10, 10, 3)).astype(np.uint8)
+    label = np.array([[0, 1], [1, 0], [1, 0]])
+    cutmix_batch_op = v_trans.CutMixBatch(v_trans.ImageBatchFormat.NCHW, 1.0, 1.0)
+    with pytest.raises(RuntimeError,
+                       match=r"input image is not in channel of 1 or 3, but got channel: 10"):
+        _ = cutmix_batch_op(image, label)
+
+    # CutMixBatch Exception Scenarios: Test normal:image_batch_format=NWHC。
+    with pytest.raises(AttributeError):
+        _ = v_trans.CutMixBatch(v_trans.ImageBatchFormat.NWHC, 1.0, 1.0)
+
+    # CutMixBatch Exception Scenarios: Test normal:image_batch_format=NCHW, alpha=True
+    with pytest.raises(TypeError, match="Argument alpha with value True is not of type \\(<class "
+                                        "'int'>, <class 'float'>\\), but got <class 'bool'>."):
+        _ = v_trans.CutMixBatch(v_trans.ImageBatchFormat.NCHW, True, 1.0)
+
+    # CutMixBatch Exception Scenarios: Test normal:image_batch_format=NCHW, alpha=-1
+    with pytest.raises(ValueError, match="Input is not within the required interval of \\(0, 16777216\\]"):
+        _ = v_trans.CutMixBatch(v_trans.ImageBatchFormat.NCHW, -1, 1.0)
+
+    # CutMixBatch Exception Scenarios: Test normal:image_batch_format=NCHW, prob=True
+    with pytest.raises(TypeError, match="Argument prob with value True is not of type \\(<class 'int'>, "
+                                        "<class 'float'>\\), but got <class 'bool'>."):
+        _ = v_trans.CutMixBatch(v_trans.ImageBatchFormat.NCHW, 1.0, True)
+
+    # CutMixBatch Exception Scenarios: Test normal:image_batch_format=NCHW, prob=-1
+    with pytest.raises(ValueError, match="Input prob is not within the required interval of \\[0, 1\\]."):
+        _ = v_trans.CutMixBatch(v_trans.ImageBatchFormat.NCHW, 1.0, -1)
+
+
 if __name__ == "__main__":
     test_cut_mix_batch_specified_param_on_chw_image(plot=True)
     test_cut_mix_batch_on_hwc_image(plot=True)
@@ -505,3 +894,9 @@ if __name__ == "__main__":
     test_cut_mix_batch_without_one_hot()
     test_cut_mix_batch_unequal_batch_size()
     test_cut_mix_batch_invalid_label_type()
+    test_cutmix_batch_operation_01()
+    test_cutmix_batch_operation_02()
+    test_cutmix_batch_operation_03()
+    test_cutmix_batch_exception_01()
+    test_cutmix_batch_exception_02()
+    test_cutmix_batch_exception_03()
