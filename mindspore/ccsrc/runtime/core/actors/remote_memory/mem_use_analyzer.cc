@@ -243,12 +243,15 @@ void MemUseAnalyzer::ClearGraphInfo(const device::DeviceContext *device_context)
   kernel_tensor_info_.clear();
   device_context->device_res_manager_->DestroyStream(copy_out_stream_id_);
   device_context->device_res_manager_->DestroyStream(copy_in_stream_id_);
-  kernel_tensor_info_.clear();
+  for (auto [k, v] : original_tensors_copyed_map_) {
+    if (k->device_address()->GetDevicePtr() == nullptr) {
+      v->device_address()->SetDevicePtr(nullptr);
+    }
+  }
   original_tensors_copyed_map_.clear();
   copyed_tensors_original_map_.clear();
   kernel_actor_idx_map_.clear();
   output_kernel_tensors_.clear();
-  super_kernel_actor_ = nullptr;
 }
 }  // namespace runtime
 }  // namespace mindspore

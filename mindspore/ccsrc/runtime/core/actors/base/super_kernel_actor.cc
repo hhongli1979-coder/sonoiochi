@@ -2901,6 +2901,7 @@ void SuperKernelActor::UpdateOutputKernelTensors(const std::vector<std::pair<Ker
                     << " , new: " << new_kernel_tensors_map[data->data_]->ToString();
       data->data_->device_address()->SetDevicePtr(
         new_kernel_tensors_map[data->data_]->device_address()->GetDevicePtr());
+      new_kernel_tensors_map[data->data_]->device_address()->SetDevicePtr(nullptr);
     }
   }
 }

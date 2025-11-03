@@ -54,6 +54,10 @@ kernel::KernelTensorPtr MemActionMgr::InsertCopyDataTask(uint32_t src_stream_id,
                                                          const device::DeviceContext *device_context,
                                                          RemoteMemEventType event_type,
                                                          const kernel::KernelTensorPtr &kernel_tensor) {
+  if (kernel_tensor->new_ref_count() > 1) {
+    MS_LOG(ERROR) << "Can not move kernel tensor: " << kernel_tensor->ToString();
+    return nullptr;
+  }
   device::DeviceType src_ty;
   device::DeviceType dst_ty;
   if (event_type == RemoteMemEventType::kDeviceToHost) {
