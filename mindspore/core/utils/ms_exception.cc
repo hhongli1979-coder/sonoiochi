@@ -69,7 +69,7 @@ void UCEException::ProcessApiUceError(const FuncInfo &fn_info, int error_code,
   }
 
   if ((error_type == UCEError::kDeviceMemError || error_type == UCEError::kHbmMultBitEccError ||
-       error_type == UCEError::kCommOpRetryFailError || error_type == UCEError::kLinkError) &&
+       error_type == UCEError::kCommOpRetryFailError || error_type == UCEError::kSuspectRemoteError) &&
       !get_has_throw_error()) {
     if (error_type == UCEError::kHbmMultBitEccError && fn_get_recent_err_msg != nullptr) {
       set_uce_occur_time(ExtractUceTime(fn_get_recent_err_msg()));

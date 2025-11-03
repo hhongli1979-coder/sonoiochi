@@ -36,8 +36,8 @@
 #ifndef ACL_ERROR_RT_DEVICE_TASK_ABORT
 #define ACL_ERROR_RT_DEVICE_TASK_ABORT 107022
 #endif
-#ifndef ACL_ERROR_RT_LINK_ERROR
-#define ACL_ERROR_RT_LINK_ERROR 507056
+#ifndef ACL_ERROR_RT_SUSPECT_REMOTE_ERROR
+#define ACL_ERROR_RT_SUSPECT_REMOTE_ERROR = 507057
 #endif
 
 inline mindspore::UCEError GetErrorType(int error_code) {
@@ -50,8 +50,8 @@ inline mindspore::UCEError GetErrorType(int error_code) {
       return mindspore::UCEError::kCommOpRetryFailError;
     case ACL_ERROR_RT_DEVICE_TASK_ABORT:
       return mindspore::UCEError::kForceStopError;
-    case ACL_ERROR_RT_LINK_ERROR:
-      return mindspore::UCEError::kLinkError;
+    case ACL_ERROR_RT_SUSPECT_REMOTE_ERROR:
+      return mindspore::UCEError::kSuspectRemoteError;
     default:
       return mindspore::UCEError::kUnknownError;
   }

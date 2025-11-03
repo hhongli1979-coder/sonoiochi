@@ -142,7 +142,7 @@ enum class UCEError : int {
   kHbmMultBitEccError,
   kCommOpRetryFailError,
   kForceStopError,
-  kLinkError,
+  kSuspectRemoteError,
   kUnknownError
 };
 
@@ -159,7 +159,7 @@ class MS_CORE_API UCEException {
 
   bool get_uce_flag() const { return uce_error_type_ != UCEError::kNoneError; }
   bool get_hcce_flag() const { return uce_error_type_ == UCEError::kCommOpRetryFailError; }
-  bool get_link_flag() const { return uce_error_type_ == UCEError::kLinkError; }
+  bool get_SuspectRemote_flag() const { return uce_error_type_ == UCEError::kSuspectRemoteError; }
   void clear_uce_error() { uce_error_type_ = UCEError::kNoneError; }
 
   void set_reboot_node(bool flag) { is_reboot_node_ = flag; }
@@ -213,8 +213,8 @@ class MS_CORE_API UCEException {
       return "UCEError error occurs when execute, error_code=507054";
     } else if (uce_error_type_ == UCEError::kCommOpRetryFailError) {
       return "HCCEError error occurs when execute, error_code=507904";
-    } else if (uce_error_type_ == UCEError::kLinkError) {
-      return "LinkError error occurs when execute, error_code=507056";
+    } else if (uce_error_type_ == UCEError::kSuspectRemoteError) {
+      return "SuspectRemoteError error occurs when execute, error_code=507057";
     } else if (uce_error_type_ == UCEError::kNoneError) {
       return "No uce error occurs.";
     } else {
