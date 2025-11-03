@@ -28,6 +28,7 @@
 #include "include/utils/anfalgo.h"
 #include "include/utils/utils.h"
 #include "include/cluster/topology/collective_manager.h"
+#include "tools/error_handler/error_handler.h"
 #include "utils/ms_context.h"
 #include "plugin/ascend/res_manager/hccl_adapter/hccl_adapter.h"
 #include "plugin/ascend/res_manager/collective/multi_ascend_collective_comm_lib.h"
@@ -292,7 +293,7 @@ void HcclKernel::LoadHcclLibrary() {
   primitive_->set_attr(kAttrCollectiveCommLib, MakeValue<std::string>("HCCL"));
 }
 
-bool HcclKernel::NeedReGetHcom() { return mindspore::UCEException::GetInstance().rebuild_group_flag(); }
+bool HcclKernel::NeedReGetHcom() { return mindspore::tools::ErrorHandler::GetInstance().GetRebuildGroupFlag(); }
 
 #ifdef ENABLE_INTERNAL_KERNELS
 void HcclKernel::LoadLcclLibrary() {

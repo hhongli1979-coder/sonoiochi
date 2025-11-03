@@ -25,8 +25,26 @@
 #include "utils/ms_context.h"
 #include "ir/tensor.h"
 
+using FuncGetRecentErrMsg = std::function<const char *()>;
+
 namespace mindspore {
 namespace tools {
+struct FuncInfo {
+  const char *caller_file;
+  int caller_line;
+  const char *caller_func;
+  std::string api_msg;
+};
+
+enum class UCEError : int {
+  kNoneError = 0,
+  kDeviceMemError,
+  kHbmMultBitEccError,
+  kCommOpRetryFailError,
+  kForceStopError,
+  kUnknownError
+};
+
 class BACKEND_COMMON_EXPORT ErrorHandler {
  public:
   static ErrorHandler &GetInstance();
@@ -37,13 +55,64 @@ class BACKEND_COMMON_EXPORT ErrorHandler {
   ErrorHandler(const ErrorHandler &) = delete;
   ErrorHandler &operator=(const ErrorHandler &) = delete;
 
+  void ProcessApiError(const FuncInfo &fn_info, int error_code, const FuncGetRecentErrMsg &fn_get_recent_err_msg,
+                       UCEError error_type, bool throw_exception = false);
+
+  void ProcessError(const FuncInfo &fn_info, int error_code, const FuncGetRecentErrMsg &fn_get_recent_err_msg,
+                    UCEError error_type);
+
+  const char *GetUceErrorMsg() const {
+    if (uce_error_type_ == UCEError::kDeviceMemError) {
+      return "UCEError error occurs when execute, error_code=507053";
+    } else if (uce_error_type_ == UCEError::kHbmMultBitEccError) {
+      return "UCEError error occurs when execute, error_code=507054";
+    } else if (uce_error_type_ == UCEError::kCommOpRetryFailError) {
+      return "HCCEError error occurs when execute";
+    } else if (uce_error_type_ == UCEError::kNoneError) {
+      return "No uce error occurs.";
+    } else {
+      return "Unknown error occurs.";
+    }
+  }
+
+  const char *GetForceStopErrorMsg() const { return "ForceStopError error occurs when execute"; }
+
   void SaveConstants(const std::vector<KernelGraphPtr> &graphs);
   const ValuePtr &GetConstant(const AnfNodePtr &node);
   void Clear();
 
+  bool GetForceStopFlag() const { return force_stop_flag_; }
+  void SetForceStopFlag(bool val) { force_stop_flag_ = val; }
+
+  static uint64_t ExtractUceTime(const char *error_msg);
+  bool HasThrownError() const { return force_stop_flag_ || GetUceFlag() || is_reboot_node_; }
+
+  bool GetUceFlag() const { return uce_error_type_ != UCEError::kNoneError; }
+  bool GetHcceFlag() const { return uce_error_type_ == UCEError::kCommOpRetryFailError; }
+  void ClearUCEError() { uce_error_type_ = UCEError::kNoneError; }
+
+  void SetRebootNode(bool flag) { is_reboot_node_ = flag; }
+  bool IsRebootNode() const { return is_reboot_node_; }
+  void SetIsArf(bool flag) { is_arf_ = flag; }
+  bool IsArf() const { return is_arf_; }
+  void SetRebuildGroupFlag(bool flag) { rebuild_group_ = flag; }
+  bool GetRebuildGroupFlag() const { return rebuild_group_; }
+  bool GetRootinfoCleanFlag() const { return had_clean_; }
+  void SetRootinfoCleanFlag(bool flag) { had_clean_ = flag; }
+  void SetUceOccurTime(uint64_t time) { uce_occur_time_ = time; }
+  uint64_t GetUceOccurTime() { return uce_occur_time_; }
+
  private:
   // save constant values for uce scenario, for constant tensor device memory may be corrupted
   std::map<AnfNodePtr, ValuePtr> const_values_{};
+
+  bool force_stop_flag_{false};
+  bool is_reboot_node_{false};
+  bool is_arf_{false};
+  bool rebuild_group_{false};
+  bool had_clean_{false};
+  uint64_t uce_occur_time_{0};
+  UCEError uce_error_type_{UCEError::kNoneError};
 };
 
 // Parameter snapshot manager
