@@ -1661,6 +1661,8 @@ void KernelRunner::ProcessMultiStreamBeforeKernelLaunch(OpContext<KernelTensor> 
   *task_id_on_stream_ = task_id_on_stream;
 
   if (enable_input_optimize_ && insert_input_event_) {
+    MS_LOG(INFO) << "SF - InsertEventForInput for kernel " << kernel_->fullname_with_scope()
+                 << ", stream id : " << stream_id;
     InsertEventForInput(stream_id, device_contexts_[0]);
   }
 
@@ -1744,9 +1746,9 @@ void KernelRunner::ProcessMultiStreamBeforeKernelLaunch(OpContext<KernelTensor> 
       user_stream_id = memory_stream_id;
       memory_stream_id = stream_id;
       auto last_task_id_on_stream = multi_stream_controller->GetTaskIdOnStream(user_stream_id);
-      MS_LOG(DEBUG) << "Dispatch wait stream start, user_stream_id : " << user_stream_id
-                    << ", memory_stream_id : " << memory_stream_id
-                    << ", last_task_id_on_stream : " << last_task_id_on_stream << ".";
+      MS_LOG(INFO) << "SF - Dispatch wait stream start, user_stream_id : " << user_stream_id
+                   << ", memory_stream_id : " << memory_stream_id
+                   << ", last_task_id_on_stream : " << last_task_id_on_stream << ".";
       // Here, need get task id on stream from send node.
       (void)multi_stream_controller->WaitEvent(last_task_id_on_stream, user_stream_id, memory_stream_id);
     }

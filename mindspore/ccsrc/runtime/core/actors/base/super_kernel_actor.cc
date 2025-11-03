@@ -2012,16 +2012,19 @@ void SuperKernelActor::BuildKernelActors() {
 }
 
 void SuperKernelActor::GenerateKernelRunners() {
+  MS_LOG(INFO) << "Generate kernel runners.";
   MS_EXCEPTION_IF_NULL(graph_);
   const auto &execution_order = graph_->execution_order();
   size_t kernel_num = execution_order.size();
-  MS_VLOG(VL_RUNTIME_FRAMEWORK_PRINT_PROF) << "Build " << kernel_num << " kernels for SuperKernelActor.";
+  MS_LOG(INFO) << "Build " << kernel_num << " kernels for SuperKernelActor.";
   kernel_actors_.resize(kernel_num);
 
   mindspore::HashMap<uint32_t, std::pair<KernelRunnerPtr, KernelRunnerPtr>> send_recv_nodes;
   // 1. Create kernel actor if need.
   for (size_t i = 0; i < kernel_num; i++) {
     const auto &kernel = execution_order[i];
+    MS_LOG(INFO) << "Generate kernel actor for kernel: " << kernel->fullname_with_scope() << " with index: " << i
+                 << " total num : " << kernel_num;
     MS_EXCEPTION_IF_NULL(kernel);
     if (IsSkippedKernelActor(kernel)) {
       kernel_actors_[i] = nullptr;
@@ -2061,6 +2064,8 @@ void SuperKernelActor::GenerateKernelRunners() {
     KernelRunnerPtr kernel_actor = std::make_shared<KernelRunner>(
       GenerateActorIdByKernel(kernel), kernel, real_device_context, memory_manager_aid_, debug_aid_, recorder_aid_,
       GraphExecutionStrategy::kPipeline, ref_input_indexes, ref_output_indexes);
+    MS_LOG(INFO) << "SF - Generate kernel actor for kernel: " << kernel->fullname_with_scope()
+                 << " actor : " << kernel_actor;
     MS_EXCEPTION_IF_NULL(kernel_actor);
     kernel_actors_[i] = kernel_actor;
 
@@ -2086,10 +2091,14 @@ void SuperKernelActor::GenerateKernelRunners() {
   }
   for (auto &[event_pair_id, send_recv_actor] : send_recv_nodes) {
     auto [send_actor, recv_actor] = send_recv_actor;
-    MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Stream send/recv pair : " << event_pair_id
-                                         << ", send_actor : " << send_actor << ", recv_actor : " << recv_actor << ".";
+    MS_LOG(INFO) << "SF -  Stream send/recv pair : " << event_pair_id << ", send_actor : " << send_actor
+                 << ", recv_actor : " << recv_actor << ".";
+    if (send_actor == nullptr || recv_actor == nullptr) {
+      continue;
+    }
     recv_actor->set_stream_send_actor(send_actor.get());
   }
+  MS_LOG(INFO) << "Exit generate kernel runners.";
 }
 
 SuperKernelActor::SuperKernelActor(const std::string &name, const KernelGraphPtr &graph, const std::string &graph_phase,

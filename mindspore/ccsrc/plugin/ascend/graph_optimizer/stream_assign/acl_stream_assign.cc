@@ -1,3 +1,4 @@
+
 /**
  * Copyright 2023-2025 Huawei Technologies Co., Ltd
  *
@@ -15,6 +16,7 @@
  */
 #include "plugin/ascend/graph_optimizer/stream_assign/acl_stream_assign.h"
 #include <algorithm>
+#include <fstream>
 #include <unordered_set>
 #include <utility>
 #include <set>
@@ -33,6 +35,15 @@
 #include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/framework_ops.h"
+#include "utils/ms_utils.h"
+#include "include/common/debug/common.h"
+#include "utils/file_utils.h"
+#include "frontend/jit/ps/graph_circle_handler.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
+
+using mindspore::tensor::Tensor;
 
 namespace mindspore {
 namespace device {
@@ -104,6 +115,138 @@ void AssignStreamForMoveTo(const AnfNodePtr &node) {
   }
 }
 
+bool IsBwOp(CNodePtr cnode){
+  if (cnode->HasAttr("is_bp")){
+    MS_LOG(ERROR)<<"has is_bp";
+    if (GetValue<bool>(cnode->GetAttr("is_bp")) == true){
+      MS_LOG(ERROR)<<"has is_bp "<<GetValue<bool>(cnode->GetAttr("is_bp"));
+      return true;
+    }
+  }
+  return false;
+}
+
+bool IsValidNode(CNodePtr cur_node, CNodePtr next_node, std::unordered_set<CNodePtr> &visited){
+  bool flag = false;
+  if (next_node && visited.find(next_node) == visited.end()){
+    flag = true;
+  }
+  if (!IsBwOp(next_node)){
+    MS_LOG(ERROR) << "next node is not a bw op: "<<next_node->fullname_with_scope()<<next_node->DebugString();
+    return false;
+  }
+  MS_LOG(ERROR)<<"cur node is a valid node 1111111111"<<cur_node->fullname_with_scope();
+  if (next_node->fullname_with_scope().find("Depend")!=std::string::npos){
+    MS_LOG(ERROR)<<"IsValidNode 111111111111";
+    MS_LOG(ERROR)<<"IsValidNode next_node scope name: "<<next_node->fullname_with_scope()<<next_node->DebugString();
+    auto input1 = next_node->input(1);
+    MS_LOG(ERROR)<<"111111111111111111111";
+    MS_LOG(ERROR)<<"input1: "<<input1;
+    if (IsValueNode<Tensor>(input1)){
+      MS_LOG(ERROR)<<"input1 is a tensor node"<<input1;
+      return false;
+    }
+    auto input1_cnode = input1->cast<CNodePtr>();
+
+    MS_LOG(ERROR)<<"IsValidNode pre_node debug string: "<<input1_cnode->DebugString();
+    MS_LOG(ERROR)<<"IsValidNode pre_node scope name: "<<input1_cnode->fullname_with_scope();
+//    MS_LOG(ERROR)<<"IsValidNode pre_node debug string: "<<input1_cnode->DebugString();
+    if (input1->cast<CNodePtr>()->fullname_with_scope() != cur_node->fullname_with_scope()){
+      MS_LOG(ERROR)<<"IsValidNode 3333333333333333333333";
+      return false;
+    }
+  }
+  return flag;
+}
+
+void BFS(CNodePtr start, const NodeUsersMap node_users, int value){
+  std::vector<CNodePtr>stack;
+  stack.push_back(start);
+  std::unordered_set<CNodePtr> visited;
+  visited.insert(start);
+  auto prim = GetCNodePrimitive(start);
+  auto attrs = prim->attrs();
+  MS_LOG(ERROR)<<"---------------------";
+  for (auto i=attrs.begin();i!=attrs.end();i++){
+    MS_LOG(ERROR)<<i->first<<": "<<i->second;
+  }
+  MS_LOG(ERROR)<<"---------------------";
+  auto cnode_attrs = start->attrs();
+
+  MS_LOG(ERROR)<<"-------------------------------";
+  while (!stack.empty()){
+    CNodePtr current = stack.back();
+    stack.pop_back();
+    MS_LOG(ERROR)<<"000000000000here current node is: "<<current->DebugString();
+    if (IsPrimitiveCNode(current, prim::kPrimConcat)){
+      continue;
+    }
+    current->AddAttr("compute_stream", MakeValue<size_t>(value));
+    MS_LOG(ERROR)<<"11111111111111 SET COMPUTE STREAM"+std::to_string(value)+" For node: "+current->DebugString()<<current->fullname_with_scope();
+    for(auto &output: node_users.at(current)){
+      auto next_node = output.first->cast<CNodePtr>();
+      MS_LOG(ERROR)<<"22222222222222next node is here1 "<<next_node->DebugString()<<next_node->fullname_with_scope();
+
+      if (IsValidNode(current, next_node, visited)){
+        visited.insert(next_node);
+        stack.push_back(next_node);
+      }
+    }
+  }
+  MS_LOG(ERROR)<<"-------------------------------";
+}
+
+bool IsTargetBwNode(CNodePtr cnode, mindspore::HashMap<std::string, CNodePtr> &forward_nodes_map){
+  MS_LOG(ERROR)<<"start to check IsTrgetBwNode";
+  MS_LOG(ERROR)<<"CNODE:"<<cnode->fullname_with_scope()<<cnode->DebugString();
+  if (!IsPrimitiveCNode(cnode, prim::kPrimSplit)) return false;
+  if (cnode->HasPrimalAttr(kPrimalAttrForwardUniqueId)){
+    auto forward_node_unique_id = GetValue<std::string>(cnode->GetPrimalAttr(kPrimalAttrForwardUniqueId));
+    if (forward_nodes_map.find(forward_node_unique_id) != forward_nodes_map.end()){
+      return true;
+    }
+  }
+  return false;
+}
+
+auto const kEnableInterleave = "enable_interleave";
+FuncGraphManagerPtr GetManager(const FuncGraphPtr &cur_graph) {
+ auto mng = cur_graph->manager();
+ if (mng == nullptr) {
+   auto manager = MakeManager({cur_graph}, false);
+   MS_EXCEPTION_IF_NULL(manager);
+   manager->AddFuncGraph(cur_graph);
+   cur_graph->set_manager(manager);
+   mng = manager;
+ }
+ return mng;
+}
+void LabelStream(const FuncGraphPtr &cur_graph, mindspore::HashMap<std::string, CNodePtr> &forward_nodes_map) {
+  auto mng = GetManager(cur_graph);
+  auto &node_users = mng->node_users();
+
+  auto order_cnodes = cur_graph->GetOrderedCnodes();
+  CNodePtrList order_cnode_list(order_cnodes.cbegin(), order_cnodes.cend());
+  for (size_t idx=0; idx < order_cnode_list.size();idx++){
+    auto cnode = order_cnode_list[idx];
+    auto prim = common::AnfAlgo::GetCNodePrimitive(cnode);
+    if (prim->HasAttr(kEnableInterleave)) {
+      auto node_unique_id = GetValue<std::string>(cnode->GetPrimalAttr(kPrimalAttrUniqueId));
+      forward_nodes_map[node_unique_id] = cnode;
+    }
+
+    if (IsTargetBwNode(cnode, forward_nodes_map)){
+      auto concat_outputs = node_users.at(cnode);
+      if (concat_outputs.size()!=2) throw "output should be 2 bug got " + concat_outputs.size();
+      int value = 1;
+      for (auto output:concat_outputs) {
+        MS_LOG(ERROR)<<"output node is: "<<output.first->cast<CNodePtr>()->fullname_with_scope();
+        BFS(output.first->cast<CNodePtr>(), node_users, value);
+        value++;
+      }
+    }
+  }
+}
 void AddStreamIdByGroup(const AnfNodePtr &node, DeviceResManager *device_res_manager) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
@@ -114,8 +257,41 @@ void AddStreamIdByGroup(const AnfNodePtr &node, DeviceResManager *device_res_man
     if (IsPrimitiveCNode(node, prim::kPrimMoveTo) || IsPrimitiveCNode(node, prim::kPrimMoveAssign)) {
       AssignStreamForMoveTo(node);
     } else {
-      AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
-      common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
+//      AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
+//      common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
+      bool flag = false;
+      auto stream = kDefaultStreamIndex;
+
+      auto prim = GetCNodePrimitive(cnode);
+      auto attrs = prim->attrs();
+//      for (auto pair:attrs){
+//        if (pair.first == "compute_stream"){
+//          flag = true;
+//          if (GetValue<int64_t>(pair.second)==1){
+//            stream = kCubeStreamIndex;
+//          }else{
+//            stream = kCube2StreamIndex;
+//          }
+//          MS_LOG(ERROR)<<"444444444444444 CNODE: "<<stream;
+//          break;
+//        }
+//      }
+      if (cnode->HasAttr("compute_stream")){
+        flag = true;
+        if (GetValue<uint64_t>(cnode->GetAttr("compute_stream") == 1)){
+          stream = kCubeStreamIndex;
+        }else{
+          stream = kCube2StreamIndex;
+          }
+      }
+      if (common::GetEnv("MS_ENABLE_CUBE_VECTOR_PARALLEL") == "1" && flag){
+        AnfAlgo::SetStreamId(stream, node.get());
+        common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(stream), node);
+        MS_LOG(ERROR)<<"set stream id for node: "<<node->fullname_with_scope()<<stream;
+      }else{
+        AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
+        common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
+      }
     }
   } else if (common::AnfAlgo::IsLcclCommunicationOp(cnode)) {
     AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
@@ -151,6 +327,10 @@ void AclStreamAssign::AssignStream(
   const std::vector<std::pair<CNodePtr, std::tuple<char, size_t, size_t, size_t>>> &mock_exec_order,
   DeviceResManager *device_res_manager) {
   auto kernels = kernel_graph->execution_order();
+  mindspore::HashMap<std::string, CNodePtr> forward_nodes_map;
+  mindspore::HashMap<std::string, CNodePtr> grad_forward_nodes_map;
+  LabelStream(kernel_graph->cast<FuncGraphPtr>(), forward_nodes_map);
+  DumpIR("111111exe", kernel_graph->cast<KernelGraphPtr>());
   if (kernels.empty()) {
     return;
   }
@@ -295,6 +475,9 @@ void AclStreamAssign::AddBoundarySendRecvKernel(const NotNull<KernelGraphPtr> &k
                                                 uint32_t wait_stream_id, std::vector<CNodePtr> *exec_order,
                                                 std::map<size_t, std::set<size_t>> *no_event_streams,
                                                 CNodePtr pre_cnode, CNodePtr next_cnode) {
+  MS_LOG(INFO) << "Add boundary send recv kernel for stream " << record_stream_id << " to " << wait_stream_id
+               << ", prev node : " << (pre_cnode == nullptr ? "null" : pre_cnode->fullname_with_scope())
+               << ", next node : " << (next_cnode == nullptr ? "null" : next_cnode->fullname_with_scope());
   auto &resource_manager = AscendStreamMng::GetInstance();
   uint32_t event_id = resource_manager.ApplyNewEvent();
   auto event = resource_manager.ApplyRtEvent();
@@ -406,6 +589,231 @@ void AclStreamAssign::ProcessSideEffect(const NotNull<KernelGraphPtr> &kernel_gr
   }
 }
 
+namespace {
+std::string GeneratePath(size_t rank_id, const std::string &file_name, const std::string &suffix) {
+  auto path = "./rank_" + std::to_string(rank_id) + "/";
+
+  if (!file_name.empty()) {
+    path += file_name;
+  }
+  if (!suffix.empty()) {
+    path += "." + suffix;
+  }
+
+  auto file_path_opt = Common::CreatePrefixPath(path);
+  if (!file_path_opt.has_value()) {
+    MS_LOG(WARNING) << "Generate path for rank id : " << rank_id << ", file_name : " << file_name
+                    << ", suffix : " << suffix << "failed.";
+    return "";
+  }
+  ChangeFileMode(path, S_IWUSR | S_IRUSR);
+  return path;
+}
+
+inline bool IsRecordNode(const CNodePtr &node) { return IsPrimitiveCNode(node, prim::kPrimStreamSend); }
+
+inline bool IsWaitNode(const CNodePtr &node) { return IsPrimitiveCNode(node, prim::kPrimStreamRecv); }
+
+inline bool IsStreamNode(const CNodePtr &node) { return IsRecordNode(node) || IsWaitNode(node); }
+
+void DumpExecutionOrder(const std::string &file_name, const std::vector<CNodePtr> &exec_order) {
+  auto ms_context = MsContext::GetInstance();
+  auto rank_id = ms_context->get_param<int>(MS_CTX_DEVICE_ID);
+
+  std::stringstream ss;
+  ss << "node size : " << exec_order.size() << "\n";
+  for (auto node : exec_order) {
+    ss << node->fullname_with_scope() << ", stream id : " << AnfAlgo::GetStreamId(node);
+    if (IsStreamNode(node)) {
+      auto event_id = common::AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrEventId);
+      auto generate_id = common::AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrRecordWaitEventStreamPairId);
+      ss << ", event_id : " << event_id << ", generate_id : " << generate_id;
+    }
+    ss << "\n";
+  }
+
+  auto file_path = GeneratePath(rank_id, file_name, "txt");
+  std::ofstream file_stream(file_path);
+  file_stream << ss.str();
+  file_stream.close();
+}
+
+struct EventStreamInfo {
+  EventStreamInfo(aclrtEvent event, uint32_t stream_id, uint32_t event_id, uint32_t generate_id)
+      : event_(event), stream_id_(stream_id), event_id_(event_id), generate_id_(generate_id) {}
+
+  EventStreamInfo(CNodePtr node) {
+    event_ = reinterpret_cast<aclrtEvent>(common::AnfAlgo::GetNodeAttr<uintptr_t>(node, kAttrRecordEvent));
+    stream_id_ = AnfAlgo::GetStreamId(node);
+    event_id_ = common::AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrEventId);
+    generate_id_ = common::AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrRecordWaitEventStreamPairId);
+  }
+  EventStreamInfo() = default;
+
+  EventStreamInfo(const EventStreamInfo &) = default;
+  EventStreamInfo(EventStreamInfo &&) = default;
+  ~EventStreamInfo() = default;
+
+  EventStreamInfo &operator=(const EventStreamInfo &) = default;
+  EventStreamInfo &operator=(EventStreamInfo &&) = default;
+
+  std::string ToString() {
+    std::stringstream ss;
+    ss << "event : " << event_ << ", stream_id : " << stream_id_ << ", event_id : " << event_id_
+       << ", generate_id : " << generate_id_;
+    return ss.str();
+  }
+
+  aclrtEvent event_;
+  uint32_t stream_id_;
+  uint32_t event_id_;
+  uint32_t generate_id_;
+};
+
+struct StreamNodeOptimizer {
+  StreamNodeOptimizer(const std::string &name) : name_(name) {}
+  const std::string name_;
+  std::vector<CNodePtr> operator()(const std::vector<CNodePtr> &exec_order) {
+    DumpExecutionOrder(name_ + "_before_optimized", exec_order);
+
+    std::vector<CNodePtr> ans;
+    std::map<aclrtEvent, EventStreamInfo> merged_events;
+    for (size_t i = 0, end = exec_order.size(); i < end;) {
+      if (!IsStreamNode(exec_order[i])) {
+        (void)ans.push_back(exec_order[i++]);
+        continue;
+      }
+      // locate range info
+      size_t range_start = i;
+      size_t range_end = i;
+      while (range_end < end && IsStreamNode(exec_order[range_end])) {
+        range_end++;
+      }
+      i = range_end;
+      MS_LOG(INFO) << "\tRange[" << range_start << "-" << range_end << "]";
+      // extract stream id record/wait events
+      const auto &[stream_id_record_nodes, stream_ids_wait_nodes] = PrepareRange(exec_order, range_start, range_end);
+      // merge record events
+      for (auto &[stream_id, record_nodes] : stream_id_record_nodes) {
+        auto merge_record_node = *record_nodes.begin();
+        auto event_id = common::AnfAlgo::GetNodeAttr<uint32_t>(merge_record_node, kAttrEventId);
+        MS_LOG(INFO) << "\tMerge record events for stream id : " << stream_id
+                     << ", merged record node : " << merge_record_node->fullname_with_scope()
+                     << ", event id : " << event_id;
+        ans.emplace_back(merge_record_node);
+        for (auto &record_node : record_nodes) {
+          auto record_event =
+            reinterpret_cast<aclrtEvent>(common::AnfAlgo::GetNodeAttr<uintptr_t>(record_node, kAttrRecordEvent));
+          merged_events.emplace(record_event, EventStreamInfo(merge_record_node));
+          MS_LOG(INFO) << "\t\t merge record node : " << record_node->fullname_with_scope() << " - "
+                       << merged_events[record_event].ToString();
+        }
+      }
+      // merge wait events
+      for (auto &[stream_ids, wait_nodes] : stream_ids_wait_nodes) {
+        MS_LOG(INFO) << "\tMerge wait events for stream : " << (uint32_t)stream_ids << "-"
+                     << (uint32_t)(stream_ids >> 32);
+        // Get max wait node
+        uint32_t max_event_id = 0;
+        CNodePtr max_wait_node = nullptr;
+        for (auto &wait_node : wait_nodes) {
+          auto event_id = common::AnfAlgo::GetNodeAttr<uint32_t>(wait_node, kAttrEventId);
+          if (event_id >= max_event_id) {
+            max_event_id = event_id;
+            max_wait_node = wait_node;
+          }
+        }
+        auto wait_event =
+          reinterpret_cast<aclrtEvent>(common::AnfAlgo::GetNodeAttr<uintptr_t>(max_wait_node, kAttrWaitEvent));
+        auto [event, stream_id, event_id, generate_id] = merged_events[wait_event];
+        if (wait_event != event) {
+          MS_LOG(ERROR) << "wait event is not equal to event, wait event : " << wait_event << ", event : " << event;
+        } else {
+          MS_LOG(INFO) << "\t\tAdd wait node : " << max_wait_node->fullname_with_scope()
+                       << " - stream id : " << stream_id << ", event id : " << event_id
+                       << ", generate id : " << generate_id;
+        }
+        common::AnfAlgo::SetNodeAttr(kAttrRecordEvent, MakeValue(reinterpret_cast<uintptr_t>(wait_event)),
+                                     max_wait_node);
+        common::AnfAlgo::SetNodeAttr(kAttrEventId, MakeValue(event_id), max_wait_node);
+        common::AnfAlgo::SetNodeAttr(kAttrRecordWaitEventStreamPairId, MakeValue(generate_id), max_wait_node);
+        ans.emplace_back(max_wait_node);
+      }
+    }
+
+    ans = RemoveUnpairedNodes(ans);
+    // clear resource, todo
+    for (const auto [origin, event_stream_info] : merged_events) {
+      if (origin == event_stream_info.event_) {
+        MS_LOG(ERROR) << "SF - skip event " << origin;
+        continue;
+      }
+      MS_LOG(ERROR) << "SF - destroy event " << origin;
+    }
+
+    DumpExecutionOrder(name_ + "_after_optimized", ans);
+    return ans;
+  }
+
+  std::pair<std::map<uint32_t, std::set<CNodePtr>>, std::map<int64_t, std::set<CNodePtr>>> PrepareRange(
+    const std::vector<CNodePtr> &exec_order, size_t start, size_t end) {
+    std::map<uint32_t, std::set<CNodePtr>> stream_id_record_nodes;
+    std::map<int64_t, std::set<CNodePtr>> stream_ids_wait_nodes;
+    for (size_t i = start; i < end; i++) {
+      auto node = exec_order[i];
+      auto stream_id = AnfAlgo::GetStreamId(node);
+      MS_LOG(INFO) << "\t\tPreprocess node : " << node->fullname_with_scope() << ", stream id : " << stream_id;
+      if (IsRecordNode(node)) {
+        stream_id_record_nodes[stream_id].insert(node);
+      } else {
+        auto record_stream_id = common::AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrRecordEventStream);
+        int64_t stream_ids = (int64_t)record_stream_id | (int64_t)stream_id << 32;
+        stream_ids_wait_nodes[stream_ids].insert(node);
+      }
+    }
+    return {stream_id_record_nodes, stream_ids_wait_nodes};
+  }
+
+  std::vector<CNodePtr> RemoveUnpairedNodes(std::vector<CNodePtr> exec_order) {
+    // remove unpaired records. 0 -> 1-2,1-3
+    std::map<uint32_t, size_t> paired_records;
+    for (auto node : exec_order) {
+      if (IsRecordNode(node)) {
+        auto event_id = common::AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrEventId);
+        MS_LOG(INFO) << "event id " << event_id << " for record node : " << node->fullname_with_scope();
+        auto pair_info = paired_records[event_id];
+        pair_info |= 1;
+        paired_records[event_id] = pair_info;
+      } else if (IsWaitNode(node)) {
+        auto event_id = common::AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrEventId);
+        MS_LOG(INFO) << "event id " << event_id << " for wait node : " << node->fullname_with_scope();
+        auto pair_info = paired_records[event_id];
+        pair_info |= 2;
+        paired_records[event_id] = pair_info;
+      }
+    }
+
+    size_t unpaired_record_count = 0;
+    std::vector<CNodePtr> remove_unpaired_ans;
+    remove_unpaired_ans.reserve(exec_order.size());
+    for (auto node : exec_order) {
+      if (IsStreamNode(node)) {
+        auto event_id = common::AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrEventId);
+        auto pair_info = paired_records[event_id];
+        if (pair_info != 3) {
+          unpaired_record_count++;
+          MS_LOG(INFO) << "remove node : " << node->fullname_with_scope() << ", event id : " << event_id;
+          continue;
+        }
+      }
+      remove_unpaired_ans.emplace_back(node);
+    }
+    MS_LOG(INFO) << "Unpaired record count : " << unpaired_record_count;
+    return remove_unpaired_ans;
+  }
+};
+}  // namespace
+
 void AclStreamAssign::UpdateEventsToExecutionOrder(
   const NotNull<KernelGraphPtr> &kernel_graph,
   const mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> &send_after_node,
@@ -438,16 +846,18 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
     }
     auto process_stream_id = AnfAlgo::GetStreamId(kernel);
     if (process_stream_id != kDefaultStreamIndex) {
-      AddBoundarySendRecvKernel(kernel_graph, kDefaultStreamIndex, process_stream_id, &new_exec_orders,
-                                &no_event_streams, last_kernel, kernel);
+      static bool remove_boundary_send_recv_kernel = common::GetEnv("MS_REMOVE_EVENT") == "1";
+      if (!remove_boundary_send_recv_kernel) {
+        AddBoundarySendRecvKernel(kernel_graph, kDefaultStreamIndex, process_stream_id, &new_exec_orders,
+                                  &no_event_streams, last_kernel, kernel);
+      } else {
+        MS_LOG(WARNING) << "Skip boundary send recv kernel main stream";
+      }
       auto it = producer_streams.find(kernel);
       if (it != producer_streams.end()) {
         for (auto record_stream_id : it->second) {
-          if (record_stream_id == kDefaultStreamIndex) {
-            continue;
-          }
           AddBoundarySendRecvKernel(kernel_graph, record_stream_id, process_stream_id, &new_exec_orders,
-                                    &no_event_streams, last_kernel, kernel);
+                                    &no_event_streams);
         }
       }
     }
@@ -486,7 +896,16 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
   for (const auto &stream : streams_set) {
     AddBoundarySendRecvKernel(kernel_graph, stream, kDefaultStreamIndex, &new_exec_orders, &no_event_streams);
   }
-  kernel_graph->set_execution_order(new_exec_orders);
+  static bool optimize_exec_order = common::GetEnv("MS_OPTIMIZE_EXEC_ORDER") == "1";
+  if (optimize_exec_order) {
+    // Optimize exec order
+    StreamNodeOptimizer stream_node_optimizer(kernel_graph->ToString());
+    const auto &optimized_exec_order = stream_node_optimizer(new_exec_orders);
+    kernel_graph->set_execution_order(optimized_exec_order);
+  } else {
+    MS_LOG(WARNING) << "Skip optimize exec order";
+    kernel_graph->set_execution_order(new_exec_orders);
+  }
   MS_LOG(DEBUG) << "Finish UpdateEventsToExecutionOrder.";
 }
 
@@ -520,6 +939,8 @@ void AclStreamAssign::ProcessStreamForInputs(const NotNull<KernelGraphPtr> &kern
       continue;
     }
     (*producer_streams)[kernel].insert(input_exec.second->stream_id);
+    MS_LOG(INFO) << "InsertEventsForInputs kernel name: " << kernel->fullname_with_scope()
+                 << ", stream id : " << input_exec.second->stream_id;
   }
 }
 
@@ -529,6 +950,7 @@ void AclStreamAssign::InsertEventsForOutputs(const NotNull<KernelGraphPtr> &kern
                                              mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv) {
   MS_EXCEPTION_IF_NULL(io_exec_info);
   auto process_stream_id = AnfAlgo::GetStreamId(kernel);
+  MS_LOG(INFO) << "InsertEventsForOutputs kernel name: " << kernel->fullname_with_scope();
   auto output_exec_info_list = io_exec_info->outputs;
   mindspore::HashMap<uint32_t, NodeExecInfoPtr> stream_min_exec_node_map;
   for (auto &output : output_exec_info_list) {
@@ -548,6 +970,8 @@ void AclStreamAssign::InsertEventsForOutputs(const NotNull<KernelGraphPtr> &kern
   for (auto output_exec : stream_min_exec_node_map) {
     MS_EXCEPTION_IF_NULL(output_exec.second);
     if (output_exec.second->stream_id == process_stream_id) {
+      MS_LOG(INFO) << "skip process_stream_id " << process_stream_id
+                   << " output stream id: " << output_exec.second->stream_id;
       continue;
     }
     InsertEvents(kernel_graph, kernel, kernel, kernel_send, kernel_recv, output_exec.second->node);
@@ -589,6 +1013,8 @@ void AclStreamAssign::InsertEvents(const NotNull<KernelGraphPtr> &kernel_graph, 
                                    mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_send,
                                    mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv,
                                    const AnfNodePtr &node_after_recv) {
+  MS_LOG(INFO) << "InsertEvents kernel name: " << parallel_cnode->fullname_with_scope()
+               << ", next node : " << (node_after_recv == nullptr ? "null" : node_after_recv->fullname_with_scope());
   MS_EXCEPTION_IF_NULL(kernel_send);
   MS_EXCEPTION_IF_NULL(kernel_recv);
   AscendStreamMng &resource_manager = AscendStreamMng::GetInstance();

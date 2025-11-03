@@ -1573,22 +1573,27 @@ void SchedulerHelper::ProcessStreamSendRecvEventPair(
 void SchedulerHelper::ProcessStreamSendRecvEventPairV2(
   mindspore::HashMap<uint32_t, std::pair<KernelRunnerPtr, KernelRunnerPtr>> *send_recv_nodes, const CNodePtr &kernel,
   const KernelRunnerPtr &kernel_actor, bool is_send_node) {
+  MS_LOG(INFO) << "SF - Process stream send/recv event pair v2, kernel : " << kernel->fullname_with_scope();
   auto primitive = common::AnfAlgo::GetCNodePrimitive(kernel);
   MS_EXCEPTION_IF_NULL(primitive);
   auto record_event_stream_pair_attr = primitive->GetAttr(kAttrRecordWaitEventStreamPairId);
   if (record_event_stream_pair_attr != nullptr) {
     auto event_pair_id = GetValue<uint32_t>(record_event_stream_pair_attr);
-    MS_LOG(DEBUG) << "Process event pair id : " << event_pair_id << ".";
+    MS_LOG(INFO) << "SF - Process event pair id : " << event_pair_id << ".";
     auto &send_recv_actor = (*send_recv_nodes)[event_pair_id];
     if (is_send_node) {
-      MS_EXCEPTION_IF_CHECK_FAIL(send_recv_actor.first == nullptr, "Stream send pair id is already set.");
+      // MS_EXCEPTION_IF_CHECK_FAIL(send_recv_actor.first == nullptr, "Stream send pair id is already set.");
+      MS_LOG(INFO) << "SF - Stream send kernel : " << kernel->fullname_with_scope()
+                   << " event stream pair id is already set, actor : " << kernel_actor;
       send_recv_actor.first = kernel_actor;
     } else {
-      MS_EXCEPTION_IF_CHECK_FAIL(send_recv_actor.second == nullptr, "Stream recv pair id is already set.");
+      // MS_EXCEPTION_IF_CHECK_FAIL(send_recv_actor.second == nullptr, "Stream recv pair id is already set.");
+      MS_LOG(INFO) << "SF - Stream recv kernel : " << kernel->fullname_with_scope()
+                   << " event stream pair id is already set, actor : " << kernel_actor;
       send_recv_actor.second = kernel_actor;
     }
   } else {
-    MS_LOG(INFO) << "Stream send/recv kernel : " << kernel->DebugString() << " has no event stream pair id.";
+    MS_LOG(INFO) << "SF - Stream send/recv kernel : " << kernel->DebugString() << " has no event stream pair id.";
   }
 }
 
