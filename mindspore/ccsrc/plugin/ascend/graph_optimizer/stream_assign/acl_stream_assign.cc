@@ -1,3 +1,4 @@
+
 /**
  * Copyright 2023-2025 Huawei Technologies Co., Ltd
  *
@@ -33,6 +34,8 @@
 #include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/framework_ops.h"
+#include "utils/ms_utils.h"
+#include "include/common/debug/common.h"
 
 namespace mindspore {
 namespace device {
@@ -144,6 +147,177 @@ void AddStreamIdByGroup(const AnfNodePtr &node, DeviceResManager *device_res_man
     }
   }
 }
+
+inline bool IsRecordNode(const CNodePtr &node) { return IsPrimitiveCNode(node, prim::kPrimStreamSend); }
+
+inline bool IsWaitNode(const CNodePtr &node) { return IsPrimitiveCNode(node, prim::kPrimStreamRecv); }
+
+inline bool IsStreamNode(const CNodePtr &node) { return IsRecordNode(node) || IsWaitNode(node); }
+
+template <typename T>
+struct ListNode {
+  T data_;
+  ListNode *prev_;
+  ListNode *next_;
+
+  template <typename... Args>
+  explicit ListNode(Args &&...args) : data_(std::forward<Args>(args)...), prev_(nullptr), next_(nullptr) {}
+
+  void Link(ListNode *prev, ListNode *next) {
+    if (prev != nullptr) {
+      prev->next_ = this;
+    }
+    prev_ = prev;
+    if (next != nullptr) {
+      next->prev_ = this;
+    }
+    next_ = next;
+  }
+};
+
+struct Range {
+  std::set<std::pair<size_t, size_t>> intervals_;
+
+  void Mark(size_t start, size_t end) {
+    if (start > end) {
+      return;
+    }
+
+    auto new_interval = std::make_pair(start, end);
+    auto it = intervals_.lower_bound(new_interval);
+    size_t new_start = start;
+    size_t new_end = end;
+    if (it != intervals_.begin()) {
+      --it;
+      if (it->second < start) {
+        ++it;
+      }
+    }
+    while (it != intervals_.end() && it->first <= new_end) {
+      new_start = std::min(new_start, it->first);
+      new_end = std::max(new_end, it->second);
+      it = intervals_.erase(it);
+    }
+
+    intervals_.insert(it, std::make_pair(new_start, new_end));
+  }
+
+  bool Query(size_t index) const {
+    if (intervals_.empty()) {
+      return false;
+    }
+
+    auto it = intervals_.lower_bound(std::make_pair(index, index));
+    if (it != intervals_.end()) {
+      if (it->first <= index && index <= it->second) {
+        return true;
+      }
+    }
+    if (it != intervals_.begin()) {
+      --it;
+      if (it->first <= index && index <= it->second) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+};
+
+struct StreamExecutionOptimizer {
+  const std::string name_;
+
+  StreamExecutionOptimizer(const std::string &name) : name_(name) {}
+
+  std::vector<CNodePtr> operator()(const std::vector<CNodePtr> &exec_order) {
+    if (exec_order.size() < 2) {
+      return exec_order;
+    }
+
+    std::map<CNodePtr, size_t> exec_order_map;
+    Range unremovable_ranges;
+    for (size_t i = 0; i < exec_order.size(); i++) {
+      exec_order_map[exec_order[i]] = i;
+      bool has_side_effect = false;
+      auto input_tensor_num = common::AnfAlgo::GetInputTensorNum(exec_order[i]);
+      size_t side_effect_index = 0;
+      for (size_t i = 0; i < input_tensor_num; i++) {
+        auto input_node = exec_order[i]->input(i + 1);
+        MS_EXCEPTION_IF_NULL(input_node);
+        if (HasAbstractMonad(input_node)) {
+          has_side_effect = true;
+          side_effect_index = std::max(side_effect_index, exec_order_map[input_node]);
+          continue;
+        }
+      }
+      if (has_side_effect) {
+        unremovable_ranges.Mark(side_effect_index, i);
+      }
+    }
+
+    std::map<CNodePtr, ListNode<CNodePtr> *> node_list_map;
+    ListNode<CNodePtr> dummy_head(nullptr);
+    ListNode<CNodePtr> *cur = &dummy_head;
+    for (size_t i = 0, end = exec_order.size(); i != end; i++) {
+      auto node = exec_order[i];
+      MS_LOG(INFO) << "Process node : " << node->fullname_with_scope();
+      auto list_node = new ListNode<CNodePtr>(node);
+      node_list_map[node] = list_node;
+      auto stream_id = AnfAlgo::GetStreamId(node);
+      if (unremovable_ranges.Query(i) || stream_id == kDefaultStreamIndex) {
+        list_node->Link(cur, nullptr);
+        cur = list_node;
+        continue;
+      }
+
+      auto inputs = node->inputs();
+      CNodePtr candidate = nullptr;
+      for (size_t j = 0; j < inputs.size(); j++) {
+        auto input_node = common::AnfAlgo::VisitKernelWithReturnType(inputs[j], 0).first;
+        MS_EXCEPTION_IF_NULL(input_node);
+        if (!AnfUtils::IsRealCNodeKernel(input_node)) {
+          continue;
+        }
+        auto input_cnode = input_node->cast<CNodePtr>();
+        MS_LOG(INFO) << "Input node : " << input_node->fullname_with_scope()
+                     << ", exec order : " << exec_order_map[input_cnode];
+        if (candidate == nullptr) {
+          candidate = input_cnode;
+          continue;
+        }
+        MS_LOG(INFO) << "Candidate node : " << candidate->fullname_with_scope()
+                     << ", exec order : " << exec_order_map[candidate];
+        if (exec_order_map[candidate] < exec_order_map[input_cnode]) {
+          candidate = input_cnode;
+        }
+      }
+      MS_LOG(INFO) << "Candidate : " << candidate;
+      if (candidate == nullptr) {
+        list_node->Link(cur, nullptr);
+        cur = list_node;
+        continue;
+      }
+
+      auto target_list_node = node_list_map[candidate];
+      MS_LOG(INFO) << "Candidate node : " << candidate->fullname_with_scope()
+                   << ", exec order : " << exec_order_map[candidate];
+      list_node->Link(target_list_node, target_list_node->next_);
+      if (target_list_node == cur) {
+        cur = list_node;
+      }
+      MS_LOG(INFO) << "List_node " << list_node->data_->fullname_with_scope();
+    }
+
+    std::vector<CNodePtr> ans;
+    for (auto node = dummy_head.next_; node != nullptr;) {
+      ans.push_back(node->data_);
+      auto next = node->next_;
+      delete node;
+      node = next;
+    }
+    return ans;
+  }
+};
 }  // namespace
 
 void AclStreamAssign::AssignStream(
@@ -406,6 +580,337 @@ void AclStreamAssign::ProcessSideEffect(const NotNull<KernelGraphPtr> &kernel_gr
   }
 }
 
+namespace {
+struct EventStreamInfo {
+  EventStreamInfo(aclrtEvent event, uint32_t stream_id, uint32_t event_id, uint32_t generate_id)
+      : event_(event), stream_id_(stream_id), event_id_(event_id), generate_id_(generate_id) {}
+
+  EventStreamInfo(CNodePtr node) {
+    event_ = reinterpret_cast<aclrtEvent>(common::AnfAlgo::GetNodeAttr<uintptr_t>(node, kAttrRecordEvent));
+    stream_id_ = AnfAlgo::GetStreamId(node);
+    event_id_ = common::AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrEventId);
+    generate_id_ = common::AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrRecordWaitEventStreamPairId);
+  }
+  EventStreamInfo() = default;
+
+  EventStreamInfo(const EventStreamInfo &) = default;
+  EventStreamInfo(EventStreamInfo &&) = default;
+  ~EventStreamInfo() = default;
+
+  EventStreamInfo &operator=(const EventStreamInfo &) = default;
+  EventStreamInfo &operator=(EventStreamInfo &&) = default;
+
+  std::string ToString() {
+    std::stringstream ss;
+    ss << "event : " << event_ << ", stream_id : " << stream_id_ << ", event_id : " << event_id_
+       << ", generate_id : " << generate_id_;
+    return ss.str();
+  }
+
+  aclrtEvent event_;
+  uint32_t stream_id_;
+  uint32_t event_id_;
+  uint32_t generate_id_;
+};
+
+template <typename T>
+class LinearMatrix {
+ private:
+  const size_t rows_;
+  const size_t cols_;
+  std::unique_ptr<T[]> data_;
+
+  class RowHelper {
+   private:
+    T *row_data_;
+    const size_t cols_;
+
+   public:
+    RowHelper(T *row_data, size_t cols) : row_data_(row_data), cols_(cols) {}
+
+    T &operator[](size_t col) {
+      if (col >= cols_) {
+        throw std::out_of_range("Column index out of range");
+      }
+      return row_data_[col];
+    }
+
+    const T &operator[](size_t col) const {
+      if (col >= cols_) {
+        throw std::out_of_range("Column index out of range");
+      }
+      return row_data_[col];
+    }
+  };
+
+  class ConstRowHelper {
+   private:
+    const T *row_data_;
+    const size_t cols_;
+
+   public:
+    ConstRowHelper(const T *row_data, size_t cols) : row_data_(row_data), cols_(cols) {}
+
+    const T &operator[](size_t col) const {
+      if (col >= cols_) {
+        throw std::out_of_range("Column index out of range");
+      }
+      return row_data_[col];
+    }
+  };
+
+ public:
+  LinearMatrix(const size_t rows, const size_t cols, const T &init_value)
+      : rows_(rows), cols_(cols), data_(std::make_unique<T[]>(rows * cols)) {
+    std::fill_n(data_.get(), rows_ * cols_, init_value);
+  }
+
+  LinearMatrix(const LinearMatrix &) = delete;
+  LinearMatrix &operator=(const LinearMatrix &) = delete;
+
+  LinearMatrix(LinearMatrix &&) = default;
+  LinearMatrix &operator=(LinearMatrix &&) = default;
+
+  RowHelper operator[](size_t row) {
+    if (row >= rows_) {
+      throw std::out_of_range("Row index out of range");
+    }
+    return RowHelper(&data_[row * cols_], cols_);
+  }
+
+  ConstRowHelper operator[](size_t row) const {
+    if (row >= rows_) {
+      throw std::out_of_range("Row index out of range");
+    }
+    return ConstRowHelper(&data_[row * cols_], cols_);
+  }
+
+  void SetRow(size_t row, const T data) {
+    if (row >= rows_) {
+      throw std::out_of_range("Row index out of range");
+    }
+    std::fill_n(&data_[row * cols_], cols_, data);
+  }
+
+  size_t rows() const { return rows_; }
+  size_t cols() const { return cols_; }
+
+  std::string ToString() const {
+    std::stringstream ss("\n");
+    for (size_t i = 0; i < rows_; i++) {
+      for (size_t j = 0; j < cols_; j++) {
+        ss << std::to_string(data_[i * cols_ + j]) + "\t";
+      }
+      ss << "\n";
+    }
+    return ss.str();
+  }
+};
+
+struct StreamNodeOptimizer {
+  const std::string name_;
+
+  StreamNodeOptimizer(const std::string &name) : name_(name) {}
+
+  std::vector<CNodePtr> operator()(const std::vector<CNodePtr> &exec_order) {
+    std::vector<CNodePtr> ans;
+    std::map<aclrtEvent, EventStreamInfo> merged_events;
+    for (size_t i = 0, end = exec_order.size(); i < end;) {
+      if (!IsStreamNode(exec_order[i])) {
+        (void)ans.push_back(exec_order[i++]);
+        continue;
+      }
+      // locate range info
+      size_t range_start = i;
+      size_t range_end = i;
+      while (range_end < end && IsStreamNode(exec_order[range_end])) {
+        range_end++;
+      }
+      i = range_end;
+      MS_LOG(INFO) << "\tRange[" << range_start << "-" << range_end << "]";
+      // extract stream id record/wait events
+      const auto &[stream_id_record_nodes, stream_ids_wait_nodes] = PrepareRange(exec_order, range_start, range_end);
+      // merge record events
+      for (auto &[stream_id, record_nodes] : stream_id_record_nodes) {
+        auto merge_record_node = *record_nodes.begin();
+        auto event_id = common::AnfAlgo::GetNodeAttr<uint32_t>(merge_record_node, kAttrEventId);
+        MS_LOG(INFO) << "\tMerge record events for stream id : " << stream_id
+                     << ", merged record node : " << merge_record_node->fullname_with_scope()
+                     << ", event id : " << event_id;
+        ans.emplace_back(merge_record_node);
+        for (auto &record_node : record_nodes) {
+          auto record_event =
+            reinterpret_cast<aclrtEvent>(common::AnfAlgo::GetNodeAttr<uintptr_t>(record_node, kAttrRecordEvent));
+          merged_events.emplace(record_event, EventStreamInfo(merge_record_node));
+          MS_LOG(INFO) << "\t\t merge record node : " << record_node->fullname_with_scope()
+                       << ", record event : " << record_event << " - " << merged_events[record_event].ToString();
+        }
+      }
+      // merge wait events
+      for (auto &[stream_ids, wait_nodes] : stream_ids_wait_nodes) {
+        MS_LOG(INFO) << "\tMerge wait events for stream : " << (uint32_t)stream_ids << "-"
+                     << (uint32_t)(stream_ids >> 32);
+        // Get max wait node
+        uint32_t max_event_id = 0;
+        CNodePtr max_wait_node = nullptr;
+        for (auto &wait_node : wait_nodes) {
+          auto event_id = common::AnfAlgo::GetNodeAttr<uint32_t>(wait_node, kAttrEventId);
+          if (event_id >= max_event_id) {
+            max_event_id = event_id;
+            max_wait_node = wait_node;
+          }
+        }
+        auto wait_event =
+          reinterpret_cast<aclrtEvent>(common::AnfAlgo::GetNodeAttr<uintptr_t>(max_wait_node, kAttrWaitEvent));
+        auto [event, stream_id, event_id, generate_id] = merged_events[wait_event];
+        if (wait_event != event) {
+          MS_LOG(WARNING) << "wait event is not equal to event, wait event : " << wait_event << ", event : " << event;
+        }
+        MS_LOG(INFO) << "\t\tAdd wait node : " << max_wait_node->fullname_with_scope()
+                     << ", origin event : " << wait_event << ", mapped event : " << event
+                     << " - stream id : " << stream_id << ", event id : " << event_id
+                     << ", generate id : " << generate_id;
+
+        common::AnfAlgo::SetNodeAttr(kAttrRecordEvent, MakeValue(reinterpret_cast<uintptr_t>(event)), max_wait_node);
+        common::AnfAlgo::SetNodeAttr(kAttrEventId, MakeValue(event_id), max_wait_node);
+        common::AnfAlgo::SetNodeAttr(kAttrRecordWaitEventStreamPairId, MakeValue(generate_id), max_wait_node);
+        ans.emplace_back(max_wait_node);
+      }
+    }
+
+    ans = RemoveUnpairedNodes(ans);
+    ans = RemoveDuplicatedEvents(ans);
+    ans = RemoveUnpairedNodes(ans);
+    return ans;
+  }
+
+  std::pair<std::map<uint32_t, std::set<CNodePtr>>, std::map<int64_t, std::set<CNodePtr>>> PrepareRange(
+    const std::vector<CNodePtr> &exec_order, size_t start, size_t end) {
+    std::map<uint32_t, std::set<CNodePtr>> stream_id_record_nodes;
+    std::map<int64_t, std::set<CNodePtr>> stream_ids_wait_nodes;
+    for (size_t i = start; i < end; i++) {
+      auto node = exec_order[i];
+      auto stream_id = AnfAlgo::GetStreamId(node);
+      MS_LOG(INFO) << "\t\tPreprocess node : " << node->fullname_with_scope() << ", stream id : " << stream_id;
+      if (IsRecordNode(node)) {
+        stream_id_record_nodes[stream_id].insert(node);
+      } else {
+        auto record_stream_id = common::AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrRecordEventStream);
+        int64_t stream_ids = (int64_t)record_stream_id | (int64_t)stream_id << 32;
+        stream_ids_wait_nodes[stream_ids].insert(node);
+      }
+    }
+    return {stream_id_record_nodes, stream_ids_wait_nodes};
+  }
+
+  std::vector<CNodePtr> RemoveUnpairedNodes(std::vector<CNodePtr> &exec_order) {
+    MS_LOG(INFO) << "Enter remove unpaired nodes";
+    // remove unpaired records. 0 -> 1-2,1-3
+    std::map<uint32_t, size_t> paired_records;
+    for (auto node : exec_order) {
+      if (IsRecordNode(node)) {
+        auto event_id = common::AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrEventId);
+        MS_LOG(INFO) << "event id " << event_id << " for record node : " << node->fullname_with_scope();
+        auto pair_info = paired_records[event_id];
+        pair_info |= 1;
+        paired_records[event_id] = pair_info;
+      } else if (IsWaitNode(node)) {
+        auto event_id = common::AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrEventId);
+        MS_LOG(INFO) << "event id " << event_id << " for wait node : " << node->fullname_with_scope();
+        auto pair_info = paired_records[event_id];
+        pair_info |= 2;
+        paired_records[event_id] = pair_info;
+      }
+    }
+
+    size_t unpaired_record_count = 0;
+    std::vector<CNodePtr> remove_unpaired_ans;
+    remove_unpaired_ans.reserve(exec_order.size());
+    for (auto node : exec_order) {
+      MS_LOG(INFO) << "process node : " << node->fullname_with_scope();
+      if (IsStreamNode(node)) {
+        auto event_id = common::AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrEventId);
+        auto pair_info = paired_records[event_id];
+        if (pair_info != 3) {
+          unpaired_record_count++;
+          MS_LOG(INFO) << "remove node : " << node->fullname_with_scope() << ", event id : " << event_id;
+          continue;
+        }
+      }
+      remove_unpaired_ans.emplace_back(node);
+    }
+    MS_LOG(INFO) << "Unpaired record count : " << unpaired_record_count;
+    MS_LOG(INFO) << "Exit remove unpaired nodes";
+    return remove_unpaired_ans;
+  }
+
+  struct EventInfo {
+    CNodePtr record_node_;
+    std::set<CNodePtr> wait_nodes_;
+  };
+
+  std::vector<CNodePtr> RemoveDuplicatedEvents(std::vector<CNodePtr> &exec_order) {
+    MS_LOG(INFO) << "Enter remove duplicated events";
+    uint32_t max_stream_id = 0;
+    for (auto node : exec_order) {
+      auto stream_id = AnfAlgo::GetStreamId(node);
+      max_stream_id = std::max(max_stream_id, stream_id);
+    }
+    if (max_stream_id == 0) {
+      return exec_order;
+    }
+
+    std::vector<CNodePtr> ans;
+    ans.reserve(exec_order.size());
+    std::vector<size_t> launch_ids(max_stream_id + 1);
+    std::map<CNodePtr, size_t> launch_infos;
+    std::map<uint32_t, EventInfo> event_infos;
+    LinearMatrix<size_t> depend_table(max_stream_id + 1, max_stream_id + 1, 0);
+    for (auto node : exec_order) {
+      auto stream_id = AnfAlgo::GetStreamId(node);
+      if (!IsRecordNode(node)) {
+        launch_ids[stream_id]++;
+      }
+      launch_infos[node] = launch_ids[stream_id];
+      MS_LOG(INFO) << "process - node : " << node->fullname_with_scope() << " stream id : " << stream_id
+                   << ", launch id : " << launch_ids[stream_id] << "\n depend table : " << depend_table.ToString();
+      if (IsStreamNode(node)) {
+        auto event_id = common::AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrEventId);
+        if (IsRecordNode(node)) {
+          event_infos[event_id].record_node_ = node;
+          ans.emplace_back(node);
+        } else if (IsWaitNode(node)) {
+          auto iter = event_infos.find(event_id);
+          if (iter == event_infos.end()) {
+            MS_LOG(INTERNAL_EXCEPTION) << "Event id : " << event_id << " not found in event infos.";
+            continue;
+          }
+          iter->second.wait_nodes_.insert(node);
+          auto record_node = event_infos[event_id].record_node_;
+          auto record_node_launch_id = launch_infos[record_node];
+          auto record_stream_id = common::AnfAlgo::GetNodeAttr<uint32_t>(node, kAttrRecordEventStream);
+          if (record_node_launch_id != 0 && depend_table[record_stream_id][stream_id] >= record_node_launch_id) {
+            MS_LOG(INFO) << "Skip record stream id : " << record_stream_id
+                         << " depend on wait stream id : " << stream_id
+                         << ", current launch id : " << depend_table[record_stream_id][stream_id]
+                         << ", record node launch id : " << record_node_launch_id;
+            continue;
+          }
+          depend_table[record_stream_id][stream_id] = record_node_launch_id;
+          MS_LOG(INFO) << "Set record stream id : " << record_stream_id << " depend on wait stream id : " << stream_id
+                       << " set to : " << record_node_launch_id;
+          ans.emplace_back(node);
+        }
+      } else {
+        ans.emplace_back(node);
+      }
+    }
+    MS_LOG(INFO) << "Exit remove duplicated events";
+    return ans;
+  }
+};
+}  // namespace
+
 void AclStreamAssign::UpdateEventsToExecutionOrder(
   const NotNull<KernelGraphPtr> &kernel_graph,
   const mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> &send_after_node,
@@ -438,14 +943,9 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
     }
     auto process_stream_id = AnfAlgo::GetStreamId(kernel);
     if (process_stream_id != kDefaultStreamIndex) {
-      AddBoundarySendRecvKernel(kernel_graph, kDefaultStreamIndex, process_stream_id, &new_exec_orders,
-                                &no_event_streams, last_kernel, kernel);
       auto it = producer_streams.find(kernel);
       if (it != producer_streams.end()) {
         for (auto record_stream_id : it->second) {
-          if (record_stream_id == kDefaultStreamIndex) {
-            continue;
-          }
           AddBoundarySendRecvKernel(kernel_graph, record_stream_id, process_stream_id, &new_exec_orders,
                                     &no_event_streams, last_kernel, kernel);
         }
@@ -486,7 +986,11 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
   for (const auto &stream : streams_set) {
     AddBoundarySendRecvKernel(kernel_graph, stream, kDefaultStreamIndex, &new_exec_orders, &no_event_streams);
   }
-  kernel_graph->set_execution_order(new_exec_orders);
+  // Optimize exec order
+  MS_LOG(INFO) << "Optimize event";
+  StreamNodeOptimizer stream_node_optimizer(kernel_graph->ToString());
+  const auto &optimized_exec_order = stream_node_optimizer(new_exec_orders);
+  kernel_graph->set_execution_order(optimized_exec_order);
   MS_LOG(DEBUG) << "Finish UpdateEventsToExecutionOrder.";
 }
 
@@ -738,6 +1242,14 @@ void AclStreamAssign::InsertEventForNonTaskSink(
   AnfAlgo::SetStreamId(kDefaultStreamIndex, kernel_graph->output().get());
 
   if (mock_exec_order.empty()) {
+    bool optimize_execution_order = common::GetEnv("MS_OPTIMIZE_EXECUTION_ORDER") == "1";
+    if (optimize_execution_order) {
+      MS_LOG(INFO) << "Optimize execution order";
+      auto exec_order = kernel_graph->execution_order();
+      StreamExecutionOptimizer optimizer(kernel_graph->ToString());
+      const auto &optimized_exec_order = optimizer(exec_order);
+      kernel_graph->set_execution_order(optimized_exec_order);
+    }
     GenEventsForParallelOp(kernel_graph, &kernel_send, &kernel_recv, &producer_streams);
     UpdateEventsToExecutionOrder(kernel_graph, kernel_send, kernel_recv, producer_streams);
   } else {
