@@ -15,6 +15,7 @@
 """debug_ops"""
 import inspect
 from mindspore import log as logger
+from mindspore.ops import signature as sig
 from mindspore._c_expression import security, HookType
 from mindspore._c_expression import TensorPy as Tensor_
 from mindspore._c_expression import _tensordump_exec
@@ -23,9 +24,10 @@ from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
 from mindspore.common.jit_context import jit_context
-from mindspore.ops.primitive import prim_attr_register, Primitive, PrimitiveWithInfer
+from mindspore.ops.primitive import prim_attr_register, prim_arg_register, Primitive, PrimitiveWithInfer
 from mindspore._checkparam import check_hook_fn
 from mindspore.ops import operations as P
+# from ..auto_generate import CallBack # pylint: disable=unused-import
 
 SUMMARY_TENSOR_CACHE = []
 
@@ -302,7 +304,7 @@ class TensorDump(Primitive):
          [6. 7. 8. 9.]]
     """
     @prim_attr_register
-    def __init__(self, input_output='out'):
+    def __init__(self, input_output='out', flush=False):
         """Initialize TensorDump."""
         if security.enable_security():
             raise ValueError('The TensorDump is not supported, please without `-s on` and recompile source.')
@@ -310,6 +312,7 @@ class TensorDump(Primitive):
             raise ValueError(f"The 'input_output' argument should be one of ['in', 'out'], but got: {input_output}")
         self.add_prim_attr("side_effect_io", True)
         self.add_prim_attr("channel_name", "ms_tensor_dump")
+        self.add_prim_attr("flush", flush)
 
     def __call__(self, file, input_x):
         validator.check_value_type('file', file, [str], self.__class__.__name__)
@@ -492,6 +495,31 @@ class DumpGradient(Primitive):
             return dout
         x = P.InsertGradientOf(_dump_hook)(x)
         return x
+
+
+class CallBack(Primitive):
+    r"""
+    CallBack ops.
+    """
+    __mindspore_signature__ = (
+        sig.make_sig('path'),
+        sig.make_sig('x', sig.sig_rw.RW_WRITE),
+    )
+
+    @prim_arg_register
+    def __init__(self, func=None):
+        self.add_prim_attr("func", func)
+        # self.func = func
+
+    def __call__(self, path, x):
+        # Add for jit context.
+        if jit_context() and jit_context().compiled:
+            return jit_context().default_output()
+        res = pyboost_callback(self, [path, x])
+        # Add for jit context.
+        if jit_context():
+            return jit_context().run_op(self, res, path, x)
+        return res
 
 
 class Morph(PrimitiveWithInfer):

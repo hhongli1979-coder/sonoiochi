@@ -53,6 +53,7 @@ class Factory : public FactoryBase {
     if (IsRegistered(name)) {
       MS_LOG(EXCEPTION) << "Kernel " << name << " is already registered!";
     }
+    MS_LOG(INFO) << "debug: KERNEL " << name << " register";
     (void)kernel_mod_creators_.emplace(name, creator);
   }
 

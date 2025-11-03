@@ -60,7 +60,7 @@ from .comm_ops import (AllGather, AllReduce, Reduce, NeighborExchange, NeighborE
 from .control_ops import GeSwitch, Merge
 from .custom_ops import (Custom, CustomOpBuilder)
 from .debug_ops import (ImageSummary, InsertGradientOf, Morph, HookBackward, ScalarSummary,
-                        TensorSummary, HistogramSummary, TensorDump, Print, Assert, DumpGradient)
+                        TensorSummary, HistogramSummary, TensorDump, Print, Assert, DumpGradient, CallBack)
 from .image_ops import (CropAndResize, NonMaxSuppressionV3, HSVToRGB, AdjustHue, AdjustSaturation,
                         NonMaxSuppressionWithOverlaps, ResizeArea, ResizeBilinearV2, ExtractGlimpse,
                         CombinedNonMaxSuppression, RGBToHSV, ScaleAndTranslate, ResizeLinear1D, ResizeBicubic)
@@ -305,6 +305,7 @@ __all__ = [
     "Assert",
     'InsertGradientOf',
     'DumpGradient',
+    'CallBack',
     "Morph",
     'HookBackward',
     'InvertPermutation',

@@ -1,0 +1,21 @@
+#operator callback
+call_back:
+  args:
+    path:
+      dtype: str
+    x:
+      dtype: tensor
+  args_signature:
+    rw_write: x
+  returns:
+    output:
+      dtype: tensor
+      inplace: x
+  function:
+    disable: True
+  dispatch:
+    enable: True
+    Ascend: CallBackAscend
+  class:
+    disable: True
+    name: CallBack

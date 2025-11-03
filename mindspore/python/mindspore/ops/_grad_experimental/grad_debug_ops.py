@@ -55,3 +55,11 @@ def get_bprop_dump_gradient(self):
         fdout = F.depend(dout, tded)
         return C.zeros_like(path), fdout, C.zeros_like(input_output)
     return bprop
+
+@bprop_getters.register(P.CallBack)
+def get_bprop_callback(self):
+    """Generate bprop for CallBack"""
+
+    def bprop(path, x, out, dout):
+        return path, dout
+    return bprop
