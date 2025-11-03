@@ -441,6 +441,17 @@ class Parameter(Tensor_):
         return self._layout
 
     @property
+    def local_shape(self):
+        """return local shape when tensor has layout"""
+        return self._shape
+
+    @property
+    def shape(self):
+        if not hasattr(self, '_layout'):
+            return self._shape
+        return self._layout.get_global_shape(self._shape)
+
+    @property
     def name(self):
         """
         Get the name of the parameter.

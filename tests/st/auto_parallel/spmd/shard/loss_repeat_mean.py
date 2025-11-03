@@ -19,6 +19,7 @@ import mindspore as ms
 import mindspore.communication.management as D
 from mindspore import nn, Tensor
 from mindspore.parallel import Layout, hsdp
+from tests.st.auto_parallel.utils import create_dtensor
 
 learning_rate = 0.01
 epochs = 2
@@ -37,13 +38,6 @@ class SimpleModel(nn.Cell):
         x = ms.mint.matmul(x, self.weight)
         x = self.relu(x)
         return x
-
-
-def create_dtensor(data, layout):
-    """create_dtensor"""
-    tensor = Tensor(data, dtype=ms.float32)
-    return tensor.local_to_global(layout)
-
 
 def create_tensor(data):
     return Tensor(data, dtype=ms.float32)

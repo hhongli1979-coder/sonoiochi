@@ -20,10 +20,10 @@ import mindspore as ms
 import mindspore.communication.management as D
 import mindspore.common.dtype as mstype
 from mindspore import nn, Tensor, Parameter
-from mindspore.parallel import Layout
+from mindspore.parallel import Layout, DTensor
 from mindspore.common.initializer import initializer
 import mindspore.ops as ops
-from tests.st.auto_parallel.python_shard.utils import global_to_local, local_to_global
+from tests.st.auto_parallel.utils import create_dtensor, global_to_local, local_to_global
 
 
 def setup_module():
@@ -56,6 +56,7 @@ class SimpleNet(nn.Cell):
     def construct(self, x):
         for cell in self.cell_list:
             x = cell(x)
+            x = x.contiguous()
         return x
 
 
@@ -82,12 +83,6 @@ class SimpleModel(nn.Cell):
         for cell in self.cell_list:
             x = cell(x)
         return x
-
-
-def create_dtensor(data, layout):
-    """create_dtensor"""
-    tensor = Tensor(data, dtype=ms.float16)
-    return tensor.local_to_global(layout)
 
 
 def print_layout_info(tensor, name):

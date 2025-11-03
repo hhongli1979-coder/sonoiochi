@@ -103,7 +103,6 @@ def _get_slice_tensor_by_layout(global_tensor, layout):
         return full_data[area]
 
     local_tensor = get_slice_data(global_tensor, slice_area)
-    local_tensor.local_to_global(layout)
     return local_tensor
 
 

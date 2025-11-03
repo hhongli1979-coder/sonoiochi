@@ -15,6 +15,7 @@
 """pipeline parallel utils"""
 import io
 import pickle
+import mindspore as ms
 from mindspore import nn, Tensor, mint, ops
 from mindspore.common import dtype as mstype
 from mindspore.mint.distributed.distributed import _object_to_tensor, send, recv
@@ -125,7 +126,7 @@ class _MicroBatch(nn.Cell):
         strided_slice_end[cur_arg_batch_dim] = micro_batch_end
         input_layout = input.layout
         micro_input = ops.strided_slice(input, strided_slice_begin, strided_slice_end, strided_slice_strides)
-        micro_input = micro_input.local_to_global(input_layout)
+        micro_input = ms.parallel.DTensor.from_local(micro_input, input_layout)
         return micro_input
 
 

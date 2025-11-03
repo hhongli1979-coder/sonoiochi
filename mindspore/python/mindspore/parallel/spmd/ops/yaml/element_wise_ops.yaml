@@ -97,3 +97,13 @@ Cast:
   dist_op_name: _cast_dist_op
   distributed_op_class: ElementWiseDistributedOp
   distributed_op_file: parallel_elementwise
+
+Contiguous:
+  dist_op_name: _contiguous_dist_op
+  distributed_op_class: ElementWiseDistributedOp
+  distributed_op_file: parallel_elementwise
+
+Square:
+  dist_op_name: _square_dist_op
+  distributed_op_class: ElementWiseDistributedOp
+  distributed_op_file: parallel_elementwise

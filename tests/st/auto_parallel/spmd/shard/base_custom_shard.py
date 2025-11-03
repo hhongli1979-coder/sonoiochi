@@ -22,6 +22,7 @@ from mindspore import nn, Tensor
 from mindspore.parallel import Layout, hsdp, init_parameters, custom_shard
 from mindspore.nn.utils import no_init_parameters
 from mindspore.common.initializer import initializer
+from tests.st.auto_parallel.utils import create_dtensor
 
 learning_rate = 0.01
 epochs = 2
@@ -79,12 +80,6 @@ class ParallelModel(nn.Cell):
         out = self.mlp(x, activation=activation, extra_loss=extra_loss)
         assert x.layout is not None
         return out
-
-
-def create_dtensor(data, layout):
-    """create_dtensor"""
-    tensor = Tensor(data, dtype=ms.float32)
-    return tensor.local_to_global(layout)
 
 
 def run_model(x, model):

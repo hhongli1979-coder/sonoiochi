@@ -18,7 +18,7 @@ import mindspore as ms
 from mindspore import nn, Tensor, mint
 from mindspore.communication.management import init, get_rank, get_group_size
 from mindspore.parallel.mpmd.pipeline_parallel import Schedule1F1B, PipelineStage, SharedParameterInfo
-from mindspore.parallel import Layout
+from mindspore.parallel import Layout, DTensor
 from mindspore.parallel.spmd.hsdp import hsdp
 
 
@@ -129,8 +129,7 @@ def run_parallel():
     layout = Layout((dp, mp), ("dp", "mp"),
                     rank_list=[device_num_per_stage*stage_index + i for i in range(device_num_per_stage)])
     x_layout = layout("dp", "None")
-    local_x = Tensor(np.ones((8, 16)), dtype=ms.float32)
-    local_x.local_to_global(x_layout)
+    local_x = DTensor.from_local(Tensor(np.ones((8, 16)), dtype=ms.float32), x_layout)
     w_layout = layout("None", "None")
     shared_params = None
     if stage_index in [0, 3]:
