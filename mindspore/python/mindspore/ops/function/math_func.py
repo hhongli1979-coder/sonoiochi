@@ -4459,7 +4459,7 @@ def std_mean_ext(input, dim=None, *, correction=1, keepdim=False):
 
 def var_mean_ext(input, dim=None, *, correction=1, keepdim=False):
     r"""
-    By default, return the variance and mean of each dimension in Tensor.
+    By default, return the variance and mean of each dimension in tensor.
     If dim is a dimension list, calculate the variance and mean of the corresponding dimension.
 
     The variance (:math:`\sigma ^2`) is calculated as:
@@ -4475,33 +4475,30 @@ def var_mean_ext(input, dim=None, *, correction=1, keepdim=False):
         This is an experimental API that is subject to change or deletion.
 
     Args:
-        input (Tensor): The input tensor. Supported dtypes: float16, float32.
+        input (Tensor): The input tensor. Supported dtypes: mindspore.float16, mindspore.float32.
         dim (Union[int, tuple(int), list(int)], optional):
-            Specify the dimensions for calculating variance and mean. Default value: ``None``.
+            Specify the dimensions for calculating variance and mean. Default ``None``.
 
     Keyword Args:
         correction (int, optional): Difference between the sample size and sample degrees of freedom.
-            Defaults to Bessel's correction. Default: ``1``.
+            Defaults to Bessel's correction. Default ``1``.
         keepdim (bool, optional): Whether to preserve the dimensions of the output Tensor.
             If True, retain the reduced dimension with a size of 1. Otherwise, remove the dimensions.
-            Default value: ``False``.
+            Default ``False``.
 
     Returns:
-        A tuple of variance and mean.
+        Tensors, a tuple of variance and mean.
 
     Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If `dim` is not one of the following data types: int, tuple, list, or Tensor.
-        TypeError: If `keepdim` is not a bool.
         ValueError: If `dim` is out of range.
 
     Supported Platforms:
         ``Ascend``
 
     Examples:
-        >>> import mindspore as ms
-        >>> input = ms.Tensor([[1, 2, 3, 4], [-1, 1, 4, -10]], ms.float32)
-        >>> output_var, output_mean = ms.ops.function.math_func.var_mean_ext(input, 1, correction=2, keepdim=True)
+        >>> import mindspore
+        >>> input = mindspore.tensor([[1, 2, 3, 4], [-1, 1, 4, -10]], mindspore.float32)
+        >>> output_var, output_mean = mindspore.ops.function.math_func.var_mean_ext(input, 1, correction=2, keepdim=True)
         >>> print(output_var)
         [[ 2.5]
          [54.5]]
