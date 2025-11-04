@@ -17,7 +17,7 @@ import mindspore.nn as nn
 from mindspore import Tensor, context
 from mindspore.common.api import _cell_graph_executor
 from mindspore.ops import composite as C
-from mindspore._extends.parse import compile_config
+from mindspore.graph._extends.parse import compile_config
 from tests.ut.python.ops.test_math_ops import VirtualLoss
 
 grad_all = C.GradOperation(get_all=True)

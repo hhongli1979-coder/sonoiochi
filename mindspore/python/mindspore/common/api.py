@@ -358,7 +358,7 @@ def _get_parameter_layout():
 
 def _handle_arg(obj, arg, has_mutable_arg, is_predict):
     """Handle arg for runtime .If need handle the arg, return True"""
-    from mindspore._extends.parse import compile_config
+    from mindspore.graph._extends.parse import compile_config
     if isinstance(arg, PythonTensor):
         if arg.has_init:
             arg.init_data()

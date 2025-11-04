@@ -350,7 +350,7 @@ void CaptureResolveOperation(const py::tuple &args, const std::string &named_pri
   const py::list &linenos = op_info[kLineNumberIndex];
   const py::tuple &inputs = op_info[kArgsIndex];
   auto trope =
-    python_adapter::GetPyObjAttr(python_adapter::GetPyModule("mindspore._extends.parse.resources"), "trope_ns");
+    python_adapter::GetPyObjAttr(python_adapter::GetPyModule("mindspore.graph._extends.parse.resources"), "trope_ns");
   parse::NameSpacePtr name_space = std::make_shared<parse::NameSpace>("CommonOPS", trope);
   parse::SymbolPtr symbol = std::make_shared<parse::Symbol>(named_primitive);
   MS_LOG(DEBUG) << "name_space: " << name_space->ToString() << ", symbol: " << symbol->ToString();
