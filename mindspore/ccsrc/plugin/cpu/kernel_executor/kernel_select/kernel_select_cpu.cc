@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/cpu/kernel_executor/kernel_select/kernel_select_cpu.h"
+#include "include/plugin/cpu/kernel_executor/kernel_select/kernel_select_cpu.h"
 #include <algorithm>
 #include <memory>
 #include <set>

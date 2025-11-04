@@ -18,7 +18,7 @@
 #include "plugin/gpu/res_manager/mem_manager/gpu_memory_allocator.h"
 #include "include/utils/comm_manager.h"
 #ifdef ENABLE_DEBUGGER
-#include "plugin/cpu/profiler/cpu_profiling.h"
+#include "include/plugin/cpu/profiler/cpu_profiling.h"
 #endif
 #include "plugin/gpu/res_manager/symbol_interface/cuda_driver.h"
 #include "utils/log_adapter.h"

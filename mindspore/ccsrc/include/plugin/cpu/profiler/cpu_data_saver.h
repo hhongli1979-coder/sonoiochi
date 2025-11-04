@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_HAL_PROFILER_CPU_DATA_SAVER_H
-#define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_HAL_PROFILER_CPU_DATA_SAVER_H
+#ifndef MINDSPORE_CCSRC_INCLUDE_PLUGIN_CPU_PROFILER_CPU_DATA_SAVER_H
+#define MINDSPORE_CCSRC_INCLUDE_PLUGIN_CPU_PROFILER_CPU_DATA_SAVER_H
 #include <iostream>
 #include <algorithm>
 #include <unordered_map>
 #include <string>
 #include <memory>
-#include "plugin/cpu/profiler/cpu_profiling.h"
+#include "include/plugin/cpu/profiler/cpu_profiling.h"
 #include "tools/profiler/data_saver.h"
 namespace mindspore {
 namespace profiler {
@@ -49,4 +49,4 @@ class PROFILER_EXPORT CpuDataSaver : public DataSaver {
 }  // namespace profiler
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_HAL_PROFILER_CPU_DATA_SAVER_H
+#endif  // MINDSPORE_CCSRC_INCLUDE_PLUGIN_CPU_PROFILER_CPU_DATA_SAVER_H

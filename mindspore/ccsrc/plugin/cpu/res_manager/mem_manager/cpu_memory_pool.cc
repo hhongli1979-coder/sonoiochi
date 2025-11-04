@@ -19,7 +19,7 @@
 
 #include "include/utils/utils.h"
 #ifdef ENABLE_DEBUGGER
-#include "plugin/cpu/profiler/cpu_profiling.h"
+#include "include/plugin/cpu/profiler/cpu_profiling.h"
 #endif
 #include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "utils/convert_utils_base.h"

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/gpu/profiler/gpu_profiling.h"
+#include "include/plugin/gpu/profiler/gpu_profiling.h"
 
 #ifndef _WIN32
 #include <cxxabi.h>

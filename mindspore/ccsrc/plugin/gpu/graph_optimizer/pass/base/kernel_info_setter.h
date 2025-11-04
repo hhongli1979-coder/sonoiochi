@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_RUNTIME_DEVICE_GPU_KERNEL_INFO_SETTER_H_
-#define MINDSPORE_CCSRC_RUNTIME_DEVICE_GPU_KERNEL_INFO_SETTER_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_GPU_GRAPH_OPTIMIZER_PASS_BASE_KERNEL_INFO_SETTER_H_
+#define MINDSPORE_CCSRC_PLUGIN_GPU_GRAPH_OPTIMIZER_PASS_BASE_KERNEL_INFO_SETTER_H_
 
 #include <utility>
 #include <string>
@@ -104,7 +104,7 @@ class FormatTransformChecker {
   bool format_transform_{true};
 };
 
-class GPU_EXPORT GPUGraphKernelInfo : public GraphKernelInfo {
+class GPUGraphKernelInfo : public GraphKernelInfo {
  public:
   GPUGraphKernelInfo() = default;
   virtual ~GPUGraphKernelInfo() = default;
@@ -116,4 +116,4 @@ REG_GRAPH_KERNEL_INFO(kGPUDevice, GPUGraphKernelInfo);
 }  // namespace device
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_RUNTIME_DEVICE_GPU_KERNEL_INFO_SETTER_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_GPU_GRAPH_OPTIMIZER_PASS_BASE_KERNEL_INFO_SETTER_H_
