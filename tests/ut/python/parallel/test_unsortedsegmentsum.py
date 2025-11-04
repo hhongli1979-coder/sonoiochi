@@ -12,12 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
+""" test_unsortedsegmentsum.py """
 import numpy as np
 import pytest
 from mindspore.ops.composite.base import _is_differentiable_type
 import mindspore as ms
-import mindspore.nn as nn
+from mindspore import nn
 from mindspore import Tensor
 from mindspore import context
 from mindspore.common.api import _cell_graph_executor
@@ -37,7 +37,7 @@ grad_all = C.GradOperation(get_all=True)
 
 class Net(nn.Cell):
     def __init__(self, strategy1, strategy2, num_segments):
-        super(Net, self).__init__()
+        super().__init__()
         self.merge_op = P.UnsortedSegmentSum().shard((strategy1, strategy2))
         self.num_segments = num_segments
 
@@ -48,7 +48,7 @@ class Net(nn.Cell):
 
 class GradWrap(nn.Cell):
     def __init__(self, network, grad_positions):
-        super(GradWrap, self).__init__()
+        super().__init__()
         self.network = network
         self.grad_positions = tuple(grad_positions)
 
@@ -58,7 +58,7 @@ class GradWrap(nn.Cell):
 
 class NetWithLoss(nn.Cell):
     def __init__(self, network):
-        super(NetWithLoss, self).__init__()
+        super().__init__()
         self.network = network
         self.loss = VirtualLoss()
 

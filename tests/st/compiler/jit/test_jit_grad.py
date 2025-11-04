@@ -297,7 +297,7 @@ def test_pyboost_series_highgrad():
 
     class Grad(nn.Cell):
         def __init__(self, network):
-            super(Grad, self).__init__()
+            super().__init__()
             self.grad = C.GradOperation(get_all=True, sens_param=False)
             self.network = network
 
@@ -450,7 +450,7 @@ def test_jit_grad_with_custom_bprop():
     """
     class SubNet(nn.Cell):
         def __init__(self):
-            super(SubNet, self).__init__()
+            super().__init__()
             self.matmul = ops.MatMul()
 
         def construct(self, x, y):
@@ -462,7 +462,7 @@ def test_jit_grad_with_custom_bprop():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.sub_net = SubNet()
             self.z = Parameter(Tensor(np.array([1.0], np.float32)), name='z')
 
@@ -474,7 +474,7 @@ def test_jit_grad_with_custom_bprop():
 
     class GradNetWrtX(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = ops.GradOperation(get_all=True)
 
@@ -514,7 +514,7 @@ def test_jit_grad_with_out_cell_custom_bprop_node_reuse():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.block = NetInner()
 
         @jit

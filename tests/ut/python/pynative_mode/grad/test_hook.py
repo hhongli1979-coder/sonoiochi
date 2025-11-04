@@ -12,9 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+""" test_hook.py """
 import numpy as np
 
-import mindspore.nn as nn
+from mindspore import nn
 from mindspore import context, Tensor
 from mindspore.ops import composite as C
 import mindspore

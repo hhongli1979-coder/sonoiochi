@@ -63,7 +63,7 @@ def test_call_single_func():
 
 class CellConvBnReLU(nn.Cell):
     def __init__(self):
-        super(CellConvBnReLU, self).__init__()
+        super().__init__()
         self.conv = nn.Conv2d(1, 2, kernel_size=2, stride=1, padding=0, weight_init="ones", pad_mode="valid")
         self.bn = nn.BatchNorm2d(2, momentum=0.99, eps=0.00001, gamma_init="ones")
         self.relu = nn.ReLU()
@@ -110,7 +110,7 @@ def test_call_single_cell():
 
 class AddMulMul(nn.Cell):
     def __init__(self):
-        super(AddMulMul, self).__init__()
+        super().__init__()
         self.param = Parameter(Tensor(0.5, ms.float32))
 
     @jit
@@ -123,7 +123,7 @@ class AddMulMul(nn.Cell):
 
 class CellCallSingleCell(nn.Cell):
     def __init__(self):
-        super(CellCallSingleCell, self).__init__()
+        super().__init__()
         self.conv = nn.Conv2d(1, 2, kernel_size=2, stride=1, padding=0, weight_init="ones", pad_mode="valid")
         self.bn = nn.BatchNorm2d(2, momentum=0.99, eps=0.00001, gamma_init="ones")
         self.relu = nn.ReLU()
@@ -173,7 +173,7 @@ def test_cell_call_cell():
 
 class Mul(nn.Cell):
     def __init__(self):
-        super(Mul, self).__init__()
+        super().__init__()
         self.param = Parameter(Tensor(1.5, ms.float32))
 
     @jit
@@ -184,7 +184,7 @@ class Mul(nn.Cell):
 
 class CallSameFunc(nn.Cell):
     def __init__(self):
-        super(CallSameFunc, self).__init__()
+        super().__init__()
         self.conv_bn_relu = CellConvBnReLU()
         self.mul = Mul()
 
@@ -421,7 +421,7 @@ def test_pynative_jit_with_tuple_inputs():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.enable_tuple_broaden = True
 
         @jit
@@ -656,7 +656,7 @@ def test_pynative_jit_with_tuple_nested_tuple_output():
 
     class NestedOutPutNet(nn.Cell):
         def __init__(self):
-            super(NestedOutPutNet, self).__init__()
+            super().__init__()
             self.param = Parameter(Tensor(0.5, ms.float32))
 
         @jit
@@ -669,7 +669,7 @@ def test_pynative_jit_with_tuple_nested_tuple_output():
 
     class JitCell(nn.Cell):
         def __init__(self):
-            super(JitCell, self).__init__()
+            super().__init__()
             self.net = NestedOutPutNet()
             self.param = Parameter(Tensor(0.5, ms.float32))
 

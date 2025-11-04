@@ -44,7 +44,7 @@ def remove_path(path):
 
 class BackwardNet(nn.Cell):
     def __init__(self, net):
-        super(BackwardNet, self).__init__(auto_prefix=False)
+        super().__init__(auto_prefix=False)
         self.forward_net = net
 
     def construct(self, *inputs):
@@ -62,7 +62,7 @@ def test_save_graphs1():
 
     class ForwardNet(nn.Cell):
         def __init__(self, max_cycles=10):
-            super(ForwardNet, self).__init__()
+            super().__init__()
             self.max_cycles = max_cycles
             self.i = Tensor(np.array(0), mindspore.int32)
             self.zero = Tensor(np.array(0), mindspore.int32)
@@ -105,7 +105,7 @@ def test_save_graphs2():
 
     class ForwardNet(nn.Cell):
         def __init__(self, max_cycles=10):
-            super(ForwardNet, self).__init__()
+            super().__init__()
             self.max_cycles = max_cycles
             self.zero = Tensor(np.array(0), mindspore.float32)
             self.i = Tensor(np.array(0), mindspore.int32)
@@ -148,7 +148,7 @@ def test_save_graphs3():
 
     class ForwardNetNoAssign(nn.Cell):
         def __init__(self, max_cycles=10):
-            super(ForwardNetNoAssign, self).__init__()
+            super().__init__()
             self.max_cycles = max_cycles
             self.zero = Tensor(np.array(0), mindspore.float32)
             self.i = Tensor(np.array(0), mindspore.int32)

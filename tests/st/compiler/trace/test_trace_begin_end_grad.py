@@ -50,7 +50,7 @@ def test_trace_begin_end_1():
     """
     class TraceNet(ms.nn.Cell):
         def __init__(self):
-            super(TraceNet, self).__init__()
+            super().__init__()
             self.x = ms.Tensor(1)
 
         def construct(self, x, y):
@@ -64,7 +64,7 @@ def test_trace_begin_end_1():
 
     class GradNet(ms.nn.Cell):
         def __init__(self):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = TraceNet()
 
         def construct(self, x, y):
@@ -113,7 +113,7 @@ def _clip_grad(clip_type, clip_value, gradient):
 
 class TrainOneStepWithLossScaleCell(nn.Cell):
     def __init__(self, network, optimizer, scale_update_cell=None):
-        super(TrainOneStepWithLossScaleCell, self).__init__(auto_prefix=False)
+        super().__init__(auto_prefix=False)
         self.network = network
         self.weights = optimizer.parameters
         self.optimizer = optimizer
@@ -169,7 +169,7 @@ class TrainOneStepWithLossScaleCell(nn.Cell):
 
 class DatasetLenet(MindData):
     def __init__(self, predict, label, length=3):
-        super(DatasetLenet, self).__init__(size=length)
+        super().__init__(size=length)
         self.predict = predict
         self.label = label
         self.index = 0
@@ -190,7 +190,7 @@ class DatasetLenet(MindData):
 
 class LoopLayer(nn.Cell):
     def __init__(self):
-        super(LoopLayer, self).__init__()
+        super().__init__()
         self.matmul = P.MatMul()
         self.relu = P.ReLU()
         self.matmul_weight = Parameter(
@@ -204,7 +204,7 @@ class LoopLayer(nn.Cell):
 
 class Net1(nn.Cell):
     def __init__(self):
-        super(Net1, self).__init__()
+        super().__init__()
         self.exp = P.Exp()
         self.mean = P.ReduceMean()
         layers = []
@@ -226,7 +226,7 @@ class Net1(nn.Cell):
 
 class Net2(nn.Cell):
     def __init__(self):
-        super(Net2, self).__init__()
+        super().__init__()
         self.exp = P.Exp()
         self.mean = P.ReduceMean()
         layers = []
@@ -287,7 +287,7 @@ def test_trace_begin_end_train_2():
 class ResNet(nn.Cell):
 
     def __init__(self, block, num_classes=100, batch_size=32):
-        super(ResNet, self).__init__()
+        super().__init__()
         self.batch_size = batch_size
         self.num_classes = num_classes
 
@@ -454,7 +454,7 @@ def test_trace_while_grad():
 
     class GradNet(nn.Cell):
         def __init__(self, net):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = net
 
         def construct(self, *inputs):
@@ -506,7 +506,7 @@ def test_while_with_param_grad():
 
     class GradNet(nn.Cell):
         def __init__(self, net):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = net
             self.weights = ParameterTuple(net.trainable_params())
 

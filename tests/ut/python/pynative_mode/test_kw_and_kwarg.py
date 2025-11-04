@@ -15,7 +15,7 @@
 """ test dtype and shape as attr"""
 import numpy as np
 
-import mindspore.nn as nn
+from mindspore import nn
 from mindspore import Tensor
 from mindspore import context
 from mindspore import dtype as mstype
@@ -24,9 +24,6 @@ from mindspore.ops.composite import base as C
 
 def test_kw_nested():
     class NetKeyValueArg(nn.Cell):
-        def __init__(self):
-            super().__init__()
-
         def construct(self, x, y, *arg, w, **kwargs):
             return x + y + arg[0] + w + kwargs['c']
 
@@ -54,15 +51,12 @@ def test_kw_nested():
 
 def test_kw_grad():
     class KwNet(nn.Cell):
-        def __init__(self):
-            super(KwNet, self).__init__()
-
         def construct(self, x, y, *arg, **kwargs):
             return 2 * x + 3 * y + 4 * arg[0] + 5 * kwargs['v']
 
     class GradKwNet(nn.Cell):
         def __init__(self, net):
-            super(GradKwNet, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_all_wit_sense = C.GradOperation(get_all=True, sens_param=True)
 
@@ -102,15 +96,12 @@ def test_kw_grad():
 
 def test_grad():
     class Net(nn.Cell):
-        def __init__(self):
-            super(Net, self).__init__()
-
         def construct(self, x, y, z):
             return 2 * x + 3 * y + 4 * z
 
     class GradNet(nn.Cell):
         def __init__(self, net):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_all_wit_sense = C.GradOperation(get_all=True, sens_param=True)
 

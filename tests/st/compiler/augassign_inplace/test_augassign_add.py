@@ -30,7 +30,7 @@ def setup_teardown():
 
 class GradOfFirstInput(nn.Cell):
     def __init__(self, net):
-        super(GradOfFirstInput, self).__init__()
+        super().__init__()
         self.net = net
         self.grad_op = ops.GradOperation()
 
@@ -41,7 +41,7 @@ class GradOfFirstInput(nn.Cell):
 
 class GradOfAllInputs(nn.Cell):
     def __init__(self, net):
-        super(GradOfAllInputs, self).__init__()
+        super().__init__()
         self.net = net
         self.grad_op = ops.GradOperation(get_all=True)
 
@@ -52,7 +52,7 @@ class GradOfAllInputs(nn.Cell):
 
 class GradOfAllInputsAndParams(nn.Cell):
     def __init__(self, net):
-        super(GradOfAllInputsAndParams, self).__init__()
+        super().__init__()
         self.net = net
         self.params = ParameterTuple(net.trainable_params())
         self.grad_op = ops.GradOperation(get_all=True, get_by_list=True)

@@ -32,7 +32,7 @@ context.set_context(mode=ms.GRAPH_MODE)
 
 class GradOfFirstInput(nn.Cell):
     def __init__(self, net):
-        super(GradOfFirstInput, self).__init__()
+        super().__init__()
         self.net = net
         self.grad_op = ops.GradOperation()
 
@@ -42,7 +42,7 @@ class GradOfFirstInput(nn.Cell):
 
 class GradOfAllInputsAndParams(nn.Cell):
     def __init__(self, net):
-        super(GradOfAllInputsAndParams, self).__init__()
+        super().__init__()
         self.net = net
         self.params = ParameterTuple(net.trainable_params())
         self.grad_op = ops.GradOperation(get_all=True, get_by_list=True)
@@ -248,7 +248,7 @@ def test_tensor_inplace_add_grad_all_inputs_and_param():
     """
     class Net7(nn.Cell):
         def __init__(self):
-            super(Net7, self).__init__()
+            super().__init__()
             self.param1 = Parameter(Tensor([1], dtype=mstype.float32), name="param1")
             self.param2 = Parameter(Tensor([1], dtype=mstype.float32), name="param2")
 

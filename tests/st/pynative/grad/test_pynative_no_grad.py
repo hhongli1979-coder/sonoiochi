@@ -24,7 +24,7 @@ from tests.mark_utils import arg_mark
 
 class Network(nn.Cell):
     def __init__(self):
-        super(Network, self).__init__()
+        super().__init__()
         self.w = Parameter(Tensor([5.0], mindspore.float32), name='w')
         self.b = Parameter(Tensor([5.0], mindspore.float32), name='b')
 
@@ -38,7 +38,7 @@ class Network(nn.Cell):
 
 class NestedNetWork(nn.Cell):
     def __init__(self):
-        super(NestedNetWork, self).__init__()
+        super().__init__()
         self.network = Network()
         self.param = Parameter(Tensor([2.0], mindspore.float32), name='param')
 
@@ -52,7 +52,7 @@ class NestedNetWork(nn.Cell):
 
 class NestedNetWorkGradException(nn.Cell):
     def __init__(self):
-        super(NestedNetWorkGradException, self).__init__()
+        super().__init__()
         self.network = Network()
         self.network.set_grad()
         self.param = Parameter(Tensor([2.0], mindspore.float32), name='param')
@@ -67,7 +67,7 @@ class NestedNetWorkGradException(nn.Cell):
 
 class ForwardNetWork(nn.Cell):
     def __init__(self):
-        super(ForwardNetWork, self).__init__()
+        super().__init__()
         self.param = Parameter(Tensor([2.0], mindspore.float32), name='param')
 
     @_no_grad()
@@ -79,7 +79,7 @@ class ForwardNetWork(nn.Cell):
 
 class NestedNetWork2(nn.Cell):
     def __init__(self):
-        super(NestedNetWork2, self).__init__()
+        super().__init__()
         self.network = ForwardNetWork()
         self.param = Parameter(Tensor([2.0], mindspore.float32), name='param')
 

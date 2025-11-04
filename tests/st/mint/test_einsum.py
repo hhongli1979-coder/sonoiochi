@@ -35,7 +35,7 @@ class EinsumNet(nn.Cell):
 
 class EinsumGradNet(nn.Cell):
     def __init__(self, net):
-        super(EinsumGradNet, self).__init__()
+        super().__init__()
         self.grad = GradOperation(get_all=True, sens_param=False)
         self.net = net
 
@@ -333,7 +333,7 @@ def test_einsum_promotetype_mul(mode):
 
     class MulGradNet(nn.Cell):
         def __init__(self, net):
-            super(MulGradNet, self).__init__()
+            super().__init__()
             self.grad = GradOperation(get_all=True, sens_param=False)
             self.net = net
 

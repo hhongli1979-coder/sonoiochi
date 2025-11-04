@@ -15,7 +15,7 @@
 """ test_framstruct """
 import numpy as np
 import mindspore as ms
-import mindspore.nn as nn
+from mindspore import nn
 from mindspore import context
 from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter, ParameterTuple
@@ -295,7 +295,7 @@ def test_grad_if():
 
 class ConvNet(nn.Cell):
     def __init__(self):
-        super(ConvNet, self).__init__()
+        super().__init__()
         out_channel = 16
         kernel_size = 3
         self.conv = P.Conv2D(out_channel,
@@ -744,7 +744,7 @@ def test_grad_refactor_12():
         """ Net definition """
 
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.z = Parameter(Tensor(np.array([1.0], np.float32)), name='z')
 
         def construct(self, x, y):
@@ -759,7 +759,7 @@ def test_grad_refactor_13():
         """ Net definition """
 
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.z = Parameter(Tensor(np.ones([2]).astype(np.float32)), name='z')
 
         def construct(self, x, y):
@@ -812,7 +812,7 @@ def test_grad_if_defer_inline():
 def test_dict_const():
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.res = {'1': 10}
 
         def construct(self):

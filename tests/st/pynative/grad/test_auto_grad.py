@@ -1150,8 +1150,7 @@ def test_pynative_autograd_change_input_shape_in_diff_call():
     net = LoopNet()
     out = net(inputs, para, flag)
     net.set_grad()
-    backnet = GradOfAllInputs(net, sens_param=False)
-    backout = backnet(inputs, para, flag)
+    backout = ms.grad(net, grad_position=(0, 1))(inputs, para, flag)
     comparenet = CompareNet()
     torch_para = torch.from_numpy(para.asnumpy())
     torch_para.requires_grad = True
@@ -1179,8 +1178,7 @@ def test_pynative_autograd_change_input_shape_in_diff_call():
         flag = Tensor(2, ms.int32)
 
         out = net(inputs, para, flag)
-        backout = backnet(inputs, para, flag)
-
+        backout = ms.grad(net, grad_position=(0, 1))(inputs, para, flag)
         torch_para = torch.from_numpy(para.asnumpy())
         torch_para.requires_grad = True
         torch_input = torch.from_numpy(inputs.asnumpy())

@@ -39,7 +39,7 @@ class Grad(nn.Cell):
 
 class CaseNet(nn.Cell):
     def __init__(self):
-        super(CaseNet, self).__init__()
+        super().__init__()
         self.conv = nn.Conv2d(1, 1, 3)
         self.relu = nn.ReLU()
         self.relu1 = nn.ReLU()

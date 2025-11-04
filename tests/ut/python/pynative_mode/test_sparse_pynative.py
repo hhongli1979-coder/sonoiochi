@@ -20,7 +20,7 @@
 """
 import pytest
 import mindspore as ms
-import mindspore.nn as nn
+from mindspore import nn
 from mindspore import context, Tensor, COOTensor
 from mindspore.common.sparse_tensor import RowTensorInner
 from mindspore.ops import composite as C
@@ -38,7 +38,7 @@ grad_all = C.GradOperation(get_all=True)
 
 class GradWrap(nn.Cell):
     def __init__(self, network):
-        super(GradWrap, self).__init__()
+        super().__init__()
         self.network = network
 
     def construct(self, *args):
@@ -54,7 +54,7 @@ def test_row_tensor_attr():
     """
     class RowTensorGetAttr(nn.Cell):
         def __init__(self, dense_shape):
-            super(RowTensorGetAttr, self).__init__()
+            super().__init__()
             self.dense_shape = dense_shape
 
         def construct(self, indices, values):
@@ -74,7 +74,7 @@ def test_sparse_tensor_attr():
     """
     class SparseTensorGetAttr(nn.Cell):
         def __init__(self):
-            super(SparseTensorGetAttr, self).__init__()
+            super().__init__()
             self.dense_shape = (3, 4)
 
         def construct(self, indices, values):

@@ -12,12 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+""" test_generate_batch_parallel.py """
 
 
 import numpy as np
 
 import mindspore as ms
-import mindspore.nn as nn
+from mindspore import nn
 from mindspore import Tensor, Parameter
 from mindspore import context
 from mindspore.common.api import _cell_graph_executor
@@ -36,7 +37,7 @@ grad_all = C.GradOperation(get_all=True)
 
 class NetWithLoss(nn.Cell):
     def __init__(self, network):
-        super(NetWithLoss, self).__init__()
+        super().__init__()
         self.loss = VirtualLoss()
         self.network = network
 
@@ -47,7 +48,7 @@ class NetWithLoss(nn.Cell):
 
 class GradWrap(nn.Cell):
     def __init__(self, network):
-        super(GradWrap, self).__init__()
+        super().__init__()
         self.network = network
 
     def construct(self, x, y):
@@ -59,9 +60,10 @@ class GradWrapPosition(nn.Cell):
         super().__init__()
         self.network = network
         self.grad_position = grad_position
+        self.grad = ms.grad(self.network, self.grad_position)
 
-    def construct(self, x, y, b):
-        return ms.grad(self.network, self.grad_position)(x, y, b)
+    def construct(self, x, y):
+        return self.grad(x, y)
 
 
 def test_concat():

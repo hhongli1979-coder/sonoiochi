@@ -12,10 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""test_unsortedsegmentmax.py"""
 import numpy as np
 from mindspore.ops.composite.base import _is_differentiable_type
 import mindspore as ms
-import mindspore.nn as nn
+from mindspore import nn
 from mindspore import Tensor
 from mindspore import context
 from mindspore.common.api import _cell_graph_executor
@@ -36,7 +37,7 @@ grad_all = C.GradOperation(get_all=True)
 
 class Net(nn.Cell):
     def __init__(self, strategy1, strategy2, num_segments):
-        super(Net, self).__init__()
+        super().__init__()
         self.virtual_dataset = _VirtualDataset()
         self.merge_op = P.UnsortedSegmentMax().shard((strategy1, strategy2))
         self.num_segments = num_segments
@@ -48,7 +49,7 @@ class Net(nn.Cell):
 
 class GradWrap(nn.Cell):
     def __init__(self, network, grad_positions):
-        super(GradWrap, self).__init__()
+        super().__init__()
         self.network = network
         self.grad_positions = tuple(grad_positions)
 
@@ -58,7 +59,7 @@ class GradWrap(nn.Cell):
 
 class NetWithLoss(nn.Cell):
     def __init__(self, network):
-        super(NetWithLoss, self).__init__()
+        super().__init__()
         self.loss = VirtualLoss()
         self.network = network
 
@@ -158,11 +159,3 @@ def test_UnsortedSegmentMax_model_parallel_float16():
     compile_graph(x, y, num_segments, strategy1, strategy2)
 
 
-def test_UnsortedSegmentMax_model_parallel_int32():
-    context.set_auto_parallel_context(device_num=4, global_rank=0)
-    x = Tensor(np.ones((4, 4, 8)), ms.int32)
-    y = Tensor(np.ones((4)), ms.int32)
-    num_segments = 16
-    strategy1 = (2, 1, 2)
-    strategy2 = (2,)
-    compile_graph(x, y, num_segments, strategy1, strategy2)

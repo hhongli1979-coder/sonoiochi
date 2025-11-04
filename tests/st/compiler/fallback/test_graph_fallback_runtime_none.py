@@ -583,7 +583,7 @@ def test_none_is_return_raise():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.one = Tensor(1, dtype=ms.float32)
 
         def construct(self, x):

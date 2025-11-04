@@ -683,7 +683,7 @@ void CheckTensorDifferentiable(const ValuePtr &t) {
   }
 }
 
-void CheckArgsValidation(const std::vector<ValuePtr> &inputs, const std::vector<size_t> grad_positions,
+void CheckArgsValidation(const std::vector<ValuePtr> &inputs, const std::vector<size_t> &grad_positions,
                          const autograd::GradAttr &grad_attr) {
   if (inputs.empty()) {
     return;
@@ -698,7 +698,9 @@ void CheckArgsValidation(const std::vector<ValuePtr> &inputs, const std::vector<
   }
   for (const auto idx : grad_positions) {
     if (idx >= inputs.size()) {
-      MS_EXCEPTION(RuntimeError) << "Index out of grad position, please check your inputs of grad of network!";
+      MS_EXCEPTION(RuntimeError)
+        << "Index out of grad position, please check your inputs of grad of network! Inputs size: " << inputs.size()
+        << " but your idx is " << idx;
     }
     CheckTensorDifferentiable(inputs[idx]);
   }

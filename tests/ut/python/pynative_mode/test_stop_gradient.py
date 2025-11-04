@@ -19,7 +19,7 @@ import os
 
 import mindspore as ms
 import mindspore.common.dtype as mstype
-import mindspore.nn as nn
+from mindspore import nn
 from mindspore import Parameter, ParameterTuple
 from mindspore import Tensor
 from mindspore import context
@@ -125,7 +125,7 @@ class GradWrap(nn.Cell):
     """ GradWrap definition """
 
     def __init__(self, network):
-        super(GradWrap, self).__init__()
+        super().__init__()
         self.network = network
         self.weights = ParameterTuple(network.get_parameters())
 
@@ -143,7 +143,7 @@ def test_softmaxloss_grad():
         """ NetWithLossClass definition """
 
         def __init__(self, network):
-            super(NetWithLossClass, self).__init__()
+            super().__init__()
             self.loss = nn.SoftmaxCrossEntropyWithLogits()
             self.network = network
 
@@ -156,7 +156,7 @@ def test_softmaxloss_grad():
         """ Net definition """
 
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.weight = Parameter(Tensor(np.ones([64, 10]).astype(np.float32)), name="weight")
             self.bias = Parameter(Tensor(np.ones([10]).astype(np.float32)), name="bias")
             self.fc = P.MatMul()
@@ -186,9 +186,6 @@ def test_softmaxloss_grad():
 @pytest.mark.skip(reason="Backend for UT return None.")
 def test_stop_gradient_1():
     class Mul(nn.Cell):
-        def __init__(self):
-            super(Mul, self).__init__()
-
         def construct(self, x, y):
             ret = x * y
             ret = stop_gradient(ret)
@@ -201,9 +198,6 @@ def test_stop_gradient_1():
 @pytest.mark.skip(reason="Backend for UT return None.")
 def test_stop_gradient_2():
     class Mul(nn.Cell):
-        def __init__(self):
-            super(Mul, self).__init__()
-
         def construct(self, x, y):
             c = x * y
             z = x * y
@@ -211,7 +205,7 @@ def test_stop_gradient_2():
 
     class MulAdd(nn.Cell):
         def __init__(self):
-            super(MulAdd, self).__init__()
+            super().__init__()
             self.mul = Mul()
 
         def construct(self, x, y):
@@ -230,9 +224,6 @@ def test_stop_gradient_2():
 @pytest.mark.skip(reason="Backend for UT return None.")
 def test_stop_gradient_3():
     class TupleGetItem(nn.Cell):
-        def __init__(self):
-            super(TupleGetItem, self).__init__()
-
         def construct(self, x1, x2, x3, x4, x5):
             z1 = x1 + x1
             z2 = x1 * x2
@@ -303,7 +294,7 @@ class PrimWithMultiOutputs(PrimitiveWithInfer):
 def test_stop_gradient_7():
     class PrimWithMultiOutputs_(nn.Cell):
         def __init__(self):
-            super(PrimWithMultiOutputs_, self).__init__()
+            super().__init__()
             self.prim_with_multi_outputs = PrimWithMultiOutputs()
 
         def construct(self, x1, x2):
@@ -326,7 +317,7 @@ def test_stop_gradient_7():
 def test_stop_gradient_8():
     class PrimWithMultiOutputs_(nn.Cell):
         def __init__(self):
-            super(PrimWithMultiOutputs_, self).__init__()
+            super().__init__()
             self.prim_with_multi_output = PrimWithMultiOutputs()
 
         def construct(self, x1, x2):
@@ -340,9 +331,6 @@ def test_stop_gradient_8():
 @pytest.mark.skip(reason="Backend for UT return None.")
 def test_stop_gradient_9():
     class Mul(nn.Cell):
-        def __init__(self):
-            super(Mul, self).__init__()
-
         def construct(self, x, y):
             c = x * y
             z = x * y
@@ -350,7 +338,7 @@ def test_stop_gradient_9():
 
     class MulAdd(nn.Cell):
         def __init__(self):
-            super(MulAdd, self).__init__()
+            super().__init__()
             self.mul = Mul()
 
         def construct(self, x, y):
@@ -387,7 +375,7 @@ class PrimWithNoBprop(PrimitiveWithInfer):
 def test_stop_gradient_10():
     class PrimWithNoBprop_(nn.Cell):
         def __init__(self):
-            super(PrimWithNoBprop_, self).__init__()
+            super().__init__()
             self.prim_with_no_bprop = PrimWithNoBprop()
 
         def construct(self, x, y):
@@ -405,7 +393,7 @@ def test_stop_gradient_10():
 def test_stop_gradient_11():
     class PrimWithNoBprop_(nn.Cell):
         def __init__(self):
-            super(PrimWithNoBprop_, self).__init__()
+            super().__init__()
             self.prim_with_no_bprop = PrimWithNoBprop()
 
         def construct(self, x, y):
@@ -422,7 +410,7 @@ def test_stop_gradient_11():
 def test_stop_print():
     class StopPrint(nn.Cell):
         def __init__(self):
-            super(StopPrint, self).__init__()
+            super().__init__()
             self.printm = P.Print()
 
         def construct(self, x, y):

@@ -454,26 +454,6 @@ class GradOperation(GradOperation_):
             run_args += (sens,) if sens is not isinstance(run_args, tuple) else sens
         return run_args
 
-    def check_args_validation(self, *args, **kwargs):
-        if self.sens_param and 'sens' not in kwargs.keys():
-            args = args[:-1]
-        if self.get_all:
-            for t in args:
-                _check_tensor_differentiable(t)
-            return
-        if isinstance(self.grad_position, int):
-            if self.grad_position > len(args):
-                raise RuntimeError("Index out of grad position, please check your inputs of grad or value_and_grad "
-                                   "function!")
-            _check_tensor_differentiable(args[self.grad_position])
-            return
-        if isinstance(self.grad_position, (tuple, list)):
-            for index in self.grad_position:
-                if index > len(args):
-                    raise RuntimeError("Index out of grad position, please check your inputs of grad or "
-                                       "value_and_grad function!")
-                _check_tensor_differentiable(args[index])
-
 
 class _TaylorOperation(TaylorOperation_):
     """

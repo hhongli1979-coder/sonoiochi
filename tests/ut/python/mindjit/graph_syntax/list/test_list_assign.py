@@ -281,7 +281,7 @@ def test_const_list_index_3D_bprop():
     context.set_context(mode=context.GRAPH_MODE)
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.value = [[1.], [2., 2.], [[3., 3.], [3., 3.]]]
             self.relu = P.ReLU()
 
@@ -292,7 +292,7 @@ def test_const_list_index_3D_bprop():
 
     class GradNet(nn.Cell):
         def __init__(self, net):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_all_with_sens = C.GradOperation(get_all=True, sens_param=True)
 
@@ -319,7 +319,7 @@ def test_parameter_list_index_3D_bprop():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.value = [[1.], [2., 2.], [[3., 3.], [3., 3.]]]
             self.relu = P.ReLU()
 
@@ -330,7 +330,7 @@ def test_parameter_list_index_3D_bprop():
 
     class GradNet(nn.Cell):
         def __init__(self, net):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_all_with_sens = C.GradOperation(get_all=True, sens_param=True)
 

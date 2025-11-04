@@ -405,7 +405,7 @@ def test_assign_implicit():
     """
     class Assign_Implicit(Cell):
         def __init__(self):
-            super(Assign_Implicit, self).__init__()
+            super().__init__()
             self.b = Parameter(initializer(
                 1, [5], ms.float32), name="global_step")
 
@@ -429,7 +429,7 @@ def test_assign_write_after_read():
     """
     class Assign_WAR(Cell):
         def __init__(self):
-            super(Assign_WAR, self).__init__()
+            super().__init__()
             self.assign = P.Assign()
             self.sub = P.Sub()
             self.add = P.Add()
@@ -461,7 +461,7 @@ def test_assign_read_after_write():
     """
     class Assign_RAW(Cell):
         def __init__(self):
-            super(Assign_RAW, self).__init__()
+            super().__init__()
             self.assign_add = P.AssignAdd()
             self.greater = P.Greater()
             self.add = P.Add()
@@ -758,7 +758,7 @@ def test_constexpr_check():
     """
     class ConstexprCheck(Cell):
         def __init__(self):
-            super(ConstexprCheck, self).__init__()
+            super().__init__()
             self.shape = P.Shape()
 
         def construct(self, x, y):
@@ -1041,7 +1041,7 @@ def test_assign_return_true():
     """
     class Net(Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
 
         def construct(self, x, y):
@@ -1078,7 +1078,7 @@ def test_unpack_call():
     """
     class SetPara(Cell):
         def __init__(self, para):
-            super(SetPara, self).__init__()
+            super().__init__()
             self.para = para
 
         def construct(self, x, y):
@@ -1087,7 +1087,7 @@ def test_unpack_call():
 
     class MyNet(Cell):
         def __init__(self):
-            super(MyNet, self).__init__()
+            super().__init__()
             self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
             self.set_para = SetPara(self.para)
 
@@ -1118,7 +1118,7 @@ def test_tuple_of_tuple():
     """
     class SetPara(Cell):
         def __init__(self, para):
-            super(SetPara, self).__init__()
+            super().__init__()
             self.para = para
 
         def construct(self, x, y):
@@ -1127,7 +1127,7 @@ def test_tuple_of_tuple():
 
     class MyNet(Cell):
         def __init__(self):
-            super(MyNet, self).__init__()
+            super().__init__()
             self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
             self.set_para = SetPara(self.para)
 
@@ -1160,7 +1160,7 @@ def test_write_read_write():
     """
     class MyNet(Cell):
         def __init__(self):
-            super(MyNet, self).__init__()
+            super().__init__()
             self.para1 = Parameter(Tensor(1, dtype=ms.int32), name='para1')
             self.para2 = Parameter(Tensor(2, dtype=ms.int32), name='para2')
 
@@ -1192,7 +1192,7 @@ def test_variable_from_outer_graph():
     """
     class MyNet(Cell):
         def __init__(self):
-            super(MyNet, self).__init__()
+            super().__init__()
             self.cond = False
             self.add = P.Add()
             self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
@@ -1613,7 +1613,7 @@ def test_multi_add_assign():
     """
     class Net(Cell):
         def __init__(self, i1):
-            super(Net, self).__init__()
+            super().__init__()
             self.add = P.Add()
             self.sub = P.Sub()
             self.mul = P.Mul()
@@ -1656,7 +1656,7 @@ def test_multi_abs_add_assign():
     """
     class Net(Cell):
         def __init__(self, para):
-            super(Net, self).__init__()
+            super().__init__()
             self.add = P.Add()
             self.sub = P.Sub()
             self.mul = P.Mul()
@@ -1900,7 +1900,7 @@ def test_bprop_print_func():
 
     class GradNet(nn.Cell):
         def __init__(self, net):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = ops.GradOperation(get_all=True)
 
@@ -1947,7 +1947,7 @@ def test_bprop_assign_func():
 
     class GradNet(nn.Cell):
         def __init__(self, net):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = ops.GradOperation(get_all=True)
 

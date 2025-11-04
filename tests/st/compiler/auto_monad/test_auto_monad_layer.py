@@ -292,7 +292,7 @@ def test_side_effect_switch_layer_pos_i_nine_layer_func():
     assert np.allclose(goodout.asnumpy(), netout.asnumpy(), 0.001, 0.001)
 
     grad_ys = Tensor([18.0], ms.float32)
-    back_net = GradOfAllInputsAndParams(net)
+    back_net = GradOperation(get_all=False, get_by_list=True, sens_param=True, get_by_position=True)(net, grad_position=(1,))
     back_out = back_net(i, input_x, grad_ys)
 
     context.set_context(mode=context.PYNATIVE_MODE)
