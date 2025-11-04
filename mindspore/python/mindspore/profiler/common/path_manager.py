@@ -265,7 +265,7 @@ class PathManager:
             msg = f"Invalid input path is a soft link: {path}"
             raise ProfilerPathErrorException(msg)
 
-        pattern = r"(\.|/|_|-|\s|[~0-9a-zA-Z]|[\u4e00-\u9fa5])+"
+        pattern = r"(\.|/|_|-|\s|[~0-9a-zA-Z@]|[\u4e00-\u9fa5])+"
         if not re.fullmatch(pattern, path):
             msg = f"Invalid input path: {path}, contains invalid characters."
             raise ProfilerPathErrorException(msg)
