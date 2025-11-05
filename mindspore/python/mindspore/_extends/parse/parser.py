@@ -43,7 +43,7 @@ from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter
 from mindspore.common import mutable
 from mindspore.runtime.event import Event
-from mindspore.runtime import StreamCtx, StreamLimitCtx
+from mindspore.runtime import StreamCtx, StreamLimitCtx, Stream
 from .namespace import Namespace, ModuleNamespace, ClosureNamespace, ClassMemberNamespace
 from .resources import (parse_object_map, parse_augassign_object_map, ops_symbol_map, convert_object_map,
                         convert_class_to_function_map, trope_ns)
@@ -545,6 +545,16 @@ def get_class_member_namespace_symbol(obj):
     class_namespace = ClassMemberNamespace(obj)
     logger.debug("class namespace: %r", class_namespace)
     return class_namespace
+
+
+def get_stream_id_from_class_member(obj, name):
+    """Get stream_id from class member."""
+    class_namespace = ClassMemberNamespace(obj)
+    stream_obj = class_namespace.__getitem__(name)
+    if isinstance(stream_obj, Stream):
+        logger.debug("stream_obj.stream_id(): %r", stream_obj.stream_id())
+        return stream_obj.stream_id()
+    return None
 
 
 def get_obj_defined_from_obj_type(obj_type):
