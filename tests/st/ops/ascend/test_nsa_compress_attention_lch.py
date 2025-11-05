@@ -150,8 +150,12 @@ def compare_output_accuracy(torch_npu_out, mindspore_out, output_name, dtype=tor
         dtype: 数据类型
     """
     # 转换为numpy数组进行对比
+    # 对于bfloat16类型，需要先转换为float32，因为numpy不支持bfloat16
     if isinstance(torch_npu_out, torch.Tensor):
-        torch_npu_np = torch_npu_out.cpu().numpy()
+        if torch_npu_out.dtype == torch.bfloat16:
+            torch_npu_np = torch_npu_out.float().cpu().numpy()
+        else:
+            torch_npu_np = torch_npu_out.cpu().numpy()
     else:
         torch_npu_np = np.array(torch_npu_out)
 
