@@ -3476,6 +3476,26 @@ class GetAttrEvaluator final : public TransitionPrimEvaluator {
     if (type_id != TypeId::kObjectTypeString) {
       MS_EXCEPTION(TypeError) << "getattr(): attribute name must be string but got: " << TypeIdToString(type_id);
     }
+    // value.attr
+    // GetAttr(value, attr)
+    auto attr_value = attr_abs->BuildValue();
+    MS_EXCEPTION_IF_NULL(attr_value);
+    auto attr_str = GetValue<std::string>(attr_value);
+    MS_LOG(DEBUG) << "attr_str: " << attr_str;
+    // Check if the value is Event, only support event.record() and event.wait()
+    if (attr_str == "record" || attr_str == "wait") {
+      constexpr auto value_index = 0;
+      auto value_abs = args_abs_list[value_index];
+      MS_EXCEPTION_IF_NULL(value_abs);
+      if (!value_abs->isa<abstract::AbstractEvent>()) {
+        auto getattr_node = out_conf->node();
+        MS_EXCEPTION_IF_NULL(getattr_node);
+        MS_EXCEPTION(TypeError) << "value.record() or value.wait() only supports the event type value, but got: "
+                                << value_abs->ToString()
+                                << "\nPlease check your code:" << trace::GetDebugInfoStr(getattr_node->debug_info());
+      }
+    }
+
     EvalResultPtr res = nullptr;
     if (bound_node() != nullptr) {
       TraceGuard trace_guard(MakeTraceInfo<TraceResolve>(bound_node()->debug_info()));

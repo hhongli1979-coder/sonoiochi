@@ -1194,6 +1194,14 @@ FunctionBlockPtr Parser::ParseExpr(const FunctionBlockPtr &block, const py::obje
           return block;
         }
       }
+      // Process event.record() or event.wait()
+      auto event_target_node = ast_->CallParseModFunction(PYTHON_PARSE_CHECK_EVENT_RECORD_WAIT, node);
+      MS_LOG(DEBUG) << "event_target_node: " << py::str(event_target_node);
+      if (!py::isinstance<py::none>(event_target_node)) {
+        WriteAssignVars(block, event_target_node, call_node);
+        return block;
+      }
+
       // Expression that not assigned to any variable.
       // This is usually a call with side effects.
       // e.g.: print(x)
