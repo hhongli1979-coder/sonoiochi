@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "plugin/cpu/profiler/cpu_profiling.h"
-#include "plugin/cpu/profiler/cpu_data_saver.h"
+#include "include/plugin/cpu/profiler/cpu_profiling.h"
+#include "include/plugin/cpu/profiler/cpu_data_saver.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "abstract/dshape.h"

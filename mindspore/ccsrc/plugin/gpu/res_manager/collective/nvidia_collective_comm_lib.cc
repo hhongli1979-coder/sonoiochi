@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/gpu/res_manager/collective/nvidia_collective_comm_lib.h"
+#include "include/plugin/gpu/res_manager/collective/nvidia_collective_comm_lib.h"
 
 namespace mindspore {
 namespace device {

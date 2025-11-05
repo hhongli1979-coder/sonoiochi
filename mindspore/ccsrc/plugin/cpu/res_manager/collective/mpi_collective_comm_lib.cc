@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/cpu/res_manager/collective/mpi_collective_comm_lib.h"
+#include "include/plugin/cpu/res_manager/collective/mpi_collective_comm_lib.h"
 
 namespace mindspore {
 namespace device {

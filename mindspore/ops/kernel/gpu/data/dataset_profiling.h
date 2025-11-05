@@ -20,7 +20,7 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include "plugin/gpu/profiler/gpu_profiling.h"
+#include "include/plugin/gpu/profiler/gpu_profiling.h"
 
 using mindspore::profiler::gpu::ProfilingOp;
 

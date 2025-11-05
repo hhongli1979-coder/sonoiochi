@@ -25,7 +25,7 @@
 #include "include/runtime/hardware_abstract/kernel_base/common_utils.h"
 
 #include "include/utils/anfalgo.h"
-#include "plugin/gpu/profiler/gpu_profiling.h"
+#include "include/plugin/gpu/profiler/gpu_profiling.h"
 #include "include/runtime/hardware_abstract/data_queue/data_queue_mgr.h"
 #include "kernel/gpu/gpu_common.h"
 

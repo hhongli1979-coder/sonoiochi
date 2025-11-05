@@ -44,7 +44,7 @@
 #include "include/runtime/hardware_abstract/kernel_base/common_utils.h"
 #include "kernel/gpu/cuda_impl/cuda_ops/cuda_common.h"
 #include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
-#include "plugin/gpu/profiler/gpu_profiling.h"
+#include "include/plugin/gpu/profiler/gpu_profiling.h"
 #include "plugin/gpu/profiler/gpu_profiling_utils.h"
 #include "include/backend/kernel_graph.h"
 #include "kernel/gpu/gpu_kernel.h"

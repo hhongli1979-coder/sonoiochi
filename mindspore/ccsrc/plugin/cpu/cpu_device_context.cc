@@ -35,7 +35,7 @@
 #endif
 #include "include/runtime/hardware_abstract/kernel_base/ms_factory.h"
 #include "kernel/cpu/cpu_kernel.h"
-#include "plugin/cpu/kernel_executor/kernel_select/kernel_select_cpu.h"
+#include "include/plugin/cpu/kernel_executor/kernel_select/kernel_select_cpu.h"
 #include "plugin/cpu/kernel_executor/kernel_select/cpu_kernel_task.h"
 #include "include/runtime/hardware_abstract/kernel_base/kernel_build_info.h"
 #include "runtime/hardware_abstract/kernel_base/graph_fusion/framework_utils.h"
@@ -56,7 +56,7 @@
 #include "backend/common/pass/value_graph_binder.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/utils/anfalgo.h"
-#include "plugin/cpu/profiler/cpu_profiling.h"
+#include "include/plugin/cpu/profiler/cpu_profiling.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "plugin/cpu/res_manager/collective/ms_collective_comm_lib.h"
 #endif

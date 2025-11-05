@@ -24,7 +24,7 @@
 #include "kernel/gpu/gpu_kernel.h"
 #include "kernel/gpu/gpu_kernel_factory.h"
 #include "kernel/gpu/kernel_constants.h"
-#include "plugin/gpu/res_manager/collective/nvidia_collective_comm_lib.h"
+#include "include/plugin/gpu/res_manager/collective/nvidia_collective_comm_lib.h"
 #include "plugin/gpu/res_manager/mem_manager/gpu_memory_allocator.h"
 #include "include/runtime/hardware_abstract/collective/collective_comm_lib_loader.h"
 
