@@ -168,6 +168,47 @@ def compare_output_accuracy(torch_npu_out, mindspore_out, output_name, dtype=tor
     else:
         mindspore_np = np.array(mindspore_out)
 
+    # 检查shape一致性
+    if torch_npu_np.shape != mindspore_np.shape:
+        error_msg = (f"{output_name} shape mismatch: torch_npu={torch_npu_np.shape}, "
+                     f"mindspore={mindspore_np.shape}")
+        print(f"ERROR: {error_msg}")
+        assert False, error_msg
+
+    # 检查dtype一致性（对于索引类型，需要检查原始dtype）
+    if output_name == "topk_indices_out":
+        # topk_indices应该是int32类型，需要检查原始tensor的dtype
+        torch_orig_dtype = (torch_npu_out.dtype if isinstance(torch_npu_out, torch.Tensor)
+                           else None)
+        ms_orig_dtype = (mindspore_out.dtype if isinstance(mindspore_out, ms.Tensor)
+                        else None)
+        if torch_orig_dtype is not None and ms_orig_dtype is not None:
+            # int32和int64都可能是有效的索引类型，但应该一致
+            torch_is_int = torch_orig_dtype in [torch.int32, torch.int64]
+            ms_is_int = ms_orig_dtype in [ms.int32, ms.int64]
+            if torch_is_int and ms_is_int:
+                # 检查是否都是int32或都是int64
+                torch_is_int32 = torch_orig_dtype == torch.int32
+                ms_is_int32 = ms_orig_dtype == ms.int32
+                if torch_is_int32 != ms_is_int32:
+                    error_msg = (f"{output_name} dtype mismatch: "
+                               f"torch_npu={torch_orig_dtype}, "
+                               f"mindspore={ms_orig_dtype}")
+                    print(f"ERROR: {error_msg}")
+                    assert False, error_msg
+    else:
+        # 对于浮点类型，转换为numpy后检查dtype（允许float32的比较）
+        if torch_npu_np.dtype != mindspore_np.dtype:
+            # 允许float32和float64之间的比较（都是浮点类型）
+            torch_is_float = np.issubdtype(torch_npu_np.dtype, np.floating)
+            ms_is_float = np.issubdtype(mindspore_np.dtype, np.floating)
+            if not (torch_is_float and ms_is_float):
+                error_msg = (f"{output_name} dtype mismatch: "
+                           f"torch_npu={torch_npu_np.dtype}, "
+                           f"mindspore={mindspore_np.dtype}")
+                print(f"ERROR: {error_msg}")
+                assert False, error_msg
+
     # 转换为float32进行精度对比
     torch_npu_fp32 = torch_npu_np.astype(np.float32)
     mindspore_fp32 = mindspore_np.astype(np.float32)
@@ -304,9 +345,11 @@ def test_ops_nsa_compress_attention_normal(mode, dtype):
     select_block_count = 16
 
     # Generate masks
-    S1, S2 = 1384, 567
-    topk_mask_np = get_topk_mask(S1, S2)
-    atten_mask_np = get_atten_mask(1384, 2266)
+    # According to interface doc, mask shape should be [maxS1, maxS2] where maxS1 and maxS2 are max values
+    # maxS1 = max query length = 2633, maxCmpS2 = max compressed kv length = 4072
+    # maxSelS2 = max selected kv length = 1019
+    topk_mask_np = get_topk_mask(2633, 1019)
+    atten_mask_np = get_atten_mask(2633, 4072)
 
     # Actual sequence lengths (prefix sum)
     actual_seq_qlen = [1384, 2633]
