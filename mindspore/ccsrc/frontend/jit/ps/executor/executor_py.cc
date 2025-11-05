@@ -569,6 +569,7 @@ bool ExecutorPy::Compile(const py::object &source, const py::tuple &args, const 
                                       custom_info);
       ProcessStatus::GetInstance().RecordEnd();
       ProcessStatus::GetInstance().Print();
+      ProcessStatus2::GetInstance().Print();
     },
     [this, &phase]() {
       if (!StaticAnalysisException::Instance().HasException()) {

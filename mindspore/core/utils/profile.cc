@@ -411,6 +411,91 @@ void MsProfile::Print() {
   std::cout << "\nTime group info:\n" << oss.str() << std::endl;
 }
 
+ProcessStatus2 &ProcessStatus2::GetInstance() {
+  static ProcessStatus2 recorder;
+  return recorder;
+}
+
+int64_t ProcessStatus2::GetMemoryCost(const std::string &key) const {
+#if defined(_WIN32) || defined(_WIN64) || defined(__APPLE__)
+  return kInvalid;
+#else
+
+  FILE *file = fopen(kProcessStatusFileName, "r");
+  if (file == nullptr) {
+    MS_LOG(ERROR) << "Get process status file failed.";
+    return 0;
+  }
+
+  int64_t mem_size = 0;
+  char buf[kLineMaxSize] = {0};
+  while (fgets(buf, kLineMaxSize, file)) {
+    // Get mem title.
+    std::string line(buf);
+    auto title_end_pos = line.find(":");
+    auto title = line.substr(0, title_end_pos);
+    // Get mem size.
+    if (title == key) {
+      constexpr std::string_view number_char = "0123456789";
+      auto mem_size_begin_pos = line.find_first_of(number_char);
+      auto mem_size_end_pos = line.find_first_not_of(number_char, mem_size_begin_pos);
+      if ((mem_size_end_pos != std::string::npos) && (mem_size_begin_pos != std::string::npos)) {
+        auto mem_size_string = line.substr(mem_size_begin_pos, mem_size_end_pos - mem_size_begin_pos);
+        mem_size = std::stoll(mem_size_string);
+      }
+      break;
+    }
+    if (memset_s(buf, kLineMaxSize, 0, kLineMaxSize) != EOK) {
+      MS_LOG(ERROR) << "Set process status file failed.";
+      (void)fclose(file);
+      return 0;
+    }
+  }
+  (void)fclose(file);
+  return mem_size;
+#endif
+}
+
+void ProcessStatus2::RecordStart(const std::string &step_name) {
+  static const bool record_memory_flag = common::GetCompileConfig("RECORD_MEMORY") == "1";
+  if (!record_memory_flag) {
+    return;
+  }
+  MemoryInfo memory_info;
+  memory_info.name = step_name;
+  memory_info.depth = stack_.size();
+  memory_info.start_memory = GetMemoryCost(kVmRSS);
+  (void)stack_.emplace_back(memory_info);
+}
+
+MemoryInfo ProcessStatus2::RecordEnd() {
+  static const bool record_memory_flag = common::GetCompileConfig("RECORD_MEMORY") == "1";
+  if (!record_memory_flag) {
+    return MemoryInfo{};
+  }
+  if (stack_.empty()) {
+    MS_INTERNAL_EXCEPTION(ValueError) << "ProcessStatus stack is empty";
+  }
+  auto memory_info = stack_.back();
+  memory_info.end_memory = GetMemoryCost(kVmRSS);
+  (void)memory_used_.emplace_back(memory_info);
+  stack_.pop_back();
+  return memory_info;
+}
+
+void ProcessStatus2::Print() {
+  static const bool record_memory_flag = common::GetCompileConfig("RECORD_MEMORY") == "1";
+  if (!record_memory_flag) {
+    return;
+  }
+  Clear();
+}
+
+void ProcessStatus2::Clear() {
+  memory_used_.clear();
+  stack_.clear();
+}
+
 ProcessStatus &ProcessStatus::GetInstance() {
   static ProcessStatus recorder;
   return recorder;

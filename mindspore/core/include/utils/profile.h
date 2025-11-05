@@ -250,6 +250,36 @@ void ProfileExecute(ProfContext *profile_ctx, const Function &func) {
     NoProfTransaction(profile_ctx).Execute(func);
   }
 }
+
+struct MemoryInfo {
+  std::string name{""};
+  int64_t start_memory{-1};
+  int64_t end_memory{-1};
+  size_t depth{0};
+};
+
+class MS_CORE_API ProcessStatus2 {
+ public:
+  ~ProcessStatus2() = default;
+  static ProcessStatus2 &GetInstance();
+  // Get current process status by a key. Only useful for Linux.
+  int64_t GetMemoryCost(const std::string &key) const;
+  // Start to record memory increase info. It must be used with RecordEnd().
+  // If previous record not end, the next record will have indent when printed.
+  void RecordStart(const std::string &step_name);
+  // End to record memory increase info. It must be used with RecordStart().
+  MemoryInfo RecordEnd();
+  // Print memory increase info which are recorded.
+  void Print();
+  // Clear all records.
+  void Clear();
+
+ private:
+  ProcessStatus2() = default;
+  std::vector<MemoryInfo> stack_;
+  std::vector<MemoryInfo> memory_used_;
+};
+
 class MsProfileStatGuard {
  public:
   explicit MsProfileStatGuard(std::string &&state_name, std::string &&phase_name = "", bool vlog = false) {
@@ -260,6 +290,7 @@ class MsProfileStatGuard {
     state_name_ = std::move(state_name);
     phase_name_ = std::move(phase_name);
     vlog_ = vlog;
+    ProcessStatus2::GetInstance().RecordStart(state_name_);
   }
 
   ~MsProfileStatGuard() {
@@ -277,11 +308,18 @@ class MsProfileStatGuard {
     if (EnabledProfile()) {
       MsProfile::StatTime(state_name_, end - start_);
     }
+
+    auto memory_info = ProcessStatus2::GetInstance().RecordEnd();
+    std::ostringstream oss;
+    constexpr auto indent = 2;
+    std::string spaces(memory_info.depth * indent, ' ');
+    oss << spaces << "[" << memory_info.name << "]: " << memory_info.start_memory << "KB -> " << memory_info.end_memory
+        << "KB. Increased: " << memory_info.end_memory - memory_info.start_memory << "KB\n";
+    MS_LOG(WARNING) << "RecordEnd Memory increase info: " << oss.str();
   }
 
   void Interrupt() { interrupted_ = true; }
-
-  bool EnabledVlog(bool vlog) const { return vlog && IS_VLOG_ON(VL_FLOW); }
+  bool EnabledVlog(bool vlog) const { return true; }
 
   void DisplayVlog(const std::string &state_name, const std::string &phase_name, double cost_time) {
     MS_VLOG(VL_FLOW) << "[MsProfile] [" << phase_name_ << "] " << state_name_ << " costs " << cost_time << " msec.";
@@ -293,13 +331,6 @@ class MsProfileStatGuard {
   double start_;
   bool interrupted_{false};
   bool vlog_{false};
-};
-
-struct MemoryInfo {
-  std::string name{""};
-  int64_t start_memory{-1};
-  int64_t end_memory{-1};
-  size_t depth{0};
 };
 
 class MS_CORE_API ProcessStatus {

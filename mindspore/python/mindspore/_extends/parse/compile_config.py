@@ -28,7 +28,7 @@ Value Range:
     1: Enable.
     Default: Disable.
 """
-COMPILE_PROFILE = ''
+COMPILE_PROFILE = '1'
 
 """
 Name: COMPILE_PROFILE_FINISH_ACTION
@@ -219,7 +219,7 @@ Value Range:
     1: Record.
     Default: Do not record.
 """
-RECORD_MEMORY = ''
+RECORD_MEMORY = '1'
 
 """
 Name: TRACE_LABEL_WITH_UNIQUE_ID
