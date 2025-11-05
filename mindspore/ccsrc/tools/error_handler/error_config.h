@@ -29,6 +29,7 @@ constexpr auto kStatusRecord = "HCCL_STATUS_SAVE";
 constexpr auto kStatusSavePath = "CCAE_HCCL_STATUS_SAVE_PATH";
 constexpr auto kStatusSaveInterval = "CCAE_HCCL_STATUS_SAVE_INTERVAL";
 constexpr auto kWatchdog = "HCCL_WATCHDOG";
+const auto kSHS = "SHS";
 namespace tools {
 class BACKEND_COMMON_EXPORT TftConfig {
  public:
@@ -38,6 +39,7 @@ class BACKEND_COMMON_EXPORT TftConfig {
   void RegisterConfig(const py::object &configs);
   bool IsEnableWatchdog();
   bool IsEnableSaveHcclOpStatus();
+  bool IsEnableSHS();
   bool CheckSupport(const std::string &key, bool def_value);
   template <typename T>
   T GetConfigValue(const std::string &key, const T &default_value) {

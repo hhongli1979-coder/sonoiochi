@@ -25,7 +25,7 @@ from mindspore.communication import get_rank, get_group_size
 from mindspore import log as logger
 from mindspore.train.serialization import _get_cur_rank_dp
 from mindspore._c_expression import _repair_device, _stop_device, _tft_sem_post, _tft_sem_enable
-from mindspore._c_expression import _rebuild_world_group, _rebuild_sub_group, _finalize_comm, _clean_rootinfo
+from mindspore._c_expression import _rebuild_group, _finalize_comm
 from mindspore._c_expression import clean_tdt_channel
 from mindspore._c_expression import _pre_launch_send_recv
 from mindspore._c_expression import send_recv, reset_params, direct_copy_to_host
@@ -36,7 +36,7 @@ from mindspore.ops.operations.manually_defined._inner import TensorReport
 import mindspore
 import mindspore.common.dtype as mstype
 from mindspore import runtime
-from mindspore._c_expression import set_is_arf
+from mindspore._c_expression import set_is_arf, get_reboot_type, check_is_arf
 
 
 def _get_ckpt_dir(step, ckpt_save_path, is_tmp_file):
@@ -158,9 +158,6 @@ def _tft_clean_callback(is_uce_error, args, ctx):
     logger.warning("Finish _tft_clean_callback, ret: {}".format(ret))
     if ctx.tft.tft_get_repair_type() == "recover":
         _reset_snapshot_state()
-        logger.warning("Destroy hcom")
-        _finalize_comm()
-        logger.warning("Destroy hcom end")
     return ret
 
 
@@ -180,8 +177,8 @@ def _tft_stop_callback(args, cb_ctx):
 def _tft_rebuild_sub_groups(fault_ranks, args, ctx):
     """Callback used for TFT Rebuild Group function."""
     logger.warning(f"Enter _tft_rebuild_sub_groups, device id: {ctx.device_id}")
-    _rebuild_world_group()
-    _rebuild_sub_group()
+    _finalize_comm()
+    _rebuild_group()
     set_is_arf(True)
     logger.warning("try to pre launch send recv before real launch")
     _pre_launch_send_recv(context.get_context('device_id'))
@@ -326,7 +323,6 @@ class TrainFaultTolerance(Callback):
         self.device_id = context.get_context("device_id")
         self.cur_step_num = 0
         self.cur_epoch_num = 0
-        self.clean_unique_id = False
         # For TREError(Training Result Error) scene, parameter `ckpt_load_fn` must be provided to load checkpoint
         # from file for resuming training, the `ckpt_load_fn` is a function, prototype of which is:
         # `def load_checkpoint() -> tuple(dict, bool)`, the return value is a tuple containing 2 values,
@@ -505,12 +501,6 @@ class TrainFaultTolerance(Callback):
         if reset_params(accu_grad_list) != 0:
             raise ValueError("Call reset_params failed.")
 
-    def _clear_unique_id(self):
-        """Clean unique id on first train step end"""
-        if not self.clean_unique_id and ("ARF:1" in os.getenv("MS_ENABLE_TFT", "")):
-            _clean_rootinfo()
-            self.clean_unique_id = True
-
     def on_train_step_begin(self, run_context):
         """
         Clear saving snapshot state at each step begin.
@@ -554,13 +544,27 @@ class TrainFaultTolerance(Callback):
         else:
             raise ValueError("TFT feature need optimizer or network's optimizer!")
         self.tft.tft_end_updating_os(cb_params.cur_step_num + self.initial_step)
-        if cb_params.is_arf:
-            self.clean_unique_id = False
-        self._clear_unique_id()
         logger.info("END Set optimizer finish step status to TFT.")
-        if "TSP:1" in os.getenv("MS_ENABLE_TFT", ""):
+        # TODO (JUST SIMULATE, WILL DELETE)
+        if self.cur_step_num == 5:
+            if get_rank() == 0:
+                # notify ttp hot switch
+                _tft_handler.tft_notify_controller_prepare_action(action="hot switch",
+                                                                  fault_ranks={4: 1, 5: 1, 6: 1, 7: 1})
+        # pause train
+        envs = os.getenv("MS_ENABLE_TFT", "")
+        if any([opt in envs for opt in ["TSP:1", "SHS:1"]]):
             logger.info("Go into tft_pause_train.")
             self.tft.tft_pause_train(self.cur_step_num)
+
+        self._reset_arf_on_step_end(run_context)
+
+    def _reset_arf_on_step_end(self, run_context):
+        """reset arf flag on train step end"""
+        cb_params = run_context.original_args()
+        if cb_params.is_arf:
+            cb_params.is_arf = False
+            set_is_arf(False)
 
     def on_train_begin(self, run_context):
         """
@@ -587,6 +591,7 @@ class TrainFaultTolerance(Callback):
         logger.info("Set args to TFT.")
         self.tft.tft_set_step_args(cb_params)
         self.cb_params = cb_params
+        cb_params.is_arf = check_is_arf()
 
     def end(self, run_context):
         """

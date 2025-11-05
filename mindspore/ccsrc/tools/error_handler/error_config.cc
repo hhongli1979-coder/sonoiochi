@@ -130,6 +130,11 @@ bool TftConfig::IsEnableSaveHcclOpStatus() {
   return ccae;
 }
 
+bool TftConfig::IsEnableSHS() {
+  static bool shs = CheckSupport(kSHS, false);
+  return shs;
+}
+
 bool TftConfig::CheckSupport(const std::string &key, bool def_value) {
   if (mark_check_.count(key) != 0) {
     return mark_check_[key];
