@@ -229,10 +229,10 @@ class BatchNorm2d(_BatchNorm):
 
         y = \frac{x - \mathrm{E}[x]}{\sqrt{\mathrm{Var}[x] + \epsilon}} * \gamma + \beta
 
-    The mean and standard-deviation are calculated per-dimension over
-    the mini-batches and :math:`\gamma` and :math:`\beta` are learnable parameter vectors
-    of size `C` (where `C` is the number of features or channels of the input). By default, the
-    elements of :math:`\gamma` are set to 1 and the elements of :math:`\beta` are set to 0.
+    The mean and standard deviation are calculated per-dimension over
+    the mini-batches. :math:`\gamma` and :math:`\beta` are learnable parameter vectors
+    of size `C` (where `C` is the number of features or channels of the input). By default,
+    the elements of :math:`\gamma` are set to 1, and the elements of :math:`\beta` are set to 0.
 
     .. warning::
         - This API does not support Dynamic Rank.
@@ -258,8 +258,6 @@ class BatchNorm2d(_BatchNorm):
         Tensor, has the same type and shape as `input`.
 
     Raises:
-        TypeError: If `num_features` is not an int number.
-        TypeError: If `eps` is not a float.
         ValueError: If `num_features` is less than 1.
 
     Supported Platforms:
@@ -267,16 +265,15 @@ class BatchNorm2d(_BatchNorm):
 
     Examples:
         >>> import mindspore
-        >>> from mindspore import Tensor, mint
         >>> input_x = mindspore.Tensor([0.3, 0.4, 0.5, 0.3])
         >>> input_x = input_x.reshape((2, 2, 1, 1))
-        >>> net = mint.nn.BatchNorm2d(2)
+        >>> net = mindspore.mint.nn.BatchNorm2d(2)
         >>> output = net(input_x)
         >>> print(output)
-        [[[[0.29999852]]
-          [[0.399998  ]]]
-         [[[0.4999975 ]]
-          [[0.29999852]]]]
+        [[[[-0.99950075]]
+          [[ 0.9980087 ]]]
+         [[[ 0.999501  ]]
+          [[-0.9980097 ]]]]
     """
 
     def _check_input_dim(self, input):
