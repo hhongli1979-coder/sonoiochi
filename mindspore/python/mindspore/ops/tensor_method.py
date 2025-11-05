@@ -2012,3 +2012,8 @@ def tensor_imag(input):
 def _tensor_nsa_compress(input, weight, compress_block_size, compress_stride, *, actual_seq_len=None):
     """Placeholder for unsupported devices: nsa_compress."""
     raise RuntimeError("'nsa_compress' is only supported on Ascend.")
+
+
+def _tensor_nsa_compress_attention(*args, **kwargs):
+    """Placeholder for unsupported devices: nsa_compress_attention."""
+    raise RuntimeError("'nsa_compress_attention' is not supported on this device.")
