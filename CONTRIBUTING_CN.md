@@ -18,7 +18,7 @@
 
 ## 贡献者许可协议
 
-向MindSpore社区提交代码之前，您需要签署《贡献者许可协议（CLA）》。
+向MindSpore社区提交代码之前，您需要钱数《贡献者许可协议（CLA）》。
 
 个人贡献者请参见[ICLA在线文件](https://www.mindspore.cn/icla)。
 
@@ -29,21 +29,21 @@
 
 ## 贡献流程
 
-### 代码风格
+#### 代码风格
 
 请遵循此风格，以便MindSpore审查、维护和开发。
 
 - 编码指南
 
-    MindSpore社区使用[Python PEP 8 编码风格](https://pep8.org/)和[谷歌C++编码风格](http://google.github.io/styleguide/cppguide.html)。建议在IDE中安装以下插件，用于检查代码格式：[CppLint](https://github.com/cpplint/cpplint)、[CppCheck](http://cppcheck.sourceforge.net)、[CMakeLint](https://github.com/cmake-lint/cmake-lint)、[CodeSpell](https://github.com/codespell-project/codespell)、[Lizard](http://www.lizard.ws)、[ShellCheck](https://github.com/koalaman/shellcheck)和[PyLint](https://pylint.org)。
+    MindSpore社区使用[Python PEP 8 编码风格](https://pep8.org/)和[谷歌C++编码风格](http://google.github.io/styleguide/cppguide.html)。建议在IDE中安装以下插件，用于检查代码格式：[CppLint](https://github.com/cpplint/cpplint)，[CppCheck](http://cppcheck.sourceforge.net)，[CMakeLint](https://github.com/cmake-lint/cmake-lint)，[CodeSpell](https://github.com/codespell-project/codespell)，[Lizard](http://www.lizard.ws)，[ShellCheck](https://github.com/koalaman/shellcheck)和[PyLint](https://pylint.org)。
 
 - 单元测试指南
 
-    MindSpore社区使用Python单元测试框架[pytest](http://www.pytest.org/en/latest/)和C++单元测试框架[Google Test Primer](https://github.com/google/googletest/blob/master/docs/primer.md)。注释名称需反映测试用例的设计意图。
+    MindSpore使用社区Python单元测试框架[pytest](http://www.pytest.org/en/latest/)和C++单元测试框架[Google Test Primer](https://github.com/google/googletest/blob/master/docs/primer.md)。注释名称需反映测试用例的设计意图。
 
-- 重构指南
+    - 重构指南
 
-    我们鼓励开发人员重构我们的代码，以消除[代码坏味道](https://zh.wikipedia.org/wiki/%E4%BB%A3%E7%A0%81%E5%BC%82%E5%91%B3)。所有代码都要符合编码风格和测试风格，重构代码也不例外。无注释的代码行（nloc）的[Lizard](http://www.lizard.ws)阈值为100，圈复杂度（cnc）的阈值为20。当收到Lizard警告时，必须重构要合并的代码。
+    我们鼓励开发人员重构我们的代码以消除[代码坏味道](https://zh.wikipedia.org/wiki/%E4%BB%A3%E7%A0%81%E5%BC%82%E5%91%B3)所有代码都要符合编码风格和测试风格重构代码也不例外无注释的代码行（nloc）的[Lizard](http://www.lizard.ws)阈值为100圈复杂度（cnc）的阈值为20当收到Lizard警告时，必须重构要合并的代码。
 
 - 文档指南
 
@@ -54,7 +54,7 @@
 
     有关详细信息，请参见[规则](https://github.com/markdownlint/markdownlint/blob/master/docs/RULES.md)。
 
-### Fork-Pull开发模型
+##### Fork-Pull开发模型
 
 - Fork MindSpore代码仓
 

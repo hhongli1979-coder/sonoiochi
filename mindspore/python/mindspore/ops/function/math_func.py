@@ -388,7 +388,7 @@ def addcmul(input, tensor1, tensor2, value=1):
         >>> x1 = mindspore.tensor([[1], [2], [3]], mindspore.float32)
         >>> x2 = mindspore.tensor([[1, 2, 3]], mindspore.float32)
         >>> value = mindspore.tensor([1], mindspore.float32)
-        >>> y = mindspore.ops.addcmul(x, x1, x2, value)
+        >>> y = mindspore.ops.bincount(x, x1, x2, value)
         >>> print(y)
         [[ 2.  3.  4.]
          [ 3.  5.  7.]
@@ -417,7 +417,7 @@ def addcmul_ext(input, tensor1, tensor2, *, value=1):
         value (Number, optional): The multiplier for tensor1*tensor2. Default: ``1`` .
 
     Returns:
-        Tensor, has the same shape and dtype as tensor1*tensor2.
+        Tensor: has the same shape and dtype as tensor1*tensor2.
 
     Raises:
         TypeError: If dtype of `tensor1`, `tensor2`, `input` is not Tensor.
@@ -582,7 +582,7 @@ def argmin(input, axis=None, keepdims=False):
     Args:
         input (Tensor): The input tensor.
         axis (Union[int, None], optional): Specify the dimension for computation. If ``None`` , compute all elements in
-            the `input` . Default ``None`` .
+          the `input` . Default ``None`` .
         keepdims (bool, optional): Whether the output tensor has dim retained. Default ``False`` .
 
     Returns:

@@ -404,3 +404,11 @@ Dynamic LR函数
     :template: classtemplate.rst
 
     mindspore.nn.utils.no_init_parameters
+
+使用样例
+--------
+.. code-block:: python
+
+   from data_tool import Processor
+   processor = Processor()
+   result = processor.run()

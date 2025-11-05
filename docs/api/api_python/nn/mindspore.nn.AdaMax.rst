@@ -20,7 +20,7 @@ mindspore.nn.AdaMax
 
     .. note::
 
-        .. include:: mindspore.nn.optim_note_weight_decay.rst
+        .. include::mindspore.nn.optim_note_weight_decay.rst
 
     参数：
         - **params** (Union[list[Parameter], list[dict]]) - 必须是 `Parameter` 组成的列表或字典组成的列表。当列表元素是字典时，字典的键可以是"params"、"lr"、"weight_decay"、"grad_centralization"和"order_params"：

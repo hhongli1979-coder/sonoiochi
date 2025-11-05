@@ -9,13 +9,13 @@ mindspore.nn.AdaptiveAvgPool1d
     输出的shape为 :math:`(N_{in}, C_{in}, L_{out})` ，其中， :math:`L_{out}` 为 `output_size`。
 
     .. note::
-        :math:`L_{in}` 必须能被 `output_size` 整除。
+        :math: `L_{in}` 必须能被 `output_size` 整除。
 
     参数：
         - **output_size** (int) - 目标输出大小 :math:`L_{out}`。
 
     输入：
-        - **input** (Tensor) - shape为 :math:`(N, C_{in}, L_{in})` 的Tensor，数据类型为float16或float32。
+        - ** input ** (Tensor) - shape为 :math:`(N, C_{in}, L_{in})` 的Tensor，数据类型为float16或float32。
 
     输出：
         Tensor，其shape为 :math:`(N, C_{in}, L_{out})`，数据类型与 `input` 相同。

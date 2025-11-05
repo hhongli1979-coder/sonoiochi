@@ -13,7 +13,8 @@ imag:
         input (Tensor): The input tensor, the data type must be complex64 or complex128.
 
     Returns:
-        Tensor, the shape is same as `input`. The data type is float32 if `input` is complex64, float64 when `input` is complex128.
+        Tensor: the shape is same as `input`. The data type is float32 if `input` is complex64, 
+      float64 when `input` is complex128.
 
     Raises:
         TypeError: If dtype of `input` is not complex64 or complex128.

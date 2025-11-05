@@ -17,9 +17,9 @@
 
 ## Contributor License Agreement
 
-It's required to sign CLA before your first code submission to MindSpore community.
+It's required to sign  CLA before your first code submission to MindSpore community.
 
-For individual contributor, please refer to [ICLA online document](https://www.mindspore.cn/icla) for the detailed information.
+For individual contributor, please to refer [ICLA online document](https://www.mindspore.cn/icla) for the detailed information.
 
 ## Getting Started
 
@@ -30,7 +30,7 @@ For individual contributor, please refer to [ICLA online document](https://www.m
 
 ### Code style
 
-Please follow this style to make MindSpore easy to review, maintain and develop.
+Please follow this style to make MindSpore easy to review, maintain and develop。
 
 - Coding guidelines
 
@@ -40,9 +40,9 @@ Please follow this style to make MindSpore easy to review, maintain and develop.
 
     The *Python* unittest style suggested by [pytest](http://www.pytest.org/en/latest/) and *C++* unittest style suggested by [Googletest Primer](https://github.com/google/googletest/blob/master/docs/primer.md) are used in MindSpore community. The design intent of a testcase should be reflected by its name of comment.
 
-- Refactoring guidelines
+- Refactoring guidelines代码
 
-    We encourage developers to refactor our code to eliminate the [code smell](https://en.wikipedia.org/wiki/Code_smell). All codes should conform to needs to the coding style and testing style, and refactoring codes are no exception. [Lizard](http://www.lizard.ws) threshold for nloc (lines of code without comments) is 100 and for cnc (cyclomatic complexity number) is 20, when you receive a *Lizard* warning, you have to refactor the code you want to merge.
+    We encourage developers to refactor our code to eliminate the [code smell](https://en.wikipedia.org/wiki/Code_smell). All codes should conform to needs to the coding style and testing style, and refactoring codes are no exception. [Lizard](http://www.lizard.ws) threshold for nloc (lines of code without comments) is 100 and for cnc (cyclomatic complexity number) is 20, when you reseive a *Lizard* warning, you have to refactor the code you want to merge.
 
 - Document guidelines
 
@@ -57,7 +57,7 @@ Please follow this style to make MindSpore easy to review, maintain and develop.
 
 - Fork MindSpore repository
 
-    Before submitting code to MindSpore project, please make sure that this project have been forked to your own repository. It means that there will be parallel development between MindSpore repository and your own repository, so be careful to avoid the inconsistency between them.
+    Before submitting code to MindSpore project, please make sure that this project have been forked to your own repository. it means that there will be parallel development between MindSpore repository and your own repository, so be careful to avoid the inconsistency between them.
 
 - Clone the remote repository
 
@@ -74,7 +74,7 @@ Please follow this style to make MindSpore easy to review, maintain and develop.
 
 - Develop code locally
 
-    To avoid inconsistency between multiple branches, checking out to a new branch is `SUGGESTED`:
+    To avoid inconsistency between multiple branches , checking out to a new branch is `SUGGESTED`:
 
     ```shell
     git checkout -b {new_branch_name} origin/master
@@ -97,7 +97,7 @@ Please follow this style to make MindSpore easy to review, maintain and develop.
 
 - Pull a request to MindSpore repository
 
-    In the last step, your need to pull a compare request between your new branch and MindSpore `master` branch. After finishing the pull request, the Jenkins CI will be automatically set up for building test. Your pull request should be merged into the upstream master branch as soon as possible to reduce the risk of merging.
+    In the last step, your need to pull a compare request between your new branch and MindSpore `master` branch.After finishing the pull request, the Jenkins CI will be automatically set up for building test. Your pull request should be merged into the upstream master branch as soon as possible to reduce the risk of merging.
 
 ### Report issues
 
@@ -107,7 +107,7 @@ When reporting issues, refer to this format:
 
 - What version of env (mindspore, os, python etc) are you using?
 - Is this a BUG REPORT or FEATURE REQUEST?
-- What kind of issue is, add the labels to highlight it on the issue dashboard.
+- What kind of issue is, add the labels to highlight it on the issue dashboard. 
 - What happened?
 - What you expected to happen?
 - How to reproduce it?(as minimally and precisely as possible)

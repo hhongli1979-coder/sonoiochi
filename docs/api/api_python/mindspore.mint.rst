@@ -1,4 +1,4 @@
-mindspore.mint
+mindspore.nn
 ===============
 
 mindspore.mint提供了大量的functional、nn、优化器接口，API用法及功能等与业界主流用法一致，方便用户参考使用。
@@ -690,3 +690,8 @@ mindspore.mint.distributed
     mindspore.mint.distributed.scatter_object_list
     mindspore.mint.distributed.send
     mindspore.mint.distributed.TCPStore
+
+支持平台
+    --------
+    - Windows 10/11
+    - macOS 10.15+
