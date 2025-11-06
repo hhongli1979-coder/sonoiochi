@@ -1249,7 +1249,7 @@ class PReLU(Cell):
 
 class PReLUExt(Cell):
     r"""
-    Applies PReLU activation function element-wise.
+    Applies the PReLU activation function element-wise.
 
     PReLU is defined as:
 
@@ -1257,10 +1257,11 @@ class PReLUExt(Cell):
 
         PReLU(x_i)= \max(0, x_i) + w * \min(0, x_i),
 
-    where :math:`x_i` is an element of an channel of the input.
+    where :math:`x_i` is an element of a channel of the input.
 
-    Here :math:`w` is a learnable parameter with a default initial value 0.25.
-    Parameter :math:`w` has dimensionality of the argument channel. If called without argument
+    Here :math:`w` is a learnable parameter with a default initial value of 0.25.
+    Parameter :math:`w` has the same dimensionality as the channel dimension. If called with argument
+    channel, each channel learns an independent :math:`w`; if called without argument
     channel, a single parameter :math:`w` will be shared across all channels.
 
     PReLU Activation Function Graph:
@@ -1276,26 +1277,25 @@ class PReLUExt(Cell):
 
     Args:
         num_parameters (int, optional): number of `w` to learn. Although it takes an int as input,
-            there is only two legitimate values: 1, or the number of channels at Tensor `input`. Default: ``1`` .
+            there are only two legitimate values: 1, or the number of channels at Tensor `input`. Default: ``1`` .
         init (float, optional): the initial value of `w`. Default: ``0.25`` .
         dtype (mindspore.dtype, optional): the type of `w`. Default: ``None`` . Supported data type
             is {float16, float32, bfloat16}.
 
     Inputs:
-        - **input** (Tensor) - The input of PReLU.
+        - **input** (Tensor) - The input tensor to be processed by PReLU.
 
     Outputs:
-        Tensor, with the same dtype and shape as the `input`.
+        Tensor, the output tensor has the same dtype and shape as the input.
 
     Supported Platforms:
         ``Ascend``
 
     Examples:
         >>> import mindspore
-        >>> from mindspore import Tensor, nn
         >>> import numpy as np
-        >>> x = Tensor(np.array([[[[0.1, 0.6], [0.9, 0.9]]]]), mindspore.float32)
-        >>> prelu = nn.PReLUExt()
+        >>> x = mindspore.Tensor(np.array([[[[0.1, 0.6], [0.9, 0.9]]]]), mindspore.float32)
+        >>> prelu = mindspore.nn.PReLUExt()
         >>> output = prelu(x)
         >>> print(output)
         [[[[0.1 0.6]
