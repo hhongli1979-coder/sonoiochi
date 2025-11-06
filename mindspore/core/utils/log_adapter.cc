@@ -319,14 +319,12 @@ void CombineExceptionMessageWithSameTitle(std::ostringstream &oss, const std::st
     } else {
       (void)message.insert(position, content_insert);
     }
-
     oss.str("");
     oss << message;
   } else {
     PrintMessage(oss, title, content);
   }
 }
-
 
 void DisplayDevExceptionMessage(std::ostringstream &oss, const std::vector<std::string> &dmsg,
                                 const LocationInfo &location) {
