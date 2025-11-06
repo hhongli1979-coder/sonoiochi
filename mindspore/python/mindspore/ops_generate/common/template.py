@@ -446,3 +446,15 @@ TENSOR_PY_H_TEMPLATE = Template.load_from_file(
     os.path.join(K.WORK_DIR, './mindspore/ccsrc/pybind_api/ir/tensor/template/tensor_py_genH.tpl'))
 OP_DEF_INC_HEAD_TEMPLATE = Template(
     "#include \"mindspore/ops/op_def/auto_generate/gen_ops_primitive_${prefix_char}.h\"")
+
+LAYOUT_INFER_DEF_TEMPLATE = Template.load_from_file(
+    os.path.join(K.WORK_DIR, './mindspore/python/mindspore/parallel/spmd/layout_infer_def.tpl'))
+
+PYBOOST_API_BODY_WITH_LAYOUT_CC_TEMPLATE = dict()
+PYBOOST_API_BODY_WITH_LAYOUT_CC_TEMPLATE['default'] = Template.load_from_file(
+    os.path.join(K.WORK_DIR, './mindspore/python/mindspore/parallel/spmd/pyboost_api_body'
+                             '/pyboost_api_body_with_layout_cc.tpl'))
+
+PYBOOST_API_BODY_WITH_LAYOUT_CC_TEMPLATE['without_parse'] = Template.load_from_file(
+    os.path.join(K.WORK_DIR, './mindspore/python/mindspore/parallel/spmd/pyboost_api_body'
+                             '/pyboost_api_body_with_layout_without_parse_cc.tpl'))
