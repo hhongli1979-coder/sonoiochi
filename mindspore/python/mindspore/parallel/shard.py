@@ -1,4 +1,4 @@
-# Copyright 2023 Huawei Technologies Co., Ltd
+# Copyright 2023-2025 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,10 +15,39 @@
 """shard"""
 
 import copy
+from typing import Tuple, Optional
+import functools
 import numpy as np
 import mindspore as ms
 from mindspore import log as logger
 from mindspore._c_expression import Shard_
+
+
+def _tensor_strategy(dev_mat, tensor_map):
+    """
+    Get split strategy by device arrangement and tensor map.
+
+    Args:
+        dev_mat (list): The device matrix.
+        tensor_map (list): The map relation between tensor and devices.
+
+    Returns:
+        List, the split strategy with the same size of np_tensor.
+    """
+    tensor_strategy = []
+    for dim in tensor_map:
+        if isinstance(dim, (tuple, list)):
+            acc_stra = 1
+            for i in dim:
+                if i != -1:
+                    acc_stra *= dev_mat[len(dev_mat) - i - 1]
+            tensor_strategy.append(acc_stra)
+        else:
+            if dim == -1:
+                tensor_strategy.append(1)
+            else:
+                tensor_strategy.append(dev_mat[-dim - 1])
+    return tensor_strategy
 
 
 class _DistributedTensorInfo:
@@ -81,6 +110,159 @@ class _DistributedTensorInfo:
                         sharding_strategy.append(1)
             self._sharding_strategy = sharding_strategy
         return self._sharding_strategy
+
+
+class _DeviceMatrix:
+    """
+    Topological abstraction describing cluster devices.
+    Args:
+        device_matrix:
+        alias_name:
+        rank_list:
+    """
+    def __init__(self,
+                 device_matrix: Tuple[int],
+                 alias_name: Tuple[str],
+                 rank_list: Optional[list[str]]):
+        if not isinstance(device_matrix, tuple):
+            raise TypeError(f'device_matrix must be tuple type, but got:{type(device_matrix)}')
+        if not isinstance(alias_name, tuple):
+            raise TypeError(f'alias_name must be tuple type, but got:{type(alias_name)}')
+        if len(device_matrix) != len(alias_name):
+            raise ValueError(f'device_matrix length should be equal to alias_name length')
+        for in_ele in device_matrix:
+            if not isinstance(in_ele, int):
+                raise TypeError(f'The element of device_matrix must be int type, but got:{type(in_ele)}')
+        for in_ele in alias_name:
+            if not isinstance(in_ele, str):
+                raise TypeError(f'The element of alias_name must be str type, but got:{type(in_ele)}')
+            if not in_ele:
+                raise ValueError(f"The element of alias_name can not be empty.")
+            if in_ele == "None":
+                raise ValueError(f"The element of alias_name can not set 'None', because 'None' means no sharding.")
+        if len(set(alias_name)) != len(alias_name):
+            raise ValueError(f'Each element of alias_name {alias_name} should be different')
+        inter_key = "interleaved_parallel"
+        if inter_key in alias_name and alias_name.index(inter_key) != len(alias_name) - 1:
+            raise ValueError(f"When alias_name {alias_name} contains keyword 'interleaved_parallel',"
+                             f" it should be at the last dim of alias_name, which means the virtual sharding.")
+        self._device_shape = device_matrix
+        self._alias_name = alias_name
+        self._dev_num = np.prod(np.array(self._device_shape))
+        self._group_map = {}
+        self._global_shape_map = {}
+        self._rank = ms.communication.management.get_rank()
+        self._dev_rank = len(self._device_shape)
+        self._dev_name_to_dev_id = {name: self._dev_rank - i - 1 for i, name in enumerate(self.alias_name)}
+        self._dev_name_to_index = {name: i for i, name in enumerate(self.alias_name)}
+        self._cache_rank_list_along_axis = {}
+        self._init_rank_list(rank_list) # initialize rank list
+
+    def _init_rank_list(self, rank_list):
+        """Init rank list"""
+        if rank_list is not None:
+            if not isinstance(rank_list, list):
+                raise TypeError(f"The rank_list should be a list, but got {type(rank_list).__name__}.")
+            for in_ele in rank_list:
+                if not isinstance(in_ele, int):
+                    raise TypeError(f"The element of rank_list should be int, but got {type(in_ele).__name__}.")
+            if len(np.array(rank_list).shape) != 1:
+                raise ValueError(
+                    f"The rank_list should be a 1-D list, but got {len(np.array(rank_list).shape)}-D list.")
+            if len(rank_list) != np.prod(np.array(self._device_shape)):
+                raise ValueError(f"The length of rank_list should be equal to the product of device_matrix, "
+                                 f"but got {len(rank_list)} and {np.prod(np.array(self._device_shape))}.")
+            self._rank_list = rank_list
+        else:
+            self._rank_list = list(range(np.prod(np.array(self._device_shape))))
+
+    @property
+    def rank(self):
+        return self._rank
+
+    @property
+    def device_matrix(self):
+        return self._device_shape
+
+    @property
+    def alias_name(self):
+        return self._alias_name
+
+    @property
+    def rank_list(self):
+        return self._rank_list
+
+    def axis_id(self, axis):
+        if axis == "None":
+            return -1
+        if axis not in self.alias_name:
+            raise ValueError(f"The axis name must be one of device matrix alias name {self.alias_name}), "
+                             f"but got {axis}")
+        return self._dev_name_to_dev_id[axis]
+
+    def axis_index(self, axis):
+        if axis not in self.alias_name:
+            raise ValueError(f"The axis name must be one of device matrix alias name {self.alias_name}), "
+                             f"but got {axis}")
+        return self._dev_name_to_index[axis]
+
+    def get_device_num_along_axis(self, axis):
+        """Return device num along specify device axis"""
+        if axis not in self.alias_name:
+            raise ValueError(f"The axis must be one of device alias name: {self.alias_name}, but got {axis}")
+        return self.device_matrix[self.alias_name.index(axis)]
+
+    def get_rank_list_along_axis(self, axis):
+        """
+        Get the repeat rank list when the axis is not shard.
+
+        Args:
+            layout (Layout): Layout
+            axis (str): Axis name.
+            rank (int): Global rank
+
+        Returns:
+            list: reduce rank list
+        """
+        if axis in self._cache_rank_list_along_axis:
+            # short cut, get rank list from cache
+            return self._cache_rank_list_along_axis[axis]
+
+        device_matrix = self.device_matrix
+        alias_name = self.alias_name
+        rank_list = self.rank_list
+        rank = self.rank
+
+        if axis not in alias_name:
+            raise ValueError(f"Axis '{axis}' not found in alias_name {alias_name}")
+
+        if rank not in rank_list:
+            raise ValueError(f"Rank {rank} not found in rank_list")
+
+        idx = rank_list.index(rank)
+        coord = [0] * len(device_matrix)
+        temp = idx
+        for i in range(len(device_matrix)-1, -1, -1):
+            coord[i] = temp % device_matrix[i]
+            temp //= device_matrix[i]
+
+        dim_index = alias_name.index(axis)
+        strides = [1] * len(device_matrix)
+        for i in range(len(device_matrix)-2, -1, -1):
+            strides[i] = strides[i+1] * device_matrix[i+1]
+
+        result_ranks = []
+        for v in range(device_matrix[dim_index]):
+            new_coord = coord.copy()
+            new_coord[dim_index] = v
+            new_idx = 0
+            for i in range(len(device_matrix)):
+                new_idx += new_coord[i] * strides[i]
+
+            result_ranks.append(rank_list[new_idx])
+
+        self._cache_rank_list_along_axis[axis] = result_ranks
+        return result_ranks
 
 
 class Layout:
@@ -153,6 +335,9 @@ class Layout:
         self._alias_name = alias_name
         self._tensor_map = None
         self._rank_list = list(range(np.prod(np.array(self._device_shape))))
+        self._group_map = {}
+        self._global_shape_map = {}
+        self._compact_str = self._to_compact_string()
         if rank_list is not None:
             if not isinstance(rank_list, list):
                 raise TypeError(f"The rank_list should be a list, but got {type(rank_list).__name__}.")
@@ -167,34 +352,44 @@ class Layout:
                                  f"but got {len(rank_list)} and {np.prod(np.array(self._device_shape))}.")
             self._rank_list = rank_list
 
-    def __call__(self, *tensor_map):
-        self._tensor_map = ()
+        self._partial = [None] * len(self.device_matrix) # partial status for each dev dim
+        self._support_partial_op = ['sum', 'max', 'min', 'avg', None]
+
+        self._alias_tensor_map = None
+        self._mesh = _DeviceMatrix(device_matrix=device_matrix, alias_name=alias_name, rank_list=rank_list)
+
+    def __call__(self, *alias_tensor_map):
+        obj = copy.deepcopy(self)
+        obj.set_alias_tensor_map(alias_tensor_map)
+        tensor_map = ()
         writed_map = ()
-        for ele in tensor_map:
+        for ele in alias_tensor_map:
             if isinstance(ele, tuple):
                 ele_map = ()
                 for item in ele:
                     if item == "None":
                         ele_map += (-1,)
                         continue
-                    if item not in self._alias_name:
-                        raise ValueError(f'The axis {item} is not found in {self._alias_name}')
+                    if item not in obj.alias_name:
+                        raise ValueError(f'The axis {item} is not found in {obj.alias_name}')
                     if item in writed_map:
-                        raise ValueError(f'The axis {item} has been set more than one in {self._alias_name}')
-                    ele_map += (len(self._alias_name) - 1 - self._alias_name.index(item),)
+                        raise ValueError(f'The axis {item} has been set more than one in {obj.alias_name}')
+                    ele_map += (len(obj.alias_name) - 1 - obj.alias_name.index(item),)
                     writed_map += (item,)
-                self._tensor_map += (ele_map,)
+                tensor_map += (ele_map,)
                 continue
             if ele == "None":
-                self._tensor_map += (-1,)
+                tensor_map += (-1,)
                 continue
-            if ele not in self._alias_name:
-                raise ValueError(f'The axis {ele} is not found in {self._alias_name}')
+            if ele not in obj.alias_name:
+                raise ValueError(f'The axis {ele} is not found in {obj.alias_name}')
             if ele in writed_map:
-                raise ValueError(f'The axis {ele} has been set more than one in {self._alias_name}')
-            self._tensor_map += (len(self._alias_name) - 1 - self._alias_name.index(ele),)
+                raise ValueError(f'The axis {ele} has been set more than one in {obj.alias_name}')
+            tensor_map += (len(obj.alias_name) - 1 - obj.alias_name.index(ele),)
             writed_map += (ele,)
-        return copy.deepcopy(self)
+        obj.set_tensor_map(tensor_map)
+        obj.update_compact_str()
+        return copy.deepcopy(obj)
 
     def to_dict(self):
         """
@@ -208,6 +403,305 @@ class Layout:
         return {"device_matrix": self._device_shape, "tensor_map": self._tensor_map,
                 "interleaved_parallel": interleaved_parallel, "alias_name": self._alias_name,
                 "rank_list": self._rank_list}
+
+    @property
+    def mesh(self):
+        return self._mesh
+
+    @property
+    def rank_list(self):
+        """rank list"""
+        return self._rank_list
+
+    @property
+    def device_matrix(self):
+        """device matrix"""
+        return self._device_shape
+
+    @property
+    def alias_name(self):
+        """alias name"""
+        return self._alias_name
+
+    @property
+    def alias_tensor_map(self):
+        return self._alias_tensor_map
+
+    def set_alias_tensor_map(self, alias_tensor_map):
+        """Set alias_tensor_map"""
+        self._alias_tensor_map = alias_tensor_map
+
+    @property
+    def tensor_map(self):
+        """tensor map"""
+        return self._tensor_map
+
+    def set_tensor_map(self, tensor_map):
+        """Set tensor_map."""
+        self._tensor_map = tensor_map
+
+    @property
+    def partial(self):
+        """partial status"""
+        return self._partial
+
+    def set_partial_by_dev_axis(self, axis, op):
+        """Set the partial status for the specified dev ID, means pending to do reduce by op."""
+        if op not in self._support_partial_op:
+            raise ValueError(f"Partial op must be one of {self._support_partial_op}, but got {op}")
+        if self.is_dev_axis_apply_shard(axis):
+            raise ValueError(f"Partial dim must be replicate.")
+        self._partial[self._mesh.axis_index(axis)] = op
+
+    def get_partial_by_dev_id(self, axis):
+        """Get the partial status for the specified dev id"""
+        return self.partial[self._mesh.axis_index(axis)]
+
+    def is_dev_axis_apply_shard(self, axis):
+        """Return true if device axis is applying shard"""
+        axis_id = self._mesh.axis_id(axis)
+        def flatten(input):
+            flatten_res = []
+            for item in input:
+                if isinstance(item, tuple):
+                    flatten_res.extend(flatten(item))
+                else:
+                    flatten_res.append(item)
+            return flatten_res
+        flatten_tensor_map = flatten(self.tensor_map)
+        return axis_id in flatten_tensor_map
+
+    def get_dev_axis_apply_shard_axis(self, axis):
+        """Return the axis which be split by axis. If axis not be apply to shard, return None."""
+        for dim, dim_map in enumerate(self.alias_tensor_map):
+            if (isinstance(dim_map, tuple) and axis in dim_map) or axis == dim_map:
+                return dim
+        return None
+
+    def reset_partial(self):
+        self._partial = [None] * len(self.device_matrix)
+
+    def is_partial(self):
+        """Return true if any dim in dev_matrix is partial"""
+        return any(self.partial)
+
+    def get_global_shape(self, slice_shape):
+        """get global shape"""
+        if slice_shape in self._global_shape_map:
+            return tuple(self._global_shape_map[slice_shape])
+        if self._tensor_map is None:
+            raise ValueError("tensor_map is not set. Please configure the tensor map by calling the layout.")
+
+        if len(slice_shape) != len(self._tensor_map):
+            raise ValueError(f"Length of slice_shape ({len(slice_shape)}) must match "
+                             f"the length of tensor_map ({len(self._tensor_map)}).")
+
+        n_dims = len(self._device_shape)
+        factors = [1] * len(slice_shape)
+
+        for dev_idx, size in enumerate(self._device_shape):
+            reverse_idx = n_dims - 1 - dev_idx
+            for axis_idx, mapping in enumerate(self._tensor_map):
+                if isinstance(mapping, int):
+                    if mapping == -1:
+                        continue
+                    if mapping == reverse_idx:
+                        factors[axis_idx] *= size
+                        break
+                elif isinstance(mapping, tuple):
+                    if reverse_idx in mapping:
+                        factors[axis_idx] *= size
+                        break
+
+        global_shape = []
+        for i, dim in enumerate(slice_shape):
+            global_shape.append(dim * factors[i])
+        self._global_shape_map[slice_shape] = global_shape
+        return tuple(global_shape)
+
+    def get_devices_for_axis(self, axis, rank):
+        """
+        Get the repeat rank list when the axis is not shard.
+
+        Args:
+            layout (Layout): Layout
+            axis (str): Axis name.
+            rank (int): Global rank
+
+        Returns:
+            list: reduce rank list
+        """
+        device_matrix = self._device_shape
+        alias_name = self._alias_name
+        rank_list = self._rank_list
+
+        if axis not in alias_name:
+            raise ValueError(f"Axis '{axis}' not found in alias_name {alias_name}")
+
+        if rank not in rank_list:
+            raise ValueError(f"Rank {rank} not found in rank_list")
+
+        if rank not in rank_list:
+            raise ValueError(f"Rank {rank} not found in rank_list")
+
+        idx = rank_list.index(rank)
+        coord = [0] * len(device_matrix)
+        temp = idx
+        for i in range(len(device_matrix)-1, -1, -1):
+            coord[i] = temp % device_matrix[i]
+            temp //= device_matrix[i]
+
+        dim_index = alias_name.index(axis)
+        strides = [1] * len(device_matrix)
+        for i in range(len(device_matrix)-2, -1, -1):
+            strides[i] = strides[i+1] * device_matrix[i+1]
+
+        result_ranks = []
+        for v in range(device_matrix[dim_index]):
+            new_coord = coord.copy()
+            new_coord[dim_index] = v
+            new_idx = 0
+            for i in range(len(device_matrix)):
+                new_idx += new_coord[i] * strides[i]
+
+            result_ranks.append(rank_list[new_idx])
+
+        return result_ranks
+
+    def get_comm_group_by_axis(self, axis, rank):
+        if (axis, rank) in self._group_map.keys():
+            return self._group_map[(axis, rank)]
+        rank_list = self._mesh.get_rank_list_along_axis(axis=axis)
+        group = "-".join(str(x) for x in rank_list)
+        ms.communication.create_group(group, rank_list)
+        self._group_map[(axis, rank)] = group
+        return group
+
+    def repeat_num(self):
+        """
+        Number of repeated placements.
+        In pipeline parallel, only the last stage return repeat num, other stages return -1.
+        For example:
+        layout = Layout((2, 4), ("dp", "mp"))
+        x_layout = layout("dp", "None")
+        The repeat_num is equal to all device num 8 divided by device num corresponding to used axis 2, that is 4.
+        """
+        if self._tensor_map is None:
+            raise ValueError(f"The tensor_map is None, the device_matrix is {self._device_shape},"
+                             f" alias_name is {self._alias_name}")
+
+        # if it is not the last stage, return -1
+        from mindspore.communication.management import get_group_size
+        group_size = get_group_size()
+        if self._rank_list[-1] != (group_size - 1):
+            return -1
+
+        all_device_num = functools.reduce(lambda x, y: x * y, self._device_shape)
+        used_dev_num = 1
+        for ele in self._tensor_map:
+            if isinstance(ele, tuple):
+                for item in ele:
+                    if item >= 0:
+                        used_dev_num *= self._device_shape[len(self._device_shape) - item - 1]
+                continue
+            if ele >= 0:
+                used_dev_num *= self._device_shape[len(self._device_shape) - ele -1]
+
+        return all_device_num // used_dev_num
+
+    def _to_compact_string(self):
+        """
+        generate dict key
+
+        Returns:
+            str: string for compact
+        """
+        device_str = '_'.join(str(d) for d in self._device_shape)
+        alias_str = '_'.join(self._alias_name)
+        def map_to_str(item):
+            if isinstance(item, tuple):
+                return '(' + '_'.join(str(i) for i in item) + ')'
+            return str(item)
+
+        tensor_str = '_'.join(map_to_str(item) for item in self._tensor_map) if self._tensor_map else "None"
+        rank_str = '_'.join(str(r) for r in self._rank_list)
+        interleaved = "T" if "interleaved_parallel" in self._alias_name else "F"
+        return f"{device_str}|{alias_str}|{tensor_str}|{interleaved}|{rank_str}"
+
+    @property
+    def compact_str(self):
+        return self._compact_str
+
+    def update_compact_str(self):
+        self._compact_str = self._to_compact_string()
+
+    def to_string(self):
+        """
+        layout dump
+
+        Returns:
+            str: layout string
+        """
+        device_info = f"Device Matrix: {self._device_shape}"
+        alias_info = f"Alias Names: {self._alias_name}"
+        rank_info = f"Rank List: {self._rank_list}"
+        partial_info = f"Partial: {self.partial}"
+
+        if self._tensor_map is None:
+            tensor_info = "Tensor Map: Not configured"
+        else:
+            readable_map = []
+            for item in self._tensor_map:
+                if isinstance(item, tuple):
+                    # 处理嵌套元组
+                    mapped_tuple = tuple(
+                        self._alias_name[len(self._alias_name)-1-dim] if dim != -1 else "None"
+                        for dim in item
+                    )
+                    readable_map.append(mapped_tuple)
+                else:
+                    readable_map.append(
+                        self._alias_name[len(self._alias_name)-1-item] if item != -1 else "None"
+                    )
+
+            tensor_info = f"Tensor Map: {tuple(readable_map)}"
+
+        interleaved = "Yes" if "interleaved_parallel" in self._alias_name else "No"
+        interleaved_info = f"Interleaved Parallel: {interleaved}"
+
+        return (
+            f"Layout Configuration:\n"
+            f"  {device_info}\n"
+            f"  {alias_info}\n"
+            f"  {partial_info}\n"
+            f"  {tensor_info}\n"
+            f"  {interleaved_info}\n"
+            f"  {rank_info}"
+        )
+
+    def __str__(self):
+        """__str__"""
+        return self.to_string()
+
+    def __repr__(self):
+        """__repr__"""
+        return f"<Layout at {hex(id(self))}>"
+
+    def __eq__(self, other):
+        """
+        __eq__
+        """
+        if not isinstance(other, Layout):
+            return False
+
+        if (self._device_shape != other.device_matrix or
+                self._alias_name != other.alias_name or
+                self._rank_list != other.rank_list):
+            return False
+
+        if self._tensor_map is None or other.tensor_map is None:
+            return self._tensor_map is other.tensor_map
+        return self._tensor_map == other.tensor_map
 
 
 class Shard(Shard_):
