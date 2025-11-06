@@ -1676,6 +1676,7 @@ DeviceEventPtr AscendResManager::CreateEventWithFlag(bool enable_timing, bool bl
   MS_EXCEPTION_IF_NULL(event);
   std::lock_guard<std::mutex> lock(device_events_mutex_);
   device_events_.push_back(event);
+  MS_LOG(ERROR) << "create event, num: " << device_events_.size();
   return event;
 }
 
@@ -1692,6 +1693,7 @@ bool AscendResManager::DestroyEvent(const DeviceEventPtr &event) {
     return false;
   }
   (void)device_events_.erase(iter);
+  MS_LOG(ERROR) << "destory event, num: " << device_events_.size();
   return true;
 }
 
