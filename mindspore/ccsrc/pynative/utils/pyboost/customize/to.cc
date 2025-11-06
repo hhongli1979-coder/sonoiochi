@@ -18,6 +18,7 @@
 
 #include <utility>
 #include <map>
+#include <string>
 #include "mindapi/base/types.h"
 #include "pynative/utils/pyboost/functions/auto_generate/functions.h"
 
@@ -25,14 +26,14 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 namespace {
-device::DeviceType GetDeviceType(Device device) {
-  static std::map<Device, device::DeviceType> device_type_map = {{DEVICE_ASCEND, device::DeviceType::kAscend},
-                                                                 {DEVICE_NPU_LOWER, device::DeviceType::kAscend},
-                                                                 {DEVICE_CPU, device::DeviceType::kCPU},
-                                                                 {DEVICE_CPU_LOWER, device::DeviceType::kCPU}};
-  auto iter = device_type_map.find(device);
+device::DeviceType GetDeviceType(const std::string &device) {
+  static std::map<std::string, device::DeviceType> device_type_map = {
+    {"CPU", device::DeviceType::kCPU}, {"ASCEND", device::DeviceType::kAscend}};
+  std::string device_upper = device;
+  std::transform(device_upper.begin(), device_upper.end(), device_upper.begin(), ::toupper);
+  auto iter = device_type_map.find(device_upper);
   if (iter == device_type_map.end()) {
-    MS_LOG(EXCEPTION) << "Not support to device for " << device;
+    MS_LOG(EXCEPTION) << "Not support input device type: " << device;
   }
   return iter->second;
 }
@@ -106,12 +107,11 @@ class ToProcessor {
 };
 }  // namespace
 tensor::TensorPtr ToDeviceCustomize(const std::shared_ptr<OpRunner> &op, const mindspore::tensor::TensorPtr &self,
-                                    const std::optional<mindspore::Int64ImmPtr> &device,
+                                    const std::optional<mindspore::StringImmPtr> &device,
                                     const std::optional<mindspore::Int64ImmPtr> &dtype,
                                     const mindspore::BoolImmPtr &non_blocking, const mindspore::BoolImmPtr &copy) {
-  device::DeviceType device_value = device.has_value()
-                                      ? GetDeviceType(static_cast<Device>(GetValue<int64_t>(device.value())))
-                                      : self->device_address()->GetDeviceType();
+  device::DeviceType device_value =
+    device.has_value() ? GetDeviceType(GetValue<std::string>(device.value())) : self->device_address()->GetDeviceType();
   TypeId dtype_value = dtype.has_value() ? static_cast<TypeId>(GetValue<int64_t>(dtype.value())) : self->data_type();
   bool non_blocking_value = GetValue<bool>(non_blocking);
   bool copy_value = GetValue<bool>(copy);
