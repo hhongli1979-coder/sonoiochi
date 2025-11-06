@@ -810,6 +810,8 @@ class _JitExecutor:
         if not is_compile:
             raise RuntimeError("Executor compile failed.")
         ms_compile_cache.add(phase)
+        if isinstance(self.obj, ms.nn.Cell):
+            self.obj.compile_cache.add(phase)
         if hasattr(self.obj, "phase"):
             self.obj.phase_cache[self.obj.phase] = phase
 
