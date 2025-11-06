@@ -14,7 +14,7 @@ mindspore.mint.nn.ELU
         \alpha * (\exp(x_i) - 1), &\text{otherwise.}
         \end{cases}
 
-    其中，:math:`x_i` 表示输入的元素，:math:`\alpha` 表示 `alpha` 参数， `alpha` 决定ELU的平滑度。
+    其中，:math:`x_i` 表示输入的元素，:math:`\alpha` 表示 `alpha` 参数，该参数决定ELU的平滑度。
 
     ELU函数图：
 
@@ -36,4 +36,3 @@ mindspore.mint.nn.ELU
 
     异常：
         - **RuntimeError** - 如果 `input` 的数据类型不是float16、float32或bfloat16。
-        - **TypeError** - 如果 `alpha` 的数据类型不是float。
