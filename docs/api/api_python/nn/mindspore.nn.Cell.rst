@@ -59,13 +59,6 @@
         返回：
             Iterator[Tensor]，缓冲区的迭代器。
 
-    .. py:method:: cast_inputs(inputs, dst_type)
-
-        将输入转换为指定类型。
-
-        .. warning::
-            此接口将在后续版本中废弃。
-
     .. py:method:: cells()
 
         返回当前Cell的子Cell的迭代器。
