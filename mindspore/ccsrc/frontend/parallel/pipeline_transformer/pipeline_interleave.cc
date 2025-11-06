@@ -1227,8 +1227,8 @@ void PipelinePostProcess::ModifyParameterList() {
 }
 
 void PipelineInterleave::SetScheduler() {
-  if (!is_vpp_) {
-    const auto parallel_context = parallel::ParallelContext::GetInstance();
+  const auto parallel_context = parallel::ParallelContext::GetInstance();
+  if (!is_vpp_ && parallel_context->pipeline_scheduler() != kPipelineOverlap1f1b) {
     parallel_context->set_pipeline_scheduler(parallel::kPipelineSeqpipe);
   }
 }

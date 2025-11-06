@@ -157,6 +157,18 @@ class SeqsmartvppScheduler : public SeqvppScheduler {
   std::vector<size_t> special_recv_indexs_;
   void ControlSpecialPreRecv(size_t index);
 };
+
+class Overlap1f1bScheduler : public SeqpipeScheduler {
+ public:
+  Overlap1f1bScheduler(const FuncGraphManagerPtr &manager, const FuncGraphPtr &root, int64_t stage, int64_t stage_num)
+    : SeqpipeScheduler(manager, root, stage, stage_num) {}
+  virtual ~Overlap1f1bScheduler() = default;
+
+ protected:
+  BorderPair GetBorderNodeRecv(size_t index) override;
+  void ComputeCycleList() override;
+  void ComputeBias() override;
+};
 }  // namespace parallel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_FRONTEND_PARALLEL_PIPELINE_TRANSFORMER_SEQPIPE_SCHEDULER_H_
