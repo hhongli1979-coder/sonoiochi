@@ -420,7 +420,7 @@ def _is_numpy_bool_number(obj):
 def _convert_tuple_to_args_kwargs(params):
     """Convert tuple to args and kwargs."""
     args = tuple()
-    kwargs = dict()
+    kwargs = {}
     for param in params:
         if isinstance(param, dict):
             kwargs.update(param)
@@ -511,7 +511,7 @@ def convert_cell_list_to_sequence(obj):
     if not hasattr(obj, "__cell_as_list__"):
         raise TypeError(f"Obj should be nn.CellList, but got {obj}")
     if not hasattr(obj, "_cells"):
-        raise AttributeError(f"nn.CellList is missing _cells property.")
+        raise AttributeError("nn.CellList is missing _cells property.")
     cells = getattr(obj, "_cells")
     return list(cells.values())
 
@@ -622,7 +622,7 @@ def get_object_description(obj, fname, fline):
     if isinstance(obj, ast.FunctionDef):
         return f"function '{obj.name}' at {fname}:{fline}"
     if isinstance(obj, ast.Attribute):
-        return f"attribute "
+        return "attribute "
     return str(obj)
 
 
@@ -648,6 +648,28 @@ def expand_expr_statement(node):
         if not isinstance(expr_value, ast.Str):
             return True, expr_value
     return (False,)
+
+
+def check_event_record_wait(node):
+    """
+    Check is record or wait.
+
+    Returns:
+        record or wait target or None.
+    """
+    if isinstance(node, ast.Expr):
+        expr_value = node.value
+        if isinstance(expr_value, ast.Call):
+            func = expr_value.func
+            if isinstance(func, ast.Attribute) and \
+                    hasattr(func, "attr") and \
+                    hasattr(func, "value"):
+                method = func.attr
+                target = func.value
+                logger.debug("Expand expr, target:%s, method:%s", target, method)
+                if method == "record" or method == "wait":
+                    return target
+    return None
 
 
 def get_ast_namespace_symbol(obj):
@@ -1022,6 +1044,7 @@ class Parser:
 
     def save_source_code(self, attr_name, source_lines):
         """Save cell and func source code to support run graph mode with pyc or so."""
+        # pylint: disable=W1514
         if '/mindspore/' in self.filename or '\\mindspore\\' in self.filename:
             return
         if getattr(self.fn, attr_name, None) == source_lines:
@@ -1037,6 +1060,9 @@ class Parser:
 
     def parse(self):
         """Parse the function or method."""
+        # pylint: disable=W0707
+        # pylint: disable=W1309
+        # pylint: disable=C0207
         logger.debug("fn: %r", self.fn)
         if isinstance(self.fn, (types.FunctionType, types.MethodType)) or \
            type(self.fn).__name__ == 'cython_function_or_method':
@@ -1296,6 +1322,8 @@ class Parser:
         """
         res = [self.filename]
         err_exit = 0
+        start_node = None
+        end_node = None
         if isinstance(node, (list, tuple)):
             node_size = len(node)
             if node_size == 0:
