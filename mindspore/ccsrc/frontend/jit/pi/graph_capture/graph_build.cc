@@ -1212,7 +1212,7 @@ bool GraphBuilder::Symbolic(ValueNode *node) {
   if (!need_symbolic || !root()->GetGraph()->PrepareParameter(node)) {
     return false;
   }
-  MS_LOG(INFO) << "Try adding node as graph input: [" << node->ToString();
+  MS_LOG(INFO) << "Found a dynamic shape node, try adding it as graph input: " << node->ToString();
   o = node->GetVobj()->GetPyObject();
   // rename 'AddAttributeInput' to 'AddSymbolicParameter', call this only if the guard failed
   auto abstract_wrapper = FGBuilder()->AddAttributeInput(o);

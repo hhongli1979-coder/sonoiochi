@@ -157,6 +157,11 @@ using ItemDataPtr = std::shared_ptr<ItemData>;
 
 static ItemDataPtr CreateItem(PyObject *obj, bool needSpecialize = true, int recurseDepth = INT_MAX);
 
+static bool IsPyBoolTypeOrMutable(PyObject *obj) {
+  static py::object mutable_bool_type = py::module::import("mindspore.common.mutable").attr("_Bool");
+  return PyBool_Check(obj) || Py_TYPE(obj) == reinterpret_cast<PyTypeObject *>(mutable_bool_type.ptr());
+}
+
 class IntData : public ItemData {
  public:
   IntData(PyObject *obj, bool needSpecialize, int recurseDepth)
@@ -169,7 +174,7 @@ class IntData : public ItemData {
   }
 
   bool operator==(PyObject *obj) const override {
-    if (PyLong_Check(obj)) {
+    if (PyLong_Check(obj) && !IsPyBoolTypeOrMutable(obj)) {
       return !specialized_ || PyLong_AsLong(obj) == intVar_;
     }
     return false;
@@ -218,7 +223,12 @@ class BoolData : public ItemData {
     return ItemData::operator==(obj) && (!specialized_ || (static_cast<const BoolData &>(obj)).boolVar_ == boolVar_);
   }
 
-  bool operator==(PyObject *obj) const override { return (obj == Py_True) == boolVar_; }
+  bool operator==(PyObject *obj) const override {
+    if (IsPyBoolTypeOrMutable(obj)) {
+      return !specialized_ || (obj == Py_True) == boolVar_;
+    }
+    return false;
+  }
 
   std::string ToString() override { return DESC_STRING(boolVar_) + DESC_END; }
 
@@ -2216,9 +2226,9 @@ static bool CheckDictKeyValueItemObject(PyObject *obj) {
   return !!PyDict_Check(obj) || !!PyDictKeys_Check(obj) || !!PyDictValues_Check(obj) || !!PyDictItems_Check(obj);
 }
 static const std::vector<std::pair<CheckPyObjectFunc, CreatePyObjectFunc>> kFuncPyObjectConverter = {
-  {[](PyObject *obj) -> bool { return PyLong_Check(obj) && !PyBool_Check(obj); }, CreatePyData<IntData>},
+  {[](PyObject *obj) -> bool { return PyLong_Check(obj) && !IsPyBoolTypeOrMutable(obj); }, CreatePyData<IntData>},
   {[](PyObject *obj) -> bool { return !!PyFloat_Check(obj); }, CreatePyData<FloatData>},
-  {[](PyObject *obj) -> bool { return !!PyBool_Check(obj); }, CreatePyData<BoolData>},
+  {[](PyObject *obj) -> bool { return !!IsPyBoolTypeOrMutable(obj); }, CreatePyData<BoolData>},
   {[](PyObject *obj) -> bool { return !!PyBytes_Check(obj); }, CreatePyData<BytesData>},
   {[](PyObject *obj) -> bool { return !!PyUnicode_Check(obj); }, CreatePyData<StringData>},
   {[](PyObject *obj) -> bool { return !!PyList_Check(obj); }, CreatePyData<ListData>},
@@ -2335,6 +2345,7 @@ class EqGuard : public GuardItem {
         dp_->GetItemType() == ItemType::PyUnknown) {
       last_ = {};  // reference release
     }
+    MS_LOG(DEBUG) << "Create EqGuard: " << ToString();
   }
 
   virtual ~EqGuard() {}
