@@ -27,6 +27,7 @@
 #include "tools/error_handler/exit_handler.h"
 #include "include/runtime/pipeline/pipeline.h"
 #include "utils/ms_exception.h"
+#include "tools/profiler/mstx/mstx_impl.h"
 
 namespace mindspore {
 namespace distributed {
@@ -34,6 +35,9 @@ using mindspore::tools::TFTWaitSem;
 bool Initialize() {
   // If this process participates in the cluster building, we need to initialize cluster context.
   PROF_START(distributed_cluster_init);
+  uint64_t distributed_cluster_init_id = 0;
+  MSTX_START(distributed_cluster_init_id, std::string("distributed_cluster_init").c_str(), nullptr,
+             mindspore::profiler::MSTX_DOMAIN_SLOW_START);
   if (common::UseDynamicCluster()) {
     if (!InitializeCluster()) {
       MS_LOG(EXCEPTION)
@@ -44,9 +48,13 @@ bool Initialize() {
         << kSchedWorkerAddrNotConsistentError;
     }
   }
+  MSTX_END(distributed_cluster_init_id, mindspore::profiler::MSTX_DOMAIN_SLOW_START);
   PROF_END(distributed_cluster_init);
 
   PROF_START(distributed_collective_init);
+  uint64_t distributed_collective_init_id = 0;
+  MSTX_START(distributed_collective_init_id, std::string("distributed_collective_init").c_str(), nullptr,
+             mindspore::profiler::MSTX_DOMAIN_SLOW_START);
   // Initialize the collective manager regardless of whether the cluster is initialized or not.
   if (!InitializeCollective()) {
     MS_LOG(EXCEPTION)
@@ -54,6 +62,7 @@ bool Initialize() {
          "spawned. You can run command: 'grep -rn -E 'ERROR|CRITICAL' -C 10' in your log directory to filter out error "
          "info.";
   }
+  MSTX_END(distributed_collective_init_id, mindspore::profiler::MSTX_DOMAIN_SLOW_START);
   PROF_END(distributed_collective_init);
 
   // If this is a scheduler node, it does not need to execute other codes like graph compiling and running. We should

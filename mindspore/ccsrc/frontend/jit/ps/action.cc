@@ -84,6 +84,7 @@
 #endif
 #include "tools/profiler/profiling_framework_data.h"
 #include "tools/profiler/profiler.h"
+#include "tools/profiler/mstx/mstx_impl.h"
 #include "backend/backend_manager/backend_manager.h"
 #include "include/utils/pynative/adapter.h"
 #include "backend/backend_manager/backend_jit_config.h"
@@ -1373,6 +1374,9 @@ bool TypeInferenceAction(const ResourcePtr &resource) {
 bool OptimizeAction(const ResourcePtr &resource, const std::vector<PassItem> &passes) {
   MS_EXCEPTION_IF_NULL(resource);
   size_t counter = 0;
+  uint64_t optimize_action_id = 0;
+  MSTX_START(optimize_action_id, std::string("optimize_action").c_str(), nullptr,
+             mindspore::profiler::MSTX_DOMAIN_SLOW_START);
   for (auto &pass : passes) {
     std::string pass_name = pass.first;
     MsProfileStatGuard stat_guard(std::move(pass_name), "compile_irpass", true);
@@ -1411,7 +1415,7 @@ bool OptimizeAction(const ResourcePtr &resource, const std::vector<PassItem> &pa
     (void)profiler::CollectHostInfo(kCompiler, kOptimize, pass.first, start_time, profiler::GetClockSyscnt(), 0);
     ProcessStatus::GetInstance().RecordEnd();
   }
-
+  MSTX_END(optimize_action_id, mindspore::profiler::MSTX_DOMAIN_SLOW_START);
   return true;
 }
 

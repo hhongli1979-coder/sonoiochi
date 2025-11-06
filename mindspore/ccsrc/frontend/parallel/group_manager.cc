@@ -26,6 +26,7 @@
 #include "include/utils/comm_manager.h"
 #include "include/utils/parallel_context.h"
 #include "utils/ms_context.h"
+#include "tools/profiler/mstx/mstx_impl.h"
 
 namespace mindspore {
 namespace parallel {
@@ -176,6 +177,9 @@ bool hasCreated(const std::string &group_name, std::vector<uint32_t> ranks) {
 Status GroupManager::CreateGroup(const std::string &group_name, const std::vector<Device> &devices,
                                  mindspore::parallel::Group *const group) {
   // it is simple to use size to determine whether it is a world group
+  uint64_t communication_group_init_id = 0;
+  MSTX_START(communication_group_init_id, std::string("communication_group_init").c_str(), nullptr,
+             mindspore::profiler::MSTX_DOMAIN_SLOW_START);
   if (devices.size() == g_device_manager->DeviceNum()) {
     auto iter = groups_.find(world_group_);
     if (iter == groups_.end()) {
@@ -226,6 +230,7 @@ Status GroupManager::CreateGroup(const std::string &group_name, const std::vecto
     MS_LOG(INFO) << "Create group success, group name is " << group_name;
     return Status::SUCCESS;
   }
+  MSTX_END(communication_group_init_id, mindspore::profiler::MSTX_DOMAIN_SLOW_START);
 }
 
 Status GroupManager::DestroyGroup(const std::string &group_name) const {

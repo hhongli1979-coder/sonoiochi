@@ -15,6 +15,8 @@
 """ Mstx class for NPU profiling """
 import os
 from os.path import basename
+import functools
+from contextlib import contextmanager
 import mindspore
 import mindspore._c_expression as c_expression
 
@@ -261,3 +263,65 @@ class Mstx:
             )
             return
         Mstx.NPU_PROFILER.mstx_range_end(range_id, domain)
+
+    @staticmethod
+    def range_decorator(message: str, stream: Stream = None, domain: str = "default"):
+        """
+        Return a decorator that wraps the function execution inside an MSTX range.
+
+        This is equivalent to calling ``range_start`` before the function body and
+        ``range_end`` after it, ensuring the range is properly closed on exceptions.
+
+        Args:
+            message (str): Short description for the MSTX range.
+            stream (Stream, optional): NPU stream to associate with the range. Default: ``None``.
+            domain (str, optional): Domain name. Default: ``default``.
+
+        Returns:
+            Callable: A decorator that wraps the target function.
+
+        Examples:
+            >>> from mindspore.profiler import mstx
+            >>> @mstx.range_decorator("forward", domain="train")
+            ... def forward(x):
+            ...     return x * 2
+        """
+
+        def decorator(func):
+            @functools.wraps(func)
+            def wrapper(*args, **kwargs):
+                rid = Mstx.range_start(message, stream, domain)
+                try:
+                    return func(*args, **kwargs)
+                finally:
+                    Mstx.range_end(rid, domain)
+
+            return wrapper
+
+        return decorator
+
+    @staticmethod
+    @contextmanager
+    def range_scope(message: str, stream: Stream = None, domain: str = "default"):
+        """
+        Create a context manager that records an MSTX range for a code block.
+
+        Args:
+            message (str): Short description for the MSTX range.
+            stream (Stream, optional): NPU stream to associate with the range. Default: ``None``.
+            domain (str, optional): Domain name. Default: ``default``.
+
+        Returns:
+            ContextManager: A context manager to be used with ``with``.
+
+        Examples:
+            >>> from mindspore.profiler import mstx
+            >>> with mstx.range_scope("train_step", domain="train"):
+            ...     # code inside the MSTX range
+            ...     pass
+        """
+        rid = Mstx.range_start(message, stream, domain)
+        try:
+            yield
+        finally:
+            Mstx.range_end(rid, domain)
