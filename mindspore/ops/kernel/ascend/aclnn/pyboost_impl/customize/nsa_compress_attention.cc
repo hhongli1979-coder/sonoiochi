@@ -27,7 +27,7 @@ namespace kernel {
 namespace pyboost {
 std::vector<tensor::TensorPtr> NsaCompressAttentionAscendCustomize(
   const std::shared_ptr<OpRunner> &op, const TensorPtr &query, const TensorPtr &key, const TensorPtr &value,
-  const FloatImmPtr &scale_value, const Int64ImmPtr &head_num, const Int64ImmPtr &compress_block_size,
+  const FP32ImmPtr &scale_value, const Int64ImmPtr &head_num, const Int64ImmPtr &compress_block_size,
   const Int64ImmPtr &compress_stride, const Int64ImmPtr &select_block_size, const Int64ImmPtr &select_block_count,
   const std::optional<TensorPtr> &topk_mask, const std::optional<TensorPtr> &atten_mask,
   const std::optional<ValueTuplePtr> &actual_seq_qlen, const std::optional<ValueTuplePtr> &actual_cmp_seq_kvlen,
@@ -36,7 +36,7 @@ std::vector<tensor::TensorPtr> NsaCompressAttentionAscendCustomize(
                           select_block_size, select_block_count, topk_mask, atten_mask, actual_seq_qlen,
                           actual_cmp_seq_kvlen, actual_sel_seq_kvlen);
 
-  auto scale_value_val = GetValue<float>(scale_value);
+  auto scale_value_val = static_cast<double>(GetValue<float>(scale_value));
   auto head_num_val = GetValue<int64_t>(head_num);
   auto compress_block_size_val = GetValue<int64_t>(compress_block_size);
   auto compress_stride_val = GetValue<int64_t>(compress_stride);
