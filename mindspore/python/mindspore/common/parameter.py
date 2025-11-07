@@ -451,6 +451,13 @@ class Parameter(Tensor_):
             return self._shape
         return self._layout.get_global_shape(self._shape)
 
+    @shape.setter
+    def shape(self, shape_value):
+        r"""
+        Set the shape value.
+        """
+        self._shape = shape_value
+
     @property
     def name(self):
         """

@@ -150,7 +150,8 @@ package_data = {
         'include/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*',
         'include/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*/*',
         'Third_Party_Open_Source_Software_Notice'
-    ]
+    ],
+    'mindspore.parallel.spmd.ops': ['yaml/*.yaml']
 }
 
 

@@ -69,9 +69,9 @@ class OpDispatcher:
     OpDispatcher
     """
     def __init__(self):
-        self.yaml_dir = "mindspore/python/mindspore/parallel/spmd/ops/yaml"
+        self.yaml_dir = "spmd/ops/yaml"
         self.work_dir = os.path.normpath(os.path.join(
-            os.path.dirname(os.path.realpath(__file__)), '../../../../../'))
+            os.path.dirname(os.path.realpath(__file__)), '../'))
         self.layout_infer_ops = self.safe_load_yaml_from_dir()
         self.whitelist = ["InplaceAddExt", "InplaceSubExt", "InplaceMul", "InplaceDiv"]
         for op_name, config in self.layout_infer_ops.items():
