@@ -15,7 +15,7 @@ namespace nsa_compress_attention {
 void NsaCompressAttentionAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                                   const std::vector<KernelTensor *> &outputs) {
   // Get parameters from inputs
-  scale_value_ = device::ascend::ConvertKernelTensor<float>(inputs[kIndex3]);
+  scale_value_ = static_cast<double>(device::ascend::ConvertKernelTensor<float>(inputs[kIndex3]));
   head_num_ = device::ascend::ConvertKernelTensor<int64_t>(inputs[kIndex4]);
   compress_block_size_ = device::ascend::ConvertKernelTensor<int64_t>(inputs[kIndex5]);
   compress_stride_ = device::ascend::ConvertKernelTensor<int64_t>(inputs[kIndex6]);

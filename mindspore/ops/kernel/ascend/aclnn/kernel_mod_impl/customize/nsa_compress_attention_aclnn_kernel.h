@@ -23,7 +23,7 @@ class NsaCompressAttentionAscend : public AclnnKernelMod {
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
 
  private:
-  float scale_value_ = 1.0;
+  double scale_value_ = 1.0;
   int64_t head_num_ = 8;
   int64_t sparse_mode_ = 0;
   int64_t compress_block_size_ = 16;
