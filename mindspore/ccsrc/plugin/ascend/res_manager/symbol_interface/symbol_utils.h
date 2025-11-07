@@ -39,18 +39,18 @@
 #define ACL_ERROR_RT_DEVICE_TASK_ABORT 107022
 #endif
 
-inline mindspore::tools::UCEError GetErrorType(int error_code) {
+inline mindspore::tools::ErrorType GetErrorType(int error_code) {
   switch (error_code) {
     case ACL_ERROR_RT_DEVICE_MEM_ERROR:
-      return mindspore::tools::UCEError::kDeviceMemError;
+      return mindspore::tools::ErrorType::kDeviceMemError;
     case ACL_ERROR_RT_HBM_MULTI_BIT_ECC_ERROR:
-      return mindspore::tools::UCEError::kHbmMultBitEccError;
+      return mindspore::tools::ErrorType::kHbmMultBitEccError;
     case ACL_ERROR_RT_COMM_OP_RETRY_FAIL:
-      return mindspore::tools::UCEError::kCommOpRetryFailError;
+      return mindspore::tools::ErrorType::kCommOpRetryFailError;
     case ACL_ERROR_RT_DEVICE_TASK_ABORT:
-      return mindspore::tools::UCEError::kForceStopError;
+      return mindspore::tools::ErrorType::kForceStopError;
     default:
-      return mindspore::tools::UCEError::kUnknownError;
+      return mindspore::tools::ErrorType::kUnknownError;
   }
 }
 

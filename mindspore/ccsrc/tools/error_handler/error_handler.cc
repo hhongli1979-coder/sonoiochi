@@ -37,7 +37,7 @@ ErrorHandler &ErrorHandler::GetInstance() {
 }
 
 void ErrorHandler::ProcessError(const FuncInfo &fn_info, int error_code,
-                                const FuncGetRecentErrMsg &fn_get_recent_err_msg, UCEError error_type,
+                                const FuncGetRecentErrMsg &fn_get_recent_err_msg, ErrorType error_type,
                                 bool throw_exception) {
   const std::string &api_func = fn_info.api_msg;
   if (api_func == "aclrtProcessReport" || api_func == "acltdtReceiveTensor" || api_func == "aclDestroyDataBuffer") {
@@ -49,16 +49,16 @@ void ErrorHandler::ProcessError(const FuncInfo &fn_info, int error_code,
   }
 
   switch (error_type) {
-    case UCEError::kHbmMultBitEccError: {
+    case ErrorType::kHbmMultBitEccError: {
       if (fn_get_recent_err_msg != nullptr && !HasThrownError()) {
         SetUceOccurTime(ExtractUceTime(fn_get_recent_err_msg()));
       }
     }
-    case UCEError::kDeviceMemError:
-    case UCEError::kCommOpRetryFailError: {
+    case ErrorType::kDeviceMemError:
+    case ErrorType::kCommOpRetryFailError: {
       if (!HasThrownError()) {
         uce_error_type_ = error_type;
-        auto error_keyword = error_type == UCEError::kCommOpRetryFailError ? "HCCEError" : "UCEError";
+        auto error_keyword = error_type == ErrorType::kCommOpRetryFailError ? "HCCEError" : "UCEError";
         if (throw_exception) {
           MS_LOG(EXCEPTION) << error_keyword << " error occurs when execute, error_code=" << error_code << ".";
         } else {
@@ -67,7 +67,7 @@ void ErrorHandler::ProcessError(const FuncInfo &fn_info, int error_code,
       }
       break;
     }
-    case UCEError::kForceStopError: {
+    case ErrorType::kForceStopError: {
       SetForceStopFlag(true);
       MS_LOG(ERROR) << "ForceStopError error occurs when execute";
       break;

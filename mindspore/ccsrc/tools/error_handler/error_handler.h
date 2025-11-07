@@ -36,7 +36,7 @@ struct FuncInfo {
   std::string api_msg;
 };
 
-enum class UCEError : int {
+enum class ErrorType : int {
   kNoneError = 0,
   kDeviceMemError,
   kHbmMultBitEccError,
@@ -56,16 +56,16 @@ class BACKEND_COMMON_EXPORT ErrorHandler {
   ErrorHandler &operator=(const ErrorHandler &) = delete;
 
   void ProcessError(const FuncInfo &fn_info, int error_code, const FuncGetRecentErrMsg &fn_get_recent_err_msg,
-                    UCEError error_type, bool throw_exception = false);
+                    ErrorType error_type, bool throw_exception = false);
 
   const char *GetUceErrorMsg() const {
-    if (uce_error_type_ == UCEError::kDeviceMemError) {
+    if (uce_error_type_ == ErrorType::kDeviceMemError) {
       return "UCEError error occurs when execute, error_code=507053";
-    } else if (uce_error_type_ == UCEError::kHbmMultBitEccError) {
+    } else if (uce_error_type_ == ErrorType::kHbmMultBitEccError) {
       return "UCEError error occurs when execute, error_code=507054";
-    } else if (uce_error_type_ == UCEError::kCommOpRetryFailError) {
+    } else if (uce_error_type_ == ErrorType::kCommOpRetryFailError) {
       return "HCCEError error occurs when execute";
-    } else if (uce_error_type_ == UCEError::kNoneError) {
+    } else if (uce_error_type_ == ErrorType::kNoneError) {
       return "No uce error occurs.";
     } else {
       return "Unknown error occurs.";
@@ -84,9 +84,9 @@ class BACKEND_COMMON_EXPORT ErrorHandler {
   static uint64_t ExtractUceTime(const char *error_msg);
   bool HasThrownError() const { return force_stop_flag_ || GetUceFlag() || is_reboot_node_; }
 
-  bool GetUceFlag() const { return uce_error_type_ != UCEError::kNoneError; }
-  bool GetHcceFlag() const { return uce_error_type_ == UCEError::kCommOpRetryFailError; }
-  void ClearUCEError() { uce_error_type_ = UCEError::kNoneError; }
+  bool GetUceFlag() const { return uce_error_type_ != ErrorType::kNoneError; }
+  bool GetHcceFlag() const { return uce_error_type_ == ErrorType::kCommOpRetryFailError; }
+  void ClearUCEError() { uce_error_type_ = ErrorType::kNoneError; }
 
   void SetRebootNode(bool flag) { is_reboot_node_ = flag; }
   bool IsRebootNode() const { return is_reboot_node_; }
@@ -109,7 +109,7 @@ class BACKEND_COMMON_EXPORT ErrorHandler {
   bool rebuild_group_{false};
   bool had_clean_{false};
   uint64_t uce_occur_time_{0};
-  UCEError uce_error_type_{UCEError::kNoneError};
+  ErrorType uce_error_type_{ErrorType::kNoneError};
 };
 
 // Parameter snapshot manager
