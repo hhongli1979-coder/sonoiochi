@@ -303,12 +303,21 @@ void CombineExceptionMessageWithSameTitle(std::ostringstream &oss, const std::st
   }
   std::string message = oss.str();
   size_t position = message.find(title + kSplitLine);
+  // Keep content in original order when merging same-title error messages
   if (position != std::string::npos) {
-    position += title.length() + strlen(kSplitLine);
-    if (content[content.length() - 1] != '\n') {
-      (void)message.insert(position, content + "\n");
+    std::string end_mark = "\n" + std::string(kSplitLine);
+    size_t content_end = message.find(kSplitLine, position + title.length() + strlen(kSplitLine));  
+    if (content_end == std::string::npos) {
+      content_end = message.length();  
     } else {
-      (void)message.insert(position, content);
+      content_end -= end_mark.length();  
+    }
+    position = content_end;  
+    std::string content_insert = "\n" + content;  
+    if (content_insert[content_insert.length() - 1] != '\n') {
+      (void)message.insert(position, content_insert + "\n");
+    } else {
+      (void)message.insert(position, content_insert);
     }
     oss.str("");
     oss << message;
