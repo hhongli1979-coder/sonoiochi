@@ -15,6 +15,7 @@
  */
 
 #include "ops/op_def.h"
+#include "ops/op_def/compress_attention.h"
 
 namespace mindspore::ops {
 OPS_API extern OpDef gGEGraphOp;

@@ -14,9 +14,11 @@
  * limitations under the License.
  */
 #include "kernel/ascend/aclnn/kernel_mod_impl/aclnn_kernel_mod.h"
+#include "kernel/ascend/aclnn/kernel_mod_impl/customize/compress_attention_aclnn_kernel.h"
 
 namespace mindspore {
 namespace kernel {
 MS_ACLNN_COMMON_KERNEL_FACTORY_REG(RealDiv, aclnnDiv, 3);
+MS_ACLNN_KERNEL_FACTORY_REG(CompressAttention, CompressAttentionAscend);
 }  // namespace kernel
 }  // namespace mindspore

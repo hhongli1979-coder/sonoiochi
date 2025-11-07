@@ -1310,4 +1310,34 @@ __all__ = [
     'relu6',
     # 548
     'kl_div',
+    # 549
+    'compress_attention',
 ]
+
+
+def compress_attention(query, key, value, scale_factor=1.0, compress_ratio=0.5, 
+                      head_num=8, seq_len=512, hidden_size=768):
+    """
+    Compress attention mechanism for efficient attention computation.
+    
+    Args:
+        query (Tensor): Query tensor with shape [batch_size, head_num, seq_len, hidden_size]
+        key (Tensor): Key tensor with shape [batch_size, head_num, seq_len, hidden_size]
+        value (Tensor): Value tensor with shape [batch_size, head_num, seq_len, hidden_size]
+        scale_factor (float): Scale factor for attention scores, default: 1.0
+        compress_ratio (float): Compression ratio for attention, default: 0.5
+        head_num (int): Number of attention heads, default: 8
+        seq_len (int): Sequence length, default: 512
+        hidden_size (int): Hidden size, default: 768
+    
+    Returns:
+        tuple: (compressed_query, compressed_key, compressed_value)
+    """
+    # 调用底层ACLNN算子实现
+    from mindspore.ops.auto_generate import compress_attention as compress_attention_op
+    
+    compressed_query, compressed_key, compressed_value = compress_attention_op(
+        query, key, value, scale_factor, compress_ratio, head_num, seq_len, hidden_size
+    )
+    
+    return compressed_query, compressed_key, compressed_value

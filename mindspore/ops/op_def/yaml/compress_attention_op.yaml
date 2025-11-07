@@ -1,0 +1,40 @@
+#operator compress_attention
+compress_attention:
+  args:
+    query:
+      dtype: tensor
+    key:
+      dtype: tensor
+    value:
+      dtype: tensor
+    scale_factor:
+      dtype: float
+      default: 1.0
+      prim_init: True
+    compress_ratio:
+      dtype: float
+      default: 0.5
+      prim_init: True
+    head_num:
+      dtype: int
+      prim_init: True
+    seq_len:
+      dtype: int
+      prim_init: True
+    hidden_size:
+      dtype: int
+      prim_init: True
+  returns:
+    compressed_query:
+      dtype: tensor
+    compressed_key:
+      dtype: tensor
+    compressed_value:
+      dtype: tensor
+  function:
+    disable: True
+  dispatch:
+    enable: True
+    Ascend: CompressAttentionAscend
+    InternalOpAscend: AutoGen
+    GPU: None
