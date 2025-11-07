@@ -82,7 +82,7 @@ TensorPtr SavedTensor::UnWrapToTensor(const BackwardNodePtr &saved_for) {
   }
 
   if (saved_tensor_hook_ == nullptr) {
-    CheckVersion(saved_for->name());
+    CheckVersion(saved_for->UniqueId());
   }
 
   if (saved_original_) {
