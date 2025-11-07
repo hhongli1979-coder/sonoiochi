@@ -59,16 +59,16 @@ broadcast_to_view:
         Examples:
             >>> import numpy as np
             >>> from mindspore import Tensor
-            >>> from mindspore.ops.auto_generate import BroadcastToView
+            >>> from mindspore.ops
             >>> shape = (2, 3)
             >>> x = Tensor(np.array([1, 2, 3]).astype(np.float32))
-            >>> output = BroadcastToView()(x, shape)
+            >>> output = ops.auto_generate.broadcast_to_view(x, shape)
             >>> print(output)
             [[1. 2. 3.]
              [1. 2. 3.]]
             >>> shape = (-1, 2)
             >>> x = Tensor(np.array([[1], [2]]).astype(np.float32))
-            >>> output = BroadcastToView()(x, shape)
+            >>> output = ops.auto_generate.broadcast_to_view(x, shape)
             >>> print(output)
             [[1. 1.]
              [2. 2.]]
