@@ -279,8 +279,8 @@ void DeviceAddressUtils::CreateParameterDeviceAddress(const DeviceContext *devic
       }
       device_address->SetNodeIndex(item, index);
       device_address->set_from_persistent_mem(item->isa<Parameter>());
-      MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(item)
-                    << " addr:" << device_address << " type:" << device_address->type_id();
+      MS_LOG(ERROR) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(item)
+                    << " addr:" << device_address->ToString() << " type:" << device_address->type_id();
       AnfAlgo::SetOutputAddr(device_address, index, item);
     }
   }
@@ -839,6 +839,7 @@ KernelTensorPtr DeviceAddressUtils::CloneEmptyKernelTensor(const KernelTensorPtr
 
   auto device_address = old_kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(device_address);
+  MS_LOG(ERROR) << "Clone old address " << device_address->ToString();
   auto new_device_address = device_context->device_res_manager_->CreateDeviceAddress(
     device_address->device_pointer()->ptr(), device_address->size(), device_address->GetShapeVector(),
     old_kernel_tensor->format(), device_address->type_id(),
@@ -854,7 +855,7 @@ KernelTensorPtr DeviceAddressUtils::CloneEmptyKernelTensor(const KernelTensorPtr
   MS_EXCEPTION_IF_NULL(old_device_address);
 
   new_kernel_tensor->set_device_ptr(nullptr);
-  MS_LOG(DEBUG) << "Create device tensor:" << new_device_address << ", kernel tensor: " << new_kernel_tensor
+  MS_LOG(ERROR) << "Create device tensor:" << new_device_address->ToString() << ", kernel tensor: " << new_kernel_tensor
                 << ", type:" << new_device_address->type_id();
 
   auto node = old_device_address->GetNodeIndex();

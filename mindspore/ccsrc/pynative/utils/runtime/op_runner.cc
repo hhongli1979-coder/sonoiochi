@@ -78,6 +78,10 @@ void UpdateInputTensorFromDevice(const std::vector<AnfNodePtr> &input_nodes,
     if (tensor_address != nullptr) {
       if (tensor_address->GetDeviceType() != device_context->GetDeviceType() ||
           tensor_address->format() != node_address->format()) {
+        MS_LOG(ERROR) << "tensor_address->GetDeviceType() " << tensor_address->GetDeviceType()
+                      << " device_context->GetDeviceType() " << device_context->GetDeviceType()
+                      << " tensor_address->format() " << tensor_address->format()
+                      << " node_address->format() " << node_address->format();
         runtime::Pipeline::Get().WaitForward();
         // malloc memory in a contiguous block.
         node_address->set_from_persistent_mem(tensor->is_parameter());
@@ -87,7 +91,8 @@ void UpdateInputTensorFromDevice(const std::vector<AnfNodePtr> &input_nodes,
         tensor->set_need_pipeline_sync(true);
         tensor->set_device_address(node_address);
         tensor->set_implicit_copy_address(tensor_address);
-        MS_LOG(DEBUG) << "Set to_device callback for tensor " << tensor->ToString() << " id " << tensor->id();
+        MS_LOG(ERROR) << "Set to_device callback for tensor " << tensor->ToString() << " id " << tensor->id()
+                      << " address:" << node_address->ToString();
       }
     }
   }
