@@ -275,11 +275,11 @@ def _special_process_par(par, new_par):
 def _update_param(param, new_param, strict_load):
     """Updates param's data from new_param's data."""
     if isinstance(param.data, Tensor) and isinstance(new_param.data, Tensor):
-        if param.data.shape != new_param.data.shape:
+        if param.data.local_shape != new_param.data.shape:
             if not _special_process_par(param, new_param):
                 logger.critical("Failed to combine the net and the parameters for param %s.", param.name)
                 msg = (f"For 'load_param_into_net', {param.name} in the argument 'net' should have the same shape "
-                       f"as {param.name} in the argument 'parameter_dict'. But got its shape {param.data.shape} in"
+                       f"as {param.name} in the argument 'parameter_dict'. But got its shape {param.data.local_shape} in"
                        f" the argument 'net' and shape {new_param.data.shape} in the argument 'parameter_dict'."
                        f"May you need to check whether the checkpoint you loaded is correct or the batch size and "
                        f"so on in the 'net' and 'parameter_dict' are same.")
