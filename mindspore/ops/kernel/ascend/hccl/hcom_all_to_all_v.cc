@@ -13,7 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
+#include <iostream>
+#include <vector>
+#include <cstdint>  // 包含 uint64_t 定义
 #include "kernel/ascend/hccl/hcom_all_to_all_v.h"
 #include "plugin/ascend/res_manager/hccl_adapter/hccl_adapter.h"
 
@@ -135,8 +137,9 @@ bool HcomAlltoAllVKernel::Launch(const std::vector<KernelTensor *> &inputs, cons
   auto send_buf = send_tensor->device_ptr();
   MS_EXCEPTION_IF_NULL(send_buf);
   void *recv_buf = nullptr;
+  KernelTensor *recv_tensor = nullptr;
   if (!outputs.empty()) {  // may be empty output when AlltoAllV is from NeighborExchangeV2
-    auto recv_tensor = outputs[0];
+    recv_tensor = outputs[0];
     MS_EXCEPTION_IF_NULL(recv_tensor);
     recv_buf = recv_tensor->device_ptr();
     MS_EXCEPTION_IF_NULL(recv_buf);
@@ -145,8 +148,69 @@ bool HcomAlltoAllVKernel::Launch(const std::vector<KernelTensor *> &inputs, cons
     MS_LOG(WARNING) << "Hccl inner name had changed, need re-get hcom";
     comm_ = AscendCollectiveCommLib::GetInstance().GetHcomByGroup(group_);
   }
+  auto send_list = send_tensor->GetDeviceShapeVector();
+  MS_EXCEPTION_IF_NULL(recv_tensor);
+  auto recv_list = recv_tensor->GetDeviceShapeVector();
+
   auto hccl_result =
     hccl::HcclAdapter::GetInstance().HcclAlltoAllV(send_buf, recv_buf, params_, data_type_, stream_ptr, comm_);
+
+  std::cout << "HcclAllToAllVParams {" << std::endl;
+  std::cout << "  sendcounts" << " = [";
+  for (size_t i = 0; i < params_.sendcounts.size(); ++i) {
+    std::cout << params_.sendcounts[i];
+    if (i != params_.sendcounts.size() - 1) {
+      std::cout << ", ";
+    }
+  }
+  std::cout << "]" << std::endl;
+
+  std::cout << "  sdispls" << " = [";
+  for (size_t i = 0; i < params_.sdispls.size(); ++i) {
+    std::cout << params_.sdispls[i];
+    if (i != params_.sdispls.size() - 1) {
+      std::cout << ", ";
+    }
+  }
+  std::cout << "]" << std::endl;
+
+  std::cout << "  recvcounts" << " = [";
+  for (size_t i = 0; i < params_.recvcounts.size(); ++i) {
+    std::cout << params_.recvcounts[i];
+    if (i != params_.recvcounts.size() - 1) {
+      std::cout << ", ";
+    }
+  }
+  std::cout << "]" << std::endl;
+
+  std::cout << "  rdispls" << " = [";
+  for (size_t i = 0; i < params_.rdispls.size(); ++i) {
+    std::cout << params_.rdispls[i];
+    if (i != params_.rdispls.size() - 1) {
+      std::cout << ", ";
+    }
+  }
+  std::cout << "]" << std::endl;
+  std::cout << "}" << std::endl;
+
+  std::cout << "  send_tensor_shape" << " = [";
+  for (size_t i = 0; i < send_list.size(); ++i) {
+    std::cout << send_list[i];
+    if (i != send_list.size() - 1) {
+      std::cout << ", ";
+    }
+  }
+  std::cout << "]" << std::endl;
+
+  std::cout << "  recv_tensor_shape" << " = [";
+  for (size_t i = 0; i < recv_list.size(); ++i) {
+    std::cout << recv_list[i];
+    if (i != recv_list.size() - 1) {
+      std::cout << ", ";
+    }
+  }
+  std::cout << "]" << std::endl;
+
   if (hccl_result != HCCL_SUCCESS) {
     MS_LOG(ERROR) << "HcclAlltoAllV failed, ret:" << hccl_result;
     return false;
