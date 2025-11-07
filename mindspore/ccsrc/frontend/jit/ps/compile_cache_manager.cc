@@ -177,30 +177,40 @@ std::pair<FuncGraphPtr, LayoutMap> LoadFuncGraphFromMindIR(const py::dict &weigh
                                                            size_t idx) {
   MsProfileStatGuard stat_guard("LoadFuncGraphFromMindIR", "compile_cache", true);
   LayoutMap layout_map;
+  MS_LOG(ERROR) << "begin to GetCompileCachePath.";
   std::string compile_cache_path = GetCompileCachePath(idx);
+  MS_LOG(ERROR) << "finished to GetCompileCachePath.";
   auto realpath = Common::CreatePrefixPath(compile_cache_path, true);
+  MS_LOG(ERROR) << "finished to CreatePrefixPath.";
   if (!realpath.has_value()) {
     MS_LOG(ERROR) << "Get real path of file " << compile_cache_path << " failed.";
     return std::make_pair(nullptr, layout_map);
   }
+  MS_LOG(ERROR) << "finished to get cache file path.";
   struct stat buffer;
   if (stat(realpath.value().c_str(), &buffer) != 0) {
     MS_LOG(WARNING) << "Open the compilation cache file " << realpath.value() << " failed.";
     return std::make_pair(nullptr, layout_map);
   }
+  MS_LOG(ERROR) << "finished to open cache file.";
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   ms_context->SetCellReuseLevel(CellReuseLevel::kNoCellReuse);
+  MS_LOG(ERROR) << "finished to set ms context.";
   MindIRLoader mindir_loader;
   mindir_loader.set_weights_value_map(GenerateWeightsValueMap(weights));
   mindir_loader.set_has_parallel_info(has_parallel_info);
   mindspore::HashMap<std::string, AnfNodePtr> name_to_node;
+  MS_LOG(ERROR) << "finished to set mindir_loader.";
   auto fg = mindir_loader.LoadMindIR(realpath.value(), &name_to_node);
+  MS_LOG(ERROR) << "finished to LoadMindIR.";
   auto &context = CompileCacheContext::GetInstance();
   context.SetFrontNameToFrontNode(name_to_node);
+  MS_LOG(ERROR) << "finished to SetFrontNameToFrontNode.";
   context.SetFrontGraph(fg);
+  MS_LOG(ERROR) << "finished to SetFrontGraph.";
   context.InsertBackendGraphCachePath(fg, GetBackendCompileCachePathWithoutExtension(idx));
-
+  MS_LOG(ERROR) << "finished to set graph.";
   if (ms_context->CellReuseLevel() != CellReuseLevel::kNoCellReuse) {
     MS_LOG(INFO) << "Cell reuse(@lazy_inline) actually takes effect.";
   }
@@ -299,11 +309,14 @@ bool ExportDataQueueName(const std::string &dataset_phase, const string &queue_n
 
 bool CreateParallelGroupsByCkptFile(size_t index) {
   const std::string group_ckpt_save_path = GetGroupCkptSavePath(index);
+  MS_LOG(ERROR) << "begin to CreatePrefixPath.";
   auto realpath = Common::CreatePrefixPath(group_ckpt_save_path, true);
+  MS_LOG(ERROR) << "finished to CreatePrefixPath.";
   if (!realpath.has_value()) {
     MS_LOG(ERROR) << "Get real path of file " << group_ckpt_save_path << " failed.";
     return false;
   }
+  MS_LOG(ERROR) << "begin to check file.";
   std::ifstream f(realpath.value());
   bool file_is_good = f.good();
   f.close();
@@ -311,7 +324,10 @@ bool CreateParallelGroupsByCkptFile(size_t index) {
     MS_LOG(ERROR) << "Open the group checkpoint file " << realpath.value() << " failed.";
     return false;
   }
-  return parallel::CreateGroupsByCkptFile(group_ckpt_save_path);
+  MS_LOG(ERROR) << "finished to CreatePrefixPath.";
+  auto ret = parallel::CreateGroupsByCkptFile(group_ckpt_save_path);
+  MS_LOG(ERROR) << "finished to CreateGroupsByCkptFile.";
+  return ret;
 }
 
 std::string GetDataQueueName(const FuncGraphPtr &fg) {
@@ -439,22 +455,28 @@ bool CompileCacheManager::CanLoadCache() {
 FuncGraphPtr CompileCacheManager::GetCachedFuncGraph(const FuncGraphManagerPtr &manager, const py::dict &weights,
                                                      const std::string &queue_name) {
   // Determine whether to load parallel information.
+  MS_LOG(ERROR) << "begin to GetCachedFuncGraph.";
   std::string parallel_mode = parallel::ParallelContext::GetInstance()->parallel_mode();
+  MS_LOG(ERROR) << "get parallel_mode: " << parallel_mode;
   bool has_parallel_info = false;
   if ((parallel_mode == parallel::kAutoParallel) || (parallel_mode == parallel::kSemiAutoParallel)) {
     MsProfileStatGuard stat_guard("CreateParallelGroups", "compile_cache", true);
+    MS_LOG(ERROR) << "begin to CreateParallelGroupsByCkptFile.";
     if (!CreateParallelGroupsByCkptFile(compile_cache_id_)) {
       MS_LOG(WARNING) << "Failed to create the parallel groups info. Execute all the compilation actions.";
       return nullptr;
     }
+    MS_LOG(ERROR) << "finished to CreateParallelGroupsByCkptFile.";
     has_parallel_info = true;
   }
   // Load the compilation cache file.
+  MS_LOG(ERROR) << "begin to LoadFuncGraphFromMindIR.";
   auto pair = LoadFuncGraphFromMindIR(weights, has_parallel_info, compile_cache_id_);
   if (pair.first == nullptr) {
     MS_LOG(WARNING) << "Failed to load the compilation cache file. Execute all the compilation actions.";
     return nullptr;
   }
+  MS_LOG(ERROR) << "finished to LoadFuncGraphFromMindIR.";
   auto fg = pair.first;
   layout_map_ = pair.second;
 
