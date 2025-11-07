@@ -239,7 +239,7 @@ class ApiCachePool {
         aclrt_get_last_error != nullptr) {                                                      \
       auto error_code = aclrt_get_last_error(ACL_RT_THREAD_LEVEL);                              \
       auto error_type = GetErrorType(error_code);                                               \
-      mindspore::tools::ErrorHandler::GetInstance().ProcessApiError(                            \
+      mindspore::tools::ErrorHandler::GetInstance().ProcessError(                               \
         mindspore::tools::FuncInfo{FILE_NAME, __LINE__, __FUNCTION__, (aclnn_api)}, error_code, \
         acl_get_recent_err_msg, error_type);                                                    \
     }                                                                                           \

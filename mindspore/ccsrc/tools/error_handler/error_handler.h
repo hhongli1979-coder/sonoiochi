@@ -55,11 +55,8 @@ class BACKEND_COMMON_EXPORT ErrorHandler {
   ErrorHandler(const ErrorHandler &) = delete;
   ErrorHandler &operator=(const ErrorHandler &) = delete;
 
-  void ProcessApiError(const FuncInfo &fn_info, int error_code, const FuncGetRecentErrMsg &fn_get_recent_err_msg,
-                       UCEError error_type, bool throw_exception = false);
-
   void ProcessError(const FuncInfo &fn_info, int error_code, const FuncGetRecentErrMsg &fn_get_recent_err_msg,
-                    UCEError error_type);
+                    UCEError error_type, bool throw_exception = false);
 
   const char *GetUceErrorMsg() const {
     if (uce_error_type_ == UCEError::kDeviceMemError) {

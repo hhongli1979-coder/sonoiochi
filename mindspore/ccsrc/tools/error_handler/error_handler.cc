@@ -37,25 +37,8 @@ ErrorHandler &ErrorHandler::GetInstance() {
 }
 
 void ErrorHandler::ProcessError(const FuncInfo &fn_info, int error_code,
-                                const FuncGetRecentErrMsg &fn_get_recent_err_msg, UCEError error_type) {
-  MS_LOG(ERROR) << fn_info.api_msg << " in <" << fn_info.caller_func << "> at " << fn_info.caller_file << ":"
-                << fn_info.caller_line << " failed, error code [" << error_code << "].";
-  if (error_type == UCEError::kHbmMultBitEccError && fn_get_recent_err_msg != nullptr) {
-    SetUceOccurTime(ExtractUceTime(fn_get_recent_err_msg()));
-  }
-  if ((error_type == UCEError::kDeviceMemError || error_type == UCEError::kHbmMultBitEccError) && !HasThrownError()) {
-    uce_error_type_ = error_type;
-    MS_LOG(ERROR) << "UCEError error occurs when execute, error_code=" << error_code;
-  }
-  if (error_type == UCEError::kForceStopError) {
-    SetForceStopFlag(true);
-    MS_LOG(ERROR) << GetForceStopErrorMsg();
-  }
-}
-
-void ErrorHandler::ProcessApiError(const FuncInfo &fn_info, int error_code,
-                                   const FuncGetRecentErrMsg &fn_get_recent_err_msg, UCEError error_type,
-                                   bool throw_exception) {
+                                const FuncGetRecentErrMsg &fn_get_recent_err_msg, UCEError error_type,
+                                bool throw_exception) {
   const std::string &api_func = fn_info.api_msg;
   if (api_func == "aclrtProcessReport" || api_func == "acltdtReceiveTensor" || api_func == "aclDestroyDataBuffer") {
     MS_LOG(DEBUG) << "Call ascend api <" << api_func << "> in <" << fn_info.caller_func << "> at "
@@ -65,23 +48,33 @@ void ErrorHandler::ProcessApiError(const FuncInfo &fn_info, int error_code,
                   << fn_info.caller_file << ":" << fn_info.caller_line << " failed, error code [" << error_code << "].";
   }
 
-  if ((error_type == UCEError::kDeviceMemError || error_type == UCEError::kHbmMultBitEccError ||
-       error_type == UCEError::kCommOpRetryFailError) &&
-      !HasThrownError()) {
-    if (error_type == UCEError::kHbmMultBitEccError && fn_get_recent_err_msg != nullptr) {
-      SetUceOccurTime(ExtractUceTime(fn_get_recent_err_msg()));
+  switch (error_type) {
+    case UCEError::kHbmMultBitEccError: {
+      if (fn_get_recent_err_msg != nullptr && !HasThrownError()) {
+        SetUceOccurTime(ExtractUceTime(fn_get_recent_err_msg()));
+      }
     }
-    uce_error_type_ = error_type;
-    auto error_keyword = error_type == UCEError::kCommOpRetryFailError ? "HCCEError" : "UCEError";
-    if (throw_exception) {
-      MS_LOG(EXCEPTION) << error_keyword << " error occurs when execute, error_code=" << error_code << ".";
-    } else {
-      MS_LOG(ERROR) << error_keyword << " error occurs when execute, error_code=" << error_code << ".";
+    case UCEError::kDeviceMemError:
+    case UCEError::kCommOpRetryFailError: {
+      if (!HasThrownError()) {
+        uce_error_type_ = error_type;
+        auto error_keyword = error_type == UCEError::kCommOpRetryFailError ? "HCCEError" : "UCEError";
+        if (throw_exception) {
+          MS_LOG(EXCEPTION) << error_keyword << " error occurs when execute, error_code=" << error_code << ".";
+        } else {
+          MS_LOG(ERROR) << error_keyword << " error occurs when execute, error_code=" << error_code << ".";
+        }
+      }
+      break;
     }
-  }
-  if (error_type == UCEError::kForceStopError) {
-    SetForceStopFlag(true);
-    MS_LOG(ERROR) << "ForceStopError error occurs when execute";
+    case UCEError::kForceStopError: {
+      SetForceStopFlag(true);
+      MS_LOG(ERROR) << "ForceStopError error occurs when execute";
+      break;
+    }
+    default: {
+      break;
+    }
   }
 }
 

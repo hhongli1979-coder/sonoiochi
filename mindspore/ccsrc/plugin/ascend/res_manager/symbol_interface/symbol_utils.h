@@ -69,7 +69,7 @@ auto RunAscendApi(Function f, const char *file, int line, const char *call_f, co
          mindspore::tools::TftConfig::GetInstance()->IsEnableHCCE())) {
       auto error_code = aclrt_get_last_error(ACL_RT_THREAD_LEVEL);
       auto error_type = GetErrorType(error_code);
-      mindspore::tools::ErrorHandler::GetInstance().ProcessApiError(
+      mindspore::tools::ErrorHandler::GetInstance().ProcessError(
         mindspore::tools::FuncInfo{file, line, call_f, func_name}, error_code, acl_get_recent_err_msg, error_type,
         true);
     }
@@ -107,7 +107,7 @@ auto RunAscendApi(Function f, const char *file, int line, const char *call_f, co
          mindspore::tools::TftConfig::GetInstance()->IsEnableHCCE())) {
       auto error_code = aclrt_get_last_error(ACL_RT_THREAD_LEVEL);
       auto error_type = GetErrorType(error_code);
-      mindspore::tools::ErrorHandler::GetInstance().ProcessApiError(
+      mindspore::tools::ErrorHandler::GetInstance().ProcessError(
         mindspore::tools::FuncInfo{file, line, call_f, func_name}, error_code, acl_get_recent_err_msg, error_type,
         true);
     }
