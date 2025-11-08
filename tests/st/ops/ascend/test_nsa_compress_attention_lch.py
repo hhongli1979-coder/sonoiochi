@@ -29,30 +29,9 @@ try:
     from einops import rearrange
     HAS_EINOPS = True
 except ImportError:
-    HAS_EINOPS = False
-    # Fallback implementation
-
-    def rearrange(tensor, pattern):
-        """Simple rearrange fallback"""
-        if pattern == 's n d -> 1 n s d':
-            return tensor.unsqueeze(0)
-        elif pattern == '1 n s d -> s n d':
-            # tensor shape: [1, n, s, d] -> [s, n, d]
-            # For topki: [1, n2, s1, d] -> [s1, n2, d] (need permute)
-            # For outi_golden: [1, n, s, d] -> [s, n, d] (no permute needed)
-            # Check if second dim is smaller than third dim (indicating n2, s1 case)
-            if tensor.shape[1] < tensor.shape[2]:
-                # This is topki case: [1, n2, s1, d] -> [s1, n2, d]
-                return tensor.squeeze(0).permute(1, 0, 2)
-            else:
-                # This is outi_golden case: [1, n, s, d] -> [s, n, d]
-                return tensor.squeeze(0)
-        else:
-            raise ValueError(f"Pattern {pattern} not supported in fallback")
+    raise ValueError("einops not found")
 
 TOPK_CHECK_OUT_SUFFIX = 2
-
-torch.use_deterministic_algorithms(True)
 
 
 @test_utils.run_with_cell
@@ -83,7 +62,7 @@ def nsa_compress_attention_backward_func(query, key, value, scale_value, head_nu
 
 def get_cu_seqlens(seqlens_list):
     """Get cumulative sequence lengths from prefix-sum inputs.
-    
+
     The incoming list is already a prefix-sum per test usage (e.g., [s1, s1+s2, ...]).
     We simply prepend a leading zero to form the cumulative index array expected by slicing.
     """
@@ -117,18 +96,10 @@ def tsoftmax(x):
     return ans, x_max, x_sum
 
 
-def tforward(q, k, v, atten_mask, scale):
-    """Forward computation - strictly following original implementation"""
+def tforward(self, q, k, v, atten_mask, scale):
     qk = torch.matmul(q, k.permute(0, 1, 3, 2)).mul(scale)
-    # Note: Original code uses atten_mask.bool() directly without None check
-    # atten_mask can be torch.tensor([0]) when original is None, or 2D tensor
-    # For torch.tensor([0]), bool() gives tensor([False]), which becomes 0.0 when multiplied
-    # This should work due to broadcasting, but may cause shape mismatch
-    # Following original code exactly:
     qk = qk + atten_mask.bool() * (-40000.0)
-    softmax_res, x_max, x_sum = tsoftmax(qk)
-    # Ensure softmax_res has the same dtype as v to avoid type mismatch in matmul
-    softmax_res = softmax_res.to(v.dtype)
+    softmax_res, x_max, x_sum = self.tsoftmax(qk)
     y = torch.matmul(softmax_res, v)
     return y, softmax_res, x_max, x_sum
 
@@ -207,7 +178,7 @@ def torch_cpu_generate_golden(q, k, v, scale_value, head_num, compress_block_siz
         cur_seq_q_len = cu_seqlens_q[i + 1] - cu_seqlens_q[i]
         cur_cmp_seq_k_len = cu_seqlens_k[i + 1] - cu_seqlens_k[i]
         cur_sel_seq_k = actual_sel_seq_kvlen[i]
-        
+
         # atten_mask should match the actual shapes of qi and ki
         # atten_mask shape is [maxS1, maxS2], need to crop to [cur_seq_q_len, cur_cmp_seq_k_len]
         if atten_mask is None:
@@ -288,7 +259,7 @@ def torch_cpu_forward_backward(query, key, value, scale_value, head_num, compres
 
 def get_qkv(T1, T2, N1, N2, D1, D2, dtype=np.float16):
     """Generate random query, key, value tensors
-    
+
     Args:
         dtype: numpy dtype for generating data (np.float16 or np.float32)
                For bfloat16, use np.float32 and convert via torch
@@ -315,7 +286,7 @@ def get_atten_mask(S1, S2):
 
 def get_torch_tensors(query_np, key_np, value_np, topk_mask_np=None, atten_mask_np=None, dtype='fp16', target_dtype='fp32'):
     """Convert numpy arrays to PyTorch tensors
-    
+
     Args:
         dtype: Source dtype ('fp16' or 'bf16')
         target_dtype: Target dtype for tensors ('fp32', 'fp16', or 'bf16')
@@ -328,7 +299,7 @@ def get_torch_tensors(query_np, key_np, value_np, topk_mask_np=None, atten_mask_
         torch_dtype = torch.bfloat16
     else:
         torch_dtype = torch.float32
-    
+
     pt_query = torch.tensor(query_np, dtype=torch_dtype) if query_np is not None else None
     pt_key = torch.tensor(key_np, dtype=torch_dtype) if key_np is not None else None
     pt_value = torch.tensor(value_np, dtype=torch_dtype) if value_np is not None else None
@@ -342,25 +313,25 @@ def get_torch_tensors(query_np, key_np, value_np, topk_mask_np=None, atten_mask_
 def check_topk_in_range(golden_topk_with_n, actual_topk):
     """
     Check if all indices in actual_topk are within the top(k+2) range from golden_topk_with_n.
-    
+
     Args:
         golden_topk_with_n: CPU top(k+2) indices, shape [S1, N2, k+2]
         actual_topk: MindSpore topk indices, shape [S1, N2, k]
-    
+
     Returns:
         bool: True if all actual_topk indices are in golden_topk_with_n, False otherwise
     """
     golden_topk_with_n_np = golden_topk_with_n.cpu().numpy() if isinstance(golden_topk_with_n, torch.Tensor) else golden_topk_with_n
     actual_topk_np = actual_topk.asnumpy() if isinstance(actual_topk, ms.Tensor) else actual_topk
-    
+
     if golden_topk_with_n_np.shape[:2] != actual_topk_np.shape[:2]:
         print(f"Shape mismatch: golden_topk_with_n={golden_topk_with_n_np.shape}, actual_topk={actual_topk_np.shape}")
         return False
-    
+
     S1, N2 = actual_topk_np.shape[:2]
     k = actual_topk_np.shape[2]
     k_plus_2 = golden_topk_with_n_np.shape[2]
-    
+
     for s in range(S1):
         for n in range(N2):
             golden_set = set(golden_topk_with_n_np[s, n, :])
