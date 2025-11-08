@@ -286,8 +286,13 @@ def torch_cpu_forward_backward(query, key, value, scale_value, head_num, compres
     return forward_out, backward_out
 
 
-def get_qkv(T1, T2, N1, N2, D1, D2, dtype=np.float32):
-    """Generate random query, key, value tensors"""
+def get_qkv(T1, T2, N1, N2, D1, D2, dtype=np.float16):
+    """Generate random query, key, value tensors
+    
+    Args:
+        dtype: numpy dtype for generating data (np.float16 or np.float32)
+               For bfloat16, use np.float32 and convert via torch
+    """
     np.random.seed(42)
     query_np = np.random.randn(T1, N1, D1).astype(dtype)
     key_np = np.random.randn(T2, N2, D1).astype(dtype)
@@ -412,7 +417,16 @@ def test_nsa_compress_attention_forward_backward(context_mode, dtype):
     N1, N2 = 7, 7
     D1, D2 = 8, 7
 
-    query_np, key_np, value_np = get_qkv(T1, T2, N1, N2, D1, D2)
+    # Generate input data with appropriate dtype to avoid precision loss
+    if dtype == 'fp16':
+        query_np, key_np, value_np = get_qkv(T1, T2, N1, N2, D1, D2, dtype=np.float16)
+    else:  # bf16
+        # For bfloat16, generate float32 data, convert to bfloat16 and back to float32
+        # This ensures the data is exactly representable in bfloat16
+        query_np, key_np, value_np = get_qkv(T1, T2, N1, N2, D1, D2, dtype=np.float32)
+        query_np = torch.from_numpy(query_np).to(torch.bfloat16).to(torch.float32).numpy()
+        key_np = torch.from_numpy(key_np).to(torch.bfloat16).to(torch.float32).numpy()
+        value_np = torch.from_numpy(value_np).to(torch.bfloat16).to(torch.float32).numpy()
 
     scale_value = 0.3
     head_num = 7
@@ -513,7 +527,16 @@ def test_nsa_compress_attention_no_mask(context_mode, dtype):
     N1, N2 = 8, 8
     D1, D2 = 128, 128
 
-    query_np, key_np, value_np = get_qkv(T1, T2, N1, N2, D1, D2)
+    # Generate input data with appropriate dtype to avoid precision loss
+    if dtype == 'fp16':
+        query_np, key_np, value_np = get_qkv(T1, T2, N1, N2, D1, D2, dtype=np.float16)
+    else:  # bf16
+        # For bfloat16, generate float32 data, convert to bfloat16 and back to float32
+        # This ensures the data is exactly representable in bfloat16
+        query_np, key_np, value_np = get_qkv(T1, T2, N1, N2, D1, D2, dtype=np.float32)
+        query_np = torch.from_numpy(query_np).to(torch.bfloat16).to(torch.float32).numpy()
+        key_np = torch.from_numpy(key_np).to(torch.bfloat16).to(torch.float32).numpy()
+        value_np = torch.from_numpy(value_np).to(torch.bfloat16).to(torch.float32).numpy()
 
     scale_value = 1.0 / (D1 ** 0.5)
     head_num = 8
