@@ -227,6 +227,10 @@ def torch_cpu_generate_golden(q, k, v, scale_value, head_num, compress_block_siz
         softmax_max = torch.cat([softmax_max, x_maxi], dim=0)
         softmax_sum = torch.cat([softmax_sum, x_sumi], dim=0)
 
+    # Reshape softmax_max and softmax_sum to match MindSpore output shape (T, N, 8)
+    softmax_max = softmax_max.reshape(S1, N1, 8)
+    softmax_sum = softmax_sum.reshape(S1, N1, 8)
+
     return atten_out, topk_indices.to(torch.int32), softmax_max, softmax_sum, topk_indices_with_n.to(torch.int32)
 
 
@@ -442,14 +446,14 @@ def test_nsa_compress_attention_forward_backward(context_mode, dtype):
     actual_topk = ms_f_out[1]
     assert check_topk_in_range(golden_topk_with_n, actual_topk), "topk_indices_out not in top(k+2) range"
 
-    golden_softmax_max = torch_f_out_fp32[2]  # float32
-    gpu_softmax_max = torch_f_out_gpu[2]  # same dtype as MindSpore
-    actual_softmax_max = ms_f_out[2]
+    golden_softmax_max = torch_f_out_fp32[2]  # float32, shape (T, N, 8)
+    gpu_softmax_max = torch_f_out_gpu[2]  # same dtype as MindSpore, shape (T, N, 8)
+    actual_softmax_max = ms_f_out[2]  # shape (T, N, 8)
     assert double_golden_compare(golden_softmax_max, gpu_softmax_max, actual_softmax_max)
 
-    golden_softmax_sum = torch_f_out_fp32[3]  # float32
-    gpu_softmax_sum = torch_f_out_gpu[3]  # same dtype as MindSpore
-    actual_softmax_sum = ms_f_out[3]
+    golden_softmax_sum = torch_f_out_fp32[3]  # float32, shape (T, N, 8)
+    gpu_softmax_sum = torch_f_out_gpu[3]  # same dtype as MindSpore, shape (T, N, 8)
+    actual_softmax_sum = ms_f_out[3]  # shape (T, N, 8)
     assert double_golden_compare(golden_softmax_sum, gpu_softmax_sum, actual_softmax_sum)
 
     # Compare backward outputs using double_golden_compare
@@ -537,14 +541,14 @@ def test_nsa_compress_attention_no_mask(context_mode, dtype):
     actual_topk = ms_f_out[1]
     assert check_topk_in_range(golden_topk_with_n, actual_topk), "topk_indices_out not in top(k+2) range"
 
-    golden_softmax_max = torch_f_out_fp32[2]  # float32
-    gpu_softmax_max = torch_f_out_gpu[2]  # same dtype as MindSpore
-    actual_softmax_max = ms_f_out[2]
+    golden_softmax_max = torch_f_out_fp32[2]  # float32, shape (T, N, 8)
+    gpu_softmax_max = torch_f_out_gpu[2]  # same dtype as MindSpore, shape (T, N, 8)
+    actual_softmax_max = ms_f_out[2]  # shape (T, N, 8)
     assert double_golden_compare(golden_softmax_max, gpu_softmax_max, actual_softmax_max)
 
-    golden_softmax_sum = torch_f_out_fp32[3]  # float32
-    gpu_softmax_sum = torch_f_out_gpu[3]  # same dtype as MindSpore
-    actual_softmax_sum = ms_f_out[3]
+    golden_softmax_sum = torch_f_out_fp32[3]  # float32, shape (T, N, 8)
+    gpu_softmax_sum = torch_f_out_gpu[3]  # same dtype as MindSpore, shape (T, N, 8)
+    actual_softmax_sum = ms_f_out[3]  # shape (T, N, 8)
     assert double_golden_compare(golden_softmax_sum, gpu_softmax_sum, actual_softmax_sum)
 
     # Compare backward outputs using double_golden_compare
