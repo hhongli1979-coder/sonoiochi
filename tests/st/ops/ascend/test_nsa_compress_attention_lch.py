@@ -121,6 +121,8 @@ def tforward(q, k, v, atten_mask, scale):
     # Following original code exactly:
     qk = qk + atten_mask.bool() * (-40000.0)
     softmax_res, x_max, x_sum = tsoftmax(qk)
+    # Ensure softmax_res has the same dtype as v to avoid type mismatch in matmul
+    softmax_res = softmax_res.to(v.dtype)
     y = torch.matmul(softmax_res, v)
     return y, softmax_res, x_max, x_sum
 
