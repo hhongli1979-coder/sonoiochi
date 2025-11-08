@@ -97,10 +97,20 @@ def tsoftmax(x):
 
 
 def tforward(q, k, v, atten_mask, scale):
+    """Forward computation"""
     qk = torch.matmul(q, k.permute(0, 1, 3, 2)).mul(scale)
-    dtype = qk.dtype
-    qk = qk + atten_mask.bool() * (-40000.0)
-    softmax_res, x_max, x_sum = tsoftmax(qk.to(dtype))
+    # Handle atten_mask: can be torch.tensor([0]) when None, or 2D tensor
+    if atten_mask.numel() == 1 and atten_mask.item() == 0:
+        # Original atten_mask was None, skip mask application
+        pass
+    else:
+        # atten_mask is 2D [s1, s2], need to expand to [1, 1, s1, s2] for broadcasting
+        if len(atten_mask.shape) == 2:
+            atten_mask = atten_mask.unsqueeze(0).unsqueeze(0)
+        qk = qk + atten_mask.bool() * (-40000.0)
+    softmax_res, x_max, x_sum = tsoftmax(qk)
+    # Ensure softmax_res has the same dtype as v to avoid type mismatch in matmul
+    softmax_res = softmax_res.to(v.dtype)
     y = torch.matmul(softmax_res, v)
     return y, softmax_res, x_max, x_sum
 
@@ -289,21 +299,30 @@ def get_torch_tensors(query_np, key_np, value_np, topk_mask_np=None, atten_mask_
     """Convert numpy arrays to PyTorch tensors
 
     Args:
-        dtype: Source dtype ('fp16' or 'bf16')
+        dtype: Source dtype ('fp16' or 'bf16') - used to determine conversion method
         target_dtype: Target dtype for tensors ('fp32', 'fp16', or 'bf16')
     """
     if target_dtype == 'fp32':
         torch_dtype = torch.float32
+        # Direct conversion for fp32
+        pt_query = torch.tensor(query_np, dtype=torch_dtype) if query_np is not None else None
+        pt_key = torch.tensor(key_np, dtype=torch_dtype) if key_np is not None else None
+        pt_value = torch.tensor(value_np, dtype=torch_dtype) if value_np is not None else None
     elif target_dtype == 'fp16':
-        torch_dtype = torch.float16
+        # For fp16, convert via torch to ensure proper precision handling
+        pt_query = torch.from_numpy(query_np).to(torch.float16) if query_np is not None else None
+        pt_key = torch.from_numpy(key_np).to(torch.float16) if key_np is not None else None
+        pt_value = torch.from_numpy(value_np).to(torch.float16) if value_np is not None else None
     elif target_dtype == 'bf16':
-        torch_dtype = torch.bfloat16
+        # For bf16, convert via torch to ensure proper precision handling
+        pt_query = torch.from_numpy(query_np).to(torch.bfloat16) if query_np is not None else None
+        pt_key = torch.from_numpy(key_np).to(torch.bfloat16) if key_np is not None else None
+        pt_value = torch.from_numpy(value_np).to(torch.bfloat16) if value_np is not None else None
     else:
         torch_dtype = torch.float32
-
-    pt_query = torch.tensor(query_np, dtype=torch_dtype) if query_np is not None else None
-    pt_key = torch.tensor(key_np, dtype=torch_dtype) if key_np is not None else None
-    pt_value = torch.tensor(value_np, dtype=torch_dtype) if value_np is not None else None
+        pt_query = torch.tensor(query_np, dtype=torch_dtype) if query_np is not None else None
+        pt_key = torch.tensor(key_np, dtype=torch_dtype) if key_np is not None else None
+        pt_value = torch.tensor(value_np, dtype=torch_dtype) if value_np is not None else None
 
     pt_topk_mask = torch.tensor(topk_mask_np, dtype=torch.bool) if topk_mask_np is not None else None
     pt_atten_mask = torch.tensor(atten_mask_np, dtype=torch.bool) if atten_mask_np is not None else None
@@ -454,7 +473,7 @@ def test_nsa_compress_attention_forward_backward(context_mode, dtype):
     assert double_golden_compare(golden_attention, gpu_attention, actual_attention)
 
     # topk_indices_out should be within top(k+2) range from CPU
-    golden_topk_with_n = torch_f_out_gpu[4]  # use same dtype baseline: top(k+2) indices
+    golden_topk_with_n = torch_f_out_fp32[4]  # use fp32 baseline: top(k+2) indices
     actual_topk = ms_f_out[1]
     assert check_topk_in_range(golden_topk_with_n, actual_topk), "topk_indices_out not in top(k+2) range"
 
@@ -558,7 +577,7 @@ def test_nsa_compress_attention_no_mask(context_mode, dtype):
     assert double_golden_compare(golden_attention, gpu_attention, actual_attention)
 
     # topk_indices_out should be within top(k+2) range from CPU
-    golden_topk_with_n = torch_f_out_gpu[4]  # use same dtype baseline: top(k+2) indices
+    golden_topk_with_n = torch_f_out_fp32[4]  # use fp32 baseline: top(k+2) indices
     actual_topk = ms_f_out[1]
     assert check_topk_in_range(golden_topk_with_n, actual_topk), "topk_indices_out not in top(k+2) range"
 
