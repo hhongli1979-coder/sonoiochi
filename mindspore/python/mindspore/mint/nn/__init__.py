@@ -689,7 +689,14 @@ class Hardtanh(Cell):
 
 class ReLU6(Cell):
     r"""
-    Activation function ReLU6.
+    Apply ReLU6 (rectified linear unit capped at 6) element-wise.
+
+    .. math::
+
+        \text{ReLU6}(input) = \min(\max(0, input), 6)
+
+    .. note::
+        Neurons with negative outputs are suppressed, and values larger than 6 are clipped to 6.
 
     Refer to :func:`mindspore.mint.nn.functional.relu6` for more details.
 
@@ -698,19 +705,23 @@ class ReLU6(Cell):
     .. image:: ../images/ReLU6.png
         :align: center
 
+    Inputs:
+        - **input** (Tensor) - The input tensor of any dimension.
+
+    Outputs:
+        Tensor, with the same dtype and shape as the input tensor.
+
     Supported Platforms:
         ``Ascend``
 
     Examples:
         >>> import mindspore
-        >>> from mindspore import Tensor, mint
-        >>> import numpy as np
-        >>> input = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
-        >>> relu6 = mint.nn.ReLU6()
-        >>> output = relu6(input)
+        >>> relu6 = mindspore.mint.nn.ReLU6(inplace=True)
+        >>> input_tensor = mindspore.tensor([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]], mindspore.float32)
+        >>> output = relu6(input_tensor)
         >>> print(output)
         [[0. 4. 0.]
-        [2. 0. 6.]]
+         [2. 0. 6.]]
     """
 
     def __init__(self, inplace=False):
