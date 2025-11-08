@@ -108,7 +108,7 @@ def tforward(q, k, v, atten_mask, scale):
         # atten_mask is 2D [s1, s2], need to expand to [1, 1, s1, s2] for broadcasting
         if len(atten_mask.shape) == 2:
             atten_mask = atten_mask.unsqueeze(0).unsqueeze(0)
-        qk = qk + atten_mask.bool() * torch.tensor(-40000.0, dtype=dtype)
+        qk = qk + (atten_mask.bool() * (-40000.0)).to(dtype)
     softmax_res, x_max, x_sum = tsoftmax(qk)
     y = torch.matmul(softmax_res, v)
     return y, softmax_res, x_max, x_sum
