@@ -675,7 +675,7 @@ def concat(tensors, dim=0):
 
 def cummax(input, dim):
     r"""
-    Returns a tuple (values, indices) where `values` is the cumulative maximum value of input Tensor `input`
+    Return a tuple (values, indices) where `values` is the cumulative maximum value of the input tensor `input`
     along the dimension `dim`, and `indices` is the index location of each maximum value.
 
     .. math::
@@ -687,17 +687,15 @@ def cummax(input, dim):
         GE backend is not supported in Ascend.
 
     Args:
-        input (Tensor): The input Tensor. Rank of `input` must be greater than 0.
+        input (Tensor): The input tensor. The rank of `input` must be greater than 0.
         dim (int): The dimension to do the operation over. The value of `dim` must be in the range
             `[-input.ndim, input.ndim - 1]`.
 
     Returns:
-        tuple [Tensor], tuple of 2 Tensors, containing the cumulative maximum of elements and the index.
-        The shape of each output tensor is the same as that of input `input`.
+        Tensors, containing the cumulative maximum of elements and the index.
+        The shape of each output tensor is the same as that of the input tensor `input`.
 
     Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If `dim` is not an int.
         ValueError: If `dim` is out the range of `[-input.ndim, input.ndim - 1]`.
 
     Supported Platforms:
@@ -706,10 +704,8 @@ def cummax(input, dim):
     Examples:
         >>> import mindspore
         >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> from mindspore import ops
-        >>> x = Tensor(np.array([[3, 4, 6, 10], [1, 6, 7, 9], [4, 3, 8, 7], [1, 3, 7, 9]]).astype(np.float32))
-        >>> output = mint.cummax(x, dim=0)
+        >>> x = mindspore.tensor(np.array([[3, 4, 6, 10], [1, 6, 7, 9], [4, 3, 8, 7], [1, 3, 7, 9]]).astype(np.float32))
+        >>> output = mindspore.mint.cummax(x, dim=0)
         >>> print(output[0])
         [[ 3.  4.  6. 10.]
          [ 3.  6.  7. 10.]
