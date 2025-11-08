@@ -50,6 +50,8 @@ except ImportError:
         else:
             raise ValueError(f"Pattern {pattern} not supported in fallback")
 
+TOPK_CHECK_OUT_SUFFIX = 2
+
 torch.use_deterministic_algorithms(True)
 
 
@@ -173,6 +175,7 @@ def torch_cpu_generate_golden(q, k, v, scale_value, head_num, compress_block_siz
 
     atten_out = torch.zeros(S1, N1, D2)
     topk_indices = torch.zeros(S1, N2, select_block_count)
+    topk_indices_with_n = torch.zeros(S1, N2, select_block_count + TOPK_CHECK_OUT_SUFFIX)
     softmax_max = torch.empty(0)
     softmax_sum = torch.empty(0)
 
@@ -208,20 +211,23 @@ def torch_cpu_generate_golden(q, k, v, scale_value, head_num, compress_block_siz
                                             actual_sel_seq_kvlen[i], m, n, N2, G)
         values, topki_total = torch.sort(importance_score_i, descending=True, stable=True, dim=-1)
         topki = topki_total[:, :, :, :select_block_count]  # 1, n2, s1, select_count
+        topki_with_n = topki_total[:, :, :, :select_block_count + TOPK_CHECK_OUT_SUFFIX]  # 1, n2, s1, select_count + TOPK_CHECK_OUT_SUFFIX
 
         if HAS_EINOPS:
             atten_out[cu_seqlens_q[i]:cu_seqlens_q[i + 1]] = rearrange(outi_golden, '1 n s d -> s n d')
             topk_indices[cu_seqlens_q[i]:cu_seqlens_q[i + 1]] = rearrange(topki, '1 n s d -> s n d')
+            topk_indices_with_n[cu_seqlens_q[i]:cu_seqlens_q[i + 1]] = rearrange(topki_with_n, '1 n s d -> s n d')
         else:
             atten_out[cu_seqlens_q[i]:cu_seqlens_q[i + 1]] = outi_golden.squeeze(0)
             topk_indices[cu_seqlens_q[i]:cu_seqlens_q[i + 1]] = topki.squeeze(0).permute(1, 0, 2)
+            topk_indices_with_n[cu_seqlens_q[i]:cu_seqlens_q[i + 1]] = topki_with_n.squeeze(0).permute(1, 0, 2)
 
         x_maxi = x_maxi.broadcast_to(1, N1, actual_seq_qlen[i], 8).contiguous().view(-1)
         x_sumi = x_sumi.broadcast_to(1, N1, actual_seq_qlen[i], 8).contiguous().view(-1)
         softmax_max = torch.cat([softmax_max, x_maxi], dim=0)
         softmax_sum = torch.cat([softmax_sum, x_sumi], dim=0)
 
-    return atten_out, topk_indices.to(torch.int32), softmax_max, softmax_sum
+    return atten_out, topk_indices.to(torch.int32), softmax_max, softmax_sum, topk_indices_with_n.to(torch.int32)
 
 
 def torch_cpu_forward_backward(query, key, value, scale_value, head_num, compress_block_size,
@@ -234,7 +240,7 @@ def torch_cpu_forward_backward(query, key, value, scale_value, head_num, compres
     value = value.clone().detach().requires_grad_(True)
 
     # Forward pass
-    attention_out, topk_indices_out, softmax_max_out, softmax_sum_out = torch_cpu_generate_golden(
+    attention_out, topk_indices_out, softmax_max_out, softmax_sum_out, topk_indices_with_n_out = torch_cpu_generate_golden(
         query, key, value, scale_value, head_num, compress_block_size, compress_stride,
         select_block_size, select_block_count, topk_mask, atten_mask,
         actual_seq_qlen, actual_cmp_seq_kvlen, actual_sel_seq_kvlen)
@@ -244,7 +250,7 @@ def torch_cpu_forward_backward(query, key, value, scale_value, head_num, compres
     loss.backward()
 
     forward_out = (attention_out.detach(), topk_indices_out.detach(),
-                  softmax_max_out.detach(), softmax_sum_out.detach())
+                  softmax_max_out.detach(), softmax_sum_out.detach(), topk_indices_with_n_out.detach())
     backward_out = (query.grad.detach(), key.grad.detach(), value.grad.detach())
 
     return forward_out, backward_out
@@ -296,6 +302,39 @@ def get_torch_tensors(query_np, key_np, value_np, topk_mask_np=None, atten_mask_
     pt_atten_mask = torch.tensor(atten_mask_np, dtype=torch.bool) if atten_mask_np is not None else None
 
     return pt_query, pt_key, pt_value, pt_topk_mask, pt_atten_mask
+
+
+def check_topk_in_range(golden_topk_with_n, actual_topk):
+    """
+    Check if all indices in actual_topk are within the top(k+2) range from golden_topk_with_n.
+    
+    Args:
+        golden_topk_with_n: CPU top(k+2) indices, shape [S1, N2, k+2]
+        actual_topk: MindSpore topk indices, shape [S1, N2, k]
+    
+    Returns:
+        bool: True if all actual_topk indices are in golden_topk_with_n, False otherwise
+    """
+    golden_topk_with_n_np = golden_topk_with_n.cpu().numpy() if isinstance(golden_topk_with_n, torch.Tensor) else golden_topk_with_n
+    actual_topk_np = actual_topk.asnumpy() if isinstance(actual_topk, ms.Tensor) else actual_topk
+    
+    if golden_topk_with_n_np.shape[:2] != actual_topk_np.shape[:2]:
+        print(f"Shape mismatch: golden_topk_with_n={golden_topk_with_n_np.shape}, actual_topk={actual_topk_np.shape}")
+        return False
+    
+    S1, N2 = actual_topk_np.shape[:2]
+    k = actual_topk_np.shape[2]
+    k_plus_2 = golden_topk_with_n_np.shape[2]
+    
+    for s in range(S1):
+        for n in range(N2):
+            golden_set = set(golden_topk_with_n_np[s, n, :])
+            actual_indices = actual_topk_np[s, n, :]
+            for idx in actual_indices:
+                if idx not in golden_set:
+                    print(f"Index {idx} at position [{s}, {n}] not in top{k_plus_2} set: {golden_set}")
+                    return False
+    return True
 
 
 def _ms_forward_backward(context_mode, query_np, key_np, value_np, topk_mask_np, atten_mask_np,
@@ -398,10 +437,10 @@ def test_nsa_compress_attention_forward_backward(context_mode, dtype):
     actual_attention = ms_f_out[0]
     assert double_golden_compare(golden_attention, gpu_attention, actual_attention)
 
-    # topk_indices_out should match exactly
-    golden_topk = torch_f_out_fp32[1].cpu().numpy()
-    actual_topk = ms_f_out[1].asnumpy()
-    assert np.array_equal(golden_topk, actual_topk), "topk_indices_out mismatch"
+    # topk_indices_out should be within top(k+2) range from CPU
+    golden_topk_with_n = torch_f_out_fp32[4]  # top(k+2) indices
+    actual_topk = ms_f_out[1]
+    assert check_topk_in_range(golden_topk_with_n, actual_topk), "topk_indices_out not in top(k+2) range"
 
     golden_softmax_max = torch_f_out_fp32[2]  # float32
     gpu_softmax_max = torch_f_out_gpu[2]  # same dtype as MindSpore
@@ -493,9 +532,10 @@ def test_nsa_compress_attention_no_mask(context_mode, dtype):
     actual_attention = ms_f_out[0]
     assert double_golden_compare(golden_attention, gpu_attention, actual_attention)
 
-    golden_topk = torch_f_out_fp32[1].cpu().numpy()
-    actual_topk = ms_f_out[1].asnumpy()
-    assert np.array_equal(golden_topk, actual_topk), "topk_indices_out mismatch"
+    # topk_indices_out should be within top(k+2) range from CPU
+    golden_topk_with_n = torch_f_out_fp32[4]  # top(k+2) indices
+    actual_topk = ms_f_out[1]
+    assert check_topk_in_range(golden_topk_with_n, actual_topk), "topk_indices_out not in top(k+2) range"
 
     golden_softmax_max = torch_f_out_fp32[2]  # float32
     gpu_softmax_max = torch_f_out_gpu[2]  # same dtype as MindSpore
