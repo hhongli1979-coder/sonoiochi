@@ -199,14 +199,25 @@ def torch_cpu_generate_golden(q, k, v, scale_value, head_num, compress_block_siz
             ki = broadcast_kv(N1, N2, ki, ki.dtype)
             vi = broadcast_kv(N1, N2, vi, vi.dtype)
 
-        cur_seq_q = actual_seq_qlen[i]
-        cur_cmp_seq_k = actual_cmp_seq_kvlen[i]
+        # Get actual sequence lengths for current batch
+        cur_seq_q_len = cu_seqlens_q[i + 1] - cu_seqlens_q[i]
+        cur_cmp_seq_k_len = cu_seqlens_k[i + 1] - cu_seqlens_k[i]
         cur_sel_seq_k = actual_sel_seq_kvlen[i]
-        atten_maski = torch.tensor([0]) if atten_mask is None else atten_mask[:(cur_seq_q), :(cur_cmp_seq_k)]
+        
+        # atten_mask should match the actual shapes of qi and ki
+        # atten_mask shape is [maxS1, maxS2], need to crop to [cur_seq_q_len, cur_cmp_seq_k_len]
+        if atten_mask is None:
+            atten_maski = torch.tensor([0])
+        else:
+            atten_maski = atten_mask[:cur_seq_q_len, :cur_cmp_seq_k_len]
 
         outi_golden, softmax_resi, x_maxi, x_sumi = tforward(qi, ki, vi, atten_maski, scale_value)
 
-        topk_maski = topk_mask if topk_mask is None else topk_mask[:(cur_seq_q), :(cur_sel_seq_k)]
+        # topk_mask should match the actual shape
+        if topk_mask is None:
+            topk_maski = None
+        else:
+            topk_maski = topk_mask[:cur_seq_q_len, :cur_sel_seq_k]
         importance_score_i = compute_impscore(softmax_resi, topk_maski,
                                             actual_sel_seq_kvlen[i], m, n, N2, G)
         values, topki_total = torch.sort(importance_score_i, descending=True, stable=True, dim=-1)
@@ -222,8 +233,8 @@ def torch_cpu_generate_golden(q, k, v, scale_value, head_num, compress_block_siz
             topk_indices[cu_seqlens_q[i]:cu_seqlens_q[i + 1]] = topki.squeeze(0).permute(1, 0, 2)
             topk_indices_with_n[cu_seqlens_q[i]:cu_seqlens_q[i + 1]] = topki_with_n.squeeze(0).permute(1, 0, 2)
 
-        x_maxi = x_maxi.broadcast_to(1, N1, actual_seq_qlen[i], 8).contiguous().view(-1)
-        x_sumi = x_sumi.broadcast_to(1, N1, actual_seq_qlen[i], 8).contiguous().view(-1)
+        x_maxi = x_maxi.broadcast_to(1, N1, cur_seq_q_len, 8).contiguous().view(-1)
+        x_sumi = x_sumi.broadcast_to(1, N1, cur_seq_q_len, 8).contiguous().view(-1)
         softmax_max = torch.cat([softmax_max, x_maxi], dim=0)
         softmax_sum = torch.cat([softmax_sum, x_sumi], dim=0)
 
