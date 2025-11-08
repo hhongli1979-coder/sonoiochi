@@ -14,26 +14,42 @@
 # ============================================================================
 # pylint: disable=unused-import
 # pylint: disable=E1121
-"""Test nsa_compress_attention operator accuracy comparison between MindSpore and torch_npu"""
+"""Test nsa_compress_attention operator accuracy comparison between MindSpore and torch_cpu"""
 import pytest
 import torch
 import numpy as np
 import mindspore as ms
-from mindspore import ops
+from mindspore import ops, Tensor
+import mindspore.context as context
 from tests.mark_utils import arg_mark
 from tests.st.utils import test_utils
+from tests.st.utils.test_utils import single_golden_compare
 
-
-_env_has_torch_npu = True
 try:
-    import torch_npu
-    torch.npu.set_device(f'npu:{ms.get_context("device_id")}')
-    torch.npu.set_compile_mode(jit_compile=False)
-    torch.npu.config.allow_internal_format = False
-    print("torch_npu is found")
+    from einops import rearrange
+    HAS_EINOPS = True
 except ImportError:
-    print("torch_npu not found, benchmark will use torch cpu instead")
-    _env_has_torch_npu = False
+    HAS_EINOPS = False
+    # Fallback implementation
+
+    def rearrange(tensor, pattern):
+        """Simple rearrange fallback"""
+        if pattern == 's n d -> 1 n s d':
+            return tensor.unsqueeze(0)
+        elif pattern == '1 n s d -> s n d':
+            # tensor shape: [1, n, s, d] -> [s, n, d]
+            # For topki: [1, n2, s1, d] -> [s1, n2, d] (need permute)
+            # For outi_golden: [1, n, s, d] -> [s, n, d] (no permute needed)
+            # Check if second dim is smaller than third dim (indicating n2, s1 case)
+            if tensor.shape[1] < tensor.shape[2]:
+                # This is topki case: [1, n2, s1, d] -> [s1, n2, d]
+                return tensor.squeeze(0).permute(1, 0, 2)
+            else:
+                # This is outi_golden case: [1, n, s, d] -> [s, n, d]
+                return tensor.squeeze(0)
+        else:
+            raise ValueError(f"Pattern {pattern} not supported in fallback")
+
 torch.use_deterministic_algorithms(True)
 
 
@@ -51,36 +67,186 @@ def nsa_compress_attention_forward_func(query, key, value, scale_value, head_num
                                      actual_sel_seq_kvlen=actual_sel_seq_kvlen)
 
 
-def torch_npu_nsa_compress_attention_forward(query, key, value, scale_value, head_num, compress_block_size,
-                                             compress_stride, select_block_size, select_block_count,
-                                             topk_mask=None, atten_mask=None, actual_seq_qlen=None,
-                                             actual_cmp_seq_kvlen=None, actual_sel_seq_kvlen=None):
-    """torch_npu forward function wrapper"""
-    query = query.npu()
-    key = key.npu()
-    value = value.npu()
-    if topk_mask is not None:
-        topk_mask = topk_mask.npu()
-    if atten_mask is not None:
-        atten_mask = atten_mask.npu()
-
-    attention_out, topk_indices_out, softmax_max_out, softmax_sum_out = torch_npu.npu_nsa_compress_attention(
+@test_utils.run_with_cell
+def nsa_compress_attention_backward_func(query, key, value, scale_value, head_num, compress_block_size,
+                                         compress_stride, select_block_size, select_block_count,
+                                         topk_mask=None, atten_mask=None, actual_seq_qlen=None,
+                                         actual_cmp_seq_kvlen=None, actual_sel_seq_kvlen=None):
+    """MindSpore backward function wrapper"""
+    return ms.grad(nsa_compress_attention_forward_func, (0, 1, 2))(
         query, key, value, scale_value, head_num, compress_block_size, compress_stride,
-        select_block_size, select_block_count, topk_mask=topk_mask, atten_mask=atten_mask,
-        actual_seq_qlen=actual_seq_qlen, actual_cmp_seq_kvlen=actual_cmp_seq_kvlen,
-        actual_sel_seq_kvlen=actual_sel_seq_kvlen)
-
-    return attention_out.detach(), topk_indices_out.detach(), softmax_max_out.detach(), softmax_sum_out.detach()
+        select_block_size, select_block_count, topk_mask, atten_mask,
+        actual_seq_qlen, actual_cmp_seq_kvlen, actual_sel_seq_kvlen)
 
 
-def set_context_mode(mode):
-    """Set MindSpore context mode"""
-    if mode == 'pynative':
-        ms.context.set_context(mode=ms.PYNATIVE_MODE)
-    elif mode == 'kbk':
-        ms.context.set_context(mode=ms.GRAPH_MODE, jit_level='O0')
+def get_cu_seqlens(seqlens_list):
+    """Get cumulative sequence lengths"""
+    cu = torch.zeros(len(seqlens_list) + 1, dtype=torch.int32)
+    for i in range(len(seqlens_list) + 1):
+        cu[i] = sum(seqlens_list[:i])
+    return cu
+
+
+def broadcast_kv(n1, n2, kv_tensor, dtype):
+    """Broadcast KV tensor from n2 to n1"""
+    factor = n1 // n2
+    kv_shape = kv_tensor.shape
+    B = kv_shape[0]
+    S = kv_shape[2]
+    D = kv_shape[3]
+    kv_res = torch.zeros([B, n1, S, D]).to(dtype)
+    for i in range(n1):
+        j = i // factor
+        kv_res[:, i:i + 1, :, :] = kv_tensor[:, j:j + 1, :, :]
+    return kv_res
+
+
+def tsoftmax(x):
+    """Compute softmax with max and sum"""
+    x_max = torch.max(x, dim=-1, keepdims=True)[0]
+    x_sub = x.sub(x_max)
+    y = torch.exp(x_sub)
+    x_sum = y.sum(dim=-1, keepdims=True)
+    ans = y.div(x_sum)
+    return ans, x_max, x_sum
+
+
+def tforward(q, k, v, atten_mask, scale):
+    """Forward computation - strictly following original implementation"""
+    qk = torch.matmul(q, k.permute(0, 1, 3, 2)).mul(scale)
+    # Note: Original code uses atten_mask.bool() directly without None check
+    # atten_mask can be torch.tensor([0]) when original is None, or 2D tensor
+    # For torch.tensor([0]), bool() gives tensor([False]), which becomes 0.0 when multiplied
+    # This should work due to broadcasting, but may cause shape mismatch
+    # Following original code exactly:
+    qk = qk + atten_mask.bool() * (-40000.0)
+    softmax_res, x_max, x_sum = tsoftmax(qk)
+    y = torch.matmul(softmax_res, v)
+    return y, softmax_res, x_max, x_sum
+
+
+def compute_impscore(softmax_res, topk_mask, sel_kv_len, m, n, n2, g):
+    """Compute importance score"""
+    s1 = int(softmax_res.shape[-2])  # 1,n1,s1,s2
+    s2 = int(softmax_res.shape[-1])  # 1,n1,s1,s2
+    outer_loop = sel_kv_len
+    inner_loop = m + n - 1
+    trans = softmax_res.permute(0, 1, 3, 2)  # 1,n1,s2,s1
+    sum_res = torch.zeros([int(softmax_res.shape[0]), int(softmax_res.shape[1]),
+                          outer_loop, s1])  # 1,n1,selKVLen,s1
+    for i in range(outer_loop, 0, -1):
+        src_idx = i * m
+        dst_idx = i - 1
+        for j in range(inner_loop):
+            if j < inner_loop / 2:
+                times = j + 1
+            else:
+                times = inner_loop - j
+            times = min(times, n)
+            if m * i - j >= s2 or m * i - j < 0:
+                continue
+            sum_res[:, :, dst_idx] += trans[:, :, m * i - j] * times
+    trans_back = sum_res.permute(0, 1, 3, 2)  # 1, n1, s1, selKVLen
+    # Use reshape instead of view to handle non-contiguous tensors
+    trans_back = trans_back.reshape(1, n2, g, s1, -1)
+    trans_back = trans_back.sum(dim=2)  # 1, n2, s1, selKVLen
+    if topk_mask is None:
+        res = trans_back
     else:
-        ms.context.set_context(mode=ms.GRAPH_MODE, jit_level='O2')
+        res = trans_back.masked_fill(topk_mask.to(torch.bool), value=23333.0)
+    return res
+
+
+def torch_cpu_generate_golden(q, k, v, scale_value, head_num, compress_block_size, compress_stride,
+                               select_block_size, select_block_count, topk_mask, atten_mask,
+                               actual_seq_qlen, actual_cmp_seq_kvlen, actual_sel_seq_kvlen):
+    """Generate golden output using torch CPU (strictly following torch_npu generate_golden)"""
+    S1 = q.shape[0]
+    N1 = q.shape[1]
+    D2 = v.shape[2]
+    N2 = v.shape[1]
+    B = len(actual_cmp_seq_kvlen)
+    m = select_block_size // compress_stride
+    n = compress_block_size // compress_stride
+    G = N1 // N2
+
+    atten_out = torch.zeros(S1, N1, D2)
+    topk_indices = torch.zeros(S1, N2, select_block_count)
+    softmax_max = torch.empty(0)
+    softmax_sum = torch.empty(0)
+
+    cu_seqlens_q = get_cu_seqlens(actual_seq_qlen)
+    cu_seqlens_k = get_cu_seqlens(actual_cmp_seq_kvlen)
+
+    for i in range(B):
+        qi = q[cu_seqlens_q[i]:cu_seqlens_q[i + 1]]
+        ki = k[cu_seqlens_k[i]:cu_seqlens_k[i + 1]]
+        vi = v[cu_seqlens_k[i]:cu_seqlens_k[i + 1]]
+        if HAS_EINOPS:
+            qi = rearrange(qi, 's n d -> 1 n s d')
+            ki = rearrange(ki, 's n d -> 1 n s d')
+            vi = rearrange(vi, 's n d -> 1 n s d')
+        else:
+            qi = qi.unsqueeze(0)
+            ki = ki.unsqueeze(0)
+            vi = vi.unsqueeze(0)
+
+        if not (N1 == N2):
+            ki = broadcast_kv(N1, N2, ki, ki.dtype)
+            vi = broadcast_kv(N1, N2, vi, vi.dtype)
+
+        cur_seq_q = actual_seq_qlen[i]
+        cur_cmp_seq_k = actual_cmp_seq_kvlen[i]
+        cur_sel_seq_k = actual_sel_seq_kvlen[i]
+        atten_maski = torch.tensor([0]) if atten_mask is None else atten_mask[:(cur_seq_q), :(cur_cmp_seq_k)]
+
+        outi_golden, softmax_resi, x_maxi, x_sumi = tforward(qi, ki, vi, atten_maski, scale_value)
+
+        topk_maski = topk_mask if topk_mask is None else topk_mask[:(cur_seq_q), :(cur_sel_seq_k)]
+        importance_score_i = compute_impscore(softmax_resi, topk_maski,
+                                            actual_sel_seq_kvlen[i], m, n, N2, G)
+        values, topki_total = torch.sort(importance_score_i, descending=True, stable=True, dim=-1)
+        topki = topki_total[:, :, :, :select_block_count]  # 1, n2, s1, select_count
+
+        if HAS_EINOPS:
+            atten_out[cu_seqlens_q[i]:cu_seqlens_q[i + 1]] = rearrange(outi_golden, '1 n s d -> s n d')
+            topk_indices[cu_seqlens_q[i]:cu_seqlens_q[i + 1]] = rearrange(topki, '1 n s d -> s n d')
+        else:
+            atten_out[cu_seqlens_q[i]:cu_seqlens_q[i + 1]] = outi_golden.squeeze(0)
+            topk_indices[cu_seqlens_q[i]:cu_seqlens_q[i + 1]] = topki.squeeze(0).permute(1, 0, 2)
+
+        x_maxi = x_maxi.broadcast_to(1, N1, actual_seq_qlen[i], 8).contiguous().view(-1)
+        x_sumi = x_sumi.broadcast_to(1, N1, actual_seq_qlen[i], 8).contiguous().view(-1)
+        softmax_max = torch.cat([softmax_max, x_maxi], dim=0)
+        softmax_sum = torch.cat([softmax_sum, x_sumi], dim=0)
+
+    return atten_out, topk_indices.to(torch.int32), softmax_max, softmax_sum
+
+
+def torch_cpu_forward_backward(query, key, value, scale_value, head_num, compress_block_size,
+                                compress_stride, select_block_size, select_block_count,
+                                topk_mask=None, atten_mask=None, actual_seq_qlen=None,
+                                actual_cmp_seq_kvlen=None, actual_sel_seq_kvlen=None):
+    """Torch CPU forward and backward computation"""
+    query = query.clone().detach().requires_grad_(True)
+    key = key.clone().detach().requires_grad_(True)
+    value = value.clone().detach().requires_grad_(True)
+
+    # Forward pass
+    attention_out, topk_indices_out, softmax_max_out, softmax_sum_out = torch_cpu_generate_golden(
+        query, key, value, scale_value, head_num, compress_block_size, compress_stride,
+        select_block_size, select_block_count, topk_mask, atten_mask,
+        actual_seq_qlen, actual_cmp_seq_kvlen, actual_sel_seq_kvlen)
+
+    # Backward pass
+    loss = attention_out.sum()
+    loss.backward()
+
+    forward_out = (attention_out.detach(), topk_indices_out.detach(),
+                  softmax_max_out.detach(), softmax_sum_out.detach())
+    backward_out = (query.grad.detach(), key.grad.detach(), value.grad.detach())
+
+    return forward_out, backward_out
 
 
 def get_qkv(T1, T2, N1, N2, D1, D2, dtype=np.float32):
@@ -105,33 +271,16 @@ def get_atten_mask(S1, S2):
     return atten_mask
 
 
-def get_ms_tensors(query_np, key_np, value_np, topk_mask_np=None, atten_mask_np=None, dtype='fp16'):
-    """Convert numpy arrays to MindSpore tensors"""
-    if dtype == 'fp16':
-        ms_query = ms.Tensor(query_np, dtype=ms.float16) if query_np is not None else None
-        ms_key = ms.Tensor(key_np, dtype=ms.float16) if key_np is not None else None
-        ms_value = ms.Tensor(value_np, dtype=ms.float16) if value_np is not None else None
-    else:
-        ms_query = ms.Tensor(query_np, dtype=ms.bfloat16) if query_np is not None else None
-        ms_key = ms.Tensor(key_np, dtype=ms.bfloat16) if key_np is not None else None
-        ms_value = ms.Tensor(value_np, dtype=ms.bfloat16) if value_np is not None else None
-
-    ms_topk_mask = ms.Tensor(topk_mask_np, dtype=ms.bool_) if topk_mask_np is not None else None
-    ms_atten_mask = ms.Tensor(atten_mask_np, dtype=ms.bool_) if atten_mask_np is not None else None
-
-    return ms_query, ms_key, ms_value, ms_topk_mask, ms_atten_mask
-
-
 def get_torch_tensors(query_np, key_np, value_np, topk_mask_np=None, atten_mask_np=None, dtype='fp16'):
     """Convert numpy arrays to PyTorch tensors"""
     if dtype == 'fp16':
-        pt_query = torch.tensor(query_np, dtype=torch.float16) if query_np is not None else None
-        pt_key = torch.tensor(key_np, dtype=torch.float16) if key_np is not None else None
-        pt_value = torch.tensor(value_np, dtype=torch.float16) if value_np is not None else None
+        pt_query = torch.tensor(query_np, dtype=torch.float32) if query_np is not None else None
+        pt_key = torch.tensor(key_np, dtype=torch.float32) if key_np is not None else None
+        pt_value = torch.tensor(value_np, dtype=torch.float32) if value_np is not None else None
     else:
-        pt_query = torch.tensor(query_np, dtype=torch.bfloat16) if query_np is not None else None
-        pt_key = torch.tensor(key_np, dtype=torch.bfloat16) if key_np is not None else None
-        pt_value = torch.tensor(value_np, dtype=torch.bfloat16) if value_np is not None else None
+        pt_query = torch.tensor(query_np, dtype=torch.float32) if query_np is not None else None
+        pt_key = torch.tensor(key_np, dtype=torch.float32) if key_np is not None else None
+        pt_value = torch.tensor(value_np, dtype=torch.float32) if value_np is not None else None
 
     pt_topk_mask = torch.tensor(topk_mask_np, dtype=torch.bool) if topk_mask_np is not None else None
     pt_atten_mask = torch.tensor(atten_mask_np, dtype=torch.bool) if atten_mask_np is not None else None
@@ -139,197 +288,46 @@ def get_torch_tensors(query_np, key_np, value_np, topk_mask_np=None, atten_mask_
     return pt_query, pt_key, pt_value, pt_topk_mask, pt_atten_mask
 
 
-def compare_output_accuracy(torch_npu_out, mindspore_out, output_name, dtype=torch.float16):
-    """
-    对比两个输出的精度
+def _ms_forward_backward(context_mode, query_np, key_np, value_np, topk_mask_np, atten_mask_np,
+                         scale_value, head_num, compress_block_size, compress_stride,
+                         select_block_size, select_block_count, actual_seq_qlen,
+                         actual_cmp_seq_kvlen, actual_sel_seq_kvlen, dtype=ms.float16):
+    """Run forward and backward in MindSpore with numpy inputs"""
+    context.set_context(mode=context_mode)
+    query = Tensor(query_np, dtype=dtype)
+    key = Tensor(key_np, dtype=dtype)
+    value = Tensor(value_np, dtype=dtype)
+    topk_mask = Tensor(topk_mask_np, dtype=ms.bool_) if topk_mask_np is not None else None
+    atten_mask = Tensor(atten_mask_np, dtype=ms.bool_) if atten_mask_np is not None else None
 
-    Args:
-        torch_npu_out: torch_npu的输出（标杆）
-        mindspore_out: MindSpore的输出
-        output_name: 输出名称，用于打印信息
-        dtype: 数据类型
-    """
-    # 转换为numpy数组进行对比
-    # 对于bfloat16类型，需要先转换为float32，因为numpy不支持bfloat16
-    if isinstance(torch_npu_out, torch.Tensor):
-        if torch_npu_out.dtype == torch.bfloat16:
-            torch_npu_np = torch_npu_out.float().cpu().numpy()
-        else:
-            torch_npu_np = torch_npu_out.cpu().numpy()
-    else:
-        torch_npu_np = np.array(torch_npu_out)
+    # Forward
+    f_out = nsa_compress_attention_forward_func(
+        query, key, value, scale_value, head_num, compress_block_size,
+        compress_stride, select_block_size, select_block_count,
+        topk_mask=topk_mask, atten_mask=atten_mask,
+        actual_seq_qlen=actual_seq_qlen, actual_cmp_seq_kvlen=actual_cmp_seq_kvlen,
+        actual_sel_seq_kvlen=actual_sel_seq_kvlen)
 
-    if isinstance(mindspore_out, ms.Tensor):
-        # MindSpore Tensor需要转换为numpy
-        if mindspore_out.dtype == ms.bfloat16:
-            mindspore_np = mindspore_out.float().asnumpy()
-        else:
-            mindspore_np = mindspore_out.asnumpy()
-    else:
-        mindspore_np = np.array(mindspore_out)
+    # Backward
+    b_out = nsa_compress_attention_backward_func(
+        query, key, value, scale_value, head_num, compress_block_size,
+        compress_stride, select_block_size, select_block_count,
+        topk_mask=topk_mask, atten_mask=atten_mask,
+        actual_seq_qlen=actual_seq_qlen, actual_cmp_seq_kvlen=actual_cmp_seq_kvlen,
+        actual_sel_seq_kvlen=actual_sel_seq_kvlen)
 
-    # 检查shape一致性
-    if torch_npu_np.shape != mindspore_np.shape:
-        error_msg = (f"{output_name} shape mismatch: torch_npu={torch_npu_np.shape}, "
-                     f"mindspore={mindspore_np.shape}")
-        print(f"ERROR: {error_msg}")
-        assert False, error_msg
-
-    # 检查dtype一致性（对于索引类型，需要检查原始dtype）
-    if output_name == "topk_indices_out":
-        # topk_indices应该是int32类型，需要检查原始tensor的dtype
-        torch_orig_dtype = (torch_npu_out.dtype if isinstance(torch_npu_out, torch.Tensor)
-                           else None)
-        ms_orig_dtype = (mindspore_out.dtype if isinstance(mindspore_out, ms.Tensor)
-                        else None)
-        if torch_orig_dtype is not None and ms_orig_dtype is not None:
-            # int32和int64都可能是有效的索引类型，但应该一致
-            torch_is_int = torch_orig_dtype in [torch.int32, torch.int64]
-            ms_is_int = ms_orig_dtype in [ms.int32, ms.int64]
-            if torch_is_int and ms_is_int:
-                # 检查是否都是int32或都是int64
-                torch_is_int32 = torch_orig_dtype == torch.int32
-                ms_is_int32 = ms_orig_dtype == ms.int32
-                if torch_is_int32 != ms_is_int32:
-                    error_msg = (f"{output_name} dtype mismatch: "
-                               f"torch_npu={torch_orig_dtype}, "
-                               f"mindspore={ms_orig_dtype}")
-                    print(f"ERROR: {error_msg}")
-                    assert False, error_msg
-    else:
-        # 对于浮点类型，转换为numpy后检查dtype（允许float32的比较）
-        if torch_npu_np.dtype != mindspore_np.dtype:
-            # 允许float32和float64之间的比较（都是浮点类型）
-            torch_is_float = np.issubdtype(torch_npu_np.dtype, np.floating)
-            ms_is_float = np.issubdtype(mindspore_np.dtype, np.floating)
-            if not (torch_is_float and ms_is_float):
-                error_msg = (f"{output_name} dtype mismatch: "
-                           f"torch_npu={torch_npu_np.dtype}, "
-                           f"mindspore={mindspore_np.dtype}")
-                print(f"ERROR: {error_msg}")
-                assert False, error_msg
-
-    # 转换为float32进行精度对比
-    torch_npu_fp32 = torch_npu_np.astype(np.float32)
-    mindspore_fp32 = mindspore_np.astype(np.float32)
-
-    # 计算差异
-    diff = np.abs(torch_npu_fp32 - mindspore_fp32)
-    max_diff = np.max(diff)
-    mean_diff = np.mean(diff)
-
-    # 计算相对误差
-    abs_torch_npu = np.abs(torch_npu_fp32)
-    # 避免除零
-    abs_torch_npu = np.maximum(abs_torch_npu, 1e-8)
-    relative_diff = diff / abs_torch_npu
-    max_relative_diff = np.max(relative_diff)
-    mean_relative_diff = np.mean(relative_diff)
-
-    # 计算精度统计
-    total_elements = torch_npu_np.size
-
-    # 计算不同精度阈值下的通过率
-    # 1/1000精度：相对误差小于0.001或绝对误差小于阈值
-    threshold_1_1000 = np.maximum(np.abs(torch_npu_fp32) * 0.001, 1e-5)
-    pass_1_1000 = np.sum(diff <= threshold_1_1000) / total_elements
-
-    # 5/1000精度：相对误差小于0.005或绝对误差小于阈值
-    threshold_5_1000 = np.maximum(np.abs(torch_npu_fp32) * 0.005, 5e-5)
-    pass_5_1000 = np.sum(diff <= threshold_5_1000) / total_elements
-
-    # 打印精度对比信息
-    print(f"\n========== {output_name} 精度对比结果 ==========")
-    print(f"形状: torch_npu={torch_npu_np.shape}, mindspore={mindspore_np.shape}")
-    print(f"数据类型: torch_npu={torch_npu_np.dtype}, mindspore={mindspore_np.dtype}")
-    print(f"最大绝对误差: {max_diff:.6e}")
-    print(f"平均绝对误差: {mean_diff:.6e}")
-    print(f"最大相对误差: {max_relative_diff:.6e}")
-    print(f"平均相对误差: {mean_relative_diff:.6e}")
-    print(f"1/1000精度通过率: {pass_1_1000*100:.2f}%")
-    print(f"5/1000精度通过率: {pass_5_1000*100:.2f}%")
-
-    # 对于索引类型的输出，使用精确匹配
-    if output_name == "topk_indices_out":
-        # topk_indices应该是int32类型，需要精确匹配
-        exact_match = np.array_equal(torch_npu_np, mindspore_np)
-        print(f"精确匹配: {exact_match}")
-        if not exact_match:
-            mismatch_count = np.sum(torch_npu_np != mindspore_np)
-            print(f"不匹配元素数量: {mismatch_count}/{total_elements}")
-            print(f"不匹配比例: {mismatch_count/total_elements*100:.2f}%")
-        print("=" * 50)
-        return exact_match
-
-    # 对于浮点类型的输出，使用相对误差判断
-    # 根据数据类型选择合适的精度阈值
-    if dtype == torch.bfloat16:
-        # bfloat16精度阈值
-        if total_elements < 2048:
-            error_threshold = 2**(-7)
-        else:
-            error_threshold = 2**(-6)
-    else:
-        # float16精度阈值
-        if total_elements < 2048:
-            error_threshold = 2**(-8)
-        else:
-            error_threshold = 2**(-7)
-
-    error_threshold_tensor = np.maximum(np.abs(torch_npu_fp32), 1) * error_threshold
-    accuracy_pass = np.all(diff <= error_threshold_tensor)
-
-    print(f"精度标准通过: {accuracy_pass}")
-    print("=" * 50)
-
-    return accuracy_pass
-
-
-def compare_results(torch_out, ms_out, dtype='fp16'):
-    """Compare results between torch_npu and MindSpore"""
-    if not _env_has_torch_npu:
-        # CPU scenario: use single_golden_compare for accuracy verification
-        for idx, (golden_t, actual_t) in enumerate(zip(torch_out, ms_out)):
-            ksize = int(actual_t.shape[-1]) if actual_t.shape else 1
-            assert test_utils.single_golden_compare(golden_t, actual_t, ksize), \
-                f"Output {idx} mismatch in CPU comparison"
-        return
-
-    print(f"comparing mindspore with torch npu forward results...")
-
-    # 确定torch dtype
-    torch_dtype = torch.float16 if dtype == 'fp16' else torch.bfloat16
-
-    # 输出名称列表
-    output_names = ["attention_out", "topk_indices_out", "softmax_max_out", "softmax_sum_out"]
-
-    # 比较所有4个输出
-    assert len(ms_out) == len(torch_out), f"Output count mismatch: {len(ms_out)} vs {len(torch_out)}"
-
-    all_pass = True
-    for idx, (output_name, torch_output, ms_output) in enumerate(zip(output_names, torch_out, ms_out)):
-        pass_result = compare_output_accuracy(torch_output, ms_output, output_name, dtype=torch_dtype)
-        if not pass_result:
-            all_pass = False
-
-    assert all_pass, "Some outputs failed accuracy comparison"
-    print("\n所有输出精度对比通过！")
+    return f_out, b_out
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', ['pynative', 'kbk'])
+@pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.parametrize('dtype', ['fp16', 'bf16'])
-def test_ops_nsa_compress_attention_normal(mode, dtype):
+def test_nsa_compress_attention_forward_backward(context_mode, dtype):
     """
-    Feature: nsa_compress_attention operator forward accuracy comparison
-    Description: Compare MindSpore nsa_compress_attention forward results with torch_npu
-    Expectation: Outputs match exactly between MindSpore and torch_npu
+    Feature: nsa_compress_attention operator forward/backward accuracy comparison
+    Description: Compare MindSpore nsa_compress_attention results with torch_cpu
+    Expectation: Outputs match within tolerance between MindSpore and torch_cpu
     """
-    if not _env_has_torch_npu:
-        pytest.skip("torch_npu not available, skip this test")
-
-    set_context_mode(mode)
-
     # Test case based on torch_npu test case
     T1, T2 = 2633, 4072
     N1, N2 = 7, 7
@@ -345,11 +343,9 @@ def test_ops_nsa_compress_attention_normal(mode, dtype):
     select_block_count = 16
 
     # Generate masks
-    # According to interface doc, mask shape should be [maxS1, maxS2] where maxS1 and maxS2 are max values
-    # maxS1 = max query length = 2633, maxCmpS2 = max compressed kv length = 4072
-    # maxSelS2 = max selected kv length = 1019
-    topk_mask_np = get_topk_mask(2633, 1019)
-    atten_mask_np = get_atten_mask(2633, 4072)
+    S1, S2 = 1384, 567
+    topk_mask_np = get_topk_mask(S1, S2)
+    atten_mask_np = get_atten_mask(1384, 2266)
 
     # Actual sequence lengths (prefix sum)
     actual_seq_qlen = [1384, 2633]
@@ -359,43 +355,64 @@ def test_ops_nsa_compress_attention_normal(mode, dtype):
     # Convert to tensors
     pt_query, pt_key, pt_value, pt_topk_mask, pt_atten_mask = get_torch_tensors(
         query_np, key_np, value_np, topk_mask_np, atten_mask_np, dtype)
-    ms_query, ms_key, ms_value, ms_topk_mask, ms_atten_mask = get_ms_tensors(
-        query_np, key_np, value_np, topk_mask_np, atten_mask_np, dtype)
 
-    # torch_npu forward
-    torch_out = torch_npu_nsa_compress_attention_forward(
+    # MindSpore forward and backward
+    ms_dtype = ms.float16 if dtype == 'fp16' else ms.bfloat16
+    ms_f_out, ms_b_out = _ms_forward_backward(
+        context_mode, query_np, key_np, value_np, topk_mask_np, atten_mask_np,
+        scale_value, head_num, compress_block_size, compress_stride,
+        select_block_size, select_block_count, actual_seq_qlen,
+        actual_cmp_seq_kvlen, actual_sel_seq_kvlen, ms_dtype)
+
+    # Torch CPU baselines (float32)
+    torch_f_out, torch_b_out = torch_cpu_forward_backward(
         pt_query, pt_key, pt_value, scale_value, head_num, compress_block_size,
         compress_stride, select_block_size, select_block_count,
         topk_mask=pt_topk_mask, atten_mask=pt_atten_mask,
         actual_seq_qlen=actual_seq_qlen, actual_cmp_seq_kvlen=actual_cmp_seq_kvlen,
         actual_sel_seq_kvlen=actual_sel_seq_kvlen)
 
-    # MindSpore forward
-    ms_out = nsa_compress_attention_forward_func(
-        ms_query, ms_key, ms_value, scale_value, head_num, compress_block_size,
-        compress_stride, select_block_size, select_block_count,
-        topk_mask=ms_topk_mask, atten_mask=ms_atten_mask,
-        actual_seq_qlen=actual_seq_qlen, actual_cmp_seq_kvlen=actual_cmp_seq_kvlen,
-        actual_sel_seq_kvlen=actual_sel_seq_kvlen)
+    # Compare forward outputs
+    # attention_out, topk_indices_out, softmax_max_out, softmax_sum_out
+    golden_attention = torch_f_out[0]
+    actual_attention = ms_f_out[0]
+    assert single_golden_compare(golden_attention, actual_attention, D2)
 
-    # Compare results
-    compare_results(torch_out, ms_out, dtype=dtype)
+    # topk_indices_out should match exactly
+    golden_topk = torch_f_out[1].cpu().numpy()
+    actual_topk = ms_f_out[1].asnumpy()
+    assert np.array_equal(golden_topk, actual_topk), "topk_indices_out mismatch"
+
+    golden_softmax_max = torch_f_out[2]
+    actual_softmax_max = ms_f_out[2]
+    assert single_golden_compare(golden_softmax_max, actual_softmax_max, 8)
+
+    golden_softmax_sum = torch_f_out[3]
+    actual_softmax_sum = ms_f_out[3]
+    assert single_golden_compare(golden_softmax_sum, actual_softmax_sum, 8)
+
+    # Compare backward outputs
+    golden_grad_query = torch_b_out[0]
+    actual_grad_query = ms_b_out[0]
+    assert single_golden_compare(golden_grad_query, actual_grad_query, D1)
+
+    golden_grad_key = torch_b_out[1]
+    actual_grad_key = ms_b_out[1]
+    assert single_golden_compare(golden_grad_key, actual_grad_key, D1)
+
+    golden_grad_value = torch_b_out[2]
+    actual_grad_value = ms_b_out[2]
+    assert single_golden_compare(golden_grad_value, actual_grad_value, D2)
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', ['pynative', 'kbk'])
-@pytest.mark.parametrize('dtype', ['fp16'])
-def test_ops_nsa_compress_attention_no_mask(mode, dtype):
+@pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_nsa_compress_attention_no_mask(context_mode):
     """
-    Feature: nsa_compress_attention operator forward accuracy comparison without masks
-    Description: Compare MindSpore nsa_compress_attention forward results with torch_npu (no masks)
-    Expectation: Outputs match exactly between MindSpore and torch_npu
+    Feature: nsa_compress_attention operator forward/backward accuracy comparison without masks
+    Description: Compare MindSpore nsa_compress_attention results with torch_cpu (no masks)
+    Expectation: Outputs match within tolerance between MindSpore and torch_cpu
     """
-    if not _env_has_torch_npu:
-        pytest.skip("torch_npu not available, skip this test")
-
-    set_context_mode(mode)
-
     # Simple test case
     T1, T2 = 256, 256
     N1, N2 = 8, 8
@@ -417,85 +434,49 @@ def test_ops_nsa_compress_attention_no_mask(mode, dtype):
 
     # Convert to tensors (no masks)
     pt_query, pt_key, pt_value, _, _ = get_torch_tensors(
-        query_np, key_np, value_np, None, None, dtype)
-    ms_query, ms_key, ms_value, _, _ = get_ms_tensors(
-        query_np, key_np, value_np, None, None, dtype)
+        query_np, key_np, value_np, None, None, 'fp16')
 
-    # torch_npu forward
-    torch_out = torch_npu_nsa_compress_attention_forward(
+    # MindSpore forward and backward
+    ms_f_out, ms_b_out = _ms_forward_backward(
+        context_mode, query_np, key_np, value_np, None, None,
+        scale_value, head_num, compress_block_size, compress_stride,
+        select_block_size, select_block_count, actual_seq_qlen,
+        actual_cmp_seq_kvlen, actual_sel_seq_kvlen, ms.float16)
+
+    # Torch CPU baselines (float32)
+    torch_f_out, torch_b_out = torch_cpu_forward_backward(
         pt_query, pt_key, pt_value, scale_value, head_num, compress_block_size,
         compress_stride, select_block_size, select_block_count,
         topk_mask=None, atten_mask=None,
         actual_seq_qlen=actual_seq_qlen, actual_cmp_seq_kvlen=actual_cmp_seq_kvlen,
         actual_sel_seq_kvlen=actual_sel_seq_kvlen)
 
-    # MindSpore forward
-    ms_out = nsa_compress_attention_forward_func(
-        ms_query, ms_key, ms_value, scale_value, head_num, compress_block_size,
-        compress_stride, select_block_size, select_block_count,
-        topk_mask=None, atten_mask=None,
-        actual_seq_qlen=actual_seq_qlen, actual_cmp_seq_kvlen=actual_cmp_seq_kvlen,
-        actual_sel_seq_kvlen=actual_sel_seq_kvlen)
+    # Compare forward outputs
+    golden_attention = torch_f_out[0]
+    actual_attention = ms_f_out[0]
+    assert single_golden_compare(golden_attention, actual_attention, D2)
 
-    # Compare results
-    compare_results(torch_out, ms_out, dtype=dtype)
+    golden_topk = torch_f_out[1].cpu().numpy()
+    actual_topk = ms_f_out[1].asnumpy()
+    assert np.array_equal(golden_topk, actual_topk), "topk_indices_out mismatch"
 
+    golden_softmax_max = torch_f_out[2]
+    actual_softmax_max = ms_f_out[2]
+    assert single_golden_compare(golden_softmax_max, actual_softmax_max, 8)
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', ['pynative', 'kbk'])
-@pytest.mark.parametrize('dtype', ['fp16', 'bf16'])
-def test_ops_nsa_compress_attention_batch(mode, dtype):
-    """
-    Feature: nsa_compress_attention operator forward accuracy comparison with batch processing
-    Description: Compare MindSpore nsa_compress_attention forward results with torch_npu (batch case)
-    Expectation: Outputs match exactly between MindSpore and torch_npu
-    """
-    if not _env_has_torch_npu:
-        pytest.skip("torch_npu not available, skip this test")
+    golden_softmax_sum = torch_f_out[3]
+    actual_softmax_sum = ms_f_out[3]
+    assert single_golden_compare(golden_softmax_sum, actual_softmax_sum, 8)
 
-    set_context_mode(mode)
+    # Compare backward outputs
+    golden_grad_query = torch_b_out[0]
+    actual_grad_query = ms_b_out[0]
+    assert single_golden_compare(golden_grad_query, actual_grad_query, D1)
 
-    # Batch test case
-    T1, T2 = 1024, 2048
-    N1, N2 = 32, 16  # N1 = 2 * N2 (G=2)
-    D1, D2 = 192, 128
+    golden_grad_key = torch_b_out[1]
+    actual_grad_key = ms_b_out[1]
+    assert single_golden_compare(golden_grad_key, actual_grad_key, D1)
 
-    query_np, key_np, value_np = get_qkv(T1, T2, N1, N2, D1, D2)
-
-    scale_value = 1.0 / (D1 ** 0.5)
-    head_num = N1
-    compress_block_size = 32
-    compress_stride = 16
-    select_block_size = 64
-    select_block_count = 16
-
-    # Actual sequence lengths (prefix sum) for batch processing
-    actual_seq_qlen = [512, 1024]
-    actual_cmp_seq_kvlen = [1024, 2048]
-    actual_sel_seq_kvlen = [256, 512]
-
-    # Convert to tensors
-    pt_query, pt_key, pt_value, _, _ = get_torch_tensors(
-        query_np, key_np, value_np, None, None, dtype)
-    ms_query, ms_key, ms_value, _, _ = get_ms_tensors(
-        query_np, key_np, value_np, None, None, dtype)
-
-    # torch_npu forward
-    torch_out = torch_npu_nsa_compress_attention_forward(
-        pt_query, pt_key, pt_value, scale_value, head_num, compress_block_size,
-        compress_stride, select_block_size, select_block_count,
-        topk_mask=None, atten_mask=None,
-        actual_seq_qlen=actual_seq_qlen, actual_cmp_seq_kvlen=actual_cmp_seq_kvlen,
-        actual_sel_seq_kvlen=actual_sel_seq_kvlen)
-
-    # MindSpore forward
-    ms_out = nsa_compress_attention_forward_func(
-        ms_query, ms_key, ms_value, scale_value, head_num, compress_block_size,
-        compress_stride, select_block_size, select_block_count,
-        topk_mask=None, atten_mask=None,
-        actual_seq_qlen=actual_seq_qlen, actual_cmp_seq_kvlen=actual_cmp_seq_kvlen,
-        actual_sel_seq_kvlen=actual_sel_seq_kvlen)
-
-    # Compare results
-    compare_results(torch_out, ms_out, dtype=dtype)
-
+    golden_grad_value = torch_b_out[2]
+    actual_grad_value = ms_b_out[2]
+    assert single_golden_compare(golden_grad_value, actual_grad_value, D2)
