@@ -430,7 +430,8 @@ def test_nsa_compress_attention_forward_backward(context_mode, dtype):
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_nsa_compress_attention_no_mask(context_mode):
+@pytest.mark.parametrize('dtype', ['fp16', 'bf16'])
+def test_nsa_compress_attention_no_mask(context_mode, dtype):
     """
     Feature: nsa_compress_attention operator forward/backward accuracy comparison without masks
     Description: Compare MindSpore nsa_compress_attention results with torch_cpu (no masks)
@@ -456,16 +457,17 @@ def test_nsa_compress_attention_no_mask(context_mode):
     actual_sel_seq_kvlen = [256]
 
     # MindSpore forward and backward
+    ms_dtype = ms.float16 if dtype == 'fp16' else ms.bfloat16
     ms_f_out, ms_b_out = _ms_forward_backward(
         context_mode, query_np, key_np, value_np, None, None,
         scale_value, head_num, compress_block_size, compress_stride,
         select_block_size, select_block_count, actual_seq_qlen,
-        actual_cmp_seq_kvlen, actual_sel_seq_kvlen, ms.float16)
+        actual_cmp_seq_kvlen, actual_sel_seq_kvlen, ms_dtype)
 
-    # Torch CPU baselines: float32 (golden) and float16 (gpu)
+    # Torch CPU baselines: float32 (golden) and same dtype as MindSpore (gpu)
     # Golden: float32
     pt_query_fp32, pt_key_fp32, pt_value_fp32, _, _ = get_torch_tensors(
-        query_np, key_np, value_np, None, None, 'fp16', target_dtype='fp32')
+        query_np, key_np, value_np, None, None, dtype, target_dtype='fp32')
     torch_f_out_fp32, torch_b_out_fp32 = torch_cpu_forward_backward(
         pt_query_fp32, pt_key_fp32, pt_value_fp32, scale_value, head_num, compress_block_size,
         compress_stride, select_block_size, select_block_count,
@@ -473,11 +475,11 @@ def test_nsa_compress_attention_no_mask(context_mode):
         actual_seq_qlen=actual_seq_qlen, actual_cmp_seq_kvlen=actual_cmp_seq_kvlen,
         actual_sel_seq_kvlen=actual_sel_seq_kvlen)
 
-    # GPU: float16 (same dtype as MindSpore)
-    pt_query_fp16, pt_key_fp16, pt_value_fp16, _, _ = get_torch_tensors(
-        query_np, key_np, value_np, None, None, 'fp16', target_dtype='fp16')
-    torch_f_out_fp16, torch_b_out_fp16 = torch_cpu_forward_backward(
-        pt_query_fp16, pt_key_fp16, pt_value_fp16, scale_value, head_num, compress_block_size,
+    # GPU: same dtype as MindSpore
+    pt_query_gpu, pt_key_gpu, pt_value_gpu, _, _ = get_torch_tensors(
+        query_np, key_np, value_np, None, None, dtype, target_dtype=dtype)
+    torch_f_out_gpu, torch_b_out_gpu = torch_cpu_forward_backward(
+        pt_query_gpu, pt_key_gpu, pt_value_gpu, scale_value, head_num, compress_block_size,
         compress_stride, select_block_size, select_block_count,
         topk_mask=None, atten_mask=None,
         actual_seq_qlen=actual_seq_qlen, actual_cmp_seq_kvlen=actual_cmp_seq_kvlen,
@@ -485,7 +487,7 @@ def test_nsa_compress_attention_no_mask(context_mode):
 
     # Compare forward outputs using double_golden_compare
     golden_attention = torch_f_out_fp32[0]  # float32
-    gpu_attention = torch_f_out_fp16[0]  # float16
+    gpu_attention = torch_f_out_gpu[0]  # same dtype as MindSpore
     actual_attention = ms_f_out[0]
     assert double_golden_compare(golden_attention, gpu_attention, actual_attention)
 
@@ -494,27 +496,27 @@ def test_nsa_compress_attention_no_mask(context_mode):
     assert np.array_equal(golden_topk, actual_topk), "topk_indices_out mismatch"
 
     golden_softmax_max = torch_f_out_fp32[2]  # float32
-    gpu_softmax_max = torch_f_out_fp16[2]  # float16
+    gpu_softmax_max = torch_f_out_gpu[2]  # same dtype as MindSpore
     actual_softmax_max = ms_f_out[2]
     assert double_golden_compare(golden_softmax_max, gpu_softmax_max, actual_softmax_max)
 
     golden_softmax_sum = torch_f_out_fp32[3]  # float32
-    gpu_softmax_sum = torch_f_out_fp16[3]  # float16
+    gpu_softmax_sum = torch_f_out_gpu[3]  # same dtype as MindSpore
     actual_softmax_sum = ms_f_out[3]
     assert double_golden_compare(golden_softmax_sum, gpu_softmax_sum, actual_softmax_sum)
 
     # Compare backward outputs using double_golden_compare
     golden_grad_query = torch_b_out_fp32[0]  # float32
-    gpu_grad_query = torch_b_out_fp16[0]  # float16
+    gpu_grad_query = torch_b_out_gpu[0]  # same dtype as MindSpore
     actual_grad_query = ms_b_out[0]
     assert double_golden_compare(golden_grad_query, gpu_grad_query, actual_grad_query)
 
     golden_grad_key = torch_b_out_fp32[1]  # float32
-    gpu_grad_key = torch_b_out_fp16[1]  # float16
+    gpu_grad_key = torch_b_out_gpu[1]  # same dtype as MindSpore
     actual_grad_key = ms_b_out[1]
     assert double_golden_compare(golden_grad_key, gpu_grad_key, actual_grad_key)
 
     golden_grad_value = torch_b_out_fp32[2]  # float32
-    gpu_grad_value = torch_b_out_fp16[2]  # float16
+    gpu_grad_value = torch_b_out_gpu[2]  # same dtype as MindSpore
     actual_grad_value = ms_b_out[2]
     assert double_golden_compare(golden_grad_value, gpu_grad_value, actual_grad_value)
