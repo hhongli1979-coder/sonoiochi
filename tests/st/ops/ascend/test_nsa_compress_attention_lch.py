@@ -96,10 +96,11 @@ def tsoftmax(x):
     return ans, x_max, x_sum
 
 
-def tforward(self, q, k, v, atten_mask, scale):
+def tforward(q, k, v, atten_mask, scale):
     qk = torch.matmul(q, k.permute(0, 1, 3, 2)).mul(scale)
+    dtype = qk.dtype
     qk = qk + atten_mask.bool() * (-40000.0)
-    softmax_res, x_max, x_sum = self.tsoftmax(qk)
+    softmax_res, x_max, x_sum = tsoftmax(qk.to(dtype))
     y = torch.matmul(softmax_res, v)
     return y, softmax_res, x_max, x_sum
 
