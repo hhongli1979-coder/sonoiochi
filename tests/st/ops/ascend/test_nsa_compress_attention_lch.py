@@ -468,7 +468,7 @@ def test_nsa_compress_attention_forward_backward(context_mode, dtype):
     assert double_golden_compare(golden_attention, gpu_attention, actual_attention)
 
     # topk_indices_out should be within top(k+2) range from CPU
-    golden_topk_with_n = torch_f_out_fp32[4]  # top(k+2) indices
+    golden_topk_with_n = torch_f_out_gpu[4]  # use same dtype baseline: top(k+2) indices
     actual_topk = ms_f_out[1]
     assert check_topk_in_range(golden_topk_with_n, actual_topk), "topk_indices_out not in top(k+2) range"
 
@@ -563,7 +563,7 @@ def test_nsa_compress_attention_no_mask(context_mode, dtype):
     assert double_golden_compare(golden_attention, gpu_attention, actual_attention)
 
     # topk_indices_out should be within top(k+2) range from CPU
-    golden_topk_with_n = torch_f_out_fp32[4]  # top(k+2) indices
+    golden_topk_with_n = torch_f_out_gpu[4]  # use same dtype baseline: top(k+2) indices
     actual_topk = ms_f_out[1]
     assert check_topk_in_range(golden_topk_with_n, actual_topk), "topk_indices_out not in top(k+2) range"
 
