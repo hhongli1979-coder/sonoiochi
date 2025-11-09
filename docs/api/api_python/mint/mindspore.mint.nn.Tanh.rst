@@ -18,10 +18,7 @@ mindspore.mint.nn.Tanh
         :align: center
 
     输入：
-        - **input** (Tensor) - 任意维度的Tensor，数据类型为float16或float32的输入。
+        - **input** (Tensor) - 输入tensor。任意维度的tensor，数据类型为mindspore.float16或mindspore.float32。
 
     输出：
         Tensor，数据类型和shape与 `input` 的相同。
-
-    异常：
-        - **TypeError** - `input` 的数据类型既不是float16也不是float32。
