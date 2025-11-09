@@ -11,17 +11,14 @@ mindspore.mint.nn.Dropout
 
     .. note::
         - 训练过程中，每步对同一通道（或神经元）独立进行丢弃。
-        - `p` 表示输入Tensor中元素设置成0的概率。
+        - `p` 表示输入tensor中元素设置成0的概率。
 
     参数：
         - **p** (float，可选) - 输入神经元丢弃概率。例如， `p` =0.9，即删除90%的神经元。默认值： ``0.5`` 。
         - **inplace** (bool，可选) - 是否启用原地更新功能。若为 ``True`` ，则启用原地更新功能。默认值： ``False`` 。
 
     输入：
-        - **input** (Tensor) - Dropout的输入。
+        - **input** (Tensor) - 输入tensor。
 
     输出：
-        Tensor，输出为Tensor，其shape与 `input` 的 shape相同。
-
-    异常：
-        - **TypeError** - `inplace` 数据类型不是bool。
+        Tensor，输出为Tensor，其shape与 `input` 的shape相同。
