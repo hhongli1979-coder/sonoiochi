@@ -41,9 +41,9 @@ constexpr int64_t kCpuInt = 1;
 static const std::map<std::string, int64_t> ToStrMap{{kToNpu, kNpuInt}, {kToCpu, kCpuInt}};
 
 std::map<std::pair<int64_t, int64_t>, MoveFunc> MoveTo::func_map_ = {{{kNpuInt, kCpuInt}, &MoveTo::MoveFromDToH},
-                                                                     {{kNpuInt, kNpuInt}, &MoveTo::EmptyMove},
+                                                                     {{kNpuInt, kNpuInt}, &MoveTo::MoveD2D},
                                                                      {{kCpuInt, kNpuInt}, &MoveTo::MoveFromHToD},
-                                                                     {{kCpuInt, kCpuInt}, &MoveTo::EmptyMove}};
+                                                                     {{kCpuInt, kCpuInt}, &MoveTo::MoveH2H}};
 
 bool MoveTo::GetToFromValue(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
@@ -202,8 +202,35 @@ bool MoveTo::MoveFromHToD(const KernelTensor *dst_tensor, const KernelTensor *sr
   return H2D(device_ptr, host_ptr, stream_ptr, size);
 }
 
-bool MoveTo::EmptyMove(const KernelTensor *, const KernelTensor *, void *) {
-  MS_LOG(INFO) << "Kernel tensor has already been stored in target device, skip moving it.";
+bool MoveTo::MoveD2D(const KernelTensor *dst_tensor, const KernelTensor *src_tensor, void *stream_ptr) {
+  MS_EXCEPTION_IF_NULL(dst_tensor);
+  MS_EXCEPTION_IF_NULL(src_tensor);
+  MS_EXCEPTION_IF_NULL(stream_ptr);
+  const auto status =
+    CALL_ASCEND_API(aclrtMemcpyAsync, dst_tensor->device_ptr(), dst_tensor->size(), src_tensor->device_ptr(),
+                    src_tensor->size(), ACL_MEMCPY_DEVICE_TO_DEVICE, stream_ptr);
+  if (status != ACL_SUCCESS) {
+    MS_LOG(ERROR) << "Moveto kernel aclrtMemcpyAsync device to device failed! src ptr: " << src_tensor->device_ptr()
+                  << ", size: " << src_tensor->size() << ", dst ptr: " << dst_tensor->device_ptr()
+                  << ", size: " << dst_tensor->size() << ", stream: " << stream_ptr;
+    return false;
+  }
+  return true;
+}
+
+bool MoveTo::MoveH2H(const KernelTensor *dst_tensor, const KernelTensor *src_tensor, void *stream_ptr) {
+  MS_EXCEPTION_IF_NULL(dst_tensor);
+  MS_EXCEPTION_IF_NULL(src_tensor);
+  MS_EXCEPTION_IF_NULL(stream_ptr);
+  const auto status =
+    CALL_ASCEND_API(aclrtMemcpyAsync, dst_tensor->device_ptr(), dst_tensor->size(), src_tensor->device_ptr(),
+                    src_tensor->size(), ACL_MEMCPY_HOST_TO_HOST, stream_ptr);
+  if (status != ACL_SUCCESS) {
+    MS_LOG(ERROR) << "Moveto kernel aclrtMemcpyAsync host to host failed! src ptr: " << src_tensor->device_ptr()
+                  << ", size: " << src_tensor->size() << ", dst ptr: " << dst_tensor->device_ptr()
+                  << ", size: " << dst_tensor->size() << ", stream: " << stream_ptr;
+    return false;
+  }
   return true;
 }
 
