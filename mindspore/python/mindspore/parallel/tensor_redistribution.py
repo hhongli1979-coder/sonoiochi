@@ -237,9 +237,7 @@ class TensorRedistribution:
             transform_operator_list = self._transform_cache[key]
             for transform_operator in transform_operator_list:
                 x = self._construct_op_operator[transform_operator[0]](x, *transform_operator[1])
-            x = x.local_to_global(to_layout)
-            input_x.local_to_global(x_layout)
-            return x
+            return ms.parallel.DTensor.from_local(x, to_layout)
 
         full_shape = x.shape
         key_and_shape = key + str(full_shape)
@@ -248,9 +246,7 @@ class TensorRedistribution:
             transform_operator_list = self._transform_cache[key_and_shape]
             for transform_operator in transform_operator_list:
                 x = self._construct_op_operator[transform_operator[0]](x, *transform_operator[1])
-            x = x.local_to_global(to_layout)
-            input_x.local_to_global(x_layout)
-            return x
+            return ms.parallel.DTensor.from_local(x, to_layout)
 
         if self._apply_eazy_redistribute(from_layout, to_layout):
             if from_layout.is_partial:
@@ -261,9 +257,7 @@ class TensorRedistribution:
                                                                           full_shape, key_and_shape)
             for transform_operator in transform_operator_list:
                 x = self._construct_op_operator[transform_operator[0]](x, *transform_operator[1])
-        x = x.local_to_global(to_layout)
-        input_x.local_to_global(x_layout)
-        return x
+        return ms.parallel.DTensor.from_local(x, to_layout)
 
     def _infer_transform_operator_list(self, from_layout, to_layout, from_full_shape, key):
         """infer transform operator list"""
@@ -360,9 +354,7 @@ class TensorRedistribution:
 
         output_layout = from_layout(*output_alias_tensor_map)
         output_layout.reset_partial()
-        x.local_to_global(output_layout)
-        input_x.local_to_global(from_layout)
-        return x
+        return ms.parallel.DTensor.from_local(x, output_layout)
 
 
 _tensor_redistribution = TensorRedistribution()

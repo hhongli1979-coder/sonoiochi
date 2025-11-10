@@ -20,6 +20,7 @@ from mindspore.ops.operations import _inner_ops as inner
 import mindspore.communication.management as D
 from mindspore import nn, Tensor
 from mindspore.parallel import Layout
+from tests.st.auto_parallel.utils import create_dtensor
 
 ms.set_context(mode=ms.PYNATIVE_MODE)
 D.init()
@@ -36,11 +37,6 @@ class SimpleModel(nn.Cell):
         x = ms.mint.nn.ReLU()(x)
         x = x + 1
         return x
-
-def create_dtensor(data, layout):
-    """create_dtensor"""
-    tensor = Tensor(data, dtype=ms.float32)
-    return tensor.local_to_global(layout)
 
 def print_layout_info(tensor, name):
     """print_layout_info"""

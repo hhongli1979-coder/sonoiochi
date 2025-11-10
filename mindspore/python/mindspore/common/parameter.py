@@ -253,8 +253,8 @@ class Parameter(Tensor_):
         init_data_flag = bool(isinstance(default_input, Tensor) and default_input.has_init)
         rc = sys.getrefcount(default_input)
         init_param = getattr(cls, "init_param", True)
-        input_class, *class_init_args = Parameter._get_parameter_new_args(default_input, rc, init_param)
-        new_type = Parameter._get_base_class(input_class)
+        input_class, *class_init_args = cls._get_parameter_new_args(default_input, rc, init_param)
+        new_type = cls._get_base_class(cls, input_class)
         obj = input_class.__new__(new_type) # pylint: disable=too-many-function-args
         input_class.__init__(obj, *class_init_args)
         # it's better to make the Initializer a kind of tensor.
@@ -332,13 +332,13 @@ class Parameter(Tensor_):
         """For parse check."""
 
     @staticmethod
-    def _get_base_class(input_class):
-        input_class_name = Parameter.__name__
-        if input_class_name in Parameter._base_type:
-            new_type = Parameter._base_type.get(input_class_name)
+    def _get_base_class(cls, input_class):
+        input_class_name = cls.__name__
+        if input_class_name in cls._base_type:
+            new_type = cls._base_type.get(input_class_name)
         else:
-            new_type = type(input_class_name, (Parameter, input_class), {})
-            Parameter._base_type[input_class_name] = new_type
+            new_type = type(input_class_name, (cls, input_class), {})
+            cls._base_type[input_class_name] = new_type
         return new_type
 
     @staticmethod
@@ -439,6 +439,24 @@ class Parameter(Tensor_):
         if not hasattr(self, '_layout'):
             return None
         return self._layout
+
+    @property
+    def local_shape(self):
+        """return local shape when tensor has layout"""
+        return self._shape
+
+    @property
+    def shape(self):
+        if not hasattr(self, '_layout'):
+            return self._shape
+        return self._layout.get_global_shape(self._shape)
+
+    @shape.setter
+    def shape(self, shape_value):
+        r"""
+        Set the shape value.
+        """
+        self._shape = shape_value
 
     @property
     def name(self):

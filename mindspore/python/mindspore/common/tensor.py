@@ -547,40 +547,6 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         """
         self._dist_tensor_info = input_dtensor_info
 
-    def local_to_global(self, layout):
-        """create global dtensor"""
-        self._layout = layout
-        return self
-
-    def to_local(self):
-        """covert global_tensor to local_tensor"""
-        self._layout = None
-        del self._layout
-        return self
-
-    @property
-    def layout(self):
-        """
-        Return the distributed layout information. For details,
-        please refer to :class:`mindspore.parallel.Layout`.
-
-        Examples:
-            >>> from mindspore import Tensor, Layout
-            >>> import numpy as np
-            >>> x = Tensor(np.array([[1, 2], [3, 4]]))
-            >>> x_layout = Layout((2, 4), ("dp", "mp"))("dp", "mp")
-            >>> x = x.local_to_global(x_layout)
-            >>> print(x.layout)
-        """
-        if not hasattr(self, '_layout'):
-            return None
-        return self._layout
-
-    @property
-    def local_shape(self):
-        """return local shape when tensor has layout"""
-        return self._shape
-
     @property
     def shape(self):
         """
@@ -593,9 +559,8 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
             >>> print(x.shape)
             (2, 2)
         """
-        if not hasattr(self, '_layout'):
-            return self._shape
-        return self._layout.get_global_shape(self._shape)
+        return self._shape
+
 
     @shape.setter
     def shape(self, shape_value):

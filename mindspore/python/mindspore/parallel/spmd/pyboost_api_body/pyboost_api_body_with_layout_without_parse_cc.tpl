@@ -1,6 +1,16 @@
 PYNATIVE_EXPORT PyObject* ${func_name}_Base(const PrimitivePtr &prim, PyObject* args) {
 #ifndef ENABLE_TEST
   ${mark_side_effect}
+  static Converter converter(&ops::g${class_name});
+  converter.Parse(args);
+  ${parser_body}
+  if (converter.has_fallback()) {
+    auto op_call = std::make_shared<OpCall>("${class_name}", [prim](const py::args &args, const py::kwargs &kwargs){
+      auto list_args = py::list(args);
+      return py::reinterpret_steal<py::object>(${func_name}_Base(prim, list_args.ptr()));
+    });
+    return pynative::HandleFallback(args, py::cast(op_call));
+  }
   return WithLayoutInfer${suffix}(
     prim,
     [](const PrimitivePtr &p, const std::vector<ops::OP_DTYPE> &st${lambda_params}) {
