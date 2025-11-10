@@ -1803,9 +1803,9 @@ void AutoDiff::BuildGraphRoot(const ValuePtr &sens_gradient, bool has_aux) {
   if (sens_gradient == nullptr) {
     root_gradients_ = OnsLike(flatten_sens_out_);
   } else {
-    root_gradients_ = AutoGradUtil::AutoCastAndReduce(CommonUtils::FlattenOnlyTensor(sens_gradient),
-                                                      GenerateInputsMeta(flatten_sens_out_));
+    root_gradients_ = CommonUtils::FlattenOnlyTensor(sens_gradient);
   }
+  root_gradients_ = AutoGradUtil::AutoCastAndReduce(root_gradients_, GenerateInputsMeta(flatten_sens_out_));
   if (root_gradients_.size() != flatten_sens_out_.size()) {
     MS_LOG(EXCEPTION) << "Sens size should be same as output, but got" << root_gradients_.size() << " vs "
                       << flatten_sens_out_.size();
