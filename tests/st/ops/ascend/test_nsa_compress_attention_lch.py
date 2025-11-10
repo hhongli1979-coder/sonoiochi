@@ -99,7 +99,6 @@ def tsoftmax(x):
 def tforward(q, k, v, atten_mask, scale):
     """Forward computation"""
     qk = torch.matmul(q, k.permute(0, 1, 3, 2)).mul(scale)
-    dtype = qk.dtype
     # Handle atten_mask: can be torch.tensor([0]) when None, or 2D tensor
     if atten_mask.numel() == 1 and atten_mask.item() == 0:
         # Original atten_mask was None, skip mask application
@@ -108,8 +107,10 @@ def tforward(q, k, v, atten_mask, scale):
         # atten_mask is 2D [s1, s2], need to expand to [1, 1, s1, s2] for broadcasting
         if len(atten_mask.shape) == 2:
             atten_mask = atten_mask.unsqueeze(0).unsqueeze(0)
-        qk = qk + (atten_mask.bool() * (-40000.0)).to(dtype)
+        qk = qk + atten_mask.bool() * (-40000.0)
     softmax_res, x_max, x_sum = tsoftmax(qk)
+    # Ensure softmax_res has the same dtype as v to avoid type mismatch in matmul
+    softmax_res = softmax_res.to(v.dtype)
     y = torch.matmul(softmax_res, v)
     return y, softmax_res, x_max, x_sum
 
