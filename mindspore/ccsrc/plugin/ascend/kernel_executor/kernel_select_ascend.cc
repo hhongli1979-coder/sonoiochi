@@ -775,6 +775,13 @@ std::tuple<bool, std::string, ExceptionType, bool> SelectKernelInfoWithMsg(const
     return result;
   }
 
+  static const auto op_plugin_path = common::EnvHelper::GetInstance()->GetEnv("MS_OP_PLUGIN_PATH");
+  if (op_plugin_path != nullptr && ops::IsEnableHostNode(node)) {
+    GenerateKernelBuildInfo(node, KernelType::HOST_KERNEL);
+    CollectOpSelectedType(op_name, SelectedKernelType::HOST_KERNEL, op_selected_num, &op_selected_type);
+    return result;
+  }
+
   if (IsEnableAclnn(graph, node)) {
     GenerateKernelBuildInfo(node, KernelType::OPAPI_KERNEL);
     CollectOpSelectedType(op_name, SelectedKernelType::ACLNN_KERNEL, op_selected_num, &op_selected_type);

@@ -14,12 +14,10 @@
  * limitations under the License.
  */
 
-#include "plugin/ascend/kernel_executor/host/host_kernel_mod.h"
-
+#include "mindspore/ops/kernel/host/host_kernel_mod.h"
 #include "utils/convert_utils_base.h"
 
-namespace mindspore {
-namespace kernel {
+namespace mindspore::kernel {
 bool GetShapeSize(const ShapeVector &shape, const TypePtr &type_ptr, int64_t *size_i) {
   MS_EXCEPTION_IF_NULL(type_ptr);
   size_t type_byte = GetTypeByte(type_ptr);
@@ -85,5 +83,4 @@ int HostKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::
 
   return KRET_OK;
 }
-}  // namespace kernel
-}  // namespace mindspore
+}  // namespace mindspore::kernel

@@ -487,6 +487,7 @@ void CPUKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
     }
     std::string kernel_name = common::AnfAlgo::GetCNodeName(node);
 
+    auto kernel_type = AnfAlgo::GetKernelType(node);
     std::shared_ptr<kernel::NativeCpuKernelMod> cpu_kernel =
       std::dynamic_pointer_cast<kernel::NativeCpuKernelMod>(CreateKernelMod(kernel_name));
 

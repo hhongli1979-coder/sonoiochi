@@ -13,16 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_HOST_HOST_KERNEL_MOD_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_HOST_HOST_KERNEL_MOD_H_
+#ifndef MINDSPORE_BACKEND_HOST_KERNEL_MOD_H_
+#define MINDSPORE_BACKEND_HOST_KERNEL_MOD_H_
 #include <vector>
 #include <memory>
 #include <string>
 #include <map>
 #include <utility>
 #include "include/runtime/hardware_abstract/kernel_base/kernel.h"
-namespace mindspore {
-namespace kernel {
+
+namespace mindspore::kernel {
 class HostKernelMod : public KernelMod {
  public:
   HostKernelMod() = default;
@@ -37,7 +37,7 @@ class HostKernelMod : public KernelMod {
     return true;
   }
 
-  enum KernelModType GetKernelModType() const override { return KernelModType::HostKernelMod; }
+  KernelModType GetKernelModType() const override { return KernelModType::HostKernelMod; }
 
   std::vector<KernelAttr> GetOpSupport() override {
     MS_LOG(EXCEPTION) << "This interface is not supported in host kernel module.";
@@ -79,7 +79,6 @@ class HostKernelRegister {
   });
 
 #define MS_HOST_REG_KERNEL(KNAME, clazz) MS_HOST_REG_KERNEL_REG(KNAME, clazz)
-}  // namespace kernel
-}  // namespace mindspore
+}  // namespace mindspore::kernel
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_HOST_HOST_KERNEL_MOD_H_
+#endif  // MINDSPORE_BACKEND_HOST_KERNEL_MOD_H_
