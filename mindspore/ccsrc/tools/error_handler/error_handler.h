@@ -41,7 +41,12 @@ class BACKEND_COMMON_EXPORT ErrorHandler {
   const ValuePtr &GetConstant(const AnfNodePtr &node);
   void Clear();
 
+  void SetNeedSyncGetNext(bool val) { need_sync_get_next_ = val; }
+  bool IsNeedSyncGetNext() const { return need_sync_get_next_; }
+
  private:
+  // whether need sync get_next operation
+  bool need_sync_get_next_ = false;
   // save constant values for uce scenario, for constant tensor device memory may be corrupted
   std::map<AnfNodePtr, ValuePtr> const_values_{};
 };

@@ -448,6 +448,7 @@ Status TreeConsumer::Reset(int64_t step, const int64_t dataset_size) {
     }
   }
 #endif
+  // FIXME(fanrui)
   tree_adapter_ = std::make_unique<TreeAdapter>(TreeAdapter::UsageFlag::kDeReset);
   RETURN_IF_NOT_OK(tree_adapter_->Compile(old_root, num_epochs_, step, dataset_size, true));
   RETURN_IF_NOT_OK(tree_adapter_->Launch());
