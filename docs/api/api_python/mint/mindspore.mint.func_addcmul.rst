@@ -23,6 +23,8 @@ mindspore.mint.addcmul
         Tensor，具有与 `tensor1` * `tensor2` 相同的shape和dtype。
 
     异常：
-        - **TypeError** - 如果 `tensor1` 、 `tensor2`、 `input` 不是Tensor。
-        - **ValueError** - 如果无法将 `tensor1` 广播到 `tensor2`。
+        - **TypeError** - 如果 `tensor1` 、 `tensor2`、 `input` 不 
+          是Tensor。
+        - **ValueError** - 如果无法将 `tensor1` 广
+        播到 `tensor2`。
         - **ValueError** - 如果无法将 `value` 广播到 `tensor1` * `tensor2`。

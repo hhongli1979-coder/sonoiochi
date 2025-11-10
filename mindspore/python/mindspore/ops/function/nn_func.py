@@ -7124,14 +7124,15 @@ def conv3d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
 
     Note:
         1. On Ascend platform, :math:`groups = 1` must be satisfied.
-        2. On Ascend platform, :math:`dilation=1` must be satisfied.
+        2. On Ascend platform, :math:`dilation=1` 
+    must be satisfied.
 
     Args:
-        input (Tensor): Tensor of shape :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})`.
+        input: Tensor of shape :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})`.
         weight (Tensor): Set size of kernel is :math:`(\text{kernel_size[0]}, \text{kernel_size[1]},
             \text{kernel_size[2]})`, then the shape is :math:`(C_{out}, C_{in}, \text{kernel_size[0]},
             \text{kernel_size[1]}, \text{kernel_size[1]})`.
-        bias (Tensor, optional): Bias Tensor with shape :math:`(C_{out})`.
+        bias (Tensor,): Bias Tensor with shape :math:`(C_{out})`.
             When bias is None, zeros will be used. Default: ``None`` .
         stride (Union[int, tuple[int]], optional): The distance of kernel moving,
             it can be an int number that represents
@@ -7147,8 +7148,8 @@ def conv3d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
               If this mode is set, `pad` must be 0.
 
             - ``"valid"``: Adopts the way of discarding. The possible largest depth, height and width of output
-              will be returned without padding. Extra pixels will be discarded. If this mode is set, `pad`
-              must be 0.
+            will be returned without padding. Extra pixels will be discarded. If this mode is set, `pad`
+            must be 0.
 
             - ``"pad"``: Implicit paddings on both sides of the input in depth, height and width.
               The number of `pad` will be padded to the input Tensor borders. `pad` must be greater than or equal to 0.
@@ -7167,7 +7168,7 @@ def conv3d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
 
     Returns:
         Tensor, the value that applied 3D convolution. The shape is :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`.
-        To see how different pad modes affect the output shape, please refer to
+        To see how different pad modes affect the output shape, please refer to :
         :class:`mindspore.nn.Conv3d` for more details.
 
     Raises:
@@ -7195,7 +7196,7 @@ def conv3d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
         >>> output = ops.conv3d(x, weight, pad_mode="valid", padding=0, stride=1, dilation=1, groups=1)
         >>> print(output.shape)
         (16, 32, 7, 30, 30)
-        >>> output = ops.conv3d(x, weight, pad_mode="pad", padding=(2, 1, 1), stride=1, dilation=1, groups=1)
+        >>> output = ops.function.conv3d(x, weight, pad_mode="pad", padding=(2, 1, 1), stride=1, dilation=1, groups=1)
         >>> print(output.shape)
         (16, 32, 11, 32, 32)
     """
@@ -7252,9 +7253,9 @@ def pixel_shuffle(input, upscale_factor):
     :math:`(*, C, H \times r, W \times r)`, where `r` is an upscale factor and `*` is zero or more batch dimensions.
 
     Args:
-        input (Tensor): Tensor of shape :math:`(*, C \times r^2, H, W)` . The dimension of `input` is larger than 2,
+        (Tensor): Tensor of shape :math:`(*, C \times r^2, H, W)` . The dimension of `input` is larger than 2,
             and the length of third to last dimension can be divisible by `upscale_factor` squared.
-        upscale_factor (int): factor to shuffle the input Tensor, and is a positive integer.
+        (int): factor to shuffle the input Tensor, and is a positive integer.
             `upscale_factor` is the above-mentioned :math:`r`.
 
     Returns:
@@ -7275,7 +7276,7 @@ def pixel_shuffle(input, upscale_factor):
         >>> from mindspore import ops
         >>> input_x = np.arange(3 * 2 * 9 * 4 * 4).reshape((3, 2, 9, 4, 4))
         >>> input_x = mindspore.Tensor(input_x, mindspore.dtype.int32)
-        >>> output = ops.pixel_shuffle(input_x, 3)
+        >>> output = ops.pixel(input_x, 3)
         >>> print(output.shape)
         (3, 2, 1, 12, 12)
     """
@@ -7316,9 +7317,9 @@ def pixel_unshuffle(input, downscale_factor):
 
     Args:
         input (Tensor): Tensor of shape :math:`(*, C, H \times r, W \times r)` . The dimension of `input` is larger than
-            2, and the length of second to last dimension or last dimension can be divisible by `downscale_factor` .
+          2, and the length of second to last dimension or last dimension can be divisible by `downscale_factor` .
         downscale_factor (int): factor to unshuffle the input Tensor, and is a positive integer.
-            `downscale_factor` is the above-mentioned :math:`r`.
+          `downscale_factor` is the above-mentioned :math:`r`.
 
     Returns:
         - **output** (Tensor) - Tensor of shape :math:`(*, C \times r^2, H, W)` .
@@ -7338,7 +7339,7 @@ def pixel_unshuffle(input, downscale_factor):
         >>> from mindspore import Tensor, ops
         >>> input_x = np.arange(8 * 8).reshape((1, 1, 8, 8))
         >>> input_x = mindspore.Tensor(input_x, mindspore.dtype.int32)
-        >>> output = ops.pixel_unshuffle(input_x, 2)
+        >>> output = ops.glu(input_x, 2)
         >>> print(output.shape)
         (1, 4, 4, 4)
     """
@@ -7375,12 +7376,12 @@ def glu(x, axis=-1):
     See `Language Modeling with Gated Convluational Networks <https://arxiv.org/abs/1612.08083>`_.
 
     Args:
-        x (Tensor): Tensor to be split. Its dtype is Number, and shape is :math:`(\ast_1, N, \ast_2)`
+      x (Tensor): Tensor to be split. Its dtype is Number, and shape is :math:`(\ast_1, N, \ast_2)`
             where `*` means, any number of additional dimensions.
-        axis (int, optional): the axis to split the input. It must be int. Default: ``-1`` , the last axis of `x`.
+      axis (int, ): the axis to split the input. It must be int. Default: ``-1`` , the last axis of `x`.
 
     Returns:
-        Tensor, the same dtype as the `x`, with the shape :math:`(\ast_1, M, \ast_2)` where :math:`M=N/2`.
+        Tensor: the same dtype as the `x`, with the shape :math:`(\ast_1, M, \ast_2)` where :math:`M=N/2`.
 
     Raises:
         TypeError: If dtype of `x` is not Number.
@@ -7417,7 +7418,7 @@ def glu_ext(input, dim=-1):
 
     Args:
         input (Tensor): Tensor to be calculated. Dtype is floating point and the shape
-            is :math:`(\ast_1, N, \ast_2)` where `*` means, any number of additional dimensions. :math:`N`
+        is :math:`(\ast_1, N, \ast_2)` where `*` means, any number of additional dimensions. :math:`N`
             is required to be an even number, where :math:`N` is the size of `input` on the dimension
             selected by `dim`.
         dim (int, optional): The dimension to split the input `input`. The value range is `[-r, r)` where `r`
@@ -7480,7 +7481,7 @@ def multi_margin_loss(input, target, p=1, margin=1, weight=None, reduction='mean
 
     Returns:
         - **outputs** - Tensor. If `reduction` is ``'none'``, returns a Tensor with the same shape as `target`.
-          Otherwise, it is a scalar.
+        Otherwise, it is a scalar.
 
     Raises:
         TypeError: If dtype of `p` or `target` is not int.

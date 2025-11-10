@@ -13,7 +13,7 @@ mindspore.mint.distributed.batch_isend_irecv
         - 当前仅支持PyNative模式，不支持Graph模式。
 
     参数：
-        - **p2p_op_list** (list[P2POp]) - 包含 `P2POp` 类型对象的列表。 `P2POp` 指的是 :class:`mindspore.mint.distributed.P2POp`。
+        - **p2p_op_list** - 包含 `P2POp` 类型对象的列表。 `P2POp` 指的是 :class:`mindspore.mint.distributed.P2POp`。
 
     返回：
         list[CommHandle]，当前list元素为1，CommHandle是一个异步工作句柄。

@@ -15,8 +15,8 @@ mindspore.mint.distributed.TCPStore
         - **host_name** (str) - 服务器存储应运行的主机名或 IP 地址。当前仅支持用户传入 IP 地址。
         - **port** (int) - 服务器存储应侦听传入请求的端口。
         - **world_size** (int，可选) - 存储用户总数（客户端数量 + 服务器数量 ``1`` ）。默认值为 ``None`` ，表示存储用户数量不固定。该参数只对服务器有效。
-        - **is_master** (bool，可选) - 初始化服务器存储时为 ``True`` ，初始化客户端存储时为 ``False`` 。默认值为 ``False`` 。
         - **timeout** (timedelta，可选) - 初始化期间存储使用的超时时长，默认值为 ``timedelta(seconds=300)`` 。
+        - **is_master** (bool，可选) - 初始化服务器存储时为 ``True`` ，初始化客户端存储时为 ``False`` 。默认值为 ``False`` 。
         - **wait_for_workers** (bool，可选) - 是否等待所有工作进程连接到服务器存储。这仅在 `world_size` 为固定值时适用。默认值为 ``True`` 。该参数只对服务器有效。
         - **multi_tenant** (bool，无效参数，可选) - 如果为 True，则当前进程中具有相同主机/端口的所有 ``TCPStore`` 实例将使用相同的底层 ``TCPServer`` 。默认值为 ``False`` 。
         - **master_listen_fd** (int，无效参数，可选) - 如果指定，则底层 ``TCPServer`` 将侦听此文件描述符，该文件描述符必须是已绑定到端口的套接字。在某些情况下有助于避免端口分配竞争。默认值为 ``None`` （意味着服务器创建一个新的套接字并尝试将其绑定到端口）。
@@ -32,14 +32,14 @@ mindspore.mint.distributed.TCPStore
 
     .. py:method:: add(key, amount)
 
-        第一次调用 `add` 函数时，给定一个键值，会在存储中创建一个带有该键值对应的计数器，计数器的初始值为 `amount` 。后续使用相同键调用 `add` 函数会进行增量操作按数量进行计数。
+        第一次调用 ` add ` 函数时，给定一个键值，会在存储中创建一个带有该键值对应的计数器，计数器的初始值为 `amount` 。后续使用相同键调用 `add` 函数会进行增量操作按数量进行计数。
 
         参数：
             - **key** (str) - 计数器值将被增加的键。
             - **amount** (int) - 计数器将增加的数值。
 
         返回：
-            int，返回 `key` 对应的计数器的值。
+            int，返回 ` key ` 对应的计数器的值。
 
         异常：
             - **TypeError** - 当 `key` 不是字符串。

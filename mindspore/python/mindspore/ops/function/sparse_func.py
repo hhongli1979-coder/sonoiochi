@@ -118,7 +118,7 @@ def coalesce(x_indices: Tensor, x_values: Tensor, x_shape: Tensor) -> Tuple[Tens
 
     Returns:
         - **y_indices** (Tensor) - A 2-D Tensor, represents the indices of the nonzero elements of the sparse tensor.
-          Data type is int64. It's elements are non-negative. The shape is :math:`(y, z)`.
+            Data type is int64. It's elements are non-negative. The shape is :math:`(y, z)`.
           `z` represents the number of different indices in `x_indices`.
         - **y_values** (Tensor) - A 1-D Tensor, represents the values corresponding to the indices in `y_indices`.
           Data type is the same as `x_values`'s. The shape is :math:`(z,)`.
@@ -181,7 +181,7 @@ def csr_div(x: CSRTensor, y: Tensor) -> Tensor:
         y (Tensor): Dense Tensor, its shape must be able to broadcast to x.
 
     Returns:
-        Dense Tensor, represents the non-zero values of the result.
+        Dense Tensor: represents the non-zero values of the result.
 
     Supported Platforms:
         ``GPU`` ``CPU``

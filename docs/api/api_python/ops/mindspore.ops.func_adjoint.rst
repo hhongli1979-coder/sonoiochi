@@ -1,4 +1,4 @@
-﻿mindspore.ops.adjoint
+﻿mindspore.ops.func_adjoint
 ======================
 
 .. py:function:: mindspore.ops.adjoint(x)

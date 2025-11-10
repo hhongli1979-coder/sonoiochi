@@ -23,3 +23,4 @@ mindspore.communication.get_rank
 
     .. note::
         .. include:: ../ops/mindspore.ops.comm_note.rst
+            .. include:: ../ops/mindspore.ops.comm_note.rst 

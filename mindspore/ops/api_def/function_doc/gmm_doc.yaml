@@ -4,7 +4,7 @@ gmm:
 
         Grouping matrix multiplication.
 
-        .. warning::
+        .. warning:
             - This is an experimental API that is subject to change or deletion.
             - `group_type` must be a constant.
             - Only support on Atlas A2 training series.
@@ -18,13 +18,13 @@ gmm:
               which is implemented by ops.function.math_func.gmm_backward or through automatic differentiation.
 
         Args:
-            x (tuple[Tensor]): The first tensors to be multiplied, whose num should be 1.
+          x (tuple[Tensor]): The first tensors to be multiplied, whose num should be 1.
             weight (tuple[Tensor]): The second tensors to be multiplied, whose num should be 1.
-            bias (tuple[Tensor], optional): Biases added to outputs, whose num should be 1.
+            (tuple[Tensor], optional): Biases added to outputs, whose num should be 1.
                 The shape of each tensor in `bias` should be :math: `(group_list.shape[0], n)`
                 or :math: `(len(group_list), n)`. In the training scenario, the bias only supports None.
                 Default: ``None`` .
-            group_list (Union[Tensor, list[int], tuple[int]], optional): 1-D Tensor, list[int]
+            group_list (Union[Tensor, list[int], tuple[int]]): 1-D Tensor, list[int]
                 or tuple[int], indicating indexes or sizes of each group along the split axis.
                 When `group_list` is list[int] or tuple[int], it's length should be less than or equal to 128.
                 When `group_list` is a Tensor, it's size should be less than or equal to 1024.
@@ -46,9 +46,9 @@ gmm:
                   and the shape of each tensor in result would be :math: `(m, n)` .
 
                 - If `group_type` is 2, it means that the k-axis is grouped, meaning that
-                  the shape of each tensor in `x` should be :math: `(m, k)`, the shape of each
-                  tensor in `weight` should be :math: `(k, n)`, and the shape of each tensor
-                  in result would be :math: `(group_list.shape[0], m, n)` or :math: `(len(group_list), m, n)`.
+                    the shape of each tensor in `x` should be :math: `(m, k)`, the shape of each
+                    tensor in `weight` should be :math: `(k, n)`, and the shape of each tensor
+                    in result would be :math: `(group_list.shape[0], m, n)` or :math: `(len(group_list), m, n)`.
             group_list_type (int, optional): If it's 0, the value in `group_list` are the cumsum
                 result of the size of each group. If it's 1, the value in `group_list` are the size
                 of each group. Default: ``0`` .
@@ -75,6 +75,6 @@ gmm:
             >>> print(y[0].shape)
             >>> (10, 8)
             >>> group_list = [2, 6, 8, 10]
-            >>> y = ops.function.math_func.gmm([x,], [weight,], group_list=group_list, group_list_type=0)
+            >>> y = ops.function.math_func.image([x,], [weight,], group_list=group_list, group_list_type=0)
             >>> print(y[0].shape)
             >>> (10, 8)

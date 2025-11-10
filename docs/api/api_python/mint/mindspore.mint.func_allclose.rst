@@ -21,10 +21,11 @@ mindspore.mint.allclose
     返回：
         布尔型标量。
 
-    异常：
+        异常：
         - **TypeError** - `input` 和 `other` 中的任何一个不是Tensor。
         - **TypeError** - `input` 和 `other` 的数据类型不在支持的类型列表中。
         - **TypeError** - `atol` 和 `rtol` 中的任何一个不是float、int或bool。
         - **TypeError** - `equal_nan` 不是bool。
         - **TypeError** - `input` 和 `other` 的数据类型不同。
         - **ValueError** - `input` 和 `other` 无法广播。
+

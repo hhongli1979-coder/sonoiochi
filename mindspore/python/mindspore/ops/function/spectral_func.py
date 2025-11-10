@@ -49,7 +49,7 @@ def blackman_window(window_length, periodic=True, *, dtype=None):
     Examples:
         >>> import mindspore
         >>> window_length = mindspore.tensor(10)
-        >>> output = mindspore.ops.blackman_window(window_length)
+        >>> output = mindspore.ops.blackman(window_length)
         >>> print(output)
         [-2.9802322e-08  4.0212840e-02  2.0077014e-01  5.0978714e-01
           8.4922993e-01  1.0000000e+00  8.4922981e-01  5.0978690e-01
@@ -76,7 +76,7 @@ def bartlett_window(window_length, periodic=True, *, dtype=None):
         2 - \frac{2n}{N - 1} & \text{if } \frac{N - 1}{2} < n < N \\
         \end{cases},
 
-    where :math:`N` is the full window size, and n is natural number less than :math:`N` :[0, 1, ..., N-1].
+    where :math :`N` is the full window size, and n is natural number less than :math:`N` :[0, 1, ..., N-1].
 
     Args:
         window_length (Tensor): The size of window.
