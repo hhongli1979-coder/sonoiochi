@@ -118,6 +118,7 @@ std::vector<GraphFragmentPtr> BackendManager::Split(const FuncGraphPtr &func_gra
 std::pair<BackendType, BackendGraphId> BackendManager::Build(const FuncGraphPtr &func_graph,
                                                              const BackendJitConfig &backend_jit_config,
                                                              const std::string &backend_name) {
+  MS_LOG(INFO) << "Start";
   MS_EXCEPTION_IF_NULL(func_graph);
   // Convert the dry run to kernel luanch skip for runtime.
   if (common::IsCompileSimulation()) {
