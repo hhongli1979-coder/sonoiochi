@@ -108,7 +108,7 @@ from mindspore.ops.auto_generate import cat, range, scatter_nd, deepcopy, masked
     index_fill_scalar, index_fill_tensor
 from mindspore.ops.auto_generate import take, tensor_scatter_elements as tensor_scatter_elements_ext
 from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, gather_d_op, slice_op, tril_ext_op, \
-    split_tensor_op, split_with_size_op, chunk_op
+    split_tensor_op, split_with_size_op, chunk_op, chunk_view_op, split_tensor_view_op, split_with_size_view_op
 from mindspore.ops.operations.manually_defined import tile, rank, scalar_cast
 from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostOneHotExtPrim
 
@@ -4504,6 +4504,54 @@ def split_ext(tensor, split_size, dim=0):
         res = split_tensor_op(tensor, split_size, dim)
     elif isinstance(split_size, (list, tuple)):
         res = split_with_size_op(tensor, split_size, dim)
+    else:
+        raise TypeError(f"Type of Argument `split_size` should be integer, tuple(int) or list(int), "
+                        f"but got {type(split_size)}")
+    return res
+
+
+def split_view(tensor, split_size, dim=0):
+    """
+    Splits the Tensor into chunks along the given dim.
+
+    Args:
+        tensor (Tensor): A Tensor to be divided.
+        split_size (Union[int, tuple(int), list(int)]):
+            If `split_size` is an int type, `tensor` will be split into equally sized chunks,
+            each chunk with size `split_size`. Last chunk will be smaller than `split_size`
+            if `tensor.shape[dim]` is not divisible by `split_size`.
+            If `split_size` is a list type, then `tensor` will be split into len(split_size)
+            chunks with sizes `split_size` along the given `dim`.
+        dim (int): The dim along which to split. Default: ``0`` .
+
+    Returns:
+        A tuple of sub-tensors.
+
+    Raises:
+        TypeError: If argument `tensor` is not Tensor.
+        TypeError: If argument `dim` is not int.
+        ValueError: If argument `dim` is out of range of :[-tensor.ndim, tensor.ndim).
+        TypeError: If each element in `split_size` is not integer.
+        TypeError: If argument `split_size` is not int, tuple(int) or list(int).
+        ValueError: The sum of `split_size` is not equal to x.shape[dim].
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import ops, Tensor
+        >>> input_x = np.arange(9).astype("float32")
+        >>> output = ops.function.array_func.split_view(Tensor(input_x), 3)
+        >>> print(output)
+        (Tensor(shape=[3], dtype=Float32, value= [ 0.00000000e+00,  1.00000000e+00,  2.00000000e+00]),
+         Tensor(shape=[3], dtype=Float32, value= [ 3.00000000e+00,  4.00000000e+00,  5.00000000e+00]),
+         Tensor(shape=[3], dtype=Float32, value= [ 6.00000000e+00,  7.00000000e+00,  8.00000000e+00]))
+    """
+    if isinstance(split_size, int):
+        res = split_tensor_view_op(tensor, split_size, dim)
+    elif isinstance(split_size, (list, tuple)):
+        res = split_with_size_view_op(tensor, split_size, dim)
     else:
         raise TypeError(f"Type of Argument `split_size` should be integer, tuple(int) or list(int), "
                         f"but got {type(split_size)}")
