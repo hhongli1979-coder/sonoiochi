@@ -2,6 +2,7 @@
 set(INFER_DIR "infer")
 set(VIEW_DIR "view")
 set(UTILS_DIR "ops_utils")
+set(HOST_DIR "kernel/host")
 
 # ------- compiler flags ------
 if("${ENABLE_HIDDEN}" STREQUAL "OFF" AND NOT MSVC)
@@ -35,10 +36,11 @@ if(CMAKE_SIZEOF_VOID_P EQUAL 4 OR NOT BUILD_LITE)
     file(GLOB_RECURSE CORE_SYMBOL_OPS_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "${INFER_DIR}/symbol_ops_impl/*.cc")
     file(GLOB_RECURSE VIEW_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "${VIEW_DIR}/*.cc")
     file(GLOB_RECURSE UTILS_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "${UTILS_DIR}/*.cc")
+    file(GLOB_RECURSE HOST_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "${HOST_DIR}/*.cc")
     set_property(SOURCE ${CORE_SYMBOL_OPS_LIST} PROPERTY COMPILE_DEFINITIONS
                 SUBMODULE_ID=mindspore::SubModuleId::SM_SYMBOLIC_SHAPE)
 
-    list(APPEND CORE_OPS_LIST ${VIEW_LIST} ${UTILS_LIST} ${OP_DEF_SRC} ${INFER_LIST} ${INFER_MERGE_LIST})
+    list(APPEND CORE_OPS_LIST ${VIEW_LIST} ${UTILS_LIST} ${OP_DEF_SRC} ${INFER_LIST} ${INFER_MERGE_LIST} ${HOST_LIST})
 else()
     # ------- LITE merge_files -----
     merge_ops_files(${CMAKE_CURRENT_SOURCE_DIR}/infer/ ${CMAKE_BINARY_DIR}/merge/mindspore/ops infer_merge "")

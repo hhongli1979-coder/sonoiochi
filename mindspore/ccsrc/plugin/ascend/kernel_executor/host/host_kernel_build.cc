@@ -16,7 +16,7 @@
 #include "plugin/ascend/kernel_executor/host/host_kernel_build.h"
 #include <vector>
 #include <string>
-#include "plugin/ascend/kernel_executor/host/host_kernel_mod.h"
+#include "mindspore/ops/kernel/host/host_kernel_mod.h"
 #include "include/utils/anfalgo.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "utils/log_adapter.h"

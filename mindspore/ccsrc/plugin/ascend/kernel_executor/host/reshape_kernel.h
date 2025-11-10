@@ -18,7 +18,7 @@
 #include <vector>
 #include <memory>
 #include <string>
-#include "plugin/ascend/kernel_executor/host/host_kernel_mod.h"
+#include "mindspore/ops/kernel/host/host_kernel_mod.h"
 namespace mindspore {
 namespace kernel {
 class ReshapeKernelMod : public HostKernelMod {

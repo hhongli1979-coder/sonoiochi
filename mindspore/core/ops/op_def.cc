@@ -55,4 +55,12 @@ std::vector<OP_DTYPE> GetSourceDtypeByArgHandler(const std::string &arg_handler_
   }
   return iter->second;
 }
+
+bool IsViewNode(const std::string &op_name) {
+  const auto op_def = GetOpDef(op_name);
+  if (op_def == nullptr) {
+    return false;
+  }
+  return op_def->is_graph_view_;
+}
 }  // namespace mindspore::ops

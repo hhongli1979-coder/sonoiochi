@@ -167,9 +167,10 @@ void CheckSparseShape(ShapeVector sparse_shp, ShapeVector dense_shp);
 
 void CheckSparseShape(const size_t shape_size, const size_t expected_dim, const std::string &arg_name);
 
-void CheckSparseIndicesDtype(const TypePtr data_type, const std::string &arg_name);
 
-void CheckSparseIndicesDtypeInt32(const TypePtr data_type, const std::string &arg_name);
+void CheckSparseIndicesDtype(TypePtr data_type, const std::string &arg_name);
+
+void CheckSparseIndicesDtypeInt32(TypePtr data_type, const std::string &arg_name);
 
 inline void CheckInputShapeEmpty(const std::string &prim_name, const std::vector<AbstractBasePtr> &input_args) {
   for (size_t i = 0; i < input_args.size(); ++i) {
@@ -181,6 +182,8 @@ inline void CheckInputShapeEmpty(const std::string &prim_name, const std::vector
 }
 
 ShapeVector ConvertToShapeVector(const abstract::AbstractTuplePtr &shape);
+
+bool IsEnableHostNode(const AnfNodePtr &node);
 
 template <typename T>
 std::shared_ptr<T> InferSparseAttr(const PrimitivePtr &primitive, const AbstractBasePtrList &args_abs_list);

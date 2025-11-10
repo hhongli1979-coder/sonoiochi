@@ -46,6 +46,7 @@
 #include "utils/shape_utils.h"
 #include "ir/func_graph.h"
 #include "ops/ops_func_impl/simple_infer.h"
+#include "utils/anfalgo.h"
 #include "utils/ms_context.h"
 
 namespace mindspore {
@@ -1157,5 +1158,7 @@ TypeId ConvertTypeBetweenTensorAndScalar(const TypeId &tensor_type_id, const Typ
 }
 
 size_t GetHashId(int a, int b) { return a < b ? hash_combine(a, b) : hash_combine(b, a); }
+
+bool IsEnableHostNode(const AnfNodePtr &node) { return IsViewNode(common::AnfAlgo::GetCNodeName(node)); }
 }  // namespace ops
 }  // namespace mindspore
