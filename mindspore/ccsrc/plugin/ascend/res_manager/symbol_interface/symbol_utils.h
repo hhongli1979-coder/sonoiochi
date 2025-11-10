@@ -19,6 +19,8 @@
 #include <string>
 #include "plugin/ascend/res_manager/symbol_interface/acl_base_symbol.h"
 #include "plugin/ascend/res_manager/symbol_interface/acl_rt_symbol.h"
+#include "tools/error_handler/error_config.h"
+#include "tools/error_handler/error_handler.h"
 #include "utils/log_adapter.h"
 #include "acl/acl.h"
 #include "utils/ms_exception.h"
@@ -37,18 +39,18 @@
 #define ACL_ERROR_RT_DEVICE_TASK_ABORT 107022
 #endif
 
-inline mindspore::UCEError GetErrorType(int error_code) {
+inline mindspore::tools::ErrorType GetErrorType(int error_code) {
   switch (error_code) {
     case ACL_ERROR_RT_DEVICE_MEM_ERROR:
-      return mindspore::UCEError::kDeviceMemError;
+      return mindspore::tools::ErrorType::kDeviceMemError;
     case ACL_ERROR_RT_HBM_MULTI_BIT_ECC_ERROR:
-      return mindspore::UCEError::kHbmMultBitEccError;
+      return mindspore::tools::ErrorType::kHbmMultBitEccError;
     case ACL_ERROR_RT_COMM_OP_RETRY_FAIL:
-      return mindspore::UCEError::kCommOpRetryFailError;
+      return mindspore::tools::ErrorType::kCommOpRetryFailError;
     case ACL_ERROR_RT_DEVICE_TASK_ABORT:
-      return mindspore::UCEError::kForceStopError;
+      return mindspore::tools::ErrorType::kForceStopError;
     default:
-      return mindspore::UCEError::kUnknownError;
+      return mindspore::tools::ErrorType::kUnknownError;
   }
 }
 
@@ -63,19 +65,21 @@ auto RunAscendApi(Function f, const char *file, int line, const char *call_f, co
     auto aclrt_get_last_error = mindspore::device::ascend::aclrtGetLastError_;
     auto acl_get_recent_err_msg = mindspore::device::ascend::aclGetRecentErrMsg_;
     if (ret != ACL_SUCCESS && aclrt_get_last_error != nullptr &&
-        (mindspore::UCEException::IsEnableUCE() || mindspore::UCEException::IsEnableHCCE())) {
+        (mindspore::tools::TftConfig::GetInstance()->IsEnableUCE() ||
+         mindspore::tools::TftConfig::GetInstance()->IsEnableHCCE())) {
       auto error_code = aclrt_get_last_error(ACL_RT_THREAD_LEVEL);
       auto error_type = GetErrorType(error_code);
-      mindspore::UCEException::GetInstance().ProcessApiUceError(mindspore::FuncInfo{file, line, call_f, func_name},
-                                                                error_code, acl_get_recent_err_msg, error_type, true);
+      mindspore::tools::ErrorHandler::GetInstance().ProcessError(
+        mindspore::tools::FuncInfo{file, line, call_f, func_name}, error_code, acl_get_recent_err_msg, error_type,
+        true);
     }
-    if (mindspore::UCEException::GetInstance().enable_arf()) {
+    if (mindspore::tools::TftConfig::GetInstance()->IsEnableARF()) {
       if (ret != ACL_SUCCESS && aclrt_get_last_error != nullptr) {
         auto error_code = aclrt_get_last_error(ACL_RT_THREAD_LEVEL);
         MS_LOG(DEBUG) << "Call ascend api <" << func_name << "> in <" << call_f << "> at " << file << ":" << line
                       << " failed, error code [" << error_code << "].";
         if (error_code == ACL_ERROR_RT_DEVICE_TASK_ABORT) {
-          mindspore::UCEException::GetInstance().set_force_stop_flag(true);
+          mindspore::tools::ErrorHandler::GetInstance().SetForceStopFlag(true);
         }
       }
     }
@@ -99,19 +103,21 @@ auto RunAscendApi(Function f, const char *file, int line, const char *call_f, co
     auto aclrt_get_last_error = mindspore::device::ascend::aclrtGetLastError_;
     auto acl_get_recent_err_msg = mindspore::device::ascend::aclGetRecentErrMsg_;
     if (ret != ACL_SUCCESS && aclrt_get_last_error != nullptr &&
-        (mindspore::UCEException::IsEnableUCE() || mindspore::UCEException::IsEnableHCCE())) {
+        (mindspore::tools::TftConfig::GetInstance()->IsEnableUCE() ||
+         mindspore::tools::TftConfig::GetInstance()->IsEnableHCCE())) {
       auto error_code = aclrt_get_last_error(ACL_RT_THREAD_LEVEL);
       auto error_type = GetErrorType(error_code);
-      mindspore::UCEException::GetInstance().ProcessApiUceError(mindspore::FuncInfo{file, line, call_f, func_name},
-                                                                error_code, acl_get_recent_err_msg, error_type, true);
+      mindspore::tools::ErrorHandler::GetInstance().ProcessError(
+        mindspore::tools::FuncInfo{file, line, call_f, func_name}, error_code, acl_get_recent_err_msg, error_type,
+        true);
     }
-    if (mindspore::UCEException::GetInstance().enable_arf()) {
+    if (mindspore::tools::TftConfig::GetInstance()->IsEnableARF()) {
       if (ret != ACL_SUCCESS && aclrt_get_last_error != nullptr) {
         auto error_code = aclrt_get_last_error(ACL_RT_THREAD_LEVEL);
         MS_LOG(DEBUG) << "Call ascend api <" << func_name << "> in <" << call_f << "> at " << file << ":" << line
                       << " failed, error code [" << error_code << "].";
         if (error_code == ACL_ERROR_RT_DEVICE_TASK_ABORT) {
-          mindspore::UCEException::GetInstance().set_force_stop_flag(true);
+          mindspore::tools::ErrorHandler::GetInstance().SetForceStopFlag(true);
         }
       }
     }
