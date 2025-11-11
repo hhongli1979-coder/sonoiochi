@@ -165,6 +165,7 @@ Format GetFormat(const tensor::TensorPtr &tensor) {
     } else {
       auto cpu_tensor = tensor->cpu();
       tensor->set_device_address(cpu_tensor->device_address());
+      tensor->set_storage_info(cpu_tensor->storage_info());
     }
   }
   return format;
@@ -997,10 +998,8 @@ bool AscendResManager::AsyncDeviceToHost(const DeviceAddressPtr &dst_device_sync
   auto is_contigous = [](const TensorStorageInfoPtr &info) {
     return SizeOf(info->shape) == SizeOf(info->ori_shape) && info->is_contiguous;
   };
-  if ((src_device_address->GetTensorStorageInfo() != nullptr &&
-       !is_contigous(src_device_address->GetTensorStorageInfo())) ||
-      (dst_device_address->GetTensorStorageInfo() != nullptr &&
-       !is_contigous(dst_device_address->GetTensorStorageInfo()))) {
+  if ((src_info.tensor_storage_info_ != nullptr && !is_contigous(src_info.tensor_storage_info_)) ||
+      (dst_info.tensor_storage_info_ != nullptr && !is_contigous(dst_info.tensor_storage_info_))) {
     MS_LOG(WARNING) << "Invalid sync device to host for tensor storage info in device address:"
                     << src_device_address->ToString() << " and:" << dst_device_address->ToString();
   }
@@ -1198,10 +1197,8 @@ bool AscendResManager::AsyncHostToDevice(const DeviceAddressPtr &dst_device_sync
   auto is_contigous = [](const TensorStorageInfoPtr &info) {
     return SizeOf(info->shape) == SizeOf(info->ori_shape) && info->is_contiguous;
   };
-  if ((src_device_address->GetTensorStorageInfo() != nullptr &&
-       !is_contigous(src_device_address->GetTensorStorageInfo())) ||
-      (dst_device_address->GetTensorStorageInfo() != nullptr &&
-       !is_contigous(dst_device_address->GetTensorStorageInfo()))) {
+  if ((src_info.tensor_storage_info_ != nullptr && !is_contigous(src_info.tensor_storage_info_)) ||
+      (dst_info.tensor_storage_info_ != nullptr && !is_contigous(dst_info.tensor_storage_info_))) {
     MS_LOG(EXCEPTION) << "Invalid sync host to device for tensor storage info in device address:"
                       << src_device_address->ToString() << " and:" << dst_device_address->ToString();
   }
@@ -1560,6 +1557,7 @@ std::pair<std::vector<size_t>, std::vector<size_t>> AscendResManager::AllocDevic
       host_context->device_res_manager_->SyncAllStreams();
       SyncCopy(device_address, tensor->device_address(), device_address->stream_id());
       tensor->set_device_address(device_address);
+      tensor->set_storage_info(nullptr);
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, "PyNative", device_name, device_ptr,
                                                      tensor->data_type(), tensor->shape(), tensor->storage_info());
       ptr += before_padding_sizes[i];
@@ -1610,6 +1608,7 @@ std::pair<std::vector<size_t>, std::vector<size_t>> AscendResManager::AllocDevic
     host_context->device_res_manager_->SyncAllStreams();
     SyncCopy(device_address, tensor->device_address(), device_address->stream_id());
     tensor->set_device_address(device_address);
+    tensor->set_storage_info(nullptr);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddCompileTimeMemInfo, "PyNative", before_padding_sizes[i], ptr,
                                                    memory::mem_pool::MemType::kContinuousMemory);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, "PyNative",
@@ -1676,6 +1675,7 @@ tensor::TensorPtr AscendResManager::GetSliceByTensorListIndexHandle(const std::v
 
   auto device_address = CreateDeviceAddress(ptr, size, shape, Format::ND, tensor->data_type(), device_name, stream_id);
   tensor->set_device_address(device_address);
+  tensor->set_storage_info(nullptr);
   return tensor;
 }
 
@@ -1700,6 +1700,7 @@ TensorPtr AscendResManager::GetSliceByPaddingShapeHandle(const tensor::TensorPtr
   MS_LOG(DEBUG) << "Create DeviceAddress, offset size to ptr0:" << offset_size << ", tensor_size:" << tensor_size
                 << ", shape:" << shape << ", data_type:" << TypeIdToString(type_id);
   tensor->set_device_address(device_address);
+  tensor->set_storage_info(nullptr);
   return tensor;
 }
 

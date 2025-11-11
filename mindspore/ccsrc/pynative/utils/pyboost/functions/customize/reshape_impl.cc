@@ -42,7 +42,7 @@ mindspore::tensor::TensorPtr reshape_impl(const mindspore::tensor::TensorPtr &in
     // Async
     kernel::pyboost::PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([input, device_context]() {
       MS_LOG(DEBUG) << "View device task Reshape start";
-      kernel::pyboost::PyBoostUtils::MallocOpInputsForView(device_context, input);
+      kernel::pyboost::PyBoostUtils::MallocOpInputsFor(device_context, input);
       MS_LOG(DEBUG) << "View device task Reshape end";
     }));
 

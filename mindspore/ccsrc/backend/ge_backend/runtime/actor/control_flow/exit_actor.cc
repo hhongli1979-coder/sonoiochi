@@ -340,6 +340,8 @@ void ExitActor::CopyDeviceAddress(OpContext<KernelTensor> *const context) {
   for (size_t i = 0; i < input_kernel_tensors_.size(); ++i) {
     auto input_device_tensor =
       input_kernel_tensors_[i] == nullptr ? nullptr : input_kernel_tensors_[i]->device_address();
+    auto input_storage_info =
+      input_kernel_tensors_[i] == nullptr ? nullptr : input_kernel_tensors_[i]->tensor_storage_info();
     if (!IsNeedCopyDeviceAddress(input_kernel_tensors_[i], i)) {
       (void)new_kernel_tensors.emplace_back(input_kernel_tensors_[i]);
       continue;

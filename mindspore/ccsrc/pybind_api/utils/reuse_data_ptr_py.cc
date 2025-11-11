@@ -68,10 +68,12 @@ void ReuseDataPtr(const py::object &dst_, const py::object &src_, size_t offset)
     if (!host_context->device_res_manager_->SyncAllStreams()) {
       MS_LOG(ERROR) << "Sync stream failed.";
     }
-    DeviceAddressInfo src_info = {true, kernel::GetFormatFromStrToEnum(src->format()), src->data_type(), src->shape()};
+    DeviceAddressInfo src_info = {true, kernel::GetFormatFromStrToEnum(src->format()), src->data_type(), src->shape(),
+                                  src->storage_info()};
     DeviceAddressInfo dst_info = {true, Format::DEFAULT_FORMAT, src->data_type(), src->shape()};
     SyncCopy(src_device_address, src->device_address(), src_device_address->stream_id(), src_info, dst_info);
     src->set_device_address(src_device_address);
+    src->set_storage_info(nullptr);
   }
 
   // create device address with src ptr
@@ -94,6 +96,7 @@ void ReuseDataPtr(const py::object &dst_, const py::object &src_, size_t offset)
 
   // set device address to dst
   dst->set_device_address(dst_device_address);
+  dst->set_storage_info(nullptr);
 }
 
 void RegReuseDataPtr(py::module *m) {

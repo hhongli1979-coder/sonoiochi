@@ -254,15 +254,12 @@ TensorPtr DLPackUtils::FromDLPack(DLManagedTensor *dlpack) {
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
     nullptr, address_size, storage_info->shape, DEFAULT_FORMAT, type_id,
     device::GetDeviceNameByType(device_context->device_context_key().device_type_), stream_id);
-
-  device_address->set_tensor_storage_info(storage_info);
   tensor->set_device_address(device_address);
-  tensor->set_contiguous_callback([](const DeviceAddressPtr &device_address) -> DeviceAddressPtr {
-    MS_EXCEPTION_IF_NULL(device_address);
-    auto device_addr = device_address;
-    MS_EXCEPTION_IF_NULL(device_addr);
+  tensor->set_storage_info(storage_info);
+  tensor->set_contiguous_callback([](const TensorPtr &self) -> DeviceAddressPtr {
+    MS_EXCEPTION_IF_NULL(self);
     // as_numpy sync promise contiguous run_sync
-    return runtime::DeviceAddressUtils::ConvertContiguousDeviceAddress(nullptr, device_addr);
+    return runtime::DeviceAddressUtils::ConvertContiguousDeviceAddress(nullptr, self);
   });
 
   // set data

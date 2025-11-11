@@ -61,6 +61,7 @@ class BACKEND_EXPORT GraphParameterStore {
     is_offload_parameter_.resize(front_parameter_size);
     is_parameter_pinned_.resize(front_parameter_size);
     released_check_addresses_.resize(front_parameter_size);
+    released_check_storage_infos_.resize(front_parameter_size);
   }
 
   void ResizePosition(size_t outer_index, size_t tuple_unfold_length) {
@@ -75,6 +76,7 @@ class BACKEND_EXPORT GraphParameterStore {
     is_offload_parameter_[outer_index].resize(tuple_unfold_length, false);
     is_parameter_pinned_[outer_index].resize(tuple_unfold_length, false);
     released_check_addresses_[outer_index].resize(tuple_unfold_length);
+    released_check_storage_infos_[outer_index].resize(tuple_unfold_length);
     buffer_size_ += tuple_unfold_length;
   }
 
@@ -235,6 +237,7 @@ class BACKEND_EXPORT GraphParameterStore {
   std::pair<bool, std::pair<TypePtr, KernelWithIndex>> GetReleasePositionInfo(const DeviceTensorPosition &position);
 
   DeviceTensorPtr GetReleasedCheckInfo(size_t outer_index, size_t inner_index);
+  TensorStorageInfoPtr GetReleasedCheckStorageInfo(size_t outer_index, size_t inner_index);
 
  private:
   // The input args refresh in every step.
@@ -255,6 +258,8 @@ class BACKEND_EXPORT GraphParameterStore {
   std::map<DeviceTensorPosition, std::pair<TypePtr, KernelWithIndex>> release_data_info_;
   // Record released device addresses, used for check input next step.
   std::vector<std::vector<DeviceTensorPtr>> released_check_addresses_;
+  // Record released storage_info, used for check input next step.
+  std::vector<std::vector<TensorStorageInfoPtr>> released_check_storage_infos_;
 
   std::map<AnfNode *, size_t> front_node_to_index_;
 

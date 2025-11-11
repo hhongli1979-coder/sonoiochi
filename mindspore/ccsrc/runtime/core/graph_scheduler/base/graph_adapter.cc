@@ -82,6 +82,8 @@ bool CopyTensorData(const tensor::TensorPtr &tensor, const kernel::KernelTensorP
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
+  auto device_address = kernel_tensor->device_address();
+  MS_EXCEPTION_IF_NULL(device_address);
   if (device_address->GetPtr() == nullptr) {
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "CopyTensorData", "CopyTensorData", "", false);
     auto mem_type =
@@ -108,14 +110,12 @@ bool CopyTensorData(const tensor::TensorPtr &tensor, const kernel::KernelTensorP
   return true;
 }
 
-device::DeviceAddressPtr HandleAddressForHeterogeneous(const tensor::TensorPtr &tensor, const ValueNodePtr &value_node,
-                                                       const device::DeviceContext *device_context) {
+std::tuple<device::DeviceAddressPtr, TensorStorageInfoPtr> HandleAddressForHeterogeneous(
+  const tensor::TensorPtr &tensor, const ValueNodePtr &value_node, const device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(tensor);
   MS_EXCEPTION_IF_NULL(value_node);
   MS_EXCEPTION_IF_NULL(device_context);
   auto device_address = tensor->device_address();
-  MS_EXCEPTION_IF_NULL(device_address);
-
   MS_EXCEPTION_IF_NULL(device_address);
   if (device_address->GetDeviceType() != device_context->GetDeviceType()) {
     auto new_kernel_tensor = CreateValueNodeKernelTensor(value_node, device_context);
@@ -123,9 +123,9 @@ device::DeviceAddressPtr HandleAddressForHeterogeneous(const tensor::TensorPtr &
     if (!CopyTensorData(tensor, new_kernel_tensor, value_node, device_context)) {
       MS_LOG(EXCEPTION) << "CopyTensorData failed, value_node " << value_node->DebugString();
     }
-    return new_kernel_tensor->device_address();
+    return std::make_tuple(new_kernel_tensor->device_address(), new_kernel_tensor->tensor_storage_info());
   }
-  return device_address;
+  return std::make_tuple(device_address, tensor->storage_info());
 }
 }  // namespace
 
@@ -214,8 +214,10 @@ void GraphAdapter::UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph,
     auto tensor = GetTensorFromValueNode(value_node);
     MS_EXCEPTION_IF_NULL(tensor);
 
-    auto device_address = HandleAddressForHeterogeneous(tensor, value_node, device_context);
-    device_address = runtime::DeviceAddressUtils::ConvertContiguousDeviceAddress(nullptr, device_address);
+    auto [device_address, storage_info] = HandleAddressForHeterogeneous(tensor, value_node, device_context);
+    auto input_tensor = std::make_shared<tensor::Tensor>(tensor->data_type(), tensor->shape(), device_address);
+    input_tensor->set_storage_info(storage_info);
+    device_address = runtime::DeviceAddressUtils::ConvertContiguousDeviceAddress(nullptr, input_tensor);
     auto abs = tensor->ToAbstract()->Broaden();
     MS_EXCEPTION_IF_NULL(abs);
     auto shape = abs->GetShape();
@@ -223,8 +225,10 @@ void GraphAdapter::UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph,
     auto value = abs->GetValue();
     const auto &kernel_tensor = std::make_shared<kernel::KernelTensor>(shape, type, value);
     kernel_tensor->set_device_address(device_address);
+    kernel_tensor->set_tensor_storage_info(nullptr);
     device_address->SetShapeVector(tensor->shape());
     tensor->set_device_address(device_address);
+    tensor->set_storage_info(nullptr);
     auto front_node = AnfAlgo::FetchFrontNodeByBackendNode(value_node, *graph);
     MS_EXCEPTION_IF_NULL(front_node);
     MS_EXCEPTION_IF_NULL(device_address);
@@ -322,12 +326,13 @@ void GraphAdapter::SensTensorToDevice(const KernelGraphPtr &graph, const device:
         MS_EXCEPTION_IF_NULL(node_kernel_tensor);
         auto node_address = node_kernel_tensor->device_address();
         MS_EXCEPTION_IF_NULL(node_address);
-        AnfAlgo::SetOutputAddr(node_address, 0, value_node);
+        AnfAlgo::SetOutputAddr(node_address, new_kernel_tensor->tensor_storage_info(), 0, value_node);
         MS_LOG(DEBUG) << "Start to copy sens tensor to device";
         if (!CopyTensorData(tensor, node_kernel_tensor, value_node, device_context)) {
           MS_LOG(EXCEPTION) << "ValueNode host to device copy failed";
         }
         tensor->set_device_address(node_address);
+        tensor->set_storage_info(new_kernel_tensor->tensor_storage_info());
       }
     }
   }

@@ -407,6 +407,7 @@ bool SuperKernelActor::CopyInputDataPersistedHandle(const KernelTensorPtr &input
     auto new_kernel_tensor = node_kernel_tensor->CloneKernelTensor();
     MS_EXCEPTION_IF_NULL(new_kernel_tensor);
     new_kernel_tensor->set_device_address(new_device_address);
+    new_kernel_tensor->set_tensor_storage_info(nullptr);
     new_kernel_tensor->SetDeviceType(node_device_tensor->GetDeviceType());
     new_kernel_tensor->set_device_ptr(nullptr);
     new_kernel_tensor->set_user_data(node_kernel_tensor->user_data());

@@ -20,7 +20,7 @@
 #include <exception>
 #include <iomanip>
 #include <functional>
-#include <type_traits>
+#include <memory>
 #include <utility>
 #include <algorithm>
 #include <map>
@@ -64,6 +64,7 @@ Tensor::Tensor(const Tensor &tensor)
       version_(tensor.version_),
       device_sync_(tensor.device_sync_),
       auto_grad_meta_data_(tensor.auto_grad_meta_data_),
+      storage_info_(tensor.storage_info_),
       base_shape_ptr_(tensor.base_shape_ptr_),
       cache_tensor_ptr_(tensor.cache_tensor_ptr_),
       hashmap_tensor_ptr_(tensor.hashmap_tensor_ptr_),
@@ -109,6 +110,7 @@ Tensor &Tensor::operator=(const Tensor &tensor) {
   sync_status_ = tensor.sync_status_;
   version_ = tensor.version_;
   device_sync_ = tensor.device_sync_;
+  storage_info_ = tensor.storage_info_;
   need_pipeline_sync_ = tensor.need_pipeline_sync_;
   lazy_callback_ = tensor.lazy_callback_;
   contiguous_callback_ = tensor.contiguous_callback_;
@@ -260,17 +262,19 @@ TypeId Tensor::set_data_type(TypeId data_type) {
     if (device_sync_->GetDeviceType() != device::DeviceType::kCPU) {
       auto cpu_tensor = cpu();
       device_sync_ = cpu_tensor->device_address();
+      set_storage_info(nullptr);
     }
     auto new_dtype_address = MakeDeviceAddress(data_type, shape_, true);
     MS_EXCEPTION_IF_NULL(new_dtype_address);
     DeviceAddressInfo src_info = {true, kernel::GetFormatFromStrToEnum(device_sync_->format()), device_sync_->type_id(),
-                                  device_sync_->GetShapeVector()};
+                                  device_sync_->GetShapeVector(), storage_info()};
     DeviceAddressInfo dst_info = {true, kernel::GetFormatFromStrToEnum(new_dtype_address->format()),
                                   new_dtype_address->type_id(), new_dtype_address->GetShapeVector()};
     if (!SyncCopy(new_dtype_address, device_sync_, device_sync_->stream_id(), src_info, dst_info)) {
       MS_LOG(EXCEPTION) << "Sync copy failed";
     }
     device_sync_ = new_dtype_address;
+    set_storage_info(nullptr);
     id_ = MakeId();
     return MetaTensor::set_data_type(data_type);
   }
@@ -342,12 +346,7 @@ void Tensor::set_device_address(const DeviceAddressPtr &device_sync, bool need_u
   device_sync_ = device_sync;
 }
 
-TensorStorageInfoPtr Tensor::storage_info() const {
-  if (device_sync_ != nullptr) {
-    return device_sync_->GetTensorStorageInfo();
-  }
-  return storage_info_;
-}
+TensorStorageInfoPtr Tensor::storage_info() const { return storage_info_; }
 
 void Tensor::set_storage_info(const TensorStorageInfoPtr &storage_info) { storage_info_ = storage_info; }
 
@@ -396,7 +395,8 @@ void Tensor::ExecuteLazyTask() const {
 DeviceAddressPtr Tensor::CallContiguousCallback() const {
   DeviceAddressPtr contiguous_device_address = nullptr;
   if (contiguous_callback_ != nullptr && storage_info() != nullptr) {
-    contiguous_device_address = contiguous_callback_(device_address());
+    auto self_tensor = std::make_shared<Tensor>(*this);
+    contiguous_device_address = contiguous_callback_(self_tensor);
   }
   return contiguous_device_address;
 }
@@ -437,34 +437,42 @@ void *Tensor::data_c() const {
 TensorPtr Tensor::cpu() const {
   ExecuteLazyTask();
   DeviceAddressPtr device_address;
+  TensorStorageInfoPtr storage_info{nullptr};
   auto contiguous_address = CallContiguousCallback();
   if (contiguous_address != nullptr) {
     device_address = contiguous_address;
   } else {
     device_address = device_sync_;
+    storage_info = storage_info_;
   }
+
   if (device_address == nullptr) {
     MS_LOG(WARNING) << "Can't do cpu() for uninitialized tensor " << ToString();
     auto ret = std::make_shared<Tensor>(data_type_, shape_, MakeDeviceAddress(data_type_, shape_, true));
     ret->set_need_pipeline_sync(true);
     return ret;
   }
+
   if (device_address->GetDeviceType() == device::DeviceType::kCPU && data_type_ == device_address->type_id()) {
     auto ret = std::make_shared<Tensor>(data_type_, shape_, device_address);
+    ret->set_storage_info(storage_info);
     ret->set_need_pipeline_sync(true);
     return ret;
   }
+
   auto dst = MakeDeviceAddress(data_type_, shape_, true);
   MS_EXCEPTION_IF_NULL(dst);
   DeviceAddressInfo src_info = {true, kernel::GetFormatFromStrToEnum(device_address->format()),
-                                device_address->type_id(), device_address->GetShapeVector()};
+                                device_address->type_id(), device_address->GetShapeVector(), storage_info()};
   DeviceAddressInfo dst_info = {true, kernel::GetFormatFromStrToEnum(dst->format()), dst->type_id(),
                                 dst->GetShapeVector()};
   if (!SyncCopy(dst, device_address, CurrentStream::id(), src_info, dst_info)) {
     MS_LOG(EXCEPTION) << "SyncCopy failed for " << ToString();
   }
   auto ret = std::make_shared<Tensor>(data_type_, shape_, dst);
+  ret->set_storage_info(nullptr);
   ret->set_need_pipeline_sync(true);
+
   return ret;
 }
 

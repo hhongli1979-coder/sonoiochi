@@ -353,7 +353,7 @@ void GraphCaptureManager::FetchAllInputsBeforeCaptureGraph(
       // deal with normal inputs
       if (fixed_addrs_for_set_inputs_[shape_key_].find(parameter_index.second.first) ==
           fixed_addrs_for_set_inputs_[shape_key_].end()) {
-        const auto storage_info = device_tensor->GetTensorStorageInfo();
+        const auto storage_info = kernel_tensor->tensor_storage_info();
         if (storage_info) {
           MS_LOG(EXCEPTION)
             << "The input[" << kernel_input_index << "] of kernel(" << kernel_actor->GetAID().Name()
@@ -528,7 +528,7 @@ void GraphCaptureManager::UpdateFixAddressBeforeReplayGraph(
     MS_EXCEPTION_IF_NULL(kernel_tensor);
     const auto &device_tensor = kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(device_tensor);
-    const auto storage_info = device_tensor->GetTensorStorageInfo();
+    const auto storage_info = kernel_tensor->tensor_storage_info();
     if (storage_info) {
       MS_LOG(EXCEPTION) << "The input[" << kernel_input_index << "] of kernel(" << kernel_actor->GetAID().Name()
                         << ") got a non-contiguous memory layout tensor, and framework will automatically convert it "
