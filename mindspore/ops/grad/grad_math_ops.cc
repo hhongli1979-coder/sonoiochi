@@ -2368,14 +2368,14 @@ REG_BPROP_BUILDER("Atan2").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(i0);
   auto y = ib->GetInput(i1);
   auto dout = ib->GetInput(i3);
-  auto tmp = ib->RealDiv(dout, (ib->Add((ib->Square(x)), (ib->Square(y)))));
+  auto tmp = ib->Add(ib->Square(x), ib->Square(y));
   NodePtr bc_dx = nullptr;
   NodePtr bc_dy = nullptr;
   if (x->need_compute_grad_out()) {
-    bc_dx = ib->Mul(tmp, y);
+    bc_dx = ib->RealDiv(ib->Mul(dout, y), tmp);
   }
   if (y->need_compute_grad_out()) {
-    bc_dy = ib->Mul(tmp, (ib->Neg(x)));
+    bc_dy = ib->RealDiv(ib->Mul(dout, (ib->Neg(x))), tmp);
   }
   return {BinopGradCommon(ib, x, y, bc_dx, bc_dy)};
 });
@@ -2385,15 +2385,15 @@ REG_BPROP_BUILDER("Atan2Ext").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto y = ib->GetInput(i1);
   auto dout = ib->GetInput(i3);
 
-  auto tmp = ib->Div(dout, ib->AddExt(ib->Square(x), ib->Square(y), ib->Value<int64_t>(1)));
+  auto tmp = ib->AddExt(ib->Square(x), ib->Square(y), ib->Value<int64_t>(1));
 
   NodePtr bc_dx = nullptr;
   NodePtr bc_dy = nullptr;
   if (x->need_compute_grad_out()) {
-    bc_dx = ib->Mul(tmp, y);
+    bc_dx = ib->Div(ib->Mul(dout, y), tmp);
   }
   if (y->need_compute_grad_out()) {
-    bc_dy = ib->Neg(ib->Mul(tmp, x));
+    bc_dy = ib->Div(ib->Neg(ib->Mul(dout, x)), tmp);
   }
   return {BinopGradCommon(ib, x, y, bc_dx, bc_dy)};
 });
