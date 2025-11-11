@@ -76,6 +76,8 @@ class MoveTo : public RtKernel {
   static std::map<std::pair<int64_t, int64_t>, MoveFunc> func_map_;
   int64_t to_{0};
   bool blocking_{false};
+  std::string name_;
+  std::string debug_;
 };
 MS_REG_RTKERNEL(moveto, MoveTo);
 }  // namespace kernel

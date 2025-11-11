@@ -240,6 +240,15 @@ void SchedulerHelper::AddDeviceTensorStore(const AnfNodePtr &anf_node, const Dev
       MS_EXCEPTION_IF_NULL(graph_parameter_store);
       auto outer_idx = graph_parameter_store->GetFrontNodeToIndex(anf_node.get());
       graph_parameter_store->Push(outer_idx, 0, device_tensor, device_tensor->GetDeviceType(), SIZE_MAX);
+      const auto &parameter_device = common::AnfAlgo::GetParameterDeviceStr(anf_node);
+      if (!parameter_device.empty()) {
+        if (parameter_device != kToCpu) {
+          MS_LOG(EXCEPTION) << "Device of parameter is supposed to be \"CPU\" if it is set, but got "
+                            << parameter_device;
+          }
+        graph_parameter_store->SetOffloaded(outer_idx, 0, true);
+        MS_LOG(INFO) << "Offloaded parameter:" << real_node->fullname_with_scope();
+      }
       MS_LOG(DEBUG) << "Add graph parameter store:" << device_tensor << " for node:" << anf_node.get()->DebugString()
                     << " node addr:" << anf_node.get() << " device type:" << device_tensor->GetDeviceType()
                     << ", outer idx:" << outer_idx;

@@ -129,6 +129,8 @@ bool MoveTo::Init(const AnfNodePtr &anf_node) {
   if (!GetToValue(anf_node, kToInputIndex) || !GetBlockingValue(anf_node, kBlockInputIndex)) {
     return false;
   }
+  name_ = anf_node->fullname_with_scope();
+  debug_ = anf_node->DebugString();
   return UpdateSizeList(anf_node);
 }
 
