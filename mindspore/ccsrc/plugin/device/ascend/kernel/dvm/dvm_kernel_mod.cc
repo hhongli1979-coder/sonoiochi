@@ -19,7 +19,7 @@
 #include <vector>
 #include <string>
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
-#include "debug/profiler/profiling.h"
+#include "plugin/device/ascend/hal/profiler/ascend_profiling.h"
 #include "utils/file_utils.h"
 #include "utils/ms_context.h"
 
@@ -240,7 +240,9 @@ bool SingleDvmKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const
   for (size_t i = 0; i < outputs_addr_.size(); ++i) {
     outputs_addr_[i] = outputs[outputs_idx_[i]]->device_ptr();
   }
-  if (profiler::Profiler::GetInstance(kAscendDevice)->GetEnableFlag()) {
+  auto profiler_info = profiler::Profiler::GetInstance(kAscendDevice);
+  auto ascend_profiler_info = static_cast<profiler::ascend::AscendProfiler *>(profiler_info.get());
+  if (profiler_info->GetEnableFlag() && ascend_profiler_info->GetConfig().npuTrace) {
     auto ret = kernel_.MsProfLaunch(op_name_.c_str(), op_fullname_.c_str(), reloc_table_, inputs_addr_.data(),
                                     outputs_addr_.data(), workspace.empty() ? nullptr : workspace.back()->device_ptr(),
                                     stream_ptr);
@@ -316,7 +318,9 @@ bool ParallelDvmKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
   for (size_t i = 0; i < outputs_map_.size(); i++) {
     outputs_addr_[i] = outputs[outputs_map_[i]]->device_ptr();
   }
-  if (profiler::Profiler::GetInstance(kAscendDevice)->GetEnableFlag()) {
+  auto profiler_info = profiler::Profiler::GetInstance(kAscendDevice);
+  auto ascend_profiler_info = static_cast<profiler::ascend::AscendProfiler *>(profiler_info.get());
+  if (profiler_info->GetEnableFlag() && ascend_profiler_info->GetConfig().npuTrace) {
     auto ret = kernel_.MsProfLaunch(op_name_.c_str(), op_fullname_.c_str(), reloc_table_, inputs_addr_.data(),
                                     outputs_addr_.data(), nullptr, stream_ptr);
     return ret == 0;
