@@ -185,7 +185,7 @@ const AnfNodePtr AdaptiveMaxPool2DGeFusion::Process(const FuncGraphPtr &func_gra
 
     auto input_node = adaptive_max_pool2d->input(kIndex1);
     auto adaptive_max_pool2d_new =
-      func_graph->NewCNode({NewValueNode(prim::kPrimAdaptiveMaxPool2D), input_node, output_size_new_node});
+      NewCNode({NewValueNode(prim::kPrimAdaptiveMaxPool2D), input_node, output_size_new_node}, func_graph);
     MS_EXCEPTION_IF_NULL(adaptive_max_pool2d_new);
     auto out_shape1 = AnfAlgo::GetOutputDetailShape(adaptive_max_pool2d, kIndex0);
     auto out_shape2 = AnfAlgo::GetOutputDetailShape(adaptive_max_pool2d, kIndex1);
