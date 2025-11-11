@@ -8,7 +8,7 @@ flatten_ext:
             end_dim (int, optional): The last dimension to flatten. Default ``-1`` .
 
         Returns:
-            Tensor. If no dimensions are flattened, returns the original `input`, otherwise return the flattened tensor.
+            Tensor. If no dimensions are flattened, return the original `input`, otherwise return the flattened tensor.
             If `input` is a 0-D tensor, a 1-D tensor will be returned.
 
         Raises:
