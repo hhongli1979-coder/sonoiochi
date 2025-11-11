@@ -57,7 +57,7 @@ from mindspore.dataset.engine.datasets import _set_training_dataset, _reset_trai
 from mindspore.train import amp
 from mindspore._c_expression import _framework_profiler_step_start, _framework_profiler_step_end
 from mindspore._c_expression import _get_optimzer_timestamps
-from mindspore._c_expression import clean_tdt_channel
+from mindspore._c_expression import clean_tdt_channel, _empty_cache
 
 from mindspore.parallel._utils import _init_auto_parallel_context, _clear_auto_parallel_context
 from .serialization import load_param_into_net
@@ -178,6 +178,7 @@ def _handle_training_result_error(model, tft_obj):
     # 1. Clear tdt channel
     logger.warning("Clean tdt channel.")
     clean_tdt_channel()
+    _empty_cache('Ascend')
 
     # 2. Load checkpoint
     logger.warning("Load checkpoint.")
@@ -188,6 +189,9 @@ def _handle_training_result_error(model, tft_obj):
     resume_epoch = new_param_dict.get('epoch_num')
     resume_step = new_param_dict.get('step_num')
     model._initial_step = int(resume_step.asnumpy())
+
+    _empty_cache('Ascend')
+
     logger.warning("Process training result error end.")
     return (resume_epoch, resume_step)
 

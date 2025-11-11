@@ -212,6 +212,7 @@ def _single_parameter_broadcast(net, layout, param_not_load=None):
         communicator = SingleCommunicator(group_name)
         for real_param in allreduce_input:
             real_param.set_data(communicator(Tensor(real_param)), real_param.sliced)
+            real_param.asnumpy()
         if is_manual_communication_group:
             destroy_group(group_name)
     _restore_parallel_context(origin_parallel_mode, origin_dataset_strategy)
