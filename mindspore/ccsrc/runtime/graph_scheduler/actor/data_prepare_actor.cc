@@ -55,6 +55,9 @@ bool IsDataTakenOverByMemOffload(const DeviceContext *device_context, const Devi
   if (device_context->GetDeviceType() == device::DeviceType::kCPU || device_tensor->GetSize() == 0) {
     return false;
   }
+  if (device_tensor->GetSize() == 0) {
+    return false;
+  }
   const auto &hete_info = device_tensor->kernel_tensor()->heterogeneous_info();
   if (hete_info != nullptr && hete_info->need_alloc_hete_res_ != kernel::NeedAllocateHeteRes::NoNeedHeteRes) {
     return true;
@@ -1494,6 +1497,11 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
     MS_EXCEPTION_IF_NULL(device_tensors[0]);
     auto host_tensor_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
     if ((device_tensors[0] == host_tensor_address) || (device_tensors[0]->IsPtrValid())) {
+      MS_VLOG(50008) << "continue " << front_parameter->fullname_with_scope();
+      auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+        {device_tensors[0]->device_name(), device_tensors[0]->device_id()});
+      SetStorageInfo(tensor, device_tensors[0], device_context, front_parameter);
+      MS_VLOG(50010) << "555 front_parameter=" << front_parameter->fullname_with_scope();
       continue;
     }
 
