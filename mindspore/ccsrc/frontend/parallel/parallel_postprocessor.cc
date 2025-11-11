@@ -452,6 +452,15 @@ static void PostProcessActualSeqLenInputForFlashAttentionScore(const FuncGraphPt
             fa_cnode->func_graph()->NewCNode({NewValueNode(prim::kPrimTensorToTuple), input});
           manager->SetEdge(fa_cnode, index + 1, tensor_to_tuple_cnode);
           MS_LOG(DEBUG) << "Insert TensorToTuple for " << fa_cnode->fullname_with_scope() << ", index is " << index + 1;
+          auto prim = GetCNodePrimitive(tensor_to_tuple_cnode);
+          MS_EXCEPTION_IF_NULL(prim);
+          prim->AddAttr(kAttrRecompute, MakeValue(true));
+          //          if (fa_cnode->HasAttr("tuple_recompute_mark")) {
+          //            auto recompute_value = fa_cnode->GetAttr("tuple_recompute_mark");
+          //            auto prim = GetCNodePrimitive(tensor_to_tuple_cnode);
+          //            MS_EXCEPTION_IF_NULL(prim);
+          //            prim->AddAttr(kAttrRecompute, recompute_value);
+          //          }
         }
       }
     }
