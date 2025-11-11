@@ -17,6 +17,8 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_REMOTE_MEM_UTILS_H_
 #define MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_REMOTE_MEM_UTILS_H_
 
+#include "runtime/core/actors/base/kernel_runner.h"
+
 namespace mindspore {
 namespace runtime {
 enum RemoteMemEventType {
@@ -39,11 +41,44 @@ struct RemoteAction {
       : event_type(type), kernel_tensor(std::move(tensor)), src_stream_id(src), dst_stream_id(dst) {}
 };
 
+struct ConditionSwitchInfo {
+  KernelRunnerPtr kernel_actor_ptr = nullptr;
+  bool *true_branch_enable_ptr = nullptr;
+  bool is_true_branch;
+  size_t cur_idx;
+  size_t true_branch_node_nums;
+  size_t false_branch_node_nums;
+  size_t start_true_idx;
+  size_t end_true_idx;
+  size_t start_false_idx;
+  size_t end_false_idx;
+
+  ConditionSwitchInfo(KernelRunnerPtr kernel_actor, bool *true_branch_enable)
+      : kernel_actor_ptr(kernel_actor),
+        true_branch_enable_ptr(true_branch_enable),
+        true_branch_node_nums(0),
+        false_branch_node_nums(0) {}
+
+  std::string ToString() {
+    return "Cur_idx: " + std::to_string(cur_idx) + " , true branch: " + std::to_string(start_true_idx) + " , " +
+           std::to_string(end_true_idx) + " , false branch: " + std::to_string(start_false_idx) + " , " +
+           std::to_string(end_false_idx);
+  }
+
+  void RefreshNodeIdx() {
+    start_true_idx = cur_idx + 1;
+    end_true_idx = start_true_idx + true_branch_node_nums - 1;
+    start_false_idx = end_true_idx + 1;
+    end_false_idx = start_false_idx + false_branch_node_nums - 1;
+  }
+};
+
 using RemoteActionPtr = std::shared_ptr<RemoteAction>;
 using RemoteActionPtrList = std::vector<RemoteActionPtr>;
 using KernelTensorPtrList = std::vector<kernel::KernelTensorPtr>;
 using KernelTensorPtrPair = std::pair<kernel::KernelTensorPtr, kernel::KernelTensorPtr>;
 using KernelTensorPtrPairList = std::vector<KernelTensorPtrPair>;
+using ConditionSwitchInfoPtr = std::shared_ptr<ConditionSwitchInfo>;
 
 }  // namespace runtime
 }  // namespace mindspore

@@ -18,6 +18,8 @@
 
 #include "runtime/core/actors/remote_memory/mem_counted_cache.h"
 #include "runtime/core/actors/remote_memory/mem_action_mgr.h"
+#include "runtime/core/actors/control_flow/condition_switch_runner.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 
 namespace mindspore {
 namespace runtime {
@@ -36,6 +38,16 @@ KernelTensorPtr MemUseAnalyzer::FindDeviceKernelTensor(const KernelTensorPtr &ke
 std::vector<std::pair<KernelTensorPtr, size_t>> MemUseAnalyzer::GetDeviceKernelTensorsInfo(
   size_t idx, const KernelTensorPtrList &kernel_tensors, bool need_pop_user) {
   std::vector<std::pair<KernelTensorPtr, size_t>> kernel_users_info;
+  size_t min_invalid_idx = idx;
+  size_t max_invalid_idx = idx;
+  if (!latest_switch_infos_.empty()) {
+    auto cur_switch_info = latest_switch_infos_.back();
+    min_invalid_idx =
+      cur_switch_info->is_true_branch ? cur_switch_info->start_false_idx : cur_switch_info->start_true_idx;
+    max_invalid_idx = cur_switch_info->is_true_branch ? cur_switch_info->end_false_idx : cur_switch_info->end_true_idx;
+    MS_LOG(ERROR) << "Switch idx: " << idx << " , min_invalid_idx: " << min_invalid_idx
+                  << " ,  max_invalid_idx: " << max_invalid_idx;
+  }
   for (const auto &kernel_tensor : kernel_tensors) {
     if (kernel_tensor == nullptr) {
       continue;
@@ -60,13 +72,18 @@ std::vector<std::pair<KernelTensorPtr, size_t>> MemUseAnalyzer::GetDeviceKernelT
       continue;
     }
     auto next_user_idx = user_lists.front();
-    while (next_user_idx <= idx) {
+    while (next_user_idx <= idx || (next_user_idx <= max_invalid_idx && next_user_idx >= min_invalid_idx)) {
+      if (next_user_idx <= max_invalid_idx && next_user_idx >= min_invalid_idx) {
+        MS_LOG(ERROR) << "Skip idx: " << next_user_idx << " , max_invalid_idx: " << max_invalid_idx
+                      << " , min_invalid_idx: " << min_invalid_idx;
+      }
       user_lists.pop();
       next_user_idx = user_lists.empty() ? SIZE_MAX : user_lists.front();
     }
+
     MS_LOG(ERROR) << "Kernel tensor info: " << new_kernel_tensor << " , next user idx: " << next_user_idx;
     kernel_users_info.emplace_back(new_kernel_tensor, next_user_idx);
-    if (need_pop_user) {
+    if (need_pop_user && !user_lists.empty()) {
       user_lists.pop();
     }
   }
@@ -129,15 +146,121 @@ void MemUseAnalyzer::RefreshInputKernelTensors(KernelRunner *kernel_actor) {
   }
 }
 
+void MemUseAnalyzer::MarkGraphIndex(const std::vector<KernelRunnerPtr> &kernel_actors) {
+  std::vector<ConditionSwitchInfoPtr> switch_index;
+  std::vector<KernelRunnerPtr> false_branch_kernels;
+  std::vector<KernelRunnerPtr> true_branch_kernels;
+  kernel_actors_.reserve(kernel_actors.size());
+  for (size_t i = 0; i < kernel_actors.size(); ++i) {
+    const auto &kernel_actor = kernel_actors[i];
+    auto &cnode = kernel_actor->kernel();
+    MS_LOG(ERROR) << "Idx: " << i << " , cnode: " << cnode->DebugString();
+    // Not in control flow node
+    if (switch_index.empty()) {
+      if (!IsPrimitiveCNode(cnode, prim::kPrimConditionSwitch)) {
+        kernel_actors_.emplace_back(kernel_actor);
+      } else {
+        // The first control flow entrance
+        auto kernel_actor_ptr = kernel_actor.get();
+        const auto &switch_actor = dynamic_cast<ConditionSwitchRunner *>(kernel_actor_ptr);
+        auto cur_switch_info =
+          std::make_shared<ConditionSwitchInfo>(kernel_actor, &(switch_actor->GetBranchFlag().get()[True]));
+        switch_info_map_[kernel_actor_ptr] = cur_switch_info;
+        switch_index.push_back(cur_switch_info);
+        kernel_actors_.emplace_back(kernel_actor);
+      }
+      continue;
+    }
+
+    // ConditionGather, process the whole control flow
+    if (IsPrimitiveCNode(cnode, prim::kPrimConditionGather)) {
+      auto lastest_switch_info = switch_index.back();
+      std::vector<KernelRunnerPtr> switch_kernel_actors;
+      auto cur_condition_switch_kernel = lastest_switch_info->kernel_actor_ptr;
+      auto true_branch_size = lastest_switch_info->true_branch_node_nums;
+      if (true_branch_size > true_branch_kernels.size()) {
+        MS_LOG(EXCEPTION) << "Invalid true branch node num: " << true_branch_size << " , "
+                          << lastest_switch_info->true_branch_node_nums;
+      } else {
+        switch_kernel_actors.insert(switch_kernel_actors.end(), true_branch_kernels.end() - true_branch_size,
+                                    true_branch_kernels.end());
+        true_branch_kernels.resize(true_branch_kernels.size() - true_branch_size);
+      }
+      auto false_branch_size = lastest_switch_info->false_branch_node_nums;
+      if (false_branch_size > false_branch_kernels.size()) {
+        MS_LOG(EXCEPTION) << "Invalid true branch false num: " << false_branch_size << " , "
+                          << lastest_switch_info->false_branch_node_nums;
+      } else {
+        switch_kernel_actors.insert(switch_kernel_actors.end(), false_branch_kernels.end() - false_branch_size,
+                                    false_branch_kernels.end());
+        false_branch_kernels.resize(false_branch_kernels.size() - false_branch_size);
+      }
+      MS_LOG(ERROR) << "Switch scope: " << cur_condition_switch_kernel << " , true_branch: " << true_branch_size
+                    << " , false: " << false_branch_size;
+      switch_kernel_actors.emplace_back(kernel_actor);
+      switch_index.pop_back();
+
+      // Single control flow, just append to the kernel_actors_
+      if (switch_index.empty()) {
+        kernel_actors_.insert(kernel_actors_.end(), switch_kernel_actors.begin(), switch_kernel_actors.end());
+      } else {
+        auto outter_switch_info = switch_index.back();
+        bool is_true_branch = cur_condition_switch_kernel->GetEnablePtr() == outter_switch_info->true_branch_enable_ptr;
+        if (is_true_branch) {
+          true_branch_kernels.insert(true_branch_kernels.end(), switch_kernel_actors.begin(),
+                                     switch_kernel_actors.end());
+          outter_switch_info->true_branch_node_nums += switch_kernel_actors.size();
+        } else {
+          false_branch_kernels.insert(false_branch_kernels.end(), switch_kernel_actors.begin(),
+                                      switch_kernel_actors.end());
+          outter_switch_info->false_branch_node_nums += switch_kernel_actors.size();
+        }
+      }
+      continue;
+    }
+
+    auto lastest_switch_info = switch_index.back();
+    if (lastest_switch_info->true_branch_enable_ptr == kernel_actor->GetEnablePtr()) {
+      true_branch_kernels.emplace_back(kernel_actor);
+      lastest_switch_info->true_branch_node_nums++;
+    } else {
+      lastest_switch_info->false_branch_node_nums++;
+      false_branch_kernels.emplace_back(kernel_actor);
+    }
+
+    // Nested control flow scene
+    if (IsPrimitiveCNode(cnode, prim::kPrimConditionSwitch)) {
+      auto kernel_actor_ptr = kernel_actor.get();
+      const auto &switch_actor = dynamic_cast<ConditionSwitchRunner *>(kernel_actor_ptr);
+      auto cur_switch_info =
+        std::make_shared<ConditionSwitchInfo>(kernel_actor, &(switch_actor->GetBranchFlag().get()[True]));
+      switch_info_map_[kernel_actor_ptr] = cur_switch_info;
+      switch_index.push_back(cur_switch_info);
+    }
+  }
+}
+
 void MemUseAnalyzer::InitGraphInfo(SuperKernelActor *super_actor, const device::DeviceContext *device_context) {
   const auto &kernel_actors = super_actor->kernel_actors();
   super_kernel_actor_ = super_actor;
+  MarkGraphIndex(kernel_actors);
+  std::queue<size_t> conditionswitch_idxs;
   // TODO: init not include param and const value, need consider param
-  for (size_t i = 0; i < kernel_actors.size(); ++i) {
-    const auto &kernel_actor = kernel_actors[i];
+  for (size_t i = 0; i < kernel_actors_.size(); ++i) {
+    const auto &kernel_actor = kernel_actors_[i];
     MS_EXCEPTION_IF_NULL(kernel_actor);
-    kernel_actor_idx_map_[kernel_actor.get()] = i;
-    MS_LOG(ERROR) << "Process kernel, idx: " << i << " , " << kernel_actor->kernel()->DebugString();
+    auto kernel_actor_ptr = kernel_actor.get();
+    kernel_actor_idx_map_[kernel_actor_ptr] = i;
+    auto &cnode = kernel_actor->kernel();
+    MS_LOG(ERROR) << "Process kernel, idx: " << i << " , " << cnode->DebugString();
+    if (IsPrimitiveCNode(cnode, prim::kPrimConditionSwitch)) {
+      auto &cur_switch_info = switch_info_map_[kernel_actor_ptr];
+      cur_switch_info->cur_idx = i;
+      cur_switch_info->RefreshNodeIdx();
+      conditionswitch_idxs.push(i);
+      MS_LOG(ERROR) << "Cur_switch: " << cur_switch_info->ToString();
+    }
+    // Process input kernel tensors, add user idx
     for (const auto &real_input : kernel_actor->input_kernel_tensors()) {
       if (real_input == nullptr) {
         continue;
@@ -151,6 +274,7 @@ void MemUseAnalyzer::InitGraphInfo(SuperKernelActor *super_actor, const device::
         iter->second.emplace(i);
       }
     }
+    // Process output kernel tensors, mark kernel tensor
     for (const auto &real_output : kernel_actor->output_kernel_tensors()) {
       MS_EXCEPTION_IF_NULL(real_output);
       kernel_tensor_info_[real_output] = {};
@@ -165,6 +289,8 @@ void MemUseAnalyzer::InitGraphInfo(SuperKernelActor *super_actor, const device::
   std::string max_mem_size_str = common::GetEnv("MS_DEV_REMOTE_MEM_SLIDE_MAX_SIZE");
   int max_mem_size = max_mem_size_str.empty() ? kMaxMemSize : std::stoi(max_mem_size_str);
   MemCountedCache::GetInstance().SetMaxMemSize(max_mem_size);
+  MemCountedCache::GetInstance().SetConditionSwitchIdxs(conditionswitch_idxs);
+  old_horizon_ = MemCountedCache::GetInstance().GetHorizon();
   MS_LOG(ERROR) << "Finish init graph info: " << kernel_actors.size()
                 << " , copy out stream id: " << copy_out_stream_id_ << " , copy in stream id: " << copy_in_stream_id_;
 
@@ -220,6 +346,29 @@ void MemUseAnalyzer::LaunchTaskAfter(KernelRunner *kernel_actor, const device::D
   MS_LOG(ERROR) << "Start launch task after: " << cnode->DebugString();
   auto stream_id = kernel_actor->get_stream();
   auto idx = kernel_actor_idx_map_[kernel_actor];
+
+  if (IsPrimitiveCNode(cnode, prim::kPrimConditionSwitch)) {
+    auto &cur_switch_info = switch_info_map_[kernel_actor];
+    bool is_true_branch = *kernel_actors_[cur_switch_info->start_true_idx]->GetEnablePtr();
+    MS_LOG(ERROR) << "Kernel cnode: " << cnode->DebugString() << " , " << is_true_branch;
+    latest_switch_infos_.emplace_back(cur_switch_info);
+    cur_switch_info->is_true_branch = is_true_branch;
+  } else if (IsPrimitiveCNode(cnode, prim::kPrimConditionGather)) {
+    latest_switch_infos_.pop_back();
+    MemCountedCache::GetInstance().SetHorizon(old_horizon_);
+  }
+
+  if (!latest_switch_infos_.empty()) {
+    auto latest_switch_info = latest_switch_infos_.back();
+    auto horizon_refresh_idx =
+      std::max(latest_switch_info->start_true_idx, latest_switch_info->end_true_idx - old_horizon_ + 1);
+    if (idx == horizon_refresh_idx) {
+      MemCountedCache::GetInstance().SetHorizon(old_horizon_ + latest_switch_info->false_branch_node_nums);
+      MS_LOG(ERROR) << "Refresh idx: " << horizon_refresh_idx
+                    << " , new: " << old_horizon_ + latest_switch_info->false_branch_node_nums;
+    }
+  }
+
   const auto &kernel_users_info = GetKernelTensorUserInfo(idx, kernel_actor, true, true);
   const auto &kernel_tensors_pair =
     MemCountedCache::GetInstance().ProcessOutput(device_context, stream_id, idx, kernel_users_info);
@@ -252,6 +401,9 @@ void MemUseAnalyzer::ClearGraphInfo(const device::DeviceContext *device_context)
   copyed_tensors_original_map_.clear();
   kernel_actor_idx_map_.clear();
   output_kernel_tensors_.clear();
+  kernel_actors_.clear();
+  switch_info_map_.clear();
+  latest_switch_infos_.clear();
 }
 }  // namespace runtime
 }  // namespace mindspore

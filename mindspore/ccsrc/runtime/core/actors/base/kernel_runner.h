@@ -155,6 +155,8 @@ class KernelRunner {
 
   bool HighPerfMode();
 
+  bool *GetEnablePtr() const { return is_enable_; }
+
  protected:
   virtual void Init();
   void SendRecorderInfo(OpContext<KernelTensor> *const context) const;

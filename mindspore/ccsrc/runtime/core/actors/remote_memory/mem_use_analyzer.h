@@ -22,7 +22,6 @@
 
 #include "runtime/core/actors/base/kernel_runner.h"
 #include "runtime/core/actors/base/super_kernel_actor.h"
-#include "runtime/core/actors/remote_memory/mem_counted_cache.h"
 #include "runtime/core/actors/remote_memory/remote_mem_utils.h"
 
 namespace mindspore {
@@ -56,6 +55,8 @@ class MemUseAnalyzer {
  private:
   MemUseAnalyzer() {};
 
+  void MarkGraphIndex(const std::vector<KernelRunnerPtr> &kernel_actors);
+
   std::vector<std::pair<KernelTensorPtr, size_t>> GetKernelTensorUserInfo(size_t idx, KernelRunner *kernel_actor,
                                                                           bool need_output = false,
                                                                           bool need_pop_user = true);
@@ -76,6 +77,12 @@ class MemUseAnalyzer {
   size_t copy_out_stream_id_;
   size_t copy_in_stream_id_;
   size_t max_idx_;
+
+  // ConditionSwitch info
+  std::unordered_map<KernelRunner *, ConditionSwitchInfoPtr> switch_info_map_;
+  std::vector<ConditionSwitchInfoPtr> latest_switch_infos_;
+  std::vector<KernelRunnerPtr> kernel_actors_;
+  size_t old_horizon_;
 };
 
 }  // namespace runtime

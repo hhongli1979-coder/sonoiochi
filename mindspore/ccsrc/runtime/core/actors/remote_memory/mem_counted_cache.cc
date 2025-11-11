@@ -25,15 +25,29 @@
 namespace mindspore {
 namespace runtime {
 
+namespace {
 void PrintCache(std::set<TensorInfo> &cache) {
   for (const auto &cc : cache) {
     MS_LOG(ERROR) << cc.kernel_tensor << " " << cc.status << " " << cc.next_use_idx;
   }
 }
+}  // namespace
 
 void MemCountedCache::SetCopyStreamId(size_t copy_out_stream_id, size_t copy_in_stream_id) {
   to_host_stream_ = copy_out_stream_id;
   to_device_stream_ = copy_in_stream_id;
+}
+
+size_t MemCountedCache::GetActualHorizon(size_t cur_idx) {
+  if (cur_idx + horizon_ <= next_conditionswitch_idx_ || conditionswitch_idxs_.empty()) {
+    return horizon_;
+  }
+  if (cur_idx > next_conditionswitch_idx_) {
+    next_conditionswitch_idx_ = conditionswitch_idxs_.front();
+    conditionswitch_idxs_.pop();
+    return GetActualHorizon(cur_idx);
+  }
+  return next_conditionswitch_idx_ - cur_idx;
 }
 
 TensorInfoList MemCountedCache::GetCanOffloadTensorInfo(size_t first_offload_idx) {
@@ -422,12 +436,8 @@ KernelTensorPtrPairList MemCountedCache::ProcessOutput(
 
   // clear
   cur_inputs_.clear();
-
-  std::string horizon_str = common::GetEnv("MS_DEV_REMOTE_MEM_SLIDE_HORIZON");
-  size_t horizon = 1;
-  if (!horizon_str.empty()) {
-    horizon = std::stoi(horizon_str);
-  }
+  size_t horizon = GetActualHorizon(idx);
+  MS_LOG(ERROR) << "Cur idx: " << idx << " , horizon: " << horizon;
 
   size_t total_load_size = 0;
   for (auto it = host_cache_.begin(); it != host_cache_.end(); ++it) {

@@ -63,6 +63,15 @@ class MemCountedCache {
 
   void SetMaxMemSize(size_t max_mem) { max_mem_ = max_mem * kGBToByte; }
 
+  void SetHorizon(size_t horizon) { horizon_ = horizon; }
+
+  size_t GetHorizon() { return horizon_; }
+
+  void SetConditionSwitchIdxs(const std::queue<size_t> &conditionswitch_idxs) {
+    conditionswitch_idxs_ = conditionswitch_idxs;
+    next_conditionswitch_idx_ = conditionswitch_idxs_.front();
+  }
+
   // Check if all inputs in device, if not, insert Wait Events
   // Args:
   //  idx: Current execution index
@@ -98,7 +107,14 @@ class MemCountedCache {
   }
 
  private:
-  MemCountedCache() {}
+  MemCountedCache() {
+    std::string horizon_str = common::GetEnv("MS_DEV_REMOTE_MEM_SLIDE_HORIZON");
+    if (!horizon_str.empty()) {
+      horizon_ = std::stoi(horizon_str);
+    } else {
+      horizon_ = 1;
+    }
+  }
   std::pair<size_t, size_t> GetAvailableMemSize();
 
   void CleanExpiredDeviceTensors(size_t current_idx);
@@ -118,6 +134,7 @@ class MemCountedCache {
   size_t GetDeviceAvailableMemSize();
   size_t GetUsedMemSize();
   size_t EmptyDeviceMemCache();
+  size_t GetActualHorizon(size_t cur_idx);
   TensorInfoList GetCanOffloadTensorInfo(size_t first_offload_idx);
 
   size_t max_mem_;
@@ -129,6 +146,11 @@ class MemCountedCache {
   std::set<TensorInfo> host_cache_;
 
   std::vector<KernelTensorPtr> cur_inputs_;
+
+  // Handle condition switch
+  size_t horizon_;
+  size_t next_conditionswitch_idx_ = SIZE_MAX;
+  std::queue<size_t> conditionswitch_idxs_;
 };
 
 }  // namespace runtime

@@ -42,7 +42,7 @@ def test_remote_slide1():
 
 
 # Control flow
-def test_remote_slide2():
+def test_remote_slide2_1():
     @ms.jit
     def func(x, a):
         y = 2 * x
@@ -51,6 +51,11 @@ def test_remote_slide2():
         w = x
         if a > 0:
             w = x * x
+            b = w + z
+            t = x + b
+        else:
+            w = x + 2
+            t = x + z
         m = x - 2
         n = y + 5
         q = y - 1
@@ -60,6 +65,65 @@ def test_remote_slide2():
     x = Tensor(np.ones([90, 90, 200, 300]), ms.float32)
     out = func(x, Tensor(2))
     print(out)
+
+
+def test_remote_slide2_2():
+    @ms.jit
+    def func(x, a, flag):
+        y = 2 * x
+        z = y + y
+        t = x + x
+        w = x
+        if a > 0:
+            w = x * x
+            if flag:
+                b = w + z
+                t = x + b
+            else:
+                b = w - z
+                t = x - b
+        else:
+            w = x + 2
+            t = x + z
+        m = x - 2
+        n = y + 5
+        q = y - 1
+        v = z + w + n + m + q + t
+        return v
+
+    x = Tensor(np.ones([90, 90, 200, 300]), ms.float32)
+    out = func(x, Tensor(2), Tensor(True))
+    print(out)
+
+
+def test_remote_slide2_3():
+    @ms.jit
+    def func(x, a, flag):
+        y = 2 * x
+        z = y + y
+        t = x + x
+        w = x
+        if a > 0:
+            w = x * x
+            t = x + z
+        else:
+            w = x + 2
+            if flag:
+                b = w + z
+                t = x + b
+            else:
+                b = w - z
+                t = x - b
+        m = x - 2
+        n = y + 5
+        q = y - 1
+        v = z + w + n + m + q + t
+        return v
+
+    x = Tensor(np.ones([90, 90, 200, 300]), ms.float32)
+    out = func(x, Tensor(2), Tensor(True))
+    print(out)
+
 
 
 # MakeTuple
