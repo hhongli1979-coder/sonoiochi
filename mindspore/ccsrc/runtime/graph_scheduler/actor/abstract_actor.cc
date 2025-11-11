@@ -57,16 +57,7 @@ void AbstractActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<
 
   auto is_run = CheckRunningCondition(context);
   MS_LOG(DEBUG) << "Actor(" << GetAID().Name() << ") receive the input op data and check running condition:" << is_run
-                << ", sequential num:" << sequential_num << ", the input data:" << input_data->data_
-                << " input index:" << input_data->index_ << ", size:" << input_data->data_->GetSize()
-                << " ptr:" << input_data->data_->GetMutablePtr()
-                << ", origin ref count:" << input_data->data_->original_ref_count()
-                << ", current ref count:" << input_data->data_->ref_count()
-                << ", dynamic ref count:" << input_data->data_->dynamic_ref_count()
-                << ", new ref count:" << input_data->data_->new_ref_count() << ", flag:" << input_data->data_->flag()
-                << " user data:" << input_data->data_->user_data()
-                << " from memory pool:" << input_data->data_->from_mem_pool()
-                << " device type:" << input_data->data_->GetDeviceType();
+                << ", sequential num:" << sequential_num << ", the input data:" << input_data->data_->PrintInfo();
   if (is_run) {
     Run(context);
   }
@@ -147,6 +138,7 @@ void AbstractActor::FetchInputByTensorStore(
         ", device type:" + std::to_string(static_cast<int>(device_contexts_[0]->GetDeviceType()));
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
+    // MS_LOG(WARNING) << "Actor(" << GetAID().Name() << ") tensorstore:" << device_tensor->PrintInfo();
     if ((*input_device_tensors)[device_tensor_store_key.first] != device_tensor) {
       (*input_device_tensors)[device_tensor_store_key.first] = device_tensor;
       (*memory_free_tensors)[device_tensor_store_key.first] = device_tensor;
@@ -169,6 +161,7 @@ void AbstractActor::FetchParameterByTensorStore(
   for (const auto &parameter_index : parameter_indexs_) {
     auto device_tensor = FetchParameter(parameter_index.second, context, device_contexts_[0], GetAID());
     MS_EXCEPTION_IF_NULL(device_tensor);
+    // MS_LOG(WARNING) << "device_tensor " << device_tensor->PrintInfo();
     if ((*input_device_tensors)[parameter_index.first] != device_tensor) {
       (*input_device_tensors)[parameter_index.first] = device_tensor;
       (*memory_free_tensors)[parameter_index.first] = device_tensor;

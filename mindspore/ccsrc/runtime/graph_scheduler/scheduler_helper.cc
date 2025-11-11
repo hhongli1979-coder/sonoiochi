@@ -129,6 +129,9 @@ void SetHeteInfoForParamDeviceAddress(const AnfNodePtr &anf_node, const DeviceTe
   const auto &kernel_tensor = device_tensor->kernel_tensor();
   MS_EXCEPTION_IF_NULL(kernel_tensor);
   if (device_str == kToCpu) {
+    // MS_LOG(WARNING) << "ld_log: scheduler_helper.cc::SetHeteInfoForParamDeviceAddress branch device_str == kToCpu";
+    // MS_LOG(WARNING) << "ld_log: scheduler_helper.cc::SetHeteInfoForParamDeviceAddress branch device_str == kToCpu, kernel_tensor = " << kernel_tensor.get();
+    // MS_LOG(WARNING) << "ld_log: scheduler_helper.cc::SetHeteInfoForParamDeviceAddress branch device_str == kToCpu, parameter = " << parameter->name();
     kernel_tensor->set_heterogeneous_info(std::make_shared<kernel::HeterogeneousInfo>());
     kernel_tensor->heterogeneous_info()->need_alloc_hete_res_ = kernel::NeedAllocateHeteRes::NeedHostMem;
   } else if (device_str == kToDisk) {

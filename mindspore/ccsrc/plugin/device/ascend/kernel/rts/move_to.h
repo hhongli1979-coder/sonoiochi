@@ -40,6 +40,8 @@ class MoveTo : public RtKernel {
 
  protected:
   // Init
+  std::string name_;
+  std::string debug_;
   bool GetToFromValue(const ValuePtr &value);
   bool GetToValue(const AnfNodePtr &anf_node, size_t to_input_index);
   bool GetBlockingValue(const AnfNodePtr &anf_node, size_t block_input_index);

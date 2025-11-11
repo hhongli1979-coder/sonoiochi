@@ -333,6 +333,8 @@ void ControlActor::FetchInput(OpContext<DeviceTensor> *const context) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
     MS_EXCEPTION_IF_NULL(device_tensors[0]);
+    // MS_LOG(WARNING) << "device_tensors[0]: " << device_tensors[0]->PrintInfo() << ", aid " << GetAID().Name()
+    //                 << ", key: " << device_tensor_store_key.second->DebugString();
     input_device_tensors_[device_tensor_store_key.first] = device_tensors[0].get();
   }
 

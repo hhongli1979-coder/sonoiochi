@@ -55,6 +55,9 @@ bool IsDataTakenOverByMemOffload(const DeviceContext *device_context, const Devi
   if (device_context->GetDeviceType() == device::DeviceType::kCPU || device_tensor->GetSize() == 0) {
     return false;
   }
+  if (device_tensor->GetSize() == 0) {
+    return false;
+  }
   const auto &hete_info = device_tensor->kernel_tensor()->heterogeneous_info();
   if (hete_info != nullptr && hete_info->need_alloc_hete_res_ != kernel::NeedAllocateHeteRes::NoNeedHeteRes) {
     return true;
@@ -1372,6 +1375,13 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
   auto host_tensor_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
   // Use the device address of host tensor to set device tensor.
   bool is_need_sync = IsNeedSync(tensor, &is_sub_data_);
+  // MS_LOG(WARNING) << "PrepareDataForWeightNode " << front_node->fullname_with_scope();
+  // if (host_tensor_address != nullptr) {
+  //     MS_LOG(WARNING) << "host tensor address: " << host_tensor_address->PrintInfo();
+  // }
+  // if (device_tensor != nullptr) {
+  //     MS_LOG(WARNING) << "device_tensor: " << device_tensor->PrintInfo();
+  // }
   if (host_tensor_address != device_tensor) {
     if (host_tensor_address == nullptr) {
       if (device_tensor->GetDeviceType() != device_context->GetDeviceType()) {
@@ -1420,10 +1430,20 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
         host_tensor_address = device_tensor;
         tensor->set_device_address(device_tensor);
       } else {
+        MS_LOG(WARNING) << "replace device tensor by host device address";
         (void)address_modified_input_nodes_.insert(backend_node.get());
         host_tensor_address->set_flag(device_tensor->flag());
         DeviceAddressUtils::UpdateDeviceAddressHostInfoByNode(host_tensor_address, backend_node, 0);
         AnfAlgo::SetOutputAddr(host_tensor_address, 0, backend_node.get());
+        const auto hete_info = device_tensor->kernel_tensor()->heterogeneous_info();
+        if (hete_info != nullptr && hete_info->need_alloc_hete_res_ != kernel::NeedAllocateHeteRes::NoNeedHeteRes) {
+            MS_LOG(WARNING) << "set hete info for " << host_tensor_address->PrintInfo() << ", need_alloc_hete_res_: " << hete_info->need_alloc_hete_res_;
+            host_tensor_address->kernel_tensor()->set_heterogeneous_info(std::make_shared<kernel::HeterogeneousInfo>());
+            *(host_tensor_address->kernel_tensor()->heterogeneous_info()) = *hete_info;
+            tensor->data_sync();
+            is_need_sync = true;
+            tensor->set_device_address(nullptr);
+        }
       }
     }
   }
@@ -1469,6 +1489,7 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
   for (size_t i = 0; i < control_node_parameters.size(); ++i) {
     auto &front_parameter = control_node_parameters[i].first;
     MS_EXCEPTION_IF_NULL(front_parameter);
+    // MS_LOG(WARNING) << "PrepareDeviceTensorStoreForControlNode " << front_parameter->fullname_with_scope();
     if (!control_node_parser->IsRootGraphPersistentDeviceTensor(front_parameter)) {
       continue;
     }
@@ -1494,11 +1515,18 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
     MS_EXCEPTION_IF_NULL(device_tensors[0]);
     auto host_tensor_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
     if ((device_tensors[0] == host_tensor_address) || (device_tensors[0]->IsPtrValid())) {
+      // MS_LOG(WARNING) << "(device_tensors[0] == host_tensor_address) || (device_tensors[0]->IsPtrValid()) continue, parameter: " << front_parameter->fullname_with_scope();
       continue;
     }
 
     auto node = (device_tensors[0]->GetNodeIndex()).first;
     MS_EXCEPTION_IF_NULL(node);
+    // if (host_tensor_address != nullptr) {
+    //   MS_LOG(WARNING) << "host tensor address: " << host_tensor_address->PrintInfo();
+    // }
+    // if (device_tensors[0] != nullptr) {
+    //     MS_LOG(WARNING) << "device_tensor: " << device_tensors[0]->PrintInfo();
+    // }
     MS_LOG(INFO) << "Prepare device data for weight node by root graph parameter:"
                  << front_parameter->fullname_with_scope() << ", backend node:" << node->DebugString()
                  << ", device type:" << device_tensors[0]->GetDeviceType();
@@ -1515,6 +1543,17 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
       }
       host_tensor_address->SetNodeIndex(node, 0);
       UpdateRefCount(host_tensor_address.get(), true);
+      const auto hete_info = device_tensors[0]->kernel_tensor()->heterogeneous_info();
+      if (hete_info != nullptr && hete_info->need_alloc_hete_res_ != kernel::NeedAllocateHeteRes::NoNeedHeteRes) {
+        MS_LOG(WARNING) << "set hete info for " << host_tensor_address->PrintInfo() << ", need_alloc_hete_res_: " << hete_info->need_alloc_hete_res_;
+        auto real_used_hete_info = std::make_shared<kernel::HeterogeneousInfo>();
+        MS_EXCEPTION_IF_NULL(real_used_hete_info);
+        *real_used_hete_info = *hete_info;
+        // tensor->data_sync();
+        tensor->set_device_address(nullptr);
+        real_used_hete_info->host_ptr_ = tensor->data_c();
+        host_tensor_address->kernel_tensor()->set_heterogeneous_info(real_used_hete_info);
+      }
       DeviceTensorStore::GetInstance().Remove(front_parameter.get());
       DeviceTensorStore::GetInstance().Insert(front_parameter.get(), host_tensor_address);
     }
