@@ -71,12 +71,12 @@ class BACKEND_COMMON_EXPORT AllToAllUnifyMindIR : public PatternProcessPass {
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
 
  private:
+  const CNodePtr CreateTransposeNode(const KernelGraphPtr &graph, const AnfNodePtr &input_node, ShapeVector shape,
+                                     ShapeVector dims) const;
   const CNodePtr CreateReshapeNode(const FuncGraphPtr &, const AnfNodePtr &, const ShapeVector &) const;
   CNodePtr CreateSplitNode(const KernelGraphPtr &graph, const CNodePtr &all_to_all, const AnfNodePtr &input_node,
                            int64_t split_count, int64_t split_dim) const;
   CNodePtr CreateSplitNodeWithSplitDim(const KernelGraphPtr &graph, const CNodePtr &all_to_all) const;
-  CNodePtr CreateSplitNodeWithDim0(const KernelGraphPtr &graph, const CNodePtr &all_to_all,
-                                   const CNodePtr &input_node) const;
   CNodePtr CreateAlltoAllVNode(const KernelGraphPtr &graph, const CNodePtr &all_to_all, const CNodePtr &split) const;
   CNodePtr CreateAllToAllNode(const KernelGraphPtr &graph, const CNodePtr &all_to_all,
                               const AnfNodePtr &all_to_all_input) const;
@@ -84,10 +84,9 @@ class BACKEND_COMMON_EXPORT AllToAllUnifyMindIR : public PatternProcessPass {
                             int64_t split_count, int64_t concat_dim) const;
   CNodePtr CreateConcatNodeWithConcatDim(const KernelGraphPtr &graph, const CNodePtr &all_to_all,
                                          const CNodePtr &input_node) const;
-  CNodePtr CreateConcatNodeWithDim0(const KernelGraphPtr &graph, const CNodePtr &all_to_all,
-                                    const CNodePtr &input_node) const;
   std::vector<std::string> MustExistPrimitiveName() const override;
 };
 }  // namespace opt
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_MINDIR_ALL_TO_ALL_UNIFY_MINDIR_H_
+
