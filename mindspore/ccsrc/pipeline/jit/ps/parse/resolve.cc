@@ -378,6 +378,7 @@ AnfNodePtr Resolver::ConvertObjectToNode(const AnfNodePtr &origin_node, const py
   AnfNodePtr output = NewValueNode(convert_result);
   if (IsPrimitive(output, prim::kPrimTraceGraph)) {
     auto func_obj = std::make_shared<InterpretedObject>(obj);
+    MS_LOG(ERROR) << "[simple debug] obj: " << py::str(obj);
     origin_cnode->add_input(NewValueNode(func_obj));
   }
   if (convert_result->isa<ValueDictionary>()) {
@@ -607,6 +608,7 @@ AnfNodePtr Resolver::ResolveSymbol(const FuncGraphManagerPtr &manager, const Nam
     auto cell_obj = name_space->module_obj();
     if (py::isinstance<Cell>(cell_obj)) {
       auto cell_interpteted = std::make_shared<InterpretedObject>(cell_obj);
+      MS_LOG(ERROR) << "[simple debug] cell_obj: " << py::str(cell_obj);
       auto cnode = dyn_cast<CNode>(node);
       MS_EXCEPTION_IF_NULL(cnode);
       cnode->add_input(NewValueNode(cell_interpteted));
@@ -897,7 +899,7 @@ AnfNodePtr ResolveInterpretedObjectOfSetAttr(const AnfNodePtr &target_node, cons
   auto symbol_obj = GetSymbolObject(name_space, symbol, target_node);
   auto interpreted_obj = std::make_shared<InterpretedObject>(symbol_obj);
   MS_EXCEPTION_IF_NULL(interpreted_obj);
-  MS_LOG(DEBUG) << "Created a interpreted object: " << interpreted_obj->ToString();
+  MS_LOG(ERROR) << "[simple debug] Created a interpreted object: " << interpreted_obj->ToString();
   const auto &resolve_node = ConvertInterpretedObjForResolve(target_node, interpreted_obj, target_node->func_graph());
 
   AnfNodePtrList inputs = {NewValueNode(prim::kPrimSetAttr), resolve_node, attr_node, value_node};

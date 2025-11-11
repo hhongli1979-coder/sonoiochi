@@ -2061,6 +2061,7 @@ AnfNodePtr Parser::MakeGetAttrWithInterpret(const std::string &obj_name, const s
   }
   AnfNodePtr ret_node = nullptr;
   const auto &interpreted_obj = std::make_shared<InterpretedObject>(getattr_obj);
+  MS_LOG(ERROR) << "[simple debug] obj_name: " << obj_name << "   getattr_obj: " << py::str(getattr_obj);
   AnfNodePtr value_node = NewValueNode(interpreted_obj);
   auto prev_setattr_fg = setattr_node->func_graph();
   MS_EXCEPTION_IF_NULL(prev_setattr_fg);
@@ -4008,6 +4009,8 @@ void Parser::MakeSetAttrNode(const FunctionBlockPtr &block, const AnfNodePtr &ta
     auto attr_map = mindspore::HashMap<std::string, AnfNodePtr>();
     (void)attr_map.emplace(std::make_pair(attr_str, setattr_node));
     (void)setattr_nodes_map_.emplace(std::make_pair(target_id_str, attr_map));
+    MS_LOG(ERROR) << "target_id_str: " << target_id_str << ", attr_str: " << attr_str
+                  << ", setattr_node: " << setattr_node->DebugString(3);
   } else {
     // If found setattr node before, set it as new setattr node's input.
     auto iter_attr = iter->second.find(attr_str);
@@ -4058,6 +4061,7 @@ void Parser::HandleAssignClassMember(const FunctionBlockPtr &block, const py::ob
     target_id_str = id_obj.cast<std::string>();
     if (ast()->target_type() == PARSE_TARGET_OBJECT_INSTANCE && target_id_str == "self") {
       const auto &interpreted_obj = std::make_shared<InterpretedObject>(ast()->obj());
+      MS_LOG(ERROR) << "[simple debug] ast()->obj(): " << py::str(ast()->obj()) << "    target: " << py::str(target);
       target_node = NewValueNode(interpreted_obj);
     } else {
       py::object setattr_obj;
@@ -4072,6 +4076,7 @@ void Parser::HandleAssignClassMember(const FunctionBlockPtr &block, const py::ob
       // convert target node in setattr to convert getattr after it later.
       if (!py::isinstance<py::none>(setattr_obj)) {
         const auto &interpreted_obj = std::make_shared<InterpretedObject>(setattr_obj);
+        MS_LOG(ERROR) << "[simple debug] setattr_obj: " << py::str(setattr_obj) << "    target: " << py::str(target);
         target_node = NewValueNode(interpreted_obj);
       } else {
         target_node = ParseExprNode(block, target_obj);
@@ -4280,6 +4285,7 @@ AnfNodePtr Parser::MakeInterpretNode(const FunctionBlockPtr &block, const AnfNod
 
   // Prepare global parameters.
   PyObjectWrapperPtr interpreted_global_dict = std::make_shared<InterpretedObject>(block->global_py_params());
+  MS_LOG(ERROR) << "[simple debug] block->global_py_params(): " << py::repr(block->global_py_params());
   auto global_dict_node = NewValueNode(interpreted_global_dict);
   // Prepare local parameters. Select the needed local parameters for script.
   auto [keys, values] = block->local_py_params();
@@ -4306,6 +4312,7 @@ AnfNodePtr Parser::MakeInterpretNode(const FunctionBlockPtr &block, const AnfNod
   if (keys.find(self_text) == keys.end() && new_script_text.find(self_text) != std::string::npos) {
     py::object self_namespace = ast()->CallParseModFunction(PYTHON_MOD_GET_MEMBER_NAMESPACE_SYMBOL, ast()->obj());
     auto self_value = std::make_shared<InterpretedObject>(self_namespace);
+    MS_LOG(ERROR) << "[simple debug] self_namespace: " << py::str(self_namespace);
     (void)filter_keys.emplace_back(NewValueNode(MakeValue(self_text)));
     (void)filter_values.emplace_back(NewValueNode(self_value));
   }
