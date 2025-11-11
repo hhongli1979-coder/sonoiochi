@@ -46,6 +46,8 @@ struct TensorInfo {
   }
 };
 
+using TensorInfoList = std::vector<TensorInfo>;
+
 class MemCountedCache {
  public:
   MemCountedCache(const MemCountedCache &) = delete;
@@ -110,14 +112,13 @@ class MemCountedCache {
   std::vector<size_t> GetOverHorizonDeviceSize(size_t idx, size_t horizon);
   std::vector<size_t> GetInHorizonHostSize(size_t idx, size_t horizon);
 
-  // KernelTensorPtrPairList Offload(size_t first_offloadable_idx, size_t need_size, size_t min_offload_size, size_t
-  // stream_id, const device::DeviceContext *device_context);
   KernelTensorPtrPairList Offload(size_t first_offloadable_idx, size_t need_size, size_t stream_id,
                                   const device::DeviceContext *device_context);
   size_t GetIdleMemSize();
   size_t GetDeviceAvailableMemSize();
   size_t GetUsedMemSize();
   size_t EmptyDeviceMemCache();
+  TensorInfoList GetCanOffloadTensorInfo(size_t first_offload_idx);
 
   size_t max_mem_;
 
