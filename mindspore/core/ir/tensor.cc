@@ -46,7 +46,7 @@ class TensorSubData : public TensorData {
   TensorSubData(const BaseTensorPtr &data_owner, size_t offset, size_t data_size, size_t ndim)
       : data_owner_(data_owner), data_offset_(offset), data_size_(data_size), ndim_(ndim) {}
 
-  ~TensorSubData() override = default;
+  ~TensorSubData() override { MS_LOG(WARNING) << "tensor destroy: " << this << ", host ptr: " << data(); }
 
   ssize_t size() const override { return static_cast<ssize_t>(data_size_); }
 
@@ -240,6 +240,8 @@ Tensor::Tensor(TypeId origin_data_type, const ShapeVector &shape, size_t compres
 }
 
 Tensor::~Tensor() {
+  MS_LOG(WARNING) << "tensor destroy, " << this << ", tensor data: " << data_ptr().get()
+                  << ", host ptr: " << data_ptr()->data();
   try {
     UnPinMemory();
     pin_mem_register_ = nullptr;

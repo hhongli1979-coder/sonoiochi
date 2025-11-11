@@ -408,6 +408,7 @@ class TensorDataImpl : public TensorData {
  public:
   explicit TensorDataImpl(const ShapeVector &shape) : ndim_(shape.size()), data_size_(SizeOf(shape)) {}
   ~TensorDataImpl() override {
+    MS_LOG(WARNING) << "tensor destroy: " << this << ", host ptr: " << data_.get();
     try {
       RemoveOffloadFile();
     } catch (const std::exception &e) {
@@ -452,8 +453,9 @@ class TensorDataImpl : public TensorData {
       MS_LOG(WARNING) << "Try to alloca a large memory, size is:" << data_size_ * sizeof(T);
     }
     // Lazy allocation.
+    MS_LOG(WARNING) << "data lazy allocate start";
     data_ = std::make_unique<T[]>(data_size_);
-
+    MS_LOG(WARNING) << "data lazy allocate end";
     // Load data from file
     if (!file_path_.empty()) {
       auto fs = mindspore::system::Env::GetFileSystem();
