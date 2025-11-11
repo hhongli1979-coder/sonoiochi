@@ -162,6 +162,7 @@ class TensorData {
   ~TensorData() { DeleteDataPtr(); }
 
   void DeleteDataPtr() noexcept {
+    MS_LOG(WARNING) << "ld_log: delete tensor data " << this->data_ptr_;
 #ifndef OFFLINE_DBG_MODE
     this->tensor_ptr_ = nullptr;
     this->data_ptr_ = nullptr;

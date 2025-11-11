@@ -49,6 +49,8 @@
 #include "utils/tensor_construct_utils.h"
 #include "frontend/parallel/parallel_node_check.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_i.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
@@ -62,6 +64,8 @@
 
 namespace mindspore {
 namespace parallel {
+constexpr char kSharedParamMirrorNode[] = "shared_param_mirror_node";
+
 static AbstractBasePtr GetRealAbstract(const AnfNodePtr &node) {
   if (IsPrimitiveCNode(node, prim::kPrimDepend)) {
     auto &input = node->cast<CNodePtr>()->input(1);
@@ -122,8 +126,7 @@ void PipelineInterleave::CreateSendReceiveGroup() {
   MS_EXCEPTION_IF_NULL(g_device_manager);
   auto rank_list = g_device_manager->GetDeviceListBetweenStage();
   if (rank_list.size() == g_device_manager->DeviceNum()) {
-    group_ = {g_device_manager->world_group(), g_device_manager->world_group(), g_device_manager->world_group(),
-              g_device_manager->world_group()};
+    group_ = g_device_manager->world_group();
     return;
   }
   auto dev_list = g_device_manager->CreateDeviceListByRankList(rank_list);
@@ -132,28 +135,7 @@ void PipelineInterleave::CreateSendReceiveGroup() {
   if (g_device_manager->CreateGroup(forward_send_group_name, dev_list, &forward_send_group) != SUCCESS) {
     MS_LOG(EXCEPTION) << "Create forward Send communication group failed, the rank list is: " << rank_list;
   }
-  group_.emplace_back(forward_send_group_name);
-
-  Group backward_send_group;
-  auto backward_send_group_name = forward_send_group.name() + BACKWARD;
-  if (g_device_manager->CreateGroup(backward_send_group_name, dev_list, &backward_send_group) != SUCCESS) {
-    MS_LOG(EXCEPTION) << "Create backward Send communication group failed, the rank list is: " << rank_list;
-  }
-  group_.emplace_back(backward_send_group_name);
-
-  Group forward_recv_group;
-  auto forward_recv_group_name = forward_send_group.name() + RECEIVE;
-  if (g_device_manager->CreateGroup(forward_recv_group_name, dev_list, &forward_recv_group) != SUCCESS) {
-    MS_LOG(EXCEPTION) << "Create forward Receive communication group failed, the rank list is: " << rank_list;
-  }
-  group_.emplace_back(forward_recv_group_name);
-
-  Group backward_recv_group;
-  auto backward_recv_group_name = forward_recv_group_name + BACKWARD;
-  if (g_device_manager->CreateGroup(backward_recv_group_name, dev_list, &backward_recv_group) != SUCCESS) {
-    MS_LOG(EXCEPTION) << "Create backward Receive communication group failed, the rank list is: " << rank_list;
-  }
-  group_.emplace_back(backward_recv_group_name);
+  group_ = forward_send_group_name;
 }
 
 ValuePtr PipelineInterleave::SetMicroBatch(const AnfNodePtr &node, int64_t micro_size, size_t batch_axis) const {
@@ -213,6 +195,10 @@ void PipelineInterleave::Init() {
       MS_LOG(EXCEPTION) << "Get rank id failed.";
     }
     global_rank_ = UintToInt(rank_id);
+  }
+  auto scheduler = parallel::ParallelContext::GetInstance()->pipeline_scheduler();
+  if (scheduler == ZBV) {
+    is_v_shape_ = true;
   }
   int64_t device_num = 0;
   auto stage_num = parallel::ParallelContext::GetInstance()->pipeline_stage_split_num();
@@ -402,7 +388,11 @@ void PipelineInterleave::Coloring() {
         auto node_users = manager_->node_users()[node];
         for (auto &user_pair : node_users) {
           auto user_node = user_pair.first->cast<CNodePtr>();
-          user_node->set_user_data<NodeStageInfo>(std::make_shared<NodeStageInfo>(graph->stage()));
+          auto stage_info = std::make_shared<NodeStageInfo>(graph->stage());
+          if (graph->segment() != -1 && is_v_shape_) {
+            stage_info->set_chunk(graph->segment());
+          }
+          user_node->set_user_data<NodeStageInfo>(stage_info);
           auto user_node_graph = user_node->func_graph();
           if (graph->stage() == stage_ && user_node_graph->stage() == -1) {
             user_node_graph->set_stage(graph->stage());
@@ -458,6 +448,9 @@ void PipelineInterleave::BroadCastColoring() {
           need_coloring = true;
           user_node->AddPrimalAttr(CHUNK, MakeValue(chunk));
           user_node->AddPrimalAttr(STAGE, MakeValue(stage));
+          continue;
+        }
+        if (is_v_shape_) {
           continue;
         }
         auto user_node_stage = user_stage_info->stage();
@@ -573,8 +566,8 @@ void PipelineInterleave::InsertSendReceiveForParameter(const AnfNodePtr &param, 
   }
   Attr attr_tag = std::make_pair(SR_TAG, MakeValue(0));
   Attr attr_rank = std::make_pair(DEST_RANK, MakeValue(dst_stage));
-  Attr attr_group = std::make_pair(GROUP, MakeValue(group_[0]));
-  Attr attr_group_back = std::make_pair(GROUP_BACK, MakeValue(group_[1]));
+  Attr attr_group = std::make_pair(GROUP, MakeValue(group_));
+  Attr attr_group_back = std::make_pair(GROUP_BACK, MakeValue(group_));
   OperatorAttrs attrs = {attr_tag, attr_rank, attr_group, attr_group_back};
   auto send_op = CreateOpInstance(attrs, SEND, SEND);
   auto send_node = NewValueNode(send_op);
@@ -781,18 +774,18 @@ static AnfNodePtr CreateTupleZeroTensor(const FuncGraphPtr &graph, const AnfNode
 }
 
 void PipelineInterleave::InsertSendReceive(const AnfNodePtr &node, const AnfNodePtr &user_node, int64_t order,
-                                           int64_t index) {
+                                           int64_t index, bool is_v_shape) {
   auto node_stage_info = node->user_data<NodeStageInfo>();
   auto user_node_stage_info = user_node->user_data<NodeStageInfo>();
   auto node_stage = node_stage_info->stage();
   auto user_stage = user_node_stage_info->stage();
   Attr attr_tag = std::make_pair(SR_TAG, MakeValue(0));
   Attr attr_rank = std::make_pair(DEST_RANK, MakeValue(user_stage));
-  Attr attr_group = std::make_pair(GROUP, MakeValue(group_[0]));
-  Attr attr_group_back = std::make_pair(GROUP_BACK, MakeValue(group_[1]));
+  Attr attr_group = std::make_pair(GROUP, MakeValue(group_));
+  Attr attr_group_back = std::make_pair(GROUP_BACK, MakeValue(group_));
   if (node_stage > user_stage) {
-    attr_group = std::make_pair(GROUP, MakeValue(group_[INDEX_TWO]));
-    attr_group_back = std::make_pair(GROUP_BACK, MakeValue(group_[INDEX_THREE]));
+    attr_group = std::make_pair(GROUP, MakeValue(group_));
+    attr_group_back = std::make_pair(GROUP_BACK, MakeValue(group_));
   }
   OperatorAttrs attrs = {attr_tag, attr_rank, attr_group, attr_group_back};
   auto send_op = CreateOpInstance(attrs, SEND, SEND);
@@ -805,6 +798,7 @@ void PipelineInterleave::InsertSendReceive(const AnfNodePtr &node, const AnfNode
   send->AddPrimalAttr(CHUNK, MakeValue(node_stage_info->chunk()));
   send->AddPrimalAttr(STAGE, MakeValue(node_stage_info->stage()));
   send->AddPrimalAttr(ORDER, MakeValue(order));
+  send->AddPrimalAttr(V_SHAPE, MakeValue(is_v_shape));
 
   attr_rank = std::make_pair(SRC_RANK, MakeValue(node_stage));
   auto shape_type_pair = GetShapeType(node, {1}, 0);
@@ -825,6 +819,7 @@ void PipelineInterleave::InsertSendReceive(const AnfNodePtr &node, const AnfNode
   recv->AddPrimalAttr(CHUNK, MakeValue(user_node_stage_info->chunk()));
   recv->AddPrimalAttr(STAGE, MakeValue(user_node_stage_info->stage()));
   recv->AddPrimalAttr(ORDER, MakeValue(order));
+  recv->AddPrimalAttr(V_SHAPE, MakeValue(is_v_shape));
   auto micro = user_node->cast<CNodePtr>()->GetPrimalAttr(MICRO);
   if (micro != nullptr) {
     recv->AddPrimalAttr(MICRO, micro);
@@ -853,6 +848,16 @@ void PipelineInterleave::CutBorderForNode(const FuncGraphPtr &graph, const AnfNo
     if (!micro) {
       MS_LOG(INFO) << "Can't find micro_batch information, use micro(0)";
       micro = MakeValue(int64_t(0));
+    }
+    auto stage_num = ParallelContext::GetInstance()->pipeline_stage_split_num();
+    auto node_chunk = stage_info->chunk();
+    auto user_node_chunk = user_stage_info->chunk();
+    if (is_v_shape_ && node_chunk < user_node_chunk) {
+      if (stage_ == stage_num - 1) {
+        InsertSendReceive(node, user_node, *order, user_pair.second, true);
+      }
+      (*order) += 1;
+      continue;
     }
     if (node_stage != user_node_stage) {
       InsertSendReceive(node, user_node, *order, user_pair.second);
@@ -995,6 +1000,15 @@ void PipelineInterleave::CutBorder() {
   std::reverse(all_nodes.begin(), all_nodes.end());
   int64_t order = 0;
   for (auto &node : all_nodes) {
+    if (is_v_shape_ &&
+        (IsPrimitiveCNode(node, prim::kPrimMatMul) || (IsPrimitiveCNode(node, prim::kPrimBatchMatMul)))) {
+      const auto &cnode = node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      const auto &the_4th_input = cnode->input(kIndex4);
+      const auto &trans_b = GetValueNode(the_4th_input);
+      bool is_trans_b = GetValue<bool>(trans_b);
+      cnode->AddPrimalAttr(FORWARD_TRANSPOSE_B, MakeValue(is_trans_b));
+    }
     auto stage_info = node->user_data<NodeStageInfo>();
     if (!node->isa<CNode>() || stage_info == nullptr || stage_info->stage() == -1 ||
         IsPrimitiveCNode(node, prim::kPrimUpdateState)) {
@@ -1135,6 +1149,24 @@ AnfNodePtr PipelinePostProcess::GenNewNodeFromOld(const AnfNodePtr &node, const 
   return new_node;
 }
 
+AnfNodePtr PipelinePostProcess::GenNewParamRecv(const AnfNodePtr &new_recv, const ParameterPtr &param) {
+  AnfNodePtr new_node = new_recv;
+  auto param_users = GetOutputNodesWithFilter(param, [&](auto anode) {
+    return IsPrimitiveCNode(anode, prim::kPrimLoad) || IsPrimitiveCNode(anode, prim::kPrimCast);
+  });
+  for (const auto &param_user : param_users) {
+    if (!IsPrimitiveCNode(param_user.first, prim::kPrimMicroStepAllGather)) {
+      continue;
+    }
+    (void)manager_->SetEdge(param_user.first, kIndex1, new_recv);
+    new_node = param_user.first;
+    if (param->has_user_data(kSharedParamMirrorNode)) {
+      new_node = param->user_data<AnfNode>(kSharedParamMirrorNode);
+    }
+  }
+  return new_node;
+}
+
 std::vector<AnfNodePtr> PipelinePostProcess::GenerateMainGraphSend(const std::vector<AnfNodePtr> &nodes,
                                                                    const AnfNodePtr &node, const ValuePtr &micro,
                                                                    const ValuePtr &index) {
@@ -1187,6 +1219,9 @@ AnfNodePtr PipelinePostProcess::GenerateMainGraphRecv(const AnfNodePtr &fg_node,
       if (recv_param_info != nullptr) {
         recv_param_info->set_is_pipeline_shared_param(true);
       }
+      if (NeededHandleShardParam()) {
+        new_recv = GenNewParamRecv(new_recv, param_node);
+      }
     }
   } else {
     auto index = cuser->GetPrimalAttr(INDEX);
@@ -1209,6 +1244,10 @@ AnfNodePtr PipelinePostProcess::GenerateMainGraphRecv(const AnfNodePtr &fg_node,
 void PipelinePostProcess::Init(const std::vector<AnfNodePtr> &nodes) {
   shared_cell_ = nullptr;
   shared_cell_users_.clear();
+  auto scheduler = parallel::ParallelContext::GetInstance()->pipeline_scheduler();
+  if (scheduler == ZBV) {
+    is_v_shape_ = true;
+  }
   for (auto &node : nodes) {
     if ((IsPrimitiveCNode(node, prim::kPrimSend) || IsPrimitiveCNode(node, prim::kPrimReceive)) &&
         shared_cell_ == nullptr) {
@@ -1301,6 +1340,9 @@ std::vector<AnfNodePtr> PipelinePostProcess::PartitionChunkGraph(const FuncGraph
   std::vector<AnfNodePtr> temp;
   std::vector<AnfNodePtr> recvs;
   std::vector<AnfNodePtr> sends;
+  if (is_v_shape_) {
+    RemoveMonadNode(fg, chunk);
+  }
   GetSendsRecvs(fg, chunk, &recvs, &sends, &temp);
   AnfNodePtr out;
   if (!temp.empty()) {
@@ -1348,10 +1390,7 @@ std::vector<AnfNodePtr> PipelinePostProcess::PartitionChunkGraph(const FuncGraph
     auto index = cusr->GetPrimalAttr(INDEX);
     auto temp_sends = GenerateMainGraphSend(sends, new_usr, micro, index);
     if (temp_sends.empty()) {
-      if (stage_ != stage_num_ - 1) {
-        MS_LOG_WITH_NODE(EXCEPTION, new_usr) << "Some wrong with PipelineParallel.";
-      }
-      manager_->Replace(usr, new_usr);
+      (void)manager_->Replace(usr, new_usr);
     }
     main_graph_sends.insert(main_graph_sends.end(), temp_sends.begin(), temp_sends.end());
     for (auto &recv : recvs) {
@@ -1371,27 +1410,113 @@ std::vector<AnfNodePtr> PipelinePostProcess::PartitionChunkGraph(const FuncGraph
   return main_graph_sends;
 }
 
+std::vector<AnfNodePtr> PipelinePostProcess::PartitionVShapeChunkGraph(const std::vector<AnfNodePtr> &sends) {
+  auto all_nodes = DeepScopedGraphSearch(main_graph_->get_return());
+  auto node_users_map = manager_->node_users();
+  for (const auto &node : all_nodes) {
+    if (!IsPrimitiveCNode(node, prim::kPrimReceive)) {
+      continue;
+    }
+    auto recv_c = node->cast<CNodePtr>();
+    auto is_v_shape = GetValue<bool>(recv_c->GetPrimalAttr(V_SHAPE));
+    if (!is_v_shape) {
+      continue;
+    }
+    auto recv_tag = GetValue<int64_t>(recv_c->GetPrimalAttr(ORDER));
+    for (const auto &send : sends) {
+      auto send_c = send->cast<CNodePtr>();
+      auto send_tag = GetValue<int64_t>(send_c->GetPrimalAttr(ORDER));
+      if (recv_tag != send_tag) {
+        continue;
+      }
+      auto node_users = node_users_map.at(node);
+      for (const auto &node_user : node_users) {
+        manager_->SetEdge(node_user.first, node_user.second, send_c->input(1));
+      }
+      break;
+    }
+  }
+
+  std::vector<AnfNodePtr> out_input = {NewValueNode(prim::kPrimMakeTuple)};
+  for (const auto &send : sends) {
+    auto send_c = send->cast<CNodePtr>();
+    auto is_v_shape = GetValue<bool>(send_c->GetPrimalAttr(V_SHAPE));
+    if (is_v_shape) {
+      continue;
+    }
+    out_input.emplace_back(send);
+  }
+  return out_input;
+}
+
+void PipelinePostProcess::MoveSharedParamMirrorOutCall(const std::vector<AnfNodePtr> &all_nodes) {
+  for (const auto &node : all_nodes) {
+    if (!IsPrimitiveCNode(node, prim::kPrimReceive)) {
+      continue;
+    }
+    auto crecv = node->cast<CNodePtr>();
+    if (!crecv->HasPrimalAttr(PIPELINE_PARAM)) {
+      continue;
+    }
+    auto param_node = crecv->user_data<AnfNode>(INPUT_PARAM);
+    MS_EXCEPTION_IF_NULL(param_node);
+    auto param = param_node->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(param);
+
+    auto accu_parameter = FindGradAccuParameter(root_->parameters(), param->name());
+    if (!accu_parameter) {
+      continue;
+    }
+    auto accu_param_users = manager_->node_users()[accu_parameter];
+    CNodePtr mirror_micro_node = nullptr;
+    for (const auto &accu_param_user : accu_param_users) {
+      if (!IsPrimitiveCNode(accu_param_user.first, prim::kPrimMirrorMicroStep)) {
+        continue;
+      }
+      mirror_micro_node = accu_param_user.first->cast<CNodePtr>();
+    }
+    if (mirror_micro_node) {
+      auto new_mirror_node = MoveSingeMirrorOutCallFunc(mirror_micro_node);
+      MS_EXCEPTION_IF_NULL(new_mirror_node);
+      MS_EXCEPTION_IF_NULL(new_mirror_node->cast<CNodePtr>());
+      new_mirror_node->cast<CNodePtr>()->AddAttr(kPipelineSendSharedParam, MakeValue(true));
+      param->set_user_data(kSharedParamMirrorNode, new_mirror_node);
+    }
+  }
+}
+
 void PipelinePostProcess::GraphPartition(const std::vector<AnfNodePtr> &all_nodes) {
   LabelInterleaveIndex();
+  if (NeededHandleShardParam()) {
+    MoveSharedParamMirrorOutCall(all_nodes);
+  }
   std::vector<AnfNodePtr> send_ops;
+  auto no_need_clone_stage = is_v_shape_ ? 0 : stage_num_ - 1;
   for (size_t i = 0; i < LongToSize(chunk_num_); ++i) {
     auto chunk_fg = shared_cell_;
-    if (stage_ != stage_num_ - 1 || i != LongToSize(chunk_num_ - 1)) {
+    if (stage_ != no_need_clone_stage || i != LongToSize(chunk_num_ - 1)) {
       chunk_fg = BasicClone(shared_cell_);
       chunk_fg->set_flag(FUNC_GRAPH_FLAG_CELL_REUSE, true);
       manager_->AddFuncGraph(chunk_fg);
     }
+    chunk_fg->set_attr(CHUNK, MakeValue(i));
     auto sends = PartitionChunkGraph(chunk_fg, i);
     send_ops.insert(send_ops.begin(), sends.begin(), sends.end());
   }
   auto make_tuple = CreateMakeTupleNode(main_graph_, send_ops);
   auto outputs = GetZeroOutputs(main_graph_);
-  if (stage_ == stage_num_ - 1) {
+  if (stage_ == no_need_clone_stage) {
     outputs = main_graph_->output();
   }
   std::vector<AnfNodePtr> out = {NewValueNode(prim::kPrimDepend), outputs, make_tuple};
   auto out_node = main_graph_->NewCNode(out);
   (void)manager_->Replace(main_graph_->output(), out_node);
+  if (is_v_shape_) {
+    auto out_input = PartitionVShapeChunkGraph(send_ops);
+    if (out_input.size() > 1) {
+      make_tuple->set_inputs(out_input);
+    }
+  }
 }
 
 void PipelinePostProcess::HandleSendParam() {
@@ -1412,6 +1537,17 @@ void PipelinePostProcess::HandleSendParam() {
     }
     auto param_ptr = param->cast<ParameterPtr>();
     MS_EXCEPTION_IF_NULL(param_ptr);
+    if (NeededHandleShardParam()) {
+      auto base_shape = param_ptr->Shape();
+      auto shape_ptr = dyn_cast<abstract::Shape>(base_shape);
+      auto slice_shape = shape_ptr->shape();
+      auto prim = GetCNodePrimitive(cnode);
+      auto value = MakeValue(slice_shape);
+      prim->set_attr(SHAPE, value);
+      param_ptr->set_user_data(kPipelineSendSharedParam, std::make_shared<bool>(true));
+      continue;
+    }
+
     auto accu_parameter = FindGradAccuParameter(parameters, param_ptr->name());
     if (!accu_parameter) {
       continue;
@@ -1446,6 +1582,38 @@ void PipelinePostProcess::HandleSendParam() {
 void PipelinePostProcess::ElimGraphStage() {
   for (auto &fg : manager_->func_graphs()) {
     fg->set_stage(-1);
+  }
+}
+
+void PipelinePostProcess::RemoveMonadNode(const FuncGraphPtr &fg, int64_t chunk) {
+  auto all_nodes = DeepScopedGraphSearch(fg->get_return());
+  auto node_users_map = manager_->node_users();
+  for (auto &node : all_nodes) {
+    if (!IsPrimitiveCNode(node, prim::kPrimUpdateState)) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    auto abs = cnode->abstract();
+    MS_EXCEPTION_IF_NULL(abs);
+    auto stage_info = cnode->user_data<NodeStageInfo>();
+    if (stage_info == nullptr) {
+      continue;
+    }
+    auto stage = stage_info->stage();
+    auto cur_chunk = stage_info->chunk();
+    if ((stage != stage_ && stage != -1) || cur_chunk != chunk) {
+      auto node_users = node_users_map[node];
+      for (auto &user_node : node_users) {
+        auto monad_node = NewValueNode(kUMonad);
+        monad_node->set_abstract(kUMonad->ToAbstract());
+        if (abs->isa<abstract::AbstractIOMonad>()) {
+          monad_node = NewValueNode(kIOMonad);
+          monad_node->set_abstract(kIOMonad->ToAbstract());
+        }
+        (void)manager_->SetEdge(user_node.first, user_node.second, monad_node);
+      }
+    }
   }
 }
 

@@ -329,6 +329,7 @@ BaseTensor &BaseTensor::AssignValue(const BaseTensor &tensor) {
     sync_status_ = tensor.sync_status_;
     version_ = tensor.version_;
     MS_EXCEPTION_IF_NULL(data_);
+    MS_LOG(WARNING) << "Assign " << &tensor << " to " << this;
     if (data_->is_sub_data()) {
       // If tensor data is sub data, we should keep data
       // memory address unchange and copy data to it.

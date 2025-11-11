@@ -129,6 +129,9 @@ void SetHeteInfoForParamDeviceAddress(const AnfNodePtr &anf_node, const DeviceTe
   const auto &kernel_tensor = device_tensor->kernel_tensor();
   MS_EXCEPTION_IF_NULL(kernel_tensor);
   if (device_str == kToCpu) {
+    MS_LOG(WARNING) << "ld_log: scheduler_helper.cc::SetHeteInfoForParamDeviceAddress branch device_str == kToCpu";
+    MS_LOG(WARNING) << "ld_log: scheduler_helper.cc::SetHeteInfoForParamDeviceAddress branch device_str == kToCpu, kernel_tensor = " << kernel_tensor.get();
+    MS_LOG(WARNING) << "ld_log: scheduler_helper.cc::SetHeteInfoForParamDeviceAddress branch device_str == kToCpu, parameter = " << parameter->name();
     kernel_tensor->set_heterogeneous_info(std::make_shared<kernel::HeterogeneousInfo>());
     kernel_tensor->heterogeneous_info()->need_alloc_hete_res_ = kernel::NeedAllocateHeteRes::NeedHostMem;
   } else if (device_str == kToDisk) {
@@ -240,6 +243,15 @@ void SchedulerHelper::AddDeviceTensorStore(const AnfNodePtr &anf_node, const Dev
       MS_EXCEPTION_IF_NULL(graph_parameter_store);
       auto outer_idx = graph_parameter_store->GetFrontNodeToIndex(anf_node.get());
       graph_parameter_store->Push(outer_idx, 0, device_tensor, device_tensor->GetDeviceType(), SIZE_MAX);
+      const auto &parameter_device = common::AnfAlgo::GetParameterDeviceStr(anf_node);
+      if (!parameter_device.empty()) {
+        if (parameter_device != kToCpu) {
+          MS_LOG(EXCEPTION) << "Device of parameter is supposed to be \"CPU\" if it is set, but got "
+                            << parameter_device;
+          }
+        graph_parameter_store->SetOffloaded(outer_idx, 0, true);
+        MS_LOG(WARNING) << "Offloaded parameter:" << real_node->fullname_with_scope() << ", outer idx: " << outer_idx;
+      }
       MS_LOG(DEBUG) << "Add graph parameter store:" << device_tensor << " for node:" << anf_node.get()->DebugString()
                     << " node addr:" << anf_node.get() << " device type:" << device_tensor->GetDeviceType()
                     << ", outer idx:" << outer_idx;

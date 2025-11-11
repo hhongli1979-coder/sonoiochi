@@ -44,6 +44,7 @@
 #include "include/common/utils/parallel_context.h"
 #include "utils/ms_context.h"
 #include "frontend/ir/primitive_py.h"
+#include "frontend/ir/tensor_py.h"
 #include "common/kernel_build_info.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
@@ -70,6 +71,7 @@ using abstract::AbstractTuple;
 
 namespace {
 constexpr size_t kNopNodeRealInputIndex = 1;
+constexpr int64_t kAll2AllSize = 262144;
 using complex64 = std::complex<float>;
 using complex128 = std::complex<double>;
 
@@ -267,6 +269,32 @@ bool IsNodeDynamicShape(const AnfNodePtr &node) {
     return true;
   }
   return in_dynamic || out_dynamic;
+}
+
+bool IsNeededOverlapCommA2a(const CNodePtr &cnode, const std::string &pp_1f1b_value) {
+  bool is_target = false;
+  if (pp_1f1b_value.find("AlltoAllVC") != std::string::npos) {
+    is_target = is_target || IsPrimitiveCNode(cnode, prim::kPrimAlltoAllVC);
+  } else if (pp_1f1b_value.find("AlltoAllV") != std::string::npos) {
+    is_target = is_target || IsPrimitiveCNode(cnode, prim::kPrimAlltoAllV);
+  }
+  std::string pp_1f1b_value_rm_all2allv;
+  size_t pos = 0;
+  size_t start = 0;
+  const std::string a2av = "AlltoAllV";
+  while ((pos = pp_1f1b_value.find("AlltoAllV", start)) != std::string::npos) {
+    pp_1f1b_value_rm_all2allv.append(pp_1f1b_value, start, pos - start);
+    start = pos + a2av.length();
+  }
+  pp_1f1b_value_rm_all2allv.append(pp_1f1b_value, start, pp_1f1b_value.size());
+  if (pp_1f1b_value_rm_all2allv.find("AlltoAll") != std::string::npos) {
+    is_target =
+      is_target || IsPrimitiveCNode(cnode, prim::kPrimAlltoAll) || IsPrimitiveCNode(cnode, prim::kPrimAllToAll);
+  }
+  if (pp_1f1b_value.find("AllReduce") != std::string::npos) {
+    is_target = is_target || IsPrimitiveCNode(cnode, prim::kPrimAllReduce);
+  }
+  return is_target;
 }
 }  // namespace
 
@@ -1263,11 +1291,30 @@ bool AnfAlgo::IsInplaceNode(const mindspore::AnfNodePtr &kernel, const string &t
 }
 
 bool AnfAlgo::IsCommunicationOp(const std::string &prim_name) {
-  static const std::set<std::string> kCommunicationOpNames = {
-    kAllReduceOpName,       kAllGatherOpName,       kBroadcastOpName, kReduceScatterOpName,     kSendOpName,
-    kReceiveOpName,         kAlltoAllOpName,        kAllToAllOpName,  kAllToAllvOpName,         kMuxReceiveOpName,
-    kMuxSendOpName,         kReduceOpName,          kBarrierOpName,   kCollectiveScatterOpName, kCollectiveGatherOpName,
-    kMatMulAllReduceOpName, kBatchISendIRecvOpName, kAlltoAllVOpName, kAlltoAllVGEOpName};
+  static const std::set<std::string> kCommunicationOpNames = {kAllReduceOpName,
+                                                              kAllGatherOpName,
+                                                              kBroadcastOpName,
+                                                              kReduceScatterOpName,
+                                                              kSendOpName,
+                                                              kReceiveOpName,
+                                                              kAlltoAllOpName,
+                                                              kAllToAllOpName,
+                                                              kAllToAllvOpName,
+                                                              kMuxReceiveOpName,
+                                                              kMuxSendOpName,
+                                                              kReduceOpName,
+                                                              kBarrierOpName,
+                                                              kCollectiveScatterOpName,
+                                                              kCollectiveGatherOpName,
+                                                              kMatMulAllReduceOpName,
+                                                              kBatchISendIRecvOpName,
+                                                              kAlltoAllVOpName,
+                                                              kAlltoAllVGEOpName,
+                                                              kAlltoAllVCOpName,
+                                                              kAllGatherVOpName,
+                                                              kReduceScatterVOpName,
+                                                              kAllGatherMatmulOpName,
+                                                              kMatmulReduceScatterOpName};
   return (kCommunicationOpNames.find(prim_name) != kCommunicationOpNames.end());
 }
 
@@ -1824,16 +1871,23 @@ bool AnfAlgo::IsNodeOutputDynamicShape(const AnfNodePtr &node) {
 }
 
 std::string AnfAlgo::GetMoveToDstStr(const AnfNodePtr &node) {
-  constexpr size_t kToInputIdx = 2;
+  size_t dst_input_idx = kIndex0;
   MS_EXCEPTION_IF_NULL(node);
-  if (!node->isa<CNode>() || !IsPrimitiveCNode(node, prim::kPrimMoveTo)) {
+  if (!node->isa<CNode>()) {
+    return "";
+  }
+  if (IsPrimitiveCNode(node, prim::kPrimMoveTo)) {
+    dst_input_idx = kIndex2;
+  } else if (IsPrimitiveCNode(node, prim::kPrimMoveAssign)) {
+    dst_input_idx = kIndex3;
+  } else {
     return "";
   }
   const auto cnode = node->cast<CNodePtr>();
   if (cnode == nullptr) {
     return "";
   }
-  const auto &kernel_with_index = common::AnfAlgo::VisitKernelWithReturnType(cnode->input(kToInputIdx), 0, true);
+  const auto &kernel_with_index = common::AnfAlgo::VisitKernelWithReturnType(cnode->input(dst_input_idx), 0, true);
   const auto &to_input = kernel_with_index.first;
   if (to_input == nullptr || !to_input->isa<ValueNode>()) {
     MS_LOG(INFO) << "The second input of MoveTo is not a ValueNode.";
@@ -1865,6 +1919,28 @@ std::string AnfAlgo::GetGraphSplitGroup(const AnfNodePtr &node) {
   return HasNodeAttr(kAttrGraphSplitGroup, node->cast<CNodePtr>())
            ? GetNodeAttr<std::string>(node->cast<CNodePtr>(), kAttrGraphSplitGroup)
            : "DefaultGroup";
+}
+
+std::string AnfAlgo::GetParameterDeviceStr(const mindspore::AnfNodePtr &node) {
+  constexpr auto kParameterDeviceUserDataName = "parameter_device";
+  if (!node->isa<Parameter>()) {
+    return "";
+  }
+  const auto &parameter = node->cast<ParameterPtr>();
+  MS_EXCEPTION_IF_NULL(parameter);
+  const auto value = parameter->default_param();
+  if (value == nullptr) {
+    return "";
+  }
+  const auto meta_tensor = value->cast_ptr<tensor::MetaTensor>();
+  if (meta_tensor == nullptr) {
+    return "";
+  }
+  const auto &user_data = meta_tensor->user_data<tensor::TensorPybind::TensorPyUserData>(kParameterDeviceUserDataName);
+  if (user_data == nullptr || !py::isinstance<py::str>(user_data->obj)) {
+    return "";
+  }
+  return py::cast<std::string>(user_data->obj);
 }
 
 void AnfAlgo::GetAllVisitedCNode(const CNodePtr &node, std::vector<AnfNodePtr> *used_kernels,
@@ -2924,6 +3000,85 @@ void AnfAlgo::InsertDepend(const AnfNodePtr &prior_node, const AnfNodePtr &post_
     depend_node->AddAttr(attr_tag, MakeValue<bool>(true));
   }
   (void)manager->SetEdge(post_node, post_node_input_index, depend_node);
+}
+
+bool AnfAlgo::IsNeededOverlapComm(const CNodePtr &cnode, const std::string &pp_1f1b_value) {
+  bool is_target = IsNeededOverlapCommA2a(cnode, pp_1f1b_value);
+  if (pp_1f1b_value.find("MorphAllGather") != std::string::npos) {
+    is_target =
+      is_target || (IsPrimitiveCNode(cnode, prim::kPrimAllGather) &&
+                    GetCNodePrimitive(cnode)->instance_name().find("parallel_optimizer") == std::string::npos &&
+                    GetCNodePrimitive(cnode)->instance_name().find("redistribution") == std::string::npos &&
+                    GetCNodePrimitive(cnode)->instance_name().find("forward_op") == std::string::npos);
+  } else if (pp_1f1b_value.find("AllGather") != std::string::npos) {
+    is_target =
+      is_target || (IsPrimitiveCNode(cnode, prim::kPrimAllGather) &&
+                    GetCNodePrimitive(cnode)->instance_name().find("parallel_optimizer") == std::string::npos);
+  }
+  if (pp_1f1b_value.find("MorphReduceScatter") != std::string::npos) {
+    is_target =
+      is_target || (IsPrimitiveCNode(cnode, prim::kPrimReduceScatter) &&
+                    GetCNodePrimitive(cnode)->instance_name().find("parallel_optimizer") == std::string::npos &&
+                    GetCNodePrimitive(cnode)->instance_name().find("redistribution") == std::string::npos &&
+                    GetCNodePrimitive(cnode)->instance_name().find("forward_op") == std::string::npos);
+  } else if (pp_1f1b_value.find("ReduceScatter") != std::string::npos) {
+    is_target =
+      is_target || (IsPrimitiveCNode(cnode, prim::kPrimReduceScatter) &&
+                    GetCNodePrimitive(cnode)->instance_name().find("parallel_optimizer") == std::string::npos);
+  }
+  return is_target;
+}
+
+AnfNodePtr AnfAlgo::GetInputNode(const AnfNodePtr &node,
+                                 std::function<std::pair<bool, size_t>(const CNodePtr &)> check_filter) {
+  std::queue<AnfNodePtr> node_queue;
+  node_queue.push(node);
+  while (!node_queue.empty()) {
+    auto end = node_queue.front();
+    node_queue.pop();
+    if (!end->isa<CNode>()) {
+      return end;
+    }
+    auto cnode_queue_end = end->cast<CNodePtr>();
+    auto check_res = check_filter(cnode_queue_end);
+    if (!check_res.first) {
+      return end;
+    }
+    node_queue.push(cnode_queue_end->input(check_res.second));
+  }
+  return node;
+}
+
+bool AnfAlgo::IsNeededShape(const CNodePtr &cnode) {
+  if (!(cnode->input(kIndex1)->abstract() && cnode->input(kIndex1)->abstract()->isa<AbstractTensor>() &&
+        cnode->input(kIndex1)->abstract()->GetShape())) {
+    return true;
+  }
+  auto a2a_shape = cnode->input(kIndex1)->abstract()->GetShape()->GetShapeVector();
+  auto a2a_size = std::accumulate(a2a_shape.begin(), a2a_shape.end(), 1, std::multiplies<int64_t>());
+  if (std::find(a2a_shape.begin(), a2a_shape.end(), -1) != a2a_shape.end()) {
+    auto input_node = GetInputNode(cnode->input(kIndex1), [&](const CNodePtr &cnode) {
+      bool filter = IsPrimitiveCNode(cnode, prim::kPrimDepend) || IsPrimitiveCNode(cnode, prim::kPrimLoad) ||
+                    IsPrimitiveCNode(cnode, prim::kPrimReshape) || IsPrimitiveCNode(cnode, prim::kPrimCast);
+      return std::make_pair(filter, 1);
+    });
+    if (!input_node->isa<CNode>()) {
+      return true;
+    }
+    auto input_cnode = input_node->cast<CNodePtr>();
+    if (input_cnode->input(kIndex1)->abstract() && input_cnode->input(kIndex1)->abstract()->isa<AbstractTensor>() &&
+        input_cnode->input(kIndex1)->abstract()->GetShape()) {
+      auto a2a_input_shape = input_cnode->input(kIndex1)->abstract()->GetShape()->GetShapeVector();
+      auto a2a_input_size =
+        std::accumulate(a2a_input_shape.begin(), a2a_input_shape.end(), 1, std::multiplies<int64_t>());
+      if (std::find(a2a_input_shape.begin(), a2a_input_shape.end(), -1) != a2a_input_shape.end()) {
+        return true;
+      }
+      return a2a_input_size >= kAll2AllSize;
+    }
+    return true;
+  }
+  return a2a_size >= kAll2AllSize;
 }
 
 bool AnfAlgo::IsMonadType(const TypeId &type_id) {

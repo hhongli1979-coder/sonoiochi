@@ -72,6 +72,9 @@ class MoveTo : public RtKernel {
 
   bool EmptyMove(const KernelTensor *dst_tensor, const KernelTensor *src_tensor, void *stream_ptr);
 
+  std::string name_;
+  std::string debug_;
+
  private:
   static std::map<std::pair<int64_t, int64_t>, MoveFunc> func_map_;
   int64_t to_{0};

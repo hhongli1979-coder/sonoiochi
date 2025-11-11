@@ -114,7 +114,7 @@ bool LoadableDeviceAddress::MoveToHost(bool async, size_t stream_id) const {
 }
 
 bool LoadableDeviceAddress::MoveToDevice(bool async, size_t stream_id) const {
-  if (status_ == DeviceAddressStatus::kInDevice) {
+  if (status_ == DeviceAddressStatus::kInDevice || GetSize() == 0) {
     return true;
   }
   const auto swap_manager = GetSwapManager();

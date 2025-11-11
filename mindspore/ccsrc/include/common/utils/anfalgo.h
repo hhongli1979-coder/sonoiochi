@@ -37,6 +37,7 @@
 #include "ir/kernel_info_dev.h"
 #include "ir/primitive.h"
 #include "mindspore/ops/op_def/array_op_name.h"
+#include "mindspore/ops/op_def/math_op_name.h"
 #include "mindspore/ops/op_def/other_op_name.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "utils/anf_utils.h"
@@ -212,6 +213,7 @@ class COMMON_EXPORT AnfAlgo {
                                    std::set<AnfNodePtr> *visited);
   static void GetAllVisitedCNode(const CNodePtr &node, std::vector<AnfNodePtr> *used_kernels,
                                  std::set<AnfNodePtr> *visited);
+  static std::string GetParameterDeviceStr(const AnfNodePtr &node);
   static std::string GetGraphSplitGroup(const AnfNodePtr &node);
   static AnfNodeIndexSet GetUpdateStateUsers(const FuncGraphManagerPtr &manager, const AnfNodePtr &node);
   // Get node real inputs, skip `MakeTuple`, `TupleGetItem`, `Depend`, `Load`, `UpdateState` etc.
@@ -339,6 +341,10 @@ class COMMON_EXPORT AnfAlgo {
                            const FuncGraphManagerPtr &manager, const FuncGraphPtr &root,
                            const std::string &attr_tag = "", const size_t post_node_input_index = 1);
 
+  static bool IsNeededOverlapComm(const CNodePtr &cnode, const std::string &pp_1f1b_value);
+  static AnfNodePtr GetInputNode(const AnfNodePtr &node,
+                                 std::function<std::pair<bool, size_t>(const CNodePtr &)> check_filter);
+  static bool IsNeededShape(const CNodePtr &cnode);
   static bool IsMonadType(const TypeId &type_id);
   // check if is GE backend
   static bool IsBackendGe();
