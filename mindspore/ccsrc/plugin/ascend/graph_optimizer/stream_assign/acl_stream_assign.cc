@@ -203,7 +203,7 @@ std::vector<std::pair<CNodePtr, size_t>> GetAllUserNode(const AnfNodePtr &node, 
       make_tuple_idx.push(idx);
     } else if (IsPrimitiveCNode(user, prim::kPrimTupleGetItem)) {
       const auto get_item_idx = common::AnfAlgo::GetTupleGetItemOutIndex(user->cast<CNodePtr>());
-      if (SizeToInt(get_item_idx) != make_tuple_idx.top()) {
+      if (make_tuple_idx.empty() || SizeToInt(get_item_idx) != make_tuple_idx.top()) {
         continue;
       }
       make_tuple_idx.pop();
