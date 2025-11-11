@@ -44,6 +44,7 @@
 #include "include/common/utils/parallel_context.h"
 #include "utils/ms_context.h"
 #include "frontend/ir/primitive_py.h"
+#include "frontend/ir/tensor_py.h"
 #include "common/kernel_build_info.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
@@ -1824,16 +1825,23 @@ bool AnfAlgo::IsNodeOutputDynamicShape(const AnfNodePtr &node) {
 }
 
 std::string AnfAlgo::GetMoveToDstStr(const AnfNodePtr &node) {
-  constexpr size_t kToInputIdx = 2;
+  size_t dst_input_idx = kIndex0;
   MS_EXCEPTION_IF_NULL(node);
-  if (!node->isa<CNode>() || !IsPrimitiveCNode(node, prim::kPrimMoveTo)) {
+  if (!node->isa<CNode>()) {
+    return "";
+  }
+  if (IsPrimitiveCNode(node, prim::kPrimMoveTo)) {
+    dst_input_idx = kIndex2;
+  } else if (IsPrimitiveCNode(node, prim::kPrimMoveAssign)) {
+    dst_input_idx = kIndex3;
+  } else {
     return "";
   }
   const auto cnode = node->cast<CNodePtr>();
   if (cnode == nullptr) {
     return "";
   }
-  const auto &kernel_with_index = common::AnfAlgo::VisitKernelWithReturnType(cnode->input(kToInputIdx), 0, true);
+  const auto &kernel_with_index = common::AnfAlgo::VisitKernelWithReturnType(cnode->input(dst_input_idx), 0, true);
   const auto &to_input = kernel_with_index.first;
   if (to_input == nullptr || !to_input->isa<ValueNode>()) {
     MS_LOG(INFO) << "The second input of MoveTo is not a ValueNode.";
@@ -1865,6 +1873,28 @@ std::string AnfAlgo::GetGraphSplitGroup(const AnfNodePtr &node) {
   return HasNodeAttr(kAttrGraphSplitGroup, node->cast<CNodePtr>())
            ? GetNodeAttr<std::string>(node->cast<CNodePtr>(), kAttrGraphSplitGroup)
            : "DefaultGroup";
+}
+
+std::string AnfAlgo::GetParameterDeviceStr(const mindspore::AnfNodePtr &node) {
+  constexpr auto kParameterDeviceUserDataName = "parameter_device";
+  if (!node->isa<Parameter>()) {
+    return "";
+  }
+  const auto &parameter = node->cast<ParameterPtr>();
+  MS_EXCEPTION_IF_NULL(parameter);
+  const auto value = parameter->default_param();
+  if (value == nullptr) {
+    return "";
+  }
+  const auto meta_tensor = value->cast_ptr<tensor::MetaTensor>();
+  if (meta_tensor == nullptr) {
+    return "";
+  }
+  const auto &user_data = meta_tensor->user_data<tensor::TensorPybind::TensorPyUserData>(kParameterDeviceUserDataName);
+  if (user_data == nullptr || !py::isinstance<py::str>(user_data->obj)) {
+    return "";
+  }
+  return py::cast<std::string>(user_data->obj);
 }
 
 void AnfAlgo::GetAllVisitedCNode(const CNodePtr &node, std::vector<AnfNodePtr> *used_kernels,

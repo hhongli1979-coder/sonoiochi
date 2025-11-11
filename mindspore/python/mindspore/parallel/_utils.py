@@ -250,6 +250,7 @@ def _slice_parameter(parameter, phase, layout):
                 parameter.sliced = True
         else:
             graph_executor = GraphExecutor_.get_instance()
+            logger.warning(f"parameter {parameter.name} init data {id(parameter)}")
             new_param = parameter.init_data(layout, set_sliced=True)
             parameter = new_param
             graph_executor.updata_param_node_default_input(phase, {parameter.name: parameter})
@@ -259,6 +260,7 @@ def _slice_parameter(parameter, phase, layout):
             if not parameter.sliced:
                 rank = get_rank()
                 new_tensor = _load_tensor_by_layout(parameter, layout, rank)
+                logger.warning(f"parameter {parameter.name} set data, new tensor: {id(new_tensor)}")
                 parameter.set_data(new_tensor, True)
     else:
         if init_param_in_compile or parameter.has_init is False:

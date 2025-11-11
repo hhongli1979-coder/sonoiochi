@@ -333,6 +333,7 @@ class Parameter(Tensor_):
             if device != "CPU":
                 raise ValueError(f"Only 'CPU' is supported for device, but got ${device}.")
             self._set_user_data("parameter_device", device)
+            # self.pin()
 
         import mindspore.ops.operations.other_ops as other_ops
         self.load = other_ops.Load()
@@ -826,7 +827,12 @@ class Parameter(Tensor_):
         if isinstance(self, Tensor):
             self.init_flag = False
             self.init = None
-            return self.assign_value(data)
+            ret =  self.assign_value(data)
+            device = self._get_user_data("parameter_device")
+            if device == "CPU":
+                logger.warning(f"Pin parameter ${self.name}")
+                self.pin()
+            return ret
         new_param = Parameter(data, self.name, self.requires_grad)
         new_param.param_info = self.param_info
         return new_param

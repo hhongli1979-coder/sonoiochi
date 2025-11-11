@@ -1038,6 +1038,10 @@ class MS_CORE_API BaseTensor : public MetaTensor {
   ///
   DeviceSyncPtr CallContiguousCallback() const;
 
+  bool pinned() const { return pinned_; }
+
+  void set_pinned(bool pinned) { pinned_ = pinned; }
+
  protected:
   bool is_forward_output_{false};
   bool used_in_bprop_graph_{true};
@@ -1053,6 +1057,7 @@ class MS_CORE_API BaseTensor : public MetaTensor {
   BaseShapePtr base_shape_ptr_{nullptr};
   inline static std::function<void(void)> lazy_callback_{nullptr};
   std::function<DeviceSyncPtr(const DeviceSyncPtr &)> contiguous_callback_{nullptr};
+  bool pinned_{false};
 };
 
 // Convert shape vector to string.

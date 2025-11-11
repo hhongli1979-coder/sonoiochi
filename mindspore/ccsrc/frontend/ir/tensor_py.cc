@@ -360,6 +360,14 @@ TensorPtr TensorPybind::MakeTensorOfNumpy(const py::array &input) {
   return std::make_shared<Tensor>(dtype, shape, tensor_data);
 }
 
+TensorPtr TensorPybind::MakePinMemoryTensor(const TensorPy &tensor) {
+  const auto &shape = tensor.GetShape();
+  const auto &dtype = tensor.GetDataType();
+  auto tensor_data = std::make_shared<tensor::PinMemoryTensorData>(shape, dtype);
+  tensor_data->copy(tensor.GetTensor()->data_c());
+  return std::make_shared<Tensor>(dtype, shape, tensor_data);
+}
+
 /// Creates a Tensor from a numpy array without copy, use persistent tensor data
 TensorPtr TensorPybind::MakePersistentDataTensorOfNumpy(const py::array &input, const py::int_ slice_num) {
   py::gil_scoped_acquire acquire;
@@ -790,6 +798,24 @@ void TensorPybind::Load(const Tensor &tensor) {
   MS_LOG(INFO) << "Tensor Load start, the tensor's device_address is : " << device_address.get()
                << ", the tensor's size is : " << device_address->GetSize();
   device_address->SyncHostToDevice(device_address->GetSize(), tensor.data_c());
+}
+
+void TensorPybind::Pin(const TensorPy &tensor) {
+  if (tensor.GetTensor()->pinned()) {
+    MS_LOG(WARNING) << "Tensor " << tensor.GetTensor().get() << " has already been pinned, skip.";
+    return;
+  }
+  tensor.GetTensor()->data_sync();
+  tensor.GetTensor()->set_device_address(nullptr);
+  const auto &shape = tensor.GetShape();
+  const auto &dtype = tensor.GetDataType();
+  auto pin_tensor_data = std::make_shared<tensor::PinMemoryTensorData>(shape, dtype);
+  MS_EXCEPTION_IF_NULL(pin_tensor_data);
+  pin_tensor_data->copy(tensor.GetTensor()->data_c());
+  MS_LOG(WARNING) << "ld_log: Copy from tensor data: " << tensor.GetTensor()->data_c() << ", tensor " << tensor.GetTensor().get();
+  tensor.GetTensor()->set_data(pin_tensor_data);
+  tensor.GetTensor()->set_pinned(true);
+  MS_LOG(WARNING) << "Tensor is pinned:" << tensor.GetTensor().get();
 }
 
 void TensorPybind::SetDeviceAddress(const BaseTensorPtr &tensor, uintptr_t addr, const ShapeVector &shape,
