@@ -1164,30 +1164,6 @@ extern PyObject *TensorPython_Storage(PyObject *self, PyObject *args, PyObject *
   HANDLE_MS_EXCEPTION_END
 }
 
-extern PyObject *TensorPython_UntypedStorage(PyObject *self, PyObject *args, PyObject *kwargs) {
-  HANDLE_MS_EXCEPTION
-  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
-  if (tensor->value.GetStorage().is_none()) {
-    auto tensorTmp = tensor->value.GetTensor();
-    runtime::Pipeline::Get().WaitForward();
-    MS_EXCEPTION_IF_NULL(tensorTmp);
-    tensorTmp->set_need_pipeline_sync(true);
-    auto device_sync = tensorTmp->device_address();
-    device::DeviceAddressPtr device_address = nullptr;
-    if (device_sync != nullptr) {
-      device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
-    } else {
-      MS_LOG(EXCEPTION) << "Current Tensor has no device!";
-    }
-    auto result = std::make_shared<StorageBase>(device_address);
-    Storage storage = Storage(result);
-    tensor->value.SetStorage(py::reinterpret_steal<py::object>(CreateStoragePyObj(storage)));
-  }
-  py::object storage_obj = tensor->value.GetStorage();
-  return storage_obj.release().ptr();
-  HANDLE_MS_EXCEPTION_END
-}
-
 extern PyObject *TensorPython_GetDataPtr(PyObject *self, PyObject *args, PyObject *kwargs) {
   HANDLE_MS_EXCEPTION
   PyObject *tensor_obj;
@@ -1634,7 +1610,7 @@ static PyMethodDef Tensor_methods[] = {
                                 Raises:
                                     RuntimeError: The storage of the tensor does not exist.
                                 )mydelimiter"},
-  {"untyped_storage", (PyCFunction)TensorPython_UntypedStorage, METH_VARARGS | METH_KEYWORDS, R"mydelimiter(
+  {"untyped_storage", (PyCFunction)TensorPython_Storage, METH_VARARGS | METH_KEYWORDS, R"mydelimiter(
                                 Returns the tensor's storage, which is dtype-agnostic.
                                 Supported on the CPU/GPU/Ascend platform.
 
