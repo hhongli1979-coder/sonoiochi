@@ -262,7 +262,7 @@ void CopyHostTensorToKernelTensor(const tensor::TensorPtr &host_tensor, const ke
   }
 
   if (IsDynamic(kernel_tensor->GetShapeVector())) {
-    kernel_tensor->device_address()->SetShapeVector(host_tensor->shape());
+    kernel_tensor->SetShapeVector(host_tensor->shape());
   }
 }
 }  // namespace
