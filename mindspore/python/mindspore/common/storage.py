@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""Storage implementation."""
+"""UntypedStorage definition"""
 
 from mindspore._c_expression import StoragePy as StoragePy_
 
