@@ -47,7 +47,6 @@ class Storage {
 };
 
 MS_CORE_API extern PyTypeObject* StoragePyClass;
-static const char* WEAK_PTR_CAPSULE_NAME = "Capsule.StorageWeakPtr";
 
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PYBIND_API_IR_TENSOR_STORAGE_STORAGE_H
