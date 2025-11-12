@@ -240,6 +240,15 @@ void UpdateNzFormatOpsList(const AnfNodePtr &node) {
       kNzFormatOpsList[op_name] = {{input_idx, {}}, {input_idx, {}}};
     }
   }
+  if (AnfUtils::GetCNodeName(node) == prim::kPrimPagedAttention->name()) {
+    auto &inputs = cnode->inputs();
+    auto mla_v_dim_node = inputs[ops::kPagedAttentionInputMlaVDimIndex + 1]->cast<ValueNodePtr>();
+    MS_EXCEPTION_IF_NULL(mla_v_dim_node);
+    auto mla_v_dim_value = GetValue<int64_t>(mla_v_dim_node->value());
+    if (mla_v_dim_value > 0) {
+      kNzFormatOpsList[prim::kPrimPagedAttention->name()] = {{{1, 2}, {}}, {{1, 2}, {}}};
+    }
+  }
 }
 }  // namespace
 
