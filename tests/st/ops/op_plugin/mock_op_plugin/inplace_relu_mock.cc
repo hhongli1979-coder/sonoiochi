@@ -24,7 +24,7 @@
 extern "C" {
 
 // Mock implementation of the inplace_relu operator.
-// Not fully implemented, only for certain test cases.
+// Test inplace op.
 int InplaceReLU(int nparam, void **params, int *ndims, int64_t **shapes, const char **dtypes, void *stream,
                 void *extra) {
   std::cout << "op_plugin mock: InplaceReLU called" << std::endl;
