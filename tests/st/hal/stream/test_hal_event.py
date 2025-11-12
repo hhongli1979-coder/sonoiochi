@@ -94,7 +94,8 @@ def test_hal_event_wait():
     assert ev2.query() is True
     assert np.allclose(ops.matmul(a, a).asnumpy(), b.asnumpy())
     assert np.allclose(ops.matmul(b, b).asnumpy(), c.asnumpy())
-
+    del ev1
+    assert ev1.query() is True
 
 @arg_mark(plat_marks=['platform_gpu', 'platform_ascend'], level_mark='level1',
           card_mark='onecard', essential_mark='essential')
