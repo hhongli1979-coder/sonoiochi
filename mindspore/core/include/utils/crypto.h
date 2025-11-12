@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,15 +17,23 @@
 #ifndef MINDSPORE_CORE_UTILS_CRYPTO_H
 #define MINDSPORE_CORE_UTILS_CRYPTO_H
 
-#include <string>
 #include <memory>
-#include "include/api/types.h"
+#include <string>
+
 #include "mindapi/base/macros.h"
 
 typedef unsigned char Byte;
 namespace mindspore {
+struct CryptoKey {
+  size_t max_key_len = 32;
+  size_t len = 0;
+  unsigned char key[32] = {0};
+  CryptoKey() : len(0) {}
+  explicit CryptoKey(const char *dec_key, size_t key_len);
+};
+
 struct CryptoInfo {
-  Key key;
+  CryptoKey key;
   std::string mode = "AES-GCM";
   size_t parallel_num = 0;
 };
