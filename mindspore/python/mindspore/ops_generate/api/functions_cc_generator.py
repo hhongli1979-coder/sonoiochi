@@ -116,6 +116,7 @@ class FunctionsGenerator(BaseGenerator):
         self.FUNCTION_VIEW_BODY_TEMPLATE = template.FUNCTION_VIEW_BODY_TEMPLATE
         self.FUNCTION_VIEW_CUSTOMIZE_BODY_TEMPLATE = template.FUNCTION_VIEW_CUSTOMIZE_BODY_TEMPLATE
         self.FUNCTION_COMM_BODY_TEMPLATE = template.FUNCTION_COMM_BODY_TEMPLATE
+        self.FUNCTION_DEVICE_DISPATCH_BODY_TEMPLATE = template.FUNCTION_DEVICE_DISPATCH_BODY_TEMPLATE
         self.pyboost_func_include_header_template = Template(
             f'#include "{K.MS_PYBOOST_BASE_PATH}/auto_generate/${{operator_name}}.h"\n'
         )
@@ -229,6 +230,15 @@ class FunctionsGenerator(BaseGenerator):
         create_op_str = self.create_aclnn_op_template.replace(class_name=op_proto.op_class.name)
         if getattr(op_proto.op_dispatch, 'internal_op_ascend') != 'None':
             create_op_str = self.create_internal_op_template.replace(class_name=op_proto.op_class.name)
+        if 'device' in input_args:
+            return self.FUNCTION_DEVICE_DISPATCH_BODY_TEMPLATE.replace(op_name=op_proto.op_name,
+                                                                       class_name=op_proto.op_class.name,
+                                                                       create_op=create_op_str,
+                                                                       input_args=input_args,
+                                                                       clone_func=clone_func_str,
+                                                                       input_args_with_type=input_args_with_type,
+                                                                       return_type=return_type_str)
+
         return self.FUNCTION_BODY_TEMPLATE.replace(op_name=op_proto.op_name,
                                                    class_name=op_proto.op_class.name,
                                                    create_op=create_op_str,
