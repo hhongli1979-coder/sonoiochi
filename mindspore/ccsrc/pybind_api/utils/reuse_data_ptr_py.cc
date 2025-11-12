@@ -74,6 +74,7 @@ void ReuseDataPtr(const py::object &dst_, const py::object &src_, size_t offset)
       std::make_shared<DeviceAddressExt>(Format::DEFAULT_FORMAT, src->data_type(), src->shape());
     SyncCopy(src_device_address, src->device_address(), src_device_address->stream_id(), src_ext, dst_ext);
     src->set_device_address(src_device_address);
+    src->set_format(kOpFormat_DEFAULT);
   }
 
   // create device address with src ptr
@@ -96,6 +97,7 @@ void ReuseDataPtr(const py::object &dst_, const py::object &src_, size_t offset)
 
   // set device address to dst
   dst->set_device_address(dst_device_address);
+  dst->set_format(kOpFormat_DEFAULT);
 }
 
 void RegReuseDataPtr(py::module *m) {

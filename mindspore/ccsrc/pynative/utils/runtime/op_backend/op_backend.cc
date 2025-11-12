@@ -102,7 +102,8 @@ std::vector<KernelTensorPtr> CreateGraphOutputKernelTensor(const OpCompilerInfoP
     MS_EXCEPTION_IF_NULL(shape_vector);
     const auto &shape = shape_vector->shape();
     MS_EXCEPTION_IF_NULL(cache_output_kernel_tensor->device_address());
-    auto output_type = cache_output_kernel_tensor->device_address()->type_id();
+
+    auto output_type = cache_output_kernel_tensor->dtype_id();
     const auto &output_format = kernel::GetFormatFromEnumToStr(cache_output_kernel_tensor->format());
     auto address_size = runtime::DeviceAddressUtils::GetTensorDeviceSize(device_context, output_node, shape,
                                                                          output_format, output_type, index);
@@ -540,7 +541,9 @@ tensor::TensorPtr PostRunOp::CreateOutputTensorDynamicImpl(const OpCompilerInfoP
   // when infer type is not equal to device type.
   const auto &address = kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(address);
-  auto tensor = tensor::from_spec(address->type_id(), kernel_tensor->GetShapeVector(), device::DeviceType::kNone);
+
+  auto tensor =
+    tensor::from_spec(kernel_tensor->dtype_id(), kernel_tensor->GetShapeVector(), device::DeviceType::kNone);
 
   // Put device tensor into host tensor.
   address->SetNodeIndex(output_node, output_index);
@@ -653,6 +656,6 @@ void ViewBackend::AllocateMemForTensor(const tensor::TensorPtr &tensor, DeviceCo
 
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
     MarkTensorAsOutput, "PyNative", device::GetDeviceNameByType(device_address->GetDeviceType()),
-    device_address->GetPtr(), device_address->type_id(), device_address->GetShapeVector(), tensor->storage_info());
+    device_address->GetPtr(), tensor->data_type(), tensor->shape(), tensor->storage_info());
 }
 }  // namespace mindspore::compile

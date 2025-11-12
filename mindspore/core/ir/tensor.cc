@@ -263,11 +263,9 @@ TypeId Tensor::set_data_type(TypeId data_type) {
     }
     auto new_dtype_address = MakeDeviceAddress(data_type, shape_, true);
     MS_EXCEPTION_IF_NULL(new_dtype_address);
-    DeviceAddressExtPtr src_ext = std::make_shared<DeviceAddressExt>(
-      kernel::GetFormatFromStrToEnum(device_sync_->format()), device_sync_->type_id(), device_sync_->GetShapeVector());
-    DeviceAddressExtPtr dst_ext =
-      std::make_shared<DeviceAddressExt>(kernel::GetFormatFromStrToEnum(new_dtype_address->format()),
-                                         new_dtype_address->type_id(), new_dtype_address->GetShapeVector());
+    DeviceAddressExtPtr src_ext =
+      std::make_shared<DeviceAddressExt>(kernel::GetFormatFromStrToEnum(this->format()), this->data_type(), shape_);
+    DeviceAddressExtPtr dst_ext = std::make_shared<DeviceAddressExt>(Format::DEFAULT_FORMAT, data_type, shape_);
     if (!SyncCopy(new_dtype_address, device_sync_, device_sync_->stream_id(), src_ext, dst_ext)) {
       MS_LOG(EXCEPTION) << "Sync copy failed";
     }
@@ -451,18 +449,15 @@ TensorPtr Tensor::cpu() const {
     ret->set_need_pipeline_sync(true);
     return ret;
   }
-  if (device_address->GetDeviceType() == device::DeviceType::kCPU && data_type_ == device_address->type_id()) {
+  if (device_address->GetDeviceType() == device::DeviceType::kCPU) {
     auto ret = std::make_shared<Tensor>(data_type_, shape_, device_address);
     ret->set_need_pipeline_sync(true);
     return ret;
   }
   auto dst = MakeDeviceAddress(data_type_, shape_, true);
   MS_EXCEPTION_IF_NULL(dst);
-  DeviceAddressExtPtr src_ext =
-    std::make_shared<DeviceAddressExt>(kernel::GetFormatFromStrToEnum(device_address->format()),
-                                       device_address->type_id(), device_address->GetShapeVector());
-  DeviceAddressExtPtr dst_ext = std::make_shared<DeviceAddressExt>(kernel::GetFormatFromStrToEnum(dst->format()),
-                                                                   dst->type_id(), dst->GetShapeVector());
+  DeviceAddressExtPtr src_ext = std::make_shared<DeviceAddressExt>(kernel::GetFormatFromStrToEnum(this->format()), data_type_, shape_);
+  DeviceAddressExtPtr dst_ext = std::make_shared<DeviceAddressExt>(Format::DEFAULT_FORMAT, data_type_, shape_);
   if (!SyncCopy(dst, device_address, CurrentStream::id(), src_ext, dst_ext)) {
     MS_LOG(EXCEPTION) << "SyncCopy failed for " << ToString();
   }
