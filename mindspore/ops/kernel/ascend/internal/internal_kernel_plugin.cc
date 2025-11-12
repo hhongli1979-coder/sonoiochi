@@ -35,8 +35,10 @@
 #include "acl/acl_base.h"
 #include "utils/phase.h"
 #include "utils/ms_context.h"
+#include "mindspore/ops/infer/ops_func_impl/paged_attention.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_g.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_q.h"
 
 namespace mindspore::kernel {
