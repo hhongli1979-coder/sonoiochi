@@ -887,10 +887,10 @@ void DeviceAddressUtils::LazyCopy(const tensor::TensorPtr &tensor, size_t stream
   }
   MS_EXCEPTION_IF_NULL(dst);
   MS_LOG(DEBUG) << "Lazy copy for dst " << dst->ToString() << " src " << src->ToString() << " on stream " << stream_id;
-  DeviceAddressExtPtr src_ext = std::make_shared<DeviceAddressExt>(kernel::GetFormatFromStrToEnum(src->format()),
-                                                                   src->type_id(), src->GetShapeVector());
-  DeviceAddressExtPtr dst_ext = std::make_shared<DeviceAddressExt>(kernel::GetFormatFromStrToEnum(tensor->format()),
-                                                                   tensor->data_type(), tensor->shape());
+  DeviceAddressExtPtr src_ext =
+    std::make_shared<DeviceAddressExt>(tensor->format(), tensor->data_type(), tensor->shape());
+  DeviceAddressExtPtr dst_ext =
+    std::make_shared<DeviceAddressExt>(tensor->format(), tensor->data_type(), tensor->shape());
   if (src->GetDeviceType() != device::DeviceType::kCPU && dst->GetDeviceType() == device::DeviceType::kCPU) {
     if (!SyncCopy(dst, src, stream_id, src_ext, dst_ext)) {
       MS_LOG(EXCEPTION) << "Lazy Sync copy failed. dst " << dst->ToString() << " src " << src->ToString()
@@ -934,6 +934,12 @@ void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_co
   if (tensor->source_type() == ops::OP_DTYPE::DT_BEGIN) {
     runtime::Pipeline::Get().WaitForward();
   }
+
+  if (tensor->format() != Format::DEFAULT_FORMAT) {
+    MS_LOG(EXCEPTION) << "the tensor " << tensor->ToString() << " has special format "
+                      << kernel::GetFormatFromEnumToStr(tensor->format());
+  }
+
   MS_LOG(DEBUG) << "Input tensor device type is " << tensor_address->GetDeviceType()
                 << " but current device context is " << device_context->GetDeviceType();
 
