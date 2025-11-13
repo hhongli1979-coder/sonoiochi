@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_FRONTEND_IR_DEVICE_TYPE_UTILS_H_
-#define MINDSPORE_CCSRC_FRONTEND_IR_DEVICE_TYPE_UTILS_H_
+#ifndef MINDSPORE_CCSRC_PYBIND_API_UTILS_DEVICE_TYPE_UTILS_H_
+#define MINDSPORE_CCSRC_PYBIND_API_UTILS_DEVICE_TYPE_UTILS_H_
 
 #include <string>
-#include "frontend/ir/dlpack.h"
+#include "third_party/dlpack/include/dlpack/dlpack.h"
 #include "ir/device_type.h"
 
 namespace mindspore {
@@ -32,4 +32,4 @@ class DeviceTypeUtils {
 };
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_FRONTEND_IR_DEVICE_TYPE_UTILS_H_
+#endif  // MINDSPORE_CCSRC_PYBIND_API_UTILS_DEVICE_TYPE_UTILS_H_

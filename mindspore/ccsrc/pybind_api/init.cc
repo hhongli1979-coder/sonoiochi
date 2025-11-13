@@ -49,6 +49,7 @@
 #include "frontend/parallel/tensor_layout/tensor_transform.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "pybind_api/resource/manager.h"
+#include "pybind_api/utils/dlpack_py.h"
 
 #include "frontend/jit/pi/external.h"
 #include "frontend/np_dtypes/np_dtypes.h"
@@ -117,6 +118,7 @@ void RegModule(py::module *m) {
   RegNumpyTypes(m);
   RegAmpModule(m);
   RegStress(m);
+  RegDLPack(m);
   RegSendRecv(m);
   RegResetParams(m);
   RegCleanTdtChannel(m);

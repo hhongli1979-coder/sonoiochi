@@ -22,7 +22,6 @@
 #include <vector>
 
 #include "pybind11/numpy.h"
-#include "frontend/ir/dlpack_utils.h"
 
 #include "ir/tensor.h"
 #include "include/utils/tensor_py.h"
@@ -160,9 +159,6 @@ class FRONTEND_EXPORT TensorPybind {
 
   static py::array AsNumpy(const Tensor &tensor);
 
-  static TensorPtr FromDLPack(const py::object &dlpack_capsule);
-
-  static py::object ToDLPack(const py::object &tensor);
   static py::tuple GetPyTupleShape(const Tensor &tensor);
 
   static py::tuple GetPyTupleStrides(const Tensor &tensor);
@@ -287,8 +283,6 @@ class FRONTEND_EXPORT TensorPyImpl {
   /// \return A created TensorPy.
   static TensorPyPtr ConvertBytesToTensor(const py::bytes &bytes_obj, const py::tuple &dims, const TypePtr &type_ptr);
 
-  static TensorPyPtr FromDLPack(const py::object &dlpack_capsule);
-  static py::object ToDLPack(const py::object &tensor);
   static py::object Item(const TensorPyPtr &tensorpy);
   static void RemoveTensorBackwardHook(uint64_t handle_id);
   static ShapeVector GetShapeFromTuple(const py::tuple &tuple);

@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_UTILS_DLPACK_UTILS_H_
-#define MINDSPORE_CCSRC_UTILS_DLPACK_UTILS_H_
+#ifndef MINDSPORE_CCSRC_PYBIND_API_UTILS_DLPACK_UTILS_H_
+#define MINDSPORE_CCSRC_PYBIND_API_UTILS_DLPACK_UTILS_H_
 
-#include "frontend/ir/dlpack.h"
+#include "third_party/dlpack/include/dlpack/dlpack.h"
 #include "mindspore/core/include/mindapi/base/type_id.h"
 #include "ir/tensor.h"
 
@@ -33,4 +33,4 @@ class DLPackUtils {
 };
 }  // namespace tensor
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_UTILS_DLPACK_UTILS_H_
+#endif  // MINDSPORE_CCSRC_PYBIND_API_UTILS_DLPACK_UTILS_H_
