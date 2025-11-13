@@ -302,7 +302,7 @@ static PyObject *StoragePy_dtype(PyObject *self, PyObject *_unused) {
   HANDLE_MS_EXCEPTION
   StoragePy_assertNotNull(self);
   const auto &storage = StoragePy_Unpack(self);
-  auto type_id = storage.GetTypeId()
+  auto type_id = storage.GetTypeId();
   TypePtr type_ptr = TypeIdToType(type_id);
   return py::cast(type_ptr).release().ptr();
   HANDLE_MS_EXCEPTION_END
