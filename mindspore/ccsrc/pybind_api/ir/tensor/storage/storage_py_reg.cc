@@ -21,7 +21,6 @@
 #include "pybind_api/ir/tensor/storage/storage_py.h"
 #include "include/utils/exception.h"
 #include "include/utils/pybind_api/api_register.h"
-#include "plugin/cpu/map_allocator.h"
 #include "ir/device_address_maker.h"
 #include "utils/ms_utils_secure.h"
 

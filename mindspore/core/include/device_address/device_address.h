@@ -35,7 +35,6 @@
 #include "mindapi/base/types.h"
 #include "ir/device_type.h"
 #include "ir/format_utils.h"
-#include "mindspore/ccsrc/plugin/cpu/map_allocator.h"
 
 using std::string;
 
