@@ -18,51 +18,46 @@
 #include <stack>
 #include <memory>
 #include <string>
-#include "common/oplib/oplib.h"
-#include "pipeline/jit/ps/pipeline.h"
-#include "pipeline/jit/ps/executor/graph_executor_py.h"
-#include "pipeline/jit/ps/executor/jit_executor_py.h"
+#include "include/runtime/hardware_abstract/kernel_base/oplib/oplib.h"
+#include "include/frontend/jit/ps/pipeline_interface.h"
+#include "frontend/jit/ps/pipeline.h"
+#include "frontend/jit/ps/executor/graph_executor_py.h"
+#include "frontend/jit/ps/executor/jit_executor_py.h"
 #include "frontend/operator/composite/composite.h"
 #include "frontend/operator/composite/functional_overload.h"
-#include "pynative/pynative_execute.h"
+#include "pynative/utils/pynative_execute.h"
 #include "utils/symbolic.h"
-#include "include/common/pybind_api/api_register.h"
-#include "include/common/utils/python_adapter.h"
-#include "include/common/utils/summary/event_writer.h"
-#include "include/common/utils/config_manager.h"
-#include "include/common/utils/mpi/mpi_config.h"
+#include "include/utils/pybind_api/api_register.h"
+#include "include/utils/python_adapter.h"
+#include "tools/summary/event_writer.h"
+#include "include/utils/config_manager.h"
 #include "utils/ms_utils.h"
 #include "utils/ms_context.h"
-#include "include/common/utils/parallel_context.h"
-#include "include/common/utils/offload_context.h"
+#include "include/utils/parallel_context.h"
+#include "frontend/parallel/strategy_checkpoint/parallel_strategy_checkpoint.h"
+#include "frontend/parallel/device_manager.h"
+#include "include/utils/offload_context.h"
 #include "frontend/parallel/costmodel_context.h"
-#if ((defined ENABLE_CPU) && (!defined _WIN32))
-#include "include/backend/distributed/ps/util.h"
-#endif
-#include "include/backend/distributed/ps/ps_context.h"
-#include "include/backend/distributed/init.h"
-#include "include/backend/distributed/recovery/recovery_context.h"
-#include "include/backend/distributed/collective/collective_manager.h"
-#include "include/backend/distributed/cluster/tcp_store.h"
-#if defined(__linux__) && defined(WITH_BACKEND)
-#include "runtime/graph_scheduler/embedding_cache_scheduler.h"
-#endif
-#include "runtime/hardware/device_context_manager.h"
-#include "runtime/collective/collective_communication_lib.h"
-#include "include/backend/mem_reuse/mem_dynamic_allocator.h"
+#include "include/cluster/topology/ps_context.h"
+#include "include/cluster/init.h"
+#include "include/cluster/topology/collective_manager.h"
+#include "include/cluster/rpc/tcp_store.h"
+#include "backend/backend_manager/backend_manager.h"
+#include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "include/runtime/hardware_abstract/collective/collective_communication_lib.h"
+#include "include/runtime/memory/mem_pool/mem_dynamic_allocator.h"
 #include "frontend/parallel/tensor_layout/tensor_transform.h"
-#include "pipeline/llm_boost/utils.h"
-#include "pipeline/llm_boost/llm_boost_binder.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "pybind_api/resource/manager.h"
-#include "debug/profiler/profiling.h"
-#include "debug/profiler/profiler.h"
 
-#include "pipeline/jit/pi/external.h"
-#include "include/common/np_dtype/np_dtypes.h"
-#include "include/common/amp/amp.h"
-#include "pipeline/jit/trace/trace_recorder.h"
-#include "runtime/graph_scheduler/execution_order_check/comm_execution_order_check.h"
+#include "frontend/jit/pi/external.h"
+#include "frontend/np_dtypes/np_dtypes.h"
+#include "include/utils/amp.h"
+#include "frontend/jit/trace/trace_recorder.h"
+#include "include/runtime/core/graph_executor/pre_launch/comm_execution_order_check.h"
+#include "pybind_api/graph/pipeline_py.h"
+#include "pybind_api/graph/custom_pass_py.h"
+#include "pybind_api/frombuffer.h"
 #ifdef _WIN32
 #include "kernel/cpu/utils/cpu_utils.h"
 #endif
@@ -76,6 +71,9 @@ using MetaFuncGraph = mindspore::MetaFuncGraph;
 using EventWriter = mindspore::summary::EventWriter;
 using OpLib = mindspore::kernel::OpLib;
 using ParallelContext = mindspore::parallel::ParallelContext;
+using StrategyInfo = mindspore::parallel::StrategyInfo;
+using StrategyLayout = mindspore::parallel::StrategyLayout;
+using ParallelCommManager = mindspore::parallel::ParallelCommManager;
 using CostModelContext = mindspore::parallel::CostModelContext;
 using TensorTransform = mindspore::parallel::TensorTransform;
 using OffloadContext = mindspore::OffloadContext;
@@ -83,91 +81,9 @@ using mindspore::MsCtxParam;
 using PSContext = mindspore::ps::PSContext;
 using CollectiveManager = mindspore::distributed::collective::CollectiveManager;
 using TCPStoreClient = mindspore::distributed::cluster::TCPStoreClient;
-using RecoveryContext = mindspore::distributed::recovery::RecoveryContext;
 using GroupOptions = mindspore::device::GroupOptions;
 using DeviceContextManager = mindspore::device::DeviceContextManager;
 using DeviceContext = mindspore::device::DeviceContext;
-
-constexpr int PROFILER_RECORD_STAMP = 2;
-
-namespace mindspore {
-namespace profiler {
-void RegProfiler(const py::module *m) {
-  (void)py::class_<Profiler, std::shared_ptr<Profiler>>(*m, "Profiler")
-    .def_static("get_instance", &Profiler::GetInstance, py::arg("device_name"), "Profiler get_instance.")
-    .def("init", &Profiler::Init, py::arg("profiling_path"), py::arg("device_id") = py::int_(0),
-         py::arg("profiling_options") = py::str(""), "init")
-    .def("start", &Profiler::Start, "start")
-    .def("stop", &Profiler::Stop, "stop")
-    .def("finalize", &Profiler::Finalize, "finalize")
-    .def("sync_enable", &Profiler::SyncEnable, py::arg("enable_flag"))
-    .def("data_process_enable", &Profiler::DataProcessEnable, py::arg("enable_flag"))
-    .def("step_profiling_enable", &Profiler::StepProfilingEnable, py::arg("enable_flag"),
-         "enable or disable step profiling")
-    .def("enable_op_time", &Profiler::EnableOpTime, "Enable op_time.")
-    .def("enable_profile_memory", &Profiler::EnableProfileMemory, "Enable profile_memory.")
-    .def("mstx_mark", &Profiler::MstxMark, py::arg("message"), py::arg("stream") = py::none(),
-         py::arg("domain") = py::str("default"), "Mark a profiling point")
-    .def("mstx_range_start", &Profiler::MstxRangeStart, py::arg("message"), py::arg("stream") = py::none(),
-         py::arg("domain") = py::str("default"), "Start a profiling range")
-    .def("mstx_range_end", &Profiler::MstxRangeEnd, py::arg("range_id"), py::arg("domain") = py::str("default"),
-         "End a profiling range");
-}
-
-void RegProfilerManager(const py::module *m) {
-  (void)py::class_<ProfilerManager, std::shared_ptr<ProfilerManager>>(*m, "ProfilerManager")
-    .def_static("get_instance", &ProfilerManager::GetInstance, "ProfilerManager get_instance.")
-    .def("dynamic_status", &ProfilerManager::GetNetDynamicShapeStatus, "dynamic_status")
-    .def("set_profile_framework", &ProfilerManager::SetProfileFramework, py::arg("profile_framework"));
-}
-
-// level: 0, for developer user, 1, for general user;
-// Default parameter for host profile meaning: for developer user, collect both time and memory, record timestamp.
-void RegHostProfile(py::module *m) {
-  m->def("collect_host_info", &CollectHostInfo, py::arg("module"), py::arg("event"), py::arg("stage"),
-         py::arg("start_time") = py::int_(0), py::arg("end_time") = py::int_(0), py::arg("level") = py::int_(0),
-         py::arg("custom_info") = py::dict())
-    .def("get_clock_time", &GetClockTime)
-    .def("get_clock_syscnt", &GetClockSyscnt);
-}
-
-void RegFrameworkProfiler(py::module *m) {
-  m->def(
-     "_framework_profiler_step_start", []() { runtime::ProfilerAnalyzer::GetInstance().StartStep(); },
-     "Profiler step start")
-    .def(
-      "_framework_profiler_step_end", []() { runtime::ProfilerAnalyzer::GetInstance().EndStep(); }, "Profiler step end")
-    .def(
-      "_framework_profiler_clear", []() { runtime::ProfilerAnalyzer::GetInstance().Clear(); },
-      "Dump json and clear data")
-    .def("_framework_profiler_enable_mi", []() { runtime::ProfilerAnalyzer::GetInstance().EnableMiProfile(); })
-    .def("_framework_profiler_disable_mi", []() { runtime::ProfilerAnalyzer::GetInstance().DisableMiProfile(); });
-}
-
-void RegFrameworkPythonProfileRecorder(py::module *m) {
-  (void)py::class_<runtime::PythonProfilerRecorder, std::shared_ptr<runtime::PythonProfilerRecorder>>(
-    *m, "PythonProfilerRecorder")
-    .def(py::init<const std::string &>())
-    .def("record_start", &runtime::PythonProfilerRecorder::record_start, "record_start")
-    .def("record_end", &runtime::PythonProfilerRecorder::record_end, "record_end");
-}
-
-void RegLlmBoostBinder(const py::module *m) {
-  (void)py::class_<pipeline::LlmBoostBinder, std::shared_ptr<pipeline::LlmBoostBinder>>(*m, "LlmBoostBinder")
-    .def(py::init<const std::string &, const std::string &>())
-    .def("init", &pipeline::LlmBoostBinder::Init, "init")
-    .def("forward", &pipeline::LlmBoostBinder::Forward, py::arg("inputs"), py::arg("params") = py::str(""), "forward")
-    .def("set_kvcache", &pipeline::LlmBoostBinder::SetKVCache, "set_kvcache")
-    .def("set_weights", &pipeline::LlmBoostBinder::SetWeight, "set_weights")
-    .def("set_weights_map", &pipeline::LlmBoostBinder::SetWeightMap, "set_weights_map")
-    .def("init_model", &pipeline::LlmBoostBinder::InitModel, "init_model")
-    .def("add_flags", &pipeline::LlmBoostBinder::AddFlags, py::arg("is_first_iteration") = py::bool_(false),
-         "add_flags");
-}
-
-void RegLlmBoostUtils(py::module *m) { m->def("_set_format", &pipeline::SetFormat, "set_format"); }
-}  // namespace profiler
-}  // namespace mindspore
 
 namespace mindspore {
 void RegModule(py::module *m) {
@@ -204,10 +120,13 @@ void RegModule(py::module *m) {
   RegSendRecv(m);
   RegResetParams(m);
   RegCleanTdtChannel(m);
-  mindspore::dump::RegDumpControl(m);
+  mindspore::datadump::RegDataDump(m);
+  mindspore::silentdetect::RegSilentDetect(m);
   RegTFT(m);
   RegTensorDoc(m);
   RegReuseDataPtr(m);
+  mindspore::graph::RegCustomPass(m);
+  mindspore::backend::RegBackendGraphMock(m);
   mindspore::hal::RegStream(m);
   mindspore::hal::RegEvent(m);
   mindspore::hal::RegCommHandle(m);
@@ -217,8 +136,12 @@ void RegModule(py::module *m) {
   mindspore::pynative::RegPyNativeExecutor(m);
   mindspore::pynative::RegisterPyBoostFunction(m);
   mindspore::pynative::RegisterCustomizeFunction(m);
+  mindspore::pynative::RegisterCellBackwardHookFunction(m);
+  mindspore::pynative::RegisterDetachFunction(m);
   mindspore::pynative::RegisterFunctional(m);
-  mindspore::pynative::RegDirectOps(m);
+  mindspore::pynative::distributed::RegReducer(m);
+  mindspore::pynative::autograd::RegBackwardFunction(m);
+  mindspore::pynative::autograd::RegBackwardNode(m);
   mindspore::pijit::RegPIJitInterface(m);
   mindspore::prim::RegCompositeOpsGroup(m);
   mindspore::profiler::RegProfilerManager(m);
@@ -230,8 +153,6 @@ void RegModule(py::module *m) {
   mindspore::abstract::RegPrimitiveFrontEval();
 #endif
   mindspore::ops::RegOpEnum(m);
-  mindspore::profiler::RegLlmBoostBinder(m);
-  mindspore::profiler::RegLlmBoostUtils(m);
 }
 
 void RegModuleHelper(py::module *m) {
@@ -243,7 +164,7 @@ void RegModuleHelper(py::module *m) {
 // Interface with python
 PYBIND11_MODULE(_c_expression, m) {
 #ifdef _WIN32
-  // Use dummy function to force link to mindspore_ops_host on windows
+  // Use dummy function to force link to mindspore_ops_cpu on windows
   mindspore::kernel::ForceLinkOpsHost();
 #endif
   // The OMP_NUM_THREADS has no effect when set in backend, so set it here in advance.
@@ -262,9 +183,17 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("del_net_res", &GraphExecutorPy::DelNetRes, py::arg("obj"), py::arg("network_id") = py::set(),
          "Delete network resource.")
     .def("get_func_graph", &GraphExecutorPy::GetFuncGraph, py::arg("phase") = py::str(""), "Get graph pointer.")
+    .def("check_func_graph_sequence_parameter", &GraphExecutorPy::CheckFuncGraphSequenceParamAbstract,
+         py::arg("phase") = py::str(""), "Check the abstract of graph sequence parameter.")
     .def("get_func_graph_proto", &GraphExecutorPy::GetFuncGraphProto, py::arg("phase") = py::str(""),
          py::arg("type") = py::str("onnx_ir"), py::arg("incremental") = py::bool_(false),
          "Get graph proto string by specifying ir type.")
+    .def("get_onnx_func_graph_proto", &GraphExecutorPy::GetOnnxFuncGraphProto, py::arg("phase") = py::str(""),
+         py::arg("input_names") = py::list(), py::arg("output_names") = py::list(),
+         py::arg("opset_version") = py::int_(11), py::arg("export_params") = py::bool_(true),
+         py::arg("keep_initializers_as_inputs") = py::bool_(false), py::arg("dynamic_axes") = py::dict(),
+         py::arg("extra_save_params") = py::bool_(false), py::arg("save_file_dir") = py::str(""),
+         "Get graph proto string by onnx.")
     .def("get_params", &GraphExecutorPy::GetParams, py::arg("phase") = py::str(""), "Get Parameters from graph")
     .def("get_random_status", &GraphExecutorPy::GetRandomStatus, py::arg("phase") = py::str(""),
          "Get random status from graph")
@@ -305,6 +234,7 @@ PYBIND11_MODULE(_c_expression, m) {
          py::arg("compile_cache_dep_files") = py::list(), "Set the compilation cache dependent files.")
     .def("set_weights_values", &GraphExecutorPy::set_weights_values, py::arg("weights") = py::dict(),
          "Set values of weights.")
+    .def("set_real_args", &GraphExecutorPy::SetRealArguments, py::arg("args"), py::arg("kwargs"), "Set run arguments.")
     .def("get_optimize_graph_proto", &GraphExecutorPy::GetOptimizeGraphProto, py::arg("phase") = py::str(""),
          "Get the optimize graph proto string.")
     .def("set_jit_config", &GraphExecutorPy::SetJitConfig, py::arg("jit_config") = py::dict(), "Set the jit config.")
@@ -321,12 +251,29 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("set_max_call_depth", &GraphExecutorPy::set_max_call_depth, py::arg("max_call_depth") = py::int_(1000),
          "Get the running passes.");
 
+  (void)py::class_<mindspore::backend::GraphFragment, mindspore::backend::GraphFragmentPtr>(*m, "_GraphFragment_")
+    .def(py::init([](const py::object &graph_fragment) {
+           auto graph_fragment_ = graph_fragment.cast<mindspore::backend::GraphFragmentPtr>();
+           return std::make_shared<mindspore::backend::GraphFragment>(graph_fragment_);
+         }),
+         py::arg("input"))
+    .def("__call__", &mindspore::backend::GraphFragment::Run, "Executor run function.")
+    .def("__str__", &mindspore::backend::GraphFragment::ToString, "Executor run function.")
+    .def("id_", &mindspore::backend::GraphFragment::id, "Executor run function.")
+    .def("is_graph_", &mindspore::backend::GraphFragment::is_graph, "Executor run function.")
+    .def("py_key_", &mindspore::backend::GraphFragment::py_key, "Executor run function.")
+    .def("args_list_", &mindspore::backend::GraphFragment::args_list, "Executor run function.");
+
   MS_LOG(INFO) << "Start JitExecutorPy...";
   (void)py::class_<JitExecutorPy, std::shared_ptr<JitExecutorPy>>(m, "JitExecutor_")
     .def_static("get_instance", &JitExecutorPy::GetInstance, "Executor get_instance.")
     .def("__call__", &JitExecutorPy::Run, py::arg("args"), py::arg("phase") = py::str(""), "Executor run function.")
     .def("del_net_res", &JitExecutorPy::DelNetRes, py::arg("obj"), py::arg("network_id") = py::set(),
          "Delete network resource.")
+    .def("get_func_graph", &JitExecutorPy::GetFuncGraph, py::arg("phase") = py::str(""), "Get graph pointer.")
+    .def("check_func_graph_sequence_parameter", &JitExecutorPy::CheckFuncGraphSequenceParamAbstract,
+         py::arg("phase") = py::str(""), "Check the abstract of graph sequence parameter.")
+    .def("split_graph", &JitExecutorPy::SplitGraph, "Split graph.")
     .def("compile", &JitExecutorPy::Compile, py::arg("obj"), py::arg("args"), py::arg("kwargs"),
          py::arg("phase") = py::str(""), py::arg("jit_config") = py::dict(), "Compile obj by executor.")
     .def("has_compiled", &JitExecutorPy::HasCompiled, py::arg("phase") = py::str(""),
@@ -346,18 +293,34 @@ PYBIND11_MODULE(_c_expression, m) {
          py::arg("compile_cache_dep_files") = py::list(), "Set the compilation cache dependent files.")
     .def("set_weights_values", &JitExecutorPy::set_weights_values, py::arg("weights") = py::dict(),
          "Set values of weights.")
+    .def("set_real_args", &JitExecutorPy::SetRealArguments, py::arg("args"), py::arg("kwargs"), "Set run args.")
     .def("check_argument_consistency", &JitExecutorPy::CheckArgumentsConsistency, "Check equal of arguments.")
     .def("get_func_graph_proto", &JitExecutorPy::GetFuncGraphProto, py::arg("phase") = py::str(""),
          py::arg("type") = py::str("onnx_ir"), py::arg("incremental") = py::bool_(false),
          "Get graph proto string by specifying ir type.");
 
   (void)m.def("_run_jit_pipeline", &mindspore::pipeline::RunJitPipeline, "Whether to run the jit pipeline.");
+  (void)m.def("dump_func_graph", &mindspore::pipeline::DumpFuncGraph, py::arg("func_graph"),
+              "Get the dump string of a func_graph");
   (void)m.def("disable_multi_thread", &mindspore::runtime::Pipeline::DisableMultiThreadAfterFork,
               "Disable multi thread");
   (void)m.def("reset_op_id", &mindspore::pipeline::ResetOpId, "Reset Operator Id");
   (void)m.def("reset_op_id_with_offset", &mindspore::pipeline::ResetOpIdWithOffset, "Reset Operator Id With Offset");
-  (void)m.def("init_hccl", &mindspore::pipeline::InitHccl, "Init Hccl");
+  (void)m.def("init_hccl", (void (*)()) & mindspore::pipeline::InitHccl, "Init Hccl");
+  (void)m.def(
+    "_init_hccl_with_store",
+    [](std::optional<std::string> init_method, int64_t timeout, uint32_t world_size, uint32_t node_id,
+       const py::object &store) {
+      std::shared_ptr<TCPStoreClient> store_client = nullptr;
+      if (!store.is_none()) {
+        store_client = store.attr("instance").cast<std::shared_ptr<TCPStoreClient>>();
+      }
+      mindspore::pipeline::InitHccl(init_method, timeout, world_size, node_id, store_client);
+    },
+    py::arg("init_method"), py::arg("timeout"), py::arg("world_size"), py::arg("node_id"), py::arg("store"),
+    "Init Hccl without scheduler process");
   (void)m.def("finalize_hccl", &mindspore::pipeline::FinalizeHccl, "Finalize Hccl");
+  (void)m.def("_finalize_collective", &mindspore::distributed::FinalizeCollective, "Finalize Collective");
   (void)m.def("get_hccl_rank_id", &mindspore::pipeline::GetHcclRankId, "Get Hccl Rank Id");
   (void)m.def("get_hccl_rank_size", &mindspore::pipeline::GetHcclRankSize, "Get Hccl Rank Size");
   (void)m.def("verify_inputs_signature", &mindspore::pipeline::VerifyInputSignature, "Verify input signature.");
@@ -374,14 +337,46 @@ PYBIND11_MODULE(_c_expression, m) {
   (void)m.def("split_dynamic_mindir", &mindspore::pipeline::SplitDynamicMindIR, py::arg("file_name"),
               py::arg("device_num") = py::int_(8), py::arg("rank_id") = py::int_(0), py::arg("sapp") = py::bool_(true),
               "Split single mindir to distributed mindir");
-  (void)m.def("init_cluster", &mindspore::distributed::Initialize, "Init Cluster");
+  (void)m.def("init_cluster", (bool (*)()) & mindspore::distributed::Initialize, "Init Cluster");
+  (void)m.def(
+    "_init_cluster_with_store",
+    [](std::optional<std::string> init_method, int64_t timeout, uint32_t world_size, uint32_t node_id,
+       const py::object &store) {
+      auto store_client = store.attr("instance").cast<std::shared_ptr<TCPStoreClient>>();
+      mindspore::distributed::Initialize(init_method, timeout, world_size, node_id, store_client);
+    },
+    py::arg("init_method"), py::arg("timeout"), py::arg("world_size"), py::arg("node_id"), py::arg("store"),
+    "Init Cluster without scheduler process");
   (void)m.def("set_cluster_exit_with_exception", &mindspore::distributed::set_cluster_exit_with_exception,
               "Set this process exits with exception.");
+  (void)m.def("frombuffer", &mindspore::tensor::TensorFrombuffer, py::arg("buffer"), py::arg("dtype"),
+              py::arg("count") = -1, py::arg("offset") = 0,
+              R"(
+               Create a 1-D tensor from an object implements the buffer interface. The returned tensor shares the same memory space as the buffer.
 
-  (void)py::class_<mindspore::MpiConfig, std::shared_ptr<mindspore::MpiConfig>>(m, "MpiConfig")
-    .def_static("get_instance", &mindspore::MpiConfig::GetInstance, "Get mpi config instance.")
-    .def("get_enable_mpi", &mindspore::MpiConfig::enable_mpi, "Get whether enable mpi.")
-    .def("set_enable_mpi", &mindspore::MpiConfig::set_enable_mpi, "Set whether to enable mpi.");
+               Args:
+                    - **buffer** (buffer) - An object that exposes the buffer interface.
+                    - **dtype** (mindspore.dtype) - The desired data type for the tensor.
+                    - **count** (int, optional) - The number of items to read. Default: ``-1`` .
+                    - **offset** (int, optional) - The offset in bytes. Default: ``0`` .
+
+               Returns:
+                    Tensor, a 1-D tensor containing the data from the buffer.
+
+               Raises:
+                    - **RuntimeError** - If `count` is a negative number less than -1.
+                    - **RuntimeError** - If the buffer length is less than or equal to 0, or if `count` is 0.
+                    - **RuntimeError** - If `offset` is not within the range [0, buffer length - 1].
+                    - **RuntimeError** - When `count` is -1, if (buffer length - `offset`) is not divisible by the element size.
+                    - **RuntimeError** - If the remaining buffer size after `offset` is insufficient to accommodate the requested number of elements.
+
+               Examples:
+                    >>> import mindspore
+                    >>> data = bytearray([1, 2, 3, 4, 5, 6])
+                    >>> tensor = mindspore.frombuffer(data, dtype=mindspore.uint8)
+                    >>> print(tensor)
+                    [1 2 3 4 5 6]
+               )");
 
   (void)py::class_<TensorTransform, std::shared_ptr<TensorTransform>>(m, "TensorTransform")
     .def_static("get_instance", &TensorTransform::GetInstance, "Get tensor_transform instance.")
@@ -520,6 +515,35 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("set_auto_parallel_new_interface", &ParallelContext::set_auto_parallel_new_interface, "Set interface flag.")
     .def("get_auto_parallel_new_interface", &ParallelContext::auto_parallel_new_interface, "Get interface flag.")
     .def("reset", &ParallelContext::Reset, "Reset auto parallel context.");
+  MS_LOG(INFO) << "Start StrategyInfo...";
+  (void)py::class_<StrategyInfo, std::shared_ptr<StrategyInfo>>(m, "StrategyInfo")
+    .def(py::init<>())
+    .def("__str__", &StrategyInfo::ToString)
+    .def_property_readonly("dev_matrix", &StrategyInfo::dev_matrix)
+    .def_property_readonly("tensor_map", &StrategyInfo::tensor_map)
+    .def_property_readonly("tensor_shape", &StrategyInfo::tensor_shape)
+    .def_property_readonly("tensor_type", &StrategyInfo::tensor_type)
+    .def_property_readonly("field", &StrategyInfo::field)
+    .def_property_readonly("opt_weight_shard_step", &StrategyInfo::opt_weight_shard_step)
+    .def_property_readonly("opt_weight_shard_size", &StrategyInfo::opt_weight_shard_size)
+    .def_property_readonly("param_split_shape", &StrategyInfo::param_split_shape)
+    .def_property_readonly("indices_offset", &StrategyInfo::indices_offset)
+    .def_property_readonly("stage_id", &StrategyInfo::stage_id)
+    .def_property_readonly("pipeline_stages", &StrategyInfo::pipeline_stages)
+    .def_property_readonly("rank_list", &StrategyInfo::rank_list);
+  MS_LOG(INFO) << "Start StrategyLayout...";
+  (void)py::class_<StrategyLayout, std::shared_ptr<StrategyLayout>>(m, "StrategyLayout")
+    .def_static("get_instance", &StrategyLayout::GetInstance, "Get global_strategy_layout instance.")
+    .def("enable_save_strategy_online", &StrategyLayout::enable_save_strategy_online,
+         "Set save_strategy_online of global network.")
+    .def("global_network_layout", &StrategyLayout::global_network_layout, "Get global network rank param strategy.")
+    .def("local_network_layout", &StrategyLayout::local_network_layout, "Get local network rank param strategy.")
+    .def("clear_strategy_metadata", &StrategyLayout::clear_strategy_metadata, "Clear global network strategy info.");
+  MS_LOG(INFO) << "Start ParallelCommManager...";
+  (void)py::class_<ParallelCommManager, std::shared_ptr<ParallelCommManager>>(m, "ParallelCommManager")
+    .def_static("get_instance", &ParallelCommManager::GetInstance, "Get parallel comm manager instance.")
+    .def("set_hccl_groups", &ParallelCommManager::SetHcclGroups, "Record hccl_groups created by rank_list.")
+    .def("hccl_groups", &ParallelCommManager::HcclGroups, "Weather hccl_groups has been created by rank_list.");
   MS_LOG(INFO) << "Start CostModelContext...";
   (void)py::class_<CostModelContext, std::shared_ptr<CostModelContext>>(m, "CostModelContext")
     .def_static("get_instance", &CostModelContext::GetInstance, "Get cost_model context instance.")
@@ -666,11 +690,6 @@ PYBIND11_MODULE(_c_expression, m) {
     } catch (const std::exception &e) {
       MS_LOG(ERROR) << "Failed to parse profiler data." << e.what();
     }
-    MS_LOG(INFO) << "Start EmbeddingCacheScheduler...";
-#if defined(__linux__) && defined(WITH_BACKEND)
-    mindspore::runtime::EmbeddingCacheScheduler::GetInstance().Finalize(
-      !mindspore::distributed::cluster_exit_with_exception());
-#endif
 
 #ifdef ENABLE_MINDDATA
     MS_LOG(INFO) << "Start releasing dataset handles...";
@@ -678,7 +697,6 @@ PYBIND11_MODULE(_c_expression, m) {
     (void)iterators.attr("_cleanup")();
     MS_LOG(INFO) << "End release dataset handles.";
 #endif
-    mindspore::pipeline::FinalizeCluster();
 
     // only in case that c++ calling python interface, ClearResAtexit should be called.
     if (mindspore::python_adapter::IsPythonEnv()) {
@@ -702,8 +720,7 @@ PYBIND11_MODULE(_c_expression, m) {
 
   (void)py::class_<GroupOptions>(m, "GroupOptions")
     .def(py::init<>())
-    .def_readwrite("async", &GroupOptions::async)
-    .def_readwrite("submit_now", &GroupOptions::submit_now)
+    .def_readwrite("use_async", &GroupOptions::async)
     .def_readwrite("hccl_config", &GroupOptions::hccl_config);
 
   (void)py::class_<CollectiveManager, std::shared_ptr<CollectiveManager>>(m, "CollectiveManager")
@@ -726,13 +743,15 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("get_comm_name", &CollectiveManager::GetCommName,
          "Get inner communicator name for the specified communication group.")
     .def("resume_hccl_comm", &CollectiveManager::ResumeHcclComm, "resume hccl comm.")
-    .def("wait_all_comm_init", &CollectiveManager::WaitAllCommInitDone,
-         "Wait for all communicators to be initialized.");
+    .def("wait_all_comm_init", &CollectiveManager::WaitAllCommInitDone, "Wait for all communicators to be initialized.")
+    .def("comm_switch_nic", &CollectiveManager::CommSwitchNic,
+         "Switch network interface card between the primary and the secondary NIC.");
 
   (void)py::class_<TCPStoreClient, std::shared_ptr<TCPStoreClient>>(m, "TCPStoreClient")
-    .def_static("get_instance", &TCPStoreClient::instance, "Get TCPStore Client instance.")
+    .def(py::init<const std::string &, int64_t, bool, int64_t, int64_t, bool>())
     .def("get", &TCPStoreClient::GetKey, "Get key.")
     .def("set", &TCPStoreClient::SetKey, "Set key.")
+    .def("add", &TCPStoreClient::AddKey, "Add key.")
     .def("delete_key", &TCPStoreClient::DeleteKey, "Delete key.");
 
   (void)py::class_<PSContext, std::shared_ptr<PSContext>>(m, "PSContext")
@@ -743,7 +762,6 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("is_worker", &PSContext::is_worker, "Get whether the role of this process is Worker.")
     .def("is_server", &PSContext::is_server, "Get whether the role of this process is PServer.")
     .def("is_scheduler", &PSContext::is_scheduler, "Get whether the role of this process is Scheduler.")
-    .def("ps_rank_id", &PSContext::ps_rank_id, "Get Worker and PServer rank id.")
     .def("insert_hash_table_size", &PSContext::InsertHashTableSize, "Insert hash table size.")
     .def("reinsert_hash_table_size", &PSContext::ReInsertHashTableSize,
          "Insert hash table size with new parameter name.")
@@ -766,9 +784,6 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("scheduler_ip", &PSContext::scheduler_ip, "Get scheduler ip.")
     .def("set_scheduler_port", &PSContext::set_scheduler_port, "Set scheduler port.")
     .def("scheduler_port", &PSContext::scheduler_port, "Get scheduler port.")
-    .def("set_scheduler_manage_port", &PSContext::set_scheduler_manage_port,
-         "Set scheduler manage port used to scale out/in.")
-    .def("scheduler_manage_port", &PSContext::scheduler_manage_port, "Get scheduler manage port used to scale out/in.")
     .def("set_enable_ssl", &PSContext::set_enable_ssl, "Set PS SSL mode enabled or disabled.")
     .def("enable_ssl", &PSContext::enable_ssl, "Get PS SSL mode enabled or disabled.")
     .def("set_client_password", &PSContext::set_client_password, "Set the client password to decode the p12 file.")
@@ -779,7 +794,6 @@ PYBIND11_MODULE(_c_expression, m) {
          "Set configuration files required by the communication layer.")
     .def("config_file_path", &PSContext::config_file_path,
          "Get configuration files required by the communication layer.")
-    .def("enable_distributed_mindrt", &PSContext::enable_distributed_mindrt, "Whether distributed MindRT is enabled.")
     .def("set_checkpoint_load_status", &PSContext::set_checkpoint_load_status, "Set checkpoint load status.")
     .def("store_warm_up_ptr_by_tensor", &PSContext::StoreWarmUpPtrByTensor, "Store warm up host cache by tensor.")
     .def("store_warm_up_ptr_by_tensor_list", &PSContext::StoreWarmUpPtrByTensorList,
@@ -788,25 +802,6 @@ PYBIND11_MODULE(_c_expression, m) {
   (void)m.def("_decrypt", &mindspore::pipeline::PyDecrypt, "Decrypt the data.");
   (void)m.def("_decrypt_data", &mindspore::pipeline::PyDecryptData, "Decrypt the bytes data.");
   (void)m.def("_is_cipher_file", &mindspore::pipeline::PyIsCipherFile, "Determine whether the file is encrypted");
-
-  (void)py::class_<RecoveryContext, std::shared_ptr<RecoveryContext>>(m, "RecoveryContext")
-    .def_static("get_instance", &RecoveryContext::GetInstance, "Get recovery context instance.")
-    .def("enable_recovery", &RecoveryContext::enable_recovery, "Get whether enable recovery.")
-    .def("enable_repeat_register", &RecoveryContext::enable_repeat_register, "Get whether workers repeatedly register.")
-    .def("latest_ckpt_file", &RecoveryContext::latest_ckpt_file, "Get latest checkpoint file path.")
-    .def("latest_ckpt_epoch", &RecoveryContext::latest_ckpt_epoch, "Get the epoch of latest checkpoint.")
-    .def("latest_ckpt_step", &RecoveryContext::latest_ckpt_step, "Get the step of latest checkpoint.")
-    .def("set_need_reset", &RecoveryContext::set_need_reset,
-         "Set whether should call reset minddata and load ckpt for disaster recovery.")
-    .def("need_reset", &RecoveryContext::need_reset,
-         "Get whether should call reset minddata and load ckpt for disaster recovery.")
-    .def("recovery_path", &RecoveryContext::recovery_path,
-         "Get the recovery path used to save that need to be persisted.")
-    .def("ckpt_path", &RecoveryContext::GetCkptPath, "Get the recovery path used to save checkpoint.")
-    .def("set_ckpt_path", &RecoveryContext::SetCkptPath, "Set the recovery path used to save checkpoint.")
-    .def("set_is_reboot_node", &RecoveryContext::SetIsRebootNode, "Set reboot node flag for arf.")
-    .def("is_arf", &RecoveryContext::GetIsArf, "Get arf flag.")
-    .def("set_is_arf", &RecoveryContext::SetIsArf, "Set arf flag.");
 
   (void)py::class_<DeviceContextManager, std::shared_ptr<DeviceContextManager>>(m, "DeviceContextManager")
     .def_static("get_instance", &DeviceContextManager::GetInstance, py::return_value_policy::reference,

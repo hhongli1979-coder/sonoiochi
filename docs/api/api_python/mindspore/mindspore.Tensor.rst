@@ -6,7 +6,7 @@ mindspore.Tensor
     张量，即存储多维数组（n-dimensional array）的数据结构。
 
     .. note::
-        - 当使用 `init` 参数来初始化 `Tensor` 时，通常需要使用 `Tensor.init_data` 来加载 `Tensor` 的数据。
+        - 当使用 `init` 参数来初始化 `Tensor` 时，需要使用 `Tensor.init_data` 来加载 `Tensor` 的数据。
         - CPU、GPU 的所有模式，以及 Atlas 训练系列产品的 `图模式(mode=mindspore.GRAPH_MODE) <https://www.mindspore.cn/tutorials/zh-CN/master/compile/static_graph.html>`_ 尚不支持in-place操作。
         - `input_data` 的默认值 ``None`` 只作为一个占位符，并不意味着可以创建一个 NoneType 的 Tensor 。
         - 当前对 `shape` 中包含0的 Tensor 支持的不完善。
@@ -73,6 +73,7 @@ mindspore.Tensor
     mindspore.Tensor.atan2
     mindspore.Tensor.atanh
     mindspore.Tensor.baddbmm
+    mindspore.Tensor.bernoulli_
     mindspore.Tensor.bernoulli
     mindspore.Tensor.bfloat16
     mindspore.Tensor.bincount
@@ -180,7 +181,9 @@ mindspore.Tensor
     mindspore.Tensor.imag
     mindspore.Tensor.index_add
     mindspore.Tensor.index_add_
+    mindspore.Tensor.index_copy_
     mindspore.Tensor.index_fill
+    mindspore.Tensor.index_fill_
     mindspore.Tensor.index_put
     mindspore.Tensor.index_put_
     mindspore.Tensor.index_select
@@ -201,6 +204,7 @@ mindspore.Tensor
     mindspore.Tensor.isneginf
     mindspore.Tensor.isposinf
     mindspore.Tensor.isreal
+    mindspore.Tensor.is_pinned
     mindspore.Tensor.is_signed
     mindspore.Tensor.item
     mindspore.Tensor.itemset
@@ -232,13 +236,13 @@ mindspore.Tensor
     mindspore.Tensor.masked_fill
     mindspore.Tensor.masked_fill_
     mindspore.Tensor.masked_scatter
+    mindspore.Tensor.masked_scatter_
     mindspore.Tensor.masked_select
     mindspore.Tensor.matmul
     mindspore.Tensor.max
     mindspore.Tensor.maximum
     mindspore.Tensor.mean
     mindspore.Tensor.median
-    mindspore.Tensor.t
     mindspore.Tensor.mH
     mindspore.Tensor.min
     mindspore.Tensor.minimum
@@ -280,6 +284,7 @@ mindspore.Tensor
     mindspore.Tensor.ormqr
     mindspore.Tensor.outer
     mindspore.Tensor.permute
+    mindspore.Tensor.pin_memory
     mindspore.Tensor.positive
     mindspore.Tensor.pow
     mindspore.Tensor.prod
@@ -292,6 +297,7 @@ mindspore.Tensor
     mindspore.Tensor.reciprocal
     mindspore.Tensor.register_hook
     mindspore.Tensor.remainder
+    mindspore.Tensor.remainder_
     mindspore.Tensor.renorm
     mindspore.Tensor.repeat
     mindspore.Tensor.repeat_interleave
@@ -321,7 +327,9 @@ mindspore.Tensor
     mindspore.Tensor.shape
     mindspore.Tensor.short
     mindspore.Tensor.sigmoid
+    mindspore.Tensor.sigmoid_
     mindspore.Tensor.sign
+    mindspore.Tensor.sign_
     mindspore.Tensor.signbit
     mindspore.Tensor.sin
     mindspore.Tensor.sinc

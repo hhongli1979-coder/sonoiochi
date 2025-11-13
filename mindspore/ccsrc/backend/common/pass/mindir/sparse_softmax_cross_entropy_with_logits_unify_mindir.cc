@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2023 Huawei Technologies Co., Ltd
+ * Copyright 2020-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,15 +19,16 @@
 #include <string>
 #include <algorithm>
 #include <functional>
+#include "ir/tensor_new.h"
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "mindspore/ops/op_def/math_ops.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_info.h"
+#include "include/utils/anfalgo.h"
 #include "include/backend/optimizer/helper.h"
-#include "include/common/utils/utils.h"
-#include "ir/primitive.h"
+#include "include/utils/utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
@@ -128,10 +129,10 @@ CNodePtr CreateOneHot(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_
   // Reshape multi-dim labels to 1D labels.
   auto reshape_node = CreateReshape(graph, sparse_softmax_node->input(kIndex2), shape, pass);
 
-  auto value_on = std::make_shared<tensor::Tensor>(1.0, kFloat32);
+  auto value_on = tensor::from_scalar(1.0, kFloat32);
   auto value_on_node = CreateValueNode(value_on, kNumberTypeFloat32);
   MS_EXCEPTION_IF_NULL(value_on_node);
-  auto value_off = std::make_shared<tensor::Tensor>(0.0, kFloat32);
+  auto value_off = tensor::from_scalar(0.0, kFloat32);
   auto value_off_node = CreateValueNode(value_off, kNumberTypeFloat32);
   MS_EXCEPTION_IF_NULL(value_off_node);
   auto value_axis_node = CreateValueNode(MakeValue<int64_t>(-1), kNumberTypeInt64, true);
@@ -393,7 +394,7 @@ CNodePtr CreateRealDiv(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax
   auto labels_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(sparse_softmax_node, 1UL);
   int64_t batch_size = std::accumulate(labels_shape.begin(), labels_shape.end(), 1, std::multiplies<int64_t>());
   auto y_value = static_cast<float>(batch_size);
-  auto y = std::make_shared<tensor::Tensor>(y_value, kFloat32);
+  auto y = tensor::from_scalar(y_value, kFloat32);
   auto y_node = CreateValueNode(y, kNumberTypeFloat32);
   MS_EXCEPTION_IF_NULL(y_node);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
@@ -450,7 +451,7 @@ CNodePtr CreateMul(const FuncGraphPtr &graph, const CNodePtr &sparse_softmax_nod
   }
   std::vector<float> tensor_value(softmax_output_shape[0], 1.0 / softmax_output_shape[0]);
   auto buf_size = sizeof(float) * tensor_value.size();
-  auto tensor_y = std::make_shared<tensor::Tensor>(kNumberTypeFloat32, tensor_shape, tensor_value.data(), buf_size);
+  auto tensor_y = tensor::from_buffer(kNumberTypeFloat32, tensor_shape, tensor_value.data(), buf_size);
   auto y_node = CreateValueNode(tensor_y, kNumberTypeFloat32);
   MS_EXCEPTION_IF_NULL(y_node);
 
@@ -822,6 +823,7 @@ const AnfNodePtr PynativeGradSparseSoftmaxCrossEntropyWithLogitsUnifyMindIRV2::P
   CheckCNodeInputSize(mul_node, kMulInputTensorNum);
 
   auto cast_node = mul_node->input(kIndex1);
+  MS_EXCEPTION_IF_NULL(cast_node);
   auto cast_cnode = cast_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cast_cnode);
   CheckCNodeInputSize(cast_cnode, kCastInputNum);
@@ -856,63 +858,6 @@ const AnfNodePtr PynativeGradSparseSoftmaxCrossEntropyWithLogitsUnifyMindIRV2::P
   auto logits_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(sparse_softmax_node, 0UL);
   auto reshape_node = CreateReshape(graph, new_mul_node, logits_shape, *this);
   return reshape_node;
-}
-
-const BaseRef GeSparseSoftmaxCrossEntropyWithLogitsUnifyMindIR::DefinePattern() const {
-  VarPtr Xs = std::make_shared<SeqVar>();
-  return VectorRef({prim::kPrimSparseSoftmaxCrossEntropyWithLogits, Xs});
-}
-
-const AnfNodePtr GeSparseSoftmaxCrossEntropyWithLogitsUnifyMindIR::Process(const FuncGraphPtr &graph,
-                                                                           const AnfNodePtr &node,
-                                                                           const EquivPtr &) const {
-  MS_EXCEPTION_IF_NULL(graph);
-  MS_EXCEPTION_IF_NULL(node);
-
-  auto sparse_softmax_node = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(sparse_softmax_node);
-
-  auto is_dynamic = common::AnfAlgo::IsDynamicShape(sparse_softmax_node);
-  MS_EXCEPTION_IF_CHECK_FAIL(
-    !is_dynamic, "GE SparseSoftmaxCrossEntropyWithLogits with dynamic inputs is not supported yet in Graph mode!");
-
-  if (common::AnfAlgo::HasNodeAttr(kAttrVisited, sparse_softmax_node)) {
-    return nullptr;
-  }
-  common::AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), node);
-  const auto &input_list = sparse_softmax_node->inputs();
-  if (input_list.size() != kSparseSoftmaxCrossEntropyWithLogitsInputNum) {
-    MS_LOG(EXCEPTION) << "SparseSoftmaxCrossEntropyWithLogits's input size must be "
-                      << kSparseSoftmaxCrossEntropyWithLogitsInputNum << ", but got " << input_list.size();
-  }
-
-  bool is_grad = false;
-  if (common::AnfAlgo::HasNodeAttr(kAttrIsGrad, sparse_softmax_node)) {
-    is_grad = common::AnfAlgo::GetNodeAttr<bool>(sparse_softmax_node, kAttrIsGrad);
-  }
-
-  auto features = input_list[kIndex1];
-  MS_EXCEPTION_IF_NULL(features);
-  auto dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(sparse_softmax_node, kIndex0);
-  ShapeVector output_shape = {};
-  auto loss_abstract = std::make_shared<abstract::AbstractTensor>(TypeIdToType(dtype), output_shape);
-  AbstractBasePtrList new_node_abstract_list{loss_abstract, features->abstract()};
-  auto abstract_tuple = std::make_shared<abstract::AbstractTuple>(new_node_abstract_list);
-  sparse_softmax_node->set_abstract(abstract_tuple);
-  std::vector<AnfNodePtr> new_cnode_outputs;
-  CreateMultipleOutputsOfAnfNode(graph, sparse_softmax_node, kSparseSoftmaxCrossEntropyWithLogitsOutputNum,
-                                 &new_cnode_outputs);
-  if (new_cnode_outputs.size() != kSparseSoftmaxCrossEntropyWithLogitsOutputNum) {
-    MS_LOG(INTERNAL_EXCEPTION) << "The output size of node " << sparse_softmax_node->DebugString() << " should be "
-                               << kAdamApplyOneOutputNum << trace::DumpSourceLines(node);
-  }
-
-  return is_grad ? new_cnode_outputs[kIndex1] : new_cnode_outputs[kIndex0];
-}
-
-std::vector<std::string> GeSparseSoftmaxCrossEntropyWithLogitsUnifyMindIR::MustExistPrimitiveName() const {
-  static std::vector<std::string> ret{prim::kPrimSparseSoftmaxCrossEntropyWithLogits->name()};
-  return ret;
 }
 }  // namespace opt
 }  // namespace mindspore

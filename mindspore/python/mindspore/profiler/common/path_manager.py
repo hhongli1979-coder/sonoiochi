@@ -73,6 +73,15 @@ class PathManager:
             msg = f"file size exceeds the limit: {cls.MAX_FILE_SIZE}, file size: {file_size}"
             raise ProfilerPathErrorException(msg)
 
+        file_stat = os.stat(path)
+        if file_stat.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+            msg = f"File path {path} has group or others writable permissions, which is not allowed."
+            raise ProfilerPathErrorException(msg)
+
+        if stat.S_ISCHR(file_stat.st_mode) or stat.S_ISBLK(file_stat.st_mode):
+            msg = f"Invalid input path is a character or block device path: {path}"
+            raise ProfilerPathErrorException(msg)
+
     @classmethod
     def get_directory_size(cls, directory: str, unit: str = 'MB') -> float:
         """
@@ -126,7 +135,8 @@ class PathManager:
             msg = f"The path does not exist: {path}"
             raise ProfilerPathErrorException(msg)
         if os.name != 'nt' and os.stat(path).st_uid != os.getuid():
-            msg = f"Path {path} owner[{os.stat(path).st_uid}] does not match the current user[{os.getuid()}]."
+            msg = (f"Path {path} owner[{os.stat(path).st_uid}] does not match the current user[{os.getuid()}]."
+                   f"Please execute chown -R $(id -un) {path}")
             raise ProfilerPathErrorException(msg)
 
     @classmethod
@@ -144,7 +154,7 @@ class PathManager:
             msg = f"Invalid path is a soft link: {path}"
             raise ProfilerPathErrorException(msg)
         if not os.access(path, os.W_OK):
-            msg = f"The path writeable permission check failed: {path}"
+            msg = f"The path writeable permission check failed: {path}. Please execute chmod -R 755 {path}"
             raise ProfilerPathErrorException(msg)
 
     @classmethod
@@ -162,7 +172,7 @@ class PathManager:
             msg = f"Invalid path is a soft link: {path}"
             raise ProfilerPathErrorException(msg)
         if not os.access(path, os.R_OK):
-            msg = f"The path readable permission check failed: {path}"
+            msg = f"The path readable permission check failed: {path}. Please execute chmod -R 755 {path}"
             raise ProfilerPathErrorException(msg)
 
     @classmethod
@@ -236,26 +246,6 @@ class PathManager:
             os.makedirs(path, mode=cls.DATA_DIR_AUTHORITY, exist_ok=True)
         except Exception as err:
             raise ProfilerPathErrorException(f"Failed to make directory: {path}, err: {err}") from err
-
-    @classmethod
-    def create_file_safety(cls, path: str):
-        """
-        Function Description:
-            create file safety
-        Parameter:
-            path: the file to remove
-        Exception Description:
-            when invalid data throw exception
-        """
-        if os.path.islink(path):
-            raise RuntimeError(f"Failed to create file: {path}, is a soft link")
-        if os.path.exists(path):
-            logger.warning("File already exists: %s", path)
-            return
-        try:
-            os.close(os.open(path, os.O_WRONLY | os.O_CREAT, cls.DATA_FILE_AUTHORITY))
-        except Exception as err:
-            raise RuntimeError(f"Failed to create file: {path}, err: {err}") from err
 
     @classmethod
     def _input_path_common_check(cls, path: str):
@@ -390,6 +380,57 @@ class PathManager:
             return False
         if os.name == 'nt':
             return False
-        if os.stat(path).st_uid == 0 or os.stat(path).st_uid == os.getuid():
+        if os.stat(lib_path).st_uid == 0 or os.stat(lib_path).st_uid == os.getuid():
             return True
         return False
+
+    @classmethod
+    def check_path_is_other_writable(cls, path):
+        """Check whether the file or directory in the specified path has writable permissions for others."""
+        file_stat = os.stat(path)
+        if file_stat.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+            msg = (f"File path {path} has group or others writable permissions, which is not allowed."
+                   f"Please execute chmod -R 755 {path}")
+            raise ProfilerPathErrorException(msg)
+
+    @classmethod
+    def check_path_is_owner_or_root(cls, path):
+        """Check path is owner or root."""
+        if not os.path.exists(path):
+            msg = f"The path does not exist: {path}"
+            raise ProfilerPathErrorException(msg)
+        file_stat = os.stat(path)
+        current_uid = os.getuid()
+        file_uid = file_stat.st_uid
+        if file_uid not in (0, current_uid):
+            return False
+        return True
+
+    @classmethod
+    def check_path_is_executable(cls, path):
+        """Check path is executable"""
+        return os.access(path, os.X_OK)
+
+    @classmethod
+    def check_path_is_readable(cls, path):
+        """Check path is readable"""
+        if os.path.islink(path):
+            msg = f"Invalid path is a soft link: {path}"
+            raise ProfilerPathErrorException(msg)
+        if not os.access(path, os.R_OK):
+            msg = f"The path readable permission check failed: {path}."
+            raise ProfilerPathErrorException(msg)
+
+    @classmethod
+    def walk_with_depth(cls, path, *args, max_depth=10, **kwargs):
+        """walk path depth"""
+        if not isinstance(path, str):
+            return
+        base_depth = path.count(os.sep)
+        if path.endswith(os.sep):
+            base_depth -= 1
+        for root, dirs, files in os.walk(path, *args, **kwargs):
+            if root.count(os.sep) - base_depth > max_depth:
+                dirs.clear()
+                continue
+            yield root, dirs, files

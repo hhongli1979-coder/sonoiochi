@@ -22,7 +22,6 @@
 #include <memory>
 #include "abstract/abstract_value.h"
 #include "abstract/param_validator.h"
-#include "abstract/ops/primitive_infer_map.h"
 namespace mindspore {
 namespace abstract {
 OPS_API AbstractBasePtr InferImplReturn(const AnalysisEnginePtr &, const PrimitivePtr &,
@@ -90,6 +89,8 @@ OPS_API AbstractBasePtr InferImplDepend(const AnalysisEnginePtr &, const Primiti
                                         const AbstractBasePtrList &args_abs_list);
 OPS_API AbstractBasePtr InferImplUpdateState(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                              const AbstractBasePtrList &args_abs_list);
+OPS_API AbstractBasePtr InferImplVirtualViewGrad(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                                 const AbstractBasePtrList &args_abs_list);
 OPS_API AbstractBasePtr InferImplDebug(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                        const AbstractBasePtrList &args_abs_list);
 OPS_API AbstractBasePtr InferImplMakeRowTensor(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -144,8 +145,6 @@ OPS_API AbstractBasePtr InferImplMapUniform(const AnalysisEnginePtr &, const Pri
                                             const AbstractBasePtrList &args_abs_list);
 OPS_API AbstractBasePtr InferImplSequenceMask(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                               const AbstractBasePtrList &args_abs_list);
-OPS_API AbstractBasePtr InferImplFlattenConcat(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                               const AbstractBasePtrList &args_abs_list);
 OPS_API AbstractBasePtr InferImplLoad(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                       const AbstractBasePtrList &args_abs_list);
 OPS_API AbstractBasePtr InferImplTransData(const AnalysisEnginePtr &, const PrimitivePtr &primitive,

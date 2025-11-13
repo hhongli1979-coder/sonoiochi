@@ -28,11 +28,12 @@
 #include "common/common_test.h"
 #include "common/py_func_graph_fetcher.h"
 #include "ir/manager.h"
-#include "pipeline/jit/ps/static_analysis/prim.h"
+#include "frontend/jit/ps/static_analysis/prim.h"
 #include "pipeline/static_analysis/helper.h"
 #include "frontend/operator/ops.h"
-#include "include/common/debug/draw.h"
+#include "mindspore/ccsrc/utils/ir_dump/draw.h"
 #include "ir/tensor.h"
+#include "ir/tensor_new.h"
 #include "utils/symbolic.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
@@ -98,7 +99,7 @@ namespace {
 /* skip ut test cases temporarily
 AbstractBasePtr ArrayOfTensor(const TypePtr &t, std::initializer_list<int64_t> shp) {
   auto shape = std::vector<int64_t>(shp);
-  auto tensor = std::make_shared<tensor::Tensor>(t->type_id(), shape);
+  auto tensor = tensor::from_spec(t->type_id(), shape, device::DeviceType::kCPU);
   return ToAbstract(tensor);
 }
 */

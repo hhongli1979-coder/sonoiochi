@@ -19,6 +19,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include "ir/tensor_new.h"
 #include "ops/ops_frontend_func_impl.h"
 #include "ops_utils/op_utils.h"
 #include "utils/log_adapter.h"
@@ -28,12 +29,12 @@
 namespace mindspore {
 namespace ops {
 template <typename T>
-void NotEqualImpl(void *x1, void *x2, void *result, size_t size) {
+void NotEqualImpl(const void *x1, const void *x2, void *result, size_t size) {
   MS_EXCEPTION_IF_NULL(x1);
   MS_EXCEPTION_IF_NULL(x2);
   MS_EXCEPTION_IF_NULL(result);
-  T *x1_data = static_cast<T *>(x1);
-  T *x2_data = static_cast<T *>(x2);
+  const T *x1_data = static_cast<const T *>(x1);
+  const T *x2_data = static_cast<const T *>(x2);
   auto result_data = static_cast<bool *>(result);
   for (size_t i = 0; i < size; ++i) {
     result_data[i] = !(x1_data[i] == x2_data[i]);
@@ -41,7 +42,7 @@ void NotEqualImpl(void *x1, void *x2, void *result, size_t size) {
 }
 
 template <typename T>
-void NotEqualFloatImpl(void *x1, void *x2, void *result, size_t size) {
+void NotEqualFloatImpl(const void *x1, const void *x2, void *result, size_t size) {
   MS_EXCEPTION_IF_NULL(x1);
   MS_EXCEPTION_IF_NULL(x2);
   MS_EXCEPTION_IF_NULL(result);
@@ -53,7 +54,7 @@ void NotEqualFloatImpl(void *x1, void *x2, void *result, size_t size) {
   }
 }
 
-using Handler = std::function<void(void *x1, void *x2, void *result, size_t size)>;
+using Handler = std::function<void(const void *x1, const void *x2, void *result, size_t size)>;
 std::map<TypeId, Handler> not_equal_impl_list = {{kNumberTypeBool, NotEqualImpl<bool>},
                                                  {kNumberTypeInt8, NotEqualImpl<int8_t>},
                                                  {kNumberTypeInt16, NotEqualImpl<int16_t>},
@@ -90,14 +91,16 @@ class NotEqualFrontendFuncImpl : public OpFrontendFuncImpl {
     }
     auto type_id = x1_tensor->data_type();
     auto data_size = x1_tensor->DataSize();
-    auto result_tensor = std::make_shared<tensor::Tensor>(kNumberTypeBool, x1_shape);
+    auto result_tensor = tensor::from_spec(kNumberTypeBool, x1_shape, device::DeviceType::kCPU);
     auto iter = not_equal_impl_list.find(type_id);
     if (iter == not_equal_impl_list.end()) {
       MS_LOG(DEBUG) << "For '" << primitive->name() << "', 'x1' is " << x1_tensor->ToString()
                     << ", the type is not supported.";
       return nullptr;
     }
-    iter->second(x1_tensor->data_c(), x2_tensor->data_c(), result_tensor->data_c(), data_size);
+    auto x1_tensor_cpu = x1_tensor->cpu();
+    auto x2_tensor_cpu = x2_tensor->cpu();
+    iter->second(x1_tensor_cpu->data_c(), x2_tensor_cpu->data_c(), result_tensor->data_c(), data_size);
     return result_tensor;
   }
 };

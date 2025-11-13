@@ -133,21 +133,6 @@ class TestPathManager(unittest.TestCase):
             PathManager.remove_path_safety("/non/existent/path")
             mock_warning.assert_called_once_with("The path does not exist: %s", "/non/existent/path")
 
-    def test_create_file_safety_should_success_when_path_valid(self):
-        """Test create_file_safety with valid path."""
-        os.makedirs(self.test_dir)
-        PathManager.create_file_safety(self.test_file)
-        self.assertTrue(os.path.exists(self.test_file))
-        self.assertTrue(os.path.isfile(self.test_file))
-
-    def test_create_file_safety_should_not_raise_when_file_exists(self):
-        """Test create_file_safety with existing file."""
-        os.makedirs(self.test_dir)
-        with open(self.test_file, 'w') as f:
-            f.write("test")
-        PathManager.create_file_safety(self.test_file)
-        self.assertTrue(os.path.exists(self.test_file))
-
     def test_check_input_file_path_should_raise_exception_when_path_contains_invalid_chars(self):
         """Test check_input_file_path with invalid characters in path."""
         invalid_paths = [
@@ -237,6 +222,35 @@ class TestPathManager(unittest.TestCase):
                     with self.assertRaises(ProfilerPathErrorException) as cm:
                         PathManager.check_path_owner_consistent(self.test_dir)
                     self.assertIn("owner[1001] does not match the current user[1000]", str(cm.exception))
+
+    def test_should_raise_exception_when_others_writable(self):
+        """Test that an exception is raised when file has others writable permissions."""
+        with patch('os.stat') as mock_stat:
+            mock_stat.return_value.st_mode = stat.S_IFREG | stat.S_IWOTH
+            with self.assertRaises(ProfilerPathErrorException) as context:
+                PathManager.check_path_is_other_writable("/test/path")
+            self.assertIn("others writable permissions", str(context.exception))
+            self.assertIn("chmod -R 755", str(context.exception))
+
+    @patch('os.stat')
+    @patch('os.getuid')
+    def test_should_return_false_when_not_owned_by_owner_or_root(self, mock_getuid, mock_stat):
+        mock_getuid.return_value = 1000
+        mock_stat.return_value.st_uid = 1000
+        self.assertTrue(PathManager.check_path_is_owner_or_root('/test/path'))
+        mock_stat.return_value.st_uid = 0
+        self.assertTrue(PathManager.check_path_is_owner_or_root('/test/path'))
+        mock_stat.return_value.st_uid = 1001
+        self.assertFalse(PathManager.check_path_is_owner_or_root('/test/path'))
+
+    @patch('os.access')
+    def test_should_pass_correct_arguments_to_os_access(self, mock_access):
+        """Test properly passes arguments to os.access"""
+        test_path = '/test/path'
+        mock_access.return_value = True
+        PathManager.check_path_is_executable(test_path)
+        mock_access.assert_called_once_with(test_path, os.X_OK)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -25,8 +25,7 @@
 #include <unordered_map>
 #include <vector>
 #include <nlohmann/json.hpp>
-#include "./securec.h"
-#include "minddata/dataset/util/log_adapter.h"
+#include "include/securec.h"
 #include "minddata/dataset/util/path.h"
 #include "minddata/dataset/util/status.h"
 #include "utils/file_utils.h"

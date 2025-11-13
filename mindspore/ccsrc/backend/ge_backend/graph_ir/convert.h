@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2024 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,7 +30,8 @@
 #include <stack>
 #include <fstream>
 #include <sstream>
-#include "include/common/utils/config_manager.h"
+
+#include "include/utils/config_manager.h"
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "utils/hash_map.h"
 #include "utils/ms_context.h"
@@ -39,11 +40,12 @@
 #include "ir/func_graph.h"
 #include "ir/tensor.h"
 #include "backend/ge_backend/graph_ir/df_graph_manager.h"
-#include "plugin/res_manager/ascend/op_adapter/op_adapter.h"
-#include "plugin/res_manager/ascend/op_adapter/op_adapter_desc.h"
+#include "plugin/ascend/res_manager/op_adapter/op_adapter.h"
+#include "plugin/ascend/res_manager/op_adapter/op_adapter_desc.h"
 #include "graph/operator_reg.h"
 #include "ge/ge_api.h"
 #include "include/backend/visible.h"
+#include "include/utils/utils.h"
 
 namespace mindspore::backend::ge_backend {
 using OpAdapterPtr = device::ascend::OpAdapterPtr;
@@ -245,7 +247,6 @@ class BACKEND_EXPORT DfGraphConvertor {
   void ConvertHcclNode(const CNodePtr &node);
   void ConvertAlltoAllVGE(const CNodePtr &node);
   void ConvertUniformReal(const CNodePtr &node);
-  void ConvertUpdateState(const CNodePtr &node);
   void AddCommAttrForHcclNode(const CNodePtr &node, const OperatorPtr &converted_op) const;
   void ConvertOCRRecPreHandle(const CNodePtr &node);
   void ConvertConv2D(const CNodePtr &node);
@@ -318,6 +319,7 @@ class BACKEND_EXPORT DfGraphConvertor {
   std::string GetGNodeName(const ::ge::GNode &node) const;
   std::string GetGNodeType(const ::ge::GNode &node) const;
   bool IsIdentityRedundant(const ::ge::GNode &node) const;
+  bool IsIdentityInUpdateGraph(const ::ge::GNode &node) const;
   void RemoveIdentity(::ge::GNode identity_node);
   void NoOpOptimization();
   bool IsNoOpRedundant(const ::ge::GNode &node) const;
@@ -328,9 +330,6 @@ class BACKEND_EXPORT DfGraphConvertor {
   void JudgeParamTransType(const bool &node_will_update, bool *as_ref_data, bool *as_constant) const;
   OperatorPtr SetGraphInputsForNotVar(const AnfNodePtr &it, int64_t *index, std::vector<Operator> *inputs);
   void GenFakeGraphInRefMode();
-  void AddInputAttrsForESNode(const CNodePtr &node, const AnfNodePtr &input);
-  void RemoveIdentityForES(::ge::GNode node);
-  void ESOptimization();
   void ReplaceAllParameterToRefData();
 
   std::shared_ptr<AnfGraph> anf_graph_{nullptr};
@@ -371,7 +370,6 @@ class BACKEND_EXPORT DfGraphConvertor {
   bool distribute_ = false;
   bool use_inputs_ = false;
   bool dynamic_shape_inputs_ = false;
-  bool has_es_node_ = false;
 
   AnfNodePtr while_cond_node_ = nullptr;
   mindspore::HashMap<AnfNodePtr, std::shared_ptr<std::vector<DfGraph>>> while_dfgraph_cache_;

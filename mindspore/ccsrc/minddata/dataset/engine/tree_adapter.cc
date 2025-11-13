@@ -21,25 +21,25 @@
 #endif
 
 #include "minddata/dataset/core/client.h"
-#include "minddata/dataset/engine/ir/datasetops/root_node.h"
-#include "minddata/dataset/engine/opt/optional/tensor_op_fusion_pass.h"
-#include "minddata/dataset/engine/opt/pre/cache_transform_pass.h"
-#include "minddata/dataset/engine/opt/pre/node_offload_pass.h"
-#include "minddata/dataset/engine/opt/post/repeat_pass.h"
-#include "minddata/dataset/engine/opt/pass.h"
-#include "minddata/dataset/engine/opt/post/auto_worker_pass.h"
+#include "minddata/dataset/engine/operation/datasetops/root_node.h"
+#include "minddata/dataset/engine/pass/optional/tensor_op_fusion_pass.h"
+#include "minddata/dataset/engine/pass/pre/cache_transform_pass.h"
+#include "minddata/dataset/engine/pass/pre/node_offload_pass.h"
+#include "minddata/dataset/engine/pass/post/repeat_pass.h"
+#include "minddata/dataset/engine/pass/pass.h"
+#include "minddata/dataset/engine/pass/post/auto_worker_pass.h"
 #ifdef ENABLE_PYTHON
-#include "minddata/dataset/engine/opt/post/generator_node_pass.h"
+#include "minddata/dataset/engine/pass/post/generator_node_pass.h"
 #endif
-#include "minddata/dataset/engine/opt/pre/add_skip_pass.h"
-#include "minddata/dataset/engine/opt/pre/cache_validation_pass.h"
-#include "minddata/dataset/engine/opt/pre/deep_copy_pass.h"
-#include "minddata/dataset/engine/opt/pre/epoch_ctrl_pass.h"
-#include "minddata/dataset/engine/opt/pre/getter_pass.h"
-#include "minddata/dataset/engine/opt/pre/input_validation_pass.h"
-#include "minddata/dataset/engine/opt/pre/insert_map_pass.h"
-#include "minddata/dataset/engine/opt/pre/node_removal_pass.h"
-#include "minddata/dataset/engine/opt/pre/skip_pushdown_pass.h"
+#include "minddata/dataset/engine/pass/pre/add_skip_pass.h"
+#include "minddata/dataset/engine/pass/pre/cache_validation_pass.h"
+#include "minddata/dataset/engine/pass/pre/deep_copy_pass.h"
+#include "minddata/dataset/engine/pass/pre/epoch_ctrl_pass.h"
+#include "minddata/dataset/engine/pass/pre/getter_pass.h"
+#include "minddata/dataset/engine/pass/pre/input_validation_pass.h"
+#include "minddata/dataset/engine/pass/pre/insert_map_pass.h"
+#include "minddata/dataset/engine/pass/pre/node_removal_pass.h"
+#include "minddata/dataset/engine/pass/pre/skip_pushdown_pass.h"
 #include "minddata/dataset/engine/perf/info_collector.h"
 #if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
 #include "minddata/dataset/engine/datasetops/send_bridge_op.h"
@@ -49,12 +49,13 @@
 #include "minddata/dataset/util/gil_scoped.h"
 #include "minddata/dataset/util/ftok_key.h"
 #endif
+#include "minddata/dataset/util/sig_handler.h"
 #ifdef WITH_BACKEND
-#include "runtime/hardware/device_context.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "include/runtime/hardware_abstract/device_context/device_context.h"
+#include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "utils/ms_context.h"
 #endif
-#include "minddata/utils.h"
+#include "minddata/dataset/util/thread_bind_core_utils.h"
 
 namespace mindspore {
 namespace dataset {
@@ -517,6 +518,8 @@ void TreeAdapter::SubprocessExit(int exit_code) {
   // this will break hung by MsgRcv which is in SendBridgeOp / ReceiveBridgeOp
   message_queue.ReleaseQueue();
 
+  MS_LOG(INFO) << "[Independent Dataset Process] The message queue had been released.";
+
   // interrupt all the pipeline thread
   (void)tree_->AllTasks()->interrupt_all();
 
@@ -559,31 +562,8 @@ void TreeAdapter::SubprocessExit(int exit_code) {
 
   MS_LOG(INFO) << "[Independent Dataset Process] The shared memory had been released.";
 
-  // need acquire gil before destroy device
-  GilAcquireWithCheck gil_acquire_with_check;
-
-#if defined(ENABLE_D)
-  // If the main process has exited, the independent dataset process does not need to release the device.
-  auto ms_context = MsContext::GetInstance();
-  if (ms_context != nullptr) {
-    device::DeviceContextKey device_context_key = {ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET),
-                                                   ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)};
-    auto device_context = device::DeviceContextManager::GetInstance().GetDeviceContext(device_context_key.device_name_);
-
-    // destroy the device context when independent dataset exit
-    if (ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice && device_context &&
-        device_context->initialized()) {
-      // Destroy the device context
-      device_context->Destroy();
-    }
-    MS_LOG(INFO) << "Destroy device context successful.";
-  } else {
-    MS_LOG(ERROR) << "Get ms context failed by MsContext::GetInstance()";
-  }
-#endif
-
-  // release the gil
-  py::gil_scoped_release release;
+  // release the shm queue & message queue for map/batch process
+  ReleaseShmAndMsg();
 
   // independent will exit
   _exit(exit_code);
@@ -627,7 +607,7 @@ Status TreeAdapter::LaunchSubprocess() {
     if (message_queue.SerializeStatus(ret) != Status::OK()) {
       MS_LOG(EXCEPTION) << log_prefix << " serialize Status failed.";
     }
-    RETURN_IF_NOT_OK(message_queue.MsgSnd(kWorkerErrorMsg));
+    RETURN_IF_NOT_OK(message_queue.MsgSnd(kWorkerSendDataMsg));
 
     // waiting for the main process get the message
     sleep(kMonitorInterval * kSleepDelays);
@@ -639,6 +619,8 @@ Status TreeAdapter::LaunchSubprocess() {
 
   // The the subprocess should be alive
   const int main_thread_log_interval = 10;
+
+  // sleep interval should be same with the ReceiveBridgeOp monitor & interrupt thread
   const int main_thread_sleep_interval = 1;
   time_t start = time(nullptr);
   while (!tree_->isFinished()) {
@@ -662,7 +644,7 @@ Status TreeAdapter::LaunchSubprocess() {
       if (message_queue.SerializeStatus(ret) != Status::OK()) {
         MS_LOG(EXCEPTION) << log_prefix << " serialize Status failed.";
       }
-      RETURN_IF_NOT_OK(message_queue.MsgSnd(kWorkerErrorMsg));
+      RETURN_IF_NOT_OK(message_queue.MsgSnd(kWorkerSendDataMsg));
 
       // waiting for the main process get the message
       sleep(kMonitorInterval * kSleepDelays);
@@ -671,8 +653,8 @@ Status TreeAdapter::LaunchSubprocess() {
     }
 
     // the message queue had been released by main process
-    MessageQueue::State state = dynamic_cast<SendBridgeOp *>(tree_->root().get())->MessageQueueState();
-    if (state == MessageQueue::State::kReleased) {
+    MessageState state = dynamic_cast<SendBridgeOp *>(tree_->root().get())->MessageQueueState();
+    if (state == MessageState::kReleased) {
       MS_LOG(INFO) << log_prefix << ". Message queue had been released by main process.";
 
       SubprocessExit(0);
@@ -812,13 +794,6 @@ Status TreeAdapter::Launch() {
 #endif
 
   RETURN_IF_NOT_OK(tree_->Launch());
-
-#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
-  if (independent_dataset_) {
-    // ignore the SIGCHLD, the independent dataset process will exit successful without to be a defunct status
-    signal(SIGCHLD, SIG_IGN);
-  }
-#endif
 
   launched_ = true;
   return Status::OK();

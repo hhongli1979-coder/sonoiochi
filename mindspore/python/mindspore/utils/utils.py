@@ -16,6 +16,7 @@
 from __future__ import absolute_import
 
 import os
+import json
 from mindspore import log as logger
 from mindspore import context
 from mindspore import _checkparam as Validator
@@ -23,9 +24,9 @@ from mindspore.common import dtype as mstype
 from mindspore.common.tensor import Tensor
 from mindspore.ops import functional as F
 from mindspore.ops import operations as P
-from mindspore.parallel._recovery_context import _set_recovery_context
 from mindspore.common.api import jit_class
 from mindspore._c_expression import _tft_start_record_threads, _tft_finish_record_threads
+from mindspore._c_expression import set_is_reboot_node, tft_register_config, set_reboot_type
 
 
 @jit_class
@@ -35,7 +36,7 @@ class ExitByRequest:
     """
 
     def __init__(self):
-        super(ExitByRequest, self).__init__()
+        super().__init__()
         from mindspore.communication.management import get_group_size
         self.all_reduce = P.AllReduce()
         self.equal = P.Equal()
@@ -64,16 +65,155 @@ class ExitByRequest:
         return grad
 
 
+class TFTCommValue:
+    """Config values"""
+    ENABLE_MINDX = ['TTP:1', 'UCE:1', 'ARF:1', 'TSP:1', 'HCCE:1', 'RSC:1']  # support mindx to schedule
+    NEED_MINDIO = ["TTP:1", "UCE:1", "ARF:1", "TSP:1", "HCCE:1"]  # need mindio-ttp pkg
+    DISABLE_WATCHDOG = ['ARF:1', 'TSP:1', 'HCCE:1']  # close watchdog
+
+
+def _getenv():
+    """Get env """
+    tft_env = os.getenv("MS_ENABLE_TFT", "").strip()
+    thm_env = os.getenv("MS_ENABLE_THM", "").strip()
+    return tft_env, thm_env
+
+
+def _parser_tft_and_thm_env():
+    """Parser all config: tft, thm ..."""
+    tft_env, thm_env = _getenv()
+    tft_envs = tft_env.replace("{", "").replace("}", "").strip().split(",")
+    thm_envs = thm_env.replace("{", "").replace("}", "").strip().split(",")
+    all_config = {}
+    for item in tft_envs:
+        if item == "":
+            continue
+        key_v = item.split(":")
+        all_config[key_v[0].strip()] = key_v[1].strip()
+
+    for item in thm_envs:
+        if item == "":
+            continue
+        key_v = item.split(":")
+        if key_v[0] == "HCCL_STATUS_SAVE_CONFIG":
+            with open(key_v[1].strip("'\""), 'r', encoding='utf-8') as j:
+                json_values = json.load(j)
+                for key, val in json_values.items():
+                    if key == "HCCL_STATUS_SAVE_PATH" and not os.path.isabs(str(val)):
+                        logger.warning(
+                            f"HCCL_STATUS_SAVE_PATH should be absolute path, but get: {val}, Using default path:'/tmp'")
+                        val = "/tmp"
+                    key = "CCAE_" + key
+                    all_config[key] = val
+            continue
+        all_config[key_v[0].strip()] = key_v[1].strip()
+    if all_config.get("ARF") == "1":
+        logger.warning("Disable hccl_watchdog and turn on TTP when using ARF.")
+        all_config["HCCL_WATCHDOG"] = "0"
+        all_config["TTP"] = "1"
+    if all_config.get("HCCL_STATUS_SAVE") == "1":
+        os.environ["HCCL_STATUS_SAVE"] = "1"
+        os.environ["HCCL_STATUS_SAVE_PATH"] = all_config.get("CCAE_HCCL_STATUS_SAVE_PATH")
+        os.environ["HCCL_STATUS_SAVE_INTERVAL"] = str(all_config.get("CCAE_HCCL_STATUS_SAVE_INTERVAL"))
+    tft_register_config(all_config)
+
+
+class RSCPluginHandle:
+    """Third party controller handler"""
+
+    def __init__(self):
+        self.enable = False
+        self.tft_env, _ = _getenv()
+        self._check_env()
+        self.msmgr = None
+        self.init_taskd_agent = None
+        self.start_taskd_agent = None
+        self.register_func = None
+        self.using_agent = False
+
+    def _check_env(self):
+        """Check env"""
+        self.enable = any(v in self.tft_env for v in TFTCommValue.ENABLE_MINDX)
+
+    def check_enable(self):
+        """Check env"""
+        return self.enable
+
+    def _register_by_agent(self, func_map):
+        """ register by taskd agent"""
+        try:
+            from taskd.api.taskd_agent_api import init_taskd_agent, start_taskd_agent, register_func
+            self.init_taskd_agent = init_taskd_agent
+            self.start_taskd_agent = start_taskd_agent
+            self.register_func = register_func
+        except ImportError as e:
+            logger.warning(f"Import task agent: {str(e)}, try to using mindx plugin.")
+            return False
+        try:
+            logger.warning("register callbacks to taskd agent")
+            if not self.init_taskd_agent({"Framework": "MindSpore"}):
+                logger.warning("Init taskd agent failed, try to using mindx plugin.")
+                return False
+            for name, func in func_map.items():
+                self.register_func(name, func)
+        except Exception as e:  # pylint: disable=broad-except
+            logger.warning(f"Register callback func failed: {str(e)}, try to using mindx plugin.")
+            return False
+        self.using_agent = True
+        return True
+
+    def _register_by_plugin(self, func_map):
+        """ register by mindx msrun_plugin"""
+        # will delete in the future
+        self.using_agent = False
+        try:
+            from taskd.python.framework.agent.ms_mgr.msrun_plugin import MSRunPlugin
+            self.msmgr = MSRunPlugin()
+        except Exception as e:  # pylint: disable=broad-except
+            logger.warning(f"Import mindx failed: {str(e)}, process controlled by msrun.")
+            return False
+        try:
+            for name, func in func_map.items():
+                self.msmgr.register_callbacks(name, func)
+        except Exception as e:  # pylint: disable=broad-except
+            logger.warning(f"Register callback func failed: {str(e)}, process controlled by msrun")
+            return False
+        return True
+
+    def register_callback(self, func_map: dict):
+        """Register function"""
+        if not isinstance(func_map, dict):
+            raise ValueError(f"The value of 'func_map' should be a dict, bug got:{func_map}.")
+        if self._register_by_agent(func_map):
+            return True
+        if self._register_by_plugin(func_map):
+            return True
+        return False
+
+    def start(self):
+        """Start execute taskd agent"""
+        if self.using_agent:
+            logger.warning("start by taskd agent")
+            self.start_taskd_agent()
+        else:
+            logger.warning("start by mindx")
+            if self.msmgr is None:
+                raise RuntimeError("Mindx unavailable, can not start training.")
+            self.msmgr.start()
+
+
 class TftHandle:
     """TftHandle class"""
 
     def __init__(self):
-        super(TftHandle, self).__init__()
+        _parser_tft_and_thm_env()
         self._controller_ip = None
         self._controller_rank_id = None
         self._controller_port = None
         self.tft = None
         self.enable_mindx = False
+        self.tft_notify_controller_prepare_action = None
+        self.tft_notify_controller_change_strategy = None
 
     def get_tft(self):
         """return tft handle"""
@@ -90,8 +230,12 @@ class TftHandle:
         """stub func for mindx"""
         from mindio_ttp.controller_ttp import (tft_register_mindx_callback,
                                                tft_notify_controller_stop_train,
+                                               tft_notify_controller_prepare_action,
                                                tft_notify_controller_on_global_rank,
                                                tft_notify_controller_change_strategy)
+
+        self.tft_notify_controller_prepare_action = tft_notify_controller_prepare_action
+        self.tft_notify_controller_change_strategy = tft_notify_controller_change_strategy
 
         def report_fault_ranks_func(error_rank_dict):
             tft_notify_controller_stop_train(error_rank_dict)
@@ -124,22 +268,21 @@ class TftHandle:
         Args:
             **kwargs: Reserved parameters.
         """
-        tft_env = os.getenv("MS_ENABLE_TFT", "")
-        if ("TTP:1" not in tft_env) and ("UCE:1" not in tft_env) and ("ARF:1" not in tft_env):
-            raise ValueError("MindIO TFT regitster need custom switch on[MS_ENABLE_TFT='{TTP:1,UCE:1,ARF:1}']!")
+        tft_env, _ = _getenv()
+        tft_enabled = any([opt in tft_env for opt in TFTCommValue.NEED_MINDIO])  # pylint: disable=R1729
+        if not tft_enabled:
+            raise ValueError(F"MindIO TFT register need custom switch on one of:{TFTCommValue.NEED_MINDIO}")
         if "ARF:1" in tft_env:
-            logger.warning(f"Disable hccl watchdog when using ARF.")
-            context.set_context(ascend_config={"hccl_watchdog": False})
-            logger.warning(f"Turn on TTP config when using ARF.")
-            if "TTP:1,UCE:1,ARF:1" not in tft_env:
-                os.environ["MS_ENABLE_TFT"] = "{TTP:1,ARF:1}"
+            if "TTP:1" not in tft_env:
+                logger.warning("Turn on TTP config when using ARF.")
+                tft_env = tft_env.replace("{", "").replace("}", "")
+                all_opts = [part.strip() for part in tft_env.split(",")] + ["TTP:1"]
+                os.environ["MS_ENABLE_TFT"] = "{" + ",".join(all_opts) + "}"
             os.environ["MS_ENABLE_RECOVERY"] = "1"
 
-        mode = context.get_context("mode")
         device_target = context.get_context("device_target")
-        if device_target != "Ascend" or mode != context.GRAPH_MODE:
-            logger.warning(f"MindIO adataper only support on Ascend device with GRAPH Mode!"
-                           f"device:{device_target}, run mode: {mode}")
+        if device_target != "Ascend":
+            logger.warning(f"MindIO adataper only support on Ascend device but got device {device_target}!")
             return
 
         ctrl_port = int(os.getenv("MS_TFT_PORT"))
@@ -152,7 +295,7 @@ class TftHandle:
             from mindio_ttp import framework_ttp as tft
             self.tft = tft
         except BaseException as e:
-            raise ModuleNotFoundError(f"Module nopt found. Detail info {str(e)}")
+            raise ModuleNotFoundError(f"Module not found. Detail info {str(e)}")  # pylint: disable=W0707
         world_size = int(os.getenv("MS_WORKER_NUM"))  # from msrun
         cur_rank = int(os.getenv("MS_NODE_ID"))  # from msrun
         enable_local_copy = False
@@ -179,10 +322,16 @@ class TftHandle:
         if self.tft.tft_is_reboot_node():
             logger.warning("tft report reboot init finish ")
             tft.tft_report_error(tft.ReportState.RS_INIT_FINISH.value)
-            _set_recovery_context(is_reboot_node=True)
-            ret = tft.tft_wait_next_action()
-            if ret != tft.Action.RETRY.value:
-                raise RuntimeError(f"ARF init failed!")
+            set_is_reboot_node(True)
+            reboot_type = self.tft.tft_get_reboot_type()
+            logger.warning(f"get reboot type:{reboot_type}")
+            if reboot_type == "arf":
+                set_reboot_type("arf")
+                ret = tft.tft_wait_next_action()
+                if ret != tft.Action.RETRY.value:
+                    raise RuntimeError("ARF init failed!")
+            else:
+                set_reboot_type("hot_switch")
             logger.warning("tft reboot success.")
 
 

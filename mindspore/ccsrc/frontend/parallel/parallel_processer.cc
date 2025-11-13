@@ -54,7 +54,7 @@
 #include "frontend/parallel/strategy_utils.h"
 #include "frontend/parallel/strategy_loader.h"
 #include "frontend/parallel/step_parallel_utils.h"
-#include "include/common/utils/parallel_context.h"
+#include "include/utils/parallel_context.h"
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
@@ -65,7 +65,8 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_v.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
+#include "include/backend/optimizer/helper.h"
 
 using mindspore::tensor::Tensor;
 
@@ -83,6 +84,7 @@ static std::vector<std::pair<CNodePtr, LossNodeInfo>> GetSensLossPairs(const Fun
 
     // cnode(sens)-->cnode(tuple_getitem)
     auto sens_cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(sens_cnode);
     AnfNodePtr expect_tuple_getitem = sens_cnode->input(0);
     MS_EXCEPTION_IF_NULL(expect_tuple_getitem);
     if (!expect_tuple_getitem->isa<CNode>()) {
@@ -103,6 +105,7 @@ static std::vector<std::pair<CNodePtr, LossNodeInfo>> GetSensLossPairs(const Fun
 
     // cnode(sens)-->cnode(tuple_getitem)-->cnode-->cnode(J)
     auto expect_anonymous_cnode = expect_anonymous->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(expect_anonymous_cnode);
     AnfNodePtr expect_j = expect_anonymous_cnode->input(0);
     MS_EXCEPTION_IF_NULL(expect_j);
     if (!expect_j->isa<CNode>()) {
@@ -134,12 +137,19 @@ static std::vector<std::pair<CNodePtr, LossNodeInfo>> GetSensLossPairs(const Fun
           << "Can not find the loss cnode for multi output, find node is " << sens_cnode_input->DebugString();
       }
       auto loss_cnode = loss_node_info.loss_node;
+      MS_EXCEPTION_IF_NULL(loss_cnode);
+      MS_EXCEPTION_IF_NULL(sens_cnode);
       if (sens_cnode->size() != loss_cnode->size()) {
         MS_LOG_WITH_NODE(EXCEPTION, sens_cnode) << "for multi output, sens cnode size is not equal to loss cnode size";
       }
       for (size_t i = 1; i < sens_cnode->size(); ++i) {
-        auto sens_input_cnode = sens_cnode->input(i)->cast<CNodePtr>();
-        auto loss_input_cnode = loss_cnode->input(i)->cast<CNodePtr>();
+        auto loss_input_node = GetInputNodeBySkipDependAndUpdateState(loss_cnode, i);
+        auto loss_input_cnode = loss_input_node->cast<CNodePtr>();
+        // when return multi losses, one or multi of them may not be involved in the calculation and will be the initial
+        // value 0, so we need to ignore them.
+        if (loss_input_cnode == nullptr) {
+          continue;
+        }
         LossNodeInfo real_loss_node_info;
         real_loss_node_info.loss_node = loss_input_cnode;
         real_loss_node_info.dout_index = 0;
@@ -292,6 +302,7 @@ static void SplitSens(const CNodePtr &grad_sens_node, const TensorLayout &loss_g
   if (sens_shape.empty() || ((sens_shape.size() == 1) && (sens_shape[0] == 1))) {
     if (sens_tensor_node->isa<Parameter>()) {
       auto sens_tensor_param = sens_tensor_node->cast<ParameterPtr>();
+      MS_EXCEPTION_IF_NULL(sens_tensor_param);
       MS_LOG(DEBUG) << "loss layout " << loss_grad_layout.ToString();
       sens_tensor_param->set_user_data<TensorLayout>(std::make_shared<TensorLayout>(loss_grad_layout));
     }
@@ -388,11 +399,14 @@ void InsertRedistributionForMicroInterleaved(const TensorRedistributionPtr &tens
   std::vector<CNodePtr> tuple_get_item_vector;
   int64_t fine_grain_block_index = -1;
   if (IsPrimitiveCNode(real_pre_node) &&
-      GetCNodePrimitive(real_pre_node)->HasAttr(kAttrFineGrainedInterleavedBlockIndex)) {
+      ((GetCNodePrimitive(real_pre_node) != nullptr) &&
+       (GetCNodePrimitive(real_pre_node)->HasAttr(kAttrFineGrainedInterleavedBlockIndex)))) {
     fine_grain_block_index =
       GetValue<int64_t>(GetCNodePrimitive(real_pre_node)->GetAttr(kAttrFineGrainedInterleavedBlockIndex));
   }
-  if (IsPrimitiveCNode(next_cnode) && GetCNodePrimitive(next_cnode)->HasAttr(kAttrFineGrainedInterleavedBlockIndex)) {
+  if (IsPrimitiveCNode(next_cnode) &&
+      ((GetCNodePrimitive(next_cnode) != nullptr) &&
+       (GetCNodePrimitive(next_cnode)->HasAttr(kAttrFineGrainedInterleavedBlockIndex)))) {
     fine_grain_block_index =
       GetValue<int64_t>(GetCNodePrimitive(next_cnode)->GetAttr(kAttrFineGrainedInterleavedBlockIndex));
   }
@@ -417,10 +431,12 @@ void InsertRedistributionForMicroInterleaved(const TensorRedistributionPtr &tens
   if (prim_out != nullptr && prim_out->HasAttr(RECOMPUTE_COMM_OP)) {
     auto out_recompute_comm_op_attr = prim_out->GetAttr(RECOMPUTE_COMM_OP);
     auto virtual_converter_end_prim = GetCNodePrimitive(virtual_converter_end);
+    MS_EXCEPTION_IF_NULL(virtual_converter_end_prim);
     virtual_converter_end_prim->AddAttr(RECOMPUTE_COMM_OP, out_recompute_comm_op_attr);
   }
   if (fine_grain_block_index >= 0) {
     auto virtual_converter_end_prim = GetCNodePrimitive(virtual_converter_end);
+    MS_EXCEPTION_IF_NULL(virtual_converter_end_prim);
     virtual_converter_end_prim->AddAttr(kAttrFineGrainedInterleavedBlockIndex,
                                         MakeValue<int64_t>(fine_grain_block_index));
   }
@@ -449,6 +465,7 @@ void InsertRedistributionForMicroInterleaved(const TensorRedistributionPtr &tens
                          return int64_t((g_rank - stage_begin_rank) / interleaved_num) +
                                 stage_begin_rank / interleaved_num;
                        });
+        MS_EXCEPTION_IF_NULL(GetCNodePrimitive(virtual_converter_end));
         if (new_group_ranks_set.size() <= group_ranks.size() &&
             GetCNodePrimitive(virtual_converter_end)->HasAttr(RECOMPUTE_COMM_OP)) {
           GetCNodePrimitive(virtual_converter_end)->EraseAttr(RECOMPUTE_COMM_OP);
@@ -497,7 +514,7 @@ Status ObtainOutputTensorLayout(const OperatorInfoPtr &next_distribute_operator,
     auto next_inputs_tensor_info = using_func_param_op_info ? next_distribute_operator->outputs_tensor_info_new()
                                                             : next_distribute_operator->inputs_tensor_info_new();
     if (LongToSize(node_pair.second - 1) >= next_inputs_tensor_info.size()) {
-      MS_LOG(INFO) << "The index is out of range, the index is " << node_pair.second - 1 << ", the vector size is "
+      MS_LOG(INFO) << "The index is out of range, the index is " << (node_pair.second - 1) << ", the vector size is "
                    << next_inputs_tensor_info.size() << ", next node is " << next_cnode->DebugString();
       return FAILED;
     }
@@ -540,60 +557,111 @@ static void SetAllReduceRecomputeFlag(const std::vector<AnfNodePtr> &new_node_in
   }
 }
 
-static void ForwardCommunicationForMultiOut(OperatorVector forward_op, const CNodePtr &node) {
+static void InserForwardCommunicationForSingleOutput(const CNodePtr &node, const OperatorVector &forward_op,
+                                                     const ForwardOpList &forward_op_list) {
   MS_EXCEPTION_IF_NULL(node);
+
   // step1:get graph manager distribute_operator
-  FuncGraphPtr func_graph = node->func_graph();
+  const FuncGraphPtr &func_graph = node->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
-  FuncGraphManagerPtr manager = func_graph->manager();
+  const auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  auto uses_set = manager->node_users()[node];
-  // For GMM, its out always be tuplegetitem, so we need to find the real user of GMM
-  std::vector<CNodePtr> node_to_insert = {};
+  const auto &uses_set = manager->node_users()[node];
+
+  // step2: get node to insert forward communication
+  CNodePtrList node_to_insert = {};
+  bool has_tuple_getitem = false;
   for (auto &uses_pair : uses_set) {
     auto uses_cnode = uses_pair.first->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(uses_cnode);
     if (!IsValueNode<Primitive>(uses_cnode->input(0))) {
       break;
     }
+
+    // tuple_get_item node
     PrimitivePtr value_node_prim = GetValueNode<PrimitivePtr>(uses_cnode->input(0));
     MS_EXCEPTION_IF_NULL(value_node_prim);
     if (value_node_prim->name() == prim::kPrimTupleGetItem->name()) {
+      has_tuple_getitem = true;
       node_to_insert.push_back(uses_cnode);
     }
   }
-  if (node_to_insert.empty()) {
-    MS_LOG(ERROR) << "The output of " << node->DebugString()
-                  << "does not have a tuplegetitem node. Forward communication can not be inserted, the correctness of "
-                     "current op can not be ensured.";
-    return;
-  }
-  std::reverse(forward_op.begin(), forward_op.end());
 
-  // step2:traverse op_list and insert node
-  for (size_t index = 0; index < forward_op.size(); ++index) {
+  if (!has_tuple_getitem) {
+    node_to_insert.push_back(node);
+  }
+
+  // get forward_op_list
+  ForwardOpList op_comm_list = forward_op_list.empty() ? ForwardOpList{forward_op} : forward_op_list;
+
+  // step2: traverse op_list and insert node
+  CNodePtr forward_node;
+  for (size_t out_idx = 0; out_idx < op_comm_list.size(); ++out_idx) {
+    ForwardOp forward_op_idx = op_comm_list[out_idx];  // op_list of output_idx, {op0, op1, op2}
+    std::reverse(forward_op_idx.begin(), forward_op_idx.end());
     FwdCommDumpHandlerPtr fwd_dump_handler =
-      std::make_shared<FwdCommunicationParallelTensorDumpHandler>(node_to_insert[index]);
-    fwd_dump_handler->CollectDumpNodes(node_to_insert[index], true);
-    std::string instance_name_base = FORWARD_OP;
-    std::string instance_name = instance_name_base + "_" + CreateInstanceName(node, index);
-    std::vector<AnfNodePtr> forward_input = CreateInput(forward_op[index], node_to_insert[index], instance_name);
-    SetAllReduceRecomputeFlag(forward_input, node_to_insert[index]);
-    CNodePtr forward_node = func_graph->NewCNode(forward_input);  // using NewCNode to create anfnode
-    MS_EXCEPTION_IF_NULL(forward_node);
-    ScopePtr scope = node->scope();
-    MS_EXCEPTION_IF_NULL(scope);
-    forward_node->set_scope(scope);
-    forward_node->set_in_forward_flag(true);
-    forward_node->AddPrimalAttr(kPrimalAttrForwardCommNodeUniqueId, MakeValue<std::string>(forward_node->UniqueId()));
-    if (node_to_insert[index]->HasPrimalAttr(MICRO)) {
-      forward_node->AddPrimalAttr(MICRO, node_to_insert[index]->GetPrimalAttr(MICRO));
+      std::make_shared<FwdCommunicationParallelTensorDumpHandler>(node_to_insert[out_idx]);
+    fwd_dump_handler->CollectDumpNodes(node_to_insert[out_idx], !forward_op_list.empty());
+    for (size_t index = 0; index < forward_op_idx.size(); ++index) {
+      std::string instance_name_base = FORWARD_OP;
+      std::string instance_name = instance_name_base + "_" + CreateInstanceName(node, index);
+      std::vector<AnfNodePtr> forward_input =
+        CreateInput(forward_op_idx[index], node_to_insert[out_idx], instance_name);
+      SetAllReduceRecomputeFlag(forward_input, node_to_insert[out_idx]);
+      forward_node = func_graph->NewCNode(forward_input);  // using NewCNode to create anfnode
+      MS_EXCEPTION_IF_NULL(forward_node);
+      ScopePtr scope = node->scope();
+      MS_EXCEPTION_IF_NULL(scope);
+      forward_node->set_scope(scope);
+      forward_node->set_in_forward_flag(true);
+      forward_node->AddPrimalAttr(kPrimalAttrForwardCommNodeUniqueId, MakeValue<std::string>(forward_node->UniqueId()));
+      if (node_to_insert[out_idx]->HasPrimalAttr(MICRO)) {
+        forward_node->AddPrimalAttr(MICRO, node_to_insert[out_idx]->GetPrimalAttr(MICRO));
+      }
+      forward_input[0]->set_scope(scope);
+      (void)manager->Replace(node_to_insert[out_idx], forward_node);  // using Replace function to insert node
     }
-    forward_input[0]->set_scope(scope);
-    (void)manager->Replace(node_to_insert[index], forward_node);  // using Replace function to insert node
     (void)fwd_dump_handler->MakeInModeBwdHookBeforeFwdComm();
     (void)fwd_dump_handler->MakeOutModeDumpBeforeFwdComm();
   }
+}
+
+static void ForwardCommunicationForMultiOut(const CNodePtr &node, const OperatorVector &forward_op,
+                                            const ForwardOpList &forward_op_list) {
+  MS_EXCEPTION_IF_NULL(node);
+
+  // step1: get graph manager distribute_operator
+  const FuncGraphPtr func_graph = node->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  const FuncGraphManagerPtr manager = func_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+
+  // step2: get_tuple_item from outputs node of distributed operator
+  // insert tuple_get_item cnode to get output_idx
+  const size_t outputs_num = forward_op_list.size();
+  const std::shared_ptr<AnfNode> node_ = node->cast<AnfNodePtr>();
+  MS_EXCEPTION_IF_NULL(node_);
+  std::vector<AnfNodePtr> tuple_outputs;
+  for (size_t output_idx = 0; output_idx < outputs_num; ++output_idx) {
+    CNodePtr node_output_idx = mindspore::opt::CreatTupleGetItemNode(func_graph, node_, output_idx);
+    const std::shared_ptr<AnfNode> node_output_idx_ = node_output_idx->cast<AnfNodePtr>();
+    MS_EXCEPTION_IF_NULL(node_output_idx_);
+    tuple_outputs.push_back(node_output_idx_);
+  }
+
+  // step3: merge all tuple_get_item nodes into tuple_node
+  CNodePtr forward_node;
+  if (!tuple_outputs.empty()) {
+    forward_node = mindspore::opt::CreateMakeTupleNode(func_graph, tuple_outputs);
+    MS_EXCEPTION_IF_NULL(forward_node);
+    MS_LOG_WITH_NODE(INFO, forward_node) << "Create MakeTuple Node: " << common::AnfAlgo::GetCNodeName(forward_node);
+  }
+
+  // step4: insert forward communication
+  (void)manager->Replace(node, forward_node);  // using replace function to insert node
+  ForwardOpList forward_op_list_reverse = forward_op_list;
+  std::reverse(forward_op_list_reverse.begin(), forward_op_list_reverse.end());
+  InserForwardCommunicationForSingleOutput(node, forward_op, forward_op_list_reverse);
 }
 
 // only used for InsertMirrorOps
@@ -668,7 +736,8 @@ OperatorVector MirrorOpInOptShard(const ParameterPtr &param_ptr) {
     }
     backward_op = CreateMirrorOps(opt_shard_mirror_group, static_cast<size_t>(group_rank_size));
   } else if (ParallelContext::GetInstance()->zero3() &&
-             !param_ptr->user_data<TensorLayout>()->opt_shard_group().empty()) {
+             ((param_ptr->user_data<TensorLayout>() != nullptr) &&
+              (!param_ptr->user_data<TensorLayout>()->opt_shard_group().empty()))) {
     Group local_rank_group;
     (void)g_device_manager->CreateGroup({g_device_manager->global_rank()}, &local_rank_group);
     backward_op = CreateMirrorOps(local_rank_group.name(), 1);
@@ -887,21 +956,24 @@ static void BackwardCommunication(const FuncGraphPtr &root, const OperatorInfoPt
   }
 }
 
-static void SplitTensorList(const AnfNodePtr &node, const CNodePtr &next_node, int index) {
+static CNodePtr CreateSliceForTensorList(const AnfNodePtr &node, const CNodePtr &next_node, int index) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(next_node);
   if ((next_node->size() != kSizeTwo || index != 1) && !IsSupportNewShapeBaseNode(next_node)) {
     MS_LOG(INFO) << next_node->fullname_with_scope() << " Inputs must have only one input, get "
                  << (next_node->size() - 1) << " index should be 1, get " << index;
-    return;
+    return nullptr;
   }
   OperatorInfoPtr op_info = next_node->user_data<OperatorInfo>();
   MS_EXCEPTION_IF_NULL(op_info);
 
   std::vector<ValuePtr> inputs_values;
+  MS_EXCEPTION_IF_NULL(node->cast<ValueNodePtr>());
   if (IsValueNode<ValueList>(node)) {
+    MS_EXCEPTION_IF_NULL(node->cast<ValueNodePtr>()->value()->cast<ValueListPtr>());
     inputs_values = node->cast<ValueNodePtr>()->value()->cast<ValueListPtr>()->value();
   } else {
+    MS_EXCEPTION_IF_NULL(node->cast<ValueNodePtr>()->value()->cast<ValueTuplePtr>());
     inputs_values = node->cast<ValueNodePtr>()->value()->cast<ValueTuplePtr>()->value();
   }
   std::vector<AnfNodePtr> make_tuple_inputs = {NewValueNode(prim::kPrimMakeTuple)};
@@ -939,7 +1011,7 @@ static void SplitTensorList(const AnfNodePtr &node, const CNodePtr &next_node, i
     if (tensor_info == TensorInfo()) {
       MS_LOG(INFO) << "Tensor info for " << i << "th input of node " << node->DebugString()
                    << " is TensorInfo. It is not need to split";
-      return;
+      return nullptr;
     }
     auto value_ptr = inputs_values[i];
     auto tensor = value_ptr->cast<tensor::TensorPtr>();
@@ -953,6 +1025,7 @@ static void SplitTensorList(const AnfNodePtr &node, const CNodePtr &next_node, i
     auto new_node_value = node_input[0]->cast<ValueNodePtr>();
     MS_EXCEPTION_IF_NULL(new_node_value);
     PrimitivePtr new_node_prim = new_node_value->value()->cast<PrimitivePtr>();
+    MS_EXCEPTION_IF_NULL(new_node_prim);
     new_node_prim->set_instance_name(SPLIT_TENSOR);
     new_node_prim->set_attr("keep_value_node_input", MakeValue(true));
     new_node->set_scope(scope);
@@ -961,30 +1034,30 @@ static void SplitTensorList(const AnfNodePtr &node, const CNodePtr &next_node, i
   }
 
   CNodePtr make_tuple = func_graph->NewCNode(make_tuple_inputs);
-  (void)manager->Replace(node, make_tuple);
   auto prim = GetValueNode<PrimitivePtr>(next_node->input(0));
   if (prim == nullptr) {
-    return;
+    return nullptr;
   }
   (void)prim->AddAttr(KEEP_ALIVE, MakeValue(true));
+  return make_tuple;
 }
 
-static void SplitTensor(const AnfNodePtr &node, const CNodePtr &next_node, int64_t index) {
+static CNodePtr CreateSliceForTensor(const AnfNodePtr &node, const CNodePtr &next_node, int64_t index) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(next_node);
   OperatorInfoPtr op_info = next_node->user_data<OperatorInfo>();
   if (!op_info) {
-    return;
+    return nullptr;
   }
 
   if (op_info->name().find(FILLV2) != std::string::npos) {
     MS_LOG(INFO) << "FillV2 operator info no need to split tensor";
-    return;
+    return nullptr;
   }
 
   if (op_info->name().find(STAND_ALONE) != std::string::npos) {
     MS_LOG(INFO) << "Stand alone operator info no need to split tensor";
-    return;
+    return nullptr;
   }
 
   // If the shape of tensor is [] or [1], no need to split it.
@@ -998,7 +1071,7 @@ static void SplitTensor(const AnfNodePtr &node, const CNodePtr &next_node, int64
   if (shape.empty() || ((shape.size() == 1) && (shape[0] == 1))) {
     MS_LOG(INFO) << "Split tensor for " << op_info->name() << ": The shape is " << shape_str
                  << ", no need to split it.";
-    return;
+    return nullptr;
   }
 
   MS_LOG(INFO) << "Split tensor for " << op_info->name() << ": The shape of tensor is " << shape_str;
@@ -1010,7 +1083,7 @@ static void SplitTensor(const AnfNodePtr &node, const CNodePtr &next_node, int64
   if (LongToSize(index - 1) >= inputs_info_size) {
     if (IsIgnoreSplitTensor(next_node, index - 1)) {
       MS_LOG(INFO) << op_info->name() << ": no need to split tensor for index " << (index - 1);
-      return;
+      return nullptr;
     }
     MS_LOG_WITH_NODE(EXCEPTION, next_node) << op_info->name() << ": The index is out of range, index is  "
                                            << (index - 1) << ", vector size is  " << inputs_info_size;
@@ -1027,25 +1100,31 @@ static void SplitTensor(const AnfNodePtr &node, const CNodePtr &next_node, int64
   FuncGraphPtr func_graph = next_node->func_graph();  // only cnode can get the graph
   MS_EXCEPTION_IF_NULL(func_graph);
   Operator op = CreateGetTensorSliceOp(tensor_layout);
-  InsertGetTensorSliceOp(op, next_node, func_graph, index, SPLIT_TENSOR);
+  const AnfNodePtrList get_tensor_slice_input = CreateInput(op, node, SPLIT_TENSOR);
+  CNodePtr slice_node = func_graph->NewCNode(get_tensor_slice_input);
   if (!op_info->sub_ops().empty()) {
     auto sub_ops = op_info->sub_ops();
     for (size_t i = 0; i < sub_ops.size(); i++) {
       if (!sub_ops.at(i).empty()) {
-        InsertGetTensorSliceOp(sub_ops.at(i).at(0), next_node, func_graph, index, SUB);
+        const AnfNodePtrList sub_input = CreateInput(sub_ops.at(i).at(0), slice_node, SUB);
+        const CNodePtr new_sub_node = func_graph->NewCNode(sub_input);
+        slice_node = new_sub_node;
       }
     }
   }
   auto prim = GetValueNode<PrimitivePtr>(next_node->input(0));
   if (prim == nullptr) {
-    return;
+    return nullptr;
   }
   (void)prim->AddAttr(KEEP_ALIVE, MakeValue(true));
+  return slice_node;
 }
 
-static void StepSplitTensor(const AnfNodePtr &node, const FuncGraphManagerPtr &manager) {
+static void CollectTensorRealUser(const AnfNodePtr &node, const FuncGraphManagerPtr &manager,
+                                  mindspore::CompactSet<std::pair<AnfNodePtr, int>> *collect_set) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(manager);
+  MS_EXCEPTION_IF_NULL(collect_set);
   static const std::set<std::string> NO_INPUT_TENSOR_OPS = {UNIFORM_REAL, STANDARD_NORMAL};
   AnfNodeIndexSet node_set = manager->node_users()[node];
   for (auto &node_pair : node_set) {
@@ -1057,21 +1136,46 @@ static void StepSplitTensor(const AnfNodePtr &node, const FuncGraphManagerPtr &m
     MS_EXCEPTION_IF_NULL(prim_anf_node);
     PrimitivePtr use_cnode_prim = prim_anf_node->value()->cast<PrimitivePtr>();
     MS_EXCEPTION_IF_NULL(use_cnode_prim);
-    if ((use_cnode_prim->name() == DEPEND && node_pair.second != 1) ||
+    if ((use_cnode_prim->name() == DEPEND && node_pair.second != 1) || use_cnode_prim->name() == TENSORDUMP ||
         NO_INPUT_TENSOR_OPS.find(use_cnode_prim->name()) != NO_INPUT_TENSOR_OPS.end()) {
       continue;
+    }
+    if ((use_cnode_prim->name() == DEPEND && node_pair.second == 1) || IsSomePrimitive(use_cnode, DUMPGRADIENT)) {
+      CollectTensorRealUser(use_cnode, manager, collect_set);
     }
     if (IsParallelCareNode(use_cnode)) {
       if (IsPrimitiveCNode(use_cnode, prim::kPrimReceive)) {
         continue;
       }
-      if (IsValueNode<ValueList>(node) || IsValueNode<ValueTuple>(node)) {
-        SplitTensorList(node, use_cnode, node_pair.second);
-      } else {
-        SplitTensor(node, use_cnode, node_pair.second);
-      }
+      // Find parallel care node, collect it.
+      collect_set->insert(node_pair);
     }
   }
+}
+
+static void StepSplitTensor(const AnfNodePtr &node, const FuncGraphManagerPtr &manager) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(manager);
+  mindspore::CompactSet<std::pair<AnfNodePtr, int>> real_kernel_collector;
+  (void)CollectTensorRealUser(node, manager, &real_kernel_collector);
+  if (real_kernel_collector.size() == SIZE_ZERO) {
+    return;
+  }
+  // Todo: Need check whether the input tensor split strategies are consistent.
+  std::pair<AnfNodePtr, int> node_with_parallel_info = *(real_kernel_collector.cbegin());
+  CNodePtr slice_node = nullptr;
+  if (IsValueNode<ValueList>(node) || IsValueNode<ValueTuple>(node)) {
+    // Create _GetTensorSlice tuple to split tensor list.
+    slice_node =
+      CreateSliceForTensorList(node, node_with_parallel_info.first->cast<CNodePtr>(), node_with_parallel_info.second);
+  } else {
+    slice_node =
+      CreateSliceForTensor(node, node_with_parallel_info.first->cast<CNodePtr>(), node_with_parallel_info.second);
+  }
+  if (slice_node) {
+    (void)manager->Replace(node, slice_node);
+  }
+  return;
 }
 
 static void StepReplaceOp(OperatorVector replace_op, const CNodePtr &node) {
@@ -1190,6 +1294,7 @@ static void StepReplaceGraph(const ReplaceGraphPtr &replace_graph, const CNodePt
       appear_count = 1;
     }
     auto replace_input_cnode = replace_input.first->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(replace_input_cnode);
     replace_input_cnode->set_user_data<OperatorInfo>(op_info);
     size_t inputs_size = replace_input_cnode->size();
     while (IntToSize(appear_count) < inputs_size && replace_input_cnode->input(appear_count)->func_graph() != nullptr) {
@@ -1244,7 +1349,9 @@ static void StepReplace(const std::vector<AnfNodePtr> &all_nodes) {
           continue;
         }
         auto reshape_redis = reshape_info->ReshapeRedistribution();
+        MS_EXCEPTION_IF_NULL(GetCNodePrimitive(cnode));
         if (GetCNodePrimitive(cnode)->HasAttr(RECOMPUTE)) {
+          MS_EXCEPTION_IF_NULL(GetCNodePrimitive(cnode));
           GetCNodePrimitive(cnode)->AddAttr(RECOMPUTE_COMM_OP, GetCNodePrimitive(cnode)->GetAttr(RECOMPUTE));
         }
         InsertRedistributionForMicroInterleaved(reshape_redis, {cnode, 1}, cnode->func_graph(), cnode,
@@ -1262,11 +1369,91 @@ static void StepReplace(const std::vector<AnfNodePtr> &all_nodes) {
     }
   }
 }
+
+OperatorInfoPtr GetNextDistributeOperator(size_t pos_in_param, CNodePtr *next_cnode_ptr, int *input_pos_ptr,
+                                          bool *using_func_param_op_info_ptr) {
+  MS_EXCEPTION_IF_NULL(next_cnode_ptr);
+  MS_EXCEPTION_IF_NULL(input_pos_ptr);
+  MS_EXCEPTION_IF_NULL(using_func_param_op_info_ptr);
+  auto next_cnode = *next_cnode_ptr;
+  int input_pos = *input_pos_ptr;
+  bool using_func_param_op_info = *using_func_param_op_info_ptr;
+  OperatorInfoPtr next_distribute_operator = nullptr;
+  if (IsValueNode<FuncGraph>(next_cnode->input(0))) {
+    auto fg = GetValueNode<FuncGraphPtr>(next_cnode->input(0));
+    MS_EXCEPTION_IF_NULL(fg);
+    auto fg_parameters = fg->parameters();
+    auto param = fg_parameters[IntToSize(input_pos - 1)];
+    MS_EXCEPTION_IF_NULL(param);
+    if (param->has_user_data(INDEX_OPERATOR_INFO)) {
+      auto index_operator_info = param->user_data<IndexOperatorMap>(INDEX_OPERATOR_INFO);
+      MS_EXCEPTION_IF_NULL(index_operator_info);
+      using_func_param_op_info = index_operator_info->count(pos_in_param) != 0 ? true : false;
+    }
+    if (using_func_param_op_info) {
+      MS_LOG(INFO) << "Func call node:" << next_cnode->DebugString() << " has operator info.";
+      auto info_ptr = param->template user_data<IndexOperatorMap>(INDEX_OPERATOR_INFO);
+      MS_EXCEPTION_IF_NULL(info_ptr);
+      next_distribute_operator = info_ptr->at(pos_in_param);
+      const auto &abstract = param->abstract();
+      MS_EXCEPTION_IF_NULL(abstract);
+      bool is_tuple_param = false;
+      size_t param_input_size = 1;
+      if (abstract->template isa<abstract::AbstractSequence>()) {
+        const auto &sequence_abs = abstract->template cast_ptr<abstract::AbstractSequence>();
+        MS_EXCEPTION_IF_NULL(sequence_abs);
+        const auto &ele = sequence_abs->elements();
+        param_input_size = ele.size();
+        is_tuple_param = param_input_size > 1 ? true : false;
+      }
+      auto input = next_cnode->input(input_pos);
+      auto get_make_tuple = [&input](const FuncGraphPtr &func_graph, size_t param_input_size) {
+        std::vector<AnfNodePtr> make_tuple_inputs;
+        make_tuple_inputs.push_back(NewValueNode(prim::kPrimMakeTuple));
+        for (size_t i = 0; i < param_input_size; i++) {
+          std::vector<AnfNodePtr> tuple_get_item_inputs{NewValueNode(prim::kPrimTupleGetItem), input,
+                                                        CreatInt64Imm(UlongToLong(i))};
+          auto tuple_get_item = func_graph->NewCNode(tuple_get_item_inputs);
+          MS_EXCEPTION_IF_NULL(tuple_get_item);
+          make_tuple_inputs.push_back(tuple_get_item);
+        }
+        auto make_tuple = func_graph->NewCNode(make_tuple_inputs);
+        MS_EXCEPTION_IF_NULL(make_tuple);
+        return make_tuple;
+      };
+      if (is_tuple_param && !IsPrimitiveCNode(input, prim::kPrimMakeTuple)) {
+        const auto &func_graph = next_cnode->func_graph();
+        auto make_tuple = get_make_tuple(func_graph, param_input_size);
+        MS_EXCEPTION_IF_NULL(make_tuple);
+        FuncGraphManagerPtr manager = func_graph->manager();
+        MS_EXCEPTION_IF_NULL(manager);
+        (void)manager->SetEdge(next_cnode, input_pos, make_tuple);
+        input = make_tuple;
+      }
+      if (is_tuple_param) {
+        next_cnode = input->cast<CNodePtr>();
+        input_pos = static_cast<int>(pos_in_param) + 1;
+      }
+      using_func_param_op_info = true;
+    } else {
+      next_distribute_operator = GetDistributeOperator(next_cnode);
+    }
+  } else {
+    next_distribute_operator = GetDistributeOperator(next_cnode);
+  }
+  *next_cnode_ptr = next_cnode;
+  *input_pos_ptr = input_pos;
+  *using_func_param_op_info_ptr = using_func_param_op_info;
+  return next_distribute_operator;
+}
+
 }  // namespace
 
-void ParallelProcessor::Redistribution(const std::pair<AnfNodePtr, int> &node_pair, const AnfNodePtr &pre_node,
-                                       const std::vector<int> &get_item_index) {
+void ParallelProcessor::Redistribution(const std::pair<AnfNodePtr, PosPair> &node_pair, const AnfNodePtr &pre_node,
+                                       const std::vector<int> &get_item_index,
+                                       std::pair<AnfNodePtr, int> *new_next_node) {
   MS_LOG(DEBUG) << "Do Redistribution for " << node_pair.first->fullname_with_scope();
+  MS_EXCEPTION_IF_NULL(new_next_node);
   auto next_cnode = node_pair.first->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(next_cnode);
   auto func_graph = next_cnode->func_graph();
@@ -1276,26 +1463,15 @@ void ParallelProcessor::Redistribution(const std::pair<AnfNodePtr, int> &node_pa
   auto distribute_operator = GetDistributeOperator(pre_cnode);
   MS_EXCEPTION_IF_NULL(distribute_operator);
   auto dev_list = distribute_operator->stage_device_list();
-  OperatorInfoPtr next_distribute_operator;
   bool using_func_param_op_info = false;
-  if (IsValueNode<FuncGraph>(next_cnode->input(0))) {
-    auto fg = GetValueNode<FuncGraphPtr>(next_cnode->input(0));
-    auto fg_parameters = fg->parameters();
-    auto param = fg_parameters[IntToSize(node_pair.second - 1)];
-    if (param->has_user_data<OperatorInfo>()) {
-      MS_LOG(INFO) << "Func call node:" << next_cnode->DebugString() << " has operator info.";
-      next_distribute_operator = param->user_data<OperatorInfo>();
-      using_func_param_op_info = true;
-    } else {
-      next_distribute_operator = GetDistributeOperator(next_cnode);
-    }
-  } else {
-    next_distribute_operator = GetDistributeOperator(next_cnode);
-  }
-  MS_LOG(DEBUG) << "Redistribution for pre_node: " << pre_cnode->DebugString()
-                << " next_node: " << next_cnode->DebugString();
+  auto pos_pair = node_pair.second;
+  auto input_pos = pos_pair.first;
+  auto pos_in_param = pos_pair.second;
+  OperatorInfoPtr next_distribute_operator =
+    GetNextDistributeOperator(pos_in_param, &next_cnode, &input_pos, &using_func_param_op_info);
+  new_next_node->first = next_cnode;
+  new_next_node->second = input_pos;
   MS_EXCEPTION_IF_NULL(next_distribute_operator);
-
   auto tensor_redistribution = next_distribute_operator->CreateTensorRedistribution();
   tensor_redistribution->SetPreAndNextCNode(pre_cnode, next_cnode);
   MS_LOG(DEBUG) << "Redistribution for pre_node: " << pre_cnode->DebugString()
@@ -1307,8 +1483,8 @@ void ParallelProcessor::Redistribution(const std::pair<AnfNodePtr, int> &node_pa
     return;
   }
   TensorLayout tensorlayout_out;
-  auto status = ObtainOutputTensorLayout(next_distribute_operator, node_pair, next_cnode, using_func_param_op_info,
-                                         &tensorlayout_out);
+  auto status = ObtainOutputTensorLayout(next_distribute_operator, {next_cnode, input_pos}, next_cnode,
+                                         using_func_param_op_info, &tensorlayout_out);
   if (status != SUCCESS) {
     return;
   }
@@ -1324,9 +1500,9 @@ void ParallelProcessor::Redistribution(const std::pair<AnfNodePtr, int> &node_pa
     MS_LOG_WITH_NODE(EXCEPTION, pre_cnode) << "Failure:tensor_redistribution init failed";
   }
   if (tensorlayout_in.GetVirtualRank().size() > 1 || tensorlayout_out.GetVirtualRank().size() > 1) {
-    auto real_pre_node = next_cnode->input(node_pair.second);
-    InsertRedistributionForMicroInterleaved(tensor_redistribution, {node_pair.first, node_pair.second}, func_graph,
-                                            pre_cnode, real_pre_node);
+    auto real_pre_node = next_cnode->input(input_pos);
+    InsertRedistributionForMicroInterleaved(tensor_redistribution, {next_cnode, input_pos}, func_graph, pre_cnode,
+                                            real_pre_node);
     return;
   }
   RedistributionOpListPtr redistribution_oplist_ptr = tensor_redistribution->InferTensorRedistributionOperatorList();
@@ -1344,9 +1520,9 @@ void ParallelProcessor::Redistribution(const std::pair<AnfNodePtr, int> &node_pa
   MS_LOG(DEBUG) << "Redistribution size " << redistribution_oplist_ptr->first.size();
   if (!redistribution_oplist_ptr->first.empty()) {
     // the last one is the pos of node in maketuple
-    tensor_redistribution->CreateAssembledDynamicMapping(next_cnode, pre_cnode, func_graph, node_pair.second);
+    tensor_redistribution->CreateAssembledDynamicMapping(next_cnode, pre_cnode, func_graph, input_pos);
     // insert node before next node
-    InsertRedistribution(redistribution_oplist_ptr, next_cnode, func_graph, node_pair.second, pre_cnode,
+    InsertRedistribution(redistribution_oplist_ptr, next_cnode, func_graph, input_pos, pre_cnode,
                          tensor_redistribution);
   }
   // Rollback to dynamic shape.
@@ -1368,7 +1544,7 @@ void ParallelProcessor::StepRedistribution(const CNodePtr &cnode, const NodeUser
   }
   // Find Redistribution next_nodes
   // next_node.first.second = (pos in next node input(don't need to -1), pos in tuple(need to -1))
-  std::vector<std::pair<std::pair<AnfNodePtr, int>, std::vector<int>>> next_nodes;
+  std::vector<std::pair<std::pair<AnfNodePtr, PosPair>, std::vector<int>>> next_nodes;
   RedistributionNextNode(cnode, manager, node_users_map, {-1}, -1, &next_nodes);
   if (next_nodes.empty()) {
     return;
@@ -1381,26 +1557,39 @@ void ParallelProcessor::StepRedistribution(const CNodePtr &cnode, const NodeUser
   }
   // Insert Redistribution nodes between pre_nodes and next_nodes
   for (auto &pre_node : pre_nodes) {
-    RedistributionDumpHandlerPtr redistribution_dump_handler =
-      std::make_shared<RedistributionParallelTensorDumpHandler>(pre_nodes, next_nodes, manager);
+    std::vector<std::pair<std::pair<AnfNodePtr, int>, std::vector<int>>> next_nodes_tensor_dump;
     for (auto &next_node : next_nodes) {
       MS_LOG(INFO) << "===========Do Redistribution start============" << std::endl
                    << pre_node->fullname_with_scope() << "->" << next_node.first.first->fullname_with_scope() << "("
                    << next_node.first.second << ")";
-      Redistribution(next_node.first, pre_node, next_node.second);
+      std::pair<AnfNodePtr, int> new_next_node;
+      Redistribution(next_node.first, pre_node, next_node.second, &new_next_node);
       MS_LOG(INFO) << "===========Do Redistribution end  ============";
+      next_nodes_tensor_dump.push_back(std::make_pair(new_next_node, next_node.second));
     }
+    RedistributionDumpHandlerPtr redistribution_dump_handler =
+      std::make_shared<RedistributionParallelTensorDumpHandler>(pre_nodes, next_nodes_tensor_dump, manager);
     (void)redistribution_dump_handler->HandleDumpAfterRedistributionNode();
     for (const auto &next_node : next_nodes) {
-      if (!next_node.first.first->has_user_data(FUNC_PARAM)) {
+      if (!next_node.first.first->has_user_data(PARAM_OUT_INDEX)) {
         continue;
       }
       if (pre_node->func_graph() == next_node.first.first->func_graph()) {
         continue;
       }
-      auto param = next_node.first.first->user_data<AnfNode>(FUNC_PARAM);
+      auto param_out = next_node.first.first->user_data<ParamOutIndex>(PARAM_OUT_INDEX);
+      MS_EXCEPTION_IF_NULL(param_out);
+      const auto &param = param_out->first;
+      MS_EXCEPTION_IF_NULL(param);
       auto distribute_operator = GetDistributeOperator(pre_node->cast<CNodePtr>());
-      param->set_user_data<OperatorInfo>(distribute_operator);
+      auto index_operator_info = std::make_shared<IndexOperatorMap>();
+      if (param->has_user_data(INDEX_OPERATOR_INFO)) {
+        auto info_ptr = param->user_data<IndexOperatorMap>(INDEX_OPERATOR_INFO);
+        MS_EXCEPTION_IF_NULL(info_ptr);
+        *index_operator_info = *info_ptr;
+      }
+      index_operator_info->emplace(param_out->second, distribute_operator);
+      param->set_user_data<IndexOperatorMap>(INDEX_OPERATOR_INFO, index_operator_info);
       break;
     }
   }
@@ -1441,63 +1630,20 @@ TensorLayout ParallelProcessor::GetTensorInLayout(const AnfNodePtr &pre_node, st
   return tensorinfo_in_layout;
 }
 
-void ParallelProcessor::ForwardCommunication(OperatorVector forward_op, const CNodePtr &node) {
+void ParallelProcessor::ForwardCommunication(const OperatorVector &forward_op, const ForwardOpList &forward_op_list,
+                                             const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  if (dyn_cast<abstract::SequenceShape>(node->Shape()) != nullptr) {
-    // For Ops like GMM has multiple output
+  MS_LOG_WITH_NODE(INFO, node) << "Insert ForwardCommunication to node: " << common::AnfAlgo::GetCNodeName(node);
+
+  if (dyn_cast<abstract::SequenceShape>(node->Shape()) != nullptr && !forward_op_list.empty()) {
+    // For Ops like grouped_matmul has multiple output
     MS_LOG(INFO) << "The input node " << node->DebugString()
                  << " has multiple output, enter ForwardCommunicationForMultiOut";
-    ForwardCommunicationForMultiOut(forward_op, node);
+    ForwardCommunicationForMultiOut(node, forward_op, forward_op_list);
     return;
   }
-  // step1:get graph manager distribute_operator
-  FuncGraphPtr func_graph = node->func_graph();
-  MS_EXCEPTION_IF_NULL(func_graph);
-  FuncGraphManagerPtr manager = func_graph->manager();
-  MS_EXCEPTION_IF_NULL(manager);
-  auto uses_set = manager->node_users()[node];
-  CNodePtr node_to_insert = node;
-  for (auto &uses_pair : uses_set) {
-    auto uses_cnode = uses_pair.first->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(uses_cnode);
-    if (!IsValueNode<Primitive>(uses_cnode->input(0))) {
-      break;
-    }
-    PrimitivePtr value_node_prim = GetValueNode<PrimitivePtr>(uses_cnode->input(0));
-    MS_EXCEPTION_IF_NULL(value_node_prim);
-    if (value_node_prim->name() == prim::kPrimTupleGetItem->name()) {
-      if (uses_set.size() > 1) {
-        MS_LOG_WITH_NODE(EXCEPTION, uses_cnode) << "Now only support one output, but got " << uses_set.size();
-      }
-      node_to_insert = uses_cnode;
-    }
-  }
-  MS_EXCEPTION_IF_NULL(node_to_insert);
-  std::reverse(forward_op.begin(), forward_op.end());
 
-  // step2:traverse op_list and insert node
-  FwdCommDumpHandlerPtr fwd_dump_handler = std::make_shared<FwdCommunicationParallelTensorDumpHandler>(node_to_insert);
-  fwd_dump_handler->CollectDumpNodes(node_to_insert, true);
-  for (size_t index = 0; index < forward_op.size(); ++index) {
-    std::string instance_name_base = FORWARD_OP;
-    std::string instance_name = instance_name_base + "_" + CreateInstanceName(node, index);
-    std::vector<AnfNodePtr> forward_input = CreateInput(forward_op[index], node_to_insert, instance_name);
-    SetAllReduceRecomputeFlag(forward_input, node_to_insert);
-    CNodePtr forward_node = func_graph->NewCNode(forward_input);  // using NewCNode to create anfnode
-    MS_EXCEPTION_IF_NULL(forward_node);
-    ScopePtr scope = node->scope();
-    MS_EXCEPTION_IF_NULL(scope);
-    forward_node->set_scope(scope);
-    forward_node->set_in_forward_flag(true);
-    forward_node->AddPrimalAttr(kPrimalAttrForwardCommNodeUniqueId, MakeValue<std::string>(forward_node->UniqueId()));
-    if (node_to_insert->HasPrimalAttr(MICRO)) {
-      forward_node->AddPrimalAttr(MICRO, node_to_insert->GetPrimalAttr(MICRO));
-    }
-    forward_input[0]->set_scope(scope);
-    (void)manager->Replace(node_to_insert, forward_node);  // using Replace function to insert node
-  }
-  (void)fwd_dump_handler->MakeInModeBwdHookBeforeFwdComm();
-  (void)fwd_dump_handler->MakeOutModeDumpBeforeFwdComm();
+  InserForwardCommunicationForSingleOutput(node, forward_op, forward_op_list);
 }
 
 void ParallelProcessor::InsertForwardOps(const OperatorInfoPtr &distribute_operator, const CNodePtr &cnode) {
@@ -1506,12 +1652,14 @@ void ParallelProcessor::InsertForwardOps(const OperatorInfoPtr &distribute_opera
   if (IsPrimitiveCNode(cnode, prim::kPrimReceive)) {
     return;
   }
-  OperatorVector forward_op = distribute_operator->forward_op();
+  const auto &forward_op = distribute_operator->forward_op();
+  const auto &forward_op_list = distribute_operator->forward_op_list();
   // for gmm, its make tuple will inherit its op info,
   // which will lead to insert allreduce for maketuple.
-  if (!forward_op.empty() && !IsPrimitiveCNode(cnode, prim::kPrimMakeTuple)) {
+  bool has_forward_op = !forward_op.empty() || !forward_op_list.empty();
+  if (has_forward_op && !IsPrimitiveCNode(cnode, prim::kPrimMakeTuple)) {
     MS_LOG(INFO) << "Insert forward op for " << distribute_operator->name();
-    ForwardCommunication(forward_op, cnode);
+    ForwardCommunication(forward_op, forward_op_list, cnode);
   }
 }
 
@@ -1532,6 +1680,7 @@ void ParallelProcessor::Process() {
     MS_EXCEPTION_IF_NULL(node);
     if (node->isa<CNode>()) {
       auto cnode = node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
       if (IsValueNode<FuncGraph>(cnode->input(0))) {
         StepRedistribution(cnode, node_users_map);
         continue;
@@ -1557,7 +1706,7 @@ void ParallelProcessor::Process() {
         StepRedistribution(cnode, node_users_map);
       }
       // insert backward ops
-      if (!IsControlFlowNode(cnode) && (has_backward || IsPynativeParallel())) {
+      if (!IsControlFlowNode(cnode) && has_backward) {
         BackwardCommunication(root, distribute_operator, cnode, sens_loss_pairs);
       }
       if (!IsControlFlowNode(cnode)) {

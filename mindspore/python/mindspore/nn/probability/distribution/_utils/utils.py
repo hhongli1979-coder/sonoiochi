@@ -298,7 +298,7 @@ class CheckTuple(PrimitiveWithInfer):
         # The op is not used in a cell
         if isinstance(x, tuple):
             return x
-        if context.get_context("mode") == 0:
+        if context.get_context("mode") == context.GRAPH_MODE:
             return x["value"]
         raise TypeError(f"For {name}, input type must be a tuple.")
 
@@ -349,7 +349,7 @@ def set_param_type(args, hint_type):
     for name, arg in args.items():
         if hasattr(arg, 'dtype'):
             if isinstance(arg, np.ndarray):
-                cur_dtype = mstype.pytype_to_dtype(arg.dtype)
+                cur_dtype = mstype._pytype_to_dtype(arg.dtype)  # pylint:disable=protected-access
             else:
                 cur_dtype = arg.dtype
             if common_dtype is None:

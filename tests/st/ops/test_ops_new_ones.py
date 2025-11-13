@@ -21,7 +21,7 @@ from mindspore import dtype as mstype
 from mindspore.ops.function.array_func import new_ones
 
 import tests.st.utils.test_utils as test_utils
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.mark_utils import arg_mark
 
 
@@ -32,7 +32,7 @@ def generate_random_input(shape, dtype):
 def generate_expect_forward_output(x, size, dtype):
     if dtype is None:
         dtype = x.dtype
-    return np.ones(size, mstype.dtype_to_nptype(dtype))
+    return np.ones(size, mstype._dtype_to_nptype(dtype))  # pylint:disable=protected-access
 
 
 def generate_expect_backward_output():
@@ -49,7 +49,7 @@ def new_ones_backward_func(x, size, dtype=None):
     return ms.grad(new_ones_forward_func, (0,))(x, size, dtype=dtype)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0',
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
           card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.parametrize('size', [0, 1, (2, 3)])
@@ -84,5 +84,4 @@ def test_new_ones_dyn_shape():
     size1 = (1, 2)
     ms_data2 = generate_random_input((3, 4, 5, 6, 7), np.float32)
     size2 = (2, 3, 4)
-    TEST_OP(new_ones_forward_func, [[ms.Tensor(ms_data1), size1], [ms.Tensor(ms_data2), size2]],
-            'new_ones', disable_yaml_check=True)
+    TEST_OP(new_ones_forward_func, [[ms.Tensor(ms_data1), size1], [ms.Tensor(ms_data2), size2]])

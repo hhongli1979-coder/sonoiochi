@@ -21,18 +21,20 @@
 #include "ir/dtype.h"
 #include "ops/op_def.h"
 #include "abstract/abstract_value.h"
-#include "include/common/debug/anf_ir_dump.h"
-#include "include/common/utils/python_adapter.h"
+#include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
+#include "include/utils/python_adapter.h"
 #include "frontend/operator/ops.h"
 #include "frontend/operator/cc_implementations.h"
-#include "pipeline/jit/ps/parse/resolve.h"
-#include "pipeline/jit/ps/parse/parse_base.h"
+#include "frontend/jit/ps/parse/resolve.h"
+#include "frontend/jit/ps/parse/parse_base.h"
+#include "utils/compile_config.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "ir/func_graph_flag.h"
 
 namespace mindspore::prim {
 namespace {
@@ -87,6 +89,7 @@ ValuePtr GetClassTypeValue(const TypeId &type) {
 }  // namespace
 
 FuncGraphPtr MetaImpl::GenerateFuncGraph(const AbstractBasePtrList &input_args) {
+  input_args_ = input_args;
   CheckInputs(input_args);
   BeginFunc("total");
   GenerateFunction();
@@ -173,7 +176,14 @@ void MetaImpl::DumpIRForMetaDsl(const FuncGraphPtr &graph) const {
 
 void MetaImpl::Return(const NodePtr &output) { func_builder_stack_.top()->SetOutput(output); }
 
-NodePtr MetaImpl::NewParam(const std::string &name) { return func_builder_stack_.top()->AddParameter(name); }
+NodePtr MetaImpl::NewParam(const std::string &name, int index) {
+  auto param = func_builder_stack_.top()->AddParameter(name);
+  // Set abstract for parameters of top graph.
+  if (index > 0) {
+    param->set_abstract(input_args_[index - 1]);
+  }
+  return param;
+}
 
 void MetaImpl::ConvertTypeIdToType(NodePtrList *nodes) {
   constexpr size_t index_prim = 0;
@@ -508,6 +518,8 @@ NodePtr MetaImpl::ScalarPow(const NodePtr &x, const NodePtr &y) {
 NodePtr MetaImpl::Shape(const NodePtr &x) { return NewNode({NewValueNode(prim::kPrimShape), x}); }
 
 NodePtr MetaImpl::Rank(const NodePtr &x) { return NewNode({NewValueNode(prim::kPrimRank), x}); }
+
+NodePtr MetaImpl::DTypeId(const NodePtr &x) { return NewNode({NewValueNode(prim::kPrimDTypeId), x}); }
 
 NodePtr MetaImpl::Reshape(const NodePtr &x, const NodePtr &shape) {
   return NewNode({NewValueNode(prim::kPrimReshape), x, shape});

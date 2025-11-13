@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2023-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,6 +18,7 @@
 
 #include <utility>
 #include <memory>
+#include "ir/tensor_new.h"
 #include "ops/ops_frontend_func_impl.h"
 #include "ops_utils/op_utils.h"
 #include "ir/dtype.h"
@@ -37,9 +38,7 @@
 #include "mindapi/helper.h"
 #include "mindspore/ops/op_def/math_ops.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
-#include "ops/base_operator.h"
 #include "infer/list_to_tensor.h"
-#include "ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
@@ -49,7 +48,7 @@ namespace ops {
 constexpr auto kTupleToTensor = "TupleToTensor";
 tensor::TensorPtr CreateEmptyTupleTensorByType(const TypePtr &data_type) {
   std::vector<int64_t> tensor_shape = {0};
-  tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(data_type->type_id(), tensor_shape);
+  tensor::TensorPtr tensor = tensor::from_spec(data_type->type_id(), tensor_shape, device::DeviceType::kCPU);
   return tensor;
 }
 template <typename T, typename S>
@@ -59,11 +58,11 @@ tensor::TensorPtr CreateTensorByTupleCast(const std::vector<T> &values, const Ty
   (void)std::transform(values.begin(), values.end(), std::back_inserter(new_values),
                        [&](T value) -> S { return static_cast<S>(value); });
   std::vector<int64_t> tensor_shape = {SizeToLong(new_values.size())};
-  tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(type_ptr->type_id(), tensor_shape);
+  tensor::TensorPtr tensor = tensor::from_spec(type_ptr->type_id(), tensor_shape, device::DeviceType::kCPU);
   auto data_ptr = tensor->data_c();
   MS_EXCEPTION_IF_NULL(data_ptr);
   auto elem_num = new_values.size() * data_len;
-  auto ret_code = memcpy_s(data_ptr, static_cast<size_t>(tensor->data().nbytes()), new_values.data(), elem_num);
+  auto ret_code = memcpy_s(data_ptr, static_cast<size_t>(tensor->DataNBytes()), new_values.data(), elem_num);
   if (ret_code != EOK) {
     MS_LOG(EXCEPTION) << "Failed to copy data into tensor, memcpy_s errorno: " << ret_code;
   }

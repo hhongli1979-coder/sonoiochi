@@ -34,7 +34,7 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/conv_pool_ops.h"
 #include "mindspore/ops/op_def/nn_ops.h"
-#include "include/common/utils/parallel_context.h"
+#include "include/utils/parallel_context.h"
 #include "frontend/parallel/strategy.h"
 #include "frontend/parallel/ops_info/operator_info.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
@@ -69,6 +69,7 @@
 #include "frontend/parallel/parallel_optimizer/opt_param_mgr.h"
 #include "ir/param_info.h"
 #include "ir/tensor.h"
+#include "ir/graph_utils.h"
 #include "utils/trace_base.h"
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
@@ -84,14 +85,6 @@
 namespace mindspore {
 namespace parallel {
 namespace {
-AnfNodePtr ParamNodeForMoveMirror(const CNodePtr &micro_mirror) {
-  return GetInputNodeWithFilter(micro_mirror, [&](const CNodePtr &cnode) {
-    bool filter = IsPrimitiveCNode(cnode, prim::kPrimMirrorMicroStep) || IsPrimitiveCNode(cnode, prim::kPrimLoad) ||
-                  IsPrimitiveCNode(cnode, prim::kPrimDepend) || IsPrimitiveCNode(cnode, prim::kPrimMicroStepAllGather);
-    return std::make_pair(filter, 1);
-  });
-}
-
 static void MoveMicroMirrorOutCallFunc(const FuncGraphPtr &root) {
   AnfNodePtr ret_after = root->get_return();
   MS_EXCEPTION_IF_NULL(ret_after);
@@ -102,60 +95,23 @@ static void MoveMicroMirrorOutCallFunc(const FuncGraphPtr &root) {
       continue;
     }
     auto micro_mirror = node->cast<CNodePtr>();
-    auto param_anf_node = ParamNodeForMoveMirror(micro_mirror);
-    MS_EXCEPTION_IF_NULL(param_anf_node);
-    if (!param_anf_node->isa<Parameter>()) {
+    if (micro_mirror->HasAttr(kPipelineSendSharedParam)) {
       continue;
     }
-    auto param = param_anf_node->cast<ParameterPtr>();
-    MS_EXCEPTION_IF_NULL(param);
-    if (param->has_default()) {
-      continue;
-    }
-    auto sub_func_graph = param_anf_node->func_graph();
-    auto call_cnodes_map = sub_func_graph->func_graph_cnodes_index();
-    auto sub_graph_parameters = sub_func_graph->parameters();
-    auto curr_param_iter = std::find(sub_graph_parameters.begin(), sub_graph_parameters.end(), param_anf_node);
-    if (curr_param_iter == sub_graph_parameters.end()) {
-      MS_LOG_WITH_NODE(EXCEPTION, param_anf_node)
-        << "Cannot find param " << param_anf_node->DebugString() << " in current sub_graph";
-    }
-    size_t curr_param_index = static_cast<size_t>(curr_param_iter - sub_graph_parameters.begin());
-    AnfNodePtr call_nodes_common_param_input = nullptr;
-    FuncGraphPtr call_nodes_func_graph = nullptr;
-    for (const auto &node_pair : call_cnodes_map) {
-      if (!node_pair.first->first->isa<CNode>() || node_pair.first->second > 0) {
-        continue;
+    size_t max_loop = 0;
+    while (micro_mirror != nullptr && micro_mirror->func_graph() != root && max_loop < SIZE_FOUR) {
+      auto anf_micro_mirror = MoveSingeMirrorOutCallFunc(micro_mirror);
+      if (anf_micro_mirror != nullptr) {
+        micro_mirror = anf_micro_mirror->cast<CNodePtr>();
+      } else {
+        micro_mirror = nullptr;
       }
-      auto cnode = node_pair.first->first->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(cnode);
-      call_nodes_func_graph = cnode->func_graph();
-      auto cnode_input = cnode->input(curr_param_index + 1);
-      if (!call_nodes_common_param_input) {
-        call_nodes_common_param_input = cnode_input;
-      }
-      if (call_nodes_common_param_input != cnode_input) {
-        call_nodes_common_param_input = nullptr;
-        break;
-      }
+      max_loop++;
     }
-    if (!call_nodes_common_param_input || !call_nodes_func_graph) {
-      continue;
+    if (micro_mirror != nullptr && micro_mirror->func_graph() != root) {
+      DumpGraph(root, "move_mirror_failed");
+      MS_LOG(EXCEPTION) << "Move mirror operator to root graph failed, micro_mirror:" << micro_mirror->DebugString();
     }
-    // Insert new MicroMirror in root func
-    if (!IsPrimitiveCNode(call_nodes_common_param_input, prim::kPrimMirrorMicroStep)) {
-      auto new_mirror_node =
-        NewMicroMirrorPrimByMicroMirror(call_nodes_func_graph, micro_mirror, call_nodes_common_param_input);
-      for (const auto &node_pair : call_cnodes_map) {
-        if (!node_pair.first->first->isa<CNode>() || node_pair.first->second > 0) {
-          continue;
-        }
-        manager->SetEdge(node_pair.first->first, curr_param_index + 1, new_mirror_node);
-      }
-    }
-
-    // Remove MicroMirror in call_func
-    (void)manager->Replace(micro_mirror, micro_mirror->input(kIndex1));
   }
 }
 
@@ -450,7 +406,9 @@ static void PostProcessActualSeqLenInputForFlashAttentionScore(const FuncGraphPt
 
         if (IsPrimitiveCNode(input, prim::kPrimTupleToTensor)) {
           // Eliminate TupleToTensor
-          manager->SetEdge(fa_cnode, index + 1, input->cast<CNodePtr>()->input(kIndex1));
+          auto input_ptr = input->cast<CNodePtr>();
+          MS_EXCEPTION_IF_NULL(input_ptr);
+          manager->SetEdge(fa_cnode, index + 1, input_ptr->input(kIndex1));
           MS_LOG(DEBUG) << "Eliminate TensorToTuple for " << fa_cnode->fullname_with_scope() << ", index is "
                         << index + 1;
         } else {
@@ -458,6 +416,9 @@ static void PostProcessActualSeqLenInputForFlashAttentionScore(const FuncGraphPt
           auto tensor_to_tuple_cnode =
             fa_cnode->func_graph()->NewCNode({NewValueNode(prim::kPrimTensorToTuple), input});
           manager->SetEdge(fa_cnode, index + 1, tensor_to_tuple_cnode);
+          auto prim = GetCNodePrimitive(tensor_to_tuple_cnode);
+          MS_EXCEPTION_IF_NULL(prim);
+          prim->AddAttr(kAttrRecompute, MakeValue(true));
           MS_LOG(DEBUG) << "Insert TensorToTuple for " << fa_cnode->fullname_with_scope() << ", index is " << index + 1;
         }
       }
@@ -468,6 +429,7 @@ static void PostProcessActualSeqLenInputForFlashAttentionScore(const FuncGraphPt
 static void BroadcastMultiOutputs(const FuncGraphPtr &root, const FuncGraphManagerPtr &manager, const Group &group) {
   MS_EXCEPTION_IF_NULL(root);
   auto output = root->get_return()->input(1)->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(output);
   auto output_abstract = output->abstract();
   MS_EXCEPTION_IF_NULL(output_abstract);
   auto abstract_tuple = output_abstract->cast<abstract::AbstractTuplePtr>();
@@ -571,14 +533,48 @@ void AssignManualShapeMapForGather(const OperatorInfoPtr &operator_info, const s
   }
 }
 
-static void CheckpointStrategy(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root) {
+static void MicroBatchPostProcess(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes) {
+  const auto &pipeline_stages = ParallelContext::GetInstance()->pipeline_stage_split_num();
+  if (pipeline_stages > 1) {
+    AddVirtualAssignAdd(root);
+    HandleReceiveParam(root);
+    LabelGenMaskMicro(root);
+    return;
+  }
+  if (ParallelContext::GetInstance()->grad_accumulation_step() > 1) {
+    AddVirtualAssignAdd(root);
+    LabelGenMaskMicro(root);
+  }
+}
+}  // namespace
+
+void CheckpointOnline(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root) {
+  StrategyMap stra_map;
+  TensorInfoMap tensor_info_map;
+  ManualShapeMap manual_shape_map;
+  CheckpointStrategy(all_nodes, root, &stra_map, &tensor_info_map, &manual_shape_map);
+  if (StrategyCheckpoint::GetInstance().SaveOnline(stra_map, tensor_info_map, manual_shape_map) != SUCCESS) {
+    MS_LOG(EXCEPTION) << "Save strategy checkpoint online failed.";
+  }
+}
+
+void CheckpointOffline(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root) {
   if (!StrategyCheckpoint::GetInstance().SaveCheckPointOn()) {
+    MS_LOG(INFO) << "The param of save_checkpoint_on_ is False";
     return;
   }
 
   StrategyMap stra_map;
   TensorInfoMap tensor_info_map;
   ManualShapeMap manual_shape_map;
+  CheckpointStrategy(all_nodes, root, &stra_map, &tensor_info_map, &manual_shape_map);
+  if (StrategyCheckpoint::GetInstance().Save(stra_map, tensor_info_map, manual_shape_map) != SUCCESS) {
+    MS_LOG(EXCEPTION) << "Save strategy checkpoint failed. Please check the file permission or the disk usage.";
+  }
+}
+
+void CheckpointStrategy(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root, StrategyMap *stra_map,
+                        TensorInfoMap *tensor_info_map, ManualShapeMap *manual_shape_map) {
   for (auto &node : all_nodes) {
     MS_EXCEPTION_IF_NULL(node);
     auto cnode = node->cast<CNodePtr>();
@@ -611,12 +607,12 @@ static void CheckpointStrategy(const std::vector<AnfNodePtr> &all_nodes, const F
       } else {
         stra = operator_info->strategy();
       }
-      AssignStrategyMap(stra, strategy_key_name, &stra_map);
+      AssignStrategyMap(stra, strategy_key_name, stra_map);
 
       for (auto param_name_pair : param_names) {
-        tensor_info_map[param_name_pair.first] = param_name_pair.second->user_data<TensorLayout>();
+        (*tensor_info_map)[param_name_pair.first] = param_name_pair.second->user_data<TensorLayout>();
       }
-      AssignManualShapeMapForGather(operator_info, param_name, &manual_shape_map);
+      AssignManualShapeMapForGather(operator_info, param_name, manual_shape_map);
     }
   }
   for (auto &cloned_parameter_node : root->parameters()) {
@@ -639,27 +635,9 @@ static void CheckpointStrategy(const std::vector<AnfNodePtr> &all_nodes, const F
     if (cloned_param_layout == nullptr) {
       continue;
     }
-    tensor_info_map[cloned_param_name] = cloned_param_layout;
-  }
-  if (StrategyCheckpoint::GetInstance().Save(stra_map, tensor_info_map, manual_shape_map) != SUCCESS) {
-    MS_LOG(EXCEPTION) << "Save strategy checkpoint failed";
+    (*tensor_info_map)[cloned_param_name] = cloned_param_layout;
   }
 }
-
-static void MicroBatchPostProcess(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes) {
-  auto pipeline_stages = ParallelContext::GetInstance()->pipeline_stage_split_num();
-  if (pipeline_stages > 1) {
-    AddVirtualAssignAdd(root);
-    HandleReceiveParam(root);
-    LabelGenMaskMicro(root);
-    return;
-  }
-  if (ParallelContext::GetInstance()->grad_accumulation_step() > 1) {
-    AddVirtualAssignAdd(root);
-    LabelGenMaskMicro(root);
-  }
-}
-}  // namespace
 
 static void SetSharedAttrForOptimizerParameter(const FuncGraphPtr &root) {
   MS_EXCEPTION_IF_NULL(root);
@@ -688,6 +666,7 @@ static void SetSharedAttrForOptimizerParameter(const FuncGraphPtr &root) {
     for (auto &be_cloned_parameter_node : sub_root_params) {
       MS_EXCEPTION_IF_NULL(be_cloned_parameter_node);
       auto be_cloned_parameter = be_cloned_parameter_node->cast<ParameterPtr>();
+      MS_EXCEPTION_IF_NULL(be_cloned_parameter);
       auto param_value_in = be_cloned_parameter->param_info();
       // get the be cloned index
       MS_EXCEPTION_IF_NULL(param_value_in);
@@ -704,6 +683,12 @@ static void SetSharedAttrForOptimizerParameter(const FuncGraphPtr &root) {
 
 void ParallelPostprocessor::PipelinePostProcessStep1() {
   auto pipeline_processor = processor_context_->pipeline_processor;
+  if (pipeline_processor == nullptr) {
+    const auto &root = processor_context_->root;
+    MS_EXCEPTION_IF_NULL(root);
+    const auto &all_nodes_pp = processor_context_->all_nodes;
+    CheckpointOnline(all_nodes_pp, root);
+  }
   if (pipeline_processor != nullptr) {
     MS_EXCEPTION_IF_NULL(pipeline_processor);
     if (parallel::ParallelContext::GetInstance()->fine_grained_micro_interleaved_size() > 0) {
@@ -711,8 +696,13 @@ void ParallelPostprocessor::PipelinePostProcessStep1() {
       MS_EXCEPTION_IF_NULL(root);
       auto all_nodes_pp = TopoSort(root->get_return(), SuccDeeperSimple);
       pipeline_processor->Init(all_nodes_pp);
+      CheckpointOnline(all_nodes_pp, root);
       pipeline_processor->GraphPartition(all_nodes_pp);
     } else {
+      const auto &root = processor_context_->root;
+      MS_EXCEPTION_IF_NULL(root);
+      const auto &all_nodes_pp = processor_context_->all_nodes;
+      CheckpointOnline(all_nodes_pp, root);
       pipeline_processor->GraphPartition(processor_context_->all_nodes);
     }
     AddVirtualAssignKvCache(processor_context_->root);
@@ -773,7 +763,7 @@ void ParallelPostprocessor::Process() {
   auto all_nodes_after_pp = TopoSort(root->get_return(), SuccDeeperSimple);
 
   if (StrategyCheckpoint::GetInstance().SaveCheckPointOn()) {
-    CheckpointStrategy(all_nodes_after_pp, root);
+    CheckpointOffline(all_nodes_after_pp, root);
   }
   DecorateDumpPathIfDumpOps(all_nodes_after_pp, manager);
   auto comm_group = FindCommonMirrorGroup(root);

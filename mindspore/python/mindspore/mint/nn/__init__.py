@@ -18,13 +18,13 @@ Neural Networks Cells.
 Predefined building blocks or computing units to construct neural networks.
 """
 from __future__ import absolute_import
-import mindspore.ops as ops
+from mindspore import ops
 from mindspore.mint.nn import functional as F
 from mindspore.nn.cell import Cell
 from mindspore.nn import AdaptiveMaxPool2d
 from mindspore.nn import SoftMarginLoss
 from mindspore.nn import EmbeddingExt as Embedding, MaxPool2dExt as MaxPool2d, LayerNormExt as LayerNorm, Linear
-import mindspore.nn as nn
+from mindspore import nn
 
 # 1
 
@@ -61,6 +61,7 @@ from mindspore.nn.layer import ReLU
 
 # 14
 from mindspore.nn.layer.basic import DropoutExt as Dropout
+from mindspore.nn.layer.basic import Dropout2dExt as Dropout2d
 # 15
 from mindspore.mint.nn.layer.conv import Conv1d, Conv2d, Conv3d, ConvTranspose2d
 # 16
@@ -260,9 +261,6 @@ from mindspore.mint.nn.layer.activation import Threshold
 # 258
 from mindspore.ops.function.nn_func import mse_loss_ext
 
-# 393
-from mindspore.mint.nn.layer.basic import Dropout2d
-
 # 406
 from mindspore.mint.nn.layer.activation import ELU
 
@@ -325,9 +323,6 @@ class NLLLoss(Cell):
         \sum_{n=1}^{N} l_{n}, & \text { if reduction }=\text { 'sum' }
         \end{array}\right.
 
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
-
     Args:
         weight (Tensor, optional): A rescaling weight applied to the loss of each batch element.
             If not None, the shape is :math:`(C,)`, data type must be float16 or float32 or bfloat16(only supported by
@@ -369,7 +364,7 @@ class NLLLoss(Cell):
     """
 
     def __init__(self, weight=None, ignore_index=-100, reduction='mean'):
-        super(NLLLoss, self).__init__()
+        super().__init__()
         self.weight = weight
         self.ignore_index = ignore_index
         self.reduction = reduction
@@ -487,7 +482,7 @@ class CrossEntropyLoss(Cell):
     """
 
     def __init__(self, weight=None, ignore_index=-100, reduction='mean', label_smoothing=0.0):
-        super(CrossEntropyLoss, self).__init__()
+        super().__init__()
         self.weight = weight
         self.ignore_index = ignore_index
         self.reduction = reduction
@@ -569,7 +564,7 @@ class BCEWithLogitsLoss(Cell):
     """
 
     def __init__(self, weight=None, reduction='mean', pos_weight=None):
-        super(BCEWithLogitsLoss, self).__init__()
+        super().__init__()
         self.bce_with_logits = ops.auto_generate.BCEWithLogitsLoss(reduction)
         self.weight = weight
         self.pos_weight = pos_weight
@@ -607,7 +602,7 @@ class SELU(Cell):
 
     def __init__(self):
         """Initialize SELU"""
-        super(SELU, self).__init__()
+        super().__init__()
 
     def construct(self, input):
         return F.selu(input)
@@ -646,7 +641,7 @@ class GELU(Cell):
 
     def __init__(self, approximate="none"):
         """Initialize GELU"""
-        super(GELU, self).__init__()
+        super().__init__()
         self.approximate = approximate
 
     def construct(self, input):
@@ -681,7 +676,7 @@ class Hardtanh(Cell):
 
     def __init__(self, min_val=-1.0, max_val=1.0, inplace=False):
         """Initialize ReLU6"""
-        super(Hardtanh, self).__init__()
+        super().__init__()
         self.min_val = min_val
         self.max_val = max_val
         self.inplace = inplace
@@ -695,9 +690,6 @@ class Hardtanh(Cell):
 class ReLU6(Cell):
     r"""
     Activation function ReLU6.
-
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
 
     Refer to :func:`mindspore.mint.nn.functional.relu6` for more details.
 
@@ -723,7 +715,7 @@ class ReLU6(Cell):
 
     def __init__(self, inplace=False):
         """Initialize ReLU6"""
-        super(ReLU6, self).__init__()
+        super().__init__()
         self.inplace = inplace
 
     def construct(self, input):
@@ -759,7 +751,7 @@ class Mish(Cell):
 
     def __init__(self):
         """Initialize Mish."""
-        super(Mish, self).__init__()
+        super().__init__()
 
     def construct(self, input):
         return F.mish(input)
@@ -832,7 +824,7 @@ class MSELoss(Cell):
     """
 
     def __init__(self, reduction='mean'):
-        super(MSELoss, self).__init__()
+        super().__init__()
         self.mse_loss = mse_loss_ext
         self.reduction = reduction
 
@@ -846,9 +838,6 @@ class SmoothL1Loss(Cell):
     Computes smooth L1 loss, a robust L1 loss.
 
     Refer to :func:`mindspore.mint.nn.functional.smooth_l1_loss` for more details.
-
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
 
     Supported Platforms:
         ``Ascend``
@@ -878,7 +867,7 @@ class SmoothL1Loss(Cell):
     """
 
     def __init__(self, reduction='mean', beta=1.0):
-        super(SmoothL1Loss, self).__init__()
+        super().__init__()
         self.smooth_l1_loss = ops.function.smooth_l1_loss
         self.reduction = reduction
         self.beta = beta
@@ -960,7 +949,7 @@ class BCELoss(Cell):
     """
 
     def __init__(self, weight=None, reduction='mean'):
-        super(BCELoss, self).__init__()
+        super().__init__()
         self.bce_loss = nn.loss.BCELoss(weight, reduction)
 
     def construct(self, input, target):
@@ -1030,7 +1019,7 @@ class KLDivLoss(Cell):
     """
 
     def __init__(self, reduction='mean', log_target=False):
-        super(KLDivLoss, self).__init__()
+        super().__init__()
         self.reduction = reduction
         self.log_target = log_target
 
@@ -1099,7 +1088,7 @@ class UpsamplingNearest2d(Cell):
 
     def __init__(self, size=None, scale_factor=None):
         """Initialize UpsamplingNearest2d."""
-        super(UpsamplingNearest2d, self).__init__()
+        super().__init__()
         self.size = size
         self.scale_factor = scale_factor
 
@@ -1168,7 +1157,7 @@ class UpsamplingBilinear2d(Cell):
 
     def __init__(self, size=None, scale_factor=None):
         """Initialize UpsamplingBilinear2d."""
-        super(UpsamplingBilinear2d, self).__init__()
+        super().__init__()
         self.size = size
         self.scale_factor = scale_factor
 
@@ -1190,15 +1179,82 @@ class PixelShuffle(Cell):
         >>> input = mint.randn(1, 9, 4, 4)
         >>> output = pixel_shuffle(input)
         >>> print(output.shape)
-            [1, 1, 12, 12]
+            (1, 1, 12, 12)
     """
 
     def __init__(self, upscale_factor):
-        super(PixelShuffle, self).__init__()
+        super().__init__()
         self.upscale_factor = upscale_factor
 
     def construct(self, input):
         return F.pixel_shuffle(input, self.upscale_factor)
+
+
+class CosineEmbeddingLoss(Cell):
+    r"""
+    CosineEmbeddingLoss creates a criterion to measure the similarity between two tensors using cosine distance.
+
+    Given two Tensors :math:`x1`, :math:`x2`, and a Tensor label :math:`y`
+    (positive samples use 1 and negative samples use -1), the formula is as follows:
+
+    .. math::
+        loss(x_1, x_2, y) = \begin{cases}
+        1-cos(x_1, x_2), & \text{if } y = 1\\
+        \max(0, cos(x_1, x_2)-margin), & \text{if } y = -1\\
+        \end{cases}
+
+    Args:
+        margin (float, optional): A tuning factor used in the negative-sample branch,
+            which should be in [-1.0, 1.0]. Default: ``0.0`` .
+        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
+            ``'sum'`` . Default: ``'mean'`` .
+
+            - ``'none'`` : no reduction will be applied.
+            - ``'mean'`` : compute and return the mean of elements in the output.
+            - ``'sum'`` : the output elements will be summed.
+
+    Inputs:
+        - **input1** (Tensor) - Input Tensor of shape :math:`(N, D)` or :math:`(D)` ,
+          where :math:`N` is the batch size and :math:`D` is the embedding dimension.
+        - **input2** (Tensor) - Input Tensor of shape :math:`(N, D)` or :math:`(D)` , which has same dtype as `input1`,
+          and its shape should be the same as `input1` or broadcastable to the shape of `input1`.
+        - **target** (Tensor) - Target Tensor of shape :math:`(N)` or :math:`()` , contains value 1 or -1.
+
+    Outputs:
+        Tensor or Scalar, if `reduction` is ``"none"``, a Tensor with the same shape as `target` will be returned.
+        Otherwise, a Scalar value will be returned.
+
+    Raises:
+        ValueError: If `reduction` is not ``"none"``, ``"mean"`` or ``"sum"``.
+        ValueError: If `margin` is not in the range [-1.0, 1.0].
+        ValueError: If the shapes of `input1` and `input2` do not match.
+        ValueError: If the shape of `target` does not match the shapes of `input1` and `input2`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import numpy as np
+        >>> from mindspore import mint
+        >>> input1 = ms.Tensor(np.array([[0.3, 0.8], [0.4, 0.3]]), ms.float32)
+        >>> input2 = ms.Tensor(np.array([[0.4, 1.2], [-0.4, -0.9]]), ms.float32)
+        >>> target = ms.Tensor(np.array([1, -1]), ms.int32)
+        >>> cosine_embedding_loss = mint.nn.CosineEmbeddingLoss()
+        >>> output = cosine_embedding_loss(input1, input2, target)
+        >>> print(output)
+        0.0003425479
+    """
+
+    def __init__(self, margin=0.0, reduction='mean'):
+        """Initialize CosineEmbeddingLoss"""
+        super().__init__()
+        self.margin = margin
+        self.reduction = reduction
+
+    def construct(self, input1, input2, target):
+        return F.cosine_embedding_loss(input1, input2, target, self.margin,
+                                       self.reduction)
 
 
 __all__ = [
@@ -1448,9 +1504,6 @@ __all__ = [
 
     # 388
     'AdaptiveMaxPool2d',
-
-    # 393
-    'Dropout2d',
     # 406
     'ELU',
     # 407
@@ -1475,4 +1528,5 @@ __all__ = [
     'BatchNorm3d',
     'UpsamplingNearest2d',
     'UpsamplingBilinear2d',
+    'CosineEmbeddingLoss',
 ]

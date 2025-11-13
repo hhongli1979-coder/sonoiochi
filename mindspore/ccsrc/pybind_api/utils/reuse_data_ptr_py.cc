@@ -15,14 +15,15 @@
  */
 #include "ir/tensor.h"
 #include "utils/ms_context.h"
-#include "include/common/utils/tensor_py.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "include/utils/tensor_py.h"
+#include "include/runtime/hardware_abstract/device_context/device_context.h"
+#include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "utils/log_adapter.h"
 #include "mindapi/base/format.h"
-#include "include/common/pybind_api/api_register.h"
-#include "runtime/device/res_manager/multi_stream_controller.h"
-#include "pynative/pynative_utils.h"
-#include "include/common/utils/convert_utils_py.h"
+#include "include/utils/pybind_api/api_register.h"
+#include "include/runtime/hardware_abstract/stream/multi_stream_controller.h"
+#include "pynative/utils/pynative_utils.h"
+#include "include/utils/convert_utils_py.h"
 
 namespace mindspore {
 
@@ -38,7 +39,8 @@ void ReuseDataPtr(const py::object &dst_, const py::object &src_, size_t offset)
   const auto device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
 
   // get device
-  auto device_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+  device::DeviceContextKey host_key = {device::GetDeviceTypeByName(device_name), device_id};
+  auto device_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
   MS_EXCEPTION_IF_NULL(device_ctx);
   device_ctx->Initialize();
 
@@ -46,23 +48,38 @@ void ReuseDataPtr(const py::object &dst_, const py::object &src_, size_t offset)
 
   // create src device address if null
   auto src = tensor::ConvertToTensor(src_);
-  if (src->device_address() == nullptr) {
+  MS_EXCEPTION_IF_NULL(src);
+  MS_EXCEPTION_IF_NULL(src->device_address());
+  if (src->device_address()->GetDeviceType() != device_ctx->GetDeviceType()) {
     auto device_ptr = device_ctx->device_res_manager_->AllocateMemory(src->Size(), stream_id);
     auto src_device_address = device_ctx->device_res_manager_->CreateDeviceAddress(
       reinterpret_cast<void *>(device_ptr), src->Size(), src->shape(), Format::DEFAULT_FORMAT, src->data_type(),
-      device_name, device_id, stream_id);
+      device_name, stream_id);
 
     MS_LOG(DEBUG) << "Create DeviceAddress, ptr:" << reinterpret_cast<void *>(device_ptr) << ", size:" << src->Size()
                   << ", shape:" << src->shape() << ", data_type:" << TypeIdToString(src->data_type());
     MS_EXCEPTION_IF_NULL(src_device_address);
+    device::DeviceContextKey new_host_key = {src_device_address->GetDeviceType(), src_device_address->device_id()};
+    device::DeviceContext *host_context =
+      device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(new_host_key);
+    MS_EXCEPTION_IF_NULL(host_context);
+    MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
 
-    src_device_address->SyncHostToDevice(src->Size(), src->data_c());
+    if (!host_context->device_res_manager_->SyncAllStreams()) {
+      MS_LOG(ERROR) << "Sync stream failed.";
+    }
+    DeviceAddressExtPtr src_ext =
+      std::make_shared<DeviceAddressExt>(kernel::GetFormatFromStrToEnum(src->format()), src->data_type(), src->shape());
+    DeviceAddressExtPtr dst_ext =
+      std::make_shared<DeviceAddressExt>(Format::DEFAULT_FORMAT, src->data_type(), src->shape());
+    SyncCopy(src_device_address, src->device_address(), src_device_address->stream_id(), src_ext, dst_ext);
     src->set_device_address(src_device_address);
   }
 
   // create device address with src ptr
   uint8_t *ptr = reinterpret_cast<uint8_t *>(src->device_address()->GetMutablePtr());
   auto dst = tensor::ConvertToTensor(dst_);
+  MS_EXCEPTION_IF_NULL(dst);
   auto offset_size = offset * UnitSizeInBytes(dst->data_type());
   if (offset_size >= src->Size()) {
     MS_EXCEPTION(ValueError) << "Offset overflow. Expect offset in bytes less than " << src->Size() << ", got "
@@ -71,7 +88,7 @@ void ReuseDataPtr(const py::object &dst_, const py::object &src_, size_t offset)
 
   auto dst_device_address = device_ctx->device_res_manager_->CreateDeviceAddress(
     reinterpret_cast<void *>(ptr + offset_size), dst->Size(), dst->shape(), Format::DEFAULT_FORMAT, dst->data_type(),
-    device_name, device_id, stream_id);
+    device_name, stream_id);
 
   MS_LOG(DEBUG) << "Create DeviceAddress, ptr:" << reinterpret_cast<void *>(ptr) << ", size:" << dst->Size()
                 << ", shape:" << dst->shape() << ", data_type:" << TypeIdToString(dst->data_type());

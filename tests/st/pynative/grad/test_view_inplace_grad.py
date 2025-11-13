@@ -17,10 +17,11 @@
 import torch
 import numpy as np
 import pytest
+import mindspore as ms
 from mindspore import Tensor, nn, mint, ops, _no_grad
 from mindspore.common.api import _pynative_executor
 from mindspore.ops.auto_generate.gen_ops_def import as_strided, transpose, broadcast_to
-from tests.st.pynative.utils import GradOfAllInputs
+from tests.st.pynative.utils import GradOfAllInputs, GradOfFirstInput
 from tests.mark_utils import arg_mark
 
 
@@ -290,10 +291,12 @@ class LeafViewCopyNet(nn.Cell):
         x.copy_(y)
         return x
 
+
 class OverlapViewCopyNet(nn.Cell):
     def construct(self, x, y):
         x.copy_(y)
         return x
+
 
 class MsViewInplaceHasBprop(nn.Cell):
     def construct(self, x, y):
@@ -311,7 +314,7 @@ class MsViewInplaceHasBprop(nn.Cell):
 class TorchViewInplaceHasBprop(torch.autograd.Function):
     @staticmethod
     def forward(ctx, x, y):
-        z = x*2
+        z = x * 2
         b = z.as_strided((3, 3), (3, 1))
         b.copy_(y)
         return b
@@ -322,8 +325,9 @@ class TorchViewInplaceHasBprop(torch.autograd.Function):
         b = torch.tensor(np.array([[2.0, 2.0, 2.0], [2.0, 2.0, 2.0], [2.0, 2.0, 2.0]]).astype(np.float32))
         return a, b
 
+
 @arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_view_copy():
@@ -359,7 +363,7 @@ def test_view_copy():
 
 
 @arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_tensor_slice_copy():
@@ -393,7 +397,7 @@ def test_tensor_slice_copy():
 
 
 @arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_common_view_copy():
@@ -443,7 +447,7 @@ def test_common_view_copy():
 
 
 @arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_multi_view_copy():
@@ -521,7 +525,7 @@ def test_multi_view_copy():
 
 
 @arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_view_multi_copy():
@@ -548,7 +552,7 @@ def test_view_multi_copy():
 
 
 @arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_no_grad_copy():
@@ -610,7 +614,7 @@ def test_as_strided_overlap_grad():
 
 
 @arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_view_inplace_with_bprop():
@@ -638,7 +642,7 @@ def test_view_inplace_with_bprop():
 
 
 @arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_view_inplace_grad_check_exception():
@@ -697,4 +701,189 @@ def test_view_inplace_grad_check_exception():
     with pytest.raises(RuntimeError) as err:
         grad_fn2(x5, y5, sens)
         _pynative_executor.sync()
+    assert "This view is one of output for multi output operator" in str(err.value)
+
+
+@arg_mark(plat_marks=['platform_ascend'],
+          level_mark='level1',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_view_inplace_triggers_requires_grad_propagation():
+    """
+    Feature: Test view inplace valid.
+    Description: Test whether inplace update on a base tensor makes its view require grad.
+    Expectation: The calculation result is correct.
+    """
+
+    def fn(y):
+        x = Tensor([1.0, 2.0, 3.0], dtype=ms.float32)
+        x_view = x[:2]
+        x[0] = y[0]
+        return x_view * x_view
+
+    input_tensor = Tensor([2.0, 2.0])
+    grad_op = GradOfFirstInput(fn, sens_param=False)
+    grad = grad_op(input_tensor)
+    assert np.allclose(grad.asnumpy(), np.array([4.0, 0.0], dtype=np.float32), 0.000001, 0.000001)
+
+
+@arg_mark(plat_marks=['platform_ascend'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_view_inplace_on_view_base():
+    """
+    Feature: Test view inplace valid.
+    Description:  Verify view + inplace mechanism when base tensor is also a view tensor.
+    Expectation: The calculation result is correct.
+    """
+
+    def fn(input_tensor):
+        input_view = input_tensor[1]
+        with _no_grad():
+            input_tensor += 1.0
+        return input_view
+
+    data = Tensor([[1.0, 2.0], [1.0, 2.0]])
+    input_tensor = ops.stop_gradient(data[1])
+    grad_op = ops.GradOperation(get_all=True)
+    grad = grad_op(fn)(input_tensor)
+    np.allclose(grad[0].asnumpy(), np.array([0.0, 1.0], dtype=np.float32), 0.00001, 0.00001)
+
+
+@arg_mark(plat_marks=['platform_ascend'],
+          level_mark='level1',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_view_inplace_with_unsafe_view():
+    """
+    Feature: Test view inplace valid.
+    Description: Test reshape ops.
+    Expectation: The calculation result is correct.
+    """
+
+    def fn(input_tensor):
+        x = input_tensor + 1.0
+        x_t = x.transpose(1, 0)
+        x_r = x_t.reshape(1, 4)
+        x_r_v = x_r[0][1]
+        x_r_v.mul_(2.0)
+        return x_r_v
+
+    input_tensor = Tensor(([1.0, 2.0], [1.0, 2.0]))
+    grad_op = GradOfFirstInput(fn, sens_param=False)
+    grad = grad_op(input_tensor)
+    assert np.allclose(grad.asnumpy(), np.array([[0., 0.], [2., 0.]], dtype=np.float32), 0.000001, 0.000001)
+
+
+@arg_mark(plat_marks=['platform_ascend'],
+          level_mark='level1',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_view_inplace_with_multiout_view_and_version_update():
+    """
+    Feature: Test view inplace valid.
+    Description: Test version update of multi output view.
+    Expectation: The calculation result is correct.
+    """
+
+    def fn(input_tensor):
+        x = input_tensor + 1.0
+        x.mul_(2.0)
+        y = x.split((1, 1), 0)
+        z = y[0].mul(2.0)
+        return z
+
+    input_tensor = Tensor(([1.0, 2.0], [1.0, 2.0]))
+    grad_op = GradOfFirstInput(fn, sens_param=False)
+    grad = grad_op(input_tensor)
+    assert np.allclose(grad.asnumpy(), np.array([[4., 4.], [0., 0.]], dtype=np.float32), 0.000001, 0.000001)
+
+
+@arg_mark(plat_marks=['platform_ascend'],
+          level_mark='level1',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_view_inplace_view_rebase_error():
+    """
+    Feature: Test view inplace valid.
+    Description: Test view rebase error.
+    Expectation: Raise RuntimeError.
+    """
+
+    def fn(x):
+        x_view1, x_view2 = ops.split(x, 1)
+        with _no_grad():
+            x_view1 += 1.0
+        return x_view2
+
+    input_tensor = Tensor([[1., 2.], [2., 2.]])
+
+    grad_op = GradOfFirstInput(fn, sens_param=False)
+    with pytest.raises(RuntimeError) as err:
+        grad_op(input_tensor)
+        _pynative_executor.sync()
+    assert "A view of base is being rebase" in str(err.value)
+    assert "This view is one of output for multi output operator" in str(err.value)
+
+    def fn1(x):
+        y = x * 2.0
+        with _no_grad():
+            y_view = y[0]
+        y += 1.0
+        return y_view
+
+    grad_op = GradOfFirstInput(fn1, sens_param=False)
+    with pytest.raises(RuntimeError) as err:
+        grad_op(input_tensor)
+        _pynative_executor.sync()
+    assert ("A view of base is being rebase, "
+            "which created in no_grad mode and inplace modified with grad mode enabled.") in str(err.value)
+
+
+@arg_mark(plat_marks=['platform_ascend'],
+          level_mark='level1',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_view_inplace_base_tensor_is_no_requires_grad_and_view_tensor_is_leaf():
+    """
+    Feature: Test view inplace valid.
+    Description: When the base tensor of a view does not require gradient and
+                 the view tensor is a leaf node requiring gradient, version and
+                 creation_type check should not be triggered.
+    Expectation: Not raise error and the calculation result is correct.
+    """
+    x = ms.Tensor([2.0, 1.0])
+    x_view = x.view_as(x)
+    x_view += 1.0
+
+    # view tensor is leaf tensor
+    grad = ms.grad(lambda input_tensor: input_tensor * input_tensor, grad_position=0)(x_view)
+    assert np.allclose(grad.asnumpy(), np.array([6.0, 4.0], dtype=np.float32), 0.000001, 0.000001)
+
+
+@arg_mark(plat_marks=['platform_ascend'],
+          level_mark='level1',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_view_inplace_base_tensor_is_no_requires_grad_and_view_tensor_is_non_leaf():
+    """
+    Feature: Test view inplace valid.
+    Description: When the base tensor of a view does not require gradient and
+                 the view tensor is a non-leaf node requiring gradient, version and
+                 creation_type check should be triggered.
+    Expectation: Raise runtime error.
+    """
+
+    def fn(x):
+        x_view1, _ = ops.split(x, 1)
+        ms.ops.stop_gradient_(x)
+        x += 1.0
+        return x_view1
+
+    x = ms.Tensor([[3., 2.], [2., 1.]])
+    with pytest.raises(RuntimeError) as err:
+        ms.grad(fn, grad_position=0)(x)
+        ms.runtime.synchronize()
+    assert "A view of base is being rebase" in str(err.value)
     assert "This view is one of output for multi output operator" in str(err.value)

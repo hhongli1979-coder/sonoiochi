@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2024 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,6 +24,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+
 #include "ir/anf.h"
 #include "utils/hash_map.h"
 #include "utils/ms_utils.h"
@@ -44,6 +45,7 @@
 namespace mindspore {
 namespace parallel {
 using ForwardOp = OperatorVector;
+using ForwardOpList = std::vector<ForwardOp>;
 using MirrorOps = std::vector<OperatorVector>;
 using Ops = std::vector<OperatorVector>;
 using VirtualDivOp = OperatorVector;
@@ -349,6 +351,7 @@ class OperatorInfo {
   virtual int64_t ComputeOpAndPrevEdgeParameterInvolved();
 
   ForwardOp forward_op() const { return forward_op_; }
+  ForwardOpList forward_op_list() const { return forward_op_list_; }
   ForwardOp replace_op() const { return replace_op_; }
   OutPutInfoVector replace_op_info() const { return replace_op_info_; }
   virtual ReplaceGraphPtr replace_graph(const CNodePtr &) { return replace_graph_; }
@@ -612,6 +615,7 @@ class OperatorInfo {
       MS_LOG(ERROR) << error_msg;
     }
   }
+  Status InferByStrategy(const StrategyPtr &in_strategy, const StrategyPtr &out_strategy);
 
   std::string name_;
   std::string prim_name_;
@@ -646,6 +650,7 @@ class OperatorInfo {
   NewTensorMaps inputs_tensor_map_new_;
   NewTensorMaps outputs_tensor_map_new_;
   ForwardOp forward_op_;
+  ForwardOpList forward_op_list_;
   ForwardOp forward_op_interleaved_;
   Ops sub_ops_;
   ForwardOp replace_op_;
@@ -774,10 +779,8 @@ ValuePtr MakeTupleListValue(const Shapes &v);
 AnfNodePtr CreateValueTupleAnfNodePtr(const std::vector<int64_t> &value_tuple);
 AnfNodePtr CreateTensorTupleAnfNodePtr(const tensor::TensorPtrList &tensor_tuple);
 
-ForwardOp CreateReduceMeanForwardOp(const std::vector<Group> &forward_group, const TypePtr &dtype);
-ForwardOp CreateMeanExtForwardOp(const Group &forward_group, const TypePtr &dtype);
+ForwardOp CreateAllReduceMeanForwardOp(const Group &forward_group, const TypePtr &dtype);
 Operator CreateDivOpWithType(float divisor, const TypePtr &dtype);
-std::vector<int64_t> GetTensorValue(const ValuePtr &ori_value);
 
 inline std::string GetPrimNameFromInfoName(const std::string &info_name) {
   auto prim_name = info_name;

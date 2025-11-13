@@ -21,14 +21,15 @@
 #include <queue>
 
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/backend/kernel_info.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_info.h"
 #include "include/backend/optimizer/helper.h"
-#include "include/common/utils/anfalgo.h"
-#include "include/common/utils/parallel_context.h"
+#include "include/utils/anfalgo.h"
+#include "include/utils/parallel_context.h"
 #include "ir/graph_utils.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "utils/hash_map.h"
+#include "utils/trace_info.h"
 #include "ir/manager.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
@@ -501,6 +502,8 @@ AnfNodePtr CommunicationOpFusion::CreateFusedCommunicationOp(const FuncGraphPtr 
     fused_cnode->AddAttr("duplicated", MakeValue(true));
     auto fused_prim = GetCNodePrimitive(fused_cnode);
     auto final_node_prim = GetCNodePrimitive(final_node);
+    MS_EXCEPTION_IF_NULL(fused_prim);
+    MS_EXCEPTION_IF_NULL(final_node_prim);
     fused_prim->set_instance_name(final_node_prim->instance_name());
   }
   if (common::AnfAlgo::HasNodeAttr(kAttrNotDelayFusion, final_node)) {

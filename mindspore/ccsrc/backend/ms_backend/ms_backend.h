@@ -24,27 +24,19 @@
 #include <utility>
 #include <vector>
 
-#include "utils/hash_map.h"
-#include "include/common/utils/contract.h"
+#include "include/utils/contract.h"
 #include "ir/anf.h"
 #include "base/base_ref.h"
-#include "backend/graph_compiler/segment_runner.h"
-#include "backend/graph_compiler/graph_partition.h"
-#include "backend/graph_compiler/vm.h"
-#include "backend/graph_compiler/op_backend.h"
-#include "backend/common/session/session_basic.h"
-#include "runtime/hardware/device_context.h"
-#include "runtime/graph_scheduler/graph_scheduler.h"
-#include "runtime/pynative/task/device_task.h"
-#include "runtime/pynative/op_compiler.h"
-#include "runtime/pynative/graph_adapter.h"
-#include "include/backend/visible.h"
+#include "backend/ms_backend/graph_partition.h"
+#include "backend/common/kernel_graph/session_basic.h"
+#include "include/runtime/hardware_abstract/device_context/device_context.h"
+#include "include/runtime/core/graph_scheduler/base/graph_scheduler.h"
+#include "runtime/core/graph_scheduler/base/graph_adapter.h"
 #include "backend/ms_backend/ms_backend_base.h"
-#include "runtime/pynative/op_runner.h"
 namespace mindspore {
 namespace backend {
 namespace ms_backend {
-class BACKEND_EXPORT MSBackend : public MSBackendBase {
+class MSBackend : public MSBackendBase {
  public:
   MSBackend() : MSBackendBase() {}
   ~MSBackend() override;
@@ -61,20 +53,16 @@ class BACKEND_EXPORT MSBackend : public MSBackendBase {
   void RunGraphByCondition(BackendGraphId graph_id, const GraphCompilerInfo &graph_compiler_info, const VectorRef &args,
                            VectorRef *outputs) override;
 
-  runtime::ActorSet *RealCompileGraphBeforeRunActor(BackendGraphId graph_id,
-                                                    const GraphCompilerInfo &graph_compiler_info, const VectorRef &args,
-                                                    bool no_multi_graph);
+  void ProcessBeforeRunActor(const GraphCompilerInfo &graph_compiler_info, const VectorRef &args);
   void RunGraphByActors(BackendGraphId graph_id, const GraphCompilerInfo &graph_compiler_info, const VectorRef &args,
                         VectorRef *outputs);
 
   void RunActorSet(BackendGraphId graph_id, runtime::ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info,
                    const VectorRef &args, bool no_multi_graph, VectorRef *outputs);
 
-  mindspore::compile::OpBackend op_backend_;
   pynative::GraphAdapter graph_adapter_;
 };
 }  // namespace ms_backend
 }  // namespace backend
-using BackendOpRunInfoPtr = std::shared_ptr<session::BackendOpRunInfo>;
 }  // namespace mindspore
 #endif

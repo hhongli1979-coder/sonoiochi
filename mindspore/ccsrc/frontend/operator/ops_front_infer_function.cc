@@ -28,29 +28,30 @@
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "abstract/abstract_value.h"
-#include "pipeline/jit/ps/parse/resolve.h"
-#include "pipeline/jit/ps/static_analysis/prim.h"
-#include "pipeline/jit/ps/static_analysis/prim_utils.h"
-#include "pipeline/jit/ps/fallback.h"
-#include "pipeline/jit/trace/trace_recorder.h"
+#include "frontend/jit/ps/parse/resolve.h"
+#include "frontend/jit/ps/static_analysis/prim.h"
+#include "frontend/jit/ps/static_analysis/prim_utils.h"
+#include "frontend/jit/ps/fallback.h"
+#include "frontend/jit/trace/trace_recorder.h"
 #include "abstract/param_validator.h"
 #include "frontend/ir/tensor_py.h"
 #include "frontend/operator/ops.h"
 #include "infer/deprecated_infer/infer_functions.h"
-#include "include/common/utils/convert_utils_py.h"
-#include "include/common/utils/utils.h"
+#include "include/utils/convert_utils_py.h"
+#include "include/utils/utils.h"
 #include "infer/mod.h"
 #include "abstract/abstract_function.h"
 #include "utils/ms_context.h"
 #include "mindspore/ops/op_def/op_name.h"
 #ifdef _MSC_VER
-#include "include/common/pybind_api/api_register.h"
+#include "include/utils/pybind_api/api_register.h"
 #endif
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "ir/func_graph_flag.h"
 
 namespace mindspore {
 namespace abstract {
@@ -748,15 +749,16 @@ AbstractBasePtr InferImplMakeSlice(const AnalysisEnginePtr &, const PrimitivePtr
           MS_EXCEPTION(TypeError) << "The input tensor of the MakeSlice operator must contain only one element,"
                                   << "but " << value->ToString() << " has " << value->DataSize() << " elements.";
         }
+        auto value_cpu = value->cpu();
         MS_EXCEPTION_IF_NULL(tensor_dtype);
         if (tensor_dtype->isa<Bool>()) {
-          auto *bool_value = static_cast<bool *>(value->data_c());
+          auto *bool_value = static_cast<bool *>(value_cpu->data_c());
           slice_args.push_back(MakeValue((static_cast<int64_t>(*bool_value)))->ToAbstract());
         } else if (tensor_dtype == kInt64) {
-          auto *int_value = static_cast<int64_t *>(value->data_c());
+          auto *int_value = static_cast<int64_t *>(value_cpu->data_c());
           slice_args.push_back(MakeValue((*int_value))->ToAbstract());
         } else if (tensor_dtype == kInt32) {
-          auto *int_value = static_cast<int32_t *>(value->data_c());
+          auto *int_value = static_cast<int32_t *>(value_cpu->data_c());
           slice_args.push_back(MakeValue((*int_value))->ToAbstract());
         } else {
           MS_EXCEPTION(TypeError) << "The input tensor type of the MakeSlice operator must be int or bool, but got "
@@ -1084,18 +1086,6 @@ AbstractBasePtr InferImplEnumToDtype(const AnalysisEnginePtr &, const PrimitiveP
   return std::make_shared<AbstractType>(TypeIdToType(static_cast<TypeId>(type_id)));
 }
 
-AbstractBasePtr InferImplCellBackwardHook(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                          const AbstractBasePtrList &args_abs_list) {
-  AbstractBasePtrList abs_out;
-  for (const auto &arg : args_abs_list) {
-    (void)abs_out.emplace_back(arg->Clone());
-  }
-  if (args_abs_list.size() == 1) {
-    return abs_out[0];
-  }
-  return std::make_shared<AbstractTuple>(abs_out);
-}
-
 #ifndef _MSC_VER
 // String
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(StringMul, prim::kPrimStringMul, InferImplStringMul, nullptr);
@@ -1134,7 +1124,6 @@ REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(StringUpper, prim::kPrimStringUpper, InferImp
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(StringLower, prim::kPrimStringLower, InferImplStringLower, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(DtypeToEnum, prim::kPrimDtypeToEnum, InferImplDtypeToEnum, nullptr);
 REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(EnumToDtype, prim::kPrimEnumToDtype, InferImplEnumToDtype, nullptr);
-REGISTER_PRIMITIVE_FRONT_EVAL_IMPL(CellBackwardHook, prim::kPrimCellBackwardHook, InferImplCellBackwardHook, nullptr)
 #else
 void RegPrimitiveFrontEval() {
   // String

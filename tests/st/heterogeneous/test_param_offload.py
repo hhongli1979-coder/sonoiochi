@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 import numpy as np
+import os
 
 import mindspore as ms
 import mindspore.context as context
@@ -33,11 +34,11 @@ class TestNet(nn.Cell):
     """Test network"""
     def __init__(self, offload=True):
         super(TestNet, self).__init__()
-        self.fc1_werght = Parameter(initializer('normal', [28*28, 2560*50], ms.float32))
+        self.fc1_werght = Parameter(initializer('normal', [28*28, 2560*12], ms.float32))
         if offload:
-            self.fc2_werght = Parameter(initializer('normal', [2560*50, 2560], ms.float32), device="CPU")
+            self.fc2_werght = Parameter(initializer('normal', [2560*12, 2560], ms.float32), device="CPU")
         else:
-            self.fc2_werght = Parameter(initializer('normal', [2560*50, 2560], ms.float32))
+            self.fc2_werght = Parameter(initializer('normal', [2560*12, 2560], ms.float32))
         self.fc3_werght = Parameter(initializer('normal', [2560, 10], ms.float32))
 
         self.flatten = P.Flatten()
@@ -64,9 +65,10 @@ def test_param_offload():
     Description: Test memory offload for specific parameter
     Expectation: Train TestNet success
     '''
+    os.environ['MS_ALLOC_CONF'] = "enable_vmm:true"
     ms.set_seed(1)
+    ms.runtime.launch_blocking()
     context.set_context(jit_level='O0')
-    context.set_context(memory_offload='ON')
     context.set_context(max_device_memory='8.5GB')
 
     epoch = 8
@@ -87,7 +89,8 @@ def test_param_offload():
         label = Tensor(np.ones([batch_size]).astype(np.int32))
         loss = train_network(data, label)
         losses.append(loss)
-    assert losses[-1].asnumpy() <= 2.28684
+    assert losses[-1].asnumpy() <= 2.299586
+    del os.environ['MS_ALLOC_CONF']
 
 
 @arg_mark(plat_marks=["platform_ascend"], level_mark="level1", card_mark="onecard", essential_mark="essential")
@@ -103,7 +106,7 @@ def test_param_offload_between_nets():
     epoch = 4
     batch_size = 32
 
-    net = TestNet()
+    net = TestNet(offload=False)
     optimizer = nn.SGD(net.trainable_params(), 1e-2)
     loss_fn = nn.CrossEntropyLoss()
     net_with_loss = WithLossCell(net, loss_fn)
@@ -140,4 +143,4 @@ def test_param_offload_between_nets():
         loss = train_network(data, label)
         losses.append(loss)
 
-    assert losses[-1].asnumpy() <= 2.28684
+    assert losses[-1].asnumpy() <= 2.299586

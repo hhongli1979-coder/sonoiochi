@@ -31,7 +31,12 @@
 #include "utils/anf_utils.h"
 #include "utils/compile_config.h"
 #include "ops/op_def.h"
+#include "ir/scope.h"
 #include "ir/tensor_py_wrapperbase.h"
+#include "utils/ms_utils.h"
+#include "utils/info.h"
+#include "ir/primal_attr.h"
+#include "ir/primal_debug_info.h"
 
 namespace mindspore {
 namespace {
@@ -167,9 +172,11 @@ std::string AnfNode::fullname_with_scope() { return ""; }
 
 std::string AnfNode::UniqueName() { return fullname_with_scope() + "_" + UniqueId(); }
 
-std::string AnfNode::DebugString(int recursive_level) const { return ToString(); }
+std::string AnfNode::DebugString(DebugStringLevel recursive_level) const { return ToString(); }
 
-std::string AnfNode::DebugString(bool recursive) const { return DebugString(recursive ? 1 : 0); }
+std::string AnfNode::DebugString(bool recursive) const {
+  return DebugString(recursive ? AnfNode::DebugStringLevel::kLevel1 : AnfNode::DebugStringLevel::kLevel0);
+}
 
 void AnfNode::dump() const { std::cout << DebugString() << std::endl; }
 
@@ -459,9 +466,9 @@ const AnfNodeWeakPtr &CNode::weak_input(size_t i) const {
   return weak_inputs_.at(i);
 }
 
-std::string CNode::DebugString(int recursive_level) const {
+std::string CNode::DebugString(AnfNode::DebugStringLevel recursive_level) const {
   std::ostringstream buffer;
-  if (recursive_level > 0) {
+  if (recursive_level > AnfNode::DebugStringLevel::kLevel0) {
     if (func_graph() != nullptr) {
       buffer << "@" << func_graph()->ToString() << ":";
     }
@@ -558,7 +565,9 @@ void CNode::set_stop_gradient(bool stop_gradient) { flags_[kStopGradient] = stop
 
 void CNode::set_fullname_with_scope(const std::string full_name) { fullname_with_scope_ = full_name; }
 
-std::string CNode::DebugString(bool recursive) const { return DebugString(recursive ? 1 : 0); }
+std::string CNode::DebugString(bool recursive) const {
+  return DebugString(recursive ? AnfNode::DebugStringLevel::kLevel1 : AnfNode::DebugStringLevel::kLevel0);
+}
 
 void CNode::set_in_forward_flag(bool flag) { flags_[kInForwardFlag] = flag; }
 
@@ -673,6 +682,7 @@ const ValuePtr &Parameter::default_param_raw() const { return default_param_; }
 ValuePtr Parameter::default_param() const {
   if (default_param_ != nullptr && default_param_->isa<tensor::TensorPyWrapperBase>()) {
     auto tensorpy = default_param_->cast<tensor::TensorPyWrapperBasePtr>();
+    MS_EXCEPTION_IF_NULL(tensorpy);
     return tensorpy->GetTensorWrapper();
   }
   return default_param_;
@@ -713,6 +723,10 @@ void Parameter::set_dynamic_len(bool flag) { is_dynamic_len_ = flag; }
 
 bool Parameter::dynamic_len() const { return is_dynamic_len_; }
 
+void Parameter::set_format(std::string format) { format_attrs_.format = format; }
+
+std::string Parameter::format() const { return format_attrs_.format; }
+
 void Parameter::set_fracz_group(int64_t fracz_group) { format_attrs_.fracz_group = fracz_group; }
 
 int64_t Parameter::fracz_group() const { return format_attrs_.fracz_group; }
@@ -725,9 +739,9 @@ void Parameter::set_hidden_size(int64_t hidden_size) { format_attrs_.hidden_size
 
 int64_t Parameter::hidden_size() const { return format_attrs_.hidden_size; }
 
-std::string Parameter::DebugString(int recursive_level) const {
+std::string Parameter::DebugString(AnfNode::DebugStringLevel recursive_level) const {
   std::ostringstream buffer;
-  if (recursive_level > 0) {
+  if (recursive_level > AnfNode::DebugStringLevel::kLevel0) {
     if (func_graph() != nullptr) {
       buffer << "@" << func_graph()->ToString() << ":";
     }
@@ -840,7 +854,9 @@ int64_t ValueNode::fracz_group() const { return format_attr_.fracz_group; }
 
 void ValueNode::set_used_graph_count(size_t used_graph_count) { used_graph_count_ = used_graph_count; }
 
-std::string ValueNode::DebugString(bool recursive) const { return DebugString(recursive ? 1 : 0); }
+std::string ValueNode::DebugString(bool recursive) const {
+  return DebugString(recursive ? AnfNode::DebugStringLevel::kLevel1 : AnfNode::DebugStringLevel::kLevel0);
+}
 
 bool ValueNode::operator==(const AnfNode &other) const {
   if (!other.isa<ValueNode>()) {
@@ -861,7 +877,7 @@ std::string ValueNode::ToString() const {
   return buffer.str();
 }
 
-std::string ValueNode::DebugString(int) const {
+std::string ValueNode::DebugString(AnfNode::DebugStringLevel) const {
   MS_EXCEPTION_IF_NULL(value_);
   std::ostringstream buffer;
   buffer << "ValueNode<" << value_->type_name() << "> " << value_->ToString();
@@ -1143,6 +1159,7 @@ PrimitivePtr GetPrimitiveFromValueNode(const AnfNodePtr &node) {
 }
 
 static std::string GetNodeTargetForVarInputNode(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
   auto &inputs = cnode->inputs();
   AnfNodeWeakPtrList real_inputs;
   const size_t update_state_valid_input_index = 2;

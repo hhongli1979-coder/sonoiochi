@@ -22,12 +22,12 @@
 #include <vector>
 
 #include "pybind11/numpy.h"
+#include "frontend/ir/dlpack_utils.h"
 
 #include "ir/tensor.h"
-#include "include/common/utils/tensor_py.h"
-#include "include/common/np_dtype/np_dtypes.h"
-#include "include/common/visible.h"
-#include "frontend/ir/storage_base.h"
+#include "include/utils/tensor_py.h"
+#include "include/utils/visible.h"
+#include "frontend/np_dtypes/np_dtypes.h"
 
 namespace py = pybind11;
 namespace pybind11 {
@@ -139,11 +139,9 @@ class FRONTEND_EXPORT TensorPybind {
   /// \param[in] input [py::array] Data value of the tensor.
   static TensorPtr MakeTensorOfNumpy(const py::array &input);
 
-  /// \brief Create Tensor from a numpy array without copy, use persistent tensor data.
-  ///
-  /// \param[in] input [py::array] Data value of the tensor.
-  /// \param[in] slice_num [py::int_] slice num of data.
-  static TensorPtr MakePersistentDataTensorOfNumpy(const py::array &input, const py::int_ slice_num);
+  static bool IsPinned(const TensorPy &tensor);
+
+  static TensorPtr MakePinMemoryTensor(const TensorPy &tensor);
 
   static py::bytes GetBytes(const Tensor &tensor);
 
@@ -158,13 +156,13 @@ class FRONTEND_EXPORT TensorPybind {
 
   static py::array SyncAsNumpy(const Tensor &tensor);
 
+  static py::array NumpyNonBlocking(const Tensor &tensor);
+
   static py::array AsNumpy(const Tensor &tensor);
 
-  /// \brief Get slice data as numpy of tensor which use persistent tensor data.
-  ///
-  /// \return [py::array] Slice Data of the tensor at slice_index.
-  static py::array AsNumpyOfSlice(const Tensor &tensor, const int32_t param_key, int slice_index);
+  static TensorPtr FromDLPack(const py::object &dlpack_capsule);
 
+  static py::object ToDLPack(const py::object &tensor);
   static py::tuple GetPyTupleShape(const Tensor &tensor);
 
   static py::tuple GetPyTupleStrides(const Tensor &tensor);
@@ -179,6 +177,8 @@ class FRONTEND_EXPORT TensorPybind {
 
   static void Load(const Tensor &tensor);
 
+  static bool SharedMemory(const TensorPtr &tensor);
+
   // move tensor from device to host, or host to device asynchronously
   static TensorPtr MoveTo(const Tensor &self, const std::string &to, bool blocking = True);
 
@@ -187,16 +187,7 @@ class FRONTEND_EXPORT TensorPybind {
 
   static uintptr_t DataPtr(const TensorPtr &tensor);
 
-  static std::shared_ptr<StorageBase> GetStorage(const TensorPtr &tensor);
-
-  struct TensorPyUserData {
-    py::object obj;
-    ~TensorPyUserData() {
-      // cppcheck-suppress unreadVariable
-      py::gil_scoped_acquire acquire_gil;
-      obj = py::object();
-    }
-  };
+  static std::string GetDevice(const TensorPtr &tensor);
 
   static void SetUserData(const TensorPtr &tensor, const py::str &key, const py::object &value);
 
@@ -287,21 +278,6 @@ class FRONTEND_EXPORT TensorPyImpl {
   /// \return A TensorPy.
   static const TensorPyPtr InitTensorPy(const py::dict &input);
 
-  /// \brief  Create TensorPy from a numpy array without copy.
-  ///
-  /// \param[in] input [py::array] Data value of the tensorpy.
-  ///
-  /// \return This pointer address of TensorPy.
-  static TensorPyPtr MakeTensorOfNumpy(const py::array &input);
-
-  /// \brief Create TensorPy from a numpy array without copy, use persistent tensor data.
-  ///
-  /// \param[in] input [py::array] Data value of the tensor.
-  /// \param[in] slice_num [py::int_] Slice num of data.
-  ///
-  /// \return This pointer address of TensorPy.
-  static TensorPyPtr MakePersistentDataTensorOfNumpy(const py::array &input, const py::int_ slice_num);
-
   /// \brief Convert python object to Tensor.
   ///
   /// \param[in] bytes_obj [py::bytes] Python object.
@@ -311,43 +287,10 @@ class FRONTEND_EXPORT TensorPyImpl {
   /// \return A created TensorPy.
   static TensorPyPtr ConvertBytesToTensor(const py::bytes &bytes_obj, const py::tuple &dims, const TypePtr &type_ptr);
 
-  /// \brief Release device address of graph output tensor by TensorPy.
-  ///
-  /// \param[in] tensorpy [TensorPyPtr] The TensorPy.
-  /// \param[in] release [bool] Is release device address of graph output tensor.
-  static void SetOffload(const TensorPyPtr &tensorpy, bool release);
-
-  /// \brief Load device address of graph input tensor by TensorPy.
-  ///
-  /// \param[in] tensorpy [TensorPyPtr] The TensorPy.
-  static void SetLoad(const TensorPyPtr &tensorpy);
-
-  /// \brief Get Tensor data pointer for c++ type, and put it to py::bytes.
-  ///
-  /// \param[in] tensorpy [TensorPyPtr] The TensorPy.
-  ///
-  /// \return The pointer in the object.
-  static py::bytes GetBytes(const TensorPyPtr &tensorpy);
-
-  /// \brief Convert asynchronous Tensor into numpy data.
-  ///
-  /// \param[in] tensorpy [TensorPyPtr] The TensorPy.
-  ///
-  /// \return The numpy data.
-  static py::array SyncAsNumpy(const TensorPyPtr &tensorpy);
-  static void FlushFromCache(const TensorPyPtr &tensorpy);
-  static py::array AsNumpyOfSlice(const TensorPyPtr &tensorpy, const int32_t param_key, int slice_index);
-  static TensorPyPtr MoveTo(const TensorPyPtr &tensorpy, const std::string &to, bool blocking = True);
-  static void SetDeviceAddress(const TensorPyPtr &tensorpy, uintptr_t addr, const ShapeVector &shape,
-                               const TypePtr type_ptr);
-  static void SetUserData(const TensorPyPtr &tensorpy, const py::str &key, const py::object &value);
-  static const py::object GetUserData(const TensorPyPtr &tensorpy, const py::str &key);
-  static py::object ToList(const TensorPyPtr &tensorpy);
+  static TensorPyPtr FromDLPack(const py::object &dlpack_capsule);
+  static py::object ToDLPack(const py::object &tensor);
   static py::object Item(const TensorPyPtr &tensorpy);
-  static uint64_t RegisterTensorBackwardHook(const TensorPyPtr &tensorpy, const py::function &hook);
   static void RemoveTensorBackwardHook(uint64_t handle_id);
-  static py::list GetHooks(const TensorPyPtr &tensorpy);
-  static uintptr_t DataPtr(const TensorPyPtr &tensorpy);
   static ShapeVector GetShapeFromTuple(const py::tuple &tuple);
 
  private:

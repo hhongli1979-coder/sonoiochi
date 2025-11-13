@@ -7,7 +7,6 @@ mindspore.amp.LossScaler
 
     派生类需要实现该类的所有方法。训练过程中，`scale` 和 `unscale` 用于对损失值或梯度进行放大或缩小，以避免数据溢出；`adjust` 用于调整损失缩放系数 `scale_value` 的值。
 
-    关于使用 `LossScaler` 进行损失缩放，请查看 `教程 <https://mindspore.cn/tutorials/zh-CN/master/beginner/mixed_precision.html#%E6%8D%9F%E5%A4%B1%E7%BC%A9%E6%94%BE>`_。
 
     .. warning::
         这是一个实验性API，后续可能修改或删除。
@@ -23,7 +22,7 @@ mindspore.amp.LossScaler
     .. py:method:: scale(inputs)
         :abstractmethod:
 
-        对inputs进行scale，`inputs \*= scale_value`。
+        对inputs进行缩放，`inputs \*= scale_value`。
 
         参数：
             - **inputs** (Union(Tensor, tuple(Tensor))) - 损失值或梯度。
@@ -31,7 +30,7 @@ mindspore.amp.LossScaler
     .. py:method:: unscale(inputs)
         :abstractmethod:
 
-        对inputs进行unscale，`inputs /= scale_value`。
+        对inputs进行反缩放，`inputs /= scale_value`。
 
         参数：
             - **inputs** (Union(Tensor, tuple(Tensor))) - 损失值或梯度。

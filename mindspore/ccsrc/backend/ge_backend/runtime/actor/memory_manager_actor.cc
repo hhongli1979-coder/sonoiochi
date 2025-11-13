@@ -16,10 +16,11 @@
 
 #include "backend/ge_backend/runtime/actor/memory_manager_actor.h"
 #include "backend/ge_backend/runtime/actor/data_source_actor.h"
-#include "include/backend/mem_reuse/mem_tracker.h"
+#include "include/runtime/memory/mem_pool/mem_tracker.h"
 #include "async/async.h"
 #include "utils/ms_context.h"
-#include "runtime/device/res_manager/hal_res_manager.h"
+#include "include/runtime/hardware_abstract/device_context/device_context.h"
+#include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
 
 namespace mindspore {
 namespace ge_backend {
@@ -44,7 +45,7 @@ void MemoryManagerActor::AllocateMemory(const std::vector<KernelTensorPtr> *allo
     auto device_tensor = kernel_tensor->device_address().get();
     MS_EXCEPTION_IF_NULL(device_tensor);
     // Unused device address need skip to reduce memory use.
-    if (device_tensor->IsNotNeedAlloc()) {
+    if (kernel_tensor->IsNotNeedAlloc()) {
       continue;
     }
 
@@ -56,11 +57,13 @@ void MemoryManagerActor::AllocateMemory(const std::vector<KernelTensorPtr> *allo
       MS_EXCEPTION_IF_NULL(ms_context);
       auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
       const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-      device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
-      auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
-      MS_EXCEPTION_IF_NULL(res_manager);
+      device::DeviceContextKey host_key = {device::GetDeviceTypeByName(device_name), device_id};
+      device::DeviceContext *host_context =
+        device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
+      MS_EXCEPTION_IF_NULL(host_context);
+      MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
       // Allocate memory through the device context.
-      bool success = res_manager->AllocateMemory(device_tensor, kDefaultStreamIndex);
+      bool success = host_context->device_res_manager_->AllocateMemory(device_tensor, kDefaultStreamIndex);
       if (!success) {
         SetOpContextMemoryAllocFail(from_aid.Name(), device_tensor->GetSize(), op_context);
         return;
@@ -70,7 +73,7 @@ void MemoryManagerActor::AllocateMemory(const std::vector<KernelTensorPtr> *allo
       return;
     }
 
-    if (IsNeedProfilieMemoryLog()) {
+    if (memory::mem_pool::IsNeedProfilieMemoryLog()) {
       auto output_address = reinterpret_cast<std::uintptr_t>(device_tensor);
       MS_LOG(WARNING) << "Need Profile Memory, alloc type: MemoryManagerActor, device address class ptr: "
                       << output_address << ", device address size: " << device_tensor->GetSize()
@@ -91,9 +94,10 @@ void MemoryManagerActor::AllocateBatchMemory(const std::vector<KernelTensorPtr> 
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
-  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
-  MS_EXCEPTION_IF_NULL(res_manager);
+  device::DeviceContextKey host_key = {device::GetDeviceTypeByName(device_name), device_id};
+  device::DeviceContext *host_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
+  MS_EXCEPTION_IF_NULL(host_context);
+  MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
 
   for (size_t i = 0; i < (*alloc_list).size(); ++i) {
     auto &kernel_tensor = (*alloc_list)[i];
@@ -101,7 +105,7 @@ void MemoryManagerActor::AllocateBatchMemory(const std::vector<KernelTensorPtr> 
     auto device_tensor = kernel_tensor->device_address().get();
     MS_EXCEPTION_IF_NULL(device_tensor);
     // Unused device address need skip to reduce memory use.
-    if (device_tensor->IsNotNeedAlloc()) {
+    if (kernel_tensor->IsNotNeedAlloc()) {
       continue;
     }
 
@@ -110,7 +114,7 @@ void MemoryManagerActor::AllocateBatchMemory(const std::vector<KernelTensorPtr> 
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, from_aid.Name(), "BatchMemory", "");
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
         AddMemInfo, from_aid.Name(), memory::mem_pool::MemType::kBatchMemory, device_tensor->GetSize(), device_tensor);
-      if (!res_manager->AllocateMemory(device_tensor, kDefaultStreamIndex)) {
+      if (!host_context->device_res_manager_->AllocateMemory(device_tensor, kDefaultStreamIndex)) {
         SetOpContextMemoryAllocFail(from_aid.Name(), device_tensor->GetSize(), op_context);
         return;
       }
@@ -129,7 +133,7 @@ void MemoryManagerActor::AllocateBatchMemory(const std::vector<KernelTensorPtr> 
 void MemoryManagerActor::FreeMemory(const std::vector<KernelTensorPtr> *free_list, OpContext<KernelTensor> *,
                                     const AID &from_aid) {
   for (auto &kernel_tensor : *free_list) {
-    FreeMemoryByRefCount(kernel_tensor->device_address().get(), from_aid.Name());
+    FreeMemoryByRefCount(kernel_tensor, from_aid.Name());
   }
 }
 
@@ -143,8 +147,7 @@ void MemoryManagerActor::FreeBatchMemory(const std::vector<KernelTensorPtr> *fre
   for (size_t i = 0; i < (*free_list).size(); ++i) {
     auto &kernel_tensor = (*free_list)[i];
     MS_EXCEPTION_IF_NULL(kernel_tensor);
-    auto &device_tensor = kernel_tensor->device_address();
-    FreeMemoryByRefCount(device_tensor.get(), from_aid.Name());
+    FreeMemoryByRefCount(kernel_tensor, from_aid.Name());
   }
 
   PROFILER_END(start_time, ProfilerModule::kRuntime, ProfilerEvent::kMemoryFree, from_aid.Name(), false);
@@ -156,38 +159,33 @@ void MemoryManagerActor::Wait(OpContext<KernelTensor> *const op_context, const A
 }
 
 // Only one of the static and dynamic reference counts will take effect.
-void MemoryManagerActor::FreeMemoryByRefCount(DeviceTensor *const device_tensor, const std::string &op_name) {
+void MemoryManagerActor::FreeMemoryByRefCount(const KernelTensorPtr &kernel_tensor, const std::string &op_name) {
+  if (kernel_tensor == nullptr) {
+    return;
+  }
+  auto device_tensor = kernel_tensor->device_address();
   if (device_tensor == nullptr) {
     return;
   }
-  if (device_tensor->original_ref_count() != SIZE_MAX) {
+  if (kernel_tensor->original_ref_count() != SIZE_MAX) {
     // The static reference count is decremented to zero to free memory, and reset to the original count.
-    size_t ref_count = device_tensor->DecreaseRefCount();
+    size_t ref_count = kernel_tensor->DecreaseRefCount();
     if (ref_count == 0) {
-      device_tensor->ResetRefCount();
-      device_tensor->ClearUserData();
+      kernel_tensor->ResetRefCount();
       if (device_tensor->GetPtr() != nullptr) {
         auto held_by_nodes = device_tensor->held_by_nodes();
         if (held_by_nodes.empty()) {
-          FreeMemoryByDeviceContext(device_tensor);
+          FreeMemoryByDeviceContext(device_tensor.get());
         } else {
-          FreeMemoryByValueNode(held_by_nodes, device_tensor);
+          FreeMemoryByValueNode(held_by_nodes, kernel_tensor);
         }
       }
     }
-  } else if (device_tensor->dynamic_ref_count() != INT32_MAX) {
+  } else if (kernel_tensor->dynamic_ref_count() != INT32_MAX) {
     // The dynamic reference count is decremented to zero to free memory.
-    if ((device_tensor->DecreaseDynamicRefCount(op_name) == 0) && (device_tensor->GetPtr() != nullptr)) {
-      device_tensor->ClearUserData();
+    if ((kernel_tensor->DecreaseDynamicRefCount(op_name) == 0) && (device_tensor->GetPtr() != nullptr)) {
       MS_LOG(DEBUG) << "Free memory by the dynamic reference count, device address" << device_tensor->GetPtr() << ".";
-      if (device_tensor->deleter() != nullptr) {
-        MS_LOG(DEBUG) << "Free ptr:" << device_tensor->GetPtr() << " for device address:" << device_tensor;
-        device_tensor->deleter()(static_cast<uint8_t *>(device_tensor->GetMutablePtr()));
-        device_tensor->set_deleter(nullptr);
-        device_tensor->set_ptr(nullptr);
-        return;
-      }
-      FreeMemoryByDeviceContext(device_tensor);
+      FreeMemoryByDeviceContext(device_tensor.get());
     }
   }
 }

@@ -112,7 +112,7 @@ endif()
 
 # ------------------ LINK, SET_PROPERTY ---------------
 
-target_link_libraries(mindspore_ops PRIVATE securec)
+target_link_libraries(mindspore_ops PRIVATE mindspore::securec)
 
 if(CMAKE_SYSTEM_NAME MATCHES "Linux")
     target_link_options(mindspore_ops PRIVATE -Wl,-init,mindspore_log_init)
@@ -131,7 +131,7 @@ endif()
 
 if((${CMAKE_SYSTEM_NAME} MATCHES "Linux" OR APPLE) AND (NOT TARGET_AOS_ARM) AND (NOT ANDROID_NDK) AND
         (NOT MSLITE_SIMPLEST_CLOUD_INFERENCE))
-    target_link_libraries(mindspore_ops PRIVATE mindspore::crypto -pthread)
+    target_link_libraries(mindspore_ops PRIVATE -pthread)
 endif()
 
 if(ANDROID_NDK)

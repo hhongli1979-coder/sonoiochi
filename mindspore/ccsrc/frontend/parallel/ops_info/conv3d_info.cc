@@ -28,8 +28,8 @@
 #include "frontend/parallel/strategy.h"
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
-#include "include/common/utils/parallel_context.h"
-#include "pipeline/jit/ps/resource.h"
+#include "include/utils/parallel_context.h"
+#include "frontend/jit/ps/resource.h"
 
 namespace mindspore {
 namespace parallel {
@@ -164,8 +164,7 @@ OperatorAttrs Conv3DInfo::CreateConv3DAttrs() {
   Attr group = {GROUP, MakeValue(group_)};
   Attr data_format = {DATA_FORMAT, MakeValue(format_)};
 
-  OperatorAttrs attrs;
-  attrs = {out_channel, kernel_size, mode, pad_mode, pad, stride, dilation, group, data_format};
+  OperatorAttrs attrs = {out_channel, kernel_size, mode, pad_mode, pad, stride, dilation, group, data_format};
   return attrs;
 }
 

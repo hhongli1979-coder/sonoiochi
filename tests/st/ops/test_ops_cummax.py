@@ -18,7 +18,7 @@ from mindspore.mint import cummax
 from mindspore import ops, Tensor
 import mindspore as ms
 from tests.st.utils import test_utils
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.mark_utils import arg_mark
 
 
@@ -41,7 +41,7 @@ def cummax_vmap_func(x, axis):
     return ops.vmap(cummax_forward_func, in_axes=(0, None), out_axes=(0, None))(x, axis)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0',
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1',
           card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 @pytest.mark.parametrize("dtype", [np.int8, np.int16, np.int32, np.int64, np.uint8,
@@ -109,4 +109,6 @@ def test_cummax_dynamic():
     axis1 = 1
     input2 = Tensor(generate_random_input((2, 3, 5, 4), np.float32))
     axis2 = -2
-    TEST_OP(test_cell, [[input1, axis1], [input2, axis2]], "cummax", disable_mode=["GRAPH_MODE"])
+    TEST_OP(test_cell, [[input1, axis1], [input2, axis2]],
+            disable_mode=["GRAPH_MODE_GE"],
+            disable_case=['ScalarTensor'])

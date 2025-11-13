@@ -17,12 +17,12 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_SPECIAL_OP_ELIMINATE_H_
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_SPECIAL_OP_ELIMINATE_H_
 
-#include <securec.h>
 #include <algorithm>
 #include <memory>
 #include <vector>
 #include <string>
 
+#include "include/securec.h"
 #include "frontend/optimizer/optimizer_caller.h"
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
@@ -35,13 +35,12 @@
 #include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/irpass/prim_eliminate.h"
 #include "frontend/optimizer/optimizer.h"
-#include "include/common/utils/comm_manager.h"
-#include "include/common/utils/parallel_context.h"
+#include "include/utils/comm_manager.h"
+#include "include/utils/parallel_context.h"
 #include "frontend/parallel/step_parallel_utils.h"
-#include "pipeline/jit/ps/parse/resolve.h"
+#include "frontend/jit/ps/parse/resolve.h"
 #include "frontend/parallel/graph_util/graph_utils.h"
 #include "utils/tensor_construct_utils.h"
-#include "utils/ms_utils_secure.h"
 
 namespace mindspore {
 namespace opt {
@@ -54,8 +53,8 @@ class SpecialOpEliminater : public OptimizerCaller {
   AnfNodePtr operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) override;
 
  private:
-  OptimizerCallerPtr insert_gradient_of_, stop_gradient_, hook_backward_, cell_backward_hook_, print_shape_type_,
-    mirror_, virtual_div_, mutable_;
+  OptimizerCallerPtr insert_gradient_of_, stop_gradient_, hook_backward_, print_shape_type_, mirror_, virtual_div_,
+    mutable_;
   std::vector<OptimizerCallerPtr> eliminaters_{};
 };
 

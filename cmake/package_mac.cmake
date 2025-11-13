@@ -23,11 +23,7 @@ if(ENABLE_CPU)
 else()
     set(CPACK_MS_BACKEND "debug")
 endif()
-if(BUILD_DEV_MODE)
-    set(CPACK_MS_PACKAGE_NAME "mindspore-dev")
-else()
-    set(CPACK_MS_PACKAGE_NAME "mindspore")
-endif()
+set(CPACK_MS_PACKAGE_NAME "mindspore")
 include(CPack)
 
 # set install path
@@ -47,8 +43,9 @@ install(
 
 install(
     TARGETS mindspore_core mindspore_ops mindspore_common mindspore_ms_backend mindspore_pyboost mindspore_pynative
-        mindspore_backend_manager mindspore_res_manager mindspore_frontend mindspore_ops_kernel_common
-        mindspore_profiler mindspore_memory_pool mindspore_runtime_pipeline mindspore_dump mindspore_backend_common
+        mindspore_backend_manager mindspore_hardware_abstract mindspore_frontend mindspore_profiler
+        mindspore_memory_pool mindspore_runtime_pipeline mindspore_dump mindspore_backend_common
+        mindspore_runtime_utils mindspore_cluster mindspore_tools mindspore_pynative_utils
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
 )
@@ -60,17 +57,7 @@ endif()
 
 if(ENABLE_CPU AND NOT WIN32)
     install(
-        TARGETS ps_cache
-        DESTINATION ${INSTALL_LIB_DIR}
-        COMPONENT mindspore
-    )
-    install(
-        TARGETS mindspore_cpu_res_manager
-        DESTINATION ${INSTALL_PLUGIN_DIR}/cpu
-        COMPONENT mindspore
-    )
-    install(
-        TARGETS mindspore_ops_host LIBRARY
+        TARGETS mindspore_ops_cpu LIBRARY
         DESTINATION ${INSTALL_PLUGIN_DIR}
         COMPONENT mindspore
         NAMELINK_SKIP
@@ -97,12 +84,12 @@ if(ENABLE_MINDDATA)
         COMPONENT mindspore
     )
 
-    install(FILES ${opencv_LIBPATH}/libopencv_core.4.5.2.dylib
-        DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_core.4.5.dylib COMPONENT mindspore)
-    install(FILES ${opencv_LIBPATH}/libopencv_imgcodecs.4.5.2.dylib
-        DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_imgcodecs.4.5.dylib COMPONENT mindspore)
-    install(FILES ${opencv_LIBPATH}/libopencv_imgproc.4.5.2.dylib
-        DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_imgproc.4.5.dylib COMPONENT mindspore)
+    install(FILES ${opencv_LIBPATH}/libopencv_core.4.11.0.dylib
+        DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_core.411.dylib COMPONENT mindspore)
+    install(FILES ${opencv_LIBPATH}/libopencv_imgcodecs.4.11.0.dylib
+        DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_imgcodecs.411.dylib COMPONENT mindspore)
+    install(FILES ${opencv_LIBPATH}/libopencv_imgproc.4.11.0.dylib
+        DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_imgproc.411.dylib COMPONENT mindspore)
     install(FILES ${tinyxml2_LIBPATH}/libtinyxml2.10.0.0.dylib
         DESTINATION ${INSTALL_LIB_DIR} RENAME libtinyxml2.10.dylib COMPONENT mindspore)
 
@@ -140,16 +127,11 @@ if(ENABLE_CPU)
         DESTINATION ${INSTALL_LIB_DIR}
         COMPONENT mindspore
     )
-endif()
-
-if(ENABLE_MPI)
-    if(ENABLE_CPU)
-        install(
-            TARGETS mpi_adapter
-            DESTINATION ${INSTALL_LIB_DIR}
-            COMPONENT mindspore
-        )
-    endif()
+    install(
+        TARGETS mindspore_cpu
+        DESTINATION ${INSTALL_LIB_DIR}
+        COMPONENT mindspore
+    )
 endif()
 
 if(ENABLE_GPU)
@@ -187,12 +169,15 @@ install(
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/safeguard
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/run_check
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/experimental
+    ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/graph
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/mint
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/multiprocessing
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/hal
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/utils
+    ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/tools
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/runtime
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/device_context
+    ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/onnx
     DESTINATION ${INSTALL_PY_DIR}
     COMPONENT mindspore
 )

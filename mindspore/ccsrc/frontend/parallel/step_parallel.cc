@@ -24,9 +24,10 @@
 #include <string>
 #include <vector>
 #include "utils/ms_context.h"
+#include "ir/graph_utils.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/optimizer.h"
-#include "include/common/utils/parallel_context.h"
+#include "include/utils/parallel_context.h"
 #include "frontend/parallel/device_manager.h"
 #include "frontend/parallel/graph_util/graph_utils.h"
 #include "frontend/parallel/graph_util/graph_info.h"
@@ -38,11 +39,7 @@
 #include "frontend/parallel/parallel_postprocessor.h"
 #include "frontend/parallel/parallel_processor.h"
 #include "frontend/parallel/step_parallel_utils.h"
-
-#if defined(__linux__) && defined(WITH_BACKEND)
-#include "include/backend/distributed/ps/util.h"
-#include "include/backend/distributed/ps/ps_context.h"
-#endif
+#include "frontend/jit/ps/parse/parse_base.h"
 
 namespace mindspore {
 namespace parallel {
@@ -102,12 +99,6 @@ static void ParallelInit(const ParallelProcessorContextPtr &processor_context) {
 }
 
 bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) {
-#if defined(__linux__) && defined(WITH_BACKEND)
-  if (ps::PSContext::instance()->is_server() || ps::PSContext::instance()->is_scheduler()) {
-    return false;
-  }
-#endif
-
   MS_EXCEPTION_IF_NULL(root);
   auto processor_context = std::make_shared<ParallelProcessorContext>(root);
   processor_context->Init(optimizer);
@@ -117,12 +108,21 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
     root->set_flag(kTraining, true);
   }
 
+  if (root->has_attr(mindspore::parse::CELL_COMPILE_PHASE)) {
+    const auto &compile_phase = GetValue<std::string>(root->get_attr(mindspore::parse::CELL_COMPILE_PHASE));
+    MS_LOG(DEBUG) << "Current compile_phase is " << compile_phase;
+    StrategyLayout::GetInstance()->SetCellPhase(compile_phase);
+  }
+
   // control whether use model_parallel mode
-  if (!IsAutoParallelCareGraph(root) || HasNestedMetaFg(root)) {
+  if (!IsAutoParallelCareGraph(root)) {
     if (!root->has_flag(CHECK_SET_STRATEGY_VALID_ONCE_ONLY)) {
       MS_LOG(INFO) << "Strategies would be ignored in " << processor_context->parallel_mode
                    << ", shard() only valid in [semi_]auto_parallel.";
       root->set_flag(CHECK_SET_STRATEGY_VALID_ONCE_ONLY, true);
+      MS_EXCEPTION_IF_NULL(processor_context);
+      const auto &all_nodes = processor_context->all_nodes;
+      CheckpointOnline(all_nodes, root);
     }
     return false;
   }

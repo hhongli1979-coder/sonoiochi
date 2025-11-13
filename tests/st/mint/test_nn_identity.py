@@ -18,7 +18,7 @@ import mindspore as ms
 from mindspore import  ops, mint
 from tests.st.utils import test_utils
 from tests.mark_utils import arg_mark
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
 
 
 def generate_random_input(shape, dtype):
@@ -50,7 +50,7 @@ def identity_vmap_func(x):
     return ops.vmap(identity_forward_func, in_axes=0, out_axes=0)(x)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0',
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
           card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_nn_identity_forward_func_normal(context_mode):
@@ -96,4 +96,4 @@ def test_nn_identity_func_dynamic():
     """
     input1 = generate_random_input((2, 3, 4, 5), np.float32)
     input2 = generate_random_input((3, 3, 4), np.float32)
-    TEST_OP(identity_func, [[ms.Tensor(input1)], [ms.Tensor(input2)]], 'identity')
+    TEST_OP(identity_func, [[ms.Tensor(input1)], [ms.Tensor(input2)]])

@@ -22,6 +22,7 @@ import time
 import numpy as np
 import psutil
 import pytest
+import re
 
 import mindspore.dataset as ds
 import mindspore.dataset.text as text
@@ -345,28 +346,6 @@ def test_python_map_mp_seed_repeatability(set_seed_to=1337, set_num_parallel_wor
     ds.config.set_seed(original_seed)
     ds.config.set_num_parallel_workers(original_num_parallel_workers)
     ds.config.set_enable_shared_mem(original_enable_shared_mem)
-
-
-def test_map_with_deprecated_parameter():
-    """
-    Feature: Map op
-    Description: map with deprecated parameter
-    Expectation: ValueError
-    """
-    data1 = np.array(np.random.sample(size=(300, 300, 3)) * 255, dtype=np.uint8)
-    data2 = np.array(np.random.sample(size=(300, 300, 3)) * 255, dtype=np.uint8)
-    data3 = np.array(np.random.sample(size=(300, 300, 3)) * 255, dtype=np.uint8)
-    data4 = np.array(np.random.sample(size=(300, 300, 3)) * 255, dtype=np.uint8)
-
-    label = [1, 2, 3, 4]
-
-    dataset = ds.NumpySlicesDataset(([data1, data2, data3, data4], label), ["data", "label"])
-    with pytest.raises(ValueError) as info:
-        dataset = dataset.map(operations=[(lambda x: (x + 1, x / 255))],
-                              input_columns=["data"],
-                              output_columns=["data2", "data3"],
-                              column_order=["data2", "data3"])
-    assert "The parameter 'column_order' had been deleted in map operation." in str(info.value)
 
 
 def test_map_just_exchange_columns():
@@ -808,6 +787,43 @@ def test_map_pullmode_exception():
     assert "number of columns returned in 'map' operations should match the number of 'output_columns'" in str(e.value)
 
 
+def test_map_batch_slowly():
+    """
+    Feature: Test map & batch slowly
+    Description: Test map map & batch slowly
+    Expectation: Success
+    """
+
+    # rm the log file
+    log_file = "./test_map_batch_slowly.log"
+    if os.path.exists(log_file):
+        os.remove(log_file)
+
+    # run the testcase
+    cmd = "python dataset/test_map_batch_hung.py >" + log_file + " 2>&1"
+    ret = os.system(cmd)
+    assert ret == 0
+
+    # grep the log file
+    with open(log_file) as read_file:
+        line_info = read_file.read()
+    assert re.search("map time: 3", line_info)
+    assert re.search("batch time: 3", line_info)
+    assert re.search("Batch worker subprocess ID .* is stuck", line_info)
+    assert re.search("Map worker subprocess ID .* is stuck", line_info)
+
+    ret = os.system("which py-spy")
+    if ret == 0:
+        assert re.search("Map worker subprocess stack:", line_info)
+        assert re.search("Batch worker subprocess stack:", line_info)
+    else:
+        assert re.search("Please `pip install py-spy` to get the stacks of the stuck process", line_info)
+
+    # rm the log file
+    if os.path.exists(log_file):
+        os.remove(log_file)
+
+
 if __name__ == '__main__':
     test_map_c_transform_exception()
     test_map_py_transform_exception()
@@ -828,3 +844,4 @@ if __name__ == '__main__':
     test_randomness_across_workers(fix_randomness=True, transform_type="cpp", multiprocessing=False)
     test_reproducibility_of_random_transforms(fix_randomness=False, transform_type="python", multiprocessing=True)
     test_map_pullmode_exception()
+    test_map_batch_slowly()

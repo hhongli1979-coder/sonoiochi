@@ -17,11 +17,10 @@
 
 #include <fstream>
 #include <limits>
+#include <string>
 #include <utility>
 
 #include "include/dataset/constants.h"
-#include "minddata/dataset/util/log_adapter.h"
-#include "minddata/dataset/util/status.h"
 #include "nlohmann/json.hpp"
 #include "util/path.h"
 #include "utils/ms_utils.h"
@@ -54,7 +53,8 @@ ConfigManager::ConfigManager()
       enable_watchdog_(true),
       multiprocessing_timeout_interval_(kCfgMultiprocessingTimeoutInterval),
       iterator_mode_({{"do_copy", false}, {"parallel_convert", false}}),
-      start_method_("fork") {
+      start_method_("fork"),
+      video_backend_("CPU") {
   autotune_json_filepath_ = kEmptyString;
   num_cpu_threads_ = num_cpu_threads_ > 0 ? num_cpu_threads_ : std::numeric_limits<uint16_t>::max();
   num_parallel_workers_ = num_parallel_workers_ < num_cpu_threads_ ? num_parallel_workers_ : num_cpu_threads_;

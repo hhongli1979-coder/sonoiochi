@@ -85,7 +85,7 @@ def run_test(
             --join True \
             --master_port {port} \
             --log_dir {log_dir.as_posix()} \
-            pytest -vra --disable-warnings -k '{filter_}' {test_script}::{test_name}
+            pytest -vra --disable-warnings {test_script}::{test_name}
     ''')
     if status != 0:
         raise RuntimeError(f'Test failed with status {status}, please check {log_dir.as_posix()} for more details.')
@@ -125,7 +125,7 @@ def run_parallel_tests(
 
 @mark_utils.arg_mark(
     plat_marks=['platform_ascend910b'],
-    level_mark='level0',
+    level_mark='level1',
     card_mark='allcards',
     essential_mark='essential',
 )
@@ -188,7 +188,7 @@ def test_all_gather_matmul_precision_with_ms_small_ops() -> None:
 
 @mark_utils.arg_mark(
     plat_marks=['platform_ascend910b'],
-    level_mark='level0',
+    level_mark='level1',
     card_mark='allcards',
     essential_mark='essential',
 )

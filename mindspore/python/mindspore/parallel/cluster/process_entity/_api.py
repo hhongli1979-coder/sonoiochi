@@ -21,6 +21,7 @@ import subprocess
 import socket
 import psutil
 import mindspore.log as logger
+from mindspore.utils import RSCPluginHandle
 from ._utils import _generate_cmd_args_list, _generate_cmd_args_list_with_core, _generate_url, \
     _is_local_ip, _convert_addr_to_ip, _send_scale_num, _get_local_ip, _generate_auto_bind_core_strategy, \
     _generate_bind_core_strategy
@@ -71,7 +72,7 @@ class _MetaServerNode(_Node):
         """
         super().run()
         os.environ["MS_ROLE"] = "MS_SCHED"
-        with open(self.output_file, "w") as file_handle:
+        with open(self.output_file, "w", encoding='utf-8') as file_handle:
             return subprocess.Popen(self.args_list, stdout=file_handle, stderr=subprocess.STDOUT)
 
 
@@ -80,12 +81,11 @@ class _ComputeGraphNode(_Node):
     Worker node for dynamic networking. Inherits from the Node class.
     """
 
-    def __init__(self, worker_num, sched_host, sched_port, timeout, node_id, node_rank, args_list, output_file,
+    def __init__(self, worker_num, sched_host, sched_port, timeout, node_id, args_list, output_file,
                  tail_worker_log, join, is_simulation):
         super().__init__(worker_num, sched_host, sched_port, timeout, args_list, output_file,
                          tail_worker_log, join, is_simulation)
         self.node_id = node_id
-        self.node_rank = node_rank
 
     def run(self):
         """
@@ -97,8 +97,6 @@ class _ComputeGraphNode(_Node):
         super().run()
         if self.node_id is not None:
             os.environ["MS_NODE_ID"] = str(self.node_id)
-        if self.node_rank is not None:
-            os.environ["MS_NODE_RANK"] = str(self.node_rank)
         # If simulation level is set, environment variable 'MS_ROLE' will not be set.
         if not self.is_simulation:
             os.environ["MS_ROLE"] = "MS_WORKER"
@@ -109,7 +107,7 @@ class _ComputeGraphNode(_Node):
                            f"which doesn't contain this worker {self.node_id}."
                            f" So this worker {self.node_id}'s log will not be output to console. Reset "
                            "'--tail_worker_log', if you want to output this worker's log to console.")
-        with open(self.output_file, "w") as file_handle:
+        with open(self.output_file, "w", encoding='utf-8') as file_handle:
             worker_process = subprocess.Popen(self.args_list, preexec_fn=os.setsid, stdout=file_handle,
                                               stderr=subprocess.STDOUT)
             if self.join and is_tail_worker_log:
@@ -176,12 +174,15 @@ class _ProcessManager:
 
         self.sim_level = args.sim_level
         self.sim_rank_id = args.sim_rank_id
-        self.is_simulation = (self.sim_level != -1)
+        self.is_simulation = self.sim_level != -1
         if self.is_simulation:
             os.environ["MS_SIMULATION_LEVEL"] = str(self.sim_level)
+            if self.sim_rank_id == -1:
+                self.sim_rank_id = int(os.getenv("RANK_ID", "-1"))
         elif os.getenv("MS_SIMULATION_LEVEL"):
             self.is_simulation = True
-            self.sim_rank_id = int(os.getenv("RANK_ID", "-1"))
+            if self.sim_rank_id == -1:
+                self.sim_rank_id = int(os.getenv("RANK_ID", "-1"))
             if os.getenv("RANK_SIZE"):
                 self.exported_rank_size = os.getenv("RANK_SIZE")
         # If sim_rank_id is set, single worker can be started.
@@ -191,7 +192,7 @@ class _ProcessManager:
         if self.is_simulation and self.local_worker_num > 128:
             self.local_worker_num = 1
             self.sim_rank_id = 0
-            logger.warning(f"In dryrun case, local worker num is set to larger than 128. "
+            logger.warning("In dryrun case, local worker num is set to larger than 128. "
                            "To avoid a system clash, local worker num is set to 1.")
 
         self.cmd = args.task_script
@@ -218,19 +219,28 @@ class _ProcessManager:
 
         self.proc_rank_map = {}
         self.enable_mindx = False
-        tft_env = os.getenv("MS_ENABLE_TFT", "")
-        if ("TTP:1" in tft_env) or ("UCE:1" in tft_env) or ("ARF:1" in tft_env):
-            try:
-                from taskd.python.framework.agent.ms_mgr.msrun_plugin import MSRunPlugin
-                self.msmgr = MSRunPlugin()
-                self.msmgr.register_callbacks("KILL_WORKER", self.kill_workers)
-                self.msmgr.register_callbacks("START_ALL_WORKER", self.start_all_workers)
-                self.msmgr.register_callbacks("START_WORKER_LIST", self.start_worker_list)
-                self.msmgr.register_callbacks("MONITOR", self.monitor_rank_status)
-                self.enable_mindx = True
-                os.environ["MS_ENABLE_RECOVERY"] = str(1)
-            except Exception as e:  # pylint: disable=broad-except
-                logger.warning(f"mindx is not installed, using original mindspore recovery strategy.: {str(e)}")
+        self.handler = None
+        self._check_taskd()
+
+    def _check_taskd(self):
+        """check if enable taskd."""
+        self.handler = RSCPluginHandle()
+        self.enable_mindx = self.handler.check_enable()
+        if self.enable_mindx is False:
+            self.handler = None
+            return
+        ret = self.handler.register_callback({"KILL_WORKER": self.kill_workers,
+                                              "START_ALL_WORKER": self.start_all_workers,
+                                              "START_WORKER_LIST": self.start_worker_list,
+                                              "MONITOR": self.monitor_rank_status
+                                              })
+        if not ret:
+            logger.warning("Register callback to mindx failed, process controlled by msrun.")
+            self.enable_mindx = False
+            self.handler = None
+            return
+        logger.warning("Mindx enabled, process controlled by mindx.")
+        os.environ["MS_ENABLE_RECOVERY"] = str(1)
 
     def run(self):
         """
@@ -253,7 +263,7 @@ class _ProcessManager:
             if self.is_master and not self.is_simulation:
                 self.start_scheduler()
         if self.enable_mindx:
-            self.msmgr.start()
+            self.handler.start()
         else:
             self.start_workers()
             if self.join:
@@ -283,7 +293,7 @@ class _ProcessManager:
         os.environ["DEVICE_ID"] = str(local_rank)
         node_id, log_name = self._get_node_id_and_log_path(local_rank)
         if node_id is None:
-            logger.warning(f"Rank ids will be assigned automatically, "
+            logger.warning("Rank ids will be assigned automatically, "
                            "please use 'grep -rn 'rank id:' command to check each worker log's rank id.")
         else:
             # If node_id is generated in '_get_node_id_and_log_path' method, export 'RANK_ID' environment variable.
@@ -305,8 +315,7 @@ class _ProcessManager:
         else:
             cmd = _generate_cmd_args_list(self.cmd, self.cmd_args)
         cgn = _ComputeGraphNode(self.worker_num, self.master_addr, self.master_port, self.cluster_time_out,
-                                node_id, self.node_rank, cmd, log_name, self.tail_worker_log, self.join,
-                                self.is_simulation)
+                                node_id, cmd, log_name, self.tail_worker_log, self.join, self.is_simulation)
         process, tail_process = cgn.run()
         self.cgn_processes.append(process)
         self.tail_cgn_processes.append(tail_process)
@@ -351,19 +360,18 @@ class _ProcessManager:
                 if ret_code is None:
                     # This means the process is still running, poll next process.
                     continue
-                elif ret_code != 0:
+                if ret_code != 0:
                     has_exception = True
                     logger.error(f"Worker process {p.pid} exit with exception. Error code: {ret_code}.")
                     break
-                else:
-                    success_cgn_processes.add(p)
+                success_cgn_processes.add(p)
 
             if has_exception:
                 logger.warning("There's worker exits with exception, kill all other workers.")
                 self.kill_worker_processes()
                 self.kill_tail_log_processes()
                 break
-            elif len(success_cgn_processes) == len(self.cgn_processes):
+            if len(success_cgn_processes) == len(self.cgn_processes):
                 logger.info("All workers successfully exit!")
                 self.kill_tail_log_processes()
                 break
@@ -375,8 +383,7 @@ class _ProcessManager:
                 logger.error(f"Scheduler process {self.msn_process.pid} exit with exception.")
 
         if has_exception:
-            logger.info("Analyzing exception log...")
-            self._analyze_log()
+            self._analyze_sched_log()
             raise RuntimeError("Distributed job exited with exception. Please check logs in "
                                f"directory: {self.log_dir}.")
 
@@ -439,14 +446,9 @@ class _ProcessManager:
         Args:
             NA.
         """
-        for p in self.cgn_processes:
-            if p.poll() is None:
-                p.kill()
+        self.kill_worker_processes()
+        self.kill_tail_log_processes()
         self.cgn_processes.clear()
-
-        for p in self.tail_cgn_processes:
-            if p is not None:
-                p.kill()
         self.tail_cgn_processes.clear()
 
     def kill_single_worker(self, pid):
@@ -460,7 +462,7 @@ class _ProcessManager:
         for i in range(len(self.cgn_processes)):
             p = self.cgn_processes[i]
             if p.pid == pid and p.poll() is None:
-                p.kill()
+                os.killpg(os.getpgid(p.pid), signal.SIGKILL)
                 del self.cgn_processes[i]
                 tail_p = self.tail_cgn_processes[i]
                 if tail_p is not None:
@@ -524,7 +526,7 @@ class _ProcessManager:
                 logger.info(f"Process rank {rank_id} has not been initialized.")
                 return {"pid": None, "status": 200, "global_rank": global_rank_id}
         else:
-            logger.warning(f"Invalid rank id!")
+            logger.warning("Invalid rank id!")
         return {}
 
     def start_all_workers(self):
@@ -550,10 +552,12 @@ class _ProcessManager:
         Args:
             rank_ids: worker process's local rank list, which is also device_id.
         """
+        if not isinstance(rank_ids, list):
+            raise TypeError(f"The type of 'rank_ids' must be a list, but got:{rank_ids}")
         for idx in rank_ids:
             self._start_single_worker(idx)
         worker_status = self.monitor_rank_status(rank_ids)
-        for i in range(rank_ids):
+        for i in rank_ids:
             if worker_status[i]["status"] is not None:
                 return 1
         return 0
@@ -579,26 +583,13 @@ class _ProcessManager:
             log_name = os.path.join(self.log_dir, formatted_log_name + "_" + str(index) + ".log")
         return node_id, log_name
 
-    def _analyze_log(self):
+    def _analyze_sched_log(self):
         """
-        Analyze exception logs.
+        Analyze scheduler log.
         """
         scheduler_log_path = os.path.join(self.log_dir, "scheduler.log")
-        time_out_node_ids = []
         if os.path.exists(scheduler_log_path):
-            with open(scheduler_log_path, "r") as log:
-                scheduler_log = log.read()
-                # Filter out abnormal logs.
-                time_out_node_log = re.findall(r"node: .* is timed out", scheduler_log)
-
-                # Filter out node ids of the processes which exit abnormally.
-                def node_id_splitter(node_id):
-                    return re.split(" is timed out", re.split("node: ", node_id)[1])[0]
-                for node_id in time_out_node_log:
-                    time_out_node_ids.append(node_id_splitter(node_id))
-            logger.error(f"Time out nodes are {time_out_node_ids}")
-
-        os.system(f"grep -rn -E 'ERROR|CRITICAL|Traceback|Error' -C 5 {self.log_dir}")
+            os.system(f"cat {scheduler_log_path} | grep -E 'ERROR|CRITICAL|Traceback|Error' -C 5")
 
     def format_worker_log_name(self):
         """

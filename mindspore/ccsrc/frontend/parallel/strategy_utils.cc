@@ -29,7 +29,7 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/optimizer.h"
-#include "include/common/utils/parallel_context.h"
+#include "include/utils/parallel_context.h"
 #include "frontend/parallel/device_manager.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
 #include "frontend/parallel/graph_util/graph_info.h"
@@ -116,7 +116,7 @@ bool StrategyUtils::CheckExtractInformation(const CNodePtr &cnode) {
 
   ValueNodePtr prim_anf_node = cnode->input(0)->cast<ValueNodePtr>();
   PrimitivePtr prim = GetValueNode<PrimitivePtr>(prim_anf_node);
-  if ((prim->name() == MAKE_TUPLE) || (prim->name() == MAKE_LIST) || (prim->name() == RECEIVE)) {
+  if (!prim || (prim->name() == MAKE_TUPLE) || (prim->name() == MAKE_LIST) || (prim->name() == RECEIVE)) {
     return false;
   }
 
@@ -245,7 +245,8 @@ void StrategyUtils::ExtractStrategyAndInit(const CNodePtr &cnode, const Primitiv
   StrategyMap stra_map;
   if (StrategyCheckpoint::GetInstance().LoadCheckPointOn() &&
       (StrategyCheckpoint::GetInstance().Load(&stra_map) != SUCCESS)) {
-    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Load strategy checkpoint failed";
+    MS_LOG_WITH_NODE(EXCEPTION, cnode)
+      << "Load strategy checkpoint failed. Please check if the file exists and the file permission.";
   }
 
   std::string strategy_key_name = "";

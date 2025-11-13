@@ -14,15 +14,14 @@
 # ============================================================================
 """ test graph fallback control flow if in while scenario"""
 import numpy as np
-from mindspore import Tensor, jit, context
-from tests.st.compiler.fallback.cases_register import case_register
+from mindspore import Tensor, jit, context, nn, ops
+from tests.mark_utils import arg_mark
 
-context.set_context(mode=context.GRAPH_MODE)
+context.set_context(mode=context.GRAPH_MODE, jit_config={"jit_level": "O0"})
 
 
-@case_register.level1
-@case_register.target_gpu
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
 def test_if_in_while_1():
     """
     Feature: JIT Fallback
@@ -42,9 +41,8 @@ def test_if_in_while_1():
     assert res == 7
 
 
-@case_register.level1
-@case_register.target_gpu
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
 def test_if_in_while_2():
     """
     Feature: JIT Fallback
@@ -63,9 +61,8 @@ def test_if_in_while_2():
     assert res == 3
 
 
-@case_register.level1
-@case_register.target_gpu
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
 def test_if_in_while_3():
     """
     Feature: JIT Fallback
@@ -87,15 +84,15 @@ def test_if_in_while_3():
     assert res == 6
 
 
-@case_register.level1
-@case_register.target_gpu
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
 def test_if_in_while_4():
     """
     Feature: JIT Fallback
     Description: Test fallback with control flow.
     Expectation: No exception.
     """
+    # pylint: disable=no-else-continue
     @jit(backend="ms_backend")
     def control_flow_if_in_while():
         x = Tensor(1)
@@ -116,9 +113,8 @@ def test_if_in_while_4():
     assert res == 5
 
 
-@case_register.level1
-@case_register.target_gpu
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
 def test_if_in_while_numpy():
     """
     Feature: JIT Fallback
@@ -137,3 +133,46 @@ def test_if_in_while_numpy():
         return Tensor(y)
     res = control_flow_if_in_while()
     assert (res.asnumpy() == [3, 2]).all()
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+def test_parser_fallback_modify_args_to_control_branch():
+    """
+    Feature: JIT Fallback
+    Description: Test fallback with control flow.
+    Expectation: No exception.
+    """
+    class ModifyNet(nn.Cell):
+        def __init__(self):
+            super().__init__()
+            self.p = 4
+
+        def construct(self, x):
+            count = 0
+            while self.p > 0:
+                if x < self.p:
+                    self.p = self.p - 1
+                else:
+                    x = -x
+                    self.p += 1
+                count += 1
+                self.p = self.p - 1
+            self.p = count
+            return self.p
+
+    class GradNet(nn.Cell):
+        def __init__(self, net, grad_position=0):
+            super().__init__()
+            self.grad = ops.grad
+            self.grad_net = self.grad(net, grad_position=grad_position)
+
+        def construct(self,  *x):
+            return self.grad_net(*x)
+
+    out1 = ModifyNet()(Tensor([2]))
+    out2 = ModifyNet()(Tensor([2]))
+    assert out1 == 3
+    assert out2 == 3
+
+    ms_grad = GradNet(ModifyNet())(Tensor([2]))
+    assert ms_grad == 0

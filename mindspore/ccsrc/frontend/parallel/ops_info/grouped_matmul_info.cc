@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2024 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,6 +24,7 @@
 #include <utility>
 #include <vector>
 
+#include "include/utils/parallel_context.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "ir/value.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
@@ -434,8 +435,10 @@ Status GroupedMatmulInfo::InferForwardCommunication() {
 
   MS_LOG(INFO) << name_ << ": Need push_back op num: " << outputs_shape_new_.size();
   for (size_t i = 0; i < outputs_shape_new_.size(); i++) {
+    ForwardOp sum_op_list;
     Operator op = CreateAllReduceOp(REDUCE_OP_SUM, group_list[0].name());
-    forward_op_.push_back(op);
+    sum_op_list.push_back(op);
+    forward_op_list_.push_back(sum_op_list);
   }
 
   MS_LOG(INFO) << name_ << ": The group name of forward communication is " << group_list[0].name();

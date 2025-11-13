@@ -22,17 +22,19 @@
 #include <vector>
 #include <set>
 #include <utility>
-#include "include/common/utils/anfalgo.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_info.h"
+#include "include/utils/anfalgo.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "mindspore/ops/op_def/other_op_name.h"
 #include "mindspore/ops/op_def/array_op_name.h"
 #include "mindspore/ops/op_def/math_op_name.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/optimizer/helper.h"
+#include "ir/graph_utils.h"
 #include "mindspore/core/include/utils/ms_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_g.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
-#include "kernel/ascend/opapi/aclnn_kernel_build.h"
+#include "kernel/ascend/aclnn/kernel_mod_impl/aclnn_kernel_build.h"
 #include "mindspore/core/include/ops/op_def.h"
 
 namespace mindspore {
@@ -137,10 +139,6 @@ void ProcessReplacedNodes(const FuncGraphPtr &graph, const mindspore::HashMap<An
 }
 
 bool GraphViewReplacePass::Run(const FuncGraphPtr &func_graph) {
-  if (common::GetEnv("MS_DEV_JIT_ENABLE_VIEW_OP") == "0") {
-    return true;
-  }
-
   MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return());
   auto manager = func_graph->manager();
@@ -164,7 +162,7 @@ bool GraphViewReplacePass::Run(const FuncGraphPtr &func_graph) {
     CreateViewNode(kernel_name, node, manager, func_graph, &replaced_nodes);
   }
   ProcessReplacedNodes(func_graph, replaced_nodes);
-  return True;
+  return true;
 }
 }  // namespace opt
 }  // namespace mindspore

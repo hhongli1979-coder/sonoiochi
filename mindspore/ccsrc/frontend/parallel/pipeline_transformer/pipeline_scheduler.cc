@@ -24,6 +24,7 @@
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/node_check.h"
+#include "include/utils/utils.h"
 #include "ir/anf.h"
 #include "ir/graph_utils.h"
 #include "mindspore/ops/op_def/array_ops.h"
@@ -50,6 +51,7 @@ CNodePtr GetCellByReceive(const AnfNodePtr &node, const FuncGraphManagerPtr &man
     user = users.front().first;
   }
   auto fg_cnode = users.front().first->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(fg_cnode);
   auto cnode = node->cast<CNodePtr>();
   if (cnode->HasPrimalAttr(ORDER)) {
     auto order = cnode->GetPrimalAttr(ORDER);
@@ -69,6 +71,7 @@ CNodePtr GetCellBySend(const AnfNodePtr &node) {
     fg_node = fg_node->cast<CNodePtr>()->input(1);
   }
   auto fg_cnode = fg_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(fg_cnode);
   if (cnode->HasPrimalAttr(ORDER)) {
     auto order = cnode->GetPrimalAttr(ORDER);
     fg_cnode->AddPrimalAttr(ORDER, order);
@@ -146,6 +149,12 @@ void PipelineScheduler::GetBorderNode() {
     Border border_cell = {nullptr, chunk, micro, seq_chunk};
 
     if (cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
+      if (cnode->HasPrimalAttr(FREEZE)) {
+        auto freeze_v = cnode->GetPrimalAttr(FREEZE);
+        if (GetValue<bool>(freeze_v)) {
+          continue;
+        }
+      }
       GetBackwardBorderNode(cnode);
       continue;
     }
@@ -494,10 +503,12 @@ void InterleavedScheduler::ParameterReorder(const std::vector<BorderPair> &sorte
                                             const std::vector<BorderPair> &sorted_bwd_end) {
   if (!fwd_params_.empty()) {
     std::sort(fwd_params_.begin(), fwd_params_.end(), SortFuncInsideMicro);
-    std::sort(bwd_params_.begin(), bwd_params_.end(), SortFuncInsideMicro);
     auto prior = fwd_params_.back();
     auto last = sorted_fwd_begin.front().first;
     ControlOrder(prior, last);
+  }
+  if (!bwd_params_.empty()) {
+    std::sort(bwd_params_.begin(), bwd_params_.end(), SortFuncInsideMicro);
     auto prior2 = sorted_bwd_end.back().second;
     auto last2 = bwd_params_.front();
     ControlOrder(prior2, last2);

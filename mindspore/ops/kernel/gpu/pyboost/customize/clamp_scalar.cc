@@ -16,15 +16,15 @@
 
 #include "kernel/gpu/pyboost/customize/clamp_scalar.h"
 #include "kernel/gpu/gpu_kernel.h"
-#include "mindspore/ccsrc/pyboost/pyboost_utils.h"
-#include "mindspore/ccsrc/pyboost/customize/op_common.h"
+#include "mindspore/ccsrc/pynative/utils/pyboost/pyboost_utils.h"
+#include "mindspore/ccsrc/pynative/utils/pyboost/customize/op_common.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
 tensor::TensorPtr ClampScalarGPUCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &x_tensor,
                                           const std::optional<ScalarPtr> &min, const std::optional<ScalarPtr> &max) {
-  return ClampScalarCustomizeCall(op, x_tensor, min, max, "GPU");
+  return ClampScalarCustomizeCall(op, x_tensor, min, max, device::DeviceType::kGPU);
 }
 }  // namespace pyboost
 }  // namespace kernel

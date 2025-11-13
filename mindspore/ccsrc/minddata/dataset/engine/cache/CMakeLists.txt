@@ -28,10 +28,6 @@ if(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
   endif()
 endif()
 
-if(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
-  ADD_DEFINITIONS(-DCACHE_LOCAL_CLIENT)
-endif()
-
 add_library(engine-cache-client OBJECT
     cache_client.cc
     cache_fbb.cc
@@ -79,7 +75,7 @@ if(ENABLE_CACHE)
       mindspore_core
       mindspore::protobuf
       ${PYTHON_LIBRARIES}
-      ${SECUREC_LIBRARY}
+      mindspore::securec
       pthread
       -ldl)
   if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
@@ -131,6 +127,3 @@ else()
 endif()
 
 add_dependencies(engine-cache-client generated_engine_files)
-if(MSLITE_ENABLE_CLOUD_MIND_DATA)
-  add_dependencies(engine-cache-client fbs_src)
-endif()

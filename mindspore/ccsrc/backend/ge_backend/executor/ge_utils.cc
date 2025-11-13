@@ -21,20 +21,19 @@
 #include <tuple>
 #include <utility>
 #include <nlohmann/json.hpp>
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
 #include "backend/ge_backend/graph_ir/types.h"
 #include "backend/ge_backend/graph_ir/utils.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
 #include "include/backend/kernel_graph.h"
-#include "abstract/abstract_value.h"
 #include "utils/phase.h"
-#include "plugin/res_manager/ascend/hccl_adapter/hccl_adapter.h"
-#include "plugin/res_manager/ascend/device_context_conf/op_tuning_conf.h"
-#include "plugin/res_manager/ascend/device_context_conf/op_precision_conf.h"
+#include "plugin/ascend/res_manager/hccl_adapter/hccl_adapter.h"
+#include "plugin/ascend/res_manager/device_context_conf/op_tuning_conf.h"
+#include "plugin/ascend/res_manager/device_context_conf/op_precision_conf.h"
 #include "utils/file_utils.h"
 #include "utils/ms_context.h"
-#include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
-#include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
+#include "plugin/ascend/res_manager/symbol_interface/acl_rt_symbol.h"
+#include "plugin/ascend/res_manager/symbol_interface/symbol_utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
 
 namespace mindspore {
@@ -331,7 +330,7 @@ void SavePrevStepWeight(const std::vector<AnfNodePtr> &weights, aclrtStream stre
       auto size = tensor->Size();
       auto ret = CALL_ASCEND_API(aclrtMemcpyAsync, tensor->data_c(), size, out_addr->GetMutablePtr(), size,
                                  ACL_MEMCPY_DEVICE_TO_HOST, stream);
-      if (ret != ACL_ERROR_NONE) {
+      if (ret != ACL_SUCCESS) {
         MS_LOG_WITH_NODE(EXCEPTION, param) << "Call aclrtMemcpyAsync failed, param: " << param->DebugString();
       }
       tensor->set_copy_done_flag(true);

@@ -48,7 +48,7 @@ class PyboostOverloadFunctionsGenerator(BaseGenerator):
         self.PYBOOST_MINT_CLASS_DEF = template.PYBOOST_MINT_CLASS_DEF
         self.PYBOOST_OVERLOAD_MINT_CLASS_DEF = template.PYBOOST_OVERLOAD_MINT_CLASS_DEF
         self.TENSOR_FUNC_UT_BODY = template.TENSOR_FUNC_UT_BODY
-        self.TENSOR_FUNC_UT_OVERLOAD_BODY = template.TENSOR_FUNC_UT_OVERLOAD_BODY
+        self.PYBOOST_OVERLOAD_UT_BODY = template.PYBOOST_OVERLOAD_UT_BODY
 
         self.single_case_template = Template(
             'case ${case_id}:\n'
@@ -56,11 +56,11 @@ class PyboostOverloadFunctionsGenerator(BaseGenerator):
             '  break;\n'
         )
         self.device_dispatcher_template = Template(
-            'if (backend == kAscendDevice || backend == kDavinciDevice) {\n'
+            'if (backend == device::DeviceType::kAscend) {\n'
             '  ${ascend_dispatcher}\n'
-            '} else if (backend == kCPUDevice) {\n'
+            '} else if (backend == device::DeviceType::kCPU) {\n'
             '  ${cpu_dispatcher}\n'
-            '} else if (backend == kGPUDevice) {\n'
+            '} else if (backend == device::DeviceType::kGPU) {\n'
             '  ${gpu_dispatcher}\n'
             '} else {\n'
             '  MS_LOG(ERROR) << "Device target is not supported!";\n'
@@ -71,8 +71,8 @@ class PyboostOverloadFunctionsGenerator(BaseGenerator):
             '${arg_handler_processor}\n'
             'MS_LOG(INFO) << "Call Tensor${class_name}";\n'
             'auto res = ${pyboost_base_func_name}_OP(${prim_name}, parse_args.src_types_, ${convert_args});\n'
-            'trace::Capture(parse_args.arg_list_, mindspore::prim::kPrim${class_name}, &res);\n'
-            'return res;\n'
+            'trace::CapturePy(parse_args.arg_list_, mindspore::prim::kPrim${class_name}, &res);\n'
+            'return py::reinterpret_steal<py::object>(res);\n'
         )
         self.callback_python_template = Template(
             'MS_LOG(INFO) << "Callback python method: ${py_method}";\n'
@@ -161,13 +161,14 @@ class PyboostOverloadFunctionsGenerator(BaseGenerator):
             op_args = func_proto.op_proto.op_args
             max_size = len(op_args)
             ut_body = self.TENSOR_FUNC_UT_BODY.replace(py_method=func_proto.py_method)
-            func_call_body_list.append(self.PYBOOST_MINT_CLASS_DEF.replace(
+            func_call_body = self.PYBOOST_MINT_CLASS_DEF.replace(
                 class_name=class_name,
                 func_name=func_name,
                 device_dispatcher=device_dispatcher_str,
                 signatures=signature_str,
                 max_args=max_size,
-                ut_body=ut_body))
+                ut_body=ut_body)
+            func_call_body_list.append(func_call_body)
             cpp_class_name_list.append(class_name)
         return func_call_body_list, cpp_class_name_list
 
@@ -202,7 +203,7 @@ class PyboostOverloadFunctionsGenerator(BaseGenerator):
         signatures_str = self._generate_func_signatures_str(func_protos)
         dispatch_cases = self._get_dispatch_cases(func_protos)
         ut_dispatch_cases = self._get_ut_dispatch_cases(func_protos)
-        ut_overload_body = self.TENSOR_FUNC_UT_OVERLOAD_BODY.replace(ut_dispatch_cases=ut_dispatch_cases)
+        ut_overload_body = self.PYBOOST_OVERLOAD_UT_BODY.replace(ut_dispatch_cases=ut_dispatch_cases)
 
         max_size = 0
         for tensor_proto in func_protos:

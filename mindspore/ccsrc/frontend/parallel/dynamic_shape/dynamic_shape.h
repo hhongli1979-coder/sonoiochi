@@ -22,12 +22,8 @@
 #include <string>
 #include <memory>
 #include <vector>
-#include "ir/value.h"
-#include "ir/graph_utils.h"
 #include "base/base.h"
-#include "utils/hash_map.h"
-#include "symbolic_shape/symbol.h"
-#include "symbolic_shape/symbol_info.h"
+#include "abstract/symbolic_shape/symbol_info.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
 #include "mindspore/ops/op_def/array_ops.h"

@@ -24,7 +24,8 @@
 #include <unordered_map>
 #include <utility>
 #include "mindspore/ops/op_def/sequence_ops.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
+#include "ir/graph_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 
@@ -245,8 +246,8 @@ bool UnfoldMaketuple::Run(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return(), SuccDeeperSimple);
-  for (const auto node : node_list) {
+  const std::vector<AnfNodePtr> node_list = TopoSort(func_graph->get_return(), SuccDeeperSimple);
+  for (const auto &node : node_list) {
     MS_EXCEPTION_IF_NULL(node);
     if (node == nullptr || !node->isa<CNode>() || !IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
       continue;

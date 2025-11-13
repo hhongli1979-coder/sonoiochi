@@ -18,7 +18,7 @@
 #include <vector>
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/optimizer/helper.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "ops_utils/op_utils.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
@@ -177,12 +177,14 @@ const AnfNodePtr BatchNormGradInferFission::Process(const FuncGraphPtr &func_gra
   MS_EXCEPTION_IF_NULL(node);
 
   // the 0's input of cnode is primitive
-  const size_t kIsTraningIdx = 7;
+  constexpr size_t kIsTraningIdx = 7;
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   auto is_training_input = cnode->input(kIsTraningIdx);
   MS_EXCEPTION_IF_NULL(is_training_input);
-  auto value = is_training_input->abstract()->GetValue();
+  auto abs = is_training_input->abstract();
+  MS_EXCEPTION_IF_NULL(abs);
+  auto value = abs->GetValue();
   auto is_training = GetValueWithCheck<bool>(value);
   if (is_training) {
     MS_LOG(DEBUG) << "The is_training value of " << node->DebugString() << " is true, no need change";

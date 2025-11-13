@@ -24,7 +24,7 @@ import pytest
 
 from mindspore import context
 import mindspore.common.dtype as mstype
-import mindspore.nn as nn
+from mindspore import nn
 from mindspore.common.api import jit
 from mindspore.common.tensor import Tensor
 from mindspore.nn import TrainOneStepCell, WithLossCell
@@ -39,7 +39,7 @@ class Net(nn.Cell):
     """Net definition."""
 
     def __init__(self):
-        super(Net, self).__init__()
+        super().__init__()
         self.conv = nn.Conv2d(3, 64, 3, has_bias=False, weight_init='normal')
         self.bn = nn.BatchNorm2d(64)
         self.relu = nn.ReLU()
@@ -60,7 +60,7 @@ class LossNet(nn.Cell):
     """ LossNet definition """
 
     def __init__(self):
-        super(LossNet, self).__init__()
+        super().__init__()
         self.conv = nn.Conv2d(3, 64, 3, has_bias=False, weight_init='normal', pad_mode='valid')
         self.bn = nn.BatchNorm2d(64)
         self.relu = nn.ReLU()
@@ -462,7 +462,7 @@ def test_callbackmanager_begin_called():
     Description: Test CallbackManager called begin
     Expectation: run success
     """
-    run_context = dict()
+    run_context = dict()  # pylint: disable=R1735
     with mock.patch.object(Callback, 'begin', return_value=None) as mock_begin:
         cb1, cb2 = Callback(), Callback()
         with _CallbackManager([cb1, cb2]) as cm:
@@ -654,6 +654,7 @@ def test_mindio_ttp_adapter():
                                                    "tft_register_clean_handler": MagicMock(return_value=None),
                                                    "tft_register_repair_handler": MagicMock(return_value=None),
                                                    "tft_register_rebuild_group_handler": MagicMock(return_value=None),
+                                                   "tft_register_stream_sync_handler": MagicMock(return_value=None),
                                                    "tft_set_step_args": MagicMock(return_value=None),
                                                    "tft_init_controller": MagicMock(return_value=None),
                                                    "tft_start_controller": MagicMock(return_value=None)
@@ -665,6 +666,8 @@ def test_mindio_ttp_adapter():
                                                     'tft_notify_controller_on_global_rank': MagicMock(
                                                         return_value=None),
                                                     'tft_notify_controller_change_strategy': MagicMock(
+                                                        return_value=None),
+                                                    'tft_notify_controller_prepare_action': MagicMock(
                                                         return_value=None)
                                                     }
                                      )()
@@ -680,7 +683,7 @@ def test_mindio_ttp_adapter():
 
         # case 2: must init advance when using ARF
         context.set_context(mode=context.GRAPH_MODE, device_target='Ascend')
-        os.environ["MS_ENABLE_TFT"] = '{TFT:1,UCE:1,ARF:1}'
+        os.environ["MS_ENABLE_TFT"] = '{TFT:1,UCE:1,ARF:1,TSP:1}'
         with pytest.raises(ValueError):
             mindio_cb = TrainFaultTolerance(ckpt_save_path='./ckpt')
 
@@ -692,10 +695,9 @@ def test_mindio_ttp_adapter():
         os.environ["MS_NODE_ID"] = "0"
         key_value = {"any": 0}
         _tft_handler.init(config=key_value)
-        assert context.get_context("hccl_watchdog") is False
 
         # case 4: if sink_size > 1, raise error
-        os.environ["MS_ENABLE_TFT"] = '{TFT:1,UCE:1}'
+        os.environ["MS_ENABLE_TFT"] = '{TFT:1,UCE:1,TSP:1}'
         cb_params = _InternalCallbackParam()
         cb_params.cur_epoch_num = 4
         cb_params.epoch_num = 4
@@ -706,3 +708,97 @@ def test_mindio_ttp_adapter():
         mindio_cb = TrainFaultTolerance(ckpt_save_path='./ckpt')
         with pytest.raises(ValueError):
             mindio_cb.on_train_begin(run_context)
+
+
+def test_tft_adapter_interface():
+    """
+    Feature: tft adapter interface.
+    Description: Test tft adapter interface.
+    Expectation: run success.
+    """
+    from mindspore._c_expression import set_is_reboot_node, is_reboot_node, check_is_arf, set_is_arf
+
+    reboot_flag = is_reboot_node()
+    assert reboot_flag is False
+    arf_flag = check_is_arf()
+    assert arf_flag is False
+
+    set_is_reboot_node(True)
+    set_is_arf(True)
+
+    reboot_flag = is_reboot_node()
+    assert reboot_flag is True
+    arf_flag = check_is_arf()
+    assert arf_flag is True
+
+
+def test_taskd_plugin():
+    """
+    Feature: callback.
+    Description: Test taskd register callback.
+    Expectation: run success.
+    """
+    import sys
+    from unittest.mock import MagicMock
+    from mindspore.utils import RSCPluginHandle
+
+    mock_plugin = MagicMock()
+    sys.modules['taskd'] = MagicMock()
+    sys.modules['taskd.python'] = MagicMock()
+    sys.modules['taskd.python.framework'] = MagicMock()
+    sys.modules['taskd.python.framework.agent'] = MagicMock()
+    sys.modules['taskd.python.framework.agent.ms_mgr'] = MagicMock()
+    sys.modules['taskd.python.framework.agent.ms_mgr.msrun_plugin'] = mock_plugin
+
+    handle = RSCPluginHandle()
+    enable = handle.check_enable()
+    assert enable is False
+    handle.tft_env = "{RSC:1}"
+    handle._check_env()  # pylint: disable=W0212
+    enable = handle.check_enable()
+    assert enable is True
+
+    def case1():
+        """exception :No module named MSRunPlugin"""
+        mock_plugin.MSRunPlugin.side_effect = Exception("No module named MSRunPlugin")
+        assert handle.register_callback({"Start": None, "Stop": None}) is False
+
+    def case2():
+        """Module exist"""
+        mock_plugin.MSRunPlugin.side_effect = None
+        assert handle.register_callback({"Start": None, "Stop": None}) is True
+
+    def case3():
+        """No method: register_callbacks"""
+        mock_plugin.MSRunPlugin.return_value.register_callbacks.side_effect = Exception("register_callbacks not exist")
+        assert handle.register_callback({"Start": None, "Stop": None}) is False
+
+    def case4():
+        """register_callbacks exist"""
+        mock_plugin.MSRunPlugin.return_value.register_callbacks.side_effect = None
+        assert handle.register_callback({"Start": None, "Stop": None}) is True
+
+    def case5():
+        """handle is None"""
+        with pytest.raises(RuntimeError):
+            handle.register_callback({"Start": None, "Stop": None})
+            handle.msmgr = None
+            handle.start()
+
+    def case6():
+        """Normal"""
+        _ = handle.register_callback({"Start": None, "Stop": None})
+        try:
+            handle.start()
+        except Exception as e:  # pylint: disable=broad-except
+            print(f"exception:{str(e)}")
+            return False
+        return True
+
+    case1()
+    case2()
+    case3()
+    case4()
+    case5()
+    ret = case6()
+    assert ret is True

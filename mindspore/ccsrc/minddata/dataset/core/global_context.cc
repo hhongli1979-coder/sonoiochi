@@ -18,12 +18,9 @@
 #include <memory>
 #include <mutex>
 
-#include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/core/cv_tensor.h"
 #include "minddata/dataset/core/device_tensor.h"
 #include "minddata/dataset/core/tensor.h"
-#include "minddata/dataset/engine/perf/profiling.h"
-#include "minddata/dataset/util/allocator.h"
 #include "minddata/dataset/util/system_pool.h"
 
 namespace mindspore {
@@ -57,9 +54,7 @@ Status GlobalContext::Init() {
 
   // Create some tensor allocators for the different types and hook them into the pool.
   tensor_allocator_ = std::make_unique<Allocator<Tensor>>(mem_pool_);
-#if defined(ENABLE_MINDDATA_PYTHON)
   cv_tensor_allocator_ = std::make_unique<Allocator<CVTensor>>(mem_pool_);
-#endif
   device_tensor_allocator_ = std::make_unique<Allocator<DeviceTensor>>(mem_pool_);
   int_allocator_ = std::make_unique<IntAlloc>(mem_pool_);
   profiler_manager_ = std::make_shared<ProfilingManager>();

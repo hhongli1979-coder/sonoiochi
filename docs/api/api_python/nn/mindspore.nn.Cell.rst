@@ -48,7 +48,8 @@
 
         在图模式下使用，用于标识是否使用自定义的反向传播函数。
 
-    .. py:method:: buffers(recurse: bool = True)
+
+    .. py:method:: buffers(recurse=True)
 
         返回Cell缓冲区的迭代器，只包含缓冲区本身。
 
@@ -109,6 +110,11 @@
         返回：
             Object类型，执行的结果。
 
+    .. py:method:: compiled
+        :property:
+
+        在图模式下使用，用于标记 `Cell` 是否已被编译。
+    
     .. py:method:: construct(*args, **kwargs)
 
         定义要执行的计算逻辑。所有子类都必须重写此方法。
@@ -129,23 +135,11 @@
 
         若需要在print时输出个性化的扩展信息，请在您的网络中重新实现此方法。
 
-    .. py:method:: flatten_weights(fusion_size=0)
-
-        重置权重参数（即可训练参数）使用的数据内存，让这些参数按数据类型分组使用连续内存块。
-
-        .. note::
-            默认情况下，具有相同数据类型的参数会使用同一个连续内存块。但对于某些具有大量参数的模型，
-            将一个大的连续内存块分为多个小一点的内存块，有可能提升性能，对于这种情况，
-            可以通过 `fusion_size` 参数来限制最大连续内存块的的大小。
-
-        参数：
-            - **fusion_size** (int) - 最大连续内存块的大小（以字节为单位）， ``0`` 表示不限制大小。默认值： ``0`` 。
-
     .. py:method:: generate_scope()
 
         为网络中的每个Cell对象生成NameSpace。
 
-    .. py:method:: get_buffer(target: str)
+    .. py:method:: get_buffer(target)
 
         返回给定 `target` 的缓冲区，如果不存在则抛出错误。
 
@@ -208,7 +202,7 @@
         返回：
             String类型，网络的作用域。
 
-    .. py:method:: get_sub_cell(target: str)
+    .. py:method:: get_sub_cell(target)
 
         返回给定 `target` 的子Cell，如果不存在则抛出错误。
 
@@ -280,7 +274,7 @@
             - **KeyError** - 如果参数名称为空或包含"."。
             - **TypeError** - 如果参数的类型不是Parameter。
 
-    .. py:method:: load_state_dict(state_dict: Mapping[str, Any], strict: bool=True)
+    .. py:method:: load_state_dict(state_dict, strict=True)
 
         将 :attr:`state_dict` 中的参数和缓冲区复制到当前Cell及其子Cell中。
 
@@ -309,7 +303,7 @@
         返回：
             Dict[String, Cell]，Cell中的所有子Cell及其名称。
 
-    .. py:method:: named_buffers(prefix: str = "", recurse: bool = True, remove_duplicate: bool = True)
+    .. py:method:: named_buffers(prefix="", recurse=True, remove_duplicate=True)
 
         返回Cell中缓冲区的迭代器，包含缓冲区的名称以及缓冲区本身。
 
@@ -379,22 +373,15 @@
         返回：
             OrderedDict类型，返回参数字典。
 
+    .. py:method:: pipeline_segment
+        :property:
+
+        `pipeline_segment` 表示当前Cell所在的segment。
+
     .. py:method:: pipeline_stage
         :property:
 
         `pipeline_stage` 表示当前Cell所在的stage。
-
-    .. py:method:: place(role, rank_id)
-
-        为该Cell中所有算子设置标签。此标签告诉MindSpore编译器此Cell在哪个进程上启动。
-        每个标签都由进程角色 `role` 和 `rank_id` 组成，因此，通过对不同Cell设置不同标签，这些Cell将在不同进程启动，使用户可以进行分布式训练/推理等任务。
-
-        .. note::
-            - 此接口只在成功调用 `mindspore.communication.init()` 完成动态组网后才能生效。
-
-        参数：
-            - **role** (str) - 算子执行所在进程的角色。只支持'MS_WORKER'。
-            - **rank_id** (int) - 算子执行所在进程的ID。在相同进程角色间， `rank_id` 是唯一的。
 
     .. py:method:: recompute(**kwargs)
 
@@ -417,7 +404,6 @@
         设置Cell对象的反向hook函数。
 
         .. note::
-            - `register_backward_hook(hook_fn)` 在图模式下，或者在PyNative模式下使用 `jit` 装饰器功能时不起作用。
             - hook_fn必须有如下代码定义：`cell` 是已注册Cell对象的信息， `grad_input` 是Cell对象的反向输出梯度， `grad_output` 是反向传递给Cell对象的梯度。 用户可以在hook_fn中返回None或者返回新的梯度。
             - hook_fn返回None或者新的相应于 `grad_input` 的梯度：hook_fn(cell, grad_input, grad_output) -> New grad_input or None。
             - 为了避免脚本在切换到图模式时运行失败，不建议在Cell对象的 `construct` 函数中调用 `register_backward_hook(hook_fn)` 。
@@ -437,7 +423,6 @@
         设置Cell对象的反向pre_hook函数。
 
         .. note::
-            - `register_backward_pre_hook(hook_fn)` 在图模式下，或者在PyNative模式下使用 `jit` 装饰器功能时不起作用。
             - hook_fn必须有如下代码定义：`cell` 是已注册Cell对象的信息， `grad_output` 是反向传递给Cell对象的梯度。用户可以在hook_fn中返回None或者返回新的梯度。
             - hook_fn返回None或者新的相应于 `grad_output` 的梯度：hook_fn(cell, grad_output) -> New grad_output or None。
             - `register_backward_pre_hook(hook_fn)` 在PyThon环境中运行。为了避免脚本在切换到图模式时运行失败，不建议在Cell对象的 `construct` 函数中调用 `register_backward_pre_hook(hook_fn)` 。
@@ -452,7 +437,7 @@
         异常：
             - **TypeError** - 如果 `hook_fn` 不是Python函数。
 
-    .. py:method:: register_buffer(name: str, tensor: Optional[Tensor], persistent: bool = True)
+    .. py:method:: register_buffer(name, tensor, persistent=True)
 
         在Cell添加一个缓冲区 `buffer` 。
 
@@ -486,7 +471,6 @@
         - `output` ： `construct` 函数生成的输出。
 
         .. note::
-            - 该功能在图模式下或使用 `jit` 装饰器的PyNative模式下不生效。
             - `hook_fn` 可以通过返回新的输出数据来修改前向输出。
             - 为了避免脚本在切换到图模式时运行失败，不建议在Cell对象的 `construct` 函数中调用此方法。
             - PyNative模式下，如果在Cell对象的 `construct` 函数中调用此方法，那么Cell对象每次运行都将增加一个 `hook_fn` 。
@@ -519,7 +503,6 @@
         - `kwargs` (dict)：传入 `construct` 函数的关键字参数。仅当 `with_kwargs` 为 ``True`` 时，这些参数才会传递给 `hook_fn` 。
 
         .. note::
-            - 该功能在图模式下或使用 `jit` 装饰器的PyNative模式下不生效。
             - `hook_fn` 可通过返回新的输入数据来修改前向输入。
               如果 `with_kwargs` 为 ``False`` ，可以返回单独的值（如果返回值不是元组，将自动封装为元组），也可以直接返回一个元组形式的参数列表。
               如果 `with_kwargs` 为 ``True`` ，则应该返回包含新的 `args` 和 `kwargs` 的元组。
@@ -571,6 +554,19 @@
 
         返回：
             一个句柄，可以通过调用 `handle.remove()` 来移除已添加的钩子。
+
+    .. py:method:: register_saved_tensors_hooks(pack_hook, unpack_hook)
+
+        注册用于处理保存张量（Saved Tensor）的打包（pack）和解包（unpack）钩子函数。
+
+        其作用范围限定在 :func:`mindspore.nn.Cell.construct` 内，更多使用说明请参考 :class:`mindspore.saved_tensors_hooks` 。
+
+        .. note::
+            当前该方法在Graph模式与Jit模式下不支持。
+
+        参数：
+            - **pack_hook** (Callable) - 定义前向计算保存张量时的处理方法。
+            - **unpack_hook** (Callable) - 定义反向计算恢复张量时的处理方法。
 
     .. py:method:: register_state_dict_post_hook(hook)
 
@@ -666,7 +662,7 @@
 
         .. note:: 仅在图模式，使用auto_parallel_context = ParallelMode.AUTO_PARALLEL生效。
 
-    .. py:method:: set_extra_state(state: Any)
+    .. py:method:: set_extra_state(state)
 
         设置加载的 `state_dict` 中包含的额外状态。
 
@@ -714,18 +710,6 @@
         参数：
             - **jit_config** (JitConfig) - Cell的Jit配置信息。详情请参考 :class:`mindspore.JitConfig` 。
 
-    .. py:method:: set_param_ps(recurse=True, init_in_server=False)
-
-        设置可训练参数是否由参数服务器更新，以及是否在服务器上初始化可训练参数。
-
-        .. note::
-            只在运行的任务处于参数服务器模式时有效。
-            只支持在图模式下调用。
-
-        参数：
-            - **recurse** (bool) - 是否设置子网络的可训练参数。默认值： ``True`` 。
-            - **init_in_server** (bool) - 是否在服务器上初始化由参数服务器更新的可训练参数。默认值： ``False`` 。
-
     .. py:method:: set_train(mode=True)
 
         将Cell设置为训练模式。
@@ -745,26 +729,25 @@
         教程样例：
             - `模型训练 - 训练与评估实现 <https://mindspore.cn/tutorials/zh-CN/master/beginner/train.html#训练与评估>`_
 
-    .. py:method:: shard(in_strategy, out_strategy=None, parameter_plan=None, device="Ascend", level=0)
+    .. py:method:: shard(in_strategy, out_strategy=None, parameter_plan=None)
 
-        指定输入/输出Tensor的分布策略，通过其余算子的策略推导得到。在PyNative模式下，可以利用此方法指定某个Cell以图模式进行分布式执行。 在图模式下，
+        指定输入/输出Tensor的分布策略，通过其余算子的策略推导得到。在图模式下，
         可以利用此方法设置某个模块的分布式切分策略，未设置的会自动通过策略传播方式配置。 in_strategy/out_strategy需要为元组类型，
         其中的每一个元素指定对应的输入/输出的Tensor分布策略，可参考： :func:`mindspore.ops.Primitive.shard` 的描述。
         其余算子的并行策略由输入输出指定的策略推导得到。
 
-        .. note:: 仅在半自动并行或自动并行模式下有效。在其他并行模式中，将忽略此处设置的策略。
-            如果输入含有Parameter，其对应的策略应该在 `in_strategy` 里设置。
+        .. note:: 
+            - 仅在半自动并行或自动并行模式下有效。在其他并行模式中，将忽略此处设置的策略。
+            - 如果输入含有Parameter，其对应的策略应该在 `in_strategy` 里设置。
+
+        .. warning::
+            该方法当前不支持在PyNative模式下使用。
 
         参数：
             - **in_strategy** (tuple) - 指定各输入的切分策略，输入元组的每个元素元组，元组即具体指定输入每一维的切分策略。
-            - **out_strategy** (Union[None, tuple]) - 指定各输出的切分策略，用法同in_strategy，目前未使能。默认值： ``None`` 。
+            - **out_strategy** (Union[None, tuple]) - 指定各输出的切分策略，用法同in_strategy。默认值： ``None`` 。
             - **parameter_plan** (Union[dict, None]) - 指定各参数的切分策略，传入字典时，键是str类型的参数名，值是一维整数tuple表示相应的切分策略，
               如果参数名错误或对应参数已经设置了切分策略，该参数的设置会被跳过。默认值： ``None`` 。
-            - **device** (str) - 指定执行设备，可以为[ ``"CPU"`` , ``"GPU"`` , ``"Ascend"`` ]中任意一个，目前未使能。默认值： ``"Ascend"`` 。
-            - **level** (int) - 指定搜索切分策略的目标函数，即是最大化计算通信比、最小化内存消耗、最大化执行速度等。可以为[ ``0`` , ``1`` , ``2`` ]中任意一个，默认值： ``0`` 。目前仅支持最大化计算通信比，其余模式未使能。
-
-        返回：
-            Function，返回一个在自动并行流程下执行的函数。
 
     .. py:method:: state_dict(*args, destination=None, prefix="", keep_vars=False)
 

@@ -17,14 +17,13 @@
 #include "ir/map_tensor.h"
 #include <vector>
 #include <algorithm>
+#include "ir/tensor_new.h"
 #include "abstract/abstract_value.h"
 #include "ir/tensor.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_utils_secure.h"
-#include "utils/hash_table.h"
 
 namespace mindspore {
-using device::HashTable;
 namespace tensor {
 using tensor::Tensor;
 using tensor::TensorPtr;
@@ -37,6 +36,24 @@ static ShapeVector ConcatShape(const ShapeVector &a, const ShapeVector &b) {
   ShapeVector result_shape = a;
   (void)result_shape.insert(result_shape.end(), b.cbegin(), b.cend());
   return result_shape;
+}
+
+MapTensor::MapTensor(TypeId key_dtype, TypeId value_dtype, const ShapeVector &value_shape,
+                     const ValuePtr &default_value, const ValuePtr &permit_filter_value,
+                     const ValuePtr &evict_filter_value)
+    : key_dtype_(key_dtype), default_value_(default_value) {
+  data_type_ = value_dtype;
+  value_shape_ = value_shape;
+  key_shape_ = {abstract::Shape::kShapeDimAny};
+  shape_ = {abstract::Shape::kShapeDimAny};
+  (void)shape_.insert(shape_.cend(), value_shape.cbegin(), value_shape.cend());
+  size_ = shape_[0];
+  ShapeVector key_shape = {abstract::Shape::kShapeDimAny};
+  key_tensor_ = tensor::from_spec(key_dtype, key_shape, device::DeviceType::kCPU);
+  value_tensor_ = tensor::from_spec(value_dtype, shape_, device::DeviceType::kCPU);
+  status_tensor_ = tensor::from_spec(kNumberTypeInt, key_shape, device::DeviceType::kCPU);
+  permit_filter_value_ = (permit_filter_value == nullptr) ? std::make_shared<Int64Imm>(1) : permit_filter_value;
+  evict_filter_value_ = (evict_filter_value == nullptr) ? std::make_shared<Int64Imm>(INT64_MAX) : evict_filter_value;
 }
 
 std::size_t MapTensor::hash() const { return static_cast<std::size_t>(tid()); }
@@ -136,40 +153,9 @@ void MapTensor::TransExportDataToTensor(const HashTableExportData &export_data) 
   }
 }
 
-MapTensor::ExportData MapTensor::ExportDataFromDevice(const DeviceSyncPtr &device_sync, bool incremental,
+MapTensor::ExportData MapTensor::ExportDataFromDevice(const DeviceAddressPtr &device_sync, bool incremental,
                                                       bool *last_slice) const {
-  auto user_data = device_sync->user_data();
-  MS_EXCEPTION_IF_NULL(user_data);
-  HashTableExportData export_data;
-  if (key_dtype() == TypeId::kNumberTypeInt32 && value_dtype() == TypeId::kNumberTypeFloat32) {
-    const auto &hash_table = user_data->get<HashTable<int, float>>(kUserDataData);
-    MS_EXCEPTION_IF_NULL(hash_table);
-    if (!hash_table->is_dirty()) {
-      return {key_tensor(), value_tensor(), status_tensor()};
-    }
-    if (last_slice) {
-      export_data = hash_table->ExportSlice(incremental, last_slice);
-    } else {
-      export_data = hash_table->Export(incremental);
-    }
-  } else if (key_dtype() == TypeId::kNumberTypeInt64 && value_dtype() == TypeId::kNumberTypeFloat32) {
-    const auto &hash_table = user_data->get<HashTable<int64_t, float>>(kUserDataData);
-    MS_EXCEPTION_IF_NULL(hash_table);
-    if (!hash_table->is_dirty()) {
-      return {key_tensor(), value_tensor(), status_tensor()};
-    }
-    if (last_slice) {
-      export_data = hash_table->ExportSlice(incremental, last_slice);
-    } else {
-      export_data = hash_table->Export(incremental);
-    }
-  } else {
-    MS_LOG(EXCEPTION) << "UnSupported Map Tensor type: key type is " << TypeIdToType(key_dtype()) << ", value type is "
-                      << TypeIdToType(value_dtype()) << ".";
-  }
-  TransExportDataToTensor(export_data);
-
-  return {key_tensor(), value_tensor(), status_tensor()};
+  MS_LOG(EXCEPTION) << "Call deprecated interface ExportDataFromDevice.";
 }
 
 // If the data on the host side is valid, the data on the host side will be exported.
@@ -202,7 +188,7 @@ MapTensor::ExportData MapTensor::Export(bool incremental) const {
   MS_LOG(DEBUG) << (incremental ? "Incremental" : "Full") << " export MapTensor";
 
   // Check device
-  DeviceSyncPtr device_sync = device_address();
+  DeviceAddressPtr device_sync = device_address();
   if (device_sync != nullptr) {
     return ExportDataFromDevice(device_sync, incremental);
   }
@@ -212,15 +198,15 @@ MapTensor::ExportData MapTensor::Export(bool incremental) const {
   // Note: this is fake implementation.
   ShapeVector key_shape = {1};
   ShapeVector values_shape = ConcatShape(ShapeVector{1}, value_shape());
-  auto key_tensor = std::make_shared<Tensor>(key_dtype(), key_shape);
-  auto value_tensor = std::make_shared<Tensor>(value_dtype(), values_shape);
-  auto status_tensor = std::make_shared<Tensor>(kNumberTypeInt, key_shape);
+  auto key_tensor = tensor::from_spec(key_dtype(), key_shape, device::DeviceType::kCPU);
+  auto value_tensor = tensor::from_spec(value_dtype(), values_shape, device::DeviceType::kCPU);
+  auto status_tensor = tensor::from_spec(kNumberTypeInt, key_shape, device::DeviceType::kCPU);
   return {key_tensor, value_tensor, status_tensor};
 }
 
 MapTensor::ExportData MapTensor::ExportSlice(bool incremental, bool *last_slice) const {
   MS_EXCEPTION_IF_NULL(last_slice);
-  DeviceSyncPtr device_sync = device_address();
+  DeviceAddressPtr device_sync = device_address();
   MS_EXCEPTION_IF_NULL(device_sync);
   return ExportDataFromDevice(device_sync, incremental, last_slice);
 }

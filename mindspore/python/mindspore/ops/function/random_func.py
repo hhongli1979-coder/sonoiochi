@@ -765,9 +765,9 @@ def normal_ext(mean=0.0, std=1.0, size=None, generator=None):
     Generates random numbers according to the standard Normal (or Gaussian) random number distribution.
 
     Args:
-        mean (Union[float, Tensor]): Mean value of each element, the shape of the `mean` tensor
+        mean (Union[Tensor]): Mean value of each element, the shape of the `mean` tensor
             should be the same as that of the `std` tensor.
-        std (Union[float, Tensor]): Standard deviation for each element, the shape of the `std` tensor
+        std (Union[Tensor]): Standard deviation for each element, the shape of the `std` tensor
             should be the same as that of the `mean` tensor. The value of `std` should be greater than or equal to 0.
 
     Keyword Args:
@@ -788,6 +788,33 @@ def normal_ext(mean=0.0, std=1.0, size=None, generator=None):
         >>> from mindspore import ops
         >>> from mindspore import Tensor
         >>> mean = Tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)
+        >>> std = Tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)
+        >>> output = ops.function.random_func.normal_ext(mean, std)
+        >>> print(output.shape)
+        (3,)
+
+    .. function:: normal(mean, std) -> Tensor
+        :noindex:
+
+    Similar to the function above, but the means are shared among all drawn elements.
+
+    Args:
+        mean (float): Mean value of each element.
+        std (Tensor): Standard deviation for each element. The value of `std` should be greater
+            than or equal to 0.
+
+    Returns:
+        Outputs a tensor with the same shape as `std`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import ops
+        >>> from mindspore import Tensor
+        >>> mean = 1.
         >>> std = Tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)
         >>> output = ops.function.random_func.normal_ext(mean, std)
         >>> print(output.shape)
@@ -1235,9 +1262,6 @@ def randn_ext(*size, generator=None, dtype=None):
     Returns a new tensor filled with numbers from the normal distribution over an interval :math:`[0, 1)`
     based on the given shape and dtype.
 
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
-
     Args:
         size (Union[int, tuple(int), list(int)]): Shape of the new tensor, e.g. :math:`(2, 3)` or :math:`2`.
 
@@ -1313,9 +1337,6 @@ def randint_ext(*args, generator=None, dtype=None):
 
     Returns a new tensor filled with integer numbers from the uniform distribution over an interval :math:`[low, high)`
     based on the given shape and dtype.
-
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
 
     Args:
         low (int, optional): the lower bound of the generated random number. Default: ``0``.
@@ -1653,9 +1674,6 @@ def randperm_ext(n, *, generator=None, dtype=mstype.int64):
     r"""
     Generates random permutation of integers from 0 to n-1.
 
-    .. warning::
-        - This is an experimental API that is subject to change or deletion.
-
     Args:
         n (Union[Tensor, int]): size of the permutation. int or Tensor with shape: () or (1,) and
             data type int64. The value of `n` must be greater than zero.
@@ -1930,10 +1948,10 @@ def multinomial_ext(input, num_samples, replacement=False, *, generator=None):
         >>> # input1 and input2 have the same meaning.
         >>> output1 = ops.multinomial_ext(input1, 2)
         >>> output2 = ops.multinomial_ext(input2, 2)
-        >>> # print(output1)
-        >>> # [0 1]
-        >>> # print(output2)
-        >>> # [0 1]
+        >>> print(output1)
+        [0 1]
+        >>> print(output2)
+        [0 1]
         >>> print(len(output1))
         2
         >>> print(len(output2))
@@ -1941,8 +1959,8 @@ def multinomial_ext(input, num_samples, replacement=False, *, generator=None):
         >>> # case 2: The output is random, and the length of the output is the same as num_sample.
         >>> # replacement is True.
         >>> output3 = ops.multinomial_ext(input1, 10, replacement=True)
-        >>> # print(output3)
-        >>> # [0 0 1 0 0 0 0 0 0 0]
+        >>> print(output3)
+        [0 0 1 0 0 0 0 0 0 0]
         >>> print(len(output3))
         10
         >>> # case 3: The output is random, and the length of the output is the same as num_sample.
@@ -1950,9 +1968,9 @@ def multinomial_ext(input, num_samples, replacement=False, *, generator=None):
         >>> # rank is 2
         >>> input4 = Tensor([[90, 10, 0], [10, 90, 0]], mstype.float32)
         >>> output4 = ops.multinomial_ext(input4, 10, replacement=True)
-        >>> # print(output4)
-        >>> # [[0 0 0 0 0 0 0 0 1 0]
-        >>> #  [1 1 1 1 1 0 1 1 1 1]]
+        >>> print(output4)
+        [[0 0 0 0 0 0 0 0 1 0]
+         [1 1 1 1 1 0 1 1 1 1]]
     """
     if generator is None:
         generator = default_generator

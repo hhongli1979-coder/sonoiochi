@@ -22,6 +22,7 @@ from typing import Dict, List, Optional
 from mindspore import log as logger
 from mindspore.profiler.common.command_executor import CommandExecutor
 from mindspore.profiler.common.constant import ExportType
+from mindspore.profiler.common.path_manager import PathManager
 
 
 class MsprofCmdTool:
@@ -120,6 +121,7 @@ class MsprofCmdTool:
         Raises:
             FileNotFoundError: If msprof or python3 command is not found.
         """
+        self._check_msprof_profile_path_is_valid()
         if not shutil.which(self._MSPROF_CMD):
             logger.warning(
                 "The msprof command is not found in PATH. Searching in environment variables..."
@@ -131,10 +133,43 @@ class MsprofCmdTool:
                 logger.info("Successfully added msprof command to PATH.")
             else:
                 raise FileNotFoundError("Failed to find msprof command in environment.")
-
+        else:
+            msprof_path = shutil.which(self._MSPROF_CMD)
+        self._check_msprof_permission(msprof_path)
         if not shutil.which("python3"):
             logger.warning("Failed to find python3 command in environment.")
             raise FileNotFoundError("Failed to find python3 command in environment.")
+
+    def _check_msprof_profile_path_is_valid(self):
+        """Check msprof profiler path is invalid."""
+        PathManager.check_directory_path_readable(self._msprof_profile_path)
+        PathManager.check_directory_path_writeable(self._msprof_profile_path)
+        PathManager.check_path_owner_consistent(self._msprof_profile_path)
+        PathManager.check_path_is_other_writable(self._msprof_profile_path)
+        if not PathManager.check_path_is_executable(self._msprof_profile_path):
+            raise PermissionError(f"The '{self._msprof_profile_path}' path is not executable."
+                                  f"Please execute chmod -R 755 {self._msprof_profile_path}")
+
+    def _check_msprof_permission(self, msprof_path):
+        """Check msprof path permissions."""
+        msprof_script_path = self._get_msprof_script_path(self._MSPROF_PY_PATH)
+        if not msprof_script_path:
+            raise FileNotFoundError(
+                "Failed to find msprof.py path. Perhaps the permission of the 'msprof' tool is unexecutable. "
+                "Please check the CANN environment. You can modify the 'msprof' file to an executable permission "
+                "through the chmod method."
+            )
+        if not PathManager.check_path_is_owner_or_root(msprof_script_path) or \
+                not PathManager.check_path_is_owner_or_root(msprof_path):
+            raise PermissionError(f"PermissionError, CANN package user id: {os.stat(msprof_path).st_uid}, "
+                                  f"current user id: {os.getuid()}. "
+                                  f"Ensure CANN package user id and current user id consistency")
+        if not PathManager.check_path_is_executable(msprof_script_path) or \
+                not PathManager.check_path_is_executable(msprof_path):
+            raise PermissionError(f"The '{msprof_script_path}' path or '{msprof_path}' path is not executable."
+                                  f"Please execute chmod u+x {msprof_script_path} and "
+                                  f"chmod u+x {msprof_path}")
+        PathManager.check_path_is_other_writable(msprof_script_path)
 
     def _find_msprof_path(self) -> Optional[str]:
         """Find msprof path in environment variables.
@@ -145,14 +180,14 @@ class MsprofCmdTool:
         if os.environ.get("ASCEND_TOOLKIT_HOME"):
             temp_path = os.path.join(os.environ.get("ASCEND_TOOLKIT_HOME"), "bin")
             if os.path.isdir(temp_path) and self._MSPROF_CMD in os.listdir(temp_path):
-                return temp_path
+                return os.path.abspath(temp_path)
 
         for path in os.environ.get("PATH", "").split(":"):
             if self._ASCEND_MARK in path:
                 prefix = path.split(self._ASCEND_MARK)[0]
                 temp_path = os.path.join(prefix, self._HIAI_MSPROF_TAIL)
                 if os.path.isdir(temp_path) and self._MSPROF_CMD in os.listdir(temp_path):
-                    return temp_path
+                    return os.path.abspath(temp_path)
 
         return None
 
@@ -166,7 +201,8 @@ class MsprofCmdTool:
         if not script_path:
             logger.error("Failed to find get_msprof_info.py path.")
             return {}
-
+        if not PathManager.check_path_is_executable(script_path):
+            raise PermissionError(f"The '{script_path}' path is not executable. Please execute chmod u+x {script_path}")
         host_dir = os.path.join(self._msprof_profile_path, "host")
         cmd = ["python3", script_path, "-dir", host_dir]
         command_outs = CommandExecutor.execute(cmd)[0]

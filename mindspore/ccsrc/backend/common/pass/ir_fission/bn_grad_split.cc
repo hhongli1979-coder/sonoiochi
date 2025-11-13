@@ -19,9 +19,9 @@
 #include <vector>
 
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/backend/kernel_info.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_info.h"
 #include "include/backend/optimizer/helper.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "ops_utils/op_utils.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
@@ -257,6 +257,7 @@ CNodePtr SyncBnGradSplit::SyncBNGradSplitForTBE(const FuncGraphPtr &func_graph, 
 
   auto make_tuple = CreateMakeTupleNode(
     func_graph, std::vector<AnfNodePtr>{bn_reduce_grad_outputs[0], allreduce_mul_outputs[0], allreduce_mul_outputs[1]});
+  MS_EXCEPTION_IF_NULL(make_tuple);
   make_tuple->set_scope(cnode->scope());
   return make_tuple;
 }

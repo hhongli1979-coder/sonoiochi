@@ -23,13 +23,12 @@
 #include "backend/ge_backend/runtime/device_tensor_store.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
-#include "include/common/utils/anfalgo.h"
-#include "include/backend/mem_reuse/mem_tracker.h"
-#ifndef BUILD_LITE
+#include "include/utils/anfalgo.h"
+#include "include/runtime/memory/mem_pool/mem_tracker.h"
 #include "backend/ge_backend/runtime/actor/memory_manager_actor.h"
 #include "backend/ge_backend/utils/device_address_utils.h"
-#endif
-#include "runtime/device/res_manager/hal_res_manager.h"
+#include "include/runtime/hardware_abstract/device_context/device_context.h"
+#include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
 
 namespace mindspore {
 namespace ge_backend {
@@ -201,7 +200,7 @@ size_t GetDefragMemoryStepFreq() {
   static std::once_flag init_flag;
   std::call_once(init_flag, [&]() {
     MS_LOG(INFO) << "Init defrag memory step freq.";
-    const auto &value = common::GetConfigValue(common::kAllocConf, common::kAllocDefragMemoryStepFreq);
+    const auto &value = memory::mem_pool::GetAllocConfigValue(memory::mem_pool::kAllocDefragMemoryStepFreq);
     MS_LOG(INFO) << "Config defrag memory step freq : " << value << ".";
     if (value.size() != 0) {
       std::stringstream sstream(value);
@@ -217,76 +216,23 @@ size_t GetDefragMemoryStepFreq() {
   return defrag_memory_step_freq;
 }
 
-bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor) {
-  MS_EXCEPTION_IF_NULL(dst_device_tensor);
-  MS_EXCEPTION_IF_NULL(src_device_tensor);
-  if (src_device_tensor->GetSize() != dst_device_tensor->GetSize()) {
-    MS_LOG(INFO) << "Copy size is not equal, input size:" << src_device_tensor->GetSize()
-                 << ", output size:" << dst_device_tensor->GetSize();
-  }
-
-  // Exist the size alignment in some device, so get the min device size.
-  size_t copy_size = std::min(src_device_tensor->GetSize(), dst_device_tensor->GetSize());
-
-  if (dst_device_tensor->GetDeviceType() == src_device_tensor->GetDeviceType()) {
-    return dst_device_tensor->SyncDeviceToDevice(src_device_tensor);
-  } else if (src_device_tensor->GetDeviceType() == device::DeviceType::kCPU) {
-    // CPU device tensor copy to other device tensor.
-    return dst_device_tensor->SyncHostToDevice(copy_size, src_device_tensor->GetPtr());
-  } else if (dst_device_tensor->GetDeviceType() == device::DeviceType::kCPU) {
-    // Other device tensor copy to CPU device tensor.
-    return src_device_tensor->SyncDeviceToHost(copy_size, dst_device_tensor->GetMutablePtr());
-  } else {
-    MS_LOG(ERROR) << "Invalid device type, src device type: " << src_device_tensor->GetDeviceType()
-                  << ", dst device type: " << dst_device_tensor->GetDeviceType();
-    return false;
-  }
-}
-
-bool AsyncCopy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor) {
-  MS_EXCEPTION_IF_NULL(dst_device_tensor);
-  MS_EXCEPTION_IF_NULL(src_device_tensor);
-  if (src_device_tensor->GetSize() != dst_device_tensor->GetSize()) {
-    MS_LOG(INFO) << "Copy size is not equal, input size:" << src_device_tensor->GetSize()
-                 << ", output size:" << dst_device_tensor->GetSize();
-  }
-
-  // Exist the size alignment in some device, so get the min device size.
-  size_t copy_size = std::min(src_device_tensor->GetSize(), dst_device_tensor->GetSize());
-
-  if (dst_device_tensor->GetDeviceType() == src_device_tensor->GetDeviceType()) {
-    return dst_device_tensor->AsyncDeviceToDevice(src_device_tensor);
-  } else if (src_device_tensor->GetDeviceType() == device::DeviceType::kCPU) {
-    // CPU device tensor copy to other device tensor.
-    return dst_device_tensor->AsyncHostToDevice(copy_size, src_device_tensor->GetPtr());
-  } else if (dst_device_tensor->GetDeviceType() == device::DeviceType::kCPU) {
-    // Other device tensor copy to CPU device tensor.
-    // Use Sync instead of Async because cpu ops may use host ptr immediately.
-    return src_device_tensor->SyncDeviceToHost(copy_size, dst_device_tensor->GetMutablePtr());
-  } else {
-    MS_LOG(ERROR) << "Invalid device type, src device type: " << src_device_tensor->GetDeviceType()
-                  << ", dst device type: " << dst_device_tensor->GetDeviceType();
-    return false;
-  }
-}
-
-void UpdateRefCount(DeviceTensor *const device_tensor, bool is_max_ref_count) {
-  MS_EXCEPTION_IF_NULL(device_tensor);
+void UpdateRefCount(const KernelTensorPtr &kernel_tensor, bool is_max_ref_count) {
+  MS_EXCEPTION_IF_NULL(kernel_tensor);
   if (is_max_ref_count) {
-    device_tensor->set_original_ref_count(SIZE_MAX);
-    MS_LOG(DEBUG) << "Set origin ref count max for device address:" << device_tensor;
+    kernel_tensor->set_original_ref_count(SIZE_MAX);
+    MS_LOG(DEBUG) << "Set origin ref count max for kernel tensor:" << kernel_tensor->ToString();
   } else {
-    device_tensor->IncreaseOriginalRefCount();
-    MS_LOG(DEBUG) << "Add origin ref count for device address:" << device_tensor
-                  << " origin ref count:" << device_tensor->original_ref_count();
+    kernel_tensor->IncreaseOriginalRefCount();
+    MS_LOG(DEBUG) << "Add origin ref count for kernel tensor:" << kernel_tensor->ToString()
+                  << " origin ref count:" << kernel_tensor->original_ref_count();
   }
-  device_tensor->ResetRefCount();
+  kernel_tensor->ResetRefCount();
 }
 
 void UpdateRefCount(const AnfNodePtr &node, size_t output_idx, bool is_max_ref_count) {
   MS_EXCEPTION_IF_NULL(node);
-  auto device_tensor = AnfAlgo::GetMutableOutputAddr(node, output_idx, false);
-  UpdateRefCount(device_tensor.get(), is_max_ref_count);
+  auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(node, output_idx, false);
+  UpdateRefCount(kernel_tensor, is_max_ref_count);
 }
 
 void FreeMemoryByDeviceContext(DeviceTensor *const device_tensor) {
@@ -294,21 +240,21 @@ void FreeMemoryByDeviceContext(DeviceTensor *const device_tensor) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  auto device_type = device::GetDeviceTypeByName(ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
-  if (device_tensor->GetDeviceType() != device_type) {
-    device_type = device_tensor->GetDeviceType();
-  }
-  device::ResKey res_key{device_type, device_id};
-  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
-  MS_EXCEPTION_IF_NULL(res_manager);
-  res_manager->FreeMemory(device_tensor);
+  auto device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  device::DeviceContextKey host_key = {device::GetDeviceTypeByName(device_name), device_id};
+  device::DeviceContext *host_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
+  MS_EXCEPTION_IF_NULL(host_context);
+  MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
+  host_context->device_res_manager_->FreeMemory(device_tensor);
 }
 
-void FreeMemoryByValueNode(const std::vector<std::weak_ptr<ValueNode>> &held_by_nodes, DeviceTensor *device_tensor) {
-  MS_EXCEPTION_IF_NULL(device_tensor);
+void FreeMemoryByValueNode(const std::vector<std::weak_ptr<ValueNode>> &held_by_nodes,
+                           const KernelTensorPtr &kernel_tensor) {
+  MS_EXCEPTION_IF_NULL(kernel_tensor);
+  auto device_tensor = kernel_tensor->device_address();
   device_tensor->ClearHeldByNodes();
-  device_tensor->set_original_ref_count(SIZE_MAX);
-  device_tensor->ResetRefCount();
+  kernel_tensor->set_original_ref_count(SIZE_MAX);
+  kernel_tensor->ResetRefCount();
 
   for (auto &node : held_by_nodes) {
     auto value_node = node.lock();
@@ -552,7 +498,7 @@ void UpdateDynamicShapeAndSize(tensor::Tensor *input_tensor, KernelTensorPtr ker
     kOpFormat_DEFAULT, kOpFormat_ND, kOpFormat_NCHW, kOpFormat_NHWC, kOpFormat_HWCN,
   };
   if (kNormalFormat.find(device_format) != kNormalFormat.end()) {
-    auto tensor_data_size = input_tensor->data().nbytes();
+    auto tensor_data_size = input_tensor->DataNBytes();
     MS_LOG(DEBUG) << "Set device address:" << device_tensor << " size from:" << device_tensor->GetSize()
                   << " to:" << tensor_data_size;
     device_tensor->SetSize(tensor_data_size);

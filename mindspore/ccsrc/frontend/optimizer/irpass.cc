@@ -15,6 +15,7 @@
  */
 
 #include "frontend/optimizer/irpass.h"
+#include <memory>
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "mindspore/ops/op_def/sparse_tensor_ops.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
@@ -25,6 +26,7 @@
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/arithmetic_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
+#include "include/utils/convert_utils.h"
 #include "frontend/optimizer/irpass/arithmetic_simplify.h"
 #include "frontend/optimizer/irpass/branch_culling.h"
 #include "frontend/optimizer/irpass/cast_eliminate.h"
@@ -71,6 +73,9 @@
 #include "frontend/optimizer/irpass/loop_unroll.h"
 #include "frontend/optimizer/irpass/morph.h"
 #include "frontend/optimizer/irpass/make_tuple_from_fprop_eliminate.h"
+#include "frontend/optimizer/irpass/virtualviewgrad_op.h"
+#include "frontend/optimizer/irpass/virtualview_op.h"
+#include "frontend/optimizer/irpass/view_inplace_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
@@ -96,9 +101,9 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
     MakeSubstitution(std::make_shared<ArithmeticSimplify>(), "arithmetic_simplify",
                      {prim::kPrimScalarAdd, prim::kPrimScalarMul, prim::kPrimAdd, prim::kPrimidentity,
                       prim::kPrimMomentum, prim::kPrimMul, prim::kPrimMuls, prim::kPrimPow});
-  special_op_eliminate_ = MakeSubstitution(
-    std::make_shared<SpecialOpEliminater>(), "special_op_eliminate",
-    {prim::kPrimInsertGradientOf, prim::kPrimHookBackward, prim::kPrimCellBackwardHook, prim::kPrimPrintShapeType});
+  special_op_eliminate_ =
+    MakeSubstitution(std::make_shared<SpecialOpEliminater>(), "special_op_eliminate",
+                     {prim::kPrimInsertGradientOf, prim::kPrimHookBackward, prim::kPrimPrintShapeType});
   mutable_op_eliminate_ =
     MakeSubstitution(std::make_shared<MutableEliminater>(), "mutable_eliminate", prim::kPrimMutable);
   ad_related_special_op_eliminate_ =
@@ -176,6 +181,10 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   depend_value_elim_ = MakeSubstitution(std::make_shared<DependValueElim>(), "depend_value_elim", prim::kPrimDepend);
   all_reduce_const_elim_ =
     MakeSubstitution(std::make_shared<AllReduceConstElim>(), "reduce_all_const_elim", prim::kPrimAllReduce);
+  virtual_view_grad_op_eliminate_ = MakeSubstitution(std::make_shared<VirtualViewGradEliminater>(),
+                                                     "virtual_view_grad_eliminate", prim::kPrimVirtualViewGrad);
+  virtual_view_op_eliminate_ =
+    MakeSubstitution(std::make_shared<VirtualViewEliminater>(), "virtual_view_eliminate", IsVirtualViewCNode);
 
   // Environ Item Eliminate
   environ_get_eliminate_ =

@@ -1,4 +1,19 @@
 #!/bin/bash
+# Copyright 2025 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+
 # This script is used to run perf/iotop/ltrace by profiling.
 
 command_type=$1
@@ -29,8 +44,12 @@ function kill_prof_cmd(){
         pidLine=`pstree -p ${command_param}`
         pidLine=`echo $pidLine | awk 'BEGIN{ FS="(" ; RS=")" } NF>1 { print $NF }'`
         for pid in $pidLine
-            do 
-                sudo kill -2 ${pid}
+            do
+                if [[ -n "${pid}" && "${pid}" =~ ^[0-9]+$ ]]; then
+                    if kill -0 "${pid}" 2>/dev/null; then
+                        sudo kill -9 "${pid}"
+                    fi
+                fi
             done     
         exit 1
     else
@@ -64,7 +83,12 @@ function check_pid(){
 
 function run_prof_trace_cmd(){
     check_pid
-    perf trace -T --syscalls -p "${command_param}"
+    local max_retries=20
+    local status=-1
+    for ((retry=0; retry < max_retries && status != 0; retry++)); do
+        perf trace -T --syscalls -p "${command_param}"
+        status=$?
+    done
 }
 
 function run_ltrace_cmd(){
@@ -73,7 +97,11 @@ function run_ltrace_cmd(){
 
 function run_iotop_cmd(){
     check_pid
-    iotop -b -d 0.02 -P -t -p "${command_param}"
+    iotop -b -d 0.02 -P -t -p "${command_param}" &
+    while ps -p "${command_param}" > /dev/null 2>&1; do
+        sleep 1
+    done
+    pkill -9 iotop
 }
 
 function check_username(){
@@ -107,9 +135,8 @@ function get_cmd(){
         arr[i]=${compile}
     done
     cmd="${script_dir}/${script_name} get-version perf,${script_dir}/${script_name} get-version ltrace,${script_dir}/${script_name} get-version iotop"
-    cmd="${cmd},${script_dir}/${script_name} kill pid"
     for i in "${arr[@]}"; do
-        cmd="${cmd},${script_dir}/${script_name} perf $i,${script_dir}/${script_name} ltrace $i,${script_dir}/${script_name} iotop $i"
+        cmd="${cmd},${script_dir}/${script_name} perf $i,${script_dir}/${script_name} ltrace $i,${script_dir}/${script_name} iotop $i,${script_dir}/${script_name} kill $i"
     done
     cmd="$command_param ALL=(ALL:ALL) NOPASSWD:${cmd}"
     cmd=$(echo -e "${cmd}\nDefaults env_reset")

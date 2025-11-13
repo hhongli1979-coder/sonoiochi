@@ -22,13 +22,15 @@
 #include "mindspore/ops/op_def/random_op_name.h"
 #include "mindspore/ops/op_def/nn_op_name.h"
 #include "include/backend/optimizer/helper.h"
-#include "common/kernel_build_info.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_build_info.h"
 #include "utils/trace_base.h"
 #include "include/backend/kernel_graph.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
-#include "include/backend/kernel_info.h"
-#include "common/oplib/oplib.h"
+#include "include/utils/anfalgo.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_info.h"
+#include "include/runtime/hardware_abstract/kernel_base/oplib/oplib.h"
+#include "ir/tensor_new.h"
+#include "ir/dtype/tensor_type.h"
 
 namespace mindspore::opt {
 namespace {
@@ -41,7 +43,7 @@ tensor::TensorPtr CreateTensor(T seed) {
   TensorTypePtr tensor_type = std::make_shared<TensorType>(kInt64);
   MS_EXCEPTION_IF_NULL(tensor_type);
   tensor::DeviceInfo device_info{kOpFormat_DEFAULT, tensor_type};
-  tensor::TensorPtr indices_tensor = std::make_shared<tensor::Tensor>(type->type_id(), indices_shape);
+  tensor::TensorPtr indices_tensor = tensor::from_spec(type->type_id(), indices_shape, device::DeviceType::kCPU);
   MS_EXCEPTION_IF_NULL(indices_tensor);
   indices_tensor->set_device_info(device_info);
   // 2 set value of tensor

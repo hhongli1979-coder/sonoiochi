@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,22 +19,17 @@
 #ifndef MINDSPORE_CORE_IR_DTYPE_TYPE_H_
 #define MINDSPORE_CORE_IR_DTYPE_TYPE_H_
 
-#include <cstddef>
-#include <iostream>
-#include <initializer_list>
 #include <unordered_map>
 #include <memory>
-#include <utility>
-#include <sstream>
 #include <string>
 #include <vector>
 #include <type_traits>
 #include <algorithm>
+
 #include "utils/hash_map.h"
 #include "base/base.h"
 #include "ir/named.h"
 #include "ir/dtype/type_id.h"
-#include "utils/ms_utils.h"
 
 namespace mindspore {
 
@@ -296,18 +291,7 @@ struct MS_CORE_API TypeListHasher {
 
 /// \brief TypeListEqual provides an equivalent function for the list of shared_ptr of Type.
 struct MS_CORE_API TypeListEqual {
-  bool operator()(TypePtrList const &lhs, TypePtrList const &rhs) const {
-    const auto size = lhs.size();
-    if (size != rhs.size()) {
-      return false;
-    }
-    for (std::size_t i = 0; i < size; ++i) {
-      if (!common::IsEqual(lhs[i], rhs[i])) {
-        return false;
-      }
-    }
-    return true;
-  }
+  bool operator()(TypePtrList const &lhs, TypePtrList const &rhs) const;
 };
 
 // Hash map that using TypePtrList as the key.

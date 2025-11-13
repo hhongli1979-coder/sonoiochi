@@ -19,8 +19,8 @@
 from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore.ops import _constants
 from mindspore.ops.function import *
-from mindspore.ops.function.array_func import chunk_ext, zero_
-from mindspore.ops.function.math_func import all, argmax_ext, float_power_ext, erfinv_, tanh_, bernoulli_ext
+from mindspore.ops.function.array_func import chunk_ext, zero_, tensor_scatter_add
+from mindspore.ops.function.math_func import all, argmax_ext, float_power_ext, erfinv_, tanh_, bernoulli_ext, bernoulli_
 from mindspore.ops.function.random_func import random_, uniform_ext, uniform_, normal_, exponential_
 from mindspore.ops import operations as P
 from mindspore.ops.operations import array_ops
@@ -266,6 +266,7 @@ setattr(tensor_operator_registry, 'erf', erf)
 setattr(tensor_operator_registry, 'erfc', erfc)
 setattr(tensor_operator_registry, 'standard_normal', P.StandardNormal)
 setattr(tensor_operator_registry, 'sigmoid', sigmoid)
+setattr(tensor_operator_registry, 'sigmoid_', auto_generate.inplace_sigmoid)
 setattr(tensor_operator_registry, 'median', Median)
 setattr(tensor_operator_registry, 'tanh', tanh)
 setattr(tensor_operator_registry, 'tanh_', tanh_)
@@ -397,6 +398,7 @@ setattr(tensor_operator_registry, 'inplace_scatter_add', auto_generate.inplace_s
 setattr(tensor_operator_registry, 'slice_scatter', slice_scatter)
 setattr(tensor_operator_registry, 'select_scatter', select_scatter)
 setattr(tensor_operator_registry, 'bernoulli', bernoulli_ext)
+setattr(tensor_operator_registry, 'bernoulli_', bernoulli_)
 setattr(tensor_operator_registry, 'poisson', P.Poisson)
 setattr(tensor_operator_registry, 'randperm', P.Randperm)
 setattr(tensor_operator_registry, 'multinomial', multinomial)
@@ -451,6 +453,7 @@ setattr(tensor_operator_registry, 'ne', ne)
 setattr(tensor_operator_registry, 'not_equal', not_equal)
 setattr(tensor_operator_registry, 'sgn', sgn)
 setattr(tensor_operator_registry, 'sign', sign)
+setattr(tensor_operator_registry, 'sign_', auto_generate.inplace_sign)
 setattr(tensor_operator_registry, 'signbit', signbit)
 setattr(tensor_operator_registry, 'sinh', sinh)
 setattr(tensor_operator_registry, 'trunc', trunc)

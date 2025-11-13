@@ -20,7 +20,7 @@ from mindspore.mint import log1p
 from mindspore.mint.special import log1p as special_log1p
 from tests.mark_utils import arg_mark
 from tests.st.utils import test_utils
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
 
 
 def generate_random_input(shape, dtype):
@@ -52,7 +52,7 @@ def log1p_vmap_func(x):
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows',
-                      'cpu_macos'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+                      'cpu_macos'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @test_utils.run_test_with_On
 def test_ops_log1p_normal(context_mode):
@@ -120,6 +120,4 @@ def test_log1p_dynamic_shape():
     """
     ms_data1 = generate_random_input((2, 3, 4, 5), np.float32)
     ms_data2 = generate_random_input((3, 4, 5, 6, 7), np.float32)
-    TEST_OP(log1p_forward_func
-            , [[ms.Tensor(ms_data1)], [ms.Tensor(ms_data2)]]
-            , 'log1p')
+    TEST_OP(log1p_forward_func, [[ms.Tensor(ms_data1)], [ms.Tensor(ms_data2)]])

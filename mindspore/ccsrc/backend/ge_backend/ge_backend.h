@@ -24,9 +24,8 @@
 #include <unordered_set>
 #include "backend/backend_manager/backend_manager.h"
 #include "backend/backend_manager/backend_jit_config.h"
-#include "include/backend/visible.h"
 #include "ir/tensor.h"
-#include "backend/common/session/kernel_graph_mgr.h"
+#include "backend/common/kernel_graph/kernel_graph_mgr.h"
 #include "abstract/abstract_value.h"
 #include "backend/ge_backend/runtime/graph_partition.h"
 #include "backend/ge_backend/runtime/graph_compiler.h"
@@ -37,7 +36,7 @@ namespace backend {
 namespace ge_backend {
 enum CompileType { NotSupport = 0, SubGraph = 1, WholeGraph = 2 };
 // The base class of all supported backend.
-class BACKEND_EXPORT GEBackend : public BackendBase {
+class GEBackend : public BackendBase {
  public:
   GEBackend();
   ~GEBackend() = default;
@@ -62,7 +61,6 @@ class BACKEND_EXPORT GEBackend : public BackendBase {
   void Init();
   bool OpenTsd(const std::shared_ptr<MsContext> &ms_context_ptr);
   bool CloseTsd(bool force);
-  void DestroyHccl();
 
   // for Build
   BackendGraphId CompileWholeGraph(const FuncGraphPtr &func_graph, const BackendJitConfig &backend_jit_config);
@@ -102,10 +100,8 @@ class BACKEND_EXPORT GEBackend : public BackendBase {
                                 const mindspore::device::DeviceAddressPtr &device_tensor,
                                 const tensor::TensorPtr &input_tensor);
   void SetTensorUpdateCallback(const tensor::TensorPtr &update_tensor);
-  void SyncTensorData(const tensor::TensorPtr &host_tensor, const std::shared_ptr<device::DeviceAddress> &device_tensor,
-                      const AnfNodePtr &node);
-  bool Copy(const mindspore::device::DeviceAddress *dst_device_tensor,
-            mindspore::device::DeviceAddress *src_device_tensor);
+  bool Copy(KernelTensor *const dst_kernel_tensor, const tensor::TensorPtr &src_tensor) const;
+  bool Copy(KernelTensor *const dst_kernel_tensor, KernelTensor *const src_kernel_tensor) const;
   // outputs
   void ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<tensor::TensorPtr> *outputs,
                         std::vector<TypePtr> *output_types);
@@ -136,8 +132,8 @@ class BACKEND_EXPORT GEBackend : public BackendBase {
   std::set<GraphId> graph_ids_;
   std::vector<AnfNodePtr> control_nodes_;
 
-  // All the backend graphs shared the members and status in the graph building and running. Need clear the object when
-  // the graph destroy.
+  // All the backend graphs shared the members and status in the graph building and running. Need clear the object
+  // when the graph destroy.
   mindspore::HashMap<BackendGraphId, KernelGraphPtr> graph_map_;
   mindspore::HashMap<BackendGraphId, FuncGraphPtr> root_graph_map_;
   // if param init in device, for refmode

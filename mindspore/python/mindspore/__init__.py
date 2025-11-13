@@ -16,10 +16,10 @@
 from __future__ import absolute_import
 
 from mindspore.run_check import run_check
-from mindspore import common, dataset, mindrecord, train, log, amp
+from mindspore import common, dataset, mindrecord, train, log, amp, device_manager
 from mindspore import profiler, communication, numpy, parallel, hal, runtime, device_context
 from mindspore.common import *
-from mindspore.common import _tensor_docs
+from mindspore.common import _tensor_docs, bool, int, float
 del _tensor_docs
 from mindspore.mindrecord import *
 from mindspore.ops import _op_impl, grad, value_and_grad, vjp, jvp, jacfwd, jacrev, vmap, get_grad, constexpr
@@ -30,7 +30,7 @@ from mindspore.device_manager import *
 from mindspore.runtime import *
 from mindspore.context import GRAPH_MODE, PYNATIVE_MODE, set_context, get_context, set_auto_parallel_context, \
     get_auto_parallel_context, reset_auto_parallel_context, ParallelMode, set_ps_context, \
-    get_ps_context, reset_ps_context, set_offload_context, get_offload_context, STRICT, COMPATIBLE, LAX
+    get_ps_context, reset_ps_context, STRICT, COMPATIBLE, LAX
 from mindspore.version import __version__
 from mindspore.profiler import Profiler, EnvProfiler
 from mindspore.parallel import set_algo_parameters, get_algo_parameters, reset_algo_parameters, \
@@ -45,6 +45,10 @@ from mindspore._check_jit_forbidden_api import get_obj_module_and_name_info, is_
     is_invalid_or_jit_forbidden_method
 from mindspore import mint
 from mindspore.ops._utils import arg_handler, arg_dtype_cast
+from mindspore import onnx
+from mindspore import graph
+from mindspore import multiprocessing
+from mindspore._c_expression import frombuffer
 
 __all__ = ["run_check"]
 __all__.extend(__version__)
@@ -57,4 +61,6 @@ __all__.extend(rewrite.__all__)
 __all__.extend(safeguard.__all__)
 __all__.extend(device_manager.__all__)
 __all__.extend(runtime.__all__)
+__all__.extend(graph.__all__)
 __all__.append("Profiler")
+__all__.append("frombuffer")

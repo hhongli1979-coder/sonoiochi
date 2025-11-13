@@ -21,8 +21,8 @@
 #include "mindspore/ops/op_def/math_ops.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
-#include "runtime/graph_scheduler/actor/any_type_kernel_actor.h"
-#include "runtime/graph_scheduler/actor/memory_manager_actor.h"
+#include "runtime/core/actors/dynamic_type/any_type_kernel_actor.h"
+#include "runtime/core/actors/base/memory_manager_actor.h"
 
 namespace mindspore {
 namespace runtime {
@@ -100,17 +100,14 @@ TEST_F(AnyTypeKernelActorTest, RunOpData) {
 
   auto ms_context = MsContext::GetInstance();
   int last_execution_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
-  bool last_enable_mindrt = ms_context->get_param<bool>(MS_CTX_ENABLE_MINDRT);
   uint32_t last_device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   std::string last_device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
 
   ms_context->set_param<int>(MS_CTX_EXECUTION_MODE, kGraphMode);
-  ms_context->set_param<bool>(MS_CTX_ENABLE_MINDRT, true);
   ms_context->set_param<uint32_t>(MS_CTX_DEVICE_ID, device_id);
   ms_context->set_param<std::string>(MS_CTX_DEVICE_TARGET, device_name);
   MS_REGISTER_DEVICE(device_name, TestDeviceContext);
-  MS_REGISTER_HAL_RES_MANAGER(kCPUDevice, DeviceType::kCPU, TestResManager);
-  DeviceContextKey device_context_key{device_name, device_id};
+  DeviceContextKey device_context_key{device::GetDeviceTypeByName(device_name), device_id};
   auto device_context = std::make_shared<TestDeviceContext>(device_context_key);
 
   auto graph_pair = BuildAnyTypeGraph();
@@ -131,14 +128,16 @@ TEST_F(AnyTypeKernelActorTest, RunOpData) {
   op_context.sequential_num_ = 140429;
   op_context.results_ = &result;
 
-  auto kernel_tensor0 = AnfAlgo::CreateKernelTensor(
-    &input_0, sizeof(DataType), Format::DEFAULT_FORMAT, TypeId::kNumberTypeFloat32, shape,
-    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+  auto kernel_tensor0 =
+    AnfAlgo::CreateKernelTensor(&input_0, sizeof(DataType), Format::DEFAULT_FORMAT, TypeId::kNumberTypeFloat32, shape,
+                                device::GetDeviceNameByType(device_context->device_context_key().device_type_),
+                                device_context->device_context_key().device_id_);
   auto op_data0 = std::make_shared<OpData<KernelTensor>>(any_type_kernel_actor->GetAID(), kernel_tensor0, 0);
 
-  auto kernel_tensor1 = AnfAlgo::CreateKernelTensor(
-    &input_1, sizeof(DataType), Format::DEFAULT_FORMAT, TypeId::kNumberTypeFloat32, shape,
-    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+  auto kernel_tensor1 =
+    AnfAlgo::CreateKernelTensor(&input_1, sizeof(DataType), Format::DEFAULT_FORMAT, TypeId::kNumberTypeFloat32, shape,
+                                device::GetDeviceNameByType(device_context->device_context_key().device_type_),
+                                device_context->device_context_key().device_id_);
   auto op_data1 = std::make_shared<OpData<KernelTensor>>(any_type_kernel_actor->GetAID(), kernel_tensor1, 1);
 
   any_type_kernel_actor->input_datas_num_ = 2;
@@ -148,7 +147,6 @@ TEST_F(AnyTypeKernelActorTest, RunOpData) {
   ASSERT_EQ(any_type_kernel_actor->input_op_datas_[op_context.sequential_num_].size(), 1);
 
   ms_context->set_param<int>(MS_CTX_EXECUTION_MODE, last_execution_mode);
-  ms_context->set_param<bool>(MS_CTX_ENABLE_MINDRT, last_enable_mindrt);
   ms_context->set_param<uint32_t>(MS_CTX_DEVICE_ID, last_device_id);
   ms_context->set_param<std::string>(MS_CTX_DEVICE_TARGET, last_device_target);
 }

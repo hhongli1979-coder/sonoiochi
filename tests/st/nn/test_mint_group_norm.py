@@ -21,7 +21,7 @@ from mindspore import mint
 from mindspore import Tensor, jit
 from tests.st.utils import test_utils
 from tests.mark_utils import arg_mark
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
 
 
 @test_utils.run_with_cell
@@ -42,7 +42,7 @@ def grad_group_norm_net(input_x, num_group, num_channels, eps=1e-05, affine=True
     return ms.grad(net)(input_x)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_groupnorm_para_customed_dtype(mode):
     """
@@ -108,4 +108,4 @@ def test_mint_group_norm_dyn():
                              [[3.], [5.], [7.]],
                              [[9.], [2.], [5.]],
                              [[7.], [5.], [1.]]]]]).astype(np.float32))
-    TEST_OP(forward_group_norm_net_for_dyn, [[in1], [in2]], '', disable_yaml_check=True)
+    TEST_OP(forward_group_norm_net_for_dyn, [[in1], [in2]], disable_case=['EmptyTensor', 'ScalarTensor'])

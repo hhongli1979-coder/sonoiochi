@@ -18,7 +18,7 @@
 #include "minddata/dataset/util/log_adapter.h"
 #include "minddata/dataset/util/system_pool.h"
 #ifdef WITH_BACKEND
-#include "mindspore/ccsrc/runtime/hardware/device_context_manager.h"
+#include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
 #endif
 
 namespace mindspore {
@@ -252,7 +252,8 @@ Status Arena::Init() {
       auto ms_context = MsContext::GetInstance();
       RETURN_UNEXPECTED_IF_NULL(ms_context);
       auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET), ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+        {device::GetDeviceTypeByName(ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET)),
+         ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
       RETURN_UNEXPECTED_IF_NULL(device_context);
       RETURN_UNEXPECTED_IF_NULL(device_context->device_res_manager_);
       ptr_ = device_context->device_res_manager_->AllocateHostMemory(sz);

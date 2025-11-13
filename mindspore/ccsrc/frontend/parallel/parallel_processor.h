@@ -22,7 +22,6 @@
 #include <utility>
 
 #include "ir/anf.h"
-#include "ir/manager.h"
 #include "frontend/parallel/parallel_processor_context.h"
 #include "frontend/parallel/ops_info/operator_info.h"
 
@@ -36,11 +35,12 @@ class ParallelProcessor {
 
   void Process();
 
-  static void ForwardCommunication(OperatorVector forward_op, const CNodePtr &node);
+  static void ForwardCommunication(const OperatorVector &forward_op, const ForwardOpList &forward_op_list,
+                                   const CNodePtr &node);
   static void InsertForwardOps(const OperatorInfoPtr &distribute_operator, const CNodePtr &cnode);
   static TensorLayout GetTensorInLayout(const AnfNodePtr &pre_node, std::vector<int> get_item_index);
-  static void Redistribution(const std::pair<AnfNodePtr, int> &node_pair, const AnfNodePtr &pre_node,
-                             const std::vector<int> &get_item_index);
+  static void Redistribution(const std::pair<AnfNodePtr, PosPair> &node_pair, const AnfNodePtr &pre_node,
+                             const std::vector<int> &get_item_index, std::pair<AnfNodePtr, int> *new_next_node);
   static void StepRedistribution(const CNodePtr &cnode, const NodeUsersMap &node_users_map);
 
  private:

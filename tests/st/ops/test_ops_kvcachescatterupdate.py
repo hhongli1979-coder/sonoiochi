@@ -20,7 +20,7 @@ from mindspore.ops.auto_generate import KVCacheScatterUpdate
 from mindspore.common.parameter import Parameter
 from mindspore import context, Tensor, jit
 from tests.st.utils import test_utils
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.mark_utils import arg_mark
 
 kv_cache_scatter_update_op = KVCacheScatterUpdate()
@@ -57,7 +57,7 @@ def expect_func(var, indices, updates, axis):
     return output
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_kvcachescatterupdate_forward_mode():
     """
     Feature: Test kv_cache_scatter_update with static shape in GE.
@@ -100,7 +100,8 @@ def test_scatter_value(mode):
     elif mode == 'KBK':
         context.set_context(mode=ms.GRAPH_MODE)
         output = (jit(kvcachescatterupdate_forward_func, jit_level="O0"))(Parameter(Tensor(var), "var"),
-                                                                          Tensor(indices), Tensor(updates), -1, 'update')
+                                                                          Tensor(indices), Tensor(updates),
+                                                                          -1, 'update')
     else:
         context.set_context(mode=ms.GRAPH_MODE)
         output = (jit(kvcachescatterupdate_forward_func, backend="GE"))(Parameter(Tensor(var), "var"),
@@ -128,4 +129,7 @@ def test_ops_dynamic():
 
     TEST_OP(kv_cache_scatter_update_op,
             [[var_1, indices_1, updates_1, -1, 'update'], [var_2, indices_2, updates_2, -1, 'update']],
-            'kv_cache_scatter_update', disable_grad=True, disable_input_check=True)
+            disable_case=['DiscontiguousInput', 'EmptyTensor', 'ScalarTensor'],
+            case_config={'disable_input_check': True,
+                         'disable_grad': True,
+                         'deterministic_use_origin_inputs': True})

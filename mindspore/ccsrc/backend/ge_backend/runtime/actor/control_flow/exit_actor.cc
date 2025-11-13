@@ -17,9 +17,9 @@
 #include <algorithm>
 #include "backend/ge_backend/runtime/actor/control_flow/exit_actor.h"
 #include "backend/ge_backend/runtime/actor/output_actor.h"
-#include "include/backend/mem_reuse/mem_tracker.h"
-#include "runtime/device/res_manager/hal_res_manager.h"
-#include "utils/ms_context.h"
+#include "include/runtime/memory/mem_pool/mem_tracker.h"
+#include "include/runtime/hardware_abstract/device_context/device_context.h"
+#include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
 
 namespace mindspore {
 namespace ge_backend {
@@ -176,21 +176,23 @@ void ExitActor::IncreaseDynamicRefCounts(OpContext<KernelTensor> *const context)
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  auto device_type = device::GetDeviceTypeByName(ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
-  device::ResKey res_key{device_type, device_id};
-  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
-  MS_EXCEPTION_IF_NULL(res_manager);
+  auto device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  device::DeviceContextKey host_key = {device::GetDeviceTypeByName(device_name), device_id};
+  device::DeviceContext *host_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
+  MS_EXCEPTION_IF_NULL(host_context);
+  MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
 
   // The input device tensor may not have users and needs to free the memory.
   for (size_t i = 0; i < input_kernel_tensors_.size(); ++i) {
     if ((input_kernel_tensors_[i] != nullptr) && (input_kernel_tensors_[i]->device_address() != nullptr) &&
-        (device_type != input_kernel_tensors_[i]->GetDeviceType())) {
-      MS_LOG(EXCEPTION) << "GE backend only support Ascend, but get " << input_kernel_tensors_[i]->device_name();
+        (device::GetDeviceTypeByName(device_name) != input_kernel_tensors_[i]->GetDeviceType())) {
+      MS_LOG(EXCEPTION) << "GE backend only support Ascend, but get "
+                        << device::GetDeviceNameByType(input_kernel_tensors_[i]->GetDeviceType());
     }
     if ((input_kernel_tensors_[i] != nullptr) && (input_kernel_tensors_[i]->device_address() != nullptr) &&
-        (input_kernel_tensors_[i]->device_address()->dynamic_ref_count() == 0)) {
+        (input_kernel_tensors_[i]->dynamic_ref_count() == 0)) {
       MS_LOG(INFO) << GetAID().Name() << " input index:" << i << " has no user and free the memory.";
-      res_manager->FreeMemory(input_kernel_tensors_[i]->device_address().get());
+      host_context->device_res_manager_->FreeMemory(input_kernel_tensors_[i]->device_address().get());
     }
   }
 }
@@ -267,13 +269,17 @@ void ExitActor::MergeDynamiclenDeviceAddress(OpContext<KernelTensor> *const cont
   }
 }
 
-bool ExitActor::IsNeedCopyDeviceAddress(DeviceTensor *const input_device_tensor, size_t index) {
+bool ExitActor::IsNeedCopyDeviceAddress(const KernelTensorPtr &input_kernel_tensor, size_t index) {
+  if (input_kernel_tensor == nullptr) {
+    return false;
+  }
+  auto input_device_tensor = input_kernel_tensor->device_address();
   if ((input_device_tensor == nullptr) || (!is_need_copy_device_tensors_[index])) {
     return false;
   }
 
   if (is_need_dynamic_checks_[index]) {
-    if (input_device_tensor->dynamic_ref_count() != INT32_MAX) {
+    if (input_kernel_tensor->dynamic_ref_count() != INT32_MAX) {
       return false;
     }
     const auto &node = input_device_tensor->GetNodeIndex().first;
@@ -333,8 +339,8 @@ void ExitActor::CopyDeviceAddress(OpContext<KernelTensor> *const context) {
   std::vector<KernelTensorPtr> new_kernel_tensors;
   for (size_t i = 0; i < input_kernel_tensors_.size(); ++i) {
     auto input_device_tensor =
-      input_kernel_tensors_[i] == nullptr ? nullptr : input_kernel_tensors_[i]->device_address().get();
-    if (!IsNeedCopyDeviceAddress(input_device_tensor, i)) {
+      input_kernel_tensors_[i] == nullptr ? nullptr : input_kernel_tensors_[i]->device_address();
+    if (!IsNeedCopyDeviceAddress(input_kernel_tensors_[i], i)) {
       (void)new_kernel_tensors.emplace_back(input_kernel_tensors_[i]);
       continue;
     }
@@ -353,13 +359,12 @@ void ExitActor::CopyDeviceAddress(OpContext<KernelTensor> *const context) {
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
     auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    auto device_type = device::GetDeviceTypeByName(ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
-    if (device_type != input_device_tensor->GetDeviceType()) {
-      device_type = input_device_tensor->GetDeviceType();
-    }
-    device::ResKey res_key{device_type, device_id};
-    auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
-    MS_EXCEPTION_IF_NULL(res_manager);
+    auto device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+    device::DeviceContextKey host_key{device::GetDeviceTypeByName(device_name), device_id};
+    device::DeviceContext *host_context =
+      device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
+    MS_EXCEPTION_IF_NULL(host_context);
+    MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
 
     const KernelWithIndex &node_with_index = input_device_tensor->GetNodeIndex();
     MS_EXCEPTION_IF_NULL(node_with_index.first);
@@ -377,32 +382,32 @@ void ExitActor::CopyDeviceAddress(OpContext<KernelTensor> *const context) {
                   << (kernel_tensor->GetType() == nullptr ? "null" : kernel_tensor->GetType()->ToString());
     (void)created_kernel_tensors_.emplace_back(new_kernel_tensor);
     (void)new_kernel_tensors.emplace_back(new_kernel_tensor);
-    new_device_tensor->set_need_sync_user_data(input_device_tensor->need_sync_user_data());
+    new_kernel_tensor->set_need_sync_user_data(input_kernel_tensors_[i]->need_sync_user_data());
     new_device_tensor->SetNodeIndex(node_with_index.first, node_with_index.second);
     new_device_tensor->set_from_persistent_mem(input_device_tensor->from_persistent_mem());
     // The device address which is created by actor uses the dynamic ref count.
-    new_device_tensor->set_dynamic_ref_count(0);
-    new_device_tensor->set_original_ref_count(SIZE_MAX);
-    new_device_tensor->ResetRefCount();
+    new_kernel_tensor->set_dynamic_ref_count(0);
+    new_kernel_tensor->set_original_ref_count(SIZE_MAX);
+    new_kernel_tensor->ResetRefCount();
 
     // If the address ptr can't be changed, then alloc the new device memory and copy the data.
-    if (input_device_tensor->is_ptr_persisted()) {
+    if (input_kernel_tensors_[i]->is_ptr_persisted()) {
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, GetAID().Name(), "CopyDeviceAddress", "");
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, GetAID().Name(), memory::mem_pool::MemType::kOther,
                                                      new_device_tensor->GetSize(), new_device_tensor.get());
-      if (!res_manager->AllocateMemory(new_device_tensor.get(), kDefaultStreamIndex)) {
+      if (!host_context->device_res_manager_->AllocateMemory(new_device_tensor.get(), kDefaultStreamIndex)) {
         SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, GetAID().Name(),
                                                     new_device_tensor->GetSize());
       }
-      if (!new_device_tensor->SyncDeviceToDevice(input_device_tensor)) {
+      if (!SyncCopy(new_kernel_tensor.get(), input_kernel_tensors_[i].get(), kDefaultStreamIndex)) {
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR(*context, "Sync device to device failed.");
       }
+      (void)host_context->device_res_manager_->SyncAllStreams();
     } else {
       // Move the device ptr from input_device_tensor to new_device_tensor.
       input_device_tensor->Swap(new_device_tensor.get());
-      if (new_device_tensor->deleter() == nullptr) {
-        new_device_tensor->set_from_mem_pool(true);
-      }
+      new_kernel_tensor->set_managed_by_somas(input_kernel_tensors_[i]->managed_by_somas());
+      new_device_tensor->set_from_mem_pool(true);
     }
     MS_LOG(DEBUG) << GetAID().Name() << " creates the dynamic ref device address:" << new_device_tensor.get()
                   << ", ptr:" << new_device_tensor->GetPtr()

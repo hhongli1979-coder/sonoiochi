@@ -15,7 +15,7 @@
 import pytest
 import numpy as np
 from tests.st.utils import test_utils
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.mark_utils import arg_mark
 
 import mindspore as ms
@@ -108,7 +108,7 @@ def compare_result(actual, expected):
     assert np.all(diff < error)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize("mode", ["KBK"])
 def test_divmods_infer_value(mode):
     """
@@ -135,7 +135,7 @@ def test_divmods_infer_value(mode):
     np.allclose(out4.asnumpy(), np.array([1, -2, 1, 2]), 0.0001, 0.0001)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize("mode", ["KBK", "PYBOOST"])
 def test_divmods_static(mode):
     """
@@ -216,29 +216,17 @@ def test_divmods_dynamic():
     TEST_OP(
         divmods_none_forward_func,
         generate_inputs(),
-        "divmods",
-        disable_mode=[
-            "GRAPH_MODE",
-        ],
-        disable_yaml_check=True,
+        disable_mode=["GRAPH_MODE_GE"]
     )
 
     TEST_OP(
         divmods_trunc_forward_func,
         generate_inputs(),
-        "divmods",
-        disable_mode=[
-            "GRAPH_MODE",
-        ],
-        disable_yaml_check=True,
+        disable_mode=["GRAPH_MODE_GE"]
     )
 
     TEST_OP(
         divmods_floor_forward_func,
         generate_inputs(),
-        "divmods",
-        disable_mode=[
-            "GRAPH_MODE",
-        ],
-        disable_yaml_check=True,
+        disable_mode=["GRAPH_MODE_GE"]
     )

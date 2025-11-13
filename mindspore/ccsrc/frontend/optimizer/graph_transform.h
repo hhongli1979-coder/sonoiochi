@@ -58,7 +58,7 @@ class GraphSequenceParamTransform {
     inputs.push_back(NewValueNode(prim_sequence));
     auto &elements = seq_abs->elements();
     for (auto &item : elements) {
-      if (item->isa<abstract::AbstractSequence>()) {
+      if (item->isa<abstract::AbstractSequence>() && !item->cast<abstract::AbstractSequencePtr>()->dynamic_len()) {
         inputs.push_back(GenerateSequenceParams(item->cast<abstract::AbstractSequencePtr>(), fg, params));
       } else {
         auto p = std::make_shared<Parameter>(fg);
@@ -96,7 +96,7 @@ class GraphSequenceParamTransform {
       bool ret = tr.Replace(item.first, item.second);
       if (ret == false) {
         MS_LOG(ERROR) << "replace failed" << item.first->DebugString() << " with__"
-                      << item.second->DebugString(SizeToInt(kIndex2));
+                      << item.second->DebugString(AnfNode::DebugStringLevel::kLevel2);
       }
     }
     tr.SetParameters(new_fg, new_params);

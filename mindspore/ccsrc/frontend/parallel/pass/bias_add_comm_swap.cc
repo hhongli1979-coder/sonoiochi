@@ -20,7 +20,8 @@
 #include <vector>
 #include <string>
 #include <utility>
-#include "include/common/utils/utils.h"
+#include "ir/tensor_new.h"
+#include "include/utils/utils.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "mindspore/ops/op_def/math_ops.h"
@@ -53,6 +54,7 @@ bool IsAddNodeValid(const CNodePtr &add_node, const AnfNodePtr &comm_node) {
   auto node_add_rank_list = node_add_tensor_layout.InferRepeatedGroup();
 
   auto comm_prim = GetCNodePrimitive(comm_node);
+  MS_EXCEPTION_IF_NULL(comm_prim);
   if (!comm_prim->HasAttr(GROUP)) {
     return false;
   }
@@ -198,8 +200,7 @@ bool HandleNodeBiasAdd(const AnfNodePtr &comm_node, const CNodePtr &add_node) {
   MS_EXCEPTION_IF_NULL(bias_node_abstract);
   const auto bias_dtype = bias_node_abstract->cast<abstract::AbstractTensorPtr>();
   MS_EXCEPTION_IF_NULL(bias_dtype);
-  mindspore::tensor::TensorPtr tensor_ptr =
-    std::make_shared<mindspore::tensor::Tensor>(rank_size, bias_dtype->element()->GetType());
+  mindspore::tensor::TensorPtr tensor_ptr = tensor::from_scalar(rank_size, bias_dtype->element()->GetType());
   auto const_node = NewValueNode(MakeValue(tensor_ptr));
   const_node->set_abstract(const_node->value()->ToAbstract());
   AnfNodePtrList mul_node_inputs = {NewValueNode(prim::kPrimMul), bias_node, const_node};
@@ -221,11 +222,13 @@ void HandleNodePullDown(const AnfNodePtr &comm_node, const CNodePtr &add_node) {
   MS_EXCEPTION_IF_NULL(graph);
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
-
-  AnfNodePtrList new_comm_node_inputs = {comm_node->cast<CNodePtr>()->input(kIndex0), add_node};
+  auto comm_cnode = comm_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(comm_cnode);
+  AnfNodePtrList new_comm_node_inputs = {comm_cnode->input(kIndex0), add_node};
   auto new_comm_node = graph->NewCNode(new_comm_node_inputs);
   new_comm_node->set_abstract(comm_node->abstract());
   auto prim = GetCNodePrimitive(new_comm_node);
+  MS_EXCEPTION_IF_NULL(prim);
   (void)prim->AddAttr(BIAS_ADD_COMM_SWAP, MakeValue(true));
   (void)manager->Replace(add_node, new_comm_node);
 }

@@ -17,7 +17,7 @@
 #include <vector>
 
 #include "common/common_test.h"
-#include "include/backend/mem_reuse/abstract_dynamic_mem_pool.h"
+#include "include/runtime/memory/mem_pool/abstract_dynamic_mem_pool.h"
 
 namespace mindspore {
 namespace device {
@@ -45,8 +45,9 @@ MemBufAllocatorPtr GenerateMemBufAllocatorPtr(size_t block_size = (1 << 30)) {
   std::function<size_t(void *addr, const size_t size)> mem_eager_freer = [&](void *addr, const size_t size) {
     return size;
   };
+  auto test_ptr = std::make_shared<MemStat>();
   return std::make_shared<MemBufAllocator>(mem_block_expander, mem_block_cleaner, mem_mapper, mem_eager_freer, true,
-                                           is_persistent, stream_id);
+                                           is_persistent, stream_id, false, test_ptr);
 }
 
 class TestMemBufAllocator : public UT::Common {
@@ -61,7 +62,8 @@ class TestMemBufAllocator : public UT::Common {
 TEST_F(TestMemBufAllocator, test_brief_info) {
   auto allocator = GenerateMemBufAllocatorPtr();
   const auto &brief_info = allocator->BriefInfo();
-  EXPECT_EQ("Mem buf allocator, is persistent : 1, stream id : 0.", brief_info);
+  EXPECT_EQ("Mem buf allocator, enable vmm : 1, is persistent : 1, stream id : 0, is small : 0, is customized : 0.",
+            brief_info);
 }
 
 /// Feature: test actual peak size for MemBufAllocator.
@@ -148,6 +150,45 @@ TEST_F(TestMemBufAllocator, test_allocate_free) {
   EXPECT_EQ(allocator->free_mem_bufs_.size(), 1);
   EXPECT_EQ((*allocator->free_mem_bufs_.begin())->size_, 6 * kDynamicMemAlignSize);
   merge_mem_bufs.clear();
+}
+
+
+/// Feature: test search logic for MemBufAllocator.
+/// Description: test search available mem buf.
+/// Expectation: all interface work normally and can not throw exception.
+TEST_F(TestMemBufAllocator, test_search_available_mem_buf) {
+  auto allocator = GenerateMemBufAllocatorPtr();
+  auto ptr_1 = allocator->Malloc(1 << 10);
+  auto ptr_2 = allocator->Malloc(1 << 10);
+  auto ptr_3 = allocator->Malloc(1 << 10);
+  bool ret = allocator->Free(ptr_2);
+  // used, idle, used
+  EXPECT_TRUE(ptr_1->status_ == MemBufStatus::kMemBufUsed);
+  EXPECT_TRUE(ptr_2->status_ == MemBufStatus::kMemBufIdle);
+  EXPECT_TRUE(ptr_3->status_ == MemBufStatus::kMemBufUsed);
+  auto free_size_pair = allocator->FreeIdleMemsByEagerFree();
+  EXPECT_EQ(free_size_pair.first, 1 << 10);
+  EXPECT_TRUE(ptr_1->status_ == MemBufStatus::kMemBufUsed);
+  EXPECT_TRUE(ptr_2->status_ == MemBufStatus::kMemBufEagerFree);
+  EXPECT_TRUE(ptr_3->status_ == MemBufStatus::kMemBufUsed);
+  // used, eager_free, used
+  allocator->Free(ptr_1);
+  // idle, eager_free, used
+  auto mem_buf = allocator->Malloc(2 << 10);
+  // used, used
+  EXPECT_EQ(ptr_3->prev_, mem_buf);
+  EXPECT_TRUE(ptr_3->next_ != nullptr && ptr_3->next_->status_ == MemBufStatus::kMemBufEagerFree);
+  ptr_1 = allocator->Malloc(1 << 10);
+  ptr_2 = allocator->Malloc(1 << 10);
+  // used, used, + used(ptr_1), + used(ptr_2)
+  auto ptr_4 = allocator->Malloc(2 << 10);
+  // used, used, + used(ptr_1), + used(ptr_2), + used(ptr_4)
+  allocator->Free(ptr_2);
+  allocator->Free(ptr_4);
+  allocator->FreeIdleMemsByEagerFree();
+  allocator->Free(ptr_1);
+  mem_buf = allocator->Malloc(2 << 10);
+  EXPECT_EQ(ptr_3->next_, mem_buf);
 }
 
 class LinearDynamicMemPool : public AbstractDynamicMemPool {
@@ -267,10 +308,10 @@ TEST_F(TestAbstractDynamicMemPool, test_basic_allocation) {
 /// Expectation: all interface work normally and can not throw exception.
 TEST_F(TestAbstractDynamicMemPool, test_alloc_continuous_tensor_mem_with_aligned_size) {
   auto mem_pool = std::make_shared<LinearDynamicMemPool>();
-  std::vector<size_t> alignd_sizes{1 * kDynamicMemAlignSize, 2 * kDynamicMemAlignSize, 3 * kDynamicMemAlignSize,
+  std::vector<size_t> aligned_sizes{1 * kDynamicMemAlignSize, 2 * kDynamicMemAlignSize, 3 * kDynamicMemAlignSize,
                                    4 * kDynamicMemAlignSize};
-  const auto &aligned_addresses = mem_pool->AllocContinuousTensorMem(alignd_sizes, kDefaultStreamIndex);
-  EXPECT_EQ(aligned_addresses.size(), alignd_sizes.size());
+  const auto &aligned_addresses = mem_pool->AllocContinuousTensorMem(aligned_sizes, kDefaultStreamIndex);
+  EXPECT_EQ(aligned_addresses.size(), aligned_sizes.size());
   EXPECT_EQ(reinterpret_cast<size_t>(aligned_addresses[0]) + kDynamicMemAlignSize,
             reinterpret_cast<size_t>(aligned_addresses[1]));
   EXPECT_EQ(reinterpret_cast<size_t>(aligned_addresses[1]) + 2 * kDynamicMemAlignSize,
@@ -279,16 +320,16 @@ TEST_F(TestAbstractDynamicMemPool, test_alloc_continuous_tensor_mem_with_aligned
             reinterpret_cast<size_t>(aligned_addresses[3]));
   // assert mem buf counts is 4
   EXPECT_EQ(mem_pool->stream_id_allocators_.size(), (size_t)1);
-  EXPECT_EQ(mem_pool->addr_mem_buf_allocators_.size(), alignd_sizes.size());
+  EXPECT_EQ(mem_pool->addr_mem_buf_allocators_.size(), aligned_sizes.size());
   // malloc more mem buf
   void *addr = mem_pool->AllocTensorMem(1);
   EXPECT_EQ(reinterpret_cast<size_t>(aligned_addresses[3]) + 4 * kDynamicMemAlignSize, reinterpret_cast<size_t>(addr));
   // free first two address
   mem_pool->FreeTensorMem(aligned_addresses[0]);
   mem_pool->FreeTensorMem(aligned_addresses[1]);
-  // malloc again to assert reust first two address
-  void *first_addr = mem_pool->AllocTensorMem(alignd_sizes[0]);
-  void *second_addr = mem_pool->AllocTensorMem(alignd_sizes[1]);
+  // malloc again to assert result first two address
+  void *first_addr = mem_pool->AllocTensorMem(aligned_sizes[0]);
+  void *second_addr = mem_pool->AllocTensorMem(aligned_sizes[1]);
   EXPECT_EQ(aligned_addresses[0], first_addr);
   EXPECT_EQ(aligned_addresses[1], second_addr);
   // free used addresses
@@ -309,7 +350,7 @@ TEST_F(TestAbstractDynamicMemPool, test_alloc_continuous_tensor_mem_with_aligned
 /// Feature: test alloc unaligned continuous tensor mem for abstract dynamic mem pool.
 /// Description: test alloc continuous tensor mem with unaligned size.
 /// Expectation: all interface work normally and can not throw exception.
-TEST_F(TestAbstractDynamicMemPool, test_alloc_continuous_tensor_mem_with_unalignd_size) {
+TEST_F(TestAbstractDynamicMemPool, test_alloc_continuous_tensor_mem_with_unaligned_size) {
   auto mem_pool = std::make_shared<LinearDynamicMemPool>();
   std::vector<size_t> sizes{1, 2, 3, 4};
   const auto &addresses = mem_pool->AllocContinuousTensorMem(sizes, kDefaultStreamIndex);
@@ -508,10 +549,10 @@ TEST_F(TestAbstractDynamicMemPool, test_persistent_block_limit) {
   }
   const auto &allocators_map = mem_pool->stream_id_allocators_;
   EXPECT_EQ(allocators_map.size(), 2);
-  auto persistent_allocators_it = allocators_map.find(std::make_pair(true, 0));
+  auto persistent_allocators_it = allocators_map.find(AllocatorInfo{0, true, false});
   EXPECT_TRUE(persistent_allocators_it != allocators_map.end());
   EXPECT_TRUE(persistent_allocators_it->second->mem_blocks_.size() == 1);
-  auto common_allocators_it = allocators_map.find(std::make_pair(false, 0));
+  auto common_allocators_it = allocators_map.find(AllocatorInfo{0, false, false});
   EXPECT_TRUE(common_allocators_it != allocators_map.end());
   EXPECT_TRUE(common_allocators_it->second->mem_blocks_.size() == 9);
 }
@@ -573,6 +614,67 @@ TEST_F(TestAbstractDynamicMemPool, test_empty_cache) {
   // Empty cache is not directly implements in memory pool.
   size_t expected_size = -1L;
   EXPECT_EQ(mem_pool->EmptyCache(), expected_size);
+}
+
+/// Feature: test insert and erase eager free buf for MemBufAllocator.
+/// Description: test insert and erase eager free buf functionality.
+/// Expectation: insert and erase operation works correctly and updates statistics.
+TEST_F(TestMemBufAllocator, test_insert_erase_eager_free_buf) {
+  const auto allocator = GenerateMemBufAllocatorPtr();
+  const auto base_addr = reinterpret_cast<void *>(0x100000);
+  const auto mem_block = new MemBlock(1024, base_addr, 0);
+  auto mem_buf = new MemBuf(512, base_addr, 0, mem_block, MemBufStatus::kMemBufEagerFree);
+  const size_t initial_eager_free_size = allocator->mem_stat_ptr_->eager_free_size_;
+
+  allocator->InsertEagerFreeBuf(mem_buf);
+  EXPECT_EQ(allocator->eager_free_mem_bufs_.size(), 1);
+  EXPECT_EQ(allocator->mem_stat_ptr_->eager_free_size_, initial_eager_free_size + 512);
+  auto it = allocator->eager_free_mem_bufs_.find(mem_buf);
+  EXPECT_EQ(*it, mem_buf);
+
+  allocator->EraseEagerFreeBuf(mem_buf);
+  it = allocator->eager_free_mem_bufs_.find(mem_buf);
+  EXPECT_EQ(allocator->eager_free_mem_bufs_.size(), 0);
+  EXPECT_EQ(allocator->mem_stat_ptr_->eager_free_size_, initial_eager_free_size);
+}
+
+/// Feature: test merge mem buf for MemBufAllocator.
+/// Description: test merge mem buf functionality through friend class.
+/// Expectation: merge operation works correctly in all scenarios.
+TEST_F(TestMemBufAllocator, test_merge_mem_buf_with_friend) {
+  const auto allocator = GenerateMemBufAllocatorPtr();
+  std::uintptr_t base_addr = 0x100000;
+  const auto mem_block = new MemBlock(10240, reinterpret_cast<void *>(base_addr), 0);
+  auto mem_buf1 = new MemBuf(1024, reinterpret_cast<void *>(base_addr), 0, mem_block, MemBufStatus::kMemBufIdle);
+  auto mem_buf2 = new MemBuf(1024, reinterpret_cast<void *>(base_addr + 1024), 0, mem_block, MemBufStatus::kMemBufIdle);
+
+  mem_buf1->next_ = mem_buf2;
+  mem_buf2->prev_ = mem_buf1;
+  allocator->free_mem_bufs_.insert(mem_buf1);
+  allocator->free_mem_bufs_.insert(mem_buf2);
+  // merge mem_buf1 to mem_buf2, MergeMemBuff keeps mem_buf2 and delete mem_buf1
+  allocator->MergeMemBuf(mem_buf1, mem_buf2);
+  EXPECT_EQ(mem_buf2->size_, 2048);
+  EXPECT_EQ(mem_buf2->addr_, reinterpret_cast<void *>(base_addr));
+  EXPECT_EQ(mem_buf2->prev_, nullptr);
+  EXPECT_EQ(mem_buf2->next_, nullptr);
+  EXPECT_EQ(allocator->free_mem_bufs_.size(), 1);
+  auto mem_buf2_it = allocator->free_mem_bufs_.find(mem_buf2);
+  EXPECT_EQ(*mem_buf2_it, mem_buf2);
+
+  auto mem_buf3 = new MemBuf(1024, reinterpret_cast<void *>(base_addr + 2048), 0, mem_block, MemBufStatus::kMemBufIdle);
+  mem_buf2->next_ = mem_buf3;
+  mem_buf3->prev_ = mem_buf2;
+  allocator->free_mem_bufs_.insert(mem_buf3);
+  // merge mem_buf3 to mem_buf2, MergeMemBuff keeps mem_buf2 and delete mem_buf3
+  allocator->MergeMemBuf(mem_buf3, mem_buf2);
+  EXPECT_EQ(mem_buf2->size_, 3072);
+  EXPECT_EQ(mem_buf2->addr_, reinterpret_cast<void *>(base_addr));
+  EXPECT_EQ(mem_buf2->prev_, nullptr);
+  EXPECT_EQ(mem_buf2->next_, nullptr);
+  EXPECT_EQ(allocator->free_mem_bufs_.size(), 1);
+  mem_buf2_it = allocator->free_mem_bufs_.find(mem_buf2);
+  EXPECT_EQ(*mem_buf2_it, mem_buf2);
 }
 }  // namespace device
 }  // namespace mindspore

@@ -1,5 +1,5 @@
 /**
- * Copyright 2022-2024 Huawei Technologies Co., Ltd
+ * Copyright 2022-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,21 +16,24 @@
 
 #include "frontend/optimizer/py_interpret_to_execute.h"
 
+#include <set>
+#include <map>
+#include <vector>
 #include <memory>
 #include <string>
 #include <utility>
+#include <algorithm>
 #include <unordered_map>
 
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "abstract/abstract_function.h"
-#include "include/common/utils/convert_utils_py.h"
-#include "include/common/utils/utils.h"
-#include "utils/anf_utils.h"
+#include "include/utils/convert_utils_py.h"
+#include "include/utils/utils.h"
 #include "utils/interpret_node_recorder.h"
 #include "utils/symbolic.h"
-#include "pipeline/jit/ps/parse/resolve.h"
-#include "pipeline/jit/ps/fallback.h"
+#include "frontend/jit/ps/parse/resolve.h"
+#include "frontend/jit/ps/fallback.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
 
@@ -261,13 +264,24 @@ CNodePtr Transform(const CNodePtr &cnode, const FuncGraphManagerPtr &manager,
 }
 }  // namespace
 
-// Convert PyInterpret into PyExecute:
-//   PyInterpret(script, global_dict, local_dict)
-//   -->
-//   PyExecute(script, local_dict_keys, local_dict_values),
-//   with side-effect operation:
-//     Merge global_dict to local dict.
-//     If there are arguments in global dict and local dict use local dict argument instead of global dict.
+/**
+ * \brief Convert PyInterpret into PyExecute.
+ *
+ * \example
+ * origin:
+ *    PyInterpret(script, global_dict, local_dict)
+ * new:
+ *    PyExecute(script, local_dict_keys, local_dict_values)
+ *
+ * \note
+ * with side-effect operation:
+ *   Merge global_dict to local dict.
+ *   If there are arguments in global dict and local dict use local dict argument instead of global dict.
+ *
+ * \param[in] resource Resource.
+ *
+ * \return True if convert success else false.
+ **/
 bool PyInterpretToExecute(const pipeline::ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   auto manager = resource->manager();

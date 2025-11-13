@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2023-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,10 +24,8 @@
 #include "mindapi/base/shape_vector.h"
 #include "mindapi/helper.h"
 #include "mindspore/ops/op_def/op_name.h"
-#include "ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
 #include "mindspore/ops/op_def/framework_ops.h"
-#include "ops/base_operator.h"
 #include "mindspore/ops/op_def/other_ops.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
@@ -84,7 +82,8 @@ class OPS_API AllSwapInfer : public abstract::OpInferBase {
     MS_EXCEPTION_IF_NULL(recv_size_value_ptr);
     auto recv_size_tensor = recv_size_value_ptr->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(recv_size_tensor);
-    auto data_pos = static_cast<int64_t *>(recv_size_tensor->data_c());
+    auto recv_size_tensor_cpu = recv_size_tensor->cpu();
+    auto data_pos = static_cast<int64_t *>(recv_size_tensor_cpu->data_c());
     MS_EXCEPTION_IF_NULL(data_pos);
 
     ShapeVector tensor_out_shape = {abstract::Shape::kShapeDimAny, tensor_in_shape[1]};

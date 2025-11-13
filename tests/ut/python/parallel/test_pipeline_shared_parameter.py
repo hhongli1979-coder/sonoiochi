@@ -63,29 +63,36 @@ class DatasetLenet():
 
 
 class MatMulCell(nn.Cell):
-    def __init__(self, strategy1, strategy2):
+    def __init__(self, strategy1, strategy2, dtype=None):
         super().__init__()
-        self.param = Parameter(initializer("zeros", [64, 64]), name="param")
-        self.param1 = Parameter(initializer("zeros", [64, 64]), name="param1")
+        if not dtype:
+            self.param = Parameter(initializer("zeros", [64, 64]), name="param")
+            self.param1 = Parameter(initializer("zeros", [64, 64]), name="param1")
+        else:
+            self.param = Parameter(initializer("zeros", [64, 64], dtype=dtype), name="param")
+            self.param1 = Parameter(initializer("zeros", [64, 64], dtype=dtype), name="param1")
         self.matmul = P.MatMul().shard(strategy1)
         self.matmul1 = P.MatMul().shard(strategy2)
 
     def construct(self, x):
-        out = self.matmul(x, self.param)
-        out = self.matmul1(out, self.param1)
+        out = self.matmul(x, P.Cast()(self.param, x.dtype))
+        out = self.matmul1(out, P.Cast()(self.param1, x.dtype))
         return out, self.param
 
 
 class MatMulCell2(nn.Cell):
-    def __init__(self, strategy1, strategy2):
+    def __init__(self, strategy1, strategy2, dtype=None):
         super().__init__()
-        self.param1 = Parameter(initializer("zeros", [64, 64]), name="param1")
+        if not dtype:
+            self.param1 = Parameter(initializer("zeros", [64, 64]), name="param1")
+        else:
+            self.param1 = Parameter(initializer("zeros", [64, 64], dtype=dtype), name="param1")
         self.matmul = P.MatMul().shard(strategy1)
         self.matmul1 = P.MatMul().shard(strategy2)
 
     def construct(self, x, param):
-        out = self.matmul(x, param)
-        out = self.matmul1(out, self.param1)
+        out = self.matmul(x, P.Cast()(param, x.dtype))
+        out = self.matmul1(out, P.Cast()(self.param1, x.dtype))
         return out
 
 
@@ -150,11 +157,11 @@ class LargeLazyInlineNet(nn.Cell):
 
 class LazyInlineNet(nn.Cell):
     @lazy_inline
-    def __init__(self, stra1, stra2, param=None):
+    def __init__(self, stra1, stra2, dtype=None):
         super().__init__()
-        self.cell1 = MatMulCell(stra1, stra2)
+        self.cell1 = MatMulCell(stra1, stra2, dtype)
         self.cell1.pipeline_stage = 0
-        self.cell2 = MatMulCell2(stra1, stra2)
+        self.cell2 = MatMulCell2(stra1, stra2, dtype)
         self.cell2.pipeline_stage = 1
 
     def construct(self, x, label):
@@ -240,7 +247,8 @@ def test_vpp_with_shared_parameter_stage0():
     context.set_auto_parallel_context(
         device_num=32, global_rank=0, pipeline_stages=2)
     context.set_auto_parallel_context(pipeline_config={'pipeline_scheduler': '1f1b', 'pipeline_interleave': True})
-    context.set_context(save_graphs=True, save_graphs_path="./vpp_with_shared_parameter")
+    files_directory = f"./vpp_with_shared_parameter/{test_vpp_with_shared_parameter_stage0.__name__}"
+    context.set_context(save_graphs=True, save_graphs_path=files_directory)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     data = Tensor(np.ones([32, 64]), dtype=ms.float32)
     label = Tensor(np.ones([64, 64]), dtype=ms.float32)
@@ -251,20 +259,63 @@ def test_vpp_with_shared_parameter_stage0():
     dataset = DatasetLenet(data, label, 3)
     optim = nn.Lamb(params, learning_rate=0.01)
     model = Model(net, optimizer=optim)
-    if os.path.exists("./vpp_with_shared_parameter/rank_0"):
-        shutil.rmtree("./vpp_with_shared_parameter/rank_0")
+    if os.path.exists(files_directory):
+        shutil.rmtree(files_directory)
     model.train(2, dataset, dataset_sink_mode=False)
-    file = "./vpp_with_shared_parameter/rank_0/*validate*.ir"
+    file = f"{files_directory}/*validate*.ir"
     para = "pipeline_param"
     output = subprocess.check_output(
         ["grep -r '%s' %s | wc -l" % (para, file)],
         shell=True)
     out = str(output, 'utf-8').strip()
     assert out == "2"
-    if os.path.exists("./vpp_with_shared_parameter/rank_0"):
-        shutil.rmtree("./vpp_with_shared_parameter/rank_0")
+    if os.path.exists(files_directory):
+        shutil.rmtree(files_directory)
     context.set_context(save_graphs=False)
 
+
+def test_vpp_with_shared_parameter_opt_shard_stage0():
+    """
+    Feature: parallel subgraph inline
+    Description: parallel subgraph inline in pipeline parallel mode
+    Expectation: success
+    """
+    context.set_auto_parallel_context(
+        device_num=32, global_rank=0, pipeline_stages=2)
+    files_directory = f"./vpp_with_shared_parameter/{test_vpp_with_shared_parameter_opt_shard_stage0.__name__}"
+    context.set_context(save_graphs=True, save_graphs_path=files_directory)
+    context.set_auto_parallel_context(pipeline_config={'pipeline_scheduler': '1f1b', 'pipeline_interleave': True},
+                                      enable_parallel_optimizer=True,
+                                      parallel_optimizer_config={'optimizer_weight_shard_size': 2,
+                                                                 'parallel_optimizer_threshold': 0},
+                                      strategy_ckpt_save_file=f"{files_directory}/ckpt_strategy.ckpt")
+
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
+    data = Tensor(np.ones([32, 64]), dtype=ms.float32)
+    label = Tensor(np.ones([64, 64]), dtype=ms.float32)
+    stra1 = ((16, 1), (1, 1))
+    stra2 = ((8, 1), (1, 1))
+    net = PipelineCell(LazyInlineVppNet(stra1, stra2), 4)
+    params = net.network.trainable_params()
+    dataset = DatasetLenet(data, label, 3)
+    optim = nn.Lamb(params, learning_rate=0.01)
+    model = Model(net, optimizer=optim)
+    if os.path.exists(files_directory):
+        shutil.rmtree(files_directory)
+    model.train(2, dataset, dataset_sink_mode=False)
+    file = f"{files_directory}/*validate*.ir"
+    para = "pipeline_param"
+    output = subprocess.check_output(
+        ["grep -r '%s' %s | wc -l" % (para, file)],
+        shell=True)
+    out = str(output, 'utf-8').strip()
+    assert out == "2"
+    stra = ms.build_searched_strategy(f"{files_directory}/ckpt_strategy.ckpt")
+    stra_keys = list(stra.keys())
+    assert len(stra_keys) == 16
+    if os.path.exists(files_directory):
+        shutil.rmtree(files_directory)
+    context.set_context(save_graphs=False)
 
 def test_vpp_with_shared_parameter_stage1():
     """
@@ -274,8 +325,9 @@ def test_vpp_with_shared_parameter_stage1():
     """
     context.set_auto_parallel_context(
         device_num=32, global_rank=16, pipeline_stages=2)
+    files_directory = f"./vpp_with_shared_parameter/{test_vpp_with_shared_parameter_stage1.__name__}"
     context.set_auto_parallel_context(pipeline_config={'pipeline_scheduler': '1f1b', 'pipeline_interleave': True})
-    context.set_context(save_graphs=True, save_graphs_path="./vpp_with_shared_parameter")
+    context.set_context(save_graphs=True, save_graphs_path=files_directory)
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
     data = Tensor(np.ones([32, 64]), dtype=ms.float32)
     label = Tensor(np.ones([64, 64]), dtype=ms.float32)
@@ -286,18 +338,18 @@ def test_vpp_with_shared_parameter_stage1():
     dataset = DatasetLenet(data, label, 3)
     optim = nn.Lamb(params, learning_rate=0.01)
     model = Model(net, optimizer=optim)
-    if os.path.exists("./vpp_with_shared_parameter/rank_0"):
-        shutil.rmtree("./vpp_with_shared_parameter/rank_0")
+    if os.path.exists(files_directory):
+        shutil.rmtree(files_directory)
     model.train(2, dataset, dataset_sink_mode=False)
-    file = "./vpp_with_shared_parameter/rank_0/*validate*.ir"
+    file = f"{files_directory}/*validate*.ir"
     para = "pipeline_param"
     output = subprocess.check_output(
         ["grep -r '%s' %s | wc -l" % (para, file)],
         shell=True)
     out = str(output, 'utf-8').strip()
     assert out == "3"
-    if os.path.exists("./vpp_with_shared_parameter/rank_0"):
-        shutil.rmtree("./vpp_with_shared_parameter/rank_0")
+    if os.path.exists(files_directory):
+        shutil.rmtree(files_directory)
     context.set_context(save_graphs=False)
 
 
@@ -453,15 +505,13 @@ def test_dump_parallel_info():
     optim = nn.Lamb(params, learning_rate=0.01)
     model = Model(net, optimizer=optim)
     model.train(2, dataset, dataset_sink_mode=False)
-    file = "./rank_0/dump_parallel_info_0.json"
+    file = "./dump_parallel_info_0.json"
     para = "\"comm_group_rank_ids\": \"(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)\""
     output = subprocess.check_output(
         ["grep '%s' %s | wc -l" % (para, file)],
         shell=True)
     out = str(output, 'utf-8').strip()
     assert out == "3"
-    if os.path.exists("./rank_0"):
-        shutil.rmtree("./rank_0")
     os.environ["DUMP_PARALLEL_INFO"] = ""
     os.environ["MA_LOG_DIR"] = ""
 
@@ -493,18 +543,18 @@ def test_pipeline_with_begin_end_inline():
     dataset = DatasetLenet(data, label, 3)
     optim = nn.Lamb(params, learning_rate=0.01)
     model = Model(net, optimizer=optim)
-    if os.path.exists("./pipeline_with_begin_end_inline/rank_0"):
-        shutil.rmtree("./pipeline_with_begin_end_inline/rank_0")
+    if os.path.exists("./pipeline_with_begin_end_inline"):
+        shutil.rmtree("./pipeline_with_begin_end_inline")
     model.train(2, dataset, dataset_sink_mode=False)
-    file = "./pipeline_with_begin_end_inline/rank_0/*validate*.ir"
+    file = "./pipeline_with_begin_end_inline/*validate*.ir"
     para = " call @"
     output = subprocess.check_output(
         ["grep -r '%s' %s | wc -l" % (para, file)],
         shell=True)
     out = str(output, 'utf-8').strip()
     assert out == "2"
-    if os.path.exists("./pipeline_with_begin_end_inline/rank_0"):
-        shutil.rmtree("./pipeline_with_begin_end_inline/rank_0")
+    if os.path.exists("./pipeline_with_begin_end_inline"):
+        shutil.rmtree("./pipeline_with_begin_end_inline")
     if os.path.exists("./speed_up.json"):
         os.remove("./speed_up.json")
     context.set_context(save_graphs=False)
@@ -537,20 +587,56 @@ def test_grad_accumulation_with_begin_end_inline():
     dataset = DatasetLenet(data, label, 3)
     optim = nn.Lamb(params, learning_rate=0.01)
     model = Model(net, optimizer=optim)
-    if os.path.exists("./grad_accumulation_with_begin_end_inline/rank_0"):
-        shutil.rmtree("./grad_accumulation_with_begin_end_inline/rank_0")
+    if os.path.exists("./grad_accumulation_with_begin_end_inline"):
+        shutil.rmtree("./grad_accumulation_with_begin_end_inline")
     model.train(2, dataset, dataset_sink_mode=False)
-    file = "./grad_accumulation_with_begin_end_inline/rank_0/*validate*.ir"
+    file = "./grad_accumulation_with_begin_end_inline/*validate*.ir"
     para = " call @"
     output = subprocess.check_output(
         ["grep -r '%s' %s | wc -l" % (para, file)],
         shell=True)
     out = str(output, 'utf-8').strip()
     assert out == "2"
-    if os.path.exists("./grad_accumulation_with_begin_end_inline/rank_0"):
-        shutil.rmtree("./grad_accumulation_with_begin_end_inline/rank_0")
+    if os.path.exists("./grad_accumulation_with_begin_end_inline"):
+        shutil.rmtree("./grad_accumulation_with_begin_end_inline")
     if os.path.exists("./speed_up.json"):
         os.remove("./speed_up.json")
+    context.set_context(save_graphs=False)
+
+def test_grad_accumulation_with_cast_head():
+    """
+    Feature: grad accu cast ahead
+    Description: grad accu cast ahead
+    Expectation: success
+    """
+    context.set_auto_parallel_context(
+        device_num=32, global_rank=0, pipeline_stages=2)
+    context.set_context(save_graphs=True, save_graphs_path="./grad_accumulation_with_cast_ahead")
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", enable_parallel_optimizer=True,
+                                      parallel_optimizer_config={'parallel_optimizer_threshold': 0,
+                                                                 "optimizer_level": "level1"})
+    data = Tensor(np.ones([32, 64]), dtype=ms.float16)
+    label = Tensor(np.ones([64, 64]), dtype=ms.float16)
+    stra1 = ((16, 1), (1, 1))
+    stra2 = ((8, 1), (1, 1))
+    net = GradAccumulationCell(LazyInlineNet(stra1, stra2, dtype=ms.float32), 4)
+    params = net.network.trainable_params()
+    dataset = DatasetLenet(data, label, 3)
+    optim = nn.Lamb(params, learning_rate=0.01)
+    model = Model(net, optimizer=optim)
+    if os.path.exists("./grad_accumulation_with_cast_ahead"):
+        shutil.rmtree("./grad_accumulation_with_cast_ahead")
+    model.train(2, dataset, dataset_sink_mode=False)
+    file = "./grad_accumulation_with_cast_ahead/*validate*.ir"
+    para1 = "instance name: parallel_opt"
+    para2 = "Float16"
+    output = subprocess.check_output(
+        ["grep '%s' %s -A 1|grep '%s'|wc -l" % (para1, file, para2)],
+        shell=True)
+    out = str(output, 'utf-8').strip()
+    assert int(out) > 1
+    if os.path.exists("./grad_accumulation_with_cast_ahead"):
+        shutil.rmtree("./grad_accumulation_with_cast_ahead")
     context.set_context(save_graphs=False)
 
 

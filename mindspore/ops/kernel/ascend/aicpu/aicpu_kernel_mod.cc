@@ -28,16 +28,15 @@
 #include "op_def/lite_op_name.h"
 #include "kernel/ascend/aicpu/aicpu_util.h"
 #include "kernel/ascend/aicpu/aicpu_proto_util.h"
-#include "plugin/device/ascend/hal/device/ascend_data_queue.h"
+#include "kernel/ascend/acl_ir/op_api_util.h"
+#include "plugin/ascend/res_manager/data_queue/ascend_data_queue.h"
 #include "utils/ms_context.h"
-#include "runtime/device/kernel_runtime.h"
-#include "runtime/pynative/op_runtime_info.h"
-#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
-#include "plugin/res_manager/ascend/mem_manager/ascend_memory_manager.h"
+#include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
+#include "plugin/ascend/res_manager/mem_manager/ascend_memory_manager.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
 #include "external/graph/types.h"
-#include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
-#include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
+#include "plugin/ascend/res_manager/symbol_interface/acl_rt_symbol.h"
+#include "plugin/ascend/res_manager/symbol_interface/symbol_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 
 namespace mindspore {
@@ -167,12 +166,12 @@ void AicpuOpKernelMod::FreeExtInfoDeviceAddr() {
 bool AicpuOpKernelMod::CheckDeviceSupportBlockingAicpuOpProcess() const {
   int32_t device_id = 0;
   auto ret = CALL_ASCEND_API(aclrtGetDevice, &device_id);
-  if (ret != ACL_ERROR_NONE) {
+  if (ret != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Call aclrtGetDevice failed, ret: " << ret;
   }
   int32_t value = 0;
   ret = rtGetDeviceCapability(device_id, FEATURE_TYPE_BLOCKING_OPERATOR, RT_MODULE_TYPE_AICPU, &value);
-  if (ret != ACL_ERROR_NONE) {
+  if (ret != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Call rtGetDeviceCapability failed, ret: " << ret;
   }
   if ((value != RT_AICPU_BLOCKING_OP_NOT_SUPPORT) && (value != RT_AICPU_BLOCKING_OP_SUPPORT)) {
@@ -340,11 +339,11 @@ bool AicpuOpKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const s
     // Skip reduce if axis is a empty Tensor (shape = 0)
     MS_LOG(INFO) << "For AICPU ,The node " << node_scope_name_ << " Need Skip.";
     // cppcheck-suppress unreadVariable
-    auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
+    auto lock = device::ascend::AclUtil::LockRuntime(stream_ptr);
     aclError status =
       CALL_ASCEND_API(aclrtMemcpyAsync, outputs[0]->device_ptr(), inputs[0]->size(), inputs[0]->device_ptr(),
                       inputs[0]->size(), ACL_MEMCPY_DEVICE_TO_DEVICE, stream_ptr);
-    if (status != ACL_ERROR_NONE) {
+    if (status != ACL_SUCCESS) {
       MS_LOG(EXCEPTION) << "AclrtMemcpyAsync failed for " << node_scope_name_;
     }
 
@@ -366,10 +365,10 @@ bool AicpuOpKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const s
   // copy extinfo to device
   if (ext_info_handler_ != nullptr) {
     // cppcheck-suppress unreadVariable
-    auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
+    auto lock = device::ascend::AclUtil::LockRuntime(stream_ptr);
     auto ret = CALL_ASCEND_API(aclrtMemcpyAsync, ext_info_addr_dev_, ext_info_size_, ext_info_handler_->GetExtInfo(),
                                ext_info_handler_->GetExtInfoLen(), ACL_MEMCPY_HOST_TO_DEVICE, stream_ptr);
-    if (ret != ACL_ERROR_NONE) {
+    if (ret != ACL_SUCCESS) {
       MS_LOG(ERROR) << "UpdateExtInfo aclrtMemcpy failed. Node info: " << node_scope_name_;
       return false;
     }
@@ -396,13 +395,13 @@ bool AicpuOpKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const s
   MS_LOG(DEBUG) << "Aicpu launch, node_so_:" << node_so_ << ", node name:" << node_name_
                 << ", args_size:" << args_.length();
   // cppcheck-suppress unreadVariable
-  auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
+  auto lock = device::ascend::AclUtil::LockRuntime(stream_ptr);
   rtArgsEx_t argsInfo = {};
   argsInfo.args = args_.data();
   argsInfo.argsSize = static_cast<uint32_t>(args_.length());
   if (rtCpuKernelLaunchWithFlag(reinterpret_cast<const void *>(node_so_.c_str()),
                                 reinterpret_cast<const void *>(node_name_.c_str()), 1, &argsInfo, nullptr, stream_ptr,
-                                flag) != ACL_ERROR_NONE) {
+                                flag) != ACL_SUCCESS) {
     MS_LOG(ERROR) << "Aicpu op launch failed! node: " << node_scope_name_;
     return false;
   }
@@ -412,13 +411,13 @@ bool AicpuOpKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const s
                  << ", node: " << node_scope_name_;
 
     auto rt_ret = CALL_ASCEND_API(aclrtStreamWaitEvent, stream_ptr, rt_event_);
-    if (rt_ret != ACL_ERROR_NONE) {
+    if (rt_ret != ACL_SUCCESS) {
       MS_LOG(ERROR) << "Call rt api aclrtStreamWaitEvent failed, ret: " << rt_ret;
       return false;
     }
 
     rt_ret = CALL_ASCEND_API(aclrtResetEvent, rt_event_, stream_ptr);
-    if (rt_ret != ACL_ERROR_NONE) {
+    if (rt_ret != ACL_SUCCESS) {
       MS_LOG(ERROR) << "Call rt api aclrtResetEvent failed, ret: " << rt_ret;
       return false;
     }
@@ -446,14 +445,14 @@ void AicpuOpKernelMod::UpdateOutputShapeAndSize(const std::vector<KernelTensor *
   }
 
   // cppcheck-suppress unreadVariable
-  auto lock = device::KernelRuntime::LockRuntime(stream_);
+  auto lock = evice::ascend::AclUtil::LockRuntime(stream_);
   auto ret = CALL_ASCEND_API(aclrtMemcpyAsync, ext_info_handler_->GetExtInfo(), ext_info_handler_->GetExtInfoLen(),
                              ext_info_addr_dev_, ext_info_size_, ACL_MEMCPY_DEVICE_TO_HOST, stream_);
-  if (ret != ACL_ERROR_NONE) {
+  if (ret != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "AclrtMemcpyAsync output shape failed. Op name: " << node_scope_name_;
   }
   ret = CALL_ASCEND_API(aclrtSynchronizeStreamWithTimeout, stream_, -1);
-  if (ret != ACL_ERROR_NONE) {
+  if (ret != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Call runtime aclrtSynchronizeStreamWithTimeout failed. Op name: " << node_scope_name_;
   }
 

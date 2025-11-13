@@ -1,17 +1,7 @@
-# Copyright 2020-2024 Huawei Technologies Co., Ltd
+# Adapted from:
+# https://github.com/pytorch/pytorch/blob/release/2.1/torch/nn/modules/batchnorm.py
 #
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-# http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-# ============================================================================
+# Additional modifications made by Huawei Technologies Co., Ltd in 2024.
 """normalization for mint"""
 from __future__ import absolute_import
 from __future__ import division
@@ -47,7 +37,6 @@ class _NormBase(Cell):
                  dtype=None
                  ) -> None:
         super(_NormBase, self).__init__()
-        self.set_train()
         self.shape = ops.Shape()
         self.num_features = num_features
         self.eps = eps
@@ -120,7 +109,6 @@ class _BatchNorm(_NormBase):
             dtype=None) -> None:
         super(_BatchNorm, self).__init__(num_features, eps, momentum, affine, track_running_stats,
                                          dtype)
-        self.training = True
 
 
     def _check_input_dim(self, input):
@@ -180,7 +168,6 @@ class BatchNorm1d(_BatchNorm):
 
     .. warning::
         This API does not support Dynamic Rank.
-        This is an experimental API that is subject to change or deletion.
 
     Args:
         num_features (int): `C` from an expected input of shape :math:`(N, C, L)`.
@@ -219,8 +206,8 @@ class BatchNorm1d(_BatchNorm):
         >>> net = mint.nn.BatchNorm1d(4)
         >>> output = net(input_x)
         >>> print(output)
-        [[ 0.99950075 0.9980011 -0.9980068 -0.9997783]
-         [-0.9995012 -0.99799967 0.9980068  0.9997778]]
+        [[0.6999965  0.4999975  0.4999975  0.59999704]
+         [0.4999975  0.399998   0.59999704 0.89999545]]
     """
 
     def _check_input_dim(self, input):
@@ -228,7 +215,7 @@ class BatchNorm1d(_BatchNorm):
         dim = len(shape)
         if dim != 2 and dim != 3:
             raise ValueError(
-                "expected 2D or 3D input (got {}D input)".format(dim)
+                "expected 2D or 3D input, but got " + str(dim) + "D input"
             )
 
 
@@ -249,7 +236,6 @@ class BatchNorm2d(_BatchNorm):
 
     .. warning::
         - This API does not support Dynamic Rank.
-        - This is an experimental API that is subject to change or deletion.
 
     Args:
         num_features (int): `C` from an expected input of shape :math:`(N, C, H, W)`.
@@ -287,10 +273,10 @@ class BatchNorm2d(_BatchNorm):
         >>> net = mint.nn.BatchNorm2d(2)
         >>> output = net(input_x)
         >>> print(output)
-        [[[[-0.99950075]]
-          [[0.9980087]]]
-          [[[0.999501]]
-          [[-0.9980097]]]]
+        [[[[0.29999852]]
+          [[0.399998  ]]]
+         [[[0.4999975 ]]
+          [[0.29999852]]]]
     """
 
     def _check_input_dim(self, input):
@@ -298,7 +284,7 @@ class BatchNorm2d(_BatchNorm):
         dim = len(shape)
         if dim != 4:
             raise ValueError(
-                "expected 4D input (got {}D input)".format(dim)
+                "expected 4D input, but got " + str(dim) + "D input"
             )
 
 
@@ -319,7 +305,6 @@ class BatchNorm3d(_BatchNorm):
 
     .. warning::
         This API does not support Dynamic Rank.
-        This is an experimental API that is subject to change or deletion.
 
     Args:
         num_features (int): `C` from an expected input of shape :math:`(N, C, D, H, W)`.
@@ -357,8 +342,8 @@ class BatchNorm3d(_BatchNorm):
         >>> net = mint.nn.BatchNorm3d(2)
         >>> output = net(input_x)
         >>> print(output)
-        [[[[[-0.9999688 0.99996865]]]
-          [[[-0.9999833 06.9999831]]]]]
+        [[[[[0.0999995  0.89999545]]]
+          [[[1.1999941  2.2999885 ]]]]]
     """
 
     def _check_input_dim(self, input):
@@ -366,7 +351,7 @@ class BatchNorm3d(_BatchNorm):
         dim = len(shape)
         if dim != 5:
             raise ValueError(
-                "expected 5D input (got {}D input)".format(dim)
+                "expected 5D input, but got " + str(dim) + "D input"
             )
 
 
@@ -600,21 +585,17 @@ class SyncBatchNorm(_BatchNorm):
             else:  # use exponential moving average
                 exponential_average_factor = self.momentum
 
-        r"""
-        Decide whether the mini-batch stats should be used for normalization rather than the buffers.
-        Mini-batch stats are used in training mode, and in eval mode when buffers are None.
-        """
+        # Decide whether the mini-batch stats should be used for normalization rather than the buffers.
+        # Mini-batch stats are used in training mode, and in eval mode when buffers are None.
         if self.training:
             bn_training = True
         else:
             bn_training = (self.running_mean is None) and (
                 self.running_var is None)
 
-        r"""
-        Buffers are only updated if they are to be tracked and we are in training mode. Thus they only need to be
-        passed when the update should occur (i.e. in training mode when they are tracked), or when buffer stats are
-        used for normalization (i.e. in eval mode when buffers are not None).
-        """
+        # Buffers are only updated if they are to be tracked and we are in training mode. Thus they only need to be
+        # passed when the update should occur (i.e. in training mode when they are tracked), or when buffer stats are
+        # used for normalization (i.e. in eval mode when buffers are not None).
         # If buffers are not to be tracked, ensure that they won't be updated
         running_mean = (
             self.running_mean if not self.training or self.track_running_stats else None

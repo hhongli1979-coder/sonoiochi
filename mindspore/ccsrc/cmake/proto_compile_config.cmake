@@ -1,31 +1,33 @@
 ## make protobuf files
+
+__download_pkg(onnx https://gitee.com/mirrors/ONNX/repository/archive/v1.6.0
+8470ee37fa44510c0ffca591bd17a0b4160ae23f5989014030456778fcb740a1)
+file(COPY ${onnx_SOURCE_DIR}/onnx/onnx.proto DESTINATION ${TOP_DIR}/third_party/proto/onnx)
 file(GLOB ONNX_PROTO "" ${CMAKE_SOURCE_DIR}/third_party/proto/onnx/onnx.proto)
 message("onnx proto path is :" ${ONNX_PROTO})
 ms_protobuf_generate(ONNX_PROTO_SRCS ONNX_PROTO_HDRS ${ONNX_PROTO})
 list(APPEND MINDSPORE_PROTO_LIST ${ONNX_PROTO_SRCS})
 
-include_directories("${CMAKE_BINARY_DIR}/ps/core")
-file(GLOB_RECURSE COMM_PROTO_IN RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "ps/core/protos/*.proto")
+include_directories("${CMAKE_BINARY_DIR}/cluster/rpc/core/")
+file(GLOB_RECURSE COMM_PROTO_IN RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "cluster/rpc/core/protos/*.proto")
 ms_protobuf_generate(COMM_PROTO_SRCS COMM_PROTO_HDRS ${COMM_PROTO_IN})
 list(APPEND MINDSPORE_PROTO_LIST ${COMM_PROTO_SRCS})
 
-include_directories("${CMAKE_BINARY_DIR}/distributed/cluster/topology")
+include_directories("${CMAKE_BINARY_DIR}/cluster/topology")
 file(GLOB_RECURSE DISTRIBUTED_CLUSTER_TOPOLOGY RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-        "distributed/cluster/topology/protocol/*.proto")
+        "cluster/topology/protocol/*.proto")
 ms_protobuf_generate(DISTRIBUTED_CLUSTER_TOPOLOGY_SRCS DISTRIBUTED_CLUSTER_TOPOLOGY_HDRS
         ${DISTRIBUTED_CLUSTER_TOPOLOGY})
 list(APPEND MINDSPORE_PROTO_LIST ${DISTRIBUTED_CLUSTER_TOPOLOGY_SRCS})
 
-file(GLOB_RECURSE PROFILER_PROTO_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-        "plugin/device/ascend/hal/profiler/memory_profiling.proto")
-ms_protobuf_generate_py(PROFILER_MEM_PROTO_PY PROFILER_MEM_PROTO_HDRS_PY PROFILER_MEM_PROTO_PYS
-        ${PROFILER_PROTO_LIST})
-list(APPEND MINDSPORE_PROTO_LIST ${PROFILER_MEM_PROTO_PY})
-
 if(ENABLE_DEBUGGER)
     # debugger: compile proto files
-    include_directories("${CMAKE_BINARY_DIR}/debug/debugger")
-    file(GLOB_RECURSE DEBUGGER_PROTO_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "debug/debugger/debug_graph.proto")
+    include_directories("${CMAKE_BINARY_DIR}/tools/data_dump/debugger")
+    file(
+        GLOB_RECURSE DEBUGGER_PROTO_LIST
+        RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+        "tools/data_dump/debugger/debug_graph.proto"
+    )
     ms_protobuf_generate(DEBUGGER_PROTO_SRCS DEBUGGER_PROTO_HDRS ${DEBUGGER_PROTO_LIST})
     if(ENABLE_D)
         file(GLOB_RECURSE DUMP_DATA_PROTO_LIST FOLLOW_SYMLINKS "${ASCEND_PATH}/latest/include/proto/dump_data.proto")
@@ -57,12 +59,6 @@ endif()
 file(GLOB_RECURSE CORE_PROTO_IN ${CMAKE_SOURCE_DIR}/mindspore/core/proto/*.proto)
 ms_protobuf_generate(CORE_PROTO_SRC CORE_PROTO_HDR ${CORE_PROTO_IN})
 list(APPEND MINDSPORE_PROTO_LIST ${CORE_PROTO_SRC})
-
-include_directories("${CMAKE_BINARY_DIR}/runtime/graph_scheduler/actor/rpc")
-file(GLOB_RECURSE RPC_PROTO RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-        "runtime/graph_scheduler/actor/rpc/*.proto")
-ms_protobuf_generate(RPC_PROTO_SRCS RPC_PROTO_HDRS ${RPC_PROTO})
-list(APPEND MINDSPORE_PROTO_LIST ${RPC_PROTO_SRCS})
 
 if(MINDSPORE_PROTO_LIST)
     add_library(proto_input STATIC ${MINDSPORE_PROTO_LIST})

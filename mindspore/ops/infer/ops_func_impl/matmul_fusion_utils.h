@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2024-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,7 +25,6 @@
 
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
-#include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
 
@@ -36,8 +35,14 @@ class MatmulFusionUtils {
   static BaseShapePtr InferenceMultiMatmulInferShape(const PrimitivePtr &primitive,
                                                      const std::vector<AbstractBasePtr> &input_args);
 
+  static BaseShapePtr InferenceMultiMatmulInferShapeFused(const PrimitivePtr &primitive,
+                                                          const std::vector<AbstractBasePtr> &input_args);
+
   static TuplePtr InferenceMultiMatmulInferType(const PrimitivePtr &primitive,
                                                 const std::vector<AbstractBasePtr> &input_args);
+
+  static TypePtr InferenceMultiMatmulInfer1OutputType(const PrimitivePtr &primitive,
+                                                      const std::vector<AbstractBasePtr> &input_args);
 
   static TypePtr FusedMatMulElemInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args,
                                           const int input_num);

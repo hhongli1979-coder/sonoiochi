@@ -21,10 +21,12 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "utils/anf_utils.h"
-#include "include/common/expander/core/emitter.h"
-#include "include/common/utils/anfalgo.h"
-#include "include/backend/kernel_info.h"
+#include "ir/scope.h"
+#include "mindspore/ccsrc/include/utils/expander/emitter.h"
+#include "include/utils/anfalgo.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_info.h"
 #include "include/backend/anf_runtime_algorithm.h"
+#include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace expander {
@@ -88,7 +90,9 @@ AnfNodePtr FallbackIRBuilder::Run(const CNodePtr &cnode, const IRBuilderHandle &
   inputs_.resize(cnode->size() - 1);
   (void)std::transform(cnode->weak_inputs().cbegin() + 1, cnode->weak_inputs().cend(), inputs_.begin(),
                        [this](const AnfNodeWeakPtr &no) { return this->NewIrNode(no.lock()); });
-  attrs_ptr_ = &(GetCNodePrimitive(cnode)->attrs());
+  auto prim = GetCNodePrimitive(cnode);
+  MS_EXCEPTION_IF_NULL(prim);
+  attrs_ptr_ = &(prim->attrs());
   auto outputs = handle.func(this);
   if (!success_ || outputs.empty()) {
     MS_LOG(DEBUG) << "Exec func result: success=" << success_ << ", outputs.empty()=" << outputs.empty();
@@ -150,8 +154,8 @@ std::vector<int64_t> FallbackIRBuilder::GetIntList(const ValuePtr &value) {
   if (value->isa<tensor::Tensor>()) {
     auto tensor = value->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(tensor);
-    tensor->data_sync();
-    return CheckAndConvertUtils::CheckTensorIntValue("tensor", value, "bprop");
+    auto cpu_tensor = tensor->cpu();
+    return CheckAndConvertUtils::CheckTensorIntValue("tensor", cpu_tensor, "bprop");
   } else {
     return CheckAndConvertUtils::CheckIntOrTupleInt("value", value, "bprop");
   }

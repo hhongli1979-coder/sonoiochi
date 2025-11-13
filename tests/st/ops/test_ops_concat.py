@@ -22,10 +22,10 @@ import mindspore as ms
 from mindspore import ops, nn, Tensor, context, mutable
 import mindspore.ops.functional as F
 from mindspore.device_context.cpu.op_tuning import threads_num
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.st.utils import test_utils
 from tests.mark_utils import arg_mark
-from tests.st.ops.ops_binary_cases import ops_binary_cases, OpsBinaryCase
+from tests.st.ops.test_tools.ops_binary_cases import ops_binary_cases, OpsBinaryCase
 
 def concat_func(x1, x2, axis):
     return F.concat((x1, x2), axis=axis)
@@ -80,7 +80,7 @@ def test_concat_normal(mode, params):
     Description: test op concat.
     Expectation: expect correct result.
     """
-    ms.set_context(mode=mode)
+    ms.set_context(mode=mode, jit_level='O0')
     shape_param, axis = params
     tensor_inputs, expect = forward_datas_prepare(shape_param, axis=axis, diff_shapes=True)
     out = concat_forward_func(tensor_inputs[0], tensor_inputs[1], axis)
@@ -106,7 +106,7 @@ def test_concat_bfloat16(mode, params):
     Description: test op concat.
     Expectation: expect correct result.
     """
-    ms.set_context(mode=mode)
+    ms.set_context(mode=mode, jit_level='O0')
     shape_param, axis = params
     tensor_inputs, expect = forward_datas_prepare(shape_param, axis=axis, diff_shapes=True, is_bfloat16=True)
     out = concat_forward_func(tensor_inputs[0], tensor_inputs[1], axis)
@@ -120,6 +120,32 @@ def test_concat_bfloat16(mode, params):
     expect_grad = (expect_grad1, expect_grad2)
     for out, expect in zip(grads, expect_grad):
         assert np.allclose(out.float().asnumpy(), expect)
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+@pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_concat_mixed_dtype(mode):
+    """
+    Feature: Ops.
+    Description: test op concat.
+    Expectation: expect correct result.
+    """
+    ms.set_context(mode=mode, jit_level='O0')
+    shape_param = ((2, 2), (2, 3))
+    axis = 1
+    x1_np = np.random.rand(*shape_param[0]).astype(np.float32)
+    x2_np = np.random.rand(*shape_param[1]).astype(np.float32)
+    x1 = ms.Tensor(x1_np, ms.float16)
+    x2 = ms.Tensor(x2_np, ms.float32)
+    out = concat_forward_func(x1, x2, axis)
+    np_expect = np.concatenate((x1_np, x2_np), axis)
+    assert np.allclose(out.asnumpy(), np_expect, 1e-3, 1e-3)
+    grads = concat_backward_func(x1, x2, axis)
+    expect_grad1 = np.ones(x1_np.shape).astype(np.float16)
+    expect_grad2 = np.ones(x2_np.shape).astype(np.float32)
+    expect_grad = (expect_grad1, expect_grad2)
+    for out, expect in zip(grads, expect_grad):
+        assert np.allclose(out.asnumpy(), expect, 1e-3, 1e-3)
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
@@ -157,8 +183,10 @@ def test_concat_dynamic():
     axis = 1
     inputs_case1, _ = forward_datas_prepare((2, 4), axis=axis, need_expect=False)
     inputs_case2, _ = forward_datas_prepare((2, 2, 2), axis=axis, need_expect=False)
-    TEST_OP(concat_func, [[*inputs_case1, axis], [*inputs_case2, axis]], '', disable_input_check=True,
-            disable_yaml_check=True)
+    TEST_OP(concat_func, [[*inputs_case1, axis], [*inputs_case2, axis]],
+            disable_case=['ScalarTensor'],
+            case_config={'disable_input_check': True,
+                         'all_dim_zero': True})
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
@@ -171,7 +199,7 @@ def test_concat_forward_dynamic(mode, dyn_mode):
     Description: test op concat.
     Expectation: expect correct result.
     """
-    ms.set_context(mode=mode)
+    ms.set_context(mode=mode, jit_level='O0')
     dyn_tensor_shape = [None, None] if dyn_mode == "dyn_shape" else None
     axis = 1
     x1_dyn = ms.Tensor(shape=dyn_tensor_shape, dtype=ms.float32)
@@ -205,8 +233,7 @@ def test_concat_backward_dynamic(mode, dyn_mode):
     Description: test op concat.
     Expectation: expect correct result.
     """
-    ms.set_context(mode=mode)
-    context.set_context(jit_level='O0')
+    ms.set_context(mode=mode, jit_level='O0')
     dyn_tensor_shape = [None, None] if dyn_mode == "dyn_shape" else None
     axis = 1
     x1_dyn = ms.Tensor(shape=dyn_tensor_shape, dtype=ms.float32)
@@ -239,7 +266,7 @@ def test_concat_forward_dyn_seq(mode, dyn_mode):
     Description: test op concat.
     Expectation: expect correct result.
     """
-    ms.set_context(mode=mode)
+    ms.set_context(mode=mode, jit_level='O0')
     axis = 1
     dyn_tensor_shape = [None, None] if dyn_mode == "dyn_shape" else None
     x1_dyn = ms.Tensor(shape=dyn_tensor_shape, dtype=ms.float32)

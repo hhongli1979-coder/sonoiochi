@@ -17,7 +17,7 @@ import numpy as np
 import mindspore as ms
 from mindspore import mint
 from tests.st.utils import test_utils
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.mark_utils import arg_mark
 
 
@@ -47,7 +47,7 @@ def log10_backward_func(x):
     return ms.grad(log10_forward_func, (0))(x)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize("context_mode", ['pynative', 'KBK'])
 def test_ops_log10_normal(context_mode):
     """
@@ -79,4 +79,4 @@ def test_mint_log10_dynamic():
     """
     input1 = generate_random_input((2, 3, 4, 5), np.float32)
     input2 = generate_random_input((2, 3, 4), np.float32)
-    TEST_OP(log10_func, [[ms.Tensor(input1)], [ms.Tensor(input2)]], 'log10', disable_mode=['GRAPH_MODE'])
+    TEST_OP(log10_func, [[ms.Tensor(input1)], [ms.Tensor(input2)]], disable_mode=['GRAPH_MODE_GE'])

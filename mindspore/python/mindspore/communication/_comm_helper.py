@@ -21,11 +21,10 @@ import ctypes
 import sys
 from sys import excepthook
 
-from mindspore import context
-from mindspore.parallel._ps_context import _is_role_sched, _is_ps_mode,\
-                                           _get_ps_context
+from mindspore.parallel._ps_context import _is_role_sched
 from mindspore import log as logger
-from mindspore._c_expression import CollectiveManager, set_cluster_exit_with_exception, MSContext, GroupOptions
+from mindspore._c_expression import CollectiveManager, set_cluster_exit_with_exception, MSContext, GroupOptions, \
+    ParallelCommManager
 from mindspore.common._utils import load_lib
 
 HCCL_LIB = 'libhccl_plugin.so'
@@ -150,14 +149,9 @@ def _check_mpi_envs():
 def _check_bypass_rank_id_and_size():
     '''
     Whether bypass calling c++ API to get rank id and size, instead, use fake rank id 0 and rank size 1.
-    This returns True when this process is Scheduler node or is Server node in old Parameter Server training mode.
+    This returns True when this process is Scheduler node.
     '''
-    if _is_role_sched():
-        return True
-    device_target = context.get_context("device_target")
-    if _is_ps_mode() and _get_ps_context("worker_num") == 1 and device_target == "Ascend":
-        return True
-    return False
+    return _is_role_sched()
 
 
 def _set_elegant_exit_handle():
@@ -187,8 +181,8 @@ def check_parameter_available(func):
             "_get_local_size_helper"
         ]
         if not GlobalComm.INITED and func.__name__ not in standalone_bypass_check_func_list:
-            raise RuntimeError(f"Distributed Communication has not been inited."
-                               f"You can't invoke this interface yet. Please call `init()` method first.")
+            raise RuntimeError("Distributed Communication has not been inited."
+                               "You can't invoke this interface yet. Please call `init()` method first.")
         group = None
         if "group" in kargs.keys():
             group = kargs.get("group")
@@ -275,7 +269,7 @@ def _get_rank_helper(group):
         return rank_id
     if not GlobalComm.INITED:
         # If 'RANK_ID' is not set, return 0 as default value.
-        logger.info(f"You are invoking this interface without calling `init` method."
+        logger.info("You are invoking this interface without calling `init` method."
                     "Return 'RANK_ID' env value instead. If 'RANK_ID' is not set, return 0 as default value.")
         return int(os.getenv("RANK_ID", "0"))
     if _hccl_test():
@@ -304,7 +298,7 @@ def _get_local_rank_helper(group):
         return local_rank_id
     if not GlobalComm.INITED:
         # If 'LOCAL_RANK' env is not set, return 0 as default value.
-        logger.info(f"You are invoking this interface without calling `init` method."
+        logger.info("You are invoking this interface without calling `init` method."
                     "Return 'LOCAL_RANK' env value instead. If 'LOCAL_RANK' is not set, return 0 as default value.")
         return int(os.getenv("LOCAL_RANK", "0"))
     if _hccl_test():
@@ -333,7 +327,7 @@ def _get_size_helper(group):
         return size
     if not GlobalComm.INITED:
         # If 'LOCAL_RANK' env is not set, return 0 as default value.
-        logger.info(f"You are invoking this interface without calling `init` method."
+        logger.info("You are invoking this interface without calling `init` method."
                     "Return 'RANK_SIZE' env value instead. If 'RANK_SIZE' is not set, return 1 as default value.")
         return int(os.getenv("RANK_SIZE", "1"))
     if _hccl_test():
@@ -362,7 +356,7 @@ def _get_local_size_helper(group):
         return size
     if not GlobalComm.INITED:
         # If 'LOCAL_RANK_SIZE' env is not set, return 0 as default value.
-        logger.info(f"You are invoking this interface without calling `init` method."
+        logger.info("You are invoking this interface without calling `init` method."
                     "Return 'LOCAL_RANK_SIZE' env value instead. If 'LOCAL_RANK_SIZE' is not set,"
                     "return 1 as default value.")
         return int(os.getenv("LOCAL_RANK_SIZE", "1"))
@@ -523,6 +517,9 @@ def _create_group_helper(group, rank_ids, options=None):
             raise RuntimeError("Failed to create communication group for {} with rank ids {}. "
                                "If NCCL is used, 'export NCCL_DEBUG=INFO' "
                                "is suggested before launching jobs.".format(group, rank_ids))
+        group_info = ParallelCommManager.get_instance().hccl_groups(rank_ids)
+        if group_info is None or not group_info[1]:
+            ParallelCommManager.get_instance().set_hccl_groups(rank_ids, group, True)
 
     _ExistingGroup.ITEMS[group] = rank_ids
     sorted_ranks = sorted(rank_ids)
@@ -547,7 +544,13 @@ def _destroy_group_helper(group):
     if _hccl_test():
         hccl.create_group(group)
     else:
+        group_ranks_map = CollectiveManager.get_instance().get_group_map()
+        ranks = group_ranks_map.get(group)
+        if ranks is not None:
+            ParallelCommManager.get_instance().set_hccl_groups(ranks, group, False)
         CollectiveManager.get_instance().destroy_group(group)
+        del _ExistingGroup.ITEMS[group]
+        del _ExistingGroup.GROUP_RANKS[group]
 
 
 @check_parameter_available
@@ -581,3 +584,18 @@ def _remove_group_info(group_name):
 
     """
     CollectiveManager.get_instance().remove_group_info(group_name)
+
+
+def _comm_switch_nic_helper(global_ranks: list, use_backup: list) -> bool:
+    """Switch network interface card between the primary and the secondary NIC.
+
+    Args:
+        global_ranks (list[int], tuple[int]): list of integers. The global rank ids that need switch network interface .
+        use_backup (list[bool], tuple[int]): list of bool. For each rank id in global_ranks, determine whether to use
+            the backup network interface card. True means use, False means not use.
+
+    Returns:
+        bool, whether the network card switch is successful.
+            If one fails, return False. If all are successful, return True.
+    """
+    return CollectiveManager.get_instance().comm_switch_nic(global_ranks, use_backup)

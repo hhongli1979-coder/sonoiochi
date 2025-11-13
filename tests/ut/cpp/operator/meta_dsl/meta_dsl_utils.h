@@ -21,10 +21,10 @@
 #include "ir/graph_utils.h"
 #include "ir/core_ops_primitive.h"
 #include "common/common_test.h"
-#include "pipeline/jit/ps/action.h"
-#include "pipeline/jit/ps/resource.h"
-#include "pipeline/jit/ps/static_analysis/prim.h"
-#include "pipeline/jit/ps/static_analysis/static_analysis.h"
+#include "frontend/jit/ps/action.h"
+#include "frontend/jit/ps/resource.h"
+#include "frontend/jit/ps/static_analysis/prim.h"
+#include "frontend/jit/ps/static_analysis/static_analysis.h"
 #include "frontend/optimizer/ad/grad.h"
 #include "frontend/optimizer/optimizer.h"
 #include "mindspore/ops/op_def/framework_ops.h"
@@ -51,8 +51,7 @@ inline FuncGraphPtr NewFuncGraph(const ValuePtr &op, const AbstractBasePtrList &
 }
 
 inline AbstractBasePtr RunMetaImpl(const std::vector<AbstractBasePtr> &args, const PrimitivePtr &prim) {
-  auto op = std::make_shared<DoSignaturePrimitive>(prim->name(), prim);
-  auto fg = NewFuncGraph(op, args);
+  auto fg = NewFuncGraph(prim, args);
   MS_EXCEPTION_IF_NULL(fg);
   return fg->return_node()->abstract();
 }

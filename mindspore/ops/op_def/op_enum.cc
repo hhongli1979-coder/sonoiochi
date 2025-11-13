@@ -212,7 +212,12 @@ REG_STRING_TO_ENUM_COMMON(kv_cache_quant_mode, StrToEnumMap{{"DEFAULT", PagedAtt
 
 // PagedAttentionMaskMode
 REG_STRING_TO_ENUM_COMMON(mask_mode, StrToEnumMap{{"MASK_DEFAULT", PagedAttentionMaskMode::MASK_DEFAULT},
-                                                  {"TRAPEZOIDAL", PagedAttentionMaskMode::TRAPEZOIDAL}})
+                                                  {"TRAPEZOIDAL", PagedAttentionMaskMode::TRAPEZOIDAL},
+                                                  {"MASK_NONE", MLAMode::MASK_NONE},
+                                                  {"MASK_NORM", MLAMode::MASK_NORM},
+                                                  {"MASK_ALIBI", MLAMode::MASK_ALIBI},
+                                                  {"MASK_SPEC", MLAMode::MASK_SPEC},
+                                                  {"MASK_FREE", MLAMode::MASK_FREE}})
 
 // ErrorMode
 REG_STRING_TO_ENUM_SPECIAL(error_mode, StrToEnumMap{{"CYCLE", ErrorMode::CYCLE}, {"SPECIFIC", ErrorMode::SPECIFIC}});
@@ -227,6 +232,9 @@ REG_STRING_TO_ENUM_SPECIAL(flip_mode, StrToEnumMap{{"BITFLIP", FlipMode::BITFLIP
 REG_STRING_TO_ENUM_SPECIAL(mode, StrToEnumMap{{"REDUCED", LinalgQrMode::REDUCED},
                                               {"COMPLETE", LinalgQrMode::COMPLETE},
                                               {"R", LinalgQrMode::R}});
+
+// DequantSwigluQuant quant_mode
+REG_STRING_TO_ENUM_SPECIAL(quant_mode, StrToEnumMap{{"STATIC", QuantMode::STATIC}, {"DYNAMIC", QuantMode::DYNAMIC}});
 
 // FlipMode
 REG_STRING_TO_ENUM_SPECIAL(approximate, StrToEnumMap{{"NONE", Approximate::NONE}, {"TANH", Approximate::TANH}});

@@ -21,8 +21,8 @@ from mindspore import Tensor
 from tests.mark_utils import arg_mark
 
 
-@arg_mark(plat_marks=['platform_ascend', 'cpu_linux'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend', 'cpu_linux'], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
 def test_method_clamp():
     """
     Feature: Functional.
@@ -190,7 +190,7 @@ def test_method_transpose():
     """
     @ms.jit
     def func(x):
-        return x.transpose(1, 0)
+        return x.transpose((1, 0))
 
     x = ms.Tensor(np.array([[1, 2, 3], [4, 5, 6]]))
     out = func(x)

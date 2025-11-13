@@ -29,9 +29,9 @@
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/device_manager.h"
 #include "frontend/parallel/pass/pass_utils.h"
-#include "include/common/utils/parallel_context.h"
+#include "include/utils/parallel_context.h"
 #include "frontend/parallel/step_parallel_utils.h"
-#include "include/common/utils/utils.h"
+#include "include/utils/utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
@@ -63,7 +63,10 @@ std::vector<CNodePtr> GetDwRelyNodes(const CNodePtr &dw_matmul) {
       if (!IsPrimitiveCNode(queue_front->input(i))) {
         continue;
       }
-      auto input_cnode = queue_front->input(i)->cast<CNodePtr>();
+      auto input_node = queue_front->input(i);
+      MS_EXCEPTION_IF_NULL(input_node);
+      auto input_cnode = input_node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(input_cnode);
       cnode_queue.push(input_cnode);
       if (input_cnode->HasAttr(kAttrDuplicated)) {
         continue;
@@ -78,7 +81,7 @@ std::vector<CNodePtr> GetDwRelyNodes(const CNodePtr &dw_matmul) {
 }
 
 void InsertDwMatmulDepend(const FuncGraphPtr &backward_graph, const std::vector<CNodePtr> &dw_matmul_list) {
-  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_COMM_OVERLAP)) {
+  if (!MsContext::GetInstance()->get_param<std::string>(MS_CTX_GRAD_COMM_OVERLAP).empty()) {
     return;
   }
   auto manager = backward_graph->manager();

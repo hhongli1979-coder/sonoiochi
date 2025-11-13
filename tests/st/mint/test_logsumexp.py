@@ -15,7 +15,7 @@
 import pytest
 import numpy as np
 from tests.st.utils import test_utils
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.mark_utils import arg_mark
 import mindspore as ms
 from mindspore import mint, Tensor, jit, context, ops
@@ -30,7 +30,7 @@ def logsumexp_backward_func(input_x, dim, keepdim=False):
     return ops.grad(logsumexp_forward_func, (0))(input_x, dim, keepdim=keepdim)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_logsumexp_forward_backward(mode):
     """
@@ -87,5 +87,4 @@ def test_f_logsumexp_dynamic():
     dim_2 = (2)
     keepdim_2 = True
     # dynamic string is not supported
-    TEST_OP(mint.logsumexp, [[input_1, dim_1, keepdim_1], [input_2, dim_2, keepdim_2]], 'logsumexp',
-            disable_yaml_check=True, disable_mode=["GRAPH_MODE"])
+    TEST_OP(mint.logsumexp, [[input_1, dim_1, keepdim_1], [input_2, dim_2, keepdim_2]], disable_mode=["GRAPH_MODE_GE"])

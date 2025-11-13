@@ -26,12 +26,7 @@ elseif(ENABLE_CPU)
 else()
     set(CPACK_MS_BACKEND "debug")
 endif()
-if(BUILD_DEV_MODE)
-    # providing cuda11 version of dev package only
-    set(CPACK_MS_PACKAGE_NAME "mindspore-dev")
-else()
-    set(CPACK_MS_PACKAGE_NAME "mindspore")
-endif()
+set(CPACK_MS_PACKAGE_NAME "mindspore")
 include(CPack)
 
 # set install path
@@ -53,9 +48,9 @@ install(
 
 install(
     TARGETS mindspore_core mindspore_ops mindspore_common mindspore_ms_backend mindspore_pyboost mindspore_pynative
-        mindspore_backend_manager mindspore_res_manager mindspore_frontend mindspore_ops_kernel_common
-        mindspore_profiler mindspore_memory_pool mindspore_runtime_pipeline mindspore_dump mindspore_backend_common
-        mindspore_extension
+        mindspore_backend_manager mindspore_hardware_abstract mindspore_frontend mindspore_profiler
+        mindspore_memory_pool mindspore_runtime_pipeline mindspore_dump mindspore_backend_common
+        mindspore_runtime_utils mindspore_cluster mindspore_tools mindspore_pynative_utils
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
 )
@@ -90,12 +85,6 @@ if(ENABLE_GPU)
     install(
             TARGETS mindspore_gpu LIBRARY
             DESTINATION ${INSTALL_PLUGIN_DIR}
-            COMPONENT mindspore
-            NAMELINK_SKIP
-    )
-    install(
-            TARGETS mindspore_gpu_res_manager LIBRARY
-            DESTINATION ${INSTALL_PLUGIN_DIR}/gpu
             COMPONENT mindspore
             NAMELINK_SKIP
     )
@@ -138,12 +127,12 @@ if(ENABLE_MINDDATA)
           DESTINATION ${INSTALL_LIB_DIR} RENAME libswscale.so.6 COMPONENT mindspore)
     endif()
 
-    install(FILES ${opencv_LIBPATH}/libopencv_core.so.4.5.2
-      DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_core.so.4.5 COMPONENT mindspore)
-    install(FILES ${opencv_LIBPATH}/libopencv_imgcodecs.so.4.5.2
-      DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_imgcodecs.so.4.5 COMPONENT mindspore)
-    install(FILES ${opencv_LIBPATH}/libopencv_imgproc.so.4.5.2
-      DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_imgproc.so.4.5 COMPONENT mindspore)
+    install(FILES ${opencv_LIBPATH}/libopencv_core.so.4.11.0
+      DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_core.so.411 COMPONENT mindspore)
+    install(FILES ${opencv_LIBPATH}/libopencv_imgcodecs.so.4.11.0
+      DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_imgcodecs.so.411 COMPONENT mindspore)
+    install(FILES ${opencv_LIBPATH}/libopencv_imgproc.so.4.11.0
+      DESTINATION ${INSTALL_LIB_DIR} RENAME libopencv_imgproc.so.411 COMPONENT mindspore)
     install(FILES ${tinyxml2_LIBPATH}/libtinyxml2.so.10.0.0
       DESTINATION ${INSTALL_LIB_DIR} RENAME libtinyxml2.so.10 COMPONENT mindspore)
 
@@ -174,12 +163,12 @@ if(ENABLE_CPU)
         COMPONENT mindspore
     )
     install(
-        TARGETS mindspore_cpu_res_manager
-        DESTINATION ${INSTALL_PLUGIN_DIR}/cpu
+        TARGETS mindspore_cpu
+        DESTINATION ${INSTALL_LIB_DIR}
         COMPONENT mindspore
     )
     install(
-        TARGETS mindspore_ops_host LIBRARY
+        TARGETS mindspore_ops_cpu LIBRARY
         DESTINATION ${INSTALL_PLUGIN_DIR}
         COMPONENT mindspore
         NAMELINK_SKIP
@@ -189,21 +178,9 @@ endif()
 if(ENABLE_MPI)
     if(ENABLE_CPU)
         install(
-            TARGETS mpi_adapter
-            DESTINATION ${INSTALL_LIB_DIR}
-            COMPONENT mindspore
-        )
-        install(
           TARGETS mpi_collective
           DESTINATION ${INSTALL_LIB_DIR}
           COMPONENT mindspore
-        )
-    endif()
-    if(ENABLE_D)
-        install(
-                TARGETS _ascend_mpi
-                DESTINATION ${INSTALL_BASE_DIR}
-                COMPONENT mindspore
         )
     endif()
 endif()
@@ -248,9 +225,16 @@ if(ENABLE_D)
                 COMPONENT mindspore
         )
     endif()
+    if(EXISTS ${ASCEND_NNAL_ASDSIP_PATH})
+        install(
+                TARGETS mindspore_extension_ascend_asdsip ARCHIVE
+                DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+                COMPONENT mindspore
+        )
+    endif()
     if(ENABLE_MPI)
         install(
-                TARGETS ascend_collective d_collective
+                TARGETS d_collective
                 DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
                 COMPONENT mindspore
         )
@@ -266,21 +250,8 @@ if(ENABLE_D)
                     DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
                     COMPONENT mindspore
             )
-            install(
-                    TARGETS ms_ascend_native_boost
-                    DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
-                    COMPONENT mindspore
-            )
         endif()
     endif()
-endif()
-
-if(ENABLE_CPU AND NOT WIN32)
-    install(
-        TARGETS ps_cache
-        DESTINATION ${INSTALL_LIB_DIR}
-        COMPONENT mindspore
-    )
 endif()
 
 if(ENABLE_D OR ENABLE_ACL)
@@ -291,11 +262,6 @@ if(ENABLE_D OR ENABLE_ACL)
     endif()
     set(ASCEND_DRIVER_PATH ${ASCEND_PATH}/driver/lib64/common)
 
-    install(
-        TARGETS ms_atb_boost
-        DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
-        COMPONENT mindspore
-    )
     if(ENABLE_D)
         install(
           TARGETS hccl_plugin
@@ -374,13 +340,16 @@ install(
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/safeguard
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/run_check
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/experimental
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/graph
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/mint
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/multiprocessing
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/hal
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/utils
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/tools
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/device_context
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/runtime
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/device_context
+        ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/onnx
     DESTINATION ${INSTALL_PY_DIR}
     COMPONENT mindspore
 )
@@ -469,6 +438,7 @@ install(
         ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/base/type_id.h
         ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/base/types.h
         ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/base/shape_vector.h
+        ${CMAKE_SOURCE_DIR}/mindspore/core/include/mindapi/base/macros.h
     DESTINATION ${INSTALL_BASE_DIR}/include/mindapi/base
     COMPONENT mindspore)
 
@@ -493,17 +463,32 @@ install(
     COMPONENT mindspore
     FILES_MATCHING PATTERN "*.h"
 )
-install(DIRECTORY ${CMAKE_SOURCE_DIR}/third_party/securec
+install(
+        DIRECTORY ${CMAKE_SOURCE_DIR}/mindspore/include
+        DESTINATION ${INSTALL_BASE_DIR}/include/mindspore
+        COMPONENT mindspore
+        FILES_MATCHING PATTERN "*.h"
+)
+install(DIRECTORY ${securec_INC}
     DESTINATION ${INSTALL_BASE_DIR}/include/third_party
     COMPONENT mindspore
     FILES_MATCHING PATTERN "*.h")
 
 ## msextension for custom ops
-install(FILES ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/ms_extension/all.h
-    DESTINATION ${INSTALL_BASE_DIR}/include
-    RENAME ms_extension.h
+install(FILES ${CMAKE_SOURCE_DIR}/mindspore/include/custom_op_api.h
+    DESTINATION ${INSTALL_BASE_DIR}/include/mindspore/ccsrc/ms_extension
+    RENAME all.h
     COMPONENT mindspore)
 
+install(FILES ${CMAKE_SOURCE_DIR}/mindspore/include/custom_op_api.h
+        DESTINATION ${INSTALL_BASE_DIR}/include/mindspore/ccsrc/ms_extension
+        RENAME api.h
+        COMPONENT mindspore)
+
+install(FILES ${CMAKE_SOURCE_DIR}/mindspore/include/custom_op_api.h
+        DESTINATION ${INSTALL_BASE_DIR}/include/mindspore/ccsrc/include
+        RENAME ms_extension.h
+        COMPONENT mindspore)
 ## third-party header files
 install(DIRECTORY ${pybind11_INC}/pybind11
     DESTINATION ${INSTALL_BASE_DIR}/include/third_party
@@ -536,9 +521,13 @@ if(ENABLE_D)
     install(
         DIRECTORY
         ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/custom_compiler
-        ${CUSTOM_ASCENDC_PREBUILD_DIR}/${CMAKE_SYSTEM_PROCESSOR}/custom_ascendc_ops/custom_ascendc_910
         ${CUSTOM_ASCENDC_PREBUILD_DIR}/${CMAKE_SYSTEM_PROCESSOR}/custom_ascendc_ops/custom_ascendc_910b
         DESTINATION ${INSTALL_ASCEND_DIR}
+        COMPONENT mindspore
+    )
+    install(
+        TARGETS mindspore_extension_ascend_aclnn ARCHIVE
+        DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
         COMPONENT mindspore
     )
 endif()

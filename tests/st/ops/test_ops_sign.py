@@ -18,7 +18,7 @@ import mindspore as ms
 from mindspore import ops, Tensor
 from mindspore.ops import sign
 from tests.st.utils import test_utils
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.mark_utils import arg_mark
 
 
@@ -40,7 +40,7 @@ def sign_vmap_func(x):
     return ops.vmap(sign_forward_func)(x)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0',
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
           card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('context_mode', [ms.context.GRAPH_MODE, ms.context.PYNATIVE_MODE])
 def test_ops_sign_normal(context_mode):
@@ -82,4 +82,4 @@ def test_sign_dynamic():
     """
     x1 = generate_random_input((2, 3, 4, 5), np.float32)
     x2 = generate_random_input((2, 3, 4), np.float32)
-    TEST_OP(sign_forward_func, [[Tensor(x1)], [Tensor(x2)]], 'sign', disable_grad=True)
+    TEST_OP(sign_forward_func, [[Tensor(x1)], [Tensor(x2)]], case_config={'disable_grad': True})

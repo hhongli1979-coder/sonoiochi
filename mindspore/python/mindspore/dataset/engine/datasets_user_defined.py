@@ -48,7 +48,8 @@ from .datasets import UnionBaseDataset, MappableDataset, Schema, to_list, _Pytho
 from .queue import _SharedQueue
 from .validators import check_generator_dataset, check_numpy_slices_dataset, check_padded_dataset
 from ..core.config import get_enable_shared_mem, get_prefetch_size, get_multiprocessing_timeout_interval, \
-    get_enable_watchdog, get_debug_mode, get_seed, set_seed, get_multiprocessing_start_method
+    get_enable_watchdog, get_debug_mode, get_seed, set_seed, get_multiprocessing_start_method, get_video_backend, \
+    set_video_backend
 from ..core.datatypes import mstypelist_to_detypelist
 from ..core.py_util_helpers import ExceptionHandler
 from ..core.validator_helpers import type_check
@@ -195,7 +196,7 @@ class SamplerFn(cde.PythonMultiprocessingRuntime):
     """
 
     def __init__(self, dataset, num_worker, multi_process, max_rowsize):
-        super(SamplerFn, self).__init__()
+        super().__init__()
         self.workers = []
         self.dataset = dataset
         self.num_worker = num_worker
@@ -228,9 +229,9 @@ class SamplerFn(cde.PythonMultiprocessingRuntime):
             # Event for end of epoch
             try:
                 self.eof = multiprocessing.Event()
-            except Exception:
+            except Exception as exc:
                 raise RuntimeError("Init multiprocessing.Event() failed, This might be caused by insufficient shm,"
-                                   + " and the recommended shm size is at least 5 GB.")
+                                   + " and the recommended shm size is at least 5 GB.") from exc
 
             # Create workers
             # get default queue size and adjust queue size per worker if there are large # workers
@@ -246,7 +247,7 @@ class SamplerFn(cde.PythonMultiprocessingRuntime):
             self.count = multiprocessing.Value('i', 0)
             for worker_id in range(self.num_worker):
                 try:
-                    logger.info("Multiprocessing start method: {}".format(multiprocessing.get_start_method()))
+                    logger.info(f"Multiprocessing start method: {multiprocessing.get_start_method()}")
                     worker = _GeneratorWorkerMp(self.dataset, self.eof, self.max_rowsize, queue_size, self.ppid,
                                                 self.count, worker_id)
                     worker.daemon = True
@@ -254,22 +255,22 @@ class SamplerFn(cde.PythonMultiprocessingRuntime):
                     # which may cause deadlock. Therefore, the subprocess startup is performed in the initialization
                     # phase. In this phase, the main process is not locked.
                     worker.start()
-                except OSError as e:
-                    if e.errno == errno.EMFILE:
+                except OSError as exc:
+                    if exc.errno == errno.EMFILE:
                         raise RuntimeError("Failed to launch multiprocessing of GeneratorDataset: "
                                            "Too many open files. Please check if `num_parallel_workers` "
                                            "is set too large, or you are creating iterators multiple times. "
                                            "You can also increase the limit using `ulimit -n` in the shell "
-                                           "to avoid this error.")
+                                           "to avoid this error.") from exc
                     raise
-                except Exception as e:
-                    raise RuntimeError("Failed to launch multiprocessing of GeneratorDataset: {0}".format(e))
+                except Exception as exc:
+                    raise RuntimeError("Failed to launch multiprocessing of GeneratorDataset.") from exc
                 self.pids.append(worker.pid)
                 self.need_join = True
                 self.workers.append(worker)
             multiprocessing.set_start_method("fork", True)
 
-            logger.info("Launch generator worker process(es): {}".format([worker.pid for worker in self.workers]))
+            logger.info(f"Launch generator worker process(es): {[worker.pid for worker in self.workers]}")
             if platform.system().lower() != 'windows':
                 self._launch_monitor()
         else:
@@ -376,12 +377,12 @@ class SamplerFn(cde.PythonMultiprocessingRuntime):
                 result = self.workers[i % self.num_worker].get()
                 if isinstance(result, ExceptionHandler):
                     result.reraise()
-            except queue.Empty:
+            except queue.Empty as exc:
                 self._stop_subprocess()
-                raise Exception("Generator worker process timeout.")
-            except KeyboardInterrupt:
+                raise RuntimeError("Generator worker process timeout.") from exc
+            except KeyboardInterrupt as exc:
                 self._stop_subprocess()
-                raise Exception("Generator worker receives KeyboardInterrupt.")
+                raise RuntimeError("Generator worker receives KeyboardInterrupt.") from exc
             if self.eof.is_set():
                 self._stop_subprocess()
                 return
@@ -442,9 +443,10 @@ class SamplerFn(cde.PythonMultiprocessingRuntime):
                     "process(es): {}".format(self.cleaning_process.pid, [worker.pid for worker in self.workers]))
 
         if get_enable_watchdog():
-            worker_ids = [worker.pid for worker in self.workers]
+            worker_ids = [os.getpid()]
+            worker_ids.extend([worker.pid for worker in self.workers])
             worker_ids.append(self.cleaning_process.pid)
-            cde.register_worker_pids(id(self), set(worker_ids))
+            cde.register_worker_pids(id(self), worker_ids)
 
     def _release_fd(self):
         """Release the file descriptor by subprocess"""
@@ -501,6 +503,8 @@ class SamplerFn(cde.PythonMultiprocessingRuntime):
                     except Exception:  # pylint: disable=W0703
                         # Block all errors when join
                         continue
+                elif not self.multi_process:
+                    w.join(timeout=5)
 
             if self.multi_process is True:
                 self._release_fd()
@@ -518,6 +522,10 @@ class SamplerFn(cde.PythonMultiprocessingRuntime):
             cde.deregister_worker_pids(id(self))
         if hasattr(self, 'eof') and self.eof is not None:
             self.eof.set()
+            # send QUIT flag to workers, and the worker's while loop could check the eof flag
+            for worker in self.workers:
+                if not worker.queue_full():
+                    worker.put("QUIT")
         if hasattr(self, 'cleaning_process') and self.cleaning_process is not None:
             # let the quit event notify the cleaning process to exit
             self.cleaning_process.join(timeout=5)
@@ -559,7 +567,8 @@ def _main_process_already_exit(eof, is_multiprocessing, idx_queue, result_queue,
     return False
 
 
-def _generator_worker_loop(dataset, idx_queue, result_queue, eof, is_multiprocessing, worker_id, ppid=-1):
+def _generator_worker_loop(dataset, idx_queue, result_queue, eof, is_multiprocessing, worker_id, ppid=-1,
+                           video_backend=None):
     """
     Multithread or multiprocess generator worker process loop.
     """
@@ -567,6 +576,9 @@ def _generator_worker_loop(dataset, idx_queue, result_queue, eof, is_multiproces
     cde.register_worker_handlers()
 
     if is_multiprocessing:
+        if video_backend is not None:
+            set_video_backend(video_backend)
+
         result_queue.cancel_join_thread()  # Ensure that the process does not hang when exiting
 
         # init the random seed and np.random seed for the subprocess
@@ -655,6 +667,9 @@ class _GeneratorWorkerMt(threading.Thread):
             return False
         return True
 
+    def queue_full(self):
+        return self.idx_queue.full()
+
 
 class _GeneratorWorkerMp(multiprocessing.Process):
     """
@@ -668,8 +683,9 @@ class _GeneratorWorkerMp(multiprocessing.Process):
         else:
             self.res_queue = multiprocessing.Queue(queue_size)
         self.idx_queue.cancel_join_thread()  # Ensure that the process does not hang when exiting
+        video_backend = get_video_backend() if multiprocessing.get_start_method() == "spawn" else None
         super().__init__(target=_generator_worker_loop,
-                         args=(dataset, self.idx_queue, self.res_queue, eof, True, worker_id, ppid),
+                         args=(dataset, self.idx_queue, self.res_queue, eof, True, worker_id, ppid, video_backend),
                          name="GeneratorWorkerProcess" + str(worker_id))
 
     def put(self, item):
@@ -694,6 +710,9 @@ class _GeneratorWorkerMp(multiprocessing.Process):
             logger.warning("res_queue is not empty.")
             return False
         return True
+
+    def queue_full(self):
+        return self.idx_queue.full()
 
     def __del__(self):
         # del all the Queue & SharedQueue when the iter had been deleted from ITERATORS_LIST
@@ -797,24 +816,11 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
         collate_fn (Callable[List[numpy.ndarray]], optional): Define how to merge a list of data into a batch.
             Only valid if `batch_sampler` is used. Default: ``None`` , do not use collation function.
 
-    Raises:
-        RuntimeError: If source raises an exception during execution.
-        RuntimeError: If len of column_names does not match output len of source.
-        ValueError: If `num_parallel_workers` exceeds the max thread numbers.
-        ValueError: If sampler and shuffle are specified at the same time.
-        ValueError: If sampler and sharding are specified at the same time.
-        ValueError: If `num_shards` is specified but shard_id is None.
-        ValueError: If shard_id is specified but `num_shards` is None.
-        ValueError: If `shard_id` is not in range of [0, `num_shards` ).
-        TypeError: If `batch_sampler` is not iterable.
-        ValueError: If `batch_sampler` is specified together with `num_samples` ,
-            `shuffle` , `num_shards` , `shard_id` and `sampler`.
-        TypeError: If `collate_fn` is not callable.
-        ValueError: If `collate_fn` is specified while `batch_sampler` is None.
-
-    Tutorial Examples:
-        - `Load & Process Data With Dataset Pipeline
-          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/dataset_gallery.html>`_
+    .. warning::
+        `GeneratorDataset` uses `dill` module implicitly in multiprocessing `spawn` mode to serialize/deserialize
+        `source`, which is known to be insecure. It is possible to construct malicious pickle data which will
+        execute arbitrary code during unpickling. Never load data that could have come from untrusted sources,
+        or has been tampered with.
 
     Note:
         - If you configure `python_multiprocessing=True` (Default: ``True`` ) and `num_parallel_workers>1`
@@ -863,6 +869,21 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
           used in the dataset, and their effects when combined with parameter `sampler` are as follows.
 
     .. include:: mindspore.dataset.sampler.txt
+
+    Raises:
+        RuntimeError: If source raises an exception during execution.
+        RuntimeError: If len of column_names does not match output len of source.
+        ValueError: If `num_parallel_workers` exceeds the max thread numbers.
+        ValueError: If sampler and shuffle are specified at the same time.
+        ValueError: If sampler and sharding are specified at the same time.
+        ValueError: If `num_shards` is specified but shard_id is None.
+        ValueError: If shard_id is specified but `num_shards` is None.
+        ValueError: If `shard_id` is not in range of [0, `num_shards` ).
+        ValueError: If `batch_sampler` is specified together with `num_samples` ,
+            `shuffle` , `num_shards` , `shard_id` and `sampler`.
+        ValueError: If `collate_fn` is specified while `batch_sampler` is None.
+        TypeError: If `batch_sampler` is not iterable.
+        TypeError: If `collate_fn` is not callable.
 
     Examples:
         >>> import mindspore.dataset as ds
@@ -922,6 +943,10 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
         >>>
         >>> # list, dict, tuple of Python is also random accessible
         >>> dataset = ds.GeneratorDataset(source=[(np.array(0),), (np.array(1),), (np.array(2),)], column_names=["col"])
+
+    Tutorial Examples:
+        - `Load & Process Data With Dataset Pipeline
+          <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/dataset_gallery.html>`_
     """
 
     @check_generator_dataset
@@ -932,7 +957,7 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
                          shuffle=shuffle, num_shards=num_shards, shard_id=shard_id)
         if isinstance(source, builtins.zip):
             # Although zip is iterable, it does not have the feature of repeated iteration, so pass it to the array.
-            self.source = [item for item in source]
+            self.source = list(source)
         else:
             self.source = source
 
@@ -941,18 +966,9 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
             self.source = _GeneratorWrapper(self.source)
 
         self.prepared_source = None  # source to be sent to C++
-        if hasattr(self, 'operator_mixed') and getattr(self, 'operator_mixed') is True and \
-           get_multiprocessing_start_method() == "fork":
-            self.num_parallel_workers = 1
-            logger.warning(
-                "Input 'source' of 'GeneratorDataset' includes network computing operators like in mindspore.nn, "
-                "mindspore.ops, mindspore.numpy module and etc, which do not support multi-thread compiling, recommend"
-                " to replace it with python implemented operator like numpy etc. Here decrease 'num_parallel_workers' "
-                "into 1.")
+        self._check_operator_mixed()
+        self._check_windows(self.num_parallel_workers, python_multiprocessing)
 
-        if platform.system().lower() == 'windows' and num_parallel_workers > 1 and python_multiprocessing:
-            logger.warning("Python multiprocessing is not supported on Windows platform.")
-        self.python_multiprocessing = python_multiprocessing if platform.system().lower() != 'windows' else False
         if self.python_multiprocessing and get_debug_mode():
             logger.warning("Python multiprocessing is not supported in debug mode."
                            " Ignoring Python multiprocessing for GeneratorDataset.")
@@ -986,6 +1002,23 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
         self.sample_fn = None
         # Ignore batch_info in the input parameter.
         self.collate_fn = (lambda *args: collate_fn(*args[:-1])) if collate_fn is not None else None
+
+    def _check_operator_mixed(self):
+        """check whether operator mixed"""
+        if hasattr(self, 'operator_mixed') and getattr(self, 'operator_mixed') is True and \
+           get_multiprocessing_start_method() == "fork":
+            self.num_parallel_workers = 1
+            logger.warning(
+                "Input 'source' of 'GeneratorDataset' includes network computing operators like in mindspore.nn, "
+                "mindspore.ops, mindspore.numpy module and etc, which do not support multi-thread compiling, recommend"
+                " to replace it with python implemented operator like numpy etc. Here decrease 'num_parallel_workers' "
+                "into 1.")
+
+    def _check_windows(self, num_parallel_workers, python_multiprocessing):
+        """disable multiprocess when windows"""
+        if platform.system().lower() == 'windows' and num_parallel_workers > 1 and python_multiprocessing:
+            logger.warning("Python multiprocessing is not supported on Windows platform.")
+        self.python_multiprocessing = python_multiprocessing if platform.system().lower() != 'windows' else False
 
     def __deepcopy__(self, memodict):
         if id(self) in memodict:
@@ -1103,6 +1136,31 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
                        "to reduce num_parallel_workers to {} or smaller.".format(self.num_parallel_workers,
                                                                                  valid_num_worker)
                 logger.warning(info)
+
+    def add_sampler(self, new_sampler):
+        """
+        Add a child sampler for the current dataset.
+
+        Note:
+            - If the sampler is added and it has a shuffle option, its value must be ``Shuffle.GLOBAL`` .
+              Additionally, the original sampler's shuffle value cannot be ``Shuffle.PARTIAL`` .
+
+        Args:
+            new_sampler (Sampler): The child sampler to be added.
+
+        Examples:
+            >>> import mindspore.dataset as ds
+            >>> dataset = ds.GeneratorDataset([i for i in range(10)], "column1")
+            >>>
+            >>> new_sampler = ds.DistributedSampler(10, 2)
+            >>> dataset.add_sampler(new_sampler)
+        """
+        # check PKSampler
+        if isinstance(new_sampler, samplers.PKSampler):
+            raise RuntimeError("GeneratorDataset doesn't support PKSampler")
+
+        # call parent class
+        super().add_sampler(new_sampler)
 
 
 class _NumpySlicesDataset:

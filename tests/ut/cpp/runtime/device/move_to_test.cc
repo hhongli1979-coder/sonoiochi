@@ -19,21 +19,19 @@
 #include <algorithm>
 #include "common/common_test.h"
 #include "common/py_func_graph_fetcher.h"
-#include "include/common/utils/utils.h"
-#include "runtime/device/move_to.h"
-#include "common/device_type.h"
-#include "runtime/hardware/device_context_manager.h"
-#include "securec/include/securec.h"
+#include "include/utils/utils.h"
+#include "include/runtime/core/graph_scheduler/base/move_to.h"
+#include "ir/device_type.h"
+#include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "include/securec.h"
 #include "ir/tensor.h"
+#include "ir/tensor_new.h"
 #include "frontend/ir/tensor_py.h"
-#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
-#include "plugin/res_manager/ascend/ascend_device_address/ascend_device_address.h"
+
 
 namespace mindspore {
 namespace device {
 using device::DeviceAddressPtr;
-using device::ascend::AscendDeviceAddress;
-using device::cpu::CPUDeviceAddress;
 using mindspore::tensor::TensorPy;
 class MoveToTest : public UT::Common {
  public:
@@ -48,8 +46,8 @@ class MoveToTest : public UT::Common {
 TEST_F(MoveToTest, TestMoveToCaseToCPUNoBlocking) {
   std::vector<int64_t> input = {2, 2, 2, 2};
   TypePtr type = kInt64;
-  auto src_tensor = std::make_shared<tensor::Tensor>(input, type);
-  auto dst_tensor = std::make_shared<tensor::Tensor>(src_tensor->data_type(), src_tensor->shape());
+  auto src_tensor = tensor::from_vector(input, type);
+  auto dst_tensor = tensor::from_spec(src_tensor->data_type(), src_tensor->shape(), device::DeviceType::kCPU);
   dst_tensor->set_device_address(nullptr);
   const std::string to = "CPU";
   bool return_self = false;
@@ -68,8 +66,8 @@ TEST_F(MoveToTest, TestMoveToCaseToCPUNoBlocking) {
 TEST_F(MoveToTest, TestMoveToCaseToCPUBlocking) {
   std::vector<int64_t> input = {2, 2, 2, 2};
   TypePtr type = kInt64;
-  auto src_tensor = std::make_shared<tensor::Tensor>(input, type);
-  auto dst_tensor = std::make_shared<tensor::Tensor>(src_tensor->data_type(), src_tensor->shape());
+  auto src_tensor = tensor::from_vector(input, type);
+  auto dst_tensor = tensor::from_spec(src_tensor->data_type(), src_tensor->shape(), device::DeviceType::kCPU);
   dst_tensor->set_device_address(nullptr);
   const std::string to = "CPU";
   bool return_self = false;
@@ -88,10 +86,10 @@ TEST_F(MoveToTest, TestMoveToCaseToCPUBlocking) {
 TEST_F(MoveToTest, TestNoNeedMove) {
   std::vector<int64_t> input = {2, 2, 2, 2};
   TypePtr type = kInt64;
-  auto src_tensor = std::make_shared<tensor::Tensor>(input, type);
-  auto ptr = std::make_shared<CPUDeviceAddress>(input.data(), input.size() * sizeof(int64_t));
+  auto src_tensor = tensor::from_vector(input, type);
+  auto ptr = std::make_shared<DeviceAddress>(input.data(), input.size() * sizeof(int64_t), kCPUDevice);
   src_tensor->set_device_address(ptr);
-  auto dst_tensor = std::make_shared<tensor::Tensor>(src_tensor->data_type(), src_tensor->shape());
+  auto dst_tensor = tensor::from_spec(src_tensor->data_type(), src_tensor->shape(), device::DeviceType::kCPU);
   dst_tensor->set_device_address(nullptr);
   const std::string to = "CPU";
   bool return_self = false;

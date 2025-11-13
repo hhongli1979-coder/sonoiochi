@@ -24,7 +24,7 @@ if(EXISTS ${CMAKE_C_COMPILER} AND EXISTS ${CMAKE_CXX_COMPILER})
         string(REPLACE "-g" " " CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE}")
     endif()
 
-    include(${CMAKE_SOURCE_DIR}/cmake/dependency_securec_arm.cmake)
+    include(${CMAKE_SOURCE_DIR}/cmake/external_libs/securec_arm.cmake)
     include(${CMAKE_SOURCE_DIR}/cmake/external_libs/protobuf_arm.cmake)
 
     set(AICPU_PROTO_SRC
@@ -42,11 +42,6 @@ if(EXISTS ${CMAKE_C_COMPILER} AND EXISTS ${CMAKE_CXX_COMPILER})
         ${CMAKE_CURRENT_SOURCE_DIR}/aicpu_sharder/aicpu_async_event.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/aicpu_sharder/aicpu_context.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/aicpu_sharder/aicpu_pulse.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/replay_buffer/fifo_replay_buffer.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/replay_buffer/priority_replay_buffer_kernels.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/replay_buffer/priority_replay_buffer.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/replay_buffer/reservoir_replay_buffer_kernels.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/replay_buffer/reservoir_replay_buffer.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/candidate_sampler_kernels.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/cast_kernels.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/concat_offset_kernel.cc
@@ -71,7 +66,6 @@ if(EXISTS ${CMAKE_C_COMPILER} AND EXISTS ${CMAKE_CXX_COMPILER})
     )
 
     string(REGEX REPLACE "-B.*mold" " " CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
-    string(REGEX REPLACE "-B.*mold" " " CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
 
     if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/customize/op_info_cfg)
         add_subdirectory(customize)

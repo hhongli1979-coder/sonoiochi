@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2024 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,14 +19,15 @@
 #include <string>
 
 #include "abstract/param_validator.h"
-#include "frontend/optimizer/opt.h"
-#include "include/common/pybind_api/api_register.h"
+#include "frontend/operator/ops.h"
+#include "include/utils/pybind_api/api_register.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
-#include "pipeline/jit/ps/fallback.h"
+#include "frontend/jit/ps/fallback.h"
 #include "utils/ms_context.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "ir/func_graph_flag.h"
 
 namespace mindspore {
 // namespace to support composite operators definition

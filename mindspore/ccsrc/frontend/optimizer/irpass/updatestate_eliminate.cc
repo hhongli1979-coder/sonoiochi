@@ -29,6 +29,7 @@
 #include "frontend/optimizer/optimizer_caller.h"
 #include "frontend/optimizer/anf_visitor.h"
 #include "frontend/optimizer/pattern_matcher.h"
+#include "ir/graph_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
@@ -142,10 +143,10 @@ AnfNodePtr NewUpdateStateWithAttach(const CNodePtr &update_state, const AnfNodeP
 
 AnfNodePtr EliminateUpdateStateWithDepend(const CNodePtr &update_state) {
   auto depend = update_state->input(kAttachIndex)->cast<CNodePtr>();
-  constexpr auto recur_2 = 2;
   // If same Depend CNode is used by multiple UpdateState CNode, it may be replaced by previous elimination.
   if (depend == nullptr) {
-    MS_LOG(DEBUG) << "UpdateState's input 2 Depend had been replaced: " << update_state->DebugString(recur_2);
+    MS_LOG(DEBUG) << "UpdateState's input 2 Depend had been replaced: "
+                  << update_state->DebugString(AnfNode::DebugStringLevel::kLevel2);
     return nullptr;
   }
   auto input_monad = depend->inputs().back();
@@ -165,7 +166,8 @@ AnfNodePtr EliminateUpdateStateWithDepend(const CNodePtr &update_state) {
   // u3 and x1 should not match otherwise u1 will be lost; u2 and x1 can match.
   if (IsPrimitiveCNode(update_monad, prim::kPrimUpdateState) &&
       update_monad->cast<CNodePtr>()->input(kAttachIndex) == depend) {
-    MS_LOG(DEBUG) << "UpdateState should not be replaced. node: " << update_state->DebugString(recur_2);
+    MS_LOG(DEBUG) << "UpdateState should not be replaced. node: "
+                  << update_state->DebugString(AnfNode::DebugStringLevel::kLevel2);
     return nullptr;
   }
   // Check monad inputs.
@@ -284,6 +286,7 @@ AnfNodePtr EliminateUpdateStateMakeTupleWithUselessEnv(const CNodePtr &update_st
 // make_tuple = MakeTuple(xx)
 // u2 = UpdateState(u1, make_tuple) or u2 = u1
 AnfNodePtr EliminateUpdateStateMakeTupleWithUselessLoadNode(const CNodePtr &update_state, const CNodePtr &make_tuple) {
+  MS_EXCEPTION_IF_NULL(make_tuple);
   if (!OnlyUsedByOneNode(make_tuple, update_state)) {
     return nullptr;
   }
@@ -358,6 +361,7 @@ void GetLoadsFollowTuple(const CNodePtr &update_state, const CNodePtr &make_tupl
 // Search consecutive load nodes from UpdateState node.
 void GetLoadsFromUpdateState(const CNodePtr &update_state, std::vector<CNodePtr> *update_states,
                              std::vector<CNodePtr> *loads) {
+  MS_EXCEPTION_IF_NULL(update_state);
   auto &attach = update_state->input(kAttachIndex);
   if (IsPrimitiveCNode(attach, prim::kPrimLoad)) {
     GetLoadsFollowLoad(update_state, attach->cast<CNodePtr>(), update_states, loads);
@@ -526,7 +530,7 @@ AnfNodePtr EliminateUpdateStateForLoads(const CNodePtr &old_update_state, const 
 
   if (make_tuple_inputs.size() == 1) {
     // This should not happen.
-    MS_LOG(WARNING) << "No loads for " << old_update_state->DebugString(2);
+    MS_LOG(WARNING) << "No loads for " << old_update_state->DebugString(AnfNode::DebugStringLevel::kLevel2);
     return nullptr;
   }
   // Create the new UpdateState node with a MakeTuple, replace the old UpdateStateNode.
@@ -551,8 +555,11 @@ AnfNodePtr EliminateUpdateStateForLoads(const CNodePtr &old_update_state, const 
 // u3 = UpdateState(u1, t)
 AnfNodePtr EliminateUpdateStateBetweenAssigns(const CNodePtr &update_state, const AnfNodePtr &assign) {
   auto a2_cnode = assign->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(a2_cnode);
   auto u2 = a2_cnode->input(kAssignMonadInputIndex);
-  auto a1 = u2->cast<CNodePtr>()->input(kAttachIndex);
+  auto u2_cnode = u2->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(u2_cnode);
+  auto a1 = u2_cnode->input(kAttachIndex);
   if (IsPrimitiveCNode(a1, prim::kPrimAssign)) {
     auto a1_cnode = a1->cast<CNodePtr>();
     if (a1_cnode->size() != kAssignSize) {
@@ -842,12 +849,12 @@ AnfNodePtr UpdatestatePureNodeEliminater::operator()(const OptimizerPtr &, const
     return update_state_node->input(kInputIndex);
   }
   const auto &first_input = cnode->input(0);
-  bool is_special_ops = cnode->IsApply(prim::kPrimTupleGetItem) || cnode->IsApply(prim::kPrimDepend) ||
-                        cnode->IsApply(prim::kPrimPartial) || cnode->IsApply(prim::kPrimMakeTuple) ||
-                        cnode->IsApply(prim::kPrimCall) || IsValueNode<FuncGraph>(first_input) ||
-                        IsPrimitiveCNode(first_input, prim::kPrimJ) || IsPrimitiveCNode(first_input, prim::kPrimVmap) ||
-                        IsPrimitiveCNode(first_input, prim::kPrimTaylor) ||
-                        IsPrimitiveCNode(first_input, prim::kPrimShard);
+  bool is_special_ops =
+    cnode->IsApply(prim::kPrimTupleGetItem) || cnode->IsApply(prim::kPrimDepend) ||
+    cnode->IsApply(prim::kPrimPartial) || cnode->IsApply(prim::kPrimMakeTuple) || cnode->IsApply(prim::kPrimCall) ||
+    cnode->IsApply(prim::kPrimTensorMove) || IsValueNode<FuncGraph>(first_input) ||
+    IsPrimitiveCNode(first_input, prim::kPrimJ) || IsPrimitiveCNode(first_input, prim::kPrimVmap) ||
+    IsPrimitiveCNode(first_input, prim::kPrimTaylor) || IsPrimitiveCNode(first_input, prim::kPrimShard);
   if (is_special_ops) {
     return nullptr;
   }
@@ -1050,5 +1057,18 @@ AnfNodePtr SwitchCallMonadParameterEliminater::operator()(const OptimizerPtr &, 
   new_switch_cnode->CloneCNodeInfo(switch_cnode);
   new_switch_call->set_abstract(switch_call->abstract());
   return new_switch_call;
+}
+
+AnfNodePtr EliminateUpdateStateMakeTupleWithUselessLoadNode(const CNodePtr &update_state_node) {
+  if (update_state_node == nullptr || update_state_node->size() != kUpdateStateSize) {
+    return nullptr;
+  }
+
+  auto &attach = update_state_node->input(kAttachIndex);
+  if (!IsPrimitiveCNode(attach, prim::kPrimMakeTuple)) {
+    return nullptr;
+  }
+
+  return EliminateUpdateStateMakeTupleWithUselessLoadNode(update_state_node, attach->cast<CNodePtr>());
 }
 }  // namespace mindspore::opt::irpass

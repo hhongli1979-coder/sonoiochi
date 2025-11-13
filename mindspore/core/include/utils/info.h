@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,8 +25,8 @@
 
 #include "base/base.h"
 #include "mindapi/base/macros.h"
-#include "ir/scope.h"
-#include "utils/trace_info.h"
+#include "utils/log_adapter.h"
+
 namespace mindspore {
 enum SourceLineTip {
   kSourceLineTipDiscard = 0,
@@ -43,6 +43,13 @@ const CacheBool True = 1;
 
 MS_CORE_API void ClearThreadLocal();
 
+class TraceInfo;
+using TraceInfoPtr = std::shared_ptr<TraceInfo>;
+class Location;
+using LocationPtr = std::shared_ptr<Location>;
+class DebugInfo;
+using DebugInfoPtr = std::shared_ptr<DebugInfo>;
+
 // Location class record the location in source code.
 class Location {
  public:
@@ -57,6 +64,7 @@ class Location {
         comments_(std::move(comments)) {}
   ~Location() = default;
   MS_CORE_API std::string ToString(SourceLineTip tip = kSourceLineTipNextLine, int start_line = 0);
+  MS_CORE_API std::string GetStartLineSourceCode(SourceLineTip tip = kSourceLineTipNextLine);
   MS_CORE_API std::string DebugString() const;
   std::string file_name() const { return file_name_; }
   void set_file_name(const std::string &file_name) { file_name_ = file_name; }
@@ -75,6 +83,8 @@ class Location {
   bool operator<(const Location &other) const;
 
  private:
+  bool ReadSectionDebugInfoFromFile(SourceLineTip tip, int start_line, std::stringstream &section_debug_info_ss);
+
   std::string file_name_;
   int line_;
   int column_;

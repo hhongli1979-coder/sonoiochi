@@ -18,7 +18,7 @@
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_H_
 
 #include "base/base.h"
-#include "frontend/ir/primitive_py.h"
+#include "frontend/operator/primitive_py.h"
 #include "frontend/optimizer/opt.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "ops/op_def.h"
@@ -70,6 +70,8 @@ class OptimizeIRPassLib {
   SubstitutionPtr mini_step_allgather_replace_;
   SubstitutionPtr micro_step_allgather_replace_;
   SubstitutionPtr get_grad_eliminate_;
+  SubstitutionPtr virtual_view_grad_op_eliminate_;
+  SubstitutionPtr virtual_view_op_eliminate_;
 
   // Env Item Eliminate
   SubstitutionPtr environ_get_eliminate_;

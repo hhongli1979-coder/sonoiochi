@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_TRANSFORM_ACL_IR_OP_API_CONVERT_H_
 
 #include <dlfcn.h>
+#include <numeric>
 #include <vector>
 #include <string>
 #include <unordered_map>
@@ -31,9 +32,8 @@
 #include "acl/acl_base.h"
 #include "ir/tensor.h"
 #include "kernel/ascend/acl_ir/acl_convert.h"
-#include "common/device_address.h"
+#include "device_address/device_address.h"
 #include "kernel/ascend/acl_ir/acl_helper.h"
-#include "include/common/utils/ms_device_shape_transfer.h"
 
 namespace mindspore::device::ascend {
 // Api data struct.
@@ -279,7 +279,7 @@ inline aclTensor *ConvertType(device::DeviceAddress *device_address) {
   }
 
   aclTensor *acl_tensor = nullptr;
-  const auto &storage_info = device_address->address_common()->tensor_storage_info_;
+  const auto &storage_info = device_address->GetTensorStorageInfo();
   if (storage_info == nullptr) {
     // Create strides.
     auto strides = shape;
@@ -369,50 +369,14 @@ inline aclTensor *ConvertType(std::pair<mindspore::kernel::KernelTensor *, bool>
   return acl_tensor;
 }
 
-inline std::tuple<std::vector<int64_t>, std::vector<int64_t>, int64_t, std::vector<int64_t>> GetViewShapeAndStride(
-  const tensor::TensorPtr &tensor, const device::DeviceAddressPtr &device_address) {
-  MS_EXCEPTION_IF_NULL(tensor);
-  MS_EXCEPTION_IF_NULL(device_address);
-
-  const auto &storage_info = tensor->storage_info();
-  // Get dev shape
-  auto get_dev_shape = [device_address, tensor](const std::string &tensor_format, const auto &tensor_shape) {
-    if (device::ascend::AclHelper::CheckDefaultSupportFormat(tensor_format)) {
-      return tensor_shape;
-    }
-    int64_t groups = 1;
-    auto node_idx = device_address->GetNodeIndex();
-    if (node_idx.first != nullptr) {
-      groups = common::AnfAlgo::GetAttrGroups(node_idx.first, node_idx.second);
-    }
-    return trans::TransShapeToDevice(tensor_shape, tensor_format, tensor->data_type(), groups);
-  };
-
-  const auto &tensor_shape = tensor->shape();
-  const auto &tensor_format = device_address->format();
-  if (storage_info == nullptr) {
-    const auto &dev_shape = get_dev_shape(tensor_format, tensor_shape);
-
-    // Get contiguous strides
-    std::vector<int64_t> strides(tensor_shape.size(), 1);
-    for (int i = static_cast<int>(strides.size()) - 2; i >= 0; i--) {
-      strides[i] = tensor_shape[i + 1] * strides[i + 1];
-    }
-
-    return std::make_tuple(tensor_shape, strides, 0, dev_shape);
-  } else {
-    const auto &dev_shape = get_dev_shape(tensor_format, storage_info->ori_shape);
-    return std::make_tuple(tensor_shape, storage_info->strides, storage_info->storage_offset, dev_shape);
-  }
-}
-
 inline aclTensor *ConvertType(const tensor::TensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
   static const auto aclCreateTensor = GET_OP_API_FUNC(aclCreateTensor);
   if (aclCreateTensor == nullptr) {
     return nullptr;
   }
-  auto shape = tensor->shape();
+
+  const auto &shape = tensor->shape();
   const auto shape_size = shape.size();
   aclFormat format = ACL_FORMAT_ND;
   switch (shape_size) {
@@ -434,9 +398,30 @@ inline aclTensor *ConvertType(const tensor::TensorPtr &tensor) {
     MS_LOG(EXCEPTION) << "The device memory is null, please allocate the device memory for tensor "
                       << tensor->ToString();
   }
-  auto [view_shape, strides, offset, ori_dev_shape] = GetViewShapeAndStride(tensor, device_address);
-  auto acl_tensor = aclCreateTensor(view_shape.data(), view_shape.size(), acl_data_type, strides.data(), offset, format,
-                                    ori_dev_shape.data(), ori_dev_shape.size(), device_address->GetMutablePtr());
+
+  static const auto GetTensorNum = [](const std::vector<int64_t> &shape) {
+    auto num = std::accumulate(shape.begin(), shape.end(), int64_t(1), std::multiplies<int64_t>());
+    return num;
+  };
+  const auto &strides = tensor->stride();
+  std::vector<int64_t> storage_shape;
+  const auto &storage_info = tensor->storage_info();
+  if (storage_info) {
+    // If format is fractal_nz, the StorageDims of aclTensor need use storage_info->ori_shape.
+    if (device_address->format() == kOpFormat_FRAC_NZ) {
+      format = ACL_FORMAT_FRACTAL_NZ;
+      storage_shape = storage_info->ori_shape;
+    } else {
+      storage_shape = std::vector<int64_t>{GetTensorNum(storage_info->ori_shape)};
+    }
+  } else {
+    storage_shape = std::vector<int64_t>{GetTensorNum(shape)};
+  }
+
+  auto acl_tensor =
+    aclCreateTensor(shape.data(), shape.size(), acl_data_type, strides.data(), tensor->storage_offset(), format,
+                    storage_shape.data(), storage_shape.size(), device_address->GetMutablePtr());
+
   return acl_tensor;
 }
 
@@ -531,6 +516,8 @@ inline aclScalar *ConvertType(const ScalarPtr &value) {
     converter.ConvertValue(value, AttrDeclType<double>(), &acl_scalar);
   } else if (value->isa<BF16Imm>()) {
     converter.ConvertValue(value, AttrDeclType<bfloat16>(), &acl_scalar);
+  } else if (value->isa<FP16Imm>()) {
+    converter.ConvertValue(value, AttrDeclType<float16>(), &acl_scalar);
   } else {
     MS_LOG(EXCEPTION) << "Currently not support value: " << value->ToString();
   }
@@ -601,7 +588,7 @@ T ConvertType(T value) {
 }
 
 template <typename... Ts>
-constexpr auto ConvertTypes(const Ts &... args) {
+constexpr auto ConvertTypes(const Ts &...args) {
   return std::make_tuple(ConvertType(args)...);
 }
 
@@ -671,7 +658,7 @@ inline std::vector<void *> GetAddr(T) {
 inline void FillAddress(std::vector<std::vector<void *>> *) {}
 
 template <typename T, typename... Ts>
-inline void FillAddress(std::vector<std::vector<void *>> *address_list, const T &arg, const Ts &... args) {
+inline void FillAddress(std::vector<std::vector<void *>> *address_list, const T &arg, const Ts &...args) {
   // Current only input/output support nullptr.
   if constexpr (std::is_same_v<T, std::nullptr_t>) {
     std::vector<void *> empty_addr = {nullptr};
@@ -683,7 +670,7 @@ inline void FillAddress(std::vector<std::vector<void *>> *address_list, const T 
 }
 
 template <typename... Ts>
-inline std::vector<std::vector<void *>> GetTensorAddress(const Ts &... args) {
+inline std::vector<std::vector<void *>> GetTensorAddress(const Ts &...args) {
   std::vector<std::vector<void *>> address_list;
   FillAddress(&address_list, args...);
   return address_list;
@@ -731,6 +718,9 @@ inline ScalarPtr ConvertKernelTensor<ScalarPtr>(mindspore::kernel::KernelTensor 
     } else if (tensor->dtype_id() == kNumberTypeBFloat16) {
       auto value = tensor->GetValueWithCheck<bfloat16>();
       value_ptr = std::make_shared<BF16Imm>(value);
+    } else if (tensor->dtype_id() == kNumberTypeFloat16) {
+      auto value = tensor->GetValueWithCheck<float16>();
+      value_ptr = std::make_shared<FP16Imm>(value);
     } else {
       MS_LOG(EXCEPTION) << "Currently not support value type: " << tensor->dtype_id();
     }

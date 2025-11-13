@@ -33,11 +33,12 @@
 #include "frontend/parallel/graph_util/pipeline_split_utils.h"
 #include "frontend/parallel/node_check.h"
 #include "frontend/parallel/parameter_manager.h"
-#include "include/common/utils/comm_manager.h"
-#include "include/common/utils/parallel_context.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/comm_manager.h"
+#include "include/utils/parallel_context.h"
+#include "include/utils/anfalgo.h"
 #include "ir/param_info.h"
 #include "ir/tensor.h"
+#include "ir/graph_utils.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/nn_ops.h"
@@ -207,9 +208,9 @@ void MergeOpBeforeInterleaveSlice(const FuncGraphPtr &func_graph, const CNodePtr
 }
 
 void TagFineGrainedInterleavedBlockIndex(const CNodePtr &virtual_converter_end, const CNodePtr &replaced_concat) {
-  if (GetCNodePrimitive(virtual_converter_end)->HasAttr(kAttrFineGrainedInterleavedBlockIndex)) {
-    auto virtual_converter_end_prim = GetCNodePrimitive(virtual_converter_end);
-    MS_EXCEPTION_IF_NULL(virtual_converter_end_prim);
+  auto virtual_converter_end_prim = GetCNodePrimitive(virtual_converter_end);
+  if (virtual_converter_end_prim != nullptr &&
+      virtual_converter_end_prim->HasAttr(kAttrFineGrainedInterleavedBlockIndex)) {
     auto block_index = GetValue<int64_t>(virtual_converter_end_prim->GetAttr(kAttrFineGrainedInterleavedBlockIndex));
     if (std::find(fine_grain_concat_used.begin(), fine_grain_concat_used.end(), block_index) ==
         fine_grain_concat_used.end()) {

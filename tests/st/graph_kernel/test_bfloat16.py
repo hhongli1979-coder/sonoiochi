@@ -13,10 +13,14 @@
 # limitations under the License.
 # ============================================================================
 
+"""
+bfloat16 data type fuse op test case
+"""
+
 import numpy as np
 import mindspore
-import mindspore.ops as ops
-import mindspore.context as context
+from mindspore import ops
+from mindspore import context
 from mindspore import Tensor, Parameter
 from mindspore.nn import Cell
 from tests.st.graph_kernel.gk_utils import AssertGKEnable
@@ -25,10 +29,12 @@ from tests.mark_utils import arg_mark
 
 class Net(Cell):
     def __init__(self, shape):
-        super(Net, self).__init__()
+        super().__init__()
         self.param = Parameter(Tensor(np.ones(shape), dtype=mindspore.bfloat16), "param")
 
     def construct(self, x0, x1):
+        x0 = ops.broadcast_to(x0, (4, 4, 100))
+        x1 = ops.broadcast_to(x1, (4, 4, 100))
         y0 = ops.Abs()(x0)
         y1 = ops.Add()(x0, y0)
         y2 = ops.Cast()(x1, mindspore.bfloat16)
@@ -51,11 +57,12 @@ def get_output(x0, x1, shape, enable_graph_kernel):
 
 def case1():
     np.random.seed(1)
-    shape = (4, 4)
+    shape = (4, 4, 1)
     x0 = np.random.normal(0, 1, shape).astype(np.float32)
     x1 = np.abs(np.random.normal(0, 1, shape).astype(np.float32))
     x0_ms = Tensor(x0, mindspore.bfloat16)
     x1_ms = Tensor(x1)
+    shape = (4, 4, 100)
     expects = get_output(x0_ms, x1_ms, shape, False)
     outputs = get_output(x0_ms, x1_ms, shape, True)
     compare_result = [np.allclose(e, o, 1.5e-3, 1.5e-3) for e, o in zip(expects, outputs)]
@@ -63,7 +70,12 @@ def case1():
 
 
 class Net2(Cell):
+    def __init__(self):
+        super().__init__()
+        self.const = Tensor(np.ones((1,)), dtype=mindspore.bfloat16)
+
     def construct(self, x0, x1):
+        x0 = ops.Add()(x0, self.const)
         y0 = ops.Add()(x0, x1)
         y1 = ops.Cast()(y0, mindspore.float32)
         return y0, y1
@@ -84,7 +96,7 @@ def case2():
     assert np.allclose(y0, y1, 0.0, 0.0)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_convert_bfloat16():
     """
     Feature: test graph kernel bfloat16 data type

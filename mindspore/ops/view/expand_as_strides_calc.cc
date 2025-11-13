@@ -22,14 +22,9 @@
 #include "view/broadcast_to_strides_calc.h"
 
 namespace mindspore::ops {
-constexpr size_t kExpandAsInputsNum = 2;
-
-TensorStorageInfoPtrList ExpandAsCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
-  auto self_tensor = inputs[0]->cast<tensor::TensorPtr>();
-  auto other_tensor = inputs[1]->cast<tensor::TensorPtr>();
-
-  return BroadCastToProcess(prim, self_tensor, other_tensor->shape());
+TensorStorageInfoPtrList ExpandAsBasicTypeCalc(const mindspore::tensor::TensorPtr &input,
+                                               const mindspore::tensor::TensorPtr &other) {
+  MS_EXCEPTION_IF_NULL(other);
+  return BroadcastToBasicTypeCalc(input, other->shape());
 }
-
-REG_VIEW_STRIDES_CALC_FUN(ExpandAs, ExpandAsCalc);
 }  // namespace mindspore::ops

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,9 +21,7 @@
 #include <memory>
 #include <vector>
 
-#include "utils/hash_map.h"
 #include "mindspore/ops/op_def/framework_ops.h"
-#include "utils/hash_set.h"
 #include "ir/func_graph.h"
 #include "ir/func_graph_cloner.h"
 #include "frontend/optimizer/optimizer_caller.h"
@@ -32,6 +30,7 @@
 #include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/optimizer/graph_transform.h"
+#include "ir/func_graph_flag.h"
 
 namespace mindspore {
 namespace opt {
@@ -50,7 +49,8 @@ bool FlattenArgs(const FuncGraphPtr &fg, const AnfNodePtrList &args, size_t star
     const auto &arg = args[i];
     auto abs = arg->abstract();
     if (abs == nullptr) {
-      MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, arg) << "Null abs of arg:" << arg->DebugString();
+      MS_LOG(DEBUG) << "Arg has no abstract, skip this pass. Arg: " << arg->DebugString();
+      return false;
     }
     // Dynamic length sequence input can not be flattened.
     if (!IsSequenceExpandable(arg->abstract())) {

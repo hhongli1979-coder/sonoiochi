@@ -9,7 +9,7 @@ mindspore.Tensor
         - If `init` interface is used to initialize `Tensor`, the `Tensor.init_data` API needs to be called to load the
           actual data to `Tensor`.
         - All modes of CPU and GPU, and Atlas training series with `graph mode (mode=mindspore.GRAPH_MODE)
-          <https://www.mindspore.cn/tutorials/zh-CN/master/compile/static_graph.html>`_  do not supported
+          <https://www.mindspore.cn/tutorials/en/master/compile/static_graph.html>`_  do not supported
           in-place operations yet.
         - The default value ``None`` of `input_data` works as a placeholder,
           it does not mean that we can create a NoneType Tensor.
@@ -79,6 +79,7 @@ mindspore.Tensor
         ...
         >>> # initialize a tensor with init
         >>> t4 = Tensor(shape = (1, 3), dtype=ms.float32, init=One())
+        >>> t4.init_data()
         >>> print(t4)
         [[1. 1. 1.]]
         >>> print(type(t4))
@@ -136,6 +137,7 @@ mindspore.Tensor
     mindspore.Tensor.atan2
     mindspore.Tensor.atanh
     mindspore.Tensor.baddbmm
+    mindspore.Tensor.bernoulli_
     mindspore.Tensor.bernoulli
     mindspore.Tensor.bfloat16
     mindspore.Tensor.bincount
@@ -243,7 +245,9 @@ mindspore.Tensor
     mindspore.Tensor.imag
     mindspore.Tensor.index_add
     mindspore.Tensor.index_add_
+    mindspore.Tensor.index_copy_
     mindspore.Tensor.index_fill
+    mindspore.Tensor.index_fill_
     mindspore.Tensor.index_put
     mindspore.Tensor.index_put_
     mindspore.Tensor.index_select
@@ -264,6 +268,7 @@ mindspore.Tensor
     mindspore.Tensor.isneginf
     mindspore.Tensor.isposinf
     mindspore.Tensor.isreal
+    mindspore.Tensor.is_pinned
     mindspore.Tensor.is_signed
     mindspore.Tensor.item
     mindspore.Tensor.itemset
@@ -295,13 +300,13 @@ mindspore.Tensor
     mindspore.Tensor.masked_fill
     mindspore.Tensor.masked_fill_
     mindspore.Tensor.masked_scatter
+    mindspore.Tensor.masked_scatter_
     mindspore.Tensor.masked_select
     mindspore.Tensor.matmul
     mindspore.Tensor.max
     mindspore.Tensor.maximum
     mindspore.Tensor.mean
     mindspore.Tensor.median
-    mindspore.Tensor.t
     mindspore.Tensor.mH
     mindspore.Tensor.min
     mindspore.Tensor.minimum
@@ -343,6 +348,7 @@ mindspore.Tensor
     mindspore.Tensor.ormqr
     mindspore.Tensor.outer
     mindspore.Tensor.permute
+    mindspore.Tensor.pin_memory
     mindspore.Tensor.positive
     mindspore.Tensor.pow
     mindspore.Tensor.prod
@@ -355,6 +361,7 @@ mindspore.Tensor
     mindspore.Tensor.reciprocal
     mindspore.Tensor.register_hook
     mindspore.Tensor.remainder
+    mindspore.Tensor.remainder_
     mindspore.Tensor.renorm
     mindspore.Tensor.repeat
     mindspore.Tensor.repeat_interleave
@@ -384,7 +391,9 @@ mindspore.Tensor
     mindspore.Tensor.shape
     mindspore.Tensor.short
     mindspore.Tensor.sigmoid
+    mindspore.Tensor.sigmoid_
     mindspore.Tensor.sign
+    mindspore.Tensor.sign_
     mindspore.Tensor.signbit
     mindspore.Tensor.sin
     mindspore.Tensor.sinc

@@ -18,14 +18,13 @@ import mindspore as ms
 from mindspore import Tensor, jit, context
 from mindspore import dtype as mstype
 from mindspore.nn import Cell
-from tests.st.compiler.fallback.cases_register import case_register
+from tests.mark_utils import arg_mark
 
-context.set_context(mode=context.GRAPH_MODE)
+context.set_context(mode=context.GRAPH_MODE, jit_config={"jit_level": "O0"})
 
 
-@case_register.level1
-@case_register.target_gpu
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
 def test_single_if_4():
     """
     Feature: JIT Fallback
@@ -44,9 +43,27 @@ def test_single_if_4():
     assert res == 42
 
 
-@case_register.level1
-@case_register.target_gpu
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
+def test_single_if_else_1():
+    """
+    Feature: JIT Fallback
+    Description: Test fallback with control flow.
+    Expectation: No exception.
+    """
+    @jit(backend="ms_backend")
+    def control_flow_if_else():
+        x = Tensor(1)
+        if x > Tensor(7):
+            return x
+        x += Tensor(3)
+        return x * 2
+    res = control_flow_if_else()
+    assert res == 8
+
+
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
 def test_single_if_two_cond():
     """
     Feature: JIT Fallback
@@ -64,8 +81,26 @@ def test_single_if_two_cond():
     assert res == 1
 
 
-@case_register.level1
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+def test_single_if_builtin_function_sum():
+    """
+    Feature: JIT Fallback
+    Description: Test fallback with control flow.
+    Expectation: No exception.
+    """
+    @jit(backend="ms_backend")
+    def control_flow_if():
+        x = Tensor(-11, mstype.float32)
+        y = Tensor(12, mstype.float32)
+        if x + y > 0:
+            return sum([x, y, 2 * x])
+        return x * 2
+    res = control_flow_if()
+    assert res == -21
+
+
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
 def test_single_if_builtin_function_abs():
     """
     Feature: JIT Fallback
@@ -82,8 +117,7 @@ def test_single_if_builtin_function_abs():
     assert res == -13
 
 
-@case_register.level1
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_single_if_builtin_function_abs_min():
     """
     Feature: JIT Fallback
@@ -101,8 +135,7 @@ def test_single_if_builtin_function_abs_min():
     assert res == -22
 
 
-@case_register.level0
-@case_register.target_gpu
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_single_if_no_else_type():
     """
     Feature: JIT Fallback
@@ -125,9 +158,8 @@ def test_single_if_no_else_type():
     assert str(res) == "[<class 'numpy.ndarray'>, <class 'object'>]"
 
 
-@case_register.level1
-@case_register.target_gpu
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
 def test_single_if_no_else_type_2():
     """
     Feature: JIT Fallback
@@ -151,8 +183,7 @@ def test_single_if_no_else_type_2():
     assert str(res) == "[<class 'int'>, <class 'object'>]"
 
 
-@case_register.level0
-@case_register.target_gpu
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_single_if_tensor_asnumpy_as_condition():
     """
     Feature: JIT Fallback
@@ -169,3 +200,23 @@ def test_single_if_tensor_asnumpy_as_condition():
     x = Tensor(1.0, ms.float32)
     out = tensor_asnumpy_as_condition(x)
     assert out == 11
+
+
+@arg_mark(plat_marks=['platform_gpu',], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_single_if_with_numpy_join():
+    """
+    Feature: JIT Fallback
+    Description: Test fallback with control flow.
+    Expectation: No exception.
+    """
+    @jit(backend="ms_backend")
+    def control_flow_for(a):
+        x = np.array([1, 2, 3, 4])
+        if a <= 15:
+            x += 1
+        else:
+            x += 2
+        return x
+    a = Tensor(0)
+    res = control_flow_for(a)
+    assert (res == [2, 3, 4, 5]).all()

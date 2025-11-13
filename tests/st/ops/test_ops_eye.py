@@ -17,7 +17,7 @@ import pytest
 import mindspore as ms
 from mindspore import mint
 from tests.st.utils import test_utils
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.mark_utils import arg_mark
 
 
@@ -30,7 +30,7 @@ def eye_forward_func(n, m, dtype=ms.float32):
     return mint.eye(n, m, dtype)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0',
+@arg_mark(plat_marks=['platform_ascend', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
           card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_ops_eye_forward(context_mode):
@@ -60,4 +60,4 @@ def test_eye_dynamic():
     Expectation: the result of Eye is correct.
     """
 
-    TEST_OP(eye_forward_func, [[3, 3], [4, 5]], '', disable_yaml_check=True)
+    TEST_OP(eye_forward_func, [[3, 3], [4, 5]])

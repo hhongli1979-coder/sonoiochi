@@ -16,11 +16,12 @@
 #include "backend/graph_optimizer_test_framework.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "common/common_test.h"
-#include "plugin/device/ascend/optimizer/ir_fusion_infer/inference_qbmm_add_fusion.h"
-#include "include/common/utils/anfalgo.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "plugin/ascend/graph_optimizer/pass/ir_fusion_infer/inference_qbmm_add_fusion.h"
+#include "include/utils/anfalgo.h"
+#include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
 #include "pre_activate/common/pattern_to_pattern_pass_utils.h"
 #include "utils/phase.h"
+#include "ir/tensor_new.h"
 
 namespace mindspore {
 namespace opt {
@@ -43,8 +44,8 @@ TEST_F(QbmmAddFusionUT, QbmmAddFusionTest) {
   auto input_3 = c.NewTensorInput("input_3", kFloat16, {1024}); // bias: should have data
   ShapeVector sv = {1024};
   ParamInfoPtr param_info = std::make_shared<ParamInfo>(); // fake
-  tensor::TensorPtr tensor2 = std::make_shared<tensor::Tensor>(kNumberTypeInt64, sv);
-  tensor::TensorPtr tensor3 = std::make_shared<tensor::Tensor>(kNumberTypeFloat16, sv);
+  tensor::TensorPtr tensor2 = tensor::from_spec(kNumberTypeInt64, sv, device::DeviceType::kCPU);
+  tensor::TensorPtr tensor3 = tensor::from_spec(kNumberTypeFloat16, sv, device::DeviceType::kCPU);
   tensor2->set_param_info(param_info);
   tensor3->set_param_info(param_info);
   input_2->set_default_param(tensor2);

@@ -18,11 +18,11 @@ import numpy as np
 import mindspore as ms
 import mindspore.common.dtype as mstype
 from mindspore import Tensor, context
-from mindspore.common import dtype_to_nptype
+from mindspore.common.dtype import _dtype_to_nptype
 from mindspore.ops import fused_infer_attention_score
 from mindspore.ops.function.nn_func import prompt_flash_attention
 from mindspore.ops.function.nn_func import incre_flash_attention
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.st.utils import test_utils
 from tests.mark_utils import arg_mark
 
@@ -46,7 +46,7 @@ def fias_forward_func(query, key, value, num_heads, input_layout, inner_precise=
 
 
 def generate_inputs(B, N1, N2, S1, S2, D, input_layout, dtype, return_tensor=True):
-    np_dtype = dtype_to_nptype(dtype)
+    np_dtype = _dtype_to_nptype(dtype)  # pylint:disable=protected-access
     if input_layout == "BSH":
         query = np.random.rand(B, S1, N1 * D).astype(np_dtype)
         key = np.random.rand(B, S2, N2 * D).astype(np_dtype)
@@ -131,5 +131,8 @@ def test_ops_fused_infer_attention_score_dynamic(input_layout):
     TEST_OP(fias_forward_func,
             [[query1, key1, value1, head_num1, input_layout],
              [query2, key2, value2, head_num2, input_layout]],
-            'fused_infer_attention_score', disable_input_check=True, disable_yaml_check=True,
-            disable_mode=['GRAPH_MODE'], ignore_output_index=1, disable_grad=True)
+            disable_mode=['GRAPH_MODE_GE'],
+            disable_case=['EmptyTensor', 'ScalarTensor'],
+            case_config={'disable_input_check': True,
+                         'disable_grad': True,
+                         'ignore_output_index': 1})

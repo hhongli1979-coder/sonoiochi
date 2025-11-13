@@ -24,6 +24,7 @@
 #include <unordered_map>
 #include <algorithm>
 
+#include "ir/dtype/tensor_type.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 
 #include "utils/ms_context.h"
@@ -34,7 +35,7 @@
 
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/device_manager.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
+#include "include/utils/utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 

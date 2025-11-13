@@ -27,11 +27,13 @@
 #include "frontend/parallel/parameter_manager.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
 #include "ir/value.h"
+#include "ir/graph_utils.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
-#include "include/common/utils/parallel_context.h"
+#include "include/utils/parallel_context.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/parallel_node_check.h"
+#include "include/utils/utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
@@ -46,7 +48,8 @@ constexpr char GRAD_ACCU_FORWARD_END[] = "grad_accu_forward_end";
 constexpr char GRAD_ACCU_BACKWARD_END[] = "grad_accu_backward_end";
 constexpr char FIRST_PARAMETER_CNODE[] = "first_parameter_cnode";
 
-void SetGradAccumulationStep(const std::vector<AnfNodePtr> &all_nodes) {
+int64_t GradAccumulationStep(const std::vector<AnfNodePtr> &all_nodes) {
+  int64_t accu_step = 1;
   for (const auto &node : all_nodes) {
     if (!IsPrimitiveCNode(node, prim::kPrimStridedSlice)) {
       continue;
@@ -56,9 +59,17 @@ void SetGradAccumulationStep(const std::vector<AnfNodePtr> &all_nodes) {
     if (slice_prim == nullptr || !slice_prim->HasAttr(GRAD_ACCU_NUM)) {
       continue;
     }
-    auto accu_step = GetValue<int64_t>(slice_prim->GetAttr(GRAD_ACCU_NUM));
-    ParallelContext::GetInstance()->set_grad_accumulation_step(accu_step);
+    accu_step = GetValue<int64_t>(slice_prim->GetAttr(GRAD_ACCU_NUM));
+    if (accu_step > 1) {
+      break;
+    }
   }
+  return accu_step;
+}
+
+void SetGradAccumulationStep(const std::vector<AnfNodePtr> &all_nodes) {
+  const auto &accu_step = GradAccumulationStep(all_nodes);
+  ParallelContext::GetInstance()->set_grad_accumulation_step(accu_step);
 }
 
 void TagMicroBatchStart(const FuncGraphManagerPtr &manager, const std::vector<AnfNodePtr> &all_nodes) {
@@ -150,7 +161,9 @@ void TagMicroBatchBpEndInCellShare(const FuncGraphPtr &root, const FuncGraphMana
 
     auto tuple_getitem_cnode = cnode->input(0)->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(tuple_getitem_cnode);
-    auto tuple_getitem_cnode_input = tuple_getitem_cnode->input(1)->cast<CNodePtr>();
+    auto tuple_getitem_cnode_input_pre = tuple_getitem_cnode->input(1);
+    MS_EXCEPTION_IF_NULL(tuple_getitem_cnode_input_pre);
+    auto tuple_getitem_cnode_input = tuple_getitem_cnode_input_pre->cast<CNodePtr>();
     if (!tuple_getitem_cnode_input || !IsValueNode<FuncGraph>(tuple_getitem_cnode_input->input(0))) {
       continue;
     }
@@ -183,7 +196,9 @@ void TagMicroBatchBpEndInCellShare(const FuncGraphPtr &root, const FuncGraphMana
 void TagMicroBatchBpEndPrim(const FuncGraphPtr &root) {
   MS_EXCEPTION_IF_NULL(root);
   FuncGraphPtr parallel_care_graph = nullptr;
-  for (auto &fg : root->manager()->func_graphs()) {
+  auto root_manager = root->manager();
+  MS_EXCEPTION_IF_NULL(root_manager);
+  for (auto &fg : root_manager->func_graphs()) {
     for (auto &node : fg->nodes()) {
       if (IsPrimitiveCNode(node, prim::kPrimVirtualDataset)) {
         parallel_care_graph = fg;

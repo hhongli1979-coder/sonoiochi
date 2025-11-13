@@ -21,8 +21,8 @@
 
 #include "pybind11/pybind11.h"
 
-#include "include/common/utils/scoped_long_running.h"
-#include "debug/profiler/profiler.h"
+#include "include/utils/scoped_long_running.h"
+#include "tools/profiler/profiler.h"
 
 namespace py = pybind11;
 

@@ -31,7 +31,7 @@ class ControlNodeParserTest : public UT::Common {
  public:
   ControlNodeParserTest() {}
 };
-
+namespace {
 FuncGraphPtr BuildFuncGraph() {
   std::vector<int64_t> shp{2, 2};
   auto func_graph = std::make_shared<FuncGraph>();
@@ -165,12 +165,11 @@ void BuildGraphs(std::vector<AnfNodePtr> *control_nodes, FuncGraphPtr *func_grap
 
   (*func_graph) = root_func_graph;
 }
-
+}  // namespace
 /// Feature: control flow support dynamic shape.
 /// Description: Test the parse interface.
 /// Expectation: As expected.
 TEST_F(ControlNodeParserTest, Parse) {
-  MS_REGISTER_HAL_RES_MANAGER(kCPUDevice, DeviceType::kCPU, TestResManager);
   std::vector<AnfNodePtr> control_nodes;
   FuncGraphPtr func_graph;
   std::vector<KernelGraphPtr> kernel_graphs;
@@ -182,7 +181,7 @@ TEST_F(ControlNodeParserTest, Parse) {
   manager->AddFuncGraph(func_graph);
 
   auto parser = std::make_shared<ControlNodeParser>();
-  DeviceContextKey device_context_key{"CPU", 0};
+  DeviceContextKey device_context_key{device::DeviceType::kCPU, 0};
   auto device_context = std::make_shared<TestDeviceContext>(device_context_key);
   std::vector<DeviceContext *> device_contexts(kernel_graphs.size(), device_context.get());
 

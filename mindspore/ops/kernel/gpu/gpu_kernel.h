@@ -31,20 +31,19 @@
 #include <tuple>
 #include <set>
 #include <optional>
-#include "common/kernel.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel.h"
 #include "kernel/gpu/gpu_kernel_mod.h"
-#include "common/ms_factory.h"
+#include "include/runtime/hardware_abstract/kernel_base/ms_factory.h"
 #include "kernel/gpu/kernel_constants.h"
-#include "plugin/res_manager/gpu/device/gpu_device_manager.h"
-#include "plugin/res_manager/gpu/device/gpu_device_address.h"
-#include "plugin/device/gpu/hal/device/gpu_common.h"
-#include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
-#include "common/kernel_build_info.h"
-#include "common/common_utils.h"
+#include "plugin/gpu/res_manager/gpu_device_manager.h"
+#include "kernel/gpu/gpu_common.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_build_info.h"
+#include "include/runtime/hardware_abstract/kernel_base/common_utils.h"
 #include "kernel/gpu/cuda_impl/cuda_ops/cuda_common.h"
-
-using AnfAlgo = mindspore::session::AnfRuntimeAlgorithm;
+#include "utils/ms_context.h"
+#include "include/runtime/hardware_abstract/device_context/device_context.h"
+#include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "runtime/hardware_abstract/utils.h"
 
 // The max_limit of tensor shape size: 2 Giga-elements(2^31, the largest number in 32 bits).
 #define SHAPE_SIZE_LIMIT 2147483648
@@ -78,7 +77,7 @@ static std::map<int, int> kNHWCToNCHWAxisMap = {
   {3, 1},
 };
 
-static auto Anyone = [](auto &&k, auto &&... args) { return ((args == k) || ...); };
+static auto Anyone = [](auto &&k, auto &&...args) { return ((args == k) || ...); };
 
 inline int CeilDivide(int m, int n) { return (m + n - 1) / n; }
 
@@ -178,7 +177,7 @@ void ShapeNCHW2NHWC(ShapeVector *shape);
 // transpose shape: NCDHW To NDHWC
 void ShapeNCDHW2NDHWC(ShapeVector *shape);
 
-//////////////// old: format string /////////////
+// old: format string
 void SetDimA(const ShapeVector &shape, int *dimA, size_t len, const std::string &format);
 
 void SetStrideA(const ShapeVector &shape, int *strideA, size_t len, const std::string &format);
@@ -186,8 +185,8 @@ void SetStrideA(const ShapeVector &shape, int *strideA, size_t len, const std::s
 void SetNCHW(const ShapeVector &shape, int *n, int *c, int *h, int *w, const std::string &format);
 
 void SetNCDHW(const ShapeVector &shape, int *n, int *c, int *d, int *h, int *w, const std::string &format);
-////////////////////////////////////////////////
-//////////////// new: format enum///////////////
+
+// new: format enum
 void SetDimA(const ShapeVector &shape, int *dimA, size_t len, const mindspore::Format &format);
 
 void SetStrideA(const ShapeVector &shape, int *strideA, size_t len, const mindspore::Format &format);
@@ -195,7 +194,6 @@ void SetStrideA(const ShapeVector &shape, int *strideA, size_t len, const mindsp
 void SetNCHW(const ShapeVector &shape, int *n, int *c, int *h, int *w, const mindspore::Format &format);
 
 void SetNCDHW(const ShapeVector &shape, int *n, int *c, int *d, int *h, int *w, const mindspore::Format &format);
-////////////////////////////////////////////////
 
 bool CheckBroadcast4TensorOp(const std::vector<int> &A, const std::vector<int> &B, const std::vector<int> &Out);
 
@@ -218,15 +216,22 @@ T GetDimValue(const std::vector<KernelTensor *> &inputs, const int index, const 
               const TypeId &dim_type) {
   size_t size = abstract::TypeIdSize(dim_type);
   auto dim_gpu_addr =
-    std::make_shared<device::gpu::GPUDeviceAddress>(inputs[index]->device_ptr(), size, kOpFormat_DEFAULT, dim_type);
+    std::make_shared<device::DeviceAddress>(inputs[index]->device_ptr(), size, kOpFormat_DEFAULT, dim_type, kGPUDevice);
   int res = 0;
+  device::DeviceContextKey host_key = {device::DeviceType::kGPU, dim_gpu_addr->device_id()};
+  device::DeviceContext *host_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
+  MS_EXCEPTION_IF_NULL(host_context);
+  MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
+
   if (dim_type == kNumberTypeInt32) {
     int32_t host_dim = 0;
-    dim_gpu_addr->SyncDeviceToHost(size, &host_dim);
+    host_context->device_res_manager_->Copy(&host_dim, dim_gpu_addr->GetMutablePtr(), size, device::CopyType::kD2H,
+                                            dim_gpu_addr->stream_id());
     res = static_cast<T>(host_dim);
   } else if (dim_type == kNumberTypeInt64) {
     int64_t host_dim = 0;
-    dim_gpu_addr->SyncDeviceToHost(size, &host_dim);
+    host_context->device_res_manager_->Copy(&host_dim, dim_gpu_addr->GetMutablePtr(), size, device::CopyType::kD2H,
+                                            dim_gpu_addr->stream_id());
     res = static_cast<T>(host_dim);
   } else {
     MS_LOG(EXCEPTION) << "For '" << kernel_name << "', got unsupported data type of dim: " << dim_type;

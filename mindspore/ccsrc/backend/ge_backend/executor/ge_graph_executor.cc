@@ -25,28 +25,33 @@
 
 #include "backend/ge_backend/graph_ir/types.h"
 #include "backend/ge_backend/graph_ir/utils.h"
-#include "debug/profiler/profiling.h"
-#include "include/common/utils/utils.h"
-#include "include/common/debug/draw.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "tools/profiler/profiling.h"
+#include "include/utils/utils.h"
+#include "mindspore/ccsrc/utils/ir_dump/draw.h"
+#include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
+#include "include/runtime/utils/runtime_conf/runtime_env.h"
 #include "abstract/abstract_value.h"
 #include "include/backend/kernel_graph.h"
-#include "include/common/utils/ms_device_shape_transfer.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "backend/ge_backend/utils/device_address_utils.h"
 #include "backend/ge_backend/executor/ge_memory_allocator.h"
 #include "backend/ge_backend/executor/ge_utils.h"
-#include "runtime/device/res_manager/hal_res_manager.h"
-#include "plugin/res_manager/ascend/mem_manager/ascend_memory_adapter.h"
-#include "plugin/res_manager/ascend/ascend_device_address/ascend_device_address.h"
-#include "include/backend/mem_reuse/mem_tracker.h"
+#include "plugin/ascend/res_manager/ascend_res_manager.h"
+#include "plugin/ascend/res_manager/mem_manager/ascend_memory_adapter.h"
+#include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
+#include "include/runtime/memory/mem_pool/mem_tracker.h"
 #include "ge/ge_graph_compile_summary.h"
 #include "op_proto/inc/array_ops.h"
 #include "mindspore/ops/op_def/nn_op_name.h"
 #include "pybind_api/gil_scoped_long_running.h"
-#include "include/common/utils/compile_cache_context.h"
+#include "include/utils/compile_cache_context.h"
 #include "utils/singleton.h"
-#include "plugin/res_manager/ascend/op_adapter/op_adapter_map.h"
+#include "ir/graph_utils.h"
+#include "plugin/ascend/res_manager/op_adapter/op_adapter_map.h"
 #include "backend/ge_backend/pass/ge_backend_optimization.h"
+#include "mindspore/core/include/ir/tensor_new.h"
+#include "include/runtime/hardware_abstract/device_context/device_context.h"
+#include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
 
 namespace mindspore {
 namespace backend {
@@ -198,7 +203,8 @@ void ClearForwardOutputAddress(const KernelGraphPtr &graph) {
 
 void UpdateFMTracker(size_t feature_memory_size, const std::string &graph_name) {
   device::tracker::CALL_MEMORY_TRACKER(AllocMemBlock, 0, feature_memory_size, "Ascend",
-                                       device::ascend::AscendMemAdapter::GetInstance()->GetActualPeakMemory(), 0, 0, 0);
+                                       device::ascend::AscendMemAdapter::GetInstance()->GetActualPeakMemory(), 0, 0,
+                                       false, false);
   device::tracker::CALL_MEMORY_TRACKER(FreeMemBlock, 0, 0, 0);
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "RunGeGraph", "RunGeGraph", graph_name, false);
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddCompileTimeMemInfo, "RunGeGraph", feature_memory_size, 0,
@@ -222,7 +228,9 @@ bool CacheFileExists(const std::string &name) {
 }
 
 void SetOutput(GeDeviceResManagerPtr res_manager, GeTensor *ge_output, const AnfNodePtr &output_node, size_t idx) {
-  if (output_node->isa<ValueNode>()) {
+  MS_EXCEPTION_IF_NULL(output_node);
+  if (output_node->isa<ValueNode>() ||
+      (output_node->isa<Parameter>() && common::AnfAlgo::IsParameterWeight(output_node->cast<ParameterPtr>()))) {
     auto &&ge_data_uni = ge_output->ResetData();
     auto deleter = ge_data_uni.get_deleter();
     auto ge_data = ge_data_uni.release();
@@ -235,11 +243,14 @@ void SetOutput(GeDeviceResManagerPtr res_manager, GeTensor *ge_output, const Anf
       MS_LOG(EXCEPTION) << "Output shape must be greater than 0, but got " << actual_shapes;
     }
   }
-  auto output_addr = AnfAlgo::GetMutableOutputAddr(output_node, idx, false);
+  auto output_kernel_tensor = AnfAlgo::GetOutputKernelTensor(output_node, idx, false);
+  MS_EXCEPTION_IF_NULL(output_kernel_tensor);
+  auto output_addr = output_kernel_tensor->device_address();
+  MS_EXCEPTION_IF_NULL(output_addr);
   output_addr->SetSize(ge_output->GetSize());
   auto &&ge_data_uni = ge_output->ResetData();
   auto ge_data = ge_data_uni.release();
-  output_addr->set_is_ptr_persisted(false);
+  output_kernel_tensor->set_is_ptr_persisted(false);
   output_addr->set_from_mem_pool(false);
   output_addr->set_ptr(ge_data);
   auto placement = ge_output->GetTensorDesc().GetPlacement();
@@ -253,18 +264,31 @@ void SetOutput(GeDeviceResManagerPtr res_manager, GeTensor *ge_output, const Anf
     }
     output_addr->set_from_mem_pool(true);
     output_addr->set_ptr(mem);
-    auto *ascend_addr = dynamic_cast<device::ascend::AscendDeviceAddress *>(output_addr.get());
+    auto *ascend_addr = output_addr.get();
     MS_EXCEPTION_IF_NULL(ascend_addr);
-    ascend_addr->SyncHostToDevice(size, ge_data);
+    ascend_addr->SetDeviceType(device::DeviceType::kAscend);
+    auto tensor = tensor::from_spec(ascend_addr->type_id(), ascend_addr->GetShapeVector(), device::DeviceType::kCPU);
+    MS_EXCEPTION_IF_NULL(tensor);
+    MS_EXCEPTION_IF_NULL(tensor->device_address());
+    auto tmp_ptr = tensor->device_address()->GetMutablePtr();
+    auto tmp_device_address = dynamic_cast<device::DeviceAddress *>(tensor->device_address().get());
+    MS_EXCEPTION_IF_NULL(tmp_device_address);
+    tmp_device_address->set_ptr(ge_data);
+    tmp_device_address->SetSize(size);
+    tmp_device_address->set_format(ascend_addr->format());
+    if (!device::ascend::AscendStreamMng::GetInstance().SyncAllStreams()) {
+      MS_LOG(ERROR) << "Failed to sync all stream.";
+    }
+    SyncCopy(output_kernel_tensor.get(), tensor.get(), ascend_addr->stream_id());
+    tmp_device_address->set_ptr(tmp_ptr);
   }
   // Update shape in kernel tensor.
   const auto &kernel_tensor = AnfAlgo::GetOutputKernelTensor(output_node, idx, false);
   MS_EXCEPTION_IF_NULL(kernel_tensor);
   kernel_tensor->SetShapeVector(actual_shapes);
   std::ostringstream zerocopy_log;
-  zerocopy_log << "[ZeroCopy] Update output " << output_node->DebugString() << " address to "
-               << output_addr->GetMutablePtr() << ", shape:" << actual_shapes
-               << ", type: " << TypeIdToString(output_addr->type_id()) << ", format: " << output_addr->format();
+  zerocopy_log << "[ZeroCopy] Update output " << output_node->DebugString() << " address:" << output_addr->ToString()
+               << ", shape:" << actual_shapes;
   MS_LOG(DEBUG) << zerocopy_log.str();
   MS_VLOG(VL_GE_EXECUTOR) << zerocopy_log.str();
 }
@@ -334,9 +358,9 @@ void GeGraphExecutor::SetFlagIgnoreDevicePtr(const FuncGraphPtr &graph) {
   for (const auto &param_node : param_list) {
     MS_EXCEPTION_IF_NULL(param_node);
     if (param_node->has_user_data(backend::ge_backend::kNoNeedAllocDeviceAddress)) {
-      auto output_addr = AnfAlgo::GetMutableOutputAddr(param_node, 0, false);
-      MS_EXCEPTION_IF_NULL(output_addr);
-      output_addr->UpdateFlag(device::kDeviceAddressFlagIgnoreDevicePtr);
+      auto output_kernel_tensor = AnfAlgo::GetOutputKernelTensor(param_node, 0, false);
+      MS_EXCEPTION_IF_NULL(output_kernel_tensor);
+      output_kernel_tensor->UpdateFlag(device::kDeviceAddressFlagIgnoreDevicePtr);
       MS_LOG(INFO) << "Node " << param_node->fullname_with_scope()
                    << " does not need device memory, so set kDeviceAddressFlagIgnoreDevicePtr.";
     }
@@ -636,17 +660,17 @@ void GeGraphExecutor::AllocGEInputOutputMemory(const KernelGraphPtr &graph) cons
     auto io_index = ge_message_manager_.GetSummary(graph_name).io_indexes;
 
     for (auto io : io_index) {
-      auto input_device_tensor = input_datas[io.first]->device_address();
-      MS_EXCEPTION_IF_NULL(input_device_tensor);
-      auto output_device_tensor = output_datas[io.second]->device_address();
-      MS_EXCEPTION_IF_NULL(output_device_tensor);
-      if (output_device_tensor->GetPtr() != nullptr &&
-          output_device_tensor->GetPtr() != input_device_tensor->GetPtr()) {
+      auto input_kernel_tensor = input_datas[io.first];
+      MS_EXCEPTION_IF_NULL(input_kernel_tensor);
+      auto output_kernel_tensor = output_datas[io.second];
+      MS_EXCEPTION_IF_NULL(output_kernel_tensor);
+      if (output_kernel_tensor->device_ptr() != nullptr &&
+          output_kernel_tensor->device_ptr() != input_kernel_tensor->device_ptr()) {
         MS_LOG(INFO) << "The io_index[" << io.first << ", " << io.second << "] ptr is already exist and not same.";
         continue;
       }
-      output_device_tensor->set_pointer_ref_count(input_device_tensor->pointer_ref_count());
-      output_device_tensor->set_is_ptr_persisted(input_device_tensor->is_ptr_persisted());
+      output_kernel_tensor->set_pointer_ref_count(input_kernel_tensor);
+      output_kernel_tensor->set_is_ptr_persisted(input_kernel_tensor->is_ptr_persisted());
     }
   }
 
@@ -696,7 +720,7 @@ void GeGraphExecutor::FreeInputOutputMemory(const KernelGraphPtr &graph) const {
     auto input_kernel_tensor = input_datas[i];
     MS_EXCEPTION_IF_NULL(input_kernel_tensor);
     auto input_address = input_kernel_tensor->device_address().get();
-    if (input_address->GetPtr() != nullptr && !input_address->is_ptr_persisted()) {
+    if (input_address->GetPtr() != nullptr && !input_kernel_tensor->is_ptr_persisted()) {
       MS_LOG(DEBUG) << "Free the memory of input[" << i << "], deivce_address: " << input_address
                     << ", ptr: " << input_address->GetPtr();
       ge_res_manager_->FreeMemory(input_address);
@@ -721,7 +745,7 @@ void GeGraphExecutor::FreeInputOutputMemory(const KernelGraphPtr &graph) const {
     auto output_kernel_tensor = output_datas[i];
     MS_EXCEPTION_IF_NULL(output_kernel_tensor);
     auto output_address = output_kernel_tensor->device_address().get();
-    if (output_address->GetPtr() != nullptr && !output_address->is_ptr_persisted()) {
+    if (output_address->GetPtr() != nullptr && !output_kernel_tensor->is_ptr_persisted()) {
       MS_LOG(DEBUG) << "Free the memory of output[" << i << "], deivce_address: " << output_address
                     << ", ptr: " << output_address->GetPtr();
       ge_res_manager_->FreeMemory(output_address);
@@ -749,7 +773,7 @@ void GeGraphExecutor::AllocGEFixMemory() const {
       MS_LOG(INFO) << "GE fixed memory size == 0, skip update GE fixed memory.";
       return Status::SUCCESS;
     }
-    if (common::IsEnableRuntimeConfig(common::kRuntimeMemoryStat)) {
+    if (runtime::IsEnableRuntimeConfig(runtime::kRuntimeMemoryStat)) {
       std::cout << "[MS_RUNTIME_PROF]"
                 << "Update GE fixed memory, graph name: " << options.name << ", is_refreshable: " << is_refreshable
                 << ", size: " << size << ", memory: " << memory << std::endl;
@@ -958,7 +982,7 @@ bool GeGraphExecutor::RunGraphRefModeInnner(const FuncGraphPtr &graph, const std
   }
 
   bool is_dynamic_shape = kg->is_dynamic_shape();
-  if (IsMemoryPoolRecycle() && !is_dynamic_shape) {
+  if (memory::mem_pool::IsMemoryPoolRecycle() && !is_dynamic_shape) {
     auto max_static_memory_size = ge_res_manager_->GetMaxUsedMemorySize();
     auto feature_memory_size = ge_message_manager_.GetFeatureMemory(graph_name);
     if (feature_memory_size != 0) {
@@ -997,8 +1021,10 @@ bool GeGraphExecutor::RunGraphRefModeInnner(const FuncGraphPtr &graph, const std
 bool GeGraphExecutor::RunGraphRefMode(const FuncGraphPtr &graph, const std::vector<tensor::TensorPtr> &inputs) {
   MS_EXCEPTION_IF_NULL(graph);
   auto graph_name = GetGraphName(graph);
-  MS_LOG(INFO) << "Run graph begin, inputs size is: " << inputs.size() << ", " << graph_name;
   KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
+  MS_EXCEPTION_IF_NULL(kg);
+  MS_LOG(INFO) << "Run graph begin, inputs size is: " << inputs.size() << ", " << graph_name
+               << " is dynamic:" << kg->is_dynamic_shape();
   std::vector<GeTensor> ge_inputs = GenerateInputGeTensor(kg);
   std::vector<GeTensor> ge_outputs = GenerateOutputGeTensor(kg);
   auto ret = RunGraphRefModeInnner(graph, ge_inputs, &ge_outputs, ge_res_manager_->GetStream());
@@ -1088,7 +1114,7 @@ std::vector<GeTensor> GeGraphExecutor::CreateInputGeTensorList(const std::vector
     MS_LOG(DEBUG) << "For graph: " << graph->ToString() << ", update input GeTensor[" << index
                   << "], shape: " << tensor->GetShapeVector() << ", tensor_size: " << tensor->size()
                   << ", dtype: " << tensor->dtype_id() << ", ptr: " << tensor->device_ptr()
-                  << ", pointer_ref_count: " << tensor->pointer_ref_count();
+                  << ", kernel tensor: " << tensor->ToString();
     ++index;
   }
   return ge_inputs;
@@ -1134,7 +1160,7 @@ std::vector<GeTensor> GeGraphExecutor::CreateOutputGeTensorList(const std::vecto
     MS_LOG(DEBUG) << "For graph: " << graph->ToString() << ", update output GeTensor[" << index
                   << "], shape: " << tensor->GetShapeVector() << ", tensor_size: " << tensor->size()
                   << ", dtype: " << tensor->dtype_id() << ", ptr: " << tensor->device_ptr()
-                  << ", pointer_ref_count: " << tensor->pointer_ref_count();
+                  << ", kernel tensor: " << tensor->ToString();
     ++index;
   }
   return ge_outputs;
@@ -1379,9 +1405,11 @@ void GeGraphExecutor::Initialize() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  device::ResKey res_key{device::DeviceType::kAscend, device_id};
-  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
-  res_manager->InitializeForGe();
+  device::DeviceContextKey host_key = {device::DeviceType::kAscend, device_id};
+  auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
+  auto ascend_res_manager = static_cast<device::ascend::AscendResManager *>(device_context->device_res_manager_.get());
+  MS_EXCEPTION_IF_NULL(ascend_res_manager);
+  ascend_res_manager->InitializeForGe();
 
   CreateSessionAndGraphRunner();
   auto graph_runner = backend::ge_backend::GetGraphRunner();

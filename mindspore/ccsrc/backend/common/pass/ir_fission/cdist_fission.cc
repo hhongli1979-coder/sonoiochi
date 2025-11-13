@@ -21,8 +21,7 @@
 #include "mindspore/ops/op_def/math_ops.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "backend/operator/ops_backend_infer_function.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
 #include "include/backend/optimizer/helper.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
@@ -74,6 +73,7 @@ AnfNodePtr AddBroadCastToNode(const FuncGraphPtr &func_graph, const AnfNodePtr &
   std::vector<AnfNodePtr> expand_dims_inputs = {
     NewValueNode(std::make_shared<Primitive>(prim::kPrimExpandDims->name())), input_node, axis};
   auto expand_dims = pass.NewCNode(expand_dims_inputs, func_graph);
+  MS_EXCEPTION_IF_NULL(expand_dims);
   expand_dims->set_scope(input_node->scope());
   auto dtype = common::AnfAlgo::GetOutputInferDataType(input_node, 0);
   auto expand_shape = common::AnfAlgo::GetOutputInferShape(input_node, 0);

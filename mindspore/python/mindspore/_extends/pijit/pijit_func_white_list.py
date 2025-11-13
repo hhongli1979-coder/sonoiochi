@@ -37,7 +37,7 @@ from mindspore.common.initializer import Zero
 from mindspore.ops.function import array_func
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
-from mindspore._c_expression.np_dtypes import np_version_valid
+from mindspore._c_expression.np_dtypes import np_dtype_valid
 from mindspore.common.dtype import type_size_in_bytes
 from mindspore.communication._comm_helper import _is_initialized, _get_rank_helper, _get_local_rank_helper, \
     _get_size_helper, _get_local_size_helper, _get_world_rank_from_group_rank_helper, _get_group_ranks, \
@@ -53,14 +53,9 @@ from mindspore.train.serialization import _exec_save, load, export_split_mindir,
     _generate_front_info_for_param_data_file, _get_data_file, _encrypt_data, _split_save, _save_mindir_together, \
     _load_into_param_dict
 from mindspore.parallel import _cost_model_context
-from mindspore.parallel._offload_context import offload_context
 from mindspore.parallel._utils import _is_in_data_parallel_mode
 from mindspore.run_check._check_version import check_version_and_env_config
 from mindspore.dataset.callback.ds_callback import DSCallback, WaitedDSCallback
-from mindspore.dataset.transforms.c_transforms import TensorOperation as CTensorOperation, OneHot as COneHot, \
-    Fill as CFill, TypeCast as CTypeCast, Slice as CSlice, Mask as CMask, PadEnd as CPadEnd, \
-    Concatenate as CConcatenate, Duplicate as CDuplicate, Unique as CUnique, Compose as CCompose, \
-    RandomApply as CRandomApply, RandomChoice as CRandomChoice, Plugin as CPlugin
 from mindspore.dataset.transforms.transforms import TensorOperation, Compose, Concatenate, Duplicate, Fill, Mask, \
     OneHot, PadEnd, Plugin, RandomApply, RandomChoice, Slice, TypeCast, Unique
 from mindspore.dataset.text.transforms import AddToken, JiebaTokenizer, Lookup, Ngram, SentencePieceTokenizer, \
@@ -98,14 +93,6 @@ from mindspore.dataset.engine.datasets import Dataset, BucketBatchByLengthDatase
     TakeDataset, ZipDataset, ConcatDataset, RenameDataset, ProjectDataset, _ToDevice, TransferDataset, Schema
 from mindspore.dataset.engine.samplers import Sampler, DistributedSampler, PKSampler, RandomSampler, SubsetSampler, \
     SequentialSampler, SubsetRandomSampler, WeightedRandomSampler
-from mindspore.dataset.vision.c_transforms import ImageTensorOperation, AdjustGamma, AutoAugment, AutoContrast, \
-    BoundingBoxAugment, CenterCrop, ConvertColor, Crop, CutMixBatch, CutOut, Decode, Equalize, GaussianBlur, \
-    HorizontalFlip, HWC2CHW, Invert, MixUpBatch, Normalize, NormalizePad, Pad, RandomAdjustSharpness, RandomAffine, \
-    RandomAutoContrast, RandomColor, RandomColorAdjust, RandomCrop, RandomCropDecodeResize, RandomCropWithBBox, \
-    RandomEqualize, RandomHorizontalFlip, RandomHorizontalFlipWithBBox, RandomInvert, RandomLighting, RandomRotation, \
-    RandomPosterize, RandomResizedCrop, RandomResizedCropWithBBox, RandomResize, RandomResizeWithBBox, \
-    RandomSelectSubpolicy, RandomSharpness, RandomSolarize, RandomVerticalFlip, RandomVerticalFlipWithBBox, Rescale, \
-    Resize, ResizeWithBBox, RgbToBgr, Rotate, SlicePatches, UniformAugment, VerticalFlip
 from mindspore.dataset.vision.utils import encode_jpeg, encode_png, get_image_num_channels, get_image_size, \
     read_file, read_image, read_video, read_video_timestamps, write_file, write_jpeg, write_png
 from mindspore.dataset.vision.transforms import AdjustBrightness, AdjustContrast, AdjustGamma as VAdjustGamma, \
@@ -129,7 +116,6 @@ from mindspore.dataset.vision.transforms import AdjustBrightness, AdjustContrast
     ResizeWithBBox as VResizeWithBBox, Rotate as VRotate, SlicePatches as VSlicePatches, Solarize, ToTensor,\
     TrivialAugmentWide, UniformAugment as VUniformAugment, VerticalFlip as VVerticalFlip
 from mindspore.profiler.profiler import Profiler
-from mindspore.communication._hccl_management import get_rank_size, get_rank_id
 from mindspore.communication._comm_helper import _create_group_helper, _destroy_group_helper
 from mindspore.communication.management import _set_rank_from_mpi, init as cinit, release as crelease
 from mindspore.hal.stream import Stream, synchronize, set_cur_stream, current_stream, default_stream
@@ -137,17 +123,13 @@ from mindspore.hal.event import Event
 from mindspore.hal.memory import memory_stats, memory_reserved, max_memory_allocated, reset_peak_memory_stats, \
     memory_summary, memory_allocated, max_memory_reserved, reset_max_memory_allocated, reset_max_memory_reserved
 from mindspore.multiprocessing import Process
-from mindspore.mindrecord.shardsegment import ShardSegment
-from mindspore.mindrecord.shardreader import ShardReader
-from mindspore.mindrecord.shardindexgenerator import ShardIndexGenerator
-from mindspore.mindrecord.shardwriter import ShardWriter
-from mindspore.mindrecord.shardheader import ShardHeader
 from mindspore.mindrecord.config import encrypt, decrypt
-from mindspore.parallel.mpi._mpi_config import _MpiConfig
+from mindspore.mindrecord import FileWriter
+from mindspore.mindrecord import FileReader
+from mindspore.mindrecord import MindPage
 from mindspore.parallel._ps_context import ps_context
 from mindspore.parallel.algo_parameter_config import _AlgoParameterConfig
-from mindspore.parallel._utils import _reset_op_id, _reset_op_id_with_offset
-from mindspore.parallel._recovery_context import recovery_context
+from mindspore.parallel._utils import _reset_op_id
 from mindspore.parallel._auto_parallel_context import _AutoParallelContext
 from mindspore.common.api import ms_memory_recycle
 from mindspore.context import _Context
@@ -172,10 +154,6 @@ def _get_dataset_forbidden_code():
     """Get the forbidden function which should be broken in graph"""
     codes = []
     codes.extend([DSCallback.__init__, WaitedDSCallback.__init__])
-    codes.extend([CTensorOperation.__call__, COneHot.parse, CFill.__init__, CFill.parse, CTypeCast.parse, \
-                  CSlice.parse, CMask.__init__, CMask.parse, CPadEnd.__init__, CPadEnd.parse, CConcatenate.__init__, \
-                  CConcatenate.parse, CDuplicate.parse, CUnique.parse, CCompose.parse, CRandomApply.parse, \
-                  CRandomChoice.parse, CPlugin.parse])
     codes.extend([TensorOperation.__call__, Compose.parse, Concatenate.__init__, Concatenate.parse, Duplicate.parse, \
                   Fill.__init__, Fill.parse, Mask.__init__, Mask.parse, OneHot.parse, PadEnd.__init__, PadEnd.parse, \
                   Plugin.parse, RandomApply.parse, RandomChoice.parse, Slice.parse, TypeCast.parse, Unique.parse])
@@ -224,18 +202,6 @@ def _get_dataset_forbidden_code():
                   SequentialSampler.parse, SequentialSampler.parse_for_minddataset, SubsetSampler.parse, \
                   SubsetSampler.parse_for_minddataset, SubsetRandomSampler.parse, \
                   SubsetRandomSampler.parse_for_minddataset, WeightedRandomSampler.parse])
-    codes.extend([ImageTensorOperation.__call__, AdjustGamma.parse, AutoAugment.parse, AutoContrast.parse, Pad.parse, \
-                  BoundingBoxAugment.parse, CenterCrop.parse, ConvertColor.parse, Crop.parse, CutMixBatch.parse, \
-                  CutOut.parse, Decode.parse, Equalize.parse, GaussianBlur.parse, HorizontalFlip.parse, \
-                  Invert.parse, MixUpBatch.parse, Normalize.parse, NormalizePad.parse, HWC2CHW.parse, \
-                  RandomAdjustSharpness.parse, RandomAffine.parse, RandomAutoContrast.parse, RandomColor.parse, \
-                  RandomColorAdjust.parse, RandomCrop.parse, RandomCropDecodeResize.parse, RandomCropWithBBox.parse, \
-                  RandomEqualize.parse, RandomHorizontalFlip.parse, RandomHorizontalFlipWithBBox.parse, \
-                  RandomInvert.parse, RandomLighting.parse, RandomPosterize.parse, RandomResizedCrop.parse, \
-                  RandomResizedCropWithBBox.parse, RandomResize.parse, RandomResizeWithBBox.parse, Resize.parse, \
-                  RandomRotation.parse, RandomSelectSubpolicy.parse, RandomSharpness.parse, RandomSolarize.parse, \
-                  RandomVerticalFlip.parse, RandomVerticalFlipWithBBox.parse, Rescale.parse, VerticalFlip.parse, \
-                  ResizeWithBBox.parse, RgbToBgr.parse, Rotate.parse, SlicePatches.parse, UniformAugment.parse])
     codes.extend([encode_jpeg, encode_png, get_image_num_channels, get_image_size, read_file, read_image, read_video, \
                   read_video_timestamps, write_file, write_jpeg, write_png])
     codes.extend([AdjustBrightness.parse, AdjustContrast.parse, VAdjustGamma.parse, AdjustHue.parse, \
@@ -462,10 +428,6 @@ _func_map = {
     function_id(dict.items): FUNC_KEY_DICT_ITEMS,
 
     # instancemethod
-    function_id(Tensor_._flatten_tensors): FUNC_KEY_BUILTIN_FUNC,  # pylint: disable=protected-access
-    function_id(Tensor_._is_flattened): FUNC_KEY_BUILTIN_FUNC,  # pylint: disable=protected-access
-    function_id(Tensor_._get_flattened_tensors): FUNC_KEY_BUILTIN_FUNC,  # pylint: disable=protected-access
-    function_id(Tensor_._get_fusion_size): FUNC_KEY_BUILTIN_FUNC,  # pylint: disable=protected-access
     function_id(Tensor_._is_test_stub): FUNC_KEY_BUILTIN_FUNC,  # pylint: disable=protected-access
     function_id(Tensor_.__str__): FUNC_KEY_BUILTIN_FUNC,  # pylint: disable=protected-access
     function_id(Tensor_.__repr__): FUNC_KEY_BUILTIN_FUNC,  # pylint: disable=protected-access
@@ -492,14 +454,11 @@ _func_map = {
     function_id(validator.check_is_int): FUNC_KEY_PIJIT_CONSTEXPR,
     function_id(validator.check_is_number): FUNC_KEY_PIJIT_CONSTEXPR,
     function_id(validator.check_positive_int_sequence): FUNC_KEY_PIJIT_CONSTEXPR,
-    function_id(np_version_valid): FUNC_KEY_PIJIT_CONSTEXPR,
+    function_id(np_dtype_valid): FUNC_KEY_PIJIT_CONSTEXPR,
     function_id(_is_initialized): FUNC_KEY_PIJIT_CONSTEXPR,
     function_id(_set_elegant_exit_handle): FUNC_KEY_PIJIT_CONSTEXPR,
     function_id(_cost_model_context.get_cost_model_context): FUNC_KEY_PIJIT_CONSTEXPR,
     function_id(Stream.__repr__): FUNC_KEY_PIJIT_CONSTEXPR,
-    function_id(get_rank_size): FUNC_KEY_PIJIT_CONSTEXPR,
-    function_id(get_rank_id): FUNC_KEY_PIJIT_CONSTEXPR,
-    function_id(offload_context): FUNC_KEY_PIJIT_CONSTEXPR,
     function_id(_is_in_data_parallel_mode): FUNC_KEY_PIJIT_CONSTEXPR,
     function_id(check_version_and_env_config): FUNC_KEY_PIJIT_CONSTEXPR,
     function_id(Tensor.tolist): FUNC_KEY_PIJIT_CONSTEXPR,
@@ -575,19 +534,14 @@ _func_map = {
     function_id(reset_max_memory_allocated): FUNC_KEY_PIJIT_FORBIDDEN,
     function_id(Process.run): FUNC_KEY_PIJIT_FORBIDDEN,
     function_id(Process.start): FUNC_KEY_PIJIT_FORBIDDEN,
-    function_id(ShardSegment.__init__): FUNC_KEY_PIJIT_FORBIDDEN,
-    function_id(ShardReader.__init__): FUNC_KEY_PIJIT_FORBIDDEN,
-    function_id(ShardIndexGenerator.__init__): FUNC_KEY_PIJIT_FORBIDDEN,
-    function_id(ShardWriter.__init__): FUNC_KEY_PIJIT_FORBIDDEN,
-    function_id(ShardHeader.__init__): FUNC_KEY_PIJIT_FORBIDDEN,
     function_id(encrypt): FUNC_KEY_PIJIT_FORBIDDEN,
     function_id(decrypt): FUNC_KEY_PIJIT_FORBIDDEN,
-    function_id(_MpiConfig.__init__): FUNC_KEY_PIJIT_FORBIDDEN,
+    function_id(FileWriter.__init__): FUNC_KEY_PIJIT_FORBIDDEN,
+    function_id(FileReader.__init__): FUNC_KEY_PIJIT_FORBIDDEN,
+    function_id(MindPage.__init__): FUNC_KEY_PIJIT_FORBIDDEN,
     function_id(ps_context): FUNC_KEY_PIJIT_FORBIDDEN,
     function_id(_AlgoParameterConfig.__init__): FUNC_KEY_PIJIT_FORBIDDEN,
     function_id(_reset_op_id): FUNC_KEY_PIJIT_FORBIDDEN,
-    function_id(_reset_op_id_with_offset): FUNC_KEY_PIJIT_FORBIDDEN,
-    function_id(recovery_context): FUNC_KEY_PIJIT_FORBIDDEN,
     function_id(_AutoParallelContext.__init__): FUNC_KEY_PIJIT_FORBIDDEN,
     function_id(ms_memory_recycle): FUNC_KEY_PIJIT_FORBIDDEN,
     function_id(_Context.__init__): FUNC_KEY_PIJIT_FORBIDDEN,
@@ -613,7 +567,7 @@ for const_code in _get_pijit_constexpr_code():
     _func_map[id(const_code)] = FUNC_KEY_PIJIT_CONSTEXPR
 
 GUARD_KEY_RELAX_FUNC = 1
-_guard_func_map = dict()
+_guard_func_map = {}
 
 
 def infer_after_grad(after_grad_func, inputs, outputs):

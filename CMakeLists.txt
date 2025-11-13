@@ -48,7 +48,6 @@ endif()
 
 if(ENABLE_PYTHON)
     add_compile_definitions(ENABLE_PYTHON)
-    add_compile_definitions(ENABLE_MINDDATA_PYTHON)
 endif()
 
 if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
@@ -80,7 +79,6 @@ endif()
 
 include(${CMAKE_SOURCE_DIR}/cmake/mind_expression.cmake)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR})
-include_directories(${CMAKE_CURRENT_SOURCE_DIR}/third_party/securec/include)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/third_party/flatbuffers/include)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/third_party/flatbuffers/include/flatbuffers)
 
@@ -108,7 +106,7 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR}/third_party/robin_hood/include)
 endif()
 
 include(${CMAKE_SOURCE_DIR}/cmake/dependency_utils.cmake)
-find_package(Python3 COMPONENTS Interpreter Development)
+find_package(Python3 COMPONENTS Interpreter NumPy Development)
 if(Python3_FOUND)
     set(PYTHON_INCLUDE_DIRS "${Python3_INCLUDE_DIRS}")
     set(PYTHON_LIBRARIES "${Python3_LIBRARIES}")
@@ -123,6 +121,12 @@ if(Python3_FOUND)
             message("Python3_DIR: " ${Python3_DIR})
         endif()
         link_directories(${Python3_DIR})
+    endif()
+    if(Python3_NumPy_FOUND)
+        message(STATUS "Python3_NumPy_INCLUDE_DIRS: ${Python3_NumPy_INCLUDE_DIRS}")
+    else()
+        message(WARNING "Numpy not found. Some features may be disabled."
+        "If needed, install Numpy<2.0 and try building MindSpore again.")
     endif()
 else()
     find_python_package(py_inc py_lib)
@@ -150,14 +154,6 @@ add_subdirectory_with_faster_option(mindspore/ccsrc)
 
 if(ENABLE_TESTCASES)
     add_subdirectory(tests)
-endif()
-
-# packaging
-file(READ ${CMAKE_SOURCE_DIR}/version.txt VERSION_NUMBER)
-string(REPLACE "\n" "" VERSION_NUMBER ${VERSION_NUMBER})
-if(${VERSION_NUMBER} MATCHES ".*dev.*")
-    message("building dev mode")
-    set(BUILD_DEV_MODE ON)
 endif()
 
 if(ONLY_BUILD_DEVICE_PLUGINS)

@@ -20,7 +20,7 @@
 #include <string>
 #include "mindspore/ops/op_def/math_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
@@ -34,7 +34,9 @@ void ClonePrimitive(const AnfNodePtr &node) {
   if (cnode == nullptr) {
     return;
   }
-  auto prim_node = NewValueNode(common::AnfAlgo::GetCNodePrimitive(cnode)->Clone());
+  auto prim = common::AnfAlgo::GetCNodePrimitive(cnode);
+  MS_EXCEPTION_IF_NULL(prim);
+  auto prim_node = NewValueNode(prim->Clone());
   cnode->set_input(kAnfPrimitiveIndex, prim_node);
 }
 }  // namespace

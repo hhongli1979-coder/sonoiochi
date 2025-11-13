@@ -31,10 +31,10 @@
 #include "frontend/parallel/graph_util/generate_graph.h"
 #include "frontend/operator/ops_front_infer_function.h"
 #include "frontend/expander/bprop/bprop.h"
-#include "frontend/ir/primitive_py.h"
+#include "frontend/operator/primitive_py.h"
 #include "utils/ms_context.h"
-#include "include/common/utils/utils.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "include/utils/utils.h"
+#include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
 #include "ir/func_graph_cloner.h"
 
 namespace mindspore {
@@ -124,6 +124,7 @@ class PrimpyConverter {
         continue;
       }
       auto primitive = GetCNodePrimitive(node);
+      MS_EXCEPTION_IF_NULL(primitive);
       auto new_prim = ConvertPrimToPrimPy(primitive);
       AnfNodePtrList inputs = {NewValueNode(new_prim)};
       auto cnode = dyn_cast_ptr<CNode>(node);
@@ -143,7 +144,5 @@ bool ConvertPrimToPrimPy(const FuncGraphPtr &graph) {
   PrimpyConverter c;
   return c.Run(graph);
 }
-
-void ClearAllCache() { bprop::ClearBpropOpGraphMap(); }
 }  // namespace expander
 }  // namespace mindspore

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,18 +20,21 @@
 #include <memory>
 
 #include "mindspore/ops/op_def/framework_ops.h"
-#include "backend/graph_compiler/transform.h"
+#include "backend/ms_backend/ms_backend_base.h"
 #include "common/device_common_test.h"
 #include "utils/ms_context.h"
 #include "utils/log_adapter.h"
 #include "frontend/operator/ops.h"
-#include "include/common/debug/anf_ir_dump.h"
-#include "pipeline/jit/ps/resource.h"
-#include "pipeline/jit/ps/action.h"
+#include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
+#include "include/utils/convert_utils.h"
+#include "frontend/jit/ps/resource.h"
+#include "frontend/jit/ps/action.h"
 #include "ir/anf.h"
 #include "ir/manager.h"
-#include "backend/common/session/session_factory.h"
-#include "runtime/graph_scheduler/graph_compiler.h"
+#include "ir/graph_utils.h"
+#include "backend/common/kernel_graph/session_factory.h"
+#include "runtime/core/graph_scheduler/base/graph_compiler.h"
+#include "backend/ms_backend/segment_runner.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
 
 namespace mindspore {
@@ -40,10 +43,10 @@ std::vector<AnfNodePtr> GetCNodeList(const FuncGraphPtr &func_graph) {
   std::vector<AnfNodePtr> nodes = TopoSort(func_graph->get_return());
   std::vector<AnfNodePtr> lst;
   for (auto &node : nodes) {
-    MS_LOG(INFO) << "nodes: " << node->DebugString(10);
+    MS_LOG(INFO) << "nodes: " << node->DebugString(AnfNode::DebugStringLevel::kLevel10);
     if (node->isa<CNode>() && IsValueNode<Primitive>(node->cast<CNodePtr>()->input(0)) &&
         !IsPrimitiveCNode(node, prim::kPrimReturn)) {
-      MS_LOG(INFO) << "push in anf_node list: " << node->DebugString(10);
+      MS_LOG(INFO) << "push in anf_node list: " << node->DebugString(AnfNode::DebugStringLevel::kLevel10);
       lst.push_back(node);
     }
   }
@@ -93,7 +96,6 @@ std::shared_ptr<session::KernelGraph> BackendCommon::GetKernelGraph(const FuncGr
   AnfNodePtrList ins = inferred_graph->parameters();
   AnfNodePtrList outs = {inferred_graph->get_return()->input(1)};
   auto session = session::SessionFactory::Get().Create(kSessionBasic);
-  session->Init(0);
   auto kernel_graph = session->ConstructKernelGraph(applies, outs);
   kernel_graph->SetExecOrderByDefault();
   return kernel_graph;
@@ -120,7 +122,7 @@ std::shared_ptr<session::KernelGraph> BackendCommon::Compile(const FuncGraphPtr 
   func_graph->set_manager(new_manager);
 
   const std::string kDefaultDeviceName = "CPU";
-  auto graph_partition = std::make_shared<compile::GraphPartition>(compile::GetMsNonlinearOps(), kMsConvert);
+  auto graph_partition = std::make_shared<compile::GraphPartition>(compile::GetMSNonlinearOps(), "ms");
   bool multi_target = false;
   auto segments = graph_partition->Partition(func_graph, &multi_target);
   if (segments.empty()) {
@@ -131,12 +133,12 @@ std::shared_ptr<session::KernelGraph> BackendCommon::Compile(const FuncGraphPtr 
   AnfNodePtrList inputs;
   AnfNodePtrList outputs;
   std::tie(fg, inputs, outputs) = compile::TransformSegmentToAnfGraph(segment->nodes_);
-  runtime::test::DeviceContextKey device_context_key{kDefaultDeviceName, 0};
+  runtime::test::DeviceContextKey device_context_key{device::DeviceType::kCPU, 0};
   auto device_context = std::make_shared<runtime::test::TestDeviceContext>(device_context_key);
 
   auto compiler = std::make_shared<runtime::GraphCompiler>();
   auto graph_id = compiler->CompileGraph(segment, std::make_pair(inputs, outputs), device_context.get(),
-                                         backend::BackendJitConfig(), device::RunMode::kKernelMode, false);
+                                         backend::BackendJitConfig());
   return compiler->Fetch(graph_id);
 }
 }  // namespace mindspore

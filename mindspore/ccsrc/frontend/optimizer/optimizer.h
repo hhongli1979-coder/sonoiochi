@@ -25,11 +25,11 @@
 
 #include "base/base.h"
 #include "frontend/optimizer/opt.h"
-#include "pipeline/jit/ps/validator.h"
-#include "include/common/utils/anfalgo.h"
+#include "frontend/jit/ps/validator.h"
+#include "include/utils/anfalgo.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/visible.h"
-#include "pipeline/jit/ps/resource.h"
+#include "include/utils/visible.h"
+#include "frontend/jit/ps/resource.h"
 
 namespace mindspore {
 namespace opt {
@@ -142,6 +142,7 @@ class FRONTEND_EXPORT Optimizer : public std::enable_shared_from_this<Optimizer>
 
  private:
   void OptProcess(OptPass *opt);
+  void OptRenormalize();
   const std::string name_;
   pipeline::ResourceBasePtr resource_;
   std::vector<OptPass> passes_;

@@ -16,6 +16,7 @@
 
 #include "frontend/parallel/pipeline_transformer/pipeline_interleave.h"
 #include "frontend/parallel/graph_util/pipeline_split_utils.h"
+
 #include <algorithm>
 #include <list>
 #include <memory>
@@ -23,7 +24,8 @@
 #include <set>
 #include <unordered_map>
 
-#include "include/common/utils/comm_manager.h"
+#include "abstract/abstract_function.h"
+#include "include/utils/comm_manager.h"
 #include "frontend/parallel/device_manager.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
 #include "frontend/parallel/graph_util/node_info.h"
@@ -33,8 +35,10 @@
 #include "frontend/parallel/dynamic_shape/dynamic_shape.h"
 #include "frontend/parallel/graph_util/fold_pipeline_split_utils.h"
 #include "frontend/parallel/graph_util/solve_flash_attention_score_for_seqpipe.h"
-#include "include/common/utils/parallel_context.h"
+#include "include/utils/parallel_context.h"
+#include "include/utils/utils.h"
 #include "ir/value.h"
+#include "ir/graph_utils.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/other_ops.h"
@@ -84,6 +88,12 @@ bool IsLastStage() {
   MS_EXCEPTION_IF_NULL(g_device_manager);
   auto stage_num = g_device_manager->stage_num();
   auto stage_id = g_device_manager->stage_id();
+  auto parallel_context = parallel::ParallelContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(parallel_context);
+  auto pp_scheduler = parallel_context->pipeline_scheduler();
+  if (pp_scheduler == ZBV) {
+    return (stage_id == 0);
+  }
   return ((stage_num - 1) == stage_id);
 }
 
@@ -451,6 +461,9 @@ void InsertVirtualAssignAdd(const std::pair<AnfNodePtr, int> &node_user, const F
   if (IsPrimitiveCNode(cnode, prim::kPrimReceive) || !cnode->in_forward_flag()) {
     return;
   }
+  if (IsPrimitiveCNode(cnode, prim::kPrimSend) && cnode->HasPrimalAttr(PIPELINE_PARAM) && NeededHandleShardParam()) {
+    return;
+  }
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
   bool enable_parallel_optimizer = ParallelContext::GetInstance()->enable_parallel_optimizer();
   bool grad_accumulation_shard = ParallelContext::GetInstance()->grad_accumulation_shard();
@@ -622,7 +635,11 @@ void HandleReceiveParam(const FuncGraphPtr &root) {
     MS_EXCEPTION_IF_NULL(node->func_graph());
     MS_EXCEPTION_IF_NULL(node->func_graph()->manager());
     auto base_shape = accu_parameter->Shape();
+    if (NeededHandleShardParam()) {
+      base_shape = parameter_ptr->Shape();
+    }
     auto shape_ptr = dyn_cast<abstract::Shape>(base_shape);
+    MS_EXCEPTION_IF_NULL(shape_ptr);
     auto slice_shape = shape_ptr->shape();
     auto prim = GetCNodePrimitive(cnode);
     MS_EXCEPTION_IF_NULL(prim);
@@ -647,6 +664,9 @@ void HandleReceiveParam(const FuncGraphPtr &root) {
       } else {
         InsertVirtualAssignAdd(temp_user, root->manager(), accu_parameter, node_users_map);
       }
+    }
+    if (NeededHandleShardParam()) {
+      continue;
     }
     InsertVirtualAccuGrad(node, root->manager(), accu_parameter);
   }
@@ -1481,6 +1501,33 @@ int64_t InferStage() {
   }
   auto per_stage_rank_num = device_num / stage_num;
   return global_rank / per_stage_rank_num;
+}
+
+bool IsFreezedGradGraph(const AnfNodePtr &node) {
+  if (node->isa<Parameter>()) {
+    auto param_ptr = node->cast<ParameterPtr>();
+    if (param_ptr == nullptr) {
+      return false;
+    }
+    auto param_info = param_ptr->param_info();
+    if (param_info == nullptr) {
+      return false;
+    }
+    return param_info->requires_grad() == false;
+  }
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  if (IsValueNode<FuncGraph>(cnode->input(0))) {
+    auto graph = GetValueNode<FuncGraphPtr>(cnode->input(0));
+    MS_EXCEPTION_IF_NULL(graph);
+    if (graph->has_flag(FREEZE)) {
+      return true;
+    }
+  }
+  return false;
 }
 }  // namespace parallel
 }  // namespace mindspore

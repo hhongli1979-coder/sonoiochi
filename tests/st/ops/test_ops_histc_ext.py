@@ -15,9 +15,9 @@
 import numpy as np
 import pytest
 import mindspore as ms
-from mindspore import mint
+from mindspore import mint, ops
 from tests.st.utils import test_utils
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.mark_utils import arg_mark
 
 
@@ -36,7 +36,7 @@ def histc_backward_func(x):
     return ops.grad(histc_forward_func, (0))(x, 4, 0, 3)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @test_utils.run_test_with_On
 def test_ops_histc_ext_normal(context_mode):
@@ -65,10 +65,10 @@ def test_histc_ext_dynamic_shape():
     x1 = generate_random_input((2, 3, 4, 5), np.int32)
     x2 = generate_random_input((3, 4, 5, 6, 7), np.int32)
     TEST_OP(histc_forward_func, [[ms.Tensor(x1), 4, 0.0, 3.0], [ms.Tensor(x2), 5, 1.0, 8.0]],
-            'histc_ext', disable_yaml_check=True, disable_grad=True, disable_mode=["GRAPH_MODE"])
+            case_config={'disable_grad': True}, disable_mode=["GRAPH_MODE_GE"])
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level1',
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1',
           card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_ops_histc_backward(mode):

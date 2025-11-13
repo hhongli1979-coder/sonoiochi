@@ -1,4 +1,4 @@
-# Copyright 2020-2022 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -28,7 +28,6 @@ from mindspore.common.tensor import Tensor
 from mindspore import _checkparam as validator
 from mindspore.nn.optim.optimizer import Optimizer
 from mindspore.nn.optim.optimizer import opt_init_args_register
-from mindspore.nn.optim._dist_optimizer_registry import _register_dist_optimizer
 from mindspore.common._decorator import deprecated
 
 _adam_opt = C.MultitypeFuncGraph("adam_opt")
@@ -727,7 +726,6 @@ class Adam(Optimizer):
             self.opt = P.Adam(use_locking, use_nesterov)
             self.sparse_opt = P.FusedSparseLazyAdam(use_locking, use_nesterov)
             self.sparse_opt.set_device("CPU")
-            self._init_distributed_opts(use_locking, use_nesterov)
 
         else:
             self._is_device = True
@@ -737,7 +735,6 @@ class Adam(Optimizer):
                 self.opt = P.Adam(use_locking, use_nesterov)
             self.sparse_opt = P.FusedSparseAdam(use_locking, use_nesterov)
             self.sparse_opt.set_device("CPU")
-            self._init_distributed_opts(use_locking, use_nesterov)
 
     def _apply_adam(self, params, beta1_power, beta2_power, moment1, moment2, lr, gradients):
         """Execute Adam optimizer and its variants."""
@@ -750,83 +747,44 @@ class Adam(Optimizer):
                                                      self.beta2, self.eps, lr), gradients, params, moment1, moment2)
         # Lazy adam or normal adam
         else:
-            if self.use_dist_optimizer:
-                if self.use_dist_optimizer and self.use_amsgrad:
-                    raise ValueError(f"Adam with amsgrad is currently not supporting distributed training!"
-                                     f"Please set use_amsgrad=False for distributed training.")
-                if self.is_group_lr:
-                    if self.use_lazy:
-                        success = self.map_reverse(F.partial(_lazy_adam_opt, self.opt, self.sparse_opt,
-                                                             self.use_locking, self.use_nesterov,
-                                                             self._is_device, beta1_power, beta2_power,
-                                                             self.beta1, self.beta2, self.eps),
-                                                   lr, gradients, self._parameters, self.moment1, self.moment2,
-                                                   self.dense_lazyadam_opts,
-                                                   self.use_dense_opt_flags, self.sparse_lazyadam_opts,
-                                                   self.use_sparse_opt_flags)
-                    # Normal Adam
-                    else:
-                        success = self.map_(F.partial(_adam_opt, self.opt, self.sparse_opt, self.use_locking,
-                                                      self.use_nesterov, self._is_device, beta1_power, beta2_power,
-                                                      self.beta1, self.beta2, self.eps),
-                                            lr, gradients, params, moment1, moment2,
-                                            self.dense_adam_opts, self.use_dense_opt_flags,
-                                            self.sparse_adam_opts, self.use_sparse_opt_flags)
+            if self.is_group_lr:
+                if self.use_lazy:
+                    success = self.map_(F.partial(_lazy_adam_opt, self.opt, self.sparse_opt,
+                                                  self.use_locking, self.use_nesterov,
+                                                  self._is_device, beta1_power, beta2_power, self.beta1, self.beta2,
+                                                  self.eps), lr, gradients, params, moment1, moment2)
                 else:
-                    if self.use_lazy:
-                        success = self.map_reverse(F.partial(_lazy_adam_opt, self.opt, self.sparse_opt,
-                                                             self.use_locking, self.use_nesterov,
-                                                             self._is_device, beta1_power, beta2_power, self.beta1,
-                                                             self.beta2, self.eps, lr), gradients, self._parameters,
-                                                   self.moment1, self.moment2,
-                                                   self.dense_lazyadam_opts, self.use_dense_opt_flags,
-                                                   self.sparse_lazyadam_opts, self.use_sparse_opt_flags)
+                    if self.use_amsgrad:
+                        success = self.map_(F.partial(_adam_opt, self.opt, self.sparse_opt,
+                                                      self.use_locking, self.use_nesterov,
+                                                      self._is_device, beta1_power, beta2_power,
+                                                      self.beta1, self.beta2, self.eps), lr, gradients, params,
+                                            moment1, moment2, self.vhat)
                     else:
                         success = self.map_(F.partial(_adam_opt, self.opt, self.sparse_opt,
                                                       self.use_locking, self.use_nesterov,
-                                                      self._is_device, beta1_power, beta2_power, self.beta1, self.beta2,
-                                                      self.eps, lr), gradients, params, moment1, moment2,
-                                            self.dense_adam_opts,
-                                            self.use_dense_opt_flags, self.sparse_adam_opts, self.use_sparse_opt_flags)
+                                                      self._is_device, beta1_power, beta2_power,
+                                                      self.beta1, self.beta2, self.eps), lr, gradients, params,
+                                            moment1, moment2)
             else:
-                if self.is_group_lr:
-                    if self.use_lazy:
-                        success = self.map_(F.partial(_lazy_adam_opt, self.opt, self.sparse_opt,
-                                                      self.use_locking, self.use_nesterov,
-                                                      self._is_device, beta1_power, beta2_power, self.beta1, self.beta2,
-                                                      self.eps), lr, gradients, params, moment1, moment2)
-                    else:
-                        if self.use_amsgrad:
-                            success = self.map_(F.partial(_adam_opt, self.opt, self.sparse_opt,
-                                                          self.use_locking, self.use_nesterov,
-                                                          self._is_device, beta1_power, beta2_power,
-                                                          self.beta1, self.beta2, self.eps), lr, gradients, params,
-                                                moment1, moment2, self.vhat)
-                        else:
-                            success = self.map_(F.partial(_adam_opt, self.opt, self.sparse_opt,
-                                                          self.use_locking, self.use_nesterov,
-                                                          self._is_device, beta1_power, beta2_power,
-                                                          self.beta1, self.beta2, self.eps), lr, gradients, params,
-                                                moment1, moment2)
+                if self.use_lazy:
+                    success = self.map_(F.partial(_lazy_adam_opt, self.opt, self.sparse_opt,
+                                                  self.use_locking, self.use_nesterov,
+                                                  self._is_device, beta1_power, beta2_power, self.beta1, self.beta2,
+                                                  self.eps, lr), gradients, params, moment1, moment2)
                 else:
-                    if self.use_lazy:
-                        success = self.map_(F.partial(_lazy_adam_opt, self.opt, self.sparse_opt,
+                    if self.use_amsgrad:
+                        success = self.map_(F.partial(_adam_opt, self.opt, self.sparse_opt,
                                                       self.use_locking, self.use_nesterov,
-                                                      self._is_device, beta1_power, beta2_power, self.beta1, self.beta2,
-                                                      self.eps, lr), gradients, params, moment1, moment2)
+                                                      self._is_device, beta1_power, beta2_power,
+                                                      self.beta1, self.beta2, self.eps, lr), gradients, params,
+                                            moment1, moment2, self.vhat)
                     else:
-                        if self.use_amsgrad:
-                            success = self.map_(F.partial(_adam_opt, self.opt, self.sparse_opt,
-                                                          self.use_locking, self.use_nesterov,
-                                                          self._is_device, beta1_power, beta2_power,
-                                                          self.beta1, self.beta2, self.eps, lr), gradients, params,
-                                                moment1, moment2, self.vhat)
-                        else:
-                            success = self.map_(F.partial(_adam_opt, self.opt, self.sparse_opt,
-                                                          self.use_locking, self.use_nesterov,
-                                                          self._is_device, beta1_power, beta2_power,
-                                                          self.beta1, self.beta2, self.eps, lr), gradients, params,
-                                                moment1, moment2)
+                        success = self.map_(F.partial(_adam_opt, self.opt, self.sparse_opt,
+                                                      self.use_locking, self.use_nesterov,
+                                                      self._is_device, beta1_power, beta2_power,
+                                                      self.beta1, self.beta2, self.eps, lr), gradients, params,
+                                            moment1, moment2)
 
         return success
 
@@ -835,7 +793,6 @@ class Adam(Optimizer):
         params = self._parameters
         moment1 = self.moment1
         moment2 = self.moment2
-        gradients = self.flatten_gradients(gradients)
         gradients = self.decay_weight(gradients)
         if not self.use_offload:
             gradients = self.gradients_centralization(gradients)
@@ -858,13 +815,6 @@ class Adam(Optimizer):
         optimizer operation.
         """
         self._set_base_target(value)
-
-    def _init_distributed_opts(self, use_locking, use_nesterov):
-        self.use_dist_optimizer = self._use_distibuted_optimizer()
-        self.dense_adam_opts, self.use_dense_opt_flags = \
-            self._get_distributed_optimizer_list("adam", use_locking, use_nesterov)
-        self.sparse_adam_opts, self.use_sparse_opt_flags = \
-            self._get_distributed_optimizer_list("fused_sparse_adam", use_locking, use_nesterov)
 
 
 class AdamWeightDecay(Optimizer):
@@ -909,9 +859,7 @@ class AdamWeightDecay(Optimizer):
     Note:
         There is usually no connection between a optimizer and mixed precision. But when `FixedLossScaleManager` is used
         and `drop_overflow_update` in `FixedLossScaleManager` is set to False, optimizer needs to set the 'loss_scale'.
-        As this optimizer has no argument of `loss_scale`, so `loss_scale` needs to be processed by other means, refer
-        document `LossScale <https://www.mindspore.cn/tutorials/en/master/beginner/mixed_precision.html>`_ to
-        process `loss_scale` correctly.
+        As this optimizer has no argument of `loss_scale`, so `loss_scale` needs to be processed by other means.
 
         If parameters are not grouped, the `weight_decay` in optimizer will be applied on the network parameters without
         'beta' or 'gamma' in their names. Users can group parameters to change the strategy of decaying weight. When
@@ -1030,11 +978,9 @@ class AdamWeightDecay(Optimizer):
 
     @jit(backend="ms_backend")
     def construct(self, gradients):
-        gradients = self.flatten_gradients(gradients)
         weight_decay = self.get_weight_decay()
         lr = self.get_lr()
         self.assignadd(self.global_step, self.global_step_increase_tensor)
-
         if self.use_fused_opt:
             if self.is_group:
                 if self.is_group_lr:
@@ -1071,19 +1017,6 @@ class AdamWeightDecay(Optimizer):
             self.broadcast_params(optim_result)
 
         return optim_result
-
-    @Optimizer.target.setter
-    def target(self, value):
-        """
-        If the input value is set to "CPU", the parameters will be updated on the host using the Fused
-        optimizer operation.
-        """
-        self._set_base_target(value)
-        if value == 'CPU':
-            self.fused_opt.set_device("CPU")
-            self.use_fused_opt = True
-        else:
-            self.use_fused_opt = False
 
 
 class AdamOffload(Optimizer):
@@ -1253,7 +1186,6 @@ class AdamOffload(Optimizer):
         params = self._parameters
         moment1 = self.moment1
         moment2 = self.moment2
-        gradients = self.flatten_gradients(gradients)
         gradients = self.decay_weight(gradients)
         gradients = self.scale_grad(gradients)
         lr = self.get_lr()
@@ -1272,30 +1204,3 @@ class AdamOffload(Optimizer):
                                                  beta1_power, beta2_power, self.beta1, self.beta2, self.eps, lr),
                                        gradients, params, moment1, moment2)
         return success
-
-
-def create_distributed_adam(*args, **kwargs):
-    """
-    Create the distributed Adam op.
-    """
-    adam = P.Adam(*args, **kwargs)
-    adam.add_prim_attr("gradient_type", "dense_gradient")
-    adam.add_prim_attr("parameter_input_index", 0)
-    adam.add_prim_attr("gradient_input_index", 9)
-    return adam
-
-
-def create_distributed_fused_sparse_adam(*args, **kwargs):
-    """
-    Create the distributed FusedSparseAdam op.
-    """
-    sparse_adam = P.FusedSparseAdam(*args, **kwargs)
-    sparse_adam.add_prim_attr("gradient_type", "sparse_gradient")
-    sparse_adam.add_prim_attr("parameter_input_index", 0)
-    sparse_adam.add_prim_attr("gradient_input_index", 9)
-    sparse_adam.add_prim_attr("indices_input_index", 10)
-    return sparse_adam
-
-
-_register_dist_optimizer("adam", create_distributed_adam)
-_register_dist_optimizer("fused_sparse_adam", create_distributed_fused_sparse_adam)

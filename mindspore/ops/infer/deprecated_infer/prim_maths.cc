@@ -15,6 +15,7 @@
  */
 
 #include "infer/deprecated_infer/infer_functions.h"
+#include "ir/dtype/tensor_type.h"
 #include "abstract/utils.h"
 #include "abstract/param_validator.h"
 #include "utils/check_convert_utils.h"
@@ -162,7 +163,8 @@ AbstractBasePtr InferImplLinSpace(const AnalysisEnginePtr &, const PrimitivePtr 
     MS_EXCEPTION_IF_NULL(num_value_ptr);
     auto num_tensor = num_value_ptr->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(num_tensor);
-    num_val = *static_cast<int64_t *>(num_tensor->data_c());
+    auto num_tensor_cpu = num_tensor->cpu();
+    num_val = *static_cast<int64_t *>(num_tensor_cpu->data_c());
   } else if (abs_num->isa<AbstractScalar>()) {
     auto num = abs_num->cast<AbstractScalarPtr>();
     num_val = GetValue<int64_t>(num->BuildValue());

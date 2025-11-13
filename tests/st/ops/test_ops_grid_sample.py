@@ -15,7 +15,7 @@
 import numpy as np
 import pytest
 from tests.st.utils import test_utils
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.mark_utils import arg_mark
 from mindspore import ops
 import mindspore as ms
@@ -31,7 +31,7 @@ def grid_sample_backward_func(input_x, grid, mode="bilinear", padding_mode="zero
     return ms.grad(grid_sample_forward_func, (0, 1))(input_x, grid, mode, padding_mode, align_corners)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0',
+@arg_mark(plat_marks=['platform_ascend', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
           card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @test_utils.run_test_with_On
@@ -355,4 +355,5 @@ def test_gridsample_dynamic_shape():
     ms_data2 = [ms.Tensor(np.random.randn(4, 2, 2, 3, 4).astype(np.float32)),
                 ms.Tensor(np.random.randn(4, 4, 4, 4, 3).astype(np.float32))]
     TEST_OP(grid_sample_forward_func,
-            [ms_data1, ms_data2], '', disable_yaml_check=True)
+            [ms_data1, ms_data2],
+            disable_case=['EmptyTensor', 'ScalarTensor'])

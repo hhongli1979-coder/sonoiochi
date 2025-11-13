@@ -19,8 +19,10 @@
 #include "op_def/op_enum.h"
 #include <vector>
 #include <memory>
+#include "ir/tensor_new.h"
 #include "common/common_test.h"
 #include "abstract/abstract_value.h"
+#include "abstract/ops/primitive_infer_map.h"
 #include "ops/test_ops.h"
 #include "ops/test_ops_dyn_cases.h"
 #include "ops/test_ops_cmp_utils.h"
@@ -142,7 +144,7 @@ INSTANTIATE_TEST_CASE_P(DivMods, GeneralInferTest, testing::ValuesIn(prepare_par
 template <typename T>
 tensor::TensorPtr CreateTensorPtr(const TypeId &type, const ShapeVector &shape, std::vector<T> value) {
   void *data_ptr = &value[0];
-  auto tensor = std::make_shared<tensor::Tensor>(type, shape, data_ptr, type);
+  auto tensor = tensor::from_buffer(type, shape, data_ptr, type);
   return tensor;
 }
 

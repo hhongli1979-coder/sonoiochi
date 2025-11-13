@@ -23,23 +23,21 @@
 #include <utility>
 #include <map>
 #include <set>
+
 #include "utils/hash_map.h"
 #include "backend/ge_backend/runtime//actor/actor_common.h"
 #include "backend/ge_backend/runtime//control_node_parser.h"
-#include "backend/common/session/session_basic.h"
-#include "backend/common/session/session_factory.h"
+#include "backend/common/kernel_graph/session_basic.h"
+#include "backend/common/kernel_graph/session_factory.h"
 #include "ir/tensor.h"
-#include "include/backend/visible.h"
-#include "kernel/framework_utils.h"
-#include "common/device_type.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/framework_utils.h"
+#include "ir/device_type.h"
 #include "backend/ge_backend/executor/ge_graph_executor.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace ge_backend {
 namespace runtime {
-using session::CallBackFunc;
-using session::GraphOutputInfo;
-using session::InputInfo;
 using session::KernelGraph;
 using session::KernelWithIndex;
 using tensor::TensorPtr;
@@ -77,7 +75,7 @@ using KernelMapPosition = std::map<KernelWithIndex, std::vector<size_t>, session
 // The origin parameters order is used to correspond to the input args.
 // The origin outputs order is used to correspond to the output args.
 // The need_erase means need erase this GraphCompilerInfo object after run actor set.
-struct BACKEND_EXPORT GraphCompilerInfo {
+struct GraphCompilerInfo {
   GraphCompilerInfo(const std::vector<KernelGraphPtr> &graphs, const std::vector<std::vector<int64_t> *> &tensors_mask,
                     const std::vector<std::vector<TensorPtr> *> &input_tensors,
                     const std::vector<AnfNodePtr> &control_nodes,
@@ -97,7 +95,6 @@ struct BACKEND_EXPORT GraphCompilerInfo {
         inputs_num_(inputs_num),
         name_(name),
         need_erase_(need_erase),
-        exist_flatten_concat_(false),
         strategy_(strategy),
         graph_phase_(graph_phase),
         root_graph_(root_graph),
@@ -116,7 +113,6 @@ struct BACKEND_EXPORT GraphCompilerInfo {
   size_t inputs_num_;
   std::string name_;
   bool need_erase_;
-  mutable bool exist_flatten_concat_;
   mutable GraphExecutionStrategy strategy_;
   std::string graph_phase_;
   FuncGraphPtr root_graph_;
@@ -134,11 +130,9 @@ class GraphCompiler {
   // Construct kernel graph from anf nodes list and compile kernel graph in Graph mode,
   // the detailed implementation of compiling graph is in 'CompileGraphImpl'.
   GraphId CompileGraph(const GraphSegmentPtr &segment, const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,
-                       const backend::BackendJitConfig &backend_jit_config, device::RunMode run_mode,
-                       bool run_in_pynative = false);
+                       const backend::BackendJitConfig &backend_jit_config);
 
-  GraphId CompileGraph(const KernelGraphPtr &kernel_graph, const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,
-                       device::RunMode run_mode, bool run_in_pynative);
+  GraphId CompileGraph(const KernelGraphPtr &kernel_graph, const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes);
 
   // Get graph by graph id, if not exist return nullptr, used in Graph mode.
   KernelGraphPtr Fetch(GraphId graph_id) const;
@@ -149,13 +143,13 @@ class GraphCompiler {
   }
 
   // Register a summary callback function, which is called in the final stages of summary.
-  void RegisterSummaryCallBackFunc(const CallBackFunc &callback) const;
+  void RegisterSummaryCallBackFunc() const;
   // Execute graph summary.
   void Summary(const std::vector<KernelGraphPtr> &graphs) const;
 
   // The implementation of compiling graph in Graph Mode, including optimizing graph,
   // setting operator info, creating kernel and transforming kernel graph to ActorSet.
-  GraphId CompileGraphImpl(const KernelGraphPtr &graph, bool run_in_pynative = true) const;
+  GraphId CompileGraphImpl(const KernelGraphPtr &graph) const;
   const session::SessionPtr &session_ptr() const { return session_; }
 
  private:

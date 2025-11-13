@@ -15,13 +15,15 @@
  */
 
 #include "backend/ge_backend/executor/ge_device_res_manager.h"
-#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
-#include "include/backend/mem_reuse/mem_tracker.h"
-#include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
-#include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
-#include "plugin/res_manager/ascend/ascend_device_address/ascend_device_address.h"
-#include "plugin/res_manager/ascend/hal_manager/ascend_hal_manager.h"
-#include "runtime/device/res_manager/hal_res_manager.h"
+#include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
+#include "include/runtime/memory/mem_pool/mem_tracker.h"
+#include "plugin/ascend/res_manager/symbol_interface/acl_rt_symbol.h"
+#include "plugin/ascend/res_manager/symbol_interface/symbol_utils.h"
+#include "plugin/ascend/res_manager/hal_manager/ascend_hal_manager.h"
+#include "utils/ms_context.h"
+#include "ir/device_type.h"
+#include "include/runtime/hardware_abstract/device_context/device_context.h"
+#include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
 
 namespace mindspore {
 namespace backend {
@@ -34,16 +36,13 @@ void GeDeviceResManager::Initialize() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  device::ResKey res_key{device::DeviceType::kAscend, device_id};
-  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
-  MS_EXCEPTION_IF_NULL(res_manager);
-  res_manager->Initialize();
-  mem_manager_ = res_manager->mem_manager();
+  device::DeviceContextKey host_key = {device::DeviceType::kAscend, device_id};
+  device::DeviceContext *host_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
+  MS_EXCEPTION_IF_NULL(host_context);
+  MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
+  host_context->device_res_manager_->Initialize();
+  mem_manager_ = host_context->device_res_manager_->mem_manager();
   MS_EXCEPTION_IF_NULL(mem_manager_);
-
-  if (ms_context->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
-    MS_LOG(WARNING) << "mem offload is not supported in ge.";
-  }
   initialized_ = true;
 }
 
@@ -67,7 +66,7 @@ bool GeDeviceResManager::AllocateMemory(device::DeviceAddress *const &address, u
   }
 
   if (address->GetPtr() != nullptr) {
-    MS_LOG(ERROR) << "Memory leak detected!";
+    MS_LOG(ERROR) << "Memory leak detected in device address:" << address->ToString();
     return false;
   }
 
@@ -86,8 +85,6 @@ bool GeDeviceResManager::AllocateMemory(device::DeviceAddress *const &address, u
 
   address->set_ptr(device_ptr);
   address->set_from_mem_pool(true);
-  static std::string name = "Alloc memory";
-  address->IncreaseNewRefCount(name);
   if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, address, device_ptr);
   }
@@ -199,9 +196,8 @@ bool GeDeviceResManager::SyncCopyStream() const {
 device::DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress() const {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_address = std::make_shared<device::ascend::AscendDeviceAddress>();
-  device_address->set_device_name(ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
-  device_address->set_device_id(ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID));
+  auto device_address = std::make_shared<device::DeviceAddress>(nullptr, 0, kAscendDevice);
+  device_address->SetDeviceType(device::GetDeviceTypeByName(ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET)));
   return device_address;
 }
 

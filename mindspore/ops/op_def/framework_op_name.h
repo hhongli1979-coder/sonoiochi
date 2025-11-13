@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,7 +16,6 @@
 
 #ifndef MINDSPORE_CORE_BASE_FRAMEWORK_OP_NAME_H_
 #define MINDSPORE_CORE_BASE_FRAMEWORK_OP_NAME_H_
-#include "ir/core_ops_name.h"
 namespace mindspore {
 constexpr auto kGatherOpName = "Gather";
 
@@ -42,7 +41,6 @@ constexpr auto kSetSizeOpName = "SetSize";
 constexpr auto kStringUpperOpName = "StringUpper";
 constexpr auto kStringLowerOpName = "StringLower";
 constexpr auto kHookBackwardName = "HookBackward";
-constexpr auto kCellBackwardHookName = "CellBackwardHook";
 
 // Framework
 constexpr auto kSelectOpName = "Select";
@@ -54,7 +52,6 @@ constexpr auto kPyExecuteOpName = "PyExecute";
 constexpr auto kPyInterpretOpName = "PyInterpret";
 constexpr auto kPushOpName = "Push";
 constexpr auto kQuantDTypeCastOpName = "QuantDTypeCast";
-constexpr auto kRpcSendOpName = "RpcSend";
 constexpr auto kTensorMoveOpName = "TensorMove";
 constexpr auto kCheckValidOpName = "CheckValid";
 constexpr auto kMakeDictOpName = "make_dict";

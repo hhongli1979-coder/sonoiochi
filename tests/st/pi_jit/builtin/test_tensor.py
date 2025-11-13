@@ -13,11 +13,13 @@
 # limitations under the License.
 # ============================================================================
 """ test tensor instantiation in pijit """
+import os
 import pytest
 import mindspore as ms
 from mindspore import Tensor, jit
 from ..share.utils import assert_executed_by_graph_mode
 from tests.mark_utils import arg_mark
+from tests.st.pi_jit.conftest import run_in_subprocess
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -38,6 +40,7 @@ def test_tensor_instantiation_1():
         assert_executed_by_graph_mode(func, call_count=i)
 
 
+@run_in_subprocess({'GLOG_v': '1', 'MS_SUBMODULE_LOG_v': '{PI:0}'})
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('data', [1, 1.5, True, [1, 2], [1.5, 2.5], [True, False],
         pytest.param([1, 1.5], marks=pytest.mark.skip(reason="mix types for primitive ListToTensor is unsupported")),
@@ -56,14 +59,17 @@ def test_tensor_instantiation_2(data):
             x = x.astype(ms.int32)
         return y + x
 
+    os.environ['GLOG_v'] = '0'
     y = Tensor(data)
     excepted = func.__wrapped__(data, y)
     res = func(data, y)
     assert (res == excepted).all()
     # now, scalar input is constant
     assert_executed_by_graph_mode(func)
+    del os.environ['GLOG_v']
 
 
+@run_in_subprocess({'GLOG_v': '1', 'MS_SUBMODULE_LOG_v': '{PI:0}'})
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_tensor_instantiation_3():
     """
@@ -74,7 +80,7 @@ def test_tensor_instantiation_3():
     @jit(capture_mode='bytecode')
     def func(x, y, z, dtype):
         # now it's constant
-        return x + ms.tensor(shape=(x, y, z), dtype=dtype, init=False)
+        return x + ms.tensor(shape=(x, y, z), dtype=dtype, init=None)
 
     x=1
     y=2

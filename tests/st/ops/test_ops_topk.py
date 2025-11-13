@@ -17,7 +17,7 @@ import numpy as np
 from mindspore.mint import topk
 import mindspore as ms
 import tests.st.utils.test_utils as test_utils
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.mark_utils import arg_mark
 
 
@@ -51,7 +51,7 @@ def topk_backward_func(x, k, dim=-1, largest=True, issorted=True):
     return ms.grad(topk_forward_func, (0, 1, 2, 3, 4))(x, k, dim, largest, issorted)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize("context_mode", [ms.PYNATIVE_MODE])
 def test_ops_topk_ext_normal0(context_mode):
     """
@@ -149,4 +149,6 @@ def test_ops_topk_ext_dynamic_shape():
     k2 = 4
 
     test_cell = test_utils.to_cell_obj(topk_forward_func)
-    TEST_OP(test_cell, [[x1, k1], [x2, k2]], '', disable_yaml_check=True, disable_mode=['GRAPH_MODE'])
+    TEST_OP(test_cell, [[x1, k1], [x2, k2]],
+            disable_mode=['GRAPH_MODE_GE'],
+            disable_case=['EmptyTensor', 'ScalarTensor'])

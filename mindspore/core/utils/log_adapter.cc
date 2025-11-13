@@ -812,6 +812,7 @@ void DispVerboseLogTags() {
     {VL_UCE_DEVICE_MEM, "verbose log for uce of type device memory error."},
     {VL_UCE_HBM_MUTLI_BIT_ECC, "verbose log for uce of type hbm mutit bit ecc error."},
     {VL_GE_EXECUTOR, "verbose log for ge graph executor"},
+    {VL_DUMP, "verbose log for O0/O1 device statistic dump"},
   };
 
   for (auto &[tag, desc] : used_tags) {
@@ -856,7 +857,6 @@ const std::string GetSubModuleName(SubModuleId module_id) {
     "API",                // SM_API
     "SYMBOLIC_SHAPE",     // SM_SYMBOLIC_SHAPE
     "GRAPH_KERNEL",       // SM_GRAPH_KERNEL
-    "LLM_BOOST",          // SM_LLM_BOOST
     "TRACE",              // SM_TRACE
     "INTERNAL_KERNEL",    // SM_INTERNAL_KERNEL
     "EXTENSION",          // SM_EXTENSION
@@ -1013,8 +1013,7 @@ MS_CORE_API void mindspore_log_init(void) {
 #endif
 #ifdef USE_GLOG
 #define google mindspore_private
-  static bool is_glog_initialzed = false;
-  if (!is_glog_initialzed) {
+  if (!google::IsGoogleLoggingInitialized()) {
     std::string logtostderr = mindspore::GetEnv("GLOG_logtostderr");
     std::string log_dir = mindspore::GetEnv("GLOG_log_dir");
     if (logtostderr == "0" && !log_dir.empty()) {
@@ -1025,7 +1024,6 @@ MS_CORE_API void mindspore_log_init(void) {
     }
 
     google::InitGoogleLogging("mindspore");
-    is_glog_initialzed = true;
   }
 #undef google
 #endif

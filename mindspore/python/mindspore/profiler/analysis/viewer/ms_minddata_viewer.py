@@ -367,13 +367,15 @@ class MindDataPiplineSummaryViewer(BaseViewer):
                 raise ProfilerRawFileException('The contents of MindData CPU utilization JSON file is wrong.')
         # Note: The CPU utilization data may have an extra entry with op_id=-1
         # Omit info for op_id=1
+        dict_opid_cpuutil = {}
         for op in cpu_op_info:
             if not op or op["op_id"] == -1:
                 continue
-            dict_opid_cpuutil = {
-                op["op_id"]: [op_sys + op_usr for op_sys, op_usr in
-                              zip(op["metrics"]["sys_utilization"], op["metrics"]["user_utilization"])]
-            }
+            cpu_utilization = []
+            for op_sys, op_usr in zip(op["metrics"]["sys_utilization"], op["metrics"]["user_utilization"]):
+                cpu_utilization.append(op_sys + op_usr)
+            dict_opid_cpuutil[op["op_id"]] = cpu_utilization
+
         # Initialize oplist_avg_cpu_pct with -1 for each pipeline op, since
         # CPU utilization data may not have information for each pipeline op
         oplist_avg_cpu_pct = [-1] * len(dict_opid_cpuutil)
@@ -498,7 +500,7 @@ class BottleneckAnalyzer:
             in_op_id, out_q = self._get_non_inline_child_recur(op_id), self.queue_utilization_pct[op_id]
             # This is a leaf node since input queue does not exist and output queue exists
             if in_op_id == self.op_id_not_exist and out_q != self.queue_usage_not_exist:
-                if out_q < self._THRESHOLDS['_LEAF_OUTPUT_QUEUE_EMPTY_FREQ_PCT_MAXIMUM']:
+                if out_q <= self._THRESHOLDS['_LEAF_OUTPUT_QUEUE_EMPTY_FREQ_PCT_MAXIMUM']:
                     queue_usage_analysis.append(self._format_leaf_node_suggestion(op_id, out_q))
             # This is device_queue op
             elif self.op_names[op_id] == "DeviceQueue" and in_op_id != self.op_id_not_exist:

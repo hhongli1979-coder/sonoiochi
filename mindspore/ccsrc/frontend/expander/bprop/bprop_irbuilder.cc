@@ -1,5 +1,5 @@
 /**
- * Copyright 2022-2023 Huawei Technologies Co., Ltd
+ * Copyright 2022-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,10 +19,12 @@
 #include <algorithm>
 #include <limits>
 #include <vector>
+
 #include "frontend/expander/bprop/common_utils.h"
-#include "include/common/expander/core/node.h"
-#include "include/common/utils/utils.h"
+#include "mindspore/ccsrc/include/utils/expander/node.h"
+#include "include/utils/utils.h"
 #include "ir/anf.h"
+#include "ir/scope.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/sequence_op_name.h"
 #include "infer/tensor_to_scalar.h"
@@ -33,14 +35,6 @@
 namespace mindspore {
 namespace expander {
 namespace bprop {
-NodePtrList BpropBuilder::Run(const NodePtrList &inputs, const mindspore::HashMap<std::string, ValuePtr> &attrs,
-                              const BpropHandle &handle, const std::string &instance_name) {
-  inputs_ptr_ = &inputs;
-  attrs_ptr_ = &attrs;
-  instance_name_ = instance_name;
-  return handle.func(this);
-}
-
 void PynativeCallback::DeprecatedFreeDeviceAddress(const mindspore::HashSet<size_t> &indices) const {
   auto &inputs = *GetInputs();
   for (auto idx : indices) {
@@ -75,7 +69,8 @@ void PynativeCallback::FreeInputDeviceAddress(const std::vector<size_t> &indices
 
 void PynativeCallback::FreeOutputDeviceAddress(const std::vector<size_t> &indices) const {
   auto output = GetOutput();
-  if (indices.empty() || (!(*output)->isa<ValueSequence>() && indices.size() == 1 && indices[0] == 0)) {
+  if (indices.empty() ||
+      (!(*output)->isa<ValueSequence>() && indices.size() == kOutputSize1 && indices[kIndex0] == kIndex0)) {
     MS_LOG(DEBUG) << "Clear device address for output of " << opname();
     FreeDeviceAddress(output);
     return;
@@ -125,6 +120,17 @@ class BroadcastGradientArgsShapeCalc : public ShapeCalcFunctor {
 };
 REG_FUNCTOR("ShapeCalc_BroadcastGradientArgs", BroadcastGradientArgsShapeCalc);
 
+BpropBuilder::BpropBuilder(const std::string &name, const ExpanderInferPtr &infer)
+    : Emitter(infer, std::make_shared<Scope>(std::string("Bprop/grad") + name)), name_(name) {}
+
+NodePtrList BpropBuilder::Run(const NodePtrList &inputs, const mindspore::HashMap<std::string, ValuePtr> &attrs,
+                              const BpropHandle &handle, const std::string &instance_name) {
+  inputs_ptr_ = &inputs;
+  attrs_ptr_ = &attrs;
+  instance_name_ = instance_name;
+  return handle.func(this);
+}
+
 NodePtrList BpropBuilder::BroadcastGradientArgs(const NodePtr &s0, const NodePtr &s1, size_t shift) {
   auto check_shp_valid_func = [shift](size_t, const ShapeVector &shape) -> bool {
     auto offset = std::min(shift, shape.size());
@@ -160,11 +166,7 @@ std::string BpropBuilder::GetTargetFromContext() const {
   return context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
 }
 
-bool BpropBuilder::IsGraphMode() const {
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  return (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode);
-}
+bool BpropBuilder::IsGraphMode() const { return IsJit(); }
 
 NodePtr BpropBuilder::TensorGetItem(const NodePtr &node, int64_t idx) {
   auto data_shape = GetShape(node);
@@ -324,6 +326,10 @@ NodePtr IrBuilder::EmitValue(const ValuePtr &value) {
   auto node = NewIrNode(NewValueNode(value));
   infer_->Infer(node);
   return node;
+}
+
+const BpropHandle *GetBpropIRBuilder(const std::string &name) {
+  return BpropIRBuilderFactory::Instance().GetBuilder(name);
 }
 }  // namespace bprop
 }  // namespace expander

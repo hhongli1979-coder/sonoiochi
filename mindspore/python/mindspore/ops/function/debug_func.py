@@ -24,12 +24,11 @@ from .._primitive_cache import _get_cache_prim
 
 
 def print_(*input_x):
-    """
+    r"""
     Outputs the inputs to stdout.
     The outputs are printed to screen by default.
     It can also be saved in a file by setting the parameter  `print_file_path` in `context`.
-    :func:`mindspore.parse_print` can be employed to reload the data.
-    For more information, please refer to :func:`mindspore.set_context` and :func:`mindspore.parse_print`.
+    For more information, please refer to :func:`mindspore.set_context`.
     In Ascend platform with graph mode, the environment variables `MS_DUMP_SLICE_SIZE` and `MS_DUMP_WAIT_TIME`
     can be set to solve operator execution failure when outputting big tensor or outputting tensor intensively.
 
@@ -40,7 +39,7 @@ def print_(*input_x):
         This function is used for debugging.
 
     Args:
-        input_x (Union[Tensor, bool, int, float, str, tuple, list]): The inputs of print_.
+        input_x (Union[Tensor, bool, int, float, str, tuple, list]): The inputs of print\_.
             Supports multiple inputs which are separated by ','.
 
     Returns:
@@ -124,6 +123,7 @@ def tensordump(file_name, tensor, mode='out'):
             --master_port=11450 --log_dir=msrun_log --join=True --cluster_time_out=300 tensordump_example.py
 
         >>> import os
+        >>> import time
         >>> import numpy as np
         >>> import mindspore
         >>> from mindspore import nn, context
@@ -150,18 +150,19 @@ def tensordump(file_name, tensor, mode='out'):
         >>> strategy1 = ((1, 2), (2, 1))
         >>> strategy2 = ((1, 2), (2, 1))
         >>> with no_init_parameters():
-        >>>     net = Net(strategy1, strategy2)
+        ...     net = Net(strategy1, strategy2)
         >>> x = mindspore.tensor(0.1 * mindspore.ops.randn(64, 64), mindspore.float32)
         >>> y = mindspore.tensor(0.1 * mindspore.ops.randn(64, 64), mindspore.float32)
         >>> b = mindspore.tensor(0.1 * mindspore.ops.randn(64, 64), mindspore.float32)
-        >>> parallel_net = Autoparallel(net, parallel_mode="semi_auto")
+        >>> parallel_net = AutoParallel(net, parallel_mode="semi_auto")
         >>> parallel_net.dataset_strategy(config="full_batch")
         >>> out = parallel_net(x, y, b)
         >>> print(f"out shape is: {out.shape}")
-        >>> # out shape is (64, 64)
+        out shape is (64, 64)
+        >>> time.sleep(0.5) # npy file is generated asynchronously, spend an interval time then load it.
         >>> matmul1_output_slice = np.load(f'rank_{rank_id}_mul1_mul2_float32_0.npy')      # load matmul1's output slice
         >>> print(f"matmul1_output_slice is loaded, shape is: {matmul1_output_slice.shape}")
-        >>> # matmul1_output_slice is loaded, shape is: (64, 64)
+        matmul1_output_slice is loaded, shape is: (64, 64)
     """
 
     if not isinstance(file_name, str):

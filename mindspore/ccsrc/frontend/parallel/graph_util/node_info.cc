@@ -25,7 +25,7 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "ir/param_info.h"
 #include "ir/meta_tensor.h"
-#include "include/common/utils/python_adapter.h"
+#include "include/utils/python_adapter.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/step_parallel_utils.h"
@@ -591,6 +591,7 @@ const AnfNodePtr RealInputNode(const CNodePtr cnode, size_t index) {
     MS_LOG_WITH_NODE(EXCEPTION, cnode) << "cnode inputs size: " << cnode->size() << " is less equal index: " << index;
   }
   auto input0 = cnode->input(index);
+  MS_EXCEPTION_IF_NULL(input0);
   if (!IsPrimitiveCNode(input0)) {
     return input0;
   }

@@ -17,13 +17,12 @@
 #include "mindspore/ops/kernel/cpu/pyboost/customize/non_zero.h"
 
 #include "ir/scalar.h"
-#include "plugin/device/cpu/kernel/cpu_kernel.h"
-#include "mindspore/ccsrc/pyboost/pyboost_utils.h"
-#include "runtime/hardware/device_context_manager.h"
-#include "runtime/device/device_address_utils.h"
-#include "mindspore/ccsrc/pyboost/op_runner.h"
-#include "mindspore/ccsrc/pyboost/customize/op_common.h"
-#include "runtime/pipeline/pipeline.h"
+#include "kernel/cpu/cpu_kernel.h"
+#include "mindspore/ccsrc/pynative/utils/pyboost/pyboost_utils.h"
+#include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "mindspore/ccsrc/pynative/utils/pyboost/op_runner.h"
+#include "mindspore/ccsrc/pynative/utils/pyboost/customize/op_common.h"
+#include "include/runtime/pipeline/pipeline.h"
 
 namespace mindspore {
 namespace kernel {

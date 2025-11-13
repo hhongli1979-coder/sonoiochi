@@ -386,99 +386,132 @@ bool SkipTensorRedistribution(const TensorLayout &from_layout, const TensorLayou
   return false;
 }
 
+void ReportRedistributionError(const std::string &name, const bool &is_generating_costs, const std::string &error_msg) {
+  if (is_generating_costs) {
+    MS_LOG(DEBUG) << "For " << name << error_msg;
+  } else {
+    MS_LOG(ERROR) << "For " << name << error_msg;
+  }
+}
+
+void ReshapeInfo::SkipReshapeRedistribution() {
+  MS_LOG(DEBUG) << "Skip reshape redistribution for " << cnode_->fullname_with_scope() << std::endl;
+  if (DstShapeIsConstant(cnode_->input(kIndex2))) {
+    ConstructOperator constructor;
+    replace_op_ = constructor.SkipRedisReshapeOP(output_layout_.slice_shape().array());
+    replace_op_info_.clear();
+    MS_LOG(INFO) << "skip reshape redistribution and reshape slice_shape is "
+                 << ShapeToString(output_layout_.slice_shape().array());
+  } else {
+    replace_op_.clear();
+    replace_op_info_.clear();
+    MS_LOG(WARNING) << name_ << ": dst shape is dynamic, and skip redistribution";
+    // need to modify the dst shape
+    ChangeDynamicDstShapeForSkipRedistribution(cnode_->input(kIndex2));
+  }
+}
+
+Status ReshapeInfo::SetReshapeRedistribution(bool *has_replaced) {
+  if (AccumulateShape(input_layout_.shard_strategy()) == 1 && AccumulateShape(output_layout_.shard_strategy()) == 1) {
+    // input and output have not shard
+    replace_op_.clear();
+    replace_op_info_.clear();
+    return SUCCESS;
+  }
+  auto reshape_input = this->cnode_->input(1);
+  MS_EXCEPTION_IF_CHECK_FAIL(reshape_input != nullptr,
+                             "input of Reshape " + this->cnode_->fullname_with_scope() + " is nullptr.");
+
+  RankList dev_list = stage_device_list();
+  TensorRedistributionPtr tensor_redistribution = this->CreateReshapeTensorRedistribution(!is_generating_costs_, true);
+  tensor_redistribution->SetPreAndNextCNode(reshape_input, this->cnode_);
+  Shape output_tensor_shape = this->output_layout_.tensor_shape().array();
+
+  bool is_multi_dynamic_reshape = std::count(output_tensor_shape.begin(), output_tensor_shape.end(), -1) > 1;
+  if (tensor_redistribution->Init(input_layout_, output_layout_, dev_list, is_multi_dynamic_reshape) == FAILED) {
+    ReportRedistributionError(name_, is_generating_costs_, ", tensor_redistribution init failed.");
+    return FAILED;
+  }
+  MS_LOG(DEBUG) << name_ << ": input " << input_layout_.ToString();
+  MS_LOG(DEBUG) << name_ << ": output " << output_layout_.ToString();
+  MS_LOG(DEBUG) << name_ << ": dev_list " << dev_list.size();
+  RedistributionOpListPtr redistribution_oplist_ptr;
+  if (is_multi_dynamic_reshape) {
+    MS_LOG(INFO) << this->name_
+                 << " has more than 1 dynamic axis. shape: " << this->cnode_->input(INDEX_TWO)->fullname_with_scope();
+    // If only one axis is sharded, and it's const axis, use past solution.
+    if (SpecialPatternInTransformer(this->input_layout_, this->output_layout_)) {
+      MS_LOG(INFO) << "Match special pattern in transformer.";
+      replace_op_.clear();
+      replace_op_info_.clear();
+      return SUCCESS;
+    }
+    if (SkipTensorRedistribution(this->input_layout_, this->output_layout_)) {
+      MS_LOG(WARNING) << "Skip tensor redistribution for " << this->cnode_->fullname_with_scope();
+      replace_op_.clear();
+      replace_op_info_.clear();
+      ChangeDynamicDstShapeForSkipRedistribution(cnode_->input(2));
+      return SUCCESS;
+    }
+    // use naive method. Do AllGather on each dim.
+    tensor_redistribution->set_original_reshape_shape(this->cnode_->input(INDEX_TWO));
+    redistribution_oplist_ptr = tensor_redistribution->InferTensorRedistributionOperatorListForMultiDynamicReshape();
+  } else {
+    tensor_redistribution->set_original_reshape_shape(nullptr);
+    redistribution_oplist_ptr = tensor_redistribution->InferTensorRedistributionOperatorList();
+  }
+  if (!is_generating_costs_ && !is_multi_dynamic_reshape && !tensor_redistribution->IsAssembledStaticShape()) {
+    redistribution_oplist_ptr = TensorTransform::GetInstance()->OptimizeTensorRedistributionOperatorList(
+      redistribution_oplist_ptr, tensor_redistribution->input_shape());
+  }
+  if (redistribution_oplist_ptr == nullptr) {
+    ReportRedistributionError(name_, is_generating_costs_, ", InferTensorRedistribution failed.");
+    return FAILED;
+  }
+  if (!redistribution_oplist_ptr->first.empty() && tensor_redistribution->original_reshape_shape() == nullptr &&
+      tensor_redistribution->IsAssembledStaticShape()) {
+    auto func_graph = this->cnode_->func_graph();
+    tensor_redistribution->CreateAssembledDynamicMapping(this->cnode_, reshape_input, func_graph, INDEX_ONE);
+  }
+  replace_op_ = redistribution_oplist_ptr->first;
+  replace_op_info_ = redistribution_oplist_ptr->second;
+  *has_replaced = true;
+  return SUCCESS;
+}
+
 Status ReshapeInfo::ComputeReplaceOp() {
   MS_LOG(INFO) << "Infer reshape redistribution for " << this->cnode_->fullname_with_scope() << "." << std::endl
                << "input_layout_: " << this->input_layout_.ToString() << std::endl
                << "output_layout_: " << this->output_layout_.ToString();
   if (is_skip_) {
-    MS_LOG(DEBUG) << "Skip reshape redistribution for " << cnode_->fullname_with_scope() << std::endl;
-    if (DstShapeIsConstant(cnode_->input(2))) {
-      ConstructOperator constructor;
-      replace_op_ = constructor.SkipRedisReshapeOP(output_layout_.slice_shape().array());
-      replace_op_info_.clear();
-      MS_LOG(INFO) << "skip reshape redistribution and reshape slice_shape is "
-                   << ShapeToString(output_layout_.slice_shape().array());
-    } else {
-      replace_op_.clear();
-      replace_op_info_.clear();
-      MS_LOG(WARNING) << name_ << ": dst shape is dynamic, and skip redistribution";
-      // need to modify the dst shape
-      ChangeDynamicDstShapeForSkipRedistribution(cnode_->input(2));
-    }
+    SkipReshapeRedistribution();
   } else {
-    if (AccumulateShape(input_layout_.shard_strategy()) == 1 && AccumulateShape(output_layout_.shard_strategy()) == 1) {
-      // input and output have not shard
-      replace_op_.clear();
-      replace_op_info_.clear();
-      return SUCCESS;
+    bool has_replaced = false;
+    auto replaced_result = SetReshapeRedistribution(&has_replaced);
+    if (!has_replaced) {
+      return replaced_result;
     }
-    auto reshape_input = this->cnode_->input(1);
-    MS_EXCEPTION_IF_CHECK_FAIL(reshape_input != nullptr,
-                               "input of Reshape " + this->cnode_->fullname_with_scope() + " is nullptr.");
-
-    RankList dev_list = stage_device_list();
-    TensorRedistributionPtr tensor_redistribution =
-      this->CreateReshapeTensorRedistribution(!is_generating_costs_, true);
-    tensor_redistribution->SetPreAndNextCNode(reshape_input, this->cnode_);
-    Shape output_tensor_shape = this->output_layout_.tensor_shape().array();
-
-    bool is_multi_dynamic_reshape = std::count(output_tensor_shape.begin(), output_tensor_shape.end(), -1) > 1;
-    if (tensor_redistribution->Init(input_layout_, output_layout_, dev_list, is_multi_dynamic_reshape) == FAILED) {
-      if (is_generating_costs_) {
-        MS_LOG(DEBUG) << name_ << ": tensor_redistribution init failed.";
-      } else {
-        MS_LOG(ERROR) << name_ << ": tensor_redistribution init failed.";
-      }
-      return FAILED;
-    }
-    MS_LOG(DEBUG) << name_ << ": input " << input_layout_.ToString();
-    MS_LOG(DEBUG) << name_ << ": output " << output_layout_.ToString();
-    MS_LOG(DEBUG) << name_ << ": dev_list " << dev_list.size();
-    RedistributionOpListPtr redistribution_oplist_ptr;
-    if (is_multi_dynamic_reshape) {
-      MS_LOG(INFO) << this->name_
-                   << " has more than 1 dynamic axis. shape: " << this->cnode_->input(INDEX_TWO)->fullname_with_scope();
-      // If only one axis is sharded, and it's const axis, use past solution.
-      if (SpecialPatternInTransformer(this->input_layout_, this->output_layout_)) {
-        MS_LOG(INFO) << "Match special pattern in transformer.";
-        replace_op_.clear();
-        replace_op_info_.clear();
-        return SUCCESS;
-      }
-      if (SkipTensorRedistribution(this->input_layout_, this->output_layout_)) {
-        MS_LOG(WARNING) << "Skip tensor redistribution for " << this->cnode_->fullname_with_scope();
-        replace_op_.clear();
-        replace_op_info_.clear();
-        ChangeDynamicDstShapeForSkipRedistribution(cnode_->input(2));
-        return SUCCESS;
-      }
-      // use naive method. Do AllGather on each dim.
-      tensor_redistribution->set_original_reshape_shape(this->cnode_->input(INDEX_TWO));
-      redistribution_oplist_ptr = tensor_redistribution->InferTensorRedistributionOperatorListForMultiDynamicReshape();
-    } else {
-      tensor_redistribution->set_original_reshape_shape(nullptr);
-      redistribution_oplist_ptr = tensor_redistribution->InferTensorRedistributionOperatorList();
-    }
-    if (!is_generating_costs_ && !is_multi_dynamic_reshape && !tensor_redistribution->IsAssembledStaticShape()) {
-      redistribution_oplist_ptr = TensorTransform::GetInstance()->OptimizeTensorRedistributionOperatorList(
-        redistribution_oplist_ptr, tensor_redistribution->input_shape());
-    }
-    if (redistribution_oplist_ptr == nullptr) {
-      if (is_generating_costs_) {
-        MS_LOG(DEBUG) << name_ << "InferTensorRedistribution failed.";
-      } else {
-        MS_LOG(ERROR) << name_ << "InferTensorRedistribution failed.";
-      }
-      return FAILED;
-    }
-    if (!redistribution_oplist_ptr->first.empty() && tensor_redistribution->original_reshape_shape() == nullptr &&
-        tensor_redistribution->IsAssembledStaticShape()) {
-      auto func_graph = this->cnode_->func_graph();
-      tensor_redistribution->CreateAssembledDynamicMapping(this->cnode_, reshape_input, func_graph, INDEX_ONE);
-    }
-    replace_op_ = redistribution_oplist_ptr->first;
-    replace_op_info_ = redistribution_oplist_ptr->second;
   }
+
+  if (!replace_op_.empty() && replace_op_.front().first != RESHAPE) {
+    // In the Reshape->Reshape scenario, the shapes of in_shape and in_layout may be different, causing problems with
+    // rearrangement. If in_shape != in_layout.shape, need insert reshape op at the beginning of redistribute op list.
+    auto in_shape = inputs_shape_.at(kIndex0);
+    auto in_layout_shape = input_layout_.tensor_shape_origin().array();
+    if (in_shape != in_layout_shape) {
+      auto in_layout_slice_shape = input_layout_.slice_shape().array();
+      ValuePtr param_value = MakeValue(in_layout_slice_shape);
+      Attr param = std::make_pair(SHAPE, param_value);
+      OperatorParams params = {std::make_pair(param, 2)};
+      OperatorAttrs attrs;
+      OperatorArgs args = std::make_pair(attrs, params);
+      replace_op_.insert(replace_op_.begin(), std::make_pair(RESHAPE, args));
+      replace_op_info_.insert(replace_op_info_.begin(), std::pair<bool, uint64_t>{false, 0});
+      MS_LOG(DEBUG) << name_ << "Input shape(" << in_shape << ") is not equal to in_layout_shape(" << in_layout_shape
+                    << "). Insert reshape op at the beginning of transform operator list.";
+    }
+  }
+
   MS_LOG(DEBUG) << name_ << ": replace op size = " << replace_op_.size();
   if (replace_op_.size() == 1 && replace_op_.front().first == RESHAPE) {
     ChangeDstShape();

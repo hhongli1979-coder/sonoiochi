@@ -31,7 +31,6 @@
 #include "abstract/param_validator.h"
 #include "ir/dtype/tensor_type.h"
 #include "ir/dtype/type.h"
-#include "ir/named.h"
 #include "ir/primitive.h"
 #include "ir/scalar.h"
 #include "ir/tensor.h"
@@ -644,12 +643,6 @@ BaseShapePtr PadInferShapeBase(const PrimitivePtr &primitive, const std::vector<
   }
 
   auto out_shape = SetPadShape(x_shape, paddings);
-  auto ms_context = MsContext::GetInstance();
-  constexpr auto kSize4 = 4;
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if ((ms_context->ascend_soc_version() == kAscendVersion910) && paddings.size() == kSize4) {
-    BlockInvalid(primitive, input_args, out_shape->GetShapeVector());
-  }
   return out_shape;
 }
 
@@ -1059,6 +1052,16 @@ int ConvertReductionForAclnn(Reduction reduction) {
   return iter->second;
 }
 
+const char *ConvertReductionStrForAclnn(int64_t reduction) {
+  static const std::unordered_map<int64_t, const char *> reduction_map = {{0, "sum"}, {1, "mean"}, {2, "none"}};
+
+  auto iter = reduction_map.find(reduction);
+  if (iter == reduction_map.end()) {
+    throw std::runtime_error("For ConvertReductionForAclnn, the value of reduction must be 'sum', 'mean' or 'none'.");
+  }
+  return iter->second;
+}
+
 size_t CalOutputSize(const std::vector<int64_t> &output_shape, const size_t &type_size) {
   size_t output_size = 1;
   for (const int64_t &size_value : output_shape) {
@@ -1097,25 +1100,6 @@ ValueTuplePtr ConvertShapeVectorToValueTuple(const ShapeVector &shape_vector) {
   std::transform(shape_vector.begin(), shape_vector.end(), std::back_inserter(shape_out_vector),
                  [](int64_t x) { return MakeValue(x); });
   return std::make_shared<ValueTuple>(std::move(shape_out_vector));
-}
-
-int64_t GetCacheCapaticy() {
-  static bool has_init = false;
-  static int64_t cache_capaticy = 0;
-  if (has_init) {
-    return cache_capaticy;
-  }
-  std::string capaticy_type = common::GetRuntimeConfigValue(common::kRuntimeAclnnCache);
-  std::string capaticy_from_user = common::GetRuntimeConfigValue(common::kRuntimeAclnnCacheQueueLength);
-  if (capaticy_type == "global") {
-    cache_capaticy = 0;
-  } else if (!capaticy_from_user.empty()) {
-    cache_capaticy = std::stoll(capaticy_from_user);
-  } else {
-    cache_capaticy = -1;
-  }
-  has_init = true;
-  return cache_capaticy;
 }
 
 static const std::map<size_t, TypeId> scalar_tensor_convert_map = {

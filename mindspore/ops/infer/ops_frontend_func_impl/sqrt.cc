@@ -17,6 +17,7 @@
 #include <complex>
 #include <map>
 #include <memory>
+#include "ir/tensor_new.h"
 #include "ops/ops_frontend_func_impl.h"
 #include "ops_utils/op_utils.h"
 #include "ops/ops_func_impl/simple_infer.h"
@@ -29,10 +30,10 @@ namespace mindspore {
 namespace ops {
 namespace {
 template <typename T>
-void ImpleSqrt(void *origin, void *target, size_t size) {
+void ImpleSqrt(const void *origin, void *target, size_t size) {
   MS_EXCEPTION_IF_NULL(origin);
   MS_EXCEPTION_IF_NULL(target);
-  auto origin_data = static_cast<T *>(origin);
+  auto origin_data = static_cast<const T *>(origin);
   auto target_data = static_cast<T *>(target);
   for (size_t i = 0; i < size; ++i) {
     target_data[i] = static_cast<T>(sqrt(static_cast<double>(origin_data[i])));
@@ -40,10 +41,10 @@ void ImpleSqrt(void *origin, void *target, size_t size) {
 }
 
 template <typename T>
-void ImpleComplexSqrt(void *origin, void *target, size_t size) {
+void ImpleComplexSqrt(const void *origin, void *target, size_t size) {
   MS_EXCEPTION_IF_NULL(origin);
   MS_EXCEPTION_IF_NULL(target);
-  auto origin_data = static_cast<T *>(origin);
+  auto origin_data = static_cast<const T *>(origin);
   auto target_data = static_cast<T *>(target);
   for (size_t i = 0; i < size; ++i) {
     target_data[i] = static_cast<T>(sqrt(origin_data[i]));
@@ -51,10 +52,10 @@ void ImpleComplexSqrt(void *origin, void *target, size_t size) {
 }
 
 template <typename T>
-void ImpleSqrtInteger(void *origin, void *target, size_t size) {
+void ImpleSqrtInteger(const void *origin, void *target, size_t size) {
   MS_EXCEPTION_IF_NULL(origin);
   MS_EXCEPTION_IF_NULL(target);
-  auto origin_data = static_cast<T *>(origin);
+  auto origin_data = static_cast<const T *>(origin);
   auto target_data = static_cast<float *>(target);
   for (size_t i = 0; i < size; ++i) {
     target_data[i] = static_cast<float>(sqrt(static_cast<double>(origin_data[i])));
@@ -71,7 +72,7 @@ TypeId GetOutputTypeId(const TypeId &input_type_id) {
 }
 }  // namespace
 
-using SqrtHandler = std::function<void(void *origin, void *target, size_t size)>;
+using SqrtHandler = std::function<void(const void *origin, void *target, size_t size)>;
 std::map<TypeId, SqrtHandler> sqrt_impl_list = {{kNumberTypeBool, ImpleSqrtInteger<bool>},
                                                 {kNumberTypeInt8, ImpleSqrtInteger<int8_t>},
                                                 {kNumberTypeInt16, ImpleSqrtInteger<int16_t>},
@@ -105,7 +106,8 @@ class OPS_API SqrtFrontendFuncImpl : public OpFrontendFuncImpl {
     }
     auto type_id = x_tensor->data_type();
     auto data_size = x_tensor->DataSize();
-    auto result_tensor = std::make_shared<tensor::Tensor>(GetOutputTypeId(type_id), x_shape);  // same shape and dtype
+    auto result_tensor =
+      tensor::from_spec(GetOutputTypeId(type_id), x_shape, device::DeviceType::kCPU);  // same shape and dtype
     MS_EXCEPTION_IF_NULL(result_tensor);
     auto iter = sqrt_impl_list.find(type_id);
     if (iter == sqrt_impl_list.end()) {
@@ -113,7 +115,8 @@ class OPS_API SqrtFrontendFuncImpl : public OpFrontendFuncImpl {
                     << ", the type is not supported.";
       return nullptr;
     }
-    iter->second(x_tensor->data_c(), result_tensor->data_c(), data_size);
+    auto x_tensor_cpu = x_tensor->cpu();
+    iter->second(x_tensor_cpu->data_c(), result_tensor->data_c(), data_size);
     return result_tensor;
   }
 };

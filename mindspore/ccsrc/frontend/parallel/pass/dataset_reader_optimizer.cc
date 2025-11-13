@@ -27,8 +27,8 @@
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "frontend/parallel/step_parallel_utils.h"
-#include "include/common/utils/utils.h"
-#include "utils/hash_set.h"
+#include "include/utils/utils.h"
+#include "ir/graph_utils.h"
 #include "utils/tensor_construct_utils.h"
 #include "frontend/parallel/pass/overlap_opt_shard_in_pipeline.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
@@ -38,7 +38,8 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_v.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
+#include "ir/func_graph_flag.h"
 
 namespace mindspore {
 namespace parallel {
@@ -136,7 +137,9 @@ RankList DatasetReaderOptimizer::InferReapteDataRankThroughDataStrategy(const St
     return rank_list;
   }
   auto cnode = virtual_dataset_->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+  MS_EXCEPTION_IF_NULL(prim);
   uint64_t repeat_dim = 0;
   DeviceMatrix device_matrix;
   if (prim->HasAttr(REPEAT_DIM_DIRECT) && GetValue<std::string>(prim->GetAttr(REPEAT_DIM_DIRECT)) == RIGHT) {
@@ -234,8 +237,10 @@ AnfNodePtr DatasetReaderOptimizer::FindDatasetParameter(const AnfNodePtr &node, 
     auto cur_node_users = node_users_map.at(cur_node);
     for (const auto &node_pair : cur_node_users) {
       auto user_node = node_pair.first->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(user_node);
       if (IsValueNode<FuncGraph>(user_node->input(0))) {
         auto fg = GetValueNode<FuncGraphPtr>(user_node->input(0));
+        MS_EXCEPTION_IF_NULL(fg);
         if (fg->has_flag(FUNC_GRAPH_FLAG_CELL_REUSE)) {
           auto fg_params = fg->parameters();
           return fg_params.at(node_pair.second - 1);
@@ -265,8 +270,10 @@ void DatasetReaderOptimizer::FindAllStageIdUsedDataParameter(const AnfNodePtr &n
     auto cur_node_users = node_users_map.at(cur_node);
     for (const auto &node_pair : cur_node_users) {
       auto user_node = node_pair.first->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(user_node);
       if (IsValueNode<FuncGraph>(user_node->input(0))) {
         auto fg = GetValueNode<FuncGraphPtr>(user_node->input(0));
+        MS_EXCEPTION_IF_NULL(fg);
         auto stage = fg->stage();
         if (stage != -1) {
           data_used_stage->insert(stage);
@@ -329,9 +336,14 @@ void DatasetReaderOptimizer::InsertBroadcast(const RankList &rank_list) {
     return;
   }
   auto prim = GetCNodePrimitive(broadcast);
+  MS_EXCEPTION_IF_NULL(prim);
   prim->set_attr(ROOT_RANK, MakeValue(BROADCAST_ROOT_RANK));
   prim->set_attr(GROUP, MakeValue(data_repeat_group.name()));
   prim->set_attr(DATASET_BROADCAST, MakeValue(True));
+  prim->set_attr(GRAPH_FLAG_SIDE_EFFECT_MEM, MakeValue<bool>(True));
+  // Broadcast's first input will be inplace updated.
+  // Because primitive created from C++ prim does not have extra signature info, we need to set rw_write manually.
+  prim->set_rw_write_input_indexes({kIndex0});
 
   broadcast->AddAttr(kDatasetBroadcast, MakeValue<bool>(true));
   depend->AddAttr(kDatasetBroadcast, MakeValue<bool>(true));
@@ -549,7 +561,9 @@ void ControlOptShardCommAndDataBroadcastOrder(const FuncGraphPtr &graph) {
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
     auto prim = GetCNodePrimitive(cnode);
+    MS_EXCEPTION_IF_NULL(prim);
     if (!prim->HasAttr(DATASET_BROADCAST)) {
       continue;
     }
@@ -635,7 +649,9 @@ void ControlPipelineCommAndDataBroadcastOrder(const FuncGraphPtr &graph) {
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
     auto prim = GetCNodePrimitive(cnode);
+    MS_EXCEPTION_IF_NULL(prim);
     if (!prim->HasAttr(DATASET_BROADCAST)) {
       continue;
     }

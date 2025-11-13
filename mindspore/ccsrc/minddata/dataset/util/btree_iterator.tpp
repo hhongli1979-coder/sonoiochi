@@ -15,8 +15,7 @@
 #ifndef DATASET_UTIL_BTREE_ITERATOR_H_
 #define DATASET_UTIL_BTREE_ITERATOR_H_
 
-#include "./securec.h"
-#include "minddata/dataset/util/log_adapter.h"
+#include "include/securec.h"
 #include "btree.h"
 
 namespace mindspore {

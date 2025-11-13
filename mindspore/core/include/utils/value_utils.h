@@ -26,6 +26,7 @@
 
 #include "ir/anf.h"
 #include "ir/value.h"
+#include "ir/tensor.h"
 #include "abstract/abstract_value.h"
 #include "mindapi/base/macros.h"
 
@@ -118,6 +119,10 @@ MS_CORE_API std::optional<ArrayValue<T>> GetArrayValue(const ValuePtr &value);
 template <typename T>
 MS_CORE_API std::optional<T> GetScalarValue(const ValuePtr &value);
 
+// ABI-safe interfaces: get scalar value through pointer (avoids cross-module std::optional issues)
+template <typename T>
+MS_CORE_API bool GetScalarValuePtr(const ValuePtr &value, T *out_value);
+
 // Get the scalar/std::string value with check
 template <typename T, typename std::enable_if<std::is_scalar<std::decay_t<T>>::value ||
                                               std::is_same_v<std::decay_t<T>, std::string>>::type * = nullptr>
@@ -161,5 +166,10 @@ inline bool IsValueKnown(const abstract::AbstractBasePtr &abs) {
   MS_EXCEPTION_IF_NULL(abs);
   return IsValueKnown(abs->GetValue());
 }
+
+template <typename T>
+MS_CORE_API T TensorItem(const tensor::TensorPtr &tensor);
+
+MS_CORE_API std::optional<int64_t> FetchTensorIntValue(const tensor::TensorPtr &tensor);
 }  //  namespace mindspore
 #endif  //  MINDSPORE_CORE_UTILS_VALUE_UTILS_H

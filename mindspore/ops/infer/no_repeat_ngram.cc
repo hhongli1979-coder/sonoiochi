@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,9 +30,7 @@
 #include "base/base.h"
 #include "ir/anf.h"
 #include "ir/dtype/number.h"
-#include "ir/primitive.h"
 #include "mindapi/base/shape_vector.h"
-#include "mindapi/base/shared_ptr.h"
 #include "mindapi/ir/value.h"
 #include "mindapi/helper.h"
 #include "mindspore/ops/op_def/array_ops.h"
@@ -110,7 +108,6 @@ TypePtr NoRepeatNGramInferType(const PrimitivePtr &prim, const std::vector<Abstr
 
 void NoRepeatNGram::set_ngram(const int64_t ngram) { (void)this->AddAttr(kNgramSize, api::MakeValue(ngram)); }
 /// \brief Get ngram.
-///
 /// \return ngram.
 int64_t NoRepeatNGram::get_ngram() const { return GetValue<int64_t>(GetAttr(kNgramSize)); }
 

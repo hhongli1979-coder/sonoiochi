@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "ir/tensor_new.h"
 #include "ir/visitor.h"
 #include "ir/func_graph.h"
 #include "utils/shape_utils.h"
@@ -509,9 +510,10 @@ class PConstant : public PBase<PConstant<T> > {
       return false;
     }
     auto tensor_ptr = dyn_cast<tensor::Tensor>(value);
+    auto tensor_cpu = tensor_ptr->cpu();
     TypeId tensor_type = tensor_ptr->Dtype()->type_id();
     if ((tensor_type == TypeId::kNumberTypeFloat32) || (tensor_type == TypeId::kNumberTypeFloat)) {
-      float *data2 = static_cast<float *>(tensor_ptr->data_c());
+      float *data2 = static_cast<float *>(tensor_cpu->data_c());
       auto threshold = FLT_MIN;
       for (size_t i = 0; i < tensor_ptr->DataSize(); i++) {
         if (fabs(data2[i] - check_value_) > threshold) {
@@ -520,7 +522,7 @@ class PConstant : public PBase<PConstant<T> > {
       }
       return true;
     } else if (tensor_type == TypeId::kNumberTypeFloat64) {
-      double *data2 = static_cast<double *>(tensor_ptr->data_c());
+      double *data2 = static_cast<double *>(tensor_cpu->data_c());
       auto threshold = DBL_MIN;
       for (size_t i = 0; i < tensor_ptr->DataSize(); i++) {
         if (fabs(data2[i] - check_value_) > threshold) {
@@ -529,7 +531,7 @@ class PConstant : public PBase<PConstant<T> > {
       }
       return true;
     } else if ((tensor_type == TypeId::kNumberTypeInt32) || (tensor_type == TypeId::kNumberTypeInt)) {
-      int *data2 = static_cast<int *>(tensor_ptr->data_c());
+      int *data2 = static_cast<int *>(tensor_cpu->data_c());
       for (size_t i = 0; i < tensor_ptr->DataSize(); i++) {
         if (data2[i] != check_value_) {
           return false;
@@ -552,19 +554,6 @@ class PConstant : public PBase<PConstant<T> > {
     return IsTensorConstant(value);
   }
 
-  void *GetPointerToTensorData(const AnfNodePtr &node) const {
-    if (!node->isa<ValueNode>()) {
-      return nullptr;
-    }
-    auto value = node->cast<ValueNodePtr>()->value();
-    if (!value->isa<tensor::Tensor>()) {
-      return nullptr;
-    }
-
-    tensor::TensorPtr tensor_ptr = dyn_cast<tensor::Tensor>(value);
-    return tensor_ptr->data_c();
-  }
-
   // Make a new tensor (when possible) with the same shape as of `node`
   // If x is nullptr then fill new tensor will "0"
   // If x is a tensor with empty shape then fill new tensor with the single value of x
@@ -578,7 +567,7 @@ class PConstant : public PBase<PConstant<T> > {
     TypePtr tensor_type_ptr = tensor_abstract->element()->BuildType();
     ShapeVector tensor_shape = tensor_abstract->shape()->shape();
     if (x == nullptr) {
-      auto new_tensor_ptr = std::make_shared<tensor::Tensor>(tensor_type_ptr->type_id(), tensor_shape);
+      auto new_tensor_ptr = tensor::from_spec(tensor_type_ptr->type_id(), tensor_shape, device::DeviceType::kCPU);
       char *data = static_cast<char *>(new_tensor_ptr->data_c());
       if (memset_s(data, new_tensor_ptr->Size(), 0, new_tensor_ptr->Size()) != EOK) {
         return nullptr;
@@ -607,13 +596,14 @@ class PConstant : public PBase<PConstant<T> > {
     if (!x_value->isa<tensor::Tensor>()) {
       return nullptr;
     }
-    auto new_tensor_ptr = std::make_shared<tensor::Tensor>(tensor_type_ptr->type_id(), tensor_shape);
+    auto new_tensor_ptr = tensor::from_spec(tensor_type_ptr->type_id(), tensor_shape, device::DeviceType::kCPU);
     auto x_tensor_ptr = dyn_cast<tensor::Tensor>(x_value);
     if ((x_tensor_ptr->DataSize() > 1) && (x_tensor_ptr->DataSize() != new_tensor_ptr->DataSize())) {
       return nullptr;
     }
     int ret = 0;
-    char *source_data = static_cast<char *>(GetPointerToTensorData(x));
+    auto tensor_cpu = x_tensor_ptr->cpu();
+    char *source_data = static_cast<char *>(tensor_cpu->data_c());
     MS_EXCEPTION_IF_NULL(source_data);
     if (x_tensor_ptr->DataSize() == 1) {
       auto tensor_type_byte = GetTypeByte(tensor_type_ptr);
@@ -648,7 +638,7 @@ class PConstant : public PBase<PConstant<T> > {
     TypePtr tensor_type_ptr = tensor_abstract->element()->BuildType();
     ShapeVector tensor_shape = tensor_abstract->shape()->shape();
 
-    auto new_tensor_ptr = std::make_shared<tensor::Tensor>(tensor_type_ptr->type_id(), tensor_shape);
+    auto new_tensor_ptr = tensor::from_spec(tensor_type_ptr->type_id(), tensor_shape, device::DeviceType::kCPU);
     size_t mem_size = GetTypeByte(tensor_type_ptr) * LongToSize(new_tensor_ptr->ElementsNum());
     char *data = reinterpret_cast<char *>(new_tensor_ptr->data_c());
 
@@ -742,6 +732,8 @@ class PConstant : public PBase<PConstant<T> > {
     if (tensor_ptr_1 == nullptr || tensor_ptr_2 == nullptr || node_3->abstract() == nullptr) {
       return nullptr;
     }
+    auto tensor1_cpu = tensor_ptr_1->cpu();
+    auto tensor2_cpu = tensor_ptr_2->cpu();
     tensor::TensorPtr new_tensor_ptr = GetNewTensor(vnode_1, vnode_2, node_3);
     if (new_tensor_ptr == nullptr) {
       return nullptr;
@@ -755,20 +747,20 @@ class PConstant : public PBase<PConstant<T> > {
     void *data_out = nullptr;
     if ((new_tensor_ptr->data_type() == TypeId::kNumberTypeFloat32) ||
         (new_tensor_ptr->data_type() == TypeId::kNumberTypeFloat)) {
-      CalcByOperator<float>(tensor_ptr_1->data_c(), SizeToInt(tensor_ptr_1->DataSize()), tensor_ptr_2->data_c(),
+      CalcByOperator<float>(tensor1_cpu->data_c(), SizeToInt(tensor_ptr_1->DataSize()), tensor2_cpu->data_c(),
                             SizeToInt(tensor_ptr_2->DataSize()), &data_out, data_out_size, bin_operator);
       ret = memcpy_s(data, mem_size, data_out, mem_size);
       delete[] static_cast<float *>(data_out);
     } else {
       if (new_tensor_ptr->data_type() == TypeId::kNumberTypeFloat64) {
-        CalcByOperator<double>(tensor_ptr_1->data_c(), SizeToInt(tensor_ptr_1->DataSize()), tensor_ptr_2->data_c(),
+        CalcByOperator<double>(tensor1_cpu->data_c(), SizeToInt(tensor_ptr_1->DataSize()), tensor2_cpu->data_c(),
                                SizeToInt(tensor_ptr_2->DataSize()), &data_out, data_out_size, bin_operator);
         ret = memcpy_s(data, mem_size, data_out, mem_size);
         delete[] static_cast<double *>(data_out);
       } else {
         if ((new_tensor_ptr->data_type() == TypeId::kNumberTypeInt32) ||
             (new_tensor_ptr->data_type() == TypeId::kNumberTypeInt)) {
-          CalcByOperator<int>(tensor_ptr_1->data_c(), SizeToInt(tensor_ptr_1->DataSize()), tensor_ptr_2->data_c(),
+          CalcByOperator<int>(tensor1_cpu->data_c(), SizeToInt(tensor_ptr_1->DataSize()), tensor2_cpu->data_c(),
                               SizeToInt(tensor_ptr_2->DataSize()), &data_out, data_out_size, bin_operator);
           ret = memcpy_s(data, mem_size, data_out, mem_size);
           delete[] static_cast<int *>(data_out);
@@ -805,8 +797,14 @@ class PConstant : public PBase<PConstant<T> > {
     auto value_2 = GetValueNode(vnode_2);
     auto tensor_ptr_1 = dyn_cast<tensor::Tensor>(value_1);
     auto tensor_ptr_2 = dyn_cast<tensor::Tensor>(value_2);
-    auto tensor_1_abstract = vnode_1->abstract()->cast<abstract::AbstractTensorPtr>();
-    auto tensor_2_abstract = vnode_2->abstract()->cast<abstract::AbstractTensorPtr>();
+    auto vnode_1_abs = vnode_1->abstract();
+    auto vnode_2_abs = vnode_2->abstract();
+    MS_EXCEPTION_IF_NULL(vnode_1_abs);
+    MS_EXCEPTION_IF_NULL(vnode_2_abs);
+    auto tensor_1_abstract = vnode_1_abs->cast<abstract::AbstractTensorPtr>();
+    auto tensor_2_abstract = vnode_2_abs->cast<abstract::AbstractTensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor_1_abstract);
+    MS_EXCEPTION_IF_NULL(tensor_2_abstract);
 
     TypePtr tensor_1_type_ptr = tensor_1_abstract->element()->BuildType();
     TypePtr tensor_2_type_ptr = tensor_2_abstract->element()->BuildType();
@@ -815,7 +813,7 @@ class PConstant : public PBase<PConstant<T> > {
       // If two constant nodes have the same shape, then create a new one with this shape
       auto tensor_out_shape = tensor_1_abstract->shape()->shape();
 
-      return std::make_shared<tensor::Tensor>(tensor_1_type_ptr->type_id(), tensor_out_shape);
+      return tensor::from_spec(tensor_1_type_ptr->type_id(), tensor_out_shape, device::DeviceType::kCPU);
     } else {
       // If two constant nodes have different shapes, then create a new one node with the shape of the 3rd node
       auto tensor_3_abstract = node_3->abstract()->cast<abstract::AbstractTensorPtr>();
@@ -838,7 +836,7 @@ class PConstant : public PBase<PConstant<T> > {
       if ((tensor_ptr_2->DataSize() > 1) && (tensor_ptr_2->DataSize() != data_out_size)) {
         return nullptr;
       }
-      return std::make_shared<tensor::Tensor>(tensor_3_type_ptr->type_id(), tensor_out_shape);
+      return tensor::from_spec(tensor_3_type_ptr->type_id(), tensor_out_shape, device::DeviceType::kCPU);
     }
   }
 };

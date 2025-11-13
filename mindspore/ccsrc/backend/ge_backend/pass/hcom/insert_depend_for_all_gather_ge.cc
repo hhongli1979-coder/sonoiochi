@@ -22,10 +22,11 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/other_ops.h"
-#include "include/common/utils/utils.h"
+#include "include/utils/utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
-#include "include/common/utils/parallel_context.h"
+#include "include/utils/anfalgo.h"
+#include "include/utils/parallel_context.h"
+#include "ir/graph_utils.h"
 #include "utils/ms_context.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
@@ -207,7 +208,7 @@ bool InsertDependForAllGatherGe::Run(const FuncGraphPtr &graph) {
     return false;
   }
 
-  std::vector<AnfNodePtr> node_list = TopoSort(graph->get_return());
+  const std::vector<AnfNodePtr> node_list = TopoSort(graph->get_return());
   std::vector<CNodePtr> allgather_with_output_order;
   std::unordered_map<CNodePtr, CNodePtr> allgather_output_another_input;
   for (auto &node : node_list) {

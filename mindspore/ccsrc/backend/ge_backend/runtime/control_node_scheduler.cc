@@ -21,7 +21,7 @@
 #include "backend/ge_backend/runtime/scheduler_helper.h"
 #include "backend/ge_backend/runtime/actor/actor_dump.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_n.h"
-#include "runtime/device/res_manager/hal_res_manager.h"
+#include "ir/func_graph_flag.h"
 
 namespace mindspore {
 namespace ge_backend {
@@ -196,9 +196,6 @@ void ControlNodeScheduler::BuildDataSourceActorForControlNode(
     MS_EXCEPTION_IF_NULL(ms_context);
     auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
     const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-    device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
-    auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
-    MS_EXCEPTION_IF_NULL(res_manager);
 
     MS_EXCEPTION_IF_NULL(node_with_index.first);
     MS_LOG(DEBUG) << "Control node parameter front node:" << parameter_with_index.first->DebugString()
@@ -220,7 +217,7 @@ void ControlNodeScheduler::BuildDataSourceActorForControlNode(
       MS_EXCEPTION_IF_NULL(sub_abstract);
       const auto &kernel_tensor = AnfAlgo::CreateKernelTensor(
         sub_abstract->BuildShape(), sub_abstract->BuildType(), nullptr, nullptr, device_address->GetSize(),
-        device_address->format(), device_address->type_id(), device_address->host_shape(), device_name, device_id);
+        device_address->format(), device_address->type_id(), device_address->GetShapeVector(), device_name, device_id);
       MS_EXCEPTION_IF_NULL(kernel_tensor);
       kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(parameter_with_index.first));
 
@@ -2088,7 +2085,7 @@ void GetInputNameForControlActor(AbstractActor *const actor, std::map<size_t, In
   }
   for (const auto &pair : control_actor->local_kernel_tensors()) {
     MS_EXCEPTION_IF_NULL(pair.second.second);
-    std::string name = pair.second.second->DebugString(0);
+    std::string name = pair.second.second->DebugString(AnfNode::DebugStringLevel::kLevel0);
     if (pair.second.second->isa<ValueNode>()) {
       name = GetValueNodeName(pair.second.second->cast<ValueNodePtr>());
     }
@@ -2139,7 +2136,8 @@ std::map<size_t, InputInfo> GetInputName(AbstractActor *const actor, const Contr
     for (size_t i = 0; i < entrance_actor->formal_parameters().size(); ++i) {
       const auto &formal_parameter = entrance_actor->formal_parameters()[i];
       MS_EXCEPTION_IF_NULL(formal_parameter.first);
-      input_aids[i] = {formal_parameter.first->DebugString(0), formal_parameter.second};
+      input_aids[i] = {formal_parameter.first->DebugString(AnfNode::DebugStringLevel::kLevel0),
+                       formal_parameter.second};
     }
     return input_aids;
   }
@@ -2149,7 +2147,7 @@ std::map<size_t, InputInfo> GetInputName(AbstractActor *const actor, const Contr
   // Get all inputs by device tensor store.
   for (const auto &pair : actor->device_tensor_store_keys()) {
     MS_EXCEPTION_IF_NULL(pair.second);
-    std::string name = pair.second->DebugString(0);
+    std::string name = pair.second->DebugString(AnfNode::DebugStringLevel::kLevel0);
     if (pair.second->isa<ValueNode>()) {
       name = GetValueNodeName(pair.second->cast<ValueNodePtr>());
     }

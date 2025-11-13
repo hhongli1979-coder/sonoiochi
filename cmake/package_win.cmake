@@ -22,11 +22,7 @@ elseif(ENABLE_CPU)
 else()
   set(CPACK_MS_BACKEND "debug")
 endif()
-if(BUILD_DEV_MODE)
-  set(CPACK_MS_PACKAGE_NAME "mindspore_dev")
-else()
-  set(CPACK_MS_PACKAGE_NAME "mindspore")
-endif()
+set(CPACK_MS_PACKAGE_NAME "mindspore")
 include(CPack)
 
 # set install path
@@ -59,8 +55,9 @@ install(
 
 install(
   TARGETS mindspore_core mindspore_ops mindspore_common mindspore_ms_backend mindspore_pyboost mindspore_pynative
-        mindspore_backend_manager mindspore_res_manager mindspore_frontend mindspore_ops_kernel_common
-        mindspore_profiler mindspore_memory_pool mindspore_runtime_pipeline mindspore_dump mindspore_backend_common
+        mindspore_backend_manager mindspore_hardware_abstract mindspore_frontend mindspore_profiler
+        mindspore_memory_pool mindspore_runtime_pipeline mindspore_dump mindspore_backend_common
+        mindspore_runtime_utils mindspore_cluster mindspore_tools mindspore_pynative_utils
   DESTINATION ${INSTALL_LIB_DIR}
   COMPONENT mindspore
 )
@@ -80,11 +77,14 @@ if(MSVC AND DEBUG_MODE)
     $<TARGET_PDB_FILE:mindspore_pyboost>
     $<TARGET_PDB_FILE:mindspore_pynative>
     $<TARGET_PDB_FILE:mindspore_backend_manager>
-    $<TARGET_PDB_FILE:mindspore_res_manager>
+    $<TARGET_PDB_FILE:mindspore_hardware_abstract>
     $<TARGET_PDB_FILE:mindspore_profiler>
+    $<TARGET_PDB_FILE:mindspore_runtime_utils>
     $<TARGET_PDB_FILE:mindspore_memory_pool>
     $<TARGET_PDB_FILE:mindspore_runtime_pipeline>
     $<TARGET_PDB_FILE:mindspore_dump>
+    $<TARGET_PDB_FILE:mindspore_tools>
+    $<TARGET_PDB_FILE:mindspore_pynative_utils>
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
   )
@@ -183,12 +183,12 @@ if(ENABLE_CPU)
     COMPONENT mindspore
   )
   install(
-    TARGETS mindspore_cpu_res_manager
-    DESTINATION ${INSTALL_PLUGIN_DIR}
+    TARGETS mindspore_cpu
+    DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
   )
   install(
-    TARGETS mindspore_ops_host
+    TARGETS mindspore_ops_cpu
     DESTINATION ${INSTALL_PLUGIN_DIR}
     COMPONENT mindspore
   )
@@ -196,11 +196,6 @@ endif()
 
 if(ENABLE_MPI)
   if(ENABLE_CPU)
-    install(
-      TARGETS mpi_adapter
-      DESTINATION ${INSTALL_LIB_DIR}
-      COMPONENT mindspore
-    )
     install(
       TARGETS mpi_collective
       DESTINATION ${INSTALL_LIB_DIR}
@@ -220,11 +215,6 @@ if(ENABLE_GPU)
   install(
     TARGETS cuda_ops
     DESTINATION ${INSTALL_LIB_DIR}
-    COMPONENT mindspore
-  )
-  install(
-    TARGETS mindspore_gpu mindspore_gpu_res_manager
-    DESTINATION ${INSTALL_PLUGIN_DIR}
     COMPONENT mindspore
   )
 endif()
@@ -278,12 +268,15 @@ install(
   ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/safeguard
   ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/run_check
   ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/experimental
+  ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/graph
   ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/mint
   ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/multiprocessing
   ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/hal
   ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/utils
+  ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/tools
   ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/runtime
   ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/device_context
+  ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/onnx
   DESTINATION ${INSTALL_PY_DIR}
   COMPONENT mindspore
 )
@@ -315,6 +308,14 @@ install(
   ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/vision_ascend.h
   DESTINATION ${INSTALL_BASE_DIR}/include/dataset
   COMPONENT mindspore
+)
+
+## op plugin header file
+install(
+    DIRECTORY ${CMAKE_SOURCE_DIR}/mindspore/ops/kernel/cpu/custom/kernel_mod_impl
+    DESTINATION ${INSTALL_BASE_DIR}/include/mindspore/ops/kernel/cpu/custom/
+    COMPONENT mindspore
+    FILES_MATCHING PATTERN "*.h"
 )
 
 ## config files

@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 #include "frontend/operator/composite/composite.h"
-#include "include/common/pybind_api/api_register.h"
+#include "include/utils/pybind_api/api_register.h"
 #include "frontend/operator/composite/list_operation.h"
 #include "frontend/operator/composite/dict_operation.h"
 #include "frontend/operator/composite/map.h"
@@ -195,6 +195,10 @@ void RegCompositeOpsGroup(const py::module *m) {
 
   // Reg PreSetitemByTuple_
   (void)py::class_<PreSetitemByTuple, MetaFuncGraph, std::shared_ptr<PreSetitemByTuple>>(*m, "PreSetitemByTuple_")
+    .def(py::init<std::string &>());
+
+  // Reg RecomputeBlock
+  (void)py::class_<RecomputeBlock, MetaFuncGraph, std::shared_ptr<RecomputeBlock>>(*m, "RecomputeBlock_")
     .def(py::init<std::string &>());
 }
 }  // namespace prim

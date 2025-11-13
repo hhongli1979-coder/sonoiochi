@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,26 +24,11 @@
 #include <tuple>
 #include <set>
 
-#include "utils/hash_map.h"
 #include "ir/anf.h"
-#include "backend/graph_compiler/vmimpl.h"
-#include "backend/graph_compiler/graph_partition.h"
-#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace ge_backend::runtime {
-struct LinConvertResult {
-  RunFuncPtr run;
-  RunFuncPtr simu_run;
-  std::vector<AnfNodePtr> inputs;
-  std::vector<AnfNodePtr> outputs;
-  uint32_t graph_id;
-};
-
-using LinkFuncType = std::function<LinConvertResult(const GraphSegmentPtr &, const std::string &)>;
-extern LinkFuncType MsVmConvert;
-BACKEND_EXPORT std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> TransformSegmentToAnfGraph(
-  const AnfNodePtrList &lst);
+std::tuple<FuncGraphPtr, AnfNodePtrList, AnfNodePtrList> TransformSegmentToAnfGraph(const AnfNodePtrList &lst);
 }  // namespace ge_backend::runtime
 }  // namespace mindspore
 

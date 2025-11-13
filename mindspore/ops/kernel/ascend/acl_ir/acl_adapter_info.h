@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2023-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,12 +20,13 @@
 #include <vector>
 #include <string>
 #include <map>
+
 #include "graph/types.h"
 #include "ir/anf.h"
 #include "ir/tensor.h"
 #include "utils/hash_map.h"
 #include "mindapi/base/shape_vector.h"
-#include "common/kernel.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel.h"
 
 namespace mindspore::device::ascend {
 using AclFormatSelector = std::function<std::string(TypeId, const std::vector<ShapeVector> &shape)>;
@@ -129,7 +130,7 @@ class AclAdapterInfo {
   const bool &is_3d() const { return is_3d_ops_; }
   const bool &is_need_pad_no_shape() const { return is_need_pad_no_shape_; }
   const bool &is_need_retrieve_output_shape() const { return is_need_retrieve_output_shape_; }
-  const bool &is_dynamic(bool is_dynamic) const { return set_dynamic_mode ? is_dynamic_ : is_dynamic; }
+  const bool is_dynamic(bool is_dynamic) const { return set_dynamic_mode ? is_dynamic_ : is_dynamic; }
   const bool &is_const_input() const { return is_const_input_; }
   const bool &is_complex_parallel_concerned() const { return is_complex_parallel_concerned_; }
   const AclPrecisionMode &precision_mode() const { return precision_mode_; }

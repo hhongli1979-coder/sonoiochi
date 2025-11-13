@@ -20,16 +20,17 @@
 #include <algorithm>
 #include <string>
 #include <queue>
+#include <sstream>
 #include "mindspore/ops/op_def/math_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/other_ops.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/device_manager.h"
 #include "frontend/parallel/pass/pass_utils.h"
-#include "include/common/utils/parallel_context.h"
+#include "include/utils/parallel_context.h"
 #include "frontend/parallel/step_parallel_utils.h"
-#include "include/common/utils/utils.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/utils.h"
+#include "frontend/jit/ps/graph_circle_handler.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_g.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
@@ -46,6 +47,18 @@ std::unordered_map<std::string, size_t> match_prim_level = {{prim::kPrimMatMul->
                                                             {prim::kPrimGroupedMatmul->name(), 2}};
 const size_t count_ten = 10;
 
+std::set<std::string> split(const std::string &str, char delimiter) {
+  std::set<std::string> tokens;
+  std::string token;
+  std::istringstream tokenStream(str);
+
+  while (std::getline(tokenStream, token, delimiter)) {
+    tokens.insert(token);
+  }
+
+  return tokens;
+}
+
 void ExtractForwardMatMul(const std::vector<CNodePtr> &origin_nodes_topological,
                           std::vector<std::string> *forward_matmul_unique_id_list) {
   for (auto &node : origin_nodes_topological) {
@@ -53,6 +66,7 @@ void ExtractForwardMatMul(const std::vector<CNodePtr> &origin_nodes_topological,
       continue;
     }
     auto matmul_cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(matmul_cnode);
     if (!matmul_cnode->HasPrimalAttr(kPrimalAttrUniqueId)) {
       continue;
     }
@@ -70,7 +84,11 @@ int64_t GetMatMulFlops(const CNodePtr &cnode) {
 
   auto full_a_shape = cnode->input(kIndex1)->abstract()->GetShapeTrack()->GetShapeVector();
   auto full_b_shape = cnode->input(kIndex2)->abstract()->GetShapeTrack()->GetShapeVector();
-  auto transpose_b = GetValue<bool>(GetValueNode(cnode->input(kIndex4)));
+  auto transpose_b = false;
+  if (kIndex4 < cnode->inputs().size()) {
+    // MatmulExt dose not has transpose inputs
+    transpose_b = GetValue<bool>(GetValueNode(cnode->input(kIndex4)));
+  }
   auto a_dim_index = full_a_shape.size() - kIndex2;
   auto b_dim_index = full_a_shape.size() - 1;
   int64_t flops = 1;
@@ -102,6 +120,7 @@ std::vector<CNodePtr> GetCommInputMatMulNode(const AnfNodePtr &node,
       continue;
     }
     auto cnode_queue_end = queue_end->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode_queue_end);
     if (cnode_queue_end->HasAttr(kAttrDuplicated)) {
       continue;
     }
@@ -148,7 +167,7 @@ void InsertDepend(const FuncGraphManagerPtr &manager, const CNodePtr &comm_i1, c
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (!common::AnfAlgo::IsBackendGe()) {
+  if (ms_context->GetBackend() != "GE") {
     std::vector<AnfNodePtr> depend3_inputs{NewValueNode(prim::kPrimDepend), matmul_i_input, comm_i1};
     auto depend_node3 = matmul_i_input->func_graph()->NewCNode(depend3_inputs);
     MS_EXCEPTION_IF_NULL(depend_node3);
@@ -164,8 +183,14 @@ void OverLapGradMatMul(const FuncGraphManagerPtr &manager, const std::vector<CNo
                        const std::vector<std::string> &forward_matmul_unique_id_list) {
   std::set<CNodePtr> matched_matmul_list;
   CNodePtrList communicate_cnode_list;
+  auto grad_comm_value = MsContext::GetInstance()->get_param<std::string>(MS_CTX_GRAD_COMM_OVERLAP);
+  auto grad_comm_name_list = split(grad_comm_value, ',');
   for (const auto &node : origin_nodes_topological) {
-    if (!IsSomePrimitiveList(node, {ALL_GATHER, REDUCE_SCATTER, ALL_REDUCE, ALL_TO_ALL, ALL_TO_ALLV})) {
+    auto cnode = node->cast<CNodePtr>();
+    if (cnode == nullptr) {
+      continue;
+    }
+    if (!IsSomePrimitiveList(cnode, grad_comm_name_list)) {
       continue;
     }
     if (IsForwardNode(node) || node->HasAttr(kAttrDuplicated)) {
@@ -253,12 +278,13 @@ void OverlapGradMatmulAndGradAllreduce(const FuncGraphPtr &graph) {
   }
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto is_enable = ms_context->get_param<bool>(MS_CTX_GRAD_COMM_OVERLAP);
+  auto is_enable = !ms_context->get_param<std::string>(MS_CTX_GRAD_COMM_OVERLAP).empty();
   if (!is_enable) {
     return;
   }
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
+  circle_handler::SetAttrToDepend(graph);
   const auto cell_reuse = ms_context->CellReuseLevel() != CellReuseLevel::kNoCellReuse;
   if (cell_reuse) {
     for (const auto &each_graph : manager->func_graphs()) {
@@ -275,6 +301,8 @@ void OverlapGradMatmulAndGradAllreduce(const FuncGraphPtr &graph) {
   } else {
     DoOverLapWay(manager, graph, graph);
   }
+  circle_handler::DetectAndRevertGraphCircle(graph, manager, "OverlapGradMatmulAndGradAllreduce",
+                                             "matmul_grad_comm_overlap");
 }
 }  // namespace parallel
 }  // namespace mindspore

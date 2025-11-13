@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2023-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -105,6 +105,7 @@ bool IsGradNode(const AnfNodePtr &node) {
 
 bool IsFpropReturn(const AnfNodePtr &make_tuple) {
   auto cnode = make_tuple->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
   constexpr size_t fprop_output_size = 2;
   if (cnode->size() != fprop_output_size + 1) {
     return false;
@@ -194,6 +195,7 @@ bool AddNewPrimalNode(const FuncGraphManagerPtr &manager, const FuncGraphPtr &fg
 }
 
 bool IsRecomputeCell(const FuncGraphPtr &k_fg) {
+  MS_EXCEPTION_IF_NULL(k_fg);
   auto primal_iter = k_fg->transforms().find("primal");
   if (primal_iter == k_fg->transforms().end()) {
     MS_LOG_WITH_NODE(EXCEPTION, k_fg->return_node()) << "The k_fg: " << k_fg << " should have primal part.";
@@ -371,33 +373,6 @@ CNodePtr GetKGraphCallerFromTupleGetitem(const AnfNodePtr &node) {
   return k_fg_caller->cast<CNodePtr>();
 }
 
-void ReplaceFinalForwardGetter(const FuncGraphManagerPtr &manager, const FuncGraphPtr &fg,
-                               const AnfNodePtr &origin_forward_getter, const AnfNodePtr &new_forward_getter) {
-  auto node_users = manager->node_users()[origin_forward_getter];
-  for (auto &node_and_idx : node_users) {
-    auto user = node_and_idx.first;
-    MS_EXCEPTION_IF_NULL(user);
-    MS_LOG(DEBUG) << "User: " << user->DebugString();
-    // The forward part may have multiple outputs.
-    if (IsPrimitiveCNode(user, prim::kPrimTupleGetItem)) {
-      // Make new tuple_getitem to get corresponding output.
-      auto new_getitem = fg->NewCNode({NewValueNode(prim::kPrimTupleGetItem), new_forward_getter,
-                                       user->cast_ptr<CNode>()->input(kInputNodeOutputIndexInTupleGetItem)});
-      ReplaceFinalForwardGetter(manager, fg, user, new_getitem);
-      continue;
-    }
-    if (IsPrimitiveCNode(user, prim::kPrimDepend)) {
-      // Make new depend to get corresponding output.
-      auto new_depend = fg->NewCNode(user->cast_ptr<CNode>()->inputs());
-      new_depend->set_input(IntToSize(node_and_idx.second), new_forward_getter);
-      ReplaceFinalForwardGetter(manager, fg, user, new_depend);
-      continue;
-    }
-    MS_LOG(DEBUG) << "Set edge for user: " << user->DebugString();
-    manager->SetEdge(user, node_and_idx.second, new_forward_getter);
-  }
-}
-
 void GetAllRecomputeKFgCallers(const CNodePtr &final_node, mindspore::HashSet<CNodePtr> *recompute_k_fg_callers) {
   for (const auto &input : final_node->inputs()) {
     if (!input->isa<CNode>()) {
@@ -472,7 +447,9 @@ void AddCseAttr(const FuncGraphPtr &root, bool changed) {
   auto all_node = TopoSort(root->get_return(), SuccDeeperSimple, AlwaysInclude);
   for (const auto &node : all_node) {
     if (WithRecomputedScope(node)) {
-      node->cast<CNodePtr>()->AddAttr(kAttrNeedCseAfterRecompute, MakeValue(true));
+      auto cnode = node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      cnode->AddAttr(kAttrNeedCseAfterRecompute, MakeValue(true));
     }
   }
 }
@@ -574,9 +551,13 @@ CNodePtr Recomputation::MoveKCallerToBprop(const FuncGraphManagerPtr &manager, c
       auto bprop_caller = GetBpropCaller(manager, GetBpropGetter(manager, node));
       if (bprop_caller != nullptr) {
         std::vector<AnfNodePtr> new_depend_nodes_inputs;
-        (void)std::copy(depend_nodes->cast<CNodePtr>()->inputs().begin(),
-                        depend_nodes->cast<CNodePtr>()->inputs().end(), std::back_inserter(new_depend_nodes_inputs));
-        (void)new_depend_nodes_inputs.emplace_back(bprop_caller->cast<CNodePtr>()->input(1));
+        auto depend_cnode = depend_nodes->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(depend_cnode);
+        (void)std::copy(depend_cnode->inputs().begin(), depend_cnode->inputs().end(),
+                        std::back_inserter(new_depend_nodes_inputs));
+        auto bprop_caller_cnode = bprop_caller->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(bprop_caller_cnode);
+        (void)new_depend_nodes_inputs.emplace_back(bprop_caller_cnode->input(1));
         new_depend_nodes = bprop_fg->NewCNode(new_depend_nodes_inputs);
       }
       for (size_t i = 1; i < new_inputs.size(); ++i) {
@@ -711,6 +692,49 @@ void Recomputation::AddDependNodes(const FuncGraphManagerPtr &manager, const Fun
   }
 }
 
+void Recomputation::ReplaceFinalForwardGetter(const FuncGraphManagerPtr &manager, const FuncGraphPtr &fg,
+                                              const AnfNodePtr &origin_forward_getter,
+                                              const AnfNodePtr &new_forward_getter) {
+  auto node_users = manager->node_users()[origin_forward_getter];
+  for (auto &node_and_idx : node_users) {
+    auto user = node_and_idx.first;
+    MS_EXCEPTION_IF_NULL(user);
+    MS_LOG(DEBUG) << "User: " << user->DebugString();
+    // The forward part may have multiple outputs.
+    if (IsPrimitiveCNode(user, prim::kPrimTupleGetItem)) {
+      // Make new tuple_getitem to get corresponding output.
+      auto new_getitem = fg->NewCNode({NewValueNode(prim::kPrimTupleGetItem), new_forward_getter,
+                                       user->cast_ptr<CNode>()->input(kInputNodeOutputIndexInTupleGetItem)});
+      ReplaceFinalForwardGetter(manager, fg, user, new_getitem);
+      continue;
+    }
+    if (IsPrimitiveCNode(user, prim::kPrimDepend)) {
+      // Make new depend to get corresponding output.
+      auto user_inputs = user->cast_ptr<CNode>()->inputs();
+      std::vector<AnfNodePtr> new_inputs;
+      (void)std::transform(user_inputs.begin(), user_inputs.end(), std::back_inserter(new_inputs),
+                           [this, &fg](const AnfNodePtr &input) -> AnfNodePtr {
+                             // Make sure there is only one u monad fv.
+                             if (input->func_graph() == nullptr || input->func_graph() == fg) {
+                               return input;
+                             }
+                             if (HasAbstractUMonad(input)) {
+                               return FindMonadFv(fg, input, &bprop_to_umonad_fv_);
+                             } else if (HasAbstractIOMonad(input)) {
+                               return FindMonadFv(fg, input, &bprop_to_iomonad_fv_);
+                             }
+                             return input;
+                           });
+      auto new_depend = fg->NewCNode(new_inputs);
+      new_depend->set_input(IntToSize(node_and_idx.second), new_forward_getter);
+      ReplaceFinalForwardGetter(manager, fg, user, new_depend);
+      continue;
+    }
+    MS_LOG(DEBUG) << "Set edge for user: " << user->DebugString();
+    manager->SetEdge(user, node_and_idx.second, new_forward_getter);
+  }
+}
+
 bool Recomputation::operator()(const FuncGraphPtr &root, const OptimizerPtr &opt) {
   if (!RecomputeBeforeInline()) {
     return false;
@@ -754,8 +778,8 @@ bool Recomputation::operator()(const FuncGraphPtr &root, const OptimizerPtr &opt
       continue;
     }
     // Replace the forward getter with the origin primal.
-    constexpr auto recursive_level = 2;
-    MS_LOG(DEBUG) << "Handle recompute k graph forward getter: " << node->DebugString(recursive_level);
+    MS_LOG(DEBUG) << "Handle recompute k graph forward getter: "
+                  << node->DebugString(AnfNode::DebugStringLevel::kLevel2);
     std::vector<AnfNodePtr> inputs{primal};
     (void)inputs.insert(inputs.cend(), k_fg_caller_cnode->inputs().begin() + 1, k_fg_caller_cnode->inputs().end());
     auto fg = node->func_graph();

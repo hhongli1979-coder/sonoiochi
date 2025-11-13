@@ -20,6 +20,7 @@
 #include <string>
 #include <utility>
 #include <map>
+#include <vector>
 #include "backend/backend_manager/backend_base.h"
 
 namespace mindspore {
@@ -57,6 +58,8 @@ class BACKEND_MANAGER_EXPORT BackendManager {
   // Record the BackendCreator by the backend name.
   void Register(const std::string &backend_name, BackendCreator &&backend_creator);
 
+  std::vector<GraphFragmentPtr> Split(const FuncGraphPtr &func_graph, const std::string &backend_name);
+
   // The processing entry of graph building by the given backend.
   // The return value are the selected backend type and the built graph id.
   std::pair<BackendType, BackendGraphId> Build(const FuncGraphPtr &func_graph,
@@ -79,11 +82,6 @@ class BACKEND_MANAGER_EXPORT BackendManager {
   string ExportIR(const FuncGraphPtr &anf_graph, const std::string &file_name, bool is_save_to_file, IRFormat ir_format,
                   const std::string &backend_name = "");
 
-  void SetPyBoostRegistered(const IsPyBoostRegisteredFunc &func, const RunPyBoostCallFunc &call_func) {
-    func_ = func;
-    call_func_ = call_func;
-  }
-
  private:
   BackendManager() = default;
   ~BackendManager() = default;
@@ -92,9 +90,6 @@ class BACKEND_MANAGER_EXPORT BackendManager {
   void UnloadBackend();
 
   BackendBase *GetOrCreateBackend(BackendType backend_type);
-
-  IsPyBoostRegisteredFunc func_;
-  RunPyBoostCallFunc call_func_;
 
   // BackendType -> BackendLoadHandle.
   std::map<BackendType, void *> backend_load_handle_;
@@ -105,7 +100,7 @@ class BACKEND_MANAGER_EXPORT BackendManager {
   BackendBasePtr backends_[kInvalidBackend];
 };
 
-class BACKEND_MANAGER_EXPORT BackendRegister {
+class BackendRegister {
  public:
   BackendRegister(const std::string &backend_name, BackendCreator &&backend_creator) {
     BackendManager::GetInstance().Register(backend_name, std::move(backend_creator));

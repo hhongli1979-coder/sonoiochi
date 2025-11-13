@@ -27,6 +27,7 @@
 #include "ir/anf.h"
 #include "ir/tensor.h"
 #include "ir/value.h"
+#include "ir/tensor_new.h"
 #include "ops/op_def.h"
 #include "utils/anf_utils.h"
 #include "utils/shape_utils.h"
@@ -97,7 +98,7 @@ static ValuePtr MakeValue(const ShapeVector &shape, TypeId type, ValuePtr value,
   if (shape.empty()) {
     throw std::runtime_error("Value should be provided for scalar input '" + arg_name + "'");
   }
-  return std::make_shared<tensor::Tensor>(type, shape);
+  return tensor::from_spec(type, shape, device::DeviceType::kCPU);
 }
 
 InferInfoPtr param_to_value_info(InferInfoParam param, const std::string &op_type, const std::string &arg_name) {
@@ -280,13 +281,20 @@ TEST_P(GeneralInferTest, test_infer) {
   if (is_meta_impl) {
     UT::InitPythonPath();  // required by RunMetaImpl();
     const auto &abstracts = params_to_abstracts(arg_params);
-    const auto &out_abs = prim::RunMetaImpl(abstracts, prim);
-    ASSERT_NE(out_abs, nullptr) << "MetaImpl returns nullptr as output for" << op_type;
-    ShapeArray infer_shapes;
-    std::vector<TypeId> infer_types;
-    get_shape_and_type_from_abs(out_abs, infer_shapes, infer_types, op_type);
-    EXPECT_EQ(expect_shapes, infer_shapes) << "Inferred wrong shape for MetaOp infer.";
-    EXPECT_EQ(expect_types, ToTypeName(infer_types)) << "Inferred wrong type for MetaOp infer.";
+    try {
+      const auto &out_abs = prim::RunMetaImpl(abstracts, prim);
+      if (expect_throw) {
+        FAIL() << "Expected exception, but none was thrown";
+      }
+      ASSERT_NE(out_abs, nullptr) << "MetaImpl returns nullptr as output for" << op_type;
+      ShapeArray infer_shapes;
+      std::vector<TypeId> infer_types;
+      get_shape_and_type_from_abs(out_abs, infer_shapes, infer_types, op_type);
+      EXPECT_EQ(expect_shapes, infer_shapes) << "Inferred wrong shape for MetaOp infer.";
+      EXPECT_EQ(expect_types, ToTypeName(infer_types)) << "Inferred wrong type for MetaOp infer.";
+    } catch (const std::exception &e) {
+      ASSERT_TRUE(expect_throw) << "Unexpected exception: " << e.what();
+    }
     SUCCEED() << "MetaOp infer test case end.";
     return;
   }

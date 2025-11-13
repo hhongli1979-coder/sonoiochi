@@ -27,18 +27,15 @@
 #include "mindspore/ops/op_def/ascend_op_name.h"
 #include "mindspore/ops/op_def/array_op_name.h"
 #include "mindspore/ops/op_def/framework_op_name.h"
-#include "backend/common/somas/somas_node.h"
-#include "backend/common/somas/somas_solver_pre.h"
-#include "backend/common/somas/somas_stream.h"
-#include "backend/common/somas/somas_tensor.h"
-#include "include/backend/mem_reuse/mem_tracker.h"
-#include "include/common/debug/common.h"
-#include "include/common/debug/anf_ir_dump.h"
-#include "include/common/utils/compile_cache_context.h"
-#ifdef ENABLE_DUMP_IR
-#include "debug/rdr/string_recorder.h"
-#endif
-#include "include/common/thread_pool.h"
+#include "utils/somas/somas_node.h"
+#include "utils/somas/somas_stream.h"
+#include "utils/somas/somas_tensor.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_info.h"
+#include "include/runtime/memory/mem_pool/mem_tracker.h"
+#include "include/utils/common.h"
+#include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
+#include "include/utils/compile_cache_context.h"
+#include "include/utils/thread_pool.h"
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
 #include "utils/numa_interface.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
@@ -129,11 +126,6 @@ bool Somas::IsSupportSomas(const session::KernelGraph &graph) const {
     }
     if (AnfAlgo::IsKernelSelectBackoffOp(kernel)) {
       MS_LOG(INFO) << "Somas can't allocate graph with backoff now.";
-      return false;
-    }
-    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel);
-    if ((kernel_name == kRpcSendOpName) || (kernel_name == kRpcRecvOpName)) {
-      MS_LOG(INFO) << "Somas can't allocate graph with rpc op now.";
       return false;
     }
   }
@@ -548,11 +540,6 @@ bool Somas::UpdateTensorsOffset(const std::vector<nlohmann::json> &tensors_json)
 
 void Somas::InitSomasModel(const session::KernelGraph &graph) {
   MS_EXCEPTION_IF_CHECK_FAIL(InitBasicInfoFromGraph(graph), "Init SOMAS basic info from graph failed.");
-#if defined(ENABLE_DUMP_IR)
-  SubModuleId module = SubModuleId::SM_OPTIMIZER;
-  std::string name = device_name_ + "_somas_initial_info." + std::to_string(graph.graph_id());
-  (void)mindspore::RDR::RecordString(module, name, SomasInfo());
-#endif
   DumpSomasModelInfo("somas_initial_info", graph.graph_id());
 
   MS_EXCEPTION_IF_CHECK_FAIL(InitDevSpecControlTensors(graph), "Init device special control tensors failed.");
@@ -574,13 +561,6 @@ void Somas::InitSomasModel(const session::KernelGraph &graph) {
   MS_LOG(INFO) << "Created " << streams_map_.size() << " streams (" << streams_groups_.size() << " groups), "
                << nodes_list_.size() << " nodes, " << tensors_list_.size() << " tensors, " << union_tensors_list_.size()
                << " union tensors lists, and " << contiguous_tensors_list_.size() << " contiguous tensors lists";
-
-#if defined(ENABLE_DUMP_IR)
-  name = device_name_ + "_somas_pre_processed_info." + std::to_string(graph.graph_id());
-  (void)mindspore::RDR::RecordString(module, name, SomasInfo());
-  name = device_name_ + "_somas_offline_log." + std::to_string(graph.graph_id());
-  (void)mindspore::RDR::RecordString(module, name, Offline());
-#endif
 
   DumpSomasModelInfo("somas_pre_processed_info", graph.graph_id());
   if (save_debug_info_) {

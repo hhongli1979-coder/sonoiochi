@@ -2,9 +2,9 @@
 	path = akg
 	url = https://gitee.com/mindspore/akg.git
 	shallow = true
-[submodule "graphengine"]
-	path = graphengine
-	url = https://gitee.com/mindspore/graphengine.git
+[submodule "metadef"]
+	path = metadef
+	url = https://gitee.com/ascend/metadef.git
 	shallow = true
 [submodule "tests/models"]
 	path = tests/models
@@ -35,11 +35,6 @@
 [submodule "tests/st/networks/golden-stick"]
 	path = tests/st/networks/golden-stick
 	url = https://gitee.com/mindspore/golden-stick.git
-	shallow = true
-[submodule "mstt"]
-	path = mstt
-	url = https://gitee.com/ascend/mstt.git
-	branch = master
 	shallow = true
 [submodule "tests/st/networks/llm_parallel_feature/mindformers"]
 	path = tests/st/networks/llm_parallel_feature/mindformers

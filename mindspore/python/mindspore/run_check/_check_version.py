@@ -44,6 +44,23 @@ class EnvChecker(metaclass=ABCMeta):
     def check_version(self):
         pass
 
+    @staticmethod
+    def _concat_variable(env_name, env_value):
+        """concat value to the beginning of env specified by env_name"""
+        if not os.getenv(env_name, ""):
+            os.environ[env_name] = env_value
+        else:
+            paths = os.environ[env_name].split(':')
+            if paths and paths[0] == env_value:
+                return
+            if env_value not in paths:
+                os.environ[env_name] = env_value + ':' + os.environ[env_name]
+            else:
+                # move env_value to beginning
+                new_paths = [p for p in paths if p != env_value]
+                new_paths.insert(0, env_value)
+                os.environ[env_name] = ':'.join(new_paths)
+
 
 class CPUEnvChecker(EnvChecker):
     """CPU environment check."""
@@ -61,10 +78,7 @@ class CPUEnvChecker(EnvChecker):
         """set env for cpu"""
         plugin_dir = os.path.dirname(self.library_path)
         akg_dir = os.path.join(plugin_dir, "plugin/cpu")
-        if os.getenv('LD_LIBRARY_PATH'):
-            os.environ['LD_LIBRARY_PATH'] = akg_dir + ":" + os.environ['LD_LIBRARY_PATH']
-        else:
-            os.environ['LD_LIBRARY_PATH'] = akg_dir
+        EnvChecker._concat_variable('LD_LIBRARY_PATH', akg_dir)
 
 
 class GPUEnvChecker(EnvChecker):
@@ -142,10 +156,7 @@ class GPUEnvChecker(EnvChecker):
         v_str = str(v.major) + "." + str(v.minor)
         plugin_dir = os.path.dirname(self.library_path)
         akg_dir = os.path.join(plugin_dir, "gpu" + v_str)
-        if os.getenv('LD_LIBRARY_PATH'):
-            os.environ['LD_LIBRARY_PATH'] = akg_dir + ":" + os.environ['LD_LIBRARY_PATH']
-        else:
-            os.environ['LD_LIBRARY_PATH'] = akg_dir
+        EnvChecker._concat_variable('LD_LIBRARY_PATH', akg_dir)
         os.environ['CUDA_CACHE_MAXSIZE'] = "4000000000"
 
     def _get_bin_path(self, bin_name):
@@ -258,7 +269,7 @@ class AscendEnvChecker(EnvChecker):
 
     def __init__(self, library_path):
         self.library_path = library_path
-        self.version = ["7.7", "7.8"]
+        self.version = ["7.8", "8.2", "8.3"]
 
         # env
         self.path = os.getenv("PATH")
@@ -278,13 +289,6 @@ class AscendEnvChecker(EnvChecker):
         self.ascend_opp_kernel_path_check = "/opp_kernel"
         self.v = ""
 
-    @staticmethod
-    def _concat_variable(env_name, env_value):
-        if os.getenv(env_name) is None:
-            os.environ[env_name] = env_value
-        else:
-            os.environ[env_name] = env_value + ":" + os.environ[env_name]
-
     def check_custom_version(self):
         """custom op version check"""
 
@@ -293,7 +297,7 @@ class AscendEnvChecker(EnvChecker):
 
         cur_version = self._read_version(self.compiler_version)
         custom_version_path = os.path.join(os.path.dirname(os.path.realpath(__file__)),
-                                           "../lib/plugin/ascend/custom_ascendc_910/version.info")
+                                           "../lib/plugin/ascend/custom_ascendc_910b/version.info")
         with open(custom_version_path, 'r') as f:
             all_info = f.readlines()
             for line in all_info:
@@ -359,11 +363,6 @@ class AscendEnvChecker(EnvChecker):
         """
             opp kernel install check
         """
-        from mindspore._c_expression import MSContext
-        soc_version = MSContext.get_instance().get_ascend_soc_version()
-        if soc_version == "ascend310":
-            return
-
         opp_kernel_path = self.ascend_opp_path.replace("opp", "opp_kernel")
         if not os.path.exists(opp_kernel_path):
             logger.critical("MindSpore relies on \"Ascend opp_kernel\" folder of the Ascend AI software package ("
@@ -375,24 +374,21 @@ class AscendEnvChecker(EnvChecker):
         curr_path = os.path.realpath(os.path.dirname(__file__))
         cust_aicpu_path = os.path.realpath(os.path.join(curr_path, "../lib/plugin/ascend/custom_aicpu_ops"))
         cust_aicore_path = os.path.realpath(os.path.join(curr_path, "../lib/plugin/ascend/custom_aicore_ops"))
-        cust_ascendc_ascend910_path = os.path.realpath(
-            os.path.join(curr_path, "../lib/plugin/ascend/custom_ascendc_910"))
         cust_ascendc_ascend910b_path = os.path.realpath(
             os.path.join(curr_path, "../lib/plugin/ascend/custom_ascendc_910b"))
         if os.getenv('ASCEND_CUSTOM_OPP_PATH'):
             os.environ['ASCEND_CUSTOM_OPP_PATH'] = os.environ['ASCEND_CUSTOM_OPP_PATH'] + ":" + \
-                                                   cust_ascendc_ascend910_path + ":" + cust_ascendc_ascend910b_path + \
-                                                   ":" + cust_aicore_path + ":" + cust_aicpu_path
-        else:
-            os.environ['ASCEND_CUSTOM_OPP_PATH'] = cust_ascendc_ascend910_path + ":" + \
                                                    cust_ascendc_ascend910b_path + ":" + cust_aicore_path + ":" + \
+                                                   cust_aicpu_path
+        else:
+            os.environ['ASCEND_CUSTOM_OPP_PATH'] = cust_ascendc_ascend910b_path + ":" + cust_aicore_path + ":" + \
                                                    cust_aicpu_path
         # Ignore ge infer missing error. To be removed after infers are completed.
         os.environ['FAST_IGNORE_INFER_ERROR'] = "1"
         os.environ['IGNORE_INFER_ERROR'] = "1"
         plugin_dir = os.path.dirname(self.library_path)
         akg_dir = os.path.join(plugin_dir, "ascend")
-        AscendEnvChecker._concat_variable('LD_LIBRARY_PATH', akg_dir)
+        EnvChecker._concat_variable('LD_LIBRARY_PATH', akg_dir)
 
         self._check_env()
 
@@ -496,6 +492,85 @@ def _set_pb_env():
         os.environ["PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION"] = "python"
 
 
+def _check_dir_path_safety(dir_path):
+    """Check safety of env directory path."""
+    if not os.path.exists(dir_path):
+        logger.warning(f"Path {dir_path} not exists.")
+        return False
+
+    if not os.path.isdir(dir_path):
+        logger.warning(f"Path {dir_path} is not a directory.")
+        return False
+
+    # check if path is suspicious
+    suspicious_patterns = [
+        "/tmp/", "/var/tmp/", "/dev/", "/proc/",
+        "\\temp\\", "\\windows\\temp\\",
+        "appdata", "local\\temp"
+    ]
+    lower_path = dir_path.lower()
+    for pattern in suspicious_patterns:
+        if pattern in lower_path:
+            logger.warning(f"Path {dir_path} is suspicious.")
+            return False
+
+    # check whether the path points to a system-critical directory
+    critical_dirs = [
+        "/bin", "/sbin", "/usr/bin", "/usr/sbin",
+        "/windows", "/system32", "c:\\windows"
+    ]
+    for critical_dir in critical_dirs:
+        if critical_dir in lower_path:
+            logger.warning(f"Path {dir_path} points to a system-critical directory.")
+            return False
+
+    return True
+
+
+def check_cuda_path_safety(cuda_path):
+    """Check safety of cuda path."""
+    if not _check_dir_path_safety(cuda_path):
+        return False
+
+    expected_files = ["nvcc", "cudart.dll", "cudart.so"]
+    has_expected_content = False
+    for expected_file in expected_files:
+        if os.path.exists(os.path.join(cuda_path, "bin", expected_file)):
+            has_expected_content = True
+            break
+
+    if not has_expected_content:
+        logger.warning(f"The directory {cuda_path} does not contain the typical file structure of CUDA")
+        return False
+
+    return True
+
+
+def check_cudnn_path_safety(cudnn_path):
+    """Check safety of cudnn path."""
+    if not _check_dir_path_safety(cudnn_path):
+        return False
+
+    expected_files = [
+        "include/cudnn.h",
+        "lib64/libcudnn.so",  # Linux
+        "lib/libcudnn.dylib",  # macOS
+        "lib/x64/cudnn.lib",  # Windows
+        "bin/cudnn64_7.dll"   # Windows
+    ]
+    found_files = []
+    for expected_file in expected_files:
+        full_path = os.path.join(cudnn_path, expected_file)
+        if os.path.exists(full_path):
+            found_files.append(expected_file)
+
+    if not found_files:
+        logger.warning(f"The directory {cudnn_path} does not contain the typical file structure of CUDNN")
+        return False
+
+    return True
+
+
 def _add_cuda_path():
     """add cuda path on windows."""
     if platform.system().lower() == 'windows':
@@ -503,15 +578,21 @@ def _add_cuda_path():
         if cuda_home is None:
             pass
         else:
+            if not check_cuda_path_safety(cuda_home):
+                logger.error(f"CUDA_PATH {cuda_home} is not safe, skip add cuda path.")
+                return
             cuda_bin_path = os.path.join(os.environ['CUDA_PATH'], 'bin')
             if sys.version_info >= (3, 8):
                 os.add_dll_directory(cuda_bin_path)
             else:
                 os.environ['PATH'] += os.pathsep + cuda_bin_path
-        cudann_home = os.environ.get('CUDNN_HOME')
-        if cudann_home is None:
+        cudnn_home = os.environ.get('CUDNN_HOME')
+        if cudnn_home is None:
             pass
         else:
+            if not check_cudnn_path_safety(cudnn_home):
+                logger.error(f"CUDNN_HOME {cuda_home} is not safe, skip add cudnn home.")
+                return
             cuda_home_bin_path = os.path.join(os.environ['CUDNN_HOME'], 'bin')
             if sys.version_info >= (3, 8):
                 os.add_dll_directory(cuda_home_bin_path)

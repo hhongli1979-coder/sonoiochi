@@ -1,6 +1,6 @@
 # This is the Python adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
 #
-# Copyright 2020-2024 Huawei Technologies Co., Ltd
+# Copyright 2020-2025 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -42,6 +42,7 @@ from mindspore.common.api import _JitExecutor
 from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter
 from mindspore.common import mutable
+from mindspore._extends.ast_checker import AstChecker
 from .namespace import Namespace, ModuleNamespace, ClosureNamespace, ClassMemberNamespace
 from .resources import (parse_object_map, parse_augassign_object_map, ops_symbol_map, convert_object_map,
                         convert_class_to_function_map, trope_ns)
@@ -103,17 +104,6 @@ parse_expr_statement_white_list = (
     "append", "insert", "clear", "reverse", "extend", "update", "register_hook",
 )
 
-# Methods that need to reorder after it's caller is used before
-# e.g. We need to reorder `x.register_hook` after x is used in `out = x + 1` when `register_hook` is called.
-# def construct(x):
-#     out = x + 1
-#     x.register_hook(hook_fn)
-#     return out
-# equals to:
-# def construct(x):
-#     x = x.register_hook(hook_fn) # register_hook will return itself when it is called in the graph (in `GRAPH_MODE`).
-#     out = x + 1
-#     return out
 _need_reorder_methods = (
     "register_hook",
 )
@@ -125,10 +115,6 @@ _unsupported_python_builtin_type = (
     set, dict, slice, complex, reversed, type,
 )
 
-# Unsupported python builtin type in JIT Fallback.
-_fallback_unsupported_python_builtin_type = (
-    compile, eval, exec
-)
 
 _global_params = {}
 
@@ -197,10 +183,7 @@ def get_parse_method_of_class(obj, parse_method=None):
     if parse_method is not None:
         method_name = parse_method
     elif isinstance(obj, nn.Cell):
-        if obj._backward_hook:
-            method_name = "_backward_hook_construct"
-        else:
-            method_name = "construct"
+        method_name = "construct"
 
     return get_attr_from_object(obj, method_name)
 
@@ -433,7 +416,7 @@ def _is_numpy_bool_number(obj):
 def _convert_tuple_to_args_kwargs(params):
     """Convert tuple to args and kwargs."""
     args = tuple()
-    kwargs = dict()
+    kwargs = {}
     for param in params:
         if isinstance(param, dict):
             kwargs.update(param)
@@ -524,7 +507,7 @@ def convert_cell_list_to_sequence(obj):
     if not hasattr(obj, "__cell_as_list__"):
         raise TypeError(f"Obj should be nn.CellList, but got {obj}")
     if not hasattr(obj, "_cells"):
-        raise AttributeError(f"nn.CellList is missing _cells property.")
+        raise AttributeError("nn.CellList is missing _cells property.")
     cells = getattr(obj, "_cells")
     return list(cells.values())
 
@@ -542,7 +525,11 @@ def get_module_namespace(obj):
     logger.debug("get module namespace, module: %r", obj)
     mod_namespace = None
     if isinstance(obj, types.ModuleType):
-        mod_namespace = ModuleNamespace(obj.__name__)
+        # When the obj is mindspore.ops, do not add built-in functions to avoid incorrect matches.
+        if obj.__name__ == "mindspore.ops":
+            mod_namespace = ModuleNamespace(obj.__name__, False)
+        else:
+            mod_namespace = ModuleNamespace(obj.__name__)
     else:
         logger.warning("Module(%r) is invalid, get namespace failure!", obj)
     return mod_namespace
@@ -631,7 +618,7 @@ def get_object_description(obj, fname, fline):
     if isinstance(obj, ast.FunctionDef):
         return f"function '{obj.name}' at {fname}:{fline}"
     if isinstance(obj, ast.Attribute):
-        return f"attribute "
+        return "attribute "
     return str(obj)
 
 
@@ -654,7 +641,7 @@ def expand_expr_statement(node):
                 if method in parse_expr_statement_white_list:
                     logger.debug("Expand expr, target:%s, method:%s", target, method)
                     return True, expr_value, target, method in _need_reorder_methods
-        if not isinstance(expr_value, ast.Str):
+        if not AstChecker.check_type(expr_value, "ast.Str"):
             return True, expr_value
     return (False,)
 
@@ -687,6 +674,7 @@ def get_operation_namespace_symbol(var: str):
     ops_info = (trope_ns, var)
     logger.debug("get operation ops info: %r", ops_info)
     return ops_info
+
 
 def get_ast_type(node):
     """Get the ast type."""
@@ -804,6 +792,12 @@ def eval_script(exp_str, params):
     local_params = params[1]
     try:
         local_params = _convert_python_data(local_params)
+        # There are two sources of scripts:
+        # 1. The user's original Python script code, which is directly passed back to Python for execution,
+        #    and its behavior is guaranteed by the user.
+        # 2. Internally provided Python expression code, similar to
+        #    `__iternal_sequence_input__[__internal_sequence_index__]`.
+        # In addition, MindIR load and export do not involve the use of the `eval_script` function.
         res = eval(exp_str, global_params, local_params)
     except Exception as e:
         error_info = f"When eval '{exp_str}' by using JIT Fallback feature, an error occurred: " + str(e)
@@ -833,7 +827,7 @@ def get_script_id_attrs(script):
 
 def generate_lambda_object(script):
     """Generate lambda expression object using script"""
-    return eval(script, {}, {})
+    return eval_script(script, ({}, {}))
 
 
 def get_global_params():
@@ -904,9 +898,30 @@ def get_method_info(obj):
     class_name_and_method_name = obj.__qualname__.split('.')
     return class_name_and_method_name[0], class_name_and_method_name[1]
 
+
 def can_constant_fold(obj):
     """Check if the obj is the function can be constantly folded."""
     return obj in constant_fold_functions
+
+
+def hook_wrapper(hook_fn):
+    """
+    Decorator wrapper for gradient hook functions.
+    Handles custom logic when the hook returns None to ensure execution dependencies.
+
+    Args:
+        hook_fn (function): The original hook function to be wrapped.
+
+    Returns:
+        function: Wrapped inner hook function with dependency handling logic.
+    """
+    def inner(dout):
+        fdout = hook_fn(dout)
+        if fdout is None:
+            dout = ops.Depend()(dout, fdout)
+            return dout
+        return fdout
+    return inner
 
 
 class Parser:
@@ -942,8 +957,6 @@ class Parser:
         """To check if not supported for namespace"""
         unsupported = isinstance(value, _builtin_function_or_method_type) and value not in convert_object_map
         logger.debug(f"'{value}' unsupported: {unsupported}.")
-        if unsupported and value in _fallback_unsupported_python_builtin_type:
-            raise TypeError(f"'{value}' is not supported both in JIT Fallback and graph mode.")
         return unsupported
 
     @staticmethod
@@ -1003,31 +1016,38 @@ class Parser:
                              "the code 'def __init__(self, combine_fn=lambda x: x + 1):' rewritten as\n"
                              "'def __init__(self, combine_fn=\nlambda x: x + 1\n):' will solve the problem.")
 
+    def save_source_code(self, attr_name, source_lines):
+        """Save cell and func source code to support run graph mode with pyc or so."""
+        if '/mindspore/' in self.filename or '\\mindspore\\' in self.filename:
+            return
+        if getattr(self.fn, attr_name, None) == source_lines:
+            return
+        if not os.access(self.filename, os.W_OK):
+            raise PermissionError(f"Don't have the write permission on the file {self.filename}.")
+        with open(self.filename, 'a', encoding='utf-8') as f:
+            logger.debug(f"setattr for {self.fn}, attr: {attr_name}, value: {source_lines}")
+            f.write(f"\n# Set source attribute for function {self.function_name} "
+                    f"to support run so or pyc file in Graph Mode."
+                    f"\nsetattr({self.function_name}, '{attr_name}', {source_lines})\n")
+            setattr(self.fn, attr_name, source_lines)
+
     def parse(self):
         """Parse the function or method."""
         logger.debug("fn: %r", self.fn)
         if isinstance(self.fn, (types.FunctionType, types.MethodType)) or \
            type(self.fn).__name__ == 'cython_function_or_method':
-            attr = 'source'
+            attr_name = 'source'
             try:
                 source_lines = inspect.getsourcelines(self.fn)
-                if context.get_context('support_binary') and \
-                   '/mindspore/' not in self.filename and '\\mindspore\\' not in self.filename and \
-                   (not hasattr(self.fn, attr) or getattr(self.fn, attr) != source_lines):
-                    if not os.access(self.filename, os.W_OK):
-                        raise PermissionError(f"Don't have the write permission on the file {self.filename}.")
-                    with open(self.filename, 'a') as f:
-                        f.write(f"\n# Set source attribute for function {self.function_name} "
-                                f"to support run so or pyc file in Graph Mode."
-                                f"\nsetattr({self.function_name}, '{attr}', {source_lines})\n")
-                        setattr(self.fn, attr, source_lines)
+                if context.get_context('support_binary') or os.getenv('MS_SUPPORT_BINARY', None) == '1':
+                    self.save_source_code(attr_name, source_lines)
             except (OSError, TypeError) as e:
-                if hasattr(self.fn, attr):
-                    source_lines = getattr(self.fn, attr)
+                if hasattr(self.fn, attr_name):
+                    source_lines = getattr(self.fn, attr_name)
+                elif e.__str__() == "could not get source code":
+                    raise OSError("Mindspore can not compile temporary source code in terminal. "
+                                  "Please write source code to a python file and run the file.") from e
                 else:
-                    if e.__str__() == "could not get source code":
-                        raise OSError(f"Mindspore can not compile temporary source code in terminal. "
-                                      f"Please write source code to a python file and run the file.")
                     raise e
             self.lines, self.line_offset = source_lines
             original_src = ''.join(self.lines)
@@ -1036,9 +1056,9 @@ class Parser:
             if not ast_tokens_cache:
                 src = dedent(original_src)
                 self.col_offset = \
-                    len(original_src.split('\n')[0]) - len(src.split('\n')[0])
+                    len(original_src.split('\n', maxsplit=1)[0]) - len(src.split('\n')[0])
                 logger.debug("Get source: %s", src)
-                if not hasattr(self.fn, attr):
+                if not hasattr(self.fn, attr_name):
                     self.check_lambda(src)
                 try:
                     ast_tokens = asttokens.ASTTokens(src, parse=True)
@@ -1235,6 +1255,8 @@ class Parser:
         """
         res = [self.filename]
         err_exit = 0
+        start_node = None
+        end_node = None
         if isinstance(node, (list, tuple)):
             node_size = len(node)
             if node_size == 0:

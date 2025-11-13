@@ -14,12 +14,13 @@
  * limitations under the License.
  */
 #include "kernel/ascend/acl_ir/acl_allocator.h"
-#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
-#include "plugin/res_manager/ascend/symbol_interface/acl_rt_allocator_symbol.h"
-#include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
-#include "include/backend/mem_reuse/mem_tracker.h"
-#include "runtime/device/res_manager/hal_res_manager.h"
-#include "include/common/runtime_conf/runtime_conf.h"
+#include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
+#include "plugin/ascend/res_manager/symbol_interface/acl_rt_allocator_symbol.h"
+#include "plugin/ascend/res_manager/symbol_interface/symbol_utils.h"
+#include "include/runtime/memory/mem_pool/mem_tracker.h"
+#include "include/runtime/utils/runtime_conf/runtime_conf.h"
+#include "include/runtime/hardware_abstract/device_context/device_context.h"
+#include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "utils/ms_utils.h"
 
 namespace mindspore::device::ascend {
@@ -32,9 +33,11 @@ void *AclAllocator::AllocFunc(void *obj, size_t size) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  auto ascend_res_manager = HalResManager::GetInstance().GetOrCreateResManager({DeviceType::kAscend, device_id});
-  MS_EXCEPTION_IF_NULL(ascend_res_manager);
-  auto block = ascend_res_manager->AllocateMemory(size, stream_id);
+  device::DeviceContextKey host_key = {DeviceType::kAscend, device_id};
+  device::DeviceContext *host_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
+  MS_EXCEPTION_IF_NULL(host_context);
+  MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
+  auto block = host_context->device_res_manager_->AllocateMemory(size, stream_id);
   if (block == nullptr) {
     MS_LOG(EXCEPTION) << "Malloc Mem From Mem Pool failed, size:" << size;
   }
@@ -56,9 +59,11 @@ void AclAllocator::FreeFunc(void *obj, void *block) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  auto ascend_res_manager = HalResManager::GetInstance().GetOrCreateResManager({DeviceType::kAscend, device_id});
-  MS_EXCEPTION_IF_NULL(ascend_res_manager);
-  ascend_res_manager->FreeMemory(block);
+  device::DeviceContextKey host_key = {DeviceType::kAscend, device_id};
+  device::DeviceContext *host_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
+  MS_EXCEPTION_IF_NULL(host_context);
+  MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
+  host_context->device_res_manager_->FreeMemory(block);
 }
 
 void *AclAllocator::GetAddrFromBlock(void *block) {
@@ -98,7 +103,7 @@ AclAllocatorRegister &AclAllocatorRegister::Instance() {
 }
 
 void AclAllocatorRegister::RegisterAllocator(void *stream) {
-  static const bool is_disable_register = common::IsDisableAllocConfig(common::kAllocAclAllocator);
+  static const bool is_disable_register = memory::mem_pool::IsDisableAllocConfig(memory::mem_pool::kAllocAclAllocator);
   if (is_disable_register) {
     return;
   }

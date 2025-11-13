@@ -23,16 +23,16 @@
 #include <memory>
 #include "base/base.h"
 
-#include "symbolic_shape/symbol.h"
-#include "symbolic_shape/int_symbol.h"
-#include "symbolic_shape/symbol_info.h"
-#include "pipeline/jit/ps/action.h"
-#include "include/common/utils/parallel_context.h"
+#include "abstract/symbolic_shape/symbol.h"
+#include "abstract/symbolic_shape/int_symbol.h"
+#include "abstract/symbolic_shape/symbol_info.h"
+#include "frontend/jit/ps/action.h"
+#include "include/utils/parallel_context.h"
 #include "frontend/parallel/graph_util/graph_utils.h"
 #include "ir/anf.h"
 #include "ir/graph_utils.h"
-#include "include/common/utils/comm_manager.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/comm_manager.h"
+#include "include/utils/anfalgo.h"
 #include "utils/ms_context.h"
 
 namespace mindspore {
@@ -100,7 +100,7 @@ void CheckRealDivisorSize(const Shapes &shapes, const Shapes &real_divisor_shape
   }
 }
 
-// real divisor:
+// real divisor
 // 1, For static shape elements, the real divisor of symbol is static shape.
 // 2, For dynamic shape elements, if remainder != 0, the real divisor of symbol is the maximum common divisor of divisor
 // and remainder, else equal to divisor
@@ -218,7 +218,7 @@ bool ForwardHasDynamicShape(const FuncGraphPtr &root) {
   auto ret = root->get_return();
   MS_EXCEPTION_IF_NULL(ret);
   auto all_nodes = TopoSort(ret, SuccDeeperSimple);
-  auto graph_set = FindForwardGraphByRootNodes(all_nodes);
+  auto graph_set = FindForwardGraphByRootNodes(all_nodes, root);
   if (graph_set.empty()) {
     MS_LOG(INFO) << "Can not find the forward graph, so find the ops in root graph";
     auto fgs = root->manager()->func_graphs();

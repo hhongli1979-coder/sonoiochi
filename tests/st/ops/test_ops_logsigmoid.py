@@ -20,7 +20,7 @@ from mindspore import mint
 
 from tests.st.utils import test_utils
 from tests.mark_utils import arg_mark
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
 
 def generate_random_input(shape, dtype):
     return np.random.randn(*shape).astype(dtype)
@@ -40,7 +40,7 @@ def logsigmoid_backward_func(x):
     return ms.grad(logsigmoid_forward_func, (0,))(x)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', ['KBK', 'pynative'])
 def test_mint_logsigmoid_normal(mode):
     """
@@ -75,4 +75,4 @@ def test_mint_logsigmoid_dyn():
     """
     input1 = ms.Tensor(np.random.randn(2, 3, 4), ms.float32)
     input2 = ms.Tensor(np.random.randn(2, 3, 4, 4), ms.float32)
-    TEST_OP(logsigmoid_forward_func, [[input1], [input2]], 'logsigmoid', disable_mode=["GRAPH_MODE"])
+    TEST_OP(logsigmoid_forward_func, [[input1], [input2]], disable_mode=["GRAPH_MODE_GE"])

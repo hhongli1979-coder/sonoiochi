@@ -24,29 +24,28 @@
 #include <regex>
 #include "backend/ge_backend/runtime/graph_scheduler.h"
 #include "backend/ge_backend/utils/device_address_utils.h"
-#include "common/device_address.h"
-#include "include/common/utils/ms_device_shape_transfer.h"
-#include "include/common/utils/convert_utils.h"
-#include "backend/common/graph_kernel/graph_kernel_flags.h"
+#include "device_address/device_address.h"
+#include "include/utils/convert_utils.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
 #include "backend/ge_backend/pass/ge_backend_optimization.h"
 #include "utils/ms_context.h"
 #include "ir/tensor.h"
-#include "kernel/framework_utils.h"
-#include "debug/profiler/profiling.h"
+#include "ir/graph_utils.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/framework_utils.h"
+#include "tools/profiler/profiling.h"
 #include "include/backend/optimizer/helper.h"
 #include "base/base_ref_utils.h"
-#include "include/common/debug/dump_proto.h"
-#include "include/common/utils/parallel_context.h"
+#include "mindspore/ccsrc/utils/ir_dump/dump_proto.h"
+#include "include/utils/parallel_context.h"
 #ifdef ENABLE_DUMP_IR
-#include "include/common/debug/anf_ir_dump.h"
+#include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
 #endif
 #include "include/backend/optimizer/graph_optimizer.h"
-#include "debug/profiler/profiler.h"
-#include "include/common/utils/compile_cache_context.h"
-#include "utils/phase.h"
-#include "pipeline/jit/ps/base.h"
+#include "tools/profiler/profiler.h"
+#include "include/utils/compile_cache_context.h"
+#include "frontend/jit/ps/base.h"
 #include "mindspore/ops/op_def/framework_ops.h"
-#include "include/common/runtime_conf/runtime_conf.h"
+#include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "backend/ge_backend/executor/ge_graph_executor.h"
 
 namespace mindspore {
@@ -67,10 +66,10 @@ void SetSummaryNodesRefCount(const KernelGraph *graph) {
   for (const auto &item : summary_nodes) {
     const AnfNodePtr &node = item.second.first;
     size_t index = IntToSize(item.second.second);
-    auto device_address = AnfAlgo::GetMutableOutputAddr(node, index, false);
-    MS_EXCEPTION_IF_NULL(device_address);
-    device_address->set_original_ref_count(SIZE_MAX);
-    device_address->ResetRefCount();
+    auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(node, index, false);
+    MS_EXCEPTION_IF_NULL(kernel_tensor);
+    kernel_tensor->set_original_ref_count(SIZE_MAX);
+    kernel_tensor->ResetRefCount();
   }
 }
 
@@ -115,8 +114,7 @@ void ResetNodeId(const std::vector<KernelGraphPtr> &graphs) {
 
 GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
                                     const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,
-                                    const backend::BackendJitConfig &backend_jit_config, device::RunMode run_mode,
-                                    bool run_in_pynative) {
+                                    const backend::BackendJitConfig &backend_jit_config) {
   MS_EXCEPTION_IF_NULL(segment);
   MS_LOG(INFO) << "Status record: start compile graph.";
   auto nodes = segment->nodes_;
@@ -131,12 +129,11 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageConstructKernelGraph, start_time,
                                   profiler::GetClockSyscnt(), 1);
   SetGraphDependency(kernel_graph, segment);
-  return CompileGraph(kernel_graph, io_nodes, run_mode, run_in_pynative);
+  return CompileGraph(kernel_graph, io_nodes);
 }
 
 GraphId GraphCompiler::CompileGraph(const KernelGraphPtr &kernel_graph,
-                                    const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes, device::RunMode run_mode,
-                                    bool run_in_pynative) {
+                                    const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes) {
   MS_EXCEPTION_IF_NULL(session_);
   MS_EXCEPTION_IF_NULL(kernel_graph);
 
@@ -157,7 +154,7 @@ GraphId GraphCompiler::CompileGraph(const KernelGraphPtr &kernel_graph,
   session_->SetInputNodeUsage(kernel_graph, manager);
   kernel_graph->SetOptimizerFlag();
 
-  GraphId graph_id = CompileGraphImpl(kernel_graph, run_in_pynative);
+  GraphId graph_id = CompileGraphImpl(kernel_graph);
 
   kernel_graph->set_front_outputs(outputs);
   kernel_graph->set_root_graph_id(graph_id);
@@ -180,7 +177,7 @@ GraphCompilerInfo::~GraphCompilerInfo() {
   GraphScheduler::GetInstance().Clear(name_, graphs_, origin_parameters_order_, control_node_parser_);
 }
 
-GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, bool run_in_pynative) const {
+GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(session_);
   const auto &context = MsContext::GetInstance();
@@ -257,9 +254,9 @@ void GraphCompiler::CreateDeviceAddress(const KernelGraphPtr &graph) const {
   MS_LOG(INFO) << "Status record: end create device address. graph id: " << graph->graph_id();
 }
 
-void GraphCompiler::RegisterSummaryCallBackFunc(const CallBackFunc &callback) const {
+void GraphCompiler::RegisterSummaryCallBackFunc() const {
   MS_EXCEPTION_IF_NULL(session_);
-  session_->RegisterSummaryCallBackFunc(callback);
+  session_->RegisterSummaryCallBackFunc();
 }
 
 void GraphCompiler::Summary(const std::vector<KernelGraphPtr> &graphs) const {

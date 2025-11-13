@@ -18,11 +18,12 @@
 #include <vector>
 #include <memory>
 #include <utility>
+#include "ir/tensor_new.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/nn_ops.h"
-#include "include/common/utils/anfalgo.h"
-#include "plugin/res_manager/ascend/op_adapter/op_adapter_map.h"
-#include "plugin/res_manager/ascend/op_adapter/op_adapter_desc.h"
+#include "include/utils/anfalgo.h"
+#include "plugin/ascend/res_manager/op_adapter/op_adapter_map.h"
+#include "plugin/ascend/res_manager/op_adapter/op_adapter_desc.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_e.h"
 
 namespace mindspore {
@@ -35,17 +36,7 @@ const AnfNodePtr ConvertDataDependToControlDepend::Process(const FuncGraphPtr &f
                                                            const EquivPtr &) const {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(node);
-  const PrimitiveSet no_convert_set = {prim::kPrimInitDataSetQueue,
-                                       prim::kPrimCustom,
-                                       prim::kPrimInitPartitionMap,
-                                       prim::kPrimInitEmbeddingHashmap,
-                                       prim::kPrimEmbeddingTableImport,
-                                       prim::kPrimEmbeddingComputeVarExport,
-                                       prim::kPrimEmbeddingComputeVarImport,
-                                       prim::kPrimEmbeddingTableExport,
-                                       prim::kPrimEmbeddingTableEvict,
-                                       prim::kPrimEmbeddingFeatureMappingExport,
-                                       prim::kPrimEmbeddingFeatureMappingInsert};
+  const PrimitiveSet no_convert_set = {prim::kPrimInitDataSetQueue, prim::kPrimCustom};
   auto cnode = node->cast<CNodePtr>();
   if (cnode == nullptr || common::AnfAlgo::HasNodeAttr(kDataToControl, cnode) || !AnfUtils::IsRealKernel(node) ||
       IsOneOfPrimitiveCNode(node, no_convert_set)) {
@@ -82,7 +73,7 @@ const AnfNodePtr ConvertDataDependToControlDepend::Process(const FuncGraphPtr &f
   }
 
   MS_LOG(DEBUG) << "Process node: " << node->fullname_with_scope();
-  auto tensor = std::make_shared<tensor::Tensor>(0.0);
+  auto tensor = tensor::from_scalar(0.0);
   auto kernel_graph = func_graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
   ValueNodePtr value_node = kernel_graph->NewValueNode(tensor->ToAbstract(), tensor);

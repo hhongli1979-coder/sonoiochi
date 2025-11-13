@@ -47,14 +47,15 @@ class OpTemplateParser:
         self.op_proto = op_proto
         self.tensor_arg_handler_prt_template = Template(
             "parse_args.arg_list_[${idx}] = "
-            "py::cast((*pynative::${func_str}(\"${func_name}\", \"${op_arg_name}\", "
+            "PyLong_FromLong((*pynative::${func_str}(\"${func_name}\", \"${op_arg_name}\", "
             "parse_args.arg_list_[${idx}]))->value());\n"
             "parse_args.src_types_[${idx}] = ops::OP_DTYPE::DT_BEGIN;\n"
             "parse_args.dst_types_[${idx}] = ${new_type};\n"
         )
         self.function_arg_handler_prt_template = Template(
             "parse_args.arg_list_[${idx}] = "
-            "py::cast((*${func_str}(\"${func_name}\", \"${op_arg_name}\", parse_args.arg_list_[${idx}]))->value());\n"
+            "PyLong_FromLong((*${func_str}(\"${func_name}\", \"${op_arg_name}\", "
+            "parse_args.arg_list_[${idx}]))->value());\n"
             "parse_args.src_types_[${idx}] = ops::OP_DTYPE::DT_BEGIN;\n"
             "parse_args.dst_types_[${idx}] = ${new_type};\n"
         )
@@ -79,7 +80,8 @@ class OpTemplateParser:
                                      "to_output_padding": "ops::OP_DTYPE::DT_TUPLE_INT",
                                      "to_rates": "ops::OP_DTYPE::DT_TUPLE_INT"}
 
-    def _parse_call_args_types(self, op_proto, basic_type=False, is_convert=False):
+    @staticmethod
+    def _parse_call_args_types(op_proto, basic_type=False, is_convert=False):
         """
         Parses the data types of the call arguments for the operator.
 
@@ -449,7 +451,7 @@ class OpTemplateParser:
                                for word in arg_handler.split('_'))
             if arg_handler:
                 op_arg_name = op_arg.arg_name
-                new_type = self.arg_handler_type_map[arg_handler]
+                new_type = self.arg_handler_type_map.get(arg_handler, "Not exist")
                 if func_str in ("StrToEnum", "DtypeToTypeId"):
                     arg_handler_str = arg_handler_prt_template.replace(func_str=func_str,
                                                                        func_name=func_name,
@@ -470,7 +472,8 @@ class OpTemplateParser:
 
         return arg_handler_processor
 
-    def get_input_tensor_index(self, op_proto):
+    @staticmethod
+    def get_input_tensor_index(op_proto):
         """
         Get index of input.
 
@@ -515,7 +518,7 @@ class OpTemplateParser:
                     continue
             is_optional = is_optional_param(op_arg)
             if op_proto.op_view:
-                convert_func = basic_type_convert_str(op_arg.arg_dtype, False)
+                convert_func = basic_type_convert_str(op_arg.arg_dtype, is_optional)
                 if convert_func != "":
                     arg_convert_str = arg_basic_convert_template.replace(convert_func=convert_func,
                                                                          index=idx)

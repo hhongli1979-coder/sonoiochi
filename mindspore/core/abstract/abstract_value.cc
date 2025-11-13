@@ -22,8 +22,10 @@
 #include <algorithm>
 #include <utility>
 
+#include "ir/map_tensor.h"
 #include "ir/value.h"
-#include "utils/hash_map.h"
+#include "ir/dtype/ref.h"
+#include "ir/dtype/tensor_type.h"
 #include "utils/hashing.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
@@ -308,7 +310,7 @@ AbstractBasePtr AbstractScalar::Join(const AbstractBasePtr &other) {
   const auto &this_value = GetValueTrack();
   const auto &value_other = other->GetValueTrack();
   if (other->isa<AbstractNegligible>() && !this_value->isa<ValueAny>()) {
-    return std::make_shared<AbstractAny>();
+    return AbstractBroaden(shared_from_base<AbstractBase>());
   }
 
   ValuePtr res_value = ValueJoin(this_value, value_other);
@@ -349,6 +351,15 @@ bool AbstractType::operator==(const AbstractBase &other) const {
   }
   return tid() == other.tid() &&
          IsEqual(dyn_cast_ptr<Type>(GetValueTrack()), dyn_cast_ptr<Type>(other.GetValueTrack()));
+}
+
+AbstractBasePtr AbstractType::Join(const AbstractBasePtr &other) {
+  MS_EXCEPTION_IF_NULL(other);
+  bool success = (*this == *other);
+  if (!success) {
+    TypeJoinLogging(GetTypeTrack(), other->GetTypeTrack(), shared_from_base<AbstractBase>(), other);
+  }
+  return shared_from_base<AbstractBase>();
 }
 
 std::string AbstractType::ToString() const {
@@ -784,9 +795,9 @@ bool CheckElementAbstractSame(const AbstractBasePtr &first_element, const Abstra
                              << "The 0th element type is: " << TypeIdToString(first_element_type_id) << ". The " << i
                              << "th element type is: " << TypeIdToString(cur_element_type_id);
   }
-  auto first_element_shape = first_element->GetShape();
+  const auto &first_element_shape = first_element->GetShape();
   MS_EXCEPTION_IF_NULL(first_element_shape);
-  auto cur_element_shape = cur_element->GetShape();
+  const auto &cur_element_shape = cur_element->GetShape();
   MS_EXCEPTION_IF_NULL(cur_element_shape);
   if (*first_element_shape != *cur_element_shape) {
     return false;
@@ -1052,7 +1063,7 @@ bool AbstractSequence::PurifyElements() {
       MS_LOG(INFO) << "Check if all sequence nodes are released, or none elements use flags in them. nodes size: "
                    << sequence_nodes_->size();
     } else {
-      MS_LOG(INFO) << "Check if none elements use flags in sequence ndoes. one of node: "
+      MS_LOG(INFO) << "Check if none elements use flags in sequence nodes. one of node: "
                    << not_free_node->DebugString();
     }
     return false;
@@ -1896,7 +1907,7 @@ AbstractBasePtr AbstractNegligible::Join(const AbstractBasePtr &other) {
   if (other->isa<AbstractScalar>()) {
     const auto &value_other = other->GetValueTrack();
     if (!value_other->isa<ValueAny>()) {
-      return std::make_shared<AbstractAny>();
+      return AbstractBroaden(other);
     }
   }
   return other;
@@ -2133,6 +2144,7 @@ bool AbstractRefTensor::operator==(const AbstractBase &other) const {
 }
 
 AbstractBasePtr AbstractRefTensor::Join(const std::shared_ptr<AbstractRefTensor> &other) {
+  MS_EXCEPTION_IF_NULL(other);
   if (*this == *other) {
     return shared_from_base<AbstractRefTensor>();
   }

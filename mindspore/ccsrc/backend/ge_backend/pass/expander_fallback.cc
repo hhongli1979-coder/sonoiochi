@@ -18,11 +18,12 @@
 #include <vector>
 #include "backend/common/expander/fallback/expander_fallback.h"
 #include "backend/common/pass/value_graph_binder.h"
-#include "common/device_type.h"
+#include "ir/device_type.h"
+#include "ir/graph_utils.h"
 #include "include/backend/kernel_graph.h"
-#include "include/common/utils/anfalgo.h"
-#include "kernel/ascend/opapi/aclnn_kernel_build.h"
-#include "plugin/res_manager/ascend/op_adapter/op_adapter_util.h"
+#include "include/utils/anfalgo.h"
+#include "kernel/ascend/aclnn/kernel_mod_impl/aclnn_kernel_build.h"
+#include "plugin/ascend/res_manager/op_adapter/op_adapter_util.h"
 
 namespace mindspore {
 namespace opt {
@@ -32,7 +33,7 @@ bool ExpanderFallback::Run(const FuncGraphPtr &graph) {
   auto IsRegisteredAdapter = [](const AnfNodePtr &node) { return device::ascend::ConvertCheck(node); };
 
   bool changed = false;
-  std::vector<AnfNodePtr> node_list = TopoSort(graph->get_return());
+  const std::vector<AnfNodePtr> node_list = TopoSort(graph->get_return());
   for (auto &node : node_list) {
     MS_EXCEPTION_IF_NULL(node);
     if (!IsRegisteredAdapter(node)) {

@@ -60,7 +60,8 @@ def _fill_param_into_net(net, parameter_list):
         if np_val.shape == (1,):
             parameter_dict[param_name] = Parameter(np_val, name=param_name)
         elif np_val.shape == ():
-            parameter_dict[param_name] = Parameter(Tensor(np_val.tolist(), mstype.pytype_to_dtype(np_val.dtype)),
+            # pylint:disable=protected-access
+            parameter_dict[param_name] = Parameter(Tensor(np_val.tolist(), mstype._pytype_to_dtype(np_val.dtype)),
                                                    name=param_name)
         else:
             parameter_dict[param_name] = Parameter(Tensor(np_val), name=param_name)
@@ -486,7 +487,7 @@ class RunContext:
     `RunContext` is mainly used to collect context-related information about the model during
     training or eval and pass it into the Callback object as an input parameter to share information.
 
-    Callback objects not only can obtain the Model context information by calling by
+    Callback objects not only can obtain the Model context information by calling
     `RunContext.original_args()` and add extra attributes to the information, but also can stop the
     training process by calling `request_stop` method.
 
@@ -584,7 +585,7 @@ class RunContext:
         Return whether a stop is requested or not.
 
         Returns:
-            bool, if true, model.train() stops iterations.
+            bool. If True, model.train() stops iterations.
         """
         return self._stop_requested
 

@@ -23,9 +23,8 @@
 #include <vector>
 #include <set>
 #include "mindapi/base/macros.h"
-#include "ir/meta_tensor.h"
 #include "utils/log_adapter.h"
-#include "ir/tensor_data.h"
+#include "ir/tensor.h"
 
 namespace mindspore {
 // Current not support multi -thread use this Single Instance
@@ -41,9 +40,9 @@ class MS_CORE_API LLMManager {
   /// \brief Destructor.
   ~LLMManager() = default;
 
-  tensor::TensorDataPtr get_graph_input(const std::string &name);
+  tensor::TensorPtr get_graph_input(const std::string &name);
 
-  void add_graph_input(const std::string &name, tensor::TensorDataPtr tensor);
+  void add_graph_input(const std::string &name, tensor::TensorPtr tensor);
 
   void reset_graph_inputs();
 
@@ -53,10 +52,34 @@ class MS_CORE_API LLMManager {
 
   void Clear();
 
+  template <typename T1, typename T2>
+  bool GetGraphInputToVector(const std::string &tensor_name, std::vector<T2> *output) {
+    auto in_tensor = get_graph_input(tensor_name);
+    if (in_tensor == nullptr) {
+      output->clear();
+      return false;
+    }
+    // then use graph_input tensor value to set seq_len if saved
+    auto in_tensor_data = static_cast<T1 *>(in_tensor->data_c());
+    if (in_tensor_data == nullptr) {
+      output->clear();
+      return false;
+    }
+    auto in_tensor_data_num = in_tensor->Size();
+    output->resize(in_tensor_data_num);
+
+    for (size_t i = 0; i < in_tensor_data_num; i++) {
+      (*output)[i] = static_cast<T2>(in_tensor_data[i]);
+    }
+
+    return true;
+  }
+
  private:
   bool force_resize_kernel_{false};
-  std::map<std::string, tensor::TensorDataPtr> graph_inputs_map_;
+  std::map<std::string, tensor::TensorPtr> graph_inputs_map_;
   std::set<std::string> force_resize_kernel_set_{};
 };
+
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_UTILS_LLM_MANAGER_H_

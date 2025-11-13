@@ -36,6 +36,8 @@ from mindspore.profiler.platform.base_profiler import BaseProfiler
 from mindspore.profiler.common.profiler_path_manager import ProfilerPathManager
 from mindspore.profiler.common.profiler_info import ProfilerInfo
 from mindspore.profiler.common.process_pool import MultiProcessPool
+from mindspore.profiler.common.constant import MsprofModeName
+from mindspore.profiler.common.util import no_exception_func
 from mindspore.profiler.analysis.task_manager import TaskManager
 from mindspore.profiler.analysis.time_converter import TimeConverter
 from mindspore.profiler.analysis.parser.ascend_cann_parser import AscendMsprofParser
@@ -58,6 +60,7 @@ from mindspore.profiler.analysis.viewer.ms_operator_details_viewer import MsOper
 from mindspore.profiler.common.util import print_msg_with_pid
 from mindspore.profiler.common.log import ProfilerLogger
 from mindspore.profiler.mstx import Mstx
+from mindspore.profiler.common.util import get_device_id
 
 
 @PROFILERS.register_module(DeviceTarget.NPU.value)
@@ -68,6 +71,7 @@ class NpuProfiler(BaseProfiler):
 
     def __init__(self) -> None:
         super().__init__()
+        self._is_env_not_valid = self._is_environment_not_valid()
         self._prof_ctx = ProfilerContext()
         self._prof_info = ProfilerInfo()
         self._prof_path_mgr = ProfilerPathManager()
@@ -78,7 +82,7 @@ class NpuProfiler(BaseProfiler):
         # initialize profiler backend
         self._profiler.init(
             self._prof_ctx.ascend_ms_dir,
-            int(self._prof_ctx.device_id),
+            int(get_device_id()),
             json.dumps(self._prof_ctx.npu_profiler_params),
         )
         self._logger.info("NpuProfiler init profiler backend params %s",
@@ -86,10 +90,6 @@ class NpuProfiler(BaseProfiler):
 
         # record original profiler params
         self._prof_info.profiler_parameters = self._prof_ctx.original_params
-        self._prof_info.ms_profiler_info = {
-            "rank_id": self._prof_ctx.rank_id,
-            "device_id": self._prof_ctx.device_id,
-        }
 
         # initialize minddata profiler
         if self._prof_ctx.data_process:
@@ -101,6 +101,8 @@ class NpuProfiler(BaseProfiler):
 
     def start(self) -> None:
         """Start profiling."""
+        if self._is_env_not_valid:
+            return
         self._logger.info("NpuProfiler start.")
 
         Mstx.enable = self._prof_ctx.npu_profiler_params.get("mstx", False)
@@ -119,6 +121,8 @@ class NpuProfiler(BaseProfiler):
 
     def stop(self) -> None:
         """Stop profiling."""
+        if self._is_env_not_valid:
+            return
         self._logger.info("NpuProfiler stop.")
 
         Mstx.enable = False
@@ -135,19 +139,46 @@ class NpuProfiler(BaseProfiler):
             self._md_profiler.stop()
             self._md_profiler.save(self._prof_ctx.framework_path)
 
+        if ProfilerActivity.NPU in self._prof_ctx.activities:
+            prof_dir = glob.glob(os.path.join(self._prof_ctx.ascend_ms_dir, "PROF_*"))
+            if not prof_dir:
+                logger.error(f"No PROF_* directory found in {self._prof_ctx.ascend_ms_dir}")
+                return
+
+            self._prof_ctx.msprof_profile_path = prof_dir[0]
+            self._prof_ctx.device_id = self._prof_ctx.msprof_profile_device_path.split("_")[-1]
+
+        self._prof_info.ms_profiler_info = {
+            "rank_id": self._prof_ctx.rank_id,
+            "device_id": self._prof_ctx.device_id,
+        }
+
         self._prof_info.save(self._prof_ctx.ascend_ms_dir, self._prof_ctx.rank_id)
 
     def analyse(self, **kwargs) -> None:
         """Analyse the profiling data."""
+        if self._is_env_not_valid:
+            return
         self._logger.info("NpuProfiler analyse.")
 
-        NPUProfilerAnalysis.online_analyse()
+        NPUProfilerAnalysis.online_analyse(async_mode=kwargs.get('async_mode'))
 
     def finalize(self) -> None:
         """Finalize profiling data."""
+        if self._is_env_not_valid:
+            return
         self._logger.info("NpuProfiler finalize.")
         if self._profiler:
             self._profiler.finalize()
+
+    @staticmethod
+    def _is_environment_not_valid() -> bool:
+        # check msprof dynamic environment variable
+        if os.getenv(MsprofModeName.MSPROF_DYNAMIC_ENV) is not None:
+            logger.error(f"The environment variable '{MsprofModeName.MSPROF_DYNAMIC_ENV}' has been set."
+                         f"Please execute 'unset {MsprofModeName.MSPROF_DYNAMIC_ENV}'.")
+            return True
+        return False
 
 
 class NPUProfilerAnalysis:
@@ -156,6 +187,7 @@ class NPUProfilerAnalysis:
     """
 
     @classmethod
+    @no_exception_func()
     def online_analyse(cls, async_mode: bool = False):
         """
         Online analysis for NPU
@@ -169,6 +201,7 @@ class NPUProfilerAnalysis:
             cls._run_tasks(**ProfilerContext().to_dict())
 
     @classmethod
+    @no_exception_func()
     def offline_analyse(
             cls,
             path: str,
@@ -188,12 +221,6 @@ class NPUProfilerAnalysis:
         """
         prof_ctx = ProfilerContext()
         if ProfilerActivity.NPU in prof_ctx.activities:
-            prof_dir = glob.glob(os.path.join(prof_ctx.ascend_ms_dir, "PROF_*"))
-            if not prof_dir:
-                logger.error(f"No PROF_* directory found in {prof_ctx.ascend_ms_dir}")
-                return
-
-            prof_ctx.msprof_profile_path = prof_dir[0]
             ProfilerPathManager().clean_analysis_cache()
             ProfilerPathManager().create_output_path()
             ProfilerInfo().load_time_parameters(
@@ -258,11 +285,15 @@ class NPUProfilerAnalysis:
         task_mgr = cls._construct_task_mgr(**kwargs)
         task_mgr.run()
         ProfilerLogger.get_instance().info(json.dumps(task_mgr.cost_time, indent=4))
-        activities = kwargs.get("activities")
-        if activities and ProfilerActivity.NPU.value in activities:
-            ProfilerPathManager().move_db_file()
-        if kwargs.get("data_simplification") and ProfilerActivity.NPU.value in kwargs.get("activities"):
-            ProfilerPathManager().simplify_data()
+        activities = kwargs.get("activities", [])
+        export_type = kwargs.get("export_type", [])
+        if ProfilerActivity.NPU.value in activities:
+            if ExportType.Db.value in export_type:
+                ProfilerPathManager().move_db_file()
+            else:
+                ProfilerPathManager().remove_db_file()
+            if kwargs.get("data_simplification"):
+                ProfilerPathManager().simplify_data()
 
     @classmethod
     def _construct_task_mgr(cls, **kwargs) -> TaskManager:

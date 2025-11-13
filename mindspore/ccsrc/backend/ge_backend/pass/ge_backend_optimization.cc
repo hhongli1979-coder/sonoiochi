@@ -20,12 +20,14 @@
 #include <string>
 #include <set>
 #include <vector>
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/debug/anf_ir_dump.h"
-#include "include/common/debug/dump_proto.h"
-#include "debug/profiler/profiling.h"
+#include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
+#include "mindspore/ccsrc/utils/ir_dump/dump_proto.h"
+#include "include/runtime/utils/runtime_conf/runtime_env.h"
+#include "tools/profiler/profiling.h"
 #include "include/backend/optimizer/graph_optimizer.h"
+#include "ir/graph_utils.h"
 #include "backend/ge_backend/pass/scalar_ops_output_unify_mindir.h"
 #include "backend/ge_backend/pass/shape_unify_mindir.h"
 #include "backend/ge_backend/pass/maketuple_unify_mindir.h"
@@ -61,7 +63,6 @@
 #include "backend/ge_backend/pass/unfold_nested_output.h"
 #include "backend/ge_backend/pass/unfold_maketuple.h"
 #include "backend/ge_backend/pass/broadcast_for_select.h"
-#include "backend/ge_backend/pass/add_noop_to_es_grad.h"
 #include "backend/ge_backend/pass/bce_with_logits_loss_for_ge.h"
 #include "backend/ge_backend/pass/matmul_allreduce_fusion.h"
 #include "backend/common/pass/custom_defined_depend.h"
@@ -74,7 +75,7 @@
 #include "backend/common/pass/other/process_partial_inline.h"
 #include "backend/ge_backend/pass/expander_fallback.h"
 #include "backend/common/pass/other/convert_pad_v3_paddings.h"
-#include "backend/common/pass/other/convert_embedding_dense_grad_padding.h"
+#include "backend/ge_backend/pass/convert_embedding_dense_grad_padding.h"
 #include "backend/common/pass/mindir/renorm_split.h"
 #include "backend/common/pass/mindir/reduce_axis_update.h"
 #include "backend/common/pass/mindir/clip_by_norm_fission.h"
@@ -116,7 +117,6 @@
 #include "backend/common/pass/convert_const_input_to_tensor_input.h"
 #include "backend/common/pass/convert_tuple_output_to_maketuple.h"
 #include "backend/common/pass/convert_unused_tuple_para_to_make_tuple.h"
-#include "backend/common/pass/flatten_concat_fission.h"
 #include "backend/common/pass/add_input_structural_for_py_execute.h"
 #include "backend/common/pass/broadcast_to_fusion.h"
 #include "backend/common/pass/add_attr_to_node/add_attr_to_node.h"
@@ -338,7 +338,6 @@ void GEBackendOptimization(const KernelGraphPtr &kernel_graph) {
   opt_ge_pm->AddPass(std::make_shared<mindspore::opt::UnfoldNestedOutput>("unfold_nested_output"));
   opt_ge_pm->AddPass(std::make_shared<mindspore::opt::UnfoldMaketuple>("unfold_nested_maketuple"));
   opt_ge_pm->AddPass(std::make_shared<mindspore::opt::BroadCastForSelect>());
-  opt_ge_pm->AddPass(std::make_shared<mindspore::opt::AddNoOpToESGrad>());
   opt_ge_pm->AddPass(std::make_shared<mindspore::opt::BCEWithLogitsLossForGe>());
   opt_ge_pm->AddPass(std::make_shared<mindspore::opt::CustomDefinedDepend>(true, kernel_graph->graph_id()));
 
@@ -373,7 +372,7 @@ void GEBackendOptimizeACL(const KernelGraphPtr &kernel_graph) {
   opt_acl_pm->AddPass(std::make_shared<mindspore::opt::ProcessCallInline>());
   opt_acl_pm->AddPass(std::make_shared<mindspore::opt::SeedAdapter>());
 
-  if (common::IsEnableRuntimeConfig(common::kRuntimeInsertTensorMove)) {
+  if (runtime::IsEnableRuntimeConfig(runtime::kRuntimeInsertTensorMove)) {
     opt_acl_pm->AddPass(std::make_shared<mindspore::opt::InsertTensorMoveForHcclOpGe>());
   } else {
     opt_acl_pm->AddPass(std::make_shared<mindspore::opt::InsertTensorMoveForCommunication>());
@@ -559,7 +558,6 @@ void BackendCommonOptimization(const KernelGraphPtr &kernel_graph) {
   common_pm->AddPass(std::make_shared<mindspore::opt::ConvertConstInputToTensorInputForPrint>());
   common_pm->AddPass(std::make_shared<mindspore::opt::ConvertTupleOutputToMaketuple>());
   common_pm->AddPass(std::make_shared<mindspore::opt::ConvertUnusedTupleParaToMakeTuple>());
-  common_pm->AddFusionPass(std::make_shared<mindspore::opt::FlattenConcatFission>());
   common_pm->AddPass(std::make_shared<mindspore::opt::AddInputStructuralForPyExecute>());
   common_pm->AddFusionPass(std::make_shared<mindspore::opt::BroadcastToFusion>());
   common_pm->AddPass(std::make_shared<mindspore::opt::AddAttrToNode>());

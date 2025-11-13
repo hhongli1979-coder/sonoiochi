@@ -19,7 +19,7 @@ import mindspore as ms
 from mindspore import Tensor, mint, ops, jit
 from tests.mark_utils import arg_mark
 from tests.st.utils import test_utils
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
 
 
 def generate_random_input(shape, dtype):
@@ -47,7 +47,7 @@ def std_backward_tensor(x, dim=None, correction=1, keepdim=False):
     return ops.grad(std_forward_tensor, (0, 1, 2, 3))(x, dim, correction, keepdim)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_mint_std_tensor(mode):
     """
@@ -78,7 +78,7 @@ def test_mint_std_tensor(mode):
     assert np.allclose(output.asnumpy(), expect_output)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_mint_std_norlmal(mode):
     """
@@ -149,4 +149,4 @@ def test_mint_std_dynamic_shape():
     keep_dims2 = True
     TEST_OP(std_forward, [[x1, axis1, correction1, keep_dims1],
                           [x2, axis2, correction2, keep_dims2]],
-            '', disable_yaml_check=True, disable_mode=["GRAPH_MODE"])
+            disable_mode=["GRAPH_MODE_GE"])

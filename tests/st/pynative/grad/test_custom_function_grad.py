@@ -31,13 +31,13 @@ oneslike = P.OnesLike()
 class MultiInputFunctionNet(_Function):
     @staticmethod
     def forward(ctx, x, y):
-        t = x*x
-        z = t+y
+        t = x * x
+        z = t + y
         return z
 
     @staticmethod
     def backward(ctx, z):
-        return z*3, z*4
+        return z * 3, z * 4
 
 
 @arg_mark(plat_marks=['cpu_linux'],
@@ -62,13 +62,13 @@ def test_custom_function_multi_input():
 class MutiInputFunctionErrorNet(_Function):
     @staticmethod
     def forward(ctx, x, y):
-        t = x*x
-        z = t+y
+        t = x * x
+        z = t + y
         return z
 
     @staticmethod
     def backward(ctx, z):
-        return z*3
+        return z * 3
 
 
 @arg_mark(plat_marks=['cpu_linux'],
@@ -93,13 +93,13 @@ def test_custom_function_multi_input_grad_num_wrong():
 class MultiInputMultiOutputFunctionNet(_Function):
     @staticmethod
     def forward(ctx, x, y):
-        t = x*x
-        z = t+y
+        t = x * x
+        z = t + y
         return z, t
 
     @staticmethod
     def backward(ctx, z, t):
-        return z*3, z*4
+        return z * 3, z * 4
 
 
 @arg_mark(plat_marks=['cpu_linux'],
@@ -124,13 +124,13 @@ def test_custom_function_multi_input_multi_output():
 class MultiInputMultiOutputStarArgsFunctionNet(_Function):
     @staticmethod
     def forward(ctx, x, y):
-        t = x*x
-        z = t+y
+        t = x * x
+        z = t + y
         return z, t
 
     @staticmethod
     def backward(ctx, *args):
-        return args[0]*3, args[1]*4
+        return args[0] * 3, args[1] * 4
 
 
 @arg_mark(plat_marks=['cpu_linux'],
@@ -155,13 +155,13 @@ def test_custom_function_multi_input_multi_output_star_args():
 class MultiInputMultiOutputNotTensorFunctionNet(_Function):
     @staticmethod
     def forward(ctx, x, y):
-        t = x*x
-        z = t+y
+        t = x * x
+        z = t + y
         return z, 4, t
 
     @staticmethod
     def backward(ctx, *args):
-        return args[0]*3, args[2]*4
+        return args[0] * 3, args[2] * 4
 
 
 @arg_mark(plat_marks=['cpu_linux'],
@@ -186,13 +186,13 @@ def test_custom_function_multi_input_multi_output_not_tensor():
 class MultiInputMultiOutputFunctionErrorNet(_Function):
     @staticmethod
     def forward(ctx, x, y):
-        t = x*x
-        z = t+y
+        t = x * x
+        z = t + y
         return z, t
 
     @staticmethod
     def backward(ctx, z):
-        return z*3, z*4
+        return z * 3, z * 4
 
 
 @arg_mark(plat_marks=['cpu_linux'],
@@ -216,13 +216,13 @@ def test_custom_function_multi_backward_input_num_wrong():
 class MultiInputMultiOutputFunctionError1Net(_Function):
     @staticmethod
     def forward(ctx, x, y):
-        t = x*x
-        z = t+y
+        t = x * x
+        z = t + y
         return z, t
 
     @staticmethod
     def backward(ctx, z, t):
-        return z*3, z*4
+        return z * 3, z * 4
 
 
 @arg_mark(plat_marks=['cpu_linux'],
@@ -247,13 +247,13 @@ def test_custom_function_no_tensor_grad_should_be_none():
 class MultiInputMultiOutputFunctionError2Net(_Function):
     @staticmethod
     def forward(ctx, x, y):
-        t = x*x
-        z = t+y
+        t = x * x
+        z = t + y
         return z, t
 
     @staticmethod
     def backward(ctx, z, t):
-        return z*3, 4
+        return z * 3, 4
 
 
 @arg_mark(plat_marks=['cpu_linux'],
@@ -279,8 +279,8 @@ class CustomFunctionContextNet(_Function):
     @staticmethod
     def forward(ctx, x):
         ctx.age = 7
-        x2 = x*x
-        y = x2+1
+        x2 = x * x
+        y = x2 + 1
         ctx.save_for_backward(x, x2, y)
         return y
 
@@ -315,8 +315,8 @@ def test_custom_function_context():
 class CustomFunctionNeedGradNet(_Function):
     @staticmethod
     def forward(ctx, x, y):
-        x2 = x*x
-        z = x2+1
+        x2 = x * x
+        z = x2 + 1
         return z
 
     @staticmethod
@@ -353,8 +353,8 @@ class CustomFunctionNeedGradForwardNet(_Function):
         assert len(need_grad) == 2, "number of need grad should be same as input size."
         assert need_grad[0], "first input need grad"
         assert not need_grad[1], "second input do not need grad"
-        x2 = x*x
-        z = x2+1
+        x2 = x * x
+        z = x2 + 1
         return z
 
     @staticmethod
@@ -385,16 +385,16 @@ class CustomFunctionDirtyTensorError1Net(_Function):
     def forward(ctx, x, y):
         x.add_(1)
         ctx.mark_dirty(x)
-        z = x+y
+        z = x + y
         return z
 
     @staticmethod
     def backward(ctx, grad_output):
-        return grad_output, grad_output*2
+        return grad_output, grad_output * 2
 
 
 @arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_custom_function_dirty_tensor_must_all_be_output():
@@ -417,16 +417,16 @@ class CustomFunctionDirtyTensorError2Net(_Function):
     def forward(ctx, x, y):
         x.add_(1)
         ctx.mark_dirty(x)
-        z = x+y
+        z = x + y
         return z, x
 
     @staticmethod
     def backward(ctx, grad_output, a):
-        return grad_output, grad_output*2
+        return grad_output, grad_output * 2
 
 
 @arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_custom_function_dirty_tensor_is_need_grad_leaf():
@@ -449,12 +449,12 @@ class CustomFunctionDirtyTensorNet(_Function):
     def forward(ctx, x, y):
         x.add_(1)
         ctx.mark_dirty(x)
-        z = x+y
+        z = x + y
         return z, x
 
     @staticmethod
     def backward(ctx, grad_output, a):
-        return grad_output, grad_output*2
+        return grad_output, grad_output * 2
 
 
 class CustomFunctionLeafNet(nn.Cell):
@@ -464,7 +464,7 @@ class CustomFunctionLeafNet(nn.Cell):
 
 
 @arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_custom_function_dirty_tensor_not_leaf_no_grad():
@@ -487,7 +487,7 @@ class CustomFunctionLeafNet1(nn.Cell):
 
 
 @arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_custom_function_dirty_tensor_not_leaf_need_grad():
@@ -505,6 +505,44 @@ def test_custom_function_dirty_tensor_not_leaf_need_grad():
     assert np.allclose(grads[1].asnumpy(), np.array([2], dtype=np.float32), 0.00001, 0.00001)
 
 
+class InplaceMulOp(_Function):
+    @staticmethod
+    def forward(ctx, x, y):
+        ctx.save_for_backward(x.clone(), y)
+        ctx.mark_dirty(x)
+        return x.mul_(y)
+
+    @staticmethod
+    def backward(ctx, grad_out):
+        x, y = ctx.saved_tensors
+        grad_x = grad_out * y if ctx.needs_input_grad[0] else None
+        grad_y = grad_out * x if ctx.needs_input_grad[1] else None
+        return grad_x, grad_y
+
+
+@arg_mark(plat_marks=['platform_ascend'],
+          level_mark='level1',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_custom_function_dirty_tensor_is_view():
+    """
+    Feature: Custom autograd function.
+    Description: Input tensor of forward function is not leaf and is a view tensor, need to do grad, can be modified.
+    Expectation: success.
+    """
+    x = Tensor([2.0, 1.0], mindspore.float32)
+    y = Tensor([3.0, 2.0], mindspore.float32)
+
+    def fn(x, y):
+        z = x + y
+        return InplaceMulOp.apply(z[0], y[0])
+
+    grad_op = ops.GradOperation(get_all=True)(fn)
+    grad_x, grad_y = grad_op(x, y)
+    assert np.allclose(grad_x.asnumpy(), np.array([3.0, 0.0], dtype=np.float32), 0.00001, 0.00001)
+    assert np.allclose(grad_y.asnumpy(), np.array([8.0, 0.0], dtype=np.float32), 0.00001, 0.00001)
+
+
 class CustomFunctionNotLeafNet(nn.Cell):
     def construct(self, y):
         x = Tensor([2., 2, 2], mindspore.float32)
@@ -513,7 +551,7 @@ class CustomFunctionNotLeafNet(nn.Cell):
 
 
 @arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_custom_function_dirty_view_multi_output_error():
@@ -672,7 +710,7 @@ class CustomFunctionViewNotInAndDirtyWrapNet(nn.Cell):
 
 
 @arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_custom_function_view_not_in_and_dirty():
@@ -713,7 +751,7 @@ class CustomFunctionMultiDiffOutputWrapNet(nn.Cell):
 
 
 @arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 def test_custom_function_multi_diff_output():
@@ -734,8 +772,8 @@ def test_custom_function_multi_diff_output():
 class CustomFunctionMaterializeGradsNet(_Function):
     @staticmethod
     def forward(ctx, x, y):
-        x2 = x*x
-        z = x2+1
+        x2 = x * x
+        z = x2 + 1
         return z, x2
 
     @staticmethod
@@ -772,8 +810,8 @@ def test_custom_function_materialize_grad():
 class CustomFunctionNotMaterializeGradsNet(_Function):
     @staticmethod
     def forward(ctx, x, y):
-        x2 = x*x
-        z = x2+1
+        x2 = x * x
+        z = x2 + 1
         ctx.set_materialize_grads(False)
         return z, x2
 
@@ -810,8 +848,8 @@ def test_custom_function_not_materialize_grad():
 class CustomFunctionWithAttr(_Function):
     @staticmethod
     def forward(ctx, x, y):
-        x2 = x*x
-        z = x2+1
+        x2 = x * x
+        z = x2 + 1
         x.tensor = x2
         ctx.set_materialize_grads(False)
         ctx.save_for_backward(x)
@@ -841,23 +879,28 @@ def test_custom_function_with_attr():
     grad_net(net.apply)(x, y)
 
 
-class CustomFunctionAutoReduceNet(_Function):
-    @staticmethod
-    def forward(ctx, x, y):
-        x2 = x + y
-        return x2
-
-    @staticmethod
-    def backward(ctx, *args):
-        return Tensor([[1., 1., 1.], [1., 1., 1.], [2., 2., 2.]]), Tensor([[1., 1., 1.], [1., 1., 1.], [2., 2., 2.]])
-
-
-def test_custom_function_auto_reduce():
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_custom_function_auto_reduce_same_shape():
     """
-    Feature: Custom autograd function.
+    Feature: Custom autograd function same shape.
     Description: Test auto reduce.
     Expectation: success.
     """
+
+    class CustomFunctionAutoReduceNet(_Function):
+        @staticmethod
+        def forward(ctx, x, y):
+            x2 = x + y
+            return x2
+
+        @staticmethod
+        def backward(ctx, *args):
+            return Tensor([[1., 1., 1.], [1., 1., 1.], [2., 2., 2.]]), \
+                Tensor([[1., 1., 1.], [1., 1., 1.], [2., 2., 2.]])
+
     x = Tensor([3, 3, 3], mindspore.float32)
     y = Tensor([[1, 2, 3], [1, 2, 3], [1, 2, 3]], mindspore.float32)
     net = CustomFunctionAutoReduceNet()
@@ -866,6 +909,68 @@ def test_custom_function_auto_reduce():
     assert np.allclose(grads[0].asnumpy(), np.array([4., 4., 4.], dtype=np.float32), 0.00001, 0.00001)
     assert np.allclose(grads[1].asnumpy(), np.array([[1., 1., 1.], [1., 1., 1.], [2., 2., 2.]], dtype=np.float32),
                        0.00001, 0.00001)
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_custom_function_auto_reduce_not_same_shape():
+    """
+    Feature: Custom autograd function no same shape.
+    Description: Test auto reduce.
+    Expectation: success.
+    """
+
+    class CustomFunctionAutoReduceNet2(_Function):
+        @staticmethod
+        def forward(ctx, x, y):
+            x2 = x + y
+            return x2
+
+        @staticmethod
+        def backward(ctx, *args):
+            return Tensor(np.ones((1, 1, 24, 8828, 128)).astype('float32')), \
+                Tensor(np.ones((1, 1, 24, 8828, 128)).astype('float32'))
+
+    x = Tensor(np.random.rand(1, 24, 8828, 128).astype('float32'))
+    y = Tensor(np.random.rand(1, 24, 8828, 128).astype('float32'))
+    net = CustomFunctionAutoReduceNet2()
+    grad_net = C.GradOperation(get_all=True)
+    grads = grad_net(net.apply)(x, y)
+    assert np.allclose(grads[0].asnumpy(), np.ones((1, 24, 8828, 128), dtype=np.float32), 0.00001, 0.00001)
+    assert np.allclose(grads[1].asnumpy(), np.ones((1, 24, 8828, 128), dtype=np.float32),
+                       0.00001, 0.00001)
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_custom_function_auto_reduce_zero_shape():
+    """
+    Feature: Custom autograd function zero shape.
+    Description: Test auto reduce.
+    Expectation: success.
+    """
+
+    class CustomFunctionAutoReduceNet2(_Function):
+        @staticmethod
+        def forward(ctx, x, y):
+            x2 = x + y
+            return x2
+
+        @staticmethod
+        def backward(ctx, *args):
+            return Tensor(np.ones((1, 128)).astype('float32')), Tensor(np.ones((1, 128)).astype('float32'))
+
+    x = Tensor(1.)
+    y = Tensor(2.)
+    net = CustomFunctionAutoReduceNet2()
+    grad_net = C.GradOperation(get_all=True)
+    grads = grad_net(net.apply)(x, y)
+    assert np.allclose(grads[0].asnumpy(), np.array(128.), 0.00001, 0.00001)
+    assert np.allclose(grads[1].asnumpy(), np.array(128.), 0.00001, 0.00001)
 
 
 class CustomFunctionAutoCastNet(_Function):
@@ -877,7 +982,7 @@ class CustomFunctionAutoCastNet(_Function):
     @staticmethod
     def backward(ctx, *args):
         return Tensor([[1, 1, 1], [1, 1, 1], [2, 2, 2]], dtype=mindspore.int64), \
-               Tensor([[1, 1, 1], [1, 1, 1], [2, 2, 2]], dtype=mindspore.int64)
+            Tensor([[1, 1, 1], [1, 1, 1], [2, 2, 2]], dtype=mindspore.int64)
 
 
 @arg_mark(plat_marks=['cpu_linux'],
@@ -911,7 +1016,7 @@ class CustomFunctionBroadcastExecptionNet(_Function):
     @staticmethod
     def backward(ctx, *args):
         return Tensor([[1, 1, 1, 1], [1, 1, 1, 1], [2, 2, 2, 2]], dtype=mindspore.int64), \
-               Tensor([[1, 1, 1], [1, 1, 1], [2, 2, 2]], dtype=mindspore.int64)
+            Tensor([[1, 1, 1], [1, 1, 1], [2, 2, 2]], dtype=mindspore.int64)
 
 
 @arg_mark(plat_marks=['cpu_linux'],
@@ -931,3 +1036,153 @@ def test_custom_function_reduce_exception():
     with pytest.raises(RuntimeError) as err:
         grad_net(net.apply)(x, y)
     assert "For custom function, grad tensor should be broadcast to" in str(err.value)
+
+
+class CustomFunctionSelfRequiresGrad(_Function):
+    @staticmethod
+    def forward(ctx, x, y):
+        x._requires_grad = True
+        return x
+
+    @staticmethod
+    def backward(ctx, *args):
+        return Tensor([[1, 1, 1, 1], [1, 1, 1, 1], [2, 2, 2, 2]], dtype=mindspore.int64), \
+            Tensor([[1, 1, 1], [1, 1, 1], [2, 2, 2]], dtype=mindspore.int64)
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_custom_function_self_requires_grad():
+    """
+    Feature: Custom autograd function.
+    Description: Test self requires grad.
+    Expectation: success.
+    """
+    x = Tensor([3, 3, 3], mindspore.float32)
+    y = Tensor([[1, 2, 3], [1, 2, 3], [1, 2, 3]], mindspore.float32)
+    z = CustomFunctionSelfRequiresGrad.apply(x, y)
+    assert x._requires_grad is True
+    assert z._requires_grad is False
+
+
+class CustomFunctionOutRequiresGrad(_Function):
+    @staticmethod
+    def forward(ctx, x, y):
+        z = Tensor([3, 3, 3], mindspore.float32)
+        z._requires_grad = True
+        return z
+
+    @staticmethod
+    def backward(ctx, *args):
+        return Tensor([[1, 1, 1, 1], [1, 1, 1, 1], [2, 2, 2, 2]], dtype=mindspore.int64), \
+            Tensor([[1, 1, 1], [1, 1, 1], [2, 2, 2]], dtype=mindspore.int64)
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_custom_function_out_requires_grad_true():
+    """
+    Feature: Custom autograd function.
+    Description: Test out requires grad.
+    Expectation: success.
+    """
+    x = Tensor([3, 3, 3], mindspore.float32)
+    y = Tensor([[1, 2, 3], [1, 2, 3], [1, 2, 3]], mindspore.float32)
+    z = CustomFunctionOutRequiresGrad.apply(x, y)
+    assert x._requires_grad is False
+    assert z._requires_grad is False
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_custom_function_ctx_get_unset_attr():
+    """
+    Feature: Custom autograd function.
+    Description: Verify that all unset attributes of the autograd context (ctx) can be safely accessed.
+    Expectation: Not raise error.
+    """
+
+    class CustomOp(_Function):
+        @staticmethod
+        def forward(ctx, x):
+            for key in dir(ctx):
+                getattr(ctx, key)
+            return x
+
+    x = mindspore.Tensor(1.0)
+    CustomOp.apply(x)
+
+
+class CustomFunctionNotRaiseError(_Function):
+    @staticmethod
+    def forward(ctx, x, y):
+        ctx.save_for_backward((x, y))
+        return x + y
+
+    @staticmethod
+    def backward(ctx, *args):
+        return Tensor([[1, 1, 1, 1], [1, 1, 1, 1], [2, 2, 2, 2]], dtype=mindspore.int64), \
+            Tensor([[1, 1, 1], [1, 1, 1], [2, 2, 2]], dtype=mindspore.int64)
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_custom_function_not_raise_error():
+    """
+    Feature: Custom autograd function.
+    Description: Test save tuple not raise error
+    Expectation: success.
+    """
+    x = Tensor([3, 3, 3], mindspore.float32)
+    y = Tensor([[1, 2, 3], [1, 2, 3], [1, 2, 3]], mindspore.float32)
+    _ = CustomFunctionNotRaiseError.apply(x, y)
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_custom_function_mark_non_differentiable_error():
+    """
+    Feature: Custom autograd function.
+    Description: Test mark_non_differentiable for non-tensor.
+    Expectation: Raise Runtime error.
+    """
+
+    class MarkNonDiffErrorOp(_Function):
+        @staticmethod
+        def forward(ctx, x):
+            ctx.mark_non_differentiable(x, 1.0)
+            return x
+
+    with pytest.raises(RuntimeError, match="element of non_differentiable should be a tensor"):
+        MarkNonDiffErrorOp.apply(Tensor([1.0]))
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_custom_function_mark_dirty_error():
+    """
+    Feature: Custom autograd function.
+    Description: Test mark_dirty for non-tensor.
+    Expectation: Raise Runtime error.
+    """
+
+    class MarkDirtyErrorOp(_Function):
+        @staticmethod
+        def forward(ctx, x):
+            ctx.mark_dirty(x, 1.0)
+            return x
+
+    with pytest.raises(RuntimeError, match="element of dirty_tensors should be a tensor"):
+        MarkDirtyErrorOp.apply(Tensor([1.0]))

@@ -12,6 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""
+Test the paralleled infer interface used for mindformers.
+"""
 import os
 
 from multiprocessing.pool import Pool

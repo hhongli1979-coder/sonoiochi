@@ -67,6 +67,10 @@ constexpr size_t kDim3 = 3;
 constexpr size_t kDim4 = 4;
 constexpr size_t kDim5 = 5;
 constexpr size_t kDim6 = 6;
+// output size of op
+constexpr size_t kOutputSize1 = 1;
+constexpr size_t kOutputSize2 = 2;
+constexpr size_t kOutputSize3 = 3;
 
 // Number of input
 constexpr size_t kInputNum0 = 0;
@@ -74,6 +78,7 @@ constexpr size_t kInputNum1 = 1;
 constexpr size_t kInputNum2 = 2;
 constexpr size_t kInputNum3 = 3;
 constexpr size_t kInputNum4 = 4;
+constexpr size_t kInputNum5 = 5;
 
 // attr key name
 constexpr auto kAttrInternalSepcialFormat = "internal_special_format";
@@ -171,6 +176,7 @@ constexpr auto kAttrEagerDepend = "eager_depend";
 constexpr auto kAttrNotDelayFusion = "not_delay_fusion";
 constexpr auto kAttrGroup = "group";
 constexpr auto kAttrBlockSize = "block_size";
+constexpr auto kAttrTransPose = "transpose";
 constexpr auto kAttrRankList = "rank_list";
 constexpr auto kAttrGroups = "groups";
 constexpr auto kAttrGroupBack = "group_back";
@@ -283,7 +289,6 @@ constexpr auto kAttrMode = "mode";
 constexpr auto kAttrWindow = "window";
 constexpr auto kAttrCeilMode = "ceil_mode";
 constexpr auto kAttrGlobalPooling = "global_pooling";
-constexpr auto kAttrNonTask = "non_task";
 constexpr auto kAttrIsGrad = "is_grad";
 constexpr auto kAttrRecompute = "recompute";
 constexpr auto kAttrParallelOptLoad = "parallel_opt_load";
@@ -371,7 +376,6 @@ constexpr auto kAttrBinaryOutput = "binary_output";
 constexpr auto kAttrMinLength = "minlength";
 constexpr auto kAttrMaxLength = "maxlength";
 constexpr auto kAttrIouThreshold = "iou_threshold";
-constexpr auto kAttrEnableEmbeddingStorage = "enable_embedding_storage";
 constexpr auto kAttrParameterKey = "parameter_key";
 constexpr auto kAttrJitCallNode = "jit_call_node";
 constexpr auto kAttrInsertDefaultValue = "insert_default_value";
@@ -514,5 +518,6 @@ constexpr auto kSliceStart = "start";
 constexpr auto kSliceStop = "stop";
 constexpr auto kSliceStep = "step";
 constexpr auto kCustomInputsType = "custom_inputs_type";
+constexpr auto kAttrIsCommOp = "is_comm_op";
 }  // namespace mindspore
 #endif

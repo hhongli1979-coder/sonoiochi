@@ -20,8 +20,9 @@
 #include <memory>
 #include <vector>
 #include <string>
+#include "include/runtime/hardware_abstract/kernel_base/kernel_info.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
 
@@ -131,7 +132,9 @@ const AnfNodePtr FlattenValueSequenceInPyExecute::Process(const FuncGraphPtr &fu
       input_build_info.kernel_object_types.emplace_back(input_kernel_object_types[i - 1]);
       continue;
     }
-    const auto &value = input->cast<ValueNodePtr>()->value();
+    const auto &value_node = input->cast<ValueNodePtr>();
+    MS_EXCEPTION_IF_NULL(value_node);
+    const auto &value = value_node->value();
     if (value == nullptr || (!value->isa<ValueSequence>())) {
       new_inputs.emplace_back(input);
       if (i != 0) {

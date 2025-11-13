@@ -28,7 +28,7 @@
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/optimizer.h"
-#include "include/common/utils/utils.h"
+#include "include/utils/utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -65,9 +65,11 @@ class StackUnstackEliminator : public AnfVisitor {
       }
       auto axis_val = prim->GetAttr(kAttrAxis);
       MS_EXCEPTION_IF_NULL(axis_val);
-      auto num = dyn_cast<Int64Imm>(num_val)->value();
-      auto axis = dyn_cast<Int64Imm>(axis_val)->value();
-      if (num == num_ && axis == axis_) {
+      auto num = dyn_cast<Int64Imm>(num_val);
+      auto axis = dyn_cast<Int64Imm>(axis_val);
+      MS_EXCEPTION_IF_NULL(num);
+      MS_EXCEPTION_IF_NULL(axis);
+      if (num->value() == num_ && axis->value() == axis_) {
         is_match_ = true;
         stack_ = cnode;
       }
@@ -76,6 +78,7 @@ class StackUnstackEliminator : public AnfVisitor {
 
   bool FetchUnstackAttrs(const AnfNodePtr &node) {
     auto prim = GetCNodePrimitive(node);
+    MS_EXCEPTION_IF_NULL(prim);
     auto num_val = prim->GetAttr(kAttrNum);
     // UnStack may not be inferred and do not have attribute axis.
     if (num_val == nullptr || num_val->isa<None>()) {
@@ -83,10 +86,12 @@ class StackUnstackEliminator : public AnfVisitor {
     }
     auto axis_val = prim->GetAttr(kAttrAxis);
     MS_EXCEPTION_IF_NULL(axis_val);
-    MS_EXCEPTION_IF_NULL(dyn_cast<Int64Imm>(num_val));
-    num_ = dyn_cast<Int64Imm>(num_val)->value();
-    MS_EXCEPTION_IF_NULL(dyn_cast<Int64Imm>(axis_val));
-    axis_ = dyn_cast<Int64Imm>(axis_val)->value();
+    auto num = dyn_cast<Int64Imm>(num_val);
+    auto axis = dyn_cast<Int64Imm>(axis_val);
+    MS_EXCEPTION_IF_NULL(num);
+    MS_EXCEPTION_IF_NULL(axis);
+    num_ = num->value();
+    axis_ = axis->value();
     return true;
   }
 

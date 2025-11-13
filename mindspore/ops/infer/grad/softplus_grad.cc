@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,7 +28,6 @@
 #include "base/base.h"
 #include "ir/anf.h"
 #include "ir/dtype/number.h"
-#include "ir/primitive.h"
 #include "mindapi/helper.h"
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "ops/primitive_c.h"
@@ -54,7 +53,9 @@ abstract::ShapePtr SoftplusGradInfershape(const PrimitivePtr &primitive,
   auto output_shape = input_args[1]->GetShape();
   MS_EXCEPTION_IF_NULL(output_shape);
   auto x_shape_ptr = x_shape->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_NULL(x_shape_ptr);
   auto output_shape_ptr = output_shape->cast<abstract::ShapePtr>();
+  MS_EXCEPTION_IF_NULL(output_shape_ptr);
   if (!x_shape_ptr->IsDynamic() && !output_shape_ptr->IsDynamic()) {
     if (*x_shape != *output_shape) {
       MS_EXCEPTION(ValueError) << "For '" << prim_name

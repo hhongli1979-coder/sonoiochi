@@ -28,14 +28,16 @@
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "utils/hash_map.h"
+#include "ir/tensor_new.h"
 #include "ir/func_graph.h"
 #include "ir/func_graph_cloner.h"
+#include "ir/scope.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/pattern_matcher.h"
-#include "pipeline/jit/ps/parse/resolve.h"
-#include "include/common/utils/convert_utils.h"
-#include "include/common/utils/utils.h"
+#include "frontend/jit/ps/parse/resolve.h"
+#include "include/utils/convert_utils.h"
+#include "include/utils/utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
@@ -49,6 +51,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "ir/func_graph_flag.h"
 
 namespace mindspore {
 namespace opt {
@@ -149,10 +152,10 @@ void RunSwitchNodeReplace(const FuncGraphManagerPtr &manager, std::vector<std::p
     if (IsPrimitiveCNode(item.second, prim::kPrimReturn)) {
       func_graph->set_output(item.second->cast<CNodePtr>()->input(1));
     } else if (!manager->Replace(item.first, item.second)) {
-      constexpr auto kDebugStrDepth = 2;
       MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, item.first)
-        << "TransformGraphDependNode replace node failed original:" << item.first->DebugString(kDebugStrDepth)
-        << " to new: " << item.second->DebugString(kDebugStrDepth);
+        << "TransformGraphDependNode replace node failed original:"
+        << item.first->DebugString(AnfNode::DebugStringLevel::kLevel2)
+        << " to new: " << item.second->DebugString(AnfNode::DebugStringLevel::kLevel2);
     }
   }
 }
@@ -276,7 +279,7 @@ inline void ResetSharedOp() {
 
 tensor::TensorPtr ConstData() {
   std::vector<int64_t> shp = {1};
-  tensor::TensorPtr const_data = std::make_shared<tensor::Tensor>(kInt64->type_id(), shp);
+  tensor::TensorPtr const_data = tensor::from_spec(kInt64->type_id(), shp, device::DeviceType::kCPU);
   auto *val = static_cast<int64_t *>(const_data->data_c());
   *val = 0;
   return const_data;
@@ -378,7 +381,9 @@ void GenerateReplNodeForDependMakeTuple(
   const std::function<AnfNodePtr(FuncGraphPtr graph, AnfNodePtr cond, AnfNodePtr data)> &generate_func) {
   MS_EXCEPTION_IF_NULL(graph->manager());
 
-  auto make_tuple_inputs = depended_node->cast<CNodePtr>()->inputs();
+  auto depend_cnode = depended_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(depend_cnode);
+  auto make_tuple_inputs = depend_cnode->inputs();
   const size_t make_tuple_begin_idx = 1;
   std::vector<AnfNodePtr> new_make_tuple_nodes;
   bool replace_make_tuple = false;
@@ -545,6 +550,8 @@ AnfNodePtr GenerateMergeNodes(const std::vector<AnfNodePtr> &block_nodes,
   } else {
     auto true_branch_tuple = branch_output_abs[0]->cast<abstract::AbstractTuplePtr>();
     auto false_branch_tuple = branch_output_abs[1]->cast<abstract::AbstractTuplePtr>();
+    MS_EXCEPTION_IF_NULL(true_branch_tuple);
+    MS_EXCEPTION_IF_NULL(false_branch_tuple);
 
     std::vector<AnfNodePtr> make_tuple_nodes;
     make_tuple_nodes.push_back(NewValueNode(prim::kPrimMakeTuple));
@@ -626,8 +633,12 @@ void ConvertSwitchReplacement::TransformSwitchBranchReplace(const AnfNodePtr &no
   auto g2 = GetValueNode<FuncGraphPtr>(false_br);
   MS_EXCEPTION_IF_NULL(g1);
   MS_EXCEPTION_IF_NULL(g2);
-  auto true_output = g1->output()->abstract();
-  auto false_output = g2->output()->abstract();
+  auto g1_output = g1->output();
+  auto g2_output = g2->output();
+  MS_EXCEPTION_IF_NULL(g1_output);
+  MS_EXCEPTION_IF_NULL(g2_output);
+  auto true_output = g1_output->abstract();
+  auto false_output = g2_output->abstract();
   auto trans_g1 = internal::TransformGraphCondTrueBranchNodes(g1, cond);
   auto trans_g2 = internal::TransformGraphCondFalseBranchNodes(g2, cond);
 
@@ -694,8 +705,10 @@ AnfNodePtr CompareSwitchSimplify::operator()(const OptimizerPtr &, const AnfNode
     MS_EXCEPTION_IF_NULL(compare_cnode);
     auto cond_tensor1 = GetValue<tensor::TensorPtr>(GetValueNode(compare_cnode->input(kIndex1)));
     auto cond_tensor2 = GetValue<tensor::TensorPtr>(GetValueNode(compare_cnode->input(kIndex2)));
-    auto cond_value1 = reinterpret_cast<float *>(cond_tensor1->data_c());
-    auto cond_value2 = reinterpret_cast<float *>(cond_tensor2->data_c());
+    auto cond_tensor1_cpu = cond_tensor1->cpu();
+    auto cond_tensor2_cpu = cond_tensor2->cpu();
+    auto cond_value1 = reinterpret_cast<float *>(cond_tensor1_cpu->data_c());
+    auto cond_value2 = reinterpret_cast<float *>(cond_tensor2_cpu->data_c());
     bool flag = false;
     if (IsPrimitiveCNode(compare_cnode, prim::kPrimLess) && (*cond_value1 < *cond_value2)) {
       flag = true;

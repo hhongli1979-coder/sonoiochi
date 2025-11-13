@@ -18,8 +18,8 @@ from mindspore.mint.nn.functional import binary_cross_entropy
 import mindspore as ms
 import tests.st.utils.test_utils as test_utils
 from tests.mark_utils import arg_mark
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
-from tests.st.ops.ops_binary_cases import ops_binary_cases, OpsBinaryCase
+from tests.st.ops.test_tools.test_op import TEST_OP
+from tests.st.ops.test_tools.ops_binary_cases import ops_binary_cases, OpsBinaryCase
 
 
 def generate_random_input(shape, dtype):
@@ -176,9 +176,16 @@ def test_ops_binary_cross_entropy_dynamic_shape(context_mode, reduction):
     target2 = ms.Tensor(generate_random_input((9, 8), np.float32))
     weight2 = ms.Tensor(generate_random_input((9, 8), np.float32))
 
+    disable_case = []
+    if ms.context.get_context("device_target").upper() == "CPU":
+        disable_case = ["Deterministic"]
+
     test_cell = test_utils.to_cell_obj(binary_cross_entropy_forward_func)
     TEST_OP(test_cell, [[x1, target1, weight1, reduction], [x2, target2, weight2, reduction]],
-            "binary_cross_entropy", disable_input_check=True)
+            disable_case=disable_case,
+            case_config={'disable_input_check': True,
+                         'all_dim_zero': True,
+                         'deterministic_use_origin_inputs': True})
 
 
 def ops_binary_cross_entropy_binary_compare(input_binary_data, output_binary_data):

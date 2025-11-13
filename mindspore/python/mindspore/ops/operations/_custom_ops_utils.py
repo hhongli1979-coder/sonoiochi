@@ -167,8 +167,12 @@ class ExtensionBuilder:
         try:
             subprocess.check_output('ninja --version'.split())
         except Exception as e:
-            logger.error("Ninja is required to load C++ extensions")
-            raise RuntimeError("Ninja is required to load C++ extensions") from e
+            msg = (
+                "Ninja is required to load C++ extensions. "
+                "You can install it with: pip install ninja"
+            )
+            logger.error(msg)
+            raise RuntimeError(msg) from e
 
     def _write_ninja_file_and_build_library(self, module_name, sources, cflags, ldflags, include_paths):
         """Write ninja file and build library."""
@@ -186,17 +190,16 @@ class ExtensionBuilder:
         """Write ninja file."""
         python_include_path = sysconfig.get_path('include', scheme='posix_prefix')
         python_includes = [python_include_path] if python_include_path is not None else []
-        cflags = [f'-DMS_EXTENSION_NAME={name}', "-D_GLIBCXX_USE_CXX11_ABI=0"]
+        cflags = []
         cflags += [f'-I{shlex.quote(os.path.abspath(include.strip()))}' for include in extra_include_paths]
         cflags += [f'-isystem {shlex.quote(include)}' for include in python_includes]
-        cflags += ['-fPIC', '-std=c++17']
         cflags += extra_cflags
         cflags = [flag.strip() for flag in cflags]
 
         # '/path/to/file.cpp' -> 'file'
         objs = [os.path.splitext(os.path.basename(src))[0] + ".o" for src in sources]
         sources = [os.path.abspath(file) for file in sources]
-        ldflags = ['-shared'] + [flag.strip() for flag in extra_ldflags]
+        ldflags = [flag.strip() for flag in extra_ldflags]
         target = name + '.so'
 
         config = ['ninja_required_version = 1.3']
@@ -229,20 +232,18 @@ class ExtensionBuilder:
             source_file.write(content)
 
     def _run_ninja_build(self, module_name):
-        """Run ninja build."""
+        """Run ninja build and log output to .build_log.txt"""
         cmd = ['ninja', '-v']
         env = os.environ.copy()
+        log_file = os.path.join(self.build_dir, '.build_log.txt')
 
         try:
-            subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=self.build_dir, check=True, env=env)
-            # If the build succeeds, do nothing with the output (silent)
+            with open(log_file, 'w', encoding='utf-8') as f:
+                # If the build succeeds, do nothing with the output (silent)
+                subprocess.run(cmd, stdout=f, stderr=f, cwd=self.build_dir, check=True, env=env)
         except subprocess.CalledProcessError as e:
-            # Capture the error details
-            stderr_output = e.stderr.decode() if e.stderr else ""
-            stdout_output = e.stdout.decode() if e.stdout else ""
-            full_output = stderr_output + stdout_output
-
-            # Format the error message
+            with open(log_file, 'r', encoding='utf-8') as rf:
+                full_output = rf.read()
             msg = f"Error building extension '{module_name}': {full_output}"
 
             # In multi-card situation, only one process build the library.

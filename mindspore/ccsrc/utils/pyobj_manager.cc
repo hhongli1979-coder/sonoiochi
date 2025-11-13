@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "include/common/utils/pyobj_manager.h"
+#include "include/utils/pyobj_manager.h"
 
 namespace mindspore {
 PyObjManager &PyObjManager::Get() {
@@ -39,5 +39,13 @@ PyObject *PyObjManager::GetAbcModule() {
     abc_module_ = PyImport_ImportModule("abc");
   }
   return abc_module_;
+}
+
+PyObject *PyObjManager::GetHookUtilsClass() {
+  if (hook_utils_class_ == nullptr) {
+    const auto hook_handle_module = PyImport_ImportModule("mindspore.common.hook_handle");
+    hook_utils_class_ = PyObject_GetAttrString(hook_handle_module, "_HookUtils");
+  }
+  return hook_utils_class_;
 }
 }  // namespace mindspore

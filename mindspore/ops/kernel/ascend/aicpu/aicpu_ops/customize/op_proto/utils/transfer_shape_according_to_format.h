@@ -12,6 +12,10 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * https://gitee.com/ascend/metadef/blob/master/third_party/transformer/inc/transfer_shape_according_to_format.h
+ *
+ * Additional modifications made by Huawei Technologies Co., Ltd in 2022.
  */
 
 /*!
@@ -86,7 +90,7 @@ class ShapeTransferAccordingToFormat {
 
   ShapeTransferAccordingToFormat &operator=(const ShapeTransferAccordingToFormat &) = delete;
 
-  bool GetShapeAccordingToFormat(ShapeAndFormat &inputAndOutputInfo, int64_t *c = nullptr);
+  bool GetShapeAccordingToFormat(ShapeAndFormat &shapeAndFormatInfo, int64_t *c = nullptr);
 
   /* ----------Below is the function of getting new shape---------------------- */
   static bool GetNCHWShapeByAxisValue(ge::Shape &newShape, const int64_t &implType, const vector<int64_t> &axisValue,

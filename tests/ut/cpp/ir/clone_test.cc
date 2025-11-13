@@ -19,12 +19,13 @@
 #include "common/py_func_graph_fetcher.h"
 #include "mindspore/ops/op_def/arithmetic_ops.h"
 
-#include "include/common/debug/draw.h"
+#include "mindspore/ccsrc/utils/ir_dump/draw.h"
 #include "ir/func_graph_cloner.h"
 #include "ir/graph_utils.h"
 #include "ir/manager.h"
-#include "pipeline/jit/ps/parse/parse.h"
+#include "frontend/jit/ps/parse/parse.h"
 #include "utils/log_adapter.h"
+#include "utils/label.h"
 
 namespace mindspore {
 class FuncGraphIndex {

@@ -29,7 +29,7 @@ typedef void (*UnInitCacheThreadLocal)();
 typedef void (*SetHashKey)(uint64_t);
 typedef bool (*CanUseCache)(const char *);
 
-constexpr int g_hash_buf_size = 8192;
+constexpr int g_hash_buf_size = 16384;
 constexpr int g_hash_buf_max_size = g_hash_buf_size + 1024;
 extern BACKEND_EXPORT thread_local char g_hash_buf[g_hash_buf_size];
 extern BACKEND_EXPORT thread_local int g_hash_offset;
@@ -58,6 +58,7 @@ inline int32_t SetExecutorRepeatable(const std::string &workspace_api_name, aclO
     repeat_ret = aclSetAclOpExecutorRepeatable(executor);
     if (repeat_ret != 0) {
       MS_LOG(INFO) << workspace_api_name << " don't support cache, repeat_ret is " << repeat_ret;
+      MS_VLOG(VL_ACLNN_OP) << workspace_api_name << " don't support cache, repeat_ret is " << repeat_ret;
     }
   }
   return repeat_ret;
@@ -65,6 +66,10 @@ inline int32_t SetExecutorRepeatable(const std::string &workspace_api_name, aclO
 
 inline void MemcpyToBuf(const void *data_expression, size_t size_expression) {
   if (size_expression == 0) {
+    return;
+  }
+  if (MS_UNLIKELY(static_cast<uint64_t>(g_hash_offset) > SIZE_MAX - size_expression)) {
+    MS_LOG(ERROR) << "Hash buf is overflow.";
     return;
   }
   if (g_hash_offset + size_expression >= g_hash_buf_size) {
@@ -129,13 +134,13 @@ void GatherInfo(const T &arg, const Args &... args) {
   GatherInfo(args...);
 }
 
-void RefreshAddr(mindspore::kernel::KernelTensor *);
+BACKEND_EXPORT void RefreshAddr(mindspore::kernel::KernelTensor *);
 inline void RefreshAddr(const std::pair<mindspore::kernel::KernelTensor *, bool> &tensor_and_trans) {
   RefreshAddr(tensor_and_trans.first);
 }
 
-void RefreshAddr(const std::pair<mindspore::kernel::KernelTensor *, bool> &);
-void RefreshAddr(device::DeviceAddress *device_address);
+BACKEND_EXPORT void RefreshAddr(const std::pair<mindspore::kernel::KernelTensor *, bool> &);
+BACKEND_EXPORT void RefreshAddr(device::DeviceAddress *device_address);
 
 inline void RefreshAddr(const std::vector<mindspore::kernel::KernelTensor *> &tensor_list) {
   for (auto tensor : tensor_list) {
@@ -143,8 +148,8 @@ inline void RefreshAddr(const std::vector<mindspore::kernel::KernelTensor *> &te
   }
 }
 
-void RefreshAddr(const device::DeviceAddressPtr &device_address);
-void RefreshAddr(const mindspore::tensor::TensorPtr &tensor);
+BACKEND_EXPORT void RefreshAddr(const device::DeviceAddressPtr &device_address);
+BACKEND_EXPORT void RefreshAddr(const mindspore::tensor::TensorPtr &tensor);
 
 template <typename Args>
 void RefreshAddr(const Args &values) {}

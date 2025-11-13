@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 import mindspore as ms
 from mindspore import Tensor, context, ops, mint
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.mark_utils import arg_mark
 from tests.st.utils import test_utils
 
@@ -28,7 +28,7 @@ def erfinv__forward_backward_func(input_x):
 def erfinv__backward_func(input_x):
     return ops.grad(erfinv__forward_backward_func, (0))(input_x)
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', ['KBK', 'PYNATIVE'])
 def test_t_erfinv__normal(mode):
     """
@@ -70,7 +70,7 @@ def test_t_erfinv__normal(mode):
     assert np.allclose(input_grad.asnumpy(), expect)
     assert input_grad.asnumpy().dtype == np.float32
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_t_erfinv__dynamic():
     """
     Feature: test dynamic erfinv_.
@@ -80,5 +80,5 @@ def test_t_erfinv__dynamic():
     input_1 = Tensor(np.zeros((5, 5)), dtype=ms.float32)
     input_2 = Tensor(np.ones((3, 4, 5)), dtype=ms.float32)
     # dynamic string is not supported
-    TEST_OP(erfinv__forward_backward_func, [[input_1], [input_2]], 'inplace_erfinv',
-            disable_yaml_check=True, disable_mode=["GRAPH_MODE"])
+    TEST_OP(erfinv__forward_backward_func, [[input_1], [input_2]],
+            disable_mode=["GRAPH_MODE_GE"])

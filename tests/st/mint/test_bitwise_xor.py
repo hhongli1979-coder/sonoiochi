@@ -16,7 +16,7 @@ import numpy as np
 import pytest
 import mindspore as ms
 from mindspore import ops, mint, Tensor, jit, context
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.st.utils import test_utils
 
 
@@ -37,7 +37,7 @@ def bitwise_xor_backward_func(x, y):
     return ops.grad(bitwise_xor_forward_func, 0)(x, y)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -105,8 +105,7 @@ def test_bitwise_xor_dynamic_shape_scalar():
     x2, y2, _ = generate_random_input((3, 4), np.int64)
     x2 = Tensor(x2, dtype=ms.int64)
     y2 = 3
-    TEST_OP(bitwise_xor_forward_func, [[x, y], [x2, y2]], '',
-            disable_yaml_check=True, disable_mode=['GRAPH_MODE'])
+    TEST_OP(bitwise_xor_forward_func, [[x, y], [x2, y2]], disable_mode=['GRAPH_MODE_GE'])
 
 
 @pytest.mark.level1
@@ -125,5 +124,5 @@ def test_bitwise_xor_dynamic_shape_tensor():
     x2, y2, _ = generate_random_input((3, 4), np.int64)
     x2 = Tensor(x2, dtype=ms.int64)
     y2 = Tensor(y2, dtype=ms.int64)
-    TEST_OP(bitwise_xor_forward_func, [[x, y], [x2, y2]], '',
-            disable_yaml_check=True, disable_mode=['GRAPH_MODE'])
+    TEST_OP(bitwise_xor_forward_func, [[x, y], [x2, y2]], disable_mode=['GRAPH_MODE_GE'],
+            case_config={'all_dim_zero': True})

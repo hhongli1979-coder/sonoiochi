@@ -20,7 +20,7 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include "common/kernel.h"
+#include "include/utils/kernel_base/kernel.h"
 
 namespace mindspore {
 namespace kernel {

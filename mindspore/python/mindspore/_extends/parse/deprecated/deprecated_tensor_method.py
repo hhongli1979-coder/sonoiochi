@@ -33,7 +33,7 @@ deprecated_tensor_method_map = {
     # 7 allclose
     "allclose": "tensor_allclose",
     # 8 any
-    "any": "tensor_any",
+    "any": "reduce_tensor_any",
     # 9 arctan2
     "arctan2": "tensor_arctan2",
     # 10 argmax
@@ -179,7 +179,7 @@ deprecated_tensor_method_map = {
     # 80 outer
     "outer": "deprecated_tensor_outer",
     # 81 permute
-
+    "permute": "deprecated_tensor_permute",
     # 82 pow
     "pow": "deprecated_tensor_pow",
     # 83 prod
@@ -221,7 +221,7 @@ deprecated_tensor_method_map = {
     # 100 square
 
     # 101 squeeze
-
+    "squeeze": "tensor_squeeze",
     # 102 std
     "std": "deprecated_tensor_std",
     # 103 sub
@@ -338,7 +338,6 @@ deprecated_tensor_method_map = {
     "atan": "deprecated_tensor_atan",
     "arctan": "deprecated_tensor_arctan",
     "dot": "deprecated_tensor_dot",
-    "copy_": "deprecated_tensor_copy_",
 
     # 153
     "logsumexp": "deprecated_tensor_logsumexp",
@@ -391,4 +390,8 @@ deprecated_tensor_method_map = {
     "count_nonzero": "deprecated_tensor_count_nonzero",
     # 1028
     "var": "deprecated_tensor_var",
+    # 1029
+    "real": "tensor_real",
+    # 1030
+    "imag": "tensor_imag",
 }

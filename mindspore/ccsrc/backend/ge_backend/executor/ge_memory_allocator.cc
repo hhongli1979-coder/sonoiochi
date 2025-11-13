@@ -23,19 +23,16 @@
 #include <sstream>
 #include <vector>
 #include "backend/ge_backend/graph_ir/utils.h"
-#include "include/common/utils/utils.h"
-#include "include/common/debug/draw.h"
-#include "include/common/debug/anf_ir_dump.h"
-#include "abstract/abstract_value.h"
+#include "include/utils/utils.h"
+#include "mindspore/ccsrc/utils/ir_dump/draw.h"
+#include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_info.h"
 #include "include/backend/kernel_graph.h"
-#include "include/common/utils/ms_device_shape_transfer.h"
 #include "backend/ge_backend/utils/device_address_utils.h"
 #include "backend/ge_backend/executor/ge_memory_manager.h"
-#include "plugin/res_manager/ascend/ascend_device_address/ascend_device_address.h"
-#include "debug/profiler/profiling.h"
-#include "include/backend/mem_reuse/mem_tracker.h"
-#include "common/kernel_build_info.h"
-#include "ops/array_ops.h"
+#include "tools/profiler/profiling.h"
+#include "include/runtime/memory/mem_pool/mem_tracker.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_build_info.h"
 #include "include/backend/anf_runtime_algorithm.h"
 
 namespace mindspore {
@@ -142,7 +139,7 @@ device::DeviceAddressPtr CreateOutputDeviceAddress(const KernelGraphPtr &kernel_
   MS_EXCEPTION_IF_NULL(res_manager);
   void *mem = need_not_alloc ? nullptr : res_manager->AllocateMemory(tensor_size);
 
-  if (IsNeedProfilieMemoryLog() && !need_not_alloc) {
+  if (memory::mem_pool::IsNeedProfilieMemoryLog() && !need_not_alloc) {
     MS_LOG(WARNING) << "Need Profile Memory, alloc type: ValueNodeOutput, size:" << tensor_size
                     << ", graph: " << kernel_graph->ToString() << ", node: " << output_node->fullname_with_scope()
                     << ", device address addr: " << mem;
@@ -160,17 +157,19 @@ device::DeviceAddressPtr CreateOutputDeviceAddress(const KernelGraphPtr &kernel_
   MS_EXCEPTION_IF_NULL(output_device_addr);
   if (ref_map.find(output_with_index) != ref_map.end()) {
     auto input_with_index = ref_map[output_with_index];
-    auto input_device_address = AnfAlgo::GetMutableOutputAddr(input_with_index.first, input_with_index.second, false);
+    auto input_kernel_tensor = AnfAlgo::GetOutputKernelTensor(input_with_index.first, input_with_index.second, false);
+    MS_EXCEPTION_IF_NULL(input_kernel_tensor);
+    auto input_device_address = input_kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(input_device_address);
     MS_LOG(INFO) << "The output node " << output_node->fullname_with_scope()
                  << " is in ref_map, set the same device_address ptr as the corresponding input, input node: "
                  << input_with_index.first->fullname_with_scope();
     // Update the reference count of device address.
-    output_device_addr->set_pointer_ref_count(input_device_address->pointer_ref_count());
-    output_device_addr->IncreaseOriginalRefCount();
-    output_device_addr->ResetRefCount();
+    kernel_tensor->set_pointer_ref_count(input_kernel_tensor.get());
+    kernel_tensor->IncreaseOriginalRefCount();
+    kernel_tensor->ResetRefCount();
   }
-  if (IsMemoryPoolRecycle() && need_alloc_output_cnt <= kNeedRecycleOutput) {
+  if (memory::mem_pool::IsMemoryPoolRecycle() && need_alloc_output_cnt <= kNeedRecycleOutput) {
     MS_LOG(INFO) << "Set Memory Pool Recycle, graph: " << kernel_graph->ToString()
                  << ", node: " << output_node->fullname_with_scope();
     output_device_addr->set_from_persistent_mem(true);
@@ -262,10 +261,10 @@ void EnableGraphInputZeroCopy(const KernelGraphPtr &graph) {
   for (const auto &input : input_nodes) {
     MS_EXCEPTION_IF_NULL(input);
     if (AnfAlgo::OutputAddrExist(input, 0)) {
-      auto input_address = AnfAlgo::GetMutableOutputAddr(input, 0, false);
-      MS_EXCEPTION_IF_NULL(input_address);
-      input_address->set_is_ptr_persisted(false);
-      input_address->ClearFlag(device::kDeviceAddressFlagNotUsed);
+      auto input_kernel_tensor = AnfAlgo::GetOutputKernelTensor(input, 0, false);
+      MS_EXCEPTION_IF_NULL(input_kernel_tensor);
+      input_kernel_tensor->set_is_ptr_persisted(false);
+      input_kernel_tensor->ClearFlag(device::kDeviceAddressFlagNotUsed);
       MS_LOG(INFO) << "Enable zero copy for input " << input->DebugString();
     }
   }
@@ -287,11 +286,11 @@ void EnableGraphOutputZeroCopy(const KernelGraphPtr &graph) {
     MS_EXCEPTION_IF_NULL(node);
     MS_LOG(DEBUG) << "EnableGraphOutputZeroCopy check node:" << node->DebugString();
     if (node->isa<CNode>() && AnfAlgo::OutputAddrExist(node, index)) {
-      auto device_address = AnfAlgo::GetMutableOutputAddr(node, index, false);
-      MS_EXCEPTION_IF_NULL(device_address);
-      device_address->set_is_ptr_persisted(false);
+      auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(node, index, false);
+      MS_EXCEPTION_IF_NULL(kernel_tensor);
+      kernel_tensor->set_is_ptr_persisted(false);
       MS_LOG(DEBUG) << "Disable ptr persisted in output node:" << node->DebugString() << " index:" << index
-                    << " address:" << device_address << " for graph:" << graph->ToString();
+                    << " kernel tensor:" << kernel_tensor->ToString() << " for graph:" << graph->ToString();
     }
   }
 }
@@ -307,7 +306,7 @@ void AllocConstMemory(const backend::ge_backend::RunOptions &options, const Kern
   if (memory == nullptr) {
     MS_LOG(EXCEPTION) << "Allocate memory failed, memory size:" << memory_size << ", graph: " << graph->ToString();
   }
-  if (IsNeedProfilieMemoryLog()) {
+  if (memory::mem_pool::IsNeedProfilieMemoryLog()) {
     MS_LOG(WARNING) << "Need Profile Memory, alloc type: ConstMemory, size: " << memory_size
                     << ", graph: " << graph->ToString() << ", device address addr: " << memory;
   }
@@ -354,7 +353,7 @@ void GEMemoryAllocator::AllocUnuseInput(const KernelGraphPtr &kernel_graph, cons
   auto memory = res_manager->AllocateMemory(memory_size);
   output_addr->set_ptr(memory);
   output_addr->SetSize(memory_size);
-  if (IsNeedProfilieMemoryLog()) {
+  if (memory::mem_pool::IsNeedProfilieMemoryLog()) {
     MS_LOG(WARNING) << "Need Profile Memory, alloc type: UnusedInput, size:" << memory_size
                     << ", graph: " << kernel_graph->ToString() << ", node: " << input_node->fullname_with_scope()
                     << ", device address addr: " << memory;
@@ -369,7 +368,7 @@ void GEMemoryAllocator::AllocUnuseInput(const KernelGraphPtr &kernel_graph, kern
   MS_EXCEPTION_IF_NULL(tensor);
   auto memory = res_manager->AllocateMemory(tensor->size());
   tensor->set_device_ptr(memory);
-  if (IsNeedProfilieMemoryLog()) {
+  if (memory::mem_pool::IsNeedProfilieMemoryLog()) {
     MS_LOG(WARNING) << "Need Profile Memory, alloc type: UnusedInput, size:" << tensor->size()
                     << ", graph: " << kernel_graph->ToString() << ", device address addr: " << memory;
   }

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,11 +18,14 @@
 
 #include <sstream>
 
-#include "utils/hash_map.h"
 #include "ir/visitor.h"
+#include "ir/primitive.h"
+#include "ir/scope.h"
 #include "ir/func_graph.h"
 #include "utils/anf_utils.h"
 #include "utils/ms_context.h"
+#include "utils/label.h"
+#include "ir/func_graph_flag.h"
 
 namespace mindspore {
 // namespace to support intermediate representation definition

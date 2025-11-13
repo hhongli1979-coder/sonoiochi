@@ -12,9 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""Define pijit context"""
-# pylint: disable=missing-docstring
+
+"""Define pijit context."""
+
 import inspect
+import sys
 import types
 import functools
 import importlib.util
@@ -23,6 +25,9 @@ from mindspore import log as logger
 from mindspore.common.jit_config import JitConfig
 from mindspore._c_expression import PreJit
 from mindspore._c_expression import GraphExecutor_, jit_mode_pi_enable, jit_mode_pi_disable, pi_jit_set_context
+
+_PY312_OR_LATER = sys.version_info >= (3, 12)
+_PY_VERSION = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
 
 
 def _update_graph_executor_config(jit_config):
@@ -50,7 +55,7 @@ class PIJitCaptureContext:
     Context manager for pijit graph capture
     """
 
-    def __init__(self, fullgraph=False, jit_config=None, input_signature=None):
+    def __init__(self, fullgraph=False, jit_config=None):
         _update_graph_executor_config(jit_config)
         config = {'fullgraph': fullgraph}
         if isinstance(jit_config, JitConfig):
@@ -63,10 +68,9 @@ class PIJitCaptureContext:
             raise TypeError(f"The config '_disable_pijit' must be callable but got {disable_pijit}")
 
         self.config = config
-        self.input_signature = input_signature
         self.ret = None
         self.fn = None
-        self._init_arg = iter([self.config, self.input_signature])
+        self._init_arg = iter([self.config])
 
         if not SKIP_RULES:
             return
@@ -82,10 +86,19 @@ class PIJitCaptureContext:
             or inspect.isasyncgenfunction(fn) or inspect.isawaitable(fn)
 
     def _wrapper(self):
+        """
+        Create and return the JIT wrapper for the original function.
+        """
         def _fn(*args, **kwds):
+            if _PY312_OR_LATER:
+                raise Unsupported(
+                    '@jit(capture_mode="bytecode") does not support Python 3.12+. '
+                    f"Current Python version: {_PY_VERSION}"
+                )
             PreJit(args, kwds)
             disable_pijit = self.config.get('_disable_pijit', None)
             if disable_pijit is not None and disable_pijit(args, kwds):
+                # JIT is disabled for these inputs, call original function
                 return self.fn(*args, **kwds)
             with self:
                 self.ret = self.fn(*args, **kwds)

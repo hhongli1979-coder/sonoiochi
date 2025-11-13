@@ -78,14 +78,14 @@ def get_convert_type_str(dtype: str, optional, use_basic_type=False):
         'float': 'ToFloat',
         'bool': 'ToBool',
         'number': 'ToScalar',
-        'tuple[int]': 'ToIntList<py::tuple>',
-        'tuple[float]': 'ToFloatList<py::tuple>',
-        'tuple[bool]': 'ToBoolList<py::tuple>',
-        'tuple[tensor]': 'ToTensorList<py::tuple>',
-        'list[int]': 'ToIntList<py::list>',
-        'list[float]': 'ToFloatList<py::list>',
-        'list[bool]': 'ToBoolList<py::list>',
-        'list[tensor]': 'ToTensorList<py::list>',
+        'tuple[int]': 'ToIntList<CPythonTuple>',
+        'tuple[float]': 'ToFloatList<CPythonTuple>',
+        'tuple[bool]': 'ToBoolList<CPythonTuple>',
+        'tuple[tensor]': 'ToTensorList<CPythonTuple>',
+        'list[int]': 'ToIntList<CPythonList>',
+        'list[float]': 'ToFloatList<CPythonList>',
+        'list[bool]': 'ToBoolList<CPythonList>',
+        'list[tensor]': 'ToTensorList<CPythonList>',
         'tensor': 'ToTensor',
         'str': 'ToString',
         'type': 'ToDtype',
@@ -97,24 +97,26 @@ def get_convert_type_str(dtype: str, optional, use_basic_type=False):
         'tensor': 'ToTensorOptional',
         'type': 'ToDtypeOptional',
         'str': 'ToStringOptional',
-        'tuple[int]': 'ToIntListOptional<py::tuple>',
-        'tuple[float]': 'ToFloatListOptional<py::tuple>',
-        'tuple[bool]': 'ToBoolListOptional<py::tuple>',
-        'tuple[tensor]': 'ToTensorListOptional<py::tuple>',
-        'list[int]': 'ToIntListOptional<py::list>',
-        'list[float]': 'ToFloatListOptional<py::list>',
-        'list[bool]': 'ToBoolListOptional<py::list>',
-        'list[tensor]': 'ToTensorListOptional<py::list>',
+        'tuple[int]': 'ToIntListOptional<CPythonTuple>',
+        'tuple[float]': 'ToFloatListOptional<CPythonTuple>',
+        'tuple[bool]': 'ToBoolListOptional<CPythonTuple>',
+        'tuple[tensor]': 'ToTensorListOptional<CPythonTuple>',
+        'list[int]': 'ToIntListOptional<CPythonList>',
+        'list[float]': 'ToFloatListOptional<CPythonList>',
+        'list[bool]': 'ToBoolListOptional<CPythonList>',
+        'list[tensor]': 'ToTensorListOptional<CPythonList>',
     }
     basic_optional_type_convert = {
-        'tuple[int]': "ToBasicIntVectorOptional",
-        'list[int]': "ToBasicIntVectorOptional",
+        'tuple[int]': "ToBasicIntVectorOptional<CPythonTuple>",
+        'list[int]': "ToBasicIntVectorOptional<CPythonList>",
         'int': "ToBasicIntOptional",
+        'type': 'ToBasicIntOptional'
     }
     basic_type_convert = {
-        'tuple[int]': "ToBasicIntVector",
-        'list[int]': "ToBasicIntVector",
+        'tuple[int]': "ToBasicIntVector<CPythonTuple>",
+        'list[int]': "ToBasicIntVector<CPythonList>",
         'int': "ToBasicInt",
+        'type': 'ToBasicInt'
     }
     if optional:
         if use_basic_type and dtype in basic_optional_type_convert:
@@ -171,11 +173,13 @@ def get_input_args_type_str(dtype: str, optional, use_basic_type=False):
         'tuple[int]': "std::optional<std::vector<int64_t>>",
         'list[int]': "std::optional<std::vector<int64_t>>",
         'int': "std::optional<int64_t>",
+        'type': "std::optional<int64_t>"
     }
     basic_type_convert = {
         'tuple[int]': "std::vector<int64_t>",
         'list[int]': "std::vector<int64_t>",
         'int': "int64_t",
+        'type': "int64_t"
     }
     if optional:
         if use_basic_type and dtype in basic_optional_type_convert:
@@ -198,11 +202,13 @@ def basic_type_convert_str(dtype: str, optional):
         'tuple[int]': "ToBasicIntVectorOptional",
         'list[int]': "ToBasicIntVectorOptional",
         'int': "ToBasicIntOptional",
+        'type': "ToBasicIntOptional"
     }
     native_type = {
         'tuple[int]': "ToBasicIntVector",
         'list[int]': "ToBasicIntVector",
         'int': "ToBasicInt",
+        'type': "ToBasicInt"
     }
     if optional:
         if dtype in optional_type:
@@ -229,6 +235,10 @@ def get_value_convert_type_str(dtype: str, optional, use_basic_type=False):
         'tuple[float]': 'ToValueTuple',
         'tuple[bool]': 'ToValueTuple',
         'tuple[tensor]': 'ToValueTuple',
+        'list[int]': 'ToValueTuple',
+        'list[float]': 'ToValueTuple',
+        'list[bool]': 'ToValueTuple',
+        'list[tensor]': 'ToValueTuple'
     }
     optional_type_convert = {
         'int': 'ToIntOptional',
@@ -241,16 +251,22 @@ def get_value_convert_type_str(dtype: str, optional, use_basic_type=False):
         'tuple[float]': 'ToValueTupleOptional',
         'tuple[bool]': 'ToValueTupleOptional',
         'tuple[tensor]': 'ToValueTupleOptional',
+        'list[int]': 'ToValueTupleOptional',
+        'list[float]': 'ToValueTupleOptional',
+        'list[bool]': 'ToValueTupleOptional',
+        'list[tensor]': 'ToValueTupleOptional'
     }
     basic_optional_type_convert = {
         'tuple[int]': "ToBasicIntVectorOptional",
         'list[int]': "ToBasicIntVectorOptional",
         'int': "ToBasicIntOptional",
+        'type': "ToBasicIntOptional"
     }
     basic_type_convert = {
         'tuple[int]': "ToBasicIntVector",
         'list[int]': "ToBasicIntVector",
         'int': "ToBasicInt",
+        'type': "ToBasicInt"
     }
     if optional:
         if use_basic_type and dtype in basic_optional_type_convert:
@@ -380,6 +396,17 @@ def get_input_dtype(dtype: str, optional, use_basic_type=False):
         raise TypeError(f"""Unsupported convert optional type {dtype} for args.""")
     if use_basic_type and dtype in basic_type_convert:
         return basic_type_convert[dtype]
+    if dtype in type_convert:
+        return type_convert[dtype]
+    raise TypeError(f"""Unsupported convert type {dtype} for args.""")
+
+
+def get_output_dtype(dtype: str):
+    type_convert = {
+        'tensor': "mindspore::tensor::TensorPtr",
+        'tuple[tensor]': "std::vector<mindspore::tensor::TensorPtr>",
+        'list[tensor]': "std::vector<mindspore::tensor::TensorPtr>",
+    }
     if dtype in type_convert:
         return type_convert[dtype]
     raise TypeError(f"""Unsupported convert type {dtype} for args.""")

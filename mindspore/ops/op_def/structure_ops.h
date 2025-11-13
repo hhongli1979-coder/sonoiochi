@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2023-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,6 +20,7 @@
 #include <iostream>
 #include <memory>
 #include <string>
+
 #include "ir/anf.h"
 #include "ir/primitive.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
@@ -81,7 +82,10 @@ GVAR_DEF(PrimitivePtr, kPrimTileShape, std::make_shared<Primitive>("tile_shape")
 GVAR_DEF(PrimitivePtr, kPrimGenerateShapeIndex, std::make_shared<Primitive>("generate_shape_index"));
 GVAR_DEF(PrimitivePtr, kPrimGenerateInverseIndex, std::make_shared<Primitive>("generate_inverse_index"));
 GVAR_DEF(PrimitivePtr, kPrimCond, std::make_shared<Primitive>(kCondOpName));
-GVAR_DEF(PrimitivePtr, kPrimJoinedStr, std::make_shared<Primitive>(kJoinedStrOpName));
+GVAR_DEF(PrimitivePtr, kPrimJoinedStr,
+         std::make_shared<Primitive>(kJoinedStrOpName, mindspore::HashMap<std::string, ValuePtr>(
+                                                         {{std::string("primitive_target"), MakeValue("CPU")},
+                                                          {std::string("variable_length_inputs"), MakeValue(true)}})));
 GVAR_DEF(PrimitivePtr, kPrimTileSize, std::make_shared<Primitive>("TileSize"));
 GVAR_DEF(PrimitivePtr, kPrimNormalizeSlice, std::make_shared<Primitive>("NormalizeSlice"));
 GVAR_DEF(PrimitivePtr, kPrimNormalizeDimIndex, std::make_shared<Primitive>("NormalizeDimIndex"));

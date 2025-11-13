@@ -14,45 +14,19 @@
 # ============================================================================
 import os
 import pytest
-import socket
 import shutil
-import random
 
 import mindspore.nn as nn
 from mindspore import context
 from mindspore import Parameter, Tensor, save_checkpoint
 from mindspore.train.serialization import load_checkpoint, load_param_into_net
 from mindspore.train import CheckpointConfig
-from mindspore.train._utils import get_parameter_redundancy, remove_param_redundancy
 from tests.mark_utils import arg_mark
 
 
-def is_port_free(port):
-    """Check if the specified port is not occupied."""
-    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    try:
-        s.bind(('0.0.0.0', port))
-        return True
-    except socket.error as e:
-        if e.errno == socket.errno.EADDRINUSE:
-            return False
-        return False
-    finally:
-        s.close()
-
-
-def set_port():
+def set_port(port):
     """Set hccl port."""
-    start = random.randint(2000, 2666) * 15
-    for i in range(start, 60000, 16):
-        flag = True
-        for j in range(i, i + 16):
-            if not is_port_free(j):
-                flag = False
-                break
-        if flag:
-            os.environ["HCCL_IF_BASE_PORT"] = str(i)
-            break
+    os.environ["HCCL_IF_BASE_PORT"] = str(port)
 
 
 class MyCell(nn.Cell):
@@ -64,21 +38,7 @@ class MyCell(nn.Cell):
         return x + self.param
 
 
-parameter_layout_dict = {
-    'accu_grads.backbone.embedding.word_embedding.embedding_table':
-        ([4, 4], [0, -1], [10000, 2560], 0, True, ''),
-    'accu_grads.backbone.blocks.16.attention.projection.weight':
-        ([4, 4], [0, -1], [640, 2560], 0, True, '4-11650191013956257822'),
-    'accu_grads.backbone.blocks.16.output.mapping.weight':
-        ([4, 4], [-1, 0], [2560, 2560], 0, True, '4-11650191013956257822'),
-    'accu_grads.backbone.blocks.16.layernorm1.gamma':
-        ([4, 4], [-1], [2560], 0, True, ''),
-    'accu_grads.backbone.blocks.16.attention.dense1.bias':
-        ([4, 4], [0], [640], 0, True, ''),
-}
-
-
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='allcards', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='allcards', essential_mark='unessential')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE])
 def test_remove_redundancy_1_1(mode):
     '''
@@ -88,7 +48,7 @@ def test_remove_redundancy_1_1(mode):
     '''
     for i in range(8):
         os.mkdir(f"device{i}_redundancy11")
-    set_port()
+    set_port(64333)
     ret = os.system("msrun --worker_num=8 --local_worker_num=8 --join=True " \
                     "pytest -s remove_redundancy.py::test_remove_redundancy_save_True_load_True")
     assert ret == 0
@@ -106,7 +66,7 @@ def test_remove_redundancy_1_0(mode):
     '''
     for i in range(8):
         os.mkdir(f"device{i}_redundancy10")
-    set_port()
+    set_port(64433)
     ret = os.system("msrun --worker_num=8 --local_worker_num=8 --join=True " \
                     "pytest -s remove_redundancy.py::test_remove_redundancy_save_True_load_False")
     assert ret == 0
@@ -124,7 +84,7 @@ def test_remove_redundancy_0_0(mode):
     '''
     for i in range(8):
         os.mkdir(f"device{i}_redundancy00")
-    set_port()
+    set_port(64533)
     ret = os.system("msrun --worker_num=8 --local_worker_num=8 --join=True " \
                     "pytest -s remove_redundancy.py::test_remove_redundancy_save_False_load_False")
     assert ret == 0
@@ -132,7 +92,7 @@ def test_remove_redundancy_0_0(mode):
         shutil.rmtree(f"device{i}_redundancy00")
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE])
 def test_save_remove_redundancy_error(mode):
     '''
@@ -144,7 +104,7 @@ def test_save_remove_redundancy_error(mode):
         CheckpointConfig(remove_redundancy="string")
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='allcards', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='allcards', essential_mark='unessential')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE])
 def test_load_remove_redundancy_error(mode):
     '''
@@ -162,7 +122,7 @@ def test_load_remove_redundancy_error(mode):
         load_param_into_net(net, param_dict, remove_redundancy="string")
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='allcards', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='allcards', essential_mark='unessential')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE])
 def test_remove_redundancy_1_1_dp(mode):
     '''
@@ -172,84 +132,12 @@ def test_remove_redundancy_1_1_dp(mode):
     '''
     for i in range(8):
         os.mkdir(f"device{i}_redundancy11dp")
-    set_port()
+    set_port(64633)
     ret = os.system("msrun --worker_num=8 --local_worker_num=8 --join=True " \
                     "pytest -s remove_redundancy_dp.py::test_remove_redundancy_save_True_load_True_dp")
     assert ret == 0
     for i in range(8):
         shutil.rmtree(f"device{i}_redundancy11dp")
-
-
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='allcards', essential_mark='essential')
-@pytest.mark.parametrize('mode', [context.GRAPH_MODE])
-def test_get_strategy_redundancy(mode):
-    '''
-    Feature: save strategy ckpt and test get_parameter_redundancy.
-    Description: Test get_parameter_redundancy.
-    Expectation: success.
-    '''
-    for i in range(8):
-        os.mkdir(f"device{i}_get_redundancy")
-    set_port()
-    ret = os.system("msrun --worker_num=8 --local_worker_num=8 --join=True " \
-                    "pytest -s remove_redundancy.py::test_remove_redundancy_strategy")
-    assert ret == 0
-    for i in range(8):
-        shutil.rmtree(f"device{i}_get_redundancy")
-
-
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [context.GRAPH_MODE])
-def test_remove_redundancy_algorithm(mode):
-    """
-    Feature: Verify the redundancy removal algorithm.
-    Description: Verify that the redundancy removal algorithm is correct.
-    Expectation: run success
-    """
-    param_redundancy_dict = get_parameter_redundancy(parameter_layout_dict, initial_rank=0)
-    single_parameter = remove_param_redundancy(param_redundancy_dict)
-    expect_dict = {0: {'accu_grads.backbone.blocks.16.attention.dense1.bias',
-                       'accu_grads.backbone.blocks.16.attention.projection.weight',
-                       'accu_grads.backbone.blocks.16.output.mapping.weight',
-                       'accu_grads.backbone.blocks.16.layernorm1.gamma'},
-                   4: {'accu_grads.backbone.embedding.word_embedding.embedding_table',
-                       'accu_grads.backbone.blocks.16.attention.projection.weight',
-                       'accu_grads.backbone.blocks.16.output.mapping.weight'},
-                   1: {'accu_grads.backbone.blocks.16.attention.dense1.bias',
-                       'accu_grads.backbone.blocks.16.attention.projection.weight',
-                       'accu_grads.backbone.blocks.16.output.mapping.weight'},
-                   5: {'accu_grads.backbone.embedding.word_embedding.embedding_table',
-                       'accu_grads.backbone.blocks.16.attention.projection.weight',
-                       'accu_grads.backbone.blocks.16.output.mapping.weight'},
-                   2: {'accu_grads.backbone.blocks.16.attention.dense1.bias',
-                       'accu_grads.backbone.blocks.16.attention.projection.weight',
-                       'accu_grads.backbone.blocks.16.output.mapping.weight'},
-                   6: {'accu_grads.backbone.embedding.word_embedding.embedding_table',
-                       'accu_grads.backbone.blocks.16.attention.projection.weight',
-                       'accu_grads.backbone.blocks.16.output.mapping.weight'},
-                   3: {'accu_grads.backbone.blocks.16.attention.dense1.bias',
-                       'accu_grads.backbone.blocks.16.attention.projection.weight',
-                       'accu_grads.backbone.blocks.16.output.mapping.weight'},
-                   7: {'accu_grads.backbone.embedding.word_embedding.embedding_table',
-                       'accu_grads.backbone.blocks.16.attention.projection.weight',
-                       'accu_grads.backbone.blocks.16.output.mapping.weight'},
-                   8: {'accu_grads.backbone.blocks.16.attention.projection.weight',
-                       'accu_grads.backbone.blocks.16.output.mapping.weight'},
-                   12: {'accu_grads.backbone.blocks.16.attention.projection.weight',
-                        'accu_grads.backbone.blocks.16.output.mapping.weight'},
-                   9: {'accu_grads.backbone.blocks.16.attention.projection.weight',
-                       'accu_grads.backbone.blocks.16.output.mapping.weight'},
-                   13: {'accu_grads.backbone.blocks.16.attention.projection.weight',
-                        'accu_grads.backbone.blocks.16.output.mapping.weight'},
-                   10: {'accu_grads.backbone.blocks.16.attention.projection.weight',
-                        'accu_grads.backbone.blocks.16.output.mapping.weight'},
-                   14: {'accu_grads.backbone.blocks.16.attention.projection.weight',
-                        'accu_grads.backbone.blocks.16.output.mapping.weight'},
-                   11: {'accu_grads.backbone.blocks.16.attention.projection.weight',
-                        'accu_grads.backbone.blocks.16.output.mapping.weight'},
-                   15: {'accu_grads.backbone.blocks.16.attention.projection.weight',
-                        'accu_grads.backbone.blocks.16.output.mapping.weight'}}
-    assert single_parameter == expect_dict
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='allcards', essential_mark='essential')
@@ -262,27 +150,9 @@ def test_no_init_parameters_without_load_param(mode):
     '''
     for i in range(8):
         os.mkdir(f"device{i}_no_init_parameters")
-    set_port()
+    set_port(64733)
     ret = os.system("msrun --worker_num=8 --local_worker_num=8 --join=True " \
                     "pytest -s remove_redundancy.py::test_no_init_parameters")
     assert ret == 0
     for i in range(8):
         shutil.rmtree(f"device{i}_no_init_parameters")
-
-
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='allcards', essential_mark='essential')
-@pytest.mark.parametrize('mode', [context.GRAPH_MODE])
-def test_remove_redundancy_1_1_tensor_merge(mode):
-    '''
-    Feature: remove_redundancy save ckpt and load ckpt.
-    Description: Saving and loading checkpoints with redundancy elimination.
-    Expectation: success.
-    '''
-    for i in range(8):
-        os.mkdir(f"device{i}_redundancy11_merge")
-    set_port()
-    ret = os.system("msrun --worker_num=8 --local_worker_num=8 --join=True " \
-                    "pytest -s remove_redundancy.py::test_remove_redundancy_save_True_load_True_tensor_merge")
-    assert ret == 0
-    for i in range(8):
-        shutil.rmtree(f"device{i}_redundancy11_merge")

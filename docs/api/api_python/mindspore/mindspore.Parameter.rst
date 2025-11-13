@@ -14,7 +14,7 @@
     参数：
         - **default_input** (Union[Tensor, int, float, numpy.ndarray, list]) - 初始化参数的输入值。
         - **name** (str) - 参数的名称。默认值： ``None`` 。如果一个网络中存在两个及以上相同名称的 `Parameter` 对象，在定义时将提示设置一个特有的名称。
-          
+
           - 如果一个 `Parameter` 未命名，默认的名字就是变量名。例如，`param_a` 的名字是 `name_a`，`param_b` 的名字是 `param_b` 。
 
             .. code-block::
@@ -44,11 +44,11 @@
                 self.param_a = Parameter(Tensor([1], ms.float32), name="name_a")
                 self.param_tuple = (self.param_a, self.param_a)
 
-        - **requires_grad** (bool) - 是否需要微分求梯度。默认值： ``True`` 。
+        - **requires_grad** (bool) - 用于在 :func:`mindspore.nn.Cell.trainable_params()` 中过滤参数。如果是 ``False``，则不会被 :func:`mindspore.nn.Cell.trainable_params()` 返回。默认值： ``True`` 。
         - **layerwise_parallel** (bool) - 在数据/混合并行模式下， `layerwise_parallel` 配置为 ``True`` 时，参数广播和梯度聚合时会过滤掉该 `Parameter` 。默认值： ``False`` 。
         - **parallel_optimizer** (bool) - 用于在并行模式下，区分该参数是否进行优化器切分。仅在 :func:`mindspore.parallel.auto_parallel.AutoParallel.hsdp` 启用优化器并行时有效。默认值： ``True`` 。
         - **storage_format** (str) - 仅限Ascend，用于指定权重加载到设备的格式。默认不改变格式，可选值为： ``"FRACTAL_NZ"`` 、 ``"NC1HWC0"`` 、 ``"FRACTAL_Z"`` 等。默认值： ``""`` 。
-        - **device** (str) - 仅限Ascend，用于指定存储Parameter的设备。默认情况下，Parameter将在计算时存储在设备上。当device被指定为 ``"CPU"`` 时，Parameter将在需要使用时加载到设备上，并在使用后卸载至CPU。仅当 :func:`mindspore.set_context` 中的 `memory_offload` 配置为 ``"ON"`` ， `jit_level` 配置为非 ``"O2"`` ， `memory_optimize_level` 配置为 ``"O0"`` 时生效。可以通过指定device为 ``"CPU"`` 节省显存。
+        - **device** (str) - 仅限Ascend，用于指定存储Parameter的设备。默认情况下，Parameter将在计算时存储在设备上。当device被指定为 ``"CPU"`` 时，Parameter将在需要使用时加载到设备上，并在使用后卸载至CPU。仅当 :func:`mindspore.set_context` 中的 `jit_level` 配置为非 ``"O2"`` ， `memory_optimize_level` 配置为 ``"O0"`` 时生效。可以通过指定device为 ``"CPU"`` 节省显存。
 
     .. py:method:: add_pipeline_stage(stage)
 
@@ -184,17 +184,6 @@
 
         返回：
             完成数据设置的新参数。
-
-    .. py:method:: set_param_ps(init_in_server=False)
-
-        表示可训练参数是否由参数服务器更新，以及可训练参数是否在服务器上初始化。
-
-        .. note::
-            仅当运行的任务处于参数服务器模式下有效。
-            只支持在图模式下调用。
-
-        参数：
-            - **init_in_server** (bool) - 表示参数服务器更新的可训练参数是否在服务器上初始化。默认值： ``False`` 。
 
     .. py:method:: sliced
         :property:

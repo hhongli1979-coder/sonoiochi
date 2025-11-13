@@ -24,21 +24,34 @@
 #include <vector>
 #include <string>
 #include <memory>
+
 #include "utils/log_adapter.h"
 #include "utils/hashing.h"
 #include "utils/hash_map.h"
 #include "base/base.h"
 #include "base/user_data.h"
-#include "ir/dtype.h"
 #include "ir/value.h"
 #include "ir/tensor.h"
-#include "ir/map_tensor.h"
-#include "abstract/dshape.h"
+#include "ir/dtype/empty.h"
 #include "abstract/utils.h"
 #include "utils/shape_utils.h"
-#include "symbolic_shape/symbol.h"
 
 namespace mindspore {
+class MapTensorType;
+using MapTensorTypePtr = std::shared_ptr<MapTensorType>;
+
+namespace symshape {
+class Symbol;
+using SymbolPtr = std::shared_ptr<Symbol>;
+class ListSymbol;
+using ListSymbolPtr = std::shared_ptr<ListSymbol>;
+}  // namespace symshape
+
+namespace tensor {
+class MapTensor;
+using MapTensorPtr = std::shared_ptr<MapTensor>;
+}  // namespace tensor
+
 namespace abstract {
 class AbstractBase;
 using AbstractBasePtrList = std::vector<AbstractBasePtr>;
@@ -371,6 +384,8 @@ class MS_CORE_API AbstractType final : public AbstractBase {
   AbstractBasePtr Clone() const override;
 
   AbstractBasePtr Broaden() const override;
+
+  AbstractBasePtr Join(const AbstractBasePtr &other) override;
 };
 using AbstractTypePtr = std::shared_ptr<AbstractType>;
 

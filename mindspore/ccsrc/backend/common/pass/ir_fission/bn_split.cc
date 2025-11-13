@@ -21,9 +21,9 @@
 #include <vector>
 
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/backend/kernel_info.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_info.h"
 #include "include/backend/optimizer/helper.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
 #include "mindspore/ops/op_def/array_op_name.h"
 #include "mindspore/ops/op_def/math_op_name.h"
 #include "mindspore/ops/op_def/nn_ops.h"
@@ -33,6 +33,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 
+#include "ir/tensor_new.h"
 namespace mindspore {
 namespace opt {
 namespace {
@@ -174,6 +175,7 @@ bool SyncBnSplit::CreateOutputsOfBNTrainingReduce(const FuncGraphPtr &graph, con
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto value = MakeValue<int64_t>(static_cast<int64_t>(kNCHWFormat));
+  MS_EXCEPTION_IF_NULL(value);
   ValueNodePtr format_input = kernel_graph->NewValueNode(value->ToAbstract(), value);
   std::vector<AnfNodePtr> bn_training_reduce_inputs = {
     NewValueNode(std::make_shared<Primitive>(kBNTrainingReduceOpName)), bn_cnode->input(kIndex1), format_input};
@@ -293,7 +295,7 @@ AnfNodePtr CreateValueNodeOfDeviceNumReciprocal(const FuncGraphPtr &graph, const
   const float device_num_reciprocal = 1.0 / device_num;
 
   std::vector<int64_t> device_num_shape = {};
-  auto device_num_reciprocal_tensor = std::make_shared<tensor::Tensor>(kNumberTypeFloat32, device_num_shape);
+  auto device_num_reciprocal_tensor = tensor::from_spec(kNumberTypeFloat32, device_num_shape, device::DeviceType::kCPU);
   MS_EXCEPTION_IF_NULL(device_num_reciprocal_tensor);
   auto data_ptr = device_num_reciprocal_tensor->data_c();
   MS_EXCEPTION_IF_NULL(data_ptr);
@@ -314,6 +316,7 @@ AnfNodePtr InsertCast(const FuncGraphPtr &graph, const AnfNodePtr &input, const 
   MS_EXCEPTION_IF_NULL(input);
   if (common::AnfAlgo::GetOutputInferDataType(input, 0) != dst_type) {
     AnfNodePtr cast = graph->NewCNode({NewValueNode(std::make_shared<Primitive>(kCastOpName)), input});
+    MS_EXCEPTION_IF_NULL(cast);
     common::AnfAlgo::SetOutputTypeAndDetailShape({dst_type}, {AnfAlgo::GetOutputDetailShape(input, 0)}, cast.get());
     common::AnfAlgo::SetNodeAttr(kIsBackendCast, MakeValue(true), cast);
     cast->set_scope(input->scope());

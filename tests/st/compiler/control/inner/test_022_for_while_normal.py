@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2025 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,14 +14,15 @@
 # ============================================================================
 
 import numpy as np
-from tests.st.compiler.control.cases_register import case_register
+from tests.mark_utils import arg_mark
 from mindspore.common import dtype as mstype
 from mindspore import nn
-from mindspore import Tensor
+from mindspore import Tensor, jit
 from mindspore.ops import composite as C
 from mindspore import context
 
 context.set_context(mode=context.GRAPH_MODE)
+context.set_context(jit_config={"jit_level": "O0"})
 
 
 class ForwardNet(nn.Cell):
@@ -52,9 +53,8 @@ class BackwardNet(nn.Cell):
         return grads
 
 
-@case_register.level1
-@case_register.target_gpu
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
 def test_forward():
     """
     Feature: Control flow
@@ -70,9 +70,8 @@ def test_forward():
     assert graph_out == Tensor(np.array(27), mstype.int32)
 
 
-@case_register.level1
-@case_register.target_gpu
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
 def test_backward():
     """
     Feature: Control flow
@@ -87,3 +86,55 @@ def test_backward():
     graph_grads = backward_net(x, y)
 
     assert graph_grads == Tensor(np.array(27), mstype.int32)
+
+
+@arg_mark(plat_marks=['cpu_linux',], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+def test_while_by_if_in_for():
+    """
+    Feature: Control Flow
+    Description: Test while in for.
+    Expectation: No exception.
+    """
+    @jit(backend="ms_backend")
+    def func(x, t):
+        out = x
+        for _ in range(4):
+            out = out + t
+            x = x + 1
+            while x > 4:
+                x = x - 1
+                out = out + t
+            if x < 2:
+                continue
+        return out
+
+    x = Tensor(6, mstype.int32)
+    t = Tensor([1, 2, 3], mstype.int32)
+    out = func(x, t)
+    assert np.all(out.asnumpy() == np.array([16, 26, 36]))
+
+
+@arg_mark(plat_marks=['cpu_linux',], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+def test_if_by_while_in_for():
+    """
+    Feature: Control Flow
+    Description: Test while in for.
+    Expectation: No exception.
+    """
+    @jit(backend="ms_backend")
+    def func(x, t):
+        out = x
+        for _ in range(4):
+            out = out + t
+            x = x + 1
+            while x > 3:
+                x = x - 1
+                out = out + t
+            if x <= 2:
+                break
+        return out
+
+    x = Tensor(6, mstype.int32)
+    t = Tensor([1, 2, 3], mstype.int32)
+    out = func(x, t)
+    assert np.all(out.asnumpy() == np.array([17, 28, 39]))

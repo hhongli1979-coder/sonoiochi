@@ -24,6 +24,7 @@
 #include "utils/hashing.h"
 #include "utils/ms_utils.h"
 #include "utils/trace_base.h"
+#include "utils/compile_config.h"
 #include "abstract/abstract_value.h"
 #include "abstract/abstract_function.h"
 
@@ -118,7 +119,8 @@ AnalysisContextPtr AnalysisContext::GetCachedContext(const FuncGraphPtr &fg, con
   auto parent_context = FindContext(parent_graph);
   if (parent_context == nullptr) {
     if (common::GetCompileConfig("STRICT_CHECK_PARENT_CONTEXT") != "1") {
-      MS_LOG(INFO) << "Failed to find context for: " << parent_graph->ToString() << ", use dummy context instead.";
+      MS_LOG(INFO) << "Failed to find context for parent graph , use dummy context instead. parent_graph: "
+                   << (parent_graph == nullptr ? "null" : parent_graph->ToString());
       return DummyContext();
     } else {
       // If parent context is not found, we'll raise exception.

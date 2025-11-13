@@ -13,6 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+#include <memory>
+#include <string>
+#include <vector>
+
 #include "pybind11/numpy.h"
 #include "pybind11/pybind11.h"
 #include "pybind11/stl_bind.h"
@@ -20,10 +25,17 @@
 #include "minddata/dataset/api/python/pybind_register.h"
 
 #include "minddata/dataset/core/client.h"  // DE client
+#if defined(ENABLE_D)
+#include "minddata/dataset/core/device_buffer.h"
+#endif
 #include "minddata/dataset/core/global_context.h"
+#include "minddata/dataset/core/message_queue.h"
+#include "minddata/dataset/core/shared_memory_queue.h"
 
 #include "minddata/dataset/include/dataset/constants.h"
-#include "minddata/dataset/util/status.h"
+#if defined(ENABLE_D)
+#include "minddata/dataset/vision/kernels/dvpp/acl_adapter.h"
+#endif
 
 namespace mindspore {
 namespace dataset {
@@ -85,6 +97,8 @@ PYBIND_REGISTER(ConfigManager, 0, ([](const py::module *m) {
                     .def("get_iterator_mode", &ConfigManager::get_iterator_mode)
                     .def("set_multiprocessing_start_method", &ConfigManager::set_multiprocessing_start_method)
                     .def("get_multiprocessing_start_method", &ConfigManager::get_multiprocessing_start_method)
+                    .def("set_video_backend", &ConfigManager::set_video_backend)
+                    .def("get_video_backend", &ConfigManager::get_video_backend)
                     .def("load", [](ConfigManager &c, const std::string &s) { THROW_IF_ERROR(c.LoadFile(s)); });
                 }));
 
@@ -122,6 +136,53 @@ PYBIND_REGISTER(Tensor, 0, ([](const py::module *m) {
                       return py::array(pybind11::dtype(info), info.shape, info.strides, info.ptr, t);
                     });
                 }));
+
+#if defined(ENABLE_D)
+constexpr int ACL_MEMCPY_HOST_TO_DEVICE = 1;
+constexpr int ACL_MEMCPY_DEVICE_TO_HOST = 2;
+
+PYBIND_REGISTER(
+  DeviceBuffer, 0, ([](const py::module *m) {
+    (void)py::class_<DeviceBuffer, std::shared_ptr<DeviceBuffer>>(*m, "DeviceBuffer", py::buffer_protocol())
+      .def(py::init([](const std::vector<size_t> &shape) { return std::make_shared<DeviceBuffer>(shape); }),
+           py::call_guard<py::gil_scoped_release>())
+      .def("size", &DeviceBuffer::GetBufferSize)
+      .def_property_readonly("shape", ([](DeviceBuffer &device_buffer) {
+                               auto shape = device_buffer.GetShape();
+                               return py::tuple(py::cast(shape));
+                             }))
+      .def(
+        "__getitem__",
+        [](const std::shared_ptr<DeviceBuffer> &device_buffer, ptrdiff_t offset) {
+          return std::make_shared<DeviceBuffer>(device_buffer, offset);
+        },
+        py::call_guard<py::gil_scoped_release>())
+      .def_static(
+        "from_numpy",
+        [](py::array array) {
+          if (!array.dtype().is(py::dtype::of<uint8_t>())) {
+            throw std::runtime_error("Only support converting numpy array of uint8 to DeviceBuffer, but got: " +
+                                     std::string(array.dtype().str()));
+          }
+          if (array.size() == 0) {
+            throw std::runtime_error("Cannot convert empty numpy array to DeviceBuffer.");
+          }
+          std::vector<size_t> shape(array.shape(), array.shape() + array.ndim());
+          auto device_buffer = std::make_shared<DeviceBuffer>(shape);
+          THROW_IF_ERROR(AclAdapter::GetInstance().DvppMemcpy(device_buffer->GetBuffer(),
+                                                              device_buffer->GetBufferSize(), array.mutable_data(0),
+                                                              array.nbytes(), ACL_MEMCPY_HOST_TO_DEVICE));
+          return device_buffer;
+        })
+      .def("numpy", [](const std::shared_ptr<DeviceBuffer> &device_buffer) {
+        auto array = py::array_t<uint8_t>(device_buffer->GetShape(), device_buffer->GetStrides());
+        THROW_IF_ERROR(AclAdapter::GetInstance().DvppMemcpy(array.mutable_data(0), device_buffer->GetBufferSize(),
+                                                            device_buffer->GetBuffer(), device_buffer->GetBufferSize(),
+                                                            ACL_MEMCPY_DEVICE_TO_HOST));
+        return array;
+      });
+  }));
+#endif
 
 PYBIND_REGISTER(TensorShape, 0, ([](const py::module *m) {
                   (void)py::class_<TensorShape>(*m, "TensorShape")
@@ -221,5 +282,135 @@ PYBIND_REGISTER(ErrorSamplesMode, 0, ([](const py::module *m) {
                     .value("DE_ERROR_SAMPLES_MODE_SKIP", ErrorSamplesMode::kSkip)
                     .export_values();
                 }));
+
+#if !defined(_WIN32) && !defined(_WIN64)
+PYBIND_REGISTER(MsgType, 0, ([](const py::module *m) {
+                  (*m).attr("WORKER_SEND_DATA_MSG") = kWorkerSendDataMsg;
+                  (*m).attr("MASTER_SEND_DATA_MSG") = kMasterSendDataMsg;
+                }));
+
+PYBIND_REGISTER(SharedMemoryQueue, 0, ([](const py::module *m) {
+                  (void)py::class_<SharedMemoryQueue, std::shared_ptr<SharedMemoryQueue>>(*m, "SharedMemoryQueue")
+                    .def(py::init([](key_t key) {  // the key_t is int32_t
+                      return std::make_shared<SharedMemoryQueue>(key);
+                    }))
+                    .def("from_tensor_row",
+                         [](SharedMemoryQueue &shm_queue, const TensorRow &in_row) {
+                           THROW_IF_ERROR(shm_queue.FromTensorRow(in_row));
+                           return shm_queue;
+                         })
+                    .def("from_tensor_table",
+                         [](SharedMemoryQueue &shm_queue, const TensorTable &in_table, const CBatchInfo &batch_info,
+                            bool concat_batch) {
+                           THROW_IF_ERROR(shm_queue.FromTensorTable(in_table, &batch_info, &concat_batch));
+                           return shm_queue;
+                         })
+                    .def("to_tensor_row",
+                         [](SharedMemoryQueue &shm_queue, int shm_id, uint64_t shm_size) {
+                           std::shared_ptr<TensorRow> tensor_row = std::make_shared<TensorRow>();
+                           THROW_IF_ERROR(shm_queue.ToTensorRow(tensor_row.get(), shm_id, shm_size));
+                           return tensor_row;
+                         })
+                    .def("to_tensor_table",
+                         [](SharedMemoryQueue &shm_queue, int shm_id, uint64_t shm_size) {
+                           TensorTable tensor_table;
+                           CBatchInfo batch_info;
+                           bool concat_batch;
+                           THROW_IF_ERROR(
+                             shm_queue.ToTensorTable(&tensor_table, &batch_info, &concat_batch, shm_id, shm_size));
+                           return std::make_tuple(tensor_table, batch_info, concat_batch);
+                         })
+                    .def("release",
+                         [](SharedMemoryQueue &shm_queue) {
+                           THROW_IF_ERROR(shm_queue.ReleaseCurrentShm());
+                           return shm_queue;
+                         })
+                    .def("set_release_flag", &SharedMemoryQueue::SetReleaseFlag)
+                    .def("get_shm_id", &SharedMemoryQueue::GetShmID)
+                    .def("get_shm_size", &SharedMemoryQueue::GetShmSize);
+                }));
+
+PYBIND_REGISTER(MessageQueue, 0, ([](const py::module *m) {
+                  (void)py::class_<MessageQueue, std::shared_ptr<MessageQueue>>(*m, "MessageQueue")
+                    .def(py::init([](key_t key) {  // the key_t is int32_t
+                      return std::make_shared<MessageQueue>(key);
+                    }))
+                    .def("set_release_flag", &MessageQueue::SetReleaseFlag)
+                    .def("msg_snd",
+                         [](MessageQueue &msg_queue, int64_t mtype, int shm_id, uint64_t shm_size) {
+                           THROW_IF_ERROR(msg_queue.MsgSnd(mtype, shm_id, shm_size));
+                           return msg_queue;
+                         })
+                    .def("msg_rcv",
+                         [](MessageQueue &msg_queue, int mtype) {
+                           THROW_IF_ERROR(msg_queue.MsgRcv(mtype));
+                           return msg_queue;
+                         })
+                    .def("serialize_status",
+                         [](MessageQueue &msg_queue, int32_t status_code, int32_t line_of_code,
+                            const std::string &filename, const std::string &err_desc) {
+                           THROW_IF_ERROR(msg_queue.SerializeStatus(status_code, line_of_code, filename, err_desc));
+                           return msg_queue;
+                         })
+                    .def("release", &MessageQueue::ReleaseQueue)
+                    .def("message_queue_state", &MessageQueue::MessageQueueState)
+                    .def_readonly("shm_id", &MessageQueue::shm_id_)
+                    .def_readonly("shm_size", &MessageQueue::shm_size_)
+                    .def_readonly("msg_queue_id", &MessageQueue::msg_queue_id_);
+                }));
+
+PYBIND_REGISTER(MessageState, 0, ([](const py::module *m) {
+                  (void)py::enum_<MessageState>(*m, "MessageState", py::arithmetic())
+                    .value("INIT", mindspore::dataset::MessageState::kInit)
+                    .value("RUNNING", mindspore::dataset::MessageState::kRunning)
+                    .value("RELEASED", mindspore::dataset::MessageState::kReleased)
+                    .export_values();
+                }));
+
+PYBIND_REGISTER(TensorRow, 0, ([](const py::module *m) {
+                  (void)py::class_<TensorRow, std::shared_ptr<TensorRow>>(*m, "TensorRow").def(py::init([]() {
+                    return std::make_shared<TensorRow>();
+                  }));
+                }));
+
+PYBIND_REGISTER(ConvertTensorRowToPyTuple, 0, ([](py::module *m) {
+                  (void)m->def("convert_tensor_row_to_py_tuple", ([](const TensorRow &input) {
+                                 py::tuple output(input.size());
+                                 THROW_IF_ERROR(ConvertTensorRowToPyTuple(input, &output));
+                                 return output;
+                               }));
+                }));
+
+PYBIND_REGISTER(ConvertPyTupleToTensorRow, 0, ([](py::module *m) {
+                  (void)m->def("convert_py_tuple_to_tensor_row", ([](const py::tuple &input) {
+                                 TensorRow output;
+                                 THROW_IF_ERROR(ConvertPyTupleToTensorRow(input, &output));
+                                 return output;
+                               }));
+                }));
+
+PYBIND_REGISTER(ConvertTensorTableToPyTupleList, 0, ([](py::module *m) {
+                  (void)m->def("convert_tensor_table_to_py_tuple_list", ([](const TensorTable &input) {
+                                 py::tuple output(input.size());
+                                 THROW_IF_ERROR(ConvertTensorTableToPyTupleList(input, &output));
+                                 return output;
+                               }));
+                }));
+
+PYBIND_REGISTER(ConvertPyTupleListToTensorTable, 0, ([](py::module *m) {
+                  (void)m->def("convert_py_tuple_list_to_tensor_table", ([](const py::tuple &input) {
+                                 TensorTable output;
+                                 bool concat_batch;
+                                 THROW_IF_ERROR(ConvertPyTupleListToTensorTable(input, &output, &concat_batch));
+                                 return std::make_tuple(output, concat_batch);
+                               }));
+                }));
+
+PYBIND_REGISTER(StatusCode, 0, ([](const py::module *m) {
+                  (void)py::enum_<StatusCode>(*m, "StatusCode", py::module_local())
+                    .value("MD_PY_FUNC_EXCEPTION", mindspore::StatusCode::kMDPyFuncException)
+                    .export_values();
+                }));
+#endif
 }  // namespace dataset
 }  // namespace mindspore

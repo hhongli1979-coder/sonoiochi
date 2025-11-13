@@ -15,8 +15,8 @@
 import numpy as np
 import pytest
 import mindspore as ms
-from mindspore import mint, jit, JitConfig
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from mindspore import mint, jit
+from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.mark_utils import arg_mark
 
 def generate_random_input(shape, dtype):
@@ -37,7 +37,7 @@ def log_softmax_backward_func(x, dim):
     return input_grad
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_log_softmax_forward_backward(mode):
     """
@@ -88,5 +88,4 @@ def test_log_softmax_dynamic_shape():
     dim1 = 0
     x2 = ms.Tensor(generate_random_input((2, 3, 4), np.float32))
     dim2 = 1
-    TEST_OP(log_softmax_forward_func, [[x1, dim1], [x2, dim2]], '',
-            disable_yaml_check=True, disable_mode=['GRAPH_MODE'])
+    TEST_OP(log_softmax_forward_func, [[x1, dim1], [x2, dim2]], disable_mode=['GRAPH_MODE_GE'])

@@ -18,20 +18,23 @@
 
 #include <memory>
 
+#include "frontend/jit/ps/graph_circle_handler.h"
+#include "frontend/parallel/step_parallel.h"
+#include "frontend/parallel/graph_util/graph_info.h"
+#include "include/utils/anfalgo.h"
+#include "include/utils/parallel_context.h"
+#include "include/utils/utils.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "mindspore/ops/op_def/other_ops.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/math_ops.h"
-#include "frontend/parallel/step_parallel.h"
-#include "frontend/parallel/graph_util/graph_info.h"
-#include "include/common/utils/utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
-#include "include/common/utils/anfalgo.h"
-#include "include/backend/anf_runtime_algorithm.h"
+#include "ir/graph_utils.h"
 
 namespace mindspore {
 namespace parallel {
@@ -210,10 +213,12 @@ void SplitMatmulCommElementwiseFp(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
+  circle_handler::SetAttrToDepend(func_graph);
   auto todo = DeepScopedGraphSearchWithFilter(func_graph->get_return(), AlwaysInclude, PatternFilter);
   for (const auto &node : todo) {
     SplitIntoInterleaved(func_graph, manager, node);
   }
+  circle_handler::DetectAndRevertGraphCircle(func_graph, manager, "SplitMatmulCommElementwiseFp");
 }
 }  // namespace parallel
 }  // namespace mindspore

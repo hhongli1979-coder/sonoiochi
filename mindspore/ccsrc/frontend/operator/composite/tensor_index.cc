@@ -1,5 +1,5 @@
 /**
- * Copyright 2023-2024 Huawei Technologies Co., Ltd
+ * Copyright 2023-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,6 +15,7 @@
  */
 
 #include "frontend/operator/composite/tensor_index.h"
+
 #include <algorithm>
 #include <vector>
 #include <tuple>
@@ -23,8 +24,9 @@
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "frontend/operator/cc_implementations.h"
+#include "frontend/operator/ops.h"
 #include "ir/anf.h"
-#include "frontend/optimizer/opt.h"
+#include "ir/tensor_new.h"
 #include "mindspore/ops/op_def/op_name.h"
 #include "mindapi/base/type_id.h"
 #include "mindspore/ops/op_def/structure_ops.h"
@@ -33,7 +35,7 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/math_ops.h"
 #include "mindspore/ops/op_def/arithmetic_ops.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
+#include "include/utils/utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_e.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_f.h"
@@ -43,6 +45,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "ir/func_graph_flag.h"
 
 namespace mindspore {
 // namespace to support composite operators definition
@@ -73,6 +76,7 @@ IndexHandleLevel TensorIndex::PreHandleIndex(const AbstractBasePtr &data, const 
 // Parse slice to start, stop, step
 AnfNodePtrList TensorIndex::ParseSlice(const AnfNodePtr &index_node, const abstract::AbstractSlicePtr &abs_slice_ptr,
                                        std::vector<int64_t> *init_by_one, bool is_need_convert_to_scalar) {
+  MS_EXCEPTION_IF_NULL(abs_slice_ptr);
   auto slice_info_abs = {abs_slice_ptr->start(), abs_slice_ptr->stop(), abs_slice_ptr->step()};
   const std::vector<string> &slice_str = {kSliceStart, kSliceStop, kSliceStep};
   AnfNodePtrList slice_nodes;
@@ -444,7 +448,7 @@ std::vector<AnfNodePtr> TensorIndex::NormalizeTupleIndex(const AnfNodePtr &data_
       if (!CheckTypeIsInstance<TypeId>(
             tensor_abs->element()->BuildType()->type_id(),
             {kNumberTypeInt8, kNumberTypeInt16, kNumberTypeInt32, kNumberTypeInt64, kNumberTypeBool})) {
-        MS_EXCEPTION(IndexError) << "The tensor element in tuple index must be int or bool type, but got"
+        MS_EXCEPTION(IndexError) << "The tensor element in tuple index must be int or bool type, but got "
                                  << tensor_abs->element()->BuildType();
       }
       auto cast = prim::GetPythonOps("_cast", "mindspore.ops.functional");
@@ -462,7 +466,7 @@ std::vector<AnfNodePtr> TensorIndex::NormalizeTupleIndex(const AnfNodePtr &data_
       if (IsAnyValue(index_abs) || GetValue<bool>(index_abs->BuildValue()) == false) {
         MS_EXCEPTION(IndexError) << "Bool element of tuple index must be 'True', but got 'False'.";
       }
-      (void)normalized_tensors.emplace_back(NewValueNode(std::make_shared<tensor::Tensor>(std::vector<int64_t>{0})));
+      (void)normalized_tensors.emplace_back(NewValueNode(tensor::from_vector(std::vector<int64_t>{0})));
     } else if (index_type_id == kMetaTypeEllipsis) {
       continue;
     } else {
@@ -548,10 +552,11 @@ void TensorIndexGetitem::ConstGetStrideInfoFromTuple(const AnfNodePtr &data_node
       auto tensor_abs = index_abs->BuildValue()->cast<mindspore::tensor::TensorPtr>();
       int64_t start = 0;
       MS_EXCEPTION_IF_NULL(tensor_abs);
+      auto tensor_abs_cpu = tensor_abs->cpu();
       if (tensor_abs->data_type() == kNumberTypeInt64) {
-        start = *static_cast<int64_t *>(tensor_abs->data_c());
+        start = *static_cast<int64_t *>(tensor_abs_cpu->data_c());
       } else if (tensor_abs->data_type() == kNumberTypeInt32) {
-        start = *static_cast<int32_t *>(tensor_abs->data_c());
+        start = *static_cast<int32_t *>(tensor_abs_cpu->data_c());
       } else {
         MS_EXCEPTION(IndexError) << "Basic index in tuple must be int64/int32";
       }
@@ -981,7 +986,7 @@ std::vector<CNodePtr> TensorIndex::GetTupleIndexInfo(const AnfNodePtr &data_node
   (void)get_tuple_index_info_inputs.insert(get_tuple_index_info_inputs.end(), normalized_tensors.begin(),
                                            normalized_tensors.end());
   for (size_t i = normalized_tensors.size(); i < kMaxTensorIndexDimNums; i++) {
-    (void)get_tuple_index_info_inputs.emplace_back(NewValueNode(std::make_shared<tensor::Tensor>((int64_t)1)));
+    (void)get_tuple_index_info_inputs.emplace_back(NewValueNode(tensor::from_scalar((int64_t)1)));
   }
   auto tuple_index_info_node = NewCNode(get_tuple_index_info_inputs, res_graph_);
   // {fancy_position, broadcast_shape, new_index_shape_node, final_shape_node, new_slice_shape_nodes*8}
@@ -1001,7 +1006,7 @@ void PreSetitemByTuple::RemoveExpandedDims(const AnfNodePtr &data_node, const An
                                            const abstract::AbstractTuplePtr &tuple_abs_ptr, int64_t expand_dims_mask) {
   std::vector<AnfNodePtr> indices_out_list{NewValueNode(kPrimMakeTuple)};
   std::vector<AnfNodePtr> normalized_tensors;
-  auto sub_tensor = std::make_shared<tensor::Tensor>(SizeToLong(1));
+  auto sub_tensor = tensor::from_scalar(SizeToLong(1));
   auto sub_tensor_node = NewValueNode(sub_tensor->ToAbstract()->BuildValue());
   bool has_true = false;
   AnfNodePtr has_false_node = NewValueNode(static_cast<int64_t>(0));
@@ -1229,8 +1234,9 @@ FuncGraphPtr HandleBoolTensor::GenerateFuncGraph(const AbstractBasePtrList &args
   std::vector<AnfNodePtr> indices_out_list_with_zero{NewValueNode(kPrimMakeTuple)};
 
   std::vector<AnfNodePtr> non_zero_shape_list{NewValueNode(kPrimMakeTuple)};
-  tensor::TensorPtr zero_shape_tensor_index = std::make_shared<tensor::Tensor>(kNumberTypeInt32, ShapeVector({0}));
   MS_EXCEPTION_IF_NULL(tuple_abs_ptr);
+  tensor::TensorPtr zero_shape_tensor_index =
+    tensor::from_spec(kNumberTypeInt32, ShapeVector({0}), device::DeviceType::kCPU);
   for (size_t i = 0; i < tuple_abs_ptr->size(); i++) {
     const auto &index_abs = tuple_abs_ptr->elements()[i];
     AnfNodePtr new_index_node =
@@ -1249,7 +1255,7 @@ FuncGraphPtr HandleBoolTensor::GenerateFuncGraph(const AbstractBasePtrList &args
         new_index_node = res_graph_->NewCNode({NewValueNode(kPrimNonZero), new_index_node});
         (void)non_zero_shape_list.emplace_back(res_graph_->NewCNode({NewValueNode(kPrimShape), new_index_node}));
         for (size_t j = 0; j < tensor_shape.size(); j++) {
-          auto gather_index_tensor = std::make_shared<tensor::Tensor>(SizeToLong(j));
+          auto gather_index_tensor = tensor::from_scalar(SizeToLong(j));
           auto gather_index_tensor_node = NewValueNode(gather_index_tensor->ToAbstract()->BuildValue());
           auto bool_tensor_index_node =
             res_graph_->NewCNode({MakeGatherNode(), new_index_node, gather_index_tensor_node,

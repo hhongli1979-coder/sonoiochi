@@ -29,7 +29,7 @@
 #include "mindapi/base/macros.h"
 #include "utils/os.h"
 #include "utils/overload.h"
-#include "./securec.h"
+#include "include/securec.h"
 #ifdef USE_GLOG
 #define GLOG_NO_ABBREVIATED_SEVERITIES
 #define google mindspore_private
@@ -198,7 +198,6 @@ enum SubModuleId : int {
   SM_API,                // MindAPI
   SM_SYMBOLIC_SHAPE,     // symbolic shape
   SM_GRAPH_KERNEL,       // graph kernel fusion
-  SM_LLM_BOOST,          // llm boost
   SM_TRACE,              // JIT trace
   SM_INTERNAL_KERNEL,    // internal kernel
   SM_EXTENSION,          // MindSpore Extension interfaces
@@ -263,6 +262,7 @@ enum VLogLevel : int {
   VL_RUNTIME_FRAMEWORK = COMPONENT_START + (SM_RUNTIME_FRAMEWORK - 1) * COMPONENT_RANGE,  // 29. Runtime framework
   VL_RUNTIME_FRAMEWORK_ACTOR,
   VL_RUNTIME_FRAMEWORK_KERNEL,
+  VL_RUNTIME_FRAMEWORK_STREAM,
   VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS,
   VL_RUNTIME_FRAMEWORK_ACTOR_MSG,
   VL_RUNTIME_FRAMEWORK_MEMORY,
@@ -276,12 +276,12 @@ enum VLogLevel : int {
   VL_API = COMPONENT_START + (SM_API - 1) * COMPONENT_RANGE,                        // 31. MindAPI
   VL_SYMBOLIC_SHAPE = COMPONENT_START + (SM_SYMBOLIC_SHAPE - 1) * COMPONENT_RANGE,  // 32. symbolic shape
   VL_GRAPH_KERNEL = COMPONENT_START + (SM_GRAPH_KERNEL - 1) * COMPONENT_RANGE,      // 33. graph kernel fusion
-  VL_LLM_BOOST = COMPONENT_START + (SM_LLM_BOOST - 1) * COMPONENT_RANGE,            // 34. llm boost
 
   VL_USER_CUSTOM = NUM_ALIGN(COMPONENT_START + (NUM_SUBMODUES - 1) * COMPONENT_RANGE,
                              COMPONENT_START),  // start of user defined vlog level
   VL_DISP_VLOG_TAGS = VL_USER_CUSTOM,           // print already used vlog tags
-  VL_CUSTOM_OP                                  // index 20001
+  VL_CUSTOM_OP,                                 // index 20001
+  VL_ACLNN_OP,                                  // index 20002
 };
 
 /// \brief Get sub-module name by the module id.
@@ -430,7 +430,7 @@ class MS_CORE_API LogWriter {
     static_cast<int>(level) <= static_cast<int>(mindspore::this_thread_max_log_level)
 
 #define IS_OUTPUT_ON(level) (MATCH_LEVEL(level))
-#define IS_VLOG_ON(level) (((level) >= g_ms_vlog_level_from) && ((level) <= g_ms_vlog_level_to))
+#define IS_VLOG_ON(level) (((level) >= mindspore::g_ms_vlog_level_from) && ((level) <= mindspore::g_ms_vlog_level_to))
 
 #define __MS_LOG_DEBUG(node) \
   MSLOG_IF(mindspore::kDebug, IS_OUTPUT_ON(mindspore::kDebug), mindspore::NoExceptionType, node)

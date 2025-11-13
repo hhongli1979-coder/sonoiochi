@@ -22,15 +22,16 @@
 #include "abstract/dshape.h"
 #include "abstract/param_validator.h"
 #include "frontend/operator/cc_implementations.h"
-#include "frontend/optimizer/opt.h"
-#include "include/common/utils/primfunc_utils.h"
-#include "include/common/amp/amp.h"
-#include "include/common/utils/convert_utils.h"
-#include "include/common/pybind_api/api_register.h"
-#include "pipeline/jit/ps/static_analysis/prim.h"
-#include "pipeline/jit/ps/static_analysis/prim_utils.h"
+#include "frontend/operator/ops.h"
+#include "include/utils/primfunc_utils.h"
+#include "include/utils/amp.h"
+#include "include/utils/convert_utils.h"
+#include "include/utils/pybind_api/api_register.h"
+#include "frontend/jit/ps/static_analysis/prim.h"
+#include "frontend/jit/ps/static_analysis/prim_utils.h"
 #include "ir/anf.h"
 #include "ir/dtype.h"
+#include "ir/dtype/ref.h"
 #include "ir/core_ops_primitive.h"
 #include "ops/op_def.h"
 #include "utils/flags.h"
@@ -41,6 +42,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "ir/func_graph_flag.h"
 
 namespace mindspore {
 // namespace to support composite operators definition
@@ -474,12 +476,13 @@ std::vector<AnfNodePtr> GetNewInputsBySignatures(const FuncGraphPtr &func_graph,
       // If sig is SignatureEnumRW::kRWRef, not do anything.
     } else if (is_inplace_prim && sig == SignatureEnumRW::kRWWrite) {
       (void)write_indices.insert(i);
-    } else if (IfRaiseExceptionForCheckParameter(func_name, function, sig, type)) {
+    } else if (type && IfRaiseExceptionForCheckParameter(func_name, function, sig, type)) {
       MS_EXCEPTION(TypeError) << "Function " << func_name << "'s input " << i << " should be a Parameter or a Tensor, "
                               << "but got " << type->ToString() << ".";
     }
-    MS_LOG(DEBUG) << "Function " << func_name << "'s input " << i << " " << param->DebugString(2) << " abs "
-                  << args_abs_list[i]->ToString() << " type " << type->ToString() << ".";
+    MS_LOG(DEBUG) << "Function " << func_name << "'s input " << i << " "
+                  << param->DebugString(AnfNode::DebugStringLevel::kLevel2) << " abs " << args_abs_list[i]->ToString()
+                  << " type " << type->ToString() << ".";
     input_types.push_back(type);
     op_inputs.push_back(param);
   }

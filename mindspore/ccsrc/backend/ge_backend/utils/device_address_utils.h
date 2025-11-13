@@ -21,8 +21,8 @@
 #include <string>
 #include <memory>
 #include <utility>
-#include "common/kernel.h"
-#include "common/device_type.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel.h"
+#include "ir/device_type.h"
 #include "include/backend/kernel_graph.h"
 
 namespace mindspore {
@@ -31,20 +31,17 @@ namespace ge_backend {
 using KernelTensor = kernel::KernelTensor;
 using KernelTensorPtr = kernel::KernelTensorPtr;
 // Extract the methods related to DeviceAddress in GraphCompiler to the DeviceAddressUtils class.
-class BACKEND_EXPORT DeviceAddressUtils {
+class DeviceAddressUtils {
  public:
   static void CreateParameterDeviceAddress(const KernelGraphPtr &graph);
-  static device::DeviceAddressPtrList CreateDeviceAddressForTensorValue(const ValuePtr &node_value, size_t output_idx,
-                                                                        const ValueNodePtr &value_node,
-                                                                        const KernelGraphPtr &graph);
+  static std::vector<KernelTensorPtr> CreateKernelTensorForTensorValue(const ValuePtr &node_value, size_t output_idx,
+                                                                       const ValueNodePtr &value_node,
+                                                                       const KernelGraphPtr &graph);
   static void CreateValueNodeDeviceAddress(const KernelGraphPtr &graph);
 
   static void CreateDeviceAddressByMapTensorNode(const AnfNodePtr &node, size_t index);
 
   static KernelTensorPtr CloneEmptyKernelTensor(const KernelTensorPtr &old_kernel_tensor);
-
-  static void UpdateDeviceAddressHostInfoByNode(const device::DeviceAddressPtr &addr, const AnfNodePtr &node,
-                                                size_t output_idx);
 
   static bool IsContiguousTensor(const tensor::TensorPtr &tensor);
 

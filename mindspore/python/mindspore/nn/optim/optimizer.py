@@ -1,4 +1,4 @@
-# Copyright 2020-2022 Huawei Technologies Co., Ltd
+# Copyright 2020-2021 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -32,11 +32,9 @@ import mindspore.common.dtype as mstype
 from mindspore import _checkparam as validator
 from mindspore import log as logger
 from mindspore.parallel._utils import _get_global_rank, _get_device_num, _get_parallel_mode
-from mindspore.parallel._ps_context import _is_ps_mode
 from mindspore.context import ParallelMode
 from mindspore import context
 from mindspore.nn.learning_rate_schedule import LearningRateSchedule
-from mindspore.nn.optim._dist_optimizer_registry import generate_dist_optimizer_list
 
 __all__ = ['Optimizer', 'opt_init_args_register']
 
@@ -161,7 +159,6 @@ class Optimizer(Cell):
         ...     def construct(self, gradients):
         ...         params = self.parameters
         ...         lr = self.get_lr()
-        ...         gradients = self.flatten_gradients(gradients)
         ...         gradients = self.decay_weight(gradients)
         ...         gradients = self.gradients_centralization(gradients)
         ...         gradients = self.scale_grad(gradients)
@@ -218,15 +215,12 @@ class Optimizer(Cell):
 
         self._unique = True
         self._target = context.get_context("device_target")
-        self._use_flattened_params = False
-        self._grad_fusion_size = 0
         self.dynamic_lr = False
         self.assignadd = P.AssignAdd()
         self.global_step = Parameter(initializer(0, [1], mindspore.int32), name='global_step')
         self.is_group = False
         self.is_group_lr = False
         self.is_group_params_ordered = False
-        self.use_parallel = False
         learning_rate = self._preprocess_single_lr(learning_rate)
         if isinstance(parameters[0], dict):
             self.is_group = True
@@ -263,11 +257,7 @@ class Optimizer(Cell):
             self.grad_centralization_flags = tuple(self.group_grad_centralization)
         else:
             self.parameters = ParameterTuple(parameters)
-            flat_params = self._get_flattened_params(parameters)
-            if self._use_flattened_params:
-                self._parameters = ParameterTuple(flat_params)
-            else:
-                self._parameters = self.parameters
+            self._parameters = self.parameters
             decay_filter = lambda x: 'beta' not in x.name and 'gamma' not in x.name
             self.decay_flags = tuple(decay_filter(x) for x in self._parameters)
             self.dynamic_decay_flags = isinstance(weight_decay, Cell)
@@ -281,10 +271,6 @@ class Optimizer(Cell):
         # set user's parameters as local parameters
         for param in self._parameters:
             self._user_parameters.append(param.name)
-        ps_filter = lambda x: x.is_param_ps
-        self.ps_parameters = tuple(ps_filter(x) for x in self._parameters)
-        cache_filter = lambda x: x.cache_enable
-        self.cache_enable = tuple(cache_filter(x) for x in self._parameters)
         self.reciprocal_scale = Tensor(1.0 / self.loss_scale, mstype.float32)
         self.need_scale = self.loss_scale != 1.0
         self.global_step_increase_tensor = Tensor([1], mstype.int32)
@@ -295,28 +281,6 @@ class Optimizer(Cell):
         self.hyper_map_reverse = C.HyperMap(None, True)
         self._use_parallel_optimizer()
         self.enable_tuple_broaden = True
-
-    def _get_flattened_params(self, parameters):
-        """Get parameters for each contiguous memory chunks used by input parameters if they are flattened."""
-        if self.is_group:
-            # We don't use flattened parameters when parameters are grouped.
-            return parameters
-        # Check whether parameters are flattened.
-        flattened = Tensor._is_flattened(parameters)  # pylint: disable=W0212
-        if not flattened:
-            # Parameters are not flattened.
-            return parameters
-        # Try to get chunk tensors from flattened parameters.
-        chunk_tensors = Tensor._get_flattened_tensors(parameters)  # pylint: disable=W0212
-        if not chunk_tensors:
-            # Failed to get chunk tensors.
-            logger.warning("Parameters are not properly flattened, fallback to not flattened parameters.")
-            return parameters
-        # Convert chunk tensors to parameters.
-        self._use_flattened_params = True
-        self._grad_fusion_size = Tensor._get_fusion_size(chunk_tensors)  # pylint: disable=W0212
-        return [Parameter._from_tensor(t, name='_chunk_param' + str(i) + '_' + str(t.dtype))  # pylint: disable=W0212
-                for i, t in enumerate(chunk_tensors)]
 
     def _use_parallel_optimizer(self):
         """Indicates whether to use automatic parallelism."""
@@ -331,7 +295,10 @@ class Optimizer(Cell):
                 raise RuntimeError("For 'Optimizer', parallel optimizer is not supported in {}, you should set "
                                    "parallel mode to 'data_parallel', 'semi_auto_parallel' or 'auto_parallel'."
                                    .format(_get_parallel_mode()))
-
+            else:
+                self.use_parallel = False
+        else:
+            self.use_parallel = False
         if self.use_parallel:
             if not self._support_parallel_optimizer:
                 raise RuntimeError("For 'Optimizer', parallel optimizer only support optimizer 'Lamb' and "
@@ -403,13 +370,6 @@ class Optimizer(Cell):
             raise ValueError(f"For 'Optimizer', the argument {param_info} must not be empty.")
         return parameters
 
-    @staticmethod
-    def _use_distibuted_optimizer():
-        """
-        Whether use distributed optimizers.
-        """
-        return _is_ps_mode()
-
     def flatten_gradients(self, gradients):
         """
         Flatten gradients into several chunk tensors grouped by data type if network parameters are flattened.
@@ -424,9 +384,6 @@ class Optimizer(Cell):
         Returns:
             tuple[Tensor], The gradients after flattened, or the original gradients if parameters are not flattened.
         """
-        if self._use_flattened_params:
-            flatten_concat = inner.FlattenConcat(fusion_size=self._grad_fusion_size)
-            return flatten_concat(gradients)
         return gradients
 
     def decay_weight(self, gradients):
@@ -514,7 +471,7 @@ class Optimizer(Cell):
             raise ValueError("For 'Optimizer', the property 'target' cannot be set to 'Ascend' "
                              "in the 'GPU' environment.")
 
-        self._is_device = (value != 'CPU')
+        self._is_device = value != 'CPU'
         self._target = value
 
     def _grad_sparse_indices_deduplicate(self, gradients):
@@ -868,12 +825,6 @@ class Optimizer(Cell):
             for i in range(F.tuple_len(next_params)):
                 F.assign(param_group[root][i], next_params[i])
         return new_param_group
-
-    def _get_distributed_optimizer_list(self, optimizer_type, *args, **kwargs):
-        """
-        Get the distributed optimizers list in distributed training mode.
-        """
-        return generate_dist_optimizer_list(optimizer_type, self._parameters, *args, **kwargs)
 
     def construct(self, *hyper_params):
         raise NotImplementedError

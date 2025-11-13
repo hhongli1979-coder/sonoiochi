@@ -1,5 +1,5 @@
 
-# Copyright 2020-2022 Huawei Technologies Co., Ltd
+# Copyright 2020 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -21,7 +21,6 @@ from mindspore import context, Tensor, Parameter, ParameterTuple, nn
 from mindspore import _checkparam as Validator
 from mindspore.common import dtype as mstype
 from mindspore.common.initializer import initializer
-
 
 def test_parameter_init():
     dat = np.array([[1, 2, 3], [2, 3, 4]])
@@ -135,7 +134,6 @@ def test_check_str_by_regular():
     with pytest.raises(ValueError):
         Validator.check_str_by_regular(str6)
 
-
 def test_parameter_compute():
     para_1 = Parameter(initializer('ones', [1, 2, 3], mstype.int32), 'test1')
     para_2 = Parameter(initializer('ones', [1, 2, 3], mstype.int32), 'test2')
@@ -185,11 +183,6 @@ def test_scalar_parameter_update():
     fp32_p.set_data(fp16)
     fp32_p.set_data(bool_)
 
-    # updata_by_tensor
-    fp16_p = Parameter(fp16, 'fp16')
-    with pytest.raises(TypeError):
-        fp16_p.set_data(fp32)
-
 
 def test_parameter_lazy_init():
     # support lazy init in SEMI_AUTO_PARALLEL mode
@@ -211,14 +204,8 @@ def test_parameter_lazy_init():
     # Call init_data() after set_data is set.
     para = Parameter(initializer('ones', [1, 2, 3], mstype.float32), 'test2')
     assert isinstance(para.data, Tensor)
-    # expect type error when not init
-    with pytest.raises(TypeError):
-        para.set_data(Tensor(np.zeros((1, 2, 3))))
     # init then assign
     para = para.init_data()
-    # check the type
-    with pytest.raises(TypeError):
-        para.set_data(Tensor(np.zeros((1, 2, 3))))
     # expect different shape ok
     para.set_data(Tensor(np.zeros((1, 2)).astype(np.float32)))
     # expect change ok
@@ -246,7 +233,6 @@ def test_parameter_as_output():
     """
     initial_input = initializer('One', shape=(2,), dtype=mstype.int32)
     updated_input = Tensor([2, 2], mstype.int32)
-
     class Net(nn.Cell):
         def __init__(self, initial, updated):
             super().__init__()
@@ -255,36 +241,21 @@ def test_parameter_as_output():
             self.p = Parameter(self.initial, name="weight")
             self.new_p = self.p.init_data()
             self.new_p.set_data(self.updated)
-
         def construct(self):
             return self.new_p
 
     net = Net(initial_input, updated_input)
     output = net()
     assert np.array_equal(output.asnumpy(), np.array([2, 2], np.int32))
+    context.reset_auto_parallel_context()
 
-
-def test_parameter_init_from_tensor():
+def test_parameter_set_data():
     """
-    Feature: Parameter initialize.
-    Description: Parameter initialized from a given tensor, data is shared.
-    Expectation: The Parameter and the tensor share same data buffer.
-    """
-    tensor = Tensor([1], mstype.float32)
-    param = Parameter._from_tensor(tensor, name="mypara")  # pylint: disable=W0212
-    assert param.name == "mypara"
-    assert np.allclose(param.asnumpy(), np.array([1]))
-    tensor.asnumpy()[0] = 2
-    assert np.allclose(param.asnumpy(), np.array([2]))
-
-
-def test_parameter_copy():
-    """
-    Feature: Parameter copy.
-    Description: Parameter copy.
+    Feature: Parameter set_data.
+    Description: Set_data's data has higher precision than the parameter.
     Expectation: The two Parameter's data are the same.
     """
-    tensor = Tensor(np.array([[1, 2, 3], [2, 3, 4]]))
-    param1 = Parameter(tensor, name="testParameter")
-    param2 = param1.copy()
-    np.all(param1.data.asnumpy() == param2.data.asnumpy())
+    para_a = Parameter(Tensor([1, 2, 3], dtype=mstype.float32), 'a')
+    para_b = Parameter(Tensor([1, 2, 3], dtype=mstype.float64), 'b')
+    para_a.set_data(para_b)
+    assert np.allclose(para_a.asnumpy(), para_b.asnumpy())

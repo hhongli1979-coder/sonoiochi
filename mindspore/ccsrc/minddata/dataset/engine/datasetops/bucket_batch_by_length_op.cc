@@ -15,11 +15,12 @@
  */
 #include "minddata/dataset/engine/datasetops/bucket_batch_by_length_op.h"
 
+#include <utility>
+
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/core/tensor_shape.h"
 #include "minddata/dataset/engine/dataset_iterator.h"
 #include "minddata/dataset/engine/datasetops/parallel_op.h"
-#include "minddata/dataset/util/status.h"
 
 namespace py = pybind11;
 namespace mindspore {
@@ -127,6 +128,11 @@ Status BucketBatchByLengthOp::ObtainElementLength(int32_t *out_element_length, T
         std::to_string(*out_element_length));
     }
   } else {
+    if (element[0]->shape().Size() == 0) {
+      // type is scalar for str, bool, int, float
+      *out_element_length = 0;
+      return Status::OK();
+    }
     *out_element_length = element[0]->shape()[0];
   }
   return Status::OK();

@@ -35,15 +35,17 @@
 #include "frontend/optimizer/optimizer.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/optimizer/helper.h"
-#include "include/common/debug/anf_ir_dump.h"
-#include "include/common/utils/anfalgo.h"
-#include "include/common/utils/comm_manager.h"
-#include "include/common/utils/parallel_context.h"
-#include "include/common/utils/utils.h"
+#include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
+#include "include/utils/anfalgo.h"
+#include "include/utils/comm_manager.h"
+#include "include/utils/parallel_context.h"
+#include "include/utils/utils.h"
 #include "infer/make_tuple.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "ir/tensor.h"
+#include "ir/tensor_new.h"
+#include "ir/graph_utils.h"
 #include "mindspore/ccsrc/frontend/parallel/graph_util/generate_graph.h"
 #include "mindspore/ccsrc/frontend/parallel/ops_info/flash_attention_score_info.h"
 #include "mindspore/ccsrc/include/backend/optimizer/helper.h"
@@ -54,8 +56,7 @@
 #include "op_def/nn_ops.h"
 #include "op_def/other_ops.h"
 #include "op_def/sequence_ops.h"
-#include "pipeline/jit/ps/action.h"
-#include "utils/anf_utils.h"
+#include "frontend/jit/ps/action.h"
 #include "utils/trace_base.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
@@ -71,6 +72,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_z.h"
+#include "ir/func_graph_flag.h"
 
 namespace mindspore {
 using mindspore::ops::FASInputLayoutMode;
@@ -132,8 +134,12 @@ std::vector<CNodePtr> FindFWFlashAttentionScore(const FuncGraphManagerPtr &manag
     if (IsPrimitiveCNode(node, prim::kPrimFlashAttentionScore)) {
       result.push_back(node->cast<CNodePtr>());
     }
-    if (IsPrimitiveCNode(node, prim::kPrimConcat) &&
-        GetCNodePrimitive(node)->HasAttr(kAttrFineGrainedInterleavedBlockIndex)) {
+    if (!IsPrimitiveCNode(node, prim::kPrimConcat)) {
+      continue;
+    }
+    auto cnode_prim = GetCNodePrimitive(node);
+    MS_EXCEPTION_IF_NULL(cnode_prim);
+    if (cnode_prim->HasAttr(kAttrFineGrainedInterleavedBlockIndex)) {
       *fine_grained_interleave = true;
     }
   }
@@ -494,8 +500,8 @@ CNodePtr NewTriuNode(const AnfNodePtr &tensor, const AnfNodePtr &diag) {
 }
 
 tensor::TensorPtr make_mask_tensor(TypeId type_id, ShapeVector shape, uint8_t value, bool is_causle) {
-  tensor::TensorPtr mask_tensor = std::make_shared<mindspore::tensor::Tensor>(type_id, shape);
-  int64_t tensor_size = SizeToLong(mask_tensor->data().size());
+  tensor::TensorPtr mask_tensor = tensor::from_spec(type_id, shape, device::DeviceType::kCPU);
+  int64_t tensor_size = SizeToLong(mask_tensor->DataSize());
   uint8_t *uint8_data = reinterpret_cast<uint8_t *>(mask_tensor->data_c());
   if (!is_causle) {
     for (int64_t i = 0; i < tensor_size; ++i) {
@@ -573,7 +579,7 @@ CNodePtr NewEqualNode(const AnfNodePtr &tensor1, const AnfNodePtr &tensor2) {
 
 CNodePtr NewGatherNode(const AnfNodePtr &input_node, int64_t actual_shape) {
   MS_EXCEPTION_IF_NULL(input_node);
-  tensor::TensorPtr const_tensor = std::make_shared<mindspore::tensor::Tensor>(TypeId::kNumberTypeInt64, Shape{1});
+  tensor::TensorPtr const_tensor = tensor::from_spec(TypeId::kNumberTypeInt64, Shape{1}, device::DeviceType::kCPU);
   int64_t *int_data = reinterpret_cast<int64_t *>(const_tensor->data_c());
   int_data[0] = actual_shape - 1;
   std::vector<AnfNodePtr> gather_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimGather->name())),
@@ -638,7 +644,7 @@ void GenerateEodMask(int index, int64_t rank_id, int64_t sp_num, int64_t actual_
   auto node_sub = NewSubNode(actual_input, node_roll);
 
   tensor::TensorPtr const_tensor =
-    std::make_shared<mindspore::tensor::Tensor>(TypeId::kNumberTypeInt64, Shape{actual_shape - 1});
+    tensor::from_spec(TypeId::kNumberTypeInt64, Shape{actual_shape - 1}, device::DeviceType::kCPU);
   int64_t *int_data = reinterpret_cast<int64_t *>(const_tensor->data_c());
 
   for (int i = 0; i < actual_shape - 1; ++i) {
@@ -652,7 +658,7 @@ void GenerateEodMask(int index, int64_t rank_id, int64_t sp_num, int64_t actual_
 
   auto node_repeat = NewDynRepeatNode(node_range, node_add, NewTupleGetItemNode(NewTensortoTupleNode(last_eod), 0));
 
-  tensor::TensorPtr z_tensor = std::make_shared<mindspore::tensor::Tensor>(TypeId::kNumberTypeInt64, Shape{1});
+  tensor::TensorPtr z_tensor = tensor::from_spec(TypeId::kNumberTypeInt64, Shape{1}, device::DeviceType::kCPU);
   int64_t *z_data = reinterpret_cast<int64_t *>(z_tensor->data_c());
   z_data[0] = sp_num * s_shape[0];
 
@@ -723,7 +729,7 @@ void DynGenerateEodMask(int index, int64_t rank_id, int64_t sp_num, int64_t actu
   auto node_sub = NewSubNode(actual_input, node_roll);
 
   tensor::TensorPtr const_tensor =
-    std::make_shared<mindspore::tensor::Tensor>(TypeId::kNumberTypeInt64, Shape{actual_shape - 1});
+    tensor::from_spec(TypeId::kNumberTypeInt64, Shape{actual_shape - 1}, device::DeviceType::kCPU);
   int64_t *int_data = reinterpret_cast<int64_t *>(const_tensor->data_c());
   for (int i = 0; i < actual_shape - 1; ++i) {
     int_data[i] = 0;
@@ -772,7 +778,7 @@ void DynGenerateEodMask(int index, int64_t rank_id, int64_t sp_num, int64_t actu
 }
 
 tensor::TensorPtr make_start_mask_tensor(TypeId type_id, ShapeVector shape) {
-  tensor::TensorPtr mask_tensor = std::make_shared<mindspore::tensor::Tensor>(type_id, shape);
+  tensor::TensorPtr mask_tensor = tensor::from_spec(type_id, shape, device::DeviceType::kCPU);
   uint8_t *uint8_data = reinterpret_cast<uint8_t *>(mask_tensor->data_c());
   auto k0 = shape[kIndex0] / 2;
   auto k1 = shape[kIndex1] / 2;
@@ -810,7 +816,7 @@ AnfNodePtr dyn_make_start_mask_tensor(const AnfNodePtr &fa_s1, const AnfNodePtr 
 }
 
 tensor::TensorPtr make_end_mask_tensor(TypeId type_id, ShapeVector shape) {
-  tensor::TensorPtr mask_tensor = std::make_shared<mindspore::tensor::Tensor>(type_id, shape);
+  tensor::TensorPtr mask_tensor = tensor::from_spec(type_id, shape, device::DeviceType::kCPU);
   uint8_t *uint8_data = reinterpret_cast<uint8_t *>(mask_tensor->data_c());
   auto k0 = shape[kIndex0] / 2;
   auto k1 = shape[kIndex1] / 2;
@@ -906,10 +912,11 @@ size_t GetRankIndex(int64_t rank_id, size_t step, size_t sp_size) {
 
 void GetBSHFromShape(int64_t input_layout, Shape q_shape, Shape kv_shape, int64_t *fa_b, int64_t *fa_s1, int64_t *fa_h1,
                      int64_t *fa_s2, int64_t *fa_h2, int64_t *fa_n1, const CNodePtr &fa_score_node) {
-  *fa_n1 = GetValue<int64_t>(
-    fa_score_node->input(ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputHeadNumIndex + 1)
-      ->cast<ValueNodePtr>()
-      ->value());
+  auto fa_input = fa_score_node->input(ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputHeadNumIndex + 1);
+  MS_EXCEPTION_IF_NULL(fa_input);
+  auto fa_input_cnode = fa_input->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(fa_input_cnode);
+  *fa_n1 = GetValue<int64_t>(fa_input_cnode->value());
   if (input_layout == FASInputLayoutMode::BSH) {
     *fa_b = q_shape[kIndex0];
     *fa_s1 = q_shape[kIndex1];
@@ -928,10 +935,11 @@ void GetBSHFromShape(int64_t input_layout, Shape q_shape, Shape kv_shape, int64_
 void GetBSHFromDynShape(int64_t input_layout, CNodePtr *fa_b_dyn, CNodePtr *fa_s1_dyn, CNodePtr *fa_h1_dyn,
                         CNodePtr *fa_s2_dyn, CNodePtr *fa_h2_dyn, int64_t *fa_n1, const CNodePtr &q_dynshape_node,
                         const CNodePtr &kv_dynshape_node, const CNodePtr &fa_score_node) {
-  *fa_n1 = GetValue<int64_t>(
-    fa_score_node->input(ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputHeadNumIndex + 1)
-      ->cast<ValueNodePtr>()
-      ->value());
+  auto fa_input = fa_score_node->input(ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputHeadNumIndex + 1);
+  MS_EXCEPTION_IF_NULL(fa_input);
+  auto fa_input_cnode = fa_input->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(fa_input_cnode);
+  *fa_n1 = GetValue<int64_t>(fa_input_cnode->value());
   if (input_layout == FASInputLayoutMode::BSH) {
     *fa_b_dyn = NewTupleGetItemNode(q_dynshape_node, kIndex0);
     *fa_s1_dyn = NewTupleGetItemNode(q_dynshape_node, kIndex1);
@@ -975,15 +983,17 @@ CNodePtr CreateDepend(const AnfNodePtr &latter_node, const AnfNodePtr &former_no
 CNodePtr CreateDepends(const AnfNodePtr &latter_node, const std::vector<AnfNodePtr> &former_nodes) {
   MS_EXCEPTION_IF_NULL(latter_node);
   auto latter_cnode = latter_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(latter_cnode);
   for (size_t i = 0; i < former_nodes.size(); ++i) {
     auto former_node = former_nodes[i];
     if (former_node == nullptr) {
       continue;
     }
-    MS_EXCEPTION_IF_NULL(latter_cnode->func_graph());
+    auto func_graph = latter_cnode->func_graph();
+    MS_EXCEPTION_IF_NULL(func_graph);
     std::vector<AnfNodePtr> depend_inputs{NewValueNode(std::make_shared<Primitive>(prim::kPrimDepend->name())),
                                           latter_cnode, former_node};
-    auto depend = latter_cnode->func_graph()->NewCNode(depend_inputs);
+    auto depend = func_graph->NewCNode(depend_inputs);
 
     MS_EXCEPTION_IF_NULL(depend);
 
@@ -1294,7 +1304,7 @@ int64_t GetSendOMLDstRank(size_t rank, size_t step, size_t sp_size) { return (ra
 
 int64_t GetRecvOMLSrcRank(size_t rank, size_t step, size_t sp_size) { return (rank + step) % sp_size; }
 
-enum TagType {
+enum class TagType {
   query = 0,
   kv_a = 1,
   kv_b = 2,
@@ -1304,8 +1314,7 @@ enum TagType {
 int64_t GetSendRecvTag(int64_t src, int64_t dest, TagType data_type) {
   auto src_string = std::to_string(src + 1);
   auto dest_string = std::to_string(dest + 1);
-  auto data_type_string = std::to_string(data_type);
-
+  auto data_type_string = std::to_string(static_cast<int>(data_type));
   auto res_string = src_string + dest_string + data_type_string;
   return std::stoi(res_string);
 }
@@ -2126,6 +2135,7 @@ CNodePtr CreateReplaceRingAttentionGraphByAllToAllv(const FuncGraphManagerPtr &m
   int64_t send_rank_id = fsp_info->GetSendRankId(), recv_rank_id = fsp_info->GetRecvRankId();
 
   std::shared_ptr<OperatorInfo> operator_info = fa_score_node->user_data<parallel::OperatorInfo>();
+  MS_EXCEPTION_IF_NULL(operator_info);
   auto flash_score_info_ptr = std::dynamic_pointer_cast<FlashAttentionScoreInfo>(operator_info);
   auto input_layout = flash_score_info_ptr->input_layout();
   auto q_shape = operator_info->inputs_tensor_info()[kIndex0].tensor_layout().base_slice_shape().array();
@@ -2343,6 +2353,7 @@ CNodePtr CreateReplaceRingAttentionGraphBySendRecv(const FuncGraphManagerPtr &ma
   int64_t send_rank_id = fsp_info->GetSendRankId(), recv_rank_id = fsp_info->GetRecvRankId();
 
   std::shared_ptr<OperatorInfo> operator_info = fa_score_node->user_data<parallel::OperatorInfo>();
+  MS_EXCEPTION_IF_NULL(operator_info);
   auto flash_score_info_ptr = std::dynamic_pointer_cast<FlashAttentionScoreInfo>(operator_info);
   auto q_shape = operator_info->inputs_tensor_info()[kIndex0].tensor_layout().base_slice_shape().array();
   auto kv_shape = operator_info->inputs_tensor_info()[kIndex1].tensor_layout().base_slice_shape().array();
@@ -2509,12 +2520,14 @@ CNodePtr DynCreateReplaceRingAttentionGraphBySendRecv(const FuncGraphManagerPtr 
 
 void GetLayoutInfo(LayoutInfo *li, const CNodePtr &fa_score_node) {
   std::shared_ptr<OperatorInfo> operator_info = fa_score_node->user_data<parallel::OperatorInfo>();
+  MS_EXCEPTION_IF_NULL(operator_info);
   li->q_shape = operator_info->inputs_tensor_info()[kIndex0].tensor_layout().base_slice_shape().array();
   li->kv_shape = operator_info->inputs_tensor_info()[kIndex1].tensor_layout().base_slice_shape().array();
-  li->fa_n1 = GetValue<int64_t>(
-    fa_score_node->input(ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputHeadNumIndex + 1)
-      ->cast<ValueNodePtr>()
-      ->value());
+  auto fa_input = fa_score_node->input(ops::FlashAttentionScoreInputIndex::kFlashAttentionScoreInputHeadNumIndex + 1);
+  MS_EXCEPTION_IF_NULL(fa_input);
+  auto fa_inpute_cnode = fa_input->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(fa_inpute_cnode);
+  li->fa_n1 = GetValue<int64_t>(fa_inpute_cnode->value());
   auto flash_score_info_ptr = std::dynamic_pointer_cast<FlashAttentionScoreInfo>(operator_info);
   li->input_layout = flash_score_info_ptr->input_layout();
   if (li->input_layout == FASInputLayoutMode::BSH) {
@@ -2985,6 +2998,10 @@ bool SetFlashSP(const FuncGraphPtr &func_graph) {
     }
     is_changed = true;
   }
+  if (is_changed) {
+    MS_LOG(WARNING) << "Ring attention will be deprecated in subsequent versions. "
+                       "It is recommended to use other sequence parallel methods as a replacement.";
+  }
   return is_changed;
 }
 
@@ -3068,6 +3085,7 @@ static CNodePtr GetFuncGraphCNodeByForwardGetItem(const CNodePtr &cnode) {
   auto index = GetTupleGetItemIndex(cnode);
   if (index == 0) {
     cnode_input_graph_node = cnode->input(kIndex1)->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode_input_graph_node);
     if (!IsValueNode<FuncGraph>(cnode_input_graph_node->input(kIndex0))) {
       return nullptr;
     }
@@ -3076,17 +3094,22 @@ static CNodePtr GetFuncGraphCNodeByForwardGetItem(const CNodePtr &cnode) {
 }
 
 static CNodePtr GetForwardCnodeByFuncGraphCNode(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
   if (!IsValueNode<FuncGraph>(cnode->input(kIndex0))) {
     return nullptr;
   }
   auto graph = GetValueNode<FuncGraphPtr>(cnode->input(kIndex0));
+  MS_EXCEPTION_IF_NULL(graph);
   auto sub_graph_output = graph->output();
   // Find the subgraph output node that matches 'Tuple(forward_op, grad_bprop_subgraph)'
   if (!IsPrimitiveCNode(sub_graph_output, prim::kPrimMakeTuple)) {
     return nullptr;
   }
   auto output_tuple_cnode = sub_graph_output->cast<CNodePtr>();
-  return output_tuple_cnode->input(kIndex1)->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(output_tuple_cnode);
+  auto output_tuple_cnode_input = output_tuple_cnode->input(kIndex1);
+  MS_EXCEPTION_IF_NULL(output_tuple_cnode_input);
+  return output_tuple_cnode_input->cast<CNodePtr>();
 }
 
 static CNodePtr GetLastInputFuncGraphCNode(const CNodePtr &cnode, const int input_index) {
@@ -3263,7 +3286,8 @@ bool FlashSPSendRecvNodeAttach(const FuncGraphPtr &root, const opt::OptimizerPtr
     MS_LOG(INFO) << "No RA/FlashSP Send/Recv grad is found to be attached.";
     return false;
   }
-
+  MS_LOG(WARNING) << "Ring attention will be deprecated in subsequent versions. "
+                     "It is recommended to use other sequence parallel methods as a replacement.";
   return AttachCommTupleNodeToFA(index_make_tuple_input_map, &index_fa_input_bprop_getitem_map, manager);
 }
 }  // namespace parallel

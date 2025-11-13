@@ -16,9 +16,8 @@
 #include "kernel/gpu/pyboost/customize/divmod.h"
 #include <memory>
 #include <utility>
-#include "mindspore/ccsrc/pyboost/customize/divmod.h"
-#include "mindspore/ccsrc/plugin/res_manager/gpu/device/gpu_device_manager.h"
-#include "include/common/runtime_conf/runtime_conf.h"
+#include "mindspore/ccsrc/pynative/utils/pyboost/customize/divmod.h"
+#include "include/runtime/utils/runtime_conf/runtime_conf.h"
 
 namespace mindspore {
 namespace kernel {

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,19 +25,18 @@
 #include <set>
 #include <stack>
 #include <atomic>
+
 #include "utils/hash_map.h"
-#include "utils/hash_set.h"
 #include "ir/func_graph.h"
 #include "ir/anf.h"
-#include "include/common/utils/contract.h"
-#include "common/device_type.h"
-#include "include/backend/kernel_info.h"
-#include "common/device_address.h"
+#include "ir/device_type.h"
+#include "device_address/device_address.h"
 #include "backend/backend_manager/backend_jit_config.h"
 #include "include/backend/visible.h"
 
 namespace mindspore {
 namespace session {
+const uint32_t kInvalidDistincLabel = UINT32_MAX;
 using AnfWithOutIndex = std::pair<AnfNodePtr, size_t>;
 using KernelWithIndex = std::pair<AnfNodePtr, size_t>;
 struct KernelWithIndexCmp {
@@ -173,9 +172,8 @@ class BACKEND_COMMON_EXPORT KernelGraph : public FuncGraph {
   CNodePtr NewCNodeWithInfos(const AnfNodePtrList &inputs, const CNodePtr &ori_cnode = nullptr);
   void CreateKernelInfoFromNewParameter(const CNodePtr &cnode) const;
   CNodePtr NewCNode(const CNodePtr &cnode);
-  void ResetAssignInputFeatureMapFlag(const CNodePtr &cnode) const;
   ParameterPtr NewParameter(const ParameterPtr &parameter = nullptr);
-  ParameterPtr NewParameter(const abstract::AbstractBasePtr &abstract);
+  ParameterPtr NewParameter(const abstract::AbstractBasePtr &abstract, const std::string &format = "");
   ValueNodePtr NewValueNode(const ValueNodePtr &value_node = nullptr) const;
   ValueNodePtr NewValueNode(const AbstractBasePtr &abstract, const ValuePtr &value);
   ValueNodePtr NewValueNode(const tensor::TensorPtr &input_tensor);
@@ -469,12 +467,12 @@ class BACKEND_COMMON_EXPORT KernelGraph : public FuncGraph {
     }
   }
 
-  const mindspore::HashMap<CNodePtr, std::vector<std::pair<CNodePtr, CNodePtr>>>
-    &send_recv_pairs_for_parallel_op_inputs() const {
+  const mindspore::HashMap<CNodePtr, std::vector<std::pair<CNodePtr, CNodePtr>>> &
+  send_recv_pairs_for_parallel_op_inputs() const {
     return send_recv_pairs_for_parallel_op_inputs_;
   }
-  const mindspore::HashMap<CNodePtr, std::vector<std::pair<CNodePtr, CNodePtr>>>
-    &send_recv_pairs_for_parallel_op_outputs() const {
+  const mindspore::HashMap<CNodePtr, std::vector<std::pair<CNodePtr, CNodePtr>>> &
+  send_recv_pairs_for_parallel_op_outputs() const {
     return send_recv_pairs_for_parallel_op_outputs_;
   }
 
@@ -575,11 +573,6 @@ class BACKEND_COMMON_EXPORT KernelGraph : public FuncGraph {
     has_kernel_need_user_data_ = has_kernel_need_user_data;
   }
 
-  bool enable_kbk_sub_graph_execute() const { return enable_kbk_sub_graph_execute_; }
-  void set_enable_kbk_sub_graph_execute(bool enable_kbk_sub_graph_execute) {
-    enable_kbk_sub_graph_execute_ = enable_kbk_sub_graph_execute;
-  }
-
   bool enable_input_optimize() const { return enable_input_optimize_; }
   void set_enable_input_optimize(bool enable_input_optimize) { enable_input_optimize_ = enable_input_optimize; }
   void set_is_from_cache(bool is_from_cache) { is_from_cache_ = is_from_cache; }
@@ -591,7 +584,7 @@ class BACKEND_COMMON_EXPORT KernelGraph : public FuncGraph {
   AnfNodePtr MakeValueNode(const AnfNodePtr &node) const;
 
   AnfNodePtr TransValueNodeTuple(const AbstractBasePtr &abstract, const ValuePtr &value);
-  AnfNodePtr TransParameterTuple(const AbstractBasePtr &abstract);
+  AnfNodePtr TransParameterTuple(const AbstractBasePtr &abstract, const ParameterPtr &orig_param);
   AnfNodePtr TransCNodeTuple(const CNodePtr &node);
   AnfNodePtr CreatTupleGetItemNode(const AnfNodePtr &node, size_t output_idx);
   std::vector<CNodePtr> SortStartLabelAndEndGoto();
@@ -717,9 +710,6 @@ class BACKEND_COMMON_EXPORT KernelGraph : public FuncGraph {
   // Whether this graph contains kernel which need user data.
   bool has_kernel_need_user_data_{false};
 
-  // Whether this graph could be executed as kbk graph mode which disable kernel actor message mechanism.
-  // Note: Will be deleted in the future, after runtime refactor for kbk finish.
-  bool enable_kbk_sub_graph_execute_{true};
   // Whether this graph could executed input optimize.
   bool enable_input_optimize_{true};
   bool is_from_cache_{false};

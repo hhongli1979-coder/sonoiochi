@@ -17,7 +17,7 @@ import pytest
 import numpy as np
 import mindspore as ms
 from mindspore import mint
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.st.utils import test_utils
 from tests.mark_utils import arg_mark
 
@@ -57,6 +57,7 @@ def test_index_add_std(mode):
     set_mode(mode)
     x = ms.Tensor(
         np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]], dtype=np.float32))
+    ori_x = x.clone()
     dim = 1
     index = ms.Tensor([0, 2], ms.int32)
     source = ms.Tensor(
@@ -68,6 +69,7 @@ def test_index_add_std(mode):
         np.array([[1., 1.], [1., 1.], [1., 1.]], dtype=np.float32))
     output = index_add_forward_func(x, dim, index, source, 1)
     backward_output = index_add_backward_func(x, dim, index, source, 1)
+    assert np.allclose(x.asnumpy(), ori_x.asnumpy())
     assert np.allclose(output.asnumpy(), expect_output.asnumpy())
     assert np.allclose(backward_output, expect_backward_output.asnumpy())
 
@@ -100,4 +102,7 @@ def test_index_add_dynamic_shape():
     TEST_OP(index_add_forward_func,
             [[tensor_x1, dim1, index1, tensor_source1, alpha1],
              [tensor_x2, dim2, index2, tensor_source2, alpha2]],
-            "index_add_ext", disable_mode=['GRAPH_MODE'], disable_input_check=True, inplace_update=True)
+            disable_mode=['GRAPH_MODE_GE'],
+            case_config={'disable_input_check': True,
+                         'all_dim_zero': True},
+            inplace_update=True)

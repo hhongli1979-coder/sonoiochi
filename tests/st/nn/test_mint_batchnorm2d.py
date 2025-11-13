@@ -21,28 +21,46 @@ import mindspore.mint.nn as nn
 from mindspore import Tensor, jit
 from tests.st.utils import test_utils
 from tests.mark_utils import arg_mark
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
+
+
+class BatchNorm2dTraining(nn.Cell):
+    def __init__(self,
+                 num_features: int,
+                 eps: float = 1e-5,
+                 momentum: float = 0.1,
+                 affine: bool = True,
+                 track_running_stats: bool = True,
+                 dtype=None
+                 ) -> None:
+        super(BatchNorm2dTraining, self).__init__()
+        self.net = nn.BatchNorm2d(num_features, eps=eps, momentum=momentum, affine=affine,
+                                  track_running_stats=track_running_stats, dtype=dtype)
+        self.net.set_train()
+
+    def construct(self, input_x):
+        return self.net(input_x)
 
 
 @test_utils.run_with_cell
 def forward_batch_norm_2d_net(input_x, num_features, eps=1e-5, momentum=0.1, affine=True,
                               track_running_stats=True, dtype=None):
-    net = nn.BatchNorm2d(num_features, eps=eps, momentum=momentum, affine=affine,
-                         track_running_stats=track_running_stats, dtype=dtype)
+    net = BatchNorm2dTraining(num_features, eps=eps, momentum=momentum, affine=affine,
+                              track_running_stats=track_running_stats, dtype=dtype)
     return net(input_x)
 
 
 @test_utils.run_with_cell
 def forward_batch_norm_2d_for_dyn(input_x):
-    net = nn.BatchNorm2d(4)
+    net = BatchNorm2dTraining(4)
     return net(input_x)
 
 
 @test_utils.run_with_cell
 def grad_batch_norm_2d_net(input_x, num_features, eps=1e-5, momentum=0.1, affine=True,
                            track_running_stats=True, dtype=None):
-    net = nn.BatchNorm2d(num_features, eps=eps, momentum=momentum, affine=affine,
-                         track_running_stats=track_running_stats, dtype=dtype)
+    net = BatchNorm2dTraining(num_features, eps=eps, momentum=momentum, affine=affine,
+                              track_running_stats=track_running_stats, dtype=dtype)
     return ms.grad(net)(input_x)
 
 
@@ -136,6 +154,10 @@ def test_batchnorm2d_dyn():
     """
     in1 = Tensor(np.random.randn(4, 4, 3, 2), dtype=ms.float32)
     in2 = Tensor(np.random.randn(2, 4, 2, 1), dtype=ms.float32)
-    TEST_OP(forward_batch_norm_2d_for_dyn, [[in1], [in2]], '', disable_input_check=True,
-            disable_yaml_check=True, disable_mode=['GRAPH_MODE'],
-            disable_resize=True, disable_tensor_dynamic_type='DYNAMIC_RANK')
+    TEST_OP(forward_batch_norm_2d_for_dyn, [[in1], [in2]],
+            disable_mode=['GRAPH_MODE_GE'],
+            disable_case=['EmptyTensor',
+                          'ScalarTensor'],
+            case_config={'disable_input_check': True,
+                         'disable_resize': True,
+                         'disable_tensor_dynamic_type': 'DYNAMIC_RANK'})

@@ -67,7 +67,7 @@ void Gather(device::DeviceAddress *device_address) {
   auto dtype = device_address->type_id();
   MemcpyToBuf(&dtype, sizeof(int));
 
-  const auto &storage_info = device_address->address_common()->tensor_storage_info_;
+  const auto &storage_info = device_address->GetTensorStorageInfo();
   if (storage_info != nullptr) {
     // strides
     MemcpyToBuf(storage_info->strides.data(), static_cast<int64_t>(storage_info->strides.size() * sizeof(int64_t)));
@@ -202,6 +202,9 @@ void GatherInfo(const ScalarPtr &scalar) {
   } else if (scalar->isa<BF16Imm>()) {
     auto value = GetValue<bfloat16>(scalar);
     MemcpyToBuf(&value, sizeof(int16_t));
+  } else if (scalar->isa<FP16Imm>()) {
+    auto value = GetValue<float16>(scalar);
+    MemcpyToBuf(&value, sizeof(float16));
   } else {
     MS_LOG(EXCEPTION) << "Currently not support value: " << scalar->ToString();
   }

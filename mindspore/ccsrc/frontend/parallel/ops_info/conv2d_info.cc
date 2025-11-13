@@ -28,8 +28,8 @@
 #include "frontend/parallel/strategy.h"
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
-#include "include/common/utils/parallel_context.h"
-#include "pipeline/jit/ps/resource.h"
+#include "include/utils/parallel_context.h"
+#include "frontend/jit/ps/resource.h"
 
 namespace mindspore {
 namespace parallel {
@@ -101,6 +101,7 @@ Status Conv2DInfo::GetAttrsBase() {
 
   MS_EXCEPTION_IF_NULL(kernel_size_iter->second);
   if (kernel_size_iter->second->isa<Int64Imm>()) {
+    MS_EXCEPTION_IF_NULL(kernel_size_iter->second->cast<Int64ImmPtr>());
     int64_t kernel_size = kernel_size_iter->second->cast<Int64ImmPtr>()->value();
     kernel_size_ = Shape(inputs_shape_[1].size() - 2, kernel_size);
   } else if (kernel_size_iter->second->isa<ValueTuple>() || kernel_size_iter->second->isa<ValueList>()) {
@@ -397,7 +398,12 @@ Status Conv2DInfo::CheckStrategy(const StrategyPtr &strategy) {
       return FAILED;
     }
   }
-
+  if (input_strategy[kIndex3] != 1) {
+    MS_LOG(WARNING)
+      << "For Conv2d input strategy, 'input_strategy[3] > 1' cause heterogeneous execution order, "
+      << "It leads to unexpected problems. It is recommend to check illegal execution order "
+      << "by setting environment variable of: 'export MS_DEV_RUNTIME_CONF=\"execution_order_check_iteration:0\"' ";
+  }
   return SUCCESS;
 }
 
@@ -1134,6 +1140,7 @@ Status Conv2DBackpropInputInfo::GetOutShape() {
   for (auto &element : elements) {
     MS_EXCEPTION_IF_NULL(element);
     if (element->isa<Int64Imm>()) {
+      MS_EXCEPTION_IF_NULL(element->cast<Int64ImmPtr>());
       int64_t ele_value = element->cast<Int64ImmPtr>()->value();
       out_shape_.push_back(ele_value);
     } else {

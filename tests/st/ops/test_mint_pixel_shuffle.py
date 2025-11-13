@@ -15,7 +15,7 @@
 import pytest
 import numpy as np
 from tests.st.utils import test_utils
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.mark_utils import arg_mark
 
 import mindspore as ms
@@ -73,7 +73,7 @@ def generate_inputs(input_shape, upscale_factor):
     return [input_tensor, upscale_factor]
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend'],
+@arg_mark(plat_marks=['cpu_linux', 'platform_gpu', 'platform_ascend'],
           level_mark='level0',
           card_mark='onecard',
           essential_mark='essential')
@@ -114,8 +114,6 @@ def test_pixel_shuffle_dynamic():
         pixel_shuffle_forward_func,
         [generate_inputs((1, 9, 2, 2), 3),
          generate_inputs((2, 2, 20, 5, 5), 2)],
-        "pixel_shuffle",
-        disable_mode=[
-            "GRAPH_MODE",
-        ]
+        disable_mode=["GRAPH_MODE_GE"],
+        disable_case=['ScalarTensor']
     )

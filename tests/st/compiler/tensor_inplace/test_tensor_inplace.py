@@ -13,15 +13,20 @@
 # limitations under the License.
 # ==============================================================================
 import os
+import re
+import shutil
+import glob
 import numpy as np
 import mindspore as ms
 import mindspore.nn as nn
-from mindspore import context, Tensor, Parameter
+from mindspore import Tensor, Parameter, ops
 from mindspore import dtype as mstype
 from mindspore.ops import operations as P
+from mindspore.ops.auto_generate.gen_ops_prim import InplaceAddExt
+from mindspore.ops.auto_generate.gen_ops_prim import select_ext_view_op
 from tests.mark_utils import arg_mark
 
-context.set_context(mode=ms.GRAPH_MODE)
+
 
 @arg_mark(plat_marks=['platform_gpu', 'cpu_linux'], level_mark='level0', card_mark='onecard',
           essential_mark='essential')
@@ -31,6 +36,7 @@ def test_tensor_inplace_add():
     Description: Support tensor inplace.
     Expectation: Run success.
     """
+
     class Net(nn.Cell):
         def construct(self, x, y):
             P.AssignAdd()(x, y)
@@ -39,7 +45,7 @@ def test_tensor_inplace_add():
     input_x = ms.Tensor(2, dtype=ms.int32)
     input_y = ms.Tensor(3, dtype=ms.int32)
     net = Net()
-    out = net(input_x, input_y)
+    out = (ms.jit(net, backend="ms_backend", jit_level="O0"))(input_x, input_y)
     print("out:", out)
     assert out == 5
 
@@ -52,6 +58,7 @@ def test_tensor_inplace_add_input_parameter():
     Description: Support tensor inplace.
     Expectation: Run success.
     """
+
     class Net(nn.Cell):
         def construct(self, x, y):
             P.AssignAdd()(x, y)
@@ -60,7 +67,7 @@ def test_tensor_inplace_add_input_parameter():
     input_x = Parameter(ms.Tensor(2, dtype=ms.int32), name='input_x')
     input_y = ms.Tensor(3, dtype=ms.int32)
     net = Net()
-    out = net(input_x, input_y)
+    out = (ms.jit(net, backend="ms_backend", jit_level="O0"))(input_x, input_y)
     print("out:", out)
     assert input_x == 5
     assert out == 5
@@ -84,7 +91,7 @@ def test_tensor_inplace_sub_inplace_add():
     input_x = ms.Tensor(2, dtype=ms.int32)
     input_y = ms.Tensor(3, dtype=ms.int32)
     net = Net()
-    out = net(input_x, input_y)
+    out = (ms.jit(net, backend="ms_backend", jit_level="O0"))(input_x, input_y)
     print("out:", out)
     assert out[0] == 5
     assert out[1] == -1
@@ -109,7 +116,7 @@ def test_tensor_inplace_sub_inplace_add_add():
     input_x = ms.Tensor(2, dtype=ms.int32)
     input_y = ms.Tensor(3, dtype=ms.int32)
     net = Net()
-    out = net(input_x, input_y)
+    out = (ms.jit(net, backend="ms_backend", jit_level="O0"))(input_x, input_y)
     print("out:", out)
     assert out == 5
 
@@ -134,7 +141,7 @@ def test_tensor_inplace_sub_inplace_add_add_twice():
     input_x = ms.Tensor(2, dtype=ms.int32)
     input_y = ms.Tensor(3, dtype=ms.int32)
     net = Net()
-    out = net(input_x, input_y)
+    out = (ms.jit(net, backend="ms_backend", jit_level="O0"))(input_x, input_y)
     print("out:", out)
     assert out[0] == 5
     assert out[1] == -1
@@ -160,7 +167,7 @@ def test_tensor_sub_inplace_add_inplace_sub():
     input_x = ms.Tensor(2, dtype=ms.int32)
     input_y = ms.Tensor(3, dtype=ms.int32)
     net = Net()
-    out = net(input_x, input_y)
+    out = (ms.jit(net, backend="ms_backend", jit_level="O0"))(input_x, input_y)
     print("out:", out)
     assert out[0] == 5
     assert out[1] == 0
@@ -174,6 +181,7 @@ def test_tensor_inplace_add_func_sub():
     Description: Support tensor inplace.
     Expectation: Run success.
     """
+
     class Net(nn.Cell):
         def add_func(self, x1, y1):
             P.AssignAdd()(x1, y1)
@@ -188,7 +196,7 @@ def test_tensor_inplace_add_func_sub():
     input_x = ms.Tensor(2, dtype=ms.int32)
     input_y = ms.Tensor(3, dtype=ms.int32)
     net = Net()
-    out = net(input_x, input_y)
+    out = (ms.jit(net, backend="ms_backend", jit_level="O0"))(input_x, input_y)
     print("out[0]:", out[0])
     print("out[1]:", out[1])
     assert out[0] == 5
@@ -203,6 +211,7 @@ def test_tensor_inplace_add_func_sub_control_flow():
     Description: Support tensor inplace.
     Expectation: Run success.
     """
+
     class Net(nn.Cell):
         def add_func(self, x1, y1):
             if x1 != y1:
@@ -220,7 +229,7 @@ def test_tensor_inplace_add_func_sub_control_flow():
     input_x = ms.Tensor(2, dtype=ms.int32)
     input_y = ms.Tensor(3, dtype=ms.int32)
     net = Net()
-    out = net(input_x, input_y)
+    out = (ms.jit(net, backend="ms_backend", jit_level="O0"))(input_x, input_y)
     print("out[0]:", out[0])
     print("out[1]:", out[1])
     assert out[0] == 5
@@ -235,6 +244,7 @@ def test_tensor_inplace_add_func_sub_control_flow_2():
     Description: Support tensor inplace.
     Expectation: Run success.
     """
+
     class Net(nn.Cell):
         def func(self, x1, y1):
             if x1 == y1:
@@ -255,7 +265,7 @@ def test_tensor_inplace_add_func_sub_control_flow_2():
     input_x = ms.Tensor(2, dtype=ms.int32)
     input_y = ms.Tensor(3, dtype=ms.int32)
     net = Net()
-    out = net(input_x, input_y)
+    out = (ms.jit(net, backend="ms_backend", jit_level="O0"))(input_x, input_y)
     print("out:", out)
     assert out == 1
 
@@ -268,6 +278,7 @@ def test_tensor_inplace_add_sub_func_3():
     Description: Support tensor inplace.
     Expectation: Run success.
     """
+
     class Net(nn.Cell):
         def func(self, x1, y1):
             if x1 == y1:
@@ -282,7 +293,7 @@ def test_tensor_inplace_add_sub_func_3():
     input_x = ms.Tensor(2, dtype=ms.int32)
     input_y = ms.Tensor(3, dtype=ms.int32)
     net = Net()
-    out = net(input_x, input_y)
+    out = (ms.jit(net, backend="ms_backend", jit_level="O0"))(input_x, input_y)
     print("out:", out)
     assert out == -2
 
@@ -295,6 +306,7 @@ def test_tensor_inplace_multi_inplace_ops():
     Description: Support tensor inplace.
     Expectation: Run success.
     """
+
     class Net(nn.Cell):
         def construct(self, x, y):
             if x > y:
@@ -306,7 +318,7 @@ def test_tensor_inplace_multi_inplace_ops():
     input_x = ms.Tensor(2, dtype=ms.int32)
     input_y = ms.Tensor(3, dtype=ms.int32)
     net = Net()
-    out = net(input_x, input_y)
+    out = (ms.jit(net, backend="ms_backend", jit_level="O0"))(input_x, input_y)
     print("out[0]:", out[0])
     print("out[1]:", out[1])
     assert out[0] == 2
@@ -321,6 +333,7 @@ def test_tensor_inplace_add_parameter():
     Description: Support tensor inplace.
     Expectation: Run success.
     """
+
     class Net(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -335,7 +348,7 @@ def test_tensor_inplace_add_parameter():
     input_x = ms.Tensor(2, dtype=ms.int32)
     input_y = ms.Tensor(3, dtype=ms.int32)
     net = Net()
-    out = net(input_x, input_y)
+    out = (ms.jit(net, backend="ms_backend", jit_level="O0"))(input_x, input_y)
     print("out:", out)
     assert out[0] == 13
     assert out[1] == 2
@@ -349,6 +362,7 @@ def test_tensor_inplace_add_control_flow_multi():
     Description: Support tensor inplace.
     Expectation: Run success.
     """
+
     class Net(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -364,7 +378,7 @@ def test_tensor_inplace_add_control_flow_multi():
     input_x = ms.Tensor(2, dtype=ms.int32)
     input_y = ms.Tensor(3, dtype=ms.int32)
     net = Net()
-    out = net(input_x, input_y)
+    out = (ms.jit(net, backend="ms_backend", jit_level="O0"))(input_x, input_y)
     print("out:", out)
     assert out == -4
 
@@ -377,6 +391,7 @@ def test_tensor_inplace_add_control_flow_multi_2():
     Description: Support tensor inplace.
     Expectation: Run success.
     """
+
     class Net(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -394,7 +409,7 @@ def test_tensor_inplace_add_control_flow_multi_2():
     input_x = ms.Tensor(2, dtype=ms.int32)
     input_y = ms.Tensor(3, dtype=ms.int32)
     net = Net()
-    out = net(input_x, input_y)
+    out = (ms.jit(net, backend="ms_backend", jit_level="O0"))(input_x, input_y)
     print("out:", out)
     assert out == 6
 
@@ -407,6 +422,7 @@ def test_tensor_inplace_index_add():
     Description: Support tensor inplace.
     Expectation: Run success.
     """
+
     class Net(nn.Cell):
         def __init__(self):
             super().__init__()
@@ -420,7 +436,7 @@ def test_tensor_inplace_index_add():
     indices = ms.Tensor([0, 1], dtype=ms.int32)
     updates = ms.Tensor([[1, 2], [7, 8]], dtype=ms.int32)
     net = Net()
-    out = net(input_x, indices, updates)
+    out = (ms.jit(net, backend="ms_backend", jit_level="O0"))(input_x, indices, updates)
     print("out:", out)
     assert (out.asnumpy() == [[2, 4], [10, 12], [5, 6]]).all()
 
@@ -433,6 +449,7 @@ def test_tensor_inplace_order_list():
     Description: Support tensor inplace with right order.
     Expectation: Run success.
     """
+
     class Net(nn.Cell):
         def construct(self, x, y):
             P.Assign()(y, 2)
@@ -442,7 +459,7 @@ def test_tensor_inplace_order_list():
     input_x = ms.Tensor(2, dtype=ms.float32)
     input_y = ms.Tensor(3, dtype=ms.int32)
     net = Net()
-    out = net(input_x, input_y)
+    out = (ms.jit(net, backend="ms_backend", jit_level="O0"))(input_x, input_y)
     print(out)
     assert out[0] == 4 and out[1] == 2
 
@@ -476,11 +493,13 @@ def test_tensor_augassign():
     Description: Support tensor inplace.
     Expectation: Run success.
     """
+
     class Net(nn.Cell):
         def __init__(self):
             super().__init__()
             self.input_x = Tensor([2.0, 3.0, 4.0, 5.0], mstype.float32)
             self.relu = nn.ReLU()
+
         def construct(self, input_y):
             self.input_x[:] **= input_y
             out = self.relu(self.input_x)
@@ -488,6 +507,7 @@ def test_tensor_augassign():
 
     input_me = Tensor([1, 2, 3, 4], mstype.float32)
     net = Net()
+
     @ms.jit(capture_mode='ast', jit_level="O0", backend="ms_backend")
     def net_forward(net, x):
         return net(x)
@@ -497,3 +517,185 @@ def test_tensor_augassign():
     expected_res = np.array([2, 9, 64, 625], dtype=np.float32)
     allclose_nparray(expected_res, out_me.asnumpy(), 0.001, 0.001)
     os.environ["MS_DEV_TENSOR_INDEX_BOOST"] = '0'
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_zerolike_fill_zero():
+    """
+    Feature: Support tensor inplace in ZeroLikeFillZero.
+    Description: Support tensor inplace.
+    Expectation: Run success.
+    """
+
+    class ZerosLikeNet(nn.Cell):
+        def __init__(self):
+            super(ZerosLikeNet, self).__init__()
+            self.zeros_like = P.ZerosLike()
+            self.inplace_add = InplaceAddExt()
+
+        def construct(self, x):
+            y = self.zeros_like(x)
+            self.inplace_add(y, y + 2)
+            return y + 1
+
+    ms.context.set_context(jit_config={"jit_level": "O0"})
+    x = Tensor(1)
+    net = ZerosLikeNet()
+    output = net(x)
+    assert output == 3
+
+
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_inplace_isolated_node():
+    """
+    Feature: Support tensor inplace isolated node.
+    Description: Support tensor inplace isolated node.
+    Expectation: Run success.
+    """
+
+    def get_input(x, value):
+        return (P.AssignAdd()(x, value), x)
+
+    class Net(nn.Cell):
+        def construct(self, x, value):
+            t = P.AssignAdd()(x, value)
+            _, z = get_input(t, value)
+            return z
+
+    ms.context.set_context(mode=ms.PYNATIVE_MODE)
+    net = Net()
+    output_expect = net(Tensor([1]), Tensor([2]))
+    net.construct = ms.jit(net.construct)
+    output_jit = net(Tensor([1]), Tensor([2]))
+    assert output_expect == output_jit
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_getattr_inplace():
+    """
+    Feature: Support tensor inplace isolated node in getattr scenario.
+    Description: Support tensor inplace isolated node in getattr scenario.
+    Expectation: No Exception
+    """
+
+    class Net(nn.Cell):
+        def inplace_method(self, x):
+            x.add_(3)
+
+        def construct(self, y):
+            self.inplace_method(y)
+            return y
+
+    input_x = ms.Tensor(2, dtype=ms.int32)
+    net = Net()
+    out = (ms.jit(net, backend="ms_backend", jit_level="O0"))(input_x)
+    assert out == 5
+
+def check_inplace_ref_key_unchanged(save_graphs_path):
+    try:
+        ir_files = glob.glob(os.path.join(save_graphs_path, "*_type_inference_*.ir"))
+        if not ir_files:
+            raise FileNotFoundError(f"No type inference ir files found in save_graphs_path")
+
+        ir_file = ir_files[0]
+        with open(ir_file, 'r') as f:
+            content = f.read()
+
+        pattern = r'PrimFunc_InplaceMuls.*?:\s*(.*?)\s*->\s*(.*?)\n'
+        match = re.search(pattern, content, re.DOTALL)
+
+        if not match:
+            raise AssertionError(f"No PrimFunc_InplaceMuls found in file")
+
+        input_part = match.group(1)
+        output_part = match.group(2)
+
+        ref_key_pattern = re.compile(r'ref_key=([0-9a-fx]+)')
+        input_ref_keys = ref_key_pattern.findall(input_part)
+        output_ref_keys = ref_key_pattern.findall(output_part)
+
+        if not input_ref_keys or not output_ref_keys:
+            raise AssertionError(f"No ref_key found in type signature")
+
+        input_ref_key = input_ref_keys[0]
+        output_ref_key = output_ref_keys[0]
+        assert input_ref_key == output_ref_key
+    finally:
+        if os.path.exists(save_graphs_path):
+            shutil.rmtree(save_graphs_path)
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+def test_inplace_ref_key_unchanged_1():
+    """
+    Feature: Inplace tensor ref key unchanged.
+    Description: Inplace tensor ref key unchanged.
+    Expectation: Run success.
+    """
+
+    class Net(nn.Cell):
+        def construct(self, x, value):
+            y = ops.abs(x)
+            y_viewed0 = select_ext_view_op(y, 0, 0)
+            y.mul_(2)
+            y_viewed1 = select_ext_view_op(y, 0, 0)
+            y_viewed1.add_(value)
+            y_viewed0.add_(value)
+            return y
+
+    save_graphs_path = "inplace_ref_key_unchanged_1"
+    ms.context.set_context(save_graphs=True, save_graphs_path=save_graphs_path)
+    net = Net()
+    (ms.jit(net, backend="ms_backend", jit_level="O0"))(Tensor([2, 3], dtype=ms.float32), Tensor(1, dtype=ms.float32))
+    check_inplace_ref_key_unchanged(save_graphs_path)
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+def test_inplace_ref_key_unchanged_2():
+    """
+    Feature: Inplace tensor ref key unchanged.
+    Description: Inplace tensor ref key unchanged.
+    Expectation: Run success.
+    """
+
+    class Net(nn.Cell):
+        def construct(self, x, value):
+            y = ops.abs(x)
+            y.mul_(2)
+            y_viewed = select_ext_view_op(y, 0, 0)
+            y_viewed.add_(value)
+            return y
+
+    save_graphs_path = "inplace_ref_key_unchanged_2"
+    ms.context.set_context(save_graphs=True, save_graphs_path=save_graphs_path)
+    net = Net()
+    (ms.jit(net, backend="ms_backend", jit_level="O0"))(Tensor([2, 3], dtype=ms.float32), Tensor(1, dtype=ms.float32))
+    check_inplace_ref_key_unchanged(save_graphs_path)
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+def test_independent_func_with_inplace_op():
+    """
+    Feature: Independent func with inplace op
+    Description: Independent func with inplace op
+    Expectation: Run success.
+    """
+
+    def inplace_func(*args, flag=True):
+        out, _ = args
+        if flag:
+            h = ms.Tensor(3)
+        else:
+            h = ms.Tensor(2)
+        out.add_(2)
+        return h
+
+    @ms.jit(backend="ms_backend", jit_level="O0")
+    def inner_func(out, flag):
+        h = inplace_func(out, out, flag=flag)  # pylint: disable=unused-variable
+        return out
+
+    out = ms.Tensor([1, 2])
+    flag = ms.Tensor(True)
+    result = inner_func(out, flag)
+    assert (result.asnumpy() == [3, 4]).all()

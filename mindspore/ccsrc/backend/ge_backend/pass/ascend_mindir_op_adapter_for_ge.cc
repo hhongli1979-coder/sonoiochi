@@ -15,8 +15,8 @@
  */
 
 #include "backend/ge_backend/pass/ascend_mindir_op_adapter_for_ge.h"
-#include "plugin/device/ascend/optimizer/mindir/reg_ascend_vm_op_adaptation_info.h"
-#include "include/common/utils/anfalgo.h"
+#include "plugin/ascend/graph_optimizer/pass/mindir/reg_ascend_vm_op_adaptation_info.h"
+#include "include/utils/anfalgo.h"
 #include "include/backend/anf_runtime_algorithm.h"
 
 namespace mindspore {
@@ -28,7 +28,7 @@ AnfNodePtr CreateNodeWithCheck(const AnfNodePtr &node, const KernelGraphPtr kern
     return node;
   }
   auto op_name = common::AnfAlgo::GetCNodeName(node);
-  auto op_adaptation_info = OpAdaptationInfoRegister::GetOpAdaptationInfo(op_name, kAscendDevice, true);
+  auto op_adaptation_info = OpAdaptationInfoRegister::GetOpAdaptationInfo(op_name, device::DeviceType::kAscend, true);
   if (!op_adaptation_info || op_adaptation_info->is_ascend_mindir() != is_ascend_mindir) {
     return node;
   }
@@ -76,7 +76,9 @@ const AnfNodePtr AscendMindIROpAdapterForGe::Process(const FuncGraphPtr &graph, 
   }
   // There are other UnifyMindIR pass before AscendMindIROpAdapterForGe which may create new nodes.
   if (graph->has_flag(kAttrMutableKernel) && AnfUtils::IsRealCNodeKernel(node)) {
-    AnfAlgo::SetDynamicAttrToPrim(common::AnfAlgo::GetCNodePrimitive(node));
+    auto prim = common::AnfAlgo::GetCNodePrimitive(node);
+    MS_EXCEPTION_IF_NULL(prim);
+    AnfAlgo::SetDynamicAttrToPrim(prim);
   }
   auto ret_node = CreateNodeWithCheck(node, graph->cast<KernelGraphPtr>(), true);
   if (ret_node != node) {

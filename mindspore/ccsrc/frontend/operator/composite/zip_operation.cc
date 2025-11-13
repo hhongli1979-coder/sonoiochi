@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,12 +26,13 @@
 #include "ir/anf.h"
 #include "abstract/dshape.h"
 #include "frontend/operator/cc_implementations.h"
-#include "frontend/optimizer/opt.h"
-#include "include/common/pybind_api/api_register.h"
-#include "include/common/fallback.h"
-#include "pipeline/jit/ps/fallback.h"
+#include "frontend/operator/ops.h"
+#include "include/utils/pybind_api/api_register.h"
+#include "include/utils/fallback.h"
+#include "frontend/jit/ps/fallback.h"
 #include "utils/ms_context.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "ir/func_graph_flag.h"
 
 namespace mindspore {
 // namespace to support composite operators definition
@@ -87,7 +88,9 @@ FuncGraphPtr ZipOperation::GenerateFuncGraph(const AbstractBasePtrList &args_abs
   // generate tuple output of zipped arguments input
   std::vector<AnfNodePtr> make_tuple_nodes;
   make_tuple_nodes.push_back(NewValueNode(prim::kPrimMakeTuple));
-  for (size_t idx = 0; idx < (*min_abs)->cast<AbstractSequencePtr>()->size(); idx++) {
+  auto abs_seq = (*min_abs)->cast<AbstractSequencePtr>();
+  MS_EXCEPTION_IF_NULL(abs_seq);
+  for (size_t idx = 0; idx < abs_seq->size(); idx++) {
     std::vector<AnfNodePtr> make_tuple_zip_nodes;
     make_tuple_zip_nodes.push_back(NewValueNode(prim::kPrimMakeTuple));
     std::string module_name = "mindspore.ops.composite.multitype_ops.getitem_impl";

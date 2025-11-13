@@ -26,15 +26,17 @@
 #include "abstract/abstract_value.h"
 #include "abstract/abstract_function.h"
 #include "abstract/dshape.h"
-#include "include/common/fallback.h"
-#include "include/common/pybind_api/api_register.h"
-#include "pipeline/jit/ps/debug/trace.h"
+#include "include/utils/fallback.h"
+#include "include/utils/pybind_api/api_register.h"
+#include "frontend/jit/ps/debug/trace.h"
 #include "frontend/operator/ops.h"
 #include "utils/ms_context.h"
-#include "pipeline/jit/ps/fallback.h"
+#include "frontend/jit/ps/fallback.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "ir/func_graph_flag.h"
+#include "ir/dtype/tensor_type.h"
 
 namespace mindspore {
 // namespace to support composite operators definition

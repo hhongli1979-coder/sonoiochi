@@ -19,7 +19,7 @@
 #include <vector>
 #include "mindspore/ops/op_def/math_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
 #include "ir/value.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
 
@@ -54,7 +54,7 @@ const AnfNodePtr ConvertCondInputToScalar::Process(const FuncGraphPtr &funcGraph
   }
 
   std::vector<ValuePtr> value_list;
-  value_list.emplace_back(MakeValue(0));
+  (void)value_list.emplace_back(MakeValue(0));
   auto value_tuple = std::make_shared<ValueTuple>(value_list);
   auto value_node = NewValueNode(value_tuple);
   value_node->set_abstract(value_tuple->ToAbstract());

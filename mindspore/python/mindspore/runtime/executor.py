@@ -16,7 +16,7 @@
 """Executor manager interfaces."""
 from mindspore._c_expression import RuntimeConf
 from mindspore.runtime.thread_bind_core import _get_cpu_affinity_strategy, _validate_affinity_cpu_list, \
-    _validate_module_cpu_index
+    _validate_module_cpu_index, _adapt_to_dict
 from mindspore._checkparam import args_type_check
 from mindspore import _checkparam as Validator
 from mindspore import log as logger
@@ -138,13 +138,12 @@ def set_cpu_affinity(enable_affinity, affinity_cpu_list=None, module_to_cpu_dict
         >>> ms.set_device("Ascend", 1)
         >>> ms.runtime.set_cpu_affinity(True, ["10-19", "23-40"], {"main": [0,1,2,3], "runtime": [4,5,6]})
     """
-    pass_flag = _validate_affinity_cpu_list(affinity_cpu_list)
-    _validate_module_cpu_index(module_to_cpu_dict)
-
-    if pass_flag is False and affinity_cpu_list:
-        logger.warning("input affinity_cpu_list is a dict, which means Mindformers may not adapt to new API. "
-                       "set_cpu_affinity is not enabled.")
+    affinity_cpu_list = _adapt_to_dict(affinity_cpu_list)
+    if affinity_cpu_list is False:
         return
+
+    _validate_affinity_cpu_list(affinity_cpu_list)
+    _validate_module_cpu_index(module_to_cpu_dict)
 
     if RuntimeConf.get_instance().is_thread_bind_core_configured():
         raise RuntimeError("The 'mindspore.runtime.set_cpu_affinity' cannot be set repeatedly.")
@@ -180,6 +179,9 @@ def set_kernel_launch_group(thread_num=2, kernel_group_num=8):
     if RuntimeConf.get_instance().is_kernel_launch_group_configured():
         raise RuntimeError("The 'kernel_launch_group' can not be set repeatedly.")
 
+    if RuntimeConf.get_instance().get_enable_kernel_launch_capture():
+        raise RuntimeError("The kernel launch group and kernel launch capture can not be set together")
+
     if thread_num < 1:
         raise ValueError(f"The value of thread_num should be at least 1, but got {thread_num}")
 
@@ -191,3 +193,35 @@ def set_kernel_launch_group(thread_num=2, kernel_group_num=8):
                          f"be evenly divisible by thread_num: {thread_num}")
 
     return RuntimeConf.get_instance().set_kernel_launch_group(thread_num, kernel_group_num)
+
+
+@args_type_check(enable_capture_graph=bool)
+def set_kernel_launch_capture(enable_capture_graph, op_capture_skip=None):
+    """
+    In O0/O1 mode, the incremental inference scenario supports graph capture.
+    By capturing the CPU-side operator dispatch behavior into a graph,
+    the performance of CPU-side operator dispatch is improved.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Args:
+        enable_capture_graph (bool): Whether to enable graph capture.
+            It can be turned on or off at any position in the script.
+        op_capture_skip (list): Custom non-captured operator names. Default: ``None``.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> op_capture_skip = ['matmul', 'addn']
+        >>> ms.runtime.set_kernel_launch_capture(True, op_capture_skip)
+    """
+    if RuntimeConf.get_instance().is_kernel_launch_group_configured():
+        raise RuntimeError("The kernel launch group and kernel launch capture can not be set together")
+
+    if op_capture_skip is None:
+        op_capture_skip = []
+
+    if not isinstance(op_capture_skip, list):
+        raise TypeError("op_capture_skip must be a list")
+
+    return RuntimeConf.get_instance().set_kernel_launch_capture(enable_capture_graph, op_capture_skip)

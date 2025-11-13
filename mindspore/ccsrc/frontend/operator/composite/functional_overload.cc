@@ -23,17 +23,18 @@
 #include <memory>
 #include <utility>
 #include <algorithm>
-#include "include/common/pybind_api/api_register.h"
+#include "include/utils/pybind_api/api_register.h"
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "ir/core_ops_primitive.h"
+#include "ir/dtype/tensor_type.h"
 #include "frontend/operator/ops.h"
 #include "abstract/abstract_value.h"
-#include "include/common/utils/primfunc_utils.h"
-#include "pipeline/jit/ps/resource.h"
-#include "pipeline/jit/ps/fallback.h"
-#include "pipeline/jit/ps/parse/parse_base.h"
-#include "pipeline/jit/ps/static_analysis/prim.h"
-#include "pipeline/jit/ps/static_analysis/prim_utils.h"
+#include "include/utils/primfunc_utils.h"
+#include "frontend/jit/ps/resource.h"
+#include "frontend/jit/ps/fallback.h"
+#include "frontend/jit/ps/parse/parse_base.h"
+#include "frontend/jit/ps/static_analysis/prim.h"
+#include "frontend/jit/ps/static_analysis/prim_utils.h"
 #include "frontend/operator/composite/auto_generate/functional_map.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 
@@ -321,6 +322,7 @@ bool PrimitiveConverter::CheckPositionArgs(PrimitiveAttr *cur_prim) {
   const auto kwonly_list =
     is_method_ ? GetMethodKwonlyArgs(cur_prim->prim_name) : GetFunctionKwonlyArgs(cur_prim->prim_name);
   const auto &op_def = ops::GetOpDef(cur_prim->prim_name);
+  MS_EXCEPTION_IF_NULL(op_def);
   const auto &expect_op_args = op_def->args_;
 
   if (cur_prim->has_varargs && input_position_args_dtype_.size() > cur_prim->varargs_index) {

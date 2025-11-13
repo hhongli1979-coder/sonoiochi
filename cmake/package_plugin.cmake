@@ -18,8 +18,10 @@ elseif(PYTHON_VERSION MATCHES "3.8")
     set(CPACK_PACKAGE_FILE_NAME mindspore.py38)
 elseif(PYTHON_VERSION MATCHES "3.7")
     set(CPACK_PACKAGE_FILE_NAME mindspore.py37)
+elseif(PYTHON_VERSION MATCHES "3.12")
+    set(CPACK_PACKAGE_FILE_NAME mindspore.py312)
 else()
-    message("Could not find Python versions 3.7 - 3.11")
+    message("Could not find Python versions 3.7 - 3.12")
     return()
 endif()
 
@@ -34,14 +36,8 @@ set(CUSTOM_ASCENDC_PREBUILD_DIR "${CMAKE_SOURCE_DIR}/mindspore/ops/kernel/ascend
 
 if(ENABLE_CPU)
     install(
-        TARGETS mindspore_ops_host LIBRARY
+        TARGETS mindspore_ops_cpu LIBRARY
         DESTINATION ${INSTALL_PLUGIN_DIR}
-        COMPONENT mindspore
-        NAMELINK_SKIP
-    )
-    install(
-        TARGETS mindspore_cpu_res_manager LIBRARY
-        DESTINATION ${INSTALL_PLUGIN_DIR}/cpu
         COMPONENT mindspore
         NAMELINK_SKIP
     )
@@ -68,7 +64,7 @@ if(ENABLE_D)
     )
     if(ENABLE_MPI)
         install(
-                TARGETS ascend_collective d_collective
+                TARGETS d_collective
                 DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
                 COMPONENT mindspore
         )
@@ -99,11 +95,13 @@ if(ENABLE_D)
                 COMPONENT mindspore
         )
     endif()
-    install(
-        TARGETS ms_atb_boost
-        DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
-        COMPONENT mindspore
-    )
+    if(EXISTS ${ASCEND_NNAL_ASDSIP_PATH})
+        install(
+                TARGETS mindspore_extension_ascend_asdsip ARCHIVE
+                DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+                COMPONENT mindspore
+        )
+    endif()
     install(
             TARGETS hccl_plugin
             DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
@@ -117,8 +115,12 @@ if(ENABLE_D)
     install(
             DIRECTORY
             ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/custom_compiler
-            ${CUSTOM_ASCENDC_PREBUILD_DIR}/${CMAKE_SYSTEM_PROCESSOR}/custom_ascendc_ops/custom_ascendc_910
             ${CUSTOM_ASCENDC_PREBUILD_DIR}/${CMAKE_SYSTEM_PROCESSOR}/custom_ascendc_ops/custom_ascendc_910b
+            DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+            COMPONENT mindspore
+    )
+    install(
+            TARGETS mindspore_extension_ascend_aclnn ARCHIVE
             DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
             COMPONENT mindspore
     )
@@ -138,12 +140,6 @@ if(ENABLE_GPU)
             DESTINATION ${INSTALL_PLUGIN_DIR}
             COMPONENT mindspore
             NAMELINK_SKIP
-    )
-    install(
-        TARGETS mindspore_gpu_res_manager LIBRARY
-        DESTINATION ${INSTALL_PLUGIN_DIR}/gpu
-        COMPONENT mindspore
-        NAMELINK_SKIP
     )
     if(ENABLE_MPI)
         install(
@@ -187,11 +183,6 @@ if(DEFINED ENV{MS_INTERNAL_KERNEL_HOME})
         set(_MS_INTERNAL_KERNEL_HOME $ENV{MS_INTERNAL_KERNEL_HOME})
         install(
             DIRECTORY ${_MS_INTERNAL_KERNEL_HOME}
-            DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
-            COMPONENT mindspore
-        )
-        install(
-            TARGETS ms_ascend_native_boost
             DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
             COMPONENT mindspore
         )

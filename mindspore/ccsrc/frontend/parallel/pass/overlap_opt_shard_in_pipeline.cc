@@ -20,16 +20,17 @@
 #include <list>
 #include <algorithm>
 #include <string>
-#include "include/common/utils/anfalgo.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/other_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/device_manager.h"
-#include "include/common/utils/parallel_context.h"
+#include "include/utils/parallel_context.h"
 #include "frontend/parallel/step_parallel_utils.h"
-#include "include/common/utils/utils.h"
-#include "include/common/utils/comm_manager.h"
+#include "include/utils/utils.h"
+#include "include/utils/comm_manager.h"
+#include "ir/graph_utils.h"
+#include "frontend/jit/ps/graph_circle_handler.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
@@ -44,7 +45,12 @@ bool is_allgather_comm_ops(const AnfNodePtr &node) {
 
   for (const auto &prim : kAllGatherOpsPrim) {
     if (IsPrimitiveCNode(node, prim)) {
-      auto allgather_instance_name = GetCNodePrimitive(node->cast<CNodePtr>())->instance_name();
+      MS_EXCEPTION_IF_NULL(node);
+      auto cnode = node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      auto cnode_primitive = GetCNodePrimitive(cnode);
+      MS_EXCEPTION_IF_NULL(cnode_primitive);
+      auto allgather_instance_name = cnode_primitive->instance_name();
       if (allgather_instance_name.find(parallel::PARALLEL_OPTIMIZER) == std::string::npos) {
         return false;
       }
@@ -57,6 +63,10 @@ bool is_allgather_comm_ops(const AnfNodePtr &node) {
 bool is_first_receive(const AnfNodePtr &node) {
   if (IsPrimitiveCNode(node, prim::kPrimReceive)) {
     auto recv_node = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(recv_node);
+    if (recv_node->HasPrimalAttr(PIPELINE_PARAM)) {
+      return false;
+    }
     if (recv_node->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
       return false;
     }
@@ -82,7 +92,7 @@ bool is_first_receive(const AnfNodePtr &node) {
 void OverlapOptShardInPipeline(const FuncGraphPtr &graph) {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  static const bool is_enable_ge = common::AnfAlgo::IsBackendGe();
+  static const bool is_enable_ge = context->GetBackend() == "GE";
   if (is_enable_ge) {
     return;
   }
@@ -105,6 +115,7 @@ void OverlapOptShardInPipeline(const FuncGraphPtr &graph) {
   if (parallel::ParallelContext::GetInstance()->enable_fold_pipeline()) {
     return;
   }
+  circle_handler::SetAttrToDepend(graph);
   std::list<CNodePtr> orders = graph->GetOrderedCnodes();
   std::vector<CNodePtr> origin_nodes_topological(orders.cbegin(), orders.cend());
   std::vector<CNodePtr> first_receive_cnode_list;
@@ -134,6 +145,7 @@ void OverlapOptShardInPipeline(const FuncGraphPtr &graph) {
     depend_node->AddAttr("RecAllGatherDepend", MakeValue(True));
     (void)manager->SetEdge(first_receive_cnode, kIndex1, depend_node);
   }
+  circle_handler::DetectAndRevertGraphCircle(graph, manager, "OverlapOptShardInPipeline");
 }
 
 static std::vector<CNodePtr> GetOptShardReduceScatter(const std::vector<AnfNodePtr> &all_nodes) {
@@ -174,6 +186,7 @@ void OverlapOptShardGradInPipeline(const FuncGraphPtr &graph) {
   if (stage_num <= 1) {
     return;
   }
+  circle_handler::SetAttrToDepend(graph);
   auto ret_after = graph->get_return();
   MS_EXCEPTION_IF_NULL(ret_after);
   auto all_nodes = TopoSort(ret_after, SuccDeeperSimple);
@@ -185,6 +198,7 @@ void OverlapOptShardGradInPipeline(const FuncGraphPtr &graph) {
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
     if (!cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
       continue;
     }
@@ -213,6 +227,7 @@ void OverlapOptShardGradInPipeline(const FuncGraphPtr &graph) {
       manager->SetEdge(rs, 1, depend);
     }
   }
+  circle_handler::DetectAndRevertGraphCircle(graph, graph->manager(), "OverlapOptShardGradInPipeline");
 }
 }  // namespace parallel
 }  // namespace mindspore

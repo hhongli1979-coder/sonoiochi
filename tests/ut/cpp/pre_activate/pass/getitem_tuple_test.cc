@@ -15,11 +15,11 @@
  */
 #include "common/backend_common_test.h"
 #include "common/py_func_graph_fetcher.h"
-#include "pipeline/jit/ps/resource.h"
+#include "frontend/jit/ps/resource.h"
 #include "frontend/operator/ops.h"
 #include "ir/manager.h"
-#include "include/common/debug/anf_ir_dump.h"
-#include "include/common/utils/utils.h"
+#include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
+#include "include/utils/utils.h"
 #include "include/backend/optimizer/optimizer.h"
 #include "backend/common/pass/getitem_tuple.h"
 

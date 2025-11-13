@@ -1,4 +1,4 @@
-# Copyright 2024 Huawei Technologies Co., Ltd
+# Copyright 2024-2025 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Tests for ops.square."""
+
 import pytest
 import numpy as np
 import mindspore as ms
@@ -19,7 +21,7 @@ import mindspore.common.dtype as mstype
 from mindspore import ops, Tensor, jit
 from mindspore.ops import square
 from tests.st.utils import test_utils
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.mark_utils import arg_mark
 
 
@@ -50,7 +52,11 @@ def square_vmap_func(x, in_axes=0):
     return ops.vmap(square_forward_func, in_axes, out_axes=0)(x)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
+@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b',
+                      'platform_gpu',
+                      'cpu_linux', 'cpu_windows', 'cpu_macos'],
+          level_mark='level0',
+          card_mark='onecard',
           essential_mark='essential')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK', 'GE'])
 def test_square_normal(mode):
@@ -120,4 +126,4 @@ def test_square_dynamic_shape_testop():
     x1 = generate_random_input((64, 32, 3584), np.float32)
     x2 = generate_random_input((3, 512, 64, 64), np.float32)
 
-    TEST_OP(square_forward_func, [[Tensor(x1)], [Tensor(x2)]], 'square')
+    TEST_OP(square_forward_func, [[Tensor(x1)], [Tensor(x2)]])

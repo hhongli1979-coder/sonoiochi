@@ -133,14 +133,16 @@ void DumpDSActor(const DataSourceActor *actor, std::ofstream &ofs) {
   for (size_t i = 0; i < host_queue_ds_actor->data_nodes().size(); ++i) {
     const auto &data_node = host_queue_ds_actor->data_nodes()[i];
     MS_EXCEPTION_IF_NULL(data_node.first);
-    const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(data_node.first, data_node.second, false);
+    const auto &kernel_tensor = AnfAlgo::GetOutputKernelTensor(data_node.first, data_node.second, false);
+    MS_EXCEPTION_IF_NULL(kernel_tensor);
+    auto device_tensor = kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(device_tensor);
     ofs << "\t\t\tnode_order_number:" << i << "\tnode_name:" << data_node.first->fullname_with_scope()
         << "\tdebug_name:" << data_node.first->DebugString() << "\tindex:" << data_node.second
         << "\tptr:" << device_tensor->GetPtr() << "\tsize:" << device_tensor->GetSize()
         << "\tstream id:" << device_tensor->stream_id()
-        << "\toriginal_ref_count:" << device_tensor->original_ref_count()
-        << "\tdynamic_ref_count:" << device_tensor->dynamic_ref_count() << "\tflag:" << device_tensor->flag() << "\n ";
+        << "\toriginal_ref_count:" << kernel_tensor->original_ref_count()
+        << "\tdynamic_ref_count:" << kernel_tensor->dynamic_ref_count() << "\tflag:" << kernel_tensor->flag() << "\n ";
   }
 
   DumpAbstractActor(actor, ofs);
@@ -634,7 +636,7 @@ void FetchInputDeviceTensorStore(const AnfNodePtr &key, size_t index, const Abst
   MS_EXCEPTION_IF_NULL(actor_inputs);
   std::string input_name = "%";
   if (key->isa<Parameter>()) {
-    input_name += key->DebugString(0);
+    input_name += key->DebugString(AnfNode::DebugStringLevel::kLevel0);
   } else if (key->isa<ValueNode>()) {
     const auto &value_node = key->cast<ValueNodePtr>();
     MS_EXCEPTION_IF_NULL(value_node);
@@ -678,7 +680,7 @@ void FetchInputForHostQueueDSActor(AbstractActor *actor, ActorInputMap *actor_in
       continue;
     }
     auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(node_pair.first, node_pair.second, false);
-    (*actor_inputs)[i] = {node_pair.first->DebugString(0), kernel_tensor};
+    (*actor_inputs)[i] = {node_pair.first->DebugString(AnfNode::DebugStringLevel::kLevel0), kernel_tensor};
   }
 }
 
@@ -914,7 +916,7 @@ void DumpActorInfo(AbstractActor *actor, size_t index, ActorInfoMap *actor_info,
       ofs << "<" << kernel_tensor << "> ";
       return;
     }
-    ofs << "<" << kernel_tensor << " : ref count:" << kernel_tensor->device_address()->original_ref_count() << "> ";
+    ofs << "<" << kernel_tensor << " : ref count:" << kernel_tensor->original_ref_count() << "> ";
   });
   ofs << "\n\t# AID : " << actor->GetAID().Name() << "\n";
 }

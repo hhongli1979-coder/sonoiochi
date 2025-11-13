@@ -21,7 +21,8 @@
 #include <algorithm>
 #include <memory>
 #include "frontend/parallel/ops_info/ops_utils.h"
-#include "include/common/utils/parallel_context.h"
+#include "include/utils/parallel_context.h"
+#include "frontend/parallel/device_manager.h"
 
 namespace mindspore {
 namespace parallel {
@@ -48,7 +49,7 @@ OperatorVector ConstructOperator::SkipRedisReshapeOP(const Shape &shape) const {
   return opvector;
 }
 
-Status ConstructOperator::ReshapeOP(const Shape &shape, bool use_origin_shape, enum ReshapeMode reshape_mode) {
+Status ConstructOperator::ReshapeOP(const Shape &shape, bool use_origin_shape, ReshapeMode reshape_mode) {
   int64_t prod = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int64_t>());
   int64_t prod_expect = std::accumulate(tensor_shape_.begin(), tensor_shape_.end(), 1, std::multiplies<int64_t>());
   if (!IsDynamicShape(shape) && !IsDynamicShape(tensor_shape_) && prod != prod_expect) {
@@ -419,7 +420,10 @@ Status ConstructOperator::CreateGroupByDim(size_t axis, std::vector<Group> *grou
     std::vector<Device> dev_list;
     (void)std::transform(group_devices.begin(), group_devices.end(), std::back_inserter(dev_list),
                          [](auto &rank_id) { return Device(rank_id); });
-    (void)g.Init(HCCL_WORLD_GROUP, dev_list);
+    DeviceManager tmp_dm;
+    auto group_name = tmp_dm.GenerateGroupNameByRanks(group_devices);
+    auto rank_list_name = tmp_dm.FindRankListNameByHashName(group_name);
+    (void)g.Init(rank_list_name, dev_list);
     group->push_back(g);
     if (!check_group()) {
       return SUCCESS;

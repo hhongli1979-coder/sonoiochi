@@ -20,29 +20,17 @@
 
 namespace mindspore::ops {
 constexpr size_t kAsStridedInputsNum = 4;
-TensorStorageInfoPtrList AsStridedBasicTypeCalc(const PrimitivePtr &prim,
-                                                const mindspore::tensor::TensorPtr &input_tensor,
+TensorStorageInfoPtrList AsStridedBasicTypeCalc(const mindspore::tensor::TensorPtr &input_tensor,
                                                 const std::vector<int64_t> &size, const std::vector<int64_t> &stride,
                                                 const int64_t &storage_offset) {
   if (std::any_of(size.begin(), size.end(), [](const int &shape_i) { return shape_i < -1; })) {
-    MS_EXCEPTION(ValueError) << "For primitive[" << prim->name()
-                             << "], the component of shape can't be less than -1, but got " << size;
+    MS_EXCEPTION(ValueError) << "For primitive[AsStrided], the component of shape can't be less than -1, but got "
+                             << size;
   }
   auto old_tensor_info = GetOldTensorInfo(input_tensor);
   // To do check
   auto new_storage_info = std::make_shared<TensorStorageInfo>(size, stride, storage_offset, old_tensor_info->ori_shape,
                                                               old_tensor_info->ori_strides, IsContiguous(size, stride));
   return {new_storage_info};
-}
-
-TensorStorageInfoPtrList AsStridedCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
-  if (inputs.size() != kAsStridedInputsNum) {
-    return {};
-  }
-  auto input_tensor = inputs[0]->cast<tensor::TensorPtr>();
-  auto shape = GetValue<std::vector<int64_t>>(inputs[1]);
-  auto stride = GetValue<std::vector<int64_t>>(inputs[2]);
-  auto storage_offset = GetValue<int64_t>(inputs[3]);
-  return AsStridedBasicTypeCalc(prim, input_tensor, shape, stride, storage_offset);
 }
 }  // namespace mindspore::ops

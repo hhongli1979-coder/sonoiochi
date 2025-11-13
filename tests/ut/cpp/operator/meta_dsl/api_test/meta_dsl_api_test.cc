@@ -16,11 +16,13 @@
 
 #include "ir/manager.h"
 #include "ir/graph_utils.h"
+#include "ir/tensor_new.h"
 #include "common/common_test.h"
-#include "pipeline/jit/ps/action.h"
-#include "pipeline/jit/ps/resource.h"
-#include "pipeline/jit/ps/static_analysis/prim.h"
-#include "pipeline/jit/ps/static_analysis/static_analysis.h"
+#include "common/py_func_graph_fetcher.h"
+#include "frontend/jit/ps/action.h"
+#include "frontend/jit/ps/resource.h"
+#include "frontend/jit/ps/static_analysis/prim.h"
+#include "frontend/jit/ps/static_analysis/static_analysis.h"
 #include "frontend/optimizer/ad/grad.h"
 #include "frontend/optimizer/optimizer.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
@@ -44,6 +46,10 @@ class TestMetaDslApi : public UT::Common {
  public:
   TestMetaDslApi() {}
 
+  void SetUp() { UT::InitPythonPath(); }
+
+  void TearDown() {}
+
   size_t GetPrimitiveSize(const FuncGraphPtr &fg, const PrimitivePtr &prim) {
     auto all_nodes = TopoSort(fg->return_node(), SuccDeeperSimple, AlwaysInclude);
     return std::count_if(all_nodes.begin(), all_nodes.end(),
@@ -51,7 +57,7 @@ class TestMetaDslApi : public UT::Common {
   }
 
   AbstractTensorPtr NewAbstractTensor(int64_t input, const TypePtr &data_type) {
-    return std::make_shared<AbstractTensor>(std::make_shared<tensor::Tensor>(input, data_type));
+    return std::make_shared<AbstractTensor>(tensor::from_scalar(input, data_type));
   }
 
   AbstractTensorPtr NewAbstractTensor(const TypePtr &element_type, const ShapeVector &shape) {

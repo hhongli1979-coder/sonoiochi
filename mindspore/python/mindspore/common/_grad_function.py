@@ -15,15 +15,18 @@
 
 """Defines custom autograd function with functional form."""
 
+__all__ = ['_Function']
+
 from typing import Any
 from mindspore._c_expression import FunctionBase as FunctionBase_
 from mindspore.common.tensor import Tensor
 
-__all__ = ['_Function']
 
 class _Function(FunctionBase_):
     """
-    A Class provides the ability to custom autograd function.
+    A Class provides the ability to custom autograd function. The api refers
+    to the following files from pytorch：
+    https://github.com/pytorch/pytorch/blob/main/torch/autograd/function.py
 
     Note:
         It is only supported in pynative mode.

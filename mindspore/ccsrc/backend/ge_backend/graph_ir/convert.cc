@@ -26,11 +26,11 @@
 #include "op_proto/inc/elewise_calculation_ops.h"
 #include "op_proto/inc/save_ops.h"
 #include "op_proto/inc/state_ops.h"
-#include "include/common/debug/anf_ir_dump.h"
-#include "include/common/utils/anfalgo.h"
-#include "include/common/utils/config_manager.h"
-#include "include/common/utils/parallel_context.h"
-#include "include/common/utils/utils.h"
+#include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
+#include "include/utils/anfalgo.h"
+#include "include/utils/config_manager.h"
+#include "include/utils/parallel_context.h"
+#include "include/utils/utils.h"
 #include "backend/ge_backend/graph_ir/utils.h"
 #include "ir/graph_utils.h"
 #include "mindspore/ops/op_def/array_ops.h"
@@ -44,16 +44,15 @@
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "mindspore/ops/op_def/lite_ops.h"
 #include "ops/op_def.h"
-#include "plugin/res_manager/ascend/collective/ascend_collective_comm_lib.h"
-#include "plugin/res_manager/ascend/collective/dummy_ascend_collective_comm_lib.h"
+#include "plugin/ascend/res_manager/collective/ascend_collective_comm_lib.h"
+#include "plugin/ascend/res_manager/collective/dummy_ascend_collective_comm_lib.h"
 #include "backend/ge_backend/executor/ge_utils.h"
-#include "plugin/res_manager/ascend/hccl_adapter/hccl_adapter.h"
-#include "plugin/res_manager/ascend/op_adapter/io_format_map.h"
-#include "plugin/res_manager/ascend/op_adapter/op_adapter.h"
-#include "plugin/res_manager/ascend/op_adapter/op_adapter_desc.h"
-#include "plugin/res_manager/ascend/op_adapter/op_adapter_map.h"
+#include "plugin/ascend/res_manager/hccl_adapter/hccl_adapter.h"
+#include "plugin/ascend/res_manager/op_adapter/io_format_map.h"
+#include "plugin/ascend/res_manager/op_adapter/op_adapter.h"
+#include "plugin/ascend/res_manager/op_adapter/op_adapter_desc.h"
+#include "plugin/ascend/res_manager/op_adapter/op_adapter_map.h"
 #include "backend/ge_backend/graph_ir/storage_format_convertor.h"
-#include "utils/anf_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
@@ -464,46 +463,6 @@ bool ParamCompare(const std::string &l, const std::string &r, const mindspore::H
   return l.compare(r) < 0;
 }
 
-bool IsESNodeWithNoOutput(const AnfNodePtr &node) {
-  const mindspore::HashSet<PrimitivePtr, PrimitiveHasher, PrimitiveEqual> no_output_prims = {
-    prim::kPrimInitPartitionMap,
-    prim::kPrimInitEmbeddingHashmap,
-    prim::kPrimEmbeddingTableImport,
-    prim::kPrimEmbeddingComputeVarExport,
-    prim::kPrimEmbeddingComputeVarImport,
-    prim::kPrimEmbeddingTableExport,
-    prim::kPrimEmbeddingTableEvict,
-    prim::kPrimEmbeddingFeatureMappingExport,
-    prim::kPrimEmbeddingFeatureMappingInsert};
-  if (IsOneOfPrimitiveCNode(node, no_output_prims)) {
-    return true;
-  }
-  return false;
-}
-
-std::vector<AnfNodePtr> GetEmbeddingApplyAdamOutput(const CNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  std::vector<AnfNodePtr> ret_nodes;
-  auto depend = node->input(1);
-  MS_EXCEPTION_IF_NULL(depend);
-  if (!IsPrimitiveCNode(depend, prim::kPrimDepend)) {
-    MS_LOG_WITH_NODE(EXCEPTION, depend) << "Need Depend ops, but get " << depend->fullname_with_scope();
-  }
-  auto depend_cnode = depend->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(depend_cnode);
-  auto tuple = depend_cnode->input(2);
-  MS_EXCEPTION_IF_NULL(tuple);
-  if (!IsPrimitiveCNode(tuple, prim::kPrimMakeTuple)) {
-    MS_LOG_WITH_NODE(EXCEPTION, tuple) << "Need MakeTuple ops, but get " << tuple->fullname_with_scope();
-  }
-  auto tuple_cnode = tuple->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(tuple_cnode);
-  auto output_nodes = tuple_cnode->inputs();
-  ret_nodes.emplace_back(depend_cnode->input(1));
-  ret_nodes.insert(ret_nodes.end(), output_nodes.begin() + 1, output_nodes.end());
-  return ret_nodes;
-}
-
 void GetBranchToParentMapFromFuncGraph(const AnfNodePtr &branch_node, ParamIndexMap *branch_to_parent_node_map) {
   MS_EXCEPTION_IF_NULL(branch_node);
   MS_EXCEPTION_IF_NULL(branch_to_parent_node_map);
@@ -827,6 +786,7 @@ bool DfGraphConvertor::NodeInputKeepUpdate(const FuncGraphManagerPtr &manager, c
       // check if node is ReshapeAndKVCache which is fused by akg.
       if (IsPrimitiveCNode(node_use, prim::kPrimCustom)) {
         auto prim_custom = GetCNodePrimitive(node_use);
+        MS_EXCEPTION_IF_NULL(prim_custom);
         const std::string kAttrNameInfoPath = "info_path";
 
         if (!prim_custom->HasAttr(kAttrNameInfoPath)) {
@@ -2013,14 +1973,20 @@ void DfGraphConvertor::GetCallNodeInputs(const CNodePtr &node) {
 
   while_const_input_index_.clear();
   std::set<size_t> while_input_node_index;
+  auto is_after_graph_param = [this](const AnfNodePtr &n) -> bool {
+    return this->IsAfterGraph() && n->isa<Parameter>();
+  };
+  auto found_in_cache = [this](size_t idx_cond) -> bool {
+    return this->bypass_node_prev_handle_cache_.find(idx_cond) != this->bypass_node_prev_handle_cache_.end();
+  };
   for (auto iter = while_used_input_index_.begin(); iter != while_used_input_index_.end(); ++iter) {
     auto n = inputs[*iter];
     MS_EXCEPTION_IF_NULL(n);
     OutHandler out_handler;
-    if (IsAfterGraph() && n->isa<Parameter>()) {
+    if (is_after_graph_param(n)) {
       auto idx = std::find(params.begin(), params.end(), n) - params.begin();
       auto idx_cond = prev_after_cond_map_[idx];
-      if (bypass_node_prev_handle_cache_.find(idx_cond) != bypass_node_prev_handle_cache_.end()) {
+      if (found_in_cache(idx_cond)) {
         out_handler = bypass_node_prev_handle_cache_[idx_cond];
       } else {
         auto idx_out = prev_cond_to_while_out_index_[idx_cond];
@@ -2042,24 +2008,25 @@ void DfGraphConvertor::GetCallNodeInputs(const CNodePtr &node) {
   bypass_node_handle_cache_.clear();
 
   for (size_t i = 0; i < inputs.size(); i++) {
-    if (while_input_node_index.find(i) == while_input_node_index.end()) {
-      auto n = inputs[i];
-      MS_EXCEPTION_IF_NULL(n);
-      if (HasAbstractMonad(n)) {
-        continue;
-      }
-      if (IsAfterGraph() && n->isa<Parameter>()) {
-        auto idx = std::find(params.begin(), params.end(), n) - params.begin();
-        auto idx_cond = prev_after_cond_map_[idx];
-        if (bypass_node_prev_handle_cache_.find(idx_cond) != bypass_node_prev_handle_cache_.end()) {
-          bypass_node_handle_cache_[i] = bypass_node_prev_handle_cache_[idx_cond];
-        } else {
-          auto idx_out = prev_cond_to_while_out_index_[idx_cond];
-          bypass_node_handle_cache_[i] = while_output_handle_cache_[prev_while_node_]->at(idx_out);
-        }
+    if (while_input_node_index.find(i) != while_input_node_index.end()) {
+      continue;
+    }
+    auto n = inputs[i];
+    MS_EXCEPTION_IF_NULL(n);
+    if (HasAbstractMonad(n)) {
+      continue;
+    }
+    if (is_after_graph_param(n)) {
+      auto idx = std::find(params.begin(), params.end(), n) - params.begin();
+      auto idx_cond = prev_after_cond_map_[idx];
+      if (found_in_cache(idx_cond)) {
+        bypass_node_handle_cache_[i] = bypass_node_prev_handle_cache_[idx_cond];
       } else {
-        bypass_node_handle_cache_[i] = GetHandler(n);
+        auto idx_out = prev_cond_to_while_out_index_[idx_cond];
+        bypass_node_handle_cache_[i] = while_output_handle_cache_[prev_while_node_]->at(idx_out);
       }
+    } else {
+      bypass_node_handle_cache_[i] = GetHandler(n);
     }
   }
 
@@ -2528,9 +2495,6 @@ DfGraphConvertor &DfGraphConvertor::BuildGraph(const std::string &name) {
 
   IdentityOptimization();
   NoOpOptimization();
-  if (has_es_node_) {
-    ESOptimization();
-  }
 
   compute_sout_ << "}" << endl;
   // For the graph(e.g. eval_subgraph) whose IterNum is 1, do not set NeedIteration flag.
@@ -2564,10 +2528,7 @@ void DfGraphConvertor::SetGraphOutputs(bool is_main_graph) {
     auto ret_node = anf_graph_->get_return();
     MS_EXCEPTION_IF_NULL(ret_node);
     auto output_nodes = ret_node->inputs();
-    if (has_es_node_) {
-      return_nodes = GetEmbeddingApplyAdamOutput(ret_node);
-    } else if (((!HasSubgraph(anf_graph_) && is_main_graph)) ||
-               (output_nodes.size() > 1 && IsESNodeWithNoOutput(output_nodes[1]))) {
+    if (((!HasSubgraph(anf_graph_) && is_main_graph)) || (output_nodes.size() > 1)) {
       // replace return node with graph output node.
       return_nodes.insert(return_nodes.end(), output_nodes.begin() + 1, output_nodes.end());
     } else {
@@ -2819,10 +2780,6 @@ bool DfGraphConvertor::IsDataInput(const AnfNodePtr &node, const AnfNodePtr &inp
   // The NPUClearFloatStatusV2 of GE has no input and output, and the NPUGetFloatStatusV2 has no input.
   // The extra data edges of MindSpore need to be converted to control edges of GE.
   if (IsOverFlowNode(node, input)) {
-    return false;
-  }
-
-  if (IsESNodeWithNoOutput(input)) {
     return false;
   }
 
@@ -3162,26 +3119,6 @@ void DfGraphConvertor::SetDynamicInputBeforeNormalInput(const OpAdapterPtr &adpt
   return;
 }
 
-void DfGraphConvertor::AddInputAttrsForESNode(const CNodePtr &node, const AnfNodePtr &input) {
-  const mindspore::HashSet<PrimitivePtr, PrimitiveHasher, PrimitiveEqual> es_need_add_attr = {
-    prim::kPrimInitPartitionMap,          prim::kPrimInitEmbeddingHashmap, prim::kPrimEmbeddingTableEvict,
-    prim::kPrimEmbeddingTableImport,      prim::kPrimEmbeddingTableExport, prim::kPrimEmbeddingComputeVarImport,
-    prim::kPrimEmbeddingComputeVarExport, prim::kPrimEmbeddingApplyAdam,   prim::kPrimEmbeddingApplyAdamW,
-    prim::kPrimEmbeddingApplyAdaGrad,     prim::kPrimEmbeddingApplyFtrl,
-  };
-  if (!IsOneOfPrimitiveCNode(node, es_need_add_attr)) {
-    return;
-  }
-  auto real = GetRealInputNode(node, input);
-  MS_EXCEPTION_IF_NULL(real);
-  auto op = Convert(real);
-  MS_EXCEPTION_IF_NULL(op);
-  if (!real->isa<ValueNode>()) {
-    return;
-  }
-  (void)op->SetAttr(kProcessNodeEngineID, "PS");
-}
-
 void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(adpt);
   MS_EXCEPTION_IF_NULL(node);
@@ -3275,7 +3212,6 @@ void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node
       DrawOpInput(node, pred, real_input_idx);
       AddGraphConstInput(handles[0].op);
     }
-    AddInputAttrsForESNode(node, pred);
     real_input_idx += 1;
   }
   // Set input from attr.
@@ -3412,9 +3348,6 @@ bool DfGraphConvertor::IsIdentityRedundant(const ::ge::GNode &node) const {
 
   for (size_t output_index = 0; output_index < node.GetOutputsSize(); output_index++) {
     auto output_nodes = node.GetOutDataNodesAndPortIndexs(static_cast<int32_t>(output_index));
-    if (!output_nodes.empty() && has_es_node_) {
-      return true;
-    }
     if (output_nodes.size() != 1) {
       return false;
     }
@@ -3492,12 +3425,26 @@ void DfGraphConvertor::RemoveIdentity(::ge::GNode identity_node) {
   }
 }
 
+bool DfGraphConvertor::IsIdentityInUpdateGraph(const ::ge::GNode &node) const {
+  MS_EXCEPTION_IF_NULL(anf_graph_);
+  auto node_type = GetGNodeType(node);
+  auto is_identity = (node_type == kTypeIdentityN || node_type == kTypeIdentity);
+  auto is_update_graph_attr = anf_graph_->get_attr("is_update_graph");
+  bool is_update_graph = false;
+  if (is_update_graph_attr != nullptr) {
+    is_update_graph = GetValue<bool>(is_update_graph_attr);
+  }
+  return is_update_graph && is_identity;
+}
+
 void DfGraphConvertor::IdentityOptimization() {
   MS_LOG(INFO) << "Start IdentityOptimization, graph: " << anf_graph_->ToString();
   MS_EXCEPTION_IF_NULL(df_graph_);
   auto all_nodes = df_graph_->GetDirectNode();
   for (const auto &node : all_nodes) {
     if (IsIdentityRedundant(node)) {
+      RemoveIdentity(node);
+    } else if (IsIdentityInUpdateGraph(node)) {
       RemoveIdentity(node);
     }
   }
@@ -3516,55 +3463,6 @@ void DfGraphConvertor::NoOpOptimization() {
   MS_LOG(INFO) << "End NoopOptimization, graph:" << anf_graph_->ToString();
 }
 
-void DfGraphConvertor::ESOptimization() {
-  MS_EXCEPTION_IF_NULL(anf_graph_);
-  MS_LOG(INFO) << "Start ESOptimization, graph:" << anf_graph_->ToString();
-  MS_EXCEPTION_IF_NULL(df_graph_);
-  auto all_nodes = df_graph_->GetDirectNode();
-  ::ge::GNode no_op;
-  bool not_remove = false;
-  for (const auto &node : all_nodes) {
-    node.GetAttr(kAttrNotRemove, not_remove);
-    if (not_remove) {
-      no_op = node;
-      break;
-    }
-  }
-  if (not_remove) {
-    auto output_control_node = no_op.GetOutControlNodes();
-    if (output_control_node.empty()) {
-      return;
-    }
-    RemoveIdentityForES(*output_control_node[0]);
-  }
-}
-
-void DfGraphConvertor::RemoveIdentityForES(::ge::GNode node) {
-  ::ge::graphStatus ret;
-  auto out_control_node = node.GetOutControlNodes();
-  MS_EXCEPTION_IF_NULL(df_graph_);
-  for (size_t input_index = 0; input_index < node.GetInputsSize(); input_index++) {
-    auto node_input = node.GetInDataNodesAndPortIndexs(static_cast<int32_t>(input_index));
-    ret = df_graph_->RemoveEdge(*node_input.first, node_input.second, node, input_index);
-    if (ret != ::ge::GRAPH_SUCCESS) {
-      MS_LOG(EXCEPTION) << "Remove edge failed, src node: " << GetGNodeName(*node_input.first)
-                        << ", index: " << node_input.second << ", dst identity_node: " << GetGNodeName(node)
-                        << ", index: " << input_index << ", ret: " << ret;
-      return;
-    }
-  }
-  ret = df_graph_->RemoveNode(node);
-  if (ret != ::ge::GRAPH_SUCCESS) {
-    MS_LOG(EXCEPTION) << "Remove node failed, node: " << GetGNodeName(node);
-  }
-  if (out_control_node.empty()) {
-    return;
-  }
-  auto output_node = out_control_node[0];
-  MS_EXCEPTION_IF_NULL(output_node);
-  RemoveIdentityForES(*output_node);
-}
-
 bool DfGraphConvertor::IsNoOpRedundant(const ::ge::GNode &node) const {
   auto node_type = GetGNodeType(node);
   if (node_type != kTypeNoOp) {
@@ -3572,12 +3470,6 @@ bool DfGraphConvertor::IsNoOpRedundant(const ::ge::GNode &node) const {
   }
   if (!training_) {
     return true;
-  }
-
-  bool not_remove = false;
-  node.GetAttr(kAttrNotRemove, not_remove);
-  if (not_remove) {
-    return false;
   }
 
   auto out_control_node = node.GetOutControlNodes();
@@ -4139,22 +4031,6 @@ void DfGraphConvertor::ConvertUniformReal(const CNodePtr &node) {
   (void)op->SetAttr("dtype", ::ge::DataType::DT_FLOAT);
 }
 
-void DfGraphConvertor::ConvertUpdateState(const CNodePtr &node) {
-  OpAdapterPtr adpt = device::ascend::FindAdapter(node, training_);
-  if (adpt == nullptr) {
-    return;
-  }
-  auto op = adpt->generate(node);
-  MS_EXCEPTION_IF_NULL(op);
-  op_cache_[node.get()] = op;
-  if (common::AnfAlgo::HasNodeAttr(kAttrNotRemove, node)) {
-    bool not_remove = common::AnfAlgo::GetNodeAttr<bool>(node, kAttrNotRemove);
-    (void)op->SetAttr(kProcessNodeEngineID, "PS");
-    (void)op->SetAttr(kAttrNotRemove, not_remove);
-    has_es_node_ = true;
-  }
-}
-
 void DfGraphConvertor::ConvertHcclNode(const CNodePtr &node) {
   OpAdapterPtr adpt = device::ascend::FindAdapter(node, training_);
   if (adpt == nullptr) {
@@ -4332,7 +4208,6 @@ bool DfGraphConvertor::CheckCNode(const std::string &name, const CNodePtr node) 
       {prim::kPrimUniformReal->name(), &DfGraphConvertor::ConvertUniformReal},
       {prim::kPrimMatmulReduceScatter->name(), &DfGraphConvertor::ConvertHcclNode},
       {prim::kPrimAllGatherMatmul->name(), &DfGraphConvertor::ConvertHcclNode},
-      {prim::kPrimUpdateState->name(), &DfGraphConvertor::ConvertUpdateState},
     };
 
   if (const auto it = auxiliary_node_converters.find(name); it != auxiliary_node_converters.cend()) {

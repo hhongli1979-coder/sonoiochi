@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,12 +20,13 @@
 #include <memory>
 #include <vector>
 #include "abstract/ops/primitive_infer_map.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_info.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/optimizer/helper.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
 #include "ir/anf.h"
-#include "common/common_utils.h"
-#include "kernel/framework_utils.h"
+#include "include/runtime/hardware_abstract/kernel_base/common_utils.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/framework_utils.h"
 #include "mindspore/ops/op_def/arithmetic_ops.h"
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
@@ -563,6 +564,7 @@ const AnfNodePtr InsertTypeTransformOp::Process(const FuncGraphPtr &func_graph, 
 
     ObjectTypePair type_pair = {current_input_type, needed_input_type};
     if (kTypePairToProcessFunc.count(type_pair) != 0) {
+      MS_EXCEPTION_IF_NULL(input_node);
       MS_LOG(INFO) << "Kernel object type pair of input index " << i << " for node pair "
                    << input_node->fullname_with_scope() << " to " << cnode->fullname_with_scope() << " is "
                    << type_pair.to_string();
@@ -760,12 +762,12 @@ AnfNodePtrList InsertTypeTransformOp::ProcessTupleToTupleUnfoldForSkipOp(const F
           auto new_get_item_inputs =
             ProcessTupleToTupleUnfoldForTupleGetItem(func_graph, input, get_item, &new_get_item_prim);
           constexpr size_t kIndex2 = 2;
-          constexpr int kRecLevel = 2;
           new_get_item_inputs.emplace_back(get_item->input(kIndex2));
           auto new_get_item = CreateNewNode(func_graph, new_get_item_inputs, get_item);
           MS_LOG(DEBUG) << "Create new node " << new_get_item->fullname_with_scope() << " "
-                        << new_get_item->DebugString(kRecLevel) << " to replace " << get_item->fullname_with_scope()
-                        << " " << get_item->DebugString(kRecLevel)
+                        << new_get_item->DebugString(AnfNode::DebugStringLevel::kLevel2) << " to replace "
+                        << get_item->fullname_with_scope() << " "
+                        << get_item->DebugString(AnfNode::DebugStringLevel::kLevel2)
                         << " build info:" << AnfAlgo::GetSelectKernelBuildInfo(new_get_item)->ToString();
           new_inputs.emplace_back(new_get_item);
         }
@@ -813,9 +815,10 @@ AnfNodePtrList InsertTypeTransformOp::ProcessTupleToTupleUnfoldForTupleGetItem(c
   auto abs = GenerateAbsByOpInfer(prim::kPrimRealTupleGetItem, {input, index_input});
   MS_EXCEPTION_IF_NULL(abs);
   if (common::AnfAlgo::HasAbstractRef(node) && abs->isa<abstract::AbstractTensor>()) {
-    abs = std::make_shared<abstract::AbstractRefTensor>(
-      abs->cast<abstract::AbstractTensorPtr>(),
-      node->abstract()->cast<std::shared_ptr<abstract::AbstractRefTensor>>()->ref_key_value());
+    const auto &node_ref_abs = node->abstract()->cast<std::shared_ptr<abstract::AbstractRefTensor>>();
+    MS_EXCEPTION_IF_NULL(node_ref_abs);
+    abs = std::make_shared<abstract::AbstractRefTensor>(abs->cast<abstract::AbstractTensorPtr>(),
+                                                        node_ref_abs->ref_key_value());
   }
   MS_LOG(DEBUG) << "Abstract for RealTupleGetItem op is " << abs->ToString();
   node->set_abstract(abs);
@@ -838,9 +841,10 @@ AnfNodePtrList InsertTypeTransformOp::ProcessTupleToTensor(const FuncGraphPtr &f
   }
 
   if (IsNewKernel(node) && IsNewKernel(input)) {
-    MS_LOG_WITH_NODE(EXCEPTION, input) << "Insert TupleToTensor op for input:" << input->fullname_with_scope()
-                                       << " of node:" << node->fullname_with_scope()
-                                       << " in graph:" << func_graph->ToString();
+    MS_LOG_WITH_NODE(EXCEPTION, input)
+      << "Invalid kernel object type, a tensor type is required but the actual is tuple, input node:"
+      << input->fullname_with_scope() << " of node:" << node->fullname_with_scope()
+      << " in graph:" << func_graph->ToString();
   }
 
   // Data type of the tensor should be set as an attr of TupleToTensor op.
@@ -853,12 +857,19 @@ AnfNodePtrList InsertTypeTransformOp::ProcessTupleToTensor(const FuncGraphPtr &f
   }
   // There might be nested tuples, we need to find one step further to get element's data type.
   if (data_type == kObjectTypeTuple) {
-    auto seq_abs = input->abstract();
-    MS_EXCEPTION_IF_NULL(seq_abs);
-    if (!seq_abs->isa<abstract::AbstractSequence>()) {
+    auto input_abs = input->abstract();
+    MS_EXCEPTION_IF_NULL(input_abs);
+    if (!input_abs->isa<abstract::AbstractSequence>()) {
       MS_LOG_WITH_NODE(EXCEPTION, input) << "Input " << input->DebugString() << " is not tuple output";
     }
-    data_type = seq_abs->cast<abstract::AbstractSequencePtr>()->ElementsType()[kIndex0]->type_id();
+    const auto &seq_abs = input_abs->cast<abstract::AbstractSequencePtr>();
+    MS_EXCEPTION_IF_NULL(seq_abs);
+    const auto &element_types = seq_abs->ElementsType();
+    if (element_types.size() < 1) {
+      MS_LOG(EXCEPTION) << "Invalid element type for abs:" << seq_abs->ToString();
+    }
+    MS_EXCEPTION_IF_NULL(element_types[kIndex0]);
+    data_type = element_types[kIndex0]->type_id();
     MS_LOG(DEBUG) << "Input " << input->DebugString() << " real data type is " << data_type;
   }
   auto type_id_value_node = AnfAlgo::CreateTypeIdValueNodeToKernelGraph(func_graph, data_type);
@@ -889,8 +900,9 @@ AnfNodePtrList InsertTypeTransformOp::ProcessScalarToTensor(const FuncGraphPtr &
   MS_EXCEPTION_IF_NULL(input);
   MS_EXCEPTION_IF_NULL(node);
   if (IsNewKernel(node) && IsNewKernel(input)) {
-    MS_LOG(EXCEPTION) << "Insert ScalarToTensor op for input:" << input->fullname_with_scope()
-                      << " of node:" << node->fullname_with_scope() << " in graph:" << func_graph->ToString();
+    MS_LOG(EXCEPTION) << "Invalid kernel object type, a tensor type is required but the actual is scalar, input node:"
+                      << input->fullname_with_scope() << " of node:" << node->fullname_with_scope()
+                      << " in graph:" << func_graph->ToString();
   }
 
   auto new_input = ConstructInputByValueNode(func_graph, input);
@@ -929,8 +941,9 @@ AnfNodePtrList InsertTypeTransformOp::ProcessTensorToTuple(const FuncGraphPtr &f
   MS_EXCEPTION_IF_NULL(input);
   MS_EXCEPTION_IF_NULL(node);
   if (IsNewKernel(node) && IsNewKernel(input)) {
-    MS_LOG(EXCEPTION) << "Insert TensorToTuple op for input:" << input->fullname_with_scope()
-                      << " of node:" << node->fullname_with_scope() << " in graph:" << func_graph->ToString();
+    MS_LOG(EXCEPTION) << "Invalid kernel object type, a tuple type is required but the actual is tensor, input node:"
+                      << input->fullname_with_scope() << " of node:" << node->fullname_with_scope()
+                      << " in graph:" << func_graph->ToString();
   }
   // Create TensorToTuple op.
   auto prim = NewValueNode(std::make_shared<Primitive>(prim::kPrimTensorToTuple->name()));
@@ -954,8 +967,9 @@ AnfNodePtrList InsertTypeTransformOp::ProcessTensorToScalar(const FuncGraphPtr &
   MS_EXCEPTION_IF_NULL(input);
   MS_EXCEPTION_IF_NULL(node);
   if (IsNewKernel(node) && IsNewKernel(input)) {
-    MS_LOG(EXCEPTION) << "Insert TensorToScalar op for input:" << input->fullname_with_scope()
-                      << " of node:" << node->fullname_with_scope() << " in graph:" << func_graph->ToString();
+    MS_LOG(EXCEPTION) << "Invalid kernel object type, a scalar type is required but the actual is tensor, input node:"
+                      << input->fullname_with_scope() << " of node:" << node->fullname_with_scope()
+                      << " in graph:" << func_graph->ToString();
   }
   // Create TensorToScalar op.
   auto prim = NewValueNode(std::make_shared<Primitive>(prim::kPrimTensorToScalar->name()));

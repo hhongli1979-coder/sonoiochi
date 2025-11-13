@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,9 +29,7 @@
 #include "base/base.h"
 #include "ir/anf.h"
 #include "ir/dtype/number.h"
-#include "ir/primitive.h"
 #include "mindapi/base/shape_vector.h"
-#include "mindapi/base/shared_ptr.h"
 #include "mindapi/ir/value.h"
 #include "mindapi/helper.h"
 #include "mindspore/ops/op_def/math_ops.h"
@@ -71,7 +69,8 @@ abstract::ShapePtr KLDivLossGradInferShape(const PrimitivePtr &primitive,
     }
     return std::make_shared<abstract::Shape>(shape_out);
   }
-
+  MS_EXCEPTION_IF_NULL(x_shape_ptr);
+  MS_EXCEPTION_IF_NULL(target_shape_ptr);
   if (!x_shape_ptr->IsDynamic() && !target_shape_ptr->IsDynamic()) {
     if (*x_shape != *target_shape) {
       MS_EXCEPTION(ValueError)

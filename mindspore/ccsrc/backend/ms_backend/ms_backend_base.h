@@ -24,20 +24,20 @@
 #include <utility>
 #include <vector>
 #include <unordered_set>
+
 #include "utils/hash_map.h"
 #include "ir/anf.h"
-#include "backend/common/session/session_basic.h"
+#include "abstract/abstract_function.h"
 #include "backend/backend_manager/backend_manager.h"
+#include "backend/ms_backend/graph_partition.h"
 #include "backend/backend_manager/backend_jit_config.h"
-#include "runtime/hardware/device_context.h"
-#include "backend/graph_compiler/segment_runner.h"
-#include "runtime/graph_scheduler/actor/actor_set.h"
-#include "debug/profiler/profiler.h"
+#include "include/runtime/hardware_abstract/device_context/device_context.h"
+#include "runtime/core/actors/base/actor_set.h"
+#include "tools/profiler/profiler.h"
 
 namespace mindspore {
 namespace backend {
 namespace ms_backend {
-using GraphOutputInfo = session::GraphOutputInfo;
 using DeviceContext = device::DeviceContext;
 using ActorInfo = runtime::ActorInfo;
 using GraphCompiler = runtime::GraphCompiler;
@@ -48,12 +48,16 @@ using ControlNodeParserPtr = runtime::ControlNodeParserPtr;
 using KernelWithIndex = session::KernelWithIndex;
 using GraphPartition = compile::GraphPartition;
 using GraphPartitionPtr = compile::GraphPartitionPtr;
+using mindspore::abstract::AbstractFunction;
+using AbstractFunctionPtr = std::shared_ptr<AbstractFunction>;
 
-class BACKEND_EXPORT MSBackendBase : public BackendBase {
+class MSBackendBase : public BackendBase {
  public:
   MSBackendBase();
   virtual ~MSBackendBase() = default;
 
+  // The backend graph Build interface, the return value is the built graph id.
+  std::vector<GraphFragmentPtr> Split(const FuncGraphPtr &func_graph) override;
   // The backend graph Build interface, the return value is the built graph id.
   BackendGraphId Build(const FuncGraphPtr &func_graph, const BackendJitConfig &backend_jit_config) override;
 
@@ -79,7 +83,8 @@ class BACKEND_EXPORT MSBackendBase : public BackendBase {
   void CompileGraph(const FuncGraphPtr &func_graph, const BackendJitConfig &backend_jit_config);
 
   // Compile the kernel graph by the segment which is from the function graph partition.
-  void CompileGraphFromSegment(const GraphSegmentPtr &segment, const BackendJitConfig &backend_jit_config);
+  void CompileGraphFromSegment(const FuncGraphPtr &func_graph, const GraphSegmentPtr &segment,
+                               const BackendJitConfig &backend_jit_config);
 
   // Compile the kernel graph which generated directly from front end(PyNative), and no need do graph partition.
   void CompileKernelGraph(const KernelGraphPtr &kernel_graph, const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,
@@ -113,8 +118,6 @@ class BACKEND_EXPORT MSBackendBase : public BackendBase {
 
   void ParseControlNodes(const GraphCompilerInfo &graph_compile_info);
 
-  void UpdateGraphCompilerInfo(const GraphCompilerInfo &graph_compile_info);
-
   void CreateTensorArgs(const VectorRef &args, const GraphCompilerInfo &);
 
   // Wait multi stream finish.
@@ -122,7 +125,8 @@ class BACKEND_EXPORT MSBackendBase : public BackendBase {
 
   // Backend compile cache interface, handle the control node and graph id in this class.
   bool DumpBackendInfo();
-  bool LoadBackendInfo();
+  bool LoadBackendInfo(const nlohmann::json &data_json);
+  bool CheckBackendInfoValid(nlohmann::json *data_json);
 
   // Check whether this root_graph can enable single op and graph pipeline or not.
   bool CheckEnableGraphPipeline(const std::shared_ptr<GraphCompilerInfo> &graph_compiler_info);
@@ -138,6 +142,8 @@ class BACKEND_EXPORT MSBackendBase : public BackendBase {
   bool CompileGraphsByKbkCache(const FuncGraphPtr &func_graph, DeviceContext *device_context);
   bool CacheCompileGraphs();
 
+  FuncGraphPtr WrapPrimitives(const FuncGraphPtr &graph);
+
   // The temp members for backend graph building and will be reset at the end of graph building, can't be used in the
   // backend graph running. Do not allow adding new temporary members.
   FuncGraphPtr root_graph_;
@@ -149,6 +155,7 @@ class BACKEND_EXPORT MSBackendBase : public BackendBase {
   // Funcgraph will be cut into multiple kernel graphs, and the map is used to save the correspondence.
   // The kernel graphs which not cut by control flow are placed in the same group.
   std::map<FuncGraphPtr, std::vector<std::vector<GraphId>>> func_graph_to_kernel_graph_ids_;
+  std::map<FuncGraphPtr, std::vector<std::variant<AnfNodePtr, GraphId>>> func_graph_to_sub_segments_;
 
   // All the backend graphs shared the members and status in the graph building and running. Need clear the object when
   // the graph destroy.

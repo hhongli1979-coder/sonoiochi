@@ -18,8 +18,8 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include "mindspore/ccsrc/pyboost/op_register.h"
-#include "mindspore/ccsrc/pyboost/pyboost_utils.h"
+#include "mindspore/ccsrc/pynative/utils/pyboost/op_register.h"
+#include "mindspore/ccsrc/pynative/utils/pyboost/pyboost_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -44,36 +44,52 @@ TypeId GetDataType(const std::optional<Int64ImmPtr> &dtype) {
   return data_type;
 }
 
-std::string GetEmptyDeviceName(const std::optional<Int64ImmPtr> &device) {
-  std::string device_name = "Ascend";
+device::DeviceType GetEmptyDeviceName(const std::optional<Int64ImmPtr> &device) {
+  device::DeviceType device_type = device::DeviceType::kCPU;
   if (device.has_value()) {
     auto device_name_enum = GetValue<int64_t>(device.value());
     if (device_name_enum == DEVICE_ASCEND || device_name_enum == DEVICE_NPU_LOWER) {
-      device_name = "Ascend";
+      device_type = device::DeviceType::kAscend;
     } else if (device_name_enum == DEVICE_CPU || device_name_enum == DEVICE_CPU_LOWER) {
-      device_name = "CPU";
+      device_type = device::DeviceType::kCPU;
     } else {
       MS_LOG(EXCEPTION) << "Only support ['CPU', 'Ascend', 'cpu', 'npu'] for device";
     }
   }
-  MS_LOG(DEBUG) << "Using '" << device_name << "' as the device";
-  return device_name;
+  MS_LOG(DEBUG) << "Using '" << device::GetDeviceNameByType(device_type) << "' as the device";
+  return device_type;
 }
 }  // namespace
 
 tensor::TensorPtr EmptyCPUCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &size,
-                                    const std::optional<Int64ImmPtr> &dtype, const std::optional<Int64ImmPtr> &device) {
-  MS_LOG(DEBUG) << "Call Empty start";
+                                    const std::optional<Int64ImmPtr> &dtype, const std::optional<Int64ImmPtr> &device,
+                                    const BoolImmPtr &pin_memory) {
+  MS_LOG(DEBUG) << "Call EmptyCPUCustomize start";
   ShapeVector output_shape = GetShape(size);
   TypeId data_type = GetDataType(dtype);
-  std::string device_name = GetEmptyDeviceName(device);
+  auto device_type = GetEmptyDeviceName(device);
 
-  auto device_ctx = runtime::OpRunner::GetDeviceContext(device_name);
+  auto device_ctx = runtime::OpRunner::GetDeviceContext(device_type);
   MS_EXCEPTION_IF_NULL(device_ctx);
 
   std::vector<tensor::TensorPtr> outputs;
   PyBoostUtils::CreateOutputTensor(data_type, output_shape, &outputs);
   PyBoostUtils::PrepareOpOutputs(device_ctx, op->stream_id(), outputs);
+  if (pin_memory->value()) {
+    if (device_type != device::DeviceType::kCPU) {
+      MS_LOG(EXCEPTION) << "Only CPU tensor can be pinned. device should be CPU.";
+    }
+    auto ascend_device_ctx = runtime::OpRunner::GetDeviceContext(device::DeviceType::kAscend);
+    if (ascend_device_ctx == nullptr || ascend_device_ctx->device_res_manager_ == nullptr) {
+      MS_LOG(EXCEPTION) << "Cannot find Ascend device context. ascend_device_ctx or device_res_manager is null.";
+    }
+    auto pin_memory_allocator = ascend_device_ctx->device_res_manager_->pin_mem_allocator();
+    for (size_t i = 0; i < outputs.size(); ++i) {
+      auto &tensor = outputs[i];
+      auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+      device_address->set_allocator(pin_memory_allocator);
+    }
+  }
   op->set_outputs(outputs);
 
   // Async

@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,6 +23,7 @@
 #include <string>
 #include <memory>
 #include <optional>
+
 #include "utils/hash_map.h"
 #include "ops/primitive_c.h"
 #include "abstract/abstract_value.h"
@@ -108,7 +109,7 @@ class RegisterStandardPrimitiveEvalHelper {
     name out;                                                                                                     \
     return std::dynamic_pointer_cast<ops::PrimitiveC>(out.impl());                                                \
   }                                                                                                               \
-  ops::OpPrimCRegisterHelper primc_gen_##name(#name, GetDefaultPrimC##name);
+  ops::OpPrimCRegisterHelper primc_gen_##name(#name, GetDefaultPrimC##name)
 
 #define REGISTER_PRIMITIVE_OP_INFER_IMPL(name, primitive, OP_INFER_ClASS, is_impl_infer_value)                \
   const auto helper_op_infer_##name = abstract::RegisterStandardPrimitiveEvalHelper(                          \

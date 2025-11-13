@@ -18,18 +18,14 @@
 #include <memory>
 #include <utility>
 #include <string>
-#include "mindspore/ccsrc/pyboost/customize/op_common.h"
+#include "mindspore/ccsrc/pynative/utils/pyboost/customize/op_common.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
-#include "plugin/device/cpu/hal/hardware/ms_collective_comm_lib.h"
+#include "include/cluster/topology/collective_manager.h"
+#include "utils/misc.h"
 #endif
 
 namespace mindspore {
 namespace kernel {
-#if defined(__linux__) && defined(WITH_BACKEND)
-using device::CollectiveOpReduceType::Reduce_Sum;
-using device::cpu::kMCCLGlobalGroupName;
-using device::cpu::MsCollectiveCommLib;
-#endif
 namespace pyboost {
 void DistCommGatherCPUCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_tensor,
                                 const ValueTuplePtr &gather_list, const Int64ImmPtr &rank_size, const Int64ImmPtr &dst,
@@ -65,9 +61,9 @@ void DistCommGatherCPUCustomize(const std::shared_ptr<OpRunner> &op, const Tenso
     const auto &group_str = GetValue<std::string>(group);
     auto type_len = GetDataTypeSize(in_addr[0]->dtype_id());
 
-    bool ret =
-      MsCollectiveCommLib::GetInstance().Gather(in_addr[0]->device_ptr(), out_addr[0]->device_ptr(),
-                                                data_size / type_len, in_addr[0]->dtype_id(), dst_rank, group_str);
+    auto comm_lib = distributed::collective::CollectiveManager::instance()->host_comm_lib();
+    bool ret = comm_lib->Gather(in_addr[0]->device_ptr(), out_addr[0]->device_ptr(), data_size / type_len,
+                                in_addr[0]->dtype_id(), dst_rank, group_str);
     if (!ret) {
       MS_LOG(EXCEPTION) << "AllGather failed.";
     }

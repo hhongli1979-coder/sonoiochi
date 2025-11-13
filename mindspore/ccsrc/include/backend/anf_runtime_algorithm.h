@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,20 +26,18 @@
 #include <map>
 #include <optional>
 #include "ir/anf.h"
-#include "ir/dtype.h"
 #include "base/base.h"
-#include "ir/primitive.h"
-#include "ir/kernel_info_dev.h"
-#include "common/kernel.h"
-#include "common/kernel_build_info.h"
-#include "utils/anf_utils.h"
-#include "include/common/utils/contract.h"
-#include "common/device_address.h"
-#include "include/backend/kernel_graph.h"
-#include "include/backend/kernel_info.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_build_info.h"
+#include "include/runtime/hardware_abstract/kernel_base/oplib/opinfo.h"
+#include "include/utils/contract.h"
+#include "device_address/device_address.h"
 #include "include/backend/visible.h"
 
 namespace mindspore {
+namespace device {
+class KernelInfo;
+}
 namespace session {
 using DeviceAddress = device::DeviceAddress;
 using DeviceAddressPtr = device::DeviceAddressPtr;
@@ -48,11 +46,13 @@ using AddressPtr = kernel::AddressPtr;
 using kernel::KernelObjectType;
 using kernel::KernelTensor;
 using kernel::KernelTensorPtr;
+using AnfWithOutIndex = std::pair<AnfNodePtr, size_t>;
+using KernelWithIndex = std::pair<AnfNodePtr, size_t>;
+class KernelGraph;
+using KernelGraphPtr = std::shared_ptr<KernelGraph>;
 
 class BACKEND_COMMON_EXPORT AnfRuntimeAlgorithm {
  public:
-  static AnfNodePtr MakeMonadValueNode(const KernelGraphPtr &kg);
-  static void KeepOrder(const KernelGraphPtr &kg, const AnfNodePtr &former, const AnfNodePtr &latter);
   // Get the memory size of output tensor of node.
   static size_t GetOutputTensorMemSize(const AnfNodePtr &node, size_t output_index);
   static size_t GetOutputTensorMemSize(const AnfNodePtr &node, size_t output_index, const ShapeVector &shape);
@@ -220,18 +220,8 @@ class BACKEND_COMMON_EXPORT AnfRuntimeAlgorithm {
   static void SetGraphId(uint32_t graph_id, AnfNode *node);
   // get graph id
   static uint32_t GetGraphId(const AnfNode *node);
-  // charge if the node's output is a feature map output
-  static bool IsFeatureMapOutput(const AnfNodePtr &node);
-  // charge if the node's input is from a feature map output
-  static bool IsFeatureMapInput(const AnfNodePtr &node, size_t input_index);
-  // get input index in graph for some tbe ops which input order is different between graph and tbe kernel
-  static size_t GetInputGraphIdxByKernelIdx(const AnfNodePtr &anf_node, size_t input_index_in_kernel);
-  // get input index in kernel for some tbe ops which input order is different between graph and tbe kernel
-  static size_t GetInputKernelIdxByGraphIdx(const AnfNodePtr &anf_node, size_t input_index_in_graph);
   static std::vector<KernelGraphPtr> GetCallSwitchKernelGraph(const CNodePtr &cnode);
   static KernelGraphPtr GetValueNodeKernelGraph(const AnfNodePtr &node);
-  static bool IsIndependentNode(const CNodePtr &node);
-  static void InferShape(const CNodePtr &node, std::map<uint32_t, tensor::TensorPtr> *depend_tensors = nullptr);
   static KernelGraphPtr FetchKernelGraph(const AnfNode *node);
   static AnfNodePtr FetchFrontNodeByBackendNode(const AnfNodePtr &backend_node, const KernelGraph &graph);
   static void InsertMakeTupleForOutput(const NotNull<KernelGraphPtr> &root_graph);
@@ -241,29 +231,18 @@ class BACKEND_COMMON_EXPORT AnfRuntimeAlgorithm {
   static std::string GetBackend(const FuncGraphPtr &graph);
   static bool GetDisableFormatTransform(const KernelGraphPtr &graph);
   static std::string GetExecOrderAlgo(const KernelGraphPtr &graph);
-  static std::map<std::string, std::map<std::string, std::string> > GetGeOptions(const KernelGraphPtr &graph);
+  static std::map<std::string, std::map<std::string, std::string>> GetGeOptions(const KernelGraphPtr &graph);
   // get ge options from jitconfig or context
   static std::map<std::string, std::string> GetGeOptions(std::string option_level);
 
   static void UpdateGraphValidRefPair(const KernelGraphPtr &graph);
   static bool IsDynamicShapeSkipExecute(bool skip_mode, const ShapeVector &axes_shape);
-  static bool IsDynamicShapeSkipExecute(const CNodePtr &cnode);
-  // return true if need to update output's shape and type after launch
-  static bool IsNeedUpdateShapeAndTypeAfterLaunch(const AnfNodePtr &cnode);
-  // The size of output address may be changed in dynamic shape scenario, for example, the output shape of operator
-  // 'Unique' will change after Launch, the output address size should update.
-  static void UpdateOutputAddrSize(device::KernelInfo const *kernel_info, const CNodePtr &kernel);
   static bool IsShapesDynamic(const std::vector<ShapeVector> &shapes);
 
   // Get shape after padding
   static ShapeVector GetRuntimePaddingShape(const AnfNodePtr &node, size_t index);
 
-  // Check whether the kernel has input node which is a computed depend kernel.
-  static bool HasComputedDependInputNode(const CNodePtr &kernel);
-
   static void AddOutInRefToGraph(const KernelGraphPtr &graph);
-  static bool HasOriginFormat(const AnfNodePtr &anf_node);
-  static std::string GetOriginFormat(const AnfNodePtr &anf_node);
 
   static bool NodeValueIsFuncGraph(const AnfNodePtr &node);
 
@@ -282,8 +261,6 @@ class BACKEND_COMMON_EXPORT AnfRuntimeAlgorithm {
 
   // Get the real output num(which can be build and run in device).
   static size_t GetOutputTensorNum(const AnfNodePtr &node);
-  // Get the real output num before kernel select.
-  static size_t GetOutputNumWithoutKernelInfo(const AnfNodePtr &node);
   // Get the expanded output element num(which the tuple is expanded to calculate num).
   static size_t GetOutputElementNum(const AnfNodePtr &node);
 
@@ -293,8 +270,6 @@ class BACKEND_COMMON_EXPORT AnfRuntimeAlgorithm {
   static TypeId GetInputObjectType(const CNodePtr &node, size_t input_idx);
   static std::vector<TypeId> GetAllInputObjectType(const AnfNodePtr &node);
   static std::vector<TypeId> GetAllOutputObjectType(const AnfNodePtr &node);
-  // Get all output infer data type.
-  static std::vector<TypeId> GetAllOutputInferDataTypes(const AnfNodePtr &node);
   // Get unfold input num
   static size_t GetInputElementNum(const AnfNodePtr &node);
   static bool IsRealSquenceOutput(const AnfNodePtr &node);
@@ -309,17 +284,11 @@ class BACKEND_COMMON_EXPORT AnfRuntimeAlgorithm {
   // Check all elements of a ndoe's output(tuple/list type) are scalar.
   static bool IsSequenceOutputOfScalar(const AnfNodePtr &node);
 
-  // The tensor related interfaces.
-  static tensor::TensorPtr CreateMapTensor(const KernelTensorPtr &output_kernel_tensor);
-  static tensor::TensorPtr CreateMapTensor(const AnfNodePtr &output_node, size_t output_index);
-  static tensor::TensorPtr SequenceToTensor(const ValuePtr &value);
   static void FlattenDynamicInputArg(const BaseRef &arg, const AnfNodePtr &node,
                                      std::vector<tensor::TensorPtr> *flatten_tensors);
   static void FlattenInputArg(const BaseRef &arg, const AnfNodePtr &node,
                               std::vector<tensor::TensorPtr> *flatten_tensors);
 
-  // Used to check whether an AnfNode is a Summary Node.
-  static bool IsSummaryNode(const AnfNodePtr &node);
   static void UpdateValueNodeShape(const AnfNodePtr &node);
   static bool HasSelectKernelBuildInfo(const AnfNodePtr &node);
   static bool NeedEraseCache(const PrimitivePtr &prim);
@@ -327,22 +296,14 @@ class BACKEND_COMMON_EXPORT AnfRuntimeAlgorithm {
   static abstract::AbstractBasePtr GetNodeAbstractByIndex(const AnfNodePtr &node, size_t index);
   static abstract::AbstractBasePtr GetNodeAbstractByIndex(AnfNode *node, size_t index);
 
-  static inline ValueNodePtr ConvertValueToNode(const KernelGraphPtr &kernel_graph, const ValuePtr &value) {
-    MS_EXCEPTION_IF_NULL(kernel_graph);
-    MS_EXCEPTION_IF_NULL(value);
-    auto value_node = kernel_graph->NewValueNode(value->ToAbstract(), value);
-    kernel_graph->AddValueNodeToGraph(value_node);
-    return value_node;
-  }
+  static ValueNodePtr ConvertValueToNode(const KernelGraphPtr &kernel_graph, const ValuePtr &value);
   // create type id value node and add it to graph
   static ValueNodePtr CreateTypeIdValueNodeToKernelGraph(const FuncGraphPtr &func_graph, TypeId data_type);
   static ValueNodePtr CreateTypeIdValueNodeToFuncGraph(const FuncGraphPtr &func_graph, TypeId data_type);
   static bool IsNoRealKernelGraph(const KernelGraphPtr &kernel_graph);
 
-  // if graph output is valuenode or parameter, used to skip compile or run
+  // if graph output is valuenode or parameter, used to skip compile
   static bool IsGraphOutputValueNodeOrParameterForCompile(const AnfNodePtr &graph_output);
-  static bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &graph_output, const VectorRef &args,
-                                                VectorRef *outputs);
 
   // Only used for ascend ops.
   static bool IsLaunchIgnoredInputAddressIdx(const AnfNodePtr &node, size_t input_idx);
@@ -357,6 +318,20 @@ class BACKEND_COMMON_EXPORT AnfRuntimeAlgorithm {
   static KernelTensorPtr CreateKernelTensor(void *device_ptr, size_t size, Format format, TypeId dtype_id,
                                             const ShapeVector &host_shape, const string &device_name,
                                             uint32_t device_id, const UserDataPtr &user_data = nullptr);
+
+  // Get device attr string from Parameter.
+  static std::string GetParameterDeviceStr(const mindspore::AnfNodePtr &node);
+  // check if is GE backend
+  static bool IsBackendGe();
+  // check if is ms_backend backend
+  static bool IsBackendMs();
+  static bool ParseMetadata(const CNodePtr &kernel_node, const std::shared_ptr<const kernel::OpInfo> &op_info_ptr,
+                            kernel::Processor processor,
+                            std::vector<std::shared_ptr<kernel::KernelBuildInfo>> *const kernel_info_list);
+  static void SetDynamicInputSizeAttr(const CNodePtr &cnode);
+  static int64_t CalOutputTupleSize(const AnfNodePtr &node);
+  static void UnfoldKernelBuildInfo(const CNodePtr &kernel_node);
+  static std::pair<std::string, ExceptionType> KernelObjectTypeNotSupportWarning(const CNodePtr &kernel_node);
 };
 }  // namespace session
 

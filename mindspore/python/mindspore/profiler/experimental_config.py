@@ -58,8 +58,8 @@ class _ExperimentalConfig:
             - AicoreMetrics.MemoryAccess: Statistics on storage access bandwidth and storage capacity of main
               storage and l2 cache etc.
         l2_cache (bool, optional): (Ascend only) Whether to collect l2 cache data, collect when True.
-            Default: ``False`` . The l2_cache.csv file is generated in the ASCEND_PROFILER_OUTPUT folder.In O2 mode,
-            only wait and skip_first parameters in schedule configuration can be set to 0.
+            Default: ``False`` . The l2_cache.csv file is generated in the ASCEND_PROFILER_OUTPUT folder. In GE backend,
+            only support :class:`mindspore.profiler.schedule` configuration wait and skip_first parameter is 0.
         mstx (bool, optional): (Ascend only) Whether to collect light weight profiling data, collect when True.
             Default: ``False`` .
         data_simplification (bool, optional): (Ascend only) Whether to remove FRAMEWORK data and other redundant data.
@@ -83,15 +83,42 @@ class _ExperimentalConfig:
         sys_interconnection (bool, optional): (Ascend only) Whether to collect system interconnection data, including
             HCCS data, PCIe data, and Stars Chip Trans. Default: ``False``.
         host_sys (list, optional): Collect the data of system call classes on the host side.
-            Default: ``[]``.
+            Default: ``[]``, indicating that system class data on the host side is not collected.
+            You need to set `start_profile` of :class:`mindspore.profiler.profile` to ``False``.Currently, only
+            the **root user** supports collecting DISK or OSRT data, when collecting DISK or
+            OSRT data, it is necessary to install the iotop, perf, and ltrace third-party tools in advance.
+            For detailed steps, please refer to `Installing Third-party Tools
+            <https://www.hiascend.com/document/detail/zh/mindstudio/80RC1/T&ITools/Profiling/atlasprofiling_16_0136.
+            html>`_ .
+            After the third-party tool is successfully installed, user permissions need to be configured.
+            For detailed steps, please refer to `Configure User Permissions
+            <https://www.hiascend.com/document/detail/zh/mindstudio/80RC1/T&ITools/Profiling/atlasprofiling_16_0137.
+            html>`_ .
+            Note that in step 3 of configuring user permissions, the content in the msprof_data_collection.sh
+            script needs to be replaced with `msprof_data_collection.sh
+            <https://gitee.com/mindspore/mindspore/blob/master/docs/api/api_python/mindspore/script/
+            msprof_data_collection.sh>`_.
+
+            Final deliverables by `MindStudio Insight
+            <https://www.hiascend.com/developer/download/community/result?module=pt+sto+cann>`_
+            tool visualizes the analysis results.
+            For detailed analysis, please refer to `host-side CPU data analysis
+            <https://www.hiascend.com/document/detail/zh/mindstudio/80RC1/T&ITools/Profiling/
+            atlasprofiling_16_0106.html>`_, `host-side MEM data analysis
+            <https://www.hiascend.com/document/detail/zh/mindstudio/80RC1/T&ITools/Profiling/
+            atlasprofiling_16_0107.html>`_, `host-side DISK data analysis
+            <https://www.hiascend.com/document/detail/zh/mindstudio/80RC1/T&ITools/Profiling/
+            atlasprofiling_16_0108.html>`_, `host-side NETWORK data analysis
+            <https://www.hiascend.com/document/detail/zh/mindstudio/80RC1/T&ITools/Profiling/
+            atlasprofiling_16_0109.html>`_, `host-side OSRT data analysis
+            <https://www.hiascend.com/document/detail/zh/mindstudio/80RC1/T&ITools/Profiling/
+            atlasprofiling_16_0110.html>`_.
 
             - HostSystem.CPU: Collect the CPU utilization at the process level.
             - HostSystem.MEM: Collect the memory utilization at the process level.
             - HostSystem.DISK: Collect the disk I/O utilization at the process level.
             - HostSystem.NETWORK: Collect the network I/O utilization at the system level.
-            - HostSystem.OSRT: Collect system call stack data at the system level, note that when configuring user
-              permissions, replace the content of msporof_data_compling.sh with `msporof_data_compling.sh
-              <https://gitee.com/mindspore/mindspore/blob/master/docs/api/api_python/mindspore/script/msprof_data_collection.sh>`_.
+            - HostSystem.OSRT: Collect system call stack data at the system level.
 
     Raises:
         RuntimeError: When the version of CANN does not match the version of MindSpore,
@@ -142,8 +169,8 @@ class _ExperimentalConfig:
         ...     net = Net()
         ...     # Note that the Profiler should be initialized before model.train
         ...     with mindspore.profiler.profile(activities=[ProfilerActivity.CPU, ProfilerActivity.NPU],
-        ...                                     schedule=mindspore.profiler.schedule(wait=1, warmup=1, active=2,
-        ...                                           repeat=1, skip_first=2),
+        ...                                     schedule=mindspore.profiler.schedule(wait=0, warmup=0, active=1,
+        ...                                           repeat=1, skip_first=0),
         ...                                     on_trace_ready=mindspore.profiler.tensorboard_trace_handler("./data"),
         ...                                     profile_memory=False,
         ...                                     experimental_config=experimental_config) as prof:

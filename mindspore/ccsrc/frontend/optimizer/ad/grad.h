@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -36,9 +36,10 @@ enum BpropAutoMonadLevel : int {
 };
 FRONTEND_EXPORT FuncGraphPtr Grad(const FuncGraphPtr &func_graph, const opt::OptimizerPtr &optimizer,
                                   bool is_top = true, BpropAutoMonadLevel level = kLevelNone,
-                                  bool is_view_inplace = false);
+                                  bool is_view_inplace = false, bool is_grad_by_j = false);
 FuncGraphVector GradMultiFuncGraph(const FuncGraphVector &func_graphs, const opt::OptimizerPtr &optimizer,
-                                   const std::vector<bool> &is_view_inplace, bool is_top = true);
+                                   const std::vector<bool> &is_view_inplace, bool is_top = true,
+                                   bool is_grad_by_j = false);
 FuncGraphPtr Kprim(const ValueNodePtr &value_node, const pipeline::ResourceBasePtr &resources);
 MetaFuncGraphPtr Kmeta(const PrimitivePtr &prim, const pipeline::ResourceBasePtr &, const AnfNodePtr &node);
 FRONTEND_EXPORT void CleanRes();

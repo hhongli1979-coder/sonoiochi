@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2023 Huawei Technologies Co., Ltd
+ * Copyright 2021-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,7 +20,7 @@
 #include <utility>
 #include <memory>
 
-#include "utils/hash_set.h"
+#include "utils/trace_info.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "frontend/optimizer/irpass.h"
@@ -29,17 +29,19 @@
 #include "ir/manager.h"
 #include "ir/func_graph.h"
 #include "frontend/operator/ops.h"
+#include "ir/func_graph_flag.h"
+#include "utils/convert_utils_base.h"
 
 namespace mindspore {
 namespace opt {
 namespace irpass {
 static inline void CheckSwitchCallValid(const CNodePtr &switch_call) {
+  MS_EXCEPTION_IF_NULL(switch_call);
   if (switch_call->size() > 1) {
     // Means call switch(arg1, ...) has args.
-    constexpr auto recursive_count = 2;
     MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, switch_call)
       << "After switch_call_monad_eliminater pass, the call switch node should not has args."
-      << " The call_switch_cnode is: " << switch_call->DebugString(recursive_count);
+      << " The call_switch_cnode is: " << switch_call->DebugString(AnfNode::DebugStringLevel::kLevel2);
   }
 }
 
@@ -202,6 +204,44 @@ static inline std::pair<mindspore::HashSet<size_t>, mindspore::HashMap<size_t, s
   return {unused_parameter_indexes, only_return_parameter_indexes};
 }
 
+static inline void UpdateAbstractFunctions(const CNodePtr &caller, const CNodePtr &new_caller) {
+  auto origin_abs = caller->abstract();
+  MS_EXCEPTION_IF_NULL(origin_abs);
+  if (IsPrimitiveCNode(caller, prim::kPrimPartial) && origin_abs->isa<abstract::PartialAbstractClosure>()) {
+    auto original_partial_func = origin_abs->cast<abstract::PartialAbstractClosurePtr>();
+    original_partial_func->set_node(new_caller);
+  }
+  const FuncGraphManagerPtr &manager = caller->func_graph()->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  const auto &node_users = manager->node_users();
+  const auto &iter = node_users.find(caller);
+  if (iter == node_users.end() || iter->second.empty()) {
+    return;
+  }
+  auto &all_users = iter->second;
+  constexpr int switch_branch_pos = 2;
+  for (auto &user : all_users) {
+    auto node = user.first;
+    auto index = user.second;
+    MS_EXCEPTION_IF_NULL(node);
+    auto union_abs = node->abstract();
+    if (IsPrimitiveCNode(node, prim::kPrimSwitch) && union_abs->isa<abstract::AbstractFuncUnion>()) {
+      auto func_union_abstract = dyn_cast<abstract::AbstractFuncUnion>(union_abs);
+      const auto &func_list = func_union_abstract->func_list();
+      if (SizeToInt(func_list.size()) <= index - switch_branch_pos) {
+        MS_LOG(EXCEPTION) << "Func list size: " << func_list.size()
+                          << " is not compatible with function position: " << index - switch_branch_pos;
+      }
+      auto branch_abs = func_list[index - switch_branch_pos];
+      MS_EXCEPTION_IF_NULL(branch_abs);
+      if (branch_abs->isa<abstract::PartialAbstractClosure>()) {
+        auto branch_partial_func = branch_abs->cast<abstract::PartialAbstractClosurePtr>();
+        branch_partial_func->set_node(new_caller);
+      }
+    }
+  }
+}
+
 // Adjust the call arguments of func graph whose parameter's eliminated.
 static inline void AdjustCallerArgs(const FuncGraphPtr &called, const CNodePtr &caller,
                                     const mindspore::HashSet<size_t> &unused_parameter_indexes) {
@@ -240,6 +280,10 @@ static inline void AdjustCallerArgs(const FuncGraphPtr &called, const CNodePtr &
 
   TraceGuard trace_guard(MakeTraceInfo<TraceCopy>(caller->debug_info()));
   auto new_caller = caller->func_graph()->NewCNode(new_args);
+  new_caller->set_primal_attrs(caller->primal_attrs());
+  new_caller->set_attrs(caller->attrs());
+  new_caller->set_scope(caller->scope());
+  UpdateAbstractFunctions(caller, new_caller);
   new_caller->set_abstract(caller->abstract());
   // Should be done before manager. Replace as caller CNode will be dropped after Replace, the ReplaceInOrder will be
   // no effect.
@@ -305,7 +349,7 @@ class ParameterEliminator {
  public:
   ParameterEliminator() = default;
   virtual ~ParameterEliminator() = default;
-  bool operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &) {
+  bool operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &opt) {
     bool changes = false;
     while (true) {
       const auto &[fg, callers] = SearchFuncGraphCallers(func_graph, eliminate_only_returned_parameter_);

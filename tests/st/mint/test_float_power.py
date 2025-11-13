@@ -17,7 +17,7 @@ import numpy as np
 import mindspore as ms
 from mindspore import mint
 from tests.st.utils import test_utils
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.mark_utils import arg_mark
 
 
@@ -36,7 +36,7 @@ def float_power_backward_func(x, exp):
 
 
 # Testcases for `mint.float_power(tensor, tensor)`
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.parametrize("data_type", [np.float32, np.float64])
 def test_float_power_tensor_tensor_forward(context_mode, data_type):
@@ -57,7 +57,7 @@ def test_float_power_tensor_tensor_forward(context_mode, data_type):
     np.testing.assert_allclose(out.asnumpy(), expect_out, rtol=1e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.parametrize("data_type", [np.float32])
 def test_float_power_tensor_tensor_backward(context_mode, data_type):
@@ -94,13 +94,15 @@ def test_float_power_tensor_tensor_dynamic_shape():
     exp1 = generate_random_input((2, 3, 4), np.float32)
     exp2 = generate_random_input((3, 4, 5, 6), np.float32)
 
-    TEST_OP(float_power_forward_func, [[ms.Tensor(x1), ms.Tensor(exp1)], [ms.Tensor(x2), ms.Tensor(exp2)]],
-            'float_power_scalar_tensor', disable_input_check=True, disable_mode=['GRAPH_MODE'],
-            disable_resize=True, disable_yaml_check=True)
+    TEST_OP(float_power_forward_func,
+            [[ms.Tensor(x1), ms.Tensor(exp1)], [ms.Tensor(x2), ms.Tensor(exp2)]],
+            disable_mode=['GRAPH_MODE_GE'],
+            case_config={'disable_input_check': True,
+                         'all_dim_zero': True})
 
 
 # Testcases for `mint.float_power(tensor, scalar)`
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.parametrize("data_type", [np.float32, np.float64])
 def test_float_power_tensor_scalar_forward(context_mode, data_type):
@@ -122,7 +124,7 @@ def test_float_power_tensor_scalar_forward(context_mode, data_type):
     np.testing.assert_allclose(out.asnumpy(), expect_out, rtol=1e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.parametrize("data_type", [np.float32])
 def test_float_power_tensor_scalar_backward(context_mode, data_type):
@@ -155,13 +157,16 @@ def test_float_power_tensor_scalar_dynamic_shape():
     x1 = generate_random_input((2, 3, 4), np.float32)
     x2 = generate_random_input((3, 4, 5, 6), np.float32)
 
-    TEST_OP(float_power_forward_func, [[ms.Tensor(x1), 2.3], [ms.Tensor(x2), 0]],
-            'float_power_scalar_tensor', disable_input_check=True, disable_mode=['GRAPH_MODE'],
-            disable_resize=True, disable_yaml_check=True)
+    TEST_OP(float_power_forward_func,
+            [[ms.Tensor(x1), 2.3], [ms.Tensor(x2), 0]],
+            disable_mode=['GRAPH_MODE_GE'],
+            case_config={'disable_input_check': True,
+                         'disable_resize': True,
+                         'all_dim_zero': True})
 
 
 # Testcases for `mint.float_power(scalar, tensor)`
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.parametrize("data_type", [np.float32, np.float64])
 def test_float_power_scalar_tensor_forward(context_mode, data_type):
@@ -183,7 +188,7 @@ def test_float_power_scalar_tensor_forward(context_mode, data_type):
     np.testing.assert_allclose(out.asnumpy(), expect_out, rtol=1e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.parametrize("data_type", [np.float32])
 def test_float_power_scalar_tensor_backward(context_mode, data_type):
@@ -215,5 +220,7 @@ def test_float_power_scalar_tensor_dynamic_shape():
     exp2 = generate_random_input((3, 4, 5, 6), np.float32)
 
     TEST_OP(float_power_forward_func, [[2.3, ms.Tensor(exp1)], [0, ms.Tensor(exp2)]],
-            'float_power_scalar_tensor', disable_input_check=True, disable_mode=['GRAPH_MODE'],
-            disable_resize=True, disable_yaml_check=True)
+            disable_mode=['GRAPH_MODE_GE'],
+            case_config={'disable_input_check': True,
+                         'disable_resize': True,
+                         'all_dim_zero': True})

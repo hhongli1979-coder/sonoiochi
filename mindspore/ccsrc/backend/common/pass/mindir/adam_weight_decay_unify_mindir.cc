@@ -14,12 +14,13 @@
  * limitations under the License.
  */
 #include "backend/common/pass/mindir/adam_weight_decay_unify_mindir.h"
+#include "ir/tensor_new.h"
 #include "mindspore/ops/op_def/nn_optimizer_ops.h"
 #include "mindspore/ops/op_def/math_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/optimizer/helper.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
 #include "utils/log_adapter.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
@@ -32,7 +33,7 @@ constexpr size_t kAdamWeightDecayInputNumWithMonad = 12;
 const std::vector<size_t> kdamWeightDecayIndexMapping = {9, 3, 2, 1, 4, 5, 12, 6, 13, 8, 7};
 
 ValueNodePtr CreateValueNode(const FuncGraphPtr &graph, double value) {
-  auto tensor = std::make_shared<tensor::Tensor>(value);
+  auto tensor = tensor::from_scalar(value);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
   ValueNodePtr value_node = kernel_graph->NewValueNode(tensor->ToAbstract(), tensor);
@@ -101,7 +102,7 @@ const BaseRef AdamWeightDecayUnifyMindIR::DefinePattern() const {
 }
 
 const AnfNodePtr AdamWeightDecayUnifyMindIR::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
-                                                     const EquivPtr &equiv) const {
+                                                     const EquivPtr &) const {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
@@ -174,6 +175,7 @@ const AnfNodePtr AdamWeightDecayUnifyMindIR::CreateAdamApplyOneWithDecay(const F
                                                                          const std::vector<AnfNodePtr> &ori_param,
                                                                          const AnfNodePtrList &input_list,
                                                                          const AnfNodePtrList &new_node_inputs) const {
+  MS_EXCEPTION_IF_NULL(node);
   auto new_cnode = NewCNode(new_node_inputs, func_graph);
   MS_EXCEPTION_IF_NULL(new_cnode);
   new_cnode->set_scope(node->scope());
@@ -202,6 +204,7 @@ const AnfNodePtr AdamWeightDecayUnifyMindIR::CreateAdamApplyOneWithDecay(const F
   auto assign_m = CreateAssignCNode(func_graph, ori_param[kIndex1], update_param[kIndex1], input_list[kIndex11]);
   auto assign_v = CreateAssignCNode(func_graph, ori_param[kIndex2], update_param[kIndex2], input_list[kIndex11]);
   auto make_tuple = CreateMakeTupleNode(func_graph, std::vector<AnfNodePtr>{assign_param, assign_m, assign_v});
+  MS_EXCEPTION_IF_NULL(make_tuple);
   make_tuple->set_scope(node->scope());
   return make_tuple;
 }
@@ -210,6 +213,7 @@ const AnfNodePtr AdamWeightDecayUnifyMindIR::CreateAdamApplyOneWithDecayAssign(c
                                                                                const AnfNodePtr &node,
                                                                                const AnfNodePtrList &input_list,
                                                                                AnfNodePtrList *new_node_inputs) const {
+  MS_EXCEPTION_IF_NULL(node);
   if (input_list[kIndex11] != nullptr) {
     (void)new_node_inputs->emplace_back(input_list[kIndex11]);
   }

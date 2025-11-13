@@ -15,8 +15,7 @@
  */
 #include "minddata/dataset/util/circular_pool.h"
 
-#include "./securec.h"
-#include "minddata/dataset/util/log_adapter.h"
+#include "include/securec.h"
 
 namespace mindspore {
 namespace dataset {

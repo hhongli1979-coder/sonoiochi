@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2024-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,11 +23,14 @@
 #include <utility>
 #include "ir/anf.h"
 #include "ir/tensor.h"
-#include "pynative/base.h"
-#include "mindspore/core/include/ir/manager.h"
+#include "pynative/utils/base.h"
+#include "include/utils/pynative/variable.h"
+#include "frontend/jit/ps/compile_cache_manager.h"
 
 namespace mindspore {
 namespace ad {
+constexpr auto kTopCellWithRecompute = "top_cell_with_recompute";
+constexpr auto kOutputNoRecompute = "output_no_recompute";
 
 class BpropGenerator {
  public:
@@ -45,10 +48,11 @@ class BpropGenerator {
   void Init();
   FuncGraphPtr GenerateBpropGraph();
   FuncGraphPtr GenerateForwardGraph(const FuncGraphPtr &jit_forward_graph, bool do_renormalize);
-  void set_forward_output_abs(const abstract::AbstractBasePtr &forward_abs);
+  void SetForwardOutputAbs(const abstract::AbstractBasePtr &forward_abs, const FuncGraphPtr &bprop_graph);
+  void EraseUnusedReuseCNode(const FuncGraphPtr &bprop_fg);
 
  private:
-  void ReusePrimalCNode(const FuncGraphPtr &k_fg, const FuncGraphPtr &top_fg);
+  void ReusePrimalCNode(const FuncGraphPtr &k_fg, const FuncGraphPtr &top_fg, bool top_cell_do_recompute);
   void ReuseCustomBpropForwardOutput(const FuncGraphPtr &k_fg, const FuncGraphPtr &top_fg);
 
   FuncGraphPtr fprop_graph_;
@@ -58,15 +62,44 @@ class BpropGenerator {
   std::vector<ValuePtr> input_value_{};
   abstract::AbstractBasePtr out_abs_{nullptr};
   bool need_reuse_forward_node_{false};
+  size_t bprop_origin_param_size_{0};
   std::vector<FuncGraphPtr> fprop_sub_fgs_{};
+  AnfNodePtrList fprop_modified_params_{};
   AnfNodePtrList replace_nodes_{};
   abstract::AbstractBasePtrList replace_nodes_abs_{};
 };
 using BpropGeneratorPtr = std::shared_ptr<BpropGenerator>;
 
 FRONTEND_EXPORT std::pair<bool, FuncGraphPtr> GetBpropGraph(const pynative::GradParamPtr &grad_param);
-FRONTEND_EXPORT void CheckBpropGraphHasInvalidDout(const std::string &cache_key, const std::vector<bool> &need_grads);
 FRONTEND_EXPORT void ClearGradCache();
+std::pair<FuncGraphPtr, FuncGraphPtr> GetGradAndForwardGraph(const std::string &key);
+void StoreOriginGradGraph(const std::string &key, const FuncGraphPtr &fg);
+FuncGraphPtr GetOriginGradGraph(const std::string &key);
+bool HasOriginGradGraph(const std::string &key);
+size_t StoreFilteredGradGraph(const std::string &cache_key, size_t hash_key, const FuncGraphPtr &fg);
+FuncGraphPtr GetFilteredGradGraph(const std::string &cache_key, size_t hash_key);
+FRONTEND_EXPORT std::pair<FuncGraphPtr, VectorRef> FilterGraph(const VectorRef &args, const VectorRef &added_args,
+                                                               const FuncGraphPtr &func_graph,
+                                                               const std::string &cache_key,
+                                                               std::vector<pynative::autograd::Edge> *next_edges);
+FuncGraphPtr FilterGraphOutput(const bool is_filtered, const std::pair<VectorRef, VectorRef> arg_pair,
+                               const FuncGraphPtr &func_graph, const std::string &cache_key,
+                               std::vector<pynative::autograd::Edge> *next_edges);
+VectorRef FilterGraphInputOutput(bool is_filtered, const std::pair<VectorRef, VectorRef> arg_pair,
+                                 const FuncGraphPtr &func_graph, const std::string &cache_key,
+                                 std::vector<pynative::autograd::Edge> *next_edges);
+bool FilterGradOutput(const std::vector<bool> &need_grad, const FuncGraphPtr &func_graph, const VectorRef &args,
+                      std::vector<pynative::autograd::Edge> *next_edges);
+void FilterGradInput(const std::vector<bool> &need_filter, const FuncGraphPtr &func_graph, size_t add_args_size,
+                     size_t skip_filter_size);
+VectorRef RefreshAddedArgs(const VectorRef &added_args, const std::vector<bool> &need_filter, size_t add_args_size);
+void FilterForwardOutput(const std::vector<bool> &need_filter, const std::string &cache_key, size_t add_args_size);
+void UpdateNextEdge(std::vector<pynative::autograd::Edge> *next_edges, const FuncGraphPtr &func_graph,
+                    const VectorRef &args);
+std::pair<std::vector<bool>, int> CollectFilterMsg(const VectorRef &added_args, const FuncGraphPtr &func_graph);
+std::vector<bool> GetNeedGradIndexes(const VectorRef &args);
+FRONTEND_EXPORT std::pair<FuncGraphPtr, FuncGraphPtr> CacheFuncGraphBeforeOpt(const FuncGraphPtr &jit_grad_graph,
+                                                                              const FuncGraphPtr &jit_primal_graph);
 }  // namespace ad
 }  // namespace mindspore
 

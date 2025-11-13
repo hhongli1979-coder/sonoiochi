@@ -23,15 +23,16 @@ set(INSTALL_PLUGIN_DIR "${INSTALL_LIB_DIR}/plugin")
 # set package files
 install(
         TARGETS mindspore_core mindspore_ops mindspore_common mindspore_ms_backend mindspore_pyboost mindspore_pynative
-            mindspore_backend_manager mindspore_res_manager mindspore_frontend mindspore_profiler mindspore_memory_pool
-            mindspore_runtime_pipeline mindspore_dump mindspore_backend_common mindspore_extension
+            mindspore_backend_manager mindspore_hardware_abstract mindspore_frontend mindspore_profiler
+            mindspore_memory_pool mindspore_runtime_pipeline mindspore_dump mindspore_backend_common
+            mindspore_runtime_utils mindspore_cluster mindspore_tools mindspore_pynative_utils
         DESTINATION ${INSTALL_LIB_DIR}
         COMPONENT mindspore
 )
 
 if(ENABLE_CPU)
     install(
-        TARGETS mindspore_ops_host LIBRARY
+        TARGETS mindspore_ops_cpu LIBRARY
         DESTINATION ${INSTALL_PLUGIN_DIR}
         COMPONENT mindspore
         NAMELINK_SKIP
@@ -61,12 +62,6 @@ if(ENABLE_GPU)
         TARGETS mindspore_gpu
         DESTINATION ${INSTALL_PLUGIN_DIR}
         COMPONENT mindspore
-    )
-    install(
-        TARGETS mindspore_gpu_res_manager LIBRARY
-        DESTINATION ${INSTALL_PLUGIN_DIR}/gpu
-        COMPONENT mindspore
-        NAMELINK_SKIP
     )
 endif()
 
@@ -149,20 +144,6 @@ if(ENABLE_MINDDATA)
                 COMPONENT mindspore
         )
     endif()
-endif()
-
-# CPU mode
-if(ENABLE_CPU AND NOT WIN32)
-    install(
-            TARGETS ps_cache
-            DESTINATION ${INSTALL_LIB_DIR}
-            COMPONENT mindspore
-    )
-    install(
-            TARGETS mindspore_cpu_res_manager
-            DESTINATION ${INSTALL_PLUGIN_DIR}/cpu
-            COMPONENT mindspore
-)
 endif()
 
 if(ENABLE_CPU)

@@ -118,12 +118,14 @@ mindspore/lite/test/do_test/
 auto_generate/
 gen_file_lists.json
 mindspore/python/mindspore/ops/functional_overload.py
-mindspore/ccsrc/pynative/op_function/auto_generate/functional_map.cc
-mindspore/ccsrc/pybind_api/ir/tensor_register/auto_generate/tensor_py_gen.cc
-mindspore/ccsrc/pybind_api/ir/tensor_register/auto_generate/tensor_py_gen.h
+mindspore/ccsrc/pynative/forward/pyboost/auto_generate/functional_map.cc
+mindspore/ccsrc/pybind_api/ir/tensor/tensor_register/auto_generate/tensor_py_gen.cc
+mindspore/ccsrc/pybind_api/ir/tensor/tensor_register/auto_generate/tensor_py_gen.h
 mindspore/python/mindspore/common/_tensor_docs.py
 mindspore/python/mindspore/common/_tensor_cpp_method.py
-mindspore/ops/kernel/ascend/opapi/aclnn_auto_gen/
+mindspore/ops/kernel/ascend/aclnn/kernel_mod_impl/aclnn_auto_gen/
+mindspore/ops/kernel/ascend/aclnn/pyboost_impl/internal/functions/
+mindspore/ops/kernel/ascend/internal/pyboost/auto_gen/
 
 # ascendc compile
 mindspore/ops/kernel/ascend/ascendc/custom_ascendc_910
@@ -133,13 +135,10 @@ mindspore/ops/kernel/ascend/ascendc/prebuild/x86_64/custom_ascendc_ops
 custom_workspace
 
 # leftover internal kernel files after extraction
-mindspore/ccsrc/plugin/device/ascend/kernel/internal/prebuild/aarch64/*ms_kernels_internal
-mindspore/ccsrc/plugin/device/ascend/kernel/internal/prebuild/aarch64/*ms_kernels_dependency
-mindspore/ccsrc/plugin/device/ascend/kernel/internal/prebuild/x86_64/*ms_kernels_internal
-mindspore/ccsrc/plugin/device/ascend/kernel/internal/prebuild/x86_64/*ms_kernels_dependency
-
-# dump
-mindspore/ccsrc/backend/ge_backend/dump/hook_dynamic_loader.*
+mindspore/ops/kernel/ascend/internal/prebuild/aarch64/*ms_kernels_internal
+mindspore/ops/kernel/ascend/internal/prebuild/aarch64/*ms_kernels_dependency
+mindspore/ops/kernel/ascend/internal/prebuild/x86_64/*ms_kernels_internal
+mindspore/ops/kernel/ascend/internal/prebuild/x86_64/*ms_kernels_dependency
 
 # tools
 .cursorignore

@@ -25,12 +25,13 @@
 #include "ir/func_graph.h"
 #include "abstract/abstract_value.h"
 #include "abstract/abstract_function.h"
-#include "pipeline/jit/ps/parse/parse_base.h"
-#include "pipeline/jit/ps/parse/parse.h"
-#include "pipeline/jit/ps/parse/resolve.h"
-#include "pipeline/jit/ps/pipeline.h"
-#include "include/common/utils/python_adapter.h"
-#include "include/common/pybind_api/api_register.h"
+#include "frontend/jit/ps/parse/parse_base.h"
+#include "frontend/jit/ps/parse/parse.h"
+#include "frontend/jit/ps/parse/resolve.h"
+#include "frontend/jit/ps/pipeline.h"
+#include "include/utils/python_adapter.h"
+#include "include/utils/pybind_api/api_register.h"
+#include "ops_utils/op_constants.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 
@@ -163,6 +164,7 @@ AbstractBasePtrList GetOutAxesAbstractElements(const AbstractBasePtr &out_axes_a
     return out_axes_abstract_elements;
   }
   abstract::AbstractTuplePtr out_axes_abstract_tuple = dyn_cast<abstract::AbstractTuple>(out_axes_abstract);
+  MS_EXCEPTION_IF_NULL(out_axes_abstract_tuple);
   out_axes_abstract_elements = out_axes_abstract_tuple->elements();
   if (out_axes_abstract_elements.size() != inputs_abstract_elements_size) {
     MS_LOG(EXCEPTION) << "The length of out_axes and inputs do not match. ";

@@ -107,11 +107,11 @@ The auto generated operator pyboost code files are in path:
 
 1. 'mindspore/pyboost/auto_generate'.
 
-2. 'mindspore/ops/kernel/ascend/pyboost/auto_generate'.
+2. 'mindspore/ops/kernel/ascend/aclnn/pyboost_impl/auto_generate'.
 
 3. 'mindspore/ops/kernel/gpu/pyboost/auto_generate'.
 
 4. 'mindspore/ops/kernel/cpu/pyboost/auto_generate'.
 
-5. 'mindspore/ccsrc/pynative/op_function/auto_generate'.
+5. 'mindspore/ccsrc/pynative/forward/pyboost/auto_generate'.
 

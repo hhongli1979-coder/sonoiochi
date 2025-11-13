@@ -22,7 +22,7 @@
 #include <vector>
 #include <algorithm>
 
-#include "include/common/utils/parallel_context.h"
+#include "include/utils/parallel_context.h"
 #include "frontend/parallel/device_matrix.h"
 #include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/ops_info/operator_info.h"
@@ -59,6 +59,7 @@ Status SplitInfo::GetAttrs() {
   inputs_shape_ = Shapes{inputs_shape_[0]};  // Truncation for Strategy check.
 
   auto prim = GetCNodePrimitive(cnode_);
+  MS_EXCEPTION_IF_NULL(prim);
   if (prim->HasAttr(parallel::SKIP_REDISTRIBUTION)) {
     skip_redistribution_ = GetValue<bool>(prim->GetAttr(parallel::SKIP_REDISTRIBUTION));
   }
@@ -73,6 +74,7 @@ Status SplitVInfo::GetAttrs() {
   if (axis_iter != attrs_.end()) {
     MS_EXCEPTION_IF_NULL(axis_iter->second);
     if (axis_iter->second->isa<Int64Imm>()) {
+      MS_EXCEPTION_IF_NULL(axis_iter->second->cast<Int64ImmPtr>());
       axis = axis_iter->second->cast<Int64ImmPtr>()->value();
     } else {
       MS_LOG(ERROR) << name_ << ": The value of axis is not int";
@@ -94,6 +96,7 @@ Status SplitVInfo::GetAttrs() {
   axis_ = LongToSize(axis);
 
   auto prim = GetCNodePrimitive(cnode_);
+  MS_EXCEPTION_IF_NULL(prim);
   if (prim->HasAttr(parallel::SKIP_REDISTRIBUTION)) {
     skip_redistribution_ = GetValue<bool>(prim->GetAttr(parallel::SKIP_REDISTRIBUTION));
   }
@@ -122,6 +125,7 @@ Status SplitWithSizeInfo::GetAttrs() {
   inputs_shape_ = Shapes{inputs_shape_[0]};  // Truncation for Strategy check.
 
   auto prim = GetCNodePrimitive(cnode_);
+  MS_EXCEPTION_IF_NULL(prim);
   if (prim->HasAttr(parallel::SKIP_REDISTRIBUTION)) {
     skip_redistribution_ = GetValue<bool>(prim->GetAttr(parallel::SKIP_REDISTRIBUTION));
   }
@@ -150,6 +154,7 @@ Status SplitTensorInfo::GetAttrs() {
   inputs_shape_ = Shapes{inputs_shape_[0]};  // Truncation for Strategy check.
 
   auto prim = GetCNodePrimitive(cnode_);
+  MS_EXCEPTION_IF_NULL(prim);
   if (prim->HasAttr(parallel::SKIP_REDISTRIBUTION)) {
     skip_redistribution_ = GetValue<bool>(prim->GetAttr(parallel::SKIP_REDISTRIBUTION));
   }
@@ -230,9 +235,9 @@ void SplitWithSizeInfo::ReplaceNodeInputOrAttrs() {
   std::vector<int64_t> size_splits = GetValue<std::vector<int64_t>>(tuple);
   std::vector<int64_t> new_size_splits;
 
-  std::vector<Dimensions> stra = strategy_->GetInputDim();
+  auto stra = inputs_tensor_info_.front().InferStrategy();
   for (size_t i = 0; i < size_splits.size(); ++i) {
-    new_size_splits.push_back(size_splits[i] / stra[0][axis_]);
+    new_size_splits.push_back(size_splits[i] / stra[axis_]);
   }
 
   auto func_graph = cnode_->func_graph();

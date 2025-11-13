@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,12 +21,11 @@
 #include <string>
 
 #include "mindspore/ops/infer/ops_func_impl/matmul.h"
-#include "include/common/utils/utils.h"
-#include "common/common_utils.h"
+#include "include/utils/utils.h"
+#include "include/runtime/hardware_abstract/kernel_base/common_utils.h"
 #include "mkldnn/mkl_cpu_kernel.h"
 #include "oneapi/dnnl/dnnl.hpp"
 #include "oneapi/dnnl/dnnl_types.h"
-#include "ops/base_operator.h"
 #include "utils/log_adapter.h"
 #include "mindspore/ops/op_def/math_op_name.h"
 

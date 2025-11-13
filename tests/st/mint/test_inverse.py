@@ -17,7 +17,7 @@ import numpy as np
 import pytest
 import mindspore as ms
 from mindspore import mint, jit
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.mark_utils import arg_mark
 
 
@@ -45,7 +45,7 @@ def inverse_backward_func(x):
     return input_grad
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_inverse_std(mode):
     """
@@ -81,5 +81,7 @@ def test_inverse_dynamic_shape(mode):
     x1 = generate_random_input((3, 3), np.float32)
     x2 = generate_random_input((2, 4, 4), np.float32)
 
-    TEST_OP(inverse_forward_func, [[ms.Tensor(x1)], [ms.Tensor(x2)]], 'matrix_inverse_ext',
-            disable_input_check=True, disable_mode=['GRAPH_MODE'])
+    TEST_OP(inverse_forward_func, [[ms.Tensor(x1)], [ms.Tensor(x2)]],
+            disable_mode=['GRAPH_MODE_GE'],
+            disable_case=['ScalarTensor'],
+            case_config={'all_dim_zero': True})

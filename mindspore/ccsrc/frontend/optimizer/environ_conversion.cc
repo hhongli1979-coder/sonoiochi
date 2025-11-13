@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,10 +21,10 @@
 #include <utility>
 #include <unordered_map>
 
+#include "ir/tensor_new.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "abstract/abstract_function.h"
-#include "include/common/utils/utils.h"
-#include "utils/anf_utils.h"
+#include "include/utils/utils.h"
 #include "utils/symbolic.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_e.h"
@@ -102,6 +102,7 @@ void TransformNodeAbstractIfEnvType(const AnfNodePtr &node, const abstract::Abst
 
 TypeId GetValueType(const CNodePtr &cnode) {
   // (EnvironSet/EnvironGet, environ, key, value/default)
+  MS_EXCEPTION_IF_NULL(cnode);
   constexpr size_t environ_input_size = 4;
   if (cnode->size() != environ_input_size) {
     MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, cnode)
@@ -133,7 +134,7 @@ AnfNodePtr GetTransformedKeyNode(const AnfNodePtr &old_key_node, SymbolicKeyConv
     transformed_key = ++key_counter;
     (void)symbolic_key_map.emplace(std::make_pair(symbolic_key_inst, transformed_key));
   }
-  auto tensor_key = std::make_shared<mindspore::tensor::Tensor>(transformed_key);
+  auto tensor_key = tensor::from_scalar(transformed_key);
   auto transformed_key_node = NewValueNode(tensor_key);
   transformed_key_node->set_abstract(tensor_key->ToAbstract());
   return transformed_key_node;

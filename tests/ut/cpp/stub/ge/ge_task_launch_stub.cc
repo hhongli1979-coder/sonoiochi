@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include <vector>
-#include "plugin/res_manager/ascend/hccl_adapter/hccl_adapter.h"
+#include "plugin/ascend/res_manager/hccl_adapter/hccl_adapter.h"
 
 namespace mindspore {
 namespace hccl {
@@ -58,9 +58,6 @@ HcclResult HcclAdapter::HcclSend(void *, uint64_t, HcclDataType, uint32_t, aclrt
 HcclResult HcclAdapter::HcclRecv(void *, uint64_t, HcclDataType, uint32_t, aclrtStream, HcclComm) const {
   return HCCL_SUCCESS;
 }
-HcclResult HcclAdapter::HcclExecEnqueueOp(const ::HcomOperation &op_info, const HExecCallBack &callback) const {
-  return HCCL_SUCCESS;
-}
 HcclResult HcclAdapter::HcclAlltoAllV(void *, void *, hccl::HcclAllToAllVParams, HcclDataType, aclrtStream,
                                       HcclComm) const {
   return HCCL_SUCCESS;
@@ -75,5 +72,9 @@ bool HcclAdapter::UseHcclCM() const { return false; }
 bool HcclAdapter::IsSameServer(const std::vector<uint32_t> &rank_ids) const { return false; }
 
 std::string HcclAdapter::GetHcomGroup(const CNodePtr &) const { return ""; }
+
+HcclResult HcclAdapter::HcclCommWorkingDevNicSet(HcclComm comm, uint32_t *ranks, bool *use_backup, uint32_t nRanks) {
+  return HCCL_SUCCESS;
+}
 }  // namespace hccl
 }  // namespace mindspore

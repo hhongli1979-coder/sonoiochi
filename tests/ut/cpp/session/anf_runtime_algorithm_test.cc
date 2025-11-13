@@ -20,13 +20,14 @@
 #include "mindspore/ops/op_def/math_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "ir/param_info.h"
+#include "ir/tensor_new.h"
 #include "frontend/operator/ops.h"
 #include "include/backend/kernel_graph.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "mindspore/ccsrc/include/backend/kernel_info.h"
-#include "mindspore/ccsrc/plugin/res_manager/ascend/ascend_device_address/ascend_device_address.h"
-#include "include/common/utils/utils.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_info.h"
+#include "include/utils/utils.h"
+#include "include/utils/anfalgo.h"
+#include "utils/ms_context.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
@@ -41,7 +42,6 @@ constexpr auto kPatternConvolution = "Convolution";
 
 using device::KernelInfo;
 using KernelBuildInfoBuilder = kernel::KernelBuildInfo::KernelBuildInfoBuilder;
-using AscendDeviceAddress = device::ascend::AscendDeviceAddress;
 
 class AnfRuntimeAlgorithmTest : public UT::Common {
  public:
@@ -534,7 +534,7 @@ TEST_F(AnfRuntimeAlgorithmTest, GetOutputAddr) {
   auto d_kernel_info = dynamic_cast<KernelInfo *>(add->kernel_info());
   MS_EXCEPTION_IF_NULL(d_kernel_info);
   int *addr = nullptr;
-  auto device_address = std::make_shared<AscendDeviceAddress>(addr, 1);
+  auto device_address = std::make_shared<DeviceAddress>(addr, 1, kAscendDevice);
   d_kernel_info->SetOutputAddr(device_address, 0);
   EXPECT_EQ(AnfAlgo::GetOutputAddr(add, 0), device_address.get());
 }
@@ -549,7 +549,7 @@ TEST_F(AnfRuntimeAlgorithmTest, GetPrevNodeOutputAddr) {
   auto d_kernel_info = dynamic_cast<KernelInfo *>(pre_add->kernel_info());
   MS_EXCEPTION_IF_NULL(d_kernel_info);
   int *addr = nullptr;
-  auto device_address = std::make_shared<AscendDeviceAddress>(addr, 1);
+  auto device_address = std::make_shared<DeviceAddress>(addr, 1, kAscendDevice);
   d_kernel_info->SetOutputAddr(device_address, 0);
   std::vector<AnfNodePtr> inputs{NewValueNode(prim::kPrimAdd), pre_add};
   auto add = kernel_graph->NewCNode(inputs);
@@ -566,7 +566,7 @@ TEST_F(AnfRuntimeAlgorithmTest, SetOutputAddr) {
   inputs.push_back(NewValueNode(prim::kPrimAdd));
   auto add = kernel_graph->NewCNode(inputs);
   int *addr = nullptr;
-  auto device_address = std::make_shared<AscendDeviceAddress>(addr, 1);
+  auto device_address = std::make_shared<DeviceAddress>(addr, 1, kAscendDevice);
   EXPECT_THROW(AnfAlgo::SetOutputAddr(device_address, 0, nullptr), std::runtime_error);
   AnfAlgo::SetOutputAddr(device_address, 0, add);
   EXPECT_EQ(AnfAlgo::GetOutputAddr(add, 0), device_address.get());
@@ -582,7 +582,7 @@ TEST_F(AnfRuntimeAlgorithmTest, GetWorkspaceAddr) {
   auto d_kernel_info = dynamic_cast<KernelInfo *>(add->kernel_info());
   MS_EXCEPTION_IF_NULL(d_kernel_info);
   int *addr = nullptr;
-  auto device_address = std::make_shared<AscendDeviceAddress>(addr, 1);
+  auto device_address = std::make_shared<DeviceAddress>(addr, 1, kAscendDevice);
   d_kernel_info->SetWorkspaceAddr(device_address, 0);
   EXPECT_EQ(AnfAlgo::GetWorkspaceAddr(add, 0), device_address.get());
 }
@@ -593,7 +593,7 @@ TEST_F(AnfRuntimeAlgorithmTest, SetWorkspaceAddr) {
   inputs.push_back(NewValueNode(prim::kPrimAdd));
   auto add = kernel_graph->NewCNode(inputs);
   int *addr = nullptr;
-  auto device_address = std::make_shared<AscendDeviceAddress>(addr, 1);
+  auto device_address = std::make_shared<DeviceAddress>(addr, 1, kAscendDevice);
   EXPECT_THROW(AnfAlgo::SetWorkspaceAddr(device_address, 0, nullptr), std::runtime_error);
   AnfAlgo::SetWorkspaceAddr(device_address, 0, add);
   EXPECT_EQ(AnfAlgo::GetWorkspaceAddr(add, 0), device_address.get());
@@ -784,7 +784,7 @@ TEST_F(AnfRuntimeAlgorithmTest, IsParameterWeight) {
   auto kernel_graph = std::make_shared<KernelGraph>();
   auto parameter_node = kernel_graph->add_parameter();
   MS_EXCEPTION_IF_NULL(parameter_node);
-  auto param_value_new = std::make_shared<tensor::Tensor>(int64_t(0), kInt32);
+  auto param_value_new = tensor::from_scalar(int64_t(0), kInt32);
   parameter_node->set_default_param(param_value_new);
   EXPECT_TRUE(common::AnfAlgo::IsParameterWeight(parameter_node));
   EXPECT_THROW(common::AnfAlgo::IsParameterWeight(nullptr), std::runtime_error);

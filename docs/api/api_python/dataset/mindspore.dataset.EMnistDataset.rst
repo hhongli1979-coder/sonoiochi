@@ -36,7 +36,7 @@ mindspore.dataset.EMnistDataset
     .. include:: mindspore.dataset.sampler.rst
 
     **关于EMNIST数据集：**
-    
+
     EMNIST数据集由一组手写字符数字组成，源自NIST特别版数据库19，并转换为与MNIST数据集直接匹配的28x28像素图像格式和数据集结构。
     有关数据集内容和转换过程的更多信息可在 https://arxiv.org/abs/1702.05373v1 上查阅。
 
@@ -66,14 +66,13 @@ mindspore.dataset.EMnistDataset
 
     .. code-block::
 
-        @article{cohen_afshar_tapson_schaik_2017,
+        @inproceedings{cohen2017emnist,
         title        = {EMNIST: Extending MNIST to handwritten letters},
-        DOI          = {10.1109/ijcnn.2017.7966217},
-        journal      = {2017 International Joint Conference on Neural Networks (IJCNN)},
-        author       = {Cohen, Gregory and Afshar, Saeed and Tapson, Jonathan and Schaik, Andre Van},
+        author       = {Cohen, Gregory and Afshar, Saeed and Tapson, Jonathan and Van Schaik, Andre},
+        booktitle    = {2017 international joint conference on neural networks (IJCNN)},
+        pages        = {2921--2926},
         year         = {2017},
-        howpublished = {https://www.westernsydney.edu.au/icns/reproducible_research/
-                        publication_support_materials/emnist}
+        organization = {IEEE}
         }
 
 

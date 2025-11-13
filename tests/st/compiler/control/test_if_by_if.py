@@ -1,5 +1,19 @@
+# Copyright 2025 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
 import numpy as np
-from tests.st.compiler.control.cases_register import case_register
+from tests.mark_utils import arg_mark
 import mindspore.context as context
 from mindspore import Tensor, jit
 from mindspore.common.parameter import Parameter
@@ -9,10 +23,10 @@ import mindspore.ops.operations as P
 import mindspore.ops.functional as F
 
 context.set_context(mode=context.GRAPH_MODE)
+context.set_context(jit_config={"jit_level": "O0"})
 
 
-@case_register.level1
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_if_by_if_basic():
     """
     Feature: Control flow
@@ -78,8 +92,7 @@ def grad_func(net, x, y):
     return F.grad(net, grad_position=(0, 1))(x, y)
 
 
-@case_register.level0
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_branch_same_shape():
     """
     Feature: control flow function.
@@ -115,8 +128,7 @@ def test_branch_same_shape():
     print(fgrad)
 
 
-@case_register.level0
-@case_register.target_ascend
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_parallel_if_add_by_zero():
     """
     Feature: AddByZero optimization in parallel if.
@@ -143,3 +155,34 @@ def test_parallel_if_add_by_zero():
     net = Net()
     out = net(x)
     assert np.allclose(out.asnumpy(), np.array(1, np.float32))
+
+
+@arg_mark(plat_marks=['cpu_linux',], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+def test_control_flow_tensor_bool():
+    """
+    Feature: Control Flow
+    Description: Test for-if in while.
+    Expectation: No exception.
+    """
+    class Net(Cell):
+        def __init__(self):
+            super().__init__()
+            self.a = Tensor([True], dtype.bool)
+            self.b = Tensor([False], dtype.bool)
+
+        @jit
+        def construct(self, x):
+            out = x
+            if self.a:
+                out = out * x
+            while self.b:
+                out = out + x
+            if self.a and self.b:
+                out = 2 * out
+            elif self.a or self.b:
+                out = out - x
+            return out
+
+    x = Tensor([2], dtype.int32)
+    out = Net()(x)
+    assert out == 2

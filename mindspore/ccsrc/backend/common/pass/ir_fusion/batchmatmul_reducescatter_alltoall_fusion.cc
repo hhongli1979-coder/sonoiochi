@@ -21,9 +21,8 @@
 #include <functional>
 #include <vector>
 #include "base/base.h"
-#include "backend/common/pass/common/gllo_utils.h"
 #include "backend/common/pass/ir_fusion/mc2_fusion.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "op_def/math_ops.h"
@@ -90,7 +89,9 @@ bool EnableLccl() {
   } else {
     static bool enable_lccl = common::GetEnv("MS_ENABLE_LCCL") == "on";
     if (enable_lccl) {
-      return true;
+      MS_LOG(EXCEPTION)
+        << "Currently, the LCCL communication library is only supported in the inference boost scenario. "
+           "Please remove the environment variable MS_ENABLE_LCCL=on.";
     }
     return false;
   }
@@ -294,7 +295,7 @@ CNodePtr BatchMatMulReduceScatterAllToAllFusion::PreProcessAndCreateBatchMatMulR
   MS_EXCEPTION_IF_NULL(alltoall_prim);
   auto reducescatter_prim = GetCNodePrimitive(reducescatter_cnode_);
   MS_EXCEPTION_IF_NULL(reducescatter_prim);
-  tp_world_size_ = GetValue<int64_t>(GetCNodePrimitive(reducescatter_cnode_)->GetAttr(kAttrRankSize));
+  tp_world_size_ = GetValue<int64_t>(reducescatter_prim->GetAttr(kAttrRankSize));
   if (tp_world_size_ != kSplitTwo && tp_world_size_ != kSplitFour && tp_world_size_ != kSplitEight &&
       tp_world_size_ != kSplitSixteen) {
     return nullptr;

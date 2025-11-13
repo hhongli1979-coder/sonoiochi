@@ -19,7 +19,7 @@ from mindspore import ops, Tensor
 from mindspore.mint import squeeze
 from tests.st.utils import test_utils
 from tests.mark_utils import arg_mark
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
 
 
 def generate_random_input(shape, dtype):
@@ -40,7 +40,7 @@ def squeeze_vmap_func(x, dim):
     return ops.vmap(squeeze_forward_func, in_axes=(0, None), out_axes=0)(x, dim)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @test_utils.run_test_with_On
 def test_ops_squeeze_normal(context_mode):
@@ -102,5 +102,6 @@ def test_ops_squeeze_dynamic_shape():
     dim1 = 0
     x2 = generate_random_input((4, 1, 5), np.float32)
     dim2 = 1
-    TEST_OP(squeeze_forward_func, [[ms.Tensor(x1), dim1], [ms.Tensor(x2), dim2]]
-            , 'squeeze', disable_mode=["GRAPH_MODE"])
+    TEST_OP(squeeze_forward_func, [[ms.Tensor(x1), dim1], [ms.Tensor(x2), dim2]],
+            disable_mode=["GRAPH_MODE_GE"],
+            disable_case=['ScalarTensor'])

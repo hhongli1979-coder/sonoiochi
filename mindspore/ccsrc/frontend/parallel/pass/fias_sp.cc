@@ -27,22 +27,21 @@
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "infer/make_tuple.h"
-#include "utils/anf_utils.h"
 #include "ir/tensor.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
-#include "include/common/debug/anf_ir_dump.h"
-#include "include/common/utils/utils.h"
-#include "include/common/utils/anfalgo.h"
-#include "include/common/utils/parallel_context.h"
-#include "include/common/utils/comm_manager.h"
+#include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
+#include "include/utils/utils.h"
+#include "include/utils/anfalgo.h"
+#include "include/utils/parallel_context.h"
+#include "include/utils/comm_manager.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/ops_info/operator_info.h"
 #include "frontend/parallel/tensor_layout/tensor_info.h"
 #include "frontend/parallel/device_matrix.h"
-#include "pipeline/jit/ps/action.h"
+#include "frontend/jit/ps/action.h"
 #include "mindspore/ccsrc/include/backend/optimizer/helper.h"
 #include "mindspore/ccsrc/frontend/parallel/graph_util/generate_graph.h"
 #include "mindspore/ops/op_def/op_enum.h"
@@ -114,7 +113,9 @@ CNodePtr NewConcatNode(const AnfNodePtr &input_node, size_t concat_dim) {
   MS_EXCEPTION_IF_NULL(input_node);
   std::vector<AnfNodePtr> concat_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimConcat->name())),
                                            input_node, NewValueNode(MakeValue(static_cast<int64_t>(concat_dim)))};
-  auto concat = input_node->func_graph()->NewCNode(concat_inputs);
+  auto func_graph = input_node->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  auto concat = func_graph->NewCNode(concat_inputs);
   MS_EXCEPTION_IF_NULL(concat);
   concat->set_scope(input_node->scope());
   return concat;
@@ -140,7 +141,9 @@ CNodePtr NewSplitNode(const AnfNodePtr &input_node, size_t split_dim, size_t spl
   std::vector<AnfNodePtr> split_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimSplit->name())),
                                           input_node, NewValueNode<int64_t>(split_dim),
                                           NewValueNode<int64_t>(split_num)};
-  auto split = input_node->func_graph()->NewCNode(split_inputs);
+  auto func_graph = input_node->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  auto split = func_graph->NewCNode(split_inputs);
   MS_EXCEPTION_IF_NULL(split);
   split->set_scope(input_node->scope());
   return split;
@@ -150,6 +153,7 @@ CNodePtr NewTupleGetItemNode(const AnfNodePtr &input_node, size_t output_index) 
   MS_EXCEPTION_IF_NULL(input_node);
   auto idx = NewValueNode(SizeToLong(output_index));
   MS_EXCEPTION_IF_NULL(idx);
+  MS_EXCEPTION_IF_NULL(input_node->func_graph());
   auto getitem = input_node->func_graph()->NewCNode({NewValueNode(prim::kPrimTupleGetItem), input_node, idx});
   MS_EXCEPTION_IF_NULL(getitem);
   getitem->set_scope(input_node->scope());
@@ -301,8 +305,11 @@ int64_t GetUDMaskIndex(int index, int64_t pos, int64_t split_num) {
 
 void GetLayoutInfo(const CNodePtr &fa_score_node, Shape *q_shape, Shape *kv_shape, int64_t *fa_b, int64_t *fa_s1,
                    int64_t *fa_h1, int64_t *fa_s2, int64_t *fa_n1, int64_t *input_layout) {
+  MS_EXCEPTION_IF_NULL(fa_score_node);
   std::shared_ptr<OperatorInfo> operator_info = fa_score_node->user_data<parallel::OperatorInfo>();
+  MS_EXCEPTION_IF_NULL(operator_info);
   auto fias_info_ptr = std::dynamic_pointer_cast<FusedInferAttentionScoreInfo>(operator_info);
+  MS_EXCEPTION_IF_NULL(fias_info_ptr);
   *input_layout = fias_info_ptr->input_layout();
   *q_shape = operator_info->inputs_tensor_info_new()[kIndex0]->GetValue().tensor_layout().base_slice_shape().array();
   *kv_shape = operator_info->inputs_tensor_info_new()[kIndex1]
@@ -311,10 +318,12 @@ void GetLayoutInfo(const CNodePtr &fa_score_node, Shape *q_shape, Shape *kv_shap
                 .tensor_layout()
                 .base_slice_shape()
                 .array();
-  *fa_n1 = GetValue<int64_t>(
-    fa_score_node->input(ops::FusedInferAttentionScoreInputIndex::kFusedInferAttentionScoreInputNumHeadsIndex + 1)
-      ->cast<ValueNodePtr>()
-      ->value());
+  auto fa_input =
+    fa_score_node->input(ops::FusedInferAttentionScoreInputIndex::kFusedInferAttentionScoreInputNumHeadsIndex + 1);
+  MS_EXCEPTION_IF_NULL(fa_input);
+  auto fa_input_node = fa_input->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(fa_input_node);
+  *fa_n1 = GetValue<int64_t>(fa_input_node->value());
   if (*input_layout == FASInputLayoutMode::BSH) {
     *fa_b = (*q_shape)[kIndex0];
     *fa_s1 = (*q_shape)[kIndex1];

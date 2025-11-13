@@ -18,13 +18,11 @@
 #include "mindspore/ops/op_def/arithmetic_ops.h"
 #include "ir/anf.h"
 #include "ir/tensor.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
 #include "common/py_func_graph_fetcher.h"
-#include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/optimizer/optimizer.h"
 #include "include/backend/optimizer/pass_manager.h"
-#include "include/common/utils/utils.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/utils.h"
 #include "kernel/kernel_build_info.h"
 
 #define private public

@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 # pylint: disable=unused-variable
+"""Tests for mint.empty: size/dtype/device, pin_memory behavior, and dynamic shape."""
 
 import pytest
 import numpy as np
@@ -20,16 +21,16 @@ import mindspore as ms
 from mindspore.common import dtype as mstype
 from mindspore import mint
 from tests.mark_utils import arg_mark
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
 
 
 class Net(ms.nn.Cell):
-    def construct(self, *size, dtype=None, device=None):
-        return mint.empty(*size, dtype=dtype, device=device)
+    def construct(self, *size, dtype=None, device=None, pin_memory=False):
+        return mint.empty(*size, dtype=dtype, device=device, pin_memory=pin_memory)
 
 
-@arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level0',
+@arg_mark(plat_marks=['platform_ascend', 'cpu_linux'],
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
@@ -152,5 +153,73 @@ def test_empty_dynamic_shape():
     Description: call ops.extend.empty with valid input and index.
     Expectation: return the correct value.
     """
-    TEST_OP(empty_forward_func_dyn_test, [[(2, 3)], [(3, 4, 5)]], '', disable_yaml_check=True,
-            disable_grad=True, disable_mode=['GRAPH_MODE'])
+    TEST_OP(empty_forward_func_dyn_test,
+            [[(2, 3)], [(3, 4, 5)]],
+            disable_mode=['GRAPH_MODE_GE'],
+            disable_case=['ScalarTensor'])
+
+@arg_mark(plat_marks=['platform_ascend'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='unessential')
+@pytest.mark.parametrize('pin_memory', [None, True, False])
+def test_empty_pin_memory(pin_memory):
+    """
+    Feature: Test empty with pin_memory parameter.
+    Description: call mint.empty with valid input.
+    Expectation: return the correct value.
+    """
+    ms.context.set_context(mode=ms.PYNATIVE_MODE)
+    input_size = (1, 2, 3)
+    dtype = mstype.float32
+
+    net = Net()
+    if pin_memory is None:
+        y = net(input_size, dtype=dtype, device="CPU")
+    else:
+        y = net(input_size, dtype=dtype, device="CPU", pin_memory=pin_memory)
+    if pin_memory is None:
+        assert not y.is_pinned()
+    elif pin_memory:
+        assert y.is_pinned()
+    else:
+        assert not y.is_pinned()
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level1',
+          card_mark='onecard',
+          essential_mark='unessential')
+def test_empty_cpu_kbk_pin_memory_true_raises():
+    """
+    Feature: empty with pin_memory=True in GRAPH O0 mode on CPU device.
+    Description: In GRAPH O0 mode, CPU backend should raise when pin_memory=True.
+    Expectation: Raise RuntimeError with proper message.
+    """
+    np.random.seed(0)
+    ms.context.set_context(mode=ms.GRAPH_MODE, jit_level="O0")
+    input_size = tuple(np.random.randint(1, 4, size=3).tolist())
+    net = Net()
+
+    with pytest.raises(RuntimeError, match="pin_memory"):
+        _ = net(input_size, dtype=mstype.float32, pin_memory=True)
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_empty_cpu_kbk_pin_memory_false_ok():
+    """
+    Feature: empty with pin_memory=False in GRAPH O0 mode on CPU device.
+    Description: In GRAPH O0 mode, CPU backend should work when pin_memory=False.
+    Expectation: Run success and output has expected shape/dtype and not pinned.
+    """
+    np.random.seed(1)
+    ms.context.set_context(mode=ms.GRAPH_MODE, jit_level="O0")
+    dims = np.random.randint(1, 4, size=3).tolist()
+    input_size = tuple(dims)
+    dtype = mstype.float32
+    net = Net()
+    y = net(input_size, dtype=dtype, pin_memory=False)
+    assert np.allclose(y.shape, input_size)
+    np.testing.assert_equal(y.dtype, dtype)
+    assert not y.is_pinned()

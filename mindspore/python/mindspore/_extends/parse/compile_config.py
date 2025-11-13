@@ -306,15 +306,6 @@ Value Range:
 DEBUG_LEVEL = ''
 
 """
-Name: PYNATIVE_JIT_GRAD_MODE
-Function: Which method used for grad jit in pynative mode
-Value Range:
-    1: Replace ValueNode
-    Default: Parametrization
-"""
-PYNATIVE_JIT_GRAD_MODE = ''
-
-"""
 Name: PIJIT_SUBGRAPH_BREAK_OPTIMIZE
 Function: Whether to enable subgraph break optimization in PIJit.
 Value Range:
@@ -351,17 +342,6 @@ Value Range:
 CHECK_PASS_NODE_SCOPE = ''
 
 """
-Name: CHECK_INVALID_VIEW_INPLACE_DOUT_LEVEL
-Function: The level of check invalid dout under view+inplace scene
-Value Range:
-    1: Only check scenario 1
-    2: Only check scenario 2
-    Default(""): Check all invalid dout for view inplace scene
-    Others: No invalid dout check for view inplace scene
-"""
-CHECK_INVALID_VIEW_INPLACE_DOUT_LEVEL = ''
-
-"""
 Name: JIT_ENABLE_AUGASSIGN_INPLACE
 Function: Whether enable augassign inplace.
 Value Range:
@@ -370,6 +350,16 @@ Value Range:
     Default: Disable
 """
 JIT_ENABLE_AUGASSIGN_INPLACE = '0'
+
+"""
+Name: GRAD_JIT_FILTER
+Function: Whether to filter grad jit graph.
+Value Range:
+    1: Enable filter grad jit output
+    2: Enable filter grad jit input and output. May cause error when input gradient information changed.
+    Default: Disable.
+"""
+GRAD_JIT_FILTER = '1'
 
 __all__ = [
     "COMPILE_PROFILE",
@@ -404,11 +394,10 @@ __all__ = [
     "CHECK_BPROP",
     "GRAD_FOR_SCALAR",
     "DEBUG_LEVEL",
-    "PYNATIVE_JIT_GRAD_MODE",
     "PIJIT_SUBGRAPH_BREAK_OPTIMIZE",
     "ENABLE_ELIMINATE_UNUSED_PARAMS",
     "PUT_ALL_CNODE_INTO_ORDER_LIST",
     "CHECK_PASS_NODE_SCOPE",
-    "CHECK_INVALID_VIEW_INPLACE_DOUT_LEVEL",
-    "JIT_ENABLE_AUGASSIGN_INPLACE"
+    "JIT_ENABLE_AUGASSIGN_INPLACE",
+    "GRAD_JIT_FILTER"
 ]

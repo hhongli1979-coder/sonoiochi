@@ -16,7 +16,7 @@
 import numpy as np
 import pytest
 from tests.mark_utils import arg_mark
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.st.utils import test_utils
 
 import mindspore as ms
@@ -37,7 +37,7 @@ def logaddexp2_forward_func(x, other):
     return x.logaddexp2(other)
 
 @arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='unessential')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
@@ -70,5 +70,5 @@ def test_tensor_logaddexp2_dynamic():
     ms_data2 = ms.Tensor(generate_random_input((4, 3, 6), np.float32))
     ms_data3 = ms.Tensor(generate_random_input((5, 2, 7, 3), np.float32))
     ms_data4 = ms.Tensor(generate_random_input((5, 2, 7, 3), np.float32))
-    TEST_OP(logaddexp2_forward_func, [[ms_data1, ms_data2], [ms_data3, ms_data4]], 'logaddexp2',
-            disable_yaml_check=True, disable_mode=["GRAPH_MODE"])
+    TEST_OP(logaddexp2_forward_func, [[ms_data1, ms_data2], [ms_data3, ms_data4]],
+            disable_mode=["GRAPH_MODE_GE"], disable_case=['Deterministic'], case_config={'all_dim_zero': True})

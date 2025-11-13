@@ -13,11 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "minddata/dataset/util/task_manager.h"
+
 #include <algorithm>
 #include <functional>
 #include <set>
-#include "./securec.h"
-#include "minddata/dataset/util/task_manager.h"
+#include "include/securec.h"
 #include "utils/ms_utils.h"
 
 namespace mindspore {

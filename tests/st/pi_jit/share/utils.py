@@ -3,7 +3,7 @@ import types
 from mindspore import Tensor
 from mindspore import dtype as mstype
 from mindspore import ops
-from mindspore._c_expression import get_code_extra
+from mindspore._c_expression import get_code_extra, clear_jit_compile_results
 from mindspore.common._pijit_context import PIJitCaptureContext
 
 
@@ -191,8 +191,25 @@ def assert_graph_compile_status(func, break_count=None, call_count=None, compile
     assert has_graph(jcr)
 
 
+def reset_func(func):
+    inner_func = getattr(func, "__wrapped__", func)
+    assert clear_jit_compile_results(inner_func)
+
+
 def pi_jit_with_config(function=None, jit_config=None, *, fullgraph=False):
     wrap_func = PIJitCaptureContext(jit_config=jit_config, fullgraph=fullgraph)
     if function is not None:
         return wrap_func(function)
     return wrap_func
+
+
+def allclose_nparray_recursive(data_expected, data_me, rtol, atol, equal_nan=True):
+    if isinstance(data_me, onp.ndarray):
+        allclose_nparray(data_expected, data_me, rtol, atol, equal_nan=equal_nan)
+    elif isinstance(data_me, tuple):
+        allclose_nparray_recursive(data_expected[0], data_me[0], rtol, atol, equal_nan=equal_nan)
+        if len(data_me) > 1:
+            allclose_nparray_recursive(data_expected[1:], data_me[1:],
+                                       rtol, atol, equal_nan=equal_nan)
+    else:
+        assert False, 'unsupported data type'

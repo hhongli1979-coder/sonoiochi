@@ -6,7 +6,8 @@ mindspore.mint.distributed.new_group
     创建用户自定义的通信组实例。
 
     .. note::
-        `new_group` 方法应该在 :func:`mindspore.mint.distributed.init_process_group` 方法之后使用。
+        - `new_group` 方法应该在 :func:`mindspore.mint.distributed.init_process_group` 方法之后使用。
+        - 当前仅支持PyNative模式，不支持Graph模式。
 
     参数：
         - **ranks** (list[int], 可选) - 设备编号列表。如果为 ``None`` ，创建全局通信组。默认值为 ``None`` 。
@@ -21,6 +22,11 @@ mindspore.mint.distributed.new_group
             GroupOptions {
                 hccl_config(dict)
             }
+            
+          `hccl_config` 当前仅支持 "hccl_buffer_size" 和 "hccl_comm" 两个参数。
+
+          - **hccl_buffer_size** (uint32)：指定HCCL通信缓冲区的大小。
+          - **hccl_comm** (int64)：指定已存在的HcclComm指针。如果设置了 "hccl_comm"，则 "hccl_buffer_size" 无效。
 
         - **use_local_synchronization** (bool, 无效参数) - 当前为预留参数。
         - **group_desc** (str, 无效参数) - 当前为预留参数。

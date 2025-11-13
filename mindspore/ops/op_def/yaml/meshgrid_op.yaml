@@ -12,12 +12,9 @@ meshgrid:
     returns:
         outputs:
             dtype: tuple[tensor]
-    view: True
     function:
         disable: True
+    view: True
+    bprop_expander: False
     dispatch:
         enable: True
-        Ascend: MeshgridAscend
-        CPU: MeshgridCPU
-        GPU: MeshgridGPU
-

@@ -54,11 +54,16 @@ void StrategyCheckpointInfo::set_out_tensor_layout_newshape_map(
 
 void StrategyCheckpointInfo::FromJson(const nlohmann::json &stra_ckpt_info_j) {
   current_stage_ = stra_ckpt_info_j.at("current_stage").get<int64_t>();
-  for (const auto &stra_j : stra_ckpt_info_j.at("parallel_strategy_item").items()) {
-    auto node_name = stra_j.key();
-    auto stage = stra_j.value().at("stage").get<int64_t>();
-    auto stra = stra_j.value().at("parallel_strategy").get<std::vector<std::vector<int64_t>>>();
-    strategy_map_[node_name] = std::make_shared<Strategy>(stage, stra);
+  if (stra_ckpt_info_j.count("parallel_strategy_item") > 0) {
+    for (const auto &stra_j : stra_ckpt_info_j.at("parallel_strategy_item").items()) {
+      auto node_name = stra_j.key();
+      auto stage = stra_j.value().at("stage").get<int64_t>();
+      auto stra = stra_j.value().at("parallel_strategy").get<std::vector<std::vector<int64_t>>>();
+      strategy_map_[node_name] = std::make_shared<Strategy>(stage, stra);
+    }
+  }
+  if (stra_ckpt_info_j.count("parallel_layout_item") == 0) {
+    return;
   }
   for (const auto &layout_j : stra_ckpt_info_j.at("parallel_layout_item").items()) {
     auto parameter_name = layout_j.key();
@@ -144,50 +149,43 @@ nlohmann::json StrategyCheckpointInfo::to_json() const {
   for (const auto &stra_pair : strategy_map_) {
     auto node_name = stra_pair.first;
     auto node_stra = stra_pair.second;
-    nlohmann::json stra_j;
-    stra_j = to_json_strategy_item(node_stra);
+    nlohmann::json stra_j = to_json_strategy_item(node_stra);
     stra_ckpt_info_j["parallel_strategy_item"][node_name] = stra_j;
   }
   for (const auto &stra_pair : out_strategy_map_) {
     auto node_name = stra_pair.first;
     auto node_stra = stra_pair.second;
-    nlohmann::json stra_j;
-    stra_j = to_json_strategy_item(node_stra);
+    nlohmann::json stra_j = to_json_strategy_item(node_stra);
     stra_ckpt_info_j["parallel_out_strategy_item"][node_name] = stra_j;
   }
   for (const auto &layout_pair : tensor_info_map_) {
     auto parameter_name = layout_pair.first;
     auto layout = layout_pair.second;
-    nlohmann::json layout_j;
-    layout_j = to_json_tensorinfo_item(parameter_name, layout);
+    nlohmann::json layout_j = to_json_tensorinfo_item(parameter_name, layout);
     stra_ckpt_info_j["parallel_layout_item"][parameter_name] = layout_j;
   }
   for (const auto &layout_pair : tensor_layout_map_) {
     auto node_name = layout_pair.first;
     auto layout_value_tuple = layout_pair.second;
-    nlohmann::json layout_j;
-    layout_j = to_json_layout_value_tuple_item(node_name, layout_value_tuple);
+    nlohmann::json layout_j = to_json_layout_value_tuple_item(node_name, layout_value_tuple);
     stra_ckpt_info_j["parallel_layout_value_item"][node_name] = layout_j;
   }
   for (const auto &layout_pair : out_tensor_layout_map_) {
     auto node_name = layout_pair.first;
     auto layout_value_tuple = layout_pair.second;
-    nlohmann::json layout_j;
-    layout_j = to_json_layout_value_tuple_item(node_name, layout_value_tuple);
+    nlohmann::json layout_j = to_json_layout_value_tuple_item(node_name, layout_value_tuple);
     stra_ckpt_info_j["parallel_out_layout_value_item"][node_name] = layout_j;
   }
   for (const auto &layout_pair : tensor_layout_newshape_map_) {
     auto node_name = layout_pair.first;
     auto layout_value_tuple = layout_pair.second;
-    nlohmann::json layout_j;
-    layout_j = to_json_layout_value_tuple_item(node_name, layout_value_tuple);
+    nlohmann::json layout_j = to_json_layout_value_tuple_item(node_name, layout_value_tuple);
     stra_ckpt_info_j["parallel_newshape_layout_value_item"][node_name] = layout_j;
   }
   for (const auto &layout_pair : out_tensor_layout_newshape_map_) {
     auto node_name = layout_pair.first;
     auto layout_value_tuple = layout_pair.second;
-    nlohmann::json layout_j;
-    layout_j = to_json_layout_value_tuple_item(node_name, layout_value_tuple);
+    nlohmann::json layout_j = to_json_layout_value_tuple_item(node_name, layout_value_tuple);
     stra_ckpt_info_j["parallel_out_newshape_layout_value_item"][node_name] = layout_j;
   }
   return stra_ckpt_info_j;
@@ -261,18 +259,30 @@ straspb::ParallelStrategyMap StrategyCheckpointInfo::to_protobuf() const {
       for (auto dev_dim : tensor_layout->device_arrangement_origin().array()) {
         dev_matrix->add_dim(UlongToUint(LongToUlong(dev_dim)));
       }
-      // tensor_map_before is not empty, the param is in layout process
-      for (auto tensor_map_vec : tensor_layout->tensor_map_before()) {
+
+      const auto &tensor_map_before = tensor_layout->tensor_map_before();
+      if (std::all_of(tensor_map_before.begin(), tensor_map_before.end(),
+                      [](const auto &tensor_map_vec) { return tensor_map_vec.size() == kSizeOne; })) {
+        // If all dimensions are mapped to at most one device dimension, a 1-D TensorMap can be used to represent it.
         straspb::TensorMap *tensor_map = parallel_layouts->add_tensor_map();
         MS_EXCEPTION_IF_NULL(tensor_map);
-        for (auto map_dim : tensor_map_vec) {
-          tensor_map->add_dim(LongToInt(map_dim));
+        for (const auto &tensor_map_vec : tensor_map_before) {
+          tensor_map->add_dim(LongToInt(tensor_map_vec.at(kIndex0)));
         }
-      }
-      // if tensor_map_before size is 1, insert an empty tensor map
-      if (tensor_layout->tensor_map_before().size() == 1) {
-        straspb::TensorMap *tensor_map = parallel_layouts->add_tensor_map();
-        MS_EXCEPTION_IF_NULL(tensor_map);
+      } else {
+        // tensor_map_before is not empty, the param is in layout process
+        for (const auto &tensor_map_vec : tensor_map_before) {
+          straspb::TensorMap *tensor_map = parallel_layouts->add_tensor_map();
+          MS_EXCEPTION_IF_NULL(tensor_map);
+          for (auto map_dim : tensor_map_vec) {
+            tensor_map->add_dim(LongToInt(map_dim));
+          }
+        }
+        // if tensor_map_before size is 1, insert an empty tensor map
+        if (tensor_map_before.size() == 1) {
+          straspb::TensorMap *tensor_map = parallel_layouts->add_tensor_map();
+          MS_EXCEPTION_IF_NULL(tensor_map);
+        }
       }
     }
     straspb::ParamSplitShape *param_split_shape = parallel_layouts->add_param_split_shape();

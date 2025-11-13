@@ -24,9 +24,9 @@
 #include <map>
 #include <memory>
 #include <utility>
-#include "common/kernel.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel.h"
 #include "kernel/gpu/gpu_kernel_mod.h"
-#include "common/common_utils.h"
+#include "include/runtime/hardware_abstract/kernel_base/common_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -58,7 +58,7 @@ class GpuInfo {
   }
 
   int64_t GetMemoryLimitInScope(int scope_idx) {
-    if (scope_idx > MEM_SCOPE_BULK) {
+    if (scope_idx >= MEM_SCOPE_BULK) {
       MS_EXCEPTION(RuntimeError) << "scope_idx should be less than " << MEM_SCOPE_BULK << ", but got " << scope_idx
                                  << "\n";
       return 0;

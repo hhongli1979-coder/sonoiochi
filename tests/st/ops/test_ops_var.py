@@ -17,8 +17,8 @@ import numpy as np
 import mindspore as ms
 from mindspore import mint
 from tests.st.utils import test_utils
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
-from tests.st.ops.ops_binary_cases import ops_binary_cases, OpsBinaryCase
+from tests.st.ops.test_tools.test_op import TEST_OP
+from tests.st.ops.test_tools.ops_binary_cases import ops_binary_cases, OpsBinaryCase
 from tests.mark_utils import arg_mark
 
 def generate_random_input(shape, dtype):
@@ -39,7 +39,7 @@ def var_backward_func(input_x, dim=None, correction=1, keepdim=False):
     return input_grad
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_ops_var_normal(mode):
     """
@@ -158,7 +158,6 @@ def test_ops_var_dynamic():
     TEST_OP(
         var_forward_func,
         [[ms.Tensor(input1), 0, 1, False], [ms.Tensor(input2), 1, 3, True]],
-        'var',
-        disable_input_check=True,
-        disable_mode=["GRAPH_MODE"],
+        case_config={'disable_input_check': True},
+        disable_mode=["GRAPH_MODE_GE"],
     )

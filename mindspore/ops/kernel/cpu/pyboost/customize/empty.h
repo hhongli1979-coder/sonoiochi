@@ -17,17 +17,17 @@
 #ifndef MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_PYBOOST_CUSTOMIZE_EMPTY_ASCEND_H_
 #define MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_PYBOOST_CUSTOMIZE_EMPTY_ASCEND_H_
 
-#include <vector>
 #include <memory>
 #include "ir/tensor.h"
 #include "ir/value.h"
-#include "mindspore/ccsrc/pyboost/op_runner.h"
+#include "mindspore/ccsrc/pynative/utils/pyboost/op_runner.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
 tensor::TensorPtr EmptyCPUCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &size,
-                                    const std::optional<Int64ImmPtr> &dtype, const std::optional<Int64ImmPtr> &device);
+                                    const std::optional<Int64ImmPtr> &dtype, const std::optional<Int64ImmPtr> &device,
+                                    const BoolImmPtr &pin_memory = std::make_shared<BoolImm>(false));
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

@@ -25,15 +25,15 @@
 #include "utils/ms_context.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
-#include "include/common/utils/utils.h"
-#include "mindspore/ops/infer/all_reduce.h"
+#include "include/utils/anfalgo.h"
+#include "include/utils/utils.h"
+#include "mindspore/ops/infer/ops_func_impl/communication/all_reduce.h"
 #include "backend/common/pass/common/gllo_utils.h"
 #include "ops_utils/op_utils.h"
 #include "mindspore/ops/op_def/other_op_name.h"
 #include "ir/anf.h"
 #include "utils/phase.h"
-#include "plugin/res_manager/ascend/hal_manager/ascend_hal_manager.h"
+#include "plugin/ascend/res_manager/hal_manager/ascend_hal_manager.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 
@@ -162,6 +162,7 @@ AnfNodePtr MatMulAllReduceFusion::CreateMatMulAllReduceNode(const FuncGraphPtr &
   auto allreduce_cnode = node->cast<CNodePtr>();
   MS_ASSERT(allreduce_cnode != nullptr);
   auto allreduce_prim = GetCNodePrimitive(allreduce_cnode);
+  MS_EXCEPTION_IF_NULL(allreduce_prim);
   auto matmul_cnode = allreduce_cnode->input(kIndex1)->cast<CNodePtr>();
   MS_ASSERT(matmul_cnode != nullptr);
   auto input_x_node = matmul_cnode->input(kIndex1);

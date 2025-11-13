@@ -23,6 +23,7 @@
 #include <string>
 #include <memory>
 #include <utility>
+#include <vector>
 
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/other_ops.h"
@@ -31,7 +32,7 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/conv_pool_ops.h"
 #include "mindspore/ops/op_def/nn_ops.h"
-#include "include/common/utils/parallel_context.h"
+#include "include/utils/parallel_context.h"
 #include "frontend/parallel/strategy.h"
 #include "frontend/parallel/ops_info/operator_info.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
@@ -65,12 +66,13 @@
 #include "frontend/parallel/parallel_optimizer/opt_param_mgr.h"
 #include "ir/param_info.h"
 #include "ir/tensor.h"
+#include "ir/graph_utils.h"
 #include "utils/trace_base.h"
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
 #include "mindspore/ops/infer/ops_func_impl/flash_attention_score.h"
 #include "frontend/parallel/step_parallel_utils.h"
-#include "pipeline/jit/ps/executor/graph_executor_py.h"
+#include "frontend/jit/ps/executor/graph_executor_py.h"
 #include "mindspore/ccsrc/frontend/parallel/ops_info/operator_info.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
@@ -155,9 +157,10 @@ static void PreProcessActualSeqLenInputForFlashAttentionScore(const FuncGraphPtr
                         << index + 1;
         } else {
           auto dtype = NewValueNode(MakeValue<int64_t>(kInt64->type_id()));
-          dtype->set_abstract(abstract::FromValue((int64_t)(kInt64->type_id())));
+          dtype->set_abstract(abstract::FromValue(static_cast<int64_t>(kInt64->type_id())));
           auto tuple_to_tensor_cnode =
             fa_cnode->func_graph()->NewCNode({NewValueNode(prim::kPrimTupleToTensor), input, dtype});
+          MS_EXCEPTION_IF_NULL(GetCNodePrimitive(tuple_to_tensor_cnode));
           auto abs = GenerateAbsByOpInfer(GetCNodePrimitive(tuple_to_tensor_cnode), {input, dtype});
           tuple_to_tensor_cnode->set_abstract(abs);
           manager->SetEdge(fa_cnode, index + 1, tuple_to_tensor_cnode);
@@ -257,6 +260,31 @@ static std::shared_ptr<TensorLayout> FindPrevParallelCareNodeLayout(const AnfNod
   return nullptr;
 }
 
+static CNodePtr GetArgumentByParameter(const AnfNodePtr &node) {
+  auto fg = node->func_graph();
+  auto parameters = fg->parameters();
+  auto iter = std::find(parameters.begin(), parameters.end(), node);
+  if (iter == parameters.end()) {
+    return nullptr;
+  }
+  auto pos = std::distance(parameters.begin(), iter);
+  auto fg_used_map = fg->func_graph_cnodes_index();
+  for (auto &cur_fg_use : fg_used_map) {
+    if (cur_fg_use.first->second != 0) {
+      continue;
+    }
+    auto cur_fg = cur_fg_use.first->first->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cur_fg);
+    auto argument = cur_fg->input(pos + 1);
+    if (argument->isa<Parameter>()) {
+      return GetArgumentByParameter(argument);
+    } else if (argument->isa<CNode>()) {
+      return argument->cast<CNodePtr>();
+    }
+  }
+  return nullptr;
+}
+
 std::shared_ptr<TensorLayout> FindPrevLayout(const AnfNodePtr &node, bool *is_input_param);
 std::shared_ptr<TensorLayout> FindPrevLayoutByParameter(const AnfNodePtr &node, bool *is_input_param) {
   auto node_param_ptr = node->cast<ParameterPtr>();
@@ -280,6 +308,43 @@ std::shared_ptr<TensorLayout> FindPrevLayoutByParameter(const AnfNodePtr &node, 
   return nullptr;
 }
 
+std::shared_ptr<TensorLayout> FindPrevLayoutByCallNode(const CNodePtr &cnode, int64_t tuple_index,
+                                                       bool *is_input_param) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto fg = GetValueNode<FuncGraphPtr>(cnode->input(0));
+  MS_EXCEPTION_IF_NULL(fg);
+  auto pre_node = GetRealKernelNode(fg->output(), tuple_index, nullptr).first;
+  if (!pre_node) {
+    return nullptr;
+  }
+  return FindPrevLayout(pre_node, is_input_param);
+}
+
+std::shared_ptr<TensorLayout> FindPreLayoutForTupleGetitem(const CNodePtr &cnode, bool *is_input_param) {
+  auto tuple_index = GetTupleGetItemIndex(cnode);
+  CNodePtr tuple_getitem_real_input = nullptr;
+  auto tuple_getitem_input = cnode->input(1);
+  if (tuple_getitem_input->isa<CNode>()) {
+    tuple_getitem_real_input = tuple_getitem_input->cast<CNodePtr>();
+  } else if (tuple_getitem_input->isa<Parameter>()) {
+    tuple_getitem_real_input = GetArgumentByParameter(tuple_getitem_input);
+  }
+  if (IsPrimitiveCNode(tuple_getitem_real_input, prim::kPrimMakeTuple)) {
+    return FindPrevLayout(tuple_getitem_real_input->input(tuple_index + 1), is_input_param);
+  }
+  MS_EXCEPTION_IF_NULL(tuple_getitem_real_input);
+  if (IsValueNode<FuncGraph>(tuple_getitem_real_input->input(0))) {
+    return FindPrevLayoutByCallNode(tuple_getitem_real_input, tuple_index, is_input_param);
+  }
+  auto layout_ptr = FindPrevParallelCareNodeLayout(tuple_getitem_real_input, LongToSize(tuple_index));
+  if (!layout_ptr) {
+    MS_LOG_WITH_NODE(EXCEPTION, cnode)
+      << " Failure:FindPrevLayout failed, tuple_getitem before reshape, but there does not exit a "
+         "parallel care node before tuple_getitem!";
+  }
+  return layout_ptr;
+}
+
 std::shared_ptr<TensorLayout> FindPrevLayout(const AnfNodePtr &node, bool *is_input_param) {
   if (node->isa<Parameter>()) {
     return FindPrevLayoutByParameter(node, is_input_param);
@@ -290,13 +355,7 @@ std::shared_ptr<TensorLayout> FindPrevLayout(const AnfNodePtr &node, bool *is_in
   CNodePtr cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   if (IsValueNode<FuncGraph>(cnode->input(0))) {
-    auto fg = GetValueNode<FuncGraphPtr>(cnode->input(0));
-    MS_EXCEPTION_IF_NULL(fg);
-    auto pre_node = GetRealKernelNode(fg->output(), -1, nullptr).first;
-    if (!pre_node) {
-      return nullptr;
-    }
-    return FindPrevLayout(pre_node, is_input_param);
+    return FindPrevLayoutByCallNode(cnode, -1, is_input_param);
   }
   if (!IsValueNode<Primitive>(cnode->input(0))) {
     return nullptr;
@@ -323,26 +382,7 @@ std::shared_ptr<TensorLayout> FindPrevLayout(const AnfNodePtr &node, bool *is_in
   PrimitivePtr prim = prim_anf_node->value()->cast<PrimitivePtr>();
   MS_EXCEPTION_IF_NULL(prim);
   if (prim->name() == prim::kPrimTupleGetItem->name()) {
-    auto tuple_index = GetTupleGetItemIndex(cnode);
-    auto tuple_getitem_input = cnode->input(1)->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(tuple_getitem_input);
-    if (IsValueNode<FuncGraph>(tuple_getitem_input->input(0))) {
-      auto fg = GetValueNode<FuncGraphPtr>(tuple_getitem_input->input(0));
-      MS_EXCEPTION_IF_NULL(fg);
-      auto pre_node = GetRealKernelNode(fg->output(), tuple_index, nullptr).first;
-      if (!pre_node) {
-        return nullptr;
-      }
-      return FindPrevLayout(pre_node, is_input_param);
-    }
-    auto layout_ptr = FindPrevParallelCareNodeLayout(cnode->input(1), LongToSize(tuple_index));
-    if (!layout_ptr) {
-      MS_LOG_WITH_NODE(EXCEPTION, cnode)
-        << " Failure:FindPrevLayout failed, tuple_getitem before reshape, but there does not exit a "
-           "parallel care node "
-           "before tuple_getitem!";
-    }
-    return layout_ptr;
+    return FindPreLayoutForTupleGetitem(cnode, is_input_param);
   }
   for (size_t index = 0; index < cnode->size(); ++index) {
     if (prim->name() == DEPEND && index != 1) {
@@ -414,6 +454,7 @@ OperatorInfoPtr CreateOperatorInfoForMakeTuple(const CNodePtr make_tuple_node, c
       (void)make_tuple_prim->DelAttr(STAND_ALONE);
     }
     OperatorInfoPtr next_operator = next_node->user_data<OperatorInfo>();
+    MS_EXCEPTION_IF_NULL(next_operator);
     if (!next_operator->mirror_ops_new().empty()) {
       if (next_operator->mirror_ops_new().size() <= LongToSize(input_pos)) {
         MS_LOG(EXCEPTION) << "The size of mirror ops is not enough, which is " << next_operator->mirror_ops_new().size()
@@ -499,10 +540,16 @@ static OperatorInfoPtr SetMakeListForIFA(CNodePtr make_list, const CNodePtr &nex
   int kv_index = 1;
   OperatorInfoPtr operator_make_list = CreateOperatorInfo(make_list);
   auto make_list_prim = GetValueNode<PrimitivePtr>(make_list->input(0));
+  if (make_list_prim == nullptr) {
+    return nullptr;
+  }
   if (make_list_prim->HasAttr(STAND_ALONE)) {
     (void)make_list_prim->DelAttr(STAND_ALONE);
   }
   OperatorInfoPtr next_operator = next_node->user_data<OperatorInfo>();
+  if (next_operator == nullptr) {
+    return nullptr;
+  }
   StrategyPtr next_node_strategy = next_operator->strategy();
   Strategies key_value_strategies;
   Dimensions key_value_dim = next_node_strategy->GetInputDim().at(kv_index);
@@ -647,6 +694,7 @@ static void InsertAllGatherOp(const FuncGraphPtr &root, const std::string &group
   if (param_ptr->user_data<TensorLayout>()) {
     auto opt_shard_mirror_group = param_ptr->user_data<TensorLayout>()->opt_shard_mirror_group();
     is_with_mirror = !opt_shard_mirror_group.empty();
+    MS_EXCEPTION_IF_NULL(param_ptr->param_info());
     if (!param_ptr->param_info()->parallel_optimizer() ||
         param_ptr->user_data<TensorLayout>()->opt_shard_slice_shape().empty()) {
       auto mirror_group = mirror_group_list(param_ptr->user_data<TensorLayout>());
@@ -697,6 +745,7 @@ void InsertParallelOpt(const FuncGraphManagerPtr &manager, const AnfNodeIndexSet
     auto cnode = param_pair.first->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     if (IsForwardCNode(cnode) && !IsPrimitiveCNode(cnode, prim::kPrimReceive) &&
+        !IsPrimitiveCNode(cnode, prim::kPrimSend) &&
         !(IsPrimitiveCNode(cnode, prim::kPrimDepend) && param_pair.second == INDEX_TWO)) {
       if (insert_flag) {
         // if there are multiple node users, they share one same allgather
@@ -888,6 +937,9 @@ static std::pair<AnfNodePtr, int64_t> FindParallelCareNode(const AnfNodePtr &nod
     PrimitivePtr node_prim = prim_node_anf->value()->cast<PrimitivePtr>();
     MS_EXCEPTION_IF_NULL(node_prim);
     auto node_prim_name = node_prim->name();
+    if (node_prim_name != GET_NEXT && node_prim_name != VIRTUAL_OUTPUT && !cnode->in_forward_flag()) {
+      continue;
+    }
     if ((node_prim_name == DEPEND && node_pair.second != 1) || node_prim_name == RECEIVE || node_prim_name == SEND) {
       continue;
     }
@@ -964,6 +1016,9 @@ static void SetParameterSliceShape(const FuncGraphPtr &root) {
     }
     auto param_sub_set = param_sub_map.at(parameter);
     MS_EXCEPTION_IF_NULL(parameter->Shape());
+    parallel::StrategyLayout::GetInstance()->SetParamGlobalShape(parameter);
+    parallel::StrategyLayout::GetInstance()->SetParamType(parameter);
+
     auto iter = g_RefMap.find(parameter);
     if (iter != g_RefMap.cend()) {
       std::string group = SetParallelShape(parameter, g_RefMap[parameter], root);
@@ -1248,7 +1303,7 @@ void ParallelPreprocessor::HandleRootReshapeAndSaveStrategy(const std::vector<An
     }
 
     auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-    if (prim->name() != RESHAPE) {
+    if (prim == nullptr || prim->name() != RESHAPE) {
       continue;
     }
 
@@ -1368,9 +1423,13 @@ void ParallelPreprocessor::MarkAndModifyGraph() {
   MS_EXCEPTION_IF_NULL(ret);
   std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
   std::reverse(all_nodes.begin(), all_nodes.end());
-  bool merged = MergeConcatSlice(all_nodes, manager);
-  if (merged) {
-    all_nodes = TopoSort(ret, SuccDeeperSimple);
+
+  bool grad_accumulation_shard = GradAccumulationStep(all_nodes) > 1;
+  if ((processor_context_->pipeline_stages > 1 && processor_context_->is_pp_interleave) || grad_accumulation_shard) {
+    bool merged = MergeConcatSlice(all_nodes, manager);
+    if (merged) {
+      all_nodes = TopoSort(ret, SuccDeeperSimple);
+    }
   }
 
   // Different pass may have different cnodes handle, need clear the old first and then reset cnodes

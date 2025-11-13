@@ -23,7 +23,8 @@
 #include <vector>
 #include <utility>
 #include "mindspore/ops/op_def/sequence_ops.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
+#include "ir/graph_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 
@@ -42,7 +43,7 @@ bool IsNestedTuple(const AnfNodePtr &node) {
   }
   auto abs_tuple = abs->cast<abstract::AbstractTuplePtr>();
   MS_EXCEPTION_IF_NULL(abs_tuple);
-  for (const auto element : abs_tuple->elements()) {
+  for (const auto &element : abs_tuple->elements()) {
     MS_EXCEPTION_IF_NULL(element);
     if (element->isa<abstract::AbstractTuple>()) {
       return true;

@@ -12,14 +12,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Tests for sin operation and Mint/ops frontends.
+
+Covers forward/backward, vmap, dynamic shape/rank, dtype and special values.
+"""
 import pytest
 import numpy as np
 import mindspore as ms
 from mindspore import ops
 from mindspore.mint import sin
-from tests.st.utils import test_utils
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 from tests.mark_utils import arg_mark
+from tests.st.utils import test_utils
+from tests.st.ops.test_tools.test_op import TEST_OP
 
 
 def generate_random_input(shape, dtype):
@@ -41,7 +45,7 @@ def sin_forward_func(x):
 
 @test_utils.run_with_cell
 def sin_backward_func(x):
-    return ops.grad(sin_forward_func, (0))(x)
+    return ms.grad(sin_forward_func, (0))(x)
 
 
 @test_utils.run_with_cell
@@ -113,5 +117,4 @@ def test_ops_sin_dynamic_shape():
     x = generate_random_input((2, 3, 4, 5), np.float32)
     y = generate_random_input((2, 3, 4, 5, 6), np.float32)
 
-    TEST_OP(sin_forward_func
-            , [[ms.Tensor(x)], [ms.Tensor(y)]], 'sin')
+    TEST_OP(sin_forward_func, [[ms.Tensor(x)], [ms.Tensor(y)]])

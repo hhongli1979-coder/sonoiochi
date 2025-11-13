@@ -23,11 +23,12 @@
 #include "mindspore/ops/op_def/other_ops.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "frontend/optimizer/optimizer.h"
-#include "include/common/utils/parallel_context.h"
+#include "include/utils/parallel_context.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/graph_util/graph_info.h"
 #include "frontend/parallel/step_parallel.h"
 #include "utils/log_adapter.h"
+#include "ir/graph_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
@@ -44,6 +45,7 @@ static Shape GetMakeTupleValue(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_CHECK_FAIL(cnode->inputs().size() == kSizeThree, "Input size of Reshape is not 3.");
   auto make_tuple = cnode->input(kIndex2);
   auto make_tuple_cnode = make_tuple->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(make_tuple_cnode);
   Shape ret;
   for (size_t i = 1; i < make_tuple_cnode->size(); ++i) {
     auto input_node = make_tuple_cnode->input(i);
@@ -93,6 +95,8 @@ bool IsSameTargetShape(const CNodePtr &reshape_node_a, const CNodePtr &reshape_n
   if (!reshape_node_a->input(kIndex2)->isa<ValueNode>() || !reshape_node_b->input(kIndex2)->isa<ValueNode>()) {
     return IsSameTargetDynamicShape(reshape_node_a, reshape_node_b);
   }
+  MS_EXCEPTION_IF_NULL(reshape_node_a->input(kIndex2)->cast<ValueNodePtr>());
+  MS_EXCEPTION_IF_NULL(reshape_node_b->input(kIndex2)->cast<ValueNodePtr>());
   auto value_ptr_a = reshape_node_a->input(kIndex2)->cast<ValueNodePtr>()->value()->cast<ValueTuplePtr>()->value();
   auto value_ptr_b = reshape_node_b->input(kIndex2)->cast<ValueNodePtr>()->value()->cast<ValueTuplePtr>()->value();
   if (value_ptr_a.size() != value_ptr_b.size()) {
@@ -120,6 +124,7 @@ std::unordered_map<CNodePtr, std::vector<CNodePtr>> AllGatherInputMap(const std:
       return std::make_pair(filter, 1);
     });
     if (IsPrimitiveCNode(pre_node, prim::kPrimCast)) {
+      MS_EXCEPTION_IF_NULL(pre_node->cast<CNodePtr>()->input(kIndex2));
       auto attr_v = pre_node->cast<CNodePtr>()->input(kIndex2)->cast<ValueNodePtr>();
       if (!IsValueNode<Int64Imm>(attr_v)) {
         continue;
@@ -127,8 +132,10 @@ std::unordered_map<CNodePtr, std::vector<CNodePtr>> AllGatherInputMap(const std:
       auto cast_value = attr_v->value();
       allgather_cnode->AddAttr(kCastType, cast_value);
       pre_node = pre_node->cast<CNodePtr>()->input(kIndex1);
+      MS_EXCEPTION_IF_NULL(pre_node);
     }
     if (IsPrimitiveCNode(pre_node, prim::kPrimTupleGetItem)) {
+      MS_EXCEPTION_IF_NULL(pre_node->cast<CNodePtr>()->input(kIndex2));
       auto index_value = pre_node->cast<CNodePtr>()->input(kIndex2)->cast<ValueNodePtr>()->value();
       allgather_cnode->AddAttr(kGetItemIndex, index_value);
       pre_node = pre_node->cast<CNodePtr>()->input(kIndex1);
@@ -167,7 +174,9 @@ void MergeAllGather(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphMan
     auto is_same_allgather =
       std::all_of(allgather_list.begin(), allgather_list.end(), [&allgather_cnode1](const CNodePtr &allgather_cnode2) {
         auto ag1_prim = GetCNodePrimitive(allgather_cnode1);
+        MS_EXCEPTION_IF_NULL(ag1_prim);
         auto ag2_prim = GetCNodePrimitive(allgather_cnode2);
+        MS_EXCEPTION_IF_NULL(ag2_prim);
         auto group1 = ag1_prim->GetAttr(GROUP);
         auto group2 = ag2_prim->GetAttr(GROUP);
         if (!group1 || !group2) {

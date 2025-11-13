@@ -24,17 +24,18 @@
 #include "ir/func_graph.h"
 #include "ir/func_graph_cloner.h"
 #include "ir/manager.h"
+#include "ir/tensor_new.h"
 #include "ir/value.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/irpass/parameter_eliminate.h"
-#include "include/common/debug/draw.h"
-#include "include/common/debug/anf_ir_dump.h"
-#include "pipeline/jit/ps/action.h"
-#include "pipeline/jit/ps/resource.h"
-#include "pipeline/jit/ps/parse/data_converter.h"
-#include "pipeline/jit/ps/resource.h"
-#include "include/common/utils/convert_utils.h"
+#include "mindspore/ccsrc/utils/ir_dump/draw.h"
+#include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
+#include "frontend/jit/ps/action.h"
+#include "frontend/jit/ps/resource.h"
+#include "frontend/jit/ps/parse/data_converter.h"
+#include "frontend/jit/ps/resource.h"
+#include "include/utils/convert_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 
 namespace mindspore {
@@ -103,8 +104,8 @@ TEST_F(TestOptLib, test_inline) {
   // add infer and renormalize
   std::shared_ptr<mindspore::pipeline::Resource> res = std::make_shared<mindspore::pipeline::Resource>();
   AbstractBasePtrList args_spec_list;
-  tensor::TensorPtr x_tensor = std::make_shared<tensor::Tensor>(kFloat32->type_id(), std::vector<int64_t>{2, 3});
-  tensor::TensorPtr y_tensor = std::make_shared<tensor::Tensor>(kFloat32->type_id(), std::vector<int64_t>{2, 3});
+  tensor::TensorPtr x_tensor = tensor::from_spec(kFloat32->type_id(), std::vector<int64_t>{2, 3}, device::DeviceType::kCPU);
+  tensor::TensorPtr y_tensor = tensor::from_spec(kFloat32->type_id(), std::vector<int64_t>{2, 3}, device::DeviceType::kCPU);
 
   AbstractBasePtr abstract_v1 = abstract::FromValue(x_tensor, true);
   AbstractBasePtr abstract_v2 = abstract::FromValue(y_tensor, true);
@@ -114,6 +115,34 @@ TEST_F(TestOptLib, test_inline) {
   FuncGraphPtr new_graph = pipeline::ProgramSpecialize(res->engine(), before1, result.context);
   auto patterns = std::vector<SubstitutionPtr>({irpass.arithmetic_simplify_, irpass.switch_simplify_, irpass.inline_});
   ASSERT_TRUE(CheckOpt(new_graph, after, patterns));
+}
+
+/// Feature: Inline.
+/// Description: Use new abstract value after inline.
+/// Expectation: New abstract value is used after inline.
+TEST_F(TestOptLib, test_inline_use_new_abstract) {
+  FuncGraphPtr func = getPyFun.CallAndParseRet("test_inline_use_new_abstract", "func");
+  // add infer and renormalize
+  std::shared_ptr<mindspore::pipeline::Resource> res = std::make_shared<mindspore::pipeline::Resource>();
+  AnalysisResult result = pipeline::AbstractAnalyze(res->engine(), func, {}, res->is_load());
+  FuncGraphPtr new_graph = pipeline::ProgramSpecialize(res->engine(), func, result.context);
+
+  FuncGraphPtr clone1 = BasicClone(new_graph);
+  OptimizerPtr optimizer1 = std::make_shared<Optimizer>("ut_test1", std::make_shared<pipeline::Resource>());
+  SubstitutionList transform1(std::vector<SubstitutionPtr>({irpass.arithmetic_simplify_}));
+  transform1(clone1, optimizer1);
+
+  FuncGraphPtr clone2 = BasicClone(clone1);
+  OptimizerPtr optimizer2 = std::make_shared<Optimizer>("ut_test2", std::make_shared<pipeline::Resource>());
+  SubstitutionList transform2(std::vector<SubstitutionPtr>({irpass.inline_}));
+  transform2(clone2, optimizer2);
+
+  auto output = clone2->output();
+  ASSERT_TRUE(output != nullptr);
+  auto abstract = output->abstract();
+  ASSERT_TRUE(abstract != nullptr);
+  auto tensor_value = abstract->BuildValue();
+  ASSERT_TRUE(tensor_value != kValueAny);
 }
 
 TEST_F(TestOptLib, test_inline_successively) {
@@ -179,7 +208,7 @@ TEST_F(TestOptLib, DISABLED_test_elim_cast_same_dtype) {
 
     auto x_node = inputs[1];
     std::vector<int64_t> shp = {2, 3};
-    tensor::TensorPtr x_tensor = std::make_shared<tensor::Tensor>(kFloat32->type_id(), shp);
+    tensor::TensorPtr x_tensor = tensor::from_spec(kFloat32->type_id(), shp, device::DeviceType::kCPU);
     auto x_abstract = x_tensor->ToAbstract();
     x_node->set_abstract(x_abstract);
 
@@ -209,7 +238,7 @@ TEST_F(TestOptLib, test_elim_reshape_same_shape) {
   if (inputs.size() > 1) {
     auto x_node = inputs[1];
     std::vector<int64_t> shp = {2, 3};
-    tensor::TensorPtr x_tensor = std::make_shared<tensor::Tensor>(kFloat32->type_id(), shp);
+    tensor::TensorPtr x_tensor = tensor::from_spec(kFloat32->type_id(), shp, device::DeviceType::kCPU);
     auto x_abstract = x_tensor->ToAbstract();
     x_node->set_abstract(x_abstract);
     before->output()->set_abstract(x_abstract);
@@ -219,7 +248,7 @@ TEST_F(TestOptLib, test_elim_reshape_same_shape) {
   if (inputs.size() > 1) {
     auto x_node = inputs[1];
     std::vector<int64_t> shp = {3, 2};
-    tensor::TensorPtr x_tensor = std::make_shared<tensor::Tensor>(kFloat32->type_id(), shp);
+    tensor::TensorPtr x_tensor = tensor::from_spec(kFloat32->type_id(), shp, device::DeviceType::kCPU);
     auto x_abstract = x_tensor->ToAbstract();
     x_node->set_abstract(x_abstract);
   }
@@ -269,7 +298,7 @@ TEST_F(TestOptLib, test_elim_reduce_mean_shape_one) {
   if (inputs.size() > 2) {
     auto x_node = inputs[1];
     std::vector<int64_t> shp = {1};
-    tensor::TensorPtr x_tensor = std::make_shared<tensor::Tensor>(kFloat32->type_id(), shp);
+    tensor::TensorPtr x_tensor = tensor::from_spec(kFloat32->type_id(), shp, device::DeviceType::kCPU);
     auto x_abstract = x_tensor->ToAbstract();
     x_node->set_abstract(x_abstract);
 
@@ -291,7 +320,7 @@ TEST_F(TestOptLib, test_elim_all_shape_one) {
   if (inputs.size() > 2) {
     auto x_node = inputs[1];
     std::vector<int64_t> shp = {1};
-    tensor::TensorPtr x_tensor = std::make_shared<tensor::Tensor>(kFloat32->type_id(), shp);
+    tensor::TensorPtr x_tensor = tensor::from_spec(kFloat32->type_id(), shp, device::DeviceType::kCPU);
     auto x_abstract = x_tensor->ToAbstract();
     x_node->set_abstract(x_abstract);
 
@@ -312,7 +341,7 @@ TEST_F(TestOptLib, test_elim_sum_shape_one) {
   if (inputs.size() > 2) {
     auto x_node = inputs[1];
     std::vector<int64_t> shp = {1};
-    tensor::TensorPtr x_tensor = std::make_shared<tensor::Tensor>(kFloat32->type_id(), shp);
+    tensor::TensorPtr x_tensor = tensor::from_spec(kFloat32->type_id(), shp, device::DeviceType::kCPU);
     auto x_abstract = x_tensor->ToAbstract();
     x_node->set_abstract(x_abstract);
 
@@ -487,11 +516,11 @@ TEST_F(TestOptLib, DISABLED_test_reducesum_one) {
   auto patterns = std::vector<SubstitutionPtr>({irpass.reduce_eliminate_});
 
   std::vector<int64_t> shp = {3, 2, 2, 1};
-  tensor::TensorPtr x_tensor = std::make_shared<tensor::Tensor>(kFloat32->type_id(), shp);
+  tensor::TensorPtr x_tensor = tensor::from_spec(kFloat32->type_id(), shp, device::DeviceType::kCPU);
   auto x_abstract = x_tensor->ToAbstract();
 
   std::vector<int64_t> shp2 = {3, 2, 1, 1};
-  tensor::TensorPtr x_tensor2 = std::make_shared<tensor::Tensor>(kFloat32->type_id(), shp2);
+  tensor::TensorPtr x_tensor2 = tensor::from_spec(kFloat32->type_id(), shp2, device::DeviceType::kCPU);
   auto x_abstract2 = x_tensor2->ToAbstract();
 
   auto inputs = before1->output()->cast<CNodePtr>()->inputs();

@@ -24,6 +24,7 @@
 
 #include "ir/value.h"
 #include "ir/core_ops_primitive.h"
+#include "ir/tensor_new.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
 #include "frontend/parallel/device_matrix.h"
 #include "frontend/parallel/dynamic_creator.h"
@@ -31,6 +32,7 @@
 #include "frontend/parallel/graph_util/generate_graph.h"
 #include "frontend/parallel/graph_util/graph_utils.h"
 #include "mindspore/ops/op_def/nn_ops.h"
+#include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/infer/ops_func_impl/flash_attention_score.h"
 #include "mindspore/ops/op_def/op_enum.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
@@ -125,6 +127,7 @@ void FlashAttentionScoreInfo::UpdateDropoutGenMaskSliceShapeAndSeed(const CNodeP
 
   // Update seed according rank_id for DropoutGenMask
   PrimitivePtr prim = GetCNodePrimitive(dropout_gen_mask_cnode);
+  MS_EXCEPTION_IF_NULL(prim);
   auto seed_0 = GetValue<int64_t>(prim->GetAttr(SEED0));
   auto seed_1 = GetValue<int64_t>(prim->GetAttr(SEED1));
   int64_t rank_id = g_device_manager->rank_index_in_stage();
@@ -592,6 +595,8 @@ Status FlashAttentionScoreInfo::CheckOutputLayout() { return SUCCESS; }
 
 Status FlashAttentionScoreInfo::InferOutputLayout() {
   auto query_layout = inputs_tensor_info_[ops::kFlashAttentionScoreInputQueryIndex].tensor_layout();
+  const auto &query_device_matrix = query_layout.device_arrangement_origin().array();
+  const auto &query_tensor_map = query_layout.tensor_map_before();
 
   // Construct layout for softmax_max and softmax_sum
   std::vector<Shape> softmax_max_sum_tensor_map;
@@ -600,27 +605,25 @@ Status FlashAttentionScoreInfo::InferOutputLayout() {
     softmax_max_tensor_layout_ = query_layout;
     softmax_sum_tensor_layout_ = query_layout;
   } else {
-    softmax_max_sum_tensor_map.push_back(query_layout.tensor_map_before()[qkv_batch_dim_]);              // B
+    softmax_max_sum_tensor_map.push_back(query_tensor_map[qkv_batch_dim_]);                              // B
     softmax_max_sum_tensor_shape.push_back(query_layout.tensor_shape_before().array()[qkv_batch_dim_]);  // B
-    softmax_max_sum_tensor_map.push_back(query_layout.tensor_map_before()[qkv_head_dim_]);               // N
+    softmax_max_sum_tensor_map.push_back(query_tensor_map[qkv_head_dim_]);                               // N
     softmax_max_sum_tensor_shape.push_back(head_num_);                                                   // N
-    softmax_max_sum_tensor_map.push_back(query_layout.tensor_map_before()[qkv_seq_dim_]);                // S
+    softmax_max_sum_tensor_map.push_back(query_tensor_map[qkv_seq_dim_]);                                // S
     softmax_max_sum_tensor_shape.push_back(query_layout.tensor_shape_before().array()[qkv_seq_dim_]);    // S
     softmax_max_sum_tensor_map.push_back({MAP_NONE});                                                    // 8
     softmax_max_sum_tensor_shape.push_back(8);                                                           // 8
-    softmax_max_tensor_layout_.InitFromExtendVector(query_layout.device_arrangement_origin().array(),
-                                                    softmax_max_sum_tensor_map,
+    softmax_max_tensor_layout_.InitFromExtendVector(query_device_matrix, softmax_max_sum_tensor_map,
                                                     outputs_shape()[ops::kFlashAttentionScoreOutputSoftmaxMaxIndex]);
-    softmax_sum_tensor_layout_.InitFromExtendVector(query_layout.device_arrangement_origin().array(),
-                                                    softmax_max_sum_tensor_map,
+    softmax_sum_tensor_layout_.InitFromExtendVector(query_device_matrix, softmax_max_sum_tensor_map,
                                                     outputs_shape()[ops::kFlashAttentionScoreOutputSoftmaxSumIndex]);
   }
 
   // Construct layout for softmax_out
-  softmax_out_tensor_layout_.InitFromExtendVector(query_layout.device_arrangement_origin().array(),
-                                                  std::vector<Shape>{{MAP_NONE}},
+  softmax_out_tensor_layout_.InitFromExtendVector(query_device_matrix, std::vector<Shape>{{MAP_NONE}},
                                                   outputs_shape()[ops::kFlashAttentionScoreOutputSoftmaxOutIndex]);
-  attention_out_tensor_layout_ = query_layout;
+  attention_out_tensor_layout_.InitFromExtendVector(query_device_matrix, query_tensor_map,
+                                                    outputs_shape()[ops::kFlashAttentionScoreOutputAttentionOutIndex]);
   return SUCCESS;
 }
 
@@ -764,6 +767,7 @@ Status FlashAttentionScoreInfo::GetAttrsForRA() {
   if (enable_ring_attention_iter != attrs_.end()) {
     MS_EXCEPTION_IF_NULL(enable_ring_attention_iter->second);
     if (enable_ring_attention_iter->second->isa<BoolImm>()) {
+      MS_EXCEPTION_IF_NULL(enable_ring_attention_iter->second->cast<BoolImmPtr>());
       enable_ring_attention_ = enable_ring_attention_iter->second->cast<BoolImmPtr>()->value();
       enable_load_balance_ = false;
     } else {
@@ -775,12 +779,14 @@ Status FlashAttentionScoreInfo::GetAttrsForRA() {
   if (enable_ra_send_recv_iter != attrs_.end()) {
     MS_EXCEPTION_IF_NULL(enable_ra_send_recv_iter->second);
     if (enable_ra_send_recv_iter->second->isa<BoolImm>()) {
+      MS_EXCEPTION_IF_NULL(enable_ra_send_recv_iter->second->cast<BoolImmPtr>());
       enable_ra_send_recv_ = enable_ra_send_recv_iter->second->cast<BoolImmPtr>()->value();
     }
   }
   auto enable_ra_cp_iter = attrs_.find(ENABLE_RA_CONTEXT_PARALLEL);
   if (enable_ra_cp_iter != attrs_.end()) {
     MS_EXCEPTION_IF_NULL(enable_ra_cp_iter->second);
+    MS_EXCEPTION_IF_NULL(enable_ra_cp_iter->second->cast<BoolImmPtr>());
     if (enable_ra_cp_iter->second->isa<BoolImm>()) {
       enable_ra_cp_ = enable_ra_cp_iter->second->cast<BoolImmPtr>()->value();
     }
@@ -793,6 +799,7 @@ Status FlashAttentionScoreInfo::GetAttrsForRA() {
   if (enable_flash_sp_iter != attrs_.end()) {
     MS_EXCEPTION_IF_NULL(enable_flash_sp_iter->second);
     if (enable_flash_sp_iter->second->isa<BoolImm>()) {
+      MS_EXCEPTION_IF_NULL(enable_flash_sp_iter->second->cast<BoolImmPtr>());
       enable_flash_sp_ = enable_flash_sp_iter->second->cast<BoolImmPtr>()->value();
       enable_load_balance_ = false;
     } else {
@@ -930,11 +937,10 @@ Status FlashAttentionScoreInfo::CheckStrategy(const StrategyPtr &strategy) {
          "set the strategy.";
     return FAILED;
   }
-  if (CheckStrategyExpected(strategy) == SUCCESS && CheckKVStrategy(name_, key_strategy, value_strategy) == SUCCESS) {
-    return SUCCESS;
-  } else {
+  if (CheckStrategyExpected(strategy) != SUCCESS || CheckKVStrategy(name_, key_strategy, value_strategy) != SUCCESS) {
     return FAILED;
   }
+  return SUCCESS;
 }
 
 Status FlashAttentionScoreInfo::CheckStrategyExpected(const StrategyPtr &strategy) {
@@ -1204,6 +1210,8 @@ Status FlashAttentionScoreInfo::ReplaceActualSeqLenForSplitSeqInTnd(const CNodeP
   AnfNodePtr slice_tq_node;
   AnfNodePtr slice_tk_node;
   AnfNodePtr offset_node;
+  AnfNodePtr scatter_indices_node;
+  AnfNodePtr scatter_updates_node;
   if (dynamic_seq_flag_) {
     auto query_shape = func_graph->NewCNode(
       {NewValueNode(prim::kPrimShape), cnode->input(ops::kFlashAttentionScoreInputQueryIndex + 1)});
@@ -1217,13 +1225,39 @@ Status FlashAttentionScoreInfo::ReplaceActualSeqLenForSplitSeqInTnd(const CNodeP
     slice_tk_node = func_graph->NewCNode({NewValueNode(prim::kPrimScalarToTensor), slice_tk_scalar_node});
     offset_node =
       func_graph->NewCNode({NewValueNode(prim::kPrimMul), slice_tq_node, CreateInt32Tensor(split_id, true)});
+
+    // Construct update value as kv_len
+    scatter_updates_node = func_graph->NewCNode({NewValueNode(prim::kPrimReshape), slice_tk_node, CreateTuple({1})});
   } else {
     int64_t tq = inputs_shape_[GetStrategyRealIndex(ops::kFlashAttentionScoreInputQueryIndex)][qkv_batch_dim_];
     int64_t tk = inputs_shape_[GetStrategyRealIndex(ops::kFlashAttentionScoreInputKeyIndex)][qkv_batch_dim_];
     auto slice_tq = tq / s1_split_num_ / batch_split_num_;
+    auto slice_tk = tk / batch_split_num_;
     slice_tq_node = CreateInt32Tensor(slice_tq, true);
-    slice_tk_node = CreateInt32Tensor(tk / batch_split_num_, true);
     offset_node = CreateInt32Tensor(slice_tq * split_id, true);
+
+    // Construct update value as kv_len
+    scatter_updates_node = ValuePtrToAnfNodePtr(MakeValue(tensor::from_vector(std::vector<int64_t>{slice_tk}, kInt64)));
+    scatter_updates_node->set_abstract(std::make_shared<abstract::AbstractTensor>(kInt64, Shape{1}));
+  }
+
+  // Construct indices as new_actual_kv_len.shape[0] - 1
+  auto dim = inputs_shape_[GetStrategyRealIndex(ops::kFlashAttentionScoreInputActualSeqKVlenIndex)].at(kIndex0);
+  if (dim == -1) {
+    // actual_seq_kv_len is a dynamic shape input, scatter_indices_node = actual_seq_kvlen.shape[0] - 1
+    auto actual_kv_shape = func_graph->NewCNode(
+      {NewValueNode(prim::kPrimShape), cnode->input(ops::kFlashAttentionScoreInputActualSeqKVlenIndex + 1)});
+    auto actual_kv_dim_scalar = func_graph->NewCNode(
+      {NewValueNode(prim::kPrimTupleGetItem), actual_kv_shape, NewValueNode(MakeValue(kSizeZero))});
+    auto actual_kv_dim_node = func_graph->NewCNode({NewValueNode(prim::kPrimScalarToTensor), actual_kv_dim_scalar});
+    scatter_indices_node =
+      func_graph->NewCNode({NewValueNode(prim::kPrimSub), actual_kv_dim_node, NewValueNode(MakeValue(kSizeOne))});
+  } else {
+    std::vector<int64_t> scatter_indices = {dim / batch_split_num_ - 1};
+    ShapeVector scatter_indices_node_shape = {1, 1};
+    scatter_indices_node = ValuePtrToAnfNodePtr(MakeValue(tensor::from_buffer(
+      kNumberTypeInt64, scatter_indices_node_shape, scatter_indices.data(), sizeof(int64_t) * scatter_indices.size())));
+    scatter_indices_node->set_abstract(std::make_shared<abstract::AbstractTensor>(kInt64, scatter_indices_node_shape));
   }
 
   // new_actual_seq_qlen = clip(actual_seq_qlen - offset, 0, slice_tq)
@@ -1234,15 +1268,15 @@ Status FlashAttentionScoreInfo::ReplaceActualSeqLenForSplitSeqInTnd(const CNodeP
 
   // new_actual_seq_kvlen = actual_seq_kvlen - (ReLU(actual_seq_qlen - offset) - new_actual_seq_qlen)
   auto relu_cnode = func_graph->NewCNode({NewValueNode(prim::kPrimReLU), qlen_offset_sub_cnode});
-  auto kvlen_offset_sub_cnode = func_graph->NewCNode({NewValueNode(prim::kPrimSub), actual_seq_qlen_node, relu_cnode});
-  auto tmp_new_actual_seq_kvlen_cnode =
+  auto kvlen_offset_sub_cnode =
+    func_graph->NewCNode({NewValueNode(prim::kPrimSub), relu_cnode, new_actual_seq_qlen_cnode});
+  auto new_actual_seq_kvlen_cnode =
     func_graph->NewCNode({NewValueNode(prim::kPrimSub), actual_seq_kvlen_node, kvlen_offset_sub_cnode});
 
-  // new_actual_seq_kvlen[actual_seq_kvlen == slice_tk] = slice_tk
-  auto equal = func_graph->NewCNode({NewValueNode(prim::kPrimEqual), actual_seq_kvlen_node, slice_tk_node});
-  auto new_actual_seq_kvlen_cnode = func_graph->NewCNode(
-    {NewValueNode(prim::kPrimSelect), equal, actual_seq_kvlen_node, tmp_new_actual_seq_kvlen_cnode});
-  manager->SetEdge(cnode, actual_seq_kvlen_input_index, new_actual_seq_kvlen_cnode);
+  // new_actual_seq_kvlen[-1] = slice_tk
+  auto scatter_update = func_graph->NewCNode(
+    {NewValueNode(prim::kPrimScatterNdUpdate), new_actual_seq_kvlen_cnode, scatter_indices_node, scatter_updates_node});
+  manager->SetEdge(cnode, actual_seq_kvlen_input_index, scatter_update);
 
   return SUCCESS;
 }
@@ -1361,6 +1395,7 @@ void FlashAttentionScoreInfo::ReplaceNodeInputOrAttrs() {
       continue;
     }
     auto reshape_cnode = reshape_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(reshape_cnode);
     if (!IsPrimitiveCNode(reshape_cnode->input(kIndex1), prim::kPrimDropoutGenMask)) {
       continue;
     }

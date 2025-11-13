@@ -20,6 +20,7 @@ Tensor
     mindspore.SparseTensor
     mindspore.is_tensor
     mindspore.from_numpy
+    mindspore.frombuffer
 
 Parameter
 ^^^^^^^^^^
@@ -41,10 +42,6 @@ DataType
     :template: classtemplate.rst
 
     mindspore.dtype
-    mindspore.dtype_to_nptype
-    mindspore.dtype_to_pytype
-    mindspore.pytype_to_dtype
-    mindspore.get_py_obj_dtype
     mindspore.QuantDtype
     mindspore.common.np_dtype
 
@@ -71,8 +68,6 @@ Context
     mindspore.set_algo_parameters
     mindspore.get_algo_parameters
     mindspore.reset_algo_parameters
-    mindspore.set_offload_context
-    mindspore.get_offload_context
 
 Seed
 ----
@@ -109,9 +104,7 @@ Serialization
     :template: classtemplate.rst
 
     mindspore.async_ckpt_thread_status
-    mindspore.check_checkpoint
     mindspore.ckpt_to_safetensors
-    mindspore.convert_model
     mindspore.export
     mindspore.get_ckpt_path_with_strategy
     mindspore.load
@@ -119,7 +112,7 @@ Serialization
     mindspore.load_checkpoint_async
     mindspore.load_mindir
     mindspore.load_param_into_net
-    mindspore.parse_print
+    mindspore.onnx.export
     mindspore.safetensors_to_ckpt
     mindspore.save_checkpoint
     mindspore.save_mindir
@@ -133,11 +126,12 @@ Automatic Differentiation
     :template: classtemplate.rst
 
     mindspore.grad
-    mindspore.value_and_grad
     mindspore.get_grad
     mindspore.jacfwd
     mindspore.jacrev
     mindspore.jvp
+    mindspore.saved_tensors_hooks
+    mindspore.value_and_grad
     mindspore.vjp
 
 Parallel Optimization
@@ -162,7 +156,7 @@ Recompute
     :template: classtemplate.rst
 
     mindspore.recompute
-    
+
 JIT
 ---
 
@@ -177,6 +171,7 @@ JIT
     mindspore.ms_memory_recycle
     mindspore.mutable
     mindspore.constexpr
+    mindspore.enable_dynamic
     mindspore.lazy_inline
     mindspore.no_inline
     mindspore.set_recursion_limit

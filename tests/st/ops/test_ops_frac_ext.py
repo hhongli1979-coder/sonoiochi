@@ -18,7 +18,7 @@ import mindspore as ms
 from mindspore import mint
 from tests.mark_utils import arg_mark
 from tests.st.utils import test_utils
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
 
 
 def generate_random_input(shape, dtype):
@@ -35,7 +35,7 @@ def frac_backward_func(x):
     return ms.grad(frac_forward_func, (0))(x)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_mint_frac_normal(mode):
     """
@@ -66,4 +66,4 @@ def test_mint_std_dynamic_shape():
     """
     x1 = ms.Tensor(generate_random_input((2, 3), np.float32))
     x2 = ms.Tensor(generate_random_input((2, 3, 4), np.float32))
-    TEST_OP(frac_forward_func, [[x1], [x2]], 'frac', disable_yaml_check=True, disable_mode=["GRAPH_MODE"])
+    TEST_OP(frac_forward_func, [[x1], [x2]], disable_mode=["GRAPH_MODE_GE"])

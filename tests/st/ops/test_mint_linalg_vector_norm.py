@@ -20,13 +20,14 @@ import mindspore as ms
 from mindspore import ops, Tensor, mint
 
 import tests.st.utils.test_utils as test_utils
-from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.mark_utils import arg_mark
 
 
 def vector_norm_forward_func(x, p=2, dim=None, keepdim=False):
     return ops.vector_norm(x, ord=p, axis=dim, keepdims=keepdim)
 
+@test_utils.run_with_cell
 def vector_norm_backward_func(x, p, dim, keepdim):
     return ms.grad(vector_norm_forward_func, (0))(x, p, dim, keepdim)
 
@@ -77,4 +78,4 @@ def test_linalg_vector_norm_dyn():
     input_x2 = np.random.randn(*(3, 3, 3)).astype(np.float32)
     in1 = Tensor(input_x1)
     in2 = Tensor(input_x2)
-    TEST_OP(linalg_vector_norm_forward_dyn, [[in1], [in2]], '', disable_yaml_check=True, disable_mode=['GRAPH_MODE'])
+    TEST_OP(linalg_vector_norm_forward_dyn, [[in1], [in2]], disable_mode=['GRAPH_MODE_GE'])

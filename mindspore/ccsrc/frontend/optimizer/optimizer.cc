@@ -24,14 +24,15 @@
 #include <vector>
 #include <initializer_list>
 
-#include "debug/profiler/profiling.h"
-#include "include/common/debug/draw.h"
-#include "include/common/debug/anf_ir_dump.h"
+#include "tools/profiler/profiling.h"
+#include "mindspore/ccsrc/utils/ir_dump/draw.h"
+#include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
 #include "frontend/optimizer/opt.h"
-#include "pipeline/jit/ps/resource.h"
-#include "pipeline/jit/ps/action.h"
-#include "pipeline/jit/ps/pass_config.h"
+#include "frontend/jit/ps/resource.h"
+#include "frontend/jit/ps/action.h"
+#include "frontend/jit/ps/pass_config.h"
 #include "utils/ms_context.h"
+#include "ir/graph_utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -87,7 +88,9 @@ Optimizer::Optimizer(const std::string &name, const pipeline::ResourceBasePtr &r
       is_enable_(true),
       is_untyped_generated_(false),
       traverse_nodes_first_(traverse_nodes_first),
-      is_first_order_j_(true) {}
+      is_first_order_j_(true),
+      changes_(false),
+      changes_since_last_renorm_(false) {}
 
 bool Optimizer::operator()(const pipeline::ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
@@ -229,9 +232,11 @@ void Optimizer::RunFunc(int *counter, bool use_profile) {
 
     uint64_t start_time = profiler::GetClockSyscnt();
     MS_LOG(INFO) << "Start " << profiler_pass_name;
+    ProcessStatus::GetInstance().RecordStart(profiler_pass_name);
     auto last_version = FuncGraphManager::version();
     use_profile ? ProfileExecute(MsProfile::GetProfile()->Step(pass_names_[i]), opt_func) : opt_func();
     auto current_changed = (FuncGraphManager::version() != last_version);
+    ProcessStatus::GetInstance().RecordEnd();
     MS_LOG(INFO) << "End " << profiler_pass_name << (current_changed ? ".changed" : ".unchanged");
     (void)profiler::CollectHostInfo(pipeline::kCompiler, pipeline::kOptimize, profiler_pass_name, start_time,
                                     profiler::GetClockSyscnt(), 0);
@@ -274,6 +279,43 @@ bool Optimizer::traverse_nodes_first() const { return traverse_nodes_first_; }
 bool Optimizer::is_first_order_j() const { return is_first_order_j_; }
 void Optimizer::set_is_first_order_j(bool is_first_order_j) { is_first_order_j_ = is_first_order_j; }
 
+namespace {
+FuncGraphPtr RunRenormalize(const pipeline::ResourcePtr &resource, const FuncGraphPtr &func_graph) {
+  // StepParallel may replace the AbstractValue of the parameters of func_graph,
+  // So generate the args_abs from parameters.
+  abstract::AbstractBasePtrList maybe_new_args;
+  std::transform(func_graph->parameters().begin(), func_graph->parameters().end(), std::back_inserter(maybe_new_args),
+                 [](const AnfNodePtr &param) -> AbstractBasePtr { return param->abstract(); });
+
+  if (common::GetCompileConfig("CHECK_PASS_NODE_SCOPE") == "1") {
+    const auto &all_nodes = TopoSort(func_graph->return_node(), SuccDeeperSimple);
+    for (const auto &node : all_nodes) {
+      validator::ValidateScope(node, "before_renormalize");
+    }
+  }
+
+  return pipeline::Renormalize(resource, func_graph, maybe_new_args);
+}
+}  // namespace
+
+void Optimizer::OptRenormalize() {
+  auto resource = std::dynamic_pointer_cast<pipeline::Resource>(resource_);
+  if (resource == nullptr) {
+    return;
+  }
+
+  if (is_watch_renormalize_) {
+    if (is_untyped_generated_) {
+      func_graph_ = RunRenormalize(resource, func_graph_);
+      clear_is_untyped_generated();
+    } else {
+      MS_LOG(DEBUG) << "Optimizer::step: Skipping Renormalize because is_untyped_generated_ is False.";
+    }
+  } else {
+    func_graph_ = RunRenormalize(resource, func_graph_);
+  }
+}
+
 void Optimizer::OptProcess(OptPass *opt) {
   if (opt->is_renormalize()) {
     if (!changes_since_last_renorm_) {
@@ -282,40 +324,7 @@ void Optimizer::OptProcess(OptPass *opt) {
     if (opt->is_once() && opt->alreay_run()) {
       return;
     }
-    auto resource = std::dynamic_pointer_cast<pipeline::Resource>(resource_);
-    if (resource != nullptr) {
-      // StepParallel may replace the AbstractValue of the parameters of func_graph,
-      // So generate the args_abs from parameters.
-      abstract::AbstractBasePtrList maybe_new_args;
-      if (is_watch_renormalize_) {
-        if (is_untyped_generated_) {
-          std::transform(func_graph_->parameters().begin(), func_graph_->parameters().end(),
-                         std::back_inserter(maybe_new_args),
-                         [](const AnfNodePtr &param) -> AbstractBasePtr { return param->abstract(); });
-          if (common::GetCompileConfig("CHECK_PASS_NODE_SCOPE") == "1") {
-            const auto &all_nodes = TopoSort(func_graph_->return_node(), SuccDeeperSimple);
-            for (const auto &node : all_nodes) {
-              validator::ValidateScope(node, "before_renormalize");
-            }
-          }
-          func_graph_ = pipeline::Renormalize(resource, func_graph_, maybe_new_args);
-          clear_is_untyped_generated();
-        } else {
-          MS_LOG(DEBUG) << "Optimizer::step: Skipping Renormalize because is_untyped_generated_ is False.";
-        }
-      } else {
-        std::transform(func_graph_->parameters().begin(), func_graph_->parameters().end(),
-                       std::back_inserter(maybe_new_args),
-                       [](const AnfNodePtr &param) -> AbstractBasePtr { return param->abstract(); });
-        if (common::GetCompileConfig("CHECK_PASS_NODE_SCOPE") == "1") {
-          const auto &all_nodes = TopoSort(func_graph_->return_node(), SuccDeeperSimple);
-          for (const auto &node : all_nodes) {
-            validator::ValidateScope(node, "before_renormalize");
-          }
-        }
-        func_graph_ = pipeline::Renormalize(resource, func_graph_, maybe_new_args);
-      }
-    }
+    OptRenormalize();
     changes_since_last_renorm_ = false;
     opt->set_alreay_run(true);
   } else if ((*opt)(func_graph_, shared_from_this())) {

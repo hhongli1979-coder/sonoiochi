@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2023-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,6 +17,7 @@
 #define MINDSPORE_CCSRC_BACKEND_COMMON_PASS_ADD_ATTR_TO_NODE_ADD_ATTR_TO_NODE_REGISTER_H_
 
 #include <string>
+
 #include "base/base.h"
 #include "ops_utils/op_utils.h"
 #include "utils/hash_map.h"
@@ -42,7 +43,6 @@ const AnfNodePtr RaggedTensorToSparseFusionProcess(const FuncGraphPtr &, const A
 const AnfNodePtr ResizeV2FusionProcess(const FuncGraphPtr &, const AnfNodePtr &);
 const AnfNodePtr SqueezeAxis(const FuncGraphPtr &, const AnfNodePtr &);
 const AnfNodePtr SparseConcatFusionProcess(const FuncGraphPtr &, const AnfNodePtr &);
-const AnfNodePtr SparseCrossFusionProcess(const FuncGraphPtr &, const AnfNodePtr &);
 const AnfNodePtr SparseTensorDenseMatMulFusionProcess(const FuncGraphPtr &, const AnfNodePtr &);
 const AnfNodePtr SplitFusionProcess(const FuncGraphPtr &, const AnfNodePtr &);
 const AnfNodePtr StandardNormalFusionProcess(const FuncGraphPtr &, const AnfNodePtr &);

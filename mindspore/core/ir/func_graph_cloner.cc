@@ -27,6 +27,8 @@
 #include "utils/ms_context.h"
 #include "utils/profile.h"
 #include "utils/trace_base.h"
+#include "utils/tensor_hook_map.h"
+#include "ir/func_graph_flag.h"
 
 // namespace to support intermediate representation definition
 namespace mindspore {
@@ -57,6 +59,14 @@ GraphDebugInfoPtr CloneGraphDebugInfo(const GraphDebugInfoPtr &debug_info, const
     trace_info->set_debug_info(debug_info);
   }
   return std::make_shared<GraphDebugInfo>(std::move(trace_info));
+}
+
+void CloneTensorHook(const ParameterPtr &old_param, const ParameterPtr &new_param) {
+  if (old_param->has_user_data(TENSOR_HOOK_MAP)) {
+    auto user_data = old_param->user_data<TensorHookMap>(TENSOR_HOOK_MAP);
+    MS_EXCEPTION_IF_NULL(user_data);
+    new_param->set_user_data(TENSOR_HOOK_MAP, user_data);
+  }
 }
 }  // namespace
 
@@ -102,7 +112,7 @@ void Cloner::CloneNode(const AnfNodePtr &node, const FuncGraphPtr &target) {
 void Cloner::CloneParameter(const AnfNodePtr &node, const FuncGraphPtr &target, bool is_add) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(target);
-  auto old_param = node->cast_ptr<Parameter>();
+  auto old_param = node->cast<ParameterPtr>();
   MS_EXCEPTION_IF_NULL(old_param);
   auto debug_info = CloneNodeDebugInfo(node->debug_info(), relation_);
   ParameterPtr new_param;
@@ -123,6 +133,10 @@ void Cloner::CloneParameter(const AnfNodePtr &node, const FuncGraphPtr &target, 
   new_param->set_is_top_graph_param(old_param->is_top_graph_param());
   ScopePtr scope = GetNodeScope(node);
   new_param->set_scope(scope);
+  new_param->set_format(old_param->format());
+
+  CloneTensorHook(old_param, new_param);
+
   replicated_node_[node] = std::move(new_param);
 }
 
@@ -158,7 +172,7 @@ void Cloner::CloneCNodeWithoutInputs(const AnfNodePtr &node, const FuncGraphPtr 
       // Synchronize callers' shadow debug infos.
       auto &new_shadow_debug_infos = new_node->debug_info()->shadow_debug_infos_map();
       const auto &old_shadow_debug_infos = debug_info->shadow_debug_infos_map();
-      new_shadow_debug_infos.insert(old_shadow_debug_infos.cbegin(), old_shadow_debug_infos.cend());
+      (void)new_shadow_debug_infos.insert(old_shadow_debug_infos.cbegin(), old_shadow_debug_infos.cend());
       const auto &old_real_loc = debug_info->real_loc();
       if (!old_real_loc.empty()) {
         new_node->debug_info()->set_real_loc(old_real_loc);
@@ -351,6 +365,9 @@ void Cloner::SetFuncGraphInfo(const FuncGraphPtr &func_graph, const FuncGraphPtr
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(target_func_graph);
   target_func_graph->set_attrs(func_graph->attrs());
+  if (func_graph->has_attr(FUNC_GRAPH_FLAG_CELL_LAZY_INLINE_ORDER) && clone_for_recompute()) {
+    target_func_graph->set_flag(FUNC_GRAPH_FLAG_CELL_LAZY_INLINE_ORDER_CLONE, true);
+  }
   target_func_graph->set_transforms(func_graph->transforms());
   target_func_graph->set_has_vararg(func_graph->has_vararg());
   target_func_graph->set_has_kwarg(func_graph->has_kwarg());
@@ -421,7 +438,7 @@ void Cloner::CloneParameter(const ParameterPtr &param, const AnfNodePtr &node) c
     param->set_abstract(node->abstract());
   }
   if (node->isa<Parameter>()) {
-    auto old_param = node->cast_ptr<Parameter>();
+    auto old_param = node->cast<ParameterPtr>();
     if (old_param->has_default()) {
       // Default parameter can be shared since it is readonly.
       param->set_default_param(old_param->default_param_raw());
@@ -432,6 +449,8 @@ void Cloner::CloneParameter(const ParameterPtr &param, const AnfNodePtr &node) c
     if (lifted != nullptr && *lifted) {
       param->set_user_data<bool>(lifted_user_data_key, std::make_shared<bool>(true));
     }
+
+    CloneTensorHook(old_param, param);
   }
 }
 
@@ -719,9 +738,8 @@ void Cloner::AddInputs(const FuncGraphPtr &func_graph_user, const FuncGraphPtr &
   AnfNodeWeakPtrList inputs;
   AnfNodeWeakPtrList add_params;
   if (!FilterMonadInput(cnode->weak_inputs(), &inputs, &input_u_monad, &input_io_monad)) {
-    constexpr auto recursive_level = 2;
     MS_LOG(INTERNAL_EXCEPTION) << "Cannot have multiple U Monad or multiple IO Monad in one CNode, cnode: "
-                               << cnode->DebugString(recursive_level);
+                               << cnode->DebugString(AnfNode::DebugStringLevel::kLevel2);
   }
   if (!FilterMonadInput(params, &add_params, &param_u_monad, &param_io_monad)) {
     MS_LOG(INTERNAL_EXCEPTION) << "Cannot have multiple U Monad or multiple IO Monad in Parameters list, func_graph: "
@@ -1116,7 +1134,7 @@ FuncGraphPtr TransformableClone(const FuncGraphPtr &func_graph, const TraceInfoP
     if (param_debug_info != nullptr) {
       new_param = new_func_graph->add_parameter(std::move(param_debug_info));
     } else {
-      new_param = new_func_graph->add_parameter(std::move(param_debug_info));
+      new_param = new_func_graph->add_parameter();
     }
     new_param->set_abstract(param->abstract());
   }

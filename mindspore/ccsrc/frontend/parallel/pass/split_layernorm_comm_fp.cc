@@ -18,14 +18,18 @@
 #include <vector>
 #include <memory>
 
+#include "frontend/parallel/pass/split_layernorm_comm_fp.h"
+#include "frontend/parallel/step_parallel.h"
+#include "frontend/jit/ps/graph_circle_handler.h"
+#include "include/utils/anfalgo.h"
+#include "include/utils/parallel_context.h"
+#include "include/utils/utils.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "mindspore/ops/op_def/other_ops.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/math_ops.h"
 #include "mindspore/ops/op_def/nn_optimizer_ops.h"
 #include "mindspore/ops/op_def/nn_ops.h"
-#include "frontend/parallel/pass/split_layernorm_comm_fp.h"
-#include "frontend/parallel/step_parallel.h"
-#include "include/common/utils/utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
@@ -36,8 +40,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
-#include "include/common/utils/anfalgo.h"
-#include "include/backend/anf_runtime_algorithm.h"
+#include "ir/graph_utils.h"
 
 namespace mindspore {
 namespace parallel {
@@ -263,6 +266,7 @@ static void ExpandSliceRangeToLeft(const FuncGraphPtr &func_graph, const FuncGra
     auto slice_pre_cnode_shape = {pre_cnode_shape[kIndex0] / kLongTwo, pre_cnode_shape[kIndex1]};
     slice_pre_cnode_shape_abstract = std::make_shared<abstract::Shape>(slice_pre_cnode_shape);
     auto pre_node_prim = GetCNodePrimitive(pre_cnode);
+    MS_EXCEPTION_IF_NULL(pre_node_prim);
     auto node_users = manager->node_users()[split_cnode];
     for (const auto &node_user : node_users) {
       auto tuple_get_item_node = node_user.first;
@@ -303,6 +307,7 @@ static void ExpandSliceRangeToRight(const FuncGraphPtr &func_graph, const FuncGr
     auto next_cnode = node_users.front().first->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(next_cnode);
     auto next_cnode_prim = GetCNodePrimitive(next_cnode);
+    MS_EXCEPTION_IF_NULL(next_cnode_prim);
     if (!IsOneOfPrimitiveCNode(next_cnode, {prim::kPrimCast, prim::kPrimGeLU, prim::kPrimFastGeLU})) {
       return;
     }
@@ -436,10 +441,13 @@ void SplitLayerNormCommFp(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
+  circle_handler::SetAttrToDepend(func_graph);
   auto todo = DeepScopedGraphSearchWithFilter(func_graph->get_return(), AlwaysInclude, PatternFilter);
   for (const auto &node : todo) {
     SplitIntoInterleaved(func_graph, manager, node);
   }
+  circle_handler::DetectAndRevertGraphCircle(func_graph, manager, "SplitMatmulCommElementwiseFp",
+                                             "interleaved_layernorm_comm");
 }
 }  // namespace parallel
 }  // namespace mindspore

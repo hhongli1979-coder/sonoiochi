@@ -17,13 +17,11 @@
 #ifndef MINDSPORE_CORE_IR_MAP_TENSOR_H_
 #define MINDSPORE_CORE_IR_MAP_TENSOR_H_
 
-#include <tuple>
 #include <memory>
 #include <vector>
 #include <string>
 #include <utility>
 #include "ir/anf.h"
-#include "ir/dtype.h"
 #include "ir/tensor.h"
 #include "ir/param_info.h"
 #include "ir/scalar.h"
@@ -65,21 +63,7 @@ class MS_CORE_API MapTensor final : public Tensor {
   /// \param[in] permit_filter_value [ValuePtr] The permit filter value.
   /// \param[in] evict_filter_value [ValuePtr] The evict filter value.
   MapTensor(TypeId key_dtype, TypeId value_dtype, const ShapeVector &value_shape, const ValuePtr &default_value,
-            const ValuePtr &permit_filter_value = nullptr, const ValuePtr &evict_filter_value = nullptr)
-      : key_dtype_(key_dtype), default_value_(default_value) {
-    data_type_ = value_dtype;
-    value_shape_ = value_shape;
-    key_shape_ = {abstract::Shape::kShapeDimAny};
-    shape_ = {abstract::Shape::kShapeDimAny};
-    (void)shape_.insert(shape_.cend(), value_shape.cbegin(), value_shape.cend());
-    size_ = shape_[0];
-    ShapeVector key_shape = {abstract::Shape::kShapeDimAny};
-    key_tensor_ = std::make_shared<Tensor>(key_dtype, key_shape);
-    value_tensor_ = std::make_shared<Tensor>(value_dtype, shape_);
-    status_tensor_ = std::make_shared<Tensor>(kNumberTypeInt, key_shape);
-    permit_filter_value_ = (permit_filter_value == nullptr) ? std::make_shared<Int64Imm>(1) : permit_filter_value;
-    evict_filter_value_ = (evict_filter_value == nullptr) ? std::make_shared<Int64Imm>(INT64_MAX) : evict_filter_value;
-  }
+            const ValuePtr &permit_filter_value = nullptr, const ValuePtr &evict_filter_value = nullptr);
 
   /// \brief Create a new MapTensor.
   ///
@@ -168,13 +152,14 @@ class MS_CORE_API MapTensor final : public Tensor {
 
   /// \brief Exported MapTensor data from device.
   ///
-  /// \param[in] device_sync [DeviceSyncPtr] The device resource synchronizer(such as DeviceAddress).
+  /// \param[in] device_sync [DeviceAddressPtr] The device resource synchronizer(such as DeviceAddress).
   /// \param[in] incremental [bool] True for incremental export, false for full export.
   /// \param[out] last_slice [bool *] Point a bool variable which indicates whether the slice by export is the last
   /// slice, that is, the export is complete and all slices are exported. nullptr indicates that slice export is
   /// disabled.
   /// \return The exported data.
-  ExportData ExportDataFromDevice(const DeviceSyncPtr &device_sync, bool incremental, bool *last_slice = nullptr) const;
+  ExportData ExportDataFromDevice(const DeviceAddressPtr &device_sync, bool incremental,
+                                  bool *last_slice = nullptr) const;
 
   /// \brief Get three tensor length from device data with tensor shape and type.
   ///

@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-#include "include/common/utils/tensor_future.h"
+#include "include/utils/tensor_future.h"
 #include "pybind_api/gil_scoped_long_running.h"
 
 namespace mindspore {
@@ -31,7 +31,7 @@ DeviceAddressFuture::~DeviceAddressFuture() {
   }
 }
 
-std::shared_ptr<DeviceSync> DeviceAddressFuture::Get() {
+std::shared_ptr<DeviceAddress> DeviceAddressFuture::Get() {
   std::call_once(once_flag_, [this]() {
     if (future_.valid()) {
       // cppcheck-suppress unreadVariable

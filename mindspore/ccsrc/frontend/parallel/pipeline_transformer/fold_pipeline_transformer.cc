@@ -23,22 +23,22 @@
 #include <memory>
 #include "frontend/parallel/pipeline_transformer/pipeline_transformer.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
-#include "frontend/parallel/graph_util/graph_splitter.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/group_manager.h"
 #include "frontend/parallel/parameter_manager.h"
-#include "include/common/utils/parallel_context.h"
+#include "include/utils/parallel_context.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/node_check.h"
 #include "frontend/parallel/graph_util/node_info.h"
 #include "frontend/parallel/graph_util/pipeline_split_utils.h"
 #include "frontend/parallel/step_parallel_utils.h"
+#include "frontend/parallel/graph_util/graph_utils.h"
 #include "ir/anf.h"
 #include "ir/graph_utils.h"
 #include "mindspore/ops/op_def/other_ops.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
-#include "include/common/utils/comm_manager.h"
+#include "include/utils/comm_manager.h"
 #include "utils/ms_context.h"
 #include "frontend/parallel/parallel_node_check.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
@@ -271,6 +271,7 @@ SendAttr FoldPipelineTransformer::InsertSend(const AnfNodePtr &parameter, int64_
   OperatorAttrs attrs = {attr_tag, attr_rank, attr_group, attr_group_back};
   CNodePtr send = CreateCNodeByInputsAndAttr(graph, SEND, SEND, send_input, attrs);
   auto prim = GetCNodePrimitive(send);
+  MS_EXCEPTION_IF_NULL(prim);
   AnfNodePtr care_node;
   bool is_param = true;
   auto op_info_pair = GetOpInfoPair(parameter, parameter, &care_node, &is_param);
@@ -435,12 +436,13 @@ AnfNodePtr FoldPipelineTransformer::Reuse(const AnfNodePtr &node, int64_t stage,
     auto input = zipp.first;
     auto send_segment = zipp.second;
     auto cnode = input->cast<CNodePtr>();
-    if (!cnode) {
+    if (cnode == nullptr) {
       continue;
     }
     if (IsPrimitiveCNode(cnode, prim::kPrimDepend)) {
       cnode = cnode->input(DEPEND_NODE_SOURCE_INDEX)->cast<CNodePtr>();
     }
+    MS_EXCEPTION_IF_NULL(cnode);
     if (cnode->input(1) == node) {
       auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
       MS_EXCEPTION_IF_NULL(prim);
@@ -538,8 +540,10 @@ void FoldPipelineTransformer::CutBorderForNode(const FuncGraphPtr &graph, const 
       continue;
     }
 
-    auto micro = user_node->cast<CNodePtr>()->GetPrimalAttr(MICRO);
-    if (!micro) {
+    auto user_cnode = user_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(user_cnode);
+    auto micro = user_cnode->GetPrimalAttr(MICRO);
+    if (micro == nullptr) {
       MS_LOG(INFO) << "Can't find micro_batch information, use micro(0)";
       micro = MakeValue(int64_t(0));
     }

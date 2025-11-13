@@ -14,11 +14,8 @@
 # ============================================================================
 """mint nn functional."""
 from __future__ import absolute_import
-import mindspore.ops as ops
-import mindspore.mint as mint
-from mindspore import log as logger
+from mindspore import ops
 from mindspore import _checkparam as validator
-from mindspore.ops.primitive import constexpr
 from mindspore.ops.function.nn_func import max_pool2d_ext as max_pool2d
 from mindspore.ops.functional import (
     conv_transpose2d,
@@ -55,8 +52,9 @@ from mindspore.ops.function.nn_func import relu_
 
 # 14
 from mindspore.ops.function.nn_func import dropout_ext as dropout
+from mindspore.ops.function.nn_func import dropout2d_ext as dropout2d
 # 15
-from mindspore.ops.function.nn_func import conv1d_ext as conv1d
+from mindspore.ops.functional_overload import conv1d
 from mindspore.ops.function.nn_func import conv2d_ext as conv2d
 # 16
 from mindspore.ops.function.nn_func import log_softmax_ext as log_softmax
@@ -67,7 +65,7 @@ from mindspore.ops.auto_generate import prelu
 # 20
 
 # 21
-from mindspore.ops.function.nn_func import conv3d_ext as conv3d
+from mindspore.ops.functional_overload import conv3d
 # 22
 
 # 23
@@ -126,6 +124,7 @@ from mindspore.ops.auto_generate import inplace_silu
 
 # 49
 from mindspore.ops.functional import sigmoid
+from mindspore.ops.functional import inplace_sigmoid as sigmoid_
 # 50
 
 # 51
@@ -279,7 +278,7 @@ from mindspore.ops.function.nn_func import kl_div_ext as kl_div
 from mindspore.ops.function.nn_func import logsigmoid_ext as logsigmoid
 
 from mindspore.ops.auto_generate import adaptive_avg_pool1d
-
+from mindspore.ops.auto_generate import cosine_embedding_loss
 from mindspore.ops.functional import adaptive_avg_pool2d_ext as adaptive_avg_pool2d
 from mindspore.ops.function.nn_func import cross_entropy_ext as cross_entropy
 from mindspore.ops.function.nn_func import nll_loss_ext as nll_loss
@@ -502,9 +501,6 @@ def relu6(input, inplace=False):
     .. image:: ../images/ReLU6.png
         :align: center
 
-    .. warning::
-        This is an experimental optimizer API that is subject to change.
-
     Args:
         input (Tensor): input Tensor. Dtype is in int8, int16, int32, int64, uint8, float16, float32, bfloat16.
         inplace (bool, optional): Whether to apply erasing inplace. Default: ``False``.
@@ -558,7 +554,10 @@ def binary_cross_entropy(input, target, weight=None, reduction='mean'):
         \end{cases}
 
     .. warning::
-        - The value of `input` must range from `0` to `l`.
+        The value of `input` must range from `0` to `l`.
+
+    .. note::
+        Currently, when the platform is Ascend, all gradient calculations are performed on NPU.
 
     Args:
         input (Tensor): The predictive value whose data type must be float16 or float32.
@@ -767,9 +766,6 @@ def smooth_l1_loss(input, target, reduction='mean', beta=1.0):
     Here :math:`\text{beta}` controls the point where the loss function changes from quadratic to linear.
     :math:`\text{beta} \geq 0` , its default value is ``1.0`` . :math:`N` is the batch size.
 
-    .. warning::
-        This is an experimental optimizer API that is subject to change.
-
     Note:
         - Arg `input` and `target` comply with the implicit type conversion rules to make the data types consistent.
           If they have different data types, the lower precision data type will be converted to relatively the
@@ -832,104 +828,6 @@ def smooth_l1_loss(input, target, reduction='mean', beta=1.0):
         0.5
     """
     return ops.function.smooth_l1_loss(input, target, beta, reduction)
-
-
-@constexpr
-def log_warning(msg):
-    """Adds warning to logger."""
-    logger.warning(msg)
-
-
-def dropout2d(input, p=0.5, training=True):
-    r"""
-    During training, randomly zeroes some channels of the input tensor with probability `p`
-    from a Bernoulli distribution (For a 4-dimensional tensor with a shape of :math:`(N, C, H, W)`,
-    the channel feature map refers to a 2-dimensional feature map with the shape of :math:`(H, W)`).
-
-    For example, the :math:`j\_th` channel of the :math:`i\_th` sample in the batched input is a to-be-processed
-    `2D` tensor input[i,j].
-    Each channel will be zeroed out independently on every forward call which based on Bernoulli distribution
-    probability `p`.
-    The parper `Dropout: A Simple Way to Prevent Neural Networks from Overfitting
-    <http://www.cs.toronto.edu/~rsalakhu/papers/srivastava14a.pdf>`_ mentioned this technology, and it is proved that
-    it can effectively reduce over fitting and prevent neuronal coadaptation.
-    For more details, refer to `Improving neural networks by preventing co-adaptation of feature detectors
-    <https://arxiv.org/pdf/1207.0580.pdf>`_ .
-
-    `dropout2d` can improve the independence between channel feature maps.
-
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
-
-    Args:
-        input (Tensor): A `4D` tensor with shape :math:`(N, C, H, W)`, where `N` is the batch size, `C` is the number
-            of channels, `H` is the feature height, and `W` is the feature width.
-        p (float, optional): The dropping probability of a channel, between 0 and 1, e.g. `p` = 0.8,
-            which means dropping out 80% of channels. Default: ``0.5`` .
-        training(bool, optional): If `training` is True, applying dropout, otherwise, not applying. Default: ``True`` .
-
-    Returns:
-        Tensor, output, with the same shape and data type as `input`.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If the data type of `p` is not float.
-        ValueError: If `p` is out of the range `[0.0, 1.0]`.
-
-    Supported Platforms:
-        ``Ascend``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, mint
-        >>> input = Tensor(np.ones([2, 1, 2, 3]), mindspore.float32)
-        >>> output = mint.nn.functional.dropout2d(input, 0.5)
-        >>> print(output.shape)
-        (2, 1, 2, 3)
-    """
-    def dropout2d_impl_(input, p, training):
-        if p == 0 or not training or input.numel() == 0:
-            return input
-
-        if p == 1:
-            return mint.mul(input, mint.zeros((), dtype=input.dtype))
-
-        if input.ndim < 2:
-            raise ValueError(f'For dropout2d, input size after unsqueeze must be greater or equal to 2')
-
-        if ops.is_sequence_shape_unknown(input.shape):
-            input_tensor_shape = ops.TensorShape()(input)
-            nosie_tensor_shape = mint.ones_like(input_tensor_shape)
-            nosie_tensor_shape[0] = input_tensor_shape[0]
-            nosie_tensor_shape[1] = input_tensor_shape[1]
-            nosie_shape = ops.TensorToTuple()(nosie_tensor_shape)
-        else:
-            nosie_shape = input.shape[:2] + tuple(1 for _ in range(len(input.shape) - 2))
-        nosie = mint.full(nosie_shape, 1 - p, dtype=input.dtype)
-        nosie = mint.bernoulli(nosie)
-        nosie = mint.div(nosie, 1 - p)
-
-        return mint.mul(input, nosie)
-
-    validator.check_float_range(p, 0.0, 1.0, validator.INC_BOTH, "p", "dropout2d")
-    validator.check_bool(training, "training", "dropout2d")
-
-    if input.ndim not in (3, 4):
-        log_warning(f"dropout2d receviced a {input.ndim}-D input which is not recommended. Please use dropout instead.")
-
-    is_batched = input.ndim == 4
-    if not is_batched:
-        input_shape = input.shape
-        if ops.is_sequence_shape_unknown(input.shape):
-            input_shape = ops.TensorToTuple()(ops.TensorShape()(input))
-        input = input.reshape((1, *input_shape))
-        result = dropout2d_impl_(input, p, training)
-        result = result.reshape(input_shape)
-    else:
-        result = dropout2d_impl_(input, p, training)
-
-    return result
 
 
 def normalize(input, p=2.0, dim=1, eps=1e-12):
@@ -1057,7 +955,6 @@ def adaptive_avg_pool3d(input, output_size):
 
     .. warning::
         For Ascend, it is only supported on Atlas A2 Training Series Products.
-        This is an experimental optimizer API that is subject to change or deletion.
 
     Args:
         input (Tensor): The input of adaptive_avg_pool3d, which is a 4D or 5D Tensor.
@@ -1181,7 +1078,6 @@ __all__ = [
 
     # 11
     'relu',
-
     'relu_',
 
     # 12
@@ -1262,6 +1158,7 @@ __all__ = [
 
     # 49
     'sigmoid',
+    'sigmoid_',
     # 50
 
     # 51
@@ -1393,13 +1290,10 @@ __all__ = [
     # 258
     'mse_loss',
     # 259
-
     'adaptive_avg_pool1d',
-
     'adaptive_avg_pool2d',
 
     # 350
-    'conv1d',
 
     # 393
     'dropout2d',
@@ -1413,4 +1307,5 @@ __all__ = [
     'relu6',
     # 548
     'kl_div',
+    'cosine_embedding_loss',
 ]

@@ -22,7 +22,7 @@
 #include <vector>
 #include "op_def/framework_ops.h"
 #include "op_def/sequence_ops.h"
-#include "include/common/env_vars.h"
+#include "include/utils/env_vars.h"
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_h.h"
@@ -69,7 +69,6 @@ const AnfNodePtr AddAttrToDump::Process(const FuncGraphPtr &func_graph, const An
   auto primitive = GetCNodePrimitive(cnode);
   MS_EXCEPTION_IF_NULL(primitive);
 
-#if !defined(BUILD_LITE)
   if (common::GetDumpSliceSize() > 0) {
     constexpr int64_t kMegaBytes = 1LL << 20;
     int64_t slice_size_in_bytes = common::GetDumpSliceSize() * kMegaBytes;
@@ -77,7 +76,6 @@ const AnfNodePtr AddAttrToDump::Process(const FuncGraphPtr &func_graph, const An
     (void)primitive->AddAttr("wait_time", MakeValue<int>(common::GetDumpWaitTime()));
     (void)primitive->AddAttr("slice_sync", MakeValue<bool>(true));
   }
-#endif
 
   return cnode;
 }
