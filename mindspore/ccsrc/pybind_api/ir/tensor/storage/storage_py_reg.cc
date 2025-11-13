@@ -181,11 +181,10 @@ static PyObject *StoragePy_shareFd(PyObject *self, PyObject *noargs) {
   }
   int64_t nbytes = self_.NBytes();
   TypeId type_id = self_.GetTypeId();
-  // PyObject* type_id_py = PyLong_FromLongLong(type_id);
-  ShapeVector shape = self_.GetShapeVector();
-  PyObject* shape_py_list = PyList_New(shape.size());
-  for (size_t i = 0; i < shape.size(); ++i) {
-    PyList_SET_ITEM(shape_py_list, i, PyLong_FromLongLong(shape[i]));
+  ShapeVector shape_vector = self_.GetShapeVector();
+  PyObject* shape_py_list = PyList_New(shape_vector.size());
+  for (size_t i = 0; i < shape_vector.size(); ++i) {
+    PyList_SET_ITEM(shape_py_list, i, PyLong_FromLongLong(shape_vector[i]));
   }
   
   auto map_allocator = self_.GetMapAllocator();
@@ -193,41 +192,27 @@ static PyObject *StoragePy_shareFd(PyObject *self, PyObject *noargs) {
     // pass
     MS_LOG(INFO) << "StoragePy_shareFd map_allocator exist.";
   } else {
-    MS_LOG(WARNING) << "StoragePy_shareFd type_id:" << self_.GetTypeId();
-    MS_LOG(WARNING) << "StoragePy_shareFd shape:" << self_.GetShapeVector();
-    MS_LOG(WARNING) << "StoragePy_shareFd nbytes:" << nbytes;
-
     std::string filename = NewShareMemoryHandle();
-    MS_LOG(WARNING) << "StoragePy_shareFd filename:" << filename;
-
-    // auto* map_allocator = new MapAllocator(filename, true, -1, nbytes);
     map_allocator = std::make_shared<MapAllocator>(filename, true, -1, nbytes);
-    MS_LOG(WARNING) << "StoragePy_shareFd map_allocator init.";
-
+    MS_LOG(INFO) << "StoragePy_shareFd type_id:" << type_id << ", shape_vector:" << shape_vector
+                    << ", nbytes:" << nbytes << ", filename:" << filename << ", original DataPtr:" << self_.DataPtr()
+                    << ", map_allocator.ptr:" <<  map_allocator->data();
     {
       // copy data to share memory may take long time, so release gil
       pybind11::gil_scoped_release release_gil;
       // H2H copy
-      MS_LOG(WARNING) << "StoragePy_shareFd begin huge_memcpy.";
-      MS_LOG(WARNING) << "StoragePy_shareFd DataPtr:" << self_.DataPtr();
-      MS_LOG(WARNING) << "StoragePy_shareFd map_allocator->data():" << map_allocator->data();
       auto memcpy_ret = common::huge_memcpy(reinterpret_cast<uint8_t *>(map_allocator->data()), static_cast<size_t>(nbytes),
                                             reinterpret_cast<uint8_t *>(self_.DataPtr()), static_cast<size_t>(nbytes));
       if (memcpy_ret != EOK) {
         MS_LOG(EXCEPTION) << "memcpy failed!";
       }
-      MS_LOG(WARNING) << "StoragePy_shareFd end huge_memcpy.";
     }
-    auto device_address = DeviceAddressMaker(map_allocator->data(), self_.GetTypeId(), self_.GetShapeVector())
+    auto device_address = DeviceAddressMaker(map_allocator->data(), type_id, shape_vector)
                           .set_maker(GetDeviceAddressMaker(device::DeviceType::kCPU))
                           .make_device_address();
     // TODO: shared_ptr, or unique_ptr ?
     std::dynamic_pointer_cast<device::DeviceAddress>(device_address)->set_map_allocator(map_allocator);
     self_.SetDevicePointer(std::dynamic_pointer_cast<device::DeviceAddress>(device_address)->device_pointer());
-    // auto storage_base = std::make_shared<StorageBase>(device_address);
-    // Storage storage = Storage(storage_base);
-    MS_LOG(WARNING) << "StoragePy_shareFd storage init.";
-
   }
   PyObject *tuple_ret = PyTuple_New(4);
   PyTuple_SetItem(tuple_ret, 0, PyLong_FromLong(map_allocator->fd()));
@@ -235,9 +220,7 @@ static PyObject *StoragePy_shareFd(PyObject *self, PyObject *noargs) {
   PyTuple_SetItem(tuple_ret, 2, PyLong_FromLong(type_id));
   PyTuple_SetItem(tuple_ret, 3, shape_py_list);
 
-  MS_LOG(WARNING) << "StoragePy_shareFd exit.";
   return tuple_ret;
-
   HANDLE_MS_EXCEPTION_END 
 }
 
@@ -251,20 +234,19 @@ static PyObject *StoragePy_newSharedFd(PyObject *_unused, PyObject *args) {
   PyObject* _size = PyTuple_GET_ITEM(args, 1);
   PyObject* _type_id = PyTuple_GET_ITEM(args, 2);
   PyObject* _shape = PyTuple_GET_ITEM(args, 3);
-  MS_LOG(WARNING) << "StoragePy_newSharedFd _tmp_fd:" << _tmp_fd << ", _size:" << _size << ", _type_id:" << _type_id << ", _shape:" << _shape;
   
   int tmp_fd = (int)PyLong_AsLongLong(_tmp_fd);
   int64_t size = (int64_t)PyLong_AsLongLong(_size);
-  TypeId type_id = TypeId((int)PyLong_AsLongLong(_type_id));
+  TypeId type_id = TypeId((int)PyLong_AsLong(_type_id));
 
   Py_ssize_t shape_size = PyList_Size(_shape);
-  // ShapeVector shape_vec{SizeToLong(tensor_size)};
   ShapeVector shape_vec{static_cast<int64_t>(shape_size)};
   for (Py_ssize_t i = 0; i < shape_size; ++i) {
     PyObject* item = PyList_GetItem(_shape, i);
     shape_vec.push_back(PyLong_AsLongLong(item));
   }
-  MS_LOG(WARNING) << "StoragePy_newSharedFd tmp_fd:" << tmp_fd << ", size:" << size << ", type_id:" << type_id << ", shape_vec:" << shape_vec;
+  MS_LOG(INFO) << "StoragePy_newSharedFd tmp_fd:" << tmp_fd << ", size:" << size << ", type_id:" << type_id
+               << ", shape_vec:" << shape_vec;
 
   // duplicate the file descriptor, this is defensive operation to avoid that the original fd is released elsewhere
   int fd = dup(tmp_fd);
@@ -274,18 +256,14 @@ static PyObject *StoragePy_newSharedFd(PyObject *_unused, PyObject *args) {
   }
 
   auto map_allocator = std::make_shared<MapAllocator>("", false, fd, size);
-  MS_LOG(WARNING) << "StoragePy_newSharedFd map_allocator init.";
-
   auto device_address = DeviceAddressMaker(map_allocator->data(), type_id, shape_vec)
                         .set_maker(GetDeviceAddressMaker(device::DeviceType::kCPU))
                         .make_device_address();
-  // TODO: shared_ptr, or unique_ptr ?
   std::dynamic_pointer_cast<device::DeviceAddress>(device_address)->set_map_allocator(map_allocator);
-
   auto storage_base = std::make_shared<StorageBase>(device_address);
   Storage storage = Storage(storage_base);
-  return CreateStoragePyObj(storage);
 
+  return CreateStoragePyObj(storage);
   HANDLE_MS_EXCEPTION_END
 }
 
@@ -346,7 +324,7 @@ void RegStorage(py::module *m) {
 }
 
 void PostRegStorage(py::module *m) {
-  MS_LOG(WARNING) << "PostRegStorage enter.";
+  MS_LOG(INFO) << "PostRegStorage enter.";
   py::object obj = m->attr("UntypedStorage");
   StoragePyClass = (PyTypeObject*)obj.ptr();
   if (!StoragePyClass) {
