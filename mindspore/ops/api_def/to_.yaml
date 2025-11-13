@@ -1,0 +1,7 @@
+to_:
+  - op_yaml: inplace_to_device_op.yaml
+    py_method: tensor_to
+    Ascend: pyboost
+    CPU: pyboost
+    GPU: pyboost
+    interface: tensor
