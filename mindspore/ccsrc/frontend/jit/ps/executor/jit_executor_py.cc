@@ -26,6 +26,7 @@
 #include "frontend/jit/ps/validator.h"
 #include "frontend/optimizer/ad/dfunctor.h"
 #include "frontend/optimizer/ad/prim_bprop_optimizer.h"
+#include "tools/profiler/mstx/mstx_impl.h"
 #include "utils/phase.h"
 #include "include/utils/fallback.h"
 #include "include/utils/compile_cache_context.h"
@@ -59,6 +60,9 @@ void Optimize(const ResourcePtr &resource, const std::vector<PassItem> &passes) 
     bool is_jit_grad = pynative::GradState::Get().RequiresGrad();
     static const auto compile_profile_finish_action = common::GetCompileConfig("COMPILE_PROFILE_FINISH_ACTION");
     size_t counter = 0;
+    uint64_t optimize_id = 0;
+    MSTX_START(optimize_id, std::string("optimize").c_str(), nullptr,
+               mindspore::profiler::MSTX_DOMAIN_SLOW_START);
     for (auto &pass : passes) {
       std::string pass_name = pass.first;
       MsProfileStatGuard stat_guard(std::move(pass_name), "compile_irpass", true);
@@ -112,6 +116,7 @@ void Optimize(const ResourcePtr &resource, const std::vector<PassItem> &passes) 
         already_print_profile = true;
       }
     }
+    MSTX_END(optimize_id, mindspore::profiler::MSTX_DOMAIN_SLOW_START);
   });
 
   if (EnabledProfile()) {

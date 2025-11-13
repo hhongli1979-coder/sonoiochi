@@ -73,6 +73,7 @@ from mindspore.parallel.checkpoint_transform import load_distributed_checkpoint 
 from mindspore.parallel.checkpoint_transform import merge_sliced_parameter as new_merge_sliced_parameter
 from mindspore.parallel.checkpoint_transform import build_searched_strategy as new_build_searched_strategy
 from mindspore.parallel.transform_safetensors import _fast_safe_open
+from mindspore.profiler import mstx
 from mindspore.train._utils import get_parameter_redundancy, _progress_bar, _load_and_transform
 from mindspore._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_file, \
     split_mindir, split_dynamic_mindir, _get_snapshot_params
@@ -629,6 +630,7 @@ def _async_process_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-G
     _exec_save(ckpt_file_name, data_list, enc_key, enc_mode, map_param_inc, crc_check, format, remove_redundancy)
 
 
+@mstx.range_decorator(message="save_checkpoint", domain="slow_start")
 def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                     async_save=False, append_dict=None, enc_key=None, enc_mode="AES-GCM", choice_func=None,
                     crc_check=False, format="ckpt", **kwargs):
@@ -1287,6 +1289,7 @@ def _load_into_param_dict(ckpt_file_name, parameter_dict, specify_prefix, filter
                                        "failed to load the checkpoint file {}.".format(ckpt_file_name)) from e
 
 
+@mstx.range_decorator(message="load_checkpoint", domain="slow_start")
 def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=None,
                     dec_key=None, dec_mode="AES-GCM", specify_prefix=None, choice_func=None,
                     crc_check=False, remove_redundancy=False, format="ckpt"):
@@ -1673,6 +1676,7 @@ def _check_remove_redundancy_net(net):
                          "the network should be compiled.")
 
 
+@mstx.range_decorator(message="load_param_into_net", domain="slow_start")
 def load_param_into_net(net, parameter_dict, strict_load=False, remove_redundancy=False):
     """
     Load parameters into network, return parameter list that are not loaded in the network.
