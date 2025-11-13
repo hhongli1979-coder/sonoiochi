@@ -35,9 +35,12 @@ def reduce_tensor(tensor):
             "Tensor with requires grad or is leaf can not be reduced across process."
         )
     storage = tensor.untyped_storage()
-    metadata = (tensor.storage_offset(), tensor.shape, tensor.stride(), tensor._requires_grad,)
-
-    return (rebuild_tensor, (type(tensor), storage, metadata))
+    if storage.nbytes() == 0:
+        metadata = (tensor.dtype, tensor.device, tensor._requires_grad,)
+        return (rebuild_tensor_empty, (type(tensor), metadata))
+    else :
+        metadata = (tensor.storage_offset(), tensor.shape, tensor.stride(), tensor._requires_grad,)
+        return (rebuild_tensor, (type(tensor), storage, metadata))
 
 def rebuild_tensor(cls, storage, metadata):
     storage_offset, shape, stride, requires_grad = metadata
@@ -51,6 +54,11 @@ def _rebuild_tensor(storage, storage_offset, shape, stride):
     t = mint.empty((0,), dtype=storage.dtype, device=storage.device)
     return t.set_(storage, storage_offset, shape, stride)
 
+def rebuild_tensor_empty(cls, metadata):
+    dtype, device, requires_grad = metadata
+    t = mint.empty((0,), dtype=dtype, device=device)
+    t._requires_grad = requires_grad
+    return t
 
 def reduce_storage(storage):
     fd, size, type_id, shape_vec = storage._share_fd_cpu_()
