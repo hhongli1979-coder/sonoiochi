@@ -267,6 +267,22 @@ static PyObject *StoragePy_newSharedFd(PyObject *_unused, PyObject *args) {
   HANDLE_MS_EXCEPTION_END
 }
 
+static PyObject* StoragePy_isShared(PyObject* self, PyObject* noargs) {
+  HANDLE_MS_EXCEPTION
+  StoragePy_assertNotNull(self);
+  auto self_ = StoragePy_Unpack(self);
+  auto device_type = self_.device();
+  if (device_type == "Ascend") {
+    Py_RETURN_TRUE;
+  }
+  if (self_.GetMapAllocator()) {
+    Py_RETURN_TRUE;
+  } else {
+    Py_RETURN_FALSE;
+  }
+  HANDLE_MS_EXCEPTION_END
+}
+
 static PyObject *StoragePy_device(PyObject *self, PyObject *_unused) {
   HANDLE_MS_EXCEPTION
   StoragePy_assertNotNull(self);
@@ -301,6 +317,7 @@ static PyMethodDef StoragePy_methods[] = {
   {"data_ptr", StoragePy_DataPtr, METH_NOARGS, nullptr},
   {"_share_fd_cpu_", StoragePy_shareFd, METH_NOARGS, nullptr},
   {"_new_shared_fd_cpu", StoragePy_newSharedFd, METH_VARARGS | METH_STATIC, nullptr},
+  {"is_shared", StoragePy_isShared, METH_NOARGS, nullptr},
   {nullptr}};
 
 void RegStorage(py::module *m) {
