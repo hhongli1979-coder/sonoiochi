@@ -240,7 +240,7 @@ static PyObject *StoragePy_newSharedFd(PyObject *_unused, PyObject *args) {
   TypeId type_id = TypeId((int)PyLong_AsLong(_type_id));
 
   Py_ssize_t shape_size = PyList_Size(_shape);
-  ShapeVector shape_vec{static_cast<int64_t>(shape_size)};
+  ShapeVector shape_vec;
   for (Py_ssize_t i = 0; i < shape_size; ++i) {
     PyObject* item = PyList_GetItem(_shape, i);
     shape_vec.push_back(PyLong_AsLongLong(item));

@@ -107,10 +107,7 @@ def send_tensor(queue, event):
     event.wait()
 
 
-@arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_ipc_share_memory_1(mode):
     ms.context.set_context(mode=mode)
@@ -131,8 +128,7 @@ def test_ipc_share_memory_1(mode):
         total_waiting_time = 0
         waiting_time = 0.5
         is_set = False
-        # Once the child process is done, it will set the event to notify the
-        # parent accordingly
+        # the child process will set event to notify parent process
         while total_waiting_time <= MAX_WAITING_TIME_IN_SECONDS and not is_set:
             time.sleep(waiting_time)
             total_waiting_time += waiting_time
@@ -156,10 +152,7 @@ def test_ipc_share_memory_1(mode):
         do_test()
 
 
-@arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_ipc_share_memory_2(mode):
     ms.context.set_context(mode=mode)
@@ -190,10 +183,7 @@ def test_ipc_share_memory_2(mode):
         test_receive()
 
 
-@arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_ipc_share_list(mode):
     ms.context.set_context(mode=mode)
@@ -206,6 +196,7 @@ def test_ipc_share_list(mode):
         q.put(data)
         new_data = q.get(timeout=1)
 
+        assert new_data[0].nbytes == 36
         res1 = np.allclose(new_data[1], flag_tensor, rtol=1e-5, equal_nan=True)
         print('res1:', res1)
         assert res1
@@ -224,10 +215,7 @@ def test_ipc_share_list(mode):
         do_test()
 
 
-@arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_ipc_pool(mode):
     ms.context.set_context(mode=mode)
@@ -251,10 +239,7 @@ def test_ipc_pool(mode):
             do_test()
 
 
-@arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_ipc_ascend_tensor(mode):
     ms.context.set_context(mode=mode)
@@ -270,31 +255,30 @@ def test_ipc_ascend_tensor(mode):
         assert np.allclose(out, flag_tensor, rtol=1e-5, equal_nan=True)
 
 
-@arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_ipc_tensor_is_shared(mode):
     ms.context.set_context(mode=mode)
     ctx = mp.get_context('spawn')
 
     t = Tensor([[1,2,3], [4,5,6], [7,8,9]], dtype=ms.int32)
+    assert not t.is_shared()
     q = ctx.Queue()
     q.put(t)
+    out = q.get()
     assert t.is_shared()
+    assert out.is_shared()
 
 
-@arg_mark(plat_marks=['platform_ascend'],
-          level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_ipc_empty_tensor(mode):
     q = mp.Queue()
     empty = Tensor([], dtype=ms.int32)
     q.put(empty)
     out = q.get()
+    assert out.nbytes == 0
+    assert out.dtype == ms.int32
 
     input_size = (0,)
     assert np.allclose(out.shape, input_size)
