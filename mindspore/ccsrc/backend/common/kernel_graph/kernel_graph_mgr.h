@@ -24,12 +24,12 @@
 
 #include "utils/hash_map.h"
 #include "include/backend/kernel_graph.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
 #include "ir/anf.h"
 #include "ir/tensor.h"
 #include "include/runtime/hardware_abstract/kernel_base/kernel_info.h"
 #include "utils/ms_context.h"
-#include "runtime/hardware_abstract/device_context/device_context.h"
+#include "include/runtime/hardware_abstract/device_context/device_context.h"
 #include "include/backend/visible.h"
 
 namespace mindspore {
@@ -114,7 +114,7 @@ class BACKEND_COMMON_EXPORT KernelGraphMgr {
   void ClearPartialParameterMap() { partial_parameters_map_.clear(); }
 
   mindspore::HashMap<FuncGraph *, KernelGraphPtr> GetFrontBackendGraphMap() const { return front_backend_graph_map_; }
-  void CacheKernelGraph(const std::vector<KernelGraphPtr> &kgs);
+  bool CacheKernelGraph(const std::vector<KernelGraphPtr> &kgs);
   // do inline
   static AnfNodePtr DoInline(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_func_graph,
                              const AnfNodePtrList &func_graph_args, const CNodePtr &call_node,

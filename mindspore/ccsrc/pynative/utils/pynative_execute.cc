@@ -15,33 +15,33 @@
  */
 
 #include "pynative/utils/pynative_execute.h"
-#include "tools/silent_detect/silent_check/silent_check.h"
 #include "pynative/utils/pynative_utils.h"
 #include "pynative/backward/hook/function_py.h"
 #include "pynative/utils/predict_out_type_map.h"
 #include "pynative/forward/pyboost/auto_grad_register.h"
-#include "include/common/utils/tensor_py.h"
+#include "include/utils/tensor_py.h"
 #include "frontend/jit/ps/debug/trace.h"
 #include "pybind_api/pybind_patch.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "pynative/backward/hook/hook_py.h"
-#include "include/common/utils/config_manager.h"
-#include "include/common/pybind_api/api_register.h"
+#include "pynative/backward/hook/saved_tensor_hook.h"
+#include "include/utils/config_manager.h"
+#include "include/utils/pybind_api/api_register.h"
 #include "frontend/optimizer/ad/grad.h"
 #include "frontend/jit/ps/pass.h"
-#include "runtime/pynative/op_executor.h"
-#include "runtime/pynative/op_compiler.h"
-#include "runtime/pynative/op_runner.h"
-#include "runtime/pynative/lazy_fusion.h"
+#include "pynative/utils/runtime/op_executor.h"
+#include "pynative/utils/runtime/op_compiler.h"
+#include "pynative/utils/runtime/op_runner.h"
+#include "pynative/utils/runtime/lazy_fusion.h"
 #include "tools/profiler/profiler.h"
 #include "tools/profiler/profiling.h"
 #include "ir/cell.h"
-#include "include/common/utils/python_utils.h"
-#include "mindspore/ccsrc/pyboost/kernel_mod_cache.h"
-#include "runtime/pipeline/pipeline.h"
-#include "include/common/utils/convert_utils_py.h"
-#include "include/common/pynative/adapter.h"
-#include "include/common/pynative/variable.h"
+#include "include/utils/python_utils.h"
+#include "mindspore/ccsrc/pynative/utils/pyboost/kernel_mod_cache.h"
+#include "include/runtime/pipeline/pipeline.h"
+#include "include/utils/convert_utils_py.h"
+#include "include/utils/pynative/adapter.h"
+#include "include/utils/pynative/variable.h"
 
 namespace mindspore::pynative {
 std::shared_ptr<PyNativeExecutor> PyNativeExecutor::executor_ = nullptr;
@@ -50,7 +50,7 @@ GradExecutorPtr PyNativeExecutor::grad_executor_ = nullptr;
 std::mutex PyNativeExecutor::instance_lock_;
 namespace {
 template <typename T, typename... Args>
-T PyNativeExecutorTry(const std::function<T(const Args &...)> &method, const Args &... args) {
+T PyNativeExecutorTry(const std::function<T(const Args &...)> &method, const Args &...args) {
   const auto &inst = PyNativeExecutor::GetInstance();
   MS_EXCEPTION_IF_NULL(inst);
   MS_EXCEPTION_IF_NULL(method);
@@ -174,7 +174,6 @@ void PyNativeExecutor::set_kernel_build_server_dir(const py::object &kernel_buil
 
 void PyNativeExecutor::ClearRes() const {
   runtime::Pipeline::Get().WaitAll();
-  silentcheck::SilentCheckerBase::ClearAll();
   // Clear forward tasks before clear op graphs cache.
   pynative::OpCompiler::GetInstance().ClearAllCache();
   kernel::KernelModCache::GetInstance().ClearAllCache();
@@ -346,6 +345,38 @@ void PyNativeExecutor::QueueBackwardFinalCallback(const py::object &callback) co
   });
 }
 
+void PyNativeExecutor::PushSavedTensorHook(const py::function &pack_hook, const py::function &unpack_hook) {
+  autograd::DefaultSavedTensorHookUtil::PushHook(pack_hook, unpack_hook);
+}
+
+void PyNativeExecutor::PopSavedTensorHook() { autograd::DefaultSavedTensorHookUtil::PopHook(); }
+
+std::optional<std::string> PyNativeExecutor::DisableSavedTensorHook(const string &error_msg,
+                                                                    bool is_error_on_outer_hook = true) {
+  auto pre_disable_error_msg = autograd::DefaultSavedTensorHookUtil::Disable(error_msg, is_error_on_outer_hook);
+  return pre_disable_error_msg;
+}
+
+void PyNativeExecutor::SetSavedTensorHookDisableErrorMessage(std::optional<std::string> error_msg) {
+  autograd::DefaultSavedTensorHookUtil::SetDisableErrorMessage(std::move(error_msg));
+}
+
+bool PyNativeExecutor::DisableFrontendAndBpropPipeline() {
+  auto &pipeline = runtime::Pipeline::Get();
+  bool pre_disable =
+    pipeline.frontend_stage()->IsMultiThreadDisabled() || pipeline.bprop_stage()->IsMultiThreadDisabled();
+
+  pipeline.WaitFrontendAndBprop();
+  pipeline.frontend_stage()->SetMultiThreadDisabled(true);
+  pipeline.bprop_stage()->SetMultiThreadDisabled(true);
+  return pre_disable;
+}
+
+void PyNativeExecutor::EnableFrontendAndBpropPipeline() {
+  runtime::Pipeline::Get().frontend_stage()->SetMultiThreadDisabled(false);
+  runtime::Pipeline::Get().bprop_stage()->SetMultiThreadDisabled(false);
+}
+
 void RegPyNativeExecutor(const py::module *m) {
   autograd::RegFunctionBase(m);
 
@@ -392,7 +423,16 @@ void RegPyNativeExecutor(const py::module *m) {
     .def("constant_folding", &PyNativeExecutor::CallConstantFolding, "Call Constant Folding Primitive")
     .def("set_creation_type", &PyNativeExecutor::SetCreationType, "Set tensor's view creation type")
     .def("queue_backward_final_callback", &PyNativeExecutor::QueueBackwardFinalCallback,
-         "Queue Backward Final Callback");
+         "Queue Backward Final Callback")
+    .def("push_saved_tensor_hook", &PyNativeExecutor::PushSavedTensorHook, "push saved tensor hook")
+    .def("pop_saved_tensor_hook", &PyNativeExecutor::PopSavedTensorHook, "pop saved tensor hook")
+    .def("disable_saved_tensor_hook", &PyNativeExecutor::DisableSavedTensorHook, "disable saved tensors hook")
+    .def("set_saved_tensor_hook_disable_error_message", &PyNativeExecutor::SetSavedTensorHookDisableErrorMessage,
+         "set saved tensor hook disable error message")
+    .def("disable_frontend_and_bprop_pipeline", &PyNativeExecutor::DisableFrontendAndBpropPipeline,
+         "disable frontend and bprop pipeline")
+    .def("enable_frontend_and_bprop_pipeline", &PyNativeExecutor::EnableFrontendAndBpropPipeline,
+         "enable frontend and bprop pipeline,");
 }
 
 struct PyNativeExecutorRegister {

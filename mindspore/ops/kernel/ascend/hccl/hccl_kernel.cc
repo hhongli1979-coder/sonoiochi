@@ -25,9 +25,9 @@
 #include "mindspore/ops/op_def/math_op_name.h"
 #include "mindspore/ops/op_def/framework_op_name.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
-#include "include/common/utils/utils.h"
-#include "include/backend/distributed/collective/collective_manager.h"
+#include "include/utils/anfalgo.h"
+#include "include/utils/utils.h"
+#include "include/cluster/topology/collective_manager.h"
 #include "utils/ms_context.h"
 #include "plugin/ascend/res_manager/hccl_adapter/hccl_adapter.h"
 #include "plugin/ascend/res_manager/collective/multi_ascend_collective_comm_lib.h"
@@ -284,10 +284,6 @@ int HcclKernel::Resize(const std::vector<KernelTensor *> &inputs, const std::vec
 
 void HcclKernel::LoadHcclLibrary() {
   comm_ = AscendCollectiveCommLib::GetInstance().HcclCommunicator(group_);
-  if (common::UseHostCollective() && !hccl::HcclAdapter::GetInstance().UseHcclCM()) {
-    MS_EXCEPTION_IF_NULL(comm_);
-    primitive_->set_attr(kAttrComm, MakeValue<int64_t>(reinterpret_cast<int64_t>(comm_)));
-  }
   hccl_inner_comm_name_ = AscendCollectiveCommLib::GetInstance().CommName(group_);
   primitive_->set_attr(kAttrCollectiveCommLib, MakeValue<std::string>("HCCL"));
 }

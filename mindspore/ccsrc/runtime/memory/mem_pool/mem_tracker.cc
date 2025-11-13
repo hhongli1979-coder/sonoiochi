@@ -23,15 +23,17 @@
 #include <numeric>
 #include <string>
 #include <unordered_map>
+#include <map>
+#include <vector>
 
-#include "include/runtime/memory/mem_pool/tracker_graph.h"
+#include "runtime/memory/mem_pool/tracker_graph.h"
 #include "include/runtime/memory/mem_pool/dynamic_mem_pool.h"
 #include "ir/dtype.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/distributed_meta.h"
 #include "ir/device_type.h"
-#include "include/common/utils/utils.h"
+#include "include/utils/utils.h"
 
 namespace mindspore {
 namespace device {

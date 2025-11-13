@@ -23,7 +23,7 @@
 #include <string>
 #include <vector>
 #include "runtime/core/actors/base/actor_common.h"
-#include "runtime/hardware_abstract/device_context/device_context.h"
+#include "include/runtime/hardware_abstract/device_context/device_context.h"
 
 namespace mindspore {
 namespace runtime {
@@ -31,7 +31,6 @@ using device::DeviceAddressPtr;
 using kernel::KernelTensor;
 using kernel::KernelTensorPtr;
 using mindspore::device::DeviceContext;
-using mindspore::kernel::KernelLaunchAddr;
 
 // The debug actor is used to debug and dump kernel info, it gets the kernel real time execution info in the device, so
 // it is synchronous and blocked.

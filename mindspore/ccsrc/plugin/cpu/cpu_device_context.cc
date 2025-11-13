@@ -20,6 +20,7 @@
 #include <unordered_set>
 #include <utility>
 
+#include "include/utils/callback.h"
 #include "plugin/cpu/res_manager/mem_manager/cpu_memory_manager.h"
 #include "plugin/cpu/graph_optimizer/pass/base/reg_cpu_const_input_to_attr.h"
 #include "plugin/cpu/graph_optimizer/pass/train/insert_cast_to_pyexecute.h"
@@ -37,9 +38,9 @@
 #include "plugin/cpu/kernel_executor/kernel_select/kernel_select_cpu.h"
 #include "plugin/cpu/kernel_executor/kernel_select/cpu_kernel_task.h"
 #include "include/runtime/hardware_abstract/kernel_base/kernel_build_info.h"
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/framework_utils.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/framework_utils.h"
 #include "utils/trace_base.h"
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
 #include "include/runtime/hardware_abstract/kernel_base/kernel_info.h"
 #include "include/backend/optimizer/optimizer.h"
 #include "include/backend/optimizer/pass_manager.h"
@@ -51,21 +52,19 @@
 #include "backend/common/pass/add_training_attr.h"
 #include "backend/common/pass/insert_tensor_move_for_communication.h"
 #include "backend/common/pass/dynamic_sequence_ops_adaptation.h"
-#include "backend/ms_backend/graph_fusion/adapter/graph_kernel_optimization.h"
 #include "backend/common/expander/fallback/expander_fallback.h"
 #include "backend/common/pass/value_graph_binder.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
 #include "plugin/cpu/profiler/cpu_profiling.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "plugin/cpu/res_manager/collective/ms_collective_comm_lib.h"
 #endif
-#include "include/backend/debug/data_dump/dump_json_parser.h"
 #ifdef ENABLE_DUMP_IR
 #include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
 #endif
 #include "tools/profiler/profiler.h"
-#include "include/common/utils/parallel_context.h"
+#include "include/utils/parallel_context.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "ops_utils/op_constants.h"
 #include "include/runtime/hardware_abstract/kernel_base/oplib/oplib.h"
@@ -229,10 +228,29 @@ void CPUDeviceContext::Initialize() {
   if (ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
     // Dump json config file if dump is enabled.
     uint32_t rank_id = 0;
-    auto &json_parser = DumpJsonParser::GetInstance();
-    json_parser.Parse();
-    json_parser.CopyDumpJsonToDir(rank_id);
-    json_parser.CopyMSCfgJsonToDir(rank_id);
+    constexpr char kParse[] = "DumpJsonParserParse";
+    static auto parse_callback = callback::CommonCallback::GetInstance().GetCallback<void>(kParse);
+    if (parse_callback) {
+      parse_callback();
+    } else {
+      MS_LOG(WARNING) << "Failed to get DumpJsonParserParse, data dump function may not work.";
+    }
+    constexpr char kCopyDumpJsonToDir[] = "CopyDumpJsonToDir";
+    static auto copy_dump_json_to_dir_callback =
+      callback::CommonCallback::GetInstance().GetCallback<void, uint32_t>(kCopyDumpJsonToDir);
+    if (copy_dump_json_to_dir_callback) {
+      copy_dump_json_to_dir_callback(rank_id);
+    } else {
+      MS_LOG(WARNING) << "Failed to get CopyDumpJsonToDir, data dump function may not work.";
+    }
+    constexpr char kCopyMSCfgJsonToDir[] = "CopyMSCfgJsonToDir";
+    static auto copy_mscfg_json_to_dir_callback =
+      callback::CommonCallback::GetInstance().GetCallback<void, uint32_t>(kCopyMSCfgJsonToDir);
+    if (copy_mscfg_json_to_dir_callback) {
+      copy_mscfg_json_to_dir_callback(rank_id);
+    } else {
+      MS_LOG(WARNING) << "Failed to get CopyMSCfgJsonToDir, data dump function may not work.";
+    }
   }
 #ifdef __linux__
   if (ms_context->IsDefaultDeviceTarget() && ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
@@ -286,7 +304,13 @@ void CPUKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
 
     // Run graph kernel fusion optimization
     if (graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
-      graphkernel::GraphKernelOptimize(kernel_graph);
+      constexpr char kGraphKernelOptimizeCallBackFunc[] = "GraphKernelOptimize";
+      static auto graphkernel_optimize_callback =
+        callback::CommonCallback::GetInstance().GetCallback<void, const KernelGraphPtr &>(
+          kGraphKernelOptimizeCallBackFunc);
+      if (graphkernel_optimize_callback) {
+        graphkernel_optimize_callback(kernel_graph);
+      }
       kernel_graph->SetExecOrderByDefault();
     }
   }
@@ -456,8 +480,8 @@ void CPUKernelExecutor::SetOperatorInfo(const KernelGraphPtr &graph) const {
 }
 
 kernel::KernelModPtr CPUKernelExecutor::CreateKernelMod(const std::string &op_name) const {
-  if (kernel::IsOpPluginKernel(op_name)) {
-    return kernel::Factory<kernel::CustomOpPluginCpuKernelMod>::Instance().Create(op_name);
+  if (kernel::op_plugin::IsOpPluginKernel(op_name)) {
+    return kernel::Factory<kernel::op_plugin::CustomOpPluginCpuKernelMod>::Instance().Create(op_name);
   }
   return kernel::Factory<kernel::NativeCpuKernelMod>::Instance().Create(op_name);
 }

@@ -15,15 +15,16 @@
  */
 
 #include "pynative/backward/hook/custom_function.h"
+#include <memory>
 #include "pynative/backward/hook/function_py.h"
-#include "runtime/pipeline/pipeline.h"
+#include "include/runtime/pipeline/pipeline.h"
 #include "pynative/backward/op_grad/func_builder.h"
 #include "pynative/utils/pynative_execute.h"
-#include "include/common/utils/python_adapter.h"
-#include "include/common/utils/convert_utils_py.h"
-#include "include/common/utils/tensor_py.h"
+#include "include/utils/python_adapter.h"
+#include "include/utils/convert_utils_py.h"
+#include "include/utils/tensor_py.h"
 #include "pynative/utils/pynative_utils.h"
-#include "include/common/pynative/common_utils.h"
+#include "include/utils/pynative/common_utils.h"
 #include "mindspore/ccsrc/pynative/backward/op_grad/func_grad.h"
 
 namespace mindspore {
@@ -55,42 +56,11 @@ ValuePtr ValueListToValue(const ValuePtrList &list) {
   }
   return std::make_shared<ValueTuple>(list);
 }
-
-ValuePtrList AutoCastAndReduce(const ValuePtrList &gradients, const std::vector<TensorMeta> &inputs_meta) {
-  ValuePtrList grads;
-  grads.reserve(gradients.size());
-  if (gradients.size() < inputs_meta.size()) {
-    MS_LOG(EXCEPTION) << "For custom function, grad size should lager than forward inputs, but got " << gradients.size()
-                      << " vs " << inputs_meta.size();
-  }
-  for (size_t i = 0; i < inputs_meta.size(); ++i) {
-    const auto &input_info = inputs_meta[i];
-    if (input_info.is_default() || gradients[i]->isa<None>()) {
-      (void)grads.emplace_back(gradients[i]);
-      continue;
-    }
-    MS_EXCEPTION_IF_NULL(gradients[i]);
-    auto grad_tensor = gradients[i]->cast<tensor::TensorPtr>();
-    MS_EXCEPTION_IF_NULL(grad_tensor);
-    if (input_info.IsSameShape(grad_tensor->shape())) {
-      (void)grads.emplace_back(input_info.Cast(grad_tensor));
-      continue;
-    }
-    if (!input_info.IsBroadcastTo(grad_tensor->shape())) {
-      MS_LOG(EXCEPTION) << "For custom function, grad tensor should be broadcast to expected shape, but got "
-                        << grad_tensor->shape() << " vs " << input_info.shape();
-    }
-    grad_tensor = input_info.Cast(input_info.ReduceGrad(grad_tensor));
-    (void)grads.emplace_back(grad_tensor);
-  }
-  return grads;
-}
 }  // namespace
 
 CustomBackward::~CustomBackward() {
   py::gil_scoped_acquire gil_acquire;
   bprop_fn_ = py::object();
-  bprop_inputs_ = py::object();
 }
 
 ValuePtrList CustomBackward::CallBackward(const ValuePtrList &grads) {
@@ -101,26 +71,15 @@ ValuePtrList CustomBackward::CallBackward(const ValuePtrList &grads) {
   // Python grad func can not process None, we need to convert None to zero tensor.
   auto func_builder = FuncBuilder(name_, device_target, nullptr);
   auto filled_zeros_grad = func_builder.FillZeros(gradient, out_abstract_);
+
+  auto bprop_inputs = SavedValueListToValueList(saved_values_, shared_from_this());
+  bprop_inputs.emplace_back(filled_zeros_grad);
+
   // Run bprop function.
   py::gil_scoped_acquire gil_acquire;
-  MS_EXCEPTION_IF_CHECK_FAIL(bprop_fn_.ptr() != nullptr, kCallBackwradTwiceErr);
-  py::object py_tensor_grad = CValueToPybindObj(filled_zeros_grad);
-  py::list list_inputs = bprop_inputs_.cast<py::list>();
-  size_t fn_size = is_recompute_ ? list_inputs.size() + kSizeOne : list_inputs.size() + kSizeTwo;
-  py::tuple fn_args(fn_size);
-  for (size_t i = 0; i < list_inputs.size(); ++i) {
-    fn_args[i] = list_inputs[i];
-  }
-  if (!is_recompute_) {
-    auto out = saved_output_->Unwrap(shared_from_this(), true);
-    py::object py_out = CValueToPybindObj(out);
-    fn_args[list_inputs.size()] = py_out;
-    fn_args[list_inputs.size() + kSizeOne] = py_tensor_grad;
-  } else {
-    fn_args[list_inputs.size()] = py_tensor_grad;
-  }
-  py::object grads_obj = bprop_fn_(*fn_args);
-  py::tuple input_grads = CheckBpropOut(grads_obj, fn_args, name());
+  auto bprop_fn_args = py::reinterpret_steal<py::tuple>(tensor::Wrap(bprop_inputs));
+  py::object grads_obj = bprop_fn_(*bprop_fn_args);
+  py::tuple input_grads = CheckBpropOut(grads_obj, bprop_fn_args, name());
   MS_LOG(DEBUG) << "Run cell custom bprop function end.";
   ValuePtrList gradient_values;
   ConvertPyObjectToCTensor(input_grads, &gradient_values, true);
@@ -141,14 +100,13 @@ ValuePtrList CustomBackward::PostProcess(const ValuePtrList &gradient_value) {
   if (is_recompute_) {
     return flatten_gradients;
   }
-  return AutoCastAndReduce(flatten_gradients, input_meta_);
+  return AutoGradUtil::AutoCastAndReduce(flatten_gradients, AutoGradUtil::GenerateInputsMeta(next_edges()));
 }
 
 void CustomBackward::Release() {
-  saved_output_ = nullptr;
+  saved_values_.clear();
   py::gil_scoped_acquire gil_acquire;
   bprop_fn_ = py::object();
-  bprop_inputs_ = py::object();
 }
 
 ValuePtrList PyBackwardNode::CallBackward(const ValuePtrList &grads) {
@@ -156,7 +114,6 @@ ValuePtrList PyBackwardNode::CallBackward(const ValuePtrList &grads) {
   MS_LOG(DEBUG) << "Begin PyBackwardNode CallBackward";
   // Construct input for backward function.
   py::gil_scoped_acquire gil_acquire;
-  MS_EXCEPTION_IF_CHECK_FAIL(backward_fn_.ptr() != nullptr, kCallBackwradTwiceErr);
   auto gradients = ValueListToValue(grads);
   auto ctx = py::cast<FunctionPtr>(obj_);
   MS_EXCEPTION_IF_NULL(ctx);
@@ -213,13 +170,14 @@ ValuePtrList PyBackwardNode::CallBackward(const ValuePtrList &grads) {
 }
 
 ValuePtrList PyBackwardNode::PostProcess(const ValuePtrList &gradient_value) {
-  return AutoCastAndReduce(gradient_value, input_meta_);
+  return AutoGradUtil::AutoCastAndReduce(gradient_value, AutoGradUtil::GenerateInputsMeta(next_edges()));
 }
 
 void PyBackwardNode::Release() {
   py::gil_scoped_acquire gil_acquire;
   backward_fn_ = py::object();
   obj_ = py::object();
+  saved_tensors_.clear();
 }
 
 PyBackwardNode::~PyBackwardNode() {

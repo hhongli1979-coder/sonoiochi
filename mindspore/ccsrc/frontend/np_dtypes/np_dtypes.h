@@ -18,12 +18,12 @@
 #define MINDSPORE_CCSRC_INCLUDE_COMMON_NP_DTYPE_NP_DTYPES_H_
 #include <string>
 #include "pybind11/pybind11.h"
-#include "include/common/visible.h"
+#include "include/utils/visible.h"
 
 namespace py = pybind11;
 namespace mindspore {
-FRONTEND_EXPORT int GetBFloat16NpDType();
-FRONTEND_EXPORT bool IsCustomNumpyTypeValid(bool show_warning = false);
+int GetBFloat16NpDType();
+bool IsCustomNumpyTypeValid(bool show_warning = false);
 FRONTEND_EXPORT void RegNumpyTypes(py::module *m);
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_NP_DTYPE_NP_DTYPES_H_

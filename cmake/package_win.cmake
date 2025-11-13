@@ -57,7 +57,7 @@ install(
   TARGETS mindspore_core mindspore_ops mindspore_common mindspore_ms_backend mindspore_pyboost mindspore_pynative
         mindspore_backend_manager mindspore_hardware_abstract mindspore_frontend mindspore_profiler
         mindspore_memory_pool mindspore_runtime_pipeline mindspore_dump mindspore_backend_common
-        mindspore_runtime_utils mindspore_cluster mindspore_tools
+        mindspore_runtime_utils mindspore_cluster mindspore_tools mindspore_pynative_utils
   DESTINATION ${INSTALL_LIB_DIR}
   COMPONENT mindspore
 )
@@ -84,6 +84,7 @@ if(MSVC AND DEBUG_MODE)
     $<TARGET_PDB_FILE:mindspore_runtime_pipeline>
     $<TARGET_PDB_FILE:mindspore_dump>
     $<TARGET_PDB_FILE:mindspore_tools>
+    $<TARGET_PDB_FILE:mindspore_pynative_utils>
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
   )
@@ -307,6 +308,14 @@ install(
   ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset/include/dataset/vision_ascend.h
   DESTINATION ${INSTALL_BASE_DIR}/include/dataset
   COMPONENT mindspore
+)
+
+## op plugin header file
+install(
+    DIRECTORY ${CMAKE_SOURCE_DIR}/mindspore/ops/kernel/cpu/custom/kernel_mod_impl
+    DESTINATION ${INSTALL_BASE_DIR}/include/mindspore/ops/kernel/cpu/custom/
+    COMPONENT mindspore
+    FILES_MATCHING PATTERN "*.h"
 )
 
 ## config files

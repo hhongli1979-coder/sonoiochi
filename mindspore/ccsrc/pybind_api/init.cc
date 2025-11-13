@@ -19,6 +19,7 @@
 #include <memory>
 #include <string>
 #include "include/runtime/hardware_abstract/kernel_base/oplib/oplib.h"
+#include "include/frontend/jit/ps/pipeline_interface.h"
 #include "frontend/jit/ps/pipeline.h"
 #include "frontend/jit/ps/executor/graph_executor_py.h"
 #include "frontend/jit/ps/executor/jit_executor_py.h"
@@ -26,24 +27,24 @@
 #include "frontend/operator/composite/functional_overload.h"
 #include "pynative/utils/pynative_execute.h"
 #include "utils/symbolic.h"
-#include "include/common/pybind_api/api_register.h"
-#include "include/common/utils/python_adapter.h"
+#include "include/utils/pybind_api/api_register.h"
+#include "include/utils/python_adapter.h"
 #include "tools/summary/event_writer.h"
-#include "include/common/utils/config_manager.h"
+#include "include/utils/config_manager.h"
 #include "utils/ms_utils.h"
 #include "utils/ms_context.h"
-#include "include/common/utils/parallel_context.h"
+#include "include/utils/parallel_context.h"
 #include "frontend/parallel/strategy_checkpoint/parallel_strategy_checkpoint.h"
 #include "frontend/parallel/device_manager.h"
-#include "include/common/utils/offload_context.h"
+#include "include/utils/offload_context.h"
 #include "frontend/parallel/costmodel_context.h"
-#include "include/backend/distributed/ps/ps_context.h"
-#include "include/backend/distributed/init.h"
-#include "include/backend/distributed/collective/collective_manager.h"
-#include "include/backend/distributed/cluster/tcp_store.h"
+#include "include/cluster/topology/ps_context.h"
+#include "include/cluster/init.h"
+#include "include/cluster/topology/collective_manager.h"
+#include "include/cluster/rpc/tcp_store.h"
 #include "backend/backend_manager/backend_manager.h"
 #include "runtime/hardware_abstract/device_context/device_context_manager.h"
-#include "runtime/hardware_abstract/collective/collective_communication_lib.h"
+#include "include/runtime/hardware_abstract/collective/collective_communication_lib.h"
 #include "include/runtime/memory/mem_pool/mem_dynamic_allocator.h"
 #include "frontend/parallel/tensor_layout/tensor_transform.h"
 #include "pybind_api/gil_scoped_long_running.h"
@@ -51,9 +52,10 @@
 
 #include "frontend/jit/pi/external.h"
 #include "frontend/np_dtypes/np_dtypes.h"
-#include "include/common/amp/amp.h"
+#include "include/utils/amp.h"
 #include "frontend/jit/trace/trace_recorder.h"
-#include "runtime/core/graph_executor/pre_launch/comm_execution_order_check.h"
+#include "include/runtime/core/graph_executor/pre_launch/comm_execution_order_check.h"
+#include "pybind_api/graph/pipeline_py.h"
 #include "pybind_api/graph/custom_pass_py.h"
 #ifdef _WIN32
 #include "kernel/cpu/utils/cpu_utils.h"
@@ -180,6 +182,8 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("del_net_res", &GraphExecutorPy::DelNetRes, py::arg("obj"), py::arg("network_id") = py::set(),
          "Delete network resource.")
     .def("get_func_graph", &GraphExecutorPy::GetFuncGraph, py::arg("phase") = py::str(""), "Get graph pointer.")
+    .def("check_func_graph_sequence_parameter", &GraphExecutorPy::CheckFuncGraphSequenceParamAbstract,
+         py::arg("phase") = py::str(""), "Check the abstract of graph sequence parameter.")
     .def("get_func_graph_proto", &GraphExecutorPy::GetFuncGraphProto, py::arg("phase") = py::str(""),
          py::arg("type") = py::str("onnx_ir"), py::arg("incremental") = py::bool_(false),
          "Get graph proto string by specifying ir type.")
@@ -266,6 +270,8 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("del_net_res", &JitExecutorPy::DelNetRes, py::arg("obj"), py::arg("network_id") = py::set(),
          "Delete network resource.")
     .def("get_func_graph", &JitExecutorPy::GetFuncGraph, py::arg("phase") = py::str(""), "Get graph pointer.")
+    .def("check_func_graph_sequence_parameter", &JitExecutorPy::CheckFuncGraphSequenceParamAbstract,
+         py::arg("phase") = py::str(""), "Check the abstract of graph sequence parameter.")
     .def("split_graph", &JitExecutorPy::SplitGraph, "Split graph.")
     .def("compile", &JitExecutorPy::Compile, py::arg("obj"), py::arg("args"), py::arg("kwargs"),
          py::arg("phase") = py::str(""), py::arg("jit_config") = py::dict(), "Compile obj by executor.")
@@ -685,7 +691,7 @@ PYBIND11_MODULE(_c_expression, m) {
 
   (void)py::class_<GroupOptions>(m, "GroupOptions")
     .def(py::init<>())
-    .def_readwrite("async", &GroupOptions::async)
+    .def_readwrite("use_async", &GroupOptions::async)
     .def_readwrite("hccl_config", &GroupOptions::hccl_config);
 
   (void)py::class_<CollectiveManager, std::shared_ptr<CollectiveManager>>(m, "CollectiveManager")
@@ -727,7 +733,6 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("is_worker", &PSContext::is_worker, "Get whether the role of this process is Worker.")
     .def("is_server", &PSContext::is_server, "Get whether the role of this process is PServer.")
     .def("is_scheduler", &PSContext::is_scheduler, "Get whether the role of this process is Scheduler.")
-    .def("ps_rank_id", &PSContext::ps_rank_id, "Get Worker and PServer rank id.")
     .def("insert_hash_table_size", &PSContext::InsertHashTableSize, "Insert hash table size.")
     .def("reinsert_hash_table_size", &PSContext::ReInsertHashTableSize,
          "Insert hash table size with new parameter name.")
@@ -760,7 +765,6 @@ PYBIND11_MODULE(_c_expression, m) {
          "Set configuration files required by the communication layer.")
     .def("config_file_path", &PSContext::config_file_path,
          "Get configuration files required by the communication layer.")
-    .def("enable_distributed_mindrt", &PSContext::enable_distributed_mindrt, "Whether distributed MindRT is enabled.")
     .def("set_checkpoint_load_status", &PSContext::set_checkpoint_load_status, "Set checkpoint load status.")
     .def("store_warm_up_ptr_by_tensor", &PSContext::StoreWarmUpPtrByTensor, "Store warm up host cache by tensor.")
     .def("store_warm_up_ptr_by_tensor_list", &PSContext::StoreWarmUpPtrByTensorList,

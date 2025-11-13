@@ -44,11 +44,11 @@
 
 #include "mindspore/ccsrc/utils/ir_dump/dump_proto.h"
 #include "mindspore/ccsrc/utils/symbol_engine/utils.h"
-#include "include/common/utils/compile_cache_context.h"
-#include "include/common/utils/tensor_py.h"
-#include "include/common/utils/tensor_py_wrapper.h"
-#include "include/common/utils/parallel_context.h"
-#include "include/common/utils/config_manager.h"
+#include "include/utils/compile_cache_context.h"
+#include "include/utils/tensor_py.h"
+#include "include/utils/tensor_py_wrapper.h"
+#include "include/utils/parallel_context.h"
+#include "include/utils/config_manager.h"
 
 #include "frontend/jit/ps/event_message_print.h"
 #include "frontend/jit/ps/pass_config.h"
@@ -327,7 +327,10 @@ bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &a
                            parallel::ParallelContext::GetInstance()->parallel_mode() == parallel::kAutoParallel);
   ConvertArgs(args, kwargs, resource, is_auto_parallel, &args_abs, &arguments);
   ConvertSymbolicShape(args, &args_abs);
-  AddManagerForFuncGraphArgs(resource, arguments);
+  bool init_null = resource->func_graph() == nullptr;
+  if (!resource->EnableCompileCache() || init_null) {
+    AddManagerForFuncGraphArgs(resource, arguments);
+  }
   resource->set_arguments(arguments);
   resource->set_args_abs(args_abs);
   resource->set_real_arguments(real_arguments());

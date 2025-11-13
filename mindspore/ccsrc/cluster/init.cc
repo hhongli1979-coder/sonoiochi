@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "include/backend/distributed/init.h"
+#include "include/cluster/init.h"
 #if ((defined ENABLE_CPU) && (!defined _WIN32) && !defined(__APPLE__))
 #include <signal.h>
 #endif
@@ -23,14 +23,13 @@
 #include <memory>
 #include <map>
 #include <functional>
-#include "include/common/callback.h"
+#include "include/utils/callback.h"
 #include "tools/error_handler/exit_handler.h"
-#include "runtime/pipeline/pipeline.h"
+#include "include/runtime/pipeline/pipeline.h"
 #include "utils/ms_exception.h"
 
 namespace mindspore {
 namespace distributed {
-constexpr auto kOpExecutorWorkerJoinName = "OpExecutorWorkerJoin";
 using mindspore::tools::TFTWaitSem;
 bool Initialize() {
   // If this process participates in the cluster building, we need to initialize cluster context.
@@ -66,7 +65,7 @@ bool Initialize() {
 
     // Release PyNative resources.
     runtime::Pipeline::Get().WaitAll();
-    callback::CommonCallback::GetInstance().GetCallback<void>(kOpExecutorWorkerJoinName)();
+    runtime::Pipeline::Get().WorkerJoin();
     MS_LOG(INFO) << "Scheduler ends waiting for cluster to exit.";
     exit(0);
     return true;

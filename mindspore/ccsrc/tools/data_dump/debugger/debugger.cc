@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "include/backend/debug/debugger/debugger.h"
+#include "tools/data_dump/debugger/debugger.h"
 #include <dirent.h>
 #include <tuple>
 #include <vector>
@@ -22,21 +22,21 @@
 #include <iostream>
 #include <map>
 #include <regex>
-#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "tools/data_dump/dump_json_parser.h"
 #include "backend/common/kernel_graph/session_basic.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
-#include "include/backend/debug/data_dump/e2e_dump.h"
-#include "include/common/utils/config_manager.h"
-#include "include/common/debug/env_config_parser.h"
-#include "include/common/utils/comm_manager.h"
+#include "include/utils/anfalgo.h"
+#include "tools/data_dump/e2e_dump.h"
+#include "include/utils/config_manager.h"
+#include "include/utils/env_config_parser.h"
+#include "include/utils/comm_manager.h"
 #include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_dump_utils.h"
 #ifdef ENABLE_DEBUGGER
-#include "tools/data_dump/debugger/proto_exporter.h"
+#include "tools/data_dump/debugger/debugger_proto_exporter.h"
 #endif
-#include "include/backend/debug/debugger/proto_exporter.h"
+#include "tools/data_dump/debugger/proto_exporter.h"
 #include "tools/data_dump/debugger/debugger_utils.h"
 #include "tools/data_dump/debug_services.h"
 #include "tools/dump/utils.h"
@@ -140,7 +140,6 @@ void Debugger::Reset() {
   is_dataset_graph_ = false;
   graph_ptr_ = nullptr;
   debug_services_ = nullptr;
-  graph_proto_list_.clear();
   graph_ptr_list_.clear();
   graph_ptr_step_vec_.clear();
   executed_graph_ptr_set_.clear();
@@ -400,9 +399,7 @@ void Debugger::LoadGraphs(const KernelGraphPtr &graph_ptr) {
     CheckDatasetGraph();
     if (!is_dataset_graph_) {
       // get proto for new graph_ptr
-      auto graph_proto = GetGraphProto(graph_ptr);
       // add new graph proto to graph_proto_list_
-      graph_proto_list_.push_back(graph_proto);
       graph_ptr_list_.push_back(graph_ptr);
       not_dataset_graph_sum_++;
     }
@@ -433,10 +430,10 @@ void Debugger::CheckDatasetGraph() {
   is_dataset_graph_ = false;
 }
 
-GraphProto Debugger::GetGraphProto(const KernelGraphPtr &graph_ptr) const {
+std::unique_ptr<GraphProto> Debugger::GetGraphProto(const KernelGraphPtr &graph_ptr) const {
   // convert kernel graph to debugger modelproto
   ModelProto model = GetDebuggerFuncGraphProto(graph_ptr);
-  return model.graph();
+  return std::make_unique<GraphProto>(model.graph());
 }
 
 std::shared_ptr<TensorData> Debugger::GetTensor(const std::string &tensor_name) const {
@@ -484,8 +481,6 @@ void Debugger::LoadSingleAnfnode(const AnfNodePtr &anf_node, const size_t output
   if (!AnfAlgo::OutputAddrExist(anf_node, output_index)) {
     return;
   }
-  auto addr = AnfAlgo::GetOutputAddr(anf_node, output_index);
-  MS_EXCEPTION_IF_NULL(addr);
   auto type = common::AnfAlgo::GetOutputInferDataType(anf_node, output_index);
   if (!IsTypeDebuggerSupported(type)) {
     return;
@@ -493,7 +488,8 @@ void Debugger::LoadSingleAnfnode(const AnfNodePtr &anf_node, const size_t output
   auto format = kOpFormat_DEFAULT;
   string tensor_name = node_name + ':' + "0";
   ShapeVector int_shapes = AnfAlgo::GetRuntimePaddingShape(anf_node, output_index);
-  bool ret = LoadMemToHost(*addr, tensor_name, format, int_shapes, type, 0, false, root_graph_id, false, true);
+  bool ret = LoadMemToHost(AnfAlgo::GetOutputKernelTensor(anf_node, output_index).get(), tensor_name, format,
+                           int_shapes, type, 0, false, root_graph_id, false, true);
   if (!ret) {
     MS_LOG(ERROR) << "LoadMemToHost:"
                   << ", tensor_name:" << tensor_name << ", host_format:" << format << ".!";
@@ -509,8 +505,9 @@ void Debugger::LoadSingleParameterMindRT(const AnfNodePtr &node) {
   TypeId type;
   TypeId device_type;
   ShapeVector int_shapes;
-  auto device_addr = GetParameterInfo(node, NOT_NULL(&int_shapes), NOT_NULL(&type), NOT_NULL(&device_type));
-  if (device_addr == nullptr || device_addr->GetPtr() == nullptr) {
+  auto kernel_tensor = GetParameterInfo(node, NOT_NULL(&int_shapes), NOT_NULL(&type), NOT_NULL(&device_type));
+  if (kernel_tensor == nullptr || kernel_tensor->device_address() == nullptr ||
+      kernel_tensor->device_address()->GetPtr() == nullptr) {
     MS_LOG(DEBUG) << "Skip node: " << node_name << ". Parameter data is not available for mindRT.";
     return;
   }
@@ -519,7 +516,8 @@ void Debugger::LoadSingleParameterMindRT(const AnfNodePtr &node) {
   }
   auto format = kOpFormat_DEFAULT;
   string tensor_name = node_name + ':' + "0";
-  bool ret = LoadMemToHost(*device_addr, tensor_name, format, int_shapes, type, 0, false, root_graph_id, true, true);
+  bool ret =
+    LoadMemToHost(kernel_tensor.get(), tensor_name, format, int_shapes, type, 0, false, root_graph_id, true, true);
   if (!ret) {
     MS_LOG(ERROR) << "LoadMemToHost:"
                   << ", tensor_name:" << tensor_name << ", host_format:" << format << ".!";
@@ -578,5 +576,31 @@ bool Debugger::TensorExistsInCurrent(const std::string &tensor_name) {
     return debug_services_->TensorExistsInCurrent(tensor_name);
   }
   return false;
+}
+
+void DebuggerReset() {
+  auto debugger = Debugger::GetInstance();
+  MS_EXCEPTION_IF_NULL(debugger);
+  debugger->Reset();
+}
+void DebuggerInit(const uint32_t device_id, const std::string &device_target) {
+  auto debugger = Debugger::GetInstance();
+  MS_EXCEPTION_IF_NULL(debugger);
+  debugger->Init(device_id, device_target);
+}
+void DumpInGraphCompiler(const KernelGraphPtr &kernel_graph) {
+  auto debugger = Debugger::GetInstance();
+  MS_EXCEPTION_IF_NULL(debugger);
+  debugger->DumpInGraphCompiler(kernel_graph);
+}
+bool DebuggerBackendEnabled() {
+  auto debugger = Debugger::GetInstance();
+  MS_EXCEPTION_IF_NULL(debugger);
+  return debugger->DebuggerBackendEnabled();
+}
+void DebuggerLoadGraphs(const KernelGraphPtr &graph_ptr) {
+  auto debugger = Debugger::GetInstance();
+  MS_EXCEPTION_IF_NULL(debugger);
+  debugger->LoadGraphs(graph_ptr);
 }
 }  // namespace mindspore

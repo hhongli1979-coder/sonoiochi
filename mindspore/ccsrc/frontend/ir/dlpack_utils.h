@@ -26,7 +26,7 @@ namespace tensor {
 class DLPackUtils {
  public:
   static DLDataType GetDLDataType(const TypeId &type_id);
-  static DLDevice GetDLDevice(size_t device_id);
+  static DLDevice GetDLDevice(size_t device_id, device::DeviceType device_type);
   static TypeId GetTypeId(const DLDataType &dtype);
   static TensorPtr FromDLPack(DLManagedTensor *dlpack);
   static DLManagedTensor *ToDLPack(const TensorPtr &src);

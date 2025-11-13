@@ -23,6 +23,7 @@
 #include <utility>
 #include <unordered_set>
 #include "kernel/gpu/gpu_common.h"
+#include "include/utils/callback.h"
 #include "plugin/gpu/kernel_executor/gpu_kernel_build.h"
 #include "plugin/gpu/kernel_executor/gpu_kernel_task.h"
 #include "plugin/gpu/res_manager/gpu_device_manager.h"
@@ -37,12 +38,12 @@
 #include "plugin/gpu/graph_optimizer/pass/base/reg_gpu_const_input_to_attr.h"
 #include "plugin/gpu/graph_optimizer/somas/gpu_somas.h"
 #include "plugin/gpu/graph_optimizer/stream_assign/gpu_stream_assign.h"
-#include "include/backend/distributed/init.h"
+#include "include/cluster/init.h"
 #include "include/runtime/hardware_abstract/data_queue/data_queue_mgr.h"
 #include "include/runtime/hardware_abstract/kernel_base/kernel_info.h"
 #include "include/runtime/hardware_abstract/kernel_base/common_utils.h"
 #include "kernel/gpu/cuda_impl/cuda_ops/cuda_common.h"
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
 #include "plugin/gpu/profiler/gpu_profiling.h"
 #include "plugin/gpu/profiler/gpu_profiling_utils.h"
 #include "include/backend/kernel_graph.h"
@@ -51,11 +52,7 @@
 #include "backend/common/pass_manager/common_backend_optimization.h"
 #include "backend/common/pass_manager/dynamic_shape_helper.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
-#include "include/common/utils/comm_manager.h"
-#ifdef ENABLE_DEBUGGER
-#include "include/backend/debug/debugger/debugger.h"
-#endif
-#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "include/utils/comm_manager.h"
 #include "backend/common/pass/optimize_updatestate.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "backend/common/expander/fallback/expander_fallback.h"
@@ -66,7 +63,7 @@
 #include "backend/common/device_address_utils.h"
 #include "runtime/pipeline/task/kernel_task.h"
 #include "include/runtime/memory/mem_pool/mem_tracker.h"
-#include "include/common/utils/parallel_context.h"
+#include "include/utils/parallel_context.h"
 #include "tools/profiler/profiling.h"
 #include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "mindspore/ops/kernel/gpu/cuda/arrays/contiguous_gpu_kernel.h"
@@ -132,10 +129,29 @@ void GPUDeviceContext::Initialize() {
   }
 
   MS_LOG(INFO) << "Set rank id " << rank_id << " for dumping.";
-  auto &json_parser = DumpJsonParser::GetInstance();
-  json_parser.Parse();
-  json_parser.CopyDumpJsonToDir(rank_id);
-  json_parser.CopyMSCfgJsonToDir(rank_id);
+  constexpr char kParse[] = "DumpJsonParserParse";
+  static auto parse_callback = callback::CommonCallback::GetInstance().GetCallback<void>(kParse);
+  if (parse_callback) {
+    parse_callback();
+  } else {
+    MS_LOG(WARNING) << "Failed to get DumpJsonParserParse, data dump function may not work.";
+  }
+  constexpr char kCopyDumpJsonToDir[] = "CopyDumpJsonToDir";
+  static auto copy_dump_json_to_dir_callback =
+    callback::CommonCallback::GetInstance().GetCallback<void, uint32_t>(kCopyDumpJsonToDir);
+  if (copy_dump_json_to_dir_callback) {
+    copy_dump_json_to_dir_callback(rank_id);
+  } else {
+    MS_LOG(WARNING) << "Failed to get CopyDumpJsonToDir, data dump function may not work.";
+  }
+  constexpr char kCopyMSCfgJsonToDir[] = "CopyMSCfgJsonToDir";
+  static auto copy_mscfg_json_to_dir_callback =
+    callback::CommonCallback::GetInstance().GetCallback<void, uint32_t>(kCopyMSCfgJsonToDir);
+  if (copy_mscfg_json_to_dir_callback) {
+    copy_mscfg_json_to_dir_callback(rank_id);
+  } else {
+    MS_LOG(WARNING) << "Failed to get CopyMSCfgJsonToDir, data dump function may not work.";
+  }
   initialized_ = true;
 }
 
@@ -527,7 +543,13 @@ void GPUKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
 
     // Graph kernel fusion optimization
     if (graphkernel::GraphKernelFlags::GetInstance().IsEnableGraphKernel()) {
-      graphkernel::GraphKernelOptimize(kernel_graph);
+      constexpr char kGraphKernelOptimizeCallBackFunc[] = "GraphKernelOptimize";
+      static auto graphkernel_optimize_callback =
+        callback::CommonCallback::GetInstance().GetCallback<void, const KernelGraphPtr &>(
+          kGraphKernelOptimizeCallBackFunc);
+      if (graphkernel_optimize_callback) {
+        graphkernel_optimize_callback(kernel_graph);
+      }
       kernel_graph->SetExecOrderByDefault();
     }
 
@@ -743,8 +765,10 @@ void MallocMemoryForDeviceAddress(device::DeviceAddress *device_address, const d
   }
 }
 
-void MallocMemoryAndCopyValue(const device::DeviceAddressPtr &device_address,
-                              const device::DeviceContext *device_context, std::vector<int64_t> vec) {
+void MallocMemoryAndCopyValue(const kernel::KernelTensorPtr &kernel_tensor, const device::DeviceContext *device_context,
+                              std::vector<int64_t> vec) {
+  MS_EXCEPTION_IF_NULL(kernel_tensor);
+  const auto &device_address = kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(device_address);
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "Graph", "Contiguous", "");
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "Graph", device::tracker::MemType::kWorkSpace,
@@ -771,7 +795,7 @@ void MallocMemoryAndCopyValue(const device::DeviceAddressPtr &device_address,
   MS_EXCEPTION_IF_NULL(host_context);
   MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
   if (!host_context->device_res_manager_->SyncAllStreams(true) ||
-      !SyncCopy(device_address, tensor->device_address(), device_address->stream_id())) {
+      !SyncCopy(kernel_tensor.get(), tensor.get(), device_address->stream_id())) {
     MS_LOG(EXCEPTION) << "SyncHostToDevice failed, vec:" << vec;
   }
 }
@@ -819,8 +843,8 @@ bool GPUKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_ty
     shape_dev_addr = shape_kernel_tensor->device_address();
     strides_dev_addr = strides_kernel_tensor->device_address();
 
-    MallocMemoryAndCopyValue(shape_dev_addr, device_context_, input_storage_info->shape);
-    MallocMemoryAndCopyValue(strides_dev_addr, device_context_, input_storage_info->strides);
+    MallocMemoryAndCopyValue(shape_kernel_tensor, device_context_, input_storage_info->shape);
+    MallocMemoryAndCopyValue(strides_kernel_tensor, device_context_, input_storage_info->strides);
   }
 
   kernel::ContiguousGpuKernel contiguous_kernel;

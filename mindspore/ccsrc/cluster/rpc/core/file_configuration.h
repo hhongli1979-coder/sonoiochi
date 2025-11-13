@@ -28,7 +28,7 @@
 #include <unordered_map>
 #include <nlohmann/json.hpp>
 
-#include "include/backend/distributed/ps/constants.h"
+#include "include/cluster/rpc/constants.h"
 #include "utils/log_adapter.h"
 #include "cluster/rpc/core/comm_util.h"
 #include "cluster/rpc/core/configuration.h"
@@ -100,9 +100,9 @@ class BACKEND_COMMON_EXPORT FileConfiguration : public Configuration {
 
   bool Exists(const std::string &key) const override;
 
-  void PersistFile(const core::ClusterConfig &clusterConfig) const override;
+  void PersistFile(const core::ClusterConfig &clusterConfig) const override {}
 
-  void PersistNodes(const core::ClusterConfig &clusterConfig) const override;
+  void PersistNodes(const core::ClusterConfig &clusterConfig) const override {}
 
   std::string file_path() const override;
 

@@ -20,14 +20,13 @@
 #include <sstream>
 #include <map>
 #include <set>
-#include "include/common/utils/utils.h"
-#include "include/common/debug/common.h"
+#include "include/utils/utils.h"
+#include "include/utils/common.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
-#include "include/common/callback.h"
-#include "include/common/utils/parallel_context.h"
-#include "include/common/utils/scoped_long_running.h"
-#include "include/backend/distributed/constants.h"
-#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "include/utils/callback.h"
+#include "include/utils/parallel_context.h"
+#include "include/utils/scoped_long_running.h"
+#include "include/cluster/topology/constants.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "plugin/ascend/res_manager/device_context_conf/op_debug_conf.h"
 #include "plugin/ascend/res_manager/device_context_conf/op_precision_conf.h"
@@ -38,7 +37,7 @@
 #include "tools/profiler/profiling.h"
 #include "plugin/ascend/res_manager/hccl_adapter/hccl_adapter.h"
 #include "pybind_api/gil_scoped_long_running.h"
-#include "include/common/utils/compile_cache_context.h"
+#include "include/utils/compile_cache_context.h"
 #include "utils/file_utils.h"
 #include "utils/ms_utils.h"
 #include "plugin/ascend/graph_optimizer/pass/ascend_pass_optimization.h"
@@ -48,7 +47,6 @@
 #include "plugin/ascend/res_manager/symbol_interface/acl_compiler_symbol.h"
 #include "plugin/ascend/res_manager/mem_manager/ascend_pluggable_mem_allocator.h"
 #include "plugin/ascend/res_manager/error_manager/ascend_error_manager.h"
-#include "kernel/ascend/silent_detect/ascend_silent_check.h"
 #include "plugin/ascend/res_manager/hal_manager/ascend_hal_manager.h"
 #include "plugin/ascend/res_manager/mbuf_manager/tdt_manager.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
@@ -169,7 +167,6 @@ void AscendDeviceContext::Destroy() {
   if (device_res_manager_ == nullptr) {
     return;
   }
-  silentcheck::ascend::SilentChecker::GetInstance().ClearCheckHooks();
   tools::ascend::AscendSnapshotMgr::GetInstance()->Clear();
   tools::ErrorHandler::GetInstance().Clear();
   // Device resource manager must be destroyed before 'FinalizeGe' unless some runtime APIs will throw exception.
@@ -189,8 +186,13 @@ void AscendDeviceContext::InitDump() const {
     MS_LOG(INFO) << "In the ge backend, dump is initialized at the same time as the backend.";
     return;
   }
-  auto &dump_parser = DumpJsonParser::GetInstance();
-  dump_parser.Parse();
+  constexpr char kParse[] = "DumpJsonParserParse";
+  static auto parse_callback = callback::CommonCallback::GetInstance().GetCallback<void>(kParse);
+  if (parse_callback) {
+    parse_callback();
+  } else {
+    MS_LOG(WARNING) << "Failed to get DumpJsonParserParse, data dump function may not work.";
+  }
 }
 
 uint32_t AscendDeviceContext::GetDeviceCount() { return AscendHalManager::GetInstance().GetDeviceCount(); }

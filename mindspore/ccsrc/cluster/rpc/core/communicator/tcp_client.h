@@ -33,8 +33,8 @@
 #include "cluster/rpc/core/comm_util.h"
 #include "cluster/rpc/core/communicator/ssl_client.h"
 #include "cluster/rpc/core/communicator/ssl_wrapper.h"
-#include "include/backend/distributed/ps/constants.h"
-#include "include/backend/distributed/ps/ps_context.h"
+#include "include/cluster/rpc/constants.h"
+#include "include/cluster/topology/ps_context.h"
 #include "cluster/rpc/core/communicator/tcp_message_handler.h"
 #include "cluster/rpc/core/file_configuration.h"
 
@@ -63,7 +63,6 @@ class BACKEND_COMMON_EXPORT TcpClient {
   void StartWithDelay(int seconds);
   void Stop();
   void Start();
-  void StartWithNoBlock();
   void SetMessageCallback(const OnMessage &cb);
   bool SendMessage(const CommMessage &message) const;
   bool SendMessage(const std::shared_ptr<MessageMeta> &meta, const Protos &protos, const void *data, size_t size);

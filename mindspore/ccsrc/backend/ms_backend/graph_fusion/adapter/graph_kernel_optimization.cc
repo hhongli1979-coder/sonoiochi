@@ -23,7 +23,8 @@
 #include "mindspore/ops/op_def/array_ops.h"
 #include "ir/func_graph.h"
 #include "utils/ms_context.h"
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
+#include "include/utils/callback.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
 #include "backend/ms_backend/graph_fusion/add_atomic_clean.h"
 #include "backend/ms_backend/graph_fusion/add_stitch_atomic_clean_gpu.h"
 #include "backend/ms_backend/graph_fusion/core/arithmetic_simplify.h"
@@ -33,7 +34,6 @@
 #include "backend/ms_backend/graph_fusion/adapter/graph_kernel_splitter_with_py.h"
 #include "backend/ms_backend/graph_fusion/adapter/graph_kernel_expander_cloud.h"
 #include "backend/ms_backend/graph_fusion/adapter/callback_impl.h"
-#include "backend/ms_backend/graph_fusion/cast_matmul_fusion.h"
 #include "backend/ms_backend/graph_fusion/raise_reduction_precision.h"
 #include "backend/ms_backend/graph_fusion/graph_kernel_cse.h"
 #include "backend/ms_backend/graph_fusion/core/shape_ops_splitter.h"
@@ -44,8 +44,6 @@
 #include "backend/ms_backend/graph_fusion/reorder_ops.h"
 #include "backend/ms_backend/graph_fusion/core/update_state_formatter.h"
 #include "backend/ms_backend/graph_fusion/axis_normalizer.h"
-#include "backend/ms_backend/graph_fusion/decrease_compute_precision.h"
-#include "backend/ms_backend/graph_fusion/decrease_transfer_precision.h"
 #include "backend/ms_backend/graph_fusion/csr_atomic_add.h"
 #include "backend/ms_backend/graph_fusion/tsa_atomic_add_to_first_tensor.h"
 #include "backend/ms_backend/graph_fusion/uss_atomic_add.h"
@@ -65,7 +63,7 @@
 #include "backend/ms_backend/graph_fusion/kernel_packet/symbol_engine_extender.h"
 #include "backend/ms_backend/graph_fusion/convert_call_to_prim.h"
 #include "backend/ms_backend/graph_fusion/core/graph_kernel_op_combiner.h"
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel/set_infershape_functor.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel/set_infershape_functor.h"
 #include "backend/ms_backend/graph_fusion/convert_input_and_attr.h"
 #include "backend/ms_backend/graph_fusion/convert_bfloat16.h"
 #include "backend/ms_backend/graph_fusion/deal_with_side_effect.h"
@@ -159,9 +157,6 @@ PassManagerPtr GraphKernelOptimizer::Cluster() const {
 PassManagerPtr GraphKernelOptimizer::HighLevelOpt1() const {
   auto pm = std::make_shared<GraphKernelPassManager>(2, "highlevelopt1");
 
-  // Remove redundant Cast(bias, fp16) for Matmul input
-  pm->Add(std::make_shared<CastMatmulFusion>(), OptLevel_2, is_ascend);
-
   // Reorder Cast and Type-insensitive node
   pm->Add(std::make_shared<ReorderOps>(), OptLevel_2);
 
@@ -229,11 +224,6 @@ PassManagerPtr GraphKernelOptimizer::HighLevelOpt2() const {
   // Enable atomic add for stitch nodes.
   auto level = GetPassLevelByFlag(GraphKernelFlags::GetInstance().enable_stitch_fusion);
   pm->Add(std::make_shared<StitchAtomicCleanInserter>(), level, is_gpu);
-
-  // Enable low precision
-  auto level_low_precision = GetPassLevelByFlag(GraphKernelFlags::GetInstance().enable_low_precision);
-  pm->Add(std::make_shared<DecreaseTransferPrecision>(), level_low_precision);
-  pm->Add(std::make_shared<DecreaseComputePrecision>(), level_low_precision, is_ascend);
 
   // Optimize memory
   auto memory_optimize_level = GetPassLevelByFlag(GraphKernelFlags::GetInstance().enable_auto_tensor_inplace);
@@ -374,9 +364,11 @@ void GraphKernelOptimize(const KernelGraphPtr &kernel_graph) {
   graph_kernel_optimizer.Run(kernel_graph);
   PROF_END(GraphKernelOptimize);
 }
+REGISTER_COMMON_CALLBACK(GraphKernelOptimize);
 
 void KernelPacketOptimize(const KernelGraphPtr &kernel_graph) {
   GraphKernelOptimizer graph_kernel_optimizer;
   graph_kernel_optimizer.RunKernelPacket(kernel_graph);
 }
+REGISTER_COMMON_CALLBACK(KernelPacketOptimize);
 }  // namespace mindspore::graphkernel

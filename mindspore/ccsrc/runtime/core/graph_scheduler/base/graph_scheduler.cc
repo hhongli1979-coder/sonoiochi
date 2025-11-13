@@ -14,19 +14,24 @@
  * limitations under the License.
  */
 
-#include "runtime/core/graph_scheduler/base/graph_scheduler.h"
+#include "include/runtime/core/graph_scheduler/base/graph_scheduler.h"
 #include <algorithm>
 #include <queue>
 #include <vector>
+#include <set>
+#include <map>
+#include <utility>
+#include <memory>
+#include <string>
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/math_op_name.h"
 #include "mindspore/core/mindrt/include/thread/threadpool.h"
 #include "runtime/core/graph_scheduler/base/scheduler_helper.h"
 #include "runtime/core/actors/base/memory_manager_actor.h"
-#include "runtime/core/actors/base/kernel_async_launch_actor.h"
-#include "runtime/core/actors/dynamic_shape/kernel_async_infer_actor.h"
-#include "runtime/core/actors/dynamic_shape/kernel_async_resize_actor.h"
+#include "include/runtime/core/actors/base/kernel_async_launch_actor.h"
+#include "include/runtime/core/actors/dynamic_shape/kernel_async_infer_actor.h"
+#include "include/runtime/core/actors/dynamic_shape/kernel_async_resize_actor.h"
 #include "runtime/core/actors/base/debug_actor.h"
 #include "runtime/core/actors/base/profiler_actor.h"
 #include "runtime/core/actors/base/recorder_actor.h"
@@ -35,44 +40,40 @@
 #include "runtime/core/graph_scheduler/optimizer/invalid_data_arrow_elimination.h"
 #include "runtime/core/graph_scheduler/optimizer/batch_data_arrow_fusion.h"
 #include "runtime/core/graph_scheduler/optimizer/multi_actor_fusion.h"
-#include "runtime/core/graph_scheduler/base/parameter_store.h"
-#include "runtime/core/graph_scheduler/base/graph_parameter_store.h"
+#include "include/runtime/core/graph_scheduler/base/parameter_store.h"
+#include "include/runtime/core/graph_scheduler/base/graph_parameter_store.h"
 #include "runtime/core/graph_executor/kernel_capture/graph_capture_manager.h"
 #include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "include/runtime/utils/runtime_conf/thread_bind_core.h"
-#include "runtime/pipeline/pipeline.h"
-#include "runtime/core/graph_executor/pipeline/runtime_pipeline.h"
+#include "include/runtime/pipeline/pipeline.h"
+#include "include/runtime/core/graph_executor/pipeline/runtime_pipeline.h"
 #include "tools/error_handler/error_handler.h"
 #include "tools/profiler/profiler.h"
 #include "actor/actormgr.h"
 #include "async/async.h"
-#include "ir/device_address.h"
+#include "device_address/device_address.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/callback.h"
-#include "include/common/utils/anfalgo.h"
-#include "include/common/utils/parallel_context.h"
+#include "include/utils/callback.h"
+#include "include/utils/anfalgo.h"
+#include "include/utils/parallel_context.h"
 #include "include/backend/optimizer/helper.h"
-#include "include/common/utils/config_manager.h"
+#include "include/utils/config_manager.h"
 #include "utils/log_adapter.h"
-#include "include/common/utils/convert_utils.h"
+#include "include/utils/convert_utils.h"
 #include "utils/ms_context.h"
 #include "utils/profile.h"
 #include "include/runtime/hardware_abstract/kernel_base/common_utils.h"
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
-#include "include/backend/distributed/cluster/topology/compute_graph_node.h"
-#endif
-#include "include/backend/debug/data_dump/dump_json_parser.h"
-#ifdef ENABLE_DEBUGGER
-#include "include/backend/debug/debugger/debugger.h"
+#include "include/cluster/topology/compute_graph_node.h"
 #endif
 #include "tools/profiler/profiling.h"
-#include "include/common/debug/common.h"
-#include "include/backend/distributed/collective/collective_manager.h"
+#include "include/utils/common.h"
+#include "include/cluster/topology/collective_manager.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
-#include "include/backend/distributed/cluster/cluster_context.h"
+#include "include/cluster/topology/cluster_context.h"
 #else
-#include "include/backend/distributed/cluster/dummy_cluster_context.h"
+#include "include/cluster/topology/dummy_cluster_context.h"
 #endif
 #include "abstract/ops/primitive_infer_map.h"
 #include "utils/file_utils.h"
@@ -82,7 +83,7 @@
 #endif
 
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
-#include "include/common/utils/signal_util.h"
+#include "include/utils/signal_util.h"
 #endif
 
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
@@ -765,21 +766,37 @@ void GraphScheduler::BuildAndScheduleGlobalActor() {
   // Create and schedule debug actor.
   // debugger_actor_need is true for CPU when e2e dump is enabled and for Ascend and GPU is true when debugger or dump
   // is enabled.
-  auto &json_parser = DumpJsonParser::GetInstance();
-  json_parser.Parse();
-  bool debugger_actor_need = DumpJsonParser::GetInstance().e2e_dump_enabled();
+  constexpr char kParse[] = "DumpJsonParserParse";
+  static auto parse_callback = callback::CommonCallback::GetInstance().GetCallback<void>(kParse);
+  if (parse_callback) {
+    parse_callback();
+  } else {
+    MS_LOG(WARNING) << "Failed to get DumpJsonParserParse, data dump function may not work.";
+  }
+  constexpr char kE2eDumpEnabled[] = "E2eDumpEnabled";
+  static auto e2e_dump_enabled_callback = callback::CommonCallback::GetInstance().GetCallback<bool>(kE2eDumpEnabled);
+  bool debugger_actor_need = false;
+  if (e2e_dump_enabled_callback) {
+    debugger_actor_need = e2e_dump_enabled_callback();
+  } else {
+    MS_LOG(WARNING) << "Failed to get e2e_dump_enabled, data dump function may not work.";
+  }
 #ifdef ENABLE_DEBUGGER
-  auto debugger = Debugger::GetInstance();
-  MS_EXCEPTION_IF_NULL(debugger);
-  if (debugger->DebuggerBackendEnabled()) {
+  constexpr char kDebuggerBackendEnabled[] = "DebuggerBackendEnabled";
+  static auto debugger_backend_enabled_callback =
+    callback::CommonCallback::GetInstance().GetCallback<bool>(kDebuggerBackendEnabled);
+  if (debugger_backend_enabled_callback && debugger_backend_enabled_callback()) {
     debugger_actor_need = true;
+  } else {
+    MS_LOG(WARNING) << "Failed to get DebuggerBackendEnabled, data dump function may not work.";
   }
 #endif
   // if silent check is enabled, create debugger actor for CheckSum
   constexpr char kNeedEnableCheckSum[] = "NeedEnableCheckSum";
   static const auto need_enable_checksum =
     callback::CommonCallback::GetInstance().GetCallback<bool>(kNeedEnableCheckSum);
-  MS_EXCEPTION_IF_CHECK_FAIL(need_enable_checksum, "Failed to get NeedEnableCheckSum");
+  MS_EXCEPTION_IF_CHECK_FAIL(need_enable_checksum,
+                             "Failed to get NeedEnableCheckSum, silent detect function may not work.");
   if (need_enable_checksum()) {
     debugger_actor_need = true;
   }
@@ -1072,7 +1089,6 @@ void GraphScheduler::ProcessUceError(ActorSet *const actor_set, OpContext<Kernel
   } else if (UCEException::GetInstance().is_reboot_node()) {
     MS_LOG(WARNING) << "Try to raise arf finish !";
     actor_set->is_execution_failed_ = false;
-    UCEException::GetInstance().set_reboot_node(false);
     MS_LOG(EXCEPTION) << "ARF FINISH !";
   }
 }
@@ -2605,10 +2621,11 @@ CopyActor *GraphScheduler::CreateCopyActor(AbstractActor *const from_actor, Abst
   MS_EXCEPTION_IF_NULL(to_actor);
   auto from_kernel = from_kernel_with_output_idx.first;
   MS_EXCEPTION_IF_NULL(from_kernel);
-  std::string name = "copy_from:" + from_actor->GetAID().Name() + "_node:" +
-                     (from_kernel->fullname_with_scope() == "" ? std::to_string((int64_t)(from_kernel.get()))
-                                                               : from_kernel->fullname_with_scope()) +
-                     "_output_index:" + std::to_string(from_kernel_with_output_idx.second);
+  std::string name =
+    "copy_from:" + from_actor->GetAID().Name() + "_node:" +
+    (from_kernel->fullname_with_scope() == "" ? std::to_string(reinterpret_cast<int64_t>(from_kernel.get()))
+                                              : from_kernel->fullname_with_scope()) +
+    "_output_index:" + std::to_string(from_kernel_with_output_idx.second);
   CopyActor *copy_actor = dynamic_cast<CopyActor *>(FetchActor(name));
   // Link between from actor and copy actor.
   if (copy_actor == nullptr) {

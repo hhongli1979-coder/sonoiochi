@@ -19,9 +19,9 @@
 
 namespace mindspore::device::ascend {
 aclrtCreateContextFunObj aclrtCreateContext_ = nullptr;
-aclrtCreateEventFunObj aclrtCreateEvent_ = nullptr;
 aclrtCreateEventWithFlagFunObj aclrtCreateEventWithFlag_ = nullptr;
 aclrtCreateEventExWithFlagFunObj aclrtCreateEventExWithFlag_ = nullptr;
+aclrtCreateStreamFunObj aclrtCreateStream_ = nullptr;
 aclrtCreateStreamWithConfigFunObj aclrtCreateStreamWithConfig_ = nullptr;
 aclrtDestroyContextFunObj aclrtDestroyContext_ = nullptr;
 aclrtDestroyEventFunObj aclrtDestroyEvent_ = nullptr;
@@ -76,6 +76,8 @@ aclrtReleaseMemAddressFunObj aclrtReleaseMemAddress_ = nullptr;
 aclrtCtxSetSysParamOptFunObj aclrtCtxSetSysParamOpt_ = nullptr;
 aclrtGetMemUceInfoFunObj aclrtGetMemUceInfo_ = nullptr;
 aclrtDeviceTaskAbortFunObj aclrtDeviceTaskAbort_ = nullptr;
+aclrtDeviceCanAccessPeerFunObj aclrtDeviceCanAccessPeer_ = nullptr;
+aclrtDeviceEnablePeerAccessFunObj aclrtDeviceEnablePeerAccess_ = nullptr;
 aclrtMemUceRepairFunObj aclrtMemUceRepair_ = nullptr;
 aclrtEventGetTimestampFunObj aclrtEventGetTimestamp_ = nullptr;
 aclrtDeviceGetBareTgidFunObj aclrtDeviceGetBareTgid_ = nullptr;
@@ -92,9 +94,9 @@ void LoadAclRtApiSymbol(const std::string &ascend_path) {
     return;
   }
   aclrtCreateContext_ = DlsymAscendFuncObj(aclrtCreateContext, handler);
-  aclrtCreateEvent_ = DlsymAscendFuncObj(aclrtCreateEvent, handler);
   aclrtCreateEventWithFlag_ = DlsymAscendFuncObj(aclrtCreateEventWithFlag, handler);
   aclrtCreateEventExWithFlag_ = DlsymAscendFuncObj(aclrtCreateEventExWithFlag, handler);
+  aclrtCreateStream_ = DlsymAscendFuncObj(aclrtCreateStream, handler);
   aclrtCreateStreamWithConfig_ = DlsymAscendFuncObj(aclrtCreateStreamWithConfig, handler);
   aclrtDestroyContext_ = DlsymAscendFuncObj(aclrtDestroyContext, handler);
   aclrtDestroyEvent_ = DlsymAscendFuncObj(aclrtDestroyEvent, handler);
@@ -149,6 +151,8 @@ void LoadAclRtApiSymbol(const std::string &ascend_path) {
   aclrtCtxSetSysParamOpt_ = DlsymAscendFuncObj(aclrtCtxSetSysParamOpt, handler);
   aclrtGetMemUceInfo_ = DlsymAscendFuncObj(aclrtGetMemUceInfo, handler);
   aclrtDeviceTaskAbort_ = DlsymAscendFuncObj(aclrtDeviceTaskAbort, handler);
+  aclrtDeviceCanAccessPeer_ = DlsymAscendFuncObj(aclrtDeviceCanAccessPeer, handler);
+  aclrtDeviceEnablePeerAccess_ = DlsymAscendFuncObj(aclrtDeviceEnablePeerAccess, handler);
   aclrtMemUceRepair_ = DlsymAscendFuncObj(aclrtMemUceRepair, handler);
   aclrtEventGetTimestamp_ = DlsymAscendFuncObj(aclrtEventGetTimestamp, handler);
   aclrtDeviceGetBareTgid_ = DlsymAscendFuncObj(aclrtDeviceGetBareTgid, handler);
@@ -161,9 +165,9 @@ void LoadAclRtApiSymbol(const std::string &ascend_path) {
 
 void LoadSimulationRtApi() {
   ASSIGN_SIMU(aclrtCreateContext);
-  ASSIGN_SIMU(aclrtCreateEvent);
   ASSIGN_SIMU(aclrtCreateEventWithFlag);
   ASSIGN_SIMU(aclrtCreateEventExWithFlag);
+  ASSIGN_SIMU(aclrtCreateStream);
   ASSIGN_SIMU(aclrtCreateStreamWithConfig);
   ASSIGN_SIMU(aclrtDestroyContext);
   ASSIGN_SIMU(aclrtDestroyEvent);
@@ -218,6 +222,8 @@ void LoadSimulationRtApi() {
   ASSIGN_SIMU(aclrtCtxSetSysParamOpt);
   ASSIGN_SIMU(aclrtGetMemUceInfo);
   ASSIGN_SIMU(aclrtDeviceTaskAbort);
+  ASSIGN_SIMU(aclrtDeviceCanAccessPeer);
+  ASSIGN_SIMU(aclrtDeviceEnablePeerAccess);
   ASSIGN_SIMU(aclrtMemUceRepair);
   ASSIGN_SIMU(aclrtEventGetTimestamp);
   ASSIGN_SIMU(aclrtDeviceGetBareTgid);

@@ -27,7 +27,7 @@
 
 #include "pybind11/pybind11.h"
 #include "frontend/operator/primitive_py.h"
-#include "include/common/visible.h"
+#include "include/utils/visible.h"
 #include "ir/func_graph.h"
 #include "ir/anf.h"
 #include "frontend/jit/ps/parse/resolve.h"
@@ -45,8 +45,8 @@ FRONTEND_EXPORT void CaptureResolveOperation(const py::tuple &args, const std::s
                                              py::object *res);
 py::object CaptureRun(const py::args &args, const py::object &res, const py::object &prim_py);
 FRONTEND_EXPORT bool IsTracing();
-FRONTEND_EXPORT py::object DefaultOutput();
-FRONTEND_EXPORT bool Compiled();
+py::object DefaultOutput();
+bool Compiled();
 
 class TraceRecorder {
  public:

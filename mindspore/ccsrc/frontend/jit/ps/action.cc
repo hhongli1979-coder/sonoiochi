@@ -35,15 +35,15 @@
 #include "ir/func_graph_cloner.h"
 #include "ir/param_info.h"
 #include "ir/cell.h"
-#include "ir/device_address.h"
-#include "include/common/pynative/grad_state.h"
+#include "device_address/device_address.h"
+#include "include/utils/pynative/grad_state.h"
 #include "include/backend/py_execute_utils.h"
-#include "include/common/utils/python_adapter.h"
-#include "include/common/utils/anfalgo.h"
-#include "include/common/utils/utils.h"
-#include "include/common/utils/tensor_py_wrapper.h"
-#include "include/common/utils/parallel_context.h"
-#include "include/common/fallback.h"
+#include "include/utils/python_adapter.h"
+#include "include/utils/anfalgo.h"
+#include "include/utils/utils.h"
+#include "include/utils/tensor_py_wrapper.h"
+#include "include/utils/parallel_context.h"
+#include "include/utils/fallback.h"
 #include "include/runtime/utils/runtime_conf/runtime_env.h"
 #include "abstract/abstract_value.h"
 #include "frontend/operator/composite/composite.h"
@@ -62,7 +62,6 @@
 #include "frontend/jit/ps/resource.h"
 #include "frontend/jit/ps/remove_value_node_dup.h"
 #include "frontend/jit/ps/event_message_print.h"
-#include "frontend/jit/ps/silent_check.h"
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/optimizer/ad/grad.h"
 #include "utils/log_adapter.h"
@@ -72,22 +71,21 @@
 #include "utils/phase.h"
 #include "utils/compile_config.h"
 #include "load_mindir/infer_mindir.h"
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
 #include "tools/profiler/profiling.h"
 #include "frontend/optimizer/fallback_rewriter.h"
 #include "frontend/jit/ps/load_mindir.h"
 #include "frontend/jit/ps/pass_config.h"
 
 #if defined(__linux__) && defined(WITH_BACKEND)
-#include "include/backend/distributed/cluster/cluster_context.h"
+#include "include/cluster/topology/cluster_context.h"
 #else
-#include "include/backend/distributed/cluster/dummy_cluster_context.h"
+#include "include/cluster/topology/dummy_cluster_context.h"
 #endif
 #include "tools/profiler/profiling_framework_data.h"
 #include "tools/profiler/profiler.h"
-#include "tools/silent_detect/silent_check/silent_check.h"
 #include "backend/backend_manager/backend_manager.h"
-#include "include/common/pynative/adapter.h"
+#include "include/utils/pynative/adapter.h"
 #include "backend/backend_manager/backend_jit_config.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
@@ -1991,8 +1989,6 @@ bool PipelineSchedulerAction(const ResourcePtr &resource) { return PipelineParal
 
 bool AutoParallelAction(const ResourcePtr &resource) { return AutoParallelPass(resource); }
 
-bool SilentCheckAction(const ResourcePtr &resource) { return SilentCheckPass(resource); }
-
 bool ValidateAction(const ResourcePtr &resource) {
   auto res = ValidatePass(resource);
 #ifdef DEBUG
@@ -2170,15 +2166,10 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag,
     // Eliminate the virtual mirror node
     (void)actions.emplace_back(std::make_pair(kOptAfterJitGrad, OptAfterJitGrad));
 
-#if defined(__linux__) && defined(WITH_BACKEND)
-    if (IsEnableSilentCheck()) {
-      // silent check pass, mark nodes which are need for silent check
-      (void)actions.emplace_back(std::make_pair(kSilentCheck, SilentCheckAction));
-    }
-#endif
-
     // Mind Compiler finish.
     (void)actions.emplace_back(std::make_pair(kValidate, ValidateAction));
+
+    (void)actions.emplace_back(std::make_pair(kBackendPass, BackendPass));
   }
 
   if (erase_parse) {
@@ -2195,8 +2186,6 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag,
   if (common::GetEnv(kSimulationLevel) == kSimulationLevelCompileGraph) {
     return actions;
   }
-
-  (void)actions.emplace_back(std::make_pair(kBackendPass, BackendPass));
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -2230,7 +2219,8 @@ std::vector<ActionItem> MindIRPipeline() {
 
 std::vector<PassItem> JitPipeline(const ResourcePtr &resource, bool build_top_graph) {
   std::vector<PassItem> jit_passes;
-  if (!resource->EnableCompileCache() || resource->func_graph() == nullptr) {
+  bool init_null = resource->func_graph() == nullptr;
+  if (!resource->EnableCompileCache() || init_null) {
     // Compile the frontend graph.
     if (build_top_graph) {
       (void)jit_passes.emplace_back(kBootstrap, BootstrapAction);
@@ -2263,11 +2253,9 @@ std::vector<PassItem> JitPipeline(const ResourcePtr &resource, bool build_top_gr
     (void)jit_passes.emplace_back(kGetJitBpropGraph, GetJitBpropGraph);
     (void)jit_passes.emplace_back(kRewriterAfterJitBprop, RewriterAfterOptAPassAfterJitBprop);
     (void)jit_passes.emplace_back(kOptAfterJitGrad, OptAfterJitGrad);
-    if (IsEnableSilentCheck()) {
-      (void)jit_passes.emplace_back(kSilentCheck, SilentCheckPass);
-    }
     (void)jit_passes.emplace_back(kSymbolEngineOpt, SymbolEngineOptGroup);
     (void)jit_passes.emplace_back(kValidate, ValidatePass);
+    (void)jit_passes.emplace_back(std::make_pair(kBackendPass, BackendPass));
   }
 
   auto is_precompile_only = MsContext::GetInstance()->get_param<bool>(MS_CTX_PRECOMPILE_ONLY) ||
@@ -2277,11 +2265,16 @@ std::vector<PassItem> JitPipeline(const ResourcePtr &resource, bool build_top_gr
     return jit_passes;
   }
 
-  if (common::GetEnv(kSimulationLevel) == kSimulationLevelCompileGraph) {
+  bool is_jit_grad = pynative::GradState::Get().RequiresGrad();
+  if (resource->EnableCompileCache() && !init_null && is_jit_grad) {
+    // Store forward graph for jit grad when using compile cache.
+    (void)jit_passes.emplace_back(kGetJitBpropGraph, GetJitBpropGraph);
     return jit_passes;
   }
 
-  (void)jit_passes.emplace_back(std::make_pair(kBackendPass, BackendPass));
+  if (common::GetEnv(kSimulationLevel) == kSimulationLevelCompileGraph) {
+    return jit_passes;
+  }
 
 #ifndef WITH_BACKEND
   auto ms_context = MsContext::GetInstance();

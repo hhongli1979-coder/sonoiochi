@@ -22,6 +22,10 @@
 #include <queue>
 #include <regex>
 #include <unordered_map>
+#include <set>
+#include <utility>
+#include <memory>
+#include <string>
 
 #if defined(_WIN32) || defined(_WIN64)
 #include <windows.h>
@@ -34,11 +38,11 @@
 #include "backend/common/pass/erase_invalid_micro_depend.h"
 #include "backend/common/pass/erase_not_cut_attr.h"
 #include "backend/common/pass/switch_not_cut.h"
-#include "include/common/utils/callbacks.h"
-#include "include/common/utils/scoped_long_running.h"
-#include "include/common/utils/convert_utils.h"
+#include "include/utils/callbacks.h"
+#include "include/utils/scoped_long_running.h"
+#include "include/utils/convert_utils.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
-#include "include/common/fallback.h"
+#include "include/utils/fallback.h"
 #include "include/runtime/utils/runtime_conf/runtime_env.h"
 #include "include/runtime/memory/mem_pool/mem_tracker.h"
 #include "ir/anf.h"
@@ -47,13 +51,14 @@
 #include "mindspore/ops/op_def/sparse_tensor_ops.h"
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "backend/common/device_address_utils.h"
-#include "runtime/core/graph_executor/pre_launch/pre_launch_comm.h"
-#include "runtime/hardware_abstract/stream/multi_stream_controller.h"
+#include "include/runtime/core/graph_executor/pre_launch/pre_launch_comm.h"
+#include "include/runtime/hardware_abstract/stream/multi_stream_controller.h"
 #include "runtime/hardware_abstract/utils.h"
 #include "runtime/core/graph_scheduler/base/graph_compiler.h"
-#include "runtime/core/graph_scheduler/base/graph_scheduler.h"
+#include "include/runtime/core/graph_scheduler/base/graph_scheduler.h"
+#include "include/runtime/core/graph_scheduler/base/parameter_store.h"
 #include "runtime/core/graph_scheduler/base/graph_adapter.h"
-#include "runtime/pipeline/pipeline.h"
+#include "include/runtime/pipeline/pipeline.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "utils/file_utils.h"
 #include "utils/log_adapter.h"
@@ -61,24 +66,21 @@
 #include "utils/ms_utils.h"
 #include "utils/info.h"
 #include "utils/trace_info.h"
-#ifdef ENABLE_DEBUGGER
-#include "include/backend/debug/debugger/debugger.h"
-#endif
 #include "tools/profiler/profiling.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
-#include "include/backend/distributed/ps/ps_context.h"
+#include "include/cluster/topology/ps_context.h"
 #endif
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
 #include "include/backend/optimizer/graph_optimizer.h"
 #include "mindspore/ccsrc/utils/symbol_engine/symbol_engine_impl.h"
 
-#include "include/common/utils/compile_cache_context.h"
-#include "include/common/debug/common.h"
-#include "include/common/utils/stub_tensor.h"
+#include "include/utils/compile_cache_context.h"
+#include "include/utils/common.h"
+#include "include/utils/stub_tensor.h"
 #include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "include/runtime/utils/runtime_conf/thread_bind_core.h"
-
-#include "include/backend/distributed/collective/collective_manager.h"
+#include "include/utils/callback.h"
+#include "include/cluster/topology/collective_manager.h"
 #include "ir/func_graph_flag.h"
 #include "ir/graph_utils.h"
 
@@ -118,8 +120,8 @@ bool EnableKBKCompileCache(const FuncGraphPtr &func_graph, const device::DeviceT
   auto &context = CompileCacheContext::GetInstance();
   if (context.FrontGraph() != func_graph) {
     MS_LOG(INFO) << "Disable backend compile cache by invalid funcgraph:"
-                 << (func_graph == nullptr ? " null" : func_graph->ToString())
-                 << "and context graph:" << (context.FrontGraph() == nullptr ? " null" : func_graph->ToString()) << ".";
+                 << (func_graph == nullptr ? " null" : func_graph->ToString()) << ", and context graph:"
+                 << (context.FrontGraph() == nullptr ? " null" : context.FrontGraph()->ToString()) << ".";
     return false;
   }
   if (device_type != device::DeviceType::kAscend) {
@@ -1143,15 +1145,15 @@ bool MSBackendBase::CacheCompileGraphs() {
       (void)graphs.emplace_back(graph_compiler_->Fetch(pair.first));
     }
     MS_LOG(INFO) << "Status record: Start cache backend kernel graph.";
-    graph_compiler_->CacheGraphKbk(graphs);
+    bool is_dump_kernel_graph = graph_compiler_->CacheGraphKbk(graphs);
     bool is_dump_control_node_cache = DumpBackendInfo();
-    if (is_dump_control_node_cache) {
-      MS_LOG(INFO) << "Dump control node cache success.";
-    } else {
-      MS_LOG(INFO) << "Dump control node cache failed.";
+    if (!is_dump_kernel_graph || !is_dump_control_node_cache) {
+      MS_LOG(INFO) << "Status record: Cache backend kernel graph "
+                   << (is_dump_kernel_graph == true ? "success" : "failed") << ", dump control node cache"
+                   << (is_dump_control_node_cache == true ? "success." : "failed.");
       return false;
     }
-    MS_LOG(INFO) << "Status record: End cache backend kernel graph.";
+    MS_LOG(INFO) << "Status record: End cache backend kernel graph and control node info.";
     return true;
   } catch (std::exception &e) {
     MS_LOG(WARNING) << "Fail to dump backend compile cache, error info:" << e.what();
@@ -1692,11 +1694,16 @@ void MSBackendBase::CreateTensorArgs(const VectorRef &args, const GraphCompilerI
 
 #ifdef ENABLE_DEBUGGER
 void MSBackendBase::SetDebuggerInit() const {
-  auto debugger_ = Debugger::GetInstance();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  MS_EXCEPTION_IF_NULL(debugger_);
-  debugger_->Init(device_id_, ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
+  constexpr char kInit[] = "DebuggerInit";
+  static auto init_callback =
+    callback::CommonCallback::GetInstance().GetCallback<void, const uint32_t, const std::string &>(kInit);
+  if (init_callback) {
+    init_callback(device_id_, ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
+  } else {
+    MS_LOG(WARNING) << "Failed to get DebuggerInit, data dump function may not work.";
+  }
 }
 #endif
 
@@ -1994,7 +2001,7 @@ BackendGraphId MSBackendBase::Build(const FuncGraphPtr &func_graph, const Backen
   if (!load_compile_cache) {
     PROF_START(CompileSubGraph);
     bool is_dynamic_graph = common::AnfAlgo::IsDynamicShapeFuncGraph(func_graph);
-    MS_LOG(INFO) << func_graph->ToString() << ", is_dynamic_graph: " << is_dynamic_graph;
+    MS_LOG(INFO) << "Start to compile graph: " << func_graph->ToString() << ", is_dynamic_graph: " << is_dynamic_graph;
     ProcessNotSupportCnode(func_graph, device_context->GetDeviceType(), mindspore::device::DeviceType::kCPU);
     BuildSymbolEngine(func_graph);
     CompileSubGraph(func_graph, backend_jit_config);
@@ -2229,11 +2236,6 @@ RunningStatus MSBackendBase::Run(BackendGraphId graph_id, const VectorRef &input
                                   profiler::GetClockSyscnt(), 1);
   MS_LOG(INFO) << "Status record: end run actor: " << graph_id;
   return kRunningSuccess;
-}
-
-void MSBackendBase::UpdateGraphCompilerInfo(const GraphCompilerInfo &graph_compile_info) {
-  MS_EXCEPTION_IF_NULL(graph_compile_info.root_func_graph_);
-  graph_compile_info.origin_outputs_order_ = FetchOriginOutputOrder(graph_compile_info.root_func_graph_->output());
 }
 }  // namespace ms_backend
 }  // namespace backend

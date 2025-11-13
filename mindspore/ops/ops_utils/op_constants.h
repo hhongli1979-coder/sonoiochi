@@ -78,6 +78,7 @@ constexpr size_t kInputNum1 = 1;
 constexpr size_t kInputNum2 = 2;
 constexpr size_t kInputNum3 = 3;
 constexpr size_t kInputNum4 = 4;
+constexpr size_t kInputNum5 = 5;
 
 // attr key name
 constexpr auto kAttrInternalSepcialFormat = "internal_special_format";
@@ -288,7 +289,6 @@ constexpr auto kAttrMode = "mode";
 constexpr auto kAttrWindow = "window";
 constexpr auto kAttrCeilMode = "ceil_mode";
 constexpr auto kAttrGlobalPooling = "global_pooling";
-constexpr auto kAttrNonTask = "non_task";
 constexpr auto kAttrIsGrad = "is_grad";
 constexpr auto kAttrRecompute = "recompute";
 constexpr auto kAttrParallelOptLoad = "parallel_opt_load";

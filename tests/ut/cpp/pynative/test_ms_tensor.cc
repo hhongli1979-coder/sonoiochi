@@ -17,22 +17,24 @@
 #include <vector>
 #include "gtest/gtest.h"
 #include "mindapi/base/type_id.h"
-#include "mindspore/ccsrc/pyboost/custom/tensor.h"
+#include "mindspore/ccsrc/pynative/utils/pyboost/custom/tensor.h"
 #include "ir/tensor.h"
 #include "ir/tensor_new.h"
-#include "mindspore/ccsrc/include/common/utils/tensor_utils.h"
+#include "include/utils/tensor_utils.h"
 #include "mindspore/ccsrc/pynative/utils/pynative_utils.h"
 #include "mindspore/ccsrc/frontend/jit/ps/parse/data_converter.h"
 #include "mindspore/ccsrc/frontend/ir/tensor_py.h"
-
-using namespace std;
-using namespace mindspore;
-using namespace ms;
-
-class TensorTest : public testing::Test {
+#include "pynative/common.h"
+namespace mindspore {
+class TensorTest : public PyCommon {
  protected:
   void SetUp() override {
-    vector<float> vec = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f};
+    UT::InitPythonPath();
+    auto context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context);
+    context->set_param<std::string>(MS_CTX_DEVICE_TARGET, kCPUDevice);
+
+    std::vector<float> vec = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f};
     std::vector<ShapeValueDType> shape = {2, 3};
     mindspore::ValuePtr value =
       std::make_shared<mindspore::tensor::Tensor>(kNumberTypeFloat32, shape, true, vec.data());
@@ -133,3 +135,4 @@ TEST_F(TensorTest, PybindIntegration) {
   auto null_tensor = py_none.cast<ms::Tensor>();
   EXPECT_FALSE(null_tensor.is_defined());
 }
+}  // namespace mindspore

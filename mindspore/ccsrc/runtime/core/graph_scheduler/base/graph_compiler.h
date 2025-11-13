@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_GRAPH_COMPILER_H_
-#define MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_GRAPH_COMPILER_H_
+#ifndef MINDSPORE_CCSRC_INCLUDE_RUNTIME_CORE_GRAPH_SCHEDULER_BASE_GRAPH_COMPILER_H_
+#define MINDSPORE_CCSRC_INCLUDE_RUNTIME_CORE_GRAPH_SCHEDULER_BASE_GRAPH_COMPILER_H_
 
 #include <vector>
 #include <memory>
@@ -25,14 +25,14 @@
 #include <set>
 
 #include "utils/hash_map.h"
-#include "runtime/hardware_abstract/device_context/device_context.h"
+#include "include/runtime/hardware_abstract/device_context/device_context.h"
 #include "runtime/core/actors/base/actor_common.h"
 #include "runtime/core/graph_scheduler/control_flow/control_node_parser.h"
 #include "backend/common/kernel_graph/session_basic.h"
 #include "backend/common/kernel_graph/session_factory.h"
 #include "ir/tensor.h"
 #include "include/backend/visible.h"
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/framework_utils.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/framework_utils.h"
 #include "ir/device_type.h"
 
 namespace mindspore {
@@ -72,7 +72,7 @@ using KernelMapPosition = std::map<KernelWithIndex, std::vector<size_t>, session
 // The origin parameters order is used to correspond to the input args.
 // The origin outputs order is used to correspond to the output args.
 // The need_erase means need erase this GraphCompilerInfo object after run actor set.
-struct BACKEND_EXPORT GraphCompilerInfo {
+struct GraphCompilerInfo {
   GraphCompilerInfo(const std::vector<KernelGraphPtr> &graphs, const std::vector<DeviceContext *> &device_contexts,
                     const std::vector<std::vector<int64_t> *> &tensors_mask,
                     const std::vector<std::vector<TensorPtr> *> &input_tensors,
@@ -149,7 +149,7 @@ class GraphCompiler {
   bool CompileGraphForKernelRunModeUseCache(const FuncGraphPtr &func_graph, const DeviceContext *device_context);
 
   // Cache kernel kernel graph if export_kbk_compile_cache_ is true.
-  void CacheGraphKbk(const std::vector<KernelGraphPtr> &graph);
+  bool CacheGraphKbk(const std::vector<KernelGraphPtr> &graph);
 
   // Get graph by graph id, if not exist return nullptr, used in Graph mode.
   KernelGraphPtr Fetch(GraphId graph_id) const;
@@ -188,4 +188,4 @@ class GraphCompiler {
 
 }  // namespace runtime
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_GRAPH_COMPILER_H_
+#endif  // MINDSPORE_CCSRC_INCLUDE_RUNTIME_CORE_GRAPH_SCHEDULER_BASE_GRAPH_COMPILER_H_

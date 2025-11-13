@@ -18,12 +18,13 @@
 /mindspore/ccsrc/common/ @limingqi107
 /mindspore/ccsrc/common/pynative/ @chujinjin
 /mindspore/ccsrc/frontend/ @ginfung
-/mindspore/ccsrc/frontend/operator/meta_dsl/func_op @liangchenghui
+/mindspore/ccsrc/frontend/expander/grad/ @liangchenghui
+/mindspore/ccsrc/frontend/operator/meta_dsl/func_op/ @liangchenghui
 /mindspore/ccsrc/frontend/np_dtypes/ @changzherui
 /mindspore/ccsrc/frontend/parallel/ @yangzhenzhang
 /mindspore/ccsrc/include/ @limingqi107
 /mindspore/ccsrc/include/backend/distributed/ @ZPaC
-/mindspore/ccsrc/include/utils/expander @gaoxiong1
+/mindspore/ccsrc/include/utils/expander/ @gaoxiong1
 /mindspore/ccsrc/minddata/ @jonyguo
 /mindspore/ccsrc/plugin/ @limingqi107
 /mindspore/ccsrc/plugin/ascend/graph_optimizer/gpto/ @zhangzhen
@@ -46,11 +47,11 @@
 /mindspore/ccsrc/pybind_api/ @chujinjin
 /mindspore/ccsrc/pybind_api/ir/ @ginfung
 /mindspore/ccsrc/pybind_api/ir/tensor/ @chujinjin
-/mindspore/ccsrc/pybind_api/graph @limingqi107
+/mindspore/ccsrc/pybind_api/graph/ @limingqi107
 /mindspore/ccsrc/pybind_api/runtime/ @limingqi107
 /mindspore/ccsrc/pybind_api/tools/ @fary86
 /mindspore/ccsrc/pybind_api/tools/data_dump_py.cc @DavidFFFan
-/mindspore/ccsrc/pyboost/ @chujinjin
+/mindspore/ccsrc/pynative/utils/pyboost/ @chujinjin
 /mindspore/ccsrc/pynative/ @chujinjin
 /mindspore/ccsrc/runtime/ @limingqi107
 /mindspore/ccsrc/runtime/hardware_abstract/kernel_base/graph_fusion/ @gaoxiong1
@@ -68,8 +69,8 @@
 
 # The maintainers of mindspore/core.
 /mindspore/core/ @ginfung
-/mindspore/core/device_address @limingqi107
-/mindspore/core/include/device_address @limingqi107
+/mindspore/core/device_address/ @limingqi107
+/mindspore/core/include/device_address/ @limingqi107
 /mindspore/core/mindrt/ @limingqi107
 /mindspore/core/utils/llm_manager.cc @liulili-huawei
 
@@ -89,6 +90,7 @@
 /mindspore/ops/kernel/cpu/akg/ @gaoxiong1
 /mindspore/ops/kernel/cpu/custom/ @limingqi107
 /mindspore/ops/kernel/cpu/dynamic_akg/ @gaoxiong1
+/mindspore/ops/kernel/cpu/native/environ/ @limingqi107
 /mindspore/ops/kernel/cpu/nnacl/ @YeFeng_24
 /mindspore/ops/kernel/cpu/silent_detect/ @fary86
 /mindspore/ops/kernel/gpu/akg/ @gaoxiong1
@@ -128,6 +130,8 @@
 /mindspore/python/mindspore/nn/ @changzherui
 /mindspore/python/mindspore/nn/grad/ @ginfung
 /mindspore/python/mindspore/nn/layer/ @liangchenghui
+/mindspore/python/mindspore/nn/layer/container.py @chujinjin
+/mindspore/python/mindspore/nn/layer/transformer.py @tanghuikang
 /mindspore/python/mindspore/nn/loss/ @zwiori
 /mindspore/python/mindspore/nn/optim/ @zwiori
 /mindspore/python/mindspore/nn/optim/tft_wrapper.py @fary86
@@ -136,6 +140,7 @@
 /mindspore/python/mindspore/numpy/ @yi-zhang95
 /mindspore/python/mindspore/onnx/ @changzherui
 /mindspore/python/mindspore/ops/ @liangchenghui
+/mindspore/python/mindspore/ops/composite/ @ginfung
 /mindspore/python/mindspore/ops_generate/ @chujinjin
 /mindspore/python/mindspore/parallel/ @yangzhenzhang
 /mindspore/python/mindspore/parallel/cluster/ @ZPaC
@@ -163,6 +168,7 @@
 /tests/st/cpu_data_parallel/ @ZPaC
 /tests/st/dataloader/ @jonyguo
 /tests/st/dataset/ @jonyguo
+/tests/st/mindrecord/ @jonyguo
 /tests/st/dataset_helper/ @changzherui
 /tests/st/data_transfer/ @jonyguo
 /tests/st/dfx/ @fary86
@@ -239,6 +245,8 @@
 /tests/ut/cpp/ops/ @liangchenghui
 
 # The maintainers of tests/ut/python.
+/tests/ut/data/dataset/ @jonyguo
+/tests/ut/data/mindrecord/ @jonyguo
 /tests/ut/python/mindjit/ @ginfung
 /tests/ut/python/_extends/ @ginfung
 /tests/ut/python/_extends/graph_kernel/ @gaoxiong1
@@ -274,6 +282,7 @@
 /tests/ut/python/ops/composite/ @ginfung
 
 # The maintainers of other code directories.
+/.gitee/ @limingqi107
 /.jenkins/ @nicholas_yhr
 /cmake/ @nicholas_yhr
 /cmake/external_libs/ @tronzhang
@@ -283,6 +292,9 @@
 /scripts/ @nicholas_yhr
 /third_party/  @tronzhang
 /.gitmodules  @tronzhang
+/.gitignore @limingqi107
+/.gitattributes @limingqi107
+/.clangformat @limingqi107
 /requirements.txt  @tronzhang
 /setup.py  @tronzhang
 /Third_Party_Open_Source_Software_Notice  @tronzhang

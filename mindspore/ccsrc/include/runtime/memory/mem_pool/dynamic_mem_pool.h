@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_MEM_REUSE_DYNAMIC_MEM_POOL_H_
-#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_MEM_REUSE_DYNAMIC_MEM_POOL_H_
+#ifndef MINDSPORE_CCSRC_INCLUDE_RUNTIME_MEMORY_MEM_POOL_DYNAMIC_MEM_POOL_H_
+#define MINDSPORE_CCSRC_INCLUDE_RUNTIME_MEMORY_MEM_POOL_DYNAMIC_MEM_POOL_H_
 
 #include <algorithm>
 #include <functional>
@@ -32,7 +32,7 @@
 
 #include "include/backend/visible.h"
 #include "include/runtime/memory/mem_pool/mem_pool_util.h"
-#include "include/common/utils/stream_util.h"
+#include "include/utils/stream_util.h"
 #include "runtime/hardware_abstract/event/device_event.h"
 
 namespace mindspore {
@@ -406,4 +406,4 @@ struct MemoryTimeEvent {
 using MemoryTimeEventPtr = std::shared_ptr<MemoryTimeEvent>;
 }  // namespace device
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_MEM_REUSE_DYNAMIC_MEM_POOL_H_
+#endif  // MINDSPORE_CCSRC_INCLUDE_RUNTIME_MEMORY_MEM_POOL_DYNAMIC_MEM_POOL_H_

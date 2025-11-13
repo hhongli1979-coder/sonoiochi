@@ -20,15 +20,15 @@
 #include <string>
 #include "mindspore/ops/op_def/math_ops.h"
 #include "mindspore/ops/op_def/array_ops.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
 #include "utils/anf_utils.h"
 #include "utils/ms_context.h"
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel/graph_kernel_callback.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel/graph_kernel_callback.h"
 #include "backend/ms_backend/graph_fusion/core/graph_kernel_utils.h"
 #include "backend/ms_backend/graph_fusion/core/value_depend_op_utils.h"
 #include "backend/ms_backend/graph_fusion/graph_kernel_helper.h"
-#include "backend/ms_backend/graph_fusion/adapter/graph_kernel_comm_info_manager.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel/graph_kernel_comm_info_manager.h"
 #include "mindspore/ops/op_def/other_ops.h"  // collective communication operations
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
@@ -126,8 +126,8 @@ class DvmSupportChecker {
         return false;
       }
       const auto &node_input_shape = cb->GetInputShape(node, 0);
-      auto input_size =
-        std::accumulate(node_input_shape.begin(), node_input_shape.end(), 1, std::multiplies<int64_t>());
+      auto input_size = std::accumulate(node_input_shape.begin(), node_input_shape.end(), static_cast<int64_t>(1),
+                                        std::multiplies<int64_t>());
       if (input_size == 1) {
         return false;
       }
@@ -156,9 +156,8 @@ class DvmSupportChecker {
                                  return Callback::Instance()->GetInputType(node, 0) != kNumberTypeInt32;
                                }};
     // select op
-    check_func_["Select"] = {DvmSupportChecker::DvmSelectSupported, [](const AnfNodePtr &node) {
-                               return InputCheck(node, {2, 3});
-                             }};
+    check_func_["Select"] = {DvmSupportChecker::DvmSelectSupported,
+                             [](const AnfNodePtr &node) { return InputCheck(node, {2, 3}); }};
     // int op
     check_func_["Add"] = {int_op_check, input_check_all};
     check_func_["Sub"] = {int_op_check, input_check_all};

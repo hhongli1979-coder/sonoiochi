@@ -30,15 +30,16 @@
 #include "frontend/expander/utils.h"
 #include "pynative/utils/pynative_execute.h"
 #include "pynative/forward/pyboost/converter.h"
-#include "include/common/utils/config_manager.h"
-#include "include/common/utils/convert_utils.h"
+#include "include/utils/config_manager.h"
+#include "include/utils/convert_utils.h"
+#include "include/utils/callback.h"
 #include "include/backend/debug/execute_order_tracker/execute_order_tracker.h"
 #include "include/runtime/memory/mem_pool/mem_tracker.h"
 #include "utils/distributed_meta.h"
 #include "utils/log_adapter.h"
 #include "utils/info.h"
 #include "utils/llm_manager.h"
-#include "include/common/utils/comm_manager.h"
+#include "include/utils/comm_manager.h"
 #include "include/backend/common/ms_device_shape_transfer.h"
 #include "utils/interpret_node_recorder.h"
 #include "mindspore/ccsrc/utils/ir_dump/dump_proto.h"
@@ -49,24 +50,20 @@
 #include "backend/backend_manager/backend_manager.h"
 #include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "include/backend/debug/execute_order_tracker/kernel_cache.h"
-#include "runtime/pynative/op_executor.h"
-#include "runtime/core/graph_executor/pipeline/runtime_pipeline.h"
-#include "runtime/core/graph_scheduler/base/graph_scheduler.h"
+#include "pynative/utils/runtime/op_executor.h"
+#include "include/runtime/core/graph_executor/pipeline/runtime_pipeline.h"
+#include "include/runtime/core/graph_scheduler/base/graph_scheduler.h"
 #include "tools/profiler/profiler.h"
-#include "include/backend/distributed/collective/collective_manager.h"
+#include "include/cluster/topology/collective_manager.h"
 #include "tools/profiler/profiling.h"
 #include "tools/error_handler/exit_handler.h"
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel/graph_kernel_builder_manager.h"
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_info.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel/graph_kernel_builder_manager.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_info.h"
 #include "include/runtime/hardware_abstract/data_queue/data_queue_mgr.h"
 #include "frontend/jit/ps/pass_config.h"
 
-#include "include/backend/debug/data_dump/dump_json_parser.h"
-#ifdef ENABLE_DEBUGGER
-#include "include/backend/debug/debugger/debugger.h"
-#endif
 #if defined(__linux__) && defined(WITH_BACKEND)
-#include "include/backend/distributed/cluster/cluster_context.h"
+#include "include/cluster/topology/cluster_context.h"
 #endif
 #ifdef ENABLE_DUMP_IR
 #include "ir/cell.h"
@@ -75,7 +72,7 @@
 #include "frontend/operator/py_execute_py.h"  // Only include one-time in the whole project.
 #include "mindspore/ccsrc/pynative/forward/pyboost/auto_generate/tensor_func_utils.h"
 #include "backend/common/somas/somas.h"
-#include "include/common/utils/pyobj_manager.h"
+#include "include/utils/pyobj_manager.h"
 
 namespace mindspore {
 void RecordExitStatus() { MS_LOG(INFO) << "Status record: system exit."; }
@@ -170,9 +167,13 @@ void ClearResPart2() {
   abstract::AnalysisSchedule::GetInstance().Stop();
   MS_LOG(INFO) << "End clear AnalysisSchedule...";
 #ifdef ENABLE_DEBUGGER
-  auto debugger = Debugger::GetInstance();
-  MS_EXCEPTION_IF_NULL(debugger);
-  debugger->Reset();
+  constexpr char kReset[] = "DebuggerReset";
+  static auto reset_callback = callback::CommonCallback::GetInstance().GetCallback<void>(kReset);
+  if (reset_callback) {
+    reset_callback();
+  } else {
+    MS_LOG(WARNING) << "Failed to get DebuggerReset, data dump function may not work.";
+  }
 #endif
   pipeline::CleanCache();
 }
@@ -226,7 +227,13 @@ void ClearSingleton() {
   session::SessionFactory::Get().Clear();
   ExecuteOrderTracker::GetInstance().Clear();
   OpPrimPyRegister::GetInstance().Clear();
-  DumpJsonParser::Finalize();
+  constexpr char kFinalize[] = "DumpJsonParserFinalize";
+  static auto finalize_callback = callback::CommonCallback::GetInstance().GetCallback<void>(kFinalize);
+  if (finalize_callback) {
+    finalize_callback();
+  } else {
+    MS_LOG(WARNING) << "Failed to get DumpJsonParserFinalize, data dump function may not work.";
+  }
   CommManager::Clear();
   runtime::KernelCache::GetInstance().ClearBuffers();
 

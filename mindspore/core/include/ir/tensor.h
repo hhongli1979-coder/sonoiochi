@@ -27,7 +27,7 @@
 #include <utility>
 #include <algorithm>
 #include <iomanip>
-#include "ir/device_address.h"
+#include "device_address/device_address.h"
 #include "ir/meta_tensor.h"
 #include "ir/device_type.h"
 #include "utils/log_adapter.h"
@@ -254,6 +254,16 @@ class MS_CORE_API Tensor : public MetaTensor {
   ///
   /// \return [ShapeVector]
   const ShapeVector &shape_c() const;
+
+  /// \brief Get the tensor's format
+  ///
+  /// \return Get the data format
+  std::string format() const;
+
+  /// \brief Set the tensor's format
+  ///
+  /// \param[in] format The Tensor format to be seted
+  void set_format(const std::string &format);
 
   /// \brief Get Tensor data pointer for c++ type
   ///
@@ -923,6 +933,10 @@ MS_CORE_API std::string ShapeToString(const ShapeVector &shape);
 
 using RowTensorPtr = std::shared_ptr<RowTensor>;
 }  // namespace tensor
+// Tensor copy interface
+MS_CORE_API bool SyncCopy(const tensor::TensorPtr &dst, const tensor::TensorPtr &src, size_t stream_id);
+MS_CORE_API bool AsyncCopy(const tensor::TensorPtr &dst, const tensor::TensorPtr &src, size_t stream_id,
+                           bool keep_src = true);
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_IR_TENSOR_H_

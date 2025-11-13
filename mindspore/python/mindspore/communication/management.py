@@ -16,7 +16,6 @@
 import os
 from mindspore import context
 from mindspore import log as logger
-from mindspore.parallel._ps_context import _is_ps_mode, _is_role_pserver, _is_role_sched, _get_ps_context
 from mindspore.communication._comm_helper import Backend, _get_rank_helper, _get_size_helper, \
     _get_world_rank_from_group_rank_helper, _get_group_rank_from_world_rank_helper, \
     _create_group_helper, _destroy_group_helper, HCCL_WORLD_COMM_GROUP, NCCL_WORLD_COMM_GROUP, \
@@ -171,6 +170,8 @@ def init(backend_name=None):
             backend_name = "nccl"
         elif device_target == "CPU":
             backend_name = "mccl"
+            if os.getenv("MS_SIMULATION_LEVEL"):
+                raise RuntimeError("Dryrun is not supported on CPU device for a distributed job.")
         else:
             raise RuntimeError("For 'set_context', the argument 'device_target' {} is not supported in "
                                "parallel initialization, please use Ascend, GPU or CPU.".format(device_target))
@@ -182,19 +183,11 @@ def init(backend_name=None):
 
     _set_elegant_exit_handle()
     if backend_name == "hccl":
-        if _is_ps_mode():
-            # Use MindSpore cluster to build network for Parameter Server training.
-            init_cluster()
-            if _is_role_sched() or _is_role_pserver():
-                raise RuntimeError("Parameter server and scheduler should use 'CPU' as backend instead of 'Ascend'")
-            if _get_ps_context("worker_num") == 1:
-                GlobalComm.INITED = True
-                return
         if device_target != "Ascend":
             raise RuntimeError("For 'init', the argument 'backend_name' should be '{}' to init '{}', "
                                "but got 'hccl'.".format(DEVICE_TO_BACKEND[device_target], device_target))
         if is_initialized(device_target):
-            logger.warning(f"For 'init' in Ascend backend, the backend is already initialized, please set it before "
+            logger.warning("For 'init' in Ascend backend, the backend is already initialized, please set it before "
                            "the definition of any Tensor and Parameter, and the instantiation and execution of any "
                            "operation and net, otherwise the 'init' may not take effect.")
         if not host_init:
@@ -273,7 +266,7 @@ def _init_without_sched(backend_name=None, init_method=None, timeout=None, world
             raise RuntimeError("For 'init', the argument 'backend_name' should be '{}' to init '{}', "
                                "but got 'hccl'.".format(DEVICE_TO_BACKEND[device_target], device_target))
         if is_initialized(device_target):
-            logger.warning(f"For 'init' in Ascend backend, the backend is already initialized, please set it before "
+            logger.warning("For 'init' in Ascend backend, the backend is already initialized, please set it before "
                            "the definition of any Tensor and Parameter, and the instantiation and execution of any "
                            "operation and net, otherwise the 'init' may not take effect.")
         GlobalComm.BACKEND = Backend("hccl")

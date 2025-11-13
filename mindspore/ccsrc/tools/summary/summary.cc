@@ -20,12 +20,12 @@
 #include <string>
 #include <utility>
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
-#include "include/common/utils/callbacks.h"
+#include "include/utils/anfalgo.h"
+#include "include/utils/callbacks.h"
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "utils/ms_context.h"
 #include "utils/trace_base.h"
-#include "runtime/hardware_abstract/device_context/device_context.h"
+#include "include/runtime/hardware_abstract/device_context/device_context.h"
 #include "runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_h.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_i.h"
@@ -127,8 +127,7 @@ void Summary::SummaryTensor(KernelGraph *graph) {
     MS_EXCEPTION_IF_NULL(host_context);
     MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
     MS_EXCEPTION_IF_NULL(tensor->device_address());
-    if (!host_context->device_res_manager_->SyncAllStreams() ||
-        !SyncCopy(tensor->device_address(), address, address->stream_id())) {
+    if (!host_context->device_res_manager_->SyncAllStreams() || !SyncCopy(tensor, kt.get(), address->stream_id())) {
       MS_LOG(ERROR) << "Failed to sync output from device to host.";
     }
     tensor->set_sync_status(kNoNeedSync);

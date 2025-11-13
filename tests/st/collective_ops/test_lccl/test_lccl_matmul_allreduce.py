@@ -12,18 +12,21 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
-"""test lccl allreduce with 8p"""
+"""
+test lccl matmul_allreduce with 8p
+"""
 
 import os
 import numpy as np
 
-import mindspore.nn as nn
-from mindspore import Tensor
+import mindspore as ms
+from mindspore import Tensor, nn
 from mindspore.common.initializer import initializer
 from mindspore.common.parameter import Parameter
 from mindspore.communication.management import init, HCCL_WORLD_COMM_GROUP, get_rank, get_group_size
 from mindspore.ops import operations as P
+
+ms.set_context(mode=ms.GRAPH_MODE, device_target="Ascend", jit_config={"jit_level": "O0", "infer_boost": "on"})
 
 init()
 rank = get_rank()
@@ -34,8 +37,11 @@ weight2 = np.random.rand(2048, 16).astype(np.float16)*0.01
 
 
 class Net(nn.Cell):
+    """
+    class for matmul allreduce.
+    """
     def __init__(self):
-        super(Net, self).__init__()
+        super().__init__()
         self.weight1 = Parameter(initializer(
             Tensor(weight1), weight1.shape), name='weight1')
         self.weight2 = Parameter(initializer(
