@@ -30,6 +30,7 @@
 #include "include/backend/backend_manager/backend_manager.h"
 
 #include "tools/profiler/profiling.h"
+#include "tools/profiler/mstx/mstx_impl.h"
 
 #include "frontend/optimizer/ad/dfunctor.h"
 #include "frontend/optimizer/ad/prim_bprop_optimizer.h"
@@ -267,6 +268,8 @@ void GraphExecutorPy::CleanCompileRes(const ResourcePtr &resource) {
   MS_LOG(INFO) << "Clean compile resource start";
   parallel::ParallelContext::GetInstance()->set_dynamic_shape_parallel_flag(false);
   ProcessStatus::GetInstance().RecordStart(kPipelineClean);
+  uint64_t k_pipeline_clean_id = 0;
+  MSTX_START(k_pipeline_clean_id, kPipelineClean, nullptr, mindspore::profiler::MSTX_DOMAIN_LAUNCH_MONITOR);
   uint64_t start_time = profiler::GetClockSyscnt();
   abstract::AnalysisContext::ClearContext();
   ClearCompileArgumentsResource();
@@ -282,6 +285,7 @@ void GraphExecutorPy::CleanCompileRes(const ResourcePtr &resource) {
   }
   FuncGraphLoopBreaker::Inst().CleanMetaFuncGraphs();
   (void)profiler::CollectHostInfo(kCompiler, kPipelineClean, kPipelineClean, start_time, profiler::GetClockSyscnt(), 0);
+  MSTX_END(k_pipeline_clean_id, mindspore::profiler::MSTX_DOMAIN_LAUNCH_MONITOR);
   ProcessStatus::GetInstance().RecordEnd();
   CompileCacheContext::GetInstance().Clear();
   parse::Parser::CleanParserResource();

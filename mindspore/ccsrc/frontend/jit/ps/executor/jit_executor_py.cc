@@ -33,6 +33,7 @@
 #include "include/utils/compile_cache_context.h"
 #include "include/backend/backend_manager/backend_manager.h"
 #include "include/utils/pynative/grad_state.h"
+#include "tools/profiler/mstx/mstx_impl.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -61,6 +62,9 @@ void Optimize(const ResourcePtr &resource, const std::vector<PassItem> &passes) 
     bool is_jit_grad = pynative::GradState::Get().RequiresGrad();
     static const auto compile_profile_finish_action = common::GetCompileConfig("COMPILE_PROFILE_FINISH_ACTION");
     size_t counter = 0;
+    uint64_t optimize_id = 0;
+    MSTX_START(optimize_id, std::string("optimize").c_str(), nullptr,
+               mindspore::profiler::MSTX_DOMAIN_LAUNCH_MONITOR);
     for (auto &pass : passes) {
       std::string pass_name = pass.first;
       MsProfileStatGuard stat_guard(std::move(pass_name), "compile_irpass", true);
@@ -114,6 +118,7 @@ void Optimize(const ResourcePtr &resource, const std::vector<PassItem> &passes) 
         already_print_profile = true;
       }
     }
+    MSTX_END(optimize_id, mindspore::profiler::MSTX_DOMAIN_LAUNCH_MONITOR);
   });
 
   if (EnabledProfile()) {
