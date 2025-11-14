@@ -1397,10 +1397,10 @@ static PyMethodDef Tensor_methods[] = {
                                     False
                                 )mydelimiter"},
   {"is_shared", TensorPython_is_shared, METH_NOARGS, R"mydelimiter(
-                                Check whether a Tensor is in in shared memory.
+                                Check whether a Tensor is in the shared memory.
 
                                 Returns:
-                                    Bool. If the tensor is in shared memory, return True. Otherwise, return False.
+                                    Bool. If the tensor is in the shared memory, return True. Otherwise, return False.
 
                                 Examples:
                                     >>> import mindspore as ms
