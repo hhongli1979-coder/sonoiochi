@@ -300,19 +300,16 @@ void OpCompiler::KernelBuild(const OpCompilerInfoPtr &op_compiler_info, const De
   if (!device_context->device_res_manager_->BindDeviceToCurrentThread(true)) {
     MS_LOG(EXCEPTION) << "Bind device failed";
   }
+  std::vector<CNodePtr> node_to_build;
   const auto &graph = op_compiler_info->graph_;
   MS_EXCEPTION_IF_NULL(graph);
-
-  // PreprocessBeforeRun
-  auto kernel_executor = device_context->GetKernelExecutor();
-  MS_EXCEPTION_IF_NULL(kernel_executor);
-  kernel_executor->PreprocessBeforeRun(graph);
-
-  // Kernel build
-  std::vector<CNodePtr> node_to_build;
   const auto &nodes = graph->execution_order();
   (void)std::copy(nodes.begin(), nodes.end(), std::back_inserter(node_to_build));
+  // Kernel build
+  auto kernel_executor = device_context->GetKernelExecutor();
+  MS_EXCEPTION_IF_NULL(kernel_executor);
   kernel_executor->CreateKernel(node_to_build);
+  kernel_executor->PreprocessBeforeRun(graph);
   DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(device_context, graph);
   // Need to execute after PreprocessBeforeRunSingleOpGraph
   runtime::OpRuntimeInfo::CacheGraphOpRuntimeInfo(graph);
