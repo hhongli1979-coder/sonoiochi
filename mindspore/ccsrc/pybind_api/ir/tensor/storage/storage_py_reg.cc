@@ -14,7 +14,9 @@
  * limitations under the License.
  */
 
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
 #include <unistd.h>
+#endif
 #include <utility>
 #include <vector>
 #include <Python.h>
