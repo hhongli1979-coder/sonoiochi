@@ -155,7 +155,7 @@ MapAllocator::MapAllocator(const std::string &name, bool create, int fd, size_t 
     }
   }
 
-  struct stat file_stat{};
+  struct stat file_stat {};
   if (fstat(fd_, &file_stat) == -1) {
     errno_t fstat_errno = errno;
     if (create) {
