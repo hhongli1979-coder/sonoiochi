@@ -252,7 +252,7 @@ static PyObject *StoragePy_newSharedFd(PyObject *_unused, PyObject *args) {
   // duplicate the file descriptor, this is defensive operation to avoid that the original fd is released elsewhere
   int fd = dup(tmp_fd);
   if (fd == -1) {
-    MS_LOG(EXCEPTION) << "could not duplicate a shared memory file descriptor";
+    MS_LOG(EXCEPTION) << "could not duplicate a shared memory file descriptor.";
     return nullptr;
   }
 
