@@ -1171,23 +1171,6 @@ void AscendKernelExecutor::OptimizeExecutionOrder(const FuncGraphPtr &graph) con
   PROF_END(OptimizeExecutionOrder);
 }
 
-namespace {
-void CreateEventKernelMod(const KernelGraphPtr &kernel_graph) {
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-  auto nodes = kernel_graph->execution_order();
-  for (auto &node : nodes) {
-    MS_EXCEPTION_IF_NULL(node);
-    if (!IsOneOfPrimitiveCNode(node, {prim::kPrimStreamSend, prim::kPrimStreamRecv, prim::kPrimResLimit})) {
-      continue;
-    }
-    device::ascend::GenerateKernelBuildInfo(node, RT_KERNEL);
-    auto kernel_mod_ptr = kernel::RtOpBuild(node);
-    MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
-    AnfAlgo::SetKernelMod(kernel_mod_ptr, node.get());
-  }
-}
-}  // namespace
-
 void ResetCNodeName(const AnfNodePtrList &all_nodes) {
   mindspore::HashMap<std::string, int> node_ids;
   for (const auto &node : all_nodes) {
@@ -1279,7 +1262,6 @@ void AscendKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const 
     mindspore::gpto::GPTO(res_manager_, kernel_graph, &mock_exec_order);
   }
   DoStreamAssign(kernel_graph, mock_exec_order);
-  CreateEventKernelMod(kernel_graph);
   kernel_graph->PrintGraphExecuteOrder();
   DoSomas(NOT_NULL(graph));
   (void)profiler::CollectHostInfo("Ascend", "PreprocessBeforeRun", "GePreprocess", start_time,
