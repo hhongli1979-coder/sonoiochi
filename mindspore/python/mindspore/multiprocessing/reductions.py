@@ -21,7 +21,8 @@ try:
     import multiprocessing.resource_sharer
 except ImportError:
     pass
-from mindspore.common import mint, Tensor
+from mindspore import mint
+from mindspore.common import Tensor
 from mindspore.common import UntypedStorage
 from mindspore._c_expression import StoragePy
 
