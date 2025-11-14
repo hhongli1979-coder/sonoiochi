@@ -14,10 +14,11 @@
  * limitations under the License.
  */
 
+#include <unistd.h>
 #include <utility>
 #include <vector>
 #include <Python.h>
-#include <unistd.h>
+
 #include "pybind_api/ir/tensor/storage/storage_py.h"
 #include "include/utils/exception.h"
 #include "include/utils/pybind_api/api_register.h"
@@ -211,7 +212,6 @@ static PyObject *StoragePy_shareFd(PyObject *self, PyObject *noargs) {
     auto device_address = DeviceAddressMaker(map_allocator->data(), type_id, shape_vector)
                             .set_maker(GetDeviceAddressMaker(device::DeviceType::kCPU))
                             .make_device_address();
-    // TODO: shared_ptr, or unique_ptr ?
     std::dynamic_pointer_cast<device::DeviceAddress>(device_address)->set_map_allocator(map_allocator);
     self_.SetDevicePointer(std::dynamic_pointer_cast<device::DeviceAddress>(device_address)->device_pointer());
   }

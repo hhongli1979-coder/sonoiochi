@@ -12,10 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+""" multiprocessiong queue """
 
 import io
 import pickle
-from multiprocessing.queues import Queue
+import multiprocessing.queues
 from multiprocessing.reduction import ForkingPickler
 
 
@@ -40,7 +41,7 @@ class ConnectionWrapper:
         raise AttributeError(f"'{type(self).__name__}' has no attribute 'connection'")
 
 
-class Queue(Queue):
+class Queue(multiprocessing.queues.Queue):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._reader: ConnectionWrapper = ConnectionWrapper(self._reader)

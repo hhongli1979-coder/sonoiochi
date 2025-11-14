@@ -13,14 +13,15 @@
 # limitations under the License.
 # ============================================================================
 """ test storage share memory """
-import numpy as np
+
 import os
 import pytest
 import time
 import gc
+import numpy as np
 
 import mindspore as ms
-from mindspore import Tensor, context
+from mindspore import Tensor
 import mindspore.multiprocessing as mp
 from tests.mark_utils import arg_mark
 
@@ -110,7 +111,12 @@ def send_tensor(queue, event):
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_ipc_share_memory_1(mode):
+def test_ipc_share_memory_single_put_and_get(mode):
+    """
+    Feature: share tensor memory.
+    Description: test sharing tensor between different process.
+    Expectation: successfully share tensor.
+    """
     ms.context.set_context(mode=mode)
     ctx = mp.get_context('spawn')
 
@@ -137,9 +143,7 @@ def test_ipc_share_memory_1(mode):
 
         print('is_set:', is_set)
         assert is_set
-        
         p.join(100)
-
         print('x:', x)
         print('target_tensor:', target_tensor)
         print('res:', res)
@@ -155,7 +159,13 @@ def test_ipc_share_memory_1(mode):
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_ipc_share_memory_2(mode):
+def test_ipc_share_memory_multi_put_and_get(mode):
+    """
+    Feature: share tensor memory.
+    Description: test sharing tensor between different process,
+                 and executing queue.get() and queue.put() multi times.
+    Expectation: successfully share tensor.
+    """
     ms.context.set_context(mode=mode)
     ctx = mp.get_context('spawn')
 
@@ -184,9 +194,14 @@ def test_ipc_share_memory_2(mode):
         test_receive()
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_ipc_share_list(mode):
+    """
+    Feature: share tensor memory.
+    Description: test sharing a list between different process.
+    Expectation: successfully share tensor.
+    """
     ms.context.set_context(mode=mode)
     ctx = mp.get_context('spawn')
 
@@ -219,12 +234,17 @@ def test_ipc_share_list(mode):
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_ipc_pool(mode):
+    """
+    Feature: share tensor memory.
+    Description: test sharing tensor between different process by using mp.Pool.
+    Expectation: successfully share tensor.
+    """
     ms.context.set_context(mode=mode)
     ctx = mp.get_context('spawn')
 
     def do_test():
         p = ctx.Pool(2)
-        for proc in p._pool:
+        for proc in p._pool:  # pylint:disable=protected-access
             lc.check_pid(proc.pid)
 
         t = Tensor([[1,2,3],[4,5,6],[7,8,9]], dtype=ms.int32)
@@ -236,18 +256,23 @@ def test_ipc_pool(mode):
             res = np.allclose(r, target_tensor, rtol=1e-5, equal_nan=True)
             assert res
 
-        with leak_checker() as lc:
-            do_test()
+    with leak_checker() as lc:
+        do_test()
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_ipc_ascend_tensor(mode):
+    """
+    Feature: share tensor memory.
+    Description: don't support sharing Ascend Tensor between different processes.
+    Expectation: throw exception.
+    """
     ms.context.set_context(mode=mode)
     ctx = mp.get_context('spawn')
 
     t = Tensor([[1,2,3], [4,5,6], [7,8,9]], dtype=ms.int32)
-    t1 = t[1:, 1:]
+    t1 = t.move_to('Ascend')
     q = ctx.Queue()
 
     with pytest.raises(RuntimeError):
@@ -259,6 +284,11 @@ def test_ipc_ascend_tensor(mode):
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_ipc_tensor_is_shared(mode):
+    """
+    Feature: check whether tensor is in the shared memory.
+    Description: check whether tensor is in the shared memory.
+    Expectation: return true when tensor is in the shared memroy, otherwise return false.
+    """
     ms.context.set_context(mode=mode)
     ctx = mp.get_context('spawn')
 
@@ -274,6 +304,11 @@ def test_ipc_tensor_is_shared(mode):
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_ipc_empty_tensor(mode):
+    """
+    Feature: share tensor memory.
+    Description: share empty tensor between different processes.
+    Expectation: successfully share tensor.
+    """
     q = mp.Queue()
     empty = Tensor([], dtype=ms.int32)
     q.put(empty)
