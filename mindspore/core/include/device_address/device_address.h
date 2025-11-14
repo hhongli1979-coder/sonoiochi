@@ -45,42 +45,32 @@ using TensorDataPtr = std::shared_ptr<TensorData>;
 }  // namespace tensor
 
 MS_CORE_API std::string NewShareMemoryHandle();
-class MS_CORE_API MapAllocator{
-public:
-    MapAllocator(const std::string &name, bool create, int fd, size_t size);
+class MS_CORE_API MapAllocator {
+ public:
+  MapAllocator(const std::string &name, bool create, int fd, size_t size);
 
-    const char* filename() const {
-        return filename_.c_str();
-    }
+  const char *filename() const { return filename_.c_str(); }
 
-    int fd() const {
-        return fd_;
-    }
+  int fd() const { return fd_; }
 
-    size_t size() const {
-        return size_;
-    }
+  size_t size() const { return size_; }
 
-    virtual void* data() const {
-        return base_ptr_;
-    }
+  virtual void *data() const { return base_ptr_; }
 
-    int flags() const {
-        return flags_;
-    }
+  int flags() const { return flags_; }
 
-    virtual void close();
+  virtual void close();
 
-    virtual ~MapAllocator();
+  virtual ~MapAllocator();
 
-protected:
-    std::string filename_;
-    bool create_;
-    int fd_ = -1;
-    size_t size_;
-    bool closed_ = false;
-    int flags_ = 0;
-    void* base_ptr_ = nullptr;
+ protected:
+  std::string filename_;
+  bool create_;
+  int fd_ = -1;
+  size_t size_;
+  bool closed_ = false;
+  int flags_ = 0;
+  void *base_ptr_ = nullptr;
 };
 using MapAllocatorPtr = std::shared_ptr<MapAllocator>;
 
@@ -294,7 +284,9 @@ class MS_CORE_API DeviceAddress {
 
   std::shared_ptr<AddressAllocator> allocator() const { return device_pointer_->allocator(); }
 
-  void set_map_allocator(std::shared_ptr<MapAllocator> map_allocator) { device_pointer_->set_map_allocator(map_allocator); }
+  void set_map_allocator(std::shared_ptr<MapAllocator> map_allocator) {
+    device_pointer_->set_map_allocator(map_allocator);
+  }
 
   std::shared_ptr<MapAllocator> map_allocator() const { return device_pointer_->map_allocator(); }
 

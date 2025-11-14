@@ -133,9 +133,9 @@ std::string NewShareMemoryHandle() {
 
 MapAllocator::MapAllocator(const std::string &name, bool create, int fd, size_t size)
     : filename_(name), create_(create), fd_(fd), size_(size) {
-  #if defined(_WIN32) || defined(_WIN64)
-    MS_EXCEPTION(RuntimeError) << "MapAllocator don't support Win32 or Win64 platform.";
-  #endif
+#if defined(_WIN32) || defined(_WIN64)
+  MS_EXCEPTION(RuntimeError) << "MapAllocator don't support Win32 or Win64 platform.";
+#endif
   if (create_ && filename_.empty()) {
     MS_EXCEPTION(RuntimeError) << "MapAllocator: when create is true, filename_ can not be empty.";
   }
@@ -155,7 +155,7 @@ MapAllocator::MapAllocator(const std::string &name, bool create, int fd, size_t 
     }
   }
 
-  struct stat file_stat {};
+  struct stat file_stat{};
   if (fstat(fd_, &file_stat) == -1) {
     errno_t fstat_errno = errno;
     if (create) {

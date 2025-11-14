@@ -46,7 +46,7 @@ class Storage {
   StorageBasePtr storage_base_;
 };
 
-MS_CORE_API extern PyTypeObject* StoragePyClass;
+MS_CORE_API extern PyTypeObject *StoragePyClass;
 
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PYBIND_API_IR_TENSOR_STORAGE_STORAGE_H
