@@ -23,7 +23,7 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "backend/ge_backend/runtime/actor/actor_common.h"
 #include "backend/ge_backend/utils/device_address_utils.h"
-#include "include/common/utils/convert_utils.h"
+#include "include/utils/convert_utils.h"
 #include "abstract/utils.h"
 #include "utils/ms_context.h"
 #include "ir/tensor.h"
@@ -31,7 +31,7 @@
 #include "ir/dtype/tensor_type.h"
 #include "abstract/abstract_function.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/framework_utils.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/framework_utils.h"
 
 namespace mindspore {
 namespace ge_backend {

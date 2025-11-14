@@ -22,7 +22,7 @@
 #include <vector>
 #include "base/base.h"
 #include "backend/common/pass/ir_fusion/mc2_fusion.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "op_def/math_ops.h"
@@ -89,7 +89,9 @@ bool EnableLccl() {
   } else {
     static bool enable_lccl = common::GetEnv("MS_ENABLE_LCCL") == "on";
     if (enable_lccl) {
-      return true;
+      MS_LOG(EXCEPTION)
+        << "Currently, the LCCL communication library is only supported in the inference boost scenario. "
+           "Please remove the environment variable MS_ENABLE_LCCL=on.";
     }
     return false;
   }

@@ -15,8 +15,9 @@
  */
 
 #include "runtime/core/actors/control_flow/control_actor.h"
-#include "runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "include/runtime/memory/mem_pool/mem_tracker.h"
+#include "include/runtime/core/graph_scheduler/base/parameter_store.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "utils/profile.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
@@ -639,7 +640,7 @@ void ControlActor::MergeDeviceAddress(OpContext<KernelTensor> *const context,
       }
     }
     if (!SyncAllStreamForDeviceAddress(tmp_device_tensor, addr_list[i]->device_address()) ||
-        !SyncCopy(tmp_device_tensor, addr_list[i]->device_address(), kDefaultStreamIndex)) {
+        !SyncCopy(tmp_kernel_tensor.get(), addr_list[i], kDefaultStreamIndex)) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR(*context, "Sync device to device failed.");
     }
     tmp_device_tensor->set_ptr((reinterpret_cast<char *>(tmp_device_tensor->GetMutablePtr())) +

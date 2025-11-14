@@ -31,26 +31,25 @@
 #include "ir/tensor_new.h"
 #include "ir/dtype/tensor_type.h"
 #include "ir/graph_utils.h"
-#include "ir/device_address.h"
+#include "device_address/device_address.h"
 #include "include/runtime/hardware_abstract/kernel_base/kernel_info.h"
 #include "include/backend/py_execute_utils.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
+#include "include/utils/callback.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/common/ms_device_shape_transfer.h"
-#include "runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "runtime/hardware_abstract/utils.h"
 #include "pybind_api/gil_scoped_long_running.h"
-#include "frontend/ir/tensor_py.h"
 #include "include/runtime/memory/mem_pool/mem_tracker.h"
 #ifdef ENABLE_DEBUGGER
-#include "include/backend/debug/debugger/debugger.h"
-#include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "ir/device_type.h"
 #endif
-#include "runtime/pipeline/pipeline.h"
+#include "include/runtime/pipeline/pipeline.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/core/include/ir/tensor_new.h"
 #include "utils/stream_guard.h"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 using tensor::TensorPtr;
@@ -182,7 +181,7 @@ void DeviceAddressUtils::CopyNoneTensorDataToDevice(const device::DeviceContext 
                   << " device address:" << host_device_address->ToString()
                   << " dst device address:" << device_address->ToString();
     if (!device_context->device_res_manager_->SyncAllStreams() ||
-        !SyncCopy(device_address, string_tensor->device_address(), kDefaultStreamIndex)) {
+        !SyncCopy(kernel_tensor.get(), string_tensor.get(), kDefaultStreamIndex)) {
       MS_LOG(ERROR) << "Failed sync string to device size:" << tensor_size
                     << " device address:" << host_device_address->ToString()
                     << " dst device address:" << device_address->ToString();
@@ -413,8 +412,14 @@ void DeviceAddressUtils::CreateValueNodeDeviceAddress(const DeviceContext *devic
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(graph);
 #ifdef ENABLE_DEBUGGER
-  auto &dump_json_parser = DumpJsonParser::GetInstance();
-  bool enable_debug = dump_json_parser.InputNeedDump();
+  constexpr char kInputNeedDump[] = "InputNeedDump";
+  static auto input_need_dump_callback = callback::CommonCallback::GetInstance().GetCallback<bool>(kInputNeedDump);
+  bool enable_debug = false;
+  if (input_need_dump_callback) {
+    enable_debug = input_need_dump_callback();
+  } else {
+    MS_LOG(WARNING) << "Failed to get InputNeedDump, data dump function may not work.";
+  }
 #endif
   // store node without init args, means need device addr
   auto value_nodes_without_init_args = FetchValueNodesNeedDevicePtr(graph);
@@ -885,13 +890,17 @@ void DeviceAddressUtils::LazyCopy(const tensor::TensorPtr &tensor, size_t stream
   }
   MS_EXCEPTION_IF_NULL(dst);
   MS_LOG(DEBUG) << "Lazy copy for dst " << dst->ToString() << " src " << src->ToString() << " on stream " << stream_id;
+  DeviceAddressExtPtr src_ext = std::make_shared<DeviceAddressExt>(kernel::GetFormatFromStrToEnum(src->format()),
+                                                                   src->type_id(), src->GetShapeVector());
+  DeviceAddressExtPtr dst_ext = std::make_shared<DeviceAddressExt>(kernel::GetFormatFromStrToEnum(tensor->format()),
+                                                                   tensor->data_type(), tensor->shape());
   if (src->GetDeviceType() != device::DeviceType::kCPU && dst->GetDeviceType() == device::DeviceType::kCPU) {
-    if (!SyncCopy(dst, src, stream_id)) {
+    if (!SyncCopy(dst, src, stream_id, src_ext, dst_ext)) {
       MS_LOG(EXCEPTION) << "Lazy Sync copy failed. dst " << dst->ToString() << " src " << src->ToString()
                         << " on stream " << stream_id;
     }
   } else {
-    if (!AsyncCopy(dst, src, stream_id)) {
+    if (!AsyncCopy(dst, src, stream_id, true, src_ext, dst_ext)) {
       MS_LOG(EXCEPTION) << "Lazy Async copy failed. dst " << dst->ToString() << " src " << src->ToString()
                         << " on stream " << stream_id;
     }
@@ -1027,7 +1036,7 @@ KernelTensorPtr DeviceAddressUtils::CreateInputKernelTensor(const DeviceContext 
     static std::string name = "Alloc memory";
     kernel_tensor->IncreaseNewRefCount(name);
   }
-  if (!AsyncCopy(device_address, addr, device_address->stream_id())) {
+  if (!AsyncCopy(kernel_tensor.get(), tensor.get(), device_address->stream_id())) {
     MS_LOG(EXCEPTION) << "Copy host data to device failed";
   }
   MS_LOG(DEBUG) << "Create input tensor device address " << device_address << " for " << index

@@ -17,15 +17,18 @@
 #include "kernel/cpu/custom/kernel_mod_impl/custom_op_plugin_kernel.h"
 #include "kernel/cpu/custom/kernel_mod_impl/op_plugin_utils.h"
 #include "include/runtime/hardware_abstract/kernel_base/ms_factory.h"
-#include "include/common/callback.h"
+#include "include/utils/callback.h"
 
 namespace mindspore::kernel {
+namespace op_plugin {
 void RegisterOpPluginKernels() {
   const auto &op_names = GetAllOpPluginKernelNames();
   for (const auto &op_name : op_names) {
     Factory<CustomOpPluginCpuKernelMod>::Instance().Register(
       op_name, []() { return std::make_shared<CustomOpPluginCpuKernelMod>(); });
+    MS_LOG(INFO) << "Register op plugin kernel: " << op_name;
   }
 }
 REGISTER_COMMON_CALLBACK(RegisterOpPluginKernels);
+}  // namespace op_plugin
 }  // namespace mindspore::kernel

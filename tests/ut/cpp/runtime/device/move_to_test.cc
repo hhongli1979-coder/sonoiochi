@@ -19,20 +19,18 @@
 #include <algorithm>
 #include "common/common_test.h"
 #include "common/py_func_graph_fetcher.h"
-#include "include/common/utils/utils.h"
-#include "runtime/core/graph_scheduler/base/move_to.h"
+#include "include/utils/utils.h"
+#include "include/runtime/core/graph_scheduler/base/move_to.h"
 #include "ir/device_type.h"
-#include "runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "include/securec.h"
 #include "ir/tensor.h"
 #include "ir/tensor_new.h"
-#include "frontend/ir/tensor_py.h"
 
 
 namespace mindspore {
 namespace device {
 using device::DeviceAddressPtr;
-using mindspore::tensor::TensorPy;
 class MoveToTest : public UT::Common {
  public:
   MoveToTest() = default;

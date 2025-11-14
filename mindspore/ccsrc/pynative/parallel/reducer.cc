@@ -19,11 +19,11 @@
 #include <memory>
 #include <limits>
 #include <algorithm>
-#include "include/backend/distributed/init.h"
+#include "include/cluster/init.h"
 #include "tools/profiler/profiler.h"
-#include "runtime/pipeline/pipeline.h"
-#include "pyboost/functions/auto_generate/functions.h"
-#include "pyboost/functions/auto_grad_guard.h"
+#include "include/runtime/pipeline/pipeline.h"
+#include "pynative/utils/pyboost/functions/auto_generate/functions.h"
+#include "pynative/utils/pyboost/functions/auto_grad_guard.h"
 #include "pynative/backward/hook/hook_py.h"
 #include "pynative/utils/pynative_utils.h"
 #include "pynative/utils/pynative_execute.h"

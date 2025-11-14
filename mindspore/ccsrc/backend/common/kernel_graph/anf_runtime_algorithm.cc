@@ -33,15 +33,15 @@
 #include "utils/log_adapter.h"
 #include "ir/func_graph_cloner.h"
 #include "utils/shape_utils.h"
-#include "include/common/utils/utils.h"
-#include "include/common/utils/parallel_context.h"
-#include "include/common/utils/anfalgo.h"
-#include "include/common/utils/tensor_py.h"
+#include "include/utils/utils.h"
+#include "include/utils/parallel_context.h"
+#include "include/utils/anfalgo.h"
+#include "include/utils/tensor_py.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_dump_utils.h"
 #include "include/runtime/hardware_abstract/kernel_base/kernel_info.h"
 #include "include/backend/kernel_graph.h"
-#include "include/common/utils/convert_utils.h"
-#include "ir/device_address.h"
+#include "include/utils/convert_utils.h"
+#include "device_address/device_address.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/runtime/hardware_abstract/kernel_base/kernel.h"
 #include "include/runtime/hardware_abstract/kernel_base/kernel_build_info.h"
@@ -49,7 +49,7 @@
 #include "include/backend/common/ms_device_shape_transfer.h"
 #include "frontend/jit/ps/static_analysis/static_analysis.h"
 #include "abstract/ops/primitive_infer_map.h"
-#include "runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "runtime/hardware_abstract/utils.h"
 #include "utils/trace_base.h"
 #include "utils/anf_utils.h"
@@ -1691,6 +1691,20 @@ bool AnfRuntimeAlgorithm::IsNeedContinuesMemoryOp(const AnfNodePtr &kernel) {
     kAllGatherVOpName,
     kReduceScatterVOpName,
     kAlltoAllVCOpName,
+    kInnerCommAllGatherOpName,
+    kDistCommAllGatherIntoTensorOpName,
+    kDistCommAllGatherOpName,
+    kInnerCommReduceScatterOpName,
+    kDistCommReduceScatterTensorOpName,
+    kDistCommReduceScatterOpName,
+    kInnerCommAllToAllVOpName,
+    kDistCommAllToAllVSingleOpName,
+    kInnerCommAllReduceOpName,
+    kDistCommAllReduceOpName,
+    kInnerCommIRecvOpName,
+    kDistCommIRecvOpName,
+    kInnerCommISendOpName,
+    kDistCommISendOpName,
   };
   bool flag =
     (common::AnfAlgo::IsNaiveCommunicationOp(kernel)) && (names.count(common::AnfAlgo::GetCNodeName(kernel)) == 0);

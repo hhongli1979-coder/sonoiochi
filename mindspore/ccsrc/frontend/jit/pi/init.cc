@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "include/common/pybind_api/api_register.h"
+#include "include/utils/pybind_api/api_register.h"
 #include "frontend/jit/pi/external.h"
 namespace mindspore {
 namespace pijit {
@@ -23,13 +23,9 @@ namespace py = pybind11;
 void RegPIJitInterface(py::module *m) {
 #if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION >= 12)
   // pijit cannot support python>=3.12 for now, but will be adapted very soon.
-  (void)m->def("jit_mode_pi_enable", []() {
-    MS_LOG(ERROR) << "not support python3.12 bytecode yet.";
-    return py::bool_(false);
-  });
+  (void)m->def("jit_mode_pi_enable", []() { return py::bool_(false); });
   (void)m->def("jit_mode_pi_disable", []() { return py::bool_(false); });
-  (void)m->def("jit_mode_pi_compile",
-               [](const py::object &, const py::object &, const py::object &) { return py::bool_(false); });
+  (void)m->def("pi_jit_set_context", [](py::args, py::kwargs) { return py::none(); });
   (void)m->def(
     "update_pijit_default_config", [](py::args, py::kwargs) { return py::none(); }, "update pijit default config");
   (void)m->def(

@@ -19,8 +19,8 @@
 #include <functional>
 #include <vector>
 #include <string>
-#include "include/common/utils/anfalgo.h"
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel/symbol_engine/multi_symbol_engine.h"
+#include "include/utils/anfalgo.h"
+#include "backend/ms_backend/graph_fusion/multi_symbol_engine.h"
 #include "backend/ms_backend/graph_fusion/core/graph_kernel_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
@@ -50,12 +50,12 @@ void SetSymbolShapeEqual(const std::vector<ListSymbolPtr> &shapes) {
         MS_LOG(DEBUG) << "Set symbols equal: " << a->ToString() << ", " << b->ToString();
         if (!ib->is_const()) {
           ia->SetEqual(ib);
-        } else {
+        } else if (ib->HasData()) {
           ia->SetValue(ib->value());
         }
-      } else if (!ib->is_const()) {
+      } else if (!ib->is_const() && ia->HasData()) {
         MS_LOG(DEBUG) << "Set symbols equal: " << a->ToString() << ", " << b->ToString();
-        ib->SetValue(ib->value());
+        ib->SetValue(ia->value());
       }
     }
   }

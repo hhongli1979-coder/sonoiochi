@@ -1,11 +1,12 @@
 file(GLOB_RECURSE _PIPELINE_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "pipeline.cc"
+    "pipeline_interface.cc"
     "executor/*.cc"
     "resource.cc"
+    "resource_interface.cc"
     "pass_config.cc"
     "pass.cc"
     "action.cc"
-    "silent_check.cc"
     "validator.cc"
     "remove_value_node_dup.cc"
     "pipeline_split.cc"
@@ -37,7 +38,3 @@ if("${ENABLE_HIDDEN}" STREQUAL "OFF" AND NOT MSVC)
 endif()
 
 add_library(_mindspore_frontend_jit_ps_obj OBJECT ${_PIPELINE_SRC_FILES})
-
-if(Python3_NumPy_FOUND)
-target_include_directories(_mindspore_frontend_jit_ps_obj PRIVATE ${Python3_NumPy_INCLUDE_DIRS})
-endif()

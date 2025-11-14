@@ -19,8 +19,8 @@
 #include <vector>
 #include <string>
 #include <memory>
-#include "runtime/hardware_abstract/memory_manager/swap_manager.h"
-#include "runtime/hardware_abstract/device_context/device_context.h"
+#include "include/runtime/hardware_abstract/memory_manager/swap_manager.h"
+#include "include/runtime/hardware_abstract/device_context/device_context.h"
 #include "plugin/cpu/res_manager/mem_manager/cpu_memory_manager.h"
 
 namespace mindspore {
@@ -43,10 +43,12 @@ class CPUResManager : public DeviceResManager {
                                        TypeId type_id, const std::string &device_name,
                                        uint32_t stream_id) const override;
 
-  bool SyncCopy(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
-                size_t stream_id) const override;
+  bool SyncCopy(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync, size_t stream_id,
+                const DeviceAddressExtPtr &src_ext = nullptr,
+                const DeviceAddressExtPtr &dst_ext = nullptr) const override;
   bool AsyncCopy(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync, size_t stream_id,
-                 bool keep_src) const override;
+                 bool keep_src, const DeviceAddressExtPtr &src_ext = nullptr,
+                 const DeviceAddressExtPtr &dst_ext = nullptr) const override;
   bool Copy(void *dst, const void *src, uint64_t size, CopyType kind, size_t stream_id) const override;
 
   std::pair<std::vector<size_t>, std::vector<size_t>> AllocDeviceMemoryForTensorList(

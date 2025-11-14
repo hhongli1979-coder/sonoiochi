@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_ACTOR_COMMON_H_
-#define MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_ACTOR_COMMON_H_
+#ifndef MINDSPORE_CCSRC_INCLUDE_RUNTIME_CORE_ACTORS_BASE_ACTOR_COMMON_H_
+#define MINDSPORE_CCSRC_INCLUDE_RUNTIME_CORE_ACTORS_BASE_ACTOR_COMMON_H_
 
 #include <string>
 #include <vector>
@@ -30,12 +30,12 @@
 #include "actor/op_actor.h"
 #include "include/runtime/hardware_abstract/kernel_base/kernel.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
 #include "include/backend/kernel_graph.h"
 #include "utils/log_adapter.h"
 #include "ir/tensor.h"
 #include "include/runtime/utils/runtime_conf/runtime_env.h"
-#include "runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "include/runtime/memory/mem_pool/mem_dynamic_allocator.h"
 #include "include/runtime/memory/mem_pool/mem_tracker.h"
 #include "tools/profiler/profiler.h"
@@ -277,7 +277,7 @@ class MemoryTraceManager {
 };
 
 // Encapsulate the actor APIs associated with execution.
-class BACKEND_EXPORT ActorDispatcher {
+class ActorDispatcher {
  public:
   template <typename T, typename Arg0, typename Arg1>
   static void Send(const AID &aid, void (T::*method)(Arg0), Arg1 &&arg) {
@@ -295,7 +295,7 @@ class BACKEND_EXPORT ActorDispatcher {
   }
 
   template <typename T, typename... Args0, typename... Args1>
-  static void Send(const AID &aid, void (T::*method)(Args0...), Args1 &&... args) {
+  static void Send(const AID &aid, void (T::*method)(Args0...), Args1 &&...args) {
     if (is_multi_thread_execution_) {
       auto tuple = std::make_tuple(std::forward<Args1>(args)...);
       Async(aid, method, std::move(tuple));
@@ -321,7 +321,7 @@ class BACKEND_EXPORT ActorDispatcher {
   }
 
   template <typename T, typename... Args0, typename... Args1>
-  static void SendSync(const AID &aid, void (T::*method)(Args0...), Args1 &&... args) {
+  static void SendSync(const AID &aid, void (T::*method)(Args0...), Args1 &&...args) {
     auto actor_manager = ActorMgr::GetActorMgrRef();
     auto base_actor = actor_manager->GetActor(aid);
     T *actor = static_cast<T *>(base_actor.get());
@@ -330,7 +330,7 @@ class BACKEND_EXPORT ActorDispatcher {
   }
 
   template <typename T, typename... Args0, typename... Args1>
-  static void SendSync(OpActor<KernelTensor> *to_actor, void (T::*method)(Args0...), Args1 &&... args) {
+  static void SendSync(OpActor<KernelTensor> *to_actor, void (T::*method)(Args0...), Args1 &&...args) {
     T *actor = static_cast<T *>(to_actor);
     MS_EXCEPTION_IF_NULL(actor);
     (actor->*method)(std::forward<Args1>(args)...);
@@ -581,7 +581,30 @@ inline bool NeedCheckInputContiguous(const CNodePtr &cnode) {
   }
   return false;
 }
+
+struct KernelLaunchInfoWithStream {
+  KernelLaunchInfoWithStream(std::vector<KernelTensor *> input_kernel_tensors,
+                             std::vector<KernelTensor *> output_kernel_tensors,
+                             std::vector<KernelTensor *> workspace_kernel_tensors, void *stream)
+      : input_kernel_tensors_(input_kernel_tensors),
+        output_kernel_tensors_(output_kernel_tensors),
+        workspace_kernel_tensors_(workspace_kernel_tensors),
+        stream_(stream) {}
+  std::vector<KernelTensor *> input_kernel_tensors_;
+  std::vector<KernelTensor *> output_kernel_tensors_;
+  std::vector<KernelTensor *> workspace_kernel_tensors_;
+  void *stream_;
+};
+
+struct InputDataInfo {
+  InputDataInfo(const Format &format, const ShapeVector &shape, size_t size, TypeId type_id)
+      : format_(format), shape_(shape), size_(size), type_id_(type_id) {}
+  Format format_;
+  ShapeVector shape_;
+  size_t size_;
+  TypeId type_id_;
+};
 }  // namespace runtime
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_ACTOR_COMMON_H_
+#endif  // MINDSPORE_CCSRC_INCLUDE_RUNTIME_CORE_ACTORS_BASE_ACTOR_COMMON_H_

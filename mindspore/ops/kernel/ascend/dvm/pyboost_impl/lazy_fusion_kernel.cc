@@ -19,9 +19,9 @@
 #include "kernel/ascend/dvm/pyboost_impl/lazy_fusion_flags.h"
 #include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
 #include "tools/profiler/profiling.h"
-#include "runtime/pipeline/pipeline.h"
+#include "include/runtime/pipeline/pipeline.h"
 #include "utils/file_utils.h"
-#include "runtime/hardware_abstract/stream/multi_stream_controller.h"
+#include "include/runtime/hardware_abstract/stream/multi_stream_controller.h"
 
 namespace mindspore {
 namespace kernel {
@@ -37,7 +37,11 @@ void *WsAllocCallback(uint64_t size, void *user_data) {
 }  // namespace
 
 void LazyFusionQueue::Push(const runtime::AsyncTaskPtr &task) {
-  FlushLazyFusion();
+  // When the task type is kBpropTask, this task is only for facilitating destruction and does not involve actual
+  // operator offloading, thus no synchronization is required
+  if (task->task_type() != runtime::kBpropTask) {
+    FlushLazyFusion();
+  }
   AsyncRQueue::Push(task);
 }
 

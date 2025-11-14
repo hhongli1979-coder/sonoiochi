@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
 #if defined(_WIN32) || defined(_WIN64)
 #include <windows.h>
 #endif
@@ -29,8 +29,8 @@
 #include "utils/ms_context.h"
 #include "utils/dlopen_macro.h"
 #include "utils/os.h"
-#include "include/common/utils/anfalgo.h"
-#include "runtime/hardware_abstract/stream/multi_stream_controller.h"
+#include "include/utils/anfalgo.h"
+#include "include/runtime/hardware_abstract/stream/multi_stream_controller.h"
 #include "utils/ms_exception.h"
 
 namespace mindspore {

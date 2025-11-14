@@ -20,7 +20,7 @@
 #include <vector>
 #include <memory>
 #include "mindspore/ccsrc/pynative/backward/op_grad/view_grad.h"
-#include "mindspore/ccsrc/pyboost/functions/auto_grad_guard.h"
+#include "mindspore/ccsrc/pynative/utils/pyboost/functions/auto_grad_guard.h"
 
 namespace mindspore::pynative {
 inline void DoGradReshapeImpl(const mindspore::tensor::TensorPtr &output, const mindspore::tensor::TensorPtr &input,
@@ -60,6 +60,15 @@ inline void DoGradExpandDimsImpl(const mindspore::tensor::TensorPtr &output,
   pynative::autograd::DoViewGrad(input_x, output, make_func);
 }
 
+inline void DoGradExpandDimsViewImpl(const mindspore::tensor::TensorPtr &output,
+                                     const mindspore::tensor::TensorPtr &input_x, const int64_t &axis) {
+  auto make_func = [&input_x]() -> BackwardNodePtr {
+    auto backward_node = std::make_shared<pynative::autograd::ViewBackwardNode>("ExpandDimsView", input_x->shape());
+    return backward_node;
+  };
+  pynative::autograd::DoViewGrad(input_x, output, make_func);
+}
+
 inline void DoGradSelectExtViewImpl(const mindspore::tensor::TensorPtr &output,
                                     const mindspore::tensor::TensorPtr &input, const int64_t &dim,
                                     const int64_t &index) {
@@ -88,6 +97,28 @@ inline void DoGradTransposeExtViewImpl(const mindspore::tensor::TensorPtr &outpu
   auto make_func = [&dim0, &dim1]() -> BackwardNodePtr {
     auto backward_node =
       std::make_shared<pynative::autograd::TransposeExtViewBackwardNode>("TransposeExtView", dim0, dim1);
+    return backward_node;
+  };
+  pynative::autograd::DoViewGrad(input, output, make_func);
+}
+
+inline void DoGradSplitTensorImpl(const std::vector<mindspore::tensor::TensorPtr> &output,
+                                  const mindspore::tensor::TensorPtr &input, const int64_t &split_size,
+                                  const int64_t &dim) {
+  auto make_func = [&input, split_size, dim, output_size = output.size()]() -> BackwardNodePtr {
+    auto backward_node = std::make_shared<pynative::autograd::SplitTensorBackwardNode>(
+      "SplitTensor", output_size, input->shape(), input->data_type(), split_size, dim);
+    return backward_node;
+  };
+  pynative::autograd::DoViewGrad(input, output, make_func);
+}
+
+inline void DoGradSplitWithSizeImpl(const std::vector<mindspore::tensor::TensorPtr> &output,
+                                    const mindspore::tensor::TensorPtr &input, const std::vector<int64_t> &split_size,
+                                    const int64_t &dim) {
+  auto make_func = [&input, &split_size, dim, output_size = output.size()]() -> BackwardNodePtr {
+    auto backward_node = std::make_shared<pynative::autograd::SplitWithSizeBackwardNode>(
+      "SplitWithSize", output_size, input->shape(), input->data_type(), split_size, dim);
     return backward_node;
   };
   pynative::autograd::DoViewGrad(input, output, make_func);

@@ -33,12 +33,12 @@
 #include "mindapi/base/format.h"
 #include "include/api/format.h"
 #include "include/backend/visible.h"
-#include "include/common/utils/utils.h"
+#include "include/utils/utils.h"
 #include "ir/anf.h"
 #include "ir/tensor.h"
 #include "ir/kernel_tensor_value.h"
 #include "runtime/hardware_abstract/visible.h"
-#include "ir/device_address.h"
+#include "device_address/device_address.h"
 
 namespace mindspore {
 namespace kernel {
@@ -585,10 +585,27 @@ class RUNTIME_HARDWARE_EXPORT KernelTensor : public AbstractBase {
   bool managed_by_somas_{false};
   RefCountPtr ref_cnt_;
 };
+
 using KernelTensorPtr = std::shared_ptr<KernelTensor>;
 using ContinuousKernelTensorsPtr = std::shared_ptr<std::vector<std::weak_ptr<KernelTensor>>>;
 
 }  // namespace kernel
+
+RUNTIME_HARDWARE_EXPORT bool SyncCopy(kernel::KernelTensor *const dst_kernel_tensor,
+                                      kernel::KernelTensor *const src_kernel_tensor, size_t stream_id);
+RUNTIME_HARDWARE_EXPORT bool SyncCopy(const tensor::TensorPtr &dst_tensor,
+                                      kernel::KernelTensor *const src_kernel_tensor, size_t stream_id);
+RUNTIME_HARDWARE_EXPORT bool SyncCopy(kernel::KernelTensor *const dst_kernel_tensor, tensor::Tensor *const src_tensor,
+                                      size_t stream_id);
+
+RUNTIME_HARDWARE_EXPORT bool AsyncCopy(kernel::KernelTensor *const dst_kernel_tensor,
+                                       kernel::KernelTensor *const src_kernel_tensor, size_t stream_id,
+                                       bool keep_src = true);
+RUNTIME_HARDWARE_EXPORT bool AsyncCopy(kernel::KernelTensor *const dst_kernel_tensor, tensor::Tensor *const src_tensor,
+                                       size_t stream_id, bool keep_src = true);
+RUNTIME_HARDWARE_EXPORT bool AsyncCopy(const tensor::TensorPtr &dst_tensor,
+                                       kernel::KernelTensor *const src_kernel_tensor, size_t stream_id,
+                                       bool keep_src = true);
 }  // namespace mindspore
 
 #endif  // MINDSPORE_OPS_KERNEL_KERNEL_TENSOR_H_

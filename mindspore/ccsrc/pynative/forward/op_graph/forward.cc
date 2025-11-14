@@ -25,28 +25,28 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "pynative/utils/pynative_utils.h"
 #include "pybind_api/gil_scoped_long_running.h"
-#include "include/common/amp/amp.h"
-#include "include/common/utils/python_fallback_running.h"
+#include "include/utils/amp.h"
+#include "include/utils/python_fallback_running.h"
 #include "utils/ms_context.h"
 #include "pynative/forward/pyboost/forward_task.h"
 #include "pynative/utils/predict_out_type_map.h"
-#include "include/common/utils/stub_tensor.h"
+#include "include/utils/stub_tensor.h"
 #include "pynative/utils/runtime/op_executor.h"
 #include "tools/profiler/profiling.h"
 using mindspore::profiler::ProfilerManager;
 #include "frontend/operator/ops_front_infer_function.h"
-#include "runtime/pipeline/pipeline.h"
+#include "include/runtime/pipeline/pipeline.h"
 #include "backend/common/device_address_utils.h"
 #include "backend/common/kernel_graph/session_basic.h"
 #include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "pynative/backward/grad_utils.h"
-#include "mindspore/ccsrc/pyboost/functions/auto_grad_reg.h"
-#include "mindspore/ccsrc/pyboost/auto_generate/contiguous.h"
+#include "mindspore/ccsrc/pynative/utils/pyboost/functions/auto_grad_reg.h"
+#include "mindspore/ccsrc/pynative/utils/pyboost/auto_generate/contiguous.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
-#include "include/common/utils/tensor_py.h"
+#include "include/utils/tensor_py.h"
 #include "mindspore/ccsrc/frontend/expander/bprop/bprop.h"
 #include "utils/stream_guard.h"
-#include "pyboost/functions/auto_grad_guard.h"
+#include "pynative/utils/pyboost/functions/auto_grad_guard.h"
 
 namespace mindspore {
 namespace pynative {
@@ -330,6 +330,11 @@ void ContiguousInputByRunInfo(const BackendOpRunInfoPtr &op_run_info) {
     auto contiguous_tensor = TensorContiguous(tensor);
     inputs[i] = contiguous_tensor;
   }
+}
+
+bool HasBpropExpander(const std::string &prim_name) {
+  auto handle = expander::bprop::GetBpropIRBuilder(prim_name);
+  return handle != nullptr;
 }
 }  // namespace
 
@@ -654,7 +659,7 @@ void ForwardExecutor::RunOpBackendSync(const FrontendOpRunInfoPtr &op_run_info) 
 void ForwardExecutor::OpRunInfoUsePrimC(const FrontendOpRunInfoPtr &op_run_info) const {
   auto prim = op_run_info->op_grad_info->op_prim;
   auto op_name = prim->name();
-  if (EnablePipeline(op_name) && expander::bprop::HasBpropExpander(op_name) &&
+  if (EnablePipeline(op_name) && HasBpropExpander(op_name) &&
       abstract::GetFrontendPrimitiveInferImpl(prim).has_value()) {
     auto new_prim = std::make_shared<Primitive>(*prim);
     new_prim->EnableSharedMutex();

@@ -24,9 +24,9 @@
 #include <map>
 #include <utility>
 #include <tuple>
-#include "runtime/hardware_abstract/device_context/device_context.h"
-#include "runtime/hardware_abstract/memory_manager/memory_manager.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/runtime/hardware_abstract/device_context/device_context.h"
+#include "include/runtime/hardware_abstract/memory_manager/memory_manager.h"
+#include "include/utils/anfalgo.h"
 #include "include/backend/anf_runtime_algorithm.h"
 
 namespace mindspore {
@@ -106,8 +106,8 @@ class AscendKernelExecutor : public KernelExecutor {
   void DoAsyncCkpt(const CNodePtr &kernel) const;
   void SetArfError() const;
   void SetUceError() const;
-  bool SilentCheckAndPreSaveWeight(const CNodePtr &kernel, KernelMod *kernel_mod,
-                                   const std::vector<KernelTensor *> &inputs, void *stream) const;
+  bool PreSaveWeight(const CNodePtr &kernel, KernelMod *kernel_mod, const std::vector<KernelTensor *> &inputs,
+                     void *stream) const;
   bool LaunchCallback(CallbackFunc callback_func, size_t stream_id, bool is_block) const;
 
   mutable std::set<CNodePtr> nop_op_to_memcpy_;

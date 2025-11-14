@@ -50,12 +50,9 @@ import mindspore._c_dataengine as cde
 from mindspore._c_expression import typing
 
 from mindspore import log as logger
-from mindspore.parallel._ps_context import _is_role_pserver, _is_role_sched, _get_ps_context, \
-    _enable_distributed_mindrt
+from mindspore.parallel._ps_context import _is_role_sched
 from mindspore.dataset.engine.offload import GetOffloadModel
 from mindspore.communication.management import get_group_size
-from mindspore.dataset.transforms import c_transforms
-from mindspore.dataset.transforms import py_transforms
 from mindspore.dataset import transforms
 from mindspore.dataset.text.utils import SentencePieceModel, DE_C_INTER_SENTENCEPIECE_MODE
 from mindspore.dataset.debug import DebugHook
@@ -181,7 +178,7 @@ def _get_operator_process():
     for key in keys:
         try:
             op_process[key] = list(process_info[key][1])
-            item_full = (len(process_info[key][1]) == process_info[key][0])
+            item_full = len(process_info[key][1]) == process_info[key][0]
         except KeyError as err:
             raise err
         fetched_all = fetched_all and item_full
@@ -2064,20 +2061,6 @@ class Dataset:
         """
         return self.get_dataset_size()
 
-    @staticmethod
-    def _update_data_shard(num_shards, shard_id):
-        """
-        Update the shard number and shard id if necessary.
-        This is normally used in distributed training mode like Parameter Server training.
-        """
-        # If this is in distributed execution mode,
-        # the shard number and shard id might need to be updated according to the process's rank or role.
-        worker_num = _get_ps_context("worker_num")
-        server_num = _get_ps_context("server_num")
-        if _is_role_pserver() and _enable_distributed_mindrt() and (worker_num != server_num):
-            num_shards = worker_num
-            shard_id = 0
-        return num_shards, shard_id
 
     def pre_parse(self, getter_mode):
         if getter_mode:
@@ -2399,7 +2382,6 @@ class MappableDataset(SourceDataset):
 
     def __init__(self, num_parallel_workers=None, sampler=None, num_samples=None, shuffle=None, num_shards=None,
                  shard_id=None, cache=None):
-        num_shards, shard_id = self._update_data_shard(num_shards, shard_id)
         if sampler is None:
             if shuffle is None or shuffle is True:
                 shuffle = Shuffle.GLOBAL
@@ -2436,7 +2418,7 @@ class MappableDataset(SourceDataset):
                                "must not be Shuffle.PARTIAL.")
 
         if new_sampler.get_shuffle_mode() != Shuffle.GLOBAL and new_sampler.get_shuffle_mode() != Shuffle.FALSE:
-            raise RuntimeError(f"When multiple samplers are used, ensure that the shuffle of the input sampler " +
+            raise RuntimeError("When multiple samplers are used, ensure that the shuffle of the input sampler " +
                                f"must be Shuffle.FALSE or Shuffle.GLOBAL, but got: {new_sampler.get_shuffle_mode()}.")
 
         new_sampler.add_child(self.sampler)
@@ -2614,10 +2596,10 @@ def _check_shm_usage(num_worker, queue_size, in_rowsize, out_rowsize):
                 raise RuntimeError(
                     f"Insufficient shared memory available. Required: {shm_estimate_usage}, " +
                     f"Available: {shm_available}. The required memory can't exceed 80% of the available " +
-                    f"shared memory, it's recommended to reduce memory usage by following methods:\n" +
-                    f"1. reduce value of parameter max_rowsize or num_parallel_workers.\n" +
-                    f"2. reduce prefetch size by set_prefetch_size().\n" +
-                    f"3. disable shared memory by set_enable_shared_mem().")
+                    "shared memory, it's recommended to reduce memory usage by following methods:\n" +
+                    "1. reduce value of parameter max_rowsize or num_parallel_workers.\n" +
+                    "2. reduce prefetch size by set_prefetch_size().\n" +
+                    "3. disable shared memory by set_enable_shared_mem().")
         except FileNotFoundError as exc:
             raise RuntimeError("Expected /dev/shm to exist.") from exc
 
@@ -3634,7 +3616,7 @@ class _PythonMultiprocessing(cde.PythonMultiprocessingRuntime):
         """Deregister workers monitored by the watch dog and join clean process."""
         if get_enable_watchdog():
             cde.deregister_worker_pids(id(self))
-        if hasattr(self, 'eof') and self.eof_clean_process is not None:
+        if hasattr(self, 'eof_clean_process') and self.eof_clean_process is not None:
             logger.info("Set eof flag for cleaning_process.")
             self.eof_clean_process.set()
         if hasattr(self, 'cleaning_process') and self.cleaning_process is not None:
@@ -3730,16 +3712,15 @@ class MapDataset(UnionBaseDataset):
         super().__init__(children=input_dataset, num_parallel_workers=num_parallel_workers, cache=cache)
         self.operations = to_list(operations)
         for op in self.operations:
-            # user define c_vision.HWC2CHW without parentheses is error
+            # user define vision.HWC2CHW without parentheses is error
             if type(op) == type:  # pylint: disable=unidiomatic-typecheck
-                raise ValueError(f"Parameter operations's element of method map should be a dataset processing " +
+                raise ValueError("Parameter operations's element of method map should be a dataset processing " +
                                  f"operation instance, but got: {op}. It may be missing parentheses for " +
-                                 f"instantiation.")
-            if not isinstance(op, (c_transforms.TensorOperation, py_transforms.PyTensorOperation)) \
-                    and not callable(op):
-                raise ValueError(f"Parameter operations's element of method map should be a python function or " +
+                                 "instantiation.")
+            if not callable(op):
+                raise ValueError("Parameter operations's element of method map should be a python function or " +
                                  f"class method which should be callable, but got: {op}. It doesn't need parentheses " +
-                                 f"for python function or class method.")
+                                 "for python function or class method.")
 
         self.input_columns = to_list(input_columns)
         self.output_columns = to_list(output_columns)
@@ -3762,8 +3743,7 @@ class MapDataset(UnionBaseDataset):
     def parse(self, children=None):
         operations = self.__decompose_callable_operations()
 
-        count_old_transforms, count_new_transforms, count_non_data_vision_transforms = \
-            self.__count_transforms(operations)
+        count_new_transforms, count_non_data_vision_transforms = self.__count_transforms(operations)
         count_py_ops = self.__count_py_ops(operations)
         count_pyfunc = self.__count_pyfuncs(operations)
 
@@ -3798,11 +3778,11 @@ class MapDataset(UnionBaseDataset):
                 prev_op = op
             operations = self.__insert_debug_wrapper(operations)
             if run_in_thread:
-                operations = transforms.transforms.Compose.reduce(operations)
-        elif count_old_transforms + count_pyfunc + count_non_data_vision_transforms == len(operations):
+                operations = transforms.Compose.reduce(operations)
+        elif count_pyfunc + count_non_data_vision_transforms == len(operations):
             operations = self.__insert_debug_wrapper(operations)
             if run_in_thread:
-                operations = transforms.py_transforms.Compose.reduce(operations)
+                operations = transforms.Compose.reduce(operations)
         else:
             raise RuntimeError("Mixing old legacy c/py_transforms and new unified transforms is not allowed.")
 
@@ -3907,23 +3887,18 @@ class MapDataset(UnionBaseDataset):
         """
         Count the various flavors of transforms operations
         """
-        # Count the number of old legacy data and vision c_transforms and py_transforms
-        count_old_transforms = sum(
-            1 if "c_transforms" in str(op)
-            or isinstance(op, (c_transforms.TensorOperation, py_transforms.PyTensorOperation))
-            or ("py_transforms" in str(op) and not isinstance(op, FuncWrapper))
-            else 0 for op in operations)
+        # Count the number of old legacy data and vision c_layer_transforms and py_layer_transforms
         # Count the number of new unified data and vision transforms
         count_new_transforms = sum(1 if hasattr(op, "implementation") and not isinstance(op, FuncWrapper)
                                    else 0 for op in operations)
         # Count the number of non-data transforms and non-vision transforms
         count_non_data_vision_transforms = sum(
             1 if "text.transforms" in str(op) or "audio.transforms" in str(op) else 0 for op in operations)
-        return count_old_transforms, count_new_transforms, count_non_data_vision_transforms
+        return count_new_transforms, count_non_data_vision_transforms
 
     @staticmethod
     def __operation_valid_for_multiprocessing(op):
-        if callable(op) and str(op).find("c_transform") < 0:
+        if callable(op):
             return True
         return False
 
@@ -3973,7 +3948,6 @@ class MapDataset(UnionBaseDataset):
 
             # Pass #1, look for Python callables and build list
             for op in self.operations:
-                # our c transforms is now callable and should not be run in Python multithreading
                 if MapDataset.__operation_valid_for_multiprocessing(op):
                     callable_list.append(op)
 
@@ -4000,12 +3974,10 @@ class MapDataset(UnionBaseDataset):
         """
         Decompose operations and build list of old legacy ops which are callable
         """
-        decomposed_operations = transforms.transforms.Compose.decompose(self.operations)
+        decomposed_operations = transforms.Compose.decompose(self.operations)
         operations = []
         for op in decomposed_operations:
-            if callable(op) and not hasattr(op, "implementation") and str(op).find(
-                    "c_transform") < 0 and not isinstance(op, c_transforms.TensorOperation) and \
-                    not isinstance(op, py_transforms.PyTensorOperation):
+            if callable(op) and not hasattr(op, "implementation"):
                 op = transforms.py_transforms_util.FuncWrapper(op)
             operations.append(op)
         return operations
@@ -4130,7 +4102,7 @@ class ConcatDataset(UnionBaseDataset):
         for item in self.children_sizes_:
             if item == 0:
                 raise ValueError(f"There are no samples in the dataset number {child_index}. " +
-                                 f"Please make sure there are valid samples in the dataset.")
+                                 "Please make sure there are valid samples in the dataset.")
             child_index += 1
 
         self._children_sizes = self.children_sizes_.copy()

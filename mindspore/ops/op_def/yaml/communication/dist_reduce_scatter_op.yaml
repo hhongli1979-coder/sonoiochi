@@ -4,17 +4,20 @@ dist_comm_reduce_scatter:
         other:
             dtype: tensor
         input_list:
-            dtype: tuple[tensor]
-            type_cast: list[tensor]
+            dtype: list[tensor]
         rank_size:
             dtype: int
         op_type:
             dtype: str
         group:
             dtype: str
+    args_signature:
+        rw_write: other
     returns:
         output:
             dtype: tensor
+    labels:
+        side_effect_mem: True
     function:
         disable: True
     dispatch:

@@ -24,7 +24,7 @@
 #include <utility>
 
 #include "frontend/operator/ops.h"
-#include "frontend/optimizer/optimizer.h"
+#include "include/frontend/optimizer/optimizer.h"
 #include "frontend/parallel/device_manager.h"
 #include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
@@ -33,9 +33,9 @@
 #include "frontend/parallel/graph_util/pipeline_split_utils.h"
 #include "frontend/parallel/node_check.h"
 #include "frontend/parallel/parameter_manager.h"
-#include "include/common/utils/comm_manager.h"
-#include "include/common/utils/parallel_context.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/comm_manager.h"
+#include "include/utils/parallel_context.h"
+#include "include/utils/anfalgo.h"
 #include "ir/param_info.h"
 #include "ir/tensor.h"
 #include "ir/graph_utils.h"

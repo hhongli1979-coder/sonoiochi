@@ -19,7 +19,7 @@
 #include <unistd.h>
 #include <fstream>
 #include <string>
-#include "include/common/debug/common.h"
+#include "include/utils/common.h"
 #include "acl/acl_rt.h"
 #include "utils/distributed_meta.h"
 #include "utils/log_adapter.h"
@@ -224,7 +224,9 @@ bool AscendHalManager::EnableLccl() {
   } else {
     static bool enable_lccl = common::GetEnv("MS_ENABLE_LCCL") == "on";
     if (enable_lccl) {
-      return true;
+      MS_LOG(EXCEPTION)
+        << "Currently, the LCCL communication library is only supported in the inference boost scenario. "
+           "Please remove the environment variable MS_ENABLE_LCCL=on.";
     }
     return false;
   }

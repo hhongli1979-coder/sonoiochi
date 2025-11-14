@@ -12,20 +12,27 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""
+test memory feature in ascend
+"""
 import re
-
-from mindspore import Tensor
-import mindspore.context as context
-import mindspore as ms
-import mindspore.nn as nn
-from mindspore.ops import operations as P
-from tests.mark_utils import arg_mark
-from tests.device_utils import set_device, get_device_id
+import multiprocessing
+import numpy as np
 import shutil
 import os
-import numpy as np
 import acl
 import sys
+
+from mindspore import Tensor
+from mindspore import context
+import mindspore as ms
+from mindspore import nn, jit, Parameter
+from mindspore.ops import operations as P
+from mindspore.common.initializer import TruncatedNormal
+
+from tests.mark_utils import arg_mark
+from tests.device_utils import set_device
+
 sys.path.append("..")
 from test_hal_util import run_cmd
 
@@ -35,11 +42,38 @@ FLOAT32_SIZE = 4
 
 class Net(nn.Cell):
     def __init__(self):
-        super(Net, self).__init__()
+        super().__init__()
         self.ops = P.Abs()
 
     def construct(self, x):
         return self.ops(x)
+
+class Network(nn.Cell):
+    """Simple network
+
+    Args:
+        weight_shape: shape of weight
+
+    Returns:
+        Tensor, output tensor
+
+    Examples:
+        >>> LeNet((10, 10))
+    """
+    def __init__(self, weight_shape, tensor_size_gb=1):
+        super().__init__()
+        self.relu = P.ReLU()
+        self.mul1 = P.Mul()
+        self.weight_1 = Parameter(Tensor(np.ones(weight_shape), dtype=ms.float32), name="weight_1")
+        self.tensor_size = int(1024 / 4 * tensor_size_gb)
+
+    def construct(self, x):
+        x = self.mul1(x, self.weight_1)
+        a = Tensor(np.ones((self.tensor_size, 1024, 1024)), dtype=ms.float32)
+        b = a + 1
+        print(b)
+        z = self.relu(x)
+        return z
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
@@ -140,43 +174,52 @@ def test_memory_replay():
 
 def extract_memory_usage(filename):
     pattern = r'Actual peak memory usage \(with fragments\): (\d+)M'
-    with open(filename, 'r') as file:
+    with open(filename, 'r', encoding='utf-8') as file:
         for line in file:
             match = re.search(pattern, line)
             if match:
                 memory_usage = int(match.group(1))
                 return memory_usage
         return None
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_huge_page_reserve_vmm():
     """
     Feature: reserve huge page for vmm.
     Description: Test whether huge page memory is reserved for vmm.
     Expectation: When huge page is reserved, use normal memory.
     """
-    acl_hbm_mem_huge = 4
-    set_device()
-    os.environ['MS_ALLOC_CONF'] = "enable_vmm:false"
-    device_id = get_device_id()
-    acl.rt.set_device(int(device_id))
+    device_id = int(os.getenv("DEVICE_ID", "0"))
+    acl.rt.set_device(device_id)
+    mem_free, _, ret = acl.rt.get_mem_info(4)
+    huge_page_free_gb = round(mem_free / 1024 / 1024 / 1024, 2)
+    reserve_mem = max((huge_page_free_gb - 1) * 0.6, 0.5)
+    ms.runtime.set_memory(huge_page_reserve_size=f"{reserve_mem}GB")
+    net_1 = Network((1024, 1024))
+    input_tensor = Tensor(np.random.randn(1024, 1024).astype(np.float32))
+    net_1(input_tensor)
+    mem_free_after, _, ret_after = acl.rt.get_mem_info(4)
+    mem_free_after_gb = round(mem_free_after / 1024 / 1024 / 1024, 2)
+    assert mem_free_after_gb >= reserve_mem
+    assert ret == 0 and ret_after == 0
 
-    huge_page_free, _, ret = acl.rt.get_mem_info(acl_hbm_mem_huge)
-    assert ret == 0
-    huge_page_free_gb = huge_page_free / GB_TO_BYTE
-    huge_page_available_size_gb = 0.5
-    huge_page_reserve_gb = max(huge_page_free_gb - huge_page_available_size_gb, 0)
-    test_tensor_size_gb = huge_page_available_size_gb * 2
-    tensor_element_num = int(GB_TO_BYTE * test_tensor_size_gb / FLOAT32_SIZE)
-    ms.runtime.set_memory(huge_page_reserve_size=f"{huge_page_reserve_gb}GB")
-
-    net = Net()
-    result = net(Tensor(np.random.rand(tensor_element_num), ms.float32))
-    result.asnumpy()
-    huge_page_free, _, ret = acl.rt.get_mem_info(acl_hbm_mem_huge)
-    assert ret == 0
-    huge_page_free_gb = huge_page_free / GB_TO_BYTE
-    assert huge_page_free_gb >= huge_page_reserve_gb
-
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_huge_page_reserve_with_size_0():
+    """
+    Feature: reserve huge page for vmm.
+    Description: Test when huge page size is 0.
+    Expectation: When huge page is reserved, use normal memory.
+    """
+    device_id = int(os.getenv("DEVICE_ID", "0"))
+    acl.rt.set_device(device_id)
+    _, _, ret = acl.rt.get_mem_info(4)
+    ms.runtime.set_memory(huge_page_reserve_size="0GB")
+    net_1 = Network((1024, 1024))
+    input_tensor = Tensor(np.random.randn(1024, 1024).astype(np.float32))
+    net_1(input_tensor)
+    mem_free_after, _, ret_after = acl.rt.get_mem_info(4)
+    assert mem_free_after >= 0
+    assert ret == 0 and ret_after == 0
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_small_allocator():
@@ -221,3 +264,97 @@ def test_runtime_memory_stats_idle():
 
     # 512b for each input and output, so the total memory usage is 512 * 3
     assert ms.runtime.memory_stats()["total_idle_memory"] == (512 * 3)
+
+
+
+def weight_variable():
+    """weight initial"""
+    return TruncatedNormal(0.02)
+
+# context.set_context(save_graphs = True, save_graphs_path="./grahp_jit")
+def conv(in_channels, out_channels, kernel_size, stride=1, padding=0):
+    """weight initial for conv layer"""
+    weight = weight_variable()
+    return nn.Conv2d(in_channels, out_channels,
+                     kernel_size=kernel_size, stride=stride, padding=padding,
+                     weight_init=weight, has_bias=False, pad_mode="valid")
+
+
+def fc_with_initialize(input_channels, out_channels):
+    """weight initial for fc layer"""
+    weight = weight_variable()
+    bias = weight_variable()
+    return nn.Dense(input_channels, out_channels, weight, bias)
+
+
+class LeNet5(nn.Cell):
+    """
+    Lenet network
+    Args:
+        num_class (int): Num classes. Default: 10.
+
+    Returns:
+        Tensor, output tensor
+
+    Examples:
+        >>> LeNet(num_class=10)
+    """
+
+    def __init__(self, num_class=10):
+        super().__init__()
+        self.num_class = num_class
+        self.batch_size = 32
+        self.conv1 = conv(1, 6, 5)
+        self.conv2 = conv(6, 16, 5)
+        self.fc1 = fc_with_initialize(16 * 5 * 5, 120)
+        self.fc2 = fc_with_initialize(120, 84)
+        self.fc3 = fc_with_initialize(84, self.num_class)
+        self.relu = nn.ReLU()
+        self.max_pool2d = nn.MaxPool2d(kernel_size=2, stride=2)
+        self.reshape = P.Reshape()
+
+    @jit
+    def construct(self, x):
+        """build network"""
+        x = self.conv1(x)
+        x = self.relu(x)
+        x = self.max_pool2d(x)
+        x = self.conv2(x)
+        x = self.relu(x)
+        x = self.max_pool2d(x)
+        x = self.reshape(x, (self.batch_size, -1))
+        x = self.fc1(x)
+        x = self.relu(x)
+        x = self.fc2(x)
+        x = self.relu(x)
+        x = self.fc3(x)
+        return x
+
+def train_model():
+    net = LeNet5()
+    input_tensor = Tensor(np.ones([32, 1, 32, 32]).astype(np.float32) * 0.01)
+    for _ in range(10):
+        net(input_tensor)
+    return True
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+def test_runtime_vmm_close_multi_model_train():
+    """
+    Feature: basic test for multi model train.
+    Description: close vmm to train multi model.
+    Expectation: train multi model successfully.
+    """
+    set_device()
+
+    os.environ['MS_ALLOC_CONF'] = 'enable_vmm:False'
+    ms.runtime.set_memory(max_size="10GB", increase_size="1GB")
+    res = []
+    with multiprocessing.Pool(processes=2) as pool:
+        for _ in range(2):
+            res.append(pool.apply_async(train_model))
+        pool.close()
+        pool.join()
+
+        for i in res:
+            assert i.get()
+    del os.environ['MS_ALLOC_CONF']

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel/graph_kernel_json_generator.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel/graph_kernel_json_generator.h"
 
 #include <set>
 #include <tuple>
@@ -27,12 +27,12 @@
 #include "utils/anf_utils.h"
 #include "utils/ms_context.h"
 #include "backend/ms_backend/graph_fusion/core/graph_builder.h"
-#include "include/common/callback.h"
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
+#include "include/utils/callback.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
 #include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel/graph_kernel_json_flags.h"
-#include "mindspore/ccsrc/utils/symbol_engine/symbol_engine_impl.h"
+#include "mindspore/ccsrc/include/utils/symbol_engine/symbol_engine_impl.h"
 #include "include/runtime/hardware_abstract/kernel_base/oplib/oplib.h"
-#include "runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "ir/func_graph_flag.h"
 
@@ -255,6 +255,24 @@ class OpInfoExtractor {
   }
 
   CNodePtr cnode_;
+};
+
+class TargetInfoSetter {
+ public:
+  static void Set(nlohmann::json *kernel_info) {
+    static std::unique_ptr<TargetInfoSetter> instance = nullptr;
+    if (instance == nullptr) {
+      instance = std::make_unique<TargetInfoSetter>();
+      instance->GetTargetInfo();
+    }
+    instance->SetTargetInfo(kernel_info);
+  }
+
+ private:
+  void GetTargetInfo();
+  void SetTargetInfo(nlohmann::json *kernel_info) const;
+  nlohmann::json target_info_;
+  bool has_info_{true};
 };
 }  // namespace
 
@@ -643,7 +661,8 @@ bool GraphKernelJsonGenerator::CreateAttrDescJson(const AnfNodePtr &anf_node, co
               << dyn_input_sizes.size() - 1 << ") in node [" << anf_node->fullname_with_scope() << "]";
             return false;
           }
-          size_t tensor_idx = LongToSize(std::accumulate(&dyn_input_sizes[0], &dyn_input_sizes[find_item->second], 0));
+          size_t tensor_idx = LongToSize(
+            std::accumulate(&dyn_input_sizes[0], &dyn_input_sizes[find_item->second], static_cast<size_t>(0)));
           for (int64_t input_i = 0; input_i < dyn_input_sizes[find_item->second]; input_i++) {
             attr_json[kJsonKeyValue] = this->cb_->GetInputInferShape(anf_node, tensor_idx);
             attr_json[kJsonKeyName] = op_attr->name();

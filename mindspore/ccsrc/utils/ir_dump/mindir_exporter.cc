@@ -20,6 +20,9 @@
 #include <map>
 #include <memory>
 #include <utility>
+#include <set>
+#include <vector>
+#include <string>
 
 #include "ir/map_tensor.h"
 #include "ir/dtype/ref.h"
@@ -30,8 +33,8 @@
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/structure_ops.h"
-#include "include/common/utils/compile_cache_context.h"
-#include "include/common/utils/utils.h"
+#include "include/utils/compile_cache_context.h"
+#include "include/utils/utils.h"
 #include "ir/graph_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_f.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
@@ -1723,7 +1726,7 @@ bool IrExportBuilder::SetScalarToAttributeProtoForInt_irs(const ValuePtr &value,
     attr_proto->add_ints(value->cast<UInt32ImmPtr>()->value());
   } else if (value->isa<UInt64Imm>()) {
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_UINT64);
-    attr_proto->add_ints(SizeToInt(value->cast<UInt64ImmPtr>()->value()));
+    attr_proto->add_ints(UlongToLong(value->cast<UInt64ImmPtr>()->value()));
   } else {
     return false;
   }

@@ -22,7 +22,7 @@
 #include "abstract/abstract_value.h"
 #include "ir/graph_utils.h"
 #include "common/graph_optimizer_test_framework.h"
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
 #include "backend/ms_backend/graph_fusion/adapter/graph_kernel_expander_cloud.h"
 #include "backend/ms_backend/graph_fusion/adapter/symbol_engine_builder.h"
 #include "backend/ms_backend/graph_fusion/adapter/graph_kernel_splitter_with_py.h"
@@ -82,6 +82,8 @@ TEST_P(TestRectifySymbol, rectify_symbol) {
 
 INSTANTIATE_TEST_CASE_P(TestOpRectifySymbol, TestRectifySymbol,
                         testing::Values(Params{"AddN", {{-1, -1}, {-1, -1}}, kFloat32},
+                                        Params{"AddN", {{2, 4}, {-1, 4}}, kInt32},
+                                        Params{"AddN", {{2, -1}, {-1, 4}}, kInt32},
                                         Params{"GeLUGrad", {{-1, -1}, {-1, -1}}, kFloat32},
                                         Params{"SiLUGrad", {{-1, -1}, {-1, -1}}, kFloat32},
                                         Params{"SiLUGrad", {{-1, 32}, {-1, 32}}, kFloat32},

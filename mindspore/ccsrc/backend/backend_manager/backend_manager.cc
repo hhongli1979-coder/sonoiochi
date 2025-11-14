@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "backend/backend_manager/backend_manager.h"
+#include "include/backend/backend_manager/backend_manager.h"
 #include <vector>
 #ifndef _WIN32
 #include <libgen.h>
@@ -220,7 +220,6 @@ BackendBase *BackendManager::GetOrCreateBackend(BackendType backend_type) {
   MS_LOG(INFO) << "The created backend type: " << backend_type;
   auto backend = (creator_iter->second)();
   MS_EXCEPTION_IF_NULL(backend);
-  backend->SetPyBoostRegistered(func_, call_func_);
   backends_[backend_type] = backend;
   return backend.get();
 }

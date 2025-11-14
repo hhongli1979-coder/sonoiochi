@@ -12,6 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Utility helpers for operation testing.
+
+This module provides:
+- OpSampleInput: a lightweight container for op inputs/args/kwargs with
+  convenient transformations (copy/asnumpy/astorch/discontiguous).
+- Tensor helpers for discontiguity, host sync, and tensor creation.
+"""
 # pylint: disable=R1705
 import math
 import torch
@@ -19,9 +26,17 @@ import numpy as np
 import mindspore as ms
 from mindspore.common.api import _pynative_executor
 from mindspore.common.dtype import _dtype_to_nptype
-from typing import Optional
+from typing import Optional, Tuple
 
 class OpSampleInput:
+    """Container of a single operation invocation sample.
+
+    Attributes:
+        op_input: The first positional input (commonly a Tensor).
+        op_args: Extra positional arguments of the operator.
+        op_kwargs: Keyword arguments of the operator.
+        op_name: A short name for identification in logs.
+    """
 
     __slots__ = [
         "op_input",
@@ -42,7 +57,16 @@ class OpSampleInput:
         self.op_kwargs = op_kwargs if op_kwargs is not None else {}
         self.op_name = op_name if op_name is not None else "UnknownOp"
 
-    def transform(self, fn, method):
+    def transform(self, fn, method_name):
+        """Apply a transformation recursively to op_input/op_args/op_kwargs.
+
+        Args:
+            fn: A callable used to transform each leaf element.
+            method_name: Suffix appended to `op_name` for traceability.
+
+        Returns:
+            A new OpSampleInput with transformed fields.
+        """
         def _transform(x):
             def _transform_to(x):
                 return fn(x)
@@ -72,10 +96,21 @@ class OpSampleInput:
             transformed_op_input,
             op_args=transformed_op_args,
             op_kwargs=transformed_op_kwargs,
-            op_name=self.op_name + "_transformed_" + method,
+            op_name=self.op_name + "_transformed_" + method_name,
         )
 
     def convert_to_args(self, append_dout=None):
+        """Flatten input/args/kwargs (and optional dout) into a single args tuple.
+
+        Args:
+            append_dout: Optional extra output gradients (sens) to append as a single
+                positional argument. For multi-output ops, pass a tuple of dout
+                tensors and it will be appended as one argument without expansion.
+
+        Returns:
+            A new OpSampleInput whose `op_args` contains all flattened arguments,
+            and `op_input`/`op_kwargs` are cleared.
+        """
         def _to_args_list(x):
             if isinstance(x, dict):
                 return list(x.values())
@@ -89,16 +124,22 @@ class OpSampleInput:
         op_args.extend(_to_args_list(self.op_args))
         op_args.extend(_to_args_list(self.op_kwargs))
         if append_dout is not None:
-            op_args.extend(_to_args_list(append_dout))
+            # Append sens as a single argument (do NOT expand lists/tuples),
+            # so that multi-output dout can be passed correctly.
+            op_args.append(append_dout)
 
         return OpSampleInput(
             op_input=None,
             op_args=tuple(op_args),
             op_kwargs={},
-            op_name=self.op_name + "_with_dout",
+            op_name=self.op_name + ("_to_args_with_dout" if append_dout is not None else "_to_args"),
         )
 
     def copy(self):
+        """Deep-ish copy of Tensor-like content.
+
+        Ensures ms.Tensor elements are copied while preserving structure.
+        """
         def _copy(x):
             if isinstance(x, ms.Tensor):
                 return x.copy()
@@ -115,6 +156,7 @@ class OpSampleInput:
         return self.transform(_copy, 'copy')
 
     def asnumpy(self):
+        """Convert all Tensor leaves to numpy arrays (values copied)."""
         def _asnumpy(x):
             if isinstance(x, ms.Tensor):
                 return ms_asnumpy(x).copy()
@@ -131,6 +173,15 @@ class OpSampleInput:
             convert_half_to_float: Optional[bool] = False,
             convert_extra_uint: Optional[bool] = False,
     ):
+        """Convert MindSpore tensors and dtypes to PyTorch counterparts.
+
+        Args:
+            convert_half_to_float: Cast float16 to float32 for reference backends.
+            convert_extra_uint: Convert extra uint dtypes to supported types.
+
+        Returns:
+            A new OpSampleInput converted for PyTorch execution.
+        """
         def _dtype_to_torch_dtype(msdtype):
             msdtype_to_torch_dtype_dict = {
                 ms.bool_: torch.bool,
@@ -162,6 +213,7 @@ class OpSampleInput:
         return self.transform(_astorch, 'astorch')
 
     def discontiguous(self):
+        """Make all Tensor leaves discontiguous in memory when possible."""
         def _discontiguous(x):
             if isinstance(x, ms.Tensor):
                 return _tensor_to_discontiguous(x)
@@ -176,32 +228,94 @@ class OpSampleInput:
         return self.transform(_discontiguous, 'discontiguous')
 
     def summary(self, values=False):
+        """Human-readable summary for debugging.
+
+        Args:
+            values: Whether to include stats like mean/max/min for arrays.
+
+        Returns:
+            A string summary of this sample input.
+        """
         def _tensor_summary(x):
             if isinstance(x, (ms.Tensor, torch.Tensor, np.ndarray)):
                 sum_info = f"{type(x).__name__}(shape={x.shape}, dtype={x.dtype}"
                 if values:
-                    sum_info += f", mean={x.mean()}, max={x.max()}, min={x.min()}"
+                    x_mean = tensor_to_numpy(x).mean()
+                    x_max = tensor_to_numpy(x).max()
+                    x_min = tensor_to_numpy(x).min()
+                    sum_info += f", mean={x_mean}, max={x_max}, min={x_min}"
                 return sum_info + ")"
             elif isinstance(x, list):
-                return f"list[" + ", ".join(map(_tensor_summary, x)) + "]"
+                return "list[" + ", ".join(map(_tensor_summary, x)) + "]"
             elif isinstance(x, tuple):
-                return f"tuple(" + ", ".join(map(_tensor_summary, x)) + ")"
+                return "tuple(" + ", ".join(map(_tensor_summary, x)) + ")"
             elif isinstance(x, dict):
-                return f"dict(" + ", ".join(f"{k}: {_tensor_summary(v)}" for k, v in x.items()) + ")"
+                return "dict(" + ", ".join(f"{k}: {_tensor_summary(v)}" for k, v in x.items()) + ")"
             else:
                 return f"{type(x).__name__}({x})"
 
         return self.__repr__(_tensor_summary)
 
     def __repr__(self, print_func=lambda x: x):
-        return f"OpSampleInput(\n" + \
+        return "OpSampleInput(\n" + \
                f"op_input={print_func(self.op_input)},\n" + \
                f"op_args={print_func(self.op_args)},\n" + \
                f"op_kwargs={print_func(self.op_kwargs)},\n" + \
                f"op_name={print_func(self.op_name)})"
 
 
+class OpErrorInput:
+    '''
+    Container of a single error input sample.
+    Attributes:
+        op_sample_input: The sample input that caused the error.
+        op_error_type: The type of error.
+        op_error_info: The info of error.
+    '''
+    __slots__ = [
+        "op_sample_input",
+        "op_error_type",
+        "op_error_info",
+    ]
+
+    def __init__(
+        self,
+        op_sample_input: OpSampleInput,
+        op_error_type,
+        op_error_info,
+    ):
+        self.op_sample_input = op_sample_input
+        self.op_error_type = op_error_type
+        self.op_error_info = op_error_info
+
+
+class OpDynamicInput:
+    '''
+    Container of a couple of input sample.
+    Attributes:
+        op_compile_input: The sample input for compiling.
+        op_running_inputs: The sample input for running.
+    '''
+    __slots__ = [
+        "op_compile_input",
+        "op_running_inputs",
+    ]
+
+    def __init__(
+        self,
+        op_compile_input: OpSampleInput,
+        op_running_inputs: Tuple[OpSampleInput],
+    ):
+        self.op_compile_input = op_compile_input
+        self.op_running_inputs = op_running_inputs
+
+
 def _tensor_to_discontiguous(x):
+    """Return a view that is not contiguous in memory when feasible.
+
+    For non-trivial tensors, materialize a new last dimension to break
+    contiguity and return the second slice view.
+    """
     if not x.is_contiguous():
         return x
 
@@ -209,8 +323,11 @@ def _tensor_to_discontiguous(x):
         return x
 
     empty_tensor = x.new_empty(x.shape + (2,))
-    if x.dtype == ms.bool:
+    # set magic number for unusable memory.
+    if x.dtype == ms.bool_:
         empty_tensor[..., 0] = True
+    elif not x.is_floating_point() and not x.is_complex():
+        empty_tensor[..., 0] = 77
     else:
         empty_tensor[..., 0] = math.nan
     empty_tensor[..., 1] = x.copy()
@@ -220,7 +337,54 @@ def _tensor_to_discontiguous(x):
     return result
 
 
+def tensor_to_numpy(tensor):
+    """
+    Convert a tensor to numpy array.
+    Args:
+        tensor: Tensor to convert.
+    Returns:
+        Numpy ndarray on host.
+    """
+    if isinstance(tensor, torch.Tensor):
+        return torch_asnumpy(tensor)
+    elif isinstance(tensor, ms.Tensor):
+        return ms_asnumpy(tensor)
+    elif isinstance(tensor, np.ndarray):
+        return tensor
+    else:
+        raise ValueError(f"Unsupported tensor type: {type(tensor)}")
+
+
+def torch_asnumpy(tensor, convert_half_to_float=False, convert_extra_uint=False):
+    """
+    Convert a PyTorch tensor to numpy array with optional casts.
+    Args:
+        tensor: PyTorch tensor to convert.
+        convert_half_to_float: If True, cast float16 to float32 before copying.
+        convert_extra_uint: If True, cast uint16/32/64 to int64 for compatibility.
+    Returns:
+        Numpy ndarray on host.
+    """
+    if tensor.dtype == torch.bfloat16:
+        tensor = tensor.float()
+    if convert_half_to_float and tensor.dtype == torch.float16:
+        tensor = tensor.float()
+    if convert_extra_uint and tensor.dtype in (torch.uint16, torch.uint32, torch.uint64):
+        tensor = tensor.int()
+    return tensor.cpu().detach().numpy()
+
+
 def ms_asnumpy(tensor, convert_half_to_float=False, convert_extra_uint=False):
+    """Convert a MindSpore tensor to numpy array with optional casts.
+
+    Args:
+        tensor: MindSpore Tensor to convert.
+        convert_half_to_float: If True, cast float16 to float32 before copying.
+        convert_extra_uint: If True, cast uint16/32/64 to int64 for compatibility.
+
+    Returns:
+        Numpy ndarray on host.
+    """
     def _sync_host(tensor):
         try:
             host_tensor = tensor.to('cpu')
@@ -252,6 +416,10 @@ def make_tensor(
         random_seed: Optional[int] = None,
         random_method: Optional[str] = None,
 ):
+    """Create a MindSpore Tensor with random contents for testing.
+
+    Supports integer/float/complex/bfloat16, with multiple random methods.
+    """
     def _generate_ndarray(shape, dtype, low, high, random_method):
         def _generate_ndarray_by_random_method(random_method, shape, dtype, low, high):
             if random_method == 'randn':
@@ -267,7 +435,7 @@ def make_tensor(
             return ndarray
 
         dtype_to_np_dtype_dict = {
-            ms.bool: (np.bool_, 'randint', 0, 2),
+            ms.bool_: (np.bool_, 'randint', 0, 2),
             ms.int8: (np.int8, 'randint', -9, 10),
             ms.int16: (np.int16, 'randint', -9, 10),
             ms.int32: (np.int32, 'randint', -9, 10),
@@ -276,20 +444,19 @@ def make_tensor(
             ms.uint16: (np.uint16, 'randint', 0, 10),
             ms.uint32: (np.uint32, 'randint', 0, 10),
             ms.uint64: (np.uint64, 'randint', 0, 10),
-            ms.float16: (np.float16, 'randn', None, None),
-            ms.float32: (np.float32, 'randn', None, None),
-            ms.float64: (np.float64, 'randn', None, None),
-            ms.complex64: (np.complex64, 'randn', None, None),
-            ms.complex128: (np.complex128, 'randn', None, None),
-            ms.bfloat16: (np.float32, 'randn', None, None),
+            ms.float16: (np.float16, 'uniform', -9, 9),
+            ms.float32: (np.float32, 'uniform', -9, 9),
+            ms.float64: (np.float64, 'uniform', -9, 9),
+            ms.complex64: (np.complex64, 'uniform', -9, 9),
+            ms.complex128: (np.complex128, 'uniform', -9, 9),
+            ms.bfloat16: (np.float32, 'uniform', -9, 9),
         }
+
         np_dtype, default_random_method, default_low, default_high = dtype_to_np_dtype_dict[dtype]
-        if random_method is None:
-            return _generate_ndarray_by_random_method(default_random_method, shape, np_dtype, default_low, default_high)
-        else:
-            if random_method != 'randn':
-                assert low is not None and high is not None, "low and high must be specified for non-randn method."
-            return _generate_ndarray_by_random_method(random_method, shape, np_dtype, low, high)
+        random_method = default_random_method if random_method is None else random_method
+        low = default_low if low is None else low
+        high = default_high if high is None else high
+        return _generate_ndarray_by_random_method(random_method, shape, np_dtype, low, high)
 
     if random_seed is not None:
         np.random.seed(random_seed)
@@ -301,11 +468,12 @@ def make_tensor(
     else:
         result = ms.Tensor(_generate_ndarray(shape, dtype, low, high, random_method), dtype=dtype)
 
-    if device is not None:
-        result = result.to(device)
+    if device is not None and device.lower() in ['ascend', 'cpu']:
+        result = result.to('Ascend' if device.lower() == 'ascend' else device)
 
     if discontiguous:
-        result = _tensor_to_discontiguous(result)
+        if device is not None and device.lower() != 'gpu':
+            result = _tensor_to_discontiguous(result)
 
     return result
 
@@ -317,11 +485,13 @@ def make_tensor_with_np_array(
         device: Optional[str] = None,
         discontiguous: Optional[bool] = False,
 ):
+    """Wrap a numpy array into a MindSpore Tensor with optional device/memory tweaks."""
     result = ms.Tensor(np_array, dtype=dtype)
 
-    if device is not None:
-        result = result.to(device)
+    if device is not None and device.lower() in ['ascend', 'cpu']:
+        result = result.to('Ascend' if device.lower() == 'ascend' else device)
     if discontiguous:
-        result = _tensor_to_discontiguous(result)
+        if device is not None and device.lower() != 'gpu':
+            result = _tensor_to_discontiguous(result)
 
     return result

@@ -23,35 +23,36 @@
 #include <numeric>
 #include <regex>
 #include <utility>
-#include "runtime/core/graph_scheduler/base/graph_scheduler.h"
+#include <set>
+#include <vector>
+#include <string>
+#include "include/runtime/core/graph_scheduler/base/graph_scheduler.h"
 #include "backend/common/device_address_utils.h"
-#include "ir/device_address.h"
-#include "include/common/utils/convert_utils.h"
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
+#include "device_address/device_address.h"
+#include "include/utils/convert_utils.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
 #include "backend/common/pass_manager/common_backend_optimization.h"
 #include "backend/common/custom_pass/custom_pass_executor.h"
 #include "utils/ms_context.h"
 #include "ir/tensor.h"
 #include "ir/graph_utils.h"
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/framework_utils.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/framework_utils.h"
 #include "tools/profiler/profiling.h"
 #include "include/backend/optimizer/helper.h"
 #include "base/base_ref_utils.h"
 #include "mindspore/ccsrc/utils/ir_dump/dump_proto.h"
-#include "include/common/utils/parallel_context.h"
-#ifdef ENABLE_DEBUGGER
-#include "include/backend/debug/debugger/debugger.h"
-#endif
+#include "include/utils/parallel_context.h"
+#include "include/utils/callback.h"
 #ifdef ENABLE_DUMP_IR
 #include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
 #endif
-#include "include/backend/debug/data_dump/dump_json_parser.h"
+
 #include "include/backend/optimizer/graph_optimizer.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
-#include "include/backend/distributed/ps/ps_context.h"
+#include "include/cluster/topology/ps_context.h"
 #endif
 #include "tools/profiler/profiler.h"
-#include "include/common/utils/compile_cache_context.h"
+#include "include/utils/compile_cache_context.h"
 #include "frontend/jit/ps/base.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "include/runtime/utils/runtime_conf/runtime_conf.h"
@@ -216,7 +217,14 @@ void UseCacheToCompileGraphImpl(const KernelGraphPtr &graph, const DeviceContext
   }
 #endif
   // Update needed dump kernels for mindRT.
-  DumpJsonParser::GetInstance().UpdateNeedDumpKernels(*graph.get());
+  constexpr char kUpdateNeedDumpKernels[] = "UpdateNeedDumpKernels";
+  static auto update_need_dump_kernels_callback =
+    callback::CommonCallback::GetInstance().GetCallback<void, const session::KernelGraph &>(kUpdateNeedDumpKernels);
+  if (update_need_dump_kernels_callback) {
+    update_need_dump_kernels_callback(*graph.get());
+  } else {
+    MS_LOG(WARNING) << "Failed to get UpdateNeedDumpKernels";
+  }
   if (graph->is_dynamic_shape()) {
     auto profiler_manage_inst = profiler::ProfilerManager::GetInstance();
     MS_EXCEPTION_IF_NULL(profiler_manage_inst);
@@ -331,7 +339,7 @@ void GenerateRefCountForBpropValueNode(const KernelGraphPtr &graph) {
   std::vector<bool> value_node_forward_output_flags;
   for (auto &value_node : graph->graph_value_nodes()) {
     MS_EXCEPTION_IF_NULL(value_node);
-    (void)value_node_ref_count_list.emplace_back(SIZE_MAX);
+    (void)value_node_ref_count_list.emplace_back(UINT32_MAX);
     (void)value_node_forward_output_flags.emplace_back(false);
   }
   graph->set_attr(kAttrBpropValueNodeRefCount, MakeValue(value_node_ref_count_list));
@@ -573,7 +581,12 @@ void BuildStreamForCompileCache(const KernelGraphPtr &kernel_graph, const Device
   }
 }
 
-void GraphCompiler::CacheGraphKbk(const std::vector<KernelGraphPtr> &graphs) { session_->CacheKernelGraph(graphs); }
+bool GraphCompiler::CacheGraphKbk(const std::vector<KernelGraphPtr> &graphs) {
+  MS_LOG(INFO) << "Start to cache kernel graph.";
+  bool cache_kernel_graph = session_->CacheKernelGraph(graphs);
+  MS_LOG(INFO) << "Cache Kernel Graph " << (cache_kernel_graph == true ? "success" : "failed.");
+  return cache_kernel_graph;
+}
 namespace {
 void UpdateAbstractForAkgParameter(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -763,7 +776,14 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
 
     session_->RecurseSetSummaryNodesForAllGraphs(graph.get());
     // Update needed dump kernels for mindRT.
-    DumpJsonParser::GetInstance().UpdateNeedDumpKernels(*graph.get());
+    constexpr char kUpdateNeedDumpKernels[] = "UpdateNeedDumpKernels";
+    static auto update_need_dump_kernels_callback =
+      callback::CommonCallback::GetInstance().GetCallback<void, const session::KernelGraph &>(kUpdateNeedDumpKernels);
+    if (update_need_dump_kernels_callback) {
+      update_need_dump_kernels_callback(*graph.get());
+    } else {
+      MS_LOG(WARNING) << "Failed to get UpdateNeedDumpKernels, data dump function may not work.";
+    }
 
     // dynamic shape pass of graphmode
     if (graph->is_dynamic_shape()) {
@@ -774,7 +794,9 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   }
 
   if (export_compile_cache_) {
-    session_->CacheKernelGraph({graph});
+    MS_LOG(INFO) << "Start to cache kernel graph.";
+    auto cache_kernel_graph = session_->CacheKernelGraph({graph});
+    MS_LOG(INFO) << "Cache Kernel Graph " << (cache_kernel_graph == true ? "success" : "failed.");
   }
   // Adjust kernel graph before run graph.
   PROF_START(PreprocessBeforeRun);
@@ -803,13 +825,33 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
 #endif
 
 #ifdef ENABLE_DEBUGGER
-  auto debugger = Debugger::GetInstance();
-  MS_EXCEPTION_IF_NULL(debugger);
   // Dump graph for GPU mindRT if dump is enabled.
-  debugger->DumpInGraphCompiler(graph);
-  if (debugger && debugger->DebuggerBackendEnabled()) {
-    // Load graphs for GPU and Ascend mindRT.
-    debugger->LoadGraphs(graph);
+  constexpr char kDumpInGraphCompiler[] = "DumpInGraphCompiler";
+  static auto dump_in_graph_compiler_callback =
+    callback::CommonCallback::GetInstance().GetCallback<void, const KernelGraphPtr &>(kDumpInGraphCompiler);
+  if (!dump_in_graph_compiler_callback) {
+    MS_LOG(WARNING) << "Failed to get DumpInGraphCompiler, data dump function may not work.";
+  } else {
+    dump_in_graph_compiler_callback(graph);
+    bool enabled = false;
+    constexpr char kDebuggerBackendEnabled[] = "DebuggerBackendEnabled";
+    static auto debugger_backend_enabled_callback =
+      callback::CommonCallback::GetInstance().GetCallback<bool>(kDebuggerBackendEnabled);
+    if (debugger_backend_enabled_callback) {
+      enabled = debugger_backend_enabled_callback();
+    } else {
+      MS_LOG(WARNING) << "Failed to get DebuggerBackendEnabled, data dump function may not work.";
+    }
+    if (enabled) {
+      constexpr char kLoadGraphs[] = "DebuggerLoadGraphs";
+      static auto load_graphs_callback =
+        callback::CommonCallback::GetInstance().GetCallback<void, const KernelGraphPtr &>(kLoadGraphs);
+      if (load_graphs_callback) {
+        load_graphs_callback(graph);
+      } else {
+        MS_LOG(WARNING) << "Failed to get DebuggerLoadGraphs, data dump function may not work.";
+      }
+    }
   }
 #endif
 

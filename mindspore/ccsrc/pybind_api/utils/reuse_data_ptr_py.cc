@@ -15,15 +15,15 @@
  */
 #include "ir/tensor.h"
 #include "utils/ms_context.h"
-#include "include/common/utils/tensor_py.h"
-#include "runtime/hardware_abstract/device_context/device_context.h"
-#include "runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "include/utils/tensor_py.h"
+#include "include/runtime/hardware_abstract/device_context/device_context.h"
+#include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "utils/log_adapter.h"
 #include "mindapi/base/format.h"
-#include "include/common/pybind_api/api_register.h"
-#include "runtime/hardware_abstract/stream/multi_stream_controller.h"
+#include "include/utils/pybind_api/api_register.h"
+#include "include/runtime/hardware_abstract/stream/multi_stream_controller.h"
 #include "pynative/utils/pynative_utils.h"
-#include "include/common/utils/convert_utils_py.h"
+#include "include/utils/convert_utils_py.h"
 
 namespace mindspore {
 
@@ -68,7 +68,11 @@ void ReuseDataPtr(const py::object &dst_, const py::object &src_, size_t offset)
     if (!host_context->device_res_manager_->SyncAllStreams()) {
       MS_LOG(ERROR) << "Sync stream failed.";
     }
-    SyncCopy(src_device_address, src->device_address(), src_device_address->stream_id());
+    DeviceAddressExtPtr src_ext =
+      std::make_shared<DeviceAddressExt>(kernel::GetFormatFromStrToEnum(src->format()), src->data_type(), src->shape());
+    DeviceAddressExtPtr dst_ext =
+      std::make_shared<DeviceAddressExt>(Format::DEFAULT_FORMAT, src->data_type(), src->shape());
+    SyncCopy(src_device_address, src->device_address(), src_device_address->stream_id(), src_ext, dst_ext);
     src->set_device_address(src_device_address);
   }
 

@@ -19,42 +19,45 @@
 #include <memory>
 #include <string>
 #include "include/runtime/hardware_abstract/kernel_base/oplib/oplib.h"
+#include "include/frontend/jit/ps/pipeline_interface.h"
 #include "frontend/jit/ps/pipeline.h"
-#include "frontend/jit/ps/executor/graph_executor_py.h"
-#include "frontend/jit/ps/executor/jit_executor_py.h"
+#include "include/frontend/jit/ps/executor/graph_executor_py.h"
+#include "include/frontend/jit/ps/executor/jit_executor_py.h"
 #include "frontend/operator/composite/composite.h"
 #include "frontend/operator/composite/functional_overload.h"
 #include "pynative/utils/pynative_execute.h"
 #include "utils/symbolic.h"
-#include "include/common/pybind_api/api_register.h"
-#include "include/common/utils/python_adapter.h"
+#include "include/utils/pybind_api/api_register.h"
+#include "include/utils/python_adapter.h"
 #include "tools/summary/event_writer.h"
-#include "include/common/utils/config_manager.h"
+#include "include/utils/config_manager.h"
 #include "utils/ms_utils.h"
 #include "utils/ms_context.h"
-#include "include/common/utils/parallel_context.h"
+#include "include/utils/parallel_context.h"
 #include "frontend/parallel/strategy_checkpoint/parallel_strategy_checkpoint.h"
 #include "frontend/parallel/device_manager.h"
-#include "include/common/utils/offload_context.h"
+#include "include/utils/offload_context.h"
 #include "frontend/parallel/costmodel_context.h"
-#include "include/backend/distributed/ps/ps_context.h"
-#include "include/backend/distributed/init.h"
-#include "include/backend/distributed/collective/collective_manager.h"
-#include "include/backend/distributed/cluster/tcp_store.h"
-#include "backend/backend_manager/backend_manager.h"
-#include "runtime/hardware_abstract/device_context/device_context_manager.h"
-#include "runtime/hardware_abstract/collective/collective_communication_lib.h"
+#include "include/cluster/topology/ps_context.h"
+#include "include/cluster/init.h"
+#include "include/cluster/topology/collective_manager.h"
+#include "include/cluster/rpc/tcp_store.h"
+#include "include/backend/backend_manager/backend_manager.h"
+#include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "include/runtime/hardware_abstract/collective/collective_communication_lib.h"
 #include "include/runtime/memory/mem_pool/mem_dynamic_allocator.h"
 #include "frontend/parallel/tensor_layout/tensor_transform.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "pybind_api/resource/manager.h"
 
 #include "frontend/jit/pi/external.h"
-#include "frontend/np_dtypes/np_dtypes.h"
-#include "include/common/amp/amp.h"
-#include "frontend/jit/trace/trace_recorder.h"
-#include "runtime/core/graph_executor/pre_launch/comm_execution_order_check.h"
+#include "include/utils/np_dtypes.h"
+#include "include/utils/amp.h"
+#include "include/frontend/jit/trace/trace_recorder_interface.h"
+#include "include/runtime/core/graph_executor/pre_launch/comm_execution_order_check.h"
+#include "pybind_api/graph/pipeline_py.h"
 #include "pybind_api/graph/custom_pass_py.h"
+#include "pybind_api/frombuffer.h"
 #ifdef _WIN32
 #include "kernel/cpu/utils/cpu_utils.h"
 #endif
@@ -180,6 +183,8 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("del_net_res", &GraphExecutorPy::DelNetRes, py::arg("obj"), py::arg("network_id") = py::set(),
          "Delete network resource.")
     .def("get_func_graph", &GraphExecutorPy::GetFuncGraph, py::arg("phase") = py::str(""), "Get graph pointer.")
+    .def("check_func_graph_sequence_parameter", &GraphExecutorPy::CheckFuncGraphSequenceParamAbstract,
+         py::arg("phase") = py::str(""), "Check the abstract of graph sequence parameter.")
     .def("get_func_graph_proto", &GraphExecutorPy::GetFuncGraphProto, py::arg("phase") = py::str(""),
          py::arg("type") = py::str("onnx_ir"), py::arg("incremental") = py::bool_(false),
          "Get graph proto string by specifying ir type.")
@@ -266,6 +271,8 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("del_net_res", &JitExecutorPy::DelNetRes, py::arg("obj"), py::arg("network_id") = py::set(),
          "Delete network resource.")
     .def("get_func_graph", &JitExecutorPy::GetFuncGraph, py::arg("phase") = py::str(""), "Get graph pointer.")
+    .def("check_func_graph_sequence_parameter", &JitExecutorPy::CheckFuncGraphSequenceParamAbstract,
+         py::arg("phase") = py::str(""), "Check the abstract of graph sequence parameter.")
     .def("split_graph", &JitExecutorPy::SplitGraph, "Split graph.")
     .def("compile", &JitExecutorPy::Compile, py::arg("obj"), py::arg("args"), py::arg("kwargs"),
          py::arg("phase") = py::str(""), py::arg("jit_config") = py::dict(), "Compile obj by executor.")
@@ -342,6 +349,34 @@ PYBIND11_MODULE(_c_expression, m) {
     "Init Cluster without scheduler process");
   (void)m.def("set_cluster_exit_with_exception", &mindspore::distributed::set_cluster_exit_with_exception,
               "Set this process exits with exception.");
+  (void)m.def("frombuffer", &mindspore::tensor::TensorFrombuffer, py::arg("buffer"), py::arg("dtype"),
+              py::arg("count") = -1, py::arg("offset") = 0,
+              R"(
+               Create a 1-D tensor from an object implements the buffer interface. The returned tensor shares the same memory space as the buffer.
+
+               Args:
+                    - **buffer** (buffer) - An object that exposes the buffer interface.
+                    - **dtype** (mindspore.dtype) - The desired data type for the tensor.
+                    - **count** (int, optional) - The number of items to read. Default: ``-1`` .
+                    - **offset** (int, optional) - The offset in bytes. Default: ``0`` .
+
+               Returns:
+                    Tensor, a 1-D tensor containing the data from the buffer.
+
+               Raises:
+                    - **RuntimeError** - If `count` is a negative number less than -1.
+                    - **RuntimeError** - If the buffer length is less than or equal to 0, or if `count` is 0.
+                    - **RuntimeError** - If `offset` is not within the range [0, buffer length - 1].
+                    - **RuntimeError** - When `count` is -1, if (buffer length - `offset`) is not divisible by the element size.
+                    - **RuntimeError** - If the remaining buffer size after `offset` is insufficient to accommodate the requested number of elements.
+
+               Examples:
+                    >>> import mindspore
+                    >>> data = bytearray([1, 2, 3, 4, 5, 6])
+                    >>> tensor = mindspore.frombuffer(data, dtype=mindspore.uint8)
+                    >>> print(tensor)
+                    [1 2 3 4 5 6]
+               )");
 
   (void)py::class_<TensorTransform, std::shared_ptr<TensorTransform>>(m, "TensorTransform")
     .def_static("get_instance", &TensorTransform::GetInstance, "Get tensor_transform instance.")
@@ -685,7 +720,7 @@ PYBIND11_MODULE(_c_expression, m) {
 
   (void)py::class_<GroupOptions>(m, "GroupOptions")
     .def(py::init<>())
-    .def_readwrite("async", &GroupOptions::async)
+    .def_readwrite("use_async", &GroupOptions::async)
     .def_readwrite("hccl_config", &GroupOptions::hccl_config);
 
   (void)py::class_<CollectiveManager, std::shared_ptr<CollectiveManager>>(m, "CollectiveManager")
@@ -727,7 +762,6 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("is_worker", &PSContext::is_worker, "Get whether the role of this process is Worker.")
     .def("is_server", &PSContext::is_server, "Get whether the role of this process is PServer.")
     .def("is_scheduler", &PSContext::is_scheduler, "Get whether the role of this process is Scheduler.")
-    .def("ps_rank_id", &PSContext::ps_rank_id, "Get Worker and PServer rank id.")
     .def("insert_hash_table_size", &PSContext::InsertHashTableSize, "Insert hash table size.")
     .def("reinsert_hash_table_size", &PSContext::ReInsertHashTableSize,
          "Insert hash table size with new parameter name.")
@@ -760,7 +794,6 @@ PYBIND11_MODULE(_c_expression, m) {
          "Set configuration files required by the communication layer.")
     .def("config_file_path", &PSContext::config_file_path,
          "Get configuration files required by the communication layer.")
-    .def("enable_distributed_mindrt", &PSContext::enable_distributed_mindrt, "Whether distributed MindRT is enabled.")
     .def("set_checkpoint_load_status", &PSContext::set_checkpoint_load_status, "Set checkpoint load status.")
     .def("store_warm_up_ptr_by_tensor", &PSContext::StoreWarmUpPtrByTensor, "Store warm up host cache by tensor.")
     .def("store_warm_up_ptr_by_tensor_list", &PSContext::StoreWarmUpPtrByTensorList,

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "include/common/pybind_api/api_register.h"
+#include "include/utils/pybind_api/api_register.h"
 #include "pynative/backward/grad_utils.h"
 #include "pynative/utils/pynative_utils.h"
 #include "pynative/forward/pyboost/converter.h"
@@ -22,9 +22,9 @@
 #include "pynative/utils/predict_out_type_map.h"
 #include "pynative/forward/pyboost/forward_task.h"
 #include "op_def/auto_generate/gen_ops_def.h"
-#include "mindspore/ccsrc/pyboost/functions/auto_grad_guard.h"
-#include "mindspore/ccsrc/pyboost/functions/base.h"
-#include "mindspore/ccsrc/pyboost/auto_generate/cell_backward_hook.h"
+#include "mindspore/ccsrc/pynative/utils/pyboost/functions/auto_grad_guard.h"
+#include "mindspore/ccsrc/pynative/utils/pyboost/functions/base.h"
+#include "mindspore/ccsrc/pynative/utils/pyboost/auto_generate/cell_backward_hook.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 
 namespace mindspore::pynative {

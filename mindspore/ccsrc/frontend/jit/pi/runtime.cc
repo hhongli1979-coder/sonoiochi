@@ -25,7 +25,7 @@
 #include <vector>
 #include <utility>
 #include "pybind11/pybind11.h"
-#include "include/common/utils/convert_utils_py.h"
+#include "include/utils/convert_utils_py.h"
 #include "frontend/jit/pi/external.h"
 #include "frontend/jit/pi/graph_build/parameter_manager.h"
 #include "frontend/jit/pi/graph_capture/graph_build.h"
@@ -41,15 +41,15 @@
 #include "frontend/jit/pi/graph_guard/strategy.h"
 #include "frontend/jit/pi/graph_guard/shape_ctx.h"
 #include "frontend/jit/pi/capture_context.h"
-#include "frontend/jit/ps/executor/jit_executor_py.h"
+#include "include/frontend/jit/ps/executor/jit_executor_py.h"
 #include "frontend/jit/pi/python_adapter/py_frame.h"
-#include "runtime/pipeline/pipeline.h"
+#include "include/runtime/pipeline/pipeline.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
 #include "frontend/jit/pi/graph_capture/code_generator.h"
 #include "utils/convert_utils_base.h"
 #include "frontend/jit/pi/eval_frame_hook.h"
-#include "include/common/utils/tensor_py.h"
-#include "include/common/pynative/grad_state.h"
+#include "include/utils/tensor_py.h"
+#include "include/utils/pynative/grad_state.h"
 #include "tools/profiler/profiler.h"
 #include "frontend/jit/pi/utils/py_obj_registry.h"
 

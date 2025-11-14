@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#include "include/common/utils/comm_manager.h"
+#include "include/utils/comm_manager.h"
 #include "plugin/ascend/res_manager/hccl_adapter/hccl_adapter.h"
 #include "hccl/hcom.h"
 #include "utils/ms_context.h"
-#include "include/common/utils/parallel_context.h"
-#include "include/common/utils/utils.h"
-#include "include/backend/distributed/init.h"
+#include "include/utils/parallel_context.h"
+#include "include/utils/utils.h"
+#include "include/cluster/init.h"
 #include "mindspore/ops/op_def/ascend_op_name.h"
 
 namespace mindspore {
@@ -34,7 +34,7 @@ class AscendCommManager : public CommManager {
   bool CreateGroupSync(const string &group, const std::vector<unsigned int> &rank_id_list) const override {
     // For this method, its will be used only by auto parallel modules.
     GroupOptions config;
-    config.async = false;
+    config.async = true;
     return distributed::collective::CollectiveManager::instance()->CreateCommunicationGroup(group, rank_id_list,
                                                                                             config);
   }

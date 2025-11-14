@@ -26,12 +26,12 @@
 #include <Python.h>
 #include "pynative/utils/base.h"
 #include "pynative/utils/pynative_execute.h"
-#include "mindspore/ccsrc/pyboost/op_runner.h"
-#include "mindspore/ccsrc/pyboost/op_register.h"
+#include "mindspore/ccsrc/pynative/utils/pyboost/op_runner.h"
+#include "mindspore/ccsrc/pynative/utils/pyboost/op_register.h"
 #include "pynative/forward/pyboost/forward_task.h"
-#include "include/common/utils/tensor_py.h"
+#include "include/utils/tensor_py.h"
 #include "frontend/jit/ps/parse/data_converter.h"
-#include "include/common/visible.h"
+#include "include/utils/visible.h"
 
 namespace mindspore {
 namespace pynative {
@@ -60,7 +60,7 @@ struct Common {
                                                                   bool need_contiguous, bool requires_grad);
   static ValueNodePtr CreateValueNodeByValue(const ValuePtr &v, const abstract::AbstractBasePtr &abs = nullptr);
   static void SetOutputUsedInBpropGraph(const ValuePtr &value);
-  static ValuePtr CreateFakeValueWithoutDeviceAddress(const ValuePtr &value, bool is_force_create_fake = false);
+  static ValuePtr CreateFakeValueWithoutDeviceAddress(const ValuePtr &value);
   static void ClearDeviceAddress(const ValuePtr &value);
   static inline bool IsConstant(InputType grad_type) { return grad_type == InputType::kConstant; }
   static void SetGraphInputAndWeightsInfo(const FrontendOpRunInfoPtr &op_run_info, const FuncGraphPtr &func_graph);

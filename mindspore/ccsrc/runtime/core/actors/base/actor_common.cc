@@ -16,6 +16,12 @@
 
 #include "runtime/core/actors/base/actor_common.h"
 #include <memory>
+#include <map>
+#include <algorithm>
+#include <vector>
+#include <set>
+#include <string>
+#include <utility>
 #include <unordered_map>
 #include "ir/tensor_new.h"
 #include "mindspore/ops/op_def/framework_op_name.h"
@@ -24,18 +30,18 @@
 #include "include/runtime/hardware_abstract/kernel_base/device_tensor_store.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
-#include "include/common/utils/anfalgo.h"
-#include "include/backend/distributed/ps/ps_context.h"
+#include "include/utils/anfalgo.h"
+#include "include/cluster/topology/ps_context.h"
 #include "include/runtime/memory/mem_pool/mem_tracker.h"
 #include "include/runtime/utils/runtime_conf/runtime_conf.h"
-#include "runtime/core/graph_scheduler/base/parameter_store.h"
-#include "runtime/core/actors/base/kernel_async_launch_actor.h"
-#include "runtime/core/actors/dynamic_shape/kernel_async_infer_actor.h"
-#include "runtime/core/actors/dynamic_shape/kernel_async_resize_actor.h"
+#include "include/runtime/core/graph_scheduler/base/parameter_store.h"
+#include "include/runtime/core/actors/base/kernel_async_launch_actor.h"
+#include "include/runtime/core/actors/dynamic_shape/kernel_async_infer_actor.h"
+#include "include/runtime/core/actors/dynamic_shape/kernel_async_resize_actor.h"
 #include "runtime/core/actors/base/memory_manager_actor.h"
 #include "backend/common/device_address_utils.h"
-#include "runtime/hardware_abstract/device_context/device_context_manager.h"
-#include "runtime/core/graph_executor/pipeline/runtime_pipeline.h"
+#include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "include/runtime/core/graph_executor/pipeline/runtime_pipeline.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "utils/ms_exception.h"
 
@@ -494,8 +500,14 @@ bool SyncStreamOnDemandForDeviceAddress(const DeviceTensorPtr &dst_device_tensor
   return true;
 }
 
-bool CopyDataForParameter(const DeviceTensorPtr &dst_device_tensor, const DeviceAddressPtr &src_device_tensor,
-                          size_t stream_id, bool *has_h2d_copy) {
+bool CopyDataForParameter(const KernelTensorPtr &dst_kernel_tensor, Tensor *const src_tensor, size_t stream_id,
+                          bool *has_h2d_copy) {
+  MS_EXCEPTION_IF_NULL(dst_kernel_tensor);
+  MS_EXCEPTION_IF_NULL(src_tensor);
+  const auto &dst_device_tensor = dst_kernel_tensor->device_address();
+  const auto &src_device_tensor = src_tensor->device_address();
+  MS_EXCEPTION_IF_NULL(dst_device_tensor);
+  MS_EXCEPTION_IF_NULL(src_device_tensor);
   // judge copy operation only for capture graph.
   if (has_h2d_copy != nullptr) {
     *has_h2d_copy = true;
@@ -511,7 +523,7 @@ bool CopyDataForParameter(const DeviceTensorPtr &dst_device_tensor, const Device
       MS_LOG(ERROR) << "Failed to sync all stream.";
       return false;
     }
-    return SyncCopy(dst_device_tensor, src_device_tensor, stream_id);
+    return SyncCopy(dst_kernel_tensor.get(), src_tensor, stream_id);
   }
   // H2D use async copy.
   if (stream_id == SIZE_MAX) {
@@ -519,7 +531,7 @@ bool CopyDataForParameter(const DeviceTensorPtr &dst_device_tensor, const Device
   }
   MS_LOG(DEBUG) << "Async copy from device tensor:" << src_device_tensor << " to:" << dst_device_tensor
                 << " by stream id:" << stream_id;
-  auto ret = AsyncCopy(dst_device_tensor, src_device_tensor, stream_id, false);
+  auto ret = AsyncCopy(dst_kernel_tensor.get(), src_tensor, stream_id, false);
   static bool sync_copy_input = runtime::IsEnableRuntimeConfig(runtime::kRuntimeSyncCopyInput);
   if (sync_copy_input) {
     if (!SyncAllStreamForDeviceAddress(dst_device_tensor, src_device_tensor, static_cast<uint32_t>(stream_id), false)) {
@@ -739,18 +751,18 @@ void MemoryTraceManager::AddKernelMemoryTraceBlock(const KernelMemoryTraceBlockP
   (*kernel_memory_trace_blocks_)[device_context].emplace_back(block);
 }
 
-const std::shared_ptr<std::map<const DeviceContext *, std::vector<MemoryTraceBlockPtr>>>
-  &MemoryTraceManager::GetMergeBlocks() {
+const std::shared_ptr<std::map<const DeviceContext *, std::vector<MemoryTraceBlockPtr>>> &
+MemoryTraceManager::GetMergeBlocks() {
   return merged_memory_trace_blocks_;
 }
 
-const std::shared_ptr<mindspore::HashMap<CNodePtr, std::vector<KernelMemoryTraceBlockPtr>>>
-  &MemoryTraceManager::GetAllKernelBlocksnfo() {
+const std::shared_ptr<mindspore::HashMap<CNodePtr, std::vector<KernelMemoryTraceBlockPtr>>> &
+MemoryTraceManager::GetAllKernelBlocksnfo() {
   return kernel_to_block_;
 }
 
-const std::shared_ptr<HashMap<kernel::KernelTensor *, KernelMemoryTraceBlockPtr>>
-  &MemoryTraceManager::GetKernelTensorToMemBlocksInfo() const {
+const std::shared_ptr<HashMap<kernel::KernelTensor *, KernelMemoryTraceBlockPtr>> &
+MemoryTraceManager::GetKernelTensorToMemBlocksInfo() const {
   return kernel_tensor_to_kernel_mem_blocks_;
 }
 
@@ -1074,20 +1086,34 @@ void AllocMemAndCopyForParameter(size_t outer_index, size_t inner_index, tensor:
 
   auto tensor_size = tensor->DataNBytes();
   if (is_first_user) {
-    if (tensor_size > 0 && !CopyDataForParameter(device_tensor, tensor->device_address(), stream_id, has_h2d_copy)) {
+    if (tensor_size > 0 && !CopyDataForParameter(kernel_tensor, tensor, stream_id, has_h2d_copy)) {
       MS_LOG(EXCEPTION) << "Fetch parameter async host to device failed.";
     }
   } else if (graph_parameter_store->GetAsyncMemcpyFun(outer_index, inner_index) == nullptr) {
     graph_parameter_store->SetAsyncMemcpyFun(
-      outer_index, inner_index, [tensor_size, device_tensor, tensor, has_h2d_copy](size_t stream_id) {
-        if (tensor_size > 0 &&
-            !CopyDataForParameter(device_tensor, tensor->device_address(), stream_id, has_h2d_copy)) {
+      outer_index, inner_index, [tensor_size, kernel_tensor, tensor, has_h2d_copy](size_t stream_id) {
+        if (tensor_size > 0 && !CopyDataForParameter(kernel_tensor, tensor, stream_id, has_h2d_copy)) {
           MS_LOG(EXCEPTION) << "Fetch parameter async host to device failed.";
         }
       });
   }
 
   graph_parameter_store->InsertDeviceTensorIntoCallback(tensor->device_address());
+}
+
+bool IsRefOutputInTuple(const AnfNodePtr &node, size_t index) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (node->abstract() == nullptr || !node->abstract()->isa<abstract::AbstractSequence>()) {
+    return false;
+  }
+  const auto &seq_abs = node->abstract()->cast<abstract::AbstractSequencePtr>();
+  MS_EXCEPTION_IF_NULL(seq_abs);
+  if (seq_abs->dynamic_len() || index >= seq_abs->size()) {
+    return false;
+  }
+  const auto &sub_abs = seq_abs->elements()[index];
+  MS_EXCEPTION_IF_NULL(sub_abs);
+  return sub_abs->isa<abstract::AbstractRefTensor>();
 }
 
 void PrepareParameterWithCopy(const std::pair<KernelWithIndex, size_t> &parameter_index, Tensor *tensor,
@@ -1133,10 +1159,13 @@ void PrepareParameterWithCopy(const std::pair<KernelWithIndex, size_t> &paramete
   MS_EXCEPTION_IF_NULL(front_node.first);
   AllocMemAndCopyForParameter(outer_index, inner_index, tensor, from_aid, front_node.first, is_first_user, stream_id,
                               has_h2d_copy);
-  if ((graph_parameter_store->GetPositionWeight(outer_index) || common::AnfAlgo::HasAbstractRef(front_node.first))) {
+  if (graph_parameter_store->GetPositionWeight(outer_index) || common::AnfAlgo::HasAbstractRef(front_node.first) ||
+      IsRefOutputInTuple(front_node.first, inner_index)) {
     tensor->set_device_address(device_tensor);
     kernel_tensor->set_new_ref_count(SIZE_MAX);
-    MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS) << "Set new ref count to max for device address:" << device_tensor;
+    MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS) << "Set new ref count to max for device address:" << device_tensor
+                                                 << " parameter:" << front_node.first->DebugString()
+                                                 << " outer index:" << outer_index << " inner index:" << inner_index;
   }
   graph_parameter_store->SetDeviceTensorPrepared(outer_index, inner_index, true);
 }

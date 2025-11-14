@@ -14,14 +14,14 @@
  * limitations under the License.
  */
 
-#include "include/backend/debug/common/csv_writer.h"
-
+#include "tools/data_dump/common/csv_writer.h"
+#include <string>
 #include <memory>
 #include <map>
 #include "utils/system/env.h"
 #include "utils/system/file_system.h"
 #include "utils/file_utils.h"
-#include "include/common/debug/common.h"
+#include "include/utils/common.h"
 
 namespace mindspore {
 

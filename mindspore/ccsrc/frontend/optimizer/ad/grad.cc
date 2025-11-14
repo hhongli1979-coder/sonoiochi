@@ -35,7 +35,8 @@
 #include "ir/func_graph_cloner.h"
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
-#include "include/common/utils/parallel_context.h"
+#include "include/utils/parallel_context.h"
+#include "include/frontend/jit/ps/action_interface.h"
 #include "ir/func_graph_flag.h"
 
 namespace mindspore {

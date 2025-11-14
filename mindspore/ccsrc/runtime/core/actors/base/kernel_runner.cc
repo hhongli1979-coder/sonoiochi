@@ -22,23 +22,23 @@
 #include <limits>
 
 #include "ir/dtype/tensor_type.h"
-#include "runtime/core/graph_executor/pipeline/runtime_pipeline.h"
+#include "include/runtime/core/graph_executor/pipeline/runtime_pipeline.h"
 #include "runtime/core/actors/base/memory_manager_actor.h"
 #include "runtime/core/actors/base/output_actor.h"
 #include "runtime/core/actors/base/recorder_actor.h"
 #include "runtime/core/actors/base/debug_actor.h"
 #include "include/backend/debug/execute_order_tracker/kernel_cache.h"
 #include "runtime/core/graph_executor/kernel_capture/graph_capture_manager.h"
-#include "runtime/hardware_abstract/stream/multi_stream_controller.h"
+#include "include/runtime/hardware_abstract/stream/multi_stream_controller.h"
 #include "async/async.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_exception.h"
 #include "include/runtime/memory/mem_pool/mem_tracker.h"
 #include "include/backend/debug/execute_order_tracker/execute_order_tracker.h"
-#include "include/backend/distributed/collective/collective_manager.h"
+#include "include/cluster/topology/collective_manager.h"
 #include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "backend/common/pass_manager/dynamic_shape_helper.h"
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/framework_utils.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/framework_utils.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "utils/compile_config.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
@@ -1065,7 +1065,7 @@ void KernelRunner::CopyInputDeviceTensor(KernelTensorPtr kernel_tensor, size_t i
                << " to device address:" << new_kernel_tensor->ToString();
   // Copy from the real parameter to formal parameter and insert the device tensor copy store.
   if (!SyncAllStreamForDeviceAddress(new_device_tensor, device_tensor) ||
-      !SyncCopy(new_device_tensor, device_tensor, kDefaultStreamIndex)) {
+      !SyncCopy(new_kernel_tensor.get(), kernel_tensor.get(), kDefaultStreamIndex)) {
     std::string error_info = "Copy device tensor failed: " + GetAID().Name();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, error_info);
   }
@@ -1862,7 +1862,7 @@ void KernelRunner::RefreshDeviceTensorCopyStore(OpContext<KernelTensor> *const c
 
       if (!SyncAllStreamForDeviceAddress(new_kernel_tensor->device_address(), input_kernel_tensor->device_address(),
                                          kDefaultStreamIndex, false) ||
-          !SyncCopy(new_kernel_tensor->device_address(), input_kernel_tensor->device_address(), kDefaultStreamIndex)) {
+          !SyncCopy(new_kernel_tensor, input_kernel_tensor.get(), kDefaultStreamIndex)) {
         std::string error_info = "Copy input device tensor failed: " + GetAID().Name();
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, error_info);
       }
@@ -1893,7 +1893,7 @@ void KernelRunner::RefreshDeviceTensorCopyStore(OpContext<KernelTensor> *const c
 
       if (!SyncAllStreamForDeviceAddress(new_kernel_tensor->device_address(), output_kernel_tensor->device_address(),
                                          kDefaultStreamIndex, false) ||
-          !SyncCopy(new_kernel_tensor->device_address(), output_kernel_tensor->device_address(), kDefaultStreamIndex)) {
+          !SyncCopy(new_kernel_tensor, output_kernel_tensor.get(), kDefaultStreamIndex)) {
         std::string error_info = "Copy output device tensor failed: " + GetAID().Name();
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, error_info);
       }

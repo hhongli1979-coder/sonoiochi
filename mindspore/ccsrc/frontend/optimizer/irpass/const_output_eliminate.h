@@ -21,11 +21,11 @@
 #include <vector>
 #include "ir/anf.h"
 #include "ir/tensor_new.h"
-#include "frontend/optimizer/optimizer.h"
+#include "include/frontend/optimizer/optimizer.h"
 #include "frontend/optimizer/anf_visitor.h"
 #include "frontend/optimizer/irpass.h"
 #include "mindspore/ops/op_def/array_ops.h"
-#include "include/common/utils/anfalgo.h"
+#include "include/utils/anfalgo.h"
 #include "utils/ordered_map.h"
 
 namespace mindspore::opt::irpass {

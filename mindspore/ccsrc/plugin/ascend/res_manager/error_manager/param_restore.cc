@@ -21,10 +21,10 @@
 #include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
 #include "plugin/ascend/res_manager/collective/ascend_collective_comm_lib.h"
 #include "plugin/ascend/res_manager/hccl_adapter/hccl_adapter.h"
-#include "include/common/utils/utils.h"
+#include "include/utils/utils.h"
 #include "plugin/ascend/res_manager/symbol_interface/acl_rt_symbol.h"
 #include "plugin/ascend/res_manager/symbol_interface/symbol_utils.h"
-#include "include/backend/distributed/collective/collective_manager.h"
+#include "include/cluster/topology/collective_manager.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
@@ -100,7 +100,7 @@ void ParamReplication::Init() {
   stream_ = AscendStreamMng::GetInstance().GetStream(stream_id_);
   MS_EXCEPTION_IF_NULL(stream_);
   MS_LOG(INFO) << "Use stream " << stream_id_ << " for parameter replication.";
-  comm_ = AscendCollectiveCommLib::GetInstance().HcclCommunicator(kHcclWorldGroup);
+  comm_ = AscendCollectiveCommLib::GetInstance().GetHcomByGroup(kHcclWorldGroup);
   MS_EXCEPTION_IF_NULL(comm_);
   rank_id_ = static_cast<int>(distributed::collective::CollectiveManager::instance()->GetRankId(kHcclWorldGroup));
 }

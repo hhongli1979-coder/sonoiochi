@@ -13,31 +13,34 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "include/backend/debug/data_dump/dump_utils.h"
+#include "tools/data_dump/dump_utils.h"
 #include <dirent.h>
 #ifdef ENABLE_DEBUGGER
 #include <sys/stat.h>
 #endif
 #include <map>
 #include <vector>
+#include <string>
 #include <stack>
 #include <queue>
+#include <memory>
 #include <algorithm>
+#include <functional>
 
 #include "mindspore/core/include/ir/tensor_new.h"
 #include "utils/ms_context.h"
-#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "tools/data_dump/dump_json_parser.h"
 #ifdef ENABLE_DEBUGGER
-#include "include/backend/debug/debugger/debugger.h"
-#include "include/backend/debug/tensor_data.h"
+#include "tools/data_dump/debugger/debugger.h"
+#include "tools/tensor_data.h"
 #endif
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
-#include "include/common/utils/utils.h"
-#include "include/common/debug/common.h"
+#include "include/utils/anfalgo.h"
+#include "include/utils/utils.h"
+#include "include/utils/common.h"
 #include "include/runtime/hardware_abstract/kernel_base/device_tensor_store.h"
-#include "runtime/hardware_abstract/device_context/device_context.h"
-#include "runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "include/runtime/hardware_abstract/device_context/device_context.h"
+#include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "utils/file_utils.h"
 #include "runtime/hardware_abstract/utils.h"
 
@@ -141,8 +144,8 @@ void GetDumpIntShape(const AnfNodePtr &node, size_t index, NotNull<ShapeVector *
   }
 }
 
-const DeviceTensorPtr GetParameterInfo(const AnfNodePtr &node, NotNull<ShapeVector *> const int_shapes,
-                                       NotNull<TypeId *> const host_type, NotNull<TypeId *> const device_type) {
+const kernel::KernelTensorPtr GetParameterInfo(const AnfNodePtr &node, NotNull<ShapeVector *> const int_shapes,
+                                               NotNull<TypeId *> const host_type, NotNull<TypeId *> const device_type) {
   const auto &kernel_tensors = DeviceTensorStore::GetInstance().Fetch(node.get());
   if (kernel_tensors.size() < 1) {
     return nullptr;
@@ -157,38 +160,109 @@ const DeviceTensorPtr GetParameterInfo(const AnfNodePtr &node, NotNull<ShapeVect
   GetDumpIntShape(ref_node, kParameterOutputIndex, int_shapes, trans_flag);
   *host_type = common::AnfAlgo::GetOutputInferDataType(ref_node, kParameterOutputIndex);
   *device_type = AnfAlgo::GetOutputDeviceDataType(ref_node, kParameterOutputIndex);
-  return device_addr;
+  return kernel_tensors[0];
 }
 
-void HostDumpMemToFile(const device::DeviceAddress &addr, const std::string &filepath, const ShapeVector &host_shape,
-                       TypeId host_type) {
+bool CPUDumpMemToFile(const device::DeviceAddress &addr, const std::string &filepath, const std::string &,
+                      const ShapeVector &host_shape, TypeId host_type, bool) {
   bool ret = false;
   if (filepath.empty()) {
     MS_LOG(ERROR) << "Dump file path is null!";
-    return;
+    return ret;
   }
   std::string path = filepath + '.' + addr.format() + "." + TypeIdToString(host_type);
   MS_LOG(DEBUG) << "E2E Dump path is " << path;
   if (addr.GetSize() == 0) {
     MS_VLOG(VL_DUMP) << "Data size is 0 for file: " << path << ", no need to dump.";
-    return;
+    return true;
   }
   if (addr.GetPtr() == nullptr) {
     MS_VLOG(VL_DUMP) << "Data is nullptr for file: " << path << ", skip it.";
-    return;
+    return true;
   }
   ret = DumpJsonParser::DumpToFile(path, addr.GetPtr(), addr.GetSize(), host_shape, host_type);
   if (!ret) {
-    MS_LOG(ERROR) << "Host Dump To File Failed: path:" << filepath << ".!";
-    return;
+    MS_LOG(ERROR) << "Dump to file failed";
+  }
+  return ret;
+}
+
+bool AscendDumpMemToFile(const device::DeviceAddress &addr, const std::string &filepath, const std::string &host_fmt,
+                         const ShapeVector &host_shape, TypeId host_type, bool trans_flag) {
+  bool ret = false;
+  if (filepath.empty()) {
+    MS_LOG(ERROR) << "Dump file path is null!";
+    return ret;
+  }
+  if (addr.GetSize() == 0) {
+    MS_VLOG(VL_DUMP) << "the operator in filepath: " << filepath << ", size == 0";
+    return true;
+  }
+  if (addr.GetPtr() == nullptr) {
+    MS_VLOG(VL_DUMP) << "Data is nullptr for file: " << filepath << ", skip it.";
+    return true;
+  }
+  device::DeviceContextKey host_key = {addr.GetDeviceType(), addr.device_id()};
+  device::DeviceContext *host_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
+  MS_EXCEPTION_IF_NULL(host_context);
+  MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
+  host_context->device_res_manager_->SyncAllStreams();
+  if (trans_flag) {
+    std::string path = filepath + '.' + host_fmt;
+    MS_VLOG(VL_DUMP) << "E2E Dump path is " << path;
+    if (host_type > TypeId::kNumberTypeEnd || host_type < TypeId::kNumberTypeBegin ||
+        host_type == kNumberTypeComplex64) {
+      MS_VLOG(VL_DUMP) << "Cannot create tensor with type: " << TypeIdLabel(host_type);
+      return false;
+    }
+    mindspore::tensor::TensorPtr out_tensor = tensor::from_spec(host_type, host_shape, device::DeviceType::kCPU);
+    MS_EXCEPTION_IF_NULL(out_tensor);
+    size_t host_size = LongToSize(out_tensor->DataNBytes());
+    auto clone_device_address = host_context->device_res_manager_->CreateDeviceAddress(
+      addr.GetMutablePtr(), addr.GetSize(), addr.GetShapeVector(), kernel::GetFormatFromStrToEnum(addr.format()),
+      addr.type_id(), device::GetDeviceNameByType(addr.GetDeviceType()), addr.stream_id());
+    MS_EXCEPTION_IF_NULL(out_tensor->device_address());
+    // No need add device address info for same device address.
+    ret = SyncCopy(out_tensor->device_address(), clone_device_address, addr.stream_id());
+    if (!ret) {
+      MS_LOG(ERROR) << "Copy device mem to host failed";
+      return ret;
+    }
+    ret = DumpJsonParser::DumpToFile(path, out_tensor->data_c(), host_size, host_shape, host_type);
+  } else {
+    auto host_tmp = std::vector<uint8_t>(addr.GetSize());
+    host_context->device_res_manager_->Copy(host_tmp.data(), addr.GetMutablePtr(), addr.GetSize(),
+                                            device::CopyType::kD2H, addr.stream_id());
+    std::string path = filepath + '.' + addr.format();
+    MS_VLOG(VL_DUMP) << "E2E Dump path is " << path;
+    ret = DumpJsonParser::DumpToFile(path, host_tmp.data(), addr.GetSize(), host_shape, addr.type_id());
+  }
+  return ret;
+}
+
+void DumpMemToFile(const std::string &file_path, const device::DeviceAddress &addr, const ShapeVector &int_shapes,
+                   const TypeId &type, bool trans_flag) {
+  auto format = kOpFormat_DEFAULT;
+  bool ret = false;
+  if (addr.GetDeviceType() == device::DeviceType::kCPU) {
+    ret = CPUDumpMemToFile(addr, file_path, format, int_shapes, type, trans_flag);
+  } else if (addr.GetDeviceType() == device::DeviceType::kAscend) {
+    ret = AscendDumpMemToFile(addr, file_path, format, int_shapes, type, trans_flag);
+  }
+  if (!ret) {
+    MS_LOG(ERROR) << "DumpMemToFile Failed: flag:" << trans_flag << ", path:" << file_path << ", host_format:" << format
+                  << ".!";
   }
 }
 
 #ifdef ENABLE_DEBUGGER
-mindspore::tensor::TensorPtr LoadDeviceAddressToHost(const device::DeviceAddress &addr, const std::string &tensor_name,
-                                                     const ShapeVector &host_shape, TypeId host_type, bool trans_flag,
-                                                     bool async_copy) {
-  device::DeviceContextKey host_key = {addr.GetDeviceType(), addr.device_id()};
+mindspore::tensor::TensorPtr LoadDeviceAddressToHost(kernel::KernelTensor *const kernel_tensor,
+                                                     const std::string &tensor_name, const ShapeVector &host_shape,
+                                                     TypeId host_type, bool trans_flag, bool async_copy) {
+  MS_EXCEPTION_IF_NULL(kernel_tensor);
+  MS_EXCEPTION_IF_NULL(kernel_tensor->device_address());
+  const auto &addr = *(kernel_tensor->device_address());
+  device::DeviceContextKey host_key = {kernel_tensor->GetDeviceType(), kernel_tensor->device_id()};
   device::DeviceContext *host_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
   MS_EXCEPTION_IF_NULL(host_context);
   MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
@@ -214,21 +288,9 @@ mindspore::tensor::TensorPtr LoadDeviceAddressToHost(const device::DeviceAddress
   if (async_copy) {
     if (trans_flag) {
       MS_EXCEPTION_IF_NULL(out_tensor->device_address());
-      const auto &host_device_address = dynamic_cast<device::DeviceAddress *>(out_tensor->device_address().get());
-      MS_EXCEPTION_IF_NULL(host_device_address);
-      const auto &clone_dst_device_address = host_device_address->CloneDeviceAddress();
-      MS_EXCEPTION_IF_NULL(clone_dst_device_address);
-      clone_dst_device_address->set_ptr(host_device_address->GetMutablePtr());
-      clone_dst_device_address->SetSize(host_size);
-      clone_dst_device_address->SetShapeVector(corrected_host_shape);
-      auto clone_src_device_address = host_context->device_res_manager_->CreateDeviceAddress(
-        addr.GetMutablePtr(), addr.GetSize(), addr.GetShapeVector(), kernel::GetFormatFromStrToEnum(addr.format()),
-        addr.type_id(), device::GetDeviceNameByType(addr.GetDeviceType()), addr.stream_id());
-      MS_EXCEPTION_IF_NULL(clone_src_device_address);
-      MS_LOG(DEBUG) << "src device address:" << addr.ToString() << " clone:" << clone_src_device_address->ToString()
-                    << "dst device address shape:" << corrected_host_shape << " size:" << host_size
-                    << " type:" << host_type << " clone:" << clone_dst_device_address->ToString();
-      ret_sync = SyncCopy(clone_dst_device_address, clone_src_device_address, addr.stream_id());
+      MS_LOG(DEBUG) << "src kernel tensor:" << kernel_tensor->ToString()
+                    << "dst device address:" << out_tensor->device_address()->ToString();
+      ret_sync = SyncCopy(out_tensor, kernel_tensor, addr.stream_id());
     } else {
       ret_sync = host_context->device_res_manager_->Copy(out_tensor->data_c(), addr.GetMutablePtr(), host_size,
                                                          device::CopyType::kD2H, addr.stream_id());
@@ -252,15 +314,62 @@ mindspore::tensor::TensorPtr LoadDeviceAddressToHost(const device::DeviceAddress
   return out_tensor;
 }
 
-bool LoadMemToHost(const device::DeviceAddress &addr, const std::string &tensor_name, const std::string &host_fmt,
-                   const ShapeVector &host_shape, TypeId host_type, size_t slot, bool keep_prev, uint32_t root_graph_id,
-                   bool force_update, bool trans_flag, bool async_copy) {
+mindspore::tensor::TensorPtr ExtractContiguousTensor(const tensor::TensorPtr &ori_tensor, const ShapeVector &host_shape,
+                                                     TypeId host_type, size_t storage_offset,
+                                                     std::vector<int64_t> host_strides) {
+  MS_EXCEPTION_IF_NULL(ori_tensor);
+  if (host_shape.size() != host_strides.size()) {
+    MS_LOG(ERROR) << "host_shape and host_strides must have the same dimension, but got " << host_shape.size() << " vs "
+                  << host_strides.size();
+    return nullptr;
+  }
+  if (host_shape.size() == 0) {
+    MS_LOG(ERROR) << "host_shape is empty (dimension 0)";
+    return nullptr;
+  }
+  int64_t dimension = static_cast<int64_t>(host_shape.size());
+  mindspore::tensor::TensorPtr out_tensor = tensor::from_spec(host_type, host_shape, device::DeviceType::kCPU);
+  MS_EXCEPTION_IF_NULL(out_tensor->device_address());
+  MS_EXCEPTION_IF_NULL(ori_tensor->device_address());
+  const char *src_data_ptr = static_cast<char *>(ori_tensor->data_c());
+  char *dst_data_ptr = static_cast<char *>(out_tensor->data_c());
+  auto element_size = ori_tensor->DataItemSize();
+  size_t element_nums = SizeOf(host_shape);
+  int64_t max_element_offset = static_cast<int64_t>(SizeOf(ori_tensor->shape()));
+  std::vector<int64_t> indices(host_shape.size(), 0);
+  for (size_t idx = 0; idx < element_nums; ++idx) {
+    int64_t current_offset = static_cast<int64_t>(storage_offset);
+    for (size_t dim = 0; dim < host_shape.size(); ++dim) {
+      current_offset += indices[dim] * host_strides[dim];
+    }
+    if (current_offset >= max_element_offset) {
+      MS_LOG(ERROR) << "Offset out of bounds: current_offset(" << current_offset << ") >= max_element_offset("
+                    << max_element_offset << ")";
+      return nullptr;
+    }
+    memcpy_s(dst_data_ptr + idx * element_size, element_size, src_data_ptr + current_offset * element_size,
+             element_size);
+    for (int dim = dimension - 1; dim >= 0; --dim) {
+      indices[dim]++;
+      if (indices[dim] < host_shape[dim]) {
+        break;
+      }
+      indices[dim] = 0;
+    }
+  }
+  return out_tensor;
+}
+
+bool LoadMemToHost(kernel::KernelTensor *const kernel_tensor, const std::string &tensor_name,
+                   const std::string &host_fmt, const ShapeVector &host_shape, TypeId host_type, size_t slot,
+                   bool keep_prev, uint32_t root_graph_id, bool force_update, bool trans_flag, bool async_copy) {
+  MS_EXCEPTION_IF_NULL(kernel_tensor);
   bool ret = false;
-  if (addr.GetSize() == 0) {
+  if (kernel_tensor->GetSize() == 0) {
     MS_VLOG(VL_DUMP) << tensor_name << " size is 0, skip it.";
     return true;
   }
-  if (addr.GetPtr() == nullptr) {
+  if (kernel_tensor->device_ptr() == nullptr) {
     MS_VLOG(VL_DUMP) << tensor_name << " device address ptr is null, skip it.";
     return true;
   }
@@ -274,7 +383,22 @@ bool LoadMemToHost(const device::DeviceAddress &addr, const std::string &tensor_
     MS_VLOG(VL_DUMP) << "Cannot create tensor with type: " << TypeIdLabel(host_type);
     return false;
   }
-  auto out_tensor = LoadDeviceAddressToHost(addr, tensor_name, host_shape, host_type, trans_flag, async_copy);
+  // For non-contiguous cases, dump the original tensor.
+  auto correct_shape = host_shape;
+  auto tensor_storage_info = kernel_tensor->tensor_storage_info();
+  if (tensor_storage_info != nullptr) {
+    MS_VLOG(VL_DUMP) << "Get dump value from non-contiguous Kernel Tensor:" << tensor_name;
+    correct_shape = tensor_storage_info->ori_shape;
+  }
+  auto out_tensor =
+    LoadDeviceAddressToHost(kernel_tensor, tensor_name, correct_shape, host_type, trans_flag, async_copy);
+  // Convert to contiguous on host side.
+  if (tensor_storage_info != nullptr) {
+    MS_VLOG(VL_DUMP) << "Convert the non-contiguous Kernel Tensor:" << tensor_name << " to contiguous";
+    out_tensor = ExtractContiguousTensor(out_tensor, host_shape, host_type, tensor_storage_info->storage_offset,
+                                         tensor_storage_info->strides);
+  }
+
   if (!out_tensor) {
     MS_LOG(ERROR) << tensor_name << " load mem to host failed.";
     return false;
@@ -283,7 +407,7 @@ bool LoadMemToHost(const device::DeviceAddress &addr, const std::string &tensor_
     MS_VLOG(VL_DUMP) << tensor_name << " datasize is 0, skip it.";
     return true;
   }
-  std::string tensor_format = trans_flag ? host_fmt : addr.format();
+  std::string tensor_format = trans_flag ? host_fmt : kernel::GetFormatFromEnumToStr(kernel_tensor->format());
   size_t host_size = LongToSize(out_tensor->DataNBytes());
   if (host_type == kNumberTypeInt4) {
     const int int4_nums_per_byte = 2;
