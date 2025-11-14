@@ -732,11 +732,27 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
                                     profiler::GetClockSyscnt(), 1);
     // Generate 'KernelMod' for all kernels and set 'KernelMod' into kernel,
     // 'KernelMod' is real executive object of kernel.
+    start_time = profiler::GetClockSyscnt();
+    PROF_START(CreateKernel);
     graph->SetExecOrderByDefault();
+    device_context->GetKernelExecutor()->CreateKernel(graph->execution_order());
+    PROF_END(CreateKernel);
+    (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCreateKernel, start_time,
+                                    profiler::GetClockSyscnt(), 1);
 
+    // Kernels that are not supported by other device can be backed off and rebuilt on the CPU.
+#ifdef WITH_BACKEND
+    if (!graph->is_from_single_op()) {
+      auto cpu_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+        {device::DeviceType::kCPU, device_context->device_context_key().device_id_});
+      MS_EXCEPTION_IF_NULL(cpu_device_context);
+      cpu_device_context->GetKernelExecutor()->RebuildKernelSelectBackoffOp(graph->execution_order());
+    }
+#endif
     SetRefInfoForKernelGraph(graph);
     // Read the output and input ref map and set to the kernel graph.
     AnfAlgo::AddOutInRefToGraph(graph);
+
     // Optimize the nop node.
     OptimizeNopNode(graph.get());
 #ifdef ENABLE_DUMP_IR
@@ -764,23 +780,6 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   PROF_START(PreprocessBeforeRun);
   device_context->GetKernelExecutor()->PreprocessBeforeRun(graph);
   PROF_END(PreprocessBeforeRun);
-
-  uint64_t start_time = profiler::GetClockSyscnt();
-  PROF_START(CreateKernel);
-  device_context->GetKernelExecutor()->CreateKernel(graph->execution_order());
-  PROF_END(CreateKernel);
-  (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCreateKernel, start_time,
-                                  profiler::GetClockSyscnt(), 1);
-  // Kernels that are not supported by other device can be backed off and rebuilt on the CPU.
-#ifdef WITH_BACKEND
-  if (!graph->is_from_single_op()) {
-    auto cpu_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {device::DeviceType::kCPU, device_context->device_context_key().device_id_});
-    MS_EXCEPTION_IF_NULL(cpu_device_context);
-    cpu_device_context->GetKernelExecutor()->RebuildKernelSelectBackoffOp(graph->execution_order());
-  }
-#endif
-
   graph->UpdateInternalParameter();
   // Set device target for parameter affinity.
   AnfAlgo::SetParameterDeviceTarget(graph);
@@ -813,6 +812,7 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
     debugger->LoadGraphs(graph);
   }
 #endif
+
   graph->EnableRuntimeCache();
   return graph->graph_id();
 }
