@@ -22,6 +22,7 @@ import gc
 import mindspore as ms
 from mindspore import Tensor, context
 import mindspore.multiprocessing as mp
+from tests.mark_utils import arg_mark
 
 
 HAS_SHM_FILES = os.path.isdir("/dev/shm")
