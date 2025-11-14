@@ -1175,6 +1175,16 @@ namespace {
 void CreateEventKernelMod(const KernelGraphPtr &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto nodes = kernel_graph->execution_order();
+  for (auto &node : nodes) {
+    MS_EXCEPTION_IF_NULL(node);
+    if (!IsOneOfPrimitiveCNode(node, {prim::kPrimStreamSend, prim::kPrimStreamRecv, prim::kPrimResLimit})) {
+      continue;
+    }
+    device::ascend::GenerateKernelBuildInfo(node, RT_KERNEL);
+    auto kernel_mod_ptr = kernel::RtOpBuild(node);
+    MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
+    AnfAlgo::SetKernelMod(kernel_mod_ptr, node.get());
+  }
   for (auto &kernel : nodes) {
     MS_EXCEPTION_IF_NULL(kernel);
     if (AnfAlgo::IsKernelSelectBackoffOp(kernel)) {
