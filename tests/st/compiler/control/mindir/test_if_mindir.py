@@ -158,14 +158,15 @@ def test_load_mindir_and_run():
     assert np.allclose(outputs0.asnumpy(), outputs_after_load.asnumpy())
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level0', card_mark='onecard',
+          essential_mark='essential')
 def test_single_if():
     """
     Feature: Control flow
     Description: Test control flow in graph mode.
     Expectation: No exception.
     """
+
     context.set_context(mode=context.GRAPH_MODE)
     network = SingleIfNet()
 
@@ -180,6 +181,8 @@ def test_single_if():
 
     graph = load(mindir_name)
     loaded_net = nn.GraphCell(graph)
+    x = Tensor(np.array([1]).astype(np.float32))
+    y = Tensor(np.array([2]).astype(np.float32))
     outputs_after_load = loaded_net(x, y)
     assert origin_out == outputs_after_load
 
