@@ -148,10 +148,8 @@ def test_ipc_share_memory_single_put_and_get(mode):
         print('target_tensor:', target_tensor)
         print('res:', res)
         assert np.allclose(x, target_tensor, rtol=1e-5, equal_nan=True)
-        
         print('p is_alive:', p.is_alive())
         assert not p.is_alive()
-
 
     with leak_checker() as lc:
         do_test()
@@ -287,7 +285,7 @@ def test_ipc_tensor_is_shared(mode):
     """
     Feature: check whether tensor is in the shared memory.
     Description: check whether tensor is in the shared memory.
-    Expectation: return true when tensor is in the shared memroy, otherwise return false.
+    Expectation: return true when tensor is in the shared memory, otherwise return false.
     """
     ms.context.set_context(mode=mode)
     ctx = mp.get_context('spawn')

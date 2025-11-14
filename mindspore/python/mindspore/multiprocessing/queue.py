@@ -27,13 +27,13 @@ class ConnectionWrapper:
         self.connection = connection
 
     def send(self, obj):
-        buffer = io.BytesIO()
-        ForkingPickler(buffer, pickle.HIGHEST_PROTOCOL).dump(obj)
-        self.send_bytes(buffer.getvalue())
+        bytes_buffer = io.BytesIO()
+        ForkingPickler(bytes_buffer, pickle.HIGHEST_PROTOCOL).dump(obj)
+        self.send_bytes(bytes_buffer.getvalue())
 
     def recv(self):
-        buffer = self.recv_bytes()
-        return pickle.loads(buffer)
+        bufbytes_bufferfer = self.recv_bytes()
+        return pickle.loads(bytes_buffer)
 
     def __getattr__(self, name):
         if "connection" in self.__dict__:
@@ -44,7 +44,7 @@ class ConnectionWrapper:
 class Queue(multiprocessing.queues.Queue):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self._reader: ConnectionWrapper = ConnectionWrapper(self._reader)
-        self._writer: ConnectionWrapper = ConnectionWrapper(self._writer)
+        self._reader = ConnectionWrapper(self._reader)
+        self._writer = ConnectionWrapper(self._writer)
         self._send = self._writer.send
         self._recv = self._reader.recv
