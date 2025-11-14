@@ -20,8 +20,8 @@ import multiprocessing.queues
 from multiprocessing.reduction import ForkingPickler
 
 
-class ConnectionWrapper:
-    """use ForkingPickler to serialize object."""
+class IpcConnectionWrapper:
+    """use ForkingPickler to serialize and deserialize object."""
 
     def __init__(self, connection):
         self.connection = connection
@@ -32,7 +32,7 @@ class ConnectionWrapper:
         self.send_bytes(bytes_buffer.getvalue())
 
     def recv(self):
-        bufbytes_bufferfer = self.recv_bytes()
+        bytes_buffer = self.recv_bytes()
         return pickle.loads(bytes_buffer)
 
     def __getattr__(self, name):
@@ -44,7 +44,7 @@ class ConnectionWrapper:
 class Queue(multiprocessing.queues.Queue):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self._reader = ConnectionWrapper(self._reader)
-        self._writer = ConnectionWrapper(self._writer)
+        self._reader: IpcConnectionWrapper = IpcConnectionWrapper(self._reader)
+        self._writer: IpcConnectionWrapper = IpcConnectionWrapper(self._writer)
         self._send = self._writer.send
         self._recv = self._reader.recv
