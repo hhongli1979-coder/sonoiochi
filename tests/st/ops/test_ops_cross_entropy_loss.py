@@ -92,12 +92,9 @@ def set_mode(mode):
         context.set_context(mode=context.PYNATIVE_MODE)
 
 
-@arg_mark(
-    plat_marks=["platform_ascend910b"],
+@arg_mark(plat_marks=["platform_ascend910b"],
     level_mark="level1",
-    card_mark="onecard",
-    essential_mark="essential",
-)
+    card_mark="onecard")
 @pytest.mark.parametrize("mode", ["KBK", "PYBOOST"])
 @pytest.mark.parametrize("reduction", ["none", "sum"])
 @pytest.mark.parametrize("dtype", [ms.float16, ms.bfloat16, ms.float32])
@@ -131,12 +128,9 @@ def cross_entropy_loss_func(logits, target, weight=None, reduction='none', ignor
     return cross_entropy_loss(logits, target, weight, reduction, ignore_index, label_smoothing)
 
 
-@arg_mark(
-    plat_marks=["platform_ascend910b"],
+@arg_mark(plat_marks=["platform_ascend910b"],
     level_mark="level1",
-    card_mark="onecard",
-    essential_mark="unessential",
-)
+    card_mark="onecard")
 def test_cross_entropy_loss_dynamic():
     """
     Feature: Ops

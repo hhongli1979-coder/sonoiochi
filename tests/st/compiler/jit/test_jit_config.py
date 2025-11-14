@@ -43,7 +43,7 @@ def get_jit_config_from_jit_grad_ir(para, save_graphs_path):
     return out_after
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 def test_jit_grad_with_ms_backend():
     """
     Feature: Test setting ms_backend to jit in pynative grad.
@@ -82,7 +82,7 @@ def test_jit_grad_with_ms_backend():
             shutil.rmtree(save_graphs_path)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 def test_multiple_jit_grad_with_ms_backend():
     """
     Feature: Test setting ms backend to multiple jit in pynative grad.
@@ -129,7 +129,7 @@ def test_multiple_jit_grad_with_ms_backend():
             shutil.rmtree(save_graphs_path)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 def test_multiple_jit_grad_with_different_backend():
     """
     Feature: Test setting different backend to multiple jit in pynative grad.
@@ -183,7 +183,7 @@ def test_multiple_jit_grad_with_different_backend():
 
 
 @pytest.mark.skip(reason="jit grad cannot set to ge mode right now.")
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 def test_set_ge_raise_error():
     """
     Feature: Set backend to ge, raise error if success.

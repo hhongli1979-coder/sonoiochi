@@ -43,7 +43,7 @@ def get_output(net, x, y, z, enable_graph_kernel=False):
     return output
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize("shape1, shape2", [((4096, 1024), (4096, 2048)), ((4000, 1000), (4000, 3000))])
 @pytest.mark.parametrize("dtype", [mstype.float16, mstype.bfloat16])
 def test_dvm_matmul_fusion(shape1, shape2, dtype):

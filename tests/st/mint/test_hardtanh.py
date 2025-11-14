@@ -51,7 +51,7 @@ def hardtanh_backward_func(x, min_val, max_val):
     return ms.ops.grad(hardtanh_forward_func, (0))(x, min_val, max_val, inplace=False)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_hardtanh_std(mode):
     """
@@ -81,7 +81,7 @@ def test_hardtanh_std(mode):
     np.testing.assert_allclose(inplace_x.asnumpy(), expect, rtol=1e-5, atol=1e-5)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_hardtanh_dynamic_shape():
     """
     Feature: dynamic shape forward, backward features.
@@ -104,7 +104,7 @@ def test_hardtanh_dynamic_shape():
                          'all_dim_zero': True})
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_hardtanh_bfloat16(mode):
     """

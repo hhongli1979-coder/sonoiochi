@@ -19,8 +19,7 @@ from tests.mark_utils import arg_mark
 
 @arg_mark(plat_marks=['platform_gpu', 'cpu_linux'],
           level_mark='level2',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_h2d_copy():
     """
     Feature: test_h2d_copy
@@ -38,8 +37,7 @@ def test_h2d_copy():
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'],
           level_mark='level2',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_h2d_copy_with_from_numpy():
     """
     Feature: test_h2d_copy_with_from_numpy.

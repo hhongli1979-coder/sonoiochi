@@ -19,7 +19,7 @@ from mindspore import ops, mint, Tensor, jit, context
 from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.st.common.random_generator import generate_numpy_ndarray_by_randn
 from tests.st.utils import test_utils
-
+from tests.mark_utils import arg_mark
 
 def generate_random_input(shape, dtype):
     x = generate_numpy_ndarray_by_randn(shape, dtype, 'x')
@@ -38,9 +38,10 @@ def logical_xor_backward_func(x, y):
     return ops.grad(logical_xor_forward_func, 0)(x, y)
 
 
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend_training
+# @pytest.mark.level1
+# @pytest.mark.env_onecard
+# @pytest.mark.platform_arm_ascend_training
+@arg_mark(plat_marks=["platform_arm_ascend_training"], level_mark="level1", card_mark="onecard")
 @pytest.mark.parametrize("mode", ['pynative', 'KBK', 'GE'])
 def test_logical_xor_forward(mode):
     """
@@ -70,9 +71,10 @@ def test_logical_xor_forward(mode):
     assert np.allclose(output2.asnumpy(), expect2)
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+# @pytest.mark.level1
+# @pytest.mark.platform_arm_ascend910b_training
+# @pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_ascend910b"], level_mark="level1", card_mark="onecard")
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_logical_xor_bfloat16(mode):
     """
@@ -86,10 +88,11 @@ def test_logical_xor_bfloat16(mode):
     assert np.allclose(output.float().asnumpy(), expect, 0.004, 0.004)
 
 
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
+# @pytest.mark.level1
+# @pytest.mark.env_onecard
+# @pytest.mark.platform_arm_ascend_training
+# @pytest.mark.platform_x86_ascend_training
+@arg_mark(plat_marks=["platform_x86_ascend_training", "platform_arm_ascend_training"], level_mark="level1", card_mark="onecard")
 def test_logical_xor_dynamic_shape():
     """
     Feature: Test logical_xor op.

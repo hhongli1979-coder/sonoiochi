@@ -22,7 +22,7 @@ import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor, context, ops
 from st_utils import custom_compare, gen_ms_tensor, run_expect_single
-
+from tests.mark_utils import arg_mark
 
 class NetMatmulWithSplit3(nn.Cell):
     """Matmul with split."""
@@ -154,13 +154,14 @@ def _test_matmul_qkv(m=0, k=0, n0=0, n1=0, n2=0, mstype=ms.float16, is_dyn=False
     assert result, "compare correct."
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
+# @pytest.mark.level1
+# @pytest.mark.platform_arm_ascend910b_training
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], level_mark="level1", card_mark="onecard")
 @pytest.mark.parametrize('m', [32])
 @pytest.mark.parametrize('k', [1024, 2048, 128])
 @pytest.mark.parametrize('mstype', [ms.float16])
 @pytest.mark.parametrize('is_dyn', [False, True])
-@pytest.mark.env_onecard
+# @pytest.mark.env_onecard
 def test_matmul_qkv_1408_128_128(m, k, mstype, is_dyn):
     """
     Feature: Test MatmulQkv.
@@ -170,13 +171,14 @@ def test_matmul_qkv_1408_128_128(m, k, mstype, is_dyn):
     _test_matmul_qkv(m, k, 1408, 128, 128, mstype, is_dyn)
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
+# @pytest.mark.level1
+# @pytest.mark.platform_arm_ascend910b_training
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], level_mark="level1", card_mark="onecard")
 @pytest.mark.parametrize('m', [16, 1024])
 @pytest.mark.parametrize('k', [4096])
 @pytest.mark.parametrize('mstype', [ms.float16, ms.bfloat16])
 @pytest.mark.parametrize('is_dyn', [False, True])
-@pytest.mark.env_onecard
+# @pytest.mark.env_onecard
 def test_matmul_qkv_11008_4096_4096(m, k, mstype, is_dyn):
     """
     Feature: Test MatmulQkv.
@@ -186,13 +188,14 @@ def test_matmul_qkv_11008_4096_4096(m, k, mstype, is_dyn):
     _test_matmul_qkv(m, k, 11008, 4096, 4096, mstype, is_dyn)
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
+# @pytest.mark.level1
+# @pytest.mark.platform_arm_ascend910b_training
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], level_mark="level1", card_mark="onecard")
 @pytest.mark.parametrize('m', [32, 256])
 @pytest.mark.parametrize('k', [8192])
 @pytest.mark.parametrize('mstype', [ms.float16, ms.bfloat16])
 @pytest.mark.parametrize('is_dyn', [False, True])
-@pytest.mark.env_onecard
+# @pytest.mark.env_onecard
 def test_matmul_ffn_3584_3584(m, k, mstype, is_dyn):
     """
     Feature: Test MatmulBiasSplitOut2.
@@ -202,14 +205,15 @@ def test_matmul_ffn_3584_3584(m, k, mstype, is_dyn):
     _test_matmul_qkv(m=m, k=k, n0=3584, n1=3584, mstype=mstype, is_dyn=is_dyn)
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
+# @pytest.mark.level1
+# @pytest.mark.platform_arm_ascend910b_training
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], level_mark="level1", card_mark="onecard")
 @pytest.mark.parametrize('m', [16, 256, 1024])
 @pytest.mark.parametrize('k_n_shape', [(8192, 1024, 128, 128), (8192, 2048, 256, 256),
                                        (4096, 4096, 4096, 4096), (12288, 1536, 1536, 1536)])
 @pytest.mark.parametrize('mstype', [ms.float16])
 @pytest.mark.parametrize('is_dyn', [False, True])
-@pytest.mark.env_onecard
+# @pytest.mark.env_onecard
 def test_matmul_qkv_out_num_3_with_diff_shape(m, k_n_shape, mstype, is_dyn):
     """
     Feature: Test MatmulBiasSplitOut3.
@@ -220,14 +224,15 @@ def test_matmul_qkv_out_num_3_with_diff_shape(m, k_n_shape, mstype, is_dyn):
     _test_matmul_qkv(m, k, n0, n1, n2, mstype, is_dyn)
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
+# @pytest.mark.level1
+# @pytest.mark.platform_arm_ascend910b_training
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], level_mark="level1", card_mark="onecard")
 @pytest.mark.parametrize('m', [16, 256, 1024])
 @pytest.mark.parametrize('k_n_shape', [(4096, 11008, 11008), (8192, 2752, 2752),
                                        (12288, 5376, 5376)])
 @pytest.mark.parametrize('mstype', [ms.float16])
 @pytest.mark.parametrize('is_dyn', [False, True])
-@pytest.mark.env_onecard
+# @pytest.mark.env_onecard
 def test_matmul_ffn(m, k_n_shape, mstype, is_dyn):
     """
     Feature: Test MatmulBiasSplitOut2.
@@ -238,12 +243,13 @@ def test_matmul_ffn(m, k_n_shape, mstype, is_dyn):
     _test_matmul_qkv(m, k, n0, n1, mstype=mstype, is_dyn=is_dyn)
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
+# @pytest.mark.level1
+# @pytest.mark.platform_arm_ascend910b_training
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], level_mark="level1", card_mark="onecard")
 @pytest.mark.parametrize('input_shape', [(16, 8192, 1024, 128, 128),
                                          (32, 4096, 4096, 4096, 4096),
                                          (16, 2048, 1536, 1536, 1536)])
-@pytest.mark.env_onecard
+# @pytest.mark.env_onecard
 def test_dynamic_shape(input_shape):
     """
     Feature: Test MatmulBiasSplitOut3.

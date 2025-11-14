@@ -89,8 +89,7 @@ def mint_triangular_solve_binary_case1(input_binary_data=None,
 
 @arg_mark(plat_marks=['platform_ascend910b'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_triangular_solve(mode):
     """
@@ -109,8 +108,7 @@ def test_triangular_solve(mode):
 
 @arg_mark(plat_marks=['platform_ascend'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='unessential')
+          card_mark='onecard')
 def test_triangular_solve_dyn():
     """
     Feature: Dynamic shape of triangular_solve

@@ -145,7 +145,7 @@ def run_cases(op_type, fn, expect_out_key):
             fn(float(x), y, expected)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize("context_mode", [ms.PYNATIVE_MODE, ms.GRAPH_MODE])
 def test_remainder_normal(context_mode):
     """
@@ -170,10 +170,11 @@ def test_remainder_normal(context_mode):
     run_cases('TensorScalar', fn=partial(check_backward, op_backward), expect_out_key='backward_out')
 
 
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_arm_ascend910b_training
+# @pytest.mark.level1
+# @pytest.mark.env_onecard
+# @pytest.mark.platform_arm_ascend_training
+# @pytest.mark.platform_arm_ascend910b_training
+@arg_mark(plat_marks=["platform_arm_ascend910b_training", "platform_arm_ascend_training"], level_mark="level1", card_mark="onecard")
 @pytest.mark.parametrize("context_mode", [ms.PYNATIVE_MODE, ms.GRAPH_MODE])
 def test_remainder_dynamic(context_mode):
     """

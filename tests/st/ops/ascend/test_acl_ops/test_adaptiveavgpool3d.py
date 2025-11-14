@@ -35,7 +35,7 @@ class Net(nn.Cell):
         return self.adaptive_avg_pool3d(x)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_adaptiveavgpool3d_acl():
     '''
     Feature: Test adaptive_avg_pool3d on ACL
@@ -51,7 +51,7 @@ def test_adaptiveavgpool3d_acl():
     assert output.asnumpy().shape == expect_shape
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_adaptiveavgpool3d_acl_fp16():
     '''
     Feature: Test adaptive_avg_pool3d on ACL

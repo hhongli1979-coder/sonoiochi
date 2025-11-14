@@ -30,7 +30,7 @@ def scatter_backward_func(x, dim, index, src):
     return ops.grad(scatter_forward_func, (0, 3))(x, dim, index, src)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', ['GE', 'pynative', 'KBK'])
 def test_scatter_forward_backward(mode):
     """
@@ -128,7 +128,7 @@ def test_scatter_forward_backward(mode):
     assert np.allclose(input_grad.asnumpy(), expect_input_grad)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_f_scatter_dynamic():
     """
     Feature: test dynamicscatter.
@@ -155,7 +155,7 @@ def test_f_scatter_dynamic():
                           'ScalarTensor'])
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_f_scatter_scalar_value_dynamic():
     """
     Feature: test dynamicscatter.

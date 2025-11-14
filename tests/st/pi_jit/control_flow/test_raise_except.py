@@ -7,12 +7,9 @@ from tests.mark_utils import arg_mark
 import pytest
 
 
-@arg_mark(
-    plat_marks=["cpu_linux"],
+@arg_mark(plat_marks=["cpu_linux"],
     level_mark="level0",
-    card_mark="onecard",
-    essential_mark="essential",
-)
+    card_mark="onecard")
 def test_except_case_1():
     """
     Feature: Test with raise exception
@@ -32,12 +29,9 @@ def test_except_case_1():
     assert jcr["break_count_"] == 1
 
 
-@arg_mark(
-    plat_marks=["cpu_linux"],
+@arg_mark(plat_marks=["cpu_linux"],
     level_mark="level0",
-    card_mark="onecard",
-    essential_mark="essential",
-)
+    card_mark="onecard")
 def test_except_case_2():
     """
     Feature: Test with raise exception
@@ -63,12 +57,9 @@ def test_except_case_2():
     assert jcr["break_count_"] == 1
 
 
-@arg_mark(
-    plat_marks=["cpu_linux"],
+@arg_mark(plat_marks=["cpu_linux"],
     level_mark="level0",
-    card_mark="onecard",
-    essential_mark="essential",
-)
+    card_mark="onecard")
 def test_except_case_3():
     """
     Feature: Test with raise exception
@@ -94,12 +85,9 @@ def test_except_case_3():
     assert jcr["break_count_"] == 1
 
 
-@arg_mark(
-    plat_marks=["cpu_linux"],
+@arg_mark(plat_marks=["cpu_linux"],
     level_mark="level0",
-    card_mark="onecard",
-    essential_mark="essential",
-)
+    card_mark="onecard")
 def test_except_case_4():
     """
     Feature: Test with try/except/finally
@@ -130,12 +118,9 @@ def test_except_case_4():
     assert jcr["break_count_"] == 0
 
 
-@arg_mark(
-    plat_marks=["cpu_linux"],
+@arg_mark(plat_marks=["cpu_linux"],
     level_mark="level0",
-    card_mark="onecard",
-    essential_mark="essential",
-)
+    card_mark="onecard")
 def test_except_case_5():
     """
     Feature: Test with try/except/finally
@@ -167,12 +152,9 @@ def test_except_case_5():
     assert jcr["break_count_"] == 1
 
 
-@arg_mark(
-    plat_marks=["cpu_linux"],
+@arg_mark(plat_marks=["cpu_linux"],
     level_mark="level0",
-    card_mark="onecard",
-    essential_mark="essential",
-)
+    card_mark="onecard")
 def test_except_case_6():
     """
     Feature: Test with try/except/finally
@@ -311,12 +293,9 @@ def test_except_case_10():
     assert jcr["break_count_"] == 0
 
 
-@arg_mark(
-    plat_marks=["cpu_linux"],
+@arg_mark(plat_marks=["cpu_linux"],
     level_mark="level0",
-    card_mark="onecard",
-    essential_mark="essential",
-)
+    card_mark="onecard")
 def test_except_case_11():
     """
     Feature: Test with try/except/finally
@@ -348,12 +327,9 @@ def test_except_case_11():
     assert jcr["break_count_"] == 1
 
 
-@arg_mark(
-    plat_marks=["cpu_linux"],
+@arg_mark(plat_marks=["cpu_linux"],
     level_mark="level0",
-    card_mark="onecard",
-    essential_mark="essential",
-)
+    card_mark="onecard")
 def test_except_case_12():
     """
     Feature: Test try/finally
@@ -375,12 +351,9 @@ def test_except_case_12():
     assert jcr["break_count_"] == 0
 
 
-@arg_mark(
-    plat_marks=["cpu_linux"],
+@arg_mark(plat_marks=["cpu_linux"],
     level_mark="level0",
-    card_mark="onecard",
-    essential_mark="essential",
-)
+    card_mark="onecard")
 def test_except_case_13():
     """
     Feature: Test try/finally
@@ -408,12 +381,9 @@ def test_except_case_13():
     assert jcr["break_count_"] == 1
 
 
-@arg_mark(
-    plat_marks=["cpu_linux"],
+@arg_mark(plat_marks=["cpu_linux"],
     level_mark="level0",
-    card_mark="onecard",
-    essential_mark="essential",
-)
+    card_mark="onecard")
 def test_except_case_14():
     """
     Feature: Test with/try/finally
@@ -445,12 +415,9 @@ def test_except_case_14():
     assert jcr["break_count_"] == 0
 
 
-@arg_mark(
-    plat_marks=["cpu_linux"],
+@arg_mark(plat_marks=["cpu_linux"],
     level_mark="level0",
-    card_mark="onecard",
-    essential_mark="essential",
-)
+    card_mark="onecard")
 def test_except_case_15():
     """
     Feature: Test with

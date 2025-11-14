@@ -19,7 +19,7 @@ from mindspore.common import dtype as mstype
 from mindspore import ops, mint, Tensor, jit, context
 from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.st.utils import test_utils
-
+from tests.mark_utils import arg_mark
 
 @test_utils.run_with_cell
 def full_like_forward_func(x, fill_value, dtype=None):
@@ -32,10 +32,11 @@ def full_like_backward_func(x, fill_value, dtype=None):
     return grad
 
 
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
+# @pytest.mark.level1
+# @pytest.mark.env_onecard
+# @pytest.mark.platform_arm_ascend_training
+# @pytest.mark.platform_x86_ascend_training
+@arg_mark(plat_marks=["platform_x86_ascend_training", "platform_arm_ascend_training"], level_mark="level1", card_mark="onecard")
 @pytest.mark.parametrize("mode", ['pynative', 'KBK'])
 def test_full_like_normal(mode):
     """
@@ -61,9 +62,10 @@ def test_full_like_normal(mode):
     np.testing.assert_allclose(grad.asnumpy(), expect_grad, rtol=1e-3)
 
 
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend_training
+# @pytest.mark.level1
+# @pytest.mark.env_onecard
+# @pytest.mark.platform_arm_ascend_training
+@arg_mark(plat_marks=["platform_arm_ascend_training"], level_mark="level1", card_mark="onecard")
 def test_full_like_dynamic_shape():
     """
     Feature: Test full_like with dynamic shape in graph mode.

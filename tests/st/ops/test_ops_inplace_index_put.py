@@ -58,7 +58,7 @@ def inplace_index_put_forward_func(x, indices, values, accumulate=False):
     return net(x, indices, values, accumulate)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_inplace_index_put_forward(context_mode):
     """
@@ -92,7 +92,7 @@ def test_inplace_index_put_forward(context_mode):
     np.testing.assert_allclose(output_forward2.asnumpy(), expect_forward2, rtol=1e-5)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_inplace_index_put_backward(context_mode):
     """
@@ -130,7 +130,7 @@ def test_inplace_index_put_backward(context_mode):
     np.testing.assert_allclose(output_v_grad2.asnumpy(), expect_v_grad2, rtol=1e-5)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_inplace_index_put_bfloat16(context_mode):
     """
@@ -154,7 +154,7 @@ def test_inplace_index_put_bfloat16(context_mode):
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'],
-          level_mark='level1', card_mark='onecard', essential_mark='essential')
+          level_mark='level1', card_mark='onecard')
 def test_inplace_index_put_dynamic_shape():
     """
     Feature: Test leaky relu with dynamic shape in graph mode.

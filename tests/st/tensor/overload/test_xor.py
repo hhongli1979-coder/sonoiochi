@@ -37,11 +37,9 @@ def and_forward_func(input_x, other):
     return input_x ^ other
 
 
-@arg_mark(
-    plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend', 'platform_ascend910b'],
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend', 'platform_ascend910b'],
     level_mark='level1',
-    card_mark='onecard',
-    essential_mark='essential')
+    card_mark='onecard')
 @pytest.mark.parametrize('mode', ['pynative'])
 def test_tensor_xor_normal(mode):
     """
@@ -69,11 +67,9 @@ def test_tensor_xor_normal(mode):
         np.testing.assert_allclose(expect, output.asnumpy(), rtol=0, atol=0)
 
 
-@arg_mark(
-    plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend', 'platform_ascend910b'],
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend', 'platform_ascend910b'],
     level_mark='level1',
-    card_mark='onecard',
-    essential_mark='unessential')
+    card_mark='onecard')
 def test_tensor_xor_dynamic():
     """
     Feature: tensor.__xor__

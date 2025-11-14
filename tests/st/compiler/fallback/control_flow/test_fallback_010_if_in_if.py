@@ -20,8 +20,7 @@ from tests.mark_utils import arg_mark
 context.set_context(mode=context.GRAPH_MODE, jit_config={"jit_level": "O0"})
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_if_in_if_5():
     """
     Feature: JIT Fallback
@@ -41,8 +40,7 @@ def test_if_in_if_5():
     assert res == 4
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_if_else_in_if_else_2():
     """
     Feature: JIT Fallback
@@ -73,8 +71,7 @@ def test_if_else_in_if_else_2():
     assert res == -16
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_if_in_if_multi_conds_2():
     """
     Feature: JIT Fallback
@@ -100,7 +97,7 @@ def test_if_in_if_multi_conds_2():
     assert res == 20
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_if_in_if_4():
     """
     Feature: JIT Fallback

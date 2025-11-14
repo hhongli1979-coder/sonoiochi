@@ -59,7 +59,7 @@ def msrun_cross_cluster(num_cluster=2, rank_size=8):
         return False, "test some cross cluster communication operators failed, please check the ms_run log"
     return True, f"test cross cluster {num_cluster} az passed"
 
-@arg_mark(plat_marks=["platform_ascend910b"], level_mark="level1", card_mark="allcards", essential_mark="unessential")
+@arg_mark(plat_marks=["platform_ascend910b"], level_mark="level1", card_mark="allcards")
 def test_cross_cluster_2_az():
     '''
     Feature: test cross cluster between 2 az
@@ -69,7 +69,7 @@ def test_cross_cluster_2_az():
     result, msg = msrun_cross_cluster(num_cluster=2, rank_size=8)
     assert result, msg
 
-@arg_mark(plat_marks=["platform_ascend910b"], level_mark="level1", card_mark="allcards", essential_mark="unessential")
+@arg_mark(plat_marks=["platform_ascend910b"], level_mark="level1", card_mark="allcards")
 def test_cross_cluster_4_az():
     '''
     Feature: test cross cluster in 4 az

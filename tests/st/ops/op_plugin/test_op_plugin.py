@@ -117,8 +117,7 @@ def view_func(x):
     return out
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('mode', ['kbk', 'pynative'])
 def test_normal_op(mode):
     """
@@ -134,8 +133,7 @@ def test_normal_op(mode):
     assert np.allclose(output.asnumpy(), expect)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('mode', ['kbk', 'pynative'])
 def test_op_with_existing_cpu_kernelmod(mode):
     """
@@ -154,8 +152,7 @@ def test_op_with_existing_cpu_kernelmod(mode):
     assert np.allclose(output.asnumpy(), expect)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('mode', ['kbk', 'pynative'])
 def test_inplace_op(mode):
     """
@@ -169,8 +166,7 @@ def test_inplace_op(mode):
     inplace_relu_forward_func(x)
     assert np.allclose(x.asnumpy(), expect)
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('mode', ['pynative'])
 def test_view_op(mode):
     """
@@ -187,8 +183,7 @@ def test_view_op(mode):
     assert np.allclose(view.asnumpy(), expect_view)
     assert expect_view.shape == view.shape
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('mode', ['pynative', 'kbk'])
 def test_noncontiguous_input_op(mode):
     """
@@ -207,8 +202,7 @@ def test_noncontiguous_input_op(mode):
     output = logical_and_forward_func(x_noncontiguous, y_noncontiguous)
     assert np.allclose(output.asnumpy(), expect)
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('mode', ['pynative', 'kbk'])
 def test_scalar_tuple_input(mode):
     """
@@ -231,8 +225,7 @@ def test_scalar_tuple_input(mode):
     x = Tensor([[1, 2, 3], [4, 5, 6]], dtype=ms.float32)
     sum_ext_func(x) # should not raise any exception
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('mode', ['pynative', 'kbk'])
 def test_tensor_tuple_input(mode):
     """

@@ -20,7 +20,7 @@ from mindspore._c_expression import UMonad
 from tests.st.backend.ms_backend.common.backend_graph import BackendGraph
 from tests.mark_utils import arg_mark
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 def test_base():
     """
     Feature: Support python ir interface.
@@ -69,7 +69,7 @@ def test_base():
     assert np.allclose(out[1].asnumpy(), np.ones(shape).astype(np.float32))
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 def test_cse_internal_value():
     """
     Feature: Test graph partition and graph compile.
@@ -100,7 +100,7 @@ def test_cse_internal_value():
     assert out == 2
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 def test_lazy_inline():
     """
     Feature: Test lazy inline.
@@ -142,7 +142,7 @@ def test_lazy_inline():
     assert np.allclose(out.asnumpy(), np.zeros(shape).astype(np.float32))
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 def test_lazy_inline_with_control_flow():
     """
     Feature: Test lazy inline.
@@ -209,7 +209,7 @@ def test_lazy_inline_with_control_flow():
     assert np.allclose(out.asnumpy(), np.ones(shape).astype(np.float32) * 2)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 def test_internal_valuetuple():
     """
     Feature: Support python ir interface.

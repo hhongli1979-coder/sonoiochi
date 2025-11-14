@@ -19,7 +19,7 @@ from mindspore.mint import masked_select
 from mindspore import Tensor, ops, jit
 import tests.st.utils.test_utils as test_utils
 from tests.st.ops.test_tools.test_op import TEST_OP
-
+from tests.mark_utils import arg_mark
 
 def generate_random_input(shape, dtype):
     return np.random.randn(*shape).astype(dtype)
@@ -33,9 +33,10 @@ def masked_select_backward_func(input1, mask):
     return ops.grad(masked_select_forward_func, (0, 1))(input1, mask)  # pylint: disable=not-callable
 
 
-@pytest.mark.level0
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend_training
+# @pytest.mark.level0
+# @pytest.mark.env_onecard
+# @pytest.mark.platform_arm_ascend_training
+@arg_mark(plat_marks=["platform_arm_ascend_training"], level_mark="level0", card_mark="onecard")
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 @pytest.mark.parametrize("dtype", [np.int8, np.int16, np.int32, np.int64,
                                    np.uint8, np.float64, np.float32, np.float16])
@@ -63,9 +64,10 @@ def test_ops_masked_select(mode, dtype):
     np.testing.assert_allclose(output_grad[1].asnumpy(), expect_mask_grad, rtol=1e-3)
 
 
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend_training
+# @pytest.mark.level1
+# @pytest.mark.env_onecard
+# @pytest.mark.platform_arm_ascend_training
+@arg_mark(plat_marks=["platform_arm_ascend_training"], level_mark="level1", card_mark="onecard")
 def test_ops_masked_select_forward_dynamic():
     """
     Feature: pyboost function.

@@ -19,7 +19,7 @@ from mindspore import ops, jit
 from mindspore.mint import cosh
 from tests.st.utils import test_utils
 from tests.st.ops.test_tools.test_op import TEST_OP
-
+from tests.mark_utils import arg_mark
 
 def generate_random_input(shape, dtype):
     return np.random.randn(*shape).astype(dtype)
@@ -44,11 +44,12 @@ def cosh_vmap_func(x):
     return ops.vmap(cosh_forward_func)(x)
 
 
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
+# @pytest.mark.level1
+# @pytest.mark.env_onecard
+# @pytest.mark.platform_x86_cpu
+# @pytest.mark.platform_x86_gpu_training
+# @pytest.mark.platform_arm_ascend_training
+@arg_mark(plat_marks=['platform_x86_cpu', 'platform_x86_gpu_training', 'platform_arm_ascend_training'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_ops_cosh_forward_backward(mode):
     """
@@ -75,11 +76,12 @@ def test_ops_cosh_forward_backward(mode):
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
 
 
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
+# @pytest.mark.level1
+# @pytest.mark.env_onecard
+# @pytest.mark.platform_x86_cpu
+# @pytest.mark.platform_x86_gpu_training
+# @pytest.mark.platform_arm_ascend_training
+@arg_mark(plat_marks=['platform_x86_cpu', 'platform_x86_gpu_training', 'platform_arm_ascend_training'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_ops_cosh_vmap(mode):
     """
@@ -97,11 +99,12 @@ def test_ops_cosh_vmap(mode):
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
 
 
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
+# @pytest.mark.level1
+# @pytest.mark.env_onecard
+# @pytest.mark.platform_x86_cpu
+# @pytest.mark.platform_x86_gpu_training
+# @pytest.mark.platform_arm_ascend_training
+@arg_mark(plat_marks=['platform_x86_cpu', 'platform_x86_gpu_training', 'platform_arm_ascend_training'], level_mark='level1', card_mark='onecard')
 def test_ops_cosh_dynamic_shape():
     """
     Feature: pyboost function.

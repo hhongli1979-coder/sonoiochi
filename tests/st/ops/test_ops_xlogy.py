@@ -82,9 +82,10 @@ def xlogy_vmap_func(x, y, in_axes=0):
     return ops.vmap(xlogy_forward_func, in_axes, out_axes=0)(x, y)
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.env_onecard
+# @pytest.mark.level1
+# @pytest.mark.platform_arm_ascend_training
+# @pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend_training"], level_mark="level1", card_mark="onecard")
 @pytest.mark.parametrize("mode", ["pynative", "KBK"])
 def test_ops_xlogy(mode):
     """
@@ -140,7 +141,7 @@ def test_ops_xlogy(mode):
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+          card_mark='onecard')
 @pytest.mark.parametrize("mode", ["pynative", "KBK"])
 def test_ops_xlogy_forward_910b_nan(mode):
     """
@@ -170,10 +171,11 @@ def test_ops_xlogy_forward_910b_nan(mode):
     np.testing.assert_allclose(out.asnumpy(), expect_out, rtol=1e-3)
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
+# @pytest.mark.level1
+# @pytest.mark.platform_arm_ascend_training
+# @pytest.mark.platform_x86_ascend_training
+# @pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend_training", "platform_x86_ascend_training"], level_mark="level1", card_mark="onecard")
 def test_xlogy_dynamic_shape():
     """
     Feature: pyboost function.

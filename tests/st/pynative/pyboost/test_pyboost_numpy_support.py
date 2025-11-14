@@ -238,8 +238,7 @@ def test_tensor_inplace_masked_fill_with_value_argument_provided_in_various_type
 
 @arg_mark(plat_marks=['platform_ascend'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='unessential')
+          card_mark='onecard')
 def test_numpy_support_in_pyboost():
     """
     Feature: Function.

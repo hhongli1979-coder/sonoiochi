@@ -387,8 +387,7 @@ class GradWrap(Cell):
 
 @arg_mark(plat_marks=['platform_gpu'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_pynative_resnet50_recompute_with_hook_and_mixed_precision():
     """
     Feature: Recompute with block, and set mix precision and backward hook
@@ -463,8 +462,7 @@ class Block(Cell):
 
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_net_normal_recompute():
     """
     Feature: Recompute with normal block
@@ -504,8 +502,7 @@ class OuterBlock(Cell):
 
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_net_normal_recompute_function():
     """
     Feature: Recompute function with normal block
@@ -538,8 +535,7 @@ def test_net_normal_recompute_function():
 
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_net_normal_recompute_sequential_cell():
     """
     Feature: Recompute function with normal block
@@ -565,8 +561,7 @@ def test_net_normal_recompute_sequential_cell():
 
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_net_normal_recompute_not_tensor_input():
     """
     Feature: Recompute function with normal block
@@ -594,8 +589,7 @@ def test_net_normal_recompute_not_tensor_input():
 
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_net_recompute_not_tensor_input():
     """
     Feature: Recompute function with normal block

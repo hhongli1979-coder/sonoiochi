@@ -166,7 +166,7 @@ ground_grad_op = ops.GradOperation(get_all=True, get_by_list=True)
 ground_grad_net = ground_grad_op(ground_net, ground_net.trainable_params())
 ground_output = ground_grad_net(ground_input_x)
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_one_tensor_one_hook():
     """
     Feature: Tensor.register_hook(hook_fn) inside graph.
@@ -190,7 +190,7 @@ def test_one_tensor_one_hook():
     assert np.allclose(output_weight0_grad, expected_weight0_grad)
     assert np.allclose(output_weight1_grad, expected_weight1_grad)
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_one_tensor_multi_hook():
     """
     Feature: Tensor.register_hook(hook_fn) inside graph.
@@ -218,7 +218,7 @@ def test_one_tensor_multi_hook():
         assert np.allclose(output_weight1_grad, expected_weight1_grad)
     assert "It is not supported to register multiple hooks for a Tensor." in str(e.value)
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_multi_tensor_multi_hook():
     """
     Feature: Tensor.register_hook(hook_fn) inside graph.
@@ -244,7 +244,7 @@ def test_multi_tensor_multi_hook():
         assert np.allclose(output_weight1_grad, expected_weight1_grad)
     assert "It is not supported to register multiple hooks for a Tensor." in str(e.value)
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_hook_no_return():
     """
     Feature: Tensor.register_hook(hook_fn) inside graph.
@@ -280,7 +280,7 @@ def test_hook_no_return():
     if os.path.exists(save_graphs_path):
         shutil.rmtree(save_graphs_path)
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_need_reorder_hook_stmt_net():
     """
     Feature: Tensor.register_hook(hook_fn) inside graph.
@@ -305,7 +305,7 @@ def test_need_reorder_hook_stmt_net():
     assert np.allclose(output_weight0_grad, expected_weight0_grad)
     assert np.allclose(output_weight1_grad, expected_weight1_grad)
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('mode, net', [
     (context.PYNATIVE_MODE, HookInJITNet()),
     (context.PYNATIVE_MODE, CtrlFlowHookInJITNet()),

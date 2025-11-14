@@ -19,12 +19,9 @@ from tests.mark_utils import arg_mark
 import os
 
 
-@arg_mark(
-    plat_marks=["platform_ascend910b"],
+@arg_mark(plat_marks=["platform_ascend910b"],
     level_mark="level1",
-    card_mark="allcards",
-    essential_mark="unessential",
-)
+    card_mark="allcards")
 def test_gpto_exec_order():
     """
     Feature: this test call gpto_net.py
@@ -40,12 +37,9 @@ def test_gpto_exec_order():
     assert return_code == 0
 
 
-@arg_mark(
-    plat_marks=["platform_ascend910b"],
+@arg_mark(plat_marks=["platform_ascend910b"],
     level_mark="level1",
-    card_mark="allcards",
-    essential_mark="unessential",
-)
+    card_mark="allcards")
 def test_dfs_exec_order():
     """
     Feature: this test call dfs_net.py

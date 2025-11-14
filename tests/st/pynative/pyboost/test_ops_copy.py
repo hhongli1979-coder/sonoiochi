@@ -117,8 +117,7 @@ def test_copy_dim4_with_slice():
 
 @arg_mark(plat_marks=['platform_ascend910b', 'platform_gpu', 'cpu_linux'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_copy_all():
     """
     Feature: test cast operator

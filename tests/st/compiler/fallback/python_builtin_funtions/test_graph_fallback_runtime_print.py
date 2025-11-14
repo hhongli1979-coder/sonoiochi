@@ -62,8 +62,7 @@ def check_output(output, patterns):
         assert output.find(pattern) != -1, "Unexpected output:\n" + output + "\n--- pattern ---\n" + pattern
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level0', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level0', card_mark='onecard')
 def test_fallback_print_asnumpy():
     """
     Feature: JIT Fallback
@@ -87,8 +86,7 @@ def test_fallback_print_asnumpy():
     check_output(cap.output, patterns)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_fallback_print_asnumpy_custom_class_ascend():
     """
     Feature: JIT Fallback
@@ -123,8 +121,7 @@ def test_fallback_print_asnumpy_custom_class_ascend():
 
 
 @pytest.mark.skip(reason="print mutalble is not supported")
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard')
 def test_fallback_print_mutable():
     """
     Feature: JIT Fallback
@@ -149,7 +146,7 @@ def test_fallback_print_mutable():
     check_output(cap.output, patterns)
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard')
 def test_fallback_print_pyinterpret():
     """
     Feature: JIT Fallback
@@ -179,8 +176,7 @@ def test_fallback_print_pyinterpret():
     check_output(cap.output, patterns)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard')
 def test_np_init():
     """
     Feature: JIT Fallback
@@ -209,8 +205,7 @@ def test_np_init():
     check_output(cap.output, patterns)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level0', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level0', card_mark='onecard')
 def test_print_str_format():
     """
     Feature: JIT Fallback

@@ -20,7 +20,7 @@ from mindspore import nn
 from mindspore import ops
 from mindspore import context, Tensor
 from mindspore.common.parameter import Parameter, ParameterTuple
-
+from tests.mark_utils import arg_mark
 
 def setup_module():
     context.set_context(mode=context.PYNATIVE_MODE)
@@ -62,9 +62,10 @@ class Net(nn.Cell):
         return x
 
 
-@pytest.mark.level0
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
+# @pytest.mark.level0
+# @pytest.mark.platform_x86_cpu
+# @pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_x86_cpu"], level_mark="level0", card_mark="onecard")
 def test_net_parameter_requires_grad_changed():
     """
     Feature: PyNative auto dynamic check.

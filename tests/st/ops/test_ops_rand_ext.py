@@ -58,7 +58,7 @@ def run_randint_like_default_low_overload(tensor, high, dtype=None):
     return randint_like_ext(tensor, high, dtype=dtype)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', ['pynative', 'kbk'])
 def test_rand_call(mode):
     """
@@ -118,7 +118,7 @@ def test_rand_call(mode):
     assert np.all(y >= 0)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', ['pynative', 'kbk'])
 def test_rand_randomness(mode):
     """
@@ -155,7 +155,7 @@ def test_rand_randomness(mode):
     assert np.all(z1 == z2)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', ['pynative', 'kbk'])
 def test_randlike_randomness(mode):
     """

@@ -42,7 +42,7 @@ def leaky_relu_backward_func(x, negative_slope):
     return input_grad
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_leaky_relu_std(mode):
     """
@@ -70,7 +70,7 @@ def test_leaky_relu_std(mode):
     assert np.allclose(output_grad.asnumpy(), expect_grad)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_leaky_relu_dynamic_shape():
     """
     Feature: Test leaky relu with dynamic shape in graph mode.
@@ -85,7 +85,7 @@ def test_leaky_relu_dynamic_shape():
             case_config={'disable_input_check': True})
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_leaky_relu_bfloat16(mode):
     """

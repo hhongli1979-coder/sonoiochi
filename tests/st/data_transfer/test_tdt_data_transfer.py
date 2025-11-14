@@ -145,7 +145,7 @@ def tdt_consume_beyond_produce():
         assert True
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_tdt_produce_beyond_consume():
     """
     Feature: Test dataset sink mode.
@@ -165,7 +165,7 @@ def test_tdt_produce_beyond_consume():
     assert iter_num == 10
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_tdt_consume_beyond_produce():
     """
     Feature: Test dataset sink mode.

@@ -20,7 +20,7 @@ from tests.st.pi_jit.share.utils import match_array, assert_executed_by_graph_mo
 from tests.mark_utils import arg_mark
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_abs():
     """
     Feature: One stage basic operation.
@@ -42,7 +42,7 @@ def test_abs():
     assert_executed_by_graph_mode(fn)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_len():
     """
     Feature: One stage basic operation.
@@ -61,7 +61,7 @@ def test_len():
     assert o == 5
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_pow():
     """
     Feature: One stage basic operation.
@@ -83,7 +83,7 @@ def test_pow():
     assert_executed_by_graph_mode(fn)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_builtin_function_type_v1():
     """
     Feature: python builtin type().

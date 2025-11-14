@@ -56,7 +56,7 @@ def generate_inputs(m, k, n, batch=None, dtype=ms.float16):
     return x, w, c
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', ['KBK'])
 def test_inplace_matmul_add_static(mode):
     """
@@ -77,12 +77,9 @@ def test_inplace_matmul_add_static(mode):
     assert np.allclose(output_forward.asnumpy(), expect_forward_out, loss, loss)
 
 
-@arg_mark(
-    plat_marks=["platform_ascend910b"],
+@arg_mark(plat_marks=["platform_ascend910b"],
     level_mark="level1",
-    card_mark="onecard",
-    essential_mark="unessential",
-)
+    card_mark="onecard")
 def test_inplace_matmul_add_dyn_shape():
     """
     Feature: Ops

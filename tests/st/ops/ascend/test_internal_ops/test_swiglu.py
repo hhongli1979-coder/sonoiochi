@@ -20,7 +20,7 @@ import mindspore as ms
 import mindspore.nn as nn
 from mindspore.common.np_dtype import bfloat16
 from mindspore import Tensor, context
-
+from tests.mark_utils import arg_mark
 
 class NetSwiGlu(nn.Cell):
     """SwiGlu."""
@@ -80,13 +80,14 @@ def _test_swiglu(shape, dim, np_dtype, is_dyn):
     np.testing.assert_array_almost_equal(output_np, expected, decimal=2)
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
+# @pytest.mark.level1
+# @pytest.mark.platform_arm_ascend910b_training
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], level_mark="level1", card_mark="onecard")
 @pytest.mark.parametrize('shape', [(1, 6144), (16, 5504)])
 @pytest.mark.parametrize('dim', [-1])
 @pytest.mark.parametrize('dtype', [np.float32, np.float16, bfloat16])
 @pytest.mark.parametrize('is_dyn', [False, True])
-@pytest.mark.env_onecard
+# @pytest.mark.env_onecard
 def test_swiglu(shape, dim, dtype, is_dyn):
     """
     Feature: Test SwiGlu.
@@ -96,10 +97,11 @@ def test_swiglu(shape, dim, dtype, is_dyn):
     _test_swiglu(shape, dim, dtype, is_dyn)
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
+# @pytest.mark.level1
+# @pytest.mark.platform_arm_ascend910b_training
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], level_mark="level1", card_mark="onecard")
 @pytest.mark.parametrize('shape', [(1, 3584), (256, 6144), (16, 5376)])
-@pytest.mark.env_onecard
+# @pytest.mark.env_onecard
 def test_swiglu_dyn_shape(shape):
     """
     Feature: Test SwiGlu.

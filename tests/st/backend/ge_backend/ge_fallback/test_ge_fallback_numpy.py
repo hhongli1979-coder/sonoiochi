@@ -19,7 +19,7 @@ import tests.st.backend.ge_backend.ge_test_utils as utils
 context.set_context(jit_level='O0')
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_fallback_np():
     """
     Feature: Support JIT Fallback runtime feature.
@@ -29,7 +29,7 @@ def test_fallback_np():
     utils.run_testcase('ge_fallback_numpy', 'test_fallback_np')
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_fallback_np_asnumpy():
     """
     Feature: Support JIT Fallback runtime feature.
@@ -39,7 +39,7 @@ def test_fallback_np_asnumpy():
     utils.run_testcase('ge_fallback_numpy', 'test_fallback_np_asnumpy')
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_tensor_asnumpy():
     """
     Feature: Support JIT Fallback runtime feature.
@@ -49,7 +49,7 @@ def test_tensor_asnumpy():
     utils.run_testcase('ge_fallback_numpy', 'test_tensor_asnumpy')
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_jit_tensor_asnumpy():
     """
     Feature: Support JIT Fallback runtime feature.
