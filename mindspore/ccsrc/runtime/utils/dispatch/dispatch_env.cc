@@ -14,18 +14,14 @@
  * limitations under the License.
  */
 
-#include "mindspore/ops/kernel/gpu/pyboost/customize/to_other.h"
-#include "pynative/utils/pyboost/customize/to.h"
-#include "ir/tensor_new.h"
+#include "include/runtime/utils/dispatch/dispatch_env.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
-namespace kernel {
-namespace pyboost {
-tensor::TensorPtr ToOtherGPUCustomize(const std::shared_ptr<OpRunner> &op, const mindspore::tensor::TensorPtr &self,
-                                      const mindspore::tensor::TensorPtr &other,
-                                      const mindspore::BoolImmPtr &non_blocking, const mindspore::BoolImmPtr &copy) {
-  return ToOtherCustomize(op, self, other, non_blocking, copy);
-}
-}  // namespace pyboost
-}  // namespace kernel
+static auto enable_with_stack = common::GetEnv("MS_DEV_DISABLE_AUTO_H2D") == "2";
+static auto enable = enable_with_stack || common::GetEnv("MS_DEV_DISABLE_AUTO_H2D") == "1";
+
+bool EnableDispatch() { return enable; }
+
+bool EnableDispatchWithStack() { return enable_with_stack; }
 }  // namespace mindspore
