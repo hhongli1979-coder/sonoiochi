@@ -327,6 +327,19 @@ void AclStreamAssign::GenKernelIoExecInfoMap(
   }
 }
 
+std::pair<CNodePtr, CNodePtr> AclStreamAssign::CreateSendReceive(const NotNull<KernelGraphPtr> &kernel_graph,
+                                                                 uint32_t record_stream_id, uint32_t wait_stream_id) {
+  auto &resource_manager = AscendStreamMng::GetInstance();
+  uint32_t event_id = resource_manager.ApplyNewEvent();
+  auto event = resource_manager.ApplyRtEvent();
+  auto event_generate_id = ++event_generate_id_;
+  auto send_node = CreateSendApplyKernel(kernel_graph, event_id, record_stream_id, event_generate_id);
+  common::AnfAlgo::SetNodeAttr(kAttrRecordEvent, MakeValue(reinterpret_cast<uintptr_t>(event)), send_node);
+  auto recv_node = CreateRecvApplyKernel(kernel_graph, event_id, record_stream_id, wait_stream_id, event_generate_id);
+  common::AnfAlgo::SetNodeAttr(kAttrWaitEvent, MakeValue(reinterpret_cast<uintptr_t>(event)), recv_node);
+  return std::pair<CNodePtr, CNodePtr>(send_node, recv_node);
+}
+
 void AclStreamAssign::AddBoundarySendRecvKernel(const NotNull<KernelGraphPtr> &kernel_graph, uint32_t record_stream_id,
                                                 uint32_t wait_stream_id, std::vector<CNodePtr> *exec_order,
                                                 std::map<size_t, std::set<size_t>> *no_event_streams,
