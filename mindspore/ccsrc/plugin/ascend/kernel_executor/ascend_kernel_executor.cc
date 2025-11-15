@@ -164,6 +164,7 @@ void RegisterSilentCheckForNode(const CNodePtr &kernel, const kernel::KernelModP
 }
 
 bool GenerateKernelMod(const std::vector<CNodePtr> &kernels) {
+  return true;
   for (const auto &kernel : kernels) {
     MS_EXCEPTION_IF_NULL(kernel);
     if (AnfAlgo::GetKernelMod(kernel)) {
