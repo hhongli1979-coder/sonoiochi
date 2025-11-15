@@ -163,9 +163,7 @@ void RegisterSilentCheckForNode(const CNodePtr &kernel, const kernel::KernelModP
   silentcheck::ascend::SilentChecker::GetInstance().RegisterCheck(kernel_mod_ptr, input_kernel_tensors[0]);
 }
 
-bool GenerateKernelMod(const std::vector<CNodePtr> &kernels) {
-  return true;
-}
+bool GenerateKernelMod(const std::vector<CNodePtr> &kernels) { return true; }
 
 kernel::KernelModPtr CreateKernelPacketKernelMod(const CNodePtr &kernel) {
   MS_LOG(DEBUG) << "Build KernelPacket: " << kernel->DebugString();
