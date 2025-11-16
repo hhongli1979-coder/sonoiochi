@@ -17,6 +17,7 @@ import gc
 import weakref
 import sys
 import numpy as np
+import pytest
 import mindspore as ms
 from mindspore import Tensor
 from tests.mark_utils import arg_mark
@@ -71,6 +72,9 @@ def dtypes(*dtype_list):
         return wrapper
     return decorator
 
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
 class TestBufferProtocol:
     """
     Test buffer protocol support in frombuffer function
@@ -249,35 +253,3 @@ class TestBufferProtocol:
         del tensor
         gc.collect()
         assert TrackedBuffer.destroyed or buffer_ref() is None, "buffer should be destroyed after tensor deletion"
-
-# testcases/tests/st/pynative/test_frombuffer.py
-#@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.level0       # 或 level1, level2，根据需要
-# @pytest.mark.cpu_linux    # 系统类型标记
-@pytest.mark.platform_x86_cpu  # 平台标记（根据系统架构修改）
-@pytest.mark.env_onecard
-def run_all_tests():
-    """
-    Run all frombuffer tests
-    """
-    tester = TestBufferProtocol()
-    test_methods = [
-        ('test_same_type', []),
-        ('test_with_offset', []),
-        ('test_with_count', []),
-        ('test_with_count_and_offset', []),
-        ('test_invalid_arguments', []),
-        ('test_shared_buffer', []),
-        ('test_not_a_buffer', []),
-        ('test_non_writable_buffer', []),
-        ('test_byte_to_int', []),
-        ('test_destruction', [])
-    ]
-
-    for method_name, args in test_methods:
-        try:
-            method = getattr(tester, method_name)
-            method(*args)
-        except RuntimeError:
-            import traceback
-            traceback.print_exc()
