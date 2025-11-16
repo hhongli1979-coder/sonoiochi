@@ -250,11 +250,12 @@ class TestBufferProtocol:
         gc.collect()
         assert TrackedBuffer.destroyed or buffer_ref() is None, "buffer should be destroyed after tensor deletion"
 
-
-@arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+# testcases/tests/st/pynative/test_frombuffer.py
+#@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.level0       # 或 level1, level2，根据需要
+# @pytest.mark.cpu_linux    # 系统类型标记
+@pytest.mark.platform_x86_cpu  # 平台标记（根据系统架构修改）
+@pytest.mark.env_onecard
 def run_all_tests():
     """
     Run all frombuffer tests
