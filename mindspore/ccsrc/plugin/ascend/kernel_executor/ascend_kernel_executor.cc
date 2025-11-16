@@ -163,7 +163,52 @@ void RegisterSilentCheckForNode(const CNodePtr &kernel, const kernel::KernelModP
   silentcheck::ascend::SilentChecker::GetInstance().RegisterCheck(kernel_mod_ptr, input_kernel_tensors[0]);
 }
 
-bool GenerateKernelMod(const std::vector<CNodePtr> &kernels) { return true; }
+bool GenerateKernelMod(const std::vector<CNodePtr> &kernels) {
+  for (const auto &kernel : kernels) {
+    MS_EXCEPTION_IF_NULL(kernel);
+    if (AnfAlgo::GetKernelMod(kernel)) {
+      continue;
+    }
+    if (AnfAlgo::IsKernelSelectBackoffOp(kernel)) {
+      continue;
+    }
+    std::string opname = common::AnfAlgo::GetCNodeName(kernel);
+    kernel::KernelModPtr kernel_mod_ptr = nullptr;
+    auto kernel_type = AnfAlgo::GetKernelType(kernel);
+    if (kernel_type == KernelType::ACL_KERNEL) {
+      kernel_mod_ptr = kernel::AclOpBuild(kernel);
+    } else if (kernel_type == KernelType::HOST_KERNEL) {
+      kernel_mod_ptr = kernel::HostOpBuild(kernel);
+    } else if (kernel_type == KernelType::HCCL_KERNEL) {
+      if (common::IsExecuteSimulation()) {
+        kernel_mod_ptr = kernel::SimuOpBuild(kernel);
+      } else {
+        kernel_mod_ptr = kernel::HcclOpBuild(kernel);
+      }
+    } else if (kernel_type == KernelType::OPAPI_KERNEL) {
+      kernel_mod_ptr = kernel::AclnnOpBuild(kernel);
+    } else if (kernel_type == KernelType::AKG_KERNEL) {
+      kernel_mod_ptr = GenerateAkgKernelMod(kernel);
+    } else if (kernel_type == KernelType::RT_KERNEL) {
+      kernel_mod_ptr = kernel::RtOpBuild(kernel);
+    } else if (kernel_type == KernelType::INTERNAL_KERNEL) {
+      kernel_mod_ptr = kernel::InternalKernelBuild(kernel);
+    } else if (kernel_type == KernelType::ATB_KERNEL) {
+      kernel_mod_ptr = kernel::AtbKernelBuild(kernel);
+    } else if (kernel_type == KernelType::CUSTOM_KERNEL) {
+      kernel_mod_ptr = kernel::CustomKernelBuild(kernel);
+    } else {
+      MS_LOG_WITH_NODE(EXCEPTION, kernel)
+        << "The kernel: " << kernel->fullname_with_scope()
+        << " kernel build failed, kernel type: " << kernel::KernelTypeLabel(AnfAlgo::GetKernelType(kernel));
+    }
+    MS_LOG(INFO) << "kernel opname:" << opname << ", kernel type:" << GetKernelTypeStr(kernel_type);
+    MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
+    RegisterSilentCheckForNode(kernel, kernel_mod_ptr, opname, kernel_type);
+    AnfAlgo::SetKernelMod(kernel_mod_ptr, kernel.get());
+  }
+  return true;
+}
 
 kernel::KernelModPtr CreateKernelPacketKernelMod(const CNodePtr &kernel) {
   MS_LOG(DEBUG) << "Build KernelPacket: " << kernel->DebugString();
@@ -1140,45 +1185,16 @@ void CreateEventKernelMod(const KernelGraphPtr &kernel_graph) {
     MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
     AnfAlgo::SetKernelMod(kernel_mod_ptr, node.get());
   }
-  for (auto &kernel : nodes) {
-    MS_EXCEPTION_IF_NULL(kernel);
-    if (AnfAlgo::IsKernelSelectBackoffOp(kernel)) {
-      continue;
+  for (const auto &node : nodes) {
+    MS_EXCEPTION_IF_NULL(node);
+    auto ker_ptr = AnfAlgo::GetKernelMod(node);
+    MS_EXCEPTION_IF_NULL(ker_ptr);
+    std::vector<KernelTensor *> input_kernel_tensors = AnfAlgo::GetOrCreateAllInputKernelTensors(node);
+    std::vector<KernelTensor *> output_kernel_tensors = AnfAlgo::GetOrCreateAllOutputKernelTensors(node);
+    if (ker_ptr->Resize(input_kernel_tensors, output_kernel_tensors) == KRET_RESIZE_FAILED) {
+      MS_LOG(EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#internal kernel op[" << node->fullname_with_scope()
+                        << "] Resize failed.";
     }
-    std::string opname = common::AnfAlgo::GetCNodeName(kernel);
-    kernel::KernelModPtr kernel_mod_ptr = nullptr;
-    auto kernel_type = AnfAlgo::GetKernelType(kernel);
-    if (kernel_type == KernelType::ACL_KERNEL) {
-      kernel_mod_ptr = kernel::AclOpBuild(kernel);
-    } else if (kernel_type == KernelType::HOST_KERNEL) {
-      kernel_mod_ptr = kernel::HostOpBuild(kernel);
-    } else if (kernel_type == KernelType::HCCL_KERNEL) {
-      if (common::IsExecuteSimulation()) {
-        kernel_mod_ptr = kernel::SimuOpBuild(kernel);
-      } else {
-        kernel_mod_ptr = kernel::HcclOpBuild(kernel);
-      }
-    } else if (kernel_type == KernelType::OPAPI_KERNEL) {
-      kernel_mod_ptr = kernel::AclnnOpBuild(kernel);
-    } else if (kernel_type == KernelType::AKG_KERNEL) {
-      kernel_mod_ptr = GenerateAkgKernelMod(kernel);
-    } else if (kernel_type == KernelType::RT_KERNEL) {
-      kernel_mod_ptr = kernel::RtOpBuild(kernel);
-    } else if (kernel_type == KernelType::INTERNAL_KERNEL) {
-      kernel_mod_ptr = kernel::InternalKernelBuild(kernel);
-    } else if (kernel_type == KernelType::ATB_KERNEL) {
-      kernel_mod_ptr = kernel::AtbKernelBuild(kernel);
-    } else if (kernel_type == KernelType::CUSTOM_KERNEL) {
-      kernel_mod_ptr = kernel::CustomKernelBuild(kernel);
-    } else {
-      MS_LOG_WITH_NODE(EXCEPTION, kernel)
-        << "The kernel: " << kernel->fullname_with_scope()
-        << " kernel build failed, kernel type: " << kernel::KernelTypeLabel(AnfAlgo::GetKernelType(kernel));
-    }
-    MS_LOG(INFO) << "kernel opname:" << opname << ", kernel type:" << GetKernelTypeStr(kernel_type);
-    MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
-    RegisterSilentCheckForNode(kernel, kernel_mod_ptr, opname, kernel_type);
-    AnfAlgo::SetKernelMod(kernel_mod_ptr, kernel.get());
   }
 }
 }  // namespace
