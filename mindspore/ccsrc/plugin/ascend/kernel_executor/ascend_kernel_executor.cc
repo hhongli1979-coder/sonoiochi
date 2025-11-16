@@ -1191,7 +1191,7 @@ void CreateEventKernelMod(const KernelGraphPtr &kernel_graph) {
     MS_EXCEPTION_IF_NULL(ker_ptr);
     std::vector<KernelTensor *> input_kernel_tensors = AnfAlgo::GetOrCreateAllInputKernelTensors(node);
     std::vector<KernelTensor *> output_kernel_tensors = AnfAlgo::GetOrCreateAllOutputKernelTensors(node);
-    if (ker_ptr->Resize(input_kernel_tensors, output_kernel_tensors) == KRET_RESIZE_FAILED) {
+    if (ker_ptr->Resize(input_kernel_tensors, output_kernel_tensors) != kernel::KRET_OK) {
       MS_LOG(EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#internal kernel op[" << node->fullname_with_scope()
                         << "] Resize failed.";
     }
