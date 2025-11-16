@@ -253,9 +253,13 @@ class TestBufferProtocol:
 
 # testcases/tests/st/pynative/test_frombuffer.py
 #@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.level0
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
+# @pytest.mark.level0
+# @pytest.mark.platform_x86_cpu
+# @pytest.mark.env_onecard
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
 def run_all_tests():
     """
     Run all frombuffer tests
