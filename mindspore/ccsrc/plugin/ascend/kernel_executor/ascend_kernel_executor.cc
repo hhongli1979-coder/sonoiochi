@@ -1185,6 +1185,17 @@ void CreateEventKernelMod(const KernelGraphPtr &kernel_graph) {
     MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
     AnfAlgo::SetKernelMod(kernel_mod_ptr, node.get());
   }
+  for (const auto &node : nodes) {
+    MS_EXCEPTION_IF_NULL(node);
+    auto ker_ptr = AnfAlgo::GetKernelMod(node);
+    MS_EXCEPTION_IF_NULL(ker_ptr);
+    std::vector<KernelTensor *> input_kernel_tensors = AnfAlgo::GetOrCreateAllInputKernelTensors(node);
+    std::vector<KernelTensor *> output_kernel_tensors = AnfAlgo::GetOrCreateAllOutputKernelTensors(node);
+    if (ker_ptr->Resize(input_kernel_tensors, output_kernel_tensors) != kernel::KRET_OK) {
+      MS_LOG(EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#internal kernel op[" << node->fullname_with_scope()
+                        << "] Resize failed.";
+    }
+  }
 }
 }  // namespace
 
