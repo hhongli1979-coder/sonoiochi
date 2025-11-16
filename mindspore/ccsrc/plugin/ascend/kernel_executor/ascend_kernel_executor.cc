@@ -1187,6 +1187,9 @@ void CreateEventKernelMod(const KernelGraphPtr &kernel_graph) {
   }
   for (const auto &node : nodes) {
     MS_EXCEPTION_IF_NULL(node);
+    if (AnfAlgo::IsKernelSelectBackoffOp(node)) {
+      continue;
+    }
     auto ker_ptr = AnfAlgo::GetKernelMod(node);
     MS_EXCEPTION_IF_NULL(ker_ptr);
     std::vector<KernelTensor *> input_kernel_tensors = AnfAlgo::GetOrCreateAllInputKernelTensors(node);
