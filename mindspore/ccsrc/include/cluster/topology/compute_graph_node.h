@@ -33,7 +33,7 @@ namespace distributed {
 namespace cluster {
 namespace topology {
 // The ComputeGraphNode is a separate process representing a sub-graph of the distributed computation graph.
-class BACKEND_COMMON_EXPORT ComputeGraphNode : public TcpNodeBase {
+class CLUSTER_EXPORT ComputeGraphNode : public TcpNodeBase {
  public:
   ComputeGraphNode(const std::string &node_id, const std::string &role)
       : TcpNodeBase(node_id, role), client_ip_(""), authenticated_(false), enable_hb_(false) {
@@ -56,12 +56,6 @@ class BACKEND_COMMON_EXPORT ComputeGraphNode : public TcpNodeBase {
 
   // Stop the heart beat thread. This method will be invoked when exception happens.
   void StopHeartBeatThread();
-
-  // Exchange metadata(name:value) between all the compute graph nodes.
-  // The transaction of the exchange process is guaranteed.
-  bool ExchangeMetadata(const std::string &biz, const size_t &rank_size, const std::vector<std::string> &names_prefix,
-                        const std::vector<std::string> &values, std::map<std::string, std::string> *results,
-                        uint32_t timeout = 90);
 
   void set_abnormal_callback(std::shared_ptr<std::function<void(void)>> abnormal_callback) override;
 

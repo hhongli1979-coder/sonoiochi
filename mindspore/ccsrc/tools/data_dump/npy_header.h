@@ -14,15 +14,16 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_DEBUG_DUMP_NPY_HEADER_H_
-#define MINDSPORE_CCSRC_DEBUG_DUMP_NPY_HEADER_H_
+#ifndef MINDSPORE_CCSRC_TOOLS_DATA_DUMP_NPY_HEADER_H_
+#define MINDSPORE_CCSRC_TOOLS_DATA_DUMP_NPY_HEADER_H_
 
 #include <string>
-#include "utils/shape_utils.h"
+
 #include "ir/dtype/type_id.h"
 #include "tools/visible.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
-DUMP_EXPORT std::string GenerateNpyHeader(const ShapeVector &shape, TypeId type_id, bool fortran_order = false);
+std::string GenerateNpyHeader(const ShapeVector &shape, TypeId type_id, bool fortran_order = false);
 }  // namespace mindspore
-#endif
+#endif  // MINDSPORE_CCSRC_TOOLS_DATA_DUMP_NPY_HEADER_H_

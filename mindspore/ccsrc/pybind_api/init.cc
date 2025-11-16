@@ -21,8 +21,8 @@
 #include "include/runtime/hardware_abstract/kernel_base/oplib/oplib.h"
 #include "include/frontend/jit/ps/pipeline_interface.h"
 #include "frontend/jit/ps/pipeline.h"
-#include "frontend/jit/ps/executor/graph_executor_py.h"
-#include "frontend/jit/ps/executor/jit_executor_py.h"
+#include "include/frontend/jit/ps/executor/graph_executor_py.h"
+#include "include/frontend/jit/ps/executor/jit_executor_py.h"
 #include "frontend/operator/composite/composite.h"
 #include "frontend/operator/composite/functional_overload.h"
 #include "pynative/utils/pynative_execute.h"
@@ -53,7 +53,7 @@
 #include "frontend/jit/pi/external.h"
 #include "include/utils/np_dtypes.h"
 #include "include/utils/amp.h"
-#include "frontend/jit/trace/trace_recorder.h"
+#include "include/frontend/jit/trace/trace_recorder_interface.h"
 #include "include/runtime/core/graph_executor/pre_launch/comm_execution_order_check.h"
 #include "pybind_api/graph/pipeline_py.h"
 #include "pybind_api/graph/custom_pass_py.h"
@@ -285,6 +285,7 @@ PYBIND11_MODULE(_c_expression, m) {
          "Clear resource when phase cached.")
     .def("get_params", &JitExecutorPy::GetParams, py::arg("phase") = py::str(""), "Get Parameters from graph")
     .def("set_jit_config", &JitExecutorPy::SetJitConfig, py::arg("jit_config") = py::dict(), "Set the jit config.")
+    .def("get_jit_config", &JitExecutorPy::GetJitConfig, "Get the jit config.")
     .def("set_queue_name", &JitExecutorPy::set_queue_name, py::arg("queue_name") = py::str(""),
          "Set queue name for the graph loaded from compile cache.")
     .def("get_queue_name", &JitExecutorPy::get_queue_name,

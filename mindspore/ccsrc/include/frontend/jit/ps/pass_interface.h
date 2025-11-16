@@ -14,23 +14,17 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_DEBUG_DUMP_UTILS_H_
-#define MINDSPORE_CCSRC_DEBUG_DUMP_UTILS_H_
+#ifndef MINDSPORE_CCSRC_INCLUDE_FRONTEND_JIT_PS_PASS_INTERFACE_H_
+#define MINDSPORE_CCSRC_INCLUDE_FRONTEND_JIT_PS_PASS_INTERFACE_H_
 
-#include <string>
-
-#include "utils/ms_utils.h"
-#include "tools/visible.h"
-#include "ir/tensor.h"
+#include "include/utils/visible.h"
+#include "frontend/jit/ps/resource.h"
 
 namespace mindspore {
-namespace datadump {
-
-DUMP_EXPORT std::uint32_t GetRankID();
-DUMP_EXPORT bool StartsWith(const std::string &, const std::string &);
-DUMP_EXPORT bool EndsWith(const std::string &, const std::string &);
-DUMP_EXPORT void SaveTensor2NPY(std::string file_name, mindspore::tensor::TensorPtr tensor_ptr);
-
-}  // namespace datadump
+namespace pipeline {
+FRONTEND_EXPORT void ReclaimOptimizer();
+FRONTEND_EXPORT FuncGraphPtr HighGradBpropGraphPass(const ResourcePtr &resource);
+}  // namespace pipeline
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_DEBUG_DUMP_UTILS_H_
+
+#endif  // MINDSPORE_CCSRC_INCLUDE_FRONTEND_JIT_PS_PASS_INTERFACE_H_
