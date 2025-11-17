@@ -2742,8 +2742,7 @@ void GraphScheduler::LinkDataArrowForBaseActor(AbstractActor *const from_actor, 
   auto from_output_index = from_kernel_with_output_idx.second;
   auto to_input_index = to_kernel_with_input_idx.second;
 
-  auto is_need_copy =
-    IsNeedInsertCopyActor(from_actor, to_actor, from_kernel_with_output_idx, to_kernel_with_input_idx);
+  auto is_need_copy = false;
   if (is_need_copy) {
     LinkDataArrowForCopyActor(from_actor, to_actor, from_kernel_with_output_idx, to_kernel_with_input_idx);
   } else {
@@ -3068,7 +3067,7 @@ void GraphScheduler::LinkGlobalControlArrow(ActorSet *const actor_set,
   }
 
   // Auto monad actor may modify the device tensor store.
-  LinkDeviceTensorStoreForAutoMonadActor(auto_monad_actors, graph_compiler_info);
+  // LinkDeviceTensorStoreForAutoMonadActor(auto_monad_actors, graph_compiler_info);
 
   // BuildNoInputKernelActor depends on whether kernel actors have input, so must be behind the link of kernel actors.
   actor_set->no_input_kernel_actors_ = BuildNoInputKernelActor(actor_set, graph_compiler_info.strategy_);
