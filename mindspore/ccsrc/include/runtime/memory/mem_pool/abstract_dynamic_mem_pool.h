@@ -20,11 +20,9 @@
 #include <algorithm>
 #include <functional>
 #include <list>
-#include <map>
 #include <memory>
 #include <set>
 #include <string>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -32,6 +30,7 @@
 #include "include/backend/visible.h"
 #include "include/utils/stream_util.h"
 #include "utils/log_adapter.h"
+#include "utils/hash_map.h"
 
 namespace mindspore {
 namespace device {
@@ -336,22 +335,16 @@ struct BACKEND_EXPORT MemStat {
 using MemStatPtr = std::shared_ptr<MemStat>;
 
 struct AllocatorInfo {
-  uint32_t stream_id = 0;
-  bool from_persistent_mem = false;
-  bool use_small_pool = false;
+  uint32_t stream_id : 30;
+  uint32_t from_persistent_mem : 1;
+  uint32_t use_small_pool : 1;
 
-  bool operator<(const AllocatorInfo &other) const {
-    if (stream_id != other.stream_id) {
-      return stream_id < other.stream_id;
-    }
-    if (from_persistent_mem != other.from_persistent_mem) {
-      return other.from_persistent_mem;
-    }
-    if (use_small_pool != other.use_small_pool) {
-      return other.use_small_pool;
-    }
-    return false;
+  bool operator==(const AllocatorInfo &other) const noexcept {
+    return stream_id == other.stream_id && from_persistent_mem == other.from_persistent_mem &&
+           use_small_pool == other.use_small_pool;
   }
+
+  uint32_t pack() const noexcept { return (stream_id << 2) | (from_persistent_mem << 1) | use_small_pool; }
 
   std::string ToString() const {
     std::ostringstream oss;
@@ -359,6 +352,10 @@ struct AllocatorInfo {
         << ", use small pool: " << use_small_pool;
     return oss.str();
   }
+};
+
+struct AllocatorInfoHash {
+  size_t operator()(const AllocatorInfo &key) const noexcept { return std::hash<uint32_t>{}(key.pack()); }
 };
 
 class AbstractDynamicMemPool;
@@ -556,11 +553,11 @@ class BACKEND_EXPORT AbstractDynamicMemPool : virtual public DynamicMemPool {
   void SetEnableVmm(bool enable_vmm) override { enable_vmm_ = enable_vmm; }
 
   // Get method for proxy.
-  std::unordered_map<void *, std::pair<MemBuf *, MemBufAllocator *>> &addr_mem_buf_allocators() {
+  HashMap<void *, std::pair<MemBuf *, MemBufAllocator *>> &addr_mem_buf_allocators() {
     return addr_mem_buf_allocators_;
   }
 
-  std::unordered_map<std::pair<uint32_t, uint32_t>, std::set<MemBuf *>, pair_hash> &stream_pair_mem_bufs() {
+  HashMap<std::pair<uint32_t, uint32_t>, std::set<MemBuf *>, pair_hash> &stream_pair_mem_bufs() {
     return stream_pair_mem_bufs_;
   }
 
@@ -605,10 +602,10 @@ class BACKEND_EXPORT AbstractDynamicMemPool : virtual public DynamicMemPool {
 
  public:
 #endif
-  std::map<AllocatorInfo, MemBufAllocatorPtr> stream_id_allocators_;
-  std::unordered_map<void *, std::pair<MemBuf *, MemBufAllocator *>> addr_mem_buf_allocators_;
-  std::unordered_map<std::pair<uint32_t, uint32_t>, std::set<MemBuf *>, pair_hash> stream_pair_mem_bufs_;
-  std::map<uint32_t, MemBufAllocatorPtr> customized_allocators_;
+  HashMap<AllocatorInfo, MemBufAllocatorPtr, AllocatorInfoHash> stream_id_allocators_;
+  HashMap<void *, std::pair<MemBuf *, MemBufAllocator *>> addr_mem_buf_allocators_;
+  HashMap<std::pair<uint32_t, uint32_t>, std::set<MemBuf *>, pair_hash> stream_pair_mem_bufs_;
+  HashMap<uint32_t, MemBufAllocatorPtr> customized_allocators_;
   MemStatPtr mem_stat_ptr_{std::make_shared<MemStat>()};
 
   bool enable_vmm_{false};
