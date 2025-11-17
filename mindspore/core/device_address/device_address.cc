@@ -188,13 +188,13 @@ MapAllocator::MapAllocator(const std::string &name, bool create, int fd, size_t 
 }
 
 MapAllocator::~MapAllocator() {
-  MS_LOG(INFO) << "MapAllocator deconstructor enter.";
+  MS_LOG(INFO) << "MapAllocator deconstructor enter.filename:" << filename_;
   close();
 }
 
 void MapAllocator::close() {
   if (closed_) {
-    MS_LOG(INFO) << "MapAllocator has been closed.";
+    MS_LOG(INFO) << "MapAllocator has been closed.filename:" << filename_;
     return;
   }
   closed_ = true;
@@ -215,7 +215,7 @@ void MapAllocator::close() {
     fd_ = -1;
   }
 #endif
-  MS_LOG(INFO) << "MapAllocator " << filename_ << " has been closed.";
+  MS_LOG(INFO) << "MapAllocator filename:" << filename_ << " closed successfully.";
 }
 
 namespace device {

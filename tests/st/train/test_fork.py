@@ -194,6 +194,8 @@ def test_fork_with_pynative_pipeline():
         y.asnumpy()
 
         q.put(y)
+        # wait the main process get data, we can also use event
+        time.sleep(2)
 
     mp.set_start_method("fork", force=True)
 
