@@ -205,7 +205,7 @@ std::string DeviceAddress::ToString() const {
     ofs << " node:" << node_index.first->fullname_with_scope() << " index:" << node_index.second;
   }
   ofs << " from persist mem:" << from_persistent_mem_ << " need recycle:" << need_recycle_
-      << " padding type:" << padding_type_;
+      << " padding type:" << padding_type_ << " STREAM_ID:" << stream_id_;
   return ofs.str();
 }
 

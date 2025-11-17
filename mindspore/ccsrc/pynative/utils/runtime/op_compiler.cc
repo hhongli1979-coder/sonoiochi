@@ -200,10 +200,12 @@ void OpCompiler::AssignStreamIdForSingleOpGraph(const KernelGraphPtr &graph, uin
   for (const auto &cnode : graph->execution_order()) {
     MS_EXCEPTION_IF_NULL(cnode);
     AnfAlgo::SetStreamId(stream_id, cnode.get());
+    MS_LOG(ERROR) << "Set stream_id " << stream_id << " to " << cnode->ToString();
     size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
     for (size_t index = 0; index < input_num; ++index) {
       const auto &input_node = common::AnfAlgo::GetInputNode(cnode, index);
       AnfAlgo::SetStreamId(stream_id, input_node.get());
+      MS_LOG(ERROR) << "Set stream_id " << stream_id << " to " << input_node->ToString();
     }
   }
 }
