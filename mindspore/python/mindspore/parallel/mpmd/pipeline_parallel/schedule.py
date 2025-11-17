@@ -16,6 +16,9 @@
 from abc import ABC, abstractmethod
 from enum import Enum, auto
 from ._utils import _MicroBatch
+from collections import defaultdict
+
+from mindspore.communication.management import get_rank
 
 
 class MetaStepType(Enum):
@@ -248,4 +251,127 @@ class Schedule1F1B(PipelineScheduleSingle):
                 if stage_index != 0:
                     order_list.append(MetaStep(bwd_index, MetaStepType.BWD_SEND, stage_index))
                 bwd_index += 1
+            self.exec_order[stage_index] = order_list
+
+
+class ScheduleInterleaved1F1B(PipelineScheduleSingle):
+    """
+    The 1F1B schedule.
+    It will perform one forward and one backward on the micro batches in steady state. 
+    """
+
+    def __init__(self,
+                 stage,
+                 micro_batch_num,
+                 args_batch_dim=None,
+                 kwargs_batch_dim=None,
+                 output_concat_dim=None,
+                 scale_grads=True):
+      super().__init__(stage, micro_batch_num, args_batch_dim, kwargs_batch_dim, output_concat_dim, scale_grads)
+
+      self.n_local_stages = len(stage)
+      self.pp_group_size = self.stage[0].stage_num
+      self.number_of_rounds = max(1, micro_batch_num // self.pp_group_size)
+      self.microbatches_per_round = micro_batch_num // self.number_of_rounds
+
+    def construct_exec_order(self):
+        for stage_index in range(self.stage[0].stage_num):
+            order_list = []
+            rank = stage_index
+            stage_fwd_index = defaultdict(int)
+            stage_bwd_index = defaultdict(int)
+
+            def get_rank_warmup_ops(rank):
+                # Warms up operations for last stage
+                warmups_ops_last_stage = (
+                    self.n_local_stages - 1
+                ) * self.microbatches_per_round
+                # Increment warmup operations by 2 for each hop away from the last stage
+                multiply_factor = 2
+                warmup_ops = warmups_ops_last_stage + multiply_factor * (
+                    (self.pp_group_size - 1) - rank
+                ) + 1
+
+                # We cannot have more warmup operations than there are number of microbatches, so cap it there
+                return min(warmup_ops, self.micro_batch_num * self.n_local_stages)
+
+            warmup_ops = get_rank_warmup_ops(stage_index)
+            microbatch_ops = self.n_local_stages * self.micro_batch_num
+            # fwd_bwd_ops should encompass the remaining forwards
+            fwd_bwd_ops = microbatch_ops - warmup_ops
+            # cooldown_ops should encompass the remaining backwards
+            cooldown_ops = microbatch_ops - fwd_bwd_ops
+            # total ops encompass both forward and backward ops
+            total_ops = warmup_ops + fwd_bwd_ops + cooldown_ops
+            # warmup_ops + fwd_bwd_ops * 2 + cooldown_ops == microbatch_ops * 2
+
+            def forward_stage_index(step):
+                # Get the local index from 0 to n_local_stages-1
+                local_index = (step // self.microbatches_per_round) % self.n_local_stages
+                return (local_index * self.pp_group_size) + rank
+
+            def backward_stage_index(step):
+                local_index = (
+                    self.n_local_stages
+                    - 1
+                    - ((step - warmup_ops) // self.microbatches_per_round)
+                    % self.n_local_stages
+                )
+                return (local_index * self.pp_group_size) + rank
+
+            for op in total_ops:
+                # warm up exec order
+                if op < warmup_ops:
+                    # stage0 前半不需要recv，后半需要recv
+                    fwd_stage_index = forward_stage_index(op)
+                    fwd_index = stage_fwd_index[fwd_stage_index]
+                    if fwd_stage_index != 0:
+                        order_list.append(MetaStep(fwd_index, MetaStepType.FWD_RECV, fwd_stage_index))
+                    # This will assign the current microbatch index and update it as well
+                    if stage_index % 2 == 0:
+                        order_list.append(
+                            MetaStep(fwd_index, MetaStepType.FWD, fwd_stage_index)
+                        )
+                        if fwd_index != warmup_ops - 1:
+                            order_list.append(MetaStep(fwd_index, MetaStepType.FWD_SEND, fwd_stage_index))
+                    else:
+                        if fwd_index > 0:
+                            order_list.append(MetaStep(fwd_index - 1, MetaStepType.FWD_SEND,
+                                              forward_stage_index(op - 1)))
+                        order_list.append(MetaStep(fwd_index, MetaStepType.FWD, fwd_stage_index))
+                    stage_fwd_index[fwd_stage_index] += 1
+                # fwd bwd exec order
+                elif warmup_ops < op < warmup_ops + fwd_bwd_ops:
+                    fwd_stage_index = forward_stage_index(op)
+                    bwd_stage_index = backward_stage_index(op)
+                    fwd_index = stage_fwd_index[fwd_stage_index]
+                    bwd_index = stage_bwd_index[bwd_stage_index]
+
+                    if bwd_stage_index != self.stage.stage_num - 1:
+                        order_list.append(MetaStep(bwd_index, MetaStepType.BWD_RECV, bwd_stage_index))
+                        order_list.append(MetaStep(fwd_index - 1, MetaStepType.FWD_SEND, forward_stage_index(op - 1)))
+                    order_list.append(MetaStep(bwd_index, MetaStepType.BWD, bwd_stage_index))
+
+                    if fwd_stage_index != 0:
+                        order_list.append(MetaStep(bwd_index, MetaStepType.BWD_SEND, bwd_stage_index))
+                        order_list.append(MetaStep(fwd_index, MetaStepType.FWD_RECV, fwd_stage_index))
+                    order_list.append(MetaStep(fwd_index, MetaStepType.FWD, fwd_stage_index))
+
+                    stage_fwd_index[fwd_stage_index] += 1
+                    stage_bwd_index[bwd_stage_index] += 1
+                # cooldown exec order
+                else:
+                    bwd_stage_index = backward_stage_index(op)
+                    fwd_index = stage_fwd_index[bwd_stage_index]
+                    bwd_index = stage_bwd_index[bwd_stage_index]
+
+                    if bwd_stage_index != self.stage.stage_num - 1:
+                        order_list.append(MetaStep(bwd_index, MetaStepType.BWD_RECV, bwd_stage_index))
+                        if bwd_index == self.micro_batch_num - warmup_ops and fwd_index <= self.micro_batch_num:
+                            order_list.append(MetaStep(fwd_index - 1, MetaStepType.FWD_SEND, fwd_stage_index))
+                    order_list.append(MetaStep(bwd_index, MetaStepType.BWD, bwd_stage_index))
+
+                    if bwd_stage_index != 0:
+                        order_list.append(MetaStep(bwd_index, MetaStepType.BWD_SEND, bwd_stage_index))
+                    stage_bwd_index[bwd_stage_index] += 1
             self.exec_order[stage_index] = order_list
