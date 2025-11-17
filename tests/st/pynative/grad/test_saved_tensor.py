@@ -944,3 +944,37 @@ def test_disable_saved_tensor_hook_nested():
                         lambda x: x + 1.0, lambda x: x * 2.0
                 ):
                     pass
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_saved_tensor_hooks_custom_error_propagation():
+
+    def unpack_hook(x):
+        raise RuntimeError("error")
+    class CustomFunction(_Function):
+        @staticmethod
+        def forward(ctx, x, y):
+            z = x * y
+            out = z + 1.0
+            ctx.save_for_backward(z)
+            return out
+
+        @staticmethod
+        def backward(ctx, grad):
+            print("abc")
+            with pytest.raises(RuntimeError):
+                out = ctx.saved_tensors
+            return grad, grad
+
+    class MyNet(nn.Cell):
+        def construct(self, x, y):
+            with ms.saved_tensors_hooks(lambda x: ops.stop_gradient(x), unpack_hook):
+                out = CustomFunction.apply(x, y)
+            return out
+
+    net = MyNet()
+    x, y = ops.rand(10, 10), ops.rand(10, 10)
+    ms.value_and_grad(net, grad_position=(0, 1))(x, y)
