@@ -152,8 +152,9 @@ class MS_CORE_API UCEException {
   static uint64_t ExtractUceTime(const char *error_msg);
   static bool IsEnableUCE();
   static bool IsEnableHCCE();
-  bool get_has_throw_error() const { return force_stop_flag_ || get_uce_flag() || is_reboot_node_; }
-
+  bool get_has_throw_error() const { 
+    return force_stop_flag_ || get_uce_flag() || is_reboot_node_ || get_SuspectRemote_flag(); 
+  }
   void set_force_stop_flag(bool flag) { force_stop_flag_ = flag; }
   bool get_force_stop_flag() const { return force_stop_flag_; }
 
