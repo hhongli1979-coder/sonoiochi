@@ -65,15 +65,16 @@ py::object GeneratorImpl::set_state(const py::handle &state) {
   new_state_tensor = new_state_tensor->cpu();
   auto new_state_data = static_cast<state_type *>(new_state_tensor->data_c());
   runtime::Pipeline::Get().WaitAll();
-  std::memcpy(seed_data_, new_state_data, sizeof(param_type));
-  std::memcpy(offset_data_, new_state_data + sizeof(param_type), sizeof(param_type));
+  MS_LOG(INFO) <<new_state_data;
+  // std::memcpy(seed_data_, new_state_data, sizeof(param_type));
+  // std::memcpy(offset_data_, new_state_data + sizeof(param_type), sizeof(param_type));
   return output();
 }
 
 py::object GeneratorImpl::get_state() const {
   runtime::Pipeline::Get().WaitAll();
-  std::memcpy(state_data_, seed_data_, sizeof(param_type));
-  std::memcpy(state_data_ + sizeof(param_type), offset_data_, sizeof(param_type));
+  // std::memcpy(state_data_, seed_data_, sizeof(param_type));
+  // std::memcpy(state_data_ + sizeof(param_type), offset_data_, sizeof(param_type));
   return output();
 }
 
@@ -108,6 +109,7 @@ py::object GeneratorImpl::manual_seed(const py::handle &seed) {
 py::object GeneratorImpl::initial_seed() const { return output(); }
 
 py::object GeneratorImpl::operator()(const py::handle &cmd, const py::tuple &inputs) {
+  std::lock_guard<std::mutex> lock(mutex_);
   auto cmd_val = py::cast<cmd_type>(cmd);
   MS_ASSERT_TRUE(cmd_val > _START && cmd_val < _END) << "Unknown Generator cmd: " << cmd_val;
 

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <mutex>
 #include "ir/tensor.h"
 #include "include/utils/pybind_api/api_register.h"
 #include "infer/ops_func_impl/generator.h"
@@ -45,6 +46,8 @@ class GeneratorImpl {
   state_type *state_data_{nullptr};
 
   py::object output() const;
+
+  std::mutex mutex_;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PYBINDAPI_UTILS_GENERATOR_IMPL_H_
