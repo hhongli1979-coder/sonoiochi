@@ -12,11 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Test pynative no grad operations."""
+
 import pytest
 import numpy as np
 import mindspore
 from mindspore import ops, jit
-import mindspore.nn as nn
+from mindspore import nn
 from mindspore import Parameter, Tensor, _no_grad
 from mindspore.common.api import _pynative_executor
 from tests.mark_utils import arg_mark

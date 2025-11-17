@@ -37,7 +37,6 @@ from mindspore.common import dtype as mstype
 from mindspore.common.api import jit, _pynative_executor, _wrap_func
 from mindspore.common.api import _add_flags, _core
 from mindspore.ops import signature as sig
-from mindspore.common.sparse_tensor import COOTensor, CSRTensor
 
 __all__ = [TupleAdd_, ListAdd_, UnpackCall_, TupleGetItemTensor_, SequenceSliceGetItem_,
            ListSliceSetItem_, ZerosLike_, TensorIndexGetitem_, TensorIndexSetitem_,
@@ -352,7 +351,8 @@ class GradOperation(GradOperation_):
         self.get_by_list = get_by_list
         self.sens_param = sens_param
         self.get_by_position = get_by_position
-        GradOperation_.__init__(self, 'grad', get_all, get_by_list, sens_param, get_by_position, False, False, False, False)
+        GradOperation_.__init__(
+            self, 'grad', get_all, get_by_list, sens_param, get_by_position, False, False, False, False)
         self.grad_fn = None
         self.fn = None
         self.weights_id = None

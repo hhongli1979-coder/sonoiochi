@@ -1216,4 +1216,3 @@ def test_input_bool_not_requires_grad():
     with pytest.raises(TypeError) as err:
         grad_net(input_data)
     assert 'Compute grad need real' in str(err.value)
-

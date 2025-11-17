@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""test_jit_input_dynamic_shape"""
 
 import mindspore
 from mindspore.ops.composite.base import _is_differentiable_type
@@ -61,7 +62,9 @@ class ShapeFactory:
         ms_inputs = []
         for i in x:
             ms_inputs.append(Tensor(i))
-        grad_position = [idx for idx, t in enumerate(ms_inputs) if isinstance(t, Tensor) and _is_differentiable_type(t.dtype)]
+        grad_position = [
+            idx for idx, t in enumerate(ms_inputs)
+            if isinstance(t, Tensor) and _is_differentiable_type(t.dtype)]
         grad_net = mindspore.value_and_grad(self.ms_net, grad_position=tuple(grad_position))
         _, graph_out = self.grad_graph(grad_net, ms_inputs)
         _, grads = grad_net(*ms_inputs)

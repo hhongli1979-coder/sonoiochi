@@ -157,5 +157,3 @@ def test_UnsortedSegmentMax_model_parallel_float16():
     strategy1 = (2, 1, 2)
     strategy2 = (2,)
     compile_graph(x, y, num_segments, strategy1, strategy2)
-
-

@@ -20,7 +20,7 @@ from mindspore import nn
 from mindspore.common import mutable
 from mindspore import Tensor, Parameter, ParameterTuple
 from mindspore.ops import composite as C
-import mindspore.ops as ops
+from mindspore import ops
 from mindspore import context
 
 

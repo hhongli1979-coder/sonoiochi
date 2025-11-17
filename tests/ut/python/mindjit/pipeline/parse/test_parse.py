@@ -23,7 +23,7 @@ import pytest
 import numpy as np
 
 import mindspore as ms
-import mindspore.nn as nn
+from mindspore import nn
 from mindspore import Tensor
 from mindspore import context
 from mindspore.ops import composite as C
@@ -115,6 +115,7 @@ g_x = Tensor(np.ones([3, 3]).astype(np.float32))
 @jit
 def tensor_add_global(x):
     """ tensor_add_global """
+    # pylint: disable=global-variable-not-assigned
     global g_x
     res = tensor_add(x, g_x)
     return res
@@ -135,7 +136,7 @@ class NetWithNDarray(nn.Cell):
     def __init__(self, dim):
         super().__init__()
         self.softmax = nn.Softmax(dim)
-        self.x = ms.Tensor(np.ones(shape=(1)).astype(np.float32))
+        self.x = ms.Tensor(np.ones(shape=1).astype(np.float32))
 
     def construct(self, input_data):
         return self.softmax(input_data) * self.x

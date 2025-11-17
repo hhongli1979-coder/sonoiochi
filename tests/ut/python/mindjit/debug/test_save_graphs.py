@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Test save graphs operations."""
+
 import os
 import glob
 import shutil
@@ -212,7 +214,7 @@ def test_save_graphs_with_fullname():
     ir_files = glob.glob(os.path.join("test_save_graphs4", '*_validate*.ir'))
     node_counting_appear = False
     appear_count = 0
-    with open(ir_files[0], 'r') as fp:
+    with open(ir_files[0], 'r', encoding='utf-8') as fp:
         for line in fp:
             if '# Fullname with scope' in line:
                 appear_count += 1

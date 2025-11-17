@@ -12,12 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Test ops masked select operations."""
+
 import pytest
 import numpy as np
 import mindspore as ms
 from mindspore.mint import masked_select
 from mindspore import Tensor, ops, jit
-import tests.st.utils.test_utils as test_utils
+from tests.st.utils import test_utils
 from tests.st.ops.test_tools.test_op import TEST_OP
 
 
@@ -55,9 +57,10 @@ def test_ops_masked_select(mode, dtype):
         output = masked_select_forward_func(input1, mask)
         if dtype in (np.float64, np.float32, np.float16, np.complex128):
             output_grad = masked_select_backward_func(input1, mask)
-    elif mode == 'KBK':
+    else:
         ms.context.set_context(mode=ms.GRAPH_MODE)
         output = (jit(masked_select_forward_func, backend="ms_backend", jit_level="O0"))(input1, mask)
+        output_grad = None
         if dtype in (np.float64, np.float32, np.float16, np.complex128):
             output_grad = (jit(masked_select_backward_func, backend="ms_backend", jit_level="O0"))(input1, mask)
     np.testing.assert_allclose(output.asnumpy(), expect_value, rtol=1e-3)

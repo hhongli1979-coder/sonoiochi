@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Test tensor inplace view control flow operations."""
 
 import pytest
 import numpy as np
@@ -599,6 +600,7 @@ def test_tensor_view_inplace_grad_check4():
             x = select_ext_view_op(input_tensor1_1, 0, 0)
             y = select_ext_view_op(input_tensor2_1, 0, 0)
             if x < y:
+                # pylint: disable=arguments-out-of-order
                 return self.inner_func(y, x)
             return self.inner_func(x, y)
 

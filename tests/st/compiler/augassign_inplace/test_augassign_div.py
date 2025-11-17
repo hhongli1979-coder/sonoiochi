@@ -12,9 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Test augassign div operations."""
 
 import pytest
-import mindspore.nn as nn
+from mindspore import nn
 from mindspore import context, Tensor, jit, ParameterTuple
 from mindspore import ops
 from mindspore._extends.parse import compile_config

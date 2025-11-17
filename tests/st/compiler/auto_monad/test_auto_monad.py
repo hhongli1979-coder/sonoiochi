@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+"""Test auto monad operations."""
+
 import os
 import sys
 import re
@@ -21,8 +23,8 @@ import pytest
 import numpy as np
 import mindspore as ms
 import mindspore.ops.operations as P
-import mindspore.ops as ops
-import mindspore.nn as nn
+from mindspore import ops
+from mindspore import nn
 import mindspore.common.dtype as mstype
 from mindspore.nn import Cell
 from mindspore.nn import ReLU, BatchNorm2d, Conv2d, ParameterUpdate
@@ -797,7 +799,8 @@ def test_if_lambda():
         def construct(self, x, y):
             out = x
             if x < y:
-                x2 = (lambda a: a + a)
+                def x2(a):
+                    return a + a
                 out = x2(self.para)
                 out = out + y
             return out
@@ -1363,7 +1366,7 @@ def find_newest_validateir_file(folder_path):
 
 def read_file():
     filename = find_newest_validateir_file('./')
-    with open((os.path.join(filename)), 'r') as f:
+    with open(os.path.join(filename), 'r', encoding='utf-8') as f:
         content = f.read()
     return content
 
@@ -1532,8 +1535,10 @@ def test_auto_mixed_precision_controlflow_auto(pynative_save_graphs):
     label = Tensor(np.zeros([1, 3]).astype(np.float32))
     if ms.context.get_context("device_target") == "Ascend":
         cast_num = 77
-    if ms.context.get_context("device_target") == "GPU":
+    elif ms.context.get_context("device_target") == "GPU":
         cast_num = 73
+    else:
+        cast_num = 0
     use_build_train_network_controlflow_check_cast_num(net, "auto", input_x,
                                                        label, cast_num)
 
@@ -2000,10 +2005,10 @@ def test_side_effect_warning():
             os.remove(log_file_name)
         assert not os.path.exists(log_file_name)
 
-        cmd_first = (f"export GLOG_v=2; pytest -sv test_auto_monad.py::test_assign_func > " + log_file_name + " 2>&1")
+        cmd_first = "export GLOG_v=2; pytest -sv test_auto_monad.py::test_assign_func > " + log_file_name + " 2>&1"
         subprocess.check_output(cmd_first, shell=True)
         assert os.path.exists(log_file_name)
-        with open(log_file_name, "r") as f_first:
+        with open(log_file_name, "r", encoding='utf-8') as f_first:
             data_first = f_first.read()
 
         expected_msg = "Some side effect nodes were eliminated by mistake."

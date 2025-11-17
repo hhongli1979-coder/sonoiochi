@@ -386,7 +386,7 @@ def test_grad_jit_stop_gradient():
 
     class StopGradientNet(nn.Cell):
         def __init__(self):
-            super(StopGradientNet, self).__init__()
+            super().__init__()
             self.p1 = Parameter(Tensor([2], dtype=ms.float32))
 
         @jit

@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Test einsum operations."""
 # pylint: disable=unused-variable
 import pytest
 import numpy as np

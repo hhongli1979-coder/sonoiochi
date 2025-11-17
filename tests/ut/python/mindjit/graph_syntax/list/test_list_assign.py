@@ -17,7 +17,7 @@ import os
 import numpy as np
 import pytest
 import mindspore as ms
-import mindspore.nn as nn
+from mindspore import nn
 from mindspore.nn import Cell
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P

@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Test tensor inplace grad operations."""
 
 import pytest
 import numpy as np
@@ -285,8 +286,9 @@ def test_tensor_inplace_scatter_grad():
 
     @test_utils.run_with_cell
     def scatter_val_with_grad(x, dim, index, value, reduce):
-        return (x * True).scatter_(dim=dim, index=index, value=value,
-                                   **(dict(reduce=reduce) if reduce != 'none' else {}))
+        return (x * True).scatter_(
+            dim=dim, index=index, value=value,
+            **({"reduce": reduce} if reduce != 'none' else {}))
     ## inplace backward
     context.set_context(jit_level='O0')
     slf = Tensor([[2] * 4] * 3, dtype=ms.float32)

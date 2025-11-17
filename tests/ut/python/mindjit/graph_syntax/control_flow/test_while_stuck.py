@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Test while stuck operations."""
+
 import os
 import mindspore as ms
 from mindspore import jit, mutable, Tensor, vmap, ops

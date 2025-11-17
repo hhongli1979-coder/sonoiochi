@@ -19,7 +19,7 @@ import subprocess
 import numpy as np
 from mindspore import Tensor, Parameter, ParameterTuple, jit, ops, context
 from mindspore._extends.parse import compile_config
-import mindspore.nn as nn
+from mindspore import nn
 from mindspore.ops.auto_generate import TransposeView
 from tests.mark_utils import arg_mark
 
@@ -378,7 +378,7 @@ def test_filter_grad_jit_pijit_with_different_position():
 
 class ParamNet(nn.Cell):
     def __init__(self):
-        super(ParamNet, self).__init__()
+        super().__init__()
         self.w = Parameter(Tensor([2., 2.]), name="w")
         self.z = Parameter(Tensor([3., 3.]), name="z")
     @jit

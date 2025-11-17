@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Test graph fallback runtime none operations."""
+
 import os
 import sys
 import time
@@ -22,7 +24,7 @@ import numpy as np
 from mindspore import Tensor, jit, context, Parameter, ops
 from mindspore.nn import Cell
 from mindspore.nn.probability import distribution
-import mindspore.nn as nn
+from mindspore import nn
 import mindspore.common.dtype as mstype
 import mindspore as ms
 from tests.mark_utils import arg_mark
@@ -428,7 +430,7 @@ def test_none_is_input_of_dict_return():
     def foo():
         x = {'a': 'a', 'b': 'b'}
         y = x.get('a')
-        z = dict(y=y, u=9, v=False, w=None)
+        z = {"y": y, "u": 9, "v": False, "w": None}
         return z
 
     out = foo()
@@ -448,7 +450,7 @@ def test_none_nested_input_of_dict_return():
     def foo():
         x = {'a': 'a', 'b': 'b'}
         y = x.get('a')
-        z = dict(y=y, u=9, v=False, w=(None, None), q=[1, (2, None), None])
+        z = {"y": y, "u": 9, "v": False, "w": (None, None), "q": [1, (2, None), None]}
         return z
 
     out = foo()
@@ -653,7 +655,7 @@ def test_none_in_value_list_tuple_dict():
 
     @jit
     def foo():
-        return list((1, "a", None, [1, "a", None], dict(y=1, u=None)))
+        return list((1, "a", None, [1, "a", None], {"y": 1, "u": None}))
 
     out = foo()
     assert out == [1, "a", None, [1, "a", None], {"y": 1, "u": None}]

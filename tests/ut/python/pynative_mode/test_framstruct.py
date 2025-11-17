@@ -797,6 +797,7 @@ class IfDeferInline(nn.Cell):
     def construct(self, inputs):
         x = self.mul(inputs, self.mul_weight)
         if True:
+            # pylint: disable=self-assigning-variable
             x = x
         return x
 

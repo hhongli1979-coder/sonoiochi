@@ -787,6 +787,7 @@ def test_tensor_all_construct_lack_branch():
                 return self.logicaland(input1, input2)
             while input1.any():
                 return self.logicalor(input1, input2)
+            return None
             # NOTICE: here missing return statement, default return None
 
     input_np_1 = np.random.choice([True], size=(2, 3, 4, 5))

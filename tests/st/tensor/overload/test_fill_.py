@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Test fill_ operations."""
 
 import numpy as np
 import pytest
@@ -57,7 +58,7 @@ def fill__forward_func(input_x, value):
 
 @jit(backend="ms_backend")
 def fill__backward_func_scalar(input_x, value):
-    grad_fn = ms.grad(fill__forward_func, grad_position=(0))
+    grad_fn = ms.grad(fill__forward_func, grad_position=0)
     return grad_fn(input_x, value)
 
 

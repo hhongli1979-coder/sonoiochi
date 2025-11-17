@@ -12,12 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Test switch layer operations."""
+
 import pytest
 import numpy as np
 from tests.mark_utils import arg_mark
 import mindspore as ms
-import mindspore
-import mindspore.context as context
+from mindspore import context
 from mindspore import Tensor, nn, jit
 from mindspore.common import dtype as mstype
 from mindspore.ops.composite import GradOperation

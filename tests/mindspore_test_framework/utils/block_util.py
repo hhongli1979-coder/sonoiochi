@@ -347,16 +347,22 @@ def create_funcs(verification_set, block_generator, block_runner, grad_op=None, 
             # gradient
             if grad_op:
                 if num_outputs == 0:
-                    grad_position = tuple([idx for idx, t in enumerate(inputs) if isinstance(t, Tensor) and _is_differentiable_type(t.dtype)])
+                    grad_position = tuple(
+                        idx for idx, t in enumerate(inputs)
+                        if isinstance(t, Tensor) and _is_differentiable_type(t.dtype))
                     grad_op_ = GradOperation(get_all=False,
                                              get_by_list=grad_op.get_by_list, sens_param=False, get_by_position=True)
-                    b = block_generator(block, grad_op_, len(inputs), desc_const=desc_const,
-                                        const_first=const_first, add_fake_input=add_fake_input, grad_position=grad_position)
+                    b = block_generator(
+                        block, grad_op_, len(inputs), desc_const=desc_const,
+                        const_first=const_first, add_fake_input=add_fake_input, grad_position=grad_position)
                     return block_runner(b, *inputs, rand_func=rand_func)
                 if num_outputs == 1:
-                    grad_position = tuple([idx for idx, t in enumerate(inputs[:-1]) if isinstance(t, Tensor) and _is_differentiable_type(t.dtype)])
-                    b = block_generator(block, grad_op, len(inputs) - 1, inputs[-1], desc_const=desc_const,
-                                        const_first=const_first, add_fake_input=add_fake_input, grad_position=grad_position)
+                    grad_position = tuple(
+                        idx for idx, t in enumerate(inputs[:-1])
+                        if isinstance(t, Tensor) and _is_differentiable_type(t.dtype))
+                    b = block_generator(
+                        block, grad_op, len(inputs) - 1, inputs[-1], desc_const=desc_const,
+                        const_first=const_first, add_fake_input=add_fake_input, grad_position=grad_position)
                     return block_runner(b, *(inputs[:-1]), rand_func=rand_func)
                 if split_outputs:
                     block_inputs = inputs[0:len(inputs) - num_outputs]
@@ -364,10 +370,13 @@ def create_funcs(verification_set, block_generator, block_runner, grad_op=None, 
                     ret = []
                     for i in range(num_outputs):
                         bi_inputs = list(block_inputs)
-                        grad_position = tuple([idx for idx, t in enumerate(bi_inputs) if isinstance(t, Tensor) and _is_differentiable_type(t.dtype)])
+                        grad_position = tuple(
+                            idx for idx, t in enumerate(bi_inputs)
+                            if isinstance(t, Tensor) and _is_differentiable_type(t.dtype))
                         bi = get_output_cell(block, len(block_inputs), i)
-                        bi = block_generator(bi, grad_op, len(bi_inputs), sens_inputs[i], desc_const=desc_const,
-                                             const_first=const_first, add_fake_input=add_fake_input, grad_position=grad_position)
+                        bi = block_generator(
+                            bi, grad_op, len(bi_inputs), sens_inputs[i], desc_const=desc_const,
+                            const_first=const_first, add_fake_input=add_fake_input, grad_position=grad_position)
                         grads_i = block_runner(bi, *bi_inputs, rand_func=rand_func)
                         if isinstance(grads_i, tuple):
                             ret.extend(grads_i)
@@ -376,9 +385,12 @@ def create_funcs(verification_set, block_generator, block_runner, grad_op=None, 
                     return ret
                 block_inputs = inputs[0:len(inputs) - num_outputs]
                 sens_inputs = tuple(inputs[len(inputs) - num_outputs:])
-                grad_position = tuple([idx for idx, t in enumerate(block_inputs) if isinstance(t, Tensor) and _is_differentiable_type(t.dtype)])
-                b = block_generator(block, grad_op, len(block_inputs), sens_inputs, desc_const=desc_const,
-                                    const_first=const_first, add_fake_input=add_fake_input, grad_position=grad_position)
+                grad_position = tuple(
+                    idx for idx, t in enumerate(block_inputs)
+                    if isinstance(t, Tensor) and _is_differentiable_type(t.dtype))
+                b = block_generator(
+                    block, grad_op, len(block_inputs), sens_inputs, desc_const=desc_const,
+                    const_first=const_first, add_fake_input=add_fake_input, grad_position=grad_position)
                 return block_runner(b, *block_inputs, rand_func=rand_func)
             # forward
             inputs_num = len(inputs)

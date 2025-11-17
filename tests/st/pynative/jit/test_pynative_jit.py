@@ -12,16 +12,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Test pynative jit operations."""
+
 import numpy as np
 import mindspore as ms
-import mindspore.nn as nn
-import mindspore.ops as P
+from mindspore import nn
+from mindspore.ops import operations as P
 from mindspore import Tensor
 from mindspore.nn.optim import Momentum
 from mindspore.common.api import jit
 from mindspore.common import Parameter, ParameterTuple
 from mindspore import dtype as mstype
-import mindspore.context as context
+from mindspore import context
 import mindspore.ops.functional as F
 from tests.st.pynative.utils import GradOfDefault
 from tests.mark_utils import arg_mark

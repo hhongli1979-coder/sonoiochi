@@ -12,12 +12,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Test ops cross operations."""
+
 import pytest
 import numpy as np
 import mindspore as ms
 from mindspore.mint import cross
 from mindspore import Tensor
-import tests.st.utils.test_utils as test_utils
+from tests.st.utils import test_utils
 from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.mark_utils import arg_mark
 
