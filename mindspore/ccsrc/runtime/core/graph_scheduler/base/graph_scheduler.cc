@@ -1053,7 +1053,7 @@ void GraphScheduler::ProcessUceError(ActorSet *const actor_set, OpContext<Kernel
     } else if (UCEException::GetInstance().get_uce_flag()) {
       MS_LOG(WARNING) << "There is a UCE error, reset the actor state.";
     }
-      MS_LOG(WARNING) << "Clear state start.";
+    MS_LOG(WARNING) << "Clear state start.";
     ClearKernelActorDataForUce(actor_set, context);
     ClearControlActorDataForUce(actor_set, context);
 
