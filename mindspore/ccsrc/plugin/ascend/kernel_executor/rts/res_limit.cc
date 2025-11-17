@@ -43,6 +43,9 @@ bool ResLimitKernel::Init(const AnfNodePtr &anf_node) {
     limit_info.stream_id = GetValue<uint32_t>(primitive->GetAttr(kAttrStreamId));
     res_limit_infos_.push_back(limit_info);
   }
+  if (common::AnfAlgo::HasNodeAttr(kAttrIsKernelDynamicImpl, anf_node->cast<CNodePtr>())) {
+    is_dyn_graph_ = GetValue<bool>(primitive->GetAttr(kAttrIsKernelDynamicImpl));
+  }
   return true;
 }
 
@@ -59,10 +62,12 @@ int ResLimitKernel::Resize(const std::vector<KernelTensor *> &, const std::vecto
 
 bool ResLimitKernel::Launch(const std::vector<KernelTensor *> &, const std::vector<KernelTensor *> &,
                             const std::vector<KernelTensor *> &, void *stream_ptr) {
-  for (const auto &iter : res_limit_infos_) {
-    auto ret = CALL_ASCEND_API(aclrtSetStreamResLimit, stream_ptr, iter.type, iter.core_num);
-    if (ret != ACL_SUCCESS) {
-      MS_LOG(EXCEPTION) << "Call aclrtSetStreamResLimit failed! Error flag is " << ret;
+  if (is_dyn_graph_) {
+    for (const auto &iter : res_limit_infos_) {
+      auto ret = CALL_ASCEND_API(aclrtSetStreamResLimit, stream_ptr, iter.type, iter.core_num);
+      if (ret != ACL_SUCCESS) {
+        MS_LOG(EXCEPTION) << "Call aclrtSetStreamResLimit failed! Error flag is " << ret;
+      }
     }
   }
   return true;

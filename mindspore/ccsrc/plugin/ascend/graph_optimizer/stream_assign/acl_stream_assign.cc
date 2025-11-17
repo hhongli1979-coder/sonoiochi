@@ -290,6 +290,7 @@ CNodePtr AclStreamAssign::CreateLimitApplyKernel(const NotNull<KernelGraphPtr> &
 void AclStreamAssign::InsertResLimitForNonTaskSink(const NotNull<KernelGraphPtr> &kernel_graph,
                                                    DeviceResManager *device_res_manager) {
   bool enable_with_stream = false;
+  bool is_dyn_graph = false;
   mindspore::HashMap<size_t, ResLimitInfoPtr> stream_res_limit_map;
   auto kernels = kernel_graph->execution_order();
   std::vector<CNodePtr> new_exec_orders;
@@ -310,6 +311,11 @@ void AclStreamAssign::InsertResLimitForNonTaskSink(const NotNull<KernelGraphPtr>
     if (IsUsersSetResLimitOp(kernel, kAttrCubeNum, &cube_num) ||
         IsUsersSetResLimitOp(kernel, kAttrVectorNum, &vector_num)) {
       enable_with_stream = true;
+    }
+    if (common::AnfAlgo::IsDynamicShape(kernel) ||
+        common::AnfAlgo::IsDynamicSequence(kernel) | common::AnfAlgo::IsAnyTypeOutput(kernel) ||
+        common::AnfAlgo::IsDynamicValue(kernel)) {
+      is_dyn_graph = true;
     }
   }
   if (!enable_with_stream) {
@@ -353,6 +359,7 @@ void AclStreamAssign::InsertResLimitForNonTaskSink(const NotNull<KernelGraphPtr>
       AnfAlgo::SetStreamId(process_stream_id, limit_node.get());
       streams_set.insert(process_stream_id);
       common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue<uint32_t>(process_stream_id), limit_node);
+      common::AnfAlgo::SetNodeAttr(kAttrIsKernelDynamicImpl, MakeValue<bool>(is_dyn_graph), limit_node);
       MS_LOG(DEBUG) << "Create Limit node " << limit_node->fullname_with_scope()
                     << ", stream id: " << process_stream_id;
       new_exec_orders.push_back(limit_node);
@@ -367,6 +374,7 @@ void AclStreamAssign::InsertResLimitForNonTaskSink(const NotNull<KernelGraphPtr>
     AnfAlgo::SetStreamId(stream, limit_node.get());
     streams_set.insert(stream);
     common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue<uint32_t>(stream), limit_node);
+    common::AnfAlgo::SetNodeAttr(kAttrIsKernelDynamicImpl, MakeValue<bool>(is_dyn_graph), limit_node);
     MS_LOG(DEBUG) << "Create Restore Limit node " << limit_node->fullname_with_scope() << ", stream id: " << stream;
     new_exec_orders.push_back(limit_node);
   }
