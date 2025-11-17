@@ -3610,7 +3610,7 @@ class Cell(Cell_):
             cell._recompute(mode, True)
 
     @args_type_check(mp_comm_recompute=bool, parallel_optimizer_comm_recompute=bool)
-    def recompute(self, use_reentrant=True, fuse_recompute=False, **kwargs):
+    def recompute(self, *, use_reentrant=True, fuse_recompute=False, **kwargs):
         """
         Set the cell recomputed. All the primitive in the cell except the outputs will be set recomputed.
         If a primitive set recomputed feeds into some backward nodes for computing gradient, rather than
@@ -3645,10 +3645,11 @@ class Cell(Cell_):
                 the recomputation of these two operators will be merged. In this case, the output activation values
                 of the first cell will not be saved. If fuse_recompute=False, we will not merge adjacent cells.
                 Default: ``False`` .
-            mp_comm_recompute (bool): Specifies whether the model parallel communication operators
-                in the cell are recomputed in auto parallel or semi auto parallel mode. Default: ``True`` .
-            parallel_optimizer_comm_recompute (bool): Specifies whether the communication operator allgathers
-                introduced by optimizer shard are recomputed in auto parallel or semi auto parallel mode.
+            kwargs:
+                mp_comm_recompute (bool): Specifies whether the model parallel communication operators
+                    in the cell are recomputed in auto parallel or semi auto parallel mode. Default: ``True`` .
+                parallel_optimizer_comm_recompute (bool): Specifies whether the communication operator allgathers
+                    introduced by optimizer shard are recomputed in auto parallel or semi auto parallel mode.
                 Default: ``False`` .
         """
         if fuse_recompute:
