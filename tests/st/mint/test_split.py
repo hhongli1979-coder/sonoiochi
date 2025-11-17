@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Test Split"""
 import numpy as np
 import pytest
 
@@ -53,6 +54,7 @@ def test_mint_split_normal(mode):
         expect_outs = np.split(x_np, indeices, dim)
 
         outs = split_forward(x, split_size, dim)
+        # pylint: disable=C0200
         for i in range(len(outs)):
             assert outs[i].shape == expect_outs[i].shape
             assert np.allclose(outs[i].asnumpy(), expect_outs[i])
