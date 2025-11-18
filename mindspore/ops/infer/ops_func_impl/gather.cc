@@ -87,6 +87,7 @@ BaseShapePtr GatherFuncImpl::InferShape(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex3]);
   auto params_shape = input_args[kInputIndex0]->GetShape()->GetShapeVector();
   auto indices_shape = input_args[kInputIndex1]->GetShape()->GetShapeVector();
+  MS_LOG(INFO) << "input_id shape :" << indices_shape;
   if (IsDynamicRank(params_shape) || IsDynamicRank(indices_shape)) {
     return std::make_shared<abstract::TensorShape>(ShapeVector{abstract::Shape::kShapeRankAny});
   }
@@ -157,6 +158,7 @@ BaseShapePtr GatherFuncImpl::InferShape(const PrimitivePtr &primitive,
     return out_vec;
   };
   auto output_shape = calc_shape(indices_shape, params_shape);
+  MS_LOG(INFO) << "gather_out shape :" << output_shape;
   return std::make_shared<abstract::TensorShape>(output_shape);
 }
 

@@ -150,6 +150,8 @@ BaseShapePtr MatMulExtFuncImpl::InferShape(const PrimitivePtr &primitive,
                                            primitive->name());
   auto x_shp = input_args[kInputIndex0]->GetShape()->GetShapeVector();
   auto y_shp = input_args[kInputIndex1]->GetShape()->GetShapeVector();
+  MS_LOG(INFO) << "matmul_x :" << x_shp;
+  MS_LOG(INFO) << "matmul_y :" << y_shp;
   if (IsDynamicRank(x_shp) || IsDynamicRank(y_shp)) {
     return std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeRankAny}));
   }
@@ -164,6 +166,7 @@ BaseShapePtr MatMulExtFuncImpl::InferShape(const PrimitivePtr &primitive,
 
   ShapeVector ret_shape;
   MatMulMakeShape(&ret_shape, x_shp, y_shp);
+  MS_LOG(INFO) << "matmul_out :" << ret_shape;
   return std::make_shared<abstract::Shape>(std::move(ret_shape));
 }
 
