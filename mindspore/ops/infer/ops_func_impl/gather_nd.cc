@@ -21,13 +21,12 @@
 
 namespace mindspore {
 namespace ops {
-ShapeArray GatherNdFuncImpl::InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
-  MS_EXCEPTION_IF_NULL(input_infos[kIndex0]);
-  const auto &input_x_shape = input_infos[kIndex0]->GetShape();
-  MS_EXCEPTION_IF_NULL(input_infos[kIndex1]);
-  const auto &indices_shape = input_infos[kIndex1]->GetShape();
+BaseShapePtr GatherNdFuncImpl::InferShape(const PrimitivePtr &primitive,
+                                          const std::vector<AbstractBasePtr> &input_args) const {
+  const auto &input_x_shape = input_args[kIndex0]->GetShape()->GetShapeVector();
+  const auto &indices_shape = input_args[kIndex1]->GetShape()->GetShapeVector();
   if (IsDynamicRank(input_x_shape) || IsDynamicRank(indices_shape)) {
-    return {{abstract::Shape::kShapeRankAny}};
+    return std::make_shared<abstract::TensorShape>(ShapeVector{abstract::Shape::kShapeRankAny});
   }
 
   std::vector<int64_t> indices_new_shape = indices_shape;
@@ -41,7 +40,7 @@ ShapeArray GatherNdFuncImpl::InferShape(const PrimitivePtr &primitive, const Inf
   auto indices_end_value = indices_new_shape[indices_rank - kIndex1];
 
   if (indices_end_value == abstract::Shape::kShapeDimAny) {
-    return {{abstract::Shape::kShapeRankAny}};
+    return std::make_shared<abstract::TensorShape>(ShapeVector{abstract::Shape::kShapeRankAny});
   }
 
   MS_CHECK_VALUE(
@@ -58,13 +57,12 @@ ShapeArray GatherNdFuncImpl::InferShape(const PrimitivePtr &primitive, const Inf
     output_shape.push_back(input_x_shape[i]);
   }
 
-  return {output_shape};
+  return std::make_shared<abstract::TensorShape>(output_shape);
 }
 
-std::vector<TypeId> GatherNdFuncImpl::InferType(const PrimitivePtr &primitive,
-                                                const InferInfoPtrList &input_infos) const {
-  MS_EXCEPTION_IF_NULL(input_infos[kIndex0]);
-  return {input_infos[kIndex0]->GetType()};
+TypePtr GatherNdFuncImpl::InferType(const PrimitivePtr &primitive,
+                                    const std::vector<AbstractBasePtr> &input_args) const {
+  return input_args[kIndex0]->GetType();
 }
 }  // namespace ops
 }  // namespace mindspore
