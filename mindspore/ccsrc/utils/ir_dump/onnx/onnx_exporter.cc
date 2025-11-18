@@ -5518,6 +5518,7 @@ void OnnxExporter::InitExportTables(std::vector<std::pair<PrimitivePtr, ExportFu
     {prim::kPrimBatchMatMulExt, &OnnxExporter::ExportPrimBatchMatMulExt},
     {prim::kPrimTransposeExtView, &OnnxExporter::ExportPrimTransposeExt},
     {prim::kPrimSplitTensor, &OnnxExporter::ExportPrimSplitTensor},
+    {prim::kPrimSplitTensorView, &OnnxExporter::ExportPrimSplitTensor},
     {prim::kPrimAddExt, &OnnxExporter::ExportPrimAddExt},
     {prim::kPrimSliceExt, &OnnxExporter::ExportPrimSliceExt},
     {prim::kPrimBatchNormExt, &OnnxExporter::ExportPrimBatchNormExt},
