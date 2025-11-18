@@ -198,6 +198,109 @@ class PipelineScheduleRuntime(ABC):
                 stage.exec_bwd_send_ops(micro_index)
         self.sync_shared_parameters_grad()
 
+        def add_send_recv(self, scheduler, style='loop'):
+            """
+            Unified function combining _time_schedule_ and monitor_scheduler_execution functionality
+            Create schedule for each rank and automatically add communication operations
+
+            Args:
+                scheduler: Compute schedule table with None
+                style: Communication style
+
+            Returns:
+                Complete schedule table for each rank (including communication operations)
+            """
+
+            def _need_com(action, style):
+                """Internal function: Determine if communication is needed"""
+                if action._type == MetaStepType.FWD:
+                    # Forward computation: If not last stage and next stage on different rank, need communication
+                    if action._stage_index == self._stage_num - 1:
+                        return False  # Last stage doesn't need forward communication
+                    next_stage_rank = stage_to_rank(action._stage_index + 1, style)
+                    current_rank = stage_to_rank(action._stage_index, style)
+                    return next_stage_rank != current_rank
+
+                elif action._type == MetaStepType.BWD:
+                    # Backward computation: If not first stage and previous stage on different rank, need communication
+                    if action._stage_index == 0:
+                        return False  # First stage doesn't need backward communication
+                    prev_stage_rank = stage_to_rank(action._stage_index - 1, style)
+                    current_rank = stage_to_rank(action._stage_index, style)
+                    return prev_stage_rank != current_rank
+
+                return False
+
+            def stage_to_rank(stage_index, style):
+                """Internal function: Map stage index to rank"""
+                if style == 'loop':
+                    return stage_index % self.real_stage_num
+                elif style == 'v':
+                    # First half stages allocated sequentially
+                    if stage_index < self.real_stage_num:
+                        return stage_index
+                    # Second half stages allocated in reverse order
+                    else:
+                        return self._stage_num - 1 - stage_index
+
+            def process_rank_communication(rank, operation, new_schedule):
+                """Process communication operations for single rank"""
+                if operation is None:  # Don't actively add communication
+                    return
+
+                stage_index = operation._stage_index
+
+                # Adjacent ranks
+                pre_rank = stage_to_rank(stage_index - 1, style) if stage_index > 0 else 0
+                nxt_rank = stage_to_rank(stage_index + 1, style) if stage_index < self._stage_num else None
+
+                if (operation._type is MetaStepType.FWD and
+                        _need_com(operation, style)):
+                    # Add FWD_SEND and FWD_RECV
+                    new_schedule[rank].append(MetaStep(micro_index=operation._micro_index,
+                                                       type=MetaStepType.FWD_SEND,
+                                                       stage_index=stage_index))
+                    new_schedule[nxt_rank].append(MetaStep(micro_index=operation._micro_index,
+                                                           type=MetaStepType.FWD_RECV,
+                                                           stage_index=stage_index + 1))
+                elif (operation._type is MetaStepType.BWD and
+                      _need_com(operation, style)):
+                    # Add BWD_RECV and BWD_SEND
+                    new_schedule[rank].append(MetaStep(micro_index=operation._micro_index,
+                                                       type=MetaStepType.BWD_SEND,
+                                                       stage_index=stage_index))
+                    new_schedule[pre_rank].append(MetaStep(micro_index=operation._micro_index,
+                                                           type=MetaStepType.BWD_RECV,
+                                                           stage_index=stage_index - 1))
+
+            # 1. Find longest schedule sequence length
+            max_length = max(len(schedule) for schedule in scheduler.values())
+
+            # 2. Initialize new schedule table
+            new_schedule = {rank: [] for rank in range(self.real_stage_num)}
+
+            # 3. Traverse by time step and add communication operations
+            for time_step in range(max_length):
+                current_operations = {}
+                # Collect all rank operations for current time step
+                for rank in range(self.real_stage_num):
+                    if time_step < len(scheduler[rank]):
+                        operation = scheduler[rank][time_step]
+                        current_operations[rank] = operation
+                        new_schedule[rank].append(operation) if operation is not None else None
+                    else:
+                        current_operations[rank] = None
+
+                # Process even rank communication
+                for rank in range(0, self.real_stage_num, 2):
+                    process_rank_communication(rank, current_operations[rank], new_schedule)
+
+                # Process odd rank communication
+                for rank in range(1, self.real_stage_num, 2):
+                    process_rank_communication(rank, current_operations[rank], new_schedule)
+
+            return new_schedule
+
 
 class ScheduleGPipe(PipelineScheduleRuntime):
     """
@@ -422,4 +525,6 @@ class ScheduleInterleaved1F1B(PipelineScheduleRuntime):
             if self.micro_batch_num < self.real_stage_num and bwd_micro_idx == self.micro_batch_num - 1:
                 order_list.extend([None] * (self.real_stage_num - self.micro_batch_num))
             bwd_stage_micro_index[bwd_stage_idx] += 1
+
+        order_list = self.add_send_recv(order_list)
         return order_list
