@@ -203,16 +203,17 @@ def test_if_in_if_02():
     control_flow_if_in_if(IfInIfNet2, x, expect1, expect2)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level0', card_mark='onecard',
+          essential_mark='essential')
 def test_if_in_if_03():
     """
     Feature: Control flow
     Description: Test control flow in graph mode.
     Expectation: No exception.
     """
+
     x = Tensor(2, mstype.int32)
-    expect1 = Tensor(7, mstype.int32)
+    expect1 = Tensor(22, mstype.int32)
     expect2 = (Tensor(1, mstype.int32),)
     control_flow_if_in_if(IfInIfNet3, x, expect1, expect2)
 

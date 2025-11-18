@@ -335,6 +335,35 @@ def get_assign_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
+def get_inplace_vmap_rule(prim, axis_size):
+    """VmapRule for `Inplace*` operations, such as `InplaceAddExt` and `InplaceAddsExt`."""
+    if isinstance(prim, str):
+        prim_name = prim
+        prim = Primitive(prim)
+    else:
+        prim_name = prim.name
+
+    def vmap_rule(variable_bdim, value_bdim, alpha, u_monad):
+        var, var_dim = variable_bdim
+        val, val_dim = value_bdim
+        alpha_value, alpha_dim = alpha
+
+        if var_dim is None:
+            if val_dim is not None:
+                _raise_value_error("The source axis of `variable` is None, but the source "
+                                   "axis of `value` is not None. The execution order of "
+                                   "operator `{}` cannot be guaranteed.".format(prim_name))
+        else:
+            if val_dim is None:
+                val = _broadcast_by_axis(val, var_dim, axis_size)
+            else:
+                val = mnp.moveaxis(val, val_dim, var_dim)
+        out = prim(var, val, alpha_value, u_monad)
+        return out, var_dim
+
+    return vmap_rule
+
+
 def get_unop_vmap_rule(prim, axis_size):
     """VmapRule for unary operations, such as `Sin` and `Cos`."""
     if isinstance(prim, str):

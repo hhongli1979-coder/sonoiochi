@@ -20,6 +20,7 @@
 #include <utility>
 #include <memory>
 
+#include "abstract/abstract_value.h"
 #include "utils/trace_info.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
@@ -129,42 +130,12 @@ static inline std::pair<FuncGraphPtr, std::vector<CNodePtr>> SearchFuncGraphCall
   return {nullptr, {}};
 }
 
-static inline std::pair<mindspore::HashSet<size_t>, mindspore::HashMap<size_t, size_t>> EraseUnusedParameters(
-  const FuncGraphPtr &fg, bool eliminate_only_returned_parameter) {
+static inline void RemoveUnusedParametersFromGraph(
+  const FuncGraphPtr &fg, mindspore::HashSet<size_t> &unused_parameter_indexes) {
   MS_EXCEPTION_IF_NULL(fg);
   const FuncGraphManagerPtr &manager = fg->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  const auto &manager_node_users = manager->node_users();
   const auto &parameters = fg->parameters();
-  mindspore::HashSet<size_t> unused_parameter_indexes;
-  mindspore::HashMap<size_t, size_t> only_return_parameter_indexes;
-  // Traverse to find all unused parameters.
-  size_t index = 0;
-  for (const auto &parameter : parameters) {
-    const auto &node_users_it = manager_node_users.find(parameter);
-    if (node_users_it == manager_node_users.end() || node_users_it->second.empty()) {
-      (void)unused_parameter_indexes.emplace(index);
-    } else if (eliminate_only_returned_parameter && fg->has_flag(FUNC_GRAPH_FLAG_NO_INLINE) &&
-               node_users_it->second.size() == 1) {
-      auto user = node_users_it->second.begin()->first;
-      auto pos = node_users_it->second.begin()->second;
-      // The parameter only used as returned MakeTuple's element.
-      if (IsPrimitiveCNode(user, prim::kPrimMakeTuple) && fg->output() == user) {
-        MS_LOG(DEBUG) << "Found only returned parameter[" << index << "] at output index[" << pos << "] of "
-                      << user->DebugString();
-        (void)only_return_parameter_indexes.emplace(pos, index);
-        (void)unused_parameter_indexes.emplace(index);
-        // Erase the unused element in returned MakeTuple CNode.
-        auto user_cnode = dyn_cast<CNode>(user);
-        MS_EXCEPTION_IF_NULL(user_cnode);
-        auto zero_value = NewValueNode(MakeValue<int64_t>(0));
-        zero_value->set_abstract(std::make_shared<abstract::AbstractScalar>(std::make_shared<Int64Imm>(0)));
-        user_cnode->set_input(IntToSize(pos), zero_value);
-      }
-    }
-    index++;
-  }
-  // Erase unused parameters.
   std::vector<AnfNodePtr> new_parameters;
   const auto &var_arg_node = fg->GetVariableArgParameter();
   const auto &kw_arg_node = fg->GetVariableKwargParameter();
@@ -201,6 +172,48 @@ static inline std::pair<mindspore::HashSet<size_t>, mindspore::HashMap<size_t, s
     }
   }
   manager->SetParameters(fg, new_parameters);
+}
+
+static inline std::pair<mindspore::HashSet<size_t>, mindspore::HashMap<size_t, size_t>> EraseUnusedParameters(
+  const FuncGraphPtr &fg, bool eliminate_only_returned_parameter) {
+  MS_EXCEPTION_IF_NULL(fg);
+  const FuncGraphManagerPtr &manager = fg->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  const auto &manager_node_users = manager->node_users();
+  const auto &parameters = fg->parameters();
+  mindspore::HashSet<size_t> unused_parameter_indexes;
+  mindspore::HashMap<size_t, size_t> only_return_parameter_indexes;
+  // Traverse to find all unused parameters.
+  size_t index = 0;
+  for (const auto &parameter : parameters) {
+    const auto &node_users_it = manager_node_users.find(parameter);
+    if (node_users_it == manager_node_users.end() || node_users_it->second.empty()) {
+      (void)unused_parameter_indexes.emplace(index);
+    } else if (eliminate_only_returned_parameter && fg->has_flag(FUNC_GRAPH_FLAG_NO_INLINE) &&
+               node_users_it->second.size() == 1) {
+      auto user = node_users_it->second.begin()->first;
+      auto pos = node_users_it->second.begin()->second;
+      // The parameter only used as returned MakeTuple's element.
+      if (IsPrimitiveCNode(user, prim::kPrimMakeTuple) && fg->output() == user) {
+        MS_LOG(DEBUG) << "Found only returned parameter[" << index << "] at output index[" << pos << "] of "
+                      << user->DebugString();
+        (void)only_return_parameter_indexes.emplace(pos, index);
+        (void)unused_parameter_indexes.emplace(index);
+        // Erase the unused element in returned MakeTuple CNode.
+        auto user_cnode = dyn_cast<CNode>(user);
+        MS_EXCEPTION_IF_NULL(user_cnode);
+        auto zero_value = NewValueNode(MakeValue<int64_t>(0));
+        zero_value->set_abstract(std::make_shared<abstract::AbstractScalar>(std::make_shared<Int64Imm>(0)));
+        user_cnode->set_input(IntToSize(pos), zero_value);
+      }
+    }
+    index++;
+  }
+  // Erase unused parameters.
+  if (!unused_parameter_indexes.empty()) {
+    RemoveUnusedParametersFromGraph(fg, unused_parameter_indexes);
+  }
+
   return {unused_parameter_indexes, only_return_parameter_indexes};
 }
 
@@ -378,6 +391,204 @@ class ParameterEliminator {
 
  private:
   bool eliminate_only_returned_parameter_{false};
+};
+
+class NoneParameterEliminator {
+ public:
+  NoneParameterEliminator() = default;
+  virtual ~NoneParameterEliminator() = default;
+  bool operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &) {
+    bool ischanged = false;
+    for (const auto &fg : func_graph->func_graphs_used_total()) {
+      if (fg == nullptr || fg->has_flag(FUNC_GRAPH_FLAG_DEFER_INLINE) || fg->has_flag(FUNC_GRAPH_RECOMPUTE_K_GRAPH) ||
+          fg->has_flag(FUNC_GRAPH_FLAG_ROLLED_HEADER)) {
+        continue;
+      }
+
+      if (!IsNoneParameterExists(fg)) {
+        MS_LOG(DEBUG) << "No None parameter in fg: " << fg->ToString();
+        continue;
+      }
+
+      const auto &callers = GetCallers(fg);
+      if (callers.empty()) {
+        MS_LOG(DEBUG) << "Caller of fg is empty fg: " << fg->ToString();
+        continue;
+      }
+
+      const auto &unused_parameter_indexes = EraseUnusedNoneParameters(fg);
+      if (!unused_parameter_indexes.empty()) {
+        ischanged = true;
+        for (auto caller : callers) {
+          AdjustCallerArgs(fg, caller, unused_parameter_indexes);
+        }
+      }
+    }
+    return ischanged;
+  }
+
+ private:
+  static bool IsNoneParameterExists(const FuncGraphPtr &fg) {
+    for (const auto &param : fg->parameters()) {
+      if (param != nullptr && param->abstract() != nullptr && param->abstract()->isa<abstract::AbstractNone>()) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  static bool IsCallOrPartialNode(const AnfNodePtr &node) {
+    if (node == nullptr || !node->isa<CNode>()) {
+      return false;
+    }
+    if (IsPrimitiveCNode(node, prim::kPrimPartial)) {
+      return true;
+    }
+    if (IsPrimitiveCNode(node, prim::kPrimCall)) {
+      return true;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    if (!cnode->inputs().empty()) {
+      auto fg_input = cnode->input(0);
+      if (fg_input->isa<ValueNode>() && GetValueNode<FuncGraphPtr>(fg_input) != nullptr) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  static FuncGraphPtr GetTargetFuncGraphFromNode(const AnfNodePtr &node) {
+    if (!node->isa<CNode>()) {
+      return nullptr;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    if (cnode->inputs().empty()) {
+      return nullptr;
+    }
+    if (IsPrimitiveCNode(node, prim::kPrimPartial)) {
+      if (cnode->inputs().size() > 1) {
+        return GetValueNode<FuncGraphPtr>(cnode->input(1));
+      }
+      return nullptr;
+    }
+
+    auto fg_input = cnode->input(0);
+    if (fg_input->isa<ValueNode>()) {
+      return GetValueNode<FuncGraphPtr>(fg_input);
+    }
+
+    return nullptr;
+  }
+
+  static bool IsParameterOnlyUsedInRecursiveCall(const FuncGraphPtr &source_graph, const FuncGraphPtr &target_graph,
+                                                 int parameter_index) {
+    if (source_graph == nullptr || target_graph == nullptr) {
+      return false;
+    }
+
+    const FuncGraphManagerPtr &manager = source_graph->manager();
+    MS_EXCEPTION_IF_NULL(manager);
+    const auto &node_users_map = manager->node_users();
+    const auto &source_parameters = source_graph->parameters();
+
+    if (parameter_index < 0 || static_cast<size_t>(parameter_index) >= source_parameters.size()) {
+      return false;
+    }
+
+    const auto &none_parameter = source_parameters[parameter_index];
+    MS_LOG(DEBUG) << "Checking none parameter: " << none_parameter->DebugString(AnfNode::DebugStringLevel::kLevel2);
+    const auto &users_iterator = node_users_map.find(none_parameter);
+    if (users_iterator == node_users_map.end() || users_iterator->second.empty()) {
+      return true;
+    }
+
+    const auto &parameter_users = users_iterator->second;
+    for (const auto &user_entry : parameter_users) {
+      auto user_node = user_entry.first;
+      MS_EXCEPTION_IF_NULL(user_node);
+      MS_LOG(DEBUG) << "Parameter user node: " << user_node->DebugString(AnfNode::DebugStringLevel::kLevel2);
+      if (!IsCallOrPartialNode(user_node)) {
+        return false;
+      }
+
+      auto called_graph = GetTargetFuncGraphFromNode(user_node);
+      if (called_graph != target_graph) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  static mindspore::HashSet<size_t> EraseUnusedNoneParameters(const FuncGraphPtr &fg) {
+    MS_EXCEPTION_IF_NULL(fg);
+    const FuncGraphManagerPtr &manager = fg->manager();
+    MS_EXCEPTION_IF_NULL(manager);
+    const auto &manager_node_users = manager->node_users();
+    const auto &parameters = fg->parameters();
+    mindspore::HashSet<size_t> unused_parameter_indexes;
+    // Pattern:
+    // In fg0: none_param only used in Partial(fg1, param_0, none_param)
+    // In fg1: none_param only used in call(fg0, param_1, param_2, none_param)
+    for (size_t index = 0; index < parameters.size(); ++index) {
+      const auto &parameter = parameters[index];
+      if (parameter == nullptr || parameter->abstract() == nullptr ||
+          !parameter->abstract()->isa<abstract::AbstractNone>()) {
+        continue;
+      }
+
+      const auto &node_users_it = manager_node_users.find(parameter);
+      if (node_users_it == manager_node_users.end() || node_users_it->second.empty()) {
+        MS_LOG(DEBUG) << "None parameter has no user: " << parameter->DebugString(AnfNode::DebugStringLevel::kLevel2);
+        unused_parameter_indexes.emplace(index);
+        continue;
+      }
+
+      const auto &node_users = node_users_it->second;
+      bool used_by_real_op = false;
+      bool used_by_recursive_call = false;
+      for (const auto &node_user_it : node_users) {
+        auto node_user = node_user_it.first;
+        MS_EXCEPTION_IF_NULL(node_user);
+        if (!IsCallOrPartialNode(node_user)) {
+          used_by_real_op = true;
+          break;
+        }
+
+        auto target_fg = GetTargetFuncGraphFromNode(node_user);
+        if (target_fg == nullptr) {
+          used_by_recursive_call = false;
+          break;
+        }
+
+        constexpr auto kPartialFirstArgIndex = 2;
+        constexpr auto kCallFirstArgIndex = 1;
+        auto user_index = node_user_it.second;
+        auto param_index = IsPrimitiveCNode(node_user, prim::kPrimPartial) ? user_index - kPartialFirstArgIndex
+                                                                           : user_index - kCallFirstArgIndex;
+        if (IsParameterOnlyUsedInRecursiveCall(target_fg, fg, param_index)) {
+          MS_LOG(DEBUG) << "None parameter is only used in recursive call node_user: "
+                        << node_user->DebugString(AnfNode::DebugStringLevel::kLevel2);
+          used_by_recursive_call = true;
+        } else {
+          used_by_recursive_call = false;
+          break;
+        }
+      }
+
+      if (!used_by_real_op && used_by_recursive_call) {
+        MS_LOG(DEBUG) << "None parameter unused: " << parameter->DebugString(AnfNode::DebugStringLevel::kLevel2);
+        unused_parameter_indexes.emplace(index);
+      }
+    }
+
+    // Erase unused parameters.
+    if (!unused_parameter_indexes.empty()) {
+      RemoveUnusedParametersFromGraph(fg, unused_parameter_indexes);
+    }
+
+    return unused_parameter_indexes;
+  }
 };
 
 class PartialUnusedArgsEliminate {

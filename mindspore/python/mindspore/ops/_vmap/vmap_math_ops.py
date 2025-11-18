@@ -20,6 +20,9 @@ import mindspore.numpy as mnp
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.ops import auto_generate as gen
+from mindspore.ops.auto_generate import InplaceAddExt, InplaceAddsExt, InplaceSubExt, InplaceSubScalar, \
+    InplaceMul, InplaceMuls, InplaceDiv, InplaceDivs, InplaceFloorDivide, InplaceFloorDivides, \
+    InplaceRemainderTensorTensor, InplaceRemainderTensorScalar
 from mindspore.ops.auto_generate import MatMulExt
 from mindspore.ops.primitive import _primexpr
 from mindspore.common import Tensor
@@ -30,7 +33,7 @@ from mindspore.ops.primitive import Primitive
 from mindspore.ops.function import _VmapGeneralRule
 from mindspore.ops._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, get_assign_vmap_rule, \
     get_unop_vmap_rule, _raise_value_error, _bdim_at_front, _broadcast_by_axis, _handle_broadcasting, \
-    _bdim_at_any, _get_reduce_batch_axis, _get_reduce_out_dim
+    _bdim_at_any, _get_reduce_batch_axis, _get_reduce_out_dim, get_inplace_vmap_rule
 from mindspore.ops.operations.math_ops import Bernoulli, BesselI0, BesselI1, BesselJ0, BesselJ1, \
     BesselK0, BesselK0e, BesselY0, BesselY1, BesselK1, BesselK1e, Median
 
@@ -934,6 +937,19 @@ def get_round_vmap_rule(prim, axis_size):
 
 get_assign_vmap_rule = vmap_rules_getters.register(P.AssignAdd)(get_assign_vmap_rule)
 get_assign_vmap_rule = vmap_rules_getters.register(P.AssignSub)(get_assign_vmap_rule)
+
+get_inplace_vmap_rule = vmap_rules_getters.register(InplaceAddExt)(get_inplace_vmap_rule)
+get_inplace_vmap_rule = vmap_rules_getters.register(InplaceAddsExt)(get_inplace_vmap_rule)
+get_inplace_vmap_rule = vmap_rules_getters.register(InplaceSubExt)(get_inplace_vmap_rule)
+get_inplace_vmap_rule = vmap_rules_getters.register(InplaceSubScalar)(get_inplace_vmap_rule)
+get_assign_vmap_rule = vmap_rules_getters.register(InplaceMul)(get_assign_vmap_rule)
+get_assign_vmap_rule = vmap_rules_getters.register(InplaceMuls)(get_assign_vmap_rule)
+get_assign_vmap_rule = vmap_rules_getters.register(InplaceDiv)(get_assign_vmap_rule)
+get_assign_vmap_rule = vmap_rules_getters.register(InplaceDivs)(get_assign_vmap_rule)
+get_assign_vmap_rule = vmap_rules_getters.register(InplaceFloorDivide)(get_assign_vmap_rule)
+get_assign_vmap_rule = vmap_rules_getters.register(InplaceFloorDivides)(get_assign_vmap_rule)
+get_assign_vmap_rule = vmap_rules_getters.register(InplaceRemainderTensorTensor)(get_assign_vmap_rule)
+get_assign_vmap_rule = vmap_rules_getters.register(InplaceRemainderTensorScalar)(get_assign_vmap_rule)
 
 # Unary vmap
 get_unop_vmap_rule = vmap_rules_getters.register(P.Abs)(get_unop_vmap_rule)
