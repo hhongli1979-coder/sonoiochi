@@ -18,6 +18,8 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "kernel/framework_utils.h"
+#include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
+#include "plugin/res_manager/ascend/symbol_interface/acl_uvm_symbol.h"
 
 namespace mindspore {
 namespace kernel {
@@ -59,7 +61,6 @@ bool ReshapeExtKernel::Launch(const std::vector<KernelTensor *> &inputs, const s
   if (inputs[kIndex0]->size() == 0) {
     return true;
   }
-
   auto status =
     aclrtMemcpyAsync(outputs[kIndex0]->device_ptr(), outputs[kIndex0]->size(), inputs[kIndex0]->device_ptr(),
                      inputs[kIndex0]->size(), ACL_MEMCPY_DEVICE_TO_DEVICE, stream_ptr);
@@ -67,7 +68,6 @@ bool ReshapeExtKernel::Launch(const std::vector<KernelTensor *> &inputs, const s
     MS_LOG(ERROR) << "Launch failed. kernel: " << kernel_name_ << ", call aclrtMemcpyAsync failed, ret = 0x" << status;
     return false;
   }
-
   return true;
 }
 }  // namespace kernel

@@ -40,6 +40,7 @@ tensor::TensorPtr TypeAsAscendCustomize(const std::shared_ptr<OpRunner> &op, con
 
     // Inplace output need be front
     PyBoostUtils::MallocOpOutputs(device_context, outputs);
+
     LAUNCH_ACLNN(aclnnInplaceCopy, device_context, op->stream_id(), outputs[0], input_tensor);
     MS_LOG(DEBUG) << "Launch type_as end";
   }));

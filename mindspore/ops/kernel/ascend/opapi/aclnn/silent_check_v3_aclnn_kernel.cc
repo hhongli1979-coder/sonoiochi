@@ -82,6 +82,7 @@ bool SilentCheckV3Ascend::Launch(const std::vector<KernelTensor *> &inputs,
   RunOpSilentCheckV3(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], inputs[kIndex3],
                      inputs[kIndex4], dst_size_, dst_stride_, dst_offset_, c_thresh_l1_, c_thresh_l2_, beta1_,
                      npu_asd_detect_, outputs[kIndex3]);
+  // copy input_grad to outputs[0]
   RunOpInputGradCopy(stream_ptr, workspace, outputs[kIndex1], inputs[kIndex3]);
   return true;
 }

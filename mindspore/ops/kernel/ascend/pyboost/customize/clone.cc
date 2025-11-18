@@ -17,6 +17,7 @@
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "mindspore/ccsrc/plugin/res_manager/ascend/mem_manager/ascend_uvm_interface.h"
 
 namespace mindspore {
 namespace kernel {
@@ -36,7 +37,6 @@ tensor::TensorPtr CloneAscendCustomize(const std::shared_ptr<OpRunner> &op, cons
     PyBoostUtils::MallocOpInputs(device_context, input_tensor);
     // Malloc for output tensors
     PyBoostUtils::MallocOpOutputs(device_context, outputs);
-
     // Inplace output need be front
     LAUNCH_ACLNN(aclnnInplaceCopy, device_context, op->stream_id(), outputs[0], input_tensor);
     MS_LOG(DEBUG) << "Clone Launch end";

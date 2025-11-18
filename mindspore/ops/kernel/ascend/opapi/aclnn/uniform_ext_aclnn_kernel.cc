@@ -26,6 +26,7 @@
 #include "abstract/ops/primitive_infer_map.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
+#include "plugin/res_manager/ascend/symbol_interface/acl_uvm_symbol.h"
 
 namespace mindspore {
 namespace kernel {

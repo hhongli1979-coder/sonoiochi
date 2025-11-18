@@ -24,6 +24,7 @@
 #include "acl_rt_symbol.h"
 #include "acl_symbol.h"
 #include "acl_tdt_symbol.h"
+#include "acl_uvm_symbol.h"
 
 namespace mindspore::device::ascend {
 
@@ -75,6 +76,7 @@ void LoadAscendApiSymbols() {
   LoadAclRtApiSymbol(ascend_path);
   LoadAclApiSymbol(ascend_path);
   LoadAcltdtApiSymbol(ascend_path);
+  LoadAclUvmApiSymbol();
   load_ascend_api = true;
   MS_LOG(INFO) << "Load ascend api success!";
 }
@@ -89,6 +91,7 @@ void LoadSimulationApiSymbols() {
   LoadSimulationRtApi();
   LoadSimulationTdtApi();
   LoadSimulationAclOpCompilerApi();
+  LoadSimulationUvmApi();
   load_simulation_api = true;
   MS_LOG(INFO) << "Load simulation api success!";
 }

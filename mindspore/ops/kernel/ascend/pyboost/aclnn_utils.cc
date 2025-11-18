@@ -20,6 +20,8 @@
 #include "runtime/pipeline/pipeline.h"
 #include "runtime/pynative/task/device_task.h"
 #include "runtime/pynative/op_executor.h"
+#include "mindspore/ccsrc/plugin/res_manager/ascend/mem_manager/ascend_uvm_interface.h"
+
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
