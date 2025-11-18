@@ -15,8 +15,8 @@
 """test function grad in graph mode"""
 import numpy as np
 import pytest
-import mindspore.nn as nn
-import mindspore.context as context
+import mindspore
+from mindspore import nn, context
 from mindspore import Tensor
 from mindspore import jit, ops
 from mindspore.ops.functional import grad, value_and_grad, get_grad
@@ -52,7 +52,7 @@ class MultipleInputsMultipleOutputsNet(nn.Cell):
 
 class ParamNet(nn.Cell):
     def __init__(self):
-        super(ParamNet, self).__init__()
+        super().__init__()
         self.w = Parameter(Tensor([2., 2.]), name="w")
         self.z = Parameter(Tensor([3., 3.]), name="z")
 
@@ -232,7 +232,7 @@ def test_grad_with_weights_has_aux_graph():
 
     class ParamNetAux(nn.Cell):
         def __init__(self):
-            super(ParamNetAux, self).__init__()
+            super().__init__()
             self.w = Parameter(Tensor([2., 2.], mstype.float32), name="w")
             self.z = Parameter(Tensor([3., 3.], mstype.float32), name="z")
 
@@ -266,7 +266,7 @@ def test_jit_function_grad_with_weights_has_aux_graph():
 
     class ParamMultipleInputNet(nn.Cell):
         def __init__(self):
-            super(ParamMultipleInputNet, self).__init__()
+            super().__init__()
             self.w = Parameter(Tensor([2., 2.], mstype.float32), name="w")
 
         def construct(self, x, y):
@@ -304,7 +304,7 @@ def test_construct_grad_with_weights_has_aux_graph():
 
     class ParamMultipleInputNet(nn.Cell):
         def __init__(self):
-            super(ParamMultipleInputNet, self).__init__()
+            super().__init__()
             self.w = Parameter(Tensor([2., 2.], mstype.float32), name="w")
 
         def construct(self, x, y):
@@ -313,7 +313,7 @@ def test_construct_grad_with_weights_has_aux_graph():
 
     class GradNet(nn.Cell):
         def __init__(self, net):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = net
             self.weights = net.trainable_params()
 
@@ -346,7 +346,7 @@ def test_grad_if_with_weights_has_aux_graph():
 
     class Net(nn.Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.w = Parameter(Tensor([2., 2.], mstype.float32), name="w")
             self.z = Parameter(Tensor([3., 3.], mstype.float32), name="z")
 
@@ -388,7 +388,7 @@ def test_grad_nest_with_weights_has_aux_graph():
 
     class Net(nn.Cell):
         def __init__(self, net):
-            super(Net, self).__init__()
+            super().__init__()
             self.w = Parameter(Tensor([2., 2.], mstype.float32), name="w")
             self.z = Parameter(Tensor([3., 3.], mstype.float32), name="z")
             self.net = net
@@ -575,7 +575,7 @@ def test_value_and_grad_with_weights_has_aux_graph():
 
     class ParamNetMultipleOutputs(nn.Cell):
         def __init__(self):
-            super(ParamNetMultipleOutputs, self).__init__()
+            super().__init__()
             self.w1 = Parameter(Tensor([2., 2.], mstype.float32), name="w1")
             self.w2 = Parameter(Tensor([3., 3.], mstype.float32), name="w2")
 
@@ -611,7 +611,7 @@ def test_construct_value_and_grad_with_weights_has_aux_graph():
 
     class ParamNetMultipleInputsOutputs(nn.Cell):
         def __init__(self):
-            super(ParamNetMultipleInputsOutputs, self).__init__()
+            super().__init__()
             self.w = Parameter(Tensor([2., 2.], mstype.float32), name="w")
 
         def construct(self, x, y):
@@ -620,7 +620,7 @@ def test_construct_value_and_grad_with_weights_has_aux_graph():
 
     class GradNet2(nn.Cell):
         def __init__(self, net):
-            super(GradNet2, self).__init__()
+            super().__init__()
             self.net = net
             self.weights = net.trainable_params()
 
@@ -660,7 +660,7 @@ def test_value_and_grad_nest_with_weights_graph():
 
     class Net(nn.Cell):
         def __init__(self, net):
-            super(Net, self).__init__()
+            super().__init__()
             self.w = Parameter(Tensor([2., 2.], mstype.float32), name="w")
             self.z = Parameter(Tensor([3., 3.], mstype.float32), name="z")
             self.net = net
@@ -702,7 +702,7 @@ def test_value_and_grad_nest_with_weights_has_aux_graph():
 
     class Net(nn.Cell):
         def __init__(self, net):
-            super(Net, self).__init__()
+            super().__init__()
             self.w = Parameter(Tensor([2., 2.], mstype.float32), name="w")
             self.z = Parameter(Tensor([3., 3.], mstype.float32), name="z")
             self.net = net
@@ -739,7 +739,7 @@ def test_construct_grad_single_position_with_return_ids():
 
     class ParamMultipleInputNet(nn.Cell):
         def __init__(self):
-            super(ParamMultipleInputNet, self).__init__()
+            super().__init__()
             self.w = Parameter(Tensor([2., 2.], mstype.float32), name="w")
 
         def construct(self, x, y):
@@ -748,7 +748,7 @@ def test_construct_grad_single_position_with_return_ids():
 
     class GradNet(nn.Cell):
         def __init__(self, net):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = net
             self.weights = net.trainable_params()
 
@@ -776,7 +776,7 @@ def test_construct_grad_multiplt_positions_with_return_ids():
 
     class ParamMultipleInputNet(nn.Cell):
         def __init__(self):
-            super(ParamMultipleInputNet, self).__init__()
+            super().__init__()
             self.w = Parameter(Tensor([2., 2.], mstype.float32), name="w")
 
         def construct(self, x, y):
@@ -785,7 +785,7 @@ def test_construct_grad_multiplt_positions_with_return_ids():
 
     class GradNet(nn.Cell):
         def __init__(self, net):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = net
             self.weights = net.trainable_params()
 
@@ -816,7 +816,7 @@ def test_construct_grad_with_weights_with_return_ids():
 
     class ParamMultipleInputNet(nn.Cell):
         def __init__(self):
-            super(ParamMultipleInputNet, self).__init__()
+            super().__init__()
             self.w = Parameter(Tensor([2., 2.], mstype.float32), name="w")
 
         def construct(self, x, y):
@@ -825,7 +825,7 @@ def test_construct_grad_with_weights_with_return_ids():
 
     class GradNet(nn.Cell):
         def __init__(self, net):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = net
             self.weights = net.trainable_params()
 
@@ -856,7 +856,7 @@ def test_construct_get_grad_by_position():
 
     class ParamMultipleInputNet(nn.Cell):
         def __init__(self):
-            super(ParamMultipleInputNet, self).__init__()
+            super().__init__()
             self.w = Parameter(Tensor([2., 2.], mstype.float32), name="w")
 
         def construct(self, x, y):
@@ -865,7 +865,7 @@ def test_construct_get_grad_by_position():
 
     class GradNet(nn.Cell):
         def __init__(self, net):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = net
             self.weights = net.trainable_params()
 
@@ -893,7 +893,7 @@ def test_construct_get_grad_by_weight():
 
     class ParamMultipleInputNet(nn.Cell):
         def __init__(self):
-            super(ParamMultipleInputNet, self).__init__()
+            super().__init__()
             self.w = Parameter(Tensor([2., 2.], mstype.float32), name="w")
 
         def construct(self, x, y):
@@ -902,7 +902,7 @@ def test_construct_get_grad_by_weight():
 
     class GradNet(nn.Cell):
         def __init__(self, net):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = net
             self.weights = net.trainable_params()
 
@@ -930,7 +930,7 @@ def test_construct_get_grad_not_found():
 
     class ParamMultipleInputNet(nn.Cell):
         def __init__(self):
-            super(ParamMultipleInputNet, self).__init__()
+            super().__init__()
             self.w = Parameter(Tensor([2., 2.], mstype.float32), name="w")
 
         def construct(self, x, y):
@@ -939,7 +939,7 @@ def test_construct_get_grad_not_found():
 
     class GradNet(nn.Cell):
         def __init__(self, net):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = net
             self.weights = net.trainable_params()
 
@@ -967,7 +967,7 @@ def test_construct_get_grad_not_found_from_empty_tuple():
 
     class ParamMultipleInputNet(nn.Cell):
         def __init__(self):
-            super(ParamMultipleInputNet, self).__init__()
+            super().__init__()
             self.w = Parameter(Tensor([2., 2.], mstype.float32), name="w")
 
         def construct(self, x, y):
@@ -976,7 +976,7 @@ def test_construct_get_grad_not_found_from_empty_tuple():
 
     class GradNet(nn.Cell):
         def __init__(self, net):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = net
             self.weights = net.trainable_params()
 
@@ -1126,7 +1126,7 @@ def test_value_and_grad_nest_with_weights_graph_return_ids():
 
     class Net(nn.Cell):
         def __init__(self, net):
-            super(Net, self).__init__()
+            super().__init__()
             self.w = Parameter(Tensor([2., 2.], mstype.float32), name="w")
             self.z = Parameter(Tensor([3., 3.], mstype.float32), name="z")
             self.net = net
@@ -1138,7 +1138,7 @@ def test_value_and_grad_nest_with_weights_graph_return_ids():
 
     class GradNet(nn.Cell):
         def __init__(self, net):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = net
             self.weights = net.trainable_params()
 
@@ -1180,7 +1180,7 @@ def test_value_and_grad_nest_with_weights_graph_get_grad():
 
     class Net(nn.Cell):
         def __init__(self, net):
-            super(Net, self).__init__()
+            super().__init__()
             self.w = Parameter(Tensor([2., 2.], mstype.float32), name="w")
             self.z = Parameter(Tensor([3., 3.], mstype.float32), name="z")
             self.net = net
@@ -1192,7 +1192,7 @@ def test_value_and_grad_nest_with_weights_graph_get_grad():
 
     class GradNet(nn.Cell):
         def __init__(self, net):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = net
             self.weights = net.trainable_params()
 
@@ -1223,7 +1223,7 @@ def test_value_and_grad_nest_with_weights_graph_get_grad():
 
 class MatMulNet(nn.Cell):
     def __init__(self):
-        super(MatMulNet, self).__init__()
+        super().__init__()
         self.matmul = ops.MatMul()
         self.z = Parameter(Tensor(np.array([1.0], np.float32)), name='z')
 
@@ -1245,7 +1245,7 @@ def test_grad_varargs_single_call():
 
     class GradNetWrtX(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = ops.GradOperation()
 
@@ -1270,7 +1270,7 @@ def test_grad_varargs_single_call_need_unpack():
 
     class GradNetWrtX(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = ops.GradOperation()
 
@@ -1295,7 +1295,7 @@ def test_grad_varargs_grad_inited():
 
     class GradNetWrtX(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX, self).__init__()
+            super().__init__()
             self.grad = ops.GradOperation()(net)
 
         def construct(self, *inputs):
@@ -1318,7 +1318,7 @@ def test_grad_varargs_double_call():
 
     class GradNetWrtX(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = ops.GradOperation()
 
@@ -1347,7 +1347,7 @@ def test_func_grad_varargs_single_call():
 
     class GradNetWrtX(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX, self).__init__()
+            super().__init__()
             self.net = net
 
         def construct(self, *inputs):
@@ -1371,7 +1371,7 @@ def test_grad_real_inputs_complex_outputs():
 
     class ImagNet(nn.Cell):
         def __init__(self):
-            super(ImagNet, self).__init__()
+            super().__init__()
             self.imag = ops.Imag()
 
         def construct(self, x):
@@ -1379,7 +1379,7 @@ def test_grad_real_inputs_complex_outputs():
 
     class GradNetWrtX(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = ops.GradOperation()
 
@@ -1403,7 +1403,7 @@ def test_grad_complex_inputs_complex_outputs():
 
     class ImagNet(nn.Cell):
         def __init__(self):
-            super(ImagNet, self).__init__()
+            super().__init__()
             self.imag = ops.Imag()
 
         def construct(self, x):
@@ -1411,7 +1411,7 @@ def test_grad_complex_inputs_complex_outputs():
 
     class GradNetWrtX(nn.Cell):
         def __init__(self, net):
-            super(GradNetWrtX, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = ops.GradOperation()
 
@@ -1423,3 +1423,65 @@ def test_grad_complex_inputs_complex_outputs():
     output = GradNetWrtX(ImagNet())(x)
     expect = np.asarray(complex(1j), dtype=np.complex64)
     assert np.allclose(output.asnumpy(), expect)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_grad_with_sense():
+    """
+    Features: grad_with_sense
+    Description: Test grad_with_sense
+    Expectation: The gradient result is correct.
+    """
+    class InputGrad(nn.Cell):
+        def __init__(self, network):
+            super().__init__()
+            self.grad = ops.grad(network, (0, 1), sens_param=True)
+
+        @jit
+        def construct(self, x1, x2, sens):
+            return self.grad(x1, x2, sens)
+
+    class InputGradOperation(nn.Cell):
+        def __init__(self, network):
+            super().__init__()
+            self.network = network
+            self.grad = C.GradOperation(get_all=True, sens_param=True)
+
+        @jit
+        def construct(self, x1, x2, sens):
+            return self.grad(self.network)(x1, x2, sens)
+
+    class AddNet(nn.Cell):
+        def construct(self, x, y):
+            return x + y
+
+    net_grad = InputGrad(AddNet())
+    net_gradoperation = InputGradOperation(AddNet())
+    x = Tensor(np.random.normal(0, 1, [3, 4, 5]).astype(np.float32))
+    y = Tensor(np.random.normal(0, 1, [3, 4, 5]).astype(np.float32))
+    sens = Tensor(np.random.normal(0, 1, [3, 4, 5]).astype(np.float32))
+    res_grad = net_grad(x, y, sens)
+    res_gradoperation = net_gradoperation(x, y, sens)
+    for grad_out, gradop_out in zip(res_grad, res_gradoperation):
+        assert np.allclose(grad_out.asnumpy(), gradop_out.asnumpy())
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_value_and_grad_with_sense():
+    """
+    Features: value_and_grad_with_sense
+    Description: Test value_and_grad_with_sense
+    Expectation: The gradient result is correct.
+    """
+    class Net(nn.Cell):
+        def construct(self, x, y, z):
+            return x * y * z
+    x = Tensor([1, 2], mindspore.float32)
+    y = Tensor([-2, 3], mindspore.float32)
+    z = Tensor([0, 3], mindspore.float32)
+    sense = Tensor([1, 2], mindspore.float32)
+    net = Net()
+    grad_fn = value_and_grad(net, grad_position=1, sens_param=True)
+    _, inputs_gradient = grad_fn(x, y, z, sense)
+    expect = np.array([[0, 12]]).astype(np.float32)
+    assert np.allclose(inputs_gradient.asnumpy(), expect)
