@@ -20,6 +20,7 @@
 #include "plugin/res_manager/ascend/mem_manager/ascend_dynamic_mem_adapter.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_gmem_adapter.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_vmm_adapter.h"
+#include "plugin/res_manager/ascend/mem_manager/ascend_remote_mem_adapter.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 #include "utils/ms_utils.h"
@@ -160,7 +161,9 @@ bool AscendMemAdapter::Initialize() {
     }
   }
 
-  if (AscendVmmAdapter::GetInstance().IsEnabled()) {
+  if (AscendRemoteMemAdapter::GetInstance().IsEnabled()) {
+    ms_used_hbm_size_ = SizeToLong(AscendRemoteMemAdapter::GetInstance().GetRoundDownAlignSize(ms_used_hbm_size_));
+  } else if (AscendVmmAdapter::GetInstance().IsEnabled()) {
     ms_used_hbm_size_ = SizeToLong(AscendVmmAdapter::GetInstance().GetRoundDownAlignSize(ms_used_hbm_size_));
   } else if (AscendGmemAdapter::GetInstance().is_eager_free_enabled()) {
     ms_used_hbm_size_ = SizeToLong(AscendGmemAdapter::GetInstance().GetRoundDownAlignSize(ms_used_hbm_size_));
@@ -308,8 +311,8 @@ uint8_t *AscendMemAdapter::MallocFromRts(size_t size) const {
       size_t total = 0;
       (void)CALL_ASCEND_API(aclrtGetMemInfo, ACL_HBM_MEM, &free_size, &total);
       MS_LOG(EXCEPTION) << "#umsg#Framework Error Message:#umsg#Malloc device memory failed, size[" << size << "], ret["
-                        << ret << "], "
-                        << "Device " << device_id << " Available MOC size:" << total << " free size:" << free_size
+                        << ret << "], " << "Device " << device_id << " Available MOC size:" << total
+                        << " free size:" << free_size
                         << " may be other processes occupying this card, check as: ps -ef|grep python";
     } else {
       MS_EXCEPTION(DeviceProcessError) << "rtMalloc mem size[" << size << "] fail, ret[" << ret << "]";

@@ -731,23 +731,6 @@ bool AscendDeviceAddress::AsyncDeviceToDevice(const ShapeVector & /* shape */, s
   return ret;
 }
 
-bool AscendDeviceAddress::UpdateRemoteToDevice(int32_t device_id, void *addr, size_t size, void *stream_ptr,
-                                               size_t offset, bool sync) const {
-  MS_LOG(WARNING) << "try to fetch tensor from remote memory to device.";
-  return true;
-}
-
-bool AscendDeviceAddress::UpdateDeviceToRemote(int32_t device_id, void *addr, size_t size, void *stream_ptr,
-                                               size_t offset, bool sync) const {
-  MS_LOG(WARNING) << "try to fetch tensor from device to remote memory.";
-  return true;
-}
-
-bool AscendDeviceAddress::DetachDevice(int32_t device_id, void *addr, bool sync, bool free_device) const {
-  MS_LOG(WARNING) << "try to detach device address.";
-  return true;
-}
-
 bool AscendDeviceAddress::AsyncHostToDevice(size_t size, TypeId type, const tensor::TensorDataPtr &tensor_data,
                                             const std::string &host_format, size_t stream_id) const {
   MS_LOG(DEBUG) << "Async host to device, size: " << size << ", host ptr: " << tensor_data->data()

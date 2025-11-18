@@ -72,8 +72,7 @@ uint32_t AscendStreamMng::GetCurAllocStreamId() const {
 
 void AscendStreamMng::CreateStream(aclrtStream *stream, int32_t priority) {
   std::lock_guard<std::mutex> lock_streams(stream_mutex_);
-  auto ret = CALL_ASCEND_API(aclrtCreateStreamWithConfig, stream, IntToUint(priority),
-                             (ACL_STREAM_FAST_LAUNCH | ACL_STREAM_FAST_SYNC));
+  auto ret = CALL_ASCEND_API(aclrtCreateStream, stream);
   if (ret != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Create stream failed, ret:" << ret;
   }
@@ -88,8 +87,7 @@ void AscendStreamMng::CreateStream(aclrtStream *stream, int32_t priority) {
 void AscendStreamMng::CreateStream(size_t *stream_id, int32_t priority) {
   std::lock_guard<std::mutex> lock_streams(stream_mutex_);
   aclrtStream stream;
-  auto ret = CALL_ASCEND_API(aclrtCreateStreamWithConfig, &stream, IntToUint(priority),
-                             (ACL_STREAM_FAST_LAUNCH | ACL_STREAM_FAST_SYNC));
+  auto ret = CALL_ASCEND_API(aclrtCreateStream, &stream);
   if (ret != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Create stream failed, ret:" << ret;
   }
@@ -155,7 +153,7 @@ void AscendStreamMng::UnRegCallback(aclrtStream stream, bool delete_item) {
 
 void AscendStreamMng::CreateStreamWithFlags(aclrtStream *stream, uint32_t flags, int32_t priority) {
   std::lock_guard<std::mutex> lock_streams(stream_mutex_);
-  auto ret = CALL_ASCEND_API(aclrtCreateStreamWithConfig, stream, IntToUint(priority), flags);
+  auto ret = CALL_ASCEND_API(aclrtCreateStream, stream);
   if (ret != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Create stream failed, ret:" << ret;
   }
@@ -170,7 +168,7 @@ void AscendStreamMng::CreateStreamWithFlags(aclrtStream *stream, uint32_t flags,
 void AscendStreamMng::CreateStreamWithFlags(size_t *stream_id, uint32_t flags, int32_t priority) {
   std::lock_guard<std::mutex> lock_streams(stream_mutex_);
   aclrtStream stream;
-  auto ret = CALL_ASCEND_API(aclrtCreateStreamWithConfig, &stream, IntToUint(priority), flags);
+  auto ret = CALL_ASCEND_API(aclrtCreateStream, &stream);
   if (ret != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Create stream failed, ret:" << ret;
   }
