@@ -22,34 +22,34 @@
 #include <vector>
 #include <Python.h>
 #include "ir/scalar.h"
-#include "include/utils/pybind_api/api_register.h"
+#include "include/utils/visible.h"
 
 namespace mindspore {
 
 namespace pynative {
 
-FRONTEND_EXPORT std::optional<Int64ImmPtr> DtypeToTypeId(const std::string &op_name, const std::string &arg_name,
+PYNATIVE_EXPORT std::optional<Int64ImmPtr> DtypeToTypeId(const std::string &op_name, const std::string &arg_name,
                                                          PyObject *obj);
 
-FRONTEND_EXPORT std::optional<Int64ImmPtr> StrToEnum(const std::string &op_name, const std::string &arg_name,
+PYNATIVE_EXPORT std::optional<Int64ImmPtr> StrToEnum(const std::string &op_name, const std::string &arg_name,
                                                      PyObject *obj);
 
-FRONTEND_EXPORT std::vector<int> ToPair(const std::string &op_name, const std::string &arg_name, PyObject *arg_val);
+PYNATIVE_EXPORT std::vector<int> ToPair(const std::string &op_name, const std::string &arg_name, PyObject *arg_val);
 
-FRONTEND_EXPORT std::vector<int> To2dPaddings(const std::string &op_name, const std::string &arg_name, PyObject *pad);
+PYNATIVE_EXPORT std::vector<int> To2dPaddings(const std::string &op_name, const std::string &arg_name, PyObject *pad);
 
-FRONTEND_EXPORT std::vector<int> ToKernelSize(const std::string &op_name, const std::string &arg_name,
+PYNATIVE_EXPORT std::vector<int> ToKernelSize(const std::string &op_name, const std::string &arg_name,
                                               PyObject *kernel_size);
 
-FRONTEND_EXPORT std::vector<int> ToStrides(const std::string &op_name, const std::string &arg_name, PyObject *stride);
+PYNATIVE_EXPORT std::vector<int> ToStrides(const std::string &op_name, const std::string &arg_name, PyObject *stride);
 
-FRONTEND_EXPORT std::vector<int> ToDilations(const std::string &op_name, const std::string &arg_name,
+PYNATIVE_EXPORT std::vector<int> ToDilations(const std::string &op_name, const std::string &arg_name,
                                              PyObject *dilation);
 
-FRONTEND_EXPORT std::vector<int> ToOutputPadding(const std::string &op_name, const std::string &arg_name,
+PYNATIVE_EXPORT std::vector<int> ToOutputPadding(const std::string &op_name, const std::string &arg_name,
                                                  PyObject *output_padding);
 
-FRONTEND_EXPORT std::vector<int> ToRates(const std::string &op_name, const std::string &arg_name, PyObject *rates);
+PYNATIVE_EXPORT std::vector<int> ToRates(const std::string &op_name, const std::string &arg_name, PyObject *rates);
 
 }  // namespace pynative
 }  // namespace mindspore
