@@ -293,7 +293,7 @@ class Parameter(Tensor_):
         self.is_in_parallel = _is_in_auto_parallel_mode()
         self._pipeline_stage_list = []
         if -1 in self.shape:
-            raise ValueError(f"All shape elements of the Parameter must be positive. But got None.")
+            raise ValueError("All shape elements of the Parameter must be positive. But got None.")
         if isinstance(default_input, (Tensor_, Tensor)):
             Tensor_.__init__(self, dtype=default_input.dtype, shape=default_input.shape)
         elif isinstance(default_input, int):
@@ -312,7 +312,7 @@ class Parameter(Tensor_):
                 raise ValueError(f"Only 'CPU' is supported for device, but got ${device}.")
             self._set_user_data("parameter_device", device)
 
-        import mindspore.ops.operations.other_ops as other_ops
+        from mindspore.ops.operations import other_ops
         self.load = other_ops.Load()
 
     def __deepcopy__(self, memodict):
@@ -620,7 +620,6 @@ class Parameter(Tensor_):
             x.init = tensor.init
             if hasattr(self, '_layout'):
                 x.local_to_global(self.layout)
-            x.local_to_global(self.layout)
         device = self._get_user_data("parameter_device")
         if device is not None:
             x._set_user_data("parameter_device", device)
@@ -812,7 +811,7 @@ class Parameter(Tensor_):
         Raise:
             TypeError: If `stage` is not a positive number or not int type.
         """
-        logger.warning(f"This interface may be deleted in the future.")
+        logger.warning("This interface may be deleted in the future.")
         if not isinstance(stage, int) or stage < 0:
             raise TypeError("`stage` must be a positive number of int type")
         self._pipeline_stage_list.append(stage)

@@ -44,7 +44,7 @@ from mindspore.train.checkpoint_pb2 import Checkpoint
 from mindspore.train.mind_ir_pb2 import ModelProto as mindir_model
 
 import mindspore
-import mindspore.nn as nn
+from mindspore import nn
 from mindspore import context
 from mindspore import log as logger
 from mindspore.log import vlog_print
@@ -275,12 +275,12 @@ def _special_process_par(par, new_par):
 def _update_param(param, new_param, strict_load):
     """Updates param's data from new_param's data."""
     if isinstance(param.data, Tensor) and isinstance(new_param.data, Tensor):
-        if param.data.shape != new_param.data.shape:
+        if param.data.local_shape != new_param.data.shape:
             if not _special_process_par(param, new_param):
                 logger.critical("Failed to combine the net and the parameters for param %s.", param.name)
                 msg = (f"For 'load_param_into_net', {param.name} in the argument 'net' should have the same shape "
-                       f"as {param.name} in the argument 'parameter_dict'. But got its shape {param.data.shape} in"
-                       f" the argument 'net' and shape {new_param.data.shape} in the argument 'parameter_dict'."
+                       f"as {param.name} in the argument 'parameter_dict'. But got its shape {param.data.local_shape} "
+                       f"in the argument 'net' and shape {new_param.data.shape} in the argument 'parameter_dict'."
                        f"May you need to check whether the checkpoint you loaded is correct or the batch size and "
                        f"so on in the 'net' and 'parameter_dict' are same.")
                 raise RuntimeError(msg)
@@ -1080,7 +1080,7 @@ def load(file_name, **kwargs):
         - `Saving and Loading the Model - Saving and Loading MindIR
           <https://mindspore.cn/tutorials/en/master/beginner/save_load.html#saving-and-loading-mindir>`_
     """
-    if 'obf_func' in kwargs.keys():
+    if 'obf_func' in kwargs:
         raise NotImplementedError("Dynamic model structure obfuscation is no longer supported.")
     if not isinstance(file_name, str):
         raise ValueError("For 'load', the argument 'file_name' must be string, but "
@@ -1094,11 +1094,11 @@ def load(file_name, **kwargs):
     file_name = os.path.realpath(file_name)
 
     logger.info("Execute the process of loading mindir.")
-    if 'dec_key' in kwargs.keys():
+    if 'dec_key' in kwargs:
         dec_key = Validator.check_isinstance('dec_key', kwargs.get('dec_key'), bytes)
         dec_mode = "AES-GCM"
         dec_func = None
-        if 'dec_mode' in kwargs.keys():
+        if 'dec_mode' in kwargs:
             if callable(kwargs.get('dec_mode')):
                 dec_mode = "Customized"
                 dec_func = kwargs.get('dec_mode')
@@ -1398,21 +1398,21 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
                                  f"the length of the value must be 2, but got {len(value)}.")
             if isinstance(value, str):
                 if crc_check and value[1] != binascii.crc32(np.array(value[0]).tobytes()):
-                    raise ValueError(f"When loading a checkpoint from AITurbo, the value of the string has not "
-                                     f"passed the CRC check and has been corrupted.")
+                    raise ValueError("When loading a checkpoint from AITurbo, the value of the string has not "
+                                     "passed the CRC check and has been corrupted.")
                 parameter_dict[key] = value[0]
             else:
                 if crc_check and value[1] != binascii.crc32(value[0].tobytes()):
-                    raise ValueError(f"When loading a checkpoint from AITurbo, the value of the parameter has not "
-                                     f"passed the CRC check and has been corrupted.")
+                    raise ValueError("When loading a checkpoint from AITurbo, the value of the parameter has not "
+                                     "passed the CRC check and has been corrupted.")
                 parameter_dict[key] = Parameter(Tensor(value[0]), name=key)
     else:
         remove_redundancy = _load_into_param_dict(ckpt_file_name, parameter_dict, specify_prefix, filter_prefix,
                                                   choice_func, dec_key, dec_mode, crc_check, format, remove_redundancy)
 
     if not parameter_dict:
-        raise ValueError(f"The loaded parameter dict is empty after filter or specify, please check whether "
-                         f"'filter_prefix' or 'specify_prefix' are set correctly.")
+        raise ValueError("The loaded parameter dict is empty after filter or specify, please check whether "
+                         "'filter_prefix' or 'specify_prefix' are set correctly.")
 
     if _warm_up_host_cache_enabled(parameter_dict):
         (is_worker, net_dict, warm_up_dict) = _warm_up_host_cache(parameter_dict, net)
@@ -1589,6 +1589,7 @@ def _parse_ckpt_proto(ckpt_file_name, dec_key, dec_mode, crc_check):
     checkpoint_list = Checkpoint()
     try:
         if dec_key is None:
+            #pylint: disable=W1514
             with _ckpt_fs.open(ckpt_file_name, *_ckpt_fs.open_args) as f:
                 ckpt_load_time_start = time.time()
                 pb_content = f.read()
@@ -1666,8 +1667,8 @@ def _check_load_param_into_net(net, parameter_dict):
 def _check_remove_redundancy_net(net):
     """Check whether the network is compiled with the remove_redundancy feature."""
     if get_group_size() == 1:
-        raise TypeError(f"The deduplication feature for loading checkpoint can only be used "
-                        f"in parallel scenarios, but got stand_alone.")
+        raise TypeError("The deduplication feature for loading checkpoint can only be used "
+                        "in parallel scenarios, but got stand_alone.")
     if not net.compile_cache and not net.parameter_layout_dict:
         raise ValueError("When loading a parameter dict that has removed redundancy, "
                          "the network should be compiled.")
@@ -2034,7 +2035,7 @@ def export(net, *inputs, file_name, file_format, **kwargs):
         - `Saving and Loading the Model - Saving and Loading MindIR
           <https://mindspore.cn/tutorials/en/master/beginner/save_load.html#saving-and-loading-mindir>`_
     """
-    if 'obf_func' in kwargs.keys():
+    if 'obf_func' in kwargs:
         raise NotImplementedError("Dynamic model structure obfuscation is no longer supported.")
     old_ms_jit_value = context.get_context("jit_syntax_level")
     context.set_context(jit_syntax_level=mindspore.STRICT)
@@ -2050,23 +2051,23 @@ def export(net, *inputs, file_name, file_format, **kwargs):
 
     if check_input_dataset(*inputs, dataset_type=mindspore.dataset.Dataset):
         if len(inputs) != 1:
-            raise RuntimeError(f"You can only serialize one dataset into MindIR, got " + str(len(inputs)) + " datasets")
+            raise RuntimeError(f"You can only serialize one dataset into MindIR, got {str(len(inputs))} datasets")
         shapes, types, columns = inputs[0].output_shapes(), inputs[0].output_types(), inputs[0].get_col_names()
         kwargs['dataset'] = inputs[0]
         only_support_col = "image"
 
-        inputs_col = list()
+        inputs_col = []
         for c, s, t in zip(columns, shapes, types):
             if only_support_col != c:
                 continue
             inputs_col.append(Tensor(np.random.uniform(-1.0, 1.0, size=s).astype(t)))
         if not inputs_col:
             raise RuntimeError(f"Only supports parse \"image\" column from dataset now, given dataset has columns: "
-                               + str(columns))
+                               f"{str(columns)}")
         inputs = tuple(inputs_col)
 
     file_name = os.path.realpath(file_name)
-    if 'enc_key' in kwargs.keys():
+    if 'enc_key' in kwargs:
         kwargs['enc_key'], kwargs['enc_mode'] = _check_key_mode_type(file_format, **kwargs)
     _export(net, file_name, file_format, *inputs, **kwargs)
 
@@ -2104,7 +2105,7 @@ def _get_funcgraph(net, *inputs):
 
     """
     if not isinstance(net, nn.Cell):
-        raise ValueError(f"For get_funcgraph's parameter 'net', currently only support Cell right now.")
+        raise ValueError("For get_funcgraph's parameter 'net', currently only support Cell right now.")
     phase_name = "lite_infer_predict" if _is_in_auto_parallel_mode() else "lite_infer_get_func_graph"
     graph_id, _ = _executor.compile(net, *inputs, phase=phase_name, do_convert=False)
     # pylint: disable=protected-access
@@ -2137,7 +2138,7 @@ def _check_key_mode_type(file_format, **kwargs):
         return enc_key, enc_mode
 
     enc_mode = 'AES-GCM'
-    if 'enc_mode' in kwargs.keys():
+    if 'enc_mode' in kwargs:
         enc_mode = Validator.check_isinstance('enc_mode', kwargs.get('enc_mode'), str)
 
     if file_format in ('AIR', 'ONNX'):
@@ -2159,7 +2160,7 @@ def _save_air(net, file_name, *inputs, **kwargs):
     if "/" in file_name:
         real_path = os.path.realpath(file_name[:file_name.rfind("/")])
         os.makedirs(real_path, mode=0o700, exist_ok=True)
-    if 'enc_key' in kwargs.keys() and 'enc_mode' in kwargs.keys():
+    if 'enc_key' in kwargs and 'enc_mode' in kwargs:
         _executor.export(file_name, graph_id, enc_key=kwargs.get('enc_key'), encrypt_func=kwargs.get('enc_mode'))
     else:
         _executor.export(file_name, graph_id)
@@ -2181,7 +2182,7 @@ def _save_onnx(net, file_name, *inputs, **kwargs):
     phase_name = 'export.onnx'
     graph_id, _ = _executor.compile(net, *inputs, phase=phase_name, do_convert=False)
     onnx_stream = _executor._get_func_graph_proto(net, graph_id)
-    if 'enc_key' in kwargs.keys() and 'enc_mode' in kwargs.keys():
+    if 'enc_key' in kwargs and 'enc_mode' in kwargs:
         enc_mode = kwargs.get('enc_mode')
         onnx_stream = enc_mode(onnx_stream, kwargs.get('enc_key'))
     if not file_name.endswith('.onnx'):
@@ -2202,7 +2203,7 @@ def _save_onnx(net, file_name, *inputs, **kwargs):
 def _check_dynamic_input(inputs):
     for ele in inputs:
         if isinstance(ele, Tensor) and -1 in ele.shape:
-            raise ValueError(f"Export ONNX format model not support dynamic shape mode.")
+            raise ValueError("Export ONNX format model not support dynamic shape mode.")
 
 
 def _generate_front_info_for_param_data_file(is_encrypt, kwargs):
@@ -2210,7 +2211,7 @@ def _generate_front_info_for_param_data_file(is_encrypt, kwargs):
     check_code = sys.byteorder == "little"
     front_info += check_code.to_bytes(1, byteorder=sys.byteorder)
     front_info += bytes(63)
-    if is_encrypt():
+    if is_encrypt:
         front_info = _encrypt(front_info, len(front_info), kwargs.get('enc_key'),
                               len(kwargs.get('enc_key')), kwargs.get('enc_mode'))
     return front_info
@@ -2239,10 +2240,11 @@ def _get_data_file(is_encrypt, kwargs, data_file_name):
         os.chmod(data_file_name, stat.S_IWUSR)
 
     place_holder_data = bytes(offset)
-    if is_encrypt():
+    if is_encrypt:
         place_holder_data = _encrypt(place_holder_data, len(place_holder_data), kwargs["enc_key"],
                                      len(kwargs["enc_key"]), kwargs["enc_mode"])
     parameter_size = offset / 1024
+    #pylint: disable=R1732
     try:
         f = open(data_file_name, "wb")
         f.write(place_holder_data)
@@ -2254,7 +2256,7 @@ def _get_data_file(is_encrypt, kwargs, data_file_name):
 
 def _encrypt_data(is_encrypt, write_data, kwargs):
     """Encrypt parameter data."""
-    if is_encrypt():
+    if is_encrypt:
         if callable(kwargs.get('enc_mode')):
             enc_func = kwargs.get('enc_mode')
             write_data = enc_func(write_data, kwargs.get('enc_key'))
@@ -2324,7 +2326,7 @@ def _split_save(net_dict, model, file_name, is_encrypt, **kwargs):
         with open(graph_file_name, 'wb') as model_file:
             os.chmod(graph_file_name, stat.S_IRUSR | stat.S_IWUSR)
             model_string = model.SerializeToString()
-            if is_encrypt():
+            if is_encrypt:
                 model_string = _encrypt(model_string, len(model_string), kwargs.get('enc_key'),
                                         len(kwargs.get('enc_key')), kwargs.get('enc_mode'))
             model_file.write(model_string)
@@ -2385,7 +2387,7 @@ def _save_mindir(net, file_name, *inputs, **kwargs):
         custom_func(model)
 
     save_together = _save_together(net_dict, model)
-    is_encrypt = lambda: 'enc_key' in kwargs.keys() and 'enc_mode' in kwargs.keys()
+    is_encrypt = 'enc_key' in kwargs and 'enc_mode' in kwargs
     if save_together:
         _save_mindir_together(net_dict, model, file_name, is_encrypt, **kwargs)
     else:
@@ -2424,7 +2426,7 @@ def _save_mindir_together(net_dict, model, file_name, is_encrypt, **kwargs):
     with open(file_name, 'wb') as f:
         os.chmod(file_name, stat.S_IRUSR | stat.S_IWUSR)
         model_string = model.SerializeToString()
-        if is_encrypt():
+        if is_encrypt:
             if callable(kwargs.get('enc_mode')):
                 enc_func = kwargs.get('enc_mode')
                 model_string = enc_func(model_string, kwargs.get('enc_key'))

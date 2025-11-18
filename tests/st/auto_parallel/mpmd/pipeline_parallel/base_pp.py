@@ -12,7 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""simple mlp"""
+"""base pp"""
+import os
 import time
 import numpy as np
 import mindspore as ms
@@ -22,6 +23,7 @@ from mindspore.communication.management import init, get_rank, get_group_size
 from mindspore.parallel.mpmd.pipeline_parallel import Schedule1F1B, PipelineStage
 from mindspore.parallel import Layout, hsdp, init_parameters
 from mindspore.common.initializer import initializer
+from mindspore.train.serialization import save_checkpoint, load_checkpoint
 
 
 class MLP(nn.Cell):
@@ -69,18 +71,11 @@ def check_loss_and_grads(loss, grads, stage_index):
         assert np.all(grads[0].asnumpy() == 65536 * 4)
 
 def create_dtensor(tensor, layout):
-    """create_dtensor"""
+    """create dtensor"""
     return tensor.local_to_global(layout)
 
-
-def test_base_pp():
-    """
-    Feature: HSDP + SHARD + PP.
-    Description: Test simple mlp net.
-    Expectation: Run success.
-    """
-    init("hccl")
-
+def define_model(load_ckpt=False):
+    """define model"""
     # pp config
     num_stages = 4
     micro_batch_num = 8
@@ -129,6 +124,18 @@ def test_base_pp():
     # step 7: select pp scheduler
     schedule = Schedule1F1B(pipeline_stage, micro_batch_num)
 
+    optimizer = nn.Adam(model.trainable_params(), learning_rate=0.01)
+    if load_ckpt:
+        file_path = f"{get_rank()}/parallel_params.safetensors"
+        if not os.path.isfile(file_path):
+            raise FileNotFoundError(f"The file {file_path} is not exist")
+        load_checkpoint(f"{get_rank()}/parallel_params.safetensors", optimizer, format="safetensors")
+    return (model, optimizer, schedule), stage_index, layout
+
+
+def run_model(module, stage_index, layout, epochs=1, save_ckpt_epoch=None):
+    """train model"""
+    model, optimizer, schedule = module
     # input
     x_layout = layout("dp", "mp")
     local_batch_size = 8
@@ -136,10 +143,8 @@ def test_base_pp():
     local_x = Tensor(np.ones((local_batch_size, local_hidden_size)), dtype=ms.float32)
     x = create_dtensor(local_x, x_layout)
 
-    optimizer = nn.Adam(model.trainable_params(), learning_rate=0.01)
-
-    # train config
-    epochs = 1
+    # train
+    loss, grads = None, None
     for epoch in range(epochs):
         start = time.time()
         model.zero_grads()
@@ -150,5 +155,44 @@ def test_base_pp():
         optimizer(grads)
         end = time.time()
         print(f"[parallel] Epoch: {epoch+1}/{epochs}, Loss: {loss}, Time: {end - start}")
+        if save_ckpt_epoch is not None and save_ckpt_epoch == epoch:
+            if not os.path.exists(f"{get_rank()}"):
+                os.mkdir(f"{get_rank()}")
+            save_checkpoint(optimizer, f"{get_rank()}/parallel_params", integrated_save=False,
+                            format="safetensors")
+    return loss, grads
 
+
+def test_base_pp():
+    """
+    Feature: HSDP + SHARD + PP.
+    Description: Test simple mlp net.
+    Expectation: Run success.
+    """
+    init("hccl")
+    module, stage_index, layout = define_model()
+    loss, grads = run_model(module, stage_index, layout, epochs=1)
     check_loss_and_grads(loss, grads, stage_index)
+
+
+def test_resume_training():
+    """
+    Feature: Resume training HSDP + SHARD + PP.
+    Description: Test resume simple mlp net training.
+    Expectation: Run success.
+    """
+    init("hccl")
+    # pretrain
+    module, stage_index, layout = define_model()
+    epochs, save_ckpt_epoch = 2, 0
+    loss, grads = run_model(module, stage_index, layout, epochs=epochs, save_ckpt_epoch=save_ckpt_epoch)
+
+    # resume training
+    module, stage_index, local_x = define_model(load_ckpt=True)
+    loss_resume, grads_resume = run_model(module, stage_index, local_x, epochs=epochs - (save_ckpt_epoch + 1))
+
+    # compare loss and grad
+    if stage_index == 3:
+        assert np.allclose(loss[0].asnumpy(), loss_resume[0].asnumpy(), 0.001, 0.001)
+    if stage_index == 0:
+        assert np.allclose(grads[0].asnumpy(), grads_resume[0].asnumpy(), 0.001, 0.001)

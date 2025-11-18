@@ -12,9 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-"""test base pp"""
+"""test base pp training"""
 
 import os
+
 from tests.mark_utils import arg_mark
 
 
@@ -36,4 +37,16 @@ def test_base_pp():
     """
     case_name = "test_base_pp"
     master_port = 12346
+    run_case(case_name, master_port)
+
+
+@arg_mark(plat_marks=["platform_ascend910b"], level_mark="level0", card_mark="allcards", essential_mark="unessential")
+def test_resume_training():
+    """
+    Feature: Resume training HSDP + SHARD + PP.
+    Description: Test resume simple mlp net training.
+    Expectation: Run success.
+    """
+    case_name = "test_base_pp"
+    master_port = 12347
     run_case(case_name, master_port)
