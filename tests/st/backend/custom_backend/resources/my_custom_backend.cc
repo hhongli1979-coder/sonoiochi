@@ -33,7 +33,7 @@ class MSCustomBackendBase : public BackendBase {
   // The backend graph Run interface by the graph_id which are generated through the graph Build interface above.
   RunningStatus Run(BackendGraphId graph_id, const VectorRef &inputs, VectorRef *outputs) {
     MS_LOG(WARNING) << "MSCustomBackendBase use the origin ms_backend to run the graph.";
-    mindspore::backend::BackendManager::GetInstance().Run("ms_backend", graph_id, inputs, outputs);
+    mindspore::backend::BackendManager::GetInstance().Run(BackendType::kMSBackend, graph_id, inputs, outputs);
   }
 };
 MS_REGISTER_BACKEND(kCustomBackendName, MSCustomBackendBase)

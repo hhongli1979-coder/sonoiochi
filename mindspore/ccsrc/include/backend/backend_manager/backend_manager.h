@@ -38,10 +38,10 @@ const char kGEBackendLibName[] = "libmindspore_ge_backend.so";
 
 // The backend type enum, please add a new enumeration definition before kInvalidBackend when adding a new backend.
 enum BackendType {
-  kMSBackend = 0,
-  kGEBackend,
-  kCustomBackend,
-  kInvalidBackend,
+  kMSBackend = 0,       // 0 for ms_backend
+  kGEBackend,           // 1 for GE
+  kCustomBackend = 11,  // 2~11 for custom backend, support up to 10 custom backend
+  kInvalidBackend,      // number of backend
 };
 
 class BACKEND_MANAGER_EXPORT BackendManager {
@@ -54,13 +54,13 @@ class BACKEND_MANAGER_EXPORT BackendManager {
 
   // The processing entry of graph building by the given backend.
   // The return value are the selected backend type and the built graph id.
-  std::pair<BackendName, BackendGraphId> Build(const FuncGraphPtr &func_graph,
+  std::pair<BackendType, BackendGraphId> Build(const FuncGraphPtr &func_graph,
                                                const BackendJitConfig &backend_jit_config,
                                                const std::string &backend_name = "");
 
-  // The processing entry of graph running by the backend_name and graph_id
+  // The processing entry of graph running by the backend_type and graph_id
   // which are generated through the graph Build interface above.
-  RunningStatus Run(BackendName backend_name, BackendGraphId graph_id, const VectorRef &inputs, VectorRef *outputs);
+  RunningStatus Run(BackendType backend_type, BackendGraphId graph_id, const VectorRef &inputs, VectorRef *outputs);
 
   // Load backend plugin for GE backend or custom backend.
   bool LoadBackend(const BackendName &backend_name, const std::string &backend_path = "");
@@ -83,16 +83,16 @@ class BACKEND_MANAGER_EXPORT BackendManager {
 
   void UnloadBackend();
 
-  BackendBase *GetOrCreateBackend(BackendName backend_name);
+  BackendBase *GetOrCreateBackend(const BackendType &backend_type);
 
-  // BackendName -> BackendLoadHandle.
-  std::map<BackendName, void *> backend_load_handle_;
+  // BackendType -> BackendLoadHandle.
+  std::map<BackendType, void *> backend_load_handle_;
 
-  // BackendName -> BackendCreator.
-  std::map<BackendName, BackendCreator> backend_creators_;
+  // BackendType -> BackendCreator.
+  std::map<BackendType, BackendCreator> backend_creators_;
 
-  // BackendName -> BackendBasePtr.
-  std::map<BackendName, BackendBasePtr> backends_;
+  // BackendType -> BackendBase.
+  BackendBasePtr backends_[kInvalidBackend];
 
   std::mutex backend_mutex_;
 };

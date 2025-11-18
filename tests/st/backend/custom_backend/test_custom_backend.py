@@ -117,10 +117,10 @@ def test_different_custom_backend_run():
     Expectation: verify custom backend build and run failed
     """
     os.system("GLOG_v=1 pytest -sv test_custom_backend.py::test_different_backend_run > log_custom_backend.txt 2>&1")
-    ret = os.popen("grep -E 'Backend build graph|The created backend name' log_custom_backend.txt").read()
-    assert "The created backend name: GE" in ret
+    ret = os.popen("grep -E 'Backend build graph|The created backend type' log_custom_backend.txt").read()
+    assert "The created backend type: 1" in ret
     assert "Backend build graph, backend name: GE" in ret
-    assert "The created backend name: ms_backend" in ret
+    assert "The created backend type: 0" in ret
     os.system("rm log_custom_backend.txt")
 
 

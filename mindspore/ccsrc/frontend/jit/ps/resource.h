@@ -46,7 +46,6 @@ namespace py = pybind11;
 const char kStepParallelGraph[] = "step_parallel";
 const char kOutput[] = "output";
 const char kBuildBackendType[] = "backend_type";
-const char kBuildBackendName[] = "backend_name";
 const char kBuildBackendOutput[] = "backend_output";
 const char kNoBackend[] = "no_backend";
 const char kPynativeGraphId[] = "graph_id";

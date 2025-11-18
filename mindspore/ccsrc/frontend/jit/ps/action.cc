@@ -1889,7 +1889,7 @@ bool TaskEmitAction(const ResourcePtr &resource) {
   MS_LOG(INFO) << "Use the new backend.";
   auto backend_ret = backend::BackendManager::GetInstance().Build(resource->func_graph(), backend_jit_config,
                                                                   backend_jit_config.backend);
-  resource->SetResult(kBuildBackendName, backend_ret.first);
+  resource->SetResult(kBuildBackendType, backend_ret.first);
   resource->SetResult(kBuildBackendOutput, backend_ret.second);
   return true;
 }
@@ -1904,16 +1904,16 @@ bool ExecuteAction(const ResourcePtr &resource) {
     MS_LOG(INFO) << "No backend.";
     return true;
   }
-  if (!resource->HasResult(kBuildBackendName) || !resource->HasResult(kBuildBackendOutput)) {
+  if (!resource->HasResult(kBuildBackendType) || !resource->HasResult(kBuildBackendOutput)) {
     MS_LOG(INTERNAL_EXCEPTION) << "Execute args error";
   }
-  auto backend_name = resource->GetResult(kBuildBackendName).cast<backend::BackendName>();
+  auto backend_type = resource->GetResult(kBuildBackendType).cast<backend::BackendType>();
   auto backend_graph_id = resource->GetResult(kBuildBackendOutput).cast<backend::BackendGraphId>();
   // Construct the graph run function ptr.
-  VmEvalPtr run = std::make_shared<VmEvalFunc>([backend_name, backend_graph_id](const VectorRef &args) -> BaseRef {
+  VmEvalPtr run = std::make_shared<VmEvalFunc>([backend_type, backend_graph_id](const VectorRef &args) -> BaseRef {
     MS_LOG(DEBUG) << "Execute args size " << args.size();
     VectorRef outputs;
-    backend::BackendManager::GetInstance().Run(backend_name, backend_graph_id, args, &outputs);
+    backend::BackendManager::GetInstance().Run(backend_type, backend_graph_id, args, &outputs);
     MS_LOG(DEBUG) << "out size " << outputs.size();
     if (outputs.empty()) {
       return VectorRef();
