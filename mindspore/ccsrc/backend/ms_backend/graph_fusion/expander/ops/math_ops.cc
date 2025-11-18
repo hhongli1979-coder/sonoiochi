@@ -473,6 +473,38 @@ REG_EXPANDER_FUNC("Muls").SetBody(BODYFUNC(ib) {
   return {ib->Mul(input, scalar)};
 });
 
+REG_EXPANDER_FUNC("Divs").SetBody(BODYFUNC(ib) {
+  auto input = ib->input(kIndex0);
+  auto scalar = ib->input(kIndex1);
+  MS_EXCEPTION_IF_NULL(input->GetDtype());
+  auto input_type = input->GetDtype()->type_id();
+  if (input_type != kNumberTypeFloat16 && input_type != kNumberTypeFloat32 && input_type != kNumberTypeBFloat16) {
+    MS_LOG(DEBUG) << "For Divs, input data type is not supported: " << TypeIdToString(input_type);
+    return {};
+  }
+  auto scalar_value = scalar->GetValue();
+  if (scalar_value == nullptr || !IsValueKnown(scalar_value)) {
+    MS_LOG(DEBUG) << "For Divs, scalar is not const value";
+    return {};
+  }
+  MS_EXCEPTION_IF_NULL(scalar->GetDtype());
+  auto scalar_type = scalar->GetDtype()->type_id();
+  auto compute_type = TypeToLevel(input_type) >= TypeToLevel(scalar_type) ? input_type : scalar_type;
+  if (compute_type == kNumberTypeBFloat16 ||
+      (compute_type != kNumberTypeFloat16 && compute_type != kNumberTypeFloat32)) {
+    compute_type = kNumberTypeFloat32;
+  }
+  if (input_type != compute_type) {
+    input = ib->Cast(input, compute_type);
+  }
+  scalar = ib->ScalarToTensor(scalar, TypeIdToType(compute_type));
+  auto output = ib->Div(input, scalar);
+  if (input_type != compute_type) {
+    output = ib->Cast(output, input_type);
+  }
+  return {output};
+});
+
 REG_EXPANDER_FUNC("TanhGrad").SetBody(BODYFUNC(ib) {
   if (!CheckAllFormatsSame(ib)) {
     return {};

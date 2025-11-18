@@ -234,6 +234,7 @@ const std::vector<OpWithLevel> expand_ops_with_level_dvm = {
   {kAscendDevice, OpLevel_0, prim::kPrimSiLUGrad, FloatCheck},
   {kAscendDevice, OpLevel_0, prim::kPrimGeLUGrad, FloatCheck},
   {kAscendDevice, OpLevel_0, prim::kPrimMuls, FloatCheck},
+  {kAscendDevice, OpLevel_0, prim::kPrimDivs, FloatCheck},
   {kAscendDevice, OpLevel_0, prim::kPrimRsqrtGrad, FloatCheck},
   {kAscendDevice, OpLevel_0, prim::kPrimSqrtGrad, FloatCheck},
   {kAscendDevice, OpLevel_0, prim::kPrimSquare, FloatIntCheck},
