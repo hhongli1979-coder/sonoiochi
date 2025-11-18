@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_PRE_LAUNCH_KERNEL_CACHE_H_
-#define MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_PRE_LAUNCH_KERNEL_CACHE_H_
+#ifndef MINDSPORE_CCSRC_INCLUDE_RUNTIME_UTILS_EXECUTE_ORDER_KERNEL_CACHE_H_
+#define MINDSPORE_CCSRC_INCLUDE_RUNTIME_UTILS_EXECUTE_ORDER_KERNEL_CACHE_H_
 
 #include <any>
 #include <vector>
@@ -24,11 +24,11 @@
 #include <string>
 #include <unordered_map>
 #include "ir/anf.h"
-#include "include/backend/visible.h"
+#include "runtime/utils/visible.h"
 
 namespace mindspore {
 namespace runtime {
-struct BACKEND_COMMON_EXPORT CommPyboostKernel {
+struct RUNTIME_UTILS_EXPORT CommPyboostKernel {
   std::string primitive;
   std::string group;
   std::string input_shape;
@@ -41,7 +41,7 @@ struct BACKEND_COMMON_EXPORT CommPyboostKernel {
 };
 using CommPyboostKernelPtr = std::shared_ptr<CommPyboostKernel>;
 
-class BACKEND_COMMON_EXPORT KernelCache {
+class RUNTIME_UTILS_EXPORT KernelCache {
  public:
   static KernelCache &GetInstance() {
     static KernelCache instance;
@@ -73,4 +73,4 @@ class BACKEND_COMMON_EXPORT KernelCache {
 };
 }  // namespace runtime
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_PRE_LAUNCH_KERNEL_CACHE_H_
+#endif  // MINDSPORE_CCSRC_INCLUDE_RUNTIME_UTILS_EXECUTE_ORDER_KERNEL_CACHE_H_

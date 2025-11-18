@@ -38,7 +38,7 @@
 #include "pybind_api/gil_scoped_long_running.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "include/cluster/topology/collective_manager.h"
-#include "include/backend/debug/execute_order_tracker/execute_order_tracker.h"
+#include "include/runtime/utils/execute_order/execute_order_tracker.h"
 #include "tools/error_handler/error_config.h"
 
 namespace mindspore {
