@@ -24,8 +24,9 @@
 #include "plugin/ascend/res_manager/visible.h"
 
 namespace mindspore {
-namespace device {
+namespace tools {
 namespace ascend {
+using mindspore::device::ascend::AscendResManager;
 
 // data structure for exchanging free device memory and parameter info between two nodes
 class DataExchangeInfo {
@@ -90,6 +91,6 @@ class ASCEND_RES_MANAGER_EXPORT ParamReplication {
   int rank_id_ = -1;
 };
 }  // namespace ascend
-}  // namespace device
+}  // namespace tools
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_SPECIAL_PARAMETER_REPLICATION_H_

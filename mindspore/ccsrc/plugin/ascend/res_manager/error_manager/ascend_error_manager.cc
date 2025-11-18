@@ -19,12 +19,17 @@
 #include <memory>
 #include <mutex>
 #include <vector>
+#include "include/runtime/hardware_abstract/device_context/device_context.h"
 #include "include/utils/anfalgo.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "ir/device_type.h"
 #include "ir/tensor_new.h"
+#include "plugin/ascend/res_manager/error_manager/param_restore.h"
 #include "plugin/ascend/res_manager/symbol_interface/symbol_utils.h"
 #include "plugin/ascend/res_manager/symbol_interface/acl_rt_symbol.h"
+#include "plugin/ascend/res_manager/ascend_res_manager.h"
+#include "plugin/ascend/res_manager/mbuf_manager/tensorreport_utils.h"
+#include "plugin/ascend/res_manager/error_manager/collective_comm_monitor.h"
 #include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "tools/error_handler/error_handler.h"
 #include "utils/log_adapter.h"
@@ -35,7 +40,15 @@
 namespace mindspore {
 namespace tools {
 namespace ascend {
+using mindspore::device::DeviceResManager;
+using mindspore::device::ascend::AscendResManager;
+using mindspore::device::ascend::OptimizerEventInfo;
+using mindspore::device::ascend::OptStartType;
+using mindspore::kernel::KernelMod;
+using mindspore::kernel::KernelTensor;
+
 namespace {
+ERROR_HANDLER_REG(kAscendDevice, AscendErrorHandler);
 SNAPSHOT_MANAGER_REG(kAscendDevice, AscendSnapshotMgr);
 
 inline ErrorType GetErrorType(int error_code) {
@@ -59,28 +72,220 @@ void RunFailCallback(const char *caller_file, int caller_line, const char *calle
                      bool throw_exception) {
   auto aclrt_get_last_error = mindspore::device::ascend::aclrtGetLastError_;
   auto acl_get_recent_err_msg = mindspore::device::ascend::aclGetRecentErrMsg_;
-  if (aclrt_get_last_error != nullptr && (mindspore::tools::TftConfig::GetInstance()->IsEnableUCE() ||
-                                          mindspore::tools::TftConfig::GetInstance()->IsEnableHCCE())) {
+  if (aclrt_get_last_error != nullptr &&
+      (TftConfig::GetInstance()->IsEnableUCE() || TftConfig::GetInstance()->IsEnableHCCE())) {
     auto error_code = aclrt_get_last_error(ACL_RT_THREAD_LEVEL);
     auto error_type = GetErrorType(error_code);
-    mindspore::tools::ErrorHandler::GetInstance().ProcessError(
-      mindspore::tools::FuncInfo{caller_file, caller_line, caller_name, api_info}, error_code, acl_get_recent_err_msg,
-      error_type, throw_exception);
+    AscendErrorHandler::GetInstance()->ProcessError(FuncInfo{caller_file, caller_line, caller_name, api_info},
+                                                    error_code, acl_get_recent_err_msg, error_type, throw_exception);
   }
-  if (mindspore::tools::TftConfig::GetInstance()->IsEnableARF()) {
+  if (TftConfig::GetInstance()->IsEnableARF()) {
     if (aclrt_get_last_error != nullptr) {
       auto error_code = aclrt_get_last_error(ACL_RT_THREAD_LEVEL);
       MS_LOG(DEBUG) << "Call ascend api <" << api_info << "> in <" << caller_name << "> at " << caller_file << ":"
                     << caller_line << " failed, error code [" << error_code << "].";
       if (error_code == ACL_ERROR_RT_DEVICE_TASK_ABORT) {
-        mindspore::tools::ErrorHandler::GetInstance().SetForceStopFlag(true);
+        AscendErrorHandler::GetInstance()->SetForceStopFlag(true);
       }
     }
   }
 }
 
+void TaskFailCallback(std::string *error_info) {
+  MS_EXCEPTION_IF_NULL(error_info);
+  if (TftConfig::GetInstance()->IsEnableUCE() || TftConfig::GetInstance()->IsEnableARF()) {
+    if (AscendErrorHandler::GetInstance()->GetForceStopFlag() && !AscendErrorHandler::GetInstance()->HasThrownError()) {
+      if (error_info->empty()) {
+        *error_info = std::string(AscendErrorHandler::GetInstance()->GetForceStopErrorMsg());
+        MS_LOG(EXCEPTION) << AscendErrorHandler::GetInstance()->GetForceStopErrorMsg();
+      }
+    }
+    if (AscendErrorHandler::GetInstance()->GetUceFlag() && !AscendErrorHandler::GetInstance()->HasThrownError()) {
+      if (error_info->empty()) {
+        *error_info = std::string(AscendErrorHandler::GetInstance()->GetErrorMsg());
+        MS_LOG(EXCEPTION) << AscendErrorHandler::GetInstance()->GetErrorMsg();
+      }
+    }
+  }
+}
+
+void DestroyErrorHandler() {
+  AscendSnapshotMgr::GetInstance()->Clear();
+  AscendErrorHandler::GetInstance()->Clear();
+}
+
+void SyncCopyFailCallback() {
+  auto error_handler = AscendErrorHandler::GetInstance();
+  MS_LOG(WARNING) << "Uce flag: " << error_handler->GetUceFlag()
+                  << ", force stop flag: " << error_handler->GetForceStopFlag();
+  if (error_handler->GetUceFlag()) {
+    MS_LOG(EXCEPTION) << "UCEError occurs when execute.";
+  } else if (error_handler->GetForceStopFlag()) {
+    MS_LOG(EXCEPTION) << "ForceStopError occurs when execute.";
+  }
+}
+
 REGISTER_COMMON_CALLBACK(RunFailCallback);
+REGISTER_COMMON_CALLBACK(TaskFailCallback);
+REGISTER_COMMON_CALLBACK(DestroyErrorHandler);
+REGISTER_COMMON_CALLBACK(SyncCopyFailCallback);
 }  // namespace
+
+class TftCallback : public device::ExecutorCallbackBase {
+ public:
+  bool OnLaunchBegin(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs, KernelMod *kernel_mod,
+                     void *stream, DeviceResManager *res_manager) override {
+    AsyncSaveSnapshot(kernel, res_manager);
+    return ProcessEvent(kernel, kernel_mod, stream);
+  }
+
+  void OnLaunchEnd(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs, KernelMod *kernel_mod,
+                   void *stream, DeviceResManager *res_manager, bool launch_success) override {
+    if (launch_success) {
+      return;
+    }
+    ProcessResumableError();
+    if (!AscendErrorHandler::GetInstance()->HasThrownError()) {
+      res_manager->ResetStreamAndCtx();
+    }
+  }
+
+ private:
+  void AsyncSaveSnapshot(const CNodePtr &kernel, DeviceResManager *res_manager) const;
+  bool ProcessEvent(const CNodePtr &kernel, KernelMod *kernel_mod, void *stream) const;
+  void ProcessResumableError();
+};
+REGISTER_EXECUTOR_CALLBACK(device::DeviceType::kAscend, TftCallback);
+
+bool TftCallback::ProcessEvent(const CNodePtr &kernel, KernelMod *kernel_mod, void *stream) const {
+  // async ckpt and weight snapshot
+  auto opt_start_type = OptimizerEventInfo::GetInstance().GetOptimizerStartType(kernel_mod, kernel);
+  bool is_opt_start_kernel = (opt_start_type != OptStartType::OPT_START_TYPE_NONE);
+  if (MS_UNLIKELY(is_opt_start_kernel && AscendSnapshotMgr::GetInstance()->IsSavingSnapshot())) {
+    AscendSnapshotMgr::GetInstance()->StreamWaitEvent(stream);
+  }
+  if (opt_start_type == OptStartType::OPT_START_TYPE_SNAPSHOT) {
+    // skip execute TensorReport op with attribute "snapshot", it is just used as a tag
+    return false;
+  }
+
+  bool is_opt_end_kernel = OptimizerEventInfo::GetInstance().IsOptimizerEndKernelMod(kernel_mod, kernel);
+  if (MS_UNLIKELY(TftConfig::GetInstance()->IsEnableUCE())) {
+    if (is_opt_start_kernel || is_opt_end_kernel) {
+      // insert event for optimizer start and end
+      OptimizerEventInfo::GetInstance().RecordEvent(is_opt_start_kernel, stream);
+    }
+  }
+  if (is_opt_end_kernel) {
+    // skip execute TensorReport op at the end of optimizer, it is just used as a tag
+    return false;
+  }
+  return true;
+}
+
+void TftCallback::AsyncSaveSnapshot(const CNodePtr &kernel, DeviceResManager *res_manager) const {
+  if (!IsGraphPipelineCompiled()) {
+    return;
+  }
+
+  MS_EXCEPTION_IF_NULL(kernel);
+  auto kg = std::dynamic_pointer_cast<session::KernelGraph>(kernel->func_graph());
+  if (kg == nullptr) {
+    return;
+  }
+
+  if (!NeedSaveAsyncCkpt() && !NeedSaveSnapshot()) {
+    return;
+  }
+
+  AscendResManager *ascend_res_manager = dynamic_cast<AscendResManager *>(res_manager);
+  if (!AscendSnapshotMgr::GetInstance()->IsSavingSnapshot()) {
+    AscendSnapshotMgr::GetInstance()->SetSavingSnapshot(true);
+    MS_LOG(INFO) << "Enable async d2h copy";
+    AscendSnapshotMgr::GetInstance()->SaveParameters(kg->GetRootWeights(), ascend_res_manager->GetCopyDataStream());
+    AscendSnapshotMgr::GetInstance()->RecordEvent(ascend_res_manager->GetCopyDataStream());
+    AscendSnapshotMgr::GetInstance()->SaveLastSaveStep(MsContext::GetInstance()->get_param<int>(MS_CTX_CUR_STEP_NUM));
+  }
+}
+
+void TftCallback::ProcessResumableError() {
+  auto aclrt_get_last_error = mindspore::device::ascend::aclrtGetLastError_;
+  auto acl_get_recent_err_msg = mindspore::device::ascend::aclGetRecentErrMsg_;
+  if (aclrt_get_last_error != nullptr &&
+      (TftConfig::GetInstance()->IsEnableUCE() || TftConfig::GetInstance()->IsEnableHCCE())) {
+    auto error_code = aclrt_get_last_error(ACL_RT_THREAD_LEVEL);
+    auto error_type = GetErrorType(error_code);
+    AscendErrorHandler::GetInstance()->ProcessError(FuncInfo{FILE_NAME, __LINE__, __FUNCTION__, "Launch kernel failed"},
+                                                    error_code, acl_get_recent_err_msg, error_type, false);
+  }
+  if (TftConfig::GetInstance()->IsEnableARF()) {
+    if (aclrt_get_last_error != nullptr) {
+      auto error_code = aclrt_get_last_error(ACL_RT_THREAD_LEVEL);
+      MS_LOG(DEBUG) << "Launch kernel failed in <" << __FUNCTION__ << "> at " << FILE_NAME << ":" << __LINE__
+                    << " failed, error code [" << error_code << "].";
+      if (error_code == ACL_ERROR_RT_DEVICE_TASK_ABORT) {
+        AscendErrorHandler::GetInstance()->SetForceStopFlag(true);
+      }
+    }
+  }
+}
+
+class WatchDogCallback : public device::ExecutorCallbackBase {
+ public:
+  bool OnLaunchBegin(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs, KernelMod *kernel_mod,
+                     void *stream, DeviceResManager *res_manager) override {
+    bool is_need_record = HcclWatchDogManager::CheckStatusSaveEnable() && common::AnfAlgo::IsCommunicationOp(kernel);
+    if (is_need_record) {
+      hccl_work_event_.reset(new HcclWorkEvent(kernel, stream));
+    }
+    if (hccl_work_event_ != nullptr) {
+      hccl_work_event_->RecordStartEvent();
+    }
+
+    return true;
+  }
+
+  void OnLaunchEnd(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs, KernelMod *kernel_mod,
+                   void *stream, DeviceResManager *res_manager, bool launch_success) override {
+    if (hccl_work_event_ != nullptr) {
+      hccl_work_event_->RecordEndEvent();
+      HcclWatchDogManager::GetInstance().AddHcclWorkEvent(std::move(hccl_work_event_));
+    }
+  }
+
+ private:
+  std::unique_ptr<HcclWorkEvent> hccl_work_event_ = nullptr;
+};
+REGISTER_EXECUTOR_CALLBACK(device::DeviceType::kAscend, WatchDogCallback);
+
+AscendErrorHandlerPtr AscendErrorHandler::GetInstance() {
+  auto instance = ErrorHandler::GetInstance(kAscendDevice);
+  MS_EXCEPTION_IF_NULL(instance);
+  AscendErrorHandlerPtr ptr_inst = std::dynamic_pointer_cast<AscendErrorHandler>(instance);
+  MS_EXCEPTION_IF_NULL(ptr_inst);
+
+  return ptr_inst;
+}
+
+int AscendErrorHandler::SendRecv(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank) const {
+  const auto &device_name = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_ctx = device::DeviceContextManager::GetInstance().GetDeviceContext(device_name);
+  MS_EXCEPTION_IF_NULL(device_ctx);
+  MS_EXCEPTION_IF_NULL(device_ctx->device_res_manager_);
+  auto ascend_res_manager = static_cast<device::ascend::AscendResManager *>(device_ctx->device_res_manager_.get());
+  MS_EXCEPTION_IF_NULL(ascend_res_manager);
+  ParamReplication replicator(ascend_res_manager);
+  replicator.Init();
+  return replicator.SendRecv(params, src_rank, dst_rank);
+}
+
+std::vector<uint64_t> AscendErrorHandler::GetOptimizerTimestamps() {
+  OptimizerEventInfo::GetInstance().GetOptimizerTimestamp(false);
+  auto hbm_error_time = GetUceOccurTime();
+  auto opt_start_timestamp = OptimizerEventInfo::GetInstance().get_optimizer_start_timestamp();
+  auto opt_end_timestamp = OptimizerEventInfo::GetInstance().get_optimizer_end_timestamp();
+  return std::vector<uint64_t>{hbm_error_time, opt_start_timestamp, opt_end_timestamp};
+}
 
 AscendSnapshotMgrPtr AscendSnapshotMgr::GetInstance() {
   auto instance = SnapshotMgr::GetInstance(kAscendDevice);
@@ -227,6 +432,13 @@ bool NeedSaveSnapshot() {
                 << ", last_save_step:" << last_save_step;
   return last_save_step > 0 ? cur_step >= (last_save_step + snapshot_steps) : cur_step > snapshot_steps;
 }
+
+bool NeedRebuildGroup() { return AscendErrorHandler::GetInstance()->GetRebuildGroupFlag(); }
+
+bool IsRebootNode() { return AscendErrorHandler::GetInstance()->IsRebootNode(); }
+
+REGISTER_COMMON_CALLBACK(NeedRebuildGroup);
+REGISTER_COMMON_CALLBACK(IsRebootNode);
 }  // namespace ascend
 }  // namespace tools
 }  // namespace mindspore

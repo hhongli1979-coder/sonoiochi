@@ -276,13 +276,17 @@ bool TftConfig::IsEnableFeature(const std::string &feature_name) {
   return iter->second == kTftValueEnable;
 }
 
+bool IsEnableUce() { return mindspore::tools::TftConfig::GetInstance()->IsEnableUCE(); }
+
 bool IsEnableArf() { return mindspore::tools::TftConfig::GetInstance()->IsEnableARF(); }
-bool IsEnableWatchDog() {
-  return tools::TftConfig::GetInstance()->IsEnableWatchdog() ||
-         tools::TftConfig::GetInstance()->IsEnableSaveHcclOpStatus();
+
+bool IsTftDisableHighPerfMode() {
+  auto tft_inst = tools::TftConfig::GetInstance();
+  return tft_inst->IsEnableUCE() || tft_inst->IsEnableStepTRE() || tft_inst->IsEnableSaveHcclOpStatus();
 }
 
+REGISTER_COMMON_CALLBACK(IsEnableUce);
 REGISTER_COMMON_CALLBACK(IsEnableArf);
-REGISTER_COMMON_CALLBACK(IsEnableWatchDog);
+REGISTER_COMMON_CALLBACK(IsTftDisableHighPerfMode);
 }  // namespace tools
 }  // namespace mindspore

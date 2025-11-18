@@ -34,7 +34,7 @@
 #include "plugin/ascend/res_manager/visible.h"
 
 namespace mindspore {
-namespace device {
+namespace tools {
 namespace ascend {
 class ASCEND_RES_MANAGER_EXPORT HcclWorkEvent {
  public:
@@ -57,8 +57,8 @@ class ASCEND_RES_MANAGER_EXPORT HcclWorkEvent {
   std::string full_name_;
   std::string group_name_;
   std::string status_;
-  AscendEvent start_event_;
-  AscendEvent end_event_;
+  device::ascend::AscendEvent start_event_;
+  device::ascend::AscendEvent end_event_;
   bool stop_record_;
 };
 
@@ -146,7 +146,7 @@ class ASCEND_RES_MANAGER_EXPORT HcclWatchDogManager {
   std::unordered_map<std::string, std::unique_ptr<HcclWatchDogHandler>> handles_;
 };
 }  // namespace ascend
-}  // namespace device
+}  // namespace tools
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_HARDWARE_ASCEND_WATCH_DOG_THREAD_H_

@@ -35,6 +35,6 @@ if(ENABLE_D OR ENABLE_ACL)
 
   add_library(mindspore_ascend_res_manager SHARED ${ASCEND_RES_MANAGER_OBJECTS_SRC})
   target_link_libraries(mindspore_ascend_res_manager PRIVATE mindspore_core mindspore_common pybind11::module
-    proto_input mindspore_profiler mindspore_hardware_abstract mindspore_runtime_utils)
+    proto_input mindspore_profiler mindspore_hardware_abstract mindspore_runtime_utils mindspore_tools)
   set_target_properties(mindspore_ascend_res_manager PROPERTIES INSTALL_RPATH $ORIGIN:$ORIGIN/../..)
 endif()

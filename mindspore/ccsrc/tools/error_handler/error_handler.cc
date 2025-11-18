@@ -19,7 +19,11 @@
 #include <utility>
 #include <vector>
 #include "error_handler/error_config.h"
+#include "include/runtime/hardware_abstract/kernel_base/kernel_tensor.h"
 #include "include/utils/callback.h"
+#include "runtime/core/actors/base/actor_common.h"
+#include "runtime/core/actors/base/actor_set.h"
+#include "utils/ms_exception.h"
 
 namespace mindspore {
 namespace tools {
@@ -27,13 +31,98 @@ namespace {
 constexpr char kStrUceTimeBegin[] = "time us=";
 constexpr size_t kStrUceTimeBeginLen = sizeof(kStrUceTimeBegin) - 1;
 
+ERROR_HANDLER_REG(kCPUDevice, ErrorHandler);
+ERROR_HANDLER_REG(kGPUDevice, ErrorHandler);
+#ifndef WITH_BACKEND
+ERROR_HANDLER_REG(kAscendDevice, ErrorHandler);
+#endif
+
 SNAPSHOT_MANAGER_REG(kCPUDevice, SnapshotMgr);
 SNAPSHOT_MANAGER_REG(kGPUDevice, SnapshotMgr);
+
+ErrorHandlerPtr GetErrorHandler() {
+  const auto &device_name = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  return ErrorHandler::GetInstance(device_name);
+}
 }  // namespace
 
-ErrorHandler &ErrorHandler::GetInstance() {
-  static ErrorHandler instance;
-  return instance;
+using mindspore::kernel::KernelTensor;
+using mindspore::runtime::ActorSet;
+using mindspore::runtime::GraphScheduler;
+using mindspore::runtime::OpContext;
+
+ErrorHandlerPtr ErrorHandler::GetInstance(const std::string &device) {
+  auto iter = GetInstanceMap().find(device);
+  if (iter == GetInstanceMap().end()) {
+    MS_LOG(EXCEPTION) << "Can not find ErrorHandler for device " << device;
+  }
+  auto snapshot_mgr = iter->second;
+  MS_EXCEPTION_IF_NULL(snapshot_mgr);
+  return snapshot_mgr;
+}
+
+std::map<std::string, ErrorHandlerPtr> &ErrorHandler::GetInstanceMap() {
+  static std::map<std::string, ErrorHandlerPtr> instance_map = {};
+  return instance_map;
+}
+
+bool ErrorHandler::Register(const std::string &device, const ErrorHandlerPtr &instance) {
+  auto ret = GetInstanceMap().insert(std::pair<std::string, ErrorHandlerPtr>(device, instance));
+  if (ret.second) {
+    MS_LOG(INFO) << "ErrorHandler for device " << device << " is registered successfully.";
+  } else {
+    MS_LOG(WARNING) << "ErrorHandler for device " << device << " has already been registered.";
+  }
+  return true;
+}
+
+void ErrorHandler::Destroy() { GetInstanceMap().clear(); }
+
+void ErrorHandler::TftCheckBeforeGraphRun() {
+  if (tools::TftConfig::GetInstance()->IsEnableUCE() || tools::TftConfig::GetInstance()->IsEnableHCCE() ||
+      tools::TftConfig::GetInstance()->IsEnableARF()) {
+    if (GetHcceFlag()) {
+      MS_LOG(INFO) << "Restart from step after a hcce error occurs.";
+    } else if (GetSuspectRemoteFlag()) {
+      MS_LOG(INFO) << "Restart from step after a SuspectRemote error occurs.";
+    } else if (GetUceFlag()) {
+      MS_LOG(INFO) << "Restart from step after a uce error occurs.";
+    } else if (GetForceStopFlag()) {
+      MS_LOG(EXCEPTION) << "ForceStopError occurs when execute.";
+    }
+  }
+}
+
+void ErrorHandler::TftProcessGraphRunError(ActorSet *const actor_set, OpContext<KernelTensor> *const context,
+                                           GraphScheduler *const graph_scheduler) {
+  if (!(tools::TftConfig::GetInstance()->IsEnableUCE() || tools::TftConfig::GetInstance()->IsEnableHCCE() ||
+        tools::TftConfig::GetInstance()->IsEnableARF())) {
+    return;
+  }
+
+  if (HasThrownError()) {
+    if (GetForceStopFlag()) {
+      MS_LOG(WARNING) << "There is a ForceStop error, reset the actor state.";
+    }
+    if (GetHcceFlag()) {
+      MS_LOG(WARNING) << "There is a HCCE error, reset the actor state.";
+    } else if (GetSuspectRemoteFlag()) {
+      MS_LOG(WARNING) << "There is a SuspectRemote error, reset the actor state.";
+    } else if (GetUceFlag()) {
+      MS_LOG(WARNING) << "There is a UCE error, reset the actor state.";
+    }
+    // reset actor state
+    graph_scheduler->ResetActorState(actor_set, context);
+    MsException::Instance().ResetException();
+    MS_LOG(WARNING) << "Clear state end.";
+  }
+
+  if (GetUceFlag()) {
+    MS_LOG(EXCEPTION) << GetErrorMsg();
+  } else if (GetForceStopFlag()) {
+    actor_set->is_execution_failed_ = false;
+    MS_LOG(EXCEPTION) << GetForceStopErrorMsg();
+  }
 }
 
 void ErrorHandler::ProcessError(const FuncInfo &fn_info, int error_code,
@@ -169,11 +258,61 @@ bool SnapshotMgr::Register(const std::string &device, const SnapshotMgrPtr &inst
 
 void SnapshotMgr::Clear() { GetInstanceMap().clear(); }
 
-bool HasResumableError() { return tools::ErrorHandler::GetInstance().HasThrownError(); }
+void TftCheckBeforeGraphRun() {
+  const auto &device_name = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  ErrorHandler::GetInstance(device_name)->TftCheckBeforeGraphRun();
+}
 
-bool NeedRebuildGroup() { return mindspore::tools::ErrorHandler::GetInstance().GetRebuildGroupFlag(); }
+void TftProcessGraphRunError(ActorSet *const actor_set, OpContext<KernelTensor> *const context,
+                             GraphScheduler *const graph_scheduler) {
+  const auto &device_name = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  ErrorHandler::GetInstance(device_name)->TftProcessGraphRunError(actor_set, context, graph_scheduler);
+}
 
-REGISTER_COMMON_CALLBACK(HasResumableError);
-REGISTER_COMMON_CALLBACK(NeedRebuildGroup);
+void TftSaveConstants(const std::vector<KernelGraphPtr> &graphs) {
+  const auto &device_name = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  ErrorHandler::GetInstance(device_name)->SaveConstants(graphs);
+}
+
+bool SkipHcomInitWait() {
+  auto error_handler = GetErrorHandler();
+  auto reboot_type = error_handler->GetRebootType();
+  auto rebuild_flag = error_handler->GetRebuildGroupFlag();
+  return reboot_type == "hot_switch" && !rebuild_flag;
+}
+
+bool SkipSubmitTask() {
+  auto error_handler = GetErrorHandler();
+  auto reboot_type = error_handler->GetRebootType();
+  auto rebuild_flag = error_handler->GetRebuildGroupFlag();
+  auto flag = reboot_type == "hot_switch" && !rebuild_flag;
+  if (flag) {
+    MS_LOG(WARNING) << "HOT Switch node no need submit hcom init task before rebuild hcom flag";
+  }
+  return flag;
+}
+
+bool TftGetUceFlag() { return GetErrorHandler()->GetUceFlag(); }
+
+bool TftIsRebootNode() { return GetErrorHandler()->IsRebootNode(); }
+
+bool TftIsArf() { return GetErrorHandler()->IsArf(); }
+
+void TftClearErrorType() { GetErrorHandler()->ClearErrorType(); }
+
+const ValuePtr &TftGetConstant(const AnfNodePtr &node) { return GetErrorHandler()->GetConstant(node); }
+
+REGISTER_COMMON_CALLBACK(TftCheckBeforeGraphRun);
+REGISTER_COMMON_CALLBACK(TftProcessGraphRunError);
+REGISTER_COMMON_CALLBACK(TftSaveConstants);
+
+REGISTER_COMMON_CALLBACK(SkipHcomInitWait);
+REGISTER_COMMON_CALLBACK(SkipSubmitTask);
+
+REGISTER_COMMON_CALLBACK(TftGetUceFlag);
+REGISTER_COMMON_CALLBACK(TftIsRebootNode);
+REGISTER_COMMON_CALLBACK(TftIsArf);
+REGISTER_COMMON_CALLBACK(TftClearErrorType);
+REGISTER_COMMON_CALLBACK(TftGetConstant);
 }  // namespace tools
 }  // namespace mindspore

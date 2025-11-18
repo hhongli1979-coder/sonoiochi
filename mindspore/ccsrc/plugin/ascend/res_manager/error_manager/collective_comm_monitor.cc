@@ -16,17 +16,20 @@
 
 #include "plugin/ascend/res_manager/error_manager/collective_comm_monitor.h"
 #include <signal.h>
+#include <cstdint>
 #include <unordered_map>
 #include <algorithm>
 #include <fstream>
+#include <vector>
 #include "plugin/ascend/res_manager/hccl_adapter/hccl_adapter.h"
 #include "utils/ms_utils.h"
 #include "include/cluster/topology/collective_manager.h"
 #include "include/utils/anfalgo.h"
 #include "tools/error_handler/error_config.h"
+#include "include/utils/callback.h"
 
 namespace mindspore {
-namespace device {
+namespace tools {
 namespace ascend {
 namespace {
 // check exception in every 1s
@@ -139,8 +142,8 @@ void HcclWatchDogManager::AddHcclWorkEvent(std::unique_ptr<HcclWorkEvent> &&even
 
 bool HcclWatchDogManager::CheckStatusSaveEnable() {
   static bool ccae = ([]() -> bool {
-    MS_EXCEPTION_IF_NULL(tools::TftConfig::GetInstance());
-    return tools::TftConfig::GetInstance()->CheckSupport(kStatusRecord, false);
+    MS_EXCEPTION_IF_NULL(TftConfig::GetInstance());
+    return TftConfig::GetInstance()->CheckSupport(kStatusRecord, false);
   })();
   return ccae;
 }
@@ -252,7 +255,7 @@ void HcclWatchDogHandler::WatchDogProcess() {
   if (HcclWatchDogManager::CheckStatusSaveEnable()) {
     RecordHcclStatus(true);
   }
-  if (exception_ && tools::TftConfig::GetInstance()->IsEnableWatchdog()) {
+  if (exception_ && TftConfig::GetInstance()->IsEnableWatchdog()) {
     MS_LOG(ERROR) << "[HcclWatchDog] Try to kill this process by SIGTERM. Node:"
                   << common::GetEnv(distributed::kEnvWorkerIp);
     (void)killpg(getpid(), SIGTERM);
@@ -263,16 +266,16 @@ void HcclWatchDogHandler::WatchDogProcess() {
 
 const std::string &HcclWatchDogHandler::SavePath() {
   static auto path = ([]() -> std::string {
-    MS_EXCEPTION_IF_NULL(tools::TftConfig::GetInstance());
-    return tools::TftConfig::GetInstance()->GetConfigValue<std::string>(kStatusSavePath, "/tmp");
+    MS_EXCEPTION_IF_NULL(TftConfig::GetInstance());
+    return TftConfig::GetInstance()->GetConfigValue<std::string>(kStatusSavePath, "/tmp");
   })();
   return path;
 }
 
 const int64_t HcclWatchDogHandler::GetStatusSaveInterval() {
   static auto interval = ([]() -> int64_t {
-    MS_EXCEPTION_IF_NULL(tools::TftConfig::GetInstance());
-    auto inter_val = tools::TftConfig::GetInstance()->GetConfigValue<int64_t>(kStatusSaveInterval, kInterval);
+    MS_EXCEPTION_IF_NULL(TftConfig::GetInstance());
+    auto inter_val = TftConfig::GetInstance()->GetConfigValue<int64_t>(kStatusSaveInterval, kInterval);
     if (inter_val < 0) {
       MS_LOG(WARNING) << "HCCL_STATUS_SAVE_INTERVAL value: " << inter_val << " is invalid, using default value: 30s";
       inter_val = kInterval;
@@ -367,6 +370,26 @@ bool HcclWatchDogHandler::CheckHcclEvents() {
   }
   return true;
 }
+
+void RegisterHcclWatchDog(uint32_t global_rank, uint32_t device_id, const std::string &name, HcclComm comm,
+                          const std::vector<uint32_t> &group_ranks) {
+  if (common::GetEnv(kSimulationLevel).empty() &&
+      (TftConfig::GetInstance()->IsEnableWatchdog() || TftConfig::GetInstance()->IsEnableSaveHcclOpStatus())) {
+    MS_LOG(INFO) << "Start initializing hccl watchdog on device side for group: " << name << ", rank: " << global_rank;
+    HcclWatchDogManager::GetInstance().AddHandler(
+      std::make_unique<HcclWatchDogHandler>(global_rank, device_id, name, comm, group_ranks));
+    (void)HcclWatchDogManager::GetInstance().InitHandler(name);
+    MS_LOG(INFO) << "hccl watchdog on device side is successfully initialized.";
+  }
+}
+
+void DestroyWatchDogHandler(const std::string &name) { HcclWatchDogManager::GetInstance().DestroyHandlerByName(name); }
+
+void DestroyWatchDogAllHandlers() { HcclWatchDogManager::GetInstance().DestroyHandler(); }
+
+REGISTER_COMMON_CALLBACK(RegisterHcclWatchDog);
+REGISTER_COMMON_CALLBACK(DestroyWatchDogHandler);
+REGISTER_COMMON_CALLBACK(DestroyWatchDogAllHandlers);
 }  // namespace ascend
-}  // namespace device
+}  // namespace tools
 }  // namespace mindspore
