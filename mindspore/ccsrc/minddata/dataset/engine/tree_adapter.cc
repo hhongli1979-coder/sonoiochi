@@ -20,6 +20,12 @@
 #include <sys/prctl.h>
 #endif
 
+#include <algorithm>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
 #include "minddata/dataset/core/client.h"
 #include "minddata/dataset/engine/operation/datasetops/root_node.h"
 #include "minddata/dataset/engine/pass/optional/tensor_op_fusion_pass.h"
@@ -564,6 +570,12 @@ void TreeAdapter::SubprocessExit(int exit_code) {
 
   // release the shm queue & message queue for map/batch process
   ReleaseShmAndMsg();
+
+  // need acquire gil before finalize python interpreter
+  GilAcquireWithCheck gil_acquire_with_check;
+
+  // finalize the python interpreter to release python resources before exit
+  Py_Finalize();
 
   // independent will exit
   _exit(exit_code);
