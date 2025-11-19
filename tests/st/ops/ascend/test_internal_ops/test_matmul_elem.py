@@ -20,7 +20,7 @@ import pytest
 import mindspore as ms
 from mindspore import context
 from mindspore.common.np_dtype import bfloat16
-
+from tests.mark_utils import arg_mark
 
 class MatMulCustom(ms.nn.Cell):
     def __init__(self, ta, tb):
@@ -220,10 +220,7 @@ def matmul_unary(m, k, n, trans_a=False, trans_b=False, mstype=ms.float16,
     output_np = output_fp32.asnumpy()
     assert np.allclose(output_np, expect, 0.01, 0.01)
 
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], level_mark="level1", card_mark="onecard")
 def test_matmul_biasadd_1024_1024_1024_False_False_float16():
     """
     Feature: test matmul_biasadd operator in graph mode
@@ -232,10 +229,7 @@ def test_matmul_biasadd_1024_1024_1024_False_False_float16():
     """
     matmul_biasadd(1024, 1024, 1024, trans_a=False, trans_b=False, mstype=ms.float16)
 
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], level_mark="level1", card_mark="onecard")
 @pytest.mark.parametrize('m', [1, 32, 256, 512, 1024, 4096])
 @pytest.mark.parametrize("is_dyn", [False, True])
 def test_matmul_biasadd_m_4096_4096_False_True_float16(m, is_dyn):
@@ -248,9 +242,7 @@ def test_matmul_biasadd_m_4096_4096_False_True_float16(m, is_dyn):
 
 
 @pytest.mark.skip
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], level_mark="level1", card_mark="onecard")
 @pytest.mark.parametrize('elemtype', ["relu", "gelu"])
 @pytest.mark.parametrize("is_dyn", [False, True])
 def test_matmul_unary_256_256_256_False_True_float16(elemtype, is_dyn):

@@ -22,8 +22,7 @@ from tests.mark_utils import arg_mark
 context.set_context(mode=context.GRAPH_MODE)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard')
 def test_tuple_getitem_with_constant_bool_index():
     """
     Feature: sequence getitem with bool index
@@ -40,8 +39,7 @@ def test_tuple_getitem_with_constant_bool_index():
     assert ret2 == 1
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard')
 def test_tuple_getitem_with_constant_bool_index_2():
     """
     Feature: sequence getitem with bool index
@@ -58,8 +56,7 @@ def test_tuple_getitem_with_constant_bool_index_2():
     assert np.all(ret2.asnumpy() == np.array([1, 2, 3, 4]))
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard')
 def test_tuple_getitem_with_variable_bool_index():
     """
     Feature: sequence getitem with bool index
@@ -80,8 +77,7 @@ def test_tuple_getitem_with_variable_bool_index():
     assert np.all(ret2.asnumpy() == np.array([1]))
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard')
 def test_tuple_getitem_with_variable_bool_index_2():
     """
     Feature: sequence getitem with bool index
@@ -98,8 +94,7 @@ def test_tuple_getitem_with_variable_bool_index_2():
     assert np.all(ret2.asnumpy() == np.array([1]))
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard')
 def test_tuple_getitem_with_variable_bool_index_3():
     """
     Feature: sequence getitem with bool index
@@ -116,8 +111,7 @@ def test_tuple_getitem_with_variable_bool_index_3():
     assert ret2 == 1
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard')
 def test_list_getitem_with_constant_bool_index():
     """
     Feature: sequence getitem with bool index
@@ -134,8 +128,7 @@ def test_list_getitem_with_constant_bool_index():
     assert ret2 == 1
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard')
 def test_list_getitem_with_constant_bool_index_2():
     """
     Feature: sequence getitem with bool index
@@ -152,8 +145,7 @@ def test_list_getitem_with_constant_bool_index_2():
     assert np.all(ret2.asnumpy() == np.array([1, 2, 3, 4]))
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard')
 def test_list_getitem_with_variable_bool_index():
     """
     Feature: sequence getitem with bool index
@@ -174,8 +166,7 @@ def test_list_getitem_with_variable_bool_index():
     assert np.all(ret2.asnumpy() == np.array([1]))
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard')
 def test_list_getitem_with_variable_bool_index_2():
     """
     Feature: sequence getitem with bool index

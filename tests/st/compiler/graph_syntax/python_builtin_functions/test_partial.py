@@ -22,7 +22,7 @@ from tests.mark_utils import arg_mark
 context.set_context(mode=context.GRAPH_MODE)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard')
 def test_partial_key_ward_arg_and_pos_arg_const_multi_assign_x():
     """
     Feature: ALL TO ALL
@@ -56,7 +56,7 @@ def test_partial_key_ward_arg_and_pos_arg_const_multi_assign_x():
                "Multiply values for specific argument: x" in str(ex.value)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard')
 def test_partial_key_ward_arg_and_pos_arg_const_multi_assign_y():
     """
     Feature: ALL TO ALL
@@ -90,7 +90,7 @@ def test_partial_key_ward_arg_and_pos_arg_const_multi_assign_y():
                "Multiply values for specific argument: z" in str(ex.value)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard')
 def test_partial_key_ward_arg_and_pos_arg_const_multi_assign_z():
     """
     Feature: ALL TO ALL

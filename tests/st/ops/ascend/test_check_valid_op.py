@@ -34,7 +34,7 @@ def test_check_valid_functional():
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_check_valid_functional_modes():
     """
     Feature: test check_valid functional API in PyNative and Graph modes.

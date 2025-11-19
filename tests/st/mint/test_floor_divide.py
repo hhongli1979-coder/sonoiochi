@@ -29,7 +29,7 @@ def floor_divide_forward_func(x, other):
     return y
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_floor_divide_normal0(mode):
     """
@@ -50,7 +50,7 @@ def test_floor_divide_normal0(mode):
     np.testing.assert_allclose(y.asnumpy(), expect_y, rtol=1e-5)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_floor_divide_normal1(mode):
     """
@@ -71,7 +71,7 @@ def test_floor_divide_normal1(mode):
     np.testing.assert_allclose(y.asnumpy(), expect_y, rtol=1e-5)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_floor_divide_normal2(mode):
     """
@@ -92,7 +92,7 @@ def test_floor_divide_normal2(mode):
     np.testing.assert_allclose(y.asnumpy(), expect_y, rtol=1e-5)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_floor_divide_dynamic_shape():
     """
     Feature: Test floor_divide with dynamic shape in graph mode.

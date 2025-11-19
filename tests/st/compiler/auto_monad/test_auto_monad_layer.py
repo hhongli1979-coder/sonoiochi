@@ -66,8 +66,7 @@ class AutoEncoderTrainNetwork(nn.Cell):
         return transformed_dataset
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard')
 def test_auto_monad_layer():
     """
     Feature: Auto monad feature.
@@ -268,7 +267,7 @@ class GradOfAllInputsAndParams(_Grad):
                          network=network, wrt_params=True, real_inputs_count=real_inputs_count)
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard')
 def test_side_effect_switch_layer_pos_i_nine_layer_func():
     """
     Feature: Auto monad feature.
@@ -356,7 +355,7 @@ class SideEffectSequentialAssignAddnReluNet(nn.Cell):
         return grad_out
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard')
 def test_side_effect_sequential_assign_addn_relu():
     """
     Feature: Auto monad feature.

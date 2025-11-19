@@ -52,8 +52,7 @@ class TorchNet(nn_pt.Module):
 
 @arg_mark(plat_marks=['platform_ascend910b'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE, ms.GRAPH_MODE])
 def test_parser_tensor_fancy_index_tuple_list_mix(mode):
     """
@@ -92,8 +91,7 @@ class NetIndex3(nn.Cell):
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_getitem_index_negative(mode):
     """
@@ -121,8 +119,7 @@ class NetIndex2Slice(nn.Cell):
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_getitem_index_negative_with_slice(mode):
     """
@@ -163,12 +160,9 @@ def previous_getitem_check_indexing(x, index, np_expected, capture_mode=None):
                                                           f"ms_output:{ms_output} {ms_output.shape}"
 
 
-@arg_mark(
-    plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'],
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'],
     level_mark='level0',
-    card_mark='onecard',
-    essential_mark='essential'
-)
+    card_mark='onecard')
 @pytest.mark.parametrize('capture_mode', [None])
 def test_previous_getitem_level0(capture_mode):
     """
@@ -234,12 +228,9 @@ def test_previous_getitem_level0(capture_mode):
         previous_getitem_check_indexing(ms_x, index, np_expected, capture_mode)
 
 
-@arg_mark(
-    plat_marks=['cpu_linux'],
+@arg_mark(plat_marks=['cpu_linux'],
     level_mark='level1',
-    card_mark='onecard',
-    essential_mark='essential'
-)
+    card_mark='onecard')
 @pytest.mark.parametrize('capture_mode', [None])
 def test_previous_getitem_level1(capture_mode):
     """
@@ -272,12 +263,9 @@ def test_previous_getitem_level1(capture_mode):
     previous_getitem_check_indexing(ms_x, Tensor(index), np_expected, capture_mode)
 
 
-@arg_mark(
-    plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'],
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'],
     level_mark='level0',
-    card_mark='onecard',
-    essential_mark='essential'
-)
+    card_mark='onecard')
 @pytest.mark.parametrize('mode, capture_mode', [(ms.GRAPH_MODE, 'bytecode'),
                                                 (ms.PYNATIVE_MODE, 'ast')])
 def test_previous_getitem_exception_index_error(mode, capture_mode):
@@ -318,12 +306,9 @@ def test_previous_getitem_exception_index_error(mode, capture_mode):
         _ = ms_x[Tensor(1.1)] if mode == ms.PYNATIVE_MODE else func_tensor_index_with_float(ms_x)
 
 
-@arg_mark(
-    plat_marks=['cpu_windows', 'cpu_macos'],
+@arg_mark(plat_marks=['cpu_windows', 'cpu_macos'],
     level_mark='level0',
-    card_mark='onecard',
-    essential_mark='essential'
-)
+    card_mark='onecard')
 @pytest.mark.parametrize('mode, capture_mode', [(ms.GRAPH_MODE, 'bytecode'),
                                                 (ms.PYNATIVE_MODE, 'ast')])
 def test_previous_getitem_exception_index_error_without_centos(mode, capture_mode):
@@ -349,12 +334,9 @@ def test_previous_getitem_exception_index_error_without_centos(mode, capture_mod
     with pytest.raises(IndexError):
         _ = ms_x[([0, 2])] if mode == ms.PYNATIVE_MODE else func_tuple_index_dim_greater_tensor_data_dim(ms_x)
 
-@arg_mark(
-    plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'],
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'],
     level_mark='level0',
-    card_mark='onecard',
-    essential_mark='essential'
-)
+    card_mark='onecard')
 @pytest.mark.parametrize('mode, capture_mode', [(ms.GRAPH_MODE, 'bytecode'),
                                                 (ms.PYNATIVE_MODE, 'ast')])
 def test_previous_getitem_exception_type_error(mode, capture_mode):
@@ -381,12 +363,9 @@ def test_previous_getitem_exception_type_error(mode, capture_mode):
     with pytest.raises(TypeError):
         _ = ms_x[[0, 1.4]] if mode == ms.PYNATIVE_MODE else func_tuple_index_with_float(ms_x)
 
-@arg_mark(
-    plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'],
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'],
     level_mark='level0',
-    card_mark='onecard',
-    essential_mark='essential'
-)
+    card_mark='onecard')
 @pytest.mark.parametrize('mode, capture_mode', [(ms.GRAPH_MODE, 'bytecode'),
                                                 (ms.PYNATIVE_MODE, 'ast')])
 def test_previous_getitem_exception_value_error(mode, capture_mode):
@@ -445,7 +424,7 @@ def getitem_check_indexing(x, index, np_expected, capture_mode=None):
                                                           f"ms_output:{ms_output} {ms_output.shape}"
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('capture_mode', [None, 'ast'])
 def test_getitem(capture_mode):
     """
@@ -546,7 +525,7 @@ def getitem_check_indexing_without_jit(x, index, np_expected, capture_mode=None)
                                                           f"expected:{np_expected} {np_expected.shape}, " \
                                                           f"ms_output:{ms_output} {ms_output.shape}"
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('capture_mode', [None])
 def test_slice_tensor_index_getitem_without_jit(capture_mode):
     """
@@ -571,7 +550,7 @@ def test_slice_tensor_index_getitem_without_jit(capture_mode):
         getitem_check_indexing_without_jit(ms_x, slice_index, np_expected, capture_mode)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('capture_mode', [None, 'ast'])
 def test_getitem2(capture_mode):
     """
@@ -596,7 +575,7 @@ def test_getitem2(capture_mode):
         getitem_check_indexing(ms_x, index, np_expected, capture_mode)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('capture_mode', [None, 'ast', 'bytecode'])
 def test_getitem_with_ellipsis(capture_mode):
     """
@@ -664,7 +643,7 @@ def getitem_check_grad(x, index, np_expected, capture_mode=None):
                                                         f"ms_grad:{ms_grad} {ms_grad.shape}"
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('capture_mode', [None, 'ast', 'bytecode'])
 def test_getitem_grad_index_negative(capture_mode):
     """
@@ -683,7 +662,7 @@ def test_getitem_grad_index_negative(capture_mode):
     getitem_check_grad(ms_x, index, np_expected, capture_mode)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('capture_mode', [None, 'ast', 'bytecode'])
 def test_getitem_grad(capture_mode):
     """
@@ -786,7 +765,7 @@ def test_getitem_grad(capture_mode):
         getitem_check_grad(ms_x, index, np_expected, capture_mode)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('mode, capture_mode', [(ms.GRAPH_MODE, 'ast'), (ms.GRAPH_MODE, 'bytecode'),
                                                 (ms.PYNATIVE_MODE, 'ast')])
 def test_getitem_exception(mode, capture_mode):
@@ -856,7 +835,7 @@ def test_getitem_exception(mode, capture_mode):
     assert "For 'Index', tensors used as indices must be long, int, uint8, or bool tensors" in str(exc.value)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('mode, capture_mode', [(ms.GRAPH_MODE, 'bytecode'),
                                                 (ms.PYNATIVE_MODE, 'ast')])
 def test_getitem_exception_without_jit_ast(mode, capture_mode):
@@ -903,7 +882,7 @@ class NetMutableSequenceIndex(nn.Cell):
         return y
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 def test_getitem_mutable_sequence_index():
     """
     Feature: tensor getitem
@@ -935,7 +914,7 @@ class NetTensorInListIndex(nn.Cell):
         return y
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 def test_getitem_tensor_in_list_index():
     """
     Feature: tensor getitem
@@ -972,7 +951,7 @@ class NetParamIndexWithAssign(nn.Cell):
         return y
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 def test_param_getitem_with_assign_value():
     """
     Feature: tensor getitem
@@ -989,7 +968,7 @@ def test_param_getitem_with_assign_value():
                                                              f"pynative_res: {pynative_res} {pynative_res.shape}"
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 def test_tensor_data_ptr_with_offset():
     """
     Feature: Tensor data_ptr

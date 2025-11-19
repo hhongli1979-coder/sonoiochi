@@ -58,7 +58,7 @@ class BackwardNet(nn.Cell):
         return grads
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard')
 def test_forward_gpu():
     """
     Feature: Control flow
@@ -75,7 +75,7 @@ def test_forward_gpu():
     assert graph_mode_out == Tensor(np.array(9), mstype.int32)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_backward():
     """
     Feature: Control flow

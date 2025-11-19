@@ -62,8 +62,7 @@ def threshold_backward_func(x, threshold, value, inplace=False):
 
 @arg_mark(plat_marks=['platform_ascend'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.PYNATIVE_MODE, context.GRAPH_MODE])
 def test_threshold_normal(mode):
     """
@@ -95,12 +94,9 @@ def test_threshold_normal(mode):
                        rtol=0.0001)
 
 
-@arg_mark(
-    plat_marks=["platform_ascend"],
+@arg_mark(plat_marks=["platform_ascend"],
     level_mark="level1",
-    card_mark="onecard",
-    essential_mark="unessential",
-)
+    card_mark="onecard")
 def test_f_threshold_dynamic_shape():
     """
     Feature: threshold.

@@ -99,7 +99,7 @@ class MutableMappingWithExtraProperty(collections.abc.MutableMapping):
         return self.extra_property == other.extra_property and self._data == other._data
 
 
-@arg_mark(plat_marks=["cpu_linux"], level_mark="level0", card_mark="onecard", essential_mark="essential")
+@arg_mark(plat_marks=["cpu_linux"], level_mark="level0", card_mark="onecard")
 def test_default_convert_class_type():
     """
     Feature: Test default_convert function.
@@ -113,7 +113,7 @@ def test_default_convert_class_type():
     assert dataloader2 == {0: "x", 1: "y"}
 
 
-@arg_mark(plat_marks=["cpu_linux"], level_mark="level0", card_mark="onecard", essential_mark="essential")
+@arg_mark(plat_marks=["cpu_linux"], level_mark="level0", card_mark="onecard")
 def test_default_convert_common_type():
     """
     Feature: Test default_convert function.
@@ -180,7 +180,7 @@ def test_default_convert_common_type():
     compare_seq(default_convert(data), expected)
 
 
-@arg_mark(plat_marks=["cpu_linux"], level_mark="level0", card_mark="onecard", essential_mark="essential")
+@arg_mark(plat_marks=["cpu_linux"], level_mark="level0", card_mark="onecard")
 def test_default_collate():
     """
     Feature: Test default_collate function.
@@ -219,7 +219,7 @@ class MyDataset(Dataset):
         return self.num_samples
 
 
-@arg_mark(plat_marks=["cpu_linux"], level_mark="level0", card_mark="onecard", essential_mark="essential")
+@arg_mark(plat_marks=["cpu_linux"], level_mark="level0", card_mark="onecard")
 def test_collate_fn():
     """
     Feature: Test collate_fn function.
@@ -239,7 +239,7 @@ def test_collate_fn():
 class TestDefaultConvert:
     """Test default_convert function."""
 
-    @arg_mark(plat_marks=["cpu_linux"], level_mark="level0", card_mark="onecard", essential_mark="essential")
+    @arg_mark(plat_marks=["cpu_linux"], level_mark="level0", card_mark="onecard")
     @pytest.mark.parametrize(
         "data",
         (
@@ -260,7 +260,7 @@ class TestDefaultConvert:
         assert isinstance(result, ms.Tensor)
         np.testing.assert_equal(data.asnumpy(), result.asnumpy())
 
-    @arg_mark(plat_marks=["cpu_linux"], level_mark="level0", card_mark="onecard", essential_mark="essential")
+    @arg_mark(plat_marks=["cpu_linux"], level_mark="level0", card_mark="onecard")
     @pytest.mark.parametrize(
         "data",
         (
@@ -281,7 +281,7 @@ class TestDefaultConvert:
         assert isinstance(result, ms.Tensor)
         np.testing.assert_equal(data, result.asnumpy())
 
-    @arg_mark(plat_marks=["cpu_linux"], level_mark="level0", card_mark="onecard", essential_mark="essential")
+    @arg_mark(plat_marks=["cpu_linux"], level_mark="level0", card_mark="onecard")
     @pytest.mark.parametrize("data", (np.str_("abc"), np.bytes_(b"0xffff")))
     def test_convert_unsupported_numpy_scalar(self, data):
         """
@@ -293,7 +293,7 @@ class TestDefaultConvert:
         assert isinstance(result, type(data))
         assert result == data
 
-    @arg_mark(plat_marks=["cpu_linux"], level_mark="level0", card_mark="onecard", essential_mark="essential")
+    @arg_mark(plat_marks=["cpu_linux"], level_mark="level0", card_mark="onecard")
     @pytest.mark.parametrize(
         "data",
         (
@@ -314,7 +314,7 @@ class TestDefaultConvert:
         assert isinstance(result, ms.Tensor)
         np.testing.assert_equal(data, result.asnumpy())
 
-    @arg_mark(plat_marks=["cpu_linux"], level_mark="level0", card_mark="onecard", essential_mark="essential")
+    @arg_mark(plat_marks=["cpu_linux"], level_mark="level0", card_mark="onecard")
     @pytest.mark.parametrize(
         "data",
         (
@@ -333,7 +333,7 @@ class TestDefaultConvert:
         assert isinstance(result, type(data))
         np.testing.assert_equal(data, result)
 
-    @arg_mark(plat_marks=["cpu_linux"], level_mark="level0", card_mark="onecard", essential_mark="essential")
+    @arg_mark(plat_marks=["cpu_linux"], level_mark="level0", card_mark="onecard")
     @pytest.mark.parametrize(
         "data",
         (
@@ -353,7 +353,7 @@ class TestDefaultConvert:
         assert isinstance(result, MutableMappingWithExtraProperty)
         assert data == result
 
-    @arg_mark(plat_marks=["cpu_linux"], level_mark="level0", card_mark="onecard", essential_mark="essential")
+    @arg_mark(plat_marks=["cpu_linux"], level_mark="level0", card_mark="onecard")
     @pytest.mark.parametrize(
         "data",
         (
@@ -376,7 +376,7 @@ class TestDefaultConvert:
             assert isinstance(result[key], ms.Tensor)
             np.testing.assert_equal(value, result[key].asnumpy())
 
-    @arg_mark(plat_marks=["cpu_linux"], level_mark="level0", card_mark="onecard", essential_mark="essential")
+    @arg_mark(plat_marks=["cpu_linux"], level_mark="level0", card_mark="onecard")
     def test_convert_mapping_not_support_copy(self):
         """
         Feature: Test default_convert function.

@@ -36,7 +36,7 @@ def float_power_backward_func(x, exp):
 
 
 # Testcases for `mint.float_power(tensor, tensor)`
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.parametrize("data_type", [np.float32, np.float64])
 def test_float_power_tensor_tensor_forward(context_mode, data_type):
@@ -57,7 +57,7 @@ def test_float_power_tensor_tensor_forward(context_mode, data_type):
     np.testing.assert_allclose(out.asnumpy(), expect_out, rtol=1e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.parametrize("data_type", [np.float32])
 def test_float_power_tensor_tensor_backward(context_mode, data_type):
@@ -81,8 +81,7 @@ def test_float_power_tensor_tensor_backward(context_mode, data_type):
     np.testing.assert_allclose(y_grad.asnumpy(), y_expect_out, rtol=1e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level1', card_mark='onecard')
 def test_float_power_tensor_tensor_dynamic_shape():
     """
     Feature: Test float_power with dynamic shape in graph mode.
@@ -102,7 +101,7 @@ def test_float_power_tensor_tensor_dynamic_shape():
 
 
 # Testcases for `mint.float_power(tensor, scalar)`
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.parametrize("data_type", [np.float32, np.float64])
 def test_float_power_tensor_scalar_forward(context_mode, data_type):
@@ -124,7 +123,7 @@ def test_float_power_tensor_scalar_forward(context_mode, data_type):
     np.testing.assert_allclose(out.asnumpy(), expect_out, rtol=1e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.parametrize("data_type", [np.float32])
 def test_float_power_tensor_scalar_backward(context_mode, data_type):
@@ -146,8 +145,7 @@ def test_float_power_tensor_scalar_backward(context_mode, data_type):
     np.testing.assert_allclose(grads.asnumpy(), expect_out, rtol=1e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level1', card_mark='onecard')
 def test_float_power_tensor_scalar_dynamic_shape():
     """
     Feature: Test float_power with dynamic shape in graph mode.
@@ -166,7 +164,7 @@ def test_float_power_tensor_scalar_dynamic_shape():
 
 
 # Testcases for `mint.float_power(scalar, tensor)`
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.parametrize("data_type", [np.float32, np.float64])
 def test_float_power_scalar_tensor_forward(context_mode, data_type):
@@ -188,7 +186,7 @@ def test_float_power_scalar_tensor_forward(context_mode, data_type):
     np.testing.assert_allclose(out.asnumpy(), expect_out, rtol=1e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.parametrize("data_type", [np.float32])
 def test_float_power_scalar_tensor_backward(context_mode, data_type):
@@ -208,8 +206,7 @@ def test_float_power_scalar_tensor_backward(context_mode, data_type):
     np.testing.assert_allclose(grads.asnumpy(), expect_out, rtol=1e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level1', card_mark='onecard')
 def test_float_power_scalar_tensor_dynamic_shape():
     """
     Feature: Test float_power with dynamic shape in graph mode.

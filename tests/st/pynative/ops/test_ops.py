@@ -47,8 +47,7 @@ def expand_tensor(a, b):
 
 @arg_mark(plat_marks=['platform_gpu', 'cpu_linux'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_tile_eliminate():
     """
     Feature: tile_eliminate
@@ -69,8 +68,7 @@ def test_tile_eliminate():
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'],
           level_mark='level2',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_shape_raise():
     """
     Feature: shape raise.
@@ -87,8 +85,7 @@ def test_shape_raise():
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_primitive_user_data():
     """
     Feature: Primitive user data.
@@ -116,8 +113,7 @@ class Abs(nn.Cell):
 
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_primitive_abs():
     """
     Feature: Primitive abs
@@ -161,8 +157,7 @@ class Net2(nn.Cell):
 
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_primitive_avgpool():
     """
     Feature: Primitive avgpool
@@ -199,8 +194,7 @@ def test_primitive_avgpool():
 
 @arg_mark(plat_marks=['platform_ascend'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_bn_with_special_format():
     """
     Feature: PyNative forward RunOp.
@@ -264,8 +258,7 @@ class CumProdTest():
 
 @arg_mark(plat_marks=['platform_ascend'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_cumprod_with_acl():
     """
     Feature: PyNative forward RunOp.
@@ -280,8 +273,7 @@ def test_cumprod_with_acl():
 
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_single_ops():
     """
     Feature: PyNative forward RunOp.
@@ -305,8 +297,7 @@ def test_single_ops():
 
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_jit_graph_has_no_parameter():
     """
     Feature: PyNative jit.
@@ -343,8 +334,7 @@ def test_jit_graph_has_no_parameter():
 
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_pyboost_cache():
     """
     Feature: PyNative PyBoost.
@@ -366,7 +356,7 @@ class Dropout(nn.Cell):
         return self.op(x)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_dropout():
     """
     Feature: PyNative forward RunOp Dropout need refresh output.
@@ -389,8 +379,7 @@ class MinimumNet(nn.Cell):
 
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_min_max_direct_call():
     """
     Feature: expander direct call

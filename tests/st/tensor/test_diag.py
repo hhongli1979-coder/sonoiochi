@@ -33,7 +33,7 @@ def diag_backward_func(input_x, diagonal=0):
     return ops.grad(diag_forward_func, (0, 1))(input_x, diagonal)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_diag_forward(mode):
     """
@@ -59,7 +59,7 @@ def test_diag_forward(mode):
     np.testing.assert_allclose(out.asnumpy(), expect, rtol=1e-4)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_diag_dynamic_shape():
     """
     Feature: Test dynamic shape.

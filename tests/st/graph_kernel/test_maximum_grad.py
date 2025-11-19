@@ -59,7 +59,7 @@ def get_maximum_grad_output(input_x, input_y, input_dout, enable_graph_kernel=Fa
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+          card_mark='onecard')
 def test_maximum_grad():
     """
     Feature: todo

@@ -20,7 +20,7 @@ import mindspore as ms
 from mindspore.ops.operations._infer_ops import QuantV2
 from mindspore import context
 from mindspore.common.np_dtype import bfloat16
-
+from tests.mark_utils import arg_mark
 
 def get_ms_dtype(np_dtype):
     if np_dtype == np.float32:
@@ -94,10 +94,7 @@ def run(shape, shape1, is_dyn=False, in_dtype=np.float16):
             golden = net.golden_calc(x1, scale1, offset1, in_dtype)
             net.golden_compare(res.asnumpy(), golden)
 
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], level_mark="level1", card_mark="onecard")
 @pytest.mark.parametrize("is_dynamic", [False])
 @pytest.mark.parametrize("in_dtype", [np.float16])
 @pytest.mark.parametrize("shapes", [[(10, 32768), (32768,)]])
@@ -109,10 +106,7 @@ def test_quant_per_channel_large(shapes, in_dtype, is_dynamic):
     """
     run(shapes[0], shapes[1], is_dynamic, in_dtype)
 
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], level_mark="level1", card_mark="onecard")
 @pytest.mark.parametrize("is_dynamic", [False])
 @pytest.mark.parametrize("in_dtype", [np.float16])
 @pytest.mark.parametrize("shapes", [[(2, 2), (2,)]])
@@ -124,10 +118,7 @@ def test_quant_per_channel_small(shapes, in_dtype, is_dynamic):
     """
     run(shapes[0], shapes[1], is_dynamic, in_dtype)
 
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], level_mark="level1", card_mark="onecard")
 @pytest.mark.parametrize("is_dynamic", [True])
 @pytest.mark.parametrize("in_dtype", [np.float16])
 @pytest.mark.parametrize("shapes", [[(99, 32), (99, 32)], [(2, 2), (2,)]])
@@ -139,10 +130,7 @@ def test_quant_per_channel_dyn(shapes, in_dtype, is_dynamic):
     """
     run(shapes[0], shapes[1], is_dynamic, in_dtype)
 
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], level_mark="level1", card_mark="onecard")
 @pytest.mark.parametrize("is_dynamic", [False])
 @pytest.mark.parametrize("in_dtype", [np.float16])
 @pytest.mark.parametrize("shapes", [[(4096, 40), (40,)]])

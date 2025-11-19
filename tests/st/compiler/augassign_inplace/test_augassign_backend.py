@@ -38,7 +38,7 @@ class Net(nn.Cell):
         return out0, out1
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 def test_augassign_backend():
     """
     Feature: Support augassign inplace in kbk mode.
@@ -66,7 +66,7 @@ def test_augassign_backend():
     compile_config.JIT_ENABLE_AUGASSIGN_INPLACE = '0'
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 def test_initial_scalar_body_tensor1():
     """
     Feature: While specialize.

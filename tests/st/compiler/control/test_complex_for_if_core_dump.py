@@ -60,7 +60,7 @@ class Net(Cell):
         return x + y
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard')
 def test_watch_core_dump():
     """
     Feature: Control flow.

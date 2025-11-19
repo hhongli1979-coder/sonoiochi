@@ -46,7 +46,7 @@ def roll_backward_func(x, shifts, dims, grad):
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level0',
-          card_mark='onecard', essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize("mode", ["pynative", "KBK"])
 def test_ops_roll_normal(mode):
     """
@@ -110,10 +110,7 @@ def test_ops_roll_normal(mode):
     np.testing.assert_allclose(dout2[0].asnumpy(), expect_dout2, rtol=1e-3)
     np.testing.assert_allclose(dout3[0].asnumpy(), expect_dout3, rtol=1e-3)
 
-
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend_training
+@arg_mark(plat_marks=["platform_arm_ascend_training"], level_mark="level1", card_mark="onecard")
 def test_ops_roll_dynamic_shape():
     """
     Feature: pyboost function.

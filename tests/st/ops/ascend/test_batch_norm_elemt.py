@@ -19,7 +19,7 @@ import mindspore.nn as nn
 from mindspore import Tensor, Parameter
 from mindspore.common import dtype as mstype
 from mindspore import mint
-
+from tests.mark_utils import arg_mark
 
 class BatchNormElemtNet(nn.Cell):
     def __init__(self):
@@ -29,10 +29,7 @@ class BatchNormElemtNet(nn.Cell):
     def construct(self, input_data, weight, bias, mean, invstd, eps):
         return self.batch_norm_elemt(input_data, weight, bias, mean, invstd, eps)
 
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], level_mark="level1", card_mark="onecard")
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_batch_norm_elemt_fwd(mode):
     """

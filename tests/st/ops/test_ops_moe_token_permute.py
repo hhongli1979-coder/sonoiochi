@@ -44,12 +44,9 @@ def set_mode(mode):
         context.set_context(mode=context.PYNATIVE_MODE)
 
 
-@arg_mark(
-    plat_marks=["platform_ascend910b"],
+@arg_mark(plat_marks=["platform_ascend910b"],
     level_mark="level1",
-    card_mark="onecard",
-    essential_mark="essential",
-)
+    card_mark="onecard")
 @pytest.mark.parametrize("mode", ["KBK", "PYBOOST"])
 @pytest.mark.parametrize("dtype", [ms.float16, ms.float32, ms.bfloat16])
 def test_moe_token_permute(mode, dtype):
@@ -89,12 +86,9 @@ def test_moe_token_permute(mode, dtype):
                        expect_permuted_grad, loss, loss)
 
 
-@arg_mark(
-    plat_marks=["platform_ascend910b"],
+@arg_mark(plat_marks=["platform_ascend910b"],
     level_mark="level1",
-    card_mark="onecard",
-    essential_mark="unessential",
-)
+    card_mark="onecard")
 def test_permute_dynamic():
     """
     Feature: Ops

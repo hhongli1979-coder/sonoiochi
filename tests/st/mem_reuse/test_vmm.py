@@ -20,12 +20,9 @@ from tests.mark_utils import arg_mark
 from tests.device_utils import set_device
 
 
-@arg_mark(
-    plat_marks=["platform_ascend"],
+@arg_mark(plat_marks=["platform_ascend"],
     level_mark="level1",
-    card_mark="onecard",
-    essential_mark="unessential",
-)
+    card_mark="onecard")
 def test_pynative_multi_stream_vmm():
     """
     Feature: Pynative Multi-stream VMM.
@@ -50,12 +47,9 @@ def test_pynative_multi_stream_vmm():
     ms.runtime.synchronize()
 
 
-@arg_mark(
-    plat_marks=["platform_ascend"],
+@arg_mark(plat_marks=["platform_ascend"],
     level_mark="level1",
-    card_mark="onecard",
-    essential_mark="unessential",
-)
+    card_mark="onecard")
 def test_pynative_single_stream_vmm():
     """
     Feature: Pynative Single-stream VMM.

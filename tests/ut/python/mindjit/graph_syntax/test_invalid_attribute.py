@@ -19,13 +19,11 @@ from collections import namedtuple
 import mindspore.nn as nn
 import mindspore.common.dtype as mstype
 from mindspore import context, Tensor, Parameter, ops
+from tests.mark_utils import arg_mark
 
 context.set_context(mode=context.GRAPH_MODE)
 
-
-@pytest.mark.level0
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_x86_cpu"], level_mark="level0", card_mark="onecard")
 def test_tensor_invalid_attr():
     """
     Feature: Tensor.abcd.

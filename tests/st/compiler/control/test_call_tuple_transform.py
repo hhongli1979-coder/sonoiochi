@@ -78,7 +78,7 @@ class TestClass(nn.Cell):
         return num_agent
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard')
 def test_net():
     """
     Feature: Tuple arg transform.

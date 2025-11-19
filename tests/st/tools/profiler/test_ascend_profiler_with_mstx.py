@@ -76,7 +76,7 @@ def check_result(result_path: str):
             assert value[10] == expect_dataset_msg
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 def test_mstx_profiler():
     """
     Feature: Ascend Profiler for mstx data
@@ -115,7 +115,7 @@ def test_mstx_profiler():
             FileChecker.check_file_for_keyword(profiler_log_path, "error")
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_mstx_profiler_with_domain_include():
     """
     Feature: Ascend Profiler for mstx domain data
@@ -166,7 +166,7 @@ def test_mstx_profiler_with_domain_include():
         )
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_mstx_profiler_with_domain_exclude():
     """
     Feature: Ascend Profiler for mstx domain data

@@ -86,8 +86,7 @@ class SingleInputSingleOutputWithScalarNet(nn.Cell):
         return ops.mul(out, 3)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_jet_single_input_single_output_graph_mode(mode):
     """
@@ -106,8 +105,7 @@ def test_jet_single_input_single_output_graph_mode(mode):
     assert np.allclose(out_primals.asnumpy(), expected_primals, atol=1.e-4)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_jet_single_input_single_output_with_scalar_graph_mode(mode):
     """
@@ -127,8 +125,7 @@ def test_jet_single_input_single_output_with_scalar_graph_mode(mode):
     assert np.allclose(out_primals.asnumpy(), expected_primals, atol=1.e-4)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_derivative_single_input_single_output_graph_mode(mode):
     """
@@ -147,8 +144,7 @@ def test_derivative_single_input_single_output_graph_mode(mode):
     assert np.allclose(out_series.asnumpy(), expected_series, atol=1.e-4)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_jet_multiple_input_single_output_graph_mode(mode):
     """
@@ -176,8 +172,7 @@ class AddNet(nn.Cell):
         return self.add(x, y)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level2', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level2', card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 @pytest.mark.parametrize('input_dtype', [dtype.float64, dtype.int64, dtype.int32, dtype.int16])
 def test_jet_multiple_input_single_output_graph_mode_dtype(mode, input_dtype):
@@ -211,8 +206,7 @@ def test_jet_multiple_input_single_output_graph_mode_dtype(mode, input_dtype):
         assert np.allclose(ms_out[1].asnumpy(), [[2, 2], [0, 0]], atol=1.e-4)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_derivative_multiple_input_single_output_graph_mode(mode):
     """
@@ -231,8 +225,7 @@ def test_derivative_multiple_input_single_output_graph_mode(mode):
     assert np.allclose(out_series.asnumpy(), expected_series, atol=1.e-4)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level2', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level2', card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 @pytest.mark.parametrize('input_dtype', [dtype.float64, dtype.int64, dtype.int32])
 def test_derivative_multiple_input_single_output_graph_mode_dtype(mode, input_dtype):
@@ -261,8 +254,7 @@ def test_derivative_multiple_input_single_output_graph_mode_dtype(mode, input_dt
     assert np.allclose(ms_out[1].asnumpy(), [0, 0], 0.0001, 0.0001)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_derivative_invalid_order_0(mode):
     """
@@ -290,8 +282,7 @@ def test_derivative_invalid_order_0(mode):
         _pynative_executor.sync()
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_derivative_invalid_order_float(mode):
     """
@@ -319,8 +310,7 @@ def test_derivative_invalid_order_float(mode):
         _pynative_executor.sync()
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_derivative_invalid_order_int16(mode):
     """
@@ -348,8 +338,7 @@ def test_derivative_invalid_order_int16(mode):
         _pynative_executor.sync()
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_derivative_invalid_input_type(mode):
     """
@@ -377,8 +366,7 @@ def test_derivative_invalid_input_type(mode):
         _pynative_executor.sync()
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_derivative_invalid_input_func(mode):
     """
@@ -404,8 +392,7 @@ class SinNet(nn.Cell):
         return out
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_derivative_derivative_grad(mode):
     """
@@ -435,8 +422,7 @@ def test_derivative_derivative_grad(mode):
     assert np.allclose(dgrad.asnumpy(), np.array([0, 0]), 0.001, 0.001)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_derivative_derivative_derivative(mode):
     """
@@ -472,8 +458,7 @@ class DerivativeNet(nn.Cell):
         out, prime = derivative(self.net, x, y)
         return out, prime
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_derivative_fn_func(mode):
     """
@@ -494,8 +479,7 @@ def test_derivative_fn_func(mode):
     assert np.allclose(ms_out[1].asnumpy(), [-5.513626, -5.513626], 0.0001, 0.0001)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard')
 def test_derivative_fn_jit_func():
     """
     Features: Function derivative
@@ -515,8 +499,7 @@ def test_derivative_fn_jit_func():
     assert np.allclose(ms_out[1].asnumpy(), [5.620221, 5.620221], 0.0001, 0.0001)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_derivative_primitive(mode):
     """
@@ -534,8 +517,7 @@ def test_derivative_primitive(mode):
         _pynative_executor.sync()
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_derivative_lambda(mode):
     """
@@ -553,8 +535,7 @@ def test_derivative_lambda(mode):
     assert np.allclose(ms_out[1].asnumpy(), [5.9999943, 5.9999943], 0.0001, 0.0001)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_derivative_parameter(mode):
     """
@@ -580,8 +561,7 @@ def test_derivative_parameter(mode):
         _pynative_executor.sync()
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_derivative_if(mode):
     """
@@ -612,8 +592,7 @@ def test_derivative_if(mode):
         _pynative_executor.sync()
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_derivative_dyn(mode):
     """
@@ -633,8 +612,7 @@ def test_derivative_dyn(mode):
     assert np.allclose(ms_out[1].asnumpy(), [-0.9092965], 0.0001, 0.0001)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_jet_construct_graph_mode(mode):
     """
@@ -664,8 +642,7 @@ def test_jet_construct_graph_mode(mode):
     assert np.allclose(out_series.asnumpy(), expected_series, atol=1.e-4)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_derivative_construct_graph_mode(mode):
     """
@@ -699,7 +676,7 @@ def test_derivative_construct_graph_mode(mode):
     assert np.allclose(out_series[1].asnumpy(), expected_series_y, atol=1.e-4)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_jet_function_graph_mode(mode):
     """

@@ -391,8 +391,7 @@ class GradWrap(Cell):
 
 @arg_mark(plat_marks=['platform_gpu'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize("use_reentrant", [
     True,
 ])
@@ -468,8 +467,7 @@ class Block(Cell):
 
 @arg_mark(plat_marks=['platform_ascend910b'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize("use_reentrant, fuse_recompute", [
     (True, True),
     (True, False),
@@ -527,8 +525,7 @@ class OuterBlock(Cell):
 
 @arg_mark(plat_marks=['platform_ascend910b'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize("use_reentrant", [
     True,
     False
@@ -575,8 +572,7 @@ def test_net_normal_recompute_function(use_reentrant):
 
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize("use_reentrant", [
     True,
     False
@@ -606,8 +602,7 @@ def test_net_normal_recompute_sequential_cell(use_reentrant):
 
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize("use_reentrant", [
     True,
     False
@@ -639,8 +634,7 @@ def test_net_normal_recompute_not_tensor_input(use_reentrant):
 
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize("fuse_recompute", [
     True,
     False
@@ -686,8 +680,7 @@ def test_net_recompute_not_tensor_input(fuse_recompute):
 
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_net_multi_call_saved_tensors_custom_function():
     """
     Feature: Recompute function
@@ -738,8 +731,7 @@ def test_net_multi_call_saved_tensors_custom_function():
 
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_net_fuse_recompute():
     """
     Feature: Recompute function
@@ -798,8 +790,7 @@ def test_net_fuse_recompute():
 
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize("use_reentrant", [
     True,
     False
@@ -837,8 +828,7 @@ def test_recompute_hook_execution_count(use_reentrant):
 
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize("use_reentrant", [
     True,
     False
@@ -870,8 +860,7 @@ def test_recompute_with_jit_top_cell(use_reentrant):
 
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize("use_reentrant", [
     True,
     False
@@ -913,8 +902,7 @@ def test_recompute_with_jit_inner_cell(use_reentrant):
 
 @arg_mark(plat_marks=['platform_ascend910b'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_custom_function_tensor_ref_count():
     """
     Feature: Recompute function
@@ -957,8 +945,7 @@ def test_custom_function_tensor_ref_count():
 
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_net_normal_recompute_function_with_side_effect():
     """
     Feature: Recompute function with side effect forward function
@@ -998,8 +985,7 @@ def test_net_normal_recompute_function_with_side_effect():
 
 @arg_mark(plat_marks=['platform_ascend910b'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_net_multi_recompute_function():
     """
     Feature: Recompute function with side effect forward function
@@ -1048,8 +1034,7 @@ def test_net_multi_recompute_function():
 
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_net_nested_recompute_function():
     """
     Feature: Recompute function with side effect forward function
@@ -1095,8 +1080,7 @@ def test_net_nested_recompute_function():
 
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_net_fuse_recompute_function_ops():
     """
     Feature: Recompute function with op.

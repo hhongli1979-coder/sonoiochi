@@ -21,7 +21,7 @@ import mindspore as ms
 from mindspore import Tensor, jit, context
 from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.st.utils import test_utils
-
+from tests.mark_utils import arg_mark
 
 np.random.seed(0)
 
@@ -68,10 +68,7 @@ def lstsq_forward_func(A, B):
 def lstsq_backward_func(A, B):
     return ms.grad(lstsq_forward_func, (0, 1))(A, B)
 
-
-@pytest.mark.level0
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_x86_cpu"], level_mark="level0", card_mark="onecard")
 @pytest.mark.parametrize('mode', ['GE', 'KBK', 'pynative'])
 def test_ops_lstsq_forward(mode):
     """
@@ -95,10 +92,7 @@ def test_ops_lstsq_forward(mode):
         np.testing.assert_allclose(
             outs[i].asnumpy(), expect_outs[i], rtol=1e-3, atol=1e-5)
 
-
-@pytest.mark.level0
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_x86_cpu"], level_mark="level0", card_mark="onecard")
 @pytest.mark.parametrize('mode', ['GE', 'KBK', 'pynative'])
 def test_ops_lstsq_backward(mode):
     """
@@ -123,13 +117,7 @@ def test_ops_lstsq_backward(mode):
         np.testing.assert_allclose(
             grads[i].asnumpy(), expect_grads[i], rtol=1e-3, atol=1e-5)
 
-
-@pytest.mark.level0
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_arm_cpu
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_x86_ascend_training", "platform_arm_ascend_training", "platform_arm_cpu", "platform_x86_cpu"], level_mark="level0", card_mark="onecard")
 def test_ops_lstsq_dynamic():
     """
     Feature: scipy.linalg.lstsq

@@ -48,7 +48,7 @@ def clamp_backward_func(x, min_, max_):
     return ms.grad(clamp_forward_func, (0, 1, 2))(x, min_, max_)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_ops_clamp_normal0(context_mode):
     """
@@ -74,7 +74,7 @@ def test_ops_clamp_normal0(context_mode):
     assert output.asnumpy().shape == (2, 3, 4)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_ops_clamp_normal1(context_mode):
     """
@@ -100,7 +100,7 @@ def test_ops_clamp_normal1(context_mode):
     assert output.asnumpy().shape == (2, 3, 4)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_ops_clamp_normal2(context_mode):
     """
@@ -126,7 +126,7 @@ def test_ops_clamp_normal2(context_mode):
     assert output.asnumpy().shape == (2, 3, 4)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_ops_clamp_min_max_tensor_dynamic_shape():
     """
     Feature: pyboost function.
@@ -147,7 +147,7 @@ def test_ops_clamp_min_max_tensor_dynamic_shape():
             case_config={'all_dim_zero': True})
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_ops_clamp_min_max_scalar_dynamic_shape():
     """
     Feature: pyboost function.
