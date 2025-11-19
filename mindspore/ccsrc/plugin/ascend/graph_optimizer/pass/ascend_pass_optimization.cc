@@ -55,6 +55,7 @@
 #include "backend/common/pass/other/hcom/insert_tensor_move_for_hccl_op_ge.h"
 #include "backend/common/pass/other/resize_bilinear_add_attr.h"
 #include "backend/common/pass/custom_defined_depend.h"
+#include "backend/common/pass/eliminate_constant_tensor_to_scalar.h"
 
 namespace mindspore {
 namespace opt {
@@ -277,6 +278,7 @@ void AscendAfterInlineOptimize(const KernelGraphPtr &kernel_graph) {
   if (ms_context->get_param<bool>(MS_CTX_ENABLE_GRAD_COMM_OPT)) {
     after_inline_pm->AddPass(std::make_shared<OverlapGradReduce>());
   }
+  after_inline_pm->AddPass(std::make_shared<EliminateConstantTensorToScalar>());
   after_inline_pm->AddPass(std::make_shared<Overlap1b1f>());
   optimizer->AddPassManager(after_inline_pm);
   (void)optimizer->Optimize(kernel_graph);

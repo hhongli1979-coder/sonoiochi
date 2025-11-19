@@ -1295,7 +1295,7 @@ class _AutoParallelContext:
         if not isinstance(openstate, bool):
             raise TypeError("For 'comm_fusion', the 'openstate' must be bool, but got the type : {}.".format(
                 type(openstate)))
-        if not openstate:
+        if openstate:
             self.set_enable_all_reduce_fusion(openstate)
             self.set_enable_all_gather_fusion(openstate)
             self.set_enable_reduce_scatter_fusion(openstate)

@@ -641,7 +641,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass, cons
      {"parallel", opt::OptPassConfig(parallel::StepParallel)},
      {"flash_sp", opt::OptPassConfig(FlashSPFrontPass)},
      {"merge_comm", opt::OptPassConfig(parallel::MergeComm)},
-     {"allreduce_fusion", opt::OptPassConfig(parallel::StepAllreduceFusion)},
+     //  {"allreduce_fusion", opt::OptPassConfig(parallel::StepAllreduceFusion)},
      {"matmul_add_comm_reduction", opt::OptPassConfig(parallel::MatmulAddCommReduction)},
      {"allreduce_slice_to_reducescatter", opt::OptPassConfig(parallel::AllReduceSliceToReduceScatter)},
      {"virtual_shard_identity", opt::OptPassConfig({irpass.virtual_shard_identity_})},
