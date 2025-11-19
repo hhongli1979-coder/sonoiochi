@@ -23,8 +23,7 @@ grad_all = C.GradOperation(get_all=True)
 context.set_context(jit_config={"jit_level": "O0"})
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_for_after_if():
     """
     Feature: Control flow

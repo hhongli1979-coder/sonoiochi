@@ -20,7 +20,7 @@ import mindspore as ms
 from mindspore import Tensor, context
 from mindspore import ops
 from mindspore.device_context.cpu.op_tuning import threads_num
-
+from tests.mark_utils import arg_mark
 
 def silent_check_v3(val, max_val, avg, input_grad, step,
                     c_thresh_l1=1000000., c_thresh_l2=10000., beta1=0., npu_asd_detect=1):
@@ -63,10 +63,7 @@ def generate_inputs():
     return [val, max_val, avg, input_grad, step,
             c_thresh_l1, c_thresh_l2, beta1, npu_asd_detect]
 
-
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend910b_training
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], card_mark="onecard", level_mark="level1")
 @pytest.mark.parametrize("mode", ["kbk", "pyboost"])
 def test_silent_check_v3_static_shape(mode):
     """
@@ -82,10 +79,7 @@ def test_silent_check_v3_static_shape(mode):
     print(f"after silent check, avg:\n{outs[0]}\ninput_grad:\n{outs[1]}"
           f"\nstep:\n{outs[2]}\nresult:\n{outs[3]}.")
 
-
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend910b_training
+@arg_mark(plat_marks=["platform_arm_ascend_training"], card_mark="onecard", level_mark="level1")
 def test_silent_check_v3_dyn_shape():
     """
     Feature: SilentCheckV3.

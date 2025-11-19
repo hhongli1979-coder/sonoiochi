@@ -53,8 +53,7 @@ def div_infer_value1():
     return div_forward_func(x, y)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', [ms.context.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_div_infer_value(mode):
     """
@@ -75,8 +74,7 @@ def test_div_infer_value(mode):
     assert np.allclose(out2.asnumpy(), expect2)
 
 
-@arg_mark(plat_marks=['platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', [ms.context.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_div_forward(mode):
     """
@@ -110,8 +108,7 @@ def test_div_forward(mode):
     assert np.allclose(out.asnumpy(), expect_out)
 
 
-@arg_mark(plat_marks=['platform_gpu', 'cpu_linux'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu', 'cpu_linux'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('mode', [ms.context.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_div_backward(mode):
     """
@@ -149,8 +146,7 @@ def test_div_backward(mode):
     assert np.allclose(out[1].asnumpy(), expect_out)
 
 
-@arg_mark(plat_marks=['platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', [ms.context.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_div_vmap(mode):
     """
@@ -168,8 +164,7 @@ def test_div_vmap(mode):
     assert np.allclose(out.asnumpy(), expect.asnumpy())
 
 
-@arg_mark(plat_marks=['platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_div_dynamic(context_mode):
     """
@@ -198,8 +193,7 @@ def test_div_dynamic(context_mode):
     assert np.allclose(out1_1.asnumpy(), expect_1, rtol=1e-4, atol=1e-4)
 
 
-@arg_mark(plat_marks=['platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_div_dynamic_rank(context_mode):
     """

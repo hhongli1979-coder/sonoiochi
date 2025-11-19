@@ -31,7 +31,7 @@ def check_scope_info_with_break(func, inputs, expect_dict, expect_num, dir):
     check_ir_info(func, inputs, expect_dict, '_validate', expect_num, dir)
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard')
 def test_scope_with_single_net():
     """
     Feature: PIJit enable scope info in IR.
@@ -52,7 +52,7 @@ def test_scope_with_single_net():
     check_scope_info_no_break(net, (input_x, input_y), expect_dict, "./test_scope_with_single_net")
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard')
 def test_scope_with_nested_net():
     """
     Feature: PIJit enable scope info in IR.
@@ -82,7 +82,7 @@ def test_scope_with_nested_net():
     check_scope_info_no_break(net, (input_x, input_y), expect_dict, "./test_scope_with_nested_net")
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard')
 def test_scope_with_single_net_with_break():
     """
     Feature: PIJit enable scope info in IR.
@@ -106,7 +106,7 @@ def test_scope_with_single_net_with_break():
 
 
 # will fix it later.
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard')
 def test_scope_with_nest_net_with_break():
     """
     Feature: PIJit enable scope info in IR.

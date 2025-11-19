@@ -50,7 +50,7 @@ def count_ir_parameters(ir_dir: Path, keyword: str = 'graph_before_compile') -> 
     return len(filtered)
 
 @pytest.mark.skipif(condition, reason="Only support python 3.8, 3.9")
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test001():
     """
     Feature: ALL TO ALL
@@ -76,7 +76,7 @@ def test001():
     assert allclose
 
 @pytest.mark.skipif(condition, reason="Only support python 3.8, 3.9")
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test002():
     """
     Feature: ALL TO ALL
@@ -105,7 +105,7 @@ def test002():
     assert allclose
 
 @pytest.mark.skipif(condition, reason="Only support python 3.8, 3.9")
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test003():
     """
     Feature: ALL TO ALL
@@ -133,7 +133,7 @@ def test003():
     assert allclose
 
 @pytest.mark.skipif(condition, reason="Only support python 3.8, 3.9")
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test004():
     """
     Feature: ALL TO ALL
@@ -163,7 +163,7 @@ def test004():
     assert allclose
 
 @pytest.mark.skip(reason="RunGraph Failed !!!")
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test005():
     """
     Feature: ALL TO ALL
@@ -193,7 +193,7 @@ def test005():
     assert allclose
 
 @pytest.mark.skipif(condition, reason="Only support python 3.8, 3.9")
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test006():
     """
     Feature: ALL TO ALL
@@ -223,7 +223,7 @@ def test006():
     assert allclose
 
 @pytest.mark.skipif(condition, reason="Only support python 3.8, 3.9")
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test007():
     """
     Feature: ALL TO ALL
@@ -253,7 +253,7 @@ def test007():
     assert allclose
 
 @pytest.mark.skipif(condition, reason="Only support python 3.8, 3.9")
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test008():
     """
     Feature: ALL TO ALL

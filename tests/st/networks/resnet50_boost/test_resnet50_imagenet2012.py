@@ -24,12 +24,9 @@ ms.set_seed(1)
 np.random.seed(1)
 
 
-@arg_mark(
-    plat_marks=['platform_ascend', 'platform_ascend910b'],
+@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'],
     level_mark='level1',
-    card_mark='onecard',
-    essential_mark='essential'
-)
+    card_mark='onecard')
 @test_utils.run_test_with_On
 def test_resnet50_boost_imagenet2012_ascend():
     """

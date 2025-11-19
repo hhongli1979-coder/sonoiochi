@@ -27,8 +27,7 @@ class NetTrunc(nn.Cell):
 
 @arg_mark(plat_marks=['platform_ascend'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.PYNATIVE_MODE])
 def test_divide_none_tensor(mode):
     """
@@ -46,8 +45,7 @@ def test_divide_none_tensor(mode):
 
 @arg_mark(plat_marks=['platform_ascend'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.PYNATIVE_MODE])
 def test_divide_none_scalar(mode):
     """
@@ -65,8 +63,7 @@ def test_divide_none_scalar(mode):
 
 @arg_mark(plat_marks=['platform_ascend'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.PYNATIVE_MODE])
 def test_divide_floor(mode):
     """
@@ -85,8 +82,7 @@ def test_divide_floor(mode):
 
 @arg_mark(plat_marks=['platform_ascend'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.PYNATIVE_MODE])
 def test_divide_trunc(mode):
     """

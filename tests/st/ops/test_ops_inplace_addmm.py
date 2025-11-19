@@ -18,7 +18,7 @@ from tests.st.utils import test_utils
 import mindspore as ms
 import mindspore.common.dtype as mstype
 from mindspore import Tensor
-
+from tests.mark_utils import arg_mark
 
 def generate_random_input(shape):
     return np.random.randn(*shape).astype(np.float16)
@@ -73,10 +73,7 @@ def test_inplace_addmm(ms_type):
     assert np.allclose(output_grad[0].asnumpy(), expect_grad_output[0])
     assert np.allclose(output_grad[1].asnumpy(), expect_grad_output[1])
 
-
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend_training
+@arg_mark(plat_marks=["platform_arm_ascend_training"], card_mark="onecard", level_mark="level1")
 def test_inplace_addmm_dynamic():
     """
     Feature: pyboost function.

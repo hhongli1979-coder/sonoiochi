@@ -22,7 +22,7 @@ class Net(ms.nn.Cell):
     def construct(self, x):
         return x.pin_memory()
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_tensor_pin_memory(mode):
     """

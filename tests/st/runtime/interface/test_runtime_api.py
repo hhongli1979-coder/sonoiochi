@@ -29,7 +29,7 @@ class Add(nn.Cell):
         return self.add(x1, x2)
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard')
 def test_bind_cuda_ctx_api():
     """
     Feature: _bind_device_ctx api

@@ -49,10 +49,9 @@ def polar_backward_func(input_abs, input_angle):
     input_grad = ms.ops.grad(polar_forward_func, (0, 1))(input_abs, input_angle)
     return input_grad
 
-
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', ['pynative', 'KBK'])
-def test_polar_normal(mode):
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
+@pytest.mark.parametrize("context_mode", [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_net_2d_float32(context_mode):
     """
     Feature: Ops.
     Description: test polar forward and backward.
@@ -77,9 +76,9 @@ def test_polar_normal(mode):
     np.testing.assert_allclose(output_grad_angle.asnumpy(), expect_grad_angle, 1e-4, 1e-4)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', ['pynative'])
-def test_polar_backward_pynative(mode):
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
+@pytest.mark.parametrize("context_mode", [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_net_3d_float64(context_mode):
     """
     Feature: Ops.
     Description: test polar backward in pynative mode to verify the fix for device address issue.
@@ -125,9 +124,8 @@ def test_polar_3d(mode):
     np.testing.assert_allclose(output_grad_angle.asnumpy(), expect_grad_angle, 1e-4, 1e-4)
 
 
-@arg_mark(plat_marks=['platform_ascend910b', 'platform_ascend'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
-def test_polar_dynamic_shape():
+@arg_mark(plat_marks=['platform_ascend910b', 'platform_ascend'], level_mark='level1', card_mark='onecard')
+def test_forward_dynamic_shape():
     """
     Feature: Test polar with dynamic shape in graph mode.
     Description: call mint.polar with valid input and dynamic shape.

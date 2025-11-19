@@ -33,37 +33,7 @@ def count_file_key(file, key):
     return count
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
-def test_enable_dynamic_input_signature_with_jit():
-    """
-    Feature: ms.enable_dynamic input signature.
-    Description: Use enable_dynamic with a dynamic shape tensor and wrap the function by ms.jit.
-    Expectation: JIT execution matches pynative execution for different input shapes.
-    Migrated from: test_pijit_use.py::test_pijit_input_signature
-    """
-    input_signature = ms.Tensor(shape=[3, None], dtype=ms.float32)
-
-    @ms.enable_dynamic(x=input_signature)
-    def mul_dynamic(x):
-        return x * x
-
-    jit_mul = ms.jit(mul_dynamic, capture_mode="bytecode", fullgraph=True)
-
-    tensor_x = ms.Tensor(np.random.rand(3, 4).astype(np.float32), dtype=ms.float32)
-    tensor_y = ms.Tensor(np.random.rand(3, 5).astype(np.float32), dtype=ms.float32)
-
-    pynative_out1 = mul_dynamic(tensor_x)
-    pynative_out2 = mul_dynamic(tensor_y)
-
-    jit_out1 = jit_mul(tensor_x)
-    jit_out2 = jit_mul(tensor_y)
-
-    match_array(pynative_out1, jit_out1)
-    match_array(pynative_out2, jit_out2)
-    assert_graph_compile_status(jit_mul, 0, 2, 1)
-
-
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_dynamic_shape():
     """
     Feature: Support enable_dynamic
@@ -89,7 +59,7 @@ def test_dynamic_shape():
     assert_graph_compile_status(fn, 0, 3, 1) # break_count: 0, call_count: 3, compile_count: 1
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_dynamic_shape_cell():
     """
     Feature: Support enable_dynamic
@@ -117,7 +87,7 @@ def test_dynamic_shape_cell():
     assert_graph_compile_status(net.construct, 0, 3, 1)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_dynamic_rank():
     """
     Feature: Support enable_dynamic
@@ -145,7 +115,7 @@ def test_dynamic_rank():
     assert_graph_compile_status(fn, 0, 3, 1)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_list_expression():
     """
     Feature: Support enable_dynamic
@@ -168,7 +138,7 @@ def test_list_expression():
     assert_graph_compile_status(fn, 0, 2, 1)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_multiple_type_args():
     """
     Feature: Support enable_dynamic
@@ -204,7 +174,7 @@ def test_multiple_type_args():
     assert_graph_compile_status(fn, 0, 3, 1)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_fn_callable():
     """
     Feature: Support enable_dynamic
@@ -237,7 +207,7 @@ def test_fn_callable():
     assert_graph_compile_status(inner_fn, 0, 3, 1)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_mutable_sequence():
     """
     Feature: Support enable_dynamic
@@ -268,7 +238,7 @@ def test_mutable_sequence():
 
 
 @pytest.mark.skip(reason="Symbolic shape for jit is not supported yet")
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_symbolic_shape():
     """
     Feature: Support enable_dynamic

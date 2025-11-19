@@ -37,7 +37,7 @@ class GatherNdNet(nn.Cell):
         return self.gather_nd(input_x, indices)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_tensor_graph_mode():
     """
     Feature: gather_nd tensor test on graph mode.
@@ -55,7 +55,7 @@ def test_tensor_graph_mode():
     assert np.allclose(output.asnumpy(), expect_np, rtol, atol, equal_nan=True)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_tensor_pynative_mode():
     """
     Feature: gather_nd tensor test on pynative mode.
@@ -72,7 +72,7 @@ def test_tensor_pynative_mode():
     assert np.allclose(output.asnumpy(), expect_np, rtol, atol, equal_nan=True)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_functional_pynative_mode():
     """
     Feature: gather_nd functional test on pynative mode.
@@ -89,7 +89,7 @@ def test_functional_pynative_mode():
     assert np.allclose(output.asnumpy(), expect_np, rtol, atol, equal_nan=True)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_gather_nd_static_pynative_mode():
     """
     Feature: gather_nd static shape test on pynative mode.
@@ -107,7 +107,7 @@ def test_gather_nd_static_pynative_mode():
     assert np.allclose(output.asnumpy(), expect_np, rtol, atol, equal_nan=True)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_gather_nd_static_graph_mode():
     """
     Feature: gather_nd static shape test on graph mode.

@@ -20,7 +20,7 @@ from mindspore.mint import sinh
 from tests.st.utils import test_utils
 from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.st.common.random_generator import generate_numpy_ndarray_by_randn
-
+from tests.mark_utils import arg_mark
 
 def generate_random_input(shape, dtype):
     return np.random.randn(*shape).astype(dtype)
@@ -44,12 +44,7 @@ def sinh_backward_func(x):
 def sinh_vmap_func(x):
     return ops.vmap(sinh_forward_func)(x)
 
-
-@pytest.mark.level0
-@pytest.mark.env_onecard
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
+@arg_mark(plat_marks=['platform_arm_ascend_training', 'platform_x86_gpu_training', 'platform_x86_cpu'], card_mark='onecard', level_mark='level0')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_ops_sinh_forward_backward(mode):
     """
@@ -75,12 +70,7 @@ def test_ops_sinh_forward_backward(mode):
     expect = np.array([[1.543081, 3.762196, 10.067662], [27.308231, 74.20995, 201.71562]])
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
 
-
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
+@arg_mark(plat_marks=['platform_arm_ascend_training', 'platform_x86_gpu_training', 'platform_x86_cpu'], card_mark='onecard', level_mark='level1')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_ops_sinh_vmap(mode):
     """
@@ -97,12 +87,7 @@ def test_ops_sinh_vmap(mode):
     expect = generate_expect_forward_output(x)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
 
-
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
+@arg_mark(plat_marks=['platform_arm_ascend_training', 'platform_x86_gpu_training', 'platform_x86_cpu'], card_mark='onecard', level_mark='level1')
 def test_ops_sinh_dynamic_shape():
     """
     Feature: pyboost function.

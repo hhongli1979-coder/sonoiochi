@@ -134,7 +134,7 @@ class TestNet4(nn.Cell):
         return out
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize("net, with_bprop_fn, morph_call_time", [
     (TestNet0(), False, 1),
     (TestNet1(), False, 1),
@@ -167,7 +167,7 @@ def test_morph_graph_mode(net, with_bprop_fn, morph_call_time):
     assert np.allclose(weight0_grad, expect_weight0_grad)
     assert np.allclose(weight1_grad, expect_weight1_grad)
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_morph_unsupported_cases():
     """
     Feature: Morph Primitive
@@ -223,7 +223,7 @@ def test_morph_unsupported_cases():
         _ = ops.Morph(fn5, infer_shape, infer_dtype, bprop_fn5)
     assert "Morph `fn` only support positional or keyword parameters with default value is empty" in str(e.value)
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_morph_pynative_mode():
     """
     Feature: Morph Primitive

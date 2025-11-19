@@ -29,8 +29,7 @@ g_relu = nn.ReLU()
 
 
 @pytest.mark.skip(reason="Need to implement dynamic arg for jit api.")
-@arg_mark(plat_marks=['platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard')
 def test_dynamic_shape_case():
     """
     Feature: Method DynamicShape Testing
@@ -78,8 +77,7 @@ def test_dynamic_shape_case():
     assert jcr["compile_count_"] == 3
 
 @pytest.mark.skip(reason="adapter later")
-@arg_mark(plat_marks=['platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard')
 def test_signature_case():
     """
     Feature: Method DynamicShape DynamicSymbolic In Signature Testing

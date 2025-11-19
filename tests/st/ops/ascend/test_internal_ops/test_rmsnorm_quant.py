@@ -25,7 +25,7 @@ from mindspore.ops.operations import _infer_ops as infer_ops
 
 import mindspore as ms
 from mindspore import context, Tensor, nn, ops, Parameter
-
+from tests.mark_utils import arg_mark
 
 class RmsNormQuantNet1Way(nn.Cell):
     """RmsNormQuantNet1Way"""
@@ -150,11 +150,7 @@ def rmsnorm_quant_net_2_way(x_shape, ms_type):
     assert np.allclose(out0.asnumpy(), out_std0.asnumpy(), 0.001, 1)
     assert np.allclose(out1.asnumpy(), out_std1.asnumpy(), 0.001, 1)
 
-
-@pytest.mark.level1
-@pytest.mark.platform_ascend910b
-@pytest.mark.platform_ascend310p
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_ascend310p", "platform_ascend910b"], card_mark="onecard", level_mark="level1")
 @pytest.mark.parametrize('x_shape', [[32], [1, 1, 7168], [1, 1, 1, 1, 1, 1, 1, 32]])
 @pytest.mark.parametrize('dtype', [ms.float16, ms.bfloat16])
 def test_rmsnorm_quant_1_way(x_shape, dtype):
@@ -165,11 +161,7 @@ def test_rmsnorm_quant_1_way(x_shape, dtype):
     """
     rmsnorm_quant_net_1_way(x_shape, dtype)
 
-
-@pytest.mark.level2
-@pytest.mark.platform_ascend910b
-@pytest.mark.platform_ascend310p
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_ascend310p", "platform_ascend910b"], card_mark="onecard", level_mark="level2")
 @pytest.mark.parametrize('x_shape', [[1, 1, 7168]])
 @pytest.mark.parametrize('dtype', [ms.float16])
 def test_rmsnorm_quant_2_way(x_shape, dtype):

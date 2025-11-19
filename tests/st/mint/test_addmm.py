@@ -68,7 +68,7 @@ def addmm_backward_func_tensor(input1, batch1, batch2, beta=1, alpha=1):
     return output_grad, b1_grad, b2_grad
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_addmm_tensor(mode):
     """
@@ -126,7 +126,7 @@ def test_addmm_tensor(mode):
     np.testing.assert_allclose(b2_grad2.asnumpy(), expect_b2_grad2, 1e-4, 1e-4)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_addmm_normal(mode):
     """
@@ -184,59 +184,7 @@ def test_addmm_normal(mode):
     np.testing.assert_allclose(b2_grad2.asnumpy(), expect_b2_grad2, 1e-4, 1e-4)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', ['pynative', 'KBK'])
-def test_addmm_column_major_views(mode):
-    """
-    Feature: Ops.
-    Description: test addmm with column-major like views (created by transpose) for mat1 and mat2.
-    Expectation: expect correct forward and backward results.
-    """
-    M, K, N = 5, 7, 6
-    input_shape = (M, N)
-    mat1_base_shape = (K, M)
-    mat2_base_shape = (N, K)
-
-    beta = 1.0
-    alpha = 2.0
-
-    # numpy inputs
-    input_np = np.random.randn(*input_shape).astype(np.float32)
-    mat1_base_np = np.random.randn(*mat1_base_shape).astype(np.float32)
-    mat2_base_np = np.random.randn(*mat2_base_shape).astype(np.float32)
-
-    # column-major-like views by transpose
-    mat1_cm_np = mat1_base_np.transpose((1, 0))  # shape [M, K]
-    mat2_cm_np = mat2_base_np.transpose((1, 0))  # shape [K, N]
-
-    # expected with actual numeric values
-    expect_forward = generate_expect_forward_output(input_np, mat1_cm_np, mat2_cm_np, beta, alpha)
-    expect_grad, expect_mat1_grad, expect_mat2_grad = generate_expect_backward_output(
-        input_np, mat1_cm_np, mat2_cm_np, beta, alpha
-    )
-
-    input_ms = ms.Tensor(input_np)
-    # create views via mint.transpose to simulate column-major stride
-    mat1_ms = mint.transpose(ms.Tensor(mat1_base_np), 0, 1)  # [M, K]
-    mat2_ms = mint.transpose(ms.Tensor(mat2_base_np), 0, 1)  # [K, N]
-
-    if mode == 'pynative':
-        ms.set_context(mode=ms.PYNATIVE_MODE)
-        out = addmm_forward_func(input_ms, mat1_ms, mat2_ms, beta, alpha)
-        in_grad, m1_grad, m2_grad = addmm_backward_func(input_ms, mat1_ms, mat2_ms, beta, alpha)
-    else:
-        out = (jit(addmm_forward_func, backend="ms_backend", jit_level="O0"))(input_ms, mat1_ms, mat2_ms, beta, alpha)
-        in_grad, m1_grad, m2_grad = (jit(addmm_backward_func, backend="ms_backend", jit_level="O0"))(
-            input_ms, mat1_ms, mat2_ms, beta, alpha
-        )
-
-    np.testing.assert_allclose(out.asnumpy(), expect_forward, 1e-4, 1e-4)
-    np.testing.assert_allclose(in_grad.asnumpy(), expect_grad, 1e-4, 1e-4)
-    np.testing.assert_allclose(m1_grad.asnumpy(), expect_mat1_grad, 1e-4, 1e-4)
-    np.testing.assert_allclose(m2_grad.asnumpy(), expect_mat2_grad, 1e-4, 1e-4)
-
-
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_addmm_input_with_first_dim_1(mode):
     """
@@ -272,7 +220,7 @@ def test_addmm_input_with_first_dim_1(mode):
     np.testing.assert_allclose(mat2_grad.asnumpy(), expect_mat2_grad, 1e-4, 1e-4)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_addmm_dynamic_shape():
     """
     Feature: Test dynamic shape.

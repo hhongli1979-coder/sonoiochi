@@ -50,7 +50,7 @@ def run_testcase(testcase_name, expect_memory_usage):
     os.remove(log_filename)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 def test_recompute_cell_recompute_with_jit1():
     """
     Feature: Recompute with lazy inline.
@@ -60,7 +60,7 @@ def test_recompute_cell_recompute_with_jit1():
     run_testcase("test_recompute_block_recompute_with_jit1", 46)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 def test_recompute_block_recompute_func_api_with_jit1():
     """
     Feature: Recompute with lazy inline.
@@ -70,7 +70,7 @@ def test_recompute_block_recompute_func_api_with_jit1():
     run_testcase("test_recompute_block_recompute_func_api_with_jit1", 46)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 def test_recompute_cell_recompute_with_jit2():
     """
     Feature: Recompute with lazy inline.

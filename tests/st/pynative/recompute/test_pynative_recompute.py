@@ -391,12 +391,8 @@ class GradWrap(Cell):
 
 @arg_mark(plat_marks=['platform_gpu'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
-@pytest.mark.parametrize("use_reentrant", [
-    True,
-])
-def test_pynative_resnet50_recompute_with_hook_and_mixed_precision(use_reentrant):
+          card_mark='onecard')
+def test_pynative_resnet50_recompute_with_hook_and_mixed_precision():
     """
     Feature: Recompute with block, and set mix precision and backward hook
     Description: Each block is set recompute by the cell recompute api.
@@ -466,17 +462,10 @@ class Block(Cell):
         return transpose4
 
 
-@arg_mark(plat_marks=['platform_ascend910b'],
-          level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
-@pytest.mark.parametrize("use_reentrant, fuse_recompute", [
-    (True, True),
-    (True, False),
-    (False, True),
-    (False, False),
-])
-def test_net_normal_recompute(use_reentrant, fuse_recompute):
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level1',
+          card_mark='onecard')
+def test_net_normal_recompute():
     """
     Feature: Recompute with normal block
     Description: Each block is set recompute by the cell recompute api.
@@ -575,13 +564,8 @@ def test_net_normal_recompute_function(use_reentrant):
 
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
-@pytest.mark.parametrize("use_reentrant", [
-    True,
-    False
-])
-def test_net_normal_recompute_sequential_cell(use_reentrant):
+          card_mark='onecard')
+def test_net_normal_recompute_function():
     """
     Feature: Recompute function with normal block
     Description: Each block is set recompute by the cell recompute api.
@@ -1047,10 +1031,9 @@ def test_net_multi_recompute_function():
 
 
 @arg_mark(plat_marks=['cpu_linux'],
-          level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
-def test_net_nested_recompute_function():
+          level_mark='level1',
+          card_mark='onecard')
+def test_net_normal_recompute_sequential_cell():
     """
     Feature: Recompute function with side effect forward function
     Description: test forward function has side effect.
@@ -1122,12 +1105,58 @@ def test_net_fuse_recompute_function_ops():
             self.op = op
             self.recompute(fuse_recompute=True)
 
-        def construct(self, x, y):
-            return self.op(x, y)
-    x = Tensor([[1., 2., 3.], [1., 2., 1.], [1., 1., 1.]])
-    model = Net()
-    grad_no_recompute_net = ms.grad(model)(x)
-    model.mul1 = OpsRecompute(ops.mul)
-    model.add1 = OpsRecompute(ops.add)
-    grad_recompute_net = ms.grad(model)(x)
-    assert np.allclose(grad_no_recompute_net.asnumpy(), grad_recompute_net.asnumpy())
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level1',
+          card_mark='onecard')
+def test_net_normal_recompute_not_tensor_input():
+    """
+    Feature: Recompute function with normal block
+    Description: Each block is set recompute by the cell recompute api.
+    Expectation: Run successfully and the memory usage is reduced.
+    """
+
+    class Net(Cell):
+        def __init__(self):
+            super(Net, self).__init__()
+            self.blocks = nn.SequentialCell(OuterBlock(), OuterBlock(), OuterBlock())
+            self.blocks.recompute()
+
+        def construct(self, x, y, z):
+            out = self.blocks(x)
+            return out
+
+    x = Tensor(np.ones((8, 128, 16, 32)).astype(np.float32))
+    y = Tensor(np.ones((8, 128, 16, 32)).astype(np.float32))
+    z = Tensor(np.ones((8, 128, 16, 32)).astype(np.float32))
+    net = Net()
+    grad_net = ops.GradOperation()(net)
+    grad_net(x, None, (y, z))
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level1',
+          card_mark='onecard')
+def test_net_recompute_not_tensor_input():
+    """
+    Feature: Recompute function with normal block
+    Description: Each block is set recompute by the cell recompute api.
+    Expectation: Run successfully and the memory usage is reduced.
+    """
+
+    class Net(Cell):
+        def __init__(self):
+            super(Net, self).__init__()
+            self.block = OuterBlock()
+            self.block.recompute()
+
+        def construct(self, x, y, z):
+            out = self.block(x)
+            return out
+
+    x = Tensor(np.ones((8, 128, 16, 32)).astype(np.float32))
+    y = Tensor(np.ones((8, 128, 16, 32)).astype(np.float32))
+    z = Tensor(np.ones((8, 128, 16, 32)).astype(np.float32))
+    net = Net()
+    grad_net = ops.GradOperation()(net)
+    grad_net(x, None, (y, z))

@@ -105,7 +105,7 @@ def create_dataset(data_path, batch_size=32, num_parallel_workers=1):
     return mnist_ds
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_ckpt_d2h_async():
     """
     Feature: ckpt d2h copy async.

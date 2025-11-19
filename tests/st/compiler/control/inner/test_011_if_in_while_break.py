@@ -80,8 +80,7 @@ class BackwardNetReplaceBreak(nn.Cell):
         return grads
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_forward():
     """
     Feature: Control flow
@@ -98,7 +97,7 @@ def test_forward():
 
 
 # Problem: Exceed function call depth limit 1000.
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_backward():
     """
     Feature: Control flow
@@ -115,8 +114,7 @@ def test_backward():
     assert graph_grads == Tensor(np.array(21), mstype.int32)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_forward_replace_break():
     """
     Feature: Control flow
@@ -133,8 +131,7 @@ def test_forward_replace_break():
 
 
 # Problem: Exceed function call depth limit 1000.
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_backward_replace_break():
     """
     Feature: Control flow
@@ -151,8 +148,7 @@ def test_backward_replace_break():
     assert graph_grads == Tensor(np.array(21), mstype.int32)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_forward_if_elif_elif_else_break():
     """
     Feature: Parallel if transformation with break
@@ -193,8 +189,7 @@ def test_forward_if_elif_elif_else_break():
     assert graph_mode_out == Tensor(np.array(80), mstype.int32)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_forward_if_elif_elif_break_else():
     """
     Feature: Parallel if transformation with break
@@ -235,8 +230,7 @@ def test_forward_if_elif_elif_break_else():
     assert graph_mode_out == Tensor(np.array(100), mstype.int32)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_forward_if_elif_elif_else_continue():
     """
     Feature: Parallel if transformation with continue
@@ -277,8 +271,7 @@ def test_forward_if_elif_elif_else_continue():
     assert graph_mode_out == Tensor(np.array(100), mstype.int32)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_forward_if_elif_elif_continue_else():
     """
     Feature: Parallel if transformation with continue

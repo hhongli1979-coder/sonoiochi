@@ -24,7 +24,7 @@ from tests.st.pi_jit.share.utils import pi_jit_with_config, match_array
 from tests.mark_utils import arg_mark
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_fullgraph_True_1():
     """
     Feature: @jit(fullgraph=True).
@@ -45,7 +45,7 @@ def test_fullgraph_True_1():
     assert "print('Graph break!', flush=True)" in str(info.value)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_fullgraph_True_2():
     """
     Feature: @jit(fullgraph=True).
@@ -67,7 +67,7 @@ def test_fullgraph_True_2():
     assert 'for i in range(3):' in str(info.value)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_fullgraph_True_3():
     """
     Feature: @jit(fullgraph=True).
@@ -93,7 +93,7 @@ def test_fullgraph_True_3():
     assert 'Hint: See https://docs.python.org/3/library/dis.html for bytecode semantics' in err_msg
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_fullgraph_True_4():
     """
     Feature: @jit(fullgraph=True).
@@ -120,7 +120,7 @@ def test_fullgraph_True_4():
     assert err_msg.find("inner()") < err_msg.find("print('Graph break in inner function!', flush=True)")
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_fullgraph_True_5():
     """
     Feature: @jit(fullgraph=True).
@@ -144,7 +144,7 @@ def test_fullgraph_True_5():
     assert 'Hint: Unsupported iterable type: set' in err_msg
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_fullgraph_True_and_compile_with_try_True():
     """
     Feature: @jit(fullgraph=True).

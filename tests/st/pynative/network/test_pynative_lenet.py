@@ -130,8 +130,7 @@ class GradWrap(nn.Cell):
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_ascend_pynative_lenet():
     context.set_context(mode=context.PYNATIVE_MODE)
     np.random.seed(42)
@@ -167,8 +166,7 @@ def test_ascend_pynative_lenet():
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'],
           level_mark='level2',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_pynative_lenet_with_new_interface():
     context.set_context(mode=context.PYNATIVE_MODE)
 

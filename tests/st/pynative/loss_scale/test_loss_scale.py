@@ -148,8 +148,7 @@ class MSELoss(nn.Cell):
 
 @arg_mark(plat_marks=['platform_ascend'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_loss_scale_fp16_lr_overflow():
     inputs = Tensor(np.ones([16, 16]).astype(np.float32))
     label = Tensor(np.zeros([16, 16]).astype(np.float32))
@@ -171,8 +170,7 @@ def test_loss_scale_fp16_lr_overflow():
 
 @arg_mark(plat_marks=['platform_ascend910b'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_loss_scale_fp16_lr_overflow_set_sense_scale():
     inputs = Tensor(np.ones([16, 16]).astype(np.float32))
     label = Tensor(np.zeros([16, 16]).astype(np.float32))
@@ -196,8 +194,7 @@ def test_loss_scale_fp16_lr_overflow_set_sense_scale():
 
 @arg_mark(plat_marks=['platform_ascend'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_loss_scale_fp16_model_train_overflow():
     dataset_types = (np.float32, np.float32)
     dataset_shapes = ((16, 16), (16, 16))
@@ -214,8 +211,7 @@ def test_loss_scale_fp16_model_train_overflow():
 
 @arg_mark(plat_marks=['platform_ascend910b'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_loss_scale_fp16_opt_rmsprop_overflow():
     inputs = Tensor(np.ones([16, 16]).astype(np.float32))
     label = Tensor(np.zeros([16, 16]).astype(np.float32))
@@ -235,8 +231,7 @@ def test_loss_scale_fp16_opt_rmsprop_overflow():
 
 @arg_mark(plat_marks=['platform_ascend910b'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_loss_scale_fp16_overflow():
     inputs = Tensor(np.ones([16, 16]).astype(np.float32))
     label = Tensor(np.zeros([16, 16]).astype(np.float32))

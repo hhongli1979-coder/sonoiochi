@@ -36,7 +36,7 @@ class Net(nn.Cell):
         return x
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_net():
     x = np.random.randn(32, 10).astype(np.float32)
     relu_relu = Net()

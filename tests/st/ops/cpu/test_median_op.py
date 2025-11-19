@@ -30,8 +30,7 @@ def median_with_resize(x1: Tensor, x2: Tensor, global_median=False, axis=0, keep
     return op(x1), op(x2)
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard')
 def test_median_op():
     """
     Feature: Median CPU ops.
@@ -43,8 +42,7 @@ def test_median_op():
     _test_median_axis_with_nan(np.float32)
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard')
 def test_median_op_types():
     """
     Feature: Median CPU ops.

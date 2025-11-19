@@ -33,11 +33,9 @@ class BitwiseOrNet(nn.Cell):
         return x.bitwise_or(other)
 
 
-@arg_mark(
-    plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend', 'platform_ascend910b'],
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend', 'platform_ascend910b'],
     level_mark='level1',
-    card_mark='onecard',
-    essential_mark='unessential')
+    card_mark='onecard')
 @pytest.mark.parametrize("mode", ['pynative'])
 def test_bitwise_or(mode):
     """

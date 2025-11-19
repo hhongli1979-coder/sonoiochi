@@ -20,7 +20,7 @@ from mindspore import Tensor
 from mindspore import Parameter
 from mindspore.common import dtype as mstype
 from mindspore import mint
-
+from tests.mark_utils import arg_mark
 
 class BatchNormGatherStatsWithCountsNet(nn.Cell):
     def __init__(self):
@@ -32,10 +32,7 @@ class BatchNormGatherStatsWithCountsNet(nn.Cell):
         return self.batch_norm_gather_stats_with_counts(input_data, mean, invstd, running_mean, running_var, momentum,
                                                         eps, counts)
 
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], card_mark="onecard", level_mark="level1")
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_batch_norm_gather_stats_with_counts_fwd(mode):
     """

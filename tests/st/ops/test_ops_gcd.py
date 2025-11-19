@@ -92,12 +92,9 @@ def ops_gcd_binary_case1(input_binary_data=None, output_binary_data=None, loss=0
     ops_gcd_binary_compare(input_binary_data, output_binary_data, loss, mode)
 
 
-@arg_mark(
-    plat_marks=["platform_ascend", "platform_gpu"],
+@arg_mark(plat_marks=["platform_ascend", "platform_gpu"],
     level_mark="level0",
-    card_mark="onecard",
-    essential_mark="essential",
-)
+    card_mark="onecard")
 @pytest.mark.parametrize("mode", ["pynative", "KBK", "GRAPH"])
 def test_ops_gcd_binary_cases(mode):
     """
@@ -108,12 +105,9 @@ def test_ops_gcd_binary_cases(mode):
     ops_gcd_binary_case1(loss=0, mode=mode)
 
 
-@arg_mark(
-    plat_marks=["cpu_linux"],
+@arg_mark(plat_marks=["cpu_linux"],
     level_mark="level1",
-    card_mark="onecard",
-    essential_mark="unessential",
-)
+    card_mark="onecard")
 @pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @test_utils.run_test_with_On
 def test_gcd_normal_cpu(mode):
@@ -133,12 +127,9 @@ def test_gcd_normal_cpu(mode):
         _pynative_executor.sync()
 
 
-@arg_mark(
-    plat_marks=["platform_ascend", "platform_gpu", "cpu_linux"],
+@arg_mark(plat_marks=["platform_ascend", "platform_gpu", "cpu_linux"],
     level_mark="level1",
-    card_mark="onecard",
-    essential_mark="unessential",
-)
+    card_mark="onecard")
 @pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @test_utils.run_test_with_On
 def test_gcd_vmap(mode):
@@ -155,12 +146,9 @@ def test_gcd_vmap(mode):
     nest_vmap(x1, x2)
 
 
-@arg_mark(
-    plat_marks=["platform_ascend", "platform_gpu", "cpu_linux"],
+@arg_mark(plat_marks=["platform_ascend", "platform_gpu", "cpu_linux"],
     level_mark="level1",
-    card_mark="onecard",
-    essential_mark="unessential",
-)
+    card_mark="onecard")
 def test_gcd_dynamic():
     """
     Feature: Test gcd with dynamic shape in graph mode using TEST_OP.

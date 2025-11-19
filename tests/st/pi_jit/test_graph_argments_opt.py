@@ -140,15 +140,12 @@ def run_mix_case(s, d):
     d2 = make_dict_by_items(d['d2'])
     return s[0][0] + d1.get('a') + d2['b'][0]
 
-
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize(
-    'func', [run_sequence, run_sequence_append, run_sequence_assign, run_sequence_len, run_sequence_reverse]
-)
-@pytest.mark.parametrize('x1', [Tensor([[1.0, 2.0], [3.0, 4.0]], mstype.float32)])
-@pytest.mark.parametrize('x2', [Tensor([[10.0, 20.0], [30.0, 40.0]], mstype.float32)])
-@pytest.mark.parametrize('y1', [Tensor([[100.0, 200.0], [300.0, 400.0]], mstype.float32)])
-@pytest.mark.parametrize('y2', [Tensor([[1000.0, 2000.0], [3000.0, 4000.0]], mstype.float32)])
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
+@pytest.mark.parametrize('func', [run_sequence, run_sequence_append, run_sequence_assign, run_sequence_len, run_sequence_reverse])
+@pytest.mark.parametrize('x1', [Tensor([[1., 2.], [3., 4.]], mstype.float32)])
+@pytest.mark.parametrize('x2', [Tensor([[10., 20.], [30., 40.]], mstype.float32)])
+@pytest.mark.parametrize('y1', [Tensor([[100., 200.], [300., 400.]], mstype.float32)])
+@pytest.mark.parametrize('y2', [Tensor([[1000., 2000.], [3000., 4000.]], mstype.float32)])
 def test_list(func, x1, x2, y1, y2):
     """
     Feature: ALL TO ALL
@@ -169,8 +166,7 @@ def test_list(func, x1, x2, y1, y2):
     res = func(s)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
-
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('func', [run_sequence_pop, run_sequence_insert])
 @pytest.mark.parametrize('x1', [Tensor([[1.0, 2.0], [3.0, 4.0]], mstype.float32)])
 @pytest.mark.parametrize('x2', [Tensor([[10.0, 20.0], [30.0, 40.0]], mstype.float32)])
@@ -191,8 +187,7 @@ def test_list_break(func, x1, x2, y1, y2):
     match_value(s, s1, error=0, err_msg=str(s))
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
-
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('func', [run_nested_sequence])
 @pytest.mark.parametrize('x1', [Tensor([[1.0, 2.0], [3.0, 4.0]], mstype.float32)])
 @pytest.mark.parametrize('x2', [Tensor([[10.0, 20.0], [30.0, 40.0]], mstype.float32)])
@@ -212,8 +207,7 @@ def test_nest_list(func, x1, x2, y1, y2):
     res = func(s)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
-
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('func', [run_sequence, run_sequence_append, run_sequence_assign, run_sequence_len])
 @pytest.mark.parametrize('x1', [Tensor([[1.0, 2.0], [3.0, 4.0]], mstype.float32)])
 @pytest.mark.parametrize('x2', [Tensor([[10.0, 20.0], [30.0, 40.0]], mstype.float32)])
@@ -233,8 +227,7 @@ def test_tuple(func, x1, x2, y1, y2):
     res = func(s)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
-
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('func', [run_nested_sequence])
 @pytest.mark.parametrize('x1', [Tensor([[1.0, 2.0], [3.0, 4.0]], mstype.float32)])
 @pytest.mark.parametrize('x2', [Tensor([[10.0, 20.0], [30.0, 40.0]], mstype.float32)])
@@ -254,15 +247,12 @@ def test_nested_tuple(func, x1, x2, y1, y2):
     res = func(s)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
-
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize(
-    'func', [run_dict, run_dict_keys_values, run_dict_dict, run_dict_sub_func, run_dict_items, run_dict_len]
-)
-@pytest.mark.parametrize('x1', [Tensor([[1.0, 2.0], [3.0, 4.0]], mstype.float32)])
-@pytest.mark.parametrize('x2', [Tensor([[10.0, 20.0], [30.0, 40.0]], mstype.float32)])
-@pytest.mark.parametrize('y1', [Tensor([[5.0, 6.0], [7.0, 8.0]], mstype.float32)])
-@pytest.mark.parametrize('y2', [Tensor([[50.0, 60.0], [70.0, 80.0]], mstype.float32)])
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
+@pytest.mark.parametrize('func', [run_dict, run_dict_keys_values, run_dict_dict, run_dict_sub_func, run_dict_items, run_dict_len])
+@pytest.mark.parametrize('x1', [Tensor([[1., 2.], [3., 4.]], mstype.float32)])
+@pytest.mark.parametrize('x2', [Tensor([[10., 20.], [30., 40.]], mstype.float32)])
+@pytest.mark.parametrize('y1', [Tensor([[5., 6.], [7., 8.]], mstype.float32)])
+@pytest.mark.parametrize('y2', [Tensor([[50., 60.], [70., 80.]], mstype.float32)])
 def test_dict(func, x1, x2, y1, y2):
     """
     Feature: ALL TO ALL
@@ -277,8 +267,7 @@ def test_dict(func, x1, x2, y1, y2):
     res = func(d)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
-
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('func', [run_nested_dict, run_nested_dict_mix])
 @pytest.mark.parametrize('x1', [Tensor([[1.0, 2.0], [3.0, 4.0]], mstype.float32)])
 @pytest.mark.parametrize('x2', [Tensor([[10.0, 20.0], [30.0, 40.0]], mstype.float32)])
@@ -298,8 +287,7 @@ def test_nested_dict(func, x1, x2, y1, y2):
     res = func(d)
     match_array(res['ret'], ms_res['ret'], error=0, err_msg=str(ms_res))
 
-
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('func', [run_dict_update])
 @pytest.mark.parametrize('x1', [Tensor([[1.0, 2.0], [3.0, 4.0]], mstype.float32)])
 @pytest.mark.parametrize('x2', [Tensor([[10.0, 20.0], [30.0, 40.0]], mstype.float32)])
@@ -318,8 +306,7 @@ def test_nested_dict_update(func, x1, x2, y1, y2):
     res = func(d)
     match_array(res['ret'], ms_res['ret'], error=0, err_msg=str(ms_res))
 
-
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('func', [run_mix_case])
 @pytest.mark.parametrize('x1', [Tensor([[1.0, 2.0], [3.0, 4.0]], mstype.float32)])
 @pytest.mark.parametrize('x2', [Tensor([[10.0, 20.0], [30.0, 40.0]], mstype.float32)])
@@ -970,7 +957,7 @@ def test_param_elimination_mixed_args_change():
 
 
 @save_graph_ir(ir_name='graph_before_compile')
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_parameter_elimination_01():
     """
     Feature: parameter elimination
@@ -1005,7 +992,7 @@ def test_parameter_elimination_01():
 
 
 @save_graph_ir(ir_name='graph_before_compile')
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_parameter_elimination_02():
     """
     Feature: parameter elimination

@@ -26,7 +26,7 @@ class Net2(Cell):
         return tuple(a)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard')
 def test_pynative_list_slice_tensor_no_step():
     """
     Feature: List assign
@@ -52,7 +52,7 @@ def test_pynative_list_slice_tensor_no_step():
     assert graph_out == python_out
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard')
 def test_pynative_list_slice_tensor_with_step():
     """
     Feature: List assign
@@ -78,7 +78,7 @@ def test_pynative_list_slice_tensor_with_step():
     assert python_out == graph_out
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard')
 def test_graph_list_slice_assign_extended_number():
     """
     Feature: List assign
@@ -101,7 +101,7 @@ def test_graph_list_slice_assign_extended_number():
            "must assign iterable to extended slice" in str(err.value)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_graph_list_slice_assign_number():
     """
     Feature: List assign

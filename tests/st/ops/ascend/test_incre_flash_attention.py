@@ -561,7 +561,7 @@ def net_forward_test(params):
         assert ifa_result.shape == (B, N, 1, D)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_incre_flash_attention_bsh_fwd(mode):
     """
@@ -583,10 +583,7 @@ def test_incre_flash_attention_bsh_fwd(mode):
     params = generate_net_inputs(inputs)
     net_forward_test(params)
 
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], card_mark="onecard", level_mark="level1")
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE])
 def test_incre_flash_attention_bsh_fwd_kernel_by_kernel(mode):
     """
@@ -605,7 +602,7 @@ def test_incre_flash_attention_bsh_fwd_kernel_by_kernel(mode):
     net_forward_test(params)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], card_mark='onecard', level_mark='level1')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_incre_flash_attention_bnsd_fwd(mode):
     """
@@ -623,10 +620,7 @@ def test_incre_flash_attention_bnsd_fwd(mode):
     params = generate_net_inputs(inputs)
     net_forward_test(params)
 
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], card_mark="onecard", level_mark="level1")
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE])
 def test_incre_flash_attention_bnsd_fwd_kernel_by_kernel(mode):
     """
@@ -645,7 +639,7 @@ def test_incre_flash_attention_bnsd_fwd_kernel_by_kernel(mode):
     net_forward_test(params)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_incre_flash_attention_bsh_fwd_paged_attention(mode):
     """
@@ -664,7 +658,7 @@ def test_incre_flash_attention_bsh_fwd_paged_attention(mode):
     net_forward_test(params)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_incre_flash_attention_bnsd_fwd_paged_attention(mode):
     """
@@ -682,10 +676,7 @@ def test_incre_flash_attention_bnsd_fwd_paged_attention(mode):
     params = generate_net_inputs(inputs)
     net_forward_test(params)
 
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], card_mark="onecard", level_mark="level1")
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE])
 def test_incre_flash_attention_bnsd_fwd_paged_attention_kernel_by_kernel(mode):
     """
@@ -703,10 +694,7 @@ def test_incre_flash_attention_bnsd_fwd_paged_attention_kernel_by_kernel(mode):
     params = generate_net_inputs(inputs)
     net_forward_test(params)
 
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], card_mark="onecard", level_mark="level1")
 def test_incre_flash_attention_bsh_fwd_dynamic():
     """
     Feature: Test functional ifa operator.

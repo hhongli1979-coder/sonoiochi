@@ -22,8 +22,7 @@ from tests.mark_utils import arg_mark
 context.set_context(mode=context.GRAPH_MODE)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level2', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level2', card_mark='onecard')
 def test_fallback_sum_tensor_n_default_1():
     """
     Feature: JIT Fallback
@@ -40,8 +39,7 @@ def test_fallback_sum_tensor_n_default_1():
     assert out == 12
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level2', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level2', card_mark='onecard')
 def test_fallback_sum_tensor_n_default_2():
     """
     Feature: JIT Fallback
@@ -58,8 +56,7 @@ def test_fallback_sum_tensor_n_default_2():
     assert np.allclose(out.asnumpy(), np.array([4, 6]))
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level2', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level2', card_mark='onecard')
 def test_fallback_sum_with_x_tensor_n_not_default_1():
     """
     Feature: JIT Fallback
@@ -76,8 +73,7 @@ def test_fallback_sum_with_x_tensor_n_not_default_1():
     assert out == 16
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard')
 def test_fallback_sum_with_x_tensor_n_not_default_2():
     """
     Feature: JIT Fallback
@@ -94,8 +90,7 @@ def test_fallback_sum_with_x_tensor_n_not_default_2():
     assert np.allclose(out.asnumpy(), np.array([9, 12]))
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard')
 def test_fallback_sum_with_x_list_of_tensor():
     """
     Feature: JIT Fallback
@@ -112,8 +107,7 @@ def test_fallback_sum_with_x_list_of_tensor():
     assert np.allclose(out.asnumpy(), np.array([[4, 6], [8, 10]]))
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE])
 def test_fallback_sum_with_tensor_0d(mode):
     """
@@ -131,8 +125,7 @@ def test_fallback_sum_with_tensor_0d(mode):
         net()
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard')
 def test_fallback_sum_with_x_unsupported_operand_type_error_1():
     """
     Feature: JIT Fallback
@@ -148,8 +141,7 @@ def test_fallback_sum_with_x_unsupported_operand_type_error_1():
     assert "unsupported operand type" in str(ex.value)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level2', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level2', card_mark='onecard')
 def test_fallback_sum_with_x_unsupported_operand_type_error_2():
     """
     Feature: JIT Fallback
@@ -166,7 +158,7 @@ def test_fallback_sum_with_x_unsupported_operand_type_error_2():
     assert "unsupported operand type" in str(ex.value)
 
 
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard')
 def test_fallback_sum_with_x_tensor_n_default_2():
     """
     Feature: JIT Fallback

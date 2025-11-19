@@ -20,7 +20,7 @@ from mindspore import nn, ops, Tensor, context
 from mindspore.ops.operations.nn_ops import PagedAttention
 import numpy as np
 import pytest
-
+from tests.mark_utils import arg_mark
 
 class MlaTestParam:
     """MlaTestParam"""
@@ -501,9 +501,7 @@ def run_test_with_numpy_golden(test_param: MlaTestParam):
 
 
 # block_num = 8 batch = 128 failed
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], card_mark="onecard", level_mark="level1")
 @pytest.mark.parametrize('dtype', [ms.float16, ms.bfloat16])
 @pytest.mark.parametrize('batch', [4, 128])
 @pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
@@ -522,9 +520,7 @@ def test_mla_base(dtype, batch, mode):
 
 # int8 need set MS_INTERNAL_ENABLE_NZ_OPS="Mla"
 @pytest.mark.skip
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], card_mark="onecard", level_mark="level1")
 @pytest.mark.parametrize('mask_mode', ["MASK_NONE"])
 @pytest.mark.parametrize("q_seq_lens", [[1, 1, 1, 1]])
 @pytest.mark.parametrize('dtype', [ms.bfloat16, ms.float16])
@@ -543,9 +539,7 @@ def test_mla_int8(mask_mode, q_seq_lens, dtype, q_head_num, block_size):
 
 
 # int8 does not support mtp
-@pytest.mark.skip
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], card_mark="onecard", level_mark="level1")
 @pytest.mark.parametrize('mask_mode', ["MASK_SPEC"])
 @pytest.mark.parametrize("q_seq_lens", [[1, 1, 3, 1]])
 @pytest.mark.parametrize('dtype', [ms.bfloat16])
@@ -565,9 +559,7 @@ def test_mla_int8_mtp(mask_mode, q_seq_lens, dtype, q_head_num, block_size):
 
 # 'block_size', [16, 32, 64], 'q_head_num', [128] failed
 # when q_head_num = 128, block_size must be 128
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], card_mark="onecard", level_mark="level1")
 @pytest.mark.parametrize('block_size', [16, 32, 64, 128])
 @pytest.mark.parametrize('q_head_num', [16, 32, 64])
 def test_mla_block_size_q_head_num(block_size, q_head_num):
@@ -584,9 +576,7 @@ def test_mla_block_size_q_head_num(block_size, q_head_num):
 
 
 # 'q_head_num', [128] 'block_size' [64] failed
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], card_mark="onecard", level_mark="level1")
 @pytest.mark.parametrize('dtype', [ms.float16, ms.bfloat16])
 @pytest.mark.parametrize('block_size', [64, 128])
 @pytest.mark.parametrize('q_head_num', [64, 32])
@@ -604,9 +594,7 @@ def test_mla_mtp_mask_spec(dtype, block_size, q_head_num):
 
 
 # q_head_num = 128, 'block_size', [32, 64] failed
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], card_mark="onecard", level_mark="level1")
 @pytest.mark.parametrize('dtype', [ms.float16, ms.bfloat16])
 def test_mla_mtp_mask_none(dtype):
     """
@@ -622,10 +610,7 @@ def test_mla_mtp_mask_none(dtype):
                               0.001, dtype, dtype, "MASK_NONE")
     run_test(test_param)
 
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], card_mark="onecard", level_mark="level1")
 @pytest.mark.parametrize('dtype', [ms.bfloat16])
 @pytest.mark.parametrize("seq_len", [1024, 2048])
 def test_mla_long_seq(dtype, seq_len):
