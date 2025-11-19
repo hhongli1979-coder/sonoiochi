@@ -17,33 +17,35 @@
 #include "tools/data_dump/e2e_dump.h"
 
 #include <unistd.h>
-#include <sstream>
+
 #include <algorithm>
 #include <map>
 #include <memory>
 #include <set>
+#include <sstream>
+#include <string>
 #include <utility>
 #include <vector>
-#include <string>
-#include "ir/tensor_new.h"
-#include "tools/data_dump/dump_json_parser.h"
-#include "mindspore/ccsrc/utils/ir_dump/anf_dump_utils.h"
-#include "include/utils/common.h"
-#include "include/utils/convert_utils.h"
+
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/utils/anfalgo.h"
-#include "utils/ms_context.h"
-#include "include/utils/config_manager.h"
-#include "utils/file_utils.h"
-#include "tools/data_dump/tensor_stat_dump.h"
-#include "tools/data_dump/common/csv_writer.h"
 #include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "include/utils/anfalgo.h"
+#include "include/utils/common.h"
+#include "include/utils/config_manager.h"
+#include "include/utils/convert_utils.h"
+#include "ir/tensor_new.h"
+#include "mindspore/ccsrc/utils/ir_dump/anf_dump_utils.h"
+#include "tools/data_dump/common/csv_writer.h"
 #include "tools/data_dump/debugger/debugger_utils.h"
+#include "tools/data_dump/dump_json_parser.h"
+#include "tools/data_dump/tensor_stat_dump.h"
+#include "utils/file_utils.h"
+#include "utils/ms_context.h"
 #ifdef ENABLE_DEBUGGER
 #include "ops/op_def.h"
 #include "tools/data_dump/debug_services.h"
-#include "tools/data_dump/tensor_load.h"
 #include "tools/data_dump/debugger/debugger.h"
+#include "tools/data_dump/tensor_load.h"
 #endif
 
 namespace mindspore {
@@ -152,11 +154,11 @@ void E2eDump::DumpOutputImpl(const CNodePtr &node, bool trans_flag, const std::s
         if (!AnfAlgo::OutputAddrExist(node, j, true)) {
           continue;
         }
-        auto addr = AnfAlgo::GetOutputAddr(node, j);
-        MS_EXCEPTION_IF_NULL(addr);
+        auto kt = AnfAlgo::GetOutputKernelTensor(node, j);
+        MS_EXCEPTION_IF_NULL(kt);
         ShapeVector int_shapes;
         GetDumpIntShape(node, j, NOT_NULL(&int_shapes), trans_flag);
-        DumpMemToFile(file_path, *addr, int_shapes, type, trans_flag);
+        DumpMemToFile(file_path, kt, int_shapes, type, trans_flag);
       }
     }
     if (DumpJsonParser::GetInstance().IsStatisticDump() && IsMindRTKernelByKernel()) {
@@ -319,10 +321,10 @@ void E2eDump::DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::st
         if (!AnfAlgo::OutputAddrExist(input, index)) {
           continue;
         }
-        auto addr = AnfAlgo::GetOutputAddr(input, index);
-        MS_EXCEPTION_IF_NULL(addr);
+        auto kt = AnfAlgo::GetOutputKernelTensor(input, index);
+        MS_EXCEPTION_IF_NULL(kt);
         GetDumpIntShape(input, index, NOT_NULL(&int_shapes), trans_flag);
-        DumpMemToFile(file_path, *addr, int_shapes, type, trans_flag);
+        DumpMemToFile(file_path, kt, int_shapes, type, trans_flag);
       }
     }
     if (DumpJsonParser::GetInstance().IsStatisticDump() && IsMindRTKernelByKernel()) {
@@ -360,8 +362,8 @@ void E2eDump::DumpSingleAnfNode(const AnfNodePtr &anf_node, const size_t output_
   if (!AnfAlgo::OutputAddrExist(anf_node, output_index)) {
     return;
   }
-  auto addr = AnfAlgo::GetOutputAddr(anf_node, output_index);
-  MS_EXCEPTION_IF_NULL(addr);
+  auto kt = AnfAlgo::GetOutputKernelTensor(anf_node, output_index);
+  MS_EXCEPTION_IF_NULL(kt);
   ShapeVector int_shapes;
   GetDumpIntShape(anf_node, output_index, NOT_NULL(&int_shapes), trans_flag);
   auto type = common::AnfAlgo::GetOutputInferDataType(anf_node, output_index);
@@ -395,7 +397,7 @@ void E2eDump::DumpSingleAnfNode(const AnfNodePtr &anf_node, const size_t output_
       }
     }
     if (dump_json_parser.IsTensorDump()) {
-      DumpMemToFile(file_path, *addr, int_shapes, type, trans_flag);
+      DumpMemToFile(file_path, kt, int_shapes, type, trans_flag);
     }
   }
 }
@@ -425,7 +427,6 @@ void E2eDump::DumpSingleParameterNode(const AnfNodePtr &anf_node, const std::str
     MS_LOG(DEBUG) << "Skip node: " << node_name << ". Parameter data is not available for mindRT.";
     return;
   }
-  auto addr = kt->device_address();
   uint64_t timestamp = Common::GetTimeStamp();
   uint32_t task_id = 0;
   uint32_t stream_id = 0;
@@ -454,7 +455,7 @@ void E2eDump::DumpSingleParameterNode(const AnfNodePtr &anf_node, const std::str
       (void)stat_dump.DumpTensorStatsToFile(node_name, dump_path, debugger);
     }
     if (dump_json_parser.IsTensorDump()) {
-      DumpMemToFile(file_path, *addr, int_shapes, type, trans_flag);
+      DumpMemToFile(file_path, kt, int_shapes, type, trans_flag);
     }
   }
 }

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "include/runtime/core/graph_scheduler/base/graph_scheduler.h"
+#include "runtime/core/graph_scheduler/base/graph_scheduler.h"
 #include <algorithm>
 #include <queue>
 #include <vector>
@@ -29,9 +29,9 @@
 #include "mindspore/core/mindrt/include/thread/threadpool.h"
 #include "runtime/core/graph_scheduler/base/scheduler_helper.h"
 #include "runtime/core/actors/base/memory_manager_actor.h"
-#include "include/runtime/core/actors/base/kernel_async_launch_actor.h"
-#include "include/runtime/core/actors/dynamic_shape/kernel_async_infer_actor.h"
-#include "include/runtime/core/actors/dynamic_shape/kernel_async_resize_actor.h"
+#include "runtime/core/actors/base/kernel_async_launch_actor.h"
+#include "runtime/core/actors/dynamic_shape/kernel_async_infer_actor.h"
+#include "runtime/core/actors/dynamic_shape/kernel_async_resize_actor.h"
 #include "runtime/core/actors/base/debug_actor.h"
 #include "runtime/core/actors/base/profiler_actor.h"
 #include "runtime/core/actors/base/recorder_actor.h"
@@ -40,14 +40,14 @@
 #include "runtime/core/graph_scheduler/optimizer/invalid_data_arrow_elimination.h"
 #include "runtime/core/graph_scheduler/optimizer/batch_data_arrow_fusion.h"
 #include "runtime/core/graph_scheduler/optimizer/multi_actor_fusion.h"
-#include "include/runtime/core/graph_scheduler/base/parameter_store.h"
-#include "include/runtime/core/graph_scheduler/base/graph_parameter_store.h"
+#include "runtime/core/graph_scheduler/base/parameter_store.h"
+#include "runtime/core/graph_scheduler/base/graph_parameter_store.h"
 #include "runtime/core/graph_executor/kernel_capture/graph_capture_manager.h"
 #include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "include/runtime/utils/runtime_conf/thread_bind_core.h"
 #include "include/runtime/pipeline/pipeline.h"
-#include "include/runtime/core/graph_executor/pipeline/runtime_pipeline.h"
+#include "runtime/core/graph_executor/pipeline/runtime_pipeline.h"
 #include "tools/error_handler/error_handler.h"
 #include "tools/profiler/profiler.h"
 #include "actor/actormgr.h"
@@ -1086,10 +1086,6 @@ void GraphScheduler::ProcessUceError(ActorSet *const actor_set, OpContext<Kernel
   } else if (UCEException::GetInstance().get_force_stop_flag()) {
     actor_set->is_execution_failed_ = false;
     MS_LOG(EXCEPTION) << UCEException::GetInstance().GetForceStopErrorMsg();
-  } else if (UCEException::GetInstance().is_reboot_node()) {
-    MS_LOG(WARNING) << "Try to raise arf finish !";
-    actor_set->is_execution_failed_ = false;
-    MS_LOG(EXCEPTION) << "ARF FINISH !";
   }
 }
 
@@ -3660,13 +3656,13 @@ void GraphScheduler::PersistDeviceTensorForValueNode(const AnfNodePtr &value_nod
                 << " value node:" << value_node->DebugString() << " value node addr:" << value_node.get();
   if (DeviceTensorStore::GetInstance().Fetch(front_node.get(), device_context->GetDeviceType()) == nullptr) {
     MS_LOG(INFO) << "Fetch no device tensor store by:" << front_node->fullname_with_scope()
-                 << ", type:" << device_context->GetDeviceType() << " dtype:" << device_tensor->type_id()
+                 << ", type:" << device_context->GetDeviceType() << " dtype:" << old_kernel_tensor->dtype_id()
                  << " current device address:" << device_tensor << " in value node:" << value_node->DebugString()
                  << " node addr:" << value_node.get();
 
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
-      {value_node, 0}, nullptr, device_tensor->GetSize(), device_tensor->format(), device_tensor->type_id(),
-      old_kernel_tensor->GetShapeVector(),
+      {value_node, 0}, nullptr, device_tensor->GetSize(), kernel::GetFormatFromEnumToStr(old_kernel_tensor->format()),
+      old_kernel_tensor->dtype_id(), old_kernel_tensor->GetShapeVector(),
       device::GetDeviceNameByType(device_context->device_context_key().device_type_),
       device_context->device_context_key().device_id_);
     kernel_tensor->set_stream_id(device_tensor->stream_id());
@@ -3674,8 +3670,7 @@ void GraphScheduler::PersistDeviceTensorForValueNode(const AnfNodePtr &value_nod
     MS_EXCEPTION_IF_NULL(other_type_device_tensor);
     other_type_device_tensor->SetNodeIndex(value_node, 0);
     other_type_device_tensor->set_from_persistent_mem(true);
-    MS_LOG(DEBUG) << "Create device tensor:" << other_type_device_tensor << ", kernel tensor: " << kernel_tensor
-                  << " type:" << other_type_device_tensor->type_id() << " node addr:" << value_node.get();
+    MS_LOG(DEBUG) << "Create kernel tensor:" << kernel_tensor->ToString() << " node addr:" << value_node.get();
     SchedulerHelper::AddDeviceTensorStore(front_node, kernel_tensor);
   }
 }
@@ -3722,14 +3717,14 @@ void GraphScheduler::PersistDeviceTensorForParameter(const AnfNodePtr &parameter
         MS_LOG(INFO) << "Fetch no device tensor store by:" << front_node->fullname_with_scope()
                      << ", type:" << device_context->GetDeviceType();
         const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
-          {parameter, 0}, nullptr, device_tensor->GetSize(), device_tensor->format(), device_tensor->type_id(),
+          {parameter, 0}, nullptr, device_tensor->GetSize(),
+          kernel::GetFormatFromEnumToStr(old_kernel_tensor->format()), old_kernel_tensor->dtype_id(),
           old_kernel_tensor->GetShapeVector(), device_name, device_id);
         kernel_tensor->set_stream_id(device_tensor->stream_id());
         const auto &other_type_device_tensor = kernel_tensor->device_address();
         other_type_device_tensor->SetNodeIndex(parameter, 0);
         other_type_device_tensor->set_from_persistent_mem(true);
-        MS_LOG(DEBUG) << "Create device tensor:" << other_type_device_tensor << ", kernel tensor: " << kernel_tensor
-                      << " type:" << other_type_device_tensor->type_id();
+        MS_LOG(DEBUG) << "Create kernel tensor:" << kernel_tensor->ToString();
         SchedulerHelper::AddDeviceTensorStore(front_node, kernel_tensor);
       }
       // If enable input optimize, the weight should push into parameter store, so return to avoid to push into
@@ -3745,8 +3740,8 @@ void GraphScheduler::PersistDeviceTensorForParameter(const AnfNodePtr &parameter
                  << ", type:" << device_context->GetDeviceType();
 
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
-      {parameter, 0}, nullptr, device_tensor->GetSize(), device_tensor->format(), device_tensor->type_id(),
-      old_kernel_tensor->GetShapeVector(), device_name, device_id);
+      {parameter, 0}, nullptr, device_tensor->GetSize(), kernel::GetFormatFromEnumToStr(old_kernel_tensor->format()),
+      old_kernel_tensor->dtype_id(), old_kernel_tensor->GetShapeVector(), device_name, device_id);
     kernel_tensor->set_stream_id(device_tensor->stream_id());
     const auto &other_type_device_tensor = kernel_tensor->device_address();
     if (front_node->isa<ValueNode>()) {
@@ -3758,8 +3753,7 @@ void GraphScheduler::PersistDeviceTensorForParameter(const AnfNodePtr &parameter
     }
     other_type_device_tensor->SetNodeIndex(parameter, 0);
     other_type_device_tensor->set_from_persistent_mem(true);
-    MS_LOG(DEBUG) << "Create device tensor:" << other_type_device_tensor << ", kernel tensor: " << kernel_tensor
-                  << " type:" << other_type_device_tensor->type_id();
+    MS_LOG(DEBUG) << "Create kernel tensor:" << kernel_tensor->ToString();
     SchedulerHelper::AddDeviceTensorStore(front_node, kernel_tensor);
   }
 }
@@ -3830,8 +3824,9 @@ void GraphScheduler::PersistDeviceTensorForRootGraphControlNode(const GraphCompi
     MS_EXCEPTION_IF_NULL(sub_device_tensor);
 
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
-      {backend_node, index}, nullptr, sub_device_tensor->GetSize(), sub_device_tensor->format(),
-      sub_device_tensor->type_id(), sub_kernel_tensor->GetShapeVector(),
+      {backend_node, index}, nullptr, sub_device_tensor->GetSize(),
+      kernel::GetFormatFromEnumToStr(sub_kernel_tensor->format()), sub_kernel_tensor->dtype_id(),
+      sub_kernel_tensor->GetShapeVector(),
       device::GetDeviceNameByType(device_context->device_context_key().device_type_),
       device_context->device_context_key().device_id_);
     MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);

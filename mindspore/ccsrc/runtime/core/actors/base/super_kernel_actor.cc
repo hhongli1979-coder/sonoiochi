@@ -25,9 +25,9 @@
 #include "runtime/core/actors/control_flow/condition_switch_runner.h"
 #include "runtime/core/actors/control_flow/condition_gather_runner.h"
 #include "include/runtime/pipeline/task/batch_launch_kernel_task.h"
-#include "include/runtime/core/graph_executor/pipeline/runtime_pipeline.h"
+#include "runtime/core/graph_executor/pipeline/runtime_pipeline.h"
 #include "include/runtime/utils/runtime_conf/runtime_conf.h"
-#include "include/runtime/core/graph_scheduler/base/parameter_store.h"
+#include "runtime/core/graph_scheduler/base/parameter_store.h"
 #include "runtime/core/graph_executor/kernel_capture/graph_capture_manager.h"
 #include "async/async.h"
 #include "utils/llm_manager.h"
@@ -1347,6 +1347,11 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<KernelTensor> *const con
   if (ActorDispatcher::enable_parallel_dispatch_kernel_for_cur_actor_set()) {
     ParallelDispatchKernels(context);
   } else {
+    if (!GraphCaptureManager::GetInstance().IsInit() && GraphCaptureManager::GetInstance().GetEnableGraphCapture()) {
+      MS_INTERNAL_EXCEPTION(RuntimeError)
+        << "It seems that you did not set up the ACL graph before the first step. You need to "
+           "adjust the timing of enabling the ACL graph at the first step.";
+    }
     bool need_capture_graph = enable_capture_graph_ && !GraphCaptureManager::GetInstance().HasCapturedGraph() &&
                               ActorDispatcher::enable_static_shape() &&
                               !GraphCaptureManager::GetInstance().IsExceedMaxCaptureCount();

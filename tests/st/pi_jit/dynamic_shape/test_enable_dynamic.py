@@ -20,7 +20,7 @@ import threading
 import numpy as np
 import mindspore as ms
 from tests.mark_utils import arg_mark
-from tests.st.pi_jit.share.utils import assert_graph_compile_status
+from tests.st.pi_jit.share.utils import assert_graph_compile_status, match_array
 
 
 def count_file_key(file, key):

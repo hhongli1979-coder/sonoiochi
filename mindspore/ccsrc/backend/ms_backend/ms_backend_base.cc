@@ -51,12 +51,12 @@
 #include "mindspore/ops/op_def/sparse_tensor_ops.h"
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "backend/common/device_address_utils.h"
-#include "include/runtime/core/graph_executor/pre_launch/pre_launch_comm.h"
+#include "runtime/core/graph_executor/pre_launch/pre_launch_comm.h"
 #include "include/runtime/hardware_abstract/stream/multi_stream_controller.h"
 #include "runtime/hardware_abstract/utils.h"
 #include "runtime/core/graph_scheduler/base/graph_compiler.h"
-#include "include/runtime/core/graph_scheduler/base/graph_scheduler.h"
-#include "include/runtime/core/graph_scheduler/base/parameter_store.h"
+#include "runtime/core/graph_scheduler/base/graph_scheduler.h"
+#include "runtime/core/graph_scheduler/base/parameter_store.h"
 #include "runtime/core/graph_scheduler/base/graph_adapter.h"
 #include "include/runtime/pipeline/pipeline.h"
 #include "pybind_api/gil_scoped_long_running.h"
@@ -1444,7 +1444,7 @@ void MSBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_tensor
   }
 
   auto tensor_type_id = output_tensor->data_type();
-  auto device_tensor = std::dynamic_pointer_cast<device::DeviceAddress>(output_tensor->device_address());
+  auto device_tensor = output_tensor->device_address();
   MS_EXCEPTION_IF_NULL(device_tensor);
   auto tensor_device_ptr = device_tensor->GetMutablePtr();
   auto tensor_device_size = device_tensor->GetSize();

@@ -21,10 +21,12 @@ import dis
 import mindspore
 import types
 import numpy
+import numpy as np
 from tests.mark_utils import arg_mark
 from tests.st.pi_jit.share.utils import match_array, match_value, assert_executed_by_graph_mode
 from tests.st.pi_jit.share.utils import pi_jit_with_config
 from tests.st.pi_jit.conftest import run_in_subprocess
+from tests.st.pi_jit.share.grad import compute_grad_of_net_inputs
 
 jit_cfg = {"compile_with_try":False}
 

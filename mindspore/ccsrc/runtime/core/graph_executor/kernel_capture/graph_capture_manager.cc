@@ -18,7 +18,7 @@
 #include <string>
 #include <algorithm>
 #include "include/runtime/utils/runtime_conf/runtime_conf.h"
-#include "include/runtime/core/graph_scheduler/base/parameter_store.h"
+#include "runtime/core/graph_scheduler/base/parameter_store.h"
 #include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "utils/llm_manager.h"
 
@@ -91,6 +91,7 @@ bool GraphCaptureManager::FindSupportCaptureKernelPositions(const std::vector<Ke
   if (!capture_kernel_range_positions_.empty()) {
     MS_LOG(EXCEPTION) << "GraphCaptureManager has already initialized.";
   }
+  init_ = true;
   size_t start = 0;
   size_t end = 0;
   bool find_kernel_can_capture = false;
@@ -338,7 +339,7 @@ void GraphCaptureManager::FetchAllInputsBeforeCaptureGraph(
       auto &real_input_info = real_input_data_infos[kernel_input_index];
       if ((device_tensor->GetDeviceType() != cur_device_context->GetDeviceType()) ||
           !AnfAlgo::IsEquivalentFormat(kernel_tensor->format(), real_input_info->format_) ||
-          device_tensor->type_id() != real_input_info->type_id_) {
+          kernel_tensor->dtype_id() != real_input_info->type_id_) {
         MS_EXCEPTION(RuntimeError) << "Does not support heterogeneous scenarios";
       }
       // deal weight/KV Cache
@@ -547,7 +548,7 @@ void GraphCaptureManager::UpdateFixAddressBeforeReplayGraph(
       << " super kernel actor context:" << cur_device_context->device_context_key().ToString();
     if ((device_tensor->GetDeviceType() != cur_device_context->GetDeviceType()) ||
         !AnfAlgo::IsEquivalentFormat(kernel_tensor->format(), real_input_info->format_) ||
-        device_tensor->type_id() != real_input_info->type_id_) {
+        kernel_tensor->dtype_id() != real_input_info->type_id_) {
       MS_EXCEPTION(RuntimeError) << "Does not support heterogeneous scenarios";
     }
     if (!AsyncCopy(fix_kernel_tensor.get(), kernel_tensor.get(), 0)) {

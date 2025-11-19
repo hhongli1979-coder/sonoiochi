@@ -12,25 +12,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Tests for UpsampleBicubic2D and its grad under dynamic shape cases."""
 
-import pytest
 import numpy as np
 from tests.st.utils import test_utils
 from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.mark_utils import arg_mark
 import mindspore as ms
 from mindspore import Tensor
-from mindspore import context, ops
+from mindspore import ops
 from mindspore.device_context.cpu.op_tuning import threads_num
-
-
-def set_mode(mode):
-    if mode == "GRAPH_MODE_O0":
-        context.set_context(mode=context.GRAPH_MODE, jit_config={"jit_level": "O0"})
-    elif mode == "GRAPH_MODE":
-        context.set_context(mode=context.GRAPH_MODE, jit_config={"jit_level": "O2"})
-    else:
-        context.set_context(mode=context.PYNATIVE_MODE)
 
 
 @test_utils.run_with_cell
