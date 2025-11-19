@@ -174,7 +174,7 @@ def set_parameter(config):
 
 
 @pytest.mark.skip(reason="to be adjust case")
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_network_dataset_with_multiprocessing_without_fd_leak():
     """
     Feature: Network with dataset which use multiprocessing to process data
@@ -209,7 +209,7 @@ def test_network_dataset_with_multiprocessing_without_fd_leak():
 
 
 @pytest.mark.skip(reason="to be adjust case")
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_only_dataset_with_multiprocessing_without_fd_leak():
     """
     Feature: Only create dataset with iterator
@@ -237,7 +237,7 @@ def test_only_dataset_with_multiprocessing_without_fd_leak():
             assert init_lsof == lsof
 
 
-@arg_mark(plat_marks=['cpu_windows'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_windows'], level_mark='level1', card_mark='onecard')
 def test_generator_dataset_with_multiprocessing_on_windows():
     """
     Feature: GeneratorDataset

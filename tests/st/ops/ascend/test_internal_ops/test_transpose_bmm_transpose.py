@@ -117,7 +117,7 @@ def trans_bmm_trans_net(b0, b1, m, k, n, mstype=ms.float16, is_dyn=False):
     res = custom_compare(expect, output_np, mstype)
     assert res, "TransposeBatchMatmulTranspose compare fail."
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('b0', [1, 2])
 @pytest.mark.parametrize('b1', [1, 4])
 @pytest.mark.parametrize('mstype', [ms.float16, ms.bfloat16])
@@ -130,7 +130,7 @@ def test_transpose_batch_matmul_transpose_with_b0_b1(b0, b1, mstype):
     trans_bmm_trans_net(b0, b1, 64, 128, 256, mstype)
     trans_bmm_trans_net(b0, b1, 510, 510, 510, mstype)
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('b1', [2, 3])
 @pytest.mark.parametrize('mstype', [ms.float16, ms.bfloat16])
 def test_transpose_batch_matmul_transpose_with_b1(b1, mstype):
@@ -177,7 +177,7 @@ def mint_trans_bmm_trans_net(b0, b1, m, k, n, transpose_b=False):
     res = custom_compare(output.astype(ms.float32).asnumpy(), expect.astype(np.float32), ms.float16)
     assert res, "TransposeBatchMatmulTranspose (mint) compare fail."
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard')
 def test_transpose_batch_matmul_transpose_mint():
     """
     Feature: test mint transpose + matmul fusion into TransposeBatchMatmulTranspose

@@ -53,8 +53,7 @@ class VarPyBoostNet(nn.Cell):
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend',
                       'platform_ascend910b'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_deprecated_tensor_var(mode):
     """
@@ -106,8 +105,7 @@ def test_deprecated_tensor_var(mode):
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='unessential')
+          card_mark='onecard')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_tensor_var(mode):
     """
@@ -137,8 +135,7 @@ def test_tensor_var(mode):
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='unessential')
+          card_mark='onecard')
 def test_tensor_var_dynamic():
     """
     Feature: test tensor.var

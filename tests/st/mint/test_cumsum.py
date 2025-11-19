@@ -45,7 +45,7 @@ def cumsum_backward_func(x, dim):
     return cumsum_bwd_func(x, dim)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_cumsum_normal(mode):
     """
@@ -70,7 +70,7 @@ def test_cumsum_normal(mode):
     np.testing.assert_allclose(output1.asnumpy(), expect1, rtol=1e-4)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_cumsum_bfloat16(mode):
     """
@@ -89,7 +89,7 @@ def test_cumsum_bfloat16(mode):
     np.testing.assert_allclose(output.float().asnumpy(), expect, rtol=5e-3, atol=5e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_cumsum_dynamic_shape():
     """
     Feature: Test dynamic shape.

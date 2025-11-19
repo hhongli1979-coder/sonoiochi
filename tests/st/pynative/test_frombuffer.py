@@ -253,8 +253,7 @@ class TestBufferProtocol:
 
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def run_all_tests():
     """
     Run all frombuffer tests

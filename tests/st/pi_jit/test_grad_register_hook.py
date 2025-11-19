@@ -62,7 +62,7 @@ def check_func_compile_state(func):
     assert jcr['break_count_'] == 0
     assert jcr['stat'] == 'GRAPH_CALLABLE'
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('func', [run_grad_net])
 @pytest.mark.parametrize('net', [GradNet(False, False)])
 @pytest.mark.parametrize('x', [Tensor([[1., 2.], [3., 4.]], mstype.float32)])
@@ -85,7 +85,7 @@ def test_run_grad_first_input(func, net, x, y, x_hook, y_hook):
     res = func(net, x, y)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('func', [run_grad_net])
 @pytest.mark.parametrize('net', [GradNet(False, False)])
 @pytest.mark.parametrize('x', [Tensor([[1., 2.], [3., 4.]], mstype.float32)])
@@ -109,7 +109,7 @@ def test_run_grad_first_input_multi_hook(func, net, x, y, x_hook, y_hook):
     res = func(net, x, y)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('func', [run_grad_net])
 @pytest.mark.parametrize('net', [GradNet(True, False)])
 @pytest.mark.parametrize('x', [Tensor([[1., 2.], [3., 4.]], mstype.float32)])
@@ -132,7 +132,7 @@ def test_run_grad_all_inputs(func, net, x, y, x_hook, y_hook):
     res = func(net, x, y)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('func', [run_grad_net])
 @pytest.mark.parametrize('net', [GradNet(False, True)])
 @pytest.mark.parametrize('x', [Tensor([[1., 2.], [3., 4.]], mstype.float32)])
@@ -155,7 +155,7 @@ def test_run_grad_only_weights(func, net, x, y, x_hook, y_hook):
     res = func(net, x, y)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('func', [run_grad_net])
 @pytest.mark.parametrize('net', [GradNet(True, True)])
 @pytest.mark.parametrize('x', [Tensor([[1., 2.], [3., 4.]], mstype.float32)])
@@ -178,7 +178,7 @@ def test_run_grad_inputs_and_weights(func, net, x, y, x_hook, y_hook):
     res = func(net, x, y)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('func', [run_multi_grad_net])
 @pytest.mark.parametrize('net', [GradNet(True, True)])
 @pytest.mark.parametrize('x', [Tensor([[1., 2.], [3., 4.]], mstype.float32)])
@@ -203,7 +203,7 @@ def test_run_multi_grad_inputs_and_weights(func, net, x, y, x_hook, y_hook):
 
 
 @pytest.mark.skip(reason='fix it later')
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('func', [run_grad_net])
 @pytest.mark.parametrize('net', [GradNet(False, False)])
 @pytest.mark.parametrize('x', [Tensor([[1., 2.], [3., 4.]], mstype.float32)])

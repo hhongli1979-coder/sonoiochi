@@ -87,7 +87,7 @@ def run_compile_cache_mp(file_name, cache_path, log_file_name_first, log_file_na
     shutil.rmtree(temp_dir)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='allcards', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='allcards')
 def test_compile_cache_pipeline_parallel_and_recompute():
     """
     Feature: Compile cache.

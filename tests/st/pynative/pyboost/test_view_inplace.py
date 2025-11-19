@@ -191,8 +191,7 @@ class TestViewInplace:
 
 @arg_mark(plat_marks=['platform_ascend'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_view_inplace():
     """
     Feature: test pyboost view and inplace

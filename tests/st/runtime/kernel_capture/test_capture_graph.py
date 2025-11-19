@@ -39,12 +39,9 @@ g_block_num = 20
 steps = 20
 input_len = 10
 
-@arg_mark(
-    plat_marks=['platform_ascend910b'],
+@arg_mark(plat_marks=['platform_ascend910b'],
     level_mark='level0',
-    card_mark='onecard',
-    essential_mark='essential'
-)
+    card_mark='onecard')
 def test_dynamic_shape_for_capture_graph():
     """
     Feature: graph mode support capture graph
@@ -72,12 +69,9 @@ def test_dynamic_shape_for_capture_graph():
             assert np.allclose(output_np, expected), \
                 f"Output {output_np} does not match expected {expected} at step {i}"
 
-@arg_mark(
-    plat_marks=['platform_ascend910b'],
+@arg_mark(plat_marks=['platform_ascend910b'],
     level_mark='level0',
-    card_mark='onecard',
-    essential_mark='essential'
-)
+    card_mark='onecard')
 def test_dynamic_shape_with_view_ops_for_capture_graph():
     """
     Feature: graph mode support capture graph
@@ -113,12 +107,9 @@ def test_dynamic_shape_with_view_ops_for_capture_graph():
 
     return results
 
-@arg_mark(
-    plat_marks=['platform_ascend910b'],
+@arg_mark(plat_marks=['platform_ascend910b'],
     level_mark='level0',
-    card_mark='onecard',
-    essential_mark='essential'
-)
+    card_mark='onecard')
 def test_kv_cache_for_capture_graph():
     """
     Feature: graph mode support capture graph
@@ -170,12 +161,9 @@ def test_kv_cache_for_capture_graph():
     assert np.allclose(output, expected, rtol=0, atol=0.001), f"Result wrong, real: {output}, expected: {expected}"
 
 
-@arg_mark(
-    plat_marks=['platform_ascend910b'],
+@arg_mark(plat_marks=['platform_ascend910b'],
     level_mark='level0',
-    card_mark='onecard',
-    essential_mark='essential'
-)
+    card_mark='onecard')
 def test_multi_graph_cache_for_capture_graph():
     """
     Feature: capture graph support multi graph cache
@@ -213,12 +201,9 @@ def test_multi_graph_cache_for_capture_graph():
             os.remove(log_file)
 
 
-@arg_mark(
-    plat_marks=['platform_ascend910b'],
+@arg_mark(plat_marks=['platform_ascend910b'],
     level_mark='level0',
-    card_mark='onecard',
-    essential_mark='essential'
-)
+    card_mark='onecard')
 def test_multi_graph_cache_with_num_limit_for_capture_graph():
     """
     Feature: capture graph add env to control max capture limit
@@ -258,12 +243,9 @@ def test_multi_graph_cache_with_num_limit_for_capture_graph():
             os.remove(log_file)
 
 
-@arg_mark(
-    plat_marks=['platform_ascend910b'],
+@arg_mark(plat_marks=['platform_ascend910b'],
     level_mark='level0',
-    card_mark='onecard',
-    essential_mark='essential'
-)
+    card_mark='onecard')
 def test_weight_change():
     """
     Feature: test weight change
@@ -291,12 +273,9 @@ def test_weight_change():
             os.remove(log_file)
 
 
-@arg_mark(
-    plat_marks=['platform_ascend910b'],
+@arg_mark(plat_marks=['platform_ascend910b'],
     level_mark='level0',
-    card_mark='onecard',
-    essential_mark='essential'
-)
+    card_mark='onecard')
 def test_aclgraph_dyn_input_off():
     """
     Feature: Disable aclgraph in dynamic KV cache scenario
@@ -324,12 +303,9 @@ def test_aclgraph_dyn_input_off():
                 f"Output {output_np} does not match expected {expected} at step {i}"
 
 
-@arg_mark(
-    plat_marks=['platform_ascend910b'],
+@arg_mark(plat_marks=['platform_ascend910b'],
     level_mark='level0',
-    card_mark='onecard',
-    essential_mark='essential'
-)
+    card_mark='onecard')
 def test_aclgraph_api():
     """
     Feature: Non-boolean parameter validation
@@ -340,12 +316,9 @@ def test_aclgraph_api():
         rt.set_kernel_launch_capture("True")
 
 
-@arg_mark(
-    plat_marks=['platform_ascend910b'],
+@arg_mark(plat_marks=['platform_ascend910b'],
     level_mark='level0',
-    card_mark='onecard',
-    essential_mark='essential'
-)
+    card_mark='onecard')
 def test_aclgraph_group():
     """
     Feature: Conflict between graph capture and parallel launch

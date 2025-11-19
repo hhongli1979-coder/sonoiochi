@@ -35,7 +35,7 @@ def polar_forward(input_abs, input_angle):
 def polar_backward(input_abs, input_angle):
     return ms.grad(polar_forward, grad_position=(0, 1))(input_abs, input_angle)
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize("context_mode", [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_net_2d_float32(context_mode):
     """
@@ -56,7 +56,7 @@ def test_net_2d_float32(context_mode):
     assert np.allclose(output.asnumpy(), expect)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize("context_mode", [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_net_3d_float64(context_mode):
     """
@@ -73,8 +73,7 @@ def test_net_3d_float64(context_mode):
     assert np.allclose(output.asnumpy(), expect)
 
 
-@arg_mark(plat_marks=['platform_ascend910b', 'platform_ascend'], level_mark='level1', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b', 'platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_forward_dynamic_shape():
     """
     Feature: mint.arange

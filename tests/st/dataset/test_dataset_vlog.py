@@ -55,7 +55,7 @@ def test_train_with_simple_dataset():
     model.train(1, dataset, dataset_sink_mode=True)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_dataset_iterator_vlog_flow():
     """
     Feature: Test vlog print in model.build process.

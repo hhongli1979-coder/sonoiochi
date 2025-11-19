@@ -44,8 +44,7 @@ def set_mode(mode):
 
 @arg_mark(plat_marks=['platform_ascend'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE, ms.GRAPH_MODE])
 def test_index_add_std(mode):
     """
@@ -75,8 +74,7 @@ def test_index_add_std(mode):
 
 @arg_mark(plat_marks=['platform_ascend'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='unessential')
+          card_mark='onecard')
 def test_index_add_dynamic_shape():
     """
     Feature: dynamic shape forward, backward features.

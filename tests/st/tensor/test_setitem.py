@@ -55,8 +55,7 @@ class NetPytorch1(nn_pt.Module):
 
 @arg_mark(plat_marks=['platform_ascend910b'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE, ms.GRAPH_MODE])
 def test_tensor_fancy_index_set_item_032(mode):
     """
@@ -132,12 +131,9 @@ def previous_setitem_check_indexing(x, index, value, np_expected, capture_mode=N
                                                           f"expected:{np_expected} {np_expected.shape}, " \
                                                           f"ms_output:{ms_output} {ms_output.shape}"
 
-@arg_mark(
-    plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'],
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'],
     level_mark='level0',
-    card_mark='onecard',
-    essential_mark='essential'
-)
+    card_mark='onecard')
 @pytest.mark.parametrize('capture_mode', [None])
 def test_previous_setitem_level0(capture_mode):
     """
@@ -182,12 +178,9 @@ def test_previous_setitem_level0(capture_mode):
     np_x[index] = value
     previous_setitem_check_indexing(ms_x, index, value, np_x, capture_mode)
 
-@arg_mark(
-    plat_marks=['cpu_linux'],
+@arg_mark(plat_marks=['cpu_linux'],
     level_mark='level1',
-    card_mark='onecard',
-    essential_mark='essential'
-)
+    card_mark='onecard')
 @pytest.mark.parametrize('capture_mode', [None])
 def test_previous_setitem_level1(capture_mode):
     """
@@ -278,12 +271,9 @@ def previous_setitem_check_grad(x, index, value, np_expected, capture_mode=None)
     assert np.allclose(np_expected, ms_grad.asnumpy()), f"ms_x: {x}, index: {index}, value: {value}, " \
                                                         f"expected:{np_expected} {np_expected.shape}, " \
                                                         f"ms_grad:{ms_grad} {ms_grad.shape}"
-@arg_mark(
-    plat_marks=['cpu_linux'],
+@arg_mark(plat_marks=['cpu_linux'],
     level_mark='level0',
-    card_mark='onecard',
-    essential_mark='essential'
-)
+    card_mark='onecard')
 @pytest.mark.parametrize('capture_mode', [None])
 def test_previous_setitem_with_grad_on_cpu(capture_mode):
     """
@@ -298,12 +288,9 @@ def test_previous_setitem_with_grad_on_cpu(capture_mode):
     value = -1
     previous_setitem_check_grad(ms_x, index, value, np_expected)
 
-@arg_mark(
-    plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'],
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'],
     level_mark='level0',
-    card_mark='onecard',
-    essential_mark='essential'
-)
+    card_mark='onecard')
 @pytest.mark.parametrize('mode, capture_mode', [(ms.GRAPH_MODE, 'bytecode'),
                                                 (ms.PYNATIVE_MODE, 'ast')])
 def test_previous_setitem_exception_index_error(mode, capture_mode):
@@ -328,12 +315,9 @@ def test_previous_setitem_exception_index_error(mode, capture_mode):
             _ = func_tensor_index_with_float(ms_x)
 
 
-@arg_mark(
-    plat_marks=['cpu_windows', 'cpu_macos'],
+@arg_mark(plat_marks=['cpu_windows', 'cpu_macos'],
     level_mark='level0',
-    card_mark='onecard',
-    essential_mark='essential'
-)
+    card_mark='onecard')
 @pytest.mark.parametrize('mode, capture_mode', [(ms.GRAPH_MODE, 'bytecode'),
                                                 (ms.PYNATIVE_MODE, 'ast')])
 def test_previous_setitem_exception_index_error_without_centos(mode, capture_mode):
@@ -367,12 +351,9 @@ def test_previous_setitem_exception_index_error_without_centos(mode, capture_mod
         else:
             _ = func_tuple_index_dim_out_data_dim(ms_x)
 
-@arg_mark(
-    plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'],
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'],
     level_mark='level0',
-    card_mark='onecard',
-    essential_mark='essential'
-)
+    card_mark='onecard')
 @pytest.mark.parametrize('mode, capture_mode', [(ms.GRAPH_MODE, 'bytecode'),
                                                 (ms.PYNATIVE_MODE, 'ast')])
 def test_previous_setitem_exception_type_error(mode, capture_mode):
@@ -453,7 +434,7 @@ def setitem_check_indexing(x, index, value, np_expected, capture_mode=None):
                                                           f"ms_output:{ms_output} {ms_output.shape}"
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('capture_mode', [None, 'ast'])
 def test_setitem(capture_mode):
     """
@@ -604,7 +585,7 @@ def setitem_check_indexing_without_jit(x, index, value, np_expected, capture_mod
                                                           f"expected:{np_expected} {np_expected.shape}, " \
                                                           f"ms_output:{ms_output} {ms_output.shape}"
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('capture_mode', [None])
 def test_slice_tensor_index_setitem_without_jit(capture_mode):
     """
@@ -649,7 +630,7 @@ def setitem_check_iadd_indexing(x, index, value, np_expected, capture_mode=None)
                                                           f"expected:{np_expected} {np_expected.shape}, " \
                                                           f"ms_output:{ms_output} {ms_output.shape}"
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('capture_mode', [None, 'ast'])
 def test_setitem_with_iadd(capture_mode):
     """
@@ -762,7 +743,7 @@ def setitem_check_grad(x, index, value, np_expected, capture_mode=None):
                                                         f"ms_grad:{ms_grad} {ms_grad.shape}"
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('capture_mode', [None, 'ast', 'bytecode'])
 def test_setitem_grad(capture_mode):
     """
@@ -931,7 +912,7 @@ def setitem_check_iadd_grad(x, index, value, np_expected, capture_mode=None):
                                                         f"ms_grad:{ms_grad} {ms_grad.shape}"
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('capture_mode', [None, 'ast',
                                           pytest.param('bytecode', marks=pytest.mark.skip(reason="Unsupported now"))])
 @pytest.mark.parametrize(
@@ -1022,7 +1003,7 @@ def setitem_check_imul_grad(x, index, value, np_expected, capture_mode=None):
                                                         f"ms_grad:{ms_grad} {ms_grad.shape}"
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('capture_mode', [None, 'ast',
                                           pytest.param('bytecode', marks=pytest.mark.skip(reason="Unsupported now"))])
 def test_setitem_grad_with_imul(capture_mode):
@@ -1043,7 +1024,7 @@ def test_setitem_grad_with_imul(capture_mode):
         setitem_check_imul_grad(ms_x, index, value, np_expected, capture_mode)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('mode, capture_mode', [(ms.GRAPH_MODE, 'ast'), (ms.GRAPH_MODE, 'bytecode'),
                                                 (ms.PYNATIVE_MODE, 'ast')])
 def test_setitem_exception(mode, capture_mode):
@@ -1159,7 +1140,7 @@ def test_setitem_exception(mode, capture_mode):
     assert "For 'InplaceIndexPut', tensors used as indices must be long, int, uint8, or bool tensors" in str(exc.value)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('mode, capture_mode', [(ms.GRAPH_MODE, 'bytecode'),
                                                 (ms.PYNATIVE_MODE, 'ast')])
 def test_setitem_exception_without_jit_ast(mode, capture_mode):
@@ -1216,7 +1197,7 @@ class IndexDynamicShapeNet(nn.Cell):
         return x
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('capture_mode', ['ast', 'bytecode'])
 @pytest.mark.parametrize('x_shape', [(3, 3, None), (3, 3, 3)])
 @pytest.mark.parametrize('index_shape', [(2, None), (2, 2)])
@@ -1273,7 +1254,7 @@ class IndexDynamicRankNet(nn.Cell):
         return x
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('capture_mode', ['ast', 'bytecode'])
 def test_setitem_index_dynamic_rank_test(capture_mode):
     """
@@ -1324,7 +1305,7 @@ class IndexDynamicRank2Net(nn.Cell):
         return x
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('capture_mode', ['ast', 'bytecode'])
 def test_setitem_index_dynamic_rank_test2(capture_mode):
     """
@@ -1371,7 +1352,7 @@ class NetWithIndexAndMul(nn.Cell):
         return b
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_setitem_with_mul(mode):
     """
@@ -1389,7 +1370,7 @@ def test_setitem_with_mul(mode):
     assert np.allclose(np_expect, ms_y.asnumpy()), f"np_expect:{np_expect}, ms_y:{ms_y}"
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_setitem_graph_mode(mode):
     """
@@ -1413,8 +1394,7 @@ class NetIndexBool(nn.Cell):
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_setitem_index_bool(mode):
     """
@@ -1439,8 +1419,7 @@ class NetIndexNone(nn.Cell):
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_setitem_index_none(mode):
     """
@@ -1457,7 +1436,7 @@ def test_setitem_index_none(mode):
     assert np.allclose(x_np, x.asnumpy())
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 def test_setitem_repeatly():
     """
     Feature: tensor setitem

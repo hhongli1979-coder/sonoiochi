@@ -23,7 +23,7 @@ from tests.st.backend.ms_backend.common.backend_graph import BackendGraph
 from tests.mark_utils import arg_mark
 import pytest
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_output_view_parameter():
     """
     Feature: Support view.
@@ -46,7 +46,7 @@ def test_output_view_parameter():
     res2 = net(*input_x)
     assert np.allclose(res1[3].asnumpy(), res2[3].asnumpy())
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 def test_inplace_ops_with_view_input():
     """
     Feature: Inplace operator doesn't accept a view input
@@ -65,7 +65,7 @@ def test_inplace_ops_with_view_input():
     assert "is an inplace op and does not support view input." in str(err.value)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 def test_view_to_only_depend_shape():
     """
     Feature: view output to shape op.

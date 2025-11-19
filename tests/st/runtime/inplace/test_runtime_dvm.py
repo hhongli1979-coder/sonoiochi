@@ -63,7 +63,7 @@ def embedding_lookup_ascend():
     return net(inputs)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 def test_heter_dvm():
     """
     Feature: Runtime special output.

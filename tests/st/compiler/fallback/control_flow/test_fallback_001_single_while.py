@@ -23,8 +23,7 @@ from tests.mark_utils import arg_mark
 context.set_context(mode=context.GRAPH_MODE, jit_config={"jit_level": "O0"})
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_single_while_1():
     """
     Feature: JIT Fallback
@@ -41,8 +40,7 @@ def test_single_while_1():
     assert res == 8
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_single_while_2():
     """
     Feature: JIT Fallback
@@ -60,8 +58,7 @@ def test_single_while_2():
     assert res == 14
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_single_while_3():
     """
     Feature: JIT Fallback
@@ -80,8 +77,7 @@ def test_single_while_3():
     assert res == 7
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_single_while_two_cond_1():
     """
     Feature: JIT Fallback
@@ -101,8 +97,7 @@ def test_single_while_two_cond_1():
     assert res == 25
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_single_while_two_cond_2():
     """
     Feature: JIT Fallback
@@ -121,8 +116,7 @@ def test_single_while_two_cond_2():
     assert res == 8
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_single_while_param():
     """
     Feature: JIT Fallback
@@ -166,7 +160,7 @@ def test_single_while_numpy():
     assert (res.asnumpy() == [1, 1, 3, 4, 5]).all()
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_single_while_two_cond_3():
     """
     Feature: JIT Fallback

@@ -108,7 +108,7 @@ def grad_for_loop(x):
     return x
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_grad_for_loop():
     """
     Feature: control flow function.
@@ -121,7 +121,7 @@ def test_grad_for_loop():
     print(x)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_fori_loop():
     """
     Feature: control flow function.
@@ -134,7 +134,7 @@ def test_fori_loop():
     print(x)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_scan():
     """
     Feature: control flow function.
@@ -147,7 +147,7 @@ def test_scan():
     print(x)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_while_loop():
     """
     Feature: control flow function.
@@ -160,7 +160,7 @@ def test_while_loop():
     print(x)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_grad_while_loop():
     """
     Feature: control flow function.
@@ -187,7 +187,7 @@ def call_no_inline_fun(val):
     return val
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_no_inline_fun():
     """
     Feature: control flow function.

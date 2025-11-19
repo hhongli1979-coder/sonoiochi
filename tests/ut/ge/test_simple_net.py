@@ -15,12 +15,9 @@
 import os
 import pytest
 from tests.st.utils import test_utils
+from tests.mark_utils import arg_mark
 
-
-@pytest.mark.level0
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend_training", "platform_x86_ascend_training"], card_mark="onecard", level_mark="level0")
 @test_utils.run_test_with_On
 def test_simple_net():
     """

@@ -31,8 +31,7 @@ class Net(nn.Cell):
 
 @arg_mark(plat_marks=['platform_gpu', 'cpu_linux'],
           level_mark='level2',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_make_tuple():
     """
     Feature: Unify the dynamic mode and the static mode.

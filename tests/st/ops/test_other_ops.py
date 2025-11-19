@@ -26,8 +26,7 @@ from tests.st.ops.share._op_info.op_database import get_op_info, other_op_db
                       'platform_gpu',
                       'cpu_linux', 'cpu_windows', 'cpu_macos'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize("mode", ['pynative', 'kbk'])
 @pytest.mark.parametrize("op_info", other_op_db)
 def test_other_ops_reference_forward(mode, op_info):
@@ -47,8 +46,7 @@ def test_other_ops_reference_forward(mode, op_info):
                       'platform_gpu',
                       'cpu_linux', 'cpu_windows', 'cpu_macos'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize("mode", ['pynative', 'kbk'])
 @pytest.mark.parametrize("op_info", other_op_db)
 def test_other_ops_reference_backward(mode, op_info):
@@ -68,8 +66,7 @@ def test_other_ops_reference_backward(mode, op_info):
                       'platform_gpu',
                       'cpu_linux', 'cpu_windows', 'cpu_macos'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize("mode", ['kbk'])
 @pytest.mark.parametrize("op_info", other_op_db)
 def test_other_ops_dynamic_forward(mode, op_info):
@@ -90,8 +87,7 @@ def test_other_ops_dynamic_forward(mode, op_info):
                       'platform_gpu',
                       'cpu_linux', 'cpu_windows', 'cpu_macos'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize("mode", ['kbk'])
 @pytest.mark.parametrize("op_info", other_op_db)
 def test_other_ops_dynamic_backward(mode, op_info):

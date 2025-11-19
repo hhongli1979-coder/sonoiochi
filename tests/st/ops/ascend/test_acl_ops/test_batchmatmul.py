@@ -36,7 +36,7 @@ class Net(Cell):
         return x
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_batchmatmul_acl_dynamic_shape():
     """
     Feature: Test acl call with pynative mode and dynamic shape.

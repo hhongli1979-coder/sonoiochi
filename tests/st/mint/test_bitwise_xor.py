@@ -18,7 +18,7 @@ import mindspore as ms
 from mindspore import ops, mint, Tensor, jit, context
 from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.st.utils import test_utils
-
+from tests.mark_utils import arg_mark
 
 def generate_random_input(shape, dtype):
     x = np.random.randn(*shape).astype(dtype)
@@ -36,11 +36,7 @@ def bitwise_xor_forward_func(x, y):
 def bitwise_xor_backward_func(x, y):
     return ops.grad(bitwise_xor_forward_func, 0)(x, y)
 
-
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
+@arg_mark(plat_marks=["platform_x86_ascend_training", "platform_arm_ascend_training"], card_mark="onecard", level_mark="level1")
 @pytest.mark.parametrize("mode", ['pynative', 'KBK'])
 def test_bitwise_xor_forward_backward(mode):
     """
@@ -88,11 +84,7 @@ def test_bitwise_xor_forward_backward(mode):
     assert np.allclose(grad.asnumpy(), expect)
     assert np.allclose(grad2.asnumpy(), expect)
 
-
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
+@arg_mark(plat_marks=["platform_x86_ascend_training", "platform_arm_ascend_training"], card_mark="onecard", level_mark="level1")
 def test_bitwise_xor_dynamic_shape_scalar():
     """
     Feature: Test bitwise_xor op.
@@ -107,11 +99,7 @@ def test_bitwise_xor_dynamic_shape_scalar():
     y2 = 3
     TEST_OP(bitwise_xor_forward_func, [[x, y], [x2, y2]], disable_mode=['GRAPH_MODE_GE'])
 
-
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
+@arg_mark(plat_marks=["platform_x86_ascend_training", "platform_arm_ascend_training"], card_mark="onecard", level_mark="level1")
 def test_bitwise_xor_dynamic_shape_tensor():
     """
     Feature: Test bitwise_xor op.

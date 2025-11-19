@@ -32,7 +32,7 @@ context.set_context(mode=context.PYNATIVE_MODE)
 jit_cfg = {'compile_with_try': False}
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_create_empty_dict():
     """
     Feature: builtin dict.
@@ -54,7 +54,7 @@ def test_create_empty_dict():
     assert_no_graph_break(compiled_fn)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_create_dict_from_list():
     """
     Feature: builtin dict.
@@ -76,7 +76,7 @@ def test_create_dict_from_list():
     assert_executed_by_graph_mode(compiled_fn)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_create_dict_from_tuple():
     """
     Feature: builtin dict.
@@ -98,7 +98,7 @@ def test_create_dict_from_tuple():
     assert_executed_by_graph_mode(compiled_fn)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 @pytest.mark.skip(reason="Need Fixed")
 def test_create_dict_from_duplicate_keys():
     """
@@ -128,7 +128,7 @@ def test_create_dict_from_duplicate_keys():
     assert_executed_by_graph_mode(compiled_fn)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_create_dict_from_dict():
     """
     Feature: builtin dict.
@@ -150,7 +150,7 @@ def test_create_dict_from_dict():
     assert_executed_by_graph_mode(compiled_fn)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_create_dict_from_zip():
     """
     Feature: builtin dict.
@@ -173,7 +173,7 @@ def test_create_dict_from_zip():
     assert_has_graph_break(compiled_fn, break_count=1)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_create_dict_from_kwargs():
     """
     Feature: builtin dict.
@@ -195,7 +195,7 @@ def test_create_dict_from_kwargs():
     assert_has_graph_break(compiled_fn, break_count=1)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_dict_getitem_by_user_defined_class_object():
     """
     Feature: dict getitem.

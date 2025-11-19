@@ -31,7 +31,7 @@ PWD = os.path.dirname(__file__)
 TEST_DATA_DATASET_FUNC = PWD + "/data"
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 def test_dvpp_horizontal_flip_operation_01():
     """
     Feature: HorizontalFlip operation on device
@@ -103,7 +103,7 @@ def test_dvpp_horizontal_flip_operation_01():
     assert out.shape == (20, 30)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 def test_dvpp_horizontal_flip_operation_02():
     """
     Feature: HorizontalFlip operation on device
@@ -142,7 +142,7 @@ def test_dvpp_horizontal_flip_operation_02():
     assert (out_4_np == out_4_mindspore).all()
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 def test_dvpp_horizontal_flip_exception_01():
     """
     Feature: HorizontalFlip operation on device
@@ -226,7 +226,7 @@ def test_dvpp_horizontal_flip_exception_01():
         v_trans.HorizontalFlip(test='test').device(device_target="Ascend")
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 def test_dvpp_horizontal_flip_exception_02():
     """
     Feature: HorizontalFlip operation on device

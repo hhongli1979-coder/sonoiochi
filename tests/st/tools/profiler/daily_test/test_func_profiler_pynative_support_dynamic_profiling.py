@@ -22,7 +22,7 @@ from tests.mark_utils import arg_mark
 from tests.st.tools.profiler.daily_test.profiler_check import MSProfilerChecker
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard')
 def test_func_profiler_dynamic_profiler_monitor_start_1_19_change_1_19():
     """
     Feature: Profiler Dynamic Steps

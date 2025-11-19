@@ -360,7 +360,7 @@ class PagedAttentionTest(PagedAttentionBase):
             writer.writerow(running_data)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('ctx_mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_paged_attention_bnsd(ctx_mode):
     """
@@ -399,7 +399,7 @@ def test_paged_attention_bnsd(ctx_mode):
     PagedAttentionTest(i_test_dict)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('ctx_mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_paged_attention_fd_long(ctx_mode):
     """
@@ -430,7 +430,7 @@ def test_paged_attention_fd_long(ctx_mode):
     PagedAttentionTest(i_test)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('ctx_mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_paged_attention_quant0(ctx_mode):
     """
@@ -462,7 +462,7 @@ def test_paged_attention_quant0(ctx_mode):
     PagedAttentionTest(i_test)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('ctx_mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_paged_attention_quant1(ctx_mode):
     """
@@ -494,7 +494,7 @@ def test_paged_attention_quant1(ctx_mode):
     PagedAttentionTest(i_test)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('ctx_mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_paged_attention_quant_pertoken(ctx_mode):
     """
@@ -526,7 +526,7 @@ def test_paged_attention_quant_pertoken(ctx_mode):
     PagedAttentionTest(i_test)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('ctx_mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_paged_attention_lookahead0(ctx_mode):
     """
@@ -557,7 +557,7 @@ def test_paged_attention_lookahead0(ctx_mode):
     PagedAttentionTest(i_test)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('ctx_mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_paged_attention_lookahead1(ctx_mode):
     """
@@ -597,7 +597,7 @@ def test_paged_attention_lookahead1(ctx_mode):
     PagedAttentionTest(i_test_dict)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('ctx_mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_paged_attention_fake_lookahead(ctx_mode):
     """
@@ -628,7 +628,7 @@ def test_paged_attention_fake_lookahead(ctx_mode):
     PagedAttentionTest(i_test)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('ctx_mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_paged_attention_large_gsq(ctx_mode):
     """
@@ -659,7 +659,7 @@ def test_paged_attention_large_gsq(ctx_mode):
     PagedAttentionTest(i_test)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('ctx_mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 @pytest.mark.parametrize('quant_method',
                          [QuantMethod.FP16_VEC, QuantMethod.INT_CUBE])
@@ -692,7 +692,7 @@ def test_paged_attention_quant_pertoken_bsh(quant_method, ctx_mode):
     PagedAttentionTest(i_test)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('ctx_mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 @pytest.mark.parametrize('quant_method',
                          [QuantMethod.FP16_VEC, QuantMethod.INT_CUBE])
@@ -725,7 +725,7 @@ def test_paged_attention_quant_pertoken_bnsd(quant_method, ctx_mode):
     PagedAttentionTest(i_test)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('ctx_mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 @pytest.mark.parametrize('quant_method',
                          [QuantMethod.FP16_VEC, QuantMethod.INT_CUBE])
@@ -760,7 +760,7 @@ def test_paged_attention_quant_pertoken_with_anti_shape(quant_method, ctx_mode):
     PagedAttentionTest(i_test)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('ctx_mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 @pytest.mark.parametrize('quant_method',
                          [QuantMethod.FP16_VEC, QuantMethod.INT_CUBE])
@@ -793,7 +793,7 @@ def test_paged_attention_large_gsq_pertoken(quant_method, ctx_mode):
     PagedAttentionTest(i_test)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('ctx_mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_paged_attention_quant_no_quant_pangu38b(ctx_mode):
     """
@@ -823,7 +823,7 @@ def test_paged_attention_quant_no_quant_pangu38b(ctx_mode):
     PagedAttentionTest(i_test)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('ctx_mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 @pytest.mark.parametrize('quant_method',
                          [QuantMethod.FP16_VEC, QuantMethod.INT_CUBE])
@@ -856,7 +856,7 @@ def test_paged_attention_quant_pertoken_pangu38b(quant_method, ctx_mode):
     PagedAttentionTest(i_test)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('ctx_mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_paged_attention_quant_no_quant_jiutian(ctx_mode):
     """
@@ -886,7 +886,7 @@ def test_paged_attention_quant_no_quant_jiutian(ctx_mode):
     PagedAttentionTest(i_test)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('ctx_mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 @pytest.mark.parametrize('quant_method',
                          [QuantMethod.FP16_VEC, QuantMethod.INT_CUBE])
@@ -919,7 +919,7 @@ def test_paged_attention_quant_pertoken_jiutian(quant_method, ctx_mode):
     PagedAttentionTest(i_test)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('ctx_mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_paged_attention_quant_pertoken_antiquant_scale_int64_to_fp32(ctx_mode):
     """
@@ -951,7 +951,7 @@ def test_paged_attention_quant_pertoken_antiquant_scale_int64_to_fp32(ctx_mode):
     PagedAttentionTest(i_test)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('ctx_mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_paged_attention_quant_pertoken_antiquant_scale_int64_to_fp32_small(ctx_mode):
     """
@@ -984,8 +984,7 @@ def test_paged_attention_quant_pertoken_antiquant_scale_int64_to_fp32_small(ctx_
 
 
 @pytest.mark.skip
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], card_mark="onecard", level_mark="level0")
 def test_paged_attention_alibi_bsh_256():
     """
     Feature: test PagedAttention op in kbk enabling infer_boost
@@ -1014,8 +1013,7 @@ def test_paged_attention_alibi_bsh_256():
 
 
 @pytest.mark.skip
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], card_mark="onecard", level_mark="level0")
 def test_paged_attention_alibi_rand1():
     """
     Feature: test PagedAttention op in kbk enabling infer_boost
@@ -1044,8 +1042,7 @@ def test_paged_attention_alibi_rand1():
 
 
 @pytest.mark.skip
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], card_mark="onecard", level_mark="level0")
 def test_paged_attention_alibi_fd_bsh_64():
     """
     Feature: test PagedAttention op in kbk enabling infer_boost
@@ -1073,7 +1070,7 @@ def test_paged_attention_alibi_fd_bsh_64():
     PagedAttentionTest(i_test)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('dtype', ["float16", "float32"])
 @pytest.mark.parametrize('mask_mode', ["MASK_DEFAULT", "TRAPEZOIDAL"])
 @pytest.mark.parametrize('ctx_mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
@@ -1105,7 +1102,7 @@ def test_paged_attention_trapezoidal(dtype, mask_mode, ctx_mode):
     PagedAttentionTest(i_test)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('blk_sz', [16, 128])
 @pytest.mark.parametrize('dtype', ["float16", "float32"])
 @pytest.mark.parametrize('ctx_mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])

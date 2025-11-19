@@ -44,7 +44,7 @@ def linalg_matrix_norm_forward_dyn(x):
     return mint.linalg.matrix_norm(x)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('p', ['fro', 'nuc', np.inf])
 @pytest.mark.parametrize('dim', [(0, 2), (1, 2)])
 @pytest.mark.parametrize('keepdim', [True, False])
@@ -67,7 +67,7 @@ def test_linalg_matrix_norm(mode, p, dim, keepdim):
     assert np.allclose(grad_output.asnumpy(), expect_grad_output.asnumpy())
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_linalg_matrix_norm_dyn():
     """
     Feature: pyboost function.

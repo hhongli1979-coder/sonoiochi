@@ -21,8 +21,7 @@ from tests.mark_utils import arg_mark
 context.set_context(mode=context.GRAPH_MODE, jit_config={"jit_level": "O0"})
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_while_after_if_in_for_tensor():
     """
     Feature: JIT Fallback
@@ -50,8 +49,7 @@ def test_while_after_if_in_for_tensor():
     assert res == 73
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_while_after_if_in_for_tensor_2():
     """
     Feature: JIT Fallback
@@ -79,8 +77,7 @@ def test_while_after_if_in_for_tensor_2():
 
 
 @pytest.mark.skip(reason='Need to be fixed')
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_while_after_if_in_for_numpy_2():
     """
     Feature: JIT Fallback
