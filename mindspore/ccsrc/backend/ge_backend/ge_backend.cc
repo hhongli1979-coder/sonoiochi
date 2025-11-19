@@ -493,7 +493,7 @@ void GEBackend::Init() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   const auto &soc_version = ms_context->ascend_soc_version();
-  if (soc_version == "ascend910b" || soc_version == "ascend910_93") {
+  if (soc_version == "A2G" || soc_version == "ascend910_93") {
     bool is_sat = (common::GetEnv("MS_ASCEND_CHECK_OVERFLOW_MODE") == "SATURATION_MODE");
     auto mode = (is_sat) ? aclrtFloatOverflowMode::ACL_RT_OVERFLOW_MODE_SATURATION
                          : aclrtFloatOverflowMode::ACL_RT_OVERFLOW_MODE_INFNAN;

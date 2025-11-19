@@ -246,7 +246,7 @@ Status MapOp::InitResource(const std::vector<std::vector<std::shared_ptr<TensorO
   }
 
   if (dvpp_flag) {
-    MS_LOG(INFO) << "Init resource for Ascend910B.";
+    MS_LOG(INFO) << "Init resource for A2G.";
     {
       std::unique_lock<std::mutex> lock(device_context_mutex_);
       auto ms_context = MsContext::GetInstance();
@@ -271,14 +271,14 @@ Status MapOp::InitResource(const std::vector<std::vector<std::shared_ptr<TensorO
       }
       if (soc_version.find("Ascend910B") == std::string::npos &&
           soc_version.find("Ascend910_93") == std::string::npos) {
-        std::string err_msg = "The SoC: " + soc_version + " is not Ascend910B / Ascend910_93";
+        std::string err_msg = "The SoC: " + soc_version + " is not A2G / Ascend910_93";
         RETURN_STATUS_UNEXPECTED(err_msg);
       }
     }
 
     try {
       if ((*device_context)->device_res_manager_->CreateStream(stream_id) != true) {
-        RETURN_STATUS_UNEXPECTED("Create new stream failed on Ascend910B platform.");
+        RETURN_STATUS_UNEXPECTED("Create new stream failed on A2G platform.");
       }
       MS_LOG(INFO) << "Create new stream id: " << std::to_string(*stream_id);
     } catch (const std::exception &e) {

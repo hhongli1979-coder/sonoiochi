@@ -76,7 +76,7 @@ bool IsBpropNode(const AnfNodePtr &node) {
 namespace {
 bool EnableLccl() {
   auto ascend_soc_version = MsContext::GetInstance()->ascend_soc_version();
-  if (ascend_soc_version != "ascend910b" && ascend_soc_version != "ascend910_93") {
+  if (ascend_soc_version != "A2G" && ascend_soc_version != "ascend910_93") {
     return false;
   }
   auto enable_infer_boost = MsContext::GetInstance()->IsEnableInferBoost();

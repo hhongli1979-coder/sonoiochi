@@ -91,7 +91,7 @@ const AnfNodePtr MatmulElemFusion::Process(const FuncGraphPtr &func_graph, const
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto const &soc_version = ms_context->ascend_soc_version();
-  const std::vector<std::string> valid_soc_version{"ascend910b", "ascend910_93", "ascend310p"};
+  const std::vector<std::string> valid_soc_version{"A2G", "ascend910_93", "ascend310p"};
   if (!soc_version.empty() &&
       (std::find(valid_soc_version.begin(), valid_soc_version.end(), soc_version) == valid_soc_version.end())) {
     return nullptr;
@@ -114,7 +114,7 @@ const AnfNodePtr MatmulElemFusion::Process(const FuncGraphPtr &func_graph, const
   MS_CHECK_TRUE_RET(matmul_cnode->func_graph() == elemwise_node->func_graph(), {});
   std::string elemwise_type = GetElemwiseType(elemwise_node);
   const std::string fastgelu_str = "fastgelu";
-  if (elemwise_type != fastgelu_str && !soc_version.empty() && soc_version != "ascend910b" &&
+  if (elemwise_type != fastgelu_str && !soc_version.empty() && soc_version != "A2G" &&
       soc_version != "ascend910_93") {
     return nullptr;
   }

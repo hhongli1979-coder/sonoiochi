@@ -95,7 +95,7 @@ Status Execute::InitResource(MapTargetDevice device_type, uint32_t device_id) {
     device_type_ = device_type;
 #if defined(ENABLE_D)
   } else if (device_type == MapTargetDevice::kAscend910B) {
-    MS_LOG(INFO) << "InitResource for Ascend910B";
+    MS_LOG(INFO) << "InitResource for A2G";
     if (device_context_ == nullptr) {
       auto ms_context = MsContext::GetInstance();
       RETURN_UNEXPECTED_IF_NULL(ms_context);
@@ -114,7 +114,7 @@ Status Execute::InitResource(MapTargetDevice device_type, uint32_t device_id) {
       }
       if (soc_version.find("Ascend910B") == std::string::npos &&
           soc_version.find("Ascend910_93") == std::string::npos) {
-        std::string err_msg = "The SoC: " + soc_version + " is not Ascend910B / Ascend910_93";
+        std::string err_msg = "The SoC: " + soc_version + " is not A2G / Ascend910_93";
         MS_LOG(ERROR) << err_msg;
         // reset the device_context_, because the Soc is not support yet
         device_context_ = nullptr;
@@ -122,14 +122,14 @@ Status Execute::InitResource(MapTargetDevice device_type, uint32_t device_id) {
       }
 
       if (!device_context_->device_res_manager_->CreateStream(&stream_id_)) {
-        std::string err_msg = "Create new stream failed on Ascend910B platform.";
+        std::string err_msg = "Create new stream failed on A2G platform.";
         MS_LOG(ERROR) << err_msg;
         RETURN_STATUS_UNEXPECTED(err_msg);
       }
       MS_LOG(INFO) << "Create new stream id: " << std::to_string(stream_id_);
       device_type_ = device_type;
     } else {
-      MS_LOG(INFO) << "Ascend910B context resource had been initialized.";
+      MS_LOG(INFO) << "A2G context resource had been initialized.";
     }
 #endif
   }
@@ -560,7 +560,7 @@ Status PyExecute::operator()(const std::vector<std::shared_ptr<Tensor>> &input_t
     }
 #endif
   } else {
-    std::string err_msg = "Your input device is not supported. (Option: CPU or Ascend910B)";
+    std::string err_msg = "Your input device is not supported. (Option: CPU or A2G)";
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
@@ -825,7 +825,7 @@ Status Execute::ParseTransforms() {
 Status Execute::ValidateDevice() {
   if (device_type_ != MapTargetDevice::kCpu && device_type_ != MapTargetDevice::kAscend310 &&
       device_type_ != MapTargetDevice::kGpu && device_type_ != MapTargetDevice::kAscend910B) {
-    std::string err_msg = "Your input device is not supported. (Option: CPU, GPU, Ascend310 or Ascend910B).";
+    std::string err_msg = "Your input device is not supported. (Option: CPU, GPU, Ascend310 or A2G).";
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_UNEXPECTED(err_msg);
   }

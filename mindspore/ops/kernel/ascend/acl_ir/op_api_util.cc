@@ -40,7 +40,7 @@ namespace mindspore::device::ascend {
 namespace {
 typedef aclError (*AclrtCtxSetSysParamOpt)(aclSysParamOpt, int64_t);
 
-static const char k910BKey[] = "ascend910b";
+static const char k910BKey[] = "A2G";
 static const char k310BKey[] = "ascend310b";
 static const char k910_93Key[] = "ascend910_93";
 constexpr auto kGetCommName = "GetCommName";

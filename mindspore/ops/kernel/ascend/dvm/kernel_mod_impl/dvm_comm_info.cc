@@ -33,7 +33,7 @@ bool EnableDvmComm() {
   // 2. At least one of the collective communication primitives is included in `enable_cluster_ops` or
   // `enable_cluster_ops_only` of graph kernel flags
   auto ascend_soc_version = MsContext::GetInstance()->ascend_soc_version();
-  if (ascend_soc_version != "ascend910b") {
+  if (ascend_soc_version != "A2G") {
     return false;
   }
 
