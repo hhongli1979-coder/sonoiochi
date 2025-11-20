@@ -2721,6 +2721,12 @@ REG_BPROP_BUILDER("CumsumExt").FreeUselessValues_IO({i0, i2}, {}).SetBody(BODYFU
   int64_t dim_value;
   if (dim_opt.has_value()) {
     dim_value = dim_opt.value();
+    auto rank = SizeToLong(x_shape.size());
+    MS_EXCEPTION_IF_CHECK_FAIL(dim_value >= -rank && dim_value <= rank - 1,
+                               "For " + ib->name() + " grad, got an invalid dim: " + std::to_string(dim_value));
+    if (dim_value < 0) {
+      dim_value += rank;
+    }
     if (x_shape.size() == 0 || x_shape[dim_value] == 1) {
       return {dout, ib->OutZeros(dim), ib->OutZeros(dtype)};
     }
@@ -5204,7 +5210,7 @@ REG_BPROP_BUILDER("DiagExt").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
   }
 });
 
-REG_BPROP_BUILDER("Polar").FreeUselessValues_I({i0}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("Polar").FreeUselessValues_I({}).SetBody(BODYFUNC(ib) {
   const auto &input_abs = ib->GetInput(i0);
   const auto &input_angle = ib->GetInput(i1);
   const auto &out = ib->GetInput(i2);
@@ -5225,9 +5231,7 @@ REG_BPROP_BUILDER("Polar").FreeUselessValues_I({i0}).SetBody(BODYFUNC(ib) {
   }
 
   if (input_angle->need_compute_grad_out()) {
-    auto zeros = ib->ZerosLikeExt(input_angle, ib->EmitValue(kNone));
-    auto ones = ib->OnesLike(input_angle);
-    auto i = ib->Complex(zeros, ones);
+    auto i = ib->Complex(ib->Tensor(0.0, ib->GetDtype(input_angle)), ib->Tensor(1.0, ib->GetDtype(input_angle)));
     auto result_mul_1_j = ib->Mul(out, i);
     auto broadcast_axes = ib->BroadcastGradientArgs(dout, input_angle);
     MS_EXCEPTION_IF_CHECK_FAIL(!broadcast_axes.empty(), "BroadcastGradientArgs out should not be empty!");
