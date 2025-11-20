@@ -22,6 +22,8 @@
 #include <mutex>
 #include <numeric>
 #include <string>
+#include <vector>
+#include <map>
 #include <unordered_map>
 
 #include "include/runtime/memory/mem_pool/tracker_graph.h"
