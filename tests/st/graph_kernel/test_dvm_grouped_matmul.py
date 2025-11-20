@@ -63,12 +63,9 @@ def get_output(net, args, args_dyn=None, enable_graph_kernel=False):
     return output
 
 
-@arg_mark(
-    plat_marks=["platform_ascend910b"],
+@arg_mark(plat_marks=["platform_ascend910b"],
     level_mark="level1",
-    card_mark="onecard",
-    essential_mark="unessential",
-)
+    card_mark="onecard")
 @pytest.mark.parametrize(
     "M0 ,K0, N0,E0, group_list_np",
     [(320, 256, 128, 10, [0, 10, 30, 100, 140, 180, 220, 220, 240, 320])],
@@ -101,12 +98,9 @@ def test_dvm_grouped_matmul_splititem3_grouptype0(M0, K0, N0, E0, group_list_np)
     assert np.allclose(expect[0].asnumpy(), output[0].asnumpy(), 1e-3, 1e-3)
 
 
-@arg_mark(
-    plat_marks=["platform_ascend910b"],
+@arg_mark(plat_marks=["platform_ascend910b"],
     level_mark="level1",
-    card_mark="onecard",
-    essential_mark="unessential",
-)
+    card_mark="onecard")
 @pytest.mark.parametrize(
     "M0 ,K0, N0,E0, group_list_np",
     [(1024, 2560, 1024, 11, [0, 10, 300, 1024, 1024, 1400, 1800, 2048, 2048, 2200, 2560])],
@@ -142,12 +136,9 @@ def test_dvm_grouped_matmul_splititem3_grouptype2(M0, K0, N0, E0, group_list_np)
     assert np.allclose(expect[0].asnumpy(), output[0].asnumpy(), 1e-3, 1e-3)
 
 
-@arg_mark(
-    plat_marks=["platform_ascend910b"],
+@arg_mark(plat_marks=["platform_ascend910b"],
     level_mark="level1",
-    card_mark="onecard",
-    essential_mark="unessential",
-)
+    card_mark="onecard")
 @pytest.mark.parametrize(
     "M0 ,K0, N0,E0, group_list_np",
     [(320, 256, 128, 12, [0, 10, 30, 30, 100, 140, 140, 180, 220, 220, 240, 320])],

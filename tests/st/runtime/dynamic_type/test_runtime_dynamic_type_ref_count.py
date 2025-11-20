@@ -20,7 +20,7 @@ import numpy as np
 from tests.st.backend.ms_backend.common.backend_graph import BackendGraph
 from tests.mark_utils import arg_mark
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 def test_any_type_base():
     """
     Feature: Test any type.
@@ -46,7 +46,7 @@ def test_any_type_base():
     assert np.allclose(out.asnumpy(), np.ones(shape).astype(np.float32) * 2)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 def test_any_type_ref_count():
     """
     Feature: Test parameter output in any type graph.

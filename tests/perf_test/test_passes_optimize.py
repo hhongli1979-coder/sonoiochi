@@ -25,13 +25,11 @@ from ..train_step_wrap import train_step_with_loss_warp
 from .ms_opt import set_optimize_config, clear_optimize_config
 from mindspore._extends.parse import compile_config
 from mindspore._c_expression import GraphExecutor_ as graph_exec
+from tests.mark_utils import arg_mark
 
 context.set_context(mode=context.GRAPH_MODE)
 
-
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_x86_ascend_training
+@arg_mark(plat_marks=["platform_x86_ascend_training"], level_mark="level1", card_mark="onecard")
 def test_set_optimize_config():
     """
     Feature: custom define the optimize config.
@@ -46,10 +44,7 @@ def test_set_optimize_config():
     _cell_graph_executor.compile(net, inp, label)
     clear_optimize_config()
 
-
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_x86_ascend_training
+@arg_mark(plat_marks=["platform_x86_ascend_training"], level_mark="level1", card_mark="onecard")
 def test_config_passes():
     """
     Feature: optimize the passes.
@@ -85,10 +80,7 @@ def test_config_passes():
     # reset to original
     graph_exec.get_instance().set_config_passes([])
 
-
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_x86_ascend_training
+@arg_mark(plat_marks=["platform_x86_ascend_training"], level_mark="level1", card_mark="onecard")
 def test_auto_pass_optimize():
     """
     Feature: optimize the passes.

@@ -75,8 +75,7 @@ def generate_inputs(input_shape, upscale_factor):
 
 @arg_mark(plat_marks=['cpu_linux', 'platform_gpu', 'platform_ascend'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize("mode", ["GE", "PYBOOST", "KBK"])
 def test_pixel_shuffle_static(mode):
     """
@@ -97,12 +96,9 @@ def test_pixel_shuffle_static(mode):
     assert np.allclose(backward_out.asnumpy(), expect_backward, loss, loss)
 
 
-@arg_mark(
-    plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'],
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'],
     level_mark="level1",
-    card_mark="onecard",
-    essential_mark="unessential",
-)
+    card_mark="onecard")
 def test_pixel_shuffle_dynamic():
     """
     Feature: Ops

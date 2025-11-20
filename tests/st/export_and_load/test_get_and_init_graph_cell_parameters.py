@@ -83,8 +83,7 @@ def get_and_init_graph_cell_parameters():
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='unessential')
+          card_mark='onecard')
 def test_get_and_init_graph_cell_parameters_in_graph_mode():
     """
     Description: load mind ir and update parameters in graph mode.

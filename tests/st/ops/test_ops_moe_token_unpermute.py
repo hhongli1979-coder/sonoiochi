@@ -44,12 +44,9 @@ def set_mode(mode):
         context.set_context(mode=context.PYNATIVE_MODE)
 
 
-@arg_mark(
-    plat_marks=["platform_ascend910b"],
+@arg_mark(plat_marks=["platform_ascend910b"],
     level_mark="level1",
-    card_mark="onecard",
-    essential_mark="essential",
-)
+    card_mark="onecard")
 @pytest.mark.parametrize("mode", ["KBK", "PYBOOST"])
 def test_moe_token_unpermute_empty(mode):
     """
@@ -69,12 +66,9 @@ def test_moe_token_unpermute_empty(mode):
     assert out_grad.shape == (0, 20)
 
 
-@arg_mark(
-    plat_marks=["platform_ascend910b"],
+@arg_mark(plat_marks=["platform_ascend910b"],
     level_mark="level1",
-    card_mark="onecard",
-    essential_mark="essential",
-)
+    card_mark="onecard")
 @pytest.mark.parametrize("mode", ["KBK", "PYBOOST"])
 def test_moe_token_unpermute(mode):
     """
@@ -102,12 +96,9 @@ def test_moe_token_unpermute(mode):
     np.allclose(dprob.float().asnumpy(), expect_dprob, 0.004, 0.004)
 
 
-@arg_mark(
-    plat_marks=["platform_ascend910b"],
+@arg_mark(plat_marks=["platform_ascend910b"],
     level_mark="level1",
-    card_mark="onecard",
-    essential_mark="unessential",
-)
+    card_mark="onecard")
 def test_unpermute_dynamic():
     """
     Feature: Ops

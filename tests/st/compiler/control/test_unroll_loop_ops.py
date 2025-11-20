@@ -24,8 +24,7 @@ context.set_context(mode=context.GRAPH_MODE)
 context.set_context(jit_config={"jit_level": "O0"})
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_while_loop():
     """
     Feature: control flow
@@ -55,8 +54,7 @@ def test_while_loop():
     assert result == 100
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_while_loop2():
     """
     Feature: control flow
@@ -92,7 +90,7 @@ def test_while_loop2():
     assert result[-1] == 100
 
 
-@arg_mark(plat_marks=['platform_gpu',], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_while_loop3():
     """
     Feature: control flow
@@ -126,8 +124,7 @@ def test_while_loop3():
     assert out == 7
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_scan_unroll():
     """
     Feature: control flow
@@ -156,8 +153,7 @@ def test_scan_unroll():
     assert len(result[-1]) == 10
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_scan_not_unroll():
     """
     Feature: control flow
@@ -186,8 +182,7 @@ def test_scan_not_unroll():
     assert len(result[-1]) == 10
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_scan_simple_loop():
     """
     Feature: control flow
@@ -210,8 +205,7 @@ def test_scan_simple_loop():
     assert result == (10, [1, 3, 6, 10])
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_foriloop_unroll():
     """
     Feature: control flow
@@ -234,7 +228,7 @@ def test_foriloop_unroll():
     assert result == 45
 
 
-@arg_mark(plat_marks=["cpu_linux"], level_mark="level1", card_mark="onecard", essential_mark="unessential")
+@arg_mark(plat_marks=["cpu_linux"], level_mark="level1", card_mark="onecard")
 def test_high_order_with_unroll_as_false():
     """
     Feature: control flow
@@ -271,8 +265,7 @@ def test_high_order_with_unroll_as_false():
 
 
 @pytest.mark.skip(reason="Cannot process ops.xx both in loop_func and whileloop declaration in construct")
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_while_loop_unsupport1():
     """
     Feature: control flow
@@ -307,8 +300,7 @@ def test_while_loop_unsupport1():
 
 
 @pytest.mark.skip(reason="Unsupported loop func with side effect")
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_scan_unsupport1():
     """
     Feature: control flow

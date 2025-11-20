@@ -52,12 +52,9 @@ def aoe_online():
     assert out1 == Tensor(30, mstype.float32)
 
 
-@arg_mark(
-    plat_marks=["platform_ascend"],
+@arg_mark(plat_marks=["platform_ascend"],
     level_mark="level1",
-    card_mark="onecard",
-    essential_mark="essential",
-)
+    card_mark="onecard")
 def test_aoe():
     """
     Feature: aoe

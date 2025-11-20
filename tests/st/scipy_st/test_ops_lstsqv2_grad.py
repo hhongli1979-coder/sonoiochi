@@ -18,7 +18,7 @@ import mindspore as ms
 from mindspore import ops, jit
 from tests.st.utils import test_utils
 from tests.st.ops.test_tools.test_op import TEST_OP
-
+from tests.mark_utils import arg_mark
 
 np.random.seed(0)
 
@@ -56,13 +56,7 @@ def generate_expect_forward_output(Dout, A, B):
 def lstsqv2_grad_forward_func(dx, a, b):
     return ops.auto_generate.lstsq_v2_grad_op(dx, a, b)
 
-
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_arm_cpu
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
+@arg_mark(plat_marks=["platform_x86_ascend_training", "platform_arm_ascend_training", "platform_arm_cpu", "platform_x86_cpu"], level_mark="level1", card_mark="onecard")
 @pytest.mark.parametrize('mode', ['GE', 'pynative', 'KBK'])
 def test_lstsqv2_grad_like_forward(mode):
     """
@@ -88,13 +82,7 @@ def test_lstsqv2_grad_like_forward(mode):
         np.testing.assert_allclose(
             grads[i].asnumpy(), expect_grads[i], rtol=1e-3)
 
-
-@pytest.mark.level0
-@pytest.mark.env_onecard
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_arm_cpu
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
+@arg_mark(plat_marks=["platform_x86_ascend_training", "platform_arm_ascend_training", "platform_arm_cpu", "platform_x86_cpu"], level_mark="level0", card_mark="onecard")
 def test_lstsqv2_grad_dynamic_shape():
     """
     Feature: Test Ops.LstsqV2Grad with dynamic shape in graph mode.

@@ -46,8 +46,7 @@ class GradWrap(nn.Cell):
 
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_softmaxloss_grad():
     """ test_softmaxloss_grad """
 
@@ -89,8 +88,7 @@ def test_softmaxloss_grad():
 
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_lenet_grad():
     """ test_lenet_grad """
 

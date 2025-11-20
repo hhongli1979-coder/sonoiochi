@@ -57,7 +57,7 @@ def ops_adpative_max_pool1d_case2(input_binary_data=None, output_binary_data=Non
     assert np.allclose(output[1].asnumpy(), output_binary_data[1], 1e-03, 1e-03)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_adaptive_max_pool1d(mode):
     """
@@ -74,8 +74,8 @@ def test_adaptive_max_pool1d(mode):
     ops_adpative_max_pool1d_case2()
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1',
+          card_mark='onecard')
 def test_batchnorm1d_dyn():
     """
     Feature: Dynamic shape of adaptive_max_pool1d

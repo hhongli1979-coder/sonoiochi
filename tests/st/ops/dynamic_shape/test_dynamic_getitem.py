@@ -109,7 +109,7 @@ class DynamicRankCommonFunc():
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level2',
-          card_mark='onecard', essential_mark='unessential')
+          card_mark='onecard')
 def test_dynamic_getitem_ellipsis():
     """
     Feature: Test Tensor slice for dynamic shape in feed mode.
@@ -144,7 +144,7 @@ def test_dynamic_getitem_ellipsis():
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level2',
-          card_mark='onecard', essential_mark='unessential')
+          card_mark='onecard')
 def test_dynamic_getitem_bool():
     """
     Feature: Test Tensor slice for dynamic shape in feed mode.
@@ -179,7 +179,7 @@ def test_dynamic_getitem_bool():
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level2',
-          card_mark='onecard', essential_mark='unessential')
+          card_mark='onecard')
 def test_dynamic_getitem_none():
     """
     Feature: Test Tensor slice for dynamic shape in feed mode.
@@ -214,7 +214,7 @@ def test_dynamic_getitem_none():
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level2',
-          card_mark='onecard', essential_mark='unessential')
+          card_mark='onecard')
 def test_dynamic_getitem_tensor():
     """
     Feature: Test Tensor slice for dynamic shape in feed mode.
@@ -254,7 +254,7 @@ def test_dynamic_getitem_tensor():
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+          card_mark='onecard')
 def test_dynamic_getitem_tensor_001():
     """
     Feature: Test Tensor slice for dynamic shape in feed mode.
@@ -296,7 +296,7 @@ def test_dynamic_getitem_tensor_001():
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+          card_mark='onecard')
 def test_dynamic_getitem_slice():
     """
     Feature: Test Tensor slice for dynamic shape in feed mode.
@@ -331,7 +331,7 @@ def test_dynamic_getitem_slice():
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+          card_mark='onecard')
 def test_dynamic_rank_getitem_slice():
     """
     Feature: Test Tensor slice for dynamic rank in feed mode.
@@ -367,7 +367,7 @@ def test_dynamic_rank_getitem_slice():
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+          card_mark='onecard')
 def test_dynamic_rank_getitem_with_single_basic_index():
     """
     Feature: Test Tensor slice for dynamic rank in feed mode.
@@ -406,7 +406,7 @@ def test_dynamic_rank_getitem_with_single_basic_index():
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+          card_mark='onecard')
 def test_dynamic_rank_getitem_tuple_with_basic_index():
     """
     Feature: Test Tensor slice for dynamic rank in feed mode.
@@ -443,7 +443,7 @@ def test_dynamic_rank_getitem_tuple_with_basic_index():
 
 @pytest.mark.skip(reason="Need to be fixed.")
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+          card_mark='onecard')
 def test_dynamic_rank_getitem_with_tensor_index():
     """
     Feature: Test Tensor slice for dynamic rank in feed mode.
@@ -478,7 +478,7 @@ def test_dynamic_rank_getitem_with_tensor_index():
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+          card_mark='onecard')
 def test_dynamic_rank_getitem_tuple_with_multi_tensor_index():
     """
     Feature: Test Tensor slice for dynamic rank in feed mode.
@@ -514,7 +514,7 @@ def test_dynamic_rank_getitem_tuple_with_multi_tensor_index():
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+          card_mark='onecard')
 def test_dynamic_rank_getitem_with_list_index():
     """
     Feature: Test Tensor slice for dynamic rank in feed mode.
@@ -547,7 +547,7 @@ def test_dynamic_rank_getitem_with_list_index():
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+          card_mark='onecard')
 def test_dynamic_rank_getitem_tuple_with_mix_index():
     """
     Feature: Test Tensor slice for dynamic rank in feed mode.
@@ -581,7 +581,7 @@ def test_dynamic_rank_getitem_tuple_with_mix_index():
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level2',
-          card_mark='onecard', essential_mark='unessential')
+          card_mark='onecard')
 def test_dynamic_getitem_slice_001():
     """
     Feature: Test Tensor slice for dynamic shape in feed mode.
@@ -616,7 +616,7 @@ def test_dynamic_getitem_slice_001():
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+          card_mark='onecard')
 def test_dynamic_getitem_int():
     """
     Feature: Test Tensor slice for dynamic shape in feed mode.
@@ -651,7 +651,7 @@ def test_dynamic_getitem_int():
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level2',
-          card_mark='onecard', essential_mark='unessential')
+          card_mark='onecard')
 def test_dynamic_getitem_int_001():
     """
     Feature: Test Tensor slice for dynamic shape in feed mode.
@@ -691,7 +691,7 @@ def test_dynamic_getitem_int_001():
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+          card_mark='onecard')
 def test_dynamic_getitem_int_002():
     """
     Feature: Test Tensor slice for twice for dynamic shape in feed mode.
@@ -726,7 +726,7 @@ def test_dynamic_getitem_int_002():
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level2',
-          card_mark='onecard', essential_mark='unessential')
+          card_mark='onecard')
 def test_dynamic_getitem_list():
     """
     Feature: Test Tensor slice for dynamic shape in feed mode.
@@ -797,7 +797,7 @@ def test_dynamic_getitem_tuple():
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+          card_mark='onecard')
 def test_dynamic_getitem_tuple_001():
     """
     Feature: Test Tensor slice for dynamic shape in feed mode.
@@ -830,7 +830,7 @@ def test_dynamic_getitem_tuple_001():
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+          card_mark='onecard')
 def test_dynamic_getitem_tuple_002():
     """
     Feature: Test Tensor slice for twice for dynamic shape in feed mode.
@@ -866,7 +866,7 @@ def test_dynamic_getitem_tuple_002():
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+          card_mark='onecard')
 def test_dynamic_getitem_tuple_003():
     """
     Feature: Test Tensor slice for twice for dynamic shape in feed mode.

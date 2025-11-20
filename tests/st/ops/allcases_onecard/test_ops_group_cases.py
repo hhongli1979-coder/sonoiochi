@@ -270,7 +270,7 @@ def ops_group_cases_process(platform, level):
             run_group_cases(group_id, group_cases, memory_used, memory_threshold)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard')
 @pytest.mark.no_taskset
 def test_ops_group_case_ascend910b_level0():
     """
@@ -281,7 +281,7 @@ def test_ops_group_case_ascend910b_level0():
     ops_group_cases_process("ascend910b", "level0")
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @pytest.mark.no_taskset
 def test_ops_group_case_ascend910b_level1():
     """

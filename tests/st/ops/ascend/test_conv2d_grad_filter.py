@@ -40,7 +40,7 @@ class Net(nn.Cell):
         return self.conv2d_grad(out_, x_, self.get_shape(self.y))
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_net():
     """
     Feature: Test tbe kernel select need reduce and raise precision.

@@ -80,7 +80,7 @@ class BiasAddOpFactory:
         return out.detach().numpy()
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_bias_add_dyn_rank():
     """
     Feature: test bias add dynamic rank

@@ -45,8 +45,7 @@ class BackwardNet(nn.Cell):
         return grads
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_forward():
     """
     Feature: Control flow
@@ -61,8 +60,7 @@ def test_forward():
     assert expect == output
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_backward():
     """
     Feature: Control flow
@@ -78,8 +76,7 @@ def test_backward():
     assert expect == output
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_single_while():
     """
     Feature: The else branches of while loops aren't supported.
@@ -102,8 +99,7 @@ def test_single_while():
         print("res:", res)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu',], level_mark='level1', card_mark='onecard')
 def test_single_while_tensor():
     """
     Feature: The else branches of while loops aren't supported.

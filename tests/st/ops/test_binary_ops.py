@@ -25,8 +25,7 @@ from tests.st.ops.share._op_info.op_database import get_op_info, binary_op_db
                       'platform_gpu',
                       'cpu_linux', 'cpu_windows', 'cpu_macos'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize("mode", ['pynative', 'kbk'])
 @pytest.mark.parametrize("op_info", binary_op_db)
 def test_binary_op_reference_forward(mode, op_info):
@@ -46,8 +45,7 @@ def test_binary_op_reference_forward(mode, op_info):
                       'platform_gpu',
                       'cpu_linux', 'cpu_windows', 'cpu_macos'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize("mode", ['pynative', 'kbk'])
 @pytest.mark.parametrize("op_info", binary_op_db)
 def test_binary_op_reference_backward(mode, op_info):
@@ -65,8 +63,7 @@ def test_binary_op_reference_backward(mode, op_info):
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize("mode", ['pynative', 'kbk'])
 @pytest.mark.parametrize("op_info", binary_op_db)
 def test_binary_op_type_promotion(mode, op_info):
@@ -88,8 +85,7 @@ def test_binary_op_type_promotion(mode, op_info):
                       'platform_gpu',
                       'cpu_linux', 'cpu_windows', 'cpu_macos'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize("mode", ['kbk'])
 @pytest.mark.parametrize("op_info", binary_op_db)
 def test_binary_op_dynamic_forward(mode, op_info):
@@ -110,8 +106,7 @@ def test_binary_op_dynamic_forward(mode, op_info):
                       'platform_gpu',
                       'cpu_linux', 'cpu_windows', 'cpu_macos'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize("mode", ['kbk'])
 @pytest.mark.parametrize("op_info", binary_op_db)
 def test_binary_op_dynamic_backward(mode, op_info):
@@ -132,8 +127,7 @@ def test_binary_op_dynamic_backward(mode, op_info):
                       'platform_gpu',
                       'cpu_linux', 'cpu_windows', 'cpu_macos'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize("mode", ['kbk'])
 @pytest.mark.parametrize("op_info", binary_op_db)
 def test_binary_op_error(mode, op_info):

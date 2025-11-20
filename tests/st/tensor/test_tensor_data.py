@@ -118,8 +118,7 @@ def test_tensor_data_setter_tensor_version():
 
 @arg_mark(plat_marks=['platform_ascend'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='unessential')
+          card_mark='onecard')
 def test_tensor_data():
     """
     Feature: Tensor.data

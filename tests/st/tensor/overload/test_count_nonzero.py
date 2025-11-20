@@ -49,8 +49,7 @@ def generate_random_input(shape, dtype):
 
 @arg_mark(plat_marks=['platform_ascend'],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_count_nonzero_pyboost(mode):
     """
@@ -70,8 +69,7 @@ def test_count_nonzero_pyboost(mode):
     'platform_ascend910b'
 ],
           level_mark='level1',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_count_nonzero_python(mode):
     """

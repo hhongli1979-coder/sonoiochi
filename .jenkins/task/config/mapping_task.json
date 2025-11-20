@@ -383,6 +383,7 @@
       "tests/mindspore_test_framework",
       ".gitignore",
       "tests/device_utils.py",
+      "tests/perf_test",
       "tests/st",
       "tests/vm_impl"
     ],

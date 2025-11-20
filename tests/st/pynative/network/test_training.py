@@ -53,8 +53,7 @@ class LeNet5(nn.Cell):
 
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_loss_cell_wrapper():
     """ test_loss_cell_wrapper """
     data = Tensor(np.ones([1, 1, 32, 32]).astype(np.float32) * 0.01)
@@ -68,8 +67,7 @@ def test_loss_cell_wrapper():
 
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
+          card_mark='onecard')
 def test_grad_cell_wrapper():
     """ test_grad_cell_wrapper """
     data = Tensor(np.ones([1, 1, 32, 32]).astype(np.float32) * 0.01)

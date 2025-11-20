@@ -249,7 +249,7 @@ def compute_process(q, device_id, device_num, args):
     q.put(loss_end)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 def test_resnet_50_1p():
     """
     Feature: MindCV resnet50 1p test
@@ -266,7 +266,7 @@ def test_resnet_50_1p():
     # assert average_step_time < 122.97, f"Average step time should shorter than 122.97"
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='allcards', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='allcards')
 def test_resnet_50_8p():
     """
     Feature: MindCV resnet50 8p test
@@ -292,7 +292,7 @@ def test_resnet_50_8p():
     res0 = q.get()
     assert 0.97 <= res0 <= 1.07, f"Loss start should in [7.25, 7.35], but got {res0}"
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 def test_mobilenetv3_small_1p():
     """
     Feature: MindCV mobilenetv3 1p test
@@ -308,7 +308,7 @@ def test_mobilenetv3_small_1p():
     assert 1.02 <= loss_end <= 1.12, f"Loss start should in [1.02, 1.12], but got {loss_end}"
     # assert average_step_time < 117.26, f"Average step time should shorter than 117.26ms"
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @test_utils.run_test_with_On
 def test_inception_v3_1p():
     """
@@ -326,7 +326,7 @@ def test_inception_v3_1p():
     # assert average_step_time < 216.74, f"Average step time should shorter than 216.74ms"
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 @test_utils.run_test_with_On
 def test_vit_b32_1p():
     """

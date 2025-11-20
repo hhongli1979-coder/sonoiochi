@@ -29,7 +29,7 @@ context.set_context(mode=ms.GRAPH_MODE)
 
 
 @pytest.mark.skip(reason="The operation is Unsupported")
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard')
 def test_tensor_view_inplace_reshape():
     """
     Feature: Support tensor inplace view.
@@ -53,7 +53,7 @@ def test_tensor_view_inplace_reshape():
 
 
 @pytest.mark.skip(reason="The operation is Unsupported")
-@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard')
 def test_tensor_view_inplace_split():
     """
     Feature: Support tensor inplace view.
@@ -91,7 +91,7 @@ class ViewOut(nn.Cell):
         return x * 3
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 def test_graph_view_out():
     """
     Feature: Runtime view graph mode.
@@ -124,7 +124,7 @@ class ViewOut2(nn.Cell):
         return x * 3 + y
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 def test_graph_view_out_tensormove():
     """
     Feature: Runtime view graph mode.
@@ -147,7 +147,7 @@ def test_graph_view_out_tensormove():
     assert np.allclose(out_graph.asnumpy(), z.asnumpy(), rtol=10e-4, atol=10e-4)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 def test_setitem_simple_case():
     """
     Feature: Support tensor slice forward execute.
@@ -207,7 +207,7 @@ def read_file(save_path):
     return content
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_split_tensor_view_op():
     """
     Feature: View feature.

@@ -22,7 +22,7 @@ import mindspore as ms
 from mindspore.ops.operations.nn_ops import PagedAttentionMask
 from mindspore.nn import Cell
 from mindspore import context, Profiler
-
+from tests.mark_utils import arg_mark
 
 I8MIN = -128
 I8MAX = 127
@@ -691,10 +691,7 @@ class PagedAttentionMaskTest(PagedAttentionBase):
         else:
             self.o_ascend["attention_out"] = net(*tuple(self.i_construct.values()))
 
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], level_mark="level1", card_mark="onecard")
 def test_paged_attention_bnsd():
     """
     Feature: test FlashAttentionScoreMask op in kbk enabling infer_boost
@@ -721,10 +718,7 @@ def test_paged_attention_bnsd():
     }
     PagedAttentionMaskTest(i_test)
 
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], level_mark="level1", card_mark="onecard")
 def test_paged_attention_bsh_256():
     """
     Feature: test FlashAttentionScoreMask op in kbk enabling infer_boost
@@ -751,10 +745,7 @@ def test_paged_attention_bsh_256():
     }
     PagedAttentionMaskTest(i_test)
 
-
-@pytest.mark.skip
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], level_mark="level1", card_mark="onecard")
 def test_paged_attention_rand0():
     """
     Feature: test FlashAttentionScoreMask op in kbk enabling infer_boost
@@ -781,10 +772,7 @@ def test_paged_attention_rand0():
     }
     PagedAttentionMaskTest(i_test)
 
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], level_mark="level1", card_mark="onecard")
 def test_paged_attention_rand1():
     """
     Feature: test FlashAttentionScoreMask op in kbk enabling infer_boost
@@ -811,10 +799,7 @@ def test_paged_attention_rand1():
     }
     PagedAttentionMaskTest(i_test)
 
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], level_mark="level1", card_mark="onecard")
 def test_paged_attention_fd_long():
     """
     Feature: test FlashAttentionScoreMask op in kbk enabling infer_boost
@@ -841,10 +826,7 @@ def test_paged_attention_fd_long():
     }
     PagedAttentionMaskTest(i_test)
 
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], level_mark="level1", card_mark="onecard")
 def test_paged_attention_fd_bsh_alibi_64():
     """
     Feature: test FlashAttentionScoreMask op in kbk enabling infer_boost
@@ -871,10 +853,7 @@ def test_paged_attention_fd_bsh_alibi_64():
     }
     PagedAttentionMaskTest(i_test)
 
-
-@pytest.mark.skip
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], level_mark="level1", card_mark="onecard")
 def test_paged_attention_mask():
     """
     Feature: test FlashAttentionScoreMask op in kbk enabling infer_boost
@@ -903,8 +882,7 @@ def test_paged_attention_mask():
 
 
 @pytest.mark.skip
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], level_mark="level1", card_mark="onecard")
 def test_paged_attention_mask_quant():
     """
     Feature: test FlashAttentionScoreMask op in kbk enabling infer_boost
@@ -931,10 +909,7 @@ def test_paged_attention_mask_quant():
     }
     PagedAttentionMaskTest(i_test)
 
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_onecard
+@arg_mark(plat_marks=["platform_arm_ascend910b_training"], level_mark="level1", card_mark="onecard")
 def test_paged_attention_quant0():
     """
     Feature: test FlashAttentionScoreMask op in kbk enabling infer_boost

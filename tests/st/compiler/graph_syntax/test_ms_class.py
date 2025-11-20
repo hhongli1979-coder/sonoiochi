@@ -24,8 +24,7 @@ from tests.mark_utils import arg_mark
 context.set_context(mode=context.GRAPH_MODE)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level2', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level2', card_mark='onecard')
 def test_ms_class_method():
     """
     Feature: JIT Fallback
@@ -56,8 +55,7 @@ def test_ms_class_method():
     assert out.asnumpy() == 10
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard')
 def test_ms_class_call():
     """
     Feature: JIT Fallback
@@ -89,8 +87,7 @@ def test_ms_class_call():
     assert out.asnumpy() == 14
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level2', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level2', card_mark='onecard')
 def test_ms_class_create_instance_method():
     """
     Feature: JIT Fallback
@@ -122,8 +119,7 @@ def test_ms_class_create_instance_method():
     assert out.asnumpy() == 10
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level2', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level2', card_mark='onecard')
 def test_ms_class_type_method():
     """
     Feature: JIT Fallback
@@ -148,8 +144,7 @@ def test_ms_class_type_method():
     assert out.asnumpy() == 10
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level2', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level2', card_mark='onecard')
 def test_ms_class_create_instance_call():
     """
     Feature: JIT Fallback
@@ -182,8 +177,7 @@ def test_ms_class_create_instance_call():
     assert out == 10
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level2', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level2', card_mark='onecard')
 def test_ms_class_call_twice():
     """
     Feature: JIT Fallback

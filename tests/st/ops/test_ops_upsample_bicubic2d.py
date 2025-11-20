@@ -29,7 +29,7 @@ def upsample_bicubic2d_forward_func(x, size=None, scale_factor=None, align_corne
     return ops.function.nn_func.interpolate_ext(x, size, scale_factor, "bicubic", align_corners)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_upsample_bicubic_2d_size_dynamic():
     """
     Feature: test dynamic by TEST_OP.

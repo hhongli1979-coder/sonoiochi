@@ -39,7 +39,7 @@ image_png = os.path.join(TEST_DATA_DATASET_FUNC, "test_cv_image", "png.PNG")
 image_gif = os.path.join(TEST_DATA_DATASET_FUNC, "test_cv_image", "gif.gif")
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 def test_dvpp_pad_operation_01():
     """
     Feature: Pad operation on device
@@ -141,7 +141,7 @@ def test_dvpp_pad_operation_01():
         break
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 def test_dvpp_pad_operation_02():
     """
     Feature: Pad operation on device
@@ -242,7 +242,7 @@ def test_dvpp_pad_operation_02():
         break
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 def test_dvpp_pad_operation_03():
     """
     Feature: Pad operation on device
@@ -343,7 +343,7 @@ def test_dvpp_pad_operation_03():
         break
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 def test_dvpp_pad_operation_04():
     """
     Feature: Pad operation on device
@@ -447,7 +447,7 @@ def test_dvpp_pad_operation_04():
         break
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 def test_dvpp_pad_operation_05():
     """
     Feature: Pad operation on device
@@ -551,7 +551,7 @@ def test_dvpp_pad_operation_05():
     assert (pad_op == pad_op_cpu).all()
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 def test_dvpp_pad_operation_06():
     """
     Feature: Pad operation on device
@@ -664,7 +664,7 @@ def test_dvpp_pad_operation_06():
     assert (pad_op == pad_op_cpu).all()
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 def test_dvpp_pad_exception_01():
     """
     Feature: Pad operation on device
@@ -773,7 +773,7 @@ def test_dvpp_pad_exception_01():
         pad_op(image)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 def test_dvpp_pad_exception_02():
     """
     Feature: Pad operation on device

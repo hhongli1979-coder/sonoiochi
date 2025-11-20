@@ -34,7 +34,7 @@ def cross_backward_func(input1, other, dim=None):
     return ms.grad(cross_forward_func, (0, 1))(input1, other, dim)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK', "graph"])
 @pytest.mark.parametrize("dtype", [np.int8, np.int16, np.int32, np.int64, np.uint8, np.float64,
                                    np.float32, np.float16, np.complex128])
@@ -70,10 +70,7 @@ def test_ops_cross(mode, dtype, dim_value):
     np.testing.assert_allclose(output_grad[0].asnumpy(), expect_grad_input, rtol=1e-3)
     np.testing.assert_allclose(output_grad[1].asnumpy(), expect_grad_other, rtol=1e-3)
 
-
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend_training
+@arg_mark(plat_marks=["platform_arm_ascend_training"], level_mark="level1", card_mark="onecard")
 def test_ops_cross_forward_dynamic():
     """
     Feature: pyboost function.

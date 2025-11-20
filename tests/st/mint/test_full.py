@@ -55,7 +55,7 @@ def full_backward_func(size, fill_value, dtype=None):
     return value_grad
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_full_forward_backward(mode):
     """
@@ -93,7 +93,7 @@ def test_full_forward_backward(mode):
     assert value_grad.shape == ()
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_full_dynamic_shape():
     """
     Feature: Test full with dynamic shape in graph mode.
@@ -121,7 +121,7 @@ def test_full_dynamic_shape():
             case_config={'disable_input_check': True})
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_full_forward_dynamic_rank(context_mode):
     """
@@ -147,7 +147,7 @@ def test_full_forward_dynamic_rank(context_mode):
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+          card_mark='onecard')
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_full_backward_dynamic_rank(context_mode):
     """

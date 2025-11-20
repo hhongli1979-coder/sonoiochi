@@ -42,7 +42,7 @@ def asin_backward_func(x):
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level1',
-          card_mark='onecard', essential_mark='essential')
+          card_mark='onecard')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_asin_std(mode):
     """
@@ -66,7 +66,7 @@ def test_asin_std(mode):
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+          card_mark='onecard')
 def test_asin_dynamic_shape():
     """
     Feature: dynamic shape forward, backward features.
@@ -80,7 +80,7 @@ def test_asin_dynamic_shape():
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1',
-          card_mark='onecard', essential_mark='unessential')
+          card_mark='onecard')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_asin_bfloat16(mode):
     """

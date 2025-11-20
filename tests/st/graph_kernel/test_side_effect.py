@@ -36,7 +36,7 @@ class Net(Cell):
         return y1
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 def test_assign_update():
     """
     Feature: test assign update

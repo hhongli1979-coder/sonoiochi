@@ -52,7 +52,7 @@ def run_basic(dtype):
     assert np.allclose(expect_np, output_np, 0.0001, 0.0001)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 def test_basic_ascend_f16():
     """
     Feature: test graph kernel mint.nn.functional.elu
@@ -63,7 +63,7 @@ def test_basic_ascend_f16():
     run_basic(mindspore.float16)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 def test_basic_ascend_f32():
     """
     Feature: test graph kernel mint.nn.functional.elu

@@ -36,7 +36,7 @@ class Net(nn.Cell):
         return self.bidense(x1, x2)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_net():
     """
     Feature: Assert BiDense output shape
@@ -51,7 +51,7 @@ def test_net():
     assert output.shape == (128, 40)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_net_nd():
     """
     Feature: Assert BiDense output shape for n-dimensional input
@@ -66,7 +66,7 @@ def test_net_nd():
     assert output.shape == (128, 4, 40)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard')
 def test_net_1d():
     """
     Feature: Assert BiDense output shape for 1-dimensional input
@@ -103,7 +103,7 @@ def _count_unequal_element(data_expected, data_me, rtol, atol):
             format(data_expected[greater], data_me[greater], error[greater])
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard')
 def test_pynative_precision():
     """
     Feature: Test bidense ops precision

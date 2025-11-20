@@ -65,7 +65,7 @@ class LeNet(nn.Cell):
         return output
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_recompute_block_recompute1():
     """
     Feature: Sub cell recompute under gradjit
@@ -104,7 +104,7 @@ def test_recompute_block_recompute1():
         shutil.rmtree(save_graphs_path)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_recompute_block_recompute1_with_func_api():
     """
     Feature: Sub cell recompute under gradjit
@@ -142,7 +142,7 @@ def test_recompute_block_recompute1_with_func_api():
         shutil.rmtree(save_graphs_path)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard')
 def test_recompute_block_recompute2():
     """
     Feature: Top cell recompute under gradjit
@@ -181,7 +181,7 @@ def test_recompute_block_recompute2():
         shutil.rmtree(save_graphs_path)
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard')
 def test_recompute_lazy_inline():
     """
     Feature: Recompute with lazyinline
