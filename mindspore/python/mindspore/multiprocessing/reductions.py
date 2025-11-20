@@ -47,7 +47,6 @@ def rebuild_tensor(cls, storage, metadata):
     t._requires_grad = requires_grad # pylint:disable=protected-access
     return t
 
-# TODO: tensor.set_()
 def _rebuild_tensor(storage, storage_offset, shape, stride):
     """ deserialize tensor """
     # create a tensor with the correct dtype/device
