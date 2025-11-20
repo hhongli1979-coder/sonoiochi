@@ -24,14 +24,14 @@
 #include <regex>
 #include "backend/ge_backend/runtime/graph_scheduler.h"
 #include "backend/ge_backend/utils/device_address_utils.h"
-#include "ir/device_address.h"
+#include "device_address/device_address.h"
 #include "include/utils/convert_utils.h"
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
 #include "backend/ge_backend/pass/ge_backend_optimization.h"
 #include "utils/ms_context.h"
 #include "ir/tensor.h"
 #include "ir/graph_utils.h"
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/framework_utils.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/framework_utils.h"
 #include "tools/profiler/profiling.h"
 #include "include/backend/optimizer/helper.h"
 #include "base/base_ref_utils.h"
@@ -47,6 +47,7 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "backend/ge_backend/executor/ge_graph_executor.h"
+#include "backend/backend_manager/backend_jit_config.h"
 
 namespace mindspore {
 namespace ge_backend {
@@ -78,6 +79,9 @@ void ResetNodeId(const std::vector<KernelGraphPtr> &graphs) {
   for (const auto &graph : graphs) {
     MS_EXCEPTION_IF_NULL(graph);
     if (graph->memory_managed_by_ge()) {
+      continue;
+    }
+    if (!graph->backend_jit_config().IsGptoOptionsEmpty()) {
       continue;
     }
 

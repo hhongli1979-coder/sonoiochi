@@ -45,6 +45,8 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/utils/callback.h"
+#include "kernel/cpu/custom/kernel_mod_impl/op_plugin_utils.h"
+#include "ops/op_def.h"
 
 namespace mindspore {
 namespace device {
@@ -540,9 +542,23 @@ void UpdateCustomKernelBuildInfo(const CNodePtr &kernel_node, bool is_akg_op) {
     MS_LOG(EXCEPTION) << op_name << "doesn't support the dynamic tuple.";
   }
   auto input_object_types = kernel::TypeIdToKernelObjectTypeForTupleUnfold(AnfAlgo::GetAllInputObjectType(kernel_node));
+  const auto &op_def = ops::GetOpDef(op_name);
+  if (op_def != nullptr) {
+    for (size_t i = 0; i < op_def->args_.size(); ++i) {
+      const auto &input_dtype = op_def->args_[i].arg_dtype_;
+      if (input_dtype > ops::DT_ANY && input_dtype < ops::DT_TYPE && input_dtype != ops::DT_TUPLE_TENSOR) {
+        if (i >= input_object_types.size()) {
+          MS_LOG(EXCEPTION) << "The input object types size is less than the op definition size.";
+        }
+        input_object_types[i] = kernel::KernelObjectType::TUPLE;
+      }
+    }
+  }
+
   auto output_object_types =
     kernel::TypeIdToKernelObjectTypeForTupleUnfold(AnfAlgo::GetAllOutputObjectType(kernel_node));
   AnfAlgo::SetKernelObjectTypeBuildInfo(kernel_node, input_object_types, output_object_types);
+  AnfAlgo::UnfoldKernelBuildInfo(kernel_node);
 
   // check reg info if kernel_attr is not null
   if (kernel_attr != nullptr) {
@@ -730,19 +746,23 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
     return {};
   }
 
+  // Check op plugin kernel
+  static auto op_plugin_path = common::EnvHelper::GetInstance()->GetEnv("MS_OP_PLUGIN_PATH");
+  if (op_plugin_path != nullptr) {
+    static std::once_flag once;
+    std::call_once(once, callback::CommonCallback::GetInstance().GetCallback<void>(
+                           "RegisterOpPluginKernels"));  // register op plugin kernels
+    static const auto &op_plugin_kernels = kernel::op_plugin::GetAllOpPluginKernelNames();
+    if (op_plugin_kernels.find(op_name) != op_plugin_kernels.end()) {
+      UpdateCustomKernelBuildInfo(kernel_node, false);
+      return {};
+    }
+  }
+
   // First select the kernel object types.
   std::vector<kernel::KernelAttr> object_selected_kernel_attrs;
   const auto &kernel_attrs = kernel::NativeCpuKernelMod::GetCpuSupportedList(op_name);
   if (kernel_attrs.empty()) {
-    static auto op_plugin_path = common::EnvHelper::GetInstance()->GetEnv("MS_OP_PLUGIN_PATH");
-    if (op_plugin_path != nullptr) {
-      // if env var MS_OP_PLUGIN_PATH is set, then use custom op plugin to load op
-      static std::once_flag once;
-      std::call_once(once, callback::CommonCallback::GetInstance().GetCallback<void>(
-                             "RegisterOpPluginKernels"));  // register op plugin kernels
-      UpdateCustomKernelBuildInfo(kernel_node, false);
-      return {};
-    }
     return KernelNotSupportWarning(kernel_node, false);
   } else if (kernel_attrs[0].GetSkipCheck()) {
     object_selected_kernel_attrs = kernel_attrs;
@@ -766,6 +786,13 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
   return {};
 }
 
+class CPUGraphKernelInfo : public GraphKernelInfo {
+ public:
+  CPUGraphKernelInfo() = default;
+  virtual ~CPUGraphKernelInfo() = default;
+  void SetKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type) override;
+};
+
 void CPUGraphKernelInfo::SetKernelInfo(const CNodePtr &kernel_node, KernelType) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   auto [msg, etype] = SetKernelInfoWithMsg(kernel_node);
@@ -774,6 +801,8 @@ void CPUGraphKernelInfo::SetKernelInfo(const CNodePtr &kernel_node, KernelType) 
   }
   MS_EXCEPTION(etype) << "#umsg#Kernel select failed:#umsg#" << msg;
 }
+
+REG_GRAPH_KERNEL_INFO(kCPUDevice, CPUGraphKernelInfo);
 }  // namespace cpu
 }  // namespace device
 }  // namespace mindspore

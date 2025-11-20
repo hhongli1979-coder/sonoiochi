@@ -24,17 +24,31 @@ import functools
 import torch
 import mindspore as ms
 from mindspore import mint, mutable
-from tests.st.ops.share._op_info.op_info import OpInfo, BinaryOpInfo
-from tests.st.ops.share._op_info.op_info import sample_inputs_binary_op_func
+from tests.st.ops.share._op_info.op_info import OpInfo, BinaryOpInfo, UnaryOpInfo
+from tests.st.ops.share._op_info.op_info import basic_reference_inputs_binary_op_common_func
 from tests.st.ops.share._op_info.op_common import dtypes_as_torch, dtypes_extra_uint
 from tests.st.ops.share._op_info.op_common import SMALL_DIM_SIZE
-from tests.st.ops.share._internal.utils import make_tensor, OpSampleInput
+from tests.st.ops.share._internal.utils import OpSampleInput, OpDynamicInput, OpErrorInput, make_tensor
 from typing import Dict, Optional
 
-# op_sample_inputs_func for ops
-def sample_inputs_add_sub_ext_func(op_info: OpInfo, dtype, device=None, **kwargs):
-    """Yield sample inputs for add/sub ops including extra alpha cases."""
-    yield from sample_inputs_binary_op_func(op_info, dtype, device, **kwargs)
+# op_basic_reference_inputs_func for ops
+def basic_sample_inputs_add_sub_ext(
+    op_info: OpInfo,
+    dtype,
+    device=None,
+    **kwargs
+):
+    '''
+    Generate sample inputs for add/sub ops including extra alpha cases.
+    Args:
+        op_info: OpInfo object.
+        dtype: Data type of the tensors.
+        device: Device of the tensors.
+        kwargs: Additional keyword arguments.
+    Returns:
+        Generator of OpSampleInput objects.
+    '''
+    yield from basic_reference_inputs_binary_op_common_func(op_info, dtype, device, **kwargs)
 
     S = SMALL_DIM_SIZE
     # Adds alpha kwarg cases
@@ -78,91 +92,894 @@ def sample_inputs_add_sub_ext_func(op_info: OpInfo, dtype, device=None, **kwargs
         )
 
 # op_dynamic_inputs_func for ops
-def dynamic_inputs_add_sub_ext_func(op_info: OpInfo, dtype=None, device=None, **kwargs):
-    """Build dynamic-shape sample inputs (rank or shape) for add/sub ops."""
-    sample_inputs = []
-    if 'dynamic_mode' in kwargs and kwargs['dynamic_mode'] == 'dynamic_rank':
-        compile_input = OpSampleInput(
-            op_input=ms.Tensor(shape=None, dtype=ms.float32),
-            op_args=(ms.Tensor(shape=None, dtype=ms.float32),),
-            op_kwargs={"alpha": mutable(input_data=2.33, dynamic_len=False)},
-            op_name='add_compile_input'
+def dynamic_sample_inputs_add_sub_ext(
+    op_info: OpInfo,
+    dtype=None,
+    device=None,
+    **kwargs
+):
+    '''
+    Generate dynamic inputs for add/sub_ext ops.
+    Args:
+        op_info: OpInfo object.
+        dtype: Data type of the tensors.
+        device: Device of the tensors.
+        kwargs: Additional keyword arguments.
+    Returns:
+        Generator of OpDynamicInput objects.
+    '''
+    make_func = functools.partial(make_tensor, dtype=dtype, device=device)
+    if not kwargs.get("only_dynamic_rank", False):
+        # add/sub_ext dynamic shape
+        yield OpDynamicInput(
+            op_compile_input=OpSampleInput(
+                op_input=ms.Tensor(shape=(None, None, None, None, None), dtype=dtype),
+                op_args=(ms.Tensor(shape=(None, None, None, 1, None), dtype=dtype),),
+                op_kwargs={"alpha": mutable(input_data=3.3, dynamic_len=False)},
+                op_name=f'{op_info.name}_dynamic_shape_compile_input'
+            ),
+            op_running_inputs=(
+                OpSampleInput(
+                    op_input=make_func(shape=(5, 5, 8, 5, 4)),
+                    op_args=(make_func(shape=(5, 5, 8, 1, 4)),),
+                    op_kwargs={"alpha": mutable(input_data=4.3, dynamic_len=False)},
+                    op_name=f'{op_info.name}_dynamic_shape_running_input'
+                ),
+                OpSampleInput(
+                    op_input=make_func(shape=(9, 9, 8, 8, 4)),
+                    op_args=(make_func(shape=(9, 9, 8, 1, 4)),),
+                    op_kwargs={"alpha": mutable(input_data=-2.1, dynamic_len=False)},
+                    op_name=f'{op_info.name}_dynamic_shape_running_input'
+                ),
+            )
         )
-        sample_inputs.append(compile_input)
-        op_params = [
-            ((5, 5), (5, 1), mutable(input_data=9.6, dynamic_len=False)),
-            ((9, 9, 7), (9, 9, 7), mutable(input_data=10.10, dynamic_len=False)),
-        ]
-        for input_shape, other_shape, alpha in op_params:
-            sample_inputs.append(OpSampleInput(
-                op_input=make_tensor(input_shape, ms.float32),
-                op_args=(make_tensor(other_shape, ms.float32),),
-                op_kwargs={"alpha": alpha},
-                op_name='add_running_input'
-            ))
-    else:
-        compile_input = OpSampleInput(
-            op_input=ms.Tensor(shape=(None, None, None, None, None), dtype=ms.float32),
-            op_args=(ms.Tensor(shape=(None, None, None, 1, None), dtype=ms.float32),),
-            op_kwargs={"alpha": mutable(input_data=3.3, dynamic_len=False)},
-            op_name=f'{op_info.name}_compile_input'
+    if not kwargs.get("only_dynamic_shape", False):
+        # add/sub_ext dynamic rank
+        yield OpDynamicInput(
+            op_compile_input=OpSampleInput(
+                op_input=ms.Tensor(shape=None, dtype=dtype),
+                op_args=(ms.Tensor(shape=None, dtype=dtype),),
+                op_kwargs={"alpha": mutable(input_data=2.33, dynamic_len=False)},
+                op_name=f'{op_info.name}_dynamic_rank_compile_input'
+            ),
+            op_running_inputs=(
+                OpSampleInput(
+                    op_input=make_func(shape=(5, 5)),
+                    op_args=(make_func(shape=(5, 5)),),
+                    op_kwargs={"alpha": mutable(input_data=9.6, dynamic_len=False)},
+                    op_name=f'{op_info.name}_dynamic_rank_running_input'
+                ),
+                OpSampleInput(
+                    op_input=make_func(shape=(9, 9, 7)),
+                    op_args=(make_func(shape=(9, 9, 7)),),
+                    op_kwargs={"alpha": mutable(input_data=10.10, dynamic_len=False)},
+                    op_name=f'{op_info.name}_dynamic_rank_running_input'
+                ),
+            )
         )
-        sample_inputs.append(compile_input)
-        op_params = [
-            ((5, 5, 8, 5, 4), (5, 5, 8, 1, 4), mutable(input_data=4.3, dynamic_len=False)),
-            ((9, 9, 8, 8, 4), (9, 9, 8, 1, 4), mutable(input_data=-2.1, dynamic_len=False)),
-        ]
-        for input_shape, other_shape, alpha in op_params:
-            sample_inputs.append(OpSampleInput(
-                op_input=make_tensor(input_shape, ms.float32),
-                op_args=(make_tensor(other_shape, ms.float32),),
-                op_kwargs={"alpha": alpha},
-                op_name=f'{op_info.name}_running_input'
-            ))
-    return sample_inputs
 
-# op_func_grad, used by gradient comparison if there are kwargs in op
-def add_ext_func_grad(x, y, alpha=1):
+# op_error_inputs_func for ops
+def error_inputs_add_sub_ext_func(op_info: OpInfo, dtype=None, device=None, **kwargs):
+    '''
+    Generate error inputs for add/sub_ext ops.
+    '''
+    # other shape does not match input
+    yield OpErrorInput(
+        op_sample_input=OpSampleInput(
+            op_input=make_tensor(shape=(2,), dtype=ms.float32),
+            op_args=(make_tensor(shape=(3,), dtype=ms.float32),),
+            op_kwargs={},
+            op_name=op_info.name,
+        ),
+        op_error_type=ValueError,
+        op_error_info='other shape does not match input',
+    )
+    # other is not tensor or number
+    yield OpErrorInput(
+        op_sample_input=OpSampleInput(
+            op_input=make_tensor(shape=(2,), dtype=ms.float32),
+            op_args=((1, 2),),
+            op_kwargs={},
+            op_name=op_info.name,
+        ),
+        op_error_type=TypeError,
+        op_error_info='other is not tensor or number',
+    )
+
+# op_func_without_kwargs, used by gradient comparison if there are kwargs in op
+def add_ext_func_grad_without_kwargs(x, y, alpha=1):
     return mint.add(x, y, alpha=alpha)
 
-def sub_ext_func_grad(x, y, alpha=1):
+def sub_ext_func_grad_without_kwargs(x, y, alpha=1):
     return mint.sub(x, y, alpha=alpha)
+
+# wrap tensor method for tanh
+def tensor_tanh_ms(op_input):
+    return op_input.tanh()
+
+def tensor_tanh_torch(op_input):
+    return op_input.tanh()
+
+# wrap nn method for tanh
+def nn_tanh_ms(op_input):
+    return mint.nn.Tanh()(op_input)
+
+def nn_tanh_torch(op_input):
+    return torch.nn.Tanh()(op_input)
+
+# sample inputs functions for chunk
+def basic_sample_inputs_mint_chunk(op_info: OpInfo, dtype=None, device=None, **kwargs):
+    '''
+    Generate basic sample inputs for mint.chunk op.
+    '''
+    S = SMALL_DIM_SIZE
+    make_arg = functools.partial(make_tensor, device=device, dtype=dtype)
+
+    cases = (
+        ((S, S, S), (2,)),     # chunks only
+        ((S, S, S), (S, 1)),   # chunks=S, dim=1
+        ((S, S, S), (S, -1)),  # chunks=S, dim=-1
+    )
+    for shape, args in cases:
+        yield OpSampleInput(
+            op_input=make_arg(shape),
+            op_args=args,
+            op_kwargs={},
+            op_name=op_info.name,
+        )
+
+def extra_sample_inputs_mint_chunk(op_info: OpInfo, dtype=None, device=None, **kwargs):
+    '''
+    Generate extra sample inputs for mint.chunk op.
+    '''
+    make_arg = functools.partial(make_tensor, device=device, dtype=dtype)
+
+    # 0D is not supported by mint.chunk, will be added to error cases later
+    cases = (
+        ((3,), 5, 0),                      # 1D: ragged last (chunks > size), dim=0
+        ((3, 6), 3, 1),                    # 2D: equal split, dim=1
+        ((2, 3, 4), 3, -1),                # 3D: non-equal split, last dim
+        ((2, 2, 2, 2), 2, 0),              # 4D: equal split, dim=0
+        ((2, 2, 2, 3, 2), 2, 3),           # 5D: non-equal split, dim=3
+        ((2, 2, 2, 2, 2, 3), 4, 5),        # 6D: ragged last (chunks > size), dim=5
+        ((2, 2, 2, 2, 2, 2, 3), 2, -1),    # 7D: non-equal split, last dim
+        ((2, 2, 2, 2, 2, 2, 2, 4), 2, 7),  # 8D: equal split, dim=7
+    )
+    for shape, chunks, dim in cases:
+        yield OpSampleInput(
+            op_input=make_arg(shape),
+            op_args=(chunks, dim),
+            op_kwargs={},
+            op_name=op_info.name,
+        )
+
+def dynamic_sample_inputs_mint_chunk(op_info: OpInfo, dtype=None, device=None, **kwargs):
+    '''
+    Generate dynamic sample inputs for mint.chunk op.
+    '''
+    # chunk infer does NOT support dynamic rank and does NOT support the case
+    # when the dimension specified by `dim` is dynamic. So we ensure the `dim`
+    # dimension size is static at compile time, while other dimensions can be dynamic.
+    make_func = functools.partial(make_tensor, dtype=dtype, device=device)
+
+    if not kwargs.get("only_dynamic_rank", False):
+        # Case A: 2D input, dim=1 static, other dim dynamic
+        chunks, dim = 4, 1
+        yield OpDynamicInput(
+            op_compile_input=OpSampleInput(
+                op_input=ms.Tensor(shape=(None, 6), dtype=dtype),  # dim=1 is static 6
+                op_args=(chunks, dim),
+                op_kwargs={},
+                op_name=f"{op_info.name}_dynamic_shape_compile_input_A",
+            ),
+            op_running_inputs=(
+                OpSampleInput(
+                    op_input=make_func(shape=(3, 6)),
+                    op_args=(chunks, dim),
+                    op_kwargs={},
+                    op_name=f"{op_info.name}_dynamic_shape_running_input_A",
+                ),
+                OpSampleInput(
+                    op_input=make_func(shape=(5, 6)),
+                    op_args=(chunks, dim),
+                    op_kwargs={},
+                    op_name=f"{op_info.name}_dynamic_shape_running_input_A",
+                ),
+            ),
+        )
+
+        # Case B: 3D input, dim=0 static, other dims dynamic
+        chunks, dim = 3, 0
+        yield OpDynamicInput(
+            op_compile_input=OpSampleInput(
+                op_input=ms.Tensor(shape=(6, None, 2), dtype=dtype),  # dim=0 is static 6
+                op_args=(chunks, dim),
+                op_kwargs={},
+                op_name=f"{op_info.name}_dynamic_shape_compile_input_B",
+            ),
+            op_running_inputs=(
+                OpSampleInput(
+                    op_input=make_func(shape=(6, 3, 2)),
+                    op_args=(chunks, dim),
+                    op_kwargs={},
+                    op_name=f"{op_info.name}_dynamic_shape_running_input_B",
+                ),
+                OpSampleInput(
+                    op_input=make_func(shape=(6, 5, 2)),
+                    op_args=(chunks, dim),
+                    op_kwargs={},
+                    op_name=f"{op_info.name}_dynamic_shape_running_input_B",
+                ),
+            ),
+        )
+
+# sample inputs functions for gather
+def basic_sample_inputs_mint_gather(op_info: OpInfo, dtype=None, device=None, **kwargs):
+    '''
+    Generate basic sample inputs for mint.gather op.
+    Cover 1D/2D common cases.
+    '''
+    S = SMALL_DIM_SIZE
+    make_x = functools.partial(make_tensor, device=device, dtype=dtype)
+
+    # index helper: default int64, low=0; call with shape=..., high=extent
+    make_index = functools.partial(make_tensor, device=device, low=0, dtype=ms.int64)
+
+    # 1D: dim=0, index length <= extent
+    x_shape = (S,)
+    yield OpSampleInput(
+        op_input=make_x(x_shape),
+        op_args=(0, make_index(shape=(S,), high=x_shape[0])),
+        op_kwargs={},
+        op_name=op_info.name,
+    )
+
+    # 2D: dim=0 and dim=1
+    x_shape = (S, S)
+    yield OpSampleInput(
+        op_input=make_x(x_shape),
+        op_args=(0, make_index(shape=(S, S), high=x_shape[0])),
+        op_kwargs={},
+        op_name=op_info.name,
+    )
+    yield OpSampleInput(
+        op_input=make_x(x_shape),
+        op_args=(1, make_index(shape=(S, S // 2), high=x_shape[1])),
+        op_kwargs={},
+        op_name=op_info.name,
+    )
+
+
+def extra_sample_inputs_mint_gather(op_info: OpInfo, dtype=None, device=None, **kwargs):
+    '''
+    Generate extra sample inputs for mint.gather op.
+    Requirements:
+    - cover 0D and 3D..8D (1D/2D already included in basic).
+    - include an empty index case.
+    Keep shapes small for resource efficiency.
+    '''
+    S = SMALL_DIM_SIZE
+    make_x = functools.partial(make_tensor, device=device, dtype=dtype)
+    make_index = functools.partial(make_tensor, device=device, low=0, dtype=ms.int64)
+
+    # 0D scalar input, dim=0, index: scalar 0
+    x_shape = ()
+    yield OpSampleInput(
+        op_input=make_x(x_shape),
+        op_args=(0, make_index(shape=(), high=1)),
+        op_kwargs={},
+        op_name=op_info.name,
+    )
+
+    # Empty index tensor case (1D input). Although 1D was in basic, this is a distinct edge case.
+    x_shape = (S,)
+    yield OpSampleInput(
+        op_input=make_x(x_shape),
+        op_args=(0, make_index(shape=(0,), high=1, dtype=ms.int32)),
+        op_kwargs={},
+        op_name=op_info.name,
+    )
+
+    # 3D: gather along middle dim (dim=1)
+    x_shape = (2, 3, 4)
+    yield OpSampleInput(
+        op_input=make_x(x_shape),
+        op_args=(1, make_index(shape=(2, 2, 4), high=x_shape[1])),
+        op_kwargs={},
+        op_name=op_info.name,
+    )
+
+    # 4D: negative dim (-1)
+    x_shape = (2, 2, 3, 2)
+    yield OpSampleInput(
+        op_input=make_x(x_shape),
+        op_args=(-1, make_index(shape=(2, 2, 3, 1), high=x_shape[-1])),
+        op_kwargs={},
+        op_name=op_info.name,
+    )
+
+    # 5D: dim=3, non-dim axes of index <= input
+    x_shape = (2, 2, 2, 3, 2)
+    yield OpSampleInput(
+        op_input=make_x(x_shape),
+        op_args=(3, make_index(shape=(2, 2, 2, 2, 2), high=x_shape[3])),
+        op_kwargs={},
+        op_name=op_info.name,
+    )
+
+    # 6D: dim=0
+    x_shape = (3, 2, 2, 2, 2, 2)
+    yield OpSampleInput(
+        op_input=make_x(x_shape),
+        op_args=(0, make_index(shape=(2, 2, 2, 2, 2, 2), high=x_shape[0])),
+        op_kwargs={},
+        op_name=op_info.name,
+    )
+
+    # 7D: last dim
+    x_shape = (2, 2, 2, 2, 2, 2, 3)
+    yield OpSampleInput(
+        op_input=make_x(x_shape),
+        op_args=(-1, make_index(shape=(2, 2, 2, 2, 2, 2, 2), high=x_shape[-1])),
+        op_kwargs={},
+        op_name=op_info.name,
+    )
+
+    # 8D: dim=5
+    x_shape = (2, 2, 2, 2, 2, 4, 2, 2)
+    yield OpSampleInput(
+        op_input=make_x(x_shape),
+        op_args=(5, make_index(shape=(2, 2, 2, 2, 2, 2, 2, 2), high=x_shape[5])),
+        op_kwargs={},
+        op_name=op_info.name,
+    )
+
+
+def dynamic_sample_inputs_mint_gather(op_info: OpInfo, dtype=None, device=None, **kwargs):
+    '''
+    Generate dynamic sample inputs for mint.gather op.
+    Consider both dynamic_shape and dynamic_rank.
+    Notes per infer logic (gather_d.cc):
+      - dim should be a scalar constant.
+      - index.rank must equal input.rank.
+      - For non-dim axes, dynamic shapes lead to retry; so keep non-dim axes static at compile time.
+    '''
+    make_func = functools.partial(make_tensor, dtype=dtype, device=device)
+
+    if not kwargs.get("only_dynamic_rank", False):
+        # Dynamic shape case 1: 2D input, dim=1 static length, axis 0 static at compile time
+        dim = 1
+        yield OpDynamicInput(
+            op_compile_input=OpSampleInput(
+                op_input=ms.Tensor(shape=(5, None), dtype=dtype),  # non-dim axis (0) static
+                op_args=(dim, ms.Tensor(shape=(5, None), dtype=ms.int64)),  # index dim-axis length dynamic
+                op_kwargs={},
+                op_name=f"{op_info.name}_dynamic_shape_compile_input_A",
+            ),
+            op_running_inputs=(
+                OpSampleInput(
+                    op_input=make_func(shape=(5, 6)),
+                    op_args=(dim, make_tensor(shape=(5, 3), dtype=ms.int64, device=device, low=0, high=6)),
+                    op_kwargs={},
+                    op_name=f"{op_info.name}_dynamic_shape_running_input_A",
+                ),
+                OpSampleInput(
+                    op_input=make_func(shape=(5, 8)),
+                    op_args=(dim, make_tensor(shape=(5, 4), dtype=ms.int64, device=device, low=0, high=8)),
+                    op_kwargs={},
+                    op_name=f"{op_info.name}_dynamic_shape_running_input_A",
+                ),
+            ),
+        )
+
+        # Dynamic shape case 2: 3D input, dim=0 (static), other axes dynamic only on input
+        dim = 0
+        yield OpDynamicInput(
+            op_compile_input=OpSampleInput(
+                op_input=ms.Tensor(shape=(6, None, 2), dtype=dtype),  # dim axis static
+                op_args=(dim, ms.Tensor(shape=(None, 2, 2), dtype=ms.int64)),  # index dim-axis length dynamic
+                op_kwargs={},
+                op_name=f"{op_info.name}_dynamic_shape_compile_input_B",
+            ),
+            op_running_inputs=(
+                OpSampleInput(
+                    op_input=make_func(shape=(6, 3, 2)),
+                    op_args=(dim, make_tensor(shape=(3, 2, 2), dtype=ms.int64, device=device, low=0, high=6)),
+                    op_kwargs={},
+                    op_name=f"{op_info.name}_dynamic_shape_running_input_B",
+                ),
+                OpSampleInput(
+                    op_input=make_func(shape=(6, 5, 2)),
+                    op_args=(dim, make_tensor(shape=(4, 2, 2), dtype=ms.int64, device=device, low=0, high=6)),
+                    op_kwargs={},
+                    op_name=f"{op_info.name}_dynamic_shape_running_input_B",
+                ),
+            ),
+        )
+
+    if not kwargs.get("only_dynamic_shape", False):
+        # Dynamic rank case: input/index with unknown rank at compile time.
+        dim = 0
+        yield OpDynamicInput(
+            op_compile_input=OpSampleInput(
+                op_input=ms.Tensor(shape=None, dtype=dtype),
+                op_args=(dim, ms.Tensor(shape=None, dtype=ms.int64)),
+                op_kwargs={},
+                op_name=f"{op_info.name}_dynamic_rank_compile_input",
+            ),
+            op_running_inputs=(
+                OpSampleInput(
+                    op_input=make_func(shape=(3,)),
+                    op_args=(dim, make_tensor(shape=(2,), dtype=ms.int64, device=device, low=0, high=3)),
+                    op_kwargs={},
+                    op_name=f"{op_info.name}_dynamic_rank_running_input",
+                ),
+                OpSampleInput(
+                    op_input=make_func(shape=(2, 3)),
+                    op_args=(dim, make_tensor(shape=(2, 3), dtype=ms.int64, device=device, low=0, high=2)),
+                    op_kwargs={},
+                    op_name=f"{op_info.name}_dynamic_rank_running_input",
+                ),
+            ),
+        )
+
+# sample inputs functions for mint.nn.functional.interpolate
+def _normalize_mode_and_ranks(mode: str):
+    # Map the op_db mode to runtime interpolate mode and supported ranks
+    if mode in ("nearest1d", "nearest2d", "nearest3d"):
+        internal_mode = "nearest"
+        ranks = {"nearest1d": [1], "nearest2d": [2], "nearest3d": [3]}[mode]
+    else:
+        internal_mode = mode
+        ranks = {
+            "nearest": [1, 2, 3],
+            "linear": [1],
+            "bilinear": [2],
+            "bicubic": [2],
+            "trilinear": [3],
+        }[mode]
+    return internal_mode, ranks
+
+
+def basic_sample_inputs_mint_interpolate(op_info: OpInfo, dtype=None, device=None, **kwargs):
+    '''
+    Generate basic sample inputs for mint.nn.functional.interpolate.
+    Reference torch's sample_inputs_interpolate:
+      - cover size and scale_factor usages
+      - align_corners for linear-family: True/False/None; for nearest: None only
+    '''
+    mode = kwargs.get("mode")
+    internal_mode, ranks = _normalize_mode_and_ranks(mode)
+
+    if internal_mode in ("linear", "bilinear", "bicubic", "trilinear"):
+        align_corners_options = (True, False, None)
+    else:
+        align_corners_options = (None,)
+
+    N, C = 1, 1
+    D = 2
+    S_small = 2
+    S_large = 3
+
+    def shape_with_nc(side: int, rank: int):
+        return tuple([N, C] + [side] * rank)
+
+    make_arg = functools.partial(make_tensor, device=device, dtype=dtype, low=-1, high=1)
+
+    for align_corners in align_corners_options:
+        for rank in ranks:
+            # Using size
+            size_small = tuple([S_small] * rank)
+            size_large = tuple([S_large] * rank)
+            yield OpSampleInput(
+                op_input=make_arg(shape_with_nc(D, rank)),
+                op_args=(),
+                op_kwargs={
+                    "size": size_small,
+                    "scale_factor": None,
+                    "mode": internal_mode,
+                    "align_corners": align_corners,
+                    "recompute_scale_factor": None,
+                },
+                op_name=op_info.name,
+            )
+            yield OpSampleInput(
+                op_input=make_arg(shape_with_nc(D, rank)),
+                op_args=(),
+                op_kwargs={
+                    "size": size_large,
+                    "scale_factor": None,
+                    "mode": internal_mode,
+                    "align_corners": align_corners,
+                    "recompute_scale_factor": None,
+                },
+                op_name=op_info.name,
+            )
+
+            # Using scale_factor and varying recompute_scale_factor
+            for recompute in (False, True):
+                for scale in (1.7, 0.6):
+                    yield OpSampleInput(
+                        op_input=make_arg(shape_with_nc(D, rank)),
+                        op_args=(),
+                        op_kwargs={
+                            "size": None,
+                            "scale_factor": scale,
+                            "mode": internal_mode,
+                            "align_corners": align_corners,
+                            "recompute_scale_factor": recompute,
+                        },
+                        op_name=op_info.name,
+                    )
+
+
+def dynamic_sample_inputs_mint_interpolate(op_info: OpInfo, dtype=None, device=None, **kwargs):
+    '''
+    Generate dynamic sample inputs for mint.nn.functional.interpolate.
+    Guideline based on upsample_forward_base inference:
+      - exactly one of size or scale_factor must be provided
+      - dynamic shape: spatial dims can be None at compile time
+      - dynamic rank: compile with shape=None and run with specific ranks
+    '''
+    mode = kwargs.get("mode")
+    internal_mode, ranks = _normalize_mode_and_ranks(mode)
+
+    if internal_mode in ("linear", "bilinear", "bicubic", "trilinear"):
+        dyn_align_corners = (True, False)
+    else:
+        dyn_align_corners = (None,)
+
+    N, C = 1, 1
+    D1 = 2
+    D2 = 3
+    S_target = 2
+
+    make_func = functools.partial(make_tensor, dtype=dtype, device=device, low=-1, high=1)
+
+    def nc_shape(rank: int, side: int):
+        return tuple([N, C] + [side] * rank)
+
+    if not kwargs.get("only_dynamic_rank", False):
+        # Dynamic shape with size fixed at compile time
+        for rank in ranks:
+            size_tuple = tuple([S_target] * rank)
+            for align_corners in dyn_align_corners:
+                yield OpDynamicInput(
+                    op_compile_input=OpSampleInput(
+                        op_input=ms.Tensor(shape=tuple([N, C] + [None] * rank), dtype=dtype),
+                        op_args=(),
+                        op_kwargs={
+                            "size": size_tuple,
+                            "scale_factor": None,
+                            "mode": internal_mode,
+                            "align_corners": align_corners,
+                            "recompute_scale_factor": None,
+                        },
+                        op_name=f'{op_info.name}_dynamic_shape_compile_input_size_r{rank}',
+                    ),
+                    op_running_inputs=(
+                        OpSampleInput(
+                            op_input=make_func(shape=nc_shape(rank, D1)),
+                            op_args=(),
+                            op_kwargs={
+                                "size": size_tuple,
+                                "scale_factor": None,
+                                "mode": internal_mode,
+                                "align_corners": align_corners,
+                                "recompute_scale_factor": None,
+                            },
+                            op_name=f'{op_info.name}_dynamic_shape_running_input_size_r{rank}',
+                        ),
+                        OpSampleInput(
+                            op_input=make_func(shape=nc_shape(rank, D2)),
+                            op_args=(),
+                            op_kwargs={
+                                "size": size_tuple,
+                                "scale_factor": None,
+                                "mode": internal_mode,
+                                "align_corners": align_corners,
+                                "recompute_scale_factor": None,
+                            },
+                            op_name=f'{op_info.name}_dynamic_shape_running_input_size_r{rank}',
+                        ),
+                    ),
+                )
+
+        # Dynamic shape with scale_factor fixed at compile time
+        for rank in ranks:
+            for align_corners in dyn_align_corners:
+                for scale in (1.7, 0.6):
+                    yield OpDynamicInput(
+                        op_compile_input=OpSampleInput(
+                            op_input=ms.Tensor(shape=tuple([N, C] + [None] * rank), dtype=dtype),
+                            op_args=(),
+                            op_kwargs={
+                                "size": None,
+                                "scale_factor": scale,
+                                "mode": internal_mode,
+                                "align_corners": align_corners,
+                                "recompute_scale_factor": None,
+                            },
+                            op_name=f'{op_info.name}_dynamic_shape_compile_input_scale_r{rank}',
+                        ),
+                        op_running_inputs=(
+                            OpSampleInput(
+                                op_input=make_func(shape=nc_shape(rank, D1)),
+                                op_args=(),
+                                op_kwargs={
+                                    "size": None,
+                                    "scale_factor": scale,
+                                    "mode": internal_mode,
+                                    "align_corners": align_corners,
+                                    "recompute_scale_factor": None,
+                                },
+                                op_name=f'{op_info.name}_dynamic_shape_running_input_scale_r{rank}',
+                            ),
+                            OpSampleInput(
+                                op_input=make_func(shape=nc_shape(rank, D2)),
+                                op_args=(),
+                                op_kwargs={
+                                    "size": None,
+                                    "scale_factor": scale,
+                                    "mode": internal_mode,
+                                    "align_corners": align_corners,
+                                    "recompute_scale_factor": None,
+                                },
+                                op_name=f'{op_info.name}_dynamic_shape_running_input_scale_r{rank}',
+                            ),
+                        ),
+                    )
+
+    if not kwargs.get("only_dynamic_shape", False):
+        # Dynamic rank with size specified
+        for rank in ranks:
+            size_tuple = tuple([S_target] * rank)
+            align_corners = dyn_align_corners[0]
+            yield OpDynamicInput(
+                op_compile_input=OpSampleInput(
+                    op_input=ms.Tensor(shape=None, dtype=dtype),
+                    op_args=(),
+                    op_kwargs={
+                        "size": size_tuple,
+                        "scale_factor": None,
+                        "mode": internal_mode,
+                        "align_corners": align_corners,
+                        "recompute_scale_factor": None,
+                    },
+                    op_name=f'{op_info.name}_dynamic_rank_compile_input_r{rank}',
+                ),
+                op_running_inputs=(
+                    OpSampleInput(
+                        op_input=make_func(shape=nc_shape(rank, D1)),
+                        op_args=(),
+                        op_kwargs={
+                            "size": size_tuple,
+                            "scale_factor": None,
+                            "mode": internal_mode,
+                            "align_corners": align_corners,
+                            "recompute_scale_factor": None,
+                        },
+                        op_name=f'{op_info.name}_dynamic_rank_running_input_r{rank}',
+                    ),
+                    OpSampleInput(
+                        op_input=make_func(shape=nc_shape(rank, D2)),
+                        op_args=(),
+                        op_kwargs={
+                            "size": size_tuple,
+                            "scale_factor": None,
+                            "mode": internal_mode,
+                            "align_corners": align_corners,
+                            "recompute_scale_factor": None,
+                        },
+                        op_name=f'{op_info.name}_dynamic_rank_running_input_r{rank}',
+                    ),
+                ),
+            )
 
 # op database
 op_db: Dict[str, OpInfo] = {
-    'add_ext': BinaryOpInfo(
-        name='add_ext',
+    'mint.add': BinaryOpInfo(
+        name='mint.add',
         op=mint.add,
-        op_func_grad=add_ext_func_grad,
+        op_func_without_kwargs=add_ext_func_grad_without_kwargs,
         ref=torch.add,
         tensor_variant=lambda op_input, *op_args, **op_kwargs: op_input.add(op_args[0], alpha=op_kwargs.get('alpha', 1)),
         dtypes_ascend=tuple(d for d in dtypes_as_torch if d != ms.bfloat16),
         dtypes_ascend910b=dtypes_as_torch,
         dtypes_cpu=tuple([d for d in dtypes_as_torch if d != ms.bfloat16 and d != ms.bool_] + list(dtypes_extra_uint)),
         dtypes_gpu=tuple([d for d in dtypes_as_torch if d != ms.bfloat16 and d != ms.bool_] + list(dtypes_extra_uint)),
-        op_sample_inputs_func=sample_inputs_add_sub_ext_func,
-        op_dynamic_inputs_func=dynamic_inputs_add_sub_ext_func,
+        op_basic_reference_inputs_func=basic_sample_inputs_add_sub_ext,
+        op_dynamic_inputs_func=dynamic_sample_inputs_add_sub_ext,
+        op_error_inputs_func=error_inputs_add_sub_ext_func,
     ),
-    'sub_ext': BinaryOpInfo(
-        name='sub_ext',
+    'mint.sub': BinaryOpInfo(
+        name='mint.sub',
         op=mint.sub,
-        op_func_grad=sub_ext_func_grad,
+        op_func_without_kwargs=sub_ext_func_grad_without_kwargs,
         ref=torch.sub,
+        # tensor_variant is now a unused parameter, may be removed in the future
         tensor_variant=lambda op_input, *op_args, **op_kwargs: op_input.sub(op_args[0], alpha=op_kwargs.get('alpha', 1)),
         dtypes_ascend=tuple(d for d in dtypes_as_torch if d != ms.bfloat16 and d != ms.bool_),
         dtypes_ascend910b=tuple(d for d in dtypes_as_torch if d != ms.bool_),
         dtypes_cpu=tuple([d for d in dtypes_as_torch if d != ms.bfloat16 and d != ms.bool_] + list(dtypes_extra_uint)),
         dtypes_gpu=tuple([d for d in dtypes_as_torch if d != ms.bfloat16 and d != ms.bool_] + list(dtypes_extra_uint)),
-        op_sample_inputs_func=sample_inputs_add_sub_ext_func,
-        op_dynamic_inputs_func=dynamic_inputs_add_sub_ext_func,
+        op_basic_reference_inputs_func=basic_sample_inputs_add_sub_ext,
+        op_dynamic_inputs_func=dynamic_sample_inputs_add_sub_ext,
+        op_error_inputs_func=error_inputs_add_sub_ext_func,
+    ),
+    'mint.tanh': UnaryOpInfo(
+        name='mint.tanh',
+        op=mint.tanh,
+        ref=torch.tanh,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if (not d.is_complex and d != ms.bfloat16 and d != ms.float64)),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch if (not d.is_complex and d != ms.float64)),
+        #dtypes_cpu=tuple(d for d in dtypes_as_torch if (d.is_floating_point or d.is_complex) and d != ms.bfloat16),
+        #dtypes_gpu=tuple(d for d in dtypes_as_torch if (d.is_floating_point or d.is_complex) and d != ms.bfloat16),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        default_loss_override={ms.float16: 1e-3, ms.float32: 1e-4},
+        # tanh has precision problem when converting input from half(fp16) to float
+        convert_half_to_float=False,
+    ),
+    'Tensor.tanh': UnaryOpInfo(
+        name='Tensor.tanh',
+        op=tensor_tanh_ms,
+        ref=tensor_tanh_torch,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if (not d.is_complex and d != ms.bfloat16 and d != ms.float64)),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch if (not d.is_complex and d != ms.float64)),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        # tanh has precision problem when converting input from half(fp16) to float
+        convert_half_to_float=False,
+    ),
+    'mint.nn.Tanh': UnaryOpInfo(
+        name='mint.nn.Tanh',
+        op=nn_tanh_ms,
+        ref=nn_tanh_torch,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if (not d.is_complex and d != ms.bfloat16 and d != ms.float64)),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch if (not d.is_complex and d != ms.float64)),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        # tanh has precision problem when converting input from half(fp16) to float
+        convert_half_to_float=False,
+    ),
+    'mint.chunk': OpInfo(
+        name='mint.chunk',
+        op=mint.chunk,
+        ref=torch.chunk,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if d != ms.bfloat16),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        op_basic_reference_inputs_func=basic_sample_inputs_mint_chunk,
+        op_extra_reference_inputs_func=extra_sample_inputs_mint_chunk,
+        op_dynamic_inputs_func=dynamic_sample_inputs_mint_chunk, # mint.chunk limitedly supports dynamic cases
+    ),
+    'mint.gather': OpInfo(
+        name='mint.gather',
+        op=mint.gather,
+        ref=torch.gather,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if (not d.is_complex and d != ms.bfloat16)),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch if not d.is_complex),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        op_basic_reference_inputs_func=basic_sample_inputs_mint_gather,
+        op_extra_reference_inputs_func=extra_sample_inputs_mint_gather,
+        op_dynamic_inputs_func=dynamic_sample_inputs_mint_gather,
+    ),
+    'mint.nn.functional.interpolate(mode="bilinear")': OpInfo(
+        name='mint.nn.functional.interpolate(mode="bilinear")',
+        op=mint.nn.functional.interpolate,
+        ref=torch.nn.functional.interpolate,
+        # On Ascend 910A, the results match PTA bitwise, but the deviation vs torch_cpu is large,
+        # thus it should be considered unavailable.
+        dtypes_ascend=(),
+        dtypes_ascend910b=(ms.float16, ms.float32),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        op_basic_reference_inputs_func=functools.partial(basic_sample_inputs_mint_interpolate, mode="bilinear"),
+        op_extra_reference_inputs_func=None,
+        op_dynamic_inputs_func=functools.partial(dynamic_sample_inputs_mint_interpolate, mode="bilinear"),
+    ),
+    'mint.nn.functional.interpolate(mode="trilinear")': OpInfo(
+        name='mint.nn.functional.interpolate(mode="trilinear")',
+        op=mint.nn.functional.interpolate,
+        ref=torch.nn.functional.interpolate,
+        dtypes_ascend=(ms.float16, ms.float32, ms.float64),
+        dtypes_ascend910b=(ms.float16, ms.float32, ms.float64),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        op_basic_reference_inputs_func=functools.partial(basic_sample_inputs_mint_interpolate, mode="trilinear"),
+        op_extra_reference_inputs_func=None,
+        op_dynamic_inputs_func=functools.partial(dynamic_sample_inputs_mint_interpolate, mode="trilinear"),
+    ),
+    'mint.nn.functional.interpolate(mode="bicubic")': OpInfo(
+        name='mint.nn.functional.interpolate(mode="bicubic")',
+        op=mint.nn.functional.interpolate,
+        ref=torch.nn.functional.interpolate,
+        dtypes_ascend=(ms.float16, ms.float32),
+        dtypes_ascend910b=(ms.float16, ms.float32),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        op_basic_reference_inputs_func=functools.partial(basic_sample_inputs_mint_interpolate, mode="bicubic"),
+        op_extra_reference_inputs_func=None,
+        op_dynamic_inputs_func=functools.partial(dynamic_sample_inputs_mint_interpolate, mode="bicubic"),
+    ),
+    'mint.nn.functional.interpolate(mode="linear")': OpInfo(
+        name='mint.nn.functional.interpolate(mode="linear")',
+        op=mint.nn.functional.interpolate,
+        ref=torch.nn.functional.interpolate,
+        # On Ascend 910A, the results match PTA bitwise, but the deviation vs torch_cpu is large,
+        # thus it should be considered unavailable.
+        dtypes_ascend=(),
+        dtypes_ascend910b=(ms.float16, ms.float32),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        op_basic_reference_inputs_func=functools.partial(basic_sample_inputs_mint_interpolate, mode="linear"),
+        op_extra_reference_inputs_func=None,
+        op_dynamic_inputs_func=functools.partial(dynamic_sample_inputs_mint_interpolate, mode="linear"),
+    ),
+    'mint.nn.functional.interpolate(mode="nearest")-1d': OpInfo(
+        name='mint.nn.functional.interpolate(mode="nearest")-1d',
+        op=mint.nn.functional.interpolate,
+        ref=torch.nn.functional.interpolate,
+        dtypes_ascend=(ms.uint8, ms.float16, ms.float32, ms.float64),
+        dtypes_ascend910b=(ms.uint8, ms.float16, ms.float32, ms.float64, ms.bfloat16),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        op_basic_reference_inputs_func=functools.partial(basic_sample_inputs_mint_interpolate, mode="nearest1d"),
+        op_extra_reference_inputs_func=None,
+        op_dynamic_inputs_func=functools.partial(dynamic_sample_inputs_mint_interpolate, mode="nearest1d"),
+    ),
+    'mint.nn.functional.interpolate(mode="nearest")-2d': OpInfo(
+        name='mint.nn.functional.interpolate(mode="nearest")-2d',
+        op=mint.nn.functional.interpolate,
+        ref=torch.nn.functional.interpolate,
+        dtypes_ascend=(ms.uint8, ms.float16, ms.float32),
+        dtypes_ascend910b=(ms.uint8, ms.float16, ms.float32, ms.bfloat16),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        op_basic_reference_inputs_func=functools.partial(basic_sample_inputs_mint_interpolate, mode="nearest2d"),
+        op_extra_reference_inputs_func=None,
+        op_dynamic_inputs_func=functools.partial(dynamic_sample_inputs_mint_interpolate, mode="nearest2d"),
+    ),
+    'mint.nn.functional.interpolate(mode="nearest")-3d': OpInfo(
+        name='mint.nn.functional.interpolate(mode="nearest")-3d',
+        op=mint.nn.functional.interpolate,
+        ref=torch.nn.functional.interpolate,
+        dtypes_ascend=(ms.float16, ms.float32, ms.float64),
+        dtypes_ascend910b=(ms.float16, ms.float32, ms.float64),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        op_basic_reference_inputs_func=functools.partial(basic_sample_inputs_mint_interpolate, mode="nearest3d"),
+        op_extra_reference_inputs_func=None,
+        op_dynamic_inputs_func=functools.partial(dynamic_sample_inputs_mint_interpolate, mode="nearest3d"),
     ),
 }
 
 all_op_db = list(op_db.keys())
 
 binary_op_db = [
-    'add_ext',
-    'sub_ext',
+    'mint.add',
+    'mint.sub',
+]
+
+unary_op_db = [
+    'mint.tanh',
+    'Tensor.tanh',
+    'mint.nn.Tanh',
+]
+
+other_op_db = [
+    'mint.chunk',
+    'mint.gather',
+    'mint.nn.functional.interpolate(mode="bilinear")',
+    'mint.nn.functional.interpolate(mode="trilinear")',
+    'mint.nn.functional.interpolate(mode="bicubic")',
+    'mint.nn.functional.interpolate(mode="linear")',
+    'mint.nn.functional.interpolate(mode="nearest")-1d',
+    'mint.nn.functional.interpolate(mode="nearest")-2d',
+    'mint.nn.functional.interpolate(mode="nearest")-3d',
 ]
 
 def get_op_info(op_name: str, *, op_database: Optional[Dict[str, OpInfo]] = None) -> OpInfo:

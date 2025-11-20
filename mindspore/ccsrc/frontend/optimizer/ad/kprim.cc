@@ -25,7 +25,7 @@
 #include "ir/anf.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
-#include "frontend/operator/primitive_py.h"
+#include "include/frontend/operator/primitive_py.h"
 #include "ir/meta_func_graph.h"
 #include "ir/func_graph_cloner.h"
 #include "ir/manager.h"
@@ -126,7 +126,7 @@ std::vector<size_t> GetNeedCloneInputIndex(const PrimitivePtr &prim) {
   if (!prim->inplace_prim()) {
     return {};
   }
-  auto handle = mindspore::expander::bprop::BpropIRBuilderFactory::Instance().GetBuilder(prim->name());
+  auto handle = mindspore::expander::bprop::GetBpropIRBuilder(prim->name());
   if (handle != nullptr && handle->clone_inplace_input_func != nullptr) {
     return prim->rw_write_input_indexes();
   }

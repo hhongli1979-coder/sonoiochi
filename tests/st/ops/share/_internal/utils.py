@@ -26,7 +26,7 @@ import numpy as np
 import mindspore as ms
 from mindspore.common.api import _pynative_executor
 from mindspore.common.dtype import _dtype_to_nptype
-from typing import Optional
+from typing import Optional, Tuple
 
 class OpSampleInput:
     """Container of a single operation invocation sample.
@@ -103,7 +103,9 @@ class OpSampleInput:
         """Flatten input/args/kwargs (and optional dout) into a single args tuple.
 
         Args:
-            append_dout: Optional extra output gradients to append.
+            append_dout: Optional extra output gradients (sens) to append as a single
+                positional argument. For multi-output ops, pass a tuple of dout
+                tensors and it will be appended as one argument without expansion.
 
         Returns:
             A new OpSampleInput whose `op_args` contains all flattened arguments,
@@ -122,7 +124,9 @@ class OpSampleInput:
         op_args.extend(_to_args_list(self.op_args))
         op_args.extend(_to_args_list(self.op_kwargs))
         if append_dout is not None:
-            op_args.extend(_to_args_list(append_dout))
+            # Append sens as a single argument (do NOT expand lists/tuples),
+            # so that multi-output dout can be passed correctly.
+            op_args.append(append_dout)
 
         return OpSampleInput(
             op_input=None,
@@ -236,7 +240,10 @@ class OpSampleInput:
             if isinstance(x, (ms.Tensor, torch.Tensor, np.ndarray)):
                 sum_info = f"{type(x).__name__}(shape={x.shape}, dtype={x.dtype}"
                 if values:
-                    sum_info += f", mean={x.mean()}, max={x.max()}, min={x.min()}"
+                    x_mean = tensor_to_numpy(x).mean()
+                    x_max = tensor_to_numpy(x).max()
+                    x_min = tensor_to_numpy(x).min()
+                    sum_info += f", mean={x_mean}, max={x_max}, min={x_min}"
                 return sum_info + ")"
             elif isinstance(x, list):
                 return "list[" + ", ".join(map(_tensor_summary, x)) + "]"
@@ -255,6 +262,52 @@ class OpSampleInput:
                f"op_args={print_func(self.op_args)},\n" + \
                f"op_kwargs={print_func(self.op_kwargs)},\n" + \
                f"op_name={print_func(self.op_name)})"
+
+
+class OpErrorInput:
+    '''
+    Container of a single error input sample.
+    Attributes:
+        op_sample_input: The sample input that caused the error.
+        op_error_type: The type of error.
+        op_error_info: The info of error.
+    '''
+    __slots__ = [
+        "op_sample_input",
+        "op_error_type",
+        "op_error_info",
+    ]
+
+    def __init__(
+        self,
+        op_sample_input: OpSampleInput,
+        op_error_type,
+        op_error_info,
+    ):
+        self.op_sample_input = op_sample_input
+        self.op_error_type = op_error_type
+        self.op_error_info = op_error_info
+
+
+class OpDynamicInput:
+    '''
+    Container of a couple of input sample.
+    Attributes:
+        op_compile_input: The sample input for compiling.
+        op_running_inputs: The sample input for running.
+    '''
+    __slots__ = [
+        "op_compile_input",
+        "op_running_inputs",
+    ]
+
+    def __init__(
+        self,
+        op_compile_input: OpSampleInput,
+        op_running_inputs: Tuple[OpSampleInput],
+    ):
+        self.op_compile_input = op_compile_input
+        self.op_running_inputs = op_running_inputs
 
 
 def _tensor_to_discontiguous(x):
@@ -282,6 +335,43 @@ def _tensor_to_discontiguous(x):
 
     assert not result.is_contiguous()
     return result
+
+
+def tensor_to_numpy(tensor):
+    """
+    Convert a tensor to numpy array.
+    Args:
+        tensor: Tensor to convert.
+    Returns:
+        Numpy ndarray on host.
+    """
+    if isinstance(tensor, torch.Tensor):
+        return torch_asnumpy(tensor)
+    elif isinstance(tensor, ms.Tensor):
+        return ms_asnumpy(tensor)
+    elif isinstance(tensor, np.ndarray):
+        return tensor
+    else:
+        raise ValueError(f"Unsupported tensor type: {type(tensor)}")
+
+
+def torch_asnumpy(tensor, convert_half_to_float=False, convert_extra_uint=False):
+    """
+    Convert a PyTorch tensor to numpy array with optional casts.
+    Args:
+        tensor: PyTorch tensor to convert.
+        convert_half_to_float: If True, cast float16 to float32 before copying.
+        convert_extra_uint: If True, cast uint16/32/64 to int64 for compatibility.
+    Returns:
+        Numpy ndarray on host.
+    """
+    if tensor.dtype == torch.bfloat16:
+        tensor = tensor.float()
+    if convert_half_to_float and tensor.dtype == torch.float16:
+        tensor = tensor.float()
+    if convert_extra_uint and tensor.dtype in (torch.uint16, torch.uint32, torch.uint64):
+        tensor = tensor.int()
+    return tensor.cpu().detach().numpy()
 
 
 def ms_asnumpy(tensor, convert_half_to_float=False, convert_extra_uint=False):
@@ -354,20 +444,19 @@ def make_tensor(
             ms.uint16: (np.uint16, 'randint', 0, 10),
             ms.uint32: (np.uint32, 'randint', 0, 10),
             ms.uint64: (np.uint64, 'randint', 0, 10),
-            ms.float16: (np.float16, 'randn', None, None),
-            ms.float32: (np.float32, 'randn', None, None),
-            ms.float64: (np.float64, 'randn', None, None),
-            ms.complex64: (np.complex64, 'randn', None, None),
-            ms.complex128: (np.complex128, 'randn', None, None),
-            ms.bfloat16: (np.float32, 'randn', None, None),
+            ms.float16: (np.float16, 'uniform', -9, 9),
+            ms.float32: (np.float32, 'uniform', -9, 9),
+            ms.float64: (np.float64, 'uniform', -9, 9),
+            ms.complex64: (np.complex64, 'uniform', -9, 9),
+            ms.complex128: (np.complex128, 'uniform', -9, 9),
+            ms.bfloat16: (np.float32, 'uniform', -9, 9),
         }
+
         np_dtype, default_random_method, default_low, default_high = dtype_to_np_dtype_dict[dtype]
-        if random_method is None:
-            return _generate_ndarray_by_random_method(default_random_method, shape, np_dtype, default_low, default_high)
-        else:
-            if random_method != 'randn':
-                assert low is not None and high is not None, "low and high must be specified for non-randn method."
-            return _generate_ndarray_by_random_method(random_method, shape, np_dtype, low, high)
+        random_method = default_random_method if random_method is None else random_method
+        low = default_low if low is None else low
+        high = default_high if high is None else high
+        return _generate_ndarray_by_random_method(random_method, shape, np_dtype, low, high)
 
     if random_seed is not None:
         np.random.seed(random_seed)
@@ -383,7 +472,8 @@ def make_tensor(
         result = result.to('Ascend' if device.lower() == 'ascend' else device)
 
     if discontiguous:
-        result = _tensor_to_discontiguous(result)
+        if device is not None and device.lower() != 'gpu':
+            result = _tensor_to_discontiguous(result)
 
     return result
 
@@ -401,6 +491,7 @@ def make_tensor_with_np_array(
     if device is not None and device.lower() in ['ascend', 'cpu']:
         result = result.to('Ascend' if device.lower() == 'ascend' else device)
     if discontiguous:
-        result = _tensor_to_discontiguous(result)
+        if device is not None and device.lower() != 'gpu':
+            result = _tensor_to_discontiguous(result)
 
     return result

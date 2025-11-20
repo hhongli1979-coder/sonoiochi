@@ -27,7 +27,7 @@
 #include <utility>
 #include <algorithm>
 #include <iomanip>
-#include "ir/device_address.h"
+#include "device_address/device_address.h"
 #include "ir/meta_tensor.h"
 #include "ir/device_type.h"
 #include "utils/log_adapter.h"
@@ -255,6 +255,16 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \return [ShapeVector]
   const ShapeVector &shape_c() const;
 
+  /// \brief Get the tensor's format
+  ///
+  /// \return Get the data format
+  std::string format() const;
+
+  /// \brief Set the tensor's format
+  ///
+  /// \param[in] format The Tensor format to be seted
+  void set_format(const std::string &format);
+
   /// \brief Get Tensor data pointer for c++ type
   ///
   /// \return The pointer to the object
@@ -383,14 +393,12 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \brief Contiguous callback function to this Tensor
   ///
   /// \return The contiguous callback function
-  const std::function<DeviceAddressPtr(const DeviceAddressPtr &)> &contiguous_callback() {
-    return contiguous_callback_;
-  }
+  const std::function<DeviceAddressPtr(const TensorPtr &)> &contiguous_callback() { return contiguous_callback_; }
 
   /// \brief Set contiguous callback function to this Tensor
   ///
   /// \param[in] contiguous_callback The callback from backend when need to make tensor contiguous.
-  void set_contiguous_callback(const std::function<DeviceAddressPtr(const DeviceAddressPtr &)> &contiguous_callback) {
+  void set_contiguous_callback(const std::function<DeviceAddressPtr(const TensorPtr &)> &contiguous_callback) {
     contiguous_callback_ = contiguous_callback;
   }
 
@@ -717,7 +725,7 @@ class MS_CORE_API Tensor : public MetaTensor {
 
   // function size 32
   inline static std::function<void(void)> lazy_callback_{nullptr};
-  std::function<DeviceAddressPtr(const DeviceAddressPtr &)> contiguous_callback_{nullptr};
+  std::function<DeviceAddressPtr(const TensorPtr &)> contiguous_callback_{nullptr};
   std::function<void(const Tensor *)> update_value_callback_{nullptr};
 
   // string size 32
@@ -923,6 +931,10 @@ MS_CORE_API std::string ShapeToString(const ShapeVector &shape);
 
 using RowTensorPtr = std::shared_ptr<RowTensor>;
 }  // namespace tensor
+// Tensor copy interface
+MS_CORE_API bool SyncCopy(const tensor::TensorPtr &dst, const tensor::TensorPtr &src, size_t stream_id);
+MS_CORE_API bool AsyncCopy(const tensor::TensorPtr &dst, const tensor::TensorPtr &src, size_t stream_id,
+                           bool keep_src = true);
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_IR_TENSOR_H_

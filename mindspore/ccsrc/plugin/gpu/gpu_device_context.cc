@@ -19,6 +19,9 @@
 #include <dlfcn.h>
 #include <libgen.h>
 #endif
+#include <memory>
+#include <string>
+#include <vector>
 #include <tuple>
 #include <utility>
 #include <unordered_set>
@@ -38,12 +41,12 @@
 #include "plugin/gpu/graph_optimizer/pass/base/reg_gpu_const_input_to_attr.h"
 #include "plugin/gpu/graph_optimizer/somas/gpu_somas.h"
 #include "plugin/gpu/graph_optimizer/stream_assign/gpu_stream_assign.h"
-#include "include/cluster/init.h"
+#include "include/cluster/topology/collective_manager.h"
 #include "include/runtime/hardware_abstract/data_queue/data_queue_mgr.h"
 #include "include/runtime/hardware_abstract/kernel_base/kernel_info.h"
 #include "include/runtime/hardware_abstract/kernel_base/common_utils.h"
 #include "kernel/gpu/cuda_impl/cuda_ops/cuda_common.h"
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
 #include "plugin/gpu/profiler/gpu_profiling.h"
 #include "plugin/gpu/profiler/gpu_profiling_utils.h"
 #include "include/backend/kernel_graph.h"
@@ -53,10 +56,6 @@
 #include "backend/common/pass_manager/dynamic_shape_helper.h"
 #include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
 #include "include/utils/comm_manager.h"
-#ifdef ENABLE_DEBUGGER
-#include "include/backend/debug/debugger/debugger.h"
-#endif
-#include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "backend/common/pass/optimize_updatestate.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "backend/common/expander/fallback/expander_fallback.h"
@@ -133,10 +132,29 @@ void GPUDeviceContext::Initialize() {
   }
 
   MS_LOG(INFO) << "Set rank id " << rank_id << " for dumping.";
-  auto &json_parser = DumpJsonParser::GetInstance();
-  json_parser.Parse();
-  json_parser.CopyDumpJsonToDir(rank_id);
-  json_parser.CopyMSCfgJsonToDir(rank_id);
+  constexpr char kParse[] = "DumpJsonParserParse";
+  static auto parse_callback = callback::CommonCallback::GetInstance().GetCallback<void>(kParse);
+  if (parse_callback) {
+    parse_callback();
+  } else {
+    MS_LOG(WARNING) << "Failed to get DumpJsonParserParse, data dump function may not work.";
+  }
+  constexpr char kCopyDumpJsonToDir[] = "CopyDumpJsonToDir";
+  static auto copy_dump_json_to_dir_callback =
+    callback::CommonCallback::GetInstance().GetCallback<void, uint32_t>(kCopyDumpJsonToDir);
+  if (copy_dump_json_to_dir_callback) {
+    copy_dump_json_to_dir_callback(rank_id);
+  } else {
+    MS_LOG(WARNING) << "Failed to get CopyDumpJsonToDir, data dump function may not work.";
+  }
+  constexpr char kCopyMSCfgJsonToDir[] = "CopyMSCfgJsonToDir";
+  static auto copy_mscfg_json_to_dir_callback =
+    callback::CommonCallback::GetInstance().GetCallback<void, uint32_t>(kCopyMSCfgJsonToDir);
+  if (copy_mscfg_json_to_dir_callback) {
+    copy_mscfg_json_to_dir_callback(rank_id);
+  } else {
+    MS_LOG(WARNING) << "Failed to get CopyMSCfgJsonToDir, data dump function may not work.";
+  }
   initialized_ = true;
 }
 
@@ -702,14 +720,13 @@ bool GPUKernelExecutor::DoLaunchKernel(const CNodePtr &kernel, const std::vector
 }
 
 bool GPUKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_type,
-                                          const device::DeviceAddressPtrList &input_addr_list,
-                                          const device::DeviceAddressPtrList &output_addr_list,
-                                          const size_t &stream_id) const {
+                                          const tensor::TensorPtrList &input_tensors,
+                                          const tensor::TensorPtrList &output_tensors, const size_t &stream_id) const {
   auto stream = GPUDeviceManager::GetInstance().GetStream(stream_id);
   MS_EXCEPTION_IF_NULL(stream);
 
   auto task_context =
-    std::make_shared<runtime::KernelTaskContext>(device_context_, input_addr_list, output_addr_list, stream);
+    std::make_shared<runtime::KernelTaskContext>(device_context_, input_tensors, output_tensors, stream);
 
   auto task = GetTaskByTaskType(task_type, task_context);
   MS_EXCEPTION_IF_NULL(task);
@@ -728,8 +745,8 @@ bool GPUKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_ty
     return false;
   }
 
-  runtime::DeviceAddressUtils::ProcessCrossStreamAddress("Contiguous", device_context_, stream_id, input_addr_list,
-                                                         output_addr_list);
+  runtime::DeviceAddressUtils::ProcessCrossStreamAddress("Contiguous", device_context_, stream_id, input_tensors,
+                                                         output_tensors);
   PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunch, "Contiguous",
                false);
 
@@ -750,8 +767,10 @@ void MallocMemoryForDeviceAddress(device::DeviceAddress *device_address, const d
   }
 }
 
-void MallocMemoryAndCopyValue(const device::DeviceAddressPtr &device_address,
-                              const device::DeviceContext *device_context, std::vector<int64_t> vec) {
+void MallocMemoryAndCopyValue(const kernel::KernelTensorPtr &kernel_tensor, const device::DeviceContext *device_context,
+                              std::vector<int64_t> vec) {
+  MS_EXCEPTION_IF_NULL(kernel_tensor);
+  const auto &device_address = kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(device_address);
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "Graph", "Contiguous", "");
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "Graph", device::tracker::MemType::kWorkSpace,
@@ -778,24 +797,28 @@ void MallocMemoryAndCopyValue(const device::DeviceAddressPtr &device_address,
   MS_EXCEPTION_IF_NULL(host_context);
   MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
   if (!host_context->device_res_manager_->SyncAllStreams(true) ||
-      !SyncCopy(device_address, tensor->device_address(), device_address->stream_id())) {
+      !SyncCopy(kernel_tensor.get(), tensor.get(), device_address->stream_id())) {
     MS_LOG(EXCEPTION) << "SyncHostToDevice failed, vec:" << vec;
   }
 }
 }  // namespace
 
 bool GPUKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_type,
-                                          const std::vector<device::DeviceAddress *> &input_addr_list,
-                                          const std::vector<device::DeviceAddress *> &output_addr_list,
+                                          const std::vector<KernelTensor *> &input_kernel_tensors,
+                                          const std::vector<KernelTensor *> &output_kernel_tensors,
                                           const size_t &stream_id) const {
   if (task_type != runtime::KernelTaskType::kCONTIGUOUS_TASK) {
     MS_LOG(EXCEPTION) << "KernelTask not supported, task_type:" << task_type;
   }
   MS_LOG(DEBUG) << "Start gpu contiguous task.";
 
-  const auto &input_address = input_addr_list[0];
-  const auto &output_address = output_addr_list[0];
-  const auto &input_storage_info = input_address->GetTensorStorageInfo();
+  const auto &input_kernel_tensor = input_kernel_tensors[0];
+  const auto &input_address = input_kernel_tensor->device_address();
+  const auto &input_storage_info = input_kernel_tensor->tensor_storage_info();
+
+  const auto &output_kernel_tensor = output_kernel_tensors[0];
+  const auto &output_address = output_kernel_tensor->device_address();
+
   auto stream = device_context_->device_res_manager_->GetStream(stream_id);
   auto device_name = device::GetDeviceNameByType(device_context_->device_context_key().device_type_);
   MS_EXCEPTION_IF_NULL(stream);
@@ -803,8 +826,8 @@ bool GPUKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_ty
   MS_LOG(DEBUG) << "Input_storage_info:" << (input_storage_info == nullptr ? "" : input_storage_info->ToString())
                 << ", input_address size:" << input_address->GetSize()
                 << ", output_address size:" << output_address->GetSize();
-  MallocMemoryForDeviceAddress(input_address, device_context_);
-  MallocMemoryForDeviceAddress(output_address, device_context_);
+  MallocMemoryForDeviceAddress(input_address.get(), device_context_);
+  MallocMemoryForDeviceAddress(output_address.get(), device_context_);
 
   // Ensure address life cycle
   device::DeviceAddressPtr shape_dev_addr = nullptr;
@@ -826,8 +849,8 @@ bool GPUKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_ty
     shape_dev_addr = shape_kernel_tensor->device_address();
     strides_dev_addr = strides_kernel_tensor->device_address();
 
-    MallocMemoryAndCopyValue(shape_dev_addr, device_context_, input_storage_info->shape);
-    MallocMemoryAndCopyValue(strides_dev_addr, device_context_, input_storage_info->strides);
+    MallocMemoryAndCopyValue(shape_kernel_tensor, device_context_, input_storage_info->shape);
+    MallocMemoryAndCopyValue(strides_kernel_tensor, device_context_, input_storage_info->strides);
   }
 
   kernel::ContiguousGpuKernel contiguous_kernel;

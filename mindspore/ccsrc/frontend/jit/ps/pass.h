@@ -51,9 +51,7 @@ bool AutoParallelSymbolPassWithReNormalize(const ResourcePtr &resource);
 bool ParallelVirtualDatasetPass(const ResourcePtr &resource);
 bool EliminateUnusedParamsPass(const ResourcePtr &resource);
 bool ValidatePass(const ResourcePtr &resource);
-bool ConvertPrepareAdapt(const ResourcePtr &resource);
 bool GradPartialTransformPass(const ResourcePtr &resource);
-FRONTEND_EXPORT void ReclaimOptimizer();
 bool PynativeOptPass(const ResourcePtr &resource);
 bool OptAfterJitGradPass(const ResourcePtr &resource);
 bool FRONTEND_EXPORT AutoMonadElimOptPass(const FuncGraphPtr &func_graph);
@@ -61,13 +59,11 @@ FuncGraphPtr PrimBpOptPassStep1(const opt::irpass::OptimizeIRPassLib &irpass, co
 FuncGraphPtr PrimBpOptPassStep2(const opt::irpass::OptimizeIRPassLib &irpass, const ResourcePtr &resource,
                                 const std::vector<bool> &need_grad_flags);
 FuncGraphPtr JitBpropGraphPass(const ResourcePtr &resource, bool need_renormalize);
-FRONTEND_EXPORT FuncGraphPtr HighGradBpropGraphPass(const ResourcePtr &resource);
-FRONTEND_EXPORT FuncGraphPtr FinalBpropGraphPass(const ResourcePtr &resource, bool has_control_flow);
+FuncGraphPtr FinalBpropGraphPass(const ResourcePtr &resource, bool has_control_flow);
 void UpdateArgsSpec(const FuncGraphPtr &func_graph, const ResourcePtr &resource);
 bool RewriterBeforeOptAPass(const ResourcePtr &resource);
 bool ExpandDumpFlagPass(const ResourcePtr &resource);
 bool JitOptPassAGroup(const ResourcePtr &resource);
-bool JitRewriterAfterOptAPass(const ResourcePtr &resource);
 bool JitOptPassBGroup(const ResourcePtr &resource);
 bool LoopUnrollPass(const ResourcePtr &resource);
 bool JitOptPassAfterCconvGroup(const ResourcePtr &resource);
@@ -85,6 +81,7 @@ bool BackendPass(const ResourcePtr &resource);
 void ViewInplaceBeforeGradProcessPass(const ResourceBasePtr &resource, const FuncGraphPtr &func_graph,
                                       opt::irpass::ViewInplacePassType type);
 bool SymbolEngineOptGroup(const ResourcePtr &resource);
+bool IsFrontendPassEnabledForGPTO();
 }  // namespace pipeline
 }  // namespace mindspore
 

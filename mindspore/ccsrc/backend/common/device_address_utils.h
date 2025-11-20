@@ -21,8 +21,8 @@
 #include <string>
 #include <memory>
 #include <utility>
-#include "runtime/hardware_abstract/device_context/device_context.h"
-#include "runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "include/runtime/hardware_abstract/device_context/device_context.h"
+#include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
 #include "include/runtime/hardware_abstract/stream/multi_stream_controller.h"
 #include "include/runtime/hardware_abstract/kernel_base/kernel.h"
 #include "mindapi/base/type_traits.h"
@@ -146,7 +146,7 @@ class BACKEND_COMMON_EXPORT DeviceAddressUtils {
 
   // Convert old_device_address to contiguous device address.
   static device::DeviceAddressPtr ConvertContiguousDeviceAddress(const DeviceContext *device_context,
-                                                                 const device::DeviceAddressPtr &old_device_address,
+                                                                 const tensor::TensorPtr &input_tensor,
                                                                  size_t stream_id = SIZE_MAX);
 
   // Convert view tensor to contiguous tensor.

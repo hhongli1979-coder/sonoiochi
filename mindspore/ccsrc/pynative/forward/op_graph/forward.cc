@@ -19,6 +19,10 @@
 #include <algorithm>
 #include <unordered_set>
 #include <vector>
+#include <utility>
+#include <string>
+#include <stack>
+#include <memory>
 #include "ir/tensor_new.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
 #include "mindspore/ops/op_def/array_ops.h"
@@ -40,13 +44,13 @@ using mindspore::profiler::ProfilerManager;
 #include "backend/common/kernel_graph/session_basic.h"
 #include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "pynative/backward/grad_utils.h"
-#include "mindspore/ccsrc/pyboost/functions/auto_grad_reg.h"
-#include "mindspore/ccsrc/pyboost/auto_generate/contiguous.h"
+#include "mindspore/ccsrc/pynative/utils/pyboost/functions/auto_grad_reg.h"
+#include "mindspore/ccsrc/pynative/utils/pyboost/auto_generate/contiguous.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "include/utils/tensor_py.h"
 #include "mindspore/ccsrc/frontend/expander/bprop/bprop.h"
 #include "utils/stream_guard.h"
-#include "pyboost/functions/auto_grad_guard.h"
+#include "pynative/utils/pyboost/functions/auto_grad_guard.h"
 
 namespace mindspore {
 namespace pynative {
@@ -330,6 +334,11 @@ void ContiguousInputByRunInfo(const BackendOpRunInfoPtr &op_run_info) {
     auto contiguous_tensor = TensorContiguous(tensor);
     inputs[i] = contiguous_tensor;
   }
+}
+
+bool HasBpropExpander(const std::string &prim_name) {
+  auto handle = expander::bprop::GetBpropIRBuilder(prim_name);
+  return handle != nullptr;
 }
 }  // namespace
 
@@ -654,7 +663,7 @@ void ForwardExecutor::RunOpBackendSync(const FrontendOpRunInfoPtr &op_run_info) 
 void ForwardExecutor::OpRunInfoUsePrimC(const FrontendOpRunInfoPtr &op_run_info) const {
   auto prim = op_run_info->op_grad_info->op_prim;
   auto op_name = prim->name();
-  if (EnablePipeline(op_name) && expander::bprop::HasBpropExpander(op_name) &&
+  if (EnablePipeline(op_name) && HasBpropExpander(op_name) &&
       abstract::GetFrontendPrimitiveInferImpl(prim).has_value()) {
     auto new_prim = std::make_shared<Primitive>(*prim);
     new_prim->EnableSharedMutex();
@@ -947,18 +956,16 @@ void ForwardExecutor::CreateInputAddressForViewOp(const tensor::TensorPtr &input
   op_backend_->RunAllocMemTask(device_context, input_tensor, EnablePipeline(""));
 }
 
-DeviceAddressPtr ForwardExecutor::TensorContiguousCallback(const DeviceAddressPtr &device_address,
-                                                           const TensorStorageInfoPtr &storage_info) {
-  MS_EXCEPTION_IF_NULL(device_address);
+DeviceAddressPtr ForwardExecutor::TensorContiguousCallback(const tensor::TensorPtr &input_tensor) {
   // Gil might be release  by ACL, so release here to reduce conflict
-  auto device_addr = device_address;
+  const auto &storage_info = input_tensor->storage_info();
+  const auto &device_addr = input_tensor->device_address();
   MS_EXCEPTION_IF_NULL(device_addr);
   if (storage_info == nullptr) {
     return device_addr;
   }
-
   // as_numpy sync promise contiguous run_sync
-  return runtime::DeviceAddressUtils::ConvertContiguousDeviceAddress(nullptr, device_addr);
+  return runtime::DeviceAddressUtils::ConvertContiguousDeviceAddress(nullptr, input_tensor);
 }
 
 void ForwardExecutor::PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info) {
@@ -979,9 +986,8 @@ void ForwardExecutor::CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_
   MS_EXCEPTION_IF_NULL(storage_info);
   auto output_tensor = tensor::from_spec(input_tensor->data_type(), storage_info->shape, device::DeviceType::kNone);
   output_tensor->set_need_pipeline_sync(true);
-  output_tensor->set_contiguous_callback([this](const DeviceAddressPtr &device_address) -> DeviceAddressPtr {
-    return TensorContiguousCallback(device_address, device_address->GetTensorStorageInfo());
-  });
+  output_tensor->set_contiguous_callback(
+    [this](const tensor::TensorPtr &self) -> DeviceAddressPtr { return TensorContiguousCallback(self); });
 
   auto input_device_address = input_tensor->device_address();
   MS_EXCEPTION_IF_NULL(input_device_address);

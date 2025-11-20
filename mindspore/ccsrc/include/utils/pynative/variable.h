@@ -31,8 +31,6 @@
 #include "include/utils/pynative/hook.h"
 
 namespace mindspore::pynative::autograd {
-constexpr char kCallBackwradTwiceErr[] =
-  "Try to backward the graph twice,  Specify retain_graph=True, if you want call again";
 class FuncBuilder;
 struct GradAttr {
   GradAttr(bool get_all, bool get_by_list, bool sens_param, bool get_by_position, bool weight_param_is_tuple)
@@ -70,25 +68,29 @@ class COMMON_EXPORT SavedNode {
 };
 using SavedNodePtr = std::shared_ptr<SavedNode>;
 
-class TensorDescriptor {
+class COMMON_EXPORT TensorMeta {
  public:
-  TensorDescriptor() = default;
-  TensorDescriptor(std::vector<int64_t> shape, std::vector<int64_t> strides, TypePtr dtype, size_t storage_offset)
+  TensorMeta() : is_default_(true) {}
+  TensorMeta(std::vector<int64_t> shape, TypePtr dtype, std::vector<int64_t> strides = {}, size_t storage_offset = 0)
       : shape_(std::move(shape)),
-        strides_(std::move(strides)),
         dtype_(std::move(dtype)),
+        strides_(std::move(strides)),
         storage_offset_(storage_offset) {}
 
   [[nodiscard]] const std::vector<int64_t> &shape() const { return shape_; }
   [[nodiscard]] const std::vector<int64_t> &strides() const { return strides_; }
   [[nodiscard]] const TypePtr &dtype() const { return dtype_; }
   [[nodiscard]] size_t storage_offset() const { return storage_offset_; }
+  [[nodiscard]] size_t is_default() const { return is_default_; }
+  [[nodiscard]] bool IsBroadcastTo(const ShapeVector &shape) const;
+  [[nodiscard]] bool IsSameShape(const ShapeVector &shape) const;
 
  private:
-  std::vector<int64_t> shape_;
-  std::vector<int64_t> strides_;
-  TypePtr dtype_;
+  std::vector<int64_t> shape_{};
+  TypePtr dtype_{nullptr};
+  std::vector<int64_t> strides_{};
   size_t storage_offset_{0};
+  bool is_default_{false};
 };
 
 class BackwardNode;
@@ -298,6 +300,12 @@ class COMMON_EXPORT BackwardNode : public std::enable_shared_from_this<BackwardN
   /// \brief Add next edges for backward node.
   void add_next_edge(Edge edge) { (void)next_edges_.emplace_back(std::move(edge)); }
 
+  /// \brief return mutable metadata
+  /// \return metadata
+  std::vector<TensorMeta> &mutable_metadata() { return metadata_; }
+
+  /// \brief add metadata of grad node.
+  void add_output_metadata(const tensor::TensorPtr &output);
   /// \brief name of this Node.
   /// \return name
   const std::string &name() const { return name_; }
@@ -305,13 +313,6 @@ class COMMON_EXPORT BackwardNode : public std::enable_shared_from_this<BackwardN
   /// \brief Unique id of this Node.
   /// \return unique id
   std::string UniqueId() const { return name_ + "-" + std::to_string(seq_id_); }
-
-  /// \brief Check func to check whether the version of input is changed.
-  /// \return check_func
-  const std::function<void(const std::string &op_name)> &check_func() const { return check_func_; }
-
-  /// \brief Set check func.
-  void set_check_func(const std::function<void(const std::string &op_name)> &check_func) { check_func_ = check_func; }
 
   /// \brief Cpp tensor pre hook for backward node.
   /// \return hook list
@@ -351,17 +352,22 @@ class COMMON_EXPORT BackwardNode : public std::enable_shared_from_this<BackwardN
   /// \brief Create derived backward node with custom deleter.
   /// \return backward node
   template <typename Derived, typename... Args>
-  static std::shared_ptr<Derived> Create(Args &&... args) {
+  static std::shared_ptr<Derived> Create(Args &&...args) {
     return std::shared_ptr<Derived>(new Derived(std::forward<Args>(args)...), CustomDeleter);
   }
+
+  bool IsReleased() const { return is_released_; }
+
+  void SetReleased(bool released) { is_released_ = released; }
 
  protected:
   static void CustomDeleter(BackwardNode *grad_node);
   std::vector<Edge> next_edges_;
+  std::vector<TensorMeta> metadata_;
   std::string name_;
-  std::function<void(const std::string &op_name)> check_func_{nullptr};
   size_t seq_id_;
   size_t output_size_;
+  bool is_released_{false};
 
   // Tensor Hook -> RetainGrad Hook -> Capture Grad -> BackwardNode Pre Hook -> CallBackward -> BackwardNode Post Hook
   std::unique_ptr<PyTensorHookMap> py_tensor_pre_hooks_{nullptr};
@@ -388,6 +394,7 @@ class COMMON_EXPORT AutoDiffInterface {
  public:
   [[nodiscard]] virtual bool IsInExecGraph(const BackwardNodePtr &node) const = 0;
   virtual void AddNodeToExecGraph(const BackwardNodePtr &node) = 0;
+  virtual size_t CurrentAutoDiffEngineId() = 0;
 };
 using AutoDiffInterfacePtr = std::shared_ptr<AutoDiffInterface>;
 
@@ -401,6 +408,8 @@ class COMMON_EXPORT AutoDiffGuard {
 };
 
 namespace impl {
+COMMON_EXPORT void SetTensorGradMetaData(const TensorPtr &tensor, const BackwardNodePtr &grad_node, size_t index);
+COMMON_EXPORT void SetVariable(const ValuePtrList &flatten_outs, const BackwardNodePtr &grad_node);
 COMMON_EXPORT AutoGradMetaDataPtr GetAutogradMetaImpl(const tensor::TensorPtr &tensor);
 COMMON_EXPORT AutoGradMetaDataPtr GetAutogradMetaImpl(const tensor::Tensor &tensor);
 COMMON_EXPORT ViewAutoGradMetaDataPtr GetViewAutogradMetaImpl(const tensor::TensorPtr &tensor);

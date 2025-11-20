@@ -42,7 +42,7 @@
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "ir/cell.h"
 #include "ir/func_graph_cloner.h"
-#include "frontend/operator/primitive_py.h"
+#include "include/frontend/operator/primitive_py.h"
 #include "frontend/jit/pi/python_adapter/pydef.h"
 #include "frontend/jit/ps/parse/data_converter.h"
 #include "include/utils/tensor_py.h"
@@ -753,7 +753,10 @@ bool GraphBuilder::DoSend(const Instr &instr) {
 
 bool GraphBuilder::DoYieldFrom(const Instr &instr) {
   auto iter_node = dynamic_cast<IterNode *>(seek(1));
-  MS_EXCEPTION_IF_NULL(iter_node);
+  if (iter_node == nullptr) {
+    MS_LOG(INFO) << "Expect TOS1 to be an iterator, but got: " << ToString(seek(1));
+    return false;
+  }
   size_t size = frame_.GetStacks().size();
   if (!UnpackElements(iter_node->iterable())) {
     return false;

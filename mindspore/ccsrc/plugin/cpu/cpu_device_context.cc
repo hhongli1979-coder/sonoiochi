@@ -15,6 +15,9 @@
  */
 
 #include "plugin/cpu/cpu_device_context.h"
+
+#include <memory>
+#include <vector>
 #include <map>
 #include <string>
 #include <unordered_set>
@@ -38,9 +41,9 @@
 #include "plugin/cpu/kernel_executor/kernel_select/kernel_select_cpu.h"
 #include "plugin/cpu/kernel_executor/kernel_select/cpu_kernel_task.h"
 #include "include/runtime/hardware_abstract/kernel_base/kernel_build_info.h"
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/framework_utils.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/framework_utils.h"
 #include "utils/trace_base.h"
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
 #include "include/runtime/hardware_abstract/kernel_base/kernel_info.h"
 #include "include/backend/optimizer/optimizer.h"
 #include "include/backend/optimizer/pass_manager.h"
@@ -60,7 +63,6 @@
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "plugin/cpu/res_manager/collective/ms_collective_comm_lib.h"
 #endif
-#include "include/backend/debug/data_dump/dump_json_parser.h"
 #ifdef ENABLE_DUMP_IR
 #include "mindspore/ccsrc/utils/ir_dump/anf_ir_dump.h"
 #endif
@@ -229,10 +231,29 @@ void CPUDeviceContext::Initialize() {
   if (ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
     // Dump json config file if dump is enabled.
     uint32_t rank_id = 0;
-    auto &json_parser = DumpJsonParser::GetInstance();
-    json_parser.Parse();
-    json_parser.CopyDumpJsonToDir(rank_id);
-    json_parser.CopyMSCfgJsonToDir(rank_id);
+    constexpr char kParse[] = "DumpJsonParserParse";
+    static auto parse_callback = callback::CommonCallback::GetInstance().GetCallback<void>(kParse);
+    if (parse_callback) {
+      parse_callback();
+    } else {
+      MS_LOG(WARNING) << "Failed to get DumpJsonParserParse, data dump function may not work.";
+    }
+    constexpr char kCopyDumpJsonToDir[] = "CopyDumpJsonToDir";
+    static auto copy_dump_json_to_dir_callback =
+      callback::CommonCallback::GetInstance().GetCallback<void, uint32_t>(kCopyDumpJsonToDir);
+    if (copy_dump_json_to_dir_callback) {
+      copy_dump_json_to_dir_callback(rank_id);
+    } else {
+      MS_LOG(WARNING) << "Failed to get CopyDumpJsonToDir, data dump function may not work.";
+    }
+    constexpr char kCopyMSCfgJsonToDir[] = "CopyMSCfgJsonToDir";
+    static auto copy_mscfg_json_to_dir_callback =
+      callback::CommonCallback::GetInstance().GetCallback<void, uint32_t>(kCopyMSCfgJsonToDir);
+    if (copy_mscfg_json_to_dir_callback) {
+      copy_mscfg_json_to_dir_callback(rank_id);
+    } else {
+      MS_LOG(WARNING) << "Failed to get CopyMSCfgJsonToDir, data dump function may not work.";
+    }
   }
 #ifdef __linux__
   if (ms_context->IsDefaultDeviceTarget() && ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
@@ -462,8 +483,8 @@ void CPUKernelExecutor::SetOperatorInfo(const KernelGraphPtr &graph) const {
 }
 
 kernel::KernelModPtr CPUKernelExecutor::CreateKernelMod(const std::string &op_name) const {
-  if (kernel::IsOpPluginKernel(op_name)) {
-    return kernel::Factory<kernel::CustomOpPluginCpuKernelMod>::Instance().Create(op_name);
+  if (kernel::op_plugin::IsOpPluginKernel(op_name)) {
+    return kernel::Factory<kernel::op_plugin::CustomOpPluginCpuKernelMod>::Instance().Create(op_name);
   }
   return kernel::Factory<kernel::NativeCpuKernelMod>::Instance().Create(op_name);
 }
@@ -580,11 +601,10 @@ bool CPUKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<K
 }
 
 bool CPUKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_type,
-                                          const device::DeviceAddressPtrList &input_addr_list,
-                                          const device::DeviceAddressPtrList &output_addr_list,
-                                          const size_t &stream_id) const {
+                                          const tensor::TensorPtrList &input_tensors,
+                                          const tensor::TensorPtrList &output_tensors, const size_t &stream_id) const {
   auto task_context =
-    std::make_shared<runtime::KernelTaskContext>(device_context_, input_addr_list, output_addr_list, nullptr);
+    std::make_shared<runtime::KernelTaskContext>(device_context_, input_tensors, output_tensors, nullptr);
   auto task = GetTaskByTaskType(task_type, task_context);
   MS_EXCEPTION_IF_NULL(task);
 
@@ -596,23 +616,27 @@ bool CPUKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_ty
 }
 
 bool CPUKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_type,
-                                          const std::vector<device::DeviceAddress *> &input_addr_list,
-                                          const std::vector<device::DeviceAddress *> &output_addr_list,
+                                          const std::vector<KernelTensor *> &input_kernel_tensors,
+                                          const std::vector<KernelTensor *> &output_kernel_tensors,
                                           const size_t &stream_id) const {
   if (task_type != runtime::KernelTaskType::kCONTIGUOUS_TASK) {
     MS_LOG(EXCEPTION) << "KernelTaskType not supported, task_type:" << task_type;
   }
   MS_LOG(DEBUG) << "Start Contiguous task";
 
-  const auto &input_address = input_addr_list[0];
-  const auto &output_address = output_addr_list[0];
-  const auto &input_storage_info = input_address->GetTensorStorageInfo();
+  const auto &input = input_kernel_tensors[0];
+  const auto &input_address = input->device_address();
+  const auto &input_storage_info = input->tensor_storage_info();
+
+  const auto &output = output_kernel_tensors[0];
+  const auto &output_address = output->device_address();
+
   MS_LOG(DEBUG) << "Input_storage_info:" << (input_storage_info == nullptr ? "" : input_storage_info->ToString())
                 << ", input_address size:" << input_address->GetSize()
                 << ", output_address size:" << output_address->GetSize();
 
-  MallocMemoryForDeviceAddress(input_address, device_context_);
-  MallocMemoryForDeviceAddress(output_address, device_context_);
+  MallocMemoryForDeviceAddress(input_address.get(), device_context_);
+  MallocMemoryForDeviceAddress(output_address.get(), device_context_);
 
   kernel::ContiguousCpuKernel contiguous_kernel;
   auto ret = contiguous_kernel.LaunchContiguous(input_address->type_id(), input_address, input_storage_info,

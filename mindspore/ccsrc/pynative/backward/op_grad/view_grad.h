@@ -23,7 +23,7 @@
 
 #include "tools/profiler/profiler.h"
 #include "pynative/backward/op_grad/func_grad.h"
-#include "pyboost/functions/auto_grad_guard.h"
+#include "pynative/utils/pyboost/functions/auto_grad_guard.h"
 #include "pynative/backward/grad_utils.h"
 #include "include/runtime/pipeline/pipeline.h"
 
@@ -43,8 +43,7 @@ void DoViewGrad(const TensorPtr &input_tensor, const TensorPtr &output_tensor, c
     if (AutoGradUtil::NeedGrad(input_tensor)) {
       auto view_grad_node = make_func();
       UpdateNextEdges(view_grad_node, {input_tensor});
-      auto output_meta_data = output_tensor->auto_grad_meta_data();
-      output_meta_data->set_grad_node(view_grad_node);
+      autograd::impl::SetTensorGradMetaData(output_tensor, view_grad_node, 0);
     }
     UpdateVersion(output_tensor);
   }
@@ -66,11 +65,11 @@ void DoViewGrad(const TensorPtr &input_tensor, const std::vector<TensorPtr> &out
       UpdateNextEdges(view_grad_node, {input_tensor});
       for (size_t i = 0; i < output_tensors.size(); ++i) {
         const auto &output_tensor = output_tensors[i];
-        auto output_meta_data = output_tensor->auto_grad_meta_data();
-        output_meta_data->set_grad_node(view_grad_node);
-        output_meta_data->set_output_index(i);
+        autograd::impl::SetTensorGradMetaData(output_tensor, view_grad_node, i);
       }
     }
+    (void)std::for_each(output_tensors.begin(), output_tensors.end(),
+                        [](const TensorPtr &tensor) { UpdateVersion(tensor); });
   }
 }
 

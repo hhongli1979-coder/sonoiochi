@@ -26,7 +26,7 @@
 #include "include/utils/parallel_context.h"
 #include "backend/common/kernel_graph/session_factory.h"
 #include "include/backend/optimizer/helper.h"
-#include "frontend/jit/ps/action.h"
+#include "include/frontend/jit/ps/action_interface.h"
 #include "frontend/jit/ps/parse/data_converter.h"
 #include "backend/common/kernel_graph/jit_call_graph.h"
 #include "ir/anf.h"
@@ -37,15 +37,12 @@
 #include "include/utils/convert_utils_py.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
-#include "runtime/hardware_abstract/device_context/device_context_manager.h"
-#include "include/runtime/core/graph_scheduler/base/graph_compiler.h"
+#include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "runtime/core/graph_scheduler/base/graph_compiler.h"
 #include "runtime/core/graph_scheduler/base/graph_adapter.h"
-#include "include/runtime/core/actors/base/actor_common.h"
+#include "runtime/core/actors/base/actor_common.h"
 #include "pybind_api/gil_scoped_long_running.h"
-#ifdef ENABLE_DEBUGGER
-#include "include/backend/debug/debugger/debugger.h"
-#endif
-#include "include/backend/debug/data_dump/dump_json_parser.h"
+
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/cluster/topology/ps_context.h"
 #endif
@@ -53,7 +50,7 @@
 #include "backend/common/device_address_utils.h"
 #include "backend/common/pass_manager/dynamic_shape_helper.h"
 #include "include/runtime/pipeline/pipeline.h"
-#include "runtime/pipeline/task/run_graph_task.h"
+#include "include/runtime/pipeline/task/run_graph_task.h"
 #include "include/utils/stub_tensor.h"
 
 namespace mindspore {

@@ -14,6 +14,10 @@
  * limitations under the License.
  */
 #include "pynative/utils/pynative_utils.h"
+
+#include <string>
+#include <utility>
+#include <memory>
 #include <algorithm>
 #include <vector>
 #include <set>
@@ -25,7 +29,7 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/optimizer/op_adaptation_info_factory.h"
-#include "frontend/operator/primitive_py.h"
+#include "include/frontend/operator/primitive_py.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "utils/ms_context.h"
 #include "ir/cell.h"
@@ -42,14 +46,15 @@
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "mindspore/ops/op_def/other_ops.h"
 #include "pynative/utils/predict_out_type_map.h"
-#include "mindspore/ccsrc/pyboost/auto_generate/contiguous.h"
+#include "mindspore/ccsrc/pynative/utils/pyboost/auto_generate/contiguous.h"
 #include "include/runtime/pipeline/pipeline.h"
 #include "include/utils/pynative/abstract_converter.h"
-#include "mindspore/ccsrc/pyboost/pyboost_utils.h"
+#include "mindspore/ccsrc/pynative/utils/pyboost/pyboost_utils.h"
 #include "pynative/backward/grad_utils.h"
 #include "include/utils/tensor_py.h"
-#include "mindspore/ccsrc/pyboost/functions/auto_generate/functions.h"
-#include "mindspore/ccsrc/pyboost/functions/auto_grad_guard.h"
+#include "mindspore/ccsrc/include/utils/pynative/py_parse.h"
+#include "mindspore/ccsrc/pynative/utils/pyboost/functions/auto_generate/functions.h"
+#include "mindspore/ccsrc/pynative/utils/pyboost/functions/auto_grad_guard.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 
@@ -357,7 +362,9 @@ tensor::TensorPtr Common::ConvertStubNodeToTensor(const ValuePtr &v, bool need_c
   auto device_address = tensor->device_address();
   MS_EXCEPTION_IF_NULL(device_address);
   const auto &device_target = device_address->GetDeviceType();
-  if (device_target == device::DeviceType::kAscend) {
+  static const auto ms_op_plugin_path = common::EnvHelper::GetInstance()->GetEnv("MS_OP_PLUGIN_PATH");
+  if (device_target == device::DeviceType::kAscend ||
+      (ms_op_plugin_path != nullptr && device_target == device::DeviceType::kCPU)) {
     return tensor;
   }
 
@@ -451,15 +458,10 @@ void Common::SetOutputUsedInBpropGraph(const ValuePtr &value) {
   }
 }
 
-ValuePtr Common::CreateFakeValueWithoutDeviceAddress(const ValuePtr &value, bool is_force_create_fake) {
+ValuePtr Common::CreateFakeValueWithoutDeviceAddress(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
   if (value->isa<tensor::Tensor>()) {
     const auto &v_t = value->cast<tensor::TensorPtr>();
-    // If the tensor used in bprop graph, no need create fake value
-    if (!is_force_create_fake && v_t->is_parameter()) {
-      return value;
-    }
-
     auto t = std::make_shared<tensor::Tensor>(*v_t);
     if (v_t->is_parameter()) {
       t->set_param_info(v_t->param_info());
@@ -714,7 +716,7 @@ void PyParser::PrintTypeCastError(const ops::OpDefPtr &op_def, const py::list &o
   bool is_suppport_tensor_cast = std::any_of(op_arg.cast_dtype_.begin(), op_arg.cast_dtype_.end(),
                                              [](const auto &type) { return type == ops::DT_TENSOR; });
   if (is_suppport_tensor_cast) {
-    auto tensor = parse::ConvertTensorValue(op_inputs[idx]);
+    auto tensor = py_parse::ConvertTensorValue(op_inputs[idx]);
     auto PrintVectorFunc = [](const ShapeVector &shape) -> std::string {
       std::stringstream ss;
       ss << "[";
@@ -750,7 +752,7 @@ void PyParser::PrintTypeCastErrorForPyObject(const ops::OpDefPtr &op_def, PyObje
                                              [](const auto &type) { return type == ops::DT_TENSOR; });
   if (is_suppport_tensor_cast) {
     PyObject *item = PyList_GetItem(op_inputs, idx);
-    auto tensor = parse::ConvertPyObjectTensorValue(item);
+    auto tensor = py_parse::ConvertPyObjectTensorValue(item);
     auto PrintVectorFunc = [](const ShapeVector &shape) -> std::string {
       std::stringstream ss;
       ss << "[";
@@ -806,7 +808,7 @@ inline ValuePtr ConvertBySignature(const py::object &obj, const FrontendOpRunInf
   }
 
   if (op_run_info->signatures[index].dtype != SignatureEnumDType::kDTypeEmptyDefaultValue) {
-    auto convert_func = parse::GetConverterByType(static_cast<int32_t>(ops::DT_NUMBER));
+    auto convert_func = py_parse::GetConverterByType(static_cast<int32_t>(ops::DT_NUMBER));
     MS_EXCEPTION_IF_NULL(convert_func);
     return convert_func(obj);
   }
@@ -832,7 +834,7 @@ void ParseOpInputByOpDef(const ops::OpDefPtr &op_def, const py::list &op_inputs,
     }
 
     ValuePtr value = nullptr;
-    parse::OpDefConvertFunc convert_func = parse::GetConverterByType(static_cast<int32_t>(op_arg.arg_dtype_));
+    py_parse::OpDefConvertFunc convert_func = py_parse::GetConverterByType(static_cast<int32_t>(op_arg.arg_dtype_));
     MS_EXCEPTION_IF_NULL(convert_func);
     value = convert_func(op_inputs[i]);
     if (value != nullptr) {
@@ -843,7 +845,7 @@ void ParseOpInputByOpDef(const ops::OpDefPtr &op_def, const py::list &op_inputs,
     // type cast has lower priority then signature cast
     if (!op_arg.cast_dtype_.empty()) {
       for (auto cast_dtype : op_arg.cast_dtype_) {
-        convert_func = parse::GetConverterByType(parse::CombineTypesForTypeCast(cast_dtype, op_arg.arg_dtype_));
+        convert_func = py_parse::GetConverterByType(py_parse::CombineTypesForTypeCast(cast_dtype, op_arg.arg_dtype_));
         MS_EXCEPTION_IF_NULL(convert_func);
         value = convert_func(op_inputs[i]);
         if (value != nullptr) {

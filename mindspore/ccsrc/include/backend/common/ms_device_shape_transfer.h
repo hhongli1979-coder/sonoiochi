@@ -182,6 +182,8 @@ class BACKEND_COMMON_EXPORT DeviceShapeTransfer {
   static ShapeVector FRAC_ZDeviceShape(const ShapeVector &shape, const TypeId &type);
   static ShapeVector FRAC_NZDeviceShape(const ShapeVector &shape, const TypeId &type);
   static ShapeVector NC1HWC0DeviceShape(const ShapeVector &shape, const TypeId &type);
+  static ShapeVector NDC1HWC0DeviceShape(const ShapeVector &shape, const TypeId &type);
+  static ShapeVector FRAC_Z3DDeviceShape(const ShapeVector &shape, const TypeId &type);
   static ShapeVector NDRNNBiasDeviceShape(const ShapeVector &shape, const TypeId &type, int64_t hidden_size = 16);
   static ShapeVector FRAC_ZDeviceShapeWithGroups(const ShapeVector &shape, const TypeId &type, int64_t groups = 1);
   static ShapeVector FRAC_ZN_RNNDeviceShape(const ShapeVector &shape, const TypeId &type,
@@ -207,12 +209,17 @@ class FormatTransfer {
                                                                    {kOpFormat_NHWC, NCHW_TO_4D},
                                                                    {kOpFormat_FRAC_Z, NCHW_TO_FRAC_Z},
                                                                    {kOpFormat_FRAC_NZ, NCHW_TO_FRAC_NZ},
-                                                                   {kOpFormat_NC1HWC0, NCHW_TO_NC1HWC0}};
+                                                                   {kOpFormat_NC1HWC0, NCHW_TO_NC1HWC0},
+                                                                   {kOpFormat_NDC1HWC0, NCDHW_TO_NDC1HWC0},
+                                                                   {kOpFormat_FRACTAL_Z_3D, NCDHW_TO_FRAC_Z3D}};
   // bp map
   const std::map<std::string, TransferCore> format_trans_bp_map = {{kOpFormat_HWCN, TO_NCHW},
                                                                    {kOpFormat_NHWC, TO_NCHW},
                                                                    {kOpFormat_FRAC_Z, FRAC_Z_TO_NCHW},
-                                                                   {kOpFormat_FRAC_NZ, FRAC_NZ_TO_NCHW}};
+                                                                   {kOpFormat_FRAC_NZ, FRAC_NZ_TO_NCHW},
+                                                                   {kOpFormat_NC1HWC0, NC1HWC0_TO_NCHW},
+                                                                   {kOpFormat_NDC1HWC0, NDC1HWC0_TO_NCDHW},
+                                                                   {kOpFormat_FRACTAL_Z_3D, FRAC_Z3D_TO_NCDHW}};
 
   static bool CheckArgs(const FormatArgs &args, int64_t *size);
   static bool TransShapeToHW_NZ(const ShapeVector &host_shape, ShapeVector *hw_shape);
@@ -221,39 +228,22 @@ class FormatTransfer {
   static bool NCHW_TO_FRAC_Z(const FormatArgs &args, void *result);
   static bool NCHW_TO_NC1HWC0(const FormatArgs &args, void *result);
   static bool NCHW_TO_FRAC_NZ(const FormatArgs &args, void *result);
+  static bool NCDHW_TO_NDC1HWC0(const FormatArgs &args, void *result);
+  static bool NCDHW_TO_FRAC_Z3D(const FormatArgs &args, void *result);
   static bool NCHW_TO_FRAC_Z_WITH_GROUPS(const FormatArgs &args, void *result, bool to_device, int64_t groups);
 
   // DEVICE TO HOST
   static bool TO_NCHW(const FormatArgs &args, void *result);
   static bool FRAC_Z_TO_NCHW(const FormatArgs &args, void *result);
   static bool FRAC_NZ_TO_NCHW(const FormatArgs &args, void *result);
+  static bool NC1HWC0_TO_NCHW(const FormatArgs &args, void *result);
+  static bool NDC1HWC0_TO_NCDHW(const FormatArgs &args, void *result);
+  static bool FRAC_Z3D_TO_NCDHW(const FormatArgs &args, void *result);
   static bool FRAC_Z_TO_NCHW_WITH_GROUPS(const FormatArgs &args, void *result, int64_t groups);
 
   // common check_func
   static int64_t Common4DCheck(const FormatArgs &args);
 };
-
-/**
- * Range trans function
- * */
-class BACKEND_COMMON_EXPORT ShapeRangeTransfer {
- public:
-  ShapeRangeTransfer() = default;
-  ~ShapeRangeTransfer() = default;
-  RangePair GetRealRange(const RangePair &ori_range, const std::string &format, const TypeId &type,
-                         const std::string &padding_str = {""}) const;
-
- private:
-  static RangePair FRAC_ZRange(const RangePair &ori_range, const TypeId &type);
-};
-
-/**
- * If you want extend format, make sure it has a data trans function at host in class
- * 'FormatTransfer.format_trans_fp_map'
- * */
-static const std::set<std::string> kFormatWithTransFunc = {
-  kOpFormat_HWCN,     kOpFormat_NHWC,      kOpFormat_FRAC_Z,      kOpFormat_FRAC_NZ,      kOpFormat_NC1HWC0,
-  kOpFormat_NDC1HWC0, kOpFormat_C1HWNCoC0, kOpFormat_NC1HWC0_C04, kOpFormat_FRACTAL_Z_3D, kOpFormat_FRACTAL_Z_C04};
 
 /**
  * Interface of datatype trans
@@ -419,50 +409,6 @@ std::vector<T> PaddingShape(const std::vector<T> &shape, const std::string &form
     return {-1, -1, -1, -1};
   }
   return PaddingShapeTo4d(shape, pad_index);
-}
-
-/**
- * Interface of transform pad_index string to AxisVector
- * */
-template <typename T>
-std::vector<int> StringToAxisVector(const std::vector<T> &shape, const std::string &format,
-                                    const std::string &pad_index = {""}, const AnfNodePtr &node = nullptr) {
-  if (node != nullptr) {
-    MS_LOG(DEBUG) << "Start transform  pad_index to axis_vecor for node: [" << node->fullname_with_scope()
-                  << "], format: " << format << ", detail info: " << node->DebugString();
-  }
-
-  std::vector<int> padding_axis;
-  if (IsOneOf3DFormat(format)) {
-    if (shape.size() >= kDim5) {
-      return padding_axis;
-    }
-    std::vector<Axis5D> padding_axis_5d;
-    StringToAxisVector5D(pad_index, &padding_axis_5d);
-
-    if (padding_axis_5d.empty() || shape.size() != padding_axis_5d.size()) {
-      for (int index = 0; index < static_cast<int>(shape.size()); ++index) {
-        padding_axis.push_back(index);
-      }
-    } else {
-      (void)std::transform(padding_axis_5d.begin(), padding_axis_5d.end(), std::back_inserter(padding_axis),
-                           [](Axis5D x) { return static_cast<int>(x); });
-    }
-  } else {
-    std::vector<Axis> padding_axis_4d;
-    StringToAxisVector4D(pad_index, &padding_axis_4d);
-
-    if (padding_axis_4d.empty() || shape.size() != padding_axis_4d.size()) {
-      for (int index = 0; index < static_cast<int>(shape.size()); ++index) {
-        padding_axis.push_back(index);
-      }
-    } else {
-      (void)std::transform(padding_axis_4d.begin(), padding_axis_4d.end(), std::back_inserter(padding_axis),
-                           [](Axis x) { return static_cast<int>(x); });
-    }
-  }
-
-  return padding_axis;
 }
 
 /**

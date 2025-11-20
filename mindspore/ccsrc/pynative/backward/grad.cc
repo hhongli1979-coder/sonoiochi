@@ -19,7 +19,6 @@
 #include <algorithm>
 #include <unordered_set>
 
-#include "tools/silent_detect/silent_check/silent_check.h"
 #include "ir/cell.h"
 #include "ir/func_graph_cloner.h"
 #include "ir/value.h"
@@ -27,13 +26,14 @@
 #include "frontend/optimizer/ad/grad.h"
 #include "frontend/optimizer/environ_conversion.h"
 #include "frontend/optimizer/fallback_rewriter.h"
+#include "include/frontend/jit/ps/pass_interface.h"
+#include "include/frontend/jit/ps/resource_interface.h"
+#include "include/frontend/jit/ps/executor/jit_executor_py.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/utils/convert_utils_py.h"
 #include "include/utils/tensor_py.h"
 #include "include/utils/pynative/common_utils.h"
-#include "frontend/jit/ps/action.h"
 #include "frontend/jit/ps/debug/trace.h"
-#include "frontend/jit/ps/executor/jit_executor_py.h"
 #include "frontend/jit/ps/parse/data_converter.h"
 #include "frontend/jit/ps/pass.h"
 #include "frontend/jit/ps/pipeline.h"
@@ -45,9 +45,9 @@
 #include "pynative/utils/pynative_utils.h"
 #include "pynative/utils/runtime/op_executor.h"
 #include "utils/log_adapter.h"
-#include "mindspore/ccsrc/pyboost/grad_functions/pyboost_grad_functions.h"
-#include "mindspore/ccsrc/pyboost/grad_functions/value_converter.h"
-#include "mindspore/ccsrc/pyboost/pyboost_utils.h"
+#include "mindspore/ccsrc/pynative/utils/pyboost/grad_functions/pyboost_grad_functions.h"
+#include "mindspore/ccsrc/pynative/utils/pyboost/grad_functions/value_converter.h"
+#include "mindspore/ccsrc/pynative/utils/pyboost/pyboost_utils.h"
 #include "mindspore/ops/op_def/conv_pool_op_name.h"
 #include "mindspore/ops/op_def/nn_op_name.h"
 #include "mindspore/ops/op_def/math_op_name.h"
@@ -205,7 +205,7 @@ std::string GetInputArgsId(const py::args &args) {
   return input_args_id;
 }
 
-void SetCustomBpropInputs(const py::object &obj, const TopCellInfoPtr top_cell, autograd::CustomContext *context) {
+void SetCustomBpropInputs(const py::object &obj, autograd::CustomContext *context) {
   if (py::hasattr(obj, kUsedBpropInputs)) {
     py::object object = py::getattr(obj, kUsedBpropInputs);
     if (!py::isinstance<py::tuple>(object) && !py::isinstance<py::list>(object)) {
@@ -223,19 +223,19 @@ void SetCustomBpropInputs(const py::object &obj, const TopCellInfoPtr top_cell, 
     const size_t input_size = context->inputs.size();
     for (size_t i = 0; i < input_size; ++i) {
       const auto &input_value = context->inputs[i];
-      if (used_inputs.find(i) == used_inputs.end()) {
+      if (used_inputs.find(static_cast<int64_t>(i)) == used_inputs.end()) {
         auto fake_value = PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(input_value);
         context->inputs[i] = fake_value;
-        py::list origin_inputs = context->original_inputs.cast<py::list>();
-        origin_inputs[i] = py::none();
         MS_LOG(DEBUG) << "Clear input value" << i << "device address";
       }
     }
-    if (used_inputs.find(input_size) == used_inputs.end()) {
-      auto fake_value = PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(context->output);
+    if (used_inputs.find(static_cast<int64_t>(input_size)) == used_inputs.end()) {
+      const auto &fake_value = PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(context->output);
       context->output = fake_value;
       MS_LOG(DEBUG) << "Clear output value device address";
     }
+
+    context->used_inputs_set = std::move(used_inputs);
   }
 
   if (py::hasattr(obj, kInternalParams)) {
@@ -295,55 +295,6 @@ FrontendOpRunInfoPtr CustomContext2OpRunInfo(const autograd::CustomContext &cont
   }
   op_run_info->op_grad_info->input_value_grad_type = context.input_value_grad_type;
   return op_run_info;
-}
-
-ValuePtr GetLastGradTensor(ValuePtr grad) {
-  if (grad == nullptr) {
-    return nullptr;
-  }
-  if (grad->isa<tensor::Tensor>()) {
-    return grad;
-  }
-  ValueTuplePtr grads_tuple = grad->cast<ValueTuplePtr>();
-  if (grads_tuple == nullptr || grads_tuple->size() == 0) {
-    return nullptr;
-  }
-  return GetLastGradTensor((*grads_tuple)[0]);
-}
-
-void InsertCheckForLastGrad(ValuePtr grads) {
-  auto checker = silentcheck::SilentCheckerBase::GetInstance();
-  if (checker == nullptr || !checker->NeedInsertCheckForLastGrad()) {
-    return;
-  }
-  auto last_grad = GetLastGradTensor(grads);
-  if (last_grad != nullptr) {
-    MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Register silent check for last gradient";
-    kernel::pyboost::PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([checker, last_grad]() {
-      auto dout = mindspore::runtime::ValueConverter::ToTensor(last_grad);
-      const char kNameLastGradOp[] = "last_gradient";
-      checker->DoSilentCheck(kNameLastGradOp, "", dout);
-    }));
-  }
-}
-
-void RegBackpropStageHook(bool is_in_bprop) {
-  auto checker = silentcheck::SilentCheckerBase::GetInstance();
-  if (checker == nullptr || !checker->IsNpuAsdEnable()) {
-    return;
-  }
-  MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Register gradient execution hook " << (is_in_bprop ? "begin" : "end");
-  if (is_in_bprop) {
-    checker->ClearCheckObjects();
-  }
-  auto task = std::make_shared<runtime::PyBoostDeviceTask>([checker, is_in_bprop]() {
-    auto launch_task = std::make_shared<runtime::DeviceLaunchTask>([checker, is_in_bprop]() {
-      MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Execute backprop calculation " << (is_in_bprop ? "start" : "finish");
-      checker->SetBackProp(is_in_bprop);
-    });
-    runtime::Pipeline::Get().launch_stage()->Push(launch_task);
-  });
-  runtime::OpExecutor::GetInstance().PushOpRunTask(task);
 }
 
 void AsyncClearEngine(const std::shared_ptr<autograd::AutoDiff> &engine) {
@@ -609,9 +560,8 @@ void GradExecutor::EndGraphImpl(const InputArgsInfoPtr &input_args_info) {
 py::object GradExecutor::RunGrad(const prim::GradOperationPtr &grad, const py::object &obj, const py::object &weights,
                                  const py::object &grad_position, const py::object &has_aux, const py::args &args) {
   // Wait forward task finish.
-  runtime::Pipeline::Get().WaitAll();
-
-  RegBackpropStageHook(true);
+  runtime::Pipeline::Get().WaitFrontend();
+  runtime::Pipeline::Get().WaitBpropStage();
   GetTopCellWithInputArgsRespectTo(grad, obj, args);
   MS_EXCEPTION_IF_NULL(top_cell_);
   MS_LOG(DEBUG) << "Run top cell " << top_cell_;
@@ -634,7 +584,6 @@ py::object GradExecutor::RunGrad(const prim::GradOperationPtr &grad, const py::o
                                weight_param_is_tuple);
   bool has_aux_val = py::cast<bool>(has_aux);
   auto ret = RunGradFunc(grad_attr, w_args, p_args, has_aux_val, collect_default_param);
-  RegBackpropStageHook(false);
   return ret;
 }
 
@@ -820,7 +769,6 @@ py::object GradExecutor::RunGradFunc(const autograd::GradAttr &grad_attr, const 
   engine->RunFinalCallback();
   top_cell_ = cur_top_cell;
   MS_EXCEPTION_IF_NULL(grads);
-  InsertCheckForLastGrad(grads);
   MS_EXCEPTION_IF_NULL(cur_top_cell);
   cur_top_cell->set_grad_is_running(false);
   MS_LOG(DEBUG) << "Eval run end";
@@ -833,7 +781,7 @@ py::object GradExecutor::RunGradFunc(const autograd::GradAttr &grad_attr, const 
 void GradExecutor::ClearGlobalRes() const {
   abstract::AnalysisContext::ClearContext();
   parse::data_converter::ClearObjectCache();
-  parse::Parser::CleanParserResource();
+  pipeline::CleanParserResource();
   trace::ClearTraceStack();
   ad::CleanRes();
   pipeline::ReclaimOptimizer();
@@ -1073,14 +1021,11 @@ py::object GradExecutor::CallCustomBprop(const py::object &obj, const py::object
   (void)CheckBpropWithJit(context.bprop_fn);
   context.inputs.reserve(args.size() + kSizeEight);
   context.input_value_grad_type.reserve(args.size() + kSizeEight);
-  py::list list_inputs(args.size());
   for (size_t i = 0; i < args.size(); ++i) {
     auto input = PyNativeAlgo::Common::StubNodeToValue(parse::data_converter::PyObjToValue(args[i], true));
     (void)context.input_value_grad_type.emplace_back(AutoGradUtil::SetValueGradInfo(input, InputType::kConstant));
     (void)context.inputs.emplace_back(std::move(input));
-    list_inputs[i] = args[i];
   }
-  context.original_inputs = list_inputs;
   auto output = PyNativeAlgo::Common::StubNodeToValue(parse::data_converter::PyObjToValue(out, true));
   if (context.is_recompute) {
     output = ConvertOutputValueToTensor(output, !top_cell()->jit_out_has_dict());
@@ -1088,8 +1033,8 @@ py::object GradExecutor::CallCustomBprop(const py::object &obj, const py::object
   bool is_return_self = false;
   output = CheckAndUpdateOutput(output, context.inputs, &is_return_self);
   (void)AutoGradUtil::SetValueGradInfo(output, InputType::kOpOutput);
-  context.output = std::move(output);
-  SetCustomBpropInputs(obj, top_cell(), &context);
+  context.output = output;
+  SetCustomBpropInputs(obj, &context);
   RecordCustomBprop(context);
   forward()->WaitForwardTask();
   if (forward()->enable_async()) {
@@ -1099,7 +1044,7 @@ py::object GradExecutor::CallCustomBprop(const py::object &obj, const py::object
     (void)autograd::CallCustomBprop(std::move(context));
   }
   MS_LOG(DEBUG) << "End CallCustomBprop";
-  return (is_return_self ? CValueToPybindObj(context.output) : out);
+  return is_return_self ? CValueToPybindObj(output) : out;
 }
 
 void GradExecutor::SaveOutputNodeMap(const std::string &obj_id, const OpGradInfoPtr &grad_info, const CNodePtr &cnode,

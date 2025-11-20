@@ -13,10 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel/dynamic_akg/dynamic_akg_kernel_build.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel/dynamic_akg/dynamic_akg_kernel_build.h"
 
 #include <vector>
 #include <set>
+#include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel/kernel_pool.h"
 
 namespace mindspore {
 namespace kernel {

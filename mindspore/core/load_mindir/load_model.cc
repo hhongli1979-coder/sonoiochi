@@ -373,6 +373,9 @@ class MSANFModelParser {
   void SetLite() { is_lite_ = true; }
   bool IsLite() const { return is_lite_; }
   void SetMindIRPath(const std::string &file_path) { mindir_path_ = file_path; }
+  void SetExternalWeightBuffer(const void *weight_buffer, const size_t weight_size) {
+    weight_buffer_ = std::make_pair(weight_buffer, weight_size);
+  }
   void SetMindIRDecKey(const unsigned char *dec_key) { mindir_dec_key_ = dec_key; }
   void SetMindIRKeySize(size_t size) { mindir_key_size_ = size; }
   void SetMindIRDecMode(const std::string &dec_mode) { mindir_dec_mode_ = dec_mode; }
@@ -380,6 +383,7 @@ class MSANFModelParser {
 
  private:
   void TrytoBuildCNodeAbstract();
+  void BuildCNodeAbstract(const AnfNodePtr &node, const mind_ir::AttributeProto *proto);
   bool BuildPrimitiveNode(const mind_ir::PrimitiveProto &primitive_proto);
   bool BuildPrimitiveNodeFromProto(const mind_ir::ModelProto &model_proto);
   bool BuildValueNodes(const mind_ir::ModelProto &model_proto);
@@ -452,6 +456,7 @@ class MSANFModelParser {
   bool abstract_valid_ = false;
   mindspore::HashMap<std::string, AnfNodePtr> anfnode_build_map_;
   std::string mindir_path_;
+  std::pair<const void *, size_t> weight_buffer_{nullptr, 0};
   const unsigned char *mindir_dec_key_{nullptr};
   size_t mindir_key_size_{0};
   std::string mindir_dec_mode_;
@@ -459,7 +464,7 @@ class MSANFModelParser {
   bool little_endian_ = common::IsLittleByteOrder();
   std::map<std::string, std::unique_ptr<Byte[]>> tenor_data_;
   bool is_kernel_graph_{false};
-  std::list<std::pair<const CNodePtr, const mind_ir::AttributeProto *>> node_abstract_protos_;
+  std::list<std::pair<const AnfNodePtr, const mind_ir::AttributeProto *>> node_abstract_protos_;
 };
 
 ValuePtr MSANFModelParser::GenerateTensorValue(const mind_ir::TensorProto &tensor_proto) {
@@ -1038,7 +1043,7 @@ bool MSANFModelParser::GetTensorDataFromExternal(const mind_ir::TensorProto &ten
     data = it->second.get();
   } else {
     std::string file = mindir_path_ + "/" + tensor_proto.external_data().location();
-    if (mindir_dec_key_ != nullptr) {
+    if (weight_buffer_.first == nullptr && mindir_dec_key_ != nullptr) {
       size_t plain_len;
       auto plain_data =
         Decrypt(&plain_len, file, mindir_dec_key_, mindir_key_size_, mindir_dec_mode_, mindir_dec_num_parallel_);
@@ -1054,7 +1059,7 @@ bool MSANFModelParser::GetTensorDataFromExternal(const mind_ir::TensorProto &ten
       }
       data = plain_data.get();
       (void)tenor_data_.emplace(tensor_proto.external_data().location(), std::move(plain_data));
-    } else {
+    } else if (weight_buffer_.first == nullptr) {
       // Read file
       std::basic_ifstream<char> fid(file, std::ios::in | std::ios::binary);
       if (!fid) {
@@ -1081,6 +1086,18 @@ bool MSANFModelParser::GetTensorDataFromExternal(const mind_ir::TensorProto &ten
       data = reinterpret_cast<const unsigned char *>(plain_data.get());
       (void)tenor_data_.emplace(tensor_proto.external_data().location(),
                                 std::unique_ptr<Byte[]>(reinterpret_cast<Byte *>(plain_data.release())));
+    } else if (mindir_dec_key_ != nullptr) {
+      MS_LOG(ERROR)
+        << "Currently, the external weight data doesn't support encryption if weight is passed by buffer not file.";
+      return false;
+    } else {
+      data = reinterpret_cast<const unsigned char *>(weight_buffer_.first);
+      if (LongToSize(tensor_proto.external_data().offset() + tensor_proto.external_data().length()) >
+          weight_buffer_.second) {
+        MS_LOG(ERROR)
+          << "Weight buffer doesn't match model, please check whether the weight buffer belongs to the model by user.";
+        return false;
+      }
     }
   }
   auto *tensor_data_buf = reinterpret_cast<uint8_t *>(tensor_info->data_c());
@@ -1157,7 +1174,8 @@ bool MSANFModelParser::BuildInputForFuncGraph(const ParameterPtr &node, const mi
     } else {
       auto abs = GetNodeAbstractFromAttrProtoWithType(attr_proto);
       if (abs == nullptr) {
-        MS_LOG(ERROR) << "Failed to get abstract for input node " << node->name()
+        node_abstract_protos_.push_back(std::pair(node, &value_proto.attr_info()));
+        MS_LOG(DEBUG) << "Failed to get abstract for input node " << node->name()
                       << " from attr_proto:" << attr_proto.DebugString();
       }
       node->set_abstract(abs);
@@ -1378,7 +1396,7 @@ bool MSANFModelParser::SetPrimitiveAttrWithType(const PrimitivePtr &prim, const 
       (void)prim->AddAttr(attr_name, MakeValue<int64_t>(index));
     }
     MS_EXCEPTION(NotSupportError)
-      << "The primtive[HistogramFixedWidth] not supported only support attribute[dtype] is 'int32',but got"
+      << "The primitive[HistogramFixedWidth] not supported only support attribute[dtype] is 'int32',but got"
       << value->ToString();
   }
   (void)prim->AddAttr(attr_name, value);
@@ -1418,7 +1436,7 @@ bool MSANFModelParser::GetAttrValueForCNode(const PrimitivePtr &prim, const mind
             break;
           }
           MS_EXCEPTION(NotSupportError)
-            << "The primtive[HistogramFixedWidth] not supported only support attribute[dtype] is 'int32',but got"
+            << "The primitive[HistogramFixedWidth] not supported only support attribute[dtype] is 'int32',but got"
             << res->ToString();
         }
         (void)prim->AddAttr(attr_name, res);
@@ -2168,6 +2186,7 @@ bool MSANFModelParser::BuildFuncGraph(const FuncGraphPtr &output_graph, const mi
     MS_EXCEPTION_IF_NULL(context);
     context->SetCellReuseLevel(cell_reuse_level);
   }
+  output_graph->set_reserved(true);
   return true;
 }
 
@@ -2202,17 +2221,36 @@ bool MSANFModelParser::SetValueForTopGraphParameter(const FuncGraphPtr &topGraph
   return true;
 }
 
+void MSANFModelParser::BuildCNodeAbstract(const AnfNodePtr &node, const mind_ir::AttributeProto *proto) {
+  if (node->isa<CNode>()) {
+    const auto &cnode = node->cast<CNodePtr>();
+    SetCNodeAbstract(*(proto), cnode);
+  } else if (node->isa<Parameter>()) {
+    auto abs = GetNodeAbstractFromAttrProtoWithType(*(proto));
+    if (abs == nullptr) {
+      node_abstract_protos_.push_back(std::pair(node, proto));
+      MS_LOG(ERROR) << "Failed to get abstract for input node " << node->DebugString()
+                    << " from attr_proto:" << proto->DebugString();
+    }
+    node->set_abstract(abs);
+  } else {
+    MS_LOG(ERROR) << "Trying to rebuild unexpected node: " << node->DebugString();
+  }
+}
+
 void MSANFModelParser::TrytoBuildCNodeAbstract() {
-  std::map<CNodePtr, int> visited_times;
+  std::map<AnfNodePtr, int> visited_times;
   constexpr int kMaxCount = 3;
   while (!node_abstract_protos_.empty()) {
     auto &item = node_abstract_protos_.front();
-    auto &count = visited_times[item.first];
+    const auto &node = item.first;
+    const mind_ir::AttributeProto *proto = item.second;
+    auto &count = visited_times[node];
     if (count++ > kMaxCount) {
       abstract_valid_ = false;
-      MS_LOG(ERROR) << "Parse CNode: " << item.first->ToString() << " abstract error: " << item.second->DebugString();
+      MS_LOG(ERROR) << "Parse CNode: " << node->ToString() << " abstract error: " << item.second->DebugString();
     } else {
-      SetCNodeAbstract(*(item.second), item.first);
+      BuildCNodeAbstract(node, proto);
     }
     node_abstract_protos_.pop_front();
   }
@@ -3077,6 +3115,44 @@ bool MindIRLoader::LoadMindIR(const void *buffer, const size_t &size, const std:
   model_parser.SetMindIRDecMode(cryptoInfo.mode);
   model_parser.SetMindIRDecParallelNum(cryptoInfo.parallel_num);
   *func_graph = model_parser.Parse(model);
+  std::stringstream user_info_buffer;
+  // user_info to string
+  auto user_info = model.user_info();
+  user_info_buffer << "{";
+  for (auto it = user_info.begin(); it != user_info.end(); it++) {
+    if (it != user_info.begin()) {
+      user_info_buffer << ", ";
+    }
+    user_info_buffer << "\"" << it->first << "\": \"" << it->second + "\"";
+  }
+  user_info_buffer << "}";
+  *user_info_string = user_info_buffer.str();
+  return true;
+}
+
+bool MindIRLoader::LoadMindIR(const void *model_buffer, const size_t &model_size, const void *weight_buffer,
+                              const size_t &weight_size, FuncGraphPtr *func_graph, std::string *user_info_string) {
+  if (func_graph == nullptr) {
+    MS_LOG(ERROR) << "LoadMindIR parameter [func_graph] is a nullptr.";
+    return false;
+  }
+  mind_ir::ModelProto model;
+  auto ret = model.ParseFromArray(model_buffer, SizeToInt(model_size));
+  if (!ret) {
+    MS_LOG(ERROR) << "ParseFromArray failed.";
+    return false;
+  }
+  if (!CheckModelConfigureInfo(model)) {
+    MS_LOG(ERROR) << "Check configuration info for pb file failed!";
+    return false;
+  }
+  MSANFModelParser model_parser;
+  InitModelParser(&model_parser, this);
+  model_parser.SetExternalWeightBuffer(weight_buffer, weight_size);
+  *func_graph = model_parser.Parse(model);
+  if (user_info_string == nullptr) {
+    return true;
+  }
   std::stringstream user_info_buffer;
   // user_info to string
   auto user_info = model.user_info();

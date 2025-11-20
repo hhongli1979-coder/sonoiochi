@@ -28,10 +28,10 @@
 #include "utils/hash_map.h"
 #include "ir/anf.h"
 #include "abstract/abstract_function.h"
-#include "backend/backend_manager/backend_manager.h"
+#include "include/backend/backend_manager/backend_manager.h"
 #include "backend/ms_backend/graph_partition.h"
 #include "backend/backend_manager/backend_jit_config.h"
-#include "runtime/hardware_abstract/device_context/device_context.h"
+#include "include/runtime/hardware_abstract/device_context/device_context.h"
 #include "runtime/core/actors/base/actor_set.h"
 #include "tools/profiler/profiler.h"
 

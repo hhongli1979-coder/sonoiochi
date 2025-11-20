@@ -25,12 +25,12 @@
 #include <queue>
 #include <set>
 #include "runtime/core/actors/base/debug_aware_actor.h"
-#include "include/runtime/core/actors/base/actor_common.h"
+#include "runtime/core/actors/base/actor_common.h"
 #include "runtime/core/actors/base/kernel_runner.h"
-#include "include/runtime/core/actors/base/kernel_async_launch_actor.h"
-#include "include/runtime/core/actors/dynamic_shape/kernel_async_infer_actor.h"
-#include "include/runtime/core/actors/dynamic_shape/kernel_async_resize_actor.h"
-#include "runtime/hardware_abstract/device_context/device_context.h"
+#include "runtime/core/actors/base/kernel_async_launch_actor.h"
+#include "runtime/core/actors/dynamic_shape/kernel_async_infer_actor.h"
+#include "runtime/core/actors/dynamic_shape/kernel_async_resize_actor.h"
+#include "include/runtime/hardware_abstract/device_context/device_context.h"
 #include "include/runtime/pipeline/async_rqueue.h"
 #include "tools/profiler/profiling.h"
 #include "ir/anf.h"
@@ -255,7 +255,7 @@ class SuperKernelActor : public DebugAwareActor {
   std::vector<bool> is_parameters_need_copy_;
 
   // Record the address map of ref node to copy back when running finished.
-  std::map<device::DeviceAddressPtr, device::DeviceAddressPtr> ref_node_addr_map_;
+  std::map<kernel::KernelTensorPtr, kernel::KernelTensorPtr> ref_node_addr_map_;
 
   // The received input device type and format may be different from the formal parameter in the control flow scenarios,
   // so it needs to be copied from the input data to real data that graph launch needs.
@@ -311,6 +311,7 @@ class SuperKernelActor : public DebugAwareActor {
 
   static std::vector<std::pair<size_t, void *>> streams_;
   static std::vector<DeviceEventPtr> events_;
+  static std::vector<DeviceEventPtr> events_to_default_stream_;
   static std::vector<AsyncRQueuePtr> queues_;
 
   bool enable_infer_boost_{false};

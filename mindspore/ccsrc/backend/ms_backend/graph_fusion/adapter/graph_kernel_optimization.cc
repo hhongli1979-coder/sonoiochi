@@ -24,7 +24,7 @@
 #include "ir/func_graph.h"
 #include "utils/ms_context.h"
 #include "include/utils/callback.h"
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
 #include "backend/ms_backend/graph_fusion/add_atomic_clean.h"
 #include "backend/ms_backend/graph_fusion/add_stitch_atomic_clean_gpu.h"
 #include "backend/ms_backend/graph_fusion/core/arithmetic_simplify.h"
@@ -34,7 +34,6 @@
 #include "backend/ms_backend/graph_fusion/adapter/graph_kernel_splitter_with_py.h"
 #include "backend/ms_backend/graph_fusion/adapter/graph_kernel_expander_cloud.h"
 #include "backend/ms_backend/graph_fusion/adapter/callback_impl.h"
-#include "backend/ms_backend/graph_fusion/cast_matmul_fusion.h"
 #include "backend/ms_backend/graph_fusion/raise_reduction_precision.h"
 #include "backend/ms_backend/graph_fusion/graph_kernel_cse.h"
 #include "backend/ms_backend/graph_fusion/core/shape_ops_splitter.h"
@@ -46,8 +45,6 @@
 #include "backend/ms_backend/graph_fusion/core/update_state_formatter.h"
 #include "backend/ms_backend/graph_fusion/axis_normalizer.h"
 #include "backend/ms_backend/graph_fusion/csr_atomic_add.h"
-#include "backend/ms_backend/graph_fusion/tsa_atomic_add_to_first_tensor.h"
-#include "backend/ms_backend/graph_fusion/uss_atomic_add.h"
 #include "backend/common/pass/getitem_tuple.h"
 #include "backend/ms_backend/graph_fusion/core/graph_kernel_pass_manager.h"
 #include "backend/ms_backend/graph_fusion/core/transform_op_optimizer.h"
@@ -63,8 +60,7 @@
 #include "backend/ms_backend/graph_fusion/adapter/symbol_engine_builder.h"
 #include "backend/ms_backend/graph_fusion/kernel_packet/symbol_engine_extender.h"
 #include "backend/ms_backend/graph_fusion/convert_call_to_prim.h"
-#include "backend/ms_backend/graph_fusion/core/graph_kernel_op_combiner.h"
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel/set_infershape_functor.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel/set_infershape_functor.h"
 #include "backend/ms_backend/graph_fusion/convert_input_and_attr.h"
 #include "backend/ms_backend/graph_fusion/convert_bfloat16.h"
 #include "backend/ms_backend/graph_fusion/deal_with_side_effect.h"
@@ -143,10 +139,6 @@ PassManagerPtr GraphKernelOptimizer::Cluster() const {
   // Expand complex basic kernels to composite kernels
   pm->Add(std::make_shared<GraphKernelExpanderCloud>(), OptLevel_1);
 
-  // Combine supported parallel ops that with common inputs
-  pm->Add(std::make_shared<GraphKernelOpCombiner>(),
-          GetPassLevelByFlag(GraphKernelFlags::GetInstance().enable_parallel_op_combine));
-
   // Cluster basic kernels and composite kernels
   pm->Add(std::make_shared<StaticShapeCluster>(), OptLevel_1);
 
@@ -157,9 +149,6 @@ PassManagerPtr GraphKernelOptimizer::Cluster() const {
 
 PassManagerPtr GraphKernelOptimizer::HighLevelOpt1() const {
   auto pm = std::make_shared<GraphKernelPassManager>(2, "highlevelopt1");
-
-  // Remove redundant Cast(bias, fp16) for Matmul input
-  pm->Add(std::make_shared<CastMatmulFusion>(), OptLevel_2, (is_ascend && !is_dvm));
 
   // Reorder Cast and Type-insensitive node
   pm->Add(std::make_shared<ReorderOps>(), OptLevel_2);
@@ -233,9 +222,6 @@ PassManagerPtr GraphKernelOptimizer::HighLevelOpt2() const {
   auto memory_optimize_level = GetPassLevelByFlag(GraphKernelFlags::GetInstance().enable_auto_tensor_inplace);
   pm->Add(std::make_shared<TensorInplace>(), memory_optimize_level);
 
-  // Enable tsa and uss
-  pm->Add(std::make_shared<TsaAtomicAddToFirstTensor>(), OptLevel_1, is_gpu);
-  pm->Add(std::make_shared<UssAtomicAdd>(), OptLevel_1, is_gpu);
   pm->Add(std::make_shared<CsrAtomicAdd>(), OptLevel_1, is_gpu);
 
   // Replace original output(which is input of Assign) with overridden parameters

@@ -20,9 +20,14 @@
 #include <algorithm>
 #include <unordered_map>
 #include <limits>
+#include <set>
+#include <memory>
+#include <utility>
+#include <vector>
+#include <string>
 
 #include "ir/dtype/tensor_type.h"
-#include "include/runtime/core/graph_executor/pipeline/runtime_pipeline.h"
+#include "runtime/core/graph_executor/pipeline/runtime_pipeline.h"
 #include "runtime/core/actors/base/memory_manager_actor.h"
 #include "runtime/core/actors/base/output_actor.h"
 #include "runtime/core/actors/base/recorder_actor.h"
@@ -38,7 +43,7 @@
 #include "include/cluster/topology/collective_manager.h"
 #include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "backend/common/pass_manager/dynamic_shape_helper.h"
-#include "runtime/hardware_abstract/kernel_base/graph_fusion/framework_utils.h"
+#include "include/runtime/hardware_abstract/kernel_base/graph_fusion/framework_utils.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "utils/compile_config.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
@@ -79,7 +84,8 @@ void TrackInputOutputMemory(const std::vector<KernelTensor *> &input_launch_tens
     }
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
       MarkTensorAsInput, actor_name, device::GetDeviceNameByType(device_addr->GetDeviceType()), device_addr->GetPtr(),
-      device_addr->type_id(), device_addr->GetShapeVector(), device_addr->GetTensorStorageInfo());
+      input_launch_tensors[i]->dtype_id(), input_launch_tensors[i]->GetShapeVector(),
+      device_addr->GetTensorStorageInfo());
   }
   for (size_t i = 0, end = output_launch_tensors.size(); i < end; i++) {
     auto device_addr = output_launch_tensors[i]->device_address().get();
@@ -88,7 +94,8 @@ void TrackInputOutputMemory(const std::vector<KernelTensor *> &input_launch_tens
     }
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
       MarkTensorAsOutput, actor_name, device::GetDeviceNameByType(device_addr->GetDeviceType()), device_addr->GetPtr(),
-      device_addr->type_id(), device_addr->GetShapeVector(), device_addr->GetTensorStorageInfo());
+      output_launch_tensors[i]->dtype_id(), output_launch_tensors[i]->GetShapeVector(),
+      device_addr->GetTensorStorageInfo());
   }
 }
 
@@ -399,7 +406,7 @@ void KernelRunner::InitInputInfo() {
     MS_EXCEPTION_IF_NULL(input_device_tensor);
     (void)real_input_data_infos_.emplace_back(std::make_shared<InputDataInfo>(
       kernel::GetFormatFromStrToEnum(input_device_tensor->format()), input_kernel_tensor->GetShapeVector(),
-      input_device_tensor->GetSize(), input_device_tensor->type_id()));
+      input_device_tensor->GetSize(), input_kernel_tensor->dtype_id()));
   }
 
   copy_input_kernel_tensors_.resize(real_input_num_);
@@ -444,8 +451,7 @@ void KernelRunner::InitOutputInfo() {
     (void)output_kernel_tensors_.emplace_back(output_kernel_tensor);
     (void)output_launch_tensors_.emplace_back(output_kernel_tensor.get());
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
-      << "Init output[" << i << "] info for node:" << kernel_->fullname_with_scope() << " addr:" << output_address
-      << " type:" << output_address->type_id() << ", kernel tensor addr:" << output_kernel_tensor.get()
+      << "Init output[" << i << "] info for node:" << kernel_->fullname_with_scope()
       << ", kernel tensor: " << output_kernel_tensor->ToString();
     if (recorder_aid_ != nullptr) {
       (void)mem_info_.outputs_.emplace_back(std::make_shared<Address>());
@@ -621,12 +627,13 @@ void KernelRunner::ConvertInputContiguous(OpContext<KernelTensor> *const context
       if (contiguous_tensors_[i] == nullptr) {
         // Make new device tensor and run InplaceCopy to make contiguous.
         MS_EXCEPTION_IF_NULL(old_storage_info);
-        auto address_size = GetTypeByte(TypeIdToType(input_device_tensor->type_id())) * SizeOf(old_storage_info->shape);
+        auto address_size =
+          GetTypeByte(TypeIdToType(input_kernel_tensors_[i]->dtype_id())) * SizeOf(old_storage_info->shape);
         auto kernel_tensor = AnfAlgo::CreateKernelTensor(
-          nullptr, address_size, Format::DEFAULT_FORMAT, input_device_tensor->type_id(), old_storage_info->shape,
+          nullptr, address_size, Format::DEFAULT_FORMAT, input_kernel_tensors_[i]->dtype_id(), old_storage_info->shape,
           device::GetDeviceNameByType(device_contexts_[0]->device_context_key().device_type_),
           device_contexts_[0]->device_context_key().device_id_);
-        kernel_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(input_device_tensor->type_id())));
+        kernel_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(input_kernel_tensors_[i]->dtype_id())));
         kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(old_storage_info->shape));
         kernel_tensor->set_stream_id(stream_id);
 
@@ -646,8 +653,7 @@ void KernelRunner::ConvertInputContiguous(OpContext<KernelTensor> *const context
         MS_EXCEPTION_IF_NULL(input_tensor->GetShape());
         new_kernel_tensor->SetShape(input_tensor->GetShape()->Clone());
         MS_EXCEPTION_IF_NULL(input_tensor->device_address());
-        auto address_size =
-          GetTypeByte(TypeIdToType(input_tensor->device_address()->type_id())) * SizeOf(old_storage_info->shape);
+        auto address_size = GetTypeByte(TypeIdToType(input_tensor->dtype_id())) * SizeOf(old_storage_info->shape);
         new_kernel_tensor->set_size(address_size);
       }
       new_device_address->set_tensor_storage_info(nullptr);
@@ -667,8 +673,8 @@ void KernelRunner::ConvertInputContiguous(OpContext<KernelTensor> *const context
       // Launch CopyInplace to make tensor contiguous.
       if (i >= depend_shape_input_list_.size() || !depend_shape_input_list_[i]) {
         if (!device_contexts_[0]->GetKernelExecutor()->ExecuteKernelTask(runtime::KernelTaskType::kCONTIGUOUS_TASK,
-                                                                         {input_device_tensor},
-                                                                         {new_device_address.get()}, stream_id)) {
+                                                                         {input_kernel_tensors_[i].get()},
+                                                                         {new_kernel_tensor.get()}, stream_id)) {
           MS_LOG(EXCEPTION) << "Graph mode executeKernelTask Contiguous failed.";
         }
         // Store the old tensor storage info , input device tensor and input kernel tensor.
@@ -679,7 +685,7 @@ void KernelRunner::ConvertInputContiguous(OpContext<KernelTensor> *const context
         }
       }
       temp_input_kernel_tensors_[i] = input_kernel_tensors_[i];
-      MS_LOG(DEBUG) << "Repalce input kernel tensor from:" << input_kernel_tensors_[i]->ToString()
+      MS_LOG(DEBUG) << "Replace input kernel tensor from:" << input_kernel_tensors_[i]->ToString()
                     << " to:" << new_kernel_tensor->ToString() << " input index:" << i << " for actor:" << GetAID();
       input_kernel_tensors_[i] = new_kernel_tensor;
       input_launch_tensors_[i] = new_kernel_tensor.get();
@@ -968,7 +974,7 @@ void KernelRunner::CopyInputDeviceTensor(KernelTensorPtr kernel_tensor, size_t i
   auto &real_input_info = real_input_data_infos_[input_index];
   if ((device_tensor->GetDeviceType() == device_contexts_[0]->GetDeviceType()) &&
       AnfAlgo::IsEquivalentFormat(kernel_tensor->format(), real_input_info->format_) &&
-      device_tensor->type_id() == real_input_info->type_id_) {
+      kernel_tensor->dtype_id() == real_input_info->type_id_) {
     return;
   }
   if (in_increment) {
@@ -979,7 +985,7 @@ void KernelRunner::CopyInputDeviceTensor(KernelTensorPtr kernel_tensor, size_t i
                       << AnfAlgo::IsEquivalentFormat(kernel_tensor->format(), real_input_info->format_)
                       << ", input device type: " << device::GetDeviceNameByType(kernel_tensor->GetDeviceType())
                       << ", expected device type: " << device::GetDeviceNameByType(device_contexts_[0]->GetDeviceType())
-                      << ", input data type: " << TypeIdToString(device_tensor->type_id())
+                      << ", input data type: " << TypeIdToString(kernel_tensor->dtype_id())
                       << ", expected data type: " << TypeIdToString(real_input_info->type_id_)
                       << ". Full input kernel tensor information: " << kernel_tensor->ToString();
   }
@@ -1068,7 +1074,7 @@ void KernelRunner::CopyInputDeviceTensor(KernelTensorPtr kernel_tensor, size_t i
                << " to device address:" << new_kernel_tensor->ToString();
   // Copy from the real parameter to formal parameter and insert the device tensor copy store.
   if (!SyncAllStreamForDeviceAddress(new_device_tensor, device_tensor) ||
-      !SyncCopy(new_device_tensor, device_tensor, kDefaultStreamIndex)) {
+      !SyncCopy(new_kernel_tensor.get(), kernel_tensor.get(), kDefaultStreamIndex)) {
     std::string error_info = "Copy device tensor failed: " + GetAID().Name();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, error_info);
   }
@@ -1881,7 +1887,7 @@ void KernelRunner::RefreshDeviceTensorCopyStore(OpContext<KernelTensor> *const c
 
       if (!SyncAllStreamForDeviceAddress(new_kernel_tensor->device_address(), input_kernel_tensor->device_address(),
                                          kDefaultStreamIndex, false) ||
-          !SyncCopy(new_kernel_tensor->device_address(), input_kernel_tensor->device_address(), kDefaultStreamIndex)) {
+          !SyncCopy(new_kernel_tensor, input_kernel_tensor.get(), kDefaultStreamIndex)) {
         std::string error_info = "Copy input device tensor failed: " + GetAID().Name();
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, error_info);
       }
@@ -1912,7 +1918,7 @@ void KernelRunner::RefreshDeviceTensorCopyStore(OpContext<KernelTensor> *const c
 
       if (!SyncAllStreamForDeviceAddress(new_kernel_tensor->device_address(), output_kernel_tensor->device_address(),
                                          kDefaultStreamIndex, false) ||
-          !SyncCopy(new_kernel_tensor->device_address(), output_kernel_tensor->device_address(), kDefaultStreamIndex)) {
+          !SyncCopy(new_kernel_tensor, output_kernel_tensor.get(), kDefaultStreamIndex)) {
         std::string error_info = "Copy output device tensor failed: " + GetAID().Name();
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, error_info);
       }

@@ -81,6 +81,7 @@ file(GLOB_RECURSE UT_OLD_BACKEND_SRCS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} ./dev
 file(GLOB_RECURSE UT_BACKEND_SRCS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} ./backend/*.cc ./runtime/graph_scheduler/*.cc
         ./runtime/pipeline/*.cc ./plugin/device/ascend/hal/hardware/*.cc)
 file(GLOB_RECURSE UT_GRAPH_KERNEL_SRCS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} ./backend/ms_backend/graph_fusion/*.cc)
+file(GLOB_RECURSE UT_ERROR_HANDLE_SRCS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} ./tools/error_handle/*.cc)
 
 if(DEFINED ENV{MS_INTERNAL_KERNEL_HOME})
     file(GLOB_RECURSE UT_INTERNAL_KERNEL_SRCS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} ./internal/*.cc ./ops/utils/*.cc
@@ -98,7 +99,10 @@ file(GLOB_RECURSE UT_OTHERS_SRCS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} ./debug/*.
 file(GLOB_RECURSE UT_SRCS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} ./stub/*.cc ./common/*.cc ./mock/*.cc
         ../../../mindspore/ccsrc/pybind_api/resource/manager.cc
         ../../../mindspore/ccsrc/common/python_utils.cc
-        ../../../mindspore/ccsrc/pybind_api/utils/log_adapter_py.cc)
+        ../../../mindspore/ccsrc/pybind_api/utils/log_adapter_py.cc
+        ../../../mindspore/ccsrc/pybind_api/ir/tensor/tensor_py.cc
+        ../../../mindspore/ccsrc/pybind_api/ir/tensor/dlpack_utils.cc
+        ../../../mindspore/ccsrc/pybind_api/ir/tensor/device_type_utils.cc)
 
 if(NOT ENABLE_CPU OR WIN32 OR APPLE)
     file(GLOB_RECURSE UT_DISTRIBUTED_SRCS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
@@ -121,8 +125,8 @@ list(APPEND UT_MINDDATA0_SRCS ${UT_MINDDATA_COMMON_SRCS})
 list(APPEND UT_MINDDATA1_SRCS ${UT_MINDDATA_COMMON_SRCS})
 
 set(ALL_UT_COMPS CORE MINDDATA0 MINDDATA1 FRONTEND OLD_BACKEND BACKEND PS CCSRC OTHERS SYMBOL_ENGINE
-        GRAPH_KERNEL PYNATIVE)
-set(UT_COMPS CORE FRONTEND OTHERS SYMBOL_ENGINE)
+        GRAPH_KERNEL PYNATIVE ERROR_HANDLE)
+set(UT_COMPS CORE FRONTEND OTHERS SYMBOL_ENGINE PYNATIVE)
 
 if(DEFINED ENV{MS_INTERNAL_KERNEL_HOME})
     list(APPEND ALL_UT_COMPS INTERNAL_KERNEL)
@@ -202,7 +206,6 @@ file(GLOB_RECURSE MINDSPORE_ASCEND_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "${ASCEND_PLUGIN_PATH}/graph_optimizer/pass/ir_fission/bn_split.cc"
         "${ASCEND_PLUGIN_PATH}/graph_optimizer/pass/ir_fission/cdist_fission.cc"
         "${ASCEND_PLUGIN_PATH}/graph_optimizer/pass/ir_fission/seed_adapter.cc"
-        "${ASCEND_PLUGIN_PATH}/graph_optimizer/pass/ir_fusion/adaptive_max_pool2d_fusion.cc"
         "${ASCEND_PLUGIN_PATH}/graph_optimizer/pass/ir_fusion/batchnorm_to_bninfer.cc"
         "${ASCEND_PLUGIN_PATH}/graph_optimizer/pass/ir_fusion/batchnormgrad_to_bninfergrad.cc"
         "${ASCEND_PLUGIN_PATH}/graph_optimizer/pass/ir_fusion/grouped_matmul_assignadd_fusion.cc"
@@ -258,7 +261,7 @@ include_directories("${CMAKE_BINARY_DIR}/plugin/device/ascend/kernel/aicpu")
 add_library(_ut_obj_static STATIC ${UT_SRCS})
 target_link_libraries(_ut_obj_static PRIVATE mindspore_ms_backend mindspore_pyboost mindspore_backend_manager
                       mindspore_hardware_abstract mindspore_profiler mindspore_backend_common
-                      mindspore_pynative_utils)
+                      mindspore_pynative_utils mindspore_runtime_pipeline)
 foreach(comp ${ALL_UT_COMPS})
     add_executable(ut_${comp}_tests ${UT_${comp}_SRCS})
 
@@ -277,7 +280,7 @@ foreach(comp ${ALL_UT_COMPS})
             _ut_obj_static -Wl,--end-group)
     target_link_libraries(ut_${comp}_tests PRIVATE mindspore_ms_backend mindspore_core mindspore_ops mindspore_common
             mindspore_backend_manager mindspore_profiler mindspore_memory_pool mindspore_runtime_utils
-            mindspore_backend_common)
+            mindspore_backend_common mindspore_tools)
     if(CMAKE_SYSTEM_NAME MATCHES "Linux")
         target_link_libraries(ut_${comp}_tests PRIVATE mindspore::gtest mindspore::gmock mindspore::mockcpp
                 ${PYTHON_LIBRARIES} pthread util dl)

@@ -14,10 +14,18 @@
  * limitations under the License.
  */
 #include "plugin/ascend/kernel_executor/ascend_kernel_executor.h"
-#include <string>
-#include <utility>
+
 #include <algorithm>
 #include <deque>
+#include <iostream>
+#include <map>
+#include <memory>
+#include <set>
+#include <string>
+#include <tuple>
+#include <utility>
+#include <vector>
+
 #include "ir/tensor_new.h"
 #include "include/runtime/hardware_abstract/data_queue/data_queue_mgr.h"
 #include "include/utils/parallel_context.h"
@@ -28,6 +36,7 @@
 #include "mindapi/base/type_id.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
+#include "backend/backend_manager/backend_jit_config.h"
 #include "backend/common/kernel_graph/kernel_graph_mgr.h"
 #include "plugin/ascend/res_manager/device_context_conf/op_debug_conf.h"
 #include "plugin/ascend/res_manager/device_context_conf/op_precision_conf.h"
@@ -35,7 +44,6 @@
 #include "plugin/ascend/graph_optimizer/ascend_graph_optimization.h"
 #include "plugin/ascend/graph_optimizer/somas/acl_somas.h"
 #include "plugin/ascend/graph_optimizer/stream_assign/acl_stream_assign.h"
-#include "plugin/ascend/graph_optimizer/gpto/gpto.h"
 #include "plugin/ascend/res_manager/error_manager/param_restore.h"
 #include "plugin/ascend/res_manager/error_manager/collective_comm_monitor.h"
 #include "plugin/ascend/stress_detect/stress_detect.h"
@@ -58,10 +66,9 @@
 
 #include "mindspore/ops/kernel/ascend/aclnn/pyboost_impl/aclnn_utils.h"
 #include "include/runtime/pipeline/pipeline.h"
-#include "runtime/hardware_abstract/device_context/device_context_manager.h"
-#include "pyboost/pyboost_utils.h"
-#include "pyboost/op_runner.h"
-#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "pynative/utils/pyboost/pyboost_utils.h"
+#include "pynative/utils/pyboost/op_runner.h"
 #include "include/backend/optimizer/helper.h"
 #include "plugin/ascend/kernel_executor/kernel_select_ascend.h"
 #include "kernel/ascend/aclnn/kernel_mod_impl/aclnn_kernel_build.h"
@@ -83,7 +90,6 @@
 #include "tools/profiler/profiling.h"
 #include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "include/runtime/utils/runtime_conf/runtime_env.h"
-#include "kernel/ascend/silent_detect/ascend_silent_check.h"
 #include "plugin/ascend/res_manager/ascend_res_manager.h"
 #include "kernel/ascend/aclop/kernel_mod_impl/acl_kernel_mod.h"
 #include "plugin/ascend/ascend_device_context.h"
@@ -127,42 +133,6 @@ std::string GetKernelTypeStr(const KernelType &kernel_type) {
 
 kernel::KernelModPtr GenerateAkgKernelMod(const CNodePtr &kernel);
 
-void RegisterSilentCheckForNode(const CNodePtr &kernel, const kernel::KernelModPtr &kernel_mod_ptr,
-                                const std::string &op_name, KernelType kernel_type) {
-  if (silentcheck::ascend::SilentChecker::GetInstance().IsCommOpInputNotSupport()) {
-    return;
-  }
-  if (!kernel->HasPrimalAttr(silentcheck::kAttrSilentCheckOpType)) {
-    return;
-  }
-  std::vector<KernelTensor *> input_kernel_tensors = AnfAlgo::GetOrCreateAllInputKernelTensors(kernel);
-  if (input_kernel_tensors.empty() || input_kernel_tensors[0]->IsDynamicShape()) {
-    return;
-  }
-  auto check_op_type = GetValue<int>(kernel->GetPrimalAttr(silentcheck::kAttrSilentCheckOpType));
-  auto tensor_type = input_kernel_tensors[0]->dtype_id();
-  MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Type of input0 of " << kernel->fullname_with_scope() << " is "
-                                  << input_kernel_tensors[0]->GetType()->ToString();
-  if (tensor_type != kNumberTypeFloat32 && tensor_type != kNumberTypeBFloat16) {
-    if (check_op_type == silentcheck::kSilentCheckGradCommOp) {
-      MS_LOG(WARNING)
-        << "Input 0 of node " << kernel->fullname_with_scope() << " is " << input_kernel_tensors[0]->ToString()
-        << ", silent check only support bfloat16 and float32 type, silent check function will be disabled.";
-      silentcheck::ascend::SilentChecker::GetInstance().SetCommOpInputNotSupport(true);
-      silentcheck::ascend::SilentChecker::GetInstance().ClearCheckHooks();
-    } else {
-      MS_LOG(WARNING) << "Input 0 of node " << kernel->fullname_with_scope() << " is "
-                      << input_kernel_tensors[0]->ToString()
-                      << ", silent check only support bfloat16 and float32 type, skip silent check for this node";
-    }
-    return;
-  }
-  MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Register silent check for kernel opname:" << op_name
-                                  << ", kernel type:" << GetKernelTypeStr(kernel_type) << " "
-                                  << kernel->fullname_with_scope();
-  silentcheck::ascend::SilentChecker::GetInstance().RegisterCheck(kernel_mod_ptr, input_kernel_tensors[0]);
-}
-
 bool GenerateKernelMod(const std::vector<CNodePtr> &kernels) {
   for (const auto &kernel : kernels) {
     MS_EXCEPTION_IF_NULL(kernel);
@@ -204,7 +174,6 @@ bool GenerateKernelMod(const std::vector<CNodePtr> &kernels) {
     }
     MS_LOG(INFO) << "kernel opname:" << opname << ", kernel type:" << GetKernelTypeStr(kernel_type);
     MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
-    RegisterSilentCheckForNode(kernel, kernel_mod_ptr, opname, kernel_type);
     AnfAlgo::SetKernelMod(kernel_mod_ptr, kernel.get());
   }
   return true;
@@ -1101,9 +1070,7 @@ kernel::KernelModPtr AscendKernelExecutor::CreateKernelMod(const std::string &op
   return kernel_ptr;
 }
 
-void AscendKernelExecutor::DoStreamAssign(
-  const KernelGraphPtr &kernel_graph,
-  const std::vector<std::pair<CNodePtr, std::tuple<char, size_t, size_t, size_t>>> &mock_exec_order) const {
+void AscendKernelExecutor::DoStreamAssign(const KernelGraphPtr &kernel_graph) const {
   MS_LOG(DEBUG) << "Status record: start stream assign.";
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -1117,7 +1084,7 @@ void AscendKernelExecutor::DoStreamAssign(
   if (runtime::IsDisableRuntimeConfig(runtime::kRuntimeMultiStream)) {
     MS_LOG(INFO) << "Force single stream.";
   } else {
-    AclStreamAssign::GetInstance().AssignStream(NOT_NULL(kernel_graph), mock_exec_order, res_manager_);
+    AclStreamAssign::GetInstance().AssignStream(NOT_NULL(kernel_graph), res_manager_);
   }
 #ifdef ENABLE_DUMP_IR
   auto context_ptr = MsContext::GetInstance();
@@ -1210,6 +1177,9 @@ void ResetCNodeName(const AnfNodePtrList &all_nodes) {
 }
 
 void ResetNodeIds(const KernelGraphPtr &kernel_graph) {
+  if (!kernel_graph->backend_jit_config().IsGptoOptionsEmpty()) {
+    return;
+  }
   if (!kernel_graph->memory_managed_by_ge()) {
     MS_LOG(INFO) << "Start reset node id";
     const auto &all_nodes = mindspore::TopoSort(kernel_graph->get_return(), SuccDeeperSimple);
@@ -1273,12 +1243,7 @@ void AscendKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const 
     }
   }
   ResetNodeIds({kernel_graph});
-  std::vector<std::pair<CNodePtr, std::tuple<char, size_t, size_t, size_t>>> mock_exec_order;
-  if (common::GetEnv("MS_ENABLE_GPTO") == "1") {
-    MS_LOG(INFO) << "Current Exec Order Algo in MS Context is GPTO";
-    mindspore::gpto::GPTO(res_manager_, kernel_graph, &mock_exec_order);
-  }
-  DoStreamAssign(kernel_graph, mock_exec_order);
+  DoStreamAssign(kernel_graph);
   CreateEventKernelMod(kernel_graph);
   kernel_graph->PrintGraphExecuteOrder();
   DoSomas(NOT_NULL(graph));
@@ -1340,21 +1305,13 @@ void AscendKernelExecutor::DoAsyncCkpt(const CNodePtr &kernel) const {
   }
 }
 
-bool AscendKernelExecutor::SilentCheckAndPreSaveWeight(const CNodePtr &kernel, KernelMod *kernel_mod,
-                                                       const std::vector<KernelTensor *> &inputs, void *stream) const {
-  // 1. SilentCheck
-  if (silentcheck::ascend::SilentChecker::IsNpuAsdEnable() &&
-      !silentcheck::ascend::SilentChecker::GetInstance().IsCommOpInputNotSupport() &&
-      kernel->HasPrimalAttr(silentcheck::kAttrSilentCheckOpType)) {
-    MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Launch silent check for " << kernel->fullname_with_scope();
-    silentcheck::ascend::SilentChecker::GetInstance().ExecuteCheck(kernel_mod, inputs[0], stream);
-  }
-  // 2. async ckpt and snap short
+bool AscendKernelExecutor::PreSaveWeight(const CNodePtr &kernel, KernelMod *kernel_mod,
+                                         const std::vector<KernelTensor *> &inputs, void *stream) const {
+  // async ckpt and weight snapshot
   auto opt_start_type = OptimizerEventInfo::GetInstance().GetOptimizerStartType(kernel_mod, kernel);
   bool is_opt_start_kernel = (opt_start_type != OptStartType::OPT_START_TYPE_NONE);
   if (MS_UNLIKELY(is_opt_start_kernel && tools::ascend::AscendSnapshotMgr::GetInstance()->IsSavingSnapshot())) {
     tools::ascend::AscendSnapshotMgr::GetInstance()->StreamWaitEvent(stream);
-    tools::ascend::AscendSnapshotMgr::GetInstance()->ResetEvent(stream);
   }
   if (opt_start_type == OptStartType::OPT_START_TYPE_SNAPSHOT) {
     // skip execute TensorReport op with attribute "snapshot", it is just used as a tag
@@ -1391,7 +1348,7 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vecto
   } else {
     MS_EXCEPTION_IF_NULL(kernel_mod);
     MS_EXCEPTION_IF_NULL(stream);
-    if (!SilentCheckAndPreSaveWeight(kernel, kernel_mod, inputs, stream)) {
+    if (!PreSaveWeight(kernel, kernel_mod, inputs, stream)) {
       // skip execute TensorReport op with attribute "snapshot", it is just used as a tag
       // skip execute TensorReport op at the end of optimizer, it is just used as a tag
       return true;
@@ -1435,13 +1392,6 @@ bool AscendKernelExecutor::LaunchKernelHP(const CNodePtr &kernel, const std::vec
       return false;
     }
   } else {
-    if (silentcheck::ascend::SilentChecker::IsNpuAsdEnable() &&
-        !silentcheck::ascend::SilentChecker::GetInstance().IsCommOpInputNotSupport() &&
-        kernel->HasPrimalAttr(silentcheck::kAttrSilentCheckOpType)) {
-      MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Launch silent check for " << kernel->fullname_with_scope();
-      silentcheck::ascend::SilentChecker::GetInstance().ExecuteCheck(kernel_mod, inputs[0], stream);
-    }
-
     bool ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
     if (!ret) {
       MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
@@ -1518,60 +1468,64 @@ bool AscendKernelExecutor::LaunchCallback(CallbackFunc callback_func, size_t str
   return true;
 }
 
-void CustomizeCopyAscendInner(device::DeviceContext *device_context, const device::DeviceAddressPtr &input_addr,
-                              const device::DeviceAddressPtr &output_addr, const size_t &stream_id) {
-  // The input_addr_list address is malloc before
-  // Malloc for output tensors
+void CustomizeCopyAscendInner(device::DeviceContext *device_context, const tensor::TensorPtr &input_tensor,
+                              const tensor::TensorPtr &output_tensor, const size_t &stream_id) {
+  const auto &input_addr = std::static_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
+  MS_EXCEPTION_IF_NULL(input_addr);
+  const auto &input_storage_info = input_tensor->storage_info();
+
+  const auto &output_addr = std::static_pointer_cast<device::DeviceAddress>(output_tensor->device_address());
+  MS_EXCEPTION_IF_NULL(output_addr);
+  const auto &output_storage_info = output_tensor->storage_info();
+
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", "Contiguous", "");
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", device::tracker::MemType::kPyNativeOutput,
                                                  output_addr->GetSize(), output_addr.get());
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
     MarkTensorAsInput, "PyNative", device::GetDeviceNameByType(input_addr->GetDeviceType()), input_addr->GetPtr(),
-    input_addr->type_id(), input_addr->GetShapeVector(), input_addr->GetTensorStorageInfo());
+    input_addr->type_id(), input_addr->GetShapeVector(), input_storage_info);
   if (output_addr->GetPtr() == nullptr) {
     if (!device_context->device_res_manager_->AllocateMemory(output_addr.get())) {
       MS_LOG(EXCEPTION) << "Allocate memory failed";
     }
   }
-  const auto &input_storage_info = input_addr->GetTensorStorageInfo();
-  const auto &output_storage_info = output_addr->GetTensorStorageInfo();
   MS_LOG(DEBUG) << "Input_storage_info:" << (input_storage_info == nullptr ? "" : input_storage_info->ToString())
                 << ", output_storage_info:" << (output_storage_info == nullptr ? "" : output_storage_info->ToString())
                 << ", input address size:" << input_addr->GetSize()
                 << ", output address size:" << output_addr->GetSize();
 
   // Inplace output need be front
-  LAUNCH_ACLNN(aclnnInplaceCopy, device_context, stream_id, output_addr, input_addr);
+  LAUNCH_ACLNN(aclnnInplaceCopy, device_context, stream_id, output_tensor, input_tensor);
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
     MarkTensorAsOutput, "PyNative", device::GetDeviceNameByType(output_addr->GetDeviceType()), output_addr->GetPtr(),
-    output_addr->type_id(), output_addr->GetShapeVector(), output_addr->GetTensorStorageInfo());
+    output_addr->type_id(), output_addr->GetShapeVector(), output_storage_info);
   MS_LOG(DEBUG) << "Launch end";
 }
 
 // Unconventional pyboost writing. Please do not refer to this to implement other operators!
-void CustomizeCopyAscend(device::DeviceContext *device_context, const device::DeviceAddressPtr &input_addr,
-                         const device::DeviceAddressPtr &output_addr, const size_t &stream_id) {
+void CustomizeCopyAscend(device::DeviceContext *device_context, const tensor::TensorPtr &input_tensor,
+                         const tensor::TensorPtr &output_tensor, const size_t &stream_id) {
   MS_LOG(DEBUG) << "Call start";
-  MS_EXCEPTION_IF_NULL(input_addr);
-  MS_EXCEPTION_IF_NULL(output_addr);
+  MS_EXCEPTION_IF_NULL(input_tensor);
+  MS_EXCEPTION_IF_NULL(output_tensor);
 
   if (runtime::Pipeline::Get().backend_stage()->CanPush()) {
     MS_LOG(DEBUG) << "Dispatch inplacecopy to backend queue";
     kernel::pyboost::PyBoostUtils::DispatchRun(
-      std::make_shared<runtime::PyBoostDeviceTask>([device_context, input_addr, output_addr, stream_id]() {
-        CustomizeCopyAscendInner(device_context, input_addr, output_addr, stream_id);
+      std::make_shared<runtime::PyBoostDeviceTask>([device_context, input_tensor, output_tensor, stream_id]() {
+        CustomizeCopyAscendInner(device_context, input_tensor, output_tensor, stream_id);
       }));
     return;
   }
 
   runtime::Pipeline::Get().WaitForward();
-  CustomizeCopyAscendInner(device_context, input_addr, output_addr, stream_id);
+  CustomizeCopyAscendInner(device_context, input_tensor, output_tensor, stream_id);
   MS_LOG(DEBUG) << "Launch end";
 }
 
 bool AscendKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_type,
-                                             const device::DeviceAddressPtrList &input_addr_list,
-                                             const device::DeviceAddressPtrList &output_addr_list,
+                                             const tensor::TensorPtrList &input_tensors,
+                                             const tensor::TensorPtrList &output_tensors,
                                              const size_t &stream_id) const {
   MS_LOG(DEBUG) << "task_type:" << task_type;
   if (runtime::KernelTaskType::kCOPY_TASK == task_type) {
@@ -1579,22 +1533,33 @@ bool AscendKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task
     // Copy task is a in-place op, the output is the first input.
     // To reuse the aclnnInplaceCopy, the first input of Copy is used as the operator output,
     // and the second input is used as the operator input.
-    if (input_addr_list.size() != kCopyTaskInputsNum) {
-      MS_LOG(EXCEPTION) << "input_addr_list.size() is invalid, input_addr_list.size():" << input_addr_list.size();
+    if (input_tensors.size() != kCopyTaskInputsNum) {
+      MS_LOG(EXCEPTION) << "input_tensors.size() is invalid, input_tensors.size():" << input_tensors.size();
     }
-    CustomizeCopyAscend(device_context_, input_addr_list[1], input_addr_list[0], stream_id);
+    CustomizeCopyAscend(device_context_, input_tensors[1], input_tensors[0], stream_id);
   } else {
     // For contiguous task, there must be at least one input and one output.
-    if (input_addr_list.empty() || output_addr_list.empty()) {
-      MS_LOG(EXCEPTION) << "input_addr_list.size() or output_addr_list.size() is invalid, input_addr_list.size():"
-                        << input_addr_list.size() << ", output_addr_list.size():" << output_addr_list.size();
+    if (input_tensors.empty() || output_tensors.empty()) {
+      MS_LOG(EXCEPTION) << "input_tensors.size() or output_tensors.size() is invalid, input_tensors.size():"
+                        << input_tensors.size() << ", output_tensors.size():" << output_tensors.size();
     }
-    if (input_addr_list[0] != nullptr && input_addr_list[0]->GetDeviceType() == device::DeviceType::kCPU &&
-        output_addr_list[0] != nullptr && output_addr_list[0]->GetDeviceType() == device::DeviceType::kCPU) {
+
+    const auto &input = input_tensors[0];
+    const auto &input_device_address = std::static_pointer_cast<device::DeviceAddress>((input->device_address()));
+    MS_EXCEPTION_IF_NULL(input_device_address);
+    const auto &input_storage_info = input->storage_info();
+
+    const auto &output = output_tensors[0];
+    const auto &output_device_address = std::static_pointer_cast<device::DeviceAddress>(output->device_address());
+    MS_EXCEPTION_IF_NULL(output_device_address);
+
+    if (input_device_address != nullptr && input_device_address->GetDeviceType() == device::DeviceType::kCPU &&
+        output_device_address != nullptr && output_device_address->GetDeviceType() == device::DeviceType::kCPU) {
       // for unrefmode, the output is on host, just copy the device ptr
-      output_addr_list[0]->set_ptr(input_addr_list[0]->GetMutablePtr());
+      output_device_address->set_ptr(input_device_address->GetMutablePtr());
+
     } else {
-      CustomizeCopyAscend(device_context_, input_addr_list[0], output_addr_list[0], stream_id);
+      CustomizeCopyAscend(device_context_, input_tensors[0], output_tensors[0], stream_id);
     }
   }
 
@@ -1609,31 +1574,38 @@ bool AscendKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task
 
 // Task for graph mode, which receive pointers as input, it is used for convert input contiguous by aclnnInplaceCopy.
 bool AscendKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_type,
-                                             const std::vector<device::DeviceAddress *> &input_addr_list,
-                                             const std::vector<device::DeviceAddress *> &output_addr_list,
+                                             const std::vector<KernelTensor *> &input_kernel_tensors,
+                                             const std::vector<KernelTensor *> &output_kernel_tensors,
                                              const size_t &stream_id) const {
   MS_LOG(DEBUG) << "task_type:" << task_type;
   MS_LOG(DEBUG) << "Graph call contiguous start";
-  auto input_addr = input_addr_list[0];
-  auto output_addr = output_addr_list[0];
+  const auto &input = input_kernel_tensors[0];
+  auto input_addr = input->device_address();
   MS_EXCEPTION_IF_NULL(input_addr);
+
+  const auto &output = output_kernel_tensors[0];
+  auto output_addr = output->device_address();
   MS_EXCEPTION_IF_NULL(output_addr);
+
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "Graph", "Contiguous", "");
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "Graph", device::tracker::MemType::kPyNativeOutput,
-                                                 output_addr->GetSize(), output_addr);
+                                                 output_addr->GetSize(), output_addr.get());
+
   if (output_addr->GetPtr() == nullptr) {
-    if (!device_context_->device_res_manager_->AllocateMemory(output_addr)) {
+    if (!device_context_->device_res_manager_->AllocateMemory(output_addr.get())) {
       MS_LOG(EXCEPTION) << "Allocate memory failed";
     }
   }
-  const auto &input_storage_info = input_addr->GetTensorStorageInfo();
-  const auto &output_storage_info = output_addr->GetTensorStorageInfo();
+
+  const auto &input_storage_info = input->tensor_storage_info();
+  const auto &output_storage_info = output->tensor_storage_info();
   MS_LOG(DEBUG) << "Input_storage_info:" << (input_storage_info == nullptr ? "" : input_storage_info->ToString())
                 << ", output_storage_info:" << (output_storage_info == nullptr ? "" : output_storage_info->ToString())
                 << ", input address size:" << input_addr->GetSize()
                 << ", output address size:" << output_addr->GetSize();
+
   auto stream_ptr = device_context_->device_res_manager_->GetStream(stream_id);
-  auto res = GEN_EXECUTOR(std::string("aclnnInplaceCopy"), output_addr, input_addr);
+  auto res = GEN_EXECUTOR(std::string("aclnnInplaceCopy"), output, input);
   auto workspace_size = std::get<0>(res);
   auto executor = std::get<1>(res);
   auto release_func = std::get<kIndex3>(res);

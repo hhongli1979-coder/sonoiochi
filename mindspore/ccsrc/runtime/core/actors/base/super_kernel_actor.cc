@@ -24,9 +24,10 @@
 #include "runtime/core/actors/base/debug_actor.h"
 #include "runtime/core/actors/control_flow/condition_switch_runner.h"
 #include "runtime/core/actors/control_flow/condition_gather_runner.h"
-#include "runtime/pipeline/task/batch_launch_kernel_task.h"
-#include "include/runtime/core/graph_executor/pipeline/runtime_pipeline.h"
+#include "include/runtime/pipeline/task/batch_launch_kernel_task.h"
+#include "runtime/core/graph_executor/pipeline/runtime_pipeline.h"
 #include "include/runtime/utils/runtime_conf/runtime_conf.h"
+#include "runtime/core/graph_scheduler/base/parameter_store.h"
 #include "runtime/core/graph_executor/kernel_capture/graph_capture_manager.h"
 #include "async/async.h"
 #include "utils/llm_manager.h"
@@ -49,6 +50,7 @@ size_t SuperKernelActor::parallel_slice_num_ = 4;
 
 std::vector<std::pair<size_t, void *>> SuperKernelActor::streams_;
 std::vector<DeviceEventPtr> SuperKernelActor::events_;
+std::vector<DeviceEventPtr> SuperKernelActor::events_to_default_stream_;
 std::vector<AsyncRQueuePtr> SuperKernelActor::queues_;
 
 static SpinLock spin_lock;
@@ -225,6 +227,9 @@ void SuperKernelActor::ClearParallelDispatchResource() {
     if (!events_.empty()) {
       events_.clear();
     }
+    if (!events_to_default_stream_.empty()) {
+      events_to_default_stream_.clear();
+    }
     if (!serial_launch_kernels_to_events_.empty()) {
       serial_launch_kernels_to_events_.clear();
     }
@@ -323,34 +328,43 @@ void SuperKernelActor::Init() {
 }
 
 void SuperKernelActor::InitParallelDispatchResource() {
-  if (streams_.empty()) {
-    streams_.resize(parallel_dispatch_num_);
-    for (size_t i = 0; i < parallel_dispatch_num_; i++) {
-      if (!device_contexts_[0]->device_res_manager_->CreateStream(&(streams_[i].first))) {
-        MS_LOG(EXCEPTION) << "Create stream failed.";
-      }
-      streams_[i].second = device_contexts_[0]->device_res_manager_->GetStream(streams_[i].first);
-      MS_EXCEPTION_IF_NULL(streams_[i].second);
+  MS_EXCEPTION_IF_CHECK_FAIL(streams_.empty(),
+                             "streams_ is not empty, parallel dispatch resource is already initialized.");
+  streams_.resize(parallel_dispatch_num_);
+  for (size_t i = 0; i < parallel_dispatch_num_; i++) {
+    if (!device_contexts_[0]->device_res_manager_->CreateStream(&(streams_[i].first))) {
+      MS_LOG(EXCEPTION) << "Create stream failed.";
     }
+    streams_[i].second = device_contexts_[0]->device_res_manager_->GetStream(streams_[i].first);
+    MS_EXCEPTION_IF_NULL(streams_[i].second);
   }
 
-  if (events_.empty()) {
-    // New one more for sync between default stream and last launch stream;
-    for (size_t i = 0; i < parallel_dispatch_num_ * parallel_slice_num_ + 1; i++) {
-      auto event = device_contexts_[0]->device_res_manager_->CreateEventWithFlag(false, false, false);
-      MS_EXCEPTION_IF_NULL(event);
-      events_.push_back(event);
-    }
+  MS_EXCEPTION_IF_CHECK_FAIL(events_.empty(),
+                             "events_ is not empty, parallel dispatch resource is already initialized.");
+  // New one more for sync between default stream and last launch stream;
+  for (size_t i = 0; i < parallel_dispatch_num_ * parallel_slice_num_ + 1; i++) {
+    auto event = device_contexts_[0]->device_res_manager_->CreateEventWithFlag(false, false, false);
+    MS_EXCEPTION_IF_NULL(event);
+    events_.push_back(event);
   }
 
-  if (queues_.empty()) {
-    for (size_t i = 0; i < parallel_dispatch_num_; i++) {
-      auto queue = std::make_unique<AsyncRQueue>(std::string("batch_launch_") + std::to_string(i),
-                                                 runtime::kThreadWaitLevel::kLevelDevice);
-      MS_EXCEPTION_IF_NULL(queue);
-      queue->SetSpin(false);
-      queues_.push_back(std::move(queue));
-    }
+  MS_EXCEPTION_IF_CHECK_FAIL(
+    events_to_default_stream_.empty(),
+    "events_to_default_stream_ is not empty, parallel dispatch resource is already initialized.");
+  for (size_t i = 0; i < streams_.size(); i++) {
+    auto event = device_contexts_[0]->device_res_manager_->CreateEventWithFlag(false, false, true);
+    MS_EXCEPTION_IF_NULL(event);
+    events_to_default_stream_.push_back(event);
+  }
+
+  MS_EXCEPTION_IF_CHECK_FAIL(queues_.empty(),
+                             "queues_ is not empty, parallel dispatch resource is already initialized.");
+  for (size_t i = 0; i < parallel_dispatch_num_; i++) {
+    auto queue = std::make_unique<AsyncRQueue>(std::string("batch_launch_") + std::to_string(i),
+                                               runtime::kThreadWaitLevel::kLevelDevice);
+    MS_EXCEPTION_IF_NULL(queue);
+    queue->SetSpin(false);
+    queues_.push_back(std::move(queue));
   }
 
   const size_t kEventNum = 2;
@@ -720,7 +734,7 @@ bool SuperKernelActor::CopyHeterogeneousOutput(OpContext<KernelTensor> *const co
       return false;
     }
     if (!SyncAllStreamForDeviceAddress(dest_device_address, src_device_address) ||
-        !SyncCopy(dest_device_address, src_device_address, kDefaultStreamIndex)) {
+        !SyncCopy(dest_kernel_tensor.get(), src_kernel_tensor.get(), kDefaultStreamIndex)) {
       MS_LOG(ERROR) << "Copy for heterogeneous output failed, kernel actor: " << kernel_actor->GetAID().Name()
                     << ", output index: " << output_index << ", dest device address: " << dest_device_address
                     << ", src device address: " << src_device_address;
@@ -1271,6 +1285,14 @@ void SuperKernelActor::ParallelDispatchKernels(OpContext<KernelTensor> *const co
       }
     }
   }
+  // It must be ensured that the reset at the tail is executed within the step, or an event create via
+  // aclrtCreateEventExWithFlag is inserted between the parallel stream and the default stream.
+  size_t parallel_stream_size = streams_.size();
+  for (size_t i = 0; i < parallel_stream_size; ++i) {
+    auto &e = events_to_default_stream_[i];
+    e->RecordEvent(streams_[i].first);
+    e->WaitEventWithoutReset(0);
+  }
   MS_LOG(INFO) << "End parallel dispatch kernels for graph: " << graph_->ToString();
 }
 
@@ -1327,6 +1349,11 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<KernelTensor> *const con
   if (ActorDispatcher::enable_parallel_dispatch_kernel_for_cur_actor_set()) {
     ParallelDispatchKernels(context);
   } else {
+    if (!GraphCaptureManager::GetInstance().IsInit() && GraphCaptureManager::GetInstance().GetEnableGraphCapture()) {
+      MS_INTERNAL_EXCEPTION(RuntimeError)
+        << "It seems that you did not set up the ACL graph before the first step. You need to "
+           "adjust the timing of enabling the ACL graph at the first step.";
+    }
     bool need_capture_graph = enable_capture_graph_ && !GraphCaptureManager::GetInstance().HasCapturedGraph() &&
                               ActorDispatcher::enable_static_shape() &&
                               !GraphCaptureManager::GetInstance().IsExceedMaxCaptureCount();
@@ -1450,9 +1477,9 @@ void SuperKernelActor::OnMemoryAllocFinish(OpContext<KernelTensor> *const contex
     for (auto item : ref_node_addr_map_) {
       MS_EXCEPTION_IF_NULL(item.first);
       MS_EXCEPTION_IF_NULL(item.second);
-      MS_LOG(INFO) << "The input ref node copy back from address: " << item.first->GetPtr()
-                   << " to address: " << item.second->GetPtr() << ".";
-      if (!SyncCopy(item.second, item.first, kDefaultStreamIndex)) {
+      MS_LOG(INFO) << "The input ref node copy back from address: " << item.first->device_ptr()
+                   << " to address: " << item.second->device_ptr() << ".";
+      if (!SyncCopy(item.second.get(), item.first.get(), kDefaultStreamIndex)) {
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "Copy data failed.");
       }
     }
@@ -1575,8 +1602,6 @@ bool SuperKernelActor::CopyInputData(const OpContext<KernelTensor> *context, con
       continue;
     }
     MS_EXCEPTION_IF_NULL(input_kernel_tensor);
-    auto input_device_tensor = input_kernel_tensors_[i]->device_address();
-    MS_EXCEPTION_IF_NULL(input_device_tensor);
     UpdateShape(input_nodes[i], node_device_kernel_tensor, input_kernel_tensor, type_);
     node_device_kernel_tensor->set_user_data(input_kernel_tensors_[i]->user_data());
     node_device_kernel_tensor->set_need_sync_user_data(input_kernel_tensors_[i]->need_sync_user_data());
@@ -1585,14 +1610,14 @@ bool SuperKernelActor::CopyInputData(const OpContext<KernelTensor> *context, con
     }
 
     // Copy.
-    DeviceTensorPtr copy_device_tensor = nullptr;
+    KernelTensorPtr copy_kernel_tensor = nullptr;
     // If the input is not a persist device address, in a heterogeneous scenario, a new device address needs to
     // be created. And set ptr to node device address to support the zero copy of graph input nodes.
     if (!node_device_kernel_tensor->is_ptr_persisted()) {
       if (CopyInputDataPersistedHandle(device_context, input_kernel_tensors_[i], node_device_kernel_tensor, i)) {
         continue;
       }
-      copy_device_tensor = copy_input_kernel_tensors_[i]->device_address();
+      copy_kernel_tensor = copy_input_kernel_tensors_[i];
     } else {
       if (node_device_tensor->GetPtr() == nullptr) {
         MS_LOG(INFO) << "The node device tensor:" << node_device_tensor
@@ -1601,22 +1626,20 @@ bool SuperKernelActor::CopyInputData(const OpContext<KernelTensor> *context, con
                      << GetAID();
         continue;
       }
-      copy_device_tensor = node_device_tensor;
+      copy_kernel_tensor = node_device_kernel_tensor;
     }
-    MS_EXCEPTION_IF_NULL(copy_device_tensor);
+    MS_EXCEPTION_IF_NULL(copy_kernel_tensor);
     MS_LOG(INFO) << "The input data of node:" << input_nodes[i]->DebugString()
-                 << " need copy from device address:" << input_device_tensor << " ptr:" << input_device_tensor->GetPtr()
-                 << " size:" << input_device_tensor->GetSize() << ", type:" << input_device_tensor->GetDeviceType()
-                 << " to device address:" << copy_device_tensor << " ptr:" << copy_device_tensor->GetPtr()
-                 << " size:" << copy_device_tensor->GetSize() << ", type:" << copy_device_tensor->GetDeviceType()
+                 << " need copy from kernel tensor:" << input_kernel_tensor->ToString()
+                 << " to kernel tensor:" << copy_kernel_tensor->ToString()
                  << ", is ref node need copy back:" << is_parameters_need_copy_[i] << " for actor:" << GetAID();
-    if (!SyncCopy(copy_device_tensor, input_device_tensor, kDefaultStreamIndex)) {
+    if (!SyncCopy(copy_kernel_tensor.get(), input_kernel_tensor.get(), kDefaultStreamIndex)) {
       MS_LOG(ERROR) << "Copy data failed for actor:" << GetAID() << " input index:" << i;
       continue;
     }
 
     if (is_parameters_need_copy_[i]) {
-      ref_node_addr_map_[copy_device_tensor] = input_device_tensor;
+      ref_node_addr_map_[copy_kernel_tensor] = input_kernel_tensor;
     }
   }
   return true;
@@ -2139,9 +2162,6 @@ bool SuperKernelActor::IsHighPerfModeAtComp() {
     mindspore::runtime::RuntimeConf::GetInstance()->launch_blocking(),
     common::GetEnv("MS_ENABLE_CKPT_D2H_ASYNC") == "1",
     memory::mem_pool::IsNeedProfilieMemoryLog(),
-    common::GetEnv("NPU_ASD_ENABLE") == std::to_string(kIndex1),
-    common::GetEnv("NPU_ASD_ENABLE") == std::to_string(kIndex2),
-    common::GetEnv("NPU_ASD_ENABLE") == std::to_string(kIndex3),
     tools::TftConfig::IsEnableStepTRE(),
     tools::TftConfig::GetInstance() != nullptr && tools::TftConfig::GetInstance()->IsEnableSaveHcclOpStatus(),
   };

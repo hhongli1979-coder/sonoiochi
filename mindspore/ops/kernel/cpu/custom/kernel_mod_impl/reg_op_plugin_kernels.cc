@@ -20,12 +20,15 @@
 #include "include/utils/callback.h"
 
 namespace mindspore::kernel {
+namespace op_plugin {
 void RegisterOpPluginKernels() {
   const auto &op_names = GetAllOpPluginKernelNames();
   for (const auto &op_name : op_names) {
     Factory<CustomOpPluginCpuKernelMod>::Instance().Register(
       op_name, []() { return std::make_shared<CustomOpPluginCpuKernelMod>(); });
+    MS_LOG(INFO) << "Register op plugin kernel: " << op_name;
   }
 }
 REGISTER_COMMON_CALLBACK(RegisterOpPluginKernels);
+}  // namespace op_plugin
 }  // namespace mindspore::kernel

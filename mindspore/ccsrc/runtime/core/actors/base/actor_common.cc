@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "include/runtime/core/actors/base/actor_common.h"
+#include "runtime/core/actors/base/actor_common.h"
 #include <memory>
 #include <map>
 #include <algorithm>
@@ -35,13 +35,13 @@
 #include "include/runtime/memory/mem_pool/mem_tracker.h"
 #include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "runtime/core/graph_scheduler/base/parameter_store.h"
-#include "include/runtime/core/actors/base/kernel_async_launch_actor.h"
-#include "include/runtime/core/actors/dynamic_shape/kernel_async_infer_actor.h"
-#include "include/runtime/core/actors/dynamic_shape/kernel_async_resize_actor.h"
+#include "runtime/core/actors/base/kernel_async_launch_actor.h"
+#include "runtime/core/actors/dynamic_shape/kernel_async_infer_actor.h"
+#include "runtime/core/actors/dynamic_shape/kernel_async_resize_actor.h"
 #include "runtime/core/actors/base/memory_manager_actor.h"
 #include "backend/common/device_address_utils.h"
-#include "runtime/hardware_abstract/device_context/device_context_manager.h"
-#include "include/runtime/core/graph_executor/pipeline/runtime_pipeline.h"
+#include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "runtime/core/graph_executor/pipeline/runtime_pipeline.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "utils/ms_exception.h"
 
@@ -500,8 +500,14 @@ bool SyncStreamOnDemandForDeviceAddress(const DeviceTensorPtr &dst_device_tensor
   return true;
 }
 
-bool CopyDataForParameter(const DeviceTensorPtr &dst_device_tensor, const DeviceAddressPtr &src_device_tensor,
-                          size_t stream_id, bool *has_h2d_copy) {
+bool CopyDataForParameter(const KernelTensorPtr &dst_kernel_tensor, Tensor *const src_tensor, size_t stream_id,
+                          bool *has_h2d_copy) {
+  MS_EXCEPTION_IF_NULL(dst_kernel_tensor);
+  MS_EXCEPTION_IF_NULL(src_tensor);
+  const auto &dst_device_tensor = dst_kernel_tensor->device_address();
+  const auto &src_device_tensor = src_tensor->device_address();
+  MS_EXCEPTION_IF_NULL(dst_device_tensor);
+  MS_EXCEPTION_IF_NULL(src_device_tensor);
   // judge copy operation only for capture graph.
   if (has_h2d_copy != nullptr) {
     *has_h2d_copy = true;
@@ -517,7 +523,7 @@ bool CopyDataForParameter(const DeviceTensorPtr &dst_device_tensor, const Device
       MS_LOG(ERROR) << "Failed to sync all stream.";
       return false;
     }
-    return SyncCopy(dst_device_tensor, src_device_tensor, stream_id);
+    return SyncCopy(dst_kernel_tensor.get(), src_tensor, stream_id);
   }
   // H2D use async copy.
   if (stream_id == SIZE_MAX) {
@@ -525,7 +531,7 @@ bool CopyDataForParameter(const DeviceTensorPtr &dst_device_tensor, const Device
   }
   MS_LOG(DEBUG) << "Async copy from device tensor:" << src_device_tensor << " to:" << dst_device_tensor
                 << " by stream id:" << stream_id;
-  auto ret = AsyncCopy(dst_device_tensor, src_device_tensor, stream_id, false);
+  auto ret = AsyncCopy(dst_kernel_tensor.get(), src_tensor, stream_id, false);
   static bool sync_copy_input = runtime::IsEnableRuntimeConfig(runtime::kRuntimeSyncCopyInput);
   if (sync_copy_input) {
     if (!SyncAllStreamForDeviceAddress(dst_device_tensor, src_device_tensor, static_cast<uint32_t>(stream_id), false)) {
@@ -1080,14 +1086,13 @@ void AllocMemAndCopyForParameter(size_t outer_index, size_t inner_index, tensor:
 
   auto tensor_size = tensor->DataNBytes();
   if (is_first_user) {
-    if (tensor_size > 0 && !CopyDataForParameter(device_tensor, tensor->device_address(), stream_id, has_h2d_copy)) {
+    if (tensor_size > 0 && !CopyDataForParameter(kernel_tensor, tensor, stream_id, has_h2d_copy)) {
       MS_LOG(EXCEPTION) << "Fetch parameter async host to device failed.";
     }
   } else if (graph_parameter_store->GetAsyncMemcpyFun(outer_index, inner_index) == nullptr) {
     graph_parameter_store->SetAsyncMemcpyFun(
-      outer_index, inner_index, [tensor_size, device_tensor, tensor, has_h2d_copy](size_t stream_id) {
-        if (tensor_size > 0 &&
-            !CopyDataForParameter(device_tensor, tensor->device_address(), stream_id, has_h2d_copy)) {
+      outer_index, inner_index, [tensor_size, kernel_tensor, tensor, has_h2d_copy](size_t stream_id) {
+        if (tensor_size > 0 && !CopyDataForParameter(kernel_tensor, tensor, stream_id, has_h2d_copy)) {
           MS_LOG(EXCEPTION) << "Fetch parameter async host to device failed.";
         }
       });
@@ -1207,10 +1212,10 @@ void CheckInputSize(const KernelTensorPtr &kernel_tensor, Tensor *tensor, size_t
   }
 }
 
-device::DeviceAddressPtr PrepareOffloadedParameter(Tensor *tensor, const device::DeviceAddressPtr &tensor_address,
-                                                   const KernelTensorPtr &kernel_tensor,
+device::DeviceAddressPtr PrepareOffloadedParameter(Tensor *tensor, const KernelTensorPtr &kernel_tensor,
                                                    const device::DeviceAddressPtr &device_address) {
   MS_EXCEPTION_IF_NULL(tensor);
+  const auto &tensor_address = tensor->device_address();
   MS_EXCEPTION_IF_NULL(tensor_address);
   MS_EXCEPTION_IF_NULL(kernel_tensor);
   MS_EXCEPTION_IF_NULL(device_address);
@@ -1271,18 +1276,18 @@ void PrepareParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
   auto tensor = graph_parameter_store->FetchTensor(outer_index, front_node);
   MS_EXCEPTION_IF_NULL(tensor);
   CheckInputSize(kernel_tensor, tensor, outer_index, inner_index);
-  auto tensor_address = std::static_pointer_cast<DeviceTensor>(tensor->device_address());
+  auto tensor_address = tensor->device_address();
   if (tensor_address == nullptr) {
     // Tensor with initializer but didn't init_data yet.
     auto empty_tensor = tensor::from_spec(tensor->data_type(), tensor->shape(), device::DeviceType::kCPU);
     tensor->set_device_address(empty_tensor->device_address());
-    tensor_address = std::static_pointer_cast<DeviceTensor>(empty_tensor->device_address());
+    tensor_address = empty_tensor->device_address();
   }
   auto device_tensor = kernel_tensor->device_address();
 
   if (graph_parameter_store->GetOffloaded(outer_index, inner_index) &&
       !graph_parameter_store->GetPinned(outer_index, inner_index)) {
-    tensor_address = PrepareOffloadedParameter(tensor, tensor_address, kernel_tensor, device_tensor);
+    tensor_address = PrepareOffloadedParameter(tensor, kernel_tensor, device_tensor);
     graph_parameter_store->SetPinned(outer_index, inner_index, true);
     MS_LOG(DEBUG) << "Prepare offloaded parameter: " << front_node.first->fullname_with_scope();
   }
