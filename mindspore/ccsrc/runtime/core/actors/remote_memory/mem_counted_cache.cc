@@ -20,7 +20,7 @@
 #include "utils/log_adapter.h"
 #include "runtime/core/actors/remote_memory/mem_action_mgr.h"
 #include "runtime/core/actors/remote_memory/mem_use_analyzer.h"
-#include "runtime/hardware_abstract/device_context/device_context_manager.h"
+#include "include/runtime/hardware_abstract/device_context/device_context_manager.h"
 
 namespace mindspore {
 namespace runtime {

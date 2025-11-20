@@ -20,8 +20,8 @@
 #include <memory>
 #include <unordered_map>
 #include "include/runtime/hardware_abstract/kernel_base/kernel_tensor.h"
+#include "include/runtime/hardware_abstract/device_context/device_context.h"
 #include "runtime/core/actors/remote_memory/remote_mem_utils.h"
-#include "runtime/hardware_abstract/device_context/device_context.h"
 
 namespace mindspore {
 namespace runtime {
