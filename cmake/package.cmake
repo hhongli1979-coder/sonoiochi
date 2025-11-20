@@ -359,7 +359,7 @@ if(ENABLE_AKG AND CMAKE_SYSTEM_NAME MATCHES "Linux")
     file(REMOVE_RECURSE ${AKG_PATH}/_akg)
     file(MAKE_DIRECTORY ${AKG_PATH}/_akg)
     file(TOUCH ${AKG_PATH}/_akg/__init__.py)
-    install(DIRECTORY "${AKG_PATH}/akg" DESTINATION "${AKG_PATH}/_akg")
+    install(DIRECTORY "${BUILD_PATH}/mindspore/_deps/akg-src/_build/akg" DESTINATION "${AKG_PATH}/_akg")
     install(
         DIRECTORY
             ${AKG_PATH}/_akg
@@ -368,7 +368,7 @@ if(ENABLE_AKG AND CMAKE_SYSTEM_NAME MATCHES "Linux")
     )
     if(ENABLE_CPU AND NOT ENABLE_GPU AND NOT ENABLE_D)
         install(
-                TARGETS akg
+                FILES ${BUILD_PATH}/mindspore/_deps/akg-src/_build/libakg.so
                 DESTINATION ${INSTALL_PLUGIN_DIR}/cpu
                 COMPONENT mindspore
         )
@@ -376,7 +376,7 @@ if(ENABLE_AKG AND CMAKE_SYSTEM_NAME MATCHES "Linux")
 
     if(ENABLE_GPU)
         install(
-                TARGETS akg
+                FILES ${BUILD_PATH}/mindspore/_deps/akg-src/_build/libakg.so
                 DESTINATION ${INSTALL_PLUGIN_DIR}/gpu${CUDA_VERSION}
                 COMPONENT mindspore
         )
@@ -384,7 +384,7 @@ if(ENABLE_AKG AND CMAKE_SYSTEM_NAME MATCHES "Linux")
 
     if(ENABLE_D)
         install(
-                TARGETS akg
+                FILES ${BUILD_PATH}/mindspore/_deps/akg-src/_build/libakg.so
                 DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
                 COMPONENT mindspore
         )

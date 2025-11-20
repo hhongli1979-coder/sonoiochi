@@ -163,7 +163,7 @@ endif()
 if(ENABLE_AKG AND CMAKE_SYSTEM_NAME MATCHES "Linux")
     if(ENABLE_GPU)
         install(
-                TARGETS akg
+                FILES ${BUILD_PATH}/mindspore/_deps/akg-src/_build/libakg.so
                 DESTINATION ${INSTALL_PLUGIN_DIR}/gpu${CUDA_VERSION}
                 COMPONENT mindspore
         )
@@ -171,7 +171,7 @@ if(ENABLE_AKG AND CMAKE_SYSTEM_NAME MATCHES "Linux")
 
     if(ENABLE_D)
         install(
-                TARGETS akg
+                FILES ${BUILD_PATH}/mindspore/_deps/akg-src/_build/libakg.so
                 DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
                 COMPONENT mindspore
         )
