@@ -22,11 +22,13 @@
 
 #include "runtime/core/actors/base/kernel_runner.h"
 #include "runtime/core/actors/base/super_kernel_actor.h"
+#include "runtime/core/actors/remote_memory/mem_counted_cache.h"
 #include "runtime/core/actors/remote_memory/remote_mem_utils.h"
 
 namespace mindspore {
 namespace runtime {
 using namespace mindspore::kernel;
+using MemCountedCachePtr = std::shared_ptr<MemCountedCache>;
 
 class MemUseAnalyzer {
  public:
@@ -53,7 +55,7 @@ class MemUseAnalyzer {
   void ClearGraphInfo(const device::DeviceContext *device_context);
 
  private:
-  MemUseAnalyzer() {};
+  MemUseAnalyzer() : mem_counted_cache_{std::make_shared<MemCountedCache>()} {};
 
   void MarkGraphIndex(const std::vector<KernelRunnerPtr> &kernel_actors);
 
@@ -63,6 +65,8 @@ class MemUseAnalyzer {
   void UpdateCopyKernelTensors(const KernelTensorPtrPairList &kernel_tensors_pair);
   void RefreshInputKernelTensors(KernelRunner *kernel_actor);
   KernelTensorPtr FindDeviceKernelTensor(const KernelTensorPtr &kernel_tensor);
+
+  MemCountedCachePtr mem_counted_cache_{nullptr};
 
   // Original kernel tensors map user_indexes
   std::unordered_map<KernelTensorPtr, std::queue<size_t>> kernel_tensor_info_;

@@ -54,7 +54,8 @@ kernel::KernelTensorPtr MemActionMgr::InsertCopyDataTask(uint32_t stream_id,
                                                          const device::DeviceContext *device_context,
                                                          RemoteMemEventType event_type,
                                                          const kernel::KernelTensorPtr &kernel_tensor) {
-  if (kernel_tensor->new_ref_count() > 1) {
+  constexpr size_t base_ref_count = 1;
+  if (kernel_tensor->new_ref_count() > base_ref_count) {
     MS_LOG(ERROR) << "Can not move kernel tensor: " << kernel_tensor->ToString();
     return nullptr;
   }
@@ -154,20 +155,20 @@ bool MemActionMgr::InsertRecordWithMemoryEvent(uint32_t stream_id, const device:
 bool MemActionMgr::InsertRecordWaitEvents(uint32_t src_stream_id, uint32_t dst_stream_id,
                                           const device::DeviceContext *device_context) {
   // Insert record wait pair betweetn src_stream_id and dst_stream_id
-  if (src_stream_id != dst_stream_id) {
-    MS_EXCEPTION_IF_NULL(device_context);
-    MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
-    auto &multi_stream_controller = device::DeviceContextManager::GetInstance().GetMultiStreamController(
-      device_context->device_context_key().device_type_);
-    MS_EXCEPTION_IF_NULL(multi_stream_controller);
-    bool result = multi_stream_controller->DispatchRecordWaitEvent(src_stream_id, dst_stream_id);
-    auto last_task_id_on_stream = multi_stream_controller->GetTaskIdOnStream(src_stream_id);
-    MS_LOG(ERROR) << "Get current task id: " << last_task_id_on_stream << " , stream id: " << src_stream_id;
-    auto last_task_id_on_stream2 = multi_stream_controller->GetTaskIdOnStream(dst_stream_id);
-    MS_LOG(ERROR) << "Get current task id: " << last_task_id_on_stream2 << " , stream id: " << dst_stream_id;
-    return result;
+  if (src_stream_id == dst_stream_id) {
+    MS_LOG(EXCEPTION) << "No need insert events";
   }
-  MS_LOG(EXCEPTION) << "No need insert events";
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
+  auto &multi_stream_controller = device::DeviceContextManager::GetInstance().GetMultiStreamController(
+    device_context->device_context_key().device_type_);
+  MS_EXCEPTION_IF_NULL(multi_stream_controller);
+  bool result = multi_stream_controller->DispatchRecordWaitEvent(src_stream_id, dst_stream_id);
+  auto last_task_id_on_stream = multi_stream_controller->GetTaskIdOnStream(src_stream_id);
+  MS_LOG(ERROR) << "Get current task id: " << last_task_id_on_stream << " , stream id: " << src_stream_id;
+  auto last_task_id_on_stream2 = multi_stream_controller->GetTaskIdOnStream(dst_stream_id);
+  MS_LOG(ERROR) << "Get current task id: " << last_task_id_on_stream2 << " , stream id: " << dst_stream_id;
+  return result;
 }
 
 }  // namespace runtime

@@ -27,14 +27,8 @@ namespace runtime {
 
 class MemActionMgr {
  public:
-  MemActionMgr(const MemActionMgr &) = delete;
-  MemActionMgr &operator=(const MemActionMgr &) = delete;
-  ~MemActionMgr() = default;
-
-  static MemActionMgr &GetInstance() {
-    static MemActionMgr instance;
-    return instance;
-  }
+  MemActionMgr() {};
+  ~MemActionMgr() { ClearMAMInstance(); };
 
   KernelTensorPtrPairList CreatRemoteEvents(const RemoteActionPtrList &remote_events,
                                             const device::DeviceContext *device_context);
@@ -45,8 +39,6 @@ class MemActionMgr {
   }
 
  private:
-  MemActionMgr() {};
-
   // Create CopyData task for kernel_tensor
   kernel::KernelTensorPtr InsertCopyDataTask(uint32_t src_stream_id, const device::DeviceContext *device_context,
                                              RemoteMemEventType event_type,
@@ -55,11 +47,11 @@ class MemActionMgr {
   // Check the corresponding event for kernel_tensor, if not found, return false
   // Insert Wait event for kernel_tensor on stream_id, erase this kernel_tensor's event info
   bool InsertWaitWithMemoryEvent(uint32_t stream_id, const device::DeviceContext *device_context,
-                       const kernel::KernelTensorPtr &kernel_tensor);
+                                 const kernel::KernelTensorPtr &kernel_tensor);
 
   // Insert Record event for kernel_tensor on stream_id, using kernel_tensor as key, manage this event
   bool InsertRecordWithMemoryEvent(uint32_t stream_id, const device::DeviceContext *device_context,
-                         const kernel::KernelTensorPtr &kernel_tensor);
+                                   const kernel::KernelTensorPtr &kernel_tensor);
 
   bool InsertRecordWaitEvents(uint32_t src_stream_id, uint32_t dst_stream_id,
                               const device::DeviceContext *device_context);

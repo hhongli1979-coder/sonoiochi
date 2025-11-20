@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_REMOTE_MEM_UTILS_H_
 #define MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_REMOTE_MEM_UTILS_H_
 
+#include <sstream>
 #include "runtime/core/actors/base/kernel_runner.h"
 
 namespace mindspore {
@@ -59,10 +60,11 @@ struct ConditionSwitchInfo {
         true_branch_node_nums(0),
         false_branch_node_nums(0) {}
 
-  std::string ToString() {
-    return "Cur_idx: " + std::to_string(cur_idx) + " , true branch: " + std::to_string(start_true_idx) + " , " +
-           std::to_string(end_true_idx) + " , false branch: " + std::to_string(start_false_idx) + " , " +
-           std::to_string(end_false_idx);
+  std::string ToString() const {
+    std::ostringstream os;
+    os << "Cur_idx: " << cur_idx << ", true branch idx range: " << start_true_idx << ", " << end_true_idx
+       << ", false branch idx range: " << start_false_idx << ", " << end_false_idx;
+    return os.str();
   }
 
   void RefreshNodeIdx() {

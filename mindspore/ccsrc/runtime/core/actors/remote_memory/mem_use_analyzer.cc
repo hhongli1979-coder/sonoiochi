@@ -23,7 +23,6 @@
 
 namespace mindspore {
 namespace runtime {
-constexpr size_t kMaxMemSize = 10;
 
 KernelTensorPtr MemUseAnalyzer::FindDeviceKernelTensor(const KernelTensorPtr &kernel_tensor) {
   MS_EXCEPTION_IF_NULL(kernel_tensor);
@@ -94,10 +93,8 @@ std::vector<std::pair<KernelTensorPtr, size_t>> MemUseAnalyzer::GetKernelTensorU
                                                                                         KernelRunner *kernel_actor,
                                                                                         bool need_output,
                                                                                         bool need_pop_user) {
-  if (need_output) {
-    return GetDeviceKernelTensorsInfo(idx, kernel_actor->output_kernel_tensors(), need_pop_user);
-  }
-  return GetDeviceKernelTensorsInfo(idx, kernel_actor->input_kernel_tensors(), need_pop_user);
+  auto kernel_tensors = need_output ? kernel_actor->output_kernel_tensors() : kernel_actor->input_kernel_tensors();
+  return GetDeviceKernelTensorsInfo(idx, kernel_tensors, need_pop_user);
 }
 
 void MemUseAnalyzer::UpdateCopyKernelTensors(const KernelTensorPtrPairList &kernel_tensors_pair) {
@@ -134,15 +131,16 @@ void MemUseAnalyzer::UpdateCopyKernelTensors(const KernelTensorPtrPairList &kern
 }
 
 void MemUseAnalyzer::RefreshInputKernelTensors(KernelRunner *kernel_actor) {
-  auto input_kernel_tensors = kernel_actor->input_kernel_tensors();
+  const auto &input_kernel_tensors = kernel_actor->input_kernel_tensors();
   for (size_t index = 0; index < input_kernel_tensors.size(); ++index) {
-    auto kernel_tensor = input_kernel_tensors[index];
+    auto &kernel_tensor = input_kernel_tensors[index];
     auto new_kernel_tensor = FindDeviceKernelTensor(kernel_tensor);
-    if (new_kernel_tensor != kernel_tensor) {
-      MS_LOG(ERROR) << "Refresh input kernel tensor: " << kernel_tensor->ToString()
-                    << " , new kernel tensor: " << new_kernel_tensor->ToString();
-      kernel_tensor->device_address()->SetDevicePtr(new_kernel_tensor->device_address()->GetDevicePtr());
+    if (new_kernel_tensor == kernel_tensor) {
+      continue;
     }
+    MS_LOG(ERROR) << "Refresh input kernel tensor: " << kernel_tensor->ToString()
+                  << " , new kernel tensor: " << new_kernel_tensor->ToString();
+    kernel_tensor->device_address()->SetDevicePtr(new_kernel_tensor->device_address()->GetDevicePtr());
   }
 }
 
@@ -178,23 +176,23 @@ void MemUseAnalyzer::MarkGraphIndex(const std::vector<KernelRunnerPtr> &kernel_a
       std::vector<KernelRunnerPtr> switch_kernel_actors;
       auto cur_condition_switch_kernel = lastest_switch_info->kernel_actor_ptr;
       auto true_branch_size = lastest_switch_info->true_branch_node_nums;
+      // Mark true branch range
       if (true_branch_size > true_branch_kernels.size()) {
         MS_LOG(EXCEPTION) << "Invalid true branch node num: " << true_branch_size << " , "
                           << lastest_switch_info->true_branch_node_nums;
-      } else {
-        switch_kernel_actors.insert(switch_kernel_actors.end(), true_branch_kernels.end() - true_branch_size,
-                                    true_branch_kernels.end());
-        true_branch_kernels.resize(true_branch_kernels.size() - true_branch_size);
       }
+      switch_kernel_actors.insert(switch_kernel_actors.end(), true_branch_kernels.end() - true_branch_size,
+                                  true_branch_kernels.end());
+      true_branch_kernels.resize(true_branch_kernels.size() - true_branch_size);
+      // Mark false branch range
       auto false_branch_size = lastest_switch_info->false_branch_node_nums;
       if (false_branch_size > false_branch_kernels.size()) {
         MS_LOG(EXCEPTION) << "Invalid true branch false num: " << false_branch_size << " , "
                           << lastest_switch_info->false_branch_node_nums;
-      } else {
-        switch_kernel_actors.insert(switch_kernel_actors.end(), false_branch_kernels.end() - false_branch_size,
-                                    false_branch_kernels.end());
-        false_branch_kernels.resize(false_branch_kernels.size() - false_branch_size);
       }
+      switch_kernel_actors.insert(switch_kernel_actors.end(), false_branch_kernels.end() - false_branch_size,
+                                  false_branch_kernels.end());
+      false_branch_kernels.resize(false_branch_kernels.size() - false_branch_size);
       MS_LOG(ERROR) << "Switch scope: " << cur_condition_switch_kernel << " , true_branch: " << true_branch_size
                     << " , false: " << false_branch_size;
       switch_kernel_actors.emplace_back(kernel_actor);
@@ -219,7 +217,7 @@ void MemUseAnalyzer::MarkGraphIndex(const std::vector<KernelRunnerPtr> &kernel_a
       continue;
     }
 
-    auto lastest_switch_info = switch_index.back();
+    auto &lastest_switch_info = switch_index.back();
     if (lastest_switch_info->true_branch_enable_ptr == kernel_actor->GetEnablePtr()) {
       true_branch_kernels.emplace_back(kernel_actor);
       lastest_switch_info->true_branch_node_nums++;
@@ -245,7 +243,7 @@ void MemUseAnalyzer::InitGraphInfo(SuperKernelActor *super_actor, const device::
   super_kernel_actor_ = super_actor;
   MarkGraphIndex(kernel_actors);
   std::queue<size_t> conditionswitch_idxs;
-  // TODO: init not include param and const value, need consider param
+  // Init not include param and const value, need consider param later
   for (size_t i = 0; i < kernel_actors_.size(); ++i) {
     const auto &kernel_actor = kernel_actors_[i];
     MS_EXCEPTION_IF_NULL(kernel_actor);
@@ -287,9 +285,9 @@ void MemUseAnalyzer::InitGraphInfo(SuperKernelActor *super_actor, const device::
   MS_LOG(ERROR) << "GetDeviceType: " << device_context->GetDeviceType();
   copy_in_stream_id_ = kernel_graph->GetRemoteCopyInStreamId();
   copy_out_stream_id_ = kernel_graph->GetRemoteCopyOutStreamId();
-  MemCountedCache::GetInstance().SetCopyStreamId(copy_out_stream_id_, copy_in_stream_id_);
-  MemCountedCache::GetInstance().SetConditionSwitchIdxs(conditionswitch_idxs);
-  old_horizon_ = MemCountedCache::GetInstance().GetHorizon();
+  mem_counted_cache_->SetCopyStreamId(copy_out_stream_id_, copy_in_stream_id_);
+  mem_counted_cache_->SetConditionSwitchIdxs(conditionswitch_idxs);
+  old_horizon_ = mem_counted_cache_->GetHorizon();
   MS_LOG(ERROR) << "Finish init graph info: " << kernel_actors.size()
                 << " , copy out stream id: " << copy_out_stream_id_ << " , copy in stream id: " << copy_in_stream_id_;
 
@@ -302,18 +300,19 @@ void MemUseAnalyzer::InitGraphInfo(SuperKernelActor *super_actor, const device::
     const auto &output_with_index = common::AnfAlgo::FetchRealNodeSkipMonadControl(origin_output_with_index);
     const auto &output_node = output_with_index.first;
     MS_EXCEPTION_IF_NULL(output_node);
-    if (output_node->isa<CNode>() && (!HasAbstractMonad(output_node))) {
-      auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(output_node, output_with_index.second, false);
-      MS_EXCEPTION_IF_NULL(kernel_tensor);
-      MS_LOG(ERROR) << "Output kernel tensor: " << kernel_tensor->ToString();
-      auto iter = kernel_tensor_info_.find(kernel_tensor);
-      if (iter == kernel_tensor_info_.end()) {
-        MS_LOG(ERROR) << "Invalid output: " << kernel_tensor->ToString();
-        (void)output_kernel_tensors_.emplace_back(nullptr);
-      } else {
-        iter->second.emplace(max_idx_);
-        (void)output_kernel_tensors_.emplace_back(kernel_tensor);
-      }
+    if (!output_node->isa<CNode>() || HasAbstractMonad(output_node)) {
+      continue;
+    }
+    auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(output_node, output_with_index.second, false);
+    MS_EXCEPTION_IF_NULL(kernel_tensor);
+    MS_LOG(ERROR) << "Output kernel tensor: " << kernel_tensor->ToString();
+    auto iter = kernel_tensor_info_.find(kernel_tensor);
+    if (iter == kernel_tensor_info_.end()) {
+      MS_LOG(ERROR) << "Invalid output: " << kernel_tensor->ToString();
+      (void)output_kernel_tensors_.emplace_back(nullptr);
+    } else {
+      iter->second.emplace(max_idx_);
+      (void)output_kernel_tensors_.emplace_back(kernel_tensor);
     }
   }
 }
@@ -326,13 +325,13 @@ void MemUseAnalyzer::LaunchTaskBefore(KernelRunner *kernel_actor, const device::
   auto idx = kernel_actor_idx_map_[kernel_actor];
   const auto &kernel_user_info = GetKernelTensorUserInfo(idx, kernel_actor);
   if (!kernel_user_info.empty()) {
-    MemCountedCache::GetInstance().CheckInputsAvailable(idx, kernel_user_info, device_context);
+    mem_counted_cache_->CheckInputsAvailable(idx, kernel_user_info, device_context);
   }
   const auto &output_kernel_user_info = GetKernelTensorUserInfo(idx, kernel_actor, true, false);
   // Todo: inplace and view op no need
   if (!output_kernel_user_info.empty() && need_check_output_mem) {
     const auto &kernel_tensors_pair =
-      MemCountedCache::GetInstance().CheckOutputsEnough(idx, output_kernel_user_info, device_context);
+      mem_counted_cache_->CheckOutputsEnough(idx, output_kernel_user_info, device_context);
     UpdateCopyKernelTensors(kernel_tensors_pair);
   }
   RefreshInputKernelTensors(kernel_actor);
@@ -354,7 +353,7 @@ void MemUseAnalyzer::LaunchTaskAfter(KernelRunner *kernel_actor, const device::D
     cur_switch_info->is_true_branch = is_true_branch;
   } else if (IsPrimitiveCNode(cnode, prim::kPrimConditionGather)) {
     latest_switch_infos_.pop_back();
-    MemCountedCache::GetInstance().SetHorizon(old_horizon_);
+    mem_counted_cache_->SetHorizon(old_horizon_);
   }
 
   if (!latest_switch_infos_.empty()) {
@@ -362,7 +361,7 @@ void MemUseAnalyzer::LaunchTaskAfter(KernelRunner *kernel_actor, const device::D
     auto horizon_refresh_idx =
       std::max(latest_switch_info->start_true_idx, latest_switch_info->end_true_idx - old_horizon_ + 1);
     if (idx == horizon_refresh_idx) {
-      MemCountedCache::GetInstance().SetHorizon(old_horizon_ + latest_switch_info->false_branch_node_nums);
+      mem_counted_cache_->SetHorizon(old_horizon_ + latest_switch_info->false_branch_node_nums);
       MS_LOG(ERROR) << "Refresh idx: " << horizon_refresh_idx
                     << " , new: " << old_horizon_ + latest_switch_info->false_branch_node_nums;
     }
@@ -370,18 +369,17 @@ void MemUseAnalyzer::LaunchTaskAfter(KernelRunner *kernel_actor, const device::D
 
   const auto &kernel_users_info = GetKernelTensorUserInfo(idx, kernel_actor, true, true);
   const auto &kernel_tensors_pair =
-    MemCountedCache::GetInstance().ProcessOutput(device_context, stream_id, idx, kernel_users_info);
+    mem_counted_cache_->ProcessOutput(device_context, stream_id, idx, kernel_users_info);
   UpdateCopyKernelTensors(kernel_tensors_pair);
   MS_LOG(ERROR) << "Finish launch task after: " << cnode->DebugString();
+  // Last launched node, start processing output node, make all output kernel_tensor moved back in device
   if (idx == max_idx_ - 1) {
     MS_LOG(ERROR) << "Start processing graph output node.";
     auto current_output_kernel_tensors_info = GetDeviceKernelTensorsInfo(max_idx_, output_kernel_tensors_, true);
-    MemCountedCache::GetInstance().CheckInputsAvailable(max_idx_, current_output_kernel_tensors_info, device_context);
-    (void)MemCountedCache::GetInstance().ProcessOutput(device_context, stream_id, max_idx_, {});
+    mem_counted_cache_->CheckInputsAvailable(max_idx_, current_output_kernel_tensors_info, device_context);
+    (void)mem_counted_cache_->ProcessOutput(device_context, stream_id, max_idx_, {});
     super_kernel_actor_->UpdateOutputKernelTensors(current_output_kernel_tensors_info, output_kernel_tensors_);
     ClearGraphInfo(device_context);
-    MemCountedCache::GetInstance().ClearMCCInstance();
-    MemActionMgr::GetInstance().ClearMAMInstance();
     MS_LOG(ERROR) << "Finish processing graph output node.";
   }
 }
@@ -401,6 +399,7 @@ void MemUseAnalyzer::ClearGraphInfo(const device::DeviceContext *device_context)
   kernel_actors_.clear();
   switch_info_map_.clear();
   latest_switch_infos_.clear();
+  mem_counted_cache_->ClearMCCInstance();
 }
 }  // namespace runtime
 }  // namespace mindspore

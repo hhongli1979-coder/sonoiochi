@@ -78,11 +78,11 @@ KernelTensorPtrPairList MemCountedCache::Offload(size_t first_offloadable_idx, s
   size_t has_free_size = 0;
   auto record_wait_before_action =
     std::make_shared<RemoteAction>(RemoteMemEventType::kRecordWaitPairEvent, nullptr, stream_id, to_host_stream_);
-  (void)MemActionMgr::GetInstance().CreatRemoteEvents(RemoteActionPtrList{record_wait_before_action}, device_context);
+  (void)mem_action_mgr_->CreatRemoteEvents(RemoteActionPtrList{record_wait_before_action}, device_context);
   std::vector<KernelTensorPtr> to_erase;
   for (auto it = can_offload_tensors.begin(); it != can_offload_tensors.end(); ++it) {
     auto action = std::make_shared<RemoteAction>(RemoteMemEventType::kDeviceToHost, it->kernel_tensor, to_host_stream_);
-    auto offload_pairs = MemActionMgr::GetInstance().CreatRemoteEvents(RemoteActionPtrList{action}, device_context);
+    auto offload_pairs = mem_action_mgr_->CreatRemoteEvents(RemoteActionPtrList{action}, device_context);
 
     if (offload_pairs.empty()) {
       continue;
@@ -96,7 +96,7 @@ KernelTensorPtrPairList MemCountedCache::Offload(size_t first_offloadable_idx, s
                                                                 to_host_stream_, stream_id);
       auto wait_after_action = std::make_shared<RemoteAction>(RemoteMemEventType::kWaitWithMemoryEvent, pair.first,
                                                               to_host_stream_, stream_id);
-      (void)MemActionMgr::GetInstance().CreatRemoteEvents(RemoteActionPtrList{record_after_action, wait_after_action},
+      (void)mem_action_mgr_->CreatRemoteEvents(RemoteActionPtrList{record_after_action, wait_after_action},
                                                           device_context);
       ret.emplace_back(pair);
       TensorInfo new_info(pair.second, it->next_use_idx, false, TensorStatus::kReady);
@@ -218,7 +218,7 @@ void MemCountedCache::CheckInputsAvailable(size_t idx,
         MS_EXCEPTION_IF_NULL(it->old_kernel_tensor);
         auto action = std::make_shared<RemoteAction>(RemoteMemEventType::kWaitWithMemoryEvent, it->old_kernel_tensor,
                                                      to_device_stream_, kernel_tensor->stream_id());
-        (void)MemActionMgr::GetInstance().CreatRemoteEvents(RemoteActionPtrList{action}, device_context);
+        (void)mem_action_mgr_->CreatRemoteEvents(RemoteActionPtrList{action}, device_context);
         TensorInfo new_tensor_info(kernel_tensor, next_use_idx, false, TensorStatus::kReady);
         if (next_use_idx == SIZE_MAX) {
           new_tensor_info.next_use_idx = idx;
@@ -322,7 +322,7 @@ KernelTensorPtrPairList MemCountedCache::LoadAllWithinHorizon(size_t current_idx
     auto record_wait_action =
       std::make_shared<RemoteAction>(RemoteMemEventType::kRecordWaitPairEvent, nullptr, stream_id, to_device_stream_);
     host_to_device_actions.insert(host_to_device_actions.begin(), record_wait_action);
-    kernel_tensor_pair_list = MemActionMgr::GetInstance().CreatRemoteEvents(host_to_device_actions, device_context);
+    kernel_tensor_pair_list = mem_action_mgr_->CreatRemoteEvents(host_to_device_actions, device_context);
     RemoteActionPtrList record_action_list;
     for (const auto &kernel_tensor_pair : kernel_tensor_pair_list) {
       if (kernel_tensor_pair.first == nullptr || kernel_tensor_pair.second == nullptr) {
@@ -336,7 +336,7 @@ KernelTensorPtrPairList MemCountedCache::LoadAllWithinHorizon(size_t current_idx
                                  TensorStatus::kCopyingToDevice, kernel_tensor_pair.first);
       device_cache_.insert(new_tensor_info);
     }
-    (void)MemActionMgr::GetInstance().CreatRemoteEvents(record_action_list, device_context);
+    (void)mem_action_mgr_->CreatRemoteEvents(record_action_list, device_context);
   }
   MS_LOG(ERROR) << "***************LoadAllWithinHorizon end***************";
   return kernel_tensor_pair_list;

@@ -21,6 +21,7 @@
 #include <unordered_map>
 #include "include/runtime/hardware_abstract/kernel_base/kernel_tensor.h"
 #include "include/runtime/hardware_abstract/device_context/device_context.h"
+#include "runtime/core/actors/remote_memory/mem_action_mgr.h"
 #include "runtime/core/actors/remote_memory/remote_mem_utils.h"
 
 #include "include/runtime/utils/runtime_conf/runtime_conf.h"
@@ -55,17 +56,24 @@ struct TensorInfo {
 };
 
 using TensorInfoList = std::vector<TensorInfo>;
+using MemActionMgrPtr = std::shared_ptr<MemActionMgr>;
 
 class MemCountedCache {
  public:
-  MemCountedCache(const MemCountedCache &) = delete;
-  MemCountedCache &operator=(const MemCountedCache &) = delete;
-  ~MemCountedCache() = default;
+  MemCountedCache() : mem_action_mgr_(std::make_shared<MemActionMgr>()) {
+    std::string horizon_str = common::GetEnv("MS_DEV_REMOTE_MEM_SLIDE_HORIZON");
+    if (!horizon_str.empty()) {
+      horizon_ = std::stoi(horizon_str);
+    } else {
+      horizon_ = 1;
+    }
 
-  static MemCountedCache &GetInstance() {
-    static MemCountedCache instance;
-    return instance;
+    float max_size = runtime::RuntimeConf::GetInstance()->mem_max_size();
+    max_mem_ = FloatToSize(max_size * kGBToByte);
+    buffer_size_ = 0.1 * max_mem_;
   }
+
+  ~MemCountedCache() { ClearMCCInstance(); };
 
   void SetCopyStreamId(size_t copy_out_stream_id, size_t copy_in_stream_id);
 
@@ -110,21 +118,10 @@ class MemCountedCache {
     device_cache_.clear();
     host_cache_.clear();
     cur_inputs_.clear();
+    mem_action_mgr_->ClearMAMInstance();
   }
 
  private:
-  MemCountedCache() {
-    std::string horizon_str = common::GetEnv("MS_DEV_REMOTE_MEM_SLIDE_HORIZON");
-    if (!horizon_str.empty()) {
-      horizon_ = std::stoi(horizon_str);
-    } else {
-      horizon_ = 1;
-    }
-
-    float max_size = runtime::RuntimeConf::GetInstance()->mem_max_size();
-    max_mem_ = FloatToSize(max_size * kGBToByte);
-    buffer_size_ = 0.1 * max_mem_;
-  }
   std::pair<size_t, size_t> GetAvailableMemSize();
 
   void CleanExpiredDeviceTensors(size_t current_idx);
@@ -135,7 +132,6 @@ class MemCountedCache {
                                                     size_t need_load_size, size_t available_mem,
                                                     const device::DeviceContext *device_context);
 
-
   KernelTensorPtrPairList Offload(size_t first_offloadable_idx, size_t need_size, size_t stream_id,
                                   const device::DeviceContext *device_context);
   size_t GetIdleMemSize();
@@ -143,6 +139,8 @@ class MemCountedCache {
   size_t GetUsedMemSize();
   size_t GetActualHorizon(size_t cur_idx);
   TensorInfoList GetCanOffloadTensorInfo(size_t first_offload_idx);
+
+  MemActionMgrPtr mem_action_mgr_{nullptr};
 
   size_t max_mem_;
   size_t buffer_size_;
