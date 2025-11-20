@@ -34,9 +34,15 @@ struct TensorInfo {
   size_t next_use_idx;
   bool need_free;
   TensorStatus status;
+  KernelTensorPtr old_kernel_tensor;
 
-  TensorInfo(const KernelTensorPtr &kernel_tensor, size_t next_use_idx, bool need_free, TensorStatus status)
-      : kernel_tensor(kernel_tensor), next_use_idx(next_use_idx), need_free(need_free), status(status) {}
+  TensorInfo(const KernelTensorPtr &kernel_tensor, size_t next_use_idx, bool need_free, TensorStatus status,
+             const KernelTensorPtr &original_kernel = nullptr)
+      : kernel_tensor(kernel_tensor),
+        next_use_idx(next_use_idx),
+        need_free(need_free),
+        status(status),
+        old_kernel_tensor(original_kernel) {}
 
   bool operator<(const TensorInfo &other) const {
     if (next_use_idx == other.next_use_idx) {

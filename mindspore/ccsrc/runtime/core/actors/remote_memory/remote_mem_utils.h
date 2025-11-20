@@ -24,8 +24,8 @@ namespace runtime {
 enum RemoteMemEventType {
   kDeviceToHost,
   kHostToDevice,
-  kRecordEvent,
-  kWaitEvent,
+  kRecordWithMemoryEvent,
+  kWaitWithMemoryEvent,
   kRecordWaitPairEvent,
   KEventEnd,
 };
