@@ -35,53 +35,24 @@ target_tensor = Tensor([[3,4,5], [6,7,8], [9,10,11]], dtype=ms.int32)
 
 
 class leak_checker:
-    def __init__(self, test_case=None):
+    def __init__(self):
         self.checked_pids = [os.getpid()]
-        self.test_case = test_case
 
     def __enter__(self):
-        self.next_fds = self._get_next_fds(10)
         return self
 
     def __exit__(self, *args):
         if args[0] is None:
-            # Check that the 10th available file-descriptor at the end of the
-            # test is no more than 4 higher than the 10th available at the
-            # start. This attempts to catch file descriptor leaks, but allows
-            # one-off initialization that may use up a file descriptor
-            # TODO: Disabled because this check is too flaky
-            # available_fds = self._get_next_fds(10)
-            # self.test_case.assertLessEqual(
-            #     available_fds[-1] - self.next_fds[-1], 5)
             assert not self.has_shm_files()
         return False
 
     def check_pid(self, pid):
         self.checked_pids.append(pid)
 
-    def _get_next_fds(self, n=1):
-        # dup uses the lowest-numbered unused descriptor for the new descriptor
-        fds = [os.dup(0) for i in range(n)]
-        for fd in fds:
-            os.close(fd)
-        return fds
-
-    def has_shm_files(self, wait=True):
+    def has_shm_files(self):
         if not HAS_SHM_FILES:
             return False
-
         result = self._has_shm_files()
-        if not result or mp.get_sharing_strategy() != "file_system" or not wait:
-            return result
-
-        total_waiting_time = 0
-        waiting_time = 0.5
-
-        while total_waiting_time <= MAX_WAITING_TIME_IN_SECONDS and result:
-            time.sleep(waiting_time)
-            total_waiting_time += waiting_time
-            result = self._has_shm_files()
-
         return result
 
     def _has_shm_files(self):
@@ -110,7 +81,6 @@ def send_tensor(queue, event):
     event.wait()
 
 
-#@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_ipc_share_memory_single_put_and_get(mode):
@@ -143,22 +113,15 @@ def test_ipc_share_memory_single_put_and_get(mode):
             total_waiting_time += waiting_time
             is_set = e.is_set()
 
-        print('is_set:', is_set)
         assert is_set
         p.join(100)
-        print('x:', x)
-        print('target_tensor:', target_tensor)
-        res = np.allclose(x, target_tensor, rtol=1e-5, equal_nan=True)
-        assert res
-        print('res:', res)
-        print('p is_alive:', p.is_alive())
+        assert np.allclose(x, target_tensor, rtol=1e-5, equal_nan=True)
         assert not p.is_alive()
 
     with leak_checker() as lc:
         do_test()
 
 
-#@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_ipc_share_memory_multi_put_and_get(mode):
@@ -182,11 +145,8 @@ def test_ipc_share_memory_multi_put_and_get(mode):
 
         t1 = q.get()
         t2 = q.get()
-        res1 = np.allclose(t1, flag_tensor, rtol=1e-5, equal_nan=True)
-        res2 = np.allclose(t2, flag_tensor, rtol=1e-5, equal_nan=True)
-        print('res1:', res1, ', res2:', res2)
-        assert res1
-        assert res2
+        assert np.allclose(t1, flag_tensor, rtol=1e-5, equal_nan=True)
+        assert np.allclose(t2, flag_tensor, rtol=1e-5, equal_nan=True)
 
         e.set()
         p.join(100)
@@ -195,9 +155,6 @@ def test_ipc_share_memory_multi_put_and_get(mode):
     with leak_checker() as lc:
         test_receive()
 
-
-# TODO: 改为cpu_linux再验证下
-#@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_ipc_share_list(mode):
@@ -211,26 +168,13 @@ def test_ipc_share_list(mode):
 
     def do_test():
         x = Tensor([[1,2,3], [4,5,6], [7,8,9]], dtype=ms.int32)
-        # data = [x.storage(), x, x[2], x[:, 1]]
         data = [x.storage(), x]
         q = ctx.Queue()
         q.put(data)
         new_data = q.get(timeout=1)
 
         assert new_data[0].nbytes() == 36
-        res1 = np.allclose(new_data[1], flag_tensor, rtol=1e-5, equal_nan=True)
-        print('res1:', res1)
-        assert res1
-
-        # flag2 = Tensor([7, 8, 9], dtype=ms.int32)
-        # res2 = np.allclose(new_data[2], flag2, rtol=1e-5, equal_nan=True)
-        # print('res2:', res2)
-        # assert res2
-
-        # flag3 = Tensor([2, 5, 8], dtype=ms.int32)
-        # res3 = np.allclose(new_data[3], flag3, rtol=1e-5, equal_nan=True)
-        # print('res3:', res3)
-        # assert res3
+        assert np.allclose(new_data[1], flag_tensor, rtol=1e-5, equal_nan=True)
 
     with leak_checker():
         do_test()
@@ -252,8 +196,6 @@ def test_ipc_pool(mode):
         for proc in p._pool:  # pylint:disable=protected-access
             lc.check_pid(proc.pid)
 
-        # t = Tensor([[1,2,3],[4,5,6],[7,8,9]], dtype=ms.int32)
-        # buffers = [t for i in range(2)]
         t1 = Tensor([[1,2,3],[4,5,6],[7,8,9]], dtype=ms.int32)
         t2 = Tensor([[1,2,3],[4,5,6],[7,8,9]], dtype=ms.int32)
         buffers = [t1, t2]
@@ -270,7 +212,6 @@ def test_ipc_pool(mode):
         do_test()
 
 
-#@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_ipc_ascend_tensor(mode):
@@ -280,20 +221,14 @@ def test_ipc_ascend_tensor(mode):
     Expectation: throw exception.
     """
     ms.context.set_context(mode=mode)
-    # ctx = mp.get_context('spawn')
 
     t = Tensor([[1,2,3], [4,5,6], [7,8,9]], dtype=ms.int32)
     t1 = t.move_to('Ascend')
-    # q = ctx.Queue()
 
     with pytest.raises(RuntimeError):
         reduce_storage(t1.untyped_storage())
-        # q.put(t1)
-        # out = q.get()
-        # assert np.allclose(out, flag_tensor, rtol=1e-5, equal_nan=True)
 
 
-#@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_ipc_tensor_is_shared(mode):
@@ -314,7 +249,6 @@ def test_ipc_tensor_is_shared(mode):
     assert out.is_shared()
 
 
-#@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_ipc_empty_tensor(mode):
