@@ -18,7 +18,6 @@
 #include <memory>
 #include <algorithm>
 #include "mindspore/ops/op_def/array_ops.h"
-#include "frontend/operator/composite/do_signature.h"
 
 namespace mindspore {
 namespace pynative {
