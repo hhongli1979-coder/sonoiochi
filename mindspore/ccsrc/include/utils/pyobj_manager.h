@@ -31,7 +31,7 @@ class COMMON_EXPORT PyObjManager {
   PyObject *GetAbcModule();
   PyObject *GetHookUtilsClass();
   PyObject *GetTensorPythonClass();
-  PyObject *GetUntypedStorageClass();
+  PyTypeObject *GetUntypedStorageClass();
 
  private:
   PyObjManager() = default;

@@ -67,9 +67,7 @@ PyObject *PyObjManager::GetTensorPythonClass() {
 }
 
 PyTypeObject *PyObjManager::GetUntypedStorageClass() {
-  MS_LOG(WARNING) << "PyObjManager::GetUntypedStorageClass enter.";
   if (untyped_storage_class_ == nullptr) {
-    MS_LOG(WARNING) << "PyObjManager::GetUntypedStorageClass untyped_storage_class_ is null.";
     const auto mindspore_module = PyImport_ImportModule("mindspore");
     untyped_storage_class_ = (PyTypeObject *)PyObject_GetAttrString(mindspore_module, "UntypedStorage");
   }

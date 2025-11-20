@@ -26,6 +26,7 @@
 #include "include/utils/pybind_api/api_register.h"
 #include "ir/device_address_maker.h"
 #include "utils/ms_utils_secure.h"
+#include "include/utils/pyobj_manager.h"
 #include "include/utils/pynative/storage_py.h"
 
 namespace mindspore {
