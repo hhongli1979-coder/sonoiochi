@@ -17,10 +17,10 @@ import time
 import platform
 import pytest
 import mindspore as ms
-import mindspore.ops as ops
+from mindspore import ops
 import mindspore.multiprocessing as mp
 import mindspore.ops.functional as F
-import mindspore.context as context
+from mindspore import context
 import numpy as np
 from tests.mark_utils import arg_mark
 
