@@ -288,9 +288,6 @@ void MemUseAnalyzer::InitGraphInfo(SuperKernelActor *super_actor, const device::
   copy_in_stream_id_ = kernel_graph->GetRemoteCopyInStreamId();
   copy_out_stream_id_ = kernel_graph->GetRemoteCopyOutStreamId();
   MemCountedCache::GetInstance().SetCopyStreamId(copy_out_stream_id_, copy_in_stream_id_);
-  std::string max_mem_size_str = common::GetEnv("MS_DEV_REMOTE_MEM_SLIDE_MAX_SIZE");
-  int max_mem_size = max_mem_size_str.empty() ? kMaxMemSize : std::stoi(max_mem_size_str);
-  MemCountedCache::GetInstance().SetMaxMemSize(max_mem_size);
   MemCountedCache::GetInstance().SetConditionSwitchIdxs(conditionswitch_idxs);
   old_horizon_ = MemCountedCache::GetInstance().GetHorizon();
   MS_LOG(ERROR) << "Finish init graph info: " << kernel_actors.size()
