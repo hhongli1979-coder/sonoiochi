@@ -282,9 +282,11 @@ void MemUseAnalyzer::InitGraphInfo(SuperKernelActor *super_actor, const device::
   }
 
   // Init copy stream and max mem size
+  const auto &kernel_graph = super_kernel_actor_->graph();
+  MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_LOG(ERROR) << "GetDeviceType: " << device_context->GetDeviceType();
-  device_context->device_res_manager_->CreateStream(&copy_out_stream_id_);
-  device_context->device_res_manager_->CreateStream(&copy_in_stream_id_);
+  copy_in_stream_id_ = kernel_graph->GetRemoteCopyInStreamId();
+  copy_out_stream_id_ = kernel_graph->GetRemoteCopyOutStreamId();
   MemCountedCache::GetInstance().SetCopyStreamId(copy_out_stream_id_, copy_in_stream_id_);
   std::string max_mem_size_str = common::GetEnv("MS_DEV_REMOTE_MEM_SLIDE_MAX_SIZE");
   int max_mem_size = max_mem_size_str.empty() ? kMaxMemSize : std::stoi(max_mem_size_str);
@@ -390,8 +392,6 @@ void MemUseAnalyzer::LaunchTaskAfter(KernelRunner *kernel_actor, const device::D
 void MemUseAnalyzer::ClearGraphInfo(const device::DeviceContext *device_context) {
   MS_LOG(ERROR) << "Clear graph info";
   kernel_tensor_info_.clear();
-  device_context->device_res_manager_->DestroyStream(copy_out_stream_id_);
-  device_context->device_res_manager_->DestroyStream(copy_in_stream_id_);
   for (auto [k, v] : original_tensors_copyed_map_) {
     if (k->device_address()->GetDevicePtr() == nullptr) {
       v->device_address()->SetDevicePtr(nullptr);

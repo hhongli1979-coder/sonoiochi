@@ -170,6 +170,35 @@ void AddStreamIdByGroup(const AnfNodePtr &node, DeviceResManager *device_res_man
     }
   }
 }
+
+void SetRemoteCopyIdForKernelGraph(const KernelGraphPtr &kernel_graph) {
+  if (common::GetEnv("MS_DEV_DISABLE_REMOTE_MEM_SLIDE") == "1") {
+    return;
+  }
+  // Create CopyInStream
+  auto remote_copy_in_stream = AscendStreamMng::GetInstance().GetRemoteCopyInStream();
+  size_t remote_copy_in_stream_id;
+  if (remote_copy_in_stream == nullptr) {
+    AscendStreamMng::GetInstance().CreateStream(&remote_copy_in_stream_id);
+    MS_LOG(INFO) << "Create ascend remote copy in stream, stream id: " << remote_copy_in_stream_id;
+    remote_copy_in_stream = AscendStreamMng::GetInstance().GetStream(remote_copy_in_stream_id);
+    AscendStreamMng::GetInstance().SetCopyInStream(remote_copy_in_stream);
+  }
+  remote_copy_in_stream_id = AscendStreamMng::GetInstance().GetStreamId(remote_copy_in_stream);
+  kernel_graph->SetRemoteCopyInStreamId(remote_copy_in_stream_id);
+  // Create CopyOutStream
+  auto remote_copy_out_stream = AscendStreamMng::GetInstance().GetRemoteCopyOutStream();
+  size_t remote_copy_out_stream_id;
+  if (remote_copy_out_stream == nullptr) {
+    AscendStreamMng::GetInstance().CreateStream(&remote_copy_out_stream_id);
+    MS_LOG(INFO) << "Create ascend remote copy out stream, stream id: " << remote_copy_out_stream_id;
+    remote_copy_out_stream = AscendStreamMng::GetInstance().GetStream(remote_copy_out_stream_id);
+    AscendStreamMng::GetInstance().SetCopyOutStream(remote_copy_out_stream);
+  }
+  remote_copy_out_stream_id = AscendStreamMng::GetInstance().GetStreamId(remote_copy_out_stream);
+  kernel_graph->SetRemoteCopyOutStreamId(remote_copy_out_stream_id);
+  kernel_graph->set_enable_multi_stream(true);
+}
 }  // namespace
 
 void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph, DeviceResManager *device_res_manager) {
@@ -223,6 +252,7 @@ void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph, 
     max_stream_id = std::max(max_stream_id, AnfAlgo::GetStreamId(node));
   }
   kernel_graph->set_enable_multi_stream(max_stream_id != kDefaultStreamIndex);
+  SetRemoteCopyIdForKernelGraph(kernel_graph);
 
   for (size_t i = 1; i < kernels.size(); ++i) {
     if (common::AnfAlgo::GetCNodeName(kernels[i - 1]) == kMemSetOpName) {

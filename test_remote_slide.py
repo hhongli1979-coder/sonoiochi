@@ -3,8 +3,22 @@ import mindspore as ms
 from mindspore.nn import Cell
 from mindspore.common import Tensor, Parameter
 import mindspore.ops.operations as P
+from mindspore import Profiler
+from mindspore.profiler import ProfilerLevel, ProfilerActivity, AicoreMetrics
+
+
+def profile_decorator(func):
+    def wrapper(*args, **kwargs):
+        profiler = Profiler(profiler_level=ProfilerLevel.Level0,
+                    activities=[ProfilerActivity.CPU, ProfilerActivity.NPU],
+                    aic_metrics=AicoreMetrics.AiCoreNone)
+        result = func(*args, **kwargs)
+        profiler.analyse()
+        return result
+    return wrapper
 
 # Basic scene
+@profile_decorator
 def test_remote_slide0():
     @ms.jit
     def func(x):
@@ -23,6 +37,7 @@ def test_remote_slide0():
 
 
 # Corner case
+@profile_decorator
 def test_remote_slide1():
     @ms.jit
     def func(x):
@@ -42,6 +57,7 @@ def test_remote_slide1():
 
 
 # Control flow
+@profile_decorator
 def test_remote_slide2_1():
     @ms.jit
     def func(x, a):
@@ -67,6 +83,7 @@ def test_remote_slide2_1():
     print(out)
 
 
+@profile_decorator
 def test_remote_slide2_2():
     @ms.jit
     def func(x, a, flag):
@@ -96,6 +113,7 @@ def test_remote_slide2_2():
     print(out)
 
 
+@profile_decorator
 def test_remote_slide2_3():
     @ms.jit
     def func(x, a, flag):
@@ -125,8 +143,8 @@ def test_remote_slide2_3():
     print(out)
 
 
-
 # MakeTuple
+@profile_decorator
 def test_remote_slide3():
     @ms.jit
     def func(x):
@@ -146,6 +164,7 @@ def test_remote_slide3():
 
 
 # MakeTuple
+@profile_decorator
 def test_remote_slide4():
     @ms.jit
     def func(x):
@@ -162,6 +181,7 @@ def test_remote_slide4():
     print(func(x))
 
 
+@profile_decorator
 def test_remote_slide5():
     class Block(Cell):
         def __init__(self):
