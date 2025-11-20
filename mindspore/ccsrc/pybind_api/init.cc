@@ -160,12 +160,6 @@ void RegModuleHelper(py::module *m) {
   static std::once_flag onlyCalledOnce;
   std::call_once(onlyCalledOnce, RegModule, m);
 }
-
-// called by python part, and used for additional initialization of python class
-void InitModuleExtension() {
-     py::module ms_module = py::module::import("mindspore");
-     PostRegStorage(&ms_module);
-}
 }  // namespace mindspore
 
 // Interface with python
@@ -307,7 +301,6 @@ PYBIND11_MODULE(_c_expression, m) {
          py::arg("type") = py::str("onnx_ir"), py::arg("incremental") = py::bool_(false),
          "Get graph proto string by specifying ir type.");
 
-  (void)m.def("_init_module_extension", &mindspore::InitModuleExtension, "extension init part of python class.");
   (void)m.def("_run_jit_pipeline", &mindspore::pipeline::RunJitPipeline, "Whether to run the jit pipeline.");
   (void)m.def("dump_func_graph", &mindspore::pipeline::DumpFuncGraph, py::arg("func_graph"),
               "Get the dump string of a func_graph");

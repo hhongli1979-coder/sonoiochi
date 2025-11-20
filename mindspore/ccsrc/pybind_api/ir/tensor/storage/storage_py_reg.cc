@@ -344,15 +344,6 @@ void RegStorage(py::module *m) {
   m->add_object("StoragePy", reinterpret_cast<PyObject *>(&StoragePyType));
 }
 
-void PostRegStorage(py::module *m) {
-  MS_LOG(INFO) << "PostRegStorage enter.";
-  py::object obj = m->attr("UntypedStorage");
-  StoragePyClass = (PyTypeObject *)obj.ptr();
-  if (!StoragePyClass) {
-    MS_LOG(EXCEPTION) << "PostRegStorage error. StoragePyClass is null.";
-  }
-}
-
 PyObject *CreateStorageObj(const Storage &storage) {
   PyTypeObject *type = &StoragePyType;
   PyObject *obj = type->tp_alloc(type, 0);
