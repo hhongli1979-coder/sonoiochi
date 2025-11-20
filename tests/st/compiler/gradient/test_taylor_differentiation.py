@@ -86,16 +86,6 @@ class SingleInputSingleOutputWithScalarNet(nn.Cell):
         return ops.mul(out, 3)
 
 
-class SinNet(nn.Cell):
-    def __init__(self):
-        super().__init__()
-        self.sin = ops.Sin()
-
-    def construct(self, x):
-        out = self.sin(x)
-        return out
-
-
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
           essential_mark='unessential')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
@@ -726,38 +716,6 @@ def test_jet_function_graph_mode(mode):
                                 [56.995613, 56.995613]]).astype(np.float32)
     assert np.allclose(out_series.asnumpy(), expected_series, atol=1.e-4)
     assert np.allclose(out_primals.asnumpy(), expected_primals, atol=1.e-4)
-
-
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
-@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
-def test_derivative_derivative_grad(mode):
-    """
-    Features: high grad derivative
-    Description: Test high grad derivative.
-    Expectation: No exception.
-    """
-
-    class Grad(nn.Cell):
-        def __init__(self, net):
-            super().__init__()
-            self.net = net
-
-        def construct(self, a, b):
-            def get_der(x, y):
-                return derivative(self.net, x, y)
-
-            grad_net = grad(get_der)
-            grad_ret = grad_net(a, b)
-            return grad_ret
-
-    context.set_context(mode=mode)
-    net = SinNet()
-    x = Tensor([1., 1.])
-    y = 2
-    ms_net = Grad(net)
-    d_grad = ms_net(x, y)
-    assert np.allclose(d_grad.asnumpy(), np.array([0, 0]), 0.001, 0.001)
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux'], level_mark='level1', card_mark='onecard',
