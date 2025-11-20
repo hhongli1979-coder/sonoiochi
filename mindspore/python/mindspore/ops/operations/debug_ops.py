@@ -32,7 +32,6 @@ SUMMARY_TENSOR_CACHE = []
 
 def _cache_summary_data(op_name, define_name, tensor):
     """Cache summary tensor data."""
-    global SUMMARY_TENSOR_CACHE
     SUMMARY_TENSOR_CACHE.append([op_name, define_name, tensor])
 
 
@@ -673,15 +672,26 @@ class HookBackward(PrimitiveWithInfer):
 
     def __init__(self, hook_fn, cell_id=""):
         """Initialize HookBackward."""
-        super(HookBackward, self).__init__(self.__class__.__name__)
+        super().__init__(self.__class__.__name__)
         check_hook_fn(hook_fn)
         if cell_id != "":
-            logger.warning(f"The args 'cell_id' of HookBackward will be removed in a future version. If the value of "
-                           f"'cell_id' is set, the hook function will not work.")
+            logger.warning("The args 'cell_id' of HookBackward will be removed in a future version. If the value of "
+                           "'cell_id' is set, the hook function will not work.")
         self.add_prim_attr("cell_id", cell_id)
         self.init_attrs["cell_id"] = cell_id
         self.cell_id = cell_id
         self.set_hook_fn(hook_fn, HookType.HookBackward)
+
+    def __call__(self, *args):
+        output = super().__call__(*args)
+        if len(args) == 1:
+            if isinstance(args[0], Tensor) and hasattr(args[0], "layout") and args[0].layout is not None:
+                output.local_to_global(args[0].layout)
+        else:
+            for i, arg in enumerate(args):
+                if isinstance(arg, Tensor) and hasattr(arg, "layout") and arg.layout is not None:
+                    output[i].local_to_global(arg.layout)
+        return output
 
     def infer_shape(self, *inputs_shape):
         if len(inputs_shape) == 1:
