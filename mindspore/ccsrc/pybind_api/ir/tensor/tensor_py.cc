@@ -95,7 +95,7 @@ bool TensorPybind::IsShared(const tensor::TensorPy &tensor) {
   const auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(base_tensor->device_address());
   if (device_address->GetDeviceType() == device::DeviceType::kAscend) {
     MS_LOG(WARNING) << "Tensor.is_shared() will always return true for NPU tensor. However, reduce_tensor method "
-                       "in mindspore.multiprocessing module doesn't support NPU tensor currently, so inter-process "
+                       "in mindspore.multiprocessing module does not support NPU tensor currently, so inter-process "
                        "communication(IPC) is not available for NPU tensor.";
     return True;
   }
