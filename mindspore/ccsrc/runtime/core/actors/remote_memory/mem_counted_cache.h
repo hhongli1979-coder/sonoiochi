@@ -23,6 +23,8 @@
 #include "include/runtime/hardware_abstract/device_context/device_context.h"
 #include "runtime/core/actors/remote_memory/remote_mem_utils.h"
 
+#include "include/runtime/utils/runtime_conf/runtime_conf.h"
+
 namespace mindspore {
 namespace runtime {
 using namespace mindspore::kernel;
@@ -60,8 +62,6 @@ class MemCountedCache {
   }
 
   void SetCopyStreamId(size_t copy_out_stream_id, size_t copy_in_stream_id);
-
-  void SetMaxMemSize(size_t max_mem) { max_mem_ = max_mem * kGBToByte; }
 
   void SetHorizon(size_t horizon) { horizon_ = horizon; }
 
@@ -114,6 +114,10 @@ class MemCountedCache {
     } else {
       horizon_ = 1;
     }
+
+    float max_size = runtime::RuntimeConf::GetInstance()->mem_max_size();
+    max_mem_ = FloatToSize(max_size * kGBToByte);
+    buffer_size_ = 0.1 * max_mem_;
   }
   std::pair<size_t, size_t> GetAvailableMemSize();
 
@@ -125,19 +129,17 @@ class MemCountedCache {
                                                     size_t need_load_size, size_t available_mem,
                                                     const device::DeviceContext *device_context);
 
-  std::vector<size_t> GetOverHorizonDeviceSize(size_t idx, size_t horizon);
-  std::vector<size_t> GetInHorizonHostSize(size_t idx, size_t horizon);
 
   KernelTensorPtrPairList Offload(size_t first_offloadable_idx, size_t need_size, size_t stream_id,
                                   const device::DeviceContext *device_context);
   size_t GetIdleMemSize();
   size_t GetDeviceAvailableMemSize();
   size_t GetUsedMemSize();
-  size_t EmptyDeviceMemCache();
   size_t GetActualHorizon(size_t cur_idx);
   TensorInfoList GetCanOffloadTensorInfo(size_t first_offload_idx);
 
   size_t max_mem_;
+  size_t buffer_size_;
 
   size_t to_host_stream_;
   size_t to_device_stream_;

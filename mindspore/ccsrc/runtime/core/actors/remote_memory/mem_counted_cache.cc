@@ -67,7 +67,6 @@ TensorInfoList MemCountedCache::GetCanOffloadTensorInfo(size_t first_offload_idx
   return ret;
 }
 
-//
 KernelTensorPtrPairList MemCountedCache::Offload(size_t first_offloadable_idx, size_t need_size, size_t stream_id,
                                                  const device::DeviceContext *device_context) {
   KernelTensorPtrPairList ret;
@@ -110,7 +109,6 @@ KernelTensorPtrPairList MemCountedCache::Offload(size_t first_offloadable_idx, s
     std::make_shared<RemoteAction>(RemoteMemEventType::kRecordWaitPairEvent, nullptr, to_host_stream_, stream_id);
   (void)MemActionMgr::GetInstance().CreatRemoteEvents(RemoteActionPtrList{record_wait_after_action}, device_context);
 
-  (void)EmptyDeviceMemCache();
   return ret;
 }
 
@@ -160,7 +158,6 @@ size_t MemCountedCache::GetDeviceAvailableMemSize() {
   size_t total_mem = device_context->device_res_manager_->GetTotalMemStatistics();
   MS_LOG(ERROR) << "**********total_mem**********: " << total_mem;
   if (max_mem_ < total_mem) {
-    // MS_EXCEPTION(RuntimeError) << "Device memory not enough.";
     MS_LOG(WARNING) << "Device memory not enough.";
     return 0;
   }
@@ -180,77 +177,9 @@ size_t MemCountedCache::GetUsedMemSize() {
   return used_mem;
 }
 
-size_t MemCountedCache::EmptyDeviceMemCache() {
-  MS_LOG(ERROR) << "***************EmptyDeviceMemCache begin***************";
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  device::DeviceContextKey device_key = {device::DeviceType::kAscend, device_id};
-  device::DeviceContext *device_context =
-    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(device_key);
-  size_t empty_size = device_context->device_res_manager_->EmptyCache();
-  MS_LOG(ERROR) << "***************EmptyDeviceMemCache end***************";
-  return empty_size;
-}
-
-std::vector<size_t> MemCountedCache::GetOverHorizonDeviceSize(size_t idx, size_t horizon) {
-  std::vector<size_t> ret(horizon, 0);
-  if (device_cache_.empty()) {
-    return ret;
-  }
-  size_t cur_size = 0;
-  size_t cur_horizon = horizon;
-  for (auto it = device_cache_.rbegin(); it != device_cache_.rend(); ++it) {
-    while (cur_horizon > 0 && it->next_use_idx <= idx + cur_horizon) {
-      ret[cur_horizon - 1] = cur_size;
-      --cur_horizon;
-    }
-    if (cur_horizon == 0) {
-      break;
-    }
-    if (it->status != TensorStatus::kReady) {
-      continue;
-    }
-    cur_size += it->kernel_tensor->GetSize();
-  }
-
-  while (cur_horizon > 0) {
-    ret[cur_horizon - 1] = cur_size;
-    --cur_horizon;
-  }
-
-  return ret;
-}
-
-std::vector<size_t> MemCountedCache::GetInHorizonHostSize(size_t idx, size_t horizon) {
-  std::vector<size_t> ret(horizon, 0);
-  size_t cur_size = 0;
-  size_t cur_horizon = 1;
-  for (auto it = host_cache_.begin(); it != host_cache_.end(); ++it) {
-    while (cur_horizon <= horizon && it->next_use_idx > idx + cur_horizon) {
-      ret[cur_horizon - 1] = cur_size;
-      ++cur_horizon;
-    }
-    if (cur_horizon > horizon) {
-      break;
-    }
-    // Todo
-    if (it->status != TensorStatus::kReady) {
-      continue;
-    }
-    cur_size += it->kernel_tensor->GetSize();
-  }
-  while (cur_horizon <= horizon) {
-    ret[cur_horizon - 1] = cur_size;
-    ++cur_horizon;
-  }
-  return ret;
-}
-
 void MemCountedCache::CheckInputsAvailable(size_t idx,
                                            const std::vector<std::pair<KernelTensorPtr, size_t>> &kernel_tensors,
                                            const device::DeviceContext *device_context) {
-  // RemoteActionPtrList action_list;
   MS_LOG(ERROR) << "***************CheckInputsAvailable begin***************" << idx;
   MS_LOG(ERROR) << "***************print inputs begin***************";
   for (auto kk : kernel_tensors) {
@@ -274,7 +203,6 @@ void MemCountedCache::CheckInputsAvailable(size_t idx,
       return info.kernel_tensor.get() == kernel_tensor.get();
     });
     if (it != device_cache_.end()) {
-      // Todo simplify
       if (it->status == TensorStatus::kReady) {
         TensorInfo new_tensor_info(kernel_tensor, next_use_idx, false, TensorStatus::kReady);
         if (next_use_idx == SIZE_MAX) {
@@ -296,10 +224,9 @@ void MemCountedCache::CheckInputsAvailable(size_t idx,
         device_cache_.insert(new_tensor_info);
       }
     } else if (it_host != host_cache_.end()) {
-      //
       MS_EXCEPTION(RuntimeError) << "CopyToDevice Error: can't find kernel tensor in device_cache, memory not enough";
     } else {
-      // Todo insert to device
+      // insert to device
       TensorInfo new_info(kernel_tensor, next_use_idx, false, TensorStatus::kReady);
       if (next_use_idx == SIZE_MAX) {
         new_info.next_use_idx = idx;
@@ -332,11 +259,7 @@ KernelTensorPtrPairList MemCountedCache::CheckOutputsEnough(
     stream_id = kernel_tensor_info.first->stream_id();
   }
   MS_LOG(ERROR) << "**********total output size**************: " << total_output_size;
-  if (device_available_size >= total_output_size) {
-    return ret;
-  }
-  if (idle_size >= total_output_size) {
-    (void)EmptyDeviceMemCache();
+  if (device_available_size >= total_output_size || idle_size >= total_output_size) {
     return ret;
   }
 
@@ -381,8 +304,7 @@ KernelTensorPtrPairList MemCountedCache::LoadAllWithinHorizon(size_t current_idx
     if (it->next_use_idx > current_idx + horizon) {
       break;
     }
-    // Todo when idx == cur_idx  + 1 and tensor status not ready
-    // Todo judge if tensor status is ready
+    // Todo when idx == cur_idx  + 1 and tensor status not ready, insert wait event?
     if (it->status != TensorStatus::kReady) {
       continue;
     }
@@ -453,15 +375,11 @@ KernelTensorPtrPairList MemCountedCache::ProcessOutput(
 
   size_t device_available_size = GetDeviceAvailableMemSize();
   size_t idle_size = GetIdleMemSize();
-  if (device_available_size >= total_load_size) {
-    return LoadAllWithinHorizon(idx, horizon, stream_id, device_context);
-  }
-  if (idle_size >= total_load_size) {
-    (void)EmptyDeviceMemCache();
+  if (device_available_size >= total_load_size + buffer_size_ || idle_size >= total_load_size + buffer_size_) {
     return LoadAllWithinHorizon(idx, horizon, stream_id, device_context);
   }
 
-  KernelTensorPtrPairList ret = Offload(idx + horizon + 1, total_load_size, stream_id, device_context);
+  KernelTensorPtrPairList ret = Offload(idx + horizon + 1, total_load_size + buffer_size_, stream_id, device_context);
   auto load_pairs = LoadAllWithinHorizon(idx, horizon, stream_id, device_context);
   ret.insert(ret.end(), load_pairs.begin(), load_pairs.end());
   return ret;
