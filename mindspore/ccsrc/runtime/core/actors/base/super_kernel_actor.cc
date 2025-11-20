@@ -1967,8 +1967,9 @@ void SuperKernelActor::SetInputFreePositionForKernelActor(
         const auto &iter = graph_->inline_sub_graph_kernels().find(kernel_actor->kernel_);
         if (iter == graph_->inline_sub_graph_kernels().end()) {
           if (!common::AnfAlgo::CheckPrimitiveType(kernel_actor->kernel_, prim::kPrimConditionGather)) {
-            MS_LOG(EXCEPTION) << "Failed to get branch info for kernel:" << kernel_actor->kernel_->fullname_with_scope()
-                              << " input node:" << input_node->fullname_with_scope() << " in actor:" << GetAID();
+            MS_INTERNAL_EXCEPTION(RuntimeError)
+              << "Failed to get branch info for kernel:" << kernel_actor->kernel_->fullname_with_scope()
+              << " input node:" << input_node->fullname_with_scope() << " in actor:" << GetAID();
           }
           input_info.branch_name = GetBranchNameByIndex(kernel_actor, input_node, i);
           MS_LOG(INFO) << "Input branch name:" << input_info.branch_name << " for input index:" << i
