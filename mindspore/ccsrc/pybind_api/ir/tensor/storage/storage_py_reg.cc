@@ -362,7 +362,7 @@ PyObject *CreateStorageObj(const Storage &storage) {
 }
 
 PyObject *CreateStoragePyObj(const Storage &storage) {
-  PyTypeObject *type = StoragePyClass;
+  PyTypeObject *type = PyObjManager::Get().GetUntypedStorageClass();
   PyObject *obj = type->tp_alloc(type, 0);
   auto s = reinterpret_cast<StoragePy *>(obj);
   new (&s->cdata) Storage();
