@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+
 """
 Distributed implementation for Reduce operator.
 """
@@ -188,8 +189,8 @@ class ReduceExtDistributedOpBase(DistributedOp):
                 compressed = tuple(_compress(e) for e in elem)
                 if len(compressed) == 1:
                     return compressed[0]
-                if all(x == 'None' for x in compressed):
-                    return 'None'
+                if all(x == "None" for x in compressed):
+                    return "None"
                 return compressed
             return elem
 
@@ -219,3 +220,10 @@ class MeanExtDistributedOp(ReduceExtDistributedOpBase):
 
     def __init__(self, op_name="MeanExt"):
         super().__init__(op_name, partial_type=["avg"])
+
+
+class ReduceMaxDistributedOp(ReduceExtDistributedOpBase):
+    """Distributed implementation for ReduceMax operator."""
+
+    def __init__(self, op_name="ReduceMax"):
+        super().__init__(op_name, partial_type=["max"])
