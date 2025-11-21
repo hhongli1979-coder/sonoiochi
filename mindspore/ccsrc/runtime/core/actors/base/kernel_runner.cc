@@ -280,6 +280,7 @@ KernelRunner::KernelRunner(const std::string &name, const CNodePtr &kernel, cons
 
   enable_uce_ = UCEException::IsEnableUCE();
   enable_arf_ = UCEException::GetInstance().enable_arf();
+  enable_remote_mem_slide_ = common::GetCompileConfig("ENABLE_REMOTE_MEM_SLIDE") == "1";
 }
 
 void KernelRunner::Init() {
@@ -1257,7 +1258,7 @@ void KernelRunner::ExecuteLaunchKernelTask(OpContext<KernelTensor> *const contex
     return;
   }
 
-  if (common::GetEnv("MS_DEV_DISABLE_REMOTE_MEM_SLIDE") != "1") {
+  if (enable_remote_mem_slide_) {
     MemUseAnalyzer::GetInstance().LaunchTaskBefore(this, device_contexts_[0]);
   }
 
@@ -1321,7 +1322,7 @@ void KernelRunner::ExecuteLaunchKernelTask(OpContext<KernelTensor> *const contex
     }
   }
 
-  if (common::GetEnv("MS_DEV_DISABLE_REMOTE_MEM_SLIDE") != "1") {
+  if (enable_remote_mem_slide_) {
     MemUseAnalyzer::GetInstance().LaunchTaskAfter(this, device_contexts_[0]);
   }
 }
@@ -1333,7 +1334,7 @@ void KernelRunner::ExecuteLaunchKernelTaskHP(OpContext<KernelTensor> *const cont
     return;
   }
 
-  if (common::GetEnv("MS_DEV_DISABLE_REMOTE_MEM_SLIDE") != "1") {
+  if (enable_remote_mem_slide_) {
     MemUseAnalyzer::GetInstance().LaunchTaskBefore(this, device_contexts_[0]);
   }
 
@@ -1386,7 +1387,7 @@ void KernelRunner::ExecuteLaunchKernelTaskHP(OpContext<KernelTensor> *const cont
     }
   }
 
-  if (common::GetEnv("MS_DEV_DISABLE_REMOTE_MEM_SLIDE") != "1") {
+  if (enable_remote_mem_slide_) {
     MemUseAnalyzer::GetInstance().LaunchTaskAfter(this, device_contexts_[0]);
   }
 }

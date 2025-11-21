@@ -34,7 +34,10 @@ class MemActionMgr {
                                             const device::DeviceContext *device_context);
 
   void ClearMAMInstance() {
-    MS_LOG(ERROR) << "kernel_events_map.size(): " << kernel_events_map.size();
+    auto size = kernel_events_map.size();
+    if (size != 0) {
+      MS_LOG(WARNING) << "Some kernel tensors did not insert wait event: " << size;
+    }
     kernel_events_map.clear();
   }
 

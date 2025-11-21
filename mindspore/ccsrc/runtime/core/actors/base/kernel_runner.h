@@ -316,6 +316,8 @@ class KernelRunner {
   bool insert_input_event_{false};
   bool enable_uce_{false};
   bool enable_arf_{false};
+  // Remote mem enable flag
+  bool enable_remote_mem_slide_{false};
 
  protected:
   friend class GraphScheduler;

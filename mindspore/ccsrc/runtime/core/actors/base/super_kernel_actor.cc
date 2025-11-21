@@ -34,6 +34,7 @@
 #include "utils/log_adapter.h"
 #include "utils/ms_exception.h"
 #include "utils/trace_base.h"
+#include "utils/compile_config.h"
 #include "op_def/framework_ops.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
@@ -1361,7 +1362,7 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<KernelTensor> *const con
     GraphCaptureManager::GetInstance().SetInReplay(need_replay_graph);
 
     if (!need_capture_graph && !need_replay_graph) {
-      if (common::GetEnv("MS_DEV_DISABLE_REMOTE_MEM_SLIDE") != "1") {
+      if (common::GetCompileConfig("ENABLE_REMOTE_MEM_SLIDE") == "1") {
         MemUseAnalyzer::GetInstance().InitGraphInfo(this, device_contexts_[0]);
       }
       if (!LaunchAllKernels(context, is_high_perf_mode_ && IsHighPerfModeAtExec())) {
