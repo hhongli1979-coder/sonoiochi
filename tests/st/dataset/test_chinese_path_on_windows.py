@@ -13,7 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 """
-This is the test module for mindrecord
+This is the test module for mindrecord   xxxx
 """
 import os
 import platform
