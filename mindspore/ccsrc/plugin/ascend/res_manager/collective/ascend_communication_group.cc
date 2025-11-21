@@ -148,9 +148,10 @@ void AscendCommunicationGroup::InitHcclCommConfig(HcclCommConfig *config) {
   // or if this parameter is not configured, hcclDeterministic is configured based on the environment variable
   // 'HCCL_DETERMINISTIC'.
   std::string env_hccl_deterministic = common::GetEnv("HCCL_DETERMINISTIC");
-  config->hcclDeterministic = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DETERMINISTIC) == "ON"
-                                ? 1
-                                : (env_hccl_deterministic == "true" ? 1 : 0);
+  config->hcclDeterministic = env_hccl_deterministic == "true" ? 1 : 0;
+  //  config->hcclDeterministic = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DETERMINISTIC) == "ON"
+  //                                ? 1
+  //                                : (env_hccl_deterministic == "true" ? 1 : 0);
 }
 
 HcclCommConfig AscendCommunicationGroup::CreateHcclCommConfig() {
