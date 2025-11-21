@@ -28,7 +28,7 @@ namespace runtime {
 namespace {
 void PrintCache(std::set<TensorInfo> &cache) {
   for (const auto &cc : cache) {
-    MS_LOG(ERROR) << cc.kernel_tensor << " " << cc.status << " " << cc.next_use_idx;
+    MS_VLOG(VL_REMOTE_MEM_DEBUG) << cc.kernel_tensor << " " << cc.status << " " << cc.next_use_idx;
   }
 }
 }  // namespace
@@ -59,7 +59,7 @@ TensorInfoList MemCountedCache::GetCanOffloadTensorInfo(size_t first_offload_idx
     if (it->status != TensorStatus::kReady) {
       continue;
     }
-    if (std::count(cur_inputs_.begin(), cur_inputs_.end(), it->kernel_tensor) > 0) {
+    if (std::find(cur_inputs_.begin(), cur_inputs_.end(), it->kernel_tensor) != cur_inputs_.end()) {
       continue;
     }
     ret.emplace_back(*it);
@@ -83,14 +83,12 @@ KernelTensorPtrPairList MemCountedCache::Offload(size_t first_offloadable_idx, s
   for (auto it = can_offload_tensors.begin(); it != can_offload_tensors.end(); ++it) {
     auto action = std::make_shared<RemoteAction>(RemoteMemEventType::kDeviceToHost, it->kernel_tensor, to_host_stream_);
     auto offload_pairs = mem_action_mgr_->CreatRemoteEvents(RemoteActionPtrList{action}, device_context);
-
     if (offload_pairs.empty()) {
       continue;
     }
     if (offload_pairs.begin()->first == nullptr || offload_pairs.begin()->second == nullptr) {
       continue;
     }
-
     for (auto &pair : offload_pairs) {
       auto record_after_action = std::make_shared<RemoteAction>(RemoteMemEventType::kRecordWithMemoryEvent, pair.first,
                                                                 to_host_stream_, stream_id);
@@ -127,8 +125,8 @@ std::pair<size_t, size_t> MemCountedCache::GetAvailableMemSize() {
   if (total_used_mem > max_mem_) {
     MS_EXCEPTION(RuntimeError) << "Device memory not enough.";
   }
-  MS_LOG(ERROR) << "***************used_mem***************: " << total_used_mem;
-  MS_LOG(ERROR) << "***************available mem***************: " << max_mem_ - total_used_mem;
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "***************used_mem***************: " << total_used_mem;
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "***************available mem***************: " << max_mem_ - total_used_mem;
   std::pair<size_t, size_t> ret{max_mem_ - total_used_mem, max_mem_ - total_used_mem + idle_mem};
   return ret;
 }
@@ -143,10 +141,11 @@ size_t MemCountedCache::GetIdleMemSize() {
   size_t total_mem = device_context->device_res_manager_->GetTotalMemStatistics();
   size_t used_mem = device_context->device_res_manager_->GetTotalUsedMemStatistics();
   if (total_mem < used_mem) {
-    MS_EXCEPTION(RuntimeError) << "total mem < used mem, total mem: " << total_mem << " used mem: " << used_mem;
+    MS_EXCEPTION(RuntimeError) << "Memory not enough, total mem less than used mem, total mem: " << total_mem
+                               << ", used mem: " << used_mem;
   }
   size_t idle_mem = total_mem - used_mem;
-  MS_LOG(ERROR) << "**********idle_mem**********: " << idle_mem;
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "***************idle_mem***************: " << idle_mem;
 
   return idle_mem;
 }
@@ -159,9 +158,9 @@ size_t MemCountedCache::GetDeviceAvailableMemSize() {
   device::DeviceContext *device_context =
     device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(device_key);
   size_t total_mem = device_context->device_res_manager_->GetTotalMemStatistics();
-  MS_LOG(ERROR) << "**********total_mem**********: " << total_mem;
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "***************total_mem***************: " << total_mem;
   if (max_mem_ < total_mem) {
-    MS_LOG(WARNING) << "Device memory not enough.";
+    MS_VLOG(VL_REMOTE_MEM_WARNING) << "Device memory not enough.";
     return 0;
   }
 
@@ -183,18 +182,18 @@ size_t MemCountedCache::GetUsedMemSize() {
 void MemCountedCache::CheckInputsAvailable(size_t idx,
                                            const std::vector<std::pair<KernelTensorPtr, size_t>> &kernel_tensors,
                                            const device::DeviceContext *device_context) {
-  MS_LOG(ERROR) << "***************CheckInputsAvailable begin***************" << idx;
-  MS_LOG(ERROR) << "***************print inputs begin***************";
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "***************CheckInputsAvailable begin***************" << idx;
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "***************print inputs begin***************";
   for (auto kk : kernel_tensors) {
-    MS_LOG(ERROR) << kk.first;
+    MS_VLOG(VL_REMOTE_MEM_INFO) << kk.first;
   }
-  MS_LOG(ERROR) << "***************print inputs end***************";
-  MS_LOG(ERROR) << "***************Print device cache begin***************";
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "***************print inputs end***************";
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "***************Print device cache begin***************";
   PrintCache(device_cache_);
-  MS_LOG(ERROR) << "***************Print device cache end***************";
-  MS_LOG(ERROR) << "***************Print host cache begin***************";
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "***************Print device cache end***************";
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "***************Print host cache begin***************";
   PrintCache(host_cache_);
-  MS_LOG(ERROR) << "***************Print host cache end***************";
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "***************Print host cache end***************";
   for (const auto &kernel_tensor_info : kernel_tensors) {
     cur_inputs_.emplace_back(kernel_tensor_info.first);
     KernelTensorPtr kernel_tensor = kernel_tensor_info.first;
@@ -228,9 +227,9 @@ void MemCountedCache::CheckInputsAvailable(size_t idx,
         device_cache_.insert(new_tensor_info);
       }
     } else if (it_host != host_cache_.end()) {
-      MS_EXCEPTION(RuntimeError) << "CopyToDevice Error: can't find kernel tensor in device_cache, memory not enough";
+      MS_EXCEPTION(RuntimeError) << "CopyToDevice Error: can't find kernel tensor in device_cache, memory not enough.";
     } else {
-      // insert to device
+      // Insert target kernel tensor to device cache
       TensorInfo new_info(kernel_tensor, next_use_idx, false, TensorStatus::kReady);
       if (next_use_idx == SIZE_MAX) {
         new_info.next_use_idx = idx;
@@ -239,19 +238,19 @@ void MemCountedCache::CheckInputsAvailable(size_t idx,
       device_cache_.insert(new_info);
     }
   }
-  MS_LOG(ERROR) << "***************CheckInputsAvailable end***************";
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "***************CheckInputsAvailable end***************";
 }
 
 KernelTensorPtrPairList MemCountedCache::CheckOutputsEnough(
   size_t idx, const std::vector<std::pair<KernelTensorPtr, size_t>> &kernel_tensors,
   const device::DeviceContext *device_context) {
-  MS_LOG(ERROR) << "***************CheckOutputsEnough***************" << idx;
-  MS_LOG(ERROR) << "***************Print device cache begin***************";
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "***************CheckOutputsEnough***************" << idx;
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "***************Print device cache begin***************";
   PrintCache(device_cache_);
-  MS_LOG(ERROR) << "***************Print device cache end***************";
-  MS_LOG(ERROR) << "***************Print host cache begin***************";
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "***************Print device cache end***************";
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "***************Print host cache begin***************";
   PrintCache(host_cache_);
-  MS_LOG(ERROR) << "***************Print host cache end***************";
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "***************Print host cache end***************";
   size_t device_available_size = GetDeviceAvailableMemSize();
   size_t idle_size = GetIdleMemSize();
   size_t total_output_size = 0;
@@ -262,14 +261,14 @@ KernelTensorPtrPairList MemCountedCache::CheckOutputsEnough(
     total_output_size += cur_output_size;
     stream_id = kernel_tensor_info.first->stream_id();
   }
-  MS_LOG(ERROR) << "**********total output size**************: " << total_output_size;
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "***************total output size***************: " << total_output_size;
   if (device_available_size >= total_output_size || idle_size >= total_output_size) {
     return ret;
   }
 
   ret = Offload(idx + 1, total_output_size, stream_id, device_context);
 
-  MS_LOG(ERROR) << "***************CheckOutputsEnough end***************";
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "***************CheckOutputsEnough end***************";
   return ret;
 }
 
@@ -279,7 +278,7 @@ void MemCountedCache::CleanExpiredDeviceTensors(size_t current_idx) {
       break;
     }
     if ((it->next_use_idx == current_idx && it->need_free) || it->next_use_idx < current_idx) {
-      MS_LOG(ERROR) << "Clean expired data: " << it->kernel_tensor;
+      MS_VLOG(VL_REMOTE_MEM_DEBUG) << "Clean expired data: " << it->kernel_tensor;
       it = device_cache_.erase(it);
     } else {
       ++it;
@@ -301,7 +300,7 @@ void MemCountedCache::InsertNewTensorsToDevice(
 
 KernelTensorPtrPairList MemCountedCache::LoadAllWithinHorizon(size_t current_idx, size_t horizon, uint32_t stream_id,
                                                               const device::DeviceContext *device_context) {
-  MS_LOG(ERROR) << "***************LoadAllWithinHorizon begin***************";
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "***************LoadAllWithinHorizon begin***************";
   RemoteActionPtrList host_to_device_actions;
   std::unordered_map<KernelTensorPtr, size_t> tensor_to_idx;
   for (auto it = host_cache_.begin(); it != host_cache_.end(); ++it) {
@@ -338,32 +337,32 @@ KernelTensorPtrPairList MemCountedCache::LoadAllWithinHorizon(size_t current_idx
     }
     (void)mem_action_mgr_->CreatRemoteEvents(record_action_list, device_context);
   }
-  MS_LOG(ERROR) << "***************LoadAllWithinHorizon end***************";
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "***************LoadAllWithinHorizon end***************";
   return kernel_tensor_pair_list;
 }
 
 KernelTensorPtrPairList MemCountedCache::ProcessOutput(
   const device::DeviceContext *device_context, uint32_t stream_id, size_t idx,
   const std::vector<std::pair<KernelTensorPtr, size_t>> &kernel_tensors_info) {
-  MS_LOG(ERROR) << "***************ProcessOutput***************" << idx;
-  MS_LOG(ERROR) << "***************print output begin***************";
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "***************ProcessOutput***************" << idx;
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "***************print output begin***************";
   for (const auto &oo : kernel_tensors_info) {
-    MS_LOG(ERROR) << oo.first;
+    MS_VLOG(VL_REMOTE_MEM_INFO) << oo.first;
   }
-  MS_LOG(ERROR) << "***************print output end***************";
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "***************print output end***************";
   InsertNewTensorsToDevice(idx, kernel_tensors_info);
   CleanExpiredDeviceTensors(idx);
-  MS_LOG(ERROR) << "***************Print device cache begin***************";
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "***************Print device cache begin***************";
   PrintCache(device_cache_);
-  MS_LOG(ERROR) << "***************Print device cache end***************";
-  MS_LOG(ERROR) << "***************Print host cache begin***************";
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "***************Print device cache end***************";
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "***************Print host cache begin***************";
   PrintCache(host_cache_);
-  MS_LOG(ERROR) << "***************Print host cache end***************";
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "***************Print host cache end***************";
 
   // clear
   cur_inputs_.clear();
   size_t horizon = GetActualHorizon(idx);
-  MS_LOG(ERROR) << "Cur idx: " << idx << " , horizon: " << horizon;
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "Cur idx: " << idx << " , horizon: " << horizon;
 
   size_t total_load_size = 0;
   for (auto it = host_cache_.begin(); it != host_cache_.end(); ++it) {

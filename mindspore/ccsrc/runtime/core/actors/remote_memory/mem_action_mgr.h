@@ -33,10 +33,12 @@ class MemActionMgr {
   KernelTensorPtrPairList CreatRemoteEvents(const RemoteActionPtrList &remote_events,
                                             const device::DeviceContext *device_context);
 
+  bool IsKernelTensorCanBeMoved(const KernelTensorPtr &kernel_tensor);
+
   void ClearMAMInstance() {
     auto size = kernel_events_map.size();
     if (size != 0) {
-      MS_LOG(WARNING) << "Some kernel tensors did not insert wait event: " << size;
+      MS_VLOG(VL_REMOTE_MEM_WARNING) << "Some kernel tensors did not insert wait event: " << size;
     }
     kernel_events_map.clear();
   }
