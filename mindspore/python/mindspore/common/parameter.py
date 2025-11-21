@@ -620,7 +620,6 @@ class Parameter(Tensor_):
             x.init = tensor.init
             if hasattr(self, '_layout'):
                 x.local_to_global(self.layout)
-            x.local_to_global(self.layout)
         device = self._get_user_data("parameter_device")
         if device is not None:
             x._set_user_data("parameter_device", device)

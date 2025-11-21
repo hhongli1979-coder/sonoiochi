@@ -1385,6 +1385,10 @@ class Cell(Cell_):
 
     def _parallel_in_args(self, *args, **kwargs):
         """_parallel_in_args"""
+        # redistribution for inputs
+        # 1. layout -> (dev_matrix, tensor_map, tensor_slice_shape)
+        # 2. get transform operator list
+        # 3. convert op list to actual op and execute it
         processed_args = list(args)
         processed_kwargs = dict(kwargs)
 

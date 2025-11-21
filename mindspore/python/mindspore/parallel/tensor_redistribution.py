@@ -238,7 +238,7 @@ class TensorRedistribution:
             for transform_operator in transform_operator_list:
                 x = self._construct_op_operator[transform_operator[0]](x, *transform_operator[1])
             x = x.local_to_global(to_layout)
-            input_x.local_to_global(x_layout)
+            # input_x.local_to_global(x_layout)
             return x
 
         full_shape = x.shape
@@ -249,7 +249,7 @@ class TensorRedistribution:
             for transform_operator in transform_operator_list:
                 x = self._construct_op_operator[transform_operator[0]](x, *transform_operator[1])
             x = x.local_to_global(to_layout)
-            input_x.local_to_global(x_layout)
+            # input_x.local_to_global(x_layout)
             return x
 
         if self._apply_eazy_redistribute(from_layout, to_layout):
@@ -259,19 +259,26 @@ class TensorRedistribution:
         else:
             transform_operator_list = self._infer_transform_operator_list(from_layout, to_layout,
                                                                           full_shape, key_and_shape)
+            transform_operator_list = transform_operator_list[self.rank_id]
             for transform_operator in transform_operator_list:
                 x = self._construct_op_operator[transform_operator[0]](x, *transform_operator[1])
         x = x.local_to_global(to_layout)
-        input_x.local_to_global(x_layout)
+        # input_x.local_to_global(x_layout)
         return x
 
     def _infer_transform_operator_list(self, from_layout, to_layout, from_full_shape, key):
         """infer transform operator list"""
         from_layout_tuple, to_layout_tuple = \
             _construct_layout_tuple_for_transform_operator_list(from_layout, to_layout, from_full_shape)
-        self._transform_cache[key] = \
-            _tensor_transform.transform_tensor_sharding(from_layout_tuple, to_layout_tuple, self.rank_list,
-                                                        False, self.rank_id)
+
+        # self._transform_cache[key] = \
+        #     _tensor_transform.transform_tensor_sharding(from_layout_tuple, to_layout_tuple, self.rank_list,
+        #                                                 False, self.rank_id)
+        from mindspore.parallel._tensor import _get_resharding_operator_map, _get_pipeline_operator_map
+        from_layout_tuple = from_layout_tuple + (self.rank_list,)
+        to_layout_tuple = to_layout_tuple + (self.rank_list,)
+
+        self._transform_cache[key] = _get_resharding_operator_map(from_layout_tuple, to_layout_tuple, self.rank_id)
         return self._transform_cache[key]
 
     def _allreduce_along_dev_dim(self, x, op, layout, dev_dim):
