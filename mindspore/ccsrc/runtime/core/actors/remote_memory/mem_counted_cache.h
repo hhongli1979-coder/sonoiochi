@@ -31,6 +31,7 @@ namespace runtime {
 using namespace mindspore::kernel;
 
 enum class TensorStatus { kReady, kCopyingToDevice, kCopyingToHost };
+constexpr size_t kInitHorizon = 1;
 
 struct TensorInfo {
   KernelTensorPtr kernel_tensor;
@@ -61,13 +62,7 @@ using MemActionMgrPtr = std::shared_ptr<MemActionMgr>;
 class MemCountedCache {
  public:
   MemCountedCache() : mem_action_mgr_(std::make_shared<MemActionMgr>()) {
-    std::string horizon_str = common::GetEnv("MS_DEV_REMOTE_MEM_SLIDE_HORIZON");
-    if (!horizon_str.empty()) {
-      horizon_ = std::stoi(horizon_str);
-    } else {
-      horizon_ = 1;
-    }
-
+    horizon_ = kInitHorizon;
     float max_size = runtime::RuntimeConf::GetInstance()->mem_max_size();
     max_mem_ = FloatToSize(max_size * kGBToByte);
     buffer_size_ = 0.1 * max_mem_;
@@ -114,7 +109,6 @@ class MemCountedCache {
   void UpdateTensorStatus(const KernelTensorPtr &kernel_tensor, RemoteMemEventType event_type);
 
   void ClearMCCInstance() {
-    MS_VLOG(VL_REMOTE_MEM_INFO) << "Clear MCCInstance";
     device_cache_.clear();
     host_cache_.clear();
     cur_inputs_.clear();

@@ -64,7 +64,7 @@ void ConditionGatherRunner::ExecuteLaunchKernelTask(OpContext<KernelTensor> *con
   MS_EXCEPTION_IF_NULL(kernel_);
   MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_->fullname_with_scope();
 
-  if (common::GetEnv("MS_DEV_DISABLE_REMOTE_MEM_SLIDE") != "1") {
+  if (enable_remote_mem_slide_) {
     MemUseAnalyzer::GetInstance().LaunchTaskBefore(this, device_contexts_[0]);
   }
 
@@ -114,7 +114,7 @@ void ConditionGatherRunner::ExecuteLaunchKernelTask(OpContext<KernelTensor> *con
   }
   MS_LOG(DEBUG) << "End launch kernel: " << kernel_->fullname_with_scope();
 
-  if (common::GetEnv("MS_DEV_DISABLE_REMOTE_MEM_SLIDE") != "1") {
+  if (enable_remote_mem_slide_) {
     MemUseAnalyzer::GetInstance().LaunchTaskAfter(this, device_contexts_[0]);
   }
 }
