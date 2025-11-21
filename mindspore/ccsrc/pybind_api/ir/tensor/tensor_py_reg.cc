@@ -1400,10 +1400,10 @@ static PyMethodDef Tensor_methods[] = {
                                 Check whether a Tensor is in the shared memory.
 
                                 Note:
-                                    - For NPU tensor, True is always returned.
+                                    For NPU tensor, ``True`` is always returned.
 
                                 Returns:
-                                    Bool. If the tensor is in the shared memory, return True. Otherwise, return False.
+                                    Bool. If the tensor is in the shared memory, return ``True``. Otherwise, return ``False``.
 
                                 Examples:
                                     >>> import mindspore as ms
