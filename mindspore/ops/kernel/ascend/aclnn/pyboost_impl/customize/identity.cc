@@ -73,10 +73,11 @@ void IdentityCustomizeCallWithoutContigous(const std::shared_ptr<OpRunner> &op, 
       MS_LOG(EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#Initialize acl kernel op[Identity] failed.";
     }
     identity_kernel->RefreshAclConverter(input_kernel_tensors);
-    identity_kernel->SetDeviceInfo({x_tensor->format()}, {output_kernel_tensor->GetStringFormat()},
-                                   {x_tensor->data_type()}, {output_kernel_tensor->dtype_id()});
+    identity_kernel->SetDeviceInfo({kernel::GetFormatFromEnumToStr(x_tensor->format())},
+                                   {output_kernel_tensor->GetStringFormat()}, {x_tensor->data_type()},
+                                   {output_kernel_tensor->dtype_id()});
 
-    identity_kernel->PackageInput(kIndex0, x_tensor->format(), &input_shape);
+    identity_kernel->PackageInput(kIndex0, kernel::GetFormatFromEnumToStr(x_tensor->format()), &input_shape);
     identity_kernel->PackageOutput(kIndex0, output_shape);
 
     if (identity_kernel->Resize(input_kernel_tensors, output_kernel_tensors) != KRET_OK) {
@@ -140,10 +141,11 @@ void IdentityCustomizeCall(const std::shared_ptr<OpRunner> &op, const TensorPtr 
       MS_LOG(EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#Initialize acl kernel op[Identity] failed.";
     }
     identity_kernel->RefreshAclConverter(input_kernel_tensors);
-    identity_kernel->SetDeviceInfo({x_tensor->format()}, {output_kernel_tensor->GetStringFormat()},
-                                   {x_tensor->data_type()}, {output_kernel_tensor->dtype_id()});
+    identity_kernel->SetDeviceInfo({kernel::GetFormatFromEnumToStr(x_tensor->format())},
+                                   {output_kernel_tensor->GetStringFormat()}, {x_tensor->data_type()},
+                                   {output_kernel_tensor->dtype_id()});
 
-    identity_kernel->PackageInput(kIndex0, x_tensor->format(), &input_shape);
+    identity_kernel->PackageInput(kIndex0, kernel::GetFormatFromEnumToStr(x_tensor->format()), &input_shape);
     identity_kernel->PackageOutput(kIndex0, output_shape);
 
     if (identity_kernel->Resize(input_kernel_tensors, output_kernel_tensors) != KRET_OK) {

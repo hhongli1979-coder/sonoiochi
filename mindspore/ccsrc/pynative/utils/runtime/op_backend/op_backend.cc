@@ -395,6 +395,7 @@ tensor::TensorPtr PostRunOp::CreateOutputTensor(const AnfNodePtr &output_node, s
   // Put device tensor into host tensor.
   tensor->set_device_address(device_tensor);
   tensor->set_sync_status(kNeedSyncDeviceToHost);
+  tensor->set_format(kernel_tensor->format());
   return tensor;
 }
 

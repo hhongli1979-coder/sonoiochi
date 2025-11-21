@@ -71,6 +71,7 @@ Tensor::Tensor(const Tensor &tensor)
       pin_mem_register_(tensor.pin_mem_register_),
       sync_status_(tensor.sync_status_),
       compression_type_(tensor.compression_type_),
+      format_(tensor.format_),
       need_pipeline_sync_(tensor.need_pipeline_sync_),
       init_flag_(tensor.init_flag_),
       cache_enable_(tensor.cache_enable_),
@@ -263,8 +264,7 @@ TypeId Tensor::set_data_type(TypeId data_type) {
     }
     auto new_dtype_address = MakeDeviceAddress(data_type, shape_, true);
     MS_EXCEPTION_IF_NULL(new_dtype_address);
-    DeviceAddressExtPtr src_ext =
-      std::make_shared<DeviceAddressExt>(kernel::GetFormatFromStrToEnum(this->format()), this->data_type(), shape_);
+    DeviceAddressExtPtr src_ext = std::make_shared<DeviceAddressExt>(format(), this->data_type(), shape_);
     DeviceAddressExtPtr dst_ext = std::make_shared<DeviceAddressExt>(Format::DEFAULT_FORMAT, data_type, shape_);
     if (!SyncCopy(new_dtype_address, device_sync_, device_sync_->stream_id(), src_ext, dst_ext)) {
       MS_LOG(EXCEPTION) << "Sync copy failed";
@@ -456,7 +456,7 @@ TensorPtr Tensor::cpu() const {
   }
   auto dst = MakeDeviceAddress(data_type_, shape_, true);
   MS_EXCEPTION_IF_NULL(dst);
-  DeviceAddressExtPtr src_ext = std::make_shared<DeviceAddressExt>(kernel::GetFormatFromStrToEnum(this->format()), data_type_, shape_);
+  DeviceAddressExtPtr src_ext = std::make_shared<DeviceAddressExt>(format(), data_type_, shape_);
   DeviceAddressExtPtr dst_ext = std::make_shared<DeviceAddressExt>(Format::DEFAULT_FORMAT, data_type_, shape_);
   if (!SyncCopy(dst, device_address, CurrentStream::id(), src_ext, dst_ext)) {
     MS_LOG(EXCEPTION) << "SyncCopy failed for " << ToString();
@@ -562,19 +562,9 @@ void Tensor::UnPinMemory() {
 
 const ShapeVector &Tensor::shape_c() const { return shape(); }
 
-std::string Tensor::format() const {
-  if (device_sync_ == nullptr) {
-    MS_LOG(EXCEPTION) << "Cannot access format of uninitialized tensor";
-  }
-  return device_sync_->format();
-}
+Format Tensor::format() const { return format_; }
 
-void Tensor::set_format(const std::string &format) {
-  if (device_sync_ == nullptr) {
-    MS_LOG(EXCEPTION) << "Cannot set format for uninitialized tensor";
-  }
-  device_sync_->set_format(format);
-}
+void Tensor::set_format(Format format) { format_ = format; }
 
 ssize_t Tensor::DataItemSize() const {
   if (device_sync_ != nullptr && device_sync_->has_data()) {
@@ -813,8 +803,7 @@ std::string ShapeToString(const ShapeVector &shape) {
 }  // namespace tensor
 namespace {
 DeviceAddressExtPtr MakeDeviceAddressExt(const tensor::TensorPtr &tensor) {
-  return std::make_shared<DeviceAddressExt>(kernel::GetFormatFromStrToEnum(tensor->format()), tensor->data_type(),
-                                            tensor->shape());
+  return std::make_shared<DeviceAddressExt>(tensor->format(), tensor->data_type(), tensor->shape());
 }
 }  // namespace
 

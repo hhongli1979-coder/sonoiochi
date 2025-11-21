@@ -78,7 +78,7 @@ void UpdateInputTensorFromDevice(const std::vector<AnfNodePtr> &input_nodes,
     if (tensor_address != nullptr) {
       auto node_kernel_tensor = AnfAlgo::GetOutputKernelTensor(input_node, 0);
       if (tensor_address->GetDeviceType() != device_context->GetDeviceType() ||
-          tensor->format() != node_kernel_tensor->GetStringFormat()) {
+          tensor->format() != node_kernel_tensor->format()) {
         runtime::Pipeline::Get().WaitForward();
         // malloc memory in a contiguous block.
         node_address->set_from_persistent_mem(tensor->is_parameter());

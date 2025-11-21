@@ -231,7 +231,7 @@ DeviceAddressPtr PyBoostUtils::MakeContiguousDeviceAddress(const tensor::TensorP
   auto stream_id = device_context->device_res_manager_->GetCurrentStreamId();
   auto address_size = GetTypeByte(TypeIdToType(input_tensor->data_type())) * SizeOf(storage_info->shape);
   auto new_device_address = device_context->device_res_manager_->CreateDeviceAddress(
-    nullptr, address_size, storage_info->shape, DEFAULT_FORMAT, old_device_address->type_id(),
+    nullptr, address_size, storage_info->shape, DEFAULT_FORMAT, input_tensor->data_type(),
     device::GetDeviceNameByType(device_context->device_context_key().device_type_), stream_id);
 
   auto output_tensor =
@@ -466,7 +466,7 @@ void PyBoostUtils::GetKernelTensor(const DeviceContext *device_context, size_t s
   auto value = tmp_abs->GetValue();
   auto kernel_tensor = std::make_shared<KernelTensor>(shape, type, value);
   kernel_tensor->set_device_address(device_address);
-  kernel_tensor->SetStringFormat(tensor->format());
+  kernel_tensor->set_format(tensor->format());
   kernel_tensor->SetShapeVector(tensor->shape());
   MS_LOG(DEBUG) << "Create input " << tmp_abs->ToString() << " device address for " << index
                 << "th input, Shape: " << shape->ToString() << ", Type: " << type->ToString()

@@ -62,7 +62,7 @@ void InternalKernelInfo::UpdateArgImmutableInfo(internal::ArgImmutableInfo *argi
     arginfo->SetFormat(internal::TensorFormat::kFormatND);
     return;
   }
-  arginfo->SetFormat(TransInternalFormat(GetFormatFromStrToEnum(tensor->format())));
+  arginfo->SetFormat(TransInternalFormat(tensor->format()));
 }
 
 void InternalKernelInfo::UpdateArgImmutableInfo(std::vector<internal::ArgImmutableInfo> *arginfos,
