@@ -253,6 +253,9 @@ class Parameter(Tensor_):
         init_data_flag = bool(isinstance(default_input, Tensor) and default_input.has_init)
         rc = sys.getrefcount(default_input)
         init_param = getattr(cls, "init_param", True)
+        init_device = kwargs.get("device", None)
+        if init_device is not None:
+            default_input.init_device = init_device
         input_class, *class_init_args = Parameter._get_parameter_new_args(default_input, rc, init_param)
         new_type = Parameter._get_base_class(input_class)
         obj = input_class.__new__(new_type) # pylint: disable=too-many-function-args
@@ -611,19 +614,21 @@ class Parameter(Tensor_):
         x.requires_aggr = self.requires_aggr
         if self.cache_shape:
             x.cache_shape = self.cache_shape
+        device = self._get_user_data("parameter_device")
+        if device is not None:
+            x._set_user_data("parameter_device", device)
         if init != 'same':
             # Use local shape if 'self' has layout
             shape = self.local_shape
             dtype = self.dtype
             tensor = initializer(init, shape=shape, dtype=dtype)
+            if device is not None:
+                tensor.init_device = device
             x.set_data(tensor)
             x.init = tensor.init
             if hasattr(self, '_layout'):
                 x.local_to_global(self.layout)
             x.local_to_global(self.layout)
-        device = self._get_user_data("parameter_device")
-        if device is not None:
-            x._set_user_data("parameter_device", device)
         return x
 
     @property
