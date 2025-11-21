@@ -467,6 +467,7 @@ void PyBoostUtils::GetKernelTensor(const DeviceContext *device_context, size_t s
   auto kernel_tensor = std::make_shared<KernelTensor>(shape, type, value);
   kernel_tensor->set_device_address(device_address);
   kernel_tensor->set_format(tensor->format());
+  kernel_tensor->set_dtype_id(tensor->data_type());
   kernel_tensor->SetShapeVector(tensor->shape());
   MS_LOG(DEBUG) << "Create input " << tmp_abs->ToString() << " device address for " << index
                 << "th input, Shape: " << shape->ToString() << ", Type: " << type->ToString()
