@@ -33,6 +33,8 @@ class MemActionMgr {
   KernelTensorPtrPairList CreatRemoteEvents(const RemoteActionPtrList &remote_events,
                                             const device::DeviceContext *device_context);
 
+  bool IsKernelTensorCanBeMoved(const KernelTensorPtr &kernel_tensor);
+
   void ClearMAMInstance() {
     MS_LOG(ERROR) << "kernel_events_map.size(): " << kernel_events_map.size();
     kernel_events_map.clear();

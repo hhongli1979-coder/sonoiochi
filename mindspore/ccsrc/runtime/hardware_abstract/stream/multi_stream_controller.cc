@@ -306,8 +306,7 @@ DeviceEventPtr MultiStreamController::DispatchRecordEvent(uint32_t stream_id) {
 
 bool MultiStreamController::DispatchWaitEvent(uint32_t stream_id, const DeviceEventPtr &event) {
   LockGuard lock(lock_);
-  event->WaitEvent(stream_id);
-  return true;
+  return event->WaitEvent(stream_id);
 }
 
 bool MultiStreamController::SyncStream(size_t stream_id) {

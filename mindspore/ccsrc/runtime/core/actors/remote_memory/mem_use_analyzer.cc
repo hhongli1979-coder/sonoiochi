@@ -44,8 +44,8 @@ std::vector<std::pair<KernelTensorPtr, size_t>> MemUseAnalyzer::GetDeviceKernelT
     min_invalid_idx =
       cur_switch_info->is_true_branch ? cur_switch_info->start_false_idx : cur_switch_info->start_true_idx;
     max_invalid_idx = cur_switch_info->is_true_branch ? cur_switch_info->end_false_idx : cur_switch_info->end_true_idx;
-    MS_LOG(ERROR) << "Switch idx: " << idx << " , min_invalid_idx: " << min_invalid_idx
-                  << " ,  max_invalid_idx: " << max_invalid_idx;
+    MS_VLOG(VL_REMOTE_MEM_INFO) << "Switch idx: " << idx << " , min_invalid_idx: " << min_invalid_idx
+                                << " ,  max_invalid_idx: " << max_invalid_idx;
   }
   for (const auto &kernel_tensor : kernel_tensors) {
     if (kernel_tensor == nullptr) {
@@ -66,21 +66,21 @@ std::vector<std::pair<KernelTensorPtr, size_t>> MemUseAnalyzer::GetDeviceKernelT
     auto &user_lists = iter->second;
     auto new_kernel_tensor = FindDeviceKernelTensor(kernel_tensor);
     if (user_lists.empty()) {
-      MS_LOG(ERROR) << "Kernel tensor info: " << new_kernel_tensor << " , has no next user";
+      MS_VLOG(VL_REMOTE_MEM_INFO) << "Kernel tensor info: " << new_kernel_tensor << ", has no next user";
       kernel_users_info.emplace_back(new_kernel_tensor, SIZE_MAX);
       continue;
     }
     auto next_user_idx = user_lists.front();
     while (next_user_idx <= idx || (next_user_idx <= max_invalid_idx && next_user_idx >= min_invalid_idx)) {
       if (next_user_idx <= max_invalid_idx && next_user_idx >= min_invalid_idx) {
-        MS_LOG(ERROR) << "Skip idx: " << next_user_idx << " , max_invalid_idx: " << max_invalid_idx
-                      << " , min_invalid_idx: " << min_invalid_idx;
+        MS_VLOG(VL_REMOTE_MEM_INFO) << "Skip idx: " << next_user_idx << ", max_invalid_idx: " << max_invalid_idx
+                                    << ", min_invalid_idx: " << min_invalid_idx;
       }
       user_lists.pop();
       next_user_idx = user_lists.empty() ? SIZE_MAX : user_lists.front();
     }
 
-    MS_LOG(ERROR) << "Kernel tensor info: " << new_kernel_tensor << " , next user idx: " << next_user_idx;
+    MS_VLOG(VL_REMOTE_MEM_INFO) << "Kernel tensor info: " << new_kernel_tensor << ", next user idx: " << next_user_idx;
     kernel_users_info.emplace_back(new_kernel_tensor, next_user_idx);
     if (need_pop_user && !user_lists.empty()) {
       user_lists.pop();
@@ -116,12 +116,12 @@ void MemUseAnalyzer::UpdateCopyKernelTensors(const KernelTensorPtrPairList &kern
       // ==> erase copyed_tensors_original_map_[Host_Y1]
       auto iter = copyed_tensors_original_map_.find(src_kernel_tensor);
       if (iter == copyed_tensors_original_map_.end()) {
-        MS_LOG(EXCEPTION) << "Invailded copy data pair, src: " << src_kernel_tensor << " , dst: " << dst_kernel_tensor;
+        MS_LOG(EXCEPTION) << "Invailded copy data pair, src: " << src_kernel_tensor << ", dst: " << dst_kernel_tensor;
       }
       auto original_kernel_tensor = iter->second;
       auto original_iter = original_tensors_copyed_map_.find(original_kernel_tensor);
       if (original_iter == original_tensors_copyed_map_.end()) {
-        MS_LOG(EXCEPTION) << "Invailded copy data pair, src: " << src_kernel_tensor << " , dst: " << dst_kernel_tensor;
+        MS_LOG(EXCEPTION) << "Invailded copy data pair, src: " << src_kernel_tensor << ", dst: " << dst_kernel_tensor;
       }
       original_iter->second = dst_kernel_tensor;
       copyed_tensors_original_map_[dst_kernel_tensor] = original_kernel_tensor;
@@ -138,10 +138,20 @@ void MemUseAnalyzer::RefreshInputKernelTensors(KernelRunner *kernel_actor) {
     if (new_kernel_tensor == kernel_tensor) {
       continue;
     }
-    MS_LOG(ERROR) << "Refresh input kernel tensor: " << kernel_tensor->ToString()
-                  << " , new kernel tensor: " << new_kernel_tensor->ToString();
+    MS_VLOG(VL_REMOTE_MEM_INFO) << "Refresh input kernel tensor: " << kernel_tensor->ToString()
+                                << ", new kernel tensor: " << new_kernel_tensor->ToString();
     kernel_tensor->device_address()->SetDevicePtr(new_kernel_tensor->device_address()->GetDevicePtr());
   }
+}
+
+void MemUseAnalyzer::ProcessGraphOutputLaunch(const device::DeviceContext *device_context, size_t stream_id) {
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "Start processing graph output node.";
+  auto current_output_kernel_tensors_info = GetDeviceKernelTensorsInfo(max_idx_, output_kernel_tensors_, true);
+  mem_counted_cache_->CheckInputsAvailable(max_idx_, current_output_kernel_tensors_info, device_context);
+  (void)mem_counted_cache_->ProcessOutput(device_context, stream_id, max_idx_, {});
+  super_kernel_actor_->UpdateOutputKernelTensors(current_output_kernel_tensors_info, output_kernel_tensors_);
+  ClearGraphInfo(device_context);
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "Finish processing graph output node.";
 }
 
 void MemUseAnalyzer::MarkGraphIndex(const std::vector<KernelRunnerPtr> &kernel_actors) {
@@ -152,7 +162,7 @@ void MemUseAnalyzer::MarkGraphIndex(const std::vector<KernelRunnerPtr> &kernel_a
   for (size_t i = 0; i < kernel_actors.size(); ++i) {
     const auto &kernel_actor = kernel_actors[i];
     auto &cnode = kernel_actor->kernel();
-    MS_LOG(ERROR) << "Idx: " << i << " , cnode: " << cnode->DebugString();
+    MS_VLOG(VL_REMOTE_MEM_DEBUG) << "Current idx: " << i << ", cnode: " << cnode->DebugString();
     // Not in control flow node
     if (switch_index.empty()) {
       if (!IsPrimitiveCNode(cnode, prim::kPrimConditionSwitch)) {
@@ -193,8 +203,8 @@ void MemUseAnalyzer::MarkGraphIndex(const std::vector<KernelRunnerPtr> &kernel_a
       switch_kernel_actors.insert(switch_kernel_actors.end(), false_branch_kernels.end() - false_branch_size,
                                   false_branch_kernels.end());
       false_branch_kernels.resize(false_branch_kernels.size() - false_branch_size);
-      MS_LOG(ERROR) << "Switch scope: " << cur_condition_switch_kernel << " , true_branch: " << true_branch_size
-                    << " , false: " << false_branch_size;
+      MS_VLOG(VL_REMOTE_MEM_INFO) << "Switch scope: " << cur_condition_switch_kernel
+                                  << ", true_branch: " << true_branch_size << ", false: " << false_branch_size;
       switch_kernel_actors.emplace_back(kernel_actor);
       switch_index.pop_back();
 
@@ -250,13 +260,13 @@ void MemUseAnalyzer::InitGraphInfo(SuperKernelActor *super_actor, const device::
     auto kernel_actor_ptr = kernel_actor.get();
     kernel_actor_idx_map_[kernel_actor_ptr] = i;
     auto &cnode = kernel_actor->kernel();
-    MS_LOG(ERROR) << "Process kernel, idx: " << i << " , " << cnode->DebugString();
+    MS_VLOG(VL_REMOTE_MEM_INFO) << "Process kernel, idx: " << i << ", " << cnode->DebugString();
     if (IsPrimitiveCNode(cnode, prim::kPrimConditionSwitch)) {
       auto &cur_switch_info = switch_info_map_[kernel_actor_ptr];
       cur_switch_info->cur_idx = i;
       cur_switch_info->RefreshNodeIdx();
       conditionswitch_idxs.push(i);
-      MS_LOG(ERROR) << "Cur_switch: " << cur_switch_info->ToString();
+      MS_VLOG(VL_REMOTE_MEM_INFO) << "Cur_switch: " << cur_switch_info->ToString();
     }
     // Process input kernel tensors, add user idx
     for (const auto &real_input : kernel_actor->input_kernel_tensors()) {
@@ -265,7 +275,7 @@ void MemUseAnalyzer::InitGraphInfo(SuperKernelActor *super_actor, const device::
       }
       auto iter = kernel_tensor_info_.find(real_input);
       if (iter == kernel_tensor_info_.end()) {
-        MS_LOG(ERROR) << "Invalid input: " << real_input->ToString();
+        MS_VLOG(VL_REMOTE_MEM_INFO) << "Param or const input: " << real_input->ToString();
         continue;
       }
       if (iter->second.empty() || iter->second.back() != i) {
@@ -282,19 +292,20 @@ void MemUseAnalyzer::InitGraphInfo(SuperKernelActor *super_actor, const device::
   // Init copy stream and max mem size
   const auto &kernel_graph = super_kernel_actor_->graph();
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  MS_LOG(ERROR) << "GetDeviceType: " << device_context->GetDeviceType();
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "GetDeviceType: " << device_context->GetDeviceType();
   copy_in_stream_id_ = kernel_graph->GetRemoteCopyInStreamId();
   copy_out_stream_id_ = kernel_graph->GetRemoteCopyOutStreamId();
   mem_counted_cache_->SetCopyStreamId(copy_out_stream_id_, copy_in_stream_id_);
   mem_counted_cache_->SetConditionSwitchIdxs(conditionswitch_idxs);
   old_horizon_ = mem_counted_cache_->GetHorizon();
-  MS_LOG(ERROR) << "Finish init graph info: " << kernel_actors.size()
-                << " , copy out stream id: " << copy_out_stream_id_ << " , copy in stream id: " << copy_in_stream_id_;
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "Finish init graph info: " << kernel_actors.size()
+                              << ", copy out stream id: " << copy_out_stream_id_
+                              << ", copy in stream id: " << copy_in_stream_id_;
 
   // Process output kernel tensor
   max_idx_ = kernel_actors.size();
   const auto &graph_output = super_actor->graph()->output();
-  MS_LOG(ERROR) << "Output: " << graph_output->DebugString();
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "Output graph node: " << graph_output->DebugString();
   const auto &output_with_indexs = common::AnfAlgo::GetAllOutputWithIndex(graph_output);
   for (const auto &origin_output_with_index : output_with_indexs) {
     const auto &output_with_index = common::AnfAlgo::FetchRealNodeSkipMonadControl(origin_output_with_index);
@@ -305,10 +316,10 @@ void MemUseAnalyzer::InitGraphInfo(SuperKernelActor *super_actor, const device::
     }
     auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(output_node, output_with_index.second, false);
     MS_EXCEPTION_IF_NULL(kernel_tensor);
-    MS_LOG(ERROR) << "Output kernel tensor: " << kernel_tensor->ToString();
+    MS_VLOG(VL_REMOTE_MEM_INFO) << "Output kernel tensor: " << kernel_tensor->ToString();
     auto iter = kernel_tensor_info_.find(kernel_tensor);
     if (iter == kernel_tensor_info_.end()) {
-      MS_LOG(ERROR) << "Invalid output: " << kernel_tensor->ToString();
+      MS_VLOG(VL_REMOTE_MEM_INFO) << "Invalid output: " << kernel_tensor->ToString();
       (void)output_kernel_tensors_.emplace_back(nullptr);
     } else {
       iter->second.emplace(max_idx_);
@@ -321,8 +332,8 @@ void MemUseAnalyzer::LaunchTaskBefore(KernelRunner *kernel_actor, const device::
                                       bool need_check_output_mem) {
   MS_EXCEPTION_IF_NULL(kernel_actor);
   const auto &cnode = kernel_actor->kernel();
-  MS_LOG(ERROR) << "Start launch task before: " << cnode->DebugString();
   auto idx = kernel_actor_idx_map_[kernel_actor];
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "Start launch task before, idx: " << idx << ", cnode: " << cnode->DebugString();
   const auto &kernel_user_info = GetKernelTensorUserInfo(idx, kernel_actor);
   if (!kernel_user_info.empty()) {
     mem_counted_cache_->CheckInputsAvailable(idx, kernel_user_info, device_context);
@@ -335,20 +346,20 @@ void MemUseAnalyzer::LaunchTaskBefore(KernelRunner *kernel_actor, const device::
     UpdateCopyKernelTensors(kernel_tensors_pair);
   }
   RefreshInputKernelTensors(kernel_actor);
-  MS_LOG(ERROR) << "Finish launch task before: " << cnode->DebugString();
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "Finish launch task before, idx: " << idx << ", cnode: " << cnode->DebugString();
 }
 
 void MemUseAnalyzer::LaunchTaskAfter(KernelRunner *kernel_actor, const device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(kernel_actor);
   const auto &cnode = kernel_actor->kernel();
-  MS_LOG(ERROR) << "Start launch task after: " << cnode->DebugString();
   auto stream_id = kernel_actor->get_stream();
   auto idx = kernel_actor_idx_map_[kernel_actor];
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "Start launch task after, idx: " << idx << ", cnode: " << cnode->DebugString();
 
   if (IsPrimitiveCNode(cnode, prim::kPrimConditionSwitch)) {
     auto &cur_switch_info = switch_info_map_[kernel_actor];
     bool is_true_branch = *kernel_actors_[cur_switch_info->start_true_idx]->GetEnablePtr();
-    MS_LOG(ERROR) << "Kernel cnode: " << cnode->DebugString() << " , " << is_true_branch;
+    MS_VLOG(VL_REMOTE_MEM_INFO) << "Kernel cnode: " << cnode->DebugString() << " , " << is_true_branch;
     latest_switch_infos_.emplace_back(cur_switch_info);
     cur_switch_info->is_true_branch = is_true_branch;
   } else if (IsPrimitiveCNode(cnode, prim::kPrimConditionGather)) {
@@ -362,8 +373,8 @@ void MemUseAnalyzer::LaunchTaskAfter(KernelRunner *kernel_actor, const device::D
       std::max(latest_switch_info->start_true_idx, latest_switch_info->end_true_idx - old_horizon_ + 1);
     if (idx == horizon_refresh_idx) {
       mem_counted_cache_->SetHorizon(old_horizon_ + latest_switch_info->false_branch_node_nums);
-      MS_LOG(ERROR) << "Refresh idx: " << horizon_refresh_idx
-                    << " , new: " << old_horizon_ + latest_switch_info->false_branch_node_nums;
+      MS_VLOG(VL_REMOTE_MEM_INFO) << "Refresh idx: " << horizon_refresh_idx
+                                  << " , new: " << old_horizon_ + latest_switch_info->false_branch_node_nums;
     }
   }
 
@@ -371,21 +382,15 @@ void MemUseAnalyzer::LaunchTaskAfter(KernelRunner *kernel_actor, const device::D
   const auto &kernel_tensors_pair =
     mem_counted_cache_->ProcessOutput(device_context, stream_id, idx, kernel_users_info);
   UpdateCopyKernelTensors(kernel_tensors_pair);
-  MS_LOG(ERROR) << "Finish launch task after: " << cnode->DebugString();
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "Finsh launch task after, idx: " << idx << ", cnode: " << cnode->DebugString();
   // Last launched node, start processing output node, make all output kernel_tensor moved back in device
   if (idx == max_idx_ - 1) {
-    MS_LOG(ERROR) << "Start processing graph output node.";
-    auto current_output_kernel_tensors_info = GetDeviceKernelTensorsInfo(max_idx_, output_kernel_tensors_, true);
-    mem_counted_cache_->CheckInputsAvailable(max_idx_, current_output_kernel_tensors_info, device_context);
-    (void)mem_counted_cache_->ProcessOutput(device_context, stream_id, max_idx_, {});
-    super_kernel_actor_->UpdateOutputKernelTensors(current_output_kernel_tensors_info, output_kernel_tensors_);
-    ClearGraphInfo(device_context);
-    MS_LOG(ERROR) << "Finish processing graph output node.";
+    ProcessGraphOutputLaunch(device_context, stream_id);
   }
 }
 
 void MemUseAnalyzer::ClearGraphInfo(const device::DeviceContext *device_context) {
-  MS_LOG(ERROR) << "Clear graph info";
+  MS_VLOG(VL_REMOTE_MEM_INFO) << "Clear graph info";
   kernel_tensor_info_.clear();
   for (auto [k, v] : original_tensors_copyed_map_) {
     if (k->device_address()->GetDevicePtr() == nullptr) {

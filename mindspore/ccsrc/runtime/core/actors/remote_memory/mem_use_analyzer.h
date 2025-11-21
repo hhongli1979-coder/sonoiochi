@@ -65,6 +65,7 @@ class MemUseAnalyzer {
   void UpdateCopyKernelTensors(const KernelTensorPtrPairList &kernel_tensors_pair);
   void RefreshInputKernelTensors(KernelRunner *kernel_actor);
   KernelTensorPtr FindDeviceKernelTensor(const KernelTensorPtr &kernel_tensor);
+  void ProcessGraphOutputLaunch(const device::DeviceContext *device_context, size_t stream_id);
 
   MemCountedCachePtr mem_counted_cache_{nullptr};
 

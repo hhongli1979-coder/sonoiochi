@@ -114,7 +114,7 @@ class MemCountedCache {
   void UpdateTensorStatus(const KernelTensorPtr &kernel_tensor, RemoteMemEventType event_type);
 
   void ClearMCCInstance() {
-    MS_LOG(ERROR) << "Clear MCCInstance";
+    MS_VLOG(VL_REMOTE_MEM_INFO) << "Clear MCCInstance";
     device_cache_.clear();
     host_cache_.clear();
     cur_inputs_.clear();
