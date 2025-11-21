@@ -17,7 +17,7 @@ import numpy as np
 
 import mindspore as ms
 import mindspore.communication.management as D
-from mindspore import nn, Tensor
+from mindspore import nn, Tensor, ops
 from mindspore.parallel import Layout
 from tests.st.auto_parallel.python_shard.utils import global_to_local, local_to_global
 
@@ -56,6 +56,23 @@ class MeanExtNet(nn.Cell):
 
     def construct(self, x, dim=None, keepdim=False, dtype=None):
         out = self.sum_ext(input=x, dim=dim, keepdim=keepdim, dtype=dtype)
+        out = self.relu(out)
+        out = out + 1
+        return out
+
+
+class ReduceMaxNet(nn.Cell):
+    """ReduceMax composed of ReduceMax and ReLUs"""
+
+    def __init__(self, relu_strategy=None, keep_dims=False):
+        super().__init__()
+        self.reduce_max = ops.ReduceMax(keep_dims=keep_dims)
+        self.relu = ms.nn.ReLU()
+        if relu_strategy is not None:
+            self.relu.shard(in_strategy=relu_strategy)
+
+    def construct(self, x, axis=()):
+        out = self.reduce_max(x, axis)
         out = self.relu(out)
         out = out + 1
         return out
@@ -114,6 +131,33 @@ def test_mean_ext_partial_model_parallel_2():
 
     parallel_net = MeanExtNet(relu_strategy=(layout("mp",),))
     parallel_output = parallel_net(x_local, dim=[0, 1], keepdim=False)
+
+    # Validate
+    parallel_output = local_to_global(parallel_output)
+    assert np.allclose(standalone_output.asnumpy(), parallel_output.asnumpy(), 1e-3, 1e-3)
+
+
+def test_reduce_max_partial_model_parallel_3():
+    '''
+    Feature: ReduceMax in python shard.
+    Description: Test ReduceMax model parallel in python shard.
+    Expectation: Run success.
+    '''
+    ms.set_seed(1)
+    d, m, k = 16, 256, 128
+    x = Tensor(np.random.randn(d, m, k).astype(np.float32))
+
+    # Standalone
+    standalone_net = ReduceMaxNet(keep_dims=False)
+    standalone_output = standalone_net(x, axis=(0, 1))
+
+    # Parallel
+    layout = Layout(base_device_matrix, base_alias_name)
+    x_layout = layout("dp", "cp", "mp")
+    x_local = global_to_local(x, x_layout)
+
+    parallel_net = ReduceMaxNet(relu_strategy=(layout("mp",),),keep_dims=False)
+    parallel_output = parallel_net(x_local, axis=(0, 1))
 
     # Validate
     parallel_output = local_to_global(parallel_output)
