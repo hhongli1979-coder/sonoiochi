@@ -471,7 +471,7 @@ void PyBoostUtils::GetKernelTensor(const DeviceContext *device_context, size_t s
   MS_LOG(DEBUG) << "Create input " << tmp_abs->ToString() << " device address for " << index
                 << "th input, Shape: " << shape->ToString() << ", Type: " << type->ToString()
                 << ", Value: " << (value ? value->ToString() : "nullptr") << " device address:" << device_address.get()
-                << ", kernel tensor: " << kernel_tensor.get();
+                << ", kernel tensor: " << kernel_tensor->ToString();
   (void)kernel_tensor_ptr_list->emplace_back(kernel_tensor);
   (void)kernel_tensor_list->emplace_back(kernel_tensor.get());
 }
