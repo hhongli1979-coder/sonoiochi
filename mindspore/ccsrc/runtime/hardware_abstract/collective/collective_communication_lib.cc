@@ -118,5 +118,7 @@ uint32_t CollectiveCommunicationLib::local_rank_id() const { return local_rank_i
 uint32_t CollectiveCommunicationLib::global_rank_size() const { return global_rank_size_; }
 
 void CollectiveCommunicationLib::SetHelperCommLib(CollectiveCommunicationLib *comm_lib) {}
+
+void CollectiveCommunicationLib::UpdateToDefaultStore() {}
 }  // namespace device
 }  // namespace mindspore

@@ -222,7 +222,7 @@ def _init_with_store(
         world_size=-1, 
         rank=-1, 
         store=None, 
-        group_name=None):
+        group_name=""):
     """
     Initialize the distributed backends required by the communication services through an existing TcpStore or
     by creating a new TcpStore. This approach does not rely on an additional Scheduler process.

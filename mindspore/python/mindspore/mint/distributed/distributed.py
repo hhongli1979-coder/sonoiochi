@@ -586,12 +586,11 @@ def init_process_group(backend="hccl",
         _init_with_store(backend, init_method, timeout_ms, world_size, rank, store, group_name)
     else:
         init(backend)
-
-    if world_size != -1 and world_size != get_group_size():
-        raise ValueError(
-            "world_size is wrong, please using default value or setting: ",
-            get_group_size(),
-        )
+    # if world_size != -1 and world_size != get_group_size():
+    #     raise ValueError(
+    #         "world_size is wrong, please using default value or setting: ",
+    #         get_group_size(),
+    #     )
 
 
 def destroy_process_group(group=None):

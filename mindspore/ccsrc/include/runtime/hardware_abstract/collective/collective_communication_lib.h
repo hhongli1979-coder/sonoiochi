@@ -189,6 +189,8 @@ class RUNTIME_HARDWARE_EXPORT CollectiveCommunicationLib {
 
   virtual bool ResumeHcclComm() { return false; }
 
+  virtual void UpdateToDefaultStore();
+
  protected:
   // Whether this collective communication library is initialized.
   bool initialized_;
