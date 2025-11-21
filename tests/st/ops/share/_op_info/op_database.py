@@ -201,12 +201,54 @@ def tensor_tanh_ms(op_input):
 def tensor_tanh_torch(op_input):
     return op_input.tanh()
 
+def tensor_eq_ms(op_input, x):
+    return op_input.eq(x)
+
+def tensor_eq_torch(op_input, x):
+    return op_input.eq(x)
+
+def tensor_greater_equal_ms(op_input, x):
+    return op_input.greater_equal(x)
+
+def tensor_greater_equal_torch(op_input, x):
+    return op_input.greater_equal(x)
+
+def tensor_greater_ms(op_input, x):
+    return op_input.greater(x)
+
+def tensor_greater_torch(op_input, x):
+    return op_input.greater(x)
+
+def tensor_less_equal_ms(op_input, x):
+    return op_input.less_equal(x)
+
+def tensor_less_equal_torch(op_input, x):
+    return op_input.less_equal(x)
+
+def tensor_less_ms(op_input, x):
+    return op_input.less(x)
+
+def tensor_less_torch(op_input, x):
+    return op_input.less(x)
+
+def tensor_ne_ms(op_input, x):
+    return op_input.ne(x)
+
+def tensor_ne_torch(op_input, x):
+    return op_input.ne(x)
+
 # wrap nn method for tanh
 def nn_tanh_ms(op_input):
     return mint.nn.Tanh()(op_input)
 
 def nn_tanh_torch(op_input):
     return torch.nn.Tanh()(op_input)
+
+def nn_functional_selu_ms(op_input):
+    return mint.nn.functional.selu(op_input)
+
+def nn_functional_selu_torch(op_input):
+    return torch.nn.functional.selu(op_input)
 
 # sample inputs functions for chunk
 def basic_sample_inputs_mint_chunk(op_info: OpInfo, dtype=None, device=None, **kwargs):
@@ -523,6 +565,353 @@ def dynamic_sample_inputs_mint_gather(op_info: OpInfo, dtype=None, device=None, 
                 ),
             ),
         )
+
+# sample inputs functions for mindspore.ops.flash_attention_score
+def flash_attention_score_ms(query, key, value, head_num, real_shift=None, drop_mask=None,
+                             padding_mask=None, attn_mask=None, prefix=None,
+                             actual_seq_qlen=None, actual_seq_kvlen=None, keep_prob=1.0,
+                             scalar_value=1.0, pre_tokens=2147483647, next_tokens=2147483647,
+                             inner_precise=0, input_layout='BSH', sparse_mode=0):
+    """Wrapper for mindspore.ops.flash_attention_score."""
+    return ms.ops.flash_attention_score(
+        query, key, value, head_num, real_shift=real_shift, drop_mask=drop_mask,
+        padding_mask=padding_mask, attn_mask=attn_mask, prefix=prefix,
+        actual_seq_qlen=actual_seq_qlen, actual_seq_kvlen=actual_seq_kvlen,
+        keep_prob=keep_prob, scalar_value=scalar_value, pre_tokens=pre_tokens,
+        next_tokens=next_tokens, inner_precise=inner_precise,
+        input_layout=input_layout, sparse_mode=sparse_mode
+    )
+
+
+def flash_attention_score_torch_ref(query, key, value, head_num, real_shift=None, drop_mask=None,
+                                    padding_mask=None, attn_mask=None, prefix=None,
+                                    actual_seq_qlen=None, actual_seq_kvlen=None, keep_prob=1.0,
+                                    scalar_value=1.0, pre_tokens=2147483647, next_tokens=2147483647,
+                                    inner_precise=0, input_layout='BSH', sparse_mode=0):
+    """
+    Reference implementation using torch_npu.npu_fusion_attention.
+    
+    Note: This requires torch_npu and NPU device. The function signature matches
+    mindspore.ops.flash_attention_score for compatibility with the test framework.
+    """
+    try:
+        import torch_npu
+    except ImportError:
+        # If torch_npu is not available, return None to skip reference comparison
+        return None
+    
+    # Convert MindSpore tensors to PyTorch tensors if needed
+    if hasattr(query, 'asnumpy'):
+        query_pt = torch.tensor(query.asnumpy())
+        key_pt = torch.tensor(key.asnumpy())
+        value_pt = torch.tensor(value.asnumpy())
+    else:
+        query_pt = query if isinstance(query, torch.Tensor) else torch.tensor(query)
+        key_pt = key if isinstance(key, torch.Tensor) else torch.tensor(key)
+        value_pt = value if isinstance(value, torch.Tensor) else torch.tensor(value)
+    
+    # Convert to NPU device if available
+    try:
+        query_pt = query_pt.npu()
+        key_pt = key_pt.npu()
+        value_pt = value_pt.npu()
+    except (AttributeError, RuntimeError):
+        # NPU device not available, skip reference
+        return None
+    
+    # Convert real_shift if provided
+    if real_shift is not None:
+        if hasattr(real_shift, 'asnumpy'):
+            real_shift_pt = torch.tensor(real_shift.asnumpy()).npu()
+        else:
+            real_shift_pt = real_shift if isinstance(real_shift, torch.Tensor) else torch.tensor(real_shift)
+            try:
+                real_shift_pt = real_shift_pt.npu()
+            except (AttributeError, RuntimeError):
+                real_shift_pt = None
+    else:
+        real_shift_pt = None
+    
+    # Convert attn_mask if provided
+    if attn_mask is not None:
+        if hasattr(attn_mask, 'asnumpy'):
+            attn_mask_pt = torch.tensor(attn_mask.asnumpy()).npu()
+        else:
+            attn_mask_pt = attn_mask if isinstance(attn_mask, torch.Tensor) else torch.tensor(attn_mask)
+            try:
+                attn_mask_pt = attn_mask_pt.npu()
+            except (AttributeError, RuntimeError):
+                attn_mask_pt = None
+    else:
+        attn_mask_pt = None
+    
+    # Set seed for deterministic results
+    torch.npu.manual_seed(2)
+    
+    # Call torch_npu.npu_fusion_attention
+    # Note: Parameter names differ slightly (pse vs real_shift, scale vs scalar_value, etc.)
+    out = torch_npu.npu_fusion_attention(
+        query_pt, key_pt, value_pt, head_num,
+        pse=real_shift_pt,
+        padding_mask=padding_mask,
+        atten_mask=attn_mask_pt,
+        scale=scalar_value,
+        keep_prob=keep_prob,
+        input_layout=input_layout,
+        pre_tockens=pre_tokens,
+        next_tockens=next_tokens,
+        inner_precise=inner_precise,
+        prefix=prefix,
+        sparse_mode=sparse_mode,
+        actual_seq_qlen=actual_seq_qlen,
+        actual_seq_kvlen=actual_seq_kvlen
+    )
+    
+    # Return the first output (attention output)
+    result = out[0] if isinstance(out, (list, tuple)) else out
+    
+    # Convert back to numpy for comparison
+    if hasattr(result, 'cpu'):
+        return result.detach().cpu().numpy()
+    return result
+
+
+def basic_sample_inputs_flash_attention_score(op_info: OpInfo, dtype=None, device=None, **kwargs):
+    """
+    Generate basic sample inputs for mindspore.ops.flash_attention_score.
+    Reference test cases from test_f_flash_attention_score.py.
+    
+    Args:
+        op_info: OpInfo object.
+        dtype: Data type of the tensors (float16 or bfloat16).
+        device: Device of the tensors.
+        kwargs: Additional keyword arguments.
+    
+    Returns:
+        Generator of OpSampleInput objects.
+    """
+    if dtype not in (ms.float16, ms.bfloat16):
+        return
+    
+    make_arg = functools.partial(make_tensor, device=device, dtype=dtype, low=-1.0, high=1.0)
+    make_mask = functools.partial(make_tensor, device=device, dtype=ms.uint8, low=0, high=2)
+    make_bool_mask = functools.partial(make_tensor, device=device, dtype=ms.bool_)
+    
+    # Case 1: Basic BSH layout, sparse_mode=0, no masks
+    B, S1, S2, N1, N2, D = 1, 128, 128, 8, 8, 64
+    H1, H2 = N1 * D, N2 * D
+    query = make_arg((B, S1, H1))
+    key = make_arg((B, S2, H2))
+    value = make_arg((B, S2, H2))
+    yield OpSampleInput(
+        op_input=query,
+        op_args=(key, value, N1),
+        op_kwargs={'input_layout': 'BSH', 'sparse_mode': 0},
+        op_name=op_info.name,
+    )
+    
+    # Case 2: BSH layout with scalar_value
+    query = make_arg((B, S1, H1))
+    key = make_arg((B, S2, H2))
+    value = make_arg((B, S2, H2))
+    yield OpSampleInput(
+        op_input=query,
+        op_args=(key, value, N1),
+        op_kwargs={'input_layout': 'BSH', 'scalar_value': 1.0 / (D ** 0.5), 'sparse_mode': 0},
+        op_name=op_info.name,
+    )
+    
+    # Case 3: BNSD layout, sparse_mode=0
+    query = make_arg((B, N1, S1, D))
+    key = make_arg((B, N2, S2, D))
+    value = make_arg((B, N2, S2, D))
+    yield OpSampleInput(
+        op_input=query,
+        op_args=(key, value, N1),
+        op_kwargs={'input_layout': 'BNSD', 'sparse_mode': 0},
+        op_name=op_info.name,
+    )
+    
+    # Case 4: BNSD layout with attn_mask=None, sparse_mode=0
+    query = make_arg((B, N1, S1, D))
+    key = make_arg((B, N2, S2, D))
+    value = make_arg((B, N2, S2, D))
+    yield OpSampleInput(
+        op_input=query,
+        op_args=(key, value, N1),
+        op_kwargs={'input_layout': 'BNSD', 'attn_mask': None, 'sparse_mode': 0, 'keep_prob': 0.8},
+        op_name=op_info.name,
+    )
+    
+    # Case 5: BNSD layout with attn_mask=None, sparse_mode=1
+    query = make_arg((B, N1, S1, D))
+    key = make_arg((B, N2, S2, D))
+    value = make_arg((B, N2, S2, D))
+    yield OpSampleInput(
+        op_input=query,
+        op_args=(key, value, N1),
+        op_kwargs={'input_layout': 'BNSD', 'attn_mask': None, 'sparse_mode': 1, 'keep_prob': 1.0},
+        op_name=op_info.name,
+    )
+    
+    # Case 6: BSH layout, sparse_mode=1, with attn_mask
+    B, S1, S2, N1, N2, D = 2, 16, 16, 4, 4, 32
+    H1, H2 = N1 * D, N2 * D
+    query = make_arg((B, S1, H1))
+    key = make_arg((B, S2, H2))
+    value = make_arg((B, S2, H2))
+    attn_mask = make_mask((S1, S2))
+    yield OpSampleInput(
+        op_input=query,
+        op_args=(key, value, N1),
+        op_kwargs={'input_layout': 'BSH', 'attn_mask': attn_mask, 'sparse_mode': 1, 'keep_prob': 0.8},
+        op_name=op_info.name,
+    )
+    
+    # Case 7: BNSD layout, sparse_mode=1, with bool attn_mask
+    query = make_arg((B, N1, S1, D))
+    key = make_arg((B, N2, S2, D))
+    value = make_arg((B, N2, S2, D))
+    attn_mask = make_bool_mask((B, N1, S1, S2))
+    yield OpSampleInput(
+        op_input=query,
+        op_args=(key, value, N1),
+        op_kwargs={'input_layout': 'BNSD', 'attn_mask': attn_mask, 'sparse_mode': 1, 'keep_prob': 0.8},
+        op_name=op_info.name,
+    )
+    
+    # Case 8: BSH layout, sparse_mode=4, with real_shift
+    B, S1, S2, N1, N2, D = 2, 64, 64, 8, 8, 32
+    H1, H2 = N1 * D, N2 * D
+    query = make_arg((B, S1, H1))
+    key = make_arg((B, S2, H2))
+    value = make_arg((B, S2, H2))
+    real_shift = make_arg((1, N1, S1, S2))
+    attn_mask = make_mask((S1, S2))
+    yield OpSampleInput(
+        op_input=query,
+        op_args=(key, value, N1),
+        op_kwargs={'input_layout': 'BSH', 'real_shift': real_shift, 'attn_mask': attn_mask,
+                   'sparse_mode': 4, 'keep_prob': 0.8, 'pre_tokens': 65536, 'next_tokens': 65536},
+        op_name=op_info.name,
+    )
+    
+    # Case 9: SBH layout, sparse_mode=1
+    query = make_arg((S1, B, H1))
+    key = make_arg((S2, B, H2))
+    value = make_arg((S2, B, H2))
+    attn_mask = make_mask((B, N1, S1, S2))
+    real_shift = make_arg((B, N1, S1, S2))
+    yield OpSampleInput(
+        op_input=query,
+        op_args=(key, value, N1),
+        op_kwargs={'input_layout': 'SBH', 'attn_mask': attn_mask, 'real_shift': real_shift,
+                   'sparse_mode': 1, 'keep_prob': 0.5},
+        op_name=op_info.name,
+    )
+    
+    # Case 10: BSND layout
+    query = make_arg((B, S1, N1, D))
+    key = make_arg((B, S2, N2, D))
+    value = make_arg((B, S2, N2, D))
+    yield OpSampleInput(
+        op_input=query,
+        op_args=(key, value, N1),
+        op_kwargs={'input_layout': 'BSND', 'sparse_mode': 0},
+        op_name=op_info.name,
+    )
+    
+    # Case 11: Edge case - large batch
+    B, S1, S2, N1, N2, D = 8, 16, 16, 2, 2, 16
+    H1, H2 = N1 * D, N2 * D
+    query = make_arg((B, S1, H1))
+    key = make_arg((B, S2, H2))
+    value = make_arg((B, S2, H2))
+    yield OpSampleInput(
+        op_input=query,
+        op_args=(key, value, N1),
+        op_kwargs={'input_layout': 'BSH', 'sparse_mode': 0},
+        op_name=op_info.name,
+    )
+    
+    # Case 12: Edge case - N1 != N2 (GQA)
+    B, S1, S2, N1, N2, D = 2, 32, 32, 8, 4, 64
+    H1, H2 = N1 * D, N2 * D
+    query = make_arg((B, S1, H1))
+    key = make_arg((B, S2, H2))
+    value = make_arg((B, S2, H2))
+    yield OpSampleInput(
+        op_input=query,
+        op_args=(key, value, N1),
+        op_kwargs={'input_layout': 'BSH', 'sparse_mode': 0},
+        op_name=op_info.name,
+    )
+    
+    # Case 13: BNSD layout, sparse_mode=1, with different scalar_value
+    B, S1, S2, N1, N2, D = 2, 16, 16, 4, 4, 32
+    query = make_arg((B, N1, S1, D))
+    key = make_arg((B, N2, S2, D))
+    value = make_arg((B, N2, S2, D))
+    attn_mask = make_bool_mask((S1, S2))
+    yield OpSampleInput(
+        op_input=query,
+        op_args=(key, value, N1),
+        op_kwargs={'input_layout': 'BNSD', 'attn_mask': attn_mask, 'sparse_mode': 1,
+                   'scalar_value': 0.2, 'keep_prob': 0.8},
+        op_name=op_info.name,
+    )
+
+
+def dynamic_sample_inputs_flash_attention_score(op_info: OpInfo, dtype=None, device=None, **kwargs):
+    """
+    Generate dynamic sample inputs for mindspore.ops.flash_attention_score.
+    
+    Args:
+        op_info: OpInfo object.
+        dtype: Data type of the tensors (float16 or bfloat16).
+        device: Device of the tensors.
+        kwargs: Additional keyword arguments.
+    
+    Returns:
+        Generator of OpDynamicInput objects.
+    """
+    if dtype not in (ms.float16, ms.bfloat16):
+        return
+    
+    make_arg = functools.partial(make_tensor, device=device, dtype=dtype, low=-1.0, high=1.0)
+    
+    # Dynamic shape: S1 dimension can be None at compile time
+    B, N1, N2, D = 1, 8, 8, 64
+    H1, H2 = N1 * D, N2 * D
+    
+    # Dynamic S1 with BSH layout
+    yield OpDynamicInput(
+        op_compile_input=OpSampleInput(
+            op_input=ms.Tensor(shape=(B, None, H1), dtype=dtype),
+            op_args=(
+                ms.Tensor(shape=(B, None, H2), dtype=dtype),
+                ms.Tensor(shape=(B, None, H2), dtype=dtype),
+                N1
+            ),
+            op_kwargs={'input_layout': 'BSH'},
+            op_name=f'{op_info.name}_dynamic_shape_compile_input',
+        ),
+        op_running_inputs=(
+            OpSampleInput(
+                op_input=make_arg((B, 128, H1)),
+                op_args=(make_arg((B, 128, H2)), make_arg((B, 128, H2)), N1),
+                op_kwargs={'input_layout': 'BSH'},
+                op_name=f'{op_info.name}_dynamic_shape_running_input_128',
+            ),
+            OpSampleInput(
+                op_input=make_arg((B, 256, H1)),
+                op_args=(make_arg((B, 256, H2)), make_arg((B, 256, H2)), N1),
+                op_kwargs={'input_layout': 'BSH'},
+                op_name=f'{op_info.name}_dynamic_shape_running_input_256',
+            ),
+        ),
+    )
+
 
 # sample inputs functions for mint.nn.functional.interpolate
 def _normalize_mode_and_ranks(mode: str):
@@ -847,6 +1236,16 @@ op_db: Dict[str, OpInfo] = {
         # tanh has precision problem when converting input from half(fp16) to float
         convert_half_to_float=False,
     ),
+    'mint.nn.functional.selu': UnaryOpInfo(
+        name='mint.nn.functional.selu',
+        op=nn_functional_selu_ms,
+        ref=nn_functional_selu_torch,
+        dtypes_ascend=tuple([ms.float16, ms.float32]),
+        dtypes_ascend910b=tuple([ms.float16, ms.float32, ms.bfloat16]),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        default_loss_override={ms.float16: 0.002},
+    ),
     'mint.chunk': OpInfo(
         name='mint.chunk',
         op=mint.chunk,
@@ -959,6 +1358,105 @@ op_db: Dict[str, OpInfo] = {
         op_extra_reference_inputs_func=None,
         op_dynamic_inputs_func=functools.partial(dynamic_sample_inputs_mint_interpolate, mode="nearest3d"),
     ),
+    'Tensor.eq': BinaryOpInfo(
+        name='Tensor.eq',
+        op=tensor_eq_ms,
+        ref=tensor_eq_torch,
+        tensor_variant=lambda op_input, *op_args, **op_kwargs: op_input.eq(op_args[0]),
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if d != ms.bfloat16),
+        dtypes_ascend910b=dtypes_as_torch,
+        dtypes_cpu=tuple(),
+        dtypes_gpu=tuple(),
+        is_differentiable=False,
+        supports_left_python_scalar=False,
+        supports_right_python_scalar=True,
+        supports_both_python_scalar=False,
+    ),
+    'Tensor.greater_equal': BinaryOpInfo(
+        name='Tensor.greater_equal',
+        op=tensor_greater_equal_ms,
+        ref=tensor_greater_equal_torch,
+        tensor_variant=lambda op_input, *op_args, **op_kwargs: op_input.greater_equal(op_args[0]),
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if not d.is_complex and d != ms.bfloat16),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch if not d.is_complex),
+        dtypes_cpu=tuple(),
+        dtypes_gpu=tuple(),
+        is_differentiable=False,
+        supports_left_python_scalar=False,
+        supports_right_python_scalar=True,
+        supports_both_python_scalar=False,
+    ),
+    'Tensor.greater': BinaryOpInfo(
+        name='Tensor.greater',
+        op=tensor_greater_ms,
+        ref=tensor_greater_torch,
+        tensor_variant=lambda op_input, *op_args, **op_kwargs: op_input.greater(op_args[0]),
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if not d.is_complex and d != ms.bfloat16),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch if not d.is_complex),
+        dtypes_cpu=tuple(),
+        dtypes_gpu=tuple(),
+        is_differentiable=False,
+        supports_left_python_scalar=False,
+        supports_right_python_scalar=True,
+        supports_both_python_scalar=False,
+    ),
+    'Tensor.less_equal': BinaryOpInfo(
+        name='Tensor.less_equal',
+        op=tensor_less_equal_ms,
+        ref=tensor_less_equal_torch,
+        tensor_variant=lambda op_input, *op_args, **op_kwargs: op_input.less_equal(op_args[0]),
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if not d.is_complex  and d != ms.bfloat16),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch if not d.is_complex),
+        dtypes_cpu=tuple(),
+        dtypes_gpu=tuple(),
+        is_differentiable=False,
+        supports_left_python_scalar=False,
+        supports_right_python_scalar=True,
+        supports_both_python_scalar=False,
+    ),
+    'Tensor.less': BinaryOpInfo(
+        name='Tensor.less',
+        op=tensor_less_ms,
+        ref=tensor_less_torch,
+        tensor_variant=lambda op_input, *op_args, **op_kwargs: op_input.less(op_args[0]),
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if not d.is_complex  and d != ms.bfloat16),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch if not d.is_complex),
+        dtypes_cpu=tuple(),
+        dtypes_gpu=tuple(),
+        is_differentiable=False,
+        supports_left_python_scalar=False,
+        supports_right_python_scalar=True,
+        supports_both_python_scalar=False,
+    ),
+    'Tensor.ne': BinaryOpInfo(
+        name='Tensor.ne',
+        op=tensor_ne_ms,
+        ref=tensor_ne_torch,
+        tensor_variant=lambda op_input, *op_args, **op_kwargs: op_input.ne(op_args[0]),
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if d != ms.bfloat16),
+        dtypes_ascend910b=dtypes_as_torch,
+        dtypes_cpu=tuple(),
+        dtypes_gpu=tuple(),
+        is_differentiable=False,
+        supports_left_python_scalar=False,
+        supports_right_python_scalar=True,
+        supports_both_python_scalar=False,
+    ),
+    'mindspore.ops.flash_attention_score': OpInfo(
+        name='mindspore.ops.flash_attention_score',
+        op=flash_attention_score_ms,
+        ref=None,  # FlashAttention is Ascend-specific, no direct PyTorch equivalent
+        dtypes_ascend=(ms.float16, ms.bfloat16),
+        dtypes_ascend910b=(ms.float16, ms.bfloat16),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        op_basic_reference_inputs_func=basic_sample_inputs_flash_attention_score,
+        op_extra_reference_inputs_func=None,
+        op_dynamic_inputs_func=dynamic_sample_inputs_flash_attention_score,
+        is_differentiable=True,
+        # FlashAttention may have different precision characteristics
+        default_loss_override={ms.float16: 1e-2, ms.bfloat16: 1e-2},
+    ),
 }
 
 all_op_db = list(op_db.keys())
@@ -966,12 +1464,19 @@ all_op_db = list(op_db.keys())
 binary_op_db = [
     'mint.add',
     'mint.sub',
+    'Tensor.eq',
+    'Tensor.greater_equal',
+    'Tensor.greater',
+    'Tensor.less_equal',
+    'Tensor.less',
+    'Tensor.ne',
 ]
 
 unary_op_db = [
     'mint.tanh',
     'Tensor.tanh',
     'mint.nn.Tanh',
+    'mint.nn.functional.selu'
 ]
 
 other_op_db = [
@@ -984,6 +1489,7 @@ other_op_db = [
     'mint.nn.functional.interpolate(mode="nearest")-1d',
     'mint.nn.functional.interpolate(mode="nearest")-2d',
     'mint.nn.functional.interpolate(mode="nearest")-3d',
+    'mindspore.ops.flash_attention_score',
 ]
 
 def get_op_info(op_name: str, *, op_database: Optional[Dict[str, OpInfo]] = None) -> OpInfo:
