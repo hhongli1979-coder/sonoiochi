@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Test tensor inplace grad operations."""
 
 import pytest
 import numpy as np
@@ -32,7 +33,7 @@ context.set_context(mode=ms.GRAPH_MODE)
 
 class GradOfFirstInput(nn.Cell):
     def __init__(self, net):
-        super(GradOfFirstInput, self).__init__()
+        super().__init__()
         self.net = net
         self.grad_op = ops.GradOperation()
 
@@ -42,7 +43,7 @@ class GradOfFirstInput(nn.Cell):
 
 class GradOfAllInputsAndParams(nn.Cell):
     def __init__(self, net):
-        super(GradOfAllInputsAndParams, self).__init__()
+        super().__init__()
         self.net = net
         self.params = ParameterTuple(net.trainable_params())
         self.grad_op = ops.GradOperation(get_all=True, get_by_list=True)
@@ -248,7 +249,7 @@ def test_tensor_inplace_add_grad_all_inputs_and_param():
     """
     class Net7(nn.Cell):
         def __init__(self):
-            super(Net7, self).__init__()
+            super().__init__()
             self.param1 = Parameter(Tensor([1], dtype=mstype.float32), name="param1")
             self.param2 = Parameter(Tensor([1], dtype=mstype.float32), name="param2")
 
@@ -285,8 +286,9 @@ def test_tensor_inplace_scatter_grad():
 
     @test_utils.run_with_cell
     def scatter_val_with_grad(x, dim, index, value, reduce):
-        return (x * True).scatter_(dim=dim, index=index, value=value,
-                                   **(dict(reduce=reduce) if reduce != 'none' else {}))
+        return (x * True).scatter_(
+            dim=dim, index=index, value=value,
+            **({"reduce": reduce} if reduce != 'none' else {}))
     ## inplace backward
     context.set_context(jit_level='O0')
     slf = Tensor([[2] * 4] * 3, dtype=ms.float32)
@@ -354,8 +356,8 @@ def test_inplace_backward_with_control_flow():
         return ms.grad(net, grad_position=1)(x, y)
 
     ms.set_context(mode=0)
-    x = ms.Tensor([1])
-    y = ms.Tensor([4])
+    x = ms.Tensor([1.])
+    y = ms.Tensor([4.])
     net = Net()
     grads = func(x, y, net)
     assert grads == 1
@@ -379,11 +381,11 @@ def test_inplace_backward_param_replace():
         return ms.grad(net, grad_position=1)(x, y)
 
     ms.set_context(mode=0)
-    x = ms.Tensor([1])
-    y = ms.Tensor([4])
+    x = ms.Tensor([1.])
+    y = ms.Tensor([4.])
     net = Net()
     grads = func(x, y, net)
-    assert grads == 1
+    assert np.allclose(grads.asnumpy(), np.array(1.))
 
 
 @arg_mark(plat_marks=['platform_gpu', 'cpu_linux'], level_mark='level0',
@@ -407,11 +409,11 @@ def test_inplace_backward_param_replace2():
         return ms.grad(net, grad_position=1)(x, y)
 
     ms.set_context(mode=0)
-    x = ms.Tensor([1])
-    y = ms.Tensor([4])
+    x = ms.Tensor([1.])
+    y = ms.Tensor([4.])
     net = Net()
     grads = func(x, y, net)
-    assert grads == 2
+    assert np.allclose(grads.asnumpy(), np.array(2.))
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0',
@@ -453,8 +455,8 @@ def test_inplace_gradjit_inplace_node_reuse():
             out = y * x
             return out
 
-    x = Tensor(3, dtype=mstype.int32)
-    y = Tensor(2, dtype=mstype.int32)
+    x = Tensor(3, dtype=mstype.float32)
+    y = Tensor(2, dtype=mstype.float32)
     context.set_context(mode=1)
     grad_ops = ops.GradOperation()
     graph_backward_res = grad_ops(Net())(x, y)
@@ -476,8 +478,8 @@ def test_inplace_gradjit_load_node_reuse():
             y = ops.AssignAdd()(y, 10)
             return out
 
-    x = Tensor(3, dtype=mstype.int32)
-    y = Tensor(2, dtype=mstype.int32)
+    x = Tensor(3, dtype=mstype.float32)
+    y = Tensor(2, dtype=mstype.float32)
     context.set_context(mode=1)
     grad_ops = ops.GradOperation()
     graph_backward_res = grad_ops(Net())(x, y)

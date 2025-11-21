@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
+"""Test auto monad operations."""
+
 import os
 import sys
 import re
@@ -21,8 +23,8 @@ import pytest
 import numpy as np
 import mindspore as ms
 import mindspore.ops.operations as P
-import mindspore.ops as ops
-import mindspore.nn as nn
+from mindspore import ops
+from mindspore import nn
 import mindspore.common.dtype as mstype
 from mindspore.nn import Cell
 from mindspore.nn import ReLU, BatchNorm2d, Conv2d, ParameterUpdate
@@ -405,7 +407,7 @@ def test_assign_implicit():
     """
     class Assign_Implicit(Cell):
         def __init__(self):
-            super(Assign_Implicit, self).__init__()
+            super().__init__()
             self.b = Parameter(initializer(
                 1, [5], ms.float32), name="global_step")
 
@@ -429,7 +431,7 @@ def test_assign_write_after_read():
     """
     class Assign_WAR(Cell):
         def __init__(self):
-            super(Assign_WAR, self).__init__()
+            super().__init__()
             self.assign = P.Assign()
             self.sub = P.Sub()
             self.add = P.Add()
@@ -461,7 +463,7 @@ def test_assign_read_after_write():
     """
     class Assign_RAW(Cell):
         def __init__(self):
-            super(Assign_RAW, self).__init__()
+            super().__init__()
             self.assign_add = P.AssignAdd()
             self.greater = P.Greater()
             self.add = P.Add()
@@ -758,7 +760,7 @@ def test_constexpr_check():
     """
     class ConstexprCheck(Cell):
         def __init__(self):
-            super(ConstexprCheck, self).__init__()
+            super().__init__()
             self.shape = P.Shape()
 
         def construct(self, x, y):
@@ -797,7 +799,8 @@ def test_if_lambda():
         def construct(self, x, y):
             out = x
             if x < y:
-                x2 = (lambda a: a + a)
+                def x2(a):
+                    return a + a
                 out = x2(self.para)
                 out = out + y
             return out
@@ -1041,7 +1044,7 @@ def test_assign_return_true():
     """
     class Net(Cell):
         def __init__(self):
-            super(Net, self).__init__()
+            super().__init__()
             self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
 
         def construct(self, x, y):
@@ -1078,7 +1081,7 @@ def test_unpack_call():
     """
     class SetPara(Cell):
         def __init__(self, para):
-            super(SetPara, self).__init__()
+            super().__init__()
             self.para = para
 
         def construct(self, x, y):
@@ -1087,7 +1090,7 @@ def test_unpack_call():
 
     class MyNet(Cell):
         def __init__(self):
-            super(MyNet, self).__init__()
+            super().__init__()
             self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
             self.set_para = SetPara(self.para)
 
@@ -1118,7 +1121,7 @@ def test_tuple_of_tuple():
     """
     class SetPara(Cell):
         def __init__(self, para):
-            super(SetPara, self).__init__()
+            super().__init__()
             self.para = para
 
         def construct(self, x, y):
@@ -1127,7 +1130,7 @@ def test_tuple_of_tuple():
 
     class MyNet(Cell):
         def __init__(self):
-            super(MyNet, self).__init__()
+            super().__init__()
             self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
             self.set_para = SetPara(self.para)
 
@@ -1160,7 +1163,7 @@ def test_write_read_write():
     """
     class MyNet(Cell):
         def __init__(self):
-            super(MyNet, self).__init__()
+            super().__init__()
             self.para1 = Parameter(Tensor(1, dtype=ms.int32), name='para1')
             self.para2 = Parameter(Tensor(2, dtype=ms.int32), name='para2')
 
@@ -1192,7 +1195,7 @@ def test_variable_from_outer_graph():
     """
     class MyNet(Cell):
         def __init__(self):
-            super(MyNet, self).__init__()
+            super().__init__()
             self.cond = False
             self.add = P.Add()
             self.para = Parameter(Tensor(1, dtype=ms.int32), name='para')
@@ -1363,7 +1366,7 @@ def find_newest_validateir_file(folder_path):
 
 def read_file():
     filename = find_newest_validateir_file('./')
-    with open((os.path.join(filename)), 'r') as f:
+    with open(os.path.join(filename), 'r', encoding='utf-8') as f:
         content = f.read()
     return content
 
@@ -1532,8 +1535,10 @@ def test_auto_mixed_precision_controlflow_auto(pynative_save_graphs):
     label = Tensor(np.zeros([1, 3]).astype(np.float32))
     if ms.context.get_context("device_target") == "Ascend":
         cast_num = 77
-    if ms.context.get_context("device_target") == "GPU":
+    elif ms.context.get_context("device_target") == "GPU":
         cast_num = 73
+    else:
+        cast_num = 0
     use_build_train_network_controlflow_check_cast_num(net, "auto", input_x,
                                                        label, cast_num)
 
@@ -1613,7 +1618,7 @@ def test_multi_add_assign():
     """
     class Net(Cell):
         def __init__(self, i1):
-            super(Net, self).__init__()
+            super().__init__()
             self.add = P.Add()
             self.sub = P.Sub()
             self.mul = P.Mul()
@@ -1656,7 +1661,7 @@ def test_multi_abs_add_assign():
     """
     class Net(Cell):
         def __init__(self, para):
-            super(Net, self).__init__()
+            super().__init__()
             self.add = P.Add()
             self.sub = P.Sub()
             self.mul = P.Mul()
@@ -1772,8 +1777,8 @@ def test_print_assign_print_for_tensor():
     context.set_context(mode=context.PYNATIVE_MODE)
     cap = Capture()
     with capture(cap):
-        input_x = Tensor(3, dtype=ms.int64)
-        param = Tensor(1, dtype=ms.int64)
+        input_x = Tensor(3, dtype=ms.float32)
+        param = Tensor(1, dtype=ms.float32)
         net = Print()
         out, grad = ops.value_and_grad(net, grad_position=1)(input_x, param)
         sys.stdout.flush()
@@ -1784,7 +1789,8 @@ def test_print_assign_print_for_tensor():
                 'param_2:\nTensor(shape=[], dtype=Int64, value=5)\n'
                 'param_3:\nTensor(shape=[], dtype=Int64, value=3)\n'}
     check_output(cap.output, patterns)
-    assert out == 3 and grad == 1
+    assert np.allclose(out.asnumpy(), np.array(3.))
+    assert np.allclose(grad.asnumpy(), np.array(1.))
     context.set_context(mode=context.GRAPH_MODE)
 
 
@@ -1899,7 +1905,7 @@ def test_bprop_print_func():
 
     class GradNet(nn.Cell):
         def __init__(self, net):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = ops.GradOperation(get_all=True)
 
@@ -1946,7 +1952,7 @@ def test_bprop_assign_func():
 
     class GradNet(nn.Cell):
         def __init__(self, net):
-            super(GradNet, self).__init__()
+            super().__init__()
             self.net = net
             self.grad_op = ops.GradOperation(get_all=True)
 
@@ -1954,8 +1960,8 @@ def test_bprop_assign_func():
             gradient_function = self.grad_op(self.net)
             return gradient_function(x, y)
 
-    x = Parameter(Tensor([1], dtype=ms.int32), name='para')
-    y = ms.Tensor([2], dtype=ms.int32)
+    x = Parameter(Tensor([1], dtype=ms.float32), name='para')
+    y = ms.Tensor([2], dtype=ms.float32)
     out = GradNet(Net())(x, y)
     print("out:", out)
     assert out[0] == 5
@@ -1999,10 +2005,10 @@ def test_side_effect_warning():
             os.remove(log_file_name)
         assert not os.path.exists(log_file_name)
 
-        cmd_first = (f"export GLOG_v=2; pytest -sv test_auto_monad.py::test_assign_func > " + log_file_name + " 2>&1")
+        cmd_first = "export GLOG_v=2; pytest -sv test_auto_monad.py::test_assign_func > " + log_file_name + " 2>&1"
         subprocess.check_output(cmd_first, shell=True)
         assert os.path.exists(log_file_name)
-        with open(log_file_name, "r") as f_first:
+        with open(log_file_name, "r", encoding='utf-8') as f_first:
             data_first = f_first.read()
 
         expected_msg = "Some side effect nodes were eliminated by mistake."

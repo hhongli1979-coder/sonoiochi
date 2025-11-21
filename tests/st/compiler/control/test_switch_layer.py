@@ -12,12 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Test switch layer operations."""
+
 import pytest
 import numpy as np
 from tests.mark_utils import arg_mark
-
 import mindspore as ms
-import mindspore.context as context
+from mindspore import context
 from mindspore import Tensor, nn, jit
 from mindspore.common import dtype as mstype
 from mindspore.ops.composite import GradOperation
@@ -39,7 +40,7 @@ class Grad(nn.Cell):
 
 class CaseNet(nn.Cell):
     def __init__(self):
-        super(CaseNet, self).__init__()
+        super().__init__()
         self.conv = nn.Conv2d(1, 1, 3)
         self.relu = nn.ReLU()
         self.relu1 = nn.ReLU()
@@ -117,14 +118,12 @@ def test_cell_in_list():
     """
     context.set_context(mode=context.GRAPH_MODE)
     net = CellInList()
-    t = Tensor(10, mstype.int32)
+    t = Tensor(10, mstype.float32)
     x = Tensor(0, mstype.int32)
-    out = net(t, x)
-    grad_net = Grad(net)
-    grad_out = grad_net(t, x)
-
-    assert out == Tensor(160, mstype.int32)
-    assert grad_out == Tensor(16, mstype.int32)
+    grad_net = mindspore.value_and_grad(net, grad_position=(0,))
+    out, grad_out = grad_net(t, x)
+    assert np.allclose(out.asnumpy(), Tensor(160, mstype.float32))
+    assert np.allclose(grad_out.asnumpy(), Tensor(16, mstype.float32))
 
 
 class TwoLayerReLU(nn.Cell):
