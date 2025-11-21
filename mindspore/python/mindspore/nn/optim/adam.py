@@ -788,7 +788,7 @@ class Adam(Optimizer):
 
         return success
 
-    # @jit
+    @jit
     def construct(self, gradients):
         params = self._parameters
         moment1 = self.moment1
