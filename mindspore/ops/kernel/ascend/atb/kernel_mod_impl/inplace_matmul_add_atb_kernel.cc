@@ -30,7 +30,10 @@ void InplaceMatmulAddATBKernelMod::GetWorkSpaceInfo(const std::vector<KernelTens
     atb::CreateOperation(param, &op_);
     hash_id_ = hash_id;
   }
-
+  MS_LOG(ERROR) << "======transposeA: " << param.transposeA;
+  MS_LOG(ERROR) << "======transposeB: " << param.transposeB;
+  MS_LOG(ERROR) << "======hasBias: " << param.hasBias;
+  MS_LOG(ERROR) << "======enAccum: " << param.enAccum;
   param_setter_.SetIndex({0, 1, 2}, {0}).Input(inputs[0]).Input(inputs[1]).Input(inputs[2]).Output(outputs[0]);
   UpdateWorkspace(device::ascend::GetWorkSpaceSize(op_, param_setter_.variant_pack, param_setter_.stream));
 }
