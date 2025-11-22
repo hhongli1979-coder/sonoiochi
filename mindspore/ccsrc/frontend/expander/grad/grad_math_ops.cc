@@ -6205,5 +6205,77 @@ REG_BPROP_BUILDER("NsaCompress").SetUnusedInputs({i5}).SetBody(BODYFUNC(ib) {
           ib->OutZeros(actual_seq_len)};
 });
 
+REG_BPROP_BUILDER("NsaCompressAttention").SetUnusedInputs({i5, i6, i7, i8, i9, i13}).SetBody(BODYFUNC(ib) {
+  // 获取输入参数
+  auto query = ib->GetInput(i0);
+  auto key = ib->GetInput(i1);
+  auto value = ib->GetInput(i2);
+  auto scale_value = ib->GetInput(i3);
+  auto head_num = ib->GetInput(i4);
+  auto atten_mask = ib->GetInput(i10);
+  auto actual_seq_qlen = ib->GetInput(i11);
+  auto actual_cmp_seq_kvlen = ib->GetInput(i12);
+
+  // 获取前向输出（用于反向计算）
+  // 前向输出顺序：[attention_out, topk_indices_out, softmax_max_out, softmax_sum_out]
+  auto forward_output = ib->GetInput(i14);
+  auto attention_out = ib->TupleGetItem(forward_output, 0);    // result0: attention_out
+  auto softmax_max_out = ib->TupleGetItem(forward_output, 2);  // result2: softmax_max_out
+  auto softmax_sum_out = ib->TupleGetItem(forward_output, 3);  // result3: softmax_sum_out
+
+  // 获取梯度输入
+  auto dout = ib->GetInput(i15);
+  auto grad_output = ib->TupleGetItem(dout, 0);
+
+  // 调用FlashAttentionScoreGrad进行反向计算
+  // 注意：FlashAttentionScoreGrad支持tuple[int]类型，无需转换
+  auto grad_out = ib->Emit("FlashAttentionScoreGrad", {
+                                                        query,            // query
+                                                        key,              // key
+                                                        value,            // value
+                                                        grad_output,      // dy
+                                                        ib->EmitValue(kNone),       // pse_shift
+                                                        ib->EmitValue(kNone),       // drop_mask
+                                                        ib->EmitValue(kNone),       // padding_mask
+                                                        atten_mask,       // attn_mask
+                                                        softmax_max_out,  // softmax_max (result2)
+                                                        softmax_sum_out,  // softmax_sum (result3)
+                                                        ib->EmitValue(kNone),       // softmax_in
+                                                        attention_out,    // attention_in (result0)
+                                                        ib->EmitValue(kNone),       // prefix
+                                                        actual_seq_qlen,  // actual_seq_qlen (直接传递tuple)
+                                                        actual_cmp_seq_kvlen,  // actual_seq_kvlen (直接传递tuple)
+                                                        head_num,              // head_num
+                                                        ib->Value<float>(1.0),      // keep_prob (float类型)
+                                                        scale_value,           // scale_value
+                                                        ib->Value<int64_t>(2147483647),  // pre_tokens
+                                                        ib->Value<int64_t>(2147483647),  // next_tokens
+                                                        ib->Value<int64_t>(0),           // inner_precise
+                                                        ib->Value<int64_t>(4),           // input_layout (4对应"TND")
+                                                        ib->Value<int64_t>(1)            // sparse_mode
+                                                      });
+
+  // 提取梯度并返回
+  auto grad_query = ib->TupleGetItem(grad_out, 0);
+  auto grad_key = ib->TupleGetItem(grad_out, 1);
+  auto grad_value = ib->TupleGetItem(grad_out, 2);
+  auto grad_pse = ib->TupleGetItem(grad_out, 3);
+
+  return {grad_query,
+          grad_key,
+          grad_value,
+          ib->OutZeros(scale_value),
+          ib->OutZeros(head_num),
+          ib->OutZeros(ib->GetInput(i5)),
+          ib->OutZeros(ib->GetInput(i6)),
+          ib->OutZeros(ib->GetInput(i7)),
+          ib->OutZeros(ib->GetInput(i8)),
+          ib->OutZeros(ib->GetInput(i9)),
+          ib->OutZeros(atten_mask),
+          ib->OutZeros(actual_seq_qlen),
+          ib->OutZeros(actual_cmp_seq_kvlen),
+          ib->OutZeros(ib->GetInput(i13))};
+});
+
 REG_BPROP_BUILDERS_END
 }  // namespace mindspore::expander::bprop
