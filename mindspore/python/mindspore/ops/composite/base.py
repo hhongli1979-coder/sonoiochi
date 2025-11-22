@@ -761,7 +761,7 @@ class MultitypeFuncGraph(MultitypeFuncGraph_):
         >>> print(output)
         3
         >>> output = add(Tensor([0.1, 0.6, 1.2], dtype=mstype.float32), Tensor([0.1, 0.6, 1.2], dtype=mstype.float32))
-        >>> print(output)
+        >>> print(output) 
         [0.2 1.2 2.4]
     """
 
