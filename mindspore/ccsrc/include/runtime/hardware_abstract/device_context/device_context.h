@@ -25,15 +25,12 @@
 #include <unordered_set>
 #include <utility>
 #include "ir/device_type.h"
+#include "ir/tensor.h"
 #include "device_address/device_address.h"
+#include "include/backend/kernel_graph.h"
 #include "include/runtime/hardware_abstract/kernel_base/kernel.h"
 #include "include/runtime/hardware_abstract/kernel_base/kernel_tensor.h"
-#include "ir/tensor.h"
-#include "include/backend/kernel_graph.h"
 #include "runtime/hardware_abstract/visible.h"
-#ifdef __APPLE__
-#include "async/spinlock.h"
-#endif
 
 namespace mindspore {
 class DeviceEvent;
@@ -49,12 +46,8 @@ using mindspore::kernel::KernelMod;
 using mindspore::kernel::KernelTensor;
 
 struct DeviceContextKey {
-  // device type name, such as 'GPU' 'Ascend' 'CPU'.
   DeviceType device_type_;
-  uint32_t device_id_{0};
-
-  // Use the result of ToString() as key to look up DeviceContext
-  // in cache map which maintains created DeviceContext objects.
+  uint32_t device_id_;
   std::string ToString() const { return GetDeviceNameByType(device_type_) + "_" + std::to_string(device_id_); }
 };
 
@@ -65,7 +58,7 @@ class KernelExecutor;
 class RUNTIME_HARDWARE_EXPORT DeviceContext {
  public:
   explicit DeviceContext(const DeviceContextKey &device_context_key)
-      : device_context_key_(device_context_key), initialized_(false) {}
+      : initialized_(false), device_context_key_(device_context_key) {}
   virtual ~DeviceContext() = default;
 
   // Initialize the device context.
@@ -88,54 +81,48 @@ class RUNTIME_HARDWARE_EXPORT DeviceContext {
   // Return whether this device context is initialized.
   bool initialized() const;
 
-  DeviceContextKey device_context_key_;
   std::unique_ptr<DeviceResManager> device_res_manager_;
 
  protected:
-#ifdef __APPLE__
-  // There are some problems with using mutex on Mac, use spinlocks instead.
-  inline static SpinLock init_lock_;
-#else
   inline static std::mutex init_mutex_;
-#endif
   bool initialized_;
 
  private:
+  DeviceContextKey device_context_key_;
   std::shared_ptr<KernelExecutor> kernel_executor_;
 };
+
 using DeviceContextPtr = std::shared_ptr<DeviceContext>;
 class SwapManager;
 class MemoryManager;
 class CollectiveCommunicationLib;
-class OffloadedMemPool;
 using DeviceMemPtr = void *;
 enum class CopyType;
 
+// DeviceResManager is unified interface of device resource manager.
 class RUNTIME_HARDWARE_EXPORT DeviceResManager {
  public:
-  DeviceResManager();
+  DeviceResManager() = default;
 
   virtual ~DeviceResManager() = default;
 
   // Initialize the device resource manager.
-  virtual void Initialize() {}
-
-  virtual void SetAclDeterministic() {}
+  virtual void Initialize() = 0;
 
   // Destroy device resource manager and release device resource.
-  virtual void Destroy() {}
+  virtual void Destroy() = 0;
 
   // Bind device to current thread to gain device control privileges
   // If force_bind is true, bind context to current thread every time;
   // Otherwise, only bind context to current thread for the first time.
   virtual bool BindDeviceToCurrentThread(bool force_bind) const { return true; }
-  virtual void ResetStreamAndCtx() const {}
 
   // Relevant function to allocate and free device memory of raw ptr.
   virtual void *AllocateMemory(size_t size, uint32_t stream_id = kDefaultStreamIndex) const = 0;
   virtual void FreeMemory(void *ptr) const = 0;
+
   virtual void FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
-                               const std::vector<size_t> &keep_addr_sizes) const = 0;
+                               const std::vector<size_t> &keep_addr_sizes) const {};
   virtual void DefragMemory() {}
   virtual bool IsEnableVmm() const { return false; }
 
@@ -220,6 +207,7 @@ class RUNTIME_HARDWARE_EXPORT DeviceResManager {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
 
+  // Create a device address.
   virtual DeviceAddressPtr CreateDeviceAddress() const { MS_LOG(EXCEPTION) << "Unimplemented interface."; }
 
   virtual DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
@@ -352,19 +340,12 @@ class RUNTIME_HARDWARE_EXPORT DeviceResManager {
 
  protected:
   // The collective communication library.
-  CollectiveCommunicationLib *collective_comm_lib_;
-
-  DeviceContext *device_context_{nullptr};
-
- private:
-  template <class... Args>
-  friend class DeviceInterface;
-  void SetDeviceContext(DeviceContext *device_context) { device_context_ = device_context; }
-  std::shared_ptr<device::OffloadedMemPool> offloaded_mem_pool_;
+  CollectiveCommunicationLib *collective_comm_lib_{nullptr};
 };
 
 using CallbackFunc = std::function<void(void)>;
 
+// KernelExecutor is the interface of kernel executor.
 class RUNTIME_HARDWARE_EXPORT KernelExecutor {
  public:
   virtual ~KernelExecutor() = default;
@@ -373,15 +354,15 @@ class RUNTIME_HARDWARE_EXPORT KernelExecutor {
   virtual void Destroy() {}
 
   // Optimize the kernel graph for graph mode.
-  virtual void OptimizeGraph(const FuncGraphPtr &graph) const {}
+  virtual void OptimizeGraph(const FuncGraphPtr &graph) const = 0;
 
   // Generate 'KernelMod' for all kernels and set 'KernelMod' into kernel,
   // 'KernelMod' is real executive object of kernel.
-  virtual void CreateKernel(const std::vector<CNodePtr> &nodes) const {}
+  virtual void CreateKernel(const std::vector<CNodePtr> &nodes) const = 0;
   virtual kernel::KernelModPtr CreateKernelMod(const std::string &op_name) const { MS_LOG(EXCEPTION) << "Unrealized"; }
 
   // Adjust kernel graph before run graph.
-  virtual void PreprocessBeforeRun(const FuncGraphPtr &graph) const {}
+  virtual void PreprocessBeforeRun(const FuncGraphPtr &graph) const = 0;
 
   // Create event for graph from cache.
   virtual void CreateEventForCache(const KernelGraphPtr &kernel_graph) const {}
@@ -389,9 +370,7 @@ class RUNTIME_HARDWARE_EXPORT KernelExecutor {
   // Launch a kernel via 'KernelMod' of the kernel, use KernelTensor input type.
   virtual bool LaunchKernel(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs,
                             const std::vector<KernelTensor *> &workspace, const std::vector<KernelTensor *> &outputs,
-                            KernelMod *kernel_mod, void *stream) const {
-    MS_LOG(EXCEPTION) << "Unimplemented interface.";
-  }
+                            KernelMod *kernel_mod, void *stream) const = 0;
   // This is a high performance version of 'LaunchKernel', which will be called in performance-critical scenario.
   virtual bool LaunchKernelHP(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs,
                               const std::vector<KernelTensor *> &workspace, const std::vector<KernelTensor *> &outputs,
@@ -459,7 +438,6 @@ class DeviceInterface<T, Args...> : public DeviceInterface<Args...> {
       DeviceInterface::CheckUnset(reinterpret_cast<void *>(DeviceContext::device_res_manager_.get()),
                                   "DeviceResManager has been registered!");
       DeviceContext::device_res_manager_ = std::make_unique<T>();
-      DeviceContext::device_res_manager_->SetDeviceContext(this);
     } else if constexpr (std::is_base_of_v<KernelExecutor, T>) {
       DeviceInterface::CheckUnset(reinterpret_cast<void *>(DeviceContext::GetKernelExecutor().get()),
                                   "KernelExecutor has been registered!");
