@@ -35,6 +35,7 @@
 #include "mindapi/base/types.h"
 #include "ir/device_type.h"
 #include "ir/format_utils.h"
+#include "map_memory_allocator.h"
 
 using std::string;
 
@@ -43,36 +44,6 @@ namespace tensor {
 class TensorData;
 using TensorDataPtr = std::shared_ptr<TensorData>;
 }  // namespace tensor
-
-MS_CORE_API std::string NewShareMemoryHandle();
-class MS_CORE_API MapAllocator {
- public:
-  MapAllocator(const std::string &name, bool create, int fd, size_t size);
-
-  const char *filename() const { return filename_.c_str(); }
-
-  int fd() const { return fd_; }
-
-  size_t size() const { return size_; }
-
-  virtual void *data() const { return base_ptr_; }
-
-  int flags() const { return flags_; }
-
-  virtual void close();
-
-  virtual ~MapAllocator();
-
- protected:
-  std::string filename_;
-  bool create_;
-  int fd_ = -1;
-  size_t size_;
-  bool closed_ = false;
-  int flags_ = 0;
-  void *base_ptr_ = nullptr;
-};
-using MapAllocatorPtr = std::shared_ptr<MapAllocator>;
 
 class AddressAllocator {
  public:
