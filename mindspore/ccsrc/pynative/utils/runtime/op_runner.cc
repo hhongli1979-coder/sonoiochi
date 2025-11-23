@@ -78,8 +78,8 @@ void UpdateInputTensorFromDevice(const std::vector<AnfNodePtr> &input_nodes,
     if (tensor_address != nullptr) {
       auto node_kernel_tensor = AnfAlgo::GetOutputKernelTensor(input_node, 0);
       if (node_kernel_tensor->format() != DEFAULT_FORMAT) {
-        MS_LOG(EXCEPTION) << "the KernelTensor " << node_kernel_tensor->ToString() << " has special format "
-                          << kernel::GetFormatFromEnumToStr(node_kernel_tensor->format());
+        MS_LOG(DEBUG) << "the KernelTensor " << node_kernel_tensor->ToString() << " has special format "
+                      << kernel::GetFormatFromEnumToStr(node_kernel_tensor->format());
       }
       if (tensor_address->GetDeviceType() != device_context->GetDeviceType() ||
           tensor->format() != node_kernel_tensor->format()) {

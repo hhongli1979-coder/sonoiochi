@@ -1309,8 +1309,7 @@ void GEBackend::ConstructInputsRefMode(const KernelGraphPtr &func_graph, const V
       }
 
       bool is_need_sync = true;
-      auto host_tensor_address =
-        std::dynamic_pointer_cast<mindspore::device::DeviceAddress>(flatten_tensors[j]->device_address());
+      auto host_tensor_address = flatten_tensors[j]->device_address();
 
       UpdateInputsShapeAndSize(parameter, kernel_tensor, flatten_tensors[j]);
       CheckContiguousTensor(flatten_tensors[j]);
@@ -1329,6 +1328,7 @@ void GEBackend::ConstructInputsRefMode(const KernelGraphPtr &func_graph, const V
           // host is nullptr -> set & copy_to_device
           host_tensor_address = device_tensor;
           flatten_tensors[j]->set_device_address(host_tensor_address);
+          flatten_tensors[j]->set_format(kernel_tensor->format());
           is_need_sync = true;
         } else if (host_tensor_address->GetDeviceType() != device_tensor->GetDeviceType()) {
           // device_type not same -> sync_to_host & copy_to_device
@@ -1336,6 +1336,7 @@ void GEBackend::ConstructInputsRefMode(const KernelGraphPtr &func_graph, const V
           flatten_tensors[j] = flatten_tensors[j]->cpu();
           host_tensor_address = device_tensor;
           origin_tensor->set_device_address(device_tensor);
+          origin_tensor->set_format(kernel_tensor->format());
           is_need_sync = true;
         } else {
           // other not same condition -> device_copy
@@ -1344,6 +1345,7 @@ void GEBackend::ConstructInputsRefMode(const KernelGraphPtr &func_graph, const V
           }
           host_tensor_address = device_tensor;
           flatten_tensors[j]->set_device_address(device_tensor);
+          flatten_tensors[j]->set_format(kernel_tensor->format());
           is_need_sync = false;
         }
       } else {
@@ -1501,9 +1503,8 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
     MS_LOG(DEBUG) << "Create kernel tensor:" << kernel_tensor->ToString()
                   << ", output node:" << output_node->fullname_with_scope() << " output index:" << idx
                   << ", origin output kernel tensor: " << output_kernel_tensor->ToString();
-
-    tensor_device_address->SetShapeVector(out_tensor->shape());
     out_tensor->set_device_address(tensor_device_address);
+    out_tensor->set_format(kernel_tensor->format());
     outputs->emplace_back(out_tensor);
     output_types->emplace_back(kernel_tensor->GetType());
   }
