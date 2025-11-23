@@ -22,7 +22,6 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #endif
-#include "map_memory_allocator.h"
 
 namespace mindspore {
 
