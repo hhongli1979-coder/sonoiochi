@@ -13,6 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <vector>
+#include <memory>
+#include <string>
+#include <utility>
 #include <atomic>
 #include <cerrno>
 #include <random>
@@ -21,7 +25,12 @@
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
+#include <sys/types.h>
+#include <unistd.h>
 #endif
+#include "utils/log_adapter.h"
+#include "utils/ms_context.h"
+
 
 namespace mindspore {
 
