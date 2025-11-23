@@ -25,8 +25,9 @@
 
 namespace mindspore {
 
-MS_CORE_API std::string NewShareMemoryHandle();
-class MS_CORE_API MapAllocator {
+std::string NewShareMemoryHandle();
+
+class MapAllocator {
  public:
   MapAllocator(const std::string &name, bool create, int fd, size_t size);
 

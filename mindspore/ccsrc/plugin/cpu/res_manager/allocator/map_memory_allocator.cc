@@ -39,7 +39,10 @@
 // }
 
 // MapAllocator::MapAllocator(const std::string &name, bool create, int fd, size_t size)
-//     : filename_(name), create_(create), fd_(fd), size_(size) {
+//     : filename_(name), create_(create), fd_(fd), size_(size) {}
+
+// void *MapAllocator::Alloc(size_t size, uint32_t stream_id) {
+//   void *base_ptr_ = nullptr;
 // #if defined(_WIN32) || defined(_WIN64)
 //   MS_EXCEPTION(RuntimeError) << "MapAllocator don't support Win32 or Win64 platform.";
 // #else
@@ -65,7 +68,7 @@
 //   struct stat file_stat {};
 //   if (fstat(fd_, &file_stat) == -1) {
 //     errno_t fstat_errno = errno;
-//     if (create) {
+//     if (create_) {
 //       ::close(fd_);
 //     }
 //     MS_EXCEPTION(RuntimeError) << "MapAllocator: fstat failed with errno: " << fstat_errno;
@@ -92,6 +95,34 @@
 //     MS_LOG(INFO) << "Attach to shared memory " << filename_ << ", fd: " << fd_ << ", size: " << size_;
 //   }
 // #endif
+//   return base_ptr_;
+// }
+
+// bool MapAllocator::Free(void *base_ptr_) {
+//   MS_LOG(INFO) << "MapAllocator Free enter.filename:" << filename_;
+//   if (closed_) {
+//     MS_LOG(INFO) << "MapAllocator has been closed.filename:" << filename_;
+//     return;
+//   }
+//   closed_ = true;
+// #if defined(_WIN32) || defined(_WIN64)
+//   MS_EXCEPTION(RuntimeError) << "MapAllocator.close() don't support Win32 or Win64 platform.";
+// #else
+//   if (base_ptr_ != nullptr) {
+//     if (munmap(base_ptr_, size_) != 0) {
+//       MS_EXCEPTION(RuntimeError) << "MapAllocator munmap failed.";
+//     }
+//     base_ptr_ = nullptr;
+//   }
+
+//   if (fd_ >= 0) {
+//     if (::close(fd_) != 0) {
+//       MS_EXCEPTION(RuntimeError) << "MapAllocator close fd failed.";
+//     }
+//     fd_ = -1;
+//   }
+// #endif
+//   MS_LOG(INFO) << "MapAllocator filename:" << filename_ << " closed successfully.";
 // }
 
 // MapAllocator::~MapAllocator() {

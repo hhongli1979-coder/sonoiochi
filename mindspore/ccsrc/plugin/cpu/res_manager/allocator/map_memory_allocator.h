@@ -26,7 +26,7 @@
 // namespace mindspore {
 
 // MS_CORE_API std::string NewShareMemoryHandle();
-// class MS_CORE_API MapAllocator {
+// class MS_CORE_API MapAllocator : public AddressAllocator {
 //  public:
 //   MapAllocator(const std::string &name, bool create, int fd, size_t size);
 
@@ -42,7 +42,10 @@
 
 //   virtual void close();
 
-//   virtual ~MapAllocator();
+//   void *Alloc(size_t size, uint32_t stream_id) override;
+//   bool Free(void *address_ptr) override;
+
+//   virtual ~MapAllocator() = default;
 
 //  protected:
 //   std::string filename_;
@@ -51,7 +54,7 @@
 //   size_t size_;
 //   bool closed_ = false;
 //   int flags_ = 0;
-//   void *base_ptr_ = nullptr;
+// //   void *base_ptr_ = nullptr;
 // };
 // using MapAllocatorPtr = std::shared_ptr<MapAllocator>;
 
