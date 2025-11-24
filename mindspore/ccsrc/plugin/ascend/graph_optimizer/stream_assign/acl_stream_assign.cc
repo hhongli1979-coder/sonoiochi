@@ -35,6 +35,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "ops_utils/op_utils.h"
+#include "utils/compile_config.h"
 
 namespace mindspore {
 namespace device {
@@ -175,7 +176,7 @@ void SetRemoteCopyIdForKernelGraph(const KernelGraphPtr &kernel_graph) {
   if (common::GetCompileConfig("ENABLE_REMOTE_MEM_SLIDE") == "1") {
     return;
   }
-  // Create CopyInStream
+  // Create Copy In Stream
   auto remote_copy_in_stream = AscendStreamMng::GetInstance().GetRemoteCopyInStream();
   size_t remote_copy_in_stream_id;
   if (remote_copy_in_stream == nullptr) {
@@ -186,7 +187,7 @@ void SetRemoteCopyIdForKernelGraph(const KernelGraphPtr &kernel_graph) {
   }
   remote_copy_in_stream_id = AscendStreamMng::GetInstance().GetStreamId(remote_copy_in_stream);
   kernel_graph->SetRemoteCopyInStreamId(remote_copy_in_stream_id);
-  // Create CopyOutStream
+  // Create Copy Out Stream
   auto remote_copy_out_stream = AscendStreamMng::GetInstance().GetRemoteCopyOutStream();
   size_t remote_copy_out_stream_id;
   if (remote_copy_out_stream == nullptr) {
