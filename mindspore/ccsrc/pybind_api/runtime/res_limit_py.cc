@@ -28,6 +28,7 @@
 #include "utils/stream_guard.h"
 #include "utils/ms_exception.h"
 
+
 namespace mindspore {
 namespace hal {
 py::tuple GetDeviceLimit(int32_t device_id) {
