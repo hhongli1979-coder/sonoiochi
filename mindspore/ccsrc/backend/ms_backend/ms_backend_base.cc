@@ -71,7 +71,7 @@
 #include "include/cluster/topology/ps_context.h"
 #endif
 #include "include/runtime/hardware_abstract/kernel_base/graph_fusion/graph_kernel_flags.h"
-#include "include/backend/optimizer/graph_optimizer.h"
+#include "include/backend/common/pass_manager/graph_optimizer.h"
 #include "mindspore/ccsrc/include/utils/symbol_engine/symbol_engine_impl.h"
 
 #include "include/utils/compile_cache_context.h"
@@ -340,6 +340,7 @@ bool IsNodeValid(const AnfNodePtr &node) {
       return false;
     }
   } else if (common::AnfAlgo::IsCallNode(node) && HasAbstractRefOutput(node->abstract())) {
+    MS_LOG(INFO) << "Disable switch inline for call node with AbstractRefOutput:" << node->DebugString();
     return false;
   }
   return true;

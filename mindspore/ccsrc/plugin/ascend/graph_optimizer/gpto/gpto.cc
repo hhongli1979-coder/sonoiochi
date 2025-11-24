@@ -35,7 +35,7 @@
 #include "op_def/ascend_op_name.h"
 #include "utils/anf_utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/backend/kernel_graph.h"
+#include "include/backend/common/kernel_graph/kernel_graph.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/utils/anfalgo.h"
 #include "include/utils/utils.h"
@@ -3924,7 +3924,7 @@ void RunGPTO(const NotNull<KernelGraphPtr> &kernel_graph,
   const auto &backend_jit_config = kernel_graph->backend_jit_config();
   auto it = backend_jit_config.gpto_options.find("mode");
   if (it == backend_jit_config.gpto_options.end()) {
-    MS_LOG(WARNING) << "'mode' not set in gpto_options. Disabling GPTO by default";
+    MS_LOG(INFO) << "'mode' not set in gpto_options. Disabling GPTO by default";
   } else {
     const auto &mode = it->second;
     if (mode == "basic" || mode == "advance") {

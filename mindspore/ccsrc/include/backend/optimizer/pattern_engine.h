@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_COMMON_PATTERN_ENGINE_H_
-#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_COMMON_PATTERN_ENGINE_H_
+#ifndef MINDSPORE_CCSRC_INCLUDE_BACKEND_COMMON_PASS_MANAGER_PATTERN_ENGINE_H_
+#define MINDSPORE_CCSRC_INCLUDE_BACKEND_COMMON_PASS_MANAGER_PATTERN_ENGINE_H_
 
 #include <string>
 #include <sstream>
@@ -155,6 +155,8 @@ using EquivPtr = std::shared_ptr<Equiv>;
 using PrimitiveVarMap = std::unordered_map<PrimitivePtr, VarPtr>;
 using PrimitiveVarMapPtr = std::shared_ptr<PrimitiveVarMap>;
 
+inline bool DefaultTypeEq(const BaseRef &x, const BaseRef &y) { return x.type() == y.type(); }
+
 class PatternEngine {
  public:
   explicit PatternEngine(const std::shared_ptr<Visitor> &visitor) : visitor_(visitor) {}
@@ -175,4 +177,4 @@ class PatternEngine {
   std::shared_ptr<Visitor> visitor_;
 };
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_COMMON_PATTERN_ENGINE_H_
+#endif  // MINDSPORE_CCSRC_INCLUDE_BACKEND_COMMON_PASS_MANAGER_PATTERN_ENGINE_H_
