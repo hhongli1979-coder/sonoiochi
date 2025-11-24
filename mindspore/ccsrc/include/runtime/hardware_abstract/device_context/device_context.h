@@ -183,6 +183,7 @@ class RUNTIME_HARDWARE_EXPORT DeviceResManager {
   virtual bool AllocateMemory(DeviceAddress *const &address, uint32_t stream_id = UINT32_MAX) const;
   virtual void FreeMemory(DeviceAddress *const &address) const;
   virtual size_t GetMaxUsedMemorySize() const { return 0; }
+  virtual bool IsAbleFreeMemory(DeviceAddress *const &address) const { return true; }
 
   // Relevant function to manage memory statistics
   virtual size_t GetTotalMemStatistics() const { return 0; }
