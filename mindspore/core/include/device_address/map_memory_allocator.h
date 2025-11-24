@@ -28,15 +28,16 @@
 #include <sys/types.h>
 #include <unistd.h>
 #endif
+#include "mindapi/base/macros.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 
 
 namespace mindspore {
 
-std::string NewShareMemoryHandle();
+MS_CORE_API std::string NewShareMemoryHandle();
 
-class MapAllocator {
+class MS_CORE_API MapAllocator {
  public:
   MapAllocator(const std::string &name, bool create, int fd, size_t size);
 
