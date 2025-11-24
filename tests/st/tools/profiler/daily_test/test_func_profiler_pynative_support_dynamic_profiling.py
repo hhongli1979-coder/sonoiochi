@@ -23,10 +23,10 @@ from tests.st.tools.profiler.daily_test.profiler_check import MSProfilerChecker
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-def test_func_profiler_dynamic_profiler_monitor_start_1_19_change_1_19():
+def test_func_profiler_dynamic_profiler_monitor_start_6_7_change_6_7():
     """
     Feature: Profiler Dynamic Steps
-    Description: Test PyNative dynamic profiling for continuous 1–19 and 10_15.
+    Description: Test PyNative dynamic profiling for continuous 6_7 and 6_7.
     Expectation: Generate profiling data and validate expected step IDs.
     """
     data_cfg = {
@@ -49,7 +49,7 @@ def test_func_profiler_dynamic_profiler_monitor_start_1_19_change_1_19():
         "data_simplification": True,
     }
 
-    with tempfile.TemporaryDirectory(suffix="1_19") as tmpdir:
+    with tempfile.TemporaryDirectory(suffix="6_7") as tmpdir:
         cfg_path = os.path.join(tmpdir, "profiler_config.json")
         with open(cfg_path, 'w', encoding='utf-8') as file:
             json.dump(data_cfg, file, ensure_ascii=False, indent=4)
