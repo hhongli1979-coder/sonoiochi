@@ -60,6 +60,7 @@
 #include "include/cluster/init.h"
 #include "tools/profiler/profiling.h"
 #include "tools/profiler/profiler.h"
+#include "tools/profiler/mstx/mstx_impl.h"
 
 namespace mindspore {
 // namespace to support intermediate representation definition
@@ -404,6 +405,8 @@ void Pipeline::Run() {
       dump_time.Record(action.first, GetTime(), true);
 #endif
       ProcessStatus::GetInstance().RecordStart(action.first);
+      uint64_t action_first_id = 0;
+      MSTX_START(action_first_id, action.first.c_str(), nullptr, mindspore::profiler::MSTX_DOMAIN_LAUNCH_MONITOR);
       uint64_t start_time = profiler::GetClockSyscnt();
       bool result = true;
       ProfileExecute(MsProfile::GetProfile()->Step(action.first), [&result, &action, this]() {
@@ -426,6 +429,7 @@ void Pipeline::Run() {
         }
       });
       (void)profiler::CollectHostInfo(kCompiler, action.first, action.first, start_time, profiler::GetClockSyscnt(), 0);
+      MSTX_END(action_first_id, mindspore::profiler::MSTX_DOMAIN_LAUNCH_MONITOR);
       ProcessStatus::GetInstance().RecordEnd();
       if (!result) {
         MS_LOG(INTERNAL_EXCEPTION) << "Pipeline running to end, failed in step:" << action.first;

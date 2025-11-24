@@ -763,6 +763,7 @@ class Model:
 
     def _exec_preprocess(self, is_train, dataset, dataset_sink_mode, sink_size=-1, epoch_num=1, dataset_helper=None):
         """Initializes dataset."""
+        from mindspore.profiler import mstx
         if is_train:
             network = self._train_network
             phase = 'train'
@@ -776,12 +777,17 @@ class Model:
         if dataset_helper is None:
             vlog_print("1", "ME", __file__, sys._getframe().f_lineno, "Begin to create DatasetHelper.")
             logger.info("Begin to create DatasetHelper.")
+            range_id_dataset_sink = mstx.range_start(message="dataset_sink", domain="launch_monitor")
             dataset_helper = DatasetHelper(dataset, dataset_sink_mode, sink_size, epoch_num)
+            mstx.range_end(range_id=range_id_dataset_sink, domain="launch_monitor")
 
         if dataset_sink_mode:
             vlog_print("1", "ME", __file__, sys._getframe().f_lineno, "Begin to connect network with dataset.")
             logger.info("Begin to connect network with dataset.")
+            range_id_connect_network_with_dataset = mstx.range_start(message="connect_network_with_dataset",
+                                                                     domain="launch_monitor")
             network = connect_network_with_dataset(network, dataset_helper)
+            mstx.range_end(range_id=range_id_connect_network_with_dataset, domain="launch_monitor")
 
         if self._need_reset_data and is_train:
             _set_training_dataset(dataset_helper)
@@ -935,7 +941,10 @@ class Model:
                 vlog_print("1", "ME", __file__, sys._getframe().f_lineno,
                            "Begin waiting for dataset warmup in model.build().")
                 logger.info("Begin waiting for dataset warmup in model.build() procedure.")
+                from mindspore.profiler import mstx
+                range_id_dataset_warmup = mstx.range_start(message="dataset_warmup", domain="launch_monitor")
                 self._waiting_for_dataset_warmup_ready(train_dataset)
+                mstx.range_end(range_id=range_id_dataset_warmup, domain="launch_monitor")
                 vlog_print("1", "ME", __file__, sys._getframe().f_lineno,
                            "The dataset warmup was successful in model.build().")
                 logger.info("The dataset warmup was successful in model.build() procedure.")
