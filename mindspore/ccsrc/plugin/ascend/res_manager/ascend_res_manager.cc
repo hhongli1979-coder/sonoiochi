@@ -506,13 +506,25 @@ void AscendResManager::FreeMemory(DeviceAddress *const &address) const {
     return;
   }
 
-  MS_LOG(DEBUG) << "Free memory from device address:" << address << " ptr:" << device_ptr;
+  MS_LOG(ERROR) << "Free memory from device address:" << address << " ptr:" << device_ptr;
   if (MS_UNLIKELY(allocator != nullptr)) {
     allocator->Free(device_ptr);
   } else {
     FreeMemory(device_ptr);
   }
   address->set_ptr(nullptr);
+}
+
+bool AscendResManager::IsAbleFreeMemory(DeviceAddress *const &address) const {
+  MS_EXCEPTION_IF_NULL(address);
+  void *device_ptr = address->GetMutablePtr();
+  auto allocator = address->allocator();
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  if (MS_UNLIKELY(allocator != nullptr)) {
+    MS_LOG(ERROR) << "Output: " << address;
+    return true;
+  }
+  return mem_manager_->IsAbleFreeMemFromMemPool(device_ptr);
 }
 
 void AscendResManager::FreeMemory(void *ptr) const {
