@@ -83,6 +83,7 @@ Array操作
     mindspore.ops.cat
     mindspore.ops.channel_shuffle
     mindspore.ops.chunk
+    mindspore.ops.chunk_ext
     mindspore.ops.column_stack
     mindspore.ops.concat
     mindspore.ops.conj
@@ -152,6 +153,7 @@ Array操作
     mindspore.ops.space_to_batch_nd
     mindspore.ops.sparse_segment_mean
     mindspore.ops.split
+    mindspore.ops.split_ext
     mindspore.ops.squeeze
     mindspore.ops.stack
     mindspore.ops.strided_slice

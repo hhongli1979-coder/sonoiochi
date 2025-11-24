@@ -48,6 +48,7 @@ from .array_func import (
     full,
     full_like,
     chunk,
+    chunk_ext,
     tile,
     size,
     ones,
