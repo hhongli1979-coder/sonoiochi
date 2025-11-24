@@ -53,7 +53,9 @@ bool CopyToHostKernel::Launch(const std::vector<KernelTensor *> &inputs, const s
   }
   const auto input = inputs[0];
   MS_EXCEPTION_IF_NULL(input);
-  const auto output = outputs[0];
+  auto param = inputs[3];
+  MS_EXCEPTION_IF_NULL(param);
+  const auto output = (param->dtype_id() == kMetaTypeNone) ? outputs[0] : param;
   MS_EXCEPTION_IF_NULL(output);
   const auto input_device_addr = input->device_address();
   const auto output_device_addr = output->device_address();

@@ -1248,6 +1248,10 @@ def jit(
             +---------------------------+---------------------------+-------------------------+
             | infer_boost               |  Ascend                   |  ms_backend             |
             +---------------------------+---------------------------+-------------------------+
+            | offload_weight            |  Ascend                   |  ms_backend             |
+            +---------------------------+---------------------------+-------------------------+
+            | offload_activation        |  Ascend                   |  ms_backend             |
+            +---------------------------+---------------------------+-------------------------+
 
             - disable_format_transform (bool, optional): Whether to disable the automatic format transform function
               from NCHW to NHWC. When the network training performance of fp16 is worse than fp32,
@@ -1274,6 +1278,13 @@ def jit(
 
               - on: Enable inference mode, get better infer performance.
               - off: Disable inference mode, use forward for inference. The performance is poor.
+
+            - offload_weight (bool, optional): Used to control whether the weights need to be offloaded.
+               The weights to be offloaded must be those initialized on the Remote side.
+               This interface is experimental. Default: ``False`` .
+
+            - offload_activation (bool, optional): Used to control whether the activation need to be offloaded.
+               This interface is experimental. Default: ``False`` .
 
     Returns:
         Function, if `fn` is not None, returns a callable function that will execute the compiled function; If `fn` is

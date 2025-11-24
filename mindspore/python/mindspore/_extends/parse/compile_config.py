@@ -371,6 +371,38 @@ Value Range:
 """
 GRAD_JIT_FILTER = '1'
 
+"""
+Name: REMOTE_MEMORY_SELECT_DISTANCE
+Function: Indicate minimum usage distance for node to offload.
+Value Range: Int value.
+    Default: 100
+"""
+REMOTE_MEMORY_SELECT_DISTANCE = '100'
+
+"""
+Name: REMOTE_MEMORY_SELECT_NUM
+Function: Indicate number of data to offload.
+Value Range: Int value.
+    Default: 100
+"""
+REMOTE_MEMORY_SELECT_NUM = '100'
+
+"""
+Name: REMOTE_MEMORY_PREFETCH_DISTANCE
+Function: Indicate data prefetch distance.
+Value Range: Int value.
+    Default: 50
+"""
+REMOTE_MEMORY_PREFETCH_DISTANCE = '50'
+
+"""
+Name: REMOTE_MEMORY_RELEASE_DISTANCE
+Function: Indicate data release wait distance.
+Value Range: Int value.
+    Default: 0
+"""
+REMOTE_MEMORY_RELEASE_DISTANCE = '0'
+
 __all__ = [
     "COMPILE_PROFILE",
     "COMPILE_PROFILE_FINISH_ACTION",
@@ -410,5 +442,9 @@ __all__ = [
     "CHECK_PASS_NODE_SCOPE",
     "JIT_ENABLE_AUGASSIGN_INPLACE",
     "GRAD_JIT_FILTER",
-    "JIT_ENABLE_AUGASSIGN_INPLACE_FALLBACK"
+    "JIT_ENABLE_AUGASSIGN_INPLACE_FALLBACK",
+    "REMOTE_MEMORY_SELECT_DISTANCE",
+    "REMOTE_MEMORY_SELECT_NUM",
+    "REMOTE_MEMORY_PREFETCH_DISTANCE",
+    "REMOTE_MEMORY_RELEASE_DISTANCE"
 ]
