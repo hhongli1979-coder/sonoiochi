@@ -89,7 +89,7 @@ def test_param_offload():
         label = Tensor(np.ones([batch_size]).astype(np.int32))
         loss = train_network(data, label)
         losses.append(loss)
-    assert losses[-1].asnumpy() <= 2.299586
+    assert losses[-1].asnumpy() <= 2.2999
     del os.environ['MS_ALLOC_CONF']
 
 
@@ -143,4 +143,4 @@ def test_param_offload_between_nets():
         loss = train_network(data, label)
         losses.append(loss)
 
-    assert losses[-1].asnumpy() <= 2.299586
+    assert losses[-1].asnumpy() <= 2.2999

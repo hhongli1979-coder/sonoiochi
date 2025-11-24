@@ -12,14 +12,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+'''test initialize parameter'''
 import os
 import pytest
+import psutil
+from mindspore import context, ops
+from mindspore.common import set_seed
+from mindspore.communication import create_group, get_rank
 from mindspore.communication.management import init
 from mindspore.nn.utils import no_init_parameters
-from mindspore.parallel import init_parameters
+from mindspore.parallel import Layout, init_parameters
 from mindspore.parallel.spmd.hsdp.hsdp import hsdp
 from tests.mark_utils import arg_mark
 from tests.st.auto_parallel.spmd.common_net import DenseL3
+from tests.st.auto_parallel.spmd.common_net import DenseMutiLayerNet
 
 @arg_mark(plat_marks=["platform_ascend"], level_mark="level0", card_mark="onecard", essential_mark="essential")
 @pytest.mark.parametrize('use_hsdp', [True, False])
@@ -46,3 +52,107 @@ def test_init_parameters(use_hsdp):
         hsdp(net, shard_size, threshold, optimizer_level)
 
     init_parameters(net)
+
+
+@arg_mark(plat_marks=["platform_ascend"], level_mark="level0", card_mark="onecard", essential_mark="essential")
+def test_init_parameters_mem():
+    '''
+    Feature: init parameters.
+    Description: test init parameter with device data.
+    Expectation: Run success
+    '''
+    num_layer = 24
+    hidden_size = 16384
+
+    process = psutil.Process(os.getpid())
+    origin_memory = process.memory_info().rss
+
+    with no_init_parameters():
+        net = DenseMutiLayerNet(hidden_size, num_layer)
+    init_parameters(net)
+    net_init_memory = process.memory_info().rss - origin_memory
+
+    context.set_context(device_target="CPU")
+
+    with no_init_parameters():
+        net2 = DenseMutiLayerNet(hidden_size, num_layer)
+    init_parameters(net2)
+    net_init_cpu_memory = process.memory_info().rss - net_init_memory
+    assert net_init_cpu_memory > net_init_memory * 10
+
+def test_param_init_with_tp_dp():
+    '''
+    Feature: parameter init.
+    Description: parameter init with tp and dp.
+    Expectation: tp slice init data is difference and dp slice init data is same
+    '''
+    init()
+    set_seed(1)
+    num_layer = 1
+    hidden_size = 1024
+    with no_init_parameters():
+        net = DenseMutiLayerNet(hidden_size, num_layer)
+
+    device_matrix = (2, 4)
+    alias_name = ("dp", "mp")
+    rank_list = list(range(8))
+    layout = Layout(device_matrix, alias_name, rank_list)
+    w_layout = layout("mp", "None")
+    x_layout = layout("dp", "None")
+    b_layout = layout("None", "None")
+    for i in range(num_layer):
+        net.layers[i].dense1.weight = net.layers[i].dense1.weight.local_to_global(w_layout)
+        net.layers[i].bias = net.layers[i].bias.local_to_global(b_layout)
+
+    hsdp(net, shard_size=1)
+    init_parameters(net)
+
+    rank_id = get_rank()
+    dp_rank = rank_id % 4
+    rank_list = [dp_rank, dp_rank + 4]
+    rank_list_str = "_".join([str(i) for i in rank_list])
+    dp_group = "check_dp_param_init_group_" + rank_list_str
+    create_group(dp_group, rank_list)
+
+    tp_rank = rank_id // 4 * 4
+    rank_list = list(range(tp_rank, tp_rank + 4))
+    rank_list_str = "_".join([str(i) for i in rank_list])
+    tp_group = "check_tp_param_init_group_" + rank_list_str
+    create_group(tp_group, rank_list)
+    allreduce_sum_dp = ops.AllReduce(group=dp_group)
+    allreduce_sum_tp = ops.AllReduce(group=tp_group)
+
+    for i in range(num_layer):
+        # dp check same value
+        data = net.layers[i].dense1.weight
+        if rank_id > 3:
+            data = -data
+        result = allreduce_sum_dp(data)
+        dp_elem_sum = result.asnumpy().sum()
+        assert dp_elem_sum == 0
+
+        # tp check difference value
+        data = net.layers[i].dense1.weight
+        if rank_id % 2 != 0:
+            data = -data
+        result = allreduce_sum_tp(data)
+        tp_elem_sum = result.asnumpy().sum()
+        assert tp_elem_sum != 0
+
+    # check train process ok
+    loss_fn = nn.MSELoss()
+    def forward_fn(data, label):
+        logits = net(data)
+        loss = loss_fn(logits, label)
+        return loss, logits
+    
+    optimizer = nn.Adam(net.trainable_params(), learning_rate)
+    grad_fn = ms.value_and_grad(forward_fn, None, net.trainable_params(), has_aux=True)
+
+    data = Tensor(np.random.randn(1, hidden_size).astype(np.float32))
+    data = data.local_to_global(x_layout)
+    label = Tensor(np.random.randn(1, hidden_size).astype(np.float32))
+    label = label.local_to_global(x_layout)
+
+    _, grads = grad_fn(data, label)
+    optimizer(grads)
