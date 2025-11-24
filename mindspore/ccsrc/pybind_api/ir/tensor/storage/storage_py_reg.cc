@@ -277,6 +277,10 @@ static PyObject *StoragePy_isShared(PyObject *self, PyObject *noargs) {
   auto self_ = StoragePy_Unpack(self);
   auto device_type = self_.device();
   if (device_type == "Ascend") {
+    MS_LOG(WARNING) << "Storage.is_shared() will always return true for NPU tensor. However, reduce_tensor method "
+                       "in mindspore.multiprocessing module does not support NPU tensor currently, so inter-process "
+                       "communication(IPC) is not available for NPU tensor.";
+    return True;
     Py_RETURN_TRUE;
   }
   if (self_.GetMapAllocator()) {
