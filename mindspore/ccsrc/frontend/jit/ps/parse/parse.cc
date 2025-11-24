@@ -921,11 +921,43 @@ FunctionBlockPtr Parser::ParseLambdaFunction(const py::object &node, const Funct
   return func_block;
 }
 
+void Parser::SetCurrentStreamId(const int64_t stream_id) {
+  if (stream_id < 0) {
+    MS_LOG(ERROR) << "Invalid stream_id: " << stream_id << ", must be non-negative.";
+    return;
+  }
+  stream_ids_.push(stream_id);
+  MS_LOG(DEBUG) << "SetCurrentStreamId stream_id: " << stream_id << ", stack size: " << stream_ids_.size();
+}
+
+void Parser::ClearCurrentStreamId() {
+  if (stream_ids_.empty()) {
+    MS_LOG(ERROR) << "ClearCurrentStreamId failed";
+    return;
+  }
+  MS_LOG(DEBUG) << "ClearCurrentStreamName stream_id: " << stream_ids_.top()
+                << ", stack size: " << (stream_ids_.size() - 1);
+  stream_ids_.pop();
+}
+
+void Parser::TagSubgraphWithStream(const FuncGraphPtr &subgraph) {
+  if (subgraph == nullptr || stream_ids_.empty()) {
+    MS_LOG(ERROR) << "TagSubgraphWithStream failed";
+    return;
+  }
+  auto stream_id = stream_ids_.top();
+  subgraph->set_flag(FUNC_GRAPH_FLAG_NO_INLINE, true);
+  subgraph->set_attr(FUNC_GRAPH_FLAG_NO_INLINE_WITH_STREAM_CTX, MakeValue(stream_id));
+  subgraph->set_attr(kFuncGraphFlagStreamId, MakeValue(stream_id));
+  MS_LOG(DEBUG) << "TagSubgraphWithStream stream_id: " << stream_id << ", subgraph: " << subgraph->ToString();
+}
+
 FunctionBlockPtr Parser::ParseStatements(const FunctionBlockPtr &block, const py::object &nodes) {
   auto node_list = py::cast<py::list>(nodes);
   size_t count = py::len(node_list);
   MS_LOG(DEBUG) << "The nodes count is " << count;
   auto sub_block = block;
+  bool in_stream_context = !stream_ids_.empty();
   for (size_t i = 0; i < count; ++i) {
     MS_LOG(DEBUG) << "Start parse statement[" << i << "]: " << py::str(node_list[i])
                   << ", block: " << sub_block->ToString();
@@ -935,6 +967,9 @@ FunctionBlockPtr Parser::ParseStatements(const FunctionBlockPtr &block, const py
     auto next_block = ParseStatement(sub_block, node);
     MS_EXCEPTION_IF_NULL(next_block);
     MS_EXCEPTION_IF_NULL(next_block->func_graph());
+    if (in_stream_context && next_block != sub_block) {
+      TagSubgraphWithStream(next_block->func_graph());
+    }
     // Propagate flag of return statement back;
     if (sub_block != block && sub_block->is_return_statement_inside()) {
       MS_LOG(DEBUG) << "Sub block: " << sub_block->ToString()
@@ -4601,6 +4636,34 @@ AnfNodePtr Parser::ParseWithitem(const FunctionBlockPtr &block, const py::object
   return enter_node;
 }
 
+py::object Parser::GetMSJitStreamObj(const FunctionBlockPtr &block, const py::object &context_expr_obj) {
+  py::object function_ast_node = python_adapter::GetPyObjAttr(context_expr_obj, "func");
+  auto arg_type =
+    AstSubType(py::cast<int32_t>(ast_->CallParseModFunction(PYTHON_PARSE_GET_AST_TYPE, function_ast_node)));
+  if (arg_type == AST_SUB_TYPE_NAME) {
+    std::string name_id = py::cast<std::string>(python_adapter::GetPyObjAttr(function_ast_node, "id"));
+    MS_LOG(DEBUG) << "The name of call node is: " << name_id;
+    bool is_ms_jit_stream_ctx = ast_->CallParserObjMethod(PYTHON_MOD_CHECK_IS_MS_JIT_STREAM_CTX, name_id).cast<bool>();
+    MS_LOG(DEBUG) << "is_ms_jit_stream_ctx: " << is_ms_jit_stream_ctx;
+    if (!is_ms_jit_stream_ctx) {
+      return py::none();
+    }
+    py::list args = python_adapter::GetPyObjAttr(context_expr_obj, "args");
+    MS_LOG(DEBUG) << "args: " << py::str(args);
+    if (args.size() != 1) {
+      MS_LOG(EXCEPTION) << "Only supports a stream in the with statement.";
+    }
+    std::string stream_name = py::cast<std::string>(python_adapter::GetPyObjAttr(args[0], "id"));
+    MS_LOG(DEBUG) << "The stream_name: " << stream_name;
+    py::object stream_obj = ast_->CallParserObjMethod(PYTHON_MOD_GET_MS_JIT_STREAM_OBJ, stream_name);
+    MS_LOG(DEBUG) << "The stream_obj: " << py::str(stream_obj);
+    if (!stream_obj.is_none()) {
+      return stream_obj;
+    }
+  }
+  return py::none();
+}
+
 // with expression [as variable]:
 //      with-block
 FunctionBlockPtr Parser::ParseWith(const FunctionBlockPtr &block, const py::object &node) {
@@ -4617,6 +4680,54 @@ FunctionBlockPtr Parser::ParseWith(const FunctionBlockPtr &block, const py::obje
     // with Sample() as sample:
     // mean context_expr is Sample(), sample is optional_vars
     py::object context_expr_obj = python_adapter::GetPyObjAttr(items_obj, "context_expr");
+
+    // Check if is MSJitStreamCtx, get the stream object(s1) form 'with statement'.
+    // with MyMsJitStreamCtx(s1):
+    auto stream_obj = GetMSJitStreamObj(block, context_expr_obj);
+    if (!py::isinstance<py::none>(stream_obj)) {
+      // Currently only support: with MsJitStreamCtx(s1)
+      if (items_objs.size() != 1) {
+        MS_LOG(EXCEPTION) << "Only supports a stream in the with statement.";
+      }
+
+      py::object stream_obj_id =
+        python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_MOD_GET_OBJ_ID, stream_obj);
+      if (py::isinstance<py::none>(stream_obj_id)) {
+        MS_LOG(INTERNAL_EXCEPTION) << "Get py obj failed";
+      }
+      auto id = stream_obj_id.cast<std::string>();
+      MS_LOG(DEBUG) << "The id of stream obj is: " << id;
+      static std::map<std::string, uint32_t> stream_map;
+      if (stream_map.find(id) == stream_map.end()) {
+        static int64_t stream_id = 1;
+        stream_map[id] = stream_id++;
+      }
+      SetCurrentStreamId(stream_map[id]);
+
+      FunctionBlockPtr body_block = MakeFunctionBlock();
+      MS_EXCEPTION_IF_NULL(body_block);
+      auto body_func_graph = body_block->func_graph();
+      MS_EXCEPTION_IF_NULL(body_func_graph);
+      TagSubgraphWithStream(body_func_graph);
+      block->Jump(body_block, {});
+      body_block->Mature();
+      py::object body_node = python_adapter::GetPyObjAttr(node, "body");
+      body_block = ParseStatements(body_block, body_node);
+      ClearCurrentStreamId();
+
+      FunctionBlockPtr after_block = MakeFunctionBlock();
+      after_block->Mature();
+      auto after_func = after_block->func_graph();
+      MS_EXCEPTION_IF_NULL(after_func);
+      after_func->set_flag(FUNC_GRAPH_FLAG_NO_INLINE, true);
+
+      auto body_func = body_block->func_graph();
+      MS_EXCEPTION_IF_NULL(body_func);
+      if (body_func->get_return() == nullptr) {
+        body_block->Jump(after_block, {});
+      }
+      return after_block;
+    }
     AnfNodePtr context_expr_node = ParseExprNode(block, context_expr_obj);
     context_expr_nodes.push(context_expr_node);
     auto enter_node = ParseWithitem(block, items_obj, context_expr_node);
