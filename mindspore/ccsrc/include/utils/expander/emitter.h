@@ -633,6 +633,9 @@ class COMMON_EXPORT Emitter {
   virtual NodePtr LeakyReLUGradExt(const NodePtr &dy, const NodePtr &input, const NodePtr &negative_slope,
                                    const NodePtr &is_result) {
     return Emit("LeakyReLUGradExt", {dy, input, negative_slope, is_result});
+  virtual NodePtr RandExt(const NodePtr &shape, const NodePtr &seed, const NodePtr &offset, const NodePtr &dtype,
+                          const NodePtr &device) {
+    return Emit("RandExt", {shape, seed, offset, dtype, device});
   }
   virtual NodePtr LinSpaceExt(const NodePtr &start, const NodePtr &end, const NodePtr &steps, const NodePtr &dtype) {
     return Emit("LinSpaceExt", {start, end, steps, dtype});

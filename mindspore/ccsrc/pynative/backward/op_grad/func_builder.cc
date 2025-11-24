@@ -461,6 +461,1314 @@ NodePtr FuncBuilder::InplaceCopy(const NodePtr &variable, const NodePtr &value, 
 NodePtr FuncBuilder::AsStrided(const NodePtr &input, const NodePtr &size, const NodePtr &stride,
                                const NodePtr &storage_offset) {
   return NativeFunc::AsStrided(input, size, stride, storage_offset);
+NodePtr FuncBuilder::StackExt(const NodePtr &tensors, const NodePtr &dim) {
+  tensors->SetValue(FillZeros(tensors->Value(), tensors->abstract()));
+  return NativeFunc::StackExt(tensors, dim);
+}
+
+NodePtr FuncBuilder::Tile(const NodePtr &input, const NodePtr &dims) {
+  MS_EXCEPTION_IF_NULL(input);
+  MS_EXCEPTION_IF_NULL(dims);
+  ValuePtr dims_ptr = dims->BuildValue();
+  if (dims_ptr->isa<ValueSequence>()) {
+    const auto &dims_seq = dims_ptr->cast<ValueSequencePtr>();
+    if (input->shape().size() == 0 && dims_seq->size() == 0) {
+      return input;
+    }
+  }
+  return NativeFunc::Tile(input, dims);
+}
+
+NodePtr FuncBuilder::InnerCommAllReduce(const NodePtr &grad, const NodePtr &op, const NodePtr &group) {
+  MS_LOG(DEBUG) << "Enter InnerCommAllReduce Grad.";
+  auto node_ptr = NativeFunc::InnerCommAllReduce(grad, op, group);
+  std::shared_ptr<CommFuncNode> comm_func_ptr = std::dynamic_pointer_cast<CommFuncNode>(node_ptr);
+  MS_EXCEPTION_IF_NULL(comm_func_ptr);
+  auto handle = comm_func_ptr->comm_handle();
+  MS_EXCEPTION_IF_NULL(handle);
+  handle->Wait();
+  return node_ptr;
+}
+
+NodePtr FuncBuilder::InnerCommAllGather(const NodePtr &grad, const NodePtr &rank_size, const NodePtr &group) {
+  MS_LOG(DEBUG) << "Enter InnerCommAllGather Grad.";
+  auto node_ptr = NativeFunc::InnerCommAllGather(grad, rank_size, group);
+  std::shared_ptr<CommFuncNode> comm_func_ptr = std::dynamic_pointer_cast<CommFuncNode>(node_ptr);
+  MS_EXCEPTION_IF_NULL(comm_func_ptr);
+  auto handle = comm_func_ptr->comm_handle();
+  MS_EXCEPTION_IF_NULL(handle);
+  handle->Wait();
+  return node_ptr;
+}
+
+NodePtr FuncBuilder::InnerCommReduceScatter(const NodePtr &grad, const NodePtr &rank_size, const NodePtr &type,
+                                            const NodePtr &group) {
+  MS_LOG(DEBUG) << "Enter InnerCommReduceScatter Grad.";
+  auto node_ptr = NativeFunc::InnerCommReduceScatter(grad, rank_size, type, group);
+  std::shared_ptr<CommFuncNode> comm_func_ptr = std::dynamic_pointer_cast<CommFuncNode>(node_ptr);
+  MS_EXCEPTION_IF_NULL(comm_func_ptr);
+  auto handle = comm_func_ptr->comm_handle();
+  MS_EXCEPTION_IF_NULL(handle);
+  handle->Wait();
+  return node_ptr;
+}
+
+NodePtr FuncBuilder::InnerCommIsend(const NodePtr &grad, const NodePtr &rank_size, const NodePtr &group,
+                                    const NodePtr &tag) {
+  MS_LOG(DEBUG) << "Enter InnerCommIsend Grad.";
+  auto node_ptr = NativeFunc::InnerCommIsend(grad, rank_size, group, tag);
+  std::shared_ptr<CommFuncNode> comm_func_ptr = std::dynamic_pointer_cast<CommFuncNode>(node_ptr);
+  MS_EXCEPTION_IF_NULL(comm_func_ptr);
+  auto handle = comm_func_ptr->comm_handle();
+  MS_EXCEPTION_IF_NULL(handle);
+  handle->Wait();
+  return node_ptr;
+}
+
+NodePtr FuncBuilder::InnerCommIrecv(const NodePtr &tag, const NodePtr &rank_size, const NodePtr &shape,
+                                    const NodePtr &group, const NodePtr &type) {
+  MS_LOG(DEBUG) << "Enter InnerCommIrecv Grad.";
+  auto node_ptr = NativeFunc::InnerCommIrecv(tag, rank_size, shape, group, type);
+  std::shared_ptr<CommFuncNode> comm_func_ptr = std::dynamic_pointer_cast<CommFuncNode>(node_ptr);
+  MS_EXCEPTION_IF_NULL(comm_func_ptr);
+  auto handle = comm_func_ptr->comm_handle();
+  MS_EXCEPTION_IF_NULL(handle);
+  handle->Wait();
+  return node_ptr;
+}
+
+NodePtr FuncBuilder::InnerCommAllToAllV(const NodePtr &grad, const NodePtr &group, const NodePtr &send_numel_list,
+                                        const NodePtr &recv_numel_list, const NodePtr &rank_size,
+                                        const NodePtr &split_sizes_empty) {
+  MS_LOG(DEBUG) << "Enter InnerCommAllToAllV Grad.";
+  auto node_ptr =
+    NativeFunc::InnerCommAllToAllV(grad, group, send_numel_list, recv_numel_list, rank_size, split_sizes_empty);
+  std::shared_ptr<CommFuncNode> comm_func_ptr = std::dynamic_pointer_cast<CommFuncNode>(node_ptr);
+  MS_EXCEPTION_IF_NULL(comm_func_ptr);
+  auto handle = comm_func_ptr->comm_handle();
+  MS_EXCEPTION_IF_NULL(handle);
+  handle->Wait();
+  return node_ptr;
+}
+
+NodePtr FuncBuilder::BatchNormGrad(const NodePtrList &inputs, bool is_scale_or_bias_grad) {
+  return pass_forward_->BatchNormGradToBNInferGrad(inputs, is_scale_or_bias_grad);
+}
+
+NodePtr FuncBuilder::SparseSoftmaxCrossEntropyWithLogits(const NodePtrList &inputs, const expander::DAttr &attrs,
+                                                         const NodePtr &out, const NodePtr &dout, bool is_graph_mode) {
+  return pass_forward_->GradSparseSoftmaxCrossEntropyWithLogitsUnifyMindIR(inputs, attrs, out, dout, is_graph_mode);
+}
+
+NodePtr FuncBuilder::Depend(const NodePtr &value, const NodePtr &expr) { return value; }
+
+NodePtr FuncBuilder::TupleGetItem(const NodePtr &input, size_t i) {
+  auto value = input->Value();
+  if (!value->isa<ValueSequence>()) {
+    MS_LOG(EXCEPTION) << "Input value should be sequence"
+                      << "but got " << value->ToString();
+  }
+  auto seq = value->cast<ValueSequencePtr>();
+  if (seq->size() <= i) {
+    MS_LOG(EXCEPTION) << "Input value sequence size should > " << i << " but got " << value->ToString();
+  }
+  abstract::AbstractBasePtr item_abs = nullptr;
+  auto seq_abs = input->abstract()->cast<abstract::AbstractSequencePtr>();
+  if (seq_abs != nullptr && seq_abs->size() == seq->size()) {
+    item_abs = seq_abs->elements()[i];
+  }
+  return NewFuncNode(seq->value()[i], item_abs, input->input_type());
+}
+
+NodePtr FuncBuilder::OutZeros(const NodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!node->Value()->isa<ValueSequence>()) {
+    return NewFuncNode(kNone, node->abstract(), InputType::kConstant);
+  }
+  auto val_seq = node->Value()->cast<ValueSequencePtr>();
+  if (val_seq->size() == kSizeZero) {
+    return NewFuncNode(kNone, nullptr, InputType::kConstant);
+  }
+  const auto &value = val_seq->value()[kIndexZero];
+  if (!value->isa<tensor::Tensor>()) {
+    return NewFuncNode(kNone, nullptr, InputType::kConstant);
+  }
+  ValuePtrList values(val_seq->size(), kNone);
+  return NewFuncNode(std::make_shared<ValueTuple>(values), node->abstract(), InputType::kConstant);
+}
+
+ValuePtr FuncBuilder::Ones(const tensor::TensorPtr &tensor) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  if (tensor->data_type() != kNumberTypeComplex64 && tensor->data_type() != kNumberTypeComplex128) {
+    return Ones(Value<ShapeVector>(tensor->shape()), Value(static_cast<int64_t>(tensor->data_type())))->Value();
+  }
+  auto ones_abs = CommonUtils::SetAbstractValueToAnyValue(tensor->ToAbstract());
+  NodePtr input = NewFuncNode(tensor, ones_abs, InputType::kOpOutput);
+  return EmitOp(prim::kPrimOnesLike, {input})->Value();
+}
+
+ValuePtr FuncBuilder::Zeros(const tensor::TensorPtr &tensor) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  if (tensor->data_type() != kNumberTypeComplex64 && tensor->data_type() != kNumberTypeComplex128) {
+    return Zeros(Value<std::vector<int64_t>>(tensor->shape()), Value(static_cast<int64_t>(tensor->data_type())))
+      ->Value();
+  }
+  auto zeros_abs = CommonUtils::SetAbstractValueToAnyValue(tensor->ToAbstract());
+  auto input = NewFuncNode(tensor, zeros_abs, InputType::kOpOutput);
+  return ZerosLike(input)->Value();
+}
+
+ValuePtr FuncBuilder::Add(const ValuePtr &input, const ValuePtr &other) {
+  MS_EXCEPTION_IF_NULL(input);
+  MS_EXCEPTION_IF_NULL(other);
+  auto input_abs = CommonUtils::SetAbstractValueToAnyValue(input->ToAbstract());
+  auto other_abs = CommonUtils::SetAbstractValueToAnyValue(other->ToAbstract());
+  auto input_node = NewFuncNode(input, input_abs, InputType::kOpOutput);
+  auto other_node = NewFuncNode(other, other_abs, InputType::kOpOutput);
+  return NativeFunc::Add(input_node, other_node)->Value();
+}
+
+NodePtr FuncBuilder::TupleGetItem(const NodePtr &input, const NodePtr &index) {
+  auto value = index->Value();
+  size_t i = GetValue<int64_t>(value);
+  return TupleGetItem(input, i);
+}
+
+NodePtr FuncBuilder::MakeTuple(const NodePtrList &inputs) {
+  ValuePtrList values;
+  AbstractBasePtrList abs;
+  std::transform(inputs.begin(), inputs.end(), std::back_inserter(values),
+                 [](const NodePtr &node) { return node->Value(); });
+  auto value = std::make_shared<ValueTuple>(values);
+  auto tuple_node = NewFuncNode(value, nullptr, InputType::kOpOutput);
+  return tuple_node;
+}
+
+NodePtr FuncBuilder::MakeList(const NodePtrList &inputs) { return MakeTuple(inputs); }
+
+NodePtr FuncBuilder::Conditional(const NodePtr &cond, const expander::Emitter::BlockFunc &true_case,
+                                 const expander::Emitter::BlockFunc &false_case) {
+  NodePtrList result;
+  if (ParseCond(cond)) {
+    result = true_case(this);
+  } else {
+    result = false_case(this);
+  }
+  if (result.size() == kSizeOne) {
+    return result[kIndex0];
+  }
+  return MakeTuple(result);
+}
+
+NodePtr FuncBuilder::ScalarEq(const NodePtr &lhs, const NodePtr &rhs, const TypePtr &dst_type) {
+  auto lhs_val = lhs->Value();
+  auto rhs_val = rhs->Value();
+  ValuePtr result;
+  if (lhs_val->isa<BoolImm>() && rhs_val->isa<BoolImm>()) {
+    result = MakeValue(GetValue<bool>(lhs_val) == GetValue<bool>(rhs_val));
+  } else {
+    result = prim::ScalarEq({lhs->Value(), rhs->Value()});
+  }
+  MS_LOG(DEBUG) << "ScalarEq op: lhs " << lhs_val->ToString() << ", rhs " << rhs_val->ToString();
+  return NewFuncNode(result, nullptr, InputType::kOpOutput);
+}
+
+void FuncBuilder::SetInputs(std::string instance_name, const std::vector<NodePtr> *inputs,
+                            mindspore::HashMap<std::string, ValuePtr> *attrs_ptr) {
+  instance_name_ = std::move(instance_name);
+  inputs_ptr_ = inputs;
+  attrs_ptr_ = attrs_ptr;
+}
+
+void FuncBuilder::ResetInputs() {
+  inputs_ptr_ = nullptr;
+  attrs_ptr_ = nullptr;
+}
+
+NodePtrList FuncBuilder::FlattenNode(const NodePtr &input) {
+  if (!input->Value()->isa<ValueSequence>()) {
+    return {input};
+  }
+  auto value_seq = input->Value()->cast<ValueSequencePtr>()->value();
+  auto value_abs = input->abstract()->cast<abstract::AbstractSequencePtr>();
+  MS_EXCEPTION_IF_NULL(value_abs);
+  NodePtrList flattenNodes;
+  flattenNodes.reserve(value_seq.size());
+  for (size_t i = 0; i < value_seq.size(); ++i) {
+    auto &value = value_seq[i];
+    (void)flattenNodes.emplace_back(NewFuncNode(value, value_abs->elements()[i], input->input_type()));
+  }
+  return flattenNodes;
+}
+
+ValuePtr FuncBuilder::FillZeros(const ValuePtr &value, const abstract::AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(value);
+  MS_EXCEPTION_IF_NULL(abs);
+  auto convert_value = value;
+  if (value->isa<None>()) {
+    if (abs->isa<abstract::AbstractTensor>()) {
+      auto tensor_dtype = abs->BuildType()->cast<TensorTypePtr>();
+      MS_EXCEPTION_IF_NULL(tensor_dtype);
+      auto dtype = tensor_dtype->element();
+      auto shape = PyNativeAlgo::Common::BuildShape(abs);
+      auto zero_node = Zeros(Value(shape), Value(static_cast<int64_t>(dtype->type_id())));
+      convert_value = zero_node->Value();
+    } else {
+      MS_LOG(DEBUG) << "None value abstract got None abstract!";
+    }
+  } else if (value->isa<ValueSequence>() && abs->isa<abstract::AbstractSequence>()) {
+    auto seq = value->cast<ValueSequencePtr>();
+    auto abs_list = abs->cast<abstract::AbstractSequencePtr>();
+    std::vector<ValuePtr> value_list;
+    value_list.reserve(seq->value().size());
+    for (size_t i = 0; i < seq->value().size(); ++i) {
+      const auto &val = seq->value()[i];
+      const auto &temp_abs = abs_list->elements()[i];
+      auto convert = FillZeros(val, temp_abs);
+      (void)value_list.emplace_back(convert);
+    }
+    convert_value = std::make_shared<ValueTuple>(value_list);
+  } else if (abs->isa<abstract::AbstractDictionary>()) {
+    auto seq = value->cast<ValueSequencePtr>();
+    MS_EXCEPTION_IF_NULL(seq);
+    auto abs_list = abs->cast<abstract::AbstractDictionaryPtr>();
+    MS_EXCEPTION_IF_NULL(abs_list);
+    std::vector<ValuePtr> val_list;
+    val_list.reserve(seq->value().size());
+    MS_EXCEPTION_IF_CHECK_FAIL(seq->value().size() == abs_list->elements().size(),
+                               "Value size should be same as abs size!");
+    for (size_t i = 0; i < seq->value().size(); ++i) {
+      const auto &val = seq->value()[i];
+      const auto &temp_abs = abs_list->elements()[i].second;
+      auto convert = FillZeros(val, temp_abs);
+      (void)val_list.emplace_back(convert);
+    }
+    convert_value = std::make_shared<ValueTuple>(val_list);
+  }
+  return convert_value;
+}
+
+NodePtr FuncBuilder::FloorDiv(const NodePtr &input, const NodePtr &other) {
+  auto [lhs, rhs] = UnifyDtype(input, other);
+  return NativeFunc::FloorDiv(lhs, rhs);
+}
+
+// Auto generate
+NodePtr FuncBuilder::Ones(const NodePtr &shape, const NodePtr &dtype) { return NativeFunc::Ones(shape, dtype); }
+
+NodePtr FuncBuilder::LerpScalar(const NodePtr &input, const NodePtr &end, const NodePtr &weight) {
+  return NativeFunc::LerpScalar(input, end, weight);
+}
+
+NodePtr FuncBuilder::Atanh(const NodePtr &input) { return NativeFunc::Atanh(input); }
+
+NodePtr FuncBuilder::ClampScalar(const NodePtr &input, const NodePtr &min, const NodePtr &max) {
+  return NativeFunc::ClampScalar(input, min, max);
+}
+
+NodePtr FuncBuilder::InplaceRandom(const NodePtr &input, const NodePtr &from_, const NodePtr &to, const NodePtr &seed,
+                                   const NodePtr &offset) {
+  return NativeFunc::InplaceRandom(input, from_, to, seed, offset);
+}
+
+NodePtr FuncBuilder::ClampTensor(const NodePtr &input, const NodePtr &min, const NodePtr &max) {
+  return NativeFunc::ClampTensor(input, min, max);
+}
+
+NodePtr FuncBuilder::Kthvalue(const NodePtr &input, const NodePtr &k, const NodePtr &dim, const NodePtr &keepdim) {
+  return NativeFunc::Kthvalue(input, k, dim, keepdim);
+}
+
+NodePtr FuncBuilder::CumsumExt(const NodePtr &input, const NodePtr &dim, const NodePtr &dtype) {
+  return NativeFunc::CumsumExt(input, dim, dtype);
+}
+
+NodePtr FuncBuilder::SplitTensor(const NodePtr &input, const NodePtr &split_size, const NodePtr &dim) {
+  return NativeFunc::SplitTensor(input, split_size, dim);
+}
+
+NodePtr FuncBuilder::InplaceUniform(const NodePtr &input, const NodePtr &from_, const NodePtr &to, const NodePtr &seed,
+                                    const NodePtr &offset) {
+  return NativeFunc::InplaceUniform(input, from_, to, seed, offset);
+}
+
+NodePtr FuncBuilder::RotaryPositionEmbeddingGrad(const NodePtr &dy, const NodePtr &cos, const NodePtr &sin,
+                                                 const NodePtr &dx, const NodePtr &mode) {
+  return NativeFunc::RotaryPositionEmbeddingGrad(dy, cos, sin, dx, mode);
+}
+
+NodePtr FuncBuilder::KLDiv(const NodePtr &input, const NodePtr &target, const NodePtr &reduction,
+                           const NodePtr &log_target) {
+  return NativeFunc::KLDiv(input, target, reduction, log_target);
+}
+
+NodePtr FuncBuilder::OnesLikeExt(const NodePtr &input, const NodePtr &dtype) {
+  return NativeFunc::OnesLikeExt(input, dtype);
+}
+
+NodePtr FuncBuilder::Embedding(const NodePtr &input, const NodePtr &weight, const NodePtr &padding_idx,
+                               const NodePtr &max_norm, const NodePtr &norm_type, const NodePtr &scale_grad_by_freq) {
+  return NativeFunc::Embedding(input, weight, padding_idx, max_norm, norm_type, scale_grad_by_freq);
+}
+
+NodePtr FuncBuilder::SoftplusExt(const NodePtr &input, const NodePtr &beta, const NodePtr &threshold) {
+  return NativeFunc::SoftplusExt(input, beta, threshold);
+}
+
+NodePtr FuncBuilder::ViewAs(const NodePtr &input, const NodePtr &other) { return NativeFunc::ViewAs(input, other); }
+
+NodePtr FuncBuilder::Cosh(const NodePtr &input) { return NativeFunc::Cosh(input); }
+
+NodePtr FuncBuilder::GroupNorm(const NodePtr &input, const NodePtr &num_groups, const NodePtr &weight,
+                               const NodePtr &bias, const NodePtr &eps) {
+  return NativeFunc::GroupNorm(input, num_groups, weight, bias, eps);
+}
+
+NodePtr FuncBuilder::InnerIndex(const NodePtr &input, const NodePtr &indices) {
+  return NativeFunc::InnerIndex(input, indices);
+}
+
+NodePtr FuncBuilder::InplaceIndexPut(const NodePtr &input, const NodePtr &indices, const NodePtr &values,
+                                     const NodePtr &accumulate) {
+  return NativeFunc::InplaceIndexPut(input, indices, values, accumulate);
+}
+
+NodePtr FuncBuilder::AddRmsNorm(const NodePtr &x1, const NodePtr &x2, const NodePtr &gamma, const NodePtr &epsilon) {
+  return NativeFunc::AddRmsNorm(x1, x2, gamma, epsilon);
+}
+
+NodePtr FuncBuilder::ReplicationPad3DGrad(const NodePtr &grad_output, const NodePtr &input, const NodePtr &padding) {
+  return NativeFunc::ReplicationPad3DGrad(grad_output, input, padding);
+}
+
+NodePtr FuncBuilder::FlashAttentionScoreGrad(
+  const NodePtr &query, const NodePtr &key, const NodePtr &value, const NodePtr &dy, const NodePtr &pse_shift,
+  const NodePtr &drop_mask, const NodePtr &padding_mask, const NodePtr &atten_mask, const NodePtr &softmax_max,
+  const NodePtr &softmax_sum, const NodePtr &softmax_in, const NodePtr &attention_in, const NodePtr &prefix,
+  const NodePtr &actual_seq_qlen, const NodePtr &actual_seq_kvlen, const NodePtr &head_num, const NodePtr &keep_prob,
+  const NodePtr &scale_value, const NodePtr &pre_tokens, const NodePtr &next_tokens, const NodePtr &inner_precise,
+  const NodePtr &input_layout, const NodePtr &sparse_mode) {
+  return NativeFunc::FlashAttentionScoreGrad(query, key, value, dy, pse_shift, drop_mask, padding_mask, atten_mask,
+                                             softmax_max, softmax_sum, softmax_in, attention_in, prefix,
+                                             actual_seq_qlen, actual_seq_kvlen, head_num, keep_prob, scale_value,
+                                             pre_tokens, next_tokens, inner_precise, input_layout, sparse_mode);
+}
+
+NodePtr FuncBuilder::BitwiseNot(const NodePtr &input) { return NativeFunc::BitwiseNot(input); }
+
+NodePtr FuncBuilder::ConvolutionStr(const NodePtr &input, const NodePtr &weight, const NodePtr &bias,
+                                    const NodePtr &stride, const NodePtr &padding, const NodePtr &dilation,
+                                    const NodePtr &transposed, const NodePtr &output_padding, const NodePtr &groups) {
+  return NativeFunc::ConvolutionStr(input, weight, bias, stride, padding, dilation, transposed, output_padding, groups);
+}
+
+NodePtr FuncBuilder::LogSoftmax(const NodePtr &logits, const NodePtr &axis) {
+  return NativeFunc::LogSoftmax(logits, axis);
+}
+
+NodePtr FuncBuilder::RemainderScalarTensor(const NodePtr &input, const NodePtr &other) {
+  return NativeFunc::RemainderScalarTensor(input, other);
+}
+
+NodePtr FuncBuilder::Addmm(const NodePtr &input, const NodePtr &mat1, const NodePtr &mat2, const NodePtr &beta,
+                           const NodePtr &alpha) {
+  return NativeFunc::Addmm(input, mat1, mat2, beta, alpha);
+}
+
+NodePtr FuncBuilder::GridSampler3DGrad(const NodePtr &grad, const NodePtr &input_x, const NodePtr &grid,
+                                       const NodePtr &interpolation_mode, const NodePtr &padding_mode,
+                                       const NodePtr &align_corners, const NodePtr &output_mask) {
+  return NativeFunc::GridSampler3DGrad(grad, input_x, grid, interpolation_mode, padding_mode, align_corners,
+                                       output_mask);
+}
+
+NodePtr FuncBuilder::MoeDistributeDispatch(
+  const NodePtr &x, const NodePtr &expert_ids, const NodePtr &ep_world_size, const NodePtr &ep_rank_id,
+  const NodePtr &moe_expert_num, const NodePtr &expert_scales, const NodePtr &scales, const NodePtr &x_active_mask,
+  const NodePtr &group_ep, const NodePtr &group_tp, const NodePtr &tp_world_size, const NodePtr &tp_rank_id,
+  const NodePtr &expert_shard_type, const NodePtr &shared_expert_num, const NodePtr &shared_expert_rank_num,
+  const NodePtr &quant_mode, const NodePtr &global_bs, const NodePtr &expert_token_nums_type) {
+  return NativeFunc::MoeDistributeDispatch(x, expert_ids, ep_world_size, ep_rank_id, moe_expert_num, expert_scales,
+                                           scales, x_active_mask, group_ep, group_tp, tp_world_size, tp_rank_id,
+                                           expert_shard_type, shared_expert_num, shared_expert_rank_num, quant_mode,
+                                           global_bs, expert_token_nums_type);
+}
+
+NodePtr FuncBuilder::Polar(const NodePtr &abs, const NodePtr &angle) { return NativeFunc::Polar(abs, angle); }
+
+NodePtr FuncBuilder::Sqrt(const NodePtr &x) { return NativeFunc::Sqrt(x); }
+
+NodePtr FuncBuilder::TraceExt(const NodePtr &input) { return NativeFunc::TraceExt(input); }
+
+NodePtr FuncBuilder::Unique2(const NodePtr &input, const NodePtr &sorted, const NodePtr &return_inverse,
+                             const NodePtr &return_counts) {
+  return NativeFunc::Unique2(input, sorted, return_inverse, return_counts);
+}
+
+NodePtr FuncBuilder::LogSigmoidGrad(const NodePtr &dy, const NodePtr &input, const NodePtr &buffer) {
+  return NativeFunc::LogSigmoidGrad(dy, input, buffer);
+}
+
+NodePtr FuncBuilder::BatchMatMulExt(const NodePtr &input, const NodePtr &mat2) {
+  return NativeFunc::BatchMatMulExt(input, mat2);
+}
+
+NodePtr FuncBuilder::RepeatInterleaveGrad(const NodePtr &input, const NodePtr &repeats, const NodePtr &dim) {
+  return NativeFunc::RepeatInterleaveGrad(input, repeats, dim);
+}
+
+NodePtr FuncBuilder::MoeTokenUnpermuteGrad(const NodePtr &permuted_tokens, const NodePtr &unpermuted_tokens_grad,
+                                           const NodePtr &sorted_indices, const NodePtr &probs,
+                                           const NodePtr &padded_mode, const NodePtr &restore_shape) {
+  return NativeFunc::MoeTokenUnpermuteGrad(permuted_tokens, unpermuted_tokens_grad, sorted_indices, probs, padded_mode,
+                                           restore_shape);
+}
+
+NodePtr FuncBuilder::FillTensor(const NodePtr &size, const NodePtr &fill_value, const NodePtr &dtype) {
+  return NativeFunc::FillTensor(size, fill_value, dtype);
+}
+
+NodePtr FuncBuilder::AvgPool2DGrad(const NodePtr &grad, const NodePtr &image, const NodePtr &kernel_size,
+                                   const NodePtr &stride, const NodePtr &padding, const NodePtr &ceil_mode,
+                                   const NodePtr &count_include_pad, const NodePtr &divisor_override) {
+  return NativeFunc::AvgPool2DGrad(grad, image, kernel_size, stride, padding, ceil_mode, count_include_pad,
+                                   divisor_override);
+}
+
+NodePtr FuncBuilder::BitwiseXorTensor(const NodePtr &input, const NodePtr &other) {
+  return NativeFunc::BitwiseXorTensor(input, other);
+}
+
+NodePtr FuncBuilder::ReplicationPad2D(const NodePtr &input, const NodePtr &padding) {
+  return NativeFunc::ReplicationPad2D(input, padding);
+}
+
+NodePtr FuncBuilder::SigmoidGrad(const NodePtr &y, const NodePtr &dy) { return NativeFunc::SigmoidGrad(y, dy); }
+
+NodePtr FuncBuilder::AvgPool3DGradExt(const NodePtr &grad, const NodePtr &input, const NodePtr &kernel_size,
+                                      const NodePtr &stride, const NodePtr &padding, const NodePtr &ceil_mode,
+                                      const NodePtr &count_include_pad, const NodePtr &divisor_override) {
+  return NativeFunc::AvgPool3DGradExt(grad, input, kernel_size, stride, padding, ceil_mode, count_include_pad,
+                                      divisor_override);
+}
+
+NodePtr FuncBuilder::RandExt(const NodePtr &shape, const NodePtr &seed, const NodePtr &offset, const NodePtr &dtype,
+                             const NodePtr &device) {
+  return NativeFunc::RandExt(shape, seed, offset, dtype, device);
+}
+
+NodePtr FuncBuilder::GreaterEqualScalar(const NodePtr &input, const NodePtr &other) {
+  return NativeFunc::GreaterEqualScalar(input, other);
+}
+
+NodePtr FuncBuilder::HSigmoidGrad(const NodePtr &grads, const NodePtr &input_x) {
+  return NativeFunc::HSigmoidGrad(grads, input_x);
+}
+
+NodePtr FuncBuilder::Swiglu(const NodePtr &input, const NodePtr &dim) { return NativeFunc::Swiglu(input, dim); }
+
+NodePtr FuncBuilder::SplitWithSizeView(const NodePtr &input, const NodePtr &split_size, const NodePtr &dim) {
+  return NativeFunc::SplitWithSizeView(input, split_size, dim);
+}
+
+NodePtr FuncBuilder::Squeeze(const NodePtr &input, const NodePtr &axis) { return NativeFunc::Squeeze(input, axis); }
+
+NodePtr FuncBuilder::UpsampleNearest2D(const NodePtr &x, const NodePtr &output_size, const NodePtr &scales) {
+  return NativeFunc::UpsampleNearest2D(x, output_size, scales);
+}
+
+NodePtr FuncBuilder::Sin(const NodePtr &input) { return NativeFunc::Sin(input); }
+
+NodePtr FuncBuilder::TopkExt(const NodePtr &input, const NodePtr &k, const NodePtr &dim, const NodePtr &largest,
+                             const NodePtr &sorted) {
+  return NativeFunc::TopkExt(input, k, dim, largest, sorted);
+}
+
+NodePtr FuncBuilder::BinaryCrossEntropyGrad(const NodePtr &input, const NodePtr &target, const NodePtr &grad_output,
+                                            const NodePtr &weight, const NodePtr &reduction) {
+  return NativeFunc::BinaryCrossEntropyGrad(input, target, grad_output, weight, reduction);
+}
+
+NodePtr FuncBuilder::SwigluGrad(const NodePtr &grad_output, const NodePtr &input, const NodePtr &dim) {
+  return NativeFunc::SwigluGrad(grad_output, input, dim);
+}
+
+NodePtr FuncBuilder::InplaceScatterValue(const NodePtr &input, const NodePtr &dim, const NodePtr &index,
+                                         const NodePtr &value) {
+  return NativeFunc::InplaceScatterValue(input, dim, index, value);
+}
+
+NodePtr FuncBuilder::InplaceReLU(const NodePtr &input) { return NativeFunc::InplaceReLU(input); }
+
+NodePtr FuncBuilder::SiLU(const NodePtr &input) { return NativeFunc::SiLU(input); }
+
+NodePtr FuncBuilder::AddLayerNormGrad(const NodePtr &dy, const NodePtr &x1, const NodePtr &x2, const NodePtr &rstd,
+                                      const NodePtr &mean, const NodePtr &gamma, const NodePtr &dsumOptional) {
+  return NativeFunc::AddLayerNormGrad(dy, x1, x2, rstd, mean, gamma, dsumOptional);
+}
+
+NodePtr FuncBuilder::HShrink(const NodePtr &input, const NodePtr &lambd) { return NativeFunc::HShrink(input, lambd); }
+
+NodePtr FuncBuilder::Take(const NodePtr &input, const NodePtr &index) { return NativeFunc::Take(input, index); }
+
+NodePtr FuncBuilder::Std(const NodePtr &input, const NodePtr &dim, const NodePtr &correction, const NodePtr &keepdim) {
+  return NativeFunc::Std(input, dim, correction, keepdim);
+}
+
+NodePtr FuncBuilder::InplaceErfinv(const NodePtr &input) { return NativeFunc::InplaceErfinv(input); }
+
+NodePtr FuncBuilder::ToDevice(const NodePtr &input, const NodePtr &device, const NodePtr &dtype,
+                              const NodePtr &non_blocking, const NodePtr &copy) {
+  return NativeFunc::ToDevice(input, device, dtype, non_blocking, copy);
+}
+
+NodePtr FuncBuilder::FmodTensor(const NodePtr &input, const NodePtr &other) {
+  return NativeFunc::FmodTensor(input, other);
+}
+
+NodePtr FuncBuilder::MaskedFill(const NodePtr &input_x, const NodePtr &mask, const NodePtr &value) {
+  return NativeFunc::MaskedFill(input_x, mask, value);
+}
+
+NodePtr FuncBuilder::InplaceTanh(const NodePtr &input) { return NativeFunc::InplaceTanh(input); }
+
+NodePtr FuncBuilder::Expm1(const NodePtr &input) { return NativeFunc::Expm1(input); }
+
+NodePtr FuncBuilder::InplaceMaskedScatter(const NodePtr &input, const NodePtr &mask, const NodePtr &source) {
+  return NativeFunc::InplaceMaskedScatter(input, mask, source);
+}
+
+NodePtr FuncBuilder::Neg(const NodePtr &input) { return NativeFunc::Neg(input); }
+
+NodePtr FuncBuilder::InplaceBernoulliTensor(const NodePtr &input, const NodePtr &p, const NodePtr &seed,
+                                            const NodePtr &offset) {
+  return NativeFunc::InplaceBernoulliTensor(input, p, seed, offset);
+}
+
+NodePtr FuncBuilder::DiagonalView(const NodePtr &input, const NodePtr &offset, const NodePtr &dim1,
+                                  const NodePtr &dim2) {
+  return NativeFunc::DiagonalView(input, offset, dim1, dim2);
+}
+
+NodePtr FuncBuilder::FillScalar(const NodePtr &size, const NodePtr &fill_value, const NodePtr &dtype) {
+  return NativeFunc::FillScalar(size, fill_value, dtype);
+}
+
+NodePtr FuncBuilder::AdaptiveMaxPool1D(const NodePtr &input, const NodePtr &output_size) {
+  return NativeFunc::AdaptiveMaxPool1D(input, output_size);
+}
+
+NodePtr FuncBuilder::LinalgQr(const NodePtr &A, const NodePtr &mode) { return NativeFunc::LinalgQr(A, mode); }
+
+NodePtr FuncBuilder::ArgMinWithValue(const NodePtr &input, const NodePtr &axis, const NodePtr &keep_dims) {
+  return NativeFunc::ArgMinWithValue(input, axis, keep_dims);
+}
+
+NodePtr FuncBuilder::L1LossBackwardExt(const NodePtr &grad_output, const NodePtr &input, const NodePtr &target,
+                                       const NodePtr &reduction) {
+  return NativeFunc::L1LossBackwardExt(grad_output, input, target, reduction);
+}
+
+NodePtr FuncBuilder::ReflectionPad2D(const NodePtr &input, const NodePtr &padding) {
+  return NativeFunc::ReflectionPad2D(input, padding);
+}
+
+NodePtr FuncBuilder::LogicalXor(const NodePtr &input, const NodePtr &other) {
+  return NativeFunc::LogicalXor(input, other);
+}
+
+NodePtr FuncBuilder::Cummax(const NodePtr &input, const NodePtr &axis) { return NativeFunc::Cummax(input, axis); }
+
+NodePtr FuncBuilder::Minimum(const NodePtr &input, const NodePtr &other) { return NativeFunc::Minimum(input, other); }
+
+NodePtr FuncBuilder::AdaptiveAvgPool2DExt(const NodePtr &input, const NodePtr &output_size) {
+  return NativeFunc::AdaptiveAvgPool2DExt(input, output_size);
+}
+
+NodePtr FuncBuilder::GatherDGradV2(const NodePtr &x, const NodePtr &dim, const NodePtr &index, const NodePtr &dout) {
+  return NativeFunc::GatherDGradV2(x, dim, index, dout);
+}
+
+NodePtr FuncBuilder::SmoothL1Loss(const NodePtr &prediction, const NodePtr &target, const NodePtr &beta,
+                                  const NodePtr &reduction) {
+  return NativeFunc::SmoothL1Loss(prediction, target, beta, reduction);
+}
+
+NodePtr FuncBuilder::CumminExt(const NodePtr &input, const NodePtr &dim) { return NativeFunc::CumminExt(input, dim); }
+
+NodePtr FuncBuilder::BCEWithLogitsLoss(const NodePtr &input, const NodePtr &target, const NodePtr &weight,
+                                       const NodePtr &posWeight, const NodePtr &reduction) {
+  return NativeFunc::BCEWithLogitsLoss(input, target, weight, posWeight, reduction);
+}
+
+NodePtr FuncBuilder::BroadcastToView(const NodePtr &input, const NodePtr &shape) {
+  return NativeFunc::BroadcastToView(input, shape);
+}
+
+NodePtr FuncBuilder::RandLikeExt(const NodePtr &tensor, const NodePtr &seed, const NodePtr &offset,
+                                 const NodePtr &dtype) {
+  return NativeFunc::RandLikeExt(tensor, seed, offset, dtype);
+}
+
+NodePtr FuncBuilder::InplaceExp(const NodePtr &input) { return NativeFunc::InplaceExp(input); }
+
+NodePtr FuncBuilder::BitwiseAndTensor(const NodePtr &input, const NodePtr &other) {
+  return NativeFunc::BitwiseAndTensor(input, other);
+}
+
+NodePtr FuncBuilder::UpsampleNearest3DGrad(const NodePtr &dy, const NodePtr &input_size, const NodePtr &output_size,
+                                           const NodePtr &scales) {
+  return NativeFunc::UpsampleNearest3DGrad(dy, input_size, output_size, scales);
+}
+
+NodePtr FuncBuilder::MultiScaleDeformableAttn(const NodePtr &value, const NodePtr &shape, const NodePtr &offset,
+                                              const NodePtr &locations, const NodePtr &weight) {
+  return NativeFunc::MultiScaleDeformableAttn(value, shape, offset, locations, weight);
+}
+
+NodePtr FuncBuilder::LogicalOr(const NodePtr &x, const NodePtr &y) { return NativeFunc::LogicalOr(x, y); }
+
+NodePtr FuncBuilder::MaxPoolWithMask(const NodePtr &x, const NodePtr &kernel_size, const NodePtr &strides,
+                                     const NodePtr &pads, const NodePtr &dilation, const NodePtr &ceil_mode,
+                                     const NodePtr &argmax_type) {
+  return NativeFunc::MaxPoolWithMask(x, kernel_size, strides, pads, dilation, ceil_mode, argmax_type);
+}
+
+NodePtr FuncBuilder::InplaceFloorDivides(const NodePtr &input, const NodePtr &other) {
+  return NativeFunc::InplaceFloorDivides(input, other);
+}
+
+NodePtr FuncBuilder::ScatterAddExt(const NodePtr &input, const NodePtr &dim, const NodePtr &index, const NodePtr &src) {
+  return NativeFunc::ScatterAddExt(input, dim, index, src);
+}
+
+NodePtr FuncBuilder::ReflectionPad3D(const NodePtr &input, const NodePtr &padding) {
+  return NativeFunc::ReflectionPad3D(input, padding);
+}
+
+NodePtr FuncBuilder::HSwishGrad(const NodePtr &y_grad, const NodePtr &x) { return NativeFunc::HSwishGrad(y_grad, x); }
+
+NodePtr FuncBuilder::FlattenExt(const NodePtr &input, const NodePtr &start_dim, const NodePtr &end_dim) {
+  return NativeFunc::FlattenExt(input, start_dim, end_dim);
+}
+
+NodePtr FuncBuilder::Square(const NodePtr &input) { return NativeFunc::Square(input); }
+
+NodePtr FuncBuilder::Addbmm(const NodePtr &input, const NodePtr &batch1, const NodePtr &batch2, const NodePtr &beta,
+                            const NodePtr &alpha) {
+  return NativeFunc::Addbmm(input, batch1, batch2, beta, alpha);
+}
+
+NodePtr FuncBuilder::Arange(const NodePtr &start, const NodePtr &end, const NodePtr &step, const NodePtr &dtype) {
+  return NativeFunc::Arange(start, end, step, dtype);
+}
+
+NodePtr FuncBuilder::InplaceIndexFillTensor(const NodePtr &input, const NodePtr &dim, const NodePtr &index,
+                                            const NodePtr &value) {
+  return NativeFunc::InplaceIndexFillTensor(input, dim, index, value);
+}
+
+NodePtr FuncBuilder::Round(const NodePtr &input, const NodePtr &decimals) { return NativeFunc::Round(input, decimals); }
+
+NodePtr FuncBuilder::SliceExtView(const NodePtr &input, const NodePtr &dim, const NodePtr &start, const NodePtr &end,
+                                  const NodePtr &step) {
+  return NativeFunc::SliceExtView(input, dim, start, end, step);
+}
+
+NodePtr FuncBuilder::ArgMinExt(const NodePtr &input, const NodePtr &dim, const NodePtr &keepdim) {
+  return NativeFunc::ArgMinExt(input, dim, keepdim);
+}
+
+NodePtr FuncBuilder::ReplicationPad1DGrad(const NodePtr &grad_output, const NodePtr &input, const NodePtr &padding) {
+  return NativeFunc::ReplicationPad1DGrad(grad_output, input, padding);
+}
+
+NodePtr FuncBuilder::MaskedSelectGrad(const NodePtr &input, const NodePtr &mask, const NodePtr &grad) {
+  return NativeFunc::MaskedSelectGrad(input, mask, grad);
+}
+
+NodePtr FuncBuilder::SubExt(const NodePtr &input, const NodePtr &other, const NodePtr &alpha) {
+  return NativeFunc::SubExt(input, other, alpha);
+}
+
+NodePtr FuncBuilder::InnerMoeTokenUnpermute(const NodePtr &permuted_tokens, const NodePtr &sorted_indices,
+                                            const NodePtr &probs, const NodePtr &padded_mode,
+                                            const NodePtr &restore_shape) {
+  return NativeFunc::InnerMoeTokenUnpermute(permuted_tokens, sorted_indices, probs, padded_mode, restore_shape);
+}
+
+NodePtr FuncBuilder::SelectExtView(const NodePtr &input, const NodePtr &dim, const NodePtr &index) {
+  return NativeFunc::SelectExtView(input, dim, index);
+}
+
+NodePtr FuncBuilder::InplaceMaskedFillTensor(const NodePtr &input, const NodePtr &mask, const NodePtr &value) {
+  return NativeFunc::InplaceMaskedFillTensor(input, mask, value);
+}
+
+NodePtr FuncBuilder::InplaceDivMod(const NodePtr &input, const NodePtr &other, const NodePtr &rounding_mode) {
+  return NativeFunc::InplaceDivMod(input, other, rounding_mode);
+}
+
+NodePtr FuncBuilder::NormalFloatTensor(const NodePtr &mean, const NodePtr &std, const NodePtr &seed,
+                                       const NodePtr &offset) {
+  return NativeFunc::NormalFloatTensor(mean, std, seed, offset);
+}
+
+NodePtr FuncBuilder::SplitTensorView(const NodePtr &input, const NodePtr &split_size, const NodePtr &dim) {
+  return NativeFunc::SplitTensorView(input, split_size, dim);
+}
+
+NodePtr FuncBuilder::ReflectionPad2DGrad(const NodePtr &grad_output, const NodePtr &input, const NodePtr &padding) {
+  return NativeFunc::ReflectionPad2DGrad(grad_output, input, padding);
+}
+
+NodePtr FuncBuilder::Sign(const NodePtr &input) { return NativeFunc::Sign(input); }
+
+NodePtr FuncBuilder::Narrow(const NodePtr &input, const NodePtr &dim, const NodePtr &start, const NodePtr &length) {
+  return NativeFunc::Narrow(input, dim, start, length);
+}
+
+NodePtr FuncBuilder::GridSampler3D(const NodePtr &input_x, const NodePtr &grid, const NodePtr &interpolation_mode,
+                                   const NodePtr &padding_mode, const NodePtr &align_corners) {
+  return NativeFunc::GridSampler3D(input_x, grid, interpolation_mode, padding_mode, align_corners);
+}
+
+NodePtr FuncBuilder::AddLayerNormV2(const NodePtr &x1, const NodePtr &x2, const NodePtr &gamma, const NodePtr &beta,
+                                    const NodePtr &epsilon, const NodePtr &additionalOut) {
+  return NativeFunc::AddLayerNormV2(x1, x2, gamma, beta, epsilon, additionalOut);
+}
+
+NodePtr FuncBuilder::IsInf(const NodePtr &input) { return NativeFunc::IsInf(input); }
+
+NodePtr FuncBuilder::InplaceIndexAddExt(const NodePtr &input, const NodePtr &dim, const NodePtr &index,
+                                        const NodePtr &source, const NodePtr &alpha) {
+  return NativeFunc::InplaceIndexAddExt(input, dim, index, source, alpha);
+}
+
+NodePtr FuncBuilder::BatchNormGradExt(const NodePtr &dout, const NodePtr &input, const NodePtr &weight,
+                                      const NodePtr &running_mean, const NodePtr &running_var,
+                                      const NodePtr &saved_mean, const NodePtr &saved_rstd, const NodePtr &training,
+                                      const NodePtr &eps, const NodePtr &output_mask) {
+  return NativeFunc::BatchNormGradExt(dout, input, weight, running_mean, running_var, saved_mean, saved_rstd, training,
+                                      eps, output_mask);
+}
+
+NodePtr FuncBuilder::DivMod(const NodePtr &input, const NodePtr &other, const NodePtr &rounding_mode) {
+  return NativeFunc::DivMod(input, other, rounding_mode);
+}
+
+NodePtr FuncBuilder::Slice(const NodePtr &input, const NodePtr &begin, const NodePtr &size) {
+  return NativeFunc::Slice(input, begin, size);
+}
+
+NodePtr FuncBuilder::RandIntLike(const NodePtr &input, const NodePtr &low, const NodePtr &high, const NodePtr &seed,
+                                 const NodePtr &offset, const NodePtr &dtype) {
+  return NativeFunc::RandIntLike(input, low, high, seed, offset, dtype);
+}
+
+NodePtr FuncBuilder::AsStrided(const NodePtr &input, const NodePtr &size, const NodePtr &stride,
+                               const NodePtr &storage_offset) {
+  return NativeFunc::AsStrided(input, size, stride, storage_offset);
+}
+
+NodePtr FuncBuilder::MaxPoolGradWithIndices(const NodePtr &x, const NodePtr &grad, const NodePtr &argmax,
+                                            const NodePtr &kernel_size, const NodePtr &strides, const NodePtr &pads,
+                                            const NodePtr &dilation, const NodePtr &ceil_mode,
+                                            const NodePtr &argmax_type) {
+  return NativeFunc::MaxPoolGradWithIndices(x, grad, argmax, kernel_size, strides, pads, dilation, ceil_mode,
+                                            argmax_type);
+}
+
+NodePtr FuncBuilder::RemainderTensorScalar(const NodePtr &input, const NodePtr &other) {
+  return NativeFunc::RemainderTensorScalar(input, other);
+}
+
+NodePtr FuncBuilder::FmodScalar(const NodePtr &input, const NodePtr &other) {
+  return NativeFunc::FmodScalar(input, other);
+}
+
+NodePtr FuncBuilder::Randn(const NodePtr &shape, const NodePtr &seed, const NodePtr &offset, const NodePtr &dtype) {
+  return NativeFunc::Randn(shape, seed, offset, dtype);
+}
+
+NodePtr FuncBuilder::BitwiseXorScalar(const NodePtr &input, const NodePtr &other) {
+  return NativeFunc::BitwiseXorScalar(input, other);
+}
+
+NodePtr FuncBuilder::UpsampleTrilinear3D(const NodePtr &x, const NodePtr &output_size, const NodePtr &scales,
+                                         const NodePtr &align_corners) {
+  return NativeFunc::UpsampleTrilinear3D(x, output_size, scales, align_corners);
+}
+
+NodePtr FuncBuilder::ArgMaxWithValue(const NodePtr &input, const NodePtr &axis, const NodePtr &keep_dims) {
+  return NativeFunc::ArgMaxWithValue(input, axis, keep_dims);
+}
+
+NodePtr FuncBuilder::InplaceFloor(const NodePtr &input) { return NativeFunc::InplaceFloor(input); }
+
+NodePtr FuncBuilder::UnstackExtView(const NodePtr &input, const NodePtr &dim) {
+  return NativeFunc::UnstackExtView(input, dim);
+}
+
+NodePtr FuncBuilder::InplaceFloorDivide(const NodePtr &input, const NodePtr &other) {
+  return NativeFunc::InplaceFloorDivide(input, other);
+}
+
+NodePtr FuncBuilder::InplaceSubExt(const NodePtr &input, const NodePtr &other, const NodePtr &alpha) {
+  return NativeFunc::InplaceSubExt(input, other, alpha);
+}
+
+NodePtr FuncBuilder::GeLU(const NodePtr &input) { return NativeFunc::GeLU(input); }
+
+NodePtr FuncBuilder::ReplicationPad1D(const NodePtr &input, const NodePtr &padding) {
+  return NativeFunc::ReplicationPad1D(input, padding);
+}
+
+NodePtr FuncBuilder::InplaceCopy(const NodePtr &input, const NodePtr &src, const NodePtr &non_blocking) {
+  return NativeFunc::InplaceCopy(input, src, non_blocking);
+}
+
+NodePtr FuncBuilder::Baddbmm(const NodePtr &input, const NodePtr &batch1, const NodePtr &batch2, const NodePtr &beta,
+                             const NodePtr &alpha) {
+  return NativeFunc::Baddbmm(input, batch1, batch2, beta, alpha);
+}
+
+NodePtr FuncBuilder::ExpandDims(const NodePtr &input_x, const NodePtr &axis) {
+  return NativeFunc::ExpandDims(input_x, axis);
+}
+
+NodePtr FuncBuilder::LeakyReLUExt(const NodePtr &input, const NodePtr &negative_slope) {
+  return NativeFunc::LeakyReLUExt(input, negative_slope);
+}
+
+NodePtr FuncBuilder::UniqueDim(const NodePtr &input, const NodePtr &sorted, const NodePtr &return_inverse,
+                               const NodePtr &dim) {
+  return NativeFunc::UniqueDim(input, sorted, return_inverse, dim);
+}
+
+NodePtr FuncBuilder::HistcExt(const NodePtr &input, const NodePtr &bins, const NodePtr &min, const NodePtr &max) {
+  return NativeFunc::HistcExt(input, bins, min, max);
+}
+
+NodePtr FuncBuilder::IncreFlashAttention(
+  const NodePtr &query, const NodePtr &key, const NodePtr &value, const NodePtr &attn_mask,
+  const NodePtr &actual_seq_lengths, const NodePtr &pse_shift, const NodePtr &dequant_scale1,
+  const NodePtr &quant_scale1, const NodePtr &dequant_scale2, const NodePtr &quant_scale2, const NodePtr &quant_offset2,
+  const NodePtr &antiquant_scale, const NodePtr &antiquant_offset, const NodePtr &block_table,
+  const NodePtr &kv_padding_size, const NodePtr &num_heads, const NodePtr &input_layout, const NodePtr &scale_value,
+  const NodePtr &num_key_value_heads, const NodePtr &block_size, const NodePtr &inner_precise) {
+  return NativeFunc::IncreFlashAttention(query, key, value, attn_mask, actual_seq_lengths, pse_shift, dequant_scale1,
+                                         quant_scale1, dequant_scale2, quant_scale2, quant_offset2, antiquant_scale,
+                                         antiquant_offset, block_table, kv_padding_size, num_heads, input_layout,
+                                         scale_value, num_key_value_heads, block_size, inner_precise);
+}
+
+NodePtr FuncBuilder::Log10(const NodePtr &input) { return NativeFunc::Log10(input); }
+
+NodePtr FuncBuilder::EmbeddingDenseBackward(const NodePtr &grad, const NodePtr &indices, const NodePtr &num_weights,
+                                            const NodePtr &padding_idx, const NodePtr &scale_grad_by_freq) {
+  return NativeFunc::EmbeddingDenseBackward(grad, indices, num_weights, padding_idx, scale_grad_by_freq);
+}
+
+NodePtr FuncBuilder::Mm(const NodePtr &input, const NodePtr &mat2) { return NativeFunc::Mm(input, mat2); }
+
+NodePtr FuncBuilder::Col2ImExt(const NodePtr &input, const NodePtr &output_size, const NodePtr &kernel_size,
+                               const NodePtr &dilation, const NodePtr &padding, const NodePtr &stride) {
+  return NativeFunc::Col2ImExt(input, output_size, kernel_size, dilation, padding, stride);
+}
+
+NodePtr FuncBuilder::GeLUGrad(const NodePtr &dy, const NodePtr &x, const NodePtr &y) {
+  return NativeFunc::GeLUGrad(dy, x, y);
+}
+
+NodePtr FuncBuilder::OneHotExt(const NodePtr &tensor, const NodePtr &num_classes, const NodePtr &on_value,
+                               const NodePtr &off_value, const NodePtr &axis) {
+  return NativeFunc::OneHotExt(tensor, num_classes, on_value, off_value, axis);
+}
+
+NodePtr FuncBuilder::SiLUGrad(const NodePtr &dout, const NodePtr &x) { return NativeFunc::SiLUGrad(dout, x); }
+
+NodePtr FuncBuilder::ConvolutionStrGrad(const NodePtr &dout, const NodePtr &input, const NodePtr &weight,
+                                        const NodePtr &bias, const NodePtr &stride, const NodePtr &padding,
+                                        const NodePtr &dilation, const NodePtr &transposed,
+                                        const NodePtr &output_padding, const NodePtr &groups,
+                                        const NodePtr &output_mask) {
+  return NativeFunc::ConvolutionStrGrad(dout, input, weight, bias, stride, padding, dilation, transposed,
+                                        output_padding, groups, output_mask);
+}
+
+NodePtr FuncBuilder::InplaceDivMods(const NodePtr &input, const NodePtr &other, const NodePtr &rounding_mode) {
+  return NativeFunc::InplaceDivMods(input, other, rounding_mode);
+}
+
+NodePtr FuncBuilder::SortExt(const NodePtr &input, const NodePtr &dim, const NodePtr &descending,
+                             const NodePtr &stable) {
+  return NativeFunc::SortExt(input, dim, descending, stable);
+}
+
+NodePtr FuncBuilder::Generator(const NodePtr &cmd, const NodePtr &inputs) { return NativeFunc::Generator(cmd, inputs); }
+
+NodePtr FuncBuilder::LinSpaceExt(const NodePtr &start, const NodePtr &end, const NodePtr &steps, const NodePtr &dtype) {
+  return NativeFunc::LinSpaceExt(start, end, steps, dtype);
+}
+
+NodePtr FuncBuilder::InnerUnique(const NodePtr &input, const NodePtr &sorted, const NodePtr &return_inverse) {
+  return NativeFunc::InnerUnique(input, sorted, return_inverse);
+}
+
+NodePtr FuncBuilder::AddcdivExt(const NodePtr &input, const NodePtr &tensor1, const NodePtr &tensor2,
+                                const NodePtr &value) {
+  return NativeFunc::AddcdivExt(input, tensor1, tensor2, value);
+}
+
+NodePtr FuncBuilder::LogAddExp2(const NodePtr &input, const NodePtr &other) {
+  return NativeFunc::LogAddExp2(input, other);
+}
+
+NodePtr FuncBuilder::ThresholdGrad(const NodePtr &grad_output, const NodePtr &input, const NodePtr &threshold) {
+  return NativeFunc::ThresholdGrad(grad_output, input, threshold);
+}
+
+NodePtr FuncBuilder::LogSoftmaxExt(const NodePtr &input, const NodePtr &dim, const NodePtr &dtype) {
+  return NativeFunc::LogSoftmaxExt(input, dim, dtype);
+}
+
+NodePtr FuncBuilder::PowScalarTensor(const NodePtr &input, const NodePtr &exponent) {
+  return NativeFunc::PowScalarTensor(input, exponent);
+}
+
+NodePtr FuncBuilder::AvgPool3DExt(const NodePtr &input, const NodePtr &kernel_size, const NodePtr &stride,
+                                  const NodePtr &padding, const NodePtr &ceil_mode, const NodePtr &count_include_pad,
+                                  const NodePtr &divisor_override) {
+  return NativeFunc::AvgPool3DExt(input, kernel_size, stride, padding, ceil_mode, count_include_pad, divisor_override);
+}
+
+NodePtr FuncBuilder::InplaceFillDiagonal(const NodePtr &input, const NodePtr &fill_value, const NodePtr &wrap) {
+  return NativeFunc::InplaceFillDiagonal(input, fill_value, wrap);
+}
+
+NodePtr FuncBuilder::Col2ImGrad(const NodePtr &input, const NodePtr &kernel_size, const NodePtr &dilation,
+                                const NodePtr &padding, const NodePtr &stride) {
+  return NativeFunc::Col2ImGrad(input, kernel_size, dilation, padding, stride);
+}
+
+NodePtr FuncBuilder::AllGatherMatmul(const NodePtr &input, const NodePtr &x2, const NodePtr &group,
+                                     const NodePtr &world_size, const NodePtr &bias, const NodePtr &gather_index,
+                                     const NodePtr &gather_output, const NodePtr &comm_turn, const NodePtr &trans_input,
+                                     const NodePtr &trans_x2) {
+  return NativeFunc::AllGatherMatmul(input, x2, group, world_size, bias, gather_index, gather_output, comm_turn,
+                                     trans_input, trans_x2);
+}
+
+NodePtr FuncBuilder::MaxUnpool2DExt(const NodePtr &input, const NodePtr &indices, const NodePtr &kernel_size,
+                                    const NodePtr &stride, const NodePtr &padding, const NodePtr &output_size) {
+  return NativeFunc::MaxUnpool2DExt(input, indices, kernel_size, stride, padding, output_size);
+}
+
+NodePtr FuncBuilder::InplaceGroupedMatmulAdd(const NodePtr &x, const NodePtr &weight, const NodePtr &group_list,
+                                             const NodePtr &out) {
+  return NativeFunc::InplaceGroupedMatmulAdd(x, weight, group_list, out);
+}
+
+NodePtr FuncBuilder::MaxPoolWithIndices(const NodePtr &x, const NodePtr &kernel_size, const NodePtr &strides,
+                                        const NodePtr &pads, const NodePtr &dilation, const NodePtr &ceil_mode,
+                                        const NodePtr &argmax_type) {
+  return NativeFunc::MaxPoolWithIndices(x, kernel_size, strides, pads, dilation, ceil_mode, argmax_type);
+}
+
+NodePtr FuncBuilder::SoftmaxBackward(const NodePtr &dout, const NodePtr &out, const NodePtr &dim) {
+  return NativeFunc::SoftmaxBackward(dout, out, dim);
+}
+
+NodePtr FuncBuilder::MatrixInverseExt(const NodePtr &input) { return NativeFunc::MatrixInverseExt(input); }
+
+NodePtr FuncBuilder::Tanh(const NodePtr &input) { return NativeFunc::Tanh(input); }
+
+NodePtr FuncBuilder::DropoutGradExt(const NodePtr &input, const NodePtr &mask, const NodePtr &p) {
+  return NativeFunc::DropoutGradExt(input, mask, p);
+}
+
+NodePtr FuncBuilder::InnerNonZero(const NodePtr &input) { return NativeFunc::InnerNonZero(input); }
+
+NodePtr FuncBuilder::AllFinite(const NodePtr &tensors) { return NativeFunc::AllFinite(tensors); }
+
+NodePtr FuncBuilder::ReshapeAndCache(const NodePtr &key, const NodePtr &value, const NodePtr &key_cache,
+                                     const NodePtr &value_cache, const NodePtr &slot_mapping) {
+  return NativeFunc::ReshapeAndCache(key, value, key_cache, value_cache, slot_mapping);
+}
+
+NodePtr FuncBuilder::InplaceClampScalar(const NodePtr &input, const NodePtr &min, const NodePtr &max) {
+  return NativeFunc::InplaceClampScalar(input, min, max);
+}
+
+NodePtr FuncBuilder::NewOnes(const NodePtr &input, const NodePtr &size, const NodePtr &dtype) {
+  return NativeFunc::NewOnes(input, size, dtype);
+}
+
+NodePtr FuncBuilder::Dot(const NodePtr &input, const NodePtr &other) { return NativeFunc::Dot(input, other); }
+
+NodePtr FuncBuilder::InplaceAddExt(const NodePtr &input, const NodePtr &other, const NodePtr &alpha) {
+  return NativeFunc::InplaceAddExt(input, other, alpha);
+}
+
+NodePtr FuncBuilder::XLogYScalarOther(const NodePtr &input, const NodePtr &other) {
+  return NativeFunc::XLogYScalarOther(input, other);
+}
+
+NodePtr FuncBuilder::AvgPool1D(const NodePtr &input, const NodePtr &kernel_size, const NodePtr &stride,
+                               const NodePtr &padding, const NodePtr &ceil_mode, const NodePtr &count_include_pad) {
+  return NativeFunc::AvgPool1D(input, kernel_size, stride, padding, ceil_mode, count_include_pad);
+}
+
+NodePtr FuncBuilder::RotaryPositionEmbedding(const NodePtr &x, const NodePtr &cos, const NodePtr &sin,
+                                             const NodePtr &mode) {
+  return NativeFunc::RotaryPositionEmbedding(x, cos, sin, mode);
+}
+
+NodePtr FuncBuilder::RmsNorm(const NodePtr &x, const NodePtr &gamma, const NodePtr &epsilon) {
+  return NativeFunc::RmsNorm(x, gamma, epsilon);
+}
+
+NodePtr FuncBuilder::InplaceZero(const NodePtr &input) { return NativeFunc::InplaceZero(input); }
+
+NodePtr FuncBuilder::ExpandDimsView(const NodePtr &input, const NodePtr &dim) {
+  return NativeFunc::ExpandDimsView(input, dim);
+}
+
+NodePtr FuncBuilder::Outer(const NodePtr &input, const NodePtr &vec2) { return NativeFunc::Outer(input, vec2); }
+
+NodePtr FuncBuilder::InplaceLog(const NodePtr &input) { return NativeFunc::InplaceLog(input); }
+
+NodePtr FuncBuilder::ToOther(const NodePtr &input, const NodePtr &other, const NodePtr &non_blocking,
+                             const NodePtr &copy) {
+  return NativeFunc::ToOther(input, other, non_blocking, copy);
+}
+
+NodePtr FuncBuilder::InplaceAddmm(const NodePtr &input, const NodePtr &mat1, const NodePtr &mat2, const NodePtr &beta,
+                                  const NodePtr &alpha) {
+  return NativeFunc::InplaceAddmm(input, mat1, mat2, beta, alpha);
+}
+
+NodePtr FuncBuilder::InplaceThreshold(const NodePtr &input, const NodePtr &threshold, const NodePtr &value) {
+  return NativeFunc::InplaceThreshold(input, threshold, value);
+}
+
+NodePtr FuncBuilder::IsClose(const NodePtr &input, const NodePtr &other, const NodePtr &rtol, const NodePtr &atol,
+                             const NodePtr &equal_nan) {
+  return NativeFunc::IsClose(input, other, rtol, atol, equal_nan);
+}
+
+NodePtr FuncBuilder::GridSampler2DGrad(const NodePtr &grad, const NodePtr &input_x, const NodePtr &grid,
+                                       const NodePtr &interpolation_mode, const NodePtr &padding_mode,
+                                       const NodePtr &align_corners, const NodePtr &output_mask) {
+  return NativeFunc::GridSampler2DGrad(grad, input_x, grid, interpolation_mode, padding_mode, align_corners,
+                                       output_mask);
+}
+
+NodePtr FuncBuilder::ReflectionPad1D(const NodePtr &input, const NodePtr &padding) {
+  return NativeFunc::ReflectionPad1D(input, padding);
+}
+
+NodePtr FuncBuilder::InplaceIndexCopy(const NodePtr &input, const NodePtr &dim, const NodePtr &index,
+                                      const NodePtr &tensor) {
+  return NativeFunc::InplaceIndexCopy(input, dim, index, tensor);
+}
+
+NodePtr FuncBuilder::InplaceStopGradient(const NodePtr &input) { return NativeFunc::InplaceStopGradient(input); }
+
+NodePtr FuncBuilder::BernoulliExt(const NodePtr &input, const NodePtr &seed, const NodePtr &offset) {
+  return NativeFunc::BernoulliExt(input, seed, offset);
+}
+
+NodePtr FuncBuilder::InplaceDiv(const NodePtr &input, const NodePtr &other) {
+  return NativeFunc::InplaceDiv(input, other);
+}
+
+NodePtr FuncBuilder::Log1p(const NodePtr &input) { return NativeFunc::Log1p(input); }
+
+NodePtr FuncBuilder::SubScalar(const NodePtr &input, const NodePtr &other, const NodePtr &alpha) {
+  return NativeFunc::SubScalar(input, other, alpha);
+}
+
+NodePtr FuncBuilder::Addmv(const NodePtr &input, const NodePtr &mat, const NodePtr &vec, const NodePtr &beta,
+                           const NodePtr &alpha) {
+  return NativeFunc::Addmv(input, mat, vec, beta, alpha);
+}
+
+NodePtr FuncBuilder::SearchSorted(const NodePtr &sorted_sequence, const NodePtr &values, const NodePtr &sorter,
+                                  const NodePtr &dtype, const NodePtr &right) {
+  return NativeFunc::SearchSorted(sorted_sequence, values, sorter, dtype, right);
+}
+
+NodePtr FuncBuilder::UpsampleBicubic2D(const NodePtr &x, const NodePtr &output_size, const NodePtr &scales,
+                                       const NodePtr &align_corners) {
+  return NativeFunc::UpsampleBicubic2D(x, output_size, scales, align_corners);
+}
+
+NodePtr FuncBuilder::GatherD(const NodePtr &x, const NodePtr &dim, const NodePtr &index) {
+  return NativeFunc::GatherD(x, dim, index);
+}
+
+NodePtr FuncBuilder::Scatter(const NodePtr &input, const NodePtr &dim, const NodePtr &index, const NodePtr &src,
+                             const NodePtr &reduce) {
+  return NativeFunc::Scatter(input, dim, index, src, reduce);
+}
+
+NodePtr FuncBuilder::AcoshExt(const NodePtr &input) { return NativeFunc::AcoshExt(input); }
+
+NodePtr FuncBuilder::Convolution(const NodePtr &input, const NodePtr &weight, const NodePtr &bias,
+                                 const NodePtr &stride, const NodePtr &padding, const NodePtr &dilation,
+                                 const NodePtr &transposed, const NodePtr &output_padding, const NodePtr &groups) {
+  return NativeFunc::Convolution(input, weight, bias, stride, padding, dilation, transposed, output_padding, groups);
+}
+
+NodePtr FuncBuilder::Chunk(const NodePtr &input, const NodePtr &chunks, const NodePtr &dim) {
+  return NativeFunc::Chunk(input, chunks, dim);
+}
+
+NodePtr FuncBuilder::Clone(const NodePtr &input) { return NativeFunc::Clone(input); }
+
+NodePtr FuncBuilder::ReLU(const NodePtr &input) { return NativeFunc::ReLU(input); }
+
+NodePtr FuncBuilder::VarMean(const NodePtr &input, const NodePtr &dim, const NodePtr &correction,
+                             const NodePtr &keepdim) {
+  return NativeFunc::VarMean(input, dim, correction, keepdim);
+}
+
+NodePtr FuncBuilder::InplaceFillScalar(const NodePtr &input, const NodePtr &value) {
+  return NativeFunc::InplaceFillScalar(input, value);
+}
+
+NodePtr FuncBuilder::MultinomialExt(const NodePtr &input, const NodePtr &num_samples, const NodePtr &replacement,
+                                    const NodePtr &seed, const NodePtr &offset) {
+  return NativeFunc::MultinomialExt(input, num_samples, replacement, seed, offset);
+}
+
+NodePtr FuncBuilder::MishGradExt(const NodePtr &dout, const NodePtr &x) { return NativeFunc::MishGradExt(dout, x); }
+
+NodePtr FuncBuilder::ReduceMax(const NodePtr &x, const NodePtr &axis, const NodePtr &keep_dims) {
+  return NativeFunc::ReduceMax(x, axis, keep_dims);
+}
+
+NodePtr FuncBuilder::ArgSort(const NodePtr &input, const NodePtr &dim, const NodePtr &descending,
+                             const NodePtr &stable) {
+  return NativeFunc::ArgSort(input, dim, descending, stable);
+}
+
+NodePtr FuncBuilder::GeluGradExt(const NodePtr &grad, const NodePtr &input, const NodePtr &approximate) {
+  return NativeFunc::GeluGradExt(grad, input, approximate);
+}
+
+NodePtr FuncBuilder::BinaryCrossEntropyWithLogitsBackward(const NodePtr &grad_output, const NodePtr &input,
+                                                          const NodePtr &target, const NodePtr &weight,
+                                                          const NodePtr &posWeight, const NodePtr &reduction) {
+  return NativeFunc::BinaryCrossEntropyWithLogitsBackward(grad_output, input, target, weight, posWeight, reduction);
+}
+
+NodePtr FuncBuilder::LinalgVectorNorm(const NodePtr &x, const NodePtr &ord, const NodePtr &dim, const NodePtr &keepdim,
+                                      const NodePtr &dtype) {
+  return NativeFunc::LinalgVectorNorm(x, ord, dim, keepdim, dtype);
+}
+
+NodePtr FuncBuilder::Norm(const NodePtr &input, const NodePtr &p, const NodePtr &dim, const NodePtr &keepdim,
+                          const NodePtr &dtype) {
+  return NativeFunc::Norm(input, p, dim, keepdim, dtype);
+}
+
+NodePtr FuncBuilder::BatchNormElemtGrad(const NodePtr &dout, const NodePtr &input, const NodePtr &mean,
+                                        const NodePtr &invstd, const NodePtr &weight, const NodePtr &sumd_dy,
+                                        const NodePtr &sum_dy_xmu, const NodePtr &count) {
+  return NativeFunc::BatchNormElemtGrad(dout, input, mean, invstd, weight, sumd_dy, sum_dy_xmu, count);
+}
+
+NodePtr FuncBuilder::RepeatInterleaveTensor(const NodePtr &input, const NodePtr &repeats, const NodePtr &dim,
+                                            const NodePtr &output_size) {
+  return NativeFunc::RepeatInterleaveTensor(input, repeats, dim, output_size);
+}
+
+NodePtr FuncBuilder::TrilExt(const NodePtr &input, const NodePtr &diagonal) {
+  return NativeFunc::TrilExt(input, diagonal);
+}
+
+NodePtr FuncBuilder::PReLUGrad(const NodePtr &dy, const NodePtr &x, const NodePtr &weight) {
+  return NativeFunc::PReLUGrad(dy, x, weight);
+}
+
+NodePtr FuncBuilder::InplaceScatterSrcReduce(const NodePtr &input, const NodePtr &dim, const NodePtr &index,
+                                             const NodePtr &src, const NodePtr &reduce) {
+  return NativeFunc::InplaceScatterSrcReduce(input, dim, index, src, reduce);
+}
+
+NodePtr FuncBuilder::AdaptiveAvgPool3DGradExt(const NodePtr &input_grad, const NodePtr &input) {
+  return NativeFunc::AdaptiveAvgPool3DGradExt(input_grad, input);
+}
+
+NodePtr FuncBuilder::BitwiseOrScalar(const NodePtr &input, const NodePtr &other) {
+  return NativeFunc::BitwiseOrScalar(input, other);
+}
+
+NodePtr FuncBuilder::InplaceNormal(const NodePtr &input, const NodePtr &mean, const NodePtr &std, const NodePtr &seed,
+                                   const NodePtr &offset) {
+  return NativeFunc::InplaceNormal(input, mean, std, seed, offset);
+}
+
+NodePtr FuncBuilder::CountNonZero(const NodePtr &input, const NodePtr &dim) {
+  return NativeFunc::CountNonZero(input, dim);
+}
+
+NodePtr FuncBuilder::EqualExt(const NodePtr &input, const NodePtr &other) { return NativeFunc::EqualExt(input, other); }
+
+NodePtr FuncBuilder::StdMean(const NodePtr &input, const NodePtr &dim, const NodePtr &correction,
+                             const NodePtr &keepdim) {
+  return NativeFunc::StdMean(input, dim, correction, keepdim);
+}
+
+NodePtr FuncBuilder::BatchNormReduceGrad(const NodePtr &dout, const NodePtr &input, const NodePtr &mean,
+                                         const NodePtr &invstd, const NodePtr &weight, const NodePtr &input_g,
+                                         const NodePtr &weight_g, const NodePtr &bias_g) {
+  return NativeFunc::BatchNormReduceGrad(dout, input, mean, invstd, weight, input_g, weight_g, bias_g);
+}
+
+NodePtr FuncBuilder::GroupNormGrad(const NodePtr &dy, const NodePtr &x, const NodePtr &mean, const NodePtr &rstd,
+                                   const NodePtr &gamma_opt, const NodePtr &num_groups, const NodePtr &dx_is_require,
+                                   const NodePtr &dgamma_is_require, const NodePtr &dbeta_is_require) {
+  return NativeFunc::GroupNormGrad(dy, x, mean, rstd, gamma_opt, num_groups, dx_is_require, dgamma_is_require,
+                                   dbeta_is_require);
+}
+
+NodePtr FuncBuilder::TanhGrad(const NodePtr &y, const NodePtr &dy) { return NativeFunc::TanhGrad(y, dy); }
+
+NodePtr FuncBuilder::MaskedScatter(const NodePtr &input, const NodePtr &mask, const NodePtr &source) {
+  return NativeFunc::MaskedScatter(input, mask, source);
+}
+
+NodePtr FuncBuilder::Exp(const NodePtr &input) { return NativeFunc::Exp(input); }
+
+NodePtr FuncBuilder::BitwiseOrTensor(const NodePtr &input, const NodePtr &other) {
+  return NativeFunc::BitwiseOrTensor(input, other);
+}
+
+NodePtr FuncBuilder::NLLLoss2d(const NodePtr &input, const NodePtr &target, const NodePtr &weight,
+                               const NodePtr &reduction, const NodePtr &ignore_index) {
+  return NativeFunc::NLLLoss2d(input, target, weight, reduction, ignore_index);
+}
+
+NodePtr FuncBuilder::BatchNormElemt(const NodePtr &input, const NodePtr &weight, const NodePtr &bias,
+                                    const NodePtr &mean, const NodePtr &invstd, const NodePtr &eps) {
+  return NativeFunc::BatchNormElemt(input, weight, bias, mean, invstd, eps);
+}
+
+NodePtr FuncBuilder::Hardtanh(const NodePtr &input, const NodePtr &min_val, const NodePtr &max_val) {
+  return NativeFunc::Hardtanh(input, min_val, max_val);
+}
+
+NodePtr FuncBuilder::Exp2(const NodePtr &input) { return NativeFunc::Exp2(input); }
+
+NodePtr FuncBuilder::Cos(const NodePtr &input) { return NativeFunc::Cos(input); }
+
+NodePtr FuncBuilder::SmoothL1LossGrad(const NodePtr &prediction, const NodePtr &target, const NodePtr &dout,
+                                      const NodePtr &beta, const NodePtr &reduction) {
+  return NativeFunc::SmoothL1LossGrad(prediction, target, dout, beta, reduction);
 }
 
 NodePtr FuncBuilder::Abs(const NodePtr &input) { return NativeFunc::Abs(input); }

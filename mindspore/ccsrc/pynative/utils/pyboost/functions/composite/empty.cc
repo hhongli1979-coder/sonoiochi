@@ -21,7 +21,8 @@
 #include "pynative/utils/pyboost/pyboost_utils.h"
 #include "pynative/utils/runtime/op_runner.h"
 #include "pynative/utils/pyboost/functions/auto_grad_guard.h"
-#include "include/runtime/utils/dispatch/dispatch.h"
+#include "include/runtime/utils/dispatch/dispatch_env.h"
+#include "pynative/utils/pyboost/functions/dispatch.h"
 #include "mindspore/core/include/utils/stream_guard.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_e.h"
 

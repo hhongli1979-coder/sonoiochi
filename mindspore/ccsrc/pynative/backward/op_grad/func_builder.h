@@ -96,6 +96,112 @@ class FuncBuilder : public BpropBuilder {
   NodePtr BatchNormExt(const NodePtr &input, const NodePtr &weight, const NodePtr &bias, const NodePtr &running_mean,
                        const NodePtr &runnning_var, const NodePtr &training, const NodePtr &momentum,
                        const NodePtr &epsilon) override;
+  NodePtr BitwiseXorTensor(const NodePtr &input, const NodePtr &other) override;
+  NodePtr ReplicationPad2D(const NodePtr &input, const NodePtr &padding) override;
+  NodePtr SigmoidGrad(const NodePtr &y, const NodePtr &dy) override;
+  NodePtr AvgPool3DGradExt(const NodePtr &grad, const NodePtr &input, const NodePtr &kernel_size, const NodePtr &stride,
+                           const NodePtr &padding, const NodePtr &ceil_mode, const NodePtr &count_include_pad,
+                           const NodePtr &divisor_override) override;
+  NodePtr RandExt(const NodePtr &shape, const NodePtr &seed, const NodePtr &offset, const NodePtr &dtype,
+                  const NodePtr &device) override;
+  NodePtr GreaterEqualScalar(const NodePtr &input, const NodePtr &other) override;
+  NodePtr HSigmoidGrad(const NodePtr &grads, const NodePtr &input_x) override;
+  NodePtr Swiglu(const NodePtr &input, const NodePtr &dim) override;
+  NodePtr SplitWithSizeView(const NodePtr &input, const NodePtr &split_size, const NodePtr &dim) override;
+  NodePtr Squeeze(const NodePtr &input, const NodePtr &axis) override;
+  NodePtr UpsampleNearest2D(const NodePtr &x, const NodePtr &output_size, const NodePtr &scales) override;
+  NodePtr Sin(const NodePtr &input) override;
+  NodePtr TopkExt(const NodePtr &input, const NodePtr &k, const NodePtr &dim, const NodePtr &largest,
+                  const NodePtr &sorted) override;
+  NodePtr BinaryCrossEntropyGrad(const NodePtr &input, const NodePtr &target, const NodePtr &grad_output,
+                                 const NodePtr &weight, const NodePtr &reduction) override;
+  NodePtr SwigluGrad(const NodePtr &grad_output, const NodePtr &input, const NodePtr &dim) override;
+  NodePtr InplaceScatterValue(const NodePtr &input, const NodePtr &dim, const NodePtr &index,
+                              const NodePtr &value) override;
+  NodePtr InplaceReLU(const NodePtr &input) override;
+  NodePtr SiLU(const NodePtr &input) override;
+  NodePtr AddLayerNormGrad(const NodePtr &dy, const NodePtr &x1, const NodePtr &x2, const NodePtr &rstd,
+                           const NodePtr &mean, const NodePtr &gamma, const NodePtr &dsumOptional) override;
+  NodePtr HShrink(const NodePtr &input, const NodePtr &lambd) override;
+  NodePtr Take(const NodePtr &input, const NodePtr &index) override;
+  NodePtr Std(const NodePtr &input, const NodePtr &dim, const NodePtr &correction, const NodePtr &keepdim) override;
+  NodePtr InplaceErfinv(const NodePtr &input) override;
+  NodePtr ToDevice(const NodePtr &input, const NodePtr &device, const NodePtr &dtype, const NodePtr &non_blocking,
+                   const NodePtr &copy) override;
+  NodePtr FmodTensor(const NodePtr &input, const NodePtr &other) override;
+  NodePtr MaskedFill(const NodePtr &input_x, const NodePtr &mask, const NodePtr &value) override;
+  NodePtr InplaceTanh(const NodePtr &input) override;
+  NodePtr Expm1(const NodePtr &input) override;
+  NodePtr InplaceMaskedScatter(const NodePtr &input, const NodePtr &mask, const NodePtr &source) override;
+  NodePtr Neg(const NodePtr &input) override;
+  NodePtr Tile(const NodePtr &input, const NodePtr &dims) override;
+  NodePtr InplaceBernoulliTensor(const NodePtr &input, const NodePtr &p, const NodePtr &seed,
+                                 const NodePtr &offset) override;
+  NodePtr DiagonalView(const NodePtr &input, const NodePtr &offset, const NodePtr &dim1, const NodePtr &dim2) override;
+  NodePtr FillScalar(const NodePtr &size, const NodePtr &fill_value, const NodePtr &dtype) override;
+  NodePtr AdaptiveMaxPool1D(const NodePtr &input, const NodePtr &output_size) override;
+  NodePtr LinalgQr(const NodePtr &A, const NodePtr &mode) override;
+  NodePtr ArgMinWithValue(const NodePtr &input, const NodePtr &axis, const NodePtr &keep_dims) override;
+  NodePtr L1LossBackwardExt(const NodePtr &grad_output, const NodePtr &input, const NodePtr &target,
+                            const NodePtr &reduction) override;
+  NodePtr ReflectionPad2D(const NodePtr &input, const NodePtr &padding) override;
+  NodePtr LogicalXor(const NodePtr &input, const NodePtr &other) override;
+  NodePtr Cummax(const NodePtr &input, const NodePtr &axis) override;
+  NodePtr Minimum(const NodePtr &input, const NodePtr &other) override;
+  NodePtr AdaptiveAvgPool2DExt(const NodePtr &input, const NodePtr &output_size) override;
+  NodePtr GatherDGradV2(const NodePtr &x, const NodePtr &dim, const NodePtr &index, const NodePtr &dout) override;
+  NodePtr SmoothL1Loss(const NodePtr &prediction, const NodePtr &target, const NodePtr &beta,
+                       const NodePtr &reduction) override;
+  NodePtr CumminExt(const NodePtr &input, const NodePtr &dim) override;
+  NodePtr BCEWithLogitsLoss(const NodePtr &input, const NodePtr &target, const NodePtr &weight,
+                            const NodePtr &posWeight, const NodePtr &reduction) override;
+  NodePtr BroadcastToView(const NodePtr &input, const NodePtr &shape) override;
+  NodePtr RandLikeExt(const NodePtr &tensor, const NodePtr &seed, const NodePtr &offset, const NodePtr &dtype) override;
+  NodePtr InplaceExp(const NodePtr &input) override;
+  NodePtr BitwiseAndTensor(const NodePtr &input, const NodePtr &other) override;
+  NodePtr UpsampleNearest3DGrad(const NodePtr &dy, const NodePtr &input_size, const NodePtr &output_size,
+                                const NodePtr &scales) override;
+  NodePtr MultiScaleDeformableAttn(const NodePtr &value, const NodePtr &shape, const NodePtr &offset,
+                                   const NodePtr &locations, const NodePtr &weight) override;
+  NodePtr LogicalOr(const NodePtr &x, const NodePtr &y) override;
+  NodePtr MaxPoolWithMask(const NodePtr &x, const NodePtr &kernel_size, const NodePtr &strides, const NodePtr &pads,
+                          const NodePtr &dilation, const NodePtr &ceil_mode, const NodePtr &argmax_type) override;
+  NodePtr InplaceFloorDivides(const NodePtr &input, const NodePtr &other) override;
+  NodePtr ScatterAddExt(const NodePtr &input, const NodePtr &dim, const NodePtr &index, const NodePtr &src) override;
+  NodePtr ReflectionPad3D(const NodePtr &input, const NodePtr &padding) override;
+  NodePtr HSwishGrad(const NodePtr &y_grad, const NodePtr &x) override;
+  NodePtr FlattenExt(const NodePtr &input, const NodePtr &start_dim, const NodePtr &end_dim) override;
+  NodePtr Square(const NodePtr &input) override;
+  NodePtr Addbmm(const NodePtr &input, const NodePtr &batch1, const NodePtr &batch2, const NodePtr &beta,
+                 const NodePtr &alpha) override;
+  NodePtr Arange(const NodePtr &start, const NodePtr &end, const NodePtr &step, const NodePtr &dtype) override;
+  NodePtr InplaceIndexFillTensor(const NodePtr &input, const NodePtr &dim, const NodePtr &index,
+                                 const NodePtr &value) override;
+  NodePtr Round(const NodePtr &input, const NodePtr &decimals) override;
+  NodePtr SliceExtView(const NodePtr &input, const NodePtr &dim, const NodePtr &start, const NodePtr &end,
+                       const NodePtr &step) override;
+  NodePtr ArgMinExt(const NodePtr &input, const NodePtr &dim, const NodePtr &keepdim) override;
+  NodePtr ReplicationPad1DGrad(const NodePtr &grad_output, const NodePtr &input, const NodePtr &padding) override;
+  NodePtr MaskedSelectGrad(const NodePtr &input, const NodePtr &mask, const NodePtr &grad) override;
+  NodePtr SubExt(const NodePtr &input, const NodePtr &other, const NodePtr &alpha) override;
+  NodePtr InnerMoeTokenUnpermute(const NodePtr &permuted_tokens, const NodePtr &sorted_indices, const NodePtr &probs,
+                                 const NodePtr &padded_mode, const NodePtr &restore_shape) override;
+  NodePtr SelectExtView(const NodePtr &input, const NodePtr &dim, const NodePtr &index) override;
+  NodePtr InplaceMaskedFillTensor(const NodePtr &input, const NodePtr &mask, const NodePtr &value) override;
+  NodePtr InplaceDivMod(const NodePtr &input, const NodePtr &other, const NodePtr &rounding_mode) override;
+  NodePtr NormalFloatTensor(const NodePtr &mean, const NodePtr &std, const NodePtr &seed,
+                            const NodePtr &offset) override;
+  NodePtr SplitTensorView(const NodePtr &input, const NodePtr &split_size, const NodePtr &dim) override;
+  NodePtr ReflectionPad2DGrad(const NodePtr &grad_output, const NodePtr &input, const NodePtr &padding) override;
+  NodePtr Sign(const NodePtr &input) override;
+  NodePtr Narrow(const NodePtr &input, const NodePtr &dim, const NodePtr &start, const NodePtr &length) override;
+  NodePtr GridSampler3D(const NodePtr &input_x, const NodePtr &grid, const NodePtr &interpolation_mode,
+                        const NodePtr &padding_mode, const NodePtr &align_corners) override;
+  NodePtr AddLayerNormV2(const NodePtr &x1, const NodePtr &x2, const NodePtr &gamma, const NodePtr &beta,
+                         const NodePtr &epsilon, const NodePtr &additionalOut) override;
+  NodePtr IsInf(const NodePtr &input) override;
+  NodePtr InplaceIndexAddExt(const NodePtr &input, const NodePtr &dim, const NodePtr &index, const NodePtr &source,
+                             const NodePtr &alpha) override;
   NodePtr BatchNormGradExt(const NodePtr &dout, const NodePtr &input, const NodePtr &weight,
                            const NodePtr &running_mean, const NodePtr &running_var, const NodePtr &saved_mean,
                            const NodePtr &saved_rstd, const NodePtr &training, const NodePtr &eps,
@@ -247,7 +353,6 @@ class FuncBuilder : public BpropBuilder {
   NodePtr OnesLikeExt(const NodePtr &input, const NodePtr &dtype) override;
   NodePtr Ones(const NodePtr &shape, const NodePtr &dtype) override;
   NodePtr ProdExt(const NodePtr &input, const NodePtr &axis, const NodePtr &keep_dims, const NodePtr &dtype) override;
-  NodePtr RandExt(const NodePtr &shape, const NodePtr &seed, const NodePtr &offset, const NodePtr &dtype) override;
   NodePtr RandLikeExt(const NodePtr &tensor, const NodePtr &seed, const NodePtr &offset, const NodePtr &dtype) override;
   NodePtr Reciprocal(const NodePtr &x) override;
   NodePtr ReduceAll(const NodePtr &input, const NodePtr &axis, const NodePtr &keep_dims) override;
