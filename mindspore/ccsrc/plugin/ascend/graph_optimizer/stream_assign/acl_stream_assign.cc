@@ -747,13 +747,13 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
   CNodePtr last_kernel = nullptr;
   size_t cur_idx = 0;
   for (auto &kernel : exec_kernels) {
-    if (IsUsersSetStreamsOp(kernel)) {
-      new_exec_orders.push_back(kernel);
-      continue;
-    }
     auto before_iter = recv_before_node.find(kernel);
     if (before_iter != recv_before_node.end()) {
       (void)std::copy(before_iter->second.begin(), before_iter->second.end(), std::back_inserter(new_exec_orders));
+    }
+    if (IsUsersSetStreamsOp(kernel)) {
+      new_exec_orders.push_back(kernel);
+      continue;
     }
     auto process_stream_id = AnfAlgo::GetStreamId(kernel);
     if (process_stream_id != kDefaultStreamIndex) {
@@ -865,6 +865,9 @@ void AclStreamAssign::InsertEventsForOutputs(const NotNull<KernelGraphPtr> &kern
   for (auto output_exec : stream_min_exec_node_map) {
     MS_EXCEPTION_IF_NULL(output_exec.second);
     if (output_exec.second->stream_id == process_stream_id || IsUsersSetStreamsOp(kernel)) {
+      continue;
+    }
+    if (process_stream_id == kDefaultStreamIndex && IsUsersSetStreamsOp(output_exec.second->node)) {
       continue;
     }
     InsertEvents(kernel_graph, kernel, kernel, kernel_send, kernel_recv, output_exec.second->node);
