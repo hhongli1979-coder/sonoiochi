@@ -242,6 +242,11 @@ class PYBOOST_API PyBoostUtils {
 
   // Check if enable internal kernel
   static bool IsEnableInternalKernel(const std::string &name) {
+    std::vector<std::string> symmetric_memory_ops = {"GetMem","PutMem", "PutMemSignal", "SignalOp", "SignalWaitUntil"};
+    if (std::find(symmetric_memory_ops.begin(), symmetric_memory_ops.end(), name) != symmetric_memory_ops.end()) {
+      return true;
+    }
+
     static bool is_set;
     static bool is_enable;
     static std::set<std::string> disable_kernel_list;

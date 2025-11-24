@@ -318,6 +318,20 @@ bool PinMemoryAllocator::Free(void *address_ptr) {
 }
 
 bool PinMemoryAllocator::IsPinned() { return true; }
+void *SymmetricMemoryAllocator::Alloc(size_t size, uint32_t) {
+  MS_EXCEPTION_IF_NULL(symmetric_memory_manager_);
+  auto device_ptr = symmetric_memory_manager_->AllocDeviceMemory(size);
+  if (device_ptr == nullptr) {
+    MS_LOG(ERROR) << "Allocate share memory failed, size: " << size;
+  }
+  return device_ptr;
+}
+
+bool SymmetricMemoryAllocator::Free(void *address_ptr) {
+  MS_EXCEPTION_IF_NULL(symmetric_memory_manager_);
+  symmetric_memory_manager_->FreeDeviceMemory(address_ptr);
+  return true;
+}
 
 void AscendResManager::Initialize() {
   auto ms_context = MsContext::GetInstance();
@@ -379,6 +393,8 @@ void AscendResManager::Initialize() {
   enable_memory_tracker_ = device::tracker::MemTrackerManager::GetInstance().IsEnabled();
   pin_mem_allocator_ = std::make_shared<PinMemoryAllocator>(swap_manager_);
   shared_mem_allocator_ = SharedMemoryAllocator::getInstance();
+  symmetric_memory_manager_ = std::make_shared<SymmetricMemoryManager>();
+  symmetric_memory_allocator_ = std::make_shared<SymmetricMemoryAllocator>(symmetric_memory_manager_);
   initialized_ = true;
 }
 
@@ -428,6 +444,11 @@ void AscendResManager::Destroy() {
   if (mem_manager_ != nullptr) {
     mem_manager_->Finalize();
     mem_manager_ = nullptr;
+  }
+  // finalize shmem
+  if (symmetric_memory_manager_ != nullptr) {
+    symmetric_memory_manager_->Finalize();
+    symmetric_memory_manager_ = nullptr;
   }
 
   (void)ErrorManagerAdapter::Finalize();
