@@ -550,6 +550,11 @@ void DeviceAddressUtils::CreateKernelOutputDeviceAddress(const DeviceContext *de
           MS_LOG(DEBUG) << "Use PinMemoryAllocator for MoveTo cpu output. Kernel: " << kernel->fullname_with_scope();
         }
       }
+      if (kernel->fullname_with_scope().find(kCreateSymmetricMemoryOpName) != std::string::npos) {
+        device_address->set_allocator(real_device_context->device_res_manager_->symmetric_memory_allocator());
+        MS_LOG(DEBUG) << "Use SymmetricMemoryAllocator for createSymmetricMemory output: " << kernel->fullname_with_scope();
+      }
+
       device_address->SetNodeIndex(kernel, i);
       if (is_from_persistent_mem) {
         device_address->set_from_persistent_mem(true);

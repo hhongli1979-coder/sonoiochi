@@ -87,11 +87,16 @@ bool IsEnableInternalNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
+  std::string op_name = common::AnfAlgo::GetCNodeName(node);
+  std::vector<std::string> symmetric_memory_ops = {"GetMem", "PutMem", "PutMemSignal", "SignalOp", "SignalWaitUntil"};
+  if (std::find(symmetric_memory_ops.begin(), symmetric_memory_ops.end(), op_name) != symmetric_memory_ops.end()) {
+    return true;
+  }
+
   if (!context_ptr->IsEnableInferBoost()) {
     return false;
   }
 
-  std::string op_name = common::AnfAlgo::GetCNodeName(node);
   if (op_name == "QuantBatchMatmul") {
     auto cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);

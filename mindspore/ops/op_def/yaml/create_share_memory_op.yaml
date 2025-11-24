@@ -1,0 +1,18 @@
+#operator create_symmetric_memory
+create_symmetric_memory:
+    args:
+        input:
+            dtype: tensor
+        group:
+            dtype: str
+    returns:
+        y:
+            dtype: tensor
+    function:
+        disable: False
+
+    dispatch:
+        enable: True
+        Ascend: CreateSymmetricMemoryAscend
+        CPU: None
+        GPU: None
