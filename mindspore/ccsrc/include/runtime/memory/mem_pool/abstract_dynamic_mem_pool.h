@@ -500,6 +500,7 @@ class BACKEND_EXPORT AbstractDynamicMemPool : virtual public DynamicMemPool {
                                                      uint32_t stream_id = kDefaultStreamIndex) override;
   // The main program entry of memory free.
   void FreeTensorMem(const DeviceMemPtr &device_addr) override;
+  bool IsAbleFreeTensorMem(const DeviceMemPtr &device_addr) override;
   bool DoFreeTensorMem(const DeviceMemPtr &device_addr) override;
   // The main program entry of part memory free and part memory keep.
   void FreePartTensorMems(const std::vector<DeviceMemPtr> &free_addrs, const std::vector<DeviceMemPtr> &keep_addrs,

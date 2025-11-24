@@ -371,6 +371,15 @@ Value Range:
 """
 GRAD_JIT_FILTER = '1'
 
+"""
+Name: ENABLE_REMOTE_MEM_SLIDE
+Function: Whether enable remote mem slide method.
+Value Range:
+    1: Enable remote mem slide method
+    Default: Disable.
+"""
+ENABLE_REMOTE_MEM_SLIDE = '1'
+
 __all__ = [
     "COMPILE_PROFILE",
     "COMPILE_PROFILE_FINISH_ACTION",
@@ -410,5 +419,6 @@ __all__ = [
     "CHECK_PASS_NODE_SCOPE",
     "JIT_ENABLE_AUGASSIGN_INPLACE",
     "GRAD_JIT_FILTER",
-    "JIT_ENABLE_AUGASSIGN_INPLACE_FALLBACK"
+    "JIT_ENABLE_AUGASSIGN_INPLACE_FALLBACK",
+    "ENABLE_REMOTE_MEM_SLIDE"
 ]

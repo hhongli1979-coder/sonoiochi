@@ -86,6 +86,8 @@ class DefaultEnhancedAscendMemoryPool : public DefaultAscendMemoryPool {
 
   void FreeTensorMem(const DeviceMemPtr &device_addr) override;
 
+  bool IsAbleFreeTensorMem(const DeviceMemPtr &device_addr) override;
+
   bool DoFreeTensorMem(const DeviceMemPtr &device_addr) override;
 
   void FreePartTensorMems(const std::vector<DeviceMemPtr> &free_addrs, const std::vector<DeviceMemPtr> &keep_addrs,
