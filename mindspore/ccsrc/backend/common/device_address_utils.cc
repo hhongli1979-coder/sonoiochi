@@ -539,7 +539,9 @@ void DeviceAddressUtils::CreateKernelOutputDeviceAddress(const DeviceContext *de
         {kernel, i}, nullptr, address_size, output_format, output_type, AnfAlgo::GetRuntimePaddingShape(kernel, i),
         device::GetDeviceNameByType(real_device_context->device_context_key().device_type_),
         real_device_context->device_context_key().device_id_, user_data);
-      kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(kernel));
+      auto stream_id = AnfAlgo::GetStreamId(kernel);
+      kernel_tensor->set_stream_id(stream_id);
+      AnfAlgo::SetAllocStreamId(kernel_tensor, stream_id, kernel);
       MS_LOG(DEBUG) << "Kernel tensor created without set stream id, but set after device address created.";
       auto device_address = kernel_tensor->device_address();
       MS_EXCEPTION_IF_NULL(device_address);
@@ -550,6 +552,11 @@ void DeviceAddressUtils::CreateKernelOutputDeviceAddress(const DeviceContext *de
           MS_LOG(DEBUG) << "Use PinMemoryAllocator for MoveTo cpu output. Kernel: " << kernel->fullname_with_scope();
         }
       }
+      if (kernel->fullname_with_scope().find(kCreateSymmetricMemoryOpName) != std::string::npos) {
+        device_address->set_allocator(real_device_context->device_res_manager_->symmetric_memory_allocator());
+        MS_LOG(DEBUG) << "Use SymmetricMemoryAllocator for createSymmetricMemory output: " << kernel->fullname_with_scope();
+      }
+
       device_address->SetNodeIndex(kernel, i);
       if (is_from_persistent_mem) {
         device_address->set_from_persistent_mem(true);
@@ -649,7 +656,9 @@ void DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(const DeviceContext 
         AnfAlgo::CreateKernelTensor(nullptr, workspace_sizes[i], Format::DEFAULT_FORMAT, kTypeUnknown, ShapeVector(),
                                     device::GetDeviceNameByType(real_device_context->device_context_key().device_type_),
                                     real_device_context->device_context_key().device_id_);
-      kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(kernel));
+      auto stream_id = AnfAlgo::GetStreamId(kernel);
+      kernel_tensor->set_stream_id(stream_id);
+      AnfAlgo::SetAllocStreamId(kernel_tensor, stream_id, kernel);
       auto device_address = kernel_tensor->device_address();
       MS_LOG(DEBUG) << "Create addr for node:" << kernel->fullname_with_scope()
                     << " kernel tensor:" << kernel_tensor->ToString();

@@ -16,8 +16,12 @@
 #include "include/backend/common/kernel_graph/kernel_graph.h"
 #include <algorithm>
 #include <exception>
+#include <memory>
 #include <queue>
 #include <set>
+#include <string>
+#include <utility>
+#include <vector>
 #include "abstract/ops/primitive_infer_map.h"
 #include "backend/common/kernel_graph/exec_order_builder.h"
 #include "include/backend/anf_runtime_algorithm.h"

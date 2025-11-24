@@ -34,6 +34,7 @@
 #include "ir/tensor_new.h"
 #include "hccl/hccl.h"
 #include "include/runtime/hardware_abstract/collective/collective_comm_lib_loader.h"
+#include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "plugin/ascend/res_manager/mem_manager/ascend_memory_manager.h"
 #include "plugin/ascend/res_manager/mem_manager/ascend_vmm_adapter.h"
 #include "plugin/ascend/res_manager/mbuf_manager/tensorreport_utils.h"
@@ -317,6 +318,20 @@ bool PinMemoryAllocator::Free(void *address_ptr) {
 }
 
 bool PinMemoryAllocator::IsPinned() { return true; }
+void *SymmetricMemoryAllocator::Alloc(size_t size, uint32_t) {
+  MS_EXCEPTION_IF_NULL(symmetric_memory_manager_);
+  auto device_ptr = symmetric_memory_manager_->AllocDeviceMemory(size);
+  if (device_ptr == nullptr) {
+    MS_LOG(ERROR) << "Allocate share memory failed, size: " << size;
+  }
+  return device_ptr;
+}
+
+bool SymmetricMemoryAllocator::Free(void *address_ptr) {
+  MS_EXCEPTION_IF_NULL(symmetric_memory_manager_);
+  symmetric_memory_manager_->FreeDeviceMemory(address_ptr);
+  return true;
+}
 
 void AscendResManager::Initialize() {
   auto ms_context = MsContext::GetInstance();
@@ -378,6 +393,8 @@ void AscendResManager::Initialize() {
   enable_memory_tracker_ = device::tracker::MemTrackerManager::GetInstance().IsEnabled();
   pin_mem_allocator_ = std::make_shared<PinMemoryAllocator>(swap_manager_);
   shared_mem_allocator_ = SharedMemoryAllocator::getInstance();
+  symmetric_memory_manager_ = std::make_shared<SymmetricMemoryManager>();
+  symmetric_memory_allocator_ = std::make_shared<SymmetricMemoryAllocator>(symmetric_memory_manager_);
   initialized_ = true;
 }
 
@@ -427,6 +444,11 @@ void AscendResManager::Destroy() {
   if (mem_manager_ != nullptr) {
     mem_manager_->Finalize();
     mem_manager_ = nullptr;
+  }
+  // finalize shmem
+  if (symmetric_memory_manager_ != nullptr) {
+    symmetric_memory_manager_->Finalize();
+    symmetric_memory_manager_ = nullptr;
   }
 
   (void)ErrorManagerAdapter::Finalize();
@@ -1738,6 +1760,107 @@ bool AscendResManager::DestroyAllEvents() {
   });
   device_events_.clear();
   return true;
+}
+
+void AscendResManager::GetDeviceLimit(int32_t device_id, uint32_t *cube_num, uint32_t *vector_num) {
+  MS_EXCEPTION_IF_NULL(cube_num);
+  MS_EXCEPTION_IF_NULL(vector_num);
+  int32_t dev = device_id;
+  if (device_id == -1) {
+    dev = device_id_;
+  }
+  auto ret = CALL_ASCEND_API(aclrtGetDeviceResLimit, dev, aclrtDevResLimitType::ACL_RT_DEV_RES_CUBE_CORE, cube_num);
+  if (ret != ACL_SUCCESS) {
+    MS_LOG(EXCEPTION) << "Call aclrtGetDeviceResLimit failed! Error flag is " << ret;
+  }
+  ret = CALL_ASCEND_API(aclrtGetDeviceResLimit, dev, aclrtDevResLimitType::ACL_RT_DEV_RES_VECTOR_CORE, vector_num);
+  if (ret != ACL_SUCCESS) {
+    MS_LOG(EXCEPTION) << "Call aclrtGetDeviceResLimit failed! Error flag is " << ret;
+  }
+}
+
+void AscendResManager::SetDeviceLimit(int32_t device_id, int32_t cube_num, int32_t vector_num) {
+  enable_res_limit_ = true;
+  int32_t dev = device_id;
+  if (device_id != -1) {
+    dev = device_id_;
+  }
+  runtime::RuntimeConf::GetInstance()->EnableSetResLimit();
+  if (cube_num > 0) {
+    auto ret = CALL_ASCEND_API(aclrtSetDeviceResLimit, dev, aclrtDevResLimitType::ACL_RT_DEV_RES_CUBE_CORE,
+                               static_cast<uint32_t>(cube_num));
+    if (ret != ACL_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Call aclrtSetDeviceResLimit failed! Error flag is " << ret;
+    }
+  }
+  if (vector_num > 0) {
+    auto ret = CALL_ASCEND_API(aclrtSetDeviceResLimit, dev, aclrtDevResLimitType::ACL_RT_DEV_RES_VECTOR_CORE,
+                               static_cast<uint32_t>(vector_num));
+    if (ret != ACL_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Call aclrtSetDeviceResLimit failed! Error flag is " << ret;
+    }
+  }
+}
+
+void AscendResManager::GetStreamLimit(size_t stream_id, uint32_t *cube_num, uint32_t *vector_num) {
+  auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
+  MS_EXCEPTION_IF_NULL(cube_num);
+  MS_EXCEPTION_IF_NULL(vector_num);
+  auto ret = CALL_ASCEND_API(aclrtGetStreamResLimit, stream, aclrtDevResLimitType::ACL_RT_DEV_RES_CUBE_CORE, cube_num);
+  if (ret != ACL_SUCCESS) {
+    MS_LOG(EXCEPTION) << "Call aclrtGetStreamResLimit failed! Error flag is " << ret;
+  }
+  ret = CALL_ASCEND_API(aclrtGetStreamResLimit, stream, aclrtDevResLimitType::ACL_RT_DEV_RES_VECTOR_CORE, vector_num);
+  if (ret != ACL_SUCCESS) {
+    MS_LOG(EXCEPTION) << "Call aclrtGetStreamResLimit failed! Error flag is " << ret;
+  }
+}
+void AscendResManager::SetStreamLimit(size_t stream_id, int32_t cube_num, int32_t vector_num) {
+  enable_res_limit_ = true;
+  runtime::RuntimeConf::GetInstance()->EnableSetResLimit();
+  auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
+  if (cube_num > 0) {
+    auto ret = CALL_ASCEND_API(aclrtSetStreamResLimit, stream, aclrtDevResLimitType::ACL_RT_DEV_RES_CUBE_CORE,
+                               static_cast<uint32_t>(cube_num));
+    if (ret != ACL_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Call aclrtSetStreamResLimit failed! Error flag is " << ret;
+    }
+  }
+  if (vector_num > 0) {
+    auto ret = CALL_ASCEND_API(aclrtSetStreamResLimit, stream, aclrtDevResLimitType::ACL_RT_DEV_RES_VECTOR_CORE,
+                               static_cast<uint32_t>(vector_num));
+    if (ret != ACL_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Call aclrtSetStreamResLimit failed! Error flag is " << ret;
+    }
+  }
+}
+
+void AscendResManager::ResetStreamLimit(size_t stream_id) {
+  auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
+  auto ret = CALL_ASCEND_API(aclrtResetStreamResLimit, stream);
+  if (ret != ACL_SUCCESS) {
+    MS_LOG(EXCEPTION) << "Call aclrtResetStreamResLimit failed! Error flag is " << ret;
+  }
+}
+
+void AscendResManager::UseStreamResInCurrentThread(size_t stream_id) {
+  if (!enable_res_limit_) {
+    return;
+  }
+  if (prev_set_stream_id_ == stream_id) {
+    return;
+  }
+  auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
+  auto ret = CALL_ASCEND_API(aclrtUseStreamResInCurrentThread, stream);
+  if (ret != ACL_SUCCESS) {
+    MS_LOG(EXCEPTION) << "Call aclrtUseStreamResInCurrentThread failed! Error flag is " << ret;
+  }
+  prev_set_stream_id_ = stream_id;
+}
+
+void AscendResManager::SetEnableStreamLimit() {
+  MS_LOG(DEBUG) << "Enter SetEnableStreamLimit";
+  enable_res_limit_ = true;
 }
 
 bool AscendResManager::GetMemUceInfo(int32_t device_id) {

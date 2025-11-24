@@ -29,6 +29,7 @@
 #include "utils/ms_context.h"
 #include "include/runtime/hardware_abstract/device_context/device_context.h"
 #include "plugin/ascend/res_manager/allocator/shared_memory_allocator.h"
+#include "runtime/hardware_abstract/memory_manager/symmetric_memory_manager.h"
 
 namespace mindspore {
 namespace device {
@@ -51,6 +52,18 @@ class ASCEND_RES_MANAGER_EXPORT PinMemoryAllocator : public AddressAllocator {
 
  private:
   std::shared_ptr<SwapManager> swap_manager_{nullptr};
+};
+
+class ASCEND_RES_MANAGER_EXPORT SymmetricMemoryAllocator : public AddressAllocator {
+ public:
+  explicit SymmetricMemoryAllocator(std::shared_ptr<SymmetricMemoryManager> symmetric_memory_manager) : symmetric_memory_manager_(symmetric_memory_manager) {}
+  virtual ~SymmetricMemoryAllocator() = default;
+
+  void *Alloc(size_t size, uint32_t stream_id) override;
+  bool Free(void *address_ptr) override;
+
+ private:
+  std::shared_ptr<SymmetricMemoryManager> symmetric_memory_manager_{nullptr};
 };
 
 using DeviceMemInfo = std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>;
@@ -156,6 +169,13 @@ class ASCEND_RES_MANAGER_EXPORT AscendResManager : public DeviceResManager {
   bool DestroyEvent(const DeviceEventPtr &event) override;
   bool DestroyAllEvents() override;
 
+  void GetDeviceLimit(int32_t device_id, uint32_t *cube_num, uint32_t *vector_num) override;
+  void SetDeviceLimit(int32_t device_id, int32_t cube_num, int32_t vector_num) override;
+  void GetStreamLimit(size_t stream_id, uint32_t *cube_num, uint32_t *vector_num) override;
+  void SetStreamLimit(size_t stream_id, int32_t cube_num, int32_t vector_num) override;
+  void ResetStreamLimit(size_t stream_id) override;
+  void UseStreamResInCurrentThread(size_t stream_id) override;
+  void SetEnableStreamLimit() override;
   bool single_op_multi_stream_enable() const override;
   void set_single_op_multi_stream_enable(bool single_op_multi_stream_enable) override;
   // Only used in graph_mode with MS_DISABLE_REF_MODE, delete it when delete MS_DISABLE_REF_MODEF
@@ -193,6 +213,7 @@ class ASCEND_RES_MANAGER_EXPORT AscendResManager : public DeviceResManager {
   std::shared_ptr<AddressAllocator> pin_mem_allocator() const override { return pin_mem_allocator_; }
 
   std::shared_ptr<AddressAllocator> shared_mem_allocator() const override { return shared_mem_allocator_; }
+  std::shared_ptr<AddressAllocator> symmetric_memory_allocator() const override { return symmetric_memory_allocator_; }
 
  private:
   bool SyncDeviceToHost(const DeviceAddressPtr &dst_device_sync, const DeviceAddressPtr &src_device_sync,
@@ -245,11 +266,15 @@ class ASCEND_RES_MANAGER_EXPORT AscendResManager : public DeviceResManager {
   std::shared_ptr<SwapManager> swap_manager_{nullptr};
   std::shared_ptr<PinMemoryAllocator> pin_mem_allocator_{nullptr};
   std::shared_ptr<SharedMemoryAllocator> shared_mem_allocator_{nullptr};
+  std::shared_ptr<SymmetricMemoryManager> symmetric_memory_manager_{nullptr};
+  std::shared_ptr<SymmetricMemoryAllocator> symmetric_memory_allocator_{nullptr};
   std::shared_ptr<MemoryManager> mem_manager_{nullptr};
   DeviceEventPtrList device_events_{};
   std::mutex device_events_mutex_;
   uint32_t device_id_{0};
   bool enable_memory_tracker_{false};
+  std::atomic<bool> enable_res_limit_ = false;
+  size_t prev_set_stream_id_ = UINT32_MAX;
 };
 }  // namespace ascend
 }  // namespace device
