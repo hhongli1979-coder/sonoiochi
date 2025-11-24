@@ -6039,7 +6039,7 @@ MSTensor::DestroyTensorPtr(tensor);
 
 #### Codegen
 
-1. Support 79 ops for the ARM platform and all CMSIS ops for Arm Cortex-M Series.
+1. Support 79 ops for the ARM platform.
 2. Multiplatform support, including Android, IoT Devices.
 3. Support offline model weight preprocessing while compiling.
 4. Support offline memory reuse computing for minimum runtime buffer size.
