@@ -3,7 +3,7 @@ from mindspore.communication.management import init
 from mindspore import Tensor
 from mindspore.communication import get_rank, get_group_size
 from mindspore.parallel import Layout
-from tests.st.auto_parallel.python_shard.utils import distribute_tensor
+from tests.st.auto_parallel.utils import distribute_tensor
 
 
 def _prepare_input_data():

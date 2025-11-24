@@ -23,7 +23,7 @@ from mindspore import Tensor
 from mindspore.parallel import Layout
 from mindspore.parallel.spmd.ops.parallel_flash_attention_score import ParallelFlashAttention
 from mindspore.ops import flash_attention_score
-from tests.st.auto_parallel.python_shard.utils import global_to_local, local_to_global
+from tests.st.auto_parallel.utils import global_to_local, local_to_global
 
 
 def setup_module():
