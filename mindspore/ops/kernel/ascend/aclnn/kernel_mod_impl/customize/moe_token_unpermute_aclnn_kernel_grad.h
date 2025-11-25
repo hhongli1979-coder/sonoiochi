@@ -33,6 +33,8 @@ class MoeTokenUnpermuteGradAscend final : public AclnnKernelMod {
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
   void GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
 
+  std::vector<size_t> GetUseLessOutputIdx() const override { return {kIndex1}; }
+
  private:
   bool padded_mode = false;
   bool is_empty = false;
