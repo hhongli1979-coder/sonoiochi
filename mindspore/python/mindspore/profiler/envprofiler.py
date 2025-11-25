@@ -160,14 +160,14 @@ class EnvProfiler:
         Convert the enums to the list.
         """
         res = []
+
         for value in values:
-            res.append(
-                cls._convert_option_to_enum_value(
-                    enum_class, value, default_value
-                )
-            )
-        # remove duplicate
-        return list(set(default_value if default_value in res else res))
+            convert_value = cls._convert_option_to_enum_value(enum_class, value, default_value)
+            # remove duplicate
+            if convert_value not in res:
+                res.append(convert_value)
+
+        return default_value if default_value in res else res
 
     @classmethod
     def _convert_export_type_to_list(cls, export_types, default_value) -> list:
@@ -182,12 +182,11 @@ class EnvProfiler:
                     f"use default value '{default_value}' instead."
                 )
                 return default_value
-            res.append(
-                cls._convert_option_to_enum_value(
-                    ExportType, export_type, default_value
-                )
-            )
-        # remove duplicate
-        return list(set(res))
+            convert_value = cls._convert_option_to_enum_value(ExportType, export_type, default_value)
+            if convert_value not in res:
+                # remove duplicate
+                res.append(convert_value)
+
+        return res
 
 EnvProfiler.init_profiler()

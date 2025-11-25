@@ -1086,7 +1086,7 @@ class Profile:
             ...     prof.add_metadata("test_key", "test_value")
         """
         if not isinstance(key, str) or not isinstance(value, str):
-            logger.warning("The key and value of metadata must be string. Skip this metadata.")
+            logger.warning("The key or value of metadata must be string. Skip this metadata.")
             return
 
         add_size = getsizeof(key) + getsizeof(value)
@@ -1115,7 +1115,7 @@ class Profile:
             ...     prof.add_metadata_json("test_key", json.dumps({"key1": 1, "key2": 2}))
         """
         if not isinstance(key, str) or not isinstance(value, str):
-            logger.warning("The key and value of metadata must be string. Skip this metadata.")
+            logger.warning("The key or value of metadata must be string. Skip this metadata.")
             return
 
         add_size = getsizeof(key) + getsizeof(value)
