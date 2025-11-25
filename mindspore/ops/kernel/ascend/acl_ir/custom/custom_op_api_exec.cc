@@ -137,9 +137,10 @@ void CustomGraphCache::UpdateAddressForTensor(aclOpExecutor *executor,
         break;
       }
       case CustomSupportType::kTypeIntArray: {
-        const auto &acl_int_array = static_cast<aclIntArray *>(params[i]);
-        MS_EXCEPTION_IF_NULL(acl_int_array);
-        UpdateAddress(executor, acl_int_array, address_list[i], &valid_index);
+        valid_index++;
+        //        const auto &acl_int_array = static_cast<aclIntArray *>(params[i]);
+        //        MS_EXCEPTION_IF_NULL(acl_int_array);
+        //        UpdateAddress(executor, acl_int_array, address_list[i], &valid_index);
         break;
       }
       case CustomSupportType::kTypeBoolArray: {
@@ -149,9 +150,10 @@ void CustomGraphCache::UpdateAddressForTensor(aclOpExecutor *executor,
         break;
       }
       case CustomSupportType::kTypeFloatArray: {
-        const auto &acl_float_array = static_cast<aclFloatArray *>(params[i]);
-        MS_EXCEPTION_IF_NULL(acl_float_array);
-        UpdateAddress(executor, acl_float_array, address_list[i], &valid_index);
+        valid_index++;
+        //        const auto &acl_float_array = static_cast<aclFloatArray *>(params[i]);
+        //        MS_EXCEPTION_IF_NULL(acl_float_array);
+        //        UpdateAddress(executor, acl_float_array, address_list[i], &valid_index);
         break;
       }
       default:
