@@ -66,7 +66,7 @@ mindspore.SummaryRecord
 
     .. py:method:: close()
 
-        将缓冲区中的数据立刻写入文件，并关闭SummaryRecord。请使用with语句或try…finally语句进行自动关闭。
+        将缓冲区中的数据立刻写入文件，并关闭SummaryRecord。请使用with语句或try...finally语句进行自动关闭。
 
     .. py:method:: flush()
 

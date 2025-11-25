@@ -22,7 +22,7 @@ mindspore.train.OcclusionSensitivity
          计算遮挡灵敏度。
 
          返回：
-             numpy ndarray。计算得到的遮挡灵敏度值。
+             numpy.ndarray。计算得到的遮挡灵敏度值。
 
          异常：
              - **RuntimeError** - 如果没有先调用update方法，则会报错。

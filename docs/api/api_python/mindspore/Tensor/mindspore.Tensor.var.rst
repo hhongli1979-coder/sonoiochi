@@ -13,7 +13,7 @@ mindspore.Tensor.var
         不支持NumPy参数 `dtype` 、 `out` 和 `where` 。
 
     参数：
-        - **axis** (Union[None, int, tuple(int)]，可选) - 维度，在指定维度上计算方差。其默认值是展开Tensor的方差。默认值： ``None`` 。
+        - **axis** (Union[None, int, tuple(int)]，可选) - 维度，在指定维度上计算方差。当 `axis` 为 ``None``时，计算展开Tensor的方差。默认值： ``None`` 。
         - **ddof** (int，可选) - δ自由度。默认值： ``0`` 。计算中使用的除数是 :math:`N - ddof` ，其中 :math:`N` 表示元素的数量。
         - **keepdims** (bool，可选) - 是否保留输出Tensor的维度。如果为 ``True`` ，则保留缩小的维度，大小为1。否则移除维度。默认值： ``False`` 。
 
@@ -33,7 +33,7 @@ mindspore.Tensor.var
     .. py:method:: mindspore.Tensor.var(dim=None, *, correction=1, keepdim=False) -> Tensor
         :noindex:
 
-    计算指定维度 `dim` 上的方差。 `dim` 可以是单个维度、维度列表，也可以是 `None` ， 表示移除所有维度。
+    计算指定维度 `dim` 上的方差。 `dim` 可以是单个维度、维度列表，也可以是 `None` ，表示移除所有维度。
 
     方差 (:math:`\delta ^2`) 计算如下：
 
@@ -46,7 +46,7 @@ mindspore.Tensor.var
         - **dim** (None，int，tuple(int)，可选) - 用来进行规约计算的维度。默认值为 ``None`` ，所有维度都进行规约计算。
 
     关键字参数：
-        - **correction** (int，可选) - 样本大小和样本自由度之间的差异。默认为Bessel校正，默认值为 ``1`` 。
+        - **correction** (int，可选) - 样本大小和样本自由度之间的差异。默认值为 ``1``，即为Bessel校正，。
         - **keepdim** (bool，可选) - 是否保留输出Tensor的维度。如果为 ``True`` ，则保留缩小的维度，其大小为1，否则移除维度。默认值为 ``False`` 。
 
     返回：

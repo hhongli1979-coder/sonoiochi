@@ -13,8 +13,8 @@ mindspore.Tensor.kthvalue
     返回：
         返回一个包含 `values` 和 `indices` 的Tuple。
 
-        - **values** (Tensor) - `self` 的第k小值，与 `self` 的数据类型相同。
-        - **indices** (Tensor) -  `self` Tensor第k小值的索引，其shape与 `values` 相同，数据类型为int64。
+        - **values** (Tensor) - `self` 的第 `k` 小值，与 `self` 的数据类型相同。
+        - **indices** (Tensor) -  `self` Tensor第 `k` 小值的索引，其shape与 `values` 相同，数据类型为int64。
 
     异常：
         - **TypeError** - 如果 `k` 或者 `dim` 不是int。

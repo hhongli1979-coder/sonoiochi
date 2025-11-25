@@ -8,7 +8,7 @@ mindspore.Tensor.scatter\_
     对当前张量 `self` 被 `dim` 选中的维度使用 `index` 进行索引，对其他维度按顺序遍历，将 `src` 中的值更新到 `self` 中，并返回 `self` 自身。
     此操作是 :func:`mindspore.Tensor.gather` 的原地更新版本的逆操作。
 
-    此操作提供另外3个重载，提供对 `reduce` 参数和标量值的支持。
+    此操作提供另外3个重载，对 `reduce` 参数和标量值的支持。
 
     下面看一个三维的例子：
 

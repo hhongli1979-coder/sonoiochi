@@ -5,7 +5,7 @@ mindspore.Tensor.sum
 
     计算指定维度上Tensor元素的总和。
 
-    .. Note::
+    .. note::
         - 带有张量类型的 `dim` 仅用于与旧版本兼容，不推荐使用。
 
     参数：
@@ -19,7 +19,7 @@ mindspore.Tensor.sum
         Tensor。返回输入Tensor中指定dim维度的元素总和。
 
     异常：
-        - **TypeError** - 如果 `dim` 不是int，tuple(int)， list(int)， Tensor 或者 None。
+        - **TypeError** - 如果 `dim` 不是int、tuple(int)、list(int)、Tensor或者 ``None``。
         - **ValueError** - 如果 `dim` 没有在 :math:`[-self.ndim, self.ndim)` 范围中。
         - **TypeError** - 如果 `keepdim` 不是bool。
 
@@ -42,7 +42,7 @@ mindspore.Tensor.sum
         Tensor。具有与输入相同shape的Tensor，删除了指定的 `axis` 。如果输入Tensor是零维数组，或 `axis` 为 ``None`` 时，返回一个标量。
 
     异常：
-        - **TypeError** - input不是Tensor， `axis` 不是整数、整数元组、整数列表或Tensor， `keepdims` 不是整数，或者 `initial` 不是标量。
+        - **TypeError** - input不是Tensor， `axis` 不是整数、整数元组、整数列表或Tensor， `keepdims` 不是bool，或者 `initial` 不是标量。
         - **ValueError** - 任意 `axis` 超出范围或存在重复的 `axis` 。
 
     .. seealso::
