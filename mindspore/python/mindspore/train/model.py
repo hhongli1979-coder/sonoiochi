@@ -202,6 +202,8 @@ def _handle_training_result_error(model, tft_obj):
     logger.warning(f"ckpt_not_load: {ckpt_not_load}")
     resume_epoch = new_param_dict.get('epoch_num')
     resume_step = new_param_dict.get('step_num')
+    if os.environ.get('MS_ENABLE_CKPT_D2H_ASYNC', '') == '1':
+        resume_step -= 1
     model._initial_step = int(resume_step.asnumpy())
     logger.warning("Process training result error end.")
     return (resume_epoch, resume_step)
