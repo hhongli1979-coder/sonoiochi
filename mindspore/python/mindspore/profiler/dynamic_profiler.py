@@ -67,7 +67,7 @@ class DynamicProfilerMonitorBase(Callback):
             self._poll_interval = 2
 
         self._kwargs = kwargs
-        self._shm_name = time.strftime("DynamicProfileShm%Y%m%d%H", time.localtime())
+        self._shm_name = f"DynamicProfileShm_{os.getpid()}_{int(time.time()*1000)}_{random.randint(1000,9999)}"
         self._shared_loop_flag = multiprocessing.Value('b', True)
         self._profiler_status = {
             DynamicProfilerUtils.PROFILER_STATUS: str(DynamicProfilerUtils.ProfilerStatus.IDLE.value),
@@ -941,7 +941,7 @@ else:
                                f"but got type {type(output_path)}, it will be set to './dyn_profile_data'.")
                 output_path = "./dyn_profile_data"
             self._cfg_path = cfg_path
-            self._shm_name = time.strftime("DynamicProfileShm%Y%m%d%H", time.localtime())
+            self._shm_name = f"DynamicProfileShm_{os.getpid()}_{int(time.time()*1000)}_{random.randint(1000,9999)}"
             self._shm_dir = (
                 "/dev/shm" if DynamicProfilerUtils.is_dyno_mode()
                 else os.path.join(self._cfg_path, "shm")
