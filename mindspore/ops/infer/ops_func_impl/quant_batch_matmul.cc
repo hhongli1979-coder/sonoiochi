@@ -20,6 +20,7 @@
 #include <string>
 #include "utils/check_convert_utils.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace ops {
@@ -63,6 +64,19 @@ BaseShapePtr QuantBatchMatmulFuncImpl::InferShape(const PrimitivePtr &primitive,
                       << "', input 'transpose_x2' has no value:" << input_args[kQbmmInputX2]->ToString();
   }
   bool transpose_x2 = transpose_x2_any.value();
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  bool enable_infer_boost_310p =
+    ms_context->IsEnableInferBoost() && ms_context->ascend_soc_version() == kAscendVersion310p;
+  if (enable_infer_boost_310p) {
+    if (transpose_x1 || !transpose_x2) {
+      MS_LOG(EXCEPTION)
+        << "For internal_op'" << prim_name
+        << "', the ascend310p backend only supports tranpose_a as false and transpose_b as true, but got:"
+        << transpose_x1 << " and " << transpose_x2;
+    }
+  }
 
   auto x1_shp = x1_shape_map[kShape];
   auto x2_shp = x2_shape_map[kShape];
