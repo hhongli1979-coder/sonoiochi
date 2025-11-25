@@ -14,6 +14,7 @@
 """Test Mindformers mcore DeepSeekv3 pretrain"""
 import os
 import re
+
 import numpy as np
 from tests.st.networks.llm_parallel_feature.utils import check_log, check_peak_memory, clear_directory
 from tests.st.networks.llm_parallel_feature.deepseekv3.utils import DeepseekConfig, prepare_deepseekv3_testcase_env
