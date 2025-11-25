@@ -261,6 +261,7 @@ KernelModPtr InternalKernelPlugin::BuildKernel(const AnfNodePtr &anf_node) {
     return nullptr;
   }
   kernel_ptr->set_fullname(op_fullname);
+
   std::vector<KernelTensor *> input_kernel_tensors = AnfAlgo::GetOrCreateAllInputKernelTensors(anf_node);
   std::vector<KernelTensor *> output_kernel_tensors = AnfAlgo::GetOrCreateAllOutputKernelTensors(anf_node);
   auto prim_ptr = common::AnfAlgo::GetCNodePrimitive(anf_node);
