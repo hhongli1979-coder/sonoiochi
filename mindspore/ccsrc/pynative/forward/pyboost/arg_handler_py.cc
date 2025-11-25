@@ -21,6 +21,9 @@
 #include "ops/op_def.h"
 #include "mindspore/ops/op_def/op_enum.h"
 #include "pynative/forward/pyboost/arg_handler_py.h"
+#include "pybind11/pybind11.h"
+
+namespace py = pybind11;
 
 namespace mindspore {
 

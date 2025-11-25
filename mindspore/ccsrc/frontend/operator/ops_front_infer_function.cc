@@ -45,7 +45,7 @@
 #include "utils/ms_context.h"
 #include "mindspore/ops/op_def/op_name.h"
 #ifdef _MSC_VER
-#include "include/utils/pybind_api/api_register.h"
+#include "include/frontend/pybind_api.h"
 #endif
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
