@@ -210,6 +210,9 @@ void AscendEvent::SyncEvent() {
 }
 
 bool AscendEvent::QueryEvent() {
+  if (event_destroyed_) {
+    return true;
+  }
   MS_EXCEPTION_IF_NULL(event_);
   aclrtEventRecordedStatus status;
   auto ret = CALL_ASCEND_API(aclrtQueryEventStatus, event_, &status);
