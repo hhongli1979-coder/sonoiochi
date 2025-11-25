@@ -1077,10 +1077,6 @@ void AscendKernelExecutor::DoStreamAssign(const KernelGraphPtr &kernel_graph) co
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  if (ms_context->IsEnableInferBoost()) {
-    MS_LOG(INFO) << "InferBoost mode, skip assign stream.";
-    return;
-  }
   MS_LOG(INFO) << "Status record: start stream assign, " << kernel_graph->ToString();
   // stream assign
   if (runtime::IsDisableRuntimeConfig(runtime::kRuntimeMultiStream)) {
