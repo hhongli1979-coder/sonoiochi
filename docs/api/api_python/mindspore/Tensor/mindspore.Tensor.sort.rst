@@ -19,10 +19,10 @@ mindspore.Tensor.sort
 
     异常：
         - **TypeError** - `dim` 不是int类型。
-        - **TypeError** -  `descending` 不是bool类型。
+        - **TypeError** - `descending` 不是bool类型。
         - **TypeError** - `self` 不是float16、float32、uint8、int8、int16、int32、int64或bfloat16。
-        - **TypeError** -  `stable` 不是bool类型。
-        - **ValueError** - `dim` 不在[-len(self.shape), len(self.shape))范围内。
+        - **TypeError** - `stable` 不是bool类型。
+        - **ValueError** - `dim` 不在 :math:`[-len(self.shape), len(self.shape))` 范围内。
 
     .. py:method:: mindspore.Tensor.sort(axis=-1, descending=False)
         :noindex:
@@ -42,6 +42,6 @@ mindspore.Tensor.sort
 
     异常：
         - **TypeError** - `axis` 不是int类型。
-        - **TypeError** -  `descending` 不是bool类型。
+        - **TypeError** - `descending` 不是bool类型。
         - **TypeError** - `self` 不是float16、float32、uint8、int8、int16、int32或int64。
-        - **ValueError** - `axis` 不在[-len(self.shape), len(self.shape))范围内。
+        - **ValueError** - `axis` 不在 :math:`[-len(self.shape), len(self.shape))` 范围内。

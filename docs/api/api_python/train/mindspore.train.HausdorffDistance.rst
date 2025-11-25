@@ -14,7 +14,7 @@ mindspore.train.HausdorffDistance
                 h(B, A) = \underset{b \in B}{\text{max}}\{\underset{a \in A}{\text{min}} \rVert b - a \rVert \}
         \end{array}
 
-    其中 :math:`h(A, B)` 表示，对A中的每个点a找到B集合里的最近点，这些最短距离的最大值为从A到B的单向Hausdorff距离。同理，:math:`h(B, A)` 为集合B到集合A中最近点的最大距离。Hausdoff距离是有方向性的，通常情况下 :math:`h(A, B)` 不等于 :math:`h(B, A)`。:math:`H(A, B)` 为双向Hausdorff距离。
+    其中 :math:`h(A, B)` 表示，对A中的每个点a找到B集合里的最近点，这些最短距离的最大值为从A到B的单向Hausdorff距离。同理，:math:`h(B, A)` 为集合B到集合A中最近点的最大距离。Hausdorff距离是有方向性的，通常情况下 :math:`h(A, B)` 不等于 :math:`h(B, A)`。:math:`H(A, B)` 为双向Hausdorff距离。
 
     参数：
         - **distance_metric** (str) - 支持如下三种距离计算方法： ``"euclidean"`` （欧式距离）、 ``"chessboard"`` （棋盘距离、切比雪夫距离） 或 ``"taxicab"`` （出租车距离、曼哈顿距离）。默认值： ``"euclidean"`` 。

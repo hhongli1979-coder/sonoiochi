@@ -3,13 +3,13 @@ mindspore.Tensor.sub
 
 .. py:method:: mindspore.Tensor.sub(other, *, alpha=1) -> Tensor
 
-    对 `other` 缩放 `alpha` 后与 `input` 相减。
+    对 `other` 缩放 `alpha` 后与 `self` 相减。
 
     .. math::
 
         out_{i} = self_{i} - alpha \times other_{i}
 
-    .. Note::
+    .. note::
         - 当两个输入具有不同的shape时，它们的shape必须要能广播为一个共同的shape。
         - 两个输入和alpha遵循隐式类型转换规则，使数据类型保持一致。
 

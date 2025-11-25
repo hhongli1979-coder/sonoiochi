@@ -21,17 +21,17 @@ mindspore.train.BleuScore
         计算BLEU分数。
 
         返回：
-            numpy.ndarray，numpy类型的BLEU分数。
+            numpy.ndarray，BLEU分数。
 
         异常：
-            - **RuntimeError** - 调用该方法前没有先调用update方法。
+            - **RuntimeError** - 调用该方法前未先调用 `update` 方法。
 
     .. py:method:: update(*inputs)
 
         使用输入的内容更新内部评估结果。
 
         参数：
-            - **inputs** (iterator) - 输入的元组。第一个输入是机器翻译语料库列表（candidate_corpus），第二个输入是引用语料库列表（reference_corpus）。
+            - **inputs** (iterator) - 输入的元组。第一个输入是机器翻译语料库列表 `candidate_corpus` ，第二个输入是引用语料库列表 `reference_corpus` 。
 
         异常：
             - **ValueError** - 输入参数的数量不等于2。

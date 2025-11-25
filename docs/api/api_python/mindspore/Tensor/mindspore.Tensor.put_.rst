@@ -17,5 +17,5 @@ mindspore.Tensor.put\_
         Tensor，与输入Tensor具有相同的shape。
 
     异常：
-        - **TypeError** - `index` 不是long类型。
+        - **TypeError** - `index` 不是Long类型。
         - **TypeError** - `source` 和input类型不同。

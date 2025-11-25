@@ -32,7 +32,7 @@ mindspore.train.Perplexity
         使用 `preds` 和 `labels` 更新内部评估结果。
 
         参数：
-            - **inputs** - 输入 `preds` 和 `labels` 。 `preds` 和 `labels` 是Tensor、list或numpy.ndarray。 `preds` 是预测值， `labels` 是数据的标签。 `preds` 和 `labels` 的shape都是 :math:`(N, C)` 。
+            - **inputs** - 输入 `preds` 和 `labels` 。 `preds` 和 `labels` 支持Tensor、list或numpy.ndarray类型。 `preds` 是预测值， `labels` 是数据的标签。 `preds` 和 `labels` 的shape都是 :math:`(N, C)` 。
 
         异常：
             - **ValueError** - 输入数量不是2。

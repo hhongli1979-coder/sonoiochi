@@ -49,7 +49,7 @@ mindspore.Tensor.add
 
     返回：
         Tensor，其shape与 `self`、 `other` 广播后的shape相同，
-        数据类型是 `self`、 `other` 和 alpha 中精度更高或位数更多的类型。
+        数据类型是 `self`、 `other` 和 `alpha` 中精度更高或位数更多的类型。
 
     异常：
         - **TypeError** - 如果 `other` 或 `alpha` 不是以下之一：Tensor、number.Number、bool。

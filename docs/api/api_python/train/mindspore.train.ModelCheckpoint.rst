@@ -5,7 +5,7 @@ mindspore.train.ModelCheckpoint
 
     checkpoint的回调函数。
 
-    在训练过程中，调用该方法可以保存网络参数。
+    在训练过程中，调用该类可以保存网络参数。
 
     .. note::
         在分布式训练场景下，请为每个训练进程指定不同的目录，来保存checkpoint文件。否则，可能会训练失败。如果在 `Model <https://www.mindspore.cn/docs/zh-CN/master/api_python/train/mindspore.train.Model.html>`_ 方法中使用此回调函数，默认会把优化器中的参数保存到checkpoint文件中。
@@ -16,9 +16,9 @@ mindspore.train.ModelCheckpoint
         - **config** (CheckpointConfig) - checkpoint策略配置。默认值： ``None`` 。
 
     异常：
-        - **ValueError** - 如果prefix参数不是str类型或包含'/'字符，且不是可调用对象。
-        - **ValueError** - 如果directory参数不是str类型，且不是可调用对象。
-        - **TypeError** - config不是CheckpointConfig类型。
+        - **ValueError** - 如果 `prefix` 参数不是str类型或包含'/'字符，且不是可调用对象。
+        - **ValueError** - 如果 `directory` 参数不是str类型，且不是可调用对象。
+        - **TypeError** - `config` 不是CheckpointConfig类型。
 
     .. py:method:: end(run_context)
 

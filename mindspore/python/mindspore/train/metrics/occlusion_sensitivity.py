@@ -169,7 +169,7 @@ class OcclusionSensitivity(Metric):
 
     def eval(self):
         """
-         Computes the occlusion_sensitivity.
+         Computes the occlusion sensitivity.
 
          Returns:
              A numpy ndarray.
