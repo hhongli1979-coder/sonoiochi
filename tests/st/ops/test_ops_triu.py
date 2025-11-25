@@ -38,8 +38,8 @@ def generate_expect_backward_output(x, k, dtype):
 
 
 @test_utils.run_with_cell
-def triu_forward_func(x, k):
-    return triu(x, k)
+def triu_forward_func(x_, k):
+    return triu(x_, k)
 
 
 @test_utils.run_with_cell
