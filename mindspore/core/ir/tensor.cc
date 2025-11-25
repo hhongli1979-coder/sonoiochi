@@ -317,6 +317,7 @@ std::string Tensor::ToStringInternal(size_t limit_size) const {
   if (is_parameter_) {
     buf << ", name=" << param_info_->name();
   }
+  buf << ", device_sync=" << device_sync_->ToString();
   buf << ")";
   return buf.str();
 }
@@ -340,6 +341,7 @@ std::string Tensor::ToStringRepr() const {
 const DeviceAddressPtr &Tensor::device_address() const { return device_sync_; }
 
 void Tensor::set_device_address(const DeviceAddressPtr &device_sync, bool need_update_ref_count) {
+  MS_LOG(ERROR) << "=== set dev address for " << ToString() << " from " << device_sync_->ToString() << " to " << device_sync->ToString();
   device_sync_ = device_sync;
 }
 

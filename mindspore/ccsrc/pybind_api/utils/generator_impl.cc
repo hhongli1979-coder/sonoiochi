@@ -52,6 +52,7 @@ GeneratorImpl::GeneratorImpl(const py::handle &seed_param, const py::handle &off
 
   const ShapeVector state_shape = {sizeof(param_type) * 2};
   state_ = std::make_shared<tensor::Tensor>(StateTypeId, state_shape)->cpu();
+  MS_LOG(ERROR) << "=== state tensor: " << state_->ToString();
   state_data_ = static_cast<state_type *>(state_->data_c());
 }
 
@@ -66,15 +67,15 @@ py::object GeneratorImpl::set_state(const py::handle &state) {
   auto new_state_data = static_cast<state_type *>(new_state_tensor->data_c());
   runtime::Pipeline::Get().WaitAll();
   MS_LOG(INFO) <<new_state_data;
-  // std::memcpy(seed_data_, new_state_data, sizeof(param_type));
-  // std::memcpy(offset_data_, new_state_data + sizeof(param_type), sizeof(param_type));
+  std::memcpy(seed_data_, new_state_data, sizeof(param_type));
+  std::memcpy(offset_data_, new_state_data + sizeof(param_type), sizeof(param_type));
   return output();
 }
 
 py::object GeneratorImpl::get_state() const {
   runtime::Pipeline::Get().WaitAll();
-  // std::memcpy(state_data_, seed_data_, sizeof(param_type));
-  // std::memcpy(state_data_ + sizeof(param_type), offset_data_, sizeof(param_type));
+  std::memcpy(state_data_, seed_data_, sizeof(param_type));
+  std::memcpy(state_data_ + sizeof(param_type), offset_data_, sizeof(param_type));
   return output();
 }
 
