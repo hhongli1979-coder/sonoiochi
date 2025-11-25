@@ -101,6 +101,7 @@ class OptGuard : public std::enable_shared_from_this<OptGuard> {
   std::map<std::string, int> int_config_;
   InfoPackPtr info_;
 };
+
 using OptGuardPtr = std::shared_ptr<OptGuard>;
 
 class OptGuardPerf {
