@@ -29,8 +29,11 @@
 #include "utils/log_adapter.h"
 
 namespace mindspore {
-namespace device {
+namespace tools {
 namespace ascend {
+using mindspore::device::ascend::AscendCollectiveCommLib;
+using mindspore::device::ascend::AscendStreamMng;
+
 // In order to do parameters replication, do the following steps:
 // 1. Calculate the free memory.
 // 2. Calculate number of total parameters and size in bytes of each parameter, whether the device address of the
@@ -298,8 +301,10 @@ int ParamReplication::SendRecv(const std::vector<tensor::TensorPtr> &params, int
 
   size_t xchg_buf_size = GetExchangeBufferSize(local_info, remote_info);
   void *xchg_buf_addr = nullptr;
+  const auto &device_name = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  bool is_arf = ErrorHandler::GetInstance(device_name)->IsArf();
   if (xchg_buf_size != DataExchangeInfo::kInvalidParamSize &&
-      UceCanUseBatchCopy(xchg_buf_size, local_info.GetFreeDevMem()) && !tools::ErrorHandler::GetInstance().IsArf()) {
+      UceCanUseBatchCopy(xchg_buf_size, local_info.GetFreeDevMem()) && !is_arf) {
     xchg_buf_addr = res_mgr_->AllocateMemory(xchg_buf_size, stream_id_);
   }
 
@@ -317,5 +322,5 @@ int ParamReplication::SendRecv(const std::vector<tensor::TensorPtr> &params, int
   return ret_value;
 }
 }  // namespace ascend
-}  // namespace device
+}  // namespace tools
 }  // namespace mindspore

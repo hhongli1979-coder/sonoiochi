@@ -36,8 +36,7 @@
 #include "runtime/core/graph_executor/kernel_capture/graph_capture_manager.h"
 #include "include/runtime/hardware_abstract/stream/multi_stream_controller.h"
 #include "async/async.h"
-#include "tools/error_handler/error_config.h"
-#include "tools/error_handler/error_handler.h"
+#include "include/utils/callback.h"
 #include "utils/log_adapter.h"
 #include "include/runtime/memory/mem_pool/mem_tracker.h"
 #include "include/backend/debug/execute_order_tracker/execute_order_tracker.h"
@@ -1989,21 +1988,9 @@ void KernelRunner::FetchInputByTensorStore(std::vector<KernelTensor *> *const in
 }
 
 bool KernelRunner::IsRunningFailed(const OpContext<KernelTensor> *context) {
-  if (tools::TftConfig::GetInstance()->IsEnableUCE() || tools::TftConfig::GetInstance()->IsEnableARF()) {
-    if (tools::ErrorHandler::GetInstance().GetForceStopFlag() && !tools::ErrorHandler::GetInstance().HasThrownError()) {
-      if (context->error_info_.empty()) {
-        const_cast<OpContext<KernelTensor> *>(context)->error_info_ =
-          std::string(tools::ErrorHandler::GetInstance().GetForceStopErrorMsg());
-        MS_LOG(EXCEPTION) << tools::ErrorHandler::GetInstance().GetForceStopErrorMsg();
-      }
-    }
-    if (tools::ErrorHandler::GetInstance().GetUceFlag() && !tools::ErrorHandler::GetInstance().HasThrownError()) {
-      if (context->error_info_.empty()) {
-        const_cast<OpContext<KernelTensor> *>(context)->error_info_ =
-          std::string(tools::ErrorHandler::GetInstance().GetErrorMsg());
-        MS_LOG(EXCEPTION) << tools::ErrorHandler::GetInstance().GetErrorMsg();
-      }
-    }
+  static auto task_fail_cb = GET_COMMON_CALLBACK(TaskFailCallback, void, std::string *);
+  if (task_fail_cb != nullptr) {
+    task_fail_cb(&const_cast<OpContext<KernelTensor> *>(context)->error_info_);
   }
 
   return context->is_error_;

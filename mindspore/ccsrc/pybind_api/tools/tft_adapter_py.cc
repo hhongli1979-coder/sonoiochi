@@ -49,40 +49,23 @@ DeviceContextPtr GetDeviceCtx() {
   return device_ctx;
 }
 
+tools::ErrorHandlerPtr GetErrorHandler() {
+  const auto &device_name = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  return tools::ErrorHandler::GetInstance(device_name);
+}
+
 constexpr auto RS_NORMAL = "RS_NORMAL";
 constexpr auto RS_UCE_HIGHLEVEL = "RS_UCE_HIGHLEVEL";
 constexpr auto RS_UCE_LOWLEVEL = "RS_UCE_LOWLEVEL";
 constexpr auto RS_UNKNOWN = "RS_UNKNOWN";
 }  // namespace
 
-bool SkipHcomInitWait() {
-  auto reboot_type = tools::ErrorHandler::GetInstance().GetRebootType();
-  auto rebuild_flag = tools::ErrorHandler::GetInstance().GetRebuildGroupFlag();
-  return reboot_type == "hot_switch" && !rebuild_flag;
-}
-
-REGISTER_COMMON_CALLBACK(SkipHcomInitWait);
-
-bool SkipSubmitTask() {
-  auto reboot_type = tools::ErrorHandler::GetInstance().GetRebootType();
-  auto rebuild_flag = tools::ErrorHandler::GetInstance().GetRebuildGroupFlag();
-  auto flag = reboot_type == "hot_switch" && !rebuild_flag;
-  if (flag) {
-    MS_LOG(WARNING) << "HOT Switch node no need submit hcom init task before rebuild hcom flag";
-  }
-  return flag;
-}
-REGISTER_COMMON_CALLBACK(SkipSubmitTask);
-
 bool GetMemUceInfo(int32_t device_id) {
   auto device_ctx = GetDeviceCtx();
   return device_ctx->device_res_manager_->GetMemUceInfo(device_id);
 }
 
-std::vector<uint64_t> GetOptimizerTimestamps() {
-  auto device_ctx = GetDeviceCtx();
-  return device_ctx->device_res_manager_->GetOptimizerTimestamps();
-}
+std::vector<uint64_t> GetOptimizerTimestamps() { return GetErrorHandler()->GetOptimizerTimestamps(); }
 
 bool GetUceLevelWithMemPoolForKbk(const DeviceMemInfo &persistent_mem_blocks_info,
                                   const DeviceMemInfo &common_mem_blocks_info,
@@ -190,8 +173,20 @@ void UceMemRepair(int32_t device_id) {
 void StopDevice(int32_t device_id) {
   auto device_ctx = GetDeviceCtx();
   MS_LOG(WARNING) << "Try to stop device: " << device_id;
+  GetErrorHandler()->SetForceStopFlag(true);
   device_ctx->device_res_manager_->StopDevice(device_id);
   MS_LOG(WARNING) << "stop device: " << device_id << " end;";
+}
+
+int CleanTdtChannel() {
+  const auto &device_name = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_ctx = device::DeviceContextManager::GetInstance().GetDeviceContext(device_name);
+  MS_EXCEPTION_IF_NULL(device_ctx);
+  device_ctx->Initialize();
+  MS_EXCEPTION_IF_NULL(device_ctx);
+  MS_EXCEPTION_IF_NULL(device_ctx->GetKernelExecutor());
+  device::DeviceContextManager::GetInstance().SyncAllStreams();
+  return device_ctx->GetKernelExecutor()->CleanTdtChannel();
 }
 
 void FinalizeCommunication() {
@@ -209,9 +204,10 @@ void FinalizeCommunication() {
 }
 
 void RebuildGroup() {
+  auto error_handler = GetErrorHandler();
   // rebuild comm
   MS_LOG(WARNING) << "Try to rebuild group communication";
-  tools::ErrorHandler::GetInstance().SetRebuildGroupFlag(true);
+  error_handler->SetRebuildGroupFlag(true);
   auto group_info = distributed::collective::CollectiveManager::instance()->get_group_info();
   device::GroupOptions config = {};
   config.async = true;
@@ -225,37 +221,38 @@ void RebuildGroup() {
   }
   (void)distributed::collective::CollectiveManager::instance()->WaitAllCommInitDone();
   MS_LOG(WARNING) << "All group init done";
-  tools::ErrorHandler::GetInstance().ClearErrorType();
+  error_handler->ClearErrorType();
   MS_LOG(WARNING) << "Rebuild communication end";
 }
-bool IsRebootNode() { return tools::ErrorHandler::GetInstance().IsRebootNode(); }
+bool IsRebootNode() { return GetErrorHandler()->IsRebootNode(); }
 
 void SetIsRebootNode(bool is_reboot) {
   MS_LOG(WARNING) << "Set is reboot node flag: " << is_reboot;
-  tools::ErrorHandler::GetInstance().SetRebootNode(is_reboot);
+  GetErrorHandler()->SetRebootNode(is_reboot);
 }
 
 void SetRebootNodeType(const std::string &type) {
   MS_LOG(WARNING) << "Set is reboot node reboot type: " << type;
-  tools::ErrorHandler::GetInstance().SetRebootType(type);
+  GetErrorHandler()->SetRebootType(type);
 }
 
-string GetRebootNodeType() { return tools::ErrorHandler::GetInstance().GetRebootType(); }
+string GetRebootNodeType() { return GetErrorHandler()->GetRebootType(); }
 
 void SetIsArf(bool is_arf) {
+  auto error_handler = GetErrorHandler();
   MS_LOG(WARNING) << "Set is arf flag: " << is_arf;
-  tools::ErrorHandler::GetInstance().SetIsArf(is_arf);
+  error_handler->SetIsArf(is_arf);
   if (!is_arf) {
     // reset reboot node flag when reset arf flag at train step end
-    tools::ErrorHandler::GetInstance().SetRebootNode(false);
-    tools::ErrorHandler::GetInstance().SetRebootType("");
-    tools::ErrorHandler::GetInstance().SetRebuildGroupFlag(false);
+    error_handler->SetRebootNode(false);
+    error_handler->SetRebootType("");
+    error_handler->SetRebuildGroupFlag(false);
   }
 }
 
-bool GetIsArf() { return tools::ErrorHandler::GetInstance().IsArf(); }
+bool GetIsArf() { return GetErrorHandler()->IsArf(); }
 
-void ResetErrorState() { tools::ErrorHandler::GetInstance().SetForceStopFlag(false); }
+void ResetErrorState() { GetErrorHandler()->SetForceStopFlag(false); }
 
 void RePreLaunchSendRecv(int32_t device_id) {
   MS_LOG(WARNING) << "Try to pre-launch send recv. device id: " << device_id;
@@ -344,6 +341,7 @@ void RegisterConfig(const py::object &configs) {
 
 void RegTFT(py::module *m) {
   (void)m->def("_stop_device", &mindspore::StopDevice, "Stop the device.");
+  (void)m->def("clean_tdt_channel", &mindspore::CleanTdtChannel, "Clean tdt channel");
   (void)m->def("_repair_device", &mindspore::UceMemRepair, "Repair the device.");
   (void)m->def("_get_uce_process_strategy", &mindspore::GetUceProcessStrategy, "Get UCE process strategy.");
   (void)m->def("_get_uce_mem_info", &mindspore::GetMemUceInfo, "Get UCE mem info.");

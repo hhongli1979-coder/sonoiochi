@@ -76,5 +76,9 @@ void DeviceResManager::FreeMemory(DeviceAddress *const &address) const {
   address->set_ptr(nullptr);
 }
 
+ExecutorCallbackManager &ExecutorCallbackManager::GetInstance() {
+  static ExecutorCallbackManager instance{};
+  return instance;
+}
 }  // namespace device
 }  // namespace mindspore

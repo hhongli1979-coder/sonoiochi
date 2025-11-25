@@ -17,6 +17,8 @@
 #ifndef MINDSPORE_CCSRC_INCLUDE_RUNTIMR_HARDWARE_ABSTRACT_DEVICE_CONTEXT_DEVICE_CONTEXT_H_
 #define MINDSPORE_CCSRC_INCLUDE_RUNTIMR_HARDWARE_ABSTRACT_DEVICE_CONTEXT_DEVICE_CONTEXT_H_
 
+#include <array>
+#include <cstddef>
 #include <map>
 #include <memory>
 #include <string>
@@ -339,9 +341,6 @@ class RUNTIME_HARDWARE_EXPORT DeviceResManager {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
   virtual bool GetMemUceInfo(int32_t device_id) { return false; }
-  virtual std::vector<uint64_t> GetOptimizerTimestamps() {
-    MS_LOG(EXCEPTION) << "Get optimizer timestamps not support.";
-  }
   virtual void UceMemRepair(int32_t device_id) { MS_LOG(EXCEPTION) << "Uce repair device is not supported."; }
   virtual void StopDevice(int32_t device_id) { MS_LOG(EXCEPTION) << "Uce stop device is not supported."; }
   virtual std::vector<std::pair<device::DeviceMemPtr, size_t>> GetMemUceAddr() { return {}; }
@@ -402,10 +401,6 @@ class RUNTIME_HARDWARE_EXPORT KernelExecutor {
   virtual void AddMindIRPass(const KernelGraphPtr &graph) const {}
 
   void SetDeviceContext(DeviceContext *device_context) { device_context_ = device_context; }
-  // Send and receive parameters.
-  virtual int SendRecv(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank) const {
-    MS_LOG(EXCEPTION) << "Send and receive parameters is not supported.";
-  }
   // Clean tdt channel
   virtual int CleanTdtChannel() const { MS_LOG(EXCEPTION) << "Clean tdt channel is not supported."; }
   // Detect stress.
@@ -468,6 +463,51 @@ class DeviceInterface<T, Args...> : public DeviceInterface<Args...> {
     }
   }
 };
+
+class RUNTIME_HARDWARE_EXPORT ExecutorCallbackBase {
+ public:
+  // if return true, continue to execute `LaunchKernel`, otherwise skip execute `LaunchKernel` and
+  virtual bool OnLaunchBegin(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs, KernelMod *kernel_mod,
+                             void *stream, DeviceResManager *res_manager) {
+    return true;
+  }
+
+  virtual void OnLaunchEnd(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs, KernelMod *kernel_mod,
+                           void *stream, DeviceResManager *res_manager, bool launch_success) {
+    // overwrite this method in derived class when necessary
+  }
+};
+using ExecutorCallbackBasePtr = std::shared_ptr<ExecutorCallbackBase>;
+
+class RUNTIME_HARDWARE_EXPORT ExecutorCallbackManager {
+ public:
+  ~ExecutorCallbackManager() = default;
+  static ExecutorCallbackManager &GetInstance();
+
+  void RegisterExecutorCallback(DeviceType device_type, const ExecutorCallbackBasePtr &callback) {
+    executor_callbacks_[static_cast<std::size_t>(device_type)].emplace_back(callback);
+  }
+
+  const std::vector<ExecutorCallbackBasePtr> &GetExecutorCallbacks(DeviceType device_type) {
+    return executor_callbacks_[static_cast<std::size_t>(device_type)];
+  }
+
+ private:
+  std::array<std::vector<ExecutorCallbackBasePtr>, static_cast<std::size_t>(DeviceType::kDeviceEnd)>
+    executor_callbacks_;
+};
+
+template <typename T>
+class ExecutorCallbackRegister {
+ public:
+  explicit ExecutorCallbackRegister(DeviceType device_type) {
+    ExecutorCallbackManager::GetInstance().RegisterExecutorCallback(device_type, std::make_shared<T>());
+  }
+  ~ExecutorCallbackRegister() = default;
+};
+
+#define REGISTER_EXECUTOR_CALLBACK(DEVICE_TYPE, CALLBACK_CLASS) \
+  static const device::ExecutorCallbackRegister<CALLBACK_CLASS> g_##CALLBACK_CLASS##_executor_cb_reg(DEVICE_TYPE)
 }  // namespace device
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_INCLUDE_RUNTIMR_HARDWARE_ABSTRACT_DEVICE_CONTEXT_DEVICE_CONTEXT_H_

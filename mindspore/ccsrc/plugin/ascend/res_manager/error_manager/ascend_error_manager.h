@@ -28,15 +28,28 @@ namespace ascend {
 bool ASCEND_RES_MANAGER_EXPORT NeedSaveAsyncCkpt();
 bool ASCEND_RES_MANAGER_EXPORT NeedSaveSnapshot();
 
+class ASCEND_RES_MANAGER_EXPORT AscendErrorHandler : public ErrorHandler {
+ public:
+  static std::shared_ptr<AscendErrorHandler> GetInstance();
+
+  AscendErrorHandler() = default;
+  ~AscendErrorHandler() override = default;
+  DISABLE_COPY_AND_ASSIGN(AscendErrorHandler);
+
+  int SendRecv(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank) const override;
+
+  std::vector<uint64_t> GetOptimizerTimestamps() override;
+};
+
+using AscendErrorHandlerPtr = std::shared_ptr<AscendErrorHandler>;
+
 class ASCEND_RES_MANAGER_EXPORT AscendSnapshotMgr : public SnapshotMgr {
  public:
   static std::shared_ptr<AscendSnapshotMgr> GetInstance();
 
   AscendSnapshotMgr() = default;
   ~AscendSnapshotMgr() override;
-  // disable copy constructor and the assignment operator
-  AscendSnapshotMgr(const AscendSnapshotMgr &) = delete;
-  AscendSnapshotMgr &operator=(const AscendSnapshotMgr &) = delete;
+  DISABLE_COPY_AND_ASSIGN(AscendSnapshotMgr);
 
   void Clear();
 
