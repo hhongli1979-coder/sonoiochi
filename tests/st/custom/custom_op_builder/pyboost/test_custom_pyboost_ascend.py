@@ -169,6 +169,19 @@ def test_pyboost_asdsip_fft():
     output_np = np.fft.fft2(complex_np, s=complex_np.shape[-2:], axes=range(-2, 0))
     assert np.allclose(output_tensor.asnumpy(), output_np, 1e-3, 1e-3)
 
+    # 1d with double inputs and outputs
+    real_np = np.random.rand(2, 16)
+    real1_np = real_np.astype(np.float32)
+    real_tensor = ms.Tensor(real1_np, dtype=ms.dtype.float32)
+
+    imag_np = np.random.rand(2, 16)
+    imag_tensor = ms.Tensor(imag_np, dtype=ms.dtype.float32)
+
+    real, imag = my_ops.fft_1d_double_inout(real_tensor, imag_tensor, 16, 2)
+    output_np = np.fft.fft(real_np + 1j * imag_np)
+    assert np.allclose(real.asnumpy(), output_np.real, 1e-3, 1e-3)
+    assert np.allclose(imag.asnumpy(), output_np.imag, 1e-3, 1e-3)
+
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_pyboost_aclnn():

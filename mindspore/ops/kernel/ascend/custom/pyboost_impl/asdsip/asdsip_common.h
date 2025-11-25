@@ -23,6 +23,7 @@
 #include <utility>
 #include <list>
 #include <unordered_map>
+#include <vector>
 #include "kernel/ascend/custom/pyboost_impl/asdsip/asdsip_utils.h"
 
 namespace ms::pynative {
@@ -55,10 +56,18 @@ class OPS_ASCEND_API AsdSipFFTOpRunner : public PyboostRunner {
   void _Run() override;
 
  private:
+  /// \brief Execute FFT operation with single input and single output
+  /// \return Return code of the operation
+  int LaunchIn1Out1Kernel();
+
+  /// \brief Execute FFT operation with double inputs and double outputs
+  /// \return Return code of the operation
+  int LaunchIn2Out2Kernel();
+
   asdFftHandle asd_fft_handle_;
   uint64_t workspace_size_{0};
-  aclTensor *input_tensor_;
-  aclTensor *output_tensor_;
+  std::vector<aclTensor *> input_tensors_;
+  std::vector<aclTensor *> output_tensors_;
   static bool cache_set_flag_;
   static size_t cache_capaticy_;
 };
@@ -82,6 +91,27 @@ inline void RunAsdSipFFTOp(const std::string &op_name, const FFTParam &fft_param
   auto runner = std::make_shared<AsdSipFFTOpRunner>(op_name);
   runner->Init(fft_param);
   runner->Run({input}, {output});
+}
+
+/// \brief [API] Executes an ASDSIP FFT operation with multiple inputs and outputs.
+///
+/// This overload supports operations that require multiple input tensors and produce multiple output tensors.
+///
+/// \param[in] op_name The name of the ASDSIP FFT operation to execute.
+/// \param[in] fft_param The parameters required to initialize the ASDSIP FFT operation.
+/// \param[in] inputs A vector of input tensors for the operation.
+/// \param[in] outputs A vector of output tensors for the operation.
+///
+/// \details
+/// - This function supports flexible input/output configurations (e.g., 1-in-1-out, 2-in-2-out, etc.).
+/// - The function first creates a shared pointer to an `AsdSipFFTOpRunner` instance.
+/// - It calls the `Init` method of the runner to initialize the operation.
+/// - Finally, it invokes the `Run` method of the runner to execute the operation.
+inline void RunAsdSipFFTOp(const std::string &op_name, const FFTParam &fft_param, const std::vector<ms::Tensor> &inputs,
+                           const std::vector<ms::Tensor> &outputs) {
+  auto runner = std::make_shared<AsdSipFFTOpRunner>(op_name);
+  runner->Init(fft_param);
+  runner->Run(inputs, outputs);
 }
 }  // namespace ms::pynative
 #endif  // MINDSPORE_CCSRC_MS_EXTENSION_ASCEND_ASDSIP_COMMON_H_

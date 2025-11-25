@@ -87,12 +87,24 @@ void AsdSipFFTOpRunner::Init(const FFTParam &param) {
 void AsdSipFFTOpRunner::ProcessWithWorkspace() {
   AsdFftSetWorkSpace(asd_fft_handle_, _workspace_ptr_);
   AsdFftSetStream(asd_fft_handle_, stream());
-  if (_inputs_[0].is_defined() && !_inputs_[0].is_contiguous()) {
-    input_tensor_ = mindspore::device::ascend::ConvertType(_inputs_[0].contiguous().tensor());
-  } else {
-    input_tensor_ = mindspore::device::ascend::ConvertType(_inputs_[0].tensor());
+
+  // Process all input tensors
+  input_tensors_.clear();
+  input_tensors_.reserve(_inputs_.size());
+  for (size_t i = 0; i < _inputs_.size(); ++i) {
+    if (_inputs_[i].is_defined() && !_inputs_[i].is_contiguous()) {
+      input_tensors_.push_back(mindspore::device::ascend::ConvertType(_inputs_[i].contiguous().tensor()));
+    } else {
+      input_tensors_.push_back(mindspore::device::ascend::ConvertType(_inputs_[i].tensor()));
+    }
   }
-  output_tensor_ = mindspore::device::ascend::ConvertType(_outputs_[0].tensor());
+
+  // Process all output tensors
+  output_tensors_.clear();
+  output_tensors_.reserve(_outputs_.size());
+  for (size_t i = 0; i < _outputs_.size(); ++i) {
+    output_tensors_.push_back(mindspore::device::ascend::ConvertType(_outputs_[i].tensor()));
+  }
 }
 
 size_t AsdSipFFTOpRunner::CalcWorkspace() {
@@ -100,27 +112,78 @@ size_t AsdSipFFTOpRunner::CalcWorkspace() {
   return workspace_size_;
 }
 
+/// \brief Get cached AsdSip FFT function pointer with type safety
+/// \tparam FuncType The function pointer type to return
+/// \param op_name The operation name (e.g., "asdFftExecC2C", "asdFftExecC2CSeparated")
+/// \return Typed function pointer
+///
+/// This function maintains a unified cache for all FFT function pointers.
+/// Each op_name is unique and maps to a specific function signature.
+/// Thread-safe with internal mutex protection.
+/// Using template ensures type safety at compile time.
+/// Conversion is done internally via reinterpret_cast (POSIX guarantees this is safe).
+template <typename FuncType>
+inline FuncType GetCachedFftFuncPtr(const std::string &op_name) {
+  static std::unordered_map<std::string, void *> func_cache;
+  static std::mutex cache_mutex;
+
+  std::lock_guard<std::mutex> lock(cache_mutex);
+
+  auto iter = func_cache.find(op_name);
+  void *func_ptr = nullptr;
+
+  if (iter != func_cache.end()) {
+    func_ptr = iter->second;
+  } else {
+    // Load function pointer from AsdSip library
+    func_ptr = GetAsdSipApiFuncAddr(op_name.c_str());
+    if (func_ptr == nullptr) {
+      MS_LOG(EXCEPTION) << "Failed to get function pointer for " << op_name;
+    }
+    func_cache[op_name] = func_ptr;
+  }
+
+  // Convert void* to function pointer (POSIX guarantees this conversion is safe)
+  return reinterpret_cast<FuncType>(func_ptr);
+}
+
 void AsdSipFFTOpRunner::_Run() { PyboostRunner::_Run(); }
 
+int AsdSipFFTOpRunner::LaunchIn1Out1Kernel() {
+  // Template parameter ensures type safety - compiler checks the function signature
+  auto asd_fft_exec = GetCachedFftFuncPtr<AsdFftExecFuncIn1Out1>(_op_name_);
+  return asd_fft_exec(asd_fft_handle_, input_tensors_[0], output_tensors_[0]);
+}
+
+int AsdSipFFTOpRunner::LaunchIn2Out2Kernel() {
+  // Template parameter ensures type safety - compiler checks the function signature
+  auto asd_fft_exec = GetCachedFftFuncPtr<AsdFftExecFuncIn2Out2>(_op_name_);
+  return asd_fft_exec(asd_fft_handle_, input_tensors_[0], input_tensors_[1], output_tensors_[0], output_tensors_[1]);
+}
+
 void AsdSipFFTOpRunner::LaunchKernel() {
-  static std::unordered_map<std::string, AsdFftExecFunc> asd_fft_exec_map;
-  auto iter = asd_fft_exec_map.find(_op_name_);
-  AsdFftExecFunc asd_fft_exec = nullptr;
-  if (iter == asd_fft_exec_map.end()) {
-    auto asd_fft_exec_symbol = GetAsdSipApiFuncAddr(_op_name_.c_str());
-    asd_fft_exec = reinterpret_cast<AsdFftExecFunc>(asd_fft_exec_symbol);
-    asd_fft_exec_map[_op_name_] = asd_fft_exec;
+  int ret = 0;
+
+  // Select appropriate execution function based on input/output count
+  if (input_tensors_.size() == 1 && output_tensors_.size() == 1) {
+    ret = LaunchIn1Out1Kernel();
+  } else if (input_tensors_.size() == 2 && output_tensors_.size() == 2) {
+    ret = LaunchIn2Out2Kernel();
   } else {
-    asd_fft_exec = iter->second;
+    MS_LOG(EXCEPTION) << "Unsupported input/output configuration: " << input_tensors_.size() << " inputs, "
+                      << output_tensors_.size() << " outputs. Only (1,1) and (2,2) are supported.";
   }
-  if (asd_fft_exec == nullptr) {
-    MS_LOG(EXCEPTION) << "Get asdFftExec " << _op_name_ << "failed";
-  }
-  auto ret = asd_fft_exec(asd_fft_handle_, input_tensor_, output_tensor_);
+
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "Execute " << _op_name_ << " failed, ret: " << ret;
   }
-  mindspore::device::ascend::Release(input_tensor_);
-  mindspore::device::ascend::Release(output_tensor_);
+
+  // Release all tensors
+  for (auto tensor : input_tensors_) {
+    mindspore::device::ascend::Release(tensor);
+  }
+  for (auto tensor : output_tensors_) {
+    mindspore::device::ascend::Release(tensor);
+  }
 }
 }  // namespace ms::pynative
