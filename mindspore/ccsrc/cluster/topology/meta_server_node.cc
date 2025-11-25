@@ -74,6 +74,7 @@ bool MetaServerNode::Initialize() {
 
   // Init the thread for monitoring the state of the cluster topo.
   topo_monitor_ = std::thread(&MetaServerNode::UpdateTopoState, this);
+  MS_LOG(WARNING) << "This is a test case";
   return true;
 }
 
