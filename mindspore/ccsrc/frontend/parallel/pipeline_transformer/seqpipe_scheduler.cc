@@ -134,6 +134,29 @@ void SeqvppScheduler::ComputeCycleList() {
   }
 }
 
+void Overlap1f1bScheduler::ComputeCycleList() {
+  if (chunk_num_ > 1) {
+    MS_LOG(EXCEPTION) << "For overlap1f1b scheduler, vpp should be 1.";
+  }
+  if (seq_chunk_size_ > 1) {
+    MS_LOG(EXCEPTION) << "For overlap1f1b scheduler, seq split num should be 1.";
+  }
+  if (micro_size_ < stage_num_) {
+    MS_LOG(EXCEPTION) << "For overlap1f1b scheduler, micro_num should be greater than or equal to pp.";
+  }
+  size_t cycle_value = LongToSize(stage_num_);
+  size_t cycle_size = LongToSize(micro_size_ / cycle_value);
+  cycle_list_.resize(cycle_size, cycle_value);
+
+  size_t cycled_index = cycle_size * cycle_value;
+  size_t idx = 0;
+  while (cycled_index + idx < LongToSize(micro_size_)) {
+    cycle_list_[idx % cycle_size] += 1;
+    idx++;
+  }
+}
+
+
 std::vector<Triplet> SeqpipeScheduler::MakeExecuteOrder(const std::vector<size_t> &micro_index_list,
                                                         const std::vector<size_t> &chunk_index_list,
                                                         size_t warm_up_size) {
@@ -288,6 +311,10 @@ void SeqpipeScheduler::SpecialControl(const std::pair<BorderStruct, BorderStruct
 void SeqpipeScheduler::ComputeBias() { bias_ = chunk_num_ == 1 ? 1 : 2; }
 
 void SeqsmartvppScheduler::ComputeBias() { bias_ = 1; }
+
+void Overlap1f1bScheduler::ComputeBias() { bias_ = 2; }
+
+
 
 void SeqpipeScheduler::ExtractDataStruct() {
   auto max_seq = std::max_element(fwd_cell_.begin(), fwd_cell_.end(),
@@ -530,6 +557,19 @@ BorderPair SeqsmartvppScheduler::GetBorderNodeRecv(size_t index) {
   return BorderRecv(index, recv_node_index);
 }
 
+BorderPair Overlap1f1bScheduler::GetBorderNodeRecv(size_t index) {
+  size_t recv_node_index = index;
+  if (index >= LongToSize(warm_up_size_ + 1) && index + 1 < LongToSize(calm_down_index_)) {
+    recv_node_index = index + 1;
+    MS_LOG(INFO) << "recv_node_index in 1f1b:" << recv_node_index << ", index:" << index;
+  }
+  if (small_micro_handle_stage_ && index == LongToSize(warm_up_size_)) {
+    recv_node_index = index + 1;
+    MS_LOG(INFO) << "recv_node_index in 1f1b:" << recv_node_index << ", index:" << index;
+  }
+  return BorderRecv(index, recv_node_index);
+}
+
 BorderPair SeqpipeScheduler::BorderRecv(size_t index, size_t recv_node_index) {
   if (recv_node_index >= execute_order_.size() || std::find(advanced_recv_indexs_.begin(), advanced_recv_indexs_.end(),
                                                             recv_node_index) != advanced_recv_indexs_.end()) {
@@ -605,7 +645,7 @@ void SeqpipeScheduler::InsertSchedulerNode(SchedulerNode prior_node, SchedulerNo
 }
 
 void SeqpipeScheduler::ControlSendRecvOrder(const BorderPair &send, const BorderPair &post_recv, size_t index) {
-  bool special_control = chunk_num_ > 1 && ((index + 2 < calm_down_index_ && index == warm_up_size_) ||
+  bool special_control = bias_ > 1 && ((index + 2 < calm_down_index_ && index == warm_up_size_) ||
                                             (small_micro_handle_stage_ && index == warm_up_size_ - 1));
   if (special_control) {
     auto idx_node = execute_order_[index + 1];
@@ -1000,6 +1040,12 @@ SchedulerRegisterAction PipelineSchedulerSeqsmartvpp(parallel::kPipelineSeqsmart
                                                      [](const FuncGraphManagerPtr &manager, const FuncGraphPtr &root,
                                                         int64_t stage, int64_t stage_num) {
                                                        return std::make_shared<parallel::SeqsmartvppScheduler>(
+                                                         manager, root, stage, stage_num);
+                                                     });
+SchedulerRegisterAction PipelineSchedulerOverlap1f1bScheduler(parallel::kPipelineOverlap1f1b,
+                                                     [](const FuncGraphManagerPtr &manager, const FuncGraphPtr &root,
+                                                        int64_t stage, int64_t stage_num) {
+                                                       return std::make_shared<parallel::Overlap1f1bScheduler>(
                                                          manager, root, stage, stage_num);
                                                      });
 }  // namespace parallel

@@ -82,6 +82,7 @@ class _PipelineScheduler:
     PIPELINE_SEQVPP = "seqvpp"
     PIPELINE_SEQSMARTVPP = "seqsmartvpp"
     PIPELINE_ZBV = "zero_bubble_v"
+    PIPELINE_OVERLAP1F1B = "overlap1f1b"
 
 
 class _AutoParallelContext:
@@ -983,6 +984,7 @@ class _AutoParallelContext:
             pipeline_config[pp_interleave])
 
         Validator.check_string(pipeline_config[pp_scheduler], [_PipelineScheduler.PIPELINE_1F1B,
+                                                               _PipelineScheduler.PIPELINE_OVERLAP1F1B,
                                                                _PipelineScheduler.PIPELINE_GPIPE,
                                                                _PipelineScheduler.PIPELINE_SEQPIPE,
                                                                _PipelineScheduler.PIPELINE_SEQVPP,
