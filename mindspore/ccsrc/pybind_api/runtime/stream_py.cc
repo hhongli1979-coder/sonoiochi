@@ -76,7 +76,11 @@ void StreamPy::Synchronize() {
   auto &controller = device::DeviceContextManager::GetInstance().GetMultiStreamController(
     device_ctx_->device_context_key().device_type_);
   controller->Refresh();
-  (void)controller->SyncStream(stream_id_);
+  bool ret = controller->SyncStream(stream_id_);
+  if (!ret) {
+    // The prompt has already been printed in the previous error log of stream manager and will not be printed again.
+    MS_LOG(INTERNAL_EXCEPTION) << "Sync stream failed, stream id : " << stream_id_ << ".";
+  }
 }
 
 std::string StreamPy::ToStringRepr() const {
@@ -118,7 +122,11 @@ void Synchronize() {
   auto &controller =
     device::DeviceContextManager::GetInstance().GetMultiStreamController(device_ctx->device_context_key().device_type_);
   controller->Refresh();
-  (void)controller->SyncAllStreams();
+  bool ret = controller->SyncAllStreams();
+  if (!ret) {
+    // The prompt has already been printed in the previous error log of stream manager and will not be printed again.
+    MS_LOG(INTERNAL_EXCEPTION) << "Sync all streams failed.";
+  }
 }
 
 StreamPyPtr CurrentStream() {
