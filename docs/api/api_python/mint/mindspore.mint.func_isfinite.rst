@@ -13,10 +13,7 @@ mindspore.mint.isfinite
         \end{cases}
 
     参数：
-        - **input** (Tensor) - IsFinite的输入。
+        - **input** (Tensor) - IsFinite的输入tensor。
 
     返回：
         Tensor，输出的shape与输入相同，数据类型为bool。
-
-    异常：
-        - **TypeError** - `input` 不是Tensor。
