@@ -288,6 +288,13 @@ class COMMON_EXPORT Emitter {
     return EmitValue(tensor_ptr);
   }
 
+  /// \brief Emit a Scalar node.
+  template <typename T>
+  NodePtr ScalarValue(T data) {
+    auto scalar = MakeValue(data);
+    return EmitValue(scalar);
+  }
+
   /// \brief Emit a Tensor node.
   template <typename T>
   NodePtr Tensor(std::vector<T> data, TypePtr type_ptr = nullptr) {
