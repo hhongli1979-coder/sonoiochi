@@ -3842,6 +3842,17 @@ void InsertVirtualOutput(const FuncGraphPtr &root, const std::vector<AnfNodePtr>
     MS_EXCEPTION_IF_NULL(tuple);
     for (size_t i = 1; i < tuple->size(); ++i) {
       auto cur_input = tuple->input(i);
+      auto cur_input_cnode = cur_input->cast<CNodePtr>();
+      if (cur_input_cnode == nullptr) {
+        continue;
+      }
+      PrimitivePtr cur_input_prim = GetValueNode<PrimitivePtr>(cur_input_cnode->input(0));
+      if (cur_input_prim == nullptr) {
+        continue;
+      }
+      if (!IsParallelCareNode(cur_input_cnode) && !IsCommunicationOp(cur_input_prim)) {
+        continue;
+      }
       Shapes shape_outputs = GetNodeShape(cur_input);
       if (shape_outputs[0].empty() || shape_outputs[0][0] % dev_num != 0) {
         continue;
