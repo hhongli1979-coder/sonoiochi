@@ -59,6 +59,7 @@
 #include "pybind_api/graph/custom_pass_py.h"
 #include "pybind_api/frombuffer.h"
 #include "pybind_api/graph/custom_backend_py.h"
+#include "pybind_api/custom/op_def_builder.h"
 #ifdef _WIN32
 #include "kernel/cpu/utils/cpu_utils.h"
 #endif
@@ -825,4 +826,17 @@ PYBIND11_MODULE(_c_expression, m) {
                 "Get CommExecOrderChecker instance.")
     .def("start_collect_exec_order", &mindspore::runtime::Process::StartCollectExecOrder, "Start collect exec order.")
     .def("stop_collect_exec_order", &mindspore::runtime::Process::StopCollectExecOrder, "Stop collect exec order.");
+
+  (void)py::class_<mindspore::ops::PyFuncOpDefBuilder>(m, "PyFuncOpDefBuilder")
+    .def(pybind11::init<const std::string &>(), pybind11::arg("name"))
+    .def(
+      "arg",
+      [](mindspore::ops::PyFuncOpDefBuilder &self, const std::string &arg_name, const std::string &role,
+         const std::string &obj_type) -> mindspore::ops::PyFuncOpDefBuilder & {
+        return self.Arg(arg_name, role, obj_type);
+      },
+      pybind11::arg("arg_name"), pybind11::arg("role"), pybind11::arg("obj_type"),
+      pybind11::return_value_policy::reference_internal,
+      "Add an argument. role in {'input','output'}. obj_type is canonical string.")
+    .def("register_op", &mindspore::ops::PyFuncOpDefBuilder::Register, "Register the OpDef and its PyFunc kernel");
 }

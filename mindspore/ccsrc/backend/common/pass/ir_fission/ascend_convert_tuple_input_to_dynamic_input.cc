@@ -80,7 +80,8 @@ const AnfNodePtr AscendConvertTupleInputToDynamicInput::Process(const FuncGraphP
   PrimitivePtr prim = common::AnfAlgo::GetCNodePrimitive(cnode);
   MS_EXCEPTION_IF_NULL(prim);
   bool is_communication_op = common::AnfAlgo::IsCommunicationOp(node);
-  bool is_unfold_calculate_op = IsOneOfPrimitiveCNode(node, need_unfold_calculate_node);
+  bool is_unfold_calculate_op =
+    IsOneOfPrimitiveCNode(node, need_unfold_calculate_node) || common::AnfAlgo::HasNodeAttr(kAttrPrimPyFunc, cnode);
   bool is_unfold_control_op = IsOneOfPrimitiveCNode(node, need_unfold_control_node);
   // In GE backend, control node should not be unfold.
   if (is_ge_ && is_unfold_calculate_op) {
