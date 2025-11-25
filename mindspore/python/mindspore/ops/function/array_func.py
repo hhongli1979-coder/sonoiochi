@@ -1257,7 +1257,7 @@ def unique(input):
 
 def unique_ext(input, sorted=True, return_inverse=False, return_counts=False, dim=None):
     """
-    Returns the unique elements of input tensor.
+    Return the unique elements of input tensor.
 
     when `return_inverse=True`, also return a tensor containing the index of each value of input
     tensor corresponding to the output unique tensor.
@@ -1267,14 +1267,14 @@ def unique_ext(input, sorted=True, return_inverse=False, return_counts=False, di
     Args:
         input (Tensor): The input tensor.
         sorted (bool, optional): Whether to sort the unique elements in ascending order before returning as output.
-            Default: ``True`` .
+            Default ``True`` .
         return_inverse (bool, optional): Whether to also return the indices for where elements
             in the original input ended up in
-            the returned unique list. Default: ``False`` .
-        return_counts (bool, optional): Whether to also return the counts for each unique element. Default: ``False`` .
-        dim (int, optional): the dimension to operate upon. If ``None``, the unique of the flattened input is returned.
+            the returned unique list. Default ``False`` .
+        return_counts (bool, optional): Whether to also return the counts for each unique element. Default ``False`` .
+        dim (int, optional): Specify the dimension for computation. If ``None``, the unique of the flattened input is returned.
             Otherwise, each of the tensors indexed by the given dimension is treated as one of the elements to apply the
-            unique operation upon. Default: ``None`` .
+            unique operation upon. Default ``None`` .
 
 
     Returns:
@@ -1289,19 +1289,14 @@ def unique_ext(input, sorted=True, return_inverse=False, return_counts=False, di
           output.shape(dim).
 
 
-    Raises:
-        TypeError: If `input` is not a Tensor.
-
     Supported Platforms:
         ``Ascend``
 
     Examples:
         >>> import mindspore
         >>> import numpy as np
-        >>> from mindspore import Tensor, nn
-        >>> from mindspore import ops
-        >>> x = Tensor(np.array([1, 2, 5, 2]), mindspore.int32)
-        >>> output = ops.unique_ext(x, return_inverse=True)
+        >>> x = mindspore.tensor(np.array([1, 2, 5, 2]), mindspore.int32)
+        >>> output = mindspore.ops.unique_ext(x, return_inverse=True)
         >>> print(output)
         (Tensor(shape=[3], dtype=Int32, value= [1, 2, 5]), Tensor(shape=[4], dtype=Int64, value= [0, 1, 2, 1]))
         >>> y = output[0]
