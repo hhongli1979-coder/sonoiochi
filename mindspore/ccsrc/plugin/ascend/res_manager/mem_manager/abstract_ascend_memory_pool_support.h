@@ -32,7 +32,15 @@ class ASCEND_RES_MANAGER_EXPORT AbstractAscendMemoryPoolSupport : virtual public
 
   size_t AllocDeviceMem(size_t size, DeviceMemPtr *addr) override;
 
+  size_t AllocUnifiedMem(size_t size, DeviceMemPtr *addr) override;
+
   bool FreeDeviceMem(const DeviceMemPtr &addr) override;
+
+  bool FreeUnifiedMem(const DeviceMemPtr &addr) override;
+
+  void SetUvmAdvise(const DeviceMemPtr &addr, size_t size, bool remote) override;
+
+  void ReleasePhyMem(DeviceMemPtr addr, size_t size) override;
 
   size_t MmapDeviceMem(const size_t size, const DeviceMemPtr addr) override;
 

@@ -90,9 +90,9 @@ class AscendVmmAdapter {
       return false;
     }
 
-    if (memory::mem_pool::IsEnableAllocConfig(memory::mem_pool::kAllocEnableVmm)) {
-      MS_LOG(INFO) << "VMM is explicitly enabled.";
-      return true;
+    if (common::GetEnv("MS_DEV_ENABLE_REMOTE_MEMORY") == "1") {
+      MS_LOG(INFO) << "if uninfied memory is enable, vmm is disabled.";
+      return false;
     }
 
     if (memory::mem_pool::IsDisableAllocConfig(memory::mem_pool::kAllocEnableVmm)) {

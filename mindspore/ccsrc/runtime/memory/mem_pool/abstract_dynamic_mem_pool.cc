@@ -389,7 +389,7 @@ inline MemBuf *MemBufAllocator::MapAndSplitMemBuf(MemBuf *candidate, size_t size
   candidate->status_ = MemBufStatus::kMemBufUsed;
   // Update mem block usage.
   candidate->mem_block_->UpdateBorderAddr(candidate);
-
+  (void)mem_advise_(candidate->addr_, size, remote_);
   return candidate;
 }
 
@@ -499,11 +499,13 @@ DeviceMemPtr AbstractDynamicMemPool::AllocTensorMem(size_t size, bool from_persi
 std::pair<MemBuf *, MemBufAllocator *> AbstractDynamicMemPool::AllocMemBuf(size_t align_size, bool from_persistent_mem,
                                                                            uint32_t stream_id) {
   auto allocator = GetMemBufAllocator(align_size, from_persistent_mem, stream_id);
+  allocator->set_remote(remote_);
   auto mem_buf = allocator->Malloc(align_size);
   if (MS_UNLIKELY(mem_buf == nullptr)) {
     // Enable malloc from another allocator when from_persistent_mem is true and vmm is not enabled.
     if (!enable_vmm_ && from_persistent_mem && MS_LIKELY(!enable_custom_allocator_)) {
       auto common_allocator = GetMemBufAllocator(align_size, false, stream_id);
+      common_allocator->set_remote(remote_);
       mem_buf = common_allocator->Malloc(align_size);
       allocator = common_allocator;
     }
@@ -616,6 +618,8 @@ bool AbstractDynamicMemPool::DoFreeTensorMem(const DeviceMemPtr &device_addr) {
     auto allocator = it->second.second;
     auto mem_buf = it->second.first;
     auto free_size = mem_buf->size_;
+    // Release physical memory first.
+    ReleasePhyMem(addr, free_size);
     if (MS_LIKELY(allocator->Free(mem_buf))) {
       mem_stat_ptr_->used_size_ -= free_size;
       (void)addr_mem_buf_allocators_.erase(it);
@@ -771,7 +775,13 @@ MemBufAllocatorPtr AbstractDynamicMemPool::GenerateAllocator(const AllocatorInfo
     MS_LOG(INFO) << "Malloc mem block, is enable eager free : " << IsEnableEagerFree()
                  << ", is enable vmm : " << IsEnableVmm() << ", size : " << size << ", block size : " << block_size
                  << ".";
-    if (IsEnableVmm() || IsEnableEagerFree()) {
+    if (IsEnableUvm()) {
+      alloc_size = AllocUnifiedMem(block_size, &addr);
+      if (alloc_size < block_size) {
+        MS_LOG(WARNING) << "Alloc device mem failed, alloc size : " << alloc_size << ", block size : " << block_size
+                        << ".";
+      }
+    } else if (IsEnableEagerFree() || IsEnableVmm()) {
       // Virtual address is unlimited.
       auto eager_free_size = std::max(block_size, static_cast<size_t>(total_mem_size()));
       alloc_size = AllocDeviceMemByEagerFree(eager_free_size, &addr);
@@ -794,6 +804,9 @@ MemBufAllocatorPtr AbstractDynamicMemPool::GenerateAllocator(const AllocatorInfo
   std::function<bool(MemBlock *)> mem_block_cleaner = [&](MemBlock *mem_block) {
     mem_stat_ptr_->alloc_size_ -= mem_block->size_;
     // Call free device mem as ascend memory pool would do stat in free operation.
+    if (IsEnableUvm()) {
+      return FreeUnifiedMem(mem_block->addr_);
+    }
     return FreeDeviceMem(mem_block->addr_);
   };
   std::function<size_t(size_t size, void *addr)> mem_mapper = [&](size_t size, void *addr) {
@@ -804,9 +817,13 @@ MemBufAllocatorPtr AbstractDynamicMemPool::GenerateAllocator(const AllocatorInfo
     return FreeDeviceMemByEagerFree(addr, size);
   };
 
+  std::function<void(void *, size_t, bool)> mem_advise = [&](void *addr, size_t size, bool remote_) {
+    return SetUvmAdvise(addr, size, remote_);
+  };
+
   return std::make_shared<MemBufAllocator>(mem_block_expander, mem_block_cleaner, mem_mapper, mem_eager_freer,
-                                           IsEnableVmm() || IsEnableEagerFree(), is_persistent, stream_id, is_small,
-                                           mem_stat_ptr_);
+                                           mem_advise, IsEnableVmm() || IsEnableEagerFree(), is_persistent, stream_id,
+                                           is_small, mem_stat_ptr_);
 }
 
 // Element in vector : <memory_stream_id, addr>

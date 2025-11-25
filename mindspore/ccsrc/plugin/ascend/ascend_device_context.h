@@ -49,6 +49,8 @@ class AscendDeviceContext : public DeviceInterface<AscendKernelExecutor, AscendR
 
   void Destroy() override;
 
+  void CreateSharedDom(const std::string dom_name);
+  void DestroySharedDom(const std::string dom_name);
   static uint32_t GetDeviceCount();
   static std::string GetDeviceName(uint32_t);
   static AscendDeviceProperties GetDeviceProperties(uint32_t);

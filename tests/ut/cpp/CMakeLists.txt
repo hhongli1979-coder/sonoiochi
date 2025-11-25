@@ -188,6 +188,8 @@ file(GLOB_RECURSE MINDSPORE_ASCEND_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "${ASCEND_PLUGIN_PATH}/res_manager/hal_manager/ascend_error_manager.cc"
         "${ASCEND_PLUGIN_PATH}/res_manager/mem_manager/ascend_two_pointer_mem_adapter.cc"
         "${ASCEND_PLUGIN_PATH}/res_manager/mem_manager/ascend_vmm_adapter.cc"
+        "${ASCEND_PLUGIN_PATH}/res_manager/mem_manager/ascend_remote_mem_adapter.cc"
+        "${ASCEND_PLUGIN_PATH}/res_manager/mem_manager/ascend_uvm_interface.cc"
         "${ASCEND_PLUGIN_PATH}/res_manager/error_manager/collective_comm_monitor.cc"
         "${ASCEND_PLUGIN_PATH}/res_manager/ascend_res_manager.cc"
         "../../../mindspore/ccsrc/backend/ge_backend/executor/ge_memory_manager.cc"
@@ -241,6 +243,8 @@ list(REMOVE_ITEM MINDSPORE_ASCEND_SRC_LIST
         "../../../mindspore/ops/kernel/ascend/hccl/hcom_receive.cc")
 
 add_library(_ut_mindspore_obj STATIC ${MINDSPORE_SRC_LIST})
+target_link_directories(_ut_mindspore_obj PRIVATE /usr/lib/)
+target_link_libraries(_ut_mindspore_obj PRIVATE uvm)
 target_link_libraries(_ut_mindspore_obj PRIVATE mindspore_ms_backend mindspore_core _c_dataengine proto_input
         mindspore_common mindspore_backend_manager mindspore_hardware_abstract
         mindspore_backend_common mindspore_runtime_utils)

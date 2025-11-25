@@ -40,6 +40,8 @@ namespace device {
 constexpr int kShiftOffset = 2;
 // Alloc memory aligned according to 512 bytes.
 constexpr size_t kDynamicMemAlignSize = 512;
+// Alloc unified memory aligned according to 2 Mb.
+constexpr size_t kUnifiedMemAlignSize = 2 * 1024 * 1024;
 // The minimum unit size (1G) of memory block used for dynamic extend.
 constexpr size_t kDynamicMemAllocUnitSize = 1024 << 20;
 
@@ -153,10 +155,11 @@ class BACKEND_EXPORT DynamicMemPool {
 
   // The real size by memory alloc aligned.
   virtual size_t AlignMemorySize(size_t size) const {
+    auto align_size = IsEnableUvm() ? kUnifiedMemAlignSize : kDynamicMemAlignSize;
     if (size == 0) {
-      return kDynamicMemAlignSize;
+      return align_size;
     }
-    return ((size + kDynamicMemAlignSize - 1) / kDynamicMemAlignSize) * kDynamicMemAlignSize;
+    return ((size + align_size - 1) / align_size) * align_size;
   }
 
   // Calculate memory block required alloc size when adding the memory block.
@@ -177,7 +180,15 @@ class BACKEND_EXPORT DynamicMemPool {
   // The related interface of device memory real operation, needs override by device type.
   virtual size_t AllocDeviceMem(size_t size, DeviceMemPtr *addr) = 0;
 
+  virtual size_t AllocUnifiedMem(size_t size, DeviceMemPtr *addr) { return 0; };
+
+  virtual void SetUvmAdvise(const DeviceMemPtr &addr, size_t size, bool remote) {};
+
+  virtual void ReleasePhyMem(DeviceMemPtr addr, size_t size) {};
+
   virtual bool FreeDeviceMem(const DeviceMemPtr &addr) = 0;
+
+  virtual bool FreeUnifiedMem(const DeviceMemPtr &addr) { return false; }
 
   virtual size_t free_mem_size() { return 0; }
 
@@ -235,7 +246,11 @@ class BACKEND_EXPORT DynamicMemPool {
 
   virtual const bool IsEnableVmm() const { return false; }
 
+  virtual const bool IsEnableUvm() const { return false; }
+
   virtual void SetEnableVmm(bool enable_vmm) {}
+
+  virtual void SetEnableUvm(bool enable_uvm) {}
 
   virtual const bool SyncAllStreams() { return false; }
 
@@ -274,6 +289,8 @@ class BACKEND_EXPORT DynamicMemPool {
   }
 
   void SetPipelineCallback(const std::function<void()> &pipeline_callback) { pipeline_callback_ = pipeline_callback; }
+  bool remote() { return remote_; }
+  void set_remote(bool remote) { remote_ = remote; }
 
  protected:
   std::function<void()> memory_profiler_callback_{nullptr};
@@ -281,6 +298,7 @@ class BACKEND_EXPORT DynamicMemPool {
   std::function<void()> pipeline_callback_{nullptr};
   std::function<void(void *, size_t)> memory_malloc_mstx_callback_{nullptr};
   std::function<void(void *)> memory_free_mstx_callback_{nullptr};
+  bool remote_{false};
 };
 
 // Recording information for debugging the memory allocator.

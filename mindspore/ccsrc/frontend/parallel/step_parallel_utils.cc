@@ -3137,7 +3137,7 @@ Status ParallelInit(size_t rank_id, const size_t devices) {
     backend = HCCL_BACKEND;
   }
 
-  if ((device_num <= 0) || (device_num > MAX_DEVICE_NUM)) {
+  if ((device_num <= 0) || (device_num > MAX_DEVICE_NUMBER)) {
     MS_LOG(ERROR) << "The context configuration parameter 'device_num' must be positive, "
                      "but got the value of device_num: "
                   << device_num;
