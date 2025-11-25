@@ -14,12 +14,40 @@
 # ============================================================================
 """set hsdp prefetch cell for performance"""
 import numpy as np
-from mindspore import Tensor
+import mindspore as ms
+from mindspore._c_expression import NoFallbackGuard
+from mindspore import nn, Tensor
 from mindspore.communication.management import init
 from mindspore.parallel import hsdp
 from tests.st.auto_parallel.spmd.common_net import DenseMutiLayerNet
 from tests.st.auto_parallel.spmd.hsdp.hsdp_test_common import train_with_data_label
 
+init()
+
+loss_fn = nn.MSELoss()
+
+def get_forward_fn(net):
+    """get forward fn"""
+    def forward_fn(data, label):
+        logits = net(data)
+        loss = loss_fn(logits, label)
+        return loss, logits
+    return forward_fn
+
+def train(net, data, label):
+    """train"""
+    optimizer = nn.Adam(net.trainable_params(), 0.01)
+    grad_fn = ms.value_and_grad(get_forward_fn(net), None, net.trainable_params(), has_aux=True)
+    train_steps = 10
+    _, grads = grad_fn(data, label)
+    print(grads)
+    start_time = time.time()
+    for _ in range(train_steps):
+        _, grads = grad_fn(data, label)
+        with NoFallbackGuard():
+            optimizer(grads)
+    end_time = time.time()
+    return end_time - start_time
 
 def construct_net_and_data():
     hidden_size = 16384
