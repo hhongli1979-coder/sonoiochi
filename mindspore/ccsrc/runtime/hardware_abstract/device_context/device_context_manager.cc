@@ -185,24 +185,34 @@ float VersionToFloat(size_t major, size_t minor) {
 namespace plugin_loader {
 bool PluginLoader::LoadDynamicLib(const std::string &plugin_file, std::map<std::string, void *> *all_handles,
                                   std::stringstream *err_msg, const bool gpu_env) {
+  MS_LOG(ERROR) << "Enter LoadDynamicLib";
   MS_EXCEPTION_IF_NULL(all_handles);
   MS_EXCEPTION_IF_NULL(err_msg);
   void *handle = nullptr;
   std::string err_msg_str;
+  MS_LOG(ERROR) << "LoadDynamicLib plugin_file:" << plugin_file;
   auto so_name = GetDynamicLibName(plugin_file);
+  MS_LOG(ERROR) << "LoadDynamicLib so_name:" << so_name;
 #if defined(_WIN32) || defined(_WIN64)
+  MS_LOG(ERROR) << "LoadDynamicLib begin LoadLibraryEx";
   handle = LoadLibraryEx(plugin_file.c_str(), NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
+  MS_LOG(ERROR) << "LoadDynamicLib end LoadLibraryEx";
   err_msg_str = std::to_string(GetLastError());
 #else
+  MS_LOG(ERROR) << "LoadDynamicLib in dlopen";
   handle = dlopen(plugin_file.c_str(), RTLD_LAZY | RTLD_LOCAL);
+  MS_LOG(ERROR) << "LoadDynamicLib end dlopen";
   err_msg_str = GetDlErrorMsg();
 #endif
+  MS_LOG(ERROR) << "LoadDynamicLib end handle";
   if (handle == nullptr) {
     MS_LOG(INFO) << "Load dynamic library: " << so_name << " failed. " << err_msg_str;
     *err_msg << "Load dynamic library: " << so_name << " failed. " << err_msg_str << std::endl;
     return false;
   }
+  MS_LOG(ERROR) << "LoadDynamicLib end all_handles";
   (*all_handles)[so_name] = handle;
+  MS_LOG(ERROR) << "Exit LoadDynamicLib";
   return true;
 }
 
