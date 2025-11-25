@@ -44,6 +44,28 @@ BackendName GetBackendNameByType(BackendType backend_type) {
   return iter->second;
 }
 
+BackendType GetBackendTypeByName(const BackendName &backend_name, const std::string &device_target) {
+  BackendType backend_type;
+  auto iter = backend_name_to_type.find(backend_name);
+  if (iter == backend_name_to_type.end()) {
+    auto custom_backend_type = static_cast<BackendType>(kCustomBackendBeginId + custom_backend_num);
+    if (custom_backend_type >= kInvalidBackend) {
+      MS_LOG(EXCEPTION) << "Max backend type is 11, but now custom_backend_type is: " << custom_backend_type << ".";
+    }
+    ++custom_backend_num;
+    backend_name_to_type.insert({backend_name, custom_backend_type});
+    backend_type_to_name.insert({custom_backend_type, backend_name});
+    backend_type = custom_backend_type;
+  } else {
+    backend_type = iter->second;
+  }
+  // GE backend is only used for ascend
+  if (device_target != kAscendDevice && backend_type == kGEBackend) {
+    return kMSBackend;
+  }
+  return backend_type;
+}
+
 std::string GetBackendLibNameByType(BackendType backend_type) {
   auto iter = backend_type_to_lib_name.find(backend_type);
   if (iter == backend_type_to_lib_name.end()) {
@@ -55,30 +77,14 @@ std::string GetBackendLibNameByType(BackendType backend_type) {
 BackendType GetBackendType(const std::string &backend_name) {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  // GE backend is only used for ascend
   auto device_target = context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (device_target != kAscendDevice && (backend_name == kGEBackendName || !context->IsKByKExecutorMode())) {
-    return kMSBackend;
-  }
 
   if (!backend_name.empty()) {
-    if (backend_name == kMSBackendName) {
-      return kMSBackend;
-    } else if (backend_name == kGEBackendName) {
-      return kGEBackend;
-    }
-    auto iter = backend_name_to_type.find(backend_name);
-    if (iter == backend_name_to_type.end()) {
-      auto custom_backend_type = static_cast<BackendType>(kCustomBackendBeginId + custom_backend_num);
-      if (custom_backend_type >= kInvalidBackend) {
-        MS_LOG(EXCEPTION) << "Max backend type is 11, but now custom_backend_type is: " << custom_backend_type << ".";
-      }
-      ++custom_backend_num;
-      backend_name_to_type.insert({backend_name, custom_backend_type});
-      backend_type_to_name.insert({custom_backend_type, backend_name});
-      return custom_backend_type;
-    }
-    return iter->second;
+    return GetBackendTypeByName(backend_name, device_target);
+  }
+
+  if (device_target != kAscendDevice) {
+    return kMSBackend;
   }
 
   if (context->IsKByKExecutorMode()) {
