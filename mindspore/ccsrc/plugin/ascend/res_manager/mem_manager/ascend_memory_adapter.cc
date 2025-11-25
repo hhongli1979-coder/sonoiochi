@@ -373,7 +373,11 @@ bool AscendMemAdapter::FreeToRts(void *devPtr, const size_t size) const {
     if (AscendGmemAdapter::GetInstance().is_eager_free_enabled()) {
       return AscendGmemAdapter::GetInstance().MunmapMemory(devPtr, size);
     }
+    auto start = std::chrono::high_resolution_clock::now();
     auto ret = CALL_ASCEND_API(aclrtFree, devPtr);
+    auto end = std::chrono::high_resolution_clock::now();
+    auto duration_us = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
+    MS_LOG(ERROR) << "aclrtFree took " << duration_us << " microseconds.";
     if (ret != ACL_SUCCESS) {
       MS_LOG(ERROR) << "aclrtFree mem [" << devPtr << "] fail, ret[" << ret << "]";
       return false;
