@@ -15,8 +15,6 @@
 """Profiler Path Manager"""
 import os
 import socket
-import glob
-import shutil
 from datetime import datetime, timezone
 
 from mindspore import log as logger
@@ -59,7 +57,7 @@ class ProfilerPathManager:
         elif dir_name is None:
             self._dir_path = dir_name
         else:
-            logger.warning(f"Invalid parameter dir_name, reset it to default.")
+            logger.warning("Invalid parameter dir_name, reset it to default.")
             self._dir_path = None
 
         if self._dir_path:
@@ -116,46 +114,6 @@ class ProfilerPathManager:
                 PathManager.remove_file_safety(cache_path)
             elif os.path.isdir(cache_path):
                 PathManager.remove_path_safety(cache_path)
-
-    def move_db_file(self):
-        """
-        Copy the db file to the output path.
-        """
-        if not self._prof_ctx.msprof_profile_output_path:
-            return
-        db_files = glob.glob(os.path.join(
-            os.path.dirname(self._prof_ctx.msprof_profile_output_path),
-            'msprof*.db'
-        )) + glob.glob(os.path.join(
-            os.path.dirname(self._prof_ctx.msprof_profile_output_path),
-            "analyze",
-            "communication_analyzer.db"
-        ))
-        for db_file in db_files:
-            if os.path.isfile(db_file):
-                db_file_name = os.path.basename(db_file)
-                if db_file_name == "communication_analyzer.db":
-                    new_file_name = os.path.join(self._prof_ctx.ascend_profiler_output_path, db_file_name)
-                    shutil.copy(db_file, new_file_name)
-                else:
-                    new_file_name = f"ascend_mindspore_profiler_{self._prof_ctx.rank_id}.db" if self._prof_ctx.rank_id \
-                        else f"ascend_mindspore_profiler.db"
-                    new_file_path = os.path.join(self._prof_ctx.ascend_profiler_output_path, new_file_name)
-                    shutil.move(db_file, new_file_path)
-
-    def remove_db_file(self):
-        """
-        Remove the db file in the output path.
-        """
-        if not self._prof_ctx.msprof_profile_output_path:
-            return
-        db_files = glob.glob(os.path.join(
-            os.path.dirname(self._prof_ctx.msprof_profile_output_path),
-            'msprof*.db'
-        ))
-        for db_file in db_files:
-            if os.path.isfile(db_file):
-                os.remove(db_file)
 
     def create_output_path(self):
         """

@@ -57,6 +57,7 @@ from mindspore.profiler.analysis.viewer.ms_minddata_viewer import (
     MindDataPiplineSummaryViewer,
 )
 from mindspore.profiler.analysis.viewer.ms_operator_details_viewer import MsOperatorDetailsViewer
+from mindspore.profiler.analysis.viewer.ascend_db_viewer import AscendDbViewer
 from mindspore.profiler.common.util import print_msg_with_pid
 from mindspore.profiler.common.log import ProfilerLogger
 from mindspore.profiler.mstx import Mstx
@@ -286,14 +287,9 @@ class NPUProfilerAnalysis:
         task_mgr.run()
         ProfilerLogger.get_instance().info(json.dumps(task_mgr.cost_time, indent=4))
         activities = kwargs.get("activities", [])
-        export_type = kwargs.get("export_type", [])
-        if ProfilerActivity.NPU.value in activities:
-            if ExportType.Db.value in export_type:
-                ProfilerPathManager().move_db_file()
-            else:
-                ProfilerPathManager().remove_db_file()
-            if kwargs.get("data_simplification"):
-                ProfilerPathManager().simplify_data()
+        data_simplification = kwargs.get("data_simplification", True)
+        if ProfilerActivity.NPU.value in activities and data_simplification:
+            ProfilerPathManager().simplify_data()
 
     @classmethod
     def _construct_task_mgr(cls, **kwargs) -> TaskManager:
@@ -313,6 +309,7 @@ class NPUProfilerAnalysis:
             if ProfilerActivity.NPU.value in activities:
                 cann_flow_parsers.append(
                     AscendMsprofParser(**kwargs)
+                    .register_post_hook(AscendDbViewer(**kwargs).save)
                 )
                 task_mgr.create_flow(
                     *cann_flow_parsers, flow_name="cann_flow", show_process=True
@@ -324,6 +321,7 @@ class NPUProfilerAnalysis:
                 AscendMsprofParser(**kwargs)
                 .register_post_hook(AscendMemoryViewer(**kwargs).save)
                 .register_post_hook(AscendOpMemoryViewer(**kwargs).save)
+                .register_post_hook(AscendDbViewer(**kwargs).save)
             )
 
         if ProfilerActivity.CPU.value in activities:
