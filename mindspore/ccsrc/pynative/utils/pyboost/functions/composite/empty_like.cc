@@ -30,7 +30,7 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 namespace {
-TypeId GetDataType(const TensorPtr &input_tensor, const std::optional<Int64ImmPtr> &dtype) {
+TypeId GetDataType(const tensor::TensorPtr &input_tensor, const std::optional<Int64ImmPtr> &dtype) {
   TypeId data_type;
   if (dtype.has_value()) {
     data_type = static_cast<TypeId>(GetValue<int64_t>(dtype.value()));
@@ -42,8 +42,9 @@ TypeId GetDataType(const TensorPtr &input_tensor, const std::optional<Int64ImmPt
   return data_type;
 }
 
-device::DeviceType GetEmptyLikeDeviceName(const std::optional<Int64ImmPtr> &device) {
-  device::DeviceType device_type = OpRunStatus::Get().device_target();
+device::DeviceType GetEmptyLikeDeviceName(const tensor::TensorPtr &input_tensor,
+                                          const std::optional<Int64ImmPtr> &device) {
+  device::DeviceType device_type = input_tensor->device_type();
   if (device.has_value()) {
     auto device_name_enum = GetValue<int64_t>(device.value());
     if (device_name_enum == DEVICE_ASCEND || device_name_enum == DEVICE_NPU_LOWER) {
@@ -59,7 +60,7 @@ device::DeviceType GetEmptyLikeDeviceName(const std::optional<Int64ImmPtr> &devi
 }
 }  // namespace
 
-tensor::TensorPtr empty_like(const TensorPtr &input_tensor, const std::optional<Int64ImmPtr> &dtype,
+tensor::TensorPtr empty_like(const tensor::TensorPtr &input_tensor, const std::optional<Int64ImmPtr> &dtype,
                              const std::optional<Int64ImmPtr> &device, const BoolImmPtr &pin_memory) {
   MS_LOG(DEBUG) << "In empty_like function";
 
@@ -76,7 +77,7 @@ tensor::TensorPtr empty_like(const TensorPtr &input_tensor, const std::optional<
 
   MS_LOG(DEBUG) << "Call EmptyLikeCustomize start";
   TypeId data_type = GetDataType(input_tensor, dtype);
-  auto device_type = GetEmptyLikeDeviceName(device);
+  auto device_type = GetEmptyLikeDeviceName(intput_tensor, device);
 
   auto device_ctx = runtime::OpRunner::GetDeviceContext(device_type);
   MS_EXCEPTION_IF_NULL(device_ctx);
