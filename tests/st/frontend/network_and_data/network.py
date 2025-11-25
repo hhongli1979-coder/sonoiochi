@@ -1,5 +1,5 @@
 from mindspore import nn
-from mindspore import ops as P
+from mindspore.ops import operations as P
 
 
 def _conv3x3(in_channels, out_channels, stride=1, padding=0, pad_mode='same', init=0.01, bias_init="zero"):
@@ -239,3 +239,18 @@ def resnet50(class_num=10, init=0.01, strategy=None):
         class_num,
         init=init,
         strategy=strategy)
+
+
+class Conv2dReduceMean(nn.Cell):
+    def __init__(self, in_channel=3, out_channel=12, kernel_size=1, stride_size=1,
+                 kernel_me="ones", has_bias=False, bias=None):
+        super().__init__()
+        self.conv = nn.Conv2d(in_channel, out_channel, kernel_size, stride=stride_size,
+                              padding=0, has_bias=has_bias, weight_init=kernel_me,
+                              bias_init=bias)
+        self.mean = P.ReduceMean(keep_dims=False)
+
+    def construct(self, x):
+        x = self.conv(x)
+        x = self.mean(x, (2, 3))
+        return x

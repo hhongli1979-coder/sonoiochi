@@ -10,8 +10,24 @@ from mindspore.train.serialization import load_checkpoint
 from mindspore.train.serialization import load_param_into_net
 from mindspore.nn import Momentum
 from mindspore.nn import SoftmaxCrossEntropyWithLogits
-from tests.st.frontend.utils.generator_fake_data import GeneratorFakeData
+from mindspore.train.callback import CheckpointConfig
+from mindspore.train.callback import ModelCheckpoint
+from mindspore.train.callback import Callback
+from mindspore.train.callback import LossMonitor
+from tests.st.frontend.network_and_data.generator_fake_data import GeneratorFakeData
+from tests.st.frontend.network_and_data.network import Conv2dReduceMean
+from tests.st.frontend.utils.utils import find_newest_ckpt_file, find_ckpt_file
 
+
+class EpochCallbackError(Callback):
+    def __init__(self):
+        super(EpochCallbackError, self).__init__()
+
+    def epoch_end(self, run_context):
+        cb_params = run_context.original_args()
+        epoch_num = cb_params.cur_epoch_num
+        if epoch_num % 3 == 0:
+            raise RuntimeError("epoch error")
 
 class ExceptionSaveFactory:
     def __init__(self, epoch_size=2, batch_size=32, num_classes=12):
@@ -27,7 +43,7 @@ class ExceptionSaveFactory:
         return dataset
 
     def me_train_with_dataset(self, net, callback_func, ckpt_path, data_volume="enough"):
-        dataset = self.image_data_proc(data_volume)
+        dataset = self.image_data_proc()
         loss = SoftmaxCrossEntropyWithLogits(sparse=False)
         opt = Momentum(learning_rate=0.1, momentum=0.9, params=net.get_parameters())
         model = Model(net, loss, opt)

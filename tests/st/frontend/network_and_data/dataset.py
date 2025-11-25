@@ -8,15 +8,13 @@ import mindspore.dataset.vision as deMap
 
 logger = logging.getLogger(__name__)
 
-NUM_CLASSES = 5  # ['cat', 'dog', 'bird', 'fish', 'horse']
 
-
-def fake_animal_generator(total_samples=1024):
+def fake_animal_generator(total_samples=1024, num_classes=5):
     for _ in range(total_samples):
         # fake image: uint8, HWC, [224, 224, 3]
         image = np.random.randint(0, 256, size=(224, 224, 3), dtype=np.uint8)
         # fake label: int, scalar
-        label = np.random.randint(0, NUM_CLASSES, dtype=np.int32)
+        label = np.random.randint(0, num_classes, dtype=np.int32)
         yield image, label
 
 
@@ -28,6 +26,7 @@ def create_animal_dataset(
     resize_width=224,
     label_dtype='FP32',
     num_samples=1024,
+    num_classes=5,
     shuffle_buffer=10000
 ):
     logger.info(f"MindSporeTest::epoch_size={epoch_size} and step_size={step_size} "
@@ -38,7 +37,7 @@ def create_animal_dataset(
     num_shards = int(num_shards) if num_shards else None
     shard_id = int(shard_id) if shard_id else None
 
-    generator = lambda: fake_animal_generator(total_samples=num_samples)
+    generator = lambda: fake_animal_generator(total_samples=num_samples, num_classes=num_classes)
     dataset = GeneratorDataset(
         source=generator,
         column_names=["image", "label"],
@@ -54,7 +53,7 @@ def create_animal_dataset(
     hwc2chw_op = deMap.HWC2CHW()
 
     if label_dtype in ['FP32', 'FP16', 'FP64']:
-        onehot_op = C.OneHot(NUM_CLASSES)
+        onehot_op = C.OneHot(num_classes)
         if label_dtype == 'FP32':
             type_cast_op = C.TypeCast(mstype.float32)
         elif label_dtype == 'FP16':
@@ -82,6 +81,5 @@ def create_animal_dataset(
     # === 5. Shuffle & Batch ===
     dataset = dataset.shuffle(buffer_size=min(shuffle_buffer, num_samples))
     dataset = dataset.batch(batch_size, drop_remainder=True)
-    dataset.num_classes = NUM_CLASSES
 
     return dataset

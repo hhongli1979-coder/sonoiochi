@@ -61,8 +61,9 @@ class CallbackFactory:
 
     def image_data_proc(self):
         dataset = create_animal_dataset(epoch_size=self.epoch_size,
-                                        batch_size=self.batch_size, num_samples=self.batch_size)
-        self.num_classes = dataset.num_classes
+                                        batch_size=self.batch_size,
+                                        num_samples=self.batch_size,
+                                        num_classes=self.num_classes)
         return dataset
 
     def me_train_dataset_with_callback(self, callback_func):
