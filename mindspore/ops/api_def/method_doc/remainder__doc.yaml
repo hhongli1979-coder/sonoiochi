@@ -2,7 +2,7 @@ remainder_:
   description: |
     remainder_(other) -> Tensor
 
-    Computes the remainder of `self` divided by `other` element-wise. The result has the same sign as the divisor `other`
+    In-place version of :func:`mindspore.Tensor.remainder`. Computes the remainder of `self` divided by `other` element-wise. The result has the same sign as the divisor `other`
     and its absolute value is less than that of `other`.
 
     .. code-block::

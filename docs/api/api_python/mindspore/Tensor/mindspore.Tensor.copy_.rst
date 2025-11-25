@@ -3,7 +3,7 @@ mindspore.Tensor.copy\_
 
 .. py:method:: mindspore.Tensor.copy_(src, non_blocking=False) -> Tensor
 
-    将 `src` 中的元素复制到Tensor中并返回这个Tensor。
+    :func:`mindspore.Tensor.copy` 的in-place版本。将 `src` 中的元素复制到Tensor中并返回这个Tensor。
 
     .. warning::
         如果复制在Ascend和Ascend之间进行， `src` 需可广播为 `self`，且 `src` 可以是不同的数据类型。

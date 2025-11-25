@@ -2,7 +2,7 @@ mul_:
   description: |
     mul_(other) -> Tensor
     
-    Multiplies two tensors element-wise.
+    In-place version of :func:`mindspore.Tensor.mul`. Multiplies two tensors element-wise.
     
     .. math::
     

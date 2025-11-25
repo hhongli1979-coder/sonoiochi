@@ -2,7 +2,7 @@ copy_:
   description: |
     copy_(src, non_blocking=False) -> Tensor
 
-    Copies the elements from `src` into `self` tensor and returns `self`.
+    In-place version of :func:`mindspore.Tensor.copy`. Copies the elements from `src` into `self` tensor and returns `self`.
 
     .. warning::
         If Copying is performed between Ascend and Ascend, the `src` tensor must be broadcastable with the `self` tensor,

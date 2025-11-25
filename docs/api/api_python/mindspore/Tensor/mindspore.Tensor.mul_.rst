@@ -3,7 +3,7 @@ mindspore.Tensor.mul\_
 
 .. py:method:: mindspore.Tensor.mul_(other) -> Tensor
 
-    两个Tensor逐元素相乘。
+    :func:`mindspore.Tensor.mul` 的in-place版本。两个Tensor逐元素相乘。
 
     .. math::
 
