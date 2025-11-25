@@ -1021,26 +1021,50 @@ class AvgPool3d(_PoolNd):
 
 class AvgPool3dExt(Cell):
     r"""
-    Applies a 3D average pooling over an input Tensor which can be regarded as
-    a composition of 3D input planes.
+    Apply a 3-D average pooling over an input tensor which can be regarded as
+    a composition of 3-D input planes.
 
     .. warning::
         This is an experimental API that is subject to change or deletion.
 
     For details, please refer to :func:`mindspore.mint.nn.functional.avg_pool3d`.
 
+    Args:
+        kernel_size (Union[int, tuple[int], list[int]]): The size of kernel used to take the average value.
+            Can be a single number or a tuple :math:`(kD, kH, kW)`.
+        stride (Union[int, tuple[int], list[int]], optional): The distance of kernel moving.
+            Can be a single number or a tuple :math:`(sD, sH, sW)`. Default: ``None``,
+            where its value is equal to `kernel_size`.
+        padding (Union[int, tuple[int], list[int]], optional): Implicit zero padding to be added on both sides.
+            Can be a single number or a tuple :math:`(padD, padH, padW)`. Default: ``0``.
+        ceil_mode (bool, optional): If True, apply ceil instead of floor to compute the output shape.
+            Default: ``False``.
+        count_include_pad (bool, optional): If True, include the zero-padding in the averaging calculation.
+            Default: ``True``.
+        divisor_override (int, optional): If specified, it will be used as divisor in the averaging calculation,
+            otherwise size of pooling region will be used. Default: ``None``.
+
+    Inputs:
+        - **input** (Tensor) - The input tensor with shape :math:`(N, C, D_{in}, H_{in}, W_{in})` or :math:`(C, D_{in}, H_{in}, W_{in})`,
+          where `N` is the batch size, `C` is the number of channels, `D_{in}` is the feature depth,
+          `H_{in}` is the feature height, and `W_{in}` is the feature width.
+
+    Outputs:
+        Tensor, output, with shape :math:`(N, C, D_{out}, H_{out}, W_{out})` or :math:`(C, D_{out}, H_{out}, W_{out})`.
+
     Supported Platforms:
         ``Ascend``
 
     Examples:
-        >>> import mindspore as ms
-        >>> pool = ms.nn.AvgPool3dExt(kernel_size=3, stride=1)
-        >>> x = ms.ops.randn(1, 2, 4, 4, 5).astype(ms.float32)
+        >>> import mindspore
+        >>> import numpy as np
+        >>> pool = mindspore.mint.nn.AvgPool3d(kernel_size=3, stride=1)
+        >>> x = mindspore.tensor(np.random.randn(1, 2, 4, 4, 5).astype(np.float32))
         >>> output = pool(x)
         >>> print(output.shape)
         (1, 2, 2, 2, 3)
-        >>> x1 = ms.ops.randn(6, 5, 7, 7, 5).astype(ms.float32)
-        >>> pool2 = ms.nn.AvgPool3dExt(4, stride=2, padding=(2, 2, 1), divisor_override=10)
+        >>> x1 = mindspore.tensor(np.random.randn(6, 5, 7, 7, 5).astype(np.float32))
+        >>> pool2 = mindspore.mint.nn.AvgPool3d(4, stride=2, padding=(2, 2, 1), divisor_override=10)
         >>> output2 = pool2(x1)
         >>> print(output2.shape)
         (6, 5, 4, 4, 2)
