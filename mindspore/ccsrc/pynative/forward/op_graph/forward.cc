@@ -600,9 +600,46 @@ ValuePtr ForwardExecutor::RunSliceOpFrontend(const std::vector<ValuePtr> &input_
   return last_tensor;
 }
 
+void ValueCheck(const ValuePtr &value, device::DeviceType *device) {
+  if (value->isa<tensor::Tensor>()) {
+    auto tensor = value->cast<tensor::TensorPtr>();
+    if (tensor->source_type() != ops::OP_DTYPE::DT_BEGIN) {
+      return;
+    }
+    auto incoming_device = tensor->device_type();
+    MS_LOG(DEBUG) << "Check input " << tensor->ToString() << " device " << device::GetDeviceNameByType(incoming_device);
+    if (*device == device::DeviceType::kUnknown) {
+      *device = incoming_device;
+    } else if (*device != incoming_device) {
+      MS_LOG(EXCEPTION) << "Input device should be same, but got at least 2 device type:"
+                        << device::GetDeviceNameByType(*device) << " and "
+                        << device::GetDeviceNameByType(incoming_device);
+    }
+  } else if (value->isa<ValueSequence>()) {
+    auto seq = value->cast<ValueSequeuePtr>();
+    const auto &values = seq->value();
+    for (const auto &v : values) {
+      ValueCheck(v, device);
+    }
+  }
+}
+
+void SetDeviceByInput(const FrontendOpRunInfoPtr &op_run_info) {
+  static bool disable = common::GetEnv("MS_DEV_DISABLE_AUTO_H2D") == "1";
+  if (disable) {
+    device::DeviceType device = device::DeviceType::kUnknown;
+    const auto &input_values = op_run_info->op_grad_info->input_value;
+    for (const auto &input : input_values) {
+      ValueCheck(input, &device);
+    }
+    op_run_info->base_op_run_info.device_target = device;
+  }
+}
+
 void ForwardExecutor::RunOpFrontend(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_LOG(DEBUG) << "RunOp name: " << op_run_info->base_op_run_info.op_name;
+  SetDeviceByInput(op_run_info);
   kernel::pyboost::OpRunStatus::Get().HeterBarrier(op_run_info->base_op_run_info.device_target);
 #ifndef ENABLE_TEST
   auto strides_calc_info =

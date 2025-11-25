@@ -1,7 +1,14 @@
 ${return_type} ${op_name}(${input_args_with_type}) {
   MS_LOG(DEBUG) << "In ${op_name} function";
 
-  const auto &device_target = GetDeviceTarget();
+  device::DeviceType device_target;
+  if (DisableAutoH2D("${op_name}")) {
+    device_target = DeviceChecker()
+                       ${check_inputs}.Device();
+  } else {
+    device_target = GetDeviceTarget();
+  }
+
   OpRunStatus::Get().HeterBarrier(device_target);
   ${create_op}
   ${clone_func}

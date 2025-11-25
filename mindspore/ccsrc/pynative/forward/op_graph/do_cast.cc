@@ -20,6 +20,7 @@
 #include <algorithm>
 #include "mindspore/ops/op_def/array_ops.h"
 #include "pynative/utils/pynative_utils.h"
+#include "pynative/utils/pyboost/functions/auto_generate/functions.h"
 #include "tools/profiler/profiler.h"
 #include "include/utils/pynative/common_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
@@ -94,36 +95,21 @@ ValuePtr CastOperation::DoAutoCast(const FrontendOpRunInfoPtr &op_run_info, cons
   }
   MS_EXCEPTION_IF_NULL(op_run_info);
   if (op_run_info->source_type[index] != ops::OP_DTYPE::DT_BEGIN && v->isa<tensor::Tensor>()) {
-    MS_LOG(DEBUG) << "Source value: " << v->ToString();
-    dst_value = CastUtils::TensorToDstDtypeValue(v, dst_type.first);
-    MS_LOG(DEBUG) << "Cast to value: " << dst_value->ToString() << " without dispatching cast op";
-    return dst_value;
+    static bool disable = common::GetEnv("MS_DEV_DISABLE_AUTO_H2D") == "1";
+    if (!disable) {
+      MS_LOG(DEBUG) << "Source value: " << v->ToString();
+      dst_value = CastUtils::TensorToDstDtypeValue(v, dst_type.first);
+      MS_LOG(DEBUG) << "Cast to value: " << dst_value->ToString() << " without dispatching cast op";
+      return dst_value;
+    }
   }
-  // When step 1 does not work, creating a cast op to get destination data type value.
-  constexpr auto input_size = 2;
-  const auto &cast_run_info = std::make_shared<FrontendOpRunInfo>();
-  auto cast_prim = GetPrimByTypeId(dst_type.first);
+
   auto type_id64 = std::make_shared<Int64Imm>(static_cast<int64_t>(dst_type.first));
-  cast_run_info->requires_grad = op_run_info->requires_grad;
-  cast_run_info->base_op_run_info.op_name = prim::kPrimCast->name();
-  cast_run_info->base_op_run_info.is_mixed_precision_cast = true;
-  cast_run_info->base_op_run_info.next_op_name = op_name;
-  cast_run_info->base_op_run_info.next_input_index = index;
-  cast_run_info->base_op_run_info.use_dynamic_shape_process = op_run_info->base_op_run_info.use_dynamic_shape_process;
-  cast_run_info->base_op_run_info.device_target =
-    PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor()->GetCurrentDeviceTarget(cast_prim);
-  bool is_dynamic_shape =
-    cast_run_info->base_op_run_info.has_dynamic_output || cast_run_info->base_op_run_info.use_dynamic_shape_process;
-  kernel::pyboost::PyBoostUtils::GetConstInputToAttr(cast_prim, cast_run_info->base_op_run_info.op_name,
-                                                     cast_run_info->base_op_run_info.device_target, is_dynamic_shape,
-                                                     &cast_run_info->input_to_attr);
-  (void)cast_run_info->op_grad_info->input_value.emplace_back(v);
-  (void)cast_run_info->op_grad_info->input_value.emplace_back(type_id64);
-  cast_run_info->input_size = input_size;
-  cast_run_info->op_grad_info->input_value_grad_type.resize(input_size);
-  cast_run_info->op_grad_info->op_prim = cast_prim;
-  PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor()->RunOpFrontend(cast_run_info);
-  return cast_run_info->real_out;
+  if (v->isa<tensor::Tensor>()) {
+    return kernel::pyboost::cast(v->cast<tensor::TensorPtr>(), type_id64);
+  } else {
+    MS_LOG(EXCEPTION) << "Can't cast for value: " << v->ToString();
+  }
 }
 
 ValuePtr CastOperation::DoParamMixPrecisionCast(const FrontendOpRunInfoPtr &op_run_info, bool *is_cast,
