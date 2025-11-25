@@ -1331,14 +1331,14 @@ static PyMethodDef Tensor_methods[] = {
                                            [1., 1., 1.]])
                                 )mydelimiter"},
   {"_numpy_non_blocking", (PyCFunction)TensorPython_numpy_non_blocking, METH_VARARGS, R"mydelimiter(
-                                Convert tensor to numpy.ndarray.
+                                Convert tensor to numpy.ndarray without stream synchronization.
 
                                 Returns:
                                     numpy.ndarray.
 
                                 Examples:
                                     >>> data = mindspore.Tensor(np.ones((2, 3)))
-                                    >>> array = data.asnumpy()
+                                    >>> array = data._numpy_non_blocking()
                                     >>> array
                                     array([[1., 1., 1.],
                                            [1., 1., 1.]])
