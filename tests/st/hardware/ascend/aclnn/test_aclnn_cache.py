@@ -21,7 +21,6 @@ import mindspore
 from mindspore import mint, context, jit
 from mindspore.nn import Cell
 
-
 class Net(Cell):
     def __init__(self):
         super().__init__()
