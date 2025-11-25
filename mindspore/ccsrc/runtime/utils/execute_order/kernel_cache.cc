@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "include/backend/debug/execute_order_tracker/kernel_cache.h"
+#include "include/runtime/utils/execute_order/kernel_cache.h"
 #include <utility>
 
 namespace mindspore {

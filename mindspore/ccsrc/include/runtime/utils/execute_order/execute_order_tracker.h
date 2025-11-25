@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_DEBUG_EXECUTE_ORDER_TRACKER_H_
-#define MINDSPORE_CCSRC_BACKEND_DEBUG_EXECUTE_ORDER_TRACKER_H_
+#ifndef MINDSPORE_CCSRC_INCLUDE_RUNTIME_UTILS_EXECUTE_ORDER_EXECUTE_ORDER_TRACKER_H_
+#define MINDSPORE_CCSRC_INCLUDE_RUNTIME_UTILS_EXECUTE_ORDER_EXECUTE_ORDER_TRACKER_H_
 
 #include <vector>
 #include <string>
@@ -23,7 +23,7 @@
 #include <tuple>
 #include <unordered_map>
 #include <utility>
-#include "include/backend/visible.h"
+#include "runtime/utils/visible.h"
 #include "mindspore/ccsrc/pynative/utils/pyboost/op_runner.h"
 #include "ir/anf.h"
 
@@ -64,9 +64,9 @@ struct CommOrderInfo {
 
 using CommOrderInfoPtr = std::shared_ptr<CommOrderInfo>;
 
-BACKEND_COMMON_EXPORT bool EnableExecuteOrderDump();
+RUNTIME_UTILS_EXPORT bool EnableExecuteOrderDump();
 
-class BACKEND_COMMON_EXPORT ExecuteOrderTracker {
+class RUNTIME_UTILS_EXPORT ExecuteOrderTracker {
  public:
   static ExecuteOrderTracker &GetInstance();
 
@@ -116,4 +116,4 @@ class BACKEND_COMMON_EXPORT ExecuteOrderTracker {
 };
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_DEBUG_EXECUTE_ORDER_TRACKER_H_
+#endif  // MINDSPORE_CCSRC_INCLUDE_RUNTIME_UTILS_EXECUTE_ORDER_EXECUTE_ORDER_TRACKER_H_
