@@ -576,7 +576,18 @@ class BCEWithLogitsLoss(Cell):
 
 class SELU(Cell):
     r"""
-    Activation function SELU (Scaled exponential Linear Unit).
+    Apply SELU (scaled exponential linear unit) element-wise.
+
+    .. math::
+
+        \text{SELU}(input_i) =
+        \begin{cases}
+            \lambda input_i, & \text{if } input_i > 0 \\
+            \lambda \alpha (e^{input_i} - 1), & \text{otherwise}
+        \end{cases}
+
+    .. note::
+        Encourage self-normalizing behaviour when inputs are standardized.
 
     Refer to :func:`mindspore.mint.nn.functional.selu` for more details.
 
@@ -585,19 +596,24 @@ class SELU(Cell):
     .. image:: ../images/SeLU.png
         :align: center
 
+    Inputs:
+        - **input** (Tensor) - The input tensor of any dimension.
+
+    Outputs:
+        Tensor, with the same dtype and shape as the input tensor.
+
     Supported Platforms:
         ``Ascend``
 
     Examples:
-        >>> import mindspore
-        >>> from mindspore import Tensor, mint
         >>> import numpy as np
-        >>> input = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
-        >>> selu = mint.nn.SELU()
-        >>> output = selu(input)
+        >>> import mindspore
+        >>> selu = mindspore.mint.nn.SELU()
+        >>> input_tensor = mindspore.tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
+        >>> output = selu(input_tensor)
         >>> print(output)
-        [[-1.1113307 4.202804 -1.7575096]
-        [ 2.101402 -1.7462534 9.456309 ]]
+        [[-1.1113307  4.202804  -1.7575096]
+         [ 2.101402  -1.7462534  9.456309 ]]
     """
 
     def __init__(self):
