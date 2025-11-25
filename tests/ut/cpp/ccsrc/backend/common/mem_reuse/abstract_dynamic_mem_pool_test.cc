@@ -29,26 +29,94 @@ size_t MallocLinearMem(size_t size, DeviceMemPtr *addr) {
   return size;
 }
 
-MemBufAllocatorPtr GenerateMemBufAllocatorPtr(size_t block_size = (1 << 30)) {
-  bool is_persistent = true;
-  uint32_t stream_id = kDefaultStreamIndex;
-  std::function<MemBlock *(size_t)> mem_block_expander = [&, is_persistent = is_persistent, stream_id = stream_id,
-                                                          block_size = block_size](size_t size) -> MemBlock * {
-    size_t alloc_size = std::max(block_size, size);
+struct MemBufAllocatorBuilder final {
+  MemBufAllocatorBuilder() = default;
+  ~MemBufAllocatorBuilder() = default;
+  MemBufAllocatorBuilder(const MemBufAllocatorBuilder &) = delete;
+  MemBufAllocatorBuilder &operator=(const MemBufAllocatorBuilder &) = delete;
+  MemBufAllocatorBuilder(MemBufAllocatorBuilder &&) = default;
+  MemBufAllocatorBuilder &operator=(MemBufAllocatorBuilder &&) = default;
+
+  MemBufAllocatorBuilder &&set_mem_block_expander(std::function<MemBlock *(size_t)> mem_block_expander) && {
+    mem_block_expander_ = mem_block_expander;
+    return std::move(*this);
+  }
+
+  MemBufAllocatorBuilder &&set_mem_block_cleaner(std::function<bool(MemBlock *)> mem_block_cleaner) && {
+    mem_block_cleaner_ = mem_block_cleaner;
+    return std::move(*this);
+  }
+
+  MemBufAllocatorBuilder &&set_mem_mapper(std::function<size_t(size_t size, void *addr)> mem_mapper) && {
+    mem_mapper_ = mem_mapper;
+    return std::move(*this);
+  }
+
+  MemBufAllocatorBuilder &&set_mem_eager_free(std::function<size_t(void *addr, const size_t size)> mem_eager_freer) && {
+    mem_eager_freer_ = mem_eager_freer;
+    return std::move(*this);
+  }
+
+  MemBufAllocatorBuilder &&set_mem_stat_ptr(MemStatPtr mem_stat_ptr) && {
+    mem_stat_ptr_ = mem_stat_ptr;
+    return std::move(*this);
+  }
+
+  MemBufAllocatorBuilder &&set_stream_id(uint32_t stream_id) && {
+    stream_id_ = stream_id;
+    return std::move(*this);
+  }
+
+  MemBufAllocatorBuilder &&set_enable_eager_free(bool enable_eager_free) && {
+    enable_eager_free_ = enable_eager_free;
+    return std::move(*this);
+  }
+
+  MemBufAllocatorBuilder &&set_is_persistent(bool is_persistent) && {
+    is_persistent_ = is_persistent;
+    return std::move(*this);
+  }
+
+  MemBufAllocatorBuilder &&set_is_small(bool is_small) && {
+    is_small_ = is_small;
+    return std::move(*this);
+  }
+
+  MemBufAllocatorBuilder &&set_is_customized(bool is_customized) && {
+    is_customized_ = is_customized;
+    return std::move(*this);
+  }
+
+  MemBufAllocatorBuilder &&set_default_block_size(size_t default_block_size) && {
+    default_block_size_ = default_block_size;
+    return std::move(*this);
+  }
+
+  MemBufAllocatorPtr build() && {
+    return std::make_shared<MemBufAllocator>(std::move(mem_block_expander_), std::move(mem_block_cleaner_),
+                                             std::move(mem_mapper_), std::move(mem_eager_freer_), enable_eager_free_,
+                                             is_persistent_, stream_id_, is_small_, mem_stat_ptr_, is_customized_);
+  }
+
+  std::function<MemBlock *(size_t)> mem_block_expander_{[&](size_t size) -> MemBlock * {
+    size_t alloc_size = std::max(default_block_size_, size);
     void *addr = nullptr;
     MallocLinearMem(alloc_size, &addr);
-    auto mem_block = new MemBlock(alloc_size, addr, stream_id);
-    return mem_block;
-  };
-  std::function<bool(MemBlock *)> mem_block_cleaner = [&](MemBlock *mem_block) { return true; };
-  std::function<size_t(size_t size, void *addr)> mem_mapper = [&](size_t size, void *addr) { return size; };
-  std::function<size_t(void *addr, const size_t size)> mem_eager_freer = [&](void *addr, const size_t size) {
-    return size;
-  };
-  auto test_ptr = std::make_shared<MemStat>();
-  return std::make_shared<MemBufAllocator>(mem_block_expander, mem_block_cleaner, mem_mapper, mem_eager_freer, true,
-                                           is_persistent, stream_id, false, test_ptr);
-}
+    return new MemBlock(alloc_size, addr, stream_id_);
+  }};
+  std::function<bool(MemBlock *)> mem_block_cleaner_{[&](MemBlock *mem_block) { return true; }};
+  std::function<size_t(size_t size, void *addr)> mem_mapper_{[&](size_t size, void *addr) { return size; }};
+  std::function<size_t(void *addr, const size_t size)> mem_eager_freer_{
+    [&](void *addr, const size_t size) { return size; }};
+  MemStatPtr mem_stat_ptr_{std::make_shared<MemStat>()};
+  uint32_t stream_id_{kDefaultStreamIndex};
+  bool enable_eager_free_{false};
+  bool is_persistent_{true};
+  bool is_small_{false};
+  bool is_customized_{false};
+
+  size_t default_block_size_{1 << 30};
+};
 
 class TestMemBufAllocator : public UT::Common {
  public:
@@ -56,11 +124,28 @@ class TestMemBufAllocator : public UT::Common {
   virtual ~TestMemBufAllocator() = default;
 };
 
+/// Feature: test initialize method for MemBufAllocator.
+/// Description: test initialize.
+/// Expectation: all interface work normally and can not throw exception.
+TEST_F(TestMemBufAllocator, test_initialize) {
+  auto block_size = 1024;
+  auto vmm_allocator = MemBufAllocatorBuilder().set_enable_eager_free(true).set_default_block_size(block_size).build();
+  vmm_allocator->Initialize(block_size);
+  EXPECT_EQ(vmm_allocator->enable_eager_free_, true);
+  EXPECT_EQ(vmm_allocator->mem_blocks_.size(), 0);
+  auto normal_allocator =
+    MemBufAllocatorBuilder().set_enable_eager_free(false).set_default_block_size(block_size).build();
+  normal_allocator->Initialize(block_size);
+  EXPECT_EQ(normal_allocator->mem_blocks_.size(), 1);
+  auto mem_block = normal_allocator->mem_blocks_.front();
+  EXPECT_EQ(mem_block->size_, block_size);
+}
+
 /// Feature: test brief info for MemBufAllocator.
 /// Description: test brief ino.
 /// Expectation: all interface work normally and can not throw exception.
 TEST_F(TestMemBufAllocator, test_brief_info) {
-  auto allocator = GenerateMemBufAllocatorPtr();
+  auto allocator = MemBufAllocatorBuilder().set_enable_eager_free(true).build();
   const auto &brief_info = allocator->BriefInfo();
   EXPECT_EQ("Mem buf allocator, enable vmm : 1, is persistent : 1, stream id : 0, is small : 0, is customized : 0.",
             brief_info);
@@ -70,7 +155,7 @@ TEST_F(TestMemBufAllocator, test_brief_info) {
 /// Description: test actual peak size.
 /// Expectation: all interface work normally and can not throw exception.
 TEST_F(TestMemBufAllocator, test_actual_peak_size) {
-  auto allocator = GenerateMemBufAllocatorPtr();
+  auto allocator = MemBufAllocatorBuilder().build();
   auto mem_buf1 = allocator->Malloc(1 << 10);
   auto mem_buf2 = allocator->Malloc(1 << 9);
   auto mem_buf3 = allocator->Malloc(1 << 10);
@@ -85,7 +170,7 @@ TEST_F(TestMemBufAllocator, test_actual_peak_size) {
 /// Description: test malloc.
 /// Expectation: all interface work normally and can not throw exception.
 TEST_F(TestMemBufAllocator, test_malloc) {
-  auto allocator = GenerateMemBufAllocatorPtr();
+  auto allocator = MemBufAllocatorBuilder().build();
   auto mem_buf = allocator->Malloc(1 << 10);
   EXPECT_EQ(mem_buf->mem_block_->ToJson(), allocator->mem_blocks_.front()->ToJson());
   allocator->Free(mem_buf);
@@ -95,7 +180,7 @@ TEST_F(TestMemBufAllocator, test_malloc) {
 /// Description: test allocate free.
 /// Expectation: all interface work normally and can not throw exception.
 TEST_F(TestMemBufAllocator, test_allocate_free) {
-  auto allocator = GenerateMemBufAllocatorPtr(6 * kDynamicMemAlignSize);
+  auto allocator = MemBufAllocatorBuilder().set_default_block_size(6 * kDynamicMemAlignSize).build();
   // test forward merge
   std::vector<size_t> front_merge_sizes{1 * kDynamicMemAlignSize, 2 * kDynamicMemAlignSize, 3 * kDynamicMemAlignSize};
   std::vector<MemBuf *> front_merge_mem_bufs;
@@ -152,16 +237,15 @@ TEST_F(TestMemBufAllocator, test_allocate_free) {
   merge_mem_bufs.clear();
 }
 
-
 /// Feature: test search logic for MemBufAllocator.
 /// Description: test search available mem buf.
 /// Expectation: all interface work normally and can not throw exception.
 TEST_F(TestMemBufAllocator, test_search_available_mem_buf) {
-  auto allocator = GenerateMemBufAllocatorPtr();
+  auto allocator = MemBufAllocatorBuilder().set_enable_eager_free(true).build();
   auto ptr_1 = allocator->Malloc(1 << 10);
   auto ptr_2 = allocator->Malloc(1 << 10);
   auto ptr_3 = allocator->Malloc(1 << 10);
-  bool ret = allocator->Free(ptr_2);
+  allocator->Free(ptr_2);
   // used, idle, used
   EXPECT_TRUE(ptr_1->status_ == MemBufStatus::kMemBufUsed);
   EXPECT_TRUE(ptr_2->status_ == MemBufStatus::kMemBufIdle);
@@ -309,7 +393,7 @@ TEST_F(TestAbstractDynamicMemPool, test_basic_allocation) {
 TEST_F(TestAbstractDynamicMemPool, test_alloc_continuous_tensor_mem_with_aligned_size) {
   auto mem_pool = std::make_shared<LinearDynamicMemPool>();
   std::vector<size_t> aligned_sizes{1 * kDynamicMemAlignSize, 2 * kDynamicMemAlignSize, 3 * kDynamicMemAlignSize,
-                                   4 * kDynamicMemAlignSize};
+                                    4 * kDynamicMemAlignSize};
   const auto &aligned_addresses = mem_pool->AllocContinuousTensorMem(aligned_sizes, kDefaultStreamIndex);
   EXPECT_EQ(aligned_addresses.size(), aligned_sizes.size());
   EXPECT_EQ(reinterpret_cast<size_t>(aligned_addresses[0]) + kDynamicMemAlignSize,
@@ -620,7 +704,7 @@ TEST_F(TestAbstractDynamicMemPool, test_empty_cache) {
 /// Description: test insert and erase eager free buf functionality.
 /// Expectation: insert and erase operation works correctly and updates statistics.
 TEST_F(TestMemBufAllocator, test_insert_erase_eager_free_buf) {
-  const auto allocator = GenerateMemBufAllocatorPtr();
+  const auto allocator = MemBufAllocatorBuilder().build();
   const auto base_addr = reinterpret_cast<void *>(0x100000);
   const auto mem_block = new MemBlock(1024, base_addr, 0);
   auto mem_buf = new MemBuf(512, base_addr, 0, mem_block, MemBufStatus::kMemBufEagerFree);
@@ -642,7 +726,7 @@ TEST_F(TestMemBufAllocator, test_insert_erase_eager_free_buf) {
 /// Description: test merge mem buf functionality through friend class.
 /// Expectation: merge operation works correctly in all scenarios.
 TEST_F(TestMemBufAllocator, test_merge_mem_buf_with_friend) {
-  const auto allocator = GenerateMemBufAllocatorPtr();
+  const auto allocator = MemBufAllocatorBuilder().build();
   std::uintptr_t base_addr = 0x100000;
   const auto mem_block = new MemBlock(10240, reinterpret_cast<void *>(base_addr), 0);
   auto mem_buf1 = new MemBuf(1024, reinterpret_cast<void *>(base_addr), 0, mem_block, MemBufStatus::kMemBufIdle);
