@@ -65,6 +65,12 @@ struct BackendJitConfig {
       if (options_json.contains("ge_options")) {
         options_json["ge_options"].get_to(backend_jit_config.ge_options);
       }
+      if (options_json.contains("offload_activation")) {
+        options_json["offload_activation"].get_to(backend_jit_config.offload_activation);
+      }
+      if (options_json.contains("offload_parameter")) {
+        options_json["offload_parameter"].get_to(backend_jit_config.offload_parameter);
+      }
     }
 
     std::string gpto_options_str = common::GetEnv("MS_GPTO_OPTIONS");
@@ -115,6 +121,10 @@ struct BackendJitConfig {
   std::map<std::string, std::map<std::string, std::string> > ge_options = {};
   // GPTO options, {"option":"value", ...}
   std::map<std::string, std::string> gpto_options = {};
+
+  // offload options
+  bool offload_activation = false;
+  bool offload_parameter = false;
 };
 }  // namespace backend
 }  // namespace mindspore
