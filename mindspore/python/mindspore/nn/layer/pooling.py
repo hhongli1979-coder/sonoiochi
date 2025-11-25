@@ -1096,20 +1096,42 @@ class AvgPool1dExt(Cell):
 
 class AvgPool2dExt(Cell):
     r"""
-    Applies a 2D average pooling over an input Tensor which can be regarded as
-    a composition of 2D input planes.
+    Apply a 2-D average pooling over an input tensor which can be regarded as
+    a composition of 2-D input planes.
 
     For details, please refer to :func:`mindspore.mint.nn.functional.avg_pool2d`.
+
+    Args:
+        kernel_size (Union[int, tuple[int], list[int]]): The size of kernel used to take the average value.
+            Can be a single number or a tuple :math:`(kH, kW)`.
+        stride (Union[int, tuple[int], list[int]], optional): The distance of kernel moving.
+            Can be a single number or a tuple :math:`(sH, sW)`. Default: ``None``,
+            where its value is equal to `kernel_size`.
+        padding (Union[int, tuple[int], list[int]], optional): Implicit zero padding to be added on both sides.
+            Can be a single number or a tuple :math:`(padH, padW)`. Default: ``0``.
+        ceil_mode (bool, optional): If True, apply ceil instead of floor to compute the output shape.
+            Default: ``False``.
+        count_include_pad (bool, optional): If True, include the zero-padding in the averaging calculation.
+            Default: ``True``.
+        divisor_override (int, optional): If specified, it will be used as divisor in the averaging calculation,
+            otherwise size of pooling region will be used. Default: ``None``.
+
+    Inputs:
+        - **input** (Tensor) - The input tensor with shape :math:`(N, C, H_{in}, W_{in})` or :math:`(C, H_{in}, W_{in})`,
+          where `N` is the batch size, `C` is the number of channels, `H_{in}` is the feature height,
+          and `W_{in}` is the feature width.
+
+    Outputs:
+        Tensor, output, with shape :math:`(N, C, H_{out}, W_{out})` or :math:`(C, H_{out}, W_{out})`.
 
     Supported Platforms:
         ``Ascend``
 
     Examples:
+        >>> import mindspore
         >>> import numpy as np
-        >>> from mindspore import Tensor, nn
-        >>> from mindspore import dtype as mstype
-        >>> input = Tensor(np.arange(1 * 3 * 3 * 4).reshape(1, 3, 3, 4), mstype.float32)
-        >>> net = nn.AvgPool2dExt(kernel_size=2, stride=1)
+        >>> input = mindspore.tensor(np.arange(1 * 3 * 3 * 4).reshape(1, 3, 3, 4), mindspore.float32)
+        >>> net = mindspore.mint.nn.AvgPool2d(kernel_size=2, stride=1)
         >>> output = net(input)
         >>> print(output.shape)
         (1, 3, 2, 3)
