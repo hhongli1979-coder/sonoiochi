@@ -3539,14 +3539,14 @@ def meshgrid_ext(*tensors, indexing=None):
     """
     Generates coordinate matrices from given coordinate tensors.
 
-    Given N one-dimensional coordinate tensors, returns a tuple outputs of N N-D
+    Given N 1-D coordinate tensors, returns a tuple outputs of N N-D
     coordinate tensors for evaluating expressions on an N-D grid.
 
     .. warning::
         This is an experimental API that is subject to change or deletion.
 
     Args:
-        tensors (Union(tuple[Tensor], list[Tensor])): In GRAPH_MODE, a tuple of N 1-D Tensor objects and
+        tensors (Union(tuple[Tensor], list[Tensor])): In GRAPH_MODE, a tuple of N 1-D tensor objects and
             the length of input should be greater than 1. In PYNATIVE_MODE, a tuple of N 0-D or 1-D Tensor objects
             and the length of input should be greater than 0. The data type is Number.
 
@@ -3557,13 +3557,12 @@ def meshgrid_ext(*tensors, indexing=None):
             for ``'ij'`` indexing, the shape of outputs is :math:`(M, N)`. In the 3-D
             case with inputs of length `M`, `N` and `P`, for ``'xy'`` indexing, the shape of outputs is
             :math:`(N, M, P)` and for ``'ij'`` indexing, the shape of outputs is :math:`(M, N, P)`.
-            Default: ``None`` , which is equivalent to the value ``'ij'`` .
+            Default ``None`` , which is equivalent to the value ``'ij'`` .
 
     Returns:
-        Tensors, a Tuple of N N-D Tensor objects. The data type is the same with the Inputs.
+        Tensors, a Tuple of N N-D tensor objects. The data type is the same with the Inputs.
 
     Raises:
-        TypeError: If `indexing` is not a str or `tensors` is not a tuple.
         ValueError: If `indexing` is neither ``'xy'`` nor ``'ij'``.
 
     Supported Platforms:
@@ -3571,12 +3570,11 @@ def meshgrid_ext(*tensors, indexing=None):
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> from mindspore import ops
-        >>> x = Tensor(np.array([1, 2, 3, 4]).astype(np.int32))
-        >>> y = Tensor(np.array([5, 6, 7]).astype(np.int32))
-        >>> z = Tensor(np.array([8, 9, 0, 1, 2]).astype(np.int32))
-        >>> output = ops.meshgrid(x, y, z, indexing='xy')
+        >>> import mindspore
+        >>> x = mindspore.tensor(np.array([1, 2, 3, 4]).astype(np.int32))
+        >>> y = mindspore.tensor(np.array([5, 6, 7]).astype(np.int32))
+        >>> z = mindspore.tensor(np.array([8, 9, 0, 1, 2]).astype(np.int32))
+        >>> output = mindspore.ops.meshgrid(x, y, z, indexing='xy')
         >>> print(output)
         (Tensor(shape=[3, 4, 5], dtype=Int32, value=
          [[[1, 1, 1, 1, 1],
