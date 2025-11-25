@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """dlpack for tensor."""
+from mindspore import Tensor
 from mindspore._c_expression import TensorPy as TensorPy_
 
 
@@ -87,6 +88,11 @@ def to_dlpack(tensor):
         >>> print(x.shape == y.shape)
         True
     """
-    if tensor.has_init:
-        tensor.init_data()
-    return TensorPy_.to_dlpack(tensor)
+    if not isinstance(tensor, Tensor):
+        raise TypeError("Input must be a MindSpore Tensor.")
+    try:
+        if hasattr(tensor, 'has_init') and tensor.has_init:
+            tensor.init_data()
+        return TensorPy_.to_dlpack(tensor)
+    except Exception as e:
+        raise RuntimeError(f"Error converting tensor to DLPack: {str(e)}") from e
