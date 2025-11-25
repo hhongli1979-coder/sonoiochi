@@ -248,6 +248,17 @@ inline void SplitString(const std::string &str, char delim, std::set<std::string
     }
   }
 }
+
+inline bool IsDisableInternal(std::string op_name) {
+  std::string disable_op_env = common::GetEnv("MS_DISABLE_INTERNAL_KERNELS_LIST");
+  std::set<std::string> disable_op_list;
+  common::SplitString(disable_op_env, ',', &disable_op_list);
+  bool disable_internal = false;
+  if (disable_op_list.find(op_name) != disable_op_list.end()) {
+    disable_internal = true;
+  }
+  return disable_internal;
+}
 }  // namespace common
 }  // namespace mindspore
 

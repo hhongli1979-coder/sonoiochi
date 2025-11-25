@@ -87,6 +87,10 @@ void MoeDistributeDispatchAscend::GetWorkSpaceInfo(const std::vector<KernelTenso
   auto expert_token_nums_type = inputs[kExpertTokenNumsType]->GetOptionalValueWithCheck<int64_t>();
   expert_token_nums_type_ = expert_token_nums_type.has_value() ? expert_token_nums_type.value() : 0;
 
+  if (common::IsDisableInternal("MoeDistributeDispatch")) {
+    op_type_ = "aclnnCamMoeDistributeDispatch";
+  }
+  MS_LOG(WARNING) << "MoeDistributeDispatch apply op_type: " << op_type_;
   GetWorkspaceForResize(inputs[kX], inputs[kExpertIds], inputs[kScales], inputs[kXActiveMask], inputs[kExpertScales],
                         group_ep_, ep_world_size_, ep_rank_id_, moe_expert_num_, group_tp_, tp_world_size_, tp_rank_id_,
                         expert_shard_type_, shared_expert_num_, shared_expert_rank_num_, quant_mode_, global_bs_,
