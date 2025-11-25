@@ -21,26 +21,42 @@ This module provides:
 - The operator database (op_db) and get_op_info accessor.
 """
 import functools
+import numpy as np
 from typing import Dict, Optional
 import torch
+import warnings
+import itertools
 import mindspore as ms
 from mindspore import mint, mutable
-from tests.st.ops.share._op_info.op_info import OpInfo, BinaryOpInfo, UnaryOpInfo, ReductionOpInfo
+from mindspore._c_expression import MSContext
+from tests.st.ops.share._op_info.op_info import OpInfo, BinaryOpInfo, ReductionOpInfo, UnaryOpInfo
 from tests.st.ops.share._op_info.op_info import (
-    basic_reference_inputs_reduction_op_common_func,
-    extra_reference_inputs_reduction_op_common_func,
+    _generate_unary_op_extremal_value_tensor_inputs_func,
+    _generate_unary_op_large_value_tensor_inputs_func,
+    _generate_unary_op_small_value_tensor_inputs_func,
+    _generate_unary_op_tensors_sample_inputs_func,
     basic_reference_inputs_binary_op_common_func,
+    basic_reference_inputs_reduction_op_common_func,
+    dynamic_inputs_binary_op_common_func,
     extra_reference_inputs_binary_op_common_func,
-    dynamic_inputs_binary_op_common_func
-)
-from tests.st.ops.share._internal.utils import (
-    OpSampleInput, OpDynamicInput, OpErrorInput,
-    make_tensor, skip_sample_inputs
+    extra_reference_inputs_reduction_op_common_func,
 )
 from tests.st.ops.share._op_info.op_common import (
-    dtypes_as_torch, dtypes_extra_uint, SMALL_DIM_SIZE
+    EXTRA_SMALL_DIM_SIZE,
+    LARGE_DIM_SIZE,
+    MEDIUM_DIM_SIZE,
+    SMALL_DIM_SIZE,
+    dtypes_as_torch,
+    dtypes_extra_uint,
 )
-
+from tests.st.ops.share._internal.utils import (
+    OpSampleInput,
+    OpDynamicInput,
+    OpErrorInput,
+    make_tensor,
+    make_tensor_with_np_array,
+    skip_sample_inputs,
+)
 
 # op_basic_reference_inputs_func for ops
 def basic_sample_inputs_add_sub_ext(
@@ -197,6 +213,143 @@ def error_inputs_add_sub_ext_func(op_info: OpInfo, dtype=None, device=None, **kw
         op_error_info='other is not tensor or number',
     )
 
+def basic_sample_inputs_mint_repeat_interleave(
+    op_info: OpInfo,
+    dtype,
+    device=None,
+    **kwargs
+):
+    '''
+    Generate basic sample inputs for mint.repeat_interleave.
+
+    Cases covered (aligned with PyTorch repeat_interleave samples, adapted to MindSpore):
+      - scalar tensor with repeats as Python int
+      - 3D tensor with repeats as Python int (no dim / with dim)
+      - 3D tensor with repeats as Tensor (per-index repeats) with dim
+      - 2D tensor with repeats as Tensor and explicit output_size
+    '''
+    make_input = functools.partial(make_tensor, device=device, dtype=dtype)
+
+    # () with repeats=2
+    yield OpSampleInput(
+        op_input=make_input(()),
+        op_args=(2,),
+        op_kwargs={},
+        sample_name=f"{op_info.name}_scalar_repeats_int"
+    )
+
+    # (2, 3, 4) with repeats=2 (no dim)
+    yield OpSampleInput(
+        op_input=make_input((2, 3, 4)),
+        op_args=(2,),
+        op_kwargs={},
+        sample_name=f"{op_info.name}_nd_repeats_int_nodim"
+    )
+
+    # (2, 3, 4) with repeats=2, dim=1
+    yield OpSampleInput(
+        op_input=make_input((2, 3, 4)),
+        op_args=(2,),
+        op_kwargs={'dim': 1},
+        sample_name=f"{op_info.name}_nd_repeats_int_dim1"
+    )
+
+    # (2, 3, 4) with repeats as Tensor([0, 1, 2]), dim=1
+    repeats_tensor_dim1 = ms.Tensor([0, 1, 2], dtype=ms.int32)
+    yield OpSampleInput(
+        op_input=make_input((2, 3, 4)),
+        op_args=(repeats_tensor_dim1,),
+        op_kwargs={'dim': 1},
+        sample_name=f"{op_info.name}_nd_repeats_tensor_dim1"
+    )
+
+    # (4, 1) with repeats as Tensor([0,1,2,3]), dim=0, output_size=6
+    repeats_tensor_dim0 = ms.Tensor([0, 1, 2, 3], dtype=ms.int32)
+    yield OpSampleInput(
+        op_input=make_input((4, 1)),
+        op_args=(repeats_tensor_dim0,),
+        op_kwargs={'dim': 0, 'output_size': 6},
+        sample_name=f"{op_info.name}_nd_repeats_tensor_dim0_output_size"
+    )
+
+    # (3,) with repeats as random Tensor([...]), dim=0
+    rand_repeats = ms.Tensor(np.random.randint(1, 10, (3,)), dtype=ms.int32)
+    yield OpSampleInput(
+        op_input=make_input((3,)),
+        op_args=(rand_repeats,),
+        op_kwargs={'dim': 0},
+        sample_name=f"{op_info.name}_1d_rand_repeats_tensor_dim0"
+    )
+
+def basic_sample_inputs_mint_arange(
+    op_info: OpInfo,
+    dtype=None,
+    device=None,
+    **kwargs
+):
+    '''
+    Generate basic sample inputs for mint.arange, aligned with PyTorch's sample_inputs_arange.
+    Each tuple is (start, end, step), where None means "omit that positional".
+    The outer dtype is forwarded via op_kwargs['dtype'] to fix output dtype (like PyTorch does).
+    '''
+    int_samples = (
+        (-1, 2, 2),          # positive direction
+        (2, -3, -1),         # negative direction
+        (-3, -10, -2),       # additional negative direction with even step
+        (1, 1, 1),           # start == end
+        (1, 1, -1),          # start == end with negative step
+        (0, -8, -4),         # divides evenly (negative)
+        (1, 5, 2),           # divides evenly (positive)
+        (False, True, True), # bool inputs
+        (0, 1, None),        # default step
+        (None, 3, None),     # default start (single-arg form)
+    )
+
+    def to_float(start, end, step):
+        start = (start + 0.1) if start is not None else None
+        end = end + 0.1
+        step = float(step) if step is not None else None
+        return start, end, step
+
+    float_samples = (
+        (0.0, -8.0 - 1e-6, -4.0),  # includes endpoint
+        (1.0, 5.0 + 1e-6,  2.0),   # includes endpoint
+        (0.0, -8.0,       -4.0),
+        (1.0, 5.0,         2.0),
+        *(to_float(s, e, t) for (s, e, t) in int_samples),
+    )
+
+    large_samples = (
+        (0, 10000, None),
+    )
+
+    samples = int_samples
+    # Only add float_samples when output dtype is floating-point;
+    # for integer dtypes, mixing float ranges can cause length mismatches vs MindSpore behavior.
+    if dtype is not None and getattr(dtype, "is_floating_point", False):
+        samples += float_samples
+    if dtype not in (ms.int8, ms.uint8):
+        samples += large_samples
+
+    for start, end, step in samples:
+        if start is None:
+            op_input = end
+            op_args = ()
+        else:
+            op_input = start
+            op_args = (end,) if step is None else (end, step)
+
+        op_kwargs = {}
+        if dtype is not None:
+            op_kwargs['dtype'] = dtype
+
+        yield OpSampleInput(
+            op_input=op_input,
+            op_args=op_args,
+            op_kwargs=op_kwargs,
+            sample_name=op_info.name,
+        )
+
 # op_func_without_kwargs, used by gradient comparison if there are kwargs in op
 def add_ext_func_grad_without_kwargs(x, y, alpha=1):
     return mint.add(x, y, alpha=alpha)
@@ -225,15 +378,785 @@ def less_func_grad(x, other):
 def ne_func_grad(x, other):
     return mint.ne(x, other)
 
+def maximum_func_grad(op_input, other):
+    return mint.maximum(op_input, other)
+
+def minimum_func_grad(op_input, other):
+    return mint.minimum(op_input, other)
+
+def div_func_grad(op_input, other):
+    return mint.div(op_input, other)
+
+def mul_func_grad(op_input, other):
+    return mint.mul(op_input, other)
+
+def repeat_interleave_func_grad(input_x, repeats, dim=None, output_size=None):
+    return mint.repeat_interleave(input_x, repeats, dim, output_size=output_size)
+
+def pow_ext_func_grad_without_kwargs(op_input, exponent):
+    return mint.pow(op_input, exponent)
+
+
+def floor_divide_ext_func_grad_without_kwargs(op_input, other):
+    return mint.floor_divide(op_input, other)
+
+def sample_inputs_broadcast_to(op_info, dtype, device, **kwargs):
+    S = SMALL_DIM_SIZE
+
+    test_cases = (
+        ((S, S, S, S, 1, 1), (S, S, S, S, S, S)),
+        ((S, 1, 1), (S, S, S)),
+        ((S, 1, S), (S, S, S)),
+        ((S, 1), (S, S, S)),
+        ((1,), (S, S, S)),
+        ((1, S), (1, 1, S)),
+        ((), ()),
+        ((), (1, 3, 2)),
+    )
+
+    return (
+        OpSampleInput(
+            make_tensor(size, dtype=dtype, device=device, low=None, high=None),
+            op_args=(shape,),
+            sample_name=op_info.name,
+        ) for size, shape in test_cases)
+
+def sample_inputs_binary_cross_entropy(op_info, dtype, device, logits=False, **kwargs):
+    S = SMALL_DIM_SIZE
+
+    make = functools.partial(make_tensor, device=device, dtype=dtype)
+    # Lower bounds must be greater than 'eps' defined in gradcheck.py::gradgradcheck() -> eps
+    # otherwise perturbation calculation causes Tensor value to become negative triggering
+    # a device-side hardware assertion
+    make_prob = functools.partial(make, low=1e-6, high=1)
+
+    reductions = ("mean", "sum", "none")
+
+    shapes_and_kwargs = [
+        *[(shape, None) for shape in ((), (1,), (S,), (S, S), (S, S, S))],
+        # Now framework does not support passing parameters in an arbitrary order during the backward process.
+        # *[((S, S), dict(reduction=reduction)) for reduction in reductions],
+        *[((S, S), {"weight": make((S, S)), "reduction": reduction}) for reduction in reductions],
+    ]
+
+    if logits:
+        shapes_and_kwargs.extend(
+            [((S, S), {"reduction": reduction, "pos_weight": make((S, ), low=0)}) for reduction in reductions]
+        )
+
+    for shape, kwargs in shapes_and_kwargs:
+        yield OpSampleInput(
+            (make if logits else make_prob)(shape),
+            op_args=(make_prob(shape),),
+            op_kwargs=kwargs,
+            sample_name=op_info.name,
+        )
+
+def sample_inputs_binary_cross_entropy_with_logits(op_info, dtype, device, **kwargs):
+    S = SMALL_DIM_SIZE
+
+    make = functools.partial(make_tensor, device=device, dtype=dtype)
+    make_prob = functools.partial(make, low=0, high=1)
+    reductions = ("mean", "sum", "none")
+
+    def make_weight_shape_kwargs():
+        kwargs = []
+        for shape in ((1,), (1, S), (S), (S, S)):
+            kwargs.extend([((S, S), {"weight": make(shape), "reduction": reduction}) for reduction in reductions])
+        return kwargs
+
+    shapes_and_kwargs = [
+        *[(shape, None) for shape in ((), (1,), (S,), (S, S), (S, S, S))],
+        # *[((S, S), dict(reduction=reduction)) for reduction in reductions],
+        *make_weight_shape_kwargs(),
+        # *[((S, S), dict(reduction=reduction, pos_weight=make((S,), low=0))) for reduction in reductions],
+        *[
+            ((S, S), {"weight": make((S, S)), "reduction": reduction, "pos_weight": make((S,), low=0)})
+            for reduction in reductions
+        ],
+    ]
+
+    for shape, kwargs in shapes_and_kwargs:
+        yield OpSampleInput(
+            make(shape),
+            op_args=(make_prob(shape),),
+            op_kwargs=kwargs,
+            sample_name=op_info.name,
+        )
+
+def sample_inputs_loss(op_info, dtype, device, **kwargs):
+    S = SMALL_DIM_SIZE
+
+    _make_tensor = functools.partial(make_tensor, device=device, dtype=dtype)
+
+    # Although most losses also support the reduce and size_average combination instead of reduce, the former is
+    # deprecated since 0.4.1 and thus is not tested
+    shapes_and_kwargs = (
+        ((), None),
+        ((S,), {"reduction": "mean"}),
+        ((S,), {"reduction": "sum"}),
+        ((S,), {"reduction": "none"}),
+        ((S, S), None),
+        ((S, 1), None),
+        ((S, S, S), None),
+    )
+
+    for shape, kwargs in shapes_and_kwargs:
+        yield OpSampleInput(
+            _make_tensor(shape), op_args=(_make_tensor(shape),), op_kwargs=kwargs, sample_name=op_info.name
+        )
+
+def sample_inputs_l1_loss(op_info, dtype, device, **kwargs):
+    yield from sample_inputs_loss(op_info, dtype, device, **kwargs)
+
+# Used for log_softmax, softmax, softmin
+def sample_inputs_softmax_variant(
+    op_info,
+    dtype,
+    device,
+    use_zero_dimensions=True,
+    **kwargs,
+):
+    S = SMALL_DIM_SIZE
+    M = MEDIUM_DIM_SIZE
+
+    make_arg = functools.partial(make_tensor, device=device, dtype=dtype)
+    cases = [
+        ((S,), (0,)),
+        ((S, S), (0,)),
+        ((S, S), (1,)),
+        ((S, S), (-1,)),
+        ((S, M, S), (2,)),
+        ((S, M, S, M), (-1,)),
+        *([((S, 0, 0), (-1,))] if use_zero_dimensions else []),
+    ]
+
+    return (
+        OpSampleInput(make_arg(shape), op_args=dim, op_kwargs=kwargs, sample_name=op_info.name) for shape, dim in cases
+    )
+
+def sample_inputs_matmul(op_info, dtype, device, is_rmatmul=False, **kwargs):
+    S = SMALL_DIM_SIZE
+    M = SMALL_DIM_SIZE if kwargs.get("only_small_tensor_size", False) else MEDIUM_DIM_SIZE
+    L = SMALL_DIM_SIZE if kwargs.get("only_small_tensor_size", False) else LARGE_DIM_SIZE
+
+    make_arg = functools.partial(make_tensor, dtype=dtype, device=device, low=None, high=None)
+    test_cases = (((L,), (L,)),
+                  ((S, M), (M,)),
+                  ((M,), (M, S)),
+                  ((S, M), (M, S)),
+                  ((S, 0), (0, M)),
+                  ((S, S, M), (M,)),
+                  ((S, S, M), (M, S)),
+                  ((S, S, 0), (0, S)),
+                  ((M,), (S, M, S)),
+                  ((S, M), (S, M, S)),
+                  ((0, 0), (S, 0, 0)),
+                  ((S, S, M, M), (S, S, M, S)),
+                  ((S, S, M, M), (M,)),
+                  ((M,), (S, S, M, S)),
+                  ((S, S, S), (1, S, S))
+                  )
+    for lhs_shape, rhs_shape in test_cases:
+        lhs = make_arg(lhs_shape)
+        rhs = make_arg(rhs_shape)
+        if not is_rmatmul:
+            yield OpSampleInput(lhs, op_args=(rhs,), sample_name=op_info.name)
+        else:
+            yield OpSampleInput(rhs, op_args=(lhs,), sample_name=op_info.name)
+
+def sample_inputs_batchnorm1d(op_info, dtype, device, **kwargs):
+    make_func = functools.partial(make_tensor, device=device, dtype=dtype)
+    input_shape = (5, 9)
+
+    yield OpSampleInput(
+        make_func(input_shape),
+        op_args=(),
+        sample_name=op_info.name,
+    )
+
+def sample_inputs_batchnorm2d(op_info, dtype, device, **kwargs):
+    make_func = functools.partial(make_tensor, device=device, dtype=dtype)
+    input_shape = (8, 3, 5, 4)
+
+    yield OpSampleInput(
+        make_func(input_shape),
+        op_args=(),
+        sample_name=op_info.name,
+    )
+
+def sample_inputs_batchnorm3d(op_info, dtype, device, **kwargs):
+    make_func = functools.partial(make_tensor, device=device, dtype=dtype)
+    input_shape = (8, 3, 4, 8, 5)
+
+    yield OpSampleInput(
+        make_func(input_shape),
+        op_args=(),
+        sample_name=op_info.name,
+    )
+
+def sample_inputs_batch_norm(op_info, dtype, device, **kwargs):
+    S = SMALL_DIM_SIZE
+
+    make_arg = functools.partial(make_tensor, device=device, dtype=dtype)
+    make_arg_without_requires_grad = functools.partial(make_tensor, device=device, dtype=dtype)
+
+    # Ordered as: input shape, kwargs for training, momentum, eps
+    cases: tuple[tuple[int], dict] = (  # type: ignore[assignment]
+        ((S, S, S), {'training': True, 'momentum': 0.5, 'eps': 0.6}),
+        ((3, 2, 4), {'training': False, 'momentum': -1.2}),
+        ((3, 1), {'training': True, 'momentum': 0.0}),
+        # empty value is not supported in mindspore
+        # ((0,), {'training': True}),
+        # ((0,), {'training': False}),
+        ((3, 2, 3, 4), {'training': True, 'momentum': -1.0, 'eps': 0.5}),
+        ((3, 2, 3, 4), {'training': False, 'momentum': -1.0, 'eps': 0.5}),
+        ((2, 1), {}),
+    )
+
+    for input_shape, kwargs in cases:
+        # args: running mean, running var, weight and bias should necessarily be of shape: (channels,)
+        channels = input_shape[1] if len(input_shape) > 1 else 0
+        weight = make_arg(channels) if channels > 0 else None
+        bias = make_arg(channels) if channels > 0 else None
+        running_mean = make_arg_without_requires_grad(channels, low=0)
+        running_var = make_arg_without_requires_grad(channels, low=0)
+
+        yield OpSampleInput(
+            make_arg(input_shape),
+            op_args=(
+                running_mean,
+                running_var,
+                weight,
+                bias
+            ),
+            op_kwargs=kwargs,
+            sample_name=op_info.name,
+        )
+
+    # Checking for permutations of weights and biases as `None`
+    is_training = [True, False, False]
+
+    for training in is_training:
+        yield OpSampleInput(
+            make_arg(input_shape),
+            op_args=(
+                running_mean,
+                running_var,
+                make_arg(channels),
+                make_arg(channels)
+            ),
+            op_kwargs={'training': training},
+            sample_name=op_info.name,
+        )
+
+    # Test case for no optional kwargs
+    # running_mean and running_var are required in evaluation mode (training: False) but not in training mode
+    # yield OpSampleInput(
+    #     make_arg((1, 2, 3)), op_args=(None, None, None, None), op_kwargs={'training': True}, sample_name=op_info.name
+    # )
+
+# basic op_basic_reference_inputs_func for glu ops
+def basic_sample_inputs_glu_func(
+    op_info: OpInfo,
+    dtype,
+    device=None,
+    **kwargs
+):
+    """Yield typical shape cases for glu ops.
+
+    Covers vectors, singleton dims, medium 2D/3D, and empty-dimension cases.
+
+    Args:
+        op_info: OpInfo object.
+        dtype: Data type of the tensors.
+        device: Device of the tensors.
+        kwargs: Additional keyword arguments.
+    Returns:
+        Generator of OpSampleInput objects.
+    """
+    S = SMALL_DIM_SIZE - 1
+    M = SMALL_DIM_SIZE if kwargs.get("only_small_tensor_size", False) else MEDIUM_DIM_SIZE
+    L = SMALL_DIM_SIZE if kwargs.get("only_small_tensor_size", False) else LARGE_DIM_SIZE
+
+    make_func = functools.partial(
+        make_tensor,
+        device=device,
+        dtype=dtype,
+        random_method='randn',
+    )
+
+    shapes = (
+        (S,),
+        (M, S),
+        (S, S, L),
+        (3, 0, 2),
+        (2, 1, 3, 2),
+        (2, 3, 4, 1, 2),
+        (2, 1, 2, 2, 1, 2),
+        (2, 1, 2, 2, 1, 2, 2),
+        (2, 1, 2, 2, 1, 2, 1, 2),
+    )
+
+    for input_shape in shapes:
+        _input = make_func(input_shape)
+
+        yield OpSampleInput(
+            _input,
+            op_args=(),
+            sample_name=op_info.name,
+        )
+
+# op_extra_reference_inputs_func for glu ops
+def _generate_glu_tensors_sample_inputs_func(
+    op_info: OpInfo,
+    dtype,
+    device=None,
+    **kwargs
+):
+    """Generate single-tensor sample inputs for glu.
+
+    Args:
+        op_info: Operator metadata.
+        dtype: Data type of tensors to generate.
+        device: Target device.
+        kwargs: Additional options (unused).
+
+    Returns:
+        Generator[OpSampleInput]: Inputs covering empty/scalar/various shapes.
+    """
+    shapes = (
+        (0,),        # empty tensors
+        (1, 0, 4),   # empty tensors
+        (20,),       # 1D tensors with small size
+        (812,),      # 1D tensors with medium size
+        (1029, 918), # 2D tensors with large size
+    )
+
+    for shape in shapes:
+        yield OpSampleInput(
+            op_input=make_tensor(shape, dtype, device=device, random_method='randn'),
+            op_args=(),
+            op_kwargs={},
+            sample_name=f"{op_info.name}_tensor_inputs",
+        )
+
+def _generate_glu_discontiguous_tensor_inputs_func(
+    op_info: OpInfo,
+    dtype,
+    device=None,
+    **kwargs
+):
+    """Generate contiguous and discontiguous tensor inputs for glu ops.
+
+    Args:
+        op_info: Operator metadata.
+        dtype: Data type of tensors to generate.
+        device: Target device.
+        kwargs: Additional options (unused).
+
+    Returns:
+        Generator[OpSampleInput]: Inputs covering contiguous/non-contiguous memory layouts.
+    """
+
+    shapes = (
+        (2,),
+        (3, 2),
+        (1, 2, 4),
+    )
+
+    for shape, discontiguous in itertools.product(shapes, [False, True]):
+        yield OpSampleInput(
+            op_input=make_tensor(shape, dtype=dtype, device=device, discontiguous=discontiguous, random_method='randn'),
+            op_args=(),
+            op_kwargs={},
+            sample_name=f"{op_info.name}_discontiguous_tensor_inputs",
+        )
+
+def _generate_glu_extremal_value_tensor_inputs_func(
+    op_info: OpInfo,
+    dtype,
+    device=None,
+    **kwargs
+):
+    """Generate tensor with extremal value for glu.
+
+    Args:
+        op_info: Operator metadata.
+        dtype: Data type of tensors to generate.
+        device: Target device.
+        kwargs: Additional options (unused).
+
+    Returns:
+        Generator[OpSampleInput]: Inputs covering extremal value.
+    """
+    # inf and nan is unsupported on Ascend910 devices.
+    if device == 'ascend':
+        ascend_name = MSContext.get_instance().get_ascend_soc_version()
+        if ascend_name == 'ascend910':
+            warnings.warn("Inf and NaN are unsupported on current Ascend devices.")
+            return
+
+    S = SMALL_DIM_SIZE - 1
+    yield OpSampleInput(
+        op_input=make_tensor_with_np_array(np.full((S, S), np.inf), dtype=dtype, device=device),
+        op_args=(),
+        op_kwargs={},
+        sample_name=op_info.name,
+    )
+    yield OpSampleInput(
+        op_input=make_tensor_with_np_array(np.full((S, S), -np.inf), dtype=dtype, device=device),
+        op_args=(),
+        op_kwargs={},
+        sample_name=op_info.name,
+    )
+    yield OpSampleInput(
+        op_input=make_tensor_with_np_array(np.full((S, S), np.nan), dtype=dtype, device=device),
+        op_args=(),
+        op_kwargs={},
+        sample_name=op_info.name,
+    )
+
+def extra_sample_inputs_glu_func(
+    op_info: OpInfo,
+    dtype,
+    device=None,
+    **kwargs
+):
+    """Generate comprehensive reference inputs for glu.
+
+    Args:
+        op_info: Operator metadata.
+        dtype: Data type of tensors to generate.
+        device: Target device.
+        kwargs: Additional options (unused).
+
+    Returns:
+        Generator[OpSampleInput]: Aggregated samples from multiple input generators.
+    """
+    if dtype in dtypes_extra_uint:
+        return
+    # tensors with many kinds of shapes
+    yield from _generate_glu_tensors_sample_inputs_func(op_info, dtype, device, **kwargs)
+    # tensors with small value
+    if dtype != ms.bool_:
+        yield from _generate_unary_op_small_value_tensor_inputs_func(op_info, dtype, device, **kwargs)
+    # tensors with large value
+    if dtype not in (ms.bool_, ms.uint8, ms.int8):
+        yield from _generate_unary_op_large_value_tensor_inputs_func(op_info, dtype, device, **kwargs)
+    # contiguous or discontiguous tensors
+    yield from _generate_glu_discontiguous_tensor_inputs_func(op_info, dtype, device, **kwargs)
+    # tensor with extremal value
+    if dtype.is_floating_point or dtype.is_complex:
+        yield from _generate_glu_extremal_value_tensor_inputs_func(op_info, dtype, device, **kwargs)
+
+# op_dynamic_inputs_func for glu ops
+def dynamic_sample_inputs_glu_func(
+    op_info: OpInfo,
+    dtype,
+    device=None,
+    **kwargs
+):
+    """Generate dynamic-shape/rank inputs for glu.
+
+    Args:
+        op_info: Operator metadata.
+        dtype: Data type of tensors to generate.
+        device: Target device.
+        kwargs: Flags such as only_dynamic_shape/only_dynamic_rank.
+
+    Returns:
+        Generator[OpDynamicInput]: Dynamic compile-time and runtime inputs.
+    """
+    make_func = functools.partial(make_tensor, dtype=dtype, device=device)
+    if not kwargs.get("only_dynamic_rank", False):
+        # dynamic shape
+        yield OpDynamicInput(
+            op_compile_input=OpSampleInput(
+                op_input=ms.Tensor(shape=(None, None), dtype=dtype),
+                op_args=(),
+                op_kwargs={},
+                sample_name=f"{op_info.name}_dynamic_shape_compile_input",
+            ),
+            op_running_inputs=(
+                OpSampleInput(
+                    op_input=make_func(shape=(2, 4)),
+                    op_args=(),
+                    op_kwargs={},
+                    sample_name=f"{op_info.name}_dynamic_shape_running_input",
+                ),
+                OpSampleInput(
+                    op_input=make_func(shape=(4, 6)),
+                    op_args=(),
+                    op_kwargs={},
+                    sample_name=f"{op_info.name}_dynamic_shape_running_input",
+                ),
+            ),
+        )
+    if not kwargs.get("only_dynamic_shape", False):
+        # dynamic rank
+        yield OpDynamicInput(
+            op_compile_input=OpSampleInput(
+                op_input=ms.Tensor(shape=None, dtype=dtype),
+                op_args=(),
+                op_kwargs={},
+                sample_name=f"{op_info.name}_dynamic_rank_compile_input",
+            ),
+            op_running_inputs=(
+                OpSampleInput(
+                    op_input=make_func(shape=(2, 4)),
+                    op_args=(),
+                    op_kwargs={},
+                    sample_name=f"{op_info.name}_dynamic_rank_running_input",
+                ),
+                OpSampleInput(
+                    op_input=make_func(shape=(2, 3, 4)),
+                    op_args=(),
+                    op_kwargs={},
+                    sample_name=f"{op_info.name}_dynamic_rank_running_input",
+                ),
+            ),
+        )
+
+def _generate_tensor_is_contiguous_contiguous_tensor_inputs_func(
+    op_info: OpInfo,
+    dtype,
+    device=None,
+    **kwargs
+):
+    """Generate contiguous tensor inputs for tensor.is_contiguous.
+
+    Args:
+        op_info: Operator metadata.
+        dtype: Data type of tensors to generate.
+        device: Target device.
+        kwargs: Additional options (unused).
+
+    Returns:
+        Generator[OpSampleInput]: Inputs covering contiguous/non-contiguous memory layouts.
+    """
+
+    shapes = (
+        (1,),
+        (3, 1),
+        (1, 2, 3),
+    )
+
+    for shape, discontiguous in itertools.product(shapes, [False]):
+        yield OpSampleInput(
+            op_input=make_tensor(shape, dtype=dtype, device=device, discontiguous=discontiguous),
+            op_args=(),
+            op_kwargs={},
+            sample_name=f"{op_info.name}_discontiguous_tensor_inputs",
+        )
+
+def extra_sample_inputs_tensor_is_contiguous_func(
+    op_info: OpInfo,
+    dtype,
+    device=None,
+    **kwargs
+):
+    """Generate comprehensive reference inputs for tensor.is_contiguous.
+
+    Args:
+        op_info: Operator metadata.
+        dtype: Data type of tensors to generate.
+        device: Target device.
+        kwargs: Additional options (unused).
+
+    Returns:
+        Generator[OpSampleInput]: Aggregated samples from multiple input generators.
+    """
+    if dtype in dtypes_extra_uint:
+        return
+    # tensors with many kinds of shapes
+    yield from _generate_unary_op_tensors_sample_inputs_func(op_info, dtype, device, **kwargs)
+    # tensors with small value
+    if dtype != ms.bool_:
+        yield from _generate_unary_op_small_value_tensor_inputs_func(op_info, dtype, device, **kwargs)
+    # tensors with large value
+    if dtype not in (ms.bool_, ms.uint8, ms.int8):
+        yield from _generate_unary_op_large_value_tensor_inputs_func(op_info, dtype, device, **kwargs)
+    # contiguous tensors
+    yield from _generate_tensor_is_contiguous_contiguous_tensor_inputs_func(op_info, dtype, device, **kwargs)
+    # tensor with extremal value
+    if dtype.is_floating_point or dtype.is_complex:
+        yield from _generate_unary_op_extremal_value_tensor_inputs_func(op_info, dtype, device, **kwargs)
+
+# wrap tensor method for astype
+def tensor_astype_ms(op_input, dtype=ms.float32, copy=False):
+    return op_input.astype(dtype=dtype, copy=copy)
+
+def tensor_astype_torch(op_input, other=torch.tensor(1.0, dtype=torch.float32)):
+    return op_input.type_as(other=other)
+
+# wrap tensor method for byte
+def tensor_byte_ms(op_input):
+    return op_input.byte()
+
+def tensor_byte_torch(op_input):
+    return op_input.byte()
+
+# wrap tensor method for clone
+def tensor_clone_ms(op_input):
+    return op_input.clone()
+
+def tensor_clone_torch(op_input):
+    return op_input.clone()
+
+# wrap tensor method for contiguous
+def tensor_contiguous_ms(op_input):
+    return op_input.contiguous()
+
+def tensor_contiguous_torch(op_input):
+    return op_input.contiguous()
+
+# wrap tensor method for is_contiguous
+def tensor_is_contiguous_ms(op_input):
+    return op_input.is_contiguous()
+
+def tensor_is_contiguous_torch(op_input):
+    return op_input.is_contiguous()
+
+# wrap tensor method for matmul
+def tensor_matmul_ms(op_input, x):
+    return op_input.matmul(x)
+
+def tensor_matmul_torch(op_input, x):
+    return op_input.matmul(x)
+
+# wrap tensor method for numpy
+def tensor_numpy_ms(op_input):
+    return op_input.numpy()
+
+def tensor_numpy_torch(op_input):
+    return op_input.numpy()
+
 # wrap tensor method for tanh
 def tensor_tanh_ms(op_input):
     return op_input.tanh()
+
+def tensor_ceil_ms(op_input):
+    return op_input.ceil()
+
+def tensor_exp_ms(op_input):
+    return op_input.exp()
+
+def tensor_log_ms(op_input):
+    return op_input.log()
+
+def tensor_neg_ms(op_input):
+    return op_input.neg()
+
+def tensor_sigmoid_ms(op_input):
+    return op_input.sigmoid()
+
+def tensor_sqrt_ms(op_input):
+    return op_input.sqrt()
+
+def tensor_square_ms(op_input):
+    return op_input.square()
+
+def tensor_select_ms(op_input, dim, index):
+    return op_input.select(dim, index)
+
+def tensor_floor_ms(op_input):
+    return op_input.floor()
+
+def tensor_abs_ms(op_input):
+    return op_input.abs()
+
+def tensor_floor_divide_ms(op_input, other):
+    return op_input.floor_divide(other)
 
 def tensor_tanh_torch(op_input):
     return op_input.tanh()
 
 def tensor_eq_ms(op_input, x):
     return op_input.eq(x)
+
+def tensor_repeat_interleave_ms(op_input, repeats, dim=None, output_size=None):
+    return op_input.repeat_interleave(repeats, dim, output_size=output_size)
+
+def tensor_repeat_interleave_torch(op_input, repeats, dim=None, output_size=None):
+    return op_input.repeat_interleave(repeats, dim=dim, output_size=output_size)
+
+def tensor_repeat_interleave_func_grad(op_input, repeats, dim=None, output_size=None):
+    return op_input.repeat_interleave(repeats, dim, output_size=output_size)
+
+# sample inputs functions for Tensor.repeat (method)
+def basic_sample_inputs_tensor_repeat(op_info: OpInfo, dtype=None, device=None, **kwargs):
+    '''
+    Generate basic sample inputs for Tensor.repeat (method), aligned to torch's coverage:
+      - scalar tensor with 1D repeat
+      - 1D tensor with zero and positive repeats
+      - 2D/3D tensors with per-dimension repeats
+      - keep sizes length equal to input.ndim for MindSpore compatibility
+    '''
+    S = SMALL_DIM_SIZE
+    make_x = functools.partial(make_tensor, device=device, dtype=dtype)
+
+    # Scalar () with repeat(2) -> shape (2,)
+    yield OpSampleInput(
+        op_input=make_x(()),
+        op_args=(2,),
+        op_kwargs={},
+        sample_name=f"{op_info.name}_scalar_repeat_2",
+    )
+
+    # Scalar () with repeat(0, 0) -> shape (0, 0)
+    yield OpSampleInput(
+        op_input=make_x(()),
+        op_args=(0, 0),
+        op_kwargs={},
+        sample_name=f"{op_info.name}_scalar_repeat_0x0",
+    )
+
+    # 1D (S,) with repeat(0) -> empty
+    yield OpSampleInput(
+        op_input=make_x((S,)),
+        op_args=(0,),
+        op_kwargs={},
+        sample_name=f"{op_info.name}_1d_repeat_0",
+    )
+
+    # 1D (S,) with repeat(3) -> shape (S*3,)
+    yield OpSampleInput(
+        op_input=make_x((S,)),
+        op_args=(3,),
+        op_kwargs={},
+        sample_name=f"{op_info.name}_1d_repeat_3",
+    )
+
+    # 2D (S, S) with repeat(1, 2) -> (S, 2S)
+    yield OpSampleInput(
+        op_input=make_x((S, S)),
+        op_args=(1, 2),
+        op_kwargs={},
+        sample_name=f"{op_info.name}_2d_repeat_1x2",
+    )
+
+    # 2D (S, S) with repeat(2, 1) -> (2S, S)
+    yield OpSampleInput(
+        op_input=make_x((S, S)),
+        op_args=(2, 1),
+        op_kwargs={},
+        sample_name=f"{op_info.name}_2d_repeat_2x1",
+    )
+
+    # 3D (2, 1, S) with repeat(2, 3, 1) -> (4, 3, S)
+    yield OpSampleInput(
+        op_input=make_x((2, 1, S)),
+        op_args=(2, 3, 1),
+        op_kwargs={},
+        sample_name=f"{op_info.name}_3d_repeat_2x3x1",
+    )
+
+def tensor_repeat_ms(op_input, *sizes):
+    return op_input.repeat(*sizes)
+
+def tensor_repeat_torch(op_input, *sizes):
+    return op_input.repeat(*sizes)
 
 def tensor_eq_torch(op_input, x):
     return op_input.eq(x)
@@ -285,6 +1208,171 @@ def tensor_lt_ms(op_input, x):
 
 def tensor_lt_torch(op_input, x):
     return op_input.lt(x)
+
+def tensor_maximum_ms(op_input, other):
+    return op_input.maximum(other)
+
+def tensor_maximum_torch(op_input, other):
+    return op_input.maximum(other)
+
+def tensor_minimum_ms(op_input, other):
+    return op_input.minimum(other)
+
+def tensor_minimum_torch(op_input, other):
+    return op_input.minimum(other)
+
+def tensor_mul_ms(op_input, other):
+    return op_input.mul(other)
+
+def tensor_mul_torch(op_input, other):
+    return op_input.mul(other)
+
+def tensor_ceil_torch(op_input):
+    return op_input.ceil()
+
+def tensor_exp_torch(op_input):
+    return op_input.exp()
+
+def tensor_log_torch(op_input):
+    return op_input.log()
+
+def tensor_neg_torch(op_input):
+    return op_input.neg()
+
+def tensor_select_torch(op_input, dim, index):
+    return op_input.select(dim, index)
+
+def tensor_sigmoid_torch(op_input):
+    return op_input.sigmoid()
+
+def tensor_sqrt_torch(op_input):
+    return op_input.sqrt()
+
+def tensor_square_torch(op_input):
+    return op_input.square()
+
+def tensor_floor_torch(op_input):
+    return op_input.floor()
+
+def tensor_abs_torch(op_input):
+    return op_input.abs()
+
+def tensor_floor_divide_torch(op_input, other):
+    return op_input.floor_divide(other)
+
+# wrap tensor method for to
+def tensor_to_ms(op_input, dtype=ms.uint8):
+    return op_input.to(dtype=dtype)
+
+def tensor_to_torch(op_input, dtype=torch.uint8):
+    return op_input.to(dtype=dtype)
+
+# wrap method for empty
+def empty_ms(op_input):
+    return mint.empty(op_input.shape, dtype=op_input.dtype).shape
+
+def empty_torch(op_input):
+    return torch.empty(op_input.shape, dtype=op_input.dtype).shape
+
+# wrap method for empty_like
+def empty_like_ms(op_input):
+    return mint.empty_like(op_input).shape
+
+def empty_like_torch(op_input):
+    return torch.empty_like(op_input).shape
+
+# wrap nn method for batchnorm1d
+def nn_batchnorm1d_ms(op_input):
+    op = mint.nn.BatchNorm1d(
+        num_features=9, eps=2.0, momentum=-2.0, affine=True, track_running_stats=False, dtype=ms.float32
+    )
+    op.set_train()
+    return op(op_input)
+
+def nn_batchnorm1d_torch(op_input):
+    return torch.nn.BatchNorm1d(
+        num_features=9, eps=2.0, momentum=-2.0, affine=True, track_running_stats=False, dtype=torch.float32
+    )(op_input)
+
+# wrap nn method for batchnorm2d
+def nn_batchnorm2d_ms(op_input):
+    op = mint.nn.BatchNorm2d(
+        num_features=3, eps=565.73012560178, momentum=-2.0, affine=False, track_running_stats=True, dtype=ms.float32
+    )
+    op.set_train()
+    return op(op_input)
+
+def nn_batchnorm2d_torch(op_input):
+    return torch.nn.BatchNorm2d(
+        num_features=3, eps=565.73012560178, momentum=-2.0, affine=False, track_running_stats=True, dtype=torch.float32
+    )(op_input)
+
+# wrap nn method for batchnorm3d
+def nn_batchnorm3d_ms(op_input):
+    op = mint.nn.BatchNorm3d(
+        num_features=3, eps=121.30250066286163, momentum=-2.0, affine=False, track_running_stats=True, dtype=ms.float32
+    )
+    op.set_train()
+    return op(op_input)
+
+def nn_batchnorm3d_torch(op_input):
+    return torch.nn.BatchNorm3d(
+        num_features=3,
+        eps=121.30250066286163,
+        momentum=-2.0,
+        affine=False,
+        track_running_stats=True,
+        dtype=torch.float32,
+    )(op_input)
+
+# wrap nn method for gelu
+def nn_gelu_ms(op_input):
+    return mint.nn.GELU()(op_input)
+
+def nn_gelu_torch(op_input):
+    return torch.nn.GELU()(op_input)
+
+# wrap nn method for glu
+def nn_glu_ms(op_input):
+    return mint.nn.GLU()(op_input)
+
+def nn_glu_torch(op_input):
+    return torch.nn.GLU()(op_input)
+
+# wrap nn method for identity
+def nn_identity_ms(op_input):
+    return mint.nn.Identity()(op_input)
+
+def nn_identity_torch(op_input):
+    return torch.nn.Identity()(op_input)
+
+# wrap nn method for logsigmoid
+def nn_logsigmoid_ms(op_input):
+    return mint.nn.LogSigmoid()(op_input)
+
+def nn_logsigmoid_torch(op_input):
+    return torch.nn.LogSigmoid()(op_input)
+
+# wrap nn method for prelu
+def nn_prelu_ms(op_input):
+    return mint.nn.PReLU(dtype=op_input.dtype)(op_input)
+
+def nn_prelu_torch(op_input):
+    return torch.nn.PReLU(dtype=op_input.dtype)(op_input)
+
+# wrap nn method for relu
+def nn_relu_ms(op_input):
+    return mint.nn.ReLU()(op_input)
+
+def nn_relu_torch(op_input):
+    return torch.nn.ReLU()(op_input)
+
+# wrap nn method for relu6
+def nn_relu6_ms(op_input):
+    return mint.nn.ReLU6()(op_input)
+
+def nn_relu6_torch(op_input):
+    return torch.nn.ReLU6()(op_input)
 
 # wrap nn method for tanh
 def nn_tanh_ms(op_input):
@@ -863,6 +1951,59 @@ def dynamic_sample_inputs_mint_interpolate(op_info: OpInfo, dtype=None, device=N
             )
 
 
+# basic op_basic_reference_inputs_func for prelu
+def basic_sample_inputs_prelu_func(
+    op_info: OpInfo,
+    dtype,
+    device=None,
+    **kwargs
+):
+    """Yield typical shape cases for unary ops.
+
+    Covers scalars, vectors, singleton dims, medium 2D/3D, and empty-dimension cases.
+
+    Args:
+        op_info: OpInfo object.
+        dtype: Data type of the tensors.
+        device: Device of the tensors.
+        kwargs: Additional keyword arguments.
+    Returns:
+        Generator of OpSampleInput objects.
+    """
+    S = SMALL_DIM_SIZE if kwargs.get("only_small_tensor_size", False) else EXTRA_SMALL_DIM_SIZE
+    M = SMALL_DIM_SIZE if kwargs.get("only_small_tensor_size", False) else MEDIUM_DIM_SIZE
+    L = SMALL_DIM_SIZE if kwargs.get("only_small_tensor_size", False) else LARGE_DIM_SIZE
+
+    make_func = functools.partial(
+        make_tensor,
+        device=device,
+        dtype=dtype,
+    )
+
+    # 1D shape is not supported in grad of mint.nn.PReLU
+    shapes = (
+        (S,),
+        (M, S),
+        (S, S, L),
+        (3, 0, 1),
+        (2, 1, 3, 2),
+        (2, 3, 4, 1, 2),
+        (2, 1, 2, 2, 1, 2),
+        (2, 1, 2, 2, 1, 2, 1),
+        (2, 1, 2, 2, 1, 2, 1, 2),
+    )
+
+    for input_shape in shapes:
+        _input = make_func(input_shape)
+
+        yield OpSampleInput(
+            _input,
+            op_args=(),
+            sample_name=op_info.name,
+        )
+
+
+
 def tensor_sum_ms(op_input, *op_args, **op_kwargs):
     return op_input.sum(*op_args, **op_kwargs)
 
@@ -901,9 +2042,520 @@ def extra_sample_inputs_reduction_count_nonzero(op_info, dtype, device=None, **k
         sample_input.op_kwargs.pop('keepdim', None)
         yield sample_input
 
+def basic_sample_inputs_mint_pow(op_info: OpInfo, dtype=None, device=None, **kwargs):
+    XS = EXTRA_SMALL_DIM_SIZE
+    S = EXTRA_SMALL_DIM_SIZE if kwargs.get("only_small_tensor_size", False) else SMALL_DIM_SIZE
+    M = SMALL_DIM_SIZE if kwargs.get("only_small_tensor_size", False) else MEDIUM_DIM_SIZE
+
+    make_func = functools.partial(
+        make_tensor,
+        device=device,
+        dtype=dtype,
+    )
+
+    shapes = (
+        ((), ()),
+        ((S,), ()),
+        ((S, 1), (S,)),
+        ((M, S), ()),
+        ((S, M, S), (M, S)),
+        ((S, M, S), (S, M, S)),
+        ((M, 1, S), (M, S)),
+        ((M, 1, S), (1, M, S)),
+        ((0, 1, XS), (0, M, XS)),
+    )
+
+    for input_shape, other_shape in shapes:
+        _input = make_func(input_shape, low=op_info.input_low, high=op_info.input_high, random_method='randn')
+        _other = make_func(other_shape, low=op_info.other_low, high=op_info.other_high, random_method='randn')
+
+        yield OpSampleInput(
+            op_input=_input,
+            op_args=(_other,),
+            sample_name=op_info.name,
+        )
+
+
+def extra_sample_inputs_mint_pow(op_info: OpInfo, dtype=None, device=None, **kwargs):
+    make_func = functools.partial(make_tensor, device=device, dtype=dtype)
+
+    shapes = (
+        ((2, 2, 3, 2), (2, 2, 3, 2)),
+        ((2, 2, 2, 3, 2), (2, 2, 2, 3, 2)),
+        ((3, 2, 2, 2, 2, 2), (3, 2, 2, 2, 2, 2)),
+        ((2, 2, 2, 2, 2, 2, 3), (2, 2, 2, 2, 2, 2, 3)),
+        ((2, 2, 2, 2, 2, 4, 2, 2), (2, 2, 2, 2, 2, 4, 2, 2)),
+    )
+    for input_shape, other_shape in shapes:
+        _input = make_func(input_shape, low=op_info.input_low, high=op_info.input_high, random_method='randn')
+        _other = make_func(other_shape, low=op_info.other_low, high=op_info.other_high, random_method='randn')
+
+        yield OpSampleInput(
+            op_input=_input,
+            op_args=(_other,),
+            sample_name=op_info.name,
+        )
+
+
+def dynamic_sample_inputs_mint_pow(op_info: OpInfo, dtype=None, device=None, **kwargs):
+    make_func = functools.partial(make_tensor, dtype=dtype, device=device)
+
+    if not kwargs.get("only_dynamic_rank", False):
+        # Dynamic shape case 1: 2D input, dim=1 static length, axis 0 static at compile time
+        yield OpDynamicInput(
+            op_compile_input=OpSampleInput(
+                op_input=ms.Tensor(shape=(5, None), dtype=dtype),  # non-dim axis (0) static
+                op_args=(ms.Tensor(shape=(5, None), dtype=dtype),),  # index dim-axis length dynamic
+                op_kwargs={},
+                sample_name=f"{op_info.name}_dynamic_shape_compile_input_A",
+            ),
+            op_running_inputs=(
+                OpSampleInput(
+                    op_input=make_func(shape=(5, 6), random_method='randn'),
+                    op_args=(make_func(shape=(5, 6), random_method='randn'),),
+                    op_kwargs={},
+                    sample_name=f"{op_info.name}_dynamic_shape_running_input_A",
+                ),
+                OpSampleInput(
+                    op_input=make_func(shape=(5, 8), random_method='randn'),
+                    op_args=(make_func(shape=(5, 8), random_method='randn'),),
+                    op_kwargs={},
+                    sample_name=f"{op_info.name}_dynamic_shape_running_input_A",
+                ),
+            ),
+        )
+
+        # Dynamic shape case 2: 3D input, dim=0 (static), other axes dynamic only on input
+        yield OpDynamicInput(
+            op_compile_input=OpSampleInput(
+                op_input=ms.Tensor(shape=(6, None, 2), dtype=dtype),  # dim axis static
+                op_args=(ms.Tensor(shape=(6, None, 2), dtype=dtype),),  # index dim-axis length dynamic
+                op_kwargs={},
+                sample_name=f"{op_info.name}_dynamic_shape_compile_input_B",
+            ),
+            op_running_inputs=(
+                OpSampleInput(
+                    op_input=make_func(shape=(6, 3, 2), random_method='randn'),
+                    op_args=(make_func(shape=(6, 3, 2), random_method='randn'),),
+                    op_kwargs={},
+                    sample_name=f"{op_info.name}_dynamic_shape_running_input_B",
+                ),
+                OpSampleInput(
+                    op_input=make_func(shape=(6, 5, 2), random_method='randn'),
+                    op_args=(make_func(shape=(6, 5, 2), random_method='randn'),),
+                    op_kwargs={},
+                    sample_name=f"{op_info.name}_dynamic_shape_running_input_B",
+                ),
+            ),
+        )
+
+    if not kwargs.get("only_dynamic_shape", False):
+        # Dynamic rank case: input/index with unknown rank at compile time.
+        yield OpDynamicInput(
+            op_compile_input=OpSampleInput(
+                op_input=ms.Tensor(shape=None, dtype=dtype),
+                op_args=(ms.Tensor(shape=None, dtype=dtype),),
+                op_kwargs={},
+                sample_name=f"{op_info.name}_dynamic_rank_compile_input",
+            ),
+            op_running_inputs=(
+                OpSampleInput(
+                    op_input=make_func(shape=(3,), random_method='randn'),
+                    op_args=(make_func(shape=(3,), random_method='randn'),),
+                    op_kwargs={},
+                    sample_name=f"{op_info.name}_dynamic_rank_running_input",
+                ),
+                OpSampleInput(
+                    op_input=make_func(shape=(2, 3), random_method='randn'),
+                    op_args=(make_func(shape=(2, 3), random_method='randn'),),
+                    op_kwargs={},
+                    sample_name=f"{op_info.name}_dynamic_rank_running_input",
+                ),
+            ),
+        )
+
+
+def basic_sample_inputs_mint_select(op_info: OpInfo, dtype=None, device=None, **kwargs):
+    S = SMALL_DIM_SIZE
+    make_x = functools.partial(make_tensor, device=device, dtype=dtype)
+
+    cases = (((S, S, S), (1, 2)),
+             ((S, S, S), (-1, 2)),
+             ((S, S, S), (-1, -1)),
+             ((S, S, S), (1, -1)),
+             ((S, S), (-1, 2)),
+             ((S,), (0, 2))
+             )
+    for shape, (dim, index) in cases:
+        yield OpSampleInput(
+            op_input=make_x(shape),
+            op_args=(dim, index),
+            op_kwargs={},
+            sample_name=op_info.name,
+        )
+
+
+def extra_sample_inputs_mint_select(op_info: OpInfo, dtype=None, device=None, **kwargs):
+    make_x = functools.partial(make_tensor, device=device, dtype=dtype)
+
+    cases = (
+        ((2, 3, 4), 1, -2),
+        ((2, 2, 3, 2), -1, 1),
+        ((2, 2, 2, 3, 2), 3, 1),
+        ((3, 2, 2, 2, 2, 2), 0, 1),
+        ((2, 2, 2, 2, 2, 2, 3), -1, 1),
+        ((2, 2, 2, 2, 2, 4, 2, 2), 5, 3),
+    )
+    for shape, dim, index in cases:
+        yield OpSampleInput(
+            op_input=make_x(shape),
+            op_args=(dim, index),
+            op_kwargs={},
+            sample_name=op_info.name,
+        )
+
+
+def dynamic_sample_inputs_mint_select(op_info: OpInfo, dtype=None, device=None, **kwargs):
+    make_func = functools.partial(make_tensor, dtype=dtype, device=device)
+
+    if not kwargs.get("only_dynamic_rank", False):
+        # Dynamic shape case 1: 2D input, dim=1 static length, axis 0 static at compile time
+        dim = 1
+        yield OpDynamicInput(
+            op_compile_input=OpSampleInput(
+                op_input=ms.Tensor(shape=(5, None), dtype=dtype),  # non-dim axis (0) static
+                op_args=(dim, mutable(0)),  # index dim-axis length dynamic
+                op_kwargs={},
+                sample_name=f"{op_info.name}_dynamic_shape_compile_input_A",
+            ),
+            op_running_inputs=(
+                OpSampleInput(
+                    op_input=make_func(shape=(5, 6)),
+                    op_args=(dim, mutable(1)),
+                    op_kwargs={},
+                    sample_name=f"{op_info.name}_dynamic_shape_running_input_A",
+                ),
+                OpSampleInput(
+                    op_input=make_func(shape=(5, 8)),
+                    op_args=(dim, mutable(2)),
+                    op_kwargs={},
+                    sample_name=f"{op_info.name}_dynamic_shape_running_input_A",
+                ),
+            ),
+        )
+
+        # Dynamic shape case 2: 3D input, dim=0 (static), other axes dynamic only on input
+        dim = 0
+        yield OpDynamicInput(
+            op_compile_input=OpSampleInput(
+                op_input=ms.Tensor(shape=(6, None, 2), dtype=dtype),  # dim axis static
+                op_args=(dim, mutable(1)),  # index dim-axis length dynamic
+                op_kwargs={},
+                sample_name=f"{op_info.name}_dynamic_shape_compile_input_B",
+            ),
+            op_running_inputs=(
+                OpSampleInput(
+                    op_input=make_func(shape=(6, 3, 2)),
+                    op_args=(dim, mutable(2)),
+                    op_kwargs={},
+                    sample_name=f"{op_info.name}_dynamic_shape_running_input_B",
+                ),
+                OpSampleInput(
+                    op_input=make_func(shape=(6, 5, 2)),
+                    op_args=(dim, mutable(3)),
+                    op_kwargs={},
+                    sample_name=f"{op_info.name}_dynamic_shape_running_input_B",
+                ),
+            ),
+        )
+
+    if not kwargs.get("only_dynamic_shape", False):
+        # Dynamic rank case: input/index with unknown rank at compile time.
+        dim = 0
+        yield OpDynamicInput(
+            op_compile_input=OpSampleInput(
+                op_input=ms.Tensor(shape=None, dtype=dtype),
+                op_args=(dim, mutable(2)),
+                op_kwargs={},
+                sample_name=f"{op_info.name}_dynamic_rank_compile_input",
+            ),
+            op_running_inputs=(
+                OpSampleInput(
+                    op_input=make_func(shape=(3,)),
+                    op_args=(dim, mutable(0)),
+                    op_kwargs={},
+                    sample_name=f"{op_info.name}_dynamic_rank_running_input",
+                ),
+                OpSampleInput(
+                    op_input=make_func(shape=(2, 3)),
+                    op_args=(dim, mutable(1)),
+                    op_kwargs={},
+                    sample_name=f"{op_info.name}_dynamic_rank_running_input",
+                ),
+            ),
+        )
+
+
+def basic_sample_inputs_mint_one_hot(op_info: OpInfo, dtype=None, device=None, **kwargs):
+    S = SMALL_DIM_SIZE if kwargs.get("only_small_tensor_size", False) else EXTRA_SMALL_DIM_SIZE
+    M = SMALL_DIM_SIZE if kwargs.get("only_small_tensor_size", False) else MEDIUM_DIM_SIZE
+    L = SMALL_DIM_SIZE if kwargs.get("only_small_tensor_size", False) else LARGE_DIM_SIZE
+
+    def make_input(shape, *, low, high):
+        return make_tensor(shape, device=device, dtype=dtype, low=low, high=high)
+
+    shapes = ((), (S,), (L, M, S))
+    num_classess = (-1, 10)
+
+    for shape, num_classes in itertools.product(shapes, num_classess):
+        yield OpSampleInput(
+            op_input=make_input(
+                shape,
+                low=0,
+                high=10 if num_classes == -1 else num_classes // 2,
+            ),
+            op_args=(),
+            op_kwargs={"num_classes": num_classes},
+            sample_name=op_info.name,
+        )
+
+
+def extra_sample_inputs_mint_one_hot(op_info: OpInfo, dtype=None, device=None, **kwargs):
+    def make_input(shape, *, low, high):
+        return make_tensor(shape, device=device, dtype=dtype, low=low, high=high)
+
+    shapes = (
+        ((2, 2, 3, 2), -1),
+        ((2, 2, 2, 3, 2), 10),
+        ((3, 2, 2, 2, 2, 2), -1),
+        ((2, 2, 2, 2, 2, 2, 3), 10),
+    )
+    for shape, num_classes in shapes:
+        yield OpSampleInput(
+            op_input=make_input(
+                shape,
+                low=0,
+                high=10 if num_classes == -1 else num_classes // 2,
+            ),
+            op_args=(),
+            op_kwargs={"num_classes": num_classes},
+            sample_name=op_info.name,
+        )
+
+
+def basic_sample_inputs_mint_flatten(op_info: OpInfo, dtype=None, device=None, **kwargs):
+    S = SMALL_DIM_SIZE if kwargs.get("only_small_tensor_size", False) else EXTRA_SMALL_DIM_SIZE
+    shapes = ((S, S, S), (S, S), (S,), (),)
+    make_tensor_partial = functools.partial(make_tensor, dtype=dtype, device=device)
+    for shape in shapes:
+        yield OpSampleInput(make_tensor_partial(shape))
+        if len(shape) > 1:
+            yield OpSampleInput(
+                op_input=make_tensor_partial(shape),
+                op_args=(),
+                op_kwargs={"start_dim": 1, "end_dim": -1},
+                sample_name=op_info.name,
+            )
+
+
+def extra_sample_inputs_mint_flatten(op_info: OpInfo, dtype=None, device=None, **kwargs):
+    # shape x start_dim x end_dim
+    cases = (
+        ((5, 4, 0, 1, 3, 7), 1, 3),
+        ((5, 4, 0, 1, 3, 7), 4, 5),
+        ((5, 4, 1, 1, 3, 7), 2, 3),
+        ((), 0, -1),
+        ((1,), 0, -1),
+        ((3, 7, 5), 1, 2),
+        ((4, 5), 1, 1),
+        ((1, 5, 5, 1, 5, 1, 5, 1), 0, 2),
+        ((1, 5, 5, 1, 5, 1, 5, 1), 3, -1),
+        ((1, 5, 5, 1, 5, 7, 5, 1), -2, -1),
+        ((2, 4, 2), 0, 1),
+        ((4, 2, 2), 1, 2),
+        ((0, 3, 4, 5), 1, 3),
+    )
+
+    make_arg = functools.partial(make_tensor, dtype=dtype, device=device)
+    for shape, start, end in cases:
+        yield OpSampleInput(
+            make_arg(shape),
+            op_args=(start, end,),
+            sample_name=op_info.name,
+        )
+        yield OpSampleInput(
+            make_arg(shape, discontiguous=True).transpose(0, -1),
+            op_args=(start, end,),
+            sample_name=op_info.name,
+        )
+        yield OpSampleInput(
+            make_arg(shape).transpose(0, -1),
+            op_args=(start, end,),
+            sample_name=op_info.name
+        )
+
+
+def basic_sample_inputs_mint_reshape(op_info: OpInfo, dtype=None, device=None, **kwargs):
+    S = SMALL_DIM_SIZE if kwargs.get("only_small_tensor_size", False) else EXTRA_SMALL_DIM_SIZE
+    make_arg = functools.partial(make_tensor, dtype=dtype, device=device)
+
+    cases = (
+        ((S, S, S), (S * S, S)),
+        ((S * S, S), (S, S, S)),
+        ((S * S, S), (S, -1, S)),  # neg index
+        ((S * S * 2, S), (S, -1)),  # neg index
+        ((S,), (S,)),
+        ((), ()),  # empty
+        ((), (1,)),
+    )
+
+    for a, b in cases:
+        yield OpSampleInput(
+            op_input=make_arg(a),
+            op_args=(b,),
+            op_kwargs={},
+            sample_name=op_info.name,
+        )
+
+
+def extra_sample_inputs_mint_reshape(op_info: OpInfo, dtype=None, device=None, **kwargs):
+    cases = (
+        ((125,), (25, 5)),
+        ((25, 25), (1, 5, 5, 1, 5, 1, 5, 1)),
+        ((16, 32), (2, 4, 1, 4, 4, 1, 4)),
+        ((16, 12), (12, 16)),
+        ((1, 16, 12), (12, 16)),
+        ((1, 5, 1, 5), (25, 1)),
+        ((2, 4, 2), (4, 4)),
+        ((1, 4), (1, 1, 2, 1, 2)),
+        ((3, 5, 7), (7, 5, 3)),
+        ((1,), ()),  # empty
+        ((5, 0, 2, 3), (5, 0, 2, 3)),
+        ((2, 1, 0, 3, 1), (5, 0)),
+        ((1,), ()),  # empty
+        ((4, 5, 6), (4, 5, 6, 1, 1, 1)),
+        ((), (1, 1, 1, 1)),  # empty
+    )
+
+    irreversible_cases = (
+        ((), (-1,)),  # neg index, empty
+        ((4, 7, 9, 1, 1), (1, 4, 3, -1, 1)),  # neg index
+    )
+
+    make_arg = functools.partial(make_tensor, dtype=dtype, device=device)
+    for a, b in cases:
+        yield OpSampleInput(
+            op_input=make_arg(a),
+            op_args=(b,),
+            op_kwargs={},
+            sample_name=op_info.name,
+        )
+        yield OpSampleInput(
+            op_input=make_arg(b),
+            op_args=(a,),
+            op_kwargs={},
+            sample_name=op_info.name,
+        )
+
+    for a, b in irreversible_cases:
+        yield OpSampleInput(
+            op_input=make_arg(a),
+            op_args=(b,),
+            op_kwargs={},
+            sample_name=op_info.name,
+        )
+
 
 # op database
 op_db: Dict[str, OpInfo] = {
+    'Tensor.astype': UnaryOpInfo(
+        name='Tensor.astype',
+        op=tensor_astype_ms,
+        ref=tensor_astype_torch,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if d != ms.bfloat16),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'Tensor.byte': UnaryOpInfo(
+        name='Tensor.byte',
+        op=tensor_byte_ms,
+        ref=tensor_byte_torch,
+        # int32, int64, float32, float64, complex has precision issue
+        dtypes_ascend=(ms.bool_, ms.int8, ms.int16, ms.uint8, ms.float16),
+        # float64, complex has precision issue
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch if (not d.is_complex and d != ms.float64)),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        is_differentiable=False,
+    ),
+    'Tensor.clone': UnaryOpInfo(
+        name='Tensor.clone',
+        op=tensor_clone_ms,
+        ref=tensor_clone_torch,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if d != ms.bfloat16),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'Tensor.contiguous': UnaryOpInfo(
+        name='Tensor.contiguous',
+        op=tensor_contiguous_ms,
+        ref=tensor_contiguous_torch,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if d != ms.bfloat16),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    # supported only in pynative mode
+    'Tensor.is_contiguous': UnaryOpInfo(
+        name='Tensor.is_contiguous',
+        op=tensor_is_contiguous_ms,
+        ref=tensor_is_contiguous_torch,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if d != ms.bfloat16),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        is_differentiable=False,
+        op_extra_reference_inputs_func=extra_sample_inputs_tensor_is_contiguous_func,
+    ),
+    'Tensor.matmul': OpInfo(
+        name='Tensor.matmul',
+        op=tensor_matmul_ms,
+        ref=tensor_matmul_torch,
+        # 910A underlying architecture does not support fp32 and will convert to fp16 operations.
+        # Therefore, float32 will be skipped in 910A.
+        dtypes_ascend=(ms.float16,),
+        dtypes_ascend910b=(ms.float16, ms.float32),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        op_basic_reference_inputs_func=sample_inputs_matmul,
+        op_extra_reference_inputs_func=None,
+        op_dynamic_inputs_func=None,
+    ),
+    # supported only in pynative mode
+    'Tensor.numpy': UnaryOpInfo(
+        name='Tensor.numpy',
+        op=tensor_numpy_ms,
+        ref=tensor_numpy_torch,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if d != ms.bfloat16),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch if d != ms.bfloat16),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        is_differentiable=False,
+    ),
+    'Tensor.to': UnaryOpInfo(
+        name='Tensor.to',
+        op=tensor_to_ms,
+        ref=tensor_to_torch,
+        # int32, int64, float32, float64 and complex have precision issue
+        dtypes_ascend=(ms.bool_, ms.int8, ms.int16, ms.uint8, ms.float16),
+        # float64 and complex have precision issue
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch if (not d.is_complex and d != ms.float64)),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        is_differentiable=False,
+    ),
     'mint.add': BinaryOpInfo(
         name='mint.add',
         op=mint.add,
@@ -917,6 +2569,346 @@ op_db: Dict[str, OpInfo] = {
         op_basic_reference_inputs_func=basic_sample_inputs_add_sub_ext,
         op_dynamic_inputs_func=dynamic_sample_inputs_add_sub_ext,
         op_error_inputs_func=error_inputs_add_sub_ext_func,
+    ),
+    'mint.broadcast_to': OpInfo(
+        name='mint.broadcast_to',
+        op=mint.broadcast_to,
+        ref=torch.broadcast_to,
+        # bfloat16 has precision issue
+        dtypes_ascend=tuple(
+            d for d in dtypes_as_torch if (not d.is_complex and d != ms.int16 and d != ms.bfloat16 and d != ms.float64)
+        ),
+        # bfloat16 has precision issue
+        dtypes_ascend910b=tuple(
+            d for d in dtypes_as_torch if (not d.is_complex and d != ms.int16 and d != ms.bfloat16 and d != ms.float64)
+        ),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        op_basic_reference_inputs_func=sample_inputs_broadcast_to,
+        op_extra_reference_inputs_func=None,
+        op_dynamic_inputs_func=None,
+    ),
+    'mint.clone': UnaryOpInfo(
+        name='mint.clone',
+        op=mint.clone,
+        ref=torch.clone,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if d != ms.bfloat16),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'mint.empty': UnaryOpInfo(
+        name='mint.empty',
+        op=empty_ms,
+        ref=empty_torch,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if d != ms.bfloat16),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        is_differentiable=False,
+    ),
+    'mint.empty_like': UnaryOpInfo(
+        name='mint.empty_like',
+        op=empty_like_ms,
+        ref=empty_like_torch,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if d != ms.bfloat16),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        is_differentiable=False,
+    ),
+    'mint.matmul': OpInfo(
+        name='mint.matmul',
+        op=mint.matmul,
+        ref=torch.matmul,
+        # 910A underlying architecture does not support fp32 and will convert to fp16 operations.
+        # Therefore, float32 will be skipped in 910A.
+        dtypes_ascend=(ms.float16,),
+        dtypes_ascend910b=(ms.float16, ms.float32),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        op_basic_reference_inputs_func=sample_inputs_matmul,
+        op_extra_reference_inputs_func=None,
+        op_dynamic_inputs_func=None,
+    ),
+    'mint.nn.BatchNorm1d': OpInfo(
+        name='mint.nn.BatchNorm1d',
+        op=nn_batchnorm1d_ms,
+        ref=nn_batchnorm1d_torch,
+        dtypes_ascend=(ms.float32,),
+        dtypes_ascend910b=(ms.float32,),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        op_basic_reference_inputs_func=sample_inputs_batchnorm1d,
+        op_extra_reference_inputs_func=None,
+        op_dynamic_inputs_func=None,
+    ),
+    'mint.nn.BatchNorm2d': OpInfo(
+        name='mint.nn.BatchNorm2d',
+        op=nn_batchnorm2d_ms,
+        ref=nn_batchnorm2d_torch,
+        dtypes_ascend=(ms.float32,),
+        dtypes_ascend910b=(ms.float32,),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        op_basic_reference_inputs_func=sample_inputs_batchnorm2d,
+        op_extra_reference_inputs_func=None,
+        op_dynamic_inputs_func=None,
+    ),
+    'mint.nn.BatchNorm3d': OpInfo(
+        name='mint.nn.BatchNorm3d',
+        op=nn_batchnorm3d_ms,
+        ref=nn_batchnorm3d_torch,
+        dtypes_ascend=(ms.float32,),
+        dtypes_ascend910b=(ms.float32,),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        op_basic_reference_inputs_func=sample_inputs_batchnorm3d,
+        op_extra_reference_inputs_func=None,
+        op_dynamic_inputs_func=None,
+    ),
+    'mint.nn.functional.batch_norm': OpInfo(
+        name='mint.nn.functional.batch_norm',
+        op=mint.nn.functional.batch_norm,
+        ref=torch.nn.functional.batch_norm,
+        # float16 has precision issue
+        dtypes_ascend=(ms.float32,),
+        # bfloat16 and float16 has precision issue
+        dtypes_ascend910b=(ms.float32,),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        op_basic_reference_inputs_func=sample_inputs_batch_norm,
+        op_extra_reference_inputs_func=None,
+        op_dynamic_inputs_func=None,
+    ),
+    'mint.nn.functional.binary_cross_entropy': OpInfo(
+        name='mint.nn.functional.binary_cross_entropy',
+        op=mint.nn.functional.binary_cross_entropy,
+        ref=torch.nn.functional.binary_cross_entropy,
+        # float16 has occasional precision issue
+        dtypes_ascend=(ms.float32,),
+        # float16 has precision issue
+        dtypes_ascend910b=(ms.float32,),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        op_basic_reference_inputs_func=sample_inputs_binary_cross_entropy,
+        op_extra_reference_inputs_func=None,
+        op_dynamic_inputs_func=None,
+    ),
+    'mint.nn.functional.binary_cross_entropy_with_logits': OpInfo(
+        name='mint.nn.functional.binary_cross_entropy_with_logits',
+        op=mint.nn.functional.binary_cross_entropy_with_logits,
+        ref=torch.nn.functional.binary_cross_entropy_with_logits,
+        # float16 has precision issue
+        dtypes_ascend=(ms.float32,),
+        # bfloat16 and float16 has precision issue
+        dtypes_ascend910b=(ms.float32,),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        op_basic_reference_inputs_func=sample_inputs_binary_cross_entropy_with_logits,
+        op_extra_reference_inputs_func=None,
+        op_dynamic_inputs_func=None,
+    ),
+    'mint.nn.functional.gelu': UnaryOpInfo(
+        name='mint.nn.functional.gelu',
+        op=mint.nn.functional.gelu,
+        ref=torch.nn.functional.gelu,
+        dtypes_ascend=(ms.float16, ms.float32),
+        dtypes_ascend910b=(ms.bfloat16, ms.float16, ms.float32),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'mint.nn.GELU': UnaryOpInfo(
+        name='mint.nn.GELU',
+        op=nn_gelu_ms,
+        ref=nn_gelu_torch,
+        dtypes_ascend=(ms.float16, ms.float32),
+        dtypes_ascend910b=(ms.bfloat16, ms.float16, ms.float32),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'mint.nn.functional.glu': UnaryOpInfo(
+        name='mint.nn.functional.glu',
+        op=mint.nn.functional.glu,
+        ref=torch.nn.functional.glu,
+        # float16 precision is not supported for `glu` since precision issue in 910A
+        dtypes_ascend=(ms.float32, ms.float64),
+        # bfloat16 precision is not supported for `glu` since precision issue in 910B
+        dtypes_ascend910b=(ms.float16, ms.float32, ms.float64),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        op_basic_reference_inputs_func=basic_sample_inputs_glu_func,
+        op_extra_reference_inputs_func=extra_sample_inputs_glu_func,
+        op_dynamic_inputs_func=dynamic_sample_inputs_glu_func,
+    ),
+    'mint.nn.GLU': UnaryOpInfo(
+        name='mint.nn.GLU',
+        op=nn_glu_ms,
+        ref=nn_glu_torch,
+        # float16 precision is not supported for `glu` since precision issue in 910A
+        dtypes_ascend=(ms.float32, ms.float64),
+        # bfloat16 precision is not supported for `glu` since precision issue in 910B
+        dtypes_ascend910b=(ms.float16, ms.float32, ms.float64),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        op_basic_reference_inputs_func=basic_sample_inputs_glu_func,
+        op_extra_reference_inputs_func=extra_sample_inputs_glu_func,
+        op_dynamic_inputs_func=dynamic_sample_inputs_glu_func,
+    ),
+    'mint.nn.functional.hardsigmoid': UnaryOpInfo(
+        name='mint.nn.functional.hardsigmoid',
+        op=mint.nn.functional.hardsigmoid,
+        ref=torch.nn.functional.hardsigmoid,
+        # Remove int32 from the dtypes since it's not supported by torch in cpu backend.
+        dtypes_ascend=(ms.float16, ms.float32),
+        dtypes_ascend910b=(ms.bfloat16, ms.float16, ms.float32),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'mint.nn.functional.hardswish': UnaryOpInfo(
+        name='mint.nn.functional.hardswish',
+        op=mint.nn.functional.hardswish,
+        ref=torch.nn.functional.hardswish,
+        dtypes_ascend=(ms.float16, ms.float32),
+        dtypes_ascend910b=(ms.bfloat16, ms.float16, ms.float32),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'mint.nn.functional.l1_loss': OpInfo(
+        name='mint.nn.functional.l1_loss',
+        op=mint.nn.functional.l1_loss,
+        ref=torch.nn.functional.l1_loss,
+        dtypes_ascend=(ms.float16, ms.float32),
+        # bfloat16 has occasional accuracy issue
+        dtypes_ascend910b=(ms.float16, ms.float32),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        op_basic_reference_inputs_func=sample_inputs_l1_loss,
+        op_extra_reference_inputs_func=None,
+        op_dynamic_inputs_func=None,
+    ),
+    'mint.nn.functional.leaky_relu': UnaryOpInfo(
+        name='mint.nn.functional.leaky_relu',
+        op=mint.nn.functional.leaky_relu,
+        ref=torch.nn.functional.leaky_relu,
+        dtypes_ascend=(ms.float16, ms.float32, ms.float64),
+        dtypes_ascend910b=(ms.bfloat16, ms.float16, ms.float32, ms.float64),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'mint.nn.functional.log_softmax': OpInfo(
+        name='mint.nn.functional.log_softmax',
+        op=mint.nn.functional.log_softmax,
+        ref=torch.nn.functional.log_softmax,
+        # float64 has precision issue
+        dtypes_ascend=(ms.float16, ms.float32),
+        # bfloat16 and float64 has precision issue
+        dtypes_ascend910b=(ms.float16, ms.float32),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        op_basic_reference_inputs_func=sample_inputs_softmax_variant,
+        op_extra_reference_inputs_func=None,
+        op_dynamic_inputs_func=None,
+    ),
+    'mint.nn.functional.logsigmoid': UnaryOpInfo(
+        name='mint.nn.functional.logsigmoid',
+        op=mint.nn.functional.logsigmoid,
+        ref=torch.nn.functional.logsigmoid,
+        dtypes_ascend=(ms.float16, ms.float32),
+        dtypes_ascend910b=(ms.bfloat16, ms.float16, ms.float32),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'mint.nn.functional.mse_loss': OpInfo(
+        name='mint.nn.functional.mse_loss',
+        op=mint.nn.functional.mse_loss,
+        ref=torch.nn.functional.mse_loss,
+        dtypes_ascend=(ms.float16, ms.float32),
+        # bfloat16 is not supported in torch cpu
+        dtypes_ascend910b=(ms.float16, ms.float32),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        op_basic_reference_inputs_func=sample_inputs_loss,
+        op_extra_reference_inputs_func=None,
+        op_dynamic_inputs_func=None,
+    ),
+    'mint.nn.functional.softmax': OpInfo(
+        name='mint.nn.functional.softmax',
+        op=mint.nn.functional.softmax,
+        ref=torch.nn.functional.softmax,
+        # float64 has precision issue
+        dtypes_ascend=(ms.float16, ms.float32),
+        # float64 has precision issue
+        dtypes_ascend910b=(ms.bfloat16, ms.float16, ms.float32),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        op_basic_reference_inputs_func=sample_inputs_softmax_variant,
+        op_extra_reference_inputs_func=None,
+        op_dynamic_inputs_func=None,
+    ),
+    'mint.nn.Identity': UnaryOpInfo(
+        name='mint.nn.Identity',
+        op=nn_identity_ms,
+        ref=nn_identity_torch,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if d != ms.bfloat16),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'mint.nn.LogSigmoid': UnaryOpInfo(
+        name='mint.nn.LogSigmoid',
+        op=nn_logsigmoid_ms,
+        ref=nn_logsigmoid_torch,
+        dtypes_ascend=(ms.float16, ms.float32),
+        dtypes_ascend910b=(ms.bfloat16, ms.float16, ms.float32),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'mint.nn.PReLU': UnaryOpInfo(
+        name='mint.nn.PReLU',
+        op=nn_prelu_ms,
+        ref=nn_prelu_torch,
+        dtypes_ascend=(ms.float16, ms.float32),
+        dtypes_ascend910b=(ms.bfloat16, ms.float16, ms.float32),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        op_basic_reference_inputs_func=basic_sample_inputs_prelu_func,
+    ),
+    'mint.nn.functional.relu': UnaryOpInfo(
+        name='mint.nn.functional.relu',
+        op=mint.nn.functional.relu,
+        ref=torch.nn.functional.relu,
+        dtypes_ascend=(ms.float16, ms.float32, ms.int8, ms.int32, ms.int64, ms.uint8),
+        dtypes_ascend910b=(ms.bfloat16, ms.float16, ms.float32, ms.int8, ms.int32, ms.int64, ms.uint8),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'mint.nn.ReLU': UnaryOpInfo(
+        name='mint.nn.ReLU',
+        op=nn_relu_ms,
+        ref=nn_relu_torch,
+        dtypes_ascend=(ms.float16, ms.float32, ms.int8, ms.int32, ms.int64, ms.uint8),
+        dtypes_ascend910b=(ms.bfloat16, ms.float16, ms.float32, ms.int8, ms.int32, ms.int64, ms.uint8),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'mint.nn.functional.relu6': UnaryOpInfo(
+        name='mint.nn.functional.relu6',
+        op=mint.nn.functional.relu6,
+        ref=torch.nn.functional.relu6,
+        dtypes_ascend=(ms.float16, ms.float32, ms.int8, ms.int16, ms.int32, ms.int64, ms.uint8),
+        dtypes_ascend910b=(ms.bfloat16, ms.float16, ms.float32, ms.int8, ms.int16, ms.int32, ms.int64, ms.uint8),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'mint.nn.ReLU6': UnaryOpInfo(
+        name='mint.nn.ReLU6',
+        op=nn_relu6_ms,
+        ref=nn_relu6_torch,
+        dtypes_ascend=(ms.float16, ms.float32, ms.int8, ms.int16, ms.int32, ms.int64, ms.uint8),
+        dtypes_ascend910b=(ms.bfloat16, ms.float16, ms.float32, ms.int8, ms.int16, ms.int32, ms.int64, ms.uint8),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
     ),
     'mint.sub': BinaryOpInfo(
         name='mint.sub',
@@ -1068,6 +3060,209 @@ op_db: Dict[str, OpInfo] = {
         supports_left_python_scalar=False,
         supports_right_python_scalar=True,
         supports_both_python_scalar=False,
+    ),
+    'mint.maximum': BinaryOpInfo(
+        name='mint.maximum',
+        op=mint.maximum,
+        op_func_without_kwargs=maximum_func_grad,
+        ref=torch.maximum,
+        tensor_variant=lambda op_input, *op_args, **op_kwargs: op_input.equal(op_args[0]),
+        #On Ascend 910A and 910B, float64 is not supported due to backward compatibility, so we need to exclude it.
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if not d.is_complex and d != ms.bfloat16 and d != ms.float64),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch if not d.is_complex and d != ms.float64),
+        dtypes_cpu=tuple(),
+        dtypes_gpu=tuple(),
+        op_dynamic_inputs_func=None,
+        op_error_inputs_func=None,
+        supports_left_python_scalar=False,
+        supports_right_python_scalar=False,
+        supports_both_python_scalar=False,
+    ),
+    'mint.minimum': BinaryOpInfo(
+        name='mint.minimum',
+        op=mint.minimum,
+        op_func_without_kwargs=minimum_func_grad,
+        ref=torch.minimum,
+        tensor_variant=lambda op_input, *op_args, **op_kwargs: op_input.minimum(op_args[0]),
+        #On Ascend 910A and 910B, float64 is not supported due to backward compatibility, so we need to exclude it.
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if not d.is_complex and d != ms.bfloat16 and d != ms.float64),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch if not d.is_complex and d != ms.float64),
+        dtypes_cpu=tuple(),
+        dtypes_gpu=tuple(),
+        op_dynamic_inputs_func=None,
+        op_error_inputs_func=None,
+        supports_left_python_scalar=False,
+        supports_right_python_scalar=False,
+        supports_both_python_scalar=False,
+    ),
+    'mint.div': BinaryOpInfo(
+        name='mint.div',
+        op=mint.div,
+        op_func_without_kwargs=div_func_grad,
+        ref=torch.div,
+        tensor_variant=lambda op_input, *op_args, **op_kwargs: op_input.div(op_args[0]),
+        # Skip FP16 fwd/bwd on Ascend 910A/910B due to out-of-tolerance numerics vs PyTorch-CPU.
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if not d.is_complex and d != ms.bfloat16 and d != ms.float16),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch if not d.is_complex and d != ms.float16),
+        dtypes_cpu=tuple(),
+        dtypes_gpu=tuple(),
+        op_dynamic_inputs_func=None,
+        op_error_inputs_func=None,
+        supports_left_python_scalar=True,
+        supports_right_python_scalar=True,
+        supports_both_python_scalar=False,
+    ),
+    'mint.mul': BinaryOpInfo(
+        name='mint.mul',
+        op=mint.mul,
+        op_func_without_kwargs=mul_func_grad,
+        ref=torch.mul,
+        tensor_variant=lambda op_input, *op_args, **op_kwargs: op_input.mul(op_args[0]),
+        # Skip FP16 fwd/bwd on Ascend 910A/910B due to out-of-tolerance numerics vs PyTorch-CPU.
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if not d.is_complex and d != ms.bfloat16 and d != ms.float16),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch if not d.is_complex and d != ms.float16),
+        dtypes_cpu=tuple(),
+        dtypes_gpu=tuple(),
+        op_dynamic_inputs_func=None,
+        op_error_inputs_func=None,
+        supports_left_python_scalar=True,
+        supports_right_python_scalar=True,
+        supports_both_python_scalar=False,
+        disable_large_value_tensor_inputs=True,
+    ),
+    'mint.repeat_interleave': OpInfo(
+        name='mint.repeat_interleave',
+        op=mint.repeat_interleave,
+        op_func_without_kwargs=repeat_interleave_func_grad,
+        ref=torch.repeat_interleave,
+        dtypes_ascend=tuple(),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch if not d.is_complex and d != ms.float64),
+        dtypes_cpu=tuple(),
+        dtypes_gpu=tuple(),
+        op_basic_reference_inputs_func=basic_sample_inputs_mint_repeat_interleave,
+        op_dynamic_inputs_func=None,
+        op_error_inputs_func=None,
+    ),
+    'mint.arange': OpInfo(
+        name='mint.arange',
+        op=mint.arange,
+        ref=torch.arange,
+        dtypes_ascend=tuple([ms.float32, ms.int32]),
+        dtypes_ascend910b=tuple([ms.float32, ms.int32]),
+        dtypes_cpu=tuple(),
+        dtypes_gpu=tuple(),
+        op_basic_reference_inputs_func=basic_sample_inputs_mint_arange,
+        op_dynamic_inputs_func=None,
+        op_error_inputs_func=None,
+        is_differentiable=False,
+    ),
+    'Tensor.repeat_interleave': OpInfo(
+        name='Tensor.repeat_interleave',
+        op=tensor_repeat_interleave_ms,
+        op_func_without_kwargs=tensor_repeat_interleave_func_grad,
+        ref=tensor_repeat_interleave_torch,
+        dtypes_ascend=tuple(),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch if not d.is_complex and d != ms.float64),
+        dtypes_cpu=tuple(),
+        dtypes_gpu=tuple(),
+        op_basic_reference_inputs_func=basic_sample_inputs_mint_repeat_interleave,
+        op_dynamic_inputs_func=None,
+        op_error_inputs_func=None,
+    ),
+    'Tensor.repeat': OpInfo(
+        name='Tensor.repeat',
+        op=tensor_repeat_ms,
+        ref=tensor_repeat_torch,
+        # Repeat is shape-only; allow wide dtype sets. Exclude bf16 on generic Ascend for compatibility.
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if d != ms.bfloat16),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch),
+        dtypes_cpu=tuple(),
+        dtypes_gpu=tuple(),
+        op_basic_reference_inputs_func=basic_sample_inputs_tensor_repeat,
+        op_dynamic_inputs_func=None,
+        op_error_inputs_func=None,
+    ),
+    'Tensor.maximum': BinaryOpInfo(
+        name='Tensor.maximum',
+        op=tensor_maximum_ms,
+        ref=tensor_maximum_torch,
+        tensor_variant=lambda op_input, *op_args, **op_kwargs: op_input.maximum(op_args[0]),
+        #On Ascend 910A and 910B, float64 is not supported due to backward compatibility, so we need to exclude it.
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if not d.is_complex and d != ms.bfloat16 and d != ms.float64),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch if not d.is_complex and d != ms.float64),
+        dtypes_cpu=tuple(),
+        dtypes_gpu=tuple(),
+        op_dynamic_inputs_func=None,
+        op_error_inputs_func=None,
+        supports_left_python_scalar=False,
+        supports_right_python_scalar=False,
+        supports_both_python_scalar=False,
+    ),
+    'Tensor.minimum': BinaryOpInfo(
+        name='Tensor.minimum',
+        op=tensor_minimum_ms,
+        ref=tensor_minimum_torch,
+        tensor_variant=lambda op_input, *op_args, **op_kwargs: op_input.minimum(op_args[0]),
+        #On Ascend 910A and 910B, float64 is not supported due to backward compatibility, so we need to exclude it.
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if not d.is_complex and d != ms.bfloat16 and d != ms.float64),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch if not d.is_complex and d != ms.float64),
+        dtypes_cpu=tuple(),
+        dtypes_gpu=tuple(),
+        op_dynamic_inputs_func=None,
+        op_error_inputs_func=None,
+        supports_left_python_scalar=False,
+        supports_right_python_scalar=False,
+        supports_both_python_scalar=False,
+    ),
+    'Tensor.mul': BinaryOpInfo(
+        name='Tensor.mul',
+        op=tensor_mul_ms,
+        ref=tensor_mul_torch,
+        tensor_variant=lambda op_input, *op_args, **op_kwargs: op_input.mul(op_args[0]),
+        # Skip FP16 fwd/bwd on Ascend 910A/910B due to out-of-tolerance numerics vs PyTorch-CPU.
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if not d.is_complex and d != ms.bfloat16 and d != ms.float16),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch if not d.is_complex and d != ms.float16),
+        dtypes_cpu=tuple(),
+        dtypes_gpu=tuple(),
+        op_dynamic_inputs_func=None,
+        op_error_inputs_func=None,
+        supports_left_python_scalar=False,
+        supports_right_python_scalar=True,
+        supports_both_python_scalar=False,
+        disable_large_value_tensor_inputs=True,
+    ),
+    'mint.floor_divide': BinaryOpInfo(
+        name='mint.floor_divide',
+        op=mint.floor_divide,
+        op_func_without_kwargs=floor_divide_ext_func_grad_without_kwargs,
+        ref=torch.floor_divide,
+        is_differentiable=False,
+        tensor_variant=lambda op_input, *op_args, **op_kwargs: op_input.add(op_args[0]),
+        # torch donen't support bool
+        # ms.float16: Precision assertion failed.
+        # ms.uint8: Error message EH9999.
+        dtypes_ascend=tuple((ms.int8, ms.int16, ms.int32, ms.int64, ms.float32, ms.float64,)),
+        dtypes_ascend910b=tuple((ms.int8, ms.int16, ms.int32, ms.int64, ms.float32, ms.float64,)),
+        domain=((None, None), (1, None)),
+        disable_small_value_tensor_inputs=True,
+        disable_large_value_tensor_inputs=True,
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'mint.pow': BinaryOpInfo(
+        name='mint.pow',
+        op=mint.pow,
+        op_func_without_kwargs=pow_ext_func_grad_without_kwargs,
+        ref=torch.pow,
+        tensor_variant=lambda op_input, *op_args, **op_kwargs: op_input.add(op_args[0]),
+        dtypes_ascend=tuple((ms.int8, ms.int16, ms.int32, ms.int64, ms.float32, ms.float64,)),
+        dtypes_ascend910b=tuple((ms.int8, ms.int16, ms.int32, ms.int64, ms.float32, ms.float64, ms.bfloat16)),
+        op_basic_reference_inputs_func=basic_sample_inputs_mint_pow,
+        op_extra_reference_inputs_func=extra_sample_inputs_mint_pow,
+        op_dynamic_inputs_func=None,
+        domain=((1e-4, None), (1e-4, None)),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
     ),
     'mint.tanh': UnaryOpInfo(
         name='mint.tanh',
@@ -1517,6 +3712,295 @@ op_db: Dict[str, OpInfo] = {
         supports_right_python_scalar=True,
         supports_both_python_scalar=False,
     ),
+    'mint.floor': UnaryOpInfo(
+        name='mint.floor',
+        op=mint.floor,
+        ref=torch.floor,
+        dtypes_ascend=tuple(
+            d for d in dtypes_as_torch if not d.is_complex and d not in [ms.bool_, ms.bfloat16]
+        ),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch if not d.is_complex and d != ms.bool_),
+        disable_large_value_tensor_inputs=True,
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'mint.ceil': UnaryOpInfo(
+        name='mint.ceil',
+        op=mint.ceil,
+        ref=torch.ceil,
+        dtypes_ascend=(ms.float16, ms.float32, ms.float64),
+        dtypes_ascend910b=(ms.bfloat16, ms.float16, ms.float32, ms.float64),
+        disable_large_value_tensor_inputs=True,
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'mint.exp': UnaryOpInfo(
+        name='mint.exp',
+        op=mint.exp,
+        ref=torch.exp,
+        dtypes_ascend=(
+            ms.float16, ms.float32, ms.float64, ms.complex64, ms.complex128, ms.int64, ms.bool_
+        ),
+        dtypes_ascend910b=(
+            ms.bfloat16, ms.float16, ms.float32, ms.float64, ms.complex64, ms.complex128, ms.int64, ms.bool_
+        ),
+        disable_small_value_tensor_inputs=True,
+        disable_large_value_tensor_inputs=True,
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'mint.log': UnaryOpInfo(
+        name='mint.log',
+        op=mint.log,
+        ref=torch.log,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if d != ms.bfloat16),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch),
+        domain=(1e-5, None),
+        disable_small_value_tensor_inputs=True,
+        disable_large_value_tensor_inputs=True,
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'mint.neg': UnaryOpInfo(
+        name='mint.neg',
+        op=mint.neg,
+        ref=torch.neg,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if (d not in [ms.int16, ms.uint8, ms.bool_, ms.bfloat16])),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch if (d not in [ms.int16, ms.uint8, ms.bool_])),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'mint.sigmoid': UnaryOpInfo(
+        name='mint.sigmoid',
+        op=mint.sigmoid,
+        ref=torch.sigmoid,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if d != ms.bfloat16),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch),
+        disable_small_value_tensor_inputs=True,
+        disable_large_value_tensor_inputs=True,
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'mint.sqrt': UnaryOpInfo(
+        name='mint.sqrt',
+        op=mint.sqrt,
+        ref=torch.sqrt,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if d != ms.bfloat16),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch),
+        domain=(0, None),
+        disable_small_value_tensor_inputs=True,
+        disable_large_value_tensor_inputs=True,
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'mint.abs': UnaryOpInfo(
+        name='mint.abs',
+        op=mint.abs,
+        ref=torch.abs,
+        # torch donen't support bool
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if (not d.is_complex and d not in [ms.bool_, ms.bfloat16])),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch if (not d.is_complex and d != ms.bool_)),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'Tensor.floor': UnaryOpInfo(
+        name='Tensor.floor',
+        op=tensor_floor_ms,
+        ref=tensor_floor_torch,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if not d.is_complex and d not in [ms.bool_, ms.bfloat16]),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch if not d.is_complex and d != ms.bool_),
+        disable_large_value_tensor_inputs=True,
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'Tensor.ceil': UnaryOpInfo(
+        name='Tensor.ceil',
+        op=tensor_ceil_ms,
+        ref=tensor_ceil_torch,
+        dtypes_ascend=(ms.float16, ms.float32, ms.float64),
+        dtypes_ascend910b=(ms.bfloat16, ms.float16, ms.float32, ms.float64),
+        disable_large_value_tensor_inputs=True,
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'Tensor.exp': UnaryOpInfo(
+        name='Tensor.exp',
+        op=tensor_exp_ms,
+        ref=tensor_exp_torch,
+        dtypes_ascend=(ms.float16, ms.float32, ms.float64, ms.complex64, ms.complex128, ms.int64, ms.bool_),
+        dtypes_ascend910b=(
+            ms.bfloat16, ms.float16, ms.float32, ms.float64, ms.complex64, ms.complex128, ms.int64, ms.bool_
+        ),
+        disable_small_value_tensor_inputs=True,
+        disable_large_value_tensor_inputs=True,
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'Tensor.log': UnaryOpInfo(
+        name='Tensor.log',
+        op=tensor_log_ms,
+        ref=tensor_log_torch,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if d != ms.bfloat16),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch),
+        domain=(1e-5, None),
+        disable_small_value_tensor_inputs=True,
+        disable_large_value_tensor_inputs=True,
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'Tensor.neg': UnaryOpInfo(
+        name='Tensor.neg',
+        op=tensor_neg_ms,
+        ref=tensor_neg_torch,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if (d not in [ms.int16, ms.uint8, ms.bool_, ms.bfloat16])),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch if (d not in [ms.int16, ms.uint8, ms.bool_])),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'Tensor.sigmoid': UnaryOpInfo(
+        name='Tensor.sigmoid',
+        op=tensor_sigmoid_ms,
+        ref=tensor_sigmoid_torch,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if d != ms.bfloat16),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch),
+        disable_small_value_tensor_inputs=True,
+        disable_large_value_tensor_inputs=True,
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'Tensor.sqrt': UnaryOpInfo(
+        name='Tensor.sqrt',
+        op=tensor_sqrt_ms,
+        ref=tensor_sqrt_torch,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if d != ms.bfloat16),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch),
+        domain=(0, None),
+        disable_small_value_tensor_inputs=True,
+        disable_large_value_tensor_inputs=True,
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'Tensor.abs': UnaryOpInfo(
+        name='Tensor.abs',
+        op=tensor_abs_ms,
+        ref=tensor_abs_torch,
+        # torch donen't support bool_
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if (not d.is_complex and d not in [ms.bool_, ms.bfloat16])),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch if (not d.is_complex and d != ms.bool_)),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'Tensor.square': UnaryOpInfo(
+        name='Tensor.square',
+        op=tensor_square_ms,
+        ref=tensor_square_torch,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if d != ms.bfloat16),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch),
+        disable_large_value_tensor_inputs=True,
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'Tensor.select': OpInfo(
+        name='Tensor.select',
+        op=tensor_select_ms,
+        ref=tensor_select_torch,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if d != ms.bfloat16),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch),
+        op_basic_reference_inputs_func=basic_sample_inputs_mint_select,
+        op_extra_reference_inputs_func=extra_sample_inputs_mint_select,
+        op_dynamic_inputs_func=dynamic_sample_inputs_mint_select,
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'Tensor.floor_divide': BinaryOpInfo(
+        name='Tensor.floor_divide',
+        op=tensor_floor_divide_ms,
+        op_func_without_kwargs=tensor_floor_divide_ms,
+        ref=tensor_floor_divide_torch,
+        is_differentiable=False,
+        tensor_variant=lambda op_input, *op_args, **op_kwargs: op_input.add(op_args[0]),
+        # torch donen't support bool
+        # ms.float16: Precision assertion failed.
+        # ms.uint8: Error message EH9999.
+        dtypes_ascend=tuple((ms.int8, ms.int16, ms.int32, ms.int64, ms.float32, ms.float64,)),
+        dtypes_ascend910b=tuple((ms.int8, ms.int16, ms.int32, ms.int64, ms.float32, ms.float64,)),
+        domain=((None, None), (1, None)),
+        supports_left_python_scalar=False,
+        supports_right_python_scalar=False,
+        supports_both_python_scalar=False,
+        disable_small_value_tensor_inputs=True,
+        disable_large_value_tensor_inputs=True,
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'mint.ones_like': UnaryOpInfo(
+        name='mint.ones_like',
+        op=mint.ones_like,
+        ref=torch.ones_like,
+        is_differentiable=False,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if (not d.is_complex and d != ms.bfloat16)),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch if not d.is_complex),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'mint.zeros_like': UnaryOpInfo(
+        name='mint.zeros_like',
+        op=mint.zeros_like,
+        ref=torch.zeros_like,
+        is_differentiable=False,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if d not in [ms.uint32, ms.uint64, ms.bfloat16]),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch if d not in [ms.uint32, ms.uint64]),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'mint.select': OpInfo(
+        name='mint.select',
+        op=mint.select,
+        ref=torch.select,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if d != ms.bfloat16),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch),
+        op_basic_reference_inputs_func=basic_sample_inputs_mint_select,
+        op_extra_reference_inputs_func=extra_sample_inputs_mint_select,
+        op_dynamic_inputs_func=dynamic_sample_inputs_mint_select,
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'mint.flatten': OpInfo(
+        name='mint.flatten',
+        op=mint.flatten,
+        ref=torch.flatten,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if d != ms.bfloat16),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch),
+        op_basic_reference_inputs_func=basic_sample_inputs_mint_flatten,
+        op_extra_reference_inputs_func=extra_sample_inputs_mint_flatten,
+        op_dynamic_inputs_func=None,
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'mint.reshape': OpInfo(
+        name='mint.reshape',
+        op=mint.reshape,
+        ref=torch.reshape,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if d != ms.bfloat16),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch),
+        op_basic_reference_inputs_func=basic_sample_inputs_mint_reshape,
+        op_extra_reference_inputs_func=extra_sample_inputs_mint_reshape,
+        op_dynamic_inputs_func=None,
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
+    'mint.nn.functional.one_hot': OpInfo(
+        name='mint.nn.functional.one_hot',
+        op=mint.nn.functional.one_hot,
+        ref=torch.nn.functional.one_hot,
+        dtypes_ascend=tuple((ms.int64,)),
+        dtypes_ascend910b=tuple((ms.int64,)),
+        op_basic_reference_inputs_func=basic_sample_inputs_mint_one_hot,
+        op_extra_reference_inputs_func=extra_sample_inputs_mint_one_hot,
+        op_dynamic_inputs_func=None,
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+    ),
 }
 
 all_op_db = list(op_db.keys())
@@ -1531,6 +4015,10 @@ binary_op_db = [
     'mint.less_equal',
     'mint.less',
     'mint.ne',
+    'mint.maximum',
+    'mint.minimum',
+    'mint.div',
+    'mint.mul',
     'Tensor.eq',
     'Tensor.greater_equal',
     'Tensor.greater',
@@ -1540,12 +4028,62 @@ binary_op_db = [
     'Tensor.gt',
     'Tensor.le',
     'Tensor.lt',
+    'Tensor.maximum',
+    'Tensor.minimum',
+    'Tensor.mul',
+    'mint.floor_divide',
+    'Tensor.floor_divide',
+    'mint.pow',
 ]
 
 unary_op_db = [
+    'Tensor.astype',
+    'Tensor.byte',
+    'Tensor.clone',
+    'Tensor.contiguous',
+    'Tensor.is_contiguous',
+    'Tensor.numpy',
+    'Tensor.to',
+    'mint.clone',
+    'mint.empty',
+    'mint.empty_like',
+    'mint.nn.functional.gelu',
+    'mint.nn.GELU',
+    'mint.nn.functional.glu',
+    'mint.nn.GLU',
+    'mint.nn.functional.hardsigmoid',
+    'mint.nn.functional.hardswish',
+    'mint.nn.functional.leaky_relu',
+    'mint.nn.functional.logsigmoid',
+    'mint.nn.Identity',
+    'mint.nn.LogSigmoid',
+    'mint.nn.PReLU',
+    'mint.nn.functional.relu',
+    'mint.nn.ReLU',
+    'mint.nn.functional.relu6',
+    'mint.nn.ReLU6',
     'mint.tanh',
     'Tensor.tanh',
     'mint.nn.Tanh',
+    'mint.floor',
+    'mint.ceil',
+    'mint.exp',
+    'mint.log',
+    'mint.neg',
+    'mint.sigmoid',
+    'mint.sqrt',
+    'mint.abs',
+    'Tensor.floor',
+    'Tensor.ceil',
+    'Tensor.exp',
+    'Tensor.log',
+    'Tensor.neg',
+    'Tensor.sigmoid',
+    'Tensor.sqrt',
+    'Tensor.abs',
+    'Tensor.square',
+    'mint.ones_like',
+    'mint.zeros_like',
 ]
 
 other_op_db = [
@@ -1558,6 +4096,28 @@ other_op_db = [
     'mint.nn.functional.interpolate(mode="nearest")-1d',
     'mint.nn.functional.interpolate(mode="nearest")-2d',
     'mint.nn.functional.interpolate(mode="nearest")-3d',
+    'mint.repeat_interleave',
+    'Tensor.repeat_interleave',
+    'Tensor.repeat',
+    'mint.arange',
+    'mint.select',
+    'Tensor.select',
+    'mint.nn.functional.one_hot',
+    'mint.flatten',
+    'mint.reshape',
+    'Tensor.matmul',
+    'mint.broadcast_to',
+    'mint.matmul',
+    'mint.nn.BatchNorm1d',
+    'mint.nn.BatchNorm2d',
+    'mint.nn.BatchNorm3d',
+    'mint.nn.functional.batch_norm',
+    'mint.nn.functional.binary_cross_entropy',
+    'mint.nn.functional.binary_cross_entropy_with_logits',
+    'mint.nn.functional.l1_loss',
+    'mint.nn.functional.log_softmax',
+    'mint.nn.functional.mse_loss',
+    'mint.nn.functional.softmax',
 ]
 
 reduction_op_db = [
