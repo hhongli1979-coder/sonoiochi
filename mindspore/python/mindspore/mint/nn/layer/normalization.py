@@ -486,14 +486,12 @@ class SyncBatchNorm(_BatchNorm):
         dtype (:class:`mindspore.dtype`, optional): Dtype of Parameters. Default: ``None`` .
 
     Inputs:
-        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, +)`.
+        - **x** (Tensor) - Tensor of shape :math:`(N, C, +)`.
 
     Outputs:
-        Tensor, the normalized, scaled, offset tensor, of shape :math:`(N, C_{out}, +)`.
+        Tensor, the normalized, scaled, offset tensor, of shape :math:`(N, C, +)`.
 
     Raises:
-        TypeError: If `num_features` is not an int.
-        TypeError: If `eps` is not a float.
         ValueError: If `num_features` is less than 1.
         ValueError: If `momentum` is not in range [0, 1].
         ValueError: If rank_id in `process_group` is not in range [0, rank_size).
@@ -519,7 +517,6 @@ class SyncBatchNorm(_BatchNorm):
         >>> import mindspore
         >>> import mindspore.context as context
         >>> from mindspore.mint.nn.layer import SyncBatchNorm
-        >>> from mindspore import Tensor
         >>> from mindspore.communication import init, create_group, get_local_rank
         >>> init()
         >>> context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
@@ -528,7 +525,7 @@ class SyncBatchNorm(_BatchNorm):
         >>> create_group(group, rank_ids)
         >>> sync_batch_norm = SyncBatchNorm(num_features=2, process_group=group, dtype=mindspore.float32)
         >>> sync_batch_norm.set_train(False)
-        >>> input_x = Tensor(np.linspace(0, 5, 2*2*2*2), mindspore.float32).reshape(2, 2, 2, 2)
+        >>> input_x = mindsporeTensor(np.linspace(0, 5, 2*2*2*2), mindspore.float32).reshape(2, 2, 2, 2)
         >>> output_data = sync_batch_norm(input_x)
         >>> # Then, executing the command such as the following:
         >>> # msrun --worker_num=2 --local_worker_num=2 --master_port=8975 --log_dir=msrun_log --join=True
