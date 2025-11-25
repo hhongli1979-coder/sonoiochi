@@ -745,8 +745,9 @@ class COMMON_EXPORT Emitter {
     return Emit("RemainderTensorScalar", {input, other});
   }
   virtual NodePtr FmodScalar(const NodePtr &input, const NodePtr &other) { return Emit("FmodScalar", {input, other}); }
-  virtual NodePtr Randn(const NodePtr &shape, const NodePtr &seed, const NodePtr &offset, const NodePtr &dtype) {
-    return Emit("Randn", {shape, seed, offset, dtype});
+  virtual NodePtr Randn(const NodePtr &shape, const NodePtr &seed, const NodePtr &offset, const NodePtr &dtype,
+                        const NodePtr &device) {
+    return Emit("Randn", {shape, seed, offset, dtype, device});
   }
   virtual NodePtr BitwiseXorScalar(const NodePtr &input, const NodePtr &other) {
     return Emit("BitwiseXorScalar", {input, other});
