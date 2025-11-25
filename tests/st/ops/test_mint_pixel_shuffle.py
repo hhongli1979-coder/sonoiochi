@@ -93,8 +93,31 @@ def test_pixel_shuffle_static(mode):
     expect_backward = np.ones(input_tensor.shape).astype(np.float32)
 
     loss = 1e-5
-    assert np.allclose(forward_out.asnumpy(), expect_forward, loss, loss)
     assert np.allclose(backward_out.asnumpy(), expect_backward, loss, loss)
+    assert np.allclose(forward_out.asnumpy(), expect_forward, loss, loss)
+
+
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_pixel_shuffle_static():
+    """
+    Feature: PixelShuffle
+    Description: test mint.nn.functional.pixel_shuffle
+    Expectation: expect correct result.
+    """
+    set_mode("PYBOOST")
+    input_tensor, upscale_factor = generate_inputs((2, 3, 4, 9, 3, 3), 3)
+    forward_out = pixel_shuffle_forward_func(input_tensor, upscale_factor)
+    backward_out = pixel_shuffle_backward_func(input_tensor, upscale_factor)
+
+    expect_forward = gloden_forward(input_tensor, upscale_factor)
+    expect_backward = np.ones(input_tensor.shape).astype(np.float32)
+
+    loss = 1e-5
+    assert np.allclose(backward_out.asnumpy(), expect_backward, loss, loss)
+    assert np.allclose(forward_out.asnumpy(), expect_forward, loss, loss)
 
 
 @arg_mark(
