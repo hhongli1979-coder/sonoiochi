@@ -11,7 +11,7 @@ PYNATIVE_EXPORT PyObject* ${func_name}_OP(const PrimitivePtr &prim, const std::v
   bool requires_grad = pynative::GradState::Get().RequiresGrad();
 
   DispatchOp(
-    std::make_shared<ViewPyboostPromiseTask>(
+    std::make_unique<ViewPyboostPromiseTask>(
       [${op_args}, promises, requires_grad, device_target]() {
 
         // stub tensor to tensor.

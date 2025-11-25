@@ -69,7 +69,7 @@ void CommonCommRunTask(const std::function<void(void)> &run_func) {
     run_func();
   } else {
     runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(
-      std::make_shared<runtime::PassthroughNoWaitDeviceTask>(run_func));
+      std::make_unique<runtime::PassthroughNoWaitDeviceTask>(run_func));
   }
 }
 

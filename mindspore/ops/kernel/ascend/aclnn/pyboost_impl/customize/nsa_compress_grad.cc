@@ -41,18 +41,17 @@ std::vector<tensor::TensorPtr> NsaCompressGradAscendCustomize(
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), grad, input, weight);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, grad, input, weight, compress_block_size_value, compress_stride_value, actual_seq_len_pair, layout_string,
-     actual_seq_len_type_value]() {
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      PyBoostUtils::MallocOpInputs(device_context, grad, input, weight);
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      MS_LOG(DEBUG) << "Run aclnnNsaCompressGrad in pyboost";
-      LAUNCH_ACLNN(aclnnNsaCompressGrad, device_context, op->stream_id(), grad, input, weight, actual_seq_len_pair,
-                   compress_block_size_value, compress_stride_value, actual_seq_len_type_value, layout_string,
-                   outputs[0], outputs[1]);
-    }));
+  PyBoostUtils::DispatchRun([op, grad, input, weight, compress_block_size_value, compress_stride_value,
+                             actual_seq_len_pair, layout_string, actual_seq_len_type_value]() {
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    PyBoostUtils::MallocOpInputs(device_context, grad, input, weight);
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    MS_LOG(DEBUG) << "Run aclnnNsaCompressGrad in pyboost";
+    LAUNCH_ACLNN(aclnnNsaCompressGrad, device_context, op->stream_id(), grad, input, weight, actual_seq_len_pair,
+                 compress_block_size_value, compress_stride_value, actual_seq_len_type_value, layout_string, outputs[0],
+                 outputs[1]);
+  });
   return op->outputs();
 }
 }  // namespace pyboost

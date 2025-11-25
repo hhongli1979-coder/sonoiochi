@@ -82,18 +82,17 @@ tensor::TensorPtr NanToNumAscendCustomize(const std::shared_ptr<OpRunner> &op, c
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, new_nan, new_posinf, new_neginf]() {
-      MS_LOG(DEBUG) << "Run device task " << op->primitive()->name() << " end";
-      auto device_context = op->device_context();
+  PyBoostUtils::DispatchRun([op, input_tensor, new_nan, new_posinf, new_neginf]() {
+    MS_LOG(DEBUG) << "Run device task " << op->primitive()->name() << " end";
+    auto device_context = op->device_context();
 
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor);
-      PyBoostUtils::MallocOpOutputs(device_context, op->outputs());
-      LAUNCH_ACLNN(aclnnNanToNum, device_context, op->stream_id(), input_tensor, new_nan, new_posinf, new_neginf,
-                   op->output(0));
+    PyBoostUtils::MallocOpInputs(device_context, input_tensor);
+    PyBoostUtils::MallocOpOutputs(device_context, op->outputs());
+    LAUNCH_ACLNN(aclnnNanToNum, device_context, op->stream_id(), input_tensor, new_nan, new_posinf, new_neginf,
+                 op->output(0));
 
-      MS_LOG(DEBUG) << "Run device task " << op->primitive()->name() << " end";
-    }));
+    MS_LOG(DEBUG) << "Run device task " << op->primitive()->name() << " end";
+  });
 
   return op->output(0);
 }

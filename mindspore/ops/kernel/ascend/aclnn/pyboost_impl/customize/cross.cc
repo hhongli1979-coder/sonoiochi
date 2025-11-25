@@ -40,7 +40,7 @@ tensor::TensorPtr CrossAscendCustomize(const std::shared_ptr<OpRunner> &op, cons
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, other_tensor, dim_imm]() {
+  PyBoostUtils::DispatchRun([op, input_tensor, other_tensor, dim_imm]() {
     MS_LOG(DEBUG) << "Run device task " << op->primitive()->name() << " end";
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostDeviceTask,
                                        op->primitive()->name(), false);
@@ -53,7 +53,7 @@ tensor::TensorPtr CrossAscendCustomize(const std::shared_ptr<OpRunner> &op, cons
 
     LAUNCH_ACLNN(aclnnLinalgCross, device_context, op->stream_id(), input_tensor, other_tensor, dim_imm, outputs[0]);
     MS_LOG(DEBUG) << "Run device task " << op->primitive()->name() << " end";
-  }));
+  });
   return op->outputs()[0];
 }
 

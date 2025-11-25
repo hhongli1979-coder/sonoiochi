@@ -37,20 +37,19 @@ tensor::TensorPtr NormalFloatTensorAscendCustomize(const std::shared_ptr<OpRunne
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, mean_imm, std_tensor, seed_imm, offset_imm]() {
-      MS_LOG(DEBUG) << "Run device task NormalFloatTensor end";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, std_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+  PyBoostUtils::DispatchRun([op, mean_imm, std_tensor, seed_imm, offset_imm]() {
+    MS_LOG(DEBUG) << "Run device task NormalFloatTensor end";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, std_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
-      LAUNCH_ACLNN(aclnnNormalFloatTensor, device_context, op->stream_id(), mean_imm, std_tensor, seed_imm, offset_imm,
-                   outputs[0]);
-      MS_LOG(DEBUG) << "Run device task NormalFloatTensor end";
-    }));
+    LAUNCH_ACLNN(aclnnNormalFloatTensor, device_context, op->stream_id(), mean_imm, std_tensor, seed_imm, offset_imm,
+                 outputs[0]);
+    MS_LOG(DEBUG) << "Run device task NormalFloatTensor end";
+  });
   return op->output(0);
 }
 }  // namespace pyboost

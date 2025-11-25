@@ -31,7 +31,7 @@ tensor::TensorPtr TypeAsAscendCustomize(const std::shared_ptr<OpRunner> &op, con
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor]() {
+  PyBoostUtils::DispatchRun([op, input_tensor]() {
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
@@ -42,7 +42,7 @@ tensor::TensorPtr TypeAsAscendCustomize(const std::shared_ptr<OpRunner> &op, con
     PyBoostUtils::MallocOpOutputs(device_context, outputs);
     LAUNCH_ACLNN(aclnnInplaceCopy, device_context, op->stream_id(), outputs[0], input_tensor);
     MS_LOG(DEBUG) << "Launch type_as end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

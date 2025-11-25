@@ -112,7 +112,7 @@ int64_t StorageBase::NBytes() const {
 void StorageBase::InplaceCopy(const StorageBasePtr &src, bool non_blocking) {
   MS_EXCEPTION_IF_NULL(device_data_);
   MS_EXCEPTION_IF_NULL(src->device_data_);
-  pynative::DispatchOp(std::make_shared<StorageCopyTask>(
+  pynative::DispatchOp(std::make_unique<StorageCopyTask>(
     [dst_address = device_data_, src_address = src->device_data_, non_blocking = non_blocking]() {
       device::DeviceAddressPtr dst = CreateTempDeviceAddress(dst_address);
       device::DeviceAddressPtr src = CreateTempDeviceAddress(src_address);

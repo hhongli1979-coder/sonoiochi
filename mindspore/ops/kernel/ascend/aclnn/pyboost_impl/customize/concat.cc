@@ -99,7 +99,7 @@ tensor::TensorPtr ConcatAscendCustomize(const std::shared_ptr<OpRunner> &op, con
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, tensors_vector, axis_norm]() {
+  PyBoostUtils::DispatchRun([op, tensors_vector, axis_norm]() {
     MS_LOG(DEBUG) << "Run device task " << op->primitive()->name() << " start.";
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostDeviceTask,
                                        op->primitive()->name(), false);
@@ -114,7 +114,7 @@ tensor::TensorPtr ConcatAscendCustomize(const std::shared_ptr<OpRunner> &op, con
     // Launch aclnn kernel
     LAUNCH_ACLNN(aclnnCat, device_context, op->stream_id(), tensors_vector, axis_norm, outputs[0]);
     MS_LOG(DEBUG) << "Run device task " << op->primitive()->name() << " end.";
-  }));
+  });
   return op->outputs()[0];
 }
 

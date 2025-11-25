@@ -81,19 +81,18 @@ std::vector<tensor::TensorPtr> CustomExtAscendCustomize(const std::shared_ptr<Op
   }
 
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, tensors_tensor_list_vector, tensors_tensor_list]() {
-      auto primitive = op->primitive();
-      auto aclnn_name = GetValue<std::string>(primitive->GetAttr("reg_op_name"));
+  PyBoostUtils::DispatchRun([op, tensors_tensor_list_vector, tensors_tensor_list]() {
+    auto primitive = op->primitive();
+    auto aclnn_name = GetValue<std::string>(primitive->GetAttr("reg_op_name"));
 
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, tensors_tensor_list_vector);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      LaunchCustomAclnn(aclnn_name, op, tensors_tensor_list->value(), op->outputs());
-    }));
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, tensors_tensor_list_vector);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    LaunchCustomAclnn(aclnn_name, op, tensors_tensor_list->value(), op->outputs());
+  });
   return op->outputs();
 }
 
@@ -134,12 +133,11 @@ void CustomLaunchAclnnImpl(const std::string &aclnn_name, const ValuePtrList &in
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), outputs);
 
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, inputs, input_tensors, outputs, aclnn_name]() {
-      PyBoostUtils::MallocOpInputs(op->device_context(), input_tensors);
-      PyBoostUtils::MallocOpOutputs(op->device_context(), outputs);
-      LaunchCustomAclnn(aclnn_name, op, inputs, outputs);
-    }));
+  PyBoostUtils::DispatchRun([op, inputs, input_tensors, outputs, aclnn_name]() {
+    PyBoostUtils::MallocOpInputs(op->device_context(), input_tensors);
+    PyBoostUtils::MallocOpOutputs(op->device_context(), outputs);
+    LaunchCustomAclnn(aclnn_name, op, inputs, outputs);
+  });
 }
 }  // namespace mindspore::kernel::pyboost
 

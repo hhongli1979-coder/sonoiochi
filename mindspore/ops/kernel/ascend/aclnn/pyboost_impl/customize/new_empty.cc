@@ -82,12 +82,12 @@ tensor::TensorPtr NewEmptyAscendCustomize(const std::shared_ptr<OpRunner> &op, c
   op->set_outputs(outputs);
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, device_ctx]() {
+  PyBoostUtils::DispatchRun([op, device_ctx]() {
     const auto &outputs = op->outputs();
     // Malloc for output tensors
     PyBoostUtils::MallocOpOutputs(device_ctx, outputs);
     MS_LOG(DEBUG) << "Run device task NewEmpty end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

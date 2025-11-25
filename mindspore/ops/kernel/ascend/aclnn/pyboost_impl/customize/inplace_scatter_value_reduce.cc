@@ -44,18 +44,17 @@ tensor::TensorPtr InplaceScatterValueReduceAscendCustomize(const std::shared_ptr
   }
 
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, dim_imm, index_tensor, value, reduce_imm]() {
-      MS_LOG(DEBUG) << "Run device task InplaceScatterValueReduce start";
-      auto device_context = op->device_context();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor, index_tensor);
-      // Check Memory Partial Overlap
-      CheckMemory({input_tensor, index_tensor}, {input_tensor});
-      LAUNCH_ACLNN(aclnnInplaceScatterValue, device_context, op->stream_id(), input_tensor, dim_imm, index_tensor,
-                   value, reduce_imm);
-      MS_LOG(DEBUG) << "Run device task InplaceScatterValueReduce end";
-    }));
+  PyBoostUtils::DispatchRun([op, input_tensor, dim_imm, index_tensor, value, reduce_imm]() {
+    MS_LOG(DEBUG) << "Run device task InplaceScatterValueReduce start";
+    auto device_context = op->device_context();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, input_tensor, index_tensor);
+    // Check Memory Partial Overlap
+    CheckMemory({input_tensor, index_tensor}, {input_tensor});
+    LAUNCH_ACLNN(aclnnInplaceScatterValue, device_context, op->stream_id(), input_tensor, dim_imm, index_tensor, value,
+                 reduce_imm);
+    MS_LOG(DEBUG) << "Run device task InplaceScatterValueReduce end";
+  });
   return op->output(0);
 }
 }  // namespace pyboost

@@ -87,36 +87,35 @@ void SpeedFusionAttentionGradAscendCustomize(
                                 padding_mask, atten_mask, softmax_max, softmax_sum, softmax_in, attention_in);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, query, key, value, dy, head_num_value, input_layout_str, pse, dropout_mask, padding_mask, atten_mask,
-     softmax_max, softmax_sum, softmax_in, attention_in, scale_value, keep_prob_value, pre_tokens_value,
-     next_tokens_value, inner_precise_value, prefix_array, actual_seq_qlen_array, actual_seq_kvlen_array,
-     sparse_mode_value, pse_type_value, q_start_idx_array, kv_start_idx_array]() {
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, query, key, value, dy, pse, dropout_mask, padding_mask, atten_mask,
-                                   softmax_max, softmax_sum, softmax_in, attention_in);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
-      if (!actual_seq_qlen_array.empty() && !actual_seq_kvlen_array.empty()) {
-        LAUNCH_ACLNN(aclnnFlashAttentionUnpaddingScoreGradV2, device_context, op->stream_id(), query, key, value, dy,
-                     pse, dropout_mask, padding_mask, atten_mask, softmax_max, softmax_sum, softmax_in, attention_in,
-                     prefix_array, actual_seq_qlen_array, actual_seq_kvlen_array, q_start_idx_array, kv_start_idx_array,
-                     scale_value, keep_prob_value, pre_tokens_value, next_tokens_value, head_num_value,
-                     input_layout_str, inner_precise_value, sparse_mode_value, pse_type_value, outputs[kIndex0],
-                     outputs[kIndex1], outputs[kIndex2], outputs[kIndex3]);
-      } else {
-        LAUNCH_ACLNN(aclnnFlashAttentionScoreGradV2, device_context, op->stream_id(), query, key, value, dy, pse,
-                     dropout_mask, padding_mask, atten_mask, softmax_max, softmax_sum, softmax_in, attention_in,
-                     prefix_array, q_start_idx_array, kv_start_idx_array, scale_value, keep_prob_value,
-                     pre_tokens_value, next_tokens_value, head_num_value, input_layout_str, inner_precise_value,
-                     sparse_mode_value, pse_type_value, outputs[kIndex0], outputs[kIndex1], outputs[kIndex2],
-                     outputs[kIndex3]);
-      }
-      MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";
-    }));
+  PyBoostUtils::DispatchRun([op, query, key, value, dy, head_num_value, input_layout_str, pse, dropout_mask,
+                             padding_mask, atten_mask, softmax_max, softmax_sum, softmax_in, attention_in, scale_value,
+                             keep_prob_value, pre_tokens_value, next_tokens_value, inner_precise_value, prefix_array,
+                             actual_seq_qlen_array, actual_seq_kvlen_array, sparse_mode_value, pse_type_value,
+                             q_start_idx_array, kv_start_idx_array]() {
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, query, key, value, dy, pse, dropout_mask, padding_mask, atten_mask,
+                                 softmax_max, softmax_sum, softmax_in, attention_in);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
+    if (!actual_seq_qlen_array.empty() && !actual_seq_kvlen_array.empty()) {
+      LAUNCH_ACLNN(aclnnFlashAttentionUnpaddingScoreGradV2, device_context, op->stream_id(), query, key, value, dy, pse,
+                   dropout_mask, padding_mask, atten_mask, softmax_max, softmax_sum, softmax_in, attention_in,
+                   prefix_array, actual_seq_qlen_array, actual_seq_kvlen_array, q_start_idx_array, kv_start_idx_array,
+                   scale_value, keep_prob_value, pre_tokens_value, next_tokens_value, head_num_value, input_layout_str,
+                   inner_precise_value, sparse_mode_value, pse_type_value, outputs[kIndex0], outputs[kIndex1],
+                   outputs[kIndex2], outputs[kIndex3]);
+    } else {
+      LAUNCH_ACLNN(aclnnFlashAttentionScoreGradV2, device_context, op->stream_id(), query, key, value, dy, pse,
+                   dropout_mask, padding_mask, atten_mask, softmax_max, softmax_sum, softmax_in, attention_in,
+                   prefix_array, q_start_idx_array, kv_start_idx_array, scale_value, keep_prob_value, pre_tokens_value,
+                   next_tokens_value, head_num_value, input_layout_str, inner_precise_value, sparse_mode_value,
+                   pse_type_value, outputs[kIndex0], outputs[kIndex1], outputs[kIndex2], outputs[kIndex3]);
+    }
+    MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";
+  });
 }
 }  // namespace pyboost
 }  // namespace kernel

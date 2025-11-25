@@ -18,13 +18,11 @@ inline static ${return_type} ${op_name}_inner(${call_args_with_type}) {
 
   // Async
   PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>(
       [device_context, ${call_tensors}](){
         MS_LOG(DEBUG) << "View device task ${op_name} start";
         PyBoostUtils::MallocOpInputsForView(device_context, ${call_tensors});
         MS_LOG(DEBUG) << "View device task ${op_name} end";
       }
-    )
   );
 
   MS_LOG(DEBUG) << "View ${op_name} Call end";

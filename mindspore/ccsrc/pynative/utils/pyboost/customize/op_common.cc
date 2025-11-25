@@ -177,7 +177,7 @@ void CommonCommFunc(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_
     };
   }
 
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(launch_func));
+  PyBoostUtils::DispatchRun(std::move(launch_func));
 
   MS_LOG(DEBUG) << op->primitive()->name() << " call end";
 }

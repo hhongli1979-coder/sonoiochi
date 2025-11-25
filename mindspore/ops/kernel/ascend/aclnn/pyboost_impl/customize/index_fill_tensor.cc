@@ -69,26 +69,25 @@ tensor::TensorPtr IndexFillTensorAscendCustomize(const std::shared_ptr<OpRunner>
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, input, dim_imm, index_vector, value_scalar]() {
-      MS_LOG(DEBUG) << "Run device task "
-                    << " end";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, input);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      if (index_vector.empty() && input->DataSize() == 0) {
-        MS_LOG(DEBUG) << "aclnnIndexFillTensor throws 'CopyNpuToNpuOp' error when 'self' and 'index' are empty tensors,"
-                      << "because we allocated NPU memory for empty 'self' tensor. So we skip launching in this case.";
-      } else {
-        MS_LOG(DEBUG) << "Run IndexFillScalar device task start";
-        LAUNCH_ACLNN(aclnnIndexFillTensor, device_context, op->stream_id(), input, dim_imm, index_vector, value_scalar,
-                     outputs[0]);
-        MS_LOG(DEBUG) << "Run IndexFillScalardevice task end";
-      }
-    }));
+  PyBoostUtils::DispatchRun([op, input, dim_imm, index_vector, value_scalar]() {
+    MS_LOG(DEBUG) << "Run device task "
+                  << " end";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, input);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    if (index_vector.empty() && input->DataSize() == 0) {
+      MS_LOG(DEBUG) << "aclnnIndexFillTensor throws 'CopyNpuToNpuOp' error when 'self' and 'index' are empty tensors,"
+                    << "because we allocated NPU memory for empty 'self' tensor. So we skip launching in this case.";
+    } else {
+      MS_LOG(DEBUG) << "Run IndexFillScalar device task start";
+      LAUNCH_ACLNN(aclnnIndexFillTensor, device_context, op->stream_id(), input, dim_imm, index_vector, value_scalar,
+                   outputs[0]);
+      MS_LOG(DEBUG) << "Run IndexFillScalardevice task end";
+    }
+  });
   return op->output(0);
 }
 }  // namespace pyboost

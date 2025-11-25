@@ -31,7 +31,7 @@ tensor::TensorPtr InplaceSigmoidAscendCustomize(const std::shared_ptr<OpRunner> 
   op->set_outputs({input_tensor});
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor]() {
+  PyBoostUtils::DispatchRun([op, input_tensor]() {
     MS_LOG(DEBUG) << "Run device task InplaceSigmoid start";
     auto device_context = op->device_context();
     // Malloc for input tensors
@@ -39,7 +39,7 @@ tensor::TensorPtr InplaceSigmoidAscendCustomize(const std::shared_ptr<OpRunner> 
 
     LAUNCH_ACLNN(aclnnInplaceSigmoid, device_context, op->stream_id(), input_tensor);
     MS_LOG(DEBUG) << "Run device task InplaceSigmoid end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

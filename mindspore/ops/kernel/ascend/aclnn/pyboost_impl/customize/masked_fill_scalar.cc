@@ -40,14 +40,14 @@ tensor::TensorPtr MaskedFillScalarAscendCustomize(const std::shared_ptr<OpRunner
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor, mask_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, mask_tensor, value]() {
+  PyBoostUtils::DispatchRun([op, input_tensor, mask_tensor, value]() {
     auto device_context = op->device_context();
     // Malloc for input tensors
     PyBoostUtils::MallocOpInputs(device_context, input_tensor, mask_tensor);
     // Malloc for output tensors
     PyBoostUtils::MallocOpOutputs(device_context, op->outputs());
     MaskedFillScalarAscendCall(op, device_context, input_tensor, mask_tensor, value, op->output(0));
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

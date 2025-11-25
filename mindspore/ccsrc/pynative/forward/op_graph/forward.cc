@@ -419,10 +419,10 @@ bool ForwardExecutor::EnablePipeline(const std::string &op_name) const {
 }
 
 void ForwardExecutor::DispatchFrontendTask(const FrontendOpRunInfoPtr &op_run_info) {
-  auto forward_task = std::make_shared<FrontendTask>(
+  auto forward_task = std::make_unique<FrontendTask>(
     [this](const FrontendOpRunInfoPtr &op_run_info) { RunOpFrontend(op_run_info); }, op_run_info);
   runtime::ProfilerAnalyzer::GetInstance().RecordFlowData(forward_task->task_id());
-  runtime::Pipeline::Get().frontend_stage()->Push(forward_task);
+  runtime::Pipeline::Get().frontend_stage()->Push(std::move(forward_task));
 }
 
 void ForwardExecutor::ForwardOpGradImpl(const OpGradInfoPtr &grad_info, const AsyncStatus &async_status) const {
@@ -536,13 +536,13 @@ bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info,
 void ForwardExecutor::DispatchSilceOpFrontendTask(const std::vector<ValuePtr> &input_values,
                                                   const std::vector<SliceOpInfoPtr> &slice_op_infos, bool requires_grad,
                                                   const stub::StubNodePtr &stub_output, size_t stream_id) {
-  auto forward_task = std::make_shared<SliceOpFrontendTask>(
+  auto forward_task = std::make_unique<SliceOpFrontendTask>(
     [this](const std::vector<ValuePtr> &input_values, const std::vector<SliceOpInfoPtr> &slice_op_infos,
            bool requires_grad, const stub::StubNodePtr &stub_output, size_t stream_id) {
       (void)RunSliceOpFrontend(input_values, slice_op_infos, requires_grad, stub_output, stream_id);
     },
     input_values, slice_op_infos, requires_grad, stub_output, stream_id);
-  runtime::Pipeline::Get().frontend_stage()->Push(forward_task);
+  runtime::Pipeline::Get().frontend_stage()->Push(std::move(forward_task));
 }
 
 ValuePtr ForwardExecutor::RunSliceOpFrontend(const std::vector<ValuePtr> &input_values,

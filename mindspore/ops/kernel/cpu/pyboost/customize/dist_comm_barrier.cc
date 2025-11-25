@@ -55,7 +55,7 @@ void DistCommBarrierCPUCustomize(const std::shared_ptr<OpRunner> &op, const Stri
     }
   };
 
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(run_func));
+  PyBoostUtils::DispatchRun(run_func);
 #else
   MS_LOG(EXCEPTION) << "The CPU op scatter is only supported on linux platform.";
 #endif

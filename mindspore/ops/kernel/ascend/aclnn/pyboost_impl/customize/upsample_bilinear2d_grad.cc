@@ -69,18 +69,17 @@ tensor::TensorPtr UpsampleBilinear2DGradAscendCustomize(const std::shared_ptr<Op
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, gradout_tensor, input_size_vector, output_size_vector, scales, align_corners_val]() {
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, gradout_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      // Call aclnnUpsampleBilinear2dBackward
-      UpsampleBilinear2DGradAscendCall(op, device_context, gradout_tensor, input_size_vector, output_size_vector,
-                                       scales, align_corners_val, outputs);
-    }));
+  PyBoostUtils::DispatchRun([op, gradout_tensor, input_size_vector, output_size_vector, scales, align_corners_val]() {
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, gradout_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    // Call aclnnUpsampleBilinear2dBackward
+    UpsampleBilinear2DGradAscendCall(op, device_context, gradout_tensor, input_size_vector, output_size_vector, scales,
+                                     align_corners_val, outputs);
+  });
   return op->output(0);
 }
 }  // namespace pyboost

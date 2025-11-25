@@ -41,7 +41,7 @@ std::tuple<tensor::TensorPtr, tensor::TensorPtr> ArgMinWithValueAscendCustomize(
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, axis_imm, keep_dims_imm]() {
+  PyBoostUtils::DispatchRun([op, input_tensor, axis_imm, keep_dims_imm]() {
     MS_LOG(DEBUG) << "Run device task ArgMinWithValue end";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
@@ -53,7 +53,7 @@ std::tuple<tensor::TensorPtr, tensor::TensorPtr> ArgMinWithValueAscendCustomize(
     LAUNCH_ACLNN(aclnnMinDim, device_context, op->stream_id(), input_tensor, axis_imm, keep_dims_imm, outputs[1],
                  outputs[0]);
     MS_LOG(DEBUG) << "Run device task ArgMinWithValue end";
-  }));
+  });
   return std::make_tuple(op->outputs()[0], op->outputs()[1]);
 }
 }  // namespace pyboost

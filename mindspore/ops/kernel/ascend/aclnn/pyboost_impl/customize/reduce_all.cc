@@ -52,18 +52,17 @@ tensor::TensorPtr ReduceAllAscendCustomize(const std::shared_ptr<OpRunner> &op, 
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, axis_vector, keep_dims_imm]() {
-      MS_LOG(DEBUG) << "Run device task ReduceAll start";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(op->device_context(), input_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
-      ReduceAllAscendCall(op, device_context, input_tensor, axis_vector, keep_dims_imm, outputs);
-      MS_LOG(DEBUG) << "Run device task ReduceAll end";
-    }));
+  PyBoostUtils::DispatchRun([op, input_tensor, axis_vector, keep_dims_imm]() {
+    MS_LOG(DEBUG) << "Run device task ReduceAll start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(op->device_context(), input_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
+    ReduceAllAscendCall(op, device_context, input_tensor, axis_vector, keep_dims_imm, outputs);
+    MS_LOG(DEBUG) << "Run device task ReduceAll end";
+  });
   return op->output(0);
 }
 }  // namespace pyboost

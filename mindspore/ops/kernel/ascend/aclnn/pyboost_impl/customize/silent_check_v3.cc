@@ -46,7 +46,7 @@ std::vector<tensor::TensorPtr> SilentCheckV3AscendCustomize(const std::shared_pt
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), std::vector<TensorPtr>{op->output(kIndex3)});
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
+  PyBoostUtils::DispatchRun(
     [op, val, max, avg, input_grad, step, c_thresh_l1_value, c_thresh_l2_value, beta1_value, npu_asd_detect_value]() {
       auto device_context = op->device_context();
       // Malloc for input tensors
@@ -56,7 +56,7 @@ std::vector<tensor::TensorPtr> SilentCheckV3AscendCustomize(const std::shared_pt
       LAUNCH_ACLNN(aclnnSilentCheckV2, device_context, op->stream_id(), val, max, avg, input_grad, step,
                    input_grad->shape_c(), input_grad->stride(), ShapeVector({SizeToLong(input_grad->storage_offset())}),
                    c_thresh_l1_value, c_thresh_l2_value, beta1_value, npu_asd_detect_value, op->output(kIndex3));
-    }));
+    });
 
   MS_LOG(INFO) << op->primitive()->name() << " Launch end";
   return op->outputs();

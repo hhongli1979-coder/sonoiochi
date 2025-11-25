@@ -42,7 +42,7 @@ void CommHandlePy::Wait() {
 
   // Wait event async.
   pynative::DispatchOp(
-    std::make_shared<pynative::PassthroughFrontendTask>([comm_handle = comm_handle_]() { WaitTaskFunc(comm_handle); }));
+    std::make_unique<pynative::PassthroughFrontendTask>([comm_handle = comm_handle_]() { WaitTaskFunc(comm_handle); }));
   MS_LOG(DEBUG) << "release handle after wait";
 }
 

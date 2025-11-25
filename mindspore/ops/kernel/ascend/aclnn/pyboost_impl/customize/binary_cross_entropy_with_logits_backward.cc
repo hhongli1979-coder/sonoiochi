@@ -50,7 +50,7 @@ tensor::TensorPtr BinaryCrossEntropyWithLogitsBackwardAscendCustomize(
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
+  PyBoostUtils::DispatchRun(
     [op, grad_output_tensor, input_tensor, target_tensor, weight_tensor, posWeight_tensor, reduction_value]() {
       MS_LOG(DEBUG) << "Run device task BinaryCrossEntropyWithLogitsBackward start";
       auto device_context = op->device_context();
@@ -63,7 +63,7 @@ tensor::TensorPtr BinaryCrossEntropyWithLogitsBackwardAscendCustomize(
       LAUNCH_ACLNN(aclnnBinaryCrossEntropyWithLogitsBackward, device_context, op->stream_id(), grad_output_tensor,
                    input_tensor, target_tensor, weight_tensor, posWeight_tensor, reduction_value, outputs[0]);
       MS_LOG(DEBUG) << "Run device task BinaryCrossEntropyWithLogitsBackward end";
-    }));
+    });
   return op->output(0);
 }
 }  // namespace pyboost

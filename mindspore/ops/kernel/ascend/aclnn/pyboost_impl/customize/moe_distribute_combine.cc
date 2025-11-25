@@ -67,28 +67,28 @@ void MoeDistributeCombineAscendCustomize(
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, expand_x, expert_ids, expert_idx, ep_send_count, expert_scale, tp_send_count, x_activate_mask, activate_scale,
-     weight_scale, group_list, expand_scale, group_ep_imm, ep_world_size_imm, ep_rank_id_imm, moe_expert_num_imm,
-     group_tp_imm, tp_world_size_imm, tp_rank_id_imm, expert_shard_type_imm, shard_expert_num_imm,
-     shard_expert_rank_num_imm, global_bs_imm, out_dtype_imm, common_quant_mode_imm, group_list_type_imm]() {
-      MS_LOG(DEBUG) << "Run device task MoeDistributeCombine start";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(op->device_context(), expand_x, expert_ids, expert_idx, ep_send_count, expert_scale,
-                                   tp_send_count, x_activate_mask, activate_scale, weight_scale, group_list,
-                                   expand_scale);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(op->device_context(), outputs);
-      LAUNCH_ACLNN(aclnnMoeDistributeCombine, device_context, op->stream_id(), expand_x, expert_ids, expert_idx,
-                   ep_send_count, expert_scale, tp_send_count, x_activate_mask, activate_scale, weight_scale,
-                   group_list, expand_scale, group_ep_imm, ep_world_size_imm, ep_rank_id_imm, moe_expert_num_imm,
-                   group_tp_imm, tp_world_size_imm, tp_rank_id_imm, expert_shard_type_imm, shard_expert_num_imm,
-                   shard_expert_rank_num_imm, global_bs_imm, out_dtype_imm, common_quant_mode_imm, group_list_type_imm,
-                   outputs[0]);
-      MS_LOG(DEBUG) << "Run device task MoeDistributeCombine end";
-    }));
+  PyBoostUtils::DispatchRun([op, expand_x, expert_ids, expert_idx, ep_send_count, expert_scale, tp_send_count,
+                             x_activate_mask, activate_scale, weight_scale, group_list, expand_scale, group_ep_imm,
+                             ep_world_size_imm, ep_rank_id_imm, moe_expert_num_imm, group_tp_imm, tp_world_size_imm,
+                             tp_rank_id_imm, expert_shard_type_imm, shard_expert_num_imm, shard_expert_rank_num_imm,
+                             global_bs_imm, out_dtype_imm, common_quant_mode_imm, group_list_type_imm]() {
+    MS_LOG(DEBUG) << "Run device task MoeDistributeCombine start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(op->device_context(), expand_x, expert_ids, expert_idx, ep_send_count, expert_scale,
+                                 tp_send_count, x_activate_mask, activate_scale, weight_scale, group_list,
+                                 expand_scale);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(op->device_context(), outputs);
+    LAUNCH_ACLNN(aclnnMoeDistributeCombine, device_context, op->stream_id(), expand_x, expert_ids, expert_idx,
+                 ep_send_count, expert_scale, tp_send_count, x_activate_mask, activate_scale, weight_scale, group_list,
+                 expand_scale, group_ep_imm, ep_world_size_imm, ep_rank_id_imm, moe_expert_num_imm, group_tp_imm,
+                 tp_world_size_imm, tp_rank_id_imm, expert_shard_type_imm, shard_expert_num_imm,
+                 shard_expert_rank_num_imm, global_bs_imm, out_dtype_imm, common_quant_mode_imm, group_list_type_imm,
+                 outputs[0]);
+    MS_LOG(DEBUG) << "Run device task MoeDistributeCombine end";
+  });
 }
 }  // namespace pyboost
 }  // namespace kernel

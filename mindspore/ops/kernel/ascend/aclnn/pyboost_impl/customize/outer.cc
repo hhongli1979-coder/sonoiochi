@@ -35,7 +35,7 @@ tensor::TensorPtr OuterAscendCustomize(const std::shared_ptr<OpRunner> &op, cons
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, real_input, vec2]() {
+  PyBoostUtils::DispatchRun([op, real_input, vec2]() {
     MS_LOG(DEBUG) << "Run device task Outer start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
@@ -46,7 +46,7 @@ tensor::TensorPtr OuterAscendCustomize(const std::shared_ptr<OpRunner> &op, cons
 
     LAUNCH_ACLNN(aclnnMul, device_context, op->stream_id(), real_input, vec2, outputs[0]);
     MS_LOG(DEBUG) << "Run device task Outer end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

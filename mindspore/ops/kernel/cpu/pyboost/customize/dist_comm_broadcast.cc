@@ -53,7 +53,7 @@ void DistCommBroadcastCPUCustomize(const std::shared_ptr<OpRunner> &op, const Te
       MS_LOG(EXCEPTION) << "Broadcast failed.";
     }
   };
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(run_func));
+  PyBoostUtils::DispatchRun(run_func);
 #else
   MS_LOG(EXCEPTION) << "The CPU op broadcast is only supported on linux platform.";
 #endif

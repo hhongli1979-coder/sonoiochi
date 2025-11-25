@@ -12,7 +12,7 @@ PyBoostUtils::PrepareOpOutputs(device_context_, op->stream_id(), outputs_);
 ProfileTrackerTask();
 // Async
 PyBoostUtils::DispatchRun(
-std::make_shared<runtime::PyBoostDeviceTask>([this, op, ${call_args_with_tensor}]() {
+  [this, op, ${call_args_with_tensor}]() {
   auto device_context = op->device_context();
   const auto &outputs = op->outputs();
 
@@ -37,7 +37,6 @@ std::make_shared<runtime::PyBoostDeviceTask>([this, op, ${call_args_with_tensor}
     MS_LOG(EXCEPTION) << "SyncStream failed for op " << op_name();
   }
 }
-)
 );
 op->CreateOutputSimpleInfo();
 ProfileTrackerInput(${call_args});

@@ -128,7 +128,7 @@ tensor::TensorPtr FusedInferAttentionScoreAscendCustomize(
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
+  PyBoostUtils::DispatchRun(
     [prim_name, op, query_tensor, key_tensor_list_vector, value_tensor_list_vector, pse_shift_tensor, attn_mask_tensor,
      actual_seq_lengths_vector_pair, actual_seq_lengths_kv_vector_pair, dequant_scale1_tensor, quant_scale1_tensor,
      dequant_scale2_tensor, quant_scale2_tensor, quant_offset2_tensor, antiquant_scale_tensor, antiquant_offset_tensor,
@@ -163,7 +163,7 @@ tensor::TensorPtr FusedInferAttentionScoreAscendCustomize(
                    inner_precise_imm, block_size_imm, antiquant_mode_imm, softmax_lse_flag_imm, key_antiquant_mode_imm,
                    value_antiquant_mode_imm, outputs[0], outputs[1]);
       MS_LOG(DEBUG) << "Run device task " << prim_name << " end";
-    }));
+    });
   MS_LOG(DEBUG) << prim_name << " Call end";
   return op->output(0);
 }

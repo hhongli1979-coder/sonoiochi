@@ -38,8 +38,7 @@ std::tuple<tensor::TensorPtr, tensor::TensorPtr> InnerUniqueAscendCustomize(cons
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, sorted_imm,
-                                                                          return_inverse_imm]() {
+  PyBoostUtils::DispatchRun([op, input_tensor, sorted_imm, return_inverse_imm]() {
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
 
@@ -56,7 +55,7 @@ std::tuple<tensor::TensorPtr, tensor::TensorPtr> InnerUniqueAscendCustomize(cons
 
     op->UpdateOutputShape(op->output(kIndex0), value_out_real_shape);
     op->UpdateOutputShape(op->output(kIndex1), inverse_out_real_shape);
-  }));
+  });
   runtime::Pipeline::Get().backend_stage()->Wait();
   MS_LOG(DEBUG) << "Call InnerUnique end";
   return std::make_tuple(op->output(kIndex0), op->output(kIndex1));

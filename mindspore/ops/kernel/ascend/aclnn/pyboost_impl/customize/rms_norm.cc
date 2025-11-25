@@ -33,7 +33,7 @@ std::tuple<tensor::TensorPtr, tensor::TensorPtr> RmsNormAscendCustomize(const st
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, x_tensor, gamma_tensor, epsilon_imm]() {
+  PyBoostUtils::DispatchRun([op, x_tensor, gamma_tensor, epsilon_imm]() {
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
@@ -44,7 +44,7 @@ std::tuple<tensor::TensorPtr, tensor::TensorPtr> RmsNormAscendCustomize(const st
     LAUNCH_ACLNN(aclnnRmsNorm, device_context, op->stream_id(), x_tensor, gamma_tensor, epsilon_imm, outputs[0],
                  outputs[1]);
     MS_LOG(DEBUG) << op->primitive()->name() << " Call end";
-  }));
+  });
   return std::make_tuple(op->output(0), op->output(1));
 }
 }  // namespace pyboost

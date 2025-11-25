@@ -70,7 +70,7 @@ tensor::TensorPtr InplaceCopyD2D(const std::shared_ptr<OpRunner> &op, const Tens
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), dst, src);
   op->set_outputs({dst});
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, dst, src]() {
+  PyBoostUtils::DispatchRun([op, dst, src]() {
     auto device_context = op->device_context();
     // Malloc for input tensors
     PyBoostUtils::MallocOpInputs(device_context, dst, src);
@@ -79,7 +79,7 @@ tensor::TensorPtr InplaceCopyD2D(const std::shared_ptr<OpRunner> &op, const Tens
     // Inplace output need be front
     LAUNCH_ACLNN(aclnnInplaceCopy, device_context, op->stream_id(), dst, src);
     MS_LOG(DEBUG) << "Launch InplaceCopy D2D end";
-  }));
+  });
   return op->output(0);
 }
 
@@ -102,7 +102,7 @@ tensor::TensorPtr InplaceCopyH2D(const std::shared_ptr<OpRunner> &op, const Tens
   dst->set_sync_status(kNeedSyncDeviceToHost);
   op->set_outputs({dst});
 
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, dst, src, non_blocking]() {
+  PyBoostUtils::DispatchRun([op, dst, src, non_blocking]() {
     auto device_context = op->device_context();
     auto stream_id = op->stream_id();
 
@@ -161,7 +161,7 @@ tensor::TensorPtr InplaceCopyH2D(const std::shared_ptr<OpRunner> &op, const Tens
       });
       runtime::DeviceAddressUtils::ProcessCrossStreamAddress("inplace_copy_h2d", device_context, stream_id, dst, src);
     }
-  }));
+  });
 
   return op->output(0);
 }
@@ -186,7 +186,7 @@ tensor::TensorPtr InplaceCopyD2H(const std::shared_ptr<OpRunner> &op, const Tens
   dst->set_sync_status(kNeedSyncHostToDevice);
   op->set_outputs({dst});
 
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, dst, src, non_blocking]() {
+  PyBoostUtils::DispatchRun([op, dst, src, non_blocking]() {
     auto device_context = op->device_context();
     auto stream_id = op->stream_id();
 
@@ -234,7 +234,7 @@ tensor::TensorPtr InplaceCopyD2H(const std::shared_ptr<OpRunner> &op, const Tens
       });
       runtime::DeviceAddressUtils::ProcessCrossStreamAddress("inplace_copy_d2h", device_context, stream_id, dst, src);
     }
-  }));
+  });
 
   return op->output(0);
 }

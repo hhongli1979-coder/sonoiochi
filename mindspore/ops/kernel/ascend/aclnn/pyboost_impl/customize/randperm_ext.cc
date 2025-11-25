@@ -33,12 +33,12 @@ tensor::TensorPtr RandpermExtAscendCustomize(const std::shared_ptr<OpRunner> &op
   PyBoostUtils::PrepareOpOutputs(device_context, op->stream_id(), outputs);
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, n_imm, seed_imm, offset_imm]() {
+  PyBoostUtils::DispatchRun([op, n_imm, seed_imm, offset_imm]() {
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     PyBoostUtils::MallocOpOutputs(device_context, outputs);
     LAUNCH_ACLNN(aclnnRandperm, device_context, op->stream_id(), n_imm, seed_imm, offset_imm, outputs[kIndex0]);
-  }));
+  });
   return outputs[kIndex0];
 }
 }  // namespace pyboost

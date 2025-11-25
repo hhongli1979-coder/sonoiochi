@@ -39,7 +39,7 @@ tensor::TensorPtr AllFiniteAscendCustomize(const std::shared_ptr<OpRunner> &op,
   PyBoostUtils::PrepareOpOutputs(device_context, op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, tensors_tensor_list_vector]() {
+  PyBoostUtils::DispatchRun([op, tensors_tensor_list_vector]() {
     MS_LOG(DEBUG) << "Run device task AllFinite start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
@@ -61,7 +61,7 @@ tensor::TensorPtr AllFiniteAscendCustomize(const std::shared_ptr<OpRunner> &op,
       LAUNCH_ACLNN(aclnnAllFinite, device_context, op->stream_id(), tensors_tensor_list_vector[i], outputs[0]);
     }
     MS_LOG(DEBUG) << "Run device task AllFinite end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace mindspore::kernel::pyboost

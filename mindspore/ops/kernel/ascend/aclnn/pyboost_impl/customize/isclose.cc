@@ -36,22 +36,21 @@ tensor::TensorPtr IsCloseAscendCustomize(const std::shared_ptr<OpRunner> &op, co
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, other_tensor, rtol_imm, atol_imm, equal_nan_imm]() {
-      MS_LOG(DEBUG) << "Run device task IsClose start";
-      runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostDeviceTask,
-                                         "IsClose", false);
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor, other_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+  PyBoostUtils::DispatchRun([op, input_tensor, other_tensor, rtol_imm, atol_imm, equal_nan_imm]() {
+    MS_LOG(DEBUG) << "Run device task IsClose start";
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostDeviceTask,
+                                       "IsClose", false);
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, input_tensor, other_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
-      LAUNCH_ACLNN(aclnnIsClose, device_context, op->stream_id(), input_tensor, other_tensor, rtol_imm, atol_imm,
-                   equal_nan_imm, outputs[0]);
-      MS_LOG(DEBUG) << "Run device task IsClose end";
-    }));
+    LAUNCH_ACLNN(aclnnIsClose, device_context, op->stream_id(), input_tensor, other_tensor, rtol_imm, atol_imm,
+                 equal_nan_imm, outputs[0]);
+    MS_LOG(DEBUG) << "Run device task IsClose end";
+  });
   return op->output(0);
 }
 }  // namespace pyboost

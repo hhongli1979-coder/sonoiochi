@@ -51,20 +51,19 @@ tensor::TensorPtr BinaryCrossEntropyWithLogitsAscendCustomize(const std::shared_
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, input_tensor, target_tensor, weight_tensor, posWeight_tensor, reduction_value]() {
-      MS_LOG(DEBUG) << "Run device task BinaryCrossEntropyWithLogits start";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor, target_tensor, weight_tensor, posWeight_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      ScalarPtr alpha = std::make_shared<Int64Imm>(1);
-      LAUNCH_ACLNN(aclnnBinaryCrossEntropyWithLogits, device_context, op->stream_id(), input_tensor, target_tensor,
-                   weight_tensor, posWeight_tensor, reduction_value, outputs[0]);
-      MS_LOG(DEBUG) << "Run device task BinaryCrossEntropyWithLogits end";
-    }));
+  PyBoostUtils::DispatchRun([op, input_tensor, target_tensor, weight_tensor, posWeight_tensor, reduction_value]() {
+    MS_LOG(DEBUG) << "Run device task BinaryCrossEntropyWithLogits start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, input_tensor, target_tensor, weight_tensor, posWeight_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    ScalarPtr alpha = std::make_shared<Int64Imm>(1);
+    LAUNCH_ACLNN(aclnnBinaryCrossEntropyWithLogits, device_context, op->stream_id(), input_tensor, target_tensor,
+                 weight_tensor, posWeight_tensor, reduction_value, outputs[0]);
+    MS_LOG(DEBUG) << "Run device task BinaryCrossEntropyWithLogits end";
+  });
   return op->output(0);
 }
 }  // namespace pyboost

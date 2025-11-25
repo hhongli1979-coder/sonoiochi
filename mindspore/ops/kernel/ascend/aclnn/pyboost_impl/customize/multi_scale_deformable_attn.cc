@@ -73,7 +73,7 @@ tensor::TensorPtr MultiScaleDeformableAttnAscendCustomize(const std::shared_ptr<
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
+  PyBoostUtils::DispatchRun(
     [op, value_tensor_cp, shape_tensor_cp, offset_tensor_cp, locations_tensor_cp, weight_tensor_cp]() {
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
@@ -85,7 +85,7 @@ tensor::TensorPtr MultiScaleDeformableAttnAscendCustomize(const std::shared_ptr<
 
       LAUNCH_ACLNN(aclnnMultiScaleDeformableAttnFunction, device_context, op->stream_id(), value_tensor_cp,
                    shape_tensor_cp, offset_tensor_cp, locations_tensor_cp, weight_tensor_cp, outputs[0]);
-    }));
+    });
   op->CreateOutputSimpleInfo();
 
   if (ori_type == kFloat32) {

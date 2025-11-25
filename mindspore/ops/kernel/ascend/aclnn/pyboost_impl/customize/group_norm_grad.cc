@@ -53,22 +53,21 @@ void GroupNormGradAscendCustomize(const std::shared_ptr<OpRunner> &op, const Ten
                                 rstd_tensor, weight_opt_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, dout_tensor, input_tensor, mean_tensor, rstd_tensor,
-                                                  weight_opt_tensor, N, C, HxW, num_groups_imm, output_mask]() {
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, dout_tensor, input_tensor, mean_tensor, rstd_tensor,
-                                   weight_opt_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+  PyBoostUtils::DispatchRun([op, dout_tensor, input_tensor, mean_tensor, rstd_tensor, weight_opt_tensor, N, C, HxW,
+                             num_groups_imm, output_mask]() {
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, dout_tensor, input_tensor, mean_tensor, rstd_tensor,
+                                 weight_opt_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
-      LAUNCH_ACLNN(aclnnGroupNormBackward, device_context, op->stream_id(), dout_tensor, input_tensor, mean_tensor,
-                   rstd_tensor, weight_opt_tensor, N, C, HxW, num_groups_imm, output_mask, outputs[kIndex0],
-                   outputs[kIndex1], outputs[kIndex2]);
-      MS_LOG(DEBUG) << "Launch end";
-    }));
+    LAUNCH_ACLNN(aclnnGroupNormBackward, device_context, op->stream_id(), dout_tensor, input_tensor, mean_tensor,
+                 rstd_tensor, weight_opt_tensor, N, C, HxW, num_groups_imm, output_mask, outputs[kIndex0],
+                 outputs[kIndex1], outputs[kIndex2]);
+    MS_LOG(DEBUG) << "Launch end";
+  });
 }
 }  // namespace pyboost
 }  // namespace kernel

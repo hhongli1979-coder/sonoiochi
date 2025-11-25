@@ -70,25 +70,24 @@ void GroupedMatmulV2AscendCustomize(const std::shared_ptr<OpRunner> &op, const V
                                 antiquant_scale_tensor_list_vector, antiquant_offset_tensor_list_vector);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, x_tensor_list_vector, weight_tensor_list_vector, bias_tensor_list_vector, scale_tensor_list_vector,
-     offset_tensor_list_vector, antiquant_scale_tensor_list_vector, antiquant_offset_tensor_list_vector,
-     group_list_real, split_item_imm, group_type_imm]() {
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, x_tensor_list_vector, weight_tensor_list_vector,
-                                   bias_tensor_list_vector, scale_tensor_list_vector, offset_tensor_list_vector,
-                                   antiquant_scale_tensor_list_vector, antiquant_offset_tensor_list_vector);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+  PyBoostUtils::DispatchRun([op, x_tensor_list_vector, weight_tensor_list_vector, bias_tensor_list_vector,
+                             scale_tensor_list_vector, offset_tensor_list_vector, antiquant_scale_tensor_list_vector,
+                             antiquant_offset_tensor_list_vector, group_list_real, split_item_imm, group_type_imm]() {
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, x_tensor_list_vector, weight_tensor_list_vector,
+                                 bias_tensor_list_vector, scale_tensor_list_vector, offset_tensor_list_vector,
+                                 antiquant_scale_tensor_list_vector, antiquant_offset_tensor_list_vector);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
-      LAUNCH_ACLNN(aclnnGroupedMatmulV2, device_context, op->stream_id(), x_tensor_list_vector,
-                   weight_tensor_list_vector, bias_tensor_list_vector, scale_tensor_list_vector,
-                   offset_tensor_list_vector, antiquant_scale_tensor_list_vector, antiquant_offset_tensor_list_vector,
-                   group_list_real, split_item_imm, group_type_imm, outputs);
-      MS_LOG(DEBUG) << "Launch GroupedMatmul end";
-    }));
+    LAUNCH_ACLNN(aclnnGroupedMatmulV2, device_context, op->stream_id(), x_tensor_list_vector, weight_tensor_list_vector,
+                 bias_tensor_list_vector, scale_tensor_list_vector, offset_tensor_list_vector,
+                 antiquant_scale_tensor_list_vector, antiquant_offset_tensor_list_vector, group_list_real,
+                 split_item_imm, group_type_imm, outputs);
+    MS_LOG(DEBUG) << "Launch GroupedMatmul end";
+  });
 }
 }  // namespace pyboost
 }  // namespace kernel

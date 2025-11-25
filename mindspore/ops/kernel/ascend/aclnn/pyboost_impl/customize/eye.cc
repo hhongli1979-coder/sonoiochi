@@ -34,7 +34,7 @@ tensor::TensorPtr EyeAscendCustomize(const std::shared_ptr<OpRunner> &op, const 
   // No need to convert input
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, n_imm, m_imm]() {
+  PyBoostUtils::DispatchRun([op, n_imm, m_imm]() {
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for output tensors
@@ -42,7 +42,7 @@ tensor::TensorPtr EyeAscendCustomize(const std::shared_ptr<OpRunner> &op, const 
     MS_LOG(DEBUG) << "Call Eye start";
     LAUNCH_ACLNN(aclnnEye, device_context, op->stream_id(), n_imm, m_imm, outputs[0]);
     MS_LOG(DEBUG) << "Launch Eye end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

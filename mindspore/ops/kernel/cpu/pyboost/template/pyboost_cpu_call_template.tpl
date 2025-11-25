@@ -28,7 +28,7 @@ if (kernel_attr_pair.first || op_name() == "Cast") {
 
   // Async
   PyBoostUtils::DispatchRun(
-  std::make_shared<runtime::PyBoostDeviceTask>([this, op, ${call_args_with_tensor}]() {
+   [this, op, ${call_args_with_tensor}]() {
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
 
@@ -45,7 +45,7 @@ if (kernel_attr_pair.first || op_name() == "Cast") {
 
     // Launch kernel
     PyBoostUtils::LaunchKernel(primitive(), op->device_context(), input_address_info, output_address_info);
-  }));
+  });
   ProfileTrackerInput(${call_args});
   ProfileTrackerOutput(${return_values});
   MS_LOG(DEBUG) << op_name() << " call end";

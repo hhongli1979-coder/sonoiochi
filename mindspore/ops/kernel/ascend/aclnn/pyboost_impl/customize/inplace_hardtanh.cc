@@ -30,13 +30,13 @@ tensor::TensorPtr InplaceHardtanhAscendCustomize(const std::shared_ptr<OpRunner>
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
   op->set_outputs({input_tensor});
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, min_val, max_val]() {
+  PyBoostUtils::DispatchRun([op, input_tensor, min_val, max_val]() {
     auto device_context = op->device_context();
     // Malloc for input tensors
     PyBoostUtils::MallocOpInputs(device_context, input_tensor);
     LAUNCH_ACLNN(aclnnInplaceHardtanh, device_context, op->stream_id(), input_tensor, min_val, max_val);
     MS_LOG(DEBUG) << "Launch InplaceHardtanh end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

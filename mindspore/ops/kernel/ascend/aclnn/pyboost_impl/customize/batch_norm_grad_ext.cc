@@ -47,22 +47,21 @@ void BatchNormGradExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const 
                                 running_mean_tensor, runnning_var_tensor, saved_mean_tensor, saved_rstd_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, dout_tensor, input_tensor, weight_tensor, running_mean_tensor, runnning_var_tensor, saved_mean_tensor,
-     saved_rstd_tensor, training_imm, eps_imm, output_mask_u8_vec]() {
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, dout_tensor, input_tensor, weight_tensor, running_mean_tensor,
-                                   runnning_var_tensor, saved_mean_tensor, saved_rstd_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+  PyBoostUtils::DispatchRun([op, dout_tensor, input_tensor, weight_tensor, running_mean_tensor, runnning_var_tensor,
+                             saved_mean_tensor, saved_rstd_tensor, training_imm, eps_imm, output_mask_u8_vec]() {
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, dout_tensor, input_tensor, weight_tensor, running_mean_tensor,
+                                 runnning_var_tensor, saved_mean_tensor, saved_rstd_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
-      LAUNCH_ACLNN(aclnnBatchNormBackward, device_context, op->stream_id(), dout_tensor, input_tensor, weight_tensor,
-                   running_mean_tensor, runnning_var_tensor, saved_mean_tensor, saved_rstd_tensor, training_imm,
-                   eps_imm, output_mask_u8_vec, outputs[kIndex0], outputs[kIndex1], outputs[kIndex2]);
-      MS_LOG(DEBUG) << "Launch aclnnBatchNormBackward end";
-    }));
+    LAUNCH_ACLNN(aclnnBatchNormBackward, device_context, op->stream_id(), dout_tensor, input_tensor, weight_tensor,
+                 running_mean_tensor, runnning_var_tensor, saved_mean_tensor, saved_rstd_tensor, training_imm, eps_imm,
+                 output_mask_u8_vec, outputs[kIndex0], outputs[kIndex1], outputs[kIndex2]);
+    MS_LOG(DEBUG) << "Launch aclnnBatchNormBackward end";
+  });
 }
 }  // namespace pyboost
 }  // namespace kernel

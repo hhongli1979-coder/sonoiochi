@@ -57,7 +57,7 @@ int LaunchAclnnWithNoInput(const std::string &aclnn_name, const device::DeviceCo
   workspace_addr = workspace_device_address->GetMutablePtr();
   std::promise<int> p;
   std::future<int> f = p.get_future();
-  std::shared_ptr<runtime::AsyncTask> task;
+  std::unique_ptr<runtime::AsyncTask> task;
 
   if (aclnn_name == "AmlAicoreDetectOnline") {
     auto ascend_path = mindspore::device::ascend::GetAscendPath();
@@ -77,23 +77,21 @@ int LaunchAclnnWithNoInput(const std::string &aclnn_name, const device::DeviceCo
     aml_attr->workspaceSize = workspace_size;
     aml_attr->workspace = workspace_addr;
 
-    task = std::make_shared<AmlAicoreDetectTask>(
+    task = std::make_unique<AmlAicoreDetectTask>(
       std::move(run_api_func), device_context->device_context_key().device_id_, aml_attr, std::move(p));
-    auto aml_task = std::dynamic_pointer_cast<AmlAicoreDetectTask>(task);
-    MS_LOG(DEBUG) << "aml_task created with device_id: " << aml_task->device_id()
-                  << ", attr.runmode: " << aml_task->attr()->mode
-                  << ", attr.workspaceSize: " << aml_task->attr()->workspaceSize
-                  << ", attr.workspace: " << aml_task->attr()->workspace;
+    MS_LOG(DEBUG) << "aml_task created with device_id: " << device_context->device_context_key().device_id_
+                  << ", attr.runmode: " << aml_attr->mode << ", attr.workspaceSize: " << aml_attr->workspaceSize
+                  << ", attr.workspace: " << aml_attr->workspace;
   } else {
     const auto op_api_func = device::ascend::GetOpApiFunc(aclnn_name.c_str());
     if (op_api_func == nullptr) {
       MS_LOG(EXCEPTION) << aclnn_name << " not in " << device::ascend::GetOpApiLibName() << ", please check!";
     }
     auto run_api_func = reinterpret_cast<int (*)(int32_t, void *, uint64_t)>(op_api_func);
-    task = std::make_shared<StressDetectTask>(std::move(run_api_func), device_context->device_context_key().device_id_,
+    task = std::make_unique<StressDetectTask>(std::move(run_api_func), device_context->device_context_key().device_id_,
                                               workspace_addr, workspace_size, std::move(p));
   }
-  runtime::Pipeline::Get().stress_detect()->Push(task);
+  runtime::Pipeline::Get().stress_detect()->Push(std::move(task));
   runtime::Pipeline::Get().stress_detect()->Wait();
   int api_ret = f.get();
   return api_ret;

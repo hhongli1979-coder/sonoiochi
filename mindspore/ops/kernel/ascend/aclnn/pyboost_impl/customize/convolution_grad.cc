@@ -58,27 +58,26 @@ std::tuple<tensor::TensorPtr, tensor::TensorPtr, tensor::TensorPtr> ConvolutionG
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, dout_tensor, input_tensor, weight_tensor, bias_tensor, pad_vector, stride_vector, dilation_vector,
-     transposed_imm, output_padding_vector, group_imm, output_mask_u8_vec]() {
-      MS_LOG(DEBUG) << "Run device task ConvolutionGrad end";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(op->device_context(), dout_tensor, input_tensor, weight_tensor, bias_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
+  PyBoostUtils::DispatchRun([op, dout_tensor, input_tensor, weight_tensor, bias_tensor, pad_vector, stride_vector,
+                             dilation_vector, transposed_imm, output_padding_vector, group_imm, output_mask_u8_vec]() {
+    MS_LOG(DEBUG) << "Run device task ConvolutionGrad end";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(op->device_context(), dout_tensor, input_tensor, weight_tensor, bias_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
 
-      const auto &dout_shape = dout_tensor->shape();
-      const size_t c_axis = 1;
-      // Only `NCHW` support in Ascend, so the index of `C` is 1.
-      std::vector<int64_t> bias_size = {dout_shape[c_axis]};
-      LAUNCH_ACLNN(aclnnConvolutionBackward, device_context, op->stream_id(), dout_tensor, input_tensor, weight_tensor,
-                   bias_size, stride_vector, pad_vector, dilation_vector, transposed_imm, output_padding_vector,
-                   group_imm, output_mask_u8_vec, GetCubeMathType(IsAllowConvHF32()), outputs[0], outputs[1],
-                   outputs[kIndex2]);
-      MS_LOG(DEBUG) << "Run device task ConvolutionGrad end";
-    }));
+    const auto &dout_shape = dout_tensor->shape();
+    const size_t c_axis = 1;
+    // Only `NCHW` support in Ascend, so the index of `C` is 1.
+    std::vector<int64_t> bias_size = {dout_shape[c_axis]};
+    LAUNCH_ACLNN(aclnnConvolutionBackward, device_context, op->stream_id(), dout_tensor, input_tensor, weight_tensor,
+                 bias_size, stride_vector, pad_vector, dilation_vector, transposed_imm, output_padding_vector,
+                 group_imm, output_mask_u8_vec, GetCubeMathType(IsAllowConvHF32()), outputs[0], outputs[1],
+                 outputs[kIndex2]);
+    MS_LOG(DEBUG) << "Run device task ConvolutionGrad end";
+  });
   return std::make_tuple(op->output(0), op->output(1), op->output(kIndex2));
 }
 }  // namespace pyboost

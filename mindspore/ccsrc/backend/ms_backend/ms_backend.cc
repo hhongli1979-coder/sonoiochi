@@ -114,14 +114,14 @@ void MSBackend::RunGraphByActors(BackendGraphId graph_id, const GraphCompilerInf
       MS_EXCEPTION_IF_NULL(stub_output);
       outputs->push_back(stub_output);
 
-      auto run_graph_task = std::make_shared<runtime::RunGraphTask>(
+      auto run_graph_task = std::make_unique<runtime::RunGraphTask>(
         [=, &graph_compiler_info]() {
           actor_set->output_actor_->SetStubOutput(stub_output);
           RunActorSet(graph_id, actor_set, graph_compiler_info, args, no_multi_graph, outputs);
         },
         stub_output);
       GilReleaseWithCheck release_gil;
-      runtime::Pipeline::Get().frontend_stage()->Push(run_graph_task);
+      runtime::Pipeline::Get().frontend_stage()->Push(std::move(run_graph_task));
       return;
     }
     graph_compiler_info.enable_graph_pipeline_ = false;

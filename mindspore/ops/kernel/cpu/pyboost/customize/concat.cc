@@ -35,7 +35,7 @@ void ConcatCpuCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Sync
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, tensors_vector, axis]() {
+  PyBoostUtils::DispatchRun([op, tensors_vector, axis]() {
     MS_LOG(DEBUG) << "For 'Concat', the cpu task start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
@@ -49,7 +49,7 @@ void ConcatCpuCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr
 
     PyBoostUtils::LaunchKernel(op->primitive(), device_context, input_address_info, output_address_info);
     MS_LOG(DEBUG) << "For 'Concat', the cpu task end";
-  }));
+  });
 }
 }  // namespace pyboost
 }  // namespace kernel

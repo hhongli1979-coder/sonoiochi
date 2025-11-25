@@ -33,7 +33,7 @@ tensor::TensorPtr BernoulliExtAscendCustomize(const std::shared_ptr<OpRunner> &o
   PyBoostUtils::PrepareOpOutputs(device_context, op->stream_id(), outputs);
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, seed_imm, offset_imm]() {
+  PyBoostUtils::DispatchRun([op, input_tensor, seed_imm, offset_imm]() {
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
@@ -43,7 +43,7 @@ tensor::TensorPtr BernoulliExtAscendCustomize(const std::shared_ptr<OpRunner> &o
 
     LAUNCH_ACLNN(aclnnInplaceBernoulliTensor, device_context, op->stream_id(), outputs[kIndex0], input_tensor, seed_imm,
                  offset_imm);
-  }));
+  });
   return outputs[kIndex0];
 }
 }  // namespace pyboost

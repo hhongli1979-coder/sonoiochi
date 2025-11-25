@@ -29,7 +29,7 @@ tensor::TensorPtr CloneAscendCustomize(const std::shared_ptr<OpRunner> &op, cons
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor]() {
+  PyBoostUtils::DispatchRun([op, input_tensor]() {
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
@@ -40,7 +40,7 @@ tensor::TensorPtr CloneAscendCustomize(const std::shared_ptr<OpRunner> &op, cons
     // Inplace output need be front
     LAUNCH_ACLNN(aclnnInplaceCopy, device_context, op->stream_id(), outputs[0], input_tensor);
     MS_LOG(DEBUG) << "Clone Launch end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

@@ -47,7 +47,7 @@ tensor::TensorPtr InplaceNormalAscendCustomize(const std::shared_ptr<OpRunner> &
   op->set_outputs({input});
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input, mean, std, seed, offset]() {
+  PyBoostUtils::DispatchRun([op, input, mean, std, seed, offset]() {
     auto device_context = op->device_context();
     // Malloc for input tensors
     PyBoostUtils::MallocOpInputs(device_context, input);
@@ -60,7 +60,7 @@ tensor::TensorPtr InplaceNormalAscendCustomize(const std::shared_ptr<OpRunner> &
     LAUNCH_ACLNN(aclnnInplaceNormal, device_context, op->stream_id(), input, mean_value, std_value, seed_value,
                  offset_value);
     MS_LOG(DEBUG) << "Run device task aclnnInplaceNormal end";
-  }));
+  });
 
   return op->output(0);
 }

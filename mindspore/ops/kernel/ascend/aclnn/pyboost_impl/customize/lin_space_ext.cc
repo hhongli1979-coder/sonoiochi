@@ -28,7 +28,7 @@ tensor::TensorPtr LinSpaceExtAscendCustomize(const std::shared_ptr<OpRunner> &op
   OpRunner::InferOpOutput(op, start, end, steps, dtype);
   auto steps_value = GetValue<int64_t>(steps);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, start, end, steps_value]() {
+  PyBoostUtils::DispatchRun([op, start, end, steps_value]() {
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
 
@@ -36,7 +36,7 @@ tensor::TensorPtr LinSpaceExtAscendCustomize(const std::shared_ptr<OpRunner> &op
     MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
     LAUNCH_ACLNN(aclnnLinspace, device_context, op->stream_id(), start, end, steps_value, outputs[0]);
     MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

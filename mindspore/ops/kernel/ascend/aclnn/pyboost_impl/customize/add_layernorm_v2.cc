@@ -36,20 +36,19 @@ void AddLayerNormAscendCustomize(const std::shared_ptr<OpRunner> &op, const Tens
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), x1_tensor, x2_tensor, gamma_tensor, beta_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, x1_tensor, x2_tensor, gamma_tensor, beta_tensor, epsilon_imm, additional_out_imm]() {
-      MS_LOG(DEBUG) << "Run device task AddLayerNorm start";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, x1_tensor, x2_tensor, gamma_tensor, beta_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      LAUNCH_ACLNN(aclnnAddLayerNorm, device_context, op->stream_id(), x1_tensor, x2_tensor, gamma_tensor, beta_tensor,
-                   nullptr, epsilon_imm, additional_out_imm, outputs[kIndex0], outputs[kIndex1], outputs[kIndex2],
-                   outputs[kIndex3]);
-      MS_LOG(DEBUG) << "Run device task AddLayerNorm end";
-    }));
+  PyBoostUtils::DispatchRun([op, x1_tensor, x2_tensor, gamma_tensor, beta_tensor, epsilon_imm, additional_out_imm]() {
+    MS_LOG(DEBUG) << "Run device task AddLayerNorm start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, x1_tensor, x2_tensor, gamma_tensor, beta_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    LAUNCH_ACLNN(aclnnAddLayerNorm, device_context, op->stream_id(), x1_tensor, x2_tensor, gamma_tensor, beta_tensor,
+                 nullptr, epsilon_imm, additional_out_imm, outputs[kIndex0], outputs[kIndex1], outputs[kIndex2],
+                 outputs[kIndex3]);
+    MS_LOG(DEBUG) << "Run device task AddLayerNorm end";
+  });
 }
 }  // namespace pyboost
 }  // namespace kernel

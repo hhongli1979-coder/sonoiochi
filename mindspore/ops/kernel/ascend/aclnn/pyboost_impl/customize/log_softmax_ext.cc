@@ -57,7 +57,7 @@ tensor::TensorPtr LogSoftmaxExtAscendCustomize(const std::shared_ptr<OpRunner> &
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), new_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, new_tensor, dim_value]() {
+  PyBoostUtils::DispatchRun([op, new_tensor, dim_value]() {
     auto device_context = op->device_context();
 
     PyBoostUtils::MallocOpInputs(device_context, new_tensor);
@@ -66,7 +66,7 @@ tensor::TensorPtr LogSoftmaxExtAscendCustomize(const std::shared_ptr<OpRunner> &
     MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
     LAUNCH_ACLNN(aclnnLogSoftmax, device_context, op->stream_id(), new_tensor, dim_value, op->output(0));
     MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

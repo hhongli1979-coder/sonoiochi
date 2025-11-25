@@ -51,9 +51,8 @@ void MoeTokenUnpermuteGradAscendCustomize(const std::shared_ptr<OpRunner> &op, c
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, permuted_tokens, unpermuted_tokens_grad,
-                                                                          sorted_indices, probs, padded_mode_imm,
-                                                                          restore_shape_val, tokensNum, hiddenSize]() {
+  PyBoostUtils::DispatchRun([op, permuted_tokens, unpermuted_tokens_grad, sorted_indices, probs, padded_mode_imm,
+                             restore_shape_val, tokensNum, hiddenSize]() {
     MS_LOG(DEBUG) << "Run device task MoeTokenUnpermuteGrad end";
 
     auto device_context = op->device_context();
@@ -69,7 +68,7 @@ void MoeTokenUnpermuteGradAscendCustomize(const std::shared_ptr<OpRunner> &op, c
       MS_LOG(DEBUG) << "For [MoeTokenUnpermuteGrad], input is empty. Do not launch kernel.";
     }
     MS_LOG(DEBUG) << "Run device task MoeTokenUnpermuteGrad end";
-  }));
+  });
 }
 }  // namespace pyboost
 }  // namespace kernel

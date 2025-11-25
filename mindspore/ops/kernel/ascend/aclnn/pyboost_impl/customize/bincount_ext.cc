@@ -87,8 +87,7 @@ tensor::TensorPtr BincountExtAscendCustomize(const std::shared_ptr<OpRunner> &op
   op->UpdateOutputShape(op->output(kIndex0), output_real);
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, weight_tensor,
-                                                                          output_shape]() {
+  PyBoostUtils::DispatchRun([op, input_tensor, weight_tensor, output_shape]() {
     MS_LOG(DEBUG) << "Run device task bincount start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
@@ -99,7 +98,7 @@ tensor::TensorPtr BincountExtAscendCustomize(const std::shared_ptr<OpRunner> &op
 
     LAUNCH_ACLNN(aclnnBincount, device_context, op->stream_id(), input_tensor, weight_tensor, output_shape, outputs[0]);
     MS_LOG(DEBUG) << "Run device task bincount end";
-  }));
+  });
 
   // update simple infer shape
   auto simple_infer_ptr = op->output_value_simple_info();

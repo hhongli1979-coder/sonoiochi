@@ -53,21 +53,20 @@ std::tuple<tensor::TensorPtr, tensor::TensorPtr> GridSampler2DGradAscendCustomiz
   PyBoostUtils::PrepareOpOutputs(device_context, op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, grad_tensor, input_x_tensor, grid_tensor, interpolation_mode_imm,
-                                                  padding_mode_imm, align_corners_imm, output_mask_vec, op_name]() {
-      MS_LOG(DEBUG) << "Run device task " << op_name << " end";
-      auto device_context = op->device_context();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, grad_tensor, input_x_tensor, grid_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, op->outputs());
+  PyBoostUtils::DispatchRun([op, grad_tensor, input_x_tensor, grid_tensor, interpolation_mode_imm, padding_mode_imm,
+                             align_corners_imm, output_mask_vec, op_name]() {
+    MS_LOG(DEBUG) << "Run device task " << op_name << " end";
+    auto device_context = op->device_context();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, grad_tensor, input_x_tensor, grid_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, op->outputs());
 
-      LAUNCH_ACLNN(aclnnGridSampler2DBackward, device_context, op->stream_id(), grad_tensor, input_x_tensor,
-                   grid_tensor, interpolation_mode_imm, padding_mode_imm, align_corners_imm, output_mask_vec,
-                   op->output(0), op->output(1));
-      MS_LOG(DEBUG) << "Run device task " << op_name << " end";
-    }));
+    LAUNCH_ACLNN(aclnnGridSampler2DBackward, device_context, op->stream_id(), grad_tensor, input_x_tensor, grid_tensor,
+                 interpolation_mode_imm, padding_mode_imm, align_corners_imm, output_mask_vec, op->output(0),
+                 op->output(1));
+    MS_LOG(DEBUG) << "Run device task " << op_name << " end";
+  });
   return std::make_tuple(op->output(0), op->output(1));
 }
 }  // namespace pyboost

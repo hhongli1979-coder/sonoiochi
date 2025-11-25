@@ -54,7 +54,7 @@ std::tuple<tensor::TensorPtr, tensor::TensorPtr> AdaptiveMaxPool2DAscendCustomiz
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, output_size_update]() {
+  PyBoostUtils::DispatchRun([op, input_tensor, output_size_update]() {
     auto device_context = op->device_context();
     // Malloc for input tensors
     PyBoostUtils::MallocOpInputs(device_context, input_tensor);
@@ -63,7 +63,7 @@ std::tuple<tensor::TensorPtr, tensor::TensorPtr> AdaptiveMaxPool2DAscendCustomiz
 
     LAUNCH_ACLNN(aclnnAdaptiveMaxPool2d, device_context, op->stream_id(), input_tensor, output_size_update,
                  op->output(0), op->output(1));
-  }));
+  });
   return std::make_tuple(op->output(0), op->output(1));
 }
 }  // namespace pyboost

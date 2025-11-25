@@ -43,22 +43,21 @@ std::tuple<tensor::TensorPtr, tensor::TensorPtr, tensor::TensorPtr> RingAttentio
                                 prev_softmax_sum, cur_attn_out, cur_softmax_max, cur_softmax_sum, actual_seq_qlen);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, prev_attn_out, prev_softmax_max, prev_softmax_sum, cur_attn_out,
-                                                  cur_softmax_max, cur_softmax_sum, actual_seq_qlen, layout_str]() {
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, prev_attn_out, prev_softmax_max, prev_softmax_sum, cur_attn_out,
-                                   cur_softmax_max, cur_softmax_sum, actual_seq_qlen);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
-      LAUNCH_ACLNN(aclnnRingAttentionUpdate, device_context, op->stream_id(), prev_attn_out, prev_softmax_max,
-                   prev_softmax_sum, cur_attn_out, cur_softmax_max, cur_softmax_sum, actual_seq_qlen, layout_str,
-                   outputs[kIndex0], outputs[kIndex1], outputs[kIndex2]);
-      MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";
-    }));
+  PyBoostUtils::DispatchRun([op, prev_attn_out, prev_softmax_max, prev_softmax_sum, cur_attn_out, cur_softmax_max,
+                             cur_softmax_sum, actual_seq_qlen, layout_str]() {
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, prev_attn_out, prev_softmax_max, prev_softmax_sum, cur_attn_out,
+                                 cur_softmax_max, cur_softmax_sum, actual_seq_qlen);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
+    LAUNCH_ACLNN(aclnnRingAttentionUpdate, device_context, op->stream_id(), prev_attn_out, prev_softmax_max,
+                 prev_softmax_sum, cur_attn_out, cur_softmax_max, cur_softmax_sum, actual_seq_qlen, layout_str,
+                 outputs[kIndex0], outputs[kIndex1], outputs[kIndex2]);
+    MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";
+  });
   return std::make_tuple(op->output(kIndex0), op->output(kIndex1), op->output(kIndex2));
 }
 }  // namespace pyboost

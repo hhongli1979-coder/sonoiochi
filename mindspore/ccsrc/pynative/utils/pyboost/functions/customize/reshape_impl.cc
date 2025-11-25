@@ -40,11 +40,11 @@ mindspore::tensor::TensorPtr reshape_impl(const mindspore::tensor::TensorPtr &in
     kernel::pyboost::PyBoostUtils::CreateOutputTensor(device_context, input, storage_info, &outputs);
 
     // Async
-    kernel::pyboost::PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([input, device_context]() {
+    kernel::pyboost::PyBoostUtils::DispatchRun([input, device_context]() {
       MS_LOG(DEBUG) << "View device task Reshape start";
       kernel::pyboost::PyBoostUtils::MallocOpInputsForView(device_context, input);
       MS_LOG(DEBUG) << "View device task Reshape end";
-    }));
+    });
 
     static auto reshape_grad_func = AutoGradFactory::Get().ops_auto_grad_registers().ReshapeGradFuncObj;
     reshape_grad_func(outputs[0], input, shape);

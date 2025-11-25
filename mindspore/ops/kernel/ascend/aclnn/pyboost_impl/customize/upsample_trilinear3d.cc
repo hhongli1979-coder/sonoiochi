@@ -64,18 +64,17 @@ tensor::TensorPtr UpsampleTrilinear3DAscendCustomize(const std::shared_ptr<OpRun
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, output_size_vector, scales, align_corners_val]() {
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      // Call aclnnUpsampleTrilinear3d
-      UpsampleTrilinear3DAscendCall(op, device_context, input_tensor, output_size_vector, scales, align_corners_val,
-                                    outputs);
-    }));
+  PyBoostUtils::DispatchRun([op, input_tensor, output_size_vector, scales, align_corners_val]() {
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, input_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    // Call aclnnUpsampleTrilinear3d
+    UpsampleTrilinear3DAscendCall(op, device_context, input_tensor, output_size_vector, scales, align_corners_val,
+                                  outputs);
+  });
 
   MS_LOG(INFO) << "UpsampleTrilinear3DAscendCustomize end";
 

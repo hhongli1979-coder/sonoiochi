@@ -32,7 +32,7 @@ tensor::TensorPtr DivModAscendCustomize(const std::shared_ptr<OpRunner> &op, con
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, x_tensor, y_tensor, rounding_mode]() {
+  PyBoostUtils::DispatchRun([op, x_tensor, y_tensor, rounding_mode]() {
     MS_LOG(DEBUG) << "Run device task DivMod start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
@@ -48,7 +48,7 @@ tensor::TensorPtr DivModAscendCustomize(const std::shared_ptr<OpRunner> &op, con
 
     LAUNCH_ACLNN(aclnnDivMod, device_context, op->stream_id(), x_tensor, y_tensor, mode, outputs[0]);
     MS_LOG(DEBUG) << "Run device task DivMod end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

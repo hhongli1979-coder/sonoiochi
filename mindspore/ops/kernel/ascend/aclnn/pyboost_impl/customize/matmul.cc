@@ -65,7 +65,7 @@ tensor::TensorPtr MatMulAscendCustomize(const std::shared_ptr<OpRunner> &op, con
     mat2_tensor_ = transpose(mat2_tensor, MatmulGetTransposePerm(mat2_tensor));
   }
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor_, mat2_tensor_]() {
+  PyBoostUtils::DispatchRun([op, input_tensor_, mat2_tensor_]() {
     MS_LOG(DEBUG) << "Run device task MatMul start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
@@ -78,7 +78,7 @@ tensor::TensorPtr MatMulAscendCustomize(const std::shared_ptr<OpRunner> &op, con
     auto cube_math_type = GetCubeMathType(IsAllowMatmulHF32());
     LAUNCH_ACLNN(aclnnMm, device_context, op->stream_id(), input_tensor_, mat2_tensor_, outputs[0], cube_math_type);
     MS_LOG(DEBUG) << "Run device task MatMul end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

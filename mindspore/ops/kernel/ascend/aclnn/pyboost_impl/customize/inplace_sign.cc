@@ -29,7 +29,7 @@ tensor::TensorPtr InplaceSignAscendCustomize(const std::shared_ptr<OpRunner> &op
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
   op->set_outputs({input_tensor});
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor]() {
+  PyBoostUtils::DispatchRun([op, input_tensor]() {
     auto device_context = op->device_context();
     // Malloc for input tensors
     PyBoostUtils::MallocOpInputs(device_context, input_tensor);
@@ -37,7 +37,7 @@ tensor::TensorPtr InplaceSignAscendCustomize(const std::shared_ptr<OpRunner> &op
     // Inplace output need be front
     LAUNCH_ACLNN(aclnnSign, device_context, op->stream_id(), input_tensor, input_tensor);
     MS_LOG(DEBUG) << "Launch InplaceSign end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

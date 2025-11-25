@@ -37,7 +37,7 @@ void GatherNdCall(const std::shared_ptr<OpRunner> &op, const TensorPtr &x_tensor
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), x_tensor, y_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, x_tensor, y_tensor]() {
+  PyBoostUtils::DispatchRun([op, x_tensor, y_tensor]() {
     MS_LOG(DEBUG) << "Run device task GatherNd start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
@@ -54,7 +54,7 @@ void GatherNdCall(const std::shared_ptr<OpRunner> &op, const TensorPtr &x_tensor
     const auto primitive = std::make_shared<Primitive>("GatherNd");
     PyBoostUtils::LaunchKernel(primitive, device_context, input_address_info, output_address_info, op->stream_id());
     MS_LOG(DEBUG) << "Run device task GatherNd end";
-  }));
+  });
 }
 }  // namespace
 

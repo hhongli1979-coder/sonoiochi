@@ -41,20 +41,19 @@ void LayerNormExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const Tens
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, input_tensor, normalized_shape_vector, weight_opt_tensor, bias_opt_tensor, eps_imm]() {
-      MS_LOG(DEBUG) << "Run device task LayerNormExt start";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor, weight_opt_tensor, bias_opt_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+  PyBoostUtils::DispatchRun([op, input_tensor, normalized_shape_vector, weight_opt_tensor, bias_opt_tensor, eps_imm]() {
+    MS_LOG(DEBUG) << "Run device task LayerNormExt start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, input_tensor, weight_opt_tensor, bias_opt_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
-      LAUNCH_ACLNN(aclnnLayerNorm, device_context, op->stream_id(), input_tensor, normalized_shape_vector,
-                   weight_opt_tensor, bias_opt_tensor, eps_imm, outputs[kIndex0], outputs[kIndex1], outputs[kIndex2]);
-      MS_LOG(DEBUG) << "Run device task LayerNormExt end";
-    }));
+    LAUNCH_ACLNN(aclnnLayerNorm, device_context, op->stream_id(), input_tensor, normalized_shape_vector,
+                 weight_opt_tensor, bias_opt_tensor, eps_imm, outputs[kIndex0], outputs[kIndex1], outputs[kIndex2]);
+    MS_LOG(DEBUG) << "Run device task LayerNormExt end";
+  });
 }
 }  // namespace pyboost
 }  // namespace kernel

@@ -30,7 +30,7 @@ tensor::TensorPtr InplaceLogAscendCustomize(const std::shared_ptr<OpRunner> &op,
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input);
   op->set_outputs({input});
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input]() {
+  PyBoostUtils::DispatchRun([op, input]() {
     auto device_context = op->device_context();
     // Malloc for input tensors
     PyBoostUtils::MallocOpInputs(device_context, input);
@@ -39,7 +39,7 @@ tensor::TensorPtr InplaceLogAscendCustomize(const std::shared_ptr<OpRunner> &op,
     MS_LOG(DEBUG) << "Call InplaceLog start";
     LAUNCH_ACLNN(aclnnInplaceLog, device_context, op->stream_id(), input);
     MS_LOG(DEBUG) << "Launch InplaceLog end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

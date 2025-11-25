@@ -97,34 +97,34 @@ tensor::TensorPtr IncreFlashAttentionAscendCustomize(
 
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, query_tensor, key_tensor_list_vector, value_tensor_list_vector, pse_shift_tensor, attn_mask_tensor,
-     actual_seq_lengths_vector_pair, dequant_scale1_tensor, quant_scale1_tensor, dequant_scale2_tensor,
-     quant_scale2_tensor, quant_offset2_tensor, antiquant_scale_tensor, antiquant_offset_tensor, block_table_tensor,
-     kv_padding_size_tensor, num_heads_imm, scale_value_imm_d, input_layout_str, num_key_value_heads_imm,
-     block_size_imm, inner_precise_imm]() {
-      const string op_name = "IncreFlashAttention";
-      MS_LOG(DEBUG) << "Run device task " << op_name << " start";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, query_tensor, key_tensor_list_vector, value_tensor_list_vector,
-                                   pse_shift_tensor, attn_mask_tensor, dequant_scale1_tensor, quant_scale1_tensor,
-                                   dequant_scale2_tensor, quant_scale2_tensor, quant_offset2_tensor,
-                                   antiquant_scale_tensor, antiquant_offset_tensor, block_table_tensor,
-                                   kv_padding_size_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+  PyBoostUtils::DispatchRun([op, query_tensor, key_tensor_list_vector, value_tensor_list_vector, pse_shift_tensor,
+                             attn_mask_tensor, actual_seq_lengths_vector_pair, dequant_scale1_tensor,
+                             quant_scale1_tensor, dequant_scale2_tensor, quant_scale2_tensor, quant_offset2_tensor,
+                             antiquant_scale_tensor, antiquant_offset_tensor, block_table_tensor,
+                             kv_padding_size_tensor, num_heads_imm, scale_value_imm_d, input_layout_str,
+                             num_key_value_heads_imm, block_size_imm, inner_precise_imm]() {
+    const string op_name = "IncreFlashAttention";
+    MS_LOG(DEBUG) << "Run device task " << op_name << " start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, query_tensor, key_tensor_list_vector, value_tensor_list_vector,
+                                 pse_shift_tensor, attn_mask_tensor, dequant_scale1_tensor, quant_scale1_tensor,
+                                 dequant_scale2_tensor, quant_scale2_tensor, quant_offset2_tensor,
+                                 antiquant_scale_tensor, antiquant_offset_tensor, block_table_tensor,
+                                 kv_padding_size_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
-      LAUNCH_ACLNN(aclnnIncreFlashAttentionV4, device_context, op->stream_id(), query_tensor, key_tensor_list_vector,
-                   value_tensor_list_vector, pse_shift_tensor, attn_mask_tensor, actual_seq_lengths_vector_pair,
-                   dequant_scale1_tensor, quant_scale1_tensor, dequant_scale2_tensor, quant_scale2_tensor,
-                   quant_offset2_tensor, antiquant_scale_tensor, antiquant_offset_tensor, block_table_tensor,
-                   kv_padding_size_tensor, num_heads_imm, scale_value_imm_d, input_layout_str, num_key_value_heads_imm,
-                   block_size_imm, inner_precise_imm, outputs[0]);
+    LAUNCH_ACLNN(aclnnIncreFlashAttentionV4, device_context, op->stream_id(), query_tensor, key_tensor_list_vector,
+                 value_tensor_list_vector, pse_shift_tensor, attn_mask_tensor, actual_seq_lengths_vector_pair,
+                 dequant_scale1_tensor, quant_scale1_tensor, dequant_scale2_tensor, quant_scale2_tensor,
+                 quant_offset2_tensor, antiquant_scale_tensor, antiquant_offset_tensor, block_table_tensor,
+                 kv_padding_size_tensor, num_heads_imm, scale_value_imm_d, input_layout_str, num_key_value_heads_imm,
+                 block_size_imm, inner_precise_imm, outputs[0]);
 
-      MS_LOG(DEBUG) << "Run device task " << op_name << " end";
-    }));
+    MS_LOG(DEBUG) << "Run device task " << op_name << " end";
+  });
   return op->output(0);
 }
 }  // namespace pyboost

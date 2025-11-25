@@ -32,7 +32,7 @@ tensor::TensorPtr InplaceMulsAscendCustomize(const std::shared_ptr<OpRunner> &op
   op->set_outputs({input_tensor});
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, other]() {
+  PyBoostUtils::DispatchRun([op, input_tensor, other]() {
     MS_LOG(DEBUG) << "Run device task InplaceMuls start";
     auto device_context = op->device_context();
     // Malloc for input tensors
@@ -41,7 +41,7 @@ tensor::TensorPtr InplaceMulsAscendCustomize(const std::shared_ptr<OpRunner> &op
     // Inplace output need be front
     LAUNCH_ACLNN(aclnnInplaceMuls, device_context, op->stream_id(), input_tensor, other);
     MS_LOG(DEBUG) << "Launch InplaceMuls end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

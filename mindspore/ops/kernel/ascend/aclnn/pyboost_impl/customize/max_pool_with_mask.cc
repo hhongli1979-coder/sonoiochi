@@ -38,7 +38,7 @@ void MaxPoolWithMaskAscendCustomize(const std::shared_ptr<OpRunner> &op, const T
   auto ceil_mode_scalar = GetValue<bool>(ceil_mode);
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
+  PyBoostUtils::DispatchRun(
     [op, x_tensor, kernel_size_array, strides_array, pads_array, dilation_array, ceil_mode_scalar]() {
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
@@ -50,7 +50,7 @@ void MaxPoolWithMaskAscendCustomize(const std::shared_ptr<OpRunner> &op, const T
       LAUNCH_ACLNN(aclnnMaxPool2dWithMask, device_context, op->stream_id(), x_tensor, kernel_size_array, strides_array,
                    pads_array, dilation_array, ceil_mode_scalar, outputs[0], outputs[1]);
       MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";
-    }));
+    });
 }
 }  // namespace pyboost
 }  // namespace kernel

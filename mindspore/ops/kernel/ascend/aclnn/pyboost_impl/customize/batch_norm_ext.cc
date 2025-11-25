@@ -42,23 +42,22 @@ void BatchNormExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const Tens
                                 mean_tensor, variance_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, weight_tensor, bias_tensor, mean_tensor,
-                                                  variance_tensor, training_imm, momentum_imm, eps_imm]() {
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor, weight_tensor, bias_tensor, mean_tensor,
-                                   variance_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+  PyBoostUtils::DispatchRun([op, input_tensor, weight_tensor, bias_tensor, mean_tensor, variance_tensor, training_imm,
+                             momentum_imm, eps_imm]() {
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, input_tensor, weight_tensor, bias_tensor, mean_tensor,
+                                 variance_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
-      LAUNCH_ACLNN(aclnnBatchNorm, device_context, op->stream_id(), input_tensor, weight_tensor, bias_tensor,
-                   mean_tensor, variance_tensor, training_imm, momentum_imm, eps_imm, outputs[kIndex0],
-                   outputs[kIndex1], outputs[kIndex2]);
-      op->set_outputs({op->output(0), op->output(kIndex1), op->output(kIndex2)});
-      MS_LOG(DEBUG) << "Launch aclnnBatchNorm end";
-    }));
+    LAUNCH_ACLNN(aclnnBatchNorm, device_context, op->stream_id(), input_tensor, weight_tensor, bias_tensor, mean_tensor,
+                 variance_tensor, training_imm, momentum_imm, eps_imm, outputs[kIndex0], outputs[kIndex1],
+                 outputs[kIndex2]);
+    op->set_outputs({op->output(0), op->output(kIndex1), op->output(kIndex2)});
+    MS_LOG(DEBUG) << "Launch aclnnBatchNorm end";
+  });
 }
 }  // namespace pyboost
 }  // namespace kernel

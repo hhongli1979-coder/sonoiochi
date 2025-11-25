@@ -29,7 +29,7 @@ tensor::TensorPtr DropoutDoMaskExtAscendCustomize(const std::shared_ptr<OpRunner
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input, mask);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input, mask, p]() {
+  PyBoostUtils::DispatchRun([op, input, mask, p]() {
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
@@ -39,7 +39,7 @@ tensor::TensorPtr DropoutDoMaskExtAscendCustomize(const std::shared_ptr<OpRunner
     auto p_value = static_cast<double>(p->value());
 
     LAUNCH_ACLNN(aclnnDropoutDoMask, device_context, op->stream_id(), input, mask, p_value, outputs[kIndex0]);
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

@@ -42,7 +42,7 @@ tensor::TensorPtr RoundAscendCustomize(const std::shared_ptr<OpRunner> &op, cons
   }
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, decimals_imm]() {
+  PyBoostUtils::DispatchRun([op, input_tensor, decimals_imm]() {
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
@@ -51,7 +51,7 @@ tensor::TensorPtr RoundAscendCustomize(const std::shared_ptr<OpRunner> &op, cons
     PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
     LAUNCH_ACLNN(aclnnRoundDecimals, device_context, op->stream_id(), input_tensor, decimals_imm, outputs[0]);
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

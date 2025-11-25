@@ -42,24 +42,23 @@ std::tuple<tensor::TensorPtr, tensor::TensorPtr, tensor::TensorPtr> AdamWAscendC
     PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), var, m, v, grad, step);
   }
 
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, var, m, v, max_v, grad, step, lr_imm, beta1_imm, beta2_imm,
-                                                  decay_imm, epsilon_imm, amsgrad_imm, maximize_imm]() {
-      auto device_context = op->device_context();
+  PyBoostUtils::DispatchRun([op, var, m, v, max_v, grad, step, lr_imm, beta1_imm, beta2_imm, decay_imm, epsilon_imm,
+                             amsgrad_imm, maximize_imm]() {
+    auto device_context = op->device_context();
 
-      MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
-      if (amsgrad_imm) {
-        PyBoostUtils::MallocOpInputs(device_context, var, m, v, max_v, grad, step);
-        LAUNCH_ACLNN(aclnnApplyAdamWV2, device_context, op->stream_id(), var, m, v, max_v, grad, step, lr_imm,
-                     beta1_imm, beta2_imm, decay_imm, epsilon_imm, amsgrad_imm, maximize_imm);
-      } else {
-        PyBoostUtils::MallocOpInputs(device_context, var, m, v, grad, step);
-        LAUNCH_ACLNN(aclnnApplyAdamWV2, device_context, op->stream_id(), var, m, v, nullptr, grad, step, lr_imm,
-                     beta1_imm, beta2_imm, decay_imm, epsilon_imm, amsgrad_imm, maximize_imm);
-      }
+    MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
+    if (amsgrad_imm) {
+      PyBoostUtils::MallocOpInputs(device_context, var, m, v, max_v, grad, step);
+      LAUNCH_ACLNN(aclnnApplyAdamWV2, device_context, op->stream_id(), var, m, v, max_v, grad, step, lr_imm, beta1_imm,
+                   beta2_imm, decay_imm, epsilon_imm, amsgrad_imm, maximize_imm);
+    } else {
+      PyBoostUtils::MallocOpInputs(device_context, var, m, v, grad, step);
+      LAUNCH_ACLNN(aclnnApplyAdamWV2, device_context, op->stream_id(), var, m, v, nullptr, grad, step, lr_imm,
+                   beta1_imm, beta2_imm, decay_imm, epsilon_imm, amsgrad_imm, maximize_imm);
+    }
 
-      MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";
-    }));
+    MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";
+  });
   return std::make_tuple(var, m, v);
 }
 }  // namespace pyboost

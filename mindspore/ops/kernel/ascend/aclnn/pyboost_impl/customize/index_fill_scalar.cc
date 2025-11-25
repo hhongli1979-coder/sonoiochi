@@ -70,7 +70,7 @@ tensor::TensorPtr IndexFillScalarAscendCustomize(const std::shared_ptr<OpRunner>
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input, dim_imm, index_vector, value]() {
+  PyBoostUtils::DispatchRun([op, input, dim_imm, index_vector, value]() {
     MS_LOG(DEBUG) << "Run device task "
                   << " end";
     auto device_context = op->device_context();
@@ -89,7 +89,7 @@ tensor::TensorPtr IndexFillScalarAscendCustomize(const std::shared_ptr<OpRunner>
                    outputs[0]);
       MS_LOG(DEBUG) << "Run IndexFillScalar device task end";
     }
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

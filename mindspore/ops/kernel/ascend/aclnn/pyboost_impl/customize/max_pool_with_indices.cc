@@ -52,19 +52,18 @@ tensor::TensorPtr MaxPoolWithIndicesAscendCustomize(const std::shared_ptr<OpRunn
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, x_tensor, kernel_size, strides, pads, dilation, ceil_mode]() {
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, x_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
-      MaxPoolWithIndicesAscendCall(op, device_context, x_tensor, kernel_size, strides, pads, dilation, ceil_mode,
-                                   outputs);
-      MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";
-    }));
+  PyBoostUtils::DispatchRun([op, x_tensor, kernel_size, strides, pads, dilation, ceil_mode]() {
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, x_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
+    MaxPoolWithIndicesAscendCall(op, device_context, x_tensor, kernel_size, strides, pads, dilation, ceil_mode,
+                                 outputs);
+    MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";
+  });
   return op->output(0);
 }
 }  // namespace pyboost

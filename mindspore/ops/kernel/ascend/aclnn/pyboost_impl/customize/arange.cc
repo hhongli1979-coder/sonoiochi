@@ -29,7 +29,7 @@ tensor::TensorPtr ArangeAscendCustomize(const std::shared_ptr<OpRunner> &op, con
 
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, start, end, step]() {
+  PyBoostUtils::DispatchRun([op, start, end, step]() {
     auto device_context = op->device_context();
 
     PyBoostUtils::MallocOpOutputs(device_context, op->outputs());
@@ -37,7 +37,7 @@ tensor::TensorPtr ArangeAscendCustomize(const std::shared_ptr<OpRunner> &op, con
     MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
     LAUNCH_ACLNN(aclnnArange, device_context, op->stream_id(), start, end, step, op->output(0));
     MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

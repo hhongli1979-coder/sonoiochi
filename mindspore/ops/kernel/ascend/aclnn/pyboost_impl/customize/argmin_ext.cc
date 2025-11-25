@@ -49,18 +49,17 @@ tensor::TensorPtr ArgMinAscendCustomize(const std::shared_ptr<OpRunner> &op, con
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, real_input, real_dim, real_keepdim, dim_is_none]() {
-      MS_LOG(DEBUG) << "Run device task ArgMin start";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, real_input);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      LAUNCH_ACLNN(aclnnArgMin, device_context, op->stream_id(), real_input, real_dim, real_keepdim, outputs[0]);
-      MS_LOG(DEBUG) << "Run device task ArgMin end";
-    }));
+  PyBoostUtils::DispatchRun([op, real_input, real_dim, real_keepdim, dim_is_none]() {
+    MS_LOG(DEBUG) << "Run device task ArgMin start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, real_input);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    LAUNCH_ACLNN(aclnnArgMin, device_context, op->stream_id(), real_input, real_dim, real_keepdim, outputs[0]);
+    MS_LOG(DEBUG) << "Run device task ArgMin end";
+  });
   return op->output(0);
 }
 }  // namespace pyboost

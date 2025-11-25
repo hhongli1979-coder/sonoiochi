@@ -43,7 +43,7 @@ void TileAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &i
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_x_tensor, multiples_vector]() {
+  PyBoostUtils::DispatchRun([op, input_x_tensor, multiples_vector]() {
     MS_LOG(DEBUG) << "Run device task Tile start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
@@ -52,6 +52,6 @@ void TileAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &i
 
     LAUNCH_ACLNN(aclnnRepeat, device_context, op->stream_id(), input_x_tensor, multiples_vector, outputs[0]);
     MS_LOG(DEBUG) << "Run device task Tile end";
-  }));
+  });
 }
 }  // namespace mindspore::kernel::pyboost

@@ -44,7 +44,7 @@ tensor::TensorPtr ArgMaxAscendCustomize(const std::shared_ptr<OpRunner> &op, con
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_x_imm, dim_imm, keepdim_imm]() {
+  PyBoostUtils::DispatchRun([op, input_x_imm, dim_imm, keepdim_imm]() {
     MS_LOG(DEBUG) << "Run device task ArgMax end";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
@@ -55,7 +55,7 @@ tensor::TensorPtr ArgMaxAscendCustomize(const std::shared_ptr<OpRunner> &op, con
 
     LAUNCH_ACLNN(aclnnArgMax, device_context, op->stream_id(), input_x_imm, dim_imm, keepdim_imm, outputs[0]);
     MS_LOG(DEBUG) << "Run device task ArgMax end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

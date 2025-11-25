@@ -191,7 +191,7 @@ class CustomMulPyboost : public Function<CustomMulPyboost> {
     kernel::pyboost::PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
     // Async
-    kernel::pyboost::PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, x, y]() {
+    kernel::pyboost::PyBoostUtils::DispatchRun([op, x, y]() {
       MS_LOG(DEBUG) << "Run device task Add start";
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
@@ -201,7 +201,7 @@ class CustomMulPyboost : public Function<CustomMulPyboost> {
       kernel::pyboost::PyBoostUtils::MallocOpOutputs(device_context, outputs);
       LAUNCH_ACLNN(aclnnMul, device_context, op->stream_id(), x, y, outputs[0]);
       MS_LOG(DEBUG) << "Run device task Add end";
-    }));
+    });
 
     bool x_require_grad = ctx->NeedGrad(x);
     bool y_require_grad = ctx->NeedGrad(y);

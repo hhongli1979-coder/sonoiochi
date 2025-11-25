@@ -32,7 +32,7 @@ void MatMulExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorP
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, mat2_tensor]() {
+  PyBoostUtils::DispatchRun([op, input_tensor, mat2_tensor]() {
     MS_LOG(DEBUG) << "Run device task BatchMatMulExt start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
@@ -44,7 +44,7 @@ void MatMulExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorP
     auto cube_math_type = GetCubeMathType(IsAllowMatmulHF32());
     LAUNCH_ACLNN(aclnnMatmul, device_context, op->stream_id(), input_tensor, mat2_tensor, outputs[0], cube_math_type);
     MS_LOG(DEBUG) << "Run device task BatchMatMulExt end";
-  }));
+  });
 }
 }  // namespace pyboost
 }  // namespace kernel

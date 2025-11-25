@@ -34,7 +34,7 @@ tensor::TensorPtr InplaceBernoulliScalarAscendCustomize(const std::shared_ptr<Op
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input);
   op->set_outputs({input});
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input, p_scalar, seed_imm, offset_imm]() {
+  PyBoostUtils::DispatchRun([op, input, p_scalar, seed_imm, offset_imm]() {
     MS_LOG(DEBUG) << "Run device task InplaceBernoulliScalar start";
     auto device_context = op->device_context();
     // Malloc for input tensors
@@ -42,7 +42,7 @@ tensor::TensorPtr InplaceBernoulliScalarAscendCustomize(const std::shared_ptr<Op
     // Inplace output need be front
     LAUNCH_ACLNN(aclnnInplaceBernoulli, device_context, op->stream_id(), input, p_scalar, seed_imm, offset_imm);
     MS_LOG(DEBUG) << "Launch InplaceBernoulliScalar end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

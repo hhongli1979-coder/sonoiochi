@@ -33,16 +33,15 @@ tensor::TensorPtr KVCacheScatterUpdateAscendCustomize(const std::shared_ptr<OpRu
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), var_tensor, indices_tensor, updates_tensor);
   op->set_outputs({var_tensor});
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, var_tensor, indices_tensor, updates_tensor, axis_imm]() {
-      MS_LOG(DEBUG) << "Run device task InplaceScatterUpdate start";
-      auto device_context = op->device_context();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, var_tensor, indices_tensor, updates_tensor);
-      LAUNCH_ACLNN(aclnnInplaceScatterUpdate, device_context, op->stream_id(), var_tensor, indices_tensor,
-                   updates_tensor, axis_imm);
-      MS_LOG(DEBUG) << "Run device task InplaceScatterUpdate end";
-    }));
+  PyBoostUtils::DispatchRun([op, var_tensor, indices_tensor, updates_tensor, axis_imm]() {
+    MS_LOG(DEBUG) << "Run device task InplaceScatterUpdate start";
+    auto device_context = op->device_context();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, var_tensor, indices_tensor, updates_tensor);
+    LAUNCH_ACLNN(aclnnInplaceScatterUpdate, device_context, op->stream_id(), var_tensor, indices_tensor, updates_tensor,
+                 axis_imm);
+    MS_LOG(DEBUG) << "Run device task InplaceScatterUpdate end";
+  });
   return op->output(0);
 }
 }  // namespace pyboost

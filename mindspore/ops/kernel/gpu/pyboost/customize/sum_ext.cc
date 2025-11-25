@@ -30,32 +30,31 @@ void SumExtGPUCall(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_t
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, axis, keep_dims, skip_mode]() {
-      MS_LOG(DEBUG) << "For 'SumExt', the gpu task 'ReduceSum' start";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      const auto primitive = std::make_shared<Primitive>(prim::kPrimReduceSum->name());
-      MS_EXCEPTION_IF_NULL(primitive);
+  PyBoostUtils::DispatchRun([op, input_tensor, axis, keep_dims, skip_mode]() {
+    MS_LOG(DEBUG) << "For 'SumExt', the gpu task 'ReduceSum' start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    const auto primitive = std::make_shared<Primitive>(prim::kPrimReduceSum->name());
+    MS_EXCEPTION_IF_NULL(primitive);
 
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor);
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      // Set new Abstract for ReduceSum
-      std::vector<AbstractBasePtr> input_abs{input_tensor->ToAbstract(), axis->ToAbstract(), keep_dims->ToAbstract(),
-                                             skip_mode->ToAbstract()};
+    PyBoostUtils::MallocOpInputs(device_context, input_tensor);
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    // Set new Abstract for ReduceSum
+    std::vector<AbstractBasePtr> input_abs{input_tensor->ToAbstract(), axis->ToAbstract(), keep_dims->ToAbstract(),
+                                           skip_mode->ToAbstract()};
 
-      const auto &input_address_info = PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), input_abs,
-                                                                    input_tensor, axis, keep_dims, skip_mode);
-      const auto &output_address_info =
-        PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), {op->output_abs()}, outputs);
+    const auto &input_address_info = PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), input_abs,
+                                                                  input_tensor, axis, keep_dims, skip_mode);
+    const auto &output_address_info =
+      PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), {op->output_abs()}, outputs);
 
-      PyBoostUtils::LaunchKernel(primitive, device_context, input_address_info, output_address_info, op->stream_id());
-      auto sync = runtime::RuntimeConf::GetInstance()->launch_blocking();
-      if (sync && !device_context->device_res_manager_->SyncAllStreams()) {
-        MS_LOG(EXCEPTION) << "SyncStream failed for op " << primitive->name();
-      }
-      MS_LOG(DEBUG) << "For 'SumExt', the gpu task 'ReduceSum' end";
-    }));
+    PyBoostUtils::LaunchKernel(primitive, device_context, input_address_info, output_address_info, op->stream_id());
+    auto sync = runtime::RuntimeConf::GetInstance()->launch_blocking();
+    if (sync && !device_context->device_res_manager_->SyncAllStreams()) {
+      MS_LOG(EXCEPTION) << "SyncStream failed for op " << primitive->name();
+    }
+    MS_LOG(DEBUG) << "For 'SumExt', the gpu task 'ReduceSum' end";
+  });
 }
 }  // namespace
 

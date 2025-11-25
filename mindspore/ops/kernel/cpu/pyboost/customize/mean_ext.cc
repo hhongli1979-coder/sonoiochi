@@ -30,25 +30,24 @@ void MeanExtCPUCall(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, axis, keep_dims, input_abs]() {
-      MS_LOG(DEBUG) << "For 'MeanExt', the cpu task 'ReduceMean' start";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      const auto primitive = std::make_shared<Primitive>(prim::kPrimReduceMean->name());
-      MS_EXCEPTION_IF_NULL(primitive);
+  PyBoostUtils::DispatchRun([op, input_tensor, axis, keep_dims, input_abs]() {
+    MS_LOG(DEBUG) << "For 'MeanExt', the cpu task 'ReduceMean' start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    const auto primitive = std::make_shared<Primitive>(prim::kPrimReduceMean->name());
+    MS_EXCEPTION_IF_NULL(primitive);
 
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor);
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    PyBoostUtils::MallocOpInputs(device_context, input_tensor);
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
-      const auto &input_address_info =
-        PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), input_abs, input_tensor, axis, keep_dims);
-      const auto &output_address_info =
-        PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), {op->output_abs()}, outputs);
+    const auto &input_address_info =
+      PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), input_abs, input_tensor, axis, keep_dims);
+    const auto &output_address_info =
+      PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), {op->output_abs()}, outputs);
 
-      PyBoostUtils::LaunchKernel(primitive, device_context, input_address_info, output_address_info);
-      MS_LOG(DEBUG) << "For 'MeanExt', the cpu task 'ReduceMean' end";
-    }));
+    PyBoostUtils::LaunchKernel(primitive, device_context, input_address_info, output_address_info);
+    MS_LOG(DEBUG) << "For 'MeanExt', the cpu task 'ReduceMean' end";
+  });
 }
 }  // namespace
 

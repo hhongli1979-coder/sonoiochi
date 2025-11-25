@@ -35,7 +35,7 @@ tensor::TensorPtr RandnLikeAscendCustomize(const std::shared_ptr<OpRunner> &op, 
   PyBoostUtils::PrepareOpOutputs(device_context, op->stream_id(), outputs);
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, tensor_tensor, seed_imm, offset_imm]() {
+  PyBoostUtils::DispatchRun([op, tensor_tensor, seed_imm, offset_imm]() {
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     constexpr float mean_imm = 0.0;
@@ -47,7 +47,7 @@ tensor::TensorPtr RandnLikeAscendCustomize(const std::shared_ptr<OpRunner> &op, 
 
     LAUNCH_ACLNN(aclnnInplaceNormal, device_context, op->stream_id(), outputs[kIndex0], mean_imm, std_imm, seed_imm,
                  offset_imm);
-  }));
+  });
   return outputs[kIndex0];
 }
 }  // namespace pyboost

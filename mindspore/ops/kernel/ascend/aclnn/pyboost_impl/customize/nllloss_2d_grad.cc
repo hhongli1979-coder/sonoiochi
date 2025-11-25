@@ -46,22 +46,21 @@ tensor::TensorPtr NLLLoss2dGradAscendCustomize(const std::shared_ptr<OpRunner> &
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<runtime::PyBoostDeviceTask>([op, loss_grad_tensor, logits_tensor, labels_tensor, weight_tensor,
-                                                  reduction_value, ignore_index_imm, total_weight_tensor]() {
-      MS_LOG(DEBUG) << "Run device task NLLLoss2dGrad start";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, loss_grad_tensor, logits_tensor, labels_tensor, weight_tensor,
-                                   total_weight_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      ScalarPtr alpha = std::make_shared<Int64Imm>(1);
-      LAUNCH_ACLNN(aclnnNLLLoss2dBackward, device_context, op->stream_id(), loss_grad_tensor, logits_tensor,
-                   labels_tensor, weight_tensor, reduction_value, ignore_index_imm, total_weight_tensor, outputs[0]);
-      MS_LOG(DEBUG) << "Run device task NLLLoss2dGrad end";
-    }));
+  PyBoostUtils::DispatchRun([op, loss_grad_tensor, logits_tensor, labels_tensor, weight_tensor, reduction_value,
+                             ignore_index_imm, total_weight_tensor]() {
+    MS_LOG(DEBUG) << "Run device task NLLLoss2dGrad start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, loss_grad_tensor, logits_tensor, labels_tensor, weight_tensor,
+                                 total_weight_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    ScalarPtr alpha = std::make_shared<Int64Imm>(1);
+    LAUNCH_ACLNN(aclnnNLLLoss2dBackward, device_context, op->stream_id(), loss_grad_tensor, logits_tensor,
+                 labels_tensor, weight_tensor, reduction_value, ignore_index_imm, total_weight_tensor, outputs[0]);
+    MS_LOG(DEBUG) << "Run device task NLLLoss2dGrad end";
+  });
   return op->output(0);
 }
 }  // namespace pyboost

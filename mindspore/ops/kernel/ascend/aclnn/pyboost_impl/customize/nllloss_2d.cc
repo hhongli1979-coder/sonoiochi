@@ -43,20 +43,19 @@ std::tuple<tensor::TensorPtr, tensor::TensorPtr> NLLLoss2dAscendCustomize(
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, logits_tensor, label_tensor, weight_tensor, reduction_value, ignore_index_imm]() {
-      MS_LOG(DEBUG) << "Run device task NLLLoss2d start";
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, logits_tensor, label_tensor, weight_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      ScalarPtr alpha = std::make_shared<Int64Imm>(1);
-      LAUNCH_ACLNN(aclnnNLLLoss2d, device_context, op->stream_id(), logits_tensor, label_tensor, weight_tensor,
-                   reduction_value, ignore_index_imm, outputs[0], outputs[1]);
-      MS_LOG(DEBUG) << "Run device task NLLLoss2d end";
-    }));
+  PyBoostUtils::DispatchRun([op, logits_tensor, label_tensor, weight_tensor, reduction_value, ignore_index_imm]() {
+    MS_LOG(DEBUG) << "Run device task NLLLoss2d start";
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, logits_tensor, label_tensor, weight_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    ScalarPtr alpha = std::make_shared<Int64Imm>(1);
+    LAUNCH_ACLNN(aclnnNLLLoss2d, device_context, op->stream_id(), logits_tensor, label_tensor, weight_tensor,
+                 reduction_value, ignore_index_imm, outputs[0], outputs[1]);
+    MS_LOG(DEBUG) << "Run device task NLLLoss2d end";
+  });
   return std::make_tuple(op->output(0), op->output(1));
 }
 }  // namespace pyboost

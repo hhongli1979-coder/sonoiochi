@@ -114,7 +114,7 @@ void AsyncRQueue::WorkerLoop() {
   BindCoreForThread();
 
   while (true) {
-    std::shared_ptr<AsyncTask> task = tasks_queue_->Head();
+    const auto &task = tasks_queue_->Head();
 
     MS_LOG(DEBUG) << "Get task";
     MS_EXCEPTION_IF_NULL(task);
@@ -146,7 +146,7 @@ void AsyncRQueue::WorkerLoop() {
   }
 }
 
-void AsyncRQueue::Push(const AsyncTaskPtr &task) {
+void AsyncRQueue::Push(AsyncTaskPtr &&task) {
   static bool blocking_run = common::GetEnv(kMsDevHostBlockingRun) == "1";
   if (blocking_run || disable_multi_thread_) {
     task->Run();
@@ -165,7 +165,7 @@ void AsyncRQueue::Push(const AsyncTaskPtr &task) {
   if (current_level_ >= wait_level_) {
     MS_LOG(EXCEPTION) << "Cannot push task from thread " << current_level_ << " to queue " << wait_level_;
   }
-  tasks_queue_->Enqueue(task);
+  tasks_queue_->Enqueue(std::move(task));
 }
 
 bool AsyncRQueue::CanPush() const {
@@ -215,8 +215,7 @@ void AsyncRQueue::Clear() {
 
     // Avoid to push task after WorkerJoin.
     if (worker_ != nullptr && worker_->joinable()) {
-      auto task = std::make_shared<WaitTask>();
-      tasks_queue_->Enqueue(task);
+      tasks_queue_->Enqueue(std::make_unique<WaitTask>());
     }
   }
   // There is still one task in progress
@@ -250,8 +249,7 @@ void AsyncRQueue::WorkerJoin() {
     // Avoid worker thread join itself which will cause deadlock
     if (worker_->joinable() && worker_->get_id() != std::this_thread::get_id()) {
       {
-        auto task = std::make_shared<ExitTask>();
-        tasks_queue_->Enqueue(task);
+        tasks_queue_->Enqueue(std::make_unique<ExitTask>());
         MS_LOG(DEBUG) << "Push exit task and notify all";
       }
       worker_->join();

@@ -42,7 +42,7 @@ void GroupNormAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorP
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor, gamma_opt_tensor, beta_opt_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
+  PyBoostUtils::DispatchRun(
     [op, input_tensor, gamma_opt_tensor, beta_opt_tensor, N, C, HxW, num_groups_imm, eps_imm]() {
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
@@ -54,7 +54,7 @@ void GroupNormAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorP
       LAUNCH_ACLNN(aclnnGroupNorm, device_context, op->stream_id(), input_tensor, gamma_opt_tensor, beta_opt_tensor, N,
                    C, HxW, num_groups_imm, eps_imm, outputs[kIndex0], outputs[kIndex1], outputs[kIndex2]);
       MS_LOG(DEBUG) << "Launch end";
-    }));
+    });
 }
 }  // namespace pyboost
 }  // namespace kernel

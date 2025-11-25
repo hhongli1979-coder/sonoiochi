@@ -32,7 +32,7 @@ tensor::TensorPtr LerpScalarAscendCustomize(const std::shared_ptr<OpRunner> &op,
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, end_tensor, weight]() {
+  PyBoostUtils::DispatchRun([op, input_tensor, end_tensor, weight]() {
     MS_LOG(DEBUG) << "Run device task Lerps start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
@@ -42,7 +42,7 @@ tensor::TensorPtr LerpScalarAscendCustomize(const std::shared_ptr<OpRunner> &op,
     PyBoostUtils::MallocOpOutputs(device_context, outputs);
     LAUNCH_ACLNN(aclnnLerps, device_context, op->stream_id(), input_tensor, end_tensor, weight, outputs[0]);
     MS_LOG(DEBUG) << "Run device task Lerps end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

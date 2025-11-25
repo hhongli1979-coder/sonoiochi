@@ -14,7 +14,6 @@ ProfileTrackerTask();
 
 // Async
 PyBoostUtils::DispatchRun(
-std::make_shared<runtime::PyBoostDeviceTask>(
   [op, ${real_call_args}]() {
     MS_LOG(DEBUG) << "Run device task " << op_name() << " end";
     auto device_context = op->device_context();
@@ -27,7 +26,6 @@ std::make_shared<runtime::PyBoostDeviceTask>(
     LAUNCH_ACLNN(${aclnn_name}, device_context, op->stream_id(), ${real_call_args}${outputs}${cube_math_type});
     MS_LOG(DEBUG) << "Run device task " << op_name() << " end";
   }
-)
 );
 op->CreateOutputSimpleInfo();
 ProfileTrackerInput(${call_args});

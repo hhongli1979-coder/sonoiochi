@@ -59,7 +59,7 @@ tensor::TensorPtr InnerIndexAscendCustomize(const std::shared_ptr<OpRunner> &op,
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, indices_tensor_vector]() {
+  PyBoostUtils::DispatchRun([op, input_tensor, indices_tensor_vector]() {
     MS_LOG(DEBUG) << "Run device task InnerIndex start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
@@ -69,7 +69,7 @@ tensor::TensorPtr InnerIndexAscendCustomize(const std::shared_ptr<OpRunner> &op,
     PyBoostUtils::MallocOpOutputs(device_context, outputs);
     LAUNCH_ACLNN(aclnnIndex, device_context, op->stream_id(), input_tensor, indices_tensor_vector, outputs[0]);
     MS_LOG(DEBUG) << "Run device task InnerIndex end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost

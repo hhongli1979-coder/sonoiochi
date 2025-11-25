@@ -24,7 +24,7 @@ PyObject* ${func_name}_OP(const PrimitivePtr &prim, const std::vector<ops::OP_DT
         GilReleaseWithCheck release_gil;
         op_run_info->source_type = source_type;
         DispatchOp(
-            std::make_shared<PyboostPromiseTask>(
+            std::make_unique<PyboostPromiseTask>(
             [${op_args}, comm_handle, target, promises](const PyboostOpRunInfoPtr &op_run_info) {
                 MS_LOG(DEBUG) << "Run frontend task ${func_name} start";
 

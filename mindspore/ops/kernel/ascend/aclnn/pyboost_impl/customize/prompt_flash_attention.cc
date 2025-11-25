@@ -80,24 +80,23 @@ tensor::TensorPtr PromptFlashAttentionAscendCustomize(
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, query, key, value, atten_mask, actual_seq_qlen, actual_seq_qlen_kv, pse_shift, deq_scale1, quant_scale1,
-     deq_scale2, quant_scale2, quant_offset2, num_heads, scale_value, pre_tokens, next_tokens, input_layout,
-     num_key_value_heads, sparse_mode, inner_precise]() {
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, query, key, value, atten_mask, pse_shift, deq_scale1, quant_scale1,
-                                   deq_scale2, quant_scale2, quant_offset2);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
-      PromptFlashAttentionAscendCall(op, device_context, query, key, value, atten_mask, actual_seq_qlen,
-                                     actual_seq_qlen_kv, pse_shift, deq_scale1, quant_scale1, deq_scale2, quant_scale2,
-                                     quant_offset2, num_heads, scale_value, pre_tokens, next_tokens, input_layout,
-                                     num_key_value_heads, sparse_mode, inner_precise, outputs);
-      MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";
-    }));
+  PyBoostUtils::DispatchRun([op, query, key, value, atten_mask, actual_seq_qlen, actual_seq_qlen_kv, pse_shift,
+                             deq_scale1, quant_scale1, deq_scale2, quant_scale2, quant_offset2, num_heads, scale_value,
+                             pre_tokens, next_tokens, input_layout, num_key_value_heads, sparse_mode, inner_precise]() {
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, query, key, value, atten_mask, pse_shift, deq_scale1, quant_scale1,
+                                 deq_scale2, quant_scale2, quant_offset2);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
+    PromptFlashAttentionAscendCall(op, device_context, query, key, value, atten_mask, actual_seq_qlen,
+                                   actual_seq_qlen_kv, pse_shift, deq_scale1, quant_scale1, deq_scale2, quant_scale2,
+                                   quant_offset2, num_heads, scale_value, pre_tokens, next_tokens, input_layout,
+                                   num_key_value_heads, sparse_mode, inner_precise, outputs);
+    MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";
+  });
   return op->output(0);
 }
 }  // namespace pyboost

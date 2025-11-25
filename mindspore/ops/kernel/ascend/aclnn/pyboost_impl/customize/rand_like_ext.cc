@@ -35,7 +35,7 @@ tensor::TensorPtr RandLikeExtAscendCustomize(const std::shared_ptr<OpRunner> &op
   PyBoostUtils::PrepareOpOutputs(device_context, op->stream_id(), outputs);
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, tensor_tensor, seed_imm, offset_imm]() {
+  PyBoostUtils::DispatchRun([op, tensor_tensor, seed_imm, offset_imm]() {
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     constexpr double from_imm = 0.0;
@@ -47,7 +47,7 @@ tensor::TensorPtr RandLikeExtAscendCustomize(const std::shared_ptr<OpRunner> &op
 
     LAUNCH_ACLNN(aclnnInplaceUniform, device_context, op->stream_id(), outputs[kIndex0], from_imm, to_imm, seed_imm,
                  offset_imm);
-  }));
+  });
   return outputs[kIndex0];
 }
 }  // namespace pyboost

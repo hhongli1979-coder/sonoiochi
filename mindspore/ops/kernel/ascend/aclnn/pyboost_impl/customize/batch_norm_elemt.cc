@@ -45,8 +45,7 @@ tensor::TensorPtr BatchNormElemtAscendCustomize(const std::shared_ptr<OpRunner> 
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, weight_tensor, bias_tensor,
-                                                                          mean_tensor, invstd_tensor, eps_imm]() {
+  PyBoostUtils::DispatchRun([op, input_tensor, weight_tensor, bias_tensor, mean_tensor, invstd_tensor, eps_imm]() {
     std::string op_name = op->primitive()->name();
     MS_LOG(DEBUG) << "Run device task " << op_name << " end";
     auto device_context = op->device_context();
@@ -59,7 +58,7 @@ tensor::TensorPtr BatchNormElemtAscendCustomize(const std::shared_ptr<OpRunner> 
     LAUNCH_ACLNN(aclnnBatchNormElemt, device_context, op->stream_id(), input_tensor, weight_tensor, bias_tensor,
                  mean_tensor, invstd_tensor, eps_imm_d, outputs[0]);
     MS_LOG(DEBUG) << "Run device task " << op_name << " end";
-  }));
+  });
   return op->output(0);
 }
 }  // namespace pyboost
