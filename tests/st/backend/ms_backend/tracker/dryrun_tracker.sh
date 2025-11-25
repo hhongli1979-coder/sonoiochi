@@ -20,5 +20,7 @@ export RANK_SIZE=2
 export RANK_ID=0
 export GLOG_v=1
 export MS_ALLOC_CONF="memory_tracker:True"
+TEST_FILE=$1
+LOG_FILE=$2
 
-python ${BASE_PATH}/tracker_pynative.py > ${BASE_PATH}/tracker.log 2>&1
+python ${BASE_PATH}/${TEST_FILE} > ${BASE_PATH}/${LOG_FILE} 2>&1
