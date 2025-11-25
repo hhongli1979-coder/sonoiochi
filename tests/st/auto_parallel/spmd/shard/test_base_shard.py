@@ -12,8 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""test base shard training"""
 
 import os
+
 from tests.mark_utils import arg_mark
 
 
@@ -35,4 +37,16 @@ def test_base_shard():
     '''
     case_name = "test_base_shard"
     master_port = 11333
+    run_case(case_name, master_port)
+
+
+@arg_mark(plat_marks=["platform_ascend910b"], level_mark="level0", card_mark="allcards", essential_mark="unessential")
+def test_resume_training():
+    """
+    Feature: resume training with no_init_parameters + cell shard + hsdp + init param + loss repeat + partial.
+    Description: Test base shard resume training.
+    Expectation: Run success.
+    """
+    case_name = "test_resume_training"
+    master_port = 11334
     run_case(case_name, master_port)
