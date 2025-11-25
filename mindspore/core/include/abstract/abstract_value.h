@@ -415,6 +415,7 @@ class MS_CORE_API AbstractClass final : public AbstractBase {
 
   AbstractBasePtr Broaden() const override { return Clone(); }
 
+  // to build test ms
   AbstractBasePtr Join(const AbstractBasePtr &other) override;
 
  private:
