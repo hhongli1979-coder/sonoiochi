@@ -170,6 +170,67 @@ void AddStreamIdByGroup(const AnfNodePtr &node, DeviceResManager *device_res_man
     }
   }
 }
+
+bool GetBlockingValue(const mindspore::AnfNodePtr &anf_node) {
+  constexpr size_t kBlockInputIndex = 3;
+  MS_EXCEPTION_IF_NULL(anf_node);
+  auto cnode = anf_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  const auto &kernel_with_index = common::AnfAlgo::VisitKernelWithReturnType(cnode->input(kBlockInputIndex), 0, true);
+  auto block_input = kernel_with_index.first;
+  MS_EXCEPTION_IF_NULL(block_input);
+  if (!block_input->isa<ValueNode>()) {
+    MS_LOG(WARNING) << "Get to value failed, the second input of MoveTo is not a ValueNode.";
+    return true;
+  }
+  auto block_value_node = block_input->cast<ValueNodePtr>();
+  auto block_value = block_value_node->value();
+  if (!block_value->isa<BoolImm>()) {
+    return true;
+  }
+  return block_value->cast<BoolImmPtr>()->value();
+}
+
+bool CheckNonBlockingMoveTo(const NotNull<mindspore::KernelGraphPtr> &kernel_graph, const CNodePtr &kernel,
+                            size_t exec_idx, const std::vector<CNodePtr> &exec_order) {
+  if (GetBlockingValue(kernel)) {
+    return true;
+  }
+  const auto manager = kernel_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  const auto &node_users = manager->node_users();
+  const auto &users_iter = node_users.find(kernel);
+  if (users_iter == node_users.end()) {
+    return true;
+  }
+  static const std::map<PrimitivePtr, std::set<PrimitivePtr>> kNonBlockingMoveToCheckMap = {
+    {prim::kPrimAlltoAllV, {prim::kPrimNonZero}}};
+  for (const auto &user : users_iter->second) {
+    const auto blocking_prim = kNonBlockingMoveToCheckMap.find(GetCNodePrimitive(user.first));
+    if (blocking_prim == kNonBlockingMoveToCheckMap.end()) {
+      continue;
+    }
+    bool blocked = false;
+    for (size_t i = exec_idx + 1; i < exec_order.size(); ++i) {
+      const auto &prim = GetCNodePrimitive(exec_order[i]);
+      if (blocking_prim->second.count(prim) != 0) {
+        blocked = true;
+      }
+      if (exec_order[i] == user.first) {
+        if (blocked) {
+          break;
+        } else {
+          MS_LOG(ERROR) << "MoveTo[" << kernel->fullname_with_scope() << "] should be blocked before user ["
+                        << user.first->fullname_with_scope() << "], but it is not.";
+          return false;
+        }
+      }
+    }
+    MS_LOG(WARNING) << "MoveTo's user[" << user.first->fullname_with_scope()
+                    << "] is not found in execution order after MoveTo.";
+  }
+  return true;
+}
 }  // namespace
 
 void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph, DeviceResManager *device_res_manager) {
@@ -337,7 +398,7 @@ void AclStreamAssign::AddDelayedSendRecvKernel(const NotNull<mindspore::KernelGr
                                                const std::vector<CNodePtr> &origin_exec_order,
                                                std::vector<CNodePtr> *exec_order,
                                                mindspore::HashMap<size_t, std::vector<CNodePtr>> *delayed_recv_nodes) {
-  constexpr int64_t kDefaultDelayNum = 1;
+  constexpr int64_t kDefaultDelayNum = 0;
   constexpr int64_t kDefaultDelayFactor = 3;
   if (IsPrimitiveCNode(kernel, prim::kPrimMoveTo) && common::AnfAlgo::GetMoveToDstStr(kernel) == kToCpu) {
     // Get pre_fetch size.
@@ -374,6 +435,9 @@ void AclStreamAssign::AddDelayedSendRecvKernel(const NotNull<mindspore::KernelGr
       node_before_recv_index += 1;
     }
     (*delayed_recv_nodes)[node_before_recv_index].emplace_back(recv_node);
+    if (!CheckNonBlockingMoveTo(kernel_graph, kernel, exec_idx, origin_exec_order)) {
+      MS_LOG(EXCEPTION) << "Validation for non-blocking MoveTo failed.";
+    }
     MS_LOG(DEBUG) << "Add send and recv for MoveTo, send: " << exec_idx << ", recv: " << node_before_recv_index;
   }
   const auto &iter = delayed_recv_nodes->find(exec_idx);
