@@ -1,0 +1,23 @@
+#operator isin_tensor_tensor
+isin_tensor_tensor:
+    args:
+        elements:
+            dtype: tensor
+        test_elements:
+            dtype: tensor
+        assume_unique:
+            dtype: bool
+            default: False
+        invert:
+            dtype: bool
+            default: False
+    returns:
+        output:
+            dtype: tensor
+    class:
+        name: IsInTensorTensor
+    function:
+        disable: True
+    dispatch:
+        enable: True
+        Ascend: IsInTensorTensorAscend
