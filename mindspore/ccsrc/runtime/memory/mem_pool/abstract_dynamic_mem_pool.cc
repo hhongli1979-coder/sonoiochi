@@ -100,10 +100,18 @@ MemBuf *MemBufAllocator::Malloc(size_t size) {
     return MapAndSplitMemBuf(candidate, size);
   }
   // 2. Try to search available buf, free and eager free buf.
-  candidate = SearchAvailableMemBuf(size);
-  if (MS_UNLIKELY(candidate != nullptr)) {
-    return candidate;
+  if (memory::mem_pool::IsEnableSmallPool()) {
+    candidate = SearchAvailableMemBufFromEagerFree(size);
+    if (MS_UNLIKELY(candidate != nullptr)) {
+      return MapAndSplitMemBuf(candidate, size);
+    }
+  } else {
+    candidate = SearchAvailableMemBuf(size);
+    if (MS_UNLIKELY(candidate != nullptr)) {
+      return candidate;
+    }
   }
+
   // 3. Try to find in eager free mem bufs.
   it = eager_free_mem_bufs_.lower_bound(search_key_);
   if (it != eager_free_mem_bufs_.end()) {
@@ -157,6 +165,50 @@ inline MemBuf *MemBufAllocator::SearchAvailableMemBuf(size_t size) {
       InsertEagerFreeBuf(next_buf);
     }
     return mem_buf;
+  }
+  return nullptr;
+}
+
+MemBuf *MemBufAllocator::SearchAvailableMemBufFromEagerFree(size_t size) {
+  if (!enable_eager_free_ || MS_UNLIKELY(is_customized_)) {
+    return nullptr;
+  }
+
+  auto usable = [](const MemBuf *mem_buf) -> bool {
+    return mem_buf->status_ == MemBufStatus::kMemBufIdle || mem_buf->status_ == MemBufStatus::kMemBufEagerFree;
+  };
+  auto has_enough_space = [&](const MemBuf *mem_buf, const size_t need_size) -> bool {
+    size_t free_size = 0;
+    while (mem_buf != nullptr && usable(mem_buf) && free_size < need_size) {
+      free_size += mem_buf->size_;
+      mem_buf = mem_buf->next_;
+    }
+    return free_size >= need_size;
+  };
+
+  // Since free mem buf is not big enough, try to search in eager free mem bufs.
+  for (auto mem_buf : eager_free_mem_bufs_) {
+    // Two mem bufs with the same status will merge to one when they perform allocate/free operation,
+    // so prev mem buf can't be eager free.
+    if (mem_buf->prev_ != nullptr && mem_buf->prev_->status_ == MemBufStatus::kMemBufIdle) {
+      mem_buf = mem_buf->prev_;
+    }
+
+    if (has_enough_space(mem_buf, size)) {
+      if (mem_buf->status_ == MemBufStatus::kMemBufIdle) {
+        free_mem_bufs_.erase(mem_buf);
+        // set the status to eager free so the following eager free mem bufs
+        // will be mapped in the method MapAndSplitMemBuf
+        mem_buf->status_ = MemBufStatus::kMemBufEagerFree;
+      } else {
+        EraseEagerFreeBuf(mem_buf);
+      }
+      while (mem_buf->size_ < size) {
+        auto next = mem_buf->next_;
+        MergeMemBuf(next, mem_buf);
+      }
+      return mem_buf;
+    }
   }
   return nullptr;
 }
@@ -546,6 +598,7 @@ std::pair<MemBuf *, MemBufAllocator *> AbstractDynamicMemPool::AllocMemBuf(size_
   // Update stat.
   mem_stat_ptr_->used_size_ += mem_buf->size_;
   mem_stat_ptr_->UpdatePeakSize(enable_vmm_, GetVmmUsedMemSize());
+  MS_LOG(INFO) << "Memory stat info : " << mem_stat_ptr_->ToJson() << ".";
   return std::make_pair(mem_buf, allocator);
 }
 

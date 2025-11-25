@@ -395,6 +395,7 @@ class BACKEND_EXPORT MemBufAllocator {
 
   MemBuf *Malloc(size_t size);
   MemBuf *SearchAvailableMemBuf(size_t size);
+  MemBuf *SearchAvailableMemBufFromEagerFree(size_t size);
   bool Free(MemBuf *mem_buf, MemBufStatus target_status = MemBufStatus::kMemBufIdle);
   MemBuf *MallocExpandBlock(size_t size);
   const std::pair<size_t, size_t> FreeIdleMemsByEagerFree();
