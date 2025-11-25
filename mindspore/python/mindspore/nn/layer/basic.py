@@ -385,12 +385,12 @@ class Dropout2d(Cell):
 
 class Dropout2dExt(Cell):
     r"""
-    During training, randomly zeroes some channels of the input tensor with probability `p`
-    from a Bernoulli distribution (For a 4-dimensional tensor with a shape of :math:`NCHW`,
-    the channel feature map refers to a 2-dimensional feature map with the shape of :math:`HW`).
+    During training, randomly zero some channels of the input tensor with probability `p`
+    (For a 4-D tensor with a shape of :math:`(N, C, H, W)`, the channel feature map refers to a 2-D feature map
+    with the shape of :math:`(H, W)`).
 
-    For example, the :math:`j\_th` channel of the :math:`i\_th` sample in the batched input is a to-be-processed
-    `2D` tensor input[i,j].
+    For example, the :math:`j`-th channel of the :math:`i`-th sample in the batched input is a to-be-processed
+    2-D tensor input[i,j].
     Each channel will be zeroed out independently on every forward call with probability `p` using samples
     from a Bernoulli distribution.
 
@@ -399,6 +399,18 @@ class Dropout2dExt(Cell):
     .. warning::
         This is an experimental API that is subject to change or deletion.
 
+    Args:
+        p (float, optional): The dropping probability of a channel, between 0 and 1, e.g. `p` = 0.8,
+            which means dropping out 80% of channels. Default: ``0.5`` .
+        inplace (bool, optional): If set to ``True`` , will do this operation in-place. Default: ``False`` .
+
+    Inputs:
+        - **input** (Tensor) - A 4-D tensor with shape :math:`(N, C, H, W)`, where `N` is the batch size,
+          `C` is the number of channels, `H` is the feature height, and `W` is the feature width.
+
+    Outputs:
+        Tensor, output, with the same shape and data type as `input`.
+
     Refer to :func:`mindspore.mint.nn.functional.dropout2d` for more details.
 
     Supported Platforms:
@@ -406,10 +418,9 @@ class Dropout2dExt(Cell):
 
     Examples:
         >>> import mindspore
-        >>> from mindspore import Tensor, mint
         >>> import numpy as np
-        >>> dropout = mint.nn.Dropout2d(p=0.5)
-        >>> x = Tensor(np.ones([2, 1, 2, 3]), mindspore.float32)
+        >>> dropout = mindspore.mint.nn.Dropout2d(p=0.5)
+        >>> x = mindspore.tensor(np.ones([2, 1, 2, 3]), mindspore.float32)
         >>> output = dropout(x)
         >>> print(output.shape)
         (2, 1, 2, 3)
