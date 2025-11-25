@@ -110,6 +110,8 @@ class RUNTIME_HARDWARE_EXPORT MemoryManager {
     return GetMemoryPool()->SyncAllEvents();
   }
 
+  virtual bool IsAbleFreeMemFromMemPool(void *device_ptr) { return true; }
+
   virtual DynamicMemPool *GetMemoryPool() = 0;
 
   // Relevant function to manage memory statistics

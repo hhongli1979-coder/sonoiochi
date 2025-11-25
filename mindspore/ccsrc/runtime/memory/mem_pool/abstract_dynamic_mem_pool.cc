@@ -484,7 +484,7 @@ DeviceMemPtr AbstractDynamicMemPool::AllocTensorMem(size_t size, bool from_persi
     DumpDynamicMemPoolStateInfo();
     return nullptr;
   }
-
+  MS_LOG(ERROR) << "Emplace: " << mem_buf_allocator.first->addr_;
   (void)addr_mem_buf_allocators_.emplace(mem_buf_allocator.first->addr_, mem_buf_allocator);
   return mem_buf_allocator.first->addr_;
 }
@@ -608,6 +608,15 @@ void AbstractDynamicMemPool::FreeTensorMem(const DeviceMemPtr &device_addr) {
   (void)DoFreeTensorMem(device_addr);
 }
 
+bool AbstractDynamicMemPool::IsAbleFreeTensorMem(const DeviceMemPtr &device_addr) {
+  auto &&it = addr_mem_buf_allocators_.find(device_addr);
+  if (MS_LIKELY(it != addr_mem_buf_allocators_.end())) {
+    auto mem_buf = it->second.first;
+    return mem_buf->IsEventNotUsed();
+  }
+  return false;
+}
+
 // The main program entry of memory free.
 bool AbstractDynamicMemPool::DoFreeTensorMem(const DeviceMemPtr &device_addr) {
   void *addr = device_addr;
@@ -623,7 +632,7 @@ bool AbstractDynamicMemPool::DoFreeTensorMem(const DeviceMemPtr &device_addr) {
     }
   } else {
     // This may be normal case.
-    MS_LOG(INFO) << "Free tensor mem failed, can not find address : " << addr << ".";
+    MS_LOG(ERROR) << "Free tensor mem failed, can not find address : " << addr << ".";
   }
   return false;
 }
