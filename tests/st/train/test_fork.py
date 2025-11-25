@@ -17,10 +17,10 @@ import time
 import platform
 import pytest
 import mindspore as ms
-import mindspore.ops as ops
+from mindspore import ops
 import mindspore.multiprocessing as mp
 import mindspore.ops.functional as F
-import mindspore.context as context
+from mindspore import context
 import numpy as np
 from tests.mark_utils import arg_mark
 
@@ -194,6 +194,8 @@ def test_fork_with_pynative_pipeline():
         y.asnumpy()
 
         q.put(y)
+        # wait the main process get data, we can also use event
+        time.sleep(2)
 
     mp.set_start_method("fork", force=True)
 

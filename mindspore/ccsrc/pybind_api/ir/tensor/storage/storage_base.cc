@@ -109,6 +109,19 @@ int64_t StorageBase::NBytes() const {
   return device_data_->size();
 }
 
+TypeId StorageBase::GetTypeId() const {
+  MS_EXCEPTION_IF_NULL(device_data_);
+  return device_data_->type_id();
+}
+uint32_t StorageBase::GetStreamId() const {
+  MS_EXCEPTION_IF_NULL(device_data_);
+  return device_data_->stream_id();
+}
+const DevicePointerPtr &StorageBase::GetDevicePointer() const {
+  MS_EXCEPTION_IF_NULL(device_data_);
+  return device_data_->device_pointer();
+}
+
 void StorageBase::InplaceCopy(const StorageBasePtr &src, bool non_blocking) {
   MS_EXCEPTION_IF_NULL(device_data_);
   MS_EXCEPTION_IF_NULL(src->device_data_);
@@ -138,4 +151,20 @@ std::string StorageBase::device() const {
   MS_EXCEPTION_IF_NULL(device_data_);
   return device::GetDeviceNameByType(device_data_->GetDeviceType());
 }
+
+ShapeVector StorageBase::GetShapeVector() const {
+  MS_EXCEPTION_IF_NULL(device_data_);
+  return device_data_->GetShapeVector();
+}
+
+MapAllocatorPtr StorageBase::GetMapAllocator() const {
+  MS_EXCEPTION_IF_NULL(device_data_);
+  std::shared_ptr<MapAllocator> map_allocator = device_data_->map_allocator();
+  return map_allocator;
+}
+
+void StorageBase::SetDevicePointer(const DevicePointerPtr device_pointer) {
+  device_data_->set_device_pointer(device_pointer);
+}
+
 }  // namespace mindspore

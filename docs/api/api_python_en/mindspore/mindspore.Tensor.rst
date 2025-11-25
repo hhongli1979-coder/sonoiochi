@@ -269,6 +269,7 @@ mindspore.Tensor
     mindspore.Tensor.isposinf
     mindspore.Tensor.isreal
     mindspore.Tensor.is_pinned
+    mindspore.Tensor.is_shared
     mindspore.Tensor.is_signed
     mindspore.Tensor.item
     mindspore.Tensor.itemset
@@ -386,6 +387,7 @@ mindspore.Tensor
     mindspore.Tensor.searchsorted
     mindspore.Tensor.select
     mindspore.Tensor.select_scatter
+    mindspore.Tensor.set_
     mindspore.Tensor.set_const_arg
     mindspore.Tensor.sgn
     mindspore.Tensor.shape

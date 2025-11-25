@@ -36,6 +36,12 @@ class StorageBase {
   int64_t NBytes() const;
   void InplaceCopy(const StorageBasePtr &src, bool non_blocking);
   std::string device() const;
+  TypeId GetTypeId() const;
+  ShapeVector GetShapeVector() const;
+  MapAllocatorPtr GetMapAllocator() const;
+  void SetDevicePointer(const DevicePointerPtr device_pointer);
+  uint32_t GetStreamId() const;
+  const DevicePointerPtr &GetDevicePointer() const;
 
  private:
   device::DeviceAddressPtr device_data_{nullptr};

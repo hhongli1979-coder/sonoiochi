@@ -16,6 +16,16 @@
 
 #include "device_address/device_address.h"
 #include <complex>
+#include <atomic>
+#include <cerrno>
+#include <random>
+
+#if !defined(_WIN32) && !defined(_WIN64)
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#endif
+
 #include "ir/format_utils.h"
 #include "utils/ms_context.h"
 #include "device_address/convert_tensor_utils.h"
@@ -108,6 +118,7 @@ bool AsyncCopy(const DeviceAddressPtr &dst_device_address, const DeviceAddressPt
   return g_async_copy_func[static_cast<int>(device::DeviceType::kGPU)](dst_device_address, src_device_address,
                                                                        stream_id, keep_host, src_ext, dst_ext);
 }
+
 namespace device {
 DevicePtrDeleterMakerFunc g_deleter_func[static_cast<int>(device::DeviceType::kDeviceEnd)];
 void SetDevicePtrDeleterMaker(device::DeviceType device_type, DevicePtrDeleterMakerFunc &&func) {
