@@ -9,13 +9,11 @@ mindspore.mint.outer
         该函数不支持广播。
 
     参数：
-        - **input** (Tensor) - 输入一维向量。
-        - **vec2** (Tensor) - 输入一维向量。
+        - **input** (Tensor) - 输入一维tensor。
+        - **vec2** (Tensor) - 输入一维tensor。
 
     返回：
-        out，两个一维向量的外积，是一个二维矩阵。
+        out，两个一维tensor的外积，是一个二维矩阵。
 
     异常：
-        - **TypeError** - 如果 `input` 或 `vec2` 不是Tensor。
-        - **TypeError** - `input` 和 `vec2` 隐式转换后的数据类型不是float16、float32、float64、bool、uint8、int8、int16、int32、int64、complex64、complex128、bfloat16之一
         - **ValueError** - 如果 `input` 或 `vec2` 的维度不是1。
