@@ -62,6 +62,9 @@
 #include "plugin/ascend/res_manager/hal_manager/ascend_hal_manager.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_exception.h"
+
+#include <regex>
+
 #ifdef ENABLE_DVM
 #include "kernel/ascend/dvm/kernel_mod_impl/dvm_kernel_build.h"
 #endif
@@ -1305,6 +1308,21 @@ void AscendKernelExecutor::DoAsyncCkpt(const CNodePtr &kernel) const {
     tools::ascend::AscendSnapshotMgr::GetInstance()->SaveLastSaveStep(
       MsContext::GetInstance()->get_param<int>(MS_CTX_CUR_STEP_NUM));
   }
+int WriteToBinnnn(const std::string &file_path, const void *data, const size_t size) {
+  std::ofstream out_file;
+  out_file.open(file_path.c_str(), std::ios::binary);
+  out_file.write(reinterpret_cast<const char *>(data), size);
+  out_file.close();
+  return 0;
+}
+
+std::vector<std::string> StringSplit(const std::string &str, char delim) {
+  std::string s;
+  s.append(1, delim);
+  std::regex reg(s);
+  std::vector<std::string> elems(std::sregex_token_iterator(str.begin(), str.end(), reg, -1),
+                                 std::sregex_token_iterator());
+  return elems;
 }
 
 bool AscendKernelExecutor::PreSaveWeight(const CNodePtr &kernel, KernelMod *kernel_mod,
@@ -1360,6 +1378,50 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vecto
     if (hccl_work_event != nullptr) {
       hccl_work_event->RecordStartEvent();
     }
+
+    static int index = 0;
+    bool findOp = false;
+    std::string kernel_name;
+    // 这里切换成关注的算子，下面是GELU算子的判断
+    std::string dump_op_list = common::GetEnv("dump_op_list");
+    auto dump_op_name_list = StringSplit(dump_op_list, ',');
+    auto kernel_prim_name = common::AnfAlgo::GetCNodePrimitive(kernel)->name();
+    if (std::any_of(
+          dump_op_name_list.begin(), dump_op_name_list.end(),
+          [&kernel_prim_name](const std::string &dump_op_name) { return dump_op_name == kernel_prim_name; })) {
+      index++;
+      findOp = true;
+
+      MS_LOG(ERROR) << " ================   " << index << "   ===========================";
+      kernel_name = kernel->fullname_with_scope();
+      // for (auto &input : inputs) {
+      //   kernel_name = kernel->fullname_with_scope();
+      // MS_LOG(ERROR) << "kernel  [" << index << "]  " << kernel_name << "_"
+      //               << TypeIdToType(input->dtype_id())->ToString() << "_to_"
+      //               << TypeIdToType(outputs[0]->dtype_id())->ToString();
+      // MS_LOG(ERROR) << "[" << index << "]kernel calculate size  [" << input->size() << "]  [" << outputs[0]->size()
+      //               << "]  ";
+      //}
+    }
+
+    if (findOp) {
+      for (size_t i = 0; i < inputs.size(); i++) {
+        auto datatttsize = inputs[i]->size();
+        void *host_ptr = malloc(datatttsize);
+        aclrtSynchronizeStream(stream);
+        aclrtMemcpyAsync(host_ptr, datatttsize, inputs[i]->device_ptr(), datatttsize, ACL_MEMCPY_DEVICE_TO_HOST,
+                         stream);
+        aclrtSynchronizeStream(stream);
+        // 本地先创建 gelu_data 目录
+        auto kernel_name_input = kernel_name;
+        std::replace(kernel_name_input.begin(), kernel_name_input.end(), '/', '-');
+        kernel_name_input += "_" + TypeIdToType(inputs[i]->dtype_id())->ToString();
+        std::string path_name = "./add_data/" + kernel_name_input + "_in_" + std::to_string(i) + ".bin";
+        WriteToBinnnn(path_name, host_ptr, datatttsize);
+        free(host_ptr);
+      }
+    }
+
     bool ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
     if (hccl_work_event != nullptr) {
       hccl_work_event->RecordEndEvent();
@@ -1369,6 +1431,24 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vecto
       MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
       SetResumableError();
       return false;
+    }
+
+    if (findOp) {
+      for (size_t i = 0; i < outputs.size(); i++) {
+        auto datatttsize = outputs[i]->size();
+        void *host_ptr = malloc(datatttsize);
+        aclrtSynchronizeStream(stream);
+        aclrtMemcpyAsync(host_ptr, datatttsize, outputs[i]->device_ptr(), datatttsize, ACL_MEMCPY_DEVICE_TO_HOST,
+                         stream);
+        aclrtSynchronizeStream(stream);
+        // 本地先创建 gelu_data 目录
+        auto kernel_name_output = kernel_name;
+        std::replace(kernel_name_output.begin(), kernel_name_output.end(), '/', '-');
+        kernel_name_output += "_" + TypeIdToType(outputs[i]->dtype_id())->ToString();
+        std::string path_name = "./add_data/" + kernel_name_output + "_out_" + std::to_string(i) + ".bin";
+        WriteToBinnnn(path_name, host_ptr, datatttsize);
+        free(host_ptr);
+      }
     }
   }
   // for PyNative and KBK Sync Run mode
