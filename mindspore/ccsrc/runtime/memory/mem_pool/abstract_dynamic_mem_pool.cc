@@ -1099,6 +1099,7 @@ const std::pair<size_t, size_t> AbstractDynamicMemPool::FreeIdleMemsByEagerFree(
   size_t total_eager_free_size = 0;
   size_t total_real_free_size = 0;
   for (auto &stream_id_allocator : stream_id_allocators_) {
+    MS_LOG(WARNING) << "HLJ GET STREAM ID: " << stream_id_allocator.first.ToString();
     const auto [eager_free_size, real_free_size] = stream_id_allocator.second->FreeIdleMemsByEagerFree();
     total_eager_free_size += eager_free_size;
     total_real_free_size += real_free_size;
