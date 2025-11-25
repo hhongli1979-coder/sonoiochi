@@ -537,6 +537,46 @@ Status OuterInfo::InferTensorMap() {
   return SUCCESS;
 }
 
+std::vector<StrategyPtr> OuterInfo::GenerateOpStrategies(int64_t stage_id) {
+  if (inputs_shape_.size() < 2) {
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << "For distributed operator " << name_ << ", the num of inputs must be equal "
+                                        << "to 2, but got " << inputs_shape_.size() << "inputs";
+  }
+  // Concat input_shape=(a), vec2_shape=(b) to temp_shape=(a, b)
+  Shape input_shape = inputs_shape_[kIndex0];
+  Shape vec2_shape = inputs_shape_[kIndex1];
+  Shape tmp_shape = {input_shape[kIndex0], vec2_shape[kIndex0]};
+  Shapes tmp_inputs_shape = {tmp_shape};
+  Shape tmp_split(tmp_shape.size(), 1);
+  Shapes splittable_inputs = {tmp_split};
+
+  // Generate strategies for temp_shape=(a, b)
+  std::vector<StrategyPtr> sp_vector;
+  if (GenerateStrategiesForIndependentInputs(stage_id, tmp_inputs_shape, splittable_inputs, &sp_vector) != SUCCESS) {
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << "For distributed operator " << name_ << ", generate strategies for "
+                                        << "independent inputs failed.";
+  }
+  MS_LOG(INFO) << "For distributed operator " << name_ << ", generate strategies for independent inputs success.";
+
+  // Split all temp_strategy=(x, y) to input_strategy=(x) and vec2_strategy=(y) 
+  if (sp_vector.empty()) {
+    MS_LOG_WITH_NODE(EXCEPTION, cnode_) << "For distributed operator " << name_ << ", no available strategy.";
+  }
+  for (auto &sp : sp_vector) {
+    if ((sp == nullptr) || sp->GetInputDim().empty()) {
+      MS_LOG_WITH_NODE(EXCEPTION, cnode_) << "For distributed operator " << name_ << ", the strategy is null or empty.";
+    }
+    Strategies replace_strategy;
+    Dimensions tmp_strategy = sp->GetInputDim()[0];  // (x, y)
+
+    replace_strategy.push_back({tmp_strategy[kIndex0]});  // (x)
+    replace_strategy.push_back({tmp_strategy[kIndex1]});  // (y)
+    sp->ResetInputs(replace_strategy);
+  }
+
+  return sp_vector;
+}
+
 std::shared_ptr<Strategies> OuterInfo::GenerateBatchStrategies() {
   Dimensions batch_input_strategy(inputs_shape_[kIndex0].size(), 1);
   Dimensions batch_vec2_strategy(inputs_shape_[kIndex1].size(), 1);
