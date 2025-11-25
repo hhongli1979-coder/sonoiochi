@@ -79,6 +79,7 @@ void LoadSimulationAclBaseApi() {
   ASSIGN_SIMU(aclSetTensorFormat);
   ASSIGN_SIMU(aclSetTensorPlaceMent);
   ASSIGN_SIMU(aclSetTensorShape);
+  ASSIGN_SIMU(aclrtGetSocName);
   ASSIGN_SIMU(aclUpdateDataBuffer);
   ASSIGN_SIMU(aclrtGetSocName);
   ASSIGN_SIMU(aclGetDataBufferAddr);
