@@ -61,7 +61,7 @@ class MsprofTimelineCreator(BaseTimelineCreator):
                     flow_dict.setdefault(event.flow_id, {}).setdefault("start", event)
                 elif data.get("ph") == EventConstant.END_FLOW:
                     event = FlowEndEvent(data)
-                    flow_dict.setdefault(event.flow_id, {}).setdefault("end", event)
+                    flow_dict.setdefault(event.flow_id, {}).setdefault("end", []).append(event)
             elif data.get("ph") == EventConstant.COMPLETE_EVENT:
                 event = MsprofCompleteEvent(data)
                 complete_event_map[event.unique_id] = event
@@ -80,19 +80,20 @@ class MsprofTimelineCreator(BaseTimelineCreator):
         for flow in flow_dict.values():
             flow_start = flow.get("start")
             flow_end = flow.get("end")
-            if flow_start and flow_end:
-                hardware_event = complete_event_map.get(flow_end.unique_id)
-                if not hardware_event:
-                    logger.warning(
-                        f"Failed to find hardware event for flow end event. "
-                        f"Flow ID: {flow_end.flow_id}, Unique ID: {flow_end.unique_id}"
+            for end_event in flow_end:
+                if flow_start and end_event:
+                    hardware_event = complete_event_map.get(end_event.unique_id)
+                    if not hardware_event:
+                        logger.warning(
+                            f"Failed to find hardware event for flow end event. "
+                            f"Flow ID: {end_event.flow_id}, Unique ID: {end_event.unique_id}"
+                        )
+                        continue
+                    (
+                        self.acl_to_npu_flow_dict.setdefault(flow_start.tid, {})
+                        .setdefault(str(flow_start.ts), [])
+                        .append(hardware_event)
                     )
-                    continue
-                (
-                    self.acl_to_npu_flow_dict.setdefault(flow_start.tid, {})
-                    .setdefault(str(flow_start.ts), [])
-                    .append(hardware_event)
-                )
 
     def get_acl_to_npu_flow_dict(self) -> Dict[int, Dict[str, List[MsprofCompleteEvent]]]:
         """Return the CANN to NPU flow dictionary."""
