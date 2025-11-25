@@ -258,12 +258,12 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \brief Get the tensor's format
   ///
   /// \return Get the data format
-  std::string format() const;
+  Format format() const;
 
   /// \brief Set the tensor's format
   ///
   /// \param[in] format The Tensor format to be seted
-  void set_format(const std::string &format);
+  void set_format(Format format);
 
   /// \brief Get Tensor data pointer for c++ type
   ///
@@ -760,6 +760,7 @@ class MS_CORE_API Tensor : public MetaTensor {
   mutable TensorSyncStatus sync_status_{kNeedSyncHostToDevice};
   TensorCompressionType compression_type_{kNoCompression};
 
+  Format format_{Format::DEFAULT_FORMAT};
   // bool size 1
   bool used_in_bprop_graph_{true};
   bool need_pipeline_sync_{false};

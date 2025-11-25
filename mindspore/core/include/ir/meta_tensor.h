@@ -191,7 +191,6 @@ class MS_CORE_API MetaTensor : public Value {
   // The order of each element in the vector is as same as the the dimension's
   // order it represents. If the dimension size is not set, its value will be -1.
   ShapeVector shape_;
-
   bool is_parameter_{false};
   ParamInfoPtr param_info_{nullptr};
 };
