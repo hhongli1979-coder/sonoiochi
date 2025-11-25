@@ -1487,6 +1487,19 @@ bool KernelRunner::LaunchKernelWithDebug(OpContext<KernelTensor> *const context,
   }
   bool ret = true;
   if (!skip_launch) {
+    MS_LOG(WARNING) << "Launch kernel: " << kernel_->fullname_with_scope();
+    MS_LOG(WARNING) << "input_launch_tensors_";
+    for (auto &input : input_launch_tensors_) {
+      MS_LOG(WARNING) << "input tensor: " << input->ToString();
+    }
+    MS_LOG(WARNING) << "output_launch_tensors_";
+    for (auto &output : output_launch_tensors_) {
+      MS_LOG(WARNING) << "output tensor: " << output->ToString();
+    }
+    MS_LOG(WARNING) << "workspace_launch_tensors_";
+    for (auto &workspace : workspace_launch_tensors_) {
+      MS_LOG(WARNING) << "workspace tensor: " << workspace->ToString();
+    }
     ret = device_contexts_[0]->GetKernelExecutor()->LaunchKernel(
       kernel_, input_launch_tensors_, workspace_launch_tensors_, output_launch_tensors_, kernel_mod_, stream_);
   }
