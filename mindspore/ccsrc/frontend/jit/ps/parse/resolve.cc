@@ -783,6 +783,16 @@ void UnsetTraceTag(const py::object &obj) {
   }
 }
 
+void CheckTopGraphWithJitInGraphMode(const py::object &obj) {
+  if (py::hasattr(obj, "construct")) {
+    const auto &construct_obj = py::getattr(obj, "construct");
+    bool graph_mode = GraphPipelineCompiling();
+    if (py::hasattr(construct_obj, "__wrapped_by_jit__") && graph_mode) {
+      MS_LOG(WARNING) << "Jit args under graph mode will not work as expected, Please set to the cell";
+    }
+  }
+}
+
 AnfNodePtr Resolver::ResolveSymbol(const FuncGraphManagerPtr &manager, const NameSpacePtr &name_space,
                                    const SymbolPtr &symbol, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
@@ -814,6 +824,7 @@ AnfNodePtr Resolver::ResolveSymbol(const FuncGraphManagerPtr &manager, const Nam
   fallback::SetPyObjectToNode(resolved_node, obj);
   // Update top graph debug info with user top graph's
   if (name_space->module() == RESOLVE_NAMESPACE_NAME_ENTRY && IsValueNode<FuncGraph>(resolved_node)) {
+    CheckTopGraphWithJitInGraphMode(obj);
     auto user_top_fg = GetValueNode<FuncGraphPtr>(resolved_node);
     MS_EXCEPTION_IF_NULL(user_top_fg);
     auto top_fg = node->func_graph();
