@@ -20,6 +20,7 @@ import io
 import pickle
 from datetime import timedelta
 import numpy as np
+from ._utils import _parse_tcp_url_for_ipv4
 from mindspore import log as logger
 from mindspore.common import dtype as mstype
 from mindspore._checkparam import args_type_check
@@ -38,7 +39,7 @@ from mindspore.communication._comm_helper import (
     _is_initialized,
     _ExistingGroup,
 )
-from mindspore.communication.management import _init_without_sched
+from mindspore.communication.management import _init_with_store
 from mindspore.communication import (
     init,
     get_group_size,
@@ -493,14 +494,17 @@ def is_initialized():
 
 
 @args_type_check(init_method=str, timeout=timedelta, world_size=int, rank=int, store=TCPStore)
-def init_process_group(backend="hccl",
-                       init_method=None,
-                       timeout=None,
-                       world_size=-1,
-                       rank=-1,
-                       store=None,
-                       pg_options=None,
-                       device_id=None):
+def init_process_group(
+    backend="hccl",
+    init_method=None,
+    timeout=None,
+    world_size=-1,
+    rank=-1,
+    store=None,
+    group_name="",
+    pg_options=None,
+    device_id=None,
+):
     """
     Init collective communication lib. And create a default collective communication group.
 
@@ -561,36 +565,56 @@ def init_process_group(backend="hccl",
         logger.warning("pg_options is ignored, setting is invalid")
     if device_id is not None:
         logger.warning("device_id is ignored, setting is invalid")
+
     if backend != "hccl":
         raise ValueError(
             "Only support hccl now, please setting backend to hccl or using default value"
         )
 
     if init_method is not None and store is not None:
-        raise ValueError(
-            "Only one of init_method and store is supported."
-        )
+        raise ValueError("Only one of init_method and store is supported.")
+
     if init_method is not None or store is not None:
         if world_size <= 0:
-            raise ValueError(
-                "Specified world_size must be a positive integer."
-            )
+            raise ValueError("Specified world_size must be a positive integer.")
         if rank < 0:
-            raise ValueError(
-                "Specified rank must be a non-negative integer."
-            )
+            raise ValueError("Specified rank must be a non-negative integer.")
+
         if timeout is None:
             timeout = timedelta(seconds=300)
+
+        if init_method is not None:
+            is_master = rank == 0
+            try:
+                ip, port = _parse_tcp_url_for_ipv4(init_method)
+            except Exception as e:
+                raise RuntimeError(
+                    f"Failed to parse TCP URL from 'init_method': {init_method}"
+                ) from e
+            store = TCPStore(
+                host_name=ip,
+                port=port,
+                world_size=world_size,
+                is_master=is_master,
+                timeout=timeout,
+            )
+
         timeout_ms = int(timeout.total_seconds() * 1000)
-        _init_without_sched(backend, init_method, timeout_ms, world_size, rank, store)
+        _init_with_store(
+            backend_name=backend,
+            timeout=timeout_ms,
+            world_size=world_size,
+            rank=rank,
+            store=store,
+            group_name=group_name,
+        )
     else:
         init(backend)
-
-    if world_size != -1 and world_size != get_group_size():
-        raise ValueError(
-            "world_size is wrong, please using default value or setting: ",
-            get_group_size(),
-        )
+    # if world_size != -1 and world_size != get_group_size():
+    #     raise ValueError(
+    #         "world_size is wrong, please using default value or setting: ",
+    #         get_group_size(),
+    #     )
 
 
 def destroy_process_group(group=None):
@@ -2245,7 +2269,6 @@ def send(tensor, dst=0, group=None, tag=0):
     _dst = _get_group_rank_from_world_rank_from_cache_helper(dst, group)
     output = dist_comm_isend_op(tensor, _dst, group, tag)
     _deal_comm_outputs(output, False)
-
 
 
 def recv(tensor, src=0, group=None, tag=0):

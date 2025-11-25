@@ -51,7 +51,7 @@ MsCollectiveCommLib::MsCollectiveCommLib() {
 bool MsCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_rank_size, uint32_t local_rank_id) {
   if (initialized_) {
     MS_LOG(WARNING) << "MsCollectiveCommLib has already been initialized.";
-    return true;
+    // return true;
   }
 
   // Only use AllReduceLauncher when this is CPU backend.
@@ -71,6 +71,14 @@ bool MsCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_rank_
 
   client_node_ =
     std::dynamic_pointer_cast<distributed::cluster::topology::TcpNodeBase>(ClusterContext::instance()->node_base());
+
+  if (global_group_name_ == kMCCLGlobalGroupName) {
+    default_tcp_client_node_ = client_node_;
+  }
+  if (default_tcp_client_node_ == nullptr) {
+    MS_LOG(ERROR) << "The default store is not set. Please initialize global communication group first.";
+    return false;
+  }
 
   constexpr size_t kSizeNum3 = 3;
   std::string timeout_env = common::GetEnv(kEnvNodeTimeOut);
@@ -100,6 +108,10 @@ bool MsCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_rank_
   return true;
 }
 
+void MsCollectiveCommLib::UpdateToDefaultStore() {
+  client_node_ = default_tcp_client_node_;
+}
+
 bool MsCollectiveCommLib::Finalize() {
   if (launcher_ != nullptr) {
     return launcher_->Finalize();
@@ -119,6 +131,7 @@ bool MsCollectiveCommLib::CreateCommunicationGroup(const std::string &group_name
                                                                          local_group_rank, local_group_size);
   CHECK_IF_NULL(group);
   groups_[group_name] = group;
+
   return true;
 }
 
@@ -234,8 +247,8 @@ bool MsCollectiveCommLib::QueryUniqueID(const std::string &group_name, size_t ro
 
   std::string node_role_prefix = client_node_->role() + "_";
   std::string group_info_key = node_role_prefix + kGroupInfoPrefix + group_name;
-  bool success = false;
 
+  bool success = false;
   // Retry every random time interval.
   std::random_device rd;
   std::mt19937 gen(rd());
