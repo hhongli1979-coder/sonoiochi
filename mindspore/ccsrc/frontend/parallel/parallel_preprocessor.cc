@@ -397,7 +397,7 @@ std::shared_ptr<TensorLayout> FindPrevLayout(const AnfNodePtr &node, bool *is_in
   return nullptr;
 }
 
-static void InsertShapeOp(const CNodePtr &node, const AnfNodePtr &pre_node, const FuncGraphPtr &root) {
+[[maybe_unused]] static void InsertShapeOp(const CNodePtr &node, const AnfNodePtr &pre_node, const FuncGraphPtr &root) {
   // shape op doesn't have params and attrs.
   OperatorParams params;
   OperatorAttrs attrs;
@@ -1318,9 +1318,9 @@ void ParallelPreprocessor::HandleRootReshapeAndSaveStrategy(const std::vector<An
     }
     auto root = node->func_graph();
     auto grad_node = FindGrad(cnode, 0);
-    if (grad_node) {
-      InsertShapeOp(cnode, grad_node, root);
-    }
+    // if (grad_node) {
+    //   InsertShapeOp(cnode, grad_node, root);
+    // }
   }
 }
 
