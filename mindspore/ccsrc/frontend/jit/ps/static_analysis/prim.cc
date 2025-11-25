@@ -4456,9 +4456,10 @@ class RaiseEvaluator final : public TransitionPrimEvaluator {
     }
     const auto &cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
-
     // Return Any directly if meet variable condition or content.
     bool is_variable_condition = raiseutils::HasVariableCondition(cur_graph);
+    bool is_const_false = cur_graph->is_const_false_condition_branch();
+
     bool has_variable = false;
     size_t index_begin = 2;
     size_t index_end = cnode->size() - 1;
@@ -4468,7 +4469,7 @@ class RaiseEvaluator final : public TransitionPrimEvaluator {
         break;
       }
     }
-    if (is_variable_condition || has_variable) {
+    if (is_variable_condition || has_variable || is_const_false) {
       AbstractBasePtr res = std::make_shared<AbstractNegligible>();
       cnode->set_has_side_effect_node(true);
       cur_graph->set_has_side_effect_node(true);

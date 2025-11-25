@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -82,11 +82,12 @@ AbstractBasePtr InferImplSwitch(const AnalysisEnginePtr &, const PrimitivePtr &,
     SetVariableFlag(false_branch);
     return true_branch->Join(false_branch);
   }
-
   if (cond_value->isa<Scalar>()) {
     if (cond_value->cast<ScalarPtr>()->IsOne()) {
+      SetConstantFalseFlag(false_branch);
       return true_branch;
     } else {
+      SetConstantFalseFlag(true_branch);
       return false_branch;
     }
   }

@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -60,6 +60,7 @@ MS_CORE_API AbstractBasePtr MakeAbstractTensor(const ShapePtr &shape, const Type
 MS_CORE_API std::vector<FuncGraphPtr> GetFuncGraphsFromCallNode(const CNodePtr &call_node);
 
 MS_CORE_API void SetVariableFlag(const AbstractBasePtr &abs);
+MS_CORE_API void SetConstantFalseFlag(const AbstractBasePtr &abs);
 
 class MS_CORE_API EnvSetSparseResultMgr {
  public:
