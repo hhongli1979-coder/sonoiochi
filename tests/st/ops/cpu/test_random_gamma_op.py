@@ -22,7 +22,8 @@ from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore import Tensor
 import mindspore.numpy as ms_np
-
+import os
+os.environ['VLOG_v'] = "(12900, 12905)"
 
 class RandomGammaTEST(nn.Cell):
     def __init__(self, shape=None, seed=0):
@@ -53,7 +54,7 @@ class RandomGammaDR(nn.Cell):
         return F.random_gamma(outshape, outalpha, seed), outshape, outalpha
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard',
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard',
           essential_mark='unessential')
 def test_dynamic_rank():
     """
@@ -75,7 +76,7 @@ def test_dynamic_rank():
     assert (output.shape == expect).all()
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard',
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard',
           essential_mark='unessential')
 @pytest.mark.parametrize("dtype", [ms.float64, ms.float32, ms.float16])
 def test_random_gamma_op(dtype):
@@ -109,7 +110,7 @@ def test_random_gamma_op(dtype):
     print(output)
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level1', card_mark='onecard',
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level0', card_mark='onecard',
           essential_mark='unessential')
 @pytest.mark.parametrize("dtype", [ms.float64, ms.float32, ms.float16])
 def test_random_gamma_functional(dtype):

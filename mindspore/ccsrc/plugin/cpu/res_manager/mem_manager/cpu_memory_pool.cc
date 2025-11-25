@@ -24,6 +24,7 @@
 #include "include/runtime/utils/runtime_conf/runtime_conf.h"
 #include "utils/convert_utils_base.h"
 #include "utils/distributed_meta.h"
+#include "include/common/debug/common.h"
 
 namespace mindspore {
 namespace device {
@@ -73,7 +74,7 @@ size_t CPUMemoryPool::AllocDeviceMem(size_t alloc_size, DeviceMemPtr *addr) {
 
   *addr = malloc(alloc_size);
   if (*addr == nullptr) {
-    MS_LOG(ERROR) << "malloc memory failed.";
+    MS_LOG(ERROR) << "malloc memory failed." << ErrnoToString(errno);
     return 0;
   }
 
