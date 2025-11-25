@@ -210,6 +210,9 @@ def set_kernel_launch_capture(enable_capture_graph, op_capture_skip=None):
             It can be turned on or off at any position in the script.
         op_capture_skip (list): Custom non-captured operator names. Default: ``None``.
 
+    Supported Platforms:
+            ``Ascend910B`` ``Ascend910C``
+
     Examples:
         >>> import mindspore as ms
         >>> op_capture_skip = ['matmul', 'addn']
