@@ -70,13 +70,6 @@ struct KernelHostInfo {
   KernelHostInfo(const KernelHostInfo &other);
   KernelHostInfo &operator=(const KernelHostInfo &other) = delete;
 
-  // The shape vector transformed according `shape_vector_` and `format_` is generally used on the operator side.
-  // Operators on different platforms may require different format and shape information.
-  ShapeVector shape_vector_after_format_trasform_{};
-
-  // Make shape transform related interfaces thread-safe.
-  std::mutex shape_transform_mutex_;
-
   // The object enum type id of the KernelTensor.
   TypeId type_id_{kTypeUnknown};
 
@@ -95,6 +88,24 @@ struct Address {
 };
 using AddressPtr = std::shared_ptr<Address>;
 using AddressPtrList = std::vector<AddressPtr>;
+
+struct UserDataInfo {
+  UserDataInfo() = default;
+  ~UserDataInfo() = default;
+
+  std::string ToString() const {
+    std::ostringstream ofs;
+    ofs << this << " user data:" << (user_data_ != nullptr) << " need sync user data:" << need_sync_user_data_;
+    return ofs.str();
+  }
+
+  UserDataPtr user_data_{nullptr};
+  // Handler for sync data from user data.
+  bool need_sync_user_data_{false};
+  // Thread lock for ptr_.
+  mutable std::mutex ptr_mutex_;
+};
+using UserDataInfoPtr = std::shared_ptr<UserDataInfo>;
 
 // RefCount is used to express reference between kernel tensors.
 struct RefCount {
@@ -162,19 +173,7 @@ class RUNTIME_HARDWARE_EXPORT KernelTensor : public AbstractBase {
 
   MS_DECLARE_PARENT(KernelTensor, AbstractBase);
 
-  std::string ToString() const {
-    std::stringstream ofs;
-    ofs << this << " shape:" << (GetShape() == nullptr ? "null" : GetShape()->ToString())
-        << " type:" << (GetType() == nullptr ? "null" : GetType()->ToString())
-        << " value:" << (value_ == nullptr ? "null" : value_->ToString());
-    ofs << " flag:" << flag_ << " user data:" << (user_data_ != nullptr)
-        << " need sync user data:" << need_sync_user_data_ << " managed by somas:" << managed_by_somas_;
-    ofs << "ref count:" << ref_cnt_->ToString();
-    if (device_address_ != nullptr) {
-      return ofs.str() + " device address:" + device_address_->ToString();
-    }
-    return ofs.str() + "device address:0";
-  }
+  std::string ToString() const;
 
   // Get the base shape for Tensor/Sequence/Scalar.
   abstract::BaseShapePtr GetShape() const override { return shape_; }
@@ -193,7 +192,7 @@ class RUNTIME_HARDWARE_EXPORT KernelTensor : public AbstractBase {
   void SetShapeVector(ShapeVector &&shape_vector);
 
   // Get the device shape vector for Tensor/Sequence/Scalar.
-  const ShapeVector &GetDeviceShapeVector() const;
+  ShapeVector GetDeviceShapeVector() const;
 
   // Get the object type of the KernelTensor.
   TypePtr GetType() const override { return type_; }
@@ -393,14 +392,16 @@ class RUNTIME_HARDWARE_EXPORT KernelTensor : public AbstractBase {
   void set_continuous_kernel_tensors(const ContinuousKernelTensorsPtr &continuous_kernel_tensors);
 
   // Get user data maintained by the KernelTensor.
-  UserDataPtr user_data() const { return user_data_; }
+  UserDataPtr user_data() const { return user_data_info_->user_data_; }
   // Set user data to the KernelTensor.
-  void set_user_data(const UserDataPtr &user_data) { user_data_ = user_data; }
+  void set_user_data(const UserDataPtr &user_data) { user_data_info_->user_data_ = user_data; }
 
   // For output of pyexecute kernel, the input data is stored in user data and the handler is used to sync data from
   // user data to device ptr.
-  bool need_sync_user_data() { return need_sync_user_data_; }
-  void set_need_sync_user_data(bool need_sync_user_data) { need_sync_user_data_ = need_sync_user_data; }
+  bool need_sync_user_data() { return user_data_info_->need_sync_user_data_; }
+  void set_need_sync_user_data(bool need_sync_user_data) {
+    user_data_info_->need_sync_user_data_ = need_sync_user_data;
+  }
 
   // Return the valid device ptr.
   void *GetValidPtr(size_t);
@@ -408,17 +409,17 @@ class RUNTIME_HARDWARE_EXPORT KernelTensor : public AbstractBase {
   using SyncUserDataHandler = void (*)(KernelTensor *const kernel_tensor);
 
   inline void TouchSyncHandler() {
-    if (!need_sync_user_data_ || user_data() == nullptr) {
+    if (!user_data_info_->need_sync_user_data_ || user_data() == nullptr) {
       return;
     }
-    std::lock_guard<std::mutex> lock(ptr_mutex_);
+    std::lock_guard<std::mutex> lock(user_data_info_->ptr_mutex_);
     auto sync_handler = user_data()->get<SyncUserDataHandler>(kSyncUserDataHandler);
     if (sync_handler == nullptr) {
       MS_LOG(WARNING) << "For device address:" << this << ", the sync user data handler is null.";
       return;
     }
     (*sync_handler)(this);
-    need_sync_user_data_ = false;
+    user_data_info_->need_sync_user_data_ = false;
   }
 
   bool is_ptr_persisted() const;
@@ -551,7 +552,7 @@ class RUNTIME_HARDWARE_EXPORT KernelTensor : public AbstractBase {
   bool NeedTransposeToDeviceShape() const noexcept;
 
   // Transpose host infer shape to device shape according format.
-  const ShapeVector &TransposeToDeviceShape() const;
+  ShapeVector TransposeToDeviceShape() const;
 
   // If host info is not initialized in the constructor, initialize it when you need it, making sure that host info is
   // not empty when used.
@@ -574,16 +575,11 @@ class RUNTIME_HARDWARE_EXPORT KernelTensor : public AbstractBase {
   // device address info
   DeviceAddressPtr device_address_{nullptr};
   ContinuousKernelTensorsPtr continuous_kernel_tensors_{nullptr};
+  UserDataInfoPtr user_data_info_;
+  RefCountPtr ref_cnt_;
   // The kernel tensor flag.
   size_t flag_{0};
-
-  UserDataPtr user_data_{nullptr};
-  // Handler for sync data from user data.
-  bool need_sync_user_data_{false};
-  // Thread lock for ptr_.
-  mutable std::mutex ptr_mutex_;
   bool managed_by_somas_{false};
-  RefCountPtr ref_cnt_;
 };
 
 using KernelTensorPtr = std::shared_ptr<KernelTensor>;

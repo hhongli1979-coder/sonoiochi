@@ -80,7 +80,6 @@ ShapeVector GetShapeVectorByBaseShape(const abstract::BaseShapePtr &base_shape) 
 }  // namespace
 
 KernelHostInfo::KernelHostInfo(const KernelHostInfo &other) {
-  shape_vector_after_format_trasform_ = other.shape_vector_after_format_trasform_;
   type_id_ = other.type_id_;
   kernel_tensor_value_ = other.kernel_tensor_value_;
 }
@@ -88,12 +87,14 @@ KernelHostInfo::KernelHostInfo(const KernelHostInfo &other) {
 KernelTensor::KernelTensor() {
   device_address_ = std::make_shared<DeviceAddress>();
   ref_cnt_ = std::make_shared<RefCount>();
+  user_data_info_ = std::make_shared<UserDataInfo>();
 }
 
 KernelTensor::KernelTensor(const abstract::BaseShapePtr &shape, const TypePtr &type, const ValuePtr &value) {
   host_info_ = std::make_unique<KernelHostInfo>();
   device_address_ = std::make_shared<DeviceAddress>();
   ref_cnt_ = std::make_shared<RefCount>();
+  user_data_info_ = std::make_shared<UserDataInfo>();
 
   if (type) {
     SetType(type);
@@ -112,13 +113,14 @@ KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, TypeId dtype_
   MS_EXCEPTION_IF_NULL(device_address);
   device_address_ = device_address;
   device_address_->SetShapeVector(host_shape);
-  user_data_ = user_data;
   if (dtype_id == kTypeUnknown) {
     SetType(TypeIdToType(dtype_id));
   } else {
     SetType(std::make_shared<TensorType>(TypeIdToType(dtype_id)));
   }
   ref_cnt_ = std::make_shared<RefCount>();
+  user_data_info_ = std::make_shared<UserDataInfo>();
+  user_data_info_->user_data_ = user_data;
 }
 
 KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, const abstract::BaseShapePtr &shape,
@@ -139,8 +141,9 @@ KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, const abstrac
   device_address_->set_format(format);
   device_address_->set_type_id(dtype_id);
   device_address_->SetDeviceType(device::GetDeviceTypeByName(device_name));
-  user_data_ = user_data;
   ref_cnt_ = std::make_shared<RefCount>();
+  user_data_info_ = std::make_shared<UserDataInfo>();
+  user_data_info_->user_data_ = user_data;
 }
 
 KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, const abstract::BaseShapePtr &shape,
@@ -160,6 +163,7 @@ KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, const abstrac
     SetValue(value);
   }
   ref_cnt_ = std::make_shared<RefCount>();
+  user_data_info_ = std::make_shared<UserDataInfo>();
 }
 
 KernelTensor::KernelTensor(const KernelTensor &other) {
@@ -167,8 +171,6 @@ KernelTensor::KernelTensor(const KernelTensor &other) {
   shape_ = other.shape_ != nullptr ? other.shape_->Clone() : abstract::kNoShape;
   type_ = other.type_ != nullptr ? other.type_->Clone() : kTypeAny;
   value_ = other.value_;
-  user_data_ = other.user_data_;
-  need_sync_user_data_ = other.need_sync_user_data_;
 
   if (other.host_info_) {
     host_info_ = std::make_unique<KernelHostInfo>(*other.host_info_);
@@ -182,6 +184,23 @@ KernelTensor::KernelTensor(const KernelTensor &other) {
   MS_EXCEPTION_IF_NULL(other.device_address_);
   device_address_ = other.device_address_->CloneDeviceAddress();
   ref_cnt_ = std::make_shared<RefCount>();
+  user_data_info_ = std::make_shared<UserDataInfo>();
+  user_data_info_->user_data_ = other.user_data_info_->user_data_;
+  user_data_info_->need_sync_user_data_ = other.user_data_info_->need_sync_user_data_;
+}
+
+std::string KernelTensor::ToString() const {
+  std::stringstream ofs;
+  ofs << this << " shape:" << (GetShape() == nullptr ? "null" : GetShape()->ToString())
+      << " type:" << (GetType() == nullptr ? "null" : GetType()->ToString())
+      << " value:" << (value_ == nullptr ? "null" : value_->ToString());
+  ofs << " flag:" << flag_ << " managed by somas:" << managed_by_somas_;
+  ofs << " user data info:" << user_data_info_->ToString();
+  ofs << "ref count:" << ref_cnt_->ToString();
+  if (device_address_ != nullptr) {
+    return ofs.str() + " device address:" + device_address_->ToString();
+  }
+  return ofs.str() + "device address:0";
 }
 
 inline void KernelTensor::CheckHostInfoValid() {
@@ -343,7 +362,7 @@ void KernelTensor::SetShapeVector(ShapeVector &&shape_vector) {
 }
 
 using ShapeTransposeFunc = std::function<void(const ShapeVector *, ShapeVector *)>;
-const ShapeVector &KernelTensor::TransposeToDeviceShape() const {
+ShapeVector KernelTensor::TransposeToDeviceShape() const {
   MS_EXCEPTION_IF_NULL(host_info_);
   if (host_info_->type_id_ != kObjectTypeTensorType) {
     MS_LOG(EXCEPTION) << "Only TensorType could transpose device shape, but got: " << TypeIdLabel(host_info_->type_id_);
@@ -361,8 +380,9 @@ const ShapeVector &KernelTensor::TransposeToDeviceShape() const {
 
   // The shape of the device corresponding to 'device_address_->GetShapeVector()'. For example, if format is NHWC, the
   // shape of the device and host may be different.
-  iter->second(&device_address_->GetShapeVector(), &host_info_->shape_vector_after_format_trasform_);
-  return host_info_->shape_vector_after_format_trasform_;
+  ShapeVector shape_vector_after_format_trasform;
+  iter->second(&device_address_->GetShapeVector(), &shape_vector_after_format_trasform);
+  return shape_vector_after_format_trasform;
 }
 
 bool KernelTensor::NeedTransposeToDeviceShape() const noexcept {
@@ -371,10 +391,9 @@ bool KernelTensor::NeedTransposeToDeviceShape() const noexcept {
   return it == black_list.end();
 }
 
-const ShapeVector &KernelTensor::GetDeviceShapeVector() const {
+ShapeVector KernelTensor::GetDeviceShapeVector() const {
   MS_EXCEPTION_IF_NULL(host_info_);
   if (NeedTransposeToDeviceShape()) {
-    std::lock_guard<std::mutex> lock(host_info_->shape_transform_mutex_);
     return TransposeToDeviceShape();
   }
   return device_address_->GetShapeVector();
@@ -683,11 +702,11 @@ bool KernelTensor::IsNotNeedAllocWOLock() const {
 
 // Return the valid device ptr.
 void *KernelTensor::GetValidPtr(size_t) {
-  if (user_data_ == nullptr || (!need_sync_user_data_)) {
+  if (user_data_info_->user_data_ == nullptr || (!user_data_info_->need_sync_user_data_)) {
     return device_ptr();
   }
-  std::lock_guard<std::mutex> lock(ptr_mutex_);
-  if (!need_sync_user_data_) {
+  std::lock_guard<std::mutex> lock(user_data_info_->ptr_mutex_);
+  if (!user_data_info_->need_sync_user_data_) {
     return device_ptr();
   }
   auto sync_handler = user_data()->get<SyncUserDataHandler>(kSyncUserDataHandler);
@@ -696,7 +715,7 @@ void *KernelTensor::GetValidPtr(size_t) {
     return device_ptr();
   }
   (*sync_handler)(this);
-  need_sync_user_data_ = false;
+  user_data_info_->need_sync_user_data_ = false;
   return device_ptr();
 }
 
