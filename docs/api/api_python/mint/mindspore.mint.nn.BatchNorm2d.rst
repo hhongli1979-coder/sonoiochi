@@ -9,8 +9,8 @@ mindspore.mint.nn.BatchNorm2d
     .. math::
         y = \frac{x - \mathrm{E}[x]}{\sqrt{\mathrm{Var}[x] + \epsilon}} * \gamma + \beta
 
-    在mini-batch上按维度计算平均值和标准方差。:math:`\gamma` 和 :math:`\beta` 是一个大小为 `C` 的可学习参数向量。
-    默认情况下，:math:`\gamma` 中的元素被赋值为1。:math:`\beta` 的元素则被赋值为0.
+    在mini-batch上按维度计算平均值和标准差。:math:`\gamma` 和 :math:`\beta` 是大小为 `C` 的可学习参数向量。
+    默认情况下，:math:`\gamma` 中的元素被赋值为1，:math:`\beta` 的元素被赋值为0。
 
     .. warning::
         - 该接口不支持动态Rank。
@@ -31,6 +31,4 @@ mindspore.mint.nn.BatchNorm2d
         Tensor，类型和shape与 `input` 一致。
 
     异常：
-        - **TypeError** - `num_features` 不是整数。
-        - **TypeError** - `eps` 不是浮点数。
         - **ValueError** - `num_features` 小于1。
