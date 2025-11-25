@@ -4073,42 +4073,36 @@ def std_ext(input, dim=None, *, correction=1, keepdim=False):
 
     Args:
         input (Tensor): The tensor used to calculate the standard deviation.
-        dim (None, int, tuple(int), optional): The dimension or dimensions to reduce. Defaults to ``None``.
+        dim (None, int, tuple(int), optional): The dimension or dimensions to reduce. Default ``None``.
             If ``None``, all dimensions are reduced.
 
     Keyword Args:
-        correction (int, optional): The difference between the sample size and sample degrees of freedom. Defaults
-            to Bessel’s correction. Defaults to ``1``.
-        keepdim (bool, optional): Whether the output tensor has dim retained or not. If ``True`` , keep these
-            reduced dimensions and the length is 1. If ``False``, don't keep these dimensions. Defaults to ``False``.
+        correction (int, optional): The difference between the sample size and sample degrees of freedom. Default
+            to Bessel’s correction. Default ``1``.
+        keepdim (bool, optional): Whether the output tensor has dim retained. Default ``False``.
 
     Returns:
         Tensor, the standard deviation.
         Suppose the shape of `input` is :math:`(x_0, x_1, ..., x_R)`:
 
-        - If `dim` is () and `keepdim` is set to ``False`` , returns a 0-D Tensor, indicating the standard deviation of
+        - If `dim` is () and `keepdim` is set to ``False`` , returns a 0-D tensor, indicating the standard deviation of
           all elements in `input`.
-        - If `dim` is int, e.g. ``1`` and `keepdim` is set to ``False`` , then the returned Tensor has shape
+        - If `dim` is int, e.g. ``1`` and `keepdim` is set to ``False`` , then the returned tensor has shape
           :math:`(x_0, x_2, ..., x_R)`.
         - If `dim` is tuple(int) or list(int), e.g. ``(1, 2)`` and `keepdim` is set to ``False`` , then the returned
-          Tensor has shape :math:`(x_0, x_3, ..., x_R)`.
+          tensor has shape :math:`(x_0, x_3, ..., x_R)`.
 
     Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If `input` is not in bfloat16, float16, float32.
-        TypeError: If `dim` is not one of the followings: None, int, tuple.
-        TypeError: If `correction` is not an int.
-        TypeError: If `keepdim` is not a bool.
         ValueError: If `dim` is out of range :math:`[-input.ndim, input.ndim)`.
 
     Supported Platforms:
         ``Ascend``
 
     Examples:
+        >>> import mindspore
         >>> import numpy as np
-        >>> from mindspore import ops, Tensor
-        >>> input = Tensor(np.array([[1, 2, 3], [-1, 1, 4]]).astype(np.float32))
-        >>> output = ops.function.math_func.std_ext(input, dim=1, correction=1, keepdim=False)
+        >>> input = mindspore.tensor(np.array([[1, 2, 3], [-1, 1, 4]]).astype(np.float32))
+        >>> output = mindspore.ops.function.math_func.std_ext(input, dim=1, correction=1, keepdim=False)
         >>> print(output)
         [1.      2.5166113]
     """
