@@ -1293,7 +1293,10 @@ void PrepareParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
     graph_parameter_store->SetPinned(outer_index, inner_index, true);
     MS_LOG(DEBUG) << "Prepare offloaded parameter: " << front_node.first->fullname_with_scope();
   }
-  if (tensor_address->GetDeviceType() != graph_parameter_store->GetParameterDeviceType(outer_index, inner_index)) {
+  if (tensor_address->GetDeviceType() !=
+      (front_node.first->fullname_with_scope().find("full_kvcache_mgr.key_cache") != std::string::npos
+         ? device::DeviceType::kCPU
+         : graph_parameter_store->GetParameterDeviceType(outer_index, inner_index))) {
     MS_LOG(DEBUG) << "tensor address:" << tensor_address->ToString() << " parameter store device type:"
                   << device::GetDeviceNameByType(
                        graph_parameter_store->GetParameterDeviceType(outer_index, inner_index))
