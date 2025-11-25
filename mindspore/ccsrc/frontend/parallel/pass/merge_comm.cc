@@ -138,6 +138,7 @@ std::unordered_map<CNodePtr, std::vector<CNodePtr>> AllGatherInputMap(const std:
       MS_EXCEPTION_IF_NULL(pre_node->cast<CNodePtr>()->input(kIndex2));
       auto index_value = pre_node->cast<CNodePtr>()->input(kIndex2)->cast<ValueNodePtr>()->value();
       allgather_cnode->AddAttr(kGetItemIndex, index_value);
+      MS_EXCEPTION_IF_NULL(pre_node->cast<CNodePtr>());
       pre_node = pre_node->cast<CNodePtr>()->input(kIndex1);
     }
     if (!IsPrimitiveCNode(pre_node)) {
