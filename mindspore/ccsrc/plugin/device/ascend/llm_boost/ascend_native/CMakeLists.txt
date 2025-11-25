@@ -27,9 +27,9 @@ if(ENABLE_D OR ENABLE_ACL)
         include_directories($ENV{MS_INTERNAL_KERNEL_HOME}/internal_kernel)
 
         find_library(ASCENDCL ascendcl ${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
-        find_library(MS_KERNELS_LIB ms_kernels_internal $ENV{MS_INTERNAL_KERNEL_HOME}/internal_kernel/lib)
+        find_library(MS_KERNELS_LIB ms_kernels_internal_v2 $ENV{MS_INTERNAL_KERNEL_HOME}/internal_kernel/lib)
         find_library(LLAMA_OP llama_op $ENV{MS_INTERNAL_KERNEL_HOME}/internal_kernel/lib)
-        find_library(LCAL_LIB lcal $ENV{MS_INTERNAL_KERNEL_HOME}/asdops/lib)
+        find_library(LCAL_LIB lcal_msce $ENV{MS_INTERNAL_KERNEL_HOME}/asdops/lib)
 
         add_library(ms_ascend_native_boost SHARED ${MS_LLM_BOOST_910B})
         target_link_libraries(ms_ascend_native_boost PRIVATE mindspore_backend_common mindspore_core mindspore_common
