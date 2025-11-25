@@ -23,6 +23,7 @@
 #include <queue>
 #include <mutex>
 #include <utility>
+#include <memory>
 #include "ir/tensor_new.h"
 #include "kernel/ascend/dvm/dvm.h"
 #include "mindspore/core/include/ir/tensor.h"
@@ -128,8 +129,6 @@ class LazyFusionKernelAscend : public dvm::Kernel {
 
   void *AllocWorkspace(uint64_t size);
 
-  bool HasTensor(const TensorPtr &x) const;
-
   struct Op {
     std::string name;
     std::vector<std::pair<int64_t, std::string>> inputs;
@@ -142,19 +141,19 @@ class LazyFusionKernelAscend : public dvm::Kernel {
   }
 
   template <typename T>
-  std::pair<bool, uint32_t> GetOutputIdx(const T &) {
+  std::pair<bool, uint32_t> GetOutputIdx(const T &, bool) {
     return std::make_pair(false, 0u);
   }
 
   std::pair<bool, uint32_t> GetInputIdx(const TensorPtr &tensor);
-  std::pair<bool, uint32_t> GetOutputIdx(const TensorPtr &tensor);
+  std::pair<bool, uint32_t> GetOutputIdx(const TensorPtr &tensor, bool reverse);
 
   template <typename T>
   void DumpOpInput(Op *op, const T &t) {
     MS_EXCEPTION_IF_NULL(op);
     auto [found, idx] = GetInputIdx(t);
     if (!found) {
-      auto res = GetOutputIdx(t);
+      auto res = GetOutputIdx(t, false);
       found = res.first;
       idx = res.second;
     }
@@ -176,13 +175,15 @@ class LazyFusionKernelAscend : public dvm::Kernel {
   }
 
   template <typename... Args>
-  void DumpOp(const std::string &op_name, const std::vector<TensorPtr> &outputs, const Args &...inputs) {
+  void DumpOp(const std::string &op_name, const std::vector<TensorPtr> &outputs, const Args &... inputs) {
     auto &op = dump_ops_.emplace_back();
     op.name = op_name;
     // record outputs
     op.outputs.reserve(outputs.size());
     for (size_t i = 0; i < outputs.size(); ++i) {
-      auto [found, idx] = GetOutputIdx(outputs[i]);
+      // For inplace op, output_ has duplicate TensorPtr, because input tensor and output tensor are same, use reverse
+      // order here
+      auto [found, idx] = GetOutputIdx(outputs[i], true);
       if (!found) {
         MS_LOG(ERROR) << "For op [" << op.name << "], output[" << i << "] not found! kernel id is " << id();
         continue;
@@ -232,9 +233,12 @@ class LazyFusionKernelAscend : public dvm::Kernel {
   struct Store {
     Store() = default;
     Store(dvm::NDObject *p, const TensorPtr &t, bool is_skip, bool is_inplace)
-        : op(p), tensor(t), skip(is_skip), inplace(is_inplace) {}
+        : op(p), tensor(t), skip(is_skip), inplace(is_inplace) {
+      dev_addr = t->device_address();
+    }
     dvm::NDObject *op;
     TensorPtr tensor;
+    std::weak_ptr<DeviceAddress> dev_addr;
     bool skip{false};
     bool inplace{false};
   };

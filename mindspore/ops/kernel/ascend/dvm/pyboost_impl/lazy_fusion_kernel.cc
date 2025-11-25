@@ -202,14 +202,6 @@ void LazyFusionKernelAscend::Output(const TensorPtr &tensor, dvm::NDObject *obj,
   ops_map_[store.tensor->device_address().get()] = obj;
 }
 
-bool LazyFusionKernelAscend::HasTensor(const TensorPtr &x) const {
-  auto device_addr = x->device_address();
-  if (device_addr == nullptr) {
-    return false;
-  }
-  return ops_map_.find(device_addr.get()) != ops_map_.end();
-}
-
 void *LazyFusionKernelAscend::AllocWorkspace(uint64_t size) {
   auto mem = std::make_shared<kernel::pyboost::MemBlock>(device_context_, size, stream_id_);
   workspace_.push_back(mem);
@@ -264,13 +256,12 @@ void LazyFusionKernelAscend::Flush() {
       // Malloc for output tensors
       bool has_store = false;
       for (auto &out : outputs_) {
-        const auto &out_tensor = out.tensor;
-        if (out_tensor.use_count() == 1) {
+        out.tensor = nullptr;
+        auto device_address = out.dev_addr.lock();
+        if (device_address == nullptr) {
           out.skip = true;
           continue;
         }
-
-        auto &device_address = out_tensor->device_address();
         if (device_address->GetPtr() == nullptr) {
           device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative",
                                                          memory::mem_pool::MemType::kPyNativeOutput,
@@ -340,7 +331,7 @@ std::pair<bool, uint32_t> LazyFusionKernelAscend::GetInputIdx(const TensorPtr &t
   if (tensor == nullptr) {
     return std::make_pair(false, 0u);
   }
-  for (int64_t i = SizeToLong(inputs_.size()) - 1; i >= 0; --i) {
+  for (int64_t i = SizeToLong(input_used_) - 1; i >= 0; --i) {
     if (inputs_[LongToSize(i)]->tensor == tensor) {
       return std::make_pair(true, kLoadFlag | static_cast<uint32_t>(i));
     }
@@ -348,14 +339,22 @@ std::pair<bool, uint32_t> LazyFusionKernelAscend::GetInputIdx(const TensorPtr &t
   return std::make_pair(false, 0u);
 }
 
-std::pair<bool, uint32_t> LazyFusionKernelAscend::GetOutputIdx(const TensorPtr &tensor) {
+std::pair<bool, uint32_t> LazyFusionKernelAscend::GetOutputIdx(const TensorPtr &tensor, bool reverse) {
   if (tensor == nullptr) {
     return std::make_pair(false, 0u);
   }
   auto dev_addr = tensor->device_address();
-  for (int64_t i = SizeToLong(outputs_.size()) - 1; i >= 0; --i) {
-    if (outputs_[LongToSize(i)].tensor->device_address() == dev_addr) {
-      return std::make_pair(true, static_cast<uint32_t>(i));
+  if (reverse) {
+    for (int64_t i = SizeToLong(outputs_.size()) - 1; i >= 0; --i) {
+      if (outputs_[LongToSize(i)].tensor->device_address() == dev_addr) {
+        return std::make_pair(true, static_cast<uint32_t>(i));
+      }
+    }
+  } else {
+    for (size_t i = 0; i < outputs_.size(); ++i) {
+      if (outputs_[i].tensor->device_address() == dev_addr) {
+        return std::make_pair(true, static_cast<uint32_t>(i));
+      }
     }
   }
   return std::make_pair(false, 0u);
@@ -367,7 +366,11 @@ void LazyFusionKernelAscend::DumpGraph() {
     auto input_tensor = inputs_[i]->tensor;
     dump_buf_ << "p" << i << ": " << LazyFusionDump::Instance().ToString(input_tensor) << "\n";
   }
-  dump_buf_ << "lazy_fusion_graph() {\n";
+  dump_buf_ << "lazy_fusion_graph";
+  for (const auto &op : dump_ops_) {
+    dump_buf_ << "_" << op.name;
+  }
+  dump_buf_ << "() {\n";
   for (const auto &op : dump_ops_) {
     dump_buf_ << "  ";
     // op outputs

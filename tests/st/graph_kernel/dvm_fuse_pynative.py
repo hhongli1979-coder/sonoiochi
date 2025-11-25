@@ -20,6 +20,7 @@ dvm fuse op test cases in pynative mode
 import numpy as np
 from mindspore import ops
 from mindspore import context
+from mindspore import Tensor
 from tests.st.graph_kernel.gk_utils import gen_flag, gen_input, compare_outputs
 
 np.random.seed(1)
@@ -106,3 +107,21 @@ def test_elemwise_reduce_elemwise():
     x0 = gen_input((4, 2), "float32")
     y0 = ops.sqrt(ops.auto_generate.SumExt()(ops.mul(x0, x0), (-1,), True))
     compare_outputs("test_elemwise_reduce_elemwise", y0)
+
+
+def test_shape_zero():
+    """
+    Feature: shape zero case
+    Description: pynative mode
+    Expectation: the result match with the expected result
+    """
+    x0 = Tensor(np.random.normal(0, 1, (0, 2)).astype(np.float32))
+    x1 = Tensor(np.random.normal(0, 1, (2, 0)).astype(np.float32))
+    x2 = gen_input((2, 4), "float32")
+    x3 = gen_input((1, 1), "float32")
+    for _ in range(4):
+        y0 = x0 * 3
+        y1 = ops.add(x1, x1)
+        y2 = ops.mul(x2, x3)
+        print(y0, y1)
+        compare_outputs("test_shape_zero", y2)
