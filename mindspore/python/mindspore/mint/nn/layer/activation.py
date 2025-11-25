@@ -182,7 +182,7 @@ class ELU(Cell):
     r"""
     Exponential Linear Unit activation function
 
-    Applies the exponential linear unit function element-wise.The activation function is defined as:
+    Applies the exponential linear unit function element-wise. The activation function is defined as:
 
     .. math::
         ELU_{i} =
@@ -192,7 +192,7 @@ class ELU(Cell):
         \end{cases}
 
     where :math:`x_i` represents the element of the input and :math:`\alpha` represents the `alpha` parameter, and
-    `alpha` represents the smoothness of the ELU.
+    this parameter represents the smoothness of the ELU.
 
     ELU Activation Function Graph:
 
@@ -214,17 +214,15 @@ class ELU(Cell):
 
     Raises:
         RuntimeError: If the dtype of `input` is not float16, float32 or bfloat16.
-        TypeError: If the dtype of `alpha` is not float.
 
     Supported Platforms:
         ``Ascend``
 
     Examples:
         >>> import mindspore
-        >>> from mindspore import Tensor, mint
         >>> import numpy as np
-        >>> input = Tensor(np.array([-1, -2, 0, 2, 1]), mindspore.float32)
-        >>> elu = mint.nn.ELU()
+        >>> input = mindspore.Tensor(np.array([-1, -2, 0, 2, 1]), mindspore.float32)
+        >>> elu = mindspore.mint.nn.ELU()
         >>> result = elu(input)
         >>> print(result)
         [-0.63212055  -0.86466473  0.  2.  1.]
