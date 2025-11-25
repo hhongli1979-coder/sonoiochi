@@ -97,12 +97,12 @@ def _check_recompile_args(compile_args, kwargs):
     for arg in compile_args:
         if not isinstance(arg, tuple) and not isinstance(arg, list):
             continue
+
         if _check_constant_tensor_arg(arg):
             logger.warning(f"Constant value tensor are detected in tuple or list, which might cause recompiling "
                            f"when tensor value changes. You can use mutable(Tensor) or mutable(tuple(Tensor)) "
                            f"to set tensor's value as variable to to avoid recompiling. The tuple or list arg "
                            f"is: {arg} .")
-            return
 
 
 def _check_recompile(obj, compile_args, kwargs, full_function_name, create_time, echo_function_name):
