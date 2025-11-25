@@ -14,18 +14,19 @@
  * limitations under the License.
  */
 
-#include "mindspore/ops/kernel/gpu/pyboost/customize/to_dtype.h"
-#include "pynative/utils/pyboost/customize/to.h"
-#include "ir/tensor_new.h"
+#include "pynative/utils/pyboost/functions/composite/rand_ext.h"
+#include "pynative/utils/pyboost/functions/composite/empty.h"
+#include "pynative/utils/pyboost/functions/auto_generate/functions.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::TensorPtr ToDtypeGPUCustomize(const std::shared_ptr<OpRunner> &op,
-                                      const mindspore::tensor::TensorPtr &self_tensor,
-                                      const std::optional<mindspore::Int64ImmPtr> &dtype,
-                                      const mindspore::BoolImmPtr &non_blocking, const mindspore::BoolImmPtr &copy) {
-  return ToDtypeCustomize(op, self_tensor, dtype, non_blocking, copy);
+tensor::TensorPtr rand_ext(const ValueTuplePtr &shape, const tensor::TensorPtr &seed, const tensor::TensorPtr &offset,
+                           const std::optional<Int64ImmPtr> &dtype, const std::optional<Int64ImmPtr> &device) {
+  tensor::TensorPtr output_empty = empty(shape, dtype, device);
+  tensor::TensorPtr output =
+    inplace_uniform(output_empty, std::make_shared<FP32Imm>(0.), std::make_shared<FP32Imm>(1.), seed, offset);
+  return output;
 }
 }  // namespace pyboost
 }  // namespace kernel

@@ -949,8 +949,9 @@ NodePtr FuncBuilder::AvgPool3DGradExt(const NodePtr &grad, const NodePtr &input,
                                       divisor_override);
 }
 
-NodePtr FuncBuilder::RandExt(const NodePtr &shape, const NodePtr &seed, const NodePtr &offset, const NodePtr &dtype) {
-  return NativeFunc::RandExt(shape, seed, offset, dtype);
+NodePtr FuncBuilder::RandExt(const NodePtr &shape, const NodePtr &seed, const NodePtr &offset, const NodePtr &dtype,
+                             const NodePtr &device) {
+  return NativeFunc::RandExt(shape, seed, offset, dtype, device);
 }
 
 NodePtr FuncBuilder::GreaterEqualScalar(const NodePtr &input, const NodePtr &other) {
@@ -1102,8 +1103,8 @@ NodePtr FuncBuilder::BroadcastToView(const NodePtr &input, const NodePtr &shape)
 }
 
 NodePtr FuncBuilder::RandLikeExt(const NodePtr &tensor, const NodePtr &seed, const NodePtr &offset,
-                                 const NodePtr &dtype) {
-  return NativeFunc::RandLikeExt(tensor, seed, offset, dtype);
+                                 const NodePtr &dtype, const NodePtr &device) {
+  return NativeFunc::RandLikeExt(tensor, seed, offset, dtype, device);
 }
 
 NodePtr FuncBuilder::InplaceExp(const NodePtr &input) { return NativeFunc::InplaceExp(input); }
@@ -1258,8 +1259,8 @@ NodePtr FuncBuilder::Slice(const NodePtr &input, const NodePtr &begin, const Nod
 }
 
 NodePtr FuncBuilder::RandIntLike(const NodePtr &input, const NodePtr &low, const NodePtr &high, const NodePtr &seed,
-                                 const NodePtr &offset, const NodePtr &dtype) {
-  return NativeFunc::RandIntLike(input, low, high, seed, offset, dtype);
+                                 const NodePtr &offset, const NodePtr &dtype, const NodePtr &device) {
+  return NativeFunc::RandIntLike(input, low, high, seed, offset, dtype, device);
 }
 
 NodePtr FuncBuilder::AsStrided(const NodePtr &input, const NodePtr &size, const NodePtr &stride,
@@ -2433,8 +2434,8 @@ NodePtr FuncBuilder::LogSoftmaxGrad(const NodePtr &logits, const NodePtr &grad, 
 }
 
 NodePtr FuncBuilder::RandInt(const NodePtr &low, const NodePtr &high, const NodePtr &shape, const NodePtr &seed,
-                             const NodePtr &offset, const NodePtr &dtype) {
-  return NativeFunc::RandInt(low, high, shape, seed, offset, dtype);
+                             const NodePtr &offset, const NodePtr &dtype, const NodePtr &device) {
+  return NativeFunc::RandInt(low, high, shape, seed, offset, dtype, device);
 }
 
 NodePtr FuncBuilder::Frac(const NodePtr &input) { return NativeFunc::Frac(input); }

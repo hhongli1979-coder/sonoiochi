@@ -14,19 +14,19 @@
  * limitations under the License.
  */
 
-#include "mindspore/ops/kernel/cpu/pyboost/customize/to_device.h"
-#include "pynative/utils/pyboost/customize/to.h"
-#include "ir/tensor_new.h"
+#include "pynative/utils/pyboost/functions/composite/randint.h"
+#include "pynative/utils/pyboost/functions/composite/empty.h"
+#include "pynative/utils/pyboost/functions/auto_generate/functions.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::TensorPtr ToDeviceCPUCustomize(const std::shared_ptr<OpRunner> &op,
-                                       const mindspore::tensor::TensorPtr &self_tensor,
-                                       const std::optional<mindspore::Int64ImmPtr> &device,
-                                       const std::optional<mindspore::Int64ImmPtr> &dtype,
-                                       const mindspore::BoolImmPtr &non_blocking, const mindspore::BoolImmPtr &copy) {
-  return ToDeviceCustomize(op, self_tensor, device, dtype, non_blocking, copy);
+tensor::TensorPtr randint(const Int64ImmPtr low, const Int64ImmPtr high, const ValueTuplePtr &shape,
+                          const tensor::TensorPtr &seed, const tensor::TensorPtr &offset,
+                          const std::optional<Int64ImmPtr> &dtype, const std::optional<Int64ImmPtr> &device) {
+  tensor::TensorPtr output_empty = empty(shape, dtype, device);
+  tensor::TensorPtr output = inplace_random(output_empty, low, high, seed, offset);
+  return output;
 }
 }  // namespace pyboost
 }  // namespace kernel

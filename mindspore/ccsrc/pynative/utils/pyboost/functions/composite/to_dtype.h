@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_MINDSPORE_OPS_KERNEL_ASCEND_PYBOOST_CUSTOMIZE_TO_DTYPE_H_
-#define MINDSPORE_MINDSPORE_OPS_KERNEL_ASCEND_PYBOOST_CUSTOMIZE_TO_DTYPE_H_
+#ifndef MINDSPORE_MINDSPORE_CCSRC_PYNATIVE_UTILS_PYBOOST_FUNCTIONS_COMPOSITE_TO_DTYPE_H_
+#define MINDSPORE_MINDSPORE_CCSRC_PYNATIVE_UTILS_PYBOOST_FUNCTIONS_COMPOSITE_TO_DTYPE_H_
 #include <vector>
 #include <memory>
 #include "ir/tensor.h"
@@ -25,11 +25,10 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::TensorPtr ToDtypeAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                         const mindspore::tensor::TensorPtr &input_tensor,
-                                         const std::optional<mindspore::Int64ImmPtr> &dtype,
-                                         const mindspore::BoolImmPtr &non_blocking, const mindspore::BoolImmPtr &copy);
+tensor::TensorPtr PYBOOST_API to_dtype(const mindspore::tensor::TensorPtr &self,
+                                       const std::optional<mindspore::Int64ImmPtr> &dtype,
+                                       const mindspore::BoolImmPtr &non_blocking, const mindspore::BoolImmPtr &copy);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_MINDSPORE_OPS_KERNEL_ASCEND_PYBOOST_CUSTOMIZE_TO_DTYPE_H_
+#endif  // MINDSPORE_MINDSPORE_CCSRC_PYNATIVE_UTILS_PYBOOST_FUNCTIONS_COMPOSITE_TO_DTYPE_H_

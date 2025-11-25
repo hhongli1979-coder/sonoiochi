@@ -14,18 +14,20 @@
  * limitations under the License.
  */
 
-#include "mindspore/ops/kernel/ascend/aclnn/pyboost_impl/customize/to_other.h"
-#include "pynative/utils/pyboost/customize/to.h"
-#include "ir/tensor_new.h"
+#ifndef MINDSPORE_MINDSPORE_CCSRC_PYNATIVE_UTILS_PYBOOST_FUNCTIONS_COMPOSITE_RAND_LIKE_EXT_H_
+#define MINDSPORE_MINDSPORE_CCSRC_PYNATIVE_UTILS_PYBOOST_FUNCTIONS_COMPOSITE_RAND_LIKE_EXT_H_
+#include <vector>
+#include <memory>
+#include "ir/tensor.h"
+#include "ir/value.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::TensorPtr ToOtherAscendCustomize(const std::shared_ptr<OpRunner> &op, const mindspore::tensor::TensorPtr &self,
-                                         const mindspore::tensor::TensorPtr &other,
-                                         const mindspore::BoolImmPtr &non_blocking, const mindspore::BoolImmPtr &copy) {
-  return ToOtherCustomize(op, self, other, non_blocking, copy);
-}
+tensor::TensorPtr PYBOOST_API rand_like_ext(const tensor::TensorPtr &tensor_tensor, const tensor::TensorPtr &seed,
+                                            const tensor::TensorPtr &offset, const std::optional<Int64ImmPtr> &dtype,
+                                            const std::optional<Int64ImmPtr> &device);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
+#endif  // MINDSPORE_MINDSPORE_CCSRC_PYNATIVE_UTILS_PYBOOST_FUNCTIONS_COMPOSITE_RAND_EXT_H_

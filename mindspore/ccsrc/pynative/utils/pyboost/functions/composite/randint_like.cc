@@ -14,18 +14,19 @@
  * limitations under the License.
  */
 
-#include "mindspore/ops/kernel/cpu/pyboost/customize/to_dtype.h"
-#include "pynative/utils/pyboost/customize/to.h"
-#include "ir/tensor_new.h"
+#include "pynative/utils/pyboost/functions/composite/randint_like.h"
+#include "pynative/utils/pyboost/functions/composite/empty_like.h"
+#include "pynative/utils/pyboost/functions/auto_generate/functions.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::TensorPtr ToDtypeCPUCustomize(const std::shared_ptr<OpRunner> &op,
-                                      const mindspore::tensor::TensorPtr &self_tensor,
-                                      const std::optional<mindspore::Int64ImmPtr> &dtype,
-                                      const mindspore::BoolImmPtr &non_blocking, const mindspore::BoolImmPtr &copy) {
-  return ToDtypeCustomize(op, self_tensor, dtype, non_blocking, copy);
+tensor::TensorPtr randint_like(const tensor::TensorPtr &tensor_tensor, const Int64ImmPtr low, const Int64ImmPtr high,
+                               const tensor::TensorPtr &seed, const tensor::TensorPtr &offset,
+                               const std::optional<Int64ImmPtr> &dtype, const std::optional<Int64ImmPtr> &device) {
+  tensor::TensorPtr output_empty = empty_like(tensor_tensor, dtype, device, std::make_shared<BoolImm>(false));
+  tensor::TensorPtr output = inplace_random(output_empty, low, high, seed, offset);
+  return output;
 }
 }  // namespace pyboost
 }  // namespace kernel

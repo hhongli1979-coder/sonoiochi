@@ -1186,7 +1186,7 @@ def rand_like(input, seed=None, *, dtype=None):
 
 
 @_function_forbid_reuse
-def rand_ext(*size, generator=None, dtype=None):
+def rand_ext(*size, generator=None, dtype=None, device=None):
     r"""
     Returns a new tensor that fills numbers from the uniform distribution over an interval :math:`[0, 1)`
     based on the given shape and dtype.
@@ -1221,11 +1221,11 @@ def rand_ext(*size, generator=None, dtype=None):
         generator_step_)
     if size and isinstance(size[0], (tuple, list)):
         size = size[0]
-    return rand_ext_(size, seed, offset, dtype)
+    return rand_ext_(size, seed, offset, dtype, device)
 
 
 @_function_forbid_reuse
-def rand_like_ext(input, *, dtype=None):
+def rand_like_ext(input, *, dtype=None, device=None):
     r"""
     Returns a new tensor that fills numbers from the uniform distribution over an interval :math:`[0, 1)`
     based on the given dtype and shape of the input tensor.
@@ -1253,7 +1253,7 @@ def rand_like_ext(input, *, dtype=None):
     """
     seed, offset = default_generator._step(  # pylint: disable=protected-access
         generator_step_)
-    return rand_like_ext_(input, seed, offset, dtype)
+    return rand_like_ext_(input, seed, offset, dtype, device)
 
 
 @_function_forbid_reuse
@@ -1331,7 +1331,7 @@ def randn_like_ext(input, *, dtype=None):
 
 
 @_function_forbid_reuse
-def randint_ext(*args, generator=None, dtype=None):
+def randint_ext(*args, generator=None, dtype=None, device=None):
     r"""
     randint(low=0, high, size, *, generator=None, dtype=None) -> Tensor
 
@@ -1373,11 +1373,11 @@ def randint_ext(*args, generator=None, dtype=None):
     if len(args) == 2:
         args = [0] + args
     args += [seed, offset]
-    return randint_(*args, dtype=dtype)
+    return randint_(*args, dtype=dtype, device=device)
 
 
 @_function_forbid_reuse
-def randint_like_ext(*args, dtype=None):
+def randint_like_ext(*args, dtype=None, device=None):
     r"""
     randint_like(input, low=0, high, *, dtype=None) -> Tensor
 
@@ -1421,7 +1421,7 @@ def randint_like_ext(*args, dtype=None):
     if len(args) == 2:
         args = [args[0], 0, args[1]]
     args += [seed, offset]
-    return randint_like_(*args, dtype=dtype)
+    return randint_like_(*args, dtype=dtype, device=device)
 
 
 @_function_forbid_reuse
