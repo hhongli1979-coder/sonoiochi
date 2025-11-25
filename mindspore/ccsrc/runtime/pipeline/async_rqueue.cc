@@ -125,6 +125,8 @@ void AsyncRQueue::WorkerLoop() {
     }
 
     try {
+      TaskIdUtil::SetCurrentTaskId(task->task_id());
+      MS_LOG(DEBUG) << "Run Task id:" << task->task_id();
       task->Run();
       tasks_queue_->Dequeue();
     } catch (const std::exception &e) {
