@@ -1,6 +1,6 @@
 #!/bin/bash
-
 MindSpeed_LLM_PATH=../scripts/LLM/MindSpeed-LLM
+
 backup() {
     fname=$1
     cp $fname $fname'_back'

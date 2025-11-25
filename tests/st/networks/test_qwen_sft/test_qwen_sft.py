@@ -17,15 +17,15 @@ import os
 import sys
 sys.path.append(os.path.join(os.path.dirname(__file__), os.path.pardir))
 from utils import parse_log, init_env
-# from tests.mark_utils import arg_mark
+from tests.mark_utils import arg_mark
 
 
 class TestQWENSFT:
-    # @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='allcards', essential_mark='essential')
+    @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='allcards', essential_mark='essential')
     def test_mindspore_qwen_sft_determinstic(self):
         """
-        Feature: test mindspore pretrain_glm
-        Description: run mindspore pretrain_glm to generate pynative loss
+        Feature: test mindspore qwen_sft
+        Description: run mindspore qwen_sft to generate pynative loss
         Expectation: test success
         """
         init_env()
@@ -35,18 +35,18 @@ class TestQWENSFT:
         cmd = f"bash {test_path}/{scripts_name} "
         print(f"\nrun cmd is:\n{cmd}")
         ret = os.system(cmd)
-        assert ret == 0, f"msrun failed, please check ms_det.log"
+        assert ret == 0, f"msrun failed, please check ms_det.txt"
 
-    # @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='allcards', essential_mark='essential')
-    def test_compare_res(self):
+    @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='allcards', essential_mark='essential')
+    def test_compare_accuracy(self):
         """
-        Feature: test_compare_res
+        Feature: test_compare_accuracy
         Description: compare relative error between torch loss and mindspore loss
         Expectation: no error
         """
         loss_pt = parse_log('pta_det.txt')
         loss_ms = parse_log('ms_det.txt')
-
+        assert loss_ms, "MindSpore loss data is empty"
         os.system('cat ms_det.txt')
         for i in loss_pt:
             print("loss:", loss_pt[i][2], loss_ms[i][2])
