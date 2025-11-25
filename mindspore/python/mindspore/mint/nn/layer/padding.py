@@ -303,7 +303,7 @@ class ZeroPad1d(ZeroPadNd_):
 
 class ZeroPad2d(ZeroPadNd_):
     """
-    Pad the last 2 dimension of `input` tensor with 0 using `padding`.
+    Pad the last 2 dimensions of `input` tensor with 0 using `padding`.
 
     For more information, please refer to :func:`mindspore.mint.nn.functional.pad`.
 
@@ -320,8 +320,6 @@ class ZeroPad2d(ZeroPadNd_):
         Tensor, the tensor after padding.
 
     Raises:
-        TypeError: If `padding` is not an integer of a list or tuple of 4 integers.
-        TypeError: If `input` is not Tensor.
         ValueError: If `padding` contains negative value.
         ValueError: If `padding` is a tuple or list, and the length does not match the tensor dimension.
 
@@ -330,11 +328,11 @@ class ZeroPad2d(ZeroPadNd_):
 
     Examples:
         >>> import numpy as np
-        >>> import mindspore as ms
+        >>> import mindspore
         >>> x = np.ones(shape=(1, 2, 3, 4)).astype(np.float32)
-        >>> x = ms.Tensor(x)
+        >>> x = mindspore.tensor(x)
         >>> padding = (1, 1, 0, 1)
-        >>> pad = ms.mint.nn.ZeroPad2d(padding)
+        >>> pad = mindspore.mint.nn.ZeroPad2d(padding)
         >>> out = pad(x)
         >>> print(out)
         [[[[0. 1. 1. 1. 1. 0.]
