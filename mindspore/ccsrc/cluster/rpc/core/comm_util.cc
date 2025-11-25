@@ -34,11 +34,6 @@
 namespace mindspore {
 namespace ps {
 namespace core {
-std::random_device CommUtil::rd;
-std::mt19937_64 CommUtil::gen(rd());
-std::uniform_int_distribution<> CommUtil::dis = std::uniform_int_distribution<>{0, 15};
-std::uniform_int_distribution<> CommUtil::dis2 = std::uniform_int_distribution<>{8, 11};
-
 bool CommUtil::CheckIpWithRegex(const std::string &ip) {
   std::regex pattern(
     "(([0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\\.)"
@@ -94,6 +89,10 @@ void CommUtil::GetAvailableInterfaceAndIP(std::string *interface, std::string *i
 }
 
 std::string CommUtil::GenerateUUID() {
+  static std::random_device rd;
+  static std::mt19937_64 gen(rd());
+  static std::uniform_int_distribution<> dis = std::uniform_int_distribution<>{0, 15};
+  static std::uniform_int_distribution<> dis2 = std::uniform_int_distribution<>{8, 11};
   std::stringstream ss;
   int i;
   ss << std::hex;
@@ -123,6 +122,8 @@ std::string CommUtil::GenerateUUID() {
 std::string CommUtil::GenerateVariableUUID() {
   std::random_device rand_num;
   std::mt19937_64 gen_rand_num(rand_num());
+  std::uniform_int_distribution<> dis = std::uniform_int_distribution<>{0, 15};
+  std::uniform_int_distribution<> dis2 = std::uniform_int_distribution<>{8, 11};
   std::stringstream ss;
   int i;
   ss << std::hex;
