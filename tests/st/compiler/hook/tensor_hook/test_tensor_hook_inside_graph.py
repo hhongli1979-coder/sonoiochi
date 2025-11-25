@@ -1,4 +1,4 @@
-# Copyright 2024 Huawei Technologies Co., Ltd
+# Copyright 2024-2025 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,35 +18,85 @@ import os
 import subprocess
 import shutil
 import pytest
+import sys
+import tempfile
+from contextlib import contextmanager
 import numpy as np
 import mindspore as ms
 from mindspore import Tensor, Parameter, context, nn, ops
 from tests.mark_utils import arg_mark
 
+
+class Capture():
+    def __init__(self):
+        self._old_stdout = sys.stdout
+        self._stdout_fd = sys.stdout.fileno()
+        self._saved_stdout_fd = os.dup(sys.stdout.fileno())
+        self._file = tempfile.TemporaryFile(mode='w+t')
+        self.output = ''
+
+    def start(self):
+        os.dup2(self._file.fileno(), self._stdout_fd)
+
+    def stop(self):
+        os.dup2(self._saved_stdout_fd, self._stdout_fd)
+        os.close(self._saved_stdout_fd)
+        sys.stdout = self._old_stdout
+        self._file.seek(0)
+        self.output = self._file.read()
+        self._file.close()
+
+
+@contextmanager
+def capture(cap):
+    cap.start()
+    try:
+        yield cap
+    finally:
+        cap.stop()
+
+
+def check_output(output, patterns):
+    assert output, "Capture output failed!"
+    for pattern in patterns:
+        assert output.find(pattern) != -1, "Unexpected output:\n" + output + "\n--- pattern ---\n" + pattern
+
+
 def hook_double(grad):
     return grad * 2
+
+
+def two_hook_double(grad):
+    return grad * 4
+
 
 def hook_triple(grad):
     return grad * 3
 
+
 def hook_mul_5(grad):
     return grad * 5
+
 
 def hook_print(grad):
     print("grad:", grad)
 
+
 def hook_double_with_print(grad):
-    print("hook_double")
+    print("hook_double_with_print")
     return grad * 2
+
 
 def hook_with_ctrl_flow(grad):
     if grad[0] < 10000000:
         return hook_double(grad)
     return hook_triple(grad)
 
+
 np_weight0 = np.array([1.0, 2.0, 3.0])
 np_weight1 = np.array([4.0, 5.0, 6.0])
 np_input_x = np.array([7.0, 8.0, 9.0])
+
 
 class GroundNet(nn.Cell):
     def __init__(self):
@@ -58,6 +108,7 @@ class GroundNet(nn.Cell):
         x = x * self.weight0
         out = x * self.weight1
         return out
+
 
 class OneTensorOneHookNet(nn.Cell):
     def __init__(self):
@@ -71,6 +122,7 @@ class OneTensorOneHookNet(nn.Cell):
         out = x * self.weight1
         return out
 
+
 class OneTensorMultiHookNet(nn.Cell):
     def __init__(self):
         super().__init__()
@@ -83,6 +135,7 @@ class OneTensorMultiHookNet(nn.Cell):
         x.register_hook(hook_triple)
         out = x * self.weight1
         return out
+
 
 class MultiTensorMultiHookNet(nn.Cell):
     def __init__(self):
@@ -100,6 +153,7 @@ class MultiTensorMultiHookNet(nn.Cell):
         out = y
         return out
 
+
 class HookPrintNet(nn.Cell):
     def __init__(self):
         super().__init__()
@@ -111,6 +165,7 @@ class HookPrintNet(nn.Cell):
         x.register_hook(hook_print)
         out = x * self.weight1
         return out
+
 
 class HookInJITNet(nn.Cell):
     def __init__(self):
@@ -129,6 +184,7 @@ class HookInJITNet(nn.Cell):
         out = x * self.weight1
         return out
 
+
 class CtrlFlowHookInJITNet(nn.Cell):
     def __init__(self):
         super().__init__()
@@ -146,6 +202,7 @@ class CtrlFlowHookInJITNet(nn.Cell):
         out = x * self.weight1
         return out
 
+
 class NeedReorderHookStmtNet(nn.Cell):
     def __init__(self):
         super().__init__()
@@ -160,11 +217,43 @@ class NeedReorderHookStmtNet(nn.Cell):
         x.register_hook(hook_mul_5)
         return x
 
+
+class TwoHookInCtrlFlowNet(nn.Cell):
+    def __init__(self):
+        super(TwoHookInCtrlFlowNet, self).__init__()
+        self.weight0 = Parameter(Tensor(np_weight0, ms.float32), name="weight0")
+        self.weight1 = Parameter(Tensor(np_weight1, ms.float32), name="weight1")
+
+    def construct(self, x):
+        x = x * self.weight0
+        x.register_hook(hook_double_with_print)
+        x = x + 1
+        if x[0] < 1000000:
+            x.register_hook(hook_double_with_print)
+        out = x * self.weight1
+        return out
+
+
+class HookInCtrlFlowNet(nn.Cell):
+    def __init__(self):
+        super(HookInCtrlFlowNet, self).__init__()
+        self.weight0 = Parameter(Tensor(np_weight0, ms.float32), name="weight0")
+        self.weight1 = Parameter(Tensor(np_weight1, ms.float32), name="weight1")
+
+    def construct(self, x):
+        x = x * self.weight0
+        if x[0] < 1000000:
+            x.register_hook(hook_double_with_print)
+        out = x * self.weight1
+        return out
+
+
 ground_input_x = Tensor(np_input_x, ms.float32)
 ground_net = GroundNet()
 ground_grad_op = ops.GradOperation(get_all=True, get_by_list=True)
 ground_grad_net = ground_grad_op(ground_net, ground_net.trainable_params())
 ground_output = ground_grad_net(ground_input_x)
+
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_one_tensor_one_hook():
@@ -189,6 +278,66 @@ def test_one_tensor_one_hook():
     assert np.allclose(output_x_grad, expected_x_grad)
     assert np.allclose(output_weight0_grad, expected_weight0_grad)
     assert np.allclose(output_weight1_grad, expected_weight1_grad)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize('net', [HookInCtrlFlowNet()])
+def test_one_tensor_one_hook_control_flow_print(net):
+    """
+    Feature: Tensor.register_hook(hook_fn) inside graph.
+    Description: Test register one hook on one tensor.
+    Expectation: The grad of tensor is changed by hook.
+    """
+    cap = Capture()
+    with capture(cap):
+        context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+        input_x = Tensor(np_input_x, ms.float32)
+        grad_op = ops.GradOperation(get_all=True, get_by_list=True)
+        grad_net = grad_op(net, net.trainable_params())
+        output = grad_net(input_x)
+        output_x_grad = output[0][0].asnumpy()
+        output_weight0_grad = output[1][0].asnumpy()
+        output_weight1_grad = output[1][1].asnumpy()
+        expected_x_grad = hook_double(ground_output[0][0]).asnumpy()
+        expected_weight0_grad = hook_double(ground_output[1][0]).asnumpy()
+        expected_weight1_grad = ground_output[1][1].asnumpy()
+
+        assert np.allclose(output_x_grad, expected_x_grad)
+        assert np.allclose(output_weight0_grad, expected_weight0_grad)
+        assert np.allclose(output_weight1_grad, expected_weight1_grad)
+
+    patterns = {'hook_double_with_print\n'}
+    check_output(cap.output, patterns)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize('net', [TwoHookInCtrlFlowNet()])
+def test_one_tensor_two_hook(net):
+    """
+    Feature: Tensor.register_hook(hook_fn) inside graph.
+    Description: Test register one hook on one tensor.
+    Expectation: The grad of tensor is changed by hook.
+    """
+    cap = Capture()
+    with capture(cap):
+        context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
+        input_x = Tensor(np_input_x, ms.float32)
+        grad_op = ops.GradOperation(get_all=True, get_by_list=True)
+        grad_net = grad_op(net, net.trainable_params())
+        output = grad_net(input_x)
+        output_x_grad = output[0][0].asnumpy()
+        output_weight0_grad = output[1][0].asnumpy()
+        output_weight1_grad = output[1][1].asnumpy()
+        expected_x_grad = two_hook_double(ground_output[0][0]).asnumpy()
+        expected_weight0_grad = two_hook_double(ground_output[1][0]).asnumpy()
+        expected_weight1_grad = ground_output[1][1].asnumpy() + 1
+        assert np.allclose(output_x_grad, expected_x_grad)
+        assert np.allclose(output_weight0_grad, expected_weight0_grad)
+        assert np.allclose(output_weight1_grad, expected_weight1_grad)
+
+    patterns = {'hook_double_with_print\nhook_double_with_print\n'}
+    check_output(cap.output, patterns)
+
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_one_tensor_multi_hook():
@@ -218,6 +367,7 @@ def test_one_tensor_multi_hook():
         assert np.allclose(output_weight1_grad, expected_weight1_grad)
     assert "It is not supported to register multiple hooks for a Tensor." in str(e.value)
 
+
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_multi_tensor_multi_hook():
     """
@@ -243,6 +393,7 @@ def test_multi_tensor_multi_hook():
         assert np.allclose(output_weight0_grad, expected_weight0_grad)
         assert np.allclose(output_weight1_grad, expected_weight1_grad)
     assert "It is not supported to register multiple hooks for a Tensor." in str(e.value)
+
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_hook_no_return():
@@ -280,6 +431,7 @@ def test_hook_no_return():
     if os.path.exists(save_graphs_path):
         shutil.rmtree(save_graphs_path)
 
+
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_need_reorder_hook_stmt_net():
     """
@@ -304,6 +456,7 @@ def test_need_reorder_hook_stmt_net():
     assert np.allclose(output_x_grad, expected_x_grad)
     assert np.allclose(output_weight0_grad, expected_weight0_grad)
     assert np.allclose(output_weight1_grad, expected_weight1_grad)
+
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode, net', [
