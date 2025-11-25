@@ -16,7 +16,8 @@
 """Graph optimization and transformation functionality."""
 
 from mindspore.graph.custom_pass import register_custom_pass
+from mindspore.graph.check_jit_view_unsupported_api import jit_view_unsupported
 
 __all__ = [
-    "register_custom_pass"
+    "register_custom_pass", "jit_view_unsupported"
 ]
