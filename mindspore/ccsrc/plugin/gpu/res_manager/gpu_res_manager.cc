@@ -274,12 +274,13 @@ std::pair<std::vector<size_t>, std::vector<size_t>> GPUResManager::AllocDeviceMe
     MS_EXCEPTION_IF_NULL(host_context);
     MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
     host_context->device_res_manager_->SyncAllStreams();
-    DeviceAddressExtPtr src_ext = std::make_shared<DeviceAddressExt>(kernel::GetFormatFromStrToEnum(tensor->format()),
-                                                                     tensor->data_type(), tensor->shape());
+    DeviceAddressExtPtr src_ext =
+      std::make_shared<DeviceAddressExt>(tensor->format(), tensor->data_type(), tensor->shape());
     DeviceAddressExtPtr dst_ext =
       std::make_shared<DeviceAddressExt>(Format::DEFAULT_FORMAT, tensor->data_type(), tensor->shape());
     SyncCopy(device_address, tensor->device_address(), device_address->stream_id(), src_ext, dst_ext);
     tensor->set_device_address(device_address);
+    tensor->set_format(Format::DEFAULT_FORMAT);
   }
   return std::make_pair(before_padding_sizes, after_padding_sizes);
 }
