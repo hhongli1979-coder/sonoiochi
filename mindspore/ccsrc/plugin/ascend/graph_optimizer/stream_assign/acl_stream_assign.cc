@@ -173,7 +173,7 @@ void AddStreamIdByGroup(const AnfNodePtr &node, DeviceResManager *device_res_man
 }
 
 void SetRemoteCopyIdForKernelGraph(const KernelGraphPtr &kernel_graph) {
-  if (common::GetCompileConfig("ENABLE_REMOTE_MEM_SLIDE") == "1") {
+  if (common::GetCompileConfig("ENABLE_REMOTE_MEM_SLIDE") != "1") {
     return;
   }
   // Create Copy In Stream
