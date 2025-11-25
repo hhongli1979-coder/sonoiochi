@@ -45,6 +45,7 @@
 #include "frontend/operator/composite/map.h"
 #include "mindspore/ccsrc/frontend/operator/meta_dsl/common/meta_impl.h"
 #include "frontend/operator/composite/functional_overload.h"
+#include "include/frontend/operator/composite/grad_operation.h"
 #include "include/utils/parallel_context.h"
 
 using MetaFuncGraph = mindspore::MetaFuncGraph;
