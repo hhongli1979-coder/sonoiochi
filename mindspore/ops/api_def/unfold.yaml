@@ -1,0 +1,7 @@
+unfold:
+  - op_yaml: unfold_op.yaml
+    py_method: unfold
+    Ascend: pyboost
+    CPU: py_method
+    GPU: py_method
+    interface: tensor

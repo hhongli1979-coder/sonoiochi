@@ -1,0 +1,19 @@
+#operator unfold
+unfold:
+    args:
+        input:
+            dtype: tensor
+        dimension:
+            dtype: int
+        size:
+            dtype: int
+        step:
+            dtype: int
+    returns:
+        output:
+            dtype: tensor
+    view: True
+    function:
+      disable: True
+    dispatch:
+        enable: True

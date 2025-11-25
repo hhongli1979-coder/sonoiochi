@@ -1,0 +1,24 @@
+unfold:
+    description: |
+        Returns a view of the original tensor which contains all slices of the `size` in the `dimension`.
+
+        Args:
+            dimension (int): dimension in which unfolding happens.
+            size (int): the size of each slice that is unfolded
+            step (int): the step between each slice
+
+        Returns:
+            Tensor, of which a view that sliced into sub-tensors along a 
+            dimension using a sliding window of given size.
+
+        Examples:
+            >>> from mindspore import Tensor, mint
+            >>> x = mint.arange(1., 8)
+            >>> output = x.unfold(0, 2, 1)
+            >>> print(output)
+            [[1. 2.]
+             [2. 3.]
+             [3. 4.]
+             [4. 5.]
+             [5. 6.]
+             [6. 7.]]

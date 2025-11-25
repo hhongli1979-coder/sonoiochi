@@ -285,6 +285,7 @@ from mindspore.ops.function.array_func import tril
 # 116 unbind
 
 # 117 unfold
+from mindspore.ops.auto_generate.gen_ops_prim import unfold_op
 
 # 118 unique
 from mindspore.ops.auto_generate import UniqueDim, Unique2
@@ -2012,3 +2013,6 @@ def tensor_imag(input):
 def _tensor_nsa_compress(input, weight, compress_block_size, compress_stride, *, actual_seq_len=None):
     """Placeholder for unsupported devices: nsa_compress."""
     raise RuntimeError("'nsa_compress' is only supported on Ascend.")
+
+def unfold(input, dimension, size, step):
+    return unfold_op(input, dimension, size, step)
