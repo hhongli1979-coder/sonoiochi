@@ -292,6 +292,54 @@ def test_tensor_to_with_numpy_perf():
     assert non_blocking_perf() < blocking_perf()
 
 
+def test_empty_tensor():
+    x = Tensor([1, 2, 3, 4, 5], dtype=ms.float32)
+    y = x[0:0]
+    out1 = y.to("CPU")
+    assert "CPU" in out1.device
+    assert np.array_equal(out1.asnumpy(), np.array([], dtype=np.float32))
+
+    out2 = y.to(ms.float16)
+    assert out2.dtype == ms.float16
+    assert np.array_equal(out2.asnumpy(), np.array([], dtype=np.float32))
+
+def test_nan_inf():
+    x = Tensor(np.full((10, 10), np.inf))
+
+    out1 = x.to("Ascend")
+    assert np.all(np.isinf(out1.asnumpy()))
+
+    out2 = x.to(ms.float16)
+    assert np.all(np.isinf(out2.asnumpy()))
+
+    x = Tensor(np.full((10, 10), np.nan))
+
+    out3 = x.to("Ascend")
+    assert np.all(np.isnan(out3.asnumpy()))
+
+    out4 = x.to(ms.float16)
+    assert np.all(np.isnan(out4.asnumpy()))
+
+
+def test_contiguous():
+    input_np = np.ones(1000, np.float32)
+    x = Tensor(input_np)[100:]
+    out = x.to("Ascend")
+    assert np.allclose(out.asnumpy(), input_np[100:])
+
+    out = x.to(ms.float16)
+    assert out.dtype == ms.float16
+    assert np.allclose(out.asnumpy(), input_np[100:].astype(np.float16))
+
+    x = Tensor(input_np)[100:200:2]
+    out = x.to("Ascend")
+    assert np.allclose(out.asnumpy(), input_np[100:200:2])
+
+    out = x.to(ms.float16)
+    assert out.dtype == ms.float16
+    assert np.allclose(out.asnumpy(), input_np[100:200:2].astype(np.float16))
+
+
 @arg_mark(plat_marks=['platform_ascend'],
           level_mark='level0',
           card_mark='onecard',
