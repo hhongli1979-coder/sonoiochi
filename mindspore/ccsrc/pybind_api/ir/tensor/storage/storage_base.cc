@@ -78,7 +78,7 @@ uintptr_t StorageBase::DataPtr() const {
 }
 
 void StorageBase::InplaceReSize(int64_t size) {
-  runtime::Pipeline::Get().WaitForward();
+  runtime::Pipeline::Get().Wait(runtime::QueueType::kFrontend | runtime::QueueType::kBackend);
   MS_EXCEPTION_IF_NULL(device_data_);
   if (size == 0) {
     device_data_->ClearDeviceMemory();
