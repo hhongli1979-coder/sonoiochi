@@ -35,11 +35,12 @@ void SpeedFusionAttentionGradAscendCustomize(
   const std::optional<TensorPtr> &softmax_sum, const std::optional<TensorPtr> &softmax_in,
   const std::optional<TensorPtr> &attention_in, const FP32ImmPtr &scale, const FP32ImmPtr &keep_prob,
   const Int64ImmPtr &pre_tokens, const Int64ImmPtr &next_tokens, const Int64ImmPtr &inner_precise,
-  const std::optional<TensorPtr> &seed, const std::optional<TensorPtr> &offset, const std::optional<TensorPtr> &numels,
-  const std::optional<ValueTuplePtr> &prefix, const std::optional<ValueTuplePtr> &actual_seq_qlen,
-  const std::optional<ValueTuplePtr> &actual_seq_kvlen, const Int64ImmPtr &sparse_mode,
-  const BoolImmPtr &gen_mask_parallel, const BoolImmPtr &sync, const Int64ImmPtr &pse_type,
-  const std::optional<ValueTuplePtr> &q_start_idx, const std::optional<ValueTuplePtr> &kv_start_idx);
+  const std::optional<Int64ImmPtr> &seed, const std::optional<Int64ImmPtr> &offset,
+  const std::optional<TensorPtr> &numels, const std::optional<ValueTuplePtr> &prefix,
+  const std::optional<ValueTuplePtr> &actual_seq_qlen, const std::optional<ValueTuplePtr> &actual_seq_kvlen,
+  const Int64ImmPtr &sparse_mode, const BoolImmPtr &gen_mask_parallel, const BoolImmPtr &sync,
+  const Int64ImmPtr &pse_type, const std::optional<ValueTuplePtr> &q_start_idx,
+  const std::optional<ValueTuplePtr> &kv_start_idx);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

@@ -23,12 +23,13 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 tensor::TensorPtr DropoutExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &input,
-                                            const FP32ImmPtr &p, const TensorPtr &seed, const TensorPtr &offset) {
+                                            const FP32ImmPtr &p, const Int64ImmPtr &seed, const Int64ImmPtr &offset) {
   OpRunner::InferOpOutput(op, input, p, seed, offset);
   // Create device address for input/output tensors.
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
-  auto [seed_value, offset_value] = UpdateGeneratorState(seed, offset);
+  auto seed_value = GetValueWithCheck<int64_t>(seed);
+  auto offset_value = GetValueWithCheck<int64_t>(offset);
   // Async
   PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input, p, seed_value, offset_value]() {
     auto device_context = op->device_context();

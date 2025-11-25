@@ -6,9 +6,9 @@ normal_float_tensor:
         std:
             dtype: tensor
         seed:
-            dtype: tensor
+            dtype: int
         offset:
-            dtype: tensor
+            dtype: int
     returns:
         output: 
             dtype: tensor

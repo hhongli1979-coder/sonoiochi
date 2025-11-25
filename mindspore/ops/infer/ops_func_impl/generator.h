@@ -30,6 +30,7 @@ constexpr size_t kCmdIndex = 0;
 constexpr size_t kInputsIndex = 1;
 using param_type = int64_t;
 using state_type = uint8_t;
+using cmd_type = int64_t;
 const auto ParamType = kInt64;
 const auto StateType = kUInt8;
 const auto CmdType = kInt64;
@@ -49,11 +50,6 @@ class OPS_API GeneratorFuncImpl : public OpFuncImpl {
  public:
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
   BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
-
-  // simply infer
-  ShapeArray InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const override;
-  TypePtrList InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const override;
-
   int32_t CheckValidation(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 };
 }  // namespace ops

@@ -45,15 +45,16 @@ double GetScalarValue(const std::shared_ptr<Scalar> &scalar, const string &scala
 }  // namespace
 
 tensor::TensorPtr InplaceUniformAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_tensor,
-                                                const ScalarPtr &from, const ScalarPtr &to, const TensorPtr &seed,
-                                                const TensorPtr &offset) {
+                                                const ScalarPtr &from, const ScalarPtr &to, const Int64ImmPtr &seed,
+                                                const Int64ImmPtr &offset) {
   MS_LOG(DEBUG) << "aclnnInplaceUniform call start";
 
   // Convert ValuePtr to c++ scalar
   double from_imm = GetScalarValue(from, "from");
   double to_imm = GetScalarValue(to, "to");
 
-  auto [seed_imm, offset_imm] = UpdateGeneratorState(seed, offset);
+  auto seed_imm = GetValueWithCheck<int64_t>(seed);
+  auto offset_imm = GetValueWithCheck<int64_t>(offset);
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
   op->set_outputs({input_tensor});
 

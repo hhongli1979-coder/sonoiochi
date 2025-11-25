@@ -43,8 +43,8 @@ double GetScalarValue(const std::shared_ptr<Scalar> &scalar) {
 }  // namespace
 
 tensor::TensorPtr UniformExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &tensor_tensor,
-                                            const ScalarPtr &a, const ScalarPtr &b, const TensorPtr &seed,
-                                            const TensorPtr &offset) {
+                                            const ScalarPtr &a, const ScalarPtr &b, const Int64ImmPtr &seed,
+                                            const Int64ImmPtr &offset) {
   MS_LOG(DEBUG) << "UniformExt call start";
   OpRunner::InferOpOutput(op, tensor_tensor, a, b, seed, offset);
   // ValueTuple to std::vector
@@ -54,7 +54,8 @@ tensor::TensorPtr UniformExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
   double a_imm = GetScalarValue(a);
   double b_imm = GetScalarValue(b);
 
-  auto [seed_imm, offset_imm] = UpdateGeneratorState(seed, offset);
+  auto seed_imm = GetValueWithCheck<int64_t>(seed);
+  auto offset_imm = GetValueWithCheck<int64_t>(offset);
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), tensor_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 

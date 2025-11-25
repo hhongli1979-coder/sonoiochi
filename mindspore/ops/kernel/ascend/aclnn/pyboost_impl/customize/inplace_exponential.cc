@@ -65,8 +65,8 @@ double GetScalarValue(const std::shared_ptr<Scalar> &scalar) {
 }  // namespace
 
 tensor::TensorPtr InplaceExponentialAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &input,
-                                                    const ScalarPtr lambda, const TensorPtr &seed,
-                                                    const TensorPtr &offset) {
+                                                    const ScalarPtr lambda, const Int64ImmPtr &seed,
+                                                    const Int64ImmPtr &offset) {
   MS_LOG(DEBUG) << "InplaceExponentialAscendCustomize Call start";
   kernel::pyboost::RequireGradGuard no_grad(false);
   double lambda_val = GetScalarValue(lambda);

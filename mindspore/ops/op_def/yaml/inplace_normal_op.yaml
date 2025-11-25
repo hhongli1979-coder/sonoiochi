@@ -8,9 +8,9 @@ inplace_normal:
     std:
       dtype: number
     seed:
-      dtype: tensor
+      dtype: int
     offset:
-      dtype: tensor
+      dtype: int
   args_signature:
     rw_write: input
   returns:

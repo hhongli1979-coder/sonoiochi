@@ -10,9 +10,9 @@ inplace_uniform:
             dtype: number
             type_cast: tensor
         seed:
-            dtype: tensor
+            dtype: int
         offset:
-            dtype: tensor
+            dtype: int
     args_signature:
         rw_write: input
     returns:

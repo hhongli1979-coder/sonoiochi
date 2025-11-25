@@ -26,8 +26,8 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 tensor::TensorPtr RandIntLikeAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &tensor_tensor,
-                                             const Int64ImmPtr low, const Int64ImmPtr high, const TensorPtr &seed,
-                                             const TensorPtr &offset, const std::optional<Int64ImmPtr> &dtype);
+                                             const Int64ImmPtr low, const Int64ImmPtr high, const Int64ImmPtr &seed,
+                                             const Int64ImmPtr &offset, const std::optional<Int64ImmPtr> &dtype);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

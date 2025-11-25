@@ -25,10 +25,11 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 tensor::TensorPtr InplaceBernoulliTensorAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &input,
-                                                        const TensorPtr &p, const TensorPtr &seed,
-                                                        const TensorPtr &offset) {
+                                                        const TensorPtr &p, const Int64ImmPtr &seed,
+                                                        const Int64ImmPtr &offset) {
   MS_LOG(DEBUG) << "Call InplaceBernoulliTensor start";
-  auto [seed_imm, offset_imm] = UpdateGeneratorState(seed, offset);
+  auto seed_imm = GetValueWithCheck<int64_t>(seed);
+  auto offset_imm = GetValueWithCheck<int64_t>(offset);
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input, p);
   op->set_outputs({input});
   // Async

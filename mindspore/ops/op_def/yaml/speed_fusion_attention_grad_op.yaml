@@ -51,11 +51,11 @@ speed_fusion_attention_grad:
       dtype: int
       default: 0
     seed:
-      dtype: tensor
-      default: None
+      dtype: int
+      default: 0
     offset:
-      dtype: tensor
-      default: None
+      dtype: int
+      default: 0
     numels:
       dtype: tensor
       default: None

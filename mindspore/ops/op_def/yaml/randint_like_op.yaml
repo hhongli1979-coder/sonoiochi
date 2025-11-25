@@ -8,9 +8,9 @@ randint_like:
         high:
             dtype: int
         seed:
-            dtype: tensor
+            dtype: int
         offset:
-            dtype: tensor
+            dtype: int
         dtype:
             dtype: TypeId
             arg_handler: dtype_to_type_id

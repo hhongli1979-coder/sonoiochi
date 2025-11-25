@@ -113,6 +113,7 @@ void RegModule(py::module *m) {
   mindspore::initializer::RegRandomNormal(m);
   RegMsContext(m);
   RegDeviceManagerConf(m);
+  RegGeneratorImpl(m);
   RegSecurity(m);
   RegForkUtils(m);
   RegNumpyTypes(m);

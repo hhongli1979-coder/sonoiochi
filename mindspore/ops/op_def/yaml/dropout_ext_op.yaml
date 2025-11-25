@@ -6,9 +6,9 @@ dropout_ext:
         p:
             dtype: float
         seed:
-            dtype: tensor
+            dtype: int
         offset:
-            dtype: tensor
+            dtype: int
     labels:
         side_effect_hidden: True
     returns:

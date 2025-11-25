@@ -26,8 +26,8 @@ namespace kernel {
 namespace pyboost {
 tensor::TensorPtr Dropout2dExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &input,
                                               const FP32ImmPtr &p, const BoolImmPtr &training,
-                                              const BoolImmPtr &inplace, const TensorPtr &seed,
-                                              const TensorPtr &offset) {
+                                              const BoolImmPtr &inplace, const Int64ImmPtr &seed,
+                                              const Int64ImmPtr &offset) {
   auto training_ = training->value();
   auto inplace_ = inplace->value();
   auto p_ = static_cast<double>(p->value());

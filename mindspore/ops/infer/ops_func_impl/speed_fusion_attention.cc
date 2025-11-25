@@ -190,8 +190,7 @@ ShapeArray SpeedFusionAttentionFuncImpl::InferShape(const PrimitivePtr &primitiv
   auto input_layout_opt = input_infos[kIndex4]->GetScalarValue<int64_t>();
   if (MS_UNLIKELY(!input_layout_opt.has_value())) {
     softmax_sum_max_shape = ShapeVector{abstract::TensorShape::kShapeRankAny};
-    return {attention_out_shape, softmax_sum_max_shape, softmax_sum_max_shape, softmax_out_shape,
-            gen_mask_out_shape,  gen_mask_out_shape,    gen_mask_out_shape};
+    return {attention_out_shape, softmax_sum_max_shape, softmax_sum_max_shape, softmax_out_shape, gen_mask_out_shape};
   }
 
   constexpr int64_t kSoftmaxLastDim = 8;
@@ -222,8 +221,7 @@ ShapeArray SpeedFusionAttentionFuncImpl::InferShape(const PrimitivePtr &primitiv
     }
   }
 
-  return {attention_out_shape, softmax_sum_max_shape, softmax_sum_max_shape, softmax_out_shape,
-          gen_mask_out_shape,  gen_mask_out_shape,    gen_mask_out_shape};
+  return {attention_out_shape, softmax_sum_max_shape, softmax_sum_max_shape, softmax_out_shape, gen_mask_out_shape};
 }
 
 std::vector<TypeId> SpeedFusionAttentionFuncImpl::InferType(const PrimitivePtr &primitive,
@@ -250,8 +248,7 @@ std::vector<TypeId> SpeedFusionAttentionFuncImpl::InferType(const PrimitivePtr &
     }
   }
 
-  return {query_dtype,        softmax_sum_max_dtype, softmax_sum_max_dtype, query_dtype,
-          gen_mask_out_dtype, gen_mask_out_dtype,    gen_mask_out_dtype};
+  return {query_dtype, softmax_sum_max_dtype, softmax_sum_max_dtype, query_dtype, gen_mask_out_dtype};
 }
 }  // namespace ops
 }  // namespace mindspore

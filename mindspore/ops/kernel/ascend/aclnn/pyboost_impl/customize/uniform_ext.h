@@ -26,8 +26,8 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 tensor::TensorPtr UniformExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &tensor_tensor,
-                                            const ScalarPtr &a, const ScalarPtr &b, const TensorPtr &seed,
-                                            const TensorPtr &offset);
+                                            const ScalarPtr &a, const ScalarPtr &b, const Int64ImmPtr &seed,
+                                            const Int64ImmPtr &offset);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

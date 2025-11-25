@@ -23,11 +23,12 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 tensor::TensorPtr RandnLikeAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &tensor_tensor,
-                                           const TensorPtr &seed, const TensorPtr &offset,
+                                           const Int64ImmPtr &seed, const Int64ImmPtr &offset,
                                            const std::optional<Int64ImmPtr> &dtype) {
   OpRunner::InferOpOutput(op, tensor_tensor, seed, offset, dtype);
 
-  auto [seed_imm, offset_imm] = UpdateGeneratorState(seed, offset);
+  auto seed_imm = GetValueWithCheck<int64_t>(seed);
+  auto offset_imm = GetValueWithCheck<int64_t>(offset);
   auto device_context = op->device_context();
   auto outputs = op->outputs();
   PyBoostUtils::PrepareOpInputs(device_context, op->stream_id(), tensor_tensor);

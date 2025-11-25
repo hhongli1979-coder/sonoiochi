@@ -4,9 +4,9 @@ rand_like_ext:
         tensor:
             dtype: tensor
         seed:
-            dtype: tensor
+            dtype: int
         offset:
-            dtype: tensor
+            dtype: int
         dtype:
             dtype: TypeId
             arg_handler: dtype_to_type_id

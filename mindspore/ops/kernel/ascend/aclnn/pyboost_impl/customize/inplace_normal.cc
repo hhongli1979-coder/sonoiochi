@@ -41,8 +41,8 @@ float GetScalarValueToFloat(const std::shared_ptr<Scalar> &scalar, const string 
 }
 
 tensor::TensorPtr InplaceNormalAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &input,
-                                               const ScalarPtr &mean, const ScalarPtr &std, const TensorPtr &seed,
-                                               const TensorPtr &offset) {
+                                               const ScalarPtr &mean, const ScalarPtr &std, const Int64ImmPtr &seed,
+                                               const Int64ImmPtr &offset) {
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input);
   op->set_outputs({input});
 
@@ -54,7 +54,8 @@ tensor::TensorPtr InplaceNormalAscendCustomize(const std::shared_ptr<OpRunner> &
     // For the aclnnInplacenormal operator, mean and std must be of the float type.
     float mean_value = GetScalarValueToFloat(mean, "mean");
     float std_value = GetScalarValueToFloat(std, "std");
-    auto [seed_value, offset_value] = UpdateGeneratorState(seed, offset);
+    auto seed_value = GetValueWithCheck<int64_t>(seed);
+    auto offset_value = GetValueWithCheck<int64_t>(offset);
 
     MS_LOG(DEBUG) << "InplaceNormal launch start";
     LAUNCH_ACLNN(aclnnInplaceNormal, device_context, op->stream_id(), input, mean_value, std_value, seed_value,

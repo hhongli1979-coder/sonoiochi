@@ -13,9 +13,9 @@ speed_fusion_attention:
       dtype: int
       arg_handler: str_to_enum
     seed:
-      dtype: tensor
+      dtype: int
     offset:
-      dtype: tensor
+      dtype: int
     pse:
       dtype: tensor
       default: None
@@ -80,10 +80,6 @@ speed_fusion_attention:
     softmax_sum:
       dtype: tensor
     softmax_out:
-      dtype: tensor
-    seed:
-      dtype: tensor
-    offset:
       dtype: tensor
     numels:
       dtype: tensor

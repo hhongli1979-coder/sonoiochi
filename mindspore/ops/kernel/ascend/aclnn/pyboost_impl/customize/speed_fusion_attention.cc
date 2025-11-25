@@ -30,7 +30,7 @@ namespace pyboost {
 namespace {
 std::optional<TensorPtr> SpeedFusionAttentionDropoutGenMaskCall(
   const std::shared_ptr<OpRunner> &op, const TensorPtr &query, const TensorPtr &key, int64_t head_num_value,
-  int64_t input_layout_value, double keep_prob_value, const TensorPtr &seed, const TensorPtr &offset,
+  int64_t input_layout_value, double keep_prob_value, const Int64ImmPtr &seed, const Int64ImmPtr &offset,
   const BoolImmPtr &gen_mask_parallel, const BoolImmPtr &sync, int64_t *numels) {
   auto query_shape = query->shape();
   auto key_shape = key->shape();
@@ -72,21 +72,11 @@ std::optional<TensorPtr> SpeedFusionAttentionDropoutGenMaskCall(
 
   return dropout_mask;
 }
-
-tensor::TensorPtr RecordRandomStateBeforeGenMask(const TensorPtr &tensor, double keep_prob_value) {
-  // seed & offset will be inplace update after dropout_gen_mask
-  if (keep_prob_value > 0.0 && keep_prob_value < 1.0) {
-    auto tensor_cpu = tensor->cpu();
-    int64_t value = *static_cast<int64_t *>(tensor_cpu->data_c());
-    return tensor::from_scalar(value);
-  }
-  return tensor;
-}
 }  // namespace
 
 void SpeedFusionAttentionAscendCustomize(
   const std::shared_ptr<OpRunner> &op, const TensorPtr &query, const TensorPtr &key, const TensorPtr &value,
-  const Int64ImmPtr &head_num, const Int64ImmPtr &input_layout, const TensorPtr &seed, const TensorPtr &offset,
+  const Int64ImmPtr &head_num, const Int64ImmPtr &input_layout, const Int64ImmPtr &seed, const Int64ImmPtr &offset,
   const std::optional<TensorPtr> &pse, const std::optional<TensorPtr> &padding_mask,
   const std::optional<TensorPtr> &atten_mask, const FP32ImmPtr &scale, const FP32ImmPtr &keep_prob,
   const Int64ImmPtr &pre_tokens, const Int64ImmPtr &next_tokens, const Int64ImmPtr &inner_precise,
@@ -116,8 +106,6 @@ void SpeedFusionAttentionAscendCustomize(
 
   auto head_num_value = GetValue<int64_t>(head_num);
   auto keep_prob_value = static_cast<double>(GetValue<float>(keep_prob));
-  auto ori_seed = RecordRandomStateBeforeGenMask(seed, keep_prob_value);
-  auto ori_offset = RecordRandomStateBeforeGenMask(offset, keep_prob_value);
   auto dropout_mask =
     SpeedFusionAttentionDropoutGenMaskCall(op, query, key, head_num_value, input_layout_value, keep_prob_value, seed,
                                            offset, gen_mask_parallel, sync, &numels);
@@ -134,7 +122,7 @@ void SpeedFusionAttentionAscendCustomize(
   auto q_start_idx_array = ConvertValueTupleToVector<int64_t>(q_start_idx);
   auto kv_start_idx_array = ConvertValueTupleToVector<int64_t>(kv_start_idx);
 
-  constexpr int64_t kHostOutputNum = 3;
+  constexpr int64_t kHostOutputNum = 1;
   auto device_outputs = std::vector<tensor::TensorPtr>(op->outputs().begin(), op->outputs().end() - kHostOutputNum);
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), query, key, value, pse, dropout_mask,
                                 padding_mask, atten_mask);
@@ -170,8 +158,6 @@ void SpeedFusionAttentionAscendCustomize(
     }));
 
   // Set host outputs
-  device_outputs.emplace_back(ori_seed);
-  device_outputs.emplace_back(ori_offset);
   device_outputs.emplace_back(tensor::from_scalar(numels));
   op->set_outputs(device_outputs);
 }
