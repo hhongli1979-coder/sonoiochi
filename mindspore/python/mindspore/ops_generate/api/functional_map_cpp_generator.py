@@ -19,7 +19,7 @@ Generates C++ functional map header files for graph mode.
 import os
 
 import common.gen_constants as K
-import common.template as template
+from common import template
 from common.gen_utils import save_file, OrderedSet
 from common.base_generator import BaseGenerator
 from pyboost import pyboost_utils
@@ -52,6 +52,10 @@ class FunctionalMapCppGenerator(BaseGenerator):
                                 "to_kernel_size": ["tuple[int]", "list[int]", "int"],
                                 "to_strides": ["tuple[int]", "list[int]", "int"],
                                 "str_to_enum": ["str"],
+                                "_normalize_int_sequence": ["tuple[int]", "list[int]", "int"],
+                                "_scalar_tensor_to_scalar": ["tensor", "number"],
+                                "_scalar_tensor_to_int": ["tensor", "int"],
+                                "_scalar_tensor_to_float": ["tensor", "float"],
                                 "to_pair": ["tuple[int]", "list[int]", "int", "float"],
                                 "to_dilations": ["tuple[int]", "list[int]", "int"],
                                 "to_output_padding": ["tuple[int]", "list[int]", "int"],
