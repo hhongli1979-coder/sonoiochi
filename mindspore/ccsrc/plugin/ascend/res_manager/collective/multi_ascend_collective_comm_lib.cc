@@ -297,6 +297,10 @@ bool MultiAscendCollectiveCommLib::Recv(void *recv_buff, size_t count, TypeId da
                                         const std::string &group_name, void *stream) {
   return ascend_collective_comm_lib_->Recv(recv_buff, count, data_type, peer, group_name, stream);
 }
+
+void MultiAscendCollectiveCommLib::SetServerCommForVmm(const std::string &group_name) {
+  ascend_collective_comm_lib_->SetServerCommForVmm(group_name);
+}
 }  // namespace ascend
 
 using MultiAscendCollectiveCommLib = mindspore::device::ascend::MultiAscendCollectiveCommLib;

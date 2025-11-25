@@ -133,7 +133,7 @@ bool AscendCommunicationGroup::Initialize(void *root_info) {
   if (group_rank == 0 && hccl_config_.find("hccl_comm") == hccl_config_.end()) {
     distributed::collective::CollectiveManager::instance()->ClearUniqueID(name_);
   }
-  (void)CALL_ASCEND_API(aclrtResetDevice, device_id);
+  // (void)CALL_ASCEND_API(aclrtResetDevice, device_id);
   return true;
 }
 
