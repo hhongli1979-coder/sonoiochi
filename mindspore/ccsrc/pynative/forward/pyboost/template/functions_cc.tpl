@@ -16,6 +16,7 @@
 
 #include "mindspore/ccsrc/pynative/utils/pyboost/functions/auto_generate/functions.h"
 #include <string>
+#include <map>
 #include "utils/ms_utils.h"
 #include "mindspore/ccsrc/pynative/utils/pyboost/functions/base.h"
 #include "mindspore/ccsrc/pynative/utils/pyboost/functions/auto_grad_reg.h"
@@ -36,6 +37,18 @@ namespace kernel {
 namespace pyboost {
 namespace {
 inline device::DeviceType GetDeviceTarget() { return OpRunStatus::Get().device_target(); }
+
+device::DeviceType GetDeviceType(Device device) {
+  static std::map<Device, device::DeviceType> device_type_map = {{DEVICE_ASCEND, device::DeviceType::kAscend},
+                                                                 {DEVICE_NPU_LOWER, device::DeviceType::kAscend},
+                                                                 {DEVICE_CPU, device::DeviceType::kCPU},
+                                                                 {DEVICE_CPU_LOWER, device::DeviceType::kCPU}};
+  auto iter = device_type_map.find(device);
+  if (iter == device_type_map.end()) {
+    MS_LOG(EXCEPTION) << "Not support to device for " << device;
+  }
+  return iter->second;
+}
 
 using TensorPtr = std::shared_ptr<tensor::Tensor>;
 
