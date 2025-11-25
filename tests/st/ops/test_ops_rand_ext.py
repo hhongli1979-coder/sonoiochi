@@ -1,7 +1,9 @@
+import os
 import numpy as np
 import pytest
 
 import mindspore as ms
+from mindspore.common.api import _pynative_executor
 from mindspore.ops.function.random_func import rand_ext, rand_like_ext
 from mindspore.ops.function.random_func import randn_ext, randn_like_ext
 from mindspore.ops.function.random_func import randint_ext, randint_like_ext
@@ -24,14 +26,14 @@ def run_randlike(tensor, dtype=None):
 
 @test_utils.run_with_mode
 @test_utils.run_with_cell
-def run_randn(*size, dtype=None, generator=None):
-    return randn_ext(*size, dtype=dtype, generator=generator)
+def run_randn(*size, dtype=None, generator=None, device=None):
+    return randn_ext(*size, dtype=dtype, generator=generator, device=device)
 
 
 @test_utils.run_with_mode
 @test_utils.run_with_cell
-def run_randnlike(tensor, dtype=None):
-    return randn_like_ext(tensor, dtype=dtype)
+def run_randnlike(tensor, dtype=None, device=None):
+    return randn_like_ext(tensor, dtype=dtype, device=device)
 
 
 @test_utils.run_with_mode
@@ -187,3 +189,83 @@ def test_randlike_randomness(mode):
     assert np.all(x1 == x2)
     assert np.all(y1 == y2)
     assert np.all(z1 == z2)
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize('mode', ['pynative'])
+def test_randn_with_device(mode):
+    """
+    Feature: mint.randn function with device.
+    Description: test function call
+    Expectation: expect correct result.
+    """
+    try:
+        os.environ['MS_DEV_DISABLE_AUTO_H2D'] = '1'
+
+        shape = (2, 2)
+
+        x = run_randn(*shape, mode=mode, device='Ascend')
+        assert x.device.startswith('Ascend')
+
+        with pytest.raises(RuntimeError) as error_info:
+            run_randn(*shape, mode=mode, device='CPU')
+            _pynative_executor.sync()
+        assert 'The kernel InplaceNormal unregistered' in str(error_info.value)
+
+        with pytest.raises(ValueError) as error_info:
+            run_randn(*shape, mode=mode, device='GPU')
+            _pynative_executor.sync()
+
+        # use global device target
+        ms.set_context(device_target='Ascend')
+        x = run_randn(*shape, mode=mode)
+        assert x.device.startswith('Ascend')
+
+        ms.set_context(device_target='CPU')
+        with pytest.raises(RuntimeError) as error_info:
+            run_randn(*shape, mode=mode)
+            _pynative_executor.sync()
+        assert 'The kernel InplaceNormal unregistered' in str(error_info.value)
+
+    finally:
+        os.environ.pop('MS_DEV_DISABLE_AUTO_H2D')
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize('mode', ['pynative'])
+def test_randn_like_with_device(mode):
+    """
+    Feature: mint.randn_like function with device.
+    Description: test function call
+    Expectation: expect correct result.
+    """
+    try:
+        os.environ['MS_DEV_DISABLE_AUTO_H2D'] = '1'
+
+        tensor = ms.Tensor(np.random.randn(2, 2))
+
+        x = run_randnlike(tensor, mode=mode, device='Ascend')
+        assert x.device.startswith('Ascend')
+
+        with pytest.raises(RuntimeError) as error_info:
+            run_randnlike(tensor, mode=mode, device='CPU')
+            _pynative_executor.sync()
+        assert 'The kernel InplaceNormal unregistered' in str(error_info.value)
+
+        with pytest.raises(ValueError) as error_info:
+            run_randnlike(tensor, mode=mode, device='GPU')
+            _pynative_executor.sync()
+
+        # use device of input
+        tensor = tensor.to('Ascend')
+        x = run_randnlike(tensor, mode=mode)
+        assert x.device == tensor.device
+
+        tensor = tensor.to('CPU')
+        with pytest.raises(RuntimeError) as error_info:
+            run_randnlike(tensor, mode=mode)
+            _pynative_executor.sync()
+        assert 'The kernel InplaceNormal unregistered' in str(error_info.value)
+
+    finally:
+        os.environ.pop('MS_DEV_DISABLE_AUTO_H2D')
