@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+"""Test Tensor.move_to"""
 
 import pytest
 import numpy as np
@@ -20,6 +21,7 @@ from mindspore import Tensor, ops, nn, context, Parameter
 from mindspore.common.api import _pynative_executor
 from tests.mark_utils import arg_mark
 from tests.device_utils import set_device
+from tests.st.pynative.utils import GradOfAllParams
 
 # np.set_printoptions(threshold=np.inf)
 np.random.seed(5)
@@ -239,6 +241,49 @@ def test_move_to_change_type(mode):
     p2 = p1.move_to("Ascend")
     p3 = p2.move_to("CPU")
     assert np.allclose(p2.asnumpy(), p3.asnumpy(), 0, 0)
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_tensor_move_to_sync_ascend_to_cpu():
+    """
+    Feature: Test tensor offload
+    Description: Test tensor offload with move_to.
+    Expectation: success.
+    """
+    class Net1(nn.Cell):
+        def __init__(self, w, b, offload=False):
+            super(Net1, self).__init__()
+            self.add = ops.Add()
+            self.add.set_device("CPU")
+            self.mul = ops.Mul()
+            self.w = Parameter(w)
+            self.b = Parameter(b)
+            self.offload = offload
+
+        def construct(self, x):
+            y = self.mul(x, self.w)
+            if self.offload:
+                cpu_y = y.move_to("CPU")
+                cpu_b = self.b.move_to("CPU")
+                out = self.add(cpu_b, cpu_y)
+            else:
+                out = self.add(self.b, y)
+            return out
+
+    w = Tensor(np.random.randn(128, 64).astype(np.float32))
+    b = Tensor(np.random.randn(128, 64).astype(np.float32))
+    a = Tensor(np.random.randn(128, 64).astype(np.float32))
+    net_normal = Net1(w, b)
+    net_sync = Net1(w, b, offload=True)
+    out_normal = net_normal(a)
+    out_sync = net_sync(a)
+    assert np.allclose(out_normal.asnumpy(), out_sync.asnumpy(), 0.001, 0.001)
+    grad_net1 = GradOfAllParams(net_sync)
+    grad_net1.set_train()
+    input_grad1 = grad_net1(a, out_sync)
+    assert np.allclose(np.zeros((128, 64)).astype(np.float32), input_grad1[0].asnumpy(), 0.001,
+                       0.001)
+    assert input_grad1[1].shape == (128, 64)
 
 
 if __name__ == "__main__":
