@@ -1379,9 +1379,9 @@ void SuperKernelActor::BuildAndLinkKernelActors() {
     if (enable_parallel_dispatch_) {
       PartitionParallelDispatchKernels();
     }
-
-    enable_capture_graph_ = GraphCaptureManager::GetInstance().GetEnableGraphCapture() &&
-                            (graph_phase_.find("increment") != std::string::npos) && graph_->is_dynamic_shape();
+    bool found_increment = (graph_phase_.find("increment") != std::string::npos);
+    enable_capture_graph_ =
+      GraphCaptureManager::GetInstance().GetEnableGraphCapture() && found_increment && graph_->is_dynamic_shape();
     if (enable_capture_graph_) {
       auto ret =
         GraphCaptureManager::GetInstance().FindSupportCaptureKernelPositions(kernel_actors_, device_contexts_[0]);
@@ -1397,6 +1397,13 @@ void SuperKernelActor::BuildAndLinkKernelActors() {
         GraphCaptureManager::GetInstance().SetEnableGraphCapture(false);
         enable_capture_graph_ = false;
       }
+    } else {
+      MS_LOG(INFO) << "Enable aclgraph failed, GraphCaptureManager::GetInstance().GetEnableGraphCapture(): "
+                   << GraphCaptureManager::GetInstance().GetEnableGraphCapture()
+                   << " graph_phase_ contains 'increment': " << found_increment
+                   << " graph_->is_dynamic_shape(): " << graph_->is_dynamic_shape();
+      GraphCaptureManager::GetInstance().SetEnableGraphCapture(false);
+      enable_capture_graph_ = false;
     }
   }
 }
