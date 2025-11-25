@@ -1331,7 +1331,7 @@ def randn_like_ext(input, *, dtype=None):
 
 
 @_function_forbid_reuse
-def randint_ext(*args, generator=None, dtype=None):
+def randint_ext(*args, generator=None, dtype=None, device=None):
     r"""
     randint(low=0, high, size, *, generator=None, dtype=None) -> Tensor
 
@@ -1373,11 +1373,11 @@ def randint_ext(*args, generator=None, dtype=None):
     if len(args) == 2:
         args = [0] + args
     args += [seed, offset]
-    return randint_(*args, dtype=dtype)
+    return randint_(*args, dtype=dtype, device=device)
 
 
 @_function_forbid_reuse
-def randint_like_ext(*args, dtype=None):
+def randint_like_ext(*args, dtype=None, device=None):
     r"""
     randint_like(input, low=0, high, *, dtype=None) -> Tensor
 
@@ -1421,7 +1421,7 @@ def randint_like_ext(*args, dtype=None):
     if len(args) == 2:
         args = [args[0], 0, args[1]]
     args += [seed, offset]
-    return randint_like_(*args, dtype=dtype)
+    return randint_like_(*args, dtype=dtype, device=device)
 
 
 @_function_forbid_reuse
