@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "pynative/utils/pyboost/customize/to.h"
+#include "pynative/utils/pyboost/functions/composite/to_device.h"
 
 #include <utility>
 #include <map>
@@ -105,10 +105,10 @@ class ToProcessor {
   void *origin_;
 };
 }  // namespace
-tensor::TensorPtr ToDeviceCustomize(const std::shared_ptr<OpRunner> &op, const mindspore::tensor::TensorPtr &self,
-                                    const std::optional<mindspore::Int64ImmPtr> &device,
-                                    const std::optional<mindspore::Int64ImmPtr> &dtype,
-                                    const mindspore::BoolImmPtr &non_blocking, const mindspore::BoolImmPtr &copy) {
+tensor::TensorPtr to_device(const mindspore::tensor::TensorPtr &self,
+                            const std::optional<mindspore::Int64ImmPtr> &device,
+                            const std::optional<mindspore::Int64ImmPtr> &dtype,
+                            const mindspore::BoolImmPtr &non_blocking, const mindspore::BoolImmPtr &copy) {
   device::DeviceType device_value = device.has_value()
                                       ? GetDeviceType(static_cast<Device>(GetValue<int64_t>(device.value())))
                                       : self->device_address()->GetDeviceType();
@@ -127,48 +127,6 @@ tensor::TensorPtr ToDeviceCustomize(const std::shared_ptr<OpRunner> &op, const m
                   .Device()
                   .Copy()
                   .Get();
-  op->set_outputs({output});
-  MS_LOG(DEBUG) << "End ToDevice";
-  return output;
-}
-
-tensor::TensorPtr ToDtypeCustomize(const std::shared_ptr<OpRunner> &op, const mindspore::tensor::TensorPtr &self,
-                                   const std::optional<mindspore::Int64ImmPtr> &dtype,
-                                   const mindspore::BoolImmPtr &non_blocking, const mindspore::BoolImmPtr &copy) {
-  device::DeviceType device_value = self->device_address()->GetDeviceType();
-  TypeId dtype_value = dtype.has_value() ? static_cast<TypeId>(GetValue<int64_t>(dtype.value())) : self->data_type();
-  bool non_blocking_value = GetValue<bool>(non_blocking);
-  bool copy_value = GetValue<bool>(copy);
-
-  MS_LOG(DEBUG) << "Start ToDtype, input is " << self->ToString() << " dtype:" << TypeIdToType(dtype_value)->ToString()
-                << " non_blocking:" << non_blocking_value << " copy:" << copy_value;
-  auto output =
-    ToProcessor(self, device_value, dtype_value, non_blocking_value, copy_value).Contiguous().Cast().Copy().Get();
-  op->set_outputs({output});
-  MS_LOG(DEBUG) << "End ToDevice";
-  return output;
-}
-
-tensor::TensorPtr ToOtherCustomize(const std::shared_ptr<OpRunner> &op, const mindspore::tensor::TensorPtr &self,
-                                   const mindspore::tensor::TensorPtr &other, const mindspore::BoolImmPtr &non_blocking,
-                                   const mindspore::BoolImmPtr &copy) {
-  device::DeviceType device_value = other->device_address()->GetDeviceType();
-  TypeId dtype_value = other->data_type();
-  bool non_blocking_value = GetValue<bool>(non_blocking);
-  bool copy_value = GetValue<bool>(copy);
-
-  MS_LOG(DEBUG) << "Start ToOther, input is " << self->ToString()
-                << " device:" << device::GetDeviceNameByType(device_value)
-                << " dtype:" << TypeIdToType(dtype_value)->ToString() << " non_blocking:" << non_blocking_value
-                << " copy:" << copy_value;
-
-  auto output = ToProcessor(self, device_value, dtype_value, non_blocking_value, copy_value)
-                  .Contiguous()
-                  .Cast()
-                  .Device()
-                  .Copy()
-                  .Get();
-  op->set_outputs({output});
   MS_LOG(DEBUG) << "End ToDevice";
   return output;
 }

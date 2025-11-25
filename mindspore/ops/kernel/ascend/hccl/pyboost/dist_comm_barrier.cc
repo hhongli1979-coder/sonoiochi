@@ -30,6 +30,7 @@ namespace pyboost {
 void DistCommBarrierAscendCustomize(const std::shared_ptr<OpRunner> &op, const StringImmPtr &group) {
   auto op_type_enum = HCCL_REDUCE_SUM;
   TensorPtr input_tensor = tensor::from_scalar(0.0);
+  input_tensor->set_source_type(ops::OP_DTYPE::DT_FLOAT);
   PyBoostUtils::PrepareOpInputs(op->device_context(), kDefaultStreamIndex, input_tensor);
   op->set_outputs({input_tensor});
   auto run_func = [op, input_tensor, op_type_enum, group]() {
