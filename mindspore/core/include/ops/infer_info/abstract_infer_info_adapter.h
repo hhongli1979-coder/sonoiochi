@@ -32,9 +32,7 @@ class MS_CORE_API AbstractInferInfoAdapter : public InferInfo {
  public:
   AbstractInferInfoAdapter() = delete;
   AbstractInferInfoAdapter(const AbstractBasePtr &abs, const std::string &op_type, const std::string &arg_name)
-      : abs_(abs), op_type_(op_type), arg_name_(arg_name) {
-    base_debug_info_ = "op type: [" + op_type_ + "], arg name: [" + arg_name_ + "]";
-  }
+      : abs_(abs), op_type_(op_type), arg_name_(arg_name) {}
 
   // Shape
   ShapeVector GetShape() override;
@@ -65,7 +63,7 @@ class MS_CORE_API AbstractInferInfoAdapter : public InferInfo {
   const AbstractBasePtr abs_;
   const std::string op_type_;
   const std::string arg_name_;
-  std::string base_debug_info_;
+  std::optional<std::string> base_debug_info_;
 
   std::optional<BaseShapePtr> shape_ptr_;
   std::optional<TypePtr> type_ptr_;

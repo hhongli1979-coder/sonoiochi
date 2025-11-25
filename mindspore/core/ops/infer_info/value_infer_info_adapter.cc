@@ -82,10 +82,11 @@ std::vector<InferInfoPtr> ValueInferInfoAdapter::GetSequenceElements() {
   MS_EXCEPTION_IF_NULL(value_sequence);
   auto elements = value_sequence->value();
   std::vector<InferInfoPtr> infer_infos;
-  size_t idx = 0;
-  std::transform(elements.begin(), elements.end(), std::back_inserter(infer_infos), [this, &idx](ValuePtr element) {
-    return std::make_unique<ValueInferInfoAdapter>(element, op_type_, arg_name_ + "_" + std::to_string(idx++));
-  });
+  infer_infos.reserve(elements.size());
+  auto arg_name = arg_name_ + "_";
+  for (size_t i = 0; i < elements.size(); ++i) {
+    infer_infos.push_back(std::make_unique<ValueInferInfoAdapter>(elements[i], op_type_, arg_name + std::to_string(i)));
+  }
   return infer_infos;
 }
 
@@ -99,7 +100,12 @@ ValuePtr ValueInferInfoAdapter::GetValuePtr() { return value_; }
 
 AbstractBasePtr ValueInferInfoAdapter::GetAbstractPtr() { return nullptr; }
 
-const std::string &ValueInferInfoAdapter::BaseDebugInfo() { return base_debug_info_; }
+const std::string &ValueInferInfoAdapter::BaseDebugInfo() {
+  if (!base_debug_info_.has_value()) {
+    base_debug_info_ = "op type: [" + op_type_ + "], arg name: [" + arg_name_ + "]";
+  }
+  return base_debug_info_.value();
+}
 
 std::string ValueInferInfoAdapter::DebugInfo() { return BaseDebugInfo() + " -> " + GetValuePtr()->ToString(); }
 }  // namespace mindspore::ops
