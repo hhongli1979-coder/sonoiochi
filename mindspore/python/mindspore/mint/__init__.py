@@ -1041,13 +1041,10 @@ def sum(input, dim=None, keepdim=False, *, dtype=None):
         input (Tensor): The input tensor.
 
     Keyword Args:
-        dtype (:class:`mindspore.dtype`, optional): The desired data type of returned Tensor. Default: ``None`` .
+        dtype (:class:`mindspore.dtype`, optional): The desired data type of returned tensor. Default ``None`` .
 
     Returns:
-        A Tensor, sum of all elements in `input`.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
+        Tensor, sum of all elements in `input`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1055,12 +1052,10 @@ def sum(input, dim=None, keepdim=False, *, dtype=None):
     Examples:
         >>> import mindspore
         >>> import numpy as np
-        >>> from mindspore import Tensor, mint
-        >>> from mindspore import dtype as mstype
-        >>> x = Tensor(np.array([[[1, 1, 1, 1, 1, 1], [2, 2, 2, 2, 2, 2], [3, 3, 3, 3, 3, 3]],
+        >>> x = mindspore.tensor(np.array([[[1, 1, 1, 1, 1, 1], [2, 2, 2, 2, 2, 2], [3, 3, 3, 3, 3, 3]],
         ...                      [[4, 4, 4, 4, 4, 4], [5, 5, 5, 5, 5, 5], [6, 6, 6, 6, 6, 6]],
-        ...                      [[7, 7, 7, 7, 7, 7], [8, 8, 8, 8, 8, 8], [9, 9, 9, 9, 9, 9]]]), mstype.float32)
-        >>> out = mint.sum(x)
+        ...                      [[7, 7, 7, 7, 7, 7], [8, 8, 8, 8, 8, 8], [9, 9, 9, 9, 9, 9]]]), mindspore.float32)
+        >>> out = mindspore.mint.sum(x)
         >>> print(out)
         270.0
 
@@ -1077,21 +1072,16 @@ def sum(input, dim=None, keepdim=False, *, dtype=None):
         dim (Union[int, tuple(int), list(int), Tensor]): Dimensions along which a sum is performed.
             If the `dim` is a tuple or list of ints, a sum is performed on all the dimensions specified in the tuple.
             Must be in the range :math:`[-input.ndim, input.ndim)` .
-        keepdim (bool): Whether the output tensor has `dim` retained or not.
-            If ``True`` , keep these reduced dimensions and the length is 1.
-            If ``False`` , don't keep these dimensions. Default: ``False`` .
+        keepdim (bool): Whether the output tensor has `dim` retained. Default ``False`` .
 
     Keyword Args:
-        dtype (:class:`mindspore.dtype`, optional): The desired data type of returned Tensor. Default: ``None`` .
+        dtype (:class:`mindspore.dtype`, optional): The desired data type of returned tensor. Default ``None`` .
 
     Returns:
-        A Tensor, sum of elements over a given `dim` in `input`.
+        Tensor, sum of elements over a given `dim` in `input`.
 
     Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If `dim` is not an int, tulpe(int), list(int) or Tensor.
         ValueError: If `dim` is not in the range :math:`[-input.ndim, input.ndim)` .
-        TypeError: If `keepdim` is not a bool.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1099,20 +1089,18 @@ def sum(input, dim=None, keepdim=False, *, dtype=None):
     Examples:
         >>> import mindspore
         >>> import numpy as np
-        >>> from mindspore import Tensor, mint
-        >>> from mindspore import dtype as mstype
-        >>> x = Tensor(np.array([[[1, 1, 1, 1, 1, 1], [2, 2, 2, 2, 2, 2], [3, 3, 3, 3, 3, 3]],
+        >>> x = mindspore.tensor(np.array([[[1, 1, 1, 1, 1, 1], [2, 2, 2, 2, 2, 2], [3, 3, 3, 3, 3, 3]],
         ...                      [[4, 4, 4, 4, 4, 4], [5, 5, 5, 5, 5, 5], [6, 6, 6, 6, 6, 6]],
-        ...                      [[7, 7, 7, 7, 7, 7], [8, 8, 8, 8, 8, 8], [9, 9, 9, 9, 9, 9]]]), mstype.float32)
-        >>> out = mint.sum(x)
+        ...                      [[7, 7, 7, 7, 7, 7], [8, 8, 8, 8, 8, 8], [9, 9, 9, 9, 9, 9]]]), mindspore.float32)
+        >>> out = mindspore.mint.sum(x)
         >>> print(out)
         270.0
-        >>> out = mint.sum(x, dim=2)
+        >>> out = mindspore.mint.sum(x, dim=2)
         >>> print(out)
         [[ 6. 12. 18.]
          [24. 30. 36.]
          [42. 48. 54.]]
-        >>> out = mint.sum(x, dim=2, keepdim=True)
+        >>> out = mindspore.mint.sum(x, dim=2, keepdim=True)
         >>> print(out)
         [[[ 6.]
           [12.]
