@@ -16,6 +16,7 @@
 import mindspore as ms
 from mindspore import ops
 from mindspore.common.tensor import Tensor
+from mindspore import jit_class
 from mindspore.parallel.spmd.hsdp.hsdp_utils import OptimizerLevel, HSDPConfig
 from mindspore.parallel.spmd.hsdp.hsdp_state import HSDPState
 from mindspore.parallel.spmd.hsdp.hsdp_grad_hook import HSDPGradHook
@@ -23,6 +24,7 @@ from mindspore.parallel.spmd.hsdp.hsdp_async_grad_hook import HSDPAsyncGradHook
 import mindspore.parallel.spmd.hsdp.hsdp_comm as comm
 
 
+@jit_class
 class HSDPScheduler:
     """HSDPScheduler is used to imply optimizer level."""
 
@@ -87,13 +89,15 @@ class HSDPScheduler:
             return output
 
         def stateful_param_forward_hook(origin_param):
-            if hsdp_param.unsharded_param_available:
-                return hsdp_param.unsharded_param
+            # if hsdp_param.unsharded_param_available:
+            #     return hsdp_param.unsharded_param
 
+            # unshared_data, _ = comm.all_gather_into_tensor(origin_param, group=hsdp_param.sharded_group_name)
+            # ops.assign(hsdp_param.unsharded_param, unshared_data)
+            # ops.assign(hsdp_param.unsharded_param_available, Tensor(True))
+            # return hsdp_param.unsharded_param
             unshared_data, _ = comm.all_gather_into_tensor(origin_param, group=hsdp_param.sharded_group_name)
-            ops.assign(hsdp_param.unsharded_param, unshared_data)
-            ops.assign(hsdp_param.unsharded_param_available, Tensor(True))
-            return hsdp_param.unsharded_param
+            return unshared_data
 
         if self.shard_level == OptimizerLevel.SHARD_OPT_GRAD_PARAM:
             return stateless_param_forward_hook
@@ -121,8 +125,10 @@ class HSDPScheduler:
             if not hsdp_param.sharded:
                 hsdp_param.param.register_hook(self.grad_hook.get_hook(hsdp_param))
             else:
-                hsdp_param.param.register_hsdp_hook(self._get_param_forward_hook(hsdp_param),
-                                                    self._get_param_backward_hook(hsdp_param))
+                hsdp_param.param._register_hsdp_hook(self._get_param_forward_hook(hsdp_param),
+                                                     self._get_param_backward_hook(hsdp_param),
+                                                     self.shard_level != OptimizerLevel.SHARD_OPT_GRAD_PARAM,
+                                                     self.shard_level == OptimizerLevel.SHARD_OPT_GRAD_PARAM)
 
     def _register_pynative_hooks(self):
         """register cell process hooks."""

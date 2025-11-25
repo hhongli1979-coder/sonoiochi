@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <ostream>
+#include <stack>
 #include <utility>
 
 #include "mindspore/ops/op_def/sequence_ops.h"
@@ -789,6 +790,8 @@ EvalResultPtr PartialAppEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtr
   return res;
 }
 
+std::stack<std::weak_ptr<JEvaluator>> JEvaluator::Scope::stk_{};
+
 void JEvaluator::AddHooksForPrimalFunc(const AbstractBasePtrList &args_abs_list) {
   auto real_primal_func = dyn_cast_ptr<FuncGraphAbstractClosure>(primal_func_);
   MS_EXCEPTION_IF_NULL(real_primal_func);
@@ -827,6 +830,8 @@ void JEvaluator::AddHooksForPrimalFunc(const AbstractBasePtrList &args_abs_list)
 
 EvalResultPtr JEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                               const AnfNodeConfigPtr &out_conf) {
+  JEvaluator::Scope j_scope(shared_from_base<JEvaluator>());
+
   AbstractBasePtrList args_abs_list = EvaluateArguments(args_conf_list);
   MS_EXCEPTION_IF_NULL(evaluator_cache_mgr_);
   auto eval_result = evaluator_cache_mgr_->GetValue(args_abs_list);

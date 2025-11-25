@@ -440,9 +440,41 @@ void GetTupleGetItemOutputNodes(const FuncGraphManagerPtr &mng, const AnfNodePtr
   }
 }
 
-bool SetRecomputedScope(const CNodePtr &node) {
+bool NeedsRecomputedScope(const CNodePtr &node) {
   return WithRecomputedScope(node) ||
          (IsPrimitiveCNode(node, prim::kPrimDepend) && WithRecomputedScope(node->input(kRealInputIndexInDepend)));
+}
+
+bool NeedsRecomputePropagate(const CNodePtr &cnode) {
+  const auto &inputs = cnode->inputs();
+  if (inputs.size() < kDependInputSize) {
+    return false;
+  }
+
+  if (!IsPrimitiveCNode(cnode, prim::kPrimDepend)) {
+    return false;
+  }
+
+  auto input1 = inputs[kRealInputIndexInDepend];
+  if (!IsPrimitiveCNode(input1)) {
+    return false;
+  }
+
+  const auto &prim = GetCNodePrimitive(input1);
+  if (prim == nullptr) {
+    return false;
+  }
+
+  auto prim_recompute_attr = prim->GetAttr(kAttrRecompute);
+  if (prim_recompute_attr == nullptr) {
+    return false;
+  }
+
+  if (!prim_recompute_attr->isa<BoolImm>()) {
+    return false;
+  }
+
+  return GetValue<bool>(prim_recompute_attr);
 }
 
 void SetCkptOffloadAttr(const CNodePtr &node) {
@@ -489,7 +521,8 @@ void SetRecomputedAttr(const FuncGraphPtr &graph, const std::vector<CNodePtr> &o
     if (prim_recompute_attr != nullptr && prim_recompute_attr->isa<BoolImm>()) {
       prim_recompute_val = static_cast<int>(GetValue<bool>(prim_recompute_attr));
     }
-    if ((SetRecomputedScope(cnode) && prim_recompute_val != 0) || prim_recompute_val == 1) {
+    if ((NeedsRecomputedScope(cnode) && prim_recompute_val != 0) || prim_recompute_val == 1 ||
+        NeedsRecomputePropagate(cnode)) {
       cnode->AddAttr(kAttrRecompute, MakeValue(true));
     }
     if (!IsSetRecomputeCNodeAttr(node)) {
@@ -530,6 +563,9 @@ CNodePtr CreateNewRecomputedNode(const FuncGraphPtr &graph, const CNodePtr &orig
   }
   if (origin_node->HasAttr(kAttrRecomputeSubGraph)) {
     recomputed_node->AddAttr(kAttrRecomputeSubGraph, origin_node->GetAttr(kAttrRecomputeSubGraph));
+  }
+  if (origin_node->HasAttr(kAttrNoCse)) {
+    recomputed_node->AddAttr(kAttrNoCse, origin_node->GetAttr(kAttrNoCse));
   }
   static int64_t recompute_id = 0;
   ++recompute_id;

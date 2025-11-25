@@ -35,6 +35,7 @@
 #include "frontend/jit/ps/fallback.h"
 #include "frontend/jit/ps/parse/data_converter.h"
 #include "frontend/jit/ps/parse/parse.h"
+#include "frontend/jit/ps/static_analysis/evaluator.h"
 #include "include/common/utils/python_adapter.h"
 #include "include/common/utils/parallel_context.h"
 #include "utils/any.h"
@@ -438,6 +439,46 @@ AnfNodePtr Resolver::ConvertObjectToNode(const AnfNodePtr &origin_node, const py
   return output;
 }
 
+namespace {
+void HandleCNodeInner(const FuncGraphManagerPtr &manager, const AnfNodePtr &node, std::set<AnfNodePtr> &visited) {
+  if (!node->isa<CNode>()) {
+    return;
+  }
+
+  if (visited.find(node) != visited.end()) {
+    return;
+  }
+  visited.insert(node);
+
+  const auto &cnode = node->cast<CNodePtr>();
+  for (const auto &input : cnode->inputs()) {
+    if (input->isa<CNode>()) {
+      HandleCNodeInner(manager, input, visited);
+      continue;
+    }
+
+    if (!IsValueNode<FuncGraph>(input)) {
+      continue;
+    }
+
+    auto fg = GetValueNode<FuncGraphPtr>(input);
+    manager->AddFuncGraph(fg);
+    (void)TopoSort(fg->get_return(), SuccDeeperSimple, [&manager](const AnfNodePtr &n) {
+      auto fn = GetValueNode<FuncGraphPtr>(n);
+      if (fn != nullptr && fn->manager() == nullptr) {
+        manager->AddFuncGraph(fn);
+      }
+      return mindspore::IncludeType::FOLLOW;
+    });
+  }
+}
+
+void HandleCNode(const FuncGraphManagerPtr &manager, const AnfNodePtr &node) {
+  std::set<AnfNodePtr> visited;
+  return HandleCNodeInner(manager, node, visited);
+}
+}  // namespace
+
 // Resolve the python obj, and if the resolved node is valuenode with graphs, add the graphs to manager.
 AnfNodePtr Resolver::ResolveObjectAndAddToManager(const FuncGraphManagerPtr &manager, const py::object &obj,
                                                   const AnfNodePtr &node) {
@@ -466,6 +507,8 @@ AnfNodePtr Resolver::ResolveObjectAndAddToManager(const FuncGraphManagerPtr &man
     }
     manager->AddFuncGraph(new_fg);
   }
+
+  HandleCNode(manager, resolved_node);
 
   // If the constant node is constant of vector of graph, add graph to manager.
   auto new_node = HandleConstValueNode(resolved_node, node->func_graph(), manager);
@@ -509,6 +552,35 @@ bool ContainsParameter(const py::object &obj) {
   }
   return false;
 }
+
+namespace {
+AnfNodePtr ApplyHSDPHooks(const FuncGraphPtr &func_graph, const ParameterPtr &param_node) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(param_node);
+
+  if (!param_node->has_default()) {
+    MS_LOG(EXCEPTION) << "Parameter must have a default value: " << param_node->ToString();
+  }
+  auto default_param = param_node->default_param_raw()->cast<tensor::TensorPyWrapperPtr>();
+  auto param_obj = default_param->GetTensorWrapper();
+
+  auto hsdp_hook_net = python_adapter::GetPyObjAttr(param_obj, "__hsdp_hook_net__");
+  if (py::isinstance<py::none>(hsdp_hook_net)) {
+    return param_node;
+  }
+
+  ValuePtr hsdp_hook_net_fg = nullptr;
+  bool succ = parse::ConvertData(hsdp_hook_net, &hsdp_hook_net_fg);
+  if (!succ) {
+    MS_LOG(EXCEPTION) << "Failed to convert hsdp_hook_net to ValuePtr for parameter: " << param_node->ToString();
+  }
+
+  AnfNodePtr hsdp_hook_net_node = func_graph->NewCNodeInFront({NewValueNode(hsdp_hook_net_fg), param_node});
+  hsdp_hook_net_node->AddAttr(kAttrHsdpHook, MakeValue(true));
+
+  return hsdp_hook_net_node;
+}
+}  // namespace
 
 bool Resolver::ResolveObjectToNode(const AnfNodePtr &origin_node, const py::object &obj, AnfNodePtr *const node,
                                    bool is_element_obj) {
@@ -1274,6 +1346,12 @@ AnfNodePtr Resolver::ResolveParameterObj(const FuncGraphPtr &func_graph, const p
     }
   }
   func_graph->add_parameter_obj_node(para_node);
+
+  // Only apply hsdp hooks for parameter is J scope.
+  if (!abstract::JEvaluator::Scope::stk().empty()) {
+    return ApplyHSDPHooks(func_graph, para_node);
+  }
+
   return para_node;
 }
 

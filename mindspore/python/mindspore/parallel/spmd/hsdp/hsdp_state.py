@@ -18,8 +18,10 @@ from mindspore.common.dtype import type_size_in_bytes
 from mindspore.parallel.spmd.hsdp.hsdp_param import HSDPParam
 from mindspore.parallel.spmd.hsdp.hsdp_param_buffer import HSDPParamBuffer
 from mindspore.parallel.spmd.hsdp.hsdp_grad_buffer import HSDPGradBuffer
+from mindspore import jit_class
 
 
+@jit_class
 class HSDPState:
     """HSDP state for cell"""
     def __init__(self, cell, config):

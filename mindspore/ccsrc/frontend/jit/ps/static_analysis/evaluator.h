@@ -343,6 +343,26 @@ class VirtualEvaluator final : public Evaluator {
 
 class JEvaluator final : public Evaluator {
  public:
+  class Scope {
+   public:
+    explicit Scope(const std::weak_ptr<JEvaluator> &evaluator) { stk_.push(evaluator); }
+    ~Scope() {
+      if (stk_.empty()) {
+        MS_LOG(INTERNAL_EXCEPTION) << "Scope stack is empty.";
+      } else {
+        stk_.pop();
+      }
+    }
+
+    static const std::stack<std::weak_ptr<JEvaluator>> &stk() { return stk_; }
+
+   private:
+    Scope(const Scope &) = delete;
+    Scope &operator=(const Scope &) = delete;
+
+    static std::stack<std::weak_ptr<JEvaluator>> stk_;
+  };
+
   JEvaluator(const EvaluatorPtr &evaluator, const AbstractFunctionPtr &orig_func)
       : Evaluator("JEvaluator"), evaluator_(evaluator), primal_func_(orig_func) {}
   ~JEvaluator() override = default;

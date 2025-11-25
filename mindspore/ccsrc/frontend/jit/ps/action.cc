@@ -1344,6 +1344,60 @@ AnfNodePtrList AllForwardNodes(const ResourcePtr &resource) {
   return all_forward_nodes;
 }
 
+
+void DuplicateHsdpHookNodesForReuse(const FuncGraphPtr &new_fg, const ResourcePtr &resource) {
+  auto manager = resource->manager();
+  const auto &all_nodes = manager->all_nodes();
+  auto &node_users = manager->node_users();
+  std::map<CNodePtr, AnfNodeIndexSet> todos;
+
+  for (auto &node : all_nodes) {
+    auto cnode = node->cast<CNodePtr>();
+    if (cnode == nullptr) {
+      continue;
+    }
+    auto hsdp_hook = cnode->GetAttr(kAttrHsdpHook);
+    if (hsdp_hook == nullptr) {
+      continue;
+    }
+    auto hsdp_hook_value = GetValue<bool>(hsdp_hook);
+    if (!hsdp_hook_value) {
+      continue;
+    }
+
+    auto param = cnode->input(1);
+    auto param_node = param->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(param_node);
+    if (!param_node->has_default()) {
+      continue;
+    }
+    auto default_param = param_node->default_param_raw()->cast<tensor::TensorPyWrapperPtr>();
+    auto resue = python_adapter::GetPyObjAttr(default_param->GetTensorWrapper(), "__hsdp_hook_reuse__");
+    if (!(py::isinstance<py::bool_>(resue) && py::bool_(resue).cast<bool>())) {
+      continue;
+    }
+
+    auto iter = node_users.find(node);
+    if (iter == node_users.end()) {
+      continue;
+    }
+    todos[cnode] = iter->second;
+  }
+
+  for (auto &[cnode, users] : todos) {
+    auto node_fg = cnode->func_graph();
+    MS_EXCEPTION_IF_NULL(node_fg);
+    for (const auto &[user, idx] : users) {
+      auto new_cnode = node_fg->NewCNodeInFront(cnode->inputs());
+      manager->SetEdge(user, idx, new_cnode);
+      MS_LOG(DEBUG) << "Duplicated HSDP hook node for reuse. "
+                    << "Original: " << cnode->DebugString() << ", New: " << new_cnode->DebugString()
+                    << ", In FuncGraph: " << node_fg->ToString();
+    }
+    node_fg->EraseUnusedNodeInOrder(cnode);
+  }
+}
+
 bool TypeInferenceAction(const ResourcePtr &resource) {
   EventMessage::PrintCompileStatusMessage("Start performing static analysis and type inference.");
   MS_EXCEPTION_IF_NULL(resource);
@@ -1395,6 +1449,7 @@ bool TypeInferenceAction(const ResourcePtr &resource) {
   CheckDuplicatedParameterName(new_fg->parameters());
   SetMindIRLoadFlag(resource);
   SetViewInplaceGradFlag(resource);
+  DuplicateHsdpHookNodesForReuse(new_fg, resource);
 
   MS_LOG(DEBUG) << "End graph: " << new_fg->ToString() << ", return: " << new_fg->get_return()->DebugString(true);
   return true;

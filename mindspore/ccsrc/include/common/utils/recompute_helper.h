@@ -44,7 +44,7 @@ bool HasForwardOutput(const FuncGraphManagerPtr &mng, const AnfNodePtr &node);
 void GetTupleGetItemOutputNodes(const FuncGraphManagerPtr &mng, const AnfNodePtr &node,
                                 std::vector<AnfNodePtr> *tuple_getitem_output_nodes);
 
-bool SetRecomputedScope(const CNodePtr &node);
+bool NeedsRecomputedScope(const CNodePtr &node);
 
 CNodePtr CreateNewRecomputedNode(const FuncGraphPtr &graph, const CNodePtr &origin_node,
                                  const std::vector<AnfNodePtr> &new_inputs);
