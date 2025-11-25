@@ -1296,7 +1296,7 @@ def randn_ext(*size, generator=None, dtype=None, device=None):
 
 
 @_function_forbid_reuse
-def randn_like_ext(input, *, dtype=None):
+def randn_like_ext(input, *, dtype=None, device=None):
     r"""
     Returns a new tensor filled with numbers from the normal distribution over an interval :math:`[0, 1)`
     based on the given dtype and shape of the input tensor.
@@ -1327,7 +1327,7 @@ def randn_like_ext(input, *, dtype=None):
     """
     seed, offset = default_generator._step(  # pylint: disable=protected-access
         generator_step_)
-    return randn_like_(input, seed, offset, dtype)
+    return randn_like_(input, seed, offset, dtype, device)
 
 
 @_function_forbid_reuse
