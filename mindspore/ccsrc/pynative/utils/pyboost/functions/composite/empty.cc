@@ -82,7 +82,6 @@ tensor::TensorPtr empty(const ValueTuplePtr &size, const std::optional<Int64ImmP
   bool skip_tracker = ProfileTracker::ProfileTrackerTask(prim::kPrimEmpty);
 
   MS_LOG(DEBUG) << "Call EmptyCustomize start";
-
   ShapeVector output_shape = GetShape(size);
   TypeId data_type = GetDataType(dtype);
   auto device_type = GetEmptyDeviceName(device);

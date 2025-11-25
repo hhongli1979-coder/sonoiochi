@@ -1103,8 +1103,8 @@ NodePtr FuncBuilder::BroadcastToView(const NodePtr &input, const NodePtr &shape)
 }
 
 NodePtr FuncBuilder::RandLikeExt(const NodePtr &tensor, const NodePtr &seed, const NodePtr &offset,
-                                 const NodePtr &dtype) {
-  return NativeFunc::RandLikeExt(tensor, seed, offset, dtype);
+                                 const NodePtr &dtype, const NodePtr &device) {
+  return NativeFunc::RandLikeExt(tensor, seed, offset, dtype, device);
 }
 
 NodePtr FuncBuilder::InplaceExp(const NodePtr &input) { return NativeFunc::InplaceExp(input); }

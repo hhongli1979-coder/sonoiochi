@@ -1225,7 +1225,7 @@ def rand_ext(*size, generator=None, dtype=None, device=None):
 
 
 @_function_forbid_reuse
-def rand_like_ext(input, *, dtype=None):
+def rand_like_ext(input, *, dtype=None, device=None):
     r"""
     Returns a new tensor that fills numbers from the uniform distribution over an interval :math:`[0, 1)`
     based on the given dtype and shape of the input tensor.
@@ -1253,7 +1253,7 @@ def rand_like_ext(input, *, dtype=None):
     """
     seed, offset = default_generator._step(  # pylint: disable=protected-access
         generator_step_)
-    return rand_like_ext_(input, seed, offset, dtype)
+    return rand_like_ext_(input, seed, offset, dtype, device)
 
 
 @_function_forbid_reuse
