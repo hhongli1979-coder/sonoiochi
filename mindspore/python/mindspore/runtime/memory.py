@@ -402,7 +402,7 @@ def memory_replay(file_path):
     memory_block.csv.
 
     Args:
-        file_path (str): The path of memory_block.csv.
+        file_path (str): The path of memory_block.ccsv.
 
     Supported Platforms:
         ``Ascend``
