@@ -256,8 +256,6 @@ class ZeroPad1d(ZeroPadNd_):
         Tensor, the tensor after padding.
 
     Raises:
-        TypeError: If `padding` is not an integer of a list or tuple of 2 integers.
-        TypeError: If `input` is not Tensor.
         ValueError: If `padding` contains negative value.
         ValueError: If `padding` is a tuple or list, and the length does not match the tensor dimension.
 
@@ -266,12 +264,12 @@ class ZeroPad1d(ZeroPadNd_):
 
     Examples:
         >>> import numpy as np
-        >>> import mindspore as ms
+        >>> import mindspore
         >>> x = np.ones(shape=(1, 2, 3, 4)).astype(np.float32)
-        >>> x = ms.Tensor(x)
+        >>> x = mindspore.tensor(x)
         >>> # padding is tuple
         >>> padding = (0, 1)
-        >>> pad1d = ms.mint.nn.ZeroPad1d(padding)
+        >>> pad1d = mindspore.mint.nn.ZeroPad1d(padding)
         >>> out = pad1d(x)
         >>> print(out)
         [[[[1.  1.  1.  1.  0.]
@@ -284,7 +282,7 @@ class ZeroPad1d(ZeroPadNd_):
         (1, 2, 3, 5)
         >>> # padding is int
         >>> padding = 1
-        >>> pad1d = ms.mint.nn.ZeroPad1d(padding)
+        >>> pad1d = mindspore.mint.nn.ZeroPad1d(padding)
         >>> out = pad1d(x)
         >>> print(out)
         [[[[0. 1.  1.  1.  1.  0.]
