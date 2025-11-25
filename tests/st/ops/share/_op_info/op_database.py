@@ -2466,6 +2466,49 @@ def extra_sample_inputs_mint_reshape(op_info: OpInfo, dtype=None, device=None, *
         )
 
 
+def basic_sample_inputs_mint_cat(op_info: OpInfo, dtype=None, device=None, **kwargs):
+    """
+    Generate basic sample inputs for mint.cat op.
+    """
+    S = SMALL_DIM_SIZE
+    make_arg = functools.partial(make_tensor, device=device, dtype=dtype)
+
+    cases = (
+        ((S, S), (S, S), {'dim': -1}),
+        ((S, S), (S, S), {'dim':  1}),
+        ((S, S), (S, S), {'dim': 0}),
+        ((1, 2, 3), (1, 2, 3), {'dim': -2}),
+        ((1,), (1,), {})
+    )
+    for input_shape_1, input_shape_2, kwargs in cases:
+        yield OpSampleInput(
+            op_input=tuple([make_arg(input_shape_1), make_arg(input_shape_2)]),
+            op_kwargs=kwargs,
+            sample_name=op_info.name,
+        )
+
+
+def extra_sample_inputs_mint_cat(op_info: OpInfo, dtype=None, device=None, **kwargs):
+    """
+    Generate basic sample inputs for mint.cat op.
+    """
+
+    make_arg = functools.partial(make_tensor, device=device, dtype=dtype)
+
+    cases = (
+        ((3, 7, 6, 8), (3, 7, 6, 8), {'dim': 1}),
+        ((3, 7, 6, 8, 2, 3, 4), (3, 7, 6, 8, 2, 3, 4), {'dim': 0}),
+        ((3, 7, 6, 8, 2, 3, 4), (3, 7, 6, 8, 2, 3, 4), {'dim': 2}),
+        ((50, 41), (50, 41), {'dim': -1}),
+    )
+    for input_shape_1, input_shape_2, kwargs in cases:
+        yield OpSampleInput(
+            op_input=tuple([make_arg(input_shape_1), make_arg(input_shape_2)]),
+            op_kwargs=kwargs,
+            sample_name=op_info.name,
+        )
+
+
 # op database
 op_db: Dict[str, OpInfo] = {
     'Tensor.astype': UnaryOpInfo(
@@ -3989,6 +4032,18 @@ op_db: Dict[str, OpInfo] = {
         dtypes_cpu=(),
         dtypes_gpu=(),
     ),
+    'mint.cat': OpInfo(
+        name='mint.cat',
+        op=mint.cat,
+        ref=torch.cat,
+        dtypes_ascend=tuple(d for d in dtypes_as_torch if not d.is_complex and d != ms.bfloat16),
+        dtypes_ascend910b=tuple(d for d in dtypes_as_torch if not d.is_complex),
+        dtypes_cpu=(),
+        dtypes_gpu=(),
+        op_basic_reference_inputs_func=basic_sample_inputs_mint_cat,
+        op_extra_reference_inputs_func=extra_sample_inputs_mint_cat,
+        op_dynamic_inputs_func=None,
+    ),
     'mint.nn.functional.one_hot': OpInfo(
         name='mint.nn.functional.one_hot',
         op=mint.nn.functional.one_hot,
@@ -4089,6 +4144,7 @@ unary_op_db = [
 other_op_db = [
     'mint.chunk',
     'mint.gather',
+    'mint.cat',
     'mint.nn.functional.interpolate(mode="bilinear")',
     'mint.nn.functional.interpolate(mode="trilinear")',
     'mint.nn.functional.interpolate(mode="bicubic")',
