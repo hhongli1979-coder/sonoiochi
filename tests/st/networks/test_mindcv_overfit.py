@@ -26,6 +26,8 @@ import numpy as np
 
 import mindspore as ms
 from mindspore.communication import get_group_size, get_rank, init
+from mindspore import Profiler
+from mindspore.profiler import ProfilerLevel
 
 from tests.mark_utils import arg_mark
 from tests.st.utils import test_utils
@@ -48,7 +50,7 @@ logger = logging.getLogger("mindcv.train")
 MINDSPORE_HCCL_CONFIG_PATH = "/home/workspace/mindspore_config/hccl/rank_table_8p.json"
 
 
-def train(args, device_id=0, rank_id=0, device_num=1):
+def train(args, device_id=0, rank_id=0, device_num=1, profiling_flag=False):
     os.environ["RANK_ID"] = str(rank_id)
     os.environ["RANK_SIZE"] = str(device_num)
     ms.set_context(mode=args.mode, device_id=device_id)
@@ -211,6 +213,20 @@ def train(args, device_id=0, rank_id=0, device_num=1):
     ms.load_checkpoint(os.path.join(test_ckptpath, f"test_{args.model}.ckpt"), train_net)
 
     step_times = 0
+
+    # Profiling相关变量
+    profiling_steps_count = 0
+    profiling_completed = False
+    profiling_output_dir = "/home/jenkins/agent-working-dir/inception_v3_1p_profiling"
+    profiler = None
+    if profiling_flag:
+        os.makedirs(profiling_output_dir, exist_ok=True)
+        profiler = Profiler(
+            start_profile=False,
+            profiler_level=ProfilerLevel.Level1,
+            output_path=profiling_output_dir
+        )
+
     for i in range(train_steps):
         step_start = time()
         loss = train_net(*data)
@@ -228,6 +244,25 @@ def train(args, device_id=0, rank_id=0, device_num=1):
 
         if i == 1:
             compile_time = first_step_time - step_time
+
+        # 当profiling_flag=True时执行
+        if profiling_flag and i >= 10 and step_time > 3.0 and not profiling_completed:
+            if profiling_steps_count == 0:
+                profiler.start()
+
+                from mindspore.runtime.thread_bind_core import execute_command
+                print("=== npu-smi info\n", execute_command(["npu-smi", "info"]))
+                print("=== lscpu\n", execute_command(["lscpu"]))
+                print("=== top\n", execute_command(["top", "-n", "1"]))
+                print("=== python pid\n", execute_command(["ps", "-ef"]))
+
+            profiling_steps_count += 1
+
+            # 保存两个step后停止profiling
+            if profiling_steps_count >= 2:
+                profiler.stop()
+                print(f"[PROFILING] Profiling data saved to {profiling_output_dir}")
+                profiling_completed = True
 
         if i == train_steps - 1:
             loss_end = loss.asnumpy()
@@ -316,14 +351,17 @@ def test_inception_v3_1p():
     Description: Test inception_v3 1p overfit training, check the start loss and end loss after 200 steps.
     Expectation: No exception.
     """
+    os.environ['MS_DEV_RUNTIME_CONF'] = "compile_statistics:True"
     args = parse_args([f"--config={workspace}/mindcv/configs/inceptionv3/inception_v3_ascend.yaml"])
 
     device_id = int(os.environ.get("DEVICE_ID", "0"))
-    loss_start, loss_end, _, _ = train(args, device_id=device_id)
+    loss_start, loss_end, _, _ = train(args, device_id=device_id, profiling_flag=True)
 
     assert 7.59 <= loss_start <= 7.69, f"Loss start should in [7.59, 7.69], but got {loss_start}"
     assert 1.09 <= loss_end <= 1.19, f"Loss start should in [1.09, 1.19], but got {loss_end}"
     # assert average_step_time < 216.74, f"Average step time should shorter than 216.74ms"
+
+    del os.environ['MS_DEV_RUNTIME_CONF']
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
