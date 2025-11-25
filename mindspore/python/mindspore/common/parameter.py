@@ -990,6 +990,55 @@ class Parameter(Tensor_):
         """
         return Tensor_._load(self)
 
+    def _register_hsdp_hook(self, hook_func, grad_hook_func, cache_hook=False, recompute=False):
+        """
+        Registers hooks for HSDP (Hierarchical Sharded Data Parallelism) functionality.
+        These hooks only take effect when the network is compiled (aka., graph mode).
+
+        Args:
+            hook_func (Callable): The forward hook function to be applied to parameters.
+            grad_hook_func (Callable): The gradient hook function to be applied for gradient computation.
+            cache_hook (bool): Controls Hook caching behavior. If False, a new copy of the hooked parameter
+                         is returned each time it's accessed, which is used by Zero3.
+                         If True, enables caching to reuse hooks.
+            recompute (bool): Controls whether the hook performs re-computation, used by Zero3.
+                             When True, sets the __no_cse__ attribute on hook_func to prevent
+                             common subexpression elimination during optimization.
+        """
+        import mindspore.ops.operations.debug_ops as debug_ops
+        from mindspore.nn.cell import Cell
+
+        def bprop_fn(param, out, dout):
+            return (dout,)
+
+        class HsdpHookNet(Cell):
+            def __init__(self) -> None:
+                super().__init__()
+                self.hsdp_hook_func = debug_ops.CellFunc(hook_func, bprop_fn=bprop_fn)
+                self.insert_grad_of = debug_ops.InsertGradientOf(grad_hook_func)
+                if recompute:
+                    # level3 optimization dose not need cse in case of a parameter is hooked multi times.
+                    self.__no_cse__ = True
+                self.__hsdp_hook__ = True
+
+            def construct(self, w):
+                hooked_w = self.hsdp_hook_func(w)
+                return self.insert_grad_of(hooked_w)
+
+        hsdp_hook_net = HsdpHookNet()
+        if recompute:
+            hsdp_hook_net.recompute()
+
+        self.__hsdp_hook_net__ = hsdp_hook_net
+        self.__hsdp_hook_reuse__ = cache_hook
+
+    def _unregister_hsdp_hook(self):
+        if hasattr(self, "__hsdp_hook_net__"):
+            delattr(self, "__hsdp_hook_net__")
+  
+        if hasattr(self, "__hsdp_hook_reuse__"):
+            delattr(self, "__hsdp_hook_reuse__")
+
 
 # Metaclass to combine _TensorMeta and the instance check override for Buffer.
 class _BufferMeta(_TensorMeta):

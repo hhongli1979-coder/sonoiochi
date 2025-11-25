@@ -25,6 +25,7 @@
 #include "mindspore/ops/op_def/other_ops.h"
 #include "ir/anf.h"
 #include "ir/graph_utils.h"
+#include "ir/func_graph_flag.h"
 #include "utils/hash_map.h"
 #include "abstract/abstract_function.h"
 #include "utils/flags.h"
@@ -286,6 +287,22 @@ size_t GetAllReduceStartIdx(const CNodePtr &c_main, const CNodePtr &c_node) {
   return i;
 }
 
+namespace {
+bool CheckNoCseFlag(const AnfNodePtr &main, const AnfNodePtr &node) {
+  if (!(main->isa<ValueNode>() && node->isa<ValueNode>())) {
+    return true;
+  }
+
+  auto fg1 = GetValueNode<FuncGraphPtr>(main);
+  auto fg2 = GetValueNode<FuncGraphPtr>(node);
+  if (fg1 != nullptr && fg2 != nullptr && (fg1->has_flag(kFuncGraphFlagNoCse) || fg2->has_flag(kFuncGraphFlagNoCse))) {
+    return false;
+  }
+
+  return true;
+}
+}  // namespace
+
 bool CSE::CheckReplace(const AnfNodePtr &main, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(main);
   MS_EXCEPTION_IF_NULL(node);
@@ -296,10 +313,19 @@ bool CSE::CheckReplace(const AnfNodePtr &main, const AnfNodePtr &node) {
   if (main->isa<ValueNode>() && node->isa<ValueNode>()) {
     auto main_value = GetValueNode(main);
     auto node_value = GetValueNode(node);
+    if (CheckNoCseFlag(main, node)) {
+      return false;
+    }
     return (AbsOf(main, true) == AbsOf(node, true)) && (*main_value == *node_value);
   } else if (main->isa<CNode>() && node->isa<CNode>()) {
     auto c_main = main->cast<CNodePtr>();
     auto c_node = node->cast<CNodePtr>();
+
+    // Do not do cse for the node with "no_cse" attr.
+    if (c_main->HasAttr(kAttrNoCse) || c_node->HasAttr(kAttrNoCse)) {
+      return false;
+    }
+
     // Not do cse for the node set recompute before the recompute pass.
     if (IsSetRecomputed(c_main, c_node)) {
       return false;
@@ -323,6 +349,9 @@ bool CSE::CheckReplace(const AnfNodePtr &main, const AnfNodePtr &node) {
       auto input2 = GetReplicatedNode(inputs2[i]);
       MS_EXCEPTION_IF_NULL(input1);
       MS_EXCEPTION_IF_NULL(input2);
+      if (CheckNoCseFlag(input1, input2)) {
+        return false;
+      }
       if ((input1 == input2) || (*input1 == *input2)) {
         continue;
       }
@@ -396,8 +425,40 @@ void CSE::Init() {
   replicated_nodes_.clear();
 }
 
+void MarkNoCseForCNodeInner(const AnfNodePtr &node, size_t no_cse_call_depth, std::set<AnfNodePtr> &visited) {
+  if (node == nullptr) {
+    return;
+  }
+
+  if (visited.find(node) != visited.end()) {
+    return;
+  }
+  visited.insert(node);
+
+  auto graph = GetValuePtr<FuncGraph>(node);
+  if (graph != nullptr) {
+    bool has_no_cse = graph->has_flag(kFuncGraphFlagNoCse);
+    MarkNoCseForCNodeInner(graph->get_return(), no_cse_call_depth + static_cast<size_t>(has_no_cse), visited);
+  } else if (node->isa<CNode>()) {
+    auto cnode = node->cast<CNodePtr>();
+    if (no_cse_call_depth != 0) {
+      cnode->AddAttr(kAttrNoCse, MakeValue<bool>(true));
+    }
+    for (const auto &input : cnode->inputs()) {
+      MarkNoCseForCNodeInner(input, no_cse_call_depth, visited);
+    }
+  }
+}
+
+void MarkNoCseForCNode(const FuncGraphPtr &root) {
+  std::set<AnfNodePtr> visited;
+  bool has_no_cse = root->has_flag(kFuncGraphFlagNoCse);
+  MarkNoCseForCNodeInner(NewValueNode(root), static_cast<size_t>(has_no_cse), visited);
+}
+
 bool CSE::Cse(const FuncGraphPtr root, const FuncGraphManagerPtr manager) {
   MS_EXCEPTION_IF_NULL(manager);
+  MarkNoCseForCNode(root);
   Init();
   manager->AddFuncGraph(root);
   return BuildOrderGroupAndDoReplace(manager);

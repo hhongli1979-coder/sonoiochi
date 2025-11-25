@@ -824,6 +824,7 @@ EvalResultPtr AnalysisEngine::Eval(const AnfNodeConfigPtr &conf) {
                                << " NodeInfo: " << trace::GetDebugInfo(node->debug_info());
   }
 #endif
+  MS_EXCEPTION_IF_NULL(eval_result);
   MS_EXCEPTION_IF_NULL(eval_result->abstract());
   MS_LOG(DEBUG) << "End Eval NodeConfig " << conf->ToString() << ", res: " << eval_result->abstract()->ToString();
   return eval_result;
@@ -1250,6 +1251,9 @@ inline StandardPrimEvaluatorPtr GetStandardPrimEvaluator(const PrimitivePtr &pri
 EvaluatorPtr GetPrimEvaluator(const PrimitivePtr &prim, const AnalysisEnginePtr &engine) {
   // Custom Primitive with python infer_shape, infer_type
   MS_EXCEPTION_IF_NULL(prim);
+  if (prim->GetAttr("__cell_func_flag__") != nullptr) {
+    return std::make_shared<CellFuncEvaluator>(prim);
+  }
   if (prim->isa<prim::DoSignaturePrimitive>()) {
     return std::make_shared<DoSignatureEvaluator>(prim);
   }

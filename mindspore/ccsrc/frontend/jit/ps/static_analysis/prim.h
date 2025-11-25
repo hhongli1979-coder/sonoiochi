@@ -254,6 +254,19 @@ class DoTransPrimitiveFunctionEvaluator final : public TransitionPrimEvaluator {
   PrimitivePtr prim_;
 };
 
+class CellFuncEvaluator final : public TransitionPrimEvaluator {
+ public:
+  explicit CellFuncEvaluator(const PrimitivePtr primitive)
+      : TransitionPrimEvaluator("CellFuncEvaluator"), prim_(primitive) {}
+  ~CellFuncEvaluator() override = default;
+  MS_DECLARE_PARENT(CellFuncEvaluator, TransitionPrimEvaluator)
+  EvalResultPtr EvalPrim(const AnalysisEnginePtr &, const AbstractBasePtrList &args_abs_list, const ConfigPtr &,
+                         const AnfNodeConfigPtr &out_conf) override;
+
+ private:
+  PrimitivePtr prim_;
+};
+
 class PrimInstanceEvaluator final : public TransitionPrimEvaluator {
  public:
   explicit PrimInstanceEvaluator(const std::string &prim_name, const AnfNodePtr node)

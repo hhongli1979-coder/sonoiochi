@@ -59,7 +59,7 @@ from .comm_ops import (AllGather, AllReduce, Reduce, NeighborExchange, NeighborE
                        _VirtualPipelineEnd, AlltoAllV, ReduceScatter, _VirtualAssignKvCache, AllGatherV, ReduceScatterV)
 from .control_ops import GeSwitch, Merge
 from .custom_ops import (Custom, CustomOpBuilder)
-from .debug_ops import (ImageSummary, InsertGradientOf, Morph, HookBackward, ScalarSummary,
+from .debug_ops import (ImageSummary, InsertGradientOf, Morph, CellFunc, HookBackward, ScalarSummary,
                         TensorSummary, HistogramSummary, TensorDump, Print, Assert, DumpGradient)
 from .image_ops import (CropAndResize, NonMaxSuppressionV3, HSVToRGB, AdjustHue, AdjustSaturation,
                         NonMaxSuppressionWithOverlaps, ResizeArea, ResizeBilinearV2, ExtractGlimpse,
@@ -306,6 +306,7 @@ __all__ = [
     'InsertGradientOf',
     'DumpGradient',
     "Morph",
+    "CellFunc",
     'HookBackward',
     'InvertPermutation',
     'Shape',

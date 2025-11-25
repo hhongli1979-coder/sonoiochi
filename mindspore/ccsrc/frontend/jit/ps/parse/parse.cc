@@ -113,6 +113,13 @@ FuncGraphPtr ParsePythonCode(const py::object &obj, const std::string &python_mo
     func_graph->set_amp_strategy(amp_strategy_value.cast<amp::AmpStrategyPtr>());
   }
 
+  // When `no_cse` is set, disable common subexpression elimination(CSE) for nodes derived from it.
+  // This ensures that separate calls like `CNode1 = fg(w)` and `CNode2 = fg(w)` are not optimized into a single node.
+  auto no_cse = py::getattr(obj, "__no_cse__", py::none());
+  if (no_cse != py::none()) {
+    func_graph->set_flag(kFuncGraphFlagNoCse, true);
+  }
+
   MS_LOG(DEBUG) << "Finish Parsing " << py::str(obj);
   return func_graph;
 }

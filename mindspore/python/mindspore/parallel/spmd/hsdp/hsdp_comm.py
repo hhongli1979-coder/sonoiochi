@@ -21,24 +21,24 @@ EXISTING_GROUPS = set()
 
 def all_gather_into_tensor(data, group, async_op=False):
     """all_gather_into_tensor"""
-    if use_ops_interface:
-        output = ops.AllGather(group=group)(data)
-        return output, output
-    return comm_func.all_gather_into_tensor(data, group=group, async_op=async_op)
+    # if use_ops_interface:
+    output = ops.AllGather(group=group)(data)
+    return output, output
+    # return comm_func.all_gather_into_tensor(data, group=group, async_op=async_op)
 
 def all_reduce(data, group, async_op=False):
     """all_reduce"""
-    if use_ops_interface:
-        output = ops.AllReduce(group=group)(data)
-        return output, output
-    return comm_func.all_reduce(data, group=group, async_op=async_op)
+    # if use_ops_interface:
+    output = ops.AllReduce(group=group)(data)
+    return output, output
+    # return comm_func.all_reduce(data, group=group, async_op=async_op)
 
 def reduce_scatter_tensor(data, group, async_op=False):
     """reduce_scatter_tensor"""
-    if use_ops_interface:
-        output = ops.ReduceScatter(group=group)(data)
-        return output, output
-    return comm_func.reduce_scatter_tensor(data, group=group, async_op=async_op)
+    # if use_ops_interface:
+    output = ops.ReduceScatter(group=group)(data)
+    return output, output
+    # return comm_func.reduce_scatter_tensor(data, group=group, async_op=async_op)
 
 def create_group_if_needed(group, rank_ids, option=None):
     """create_group"""

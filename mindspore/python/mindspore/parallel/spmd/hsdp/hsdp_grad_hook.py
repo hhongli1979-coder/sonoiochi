@@ -18,8 +18,9 @@ from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
 from mindspore.parallel.spmd.hsdp.hsdp_utils import OptimizerLevel
 import mindspore.parallel.spmd.hsdp.hsdp_comm as comm
+from mindspore import jit_class
 
-
+@jit_class
 class HSDPGradHook:
     """HSDP gradient hook"""
 
@@ -47,14 +48,22 @@ class HSDPGradHook:
 
     def _get_grad_scale_hook(self, param, grad_hook):
         """add cast and scale grad"""
-        def scale_hook(grad):
-            output = self._cast_hook(grad_hook, grad)
-            if self.grad_scale != 1.0:
-                scale_output = output * self.grad_scale
-                param.grad = scale_output
-            else:
-                param.grad = output
-            return param.grad
+        if self.use_pynative_hook:
+            def scale_hook(grad):
+                output = self._cast_hook(grad_hook, grad)
+                if self.grad_scale != 1.0:
+                    scale_output = output * self.grad_scale
+                    param.grad = scale_output
+                else:
+                    param.grad = output
+                return param.grad
+        else:
+            def scale_hook(grad):
+                output = self._cast_hook(grad_hook, grad)
+                if self.grad_scale != 1.0:
+                    scale_output = output * self.grad_scale
+                    return scale_output
+                return output
         return scale_hook
 
     def _get_hsdp_param_single_node_hook(self, hsdp_param):
@@ -166,4 +175,3 @@ class HSDPGradHook:
             self.requires_grad_sync = requires_grad_sync
         else:
             ops.assign(self.requires_grad_sync, Tensor(requires_grad_sync))
-    

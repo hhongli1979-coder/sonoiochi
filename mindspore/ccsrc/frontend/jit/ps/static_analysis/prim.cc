@@ -2565,6 +2565,61 @@ EvalResultPtr PrimInstanceEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
   return engine->ForwardConfig(out_conf, new_conf);
 }
 
+EvalResultPtr CellFuncEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_abs_list,
+                                          const ConfigPtr &, const AnfNodeConfigPtr &out_conf) {
+  MS_EXCEPTION_IF_NULL(out_conf);
+  auto cnode = out_conf->node()->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto fg = cnode->func_graph();
+  MS_EXCEPTION_IF_NULL(fg);
+
+  auto prim_py = prim_->cast_ptr<PrimitivePy>();
+  if (prim_py == nullptr) {
+    return nullptr;
+  }
+
+  auto py_obj = prim_py->GetPyObj();
+  auto fn = py::getattr(py_obj, "__cell_func__", py::none());
+  if (fn.is_none()) {
+    MS_LOG(EXCEPTION) << "Primitive " << prim_py->name() << " does not have __cell_fn__ attribute.";
+  }
+
+  ValuePtr cell_func = nullptr;
+  bool succ = parse::ConvertData(fn, &cell_func);
+  if (!succ || cell_func == nullptr || !cell_func->isa<FuncGraph>()) {
+    MS_LOG(EXCEPTION) << "Failed to convert cell func to funcgraph.";
+  }
+
+  auto cell_fg = cell_func->cast<FuncGraphPtr>();
+
+  auto bprop_fn = py::getattr(py_obj, "__cell_bprop_func__", py::none());
+  if (!bprop_fn.is_none()) {
+    ValuePtr cell_bprop_fn = nullptr;
+    succ = parse::ConvertData(bprop_fn, &cell_bprop_fn);
+    if (!succ || cell_bprop_fn == nullptr || !cell_bprop_fn->isa<FuncGraph>()) {
+      MS_LOG(EXCEPTION) << "Failed to convert cell bprop fn to funcgraph.";
+    }
+    auto cell_bprop_fg = cell_bprop_fn->cast<FuncGraphPtr>();
+    (void)cell_fg->transforms().emplace(parse::CUSTOM_BPROP_NAME, FuncGraphTransform(cell_bprop_fg));
+    (void)cell_bprop_fg->transforms().emplace("primal", FuncGraphTransform(cell_fg));
+    cell_fg->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
+    cell_fg->set_flag(FUNC_GRAPH_FLAG_PRIMAL_OF_BPROP, true);
+  }
+
+  AddToManager(engine, cell_fg);
+
+  AnfNodePtrList new_inputs = {NewValueNode(cell_fg)};
+  const auto &origin_inputs = cnode->inputs();
+  for (size_t idx = 1; idx < origin_inputs.size(); ++idx) {
+    new_inputs.emplace_back(origin_inputs[idx]);
+  }
+
+  auto new_cnode = fg->NewCNodeAfter(cnode, new_inputs);
+
+  auto new_conf = engine->MakeConfig(new_cnode, out_conf->context(), out_conf->func_graph());
+  return engine->ForwardConfig(out_conf, new_conf);
+}
+
 EvalResultPtr FunctionalEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_abs_list,
                                             const ConfigPtr &, const AnfNodeConfigPtr &out_conf) {
   MS_EXCEPTION_IF_NULL(out_conf);
