@@ -37,8 +37,9 @@ namespace {
 template <typename T>
 void WriteCsvFile(const std::string &real_path, const std::vector<T> &data_list,
                   const std::vector<std::pair<std::string, std::function<std::string(const T &)>>> &csv_columns) {
+  MS_LOG(WARNING) << "WriteCsvFile file path: " << real_path;
   ChangeFileMode(real_path, S_IRWXU);
-  MS_LOG(INFO) << "Dump execute order file path: " << real_path;
+  MS_LOG(WARNING) << "Dump execute order file path: " << real_path;
   // Clear file contents
   std::ofstream file(real_path, std::ios::out | std::ios::trunc);
   if (!file.is_open()) {
@@ -75,6 +76,7 @@ bool EnableExecuteOrderDump() {
   // Static variables cache calculation results
   static const bool should_dump = []() {
     const bool is_dry_run = !common::GetEnv(kSimulationLevel).empty();
+    MS_LOG(WARNING) << "EnableExecuteOrderDump is_dry_run: " << is_dry_run;
     return is_dry_run;
   }();
   return should_dump;
@@ -355,7 +357,9 @@ void ExecuteOrderTracker::GetInputOutputShapeAndType(const CNodePtr &cnode, cons
 }
 
 void ExecuteOrderTracker::Clear() {
+  MS_LOG(WARNING) << "ExecuteOrderTracker::Clear() ";
   if (!EnableExecuteOrderDump()) {
+    MS_LOG(WARNING) << "!EnableExecuteOrderDump() ";
     return;
   }
 
