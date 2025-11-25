@@ -15,12 +15,18 @@
 """container"""
 from __future__ import absolute_import
 
+import logging
+import operator
 from collections import OrderedDict, abc
+from collections.abc import Iterable, Iterator
 from abc import abstractmethod
+from typing import Any, Optional
 
 from mindspore.nn.cell import Cell
+from mindspore.common.parameter import Parameter
+from mindspore.common.tensor import Tensor
 
-__all__ = ['SequentialCell', 'CellList', 'CellDict']
+__all__ = ['SequentialCell', 'CellList', 'CellDict', 'ParameterList', 'ParameterDict']
 
 
 def _valid_index(cell_num, index, op_name=None):
@@ -93,6 +99,37 @@ def _get_prefix_and_index(cells):
     return prefix, index
 
 
+def _get_param_container_prefix(cell):
+    """
+    This method is used to get the prefix of an existing parameter in the parameter container.
+    Ensure that subsequent parameters added to the container also have the same prefix as the existing
+    parameters, otherwise the parameter.name will be inconsistent with the name returned by the
+    parameters_and_names interface. However, this method cannot handle the scenario where the
+    parameter container is empty.
+    """
+    prefix = ""
+    if cell is None:
+        return prefix
+
+    first_param, first_key = None, None
+    # pylint: disable=W0212
+    for key, param in cell._params.items():
+        if param is not None:
+            first_param = param
+            first_key = key
+            break
+
+    if first_param is None:
+        return prefix
+
+    split_names = first_param.name.split(".")
+    for idx, name in enumerate(split_names):
+        if name == first_key:
+            prefix = ".".join(split_names[:idx])
+            prefix = prefix + "." if prefix else prefix
+    return prefix
+
+
 class _CellListBase:
     """
     An interface for base the Cell as list.
@@ -104,6 +141,7 @@ class _CellListBase:
     iterator or subscript when a sequential Cell instantiate is accessed
     by iterator or subscript, it will be interpreted as a list of Cells.
     """
+
     def __init__(self):
         """Initialize _CellListBase."""
         self.__cell_as_list__ = True
@@ -171,6 +209,7 @@ class SequentialCell(Cell):
           [[27. 27.]
            [27. 27.]]]]
     """
+
     def __init__(self, *args):
         """Initialize SequentialCell."""
         super(SequentialCell, self).__init__()
@@ -219,6 +258,7 @@ class SequentialCell(Cell):
             cell.update_parameters_name(prefix + key + ".")
             self.cell_list = list(self._cells.values())
 
+    # pylint: disable=E0203
     def __delitem__(self, index):
         cls_name = self.__class__.__name__
         if isinstance(index, int):
@@ -240,7 +280,7 @@ class SequentialCell(Cell):
             cell = self._cells[key]
             if self._is_dynamic_name[idx]:
                 for _, param in cell.parameters_and_names():
-                    param.name = prefix + str(idx) + "." + ".".join(param.name.split(".")[key_index+1:])
+                    param.name = prefix + str(idx) + "." + ".".join(param.name.split(".")[key_index + 1:])
                 temp_dict[str(idx)] = cell
             else:
                 temp_dict[key] = cell
@@ -318,9 +358,9 @@ class SequentialCell(Cell):
         prefix, key_index = _get_prefix_and_index(self._cells)
         while length > idx:
             if self._auto_prefix:
-                tmp_cell = self._cells[str(length-1)]
+                tmp_cell = self._cells[str(length - 1)]
                 for _, param in tmp_cell.parameters_and_names():
-                    param.name = f'{prefix}{str(length)}{"."}{".".join(param.name.split(".")[key_index+1:])}'
+                    param.name = f'{prefix}{str(length)}{"."}{".".join(param.name.split(".")[key_index + 1:])}'
             self._cells[str(length)] = self._cells[str(length - 1)]
             length -= 1
         self._cells[str(idx)] = cell
@@ -363,6 +403,7 @@ class CellList(_CellListBase, Cell):
         [[1. 1. 1.]
         [1. 1. 1.]]
     """
+
     def __init__(self, *args, **kwargs):
         """Initialize CellList."""
         auto_prefix = kwargs["auto_prefix"] if "auto_prefix" in kwargs.keys() else True
@@ -392,6 +433,7 @@ class CellList(_CellListBase, Cell):
             cell.update_parameters_name(prefix + str(index) + ".")
         self._cells[str(index)] = cell
 
+    # pylint: disable=E0203
     def __delitem__(self, index):
         cls_name = self.__class__.__name__
         if isinstance(index, int):
@@ -410,7 +452,7 @@ class CellList(_CellListBase, Cell):
         for idx, cell in enumerate(self._cells.values()):
             if self._auto_prefix:
                 for _, param in cell.parameters_and_names():
-                    param.name = prefix + str(idx) + "." + ".".join(param.name.split(".")[key_index+1:])
+                    param.name = prefix + str(idx) + "." + ".".join(param.name.split(".")[key_index + 1:])
             temp_dict[str(idx)] = cell
         self._cells = temp_dict
 
@@ -442,9 +484,9 @@ class CellList(_CellListBase, Cell):
         prefix, key_index = _get_prefix_and_index(self._cells)
         while length > idx:
             if self._auto_prefix:
-                tmp_cell = self._cells[str(length-1)]
+                tmp_cell = self._cells[str(length - 1)]
                 for _, param in tmp_cell.parameters_and_names():
-                    param.name = prefix + str(length) + "." + ".".join(param.name.split(".")[key_index+1:])
+                    param.name = prefix + str(length) + "." + ".".join(param.name.split(".")[key_index + 1:])
             self._cells[str(length)] = self._cells[str(length - 1)]
             length -= 1
         self._cells[str(idx)] = cell
@@ -509,6 +551,7 @@ class _CellDictBase:
     key when a sequential Cell instantiate is accessed by key,
     it will be interpreted as a dict of Cells.
     """
+
     def __init__(self):
         """Initialize _CellDictBase."""
         self.__cell_as_dict__ = True
@@ -582,6 +625,7 @@ class CellDict(_CellDictBase, Cell):
         >>> print(len(cell_dict))
         2
     """
+
     def __init__(self, *args, **kwargs):
         """Initialize CellDict."""
         auto_prefix = kwargs["auto_preifx"] if "auto_prefix" in kwargs.keys() else True
@@ -748,3 +792,371 @@ class CellDict(_CellDictBase, Cell):
 
     def construct(self, *inputs):
         raise NotImplementedError
+
+
+class ParameterList(Cell):
+    r"""Holds parameters in a list.
+
+    :class:`~mindspore.nn.ParameterList` can be used like a regular Python
+    list, but Tensors that are :class:`~mindspore.Parameter` are properly registered,
+    and will be visible by all :class:`~mindspore.nn.Cell` methods.
+
+    Note that the constructor, assigning an element of the list, the
+    :meth:`~mindspore.nn.ParameterList.append` method and the :meth:`~mindspore.nn.ParameterList.extend`
+    method will convert any :class:`~mindspore.Tensor` into :class:`~mindspore.Parameter`.
+
+    Args:
+        Iterator[Parameter] (iterable, optional): an iterable of elements to add to the list.
+    """
+
+    def __init__(self, values: Optional[Iterable[Any]] = None):
+        super().__init__()
+        self._size = 0
+        if values is None or not values:
+            logging.warning("Initializing ParameterList with an empty iterable object may cause the parameter.name "
+                            "attribute to be inconsistent with the name returned by the parameters_and_names "
+                            "interface. It is recommended to put the parameter into a python list and then "
+                            "initialize ParameterList with a non-empty list.")
+        if values is not None:
+            self += values
+
+    def _get_abs_string_index(self, idx):
+        """Get the absolute index for the list of modules."""
+        idx = operator.index(idx)
+        if not -len(self) <= idx < len(self):
+            raise IndexError(f"index {idx} is out of range")
+        if idx < 0:
+            idx += len(self)
+        return str(idx)
+
+    def __getitem__(self, idx):
+        if isinstance(idx, slice):
+            start, stop, step = idx.indices(len(self))
+            out = self.__class__()
+            for i in range(start, stop, step):
+                out.append(self[i])
+            return out
+        idx = self._get_abs_string_index(idx)
+        return getattr(self, str(idx))
+
+    def __setitem__(self, idx: int, param: Any):
+        idx = self._get_abs_string_index(idx)
+        if isinstance(param, Tensor) and not isinstance(param, Parameter):
+            param = Parameter(param)
+        # The parameters of mindspore have a name attribute, which is used as a key to save the weight.
+        # To ensure that parameter.name and the name returned by the parameters_and_names interface are consistent,
+        # use this internal method to obtain the prefix of the parameter.
+        prefix = _get_param_container_prefix(self)
+        if prefix and not param.name.startswith(prefix):
+            param.name = prefix + str(idx)
+        return setattr(self, str(idx), param)
+
+    def __len__(self) -> int:
+        return self._size
+
+    def __iter__(self) -> Iterator[Any]:
+        return iter(self[i] for i in range(len(self)))
+
+    def __iadd__(self, parameters: Iterable[Any]):
+        return self.extend(parameters)
+
+    def __dir__(self):
+        keys = super().__dir__()
+        keys = [key for key in keys if not key.isdigit()]
+        return keys
+
+    def append(self, value: Any):
+        """Append a given value at the end of the list.
+
+        Args:
+            value (Any): value to append
+        """
+        new_idx = len(self)
+        self._size += 1
+        self[new_idx] = value
+        return self
+
+    def extend(self, values: Iterable[Any]):
+        """Append values from a Python iterable to the end of the list.
+
+        Args:
+            values (iterable): iterable of values to append
+        """
+        # Tensor is an iterable but we never want to unpack it here
+        if not isinstance(values, abc.Iterable) or isinstance(
+                values, Tensor
+        ):
+            raise TypeError(
+                "ParameterList.extend should be called with an "
+                "iterable, but got " + type(values).__name__
+            )
+        for value in values:
+            self.append(value)
+        return self
+
+    def extend_repr(self):
+        child_lines = []
+        for k, p in enumerate(self):
+            if isinstance(p, Parameter):
+                size_str = "x".join(str(size) for size in p.shape)
+                # TODO: We can get tensor device address after pynative team complete tensor device refactor.
+                device_str = ""
+                parastr = "Parameter containing: [{} of size {}{}]".format(
+                    p.dtype,
+                    size_str,
+                    device_str,
+                )
+                child_lines.append("  (" + str(k) + "): " + parastr)
+            else:
+                child_lines.append(
+                    "  (" + str(k) + "): Object of type: " + type(p).__name__
+                )
+
+        tmpstr = "\n".join(child_lines)
+        return tmpstr
+
+    def __call__(self, *args, **kwargs):
+        raise RuntimeError("ParameterList should not be called.")
+
+
+class ParameterDict(Cell):
+    r"""Holds parameters in a dictionary.
+
+    ParameterDict can be indexed like a regular Python dictionary, and parameters it
+    contains can be properly registered, and will be visible by all Cell methods.
+    Other objects are treated as would be done by a regular Python dictionary
+
+    :class:`~mindspore.nn.ParameterDict` is an **ordered** dictionary.
+    :meth:`~mindspore.nn.ParameterDict.update` with other unordered mapping
+    types (e.g., Python's plain ``dict``) does not preserve the order of the
+    merged mapping. On the other hand, ``OrderedDict`` or another :class:`~mindspore.nn.ParameterDict`
+    will preserve their ordering.
+
+    Note that the constructor, assigning an element of the dictionary and the
+    :meth:`~mindspore.nn.ParameterDict.update` method will convert any :class:`~mindspore.Tensor` into
+    :class:`~mindspore.Parameter`.
+
+    Args:
+        values (iterable, optional): a mapping (dictionary) of
+            (string : Any) or an iterable of key-value pairs
+            of type (string, Any)
+
+    Example::
+        import mindspore
+        import mindspore.nn as nn
+
+        class ExampleNet(nn.Cell):
+            def __init__(self) -> None:
+                super().__init__()
+                self.params_dict = nn.ParameterDict(
+                    {
+                        "left": mindspore.Parameter([[1, 2], [3, 4]]),
+                        "right": mindspore.Parameter([[3, 4], [5, 6]]),
+                    }
+                )
+
+            def construct(self, x, choice):
+                x = self.params_dict[choice].mm(x)
+                return x
+    """
+
+    def __init__(self, parameters: Any = None):
+        super().__init__()
+        self._keys: dict[str, None] = {}
+        if parameters is None or not parameters:
+            logging.warning("Initializing ParameterDict with an empty iterable object may cause the parameter.name "
+                            "attribute to be inconsistent with the name returned by the parameters_and_names "
+                            "interface. It is recommended to put the parameter into a python dict and then "
+                            "initialize ParameterDict with a non-empty dict.")
+        if parameters is not None:
+            self.update(parameters)
+
+    def _check_key(self, key):
+        if not isinstance(key, str):
+            raise TypeError(
+                "The key given to ParameterDict must be string type, but got type:"
+                f" '{type(key).__name__}'. "
+            )
+        return key
+
+    def __getitem__(self, key: str) -> Parameter:
+        attr = self._check_key(key)
+        return getattr(self, attr)
+
+    def __setitem__(self, key: str, param: Any):
+        self._keys[key] = None
+        attr = self._check_key(key)
+        if isinstance(param, Tensor) and not isinstance(param, Parameter):
+            param = Parameter(param)
+        # The parameters of mindspore have a name attribute, which is used as a key to save the weight.
+        # To ensure that parameter.name and the name returned by the parameters_and_names interface are consistent,
+        # use this internal method to obtain the prefix of the parameter.
+        prefix = _get_param_container_prefix(self)
+        if prefix and not param.name.startswith(prefix):
+            param.name = prefix + str(attr)
+        setattr(self, attr, param)
+
+    def __delitem__(self, key: str):
+        del self._keys[key]
+        attr = self._check_key(key)
+        delattr(self, attr)
+
+    def __len__(self) -> int:
+        return len(self._keys)
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._keys)
+
+    def __reversed__(self) -> Iterator[str]:
+        return reversed(self._keys.keys())
+
+    def copy(self):
+        """Return a deep copy of this :class:`~mindspore.nn.ParameterDict` instance."""
+        return ParameterDict(OrderedDict((k, self[k]) for k in self._keys))
+
+    def __contains__(self, key: str) -> bool:
+        return key in self._keys
+
+    def setdefault(self, key: str, default: Optional[Any] = None) -> Any:
+        """Set the default for a key in the ParameterDict.
+
+        If key is in the ParameterDict, return its value.
+        If not, insert `key` with a parameter `default` and return `default`.
+        `default` defaults to ``None``.
+
+        Args:
+            key (str): key to set default for
+            default (Any): the parameter set to the key
+        """
+        if key not in self:
+            self[key] = default
+        return self[key]
+
+    def clear(self):
+        """Remove all items from the ParameterDict."""
+        for k in self._keys.copy():
+            del self[k]
+
+    def pop(self, key: str) -> Parameter:
+        r"""Remove key from the ParameterDict and return its parameter.
+
+        Args:
+            key (str): key to pop from the ParameterDict
+        """
+        v = self[key]
+        del self[key]
+        return v
+
+    def popitem(self) -> tuple[str, Any]:
+        """Remove and return the last inserted `(key, parameter)` pair from the ParameterDict."""
+        k, _ = self._keys.popitem()
+        # We need the key in the _keys to be able to access/del
+        self._keys[k] = None
+        val = self[k]
+        del self[k]
+        return k, val
+
+    def get(self, key: str, default: Optional[Any] = None) -> Parameter:
+        r"""Return the parameter associated with key if present. Otherwise return default if provided, None if not.
+
+        Args:
+            key (str): key to get from the ParameterDict
+            default (Parameter, optional): value to return if key not present
+        """
+        return self[key] if key in self else default
+
+    def fromkeys(self, keys: Iterable[str], default: Optional[Any] = None):
+        r"""Return a new ParameterDict with the keys provided.
+
+        Args:
+            keys (iterable, string): keys to make the new ParameterDict from
+            default (Parameter, optional): value to set for all keys
+        """
+        return ParameterDict((k, default) for k in keys)
+
+    def keys(self):
+        r"""Return an iterable of the ParameterDict keys."""
+        return self._keys.keys()
+
+    def items(self) -> Iterable[tuple[str, Any]]:
+        r"""Return an iterable of the ParameterDict key/value pairs."""
+        return ((k, self[k]) for k in self._keys)
+
+    def values(self) -> Iterable[Any]:
+        r"""Return an iterable of the ParameterDict values."""
+        return (self[k] for k in self._keys)
+
+    def update(self, parameters):
+        r"""Update the :class:`~mindspore.nn.ParameterDict` with key-value pairs from ``parameters``, overwriting existing keys.
+
+        .. note::
+            If :attr:`parameters` is an ``OrderedDict``, a :class:`~mindspore.nn.ParameterDict`, or
+            an iterable of key-value pairs, the order of new elements in it is preserved.
+
+        Args:
+            parameters (iterable): a mapping (dictionary) from string to
+                :class:`~mindspore.Parameter`, or an iterable of
+                key-value pairs of type (string, :class:`~mindspore.Parameter`)
+        """
+        if not isinstance(parameters, abc.Iterable):
+            raise TypeError(
+                "ParametersDict.update should be called with an "
+                "iterable of key/value pairs, but got " + type(parameters).__name__
+            )
+
+        if isinstance(parameters, (OrderedDict, ParameterDict)):
+            for key, parameter in parameters.items():
+                self[key] = parameter
+        elif isinstance(parameters, abc.Mapping):
+            for key, parameter in sorted(parameters.items()):
+                self[key] = parameter
+        else:
+            for j, p in enumerate(parameters):
+                if not isinstance(p, abc.Iterable):
+                    raise TypeError(
+                        "ParameterDict update sequence element "
+                        "#" + str(j) + " should be Iterable; is" + type(p).__name__
+                    )
+                if not len(p) == 2:
+                    raise ValueError(
+                        "ParameterDict update sequence element "
+                        "#" + str(j) + " has length " + str(len(p)) + "; 2 is required"
+                    )
+                self[p[0]] = p[1]  # type: ignore[assignment]
+
+    def extend_repr(self):
+        child_lines = []
+        for k, p in self.items():
+            if isinstance(p, Tensor):
+                size_str = "x".join(str(size) for size in p.shape)
+                # TODO: We can get tensor device address after pynative team complete tensor device refactor.
+                device_str = ""
+                parastr = "Parameter containing: [{} of size {}{}]".format(
+                    p.dtype,
+                    size_str,
+                    device_str,
+                )
+                child_lines.append("  (" + str(k) + "): " + parastr)
+            else:
+                child_lines.append(
+                    "  (" + str(k) + "): Object of type: " + type(p).__name__
+                )
+        tmpstr = "\n".join(child_lines)
+        return tmpstr
+
+    def __call__(self, input):
+        raise RuntimeError("ParameterDict should not be called.")
+
+    def __or__(self, other):
+        copy = self.copy()
+        copy.update(other)
+        return copy
+
+    def __ror__(self, other):
+        copy = other.copy()
+        copy.update(self)
+        return copy
+
+    def __ior__(self, other):
+        self.update(other)
+        return self
