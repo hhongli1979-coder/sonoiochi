@@ -1075,6 +1075,7 @@ void DynamicOpRunner::CopyHostToDevice(const OpCompilerInfoPtr &op_compiler_info
     if (input_edge->ignore_h2d_) {
       continue;
     }
+    MS_LOG(DEBUG) << "test";
 
     const auto &input_node = input_edge->node_with_index_.first;
     MS_EXCEPTION_IF_NULL(input_node);
