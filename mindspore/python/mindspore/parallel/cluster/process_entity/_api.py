@@ -158,9 +158,16 @@ class _ProcessManager:
         self.worker_num = args.worker_num
         if self.worker_num <= 0:
             raise ValueError(f"worker_num must be greater than 0, but got {self.worker_num}.")
-        self.exported_rank_size = self.worker_num
         self.local_worker_num = args.local_worker_num
         self.node_rank = args.node_rank
+        self.nnodes = args.nnodes
+        self.nproc_per_node = args.nproc_per_node
+        if self.nnodes is not None and self.nproc_per_node is not None:
+            self.global_process_num = self.nnodes * self.nproc_per_node
+            self.local_process_num = self.nproc_per_node
+        else:
+            self.global_process_num = self.worker_num
+            self.local_process_num = self.local_worker_num
 
         self.log_dir = args.log_dir
         self.join = args.join
@@ -182,13 +189,13 @@ class _ProcessManager:
             if self.sim_rank_id == -1:
                 self.sim_rank_id = int(os.getenv("RANK_ID", "-1"))
             if os.getenv("RANK_SIZE"):
-                self.exported_rank_size = os.getenv("RANK_SIZE")
+                self.global_process_num = os.getenv("RANK_SIZE")
         # If sim_rank_id is set, single worker can be started.
         if self.is_simulation and (self.sim_rank_id != -1):
             logger.info(f"Simulation rank id is set to {self.sim_rank_id}, will dryrun a single process.")
-            self.local_worker_num = 1
-        if self.is_simulation and self.local_worker_num > 128:
-            self.local_worker_num = 1
+            self.local_process_num = 1
+        if self.is_simulation and self.local_process_num > 128:
+            self.local_process_num = 1
             self.sim_rank_id = 0
             logger.warning("In dryrun case, local worker num is set to larger than 128. "
                            "To avoid a system clash, local worker num is set to 1.")
@@ -213,7 +220,7 @@ class _ProcessManager:
 
         self.device_to_cpu_map = {}
         if self.bind_core is True:
-            self.device_to_cpu_map = _generate_auto_bind_core_strategy(self.local_worker_num)
+            self.device_to_cpu_map = _generate_auto_bind_core_strategy(self.local_process_num)
 
         self.proc_rank_map = {}
         self.enable_mindx = False
@@ -245,7 +252,7 @@ class _ProcessManager:
         Runs the process manager.
 
         """
-        os.environ["RANK_SIZE"] = str(self.exported_rank_size)
+        os.environ["RANK_SIZE"] = str(self.global_process_num)
         if self.rank_table_file != "":
             os.environ["RANK_TABLE_FILE"] = self.rank_table_file
             logger.warning(f"msrun launching distributed job with user configured rank table file path:"
@@ -254,7 +261,7 @@ class _ProcessManager:
             response_message = _send_scale_num(self.scheduler_url, self.scale_num)
             is_first_manager = response_message
             if is_first_manager:
-                self.local_worker_num = 0
+                self.local_process_num = 0
             else:
                 sys.exit()
         else:
@@ -319,16 +326,16 @@ class _ProcessManager:
         Starts the worker nodes.
 
         """
-        if self.local_worker_num == self.worker_num and self.node_rank not in [0, -1]:
+        if self.local_process_num == self.worker_num and self.node_rank not in [0, -1]:
             # If only one node is involved, ignore invalid 'node_rank'.
             logger.warning("All workers will be spawned on this node, "
                            f"so 'node_rank': [{self.node_rank}] will be ignored.")
-        if self.local_worker_num < self.worker_num and self.node_rank == -1:
+        if self.local_process_num < self.worker_num and self.node_rank == -1:
             logger.warning("You are running distributed job with multiple nodes but not setting '--node_rank'. So "
                            "'rank_id' of each process will be assigned after cluster is successfully built.\n"
                            "You can access 'RANK_ID' environment variable after calling "
                            "'mindspore.communication.init()'")
-        for i in range(self.local_worker_num):
+        for i in range(self.local_process_num):
             self._start_single_worker(i)
 
     def join_processes(self):
@@ -492,7 +499,7 @@ class _ProcessManager:
         """
         rank_status = {}
         if -1 in local_ranks:
-            local_ranks = list(range(self.local_worker_num))
+            local_ranks = list(range(self.local_process_num))
         for i in local_ranks:
             single_status = self.monitor_single_rank(i)
             if single_status:
@@ -506,10 +513,10 @@ class _ProcessManager:
         Args:
             rank_id: worker process's local rank, which is also device_id.
         """
-        if 0 <= rank_id < self.local_worker_num:
+        if 0 <= rank_id < self.local_process_num:
             global_rank_id = rank_id
             if self.node_rank >= 0:
-                global_rank_id = self.node_rank * self.local_worker_num + rank_id
+                global_rank_id = self.node_rank * self.local_process_num + rank_id
             try:
                 p = self.proc_rank_map[rank_id]
                 p_status = p.poll()
@@ -535,7 +542,7 @@ class _ProcessManager:
             self.kill_all_workers()
         self.start_workers()
         worker_status = self.monitor_rank_status([-1])
-        for i in range(self.local_worker_num):
+        for i in range(self.local_process_num):
             if worker_status[i]["status"] is not None:
                 return 1
         return 0
@@ -562,15 +569,15 @@ class _ProcessManager:
         Generate node id and log path for corresponding process.
         """
         formatted_log_name = self.format_worker_log_name()
-        if self.local_worker_num > self.worker_num:
+        if self.local_process_num > self.worker_num:
             raise ValueError(f"Total worker number is {self.worker_num}, "
-                             f"but got exceeded local worker number: {self.local_worker_num}.")
-        if self.local_worker_num == self.worker_num:
+                             f"but got exceeded local worker number: {self.local_process_num}.")
+        if self.local_process_num == self.worker_num:
             return index, os.path.join(self.log_dir, formatted_log_name + "_" + str(index) + ".log")
 
         if self.node_rank >= 0:
             # We assume that each node has same process number.
-            node_id = self.node_rank * self.local_worker_num + index
+            node_id = self.node_rank * self.local_process_num + index
             log_name = os.path.join(self.log_dir, formatted_log_name + "_" + str(node_id) + ".log")
         else:
             # If node_rank is default value -1, let MindSpore assign rank id.
