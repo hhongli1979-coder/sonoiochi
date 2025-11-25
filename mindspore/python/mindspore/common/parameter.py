@@ -730,20 +730,6 @@ class Parameter(Tensor_):
         self.param_info.requires_grad = value
         self._requires_grad = value
 
-    @property
-    def data(self):
-        """
-        Return the parameter object.
-
-        Examples:
-            >>> from mindspore import Tensor, Parameter
-            >>> import numpy as np
-            >>> x = Parameter(Tensor(np.array([[1, 2], [3, 4]], dtype=np.float32)), name="param")
-            >>> x.data
-            Parameter (name=param, shape=(2, 2), dtype=Float32, requires_grad=True)
-        """
-        return self
-
     def value(self):
         """
         Return the value of parameter object.

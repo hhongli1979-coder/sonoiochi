@@ -336,3 +336,17 @@ class TftHandle:
 
 
 _tft_handler = TftHandle()
+
+def create_parameter_backup_dict(parameters):
+    out_dict = {}
+    for i in parameters:
+        out_dict[i.name] = Tensor(shape=i.shape, dtype=i.dtype)
+    return out_dict
+
+def backup_parameter_list(parameters, backup_dict):
+    for i in parameters:
+        backup_dict[i.name].data = i.to("CPU")
+
+def restore_parameter_list(parameters, backup_dict):
+    for i in parameters:
+        i.data = backup_dict[i.name].to("Ascend")
