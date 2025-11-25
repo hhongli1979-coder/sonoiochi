@@ -163,7 +163,7 @@ class Parameter(Tensor_):
 
         - Give each `Parameter` a unique name to facilitate subsequent operations and updates.
           If there are two or more `Parameter` objects with the same name in a network,
-          will be prompted to set a unique name when defining.
+          a duplicate naming exception will be thrown during inference or training.
 
         - When directly printing a `Parameter`, you cannot view the actual values contained inside it.
           You need to use the `Parameter.asnumpy()` method to access the actual values.
@@ -171,42 +171,59 @@ class Parameter(Tensor_):
     Args:
         default_input (Union[Tensor, int, float, numpy.ndarray, list]): Parameter data,
             to initialize the parameter data.
-        name (str): Name of the parameter. Default: ``None`` . If two or more `Parameter`
-            objects with the same name exist in a network,
-            you will be prompted to set a unique name when defining them.
+        name (str): Name of the parameter. Default: ``None`` .
 
-            1) If the parameter is not given a name, the default name is its variable name. For example, the name of
-            param_a below is name_a, and the name of param_b is the variable name param_b.
+            - When `name` is not ``None``, the user needs to ensure that the ``name`` of each `Parameter` in
+              the network is unique, and it is recommended to keep it consistent with the variable name of `Parameter`
+              to avoid weight loading failure due to naming mismatch.
+              .. code-block::
+                  import mindspore
+                  class Net(mindspore.nn.Cell):
+                      def __init__(self):
+                          super().__init__()
+                          self.param_a = mindspore.Parameter(mindspore.tensor([1, 2, 3]), name="param_a")
 
-            .. code-block::
+            - When `name` is ``None``, MindSpore will provide an internal name to ensure that
+              each Parameter's name is unique.
 
-                self.param_a = Parameter(Tensor([1], ms.float32), name="name_a")
-                self.param_b = Parameter(Tensor([2], ms.float32))
+              - `Parameter` in `Cell`, MindSpore will automatically refresh the name of the `Parameter`
+                to the variable name.
 
-            2) If parameter in list or tuple is not given a name, will give it a unique name. For example, the names of
-            parameters below are **Parameter$1** and **Parameter$2**.
+                .. code-block::
+                    import mindspore
+                    class Net(mindspore.nn.Cell):
+                        def __init__(self):
+                            super().__init__()
+                            self.param_a = mindspore.Parameter(mindspore.tensor([1, 2, 3]))
 
-            .. code-block::
+                    net = Net()
+                    net.param_a.name  # param_a
 
-                self.param_list = [Parameter(Tensor([3], ms.float32)),
-                                   Parameter(Tensor([4], ms.float32))]
+              - `Parameter` is defined outside of a Cell. It is automatically named ``Parameter#{id}``, where
+                ``id`` is an automatically incremented integer, starting from zero.
 
-            3) If the parameter is given a name, and the same name exists between different parameters, an exception
-            will be thrown. For example, "its name 'name_a' already exists." will be thrown.
+                .. code-block::
+                    import mindspore
+                    param = mindspore.Parameter(Tensor([1], ms.float32))
+                    param.name  # Parameter#0
 
-            .. code-block::
+              - Multiple `Parameter` in a list or tuple. Automatically named ``Parameter#{id}``, where
+                ``id`` is an auto-incrementing integer, starting from zero.
 
-                self.param_a = Parameter(Tensor([1], ms.float32), name="name_a")
-                self.param_tuple = (Parameter(Tensor([5], ms.float32), name="name_a"),
-                                    Parameter(Tensor([6], ms.float32)))
+                .. code-block::
+                    import mindspore
+                    class Net(mindspore.nn.Cell):
+                        def __init__(self):
+                            super().__init__()
+                            self.param_list = [mindspore.Parameter(Tensor([3], ms.float32)),
+                                               mindspore.Parameter(Tensor([4], ms.float32))]
 
-            4) If a parameter appear multiple times in list or tuple, check the name of the object only once. For
-            example, the following example will not throw an exception.
-
-            .. code-block::
-
-                self.param_a = Parameter(Tensor([1], ms.float32), name="name_a")
-                self.param_tuple = (self.param_a, self.param_a)
+                    net = Net()
+                    param_tuple = (mindspore.Parameter(Tensor([3], ms.float32)), mindspore.Parameter(Tensor([4], ms.float32)))
+                    net.param_list[0].name  # Parameter#0
+                    net.param_list[1].name  # Parameter#1
+                    param_tuple[0].name  # Parameter#2
+                    param_tuple[2].name  # Parameter#3
 
         requires_grad (bool): It is Used to filter parameters in :func:`mindspore.nn.Cell.trainable_params()`.
             If it is ``False``, the filter parameters will not be returned in

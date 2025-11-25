@@ -8,41 +8,56 @@
     .. note::
         - 并行场景下存在参数的形状发生变化的情况，用户可以调用 `Parameter` 的 `init_data` 方法得到原始数据。
         - 如果网络中存在需要部分输入为 `Parameter` 的算子，则不允许这部分输入的 `Parameter` 进行数据类型转换。
-        - 每一个 `Parameter` 使用唯一的名字可以帮助后续的操作和更新。如果有两个或多个 `Parameter` 在同一个网络中使用了相同的名字，将会在定义时提示使用唯一的名字。
+        - 每一个 `Parameter` 使用唯一的名字可以帮助后续的操作和更新。如果有两个或多个 `Parameter` 在同一个网络中使用了相同的名字，在推理或训练时将会抛出命名重复异常。
         - `Parameter` 直接打印时无法查看到里面实际包含的值，需要使用 `Parameter.asnumpy()` 方法来查看实际的值。
 
     参数：
         - **default_input** (Union[Tensor, int, float, numpy.ndarray, list]) - 初始化参数的输入值。
-        - **name** (str) - 参数的名称。默认值： ``None`` 。如果一个网络中存在两个及以上相同名称的 `Parameter` 对象，在定义时将提示设置一个特有的名称。
-
-          - 如果一个 `Parameter` 未命名，默认的名字就是变量名。例如，`param_a` 的名字是 `name_a`，`param_b` 的名字是 `param_b` 。
-
+        - **name** (str) - 参数的名称。默认值： ``None`` 。
+          - 当 `name` 不为 ``None`` 时，用户需确保网络内每个 `Parameter` 的 ``name`` 唯一，且推荐与 `Parameter` 的变量名保持一致，避免因命名不匹配导致权重加载失败。
             .. code-block::
+                import mindspore
+                class Net(mindspore.nn.Cell):
+                    def __init__(self):
+                        super().__init__()
+                        self.param_a = mindspore.Parameter(mindspore.tensor([1, 2, 3]), name="param_a")
 
-                self.param_a = Parameter(Tensor([1], ms.float32), name="name_a")
-                self.param_b = Parameter(Tensor([2], ms.float32))
+          - 当 `name` 为 ``None`` 时，mindspore会提供一个内部命名确保每个Parameter的name唯一。
+            - `Parameter` 在 `Cell` 内，mindspore会自动将该 `Parameter` 的name刷新成变量名。
 
-          - 如果在list或tuple中的 `Parameter` 未命名，将会提供一个唯一值。例如，以下 `Parameter` 的名字是 **Parameter$1** and **Parameter$2**。
+              .. code-block::
+                  import mindspore
+                  class Net(mindspore.nn.Cell):
+                      def __init__(self):
+                          super().__init__()
+                          self.param_a = mindspore.Parameter(mindspore.tensor([1, 2, 3]))
 
-            .. code-block::
+                  net = Net()
+                  net.param_a.name  # param_a
 
-                self.param_list = [Parameter(Tensor([3], ms.float32)),
-                                   Parameter(Tensor([4], ms.float32))]
+            - `Parameter` 定义在Cell外。自动命名为 ``Parameter#{id}`` ，其中 ``id`` 自动递增的整数，从零开始。
 
-          - 如果 `Parameter` 已命名， 并且不同 `Parameter` 间有重复名称，将会抛出类似"its name 'name_a' already exists."的异常。
+              .. code-block::
+                  import mindspore
+                  param = mindspore.Parameter(Tensor([1], ms.float32))
+                  param.name  # Parameter#0
 
-            .. code-block::
+            - 多个 `Parameter` 在list或者tuple内。自动命名为 ``Parameter#{id}`` ，其中 ``id`` 自动递增的整数，从零开始。
 
-                self.param_a = Parameter(Tensor([1], ms.float32), name="name_a")
-                self.param_tuple = (Parameter(Tensor([5], ms.float32), name="name_a"),
-                                    Parameter(Tensor([6], ms.float32)))
+              .. code-block::
+                  import mindspore
+                  class Net(mindspore.nn.Cell):
+                      def __init__(self):
+                          super().__init__()
+                          self.param_list = [mindspore.Parameter(Tensor([3], ms.float32)),
+                                             mindspore.Parameter(Tensor([4], ms.float32))]
 
-          - 如果一个 `Parameter` 多次出现在list或tuple中，只检查一次它的名字。例如，以下代码将不会抛出异常。
-
-            .. code-block::
-
-                self.param_a = Parameter(Tensor([1], ms.float32), name="name_a")
-                self.param_tuple = (self.param_a, self.param_a)
+                  net = Net()
+                  param_tuple = (mindspore.Parameter(Tensor([3], ms.float32)), mindspore.Parameter(Tensor([4], ms.float32)))
+                  net.param_list[0].name  # Parameter#0
+                  net.param_list[1].name  # Parameter#1
+                  param_tuple[0].name  # Parameter#2
+                  param_tuple[2].name  # Parameter#3
 
         - **requires_grad** (bool) - 用于在 :func:`mindspore.nn.Cell.trainable_params()` 中过滤参数。如果是 ``False``，则不会被 :func:`mindspore.nn.Cell.trainable_params()` 返回。默认值： ``True`` 。
         - **layerwise_parallel** (bool) - 在数据/混合并行模式下， `layerwise_parallel` 配置为 ``True`` 时，参数广播和梯度聚合时会过滤掉该 `Parameter` 。默认值： ``False`` 。
