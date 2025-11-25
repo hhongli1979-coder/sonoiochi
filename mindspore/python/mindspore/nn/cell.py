@@ -44,7 +44,8 @@ from mindspore.common.dynamic_shape._auto_dynamic import is_auto_dynamic, conver
 from mindspore import log as logger
 from mindspore.common.hook_handle import HookHandle, _update_hook_version
 from mindspore import context, ops
-from mindspore._c_expression import init_pipeline, update_func_graph_hyper_params, Cell_, FuncGraph, MixedPrecisionType
+from mindspore._c_expression import init_pipeline, update_func_graph_hyper_params, Cell_, FuncGraph, \
+    MixedPrecisionType, JitExecutor_
 from mindspore import _checkparam as Validator
 from mindspore.common import dtype as mstype
 from mindspore.common.api import _cell_graph_executor, _pynative_executor, _get_args_for_run, cells_compile_cache, \
@@ -1019,6 +1020,7 @@ class Cell(Cell_):
             # here using pop(id(self), None) to avoid KeyError exception
             cells_compile_cache.pop(id(self), None)
         if hasattr(self, "compile_cache") and self.compile_cache:
+            JitExecutor_.get_instance().del_net_res(self, self.compile_cache)
             _cell_graph_executor.del_net_res(self, self.compile_cache)
         Cell.total_instance_count -= 1
         Cell.global_cells.pop(self, None)
